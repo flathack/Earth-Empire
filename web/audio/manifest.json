@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "generator": {
+    "name": "Piper",
+    "version": "1.9.3",
+    "license": "GPL-3.0-or-later",
+    "source": "https://github.com/OHF-Voice/piper1-gpl"
+  },
+  "encoding": {
+    "codec": "vorbis",
+    "sampleRate": 22050,
+    "channels": 1,
+    "tool": "ffmpeg libvorbis"
+  },
+  "voices": [
+    {
+      "file": "voice-de-alarm.ogg",
+      "language": "de",
+      "event": "alarm",
+      "text": "Wir werden angegriffen!",
+      "model": "de_DE-thorsten-medium",
+      "modelDataset": "Thorsten-Voice",
+      "modelLicense": "CC0",
+      "modelSource": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/MODEL_CARD",
+      "bytes": 11855,
+      "sha256": "4b2da9a6bd05863ac68b643fa1575ca224796739b0ac5e9908a8f4951c822d56"
+    },
+    {
+      "file": "voice-de-complete.ogg",
+      "language": "de",
+      "event": "complete",
+      "text": "Gebäude fertig.",
+      "model": "de_DE-thorsten-medium",
+      "modelDataset": "Thorsten-Voice",
+      "modelLicense": "CC0",
+      "modelSource": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/MODEL_CARD",
+      "bytes": 11151,
+      "sha256": "887218b8d70139980256cbd5bb380b215a515be6a18a4ed81418dd345e75828c"
+    },
+    {
+      "file": "voice-en-alarm.ogg",
+      "language": "en",
+      "event": "alarm",
+      "text": "We are under attack!",
+      "model": "en_US-ljspeech-medium",
+      "modelDataset": "LJSpeech",
+      "modelLicense": "Public Domain",
+      "modelSource": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/medium/MODEL_CARD",
+      "bytes": 11401,
+      "sha256": "460e77e2bbcbd0527b08358a72c2969ffae4ead86d8f6e34f95bbde0e17a9940"
+    },
+    {
+      "file": "voice-en-complete.ogg",
+      "language": "en",
+      "event": "complete",
+      "text": "Building complete.",
+      "model": "en_US-ljspeech-medium",
+      "modelDataset": "LJSpeech",
+      "modelLicense": "Public Domain",
+      "modelSource": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/medium/MODEL_CARD",
+      "bytes": 10664,
+      "sha256": "7cff12d2f4eaff16b0f28256f055ec36c87523cbdf0e7b93a7717656c5b4675d"
+    }
+  ]
+}

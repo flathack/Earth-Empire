@@ -1,9 +1,8 @@
 import {language,toggleLanguage,localized} from './locale.js'
 const english={
-  'Keine lokale Stimme verfügbar.':'No local voice available.',
   'Ton und Untertitel':'Sound and captions','Stummschalten':'Mute','Untertitel':'Captions',
   'Musik':'Music','Umgebung':'Ambience','Effekte':'Effects','Bedienung':'Interface sounds',
-  'Sprache':'Voice','Probehören':'Test sound','Sprachmeldungen benötigen eine lokale Systemstimme.':'Voice alerts require a local system voice.',
+  'Sprache':'Voice','Probehören':'Test sound','Sprachmeldungen sind eigene Aufnahmen auf Deutsch und Englisch.':'Voice alerts are original recordings in German and English.',
   'Wir werden angegriffen!':'We are under attack!','Gebäude fertig.':'Building complete.',
   'Geschützfeuer':'Artillery fire','Kampf':'Combat','Arbeit':'Work','Ruderschlag':'Oars',
   'Transportboot':'Transport boat','Passagiere':'Passengers',
