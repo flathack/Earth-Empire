@@ -87,8 +87,12 @@ for(const profile of ['EE','AoC']){
   })
 
   test(profile+' each playable type has a valid profile and purchased ranks survive successor changes',()=>{
-    const {byId}=catalogue(profile)
+    const {byId,range}=catalogue(profile)
     for(const unit of byId.values()){
+      if(range.includes(unit)&&unit.population===2){
+        assert.equal(kernel.attribute_profile(unit.object),0,unit.id)
+        continue
+      }
       assert.ok(kernel.attribute_profile(unit.object))
       const previous=byId.get(unit.previous)
       if(!previous)continue
@@ -225,13 +229,13 @@ test('a shared line budget counts armour once and blocks a third rank before pay
 })
 
 for(const profile of ['EE','AoC'])test(profile+' all paid land successors transfer ranks, damage and pending recruitment once',()=>{
-  const {byId,foot}=catalogue(profile)
+  const {byId,range}=catalogue(profile)
   let checked=0
   for(const next of byId.values()){
     const base=byId.get(next.previous)
-    if(!base)continue
+    if(!base||!kernel.attribute_profile(base.object)||!kernel.attribute_profile(next.object))continue
     const game=createGame(2,{profile,startEpoch:base.from,stock:'deathmatch'})
-    const kind=foot.includes(next)?'archery':'barracks'
+    const kind=range.includes(next)?'archery':'barracks'
     const build=(x,z)=>{
       assert.equal(command(game,0,{type:'build',ids:[3],kind,x,z}),null,next.id)
       const site=game.entities.at(-1)

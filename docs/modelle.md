@@ -63,7 +63,7 @@ Auch nahe einer möglichen Personalaufnahme oder einer fremden Baustelle kann ei
 
 ![Drei Reitermodelle im Vergleich](bilder/modelle/reiter.jpg)
 
-Die Studioaufnahme zeigt Streitwagen, Kavallerie und Elefant bei 1400 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/mounts.test.js](../tests/mounts.test.js) prüft Geometrie, endliche Grenzen, Schatten, Teamfarben, Beinanimation und Freigabe; [tests/mounts-live.mjs](../tests/mounts-live.mjs) prüft alle drei Modelle, Auswahlring, Beinanimation und Entfernen in beiden Profilen über die Szene. `node tests/mounts.mjs` erzeugt die Aufnahme unter `build/mounts/archers.jpg`. Die drei Einheiten bleiben weiterhin aus dem regulären Bogenschießplatz-Katalog in `web/army.js` ausgeschlossen; die Produktionsfreigabe und die taktische Prüfung im Gefecht bleiben offen.
+Die Studioaufnahme zeigt Streitwagen, Kavallerie und Elefant bei 1400 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/mounts.test.js](../tests/mounts.test.js) prüft Geometrie, endliche Grenzen, Schatten, Teamfarben, Beinanimation und Freigabe; [tests/mounts-live.mjs](../tests/mounts-live.mjs) prüft alle drei Modelle, Auswahlring, Beinanimation und Entfernen in beiden Profilen über die Szene. `node tests/mounts.mjs` erzeugt die Aufnahme unter `build/mounts/archers.jpg`. Die drei Einheiten sind über den regulären Bogenschießplatz-Katalog in `web/army.js` ausbildbar und aufwertbar; die taktische Prüfung im laufenden Netzspiel und Vergleichspartien bleiben offen.
 
 ## Epochenvarianten der Befestigungen
 

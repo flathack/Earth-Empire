@@ -10,7 +10,7 @@ export const portraits=[
   'machine-gun','doughboy','sniper','marine','flamethrower','bazooka',
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
   'bowman','javelin','composite-bow','pilum','crossbow','longbow',
-  'wall','gate','tower'
+  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower'
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){

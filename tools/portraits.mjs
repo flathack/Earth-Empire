@@ -53,10 +53,11 @@ try{
     edge.position.set(-5,3,-4)
     scene.add(key,key.target,edge,new T.HemisphereLight(0xfffaff,0x94877c,1.3))
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,60)
+    const mounted=new Set(['chariot-archer','cavalry-archer','elephant-archer'])
     for(const [index,id] of portraits.entries()){
       const x=index%columns*tile,y=Math.floor(index/columns)*tile
       const slot=index-portraits.indexOf('villager')
-      if(slot>=0){
+      if(slot>=0&&!mounted.has(id)){
         // The source is a contact sheet. Trim seams and use a square
         // inside each frame, including the narrower final two rows.
         const row=Math.floor(slot/6),col=slot%6
@@ -68,7 +69,7 @@ try{
         continue
       }
       const type=id==='transport'?'boat':id
-      const e={id:index+1,owner:0,type}
+      const e=mounted.has(id)?{id:index+1,owner:0,type:'soldier',unit:id}:{id:index+1,owner:0,type}
       const node=fishingModel(type,colors[0],id==='transport')??model(e)
       scene.add(node)
       roofDetail(node,1)
@@ -76,7 +77,7 @@ try{
       const bounds=new T.Box3().setFromObject(node)
       const center=bounds.getCenter(new T.Vector3())
       const size=bounds.getSize(new T.Vector3())
-      const width=(type==='boat'?.93:1.24)*Math.max(size.x,size.y,size.z)
+      const width=(type==='boat'?.93:mounted.has(id)?1.05:1.24)*Math.max(size.x,size.y,size.z)
       camera.position.set(id==='transport'?-1.35:.6,.58,1)
       camera.position.setLength(16).add(center)
       camera.lookAt(center)

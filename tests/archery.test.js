@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {command,createGame,step} from '../src/sim.js'
 import {archery} from '../web/archery.js'
 import {productionOptions} from '../web/army.js'
+import {population} from '../web/population.js'
 
 function issue(game,site,type,kind){
   return command(game,0,{type,kind,ids:[site.id],x:-16,z:9})
@@ -27,22 +28,21 @@ test('range construction is limited to epochs II to VI',()=>{
   }
 })
 
-for(const profile of ['EE','AoC'])test(profile+' range recruits foot archers with their own cost, duration and health',()=>{
-  for(const unit of archery.filter(u=>u.population===1)){
+for(const profile of ['EE','AoC'])test(profile+' range recruits all archers including mounted types with their own cost, duration and health',()=>{
+  for(const unit of archery){
     const game=createGame(2,{profile,startEpoch:unit.from,stock:'deathmatch'})
     const p=game.players[0],site=range(game),before={...p}
     assert.equal(issue(game,game.entities[1],'train',unit.id),'invalid')
     assert.equal(issue(game,site,'train','soldier'),'site')
     assert.equal(issue(game,site,'train',unit.id),null,unit.id)
-    assert.equal(p.gold,before.gold-unit.price.gold)
-    assert.equal(p.wood,before.wood-unit.price.wood)
+    for(const k of ['food','wood','gold','iron'])assert.equal(p[k],before[k]-(unit.price[k]??0),unit.id+' '+k)
     for(let i=0;i<unit.ticks;i++)step(game)
     assert.equal(game.entities.at(-1).unit,unit.id)
     assert.equal(game.entities.at(-1).hp,unit.hp)
   }
 })
 
-test('archery upgrades apply to existing troops and do not unlock mounts',()=>{
+test('archery upgrades apply to existing troops',()=>{
   const game=createGame(2,{startEpoch:2,stock:'deathmatch'})
   const site=range(game),p=game.players[0]
   assert.equal(issue(game,site,'train','slinger'),null)
@@ -56,6 +56,31 @@ test('archery upgrades apply to existing troops and do not unlock mounts',()=>{
     assert.equal(soldier.unit,id)
     assert.equal(issue(game,site,'train',unit.previous),'invalid')
     const {train,upgrade}=productionOptions(game.settings,p,site.type)
-    assert.ok([...train,...upgrade].every(u=>u.population===1))
+    assert.ok([...train,...upgrade].every(u=>u.population<=2))
   }
+})
+
+for(const profile of ['EE','AoC'])test(profile+' mounted archers take two population slots and upgrade to cavalry without attribute ranks',()=>{
+  const game=createGame(2,{profile,startEpoch:4,stock:'deathmatch'})
+  const site=range(game),p=game.players[0]
+  const free=200-6
+  assert.equal(issue(game,site,'train','elephant-archer'),null)
+  assert.equal(population(game,0).reserved,2)
+  assert.equal(issue(game,site,'cancel','soldier'),null)
+  assert.equal(population(game,0).reserved,0)
+  assert.equal(issue(game,site,'train','chariot-archer'),null)
+  assert.equal(population(game,0).free,free-2)
+  for(let i=0;i<76;i++)step(game)
+  const chariot=game.entities.at(-1)
+  assert.equal(chariot.unit,'chariot-archer')
+  assert.equal(chariot.hp,180)
+  assert.equal(command(game,0,{type:'attribute',ids:[chariot.id],kind:'health'}),'invalid')
+  p.epoch=6
+  assert.equal(issue(game,site,'upgrade','cavalry-archer'),null)
+  for(let i=0;i<116;i++)step(game)
+  assert.equal(chariot.unit,'cavalry-archer')
+  assert.deepEqual([chariot.hp,chariot.maxHp],[275,275])
+  assert.equal(issue(game,site,'train','chariot-archer'),'invalid')
+  assert.equal(issue(game,site,'train','cavalry-archer'),null)
+  assert.equal(issue(game,site,'train','elephant-archer'),'invalid')
 })
