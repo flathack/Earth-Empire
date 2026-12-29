@@ -17,6 +17,7 @@ import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
+import {faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {medicalRank,careLabel,medicalLabel} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
@@ -108,12 +109,19 @@ const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate
 const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
+names.temple=lang==='de'?'Tempel':'Temple'
+for(const [kind,unit] of Object.entries(specialists))names[kind]=unit[lang]
+names.quake=lang==='de'?'Erdbeben':'Earthquake'
+names.storm=lang==='de'?'Sturm':'Storm'
 for(const tech of technologies)names[tech.id]=tech[lang]
 const marchLabels={
   short:'Kurze Linie',long:'Lange Linie',loose:'Lockere Linie',staggered:'Versetzte Linie',
   deep:'Tiefer Keil',shallow:'Flacher Keil',circle:'Kreis nach vorn',outward:'Kreis nach außen'
 }
 const errors={
+  power:lang==='de'?'Zu wenig Energie':'Insufficient energy',
+  recovering:lang==='de'?'Erholung läuft':'Still recovering',
+  conversion:lang==='de'?'Ziel, Reichweite, Schutz und freie Plätze prüfen':'Check target, range, protection and free population',
   hold:'Ein angehaltenes Transportboot mit passenden Plätzen wählen',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
   shore:'Hafen am Flussufer mit freier Ausfahrt platzieren',
@@ -198,7 +206,7 @@ function showFish(){
   if(source.type==='boat')notice('Rechtsklick auf den Fischgrund zum Fischen')
 }
 function stopSelection(){
-  if(building==='patrol'){building=false;notice('')}
+  if(building==='patrol'||disasters.includes(building)){building=false;notice('')}
   const units=party()
   for(const boats of [false,true]){
     const group=units.filter(e=>(e.type==='boat')===boats)
@@ -228,7 +236,8 @@ function refresh(){
   const p=game.players[player]
   const units=game.entities.filter(e=>ids.includes(e.id))
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
-  if(building&&(!units.length||units.some(e=>e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier')))){
+  if(building&&(!units.length||units.some(e=>e.owner!==player||(disasters.includes(building)?
+    e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
     building=false;scene.preview(null);notice('')
   }
   ids=units.map(e=>e.id)
@@ -295,6 +304,15 @@ function refresh(){
   }
   if(e?.owner===player&&!e.buildLeft){
     if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p))
+    if(e.type==='temple')$('info').textContent+=(lang==='de'?' · Schutzradius ':' · Protection radius ')+templeRadius(p)+' m'
+    if(specialist(e.type)){
+      $('info').textContent+=' · '+t('Reichweite')+' '+faithRange(p,e.type)+' m'
+      if(e.type==='prophet')$('info').textContent+=(lang==='de'?' · Energie ':' · Energy ')+e.power+'/100'
+      if(e.order?.type==='invoke'||e.order?.type==='convert')
+        $('info').textContent+=(lang==='de'?' · Wirkt in ':' · Casting ')+(e.order.left/10).toFixed(1)+' s'
+      else if(e.cooldown)$('info').textContent+=(lang==='de'?' · Erholung ':' · Recovery ')+Math.ceil(e.cooldown/10)+' s'
+      else if(e.type==='priest')$('info').textContent+=(lang==='de'?' · Gegner rechts anklicken':' · Right-click an enemy')
+    }
     if(game.medicine&&e.type==='hospital')$('info').textContent+=' · '+careLabel(medicalRank(p,'healing'),lang)
     if(game.ward&&e.type==='university')$('info').textContent+=' · '+wardInfo(kernel.ward_radius(wardLevel(p)))
     if(e.type==='soldier'&&protectedByUniversity(game,e))$('info').textContent+=' · '+wardLabel
@@ -320,14 +338,14 @@ function refresh(){
     }
   }
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
-  const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'||b.type==='university'||b.type==='hospital'))
+  const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'||b.type==='university'||b.type==='hospital'||b.type==='temple'))
     .flatMap(b=>b.queue.map(q=>q.kind))
-  const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier'].includes(e.type))
+  const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier','priest','prophet'].includes(e.type))
   const choice=selectedFormation(units)
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
-  const signature=[unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[e?.owner,specialist(e?.type)&&!!e.cooldown,e?.power,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -407,7 +425,26 @@ function refresh(){
     if(canBuildRange(p))build('archery')
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
     if(game.medicine&&p.epoch>=3)build('hospital')
+    if(game.faith)build('temple')
     if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
+  }
+  if(e.type==='temple'){
+    for(const [kind,spec] of Object.entries(specialists)){
+      const train=action(names[kind]+' · '+spec.price.food+' '+names.food+' + '+spec.price.gold+' '+names.gold,
+        ()=>send('train',{kind}))
+      train.title='♥ '+faithHealth(p,kind)+' · '+spec.ticks/10+' s'
+      train.disabled=free<1
+    }
+  }
+  if(units.length===1&&e.type==='prophet'){
+    for(const kind of disasters){
+      const f=patterns[kind]
+      const spell=action(names[kind]+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
+        building=kind;scene.preview(null);notice('Ziel anklicken · Esc zum Abbrechen',0)
+      })
+      spell.title=f.radius+' m · '+f.pulses+' × '+f.damage+(lang==='de'?' Schaden':' damage')
+      spell.disabled=!!e.cooldown||e.power<f.cost
+    }
   }
   if(e.type==='dock'){
     const train=action(names.boat+' · '+kernel.boat_wood()+' '+names.wood,()=>send('train',{kind:'boat'}))
@@ -458,7 +495,7 @@ function refresh(){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.site==='hospital'?medicalLabel(tech,lang):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.site==='temple'?faithLabel(tech,lang):tech.site==='hospital'?medicalLabel(tech,lang):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')
@@ -570,7 +607,7 @@ function rally(x,z,target){
   return true
 }
 function party(){
-  return game.entities.filter(u=>u.owner===player&&ids.includes(u.id)&&['villager','soldier','boat'].includes(u.type))
+  return game.entities.filter(u=>u.owner===player&&ids.includes(u.id)&&['villager','soldier','priest','prophet','boat'].includes(u.type))
 }
 function orderError(code){
   if(isGenerated(game?.settings)){
@@ -684,7 +721,12 @@ canvas.onpointerup=e=>{
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;scene.preview(null);notice('')
-    if(kind==='patrol'){
+    if(disasters.includes(kind)){
+      if(e.button===0){
+        send('invoke',{kind,x:hit.x,z:hit.z})
+        scene.confirm(hit,'attack')
+      }
+    }else if(kind==='patrol'){
       if(e.button===0){
         send('patrol',{x:hit.x,z:hit.z,append:e.shiftKey})
         scene.confirm(hit,'move')
@@ -709,6 +751,11 @@ canvas.onpointerup=e=>{
       if(!actors.length)return notice('Bitte nur Bürger auswählen')
       scene.confirm(hit,type)
       send(type,{ids:actors.map(u=>u.id),target:target.id})
+      return
+    }
+    if(land.length===1&&land[0].type==='priest'&&target&&!target.remembered&&target.owner>=0&&target.owner!==player&&!allied(target.owner)){
+      send('convert',{ids:[land[0].id],target:target.id})
+      scene.confirm(hit,'attack')
       return
     }
     const repair=target?.hp<target?.maxHp&&target.queue&&land.every(u=>u.type==='villager')

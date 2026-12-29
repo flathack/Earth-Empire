@@ -1,3 +1,4 @@
+import {templeModel} from './temple.js'
 import {hospitalModel} from './hospital.js'
 import {universityModel} from './university.js'
 import {houseModel} from './house.js'
@@ -39,6 +40,8 @@ export async function models(benchmark=false){
   if(!benchmark)finishLodge(house)
   return (e,gear)=>{
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
+    if(e.type==='temple')return templeModel(colors[e.owner])
+    if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type)
     if(e.type==='hospital')return hospitalModel(colors[e.owner])
     if(e.type==='university')return universityModel(colors[e.owner])
     if(e.type==='house')return houseModel(colors[e.owner],e.id)

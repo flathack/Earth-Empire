@@ -11,7 +11,8 @@ import {kernel} from '../web/kernel.js'
 import {epochs,advancement} from '../web/epochs.js'
 
 function effect(tech){
-  const kinds=['percent','fee','buildingSight','buildingHp','dockRepair','universityWard','citizenCombat','healing','citizenSpeed','population'].filter(k=>tech[k]!==undefined)
+  const kinds=['percent','fee','buildingSight','buildingHp','dockRepair','universityWard','citizenCombat','healing','citizenSpeed','population',
+    'prophetHp','prophetSpeed','prophetRange','templeWard','priestHp','priestSpeed','conversionRange','conversionTarget','conversionCooldown'].filter(k=>tech[k]!==undefined)
   if(kinds.length!==1)throw Error('Ambiguous effect for '+tech.id)
   const kind=kinds[0]
   if(kind==='percent')return {harvest:{resource:tech.resource,percent:tech.percent}}
@@ -45,6 +46,8 @@ export function catalogue(profile){
     transport:{id:'transport',base:'boat',site:'dock',price:costs.transport,ticks:duration.transport,
       capacity:kernel.transport_capacity(),hp:kernel.transport_hp()},
     units:[...roster(profile).map(unit('barracks')),...archers(profile).map(unit('archery')),
+      ...['priest','prophet'].map(id=>unit('temple')({id,object:structureID(profile,id),
+        from:1,to:endEpoch,price:costs[id],ticks:duration[id]})),
       unit('dock')({id:'boat',object:structureID(profile,'boat'),from:2,to:profile==='EE'?14:15,
         price:costs.boat,ticks:duration.boat}),
       {id:'villager',object:villager,family:targetFamily(villager),site:'town',

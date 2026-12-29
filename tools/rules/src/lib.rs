@@ -1,5 +1,5 @@
 //! Native audit of project-owned data. No input from local research is bundled.
-use earth_sim::{abilities, fishing, harvest, medicine, progression, shipyard, transport};
+use earth_sim::{abilities, faith, fishing, harvest, medicine, progression, shipyard, transport};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -75,6 +75,15 @@ enum Effect {
     Fee(u8),
     DockRepair(u32),
     UniversityWard(u32),
+    ProphetHp(u32),
+    ProphetSpeed(u32),
+    ProphetRange(u32),
+    TempleWard(u32),
+    PriestHp(u32),
+    PriestSpeed(u32),
+    ConversionRange(u32),
+    ConversionTarget(u32),
+    ConversionCooldown(u32),
     CitizenCombat(u32),
     Healing(u32),
     CitizenSpeed(u32),
@@ -172,8 +181,15 @@ impl Catalogue {
         let mut families: BTreeMap<_, _> = self
             .buildings
             .iter()
+            // The local Gold audit cannot resolve the scenario-only ID.
+            .filter(|b| b.id.0 != "temple")
             .map(|b| (b.object.0, b.family.0))
-            .chain(self.units.iter().map(|u| (u.object.0, u.family.0)))
+            .chain(
+                self.units
+                    .iter()
+                    .filter(|u| u.site.0 != "temple")
+                    .map(|u| (u.object.0, u.family.0)),
+            )
             .collect();
         if let Some(boat) = self.units.iter().find(|u| u.id.0 == "boat") {
             for hull in &self.refits {
@@ -298,6 +314,86 @@ impl Catalogue {
             .ok_or("missing hospital")?;
         if hospital.object.0 != 62 || hospital.family.0 != 3 {
             return Err("invalid hospital object".into());
+        }
+        if !self
+            .buildings
+            .iter()
+            .any(|b| b.id.0 == "temple" && b.object.0 == 65534 && b.family.0 == 3)
+        {
+            return Err("invalid temple".into());
+        }
+        for (id, object, food, gold, ticks) in [
+            ("priest", 65533, 75, 50, 60),
+            ("prophet", 65532, 100, 100, 80),
+        ] {
+            let cost = Cost {
+                food,
+                gold,
+                ..Default::default()
+            };
+            if !self.units.iter().any(|u| {
+                u.id.0 == id
+                    && u.object.0 == object
+                    && u.site.0 == "temple"
+                    && u.family.0 == 36
+                    && u.price == cost
+                    && u.from == 1
+                    && u.to == max
+                    && u.ticks == ticks
+                    && u.previous.is_none()
+            }) {
+                return Err("invalid specialist".into());
+            }
+        }
+        let mut temple = 0;
+        for (line, epochs) in faith::LINES.iter().zip(faith::EPOCHS) {
+            let mut previous = None;
+            for (i, &epoch) in epochs.iter().enumerate() {
+                let rank = i as u32 + 1;
+                let id = format!("{line}{rank}");
+                let r = self
+                    .research
+                    .iter()
+                    .find(|r| r.id.0 == id)
+                    .ok_or("missing temple research")?;
+                let cost = Cost {
+                    wood: faith::faith_wood(rank),
+                    gold: faith::faith_gold(rank),
+                    ..Default::default()
+                };
+                let actual = match r.effect {
+                    Effect::ProphetHp(n) => ("prophetHp", n),
+                    Effect::ProphetSpeed(n) => ("prophetSpeed", n),
+                    Effect::ProphetRange(n) => ("prophetRange", n),
+                    Effect::TempleWard(n) => ("templeWard", n),
+                    Effect::PriestHp(n) => ("priestHp", n),
+                    Effect::PriestSpeed(n) => ("priestSpeed", n),
+                    Effect::ConversionRange(n) => ("conversionRange", n),
+                    Effect::ConversionTarget(n) => ("conversionTarget", n),
+                    Effect::ConversionCooldown(n) => ("conversionCooldown", n),
+                    _ => return Err(format!("invalid temple effect {id}")),
+                };
+                if r.site.0 != "temple"
+                    || actual != (*line, rank)
+                    || r.price != cost
+                    || r.ticks != faith::faith_ticks()
+                    || u32::from(r.epoch) != epoch
+                    || r.requires.as_ref() != previous
+                {
+                    return Err(format!("invalid temple research {id}"));
+                }
+                previous = (line != &"conversionTarget").then_some(&r.id);
+                temple += 1;
+            }
+        }
+        if self
+            .research
+            .iter()
+            .filter(|r| r.site.0 == "temple")
+            .count()
+            != temple
+        {
+            return Err("extra temple research".into());
         }
         let mut medical = 0;
         for (index, (line, epochs)) in medicine::LINES.iter().zip(medicine::EPOCHS).enumerate() {
@@ -451,6 +547,15 @@ impl Catalogue {
                     };
                     r.site.0 == site && (1..100).contains(&percent)
                 }
+                Effect::ProphetHp(_)
+                | Effect::ProphetSpeed(_)
+                | Effect::ProphetRange(_)
+                | Effect::TempleWard(_)
+                | Effect::PriestHp(_)
+                | Effect::PriestSpeed(_)
+                | Effect::ConversionRange(_)
+                | Effect::ConversionTarget(_)
+                | Effect::ConversionCooldown(_) => r.site.0 == "temple",
                 Effect::CitizenCombat(_)
                 | Effect::Healing(_)
                 | Effect::CitizenSpeed(_)

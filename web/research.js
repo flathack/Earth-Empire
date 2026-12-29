@@ -1,3 +1,4 @@
+import {templeResearch} from './faith.js'
 import {medicalResearch} from './medicine.js'
 import {validateTiers} from './progression.js'
 import {kernel} from './kernel.js'
@@ -107,8 +108,9 @@ export function protectedByUniversity(game,target){
   return game.entities.some(site=>site.type==='university'&&site.owner===target.owner&&
     site.hp>0&&!site.buildLeft&&kernel.ward_covers(level,site.x-target.x,site.z-target.z))
 }
-technologies.push(...medicalResearch)
+technologies.push(...medicalResearch,...templeResearch)
 export function enabled(game,tech){
+  if(tech.site==='temple')return game.faith===1
   if(tech.site==='hospital')return game.medicine===1
   if(tech.universityWard)return game.ward===1
   if(tech.dockRepair)return game.shipyard===1

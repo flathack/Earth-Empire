@@ -25,7 +25,7 @@ export function heal(game){
   const sites=game.entities.filter(e=>e.type==='hospital'&&e.hp>0&&!e.buildLeft&&!e.planned)
   if(!sites.length)return
   const patients=game.entities.filter(e=>e.owner>=0&&e.hp>0&&e.hp<e.maxHp&&
-    (e.type==='villager'||e.type==='soldier'||e.type==='dog'))
+    (e.type==='villager'||e.type==='soldier'||e.type==='priest'||e.type==='prophet'||e.type==='dog'))
   if(!patients.length)return
   let levels=0
   for(const [seat,player] of game.players.entries())levels|=medicalRank(player,'healing')<<(4*seat)

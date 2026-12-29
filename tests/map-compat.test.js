@@ -1,3 +1,4 @@
+import {techById} from '../web/research.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -19,7 +20,7 @@ for(const [profile,mapType,expected] of starts){
     for(let n=1;n<=8;n++){
       for(const seed of seeds){
         // a41feea predates harvesting and wildlife. Compare all original fields.
-        const {harvest,hunting,fishing,ballistics,transport,foraging,shipyard,ward,medicine,attributes,...initial}=createGame(n,{profile,mapType,seed})
+        const {harvest,hunting,fishing,ballistics,transport,foraging,shipyard,ward,medicine,faith,attributes,...initial}=createGame(n,{profile,mapType,seed})
         assert.equal(harvest,1)
         assert.equal(hunting,1)
         assert.equal(fishing,1)
@@ -29,6 +30,7 @@ for(const [profile,mapType,expected] of starts){
         assert.equal(shipyard,1)
         assert.equal(ward,1)
         assert.equal(medicine,1)
+        assert.equal(faith,1)
         assert.equal(attributes,1)
         // a41feea selected movement 5. Preserve its field order and checksum.
         assert.equal(initial.movement,7)
@@ -44,6 +46,7 @@ for(const [profile,mapType,expected] of starts){
           assert.ok(Math.abs(Math.hypot(animal.x-town.x,animal.z-town.z)-12)<.001)
         }
         initial.entities=initial.entities.filter(e=>e.type!=='deer'&&e.type!=='fish')
+        for(const p of initial.players)p.tech=p.tech.filter(id=>techById.get(id).site!=='temple')
         hash.update(JSON.stringify(initial))
       }
     }

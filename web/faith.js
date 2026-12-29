@@ -1,0 +1,55 @@
+import {kernel} from './kernel.js'
+
+const lines=[
+  ['prophetHp','Standhaftigkeit','Fortitude'],
+  ['prophetSpeed','Pilgerwege','Pilgrim roads'],
+  ['prophetRange','Weitsicht','Foresight'],
+  ['templeWard','Zuflucht','Sanctuary'],
+  ['priestHp','Fasten','Fasting'],
+  ['priestSpeed','Wanderpredigt','Itinerant ministry'],
+  ['conversionRange','Redekunst','Oratory'],
+  ['conversionTarget','Priester bekehren','Convert priests'],
+  ['conversionCooldown','Besinnung','Contemplation'],
+]
+export const specialists={
+  priest:{de:'Priester',en:'Priest',price:{food:75,gold:50},ticks:60},
+  prophet:{de:'Prophet',en:'Prophet',price:{food:100,gold:100},ticks:80},
+}
+export const specialist=type=>type==='priest'||type==='prophet'
+export const templeResearch=[]
+const chains=new Map()
+for(const [line,[effect,de,en]] of lines.entries()){
+  const ids=[]
+  for(let rank=1;kernel.faith_epoch(line,rank);rank++){
+    const id=effect+rank
+    const names=effect==='conversionTarget'?
+      (rank===1?{de,en}:{de:'Gebäude bekehren',en:'Convert buildings'}):
+      {de:de+' '+rank,en:en+' '+rank}
+    templeResearch.push({id,site:'temple',...names,[effect]:rank,epoch:kernel.faith_epoch(line,rank),
+      requires:kernel.faith_linked(line,rank)?ids.at(-1):undefined,
+      price:{wood:kernel.faith_wood(rank),gold:kernel.faith_gold(rank)},ticks:kernel.faith_ticks()})
+    ids.push(id)
+  }
+  chains.set(effect,ids)
+}
+export const faithRank=(p,line)=>1+chains.get(line).findLastIndex(id=>p?.tech?.includes(id))
+export const faithHealth=(p,type)=>kernel.faith_hp(type==='prophet',faithRank(p,type+'Hp'))
+export const faithSpeed=(p,type)=>kernel.faith_speed(type==='prophet',faithRank(p,type+'Speed'))
+export const faithRange=(p,type)=>kernel.faith_range(type==='prophet',faithRank(p,type==='prophet'?'prophetRange':'conversionRange'))
+export const templeRadius=p=>kernel.temple_radius(faithRank(p,'templeWard'))
+export const near=(a,b,r)=>!!kernel.faith_near(a.x-b.x,a.z-b.z,r)
+export const disasters=['storm','quake']
+export const patterns=Object.fromEntries(disasters.map(kind=>{
+  const [cost,radius,pulses,damage]=[0,1,2,3].map(i=>kernel.disaster_stat(kind==='quake',i))
+  return [kind,{cost,radius,pulses,damage}]
+}))
+export function faithLabel(t,lang){
+  if(t.templeWard)return (lang==='de'?'Schutzradius ':'Protection radius ')+kernel.temple_radius(t.templeWard)+' m'
+  if(t.conversionTarget)return t[lang]
+  if(t.conversionCooldown)return (lang==='de'?'Erholung ':'Recovery ')+kernel.faith_recovery(false,true)/10+' s'
+  const prophet=!!(t.prophetHp||t.prophetSpeed||t.prophetRange)
+  const name=specialists[prophet?'prophet':'priest'][lang]+' · '
+  if(t.prophetHp||t.priestHp)return name+kernel.faith_hp(prophet,t.prophetHp||t.priestHp)+(lang==='de'?' TP':' HP')
+  if(t.prophetSpeed||t.priestSpeed)return name+(10*kernel.faith_speed(prophet,t.prophetSpeed||t.priestSpeed)).toFixed(1)+' m/s'
+  return name+kernel.faith_range(prophet,t.prophetRange||t.conversionRange)+' m'
+}

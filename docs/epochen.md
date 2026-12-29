@@ -69,12 +69,12 @@ In beiden Profilen wurde ein verwundeter Keulenkämpfer vor dem Aufstieg ausgebi
 | Kornspeicher | 5 | 5 |
 | [Hospital](hospital.md) | 18 | 18 |
 | Universität | 15 | 15 |
-| Tempel | 0 | 28 |
-| Gesamt | 60 | 88 |
+| [Tempel](tempel.md) | 28 | 28 |
+| Gesamt | 88 | 88 |
 
 Der lokale Abgleich mit `node tools/check-progression.mjs --local` ordnet alle 88 aktiven Einträge über Bauort, Epoche und Wirkungsart den dokumentierten Stufen zu. Er prüft 105 Attributzeilen und 63 Freischaltungen mit dem Rust-Graphprüfer. Für die Bekehrung von Priestern und von Gebäuden ist zwischen den Stufen VII und VIII keine direkte Freischaltung eingetragen. Weitere Laufzeitbedingungen sind noch zu prüfen.
 
-Die Preise und Zeiten der 18 Hospitalstufen stimmen in beiden Profilen mit den lokalen Tabellen überein. Für einige [Wirkungen](hospital.md#offene-vergleiche) fehlen noch Vergleichspartien. Für den [Tempel](https://github.com/flathack/Earth-Empire/issues/153) fehlen 28 Stufen im Hauptspiel.
+Die Preise und Zeiten der 18 Hospitalstufen stimmen in beiden Profilen mit den lokalen Tabellen überein. Für einige [Wirkungen](hospital.md#offene-vergleiche) fehlen noch Vergleichspartien. Die 28 [Tempelstufen](tempel.md) verwenden vorläufige Preise und Wirkungen.
 
 Die 157 Typwechsel enthalten 156 verschiedene Paare. Zwei Ereignisse betreffen dieselbe Aufwertung vom Frontsoldaten zum Marineinfanteristen. Die Zählung behält beide Verweise bei. Die 21 Vorgängerbeziehungen im veröffentlichten Einheitenkatalog umfassen auch berittene Bogenschützen, die noch nicht ausgebildet werden können. Für den Vergleich mit den 157 lokalen Typwechseln liest `node tools/check-progression.mjs --local` die Tabellen `EE/Typwechsel.csv` und `EE/Kampf.csv` unter `local/recherche/`. Es prüft die Zeilenzahl und die vorhandenen Typenpaare. Für Auslöser, Kosten und Dauer dienen die separaten Infanterie- und Bogenschützenprüfungen. Der anschließende Lauf mit den lokalen Tabellen fand alle 21 Typenpaare in insgesamt 22 der 157 Zeilen. Mit den vier Fischerboot-Aufwertungen deckt der Katalog 26 der 157 Zeilen ab. 131 Zeilen bleiben ohne entsprechendes Katalogpaar. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich Objekt-IDs, Zielklassen und die Erweiterung. Mehrere Ereignisse können dasselbe Paar verwenden. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
 
@@ -105,7 +105,7 @@ Die lokalen Effektketten ändern je Stufe die Attribute 31 und 32 der Gruppe 92 
 
 ## Bekehrungsschutz
 
-Eine fertige eigene Universität schützt Infanterie im Umkreis von 8 m. Die Anzeige an der Universität nennt den Radius, die Auswahl eines Soldaten zeigt den Schutz innerhalb des Kreises an. Eine Baustelle oder ein zerstörtes Gebäude zählt nicht. Priester sind bisher nur im [kontrollierten Gefecht](faehigkeiten.md) verfügbar. Dort bricht eine laufende Bekehrung ab, sobald das Ziel geschützt ist.
+Eine fertige eigene Universität schützt Infanterie im Umkreis von 8 m. Die Anzeige an der Universität nennt den Radius, die Auswahl eines Soldaten zeigt den Schutz innerhalb des Kreises an. Eine Baustelle oder ein zerstörtes Gebäude zählt nicht. Im [Hauptspiel](tempel.md) und im [kontrollierten Gefecht](faehigkeiten.md) bricht eine laufende Bekehrung ab, sobald das Ziel geschützt ist.
 
 | Forschung | Epoche | Holz | Eisen | Radius |
 |---|---:|---:|---:|---:|

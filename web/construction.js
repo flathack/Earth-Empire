@@ -8,6 +8,7 @@ export const buildings={
   barracks:{wood:225,ticks:90},
   archery:{wood:archeryRange.price.wood,ticks:archeryRange.ticks},
   farm:{wood:50,ticks:60},
+  temple:{wood:125,stone:75,ticks:90,hp:850},
   hospital:{wood:250,stone:100,ticks:220,hp:1000},
   university:{wood:175,stone:50,ticks:110,hp:1000},
   granary:{wood:125,ticks:60}
@@ -23,7 +24,7 @@ export function refund(site,resource='wood'){
 
 export function footprint(e){
   if(['town','capital','settlement'].includes(e.type))return 3
-  if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='university')return 2
+  if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='temple'||e.type==='hospital'||e.type==='university')return 2
   if(e.type==='house'||e.type==='farm'||e.type==='granary')return 1.65
   return e.owner===-1?.8:.35
 }
@@ -49,7 +50,7 @@ export function checkSite(entities,owner,type,{x,z},settings){
   }
   for(const e of entities){
     if(!e.hp||e.planned&&e.owner!==owner)continue
-    const unit=e.type==='villager'||e.type==='soldier'
+    const unit=['priest','prophet','villager','soldier'].includes(e.type)
     if(unit&&(type==='farm'||e.owner===owner))continue
     if(kernel.site_overlaps(e.x-x,e.z-z,radius,footprint(e),unit))return {error:'occupied'}
   }

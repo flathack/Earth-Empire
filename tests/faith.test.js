@@ -1,0 +1,264 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {command,step,createGame} from '../src/sim.js'
+import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
+import {updateVision,playerView,canTarget} from '../src/visibility.js'
+import {checkSave,IncompatibleSave} from '../src/saves.js'
+import {templeResearch,specialists,faithRange,faithHealth,templeRadius} from '../web/faith.js'
+import {population} from '../web/population.js'
+import {templeModel} from '../web/temple.js'
+import {footprint} from '../web/construction.js'
+
+function run(game,n){while(n-->0)step(game)}
+const find=(game,type,owner=0)=>game.entities.find(e=>e.type===type&&e.owner===owner)
+const order=(game,e,type,options={})=>command(game,e.owner,{type,ids:[e.id],...options})
+const specimen=(game)=>({version:1,seats:['a','b'],game})
+function setup(profile,startEpoch){
+  const game=createGame(2,{profile,startEpoch,stock:'deathmatch'})
+  const worker=find(game,'villager')
+  assert.equal(order(game,worker,'build',{kind:'temple',x:-10.125,z:8.25}),null)
+  run(game,200)
+  const site=find(game,'temple')
+  assert.deepEqual([site.x,site.z,site.buildLeft],[-10.125,8.25,0])
+  return {game,site,p:game.players[0]}
+}
+function train(game,kind){
+  const id=game.nextId
+  assert.equal(order(game,find(game,'temple'),'train',{kind}),null)
+  run(game,specialists[kind].ticks)
+  const trained=game.entities.find(e=>e.id===id)
+  assert.equal(trained.type,kind)
+  assert.equal(trained.hp,faithHealth(game.players[0],kind))
+  return trained
+}
+function start(game,actor,type,options){
+  const fog=updateVision(game),data={...specimen(game),fog,replay:recordFrom(game,fog)}
+  const cmd={type,ids:[actor.id],...options}
+  assert.ok(canTarget(game,fog[0],cmd))
+  assert.equal(command(game,0,cmd),null)
+  recordOrder(data,0,1,cmd)
+  return data
+}
+function finish(data,n){
+  const saved=JSON.parse(JSON.stringify(data))
+  checkSave(saved)
+  run(data.game,n)
+  run(saved.game,n)
+  checkSave(saved)
+  assert.equal(checksum(data.game),checksum(saved.game))
+  assert.equal(checksum(data.game),checksum(replay(data.replay,data.game.tick)))
+}
+
+for(const profile of ['EE','AoC'])for(const tech of templeResearch)
+test(profile+' buys '+tech.id+' with exact costs, load and replay',()=>{
+  const {game,site,p}=setup(profile,tech.epoch)
+  const {wood,gold}=p
+  if(tech.requires)assert.ok(p.tech.includes(tech.requires))
+  const data=start(game,site,'research',{kind:tech.id})
+  assert.equal(order(game,site,'research',{kind:tech.id}),'queued')
+  run(game,59)
+  assert.ok(!p.tech.includes(tech.id))
+  finish(data,1)
+  assert.ok(p.tech.includes(tech.id))
+  assert.deepEqual([p.wood,p.gold],[wood-tech.price.wood,gold-tech.price.gold])
+  assert.equal(order(game,site,'research',{kind:tech.id}),'epoch')
+})
+
+for(const [role,id,epoch,before,after] of [
+  ['priest','priestHp1',2,65,75],['prophet','prophetHp1',1,80,95],
+])test(role+' wounds rescale once and new recruits inherit the maximum',()=>{
+  const {game,site}=setup('EE',epoch)
+  const first=train(game,role)
+  first.hp=before/5
+  assert.equal(order(game,site,'research',{kind:id}),null)
+  run(game,60)
+  assert.deepEqual([first.hp,first.maxHp],[after/5,after])
+  assert.equal(train(game,role).hp,after)
+  assert.equal(population(game,0).active,8)
+})
+
+test('the two conversion permissions are independent, including a captured queue',()=>{
+  const {game,site,p}=setup('EE',8)
+  p.tech=p.tech.filter(id=>id!=='conversionTarget1')
+  const priest=train(game,'priest')
+  const other={...priest,owner:1,id:game.nextId++,x:priest.x+2}
+  game.entities.push(other)
+  const barracks=find(game,'barracks',1)
+  Object.assign(barracks,{x:priest.x+5,z:priest.z})
+  const convert=target=>order(game,priest,'convert',{target:target.id})
+  assert.equal(convert(other),'conversion')
+  assert.equal(convert(barracks),'conversion')
+  assert.equal(order(game,site,'research',{kind:'conversionTarget2'}),null)
+  run(game,60)
+  assert.equal(convert(other),'conversion')
+  barracks.rally={type:'move',x:1,z:1}
+  assert.equal(order(game,barracks,'train',{kind:'soldier'}),null)
+  const data=start(game,priest,'convert',{target:barracks.id})
+  run(game,29)
+  assert.equal(barracks.owner,1)
+  finish(data,1)
+  assert.equal(barracks.owner,0)
+  assert.deepEqual(barracks.queue,[])
+  assert.equal(barracks.rally,undefined)
+  run(game,60)
+  p.tech=p.tech.filter(id=>id!=='conversionTarget2')
+  p.tech.push('conversionTarget1')
+  barracks.owner=1
+  assert.equal(convert(barracks),'conversion')
+  assert.equal(convert(other),null)
+  run(game,30)
+  assert.equal(other.owner,0)
+})
+
+test('loss of range, protection, movement, stop and target death interrupt conversion',()=>{
+  for(const reason of ['range','ward','move','stop','death','full']){
+    const {game}=setup('AoC',3)
+    const priest=train(game,'priest'),unit=find(game,'soldier',1)
+    Object.assign(unit,{x:priest.x+8,z:priest.z})
+    assert.equal(order(game,priest,'convert',{target:unit.id}),null)
+    run(game,29)
+    if(reason==='range')unit.x+=.001
+    if(reason==='ward')game.entities.push({type:'university',id:game.nextId++,owner:1,hp:1,x:unit.x+8,z:unit.z})
+    if(reason==='move'||reason==='stop')assert.equal(order(game,priest,reason,{x:-20,z:20}),null)
+    if(reason==='death')unit.hp=0
+    if(reason==='full')while(population(game,0).free>0)game.entities.push({...find(game,'villager'),id:game.nextId++})
+    step(game)
+    assert.equal(unit.owner,1,reason)
+    assert.notEqual(priest.order?.type,'convert',reason)
+  }
+})
+
+test('conversion respects fog, private commands, teams and simultaneous casts',()=>{
+  const {game}=setup('EE',4)
+  const first=train(game,'priest'),second=train(game,'priest')
+  const target=find(game,'soldier',1)
+  const cmd={type:'convert',target:target.id}
+  assert.equal(canTarget(game,updateVision(game)[0],cmd),false)
+  Object.assign(target,{x:first.x+3,z:first.z})
+  game.teams=[0,0]
+  assert.equal(order(game,first,'convert',cmd),'conversion')
+  delete game.teams
+  for(const e of [first,second])assert.equal(order(game,e,'convert',cmd),null)
+  const enemy=playerView(game,1,updateVision(game)[1])
+  assert.equal(find(enemy,'priest').order,undefined)
+  assert.equal(find(enemy,'priest').cooldown,undefined)
+  run(game,30)
+  assert.equal(target.owner,0)
+  assert.equal(population(game,0).active,9)
+  assert.equal(population(game,1).active,5)
+  assert.equal(first.cooldown,60)
+  assert.equal(order(game,first,'convert',cmd),'recovering')
+})
+
+test('storm pulses survive a save and the prophet, and respect temple protection',()=>{
+  const {game}=setup('EE',1)
+  const prophet=train(game,'prophet'),enemy=find(game,'soldier',1)
+  const {x,z}=prophet
+  Object.assign(enemy,{x:x+5,z})
+  const hp=enemy.hp
+  const data=start(game,prophet,'invoke',{x,z,kind:'storm'})
+  run(game,9)
+  assert.equal(enemy.hp,hp)
+  step(game)
+  assert.equal(enemy.hp,hp-6)
+  assert.equal(prophet.power,62)
+  assert.equal(playerView(game,0,updateVision(game)[0]).disasters[0].owner,undefined)
+  finish(data,10)
+  assert.equal(enemy.hp,hp-12)
+  prophet.hp=0
+  const ward={type:'temple',id:game.nextId++,owner:1,hp:100,x:enemy.x+8,z,queue:[]}
+  game.entities.push(ward)
+  run(game,10)
+  assert.equal(enemy.hp,hp-12)
+  ward.hp=0
+  run(game,10)
+  assert.equal(enemy.hp,hp-18)
+  assert.equal(game.disasters,undefined)
+})
+
+test('late research changes range, actual walking distance, recovery, power and ward radius',()=>{
+  const {game,p}=setup('AoC',15)
+  const priest=train(game,'priest'),prophet=train(game,'prophet')
+  assert.deepEqual([priest.hp,prophet.hp,faithRange(p,'priest'),faithRange(p,'prophet'),templeRadius(p)],[105,125,12,22,12])
+  for(const [unit,speed] of [[priest,.4],[prophet,.36]]){
+    Object.assign(unit,{x:-34,z:26})
+    assert.equal(order(game,unit,'move',{x:-25,z:26}),null)
+    step(game)
+    assert.ok(Math.abs(unit.x+34-speed)<1e-8)
+    unit.order=null
+    unit.z=30
+  }
+  const enemy=find(game,'soldier',1)
+  Object.assign(enemy,{x:priest.x+12,z:priest.z})
+  assert.equal(order(game,priest,'convert',{target:enemy.id}),null)
+  assert.equal(order(game,prophet,'invoke',{kind:'quake',x:prophet.x+22.1,z:30}),'target')
+  assert.equal(order(game,prophet,'invoke',{kind:'quake',x:prophet.x+22,z:30}),null)
+  run(game,30)
+  assert.equal(priest.cooldown,40)
+  assert.equal(enemy.owner,0)
+  run(game,10)
+  assert.equal(order(game,prophet,'invoke',{kind:'quake',x:prophet.x,z:30}),'power')
+  run(game,320)
+  assert.equal(prophet.power,100)
+})
+
+test('reject forged temple state and keep old rules inactive',()=>{
+  const {game,site}=setup('EE',1)
+  const prophet=train(game,'prophet')
+  const data=specimen(game)
+  checkSave(data)
+  for(const change of [{power:101},{maxHp:99},{order:{type:'convert',left:1,target:3}}]){
+    const bad=structuredClone(data)
+    Object.assign(find(bad.game,'prophet'),change)
+    assert.throws(()=>checkSave(bad),IncompatibleSave)
+  }
+  site.queue=[{kind:'priest',total:60,left:61}]
+  assert.throws(()=>checkSave(data),IncompatibleSave)
+  site.queue=[]
+  assert.equal(order(game,prophet,'invoke',{kind:'quake',x:NaN,z:0}),'target')
+  assert.equal(order(game,prophet,'invoke',{kind:'storm',x:prophet.x,z:prophet.z}),null)
+  assert.equal(order(game,prophet,'stop'),null)
+  run(game,10)
+  assert.equal(game.disasters,undefined)
+  delete game.faith
+  assert.throws(()=>checkSave(data),IncompatibleSave)
+  const old=createGame(2,{startEpoch:1})
+  delete old.faith
+  checkSave(specimen(old))
+  assert.equal(order(old,find(old,'villager'),'build',{kind:'temple',x:-10.125,z:8.25}),'invalid')
+  old.faith=2
+  assert.throws(()=>checkSave(specimen(old)),/Tempelversion/)
+})
+
+test('the full temple model fits in the approved footprint',()=>{
+  const model=templeModel(0x4477ff)
+  assert.equal(model.children.length,3)
+  for(const mesh of model.children){
+    const p=mesh.geometry.attributes.position
+    for(let i=0;i<p.count;i++)assert.ok(Math.hypot(p.getX(i),p.getZ(i))<=footprint({type:'temple'}))
+  }
+})
+
+test('private temple audit distinguishes priest, building and prophet targets',async()=>{
+  const {auditTemple}=await import('../tools/faith-audit.mjs')
+  const costs=[],actions=[],areas=[]
+  const names={Hp:'Lebenspunkte',Speed:'Bewegung',Range:'Reichweite',
+    templeWard:'Bereichseffekt',conversionCooldown:'Aufladung',
+    conversionTarget1:'Priester bekehren',conversionTarget2:'Gebäude bekehren'}
+  for(const t of templeResearch){
+    costs.push({Kennung:t.id,Zuordnungen:'b  Temple',Block:t.epoch,Nahrung:0,Holz:t.price.wood,
+      Stein:0,Gold:t.price.gold,Eisen:0,Zeit_roh:30000})
+    const line=t.id.replace(/\d$/,'')
+    const Attribut=names[t.id]??names[line]??names[line.replace(/^(prophet|priest|conversion)/,'')]
+    const Zielgebiet=t.templeWard?'b  Temple':line.startsWith('prophet')?'Prophet':'Priest'
+    actions.push({Aktion:'Attribut',Forschung:t.id,Attribut,Zielgebiet,Wirkbereich:t.id})
+    if(t.templeWard)areas.push({Name:t.id,Radius_roh:8+t.templeWard})
+    if(t.requires)actions.push({Aktion:'Freischaltung',Forschung:t.requires,Zieltechnik:t.id})
+  }
+  const site={Kennung:'b  Temple',Block:1,LP:850,Nahrung:0,Holz:125,Stein:75,Gold:0,Eisen:0,Zeit_roh:45000}
+  const compare=()=>auditTemple(costs,actions,[site],areas)
+  costs[0].Gold++
+  assert.deepEqual(compare(),{stages:28,links:18,prices:27,radii:4,building:true})
+  actions.push({Aktion:'Freischaltung',Forschung:'conversionTarget1',Zieltechnik:'conversionTarget2'})
+  assert.throws(compare,/conversionTarget2/)
+})

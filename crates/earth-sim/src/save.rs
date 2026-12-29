@@ -49,6 +49,7 @@ pub extern "C" fn save_revision(id: u32, current: u32, initial: u32) -> bool {
         10 => Component::Attributes,
         11 => Component::Ward,
         12 => Component::Medicine,
+        13 => Component::Faith,
         _ => return false,
     };
     component.compatible(
@@ -67,6 +68,6 @@ mod tests {
             assert_eq!(save_slot(bad), 0);
         }
         assert_eq!(save_slot(4294967300.), 2);
-        assert!(!save_revision(13, 1, 1));
+        assert!(!save_revision(14, 1, 1));
     }
 }
