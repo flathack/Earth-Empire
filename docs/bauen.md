@@ -1,5 +1,7 @@
 # Bau und Reparatur in Flusswacht
 
+**Freie Platzierung** · Gebäude rasten nicht auf einem Raster ein. Der Klick legt die Position auf dem Gelände fest. Auch mit Umschalt gesetzte Folgeaufträge, Spielstände und Wiederholungen behalten die exakten Koordinaten. Abstände, Kartenrand, Flussufer und die Reichweite des Kornspeichers für Felder gelten weiterhin. Diese Regel weicht bewusst von der Spielreferenz ab.
+
 Mit einem oder mehreren Bürgern ein Gebäude auswählen. Die Vorschau zeigt einen voraussichtlich freien Platz grün und einen belegten Platz oder fehlende Rohstoffe rot. Sie berücksichtigt nur den eigenen Sichtstand. Der Server prüft den Ort und die Ausweichplätze der Einheiten beim Auftrag erneut.
 
 - **Linksklick** erteilt den Auftrag. Ein neuer Bau ohne Umschalttaste hat Vorrang. Anschließend kehren die Bürger zum vorherigen Bau zurück.

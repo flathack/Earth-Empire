@@ -1,7 +1,7 @@
 // Own the test project and its volumes. Never restart a developer's stack.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {once,on} from 'node:events'
 import {appendFile,cp,mkdir,mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -32,13 +32,20 @@ async function checkClient(base){
     const sockets=[]
     page.on('websocket',ws=>sockets.push(ws.url()))
     const url=base+'/?room=compatibility&lite'
-    await page.route('**/health',route=>route.fulfill({json:{ok:true,minClient:2,maxClient:2}}))
+    await page.route('**/health',route=>route.fulfill({headers:{'X-Kernel-Integrity':'outdated'},json:{ok:true}}))
     await page.goto(url)
-    await page.getByText(/Clientstart fehlgeschlagen/).waitFor()
-    assert.ok(requests.includes('/client.wasm'))
-    assert.ok(!requests.includes('/main.js'))
+    await page.getByText(/Spielkern konnte nicht geladen werden/).waitFor()
+    assert.ok(!requests.includes('/earth_sim.wasm'))
     assert.deepEqual(sockets,[])
     await page.unroute('**/health')
+    // A valid but different WASM module must fail the browser integrity check.
+    await page.route('**/earth_sim.wasm',route=>route.fulfill({
+      contentType:'application/wasm',body:Buffer.from('0061736d01000000','hex')}))
+    await page.reload()
+    await page.getByText(/Spielkern konnte nicht geladen werden/).waitFor()
+    assert.ok(requests.includes('/earth_sim.wasm'))
+    assert.deepEqual(sockets,[])
+    await page.unroute('**/earth_sim.wasm')
     await page.setViewportSize({width:1152,height:720})
     await page.reload()
     await page.locator('#status').getByText(/online/).waitFor()
@@ -68,13 +75,13 @@ async function joinRoom(protocol,address,ca,token){
 try{
   await mkdir(join(cwd,'deploy'))
   for(const name of ['compose.yaml','Dockerfile','.dockerignore','compose.rust.yaml','deploy/Dockerfile','deploy/Dockerfile.dockerignore',
-    'deploy/Cargo.lock','deploy/Cargo.toml','deploy/src','deploy/Caddyfile','deploy/start.js',
-    'web','src','package.json','package-lock.json'])
+    'deploy/Caddyfile',
+    'web','src','package.json','package-lock.json','crates','Cargo.toml','Cargo.lock','rust-toolchain.toml'])
     await cp(name,join(cwd,name),{recursive:true})
   start()
   const address=endpoint(8080)
   const base='http://'+address
-  for(const name of ['earth','server','proxy']){
+  for(const name of ['earth','proxy']){
     const id=compose('ps','-q',name).trim()
     const [container]=JSON.parse(docker('inspect',id))
     assert.equal(container.State.Health.Status,'healthy')
@@ -94,20 +101,24 @@ try{
   `)
   const log=docker('logs',earth)
   assert.ok(log.includes('roll-end')&&!log.includes('roll-start'),'old logs must rotate')
-  const health=await (await fetch(base+'/health')).json()
-  assert.deepEqual(health,{ok:true,minClient:1,maxClient:1})
+  const health=await fetch(base+'/health')
+  assert.deepEqual(await health.json(),{ok:true})
   for(const path of ['/data/restart.json','/src/server.js','/etc/caddy/client-version'])
     assert.equal((await fetch(base+path)).status,404)
   const page=await fetch(base)
   assert.ok((await page.text()).includes('id="world"'))
   const version=page.headers.get('x-client-version')
   assert.match(version,/^[a-f0-9]{64}$/)
-  const wasm=await fetch(base+'/client.wasm')
-  assert.equal(wasm.headers.get('content-type'),'application/wasm')
-  assert.equal(wasm.headers.get('x-client-version'),version)
-  const {instance}=await WebAssembly.instantiateStreaming(wasm)
-  assert.equal(instance.exports.compatible(health.minClient,health.maxClient),1)
-  assert.equal(instance.exports.compatible(2,2),0)
+  const kernel=await fetch(base+'/earth_sim.wasm')
+  assert.equal(kernel.headers.get('content-type'),'application/wasm')
+  assert.equal(kernel.headers.get('x-client-version'),version)
+  const bytes=await kernel.clone().arrayBuffer()
+  const integrity='sha256-'+createHash('sha256').update(new Uint8Array(bytes)).digest('base64')
+  assert.equal(health.headers.get('x-kernel-integrity'),integrity)
+  const {instance:sim}=await WebAssembly.instantiateStreaming(kernel)
+  assert.ok(sim.exports.generate(2,1,42)>0)
+  assert.equal(sim.exports.site_allowed(47.99991,6.00001,1),1)
+  assert.equal(sim.exports.site_allowed(48.00001,6.00001,1),0)
   const script=await fetch(base+'/main.js')
   assert.equal(script.headers.get('cache-control'),'no-cache')
   const etag=script.headers.get('etag')
@@ -123,7 +134,7 @@ try{
   ws.send(JSON.stringify({type:'command',player:welcome.player,rules:welcome.rules,tick:game.tick,
     seq:1,cmd:{type:'train',kind:'villager',ids:[town.id]}}))
   const paid=await read('state',s=>s.game.players[0].food===game.players[0].food-50)
-  compose('restart','earth','server')
+  compose('restart','earth')
   compose('up','--wait','--wait-timeout','60','-d')
   const back=await joinRoom('ws',address,undefined,welcome.token)
   assert.equal(back.welcome.player,welcome.player)

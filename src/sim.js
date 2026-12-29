@@ -1,4 +1,4 @@
-import {plainsLayout,radialPosition} from '../web/plains.js'
+import {startingMap} from './plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {tributeQuote,resources} from '../web/tribute.js'
 import {seesContact} from './visibility.js'
@@ -32,7 +32,6 @@ export const costs = {
 const duration = {villager:56,soldier:64,research:80}
 const health = { villager:65, soldier:85 }
 const yields = { farm:'food', tree: 'wood', berries: 'food', stone: 'stone', gold: 'gold', iron: 'iron' }
-const starts = [[-10,16],[10,-16],[25,23],[-25,-23],[-33,34],[33,-34],[2,38],[-2,-38]]
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
 const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
@@ -49,32 +48,24 @@ function spawn(game, type, owner, x, z) {
 
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
-  if (!Number.isInteger(count) || count < 1 || count > starts.length) throw new RangeError('player count')
-  const layout=settings.mapType==='plains'?plainsLayout(count,settings.seed):null
+  const layout=startingMap(count,settings.seed)
   const game = { settings,movement:5,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
-    const [x,z] = (layout?.starts??starts)[i], side = Math.sign(z)
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
       {food:1200,wood:550,stone:200,gold:500,iron:650}
     const tech=technologies.filter(t=>t.epoch<settings.startEpoch).map(t=>t.id)
     const upgrades=startUpgrades(settings.profile,settings.startEpoch)
     game.players.push({...stock,epoch:settings.startEpoch,tech,upgrades,researched:tech.includes('research')})
-    const place = (type,dx,dz,owner=i) => layout?
-      spawn(game,type,owner,...radialPosition(x,z,dx,dz)):
-      spawn(game,type,owner,x+side*dx,z+side*dz)
-    place('town',0,0).staff=civic.town.min
-    place('barracks',7,1)
-    for (let j=0; j<4; j++) place('villager',j*1.3-1,-6)
     const troop=defaultTroop(settings.profile,game.players[i])
-    for (let j=0; j<2; j++) equip(place('soldier',5+j*1.4,-3),troop)
-    place('berries',-6,-3,-1)
-    place('stone',-8,3,-1)
-    place('iron',3,8,-1)
-    place('gold',8,6,-1)
-    for (let j=0; j<12; j++) place('tree',-9+j%4*2.15,6+Math.floor(j/4)*2+j%2*0.9,-1)
+    for(const [type,x,z] of layout.camps[i]){
+      const owner=type==='town'||type==='barracks'||type==='soldier'||type==='villager'?i:-1
+      const entity=spawn(game,type,owner,x,z)
+      if(type==='town')entity.staff=civic.town.min
+      if(type==='soldier')equip(entity,troop)
+    }
   }
-  if(layout){
+  if(layout.generator){
     game.mapGenerator=layout.generator
     for(const [type,x,z] of layout.resources)spawn(game,type,-1,x,z)
   }

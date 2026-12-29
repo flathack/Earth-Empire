@@ -1,0 +1,48 @@
+import {chromium} from 'playwright'
+import {execFileSync} from 'node:child_process'
+import assert from 'node:assert/strict'
+import {createGame} from '../src/sim.js'
+
+const native=execFileSync('cargo',['run','--locked','--quiet','--release','-p','earth-sim','--example','maps'],
+  {encoding:'utf8'}).trim().split('\n').map(line=>JSON.parse(line))
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+try{
+  const page=await browser.newPage()
+  await page.goto(new URL('/health',process.env.EARTH_URL||'http://127.0.0.1:8080').href)
+  const actual=await page.evaluate(async()=>{
+    const response=await fetch('/earth_sim.wasm')
+    if(response.headers.get('Content-Type')!=='application/wasm')throw Error('Incorrect WASM MIME type')
+    const {instance}=await WebAssembly.instantiateStreaming(response)
+    const {generate,rows_ptr,memory}=instance.exports
+    for(const args of [[0,0,0],[9,1,1],[1,2,0],[2,0,1]]){
+      if(generate(...args)!==0)throw Error('Invalid map accepted')
+    }
+    const maps=[]
+    for(let seats=1;seats<=8;seats++)for(const seed of [null,0,42,0xffffffff]){
+      const len=generate(seats,Number(seed!==null),seed??0)
+      maps.push(Array.from(new Float64Array(memory.buffer,rows_ptr(),len)))
+    }
+    return maps
+  })
+  assert.equal(actual.length,32)
+  assert.equal(native.length,actual.length)
+  for(const [index,rows] of actual.entries()){
+    const seats=Math.floor(index/4)+1,seed=[undefined,0,42,0xffffffff][index%4]
+    const context='tick 0, seats '+seats+', seed '+(seed??'river')
+    assert.deepEqual(rows,native[index],context)
+    for(const profile of ['EE','AoC']){
+      const game=createGame(seats,seed===undefined?{profile}:{profile,mapType:'plains',seed})
+      const [version,generator,state,count]=rows
+      assert.equal(version,1)
+      assert.equal(count,seats)
+      assert.deepEqual(game.mapGenerator,seed===undefined?undefined:{version:generator,state},context)
+      assert.equal(game.entities.length,(rows.length-4)/3,context)
+      for(const [i,e] of game.entities.entries()){
+        const [kind,x,z]=rows.slice(4+3*i,7+3*i)
+        const type=['stone','iron','gold','tree','town','barracks','villager','soldier','berries'][kind]
+        assert.deepEqual([e.type,e.x,e.z],[type,x,z],context+', '+profile+', entity '+i)
+      }
+    }
+  }
+  console.log('Tick 0: 32 native maps match Docker WASM in Chromium and 64 server starts across EE and AoC')
+}finally{await browser.close()}

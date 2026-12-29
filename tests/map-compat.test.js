@@ -1,0 +1,36 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {createGame} from '../src/sim.js'
+import {plainsLayout} from '../src/plains.js'
+
+// Captured from a41feea before the Rust migration. Replay checksums depend on
+// serialized field and entity order as well as coordinates and generator state.
+const starts=[
+  ['EE','river','a06df7f47331593c2be9e25d9a68c7d8cb9dacb7207bc1908e2720a83f567b1e'],
+  ['EE','plains','bc90c149fa1cc68867bc971c27cdcb4bdbad40071183c787cf2861bb96a28616'],
+  ['AoC','river','4749c5fe523bc914c60dffd361ccc4059e7e2d8b79620cfa4d6e01409713c424'],
+  ['AoC','plains','f03840ee0e1188fa00ce19ea6831254db14c1ff50ed40521e9021d2044c001df']
+]
+for(const [profile,mapType,expected] of starts){
+  test(profile+' '+mapType+' starting states match pre-migration saves',()=>{
+    const hash=createHash('sha256')
+    const seeds=mapType==='river'?[undefined]:[0,1,42,0x7fffffff,0x80000000,0xffffffff]
+    for(let n=1;n<=8;n++){
+      for(const seed of seeds)hash.update(JSON.stringify(createGame(n,{profile,mapType,seed})))
+    }
+    assert.equal(hash.digest('hex'),expected)
+  })
+}
+
+test('4096 version 1 plains layouts match the original generator',()=>{
+  const hash=createHash('sha256')
+  for(let n=1;n<=8;n++){
+    for(let i=0;i<512;i++){
+      // Spread samples across the unsigned 32-bit range using an odd stride.
+      const seed=Math.imul(i,0x9e3779b9)>>>0
+      hash.update(JSON.stringify(plainsLayout(n,seed)))
+    }
+  }
+  assert.equal(hash.digest('hex'),'e1abcaae2feab6024c699b0fb2294f8acf789e9382544be327c3edf4aa4b1315')
+})

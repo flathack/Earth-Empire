@@ -1,3 +1,4 @@
+import {kernel} from './kernel.js'
 import {hasRiver} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
 export const buildings={
@@ -28,8 +29,7 @@ export function footprint(e){
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
 export function checkSite(entities,owner,type,{x,z},settings){
-  if(!Number.isFinite(x)||!Number.isFinite(z)||(hasRiver(settings)&&Math.abs(z)<6)||
-    Math.max(Math.abs(x),Math.abs(z))>48)return {error:'position'}
+  if(typeof x!=='number'||typeof z!=='number'||!kernel.site_allowed(x,z,hasRiver(settings)))return {error:'position'}
   const radius=footprint({type,owner})
   const distance=e=>Math.hypot(e.x-x,e.z-z)
   let granary
@@ -42,7 +42,7 @@ export function checkSite(entities,owner,type,{x,z},settings){
     if(!e.hp||e.planned&&e.owner!==owner)continue
     const unit=e.type==='villager'||e.type==='soldier'
     if(unit&&(type==='farm'||e.owner===owner))continue
-    if(distance(e)<footprint(e)+radius+(unit?0:.25))return {error:'occupied'}
+    if(kernel.site_overlaps(e.x-x,e.z-z,radius,footprint(e),unit))return {error:'occupied'}
   }
   return {granary}
 }

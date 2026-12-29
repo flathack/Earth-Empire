@@ -88,6 +88,11 @@ try{
   await b.click('#resign')
   await b.click('#resign-yes')
   await a.click('#watch-replay')
+  // Keyboard events sent before the worker delivers tick zero are discarded.
+  await a.waitForFunction(()=>{
+    const slider=document.querySelector('#replay-range')
+    return !slider.disabled&&slider.valueAsNumber===0&&Number(slider.max)>0
+  })
   await a.locator('#replay-range').press('End')
   await a.waitForFunction(()=>{
     const slider=document.querySelector('#replay-range')

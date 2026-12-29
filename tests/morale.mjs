@@ -10,6 +10,12 @@ try{
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  const clicks=[]
+  page.on('websocket',socket=>socket.on('framesent',({payload})=>{
+    const {cmd}=JSON.parse(payload)
+    if(cmd?.type==='build'&&cmd.kind==='house')clicks.push([cmd.x,cmd.z])
+  }))
+  const positions=()=>view.entities.filter(e=>e.owner===0&&e.type==='house').map(e=>[e.x,e.z])
   let view
   page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
     const packet=JSON.parse(payload)
@@ -35,6 +41,9 @@ try{
   await info.getByText(/Moral 3\/4/).waitFor({timeout:26000})
   const own=view.entities.filter(e=>e.owner===0)
   assert.equal(own.filter(e=>e.type==='house'&&!e.buildLeft).length,3)
+  assert.equal(clicks.length,3)
+  assert.ok(clicks.flat().every(v=>Number.isFinite(v)&&v*1000!==Math.trunc(v*1000)))
+  assert.deepEqual(positions(),clicks)
   const crew=own.filter(e=>e.type==='villager')
   assert.equal(crew.length,4)
   for(const [i,a] of crew.entries())for(const b of crew.slice(i+1))assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=.76)
@@ -44,6 +53,7 @@ try{
   await page.screenshot({path:dir+'/town.png'})
   await page.reload()
   await info.getByText(/Moral 3\/4/).waitFor()
+  assert.deepEqual(positions(),clicks)
   await page.mouse.click(370,362)
   await info.getByText(/Zentren in Reichweite 1/).waitFor({timeout:4000})
   await page.screenshot({path:dir+'/house.png'})

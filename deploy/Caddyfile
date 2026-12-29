@@ -8,7 +8,7 @@
 (game) {
 	@server path /health /ws
 	handle @server {
-		reverse_proxy server:8081
+		reverse_proxy earth:8080
 	}
 	handle {
 		root * /srv

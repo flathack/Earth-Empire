@@ -1,13 +1,3 @@
 **
 !deploy/
 !deploy/Caddyfile
-!deploy/Cargo.toml
-!deploy/Cargo.lock
-!deploy/start.js
-!deploy/src/
-!deploy/src/**
-!src/
-!src/**
-!web/
-!web/**
-!package*.json
