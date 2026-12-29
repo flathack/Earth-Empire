@@ -29,6 +29,44 @@ export async function view(canvas,map){
   let yaw=-.38,distance=38,game,selected=[]
   const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe09b,side:T.DoubleSide}))
   ring.rotation.x=-Math.PI/2;ring.position.y=.08
+  const indicator=ring.clone()
+  indicator.material=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide})
+  indicator.visible=false
+  scene.add(indicator)
+  let flash=0
+  function confirm(point,action){
+    if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return
+    indicator.position.set(point.x,.15,point.z)
+    indicator.material.color.set(action==='attack'?0xe94227:action==='gather'?0x86d67b:0xffe6a1)
+    flash=performance.now()
+  }
+  const health=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({depthTest:false}),4096)
+  health.frustumCulled=false;health.renderOrder=8
+  scene.add(health)
+  const bar=new T.Object3D(),tint=new T.Color()
+  function bars(){
+    let i=0
+    bar.quaternion.copy(camera.quaternion)
+    const scale=distance*.021
+    for(const e of game.entities){
+      if(i+2>health.instanceMatrix.count)break
+      if(e.owner<0||e.remembered||(!selected.includes(e.id)&&e.hp>=e.maxHp))continue
+      const {x,z}=nodes.get(e.id).position
+      const width=(e.type==='town'||e.type==='barracks'?3.2:1.55)*scale
+      const ratio=e.hp/e.maxHp
+      bar.position.set(x,e.type==='town'?5.4:e.type==='barracks'?4.1:2.1,z)
+      bar.scale.set(width,.16*scale,1)
+      bar.updateMatrix()
+      health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))
+      bar.translateX(-width*(1-ratio)/2)
+      bar.scale.set(width*ratio,.082*scale,1)
+      bar.updateMatrix()
+      health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(ratio<.25?0xdd4c22:colors[e.owner]))
+    }
+    health.count=i;health.instanceMatrix.needsUpdate=true
+    if(health.instanceColor)health.instanceColor.needsUpdate=true
+  }
+  health.count=0
   function sync(state,ids){
     game=state;selected=ids
     mask.update(game.vision)
@@ -120,9 +158,14 @@ export async function view(canvas,map){
         }
         pose(node,e,ms,moving)
       }
+      bars()
       minimap()
+      const elapsed=(ms-flash)/620
+      indicator.visible=flash>0&&elapsed<1
+      if(indicator.visible)indicator.scale.setScalar(.28+elapsed*.92)
+      if(indicator.visible)indicator.material.opacity=1-elapsed
     }
     water(ms*.001);animals(ms*.001);renderer.render(scene,camera)
   })
-  return {sync,pick,rectangle,center}
+  return {sync,pick,rectangle,center,confirm}
 }
