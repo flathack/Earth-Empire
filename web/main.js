@@ -346,7 +346,11 @@ function connect(){
         $('ai-difficulty').hidden=false
       }
       const base=game.entities.find(e=>(observer()||e.owner===player)&&isTown(e.type))
-      if(base){ids=[base.id];centerTown(base,game.settings)}
+      if(base){
+        ids=[base.id]
+        centerTown(base,game.settings)
+        if(game.settings.mapType==='plains')scene.facePlainsTown(base)
+      }
       if(observer())notice('Beobachter')
       focused=true
     }

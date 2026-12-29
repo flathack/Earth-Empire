@@ -11,6 +11,11 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
 const errors=[],latest={}
 async function join(lang){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
+  await page.addInitScript(()=>{
+    window.WebSocket=class extends WebSocket{
+      constructor(...args){super(...args);window.testConnection=this}
+    }
+  })
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.addInitScript(lang=>localStorage.setItem('language',lang),lang)
@@ -55,6 +60,18 @@ try{
   const {x,z}=base('de')
   assert.ok(Math.hypot(base('en').x+x,base('en').z+z)<.01)
   await a.screenshot({path:dir+'/town.png'})
+  await b.screenshot({path:dir+'/guest.png'})
+  await b.keyboard.down('e')
+  await b.waitForTimeout(500)
+  await b.keyboard.up('e')
+  await b.waitForTimeout(300)
+  await b.screenshot({path:dir+'/turned.png'})
+  const connected=b.waitForEvent('websocket')
+  await b.evaluate(()=>window.testConnection.close())
+  const socket=await connected
+  await socket.waitForEvent('framereceived')
+  await b.waitForTimeout(500)
+  await b.screenshot({path:dir+'/reconnected.png'})
   await a.mouse.move(640,380)
   await a.mouse.wheel(0,-920)
   await a.waitForTimeout(600)

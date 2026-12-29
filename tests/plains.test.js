@@ -1,3 +1,4 @@
+import {plainsYaw} from '../web/camera.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame} from '../src/sim.js'
@@ -46,5 +47,19 @@ test('save and replay both validate the generator version, state and seed',()=>{
     if(field==='seed')snapshot.settings.seed++
     else snapshot.mapGenerator[field]++
     assert.throws(()=>checkSave(copy),IncompatibleSave)
+  }
+})
+
+test('all starting woods sit behind the town in the initial camera view',()=>{
+  for(let n=2;n<=8;n++)for(const seed of [0,42,0xffffffff]){
+    const {entities}=createGame(n,plains(seed))
+    for(const town of entities.filter(e=>e.type==='town')){
+      const yaw=plainsYaw(town)
+      const depth=e=>Math.sin(yaw)*(e.x-town.x)+Math.cos(yaw)*(e.z-town.z)
+      for(const e of entities){
+        if(e.type==='tree'&&distance(e,town)<15)assert.ok(depth(e)<-5)
+        if(e.type==='villager'&&e.owner===town.owner)assert.ok(depth(e)>3)
+      }
+    }
   }
 })

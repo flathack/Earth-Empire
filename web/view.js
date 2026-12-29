@@ -1,5 +1,5 @@
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
-import {cameraPitch} from './camera.js'
+import {cameraPitch,plainsYaw} from './camera.js'
 import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
 import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
@@ -368,5 +368,5 @@ export async function view(canvas,map){
     nextRender=ms+frameMs
     animals?.(world*.001);terrain?.(world*.001,renderer,camera);renderer.render(scene,camera)
   })
-  return {sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
+  return {facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
 }

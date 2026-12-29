@@ -23,3 +23,8 @@ export function cameraPitch(center,distance,s,c,entities){
   }
   return pitch
 }
+
+// Look from the interior across the workers, away from the starting wood.
+export function plainsYaw({x,z}){
+  return Math.atan2(x,z)+Math.PI-.48
+}

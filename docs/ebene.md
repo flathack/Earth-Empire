@@ -10,6 +10,10 @@ Das Handbuch des Grundspiels beschreibt im Abschnitt „Map Type“ auf Seite 28
 
 ![Start im deutschen Browser mit aktiviertem Geländeüberblick](bilder/ebene/town.jpg)
 
+Die Startkamera blickt für jeden Platz von innen auf die Bürger. Der eigene Wald liegt hinter dem Stadtzentrum. Mit Q und E lässt sich die Kamera drehen. Bei einem Verbindungsabbruch bleibt die gewählte Blickrichtung im offenen Tab erhalten.
+
+![Gegenüberliegender Platz im englischen Browser](bilder/ebene/guest.jpg)
+
 Die erste eigene Verteilung nutzt das vorhandene Spielfeld von 100 × 100 Spieleinheiten. Zwei bis acht Plätze verteilen sich in gleichmäßigen Winkeln um den Mittelpunkt. Jeder Platz erhält zwölf Bäume, einen Beerenstrauch und je ein Stein-, Eisen- und Goldvorkommen in derselben relativen Anordnung. Weitere Vorräte stehen im Landesinneren. Ab sieben Plätzen verkleinern sich die Baumgruppen im Zentrum, damit die Stämme getrennt bleiben. Diese Abstände und Mengen sind eigene Szenariowerte. Der Vergleich mit Verteilungen aus Referenzpartien und die sechs Kartengrößen stehen aus.
 
 ## Reproduzierbarkeit
@@ -21,4 +25,4 @@ Der Server berechnet das Layout mit Generatorversion 1 in `web/plains.js`. Die S
 
 ![Nahansicht der Gebäude und Einheiten](bilder/ebene/near.jpg)
 
-Die Aufnahmen zeigen den aktuellen Browserstand bei 1280 × 800. In der Nahansicht fallen wiederholte Dachsegmente und die vereinfachten Gesichter auf. Dichte Baumkronen verdecken je nach Kamerawinkel das Gebäude. Der angestrebte fotorealistische Qualitätsstandard bleibt offen.
+Die Aufnahmen zeigen den aktuellen Browserstand bei 1280 × 800. In der Nahansicht fallen die gleichförmige Kleidung und die steifen Körperhaltungen auf. Dichte Baumkronen verdecken je nach Kamerawinkel das Gebäude. Der angestrebte fotorealistische Qualitätsstandard bleibt offen.
