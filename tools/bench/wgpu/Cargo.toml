@@ -1,0 +1,24 @@
+[package]
+name = "earth-bench"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+# Keep graphics dependencies out of the server and simulation builds.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bytemuck = "1"
+futures-channel = "0.3"
+glam = "0.30"
+wasm-bindgen = "=0.2.131"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "webgpu", "webgl", "wgsl"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
