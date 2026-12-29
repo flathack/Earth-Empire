@@ -84,6 +84,14 @@ GPU=1 node tests/terrain.mjs measured
 
 Die Messdaten und Bilder liegen lokal in `build/people` und `build/terrain`. Die Tests prüfen unter anderem beide Fußkontakte, Gewichte, Treffer mit dem Auswahlstrahl und das Freigeben ungenutzter Geometrie.
 
+## Schultergewichtung
+
+[web/rig.js](../web/rig.js) erkennt die beiden Oberarm-Bones an der Figurenstruktur und mischt die oberen Rumpf-Eckpunkte nahe den Schultern mit bis zu 38 % auf den passenden Oberarm. Kopf, Helm und Kopfbedeckungen oberhalb von 1,5 m bleiben vollständig am Rumpf; die untere Saum-Blendung zu den Beinen und alle übrigen Gewichte bleiben unverändert. Dadurch folgt der Schulteransatz beim Heben und Schwingen der Arme weicher, ohne den Brustkorb oder die Kopfbedeckung mitzuziehen.
+
+![Schulteransatz vorher und mit Gewichtung](bilder/figuren/schulter-vergleich.jpg)
+
+Die Gegenüberstellung zeigt dieselbe Arbeitspose bei je 1340 × 450 Pixeln pro Panel (Chromium 161.0.8219.4, ANGLE/OpenGL ES 3.2, RTX 4090). [tests/rig-shoulder.test.js](../tests/rig-shoulder.test.js) prüft für Bürger, Speerträger, Marine und Priester normalisierte Gewichte, die Lage der Schulter-Blendpunkte, ungebundene Kopfbedeckungen und die Bewegung eines Schulterpunkts bei gleichbleibendem Brustkorb. `PEOPLE_ANGLE=gl node tests/portrait.mjs shoulder-merged` erzeugt die Aufnahme.
+
 ## Offene Bildarbeit
 
 Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Finger und Gesicht bleiben in festen Posen. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#93](https://github.com/flathack/Earth-Empire/issues/93) steht aus.

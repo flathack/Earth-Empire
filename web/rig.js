@@ -10,6 +10,8 @@ function pack(parts){
   const geometry=mergeGeometries(parts.map(p=>p.geometry.clone().applyMatrix4(p.matrixWorld)))
   const count=geometry.attributes.position.count
   const indices=new Uint16Array(count*4),weights=new Float32Array(count*4)
+  const torso=parts[6],armLeft=torso?parts.findIndex((p,i)=>i>6&&p.parent===torso&&p.position.y>.3&&p.position.x<-.1):-1
+  const armRight=torso?parts.findIndex((p,i)=>i>6&&p.parent===torso&&p.position.y>.3&&p.position.x>.1):-1
   let offset=0
   for(const [index,part] of parts.entries()){
     const end=offset+part.geometry.attributes.position.count*4
@@ -26,6 +28,15 @@ function pack(parts){
         weights[offset+1]=leg*(1-right)
         indices[offset+2]=3
         weights[offset+2]=leg*right
+        if(leg<.001){
+          const arm=x<0?armLeft:armRight
+          const shoulder=arm>=0?.38*T.MathUtils.smoothstep(Math.abs(x),.11,.235)*T.MathUtils.smoothstep(y,1.14,1.34)*(1-T.MathUtils.smoothstep(y,1.38,1.46)):0
+          if(shoulder>0){
+            weights[offset]=1-shoulder
+            indices[offset+1]=arm
+            weights[offset+1]=shoulder
+          }
+        }
       }
     }
   }
