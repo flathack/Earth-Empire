@@ -22,3 +22,4 @@ dialog{max-width:380px;color:#fff4d9;padding:26px}
 dialog::backdrop{background:#121c1b90}
 label{display:flex;justify-content:space-between;margin:16px 0}
 @media(max-width:950px){aside,strong{display:none}header,#stock{gap:8px}#map{margin-left:auto}footer{gap:4px;padding:6px}small{display:block}}
+#lost{position:fixed;inset:30% auto auto 50%;transform:translateX(-50%);background:#141e1b;border:1px solid #ab9468;padding:22px;z-index:3}

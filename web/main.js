@@ -22,12 +22,31 @@ function notice(msg,delay=3000){
   $('notice').textContent=t(msg);$('notice').hidden=!msg
   if(delay)timer=setTimeout(()=>notice('',0),delay)
 }
+let graphicsLost=false
+canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  graphicsLost=true
+  $('lost').hidden=false
+  $('actions').inert=true
+  $('box').hidden=true
+})
+canvas.addEventListener('webglcontextrestored',()=>{
+  graphicsLost=false
+  $('lost').hidden=true
+  $('actions').inert=false
+})
+$('reload').onclick=()=>{
+  const url=new URL(location.href)
+  url.searchParams.set('lite','1')
+  location.assign(url)
+}
 const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.',0);throw error})
 const names={villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 const errors={target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],building=false,previous='',start,focused=false
 function send(type,extra={}){
+  if(graphicsLost)return
   if(ws.readyState!==1)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify({type:'command',seq:++seq,cmd:{type,ids,...extra}}))
 }
@@ -93,7 +112,7 @@ const groups=new Map()
 const box=$('box')
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
-  if(!game)return
+  if(!game||graphicsLost)return
   canvas.setPointerCapture(e.pointerId)
   start=[e.clientX,e.clientY]
 }
@@ -105,7 +124,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointercancel=()=>{start=null;box.hidden=true}
 canvas.onpointerup=e=>{
-  if(!start)return
+  if(!start||graphicsLost)return
   const [u,v]=start,x=e.clientX,y=e.clientY
   start=null;box.hidden=true
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)

@@ -1,4 +1,6 @@
 const english={
+  'Grafikverbindung verloren. Die Partie läuft weiter.':'Graphics context lost. The match is still running.',
+  'Mit niedriger Auflösung neu laden':'Reload at reduced resolution',
   'Flusswacht':'River Watch','Die Flusslandschaft wird geladen …':'Loading the river valley …',
   'Kamera bewegen':'Move camera','Neue Partie gegen Computer':'New match against computer',
   'Mehrspieler':'Multiplayer','Für eine gemeinsame Partie denselben Raumnamen in zwei Browserprofilen öffnen.':'Open the same room in two browser profiles to play together.',
