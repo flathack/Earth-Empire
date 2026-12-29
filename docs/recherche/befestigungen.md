@@ -24,7 +24,21 @@ Seit Revision 3 unterstützt Flusswacht die [Umwandlung](../bauen.md#mauer-in-ei
 
 Für Mauern, Tore und Türme nennt die öffentliche Verteidigungsforschung eine gemeinsame Reihe „Walls and Towers“ ab Epoche III mit weiteren Stufen in IV, VI, VIII, X und XIII; AoC ergänzt eine Stufe in XV. Die Stufen kosten 50, 100, 150, 200, 250, 300 und in AoC 100 Stein und dauern jeweils 45 Sekunden. Die angegebenen Zuwächse liegen bei Trefferpunkten, teils zusätzlich bei Turmreichweite. Quelle: [Technologies – Defense](https://ee.heavengames.com/eeh/gameinfo/technologies/defense/).
 
-Das Projekt hat diese separate Befestigungsforschung noch nicht umgesetzt. Die Universität erhöht in Flusswacht aktuell die Sicht von Befestigungen, aber nicht ihre Trefferpunkte; die Projekttabelle für Verteidigungsstufen bleibt offen.
+Der [Rust-Kern](../../crates/earth-sim/src/forts/modernization.rs) kennt die Reihenfolge der Modernisierungen. `npm run build:kernel` und anschließend `python3 tools/fort-audit.py` vergleichen die WASM-Werte mit den privaten Tabellen für Upgrades, Techniklinks, Typwechsel, Bauten und Kampf. Beide Editionen nennen Stadtzentrum und Hauptstadt als Forschungsort. Jede Stufe setzt die unmittelbar vorherige voraus.
+
+| Epoche | Stein | Zeitrohwert | Projekttakte | Turmreichweite roh | Sicht roh |
+|---|---:|---:|---:|---:|---:|
+| III | 50 | 45.000 | 90 | 4 | 5 |
+| IV | 100 | 45.000 | 90 | 5 | 6 |
+| VI | 150 | 45.000 | 90 | 5 | 6 |
+| VIII | 200 | 45.000 | 90 | 6 | 7 |
+| X | 250 | 45.000 | 90 | 7 | 8 |
+| XIII | 300 | 10.000 | 20 | 8 | 9 |
+| XV (AoC) | 100 | 45.000 | 90 | 9 | 10 |
+
+Die erste Stufe ersetzt nur den frühen Turm. Erst ab IV wechseln auch reguläre Mauern und Tore. In XIII und XV führen die lokalen Verknüpfungen zusätzlich Flugabwehrgebäude auf. Der Zeitrohwert in XIII weicht in beiden Editionen von der pauschalen öffentlichen Angabe ab. Die Projekttakte verwenden den Faktor 500 der Hospitalforschung. Die tatsächliche Laufzeit im Original ist noch ungemessen.
+
+Die Tabelle steht dem nativen Kern und WebAssembly zur Verfügung. In den laufenden Spielrevisionen 1 bis 3 bleibt die bisherige Balance aktiv. Die Einbindung in Forschungsmenü, Bauaufträge und gespeicherte Partien steht aus. Die Rohwerte für Angriffe und Entfernungen müssen vor der Übernahme mit dem Schadensmodell und den Weltkoordinaten abgeglichen werden.
 
 ## Trennung der Kennungen
 
