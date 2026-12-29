@@ -263,8 +263,8 @@ function refresh(){
   names.advance=epochs[p.epoch+1]?.[lang]??''
   const {active,reserved,capacity,free}=population(game,player)
   $('stock').hidden=observer()
-  const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
-    +'<span id="population"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
+  const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span title="'+names[k]+'"><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
+    +'<span id="population" title="'+t('Bevölkerung')+'"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.transport?'transport':e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+

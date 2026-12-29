@@ -1,13 +1,17 @@
 # Steuerung im Browser
 
-Das Tastatursymbol oben rechts öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich zwölf Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
+Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich zwölf Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
 
 Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienung und Sprachmeldungen getrennt einstellen.
 
+![Stadtzentrum mit Auswahl links, Befehlen und Vorräten unten sowie Minikarte rechts](bilder/steuerung/spielansicht.jpg)
+
 ## Einheiten und Gruppen
 
+- **Untätig** unter der Minikarte wählt den nächsten eigenen Bürger ohne Auftrag und zentriert ihn. Umschalt + Klick fügt ihn zur eigenen Auswahl hinzu. Der Rust-Kern wechselt in der Reihenfolge der Einheiten-IDs und beginnt nach der letzten wieder vorn. Ein angehaltener Träger mit Ladung kann ebenfalls einen Auftrag erhalten.
+
 - Linksklick wählt ein Ziel, ein gezogener Rahmen eigene bewegliche Einheiten. Strg + Klick oder Strg + Rahmen erweitert die Auswahl. Doppelklick wählt eigene Einheiten desselben Typs im Bildausschnitt.
-- Umschalt + Ziffer speichert die eigene Auswahl in einer von zehn Gruppen. Eine Ziffer ruft die Gruppe ab. Zweimal dieselbe Ziffer innerhalb von 400 ms zentriert die Kamera auf den noch vorhandenen Mitgliedern. Die Gruppen gelten für die laufende Seite.
+- Umschalt + Ziffer speichert die eigene Auswahl in einer von zehn Gruppen. Eine Ziffer ruft die Gruppe ab. Zweimal dieselbe Ziffer innerhalb von 400 ms zentriert die Kamera auf den noch vorhandenen Mitgliedern. Die zehn Schaltflächen unten verwenden dieselben Gruppen. Umschalt + Klick speichert, Klick ruft ab und Doppelklick zentriert. Die Gruppen gelten für die laufende Seite.
 - Rechtsklick erteilt den zum Ziel passenden Auftrag, etwa Bewegung, Sammeln, Reparatur oder Angriff. Umschalt + Rechtsklick hängt Wegpunkte an. Strg + Rechtsklick auf den Boden lässt Truppen unterwegs angreifen. Rechtsziehen bestimmt die Blickrichtung am Ziel.
 - Auf der Minikarte springt die Kamera mit Linksklick zum Ziel. Ein Rechtsklick schickt die Auswahl dorthin oder setzt den Sammelpunkt eines Produktionsgebäudes. Die Größe der Oberfläche verändert die Zielposition nicht.
 - Gebäude folgen dem freien Klickpunkt. Die Bauprüfung im Rust-Kern, die Platzierung in der Welt und das Replay verwenden weiterhin Nachkommastellen. Die Anzeige nennt benötigte Kasernen für den Epochenwechsel, Baufortschritt und die Restzeit des ersten Auftrags. Ein Balken zeigt den Fortschritt von Bau, Forschung oder Produktion.
@@ -35,7 +39,7 @@ Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Engli
 
 ## Gestaltungsziel für die Spieloberfläche
 
-[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den geplanten Umbau. Die aktuelle Oberfläche zeigt Vorräte oben, lange Textbefehle links unten und eine separate Minikarte rechts. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
+[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Aktionssymbole, individuelle Porträts, Sichtumschaltung und Verbündetensignale sind noch offen. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
 
 | Bereich | Ziel für die laufende Partie |
 | --- | --- |
@@ -50,3 +54,9 @@ Die beiden Seitenfelder rahmen eine flache Mitte ein. Die Karte bleibt bis unmit
 Für die moderne Fassung sind fein ausgearbeitete eigene Porträts, realistische Werkzeuge und Materialien, dezente Metallkanten, klare Ziffern und scharfe, skalierbare Schrift vorgesehen. Verfügbare, gesperrte, aktive und vorgemerkte Befehle unterscheiden sich auch ohne Farberkennung. Auf kleinen Bildschirmen dürfen zusätzliche Befehle umblättern. Auswahl, Vorräte und Minikarte bleiben erreichbar.
 
 Bei der Abnahme dieselbe Spielsituation vor und nach dem Umbau aufnehmen. Bürger mit Baumenü, gemischte Gruppe, Stadtzentrum mit Warteschlange, Tempel mit Forschung und beladener Transporter decken die wichtigsten Wechsel ab. Die lokale Referenz und die eigenen Renderings nebeneinander prüfen. Nur eigene Aufnahmen veröffentlichen.
+
+### Prüfung der ersten Ausbaustufe
+
+Die Symbole in [stock-art.svg](../web/stock-art.svg) und [hud-relief.svg](../web/hud-relief.svg) sind eigene Vektorzeichnungen. Die Reliefs stehen für Kategorien. Die Aktionsliste verwendet weiterhin Text und lässt sich bei wenig Platz vertikal scrollen.
+
+Nach dem Docker-Start prüft `GPU=1 node tests/hud.mjs` die Anordnung, die Auswahl freier Bürger, Gruppen und die stabile Position der Anzeigen in Deutsch und Englisch bei 640 × 480, 800 × 600, 1280 × 720, 1920 × 1080 und 2560 × 1440. `node tests/controls.mjs` prüft zusätzlich die vier Skalierungen aus #79, Kamerasprünge, Sammelpunkte und Ausbildungsfortschritt. Mit Chromium 151, Vulkan, Ryzen 7 7800X3D und RTX 5070 Ti ergaben die acht kurzen Messungen in der Siedlung jeweils rund 60 Bilder/s über 30 Bildintervalle. Für große Gefechte ist eine eigene Messung erforderlich.

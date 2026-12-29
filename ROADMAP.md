@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Die [Spieloberfläche](docs/steuerung.md#gestaltungsziel-für-die-spieloberfläche) soll die vertraute Anordnung und Bedienung von Empire Earth mit modernen, eigens erstellten Grafiken verbinden. Die visuelle Abnahme läuft über [#166](https://github.com/flathack/Earth-Empire/issues/166) und ergänzt die Funktionstests aus #79.
+Die [Spieloberfläche](docs/steuerung.md#gestaltungsziel-für-die-spieloberfläche) zeigt Auswahl, Befehle, Ressourcen, Kontrollgruppen und Minikarte am unteren Rand. Aktionssymbole, Porträts und zusätzliche Minikartenfunktionen stehen noch aus. Die visuelle Abnahme läuft über [#166](https://github.com/flathack/Earth-Empire/issues/166) und ergänzt die Funktionstests aus #79.
 
 Der [Szenarioeditor](docs/szenarien.md) nutzt die Rust-Karten, prüft Regeln und startet verknüpfte Missionen im Einzelspieler (#81). Die englische Oberfläche und die Übersetzung der Beispielmissionen sind unter [#165](https://github.com/flathack/Earth-Empire/issues/165) offen.
 Die [Kampagnen](docs/kampagnen.md) ergänzen 37 eigene Kapitel mit getrennten Freischaltungen, Zeitgrenzen und Erfolgswegen (#82).

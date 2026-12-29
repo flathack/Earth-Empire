@@ -8,7 +8,6 @@ strong,b,h2{font:20px Georgia;letter-spacing:2px;color:#ffe5ac}
 #stock{flex:1;display:flex;justify-content:center;gap:clamp(8px,1.25vw,24px);font-variant-numeric:tabular-nums}
 small{color:#dacaaf;margin-right:6px}
 footer{bottom:0;align-items:flex-end}
-aside{margin-left:auto;text-shadow:0 1px 5px #000;text-align:right;font-size:12px;background:#111a17bf;padding:8px 14px}
 section,dialog,#notice,#map{padding:16px;background:#141e1bf0;border:1px solid #ab9468;box-shadow:0 6px 24px #0006;color:inherit}
 section{min-width:290px}
 #info{margin:6px 0;color:#d9d3be}
@@ -82,7 +81,6 @@ section{max-height:calc(43dvh / var(--hud,1));overflow:auto;pointer-events:auto;
 #ready:hover{background:#65754a}
 #waiting-error,#lobby #join-error{color:#ffb799}
 #stock[hidden]{display:none}
-#stock[hidden]~#chat-toggle{margin-left:auto}
 .invite-row,.chat-entry{display:flex;gap:8px;align-items:end;margin-top:16px}
 .invite-row label,.chat-entry label{flex:1;min-width:0;color:#dacaaf}
 .invite-row input,.chat-entry input{display:block;width:100%;margin-top:4px;cursor:text;background:#1f302a;color:#fff4d9}
@@ -93,7 +91,6 @@ section{max-height:calc(43dvh / var(--hud,1));overflow:auto;pointer-events:auto;
 .chat-log b{font:600 14px system-ui;letter-spacing:0;margin-right:4px}
 #room{max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #chat-toggle{white-space:nowrap}
-@media(max-width:1130px){header:has(#chat-toggle:not([hidden])) strong{display:none}}
 #waiting{width:min(958px,calc(100vw - 24px))}
 .waiting-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:26px}
 .waiting-chat{display:flex;flex-direction:column;min-width:0}
@@ -149,7 +146,6 @@ body:has(#waiting[open]) :is(#stock,#age,footer section,#map){visibility:hidden}
 #tribute-send:enabled{color:#141e1b;background:#e6c892}
 #tribute-send:enabled:hover{background:#ffe5ac}
 .tribute-event{color:#ffe5ac}
-@media(max-width:1250px){header:has(#tribute-open:not([hidden])) strong{display:none}}
 #tribute-rows small{display:block;margin:0;font-weight:400}
 #tribute-rows .ally{color:#b5e5a1}
 #tribute-rows .enemy{color:#f3b49b}
@@ -184,34 +180,11 @@ header button+button{margin:0}
 #camera-hint{white-space:pre-wrap}
 #progress{width:100%;height:6px;margin:3px 0 8px;accent-color:#e6c892}
 #progress:not([hidden]){display:block}
-header #stock{flex-wrap:wrap;row-gap:2px}
-footer section{min-width:min(290px,45vw);overflow-wrap:anywhere}
+footer section{overflow-wrap:anywhere}
 #map{flex:none}
 #actions :is(button,select){max-width:100%;overflow-wrap:anywhere}
 #controls button{white-space:normal}
-@media(max-width:1450px){
-  :is([data-hud="115"],[data-hud="125"]) header strong{display:none}
-}
-@media(max-width:1180px){
-  header strong,#mouse-hint{display:none}
-  aside{position:absolute;right:8px;bottom:182px;max-width:174px;padding:4px 8px}
-  #map{margin-left:auto}
-  header{padding:7px 12px}
-  footer{padding:8px;gap:8px}
-  #stock small{display:block;margin:0}
-}
-@media(max-width:950px){
-  header{flex-wrap:wrap;padding:6px 10px}
-  #era{margin-right:auto}
-  #stock{flex-basis:100%;order:1;font-size:12px;justify-content:space-between}
-  header button{padding:6px 8px}
-}
 @media(max-width:700px){
-  footer{--map-size:clamp(100px,23vw,148px)}
-  #map{width:var(--map-size);height:auto}
-  aside{bottom:calc(var(--map-size) + 8px);max-width:var(--map-size)}
-  #actions button{padding:5px 8px}
-  footer section{padding:10px;min-width:0}
   #team-chat{max-width:72vw;right:10px}
   #bindings{grid-template-columns:1fr}
   #controls .tribute-actions{display:flex;flex-wrap:wrap}
