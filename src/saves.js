@@ -209,6 +209,10 @@ export function checkSave(data){
     throw new IncompatibleSave('Unbekannte Spielstandversion')
   if(data.replay&&data.replay.rules!==rules)throw new IncompatibleSave('Unbekannte Simulationsversion')
   const {lobby,seats,game,replay}=data
+  // A changed profile also invalidates dependent rules such as AoC temple
+  // research. Report the envelope mismatch before interpreting those rules.
+  if(data.version===version&&(data.format?.rules!==rules||data.format.profile!==(game.settings?.profile??'EE')))
+    throw new IncompatibleSave('Regelprofil passt nicht zum Spielstand')
   if(lobby!==undefined&&(data.solo||game.tick!==0||game.teams!==undefined||
       !validTeams(lobby,seats.length)||replay?.orders?.length))
     throw new IncompatibleSave('Ungültige Lobby')
@@ -262,8 +266,6 @@ export function checkSave(data){
   }
   if(data.version===version){
     const {format,...payload}=data
-    if(!format||format.rules!==rules||format.profile!==(settings?.profile??'EE'))
-      throw new IncompatibleSave('Regelprofil passt nicht zum Spielstand')
     const expected=components(game)
     if(!format.components||Object.keys(format.components).length!==Object.keys(expected).length||
       Object.entries(expected).some(([key,value])=>format.components[key]!==value))

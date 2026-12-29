@@ -8,7 +8,7 @@ import {createGame,command,step} from '../src/sim.js'
 import {updateVision,playerView} from '../src/visibility.js'
 import {botCommands} from '../src/bot.js'
 import {checksum,recordFrom,recordOrder,checkpoint,replay} from '../src/replay.js'
-import {checkSave,saveMatch,interval,slots} from '../src/saves.js'
+import {checkSave,saveMatch,encodeMatch,interval,slots} from '../src/saves.js'
 
 function tick(data){
   const {game,fog}=data
@@ -125,4 +125,12 @@ test('migration audit counts private copies without modifying or identifying the
   assert.equal(bad.status,1)
   assert.doesNotMatch(bad.stdout+bad.stderr,/private/)
   assert.equal(JSON.parse(bad.stdout).failed,1)
+})
+
+for(const profile of ['EE','AoC'])test(profile+' save reports a changed profile before dependent research versions',()=>{
+  const game=createGame(2,{profile}),fog=updateVision(game)
+  const {payload,format}=encodeMatch({version:1,game,seats:[null,null],fog,replay:recordFrom(game,fog)})
+  checkSave({...payload,format})
+  game.settings.profile=profile==='EE'?'AoC':'EE'
+  assert.throws(()=>checkSave({...payload,format}),{message:'Regelprofil passt nicht zum Spielstand'})
 })
