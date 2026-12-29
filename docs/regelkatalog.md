@@ -20,7 +20,7 @@ Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Off
 | Gebäude-ID, Preis und Aufstieg | [Bau](../web/construction.js), [Siedlungsstufen](../web/civic.js) | Bereits veröffentlichte Spielwerte. Zentrum und Hauptstadt entstehen durch Aufstieg. |
 | Objekt-ID der Gebäude und Bürger, Zielfamilie aller Objekte | [Kampftabelle](../src/damage.js) | Server und lokale Prüfung. Getrennt von Ausbildungs-IDs. |
 | Technologiekürzel, Epoche, Ort, Kosten, Dauer, Voraussetzung und Wirkung | [Forschung](../web/research.js) | Bereits veröffentlichte Spielwerte für Sammelzeit, Gebühren, Gebäudesicht und Trefferpunkte. |
-| Epochenfolge, Preis und Grunddauer | [Epochen](../web/epochs.js) | Bereits veröffentlichte Spielwerte vor der Beschleunigung des Szenarios. |
+| Epochenfolge, Preis und Grunddauer | [Rust-Kern](../crates/earth-sim/src/progression.rs) und [Epochen](../web/epochs.js) | Bereits veröffentlichte Spielwerte vor der Beschleunigung des Szenarios. |
 | Exportdaten und Konvertierungsprotokoll | Lokale Recherche | Privat. Keine Übernahme ins Browserpaket. |
 
 Die Projektion liest ausschließlich die benannten Module. Weder der native Prüfer noch seine Eingaben liegen in `web/`. Der Abgleich erzeugt keine Browserdateien. Das Modell lehnt unbekannte Felder, doppelte IDs und Objektbelegungen, ungültige Kosten, fehlende Ziele und Zyklen ab. Numerische Objekt-IDs und fachliche Kürzel sind je Profil getrennt. Das gleiche Kürzel in EE und AoC ist zulässig.

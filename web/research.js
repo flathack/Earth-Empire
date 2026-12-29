@@ -1,3 +1,4 @@
+import {validateTiers} from './progression.js'
 import {kernel} from './kernel.js'
 // Cost and percent reduction of time per resource unit. Each chain is
 // ordered by its prerequisite, independent of the selected starting age.
@@ -56,10 +57,11 @@ for(const [id,epoch,wood,stone,de,en,requires] of [
   ['concrete',8,325,225,'Beton','Concrete','pulley'],
   ['buildingCodes',12,350,250,'Bauvorschriften','Building Codes','concrete'],
 ])technologies.push({id,epoch,price:{wood,stone},de,en,requires,site:'university',ticks:80,buildingHp:50})
+validateTiers(technologies,14)
 export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
 export function available(player,tech){
-  return player.epoch>=tech.epoch && !player.tech.includes(tech.id) &&
-    (!tech.requires||player.tech.includes(tech.requires))
+  return !!kernel.research_open(player.epoch,tech.epoch,player.tech.includes(tech.id),
+    !tech.requires||player.tech.includes(tech.requires))
 }
 export function harvestCost(player,source){
   let cost=kernel.harvest_base()
