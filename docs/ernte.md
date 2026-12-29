@@ -30,3 +30,19 @@ Der Versuch umfasst 24 Einzelläufe mit je einem Bürger in der Kupferzeit, sech
 Die Gutschriften sind bei diesen Startbedingungen auf beiden Karten und in beiden Profilen gleich. Die erste Goldlieferung erreicht das Lager nach 75 bzw. 76 Schritten. Die alte Regel liefert nur 500 Holz, weil der Bürger nach dem ersten Baum stehen bleibt. Der Messlauf mit `--legacy` stimmt bytegenau mit der vor dem Port gemessenen Ausgabe aus 73cfae0 überein.
 
 Die Werte stammen aus Earth Empire. Die [Jagd](jagd.md) hat eigene Messreihen. Vergleichsläufe der installierten Gold Edition und Fischfang bleiben unter [#67](https://github.com/flathack/Earth-Empire/issues/67) offen. Die Tests sichern zusätzlich Teilladungen, sechs konkurrierende Bergleute, blockierte Lager, Save/Load und Replay. Alte Spielstände ohne Ernteversion verwenden weiterhin den alten Ablauf. Bei abweichenden Versionen in Spielstand und Replay lehnt der Server das Laden ab.
+
+## Fischfang in Vorbereitung
+
+Der [Rust-Katalog](../crates/earth-sim/src/fishing.rs) prüft Epoche und Anzahl der abgeschlossenen Verbesserungen. Eine spätere Epoche allein löst keinen Typwechsel aus. Welche Verbesserungen bei einem späten Spielstart bereits abgeschlossen sind, muss noch gemessen werden. Der Spielserver bietet Bau und Ausbildung im Hafen noch nicht an.
+
+Grundspielhandbuch S. 83 und lokaler Vergleich der Gold Edition mit der Erweiterung am 29.12.2026. Ab der Steinzeit kostet der Hafen 175 Holz und hat 2000 TP. Der Rohwert der Bauzeit beträgt 45 000 ms. Alle fünf Boote kosten je 50 Holz und benötigen 30 000 ms. Eine Verbesserung dauert laut Daten 45 000 ms. Für die spätere Simulation sind diese Werte von der Spielgeschwindigkeit getrennt zu behandeln.
+
+| Ab Epoche | Objekt | TP | Tempo roh | Verbesserung in Nahrung und Holz |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 108 | 120 | 0,65 | entfällt |
+| 4 | 109 | 280 | 0,70 | je 50 |
+| 8 | 365 | 420 | 0,75 | je 105 |
+| 11 | 211 | 700 | 0,80 | je 150 |
+| 13 | 332 | 900 | 0,80 | je 130 |
+
+Für beide Profile wurden die lokalen Tabellen Bauten, Objekte und Upgrades über die Kennungen mit Techniklinks und Typwechsel sowie die Zielobjekte mit Kampf verglichen. Die Ereignisnamen nennen zum Teil frühere Epochen als die tatsächlichen Verknüpfungen. Maßgeblich sind die Freischaltung und die Abfolge der Voraussetzungen. Beim Fischbestand (Objekt 315) unterscheiden sich der eine Trefferpunkt und die 450 Nahrung im Ressourcenfeld. Fangzeit, Traglast und Verhalten bei Verlust des nächstgelegenen eigenen Hafens sind unter [#119](https://github.com/flathack/Earth-Empire/issues/119) offen.

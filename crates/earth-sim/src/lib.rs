@@ -2,6 +2,7 @@
 pub mod civic;
 pub mod construction;
 pub mod damage;
+pub mod fishing;
 pub mod harvest;
 pub mod hunting;
 pub mod placement;

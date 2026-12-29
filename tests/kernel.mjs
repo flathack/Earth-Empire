@@ -14,6 +14,9 @@ try{
     if(response.headers.get('Content-Type')!=='application/wasm')throw Error('Incorrect WASM MIME type')
     const {instance}=await WebAssembly.instantiateStreaming(response)
     const {generate,rows_ptr,memory}=instance.exports
+    const {fishing_boat}=instance.exports
+    if(fishing_boat(1,0,0)||fishing_boat(14,0,0)!==108||fishing_boat(8,0,2)!==365||
+      fishing_boat(15,0,4)||fishing_boat(15,1,4)!==332)throw Error("Fishing upgrade chain")
     const {deer_health,deer_meat,deer_spoiled,deer_stride}=instance.exports
     if(deer_health()!==12||deer_meat(0)!==120||deer_meat(1)!==24||
       deer_spoiled(1199)||!deer_spoiled(1200)||deer_stride(40,0)!==.06||deer_stride(100,0)!==-.06)
