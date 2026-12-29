@@ -45,11 +45,19 @@ Der Client vergleicht aufeinanderfolgende Zustände während einer laufenden Par
 
 Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/wrecks.test.js](../tests/wrecks.test.js) prüft die sechs Modelle, endliche Grenzen, Schatten, Begrenzung, Schwebeanimation, Zurücksetzen und die Sichtbarkeitsprüfung. [tests/wrecks-live.mjs](../tests/wrecks-live.mjs) prüft in beiden Profilen eigene und sichtbare fremde Boote, einen Kontakt am Sichtrand sowie das Zurücksetzen über die echte Szenenschnittstelle. `node tests/wrecks.mjs` erzeugt die Aufnahme unter `build/wrecks/boats.jpg`. Die visuelle Abnahme im laufenden Gefecht steht weiterhin aus.
 
+## Epochenvarianten der Befestigungen
+
+[web/fort-model.js](../web/fort-model.js) wählt für Mauer, Tor und Wachturm vier Baustile nach der Epoche des Besitzers: Bronzezeit (warmes Steinmauerwerk mit Zinnen), Mittelalter (kühleres Steinmauerwerk mit hölzernen Wehrgängen), Industriezeitalter (Ziegel mit Eisenbändern) und Moderne (Beton mit Stahlplatten und Radarstab auf dem Turm). Die Zinnen, Durchgänge, Wappenbanner und freien Mauerverbindungen bleiben unverändert. Der Eigenbau wechselt beim Epochenwechsel sofort das Modell, Auswahl, Position und Replay-Zustand bleiben erhalten. Fremde oder erinnerte Befestigungen ohne bekannte Epoche verwenden den Bronzezeit-Stil; die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+
+![Vier Epochenstile für Mauer, Tor und Wachturm](bilder/modelle/festungen-epochen.jpg)
+
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 55 | 56 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 52 | 53 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 | `death-animation` | 44 | 45 | Einheiten werden ohne Sterbeanimation oder Leichnam entfernt. |
 | `mount-model` | 3 | 3 | Streitwagen-, Kavallerie- und Elefantenbogenschützen verwenden das Fußmodell und sind nicht in der Produktion. |
 

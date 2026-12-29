@@ -11,7 +11,7 @@ export const INVENTORY_VERSION=1
 
 const families={
   fort:{
-    builder:'fortModel',module:'web/fort-model.js',epochAware:false,
+    builder:'fortModel',module:'web/fort-model.js',epochAware:true,
     materials:['Rust limestone albedo, normal, occlusion and roughness with vertex colours and dyed banners','castShadow/receiveShadow'],
     animations:['build-rise'],
     states:['planned','building','complete','damaged','destroyed'],
