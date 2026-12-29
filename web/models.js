@@ -11,6 +11,8 @@ import {civicModel} from './civic-models.js'
 import {outcrop} from './outcrops.js'
 import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
+import {lodgeModel} from './lodges.js'
+import {epochStyle} from './epoch-style.js'
 import {person} from './people.js'
 import {mountedFigure,mountedUnits} from './mounts.js'
 import * as T from 'three'
@@ -55,6 +57,13 @@ export async function models(benchmark=false){
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner])
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type,epoch)
+    if(e.type==='town'||e.type==='barracks'||e.type==='archery'){
+      const key='lodge:'+e.type+':'+e.owner+':'+epochStyle(epoch)
+      if(cache.has(key))return cache.get(key).clone()
+      const node=lodgeModel(e.type,house,colors[e.owner],epoch)
+      cache.set(key,node)
+      return node.clone()
+    }
     if(!benchmark && (e.type==='villager'||e.type==='soldier')){
       if(e.type==='soldier'&&mountedUnits.has(e.unit))
         return mountedFigure(e.unit,colors[e.owner],e.id)
@@ -84,28 +93,6 @@ export async function models(benchmark=false){
         part(p,ball,team,-.3,1,.24,.31,.36,.065)
         part(p,ball,0xbd9861,-.3,1,.3,.095,.095,.052)
       }
-    }else if(e.type==='archery'){
-      const shed=house.clone()
-      shed.scale.set(.51,.52,.33)
-      shed.position.z=-1.05
-      root.add(shed)
-      // Straw targets with painted linen faces, timber supports and stakes.
-      const face=new T.CylinderGeometry(1,1,1,32).rotateX(Math.PI/2)
-      for(const x of [-1.25,0,1.25]){
-        for(const side of [-1,1])part(p,rod,0x684828,x+.2*side,.61,.94,.055,1.32,.055,.26*side)
-        for(const [i,tint] of [0xa67a3e,0xdec99d,team,0xeee1bc,0x8c321f].entries()){
-          const r=.495-i*.096
-          part(p,face,tint,x,.99,i?1.12+i*.01:1,r,r,i?.012:.24)
-        }
-      }
-      for(let i=0;i<24;i++)part(p,rod,0x936839,i*.16-1.84,.22,1.65,.066,.46+.08*Math.cos(i),.062)
-    }else if(e.type==='town'||e.type==='barracks'){
-      const hall=house.clone()
-      hall.scale.setScalar(e.type==='town'?.86:.64)
-      if(e.type==='barracks')hall.rotation.y=Math.PI/2
-      root.add(hall)
-      part(p,rod,0x664627,2.4,2.45,2.4,.065,4.9,.065)
-      part(p,new T.BoxGeometry(),team,3.04,4.25,2.4,1.3,1,.04)
     }else if(e.type==='tree'||e.type==='berries'){
       const tree=e.type==='tree', clusters=[]
       let seed=127+e.id%4
