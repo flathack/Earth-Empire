@@ -36,17 +36,20 @@ const barracksSites=[[0,-8],[-6,-7],[6,-7],[-12,0],[12,0],[0,13]]
 // Start groves turn with each camp. Try the remaining approaches too.
 const generatedSites=barracksSites.concat(directions.map(([x,z])=>[9*x,9*z]))
 
-function siteFor(town,view,reserved) {
+function siteFor(town,view,reserved,dock) {
   const {entities,settings}=view
   const side=Math.sign(town.z)||1
   const generated=isGenerated(settings)
   const offsets=generated?generatedSites:barracksSites
+  const coastal=site=>kernel.coastal_barracks(distance(site,dock),distance(site,town))
+  const inland=dock&&entities.some(e=>e.type==='barracks'&&e.owner===town.owner&&coastal(e))
   let fallback
-  for(let i=0;i<offsets.length+(reserved?32:0);i++){
+  for(let i=0;i<offsets.length+(reserved||dock?32:0);i++){
     const slot=i-offsets.length
     const [dx,dz]=offsets[i]??[kernel.mining_offset(slot,0,false),kernel.mining_offset(slot,1,false)]
     const x=town.x+side*dx, z=town.z+side*dz
     const site={x,z}
+    if(slot>=0&&!reserved&&!inland&&!coastal(site))continue
     if(generated){
       if(visionAt(view,x,z)!=='2'||checkSite(entities,town.owner,'barracks',site,settings).error)continue
     }else if(Math.abs(x)>48 || Math.abs(z)>48 || (hasRiver(settings)&&Math.abs(z)<6))continue
@@ -101,7 +104,7 @@ function miningSite(view,town,workers,resources,own,visible,planning=false){
   }
 }
 
-function explore(view,origin,units) {
+function explore(view,origin,units,patrol) {
   // Probe the far bank opposite our own base first. If empty, sweep unexplored
   // land. No map of player starts or hidden entity positions is available.
   function unknown(x,z) {
@@ -119,6 +122,15 @@ function explore(view,origin,units) {
       for(const [dx,dz] of directions){
         const point={x:scout.x+r*dx,z:scout.z+r*dz}
         if(Math.max(Math.abs(point.x),Math.abs(point.z))>=edge||!unknown(point.x,point.z))continue
+        if(reachable(point))return point
+      }
+    }
+    // With no base left, opponents can walk back into explored fog.
+    // Only split forces patrol, so a lone guard remains free for pickup.
+    if(patrol){
+      for(let i=0;i<directions.length;i++){
+        const [dx,dz]=directions[kernel.expedition_patrol(view.tick,scout.id,i)]
+        const point={x:scout.x+11*dx,z:scout.z+11*dz}
         if(reachable(point))return point
       }
     }
@@ -142,7 +154,7 @@ function focus(result,army,visible) {
   if (ids.length) result.push({type:'attack',ids,target:target.id})
 }
 
-function deploy(result,view,{level,army,town,barracks,enemies,visible}) {
+function deploy(result,view,{level,patrol,army,town,barracks,enemies,visible}) {
   if (!army.length) return
   const nearby=town&&level!==medium?visible.filter(e=>distance(e,town)<=defenceRadius):[]
   if (level===easy && town) {
@@ -168,7 +180,7 @@ function deploy(result,view,{level,army,town,barracks,enemies,visible}) {
     const ready=army.filter(e=>!e.order)
     if (ready.length) {
       const origin=town??barracks[0]??army[0]
-      const goal=nearest(ready[0],enemies) ?? explore(view,origin,ready)
+      const goal=nearest(ready[0],enemies) ?? explore(view,origin,ready,patrol)
       if(!goal)return
       const move={type:'move',ids:ready.map(e=>e.id),x:goal.x,z:goal.z}
       if (level===hard) move.engage=true
@@ -200,6 +212,7 @@ export function botCommands(view,player) {
     for (const [key,n] of entries) funds[key]-=n
     return true
   }
+  const raid=town&&visible.some(e=>e.type==='soldier'&&distance(e,town)<=defenceRadius)
   const crossing=expedition(view,town,own)
   const building=own.find(e=>e.buildLeft)
   if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
@@ -229,14 +242,23 @@ export function botCommands(view,player) {
     } else if (!building&&barracks.length<required) {
       const reserved=smallIslands(view.settings)&&barracks.length===1&&
         miningSite(view,town,workers,resources,own,visible,true)
-      const site=siteFor(town,view,reserved)
-      if (site && pay('barracks')) result.push({ type:'build',ids:[builders[0].id],kind:'barracks',...site })
+      const dock=smallIslands(view.settings)&&next&&kernel.island_expansion(!!raid,p.epoch+1,
+        funds.food,funds.wood,Math.min(funds.gold,funds.iron),costs.barracks.wood,
+        costs.granary.wood+costs.farm.wood)&&own.find(e=>e.type==='dock')
+      const site=siteFor(town,view,reserved,dock)
+      if(site&&pay('barracks')){
+        if(dock){
+          const rank=w=>kernel.expansion_builder(!w.order,
+            resources.some(e=>e.id===w.order?.target&&e.type==='tree'))
+          builders.sort((a,b)=>rank(a)-rank(b))
+        }
+        result.push({type:'build',ids:[builders[0].id],kind:'barracks',...site})
+      }
     }
   }
 
   // The town pays first in peacetime. Under direct attack spend on
   // immediately available defenders before starting long civic projects.
-  const raid=town&&visible.some(e=>e.type==='soldier'&&distance(e,town)<=defenceRadius)
   const ready=barracks.filter(b=>!b.buildLeft)
   let strength=troops.length+(crossing?.aboard??0)+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
   const defend=kernel.defend_first(!!raid,strength,level.limit,ready.some(b=>!b.queue.length))
@@ -285,7 +307,7 @@ export function botCommands(view,player) {
     limit:level.limit,troop,offers,next},funds,resources)
   const army=!town && !troops.length ? workers : troops
   if(crossing)islandOrders(result,view,crossing,army,visible.filter(e=>e.type in threat),level.launch,focus,
-    (units,local)=>deploy(result,view,{level,army:units,barracks:[],visible:[],
+    (units,local,patrol)=>deploy(result,view,{level,patrol,army:units,barracks:[],visible:[],
       enemies:enemies.filter(e=>e.remembered&&e.type in threat&&local(e))}))
   else deploy(result,view,{level,army,town,barracks,enemies,visible})
   return result

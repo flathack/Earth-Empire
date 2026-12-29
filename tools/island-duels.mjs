@@ -14,12 +14,21 @@ assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'ISLAND_SEED must be
 const limit=Number(process.env.ISLAND_TICKS??6000)
 assert.ok(Number.isSafeInteger(limit)&&limit>0,'ISLAND_TICKS must be a positive integer')
 
+const camps=process.env.ISLAND_CAMPS??'all'
+assert.ok(['all','normal','swapped'].includes(camps),'ISLAND_CAMPS must be all, normal or swapped')
+
 function counters(){
   return Object.fromEntries(resources.map(k=>[k,0]))
 }
 
 function run(settings){
   const game=withRoles(createGame(2,settings),['computer','computer'])
+  // The two economic profiles start identical. Keep map coordinates, IDs,
+  // entity order and neutral resources fixed. Swap before vision or replay.
+  if(camps==='swapped'){
+    assert.deepEqual(game.players[0],game.players[1])
+    for(const entity of game.entities)if(entity.owner>=0)entity.owner=1-entity.owner
+  }
   const data={game,fog:updateVision(game)}
   data.replay=recordFrom(game,data.fog)
   const players=game.players.map(()=>({trips:counters(),mineralAtSettlement:0,cargo:counters(),build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0}))
@@ -109,10 +118,12 @@ function run(settings){
     info.stock=Object.fromEntries(resources.map(k=>[k,game.players[seat][k]]))
   const hash=checksum(game)
   assert.equal(checksum(replay(data.replay,game.tick)),hash)
-  return {...settings,tick:game.tick,winner:game.winner,players,waves,rejected,hash}
+  const comparison=camps==='all'?{}:{camps,winningCamp:game.winner===null?null:
+    camps==='swapped'?1-game.winner:game.winner}
+  return {...settings,...comparison,tick:game.tick,winner:game.winner,players,waves,rejected,hash}
 }
 
-for(const terrainKind of [4,5])for(const profile of ['EE','AoC'])for(const difficulty of ['easy','medium','hard']){
+for(const terrainKind of camps==='all'?[4,5]:[5])for(const profile of ['EE','AoC'])for(const difficulty of ['easy','medium','hard']){
   console.log(JSON.stringify(run({profile,difficulty,mapType:'generated',terrainKind,
     seed,mapSize:0,startEpoch:3,stock:'river'})))
 }

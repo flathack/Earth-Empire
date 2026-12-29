@@ -134,6 +134,20 @@ pub extern "C" fn expedition_rescue(seat: u32, tick: u32, idle: bool, local_cont
     idle && !local_contact && seat == (tick / 1200) % 2
 }
 
+/// After losing the town, a relay calculated from a soldier's position
+/// can stop on the central islet. Aim for one of the two outer shores.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_outer_shore(x: f64, z: f64, width: f64) -> bool {
+    width > 0. && x.hypot(z) >= width * 0.15
+}
+
+/// Scout already charted land when the remaining troops are spread
+/// over both islands. Vary bearings by squad and every 20 seconds.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_patrol(tick: u32, leader: u32, attempt: u32) -> u32 {
+    (tick / 200 + leader % 16 + attempt % 16) % 16
+}
+
 /// After losing the final outpost there is no longer a rendezvous point.
 /// Probe two rings within transfer distance around a stopped ferry.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -253,6 +267,18 @@ mod tests {
             assert!(!expedition_rescue(seat, tick, true, true));
             assert!(!expedition_rescue(seat, tick, false, false));
         }
+    }
+
+    #[test]
+    fn patrol_covers_every_bearing_and_rotates() {
+        let mask = (0..16).fold(0, |mask, i| mask | (1 << expedition_patrol(199, 31, i)));
+        assert_eq!(mask, 0xffff);
+        assert!(!expedition_outer_shore(4., -6., 100.));
+        assert!(expedition_outer_shore(0., 15., 100.));
+        assert!(!expedition_outer_shore(0., 15., 200.));
+        assert_eq!(expedition_patrol(199, 31, 0), 15);
+        assert_eq!(expedition_patrol(200, 31, 0), 0);
+        assert!(expedition_patrol(u32::MAX, u32::MAX, u32::MAX) < 16);
     }
 
     #[test]

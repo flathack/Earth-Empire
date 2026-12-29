@@ -65,6 +65,48 @@ pub fn priorities(
     weights
 }
 
+/// Only divert a worker to the outer barracks sites when the next
+/// age is funded. Keep enough wood for a pair of barracks, the harbour,
+/// two transports and a replacement granary with its first field.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn island_expansion(
+    raid: bool,
+    next_age: u32,
+    food: f64,
+    wood: f64,
+    minerals: f64,
+    barracks: f64,
+    farm_pair: f64,
+) -> bool {
+    let fleet = crate::fishing::DOCK_WOOD + 2 * crate::transport::transport_wood();
+    let food_cost = crate::progression::age_food(next_age);
+    !raid
+        && food_cost > 0
+        && food >= f64::from(food_cost)
+        && minerals >= f64::from(crate::progression::age_mineral(next_age))
+        && wood >= 2. * barracks + farm_pair + f64::from(fleet)
+}
+
+/// The host excludes carriers and farmers before selecting a builder.
+/// With the timber reserve funded, keep miners on the advance costs.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expansion_builder(idle: bool, timber: bool) -> u32 {
+    if idle {
+        0
+    } else if timber {
+        1
+    } else {
+        2
+    }
+}
+
+/// Establish a coastal production site before using the extra inland
+/// bearings. The outer ring is ten metres from the town.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn coastal_barracks(dock_distance: f64, town_distance: f64) -> bool {
+    dock_distance <= 8. && town_distance > 9.5
+}
+
 /// Leave two pedestrian widths between the dock and the new depot.
 /// Near a harbour, favour the outer edge to keep the town approach open.
 /// Equal scores keep the first viable bearing.
@@ -205,6 +247,23 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn island_growth_preserves_fleet_food_and_advance_funds() {
+        let ready =
+            |raid, age, food, wood, ore| island_expansion(raid, age, food, wood, ore, 225., 175.);
+        assert!(ready(false, 5, 1200., 1000., 625.));
+        assert!(!ready(true, 5, 1200., 1000., 625.));
+        assert!(!ready(false, 5, 1199., 1000., 625.));
+        assert!(!ready(false, 5, 1200., 999., 625.));
+        assert!(!ready(false, 5, 1200., 1000., 624.));
+        assert!(!ready(false, 16, 3000., 1000., 2000.));
+        assert!(expansion_builder(true, false) < expansion_builder(false, true));
+        assert!(expansion_builder(false, true) < expansion_builder(false, false));
+        assert!(coastal_barracks(8., 10.));
+        assert!(!coastal_barracks(8.01, 10.));
+        assert!(!coastal_barracks(6., 9.));
+    }
+
     #[test]
     fn keep_harbour_access_and_prefer_outer_sites_only_near_a_dock() {
         assert_eq!(mining_score(1.39, 5., 9.), -1.);

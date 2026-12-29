@@ -52,6 +52,8 @@ export function expedition(view,town,own){
     if(!(i in routes.points))routes.points[i]=route(origin,settings,i)
     const points=routes.points[i]
     if(!points)continue
+    if(!town&&settings.terrainKind===5&&
+      !kernel.expedition_outer_shore(points.beach.x,points.beach.z,worldSize(settings)))continue
     if(town&&(dock?distance(dock,points.site)>.01:
       checkSite(view.entities,town.owner,'dock',points.site,settings).error))continue
     return {...points,dock,...fleet,origin,guard}
@@ -163,7 +165,7 @@ function stranded(result,view,ships,army,visible,focus,scout){
     if(!units.length)continue
     const foes=visible.filter(e=>e.type!=='boat'&&side(e)===half)
     if(foes.length)focus(result,units,foes)
-    else scout(shoreFire(result,view,units,boats),e=>side(e)===half)
+    else scout(shoreFire(result,view,units,boats),e=>side(e)===half,view.settings.terrainKind===5&&units.length<army.length)
   }
 }
 

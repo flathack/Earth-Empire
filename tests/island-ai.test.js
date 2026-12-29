@@ -388,3 +388,62 @@ test('only visible workers draw an established landing group away from the guard
   worker.remembered=true
   assert.equal(target(),guard.id)
 })
+
+test('funded small-island expansion protects cargo, the harbour reserve and the town',()=>{
+  const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
+    difficulty:'medium',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
+  const fog=updateVision(game)
+  const data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,3060)
+  const view=structuredClone(playerView(game,1,data.fog[1],false))
+  const own=type=>view.entities.find(e=>e.owner===1&&e.type===type)
+  const town=own('town'),dock=own('dock')
+  const build=v=>botCommands(v,1).find(o=>o.type==='build'&&o.kind==='barracks')
+  const order=build(view)
+  assert.ok(order)
+  assert.ok(Math.hypot(order.x-dock.x,order.z-dock.z)<=8)
+  assert.ok(Math.abs(Math.hypot(order.x-town.x,order.z-town.z)-10)<1e-8)
+  assert.equal(view.entities.find(e=>e.id===order.ids[0]).load,0)
+  const spare=structuredClone(view)
+  const cutter=spare.entities.find(e=>e.owner===1&&e.type==='villager'&&
+    spare.entities.some(t=>t.id===e.order?.target&&t.type==='tree'))
+  cutter.load=0
+  cutter.order.returning=false
+  // Put the cutter after the empty miner to check the economic priority.
+  spare.entities.splice(spare.entities.indexOf(cutter),1)
+  spare.entities.push(cutter)
+  assert.deepEqual(build(spare).ids,[cutter.id])
+  for(const [key,value] of Object.entries({wood:999,food:1199,gold:624,iron:624})){
+    const short=structuredClone(view)
+    short.players[1][key]=value
+    assert.equal(build(short),undefined,key)
+  }
+  const danger=structuredClone(view)
+  danger.entities.push({type:'soldier',owner:0,id:99999,hp:100,x:town.x+4,z:town.z})
+  assert.equal(build(danger),undefined)
+  assert.deepEqual(order,build(JSON.parse(JSON.stringify(view))))
+  advance(data,3700)
+  assert.equal(game.players[1].epoch,5)
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+})
+
+test('split survivors scout charted ground on both shores without seeing hidden targets',()=>{
+  const {game,fog}=match('AoC',5)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const [a,b]=view.entities.filter(e=>e.owner===1&&e.type==='soldier')
+  Object.assign(b,{x:-a.x,z:-a.z})
+  Object.assign(game.entities.find(e=>e.id===b.id),{x:b.x,z:b.z})
+  view.entities=[a,b]
+  view.tick=18000
+  view.vision='1'.repeat(view.vision.length)
+  const moves=botCommands(view,1).filter(o=>o.type==='move')
+  assert.equal(moves.length,2)
+  for(const soldier of [a,b]){
+    const move=moves.find(o=>o.ids.includes(soldier.id))
+    assert.ok(Math.abs(Math.hypot(move.x-soldier.x,move.z-soldier.z)-11)<1e-8)
+    assert.equal(command(game,1,move),null)
+  }
+  assert.deepEqual(botCommands(structuredClone(view),1),moves)
+  view.entities=[a]
+  assert.deepEqual(botCommands(view,1),[])
+})

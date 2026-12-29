@@ -304,3 +304,73 @@ Alle 72 Plätze lieferten mindestens 670 Einheiten Erz oder Stein an die zusätz
 Der höhere Holzbestand bleibt offen (#200). Auch der häufigere Sieg von Platz 2 erfordert Gegenproben mit gespiegelten Karten (#218). Die Stichprobe allein belegt keinen allgemeinen Vorteil.
 
 Die [Messdatei](bench/island-mines.jsonl) enthält pro Partie die aktuellen Werte und den vorherigen Lauf. Die Felder in `players` und `previousPlayers` enthalten pro Platz in dieser Reihenfolge Nahrung und Holz am Ende, gelieferte Nahrung, Holz und Eisen, Mineralien am zusätzlichen Lager (vorher nicht erfasst), Siedlungsauftrag als 0 oder 1 und Tick des Aufstiegs in Epoche 5. Reproduktion mit dem oben beschriebenen Aufruf von `tools/island-duels.mjs` für alle sechs Startwerte und 36.000 Ticks.
+
+## Holz für den Epochenwechsel
+
+Auf kleinen Inseln blieb die KI oft in Epoche 4, obwohl sie Nahrung und Metalle für den nächsten Aufstieg hatte. Die üblichen Kasernenstandorte waren belegt. Ein Versuch mit einer festen Obergrenze für Holz ließ die Bäume auf benötigten Bauplätzen stehen. Auch mit einem verbleibenden Holzfäller erreichte in der Testreihe kein Platz Epoche 5. Die KI sucht daher gezielt nach freien Standorten.
+
+Der Rust-Kern erlaubt die zusätzliche Suche, wenn die nächste Epoche bezahlt werden kann und kein sichtbarer Soldat die Stadt bedroht. Das Holzbudget deckt zwei Kasernen, einen Hafen, zwei Fähren, einen Kornspeicher und ein Feld ab. Zusammen sind das aktuell 1.000 Holz. Die 32 zusätzlichen Positionen liegen auf einem Kreis in 10 m Entfernung zur Stadt. Die erste äußere Kaserne soll höchstens 8 m vom Hafen entfernt stehen. Danach kommen auch weiter landeinwärts gelegene Positionen infrage. Die bisherige Ausweichsuche zum Schutz des Minenlagers bleibt unabhängig davon verfügbar.
+
+Die KI wählt zuerst einen freien Arbeiter und dann bevorzugt einen Holzfäller nach der Ablieferung. Träger mit Ladung und aktive Feldarbeiter bleiben bei ihrer Arbeit. Die neuen Regeln betreffen nur die Auftragswahl der KI. Preise, freie Baukoordinaten, Spielstand und Replayformat bleiben unverändert.
+
+Vergleich mit 9f56481 auf kleinen Inseln in EE und AoC, jeweils leicht, mittel und schwer. Die ersten drei Startwerte sind 42, 73 und 137. Die größere Stichprobe umfasst zusätzlich 17, 89 und 211. Vorräte und Dauer sind Mediane.
+
+| Messwert | 18 vorher | 18 jetzt | 36 vorher | 36 jetzt |
+|---|---:|---:|---:|---:|
+| Holz am Ende | 4.376,5 | 3.806,5 | 4.539,5 | 4.334,5 |
+| Nahrung am Ende | 105 | 240 | 76 | 240 |
+| Holz pro Spielminute | 229,4 | 213,8 | 231,6 | 219,0 |
+| Nahrung pro Spielminute | 377,1 | 372,7 | 389,2 | 387,6 |
+| Plätze mit Mineralienlieferungen am Außenlager | 36 | 36 | 72 | 72 |
+| Plätze mit Epoche 5 | 8 | 21 | 21 | 39 |
+| Siegdauer in Ticks | 12.130,5 | 8.682 | 12.088,5 | 10.076 |
+| Siege bis 30 Spielminuten | 18 | 15 | 31 | 28 |
+
+Der höhere Nahrungsvorrat geht mit kürzeren Partien und leicht geringeren Lieferungen pro Minute einher. Holz bleibt reichlich vorhanden. In AoC Leicht mit 73 und in beiden Profilen auf Mittel mit 137 fällt die Entscheidung nun erst nach 30 Spielminuten. Über beide Kartentypen enden 61 von 72 Duellen bis zu dieser Marke. Alle 72 haben einen Sieger und stimmen im Replay überein. Die 36 Endprüfsummen auf großen Inseln bleiben unverändert.
+
+## Vertauschte Startlager
+
+Für #218 tauscht der Prüfstand vor der ersten Sichtberechnung die Besitzer der Startgebäude und Einheiten. Die Lager behalten Positionen, Objekt-IDs, Reihenfolge und Rohstoffe. Die Anfangsbudgets müssen identisch sein. Ein dritter Lauf in einer separaten Kopie vertauscht ausschließlich die Reihenfolge der KI-Entscheidungen. Der Spielserver verwendet weiterhin die reguläre Reihenfolge. Die [Paare](bench/island-pairs.jsonl) führen für jeden Lauf Spieler-ID (`winner`) und ursprüngliches Lager (`camp`) ab null, Spielerwerte in Sitzreihenfolge, Endtick, Replay-Prüfsumme und zurückgewiesene Befehle auf.
+
+Reproduktion aus dem Projektordner nach dem Kernel-Build, in Bash mit Node und Python 3. Die temporäre Kopie beschränkt die Änderung der Befehlsreihenfolge auf die Gegenprobe.
+
+```bash
+tmp=$(mktemp -d)
+mkdir -p "$tmp/tools"
+cp -r web src "$tmp/"
+cp tools/island-duels.mjs "$tmp/tools/"
+python3 - "$tmp/src/computers.js" <<'PY'
+from pathlib import Path
+import sys
+path=Path(sys.argv[1])
+source=path.read_text()
+needle='for(const seat of game.players.keys())'
+assert source.count(needle)==1
+path.write_text(source.replace(needle,'for(const seat of [...game.players.keys()].reverse())'))
+PY
+for seed in 17 42 73 89 137 211 29 101 193; do
+  for mode in normal swapped reverse; do
+    script=tools/island-duels.mjs
+    camps=$mode
+    if [ "$mode" = reverse ]; then
+      script="$tmp/$script"
+      camps=normal
+    fi
+    ISLAND_CAMPS=$camps ISLAND_TICKS=36000 ISLAND_SEED=$seed node "$script" > "$tmp/$mode-$seed.jsonl"
+  done
+done
+node tools/island-pairs.mjs "$tmp"/{normal,swapped}-*.jsonl --reverse "$tmp"/reverse-*.jsonl > "$tmp/pairs.jsonl"
+```
+
+Der Tausch deckte bei AoC Leicht mit 211 einen Stillstand nach dem Verlust beider Städte auf (#220). Die letzten Landungen lagen bei Tick 16.540 und 16.450. Selbst bei Tick 108.000 gab es keinen Sieger. Ohne unbekanntes erreichbares Land erhielten die getrennten Truppen keine Suchaufträge mehr. Bei der Erprobung neuer Suchwege zeigte sich außerdem, dass ein vom letzten Soldaten aus geplanter Fährweg auf der Mittelinsel enden konnte.
+
+Verteilte Truppen ohne Stützpunkt suchen nun nach Gegnern auf bereits erkundetem Gelände. Der Rust-Kern wechselt die erste von 16 Suchrichtungen nach 20 Spielsekunden. Nur begehbare Strecken von 11 m kommen infrage. Die KI liest keine verborgenen Einheiten aus. Nach Verlust der Stadt schließt sie bei der Wahl der Gegenküste Ziele innerhalb von 15 % der Kartenbreite um den Kartenmittelpunkt aus. Das gilt nur für kleine Inseln. Das betroffene Spiel endete bei Tick 18.614, nach rund 31 Spielminuten.
+
+| Stichprobe | Duelle pro Variante | Siege von Platz 2 regulär | Siege von Platz 2 nach Lagertausch | Gleiches Siegerlager nach Lagertausch |
+|---|---:|---:|---:|---:|
+| Sechs bisherige Startwerte | 36 | 25 | 18 | 25 |
+| Zusätzlich 29, 101 und 193 | 18 | 9 | 10 | 15 |
+
+In 40 von 54 Paaren gewann dasselbe geografische Lager. Bei den übrigen 14 wechselte das Siegerlager. Der Lauf mit umgekehrter Befehlsreihenfolge und unveränderten Besitzern ergab in allen 54 Fällen dasselbe Siegerlager wie der Besitzertausch. In 53 Fällen war auch die Endzeit identisch. Nur AoC Leicht mit 211 dauerte mit umgekehrter Reihenfolge 19.494 statt 18.614 Ticks. Alle 162 Partien endeten innerhalb von 36.000 Ticks ohne abgelehnte Befehle und mit übereinstimmenden Replays.
+
+Der Befund spricht für einen Einfluss der Reihenfolge. Die 54 Paare stammen von neun Karten, die sich je Profil und Schwierigkeit wiederholen. Um die Wirkung der Geländeausrichtung, Bauplatzsuche und Abholpunkte getrennt zu bestimmen, sind weitere Gegenproben erforderlich (#218). Die längeren Duelle und der Holzvorrat nach dem Aufstieg werden unter #222 weiter untersucht.
