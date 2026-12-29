@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,costs,step,createGame,withRoles} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
+import {farmOrder} from '../src/bot-farms.js'
 import {botCommands} from '../src/bot.js'
 import {runComputers} from '../src/computers.js'
 import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
@@ -276,4 +277,36 @@ test('late reinforcements wait for the other boat in either entity order, with a
   view.tick=3010
   escort.passengers.push({...troop,id:903})
   assert.ok(departs())
+})
+
+test('crowded large islands sustain two working fields after berries run low',()=>{
+  const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
+    difficulty:'easy',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
+  const fog=updateVision(game)
+  const data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,2450)
+  const view=structuredClone(playerView(game,0,data.fog[0]))
+  const own=view.entities.filter(e=>e.owner===0)
+  const town=own.find(e=>e.type==='town')
+  const workers=own.filter(e=>e.type==='villager')
+  const resources=view.entities.filter(e=>e.owner===-1&&!e.remembered)
+  const order=(snapshot,enemies=[])=>farmOrder(snapshot,town,own,workers,resources,enemies)
+  assert.equal(order(view)?.kind,'granary')
+  assert.equal(order(view,[{type:'soldier',owner:1,x:town.x,z:town.z}]),undefined)
+  assert.equal(order({...view,vision:'0'.repeat(view.vision.length)}),undefined)
+  assert.equal(order({...view,players:[{wood:0},null]}),undefined)
+  advance(data,3500)
+  for(const owner of [0,1]){
+    const own=game.entities.filter(e=>e.owner===owner)
+    const town=own.find(e=>e.type==='town')
+    const depot=own.find(e=>e.type==='granary'&&!e.buildLeft)
+    assert.ok(depot)
+    assert.ok(Math.abs(Math.hypot(depot.x-town.x,depot.z-town.z)-8)>.01)
+    const fields=own.filter(e=>e.type==='farm'&&!e.buildLeft&&e.granary===depot.id)
+    assert.ok(fields.length>=2)
+    assert.ok(Math.hypot(fields[0].x-fields[1].x,fields[0].z-fields[1].z)>4)
+    for(const field of fields.slice(0,2))
+      assert.ok(own.some(e=>e.type==='villager'&&e.order?.type==='gather'&&e.order.target===field.id))
+  }
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
 })

@@ -13,11 +13,15 @@ assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'ISLAND_SEED must be
 const limit=Number(process.env.ISLAND_TICKS??6000)
 assert.ok(Number.isSafeInteger(limit)&&limit>0,'ISLAND_TICKS must be a positive integer')
 
+function counters(){
+  return Object.fromEntries(resources.map(k=>[k,0]))
+}
+
 function run(settings){
   const game=withRoles(createGame(2,settings),['computer','computer'])
   const data={game,fog:updateVision(game)}
   data.replay=recordFrom(game,data.fog)
-  const players=game.players.map(()=>({build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0}))
+  const players=game.players.map(()=>({trips:counters(),cargo:counters(),build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0}))
   let last=[0,0]
   const rejected={}
   while(game.winner===null&&game.tick<limit){
@@ -52,7 +56,17 @@ function run(settings){
     })
     const towns=game.entities.filter(e=>e.type==='town'||e.type==='capital')
     const hp=towns.map(e=>e.hp)
+    // Keep references through step, which can remove dead workers. A
+    // deposit clears both the load and returning flag. Cargo excludes bonuses.
+    const carriers=game.entities.filter(e=>e.type==='villager'&&e.load>0&&e.order?.type==='gather')
+      .map(e=>[e,e.resource,e.load])
     step(game)
+    for(const [worker,resource,amount] of carriers){
+      if(worker.load!==0||worker.order?.returning!==false)continue
+      const info=players[worker.owner]
+      info.trips[resource]++
+      info.cargo[resource]+=amount
+    }
     towns.forEach((town,i)=>players[town.owner].townDamage+=Math.max(0,hp[i]-town.hp))
     data.fog=updateVision(game,data.fog)
     checkpoint(data)

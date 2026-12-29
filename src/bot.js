@@ -184,7 +184,7 @@ export function botCommands(view,player) {
     }
   }
   if(town&&!result.length&&!building&&workers.length){
-    const order=farmOrder(view,town,own,workers,resources)
+    const order=farmOrder(view,town,own,workers,resources,visible)
     if(order&&(order.type==='gather'||pay(order.kind)))result.push(order)
   }
   const builders=workers.filter(w=>availableWorker(w)&&

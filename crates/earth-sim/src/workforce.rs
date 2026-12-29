@@ -65,6 +65,51 @@ pub fn priorities(
     weights
 }
 
+/// Free coordinates relative to the town when the usual granary sites
+/// are crowded. Each ring tests 32 bearings; none snap to terrain cells.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn granary_offset(index: usize, axis: usize) -> f64 {
+    let Some(radius) = [6., 10., 7., 9., 11.].get(index / 32) else {
+        return f64::NAN;
+    };
+    let angle = std::f64::consts::TAU * (index % 32) as f64 / 32.;
+    match axis {
+        0 => radius * angle.cos(),
+        1 => radius * angle.sin(),
+        _ => f64::NAN,
+    }
+}
+
+/// Twelve visible plot candidates lie on a 4.5 m ring. Adjacent plots
+/// overlap, but two steps give 4.5 m of separation. Find a first field
+/// compatible with as many as three growers, with a stable angular tie break.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn farm_layout(mask: u32) -> u32 {
+    let mut best = 0_u32;
+    for start in 0..12 {
+        if mask & (1 << start) == 0 {
+            continue;
+        }
+        let mut layout = 1_u32 << start;
+        let mut step = 2;
+        while step <= 10 {
+            let bit = 1 << ((start + step) % 12);
+            if mask & bit != 0 {
+                layout |= bit;
+                if layout.count_ones() == 3 {
+                    return layout;
+                }
+                step += 1;
+            }
+            step += 1;
+        }
+        if layout.count_ones() > best.count_ones() {
+            best = layout;
+        }
+    }
+    best
+}
+
 /// Fold eligible citizens into a stable cycle independent of entity order.
 /// IDs start at one. A stopped carrier still needs an order from the player.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -131,6 +176,37 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn granaries_use_free_coordinates_on_five_rings() {
+        for i in 0..160 {
+            let x = granary_offset(i, 0);
+            let z = granary_offset(i, 1);
+            assert!((x.hypot(z) - [6., 10., 7., 9., 11.][i / 32]).abs() < 1e-10);
+        }
+        assert_ne!(granary_offset(1, 0).fract(), 0.);
+        assert!(granary_offset(160, 0).is_nan());
+        assert!(granary_offset(1, 2).is_nan());
+    }
+
+    #[test]
+    fn layouts_match_exhaustive_search_including_the_wraparound_pair() {
+        let separated = |bits: u32| bits & ((bits << 1) | (bits >> 11)) == 0;
+        for mask in 0..4096 {
+            let layout = farm_layout(mask);
+            assert_eq!(layout & !mask, 0);
+            assert!(separated(layout));
+            let mut subset = mask;
+            let mut most = 0;
+            while subset != 0 {
+                if separated(subset) {
+                    most = most.max(subset.count_ones());
+                }
+                subset = (subset - 1) & mask;
+            }
+            assert_eq!(layout.count_ones(), most.min(3), "mask {mask}");
+        }
+    }
+
     #[test]
     fn idle_cycle_skips_busy_citizens_and_wraps_after_a_lost_selection() {
         let next = |cursor| {

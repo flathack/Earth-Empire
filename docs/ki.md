@@ -180,3 +180,40 @@ ISLAND_TICKS=18000 ISLAND_SEED=42 node tools/island-duels.mjs
 ISLAND_TICKS=18000 ISLAND_SEED=73 node tools/island-duels.mjs
 ISLAND_TICKS=36000 ISLAND_SEED=137 node tools/island-duels.mjs
 ```
+
+## Feldbau auf engen Inseln
+
+Auf der großen Insel mit Startwert 42 verdrängt die zweite Kaserne mögliche Lagerstandorte. Beim Rückgang der Beeren findet die bisherige Suche zeitweise nur Speicherplätze mit jeweils einem Feld. Für zwei Felder reicht der Platz dort nicht. Nach der letzten Ernte fällen dann zeitweise alle sechs Bürger Holz.
+
+Die KI prüft zuerst die bisherigen zwölf Positionen. Auf generierten Karten liefert der Rust-Kern bei Bedarf bis zu 160 weitere freie Koordinaten auf fünf Radien. Für diese Plätze verlangt die KI sichtbaren, bebaubaren Boden, eine Landverbindung zur Stadt und mindestens zwölf Meter Abstand zu sichtbaren feindlichen Soldaten. Die Maske der zwölf möglichen Feldpositionen geht zurück an Rust. Dort werden bis zu drei untereinander verträgliche Flächen gewählt. Ein neuer Speicher braucht mindestens zwei und genug Holz für den Speicher und das erste Feld. Spieler platzieren Gebäude weiterhin frei.
+
+### Vergleich mit dem Konvoiversuch
+
+Je 18 Duelle auf kleinen und großen Inseln mit zwei Profilen, drei Schwierigkeiten und drei Startwerten. Alle 36 Wiederholungen ergeben dieselbe Prüfsumme wie die zugehörige Partie. Kein Befehl wurde abgewiesen. Die Tabelle zeigt Mediane der 36 Spielerplätze auf großen Inseln, für die Dauer den Median der 18 Partien. Eine Lieferung zählt nach dem Abladen. Die Fracht enthält keine Lagerboni. Für die Rate teilen wir die Fracht jedes Platzes durch die Dauer seiner Partie in Spielminuten.
+
+| Messwert | Vorher | Mit Standortsuche |
+| --- | ---: | ---: |
+| Plätze mit Feldbau | 15 | 33 |
+| Plätze mit zusätzlicher Siedlung | 0 | 0 |
+| Plätze in Epoche 5 oder höher | 9 | 26 |
+| Nahrungsfracht je Spielminute | 255,7 | 358,3 |
+| Holzfracht je Spielminute | 232,4 | 144,9 |
+| Eisenfracht je Spielminute | 244,1 | 269,2 |
+| Goldfracht je Spielminute | 51,1 | 35,1 |
+| Nahrung am Ende | 28 | 402,5 |
+| Holz am Ende | 4.154 | 4.797 |
+| Spielzeit in Ticks bei 10 Hz | 7.406,5 | 20.622 |
+
+Auf kleinen Inseln bleiben alle Sieger und Endzeiten gleich. In AoC, leicht, Startwert 137 beginnt eine Seite den Speicher 380 Ticks früher. Dort ändert sich die Prüfsumme. Die anderen 17 Endzustände bleiben identisch.
+
+Über beide Größen hinweg enden 23 statt 34 Partien in 30 Spielminuten. Alle enden bis Tick 30.444. Eine zusätzliche Suche für Kasernen zusammen mit einer anderen Bedarfsrechnung für eingeschiffte Truppen ließ drei Partien nach 36.000 Ticks offen. Eine erst bei höchstens 150 Nahrung erweiterte Suche erreichte 29 Siege innerhalb von 30 Minuten, aber nur 28 Plätze mit Feldbau auf großen Inseln. Wir priorisieren die verlässlichere Versorgung. Die Lager an Minen und der Holzüberhang bleiben unter #200 offen, die längeren Partien unter #207.
+
+Die [Lieferungen des Ausgangsstands](bench/island-deliveries-before.jsonl) sind über das Feld `hash` mit den früheren Konvoidaten verknüpft. Das Messwerkzeug lief dafür mit der Spiellogik aus `45b1160`. Neue Daten für [42](bench/island-economy-42.jsonl), [73](bench/island-economy-73.jsonl) und [137](bench/island-economy-137.jsonl) lassen sich so reproduzieren.
+
+```sh
+npm run build:kernel
+for seed in 42 73 137; do
+  ISLAND_TICKS=36000 ISLAND_SEED=$seed node tools/island-duels.mjs > "build/island-economy-$seed.jsonl"
+  cmp "build/island-economy-$seed.jsonl" "docs/bench/island-economy-$seed.jsonl"
+done
+```
