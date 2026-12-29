@@ -6,7 +6,8 @@ const dir='build/terrain/'+(process.argv[2]||'current')
 await mkdir(dir,{recursive:true})
 const file=dir+'/graphics.json'
 await rm(file,{force:true})
-const args=process.env.GPU?
+const args=process.env.TERRAIN_FROM_ANGLE?
+  ['--enable-features=Vulkan,VulkanFromANGLE','--use-angle=vulkan','--disable-vulkan-surface']:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader']
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args})
 let probe

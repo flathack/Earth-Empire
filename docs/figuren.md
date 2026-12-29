@@ -103,3 +103,34 @@ VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json \
   DRI_PRIME=pci-0000_16_00_0 node tools/bench-radv.mjs
 node tests/context.mjs
 ```
+
+### Gegenprobe auf dem Ryzen 7 7800X3D (#133)
+
+Die [Messreihen](bench/radv-133.json) vom 29.12.2026 verwenden den Docker-Spielstand aus Commit 170ed4c und die Messwerkzeuge aus #131. Getestet wurde die integrierte Radeon 610M unter CachyOS mit Mesa 26.3.3, Vulkan 1.4.363 und 1600 × 900 Pixeln. Je Browser gab es zwölf kurze Folgen, eine vollständige Figurenmessung und einen Rundgang mit sechs Ansichten. Die drei vollständigen Diagnoseaufrufe endeten wegen fehlerhafter Varianten mit Fehlerstatus.
+
+| Browser | Kurze Folgen bestanden | Fehler beim Erstellen | WebGL-Verluste | GPU-Prozess beendet | Siedlung |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Chrome for Testing 151.0.7922.34 | 3/12 | 0 | 8 | 7 | 6/6 |
+| Chrome for Testing 161.0.8219.4 | 3/12 | 2 | 5 | 7 | 6/6 |
+| Headless Shell 161.0.8219.4 | 2/12 | 3 | 6 | 9 | Abbruch bei der ersten Ansicht |
+
+Die Fehlerzahlen beziehen sich jeweils auf alle 14 Prozesse und können sich überschneiden. Chromium meldete bei allen angeforderten OpenGL-Folgen über CDP SwiftShader. Diese Ergebnisse zählen auch dann nicht, wenn der WebGL-Kontext selbst eine Radeon meldet. Kein Lauf enthielt die Meldung `VK_ERROR_DEVICE_LOST`. Das schließt einen Treiberfehler nicht aus. Alle drei Varianten bestanden beide kurzen Screenshot-Folgen mit VulkanFromANGLE. Keine der drei bestand die direkte Canvas-Auslese mit dieser Konfiguration. Die einzelnen Durchgänge belegen keine allgemeine Ursache.
+
+Alle drei vollständigen Figurenmessungen lieferten neun gültige Fälle. Bei 200 Figuren ergeben sich folgende FPS und p95-Bildintervalle in Millisekunden. Die Werte gelten für die Figurenszene ohne Spielwelt und Oberfläche.
+
+| Browser | 12 m | 38 m | 78 m |
+| --- | ---: | ---: | ---: |
+| 151 | 19,57 / 66,7 | 55,39 / 33,3 | 59,01 / 16,7 |
+| 161 | 20,34 / 50,1 | 56,25 / 33,3 | 60,01 / 16,7 |
+| 161 Shell | 20,93 / 50,1 | 60 / 16,7 | 60 / 16,8 |
+
+Für einen gezielten Kontrolllauf mit dem vollständigen Chromium und Browser-Screenshots die PCI-Adresse an die lokale Radeon anpassen. Dieser Modus nutzt VulkanFromANGLE und deaktiviert die Vulkan-Oberfläche für alle drei Prozesse. Er schreibt separat nach `build/radv-control.json`. Die vollständige Diagnose ohne `--control` bleibt unverändert verfügbar. Ohne `CHROMIUM_PATH` verwendet Playwright seine Headless Shell. Für ältere Builds den Pfad zur gewünschten ausführbaren Datei explizit setzen.
+
+```sh
+export CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")"
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json \
+  __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+  DRI_PRIME=pci-0000_7a_00_0 node tools/bench-radv.mjs --control
+```
+
+Der Kontrolllauf mit dem vollständigen Chromium 161 bestand alle drei Prozesse ohne gemeldeten Kontextverlust. Die zusätzliche Messung mit 200 Figuren bei 12 m ergab 20,69 FPS. Das 30-FPS-Ziel wird in dieser Nahansicht weiterhin verfehlt.

@@ -1,0 +1,77 @@
+{
+  "probeFields": ["label","ok","stage","angle","compositing","webgl","events","driverLost","gpuExit"],
+  "resultFields": ["count","distance","fps","p95_ms"],
+  "151": {
+    "browser": "151.0.7922.34",
+    "hardware": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO) (0x0000164E)), radv)",
+    "results": [[1,12,60,16.7],[1,38,59.01,16.8],[1,78,60.01,16.7],[20,12,60,16.7],[20,38,60.01,16.7],[20,78,59.99,16.7],[200,12,19.57,66.7],[200,38,55.39,33.3],[200,78,59.01,16.7]],
+    "probes": [
+      ["vulkan-default-screenshot",false,"20@38","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextlost"],false,true],
+      ["vulkan-default-canvas",false,"20@12","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextlost"],false,true],
+      ["vulkan-flag-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["vulkan-flag-canvas",false,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",["webglcontextlost"],false,true],
+      ["gl-default-screenshot",false,"setup","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",["webglcontextlost"],false,false],
+      ["gl-default-canvas",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",["webglcontextlost"],false,true],
+      ["gl-flag-screenshot",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",[],false,false],
+      ["gl-flag-canvas",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",["webglcontextlost"],false,true],
+      ["original-default-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["original-default-canvas",false,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",["webglcontextlost"],false,true],
+      ["original-flag-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["original-flag-canvas",false,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",["webglcontextlost"],false,true],
+      ["full",true,"200@78","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["town",true,"crossing","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false]
+    ]
+  },
+  "161shell": {
+    "browser": "161.0.8219.4",
+    "hardware": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO) (0x0000164E)), radv)",
+    "results": [[1,12,60.01,16.7],[1,38,60,16.7],[1,78,60.01,16.7],[20,12,60,16.7],[20,38,60,16.7],[20,78,60,16.8],[200,12,20.93,50.1],[200,38,60,16.7],[200,78,60,16.8]],
+    "probes": [
+      ["vulkan-default-screenshot",false,"setup","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextcreationerror"],false,true],
+      ["vulkan-default-canvas",false,"setup","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextcreationerror"],false,true],
+      ["vulkan-flag-screenshot",false,"setup","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextcreationerror"],false,true],
+      ["vulkan-flag-canvas",false,"20@12","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextlost"],false,true],
+      ["gl-default-screenshot",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",[],false,false],
+      ["gl-default-canvas",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",["webglcontextlost"],false,true],
+      ["gl-flag-screenshot",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",[],false,false],
+      ["gl-flag-canvas",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",["webglcontextlost"],false,true],
+      ["original-default-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["original-default-canvas",false,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",["webglcontextlost"],false,true],
+      ["original-flag-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["original-flag-canvas",false,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",["webglcontextlost"],false,true],
+      ["full",true,"200@78","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["town",false,"town",null,null,null,["webglcontextlost"],false,true]
+    ]
+  },
+  "161full": {
+    "browser": "161.0.8219.4",
+    "hardware": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO) (0x0000164E)), radv)",
+    "results": [[1,12,60.01,16.7],[1,38,60,16.7],[1,78,60,16.7],[20,12,59.99,16.7],[20,38,60,16.7],[20,78,60,16.8],[200,12,20.34,50.1],[200,38,56.25,33.3],[200,78,60.01,16.7]],
+    "probes": [
+      ["vulkan-default-screenshot",false,"setup","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextcreationerror"],false,true],
+      ["vulkan-default-canvas",false,"setup","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextcreationerror"],false,true],
+      ["vulkan-flag-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","enabled","enabled",[],false,false],
+      ["vulkan-flag-canvas",false,"20@12","(gl=egl-angle,angle=vulkan)","enabled","enabled",["webglcontextlost"],false,true],
+      ["gl-default-screenshot",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",[],false,false],
+      ["gl-default-canvas",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",["webglcontextlost"],false,true],
+      ["gl-flag-screenshot",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",[],false,false],
+      ["gl-flag-canvas",false,"20@38","(gl=egl-angle,angle=swiftshader)","disabled_software","unavailable_software",["webglcontextlost"],false,true],
+      ["original-default-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["original-default-canvas",false,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",["webglcontextlost"],false,true],
+      ["original-flag-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["original-flag-canvas",false,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",["webglcontextlost"],false,true],
+      ["full",true,"200@78","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["town",true,"crossing","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false]
+    ]
+  },
+  "control": {
+    "browser": "161.0.8219.4",
+    "hardware": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO) (0x0000164E)), radv)",
+    "results": [[1,12,60,16.7],[1,38,60.01,16.8],[1,78,60,16.8],[20,12,60,16.7],[20,38,60,16.8],[20,78,60.01,16.7],[200,12,20.69,50.1],[200,38,60,16.8],[200,78,60.01,16.7]],
+    "probes": [
+      ["original-default-screenshot",true,"20@38","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["full",true,"200@78","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false],
+      ["town",true,"crossing","(gl=egl-angle,angle=vulkan)","disabled_software","enabled_readback",[],false,false]
+    ]
+  }
+}
