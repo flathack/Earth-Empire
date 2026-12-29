@@ -1,3 +1,4 @@
+import {buildings,refund} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
@@ -64,6 +65,9 @@ function refresh(){
   const p=game.players[player]
   const units=game.entities.filter(e=>ids.includes(e.id))
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
+  if(building&&(!units.length||units.some(e=>e.type!=='villager'))){
+    building=false;scene.preview(null);notice('')
+  }
   ids=units.map(e=>e.id)
   scene.sync(game,ids)
   const e=units[0],job=e?.queue?.[0]
@@ -82,7 +86,10 @@ function refresh(){
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t('Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
-    (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+    (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+  if(e?.owner===player&&e.buildLeft)$('info').textContent+=' · '+t('Rückzahlung')+' '+refund(e)+' '+names.wood
+  if(e?.order?.type==='build')$('info').textContent+=' · '+t('Bauaufträge')+' '+(1+(e.order.pending?.length??0))
+  if(e?.order?.type==='repair')$('info').textContent+=' · '+t('Reparatur')
   if(e?.owner===player&&civic[e.type]&&!e.buildLeft){
     const spec=civic[e.type]
     const title=e.type==='granary'?'Feldertrag':'Bergbauertrag'
@@ -101,19 +108,23 @@ function refresh(){
     const button=document.createElement('button')
     button.textContent=label.split(' ').map(t).join(' ');button.onclick=fn;actions.append(button);return button
   }
-  if(game.winner!=null||e?.owner!==player||e.buildLeft)return
+  if(game.winner!=null||e?.owner!==player)return
+  if(e.buildLeft){
+    action(t('Bau abbrechen'),()=>send('abandon'))
+    return
+  }
   if(e.type==='villager'){
-    const build=(kind,cost)=>action(names[kind]+' · '+cost+' '+names.wood,()=>{
-      building=kind;notice('Bauplatz anklicken · Esc zum Abbrechen',0)
+    const build=kind=>action(names[kind]+' · '+buildings[kind].wood+' '+names.wood,()=>{
+      building=kind;scene.preview(kind,player);notice('Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
     })
-    build('settlement',100)
+    build('settlement')
     if(units.every(u=>u.type==='villager'))action(t('Besiedeln'),()=>{
-      building='populate'
+      building='populate';scene.preview(null)
       notice('Dauerhaft besetzen · Gebäude anklicken · Esc zum Abbrechen',0)
     })
-    build('barracks',225)
-    if(canBuildRange(p))build('archery',225)
-    if(p.tech&&p.epoch>=3){build('granary',125);build('farm',50)}
+    build('barracks')
+    if(canBuildRange(p))build('archery')
+    if(p.tech&&p.epoch>=3){build('granary');build('farm')}
   }
   if(e.type==='barracks'||e.type==='archery'){
     if(!p.upgrades)action('Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
@@ -175,7 +186,7 @@ function connect(){
     $('status').textContent=solo?t('Einzelspieler · gegen Computer'):t('Spieler')+' '+(player+1)+' · '+m.online.length+'/'+game.players.length+' online'
     refresh()
     if(game.winner!=null){
-      rallySite=null;building=false
+      rallySite=null;building=false;scene.preview(null)
       notice(game.winner===player?'Sieg':'Niederlage',0)
     }
   }
@@ -221,23 +232,29 @@ canvas.onpointerup=e=>{
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
-    const kind=building;building=false;notice('')
+    const kind=building;building=false;scene.preview(null);notice('')
     if(kind==='populate'){
       if(target&&target.owner===player&&civic[target.type])send('populate',{target:target.id})
       else notice('Ungeeignetes Gebäude')
-    }else if(e.button===0)send('build',{kind,x:hit.x,z:hit.z})
+    }else if(e.button===0){
+      send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey})
+      if(e.shiftKey){building=kind;scene.preview(kind,player);notice('Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)}
+    }
   }else if(e.button===2&&ids.length){
-    const type=!target||target.remembered?'move':target.owner<0?'gather':target.owner!==player?'attack':target.buildLeft?'build':target.type==='farm'?'gather':'move'
+    const repair=target?.hp<target?.maxHp&&target.queue&&ids.every(id=>game.entities.find(u=>u.id===id)?.type==='villager')
+    const type=!target||target.remembered?'move':target.owner<0?'gather':target.owner!==player?'attack':
+      target.buildLeft?'build':repair?'repair':target.type==='farm'?'gather':'move'
     scene.confirm(hit,type)
-    send(type,{target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z})
+    send(type,{target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:type==='build'&&e.shiftKey})
   }else{
     ids=Math.hypot(u-x,v-y)>5?scene.rectangle(u,v,x,y,player):target?[target.id]:[]
     refresh()
   }
 }
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&game?.winner==null){rallySite=null;building=false;notice('')}
+  if(e.key==='Escape'&&game?.winner==null){rallySite=null;building=false;scene.preview(null);notice('')}
   if(lobby.open||!game)return
+  if(e.code==='Delete'&&!e.repeat&&ids.length===1&&game.entities.some(site=>site.id===ids[0]&&site.owner===player&&site.buildLeft))send('abandon')
   if(e.code.startsWith('Digit')){
     const slot=e.code.slice(-1)
     if(e.ctrlKey) {

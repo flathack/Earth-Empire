@@ -1,0 +1,180 @@
+import * as T from 'three'
+
+// Local chimney points on the exposed roof slope or the tops of the stalks.
+// Keep these independent from the model cache and the simulation.
+const vents=new Map([
+  ['town',       [.54,4.25,.64]],
+  ['capital',    [.38,4.39,.38]],
+  ['settlement', [.13,2.50,-.14]],
+  ['barracks',   [.63,3.10,.44]],
+  ['archery',    [.28,2.64,-.72]],
+  ['granary',    [.32,2.51,.19]],
+  ['farm',       [.21,.77,-.32]]
+])
+const limit=96, sprites=20
+
+// One instanced draw. Each building contributes a single packed attribute,
+// repeated for all its wisps and sparks. Motion is evaluated on the GPU.
+const vertexShader=`
+  #include <fog_pars_vertex>
+  attribute vec4 vent;
+  uniform float seconds;
+  varying vec2 plane;
+  varying float age;
+  varying float power;
+  varying float seed;
+  varying float kind;
+
+  void main(){
+    float slot=mod(float(gl_InstanceID),20.);
+    vec3 anchor=vent.xyz;
+    power=vent.w;
+    float phase=fract(dot(anchor.xz,vec2(.197,.371)));
+    seed=fract(slot*.618034+phase);
+    plane=uv*2.-1.;
+    float width, height;
+    if(slot<12.){
+      // A low wind draws the cooler edges away as the plume expands.
+      kind=0.;
+      age=fract(seconds*.26+slot/12.+phase);
+      float lift=age*(2.45+power*1.95);
+      anchor.y+=lift;
+      anchor.x+=age*(1.55+.33*sin(seconds*1.3+lift*2.7)+.62*(seed-.5));
+      anchor.z+=(.09+.38*age)*cos(seed*13.+seconds+lift*1.72);
+      width=(.59+age*1.76)*(.85+.36*seed);
+      height=width*1.16;
+    }else if(slot<14.){
+      // Low, irregular glow on the roof, with no point lights or shadow pass.
+      kind=1.;
+      age=fract(seconds*1.6+seed);
+      float flicker=.86+.11*sin(seconds*12.+seed*21.)+.08*cos(seconds*23.+seed);
+      width=(.69+.38*seed)*flicker;
+      height=width*(1.11+.19*sin(seconds*6.+phase*31.));
+      anchor.y+=.24+.085*sin(seconds*7.+phase);
+      anchor.x+=.24*(seed-.5);
+    }else{
+      kind=2.;
+      age=fract(seconds*(.65+.6*seed)+seed*13.);
+      anchor.y+=.18+age*(1.11+seed*.68);
+      anchor.x+=age*(.49+.21*sin(seed*19.+age*12.));
+      anchor.z+=(seed-.5)*.51;
+      width=.036+seed*.033;
+      height=width*2.1;
+    }
+    vec4 mvPosition=modelViewMatrix*vec4(anchor,1.);
+    mvPosition.xy+=position.xy*vec2(width,height);
+    gl_Position=projectionMatrix*mvPosition;
+    #include <fog_vertex>
+  }
+`
+const fragmentShader=`
+  #include <fog_pars_fragment>
+  uniform float seconds;
+  uniform sampler2D turbulence;
+  varying vec2 plane;
+  varying float age;
+  varying float power;
+  varying float seed;
+  varying float kind;
+
+  void main(){
+    float r=dot(plane,plane);
+    if(r>1.) discard;
+    vec3 color;
+    float alpha;
+    if(kind<.5){
+      vec2 p=plane*.3+vec2(seed,-seconds*.055+seed);
+      float n=texture2D(turbulence,p).r;
+      float fine=texture2D(turbulence,p*2.3+age*.4).r;
+      float density=smoothstep(.15,.83,n+.38*fine-.6*r);
+      color=mix(vec3(.026,.019,.016),vec3(.178,.159,.137),age*.71+.31*n);
+      alpha=(.12+.53*sqrt(power))*density*(1.-r)*(1.-age*age);
+    }else if(kind<1.5){
+      float n=texture2D(turbulence,plane*.28+vec2(seed,-seconds*.63)).r;
+      float tongue=plane.x*(1.64+.65*plane.y)+.65*(n-.5);
+      float heat=tongue*tongue+pow(abs(plane.y+.17),2.)+.89*(.49-n);
+      float core=1.-smoothstep(.02,.55,heat);
+      color=mix(vec3(1.05,.112,.009),vec3(2.,.69,.105),core*core);
+      alpha=power*power*(.14*(1.-r)+.66*core)*(.68+.36*n);
+    }else{
+      color=vec3(2.,.62,.054);
+      alpha=power*power*(1.-r)*(1.-age)*.94;
+    }
+    gl_FragColor=vec4(color,alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }
+`
+
+function turbulence(){
+  const size=128,field=new Float32Array(size*size)
+  let seed=90293
+  for(let n=4;n<=64;n*=2){
+    const grid=Float32Array.from({length:n*n},()=>{
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      return seed/4294967296
+    })
+    const value=(i,j)=>grid[(i%n)+(j%n)*n]
+    for(let i=0;i<field.length;i++){
+      const u=(i%size)*n/size,v=Math.floor(i/size)*n/size
+      const x=Math.floor(u),y=Math.floor(v)
+      const fx=T.MathUtils.smoothstep(u-x,0,1),fy=T.MathUtils.smoothstep(v-y,0,1)
+      const a=T.MathUtils.lerp(value(x,y),value(x+1,y),fx)
+      const b=T.MathUtils.lerp(value(x,y+1),value(x+1,y+1),fx)
+      field[i]+=T.MathUtils.lerp(a,b,fy)/Math.sqrt(n)
+    }
+  }
+  const bytes=Uint8Array.from(field,v=>Math.min(255,Math.max(0,346*v-116)))
+  const map=new T.DataTexture(bytes,size,size,T.RedFormat)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.minFilter=map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}
+
+export function damageEffects(scene){
+  const quad=new T.PlaneGeometry(1,1)
+  const geometry=new T.InstancedBufferGeometry()
+  geometry.setIndex(quad.index)
+  geometry.setAttribute('position',quad.attributes.position)
+  geometry.setAttribute('uv',quad.attributes.uv)
+  const ventsBuffer=new T.InstancedBufferAttribute(new Float32Array(limit*4),4,false,sprites)
+  ventsBuffer.setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('vent',ventsBuffer)
+  geometry.instanceCount=0
+  const uniforms=T.UniformsUtils.clone(T.UniformsLib.fog)
+  uniforms.turbulence={value:turbulence()}
+  uniforms.seconds={value:0}
+  const material=new T.ShaderMaterial({
+    uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false,fog:true
+  })
+  const mesh=new T.Mesh(geometry,material)
+  mesh.visible=false
+  mesh.frustumCulled=false
+  mesh.renderOrder=2
+  scene.add(mesh)
+
+  return function update(game,ms){
+    uniforms.seconds.value=ms*.001
+    let used=0
+    // Rebuild solely from the current public view. Never keep a particle
+    // trail alive after loss of vision, repairs or destruction.
+    if(game?.vision?.length===10000)for(const e of game.entities){
+      if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&e.hp<e.maxHp*.45))continue
+      const vent=vents.get(e.type)
+      if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
+      const col=T.MathUtils.clamp(Math.floor(e.x+50),0,99)
+      const row=T.MathUtils.clamp(Math.floor(e.z+50),0,99)
+      if(game.vision[100*row+col]!=='2')continue
+      const strength=1-T.MathUtils.smoothstep(e.hp/e.maxHp,.055,.45)
+      ventsBuffer.setXYZW(used,e.x+vent[0],vent[1],e.z+vent[2],strength)
+      if(++used===limit)break
+    }
+    const previous=geometry.instanceCount/sprites
+    if(used<previous)ventsBuffer.array.fill(0,used*4,previous*4)
+    if(used||previous)ventsBuffer.needsUpdate=true
+    geometry.instanceCount=used*sprites
+    mesh.visible=used>0
+  }
+}

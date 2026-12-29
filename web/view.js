@@ -1,3 +1,6 @@
+import {checkSite,footprint,buildings} from './construction.js'
+import {scaffold} from './scaffold.js'
+import {damageEffects} from './damage-fx.js'
 import {isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
@@ -28,7 +31,7 @@ export async function view(canvas,map){
   const water=landscape(scene),animals=wildlife(scene),model=await models()
   const mask=fog()
   mask.apply(scene)
-  const traces=fireEffects(scene)
+  const traces=fireEffects(scene),damage=damageEffects(scene)
   const nodes=new Map(),center=new T.Vector3(),keys=new Set()
   let yaw=-.38,distance=38,game,selected=[]
   const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe09b,side:T.DoubleSide}))
@@ -97,6 +100,11 @@ export async function view(canvas,map){
         if(old){scene.remove(old);node.rotation.copy(old.rotation)}
         node.position.set(e.x,0,e.z)
         node.userData.id=e.id
+        if(e.buildLeft){
+          const frame=scaffold(e.type)
+          frame.name='scaffold'
+          node.add(frame)
+        }
         const mark=ring.clone()
         mark.scale.setScalar(isDepot(e.type)?4:e.type==='barracks'||e.type==='archery'?3:e.type==='farm'||e.type==='granary'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
@@ -106,11 +114,20 @@ export async function view(canvas,map){
         node.userData.shot={...e.shot,time:performance.now()}
       }
       node.children.at(-1).visible=ids.includes(e.id)
+      const frame=node.children.at(-2)
+      if(frame?.name==='scaffold'){
+        frame.visible=!!e.buildLeft
+        frame.children[1].visible=!e.planned&&e.type!=='farm'&&e.buildLeft>e.buildTotal*.12
+      }
       if(e.type==='farm'||e.type==='granary'){
-        node.scale.y=e.buildLeft?1-.9*e.buildLeft/e.buildTotal:1
+        for(const child of node.children){
+          if(child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
+          if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
+          child.position.y=child.userData.baseHeight-(e.buildLeft?3*e.buildLeft/e.buildTotal:0)
+        }
       }else if(e.buildLeft!=null){
         const hall=node.children[0]
-        hall.position.y=e.buildLeft?-.64*3.4*e.buildLeft/e.buildTotal:0
+        hall.position.y=e.buildLeft?-3.8*e.buildLeft/e.buildTotal:0
         hall.getObjectByName("Reed").visible=!e.buildLeft||e.buildLeft<e.buildTotal*.3
         node.children[1].visible=!e.buildLeft
       }
@@ -118,6 +135,48 @@ export async function view(canvas,map){
     for(const [id,n] of nodes)if(!live.has(id)){scene.remove(n);nodes.delete(id)}
   }
   const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
+  const ghostMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.48,depthWrite:false})
+  const ghosts=new Map(),cursor=new T.Vector2()
+  let ghost,kind,owner,overMap=false
+  function preview(type,player){
+    if(ghost)ghost.visible=false
+    kind=type
+    owner=player
+    ghost=null
+    if(!Object.hasOwn(buildings,kind))return
+    if(!ghosts.has(kind)){
+      const sample=model({type:kind,owner:player,id:0})
+      sample.traverse(n=>{
+        if(!n.isMesh)return
+        n.material=ghostMaterial
+        n.castShadow=n.receiveShadow=false
+        n.renderOrder=2
+      })
+      const circle=ring.clone()
+      circle.material=ghostMaterial
+      circle.scale.setScalar(footprint({type:kind,owner:player}))
+      sample.add(circle)
+      scene.add(sample)
+      ghosts.set(kind,sample)
+    }
+    ghost=ghosts.get(kind)
+  }
+  canvas.addEventListener('pointermove',e=>{
+    overMap=true
+    cursor.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
+  })
+  canvas.addEventListener('pointerleave',()=>{overMap=false})
+  const sitePoint=new T.Vector3()
+  function drawPreview(){
+    if(!ghost)return
+    ray.setFromCamera(cursor,camera)
+    ghost.visible=overMap&&!!ray.ray.intersectPlane(plane,sitePoint)
+    if(!ghost.visible)return
+    ghost.position.copy(sitePoint)
+    const blocked=checkSite(game.entities,owner,kind,sitePoint).error||
+      game.players[owner].wood<buildings[kind].wood
+    ghostMaterial.color.setHex(blocked?0xe7774d:0x9fe5ab)
+  }
   function pick(x,y){
     ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
     const point=ray.ray.intersectPlane(plane,new T.Vector3())
@@ -196,7 +255,9 @@ export async function view(canvas,map){
         cloth.needsUpdate=true
         flag.rotation.y=yaw
       }
+      drawPreview()
       traces(nodes)
+      damage(game,ms)
       bars()
       minimap()
       const elapsed=(ms-flash)/620
@@ -206,5 +267,5 @@ export async function view(canvas,map){
     }
     water(ms*.001);animals(ms*.001);renderer.render(scene,camera)
   })
-  return {sync,pick,rectangle,center,confirm}
+  return {sync,pick,rectangle,center,confirm,preview}
 }

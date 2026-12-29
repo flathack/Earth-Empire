@@ -143,7 +143,7 @@ export function pose(node,e,ms,moving){
   const firing=e.order?.type==='attack'&&!moving
   const {gear,ranged}=node.userData
   const strike=firing?Math.max(0,Math.sin(ms*.00628))**5:0
-  const labor=!moving&&['gather','build'].includes(e.order?.type)
+  const labor=!moving&&['gather','build','repair'].includes(e.order?.type)
   const bend=labor?.23+.21*Math.cos(ms*.007):strike*.17
   body.rotation.x=ranged?-.035*strike:bend
   for(const [i,leg] of [left,right].entries()){

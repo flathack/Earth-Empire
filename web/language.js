@@ -1,4 +1,6 @@
 const english={
+  'Bau abbrechen':'Cancel construction','Bauaufträge':'Build orders','Rückzahlung':'Refund','Reparatur':'Repair',
+  'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen':'Click site · Shift to queue more · Esc to cancel',
   'Siedlung':'Settlement','Hauptstadt':'Capital','Besiedeln':'Populate','Besetzung':'Staff','Feldertrag':'Farm yield','Bergbauertrag':'Mining yield',
   'Dauerhaft besetzen · Gebäude anklicken · Esc zum Abbrechen':'Permanent assignment · Click building · Esc to cancel',
   'Ungeeignetes Gebäude':'Invalid building','Gebäude vollständig besetzt':'Building fully staffed',
