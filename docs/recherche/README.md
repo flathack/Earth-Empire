@@ -50,7 +50,7 @@ Der aktuelle Mechaniktest verdoppelt beim Wechsel von Bronze zu Eisen gleichzeit
 - [A – Handbuch der Erweiterung, Spiegel](https://manualmachine.com/gamespc/empireearththeartofconquest/1118660-user-manual/). [M – MobyGames zur Erweiterung](https://www.mobygames.com/game/8037/empire-earth-the-art-of-conquest/).
 - [D – Deutsche Epochenübersicht](https://clan-gamea-empireearth.de.tl/Epochen.htm). [S – StrategyWiki zur Wirtschaft](https://strategywiki.org/wiki/Empire_Earth/Resources).
 
-Die Tabellen bündeln Inhalte nach Funktion. Sie sind kein vollständiger Datensatz aller Einzelwerte. Die lokalen Tabellen enthalten jetzt Preis- und Zeitfelder. Tatsächliche Werte im laufenden Spiel, Modifikatoren der jeweiligen Patchstände und die vollständige Liste der Erweiterungsinhalte sind offen. Keine Prüfung in einer installierten Originalversion.
+Die Tabellen bündeln Inhalte nach Funktion. Sie sind kein vollständiger Datensatz aller Einzelwerte. Die lokalen Tabellen enthalten jetzt Preis- und Zeitfelder. Tatsächliche Werte im laufenden Spiel, Modifikatoren der jeweiligen Patchstände und die vollständige Liste der Erweiterungsinhalte sind offen. Eine vollständige Partie wurde nicht gemessen.
 
 ## Lokaler Datenabgleich
 
@@ -62,9 +62,9 @@ Das Erweiterungsblatt nennt außerdem eine Besonderheit pro Zivilisation. Beispi
 
 ## Vertiefung der lokalen Analyse
 
-Die lokale Suchansicht liegt in `local/recherche/Katalog.html`. Sie enthält für beide Ausgaben je 37 Tabellen. Die lokale README dokumentiert Feldbedeutungen, Grenzen und den erneuten Export. Diese Dateien sind nur auf dem Rechner mit der Auswertung verfügbar.
+Die lokale Suchansicht liegt in `local/recherche/Katalog.html`. Sie enthält für beide Ausgaben je 40 Tabellen. Die lokale README dokumentiert Feldbedeutungen, Grenzen und den erneuten Export. Diese Dateien sind nur auf dem Rechner mit der Auswertung verfügbar.
 
-- Der Einheitenvergleich zeigt den Grundangriff, die Ziel-Lebenspunkte und getrennte Werte für Waffen- und Familienbeziehungen. Das Grundspiel führt 55 Zielfamilien, die Erweiterung 60. Der genaue Schaden nach Rüstung, Rundung und Moral bleibt offen.
+- Der Einheitenvergleich zeigt den Grundangriff, die Ziel-Lebenspunkte und getrennte Werte für Waffen- und Familienbeziehungen. Das Grundspiel führt 55 Zielfamilien, die Erweiterung 60. Die [Laufzeituntersuchung](laufzeit.md) beschreibt den direkten Trefferpfad, Rundung, Moral und die KI-Gegenwehr.
 - Der Abgleich mit dem Konvertierungsprotokoll des Grundspiels bestätigt 975 von 976 Effektverweisen. Die Abweichung betrifft das Startereignis. Das Erweiterungsarchiv enthält kein entsprechendes Protokoll.
 - Alle 88 zuvor ermittelten Forschungskandidaten des Grundspiels lassen sich zu konkreten Effekten verfolgen. Ein Auftrag kann die Werte einer Gruppe ändern und zugleich eine Folgetechnologie freischalten.
 - Alle verwendeten KI-Profilnamen konnten in beiden Archiven Skripten zugeordnet werden. Die Regeln unterscheiden beispielsweise zwischen einem manuell erteilten Angriff und einer selbständig begonnenen Verfolgung. Strategische Computerprofile sind nur teilweise entschlüsselt.
