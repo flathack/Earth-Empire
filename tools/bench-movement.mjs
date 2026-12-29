@@ -53,9 +53,9 @@ function proximity(units) {
 
 function run(count,route,mode,startTick=null) {
   const delayed=route==='delayed', counter=route==='counter'||delayed, game=createGame(counter?2:1)
-  if (mode==='new') game.movement=3
+  if (mode==='v3') game.movement=3
   else if (mode==='v1') game.movement=1
-  else delete game.movement
+  else if (mode==='old') delete game.movement
   const groups=counter?[formation(game,count/2,0),formation(game,count/2,1)]:[formation(game,count,0)]
   // The late group starts close enough to meet the first column while
   // some of its members are still crossing. Both groups have legal spawns.
@@ -68,6 +68,7 @@ function run(count,route,mode,startTick=null) {
   const path=createHash('sha256')
   const failures=[]
   let peak=0,stalled=0,longestWait=0,arrived=0,ticks=0,lateStart=null
+  let pause=null
   const slots=new Map()
   try {
     function send(owner){
@@ -79,7 +80,7 @@ function run(count,route,mode,startTick=null) {
     send(0)
     if(counter&&!delayed)send(1)
     distances.measure(0)
-    while (ticks<(startTick===null?deadline:900)&&arrived<count) {
+    while (ticks<(startTick!==null&&mode==='v3'?900:deadline)&&arrived<count) {
       if(delayed&&lateStart===null&&(startTick===null?groups[0].some(e=>Math.abs(e.z)<4):ticks===startTick)){
         lateStart=ticks
         send(1)
@@ -104,7 +105,10 @@ function run(count,route,mode,startTick=null) {
         } else if(e.x===positions[i*2]&&e.z===positions[i*2+1]) {
           waited[i]++
           idle[i]++
-          longestWait=Math.max(longestWait,idle[i])
+          if(idle[i]>longestWait){
+            longestWait=idle[i]
+            pause={id:e.id,owner:e.owner,x:e.x,z:e.z,start:ticks-idle[i]+1,end:ticks}
+          }
           if(idle[i]===10)stalled++
         } else idle[i]=0
       }
@@ -127,7 +131,7 @@ function run(count,route,mode,startTick=null) {
     p95:percentile(times,.95),last:times.at(-1)??null,stalled,waitP95:percentile(waits,.95),
     waitMax:waits.at(-1),longestWait,minDistance,contacts,overlap}
   path.update(JSON.stringify(game))
-  return {stats,failures,ticks,pair,missing:missing.slice(0,8),digest:path.digest('hex'),
+  return {stats,failures,ticks,pair,pause,missing:missing.slice(0,8),digest:path.digest('hex'),
     cpuMs:(elapsed.user+elapsed.system)/1000,peakMs:peak}
 }
 
@@ -135,13 +139,13 @@ console.log(process.version,cpus()[0].model,'10 Hz, ticks, total unit count, con
 const results=[]
 for(const route of ['bank','bridge','counter','delayed'])for(const count of ['counter','delayed'].includes(route)?[20,200]:[1,20,200]){
   let baseline
-  for(const mode of ['old','v1','new']){
+  for(const mode of ['old','v1','v3','new']){
     run(count,route,mode)
     const runs=Array.from({length:5},()=>run(count,route,mode))
     const {stats,failures,ticks,pair,missing,digest}=runs[0]
-    if(mode==='v1')baseline=stats.last
-    if(mode==='new'&&route==='bridge'&&count===200&&stats.last>=baseline)
-      failures.push('last arrival did not improve over v1: '+baseline)
+    if(mode==='v3')baseline=stats.last
+    if(mode==='new'&&route==='bridge'&&count===200&&stats.last>baseline)
+      failures.push('last arrival regressed from v3: '+baseline)
     const stable=runs.every(r=>r.digest===digest&&JSON.stringify(r.stats)===JSON.stringify(stats))
     const row={...stats,stable,cpuMs:median(runs.map(r=>r.cpuMs)).toFixed(2),
       peakMs:median(runs.map(r=>r.peakMs)).toFixed(2)}
@@ -155,17 +159,23 @@ for(const route of ['bank','bridge','counter','delayed'])for(const count of ['co
 }
 console.table(results)
 
-// Stress the entrance when the second order arrives before, during or
-// after the first group commits to the crossing. Count overruns separately.
+// A nearby second group starts while the initial column approaches or
+// crosses the bridge. v3 may need 900 ticks to capture its former bottleneck.
 const timings=[]
 for(let start=50;start<=100;start+=5){
+  const old=run(200,'delayed','v3',start)
   const a=run(200,'delayed','new',start)
   const b=run(200,'delayed','new',start)
-  const {arrived,last,contacts,longestWait}=a.stats
-  timings.push({start,arrived,last,longestWait,contacts,over600:last>deadline})
-  if(a.failures.length||b.failures.length||a.digest!==b.digest){
-    console.error(JSON.stringify({start,errors:a.failures,missing:a.missing}))
+  const {arrived,last,contacts,longestWait,minDistance}=a.stats
+  timings.push({start,arrived,oldLast:old.stats.last,last,oldWait:old.stats.longestWait,
+    longestWait,minDistance,contacts,stable:a.digest===b.digest})
+  if(a.failures.length||b.failures.length||a.digest!==b.digest||last>=deadline){
+    console.error(JSON.stringify({start,errors:a.failures,missing:a.missing,pause:a.pause}))
     process.exitCode=1
   }
 }
 console.table(timings)
+if(Math.max(...timings.map(t=>t.longestWait))>=Math.max(...timings.map(t=>t.oldWait))){
+  console.error('Longest pause did not improve over version 3')
+  process.exitCode=1
+}

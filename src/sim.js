@@ -47,7 +47,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   if (!Number.isInteger(count) || count < 1 || count > starts.length) throw new RangeError('player count')
-  const game = { settings,movement:3,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:4,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const [x,z] = starts[i], side = Math.sign(z)
     const stock=settings.stock==='deathmatch'?
@@ -269,7 +269,7 @@ export function command(game,owner,cmd) {
       e.order=prior
     }
   }
-  if(game.movement>=2&&(slots||positions)&&units.some(e=>e.order?.lane))shareBridge(game.entities)
+  if(game.movement>=2&&(slots||positions)&&units.some(e=>e.order?.lane))shareBridge(game.entities,game.movement)
   return null
 }
 
@@ -481,6 +481,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
       delete a.blocked
       delete a.lane
       delete a.wideLane
+      delete a.extendedExit
       const obstacles=game.entities.filter(b=>mobile(b)&&!b.order&&b.hp&&distance(e,b)<4)
       if(obstacles.some(b=>distance(a,b)<.7&&distance(e,b)<1.16)){e.order=null;return}
       if(obstacles.length){
@@ -496,6 +497,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
       if(!crossing||!clear(nav,crossing,crossing)){
         delete a.lane
         delete a.wideLane
+        delete a.extendedExit
         crossing=null
       }
     }
@@ -592,7 +594,7 @@ export function step(game) {
         if(previous.waypoints?.length){
           e.order=previous.waypoints.shift()
           if(previous.waypoints.length)e.order.waypoints=previous.waypoints
-          if(game.movement>=2&&e.order.lane)shareBridge(game.entities)
+          if(game.movement>=2&&e.order.lane)shareBridge(game.entities,game.movement)
         }else if(previous.facing!==undefined)e.facing=previous.facing
       }
       if(planned&&!byId.get(previous.target)?.planned)paths.clear()

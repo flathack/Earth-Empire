@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,command,step} from '../src/sim.js'
+import {crossingPoint} from '../src/bridge.js'
 
 function crossing(version) {
   const game=createGame(2)
@@ -45,7 +46,7 @@ test('version 2 preserves the original ten-wide lane encoding',()=>{
 
 test('one-way traffic uses both sides, a simultaneous return order splits the lanes',()=>{
   const {game,groups,send}=crossing()
-  assert.equal(game.movement,3)
+  assert.equal(game.movement,4)
   assert.ok(groups[0].some(e=>e.order.wideLane>0))
   assert.ok(groups[0].some(e=>e.order.wideLane<0))
   send(1)
@@ -82,5 +83,24 @@ test('late opposing traffic preserves committed lanes and every destination acro
   for(const [i,e] of game.entities.entries()){
     assert.equal(e.order,null)
     assert.ok(Math.hypot(e.x-targets[i].x,e.z-targets[i].z)<.011)
+  }
+})
+
+test('late traffic merges outbound after the midpoint only in version 4',()=>{
+  for(const version of [3,4]){
+    const {game,groups,send}=crossing(version)
+    for(let i=0;i<100&&!groups[0].some(e=>Math.abs(e.z)<4);i++)step(game)
+    const unit=groups[0].find(e=>Math.abs(e.z)<4)
+    assert.ok(unit)
+    send(1)
+    const {lane,wideLane}=unit.order
+    const exit=version===4?-12:-7
+    assert.deepEqual(crossingPoint({...unit,z:1}),{x:wideLane,z:exit})
+    assert.deepEqual(crossingPoint({...unit,z:-1}),{x:version===4?lane:wideLane,z:exit})
+    assert.equal(crossingPoint({...unit,z:exit}),null)
+    if(version===4){
+      const nearby={...unit,order:{...unit.order,z:-8}}
+      assert.equal(crossingPoint({...nearby,z:-1}).z,-8)
+    }else assert.ok(!game.entities.some(e=>e.order.extendedExit))
   }
 })

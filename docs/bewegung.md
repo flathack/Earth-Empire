@@ -73,3 +73,9 @@ Vergleich mit je 200 Einheiten auf derselben Maschine und jeweils fünf Wiederho
 Die zusätzliche Zeitreihe startet die näher am Übergang aufgestellte zweite Gruppe in Schritt 50 bis 100 in Fünferschritten. Alle elf Fälle wurden zweimal mit identischen Pfaden und Endständen abgespielt. Alle erreichten ihren Zielplatz bei mindestens 0,70 Abstand. Bei Start in Schritt 85 und 90 lag die letzte Ankunft in Schritt 654 und 657. Diese zwei Fälle überschreiten die 600 Schritte des Hauptversuchs. Der Zusatztest meldet diese Fälle eigens und beobachtet bis zu 900 Schritte. Die längste einzelne Pause betrug 91 Schritte.
 
 Die Prüfungen stehen in `tests/bridge.test.js`, `tests/formations.test.js`, `tests/march.test.js` und `tools/bench-movement.mjs`. Der Chromium-Test `node tests/traffic.mjs` prüft zusätzlich die Kreisformation nach außen, Rechtsziehen, Vorrücken, Anhängen, Anhalten und Neuladen.
+
+## Vierte Messung bei versetztem Gegenverkehr
+
+In Fassung 3 querten ausfahrende Einheiten die Zufahrt der zweiten Gruppe. Beim Start in Schritt 85 wartete eine Einheit nahe (3,15 / −6,71) insgesamt 91 Schritte am Stück. Fassung 4 hält bei einer bereits belegten Brücke die Einfahrt bis zur Mitte bei, ordnet die Gruppe zur Ausfahrt auf ihrer Richtungshälfte ein und fächert sie erst hinter der Rampe zum Ziel auf. Die zusätzliche Führung reicht höchstens bis zum Betrag 12 auf der Z-Achse.
+
+Im Vergleich mit Fassung 3 erreichten alle 200 Einheiten in den elf versetzten Fällen ihre Zielplätze nach 309 bis 347 Schritten. Die längste Pause sank auf sechs Schritte. Start in Schritt 85 und 90 ergab 344 bzw. 342 Schritte bis zur letzten Ankunft. Der Mindestabstand blieb über 0,70. Die einseitige Querung blieb bei 280, der gleichzeitige Gegenverkehr bei 298 Schritten. Der Test bricht jetzt bei einer letzten Ankunft ab Schritt 600 oder einer ausbleibenden Verbesserung der längsten Pause mit Fehler ab. Wiedergaben der Fassungen 1 bis 3 behalten ihre bisherigen Regeln.
