@@ -19,6 +19,8 @@ Der lokale Abgleich deckt 88 gemeinsame Forschungsstufen ab. Zwei zusätzliche [
 
 Im [Teamraum](docs/zivilisationen.md) stehen 21 EE- und 23 AoC-Vorgaben sowie eigene Entwürfe mit elf Boni zur Auswahl (#70, #163). Einzelspieler und Vergleichsmessungen zur Kombination mit Forschung bleiben offen.
 
+Die [Erweiterungsregeln in `earth-sim`](docs/weltraum.md) prüfen alle 23 Zivilisationskräfte, Profilisolation gegen EE, freie Weltraumhafen-Platzierung an Land-Weltraum-Grenzen, Träger, Jäger, Raumtransporte, Verteidigung, Spionagesatellit ab Epoche XIII, Roboterfarm, Orbitalstation und Meteorsturm nativ und im Chromium-WASM-Vergleich (#83). Die Live-Anbindung und Referenzmessungen gegen die Gold Edition stehen aus.
+
 Der [Kartenatlas](docs/kartengenerator.md#hafenvorschläge) prüft Wege zum Hafen und zum Fischgrund. Alle 450 untersuchten Küstenstarts akzeptieren den Bauauftrag. Der Vergleich mit Referenzkarten bleibt unter #66 offen.
 
 ## Zielarchitektur
