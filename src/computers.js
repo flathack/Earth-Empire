@@ -9,7 +9,9 @@ export function runComputers(data,command){
   if(game.tick%10!==0||(!solo&&!game.roles))return
   for(const seat of game.players.keys()){
     if(solo?seat!==1:game.roles[seat]!=='computer')continue
-    for(const cmd of botCommands(playerView(game,seat,fog[seat]),seat)){
+    // The AI uses unexplored cells to plan patrols even on a known map.
+    const view=playerView(game,seat,fog[seat],false)
+    for(const cmd of botCommands(view,seat)){
       if(canTarget(game,fog[seat],cmd)&&!command(game,seat,cmd))
         recordOrder(data,seat,null,cmd)
     }

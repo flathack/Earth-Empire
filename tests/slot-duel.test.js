@@ -7,8 +7,8 @@ import {updateVision} from '../src/visibility.js'
 import {checkpoint,checksum,replay} from '../src/replay.js'
 import {checkSave} from '../src/saves.js'
 
-for(const profile of ['EE','AoC'])test(profile+' computer duel runs from lobby to conquest with two observers',()=>{
-  const game=createGame(5,{profile})
+for(const profile of ['EE','AoC'])for(const revealMap of [false,true])test(profile+' computer duel runs from lobby to conquest with two observers, revealMap='+revealMap,()=>{
+  const game=createGame(5,{profile,revealMap})
   const room={
     data:{game,version:1,seats:['host',null,null,null,'guest'],lobby:[0,1,1,0,2],
       roles:['observer','computer','closed','computer','observer']},

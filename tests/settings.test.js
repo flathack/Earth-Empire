@@ -118,3 +118,25 @@ test('solo difficulty and AI controller survive restart, conflicting options and
   data.game.settings.difficulty='medium'
   assert.throws(()=>checkSave(data),IncompatibleSave)
 })
+
+test('revealed terrain preserves hidden enemy contacts across joins and server reload',async t=>{
+  const {enter,restart,saveDir}=await fixture(t)
+  for(const revealMap of [1,'true',null,{}])
+    assert.equal((await enter('survey',{settings:{revealMap}})).error,'Ungültige Partieoptionen')
+  const host=await enter('survey',{settings:{revealMap:true}})
+  const guest=await enter('survey',{settings:{revealMap:false}})
+  await restart()
+  const restored=await enter('survey',{token:host.token})
+  for(const {game,player} of [host,guest,restored]){
+    assert.equal(game.settings.revealMap,true)
+    assert.ok(!game.vision.includes('0'))
+    assert.ok(game.vision.includes('1')&&game.vision.includes('2'))
+    assert.ok(!game.entities.some(e=>e.owner===1-player))
+  }
+  const save=JSON.parse(await readFile(join(saveDir,'survey.json'),'utf8'))
+  assert.ok(save.fog[0].vision.includes('0'))
+  assert.equal(save.replay.initial.game.settings.revealMap,true)
+  const hidden=await enter('normal',{settings:{revealMap:false}})
+  assert.deepEqual(hidden.game.settings,defaults)
+  assert.ok(hidden.game.vision.includes('0'))
+})

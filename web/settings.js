@@ -21,6 +21,8 @@ export function setupSettings(lobby, params) {
   form.addEventListener('submit',remember)
   lobby.querySelector('#solo').addEventListener('click',remember)
   if(['standard','tournament'].includes(params.get('moraleMode')))moraleMode.value=params.get('moraleMode')
+  const reveal=form.elements.revealMap
+  reveal.checked=params.get('revealMap')==='1'
   const limit=form.elements.worldLimit
   for(const n of worldLimits)limit.add(new Option(String(n),String(n)))
   if(worldLimits.includes(Number(params.get('worldLimit'))))limit.value=String(Number(params.get('worldLimit')))
@@ -60,6 +62,7 @@ export function setupSettings(lobby, params) {
   // Snapshot the initial URL. Editing an open form must not alter reconnects.
   return {
     profile: profile.value,
+    ...(reveal.checked?{revealMap:true}:{}),
     startEpoch: Number(startEpoch.value),
     endEpoch: Number(endEpoch.value),
     ...(limit.value?{worldLimit:Number(limit.value)}:{}),

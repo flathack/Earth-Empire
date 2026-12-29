@@ -36,6 +36,7 @@ $('solo').onclick=()=>{
   for(const [key,value] of new FormData(lobby.querySelector('form')))url.searchParams.set(key,value)
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
+  if(!lobby.querySelector('[name=revealMap]').checked)url.searchParams.delete('revealMap')
   url.searchParams.delete('lobby')
   url.searchParams.delete('observe')
   location.assign(url)

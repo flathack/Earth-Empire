@@ -34,6 +34,10 @@ export function settingsFor(input={}){
     startEpoch<1||startEpoch>endEpoch||endEpoch>max)throw new RangeError('settings')
   const settings={profile,stock,startEpoch,endEpoch}
   // Keep the serialized form of earlier river matches unchanged.
+  if(input.revealMap!==undefined){
+    if(typeof input.revealMap!=='boolean')throw new RangeError('settings')
+    if(input.revealMap)settings.revealMap=true
+  }
   if(input.difficulty!==undefined){
     if(!['easy','medium','hard'].includes(input.difficulty))throw new RangeError('difficulty')
     settings.difficulty=input.difficulty

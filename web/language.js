@@ -1,4 +1,5 @@
 const english={
+  'Gelände aufgedeckt':'Terrain revealed',
   'Sichtweite':'Sight','Gebäudesicht':'Building sight','Gebäude-Lebenspunkte':'Building HP','des Grundwerts':'of base HP',
   'Universität':'University','Tributgebühr':'Tribute fee',
   'Tribut':'Tribute','Tribute':'Tributes','Empfänger':'Recipient','Gebühr':'Fee','Gesamtkosten':'Total cost',

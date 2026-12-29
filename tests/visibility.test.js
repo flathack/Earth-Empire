@@ -58,3 +58,45 @@ test('leaving sight hides moving units, cancels pursuit and freezes last known b
   scout.hp = 0
   assert.ok(!updateVision(game, fog)[0].vision.includes('2'))
 })
+
+test('revealing terrain never exposes unseen settlements, resources or soldiers',()=>{
+  const scout=entity(1,'villager',0,-32)
+  const soldier=entity(2,'soldier',1,32)
+  const town=entity(3,'town',1,36)
+  const mine=entity(4,'gold',-1,36)
+  const game=scenario(scout,soldier,town,mine)
+  game.settings={revealMap:true}
+  let fog=updateVision(game)
+  const view=()=>playerView(game,0,fog[0])
+  assert.deepEqual(view().entities,[scout])
+  assert.equal(at(view().vision,36,0),'1')
+  assert.equal(canTarget(game,fog[0],{type:'attack',target:2}),false)
+  assert.equal(canTarget(game,fog[0],{type:'gather',target:4}),false)
+  scout.x=30
+  fog=updateVision(game,fog)
+  assert.equal(view().entities.length,4)
+  scout.x=-32
+  fog=updateVision(game,fog)
+  town.hp=50
+  mine.hp=0
+  fog=updateVision(game,fog)
+  assert.deepEqual(view().entities.map(e=>[e.id,e.hp,!!e.remembered]),
+    [[1,100,false],[3,100,true],[4,100,true]])
+})
+
+test('only current shots with two visible endpoints survive a player snapshot',()=>{
+  const archer=entity(1,'archer',0,0)
+  const enemy=entity(2,'soldier',1,10)
+  const game=scenario(archer,enemy)
+  game.tick=7
+  game.settings={revealMap:true}
+  archer.shot={tick:7,target:2}
+  const view=()=>playerView(game,0,updateVision(game)[0]).entities[0]
+  assert.deepEqual(view().shot,archer.shot)
+  enemy.x=20
+  assert.ok(!('shot' in view()))
+  enemy.x=10
+  game.tick++
+  assert.ok(!('shot' in view()))
+  assert.deepEqual(archer.shot,{tick:7,target:2})
+})

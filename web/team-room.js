@@ -125,6 +125,7 @@ export function teamRoom(room,emit,resign,solo){
     const lang=document.documentElement.lang
     const {profile,startEpoch,endEpoch}=game.settings
     $('waiting-settings').textContent=t('Flusswacht')+' · '+profile+' · '+epochs[startEpoch][lang]+' – '+epochs[endEpoch][lang]+
+      (game.settings.revealMap?' · '+t('Gelände aufgedeckt'):'')+
       ' · '+difficultyLabel(game.settings)+' · '+onlineCount({game,lobby,online})
     if(!waiting.open){
       // Build the invitation from public room data only.

@@ -78,7 +78,7 @@ export function canTarget(game, fog, cmd) {
   return Boolean(target && visible(fog.vision, target))
 }
 
-export function playerView(game, player, { vision, known }) {
+export function playerView(game, player, { vision, known }, revealTerrain=game.settings?.revealMap) {
   // Spectators see live public contacts on this outgoing frame only.
   // Never write that sight into a teammate's fog or persisted exploration.
   const role = game.roles?.[player]
@@ -87,16 +87,29 @@ export function playerView(game, player, { vision, known }) {
     known = []
   }
   const entities = []
+  const shots = []
   for (const e of game.entities ?? []) {
-    if (e.owner === player) entities.push(e)
-    else if (visible(vision, e)) entities.push(sighting(e))
+    if (e.owner !== player && !visible(vision,e)) continue
+    let item = e
+    if (e.owner !== player) item = sighting(e)
+    else if (e.shot) {
+      // The simulation retains the last shot. Never send a stale target ID.
+      item = {...e}
+      delete item.shot
+    }
+    entities.push(item)
+    if (e.shot && e.shot.tick === game.tick) shots.push([item,e.shot])
   }
-  const publicIDs=new Set(entities.map(e=>e.id))
-  const events=new Map((game.entities??[]).filter(e=>e.shot&&e.shot.tick===game.tick&&publicIDs.has(e.shot.target)).map(e=>[e.id,e.shot]))
-  for(const item of entities)if(item.owner!==player && events.has(item.id))item.shot=events.get(item.id)
+  if (shots.length) {
+    const publicIDs = new Set(entities.map(e => e.id))
+    for (const [item,shot] of shots) if (publicIDs.has(shot.target)) item.shot = shot
+  }
   for (const e of known) {
     if (!visible(vision, e)) entities.push({ ...e, remembered: true })
   }
+  // Reveal map affects terrain only. Keep the actual exploration record
+  // intact for scouting and never seed remembered contacts from hidden data.
+  if(revealTerrain&&role!=='closed')vision=vision.replaceAll('0','1')
   return {
     tick: game.tick, winner: game.winner, vision, entities,
     ...(game.teams ? {teams:game.teams} : {}),
