@@ -1,3 +1,5 @@
+import {boatPoint} from './terrain-rules.js'
+
 export function boatTier(level){
   return Math.max(0,Math.min(4,Number.isInteger(level)?level:0))
 }
@@ -24,4 +26,16 @@ export function fullyVisible(vision,x,z,width){
   for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)
     if(vision[(row+dz)*100+col+dx]!=='2')return false
   return true
+}
+
+// Boarding happens only within 6 m of a transport. Sampling a slightly larger
+// radius of the navigable surface conservatively suppresses death effects near
+// water where a hidden transport could have picked the unit up.
+export function nearWater(settings,x,z,radius=7.5){
+  if(!settings||!Number.isFinite(x)||!Number.isFinite(z))return true
+  const step=1.25
+  for(let dz=-radius;dz<=radius;dz+=step)
+    for(let dx=-radius;dx<=radius;dx+=step)
+      if(dx*dx+dz*dz<=radius*radius&&boatPoint(settings,x+dx,z+dz))return true
+  return false
 }

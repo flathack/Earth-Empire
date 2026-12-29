@@ -63,19 +63,21 @@ for(const profile of ['EE','AoC']){
         assert.ok(wreckModel(false,0)&&wreckModel(true,0))
         assert.ok(unit.variants?.includes('transport')&&unit.variants?.includes('refit-levels-0-4'))
       }else{
-        assert.ok(unit.missing.includes('death-animation'),unit.id)
+        assert.equal(unit.missing.includes('death-animation'),false,unit.id)
+        assert.ok(unit.animations.includes('death'),unit.id)
         assert.equal(unit.missing.includes('mount-model'),['elephant-archer','chariot-archer','cavalry-archer'].includes(unit.id),unit.id)
       }
       assert.equal(unit.missing.includes('epoch-variants'),unit.epochs.length>1,unit.id)
     }
     assert.equal(first.missing['mount-model'],3)
+    assert.equal(first.missing['death-animation'],undefined)
     assert.equal(first.missing['wreck-model'],undefined)
     assert.equal(first.missing['upgrade-variants'],undefined)
     assert.deepEqual(Object.keys(first.missing).sort(),
-      ['death-animation','epoch-variants','mount-model'])
+      ['epoch-variants','mount-model'])
     const text=report(profile)
     assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
-    assert.match(text,/missing: death-animation=/)
+    assert.match(text,/missing: epoch-variants=/)
     assert.ok(!text.includes('ERROR'))
   })
 }
