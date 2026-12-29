@@ -1,0 +1,1061 @@
+{
+  "version": 1,
+  "scenario": "river",
+  "tickRate": 10,
+  "limitTicks": 2000,
+  "raid": {
+    "size": 6,
+    "distance": 4.5,
+    "intervalTicks": 10
+  },
+  "definitions": {
+    "attack": "Six scripted enemy soldiers at 4.5 m around the own town attack the nearest own soldier every decision tick; without them the city is safe.",
+    "opening": "Strategic own purchases at tick 0 before the first simulation step and remaining own stock.",
+    "ownInitialHash": "Hash of own player, own entities and neutral map before adding the scripted raid.",
+    "initialStock": "Own stock at tick 0 before any command.",
+    "replacement": "Own soldier training matched against prior own soldier deaths; unmatched training counts as initial.",
+    "advance": "First accepted epoch-advance order, in ticks since match start (100 ms per tick).",
+    "losses": "Soldiers or villagers alive before a step whose HP is zero after it.",
+    "deterministic": "Three fresh constructions and simulations per case must produce identical summaries."
+  },
+  "runs": [
+    {
+      "profile": "EE",
+      "difficulty": "easy",
+      "attack": false,
+      "ownInitialHash": "268826b70d352b36c672a15aa205f5707da4b2a705fe93f89ae8131dd00eda37",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "ef1089d5ecbca7332b4f3617119038c2567e7d00fcbabf8a1de4eaffe7eb24c7",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "advance"
+      ],
+      "openingStock": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "gold": 0,
+        "iron": 0
+      },
+      "advanceTicks": [
+        0
+      ],
+      "advanceTick": 0,
+      "spending": {
+        "replacement": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "initial": {
+          "orders": 3,
+          "food": 90,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 90
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 0,
+        "villagers": 0,
+        "enemySoldiers": 0
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1460,
+        "wood": 270,
+        "stone": 0,
+        "gold": 650,
+        "iron": 450
+      },
+      "orderHash": "2fdc2b53ee79360fb816017e98551a1027917d03e465634f359b2012f30cb857",
+      "stateHash": "860d985d05924857ef8c105594f3500bab03b6d2df57148377fcba4ccbc30ba4",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "EE",
+      "difficulty": "easy",
+      "attack": true,
+      "ownInitialHash": "268826b70d352b36c672a15aa205f5707da4b2a705fe93f89ae8131dd00eda37",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "efd28a179a75bf44dc2b5c93e3aa85f5c33ddd26ee96e9342d016c22a43c3670",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "train:phalanx",
+        "train:phalanx"
+      ],
+      "openingStock": {
+        "food": 1140,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 565
+      },
+      "advanceTicks": [
+        530
+      ],
+      "advanceTick": 530,
+      "spending": {
+        "replacement": {
+          "orders": 5,
+          "food": 150,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 150
+        },
+        "initial": {
+          "orders": 3,
+          "food": 90,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 90
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 5,
+        "villagers": 0,
+        "enemySoldiers": 6
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1980,
+        "wood": 170,
+        "stone": 0,
+        "gold": 210,
+        "iron": 290
+      },
+      "orderHash": "c11fa046c70dbfa23702635ed4de567550e77a5ba1570e7c87aeeb9b92d35de0",
+      "stateHash": "67044761a75df41db8fc6ca22b117b9ef0f85c4f8207c19aa0a0c1605a7128cd",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "EE",
+      "difficulty": "medium",
+      "attack": false,
+      "ownInitialHash": "b538662c145aa7f2ea805e2bb64d35e232f4686598d40976871cd61390ce9bb1",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "f5234d7e4b032022c475f046eb4dcc5cfa0c3620d4129816a362cd21d5a382be",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "advance"
+      ],
+      "openingStock": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "gold": 0,
+        "iron": 0
+      },
+      "advanceTicks": [
+        0
+      ],
+      "advanceTick": 0,
+      "spending": {
+        "replacement": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "initial": {
+          "orders": 4,
+          "food": 120,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 120
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 0,
+        "villagers": 0,
+        "enemySoldiers": 0
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1520,
+        "wood": 340,
+        "stone": 0,
+        "gold": 500,
+        "iron": 540
+      },
+      "orderHash": "e823b96217d99df41a781d11f33396fa9e4da51061305cc7ba6f16b5b5eea38b",
+      "stateHash": "8ccb04d7fdeeafffc837dc63bd11f4547b146f1f9668808760c2f7e9431a5a1e",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "EE",
+      "difficulty": "medium",
+      "attack": true,
+      "ownInitialHash": "b538662c145aa7f2ea805e2bb64d35e232f4686598d40976871cd61390ce9bb1",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "d1b4b816c38dc32efb78228cd8ae11c4afa1fe97ce2a42676556abe0a1a82c05",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "train:phalanx",
+        "train:phalanx"
+      ],
+      "openingStock": {
+        "food": 1140,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 565
+      },
+      "advanceTicks": [
+        440
+      ],
+      "advanceTick": 440,
+      "spending": {
+        "replacement": {
+          "orders": 4,
+          "food": 120,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 120
+        },
+        "initial": {
+          "orders": 4,
+          "food": 120,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 120
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 4,
+        "villagers": 0,
+        "enemySoldiers": 6
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1590,
+        "wood": 220,
+        "stone": 0,
+        "gold": 370,
+        "iron": 420
+      },
+      "orderHash": "bd1776b5747ea640e398339d130b227e1204c13d94a422998db8bec6c3f0e2fb",
+      "stateHash": "c22662ce6c1e746f097b73bc5c8446e0008efe5a7e115096def5ffd7e67d5348",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "EE",
+      "difficulty": "hard",
+      "attack": false,
+      "ownInitialHash": "1cb199ab3ff314c991528b1823750bb4f82ba167c8f026a31dac86d438b7b393",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "d0f584eb97a3b08381477d16f1e3b96e7efa3025e4433bb63f60fb093e7ca5df",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "advance"
+      ],
+      "openingStock": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "gold": 0,
+        "iron": 0
+      },
+      "advanceTicks": [
+        0
+      ],
+      "advanceTick": 0,
+      "spending": {
+        "replacement": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "initial": {
+          "orders": 5,
+          "food": 150,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 150
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 0,
+        "villagers": 0,
+        "enemySoldiers": 0
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1520,
+        "wood": 290,
+        "stone": 0,
+        "gold": 480,
+        "iron": 560
+      },
+      "orderHash": "e80341adfd94cae9929c3f516429327be049939df971fec7f16925461be63b61",
+      "stateHash": "448507976baa4f497a0f59e958962cd1baf01c5c5bacfc6a3e5848a0f623fc92",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "EE",
+      "difficulty": "hard",
+      "attack": true,
+      "ownInitialHash": "1cb199ab3ff314c991528b1823750bb4f82ba167c8f026a31dac86d438b7b393",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "a2468bb4f134027e5afd32f84d5d79886f23543593856862d1f02861fe179892",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "train:phalanx",
+        "train:phalanx"
+      ],
+      "openingStock": {
+        "food": 1140,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 565
+      },
+      "advanceTicks": [
+        500
+      ],
+      "advanceTick": 500,
+      "spending": {
+        "replacement": {
+          "orders": 2,
+          "food": 60,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 60
+        },
+        "initial": {
+          "orders": 5,
+          "food": 150,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 150
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 2,
+        "villagers": 0,
+        "enemySoldiers": 6
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 2020,
+        "wood": 150,
+        "stone": 0,
+        "gold": 220,
+        "iron": 290
+      },
+      "orderHash": "2c9de9aeeeab1cbd36269468119a0ed3b0602f65caff759a954b981c15c1fbff",
+      "stateHash": "8882ff2cbfc1cb066fba65e9e4573eb3b9cbe6f69a7c80c929d80936a84564df",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "easy",
+      "attack": false,
+      "ownInitialHash": "239445917035009193c72913f7193a87755605cc044da3977a3e3c44a2e89a43",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "421f4f4cce8a63e875424b1cb1c2216e70684bfb18aea2f14e82696f4eddddf0",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "advance"
+      ],
+      "openingStock": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "gold": 0,
+        "iron": 0
+      },
+      "advanceTicks": [
+        0
+      ],
+      "advanceTick": 0,
+      "spending": {
+        "replacement": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "initial": {
+          "orders": 3,
+          "food": 90,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 90
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 0,
+        "villagers": 0,
+        "enemySoldiers": 0
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1460,
+        "wood": 270,
+        "stone": 0,
+        "gold": 650,
+        "iron": 450
+      },
+      "orderHash": "2fdc2b53ee79360fb816017e98551a1027917d03e465634f359b2012f30cb857",
+      "stateHash": "b4ef6e7ced136af55010db7ba44f46f0620538fb688d06de175b0401b7832f91",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "easy",
+      "attack": true,
+      "ownInitialHash": "239445917035009193c72913f7193a87755605cc044da3977a3e3c44a2e89a43",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "fb57d4ddb593a7dec9a0f9a8925c1914e773f2c8f5172cf8fed0693d4667c900",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "train:phalanx",
+        "train:phalanx"
+      ],
+      "openingStock": {
+        "food": 1140,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 565
+      },
+      "advanceTicks": [
+        530
+      ],
+      "advanceTick": 530,
+      "spending": {
+        "replacement": {
+          "orders": 5,
+          "food": 150,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 150
+        },
+        "initial": {
+          "orders": 3,
+          "food": 90,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 90
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 5,
+        "villagers": 0,
+        "enemySoldiers": 6
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1980,
+        "wood": 170,
+        "stone": 0,
+        "gold": 210,
+        "iron": 290
+      },
+      "orderHash": "c11fa046c70dbfa23702635ed4de567550e77a5ba1570e7c87aeeb9b92d35de0",
+      "stateHash": "4e0bea04640832834aaf7322e65acc428d0836ca47524ca0ab06d702a3afe32c",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "medium",
+      "attack": false,
+      "ownInitialHash": "a03203ebab2ef3ff5f22db9962ee8c1e96c180b8e5ed1140df29ac9decd269c9",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "57f81713849cc04272606cef2726cb8e0b94d5f5414df900e1bf491baa297b99",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "advance"
+      ],
+      "openingStock": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "gold": 0,
+        "iron": 0
+      },
+      "advanceTicks": [
+        0
+      ],
+      "advanceTick": 0,
+      "spending": {
+        "replacement": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "initial": {
+          "orders": 4,
+          "food": 120,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 120
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 0,
+        "villagers": 0,
+        "enemySoldiers": 0
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1520,
+        "wood": 340,
+        "stone": 0,
+        "gold": 500,
+        "iron": 540
+      },
+      "orderHash": "e823b96217d99df41a781d11f33396fa9e4da51061305cc7ba6f16b5b5eea38b",
+      "stateHash": "f28aac9e594c8a4066ca694e930c637f85e30939d77aa2734f2980fcba48e95f",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "medium",
+      "attack": true,
+      "ownInitialHash": "a03203ebab2ef3ff5f22db9962ee8c1e96c180b8e5ed1140df29ac9decd269c9",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "c626cd88f1a0c5db573eda566ad9c8844985fd53ceacd588462a58a162bc9a1b",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "train:phalanx",
+        "train:phalanx"
+      ],
+      "openingStock": {
+        "food": 1140,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 565
+      },
+      "advanceTicks": [
+        440
+      ],
+      "advanceTick": 440,
+      "spending": {
+        "replacement": {
+          "orders": 4,
+          "food": 120,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 120
+        },
+        "initial": {
+          "orders": 4,
+          "food": 120,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 120
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 4,
+        "villagers": 0,
+        "enemySoldiers": 6
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1590,
+        "wood": 220,
+        "stone": 0,
+        "gold": 370,
+        "iron": 420
+      },
+      "orderHash": "bd1776b5747ea640e398339d130b227e1204c13d94a422998db8bec6c3f0e2fb",
+      "stateHash": "8a72d3bb831a02051e78c2cf108ebd77ce8e901de11e03a1a1273f9ff83852c2",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "hard",
+      "attack": false,
+      "ownInitialHash": "4105e099c7a666ba99578b449baec603064b8e5c0292292cf610cbc3e8e86a8d",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "5640b136a4dab9eda864d0268b5cb0378773bd74129727041f4c3d2513835827",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "advance"
+      ],
+      "openingStock": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "gold": 0,
+        "iron": 0
+      },
+      "advanceTicks": [
+        0
+      ],
+      "advanceTick": 0,
+      "spending": {
+        "replacement": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "initial": {
+          "orders": 5,
+          "food": 150,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 150
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 0,
+        "villagers": 0,
+        "enemySoldiers": 0
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 1520,
+        "wood": 290,
+        "stone": 0,
+        "gold": 480,
+        "iron": 560
+      },
+      "orderHash": "e80341adfd94cae9929c3f516429327be049939df971fec7f16925461be63b61",
+      "stateHash": "e8fcae06ed7cf7bca4b37957b9aedf965f0be077b64acc42cb4b5958a44651d3",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "hard",
+      "attack": true,
+      "ownInitialHash": "4105e099c7a666ba99578b449baec603064b8e5c0292292cf610cbc3e8e86a8d",
+      "initialStock": {
+        "food": 1200,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 625
+      },
+      "initialHash": "790967e8cbe89b0470f7be9f41fd8134713aaf5c417e508077f1c435fdcbd675",
+      "endTick": 2000,
+      "winner": null,
+      "openingPurchases": [
+        "train:phalanx",
+        "train:phalanx"
+      ],
+      "openingStock": {
+        "food": 1140,
+        "wood": 0,
+        "stone": 0,
+        "gold": 625,
+        "iron": 565
+      },
+      "advanceTicks": [
+        500
+      ],
+      "advanceTick": 500,
+      "spending": {
+        "replacement": {
+          "orders": 2,
+          "food": 60,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 60
+        },
+        "initial": {
+          "orders": 5,
+          "food": 150,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 150
+        },
+        "upgrade": {
+          "orders": 0,
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "gold": 0,
+          "iron": 0
+        },
+        "advance": {
+          "orders": 1,
+          "food": 1200,
+          "wood": 0,
+          "stone": 0,
+          "gold": 625,
+          "iron": 625
+        }
+      },
+      "losses": {
+        "soldiers": 2,
+        "villagers": 0,
+        "enemySoldiers": 6
+      },
+      "townHp": 4000,
+      "finalStock": {
+        "food": 2020,
+        "wood": 150,
+        "stone": 0,
+        "gold": 220,
+        "iron": 290
+      },
+      "orderHash": "2c9de9aeeeab1cbd36269468119a0ed3b0602f65caff759a954b981c15c1fbff",
+      "stateHash": "5c0b893e3596eaa4c6d3820425225df2bfb9abdb3330dc0a6ab464ade00e90aa",
+      "replayVerified": true,
+      "repetitions": 3,
+      "spread": {
+        "advanceTick": 0,
+        "ownSoldierLosses": 0,
+        "replacementOrders": 0
+      }
+    }
+  ]
+}

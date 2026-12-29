@@ -16,6 +16,41 @@ Eine getrennte Kopie des Grundspiels 2.00.2974 unter Wine 11.23 mit der mitgelie
 
 `node --test tests/bot-budget.test.js` stellt für beide Profile und jede Schwierigkeit zwei identische Städte in Epoche 4 bereit. Beide haben zwei freie Kasernen, sechs Bürger, die jeweilige Mindestbesatzung, 1.200 Nahrung und je 625 Gold und Eisen. Nur die Position eines gegnerischen Soldaten ändert sich. Die sichere Stadt bezahlt den Aufstieg vollständig. In drei Einheiten Entfernung löst der Gegner in allen sechs Paaren zwei Rekrutierungen aus. Übrig bleiben 1.140 Nahrung, 565 Eisen und 625 Gold. Ein separater Test prüft die Grenze von 17 Einheiten sowie eine bloß erinnerte Position.
 
+## Sichere und bedrohte Städte über 200 s
+
+[`node tools/bench-budget.mjs`](../tools/bench-budget.mjs) erweitert den Einzelakt-Kontrollversuch auf eine längere, reproduzierbare Messung für EE und AoC. Beide Profile starten auf der Flusskarte in Epoche 4 mit sechs Bürgern, der jeweiligen Mindestbesatzung (5, 6 oder 9 Soldaten), zwei freien Kasernen und identischen Vorräten: 1.200 Nahrung, 0 Holz, 0 Stein, 625 Gold und 625 Eisen. Ein unzerstörbares gegnerisches Stadtzentrum hält die Partie offen. In der sicheren Szene greift niemand an. In der bedrohten Szene umringen sechs Skriptsoldaten ohne Computerbonus die eigene Stadt in 4,5 m Abstand und greifen jede Entscheidungsrunde den nächsten eigenen Soldaten an. Die Messung läuft 2.000 Takte (200 s bei 10 Takten/s), jeweils dreimal frisch aufgebaut. Jede Wiederholung prüft die aufgezeichneten Befehle per Replay gegen die Endprüfsumme.
+
+Der Startwert der eigenen Stadt ist innerhalb jedes Paares bytegleich (`ownInitialHash`), nur die Angreifer kommen in der bedrohten Szene hinzu. Die drei Wiederholungen sind in allen zwölf Paaren identisch (Spannweite 0 Takte, 0 Verluste, 0 Ersatzaufträge). Der vollständige Bericht mit Prüfsummen und Befehlsfolgen liegt in [docs/bench/budget-safety.json](bench/budget-safety.json).
+
+| Profil | Stufe | Szene | Erster Aufstieg (Takte / s) | Eigene Soldatenverluste | Ersatz (Aufträge / Nahrung + Eisen) | Ausbau (Aufträge / Nahrung + Eisen) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| EE | Leicht | sicher | 0 / 0,0 | 0 | 0 / 0 + 0 | 3 / 90 + 90 |
+| EE | Leicht | Angriff | 530 / 53,0 | 5 | 5 / 150 + 150 | 3 / 90 + 90 |
+| EE | Mittel | sicher | 0 / 0,0 | 0 | 0 / 0 + 0 | 4 / 120 + 120 |
+| EE | Mittel | Angriff | 440 / 44,0 | 4 | 4 / 120 + 120 | 4 / 120 + 120 |
+| EE | Schwer | sicher | 0 / 0,0 | 0 | 0 / 0 + 0 | 5 / 150 + 150 |
+| EE | Schwer | Angriff | 500 / 50,0 | 2 | 2 / 60 + 60 | 5 / 150 + 150 |
+| AoC | Leicht | sicher | 0 / 0,0 | 0 | 0 / 0 + 0 | 3 / 90 + 90 |
+| AoC | Leicht | Angriff | 530 / 53,0 | 5 | 5 / 150 + 150 | 3 / 90 + 90 |
+| AoC | Mittel | sicher | 0 / 0,0 | 0 | 0 / 0 + 0 | 4 / 120 + 120 |
+| AoC | Mittel | Angriff | 440 / 44,0 | 4 | 4 / 120 + 120 | 4 / 120 + 120 |
+| AoC | Schwer | sicher | 0 / 0,0 | 0 | 0 / 0 + 0 | 5 / 150 + 150 |
+| AoC | Schwer | Angriff | 500 / 50,0 | 2 | 2 / 60 + 60 | 5 / 150 + 150 |
+
+Die Aufstiegskosten betragen in allen zwölf Läufen genau 1.200 Nahrung, 625 Gold und 625 Eisen. Aufwertungen kommen in diesem Aufbau nicht vor. Die eigene Stadt behält in allen Läufen 4.000 TP; alle sechs Angreifer fallen, Bürger sterben nicht.
+
+### Abgleich mit dem Rust-Kontrollversuch
+
+Am ersten Takt stimmen die Messwerte mit `tests/bot-budget.test.js` überein: Die sichere Stadt kauft sofort den Aufstieg und hat danach 0 Nahrung, 0 Gold und 0 Eisen. Die bedrohte Stadt kauft zuerst zwei Phalanx-Rekruten (je 30 Nahrung und 30 Eisen) und behält 1.140 Nahrung, 625 Gold und 565 Eisen. Im längeren Verlauf kommen 60 bis 150 Nahrung und Eisen für Ersatzsoldaten hinzu; dadurch verschiebt sich der Aufstieg gegenüber dem Einzelakt-Kontrollversuch um 44 bis 53 Spielsekunden. Die Ausbauaufträge nach dem Aufstieg sind mit 3, 4 und 5 in beiden Szenen gleich.
+
+Die Entscheidung über Rücklage, Mindestbesatzung und Verteidigungsvorrang stammt aus den Rust-Funktionen in [defence.rs](../crates/earth-sim/src/defence.rs) (`defend_first`, `reserve_epoch`, `guard_ready`, `reserve_covers`); die übrige Aktionsauswahl liegt weiterhin in [src/bot.js](../src/bot.js). Ein getrennter vollständiger Rust-Gegner existiert nicht, daher sind hier keine Abweichungen zu einer solchen Implementierung messbar. Die Angreifer sind ein Skript ohne AoC-Computerbonus; deshalb sind die Werte in EE und AoC identisch. Der Vergleich mit dem ursprünglichen Computergegner der Gold Edition steht weiterhin aus; die veröffentlichten Zahlen sind ausschließlich eigene Projektmessungen.
+
+```sh
+npm run build:kernel
+node tools/bench-budget.mjs docs/bench/budget-safety.json
+node --test tests/bot-budget.test.js tests/bot-budget-measurement.test.js
+```
+
 ## Vergleich gegen 0905b56
 
 Der Rust-Lauf übernimmt den vollständigen Spielzustand bei Schritt null aus `0905b56`. Die zwölf Startprüfsummen sind paarweise gleich. Die erste Forschungsbestellung wird jetzt getrennt von Ersatztruppen, Aufwertungen und Aufstiegen gemessen. Mit den bisherigen JavaScript-Entscheidungen aus `c969c48` sind alle zwölf Berichte einschließlich Befehlsfolgen und Endprüfsummen identisch.
