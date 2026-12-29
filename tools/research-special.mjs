@@ -80,6 +80,13 @@ export const specialArt={
     path('M8 22Q20 19 32 28Q44 19 56 22V46Q42 43 32 50Q22 43 8 46Z','paper')+
     line('M32 28V49M12 29L25 32M12 34L25 37M12 39L25 42M39 32L52 29M39 37L52 34M39 42L52 39','#785029',2)+
     path('M40 25L46 23V52L43 48 40 52Z','red'),
+  spaceDockRepair:`<ellipse cx="32" cy="30" rx="25" ry="9" fill="none" stroke="#ffdc84" stroke-width="2.5" transform="rotate(-18 32 30)"/>`+
+    disc(32,29,13,'blue')+
+    path('M22 25L30 18 40 21 38 28 31 27 28 35 21 32Z','leaf')+
+    line('M23 17Q32 10 42 16','#ecffff',2)+
+    path('M8 42H26V48H8ZM10 39H24V42H10Z','iron')+
+    path('M26 45H40V48H26Z','wood')+
+    line('M31 38H43M37 32V44',glow,3)+disc(37,38,5,'brass'),
   conversionCooldown:path('M12 8H18V49H12ZM46 8H52V49H46Z','wood')+
     path('M19 10H45C45 24 35 24 35 29C35 34 45 34 45 47H19C19 34 29 34 29 29C29 24 19 24 19 10Z','blue')+
     path('M22 16H42L32 28ZM21 45L32 37 43 45Z','paper')+

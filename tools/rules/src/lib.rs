@@ -1,6 +1,6 @@
 //! Native audit of project-owned data. No input from local research is bundled.
 use earth_sim::{
-    abilities, faith, fishing, forts, harvest, medicine, progression, shipyard, transport,
+    abilities, faith, fishing, forts, harvest, medicine, orbit, progression, shipyard, transport,
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -90,6 +90,7 @@ enum Effect {
     Healing(u32),
     CitizenSpeed(u32),
     Population(u32),
+    SpaceDockRepair(u32),
     BuildingHp(u16),
     BuildingSight(u16),
 }
@@ -444,13 +445,38 @@ impl Catalogue {
                 medical += 1;
             }
         }
-        if self
+        let space: Vec<_> = self
+            .research
+            .iter()
+            .filter(|r| matches!(r.effect, Effect::SpaceDockRepair(_)))
+            .collect();
+        let space_id = self.research.iter().find(|r| r.id.0 == "spaceDockRepair");
+        if self.profile == Profile::AoC {
+            let row = space_id.ok_or("missing space dock repair")?;
+            let price = Cost {
+                food: orbit::SPACE_DOCK_REPAIR_FOOD,
+                gold: orbit::SPACE_DOCK_REPAIR_GOLD,
+                ..Cost::default()
+            };
+            if space.len() != 1
+                || row.site.0 != "hospital"
+                || u32::from(row.epoch) != orbit::SPACE_DOCK_REPAIR_EPOCH
+                || row.price != price
+                || row.ticks != orbit::SPACE_DOCK_REPAIR_TICKS
+                || row.requires.is_some()
+                || !matches!(row.effect, Effect::SpaceDockRepair(1))
+            {
+                return Err("invalid space dock repair".into());
+            }
+        } else if space_id.is_some() || !space.is_empty() {
+            return Err("invalid space dock repair".into());
+        }
+        let hospital_research = self
             .research
             .iter()
             .filter(|r| r.site.0 == "hospital")
-            .count()
-            != medical
-        {
+            .count();
+        if hospital_research != medical + usize::from(self.profile == Profile::AoC) {
             return Err("extra hospital research".into());
         }
         let mut prior = None;
@@ -570,7 +596,8 @@ impl Catalogue {
                 Effect::CitizenCombat(_)
                 | Effect::Healing(_)
                 | Effect::CitizenSpeed(_)
-                | Effect::Population(_) => r.site.0 == "hospital",
+                | Effect::Population(_)
+                | Effect::SpaceDockRepair(_) => r.site.0 == "hospital",
                 Effect::UniversityWard(_) => {
                     r.site.0 == "university" && abilities::WARD_IDS.contains(&r.id.0.as_str())
                 }

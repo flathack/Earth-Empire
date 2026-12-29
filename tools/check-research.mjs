@@ -1,5 +1,6 @@
 import {isFort} from '../web/forts.js'
 import {specialists} from '../web/faith.js'
+import {spaceDockResearch} from '../web/medicine.js'
 import {auditTemple} from './faith-audit.mjs'
 import {auditMedicine} from './medicine-audit.mjs'
 import {readFileSync} from 'node:fs'
@@ -83,6 +84,11 @@ for(const profile of ['EE','AoC']){
   if(space.length){
     const attrs=effects.filter(e=>e.Forschung===space[0].Kennung&&e.Aktion==='Attribut')
     assert.deepEqual(attrs.map(a=>a.Zielgebiet),['Space Dock Repair'])
+    const tech=spaceDockResearch[0]
+    assert.equal(tech.site,'hospital')
+    assert.equal(+space[0].Block,tech.epoch)
+    assert.deepEqual([space[0].Nahrung,space[0].Holz,space[0].Stein,space[0].Gold,space[0].Eisen,space[0].Zeit_roh].map(Number),
+      [tech.price.food??0,tech.price.wood??0,tech.price.stone??0,tech.price.gold??0,tech.price.iron??0,tech.ticks*500])
   }
   const matches=auditMedicine(costs.filter(c=>!space.includes(c)),effects,read(profile+'-Bauten'),[...areas.values()])
   assert.deepEqual(matches,{prices:18,population:4,radii:4,hpTargets:2,building:true})

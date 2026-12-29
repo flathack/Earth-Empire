@@ -12,11 +12,11 @@ test('checked-in research tiles follow catalogue order and cover both editions',
   assert.equal(svg,atlas())
   const entries=[...svg.matchAll(/<svg id="tech-(\w+)"[^>]*>(.*?)<\/svg>/gs)]
   assert.deepEqual(entries.map(m=>m[1]),technologies.map(t=>t.id))
-  assert.equal(new Set(entries.map(m=>m[2])).size,90)
+  assert.equal(new Set(entries.map(m=>m[2])).size,91)
   for(const profile of ['EE','AoC']){
     const game=createGame(2,{profile})
     const ids=technologies.filter(t=>enabled(game,t)).map(t=>t.id)
-    assert.equal(new Set(ids.map(researchArt)).size,profile==='EE'?88:90)
+    assert.equal(new Set(ids.map(researchArt)).size,profile==='EE'?88:91)
     for(const id of ids)assert.ok(researchArt(id))
   }
 })

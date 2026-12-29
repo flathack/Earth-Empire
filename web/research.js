@@ -1,5 +1,5 @@
 import {templeResearch} from './faith.js'
-import {medicalResearch} from './medicine.js'
+import {medicalResearch,spaceDockResearch} from './medicine.js'
 import {validateTiers} from './progression.js'
 import {modified} from './civilizations.js'
 import {kernel} from './kernel.js'
@@ -109,9 +109,11 @@ export function protectedByUniversity(game,target){
   return game.entities.some(site=>site.type==='university'&&site.owner===target.owner&&
     site.hp>0&&!site.buildLeft&&kernel.ward_covers(level,site.x-target.x,site.z-target.z))
 }
-technologies.push(...medicalResearch,...templeResearch)
+technologies.push(...medicalResearch,...templeResearch,...spaceDockResearch)
 export function enabled(game,tech){
   if(tech.site==='temple')return !!kernel.faith_enabled(game.faith??0,game.settings?.profile==='AoC',tech.epoch)
+  if(tech.spaceDockRepair)return game.medicine===1&&
+    !!kernel.space_dock_repair_enabled(game.settings?.profile==='AoC',tech.epoch)
   if(tech.site==='hospital')return game.medicine===1
   if(tech.universityWard)return game.ward===1
   if(tech.dockRepair)return game.shipyard===1

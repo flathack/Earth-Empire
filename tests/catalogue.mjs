@@ -12,7 +12,7 @@ const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
 assert.match(ok.stdout,/EE: 21 buildings, 45 units, 88 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 21 buildings, 46 units, 90 technologies, 15 ages/)
+assert.match(ok.stdout,/AoC: 21 buildings, 46 units, 91 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
@@ -87,6 +87,13 @@ const expansionCases=[
   ([,aoc])=>aoc.research.find(t=>t.id==='prophetHp4').price.gold++,
   ([,aoc])=>delete aoc.research.find(t=>t.id==='priestHp5').requires,
   ([,aoc])=>aoc.research.find(t=>t.id==='prophetHp4').epoch=14,
+  ([,aoc])=>aoc.research.push(aoc.research.find(t=>t.id==='spaceDockRepair')),
+  ([,aoc])=>aoc.research.find(t=>t.id==='spaceDockRepair').price.food++,
+  ([,aoc])=>aoc.research.find(t=>t.id==='spaceDockRepair').ticks++,
+  ([,aoc])=>aoc.research.find(t=>t.id==='spaceDockRepair').epoch=14,
+  ([,aoc])=>aoc.research.find(t=>t.id==='spaceDockRepair').effect.spaceDockRepair=2,
+  ([,aoc])=>aoc.research.find(t=>t.id==='spaceDockRepair').site='town',
+  ([,aoc])=>aoc.research=aoc.research.filter(t=>t.id!=='spaceDockRepair'),
 ]
 for(const change of expansionCases){
   const data=structuredClone(source)

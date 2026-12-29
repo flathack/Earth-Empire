@@ -18,6 +18,9 @@ pub const BASE_SPACE_DOCK_RADIUS: f64 = 8.0;
 pub const UPGRADED_SPACE_DOCK_RADIUS: f64 = 11.0;
 pub const BASE_SPACE_DOCK_RATE: u32 = 4;
 pub const UPGRADED_SPACE_DOCK_RATE: u32 = 8;
+pub const SPACE_DOCK_REPAIR_EPOCH: u32 = 15;
+pub const SPACE_DOCK_REPAIR_FOOD: u32 = 250;
+pub const SPACE_DOCK_REPAIR_GOLD: u32 = 200;
 pub const SPACE_DOCK_REPAIR_TICKS: u32 = 50;
 pub const ORBITAL_STATION_RADIUS: f64 = 24.0;
 pub const ORBITAL_STATION_MORALE: u32 = 3;
@@ -801,7 +804,7 @@ impl Sector {
         if owner >= 2 {
             return Err(Error::Target);
         }
-        if self.epoch < 15 {
+        if self.epoch < SPACE_DOCK_REPAIR_EPOCH as u8 {
             return Err(Error::Epoch);
         }
         if self.space_dock_repair_done[owner] || self.space_dock_repair_due[owner].is_some() {
@@ -813,11 +816,13 @@ impl Sector {
         if !has_hospital {
             return Err(Error::Missing);
         }
-        if self.stocks[owner].food < 250 || self.stocks[owner].gold < 200 {
+        if self.stocks[owner].food < SPACE_DOCK_REPAIR_FOOD
+            || self.stocks[owner].gold < SPACE_DOCK_REPAIR_GOLD
+        {
             return Err(Error::Resources);
         }
-        self.stocks[owner].food -= 250;
-        self.stocks[owner].gold -= 200;
+        self.stocks[owner].food -= SPACE_DOCK_REPAIR_FOOD;
+        self.stocks[owner].gold -= SPACE_DOCK_REPAIR_GOLD;
         self.space_dock_repair_due[owner] = Some(self.tick + u64::from(SPACE_DOCK_REPAIR_TICKS));
         Ok(())
     }
@@ -2015,6 +2020,47 @@ pub extern "C" fn space_dock_valid(expansion: bool, epoch: u32, x: f64, z: f64) 
     expansion && epoch >= 15 && Board::can_place_space_dock([x, z])
 }
 
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn space_dock_repair_epoch() -> u32 {
+    SPACE_DOCK_REPAIR_EPOCH
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn space_dock_repair_cost(field: u32) -> u32 {
+    [SPACE_DOCK_REPAIR_FOOD, SPACE_DOCK_REPAIR_GOLD]
+        .get(field as usize)
+        .copied()
+        .unwrap_or(0)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn space_dock_repair_ticks() -> u32 {
+    SPACE_DOCK_REPAIR_TICKS
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn space_dock_repair_enabled(expansion: bool, epoch: u32) -> bool {
+    expansion && epoch >= SPACE_DOCK_REPAIR_EPOCH
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn space_dock_repair_rate(level: u32) -> u32 {
+    if level == 0 {
+        BASE_SPACE_DOCK_RATE
+    } else {
+        UPGRADED_SPACE_DOCK_RATE
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn space_dock_repair_radius(level: u32) -> f64 {
+    if level == 0 {
+        BASE_SPACE_DOCK_RADIUS
+    } else {
+        UPGRADED_SPACE_DOCK_RADIUS
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2041,5 +2087,21 @@ mod tests {
         assert!(!space_dock_valid(true, 15, -40.0, 0.0));
         assert!(!space_dock_valid(true, 15, -42.0, 0.0));
         assert!(!space_dock_valid(true, 15, 0.0, 0.0));
+    }
+
+    #[test]
+    fn space_dock_repair_research_matches_live_catalogue_values() {
+        assert_eq!(space_dock_repair_epoch(), 15);
+        assert_eq!(space_dock_repair_cost(0), 250);
+        assert_eq!(space_dock_repair_cost(1), 200);
+        assert_eq!(space_dock_repair_cost(2), 0);
+        assert_eq!(space_dock_repair_ticks(), 50);
+        assert!(space_dock_repair_enabled(true, 15));
+        assert!(!space_dock_repair_enabled(false, 15));
+        assert!(!space_dock_repair_enabled(true, 14));
+        assert_eq!(space_dock_repair_rate(0), 4);
+        assert_eq!(space_dock_repair_rate(1), 8);
+        assert_eq!(space_dock_repair_radius(0), 8.0);
+        assert_eq!(space_dock_repair_radius(1), 11.0);
     }
 }

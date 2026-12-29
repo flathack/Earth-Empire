@@ -61,7 +61,7 @@ In beiden Profilen wurde ein verwundeter Keulenkämpfer vor dem Aufstieg ausgebi
 
 ### Katalogabdeckung
 
-`node tools/check-progression.mjs` vergleicht Ort, Wirkung und Epoche mit den [88 dokumentierten Stufen](recherche/forschung.md). Die Tabelle zeigt das Grundspiel. Mit den zwei zusätzlichen [Tempelstufen der Epoche XV](tempel.md#erweiterung-und-offene-abweichungen) erreicht AoC 90 Stufen.
+`node tools/check-progression.mjs` vergleicht Ort, Wirkung und Epoche mit den [88 dokumentierten Stufen](recherche/forschung.md). Die Tabelle zeigt das Grundspiel. Mit den zwei zusätzlichen [Tempelstufen der Epoche XV](tempel.md#erweiterung-und-offene-abweichungen) und der AoC-Hospitalforschung [Weltraumhafen-Reparatur](hospital.md#weltraumhafen-reparatur-in-aoc) erreicht AoC 91 Stufen.
 
 | Ort | An den spielbaren Katalog angebunden | Dokumentiert |
 |---|---:|---:|

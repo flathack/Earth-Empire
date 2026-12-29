@@ -32,7 +32,7 @@ import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {modified,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
-import {medicalRank,careLabel,medicalLabel} from './medicine.js'
+import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
 import {teamRoom,outcome,onlineCount} from './team-room.js'
@@ -442,7 +442,10 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       else if(e.cooldown)$('info').textContent+=(lang==='de'?' · Erholung ':' · Recovery ')+Math.ceil(e.cooldown/10)+' s'
       else if(e.type==='priest')$('info').textContent+=(lang==='de'?' · Gegner rechts anklicken':' · Right-click an enemy')
     }
-    if(game.medicine&&e.type==='hospital')$('info').textContent+=' · '+careLabel(medicalRank(p,'healing'),lang)
+    if(game.medicine&&e.type==='hospital'){
+      $('info').textContent+=' · '+careLabel(medicalRank(p,'healing'),lang)
+      if(spaceDockRepairRank(p))$('info').textContent+=' · '+medicalLabel(spaceDockResearch[0],lang,p)
+    }
     if(game.ward&&e.type==='university')$('info').textContent+=' · '+wardInfo(kernel.ward_radius(wardLevel(p)))
     if(e.type==='soldier'&&protectedByUniversity(game,e))$('info').textContent+=' · '+wardLabel
     const zone=zones.find(z=>z.id===e.id)

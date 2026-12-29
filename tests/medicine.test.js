@@ -4,7 +4,9 @@ import {command,step,createGame} from '../src/sim.js'
 import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
 import {updateVision,playerView} from '../src/visibility.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
-import {medicalRank,medicalResearch} from '../web/medicine.js'
+import {medicalRank,medicalResearch,spaceDockResearch,spaceDockRepairRank,spaceDockRepair,medicalLabel} from '../web/medicine.js'
+import {available,enabled} from '../web/research.js'
+import {kernel} from '../web/kernel.js'
 import {hospitalModel} from '../web/hospital.js'
 import {population} from '../web/population.js'
 import {footprint} from '../web/construction.js'
@@ -44,6 +46,69 @@ test(profile+' buys '+tech.id+' on its first available turn, loads and replays',
   assert.deepEqual([p.food+tech.price.food,p.wood+(tech.price.wood??0),p.gold+(tech.price.gold??0)],stock)
   assert.equal(medicalRank(p,effect),tech[effect])
   assert.equal(command(game,0,cmd),'epoch')
+})
+
+test('Space Dock Repair research is confined to AoC Epoch XV and stores live state',()=>{
+  const tech=spaceDockResearch[0]
+  assert.deepEqual([tech.id,tech.site,tech.epoch,tech.price,tech.ticks,tech.spaceDockRepair,tech.de,tech.en],
+    ['spaceDockRepair','hospital',15,{food:250,gold:200},50,1,'Weltraumhafen-Reparatur','Space Dock Repair'])
+  assert.deepEqual([kernel.space_dock_repair_epoch(),kernel.space_dock_repair_cost(0),
+    kernel.space_dock_repair_cost(1),kernel.space_dock_repair_ticks()],[15,250,200,50])
+  const aoc=createGame(2,{profile:'AoC',startEpoch:14,stock:'deathmatch'})
+  assert.equal(enabled(aoc,tech),true)
+  assert.equal(available(aoc.players[0],tech),false)
+  aoc.players[0].epoch=15
+  assert.equal(available(aoc.players[0],tech),true)
+  const ee=createGame(2,{profile:'EE',startEpoch:14,stock:'deathmatch'})
+  assert.equal(enabled(ee,tech),false)
+  const old=createGame(2,{profile:'AoC',startEpoch:15,stock:'deathmatch'})
+  delete old.medicine
+  assert.equal(enabled(old,tech),false)
+})
+
+test('AoC buys Space Dock Repair on its first available turn, loads and replays',()=>{
+  const tech=spaceDockResearch[0]
+  const {game,site}=setup('AoC',15)
+  const p=game.players[0],stock=[p.food,p.gold]
+  const fog=updateVision(game),data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
+  const cmd={type:'research',ids:[site.id],kind:tech.id}
+  assert.equal(spaceDockRepairRank(p),0)
+  assert.deepEqual(spaceDockRepair(p),{rate:4,radius:8})
+  assert.equal(medicalLabel(tech,'de',p),'Weltraumreparatur · +8 TP/s · 11 m')
+  assert.equal(medicalLabel(tech,'en',p),'Space dock repair · +8 HP/s · 11 m')
+  assert.equal(command(game,0,cmd),null)
+  recordOrder(data,0,1,cmd)
+  assert.equal(command(game,0,cmd),'queued')
+  run(game,tech.ticks-1)
+  const restored=JSON.parse(JSON.stringify(data))
+  checkSave(restored)
+  assert.equal(restored.game.players[0].tech.includes(tech.id),false)
+  step(game)
+  step(restored.game)
+  checkSave(restored)
+  assert.equal(checksum(game),checksum(restored.game))
+  assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+  assert.deepEqual([p.food,p.gold],[stock[0]-250,stock[1]-200])
+  assert.equal(spaceDockRepairRank(p),1)
+  assert.deepEqual(spaceDockRepair(p),{rate:8,radius:11})
+  assert.equal(command(game,0,cmd),'epoch')
+  assert.equal(p.tech.filter(id=>id===tech.id).length,1)
+})
+
+test('Space Dock Repair is rejected in EE, before Epoch XV and in forged saves',()=>{
+  const tech=spaceDockResearch[0]
+  const ee=setup('EE',14),early=setup('AoC',14)
+  assert.equal(command(ee.game,0,{type:'research',ids:[ee.site.id],kind:tech.id}),'invalid')
+  assert.equal(command(early.game,0,{type:'research',ids:[early.site.id],kind:tech.id}),'epoch')
+  const earlyData={version:1,seats:['a','b'],game:early.game}
+  early.game.players[0].tech.push(tech.id)
+  assert.throws(()=>checkSave(earlyData),IncompatibleSave)
+  early.game.players[0].tech.pop()
+  early.site.queue=[{kind:tech.id,total:tech.ticks,left:1}]
+  assert.throws(()=>checkSave(earlyData),IncompatibleSave)
+  const eeData={version:1,seats:['a','b'],game:ee.game}
+  ee.game.players[0].tech.push(tech.id)
+  assert.throws(()=>checkSave(eeData),IncompatibleSave)
 })
 
 test('placement, sight, construction costs, private orders and destroyed laboratories',()=>{
