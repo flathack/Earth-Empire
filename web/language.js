@@ -63,6 +63,7 @@ const english={
   'Freier Kornspeicher in der Nähe erforderlich':'Requires a nearby granary with free plots',
   'Forschung nicht verfügbar':'Research unavailable','Ungültige Partieoptionen':'Invalid match settings',
   'Grafikverbindung verloren. Die Partie läuft weiter.':'Graphics context lost. The match is still running.',
+  'Erneut versuchen':'Retry',
   'Mit niedriger Auflösung neu laden':'Reload at reduced resolution',
   'Flusswacht':'River Watch','Die Flusslandschaft wird geladen …':'Loading the river valley …',
   'Linksklick · Kamera, Rechtsklick · Bewegen oder Sammelpunkt':'Left click · Camera, right click · Move or set rally point','Neue Partie gegen Computer':'New match against computer',

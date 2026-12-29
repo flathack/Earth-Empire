@@ -27,3 +27,29 @@ NO_COMPOSITOR=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json node too
 ```
 
 Jeder Durchlauf ersetzt die Bilder und den Bericht in `build/profile`. Den Ordner vor weiteren Läufen sichern.
+
+## Chromium 161 und Grafikverlust
+
+Nachmessung mit dem Schilfdach aus fffacb3 und Playwright 1.66.1, Chromium 161.0.8219.4 unter Linux. Dieselben drei Drehungen in der Startaufstellung bei laufendem Docker-Server. Die 3D-Ausgabe war unbegrenzt. Andere Anwendungen erzeugten gleichzeitig wechselnde CPU- und GPU-Last. Die Messung dient der Fehlersuche, eine Abnahme unter kontrollierter Last steht aus.
+
+| AMD Ryzen 7 7800X3D, RADV, Vulkan 1.4.363 | Spielhöhe | Nahsicht | Übersicht |
+|---|---:|---:|---:|
+| [1920 × 1080, erster Lauf](chromium161/amd-1.json) | 35,3 FPS | 29,1 FPS | 47,2 FPS |
+| [1920 × 1080, zweiter Lauf](chromium161/amd-2.json) | 34,7 FPS | 23,7 FPS | 35,9 FPS |
+| [Lite, 1248 × 702](chromium161/amd-lite.json) | 51,7 FPS | 48,4 FPS | 60,0 FPS |
+
+Die Nahansicht unterschreitet auf der integrierten GPU in beiden vollen Durchläufen das Ziel von 30 FPS. Die beiden Durchläufe haben hier p95-Bildzeiten von 50,0 und 50,1 ms. In Lite liegt p95 bei 33,4 ms.
+
+Der Test mit automatischer Treiberwahl und erzwungenem ANGLE-Vulkan konnte unter Chromium 161 keinen WebGL-2-Kontext anlegen. Mit NVIDIA-ICD (RTX 5070 Ti, Treiber 620.85.02) ging der Kontext sowohl in voller Auflösung als auch in Lite verloren. Auch zwei weitere Versuche mit deaktiviertem GPU-Compositing scheiterten. Das unter Chromium 151 erfolgreiche Vorgehen ist damit versionsabhängig. Kein fehlgeschlagener Versuch ging als FPS-Wert ein. Für einen ungeänderten Desktop-Browser ohne erzwungenes Vulkan fehlen Vergleichswerte.
+
+Für die obigen Befehle das zur installierten Playwright-Version gehörende vollständige Chromium wählen. Lite und die beiden Versuche ohne Compositing lassen sich zusätzlich mit den folgenden Befehlen prüfen.
+
+```sh
+export CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")"
+node tools/profile.mjs
+LITE=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json node tools/profile.mjs
+LITE=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json node tools/profile.mjs
+NO_COMPOSITOR=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json node tools/profile.mjs
+```
+
+`node tests/context.mjs` prüft mit SwiftShader den Verlust und die Wiederherstellung eines laufenden WebGL-Kontexts. Während des Ausfalls darf kein Befehl über den WebSocket gehen. Nach der Wiederherstellung muss genau ein Bürgerauftrag angenommen werden. Ein zweiter Test verweigert die Erstellung des ersten Kontexts. Erst der ausdrückliche Wiederholungsversuch in Lite verbindet den Client mit seinem ursprünglichen Raum. Diese kontrollierten Fehlerfälle prüfen die Bedienung und belegen keine Behebung des NVIDIA-Treiberproblems.

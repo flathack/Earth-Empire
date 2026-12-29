@@ -49,6 +49,7 @@ function notice(msg,delay=3000){
   if(delay)timer=setTimeout(()=>notice('',0),delay)
 }
 let graphicsLost=false
+if(params.has('lite'))$('reload').textContent=t('Erneut versuchen')
 canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault()
   graphicsLost=true
@@ -66,7 +67,14 @@ $('reload').onclick=()=>{
   url.searchParams.set('lite','1')
   location.assign(url)
 }
-const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.',0);throw error})
+const scene=await view(canvas,$('map')).catch(error=>{
+  // Startup can fail before the first context loss event or socket join.
+  notice('')
+  $('lost').querySelector('p').textContent=t('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.')
+  $('lost').hidden=false
+  $('actions').inert=true
+  throw error
+})
 const names={university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
