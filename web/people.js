@@ -235,7 +235,11 @@ export function person(soldier,team,id,gear='spear',unit='',epoch=3){
 
 export function detail(node,distance,lite=false){
   const rider=node.userData?.rider
-  if(rider){detail(rider,distance,lite);return}
+  if(rider){
+    for(const part of node.userData.mount.userData.fine)part.visible=!lite&&distance<24
+    detail(rider,distance,lite)
+    return
+  }
   const state=settings.get(node)
   if(!state)return
   // Different entry/exit thresholds avoid flicker when panning.

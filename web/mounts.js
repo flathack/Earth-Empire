@@ -1,3 +1,7 @@
+import {kernel} from './kernel.js'
+import {batch,sections,elephantSkin} from './mount-shapes.js'
+import {horseBody} from './horse.js'
+import {chariotBody} from './chariot.js'
 import * as T from 'three'
 import {person} from './people.js'
 
@@ -10,7 +14,7 @@ function material(color,roughness=.86,metalness=0){
   return materials.get(key)
 }
 function mesh(geometry,color,roughness=.86,metalness=0){
-  const part=new T.Mesh(geometry,material(color,roughness,metalness))
+  const part=new T.Mesh(geometry,color.isMaterial?color:material(color,roughness,metalness))
   part.castShadow=part.receiveShadow=true
   return part
 }
@@ -23,132 +27,207 @@ function beam(radius,length,color,top=radius){
 function box(w,h,d,color,roughness,metalness){
   return mesh(new T.BoxGeometry(w,h,d),color,roughness,metalness)
 }
-function add(parent,...parts){
-  parent.add(...parts)
-  return parent
+
+function loft(rows,color){return mesh(sections(rows),color)}
+function cord(points,radius,color){
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+  return mesh(new T.TubeGeometry(curve,points.length*3,radius,6),color)
+}
+const kit={mesh,oval,beam,box,loft,cord}
+function legs(root,color,heavy){
+  const h=heavy?1.54:1.04,ankle=heavy?.17:.105,len=(h-ankle)/2
+  for(const s of [-1,1])for(const front of [-1,1]){
+    const group=new T.Group(),shin=new T.Group(),foot=new T.Group()
+    group.position.set(s*(heavy?.35:.193),h,front*(heavy?.67:.535))
+    group.userData.joint={front,phase:(s>0?.5:0)+(front>0?0:heavy?.25:.5),len,ankle,heavy}
+    root.add(group)
+    shin.position.y=-len
+    foot.position.y=-len
+    group.add(shin)
+    shin.add(foot)
+    group.add(loft(heavy?[
+      [-len-.12,0,0,0],[-len,.178,.19,0],[-.44,.22,.235,-front*.04],
+      [-.19,.25,.32,0],[.12,.27,.34,0],[.4,.15,.21,-front*.04],[.48,0,0,0]
+    ]:[
+      [-len-.064,0,0,0],[-len,.065,.076,0],[-.32,.08,.102,-front*.035],
+      [-.15,.115,.149,-front*.025],[.1,.145,.2,0],[.31,.1,.15,0],[.39,0,0,0]
+    ],color))
+    shin.add(loft(heavy?[
+      [-len-.07,.165,.17,0],[-len+.02,.18,.18,0],[-.54,.157,.16,0],
+      [-.34,.174,.18,-.02],[-.14,.18,.19,-.014],[0,.18,.19,0],[.12,0,0,0]
+    ]:[
+      [-len-.04,.042,.05,0],[-len+.02,.057,.063,-.015],[-.35,.043,.05,-.03],
+      [-.18,.047,.055,-.02],[-.04,.066,.075,0],[.05,.061,.07,0],[.09,0,0,0]
+    ],color))
+    foot.add(loft(heavy?[
+      [-ankle,0,0,.03],[-ankle,.18,.2,.03],[-.12,.207,.223,.03],
+      [-.035,.199,.21,.023],[.055,.165,.177,0],[.09,0,0,0]
+    ]:[
+      [-ankle,0,0,.03],[-ankle,.074,.09,.03],[-.085,.077,.094,.03],
+      [-.015,.057,.066,.012],[.015,.042,.055,0],[.018,0,0,0]
+    ],heavy?color:0x332a24))
+    if(heavy)for(let i=-2;i<=2;i++){
+      const nail=oval(.043,.047,.024,0x948b76)
+      nail.position.set(.185*Math.sin(i*.47),-.117,.03+.215*Math.cos(i*.47))
+      nail.rotation.y=i*.47
+      nail.userData.fine=true
+      foot.add(nail)
+    }
+  }
 }
 
-function horse(team,id,scale=1){
-  const coat=[0x6d4d35,0x523a2b,0x7d6345][id%3],dark=0x2f241e
+const coats=[0x6d4d35,0x523a2b,0x7d6345].map(c=>material(c))
+const skins=[0x696964,0x64645f,0x747068].map(elephantSkin)
+const livery=material(0x4398cc)
+
+function horse(team,scale=1){
+  const coat=coats[0]
   const root=new T.Group()
   root.scale.setScalar(scale)
-  const body=oval(.34,.36,.82,coat);body.position.set(0,1.12,0);root.add(body)
-  const neck=beam(.19,.66,coat,.25);neck.position.set(0,1.45,.62);neck.rotation.x=.42;root.add(neck)
-  const head=oval(.17,.19,.34,coat);head.position.set(0,1.76,.93);head.rotation.x=.25;root.add(head)
-  const muzzle=oval(.115,.11,.19,dark);muzzle.position.set(0,1.69,1.18);root.add(muzzle)
-  for(const s of [-1,1]){
-    const ear=mesh(new T.ConeGeometry(.055,.16,7),coat);ear.position.set(s*.11,1.98,.84);ear.rotation.z=-s*.12;root.add(ear)
-    const eye=mesh(new T.SphereGeometry(.024,7,5),0x171310);eye.position.set(s*.15,1.8,1.08);root.add(eye)
-  }
-  const mane=box(.09,.52,.17,dark);mane.position.set(0,1.58,.53);mane.rotation.x=.42;root.add(mane)
-  const tail=beam(.035,.62,dark,.06);tail.position.set(0,1.22,-.88);tail.rotation.x=.6;root.add(tail)
-  const saddle=box(.46,.055,.48,team);saddle.position.set(0,1.455,-.04);root.add(saddle)
-  const strap=box(.71,.055,.07,dark);strap.position.set(0,1.17,.36);root.add(strap)
-  const legs=[]
-  for(const [i,[x,z,phase]] of [[-.2,.57,0],[.2,.57,Math.PI],[-.2,-.57,Math.PI],[.2,-.57,0]].entries()){
-    const leg=new T.Group()
-    leg.position.set(x,.86,z)
-    const shaft=beam(.1,.78,coat,.075);shaft.position.y=-.39;leg.add(shaft)
-    const hoof=box(.14,.11,.16,dark);hoof.position.y=-.805;hoof.position.z=.012;leg.add(hoof)
-    root.add(leg)
-    legs.push({group:leg,phase})
-  }
-  root.userData.legs=legs
+  horseBody(root,team,coat,0x2f241e,kit)
+  legs(root,coat,false)
   return root
 }
 
-function wheels(team){
-  const list=[]
-  for(const s of [-1,1]){
-    const wheel=new T.Group()
-    wheel.position.set(s*.57,.39,-.36)
-    const rim=mesh(new T.TorusGeometry(.35,.045,7,20).rotateY(Math.PI/2),0x4d3828)
-    wheel.add(rim)
-    const hub=beam(.07,.12,0x755a3e);hub.rotation.z=Math.PI/2;wheel.add(hub)
-    for(let i=0;i<6;i++){
-      const spoke=box(.035,.68,.035,0x8b6a43)
-      spoke.rotation.x=i*Math.PI/6
-      wheel.add(spoke)
-    }
-    const rimTeam=mesh(new T.TorusGeometry(.352,.015,5,20).rotateY(Math.PI/2),team,0.8)
-    wheel.add(rimTeam)
-    list.push(wheel)
-  }
-  return list
-}
-
-function chariot(team,id){
+function chariot(team){
   const root=new T.Group()
-  const pony=horse(team,id,.78)
+  const pony=horse(team,.78)
   pony.position.set(0,0,1.24)
   root.add(pony)
-  const wood=0x7c5a3b,dark=0x453123
-  const floor=box(.92,.12,1.05,wood);floor.position.set(0,.5,-.35);root.add(floor)
-  const front=box(.92,.42,.08,wood);front.position.set(0,.75,.16);root.add(front)
-  for(const s of [-1,1]){
-    const side=box(.07,.38,.92,wood);side.position.set(s*.43,.73,-.36);root.add(side)
-    const stripe=box(.075,.085,.86,team,.82);stripe.position.set(s*.445,.83,-.36);root.add(stripe)
-    const shaft=beam(.035,1.35,dark);shaft.rotation.x=Math.PI/2-.07;shaft.position.set(s*.24,.55,.9);root.add(shaft)
+  const wheels=chariotBody(root,team,kit)
+  for(const wheel of wheels){
+    wheel.userData.wheel=true
+    if(!wheel.parent)root.add(wheel)
   }
-  const axle=beam(.055,1.2,dark);axle.rotation.z=Math.PI/2;axle.position.set(0,.39,-.36);root.add(axle)
-  const wheelList=wheels(team)
-  for(const wheel of wheelList)root.add(wheel)
-  const pole=beam(.045,1.5,dark);pole.rotation.x=Math.PI/2-.1;pole.position.set(0,1.36,-.82);root.add(pole)
-  const flag=box(.36,.24,.035,team,.82);flag.position.set(0,1.28,-1.27);root.add(flag)
-  root.userData.legs=pony.userData.legs
-  root.userData.wheels=wheelList
-  root.userData.riderSeat={y:.56,z:-.36,seated:false,scale:.94,speed:.0065,amp:.5}
+  root.userData.riderSeat={y:.56,z:-.36,seated:false,scale:.94,stride:1.04}
   return root
 }
-
-function elephant(team,id){
+function elephant(team){
   const root=new T.Group()
-  const skin=[0x797a74,0x6d706b,0x85847b][id%3],dark=0x555852
-  const body=oval(.64,.76,1.15,skin);body.position.set(0,1.62,0);root.add(body)
-  const head=oval(.52,.57,.54,skin);head.position.set(0,1.68,1.25);root.add(head)
+  const skin=skins[0],leather=0x42291e,trim=0xc6a267
+  const body=loft([
+    [-1.12,0,0,-1.62],[-1.08,.22,.33,-1.62],[-.91,.47,.58,-1.64],
+    [-.64,.596,.68,-1.63],[-.31,.622,.74,-1.6],[0,.65,.748,-1.58],
+    [.36,.614,.728,-1.615],[.68,.584,.7,-1.66],[.9,.46,.54,-1.75],
+    [1.13,.37,.45,-1.8],[1.28,0,0,-1.83]
+  ],skin)
+  body.rotation.x=Math.PI/2
+  root.add(body)
+  root.add(loft([
+    [.42,0,0,1.98],[.46,.076,.083,1.96],[.51,.077,.11,1.89],
+    [.58,.08,.105,1.82],[.8,.098,.106,1.8],[1.08,.13,.14,1.84],
+    [1.34,.173,.155,1.79],[1.55,.222,.21,1.69],[1.78,.245,.21,1.62],
+    [1.97,.2,.16,1.59],[2.12,0,0,1.54]
+  ],skin))
+  root.add(loft([[1.18,0,0,1.27],[1.31,.304,.35,1.29],[1.59,.453,.46,1.31],
+    [1.87,.49,.5,1.28],[2.12,.422,.4,1.23],[2.32,.29,.26,1.21],[2.38,0,0,1.21]],skin))
   for(const s of [-1,1]){
-    const ear=oval(.11,.55,.46,0x686b65);ear.position.set(s*.57,1.83,1.11);ear.rotation.z=-s*.12;root.add(ear)
-    const tusk=mesh(new T.ConeGeometry(.07,.55,9),0xe6dfc7,.55);tusk.position.set(s*.24,1.4,1.63);tusk.rotation.x=1.1;root.add(tusk)
-    const eye=mesh(new T.SphereGeometry(.035,7,5),0x171310);eye.position.set(s*.36,1.78,1.62);root.add(eye)
+    root.add(loft([[1.29,0,0,.99,s*.5],[1.38,.053,.17,1,s*.56],
+      [1.62,.083,.32,1.04,s*.6],[1.96,.135,.38,1.07,s*.535],
+      [2.16,.11,.343,1.1,s*.49],[2.2,0,0,1.1,s*.42]],skin))
+    const eye=oval(.037,.029,.035,0x191714)
+    eye.position.set(s*.365,1.81,1.605)
+    const tusk=loft([[0,.067,.067,0],[.22,.056,.055,.05],[.45,.039,.037,.046],[.68,0,0,-.064]],0xe6dfc7)
+    tusk.rotation.x=1.69
+    tusk.position.set(s*.221,1.46,1.58)
+    tusk.rotation.z=-s*.12
+    root.add(eye,tusk)
+    const blanket=box(.044,.69,1.17,0x692d25)
+    blanket.position.set(s*.612,1.843,-.083)
+    blanket.rotation.z=s*.116
+    root.add(blanket)
+    for(const y of [1.523,1.578]){
+      const hem=box(.047,.031,1.17,trim)
+      hem.position.set(s*.653,y,-.083)
+      root.add(hem)
+    }
+    for(const z of [-.56,.36]){
+      root.add(cord([[s*.36,2.31,z],[s*.59,2.18,z],[s*.673,1.64,z],
+        [s*.57,1.223,z],[s*.31,.944,z],[0,.89,z]],.031,leather))
+    }
+    for(const z of [-.54,.195]){
+      const post=beam(.038,.57,leather)
+      post.position.set(s*.38,2.56,z)
+      const cap=oval(.05,.042,.05,trim,.4,.55)
+      cap.position.set(s*.38,2.85,z)
+      cap.userData.fine=true
+      root.add(post,cap)
+    }
+    const panel=box(.049,.305,.7,team)
+    panel.position.set(s*.382,2.502,-.17)
+    root.add(panel)
+    root.add(cord([[s*.38,2.76,-.55],[s*.38,2.73,-.17],[s*.38,2.76,.2]],.036,leather))
   }
-  const trunk=[new T.Vector3(0,1.55,1.63),new T.Vector3(0,1.18,1.86),new T.Vector3(0,.78,1.79),new T.Vector3(0,.47,1.61)]
-  root.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3(trunk),12,.115,8),skin))
-  const tail=beam(.04,.72,dark,.07);tail.position.set(0,1.25,-1.19);tail.rotation.x=-.35;root.add(tail)
-  const legs=[]
-  for(const [i,[x,z,phase]] of [[-.39,.68,0],[.39,.68,Math.PI],[-.39,-.68,Math.PI],[.39,-.68,0]].entries()){
-    const leg=new T.Group()
-    leg.position.set(x,1.22,z)
-    const shaft=beam(.21,1.16,skin,.18);shaft.position.y=-.58;leg.add(shaft)
-    const foot=box(.43,.14,.46,dark);foot.position.y=-1.15;leg.add(foot)
-    root.add(leg)
-    legs.push({group:leg,phase})
+  const floor=box(.86,.111,.89,0x875333)
+  floor.position.set(0,2.32,-.17)
+  root.add(floor)
+  for(const y of [2.458,2.587,2.73]){
+    const rail=box(.75,.076,.059,0x805036)
+    rail.position.set(0,y,-.546)
+    root.add(rail)
   }
-  const howdah=box(.82,.12,.86,0x8b603b);howdah.position.set(0,2.29,-.17);root.add(howdah)
-  for(const s of [-1,1]){
-    const rail=box(.07,.52,.76,0x9f7448);rail.position.set(s*.39,2.56,-.17);root.add(rail)
-    const cloth=box(.075,.2,.72,team,.8);cloth.position.set(s*.405,2.48,-.17);root.add(cloth)
-  }
-  const back=box(.8,.46,.07,0x9f7448);back.position.set(0,2.55,-.57);root.add(back)
-  const banner=box(.56,.14,.03,team,.8);banner.position.set(0,2.55,-.61);root.add(banner)
-  root.userData.legs=legs
-  root.userData.riderSeat={y:2.34,z:-.17,seated:false,scale:.84,speed:.0042,amp:.28}
+  root.add(cord([[0,1.94,-1.034],[0,1.44,-1.148],[.063,1,-1.146],[.118,.69,-1.18]],.029,skin))
+  const tuft=oval(.045,.157,.045,0x372a22)
+  tuft.position.set(.118,.642,-1.18)
+  root.add(tuft)
+  legs(root,skin,true)
+  root.userData.riderSeat={y:2.375,z:-.17,seated:false,scale:.84,stride:1.2}
   return root
 }
-
 const builders={
-  'chariot-archer':(team,id)=>chariot(team,id),
-  'cavalry-archer':(team,id)=>{
-    const root=horse(team,id,1.02)
-    root.userData.riderSeat={y:.47,z:-.04,seated:true,scale:.96,speed:.0065,amp:.46}
+  'chariot-archer':chariot,
+  'cavalry-archer':team=>{
+    const root=horse(team,1.02)
+    root.userData.riderSeat={y:.47,z:-.04,seated:true,scale:.96,stride:1.36}
     return root
   },
-  'elephant-archer':(team,id)=>elephant(team,id),
+  'elephant-archer':elephant,
+}
+
+const templates=new Map()
+function instance(unit,team,id){
+  // Colour changes only replace material references on the clone.
+  if(!templates.has(unit)){
+    const source=builders[unit](livery)
+    batch(source)
+    templates.set(unit,source)
+  }
+  const mount=templates.get(unit).clone(),legs=[],wheels=[],fine=[]
+  mount.traverse(group=>{
+    if(group.material===livery)group.material=material(team)
+    else if(group.material===coats[0])group.material=coats[id%3]
+    else if(group.material===skins[0])group.material=skins[id%3]
+    if(group.userData.joint){
+      const shin=group.children.find(c=>c.isGroup)
+      legs.push({...group.userData.joint,group,shin,foot:shin.children.find(c=>c.isGroup)})
+    }
+    if(group.userData.wheel)wheels.push(group)
+    if(group.userData.fine)fine.push(group)
+  })
+  Object.assign(mount.userData,{legs,wheels,fine})
+  return mount
+}
+
+// Symmetric links reach a planted heel on the support stroke. During swing
+// the knee folds and the toe lifts. The sole remains parallel to the ground.
+function stride(leg,phase,moving,bob,span){
+  const {group,shin,foot,len,heavy,front}=leg
+  const t=phase+leg.phase
+  const lift=moving?kernel.hoof_lift(t):0
+  const z=moving?kernel.hoof_offset(t)*span:0
+  const drop=2*len+bob-lift*(heavy?.102:.142)
+  const bend=front*lift*(heavy?.256:.452)
+  const swing=-Math.atan2(z,drop)
+  group.rotation.x=swing-bend
+  shin.rotation.x=2*bend
+  foot.rotation.x=-swing-bend
+  shin.position.y=foot.position.y=-Math.hypot(z,drop)/(2*Math.cos(bend))
 }
 
 export function mountedFigure(unit,team,id=0,epoch=3){
   if(!mountedUnits.has(unit))return null
   const wrapper=new T.Group()
-  const mount=builders[unit](team,id)
+  const mount=instance(unit,team,id)
   const seat=mount.userData.riderSeat
   const rider=person(true,team,id,'bow',unit,epoch)
   rider.position.set(0,seat.y,seat.z)
@@ -157,18 +236,30 @@ export function mountedFigure(unit,team,id=0,epoch=3){
   wrapper.userData.mount=mount
   wrapper.userData.mountRadius=unit==='elephant-archer'?1.75:1.15
   wrapper.userData.seat=seat
+  const scale=mount.userData.legs[0].group.parent.scale.y
+  let phase=(id*.097)%1,lastX,lastZ,lastTime,travelled=false,roll=0
   wrapper.userData.poseMount=(node,e,ms,moving)=>{
-    const motion=node.userData.mount,seat=node.userData.seat,phase=ms*seat.speed+(Number(e.id)||0)*.61
-    const swing=moving?Math.sin(phase):0
-    for(const {group,phase:offset} of motion.userData.legs)
-      group.rotation.x=moving?Math.sin(phase+offset)*seat.amp:0
-    const bob=moving?.025*Math.sin(phase*2):0
+    const motion=node.userData.mount
+    const {x,z}=node.position
+    if(moving&&lastTime!==undefined){
+      let distance=Math.hypot(x-lastX,z-lastZ)
+      if(distance>0)travelled=true
+      // Studio previews can walk in place without moving the root.
+      if(!travelled)distance=Math.max(0,ms-lastTime)*seat.stride/960
+      phase=(phase+distance/seat.stride)%1
+      roll=(roll+distance/.39)%(2*Math.PI)
+    }
+    if(!moving)travelled=false
+    lastTime=ms
+    lastX=x
+    lastZ=z
+    const bob=moving&&!motion.userData.wheels.length?.018*Math.sin(phase*4*Math.PI):0
+    for(const leg of motion.userData.legs)
+      stride(leg,phase,moving,bob/scale,seat.stride/scale)
     motion.position.y=bob
     const rider=node.userData.rider
     rider.position.y=seat.y+bob
-    if(motion.userData.wheels)
-      for(const wheel of motion.userData.wheels)
-        wheel.rotation.x=moving?ms*.0013:0
+    for(const wheel of motion.userData.wheels)wheel.rotation.x=roll
   }
   wrapper.add(mount,rider)
   return wrapper

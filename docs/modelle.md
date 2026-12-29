@@ -59,11 +59,24 @@ Auch nahe einer möglichen Personalaufnahme oder einer fremden Baustelle kann ei
 
 ## Reitermodelle
 
-[web/mounts.js](../web/mounts.js) ergänzt eigene Reitermodelle für Streitwagen-, berittene und Elefantenbogenschützen. Der Streitwagenbogenschütze steht auf einem hölzernen Wagen mit zwei Speichenrädern, Zugpferd, Deichsel und Teamstreifen; der berittene Bogenschütze sitzt auf einem Pferd mit Satteldecke und angespreizten Beinen; der Elefantenbogenschütze steht in einem umwehrten Howdah mit Teambehang auf einem grauen Elefanten mit Stoßzähnen und Rüssel. Pferde- und Elefantenbeine schwingen im Gang, Räder drehen sich, der Reiter bleibt in seiner Sitz- oder Standpose. `web/models.js` wählt das jeweilige Modell anhand der Einheitenkennung; `web/people.js` und `web/rig.js` reichen Pose, Detailstufe und Freigabe an den Reiter weiter. `web/view.js` nutzt einen größeren Auswahlring für Reittiere.
+Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus einzelnen Planken, Speichenräder und zwei Deichseln am Brustgeschirr. Das [Pferd](../web/horse.js) trägt Zaumzeug, Mähne und Satteldecke. Der [Elefant](../web/mounts.js) trägt eine Decke mit Gurten und eine hölzerne Plattform. Hautfarbe und Relief verwenden dieselbe prozedurale Textur. Fell, Hautfalten, Gelenkübergänge und der Bogenauszug brauchen noch Arbeit für realistische Nahaufnahmen.
 
 ![Drei Reitermodelle im Vergleich](bilder/modelle/reiter.jpg)
 
-Die Studioaufnahme zeigt Streitwagen, Kavallerie und Elefant bei 1400 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/mounts.test.js](../tests/mounts.test.js) prüft Geometrie, endliche Grenzen, Schatten, Teamfarben, Beinanimation und Freigabe; [tests/mounts-live.mjs](../tests/mounts-live.mjs) prüft alle drei Modelle, Auswahlring, Beinanimation und Entfernen in beiden Profilen über die Szene. `node tests/mounts.mjs` erzeugt die Aufnahme unter `build/mounts/archers.jpg`. Die drei Einheiten sind über den regulären Bogenschießplatz-Katalog in `web/army.js` ausbildbar und aufwertbar; die taktische Prüfung im laufenden Netzspiel und Vergleichspartien bleiben offen.
+[Studioaufnahme](../tests/mounts.mjs) in Chromium 151 mit SwiftShader, 1400 × 650. [Rust](../crates/earth-sim/src/gait.rs) berechnet die Fußbahn in Abhängigkeit von der Schrittphase. Die Darstellung verwendet den zurückgelegten Weg, führt Oberbein, Unterschenkel und Fuß und dreht die Wagenräder passend zur Strecke. Die Standphase gleicht die Bewegung auf ebenem Grund aus. Auf unebenem Gelände folgt die Figur als Ganzes dem Boden. Kleine Beschläge, Nägel und andere Details entfallen ab 24 m oder im reduzierten Modus.
+
+[Modelltests](../tests/mounts.test.js) prüfen unabhängige Posen, Teamfarben, geteilte Geometrie und den Bodenkontakt über einen Schritt. [Szenentests](../tests/mounts-live.mjs) prüfen Auswahl, Gang und Entfernen in EE und AoC. [Netztests](treffer.md#berittene-bogenschützen) prüfen die Schüsse. Mit `CLOSEUP=1 node tests/mounted-combat.mjs` entstehen die Brückenansichten.
+
+### Messung mit 60 Reitern
+
+`node tests/mount-budget.mjs` misst 20 Einheiten jedes Typs mit zwei Teamfarben und drei Farbvarianten auf 38 m Detaildistanz. Mit `MOUNT_BASE=a28ac6a` lädt der Test die beiden damaligen Darstellungsmodule aus Git. Chromium 151, Vulkan über ANGLE mit `GPU=1`, RTX 5070 Ti, 1920 × 1080. Jeweils 60 Bildintervalle nach zehn Aufwärmbildern, im isolierten Modelltest ohne Landschaft und Schatten.
+
+| Stand | Zeichenaufrufe je Bild | Dreiecke je Bild | Geometriepuffer der Tiere und Wagen | FPS |
+| --- | ---: | ---: | ---: | ---: |
+| a28ac6a | 1.940 | 300.040 | 4.005.120 Byte | 60 |
+| #228 | 1.360 | 579.880 | 945.888 Byte | 60 |
+
+[Gebündelte Bauteile](../web/mount-shapes.js) teilen Geometrie über Teamfarben und Fellvarianten hinweg. Der Speicherwert zählt eindeutige Attribut- und Indexpuffer im Arbeitsspeicher. Er enthält weder Reiter noch Texturen oder Treiberspeicher. Die Dreieckszahl steigt deutlich. Große Armeen und Mittelklassehardware sind separat zu messen.
 
 ## Epochenvarianten der Befestigungen
 

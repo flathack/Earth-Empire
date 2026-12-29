@@ -65,3 +65,45 @@ test('mounted pose keeps rider finite, animates legs and survives detail/release
     assert.doesNotThrow(()=>releaseRig(model))
   }
 })
+
+test('mounts share geometry but keep gait, detail and wheel travel local',()=>{
+  for(const unit of mountedUnits){
+    const a=mountedFigure(unit,0x4398cc,0),b=mountedFigure(unit,0xc54d32,4)
+    const parts=node=>{
+      const list=[]
+      node.userData.mount.traverse(n=>{if(n.isMesh)list.push(n.geometry)})
+      return list
+    }
+    const original=parts(a),copy=parts(b)
+    assert.equal(original.length,copy.length)
+    assert.ok(original.every((g,i)=>g===copy[i]))
+    const colours=new Set()
+    b.userData.mount.traverse(n=>{if(n.isMesh)colours.add(n.material.color.getHex())})
+    assert.ok(colours.has(0xc54d32)&&!colours.has(0x4398cc))
+    detail(b,48)
+    detail(a,7)
+    const m=a.userData.mount.userData
+    assert.ok(m.fine.length&&m.fine.every(n=>n.visible))
+    assert.ok(b.userData.mount.userData.fine.every(n=>!n.visible))
+    const span=a.userData.seat.stride
+    let anchor
+    for(let i=0;i<=100;i++){
+      a.position.z=i*span/100
+      pose(a,{id:0},i*16,true)
+      a.updateMatrixWorld(true)
+      for(const leg of m.legs){
+        const sole=leg.foot.localToWorld(new T.Vector3(0,-leg.ankle,0))
+        assert.ok(sole.y>=-1e-8&&sole.y<.15,unit+' '+sole.y)
+        if(leg.phase===0&&i<=50){
+          anchor??=sole.z
+          assert.ok(Math.abs(sole.y)<1e-8&&Math.abs(sole.z-anchor)<1e-8,unit)
+        }
+      }
+    }
+    pose(a,{id:0},2000,false)
+    for(const wheel of m.wheels)assert.ok(Math.abs(wheel.rotation.x-span/.39)<1e-8)
+    for(const leg of b.userData.mount.userData.legs)assert.ok(leg.group.rotation.x===0)
+    releaseRig(a)
+    releaseRig(b)
+  }
+})

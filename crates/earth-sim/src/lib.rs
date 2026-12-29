@@ -14,6 +14,7 @@ pub mod diplomacy;
 pub mod faith;
 pub mod fishing;
 pub mod forts;
+pub mod gait;
 pub mod harvest;
 pub mod haul;
 pub mod hunting;
