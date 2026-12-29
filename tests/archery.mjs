@@ -32,6 +32,7 @@ try{
     const button=page.locator('button[data-unit="'+unit+'"]')
     await button.waitFor({state:'attached',timeout:3000})
     assert.ok((await button.evaluate(el=>el.style.getPropertyValue('--art'))).includes('/portraits.webp'),unit)
+    assert.match(await button.getAttribute('title'),/Reichweite 4 m/,unit)
     assert.match(await button.getAttribute('title'),new RegExp('♥ '+hp+' '),unit)
   }
   await page.getByRole('button',{name:/^Bogenschütze ·/}).click()

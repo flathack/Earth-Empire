@@ -742,7 +742,7 @@ function engage(game,e,zones,nav,grid){
     if(e.order.automatic){
       const locked=e.behaviour==='aggressive'&&other.id===e.order.target
       if(!locked&&d>=best)continue
-      const action=contactAction(game,e,other,d,home,range+radius(other))
+      const action=contactAction(game,e,other,d,home,kernel.weapon_reach(range,radius(other)))
       if(!action||!hit(game,e,other))continue
       target=other
       best=d
@@ -750,7 +750,7 @@ function engage(game,e,zones,nav,grid){
       if(locked)break
       continue
     }
-    const rank=kernel.march_rank(!!e.order.guard,d,home,range+radius(other))
+    const rank=kernel.march_rank(!!e.order.guard,d,home,kernel.weapon_reach(range,radius(other)))
     if(rank>=best||!seesContact(e,other,0,game.settings,game.forts)||!hit(game,e,other))continue
     target=other
     best=d
@@ -758,9 +758,10 @@ function engage(game,e,zones,nav,grid){
   if((e.order.guard||e.order.automatic)&&target?.id!==e.order.target)delete e.order.path
   if(!target){delete e.order.target;return false}
   e.order.target=target.id
-  if(e.order.automatic?intercept:e.order.guard&&best>(range+radius(target)+1e-8)**2){
+  const reach=kernel.weapon_reach(range,radius(target))
+  if(e.order.automatic?intercept:e.order.guard&&best>(reach+1e-8)**2){
     const {x,z,order}=e
-    approach(nav,e,target,range+radius(target))
+    approach(nav,e,target,reach)
     // An unreachable contact must not cancel the guard post.
     if(!e.order){delete order.target;e.order=order;return false}
     reserve(grid,e,x,z,(from,to)=>onMap(to,game.settings)&&clear(nav,from,to))
@@ -890,7 +891,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
   if(a.type==='attack'&&target.type!=='deer'&&!hostile(game,e.owner,target.owner)){e.order=null;return}
   const weapon=a.type==='attack'&&e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
-  const reach=weapon?radius(target)+effectiveRange(game,e,weapon):
+  const reach=weapon?kernel.weapon_reach(effectiveRange(game,e,weapon),radius(target)):
     target.type==='farm'?.5:radius(target)+.7
   const {x,z}=e
   if (!approach(nav,e,target,reach)){

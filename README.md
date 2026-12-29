@@ -6,7 +6,7 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Ep
 
 Ein fertiger gerader Mauerabschnitt lässt sich [kostenlos in ein Tor umwandeln](docs/bauen.md#mauer-in-ein-tor-umwandeln). Die Platzierung bleibt rasterfrei. [Turmbau und Befestigungen](docs/bauen.md#befestigungen-modernisieren) lassen sich am Stadtzentrum und an der Hauptstadt erforschen. Rust prüft Baufortschritt und Trefferpunkte beim Umbau und beim Laden mit denselben Regeln.
 
-Am [Bogenschießplatz](docs/infanterie.md#bogenschießplatz) lassen sich alle zehn regulären Typen ausbilden, darunter Bogenschützen auf Streitwagen, Pferden und Elefanten.
+Am [Bogenschießplatz](docs/infanterie.md#bogenschießplatz) lassen sich alle zehn regulären Typen ausbilden, darunter Bogenschützen auf Streitwagen, Pferden und Elefanten. Die [Reichweite](docs/treffer.md#berittene-bogenschützen) im HUD gilt bis zum Rand des Ziels.
 
 In [Inselduellen](docs/ki.md#sammelpunkte-und-gemeinsame-abfahrt) plant die KI [Minenlager](docs/ki.md#minenlager-auf-kleinen-inseln) und [Kasernen am Hafen](docs/ki.md#holz-für-den-epochenwechsel), koordiniert zwei Transportboote und sammelt nach dem Verlust ihrer Stadt verstreute Soldaten. Fähren ohne Sammelpunkt suchen [erreichbare Küsten](docs/ki.md#ausstiege-und-erreichbare-ziele) für sichtbare Gegner.
 

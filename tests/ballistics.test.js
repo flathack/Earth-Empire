@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {Scene,Object3D} from 'three'
+import {mountedFigure,mountedUnits} from '../web/mounts.js'
+import {pose,detail} from '../web/people.js'
+import {releaseRig} from '../web/rig.js'
+import {Scene,Object3D,Vector3} from 'three'
 import {siege} from './helpers/siege.js'
 import {command,step} from '../src/sim.js'
 import {equip} from '../src/army.js'
@@ -148,4 +151,47 @@ test('simultaneous launches cannot damage allied troops or unstarted foundations
   assert.equal(ally.hp,ally.maxHp)
   assert.equal(plan.hp,90)
   assert.equal(game.projectiles,undefined)
+})
+
+test('mounted arrows leave the posed bow and follow the arc toward the opposing rider',()=>{
+  for(const unit of mountedUnits){
+    const scene=new Scene(),show=fireEffects(scene,()=>0)
+    const source=mountedFigure(unit,0x4398cc,1),target=mountedFigure('elephant-archer',0xff0000,2)
+    const nodes=new Map([[1,source],[2,target]])
+    source.position.set(1,.7,2)
+    source.rotation.y=1.1
+    target.position.set(11,.2,4)
+    target.rotation.y=-1
+    detail(source,10)
+    pose(source,{id:1,order:{type:'attack'}},250,false)
+    pose(target,{id:2},210,true)
+    source.userData.shot=Object.freeze({time:10,target:2})
+    const bow=source.userData.rider.children[2].children[1].children[0].children[0]
+    const origin=bow.getWorldPosition(new Vector3())
+    const aim=target.userData.rider.localToWorld(new Vector3(0,1.24,0))
+    const delta=aim.clone().sub(origin),length=delta.length()
+    const transforms=()=>{
+      const values=[]
+      for(const root of nodes.values())root.traverse(part=>values.push(...part.position,...part.quaternion,...part.scale,part.visible))
+      return values
+    }
+    for(const f of [0,.25,.75,.999]){
+      const before=transforms()
+      show(nodes,10+135*f,0)
+      assert.deepEqual(transforms(),before)
+      const trace=scene.children[0]
+      assert.equal(trace.material.color.getHex(),0x795b43)
+      const expected=origin.clone().lerp(aim,f)
+      expected.y+=length*f*(1-f)
+      assert.ok(trace.position.distanceTo(expected)<1e-8)
+      const tangent=delta.clone()
+      tangent.y+=length*(1-2*f)
+      assert.ok(new Vector3(0,1,0).applyQuaternion(trace.quaternion).distanceTo(tangent.normalize())<1e-8)
+      source.position.x+=.2
+    }
+    show(nodes,145,0)
+    assert.equal(scene.children[0].visible,false)
+    releaseRig(source)
+    releaseRig(target)
+  }
 })

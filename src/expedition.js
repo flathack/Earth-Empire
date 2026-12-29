@@ -89,7 +89,7 @@ function shoreFire(result,view,army,boats){
     let target,nearest=Infinity
     for(const boat of boats){
       const d=distance(unit,boat)
-      if(!kernel.expedition_shot(d,range+footprint(boat),nearest))continue
+      if(!kernel.expedition_shot(d,kernel.weapon_reach(range,footprint(boat)),nearest))continue
       nearest=d
       target=boat
     }

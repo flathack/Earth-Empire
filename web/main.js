@@ -363,7 +363,7 @@ const attrLabels=lang==='de'?
   ['Angriff','Lebenspunkte','Tempo','Reichweite','Schlagschutz','Pfeilschutz','Stichschutz']:
   ['Attack','Hit points','Speed','Range','Shock armour','Arrow armour','Pierce armour']
 function stats(u,n){
-  return t('Angriff')+' '+value(u,n,0,u.attack)+' · '+t('Reichweite')+' '+Number(value(u,n,3,u.range).toFixed(3))
+  return t('Angriff')+' '+value(u,n,0,u.attack)+' · '+t('Reichweite')+' '+Number(kernel.weapon_range(value(u,n,3,u.range)).toFixed(3))+' m'
 }
 function repairSummary(site,workers){
   if(site?.owner!==player||!site.queue||site.remembered||observer()||replay.active())return ''

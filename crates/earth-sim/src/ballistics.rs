@@ -6,7 +6,16 @@ fn explosive(object: u32) -> bool {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn weapon_range(range: f64) -> f64 {
-    range.max(0.7)
+    weapon_reach(range, 0.0)
+}
+
+/// Weapons measure to the edge of the target, not its centre.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn weapon_reach(range: f64, target_radius: f64) -> f64 {
+    if !range.is_finite() || !target_radius.is_finite() || target_radius < 0.0 {
+        return 0.0;
+    }
+    range.max(0.7) + target_radius
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -56,6 +65,17 @@ pub extern "C" fn after_blast(hp: u32, points: u32, divisor: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reach_includes_the_target_once() {
+        for range in [4.0, 5.0] {
+            assert_eq!(weapon_reach(range, 0.35), range + 0.35);
+            assert_eq!(weapon_reach(range, 1.65), range + 1.65);
+        }
+        assert_eq!(weapon_reach(0.0, 1.0), 1.7);
+        assert_eq!(weapon_reach(f64::INFINITY, 0.35), 0.0);
+        assert_eq!(weapon_reach(4.0, -0.5), 0.0);
+    }
 
     #[test]
     fn launch_and_reload_are_independent() {
