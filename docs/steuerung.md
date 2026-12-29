@@ -114,6 +114,10 @@ Wähle einen [Soldaten oder eine reine Soldatengruppe](bilder/steuerung/haltung.
 
 **Wache halten** gilt nach einem Ortswechsel weiter. **Alt + G** gibt den bisherigen einzelnen Wachbefehl am aktuellen Ort. Das Tastatursymbol oben links erlaubt eine andere Belegung für B. Ist B in einem alten Profil bereits vergeben, bleibt die alte Taste erhalten und die Haltung bekommt eine freie Taste.
 
+## Propheten
+
+Wähle einen einzelnen eigenen Propheten. **Sturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren. **Esc** beendet die Zielwahl.
+
 ## Epochenwechsel
 
 Wähle ein Stadtzentrum oder eine Hauptstadt. Beim Namen der nächsten Epoche steht die Zahl deiner fertigen Kasernen im Verhältnis zum Bedarf. Für den ersten Aufstieg zählen zwei, für den zweiten vier. Die Startkaserne zählt mit. Zeige auf den Befehl, um Kosten, Dauer und den aktuellen Sperrgrund zu sehen. Wenn nur noch Rohstoffe fehlen, zeigt die Hilfe den Fehlbetrag je Rohstoff. Auf Touchgeräten steht der Sperrgrund im Befehlsfeld.

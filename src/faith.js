@@ -1,8 +1,8 @@
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
-import {faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
+import {invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {buildingHealth,scaledHealth} from '../web/building-stats.js'
-import {worldSize} from '../web/terrain-rules.js'
+export {validCentre} from '../web/faith.js'
 import {population,populationCost} from '../web/population.js'
 import {protectedByUniversity} from '../web/research.js'
 import {catalogue} from '../web/army.js'
@@ -36,10 +36,6 @@ function eligible(game,caster,target,hostile){
       population(game,caster.owner).free,populationCost(target.unit))&&!protectedByUniversity(game,target)
 }
 
-export function validCentre(game,{x,z}){
-  const limit=worldSize(game.settings)/2
-  return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=limit&&Math.abs(z)<=limit
-}
 export function cast(game,units,cmd,target,hostile){
   const [e]=units,p=game.players[e.owner]
   const prophet=cmd.type==='invoke'
@@ -48,7 +44,7 @@ export function cast(game,units,cmd,target,hostile){
   const left=kernel.faith_delay(prophet)
   if(prophet){
     const {x,z,kind}=cmd
-    if(!disasters.includes(kind)||!validCentre(game,cmd)||!near(e,cmd,faithRange(p,e.type)))return 'target'
+    if(!disasters.includes(kind)||!invocationTarget(game,e,cmd))return 'target'
     const power=kernel.faith_spend(e.power,kind==='quake')
     if(power<0)return 'power'
     e.power=power

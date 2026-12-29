@@ -29,7 +29,7 @@ import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
+import {invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {modified,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
@@ -285,7 +285,7 @@ function landAt(point){
 }
 function stopSelection(){
   cancelLanding()
-  if(building==='patrol'||disasters.includes(building)){building=false;notice('')}
+  if(building==='patrol'||disasters.includes(building)){building=false;scene.preview(null);notice('')}
   const units=party()
   for(const boats of [false,true]){
     const group=units.filter(e=>(e.type==='boat')===boats)
@@ -425,13 +425,24 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     if(e.type==='soldier'||e.type==='villager')$('info').textContent+=' · '+t('Moral')+' '+moraleFor(zones,e)
   }
 }
+const invocationButtons=new Map()
+function refreshInvocations(player,unit){
+  for(const [kind,button] of invocationButtons){
+    const {wait,reason,title}=invocationStatus(player,unit,kind,game.tick,lang)
+    if(button.title===title)continue
+    button.title=title
+    button.setAttribute('aria-description',title)
+    button.firstElementChild.dataset.reason=reason
+    button.disabled=wait>0
+  }
+}
 function refresh(){
   const p=game.players[player]
   const selectedIds=new Set(ids)
   const units=game.entities.filter(e=>selectedIds.has(e.id))
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
   if(building&&(!units.length||units.some(e=>e.owner!==player||(disasters.includes(building)?
-    e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
+    units.length!==1||e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
     building=false;scene.preview(null);notice('')
   }
   ids=units.map(e=>e.id)
@@ -496,11 +507,13 @@ function refresh(){
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
-  const signature=[loaded,canLand,e?.owner,specialist(e?.type)&&!!e.cooldown,e?.power,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
+    refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
     return
   }
+  invocationButtons.clear()
   researchDeck.clear()
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -622,11 +635,11 @@ function refresh(){
     for(const kind of disasters){
       const f=patterns[kind]
       const spell=action(kind,names[kind]+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
-        building=kind;scene.preview(null);notice('Ziel anklicken · Esc zum Abbrechen',0)
+        building=kind;scene.preview(kind,player);notice('Ziel anklicken · Esc zum Abbrechen',0)
       })
-      spell.title=f.radius+' m · '+f.pulses+' × '+f.damage+(lang==='de'?' Schaden':' damage')
-      spell.disabled=!!e.cooldown||e.power<f.cost
+      invocationButtons.set(kind,spell)
     }
+    refreshInvocations(p,e)
   }
   if(e.type==='dock'){
     const civil=civilianTraining(p,'boat')
@@ -991,6 +1004,12 @@ canvas.onpointerup=e=>{
     const kind=building;building=false;scene.preview(null);notice('')
     if(disasters.includes(kind)){
       if(e.button===0){
+        if(!invocationTarget(game,party()[0],hit)){
+          building=kind
+          scene.preview(kind,player)
+          notice(lang==='de'?'Außer Reichweite · Neues Ziel wählen · Esc':'Out of range · Choose another target · Esc',0)
+          return
+        }
         send('invoke',{kind,x:hit.x,z:hit.z})
         scene.confirm(hit,'attack')
       }

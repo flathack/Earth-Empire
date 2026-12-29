@@ -1,5 +1,5 @@
 import {occlusion} from "./occlusion.js"
-import {patterns,specialist,templeRadius,faithRange} from './faith.js'
+import {invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
@@ -385,7 +385,25 @@ export async function view(canvas,map,onRecovered,measure){
     }
     return point
   }
+  // Only the caster and terrain determine the preview. Hidden units and
+  // temple wards must never change its colour.
+  const targetRing=new T.Mesh(new T.RingGeometry(.96,1,96).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({transparent:true,opacity:.85,depthTest:false,depthWrite:false,side:T.DoubleSide}))
+  targetRing.renderOrder=10
+  targetRing.visible=false
+  scene.add(targetRing)
   function drawPreview(){
+    targetRing.visible=false
+    if(overMap&&Object.hasOwn(patterns,kind)){
+      ray.setFromCamera(cursor,camera)
+      if(!terrainHit(sitePoint))return
+      const caster=game.entities.find(e=>e.id===selected[0]&&e.owner===owner)
+      targetRing.visible=true
+      targetRing.position.copy(sitePoint)
+      targetRing.scale.setScalar(patterns[kind].radius)
+      targetRing.material.color.setHex(invocationTarget(game,caster,sitePoint)?0x80e4c4:0xff744e)
+      return
+    }
     if(!ghost)return
     for(const section of sections)section.visible=false
     ray.setFromCamera(cursor,camera)

@@ -9,6 +9,16 @@ Ab der Vorzeit können Bürger in beiden Profilen einen Tempel frei bauen. Das a
 
 ![Prophet nach dem ersten Impuls mit Reichweite, Energievorrat und Erholung](bilder/sturm.jpg)
 
+## Ziele und Wartezeit
+
+Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Sturm** oder **Erdbeben**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt ausschließlich Entfernung und Kartengrenze. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
+
+Die Befehlshilfe nennt fehlende Energie und die Zeit bis zur nächsten möglichen Aktivierung in Spielsekunden. Erholung und Regeneration laufen gleichzeitig. Der Rust-Kern berücksichtigt den nächsten vollen Sekundenwechsel der Partie sowie die aktuelle Forschungsstufe. Bei einer neuen Forschung oder einem anderen Auftrag aktualisiert sich die Prognose. Der Server prüft beim Auslösen Reichweite, Erholung und Energie erneut.
+
+![Erdbeben vor der Auslösung mit Reichweite und Wirkungsradius](bilder/steuerung/erdbeben.jpg)
+
+![Restzeit bis zum nächsten Sturm und fehlende Energie nach dem Erdbeben](bilder/steuerung/energie.jpg)
+
 ## Stand der Spielregeln
 
 Die lokalen Tabellen beider Profile bestätigen die Bauwerte und die Ausbildung im Tempel. Ein Simulationstakt entspricht bei diesen Aufträgen 500 Rohzeiteinheiten. Die [Rust-Preise](../crates/earth-sim/src/faith.rs) der 28 gemeinsamen Forschungsstufen verwenden Nahrung und Gold. Jede Stufe benötigt 30 Takte. Für die Steigerungen von TP, Tempo und Reichweite der Einheiten sowie das [kontrollierte Gefecht](faehigkeiten.md) fehlen Vergleichspartien.
@@ -40,7 +50,8 @@ Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Ei
 
 - `npm run build:kernel` und `node --test tests/faith.test.js` prüfen alle 58 Käufe über beide Profile jeweils mit Laden kurz vor Abschluss und Replay. Weitere Fälle decken beide unabhängigen Freigaben, laufende Aufträge, Unterbrechungen, Schutz und Spätstarts ab.
 - `cargo build --locked -p earth-server --bin earth-web` und `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/ward-restart.mjs` prüfen das Speichern und Wiederaufnehmen einer laufenden Forschung samt Replay nach einem Prozessneustart.
-- Nach `docker compose up --wait --build -d` prüft `GPU=1 node tests/temple.mjs` die Bedienung auf Deutsch und Englisch. Der erste Prophet stieg von 150 auf 165 TP. Nach Neuladen und vier Sturmimpulsen verblieben 68 Energie. Auf Linux mit Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151 und Vulkan erreichten beide Startdörfer bei 1280 × 800 über je 90 Bildintervalle 60 Bilder/s.
+- Nach `docker compose up --wait --build -d` prüft `GPU=1 node tests/temple.mjs` die Bedienung auf Deutsch und Englisch. Am 29.12.2026 bestätigten beide Profile die Ausbildung, den Anstieg von 150 auf 165 TP, die erneute Verbindung, das Abweisen eines zu weit entfernten Ziels, Esc, Sturm und das anschließende Erdbeben. Auf Linux mit Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151 und Vulkan zeigte der Spielzähler bei 1280 × 800 während des Erdbebens 27 FPS in EE und 54 FPS in AoC. Das sind Momentaufnahmen. Die zusätzlich protokollierten Browser-Bildcallbacks messen die Taktung des Browsers.
+- Der Rust-Test `invocation_wait_matches_tick_by_tick_regeneration` vergleicht 12.120 Kombinationen aus Energie, Regeneration, Zeitpunkt, Erholungsdauer und Fähigkeit mit der schrittweisen Simulation. In beiden Profilen prüft `tests/faith.test.js` zusätzlich den tatsächlichen Serverbefehl in jedem Takt bis zur Freigabe.
 - `GPU=1 node tests/conversion.mjs` führt pro Profil zwei getrennte Browserplätze über den Docker-Server zusammen. Ein Späher hält die Sicht nach der Bekehrung. Beide Clients meldeten den Besitzerwechsel in EE in Takt 336 und in AoC in Takt 337. Der Soldat behielt seine 85 TP. Die Prüfung vergleicht den Wechsel auf beiden Clients mit dem erwarteten Abschlusstakt und kontrolliert Kennung, Besitzer, Lebenspunkte und private Befehle.
 - `node tools/check-progression.mjs --local` und `node tools/check-research.mjs` prüfen mit privaten Exporten 28 gemeinsame Stufen, 18 direkte Freischaltungen, vier Schutzradien, Preise, Zeiten, Bau und Ausbildung. Die Freigaben zur Bekehrung von Priestern und Gebäuden sind voneinander unabhängig.
 

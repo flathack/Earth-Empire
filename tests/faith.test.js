@@ -4,7 +4,7 @@ import {command,step,createGame} from '../src/sim.js'
 import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
 import {updateVision,playerView,canTarget} from '../src/visibility.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
-import {templeResearch,specialists,faithRange,faithHealth,templeRadius} from '../web/faith.js'
+import {invocationStatus,invocationTarget,templeResearch,specialists,faithRange,faithHealth,templeRadius} from '../web/faith.js'
 import {population} from '../web/population.js'
 import {templeModel} from '../web/temple.js'
 import {footprint} from '../web/construction.js'
@@ -400,3 +400,29 @@ for(const [role,id,oldHp,newHp] of [
     }
   })
 }
+
+for(const profile of ['EE','AoC'])test(profile+' invocation preview matches server range, recovery and energy on every tick',()=>{
+  const {game,p}=setup(profile,1)
+  const unit=train(game,'prophet')
+  run(game,7)
+  const target={x:unit.x+16,z:unit.z,kind:'quake'}
+  for(const x of [target.x+.01,51,NaN]){
+    const invalid={...target,x}
+    assert.equal(invocationTarget(game,unit,invalid),false)
+    assert.equal(order(game,unit,'invoke',invalid),'target')
+  }
+  assert.equal(unit.power,100)
+  assert.ok(invocationTarget(game,unit,target))
+  assert.equal(order(game,unit,'invoke',target),null)
+  const status=()=>invocationStatus(p,unit,'storm',game.tick,'en')
+  assert.equal(status().wait,43)
+  assert.match(status().title,/Missing energy 10 · Ready in 5 s · Range 16 m/)
+  target.kind='storm'
+  for(let i=43;i>0;i--){
+    assert.equal(status().wait,i)
+    assert.equal(order(game,unit,'invoke',target),i>3?'recovering':'power')
+    step(game)
+  }
+  assert.equal(status().reason,'')
+  assert.equal(order(game,unit,'invoke',target),null)
+})

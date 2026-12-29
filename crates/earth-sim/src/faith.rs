@@ -166,6 +166,22 @@ pub extern "C" fn faith_progress(left: u32, eligible: bool) -> i32 {
     }
 }
 
+/// Earliest usable simulation tick relative to the current snapshot.
+/// Recovery and energy regeneration run concurrently. Regeneration is
+/// synchronized to the match clock, even after an interrupted invocation.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn invocation_wait(
+    power: u32,
+    rank: u32,
+    cooldown: u32,
+    tick: u32,
+    quake: bool,
+) -> u32 {
+    let missing = disaster_stat(quake, 0).saturating_sub(power);
+    let pulses = missing.div_ceil(faith_regenerate(0, rank));
+    cooldown.max((pulses * 10).saturating_sub(tick % 10))
+}
+
 /// The reservation is made once on issue. Interruptions do not refund energy.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_spend(power: u32, quake: bool) -> i32 {
@@ -185,6 +201,32 @@ pub extern "C" fn disaster_hit(hp: f64, quake: bool, dx: f64, dz: f64, protected
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn invocation_wait_matches_tick_by_tick_regeneration() {
+        for quake in [false, true] {
+            for rank in [0, 4] {
+                for tick in 0..10 {
+                    for power in 0..=100 {
+                        for cooldown in [0, 1, 40] {
+                            let mut charge = power;
+                            let mut elapsed = 0;
+                            while elapsed < cooldown || faith_spend(charge, quake) < 0 {
+                                elapsed += 1;
+                                if (tick + elapsed) % 10 == 0 {
+                                    charge = faith_regenerate(charge, rank);
+                                }
+                            }
+                            assert_eq!(
+                                invocation_wait(power, rank, cooldown, tick, quake),
+                                elapsed
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn expansion_excludes_older_rules_and_caps_energy() {
         assert!(!faith_enabled(1, true, 15));

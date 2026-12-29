@@ -1,3 +1,4 @@
+import {worldSize} from './terrain-rules.js'
 import {kernel} from './kernel.js'
 
 const lines=[
@@ -58,4 +59,28 @@ export function faithLabel(t,lang){
   if(t.prophetHp||t.priestHp)return name+kernel.faith_hp(prophet,t.prophetHp||t.priestHp)+(lang==='de'?' TP':' HP')
   if(t.prophetSpeed||t.priestSpeed)return name+(10*kernel.faith_speed(prophet,t.prophetSpeed||t.priestSpeed)).toFixed(1)+' m/s'
   return name+kernel.faith_range(prophet,t.prophetRange||t.conversionRange)+' m'
+}
+
+export function invocationTarget(game,unit,point){
+  return unit?.type==='prophet'&&validCentre(game,point)&&
+    near(unit,point,faithRange(game.players[unit.owner],unit.type))
+}
+
+export function invocationStatus(player,unit,kind,tick,lang){
+  const f=patterns[kind]
+  const wait=kernel.invocation_wait(unit.power,faithRank(player,'prophetHp'),unit.cooldown,tick,kind==='quake')
+  const missing=Math.max(0,f.cost-unit.power)
+  const de=lang==='de'
+  const reason=[
+    missing?(de?'Fehlende Energie ':'Missing energy ')+missing:'',
+    wait?(de?'Bereit in ':'Ready in ')+Math.ceil(wait/10)+' s':''
+  ].filter(Boolean).join(' · ')
+  const title=[reason,(de?'Reichweite ':'Range ')+faithRange(player,'prophet')+' m',
+    'Radius '+f.radius+' m',f.pulses+' × '+f.damage+(de?' Schaden':' damage')].filter(Boolean).join(' · ')
+  return {wait,reason,title}
+}
+
+export function validCentre(game,{x,z}){
+  const limit=worldSize(game.settings)/2
+  return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=limit&&Math.abs(z)<=limit
 }
