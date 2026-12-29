@@ -22,6 +22,12 @@ try{
   await b.reload()
   await b.getByText('Spieler 2 · 2/2 online').waitFor()
   await a.getByRole('button',{name:/Handaxt/}).waitFor({state:'detached'})
+  await b.close()
+  await a.locator('#room').click()
+  await a.locator('#solo').click()
+  await a.getByText('Einzelspieler · gegen Computer').waitFor()
+  await a.getByRole('button',{name:/Bürger/}).click()
+  await a.locator('#stock').getByText('1150').waitFor()
   assert.deepEqual(errors,[])
   console.log('Two browser contexts joined, researched and reconnected')
 }finally{await browser.close()}

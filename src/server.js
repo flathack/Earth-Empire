@@ -1,3 +1,4 @@
+import { botCommands } from './bot.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -53,7 +54,7 @@ export async function createMatchServer({
   const rooms = new Map()
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 })
 
-  function load(name, count) {
+  function load(name, count, solo) {
     if (rooms.has(name)) return rooms.get(name)
     if (rooms.size >= 32) throw Error()
     const file = join(saveDir, name + '.json')
@@ -64,7 +65,8 @@ export async function createMatchServer({
           data.seats.length !== data.game.players.length) throw Error()
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
-      data = { version: 1, seats: Array(count).fill(null), game: createGame(count) }
+      data = { version: 1, seats: Array(count).fill(null), game: createGame(count), solo }
+      if (solo) data.seats[1] = 'computer'
     }
     data.fog = updateVision(data.game, data.fog)
     const room = { name, file, data, clients: new Map() }
@@ -116,12 +118,16 @@ export async function createMatchServer({
       try { msg = JSON.parse(raw.toString()) } catch { return reject('Ungültiges JSON') }
       if (binary || !msg || typeof msg !== 'object') return reject('Ungültige Nachricht')
       if (!room) {
-        const { room: name, token, count = 2 } = msg
-        if (msg.type !== 'join' || typeof name !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(name) ||
+        const { room: name, token, count = 2, solo = false } = msg
+        if (typeof solo !== 'boolean' || (solo && count !== 2) || msg.type !== 'join' || typeof name !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(name) ||
             !Number.isInteger(count) || count < 2 || count > 8 || (token != null && typeof token !== 'string'))
           return reject('Ungültige Raumdaten')
         let match
-        try { match = load(name, count) } catch { return reject('Raum nicht verfügbar') }
+        try { match = load(name, count, solo) } catch { return reject('Raum nicht verfügbar') }
+        if (Boolean(match.data.solo) !== solo) {
+          if (!match.clients.size) rooms.delete(name)
+          return reject('Dieser Raum verwendet einen anderen Spielmodus')
+        }
         const { seats } = match.data
         player = seats.indexOf(token ? digest(token) : null)
         if (player === -1) {
@@ -177,6 +183,12 @@ export async function createMatchServer({
     for (const room of rooms.values()) {
       if (room.clients.size) {
         if (room.data.game.winner == null) {
+          const {game, fog, solo} = room.data
+          if (solo && game.tick % 10 === 0) {
+            for (const cmd of botCommands(playerView(game, 1, fog[1]), 1)) {
+              if (canTarget(game, fog[1], cmd)) command(game, 1, cmd)
+            }
+          }
           step(room.data.game)
           room.data.fog = updateVision(room.data.game, room.data.fog)
         }

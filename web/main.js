@@ -2,11 +2,18 @@ import {view} from './view.js'
 const $=id=>document.getElementById(id)
 const canvas=$('world'),lobby=$('lobby')
 const params=new URLSearchParams(location.search)
-const room=params.get('room')||'Flusswacht',count=Number(params.get('count')||2)
+const solo=params.has('solo')
+const room=params.get('room')||(solo?'Allein':'Flusswacht'),count=solo?2:Number(params.get('count')||2)
 $('room').textContent=room+' ▾'
 lobby.querySelector('[name=room]').value=room
 lobby.querySelector('[name=count]').value=count
 $('room').onclick=()=>lobby.showModal()
+$('solo').onclick=()=>{
+  const url=new URL(location.href)
+  url.searchParams.set('room','Solo-'+Date.now().toString(36))
+  url.searchParams.set('solo','1')
+  location.assign(url)
+}
 $('cancel').onclick=()=>lobby.close()
 let timer
 function notice(msg,delay=3000){
@@ -55,7 +62,7 @@ function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
   const key='earth:'+room
   let joined=false
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,count,token:localStorage.getItem(key)}))
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,count,solo,token:localStorage.getItem(key)}))
   ws.onmessage=event=>{
     const m=JSON.parse(event.data)
     if(m.type==='error')return notice(errors[m.message]||m.message,joined?3000:0)
@@ -69,7 +76,7 @@ function connect(){
       if(base){ids=[base.id];scene.center.set(base.x+2,0,base.z*.78)}
       focused=true
     }
-    $('status').textContent='Spieler '+(player+1)+' · '+m.online.length+'/'+game.players.length+' online'
+    $('status').textContent=solo?'Einzelspieler · gegen Computer':'Spieler '+(player+1)+' · '+m.online.length+'/'+game.players.length+' online'
     refresh()
     if(game.winner!=null)notice(game.winner===player?'Sieg':'Niederlage',0)
   }

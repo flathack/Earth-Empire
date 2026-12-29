@@ -177,3 +177,22 @@ test('remembered sights survive token reconnect and a server restart', async t =
   assert.equal(game.entities[1].hp, 100)
   assert.equal(game.entities[1].remembered, true)
 })
+
+test('single-player reserves the computer seat and retains it across restart', async t => {
+  const {start,saveDir}=await setup(t,await import('../src/sim.js'))
+  const first=await start()
+  const a=await first.connect()
+  const request={type:'join',room:'solo',solo:true}
+  a.send(request)
+  const {token}=await a.receive('welcome')
+  const b=await first.connect()
+  b.send(request)
+  assert.equal((await b.receive('error')).message,'Raum voll')
+  await a.receive('state',s=>s.game.tick>=2)
+  await first.stop()
+  const data=JSON.parse(await readFile(join(saveDir,'solo.json'),'utf8'))
+  assert.ok(data.game.entities.some(e=>e.owner===1 && (e.order||e.queue?.length)))
+  const second=await start(), c=await second.connect()
+  c.send({...request,token})
+  assert.equal((await c.receive('welcome')).player,0)
+})
