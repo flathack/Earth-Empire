@@ -88,6 +88,28 @@ try{
       if(wrecks().length!==2)throw Error('duplicate wreck')
       client.reset()
       if(wrecks().length!==0)throw Error('wreck survived reset')
+      const sync=s=>client.sync(s,[],moraleZones(s.entities,s.settings.moraleMode))
+      const [before,after]=frames.slice(2,4)
+      const fast={...before,settings:{...before.settings,speed:2}}
+      const next={...after,settings:fast.settings,tick:before.tick+2}
+      sync(fast)
+      sync(next)
+      if(wrecks().length!==1)throw Error('missing double-speed wreck')
+      client.reset()
+      client.playbackTime(before.tick,2)
+      sync(fast)
+      sync(next)
+      if(wrecks().length)throw Error('wreck across a replay jump')
+      client.reset()
+      client.playbackTime()
+      const players=[...before.players,null]
+      sync({...before,players})
+      sync({...after,players,entities:after.entities.filter(e=>e.owner!==1)})
+      if(wrecks().length)throw Error('wreck on possible resignation')
+      client.reset()
+      sync({...before,players})
+      sync({...after,players,entities:[...after.entities,{...before.entities.find(e=>e.owner===1&&e.type==='boat'),id:9999}]})
+      if(wrecks().length!==1)throw Error('missing wreck with continuing contact')
       return {count:nodes.length}
     },voyage(profile))
     assert.equal(result.count,2)

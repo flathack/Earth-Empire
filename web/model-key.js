@@ -15,7 +15,7 @@ export function needsModelRebuild(old,entity,level=modelLevel(entity)){
 }
 
 // A vanished visible boat can only be a wreck when its whole one-cell
-// neighbourhood is still visible now; boats move at most 0.08 m per tick.
+// neighbourhood is still visible now; even two 0.4 m steps span less than a cell.
 export function fullyVisible(vision,x,z,width){
   if(typeof vision!=='string'||vision.length!==10000||!Number.isFinite(x)||!Number.isFinite(z)||
     !Number.isFinite(width)||width<=0)return false

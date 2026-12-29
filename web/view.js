@@ -226,7 +226,10 @@ export async function view(canvas,map,onRecovered,measure){
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
-    const continuous=!!previous&&state.tick===previous.tick+1&&previous.winner==null&&state.winner==null
+    // At double speed the live server advances twice between broadcasts.
+    // Playback sends individual steps and can jump to an unrelated frame.
+    const stride=!recording&&state.settings.speed===2?2:1
+    const continuous=!!previous&&state.tick===previous.tick+stride&&previous.winner==null&&state.winner==null
     const viewer=state.players?.findIndex(Boolean)??-1
     chartDirty=true
     // Hysteresis prevents whole armies switching detail on a single loss.
@@ -311,8 +314,6 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.boatX=e.x
         node.userData.boatZ=e.z
         node.userData.boatFacing=e.facing??node.rotation.y
-        node.userData.boatTransport=!!e.transport
-        node.userData.boatLevel=modelLevel(e)
       }
       // Keep trotting for the entire server step, including interpolated frames.
       if(e.type==='deer'&&node.userData.step!==state.tick){
@@ -370,8 +371,11 @@ export async function view(canvas,map,onRecovered,measure){
         siteRuins.add({id,type,x:n.position.x,z:n.position.z})
       if(type==='boat'&&hp>0&&continuous&&!state.players?.[owner]?.resigned){
         const x=n.userData.boatX,z=n.userData.boatZ
-        const known=owner===viewer||fullyVisible(state.vision,x,z,worldSize(state.settings))
-        if(known)siteWrecks.add({id,transport:n.userData.boatTransport,level:n.userData.boatLevel,
+        // With more than two seats a resignation need not end the game.
+        // Foreign player data is private. Require a remaining live contact.
+        const known=owner===viewer||fullyVisible(state.vision,x,z,worldSize(state.settings))&&
+          (state.players.length===2||state.entities.some(e=>e.owner===owner&&!e.remembered&&e.hp>0))
+        if(known)siteWrecks.add({id,transport:n.userData.transport,level:n.userData.level,
           x,z,y:n.position.y,facing:n.userData.boatFacing})
       }
       removeNode(n);nodes.delete(id)

@@ -37,7 +37,9 @@ Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 640 Pixeln mit Chromium 161
 
 ## Wracks
 
-Zerstörte Boote sinken nicht spurlos: [web/wrecks.js](../web/wrecks.js) erzeugt für die fünf Fischerbootstufen und das Transportboot jeweils ein eigenes, dunkles Wrack aus gebrochenem Rumpf, Balken und treibenden Planken. Wracks schaukeln leicht, werden je Szene auf 32 begrenzt und bei einem neuen Spielstand, Replay-Sprung oder Neuladen mit der Szene geleert. Ein eigenes Boot hinterlässt beim Verschwinden sofort ein Wrack. Bei fremden Booten prüft der Client, ob die gesamte Zellnachbarschaft der letzten Position noch sichtbar ist; nur dann kann das Boot nicht bloß aus der Sicht gefahren sein und wird als Wrack dargestellt. Verschwindet ein Kontakt am Sichtrand oder bei Sichtverlust, entsteht kein Wrack.
+[web/wrecks.js](../web/wrecks.js) erzeugt für die fünf Fischerbootstufen und das Transportboot jeweils ein dunkles Wrack aus gebrochenem Rumpf, Balken und Planken. Bis zu 32 Wracks schaukeln pro Szene im Wasser. Beim Laden und beim Sprung im Replay wird die Szene zurückgesetzt.
+
+Der Client vergleicht aufeinanderfolgende Zustände während einer laufenden Partie. Bei doppeltem Live-Tempo liegen zwei Takte zwischen den Paketen, beim Replay jeweils einer. Fremde Boote müssen nach dem Verschwinden noch mit ihrer gesamten letzten Zellnachbarschaft in Sicht liegen. Ein Boot legt in zwei Takten höchstens 0,8 Meter zurück. Bei mehr als zwei Plätzen muss ein weiteres Objekt desselben Besitzers aktuell sichtbar sein. Andernfalls könnte der Spieler aufgegeben haben. Dadurch kann das letzte tatsächlich versenkte Boot ohne Wrack bleiben. Der Client erhält keine weiteren privaten Spielerdaten.
 
 ![Wracks der Bootsstufen 0 bis 4 und des Transportboots](bilder/modelle/wracks.jpg)
 
