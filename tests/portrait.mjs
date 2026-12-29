@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 const dir='build/people/'+(process.argv[2]||'detail')
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
+const angle=process.env.PEOPLE_ANGLE
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:angle?['--use-angle='+angle]:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
 try{
   const page=await browser.newPage({viewport:{width:1500,height:950}})
   const errors=[]
