@@ -153,12 +153,14 @@ function ruleFields(card,s,r){
   field(timing,'Abstand in Takten',r,'period')
   const condition=row(card)
   const areas=Object.fromEntries([['','Gebiet wählen'],...s.areas.map(a=>[a.id,a.id])])
-  field(condition,'Bedingung',r,'when',conditions,()=>{r.area='';r.need=1})
+  const extra={goals:'Erreichte Teilziele',research:'Neue Forschungen',barracks:'Kasernen',temples:'Tempel',
+    soldiers:'Soldaten',hospitals:'Hospitäler',granaries:'Kornspeicher',defeated:'Ausgeschaltete Gegner aus der Startliste'}
+  field(condition,'Bedingung',r,'when',s.version===2?{...conditions,...extra}:conditions,()=>{r.area='';r.need=1})
   if(['enter','clear'].includes(r.when))field(condition,'Gebiet',r,'area',areas)
   if(!['time','clear'].includes(r.when))field(condition,'Mindestens',r,'need')
   const action=row(card)
-  field(action,'Effekt',r,'then',effects,()=>{r.target='';r.text=r.then==='message'?'Nachricht':''})
-  if(r.then==='message')field(card,'Text',r,'text')
+  field(action,'Effekt',r,'then',s.version===2?{...effects,goal:'Teilziel'}:effects,()=>{r.target='';r.text=r.then==='goal'?'Teilziel':r.then==='message'?'Nachricht':''})
+  if(r.then==='message'||r.then==='goal')field(card,'Text',r,'text')
   if(['camera','reinforce','raid'].includes(r.then))field(action,'Ziel',r,'target',areas)
   if(['wood','food'].includes(r.then))field(action,'Menge',r,'value')
 }

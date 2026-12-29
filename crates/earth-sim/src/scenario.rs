@@ -1,4 +1,4 @@
-//! Solo scenarios v1. The native gateway and the WASM editor/worker use
+//! Solo scenarios v1 and campaign objectives v2. The native gateway and the WASM editor/worker use
 //! the same closed vocabulary. A document never contains executable code.
 use crate::terrain::Terrain;
 use serde::Deserialize;
@@ -71,7 +71,7 @@ impl Scenario {
         self.areas.iter().find(|a| a.id == id)
     }
     pub fn check(&self) -> Result<(), u32> {
-        if self.version != 1
+        if !matches!(self.version, 1 | 2)
             || !label(&self.title, 60)
             || !label(&self.objective, 180)
             || !matches!(self.profile.as_str(), "EE" | "AoC")
@@ -148,10 +148,28 @@ impl Scenario {
         for (i, r) in self.rules.iter().enumerate() {
             let valid_condition = match r.when.as_str() {
                 "enter" | "clear" => self.area(&r.area).is_some(),
+                "goals" if self.version == 2 => {
+                    r.area.is_empty()
+                        && r.then != "goal"
+                        && r.need as usize
+                            <= self.rules[..i].iter().filter(|a| a.then == "goal").count()
+                }
+                "defeated" if self.version == 2 => {
+                    r.area.is_empty()
+                        && r.need as usize <= self.objects.iter().filter(|o| o.side == 1).count()
+                }
+                "research" | "barracks" | "temples" | "soldiers" | "hospitals" | "granaries"
+                    if self.version == 2 =>
+                {
+                    r.area.is_empty()
+                }
                 "time" | "wood" | "food" | "houses" | "citizens" => r.area.is_empty(),
                 _ => false,
             };
             let valid_action = match r.then.as_str() {
+                "goal" if self.version == 2 => {
+                    r.target.is_empty() && r.count == 1 && label(&r.text, 100)
+                }
                 "message" => r.target.is_empty() && label(&r.text, 160),
                 "victory" | "defeat" | "wood" | "food" => r.target.is_empty(),
                 "camera" => self.area(&r.target).is_some(),
@@ -167,7 +185,7 @@ impl Scenario {
                 || (r.count > 1 && r.period < 10)
                 || !(1..=50000).contains(&r.need)
                 || !(1..=50000).contains(&r.value)
-                || (r.then != "message" && !r.text.is_empty())
+                || (!matches!(r.then.as_str(), "message" | "goal") && !r.text.is_empty())
             {
                 return Err(300 + i as u32);
             }
@@ -197,6 +215,18 @@ impl Scenario {
                 "food" => frame.food,
                 "houses" => frame.houses,
                 "citizens" => frame.citizens,
+                "goals" => self.rules[..i]
+                    .iter()
+                    .zip(&frame.history)
+                    .filter(|(a, h)| a.then == "goal" && h[0] > 0)
+                    .count() as u32,
+                "research" => frame.research,
+                "soldiers" => frame.soldiers,
+                "barracks" => frame.barracks,
+                "hospitals" => frame.hospitals,
+                "temples" => frame.temples,
+                "granaries" => frame.granaries,
+                "defeated" => frame.defeated,
                 "enter" | "clear" => {
                     let a = self.area(&r.area)?;
                     let clear = r.when == "clear";
@@ -224,7 +254,8 @@ impl Scenario {
         Some(bits)
     }
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
+#[serde(default)]
 pub struct Frame {
     tick: u32,
     history: Vec<[u32; 2]>,
@@ -233,6 +264,13 @@ pub struct Frame {
     wood: u32,
     citizens: u32,
     houses: u32,
+    soldiers: u32,
+    research: u32,
+    barracks: u32,
+    hospitals: u32,
+    temples: u32,
+    granaries: u32,
+    defeated: u32,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -284,8 +322,37 @@ mod tests {
         assert!(Scenario::parse(s.to_string().as_bytes()).is_ok());
         s["rules"][0]["area"] = json!("shore");
         assert_eq!(Scenario::parse(s.to_string().as_bytes()).err(), Some(300));
-        s["version"] = json!(2);
+        s["version"] = json!(3);
         assert_eq!(Scenario::parse(s.to_string().as_bytes()).err(), Some(1));
+    }
+    #[test]
+    fn totals_count_distinct_completed_goals_only_in_campaigns() {
+        let mut s = story();
+        let mut end = s["rules"][0].clone();
+        end["when"] = json!("goals");
+        end["area"] = json!("");
+        end["need"] = json!(2);
+        let mut goal = end.clone();
+        goal["when"] = json!("research");
+        goal["then"] = json!("goal");
+        goal["count"] = json!(1);
+        goal["text"] = json!("Research");
+        let mut guard = goal.clone();
+        guard["when"] = json!("soldiers");
+        s["rules"] = json!([goal, guard, end]);
+        assert!(Scenario::parse(s.to_string().as_bytes()).is_err());
+        s["version"] = json!(2);
+        let s = Scenario::parse(s.to_string().as_bytes()).unwrap();
+        let mut f = Frame {
+            tick: 12,
+            history: vec![[1, 8], [0, 0], [0, 0]],
+            soldiers: 2,
+            ..Frame::default()
+        };
+        assert_eq!(s.events(&f), Some(2));
+        f.history[1] = [1, 12];
+        f.tick += 1;
+        assert_eq!(s.events(&f), Some(4));
     }
     #[test]
     fn boundary_is_inclusive_and_repeats_wait_for_the_prior_activation() {
@@ -297,7 +364,7 @@ mod tests {
             wood: 0,
             food: 0,
             citizens: 0,
-            houses: 0,
+            ..Frame::default()
         };
         assert_eq!(s.events(&f), Some(0));
         f.tick = 5;
