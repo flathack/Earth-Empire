@@ -54,3 +54,40 @@ node tests/difficulty.mjs
 ```
 
 Der [Messbericht](bench/ki-stufen.json) enthält Baufolgen, Arbeitsaufträge, Epochen, Vorräte und Prüfsummen. Platznummern im JSON beginnen bei null. Der Browsertest prüft getrennte lokale Einstellungen, Sprachwechsel, Wiederverbindung und die tatsächliche Stufe im Teamraum. Offene Aufgaben aus [#23](https://github.com/flathack/Earth-Empire/issues/23) sind unter anderem Konterwahl, Rückzug, Transport auf Inselkarten und der Vergleich mit dem ursprünglichen Spiel.
+
+## Überfahrten in Inselduellen
+
+Auf generierten großen und kleinen Inseln mit zwei Plätzen plant der [Rust-Kern](../crates/earth-sim/src/terrain/expedition.rs) eine Überfahrt. Ausgangspunkt ist die eigene Stadt. Die KI erkundet in Richtung der gegenüberliegenden Seite und nutzt die öffentliche Geländeform, die der Client ebenfalls kennt. Sie liest keine gegnerischen Startpositionen. Für den Hafen prüft sie bis zu acht seitliche Versätze und verwirft sichtbare Hindernisse. Die [Befehle](../src/expedition.js) werden aus der Spielersicht erzeugt und durchlaufen Sicht-, Kosten-, Weg- und Belegungsprüfung des Hosts. Erst angenommene Eingaben gelangen ins Replay.
+
+Ein freier Bürger baut den Hafen, sobald die Epoche und die Holzvorräte es erlauben. Die übrigen Bürger arbeiten nach der [Bedarfsplanung](arbeitsverteilung.md). Ein Soldat bleibt zur Verteidigung zurück. Bei einem Angriff auf der Heimatinsel unterbleibt das Einschiffen. Sonst sammeln sich bis zu vier Soldaten neben dem Hafen. Das Boot wartet auf die Gruppe und kann bei blockierten Nachzüglern alle zwölf Sekunden mit einer Teilgruppe ablegen. Nach der Landung kehrt es zur nächsten Fahrt zurück. Für eingeschiffte Truppen gelten dieselben Zielgrößen wie an Land.
+
+Bei Sichtkontakt bewertet die KI bezahlbare Kaserneneinheiten nach Schaden pro Angriffsintervall und der Zahl überlebbarer Gegentreffer. Grundlage sind die öffentlichen Einheitenwerte des beobachteten Typs. Bei Unterzahl ziehen sich Angreifer mit höchstens einem Viertel ihrer Lebenspunkte zum Strand zurück. Entfernung, vorhandene Deckung, Moral, gegnerische Forschung und spätere Abholung Verwundeter sind im Vergleich unberücksichtigt. Die Schwellen, das Erkundungsziel und der Vorrang des Hafens sind eigene Annahmen. Es fehlen Originalmessungen zum Inselspiel. Für mehr als zwei Plätze, ältere Stände ohne Transport und andere Kartentypen bleibt die bisherige Landstrategie aktiv.
+
+### Zwölf Duelle vom 29.12.2026
+
+[Vorher](bench/islands-before.jsonl) mit der KI aus `6f1a599` und [nachher](bench/islands-after.jsonl) mit identischem WASM, je zwei Computergegner derselben Stufe, Seed 42, 128 m, Epoche 3, Flussvorräte. Das [Messprogramm](../tools/island-duels.mjs) prüft in jedem Lauf die Wiederholung einschließlich Zwischenprüfsummen und Endzustand. Die Protokolle enthalten pro Platz Bauaufträge, erreichte Epochen, Ladungen, Landungen, Angriffsbeginn, Vorräte und die längste Pause zwischen strategischen Befehlen. Alle Zeiten in den Dateien sind Schritte zu 100 ms.
+
+| Inseln | Stufe | Erste Landung in s | Erster Angriff in s | Epoche 4 in s | Siedlungsauftrag in s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Groß | Leicht | 118 / 111 | 112 / 112 | 54 / 54 | 31 / 34 |
+| Groß | Mittel | 82 / 81 | 82 / 82 | 54 / 54 | 31 / 34 |
+| Groß | Schwer | 51 / 51 | 52 / 51 | 65 / 67 | 42 / 47 |
+| Klein | Leicht | 113 / 113 | 114 / 113 | 52 / 53 | – |
+| Klein | Mittel | 83 / 85 | 84 / 83 | 52 / 53 | – |
+| Klein | Schwer | 54 / 53 | 54 / 54 | 63 / 63 | – |
+
+Links steht jeweils Platz 1, rechts Platz 2. Die Tabellenwerte waren in EE und AoC gleich. Ein Angriff kann bereits beim Abwehren der ersten Landung erfolgen. Vorher begann die KI mit einer Kaserne und erteilte auf keiner der beiden Karten einen Angriffsbefehl. Jetzt baut sie zuerst den Hafen. Alle 24 Seiten setzten beim ersten Mal vier Soldaten über. Bei 306 Landungen insgesamt gab es in den zwölf Duellen keine vom Befehlsprüfer abgewiesenen Eingaben.
+
+Die längste Pause pro Platz sank im Median von 318 auf 20 Spielsekunden. Als Aktivität zählen hier neue Bauvorhaben, Ausbildung, Forschung, Aufstieg, Verbesserung, Einschiffen, Landen oder Angreifen. Laufen und Sammeln können während einer solchen Pause weitergehen. Im schweren EE-Duell auf großen Inseln gewann Platz 1 nach 202,1 s. Elf Partien hatten nach 600 s noch keinen Sieger. Wiederkehrende Landungen können sich also lange gegenseitig aufreiben.
+
+Der Ausbau verlangsamt sich. Auf kleinen Inseln gab keine Seite einen Siedlungsauftrag. Insgesamt erreichten 7 statt 18 von 24 Seiten Epoche 5 innerhalb der Messzeit. Die Medianvorräte am Ende änderten sich bei Nahrung von 3.015 auf 435, bei Holz von 4.502,5 auf 3.380, bei Gold von 635 auf 630 und bei Eisen von 800 auf 770. Stein blieb bei 200. Besonders Holz bleibt häufig ungenutzt. Das kurze Siegerduell ist in diesen Werten enthalten.
+
+```sh
+npm run build:kernel
+node --test tests/island-ai.test.js
+node tools/island-duels.mjs
+docker compose up -d --wait --build
+node tests/island-ai.mjs
+```
+
+Der Chromium-Test mit Vulkan spielt auf beiden Inselsorten gegen Schwer bei doppelter Geschwindigkeit. Er prüft die Ankunft und den Schutz der gegnerischen Ladung. Auf großen Inseln bleibt das Boot bei diesem Start außerhalb der Sichtweite. Die Soldaten erscheinen an Land. Die Simulationstests laden während der Überfahrt neu und vergleichen alle nachfolgenden Befehle und beide Endzustände.
