@@ -19,6 +19,7 @@ import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {formations} from './formations.js'
 import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
+import {forts,fortAvailable} from './forts.js'
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait} from './portraits.js'
 import {buildingCosts,refund} from './construction.js'
@@ -125,6 +126,7 @@ const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen
 for(const key of Object.keys(names))names[key]=t(names[key])
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
+Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall:'Wall',gate:'Gate',tower:'Watchtower'})
 names.temple=lang==='de'?'Tempel':'Temple'
 for(const [kind,unit] of Object.entries(specialists))names[kind]=unit[lang]
 names.quake=lang==='de'?'Erdbeben':'Earthquake'
@@ -293,6 +295,7 @@ function beginBuild(kind){
   signals.cancel()
   building=kind
   scene.preview(kind,player)
+  if(kind==='wall')return notice(lang==='de'?'Mauer ziehen oder Einzelstück setzen · Esc zum Abbrechen':'Drag a wall or click for one section · Esc to cancel',0)
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   notice(kind==='dock'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
 }
@@ -300,7 +303,12 @@ function priceLabel(kind,site){
   return Object.entries(buildingCosts[kind]).map(([key,n])=>
     (site?refund(site,key):n)+' '+names[key]).join(' + ')
 }
-function chooseWonder(){
+function chooseStructure(defence=false){
+  const descriptions={
+    wall:['Ziehen für mehrere Stücke · Preis pro Stück','Drag for several sections · Price per section'],
+    gate:['Durchgang für Verbündete','Passage for allies'],
+    tower:['Verteidigt im Umkreis von 9 m','Defends a 9 m radius']
+  }
   const de=lang==='de',cards=$('wonder-cards')
   const {wonderTarget,wonderSeconds}=game.settings
   $('wonder-heading').textContent=de?'Weltwunder':'Wonders'
@@ -308,13 +316,18 @@ function chooseWonder(){
   $('wonder-rule').textContent=wonderTarget?
     (de?'Zum Sieg halten · ':'Hold for victory · ')+wonderTarget+(de?' Wunder · ':' wonders · ')+wonderSeconds/60+' min':
     (de?'Wundersieg aus · Wirkungen bleiben aktiv':'Wonder victory off · Powers remain active')
+  if(defence){
+    $('wonder-heading').textContent=de?'Befestigungen':'Fortifications'
+    $('wonder-rule').textContent=de?'Mauern und Tore ab der Kupferzeit':'Walls and gates from the Copper Age'
+  }
   cards.replaceChildren()
-  for(const kind of wonderTypes){
+  for(const kind of defence?Object.keys(forts):wonderTypes){
+    if(defence&&!fortAvailable(kind,game.players[player].epoch))continue
     const button=document.createElement('button')
-    button.dataset.wonder=kind
+    button.dataset[defence?'fort':'wonder']=kind
     const name=document.createElement('b'),effect=document.createElement('span'),price=document.createElement('small')
     name.textContent=names[kind]
-    effect.textContent=wonders[kind][de?4:5]
+    effect.textContent=defence?descriptions[kind][de?0:1]:wonders[kind][de?4:5]
     price.textContent=priceLabel(kind)
     button.append(name,effect,price)
     button.style.setProperty('--art',wonderPortrait(kind))
@@ -587,8 +600,9 @@ function refresh(){
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
     if(game.medicine&&p.epoch>=3)build('hospital')
     if(game.faith)build('temple')
+    if(game.forts)action('forts',lang==='de'?'Befestigungen':'Fortifications',()=>chooseStructure(true),'tower')
     if(game.wonders&&kernel.wonder_unlocked(game.settings.startEpoch,p.epoch))
-      action('wonders',lang==='de'?'Weltwunder':'Wonders',chooseWonder,'babel')
+      action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
     if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
   }
   if(e.type==='temple'){
@@ -906,6 +920,7 @@ $('map').oncontextmenu=e=>{
 }
 let anchor=null,direction=null
 function endGesture(){
+  scene.wallAnchor(null)
   anchor=null;direction=null;start=null;box.hidden=true;scene.march()
 }
 // A pointer held across a loss must not turn into an order on release.
@@ -941,11 +956,12 @@ canvas.onpointerdown=e=>{
   }
   canvas.setPointerCapture(e.pointerId)
   start=[e.clientX,e.clientY]
+  if(building==='wall'&&e.button===0)scene.wallAnchor(anchor=scene.ground(...start))
   if(e.button===2&&!observer()&&!building&&!rallySite&&$('formation'))anchor=scene.ground(...start)
 }
 canvas.onpointermove=e=>{
   if(e.buttons===2)return dragMarch(e)
-  if(!start||e.buttons!==1)return
+  if(!start||e.buttons!==1||building==='wall')return
   const [x,y]=start
   box.hidden=false
   Object.assign(box.style,{left:Math.min(x,e.clientX)+'px',top:Math.min(y,e.clientY)+'px',width:Math.abs(e.clientX-x)+'px',height:Math.abs(e.clientY-y)+'px'})
@@ -961,6 +977,7 @@ canvas.onpointerup=e=>{
     endGesture()
     return
   }
+  const wallStart=building==='wall'&&Math.hypot(x-u,y-v)>=8?anchor:null
   endGesture()
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)
   if(e.button===2&&(observer()||replay.active()))return
@@ -981,7 +998,8 @@ canvas.onpointerup=e=>{
       if(target&&target.owner===player&&civic[target.type])send('populate',{target:target.id})
       else notice('Ungeeignetes Gebäude')
     }else if(e.button===0){
-      send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey})
+      if(wallStart)send('wallLine',{version:1,x:wallStart.x,z:wallStart.z,endX:hit.x,endZ:hit.z,append:e.shiftKey})
+      else send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey})
       if(e.shiftKey)beginBuild(kind)
     }
   }else if(e.button===2&&ids.length){

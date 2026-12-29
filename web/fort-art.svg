@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100">
+ <defs>
+  <linearGradient id="stone" x2="0.35" y2="1"><stop stop-color="#fff0bc"/><stop offset="1" stop-color="#967354"/></linearGradient>
+  <path id="keep" d="M0 0h8v8h8V0h8v8h8V0h8v16l-5 5 4 41H1l4-41-5-5Z" fill="url(#stone)" stroke="#36251b" stroke-width="3"/>
+ </defs>
+ <g fill="url(#stone)" stroke="#36251b" stroke-width="3" stroke-linejoin="round">
+  <path d="M7 80V29h12v10h12V29h12v10h12V29h12v10h12V29h12v51Z"/>
+  <path d="M7 49h84M7 64h84M26 49v15m31-15v15M41 64v16m31-16v16" opacity=".6"/>
+  <use href="#keep" x="106" y="21"/><use href="#keep" x="154" y="21"/>
+  <path d="M123 83V36h54v47h-13V61a14 14 0 0 0-28 0v22Z"/>
+  <use href="#keep" transform="translate(220 23) scale(1.5 1)"/>
+  <path d="M250 21V4l25 6-25 7" fill="#b8452c"/>
+  <path d="M248 52h5v15h-5Z" fill="#35251d"/>
+ </g>
+</svg>

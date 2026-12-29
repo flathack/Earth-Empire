@@ -146,6 +146,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   if(revealTerrain&&role!=='closed')vision=vision.replaceAll('0','1')
   if(!spectator&&!revealTerrain&&game.wonders)vision=pharosTerrain(game,player,vision)
   return {
+    ...(game.forts?{forts:1}:{}),
     ...(game.wonders?{wonders:1,populationShift:populationDelta(game,player),
       ...(game.wonderClocks?{wonderClocks:game.wonderClocks}:{}),
       ...(game.wonderVictory?{wonderVictory:true,victors:game.victors}:{})}:{}),

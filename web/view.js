@@ -12,6 +12,7 @@ import {cameraPitch,plainsYaw} from './camera.js'
 import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
 import {wonderProgress} from './wonder-models.js'
+import {isFort,wallLine} from './forts.js'
 import {isWonder} from './wonders.js'
 import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
 import {scaffold} from './scaffold.js'
@@ -313,6 +314,8 @@ export async function view(canvas,map,onRecovered,measure){
           child.scale.y=fraction
           child.position.y=[0,.36,2.7][phase]*(1-fraction)
         }
+      }else if(isFort(e.type)){
+        node.children[0].scale.y=e.buildLeft?Math.max(.02,1-e.buildLeft/e.buildTotal):1
       }else if(isWonder(e.type)){
         wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
@@ -334,7 +337,14 @@ export async function view(canvas,map,onRecovered,measure){
   const ghostMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.48,depthWrite:false})
   const ghosts=new Map(),cursor=new T.Vector2()
   let ghost,kind,owner,overMap=false
+  const sections=[]
+  let wallStart
+  function wallAnchor(point){
+    wallStart=point
+    for(const section of sections)section.visible=false
+  }
   function preview(type,player){
+    wallAnchor(null)
     morale.preview(type)
     if(ghost)ghost.visible=false
     kind=type
@@ -377,14 +387,30 @@ export async function view(canvas,map,onRecovered,measure){
   }
   function drawPreview(){
     if(!ghost)return
+    for(const section of sections)section.visible=false
     ray.setFromCamera(cursor,camera)
     ghost.visible=overMap&&!!terrainHit(sitePoint)
     if(!ghost.visible)return
     ghost.position.copy(sitePoint)
     if(kind==='dock')alignDock(ghost,sitePoint)
     else if(generated)ghost.getObjectByName('ground-support').place(generated,ghost,sitePoint)
-    const blocked=checkSite(game.entities,owner,kind,sitePoint,game.settings).error||
-      Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n)
+    const points=wallStart?wallLine(wallStart,sitePoint):[sitePoint]
+    for(let i=0;i<points.length-1;i++){
+      if(!sections[i]){
+        sections[i]=ghost.clone()
+        if(generated){
+          sections[i].remove(sections[i].getObjectByName('ground-support'))
+          sections[i].add(supports('wall',ghostMaterial))
+        }
+        scene.add(sections[i])
+      }
+      const {x,z}=points[i]
+      sections[i].visible=true
+      sections[i].position.set(x,height(x,z),z)
+      if(generated)sections[i].getObjectByName('ground-support').place(generated,sections[i],points[i])
+    }
+    const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings).error)||
+      Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n*points.length)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
   }
   function ground(x,y){
@@ -640,5 +666,5 @@ export async function view(canvas,map,onRecovered,measure){
       onRecovered?.()
     }
   })
-  return {onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
+  return {onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,march:marchView(scene,height)}
 }

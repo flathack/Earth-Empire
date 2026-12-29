@@ -62,6 +62,8 @@ jobs:
       - run: LITE=1 node tests/foraging.mjs
       - run: LITE=1 node tests/attributes.mjs
       - run: LITE=1 node tests/sound.mjs
+      - run: LITE=1 PROFILE=EE node tests/forts.mjs
+      - run: LITE=1 PROFILE=AoC node tests/forts.mjs
       - run: node tests/context.mjs
       - if: always()
         run: docker compose logs && docker compose down -v
@@ -78,3 +80,4 @@ jobs:
             build/foraging/*.png
             build/attributes/*.png
             build/sound/*.jpg
+            build/forts/*.jpg

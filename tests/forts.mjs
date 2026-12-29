@@ -1,0 +1,96 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+
+const dir='build/forts'
+await mkdir(dir,{recursive:true})
+const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
+  ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
+  ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+const errors=[],games=[]
+const profile=process.env.PROFILE==='EE'?'EE':'AoC'
+const kind='wall'
+const url=origin+'/?room=forts-'+profile+'-'+Date.now()+'&profile='+profile+'&startEpoch=14&stock=deathmatch'+(process.env.LITE?'&lite=1&fps=2':'')
+async function join(i){
+  const p=await browser.newPage({viewport:{width:1280,height:800}})
+  p.setDefaultTimeout(30000)
+  await p.addInitScript(lang=>localStorage.setItem('language',lang),i===0?(profile==='EE'?'de':'en'):(profile==='EE'?'en':'de'))
+  p.on('pageerror',err=>errors.push(err.message))
+  p.on('websocket',s=>s.on('framereceived',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.type==='state')games[i]=packet.game
+    if(packet.type==='error')errors.push(packet.message)
+  }))
+  await p.goto(url)
+  await p.locator('#status').getByText(/online/).waitFor()
+  return p
+}
+const a=await join(0)
+const snap=name=>a.screenshot({path:dir+'/'+profile+'-'+name+'.jpg',quality:92})
+const site=()=>games[0]?.entities.find(e=>e.type===kind)
+async function until(test,ms=12000){
+  const deadline=Date.now()+ms
+  while(!test()){
+    assert.deepEqual(errors,[])
+    if(Date.now()>deadline)throw Error('Timeout '+test+' '+JSON.stringify(site()))
+    await a.waitForTimeout(100)
+  }
+}
+try{
+  await join(1)
+  await a.mouse.move(510,330)
+  await a.mouse.down()
+  await a.mouse.move(650,398,{steps:3})
+  await a.mouse.up()
+  await a.click('[data-command=forts]')
+  assert.equal(await a.locator('[data-fort]').count(),3)
+  await snap('picker')
+  await a.click('[data-fort=wall]')
+  await a.locator('#map').click({position:{x:45,y:103}})
+  await a.waitForTimeout(500)
+  await a.mouse.move(640,400)
+  await a.mouse.down()
+  await a.mouse.move(755,400,{steps:4})
+  await snap('preview')
+  await a.mouse.up()
+  await until(()=>site())
+  const walls=g=>g.entities.filter(e=>e.type==='wall')
+  const points=walls(games[0]).map(e=>[e.x,e.z])
+  console.log(profile,points)
+  assert.ok(points.length>=2)
+  assert.equal(walls(games[1]).length,0)
+  await until(()=>walls(games[0]).every(e=>!e.buildLeft),60000)
+  for(const [type,x,y] of [['gate',550,400],['tower',650,500]]){
+    await a.click('[data-command=forts]')
+    await a.click('[data-fort='+type+']')
+    await a.mouse.click(x,y)
+    await until(()=>games[0].entities.some(e=>e.type===type&&!e.buildLeft),60000)
+    assert.ok(!games[1].entities.some(e=>e.type===type))
+  }
+  await a.click('#sight-mode')
+  await a.click('#sight-mode')
+  await a.locator('#sight-mode[data-mode=solid]').waitFor()
+  await snap('built')
+  games[0]=null
+  await a.reload()
+  await a.locator('#status').getByText(/online/).waitFor()
+  await until(()=>games[0]?.entities.some(e=>e.type==='tower'))
+  assert.deepEqual(walls(games[0]).map(e=>[e.x,e.z]),points)
+  assert.equal(walls(games[1]).length,0)
+  if(!process.env.LITE){
+    const fps=await a.evaluate(async()=>{
+      const frame=()=>new Promise(requestAnimationFrame)
+      const start=await frame()
+      for(let i=1;i<60;i++)await frame()
+      return (60000/(await frame()-start)).toFixed(1)
+    })
+    console.log('FPS',fps)
+  }
+  await snap('complete')
+  assert.deepEqual(errors,[])
+} catch(error){
+  console.log(errors)
+  await snap('error')
+  throw error
+} finally {await browser.close()}

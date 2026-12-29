@@ -12,6 +12,36 @@ Mit einem oder mehreren Bürgern ein Gebäude auswählen. Die Vorschau zeigt ein
 
 Der Abriss ist eine Szenarioregel für Partien mit `faith: 1` oder `faith: 2`. Der Server prüft Besitzer und Gebäudetyp beim Eingang des Befehls. Eine inzwischen begonnene Forschung oder Ausbildung verhindert den Abriss. Abgeschlossene Forschung bleibt erhalten, die Wirkung des Gebäudes am Standort endet sofort. Für die Kostenregel fehlt ein Vergleich mit dem Original.
 
+## Befestigungen
+
+Wähle Bürger und öffne **Befestigungen** in der Bauleiste. Ein Klick setzt ein einzelnes Mauerstück, ein Tor oder einen Wachturm. Für eine gerade Mauer die linke Maustaste am Anfang halten und am Ende loslassen. Die Vorschau zeigt alle Stücke. Die Kosten der Mauer gelten pro Stück. Umschalt hängt den Auftrag an die vorhandene Bauliste an.
+
+| Bauwerk | Ab Epoche | Preis | Grund-TP | Arbeitsschritte |
+| --- | --- | --- | ---: | ---: |
+| Mauerstück | III | 15 Stein | 450 | 35 |
+| Tor | III | 60 Stein, 30 Holz | 750 | 90 |
+| Wachturm | I | 100 Stein, 75 Holz | 900 | 140 |
+
+Beide Endpunkte eines Mauerzugs bleiben frei. Bei 1 bis 48 Metern verteilt der [Rust-Kern](../crates/earth-sim/src/forts.rs) zwei bis 25 Stücke gleichmäßig. Ein besetzter Standort, mangelnde Rohstoffe oder ein unzulässiger Endpunkt verhindern den gesamten Auftrag. Danach lässt sich jedes Fundament einzeln abbrechen. Für ein Tor zwischen zwei Mauerzügen erst das Tor setzen und die beiden Züge mit jeweils etwa 2,3 Metern Abstand vom Tormittelpunkt beginnen.
+
+Fertige Tore lassen eigene und gegenseitig verbündete Fußtruppen passieren. Feinde müssen den Weg außen herum nehmen oder eine Bresche schlagen. Der Turm fügt der nächsten feindlichen Fußtruppe im Umkreis von neun Metern alle zehn Schritte 12 Schadenspunkte zu. Bei gleicher Entfernung entscheidet die kleinere Objektkennung. Das [Ischtar-Tor](wunder-effekte.md) erhöht die maximalen Trefferpunkte fertiger Befestigungen um 50 Prozent, im Turniermodus um 100 Prozent. Der Verlust der letzten Kopie hebt die Verstärkung wieder auf.
+
+### Messung und Grenzen
+
+Die [Einheitenübersicht](recherche/einheiten.md) nennt die Freigabeepochen. Preise, Größen, Bauzeiten, Trefferpunkte, Turmwirkung und Durchgangsregeln sind vorläufige Projektwerte. Für den Vergleich mit der Gold Edition fehlen lokale Vergleichspartien. Die drei Modelle und Symbole sind eigene Entwürfe. Der Torbogen hat eine feste Ausrichtung. Die Wegfindung verwendet kreisförmige Hindernisse.
+
+Neue reguläre Partien verwenden die optionale Speicherkomponente `forts: 1`. Ältere Spielstände und Szenarien behalten ihren bisherigen Umfang. Der Server validiert den Befehl `wallLine` in Version 1 und speichert Anfang und Ende für das Replay. [Simulationstests](../tests/forts.test.js) prüfen beide Profile, Sicht, Kosten, Abbruch, Wegfindung, Zerstörung, Speicherstände und den Verlust des Ischtar-Bonus.
+
+```sh
+npm run build:kernel
+node --test tests/forts.test.js
+docker compose up -d --build --wait
+PROFILE=EE node tests/forts.mjs
+PROFILE=AoC node tests/forts.mjs
+```
+
+Am 29.12.2026 liefen beide Profile mit je zwei Chromium-Clients gegen den nativen Rust-Server `earth-web` unter Linux mit Vulkan auf einem Ryzen 9 9900X3D und einer RTX 4090 bei 1280 × 800. Über 60 Bildintervalle nach dem Neuladen ergaben sich 60,0 FPS in EE und 59,0 FPS in AoC. Der Vergleich der deutschen und englischen Screenshots zeigte die vier Mauerstücke, das Tor und den Wachturm an denselben Positionen. Der Gegner sah außerhalb seiner Sichtweite keine Befestigungen. Die Messung gilt nur für diese kleine Szene. Docker war lokal nicht installiert. Der CI-Lauf prüft beide Profile nach dem Compose-Start.
+
 ## Messungen und Entscheidungen
 
 Das [Handbuch auf den Druckseiten 55–57 und 85–86](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=56) beschreibt die Baufolge, überlappende Fundamente, Rückzahlungen und Reparaturen. Beim Platzieren wird der volle Preis abgezogen. Vor Arbeitsbeginn ist das Fundament für Gegner unsichtbar und deckt selbst kein Land auf. Wenn sich zwei gegnerische Fundamente überschneiden, bleibt das zuerst begonnene erhalten. Der andere Spieler erhält seine Rohstoffe vollständig zurück. Bei gleichzeitiger Ankunft entscheidet in Flusswacht die stabile Reihenfolge der Einheiten.
