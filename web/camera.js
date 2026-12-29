@@ -1,3 +1,5 @@
+import {kernel} from './kernel.js'
+
 // Raise a low camera when the segment to the focus would enter a nearby
 // building or canopy. Only the player's own view supplies obstructions.
 const clearance={
@@ -26,5 +28,5 @@ export function cameraPitch(center,distance,s,c,entities){
 
 // Look from the interior across the workers, away from the starting wood.
 export function plainsYaw({x,z}){
-  return Math.atan2(x,z)+Math.PI-.48
+  return kernel.plains_yaw(x,z)
 }

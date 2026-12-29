@@ -30,6 +30,13 @@ fn polar(radius: f64, angle: f64) -> [f64; 2] {
     ]
 }
 
+/// Camera offset from the town towards the centre, turned to put the
+/// starting wood behind the town and the workers in the foreground.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn plains_yaw(x: f64, z: f64) -> f64 {
+    x.atan2(z) + std::f64::consts::PI - 0.48
+}
+
 /// Rotate the local starting formation about a town at (x, z).
 pub fn radial_position(x: f64, z: f64, dx: f64, dz: f64) -> [f64; 2] {
     let r = x.hypot(z);
@@ -105,6 +112,24 @@ mod tests {
         assert_eq!(map.state, 2_561_818_183);
         let [x, z] = map.starts[0];
         assert_eq!(radial_position(x, z, 7.0, 1.0), [12.351, 32.331]);
+    }
+
+    #[test]
+    fn starting_camera_separates_workers_and_wood_on_every_seat() {
+        for seed in [0, 42, u32::MAX] {
+            for seats in 2..=8 {
+                let rows = crate::map_rows(seats, Some(seed)).unwrap();
+                let entities = rows[4..].as_chunks::<3>().0;
+                for seat in 0..seats as usize {
+                    let start = &entities[24 * seat..][..24];
+                    let [_, x, z] = start[0];
+                    let (s, c) = plains_yaw(x, z).sin_cos();
+                    let depth = |[_, px, pz]: &[f64; 3]| s * (px - x) + c * (pz - z);
+                    assert!(start[2..6].iter().all(|row| depth(row) > 3.));
+                    assert!(start[12..].iter().all(|row| depth(row) < -5.));
+                }
+            }
+        }
     }
 
     #[test]

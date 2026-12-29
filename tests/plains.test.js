@@ -55,6 +55,8 @@ test('all starting woods sit behind the town in the initial camera view',()=>{
     const {entities}=createGame(n,plains(seed))
     for(const town of entities.filter(e=>e.type==='town')){
       const yaw=plainsYaw(town)
+      const previous=Math.atan2(town.x,town.z)+Math.PI-.48
+      assert.ok(Math.abs(yaw-previous)<1e-12)
       const depth=e=>Math.sin(yaw)*(e.x-town.x)+Math.cos(yaw)*(e.z-town.z)
       for(const e of entities){
         if(e.type==='tree'&&distance(e,town)<15)assert.ok(depth(e)<-5)
