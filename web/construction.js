@@ -8,6 +8,7 @@ export const buildings={
   barracks:{wood:225,ticks:90},
   archery:{wood:archeryRange.price.wood,ticks:archeryRange.ticks},
   farm:{wood:50,ticks:60},
+  hospital:{wood:150,stone:50,ticks:100,hp:900},
   university:{wood:175,stone:50,ticks:110,hp:1000},
   granary:{wood:125,ticks:60}
 }
@@ -22,7 +23,7 @@ export function refund(site,resource='wood'){
 
 export function footprint(e){
   if(['town','capital','settlement'].includes(e.type))return 3
-  if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='university')return 2
+  if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='university')return 2
   if(e.type==='house'||e.type==='farm'||e.type==='granary')return 1.65
   return e.owner===-1?.8:.35
 }

@@ -67,14 +67,14 @@ In beiden Profilen wurde ein verwundeter Keulenkämpfer vor dem Aufstieg ausgebi
 |---|---:|---:|
 | Zentrum | 22 | 22 |
 | Kornspeicher | 5 | 5 |
-| Hospital | 0 | 18 |
+| [Hospital](hospital.md) | 18 | 18 |
 | Universität | 15 | 15 |
 | Tempel | 0 | 28 |
-| Gesamt | 42 | 88 |
+| Gesamt | 60 | 88 |
 
 Der lokale Abgleich mit `node tools/check-progression.mjs --local` ordnet alle 88 aktiven Einträge über Bauort, Epoche und Wirkungsart den dokumentierten Stufen zu. Er prüft 105 Attributzeilen und 63 Freischaltungen mit dem Rust-Graphprüfer. Für die Bekehrung von Priestern und von Gebäuden ist zwischen den Stufen VII und VIII keine direkte Freischaltung eingetragen. Weitere Laufzeitbedingungen sind noch zu prüfen.
 
-Für das [Hospital](https://github.com/flathack/Earth-Empire/issues/152) fehlen 18 und für den [Tempel](https://github.com/flathack/Earth-Empire/issues/153) 28 Stufen im Hauptspiel.
+Die 18 Hospitalstufen verwenden vorläufige Preise und Wirkungen. Für den [Tempel](https://github.com/flathack/Earth-Empire/issues/153) fehlen 28 Stufen im Hauptspiel.
 
 Die 157 Typwechsel enthalten 156 verschiedene Paare. Zwei Ereignisse betreffen dieselbe Aufwertung vom Frontsoldaten zum Marineinfanteristen. Die Zählung behält beide Verweise bei. Die 21 Vorgängerbeziehungen im veröffentlichten Einheitenkatalog umfassen auch berittene Bogenschützen, die noch nicht ausgebildet werden können. Für den Vergleich mit den 157 lokalen Typwechseln liest `node tools/check-progression.mjs --local` die Tabellen `EE/Typwechsel.csv` und `EE/Kampf.csv` unter `local/recherche/`. Es prüft die Zeilenzahl und die vorhandenen Typenpaare. Für Auslöser, Kosten und Dauer dienen die separaten Infanterie- und Bogenschützenprüfungen. Der anschließende Lauf mit den lokalen Tabellen fand alle 21 Typenpaare in insgesamt 22 der 157 Zeilen. Mit den vier Fischerboot-Aufwertungen deckt der Katalog 26 der 157 Zeilen ab. 131 Zeilen bleiben ohne entsprechendes Katalogpaar. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich Objekt-IDs, Zielklassen und die Erweiterung. Mehrere Ereignisse können dasselbe Paar verwenden. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
 

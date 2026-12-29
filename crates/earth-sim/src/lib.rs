@@ -14,6 +14,7 @@ pub mod haul;
 pub mod hunting;
 pub mod lobby;
 pub mod march;
+pub mod medicine;
 pub mod navigation;
 pub mod placement;
 pub mod plains;

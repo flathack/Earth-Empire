@@ -42,7 +42,7 @@ for(const profile of ['EE','AoC']){
     const fog=updateVision(match)
     for(const seat of [1,3]){
       const view=playerView(match,seat,fog[seat])
-      assert.equal(population(match,seat).capacity,50)
+      assert.equal(population(match,seat).capacity,profile==='AoC'?70:50)
       assert.deepEqual(population(view,seat),population(match,seat))
     }
     assert.equal(command(match,1,{type:'train',kind:'villager',ids:[town.id]}),null)
@@ -95,7 +95,7 @@ for(const profile of ['EE','AoC']){
     send(1,{type:'resign'})
     tick()
     assert.equal(game.winner,3)
-    assert.equal(population(game,3).capacity,50)
+    assert.equal(population(game,3).capacity,profile==='AoC'?70:50)
     assert.equal(checksum(replay(JSON.parse(JSON.stringify(data.replay)),101)),checksum(game))
   })
 }

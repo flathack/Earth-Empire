@@ -83,12 +83,13 @@ test('previous research at start, all six economic chains and locked follow-up t
   const g=createGame(2,{startEpoch:14,stock:'deathmatch'})
   const p=g.players[0],town=find(g,'town'),granary=build(g,10,16,'granary')
   assert.equal(p.tech.length,technologies.filter(t=>t.epoch<14).length)
+  const hospital=build(g,-10.125,8.25,'hospital')
   for(const tech of technologies.filter(t=>t.epoch===14)){
-    const site=tech.site==='town'?town:granary
+    const site=tech.site==='hospital'?hospital:tech.site==='town'?town:granary
     assert.equal(order(g,site,'research',{kind:tech.id}),null)
     tick(g,tech.ticks)
   }
-  assert.equal(p.tech.length,42)
+  assert.equal(p.tech.length,60)
   assert.ok(p.tech.includes('commercialLaw'))
   for(const source of ['tree','stone','farm','iron','gold'])assert.ok(harvestCost(p,source)<1700)
   const early=createGame()

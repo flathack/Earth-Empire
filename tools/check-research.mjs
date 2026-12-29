@@ -1,3 +1,4 @@
+import {auditMedicine} from './medicine-audit.mjs'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {structureID} from '../src/damage.js'
@@ -5,7 +6,10 @@ import {buildingHealth,isBuilding,scaledHealth,sightBonus,sightRadius} from '../
 import {buildings} from '../web/construction.js'
 import {tributeQuote,resources as stocks} from '../web/tribute.js'
 import {kernel} from '../web/kernel.js'
-import {technologies} from '../web/research.js'
+import {technologies as allTechnologies} from '../web/research.js'
+// Hospital costs and effects have their own comparison while the scenario
+// still uses a private object number and provisional prices.
+const technologies=allTechnologies.filter(t=>t.site!=='hospital')
 const resources={'Jagd/Sammeln A':'forage',Holz:'wood',Feldarbeit:'farm',Eisen:'iron',Gold:'gold',Stein:'stone',Tribut:'tribute'}
 function read(filename){
   const url=new URL('../local/recherche/'+filename+'.csv',import.meta.url)
@@ -24,7 +28,7 @@ const wardKeys={philosophy:4006,lawSchools:6002,scientificMethod:8012,civilLiber
 const buildingKeys={...structureKeys,...dockKeys,...wardKeys}
 function checkGroups(profile){
   const groups=new Map(read(profile+'/Gruppen').map(g=>[+g.ID,g]))
-  const types=[...Object.keys(buildings),'town','capital']
+  const types=[...Object.keys(buildings),'town','capital'].filter(t=>t!=='hospital')
   for(const type of types)assert.ok(isBuilding(type),type+' missing from building bonuses')
   assert.ok(!isBuilding('villager'))
   const result=new Map()
@@ -55,6 +59,7 @@ for(const profile of ['EE','AoC']){
   const costs=read(profile+'-Forschung')
   const effects=read(profile+'/Forschungsfolgen')
   const areas=new Map(read(profile+'/Bereiche').map(area=>[+area.ID,area]))
+  console.log(profile,'hospital matches',auditMedicine(costs,effects,read(profile+'-Bauten'),[...areas.values()]))
   assert.equal(kernel.ward_radius(0),+areas.get(9).Radius_roh,profile+' base university radius')
   const groups=checkGroups(profile)
   const links=read(profile+'/Techniklinks')

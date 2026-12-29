@@ -8,7 +8,7 @@ import {civic,isTown} from './civic.js'
 const base={
   dock:buildings.dock.hp,
   town:civic.town.hp,capital:civic.capital.hp,settlement:civic.settlement.hp,
-  granary:civic.granary.hp,house:buildings.house.hp,university:buildings.university.hp,
+  granary:civic.granary.hp,house:buildings.house.hp,university:buildings.university.hp,hospital:buildings.hospital.hp,
   archery:archeryRange.hp,barracks:1500,farm:100,
 }
 export const isBuilding=type=>Object.hasOwn(base,type)

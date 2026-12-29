@@ -10,7 +10,9 @@ node tests/catalogue.mjs
 cargo test --locked --manifest-path tools/rules/Cargo.toml
 ```
 
-Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Mit dem Hafen und dem Fischerboot umfasst die Prüfung 10 Gebäude und 42 Technologien je Profil, 43 Einheiten und 14 Epochen im Grundspiel sowie 44 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
+Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Mit dem [Hospital](hospital.md) umfasst die Prüfung 11 Gebäude und 60 Technologien je Profil, 43 Einheiten und 14 Epochen im Grundspiel sowie 44 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
+
+Für das Hospital ist 65535 als interne Objektnummer reserviert. Der lokale Familienvergleich überspringt dieses Gebäude, bis die Originalkennung bestätigt ist. Der öffentliche Prüfer verlangt Familie 3 und prüft die vier Reihen mit allen 18 Preisen und Voraussetzungen.
 
 ## Herkunft und Veröffentlichung
 

@@ -1,3 +1,4 @@
+import {medicalResearch} from './medicine.js'
 import {validateTiers} from './progression.js'
 import {kernel} from './kernel.js'
 // Cost and percent reduction of time per resource unit. Each chain is
@@ -106,7 +107,9 @@ export function protectedByUniversity(game,target){
   return game.entities.some(site=>site.type==='university'&&site.owner===target.owner&&
     site.hp>0&&!site.buildLeft&&kernel.ward_covers(level,site.x-target.x,site.z-target.z))
 }
+technologies.push(...medicalResearch)
 export function enabled(game,tech){
+  if(tech.site==='hospital')return game.medicine===1
   if(tech.universityWard)return game.ward===1
   if(tech.dockRepair)return game.shipyard===1
   if(tech.resource==='forage')return game.foraging===1

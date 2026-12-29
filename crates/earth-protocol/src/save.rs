@@ -20,6 +20,7 @@ pub enum Component {
     Shipyard,
     Attributes,
     Ward,
+    Medicine,
 }
 
 impl Component {
@@ -64,6 +65,7 @@ mod tests {
             Component::Shipyard,
             Component::Attributes,
             Component::Ward,
+            Component::Medicine,
         ] {
             assert!(component.compatible(None, None));
             assert!(component.compatible(Some(1), Some(1)));

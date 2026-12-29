@@ -1,5 +1,5 @@
 //! Native audit of project-owned data. No input from local research is bundled.
-use earth_sim::{abilities, fishing, harvest, progression, shipyard, transport};
+use earth_sim::{abilities, fishing, harvest, medicine, progression, shipyard, transport};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -75,6 +75,10 @@ enum Effect {
     Fee(u8),
     DockRepair(u32),
     UniversityWard(u32),
+    CitizenCombat(u32),
+    Healing(u32),
+    CitizenSpeed(u32),
+    Population(u32),
     BuildingHp(u16),
     BuildingSight(u16),
 }
@@ -168,6 +172,8 @@ impl Catalogue {
         let mut families: BTreeMap<_, _> = self
             .buildings
             .iter()
+            // The local Gold audit cannot resolve the scenario-only ID.
+            .filter(|b| b.id.0 != "hospital")
             .map(|b| (b.object.0, b.family.0))
             .chain(self.units.iter().map(|u| (u.object.0, u.family.0)))
             .collect();
@@ -287,6 +293,59 @@ impl Catalogue {
                 return Err(format!("conflicting upgrade {}", u.id.0));
             }
         }
+        let hospital = self
+            .buildings
+            .iter()
+            .find(|b| b.id.0 == "hospital")
+            .ok_or("missing hospital")?;
+        if hospital.object.0 != u16::MAX || hospital.family.0 != 3 {
+            return Err("invalid hospital object".into());
+        }
+        let mut medical = 0;
+        for (line, epochs) in medicine::LINES.iter().zip(medicine::EPOCHS) {
+            let mut previous = None;
+            for (i, &epoch) in epochs.iter().enumerate() {
+                let rank = i as u32 + 1;
+                let id = format!("{line}{rank}");
+                let r = self
+                    .research
+                    .iter()
+                    .find(|r| r.id.0 == id)
+                    .ok_or("missing medical research")?;
+                let cost = Cost {
+                    food: medicine::medicine_food(rank),
+                    gold: medicine::medicine_gold(rank),
+                    ..Default::default()
+                };
+                let actual = match r.effect {
+                    Effect::CitizenCombat(n) => ("citizenCombat", n),
+                    Effect::Healing(n) => ("healing", n),
+                    Effect::CitizenSpeed(n) => ("citizenSpeed", n),
+                    Effect::Population(n) => ("population", n),
+                    _ => return Err(format!("invalid medical effect {id}")),
+                };
+                if r.site.0 != "hospital"
+                    || actual != (*line, rank)
+                    || r.price != cost
+                    || r.ticks != medicine::medicine_ticks()
+                    || u32::from(r.epoch) != epoch
+                    || r.requires.as_ref() != previous
+                {
+                    return Err(format!("invalid medical research {id}"));
+                }
+                previous = Some(&r.id);
+                medical += 1;
+            }
+        }
+        if self
+            .research
+            .iter()
+            .filter(|r| r.site.0 == "hospital")
+            .count()
+            != medical
+        {
+            return Err("extra hospital research".into());
+        }
         let mut prior = None;
         for (i, id) in abilities::WARD_IDS.iter().enumerate() {
             let level = i as u32 + 1;
@@ -392,6 +451,10 @@ impl Catalogue {
                     };
                     r.site.0 == site && (1..100).contains(&percent)
                 }
+                Effect::CitizenCombat(_)
+                | Effect::Healing(_)
+                | Effect::CitizenSpeed(_)
+                | Effect::Population(_) => r.site.0 == "hospital",
                 Effect::UniversityWard(_) => {
                     r.site.0 == "university" && abilities::WARD_IDS.contains(&r.id.0.as_str())
                 }

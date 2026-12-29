@@ -21,6 +21,8 @@ import {quote,levels,value} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
+import {medicalRank} from '../web/medicine.js'
+import {citizenHealth,strengthen,heal} from './medicine.js'
 import {technologies,techById,available,dockLevel,enabled} from '../web/research.js'
 import {advancement,settingsFor} from '../web/epochs.js'
 // River settlement scenario. All clocks are integer simulation ticks (10 Hz).
@@ -44,7 +46,8 @@ const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
   landPoint(settings,x,z,.35)
 
 function spawn(game, type, owner, x, z) {
-  const maxHp = isBuilding(type)?buildingHealth(type,game.players[owner]):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
+  const maxHp = type==='villager'&&game.medicine?citizenHealth(game.players[owner]):
+    isBuilding(type)?buildingHealth(type,game.players[owner]):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
   const entity = { id: game.nextId++, type, owner, x, z, hp: maxHp, maxHp }
   if(type==='boat')Object.assign(entity,{order:null,load:0,resource:'food'})
   else if (mobile(entity)) Object.assign(entity, { order:null, cooldown:0 })
@@ -56,7 +59,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,ward:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,ward:1,medicine:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -119,7 +122,7 @@ export function hostile(game,a,b){
 }
 
 // Private codes for scenario fixtures without a production catalogue entry.
-const scenarioObjects=new Map([['hospital',0x10000],['wall',0x10001],['tower',0x10002],['gate',0x10003]])
+const scenarioObjects=new Map([['wall',0x10001],['tower',0x10002],['gate',0x10003]])
 export function contenders(game){
   const alive=new Set()
   for(const e of game.entities){
@@ -325,8 +328,9 @@ export function command(game,owner,cmd) {
     } else {
       const structure=kind??'barracks'
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
+      if(structure==='hospital'&&game.medicine!==1)return 'invalid'
       if(structure==='dock'&&(!game.fishing||p.epoch<2))return 'epoch'
-      if(structure==='archery'?!canBuildRange(p):['farm','granary','university'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
+      if(structure==='archery'?!canBuildRange(p):['farm','granary','university','hospital'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
       const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings)
       if(error)return error
@@ -423,6 +427,7 @@ function navigation(game,owner) {
       buildings.every((e,i)=>e===cached.buildings[i])) return cached
   const nav=graph(buildings,game.settings)
   nav.player=game.players[owner]
+  nav.medicine=game.medicine
   cache.set(owner,nav)
   return nav
 }
@@ -550,7 +555,7 @@ function approach(nav,unit,target,reach) {
     dest=waypoint
   }
   const len=distance(unit,dest)
-  let speed=unit.type==='soldier'?0.45:0.36
+  let speed=unit.type==='soldier'?0.45:nav.medicine?kernel.medical_speed(medicalRank(nav.player,'citizenSpeed')):0.36
   if(unit.unit&&nav.player.improvements){
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)
     speed=value(type,levels(nav.settings.profile,nav.player,type),2,speed)
@@ -574,6 +579,8 @@ function hit(game,attacker,target,zones=[]){
   const {byId}=catalogue(profile)
   const object=e=>e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
   return damage(profile,object(attacker),object(target),{
+    attack:game.medicine&&attacker.type==='villager'?
+      kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat')):undefined,
     attackLevels:attacker.due?attacker.levels??0:levels(profile,game.players[attacker.owner],byId.get(attacker.unit)),
     defenseLevels:levels(profile,game.players[target.owner],byId.get(target.unit)),
     morale:Math.max(target.morale??0,moraleFor(zones,target)),
@@ -924,6 +931,7 @@ export function step(game) {
     const p=game.players[e.owner]
     if (techById.has(job.kind)) {
       p.tech?.push(job.kind)
+      if(techById.get(job.kind).citizenCombat)strengthen(game,e.owner)
       if(techById.get(job.kind).buildingHp)reinforce(game,e.owner)
       if(job.kind==='research')p.researched=true
     }
@@ -956,6 +964,7 @@ export function step(game) {
     const cost=costs[isTown(site.type)?'settlement':site.type]
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
+  if(game.medicine&&kernel.medical_pulse(game.tick))heal(game)
   if(game.shipyard&&kernel.shipyard_pulse(game.tick))repairFleet(game)
   if(game.harvest&&game.entities.some(e=>e.owner===-1&&!e.hp)){
     replaceDepleted(game,byId,(worker,source)=>{
