@@ -3,8 +3,26 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
 const url=(process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room=test-'+Date.now()
 const errors=[]
-async function join(){
+// Record only command metadata and stock, never join packets or seat tokens.
+const research={sent:[],errors:[]}
+function traceResearch(socket){
+  socket.on('framesent',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.type==='command'&&packet.cmd.type==='research')
+      research.sent.push({seq:packet.seq,tick:packet.tick,kind:packet.cmd.kind})
+  })
+  socket.on('framereceived',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.type==='error')research.errors.push(packet.message)
+    if(packet.type!=='state'||!packet.game.players[0])return
+    const {food,wood}=packet.game.players[0]
+    research.latest={tick:packet.game.tick,food,wood}
+    if(food===1100&&wood===450)research.paid??=research.latest
+  })
+}
+async function join(trace=false){
   const page=await browser.newPage({viewport:{width:1152,height:720}})
+  if(trace)page.once('websocket',traceResearch)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
   await page.goto(url+(process.env.LITE?'&lite&fps=1':''))
@@ -12,14 +30,23 @@ async function join(){
   return page
 }
 try{
-  const a=await join()
+  const a=await join(true)
   await a.locator('#population').getByText(/6\/200/).waitFor()
   await a.screenshot({path:'build/river.png'})
   const b=await join()
   await a.getByText('Spieler 1 · 2/2 online').waitFor()
   await b.getByText('Spieler 2 · 2/2 online').waitFor()
-  await a.getByRole('button',{name:/^Handaxt/}).click()
-  await a.locator('#stock').getByText('1100').waitFor()
+  try{
+    await a.getByRole('button',{name:/^Handaxt/}).click()
+    await a.locator('#stock').getByText('1100').waitFor()
+    assert.equal(research.sent.length,1)
+    assert.deepEqual(research.errors,[])
+    assert.ok(research.paid)
+    console.log('Hand axe',research)
+  }catch(error){
+    console.error('Hand axe',research,await a.locator('#stock').textContent())
+    throw error
+  }
   await b.reload()
   await b.getByText('Spieler 2 · 2/2 online').waitFor()
   await a.getByRole('button',{name:/^Handaxt/}).waitFor({state:'detached'})
