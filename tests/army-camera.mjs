@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+import {chromium} from 'playwright'
+import {step} from '../src/sim.js'
+import {updateVision,playerView} from '../src/visibility.js'
+import {browserMemory} from '../tools/browser-memory.mjs'
+import {fixture} from './helpers/army.js'
+
+const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
+const out=process.env.ARMY_OUT||'build/army-camera'
+mkdirSync(out,{recursive:true})
+const runs=Number(process.env.ARMY_RUNS||3)
+assert.ok(Number.isInteger(runs)&&runs>0)
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
+  args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface',
+    '--disable-gpu-compositing','--enable-webgl-developer-extensions']})
+
+// The game renderer, assets and WASM come from the running container. Inject
+// only a minimal DOM in Playwright. No debug endpoint or spectator privilege.
+async function run(profile,width,height){
+  const {game,lobby,fog}=fixture(profile)
+  game.teams=lobby
+  step(game)
+  const state=playerView(game,7,updateVision(game,fog)[7])
+  assert.equal(state.entities.filter(e=>e.type==='soldier').length,2048)
+  const page=await browser.newPage({viewport:{width,height}})
+  const errors=[]
+  page.on('pageerror',err=>errors.push(err.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await page.route('**/army.html',route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
+    <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+    <style>body{margin:0}#map{position:fixed;bottom:0;right:0}</style>
+    <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
+  await page.goto(origin+'/army.html')
+  const gpu=await page.evaluate(async state=>{
+    const {view}=await import('/view.js')
+    const {moraleZones}=await import('/morale.js')
+    const canvas=document.querySelector('#world')
+    const gl=canvas.getContext('webgl2',{antialias:true})
+    if(!gl)throw Error('WebGL2 unavailable')
+    const info=gl.getExtension('WEBGL_debug_renderer_info')
+    const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+    let phase,at,frame,frames,sceneGraph,eye
+    const passes=['shadow','beforeGround','ground','afterGround']
+    const queries=[]
+    // Separate sequential shadow and colour passes without a blocking read.
+    function measure(name,renderer){
+      if(!sceneGraph&&renderer){
+        const shadows=renderer.shadowMap
+        const render=shadows.render
+        shadows.render=function(...args){
+          if(!sceneGraph){
+            sceneGraph=args[1]
+            eye=args[2]
+            const land=sceneGraph.children.find(n=>n.geometry?.attributes.terrainZone)
+            land.onBeforeRender=()=>measure('ground')
+            land.onAfterRender=()=>measure('afterGround')
+          }
+          measure('shadow')
+          render.apply(this,args)
+          measure('beforeGround')
+        }
+      }
+      if(!frames)return
+      const now=performance.now()
+      if(name==='camera'){
+        frame={start:now}
+        frames.push(frame)
+      }else{
+        frame[phase]=now-at
+        if(timer&&passes.includes(phase))gl.endQuery(timer.TIME_ELAPSED_EXT)
+      }
+      if(timer&&passes.includes(name)){
+        const query=gl.createQuery()
+        gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
+        queries.push({frame,key:name+'GPU',query})
+      }
+      phase=name;at=now
+    }
+    const scene=await view(canvas,document.querySelector('#map'),undefined,measure)
+    const target=state.entities.filter(e=>e.type==='soldier'&&e.owner===7)
+      .sort((a,b)=>Math.hypot(a.x,a.z+19)-Math.hypot(b.x,b.z+19))[0]
+    scene.playbackTime(state.tick,0)
+    scene.sync(state,[target.id],moraleZones(state.entities,state.settings.moraleMode))
+    const next=()=>new Promise(requestAnimationFrame)
+    let distance=38
+    function move(x,z,d,tick){
+      scene.center.set(x,0,z)
+      if(distance!==d)canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(d/distance)}))
+      distance=d
+      scene.playbackTime(tick,0)
+    }
+    const {x,z}=target
+    move(x,z,52,state.tick)
+    for(let i=0;i<60;i++)await next()
+    window.track=async stage=>{
+      const n=120
+      frames=[]
+      for(let i=0;i<=n;i++){
+        const t=i/n,s=Math.sin(Math.PI*t)
+        const tick=state.tick+i/6
+        if(stage==='pan')move(x+20*Math.sin(2*Math.PI*t),z,52,tick)
+        if(stage==='near')move(x,z,52-42*Math.min(1,2*t),tick)
+        if(stage==='return')move(x+41*s,z+62*s,10,tick)
+        await next()
+        if(stage==='return'&&i===n/2&&sceneGraph.children.some(n=>n.userData.id===target.id))
+          throw Error('Target never left the frustum')
+      }
+      const samples=frames
+      frames=null
+      if(samples.length!==n+1||scene.contextLost())throw Error('Missing frames or lost context')
+      move(x,z,distance,state.tick)
+      // Let the camera settle and drain asynchronous timers outside the sample.
+      for(let i=0;i<30;i++)await next()
+      if(timer){
+        const nullTimer=gl.getParameter(timer.GPU_DISJOINT_EXT)
+        for(const {frame,key,query} of queries){
+          if(!nullTimer&&gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))
+            frame[key]=gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6
+          gl.deleteQuery(query)
+        }
+        queries.length=0
+      }
+      for(const f of samples){
+        f.color=f.beforeGround+f.ground+f.afterGround
+        f.colorGPU=f.beforeGroundGPU+f.groundGPU+f.afterGroundGPU
+      }
+      const node=sceneGraph.children.find(n=>n.userData.id===target.id)
+      if(!node?.children.at(-1).visible||!node.getObjectByName('figure').castShadow)
+        throw Error('Missing selected figure, ring or shadow')
+      if(stage!=='pan'){
+        const point=node.position.clone()
+        point.y+=1.55
+        point.project(eye)
+        const hit=scene.pick((1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2)
+        if(hit.id!==target.id)throw Error('Missed figure on '+stage+': '+hit.id)
+      }
+      const selected=scene.rectangle(0,0,innerWidth,innerHeight,7)
+      if(!selected.includes(target.id))throw Error('Lost selection on '+stage)
+      const elapsed=samples.slice(1).map((f,i)=>f.start-samples[i].start)
+      samples.pop()
+      function stats(values){
+        values.sort((a,b)=>a-b)
+        return [.5,.95,.99].map(q=>+values[Math.ceil(q*values.length)-1].toFixed(3))
+      }
+      const result={fps:+(n*1000/elapsed.reduce((a,b)=>a+b)).toFixed(2),frame:stats(elapsed)}
+      for(const key of ['camera','animation','overlay','terrain','scene','shadow','color','ground','shadowGPU','colorGPU','groundGPU']){
+        const values=samples.map(f=>f[key]).filter(Number.isFinite)
+        result[key]=values.length===n?stats(values):null
+      }
+      return {...result,selected:selected.length}
+    }
+    return {name:info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL),timer:!!timer}
+  },state)
+  for(let run=1;run<=runs;run++)for(const stage of ['pan','near','return']){
+    const result=await page.evaluate(stage=>window.track(stage),stage)
+    if(run===1){
+      // A building on the way back can temporarily lift the camera.
+      // Let that pitch decay before comparing frozen images.
+      if(stage==='return')await page.waitForTimeout(3000)
+      await page.screenshot({path:out+'/'+profile+'-'+width+'-'+stage+'.jpg',quality:90})
+    }
+    assert.deepEqual(errors,[])
+    console.log(JSON.stringify({profile,width,height,run,stage,chromium:browser.version(),gpu,...result,memory:await browserMemory()}))
+  }
+  await page.close()
+}
+
+try{
+  for(const [w,h] of [[1280,800],[1920,1080]])for(const profile of ['EE','AoC'])await run(profile,w,h)
+}finally{await browser.close()}

@@ -113,3 +113,34 @@ test('work equipment follows the order, resource, LOD and return trip',()=>{
   }
   releaseRig(root)
 })
+
+test('rifle and mortar grips survive LOD, recoil and return to rest',()=>{
+  for(const gear of ['rifle','mortar']){
+    const unit=person(true,0x4398cc,1,gear)
+    const e={id:1}
+    const angles=()=>unit.children[2].children.slice(0,2).flatMap(arm=>{
+      const fore=arm.children[0]
+      return [arm,fore,...fore.children].flatMap(bone=>bone.quaternion.toArray())
+    })
+    pose(unit,e,0,false)
+    const rest=angles()
+    detail(unit,70)
+    pose(unit,e,250,false)
+    assert.deepEqual(angles(),rest)
+    pose(unit,e,250,true)
+    assert.notDeepEqual(angles(),rest)
+    e.order={type:'attack'}
+    pose(unit,e,250,false)
+    const recoil=angles()
+    assert.notDeepEqual(recoil,rest)
+    detail(unit,12)
+    pose(unit,e,100,false)
+    assert.notDeepEqual(angles(),recoil)
+    pose(unit,e,250,false)
+    assert.deepEqual(angles(),recoil)
+    delete e.order
+    pose(unit,e,500,false)
+    assert.deepEqual(angles(),rest)
+    releaseRig(unit)
+  }
+})
