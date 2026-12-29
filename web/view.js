@@ -17,7 +17,11 @@ import {landscape} from './landscape.js'
 import {models,colors} from './models.js'
 
 export async function view(canvas,map){
-  const lite=new URLSearchParams(location.search).has('lite')
+  const params=new URLSearchParams(location.search)
+  const lite=params.has('lite')
+  const fps=Number(params.get('fps'))
+  const frameMs=Number.isFinite(fps)&&fps>=1?1000/fps:0
+  let nextRender=0
   const renderer=new T.WebGLRenderer({canvas,antialias:!lite})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
@@ -312,6 +316,10 @@ export async function view(canvas,map){
       if(indicator.visible)indicator.scale.setScalar(.28+elapsed*.92)
       if(indicator.visible)indicator.material.opacity=1-elapsed
     }
+    // Limit expensive 3D passes independently of camera input, picking,
+    // minimap updates and the server tick (especially on software WebGL).
+    if(ms<nextRender)return
+    nextRender=ms+frameMs
     animals(ms*.001);water(ms*.001,renderer,camera);renderer.render(scene,camera)
   })
   return {sync,pick,ground,rectangle,center,confirm,preview,march:marchView(scene)}

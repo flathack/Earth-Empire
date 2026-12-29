@@ -94,3 +94,7 @@ Die aktuelle Karte hat unbegrenzte Vorkommen, direkte Laufwege ohne Hindernispr�
 [Grafik und nächste Entwicklungsschritte](docs/produktion.md)
 
 [Recherche zu Epochen, Forschung und Einheiten](docs/recherche/README.md)
+
+### Bildrate bei Softwaregrafik
+
+Der optionale URL-Parameter `fps` begrenzt die 3D-Ausgabe, zum Beispiel `/?lite&fps=30`. Ohne Angabe bleibt sie unbegrenzt. Die Browser-Funktionstests mit `LITE=1` verwenden in der CI für die beiden Ansichten je höchstens ein 3D-Bild pro Sekunde, um die CPU für Eingaben und Netzwerkverkehr freizuhalten. Minikarte, Eingaben und der Simulationstakt laufen unabhängig davon weiter. Diese Läufe eignen sich nicht zur Leistungsbewertung.

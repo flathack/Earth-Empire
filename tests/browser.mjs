@@ -1,13 +1,13 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
 const url=(process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room=test-'+Date.now()
 const errors=[]
 async function join(){
   const page=await browser.newPage({viewport:{width:1152,height:720}})
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
-  await page.goto(url+(process.env.LITE?'&lite':''))
+  await page.goto(url+(process.env.LITE?'&lite&fps=1':''))
   await page.locator('#status').getByText(/online/).waitFor()
   return page
 }

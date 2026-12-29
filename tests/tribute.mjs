@@ -5,10 +5,10 @@ import {mkdir} from 'node:fs/promises'
 const dir='build/tribute'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
-const url=origin+'/?room=trade-'+Date.now()+'&profile=AoC&startEpoch=5'+(process.env.LITE?'&lite=1':'')
+const url=origin+'/?room=trade-'+Date.now()+'&profile=AoC&startEpoch=5'+(process.env.LITE?'&lite=1&fps=1':'')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
-  ['--enable-unsafe-swiftshader']})
+  ['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
 const errors=[],trace=[]
 let academy,sender
 async function join(lang){
