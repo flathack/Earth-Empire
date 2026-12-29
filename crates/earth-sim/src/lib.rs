@@ -21,6 +21,7 @@ pub mod simulation;
 pub mod terrain;
 pub mod traffic;
 pub mod tribute;
+pub mod victory;
 pub mod vision;
 pub mod workforce;
 use earth_protocol::MapRequest;

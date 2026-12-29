@@ -106,15 +106,31 @@ function pay(player,kind,price=costs[kind]) {
 
 // Fixed teams are assigned before the first tick. Legacy matches and
 // free-for-all rooms have no team array and each seat fights independently.
-export function hostile(game,a,b){
-  return a>=0 && b>=0 && a!==b &&
-    (!game.roles || (isPlayerRole(game.roles[a]) && isPlayerRole(game.roles[b]))) &&
-    (!game.teams || game.teams[a]!==game.teams[b])
+function side(game,owner){
+  if(!Number.isInteger(owner)||owner<0||game.roles&&!isPlayerRole(game.roles[owner]))return -1
+  return game.teams?.[owner]??owner
 }
 
+export function hostile(game,a,b){
+  return kernel.hostile_sides(side(game,a),side(game,b))!==0
+}
+
+// Private codes for scenario fixtures without a production catalogue entry.
+const scenarioObjects=new Map([['hospital',0x10000],['wall',0x10001],['tower',0x10002],['gate',0x10003]])
 export function contenders(game){
-  return new Set(game.entities.filter(e=>e.owner>=0&&e.hp>0&&!game.players[e.owner].resigned&&
-    (!game.movement||!e.planned)&&!['farm','granary','house','university','boat','dock'].includes(e.type)).map(e=>e.owner))
+  const alive=new Set()
+  for(const e of game.entities){
+    if(!(e.hp>0)||alive.has(e.owner)||side(game,e.owner)<0||game.players[e.owner].resigned)continue
+    const object=scenarioObjects.get(e.type)??structureID(game.settings?.profile??'EE',e.type)??0
+    if(kernel.sustains_side(object,!!game.movement&&!!e.planned))alive.add(e.owner)
+  }
+  return alive
+}
+
+function activeMask(alive){
+  let active=0
+  for(const owner of alive)active|=1<<owner
+  return active
 }
 
 export function command(game,owner,cmd) {
@@ -124,9 +140,7 @@ export function command(game,owner,cmd) {
   if(cmd.type==='tribute'){
     const alive=contenders(game)
     if(!alive.has(owner))return 'finished'
-    let active=0
-    for(const seat of alive)if(!game.roles||isPlayerRole(game.roles[seat]))active|=1<<seat
-    return transferTribute(cmd.gifts,game.players,owner,active)
+    return transferTribute(cmd.gifts,game.players,owner,activeMask(alive))
   }
   if (cmd.type==='resign') {
     // A resignation acts only on the authenticated seat. Never let a second
@@ -895,7 +909,9 @@ export function step(game) {
   }
   game.entities=game.entities.filter(e=>e.hp>0)
   if(game.players.length>1){
-    const alive=[...contenders(game)]
-    if(alive.length&&!alive.some(owner=>hostile(game,owner,alive[0])))game.winner=Math.min(...alive)
+    // Same four bits per seat as the lobby. No teams means free-for-all.
+    const teams=game.teams?.reduce((word,team,i)=>word|(team<<(4*i)),0)??0x76543210
+    const winner=kernel.conquest(game.players.length,teams,activeMask(contenders(game)))
+    if(winner>=0)game.winner=winner
   }
 }

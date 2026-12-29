@@ -117,3 +117,25 @@ node --test tests/visibility.test.js tests/team-rules.test.js tests/slot-rules.t
 ```
 
 Mit laufendem Docker-Container prüft `node tests/contact.mjs` einen ausgewählten gegnerischen Bürger in zwei Chromium-Profilen. Nach dem Rückzug verschwindet er aus der Nachricht, der Auswahl und der Minikarte und bleibt nach dem Wiedereinstieg verborgen. `GPU=1 node tests/reveal.mjs` prüft zusätzlich die Geländeaufdeckung. Beide Läufe bestanden bei 1280 × 800 auf der RTX 4090.
+
+## Eroberung und gleichzeitige Befehle
+
+Der Server wertet die festen Seiten, die verbleibenden Truppen und die Eroberung mit [earth-sim](../crates/earth-sim/src/victory.rs) aus. Ohne Lobby ist jeder Platz eine eigene Seite. Eine gesperrte Teamwahl behält die ursprünglichen Einzelteams bei. Bei einer Eroberung bezeichnet das Feld `winner` weiterhin den niedrigsten überlebenden Platz des siegreichen Teams. Allein im Übungsraum oder ohne überlebende Seite wird kein Gewinner eingetragen.
+
+1. Der Server verarbeitet bestätigte Befehle in Eingangsreihenfolge. Eine Aufgabe entfernt den Platz sofort aus der Menge gültiger Tributempfänger.
+2. Im nächsten Schritt entfernt die Simulation seine Einheiten und Gebäude. Kampf, Produktion, Bau und Reparatur werden abgeschlossen.
+3. Am Ende des Schritts prüft der Server die noch aktiven Seiten. Häuser, Universitäten, Kornspeicher, Farmen, Fischerboote und Docks allein verhindern keine Eroberung. Krankenhaus, Mauer, Turm und Tor werden mit Testobjekten geprüft. Sie sind bisher nicht baubar.
+
+Im [Versuch für EE und AoC](../tests/victory.test.js) bezahlt Platz 1 aus dem letzten Vorrat von 280 Nahrung zweimal 100 zuzüglich Gebühren. Bei nachfolgender Aufgabe von Platz 3 bleiben beide Zahlungen gebucht. Trifft die Aufgabe zuerst ein, wird die gesamte Zahlung abgelehnt. In beiden Reihenfolgen gewinnt das Team der Plätze 1 und 2 bei Tick 1. Ein Speicherstand zwischen den Befehlen und der Siegauswertung sowie das Replay reproduzieren das Ergebnis.
+
+### Wunderversuch im Rust-Kern
+
+Die [Recherche zum Grundspiel](recherche/README.md) nennt sechs Wunder und ihre Wirkungen. Der [native Versuch](../crates/earth-sim/tests/victory.rs) ordnet jedem Wunder einen Effekt zu. Begonnene Bauten belegen einen Platz, fertige Exemplare zählen einzeln zum Teamziel. Der Effekt bleibt aktiv, bis das letzte fertige Exemplar zerstört wird. Der Versuch schaltet den Wundersieg unabhängig von den Effekten ab.
+
+Mit dem **Testziel von zwei Wundern für drei Ticks** zerstört der Versuch bei Tick 3 eines der beiden Wunder und stellt es bei Tick 4 wieder her. Der Zähler verläuft über 1, 2, 0, 1, 2, 3. Das Team gewinnt bei Tick 6. Bei gleichzeitigem Ablauf entscheidet im Versuch die Platzreihenfolge, Eroberung hat Vorrang. Diese Tie-Break-Regeln, Freigabeepochen, Baugrenzen, Schwellen, Dauer und Mehrfachwirkungen müssen noch mit dem Original abgeglichen werden. Die Partie im Browser bietet bisher weder Wunderbau noch die konkreten Wirkungen auf Einheiten, Bevölkerung und Sicht oder einen Wundersieg an.
+
+### Prüfen
+
+- `cargo test --locked -p earth-sim --test victory` prüft alle Teamzuordnungen und Überlebendenkombinationen bei zwei bis vier Plätzen sowie 255 nichtleere Kombinationen bei acht Plätzen jeweils mit einem und acht Teams.
+- `npm test` prüft zusätzlich die Befehlsreihenfolge, die Sperre und die einzelnen Gebäudetypen. Beim Vergleich von [sechs KI-Duellen](../tests/slot-duel.test.js) mit dem Host aus `67e9883` stimmten die Prüfsummen von Endzustand und vollständigem Replay überein. Platz 2 gewann in beiden Profilen bei Tick 1960 auf der Flusskarte mit oder ohne aufgedecktes Gelände und bei Tick 1983 auf der Ebene mit Startwert 42.
+- Mit Docker prüfen `GPU=1 node tests/team-browser.mjs` und `node tests/tribute-batch.mjs` je drei Chromium-Plätze. Im ersten Lauf bestätigten alle drei nach dem Wiederbeitritt und der Aufgabe das Siegerteam. Im zweiten Lauf wurde ein gemeinsamer Befehl für fünf Rohstoffe und zwei Empfänger gebucht.

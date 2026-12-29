@@ -31,7 +31,7 @@ pub extern "C" fn lobby_controls(role: u32, resigned: bool) -> bool {
 }
 
 // Each u32 contains up to eight nibbles, least significant seat first.
-fn seat(word: u32, index: u32) -> u32 {
+pub(crate) fn seat(word: u32, index: u32) -> u32 {
     (word >> (4 * index)) & 15
 }
 
