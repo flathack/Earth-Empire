@@ -24,6 +24,14 @@ Alle Figuren entstehen im Projekt aus eigenen Profilen und Flächen. [Anatomie](
 
 Die Nahstufe beginnt unter 18 m Abstand zur Figur und endet ab 21 m. Die Fernstufe beginnt über 56 m und endet bei 50 m. Im Sparmodus entfällt die Nahstufe und der Fernwechsel erfolgt bei 32 bzw. 28 m. [Das Gelenkmodell](../web/rig.js) behält beim Wechsel Skelett und Pose. Instanzen mit gleicher Ausstattung teilen die Geometrie. Höchstens zwölf ungenutzte Varianten bleiben im Speicher.
 
+## Oberflächendetails
+
+[web/garment.js](../web/garment.js) unterscheidet Haut, Haar, Leder und Metall anhand ihrer bestehenden Finish-Parameter und ergänzt im Fragment-Shader feine, prozedurale Oberflächenvariationen: Poren und leichte Hautflecken, Haarsträhnen, Ledernarben und gebürstete Metallspuren. Die Muster werden über die Pixelfußbreite (`fwidth`) ausgeblendet, sobald sie in der Ferne kleiner als ein Pixel wären; dadurch bleibt die Spielansicht ruhig und es entstehen keine zusätzlichen Texturen oder Speicherkosten. Die Textil- und Holzmaserung sowie Rauheit und Metallanteil bleiben unverändert.
+
+![Vorher und mit Materialdetails in der Nahansicht](bilder/figuren/materialien-vergleich.jpg)
+
+Die Gegenüberstellung zeigt dieselbe Figurengruppe vor und nach der Änderung (Chromium 161.0.8219.4, ANGLE/OpenGL ES 3.2, RTX 4090, 1500 × 950). Die aktualisierte Nahaufnahme steht unter [faces.jpg](bilder/figuren/faces.jpg), die Arbeits- und Gelenkaufnahmen unter [work.jpg](bilder/figuren/work.jpg), [standing.jpg](bilder/figuren/standing.jpg) und [walk.jpg](bilder/figuren/walk.jpg). [tests/garment.test.js](../tests/garment.test.js) prüft die unveränderten Finish-Parameter und die Shader-Injektion für alle vier Materialmasken. Die Aufnahmen lassen sich mit `PEOPLE_ANGLE=gl node tests/portrait.mjs detail` neu erzeugen. Die Änderung ist eine subtile Materialverbesserung; Anatomie, starre Schulter- und Gelenkansätze, feste Gesichts- und Fingerposen sowie der Werkzeugauftreffpunkt bleiben offen.
+
 ## Messung
 
 [20 Figuren vorher](bilder/figuren/baseline.jpg) · [20 Figuren nachher](bilder/figuren/measured.jpg)

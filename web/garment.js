@@ -17,9 +17,34 @@ surface.onBeforeCompile=shader=>{
     float thread=dot(fade,sin(weaveUV))*.064;
     float yarn=sin(38.*localPoint.y+sin(21.*localPoint.x))*sin(43.*(localPoint.x-localPoint.z));
     float wear=sin(201.*localPoint.y+14.*sin(18.*localPoint.z))*cos(131.*localPoint.x);
+    // Material classes are separated by their existing finish parameters:
+    // skin (.59,0,.08), hair (.84,0,.36), leather (.65,0,.26), metal (.37,.78,.08).
+    float skinMask=(1.-step(.1,finishParams.y))*smoothstep(.54,.58,finishParams.x)*(1.-smoothstep(.61,.64,finishParams.x));
+    float hairMask=(1.-step(.1,finishParams.y))*smoothstep(.80,.82,finishParams.x)*(1.-smoothstep(.86,.89,finishParams.x));
+    float leatherMask=(1.-step(.1,finishParams.y))*smoothstep(.63,.64,finishParams.x)*(1.-smoothstep(.66,.68,finishParams.x));
+    float metalMask=step(.5,finishParams.y);
+    vec3 footprint=fwidth(localPoint);
+    float fineFade=1.-smoothstep(.0012,.004,max(footprint.x,max(footprint.y,footprint.z)));
+    float skinPore=sin(localPoint.x*920.+localPoint.z*640.+sin(localPoint.y*780.))
+      *sin(localPoint.y*1010.+localPoint.x*530.+cos(localPoint.z*870.));
+    float skinMottle=sin(localPoint.x*47.+localPoint.z*33.+sin(localPoint.y*53.));
+    float hairStrand=sin((localPoint.x*1.4+localPoint.z)*1280.+sin(localPoint.y*190.)*2.1)
+      *sin(localPoint.y*410.+localPoint.x*330.);
+    float leatherGrain=sin(localPoint.x*520.+sin(localPoint.y*430.))
+      *sin(localPoint.y*610.+localPoint.z*370.);
+    float metalBrush=sin(localPoint.y*940.+sin(localPoint.x*310.)*2.3)
+      *sin(localPoint.x*220.+localPoint.z*180.);
     diffuseColor.rgb*=1.+wear*.06*(finishParams.z+finishParams.y);
     diffuseColor.rgb*=1.+finishParams.z*(thread+.056*yarn);
-    float roughnessFactor=clamp(finishParams.x+.025*yarn,.23,1.);
+    diffuseColor.rgb*=1.+skinMask*(skinPore*fineFade*.13+skinMottle*.045);
+    diffuseColor.rgb*=1.+hairMask*(hairStrand*fineFade*.16+.035*sin(localPoint.y*670.));
+    diffuseColor.rgb*=1.+leatherMask*leatherGrain*fineFade*.08;
+    diffuseColor.rgb*=1.+metalMask*metalBrush*fineFade*.055;
+    float roughnessFactor=clamp(finishParams.x+.025*yarn
+      +skinMask*(skinPore*fineFade*.16+skinMottle*.04)
+      +hairMask*hairStrand*fineFade*.1
+      +leatherMask*leatherGrain*fineFade*.09
+      +metalMask*metalBrush*fineFade*.08,.23,1.);
   `).replace('#include <metalnessmap_fragment>','float metalnessFactor=finishParams.y;')
 }
 
