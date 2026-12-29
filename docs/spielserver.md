@@ -71,3 +71,27 @@ Die lokale Wiederholung des aus dem Volume kopierten Spielstands reproduzierte a
 Der Lauf mit 24c78e6 begann im Standardprofil mit zwei Chromium-Clients. Der zweite Client kehrte nach Schritt 403 zurück. Der Testprozess endete bei Schritt 2.314 durch SIGTERM. Die gesicherte Partie reproduzierte bis dahin 225 Befehle und 23 Prüfpunkte. Für die Fortsetzung wurden nur in einer isolierten Kopie beide Testplätze für neue Browserprofile freigegeben. Der Quellraum blieb erhalten. Diese Prüfung umfasst damit zwei getrennte Browsersitzungen.
 
 Der Docker-Server mit 6e65aa0 führte die Kopie ab Schritt 2.314 fort. Nach einem weiteren Seiten-Reload gewann Spieler 2 in Schritt 3.879. Beide Clients zeigten das richtige Ergebnis. Bau, Rohstoffgewinnung, Ausbildung, Forschung, Epochenaufstieg, Bewegung und Angriff waren im Protokoll vertreten. Die Wiederholung aller 297 Befehle bestätigte 39 Prüfpunkte einschließlich Endzustand mit SHA-256 `f2762eb87727c1fd24e54673c8ea7068e5167da7c61c68e37746148a1a09ebea`. Auch die drei Sicherungen bei 3.600, 3.700 und 3.800 Schritten bestanden separat.
+
+## Flusswacht mit Brücke, Forschung und Einheitenverbesserung
+
+Am 29.12.2026 spielten zwei getrennte Chromium-151-Profile auf dem Docker-Stand ae4670b eine Partie mit dem Grundspielprofil. Der Test `tests/duel.mjs` verwendete Lite und zwei über die öffentliche WebSocket-Schnittstelle gesteuerte Testspieler. Die Partie begann in der Kupferzeit und endete in der Bronzezeit. Die maximal erlaubte Epoche blieb bei 14. Es gab keinen Abbruch und keine gemeldeten Browserfehler.
+
+| Ereignis | Simulationsschritt |
+| --- | ---: |
+| Erste mitgeführte Rohstoffe beider Seiten | 30 |
+| Erste Ablieferung beider Seiten | 56 |
+| Erste ausgebildete Einheit beider Seiten | 76 |
+| Erste neue Technologie beider Seiten | 92 |
+| Erstes fertiggestelltes neues Gebäude beider Seiten | 109 |
+| Bronzezeit beider Seiten | 382 |
+| Neuladen und Wiederbeitritt von Spieler 2, ausgelöst bei | 402 |
+| Erster angenommener Angriffsbefehl beider Seiten | 624 |
+| Eroberung durch Spieler 1 | 1975 |
+
+[Serverbericht aus der Wiederholung](bench/duell.json) mit 163 Befehlen und 20 geprüften Zuständen. Auch die Sicherungen bei den Schritten 1700, 1800 und 1900 ließen sich jeweils bis zur gespeicherten Prüfsumme nachspielen. Der Wiederbeitritt stammt aus dem Browserprotokoll. Die Simulation speichert keine Verbindungsereignisse. Die Browser meldeten Befehle zum Sammeln, Bauen, Ausbilden, Forschen, Aufwerten, Epochenwechsel, Bewegen und Angreifen.
+
+| Spieler 1 | Spieler 2 |
+| --- | --- |
+| ![Sieg und intakte Siedlung](bilder/duell/platz-1.jpg) | ![Niederlage und zerstörte Siedlung](bilder/duell/platz-2.jpg) |
+
+Der Lauf bestätigt den Ablauf der Flusskarte. Die Kameramessungen im [Grafikbericht](bench/README.md) erfolgten separat. Ein gleichartig gemessener Vergleich mit der bereitgestellten Gold Edition fehlt.

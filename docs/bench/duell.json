@@ -1,0 +1,32 @@
+{
+    "start": 0,
+    "end": 1975,
+    "winner": 1,
+    "orders": 163,
+    "checks": 20,
+    "hash": "f76363962a3c762d513b0782bedba2f4c7590aaf453e49be5773bbf33e05aae8",
+    "seats": [
+        {
+            "seat": 1,
+            "startEpoch": 3,
+            "firstLoad": 30,
+            "firstDelivery": 56,
+            "firstBuilding": 109,
+            "firstRecruit": 76,
+            "firstResearch": 92,
+            "firstAdvance": 382,
+            "firstAttackOrder": 624
+        },
+        {
+            "seat": 2,
+            "startEpoch": 3,
+            "firstLoad": 30,
+            "firstDelivery": 56,
+            "firstBuilding": 109,
+            "firstRecruit": 76,
+            "firstResearch": 92,
+            "firstAdvance": 382,
+            "firstAttackOrder": 624
+        }
+    ]
+}
