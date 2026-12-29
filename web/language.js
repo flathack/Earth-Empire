@@ -1,4 +1,10 @@
 const english={
+  'Keine lokale Stimme verfügbar.':'No local voice available.',
+  'Ton und Untertitel':'Sound and captions','Stummschalten':'Mute','Untertitel':'Captions',
+  'Musik':'Music','Umgebung':'Ambience','Effekte':'Effects','Bedienung':'Interface sounds',
+  'Sprache':'Voice','Probehören':'Test sound','Sprachmeldungen benötigen eine lokale Systemstimme.':'Voice alerts require a local system voice.',
+  'Wir werden angegriffen!':'We are under attack!','Gebäude fertig.':'Building complete.',
+  'Geschützfeuer':'Artillery fire','Kampf':'Combat','Arbeit':'Work','Ruderschlag':'Oars',
   'Transportboot':'Transport boat','Passagiere':'Passengers',
   'Ein angehaltenes Transportboot mit passenden Plätzen wählen':'Select one stopped transport with suitable capacity',
   'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen':'Choose open ground on the same bank within 6 m',

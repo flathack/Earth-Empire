@@ -2,6 +2,8 @@
 
 Das Tastatursymbol oben rechts öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich zwölf Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
 
+Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienung und Sprachmeldungen getrennt einstellen.
+
 ## Einheiten und Gruppen
 
 - Linksklick wählt ein Ziel, ein gezogener Rahmen eigene bewegliche Einheiten. Strg + Klick oder Strg + Rahmen erweitert die Auswahl. Doppelklick wählt eigene Einheiten desselben Typs im Bildausschnitt.

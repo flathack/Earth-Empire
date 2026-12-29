@@ -1,3 +1,4 @@
+import {gameAudio} from './audio.js'
 import {receiveStates,stateCodec} from './state-stream.js'
 import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
 import {kernel} from './kernel.js'
@@ -98,6 +99,7 @@ const scene=await view(canvas,$('map'),resumeInput).catch(error=>{
   $('actions').inert=true
   throw error
 })
+const sound=gameAudio(t,scene.listener)
 const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
 const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
@@ -178,6 +180,7 @@ function send(type,extra={}){
   if(replay.active()||graphicsLost||scene.contextLost()||observer()||game?.winner!=null||$('waiting').open||game?.players[player]?.resigned)return
   if(ws.readyState!==1||!game||seq===null)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify(orderPacket(player,game.tick,++seq,{type,ids,...extra})))
+  sound.confirm()
 }
 function showFish(){
   // Resolve the current positions and visibility at click time.
@@ -423,6 +426,7 @@ function connect(){
     $('actions').replaceChildren()
     tributes.disconnect()
     game=null
+    sound.sync(null,player)
     notice(message,0)
   }
   ws.onopen=()=>ws.send(JSON.stringify({type:'join',stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
@@ -472,6 +476,7 @@ function connect(){
       if(observer())notice('Beobachter')
       focused=true
     }
+    sound.sync(m.lobby?null:game,player)
     const identity=observer()||m.lobby?.roles?.[player]==='observer'?'Beobachter':'Spieler'
     $('status').textContent=solo?t('Einzelspieler · gegen Computer'):t(identity)+' '+(player+1)+' · '+onlineCount(m)
     refresh()
@@ -483,6 +488,7 @@ function connect(){
     }
   })
   ws.onclose=e=>{
+    sound.sync(null,player)
     replay.disconnect()
     if(e.code===4002)return releaseSeat('Der Gastgeber hat deinen Platz neu vergeben.')
     const reason=e.code===4001?'Spielplatz in einem anderen Fenster geöffnet':'Verbindung wird wiederhergestellt …'
