@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame,command,step} from '../src/sim.js'
+import {kernel} from '../web/kernel.js'
+import {worldSize,landing} from '../web/terrain-rules.js'
+import {checkSite} from '../web/construction.js'
+
+function harbor(game,seat){
+  worldSize(game.settings)
+  const ptr=kernel.terrain_harbor(seat)
+  if(!ptr)return null
+  return Array.from(new Float64Array(kernel.memory.buffer,ptr,6))
+}
+
+for(const terrainKind of [0,1,4,5,6])test('atlas harbor on landscape '+terrainKind+' builds and delivers fish',()=>{
+  const game=createGame(2,{profile:terrainKind%2?'AoC':'EE',mapType:'generated',terrainKind,mapSize:0,seed:42,startEpoch:4,stock:'deathmatch'})
+  const [x,z,u,v,a,b]=harbor(game,0)
+  assert.deepEqual(landing(game.settings,x,z),{x:u,z:v})
+  const worker=game.entities.find(e=>e.owner===0&&e.type==='villager')
+  const fish=game.entities.find(e=>e.type==='fish'&&e.x===a&&e.z===b)
+  assert.ok(fish)
+  assert.equal(command(game,0,{type:'build',kind:'dock',ids:[worker.id],x,z}),null)
+  const dock=game.entities.at(-1)
+  assert.deepEqual([dock.type,dock.x,dock.z],['dock',x,z])
+  for(let i=0;i<650&&dock.buildLeft;i++)step(game)
+  assert.equal(dock.buildLeft,0)
+  assert.equal(command(game,0,{type:'train',kind:'boat',ids:[dock.id]}),null)
+  for(let i=0;i<200&&game.entities.at(-1).type!=='boat';i++)step(game)
+  const boat=game.entities.at(-1)
+  assert.equal(boat.type,'boat')
+  const food=game.players[0].food
+  assert.equal(command(game,0,{type:'gather',ids:[boat.id],target:fish.id}),null)
+  for(let i=0;i<450&&game.players[0].food===food;i++)step(game)
+  assert.ok(game.players[0].food>food)
+})
+
+test('atlas suggestions pass authoritative build orders at 450 coastal starts',()=>{
+  let checked=0
+  for(const terrainKind of [0,1,2,3,4,5,6])for(let mapSize=0;mapSize<6;mapSize++){
+    for(const [count,seed] of [[2,0],[5,42],[8,4294967295]]){
+      const game=createGame(count,{mapType:'generated',terrainKind,mapSize,seed,startEpoch:4,stock:'deathmatch'})
+      assert.equal(harbor(game,count),null)
+      for(let seat=0;seat<count;seat++){
+        const plan=harbor(game,seat)
+        if([2,3].includes(terrainKind)){assert.equal(plan,null);continue}
+        const [x,z]=plan
+        const displayed={x:Number(x.toFixed(2)),z:Number(z.toFixed(2))}
+        const label=[terrainKind,mapSize,count,seed,seat].join('/')
+        assert.equal(checkSite(game.entities,seat,'dock',displayed,game.settings).error,undefined,label)
+        const worker=game.entities.find(e=>e.owner===seat&&e.type==='villager')
+        // Each suggestion describes an untouched start, independent of other players' orders.
+        const match=structuredClone(game)
+        assert.equal(command(match,seat,{type:'build',kind:'dock',ids:[worker.id],x,z}),null,label)
+        const site=match.entities.at(-1)
+        assert.deepEqual([site.x,site.z],[x,z],label)
+        checked++
+      }
+    }
+  }
+  assert.equal(checked,450)
+})

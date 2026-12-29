@@ -6,6 +6,14 @@ Der Rust-Kern in `earth-sim::terrain` erzeugt Höhen, Startflächen und Rohstoff
 
 Nach dem Compose-Start den [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=2&seats=4&seed=42) öffnen. Landschaft, Größe, Spielerzahl und Startwert werden in der Adresse gespeichert. Bei gleichem Build erzeugt der Link dieselbe Karte. Die Ansicht zeigt die Höhen des Rust-Kerns als schattiertes Relief. Die Zahlen markieren Stadtzentren. Die Legende zählt die Vorkommen auf der gesamten Karte. Der Mauszeiger zeigt Weltkoordinaten und Höhe. Mit **Lobby mit dieser Karte öffnen** startet ein neuer Raum. Den Einladungslink an die anderen Spieler weitergeben. Bei nur einem Startplatz zeigt der Atlas eine Vorschau. Die Einzelspieleroption im Spiel nutzt zwei Plätze mit einem Computergegner.
 
+### Hafenvorschläge
+
+Unter der Karte einen Startplatz auswählen. Der goldene Ring markiert einen möglichen Hafen, der hellblaue einen erreichbaren Fischgrund. Angezeigt werden die Weltkoordinaten des Hafens und der direkte Abstand zum Fisch. Die Länge der tatsächlichen Bootsroute kann abweichen. Die Auswahl „Aus“ entfernt die Markierung. Auf Hochland und Ebene entfällt die Auswahl.
+
+Der [Rust-Kern](../crates/earth-sim/src/terrain/harbor.rs) sucht vom Stadtzentrum aus in Richtung der Fischgründe und auf seitlich versetzten Linien. Er prüft Abstände zu den Startobjekten, den Weg des ersten Bürgers um die Gebäude, die trockene Uferseite, die Bootsausfahrt und die Wasserroute zum Fisch. Die Suche ist eine Stichprobe. Sie kann weitere geeignete Flächen übersehen. Jeder Vorschlag gilt einzeln für die unberührte Karte. Er reserviert keinen Platz und ändert weder die Startobjekte noch die freie Platzierung. Im Spiel können andere Gebäude, Einheiten oder fehlende Sicht einen Bau verhindern.
+
+`cargo test -p earth-sim --test terrain_access` und `node --test tests/harbor.test.js` prüfen alle sieben Landschaften und sechs Größen. Bei zwei Plätzen wird Startwert 0 verwendet, bei fünf Plätzen 42 und bei acht Plätzen 4294967295. Alle 450 Küstenstarts bestanden den Bauauftrag mit ungerundeten Koordinaten. Auch die auf zwei Nachkommastellen angezeigten Positionen bestanden die Platzprüfung. Für 180 Binnenstarts gab es keinen Vorschlag. Auf jeder der fünf Wasserlandschaften hat ein Bürger auf der kleinsten Karte mit Startwert 42 einen Hafen gebaut. Ein dort ausgebildetes Boot hat Fisch abgeliefert. Die Messung betrifft die eigene Simulation. Der Vergleich von Klima, Höhen, Bauflächen und Ressourcen mit Referenzpartien steht aus.
+
 ## Spielbetrieb
 
 Der erste Beitritt legt die Karte fest. Abweichende Einstellungen späterer Teilnehmer ändern den Raum nicht. Beim Laden prüft der Server Kartentyp, Größe, Platzzahl, Startwert und die Versionen von Gelände und Vorkommen gegen die gespeicherte Karte und den Anfangszustand der Wiederholung. Die Oberfläche zeigt beim Beitritt die tatsächliche Karte des Raums.

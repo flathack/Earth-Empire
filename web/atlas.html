@@ -24,6 +24,11 @@ footer{padding-top:.6rem;font-variant-numeric:tabular-nums;flex-wrap:wrap}
 output{color:#f7d8a4}hr{border:none;border-top:1px solid #435153;margin:1.4rem 0}
 @media(min-width:861px){main{grid-template-columns:310px minmax(0,min(82vh,810px));justify-content:center}}
 @media(max-width:860px){main{display:flex;flex-direction:column;margin:1rem auto}aside{display:contents}header{order:-2}h1{order:-1;margin:0}figure{order:1;width:100%}form{order:0}section{order:2;width:100%}label,p{margin:0}hr{display:none}}
+#harbor-panel{margin-top:.6rem;display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;font-size:.88rem}
+#harbor-panel[hidden]{display:none}
+#harbor-panel label,#harbor{flex:none;width:auto;margin:0}
+#harbor{padding:.35rem .55rem}
+#proposal{font-variant-numeric:tabular-nums}
 </style>
 <main>
 <aside>
@@ -45,6 +50,11 @@ output{color:#f7d8a4}hr{border:none;border-top:1px solid #435153;margin:1.4rem 0
 <figure>
 <canvas width="900" height="900" id="map"></canvas>
 <footer><span id="summary" aria-live="polite"></span><output id="position"></output></footer>
+<div id="harbor-panel" hidden>
+<label for="harbor" id="harbor-label"></label>
+<select id="harbor"></select>
+<output id="proposal" aria-live="polite"></output>
+</div>
 </figure>
 </main>
 <script type="module" src="./atlas.js"></script>

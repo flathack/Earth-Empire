@@ -66,3 +66,30 @@ fn land_routes_island_separation_and_access_to_shore() {
         }
     }
 }
+
+#[test]
+fn harbor_approach_and_boat_route_for_each_start() {
+    let mut tested = 0;
+    for kind in 0..7 {
+        for size in 0..6 {
+            for (players, seed) in [(2, 0), (5, 42), (8, u32::MAX)] {
+                let map = Terrain::new(kind, size, players, seed).unwrap();
+                assert_eq!(map.harbor(players as usize), None);
+                for seat in 0..players as usize {
+                    let result = map.harbor(seat);
+                    if matches!(kind, 2 | 3) {
+                        assert_eq!(result, None);
+                        continue;
+                    }
+                    let [dock, exit, fish] = result.unwrap_or_else(|| {
+                        panic!("no harbor for {kind}/{size}/{players}/{seed}/{seat}")
+                    });
+                    assert_eq!(map.landing(dock), Some(exit));
+                    assert!(map.path(exit, fish, true, &[]).is_some());
+                    tested += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(tested, 450);
+}

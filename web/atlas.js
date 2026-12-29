@@ -62,6 +62,53 @@ function relief(zone){
   }
   ctx.putImageData(image,0,0)
 }
+const harbor=$('harbor')
+$('harbor-label').textContent=t('Hafenvorschlag','Suggested dock')
+let reliefMap
+function markHarbor(){
+  ctx.drawImage(reliefMap,0,0)
+  $('proposal').textContent=''
+  if(!harbor.value)return
+  const ptr=k.terrain_harbor(Number(harbor.value)-1)
+  if(!ptr){
+    $('proposal').textContent=t('Kein Vorschlag gefunden','No suggestion found')
+    return
+  }
+  const [x,z,,,a,b]=new Float64Array(k.memory.buffer,ptr,6)
+  const pixel=v=>n*(.5+v/width)
+  ctx.save()
+  function ring(u,v,r,color){
+    ctx.beginPath()
+    ctx.arc(pixel(u),pixel(v),r,0,Math.PI*2)
+    ctx.lineWidth=7
+    ctx.strokeStyle='#102029'
+    ctx.stroke()
+    ctx.lineWidth=3
+    ctx.strokeStyle=color
+    ctx.stroke()
+  }
+  ring(a,b,10,'#6ef5ff')
+  ring(x,z,17,'#ffdb8d')
+  ctx.restore()
+  $('proposal').textContent=t('Hafen','Dock')+' · x '+x.toFixed(2)+'  z '+z.toFixed(2)+' m · '+t('Fisch','Fish')+' '+Math.hypot(a-x,b-z).toFixed(1)+' m '+t('Luftlinie','direct')
+}
+harbor.onchange=markHarbor
+function resetHarbor(seats,water){
+  $('harbor-panel').hidden=!water
+  $('proposal').textContent=''
+  const selected=Number(harbor.value)
+  harbor.replaceChildren(new Option(t('Aus','Off'),''))
+  reliefMap=null
+  if(!water)return
+  for(let i=1;i<=seats;i++)harbor.add(new Option(t('Platz ','Seat ')+i,i))
+  reliefMap=document.createElement('canvas')
+  reliefMap.width=reliefMap.height=n
+  reliefMap.getContext('2d').drawImage(canvas,0,0)
+  if(selected&&selected<=seats){
+    harbor.value=String(selected)
+    markHarbor()
+  }
+}
 function render(){
   if(!form.checkValidity()){$('launch').hidden=true;return}
   const [kind,size,seats,seed]=['kind','size','seats','seed'].map(key=>Number(fields[key].value))
@@ -101,6 +148,7 @@ function render(){
       ctx.fillText(seat,x,y+5)
     }
   }
+  resetHarbor(seats,counts[10]>0)
   $('legend').replaceChildren()
   colors.forEach((color,id)=>{
     if(!color)return

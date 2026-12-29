@@ -1,7 +1,7 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--use-angle=swiftshader']})
 try{
   const page=await browser.newPage({viewport:{width:1366,height:850}})
   const errors=[]
@@ -16,9 +16,19 @@ try{
   assert.equal(initial.at(-1),'4')
   const pixels=()=>page.locator('canvas').evaluate(canvas=>canvas.toDataURL())
   const baseline=await pixels()
+  const harbor=page.locator('#harbor'),proposal=page.locator('#proposal')
+  await harbor.selectOption('4')
+  assert.match(await proposal.textContent(),/^Hafen · x .*Fisch .*Luftlinie$/)
+  assert.ok(await pixels()!==baseline)
+  await page.screenshot({path:'build/atlas/harbor.png',fullPage:true})
+  await harbor.selectOption('')
+  assert.ok(await pixels()===baseline)
+  await harbor.selectOption('4')
   const launch=page.locator('#launch')
   await page.selectOption('[name=seats]','1')
   assert.ok(await launch.isHidden())
+  assert.equal(await harbor.inputValue(),'')
+  assert.equal(await proposal.textContent(),'')
   await page.selectOption('[name=seats]','4')
   assert.ok(await launch.isVisible())
   await page.screenshot({path:'build/atlas/desktop.png',fullPage:true})
@@ -26,6 +36,7 @@ try{
   assert.match(await page.locator('#position').textContent(),/h -/)
   await page.locator('[name=kind]').selectOption('2')
   assert.equal((await counts()).at(-1),'0')
+  assert.ok(await harbor.isHidden())
   await page.locator('[name=seats]').selectOption('8')
   await page.locator('[name=size]').selectOption('0')
   await page.locator('[name=kind]').selectOption('6')
@@ -39,6 +50,10 @@ try{
   await page.locator('#language').click()
   await page.getByText(/Tournament islands · 128/).waitFor()
   assert.ok(tiny===await pixels())
+  await harbor.selectOption('8')
+  assert.match(await proposal.textContent(),/^Dock · x .*Fish .*direct$/)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.screenshot({path:'build/atlas/harbor-mobile.png',fullPage:true})
   const target=new URL(await launch.getAttribute('href'),page.url())
   assert.equal(target.origin,url.origin)
   const {room,...options}=Object.fromEntries(target.searchParams)

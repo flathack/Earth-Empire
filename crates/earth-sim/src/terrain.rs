@@ -1,6 +1,7 @@
 //! Continuous terrain for new scenarios. Existing river and plains saves keep
 //! their original generators. Horizontal coordinates and heights are metres.
 pub mod expedition;
+mod harbor;
 mod resources;
 mod travel;
 pub use resources::RESOURCE_VERSION;
@@ -276,6 +277,20 @@ mod wasm {
             path.clear();
             path.extend(points);
             path.as_ptr().cast()
+        })
+    }
+    // Copy three points before any further request using the path buffer.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_harbor(seat: usize) -> *const f64 {
+        let proposal = ACTIVE.with_borrow(|t| t.as_ref()?.harbor(seat));
+        PATH.with_borrow_mut(|path| {
+            path.clear();
+            if let Some(points) = proposal {
+                path.extend(points);
+                path.as_ptr().cast()
+            } else {
+                std::ptr::null()
+            }
         })
     }
     #[unsafe(no_mangle)]
