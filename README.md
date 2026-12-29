@@ -1,6 +1,29 @@
 # Earth Empire · 2027 Edition
 
-Eigenständiges 3D-Echtzeitstrategiespiel in Godot 4.8. Der aktuelle Stand ist ein **Mechaniktest mit Platzhaltergrafik**. Alle Modelle entstehen im Code. Keine Originaldateien oder externen Asset-Pakete enthalten.
+## Flusswacht im Browser
+
+```sh
+docker compose up -d --build --wait
+```
+
+[Lokale Partie öffnen](http://127.0.0.1:8080/) · [Reduzierte Auflösung](http://127.0.0.1:8080/?lite) · [Roadmap](https://github.com/flathack/Earth-Empire/issues/1)
+
+Die erste spielbare Browserfassung verwendet Three.js mit WebGL 2 und einen autoritativen Node-Server mit 10 Simulationsschritten pro Sekunde. Die Engine-Auswahl für die Produktionsfassung ist offen. Der Zugang ist auf den lokalen Rechner begrenzt. Mit `EARTH_PORT=8090 docker compose up -d` lässt sich ein anderer Port wählen.
+
+1. Oben rechts einen Raum wählen. Für den zweiten Spieler dieselbe URL in einem zweiten Browserprofil öffnen. Das erste Profil behält durch einen lokalen Schlüssel seinen Platz. Weitere Tabs desselben Profils übernehmen die Verbindung.
+2. Bürger anklicken oder mit der linken Maustaste einen Rahmen ziehen. Rechtsklick auf Bäume, Beeren oder Vorkommen startet die Arbeit. Rechtsklick auf Gelände bewegt Einheiten, auf Feinde erteilt er einen Angriffsbefehl.
+3. Mit einem Bürger eine zweite Kaserne auf freiem Land bauen. Im Stadtzentrum die Handaxt erforschen und nach Fertigstellung beider Kasernen für 1.000 Nahrung, 500 Gold und 500 Eisen in die Bronzezeit aufsteigen. Die Kaserne bildet Speerträger aus.
+4. WASD verschiebt die Kamera, Q/E dreht sie, das Mausrad zoomt. Leertaste wählt das Stadtzentrum. Die Minikarte springt zum angeklickten Ort.
+5. Die Partie pausiert beim letzten Verlassen. Der Server speichert alle zehn Sekunden und beim Beenden im Docker-Volume. `docker compose down` behält die Spielstände. Für eine neue Partie einen neuen Raumnamen wählen.
+
+Die aktuelle Karte ist aufgedeckt. Räume beginnen mit dem ersten Spieler. Unbesetzte Plätze haben keine strategische KI. Die Einheiten nutzen vereinfachte Wege und Kampfwerte. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
+
+### Entwicklung
+
+Mit Node 24, `npm ci`, `npm test` und `npm start` lokal entwickeln. Bei laufendem Server mit `npx playwright install chromium` und `node tests/browser.mjs` die Partie in zwei getrennten Browserprofilen prüfen. Der Test legt einen eigenen Raum und eine Aufnahme unter `build/river.png` an. `python3 tools/village.py --lodge` erzeugt das einzelne Langhaus für den Webclient.
+
+## Frühere Godot-Studien
+
 
 ## Flussdorf – 3D-Mustersiedlung
 

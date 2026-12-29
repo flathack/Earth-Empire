@@ -1,5 +1,5 @@
 """Generate the river settlement in metres. Only Python's standard library required."""
-import array, json, math, random, struct
+import sys, array, json, math, random, struct
 from math import sin, cos, pi, sqrt, exp
 from pathlib import Path
 
@@ -74,29 +74,6 @@ def path(x,z):
     return near
 def field(x,z): return -13<x<-3 and 7<z<14
 
-group("Land")
-def terrain(x,z):
-    y=ground(x,z)
-    q=path(x,z)
-    k=R(.9,1.05)+.12*cos(x*1.6+z)*sin(z*.9)+.09*sin(x*.57-z*.75)
-    c=(116,125,65)
-    if field(x,z): c=(101,76,45)
-    if q<R(.7,1.55): c=(173,142,101)
-    if bank(z)-x<R(1.4,2.4) and x<23: c=(151,135,105) if y>-.12 else (66,79,67)
-    for a,b,s,_ in houses:
-        k*=1-.56*exp(-((x-a)**2+(z-b)**2)/(10*s*s))
-    return (x,y,z),tint(c,k)
-# A shared grid blends footpaths and shoreline colours at vertex level.
-for i in range(201):
-    for j in range(201):
-        x,z=i*.4-40,j*.4-40
-        p,c=terrain(x,z)
-        n=unit((ground(x-.1,z)-ground(x+.1,z),.2,ground(x,z-.1)-ground(x,z+.1)))
-        verts.extend((*p,*n,*[(v/255)**2.2 for v in c],x,z))
-        if i*j:
-            a=i*201+j
-            indices.extend((a-202,a-201,a,a-202,a,a-1))
-
 def house(x,z,s,angle):
     y=ground(x,z)
     def P(i,j,k): return x+s*(cos(angle)*i+sin(angle)*k),y+s*j,z+s*(cos(angle)*k-sin(angle)*i)
@@ -142,6 +119,65 @@ def house(x,z,s,angle):
     B((0,5.61,-3.82),(0,5.61,3.82),.19,bark)
     for k in (-3.61,-1.85,0,1.85,3.61):
         for d in [-1,1]: B((d*3.31,2.13,k),(-d*.17,5.85,k),.067,oak)
+def export(output):
+    blob=bytearray()
+    doc=dict(asset=dict(version="2.0"),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],accessors=[],bufferViews=[])
+    for name,(v,i) in groups.items():
+        attrs={}
+        view=len(doc["bufferViews"])
+        doc["bufferViews"].append(dict(buffer=0,byteOffset=len(blob),byteLength=len(v)*4,byteStride=44,target=34962))
+        blob.extend(v.tobytes())
+        for key,offset in [("POSITION",0),("NORMAL",12),("COLOR_0",24),("TEXCOORD_0",36)]:
+            attrs[key]=len(doc["accessors"])
+            acc=dict(bufferView=view,byteOffset=offset,componentType=5126,count=len(v)//11,type="VEC2" if offset==36 else "VEC3")
+            if offset==0:
+                for fn in (min,max): acc[fn.__name__]=[fn(v[j::11]) for j in range(3)]
+            doc["accessors"].append(acc)
+        doc["bufferViews"].append(dict(buffer=0,byteOffset=len(blob),byteLength=len(i)*4,target=34963))
+        blob.extend(i.tobytes())
+        doc["accessors"].append(dict(bufferView=view+1,componentType=5125,count=len(i),type="SCALAR"))
+        doc["scenes"][0]["nodes"].append(len(doc["nodes"]))
+        doc["nodes"].append(dict(mesh=len(doc["meshes"]),name=name))
+        doc["meshes"].append(dict(primitives=[dict(attributes=attrs,indices=len(doc["accessors"])-1)]))
+        print(name,len(i)//3,"triangles")
+    doc["buffers"]=[dict(byteLength=len(blob))]
+    header=json.dumps(doc).encode()
+    header+=b" "*(-len(header)%4)
+    with output.open("wb") as out:
+        out.write(struct.pack("<4sIII4s",b"glTF",2,28+len(header)+len(blob),len(header),b"JSON"))
+        out.write(header+struct.pack("<I4s",len(blob),b"BIN\0")+blob)
+if "--lodge" in sys.argv:
+    house(0,0,1,0)
+    for i in range(1,len(groups["Timber"][0]),11):
+        groups["Timber"][0][i]-=ground(0,0)
+    for i in range(1,len(groups["Reed"][0]),11):
+        groups["Reed"][0][i]-=ground(0,0)
+    export(root.parent/"web"/"lodge.glb")
+    sys.exit()
+
+group("Land")
+def terrain(x,z):
+    y=ground(x,z)
+    q=path(x,z)
+    k=R(.9,1.05)+.12*cos(x*1.6+z)*sin(z*.9)+.09*sin(x*.57-z*.75)
+    c=(116,125,65)
+    if field(x,z): c=(101,76,45)
+    if q<R(.7,1.55): c=(173,142,101)
+    if bank(z)-x<R(1.4,2.4) and x<23: c=(151,135,105) if y>-.12 else (66,79,67)
+    for a,b,s,_ in houses:
+        k*=1-.56*exp(-((x-a)**2+(z-b)**2)/(10*s*s))
+    return (x,y,z),tint(c,k)
+# A shared grid blends footpaths and shoreline colours at vertex level.
+for i in range(201):
+    for j in range(201):
+        x,z=i*.4-40,j*.4-40
+        p,c=terrain(x,z)
+        n=unit((ground(x-.1,z)-ground(x+.1,z),.2,ground(x,z-.1)-ground(x,z+.1)))
+        verts.extend((*p,*n,*[(v/255)**2.2 for v in c],x,z))
+        if i*j:
+            a=i*201+j
+            indices.extend((a-202,a-201,a,a-202,a,a-1))
+
 for house_data in houses: house(*house_data)
 
 group("Timber")
@@ -261,31 +297,4 @@ for i in range(24500):
             u,v,t=tip
             face([(u-.065,v,t),(u+.06,v+.045,t),(u,v+.08,t+.055)],pick([(238,218,162),(194,70,37)]))
 
-def export():
-    blob=bytearray()
-    doc=dict(asset=dict(version="2.0"),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],accessors=[],bufferViews=[])
-    for name,(v,i) in groups.items():
-        attrs={}
-        view=len(doc["bufferViews"])
-        doc["bufferViews"].append(dict(buffer=0,byteOffset=len(blob),byteLength=len(v)*4,byteStride=44,target=34962))
-        blob.extend(v.tobytes())
-        for key,offset in [("POSITION",0),("NORMAL",12),("COLOR_0",24),("TEXCOORD_0",36)]:
-            attrs[key]=len(doc["accessors"])
-            acc=dict(bufferView=view,byteOffset=offset,componentType=5126,count=len(v)//11,type="VEC2" if offset==36 else "VEC3")
-            if offset==0:
-                for fn in (min,max): acc[fn.__name__]=[fn(v[j::11]) for j in range(3)]
-            doc["accessors"].append(acc)
-        doc["bufferViews"].append(dict(buffer=0,byteOffset=len(blob),byteLength=len(i)*4,target=34963))
-        blob.extend(i.tobytes())
-        doc["accessors"].append(dict(bufferView=view+1,componentType=5125,count=len(i),type="SCALAR"))
-        doc["scenes"][0]["nodes"].append(len(doc["nodes"]))
-        doc["nodes"].append(dict(mesh=len(doc["meshes"]),name=name))
-        doc["meshes"].append(dict(primitives=[dict(attributes=attrs,indices=len(doc["accessors"])-1)]))
-        print(name,len(i)//3,"triangles")
-    doc["buffers"]=[dict(byteLength=len(blob))]
-    header=json.dumps(doc).encode()
-    header+=b" "*(-len(header)%4)
-    with (root/"village.glb").open("wb") as out:
-        out.write(struct.pack("<4sIII4s",b"glTF",2,28+len(header)+len(blob),len(header),b"JSON"))
-        out.write(header+struct.pack("<I4s",len(blob),b"BIN\0")+blob)
-export()
+export(root/"village.glb")

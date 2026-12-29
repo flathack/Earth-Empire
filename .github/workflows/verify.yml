@@ -1,0 +1,26 @@
+name: Browser and server
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  river:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: docker compose up -d --build --wait
+      - run: LITE=1 node tests/browser.mjs
+      - if: always()
+        run: docker compose logs && docker compose down -v
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: river
+          path: build/river.png
