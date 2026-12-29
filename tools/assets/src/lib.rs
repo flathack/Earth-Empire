@@ -6,6 +6,8 @@ use std::io::Cursor;
 use wasm_bindgen::prelude::*;
 
 const FRAMES: usize = 25;
+const RATE: f64 = 25.;
+const PERIOD: f64 = (FRAMES - 1) as f64 / RATE;
 const SIDE: usize = 256;
 const MIB: usize = 1024 * 1024;
 
@@ -126,7 +128,7 @@ fn animation(clip: gltf::Animation, bin: &[u8], nodes: &mut [Instance]) -> Resul
             || times.len() != FRAMES
             || times
                 .enumerate()
-                .any(|(i, t)| !t.is_finite() || (t - i as f32 / 25.).abs() > 0.00001)
+                .any(|(i, t)| !t.is_finite() || (t - i as f32 / RATE as f32).abs() > 0.00001)
         {
             return Err("Expected one 25 Hz clip".into());
         }
@@ -290,11 +292,35 @@ impl Asset {
             .cloned()
             .ok_or("Unknown material channel".into())
     }
+    /// Walk and march are exported with world-space joint tracks. Translate
+    /// every joint equally when the clip wraps, preserving hand/tool contact.
+    pub fn stride_pose(&self, seconds: f64) -> Result<Vec<f32>, String> {
+        if !seconds.is_finite() || seconds < 0. || !self.animated {
+            return Err("Invalid locomotion sample".into());
+        }
+        let torso = self
+            .instances
+            .iter()
+            .find(|node| node.name == "joint6")
+            .ok_or("Missing torso")?;
+        let stride = torso.offsets[FRAMES - 1].z - torso.offsets[0].z;
+        let cycles = seconds / PERIOD;
+        let advance = cycles.floor() as f32 * stride;
+        if !advance.is_finite() || stride <= 0. {
+            return Err("Invalid stride".into());
+        }
+        let mut pose = self.pose((cycles.fract() * PERIOD) as f32)?;
+        for transform in pose.as_chunks_mut::<16>().0 {
+            transform[14] += advance;
+        }
+        Ok(pose)
+    }
+
     pub fn pose(&self, seconds: f32) -> Result<Vec<f32>, String> {
         if !seconds.is_finite() {
             return Err("Invalid time".into());
         }
-        let frame = (seconds * 25.).clamp(0., (FRAMES - 1) as f32);
+        let frame = (seconds * RATE as f32).clamp(0., (FRAMES - 1) as f32);
         let a = frame.floor() as usize;
         let b = frame.ceil() as usize;
         let t = frame.fract();
@@ -313,6 +339,32 @@ impl Asset {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn locomotion_uses_the_exported_stride_for_all_joints() {
+        let joint = |name: &str, z: f32| Instance {
+            mesh: 0,
+            name: name.into(),
+            offsets: std::array::from_fn(|i| Vec3::new(0., 1., z + i as f32 / 12.)),
+            rotations: [Quat::IDENTITY; FRAMES],
+        };
+        let asset = Asset {
+            instances: vec![joint("joint2", 0.5), joint("joint6", 0.)],
+            animated: true,
+            meshes: vec![],
+            images: vec![],
+            budget: 0,
+        };
+        for time in [-1., f64::NAN, f64::INFINITY, f64::MAX] {
+            assert!(asset.stride_pose(time).is_err());
+        }
+        for i in 0..=1500 {
+            let time = i as f64 / 50.;
+            let pose = asset.stride_pose(time).unwrap();
+            assert!((pose[30] - (time * 2. / PERIOD) as f32).abs() < 1e-5);
+            assert!((pose[14] - pose[30] - 0.5).abs() < 1e-5);
+        }
+    }
+
     #[test]
     fn rejects_incomplete_and_over_budget_assets() {
         assert!(Asset::new(b"glTF").is_err());

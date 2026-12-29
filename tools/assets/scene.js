@@ -87,8 +87,8 @@ async function load(key,source){
   stats.meshes=unique.size
   stats.texels=Math.round(256*Math.sqrt(mapped/surface))
   check(stats.texels>=190&&stats.texels<=257,'UV density '+key+' '+stats.texels)
-  function pose(seconds){
-    const values=asset.pose(seconds)
+  function pose(seconds,moving=false){
+    const values=moving?asset.stride_pose(seconds):asset.pose(seconds)
     parts.forEach((mesh,i)=>{
       mesh.matrix.fromArray(values,16*i)
       mesh.matrixWorldNeedsUpdate=true
@@ -201,14 +201,17 @@ export async function inspect(sources){
       const visible=[action,'house','skiff'].some(name=>key===name+level)
       model.root.visible=visible
       if(visible){
-        if(key.startsWith('walk'))model.root.position.z=1.36*Math.floor(seconds/.96)-1.36
-        model.pose(seconds%.96)
+        const moving=key===action+level&&(action==='walk'||action==='march')
+        if(moving)model.root.position.z=-1.36
+        model.pose(moving?seconds:seconds%.96,moving)
       }
     }
     camera.position.set(-.34*distance,1+.32*distance,.88*distance)
     camera.lookAt(0,1,0)
     renderer.render(scene,camera)
-    return level
+    const root=models[action+level].root
+    const torso=root.getObjectByName('joint6')
+    return {level,z:torso?.matrixWorld.elements[14]}
   }
   const gl=renderer.getContext()
   return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)

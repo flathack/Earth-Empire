@@ -44,6 +44,14 @@ Die alte Haltung senkte das Schaftende beim Marsch bis 13,6 cm und im Angriff bi
 
 Auf dem Ryzen 9 9900X3D mit RTX 4090, NVIDIA 620.85.02 und ANGLE/Vulkan erreichte die Fahrt bei 1280 × 800 über 120 Intervalle 60,3 FPS und p95 von 16,8 ms. Bei 17,66 und 21,03 m gab es jeweils einen Wechsel. In der Ferne verlieren Gesicht und Finger sichtbar Details. Die Silhouette von Dach und Boot bleibt erkennbar. Der separate Docker-Test mit 2.048 Soldaten in EE und AoC bei 1280 × 800 und 1920 × 1080 erreichte in der Nahfahrt 58,54 bis 58,57 FPS, sonst rund 60 FPS. Der höchste p99 lag bei 28,7 ms.
 
+## Prüfung über den Zykluswechsel
+
+Die Kamerafahrt wechselt beim Annähern unter 18 m zur nahen und beim Entfernen über 21 m zur fernen Stufe. An den beiden Grenzen selbst bleibt die vorherige Stufe erhalten. Der Browsertest prüft beide Richtungen und die tatsächlichen Wechsel bei 17,66 und 21,03 m.
+
+Beim Marsch sprang der Speerträger zunächst nach 0,96 Sekunden um rund 1,36 m zurück. Jetzt liest Rust die zurückgelegte Strecke zwischen erstem und letztem Rumpfschlüssel aus dem GLB und verschiebt alle Gelenke um dieselbe Strecke pro abgeschlossenem Zyklus. Der Browser prüft die Weltposition unmittelbar vor und nach dem Übergang bei Bürger und Speerträger in beiden Detailstufen sowie nach zwei Zyklen. Der native Test verwendet einen abweichenden Schritt von 2 m und prüft 1.501 Zeitpunkte über 30 Sekunden.
+
+Die Gegenprüfung auf dem Ryzen 7 7800X3D mit RTX 5070 Ti, Blender 5.3.1 und Chromium Headless Shell 161.0.8219.4 ergab bei 1280 × 800 über 120 Intervalle 60 FPS und p95 von 16,9 ms. Die GitHub-Prüfung kompiliert die separaten Rust-Pakete für Grafik und Import für WASM mit Clippy und führt die nativen Importtests aus. Der vollständige Blender- und Bildvergleich bleibt ein eigener Lauf auf dem Grafikrechner.
+
 ## Grenzen
 
 Der Import ist für diese lokalen Blender-Ausgaben mit flachen Knoten, linearen Kanälen und 25 Hz vorgesehen. Im Export folgt der Saum starr dem Rumpf, wodurch die Oberschenkel bei Bewegung durch den Stoff treten können. Die Figur nutzt eine gemeinsame Oberflächenkarte mit vereinfachtem Gewebe und ohne eigene Metallmaske. Die PNGs werden vor dem Zeichnen entpackt. GPU-Texturkompression, gewichtete glTF-Skelette, Fußkontakt an Hängen, eine Abnahme mit der Originalausgabe und der Anschluss an den wgpu-Spielrenderer stehen aus. Die Messgrenzen sind Vorschläge für diesen Importtest.

@@ -60,6 +60,25 @@ try{
     await page.evaluate(([d,a])=>window.draw(d,a,.24),[distance,action])
     await page.screenshot({path:dir+'/'+name+'.jpg',quality:84})
   }
+  // Sample the rendered world transform, not just the local clip.
+  const strides=await page.evaluate(()=>{
+    const samples=[]
+    for(const action of ['walk','march'])for(const distance of [6,24]){
+      const frames=[0,.9599,.96,.9601,1.92].map(t=>window.draw(distance,action,t))
+      samples.push({action,distance,frames})
+    }
+    return samples
+  })
+  for(const {action,distance,frames} of strides){
+    assert.ok(frames.every(f=>f.level===(distance===6?0:1)))
+    const [start,before,boundary,after,end]=frames.map(f=>f.z)
+    assert.ok(Math.abs(after-before)<.001,action+' jumps at '+distance+' m by '+(after-before))
+    assert.ok(Math.abs(boundary-start-1.36)<1e-5)
+    assert.ok(Math.abs(end-start-2.72)<1e-5)
+  }
+  const limits=await page.evaluate(()=>[24,18,17.99,18,21,21.01,21,18,17.99]
+    .map(distance=>window.draw(distance,'march',.24).level))
+  assert.deepEqual(limits,[1,1,0,0,0,1,1,1,0])
   const travel=await page.evaluate(async()=>{
     const times=[],switches=[]
     let previous
@@ -67,14 +86,14 @@ try{
       await new Promise(requestAnimationFrame)
       times.push(performance.now())
       const d=24-Math.sin(Math.PI*i/120)*19
-      const level=window.draw(d,'walk',i/60)
+      const {level}=window.draw(d,'walk',i/60)
       if(level!==previous)switches.push([level,+d.toFixed(2)])
       previous=level
     }
     const intervals=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
     return {fps:+(120000/(times.at(-1)-times[0])).toFixed(1),p95:intervals[113],switches}
   })
-  assert.deepEqual(travel.switches.map(s=>s[0]),[1,0,1])
+  assert.deepEqual(travel.switches,[[1,24],[0,17.66],[1,21.03]])
   assert.deepEqual(errors,[])
   console.log(browser.version(),gpu,JSON.stringify(travel))
 }finally{await browser.close()}

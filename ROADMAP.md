@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Der [Blender-Importtest](docs/asset-import.md) prüft 16 GLBs mit Rust und WebAssembly, einschließlich der Übergänge zwischen Schrittzyklen und Detailstufen (#60). Die Einbindung der GLBs in laufende Partien steht aus.
+
 Die [Flussstudie](docs/fluss-rust.md) vergleicht WebGPU und WebGL2 in Rust mit vier festen Kameras (#59, #88). Die integrierte Radeon unterschreitet im Dorf mit WebGL2 das Ziel von 30 FPS (#156). Das Hauptspiel verwendet weiterhin Three.js.
 
 Der [Regelkatalog](docs/regelkatalog.md) prüft beide Profile und den Abgleich mit der privaten Gold-Installation (#64). [Jagd und Sammeln](docs/epochen.md#jagd-und-sammeln) ergänzen die Wirtschaftsforschung auf 27 Stufen (#69).
