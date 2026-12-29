@@ -1,3 +1,4 @@
+import {kernel} from './kernel.js'
 import {techById} from './research.js'
 import {buildings} from './construction.js'
 import {archeryRange} from './archery.js'
@@ -19,7 +20,7 @@ function bonus(player,key){
 }
 export const sightBonus=player=>bonus(player,'buildingSight')
 export function sightRadius(type,extra=0){
-  return (isTown(type)?17:12)+(isBuilding(type)?extra:0)
+  return kernel.vision_radius(isBuilding(type),isTown(type),extra)
 }
 export function buildingHealth(type,player){
   return base[type]+Math.trunc(base[type]*bonus(player,'buildingHp')/100)

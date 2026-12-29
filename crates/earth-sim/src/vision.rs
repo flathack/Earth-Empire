@@ -4,6 +4,16 @@ use earth_protocol::vision::{CELLS, EXPLORED, SIDE, UNKNOWN, VISIBLE, contact};
 
 pub type Mask = [u8; CELLS];
 
+/// River-1 measures from the occupied cell. Footprint and elevation do not
+/// extend this range. Preserve old replays until reference distances exist.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn vision_radius(building: bool, town: bool, extra: u32) -> u32 {
+    if !building {
+        return 12;
+    }
+    extra.saturating_add(if town { 17 } else { 12 })
+}
+
 fn cell(x: f64, z: f64, width: u32) -> Option<(usize, usize)> {
     if width == 0 {
         return None;
@@ -94,6 +104,21 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn building_research_applies_to_the_owner_and_leaves_scouts_unchanged() {
+        for town in [false, true] {
+            for bonus in 0..=3 {
+                let r = vision_radius(true, town, bonus);
+                assert_eq!(r, if town { 17 } else { 12 } + bonus);
+                assert_eq!(vision_radius(false, town, bonus), 12);
+                let mut mask = [UNKNOWN; CELLS];
+                reveal(&mut mask, 0.99, -0.01, r, 100);
+                assert_eq!(mask[49 * SIDE + 50 + r as usize], VISIBLE);
+                assert_eq!(mask[49 * SIDE + 51 + r as usize], UNKNOWN);
+            }
+        }
+    }
+
     #[test]
     fn target_and_mask_match_at_edges_and_across_water() {
         for (x, z, r) in [
