@@ -5,7 +5,8 @@ import { roster as archers } from '../web/archery.js'
 // Equal for both profiles except the expansion's Watchman. This is the subset
 // of combat properties used here, not a general-purpose unit catalogue.
 const structures = new Map([
-  ['villager', 32], ['town', 35], ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54],
+  ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41],
+  ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54],
 ])
 export function structureID(profile, type) {
   return profile === 'EE' || profile === 'AoC' ? structures.get(type) ?? null : null
@@ -20,7 +21,7 @@ function register(ids, attackClass, family, weapon, armor = {}) {
   for (const id of ids) combat.set(id, { power:power.get(id), attackClass, family, weapon, armor })
 }
 register([32], 38, 36, missile)
-register([34,35,42,52,54], null, 3, gun)
+register([34,35,41,42,43,52,54], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})
 register([21], 48, 13, shock, {1:4})
@@ -89,7 +90,7 @@ function familyPercent(family, attackClass) {
   return percentage[family][attackClass] ?? 100
 }
 
-function round(value, mode) {
+export function round(value, mode) {
   if (mode === 'up') return Math.ceil(value)
   if (mode === 'down') return Math.floor(value)
   if (mode === 'truncate') return Math.trunc(value)

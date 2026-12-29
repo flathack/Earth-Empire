@@ -1,3 +1,5 @@
+import {civic,isTown,isDepot,staffCount} from '../web/civic.js'
+import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost} from '../web/population.js'
 import {archeryRange} from '../web/archery.js'
 import {damage,structureID} from './damage.js'
@@ -11,19 +13,19 @@ import {advancement,settingsFor} from '../web/epochs.js'
 // Walking, harvesting, combat cadence, starting stocks and limits are tuning
 // parameters pending measurements of full matches.
 export const costs = {
-  archery:archeryRange.price,
+  archery:archeryRange.price, settlement:{wood:100},
   barracks: { wood: 225 },
   villager: { food: 50 },
   soldier: { food: 30, iron: 30 },
   research: { food: 100, wood: 100 },
   granary:{wood:125}, farm:{wood:50},
 }
-const duration = { archery:archeryRange.ticks, barracks: 90, villager: 56, soldier: 64, research: 80, granary:60, farm:60 }
-const health = { archery:archeryRange.hp, town: 4000, granary:2000, farm:100, barracks: 1500, villager: 65, soldier: 85 }
+const duration = { settlement:90, archery:archeryRange.ticks, barracks: 90, villager: 56, soldier: 64, research: 80, granary:60, farm:60 }
+const health = { archery:archeryRange.hp, town:civic.town.hp, settlement:civic.settlement.hp, granary:civic.granary.hp, farm:100, barracks: 1500, villager: 65, soldier: 85 }
 const yields = { farm:'food', tree: 'wood', berries: 'food', stone: 'stone', gold: 'gold', iron: 'iron' }
 const starts = [[-10,16],[10,-16],[25,23],[-25,-23],[-33,34],[33,-34],[2,38],[-2,-38]]
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
-const radius = e => e.type === 'town' ? 3 : e.type === 'barracks' || e.type==='archery' ? 2 : e.type==='farm'||e.type==='granary'?1.65:e.owner === -1 ? 0.8 : 0.35
+const radius = e => isDepot(e.type) ? 3 : e.type === 'barracks' || e.type==='archery' ? 2 : e.type==='farm'||e.type==='granary'?1.65:e.owner === -1 ? 0.8 : 0.35
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
 const onMap = ({x,z}) => Number.isFinite(x) && Number.isFinite(z) &&
   Math.max(Math.abs(x),Math.abs(z)) <= 50 && (Math.abs(z) >= 4 || Math.abs(x) < 5)
@@ -50,7 +52,7 @@ export function createGame(count=2,input) {
     const upgrades=startUpgrades(settings.profile,settings.startEpoch)
     game.players.push({...stock,epoch:settings.startEpoch,tech,upgrades,researched:tech.includes('research')})
     const place = (type, dx, dz, owner=i) => spawn(game,type,owner,x+side*dx,z+side*dz)
-    place('town',0,0)
+    place('town',0,0).staff=civic.town.min
     place('barracks',7,1)
     for (let j=0; j<4; j++) place('villager',j*1.3-1,-6)
     const troop=defaultTroop(settings.profile,game.players[i])
@@ -83,10 +85,10 @@ export function command(game,owner,cmd) {
   const target = game.entities.find(e=>e.id===cmd.target)
   if(type==='rally'){
     const [site]=units
-    if(units.length!==1||!['town','barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
+    if(units.length!==1||!['town','capital','barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
     if(kind==='clear'){delete site.rally;return null}
     if(cmd.target!==undefined){
-      if(site.type!=='town'||!target?.hp||!Object.hasOwn(yields,target.type))return 'target'
+      if(!isTown(site.type)||!target?.hp||!Object.hasOwn(yields,target.type))return 'target'
       if(target.type==='farm'&&(target.owner!==owner||target.buildLeft))return 'target'
       site.rally={type:'gather',target:target.id,x:target.x,z:target.z}
     }else{
@@ -132,7 +134,7 @@ export function command(game,owner,cmd) {
     if (type==='train' && !['villager','soldier'].includes(job)) return 'invalid'
     const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(job==='soldier'?militarySite:'town')
-    if (units.length!==1 || site.type!==requiredSite || site.buildLeft) return 'site'
+    if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     if (site.queue.length>=8) return 'queue'
     if (type!=='train' && site.queue.some(item=>item.kind===job)) return 'queued'
     if(tech&&p.tech){
@@ -141,6 +143,7 @@ export function command(game,owner,cmd) {
     }
     if (job==='research' && p.researched) return 'researched'
     const next=job==='advance'?advancement(p,game.settings):null
+    if(job==='advance'&&game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='advance')))return 'queued'
     if (job==='advance' && (!next ||
         game.entities.filter(e=>e.owner===owner && e.type==='barracks' && !e.buildLeft).length<next.required)) return 'prerequisite'
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
@@ -154,7 +157,12 @@ export function command(game,owner,cmd) {
   }
   if (!units.every(mobile)) return 'unit'
   let order
-  if (type==='move') {
+  if(type==='populate'){
+    if(!units.every(e=>e.type==='villager'))return 'villager'
+    if(!target||target.owner!==owner||!civic[target.type]||target.buildLeft)return 'site'
+    if(staffCount(target)>=civic[target.type].max)return 'staffFull'
+    order={type,target:target.id}
+  }else if (type==='move') {
     if (!onMap(cmd)) return 'position'
     order = {type,x,z}
   } else if (type==='attack') {
@@ -179,8 +187,8 @@ export function command(game,owner,cmd) {
       order = {type,target:target.id}
     } else {
       const structure=kind??'barracks'
-      if(!['farm','granary','barracks','archery'].includes(structure))return 'invalid'
-      if(structure==='archery'?!canBuildRange(p):structure!=='barracks' && (p.epoch<3||!game.settings))return 'epoch'
+      if(!['farm','granary','barracks','archery','settlement'].includes(structure))return 'invalid'
+      if(structure==='archery'?!canBuildRange(p):['farm','granary'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
       if (!onMap(cmd) || Math.abs(z)<6 ||
           Math.max(Math.abs(x),Math.abs(z))>48) return 'position'
@@ -204,6 +212,7 @@ export function command(game,owner,cmd) {
       if (!pay(p,structure)) return 'resources'
       for (const [e,spot] of moves) Object.assign(e,spot)
       const site = spawn(game,structure,owner,x,z)
+      if(civic[structure])site.staff=0
       if(granary)site.granary=granary.id
       site.buildLeft = site.buildTotal = duration[structure]
       site.hp = 1
@@ -373,10 +382,11 @@ function work(game,e,byId,nav) {
   }
   if (a.type==='gather' && (a.returning || e.load && (!target?.hp || e.resource!==yields[target.type]))) {
     const store=target?.type==='farm'?byId.get(target.granary):null
-    const town=store?.hp&&e.resource==='food'?store:game.entities.find(t=>t.type==='town' && t.owner===e.owner && t.hp>0)
+    const town=store?.hp&&e.resource==='food'?store:nearestDepot(game,e)
     if (!town) e.order=null
     else if (approach(nav,e,town,radius(town)+0.4)) {
-      p[e.resource]+=e.load
+      deposit(p,e,town,target)
+      delete e.source
       e.load=0
       a.returning=false
     }
@@ -388,7 +398,8 @@ function work(game,e,byId,nav) {
   const reach=weapon?radius(target)+Math.max(.7,weapon.range):
     target.type==='farm'?.5:radius(target)+.7
   if (!approach(nav,e,target,reach)) return
-  if (a.type==='attack') {
+  if(a.type==='populate')populate(e,target)
+  else if (a.type==='attack') {
     if (!e.cooldown) {
       const points=hit(game,e,target)
       if(!points){e.order=null;return}
@@ -411,6 +422,10 @@ function work(game,e,byId,nav) {
     a.effort=(a.effort??0)+(p.tech?1000:10)
     if (a.effort>=interval) {
       a.effort-=interval
+      if(game.entities.some(site=>site.owner===e.owner&&site.staff!==undefined)){
+        if(!e.load)e.source=target.id
+        else if(e.source!==target.id)e.source=null
+      }
       e.load=(e.load??0)+1
       if(target.type!=='farm')target.hp--
       if (e.load>=10 || !target.hp) a.returning=true

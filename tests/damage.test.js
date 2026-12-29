@@ -52,9 +52,9 @@ test('morale subtracts a rounded reduction subject to cap', () => {
 
 test('citizen, buildings and every barracks type have a defined interaction', () => {
   for (const profile of ['EE','AoC']) {
-    const buildings = ['town','barracks','farm','granary','archery'].map(type => structureID(profile,type))
+    const buildings = ['settlement','town','capital','barracks','farm','granary','archery'].map(type => structureID(profile,type))
     const citizen = structureID(profile,'villager')
-    assert.deepEqual(buildings,[35,34,42,52,54])
+    assert.deepEqual(buildings,[43,35,41,34,42,52,54])
     assert.equal(citizen,32)
     assert.equal(damage(profile,citizen,citizen),15)
     for (const id of buildings) {
@@ -96,6 +96,20 @@ test('range units use the appropriate counters, target families and armour', () 
       assert.equal(damage(profile,object,5), 0)
       assert.equal(damage(profile,19,object), 0)
       assert.equal(damage(profile,262,object), 0)
+    }
+  }
+})
+
+test('settlement development changes durability but retains the building damage family', () => {
+  for (const profile of ['EE','AoC']) {
+    const stages = ['settlement','town','capital'].map(type => structureID(profile,type))
+    for (const {object} of [...roster(profile), ...archers(profile)]) {
+      const expected = damage(profile,object,35)
+      for (const stage of stages) assert.equal(damage(profile,object,stage), expected)
+    }
+    for (const stage of stages) {
+      assert.equal(damage(profile,262,stage), 60)
+      assert.equal(damage(profile,19,stage), 0)
     }
   }
 })
