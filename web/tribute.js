@@ -1,29 +1,46 @@
-import {techById} from './research.js'
+import {kernel} from './kernel.js'
 
-// Manual p. 125. Each tribute is an integral number of 100-unit lots.
-// Keep the fee per lot in one place for both server and preview.
 export const resources=['food','wood','stone','gold','iron']
-const empty=()=>Object.fromEntries(resources.map(k=>[k,0]))
+// earth-sim tribute ABI: seven [seat, ...amounts] rows, then eight stocks.
+// Seat 8 requests a quote in the first two stock-sized rows.
+const offset=7*6
+const stock=(data,start)=>Object.fromEntries(resources.map((key,i)=>[key,data[start+i]]))
 
-export function tributeQuote(gifts,player){
+function prepare(gifts){
   if(!Array.isArray(gifts)||!gifts.length||gifts.length>7)return null
-  const fee=empty(),total=empty(),seen=new Set()
-  const perLot=player.tech?.includes('commercialLaw')?techById.get('commercialLaw').fee:40
-  for(const gift of gifts){
-    if(!gift||typeof gift!=='object'||Array.isArray(gift)||
-       !Number.isInteger(gift.to)||gift.to<0||gift.to>=8||seen.has(gift.to))return null
-    seen.add(gift.to)
-    let any=false
+  const data=new Float64Array(kernel.memory.buffer,kernel.tribute_buffer(),offset+8*5)
+  data.fill(0)
+  for(const [i,gift] of gifts.entries()){
+    if(!gift||typeof gift!=='object'||Array.isArray(gift)||!Number.isSafeInteger(gift.to))return null
+    data[i*6]=gift.to
     for(const [key,n] of Object.entries(gift)){
       if(key==='to')continue
-      if(!resources.includes(key)||!Number.isSafeInteger(n)||n<=0||n%100!==0)return null
-      const extra=n/100*perLot
-      total[key]+=n+extra
-      if(!Number.isSafeInteger(total[key]))return null
-      fee[key]+=extra
-      any=true
+      const slot=resources.indexOf(key)
+      if(slot<0||!Number.isSafeInteger(n)||n<=0)return null
+      data[i*6+1+slot]=n
     }
-    if(!any)return null
   }
-  return {fee,total}
+  return data
+}
+
+export function tributeQuote(gifts,player){
+  const data=prepare(gifts)
+  if(!data||kernel.tribute(gifts.length,!!player.tech?.includes('commercialLaw'),8,0))return null
+  return {fee:stock(data,0),total:stock(data,5)}
+}
+
+export function transferTribute(gifts,players,owner,active){
+  const data=prepare(gifts)
+  if(!data||players.length>8||!players[owner])return 'tribute'
+  const seats=[owner,...gifts.map(gift=>gift.to)]
+  for(const seat of seats){
+    if(!players[seat])return 'tribute'
+    const values=resources.map(key=>players[seat][key])
+    if(!values.every(Number.isSafeInteger))return 'tribute'
+    data.set(values,offset+seat*5)
+  }
+  const status=kernel.tribute(gifts.length,!!players[owner].tech?.includes('commercialLaw'),owner,active)
+  if(status)return status===2?'resources':'tribute'
+  for(const seat of seats)Object.assign(players[seat],stock(data,offset+seat*5))
+  return null
 }

@@ -240,11 +240,11 @@ test('autosave follows room ticks and shutdown preserves the periodic copy',asyn
 test('tribute is authorized once, announced publicly without amounts and restored from the replay',async t=>{
   const {start,saveDir}=await setup(t,await import('../src/sim.js'))
   const server=await start()
-  const a=await server.connect(),b=await server.connect(),c=await server.connect()
-  const joinRoom={type:'join',room:'tribute',count:3}
+  const a=await server.connect(),b=await server.connect(),c=await server.connect(),d=await server.connect()
+  const joinRoom={type:'join',room:'tribute',count:4}
   a.send(joinRoom)
   const {token}=await a.receive('welcome')
-  const gifts=[{to:1,wood:300,food:100}]
+  const gifts=[{to:1,wood:300,food:100},{to:2,food:100,gold:200,stone:100,iron:100}]
   const msg={type:'command',seq:1,cmd:{type:'tribute',gifts,from:2,fee:0}}
   a.send(msg)
   assert.equal((await a.receive('error')).message,'tribute')
@@ -252,18 +252,25 @@ test('tribute is authorized once, announced publicly without amounts and restore
   await b.receive('welcome')
   c.send(joinRoom)
   await c.receive('welcome')
-  const state=await a.receive('state',s=>s.online.length===3)
-  assert.deepEqual(state.game.eligibleRecipients,[1,2])
-  const events=[a,b,c].map(client=>client.receive('tribute'))
+  d.send(joinRoom)
+  await d.receive('welcome')
+  const state=await a.receive('state',s=>s.online.length===4)
+  assert.deepEqual(state.game.eligibleRecipients,[1,2,3])
+  const events=[a,b,c,d].map(client=>client.receive('tribute'))
   const duplicate=a.receive('error')
   a.send({...msg,seq:2})
   a.send({...msg,seq:2})
   for(const event of await Promise.all(events))
-    assert.deepEqual(event,{type:'tribute',from:0,recipients:[1]})
+    assert.deepEqual(event,{type:'tribute',from:0,recipients:[1,2]})
   await duplicate
   const received=await b.receive('state',s=>s.game.players[1].wood===850)
   assert.equal(received.game.players[1].food,1300)
   assert.equal(received.game.players[0],null)
+  const second=await c.receive('state',s=>s.game.players[2].gold===700)
+  const {food,stone,iron}=second.game.players[2]
+  assert.deepEqual([food,stone,iron],[1300,300,750])
+  const third=await d.receive('state',s=>s.game.tick>=second.game.tick)
+  assert.deepEqual(third.game.players.slice(0,3),[null,null,null])
   await server.stop()
   const data=JSON.parse(await readFile(join(saveDir,'tribute.json'),'utf8'))
   assert.deepEqual(data.replay.orders.map(o=>o.cmd),[{type:'tribute',gifts}])
@@ -273,8 +280,9 @@ test('tribute is authorized once, announced publicly without amounts and restore
   again.send({...joinRoom,token})
   const {game}=await again.receive('state')
   assert.equal(game.players[0].wood,130)
-  assert.equal(game.players[0].food,1060)
-  assert.deepEqual(game.eligibleRecipients,[1,2])
+  const p=game.players[0]
+  assert.deepEqual([p.food,p.stone,p.gold,p.iron],[920,60,220,510])
+  assert.deepEqual(game.eligibleRecipients,[1,2,3])
 })
 
 test('command envelope binds seat, rules, observed tick and sequence across restart', async t => {

@@ -28,9 +28,14 @@ Die isolierten Messungen der Spielerinitialisierung, der Attributänderung und d
 
 Das Experiment erfasst die angezeigten Kosten. Die abschließende Kontobuchung, Nachrichten und Kombinationen mit Zivilisationsboni im laufenden Originalspiel sind ungemessen. Weitere Universitätstechnologien und der Schutz vor Bekehrung stehen aus. Das Gebäude behält vorerst dieselbe Architektur über alle Epochen.
 
+## Buchung im Rust-Kern
+
+`earth_sim::tribute::quote` berechnet die Vorschau. `transfer` prüft denselben Auftrag auf einer Kopie der beteiligten Konten. Erst wenn der Absender die Summe einschließlich Gebühren deckt und alle Empfänger aktiv sind und die Gutschrift aufnehmen können, übernimmt der Server das Ergebnis. Die Reihenfolge der fünf Beträge ist Nahrung, Holz, Stein, Gold und Eisen. Der Host prüft weiterhin die Anmeldung, belegte Plätze und Befehlsnummern. Nachrichten, Spielstände und Replayformat bleiben unverändert.
+
 ## Prüfung
 
 - `npm test` prüft unter anderem die exakte Deckungsgrenze und einen Fehlbetrag von einer Einheit, die gemischte Übertragung, die Reihenfolge am Server, Wiederholung, Speichern und Wiederanmeldung.
 - `node tools/check-research.mjs` vergleicht die lokalen Tabellen einschließlich `local/recherche/Tribut.csv`. Das lokale Messskript `local/recherche/tribut.py` und die Rohdaten bleiben außerhalb des Repositorys.
 - `node tools/check-damage.mjs` prüft die Universität als Gebäudeziel.
 - `docker compose up -d --build --wait` und anschließend `node tests/tribute.mjs` prüfen Bau, Forschung, Gebührenvorschau, Buchung und Neuladen in zwei getrennten Browserprofilen.
+- `node tests/tribute-batch.mjs` prüft im Grundspiel drei Browserprofile. Nach dem Zurücksetzen gehen alle fünf Rohstoffe mit einem Befehl an zwei Empfänger. Die deutsche und englische Meldung und alle drei Konten werden verglichen. Der Server-Test in `tests/server.test.js` prüft zusätzlich die Sicht eines unbeteiligten vierten Spielers.
