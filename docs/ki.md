@@ -113,3 +113,32 @@ npm run build:kernel
 node tools/island-duels.mjs
 ISLAND_TICKS=18000 node tools/island-duels.mjs
 ```
+
+## Verstärkung und Rücktransport
+
+Bei der bisherigen Strategie trafen auf kleinen Inseln im mittleren EE-Duell vier Angreifer auf sechs Verteidiger. Der Hafen bildet jetzt bei mindestens sechs verfügbaren Soldaten einschließlich Passagieren ein zweites Transportboot aus. Der Rust-Kern bemisst die Gruppen nach der freien Truppenstärke. Ein Soldat bleibt als Wache zurück. Ein Angriff auf die eigene Insel unterbricht das Einschiffen. Beide Boote reservieren ihre Landeplätze in einer gemeinsamen Kopie der gefilterten Sicht, damit sie im selben Takt keine Plätze doppelt vergeben.
+
+Nach Verlust der Stadt kann ein verbliebener Stützpunkt die Truppen zurückholen. Die KI sucht gegenüber der eigenen Siedlung oder Kaserne nach einem Abholufer. Geht auch dieser Stützpunkt verloren, prüfen beladene Boote zwei Ringe möglicher Landepunkte in 3,5 und 5,5 Metern Entfernung. Die üblichen Gelände- und Belegungsregeln entscheiden über die Landung. Gestrandete Gruppen bekämpfen lokale Kontakte und erkunden erreichbares Land. Das Verfahren verwendet weder gegnerische Startpositionen noch verborgene Einheiten.
+
+### Vergleich für #193
+
+Je 18.000 Takte als Obergrenze, zwei Computer, Kartengröße 0, Epoche 3 und normale Flussvorräte. Die Tabelle zeigt den Siegzeitpunkt in Takten für die kleinen Inseln. Offen bedeutet, dass es nach 30 Spielminuten noch keinen Sieger gab.
+
+| Profil und Stufe | Vorher 42 | Flotte 42 | Flotte 73 |
+|---|---:|---:|---:|
+| EE leicht | offen | 3650 | 5399 |
+| EE mittel | offen | 2434 | 2448 |
+| EE schwer | 2267 | 2259 | 2736 |
+| AoC leicht | offen | 4386 | offen |
+| AoC mittel | offen | 2434 | 2448 |
+| AoC schwer | offen | 2742 | 2029 |
+
+Bei Startwert 42 blieben die Endprüfsummen auf großen Inseln in allen sechs Partien identisch. Bei 73 bleibt auf großen Inseln AoC schwer ohne Stadtschaden. Im offenen AoC-Duell auf kleinen Inseln fehlen beiden Seiten nach der Zerstörung ihrer Städte feste Stützpunkte. Die Truppen bleiben auf getrennten Inseln (#196). Insgesamt endeten 22 von 24 Partien. Keine abgewiesenen Befehle, keine Fernverfolgung von Booten und keine Abweichung der Endprüfsumme beim Replay.
+
+[Ausgangsläufe](bench/island-targets-long.jsonl) · [42](bench/island-fleet-42.jsonl) · [73](bench/island-fleet-73.jsonl)
+
+```sh
+npm run build:kernel
+ISLAND_TICKS=18000 ISLAND_SEED=42 node tools/island-duels.mjs
+ISLAND_TICKS=18000 ISLAND_SEED=73 node tools/island-duels.mjs
+```

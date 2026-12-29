@@ -77,6 +77,27 @@ pub extern "C" fn expedition_ferry(
     }
 }
 
+/// On small islands defenders can reach the beach before the first wave
+/// clears it. Add a second ferry once a guard and two loads are possible.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_fleet(small: bool, troops: u32) -> u32 {
+    1 + u32::from(small && troops > transport_capacity() + 1)
+}
+
+/// After losing the final outpost there is no longer a rendezvous point.
+/// Probe two rings within transfer distance around a stopped ferry.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_beach(attempt: usize, axis: usize) -> f64 {
+    let Some(radius) = [3.5, 5.5].get(attempt / super::RING.len()) else {
+        return f64::NAN;
+    };
+    let direction = super::RING[attempt % super::RING.len()];
+    let Some(component) = direction.get(axis) else {
+        return f64::NAN;
+    };
+    component * radius / direction[0].hypot(direction[1])
+}
+
 /// Keep a guard on the home island. Suspend new departures during a raid.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn expedition_size(home: u32, raid: bool) -> u32 {
@@ -125,6 +146,19 @@ pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn second_ferry_needs_a_spare_detachment() {
+        assert_eq!(expedition_fleet(true, 5), 1);
+        assert_eq!(expedition_fleet(true, 6), 2);
+        assert_eq!(expedition_fleet(false, 14), 1);
+        for i in 0..16 {
+            let (x, z) = (expedition_beach(i, 0), expedition_beach(i, 1));
+            assert!(shore_transfer(0., 0., x, z, false));
+            assert!((x.hypot(z) - if i < 8 { 3.5 } else { 5.5 }).abs() < 1e-8);
+        }
+        assert!(expedition_beach(16, 0).is_nan());
+        assert!(expedition_beach(0, 2).is_nan());
+    }
     #[test]
     fn coastal_targets_require_an_immediate_shot() {
         assert!(expedition_shot(1.05, 1.05, f64::INFINITY));

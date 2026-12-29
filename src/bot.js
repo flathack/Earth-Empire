@@ -173,12 +173,13 @@ export function botCommands(view,player) {
   }
   const crossing=expedition(view,town,own)
   const building=own.find(e=>e.buildLeft)
-  if(crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
-    const {dock,site,ship}=crossing
+  if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
+    const {dock,site,ships,aboard}=crossing
+    const fleet=kernel.expedition_fleet(view.settings.terrainKind===4,troops.length+aboard)
     if(!dock&&!building){
       const worker=nearest(site,workers.filter(availableWorker))
       if(worker&&pay('dock'))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
-    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&!ship&&pay('transport')){
+    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport')){
       result.push({type:'train',ids:[dock.id],kind:'transport'})
     }
   }
@@ -206,7 +207,7 @@ export function botCommands(view,player) {
   // immediately available defenders before starting long civic projects.
   const raid=town&&visible.some(e=>e.type==='soldier'&&distance(e,town)<=defenceRadius)
   const ready=barracks.filter(b=>!b.buildLeft)
-  let strength=troops.length+(crossing?.ship?.passengers.length??0)+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
+  let strength=troops.length+(crossing?.aboard??0)+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
   const defend=kernel.defend_first(!!raid,strength,level.limit,ready.some(b=>!b.queue.length))
   function civicOrders(){
     if (!town || town.queue.length) return
@@ -252,7 +253,9 @@ export function botCommands(view,player) {
   if(town)assignWork({view,player,town,barracks,troops,workers,orders:result,
     limit:level.limit,troop,offers,next},funds,resources)
   const army=!town && !troops.length ? workers : troops
-  if(crossing)islandOrders(result,view,crossing,town,troops,visible.filter(e=>e.type in threat),level.launch,focus)
+  if(crossing)islandOrders(result,view,crossing,army,visible.filter(e=>e.type in threat),level.launch,focus,
+    (units,local)=>deploy(result,view,{level,army:units,barracks:[],visible:[],
+      enemies:enemies.filter(e=>e.remembered&&e.type in threat&&local(e))}))
   else deploy(result,view,{level,army,town,barracks,enemies,visible})
   return result
 }

@@ -153,3 +153,44 @@ test('an offshore transport alone does not prevent embarkation',()=>{
   assert.ok(!commands.some(c=>c.type==='attack'&&c.ids.includes(ready.id)))
   assert.ok(commands.some(c=>c.type==='move'&&c.ids.includes(guard.id)&&c.x===rally.x&&c.z===rally.z))
 })
+
+test('two ferries split a muster, leave a guard and reserve non-overlapping landing places',()=>{
+  const {game,fog}=match('EE',4)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const own=view.entities.filter(e=>e.owner===1)
+  const town=own.find(e=>e.type==='town')
+  const {port,rally,sea}=expedition(view,town,own)
+  const model=own.find(e=>e.type==='soldier')
+  view.entities=view.entities.filter(e=>e.type!=='soldier')
+  const army=Array.from({length:7},(_,i)=>({...model,...rally,id:700+i}))
+  const ships=[800,801].map(id=>({type:'boat',id,owner:1,transport:true,...port,passengers:[],hp:240}))
+  view.entities.push(...army,...ships)
+  view.tick=900
+  const loads=botCommands(view,1).filter(c=>c.type==='board')
+  assert.deepEqual(loads.map(c=>c.ids.length),[4,2])
+  assert.equal(new Set(loads.flatMap(c=>c.ids)).size,6)
+  for(const cmd of loads)assert.equal(command(view,1,cmd),null)
+  for(const ship of ships)Object.assign(ship,sea)
+  const before=structuredClone(view)
+  const land=botCommands(view,1).filter(c=>c.type==='disembark')
+  assert.deepEqual(view,before)
+  assert.equal(land.length,2)
+  for(const cmd of land)assert.equal(command(view,1,cmd),null)
+  const landed=view.entities.filter(e=>e.type==='soldier'&&e.id!==706)
+  assert.equal(landed.length,6)
+  for(const a of landed)for(const b of landed)
+    if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>.7)
+})
+
+test('AoC ferry unloads after the last outpost falls and the duel replays to victory',()=>{
+  const game=withRoles(createGame(2,{profile:'AoC',terrainKind:4,mapType:'generated',
+    difficulty:'easy',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
+  const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,6000)
+  assert.notEqual(game.winner,null)
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+  const loads=data.replay.orders.filter(o=>o.cmd.type==='board')
+  for(const player of [0,1]){
+    assert.equal(new Set(loads.filter(o=>o.player===player).map(o=>o.cmd.target)).size,2)
+  }
+})

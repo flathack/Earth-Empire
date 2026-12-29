@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Fünf der zwölf Testpartien bleiben nach 30 Minuten offen (#78).
+Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Mit [Verstärkung und Rücktransport](docs/ki.md#verstärkung-und-rücktransport) enden 22 von 24 Testpartien innerhalb von 30 Spielminuten (#193). Zwei AoC-Partien bleiben offen (#196).
 
 Das [Mauerwerk](docs/bauen.md#material-und-durchgang) verwendet ein gemeinsames Rust-Steinmaterial für Torbogen, Mauer und Wachturm (#183).
 
@@ -57,4 +57,4 @@ Der [native Befehlsstrom](docs/befehlsstrom.md) läuft im Vergleichstest für Pr
 
 Die [bisherige Anleitung](docs/prototyp.md) dokumentiert den Ausgangsstand. Ein Modul wird erst abgelöst, wenn sein Ersatz den Vergleich besteht oder jede beabsichtigte Änderung belegt ist. Frühere Messwerte gelten nur für die jeweils geprüfte Version.
 
-Der [Geländegenerator](docs/kartengenerator.md) für sieben Landschaften wird nativ und in Chromium geprüft. Atlas und Lobby starten generierte Karten. Für Inselpartien fehlen noch Truppentransporte und eine Marine-KI.
+Der [Geländegenerator](docs/kartengenerator.md) für sieben Landschaften wird nativ und in Chromium geprüft. Atlas und Lobby starten generierte Karten. Die KI transportiert Truppen auf kleinen und großen Inseln in Duellen. Größere Flotten und weitere Spielerzahlen bleiben offen.

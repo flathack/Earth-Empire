@@ -8,6 +8,8 @@ import {updateVision} from '../src/visibility.js'
 import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
 import {resources} from '../web/tribute.js'
 
+const seed=Number(process.env.ISLAND_SEED??42)
+assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'ISLAND_SEED must be a u32')
 const limit=Number(process.env.ISLAND_TICKS??6000)
 assert.ok(Number.isSafeInteger(limit)&&limit>0,'ISLAND_TICKS must be a positive integer')
 
@@ -69,5 +71,5 @@ function run(settings){
 
 for(const terrainKind of [4,5])for(const profile of ['EE','AoC'])for(const difficulty of ['easy','medium','hard']){
   console.log(JSON.stringify(run({profile,difficulty,mapType:'generated',terrainKind,
-    seed:42,mapSize:0,startEpoch:3,stock:'river'})))
+    seed,mapSize:0,startEpoch:3,stock:'river'})))
 }
