@@ -1,6 +1,6 @@
 import {kernel} from '../web/kernel.js'
 import {barracksOptions,catalogue} from '../web/army.js'
-import {worldSize,isGenerated} from '../web/terrain-rules.js'
+import {worldSize,isGenerated,terrainPath} from '../web/terrain-rules.js'
 import {effectiveRange} from './sim.js'
 import {checkSite,footprint} from '../web/construction.js'
 import {damage,structureID} from './damage.js'
@@ -106,9 +106,16 @@ function shoreFire(result,view,army,boats){
 
 // Keep a single shadow beach for this decision so later boats cannot
 // claim places already assigned to an earlier landing.
-function tryLanding(result,landing,ship,point){
+function tryLanding(result,landing,ship,point,goals=[]){
   const copy={...ship,passengers:ship.passengers.map(e=>({...e}))}
+  const exits=copy.passengers
   if(disembark(landing,[copy],point))return false
+  // Check the actual spread of the group, not just the requested centre.
+  // Undo the shadow reservation if the group cannot reach a common target.
+  if(goals.length&&!goals.some(goal=>exits.every(unit=>terrainPath(landing.settings,unit,goal)))){
+    landing.entities.length-=exits.length
+    return false
+  }
   result.push({type:'disembark',ids:[ship.id],...point})
   return true
 }
@@ -149,12 +156,24 @@ function rescue(result,view,ships,army,visible){
 function stranded(result,view,ships,army,visible,focus,scout){
   if(rescue(result,view,ships,army,visible))return
   const landing={...view,entities:view.entities.slice()}
+  const goals=visible.filter(e=>e.type!=='boat'&&!e.remembered)
   for(const ship of ships){
     if(ship.order||!ship.passengers.length)continue
-    for(let i=0;i<16;i++){
-      const point={x:ship.x+kernel.expedition_beach(i,0),z:ship.z+kernel.expedition_beach(i,1)}
-      if(tryLanding(result,landing,ship,point))break
+    const unload=targets=>{
+      for(let i=0;i<16;i++){
+        const point={x:ship.x+kernel.expedition_beach(i,0),z:ship.z+kernel.expedition_beach(i,1)}
+        if(tryLanding(result,landing,ship,point,targets))return true
+      }
+      return false
     }
+    if(unload(goals)||!goals.length)continue
+    worldSize(view.settings)
+    const target=landingTarget([ship],goals)
+    const ptr=kernel.terrain_relief(ship.x,ship.z,target.x,target.z)
+    if(ptr){
+      const [x,z]=new Float64Array(kernel.memory.buffer,ptr,2)
+      result.push({type:'move',ids:[ship.id],x,z})
+    }else unload([])
   }
   if(!army.length)return
   const [first]=army

@@ -1,3 +1,5 @@
+import {sail} from '../src/fishing.js'
+import {terrainPath} from '../web/terrain-rules.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,costs,step,createGame,withRoles} from '../src/sim.js'
@@ -446,4 +448,34 @@ test('split survivors scout charted ground on both shores without seeing hidden 
   assert.deepEqual(botCommands(structuredClone(view),1),moves)
   view.entities=[a]
   assert.deepEqual(botCommands(view,1),[])
+})
+
+test('a stranded ferry diverts to a visible land contact, ignoring remembered targets',()=>{
+  const {game,fog}=match('EE',5)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const own=view.entities.filter(e=>e.owner===1)
+  const town=own.find(e=>e.type==='town')
+  const {port,rally}=expedition(view,town,own)
+  const passengers=own.filter(e=>e.type==='soldier').map(e=>({...e,...rally}))
+  const ship={id:900,type:'boat',owner:1,transport:true,passengers,hp:240,...port}
+  const target={id:901,type:'soldier',owner:0,x:-town.x,z:-town.z,hp:80,maxHp:80}
+  view.entities=[ship,{...target,remembered:true}]
+  const ferryOrder=v=>botCommands(v,1).find(o=>o.ids.includes(ship.id))
+  assert.equal(ferryOrder(view).type,'disembark')
+  view.entities=[ship,target]
+  const before=structuredClone(view)
+  const move=ferryOrder(view)
+  assert.equal(move.type,'move')
+  assert.deepEqual(view,before)
+  assert.deepEqual(move,ferryOrder(JSON.parse(JSON.stringify(view))))
+  assert.equal(command(view,1,move),null)
+  for(let i=0;i<2000&&ship.order;i++){
+    if(sail(ship,ship.order,0,view.settings))ship.order=null
+  }
+  assert.equal(ship.order,null)
+  const unload=ferryOrder(view)
+  assert.equal(unload.type,'disembark')
+  assert.equal(command(view,1,unload),null)
+  assert.equal(ship.passengers.length,0)
+  for(const unit of passengers)assert.ok(terrainPath(view.settings,unit,target))
 })

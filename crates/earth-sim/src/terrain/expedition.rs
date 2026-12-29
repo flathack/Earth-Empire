@@ -6,6 +6,42 @@ use crate::navigation::Point;
 use crate::transport::{shore_transfer, transport_capacity, transport_wood};
 
 impl Terrain {
+    /// A stranded ferry has no fixed destination. Search from a visible
+    /// land contact towards the sea, with at most one water path per ray.
+    /// No starting coordinates or hidden occupancy are consulted.
+    pub fn relief_shore(&self, ship: Point, target: Point) -> Option<Point> {
+        if !matches!(self.kind, Kind::SmallIslands | Kind::LargeIslands)
+            || !self.surface(ship, 0.4, true)
+            || !self.surface(target, 0.35, false)
+        {
+            return None;
+        }
+        let mut stops = Vec::new();
+        for [dx, dz] in super::RING {
+            let unit = dx.hypot(dz);
+            for step in 1..=self.width.ceil() as u32 {
+                let d = f64::from(step) / unit;
+                let beach = [target[0] + dx * d, target[1] + dz * d];
+                if !self.surface(beach, 0.35, false) {
+                    break;
+                }
+                let sea = [beach[0] + dx * 3.5 / unit, beach[1] + dz * 3.5 / unit];
+                if self.surface(sea, 0.4, true) && self.segment(target, beach, false) {
+                    let distance = (ship[0] - sea[0]).hypot(ship[1] - sea[1]);
+                    if distance > 0.5 {
+                        stops.push((distance, sea));
+                    }
+                    break;
+                }
+            }
+        }
+        stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+        stops
+            .into_iter()
+            .map(|(_, point)| point)
+            .find(|&point| self.path(ship, point, true, &[]).is_some())
+    }
+
     pub fn expedition(&self, home: Point, attempt: u32) -> Option<[Point; 5]> {
         if !matches!(self.kind, Kind::SmallIslands | Kind::LargeIslands) || attempt >= 8 {
             return None;
@@ -258,6 +294,28 @@ pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn relief_ferry_reaches_a_beach_connected_to_the_contact() {
+        for seed in [17, 42, 73, 137] {
+            let map = Terrain::new(5, 0, 2, seed).unwrap();
+            let target = map.starts[1];
+            let ship = (0..8)
+                .find_map(|i| map.expedition(map.starts[0], i))
+                .unwrap()[1];
+            let stop = map.relief_shore(ship, target).unwrap();
+            assert!(map.path(ship, stop, true, &[]).is_some());
+            assert!((0..16).any(|i| {
+                let point = [
+                    stop[0] + expedition_beach(i, 0),
+                    stop[1] + expedition_beach(i, 1),
+                ];
+                map.path(point, target, false, &[]).is_some()
+            }));
+            assert_eq!(map.relief_shore(target, ship), None);
+            assert_eq!(map.relief_shore(ship, [f64::NAN, 0.]), None);
+        }
+    }
+
     #[test]
     fn lone_survivors_alternate_search_without_interrupting_a_fight() {
         for tick in [0, 1199, 1200, 2399, 2400] {

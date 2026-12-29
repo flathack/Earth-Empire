@@ -47,3 +47,24 @@ test('checked-in island long-duel comparison covers all 54 pairs with economy an
   assert.match(summary,/Über 18\.000 Ticks: 19 Spiele/)
   assert.match(summary,/Holzarbeiteranteil nach Epoche V/)
 })
+
+test('actual passenger exits have a path to each first subsequent land attack',()=>{
+  const rows=readFileSync(new URL('../docs/bench/island-exits.jsonl',import.meta.url),'utf8')
+    .trim().split('\n').map(line=>JSON.parse(line))
+  assert.equal(rows.length,19)
+  assert.equal(rows.filter(row=>row.visible.length).length,12)
+  const exits=rows.flatMap(row=>row.exits)
+  assert.equal(exits.length,64)
+  assert.equal(exits.filter(exit=>exit.attack).length,63)
+  for(const row of rows){
+    assert.equal(row.waypoints,null)
+    for(const exit of row.exits){
+      assert.ok(Number.isFinite(exit.x)&&Number.isFinite(exit.z))
+      assert.ok(exit.contacts.every(id=>row.visible.includes(id)))
+      if(row.visible.length)assert.ok(exit.contacts.length>0)
+      if(!exit.attack)continue
+      assert.ok(exit.attack.tick>=row.tick)
+      assert.ok(Number.isInteger(exit.attack.waypoints)&&exit.attack.waypoints>=0)
+    }
+  }
+})

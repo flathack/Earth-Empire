@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {isDepot} from '../web/civic.js'
 import {footprint} from '../web/construction.js'
 import {catalogue} from '../web/army.js'
-import {command,step,createGame,withRoles,effectiveRange} from '../src/sim.js'
+import {hostile,command,step,createGame,withRoles,effectiveRange} from '../src/sim.js'
 import {runComputers} from '../src/computers.js'
-import {updateVision} from '../src/visibility.js'
+import {updateVision,playerView} from '../src/visibility.js'
 import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
 import {resources} from '../web/tribute.js'
 import {availableWorker} from '../src/workforce.js'
@@ -47,6 +47,9 @@ function run(settings){
   const shorePoints=shores.map(e=>e?{x:e.x,z:e.z}:null)
   const seenWorkers=new Set(game.entities.filter(e=>e.type==='villager'&&e.owner>=0).map(e=>e.id))
   const arrivals=new Map()
+  const traces=[]
+  const tracked=new Map()
+  const trace=process.env.ISLAND_TRACE_ROUTES==='1'
   const waves=players.map(()=>({units:0,earlyLosses:0,defenders:0,contested:0,maxGap:0}))
   let last=[0,0]
   const rejected={}
@@ -64,6 +67,15 @@ function run(settings){
       if(cmd.type==='attack'){
         info.firstAttack??=game.tick
         const target=game.entities.find(e=>e.id===cmd.target)
+        if(trace&&target.type!=='boat'){
+          for(const id of cmd.ids){
+            const entry=tracked.get(id)
+            if(!entry)continue
+            const path=terrainPath(game.settings,entry.exit,target)
+            entry.exit.attack={tick:game.tick,target:target.id,waypoints:path?.length??null}
+            tracked.delete(id)
+          }
+        }
         if(target.type==='boat'){
           info.boatOrders++
           for(const id of cmd.ids){
@@ -74,7 +86,10 @@ function run(settings){
           }
         }
       }
-      if(cmd.type==='board')info.loads.push([game.tick,cmd.ids.length])
+      if(cmd.type==='board'){
+        info.loads.push([game.tick,cmd.ids.length])
+        for(const id of cmd.ids)tracked.delete(id)
+      }
       if(passengers){
         const wave=waves[seat],home=shores[seat]
         const defenders=game.entities.filter(e=>e.type==='soldier'&&e.owner!==seat&&
@@ -89,10 +104,20 @@ function run(settings){
         // whether the pathfinder can walk around the intervening coast.
         if(unreachable){
           info.landingsUnreachable++
-          if(process.env.ISLAND_TRACE_ROUTES==='1'){
+          if(trace){
             const path=terrainPath(game.settings,cmd,shorePoints[1-seat])
-            console.error(JSON.stringify({seed,camps,profile:settings.profile,difficulty:settings.difficulty,
-              tick:game.tick,seat,x:cmd.x,z:cmd.z,waypoints:path?.length??null}))
+            const view=playerView(game,seat,data.fog[seat],false)
+            const land=view.entities.filter(e=>!e.remembered&&e.type!=='boat')
+            const visible=land.filter(e=>hostile(view,seat,e.owner))
+            const bases=land.filter(e=>e.owner===seat&&['town','capital','settlement','barracks'].includes(e.type))
+            const exits=passengers.map(unit=>{
+              const route=target=>terrainPath(game.settings,unit,target)!==null
+              return {id:unit.id,x:unit.x,z:unit.z,city:route(shorePoints[1-seat]),
+                contacts:visible.filter(route).map(e=>e.id),bases:bases.filter(route).map(e=>e.id)}
+            })
+            for(const exit of exits)tracked.set(exit.id,{exit})
+            traces.push({exits,visible:visible.map(e=>e.id),bases:bases.map(e=>e.id),seed,camps,profile:settings.profile,difficulty:settings.difficulty,
+              tick:game.tick,seat,x:cmd.x,z:cmd.z,waypoints:path?.length??null})
           }
         }
         const hasBase=game.entities.some(e=>e.owner===seat&&e.hp>0&&!e.buildLeft&&['town','capital','settlement','barracks'].includes(e.type))
@@ -187,6 +212,7 @@ function run(settings){
   }
   for(const [seat,info] of players.entries())
     info.stock=Object.fromEntries(resources.map(k=>[k,game.players[seat][k]]))
+  for(const entry of traces)console.error(JSON.stringify(entry))
   const hash=checksum(game)
   assert.equal(checksum(replay(data.replay,game.tick)),hash)
   const comparison=camps==='all'?{}:{camps,winningCamp:game.winner===null?null:

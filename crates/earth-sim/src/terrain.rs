@@ -269,6 +269,17 @@ mod wasm {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.segment([x, z], [u, v], water)))
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_relief(sx: f64, sz: f64, x: f64, z: f64) -> *const f64 {
+        let Some(stop) = ACTIVE.with_borrow(|t| t.as_ref()?.relief_shore([sx, sz], [x, z])) else {
+            return std::ptr::null();
+        };
+        PATH.with_borrow_mut(|path| {
+            path.clear();
+            path.push(stop);
+            path.as_ptr().cast()
+        })
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn terrain_expedition(x: f64, z: f64, attempt: u32) -> *const f64 {
         let Some(points) = ACTIVE.with_borrow(|t| t.as_ref()?.expedition([x, z], attempt)) else {
             return std::ptr::null();

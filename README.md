@@ -6,7 +6,7 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Ep
 
 Ein fertiger gerader Mauerabschnitt lässt sich [kostenlos in ein Tor umwandeln](docs/bauen.md#mauer-in-ein-tor-umwandeln). Die Platzierung bleibt rasterfrei. [Turmbau und Befestigungen](docs/bauen.md#befestigungen-modernisieren) lassen sich am Stadtzentrum und an der Hauptstadt erforschen. Rust prüft Baufortschritt und Trefferpunkte beim Umbau und beim Laden mit denselben Regeln.
 
-In [Inselduellen](docs/ki.md#sammelpunkte-und-gemeinsame-abfahrt) plant die KI [Minenlager](docs/ki.md#minenlager-auf-kleinen-inseln) und [Kasernen am Hafen](docs/ki.md#holz-für-den-epochenwechsel), koordiniert zwei Transportboote und sammelt nach dem Verlust ihrer Stadt verstreute Soldaten.
+In [Inselduellen](docs/ki.md#sammelpunkte-und-gemeinsame-abfahrt) plant die KI [Minenlager](docs/ki.md#minenlager-auf-kleinen-inseln) und [Kasernen am Hafen](docs/ki.md#holz-für-den-epochenwechsel), koordiniert zwei Transportboote und sammelt nach dem Verlust ihrer Stadt verstreute Soldaten. Fähren ohne Sammelpunkt suchen [erreichbare Küsten](docs/ki.md#ausstiege-und-erreichbare-ziele) für sichtbare Gegner.
 
 Im [Einzelspieler](docs/zivilisationen.md#einzelspieler) kannst du für dich und den Computer getrennte Zivilisationen wählen. Im [Teamspiel](docs/zivilisationen.md#teamspiel) kann der Gastgeber feste Zivilisationen oder eigene Entwürfe mit 100 Punkten erlauben. Das [Säulensymbol](docs/steuerung.md#eigene-zivilisation) oben links zeigt während der Partie die eigenen Boni. Die Waage öffnet [Bündnisse und Tribute](docs/teamspiel.md#bündnisse-und-tribute). Mit **Bild auf** öffnest du die [bisherigen Nachrichten](docs/steuerung.md#nachrichten-und-missionsziele).
 
