@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {command,createGame,step} from '../src/sim.js'
 import {updateVision} from '../src/visibility.js'
+import {traffic,reserve} from '../src/traffic.js'
 import {checksum} from '../src/replay.js'
 
 function field(){
@@ -107,4 +108,38 @@ test('200 distinct legal slots remain available on edges, banks and the bridge',
     }
     assert.equal(positions.size,200)
   }
+})
+
+test('a trapped mover waits three ticks, then yields only in movement 3 and later',()=>{
+  for(const version of [1,2,3,4,5]){
+    const {add,game}=field()
+    const mover=add(0,0,0,'soldier')
+    mover.order={type:'move'}
+    const fixed=[add(1,.7,0),add(1,0,.7),add(1,0,-.7)]
+    for(let i=1;i<=4;i++){
+      const grid=traffic(game.entities,version)
+      mover.x=.45
+      reserve(grid,mover,0,0,()=>true)
+      assert.equal(mover.x,version>=3&&i===4?-.225:0)
+      assert.equal(mover.z,0)
+      assert.equal(mover.order.waits,version>=3&&i<4?i:undefined)
+      assert.ok(fixed.every(other=>distance(mover,other)>=.7))
+    }
+  }
+})
+
+test('a terrain rejection continues with the next safe turn',()=>{
+  const {add,game}=field()
+  const mover=add(0,0,0),guard=add(1,.9,0)
+  mover.order={type:'move'}
+  const grid=traffic(game.entities,5)
+  mover.x=.36
+  const tried=[]
+  reserve(grid,mover,0,0,(_,point)=>{
+    tried.push(point)
+    return point.z<0
+  })
+  assert.equal(tried.length,2)
+  assert.ok(mover.z<0)
+  assert.ok(distance(mover,guard)>=.7)
 })

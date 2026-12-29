@@ -1,4 +1,5 @@
 import {command,createGame,step} from '../src/sim.js'
+import {writeFileSync} from 'node:fs'
 import {cpus} from 'node:os'
 import {createHash} from 'node:crypto'
 
@@ -136,7 +137,7 @@ function run(count,route,mode,startTick=null) {
 }
 
 console.log(process.version,cpus()[0].model,'10 Hz, ticks, total unit count, contacts = pair-ticks')
-const results=[]
+const results=[],traces=[]
 for(const route of ['bank','bridge','counter','delayed'])for(const count of ['counter','delayed'].includes(route)?[20,200]:[1,20,200]){
   let baseline
   for(const mode of ['old','v1','v3','new']){
@@ -150,6 +151,7 @@ for(const route of ['bank','bridge','counter','delayed'])for(const count of ['co
     const row={...stats,stable,cpuMs:median(runs.map(r=>r.cpuMs)).toFixed(2),
       peakMs:median(runs.map(r=>r.peakMs)).toFixed(2)}
     results.push(row)
+    traces.push({mode,route,count,digest,peakMs:Math.max(...runs.map(r=>r.peakMs))})
     if(!stable||runs.some(r=>r.failures.length)){
       const details=stable?{...row,failures,ticks,pair,missing}:runs
       if(mode==='new'||!stable)console.error(JSON.stringify(details))
@@ -167,6 +169,7 @@ for(let start=50;start<=100;start+=5){
   const a=run(200,'delayed','new',start)
   const b=run(200,'delayed','new',start)
   const {arrived,last,contacts,longestWait,minDistance}=a.stats
+  for(const sample of [old,a])traces.push({mode:sample.stats.mode,route:'delayed',count:200,start,digest:sample.digest})
   timings.push({start,arrived,oldLast:old.stats.last,last,oldWait:old.stats.longestWait,
     longestWait,minDistance,contacts,stable:a.digest===b.digest})
   if(a.failures.length||b.failures.length||a.digest!==b.digest||last>=deadline){
@@ -179,3 +182,6 @@ if(Math.max(...timings.map(t=>t.longestWait))>=Math.max(...timings.map(t=>t.oldW
   console.error('Longest pause did not improve over version 3')
   process.exitCode=1
 }
+
+// Optional report for comparing paths across ports independently of timing.
+if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify({results,timings,traces})+'\n')
