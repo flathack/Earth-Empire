@@ -41,7 +41,7 @@ export function replaceDepleted(game,byId,reachable){
     const ids=new Set([worker.id])
     const d=e=>(e.x-old.x)**2+(e.z-old.z)**2
     const next=game.entities.filter(e=>e.hp>0&&e.owner===-1&&e.type===old.type&&
-      seesContact(worker,e)&&d(e)<=144&&mineOpen(game.entities,e,ids))
+      seesContact(worker,e,0,game.settings)&&d(e)<=144&&mineOpen(game.entities,e,ids))
       .sort((a,b)=>d(a)-d(b)||a.id-b.id).find(e=>reachable(worker,e))
     if(next){
       worker.order={type:'gather',target:next.id}

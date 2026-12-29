@@ -1,6 +1,7 @@
 //! Continuous terrain for new scenarios. Existing river and plains saves keep
 //! their original generators. Horizontal coordinates and heights are metres.
 mod resources;
+mod travel;
 pub use resources::RESOURCE_VERSION;
 pub const VERSION: u32 = 3;
 const WIDTH: [f64; 6] = [128., 160., 208., 272., 352., 448.];
@@ -170,6 +171,15 @@ impl Terrain {
     }
 }
 
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn terrain_version() -> u32 {
+    VERSION
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn resource_version() -> u32 {
+    RESOURCE_VERSION
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +250,61 @@ mod tests {
 
 #[cfg(target_arch = "wasm32")]
 mod wasm {
+    thread_local! {
+        static BLOCKS:RefCell<Vec<[f64;3]>>=const{RefCell::new(Vec::new())};
+        static PATH:RefCell<Vec<[f64;2]>>=const{RefCell::new(Vec::new())};
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_surface(x: f64, z: f64, r: f64, water: bool) -> bool {
+        ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.surface([x, z], r, water)))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_site(x: f64, z: f64, r: f64) -> bool {
+        ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.site([x, z], r)))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_segment(x: f64, z: f64, u: f64, v: f64, water: bool) -> bool {
+        ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.segment([x, z], [u, v], water)))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_landing(x: f64, z: f64) -> *const f64 {
+        let exit = ACTIVE.with_borrow(|t| t.as_ref()?.landing([x, z]));
+        PATH.with_borrow_mut(|path| {
+            path.clear();
+            if let Some(p) = exit {
+                path.push(p);
+                path.as_ptr().cast()
+            } else {
+                std::ptr::null()
+            }
+        })
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_blocks(count: usize) -> *mut f64 {
+        BLOCKS.with_borrow_mut(|b| {
+            b.resize(count, [0.; 3]);
+            b.as_mut_ptr().cast()
+        })
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_path(x: f64, z: f64, u: f64, v: f64, water: bool) -> i32 {
+        let result = ACTIVE.with_borrow(|t| {
+            BLOCKS.with_borrow(|blocks| t.as_ref()?.path([x, z], [u, v], water, blocks))
+        });
+        PATH.with_borrow_mut(|p| {
+            if let Some(points) = result {
+                *p = points;
+                p.len() as i32
+            } else {
+                p.clear();
+                -1
+            }
+        })
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_waypoints() -> *const f64 {
+        PATH.with_borrow(|p| p.as_ptr().cast())
+    }
     use super::*;
     use std::cell::RefCell;
     thread_local! {static ACTIVE:RefCell<Option<Terrain>>=const{RefCell::new(None)};}

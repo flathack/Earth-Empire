@@ -80,7 +80,7 @@ export async function createMatchServer({
       if (error.code !== 'ENOENT') throw error
       // A room's creator chooses its rules. Neither another seat nor a
       // returning client may override the live or saved match configuration.
-      const settings = settingsFor(requestedSettings,solo?'solo':lobby?'lobby':'open')
+      const settings = settingsFor(requestedSettings,solo?'solo':lobby?'lobby':'open',count)
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings), solo }
       if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
       if (solo) {

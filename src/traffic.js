@@ -1,11 +1,11 @@
 import {kernel} from '../web/kernel.js'
-import {hasRiver} from '../web/terrain-rules.js'
+import {hasRiver,worldSize} from '../web/terrain-rules.js'
 
 // Fixed order reservations. A cell spans the sum of two body radii plus
 // a full step. Entries remain in their original bucket for one tick, so
 // include the maximum displacement of a previously processed neighbour.
 const cell=1.7
-const key=(x,z)=>Math.floor(x/cell)+128*Math.floor(z/cell)
+const key=(x,z)=>Math.floor(x/cell)+512*Math.floor(z/cell)
 
 export function traffic(entities,version){
   const grid=new Map()
@@ -23,7 +23,7 @@ export function reserve(grid,unit,x,z,legal){
   const waits=unit.order.waits??0
   if(waits)delete unit.order.waits
   const base=key(x,z),near=[]
-  for(let row=-128;row<=128;row+=128)for(let col=-1;col<=1;col++){
+  for(let row=-512;row<=512;row+=512)for(let col=-1;col<=1;col++){
     const bucket=grid.get(base+row+col)
     if(bucket)for(const e of bucket){
       if(e!==unit&&e.hp&&(x-e.x)**2+(z-e.z)**2<1.34)near.push(e)
@@ -62,14 +62,14 @@ export function reserve(grid,unit,x,z,legal){
 // formation as a whole at map edges. On the bridge, file into six columns.
 export function formation(count,x,z,modern,settings){
   const gap=modern?1.65:1.25
-  const river=hasRiver(settings),bridge=modern&&river&&Math.abs(z)<4
+  const half=worldSize(settings)/2,river=hasRiver(settings),bridge=modern&&river&&Math.abs(z)<4
   const columns=Math.min(bridge?6:count,Math.ceil(Math.sqrt(count)))
   const rows=Math.ceil(count/columns)
   if(modern){
     const dx=(columns-1)*gap/2,dz=(rows-1)*gap/2
-    const limit=(bridge?4.95:50)-dx
+    const limit=(bridge?4.95:half)-dx
     x=Math.max(-limit,Math.min(limit,x))
-    if(!river)z=Math.max(-50+dz,Math.min(50-dz,z))
+    if(!river)z=Math.max(-half+dz,Math.min(half-dz,z))
     else if(!bridge)z=Math.sign(z)*Math.min(50-dz,Math.max(4+dz,Math.abs(z)))
   }
   return i=>{

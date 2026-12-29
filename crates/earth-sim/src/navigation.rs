@@ -8,7 +8,7 @@ fn distance(a: Point, b: Point) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
-fn clear(a: Point, b: Point, obstacles: &[Obstacle], river: bool) -> bool {
+pub(crate) fn clear(a: Point, b: Point, obstacles: &[Obstacle], river: bool) -> bool {
     let dx = b[0] - a[0];
     let dz = b[1] - a[1];
     if river && a[1].min(b[1]) < 4. && a[1].max(b[1]) > -4. && dz != 0. {

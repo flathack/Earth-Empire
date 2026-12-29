@@ -152,9 +152,6 @@ pub extern "C" fn boat_water(x: f64, z: f64) -> bool {
 /// two legal points on the same side stays in that channel for its full length.
 pub fn sail(x: f64, z: f64, tx: f64, tz: f64, reach: f64, level: u32) -> [f64; 3] {
     let idle = [x, z, 0.];
-    let Some(boat) = BOATS.get(level as usize) else {
-        return idle;
-    };
     if !boat_water(x, z)
         || !boat_water(tx, tz)
         || x.signum() != tx.signum()
@@ -163,6 +160,14 @@ pub fn sail(x: f64, z: f64, tx: f64, tz: f64, reach: f64, level: u32) -> [f64; 3
     {
         return idle;
     }
+    advance(x, z, tx, tz, reach, level)
+}
+
+// The terrain planner has already checked each segment of a coastal route.
+fn advance(x: f64, z: f64, tx: f64, tz: f64, reach: f64, level: u32) -> [f64; 3] {
+    let Some(boat) = BOATS.get(level as usize) else {
+        return [x, z, 0.];
+    };
     let (dx, dz) = (tx - x, tz - z);
     let distance = (dx * dx + dz * dz).sqrt();
     if distance <= reach {
@@ -208,11 +213,16 @@ pub extern "C" fn boat_step(
     tz: f64,
     reach: f64,
     level: u32,
+    coastal: bool,
 ) -> *const f64 {
     use std::cell::Cell;
     thread_local! {static OUTPUT: Cell<[f64;3]>=const {Cell::new([0.;3])};}
     OUTPUT.with(|buf| {
-        buf.set(sail(x, z, tx, tz, reach, level));
+        buf.set(if coastal {
+            advance(x, z, tx, tz, reach, level)
+        } else {
+            sail(x, z, tx, tz, reach, level)
+        });
         buf.as_ptr().cast()
     })
 }

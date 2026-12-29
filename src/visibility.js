@@ -1,26 +1,29 @@
 import {kernel} from '../web/kernel.js'
 import {isBuilding,sightBonus,sightRadius} from '../web/building-stats.js'
+import {worldSize} from '../web/terrain-rules.js'
 import {isPlayerRole} from '../web/population.js'
 
-// The river scenario uses a one-metre grid. Radii are provisional scenario
-// values. Persist only cells and last sightings, never references to live units.
+// Keep the same mask length on every map. Rust projects metres to cells.
 const size = 100
 const observerVision = '2'.repeat(size * size)
 const emptyVision = '0'.repeat(size * size)
 // Discriminants of earth_protocol::vision::Contact.
 const OWNER=1, PUBLIC=2, MEMORY=3
-function access(vision,e,own=false,memory=false){
-  const level=vision.charCodeAt(kernel.vision_index(e.x,e.z))
+export function visionAt(view,x,z){
+  return view.vision[kernel.vision_index(x,z,worldSize(view.settings))]
+}
+function access(vision,e,width,own=false,memory=false){
+  const level=vision.charCodeAt(kernel.vision_index(e.x,e.z,width))
   return kernel.vision_access(level,own,!!e.planned,memory)
 }
 const stationary = e => e.owner === -1 && e.type!=='deer' && e.type!=='carcass' || isBuilding(e.type)
-const visible = (vision, entity) => access(vision,entity)===PUBLIC
+const visible = (vision,entity,width) => access(vision,entity,width)===PUBLIC
 
-export function seesContact(observer,target,extra=0){
-  return !target.planned&&!!kernel.vision_covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.type,extra))
+export function seesContact(observer,target,extra=0,settings){
+  return !target.planned&&!!kernel.vision_covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.type,extra),worldSize(settings))
 }
 
-function mask(game,player,entities,old,revealMap,sight){
+function mask(game,player,entities,old,revealMap,sight,width){
   // The WASM scratch buffer is shared. Never accept a short copy that
   // would retain another player's exploration, even on a legacy load.
   const ptr=kernel.vision_buffer()
@@ -34,7 +37,7 @@ function mask(game,player,entities,old,revealMap,sight){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
     if(e.owner===player||game.teams&&game.teams[e.owner]===game.teams[player]){
-      kernel.vision_reveal(e.x,e.z,sightRadius(e.type,sight[e.owner]))
+      kernel.vision_reveal(e.x,e.z,sightRadius(e.type,sight[e.owner]),width)
     }
   }
   return grid.toString('ascii')
@@ -58,21 +61,22 @@ export function updateVision(game, previous = [], revealMap = false) {
   const entities = game.entities ?? []
   const byId = new Map(entities.map(e => [e.id, e]))
   const sight=game.players.map(sightBonus)
+  const width=worldSize(game.settings)
   return game.players.map((_, player) => {
     // Observer sight is supplied only by playerView. Discard exploration
     // from the setup screen when a seat no longer controls a civilisation.
     if (game.roles && !isPlayerRole(game.roles[player])) return {vision:emptyVision, known:[]}
     const old = previous[player]
-    const vision=mask(game,player,entities,old,revealMap,sight)
+    const vision=mask(game,player,entities,old,revealMap,sight,width)
     // A vanished building remains remembered until the location is revisited.
-    const known = (old?.known ?? []).filter(e => !visible(vision, e))
+    const known = (old?.known ?? []).filter(e => !visible(vision,e,width))
     for (const e of entities) {
       if (e.owner === player) {
         if (e.order?.type === 'attack'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
-          if (!target || !visible(vision, target)) e.order = null
+          if (!target || !visible(vision,target,width)) e.order = null
         }
-      } else if (stationary(e) && visible(vision, e)) known.push(sighting(e))
+      } else if (stationary(e) && visible(vision,e,width)) known.push(sighting(e))
     }
     return { vision, known }
   })
@@ -81,13 +85,14 @@ export function updateVision(game, previous = [], revealMap = false) {
 export function canTarget(game, fog, cmd) {
   if (cmd.type !== 'attack' && cmd.type !== 'gather' && !(cmd.type==='rally'&&cmd.target!==undefined)) return true
   const target = game.entities.find(e => e.id === cmd.target)
-  return Boolean(target && visible(fog.vision, target))
+  return Boolean(target && visible(fog.vision,target,worldSize(game.settings)))
 }
 
 export function playerView(game, player, { vision, known }, revealTerrain=game.settings?.revealMap) {
   // Spectators see live public contacts on this outgoing frame only.
   // Never write that sight into a teammate's fog or persisted exploration.
   const role = game.roles?.[player]
+  const width=worldSize(game.settings)
   const spectator=role==='closed'||role==='observer'||game.players[player]?.resigned
   if (spectator) {
     vision = role === 'closed' ? emptyVision : observerVision
@@ -97,7 +102,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   const shots = []
   const engagements = []
   for (const e of game.entities ?? []) {
-    const contact=access(vision,e,e.owner===player&&!spectator)
+    const contact=access(vision,e,width,e.owner===player&&!spectator)
     if(contact!==OWNER&&contact!==PUBLIC)continue
     let item=contact===OWNER?e:sighting(e)
     if(contact===OWNER){
@@ -123,7 +128,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
     for (const [item,shot] of shots) if (publicIDs.has(shot.target)) item.shot = shot
   }
   for (const e of known) {
-    if (stationary(e)&&access(vision,e,false,true)===MEMORY) entities.push({ ...sighting(e), remembered: true })
+    if (stationary(e)&&access(vision,e,width,false,true)===MEMORY) entities.push({ ...sighting(e), remembered: true })
   }
   // Reveal map affects terrain only. Keep the actual exploration record
   // intact for scouting and never seed remembered contacts from hidden data.

@@ -25,12 +25,12 @@ export const epochs = [null,
 
 export const worldLimits=[100,200,400,800,1200,1600]
 
-const options=new Set(['profile','stock','startEpoch','endEpoch','worldLimit','mapType','seed',
+const options=new Set(['profile','stock','startEpoch','endEpoch','worldLimit','mapType','seed','terrainKind','mapSize','mapPlayers','terrainVersion','resourceVersion',
   'revealMap','difficulty','moraleMode','speed','lockTeams','lockObservers'])
 const modes=['scenario','standard','tournament']
 const levels=['easy','medium','hard']
 
-export function settingsFor(input={},room){
+export function settingsFor(input={},room,count){
   if(!input||typeof input!=='object'||Array.isArray(input))throw new RangeError('settings')
   if(room&&Object.keys(input).some(key=>!options.has(key)))throw new RangeError('settings')
   const {profile='EE',stock='river',startEpoch=3}=input
@@ -41,7 +41,17 @@ export function settingsFor(input={},room){
     startEpoch<1||startEpoch>0xffffffff||endEpoch<1||endEpoch>0xffffffff)throw new RangeError('settings')
   const settings={profile,stock,startEpoch,endEpoch}
   // Keep the serialized form of earlier river matches unchanged.
-  if(input.mapType==='plains'){
+  if(input.mapType!=='generated'&&['terrainKind','mapSize','mapPlayers','terrainVersion','resourceVersion'].some(key=>key in input))throw new RangeError('settings')
+  if(input.mapType==='generated'){
+    const {terrainKind,mapSize,seed,mapPlayers=count,terrainVersion=kernel.terrain_version(),resourceVersion=kernel.resource_version()}=input
+    if(!Number.isInteger(terrainKind)||terrainKind<0||terrainKind>6||
+       !Number.isInteger(mapSize)||mapSize<0||mapSize>5||
+       !Number.isInteger(seed)||seed<0||seed>0xffffffff||
+       !Number.isInteger(mapPlayers)||mapPlayers<1||mapPlayers>8||
+       count!==undefined&&count!==mapPlayers||
+       terrainVersion!==kernel.terrain_version()||resourceVersion!==kernel.resource_version())throw new RangeError('settings')
+    Object.assign(settings,{mapType:'generated',terrainKind,mapSize,mapPlayers,seed,terrainVersion,resourceVersion})
+  }else if(input.mapType==='plains'){
     if(!Number.isInteger(input.seed)||input.seed<0||input.seed>0xffffffff)throw new RangeError('settings')
     settings.mapType='plains'
     settings.seed=input.seed

@@ -1,12 +1,12 @@
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
-import {startingMap} from './plains.js'
+import {startingMap,generatedMap} from './plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {transferTribute,resources} from '../web/tribute.js'
 import {seesContact} from './visibility.js'
 import {formations} from '../web/formations.js'
-import {hasRiver} from '../web/terrain-rules.js'
+import {hasRiver,hasWater,isGenerated,landPoint,landSegment,terrainPath} from '../web/terrain-rules.js'
 import {marchSlots} from '../web/march.js'
 import {assignLane,shareBridge,crossingPoint} from './bridge.js'
 import {traffic,reserve,formation} from './traffic.js'
@@ -38,7 +38,7 @@ const health = { boat:kernel.boat_hp(0), villager:65, soldier:85 }
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
 const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
-  Math.max(Math.abs(x),Math.abs(z)) <= 50 && (!hasRiver(settings) || Math.abs(z) >= 4 || Math.abs(x) < 5)
+  landPoint(settings,x,z,.35)
 
 function spawn(game, type, owner, x, z) {
   const maxHp = isBuilding(type)?buildingHealth(type,game.players[owner]):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
@@ -51,8 +51,8 @@ function spawn(game, type, owner, x, z) {
 }
 
 export function createGame(count=2,input) {
-  const settings=settingsFor(input)
-  const layout=startingMap(count,settings.seed)
+  const settings=settingsFor(input,undefined,count)
+  const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
   const game = { settings,movement:6,construction:2,harvest:1,hunting:1,fishing:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
@@ -143,7 +143,7 @@ export function command(game,owner,cmd) {
   const { type, kind, x, z } = cmd
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
-  if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target)
+  if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target,game.settings)
   if(type==='abandon'){
     const [site]=units
     if(units.length!==1||!site.buildLeft||!buildings[site.type])return 'site'
@@ -203,7 +203,7 @@ export function command(game,owner,cmd) {
     const site = units[0]
     let troop
     if(type==='train'&&kind==='boat'){
-      if(!game.fishing||!hasRiver(game.settings)||!kernel.fishing_boat(p.epoch,game.settings.profile==='AoC',0))return 'epoch'
+      if(!game.fishing||!hasWater(game.settings)||!kernel.fishing_boat(p.epoch,game.settings.profile==='AoC',0))return 'epoch'
     }else if(type==='train'&&kind!=='villager'&&p.upgrades){
       const profile=game.settings.profile
       troop=kind==='soldier'?defaultTroop(profile,p):productionOptions(game.settings,p,site.type).train.find(u=>u.id===kind)
@@ -289,10 +289,10 @@ export function command(game,owner,cmd) {
       const r=radius({type:structure,owner})
       const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings)
       if(error)return error
-      if(structure==='dock'){
+      if(structure==='dock'||isGenerated(game.settings)){
         // Verify a clear land approach before relocating units or taking wood.
         const nav=navigation(game,owner)
-        const bank={x,z:z+Math.sign(z)*(r+.7)}
+        const bank=isGenerated(game.settings)?{x,z}:{x,z:z+Math.sign(z)*(r+.7)}
         if(!clear(nav,bank,bank)||!units.every(u=>clear(nav,u,bank)||route(nav,u,bank)))return 'occupied'
       }
       // Reserve all relocation spots before charging. A new foundation must
@@ -394,10 +394,11 @@ function graph(buildings,settings){
       if (onMap(node,settings)) nodes.push(node)
     }
   }
-  return {buildings,nodes,river,edges:new Map()}
+  return {buildings,nodes,river,settings,edges:new Map()}
 }
 
 function clear(nav,a,b) {
+  if(isGenerated(nav.settings)&&!landSegment(nav.settings,a,b))return false
   const dx=b.x-a.x, dz=b.z-a.z
   if (nav.river && Math.min(a.z,b.z)<4 && Math.max(a.z,b.z)>-4 && dz) {
     for (const bank of [-4,4]) {
@@ -418,6 +419,10 @@ function clear(nav,a,b) {
 // A* with lazy adjacency. Open nodes are iterated in insertion order, giving
 // stable tie breaks even when rebuilding the cache after a save/load.
 function route(nav,start,end) {
+  if(isGenerated(nav.settings)){
+    const blocks=nav.buildings.filter(b=>b!==end&&b!==end.dock).map(b=>[b.x,b.z,radius(b)])
+    return terrainPath(nav.settings,start,end,false,blocks)
+  }
   const open=new Set([start]), cost=new Map([[start,0]]), previous=new Map()
   while (open.size) {
     let next, best=Infinity
@@ -450,6 +455,7 @@ function route(nav,start,end) {
 // An idle unit blocks a waypoint. Hand the entire local graph to earth-sim
 // and copy just the chosen nodes into the saved order.
 function detour(nav,start,end){
+  if(isGenerated(nav.settings))return route(nav,start,end)
   const count=1+nav.nodes.length
   const ptr=kernel.detour_buffer(count,nav.buildings.length)
   const data=new Float64Array(kernel.memory.buffer,ptr,2*count+3*nav.buildings.length)
@@ -479,7 +485,7 @@ function approach(nav,unit,target,reach) {
   }
   // Aim for the dry edge when a dock origin lies just inside the river.
   // Keep the actual foundation position and the existing collision radius.
-  if(target.type==='dock'&&Math.abs(target.z)<4)
+  if(nav.river&&target.type==='dock'&&Math.abs(target.z)<4)
     target={x:target.x,z:Math.sign(target.z)*4,dock:target}
   const d=distance(unit,target)
   if (d<=reach+1e-8) {
@@ -554,7 +560,7 @@ function engage(game,e,zones){
   for(const other of game.entities){
     if(!hostile(game,e.owner,other.owner)||!other.hp||other.planned)continue
     const d=(other.x-e.x)**2+(other.z-e.z)**2
-    if(d>=best||d>(range+radius(other))**2||!seesContact(e,other)||!hit(game,e,other))continue
+    if(d>=best||d>(range+radius(other))**2||!seesContact(e,other,0,game.settings)||!hit(game,e,other))continue
     target=other
     best=d
   }

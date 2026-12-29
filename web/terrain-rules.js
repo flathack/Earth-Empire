@@ -1,2 +1,59 @@
-// Existing saves and the default river scenario have no mapType field.
-export const hasRiver=settings=>settings?.mapType!=='plains'
+import {kernel} from './kernel.js'
+
+// Old river saves omit mapType. The original 100 m plains keep their own ABI.
+export const isGenerated=s=>s?.mapType==='generated'
+export const hasRiver=s=>!isGenerated(s)&&s?.mapType!=='plains'
+export const hasWater=s=>hasRiver(s)||isGenerated(s)&&![2,3].includes(s.terrainKind)
+
+// WASM holds the active terrain. Synchronous calls reselect it whenever the
+// server switches rooms. Never cache pointers into growable WASM memory.
+let current
+export function worldSize(s){
+  if(!isGenerated(s))return 100
+  const {terrainKind:k,mapSize:m,mapPlayers:p,seed}=s
+  if(!current||current.k!==k||current.m!==m||current.p!==p||current.seed!==seed){
+    const width=kernel.terrain_open(k,m,p,seed)
+    if(!width){current=null;throw new RangeError('terrain')}
+    current={k,m,p,seed,width}
+  }
+  return current.width
+}
+export function terrainHeight(s,x,z){
+  const half=worldSize(s)/2
+  return kernel.terrain_height(Math.max(-half,Math.min(half,x)),Math.max(-half,Math.min(half,z)))
+}
+export function landPoint(s,x,z,radius=0){
+  if(!isGenerated(s))return Math.max(Math.abs(x),Math.abs(z))<=50&&(!hasRiver(s)||Math.abs(z)>=4||Math.abs(x)<5)
+  worldSize(s)
+  return !!kernel.terrain_surface(x,z,radius,false)
+}
+export function boatPoint(s,x,z){
+  if(!isGenerated(s))return hasRiver(s)&&!!kernel.boat_water(x,z)
+  worldSize(s)
+  return !!kernel.terrain_surface(x,z,.4,true)
+}
+export function landSegment(s,a,b){
+  worldSize(s)
+  return !!kernel.terrain_segment(a.x,a.z,b.x,b.z,false)
+}
+export function terrainSite(s,x,z,radius){
+  worldSize(s)
+  return !!kernel.terrain_site(x,z,radius)
+}
+export function landing(s,x,z){
+  worldSize(s)
+  const ptr=kernel.terrain_landing(x,z)
+  if(!ptr)return null
+  const [a,b]=new Float64Array(kernel.memory.buffer,ptr,2)
+  return {x:a,z:b}
+}
+export function terrainPath(s,a,b,water=false,blocks=[]){
+  worldSize(s)
+  const ptr=kernel.terrain_blocks(blocks.length)
+  const data=new Float64Array(kernel.memory.buffer,ptr,3*blocks.length)
+  for(const [i,block] of blocks.entries())data.set(block,3*i)
+  const count=kernel.terrain_path(a.x,a.z,b.x,b.z,water)
+  if(count<0)return null
+  const path=new Float64Array(kernel.memory.buffer,kernel.terrain_waypoints(),2*count)
+  return Array.from({length:count},(_,i)=>({x:path[i*2],z:path[i*2+1]}))
+}

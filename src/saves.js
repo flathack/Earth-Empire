@@ -1,4 +1,4 @@
-import {plainsLayout} from './plains.js'
+import {plainsLayout,generatedMap} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
 import {checksum,rules} from './replay.js'
@@ -102,7 +102,11 @@ export function checkSave(data){
     if(!snapshot)continue
     try{
       const map=snapshot.mapGenerator
-      if(snapshot.settings?.mapType==='plains'){
+      if(snapshot.settings?.mapType==='generated'){
+        const s=settingsFor(snapshot.settings,undefined,seats.length)
+        if(snapshot.settings.terrainVersion!==s.terrainVersion||snapshot.settings.resourceVersion!==s.resourceVersion||
+           snapshot.settings.mapPlayers!==seats.length||JSON.stringify(generatedMap(s).generator)!==JSON.stringify(map))throw Error()
+      }else if(snapshot.settings?.mapType==='plains'){
         const {generator}=plainsLayout(seats.length,snapshot.settings.seed)
         if(map?.version!==generator.version||map.state!==generator.state)throw Error()
       }else if(map!==undefined)throw Error()

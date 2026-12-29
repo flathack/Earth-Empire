@@ -1,4 +1,4 @@
-import {hasRiver} from './terrain-rules.js'
+import {hasRiver,worldSize} from './terrain-rules.js'
 
 // The eight choices come from the reference menus. Spacing, rank widths
 // and ring capacity are river-scenario tuning (docs/recherche/bewegung.md).
@@ -48,19 +48,19 @@ export function layout(count,x,z,kind='short',heading=0,settings){
   if(!Number.isInteger(count)||count<0||count>200)throw new RangeError('formation count')
   if(!count)return []
   if(count===1)return [{x,z,facing:heading}]
-  const river=hasRiver(settings),bridge=river&&Math.abs(z)<4
+  const half=worldSize(settings)/2,river=hasRiver(settings),bridge=river&&Math.abs(z)<4
   const slots=bridge?ranks(count,'short',true):
     kind==='circle'||kind==='outward'?rings(count,kind==='outward'):ranks(count,kind,false)
   const sin=bridge?0:Math.sin(heading),cos=bridge?1:Math.cos(heading)
-  const edge=bridge?4.95:50
+  const edge=bridge?4.95:half
   let left=-Infinity,right=Infinity,low=-Infinity,high=Infinity
   for(const s of slots){
     const dx=s.x*cos+s.z*sin,dz=s.z*cos-s.x*sin
     s.x=dx;s.z=dz
     left=Math.max(left,-edge-dx)
     right=Math.min(right,edge-dx)
-    low=Math.max(low,(river&&z>=4?4:-50)-dz)
-    high=Math.min(high,(river&&z<=-4?-4:50)-dz)
+    low=Math.max(low,(river&&z>=4?4:-half)-dz)
+    high=Math.min(high,(river&&z<=-4?-4:half)-dz)
   }
   // Leave room for rounding on the final addition (e.g. 3.9999999999999996
   // would be flagged as water by the server's strict river boundary).

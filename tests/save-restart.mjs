@@ -19,9 +19,9 @@ const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions
 const dir=mkdtempSync(join(tmpdir(),'earth-restart-'))
 const file=join(dir,'restart.json')
 let browser,token
-async function start(page,train=false){
+async function start(page,train=false,generated=false){
   const id=docker('run','--rm','--detach','--pull=never','--publish','127.0.0.1::8080',
-    '--user',user,'--mount','type=bind,src='+dir+',dst=/data',train&&prior?prior:image)
+    '--user',user,'--mount','type=bind,src='+dir+',dst=/data',train&&prior&&!generated?prior:image)
   try{
     const address=docker('port',id,'8080/tcp')
     assert.match(address,/^127\.0\.0\.1:\d+$/)
@@ -35,7 +35,7 @@ async function start(page,train=false){
       await delay(100)
     }
     await page.goto(health)
-    return await page.evaluate(({token,train})=>new Promise((resolve,reject)=>{
+    return await page.evaluate(({token,train,generated})=>new Promise((resolve,reject)=>{
       const socket=new WebSocket('/ws')
       const timer=setTimeout(()=>reject(Error('Timed out waiting for game state')),10000)
       function finish(result){
@@ -45,7 +45,7 @@ async function start(page,train=false){
       }
       let welcome,sent=false
       socket.onopen=()=>socket.send(JSON.stringify({type:'join',room:'restart',token,
-        settings:{profile:'AoC',mapType:'plains',seed:42}}))
+        settings:generated?{profile:'AoC',mapType:'generated',terrainKind:6,mapSize:0,seed:42}:{profile:'AoC',mapType:'plains',seed:42}}))
       socket.onmessage=({data})=>{
         const packet=JSON.parse(data)
         if(packet.type==='error')return finish({error:packet.message})
@@ -64,7 +64,7 @@ async function start(page,train=false){
         if(train&&food===1200)return
         finish({token:welcome.token,player,lastSeq,tick,food,profile:settings.profile,seed:settings.seed})
       }
-    }),{token,train})
+    }),{token,train,generated})
   }finally{
     docker('stop','--time=10',id)
   }
@@ -134,6 +134,24 @@ try{
     assert.ok(readFileSync(file,'utf8')===original,'Rejected save was overwritten')
     console.log('Refused without writing',message)
   }
+  // Reopen a generated map with a conflicting plains request. Saved settings win.
+  rmSync(file)
+  token=undefined
+  const created=await start(page,true,true)
+  token=created.token
+  assert.ok(token&&created.player===0)
+  const before=inspect()
+  assert.equal(before.game.settings.mapType,'generated')
+  assert.equal(before.game.settings.terrainKind,6)
+  assert.equal(before.game.settings.mapSize,0)
+  const restored=await start(page)
+  assert.ok(token===restored.token)
+  const after=inspect()
+  assert.deepEqual(after.game.mapGenerator,before.game.mapGenerator)
+  assert.deepEqual(after.game.settings,before.game.settings)
+  const {replay,checksum}=await import('../src/replay.js')
+  assert.equal(checksum(replay(after.replay,after.game.tick)),checksum(after.game))
+  console.log('Generated tournament islands restored and replayed after container replacement')
 }finally{
   rmSync(dir,{recursive:true,force:true})
   await browser?.close()

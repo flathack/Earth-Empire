@@ -1,7 +1,8 @@
 import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker} from './workforce.js'
 import {farmOrder} from './bot-farms.js'
-import {hasRiver} from '../web/terrain-rules.js'
+import {hasRiver,isGenerated,landSegment,worldSize} from '../web/terrain-rules.js'
+import {visionAt} from './visibility.js'
 import {checkSite} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
 import {barracksOptions,defaultTroop} from '../web/army.js'
@@ -25,12 +26,22 @@ const easy={launch:900,limit:8}
 const medium={launch:600,limit:10}
 const hard={launch:300,limit:14}
 
-function siteFor(town,{entities,settings}) {
+const directions=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)])
+const barracksSites=[[0,-8],[-6,-7],[6,-7],[-12,0],[12,0],[0,13]]
+// Start groves turn with each camp. Try the remaining approaches too.
+const generatedSites=barracksSites.concat(directions.map(([x,z])=>[9*x,9*z]))
+
+function siteFor(town,view) {
+  const {entities,settings}=view
   const side=Math.sign(town.z)||1
-  for (const [dx,dz] of [[0,-8],[-6,-7],[6,-7],[-12,0],[12,0],[0,13]]) {
+  const generated=isGenerated(settings)
+  const offsets=generated?generatedSites:barracksSites
+  for (const [dx,dz] of offsets) {
     const x=town.x+side*dx, z=town.z+side*dz
-    if (Math.abs(x)>48 || Math.abs(z)>48 || (hasRiver(settings)&&Math.abs(z)<6)) continue
     const site={x,z}
+    if(generated){
+      if(visionAt(view,x,z)!=='2'||checkSite(entities,town.owner,'barracks',site,settings).error)continue
+    }else if(Math.abs(x)>48 || Math.abs(z)>48 || (hasRiver(settings)&&Math.abs(z)<6))continue
     if (entities.every(e=>distance(e,site)>=(isDepot(e.type)?5.25:
         e.type==='barracks'||e.type==='archery'||e.type==='university'?4.25:e.owner<0?3.05:2.35))) return site
   }
@@ -53,8 +64,7 @@ function miningSite(view,town,workers,resources,own,visible){
     for(const offset of [0,1,-1,2,-2,3,-3,4,-4]){
       const angle=bearing+offset*Math.PI/8
       const x=mine.x+4.25*Math.cos(angle),z=mine.z+4.25*Math.sin(angle)
-      const index=Math.floor(z+50)*100+Math.floor(x+50)
-      if(view.vision[index]!=='2'||checkSite(view.entities,town.owner,'settlement',{x,z},view.settings).error)continue
+      if(visionAt(view,x,z)!=='2'||checkSite(view.entities,town.owner,'settlement',{x,z},view.settings).error)continue
       return {type:'build',ids:[miner.id],kind:'settlement',x,z}
     }
   }
@@ -64,9 +74,25 @@ function explore(view,origin,units) {
   // Probe the far bank opposite our own base first. If empty, sweep unexplored
   // land. No map of player starts or hidden entity positions is available.
   function unknown(x,z) {
-    return view.vision[(z+50)*100+x+50]==='0'
+    return visionAt(view,x,z)==='0'
   }
   const x=Math.round(-origin.x), z=Math.round(-origin.z)
+  if(isGenerated(view.settings)){
+    const {settings}=view,scout=units[0]
+    const reachable=p=>landSegment(settings,scout,p)
+    if(unknown(x,z)&&reachable({x,z}))return {x,z}
+    // Avoid repeatedly ordering a march to the opposite island. Start near
+    // the scout, stopping when an unexplored patch of dry ground is found.
+    const edge=worldSize(settings)/2
+    for(let r=11;r<=2*edge;r+=11){
+      for(const [dx,dz] of directions){
+        const point={x:scout.x+r*dx,z:scout.z+r*dz}
+        if(Math.max(Math.abs(point.x),Math.abs(point.z))>=edge||!unknown(point.x,point.z))continue
+        if(reachable(point))return point
+      }
+    }
+    return null
+  }
   if (unknown(x,z)) return {x,z}
   const frontier=[]
   for(let z=-44; z<=44; z+=11) {
@@ -110,6 +136,7 @@ function deploy(result,view,{level,army,town,barracks,enemies,visible}) {
     if (ready.length) {
       const origin=town??barracks[0]??army[0]
       const goal=nearest(ready[0],enemies) ?? explore(view,origin,ready)
+      if(!goal)return
       const move={type:'move',ids:ready.map(e=>e.id),x:goal.x,z:goal.z}
       if (level===hard) move.engage=true
       result.push(move)

@@ -1,4 +1,5 @@
 // Temporary host adapter. The Rust kernel owns every starting coordinate.
+import {worldSize} from '../web/terrain-rules.js'
 import {kernel} from '../web/kernel.js'
 
 const kinds=['stone','iron','gold','tree','town','barracks','villager','soldier','berries','deer','fish']
@@ -12,12 +13,24 @@ export function startingMap(count,seed){
   const data=new Float64Array(kernel.memory.buffer,kernel.rows_ptr(),length)
   if(data[0]!==1||data[3]!==count||length<4+count*75||(length-4)%3)
     throw Error('Unsupported map ABI')
-  let cursor=4
+  const generator=seed===undefined?undefined:{version:data[1],state:data[2]}
+  return decode(data,4,count,generator)
+}
+
+export function generatedMap(settings){
+  const {terrainKind,mapSize,mapPlayers,seed,terrainVersion,resourceVersion}=settings
+  worldSize(settings)
+  const length=kernel.terrain_rows()
+  if(length<mapPlayers*75||length%3)throw Error('Invalid terrain rows')
+  const rows=new Float64Array(kernel.memory.buffer,kernel.terrain_ptr(),length)
+  return decode(rows,0,mapPlayers,{version:1,terrainKind,mapSize,mapPlayers,seed,terrainVersion,resourceVersion})
+}
+
+function decode(data,cursor,count,generator){
   const row=()=>[kinds[data[cursor++]],data[cursor++],data[cursor++]]
   const camps=Array.from({length:count},()=>Array.from({length:24},row))
   const resources=[]
-  while(cursor<length)resources.push(row())
-  const generator=seed===undefined?undefined:{version:data[1],state:data[2]}
+  while(cursor<data.length)resources.push(row())
   return {camps,resources,generator}
 }
 

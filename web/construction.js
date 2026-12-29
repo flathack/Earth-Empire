@@ -1,5 +1,5 @@
 import {kernel} from './kernel.js'
-import {hasRiver} from './terrain-rules.js'
+import {hasRiver,isGenerated,terrainSite,landing} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
 export const buildings={
   dock:{wood:kernel.dock_wood(),ticks:kernel.dock_ticks(),hp:kernel.dock_hp()},
@@ -31,7 +31,11 @@ export function footprint(e){
 // authoritative positions before reserving exits and charging the player.
 export function checkSite(entities,owner,type,{x,z},settings){
   if(!Number.isFinite(x)||!Number.isFinite(z))return {error:'position'}
-  if(type==='dock'){
+  if(isGenerated(settings)){
+    if(type==='dock'){
+      if(!landing(settings,x,z))return {error:'shore'}
+    }else if(!terrainSite(settings,x,z,footprint({type,owner})))return {error:'position'}
+  }else if(type==='dock'){
     if(!kernel.dock_site(x,z,hasRiver(settings)))return {error:'shore'}
   }else if(!kernel.site_allowed(x,z,hasRiver(settings)))return {error:'position'}
   const radius=footprint({type,owner})

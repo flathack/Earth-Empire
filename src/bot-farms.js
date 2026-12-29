@@ -1,3 +1,4 @@
+import {visionAt} from './visibility.js'
 import {availableWorker} from './workforce.js'
 import {checkSite,buildingCosts} from '../web/construction.js'
 
@@ -9,7 +10,7 @@ function plots(view,center,kind,entities){
   for(let i=0;i<12;i++){
     const angle=i*Math.PI/6
     const x=center.x+radius*Math.cos(angle),z=center.z+radius*Math.sin(angle)
-    if(view.vision[Math.floor(z+50)*100+Math.floor(x+50)]!=='2')continue
+    if(visionAt(view,x,z)!=='2')continue
     if(!checkSite(entities,center.owner,kind,{x,z},view.settings).error)sites.push({x,z})
   }
   return sites
