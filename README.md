@@ -22,6 +22,16 @@ Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und
 
 Mit Node 24, `npm ci`, `npm test` und `npm start` lokal entwickeln. Bei laufendem Server mit `npx playwright install chromium` und `node tests/browser.mjs` die Partie in zwei getrennten Browserprofilen prüfen. Der Test legt einen eigenen Raum und eine Aufnahme unter `build/river.png` an. `python3 tools/village.py --lodge` erzeugt das einzelne Langhaus für den Webclient.
 
+### Weitere Prüfungen
+
+- [Server, Sicherung und Wiederholungsprüfung](docs/spielserver.md)
+- [Vergleich der Renderer und Messungen der Startkarte](docs/bench/README.md)
+- [Lokale Spielrecherche](docs/recherche/README.md)
+- Mit Strg und einer Ziffer eine Auswahl speichern. Die Ziffer ruft die Gruppe wieder auf. Im Raumdialog wechselt EN oder DE die Sprache und lädt den Client neu.
+- `node tests/context.mjs` prüft die Wiederherstellung eines verlorenen Grafikkontexts.
+- `node tests/duel.mjs` führt eine vollständige Partie in zwei Chromium-Profilen mit Testspielern durch. Der Test läuft in Echtzeit, benötigt Hardwarebeschleunigung unter Linux und hat ein Zeitlimit von fünf Minuten. Die Testspieler lesen die WebSocket-Nachrichten ihres eigenen Sitzes und senden Aufträge über das reguläre Protokoll. Die Wiederverbindung erfolgt über einen echten Seiten-Reload. Unter `build/duel` entstehen die Auswertung und beide Endansichten. Für die automatisierte Prüfung der UI-Schaltflächen dient separat `node tests/browser.mjs`.
+- Die Browserprüfungen akzeptieren `EARTH_URL` für die Serveradresse und `CHROMIUM_PATH` für einen vorhandenen Chromium-Browser.
+
 ## Frühere Godot-Studien
 
 
