@@ -21,20 +21,20 @@ Die lokalen Tabellen beider Profile bestätigen die Bauwerte und die Ausbildung 
 
 | Wirkung | Epochen | Startwert und Änderung |
 |---|---|---|
-| Propheten-TP | I, V, VIII | 150, je +15 |
+| Propheten-TP | I, V, VIII, XV (AoC) | 150, je +15 |
 | Prophetentempo | I, IV, VII | 3 m/s, je +0,2 m/s |
 | Aktionsradius | II, V, VII | 16 m, je +2 m |
 | Tempelschutz | II, IV, VI, IX | 8 m, je +1 m |
-| Priester-TP | II, VI, IX, XII | 100, je +10 |
+| Priester-TP | II, VI, IX, XII, XV (AoC) | 100, je +10 |
 | Priestertempo | III, VI, X, XIII | 3,2 m/s, je +0,2 m/s |
 | Bekehrungsreichweite | III, V, VIII, XI | 8 m, je +1 m |
 | Priester als Ziel | VII | Unabhängige Freigabe |
 | Gebäude als Ziel | VIII | Unabhängige Freigabe |
 | Erholung des Priesters | XIV | 6 auf 4 Sekunden |
 
-Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Einheiten verwenden die gleichen Verbesserungen. Bei geänderten maximalen TP bleibt die Lebensfraktion aufgerundet erhalten. Propheten regenerieren alle zehn Takte zwei Energie bis 100. Eine Universität der Zielseite schützt vor Bekehrung. Die Gebäudefreigabe gilt im Szenario für fertige Kasernen, Bogenschießplätze, Wohnhäuser, Universitäten, Hospitäler und Tempel. Laufende Aufträge und Sammelpunkte des alten Besitzers werden entfernt. Zentren, Baustellen, Wirtschaftsgebäude und Schiffe bleiben ausgenommen. Priester und Propheten können derzeit keine Transportboote nutzen.
+Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Einheiten verwenden die gleichen Verbesserungen. Bei geänderten maximalen TP bleibt die Lebensfraktion aufgerundet erhalten. Propheten regenerieren alle zehn Takte zwei Energie bis 100. Mit Standhaftigkeit 4 steigt die Rate auf drei. Eine Universität der Zielseite schützt vor Bekehrung. Die Gebäudefreigabe gilt im Szenario für fertige Kasernen, Bogenschießplätze, Wohnhäuser, Universitäten, Hospitäler und Tempel. Laufende Aufträge und Sammelpunkte des alten Besitzers werden entfernt. Zentren, Baustellen, Wirtschaftsgebäude und Schiffe bleiben ausgenommen. Priester und Propheten können derzeit keine Transportboote nutzen.
 
-[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue Spiele tragen `faith: 1`. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
+[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue Spiele tragen in EE `faith: 1` und in AoC `faith: 2`. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
 
 ## Reproduktion
 

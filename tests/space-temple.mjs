@@ -59,7 +59,11 @@ async function run(lang){
     await page.mouse.click(280,399)
     for(const [key,name,cost] of upgrades){
       assert.ok(!player().tech.includes(key))
-      await button(name,cost).waitFor()
+      const option=button(name,cost)
+      await option.waitFor()
+      const effect=key==='priestHp5'?(lang==='de'?'Priester · 150 TP':'Priest · 150 HP'):
+        (lang==='de'?'Prophet · 210 TP · +3 Energie/s':'Prophet · 210 HP · +3 energy/s')
+      assert.equal(await option.getAttribute('title'),effect+' · 3 s')
     }
     await snap('available')
     let gold=player().gold
@@ -71,6 +75,7 @@ async function run(lang){
       assert.equal(player().gold,gold)
       await button(name,cost).waitFor({state:'detached'})
     }
+    page.once('websocket',()=>{state=undefined})
     await page.reload()
     await page.locator('#status').getByText(/online/).waitFor()
     await wait(()=>temple()?.id===id,'restored temple')

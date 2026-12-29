@@ -10,7 +10,7 @@ Mit einem oder mehreren Bürgern ein Gebäude auswählen. Die Vorschau zeigt ein
 - **Bau abbrechen** oder **Entf** entfernt die ausgewählte eigene Baustelle. Die Anzeige nennt die Rückzahlung beim letzten empfangenen Simulationsschritt. Bei weiterlaufender Arbeit kann der Betrag bis zum Eintreffen des Befehls sinken.
 - **Abreißen** entfernt eine einzelne fertige eigene Universität, ein Hospital oder einen Tempel. Dazu muss die Warteschlange leer sein. Mit **Behalten** lässt sich die Auswahl zurücknehmen. Erst **Ohne Erstattung abreißen** sendet den Befehl. Die Entf-Taste bleibt Baustellen vorbehalten.
 
-Der Abriss ist eine Szenarioregel für Partien mit `faith: 1`. Der Server prüft Besitzer und Gebäudetyp beim Eingang des Befehls. Eine inzwischen begonnene Forschung oder Ausbildung verhindert den Abriss. Abgeschlossene Forschung bleibt erhalten, die Wirkung des Gebäudes am Standort endet sofort. Für die Kostenregel fehlt ein Vergleich mit dem Original.
+Der Abriss ist eine Szenarioregel für Partien mit `faith: 1` oder `faith: 2`. Der Server prüft Besitzer und Gebäudetyp beim Eingang des Befehls. Eine inzwischen begonnene Forschung oder Ausbildung verhindert den Abriss. Abgeschlossene Forschung bleibt erhalten, die Wirkung des Gebäudes am Standort endet sofort. Für die Kostenregel fehlt ein Vergleich mit dem Original.
 
 ## Messungen und Entscheidungen
 

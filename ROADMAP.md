@@ -12,6 +12,8 @@ Der [Regelkatalog](docs/regelkatalog.md) prüft beide Profile und den Abgleich m
 
 Der lokale Abgleich deckt 88 gemeinsame Forschungsstufen ab. Zwei zusätzliche [Tempelstufen in Epoche XV](https://github.com/flathack/Earth-Empire/issues/162) sind in neuen AoC-Partien spielbar. TP und Aufladung brauchen noch Vergleichsmessungen. Die Spielwerte für [Hospital #152](https://github.com/flathack/Earth-Empire/issues/152) brauchen noch Referenzmessungen. Für [Tempel #153](https://github.com/flathack/Earth-Empire/issues/153) und [Schutzradius #99](https://github.com/flathack/Earth-Empire/issues/99) stehen Vergleichspartien aus.
 
+Im [Teamraum](docs/zivilisationen.md) stehen 21 EE- und 23 AoC-Vorgaben sowie eigene Entwürfe mit elf Boni zur Auswahl (#70, #163). Einzelspieler und Vergleichsmessungen zur Kombination mit Forschung bleiben offen.
+
 ## Zielarchitektur
 
 | Geplantes Cargo-Paket | Verantwortung |
