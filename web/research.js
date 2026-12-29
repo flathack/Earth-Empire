@@ -1,6 +1,7 @@
 import {templeResearch} from './faith.js'
 import {medicalResearch} from './medicine.js'
 import {validateTiers} from './progression.js'
+import {modified} from './civilizations.js'
 import {kernel} from './kernel.js'
 // Cost and percent reduction of time per resource unit. Each chain is
 // ordered by its prerequisite, independent of the selected starting age.
@@ -132,5 +133,5 @@ export function harvestCost(player,source){
     const tech=techById.get(id)
     if(tech.resource===resource)cost=kernel.harvest_upgrade(cost,tech.percent)
   }
-  return cost
+  return modified(player,resource,cost)
 }

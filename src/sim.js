@@ -1,5 +1,6 @@
 import {board,disembark} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
+import {modified,civilianTraining} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -280,9 +281,11 @@ export function command(game,owner,cmd) {
     if (job==='advance' && (!next ||
         game.entities.filter(e=>e.owner===owner && e.type==='barracks' && !e.buildLeft).length<next.required)) return 'prerequisite'
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
-    if (!pay(p,job,troop?.price??next?.price??tech?.price)) return 'resources'
-    const ticks=troop?.ticks??next?.ticks??tech?.ticks??duration[job]
+    const civilian=p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
+    if (!pay(p,job,civilian?.price??troop?.price??next?.price??tech?.price)) return 'resources'
+    const ticks=civilian?.ticks??troop?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
+    if(civilian)entry.paid=civilian.price
     if(troop)Object.assign(entry,{unit:troop.id,paid:troop.price})
     site.queue.splice(slot,0,entry)
     return null
@@ -598,7 +601,7 @@ function hit(game,attacker,target,zones=[]){
   const object=e=>e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
   return damage(profile,object(attacker),object(target),{
     attack:game.medicine&&attacker.type==='villager'?
-      kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat')):undefined,
+      modified(game.players[attacker.owner],'attack',kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat'))):undefined,
     attackLevels:attacker.due?attacker.levels??0:levels(profile,game.players[attacker.owner],byId.get(attacker.unit)),
     defenseLevels:levels(profile,game.players[target.owner],byId.get(target.unit)),
     morale:Math.max(target.morale??0,moraleFor(zones,target)),
@@ -959,7 +962,7 @@ export function step(game) {
     else if(job.kind==='refit'){
       p.boatLevel=(p.boatLevel??0)+1
       for(const boat of game.entities){
-        if(boat.type==='boat'&&!boat.transport&&boat.owner===e.owner&&boat.hp)refit(boat,p.boatLevel)
+        if(boat.type==='boat'&&!boat.transport&&boat.owner===e.owner&&boat.hp)refit(boat,p.boatLevel,p)
       }
     }
     else if(job.kind==='upgrade')completeUpgrade(game,e.owner,job.unit)
@@ -969,7 +972,7 @@ export function step(game) {
         const hp=kernel.transport_hp()
         Object.assign(recruit,{transport:true,passengers:[],hp,maxHp:hp})
       }
-      if(job.kind==='boat'&&p.boatLevel)refit(recruit,p.boatLevel)
+      if(job.kind==='boat'&&(p.boatLevel||p.civilization))refit(recruit,p.boatLevel??0,p)
       if(job.unit){
         const type=catalogue(game.settings.profile).byId.get(job.unit)
         equip(recruit,type,levels(game.settings.profile,p,type))

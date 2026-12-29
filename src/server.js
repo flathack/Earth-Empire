@@ -94,6 +94,7 @@ export async function createMatchServer({
       const settings = settingsFor(requestedSettings,solo?'solo':lobby?'lobby':'open',count)
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings), solo }
       if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
+      if(settings.civilizations)data.choices=Array(count).fill(null)
       if (solo) {
         data.seats[1]='computer'
         // Record control in the replay's initial state. Damage must depend
@@ -143,8 +144,11 @@ export async function createMatchServer({
       if(playback.active(socket))continue
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
       const game = playerView(room.data.game, player, room.data.fog[player])
+      const choices=room.data.choices
+      const waiting=choices?{...lobby,chosen:choices.map(Boolean),choices:choices.map((choice,seat)=>
+        seat===player||player===0&&lobby.roles[seat]==='computer'?choice:null)}:lobby
       game.eligibleRecipients=active.includes(player)?active.filter(i=>i!==player):[]
-      socket.send(JSON.stringify({ type: 'state', game, online, lobby }))
+      socket.send(JSON.stringify({ type: 'state', game, online, lobby:waiting }))
     }
   }
 
@@ -240,7 +244,7 @@ export async function createMatchServer({
         return
       }
       if(playback.active(socket))return reject('playback')
-      if(['team','ready','start','slot','observe'].includes(msg.type)){
+      if(['team','ready','start','slot','observe','civilization'].includes(msg.type)){
         const error=configure(room,player,msg,data=>save(room,false,data))
         if(error)return reject(error)
         return broadcast(room)

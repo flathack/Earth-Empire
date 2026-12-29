@@ -1,3 +1,4 @@
+import {civilianTraining} from '../web/civilizations.js'
 import {expedition,counter,islandOrders} from './expedition.js'
 import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker} from './workforce.js'
@@ -210,7 +211,7 @@ export function botCommands(view,player) {
     if (p.epoch>=3 && !p.researched && pay('research')) result.push({type:'research',ids:[town.id]})
     else if (next && ready.length>=required && pay('advance'))
       result.push({type:'advance',ids:[town.id]})
-    else if (workers.length<6 && (workers.length<3 || p.epoch>=4) && pay('villager'))
+    else if (workers.length<6 && (workers.length<3 || p.epoch>=4) && pay('villager',civilianTraining(p,'villager').price))
       result.push({type:'train',ids:[town.id],kind:'villager'})
   }
   if(!defend)civicOrders()

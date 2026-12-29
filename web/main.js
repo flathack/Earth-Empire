@@ -18,6 +18,7 @@ import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
+import {modified,civilianTraining} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
@@ -38,7 +39,7 @@ observerOption.checked=joinObserver
 const locks=$('room-locks'),lockObservers=lobby.querySelector('[name=lockObservers]')
 function updateLocks(){
   locks.hidden=!teamOption.checked
-  for(const input of locks.querySelectorAll('input'))input.disabled=locks.hidden
+  for(const input of locks.querySelectorAll('input,select'))input.disabled=locks.hidden
   observerOption.disabled=!locks.hidden&&lockObservers.checked
   if(locks.hidden||observerOption.disabled)observerOption.checked=false
 }
@@ -58,6 +59,7 @@ $('solo').onclick=()=>{
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
   if(!lobby.querySelector('[name=revealMap]').checked)url.searchParams.delete('revealMap')
+  url.searchParams.delete('civilizations')
   url.searchParams.delete('lockTeams')
   url.searchParams.delete('lockObservers')
   url.searchParams.delete('lobby')
@@ -122,6 +124,7 @@ const errors={
   power:lang==='de'?'Zu wenig Energie':'Insufficient energy',
   recovering:lang==='de'?'Erholung läuft':'Still recovering',
   conversion:lang==='de'?'Ziel, Reichweite, Schutz und freie Plätze prüfen':'Check target, range, protection and free population',
+  civilization:lang==='de'?'Zivilisationswahl ungültig oder gesperrt':'Civilization choice invalid or locked',
   hold:'Ein angehaltenes Transportboot mit passenden Plätzen wählen',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
   shore:'Hafen am Flussufer mit freier Ausfahrt platzieren',
@@ -447,7 +450,8 @@ function refresh(){
     }
   }
   if(e.type==='dock'){
-    const train=action(names.boat+' · '+kernel.boat_wood()+' '+names.wood,()=>send('train',{kind:'boat'}))
+    const civil=civilianTraining(p,'boat')
+    const train=action(names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}))
     train.disabled=free<1
     if(game.transport){
       const ferry=action(names.transport+' · '+kernel.transport_wood()+' '+names.wood,()=>send('train',{kind:'transport'}))
@@ -459,9 +463,9 @@ function refresh(){
     if(cost){
       const upgrade=action(names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}))
       upgrade.disabled=refitting
-      upgrade.title='♥ '+kernel.boat_hp(level+1)+' · '+kernel.boat_upgrade_ticks()/10+' s'
+      upgrade.title='♥ '+modified(p,'health',kernel.boat_hp(level+1))+' · '+kernel.boat_upgrade_ticks()/10+' s'
     }
-    train.title='♥ '+kernel.boat_hp(level)+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+kernel.boat_ticks()/10+' s'
+    train.title='♥ '+modified(p,'health',kernel.boat_hp(level))+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+civil.ticks/10+' s'
     action(t('Fischgrund zeigen'),showFish)
   }
   if(e.type==='barracks'||e.type==='archery'){
@@ -483,7 +487,10 @@ function refresh(){
     }
   }
   if(isTown(e.type)){
-    action('Bürger · 50 Nahrung',()=>send('train',{kind:'villager'})).disabled=free<1
+    const civil=civilianTraining(p,'villager')
+    const train=action(names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}))
+    train.disabled=free<1
+    train.title=civil.ticks/10+' s'
     if(next){
       const button=action(names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
       button.title=Object.entries(next.price).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
@@ -495,7 +502,7 @@ function refresh(){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.site==='temple'?faithLabel(tech,lang):tech.site==='hospital'?medicalLabel(tech,lang):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.site==='temple'?faithLabel(tech,lang):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')

@@ -1,0 +1,197 @@
+//! Civilizations v1. The wire mask is a set, never a client-supplied price.
+//! Both catalogue order and bit positions are persistent.
+const COST: [u32; 11] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9];
+const PERCENT: [u32; 11] = [20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15];
+const BUDGET: u32 = 100;
+
+const fn picks(ids: &[u32]) -> u32 {
+    let mut mask = 0;
+    let mut i = 0;
+    while i < ids.len() {
+        mask |= 1 << ids[i];
+        i += 1;
+    }
+    mask
+}
+// Original project presets with the same spending limit.
+const PRESETS: [&[u32]; 2] = [
+    &[
+        picks(&[0, 1, 3, 5, 7]),        // Auenbund
+        picks(&[1, 2, 3, 4, 7]),        // Bergstädte
+        picks(&[0, 1, 6, 7, 8, 9, 10]), // Uferwache
+        picks(&[0, 1, 2, 3, 7]),        // Waldtäler
+        picks(&[0, 2, 3, 4, 7]),        // Erzgebirge
+        picks(&[0, 1, 2, 5, 7]),        // Kalkhügel
+        picks(&[0, 2, 3, 5, 7]),        // Seentäler
+        picks(&[1, 2, 4, 5, 7]),        // Nadelwälder
+        picks(&[0, 2, 3, 5, 6, 7]),     // Goldene Ebene
+        picks(&[0, 1, 2, 7, 8]),        // Flussinseln
+        picks(&[0, 1, 3, 7, 8]),        // Bernsteinküste
+        picks(&[1, 2, 3, 7, 8]),        // Steintal
+        picks(&[1, 2, 4, 7, 8]),        // Felsenland
+        picks(&[0, 1, 5, 7, 8]),        // Waldsiedlungen
+        picks(&[1, 3, 5, 7, 8]),        // Weinberge
+        picks(&[0, 2, 5, 6, 7, 8]),     // Weideland
+        picks(&[0, 1, 3, 6, 8, 9, 10]), // Tannenhain
+        picks(&[1, 2, 6, 7, 8, 9, 10]), // Nordwald
+        picks(&[0, 3, 6, 7, 8, 9, 10]), // Goldküste
+        picks(&[0, 4, 6, 7, 8, 9, 10]), // Eisenhügel
+        picks(&[1, 5, 6, 7, 8, 9, 10]), // Kornkammer
+    ],
+    &[
+        picks(&[1, 3, 4, 5, 7]),        // Hochland
+        picks(&[0, 1, 4, 7, 8]),        // Eisenhafen
+        picks(&[1, 4, 6, 7, 8, 9, 10]), // Küstenbund
+        picks(&[0, 1, 2, 4, 7]),        // Nördliche Seen
+        picks(&[1, 2, 3, 5, 7]),        // Südhang
+        picks(&[0, 1, 4, 5, 7]),        // Buchenland
+        picks(&[0, 3, 4, 5, 7]),        // Sonnental
+        picks(&[0, 2, 4, 5, 6, 7]),     // Hügelland
+        picks(&[2, 3, 4, 5, 6, 7]),     // Basaltplateau
+        picks(&[0, 2, 3, 7, 8]),        // Kupferküste
+        picks(&[0, 3, 4, 7, 8]),        // Westufer
+        picks(&[1, 3, 4, 7, 8]),        // Hochwald
+        picks(&[1, 2, 5, 7, 8]),        // Grüne Hügel
+        picks(&[1, 4, 5, 7, 8]),        // Eichental
+        picks(&[2, 3, 5, 6, 7, 8]),     // Mühlental
+        picks(&[2, 4, 5, 6, 7, 8]),     // Grenzmark
+        picks(&[0, 1, 3, 4, 6, 9, 10]), // Seenbund
+        picks(&[0, 1, 4, 6, 8, 9, 10]), // Inselstädte
+        picks(&[1, 3, 4, 6, 8, 9, 10]), // Freihäfen
+        picks(&[1, 3, 6, 7, 8, 9, 10]), // Handelsbund
+        picks(&[2, 3, 6, 7, 8, 9, 10]), // Steilküste
+        picks(&[3, 4, 6, 7, 8, 9, 10]), // Bergpässe
+        picks(&[0, 5, 6, 7, 8, 9, 10]), // Flussdelta
+    ],
+];
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_budget() -> u32 {
+    BUDGET
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_percent(index: u32) -> u32 {
+    PERCENT.get(index as usize).copied().unwrap_or(0)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_preset(expansion: bool, id: u32) -> u32 {
+    PRESETS[expansion as usize]
+        .get(id.wrapping_sub(1) as usize)
+        .copied()
+        .unwrap_or(0)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_points(mask: u32) -> i32 {
+    if mask >> COST.len() != 0 {
+        return -1;
+    }
+    let mut spent = 0;
+    let mut economy = 0;
+    let mut civilian = 0;
+    for (id, price) in COST.iter().enumerate() {
+        if mask & (1 << id) == 0 {
+            continue;
+        }
+        spent += price;
+        match id {
+            0..=5 => {
+                spent += 6 * economy;
+                economy += 1;
+            }
+            6..=9 => {
+                spent += 2 * civilian;
+                civilian += 1;
+            }
+            _ => {}
+        }
+    }
+    spent as i32
+}
+
+/// Only a preset has a nonzero catalogue number. Zero points is a valid
+/// draft in the editor but cannot be used to mark a seat as configured.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_valid(mode: u32, expansion: bool, id: u32, mask: u32) -> bool {
+    if !(1..=BUDGET as i32).contains(&civ_points(mask)) {
+        return false;
+    }
+    match mode {
+        1 => civ_preset(expansion, id) == mask,
+        2 => id == 0,
+        _ => false,
+    }
+}
+
+/// A host may configure computer seats. No other connected human may
+/// change another participant's selection. Readiness freezes the editor.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_can_edit(
+    actor: u32,
+    seat: u32,
+    human: bool,
+    computer: bool,
+    ready: bool,
+) -> bool {
+    !ready && actor < 8 && seat < 8 && ((actor == seat && human) || (actor == 0 && computer))
+}
+
+/// Harvest bonuses increase throughput. Strength/HP and capacity are
+/// applied after research and to the seat quota respectively.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
+    if id >= COST.len() as u32 || mask & (1 << id) == 0 || base == 0 {
+        return base;
+    }
+    let p = u64::from(civ_percent(id));
+    let n = u64::from(base);
+    let value = match id {
+        0..=5 => (n * 100 + (100 + p) / 2) / (100 + p),
+        7 | 8 => (n * (100 - p) + 50) / 100,
+        10 => n * (100 + p) / 100,
+        _ => (n * (100 + p) + 50) / 100,
+    };
+    value.clamp(1, u64::from(u32::MAX)) as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn distinct_presets_and_strict_profile_and_mode_checks() {
+        for expansion in [false, true] {
+            for id in 1..=if expansion { 23 } else { 21 } {
+                let mask = civ_preset(expansion, id);
+                assert!((96..=100).contains(&civ_points(mask)));
+                assert!(civ_valid(1, expansion, id, mask));
+                assert!(!civ_valid(1, !expansion, id, mask));
+                assert!(!civ_valid(2, expansion, id, mask));
+                assert!(!civ_valid(1, expansion, id, mask ^ 1));
+            }
+        }
+        assert!(!civ_valid(2, false, 0, 0));
+        assert_eq!(civ_points(1 << 11), -1);
+        assert_eq!(civ_points(picks(&[0, 1, 2])), 11 + 13 + 9 + 18);
+        assert_eq!(civ_points(picks(&[6, 7, 8])), 1 + 20 + 25 + 6);
+    }
+    #[test]
+    fn only_a_host_can_edit_a_computer() {
+        assert!(civ_can_edit(0, 2, false, true, false));
+        assert!(!civ_can_edit(1, 2, false, true, false));
+        assert!(!civ_can_edit(0, 2, true, false, false));
+        assert!(!civ_can_edit(0, 0, true, false, true));
+        assert!(civ_can_edit(2, 2, true, false, false));
+    }
+    #[test]
+    fn modifiers_are_independent_and_integer_rounded() {
+        let m = picks(&[1, 6, 7, 8, 9, 10]);
+        assert_eq!(civ_value(m, 1, 1700), 1478);
+        assert_eq!(civ_value(m, 2, 1700), 1700);
+        assert_eq!(civ_value(m, 7, 56), 50);
+        assert_eq!(civ_value(m, 8, 50), 40);
+        assert_eq!(civ_value(m, 9, 65), 85);
+        assert_eq!(civ_value(m, 6, 8), 10);
+        assert_eq!(civ_value(m, 10, 50), 57);
+        assert_eq!(civ_value(m, 10, u32::MAX), u32::MAX);
+    }
+}

@@ -27,7 +27,7 @@ export const epochs = [null,
 export const worldLimits=[100,200,400,800,1200,1600]
 
 const options=new Set(['profile','stock','startEpoch','endEpoch','worldLimit','mapType','seed','terrainKind','mapSize','mapPlayers','terrainVersion','resourceVersion',
-  'revealMap','difficulty','moraleMode','speed','lockTeams','lockObservers'])
+  'revealMap','difficulty','moraleMode','speed','lockTeams','lockObservers','civilizations'])
 const modes=['scenario','standard','tournament']
 const levels=['easy','medium','hard']
 
@@ -84,8 +84,12 @@ export function settingsFor(input={},room,count){
     if(typeof input[key]!=='boolean')throw new RangeError(key)
     if(input[key])settings[key]=true
   }
+  if(input.civilizations!==undefined){
+    if(room&&room!=='lobby'||!['preset','custom'].includes(input.civilizations))throw new RangeError('civilizations')
+    settings.civilizations=input.civilizations
+  }
   // Direct simulations have no lobby context. The server supplies it for new rooms.
-  const context=room??(settings.lockTeams||settings.lockObservers?'lobby':'solo')
+  const context=room??(settings.civilizations||settings.lockTeams||settings.lockObservers?'lobby':'solo')
   if(!kernel.valid_start(['solo','open','lobby'].indexOf(context),Number(profile==='AoC'),
     Number(stock==='deathmatch'),startEpoch,endEpoch,settings.worldLimit??0,settings.speed??1,
     levels.indexOf(settings.difficulty)+1,modes.indexOf(settings.moraleMode??'scenario'),

@@ -159,6 +159,13 @@
     <label class="team-option"><input name="lobby" type="checkbox" value="1"> Vor dem Start Teams und Plätze festlegen</label>
     <label class="team-option"><input name="observe" type="checkbox" value="1"> Als Beobachter beitreten</label>
     <div id="room-locks" hidden>
+      <label class="team-option"><span data-en="Civilizations">Zivilisationen</span>
+        <select name="civilizations">
+          <option value="" data-en="No bonuses">Ohne Boni</option>
+          <option value="preset" data-en="Presets">Vorgaben</option>
+          <option value="custom" data-en="Custom designs">Eigene Entwürfe</option>
+        </select>
+      </label>
       <label class="team-option"><input name="lockTeams" type="checkbox" value="1"><span data-en="Lock teams to individual seats">Jeden Platz als eigenes Team festlegen</span></label>
       <label class="team-option"><input name="lockObservers" type="checkbox" value="1"><span data-en="Disable observers">Beobachter sperren</span></label>
     </div>
@@ -169,6 +176,17 @@
     <button type="button" id="resign" hidden>Aktuelle Partie aufgeben</button>
   </form>
 </dialog>
+<dialog id="civilization" aria-labelledby="civ-title">
+  <div class="lobby-title"><h2 id="civ-title"></h2><button id="civ-close"></button></div>
+  <div id="civ-meter"><progress id="civ-points" aria-labelledby="civ-summary"></progress><output id="civ-summary"></output></div>
+  <select id="civ-presets"></select>
+  <div id="civ-list"></div>
+  <p id="civ-note" role="status"></p>
+  <div class="lobby-actions">
+    <div id="civ-storage"><select id="civ-slots"></select><button id="civ-save"></button><button id="civ-load"></button></div>
+    <button id="civ-apply"></button>
+  </div>
+</dialog>
 <dialog id="waiting" aria-labelledby="waiting-title">
   <div class="lobby-title">
     <h2 id="waiting-title"></h2>
@@ -178,6 +196,7 @@
   <div class="waiting-grid">
     <div>
       <div id="seats"></div>
+      <div id="civ-choices" hidden></div>
       <p id="waiting-hint"></p>
       <div class="lobby-actions">
         <label>Mein Team <select id="team"></select></label>

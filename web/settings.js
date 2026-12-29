@@ -23,7 +23,8 @@ export function setupSettings(lobby, params) {
   const form = lobby.querySelector('form')
   const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty, mapType, seed, terrainKind, mapSize, count} = form.elements
   const solo=params.has('solo'),teamRoom=!solo&&(params.get('lobby')==='1'||params.get('observe')==='1')
-  const {speed,lockTeams,lockObservers}=form.elements
+  const {speed,lockTeams,lockObservers,civilizations}=form.elements
+  if(teamRoom&&['preset','custom'].includes(params.get('civilizations')))civilizations.value=params.get('civilizations')
   if(solo&&['0.5','1','2'].includes(params.get('speed')))speed.value=params.get('speed')
   lockTeams.checked=teamRoom&&params.get('lockTeams')==='1'
   lockObservers.checked=teamRoom&&params.get('lockObservers')==='1'
@@ -76,6 +77,7 @@ export function setupSettings(lobby, params) {
   // Both the native multiplayer form and solo's FormData use this hook.
   // Leave an empty field empty so the next submission draws a fresh seed.
   form.addEventListener('formdata',({formData})=>{
+    if(!civilizations.value)formData.delete('civilizations')
     if(params.has('lang'))formData.set('lang',language)
     if(seed.disabled){
       formData.delete('mapType')
@@ -151,6 +153,7 @@ export function setupSettings(lobby, params) {
     moraleMode:moraleMode.value,
     ...(solo||teamRoom?{difficulty:difficulty.value}:{}),
     ...(solo?{speed:Number(speed.value)}:{}),
+    ...(civilizations.value?{civilizations:civilizations.value}:{}),
     ...(lockTeams.checked?{lockTeams:true}:{}),
     ...(lockObservers.checked?{lockObservers:true}:{}),
     stock: stock.value
