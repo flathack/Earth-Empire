@@ -1,5 +1,7 @@
 # Browservergleich für die Flusskarte
 
+Der [Rust-Vergleich mit wgpu](wgpu/README.md) ergänzt dieselbe Szene um einen WASM-Renderer, Firefox, Messungen der Startzeit und des Speichers sowie den Vergleich mit Godot Compatibility.
+
 Der Test zu [Issue #3](https://github.com/flathack/Earth-Empire/issues/3) prüft in Chromium Headless 151.0.7922.34 die Renderpfade von Three.js 0.188.0 und Babylon.js 9.40.0. Die Playwright-Routen liefern alle Dateien lokal aus. Die Messung benötigt weder einen Spielserver noch externe Shader-Downloads.
 
 ## Testlast
