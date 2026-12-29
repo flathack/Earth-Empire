@@ -110,14 +110,15 @@ export function protectedByUniversity(game,target){
 }
 technologies.push(...medicalResearch,...templeResearch)
 export function enabled(game,tech){
-  if(tech.site==='temple')return game.faith===1
+  if(tech.site==='temple')return !!kernel.faith_enabled(game.faith??0,game.settings?.profile==='AoC',tech.epoch)
   if(tech.site==='hospital')return game.medicine===1
   if(tech.universityWard)return game.ward===1
   if(tech.dockRepair)return game.shipyard===1
   if(tech.resource==='forage')return game.foraging===1
   return true
 }
-validateTiers(technologies,14)
+validateTiers(technologies.filter(t=>t.epoch<=14),14)
+validateTiers(technologies,15)
 export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
 export function available(player,tech){
   return !!kernel.research_open(player.epoch,tech.epoch,player.tech.includes(tech.id),

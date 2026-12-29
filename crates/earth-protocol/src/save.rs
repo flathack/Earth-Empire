@@ -28,7 +28,7 @@ impl Component {
     pub fn compatible(self, current: Option<u32>, initial: Option<u32>) -> bool {
         let latest = match self {
             Self::Movement => 7,
-            Self::Construction => 2,
+            Self::Construction | Self::Faith => 2,
             _ => 1,
         };
         current == initial && current.is_none_or(|v| (1..=latest).contains(&v))
@@ -79,6 +79,9 @@ mod tests {
         assert!(Component::Movement.compatible(Some(6), Some(6)));
         assert!(Component::Movement.compatible(Some(7), Some(7)));
         assert!(!Component::Movement.compatible(Some(6), Some(5)));
+        assert!(Component::Faith.compatible(Some(2), Some(2)));
+        assert!(!Component::Faith.compatible(Some(1), Some(2)));
+        assert!(!Component::Faith.compatible(Some(3), Some(3)));
         assert!(Component::Construction.compatible(Some(2), Some(2)));
         assert!(!Component::Construction.compatible(Some(3), Some(3)));
     }

@@ -38,12 +38,21 @@ Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Ei
 
 ## Reproduktion
 
-- `npm run build:kernel` und `node --test tests/faith.test.js` prüfen alle 56 Käufe über beide Profile jeweils mit Laden kurz vor Abschluss und Replay. Weitere Fälle decken beide unabhängigen Freigaben, laufende Aufträge, Unterbrechungen, Schutz und Spätstarts ab.
+- `npm run build:kernel` und `node --test tests/faith.test.js` prüfen alle 58 Käufe über beide Profile jeweils mit Laden kurz vor Abschluss und Replay. Weitere Fälle decken beide unabhängigen Freigaben, laufende Aufträge, Unterbrechungen, Schutz und Spätstarts ab.
 - `cargo build --locked -p earth-server --bin earth-web` und `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/ward-restart.mjs` prüfen das Speichern und Wiederaufnehmen einer laufenden Forschung samt Replay nach einem Prozessneustart.
 - Nach `docker compose up --wait --build -d` prüft `GPU=1 node tests/temple.mjs` die Bedienung auf Deutsch und Englisch. Der erste Prophet stieg von 150 auf 165 TP. Nach Neuladen und vier Sturmimpulsen verblieben 68 Energie. Auf Linux mit Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151 und Vulkan erreichten beide Startdörfer bei 1280 × 800 über je 90 Bildintervalle 60 Bilder/s.
 - `GPU=1 node tests/conversion.mjs` führt pro Profil zwei getrennte Browserplätze über den Docker-Server zusammen. Ein Späher hält die Sicht nach der Bekehrung. Beide Clients meldeten den Besitzerwechsel in EE in Takt 336 und in AoC in Takt 337. Der Soldat behielt seine 85 TP. Die Prüfung vergleicht den Wechsel auf beiden Clients mit dem erwarteten Abschlusstakt und kontrolliert Kennung, Besitzer, Lebenspunkte und private Befehle.
-- `node tools/check-progression.mjs --local` und `node tools/check-research.mjs` prüfen mit privaten Exporten alle 28 Stufen, 18 direkte Freischaltungen, vier Schutzradien, Preise, Zeiten, Bau und Ausbildung. Die Freigaben zur Bekehrung von Priestern und Gebäuden sind voneinander unabhängig.
+- `node tools/check-progression.mjs --local` und `node tools/check-research.mjs` prüfen mit privaten Exporten 28 gemeinsame Stufen, 18 direkte Freischaltungen, vier Schutzradien, Preise, Zeiten, Bau und Ausbildung. Die Freigaben zur Bekehrung von Priestern und Gebäuden sind voneinander unabhängig.
 
 ## Erweiterung und offene Abweichungen
 
-Der Abgleich erfasst in AoC zusätzliche Wirkungen gemeinsamer Stufen auf Gesandte und Priestertürme. Epoche XV enthält zwei weitere Tempelstufen. Für 125 Gold folgt eine TP-Stufe für Priester, für 100 Gold eine kombinierte TP- und Aufladungsstufe für Propheten. Beide dauern im verwendeten Zeitmaß 30 Takte. Die Integration ist unter [#162](https://github.com/flathack/Earth-Empire/issues/162) offen. Die 88 spielbaren Stufen beziehen sich auf die dokumentierten Reihen des Grundspiels.
+Neue AoC-Partien verwenden Tempelversion 2. Epoche XV ergänzt zwei Stufen mit jeweils 30 Takten. Die lokalen Tabellen bestätigen Kosten, Dauer, Vorgänger und Wirkungsziele. Der Prüfer zählt in AoC 30 Stufen und 20 direkte Freischaltungen. EE und ältere AoC-Spielstände mit Version 1 behalten 28 Tempelstufen. Auch in Warteschlangen und Wiederholungen sind die beiden Erweiterungen dort unzulässig.
+
+| Vorgänger | Forschung | Gold | Vorläufige Wirkung |
+| --- | --- | ---: | --- |
+| Priester-TP IV | Priester-TP V | 125 | 140 → 150 TP |
+| Propheten-TP III | Propheten-TP IV | 100 | 195 → 210 TP, 3 statt 2 Energie pro Sekunde |
+
+Verletzte behalten ihren relativen Gesundheitszustand. Neue Einheiten übernehmen die maximale Gesundheit. Die TP setzen die bisherigen Schritte fort. Der zusätzliche Aufladungswert wird einmal pro zehn Takte angewendet. Kontrollierte Vergleichspartien zur Berechnung und zum Zeitintervall sowie die Integration von Gesandten und Priestertürmen bleiben unter [#162](https://github.com/flathack/Earth-Empire/issues/162) offen.
+
+`GPU=1 node tests/space-temple.mjs` prüft beide Käufe und die Wiederverbindung auf Deutsch und Englisch gegen Docker. `tests/ward-restart.mjs` unterbricht jeden Auftrag mit einem Serverneustart.

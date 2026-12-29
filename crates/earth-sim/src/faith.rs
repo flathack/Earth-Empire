@@ -1,4 +1,4 @@
-//! Live temple rules, revision 1. Ages follow the research matrix.
+//! Live temple rules, revision 2 adds the two space-age successors. Ages follow the research matrix.
 //! Shared research costs and durations match both profiles. Baselines follow the duel.
 use crate::abilities::Disaster;
 
@@ -14,16 +14,25 @@ pub const LINES: [&str; 9] = [
     "conversionCooldown",
 ];
 pub const EPOCHS: [&[u32]; 9] = [
-    &[1, 5, 8],
+    &[1, 5, 8, 15],
     &[1, 4, 7],
     &[2, 5, 7],
     &[2, 4, 6, 9],
-    &[2, 6, 9, 12],
+    &[2, 6, 9, 12, 15],
     &[3, 6, 10, 13],
     &[3, 5, 8, 11],
     &[7, 8],
     &[14],
 ];
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn faith_enabled(revision: u32, expansion: bool, epoch: u32) -> bool {
+    match revision {
+        1 => (1..=14).contains(&epoch),
+        2 => expansion && (1..=15).contains(&epoch),
+        _ => false,
+    }
+}
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_epoch(line: u32, rank: u32) -> u32 {
@@ -42,13 +51,13 @@ pub extern "C" fn faith_linked(line: u32, rank: u32) -> bool {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_cost(line: u32, rank: u32, field: u32) -> u32 {
-    // Food and gold for the 28 shared stages, in LINES order.
+    // Food and gold including the two AoC successors, in LINES order.
     const COSTS: [&[[u32; 2]]; 9] = [
-        &[[0, 50], [0, 75], [0, 100]],
+        &[[0, 50], [0, 75], [0, 100], [0, 100]],
         &[[75, 0], [150, 0], [150, 0]],
         &[[50, 50], [0, 125], [0, 150]],
         &[[125, 50], [150, 50], [175, 75], [200, 100]],
-        &[[0, 50], [0, 75], [0, 100], [0, 125]],
+        &[[0, 50], [0, 75], [0, 100], [0, 125], [0, 125]],
         &[[100, 0], [125, 0], [150, 0], [175, 0]],
         &[[100, 50], [125, 75], [150, 100], [175, 125]],
         &[[0, 75], [0, 175]],
@@ -70,9 +79,9 @@ pub extern "C" fn faith_ticks() -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_hp(prophet: bool, rank: u32) -> u32 {
     if prophet {
-        150 + 15 * rank.min(3)
+        150 + 15 * rank.min(4)
     } else {
-        100 + 10 * rank.min(4)
+        100 + 10 * rank.min(5)
     }
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -111,8 +120,10 @@ pub extern "C" fn faith_recovery(prophet: bool, trained: bool) -> u32 {
     }
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn faith_regenerate(power: u32) -> u32 {
-    power.saturating_add(2).min(100)
+pub extern "C" fn faith_regenerate(power: u32, prophet_rank: u32) -> u32 {
+    power
+        .saturating_add(if prophet_rank == 4 { 3 } else { 2 })
+        .min(100)
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_permit(
@@ -175,7 +186,19 @@ pub extern "C" fn disaster_hit(hp: f64, quake: bool, dx: f64, dz: f64, protected
 mod tests {
     use super::*;
     #[test]
-    fn each_shared_stage_has_a_price_and_a_three_second_duration() {
+    fn expansion_excludes_older_rules_and_caps_energy() {
+        assert!(!faith_enabled(1, true, 15));
+        assert!(!faith_enabled(2, false, 15));
+        assert!(faith_enabled(2, true, 15));
+        assert!(faith_enabled(1, true, 14));
+        assert_eq!(faith_cost(0, 4, 1), 100);
+        assert_eq!(faith_cost(4, 5, 1), 125);
+        assert_eq!(faith_regenerate(45, 3), 47);
+        assert_eq!(faith_regenerate(45, 4), 48);
+        assert_eq!(faith_regenerate(98, 4), 100);
+    }
+    #[test]
+    fn each_stage_has_a_price_and_a_three_second_duration() {
         assert_eq!(faith_ticks(), 30);
         for line in 0..=9 {
             for rank in 0..=5 {
@@ -190,14 +213,14 @@ mod tests {
         assert_eq!(faith_cost(7, 2, 1), 175);
     }
     #[test]
-    fn two_independent_permissions_and_eighteen_edges() {
-        assert_eq!(EPOCHS.iter().map(|line| line.len()).sum::<usize>(), 28);
+    fn two_independent_permissions_and_twenty_edges() {
+        assert_eq!(EPOCHS.iter().map(|line| line.len()).sum::<usize>(), 30);
         assert_eq!(
             (0..9)
-                .flat_map(|l| (1..=4).map(move |r| faith_linked(l, r)))
+                .flat_map(|l| (1..=5).map(move |r| faith_linked(l, r)))
                 .filter(|linked| *linked)
                 .count(),
-            18
+            20
         );
         assert!(faith_permit(3, false, true, 0, 1));
         assert!(!faith_permit(2, false, true, 1, 1));
@@ -222,7 +245,7 @@ mod tests {
         assert!(faith_near(0., 12., faith_range(false, 4)));
         assert!(!faith_near(0., 12.001, temple_radius(4)));
         assert!(!faith_near(f64::NAN, 0., 12));
-        assert_eq!(faith_regenerate(99), 100);
+        assert_eq!(faith_regenerate(99, 0), 100);
         assert_eq!(faith_recovery(false, true), 40);
         assert_eq!(disaster_stat(false, 3), 6);
         assert_eq!(disaster_stat(true, 3), 12);

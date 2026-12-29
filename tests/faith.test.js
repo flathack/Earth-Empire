@@ -49,7 +49,7 @@ function finish(data,n){
   assert.equal(checksum(data.game),checksum(replay(data.replay,data.game.tick)))
 }
 
-for(const profile of ['EE','AoC'])for(const tech of templeResearch)
+for(const profile of ['EE','AoC'])for(const tech of templeResearch.filter(t=>profile==='AoC'||t.epoch<=14))
 test(profile+' buys '+tech.id+' with exact costs, load and replay',()=>{
   const {game,site,p}=setup(profile,tech.epoch)
   const {food,wood,gold}=p
@@ -245,7 +245,7 @@ test('private temple audit distinguishes priest, building and prophet targets',a
   const names={Hp:'Lebenspunkte',Speed:'Bewegung',Range:'Reichweite',
     templeWard:'Bereichseffekt',conversionCooldown:'Aufladung',
     conversionTarget1:'Priester bekehren',conversionTarget2:'Gebäude bekehren'}
-  for(const t of templeResearch){
+  for(const t of templeResearch.filter(t=>t.epoch<=14)){
     costs.push({Kennung:t.id,Zuordnungen:'b  Temple',Block:t.epoch,Nahrung:t.price.food??0,Holz:0,
       Stein:0,Gold:t.price.gold??0,Eisen:0,Zeit_roh:15000})
     const line=t.id.replace(/\d$/,'')
@@ -353,3 +353,50 @@ test('demolition checks ownership, a single matching idle building, and replay r
   assert.equal(command(game,0,cmd),null)
   assert.equal(command(game,0,cmd),'ownership')
 })
+
+for(const [role,id,oldHp,newHp] of [
+  ['priest','priestHp5',140,150],['prophet','prophetHp4',195,210],
+]){
+  test(id+' preserves wounds, applies to recruits and respects the energy cap',()=>{
+    const {game,site}=setup('AoC',15)
+    const unit=train(game,role)
+    assert.equal(unit.maxHp,oldHp)
+    unit.hp=oldHp/5
+    if(role==='prophet')unit.power=40
+    assert.equal(order(game,site,'research',{kind:id}),null)
+    run(game,30)
+    assert.deepEqual([unit.hp,unit.maxHp],[newHp/5,newHp])
+    if(role==='prophet'){
+      const power=unit.power
+      run(game,10)
+      assert.equal(unit.power,power+3)
+      unit.power=99
+      run(game,10)
+      assert.equal(unit.power,100)
+    }
+    assert.equal(train(game,role).hp,newHp)
+  })
+  test(id+' rejects premature purchases, foreign profiles and legacy AoC saves with injected research',()=>{
+    for(const [profile,epoch,revision,error] of [
+      ['EE',14,1,'invalid'],['AoC',14,2,'epoch'],['AoC',15,1,'invalid'],
+    ]){
+      const {game,site,p}=setup(profile,epoch)
+      game.faith=revision
+      checkSave(specimen(game))
+      const gold=p.gold
+      assert.equal(order(game,site,'research',{kind:id}),error)
+      assert.equal(p.gold,gold)
+      assert.deepEqual(site.queue,[])
+      if(error==='invalid'){
+        const fog=updateVision(game),data={...specimen(game),fog,replay:recordFrom(game,fog)}
+        recordOrder(data,0,1,{type:'research',ids:[site.id],kind:id})
+        assert.throws(()=>checkSave(data),/Unzulässige Forschung/)
+      }
+      site.queue.push({kind:id,total:30,left:1})
+      assert.throws(()=>checkSave(specimen(game)),IncompatibleSave)
+      site.queue.pop()
+      p.tech.push(id)
+      assert.throws(()=>checkSave(specimen(game)),IncompatibleSave)
+    }
+  })
+}

@@ -81,9 +81,10 @@ for(const profile of ['EE','AoC']){
   assert.deepEqual(matches,{prices:18,population:4,radii:4,hpTargets:2,building:true})
   console.log(profile,'hospital matches',matches,'pending space repair',space.length)
   const temple=auditTemple(costs,effects,read(profile+'-Bauten'),[...areas.values()],profile)
-  assert.deepEqual(temple,{stages:28,links:18,prices:28,radii:4,building:true})
+  const stages=profile==='AoC'?30:28
+  assert.deepEqual(temple,{stages,links:stages-10,prices:stages,radii:4,building:true})
   assert.equal(kernel.temple_radius(0),+areas.get(8).Radius_roh,profile+' base temple radius')
-  console.log(profile,'temple matches',temple,'pending epoch XV stages',profile==='AoC'?2:0)
+  console.log(profile,'temple matches',temple)
   assert.equal(kernel.ward_radius(0),+areas.get(9).Radius_roh,profile+' base university radius')
   const groups=checkGroups(profile)
   const links=read(profile+'/Techniklinks')

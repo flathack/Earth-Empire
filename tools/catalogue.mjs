@@ -52,7 +52,7 @@ export function catalogue(profile){
         price:costs.boat,ticks:duration.boat}),
       {id:'villager',object:villager,family:targetFamily(villager),site:'town',
         from:1,to:profile==='EE'?14:15,price:costs.villager,ticks:duration.villager}],
-    research:technologies.map(tech=>({
+    research:technologies.filter(t=>t.epoch<=endEpoch).map(tech=>({
       id:tech.id,site:tech.site,epoch:tech.epoch,price:tech.price,ticks:tech.ticks,
       requires:tech.requires,effect:effect(tech),
     })),

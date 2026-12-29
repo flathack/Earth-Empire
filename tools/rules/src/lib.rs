@@ -343,6 +343,9 @@ impl Catalogue {
             let index = index as u32;
             let mut previous = None;
             for (i, &epoch) in epochs.iter().enumerate() {
+                if epoch > u32::from(max) {
+                    continue;
+                }
                 let rank = i as u32 + 1;
                 let id = format!("{line}{rank}");
                 let r = self

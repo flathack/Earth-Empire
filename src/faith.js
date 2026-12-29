@@ -1,5 +1,5 @@
 import {kernel} from '../web/kernel.js'
-import {faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
+import {faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {buildingHealth,scaledHealth} from '../web/building-stats.js'
 import {worldSize} from '../web/terrain-rules.js'
 import {population,populationCost} from '../web/population.js'
@@ -91,7 +91,7 @@ function convert(game,owner,target){
 export function faithStep(game,byId,hostile){
   for(const e of game.entities){
     if(!specialist(e.type)||!e.hp)continue
-    if(e.type==='prophet'&&game.tick%10===0)e.power=kernel.faith_regenerate(e.power)
+    if(e.type==='prophet'&&game.tick%10===0)e.power=kernel.faith_regenerate(e.power,faithRank(game.players[e.owner],'prophetHp'))
     const a=e.order
     if(a?.type!=='convert'&&a?.type!=='invoke')continue
     const target=byId.get(a.target)

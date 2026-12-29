@@ -78,6 +78,10 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
+      if(name==='orders'&&entry.cmd.type==='research'){
+        const tech=techById.get(entry.cmd.kind)
+        if(tech&&!enabled(game,tech))throw new IncompatibleSave('Unzulässige Forschung in der Wiederholung')
+      }
       previous=entry.tick
     }
   }
@@ -214,6 +218,8 @@ export function checkSave(data){
   if(!validRoster(data))throw new IncompatibleSave('Ungültige Platzvergabe')
   validateTimeline(game,replay)
   const origin=replay?replay.initial.game:game
+  if([game,origin].some(g=>g.faith===2&&g.settings?.profile!=='AoC'))
+    throw new IncompatibleSave('Unbekannte Tempelversion für das Profil')
   for(const [id,key] of revisions.entries()){
     if(!kernel.save_revision(id,revision(game,key),revision(origin,key)))
       throw new IncompatibleSave('Unbekannte '+errors[id])

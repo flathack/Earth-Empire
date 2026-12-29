@@ -41,12 +41,12 @@ function primaryEffect(rows,profile){
 }
 
 // Epoch XV adds two successors to shared lines. Keep their prerequisites,
-// prices and effect signatures separate from the playable 28 stages.
+// prices and additional effects distinct from the shared stages.
 function checkExpansion(entries,actions,names,profile){
   const pending=new Map()
   if(profile==='AoC'){
-    pending.set(names.get('priestHp4'),[125,[['Lebenspunkte','Priest',0,.7]]])
-    pending.set(names.get('prophetHp3'),[100,[['Aufladung','Prophet',1,0],['Lebenspunkte','Prophet',0,.6]]])
+    pending.set(names.get('priestHp4'),['priestHp5',[['Lebenspunkte','Priest',0,.7]]])
+    pending.set(names.get('prophetHp3'),['prophetHp4',[['Aufladung','Prophet',1,0],['Lebenspunkte','Prophet',0,.6]]])
   }
   assert.equal(entries.length,pending.size,profile+' extra temple stages')
   for(const entry of entries){
@@ -54,9 +54,13 @@ function checkExpansion(entries,actions,names,profile){
     assert.equal(from.length,1,entry.Kennung)
     const previous=from[0].Forschung
     assert.ok(pending.has(previous),entry.Kennung)
-    const [gold,expected]=pending.get(previous)
+    const [id,expected]=pending.get(previous)
     pending.delete(previous)
-    assert.ok(matches(entry,{gold},30),entry.Kennung)
+    const tech=templeResearch.find(t=>t.id===id)
+    assert.equal(tech.epoch,15)
+    assert.equal(names.get(tech.requires),previous)
+    assert.ok(matches(entry,tech.price,tech.ticks),entry.Kennung)
+    names.set(id,entry.Kennung)
     const attrs=actions.filter(r=>r.Forschung===entry.Kennung&&r.Aktion==='Attribut')
     const actual=attrs.map(r=>[r.Attribut,r.Zielgebiet,+r.WertA,+r.WertB])
     assert.deepEqual(actual.sort(),expected,entry.Kennung)
@@ -80,13 +84,15 @@ export function auditTemple(costs,actions,sites,areas,profile='EE'){
     }
   }
   assert.equal(names.size,28)
-  for(const t of templeResearch){
+  for(const t of templeResearch.filter(t=>t.epoch<=14)){
     const from=actions.filter(r=>r.Aktion==='Freischaltung'&&r.Zieltechnik===names.get(t.id))
     assert.equal(from.length,t.requires?1:0,t.id)
     if(t.requires)assert.ok(from[0].Forschung===names.get(t.requires),t.id)
     links+=from.length
   }
   checkExpansion(extra,actions,names,profile)
+  prices+=extra.length
+  links+=extra.length
   const temple=sites.find(b=>b.Kennung==='b  Temple')
   assert.ok(temple,'missing temple building')
   const b=buildings.temple

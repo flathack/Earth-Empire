@@ -12,7 +12,7 @@ const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
 assert.match(ok.stdout,/EE: 12 buildings, 45 units, 88 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 12 buildings, 46 units, 88 technologies, 15 ages/)
+assert.match(ok.stdout,/AoC: 12 buildings, 46 units, 90 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
@@ -79,6 +79,17 @@ for(const index of [0,1])for(const [change,pattern] of cases){
   assert.equal(result.status,1,String(change))
   assert.match(result.stderr,pattern)
 }
+const expansionCases=[
+  ([ee,aoc])=>ee.research.push(aoc.research.find(t=>t.id==='priestHp5')),
+  ([,aoc])=>aoc.research.find(t=>t.id==='prophetHp4').price.gold++,
+  ([,aoc])=>delete aoc.research.find(t=>t.id==='priestHp5').requires,
+  ([,aoc])=>aoc.research.find(t=>t.id==='prophetHp4').epoch=14,
+]
+for(const change of expansionCases){
+  const data=structuredClone(source)
+  change(data)
+  assert.equal(check(data).status,1,String(change))
+}
 assert.equal(check([source[0],source[0]]).status,1)
 assert.ok(!source[0].units.some(u=>u.id==='watchman'))
 assert.ok(source[1].units.some(u=>u.id==='watchman'))
@@ -88,4 +99,4 @@ assert.deepEqual(compareLinks([[0,1],[0,1],[2,3]],[[2,3],[0,1],[0,4]]),{
   ],
 })
 assert.throws(()=>compareLinks([],[]),/Missing/)
-console.log(ok.stdout.trim(), '\n'+(1+2*cases.length)+' invalid catalogues rejected, effect multiplicities checked')
+console.log(ok.stdout.trim(), '\n'+(1+2*cases.length+expansionCases.length)+' invalid catalogues rejected, effect multiplicities checked')

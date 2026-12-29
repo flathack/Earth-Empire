@@ -54,6 +54,7 @@ export function faithLabel(t,lang){
   if(t.conversionCooldown)return (lang==='de'?'Erholung ':'Recovery ')+kernel.faith_recovery(false,true)/10+' s'
   const prophet=!!(t.prophetHp||t.prophetSpeed||t.prophetRange)
   const name=specialists[prophet?'prophet':'priest'][lang]+' · '
+  if(t.prophetHp===4)return name+kernel.faith_hp(true,4)+(lang==='de'?' TP · +3 Energie/s':' HP · +3 energy/s')
   if(t.prophetHp||t.priestHp)return name+kernel.faith_hp(prophet,t.prophetHp||t.priestHp)+(lang==='de'?' TP':' HP')
   if(t.prophetSpeed||t.priestSpeed)return name+(10*kernel.faith_speed(prophet,t.prophetSpeed||t.priestSpeed)).toFixed(1)+' m/s'
   return name+kernel.faith_range(prophet,t.prophetRange||t.conversionRange)+' m'
