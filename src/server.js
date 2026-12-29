@@ -1,9 +1,10 @@
-import {checkpoint,recordFrom,recordOrder,rules} from './replay.js'
+import {checkSave,IncompatibleSave,saveMatch,interval} from './saves.js'
+import {checkpoint,recordFrom,recordOrder} from './replay.js'
 import { botCommands } from './bot.js'
 import { settingsFor } from '../web/epochs.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
-import { createReadStream, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { createReadStream, mkdirSync, readFileSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { extname, join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -69,8 +70,7 @@ export async function createMatchServer({
     let data
     try {
       data = JSON.parse(readFileSync(file, 'utf8'))
-      if (data.version !== 1 || !Array.isArray(data.seats) ||
-          data.seats.length !== data.game.players.length) throw Error()
+      checkSave(data)
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
       // A room's creator chooses its rules. Neither another seat nor a
@@ -80,17 +80,15 @@ export async function createMatchServer({
       if (solo) data.seats[1] = 'computer'
     }
     data.fog = updateVision(data.game, data.fog)
-    if (data.replay && data.replay.rules !== rules) throw Error('Unsupported rules version')
     data.replay ??= recordFrom(data.game, data.fog)
     const room = { name, file, data, clients: new Map() }
     rooms.set(name, room)
     return room
   }
 
-  function save(room) {
+  function save(room,rotate=false) {
     try {
-      writeFileSync(room.file + '.tmp', JSON.stringify(room.data), { mode: 0o600 })
-      renameSync(room.file + '.tmp', room.file)
+      saveMatch(room.file,room.data,rotate)
       return true
     } catch (error) {
       console.error('Save failed', room.name, error.code)
@@ -139,6 +137,7 @@ export async function createMatchServer({
         try {
           match = load(name, count, solo, msg.settings)
         } catch (error) {
+          if(error instanceof IncompatibleSave)return reject(error.message)
           return reject(error instanceof RangeError ? 'Ungültige Partieoptionen' : 'Raum nicht verfügbar')
         }
         if (Boolean(match.data.solo) !== solo) {
@@ -211,10 +210,11 @@ export async function createMatchServer({
           step(room.data.game)
           room.data.fog = updateVision(room.data.game, room.data.fog)
           checkpoint(room.data)
+          if(game.tick%interval===0||game.winner!=null)save(room,game.tick%interval===0)
         }
         broadcast(room)
       }
-      if (ticks % 100 === 0 && save(room) && !room.clients.size) rooms.delete(room.name)
+      if (!room.clients.size && ticks % interval === 0 && save(room)) rooms.delete(room.name)
     }
   }, 100)
   server.shutdown = () => {

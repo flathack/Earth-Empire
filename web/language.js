@@ -1,4 +1,7 @@
 const english={
+  'Unbekannte Spielstandversion':'Unsupported save version',
+  'Unbekannte Simulationsversion':'Unsupported simulation version',
+  'Regelprofil passt nicht zum Spielstand':'Rule profile does not match the saved game',
   'Sammelpunkt':'Rally point','Sammelpunkt löschen':'Clear rally point',
   'Ziel anklicken · Esc zum Abbrechen':'Click destination · Esc to cancel',
   'Bevölkerung':'Population',

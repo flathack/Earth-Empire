@@ -204,3 +204,34 @@ test('single-player reserves the computer seat and retains it across restart', a
   c.send({...request,token})
   assert.equal((await c.receive('welcome')).player,0)
 })
+
+test('incompatible profile is explained on join without overwriting the save',async t=>{
+  const {start,saveDir}=await setup(t,await import('../src/sim.js'))
+  const first=await start(),client=await first.connect()
+  client.send({type:'join',room:'profile'})
+  const {token}=await client.receive('welcome')
+  await first.stop()
+  const file=join(saveDir,'profile.json')
+  const data=JSON.parse(await readFile(file,'utf8'))
+  data.game.settings.profile='AoC'
+  const original=JSON.stringify(data)
+  await writeFile(file,original)
+  const second=await start(),next=await second.connect()
+  next.send({type:'join',room:'profile',token})
+  assert.equal((await next.receive('error')).message,'Regelprofil passt nicht zum Spielstand')
+  await second.stop()
+  assert.equal(await readFile(file,'utf8'),original)
+})
+
+test('autosave follows room ticks and shutdown preserves the periodic copy',async t=>{
+  const {start,saveDir}=await setup(t,{
+    ...simulation,createGame:count=>({...simulation.createGame(count),tick:98})
+  })
+  const server=await start(),client=await server.connect()
+  const file=join(saveDir,'timer.json')
+  client.send({type:'join',room:'timer'})
+  await client.receive('state',s=>s.game.tick>=101)
+  await server.stop()
+  assert.equal(JSON.parse(await readFile(file+'.auto-1','utf8')).game.tick,100)
+  assert.ok(JSON.parse(await readFile(file,'utf8')).game.tick>=101)
+})

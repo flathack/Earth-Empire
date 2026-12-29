@@ -4,7 +4,7 @@ Der Node-Prozess liefert die Browserdateien unter `/`, den Zustandscheck unter `
 
 ## Spielstände und Wiederholung
 
-Jeder Raum speichert unter `/data/<Raum>.json` im Docker-Volume. Ein direkter Node-Start verwendet standardmäßig `local/saves`. Das Verzeichnis lässt sich über `SAVE_DIR` ändern. Der Server speichert alle zehn Sekunden, beim letzten Verlassen und beim regulären Herunterfahren. Ein temporäres Dokument wird nach vollständigem Schreiben umbenannt.
+Jeder Raum speichert unter `/data/<Raum>.json` im Docker-Volume. Ein direkter Node-Start verwendet standardmäßig `local/saves`. Das Verzeichnis lässt sich über `SAVE_DIR` ändern. Der Server speichert nach jeweils 100 aktiven Simulationsschritten (nominell zehn Sekunden), beim Sieg, beim letzten Verlassen und beim regulären Herunterfahren. Ein temporäres Dokument wird nach vollständigem Schreiben umbenannt.
 
 Der Raum enthält die Simulation, Sichtstände, die Hashwerte der Platzschlüssel und ein Protokoll angenommener Befehle. Spielstände vertraulich behandeln. Das Protokoll beginnt beim ersten Start mit Protokollunterstützung. Ältere Spielstände erhalten ihren bisherigen Zustand als Ausgangspunkt.
 
@@ -18,7 +18,21 @@ node tools/verify-save.mjs local/pruefung.json
 
 Der Prüfer spielt Steuerbefehle und bereits getroffene KI-Entscheidungen in der protokollierten Reihenfolge ein. Nach jeweils 100 Simulationsschritten und beim Sieg vergleicht er den Zustand mit einer gespeicherten Prüfsumme. Der erste fehlerhafte Prüfpunkt grenzt den Zeitraum des Fehlers ein. Zum Schluss vergleicht er den rekonstruierten mit dem gespeicherten Endzustand. Die Prüfung umfasst die Simulation. Kameraposition, Bildrate und grafische Animationen bleiben außerhalb des Vergleichs.
 
-Die Befehlsliste wächst über die Dauer der Partie. Ein eigener Abspieler im Browser, automatische Archivrotation und Versionsmigrationen sind noch offen.
+## Rotierende Sicherungen
+
+Neben der aktuellen Datei hält der Server die drei letzten periodischen Sicherungen unter `<Raum>.json.auto-1` bis `.auto-3`. Die Nummer bezeichnet einen Speicherplatz. Nach Schritt 300 wird bei Schritt 400 wieder Platz 1 verwendet. Zusätzliche Speicherungen beim Verlassen verdrängen diese Kopien nicht. Die Dateigröße wächst mit dem Befehlsprotokoll. Alle vier Dateien enthalten private Raumdaten.
+
+Für die Prüfung einer Sicherung die gewünschte Kopie aus dem Volume lesen. Die folgende Prüfung verändert den laufenden Raum nicht.
+
+```sh
+mkdir -p local
+docker compose cp earth:/data/Flusswacht.json.auto-1 local/sicherung.json
+node tools/verify-save.mjs local/sicherung.json
+```
+
+Der Server verwendet beim Start die Hauptdatei. Bei einem Konflikt zwischen gespeichertem Regelprofil und der Ausgangslage des Befehlsprotokolls bricht der Beitritt mit einer Fehlermeldung ab. Die gespeicherten Regeln haben weiterhin Vorrang vor den Lobby-Einstellungen eines beitretenden Spielers. Es gibt keinen automatischen Rücksprung auf einen älteren Stand.
+
+`node --test tests/saves.test.js tests/server.test.js` prüft die Rotation, den Serverzeitpunkt, inkompatible Profile und die Wiederaufnahme einer laufenden Schlacht für beide Profile. Die Vergleichsläufe prüfen 500 aufeinanderfolgende Simulationszustände sowie das Sichtsystem am Ende. Die KI entscheidet anhand der aktuellen Sicht und verwendet in Flusswacht keinen Zufallsgenerator. Ein Abspieler im Browser, ein Zufallszustand für künftige Zufallskarten und Versionsmigrationen sind noch offen.
 
 ## Zwei Browser bis zur Eroberung
 
