@@ -38,3 +38,5 @@ Die Halle muss drei Wellen überstehen. Alle drei Siedler sind anfangs ausgewäh
 Die aktuelle Karte hat unbegrenzte Vorkommen, direkte Laufwege ohne Hindernisprüfung und geskriptete Gegner. Freier Städtebau, befehligbare Armeen, weitere Epochen, Kampagne und Mehrspieler sind offen.
 
 [Grafik und nächste Entwicklungsschritte](docs/produktion.md)
+
+[Recherche zu Epochen, Forschung und Einheiten](docs/recherche/README.md)
