@@ -5,7 +5,7 @@ import {launch} from '../tools/bench/launch.js'
 const mode=process.argv[2]??'hardware'
 if(!['hardware','software'].includes(mode))throw Error('Choose hardware or software')
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
-const browser=await launch(mode)
+const browser=await launch(mode,{softwareVulkan:true})
 const timeout=setTimeout(()=>browser.close(),90000)
 try{
   const page=await browser.newPage({viewport:{width:980,height:700}})

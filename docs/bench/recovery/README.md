@@ -19,7 +19,9 @@ Der [WebGPU-Test](../../../tests/device-loss.mjs) verwendet im selben Browsercli
 
 Auf einer RTX 5070 Ti mit Vulkan lieferte die frühere Übernahme über Canvas2D in Chromium 151 ein einfarbiges Bild. Der Test liest die WebGPU-Textur jetzt vor der Präsentation direkt in einen GPU-Puffer und prüft dessen Inhalt. Chromium 151.0.7922.34 und 161.0.8219.4 lieferten auf dieser Karte je 229 Kanalwerte und 0 abweichende Bytes nach dem Gerätewechsel. Die WebGL-Karte blieb während des Wechsels verbunden. Der separate WebGL-Test stellte zwei Bilder mit Vulkan und zwei mit SwiftShader Lite wieder her.
 
-**Grenzen.** Der erzwungene WebGPU-Softwarepfad mit SwiftShader scheiterte beim ersten Bild vor dem geplanten Geräteverlust mit `OperationError: A valid external Instance reference no longer exists.` Für die komplette Karte fehlt weiterhin der WebGPU-Renderer aus #58 und #59. Die Tests simulieren einen Verlust und belegen keine Behebung des früheren [Treiberproblems beim Start](../nvidia-4090/README.md).
+Der frühere SwiftShader-Start scheiterte in Chromium 151 und 161 vor dem Geräteverlust mit `OperationError`. Explizites Vulkan über SwiftShader erlaubte den Gerätewechsel. In Chromium 151 ging dabei einmal der WebGL-Kontext verloren. Der isolierte Softwaretest setzt zusätzlich `--disable-gpu-compositing`. Je zwei Läufe mit beiden Versionen auf dem Ryzen 7 7800X3D ergaben 228 Kanalwerte, 0 abweichende Bytes und 0 WebGL-Verluste. Der allgemeine Vergleichslauf in `tools/bench/run.js` behält seine ursprünglichen Startoptionen.
+
+**Grenzen.** Für die komplette Karte fehlt weiterhin der WebGPU-Renderer aus #58 und #59. Die Tests simulieren einen Verlust und belegen keine Behebung des früheren [Treiberproblems beim Start](../nvidia-4090/README.md).
 
 ## Kamerafahrten
 
@@ -55,4 +57,4 @@ do
 done
 ```
 
-Der getrennte Negativversuch lässt sich mit `node tests/device-loss.mjs software` wiederholen.
+Den getrennten Softwaretest mit `env -u VK_DRIVER_FILES node tests/device-loss.mjs software` ausführen. Für die wiederholte Messung mit einer anderen Chromium-Version den Pfad zur ausführbaren Datei über `CHROMIUM` setzen.
