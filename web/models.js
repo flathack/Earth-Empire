@@ -51,7 +51,7 @@ export async function models(benchmark=false){
     if(isFort(e.type))return fortModel(e.type,colors[e.owner],epoch)
     if(isWonder(e.type))return wonderModel(e.type,colors[e.owner],epoch)
     if(e.type==='temple')return templeModel(colors[e.owner],epoch)
-    if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type)
+    if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch)
     if(e.type==='hospital')return hospitalModel(colors[e.owner],epoch)
     if(e.type==='university')return universityModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch)
@@ -66,8 +66,8 @@ export async function models(benchmark=false){
     }
     if(!benchmark && (e.type==='villager'||e.type==='soldier')){
       if(e.type==='soldier'&&mountedUnits.has(e.unit))
-        return mountedFigure(e.unit,colors[e.owner],e.id)
-      return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit)
+        return mountedFigure(e.unit,colors[e.owner],e.id,epoch)
+      return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit,epoch)
     }
     const key=e.type+':'+e.owner+':'+(e.owner<0?e.id%4:0)
     if(cache.has(key))return cache.get(key).clone()

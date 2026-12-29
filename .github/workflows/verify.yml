@@ -85,6 +85,8 @@ jobs:
       - run: node tests/boat-epochs-live.mjs
       - run: node tests/wonder-epochs.mjs
       - run: node tests/wonder-epochs-live.mjs
+      - run: node tests/person-epochs.mjs
+      - run: node tests/person-epochs-live.mjs
       - run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: node tests/command-stream.mjs
@@ -121,6 +123,7 @@ jobs:
             build/dock-epochs/*.jpg
             build/boat-epochs/*.jpg
             build/wonder-epochs/*.jpg
+            build/person-epochs/*.jpg
             build/generated/*.png
             build/slots/*.png
             build/tribute/*.png
