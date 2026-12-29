@@ -30,3 +30,10 @@
   #replay-time{order:1;flex-basis:100%;text-align:center}
 }
 body:has(#replay-controls:not([hidden])) :is(#team-chat,#chat-toggle,#chat-feed,#tribute-open,#notice){display:none}
+body:has(#replay-controls:not([hidden])) #mission{display:none}
+@media(max-width:980px){
+  body:has(#replay-launch:not([hidden])) #mission{
+    inset:max(230px,calc(16% + 118px)) auto auto 50%;transform:translateX(-50%);
+    margin:0;max-width:calc(100vw - 24px);max-height:calc(100dvh - 260px);overflow:auto
+  }
+}
