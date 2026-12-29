@@ -11,13 +11,18 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 11 buildings, 43 units, 60 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 11 buildings, 44 units, 60 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 12 buildings, 45 units, 88 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 12 buildings, 46 units, 88 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
 const medical=c=>c.research.find(r=>r.id==='citizenCombat2')
+const religious=c=>c.research.find(r=>r.id==='conversionTarget2')
 const cases=[
+  [c=>religious(c).requires='conversionTarget1',/invalid temple research/],
+  [c=>religious(c).price.gold++,/invalid temple research/],
+  [c=>religious(c).effect.conversionTarget=1,/invalid temple research/],
+  [c=>c.units.find(u=>u.id==='prophet').site='town',/invalid specialist/],
   [c=>medical(c).price.wood++,/invalid medical research/],
   [c=>medical(c).effect.citizenCombat++,/invalid medical research/],
   [c=>delete medical(c).requires,/invalid medical research/],

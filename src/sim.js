@@ -21,6 +21,8 @@ import {quote,levels,value} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
+import {specialist,specialists,faithHealth,faithSpeed} from '../web/faith.js'
+import {cast,faithStep,updateClergy} from './faith.js'
 import {medicalRank} from '../web/medicine.js'
 import {citizenHealth,strengthen,heal} from './medicine.js'
 import {technologies,techById,available,dockLevel,enabled} from '../web/research.js'
@@ -32,23 +34,25 @@ import {advancement,settingsFor} from '../web/epochs.js'
 // parameters pending measurements of full matches.
 export const costs = {
   ...buildingCosts,
+  priest:specialists.priest.price,prophet:specialists.prophet.price,
   boat:{wood:kernel.boat_wood()},
   transport:{wood:kernel.transport_wood()},
   villager: { food: 50 },
   soldier: { food: 30, iron: 30 },
   research: { food: 100, wood: 100 },
 }
-export const duration = {transport:kernel.transport_ticks(),boat:kernel.boat_ticks(),villager:56,soldier:64,research:80}
+export const duration = {priest:specialists.priest.ticks,prophet:specialists.prophet.ticks,transport:kernel.transport_ticks(),boat:kernel.boat_ticks(),villager:56,soldier:64,research:80}
 const health = { boat:kernel.boat_hp(0), villager:65, soldier:85 }
-const mobile = e => e.type === 'villager' || e.type === 'soldier'
+const mobile = e => specialist(e.type) || e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
 const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
   landPoint(settings,x,z,.35)
 
 function spawn(game, type, owner, x, z) {
-  const maxHp = type==='villager'&&game.medicine?citizenHealth(game.players[owner]):
+  const maxHp = specialist(type)?faithHealth(game.players[owner],type):type==='villager'&&game.medicine?citizenHealth(game.players[owner]):
     isBuilding(type)?buildingHealth(type,game.players[owner]):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
   const entity = { id: game.nextId++, type, owner, x, z, hp: maxHp, maxHp }
+  if(type==='prophet')entity.power=100
   if(type==='boat')Object.assign(entity,{order:null,load:0,resource:'food'})
   else if (mobile(entity)) Object.assign(entity, { order:null, cooldown:0 })
   else if (owner >= 0) Object.assign(entity, { queue:[], buildLeft:0 })
@@ -59,7 +63,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,ward:1,medicine:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,ward:1,medicine:1,faith:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -164,6 +168,7 @@ export function command(game,owner,cmd) {
   if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
+  if(type==='convert'||type==='invoke')return cast(game,units,cmd,target,hostile)
   if(type==='attribute'){
     const selected=units[0]
     if(!game.attributes||!game.settings||units.length!==1||selected.type!=='soldier'||!selected.hp)return 'invalid'
@@ -237,7 +242,9 @@ export function command(game,owner,cmd) {
   if (['research','advance','train'].includes(type)) {
     const site = units[0]
     let troop
-    if(type==='train'&&(kind==='boat'||kind==='transport')){
+    if(type==='train'&&specialist(kind)){
+      if(game.faith!==1)return 'invalid'
+    }else if(type==='train'&&(kind==='boat'||kind==='transport')){
       if(kind==='transport'&&!game.transport)return 'invalid'
       if(!game.fishing||!hasWater(game.settings)||!kernel.fishing_boat(p.epoch,game.settings.profile==='AoC',0))return 'epoch'
     }else if(type==='train'&&kind!=='villager'&&p.upgrades){
@@ -248,9 +255,9 @@ export function command(game,owner,cmd) {
     const job = troop?'soldier':type==='train' ? kind : type==='research' ? kind??'research' : type
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||!enabled(game,tech)||(!p.tech&&job!=='research')))return 'invalid'
-    if (type==='train' && !['villager','soldier','boat','transport'].includes(job)) return 'invalid'
+    if (type==='train' && !specialist(job) && !['villager','soldier','boat','transport'].includes(job)) return 'invalid'
     const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
-    const requiredSite=tech?.site??(job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')
+    const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     const slot=kernel.queue_slot(site.queue.length,job==='advance'&&!!game.settings)
     if (slot<0) return 'queue'
@@ -273,6 +280,7 @@ export function command(game,owner,cmd) {
     return null
   }
   if (!units.every(mobile)) return 'unit'
+  if(type==='board'&&units.some(e=>specialist(e.type)))return 'unit'
   if(type==='board')return board(game,units,target)
   if(type==='guard'){
     for(const e of units){
@@ -328,6 +336,7 @@ export function command(game,owner,cmd) {
     } else {
       const structure=kind??'barracks'
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
+      if(structure==='temple'&&game.faith!==1)return 'invalid'
       if(structure==='hospital'&&game.medicine!==1)return 'invalid'
       if(structure==='dock'&&(!game.fishing||p.epoch<2))return 'epoch'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university','hospital'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
@@ -555,7 +564,7 @@ function approach(nav,unit,target,reach) {
     dest=waypoint
   }
   const len=distance(unit,dest)
-  let speed=unit.type==='soldier'?0.45:nav.medicine?kernel.medical_speed(medicalRank(nav.player,'citizenSpeed')):0.36
+  let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?kernel.medical_speed(medicalRank(nav.player,'citizenSpeed')):0.36
   if(unit.unit&&nav.player.improvements){
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)
     speed=value(type,levels(nav.settings.profile,nav.player,type),2,speed)
@@ -574,6 +583,7 @@ function approach(nav,unit,target,reach) {
 }
 
 function hit(game,attacker,target,zones=[]){
+  if(specialist(attacker.type))return 0
   if(!game.players[attacker.owner].upgrades)return attacker.type==='soldier'?15:5
   const profile=game.settings.profile
   const {byId}=catalogue(profile)
@@ -809,6 +819,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
     return
   }
   if(a.type==='repair'){
+    if(target.owner!==e.owner){e.order=null;return}
     joinCrew(game,nav,repairs,target,e)
   }else if(a.type==='populate')populate(e,target,game.players[e.owner])
   else if (a.type==='attack'||a.type==='gather'&&target.type==='deer') {
@@ -905,7 +916,7 @@ export function step(game) {
       continue
     }
     if (e.cooldown) e.cooldown--
-    if(e.order){
+    if(e.order&&e.order.type!=='convert'&&e.order.type!=='invoke'){
       if(!paths.has(e.owner))paths.set(e.owner,navigation(game,e.owner))
       const previous=e.order
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
@@ -923,7 +934,7 @@ export function step(game) {
     const job=e.queue?.[0]
     if(!job)continue
     const ship=job.kind==='boat'||job.kind==='transport'
-    const graduating=job.left<=1&&(ship||job.kind==='villager'||job.kind==='soldier')
+    const graduating=job.left<=1&&(ship||specialist(job.kind)||job.kind==='villager'||job.kind==='soldier')
     const exit=graduating?(ship?launch(game,e):freeExit(game,e)):null
     job.left=kernel.production_left(job.left,graduating&&!exit)
     if(job.left)continue
@@ -931,6 +942,7 @@ export function step(game) {
     const p=game.players[e.owner]
     if (techById.has(job.kind)) {
       p.tech?.push(job.kind)
+      if(techById.get(job.kind).site==='temple')updateClergy(game,e.owner,techById.get(job.kind))
       if(techById.get(job.kind).citizenCombat)strengthen(game,e.owner)
       if(techById.get(job.kind).buildingHp)reinforce(game,e.owner)
       if(job.kind==='research')p.researched=true
@@ -964,6 +976,7 @@ export function step(game) {
     const cost=costs[isTown(site.type)?'settlement':site.type]
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
+  if(game.faith)faithStep(game,byId,hostile)
   if(game.medicine&&kernel.medical_pulse(game.tick))heal(game)
   if(game.shipyard&&kernel.shipyard_pulse(game.tick))repairFleet(game)
   if(game.harvest&&game.entities.some(e=>e.owner===-1&&!e.hp)){

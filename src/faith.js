@@ -1,0 +1,148 @@
+import {kernel} from '../web/kernel.js'
+import {faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
+import {buildingHealth,scaledHealth} from '../web/building-stats.js'
+import {worldSize} from '../web/terrain-rules.js'
+import {population,populationCost} from '../web/population.js'
+import {protectedByUniversity} from '../web/research.js'
+import {catalogue} from '../web/army.js'
+import {levels} from '../web/attributes.js'
+import {equip} from './army.js'
+
+const convertible=new Set(['barracks','archery','house','university','temple','hospital'])
+export function updateClergy(game,owner,tech){
+  const type=tech.priestHp?'priest':tech.prophetHp?'prophet':null
+  if(!type&&!tech.conversionCooldown)return
+  for(const e of game.entities){
+    if(e.owner!==owner||!e.hp)continue
+    if(e.type===type){
+      const hp=faithHealth(game.players[owner],type)
+      e.hp=scaledHealth(e.hp,e.maxHp,hp)
+      e.maxHp=hp
+    }
+    if(tech.conversionCooldown&&e.type==='priest'){
+      e.cooldown=Math.max(e.order?.type==='convert'?e.order.left:0,
+        e.cooldown-kernel.faith_recovery(false,false)+kernel.faith_recovery(false,true))
+    }
+  }
+}
+
+function eligible(game,caster,target,hostile){
+  if(!target?.hp||target.planned||target.buildLeft||!hostile(game,caster.owner,target.owner))return false
+  const p=game.players[caster.owner]
+  const category=target.type==='soldier'?1:target.type==='priest'?2:convertible.has(target.type)?3:0
+  return near(caster,target,faithRange(p,'priest'))&&
+    kernel.faith_permit(category,p.tech.includes('conversionTarget1'),p.tech.includes('conversionTarget2'),
+      population(game,caster.owner).free,populationCost(target.unit))&&!protectedByUniversity(game,target)
+}
+
+export function validCentre(game,{x,z}){
+  const limit=worldSize(game.settings)/2
+  return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=limit&&Math.abs(z)<=limit
+}
+export function cast(game,units,cmd,target,hostile){
+  const [e]=units,p=game.players[e.owner]
+  const prophet=cmd.type==='invoke'
+  if(!game.faith||units.length!==1||!e.hp||e.type!==(prophet?'prophet':'priest'))return 'invalid'
+  if(e.cooldown)return 'recovering'
+  const left=kernel.faith_delay(prophet)
+  if(prophet){
+    const {x,z,kind}=cmd
+    if(!disasters.includes(kind)||!validCentre(game,cmd)||!near(e,cmd,faithRange(p,e.type)))return 'target'
+    const power=kernel.faith_spend(e.power,kind==='quake')
+    if(power<0)return 'power'
+    e.power=power
+    e.order={type:'invoke',kind,x,z,left}
+  }else{
+    if(!eligible(game,e,target,hostile))return 'conversion'
+    e.order={type:'convert',target:target.id,left}
+  }
+  e.cooldown=left+kernel.faith_recovery(prophet,p.tech.includes('conversionCooldown1'))
+  return null
+}
+
+function convert(game,owner,target){
+  const p=game.players[owner]
+  target.owner=owner
+  delete target.facing
+  delete target.shot
+  if(target.type==='soldier'){
+    target.order=null
+    const unit=catalogue(game.settings.profile).byId.get(target.unit)
+    if(unit)equip(target,unit,levels(game.settings.profile,p,unit))
+  }else{
+    let hp
+    if(target.type==='priest'){
+      target.order=null
+      hp=faithHealth(p,target.type)
+    }else{
+      // Do not transfer another player's paid orders or private rally point.
+      target.queue=[]
+      delete target.rally
+      hp=buildingHealth(target.type,p)
+      for(const unit of game.entities)if(unit.order?.type==='repair'&&unit.order.target===target.id)unit.order=null
+    }
+    target.hp=scaledHealth(target.hp,target.maxHp,hp)
+    target.maxHp=hp
+  }
+}
+
+// Resolve in stable entity order after movement. Every conversion rechecks
+// the target and current capacity, including earlier completions this tick.
+export function faithStep(game,byId,hostile){
+  for(const e of game.entities){
+    if(!specialist(e.type)||!e.hp)continue
+    if(e.type==='prophet'&&game.tick%10===0)e.power=kernel.faith_regenerate(e.power)
+    const a=e.order
+    if(a?.type!=='convert'&&a?.type!=='invoke')continue
+    const target=byId.get(a.target)
+    a.left=kernel.faith_progress(a.left,a.type==='invoke'||eligible(game,e,target,hostile))
+    if(a.left>0)continue
+    e.order=null
+    if(a.left<0)continue
+    if(a.type==='convert')convert(game,e.owner,target)
+    else{
+      const {x,z,kind}=a
+      game.disasters??=[]
+      game.disasters.push({x,z,kind,owner:e.owner,next:game.tick,left:patterns[kind].pulses})
+    }
+  }
+  if(!game.disasters)return
+  const wards=game.entities.filter(e=>e.type==='temple'&&e.hp&&!e.buildLeft&&!e.planned)
+  for(const field of game.disasters){
+    if(field.next!==game.tick)continue
+    const quake=field.kind==='quake'
+    for(const e of game.entities){
+      if(!e.hp||e.planned||!hostile(game,field.owner,e.owner))continue
+      const ward=wards.some(w=>w.owner===e.owner&&near(e,w,templeRadius(game.players[w.owner])))
+      e.hp=kernel.disaster_hit(e.hp,quake,e.x-field.x,e.z-field.z,ward)
+    }
+    field.next+=10
+    field.left--
+  }
+  game.disasters=game.disasters.filter(f=>f.left)
+  if(!game.disasters.length)delete game.disasters
+}
+
+export function validFaith(game){
+  const validTime=(n,max)=>Number.isInteger(n)&&n>=1&&n<=max
+  if(game.disasters!==undefined&&(!game.faith||!Array.isArray(game.disasters)||
+    !game.disasters.every(f=>f&&disasters.includes(f.kind)&&validCentre(game,f)&&
+      Number.isInteger(f.owner)&&game.players[f.owner]&&validTime(f.next-game.tick,10)&&
+      validTime(f.left,patterns[f.kind].pulses-1))))return false
+  for(const e of game.entities){
+    if(!e)return false
+    const a=e.order,player=game.players[e.owner]
+    if(e.type==='temple'&&(!game.faith||!player?.tech||!Array.isArray(e.queue)))return false
+    if(specialist(e.type)){
+      if(!game.faith||!player?.tech||!Number.isInteger(e.owner)||!(e.hp>0&&e.hp<=e.maxHp)||
+        e.maxHp!==faithHealth(player,e.type)||!validTime(e.cooldown+1,e.type==='prophet'?41:91))return false
+      if(e.type==='prophet'&&!validTime(e.power+1,101))return false
+      if(a&&!['move','convert','invoke'].includes(a.type))return false
+    }
+    if(a?.type==='invoke'&&(e.type!=='prophet'||!validCentre(game,a)||!disasters.includes(a.kind)||
+      !validTime(a.left,10)||a.left>e.cooldown||!near(e,a,faithRange(player,'prophet'))))return false
+    if(a?.type==='convert'&&(e.type!=='priest'||!validTime(a.left,30)||a.left>e.cooldown||
+      !Number.isInteger(a.target)||a.target===e.id))return false
+  }
+  return true
+}

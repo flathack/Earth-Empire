@@ -1,3 +1,4 @@
+import {specialist} from './faith.js'
 import {medicalRank} from './medicine.js'
 import {kernel} from './kernel.js'
 import {archery} from './archery.js'
@@ -19,10 +20,10 @@ export function population(game,owner){
   let active=0,reserved=0
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue
-    if(e.type==='boat'||e.type==='villager'||e.type==='soldier')active+=populationCost(e.unit)
+    if(specialist(e.type)||e.type==='boat'||e.type==='villager'||e.type==='soldier')active+=populationCost(e.unit)
     for(const passenger of e.passengers??[])active+=populationCost(passenger.unit)
     for(const job of e.queue??[]){
-      if(job.kind==='boat'||job.kind==='transport'||job.kind==='villager'||job.kind==='soldier')reserved+=populationCost(job.unit)
+      if(specialist(job.kind)||job.kind==='boat'||job.kind==='transport'||job.kind==='villager'||job.kind==='soldier')reserved+=populationCost(job.unit)
     }
   }
   return {active,reserved,capacity,free:capacity-active-reserved}

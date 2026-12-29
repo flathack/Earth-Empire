@@ -73,7 +73,7 @@ export function updateVision(game, previous = [], revealMap = false) {
     const known = (old?.known ?? []).filter(e => !visible(vision,e,width))
     for (const e of entities) {
       if (e.owner === player) {
-        if (e.order?.type === 'attack'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
+        if (e.order?.type === 'attack'||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
           if (!target || !visible(vision,target,width)) e.order = null
         }
@@ -84,7 +84,7 @@ export function updateVision(game, previous = [], revealMap = false) {
 }
 
 export function canTarget(game, fog, cmd) {
-  if (cmd.type !== 'attack' && cmd.type !== 'gather' && !(cmd.type==='rally'&&cmd.target!==undefined)) return true
+  if (cmd.type !== 'attack' && cmd.type!=='convert' && cmd.type !== 'gather' && !(cmd.type==='rally'&&cmd.target!==undefined)) return true
   const target = game.entities.find(e => e.id === cmd.target)
   return Boolean(target && visible(fog.vision,target,worldSize(game.settings)))
 }
@@ -138,6 +138,9 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
     ...(game.movement>=7?{movement:game.movement}:{}),
     ...(game.fishing?{fishing:game.fishing}:{}),
     ...(game.attributes&&game.settings?{attributes:game.attributes}:{}),
+    ...(game.faith?{faith:game.faith}:{}),
+    ...(game.disasters?{disasters:game.disasters.filter(f=>visible(vision,f,width))
+      .map(({x,z,kind})=>({x,z,kind}))}:{}),
     ...(game.medicine?{medicine:game.medicine}:{}),
     ...(game.ward?{ward:game.ward}:{}),
     ...(game.shipyard?{shipyard:game.shipyard}:{}),

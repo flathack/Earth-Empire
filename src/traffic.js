@@ -11,7 +11,7 @@ export function traffic(entities,version){
   const grid=new Map()
   grid.yielding=version>=3
   for(const e of entities){
-    if(!e.hp||!['villager','soldier'].includes(e.type))continue
+    if(!e.hp||!['villager','soldier','priest','prophet'].includes(e.type))continue
     const k=key(e.x,e.z)
     if(!grid.has(k))grid.set(k,[])
     grid.get(k).push(e)

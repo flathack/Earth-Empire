@@ -1,6 +1,6 @@
 # Kontrolliertes Gefecht mit Helden, Priestern und Propheten
 
-Das [Rust-Modell](../crates/earth-sim/src/abilities.rs) in Version 2 simuliert zwei Seiten mit zehn Schritten pro Sekunde. Es ist ein eigenständiger Versuch zu #76. Die Live-Partie bietet noch keine entsprechenden Ausbildungsschaltflächen, Modelle, Befehle oder Spielstandfelder. Das Browserbeispiel verwendet ein separat gebautes WASM-Modul.
+Das [Rust-Modell](../crates/earth-sim/src/abilities.rs) in Version 2 simuliert zwei Seiten mit zehn Schritten pro Sekunde. Es ist ein eigenständiger Versuch zu #76. Die [Live-Partie](tempel.md) ergänzt Priester, Propheten und Tempelforschung. Helden bleiben auf diesen Versuch beschränkt. Das Browserbeispiel verwendet ein separat gebautes WASM-Modul.
 
 Die [Einheitenübersicht](recherche/einheiten.md) nennt die beiden Heldenrollen ab Epoche 3, Priester und Propheten ab Epoche 1 sowie den Schutz der Universität ab Epoche 3. Die [Forschungsübersicht](recherche/forschung.md) belegt die Stufen der Universität in 4, 6, 8, 10 und 13. Die Radien von 8 bis 13 m sind im [Universitätsabgleich](epochen.md#bekehrungsschutz) belegt. Alle weiteren numerischen Wirkungen, Zeitpunkte, Einschränkungen und die konkrete Auswahl der Katastrophen sind vorläufige Szenariowerte. Messungen aus Originalpartien fehlen.
 

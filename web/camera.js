@@ -3,7 +3,7 @@ import {kernel} from './kernel.js'
 // Raise a low camera when the segment to the focus would enter a nearby
 // building or canopy. Only the player's own view supplies obstructions.
 const clearance={
-  town:[3.4,6],capital:[3.6,7],barracks:[2.9,5],archery:[2.3,3.8],university:[2.5,4.1],hospital:[2,2.82],
+  town:[3.4,6],capital:[3.6,7],barracks:[2.9,5],archery:[2.3,3.8],university:[2.5,4.1],hospital:[2,2.82],temple:[2,3.8],
   granary:[2,4],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
 }
 export function cameraPitch(center,distance,s,c,entities){

@@ -16,7 +16,7 @@ pub extern "C" fn sustains_side(object: u32, blueprint: bool) -> bool {
     !blueprint
         && !matches!(
             object,
-            42 | 52 | 37 | 60 | 62 | 108 | 36 | 0x10000..=0x10003
+            42 | 52 | 37 | 60 | 62 | 65534 | 108 | 36 | 0x10000..=0x10003
         )
 }
 

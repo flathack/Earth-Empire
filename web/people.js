@@ -74,7 +74,8 @@ function template({soldier,team,id,gear,unit,tool},level){
   const style=outfit(gear,unit,team)
   const ranged=soldier&&style.ranged
   root.userData={gear:soldier?gear:null,ranged}
-  const linen=[0xa58c67,0x887152,0xc0ad8e][id%3]
+  const prophet=unit==='prophet',clergy=prophet||unit==='priest'
+  const linen=clergy?(prophet?0x493c6b:0xeee1c4):[0xa58c67,0x887152,0xc0ad8e][id%3]
   const skin=[0xad7754,0xc58a63,0x935e40][id%3], leather=0x503321
   const hair=[0x30231c,0x472e1c,0x251d18][id%3]
   const bronze=0x8e613b
@@ -103,6 +104,11 @@ function template({soldier,team,id,gear,unit,tool},level){
     }
     shape(hair,[[1.535,.084,.063,0,-.05],[1.63,.105,.094,0,-.025],[1.682,.098,.124,0,-.008],[1.739,.066,.076],[1.76,0,0]],20,.052)
     if(id%3!==1)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.074,.066,0,.04],[1.55,.085,.064,0,.032]],12)
+  }
+  if(clergy){
+    shape(team,[[1.305,.236,.146],[1.365,.264,.141],[1.414,.222,.12],[1.465,.074,.082]],24,.043)
+    shape(linen,[[1.644,.116,.13],[1.715,.129,.135],[prophet?1.90:1.805,.048,.045],[prophet?1.94:1.815,0,0]],18,.074)
+    shape(0xc3964b,[[1.671,.126,.139],[1.699,.13,.141]],18)
   }
   if(soldier)uniform(shape,style,gear,unit,team)
   for(const s of [-1,1]){

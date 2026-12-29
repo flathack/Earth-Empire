@@ -1,3 +1,4 @@
+import {patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
@@ -115,7 +116,7 @@ export async function view(canvas,map,onRecovered,measure){
   health.frustumCulled=false;health.renderOrder=8
   scene.add(health)
   const bar=new T.Object3D(),tint=new T.Color()
-  const largeHall=type=>type==='dock'||type==='barracks'||type==='archery'||type==='university'||type==='hospital'
+  const largeHall=type=>type==='dock'||type==='barracks'||type==='archery'||type==='university'||type==='hospital'||type==='temple'
   function bars(){
     let i=0
     bar.quaternion.copy(camera.quaternion)
@@ -172,6 +173,31 @@ export async function view(canvas,map,onRecovered,measure){
     dockPose(node,4.5,progress)
     node.getObjectByName('ground-support').place(generated,node,point)
   }
+  // Shared geometry for spell range and visible disaster centres.
+  const circles=[],circleGeometry=new T.RingGeometry(.985,1,96).rotateX(-Math.PI/2)
+  function ranges(state,focus){
+    let count=0
+    function show(e,radius,color){
+      if(!circles[count]){
+        const mesh=new T.Mesh(circleGeometry,new T.MeshBasicMaterial({transparent:true,opacity:.66,depthWrite:false,side:T.DoubleSide}))
+        scene.add(mesh)
+        mask.apply(mesh)
+        circles.push(mesh)
+      }
+      const mesh=circles[count++]
+      mesh.visible=true
+      mesh.material.color.setHex(color)
+      mesh.position.set(e.x,height(e.x,e.z)+.065,e.z)
+      mesh.scale.setScalar(radius)
+    }
+    if(focus&&!focus.buildLeft&&state.players[focus.owner]){
+      const p=state.players[focus.owner]
+      if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)
+      if(specialist(focus.type))show(focus,faithRange(p,focus.type),0xf3da9c)
+    }
+    for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='storm'?0x9bd5ff:0xf6965a)
+    for(;count<circles.length;count++)circles[count].visible=false
+  }
   let tickAt=0,crowded=false,chartDirty=true
   function sync(state,ids,zones){
     if(game?.tick!==state.tick)tickAt=performance.now()
@@ -180,11 +206,12 @@ export async function view(canvas,map,onRecovered,measure){
     game=state;selected=ids
     chartDirty=true
     // Hysteresis prevents whole armies switching detail on a single loss.
-    const figures=state.entities.reduce((n,e)=>n+Number(e.type==='soldier'||e.type==='villager'),0)
+    const figures=state.entities.reduce((n,e)=>n+Number(specialist(e.type)||e.type==='soldier'||e.type==='villager'),0)
     crowded=figures>(crowded?400:500)
     const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
     const rally=focus?.rally
     // Draw the selected building's own range, excluding shared team vision.
+    ranges(state,focus)
     if(focus&&game.players[focus.owner]&&isBuilding(focus.type)&&focus.hp>0&&!focus.planned){
       const {x,z,type,owner}=focus,r=sightRadius(type,sightBonus(game.players[owner]))
       if(!sight||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
@@ -207,12 +234,13 @@ export async function view(canvas,map,onRecovered,measure){
     for(const e of state.entities){
       live.add(e.id)
       const old=nodes.get(e.id)
-      if(!old||old.userData.unit!==e.unit||old.userData.type!==e.type){
+      if(!old||old.userData.owner!==e.owner||old.userData.unit!==e.unit||old.userData.type!==e.type){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
           fishingModel(e.type,colors[e.owner],e.transport)??model(e,byId.get(e.unit)?.gear)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
+        node.userData.owner=e.owner
         node.userData.type=e.type
         node.userData.unit=e.unit
         if(old){removeNode(old);node.rotation.copy(old.rotation)}
@@ -264,7 +292,7 @@ export async function view(canvas,map,onRecovered,measure){
           child.scale.y=fraction
           child.position.y=[0,.36,2.7][phase]*(1-fraction)
         }
-      }else if(e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'){
+      }else if(e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
@@ -348,7 +376,7 @@ export async function view(canvas,map,onRecovered,measure){
     while(hit&&!hit.userData.id)hit=hit.parent
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
-      (e.buildLeft||e.type==='archery'||e.type==='university'||e.type==='hospital')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
+      (e.buildLeft||e.type==='archery'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
     // The individual fish surface between ripples. Use the complete
     // shoal footprint on the actual water plane for reliable targeting.
     let shoal
@@ -464,7 +492,7 @@ export async function view(canvas,map,onRecovered,measure){
           fishingPose(node,e,world*.001)
           continue
         }
-        if(!['soldier','villager','deer','boat'].includes(e.type))continue
+        if(!['soldier','villager','priest','prophet','deer','boat'].includes(e.type))continue
         const dx=e.x-node.position.x,dz=e.z-node.position.z,moving=Math.hypot(dx,dz)>.02
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         else if(e.facing!==undefined)node.rotation.y=e.facing
