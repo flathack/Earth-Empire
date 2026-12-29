@@ -17,7 +17,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
 const defenceRadius=kernel.defence_radius()
-const threat = { soldier:0, villager:1, barracks:2, archery:2, house:3, town:3, capital:3, settlement:4, granary:4, university:4, farm:5 }
+const threat = { soldier:0, priest:0, prophet:0, villager:1, barracks:2, archery:2, temple:2, boat:2, house:3, town:3, capital:3, hospital:3, dock:3, settlement:4, granary:4, university:4, farm:5 }
 
 // Manual p. 30 describes Medium as the default. AoC readme_aoc.txt
 // (Difficulty Settings) specifies relative aggression and frequency. Neither
@@ -105,8 +105,10 @@ function explore(view,origin,units) {
 }
 
 function focus(result,army,visible) {
-  const priority=Math.min(...visible.map(e=>threat[e.type]))
-  const target=nearest(army[0],visible.filter(e=>threat[e.type]===priority))
+  const rank=e=>threat[e.type]??5
+  const priority=Math.min(...visible.map(rank))
+  const target=nearest(army[0],visible.filter(e=>rank(e)===priority))
+  if (!target) return
   const ids=army.filter(e=>e.order?.type!=='attack' || e.order.target!==target.id).map(e=>e.id)
   if (ids.length) result.push({type:'attack',ids,target:target.id})
 }

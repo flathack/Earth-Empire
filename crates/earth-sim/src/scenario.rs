@@ -1,5 +1,6 @@
-//! Solo scenarios v1 and campaign objectives v2. The native gateway and the WASM editor/worker use
-//! the same closed vocabulary. A document never contains executable code.
+//! Solo scenarios v1, campaign objectives v2 and expansion triggers v3.
+//! The native gateway and the WASM editor/worker use the same closed vocabulary.
+//! A document never contains executable code.
 use crate::terrain::Terrain;
 use serde::Deserialize;
 
@@ -25,6 +26,10 @@ struct Player {
     name: String,
     food: u32,
     wood: u32,
+    #[serde(default)]
+    gold: u32,
+    #[serde(default)]
+    iron: u32,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,15 +76,19 @@ impl Scenario {
         self.areas.iter().find(|a| a.id == id)
     }
     pub fn check(&self) -> Result<(), u32> {
-        if !matches!(self.version, 1 | 2)
+        if !matches!(self.version, 1..=3)
             || !label(&self.title, 60)
             || !label(&self.objective, 180)
             || !matches!(self.profile.as_str(), "EE" | "AoC")
             || !(1..=if self.profile == "EE" { 14 } else { 15 }).contains(&self.age)
-            || self
-                .players
-                .iter()
-                .any(|p| !label(&p.name, 32) || p.food > 50000 || p.wood > 50000)
+            || self.players.iter().any(|p| {
+                !label(&p.name, 32)
+                    || p.food > 50000
+                    || p.wood > 50000
+                    || p.gold > 50000
+                    || p.iron > 50000
+                    || (self.version < 3 && (p.gold > 0 || p.iron > 0))
+            })
             || self.areas.len() > 16
             || self.objects.len() > 32
             || !(1..=24).contains(&self.rules.len())
@@ -148,30 +157,39 @@ impl Scenario {
         for (i, r) in self.rules.iter().enumerate() {
             let valid_condition = match r.when.as_str() {
                 "enter" | "clear" => self.area(&r.area).is_some(),
-                "goals" if self.version == 2 => {
+                "goals" if self.version >= 2 => {
                     r.area.is_empty()
                         && r.then != "goal"
                         && r.need as usize
                             <= self.rules[..i].iter().filter(|a| a.then == "goal").count()
                 }
-                "defeated" if self.version == 2 => {
+                "defeated" if self.version >= 2 => {
                     r.area.is_empty()
                         && r.need as usize <= self.objects.iter().filter(|o| o.side == 1).count()
                 }
                 "research" | "barracks" | "temples" | "soldiers" | "hospitals" | "granaries"
-                    if self.version == 2 =>
+                    if self.version >= 2 =>
                 {
                     r.area.is_empty()
+                }
+                "priests" | "prophets" | "universities" | "docks" | "boats"
+                    if self.version >= 3 =>
+                {
+                    r.area.is_empty()
+                }
+                "expansionTech" if self.version >= 3 && self.profile == "AoC" => {
+                    r.area.is_empty() && r.need <= 2
                 }
                 "time" | "wood" | "food" | "houses" | "citizens" => r.area.is_empty(),
                 _ => false,
             };
             let valid_action = match r.then.as_str() {
-                "goal" if self.version == 2 => {
+                "goal" if self.version >= 2 => {
                     r.target.is_empty() && r.count == 1 && label(&r.text, 100)
                 }
                 "message" => r.target.is_empty() && label(&r.text, 160),
                 "victory" | "defeat" | "wood" | "food" => r.target.is_empty(),
+                "gold" | "iron" if self.version >= 3 => r.target.is_empty(),
                 "camera" => self.area(&r.target).is_some(),
                 "reinforce" | "raid" => self.area(&r.target).is_some_and(|a| land(a.x, a.z)),
                 _ => false,
@@ -227,6 +245,12 @@ impl Scenario {
                 "temples" => frame.temples,
                 "granaries" => frame.granaries,
                 "defeated" => frame.defeated,
+                "priests" => frame.priests,
+                "prophets" => frame.prophets,
+                "universities" => frame.universities,
+                "docks" => frame.docks,
+                "boats" => frame.boats,
+                "expansionTech" => frame.expansion_tech,
                 "enter" | "clear" => {
                     let a = self.area(&r.area)?;
                     let clear = r.when == "clear";
@@ -271,6 +295,13 @@ pub struct Frame {
     temples: u32,
     granaries: u32,
     defeated: u32,
+    priests: u32,
+    prophets: u32,
+    universities: u32,
+    docks: u32,
+    boats: u32,
+    #[serde(rename = "expansionTech")]
+    expansion_tech: u32,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -322,8 +353,46 @@ mod tests {
         assert!(Scenario::parse(s.to_string().as_bytes()).is_ok());
         s["rules"][0]["area"] = json!("shore");
         assert_eq!(Scenario::parse(s.to_string().as_bytes()).err(), Some(300));
-        s["version"] = json!(3);
+        s["version"] = json!(4);
         assert_eq!(Scenario::parse(s.to_string().as_bytes()).err(), Some(1));
+    }
+    #[test]
+    fn expansion_triggers_require_version_three_and_aoc_profile() {
+        let mut s = story();
+        s["version"] = json!(3);
+        s["profile"] = json!("AoC");
+        s["age"] = json!(15);
+        s["players"][0]["gold"] = json!(600);
+        s["players"][0]["iron"] = json!(200);
+        let mut goal = s["rules"][0].clone();
+        goal["when"] = json!("expansionTech");
+        goal["area"] = json!("");
+        goal["need"] = json!(1);
+        goal["then"] = json!("goal");
+        goal["count"] = json!(1);
+        goal["text"] = json!("AoC Epoch XV temple stage");
+        let mut win = goal.clone();
+        win["when"] = json!("goals");
+        win["then"] = json!("victory");
+        win["text"] = json!("");
+        s["rules"] = json!([goal, win]);
+        let parsed = Scenario::parse(s.to_string().as_bytes()).unwrap();
+        let f = Frame {
+            tick: 10,
+            history: vec![[0, 0], [0, 0]],
+            expansion_tech: 1,
+            ..Frame::default()
+        };
+        assert_eq!(parsed.events(&f), Some(1));
+        // EE rejects expansionTech and Epoch 15.
+        let mut ee = s.clone();
+        ee["profile"] = json!("EE");
+        ee["age"] = json!(14);
+        assert_eq!(Scenario::parse(ee.to_string().as_bytes()).err(), Some(300));
+        // v2 rejects v3 gold/iron and v3 triggers.
+        let mut v2 = s.clone();
+        v2["version"] = json!(2);
+        assert_eq!(Scenario::parse(v2.to_string().as_bytes()).err(), Some(1));
     }
     #[test]
     fn totals_count_distinct_completed_goals_only_in_campaigns() {

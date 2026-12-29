@@ -89,8 +89,10 @@ function play(s){
   return game.tick
 }
 
+const baseStories=stories.filter(b=>b.profile==='EE')
+
 test('campaign order, v1 isolation, malformed goals and changed targets',()=>{
-  assert.deepEqual(stories.map(b=>storyPack(b.id).chapters.length),[8,8,8,7,6])
+  assert.deepEqual(baseStories.map(b=>storyPack(b.id).chapters.length),[8,8,8,7,6])
   const s=storyPack('schule').chapters.at(-1)
   assert.throws(()=>checkScenario({...s,version:1}))
   for(const when of ['defeated','goals']){
@@ -102,7 +104,7 @@ test('campaign order, v1 isolation, malformed goals and changed targets',()=>{
   data.game.mission.opponents=[]
   assert.throws(()=>checkSave(data),IncompatibleSave)
 })
-for(const b of stories)for(const [i,s] of storyPack(b.id).chapters.entries()){
+for(const b of baseStories)for(const [i,s] of storyPack(b.id).chapters.entries()){
   test(b.id+' '+(i+1)+' · '+s.title,()=>{
     const won=play(s)
     const game=createGame(2,{},s)

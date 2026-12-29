@@ -19,10 +19,14 @@ function add(game,spawn,kind,side,x,z){
 export function startScenario(game,script,spawn){
   game.scenario=script.version
   game.mission={script,history:script.rules.map(()=>[0,0])}
-  script.players.forEach(({food,wood},i)=>Object.assign(game.players[i],{food,wood}))
-  if(script.version===2)game.mission.opponents=[]
+  script.players.forEach(({food,wood,gold,iron},i)=>{
+    Object.assign(game.players[i],{food,wood,
+      ...(script.version>=3&&gold!==undefined?{gold}:{}),
+      ...(script.version>=3&&iron!==undefined?{iron}:{})})
+  })
+  if(script.version>=2)game.mission.opponents=[]
   for(const {kind,side,x,z} of script.objects){
-    if(script.version===2&&side===1)game.mission.opponents.push(game.nextId)
+    if(script.version>=2&&side===1)game.mission.opponents.push(game.nextId)
     add(game,spawn,kind,side,x,z)
   }
 }
@@ -36,7 +40,7 @@ export function validScenario({game,solo,replay}){
   try{
     checkScenario(script)
     if(script.version!==game.scenario)return false
-    if(game.scenario===2){
+    if(game.scenario>=2){
       const ids=start.mission.opponents
       const first=start.nextId-script.objects.length
       if(!same(ids,script.objects.flatMap((o,i)=>o.side===1?[first+i]:[]))||!same(ids,game.mission.opponents))return false
@@ -74,19 +78,29 @@ function reinforce(game,spawn,side,area){
   return false
 }
 const counter={soldier:'soldiers',barracks:'barracks',temple:'temples',hospital:'hospitals',granary:'granaries'}
+const expansionCounter={priest:'priests',prophet:'prophets',university:'universities',dock:'docks',boat:'boats'}
+const expansionTechs=new Set(['priestHp5','prophetHp4'])
 export function advanceScenario(game,spawn){
   const m=game.mission,{script,history}=m
   const {food,wood}=game.players[0]
   const frame={tick:game.tick,history,food,wood,units:[],citizens:0,houses:0}
-  if(game.scenario===2){
+  if(game.scenario>=2){
     Object.assign(frame,{soldiers:0,barracks:0,temples:0,hospitals:0,granaries:0,
       research:game.players[0].tech.length-technologies.filter(t=>t.epoch<script.age).length,
       defeated:m.opponents.filter(id=>!game.entities.some(e=>e.id===id&&e.owner===1||e.passengers?.some(p=>p.id===id&&p.owner===1))).length})
   }
+  if(game.scenario>=3){
+    Object.assign(frame,{priests:0,prophets:0,universities:0,docks:0,boats:0,
+      expansionTech:game.players[0].tech.filter(id=>expansionTechs.has(id)).length})
+  }
   for(const e of game.entities){
     if(e.owner<0||e.buildLeft||e.planned)continue
-    if(game.scenario===2&&e.owner===0){
+    if(game.scenario>=2&&e.owner===0){
       const key=counter[e.type]
+      if(key)frame[key]++
+    }
+    if(game.scenario>=3&&e.owner===0){
+      const key=expansionCounter[e.type]
       if(key)frame[key]++
     }
     if(e.owner===0&&e.type==='house')frame.houses++
@@ -102,7 +116,7 @@ export function advanceScenario(game,spawn){
     }
     history[id]=[history[id][0]+1,game.tick]
     if(r.then==='message'||r.then==='camera')m[r.then]={id,tick:game.tick}
-    if(r.then==='food'||r.then==='wood')game.players[0][r.then]+=r.value
+    if(['food','wood','gold','iron'].includes(r.then))game.players[0][r.then]+=r.value
     if(r.then==='victory'||r.then==='defeat'){
       game.winner=r.then==='victory'?0:1
       break
@@ -114,7 +128,7 @@ export function objective({script,message,camera,history}){
   const {title,objective,players,areas,rules}=script
   const point=camera&&areas.find(a=>a.id===rules[camera.id].target)
   return {title,objective,players:players.map(p=>p.name),
-    ...(script.version===2?{goals:rules.flatMap((r,i)=>r.then==='goal'?[{text:r.text,done:!!history[i][0]}]:[]),
+    ...(script.version>=2?{goals:rules.flatMap((r,i)=>r.then==='goal'?[{text:r.text,done:!!history[i][0]}]:[]),
       deadline:rules.find(r=>r.when==='time'&&r.then==='defeat')?.at}:{}),
     ...(message?{message:{tick:message.tick,text:rules[message.id].text}}:{}),
     ...(point?{camera:{tick:camera.tick,x:point.x,z:point.z,r:point.r}}:{})}

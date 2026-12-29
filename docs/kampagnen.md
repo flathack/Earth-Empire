@@ -1,6 +1,6 @@
 # Lernmissionen und vier historische Kampagnen
 
-Im Raumdialog „Lernmissionen und Kampagnen“ öffnen oder [direkt zur Auswahl](http://127.0.0.1:8080/campaigns.html) gehen. Die Flussschule beginnt mit einer Ausbildung im Stadtzentrum. Wer eine andere Reihe spielen will, kann sofort in deren erstes Kapitel einsteigen.
+Im Raumdialog „Lernmissionen und Kampagnen“ öffnen oder [direkt zur Auswahl](http://127.0.0.1:8080/campaigns.html) gehen. Die Flussschule beginnt mit einer Ausbildung im Stadtzentrum. Wer eine andere Reihe spielen will, kann sofort in deren erstes Kapitel einsteigen. Die vier zusätzlichen AoC-Reihen (acht Erweiterungs-Lernmissionen und 18 Szenarien) sind in [Erweiterungskampagnen](erweiterungskampagnen.md) dokumentiert.
 
 ![Auswahl der fünf Reihen mit Vorschau und Fortschritt](bilder/kampagnen.jpg)
 
