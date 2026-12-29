@@ -58,3 +58,19 @@ done
 ```
 
 Den getrennten Softwaretest mit `env -u VK_DRIVER_FILES node tests/device-loss.mjs software` ausführen. Für die wiederholte Messung mit einer anderen Chromium-Version den Pfad zur ausführbaren Datei über `CHROMIUM` setzen.
+
+## Wiederholte Starts auf RTX 5070 Ti
+
+Mit Linux-Treiber 620.85.02 und dem Spiel aus de69bd8 wurden nach einzelnen erfolgreichen Starts zwei Reihen zu jeweils sechs Versuchen durchgeführt. Die Reihen liefen nacheinander. Innerhalb jeder Reihe wechselten sich Chromium 151.0.7922.34 und 161.0.8219.4 ab. Beide verwendeten ANGLE mit Vulkan und denselben Docker-Endpunkt. Ein früher WebGL-Verlust macht den gesamten Test ungültig, auch wenn beide WebGPU-Bilder übereinstimmen.
+
+| Treiberabfrage per CDP vor der ersten Seite | WebGL-Verluste in Chromium 151 | WebGL-Verluste in Chromium 161 | Erfolgreiche Gesamtläufe |
+| --- | ---: | ---: | ---: |
+| Ohne | 3 von 3 | 3 von 3 | 0 von 6 |
+| Mit | 0 von 3 | 0 von 3 | 6 von 6 |
+
+Ohne Vorabfrage meldete das Karten-Canvas `world` den Verlust nach 669 bis 718 ms, jeweils vor der ersten Ausgabe des WebGPU-Adapters. Die unabhängige WebGPU-Prüfung ergab in beiden Reihen null abweichende Bytes nach dem Gerätewechsel. Die Beobachtung passt zum [früheren Startproblem](../nvidia-4090/README.md). Eine Ursache lässt sich daraus nicht ableiten. Die Vorabfrage verändert den Startablauf und bleibt eine optionale Diagnose. Der Standardtest meldet den Verlust weiterhin als Fehler.
+
+```sh
+CHROMIUM="$chrome" GPU_ICD="$icd" node tests/device-loss.mjs hardware
+CHROMIUM="$chrome" GPU_ICD="$icd" GPU_INVENTORY=1 node tests/device-loss.mjs hardware
+```

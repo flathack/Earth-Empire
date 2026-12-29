@@ -8,6 +8,15 @@ const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const browser=await launch(mode,{softwareVulkan:true})
 const timeout=setTimeout(()=>browser.close(),90000)
 try{
+  // Keep the cold-start path available. A driver query can affect Chromium's
+  // initialization order, so report explicitly when it was requested.
+  if(process.env.GPU_INVENTORY==='1'){
+    const cdp=await browser.newBrowserCDPSession()
+    try{
+      const {gpu}=await cdp.send('SystemInfo.getInfo')
+      console.log('GPU inventory before first page',gpu.auxAttributes.glImplementationParts)
+    }finally{await cdp.detach()}
+  }
   const page=await browser.newPage({viewport:{width:980,height:700}})
   const errors=[],orders=[],connections=[]
   page.on('console',m=>{if(m.text().startsWith('WebGPU device '))console.log(m.text())})
@@ -25,7 +34,10 @@ try{
   await page.route(origin+'/soldier.glb',r=>r.fulfill({path:'tools/bench/soldier.glb'}))
   await page.addInitScript(()=>{
     window.glLosses=0
-    addEventListener('webglcontextlost',()=>glLosses++,true)
+    addEventListener('webglcontextlost',event=>{
+      glLosses++
+      console.debug('WebGPU device test lost WebGL context on '+event.target.id+' at '+performance.now())
+    },true)
   })
   await page.goto(origin+'/?lite&fps=0.1&room=webgpu-'+Date.now())
   await page.locator('#status').getByText(/online/).waitFor()
