@@ -160,11 +160,28 @@ Eigene Boote wechseln beim Epochenwechsel und bei Refitstufen sofort das Modell;
 
 Die Aufnahme zeigt alle zwanzig Kombinationen aus fünf Refitstufen und vier Epochen bei 1080 × 780 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/boat-epochs.test.js](../tests/boat-epochs.test.js) prüft die vier Stile je Refitstufe, Teamfarben, Materialtrennung und Cache-Isolation; [tests/boat-epochs-live.mjs](../tests/boat-epochs-live.mjs) prüft den Epochenwechsel eigener Boote, die Auswahl und die Epochenprivatsphäre fremder Boote in beiden Profilen über die Szene. `tests/live-refits.mjs` prüft weiterhin Refitstufen, Replay-Rücksprung und Vorwärtssuche mit den Epochenmodellen. `node tests/boat-epochs.mjs` erzeugt die Aufnahme unter `build/boat-epochs/styles.jpg`.
 
+## Epochenvarianten der Weltwunder
+
+[web/wonder-models.js](../web/wonder-models.js) gestaltet alle sechs Weltwunder je Besitzer-Epoche in vier Stilen. Die Bauphasen, Teamfarben der Banner, geteilte Geometrie zwischen Teams und die freie Platzierung innerhalb des Radius von vier Metern bleiben erhalten; die Epochenstile bestehen aus einer gemeinsamen Materialpalette und zusätzlichen Bauteilen in den vorhandenen Batches:
+
+- **Babel:** Bronzezeit-Stufenturm, im Mittelalter vier steinerne Ecktürme und eine hohe zentrale Schieferspitze, im Industriezeitalter vier Ziegelschornsteine mit Eisenbändern und ein Mittelschornstein, in der Moderne eine Glaslaterne mit Solarfeldern, Antenne und Querbalken.
+- **Ischtar:** blaues Bronzezeit-Tor, im Mittelalter steinerne Spitzdächer und Außenpfeiler, im Industriezeitalter Ziegelschornsteine und Eisenstützen, in der Moderne verglaste Turmkronen, Solarflächen und Antennen.
+- **Zeus:** griechischer Tempel, im Mittelalter zentrale Schieferspitze und vier Eckpinnakel, im Industriezeitalter zwei Ziegelschornsteine und ein Eisenfirst, in der Moderne Solarfelder auf beiden Dachflächen, Glaslaterne und Antenne.
+- **Alexandria:** Bronzezeit-Bibliothek mit Kuppel, im Mittelalter zwei Torhausspitzen und eine Kuppelspitze, im Industriezeitalter zwei hohe Ziegelschornsteine, in der Moderne Solarreihen auf den Flügeln, Glaskrone und Antenne.
+- **Pharos:** Bronzezeit-Leuchtturm, im Mittelalter vier Ecktürme mit Schieferdächern und ein Kreuz auf der Laterne, im Industriezeitalter ein seitlicher Ziegelschornstein und zwei Eisenringe, in der Moderne Solarfelder auf der Plattform sowie Radar- und Antennenmast.
+- **Kolosseum:** Bronzezeit-Arena, im Mittelalter vier steinerne Ecktürme mit Schieferspitzen, im Industriezeitalter vier Ziegelschornsteine mit Eisenbändern, in der Moderne ein umlaufender Stahlring mit Solarsegeln und vier Lichtmasten.
+
+Eigene Weltwunder und die aktive Bauvorschau wechseln beim Epochenwechsel sofort, ohne Auswahl, Position oder Baufortschritt zu verlieren. Fremde oder erinnerte Weltwunder ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+
+![Vier Epochenstile für die sechs Weltwunder](bilder/modelle/weltwunder-epochen.jpg)
+
+Die Aufnahme zeigt alle 24 Kombinationen bei 1300 × 740 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/wonder-epochs.test.js](../tests/wonder-epochs.test.js) prüft die vier Stile, Bauphasen, Teamfarben, Radius, Dreieckszahlen und Cache-Trennung; [tests/wonder-epochs-live.mjs](../tests/wonder-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Weltwunder in beiden Profilen über die Szene. `node tests/wonder-epochs.mjs` erzeugt die Aufnahme unter `build/wonder-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 35 | 36 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 29 | 30 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 
