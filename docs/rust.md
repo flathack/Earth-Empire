@@ -13,6 +13,7 @@ npm ci
 npm test
 npx playwright install chromium
 docker compose up -d --build --wait
+EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
 node tests/kernel.mjs
 node tests/command-stream.mjs
 node tests/spear.mjs
@@ -40,3 +41,7 @@ node tests/fishing.mjs
 Die WASM-Funktionen für Arbeit und Zahlung liefern kurzlebige Ergebnisse. Die Anbindung liest die Werte unmittelbar aus. Der Server verwaltet weiterhin Objektlisten, Auftragsverweise, Bewegungen, Sammelziele und die Reihenfolge der Simulationsschritte in JavaScript. Diese Trennung lässt alte Spielstände verwendbar.
 
 `node --test tests/production-parity.test.js` vergleicht auf Fluss und Ebene beide Regelprofile mit 468a97c. Die Prüfsumme über je 400 Schritte erfasst Aufträge, Baufortschritt, Belegung, Trefferpunkte, Warteschlangen, Nahrung, Holz und Stein. Diese Messung prüft die Migration. Für einen Abgleich mit den Referenzspielen sind weitere kontrollierte Partien nötig.
+
+## Spielstände nach Containerwechsel
+
+`tests/save-restart.mjs` startet unter Linux isolierte Container mit einem temporären Verzeichnis und prüft über Chromium Sitzplatz, Auftrag und Abbuchung nach Neustarts. Für einen echten Versionswechsel zusätzlich `EARTH_V1_IMAGE` auf die lokale Image-ID des vorherigen Servers setzen. Ohne diese Variable erzeugt der Test das v1-Format aus einem aktuellen Spielstand. Fehlerfälle prüfen bytegenau, dass die Datei unverändert bleibt.

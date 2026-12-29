@@ -14,7 +14,7 @@ docker compose up -d --build --wait
 
 [Spiel öffnen](http://127.0.0.1:8080/) · [Ebene mit Startwert 42](http://127.0.0.1:8080/?room=Ebene42&mapType=plains&seed=42) · [Steuerung und Mehrspieler](docs/prototyp.md)
 
-Für eine gemeinsame Partie denselben Raum in zwei Browserprofilen öffnen. Zum Beenden `docker compose down` ausführen. Spielstände bleiben im Volume erhalten.
+Für eine gemeinsame Partie denselben Raum in zwei Browserprofilen öffnen. Zum Beenden `docker compose down` ausführen. [Spielstände](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Volume erhalten. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
 
 ## Entwicklung
 

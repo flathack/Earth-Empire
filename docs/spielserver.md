@@ -8,6 +8,12 @@ Jeder Raum speichert unter `/data/<Raum>.json` im Docker-Volume. Ein direkter No
 
 Der Raum enthält die Simulation, Sichtstände, die Hashwerte der Platzschlüssel und ein Protokoll angenommener Befehle. Spielstände vertraulich behandeln. Das Protokoll beginnt beim ersten Start mit Protokollunterstützung. Ältere Spielstände erhalten ihren bisherigen Zustand als Ausgangspunkt.
 
+**Migration auf Version 2.** Vor dem Update den alten Server regulär stoppen und das Datenverzeichnis privat sichern, etwa mit `docker compose cp earth:/data local/backup-v1` in ein neues Verzeichnis. Ein älterer Server benötigt für die Rückkehr diese Sicherung. Der neue Server liest v1 direkt und schreibt v2 beim nächsten regulären Speichern. Bewegungsregeln, freie Baukoordinaten und bestehende Replay-Prüfpunkte bleiben erhalten.
+
+Das Feld `format` enthält Profil, Regelsatz und Versionen für Bewegung, Bau, Ernte, Jagd, Fischfang und Kartengenerator. Null kennzeichnet ein früher fehlendes Feld. Befehle, Ladung, Forschung, KI und Timer verwenden jeweils Version 1. Die SHA-256-Prüfsumme umfasst den gesamten Datensatz ohne `format` in der Reihenfolge von `JSON.stringify`, inklusive Sicht, Platzschlüsseldaten und Befehlsprotokoll. Sie erkennt beschädigte Daten und belegt keine Herkunft. Unpassende Profile, unbekannte Versionen oder fehlerhafte Prüfsummen verhindern das Laden. Die Datei bleibt erhalten. Der Server wählt keine ältere Sicherung automatisch aus.
+
+Rust prüft die unterstützten Versionen sowie die zeitliche Reihenfolge und bestimmt Intervall und Speicherplatz der Autosaves. JSON und Dateizugriffe übernimmt derzeit der Node-Server. Das Format gilt für Earth Empire. Es importiert keine Spielstände der Gold Edition.
+
 Mit Node 24 auf dem Host lässt sich ein Raum prüfen. Im Beispiel heißt er Flusswacht.
 
 ```sh
@@ -76,7 +82,9 @@ Mehrere lokale Kopien lassen sich gemeinsam mit `node tools/verify-save.mjs loca
 
 Der Server verwendet beim Start die Hauptdatei. Bei einem Konflikt zwischen gespeichertem Regelprofil und der Ausgangslage des Befehlsprotokolls bricht der Beitritt mit einer Fehlermeldung ab. Die gespeicherten Regeln haben weiterhin Vorrang vor den Lobby-Einstellungen eines beitretenden Spielers. Es gibt keinen automatischen Rücksprung auf einen älteren Stand.
 
-`node --test tests/saves.test.js tests/server.test.js` prüft die Rotation, den Serverzeitpunkt, inkompatible Profile und die Wiederaufnahme einer laufenden Schlacht für beide Profile. Die Vergleichsläufe prüfen 500 aufeinanderfolgende Simulationszustände sowie das Sichtsystem am Ende. Die KI entscheidet anhand der aktuellen Sicht und verwendet in Flusswacht keinen Zufallsgenerator. Ein Zufallszustand für künftige Zufallskarten und Versionsmigrationen sind noch offen.
+`node --test tests/saves.test.js tests/save-format.test.js tests/save-battle.test.js tests/server.test.js` prüft unter anderem Rotation, Profilwechsel, den Zufallszustand der Ebene und die alten Bewegungsfassungen. Der Kampftest speichert in beiden Profilen bei Schritt 237 mit laufender Forschung, verwundeten Speerkämpfern und beladenem Boot. Bis Schritt 737 vergleicht er Spielzustand und Sicht nach jedem Schritt mit der durchlaufenden Partie.
+
+Im lokalen Migrationstest ließen sich alle 459 Dateien einschließlich Sicherungen in v2 überführen. Alle 452 Wiederholungen mit Spielverlauf erreichten den erwarteten Endzustand. Sechs Dateien enthielten kein Protokoll und eine stand bei Schritt 0. Bei alten Kornspeichern darf die Simulation beim Bau kein neues Besetzungsfeld ergänzen, damit sich der Prüfwert nicht ändert.
 
 ## Zwei Browser bis zur Eroberung
 
