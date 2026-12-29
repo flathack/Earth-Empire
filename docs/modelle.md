@@ -17,16 +17,30 @@ node --test tests/model-inventory.test.js
 
 Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Boote inklusive Refits (`vessel`) und Personen (`person`). Die Transportfähre nutzt dasselbe Bootsobjekt mit einer eigenen Transportvariante. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs); die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 
+## Bootsrefits
+
+Die vier Refitstufen des Fischerboots erhalten eigene Silhouetten. Stufe 1 ergänzt Bronzebänder, Steven und Wimpel, Stufe 2 ein Achterdeck samt höherem Mast und Toppsegel, Stufe 3 ein Motorboot mit Ruderhaus, Schornstein und Kisten und Stufe 4 einen modernen Kutter mit Radarbogen, Rettungsring und zwei Außenbordern. Die Teamfarbe bleibt an Segeln, Aufbauten und Wimpeln sichtbar. `web/view.js` übergibt `e.level` an `fishingModel`; das Transportboot bleibt unverändert auf Stufe 0.
+
+![Fünf Bootsstufen im Modellvergleich](bilder/modelle/boote.jpg)
+
+Die Aufnahme zeigt die Stufen 0 bis 4 in einem eigenen Studiolicht bei 1500 × 650 Pixeln, erzeugt mit Chromium 161.0.8219.4 und SwiftShader. Sie belegt die unterscheidbaren Aufbauten und Teamfarben, keine Bildrate. [tests/vessel-models.test.js](../tests/vessel-models.test.js) prüft unterschiedliche Geometrie, endliche Grenzen, Schatteneinstellungen und Teamfarben aller Stufen sowie die unveränderte Transportvariante. `node tests/refits.mjs` erzeugt die Aufnahme gegen den laufenden Spielserver reproduzierbar unter `build/refits/boats.jpg`.
+
+## Ruinen
+
+Zerstörte fertige Gebäude hinterlassen eine typabhängige Ruine. [web/ruins.js](../web/ruins.js) erzeugt für alle 21 Gebäudetypen eigene Trümmerfelder aus Mauerresten, Steinblöcken und verkohlten Balken; Wunder erhalten größere Sockelreste und gebrochene Säulen, Felder eine niedrige Erdschicht mit Zaunresten, der Hafen gebrochene Pfähle, Bretter und ein loses Seil. Die Modelle werden je Typ einmal erzeugt und im Client auf höchstens 48 gleichzeitige Ruinen begrenzt. Bei einem neuen Spielstand, einem Replay-Sprung oder dem Neuladen werden sie mit der Szene geleert. Geplante Fundamente und noch im Bau befindliche Gebäude hinterlassen keine Ruine.
+
+![Ruinen von Wunder, Wohnhaus, Feld, Turm, Mauer und Hafen](bilder/modelle/ruinen.jpg)
+
+Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 640 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, wiederum ohne Aussage zur Bildrate. [web/ruins.js](../web/ruins.js) wird durch [tests/ruins.test.js](../tests/ruins.test.js) für alle Katalogtypen, endliche Grenzen, Schatteneinstellungen, Geländehöhe, Begrenzung und Zurücksetzen geprüft. `node tests/ruins.mjs` erzeugt die Aufnahme unter `build/ruins/sites.jpg`. Das Verhalten in einer laufenden Partie mit Zerstörung und die visuelle Abnahme am fertigen Spielbild stehen weiterhin aus.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
 | `epoch-variants` | 55 | 56 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
-| `ruin-model` | 21 | 21 | Zerstörte Gebäude verschwinden ohne Trümmer- oder Ruinenmodell. |
 | `death-animation` | 44 | 45 | Einheiten werden ohne Sterbeanimation oder Leichnam entfernt. |
 | `mount-model` | 3 | 3 | Streitwagen-, Kavallerie- und Elefantenbogenschützen verwenden das Fußmodell und sind nicht in der Produktion. |
 | `wreck-model` | 5 | 5 | Fischerboot, Transportvariante und Refit-Objekte hinterlassen kein Wrack. |
-| `upgrade-variants` | 5 | 5 | Die Bootsrefits verwenden dieselbe Hülle wie das Ausgangsboot. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 

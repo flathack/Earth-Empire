@@ -20,6 +20,7 @@ import {isWonder} from './wonders.js'
 import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
+import {hasRuin,ruins} from './ruins.js'
 import {isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
@@ -72,6 +73,7 @@ export async function view(canvas,map,onRecovered,measure){
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
+  const siteRuins=ruins(scene,height)
   function loadTerrain(settings){
     // An invite can omit map settings. Only the server knows which map
     // this room actually uses. Include only landscape objects in reflections.
@@ -173,6 +175,7 @@ export async function view(canvas,map,onRecovered,measure){
       removeNode(node)
     }
     nodes.clear()
+    siteRuins.reset()
     flash=0
   }
   function displayHeight(e,x,z){
@@ -265,7 +268,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(!old||old.userData.owner!==e.owner||old.userData.unit!==e.unit||old.userData.type!==e.type){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner],e.transport)??model(e,byId.get(e.unit)?.gear)
+          fishingModel(e.type,colors[e.owner],e.transport,e.level)??model(e,byId.get(e.unit)?.gear)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.owner=e.owner
@@ -293,6 +296,9 @@ export async function view(canvas,map,onRecovered,measure){
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
       const node=nodes.get(e.id)
+      node.userData.planned=!!e.planned
+      node.userData.buildLeft=e.buildLeft
+      node.userData.hp=e.hp
       // Keep trotting for the entire server step, including interpolated frames.
       if(e.type==='deer'&&node.userData.step!==state.tick){
         const prev=node.userData
@@ -343,7 +349,12 @@ export async function view(canvas,map,onRecovered,measure){
         node.children[1].visible=!e.buildLeft
       }
     }
-    for(const [id,n] of nodes)if(!live.has(id)){removeNode(n);nodes.delete(id)}
+    for(const [id,n] of nodes)if(!live.has(id)){
+      const {type,planned,buildLeft,hp}=n.userData
+      if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
+        siteRuins.add({id,type,x:n.position.x,z:n.position.z})
+      removeNode(n);nodes.delete(id)
+    }
   }
   const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
   const ghostMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.48,depthWrite:false})

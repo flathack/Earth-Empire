@@ -137,33 +137,138 @@ function pier(team){
 }
 
 let keel
-function vessel(team,transport){
+function pennant(w,team,x,y,z,length,height){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute([
+    x,y,z, x-length,y+height*.34,z, x-length*.93,y-height*.25,z
+  ],3))
+  g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1],2))
+  g.computeVertexNormals()
+  w.add(g,team,stripe)
+}
+
+function vessel(team,transport,level=0){
   keel??=hull()
   const w=workshop()
-  // A short, raked mast supports a square linen sail with painted selvages.
-  w.spar([.23,.04,0],[.11,2.46,0],.044,bark)
-  w.spar([.48,2.21,-.85],[-.13,2.21,.85],.031,ash)
-  for(const side of [-1,1]){
-    w.line([.123,2.39,0],[side*.87,1.35,0],[side*1.93,.48,0],.013)
-    w.line([.17-.274*side,.765,.78*side],[-.35,.49,.59*side],[-.69,.351,.55*side],.012)
-  }
-  for(let i=0;i<9;i++){
-    const cloth=new T.PlaneGeometry(1,1,3,12)
-    const p=cloth.attributes.position
-    for(let k=0;k<p.count;k++){
-      const u=(i+p.getX(k)+.5)/9*2-1,t=p.getY(k)+.5
-      const z=u*(.77+.046*sin(PI*t))
-      p.setXYZ(k,.17-.36*z+sin(PI*t)*(.32-.09*u*u),.76+1.436*t+.094*u*u*(1-t),z)
+  const tier=transport?0:Math.max(0,Math.min(4,level))
+  if(tier<3){
+    // A short, raked mast supports a square linen sail with painted selvages.
+    w.spar([.23,.04,0],[.11,2.46,0],.044,bark)
+    w.spar([.48,2.21,-.85],[-.13,2.21,.85],.031,ash)
+    for(const side of [-1,1]){
+      w.line([.123,2.39,0],[side*.87,1.35,0],[side*1.93,.48,0],.013)
+      w.line([.17-.274*side,.765,.78*side],[-.35,.49,.59*side],[-.69,.351,.55*side],.012)
     }
-    cloth.computeVertexNormals()
-    w.add(cloth,i===0||i===8||transport&&i===4?team:i%2?linen:0xdbccaa,stripe)
+    for(let i=0;i<9;i++){
+      const cloth=new T.PlaneGeometry(1,1,3,12)
+      const p=cloth.attributes.position
+      for(let k=0;k<p.count;k++){
+        const u=(i+p.getX(k)+.5)/9*2-1,t=p.getY(k)+.5
+        const z=u*(.77+.046*sin(PI*t))
+        p.setXYZ(k,.17-.36*z+sin(PI*t)*(.32-.09*u*u),.76+1.436*t+.094*u*u*(1-t),z)
+      }
+      cloth.computeVertexNormals()
+      w.add(cloth,i===0||i===8||transport&&i===4?team:i%2?linen:0xdbccaa,stripe)
+    }
+    if(transport){
+      for(const x of [-1.12,-.59,.66,1.13])
+        w.add(new T.BoxGeometry(.27,.055,.82).translate(x,.19,0),ash)
+    }else{
+      w.creel(-.8,.064,.18,.192)
+      w.creel(-.92,.064,-.18,.154)
+    }
   }
-  if(transport){
-    for(const x of [-1.12,-.59,.66,1.13])
-      w.add(new T.BoxGeometry(.27,.055,.82).translate(x,.19,0),ash)
-  }else{
-    w.creel(-.8,.064,.18,.192)
-    w.creel(-.92,.064,-.18,.154)
+  if(tier>=1&&tier<3){
+    // Bronze bands, stem posts and a small pennant mark the first refit.
+    for(const [x,y] of [[.199,.8],[.181,1.36],[.16,1.95]])
+      w.add(new T.TorusGeometry(.053,.013,6,14).rotateX(PI/2).translate(x,y,0),0x9c6d3c)
+    w.spar([1.73,.37,0],[2.08,.66,0],.035,0x9c6d3c)
+    w.spar([2.08,.66,0],[2.13,.78,0],.027,0x87623c)
+    w.spar([-1.74,.36,0],[-1.95,.62,0],.032,bark)
+    pennant(w,team,.11,2.42,0,.36,.22)
+    for(const side of [-1,1]){
+      w.spar([-1.15,.405,side*.49],[1.06,.405,side*.49],.023,0x87623c)
+      for(const x of [-1.15,-.25,.55,1.06])
+        w.spar([x,.33,side*(.52+.02*sin(x))],[x,.43,side*(.52+.02*sin(x))],.02,0x87623c)
+    }
+  }
+  if(tier===2){
+    // An Imperial-age aft castle, taller mast and topsail change the silhouette.
+    w.add(new T.BoxGeometry(1.08,.065,.72).translate(-1.18,.46,0),oak)
+    for(const x of [-1.67,-.76])
+      for(const side of [-1,1]){
+        w.spar([x,.47,side*.31],[x,.8,side*.31],.026,bark)
+      }
+    for(const side of [-1,1]){
+      w.spar([-1.67,.79,side*.31],[-.76,.79,side*.31],.028,ash)
+      w.spar([-.76,.48,side*.31],[-.76,.8,side*.31],.026,bark)
+      w.spar([-1.67,.8,side*.31],[-1.67,.48,side*.31],.026,bark)
+    }
+    w.add(new T.BoxGeometry(.028,.17,.5).translate(-1.68,.68,0),team,stripe)
+    w.spar([.11,2.46,0],[.05,3.05,0],.032,bark)
+    w.spar([.345,2.89,-.56],[-.045,2.89,.56],.026,ash)
+    for(let i=0;i<5;i++){
+      const cloth=new T.PlaneGeometry(1,1,2,8)
+      const p=cloth.attributes.position
+      for(let k=0;k<p.count;k++){
+        const u=(i+p.getX(k)+.5)/5*2-1,t=p.getY(k)+.5
+        const z=u*(.54+.026*sin(PI*t))
+        p.setXYZ(k,.04-.28*z+sin(PI*t)*(.19-.05*u*u),2.27+.61*t+.05*u*u*(1-t),z)
+      }
+      cloth.computeVertexNormals()
+      w.add(cloth,i===0||i===4?team:i%2?0xdfd0ad:0xd1c19c,stripe)
+    }
+    for(const side of [-1,1])
+      w.line([.06,3.02,0],[side*1.25,1.82,0],[side*1.84,.5,0],.011)
+    w.add(new T.CylinderGeometry(.035,.045,.16,8).translate(-1.75,.88,0),0x4a3829)
+    w.add(new T.SphereGeometry(.045,8,6).translate(-1.75,.97,0),0xffd27a,stripe)
+  }
+  if(tier===3){
+    // A compact WWII motor boat: wheelhouse, funnel, crates and no sail.
+    w.add(new T.BoxGeometry(1.42,.06,.78).translate(-.42,.385,0),0x7b6a52)
+    w.add(new T.BoxGeometry(.72,.48,.58).translate(-.55,.64,0),0x5f6d66)
+    w.add(new T.BoxGeometry(.82,.055,.66).translate(-.55,.905,0),0x495452)
+    w.add(new T.BoxGeometry(.025,.16,.42).translate(-.182,.69,0),0x26393b,stripe)
+    for(const side of [-1,1]){
+      w.add(new T.BoxGeometry(.26,.14,.025).translate(-.55,.69,side*.297),0x26393b,stripe)
+      w.add(new T.BoxGeometry(.66,.07,.022).translate(-.55,.825,side*.306),team,stripe)
+    }
+    w.add(new T.CylinderGeometry(.082,.105,.61,10).translate(-1.04,1.12,0),0x3d4547)
+    w.add(new T.CylinderGeometry(.092,.092,.07,10).translate(-1.04,1.38,0),0x22292b)
+    w.add(new T.CylinderGeometry(.102,.102,.055,10).translate(-1.04,1.3,0),team,stripe)
+    w.spar([.35,.37,0],[.32,1.35,0],.027,bark)
+    pennant(w,team,.32,1.32,0,.28,.17)
+    for(const [x,y,z,s] of [[.62,.49,0,.34],[.96,.47,.08,.27],[-.48,.47,-.32,.25]]){
+      w.add(new T.BoxGeometry(s,s*.52,s*.82).translate(x,y,z),x>.8?0x65787b:0x8a6845)
+    }
+    w.add(new T.TorusGeometry(.085,.018,6,14).rotateX(PI/2).translate(-.18,.41,0),rope)
+  }
+  if(tier===4){
+    // Digital-age trawler with a light wheelhouse, radar arch and twin outboards.
+    w.add(new T.BoxGeometry(1.5,.06,.82).translate(-.28,.385,0),0x899691)
+    w.add(new T.BoxGeometry(.94,.52,.61).translate(-.38,.66,0),0xbfc8c4)
+    w.add(new T.BoxGeometry(1.04,.055,.68).translate(-.38,.96,0),0x8d9995)
+    w.add(new T.BoxGeometry(.03,.18,.46).translate(.102,.72,0),0x24383b,stripe)
+    for(const side of [-1,1]){
+      w.add(new T.BoxGeometry(.34,.15,.025).translate(-.38,.72,side*.313),0x24383b,stripe)
+      w.add(new T.BoxGeometry(.86,.075,.024).translate(-.38,.86,side*.323),team,stripe)
+    }
+    w.spar([-.46,.96,0],[-.42,1.68,0],.022,0x59676a)
+    w.add(new T.BoxGeometry(.06,.045,.5).translate(-.43,1.52,0),0xd9dfdb)
+    w.spar([-.16,1.08,0],[-.1,1.86,0],.009,0x2e3739)
+    pennant(w,team,-.42,1.64,0,.3,.18)
+    w.add(new T.TorusGeometry(.09,.024,6,14).translate(-.38,.67,-.325),0xf07a3c)
+    for(const side of [-1,1]){
+      w.add(new T.BoxGeometry(.3,.33,.21).translate(-1.82,.42,side*.25),0x30393c)
+      w.add(new T.BoxGeometry(.14,.1,.19).translate(-1.63,.42,side*.25),0x667579)
+    }
+    for(const side of [-1,1]){
+      w.spar([.42,.38,side*.42],[.48,.69,side*.36],.017,0x7c8987)
+      w.spar([.48,.69,side*.36],[1.45,.52,side*.24],.015,0x9aa5a1)
+      w.spar([.28,.37,side*.47],[.34,.68,side*.4],.016,0x7c8987)
+      w.spar([.34,.68,side*.4],[.95,.64,side*.35],.013,0x9aa5a1)
+    }
+    w.add(new T.BoxGeometry(.38,.18,.42).translate(.58,.48,0),0x5d7d88)
   }
   const rig=w.finishBatch()
   rig.add(keel.clone())
@@ -173,7 +278,6 @@ function vessel(team,transport){
   root.add(rig)
   return root
 }
-
 const glints=new T.MeshStandardMaterial({color:0xb1cfc7,metalness:.3,roughness:.33,transparent:true,opacity:.67})
 function shoal(){
   const root=new T.Group(),body=new T.Group()
@@ -192,10 +296,11 @@ function shoal(){
   return root
 }
 
-export function fishingModel(type,team,transport=false){
+export function fishingModel(type,team,transport=false,level=0){
   if(!['dock','boat','fish'].includes(type))return null
-  const key=type+':'+team+':'+transport
-  if(!templates.has(key))templates.set(key,type==='dock'?pier(team):type==='boat'?vessel(team,transport):shoal())
+  const tier=transport?0:Math.max(0,Math.min(4,Number.isInteger(level)?level:0))
+  const key=type+':'+team+':'+transport+':'+tier
+  if(!templates.has(key))templates.set(key,type==='dock'?pier(team):type==='boat'?vessel(team,transport,tier):shoal())
   return templates.get(key).clone()
 }
 

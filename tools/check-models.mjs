@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url'
 import {catalogue} from './catalogue.mjs'
 import {hasDamageSmoke} from '../web/damage-fx.js'
 import {wonderTypes} from '../web/wonders.js'
+import {hasRuin} from '../web/ruins.js'
 
 export const INVENTORY_VERSION=1
 
@@ -70,11 +71,11 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   vessel:{
-    builder:"fishingModel('boat')",module:'web/fishing.js',epochAware:false,
+    builder:"fishingModel('boat')",module:'web/fishing.js',epochAware:false,refitAware:true,
     materials:['MeshStandardMaterial wood/reed/cloth vertex colours with team stripe','castShadow/receiveShadow'],
     animations:['bob'],
     states:['complete','damaged','destroyed'],
-    variants:['fishing','transport'],
+    variants:['fishing','transport','refit-levels-0-4'],
   },
   person:{
     builder:'person',module:'web/people.js',epochAware:false,
@@ -122,9 +123,10 @@ function entries(profile){
     if(entry.epochs.length>1&&!meta.epochAware)missing.push('epoch-variants')
     if(entry.kind==='building'){
       if(!hasDamageSmoke(entry.id))missing.push('damage-smoke')
-      missing.push('ruin-model')
+      if(!hasRuin(entry.id))missing.push('ruin-model')
     }else if(entry.family==='vessel'){
-      missing.push('wreck-model','upgrade-variants')
+      missing.push('wreck-model')
+      if(!meta.refitAware)missing.push('upgrade-variants')
     }else{
       missing.push('death-animation')
       if(mounted.has(entry.id))missing.push('mount-model')
