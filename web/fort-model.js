@@ -2,8 +2,22 @@ import * as T from 'three'
 import {kernel} from './kernel.js'
 import {finish} from './house.js'
 
-const stonework=new Map(),livery=new Map()
+const stonework=new Map(),livery=new Map(),accents=new Map()
 let limestone
+const iron=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.48})
+const epochs=[
+  {name:'bronze',material:'stone',palette:[0xbba888,0xb19d83,0xc0ad95,0xb3a38b,0xc6b59b,0xa69174],dark:0x594e40,cap:0xc6b392},
+  {name:'imperial',material:'stone',palette:[0xa8a695,0x9f9c8c,0xb2ae9c,0xa39f8d,0xb8b4a1,0x96917f],dark:0x4c4941,cap:0xb9b19f},
+  {name:'industrial',material:'clay',palette:[0xa97252,0x9e6448,0xb47c5b,0xa46a4d,0xc08a67,0x945e44],dark:0x49342b,cap:0x8d5b43},
+  {name:'modern',material:'clay',palette:[0x9ca6a6,0x8d9899,0xaab2b2,0x949f9f,0xb5bcba,0x828e90],dark:0x313b3e,cap:0x65747a},
+]
+export function fortEpoch(epoch){
+  const value=Number.isFinite(epoch)?Math.floor(epoch):3
+  return value<=5?0:value<=8?1:value<=11?2:3
+}
+function material(style){
+  return style.material==='clay'?finish('clay'):surface()
+}
 function surface(){
   if(limestone)return limestone
   const side=256,size=side*side*4,ptr=kernel.limestone_tile()
@@ -69,10 +83,9 @@ function batch(){
   return {block,face,mesh}
 }
 
-function masonry(kind){
+function masonry(kind,style){
   const {face,block,mesh}=batch()
-  const palette=[0xbba888,0xb19d83,0xc0ad95,0xb3a38b,0xc6b59b,0xa69174]
-  const dark=0x594e40,cap=0xc6b392
+  const {palette,dark,cap}=style
   let seed=381
   const variation=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const stone=()=>palette[Math.floor(variation()*palette.length)]
@@ -153,7 +166,7 @@ function masonry(kind){
       merlon(s*.81,2.97,0,.38,.38)
     }
   }
-  return mesh(surface())
+  return mesh(material(style))
 }
 
 function banner(kind,team){
@@ -184,10 +197,61 @@ function banner(kind,team){
   return mesh(finish('wood'))
 }
 
-export function fortModel(kind,team){
-  if(!stonework.has(kind))stonework.set(kind,masonry(kind))
+function epochAccents(kind,style){
+  const index=epochs.indexOf(style)
+  if(index===0)return null
+  const key=kind+':'+index
+  if(accents.has(key))return accents.get(key)
+  const {block,mesh}=batch()
+  if(index===1){
+    const wood=0x5b412d
+    if(kind==='wall'){
+      for(const s of [-1,1])block(s*.55,1.25,-.44,.24,.14,.2,wood,.012)
+    }else if(kind==='gate'){
+      block(0,2.2,0,2.74,.11,1.0,wood,.015)
+      for(const s of [-1,1])block(s*1.03,2.03,0,.88,.09,1.05,wood,.012)
+    }else{
+      block(0,2.82,0,2.15,.12,2.15,wood,.015)
+    }
+    const meshNode=mesh(finish('wood'))
+    accents.set(key,meshNode)
+    return meshNode
+  }
+  const metal=index===3?0x56676d:0x454b4c
+  if(kind==='wall'){
+    if(index===2){for(const y of [.45,.95])block(0,y,0,1.84,.1,1.075,metal,.012)}
+    else for(const s of [-1,1])block(s*.88,1.34,0,.11,.26,1.06,metal,.015)
+  }else if(kind==='gate'){
+    if(index===2){
+      for(const s of [-1,1])for(const y of [.55,1.15,2.0])block(s*1.03,y,0,.78,.1,1.02,metal,.012)
+      block(0,2.39,0,2.93,.09,1.12,metal,.012)
+    }else for(const s of [-1,1])block(s*1.36,2.3,0,.22,.58,.86,metal,.018)
+  }else if(index===2){
+    for(const y of [.45,1.15,1.9,2.58])block(0,y,0,1.96,.1,1.96,metal,.012)
+  }else{
+    block(0,3.3,0,.24,2.0,.24,metal)
+    block(0,5.28,0,.72,.07,.72,metal,.02)
+    block(0,5.36,0,.42,.09,.42,0xd06a45,.02)
+  }
+  const meshNode=mesh(iron)
+  accents.set(key,meshNode)
+  return meshNode
+}
+
+export function fortModel(kind,team,epoch=3){
+  const style=epochs[fortEpoch(epoch)]
+  const cacheKey=kind+':'+style.name
+  if(!stonework.has(cacheKey))stonework.set(cacheKey,masonry(kind,style))
   const root=new T.Group()
-  root.add(stonework.get(kind).clone())
+  const wall=stonework.get(cacheKey).clone()
+  wall.name='fort-masonry'
+  root.add(wall)
+  const accent=epochAccents(kind,style)
+  if(accent){
+    const trim=accent.clone()
+    trim.name='fort-accents'
+    root.add(trim)
+  }
   if(kind!=='wall'){
     const key=kind+':'+team
     if(!livery.has(key))livery.set(key,banner(kind,team))
@@ -199,9 +263,12 @@ export function fortModel(kind,team){
 }
 
 export function fortProgress(node,progress){
-  node.children[0].scale.y=Math.min(1,Math.max(.02,progress/.95))
-  const trim=node.children[1]
-  if(trim?.name==='fort-banner')trim.visible=progress>=.95
+  const wall=node.children.find(child=>child.name==='fort-masonry')??node.children[0]
+  wall.scale.y=Math.min(1,Math.max(.02,progress/.95))
+  for(const name of ['fort-banner','fort-accents']){
+    const trim=node.children.find(child=>child.name===name)
+    if(trim)trim.visible=progress>=.95
+  }
 }
 
 // Fit only the visible masonry to neighbouring centres. Never translate the

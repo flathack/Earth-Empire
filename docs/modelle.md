@@ -65,11 +65,19 @@ Auch nahe einer möglichen Personalaufnahme oder einer fremden Baustelle kann ei
 
 Die Studioaufnahme zeigt Streitwagen, Kavallerie und Elefant bei 1400 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/mounts.test.js](../tests/mounts.test.js) prüft Geometrie, endliche Grenzen, Schatten, Teamfarben, Beinanimation und Freigabe; [tests/mounts-live.mjs](../tests/mounts-live.mjs) prüft alle drei Modelle, Auswahlring, Beinanimation und Entfernen in beiden Profilen über die Szene. `node tests/mounts.mjs` erzeugt die Aufnahme unter `build/mounts/archers.jpg`. Die drei Einheiten bleiben weiterhin aus dem regulären Bogenschießplatz-Katalog in `web/army.js` ausgeschlossen; die Produktionsfreigabe und die taktische Prüfung im Gefecht bleiben offen.
 
+## Epochenvarianten der Befestigungen
+
+[web/fort-model.js](../web/fort-model.js) wählt für Mauer, Tor und Wachturm vier Baustile nach der Epoche des Besitzers: Bronzezeit (warmes Steinmauerwerk mit Zinnen), Mittelalter (kühleres Steinmauerwerk mit hölzernen Wehrgängen), Industriezeitalter (Ziegel mit Eisenbändern) und Moderne (Beton mit Stahlplatten und Radarstab auf dem Turm). Die Zinnen, Durchgänge, Wappenbanner und freien Mauerverbindungen bleiben unverändert. Der Eigenbau wechselt beim Epochenwechsel sofort das Modell, Auswahl, Position und Replay-Zustand bleiben erhalten. Fremde oder erinnerte Befestigungen ohne bekannte Epoche verwenden den Bronzezeit-Stil; die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+
+![Vier Epochenstile für Mauer, Tor und Wachturm](bilder/modelle/festungen-epochen.jpg)
+
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 55 | 56 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 52 | 53 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 

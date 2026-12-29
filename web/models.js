@@ -44,9 +44,9 @@ export async function models(benchmark=false){
   const house=(await new GLTFLoader().loadAsync('/lodge.glb')).scene
   house.traverse(m=>{if(m.isMesh){m.material=paint;m.castShadow=m.receiveShadow=true}})
   if(!benchmark)finishLodge(house)
-  return (e,gear)=>{
+  return (e,gear,epoch=3)=>{
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
-    if(isFort(e.type))return fortModel(e.type,colors[e.owner])
+    if(isFort(e.type))return fortModel(e.type,colors[e.owner],epoch)
     if(isWonder(e.type))return wonderModel(e.type,colors[e.owner])
     if(e.type==='temple')return templeModel(colors[e.owner])
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type)

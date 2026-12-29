@@ -278,16 +278,18 @@ export async function view(canvas,map,onRecovered,measure){
     for(const e of state.entities){
       live.add(e.id)
       const old=nodes.get(e.id),level=modelLevel(e)
-      if(needsModelRebuild(old,e,level)){
+      const epoch=isFort(e.type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
+      if(needsModelRebuild(old,e,level)||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner],e.transport,e.level)??model(e,byId.get(e.unit)?.gear)
+          fishingModel(e.type,colors[e.owner],e.transport,e.level)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.owner=e.owner
         node.userData.type=e.type
         node.userData.unit=e.unit
         node.userData.level=level
+        if(epoch!==undefined)node.userData.epoch=epoch
         if(e.type==='boat')node.userData.transport=!!e.transport
         node.userData.facing=old?.userData.facing??0
         if(old){removeNode(old);node.rotation.copy(old.rotation)}
@@ -435,7 +437,7 @@ export async function view(canvas,map,onRecovered,measure){
     ghost=null
     if(!Object.hasOwn(buildings,kind))return
     if(!ghosts.has(kind)){
-      const sample=fishingModel(kind,colors[player])??model({type:kind,owner:player,id:0})
+      const sample=fishingModel(kind,colors[player])??model({type:kind,owner:player,id:0},undefined,game?.players?.[player]?.epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
