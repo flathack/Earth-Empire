@@ -87,6 +87,27 @@ async function run(profile,mode){
     await a.locator('#population').getByText(/7\/230$/).waitFor()
     const {game}=packets[0]
     assert.equal(game.players[1],null)
+    const overview=a.getByRole('button',{name:lang==='de'?'Zivilisation':'Civilization',exact:true})
+    for(const width of [1280,390,640]){
+      await a.setViewportSize({width,height:800})
+      await overview.click()
+      const dialog=a.locator('#heritage[open]')
+      await dialog.waitFor()
+      assert.match(await dialog.locator('h2').innerText(),new RegExp(profile+'$'))
+      assert.match(await dialog.locator('p').innerText(),/^100 . 100/)
+      assert.equal(await dialog.locator('dt').count(),game.players[0].civilization.mask.toString(2).split('1').length-1)
+      assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth))
+      assert.ok(await dialog.getByText(lang==='de'?'Ausbildungskosten':'Training costs').isVisible())
+      await a.screenshot({path:dir+'/bonuses-'+lang+'-'+width+'.jpg',quality:90})
+      if(width===390)await a.keyboard.press('Escape')
+      else await dialog.locator('button').click()
+      await dialog.waitFor({state:'hidden'})
+      assert.ok(await overview.evaluate(button=>{
+        const r=button.getBoundingClientRect()
+        return r.right<=document.querySelector('.network').getBoundingClientRect().left&&r.right<=innerWidth
+      }))
+    }
+    await a.setViewportSize({width:1280,height:800})
     assert.equal(game.entities.filter(e=>e.type==='villager'&&e.owner===0&&e.maxHp===85).length,5)
     assert.deepEqual(errors,[])
     const fps=await a.evaluate(async()=>{

@@ -234,3 +234,15 @@ body:has(#flare[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
 body:has(#disembark[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
 #selection:has(#members button.member) #relief{display:none}
 #member-page{margin-left:auto;white-space:nowrap;font-size:12px;color:#dfc184}
+
+#heritage-open:not([hidden]){display:grid;place-items:center;flex:none;color:#ead19a}
+#heritage-title{margin:0;font:22px Georgia,serif;color:#f4dfb5}
+#heritage-summary{color:#d0c8b3}
+#heritage-bonuses{display:grid;grid-template-columns:1fr auto;margin:0}
+#heritage-bonuses>*{margin:0;padding:9px 5px;border-top:1px solid #ab946859}
+#heritage-bonuses dd{color:#ead19a;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:740px){
+  header:has(#heritage-open:not([hidden])) .menus{gap:2px}
+  header:has(#heritage-open:not([hidden])) #room{min-width:30px}
+  header:has(#heritage-open:not([hidden])) #status{display:none}
+}

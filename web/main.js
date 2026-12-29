@@ -24,7 +24,7 @@ import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
-import {modified,civilianTraining} from './civilizations.js'
+import {modified,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
@@ -169,6 +169,29 @@ const signals=teamSignals({lang,scene,sound,notice,
     if(ws?.readyState===WebSocket.OPEN&&!replay.active()&&!graphicsLost)ws.send(JSON.stringify(packet))
   },
 })
+const heritage=$('heritage-open')
+const heritageLabel=lang==='de'?'Zivilisation':'Civilization'
+heritage.title=heritageLabel
+heritage.setAttribute('aria-label',heritageLabel)
+$('heritage-close').textContent=lang==='de'?'Schließen':'Close'
+heritage.onclick=()=>{
+  const civ=game?.players[player]?.civilization
+  if(!civ||observer()||replay.active())return
+  const {mask,profile,preset}=civ
+  const label=preset?presets[profile][preset-1][lang==='de'?0:1]:heritageLabel
+  $('heritage-title').textContent=label+' · '+profile
+  $('heritage-summary').textContent=points(mask)+' / '+budget+(lang==='de'?' Punkte':' points')
+  const rows=$('heritage-bonuses')
+  rows.replaceChildren()
+  for(const bonus of bonuses){
+    if(!(mask&(1<<bonus.id)))continue
+    const name=document.createElement('dt'),effect=document.createElement('dd')
+    name.textContent=bonus[lang]
+    effect.textContent=(bonus.discount?'−':'+')+bonus.percent+' %'
+    rows.append(name,effect)
+  }
+  $('heritage').showModal()
+}
 const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice)
 function centerTown(base,settings){
   if(isGenerated(settings))scene.center.set(base.x,0,base.z)
@@ -351,6 +374,8 @@ function refresh(){
     building=false;scene.preview(null);notice('')
   }
   ids=units.map(e=>e.id)
+  heritage.hidden=observer()||replay.active()||!game.players[player]?.civilization
+  if(heritage.hidden&&$('heritage').open)$('heritage').close()
   updateHud(game,player,units,groups,observer())
   const zones=moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
   scene.sync(game,ids,zones)

@@ -82,3 +82,11 @@ Bei einer [Mehrfachauswahl](bilder/steuerung/gruppe.jpg) zeigt das linke Feld di
 Beim [Transportboot](bilder/transport/an-bord.jpg) stehen die Porträts für die Passagiere. Ein Klick auf einen Passagier ändert die Auswahl des Boots nicht. Nur der Eigentümer sieht die Ladung. Mit **Ausladen** wählst du das Zielufer für die gesamte Gruppe. In neuen Partien fährt das Boot von selbst dorthin. **Anhalten** bricht die Fahrt ab. [Ablauf und Grenzen der Überfahrt](ernte.md#überfahrt-prüfen).
 
 Grundlage sind die Abschnitte „Unit/Cargo Display“ und „Selecting Units“ des lokalen Handbuchs. Die Aufteilung auf vier Porträts je Seite und die Summenanzeige sind eigene Entscheidungen für die Browseransicht.
+
+## Eigene Zivilisation
+
+In Partien mit Zivilisationswahl öffnet das Säulensymbol oben links die Übersicht. Sie zeigt die eigene Vorgabe oder den eigenen Entwurf, das Profil, die ausgegebenen Punkte und alle gewählten Boni. Die Werte stammen aus der vom Server bestätigten Auswahl und dem Rust-Kern. Ändern lässt sich die Wahl nur vor dem Start in der Lobby. Mit Escape oder „Schließen“ geht es zurück zur laufenden Partie.
+
+![Eigene Zivilisation mit sieben aktiven Boni](bilder/steuerung/zivilisation.jpg)
+
+Der Docker-Test `tests/civilizations.mjs` prüft mit zwei Browser-Clients einen deutschen EE-Entwurf und eine englische AoC-Vorgabe nach erneutem Laden. Bei 390, 640 und 1280 Pixeln Breite blieben die Boni lesbar und die Schaltfläche erreichbar. Nach Schließen des Fensters bei 1280 × 800 erreichten beide kleinen Partien 60 FPS auf Ryzen 7 7800X3D und RTX 5070 Ti in Chromium 151 mit Vulkan.
