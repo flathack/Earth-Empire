@@ -1,5 +1,5 @@
 //! Native audit of project-owned data. No input from local research is bundled.
-use earth_sim::{fishing, harvest, progression, shipyard, transport};
+use earth_sim::{abilities, fishing, harvest, progression, shipyard, transport};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -74,6 +74,7 @@ enum Effect {
     Harvest { resource: Resource, percent: u8 },
     Fee(u8),
     DockRepair(u32),
+    UniversityWard(u32),
     BuildingHp(u16),
     BuildingSight(u16),
 }
@@ -287,6 +288,29 @@ impl Catalogue {
             }
         }
         let mut prior = None;
+        for (i, id) in abilities::WARD_IDS.iter().enumerate() {
+            let level = i as u32 + 1;
+            let row = self
+                .research
+                .iter()
+                .find(|r| r.id.0 == *id)
+                .ok_or("missing ward research")?;
+            let price = Cost {
+                wood: abilities::ward_wood(level),
+                iron: abilities::ward_iron(level),
+                ..Cost::default()
+            };
+            if row.price != price
+                || u32::from(row.epoch) != abilities::ward_epoch(level)
+                || row.ticks != abilities::ward_ticks()
+                || row.requires.as_ref() != prior
+                || !matches!(row.effect,Effect::UniversityWard(n) if n==abilities::ward_radius(level))
+            {
+                return Err(format!("invalid ward research {id}"));
+            }
+            prior = Some(&row.id);
+        }
+        let mut prior = None;
         for tier in shipyard::TIERS {
             let row = self
                 .research
@@ -367,6 +391,9 @@ impl Catalogue {
                         "town"
                     };
                     r.site.0 == site && (1..100).contains(&percent)
+                }
+                Effect::UniversityWard(_) => {
+                    r.site.0 == "university" && abilities::WARD_IDS.contains(&r.id.0.as_str())
                 }
                 Effect::DockRepair(_) => {
                     r.site.0 == "university" && shipyard::TIERS.iter().any(|tier| tier.id == r.id.0)

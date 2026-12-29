@@ -68,13 +68,13 @@ In beiden Profilen wurde ein verwundeter Keulenkämpfer vor dem Aufstieg ausgebi
 | Zentrum | 22 | 22 |
 | Kornspeicher | 5 | 5 |
 | Hospital | 0 | 18 |
-| Universität | 10 | 15 |
+| Universität | 15 | 15 |
 | Tempel | 0 | 28 |
-| Gesamt | 37 | 88 |
+| Gesamt | 42 | 88 |
 
 Der lokale Abgleich mit `node tools/check-progression.mjs --local` ordnet alle 88 aktiven Einträge über Bauort, Epoche und Wirkungsart den dokumentierten Stufen zu. Er prüft 105 Attributzeilen und 63 Freischaltungen mit dem Rust-Graphprüfer. Für die Bekehrung von Priestern und von Gebäuden ist zwischen den Stufen VII und VIII keine direkte Freischaltung eingetragen. Weitere Laufzeitbedingungen sind noch zu prüfen.
 
-Für das [Hospital](https://github.com/flathack/Earth-Empire/issues/152) fehlen 18, für den [Tempel](https://github.com/flathack/Earth-Empire/issues/153) 28 und für den [Universitätsschutz](https://github.com/flathack/Earth-Empire/issues/99) fünf Stufen im Hauptspiel.
+Für das [Hospital](https://github.com/flathack/Earth-Empire/issues/152) fehlen 18 und für den [Tempel](https://github.com/flathack/Earth-Empire/issues/153) 28 Stufen im Hauptspiel.
 
 Die 157 Typwechsel enthalten 156 verschiedene Paare. Zwei Ereignisse betreffen dieselbe Aufwertung vom Frontsoldaten zum Marineinfanteristen. Die Zählung behält beide Verweise bei. Die 21 Vorgängerbeziehungen im veröffentlichten Einheitenkatalog umfassen auch berittene Bogenschützen, die noch nicht ausgebildet werden können. Für den Vergleich mit den 157 lokalen Typwechseln liest `node tools/check-progression.mjs --local` die Tabellen `EE/Typwechsel.csv` und `EE/Kampf.csv` unter `local/recherche/`. Es prüft die Zeilenzahl und die vorhandenen Typenpaare. Für Auslöser, Kosten und Dauer dienen die separaten Infanterie- und Bogenschützenprüfungen. Der anschließende Lauf mit den lokalen Tabellen fand alle 21 Typenpaare in insgesamt 22 der 157 Zeilen. Mit den vier Fischerboot-Aufwertungen deckt der Katalog 26 der 157 Zeilen ab. 131 Zeilen bleiben ohne entsprechendes Katalogpaar. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich Objekt-IDs, Zielklassen und die Erweiterung. Mehrere Ereignisse können dasselbe Paar verwenden. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
 
@@ -102,6 +102,22 @@ Neue Partien verwenden in beiden Profilen die Komponente `foraging` in Version 1
 Die lokalen Effektketten ändern je Stufe die Attribute 31 und 32 der Gruppe 92 um denselben Anteil. Im Szenario gilt die Verkürzung einmal für das Pflücken von Beeren und einmal für das Ausnehmen von Wild. Jagdschaden, Felder und Fischfang bleiben unverändert. Die Multiplikation und Rundung je Stufe sind vorläufig. Der erste Abschluss verkürzt das Intervall von 2.000 auf 1.700 Arbeitseinheiten. Ein Bürger mit bereits 1.000 Einheiten behält beim nächsten Arbeitsschritt 300 als Rest.
 
 `node tests/foraging.mjs` prüft gegen Docker die deutsche und englische Oberfläche, Kosten und Abschluss. Die Tests für Ernte, Epochen und Spielstände prüfen laufende Arbeit, späten Einstieg, Laden und Replay.
+
+## Bekehrungsschutz
+
+Eine fertige eigene Universität schützt Infanterie im Umkreis von 8 m. Die Anzeige an der Universität nennt den Radius, die Auswahl eines Soldaten zeigt den Schutz innerhalb des Kreises an. Eine Baustelle oder ein zerstörtes Gebäude zählt nicht. Priester sind bisher nur im [kontrollierten Gefecht](faehigkeiten.md) verfügbar. Dort bricht eine laufende Bekehrung ab, sobald das Ziel geschützt ist.
+
+| Forschung | Epoche | Holz | Eisen | Radius |
+|---|---:|---:|---:|---:|
+| Philosophie | 4 | 125 | 25 | 9 m |
+| Rechtsschulen | 6 | 150 | 50 | 10 m |
+| Wissenschaftliche Methode | 8 | 175 | 75 | 11 m |
+| Bürgerfreiheit | 10 | 200 | 100 | 12 m |
+| Digitale Bibliothek | 13 | 200 | 125 | 13 m |
+
+Beide Profile verwenden 80 Schritte pro Stufe. Bei spätem Start sind frühere Stufen bereits freigeschaltet. Die Komponente `ward` in Version 1 hält diese Reihe aus alten Partien heraus. Der [lokale Abgleich](../tools/check-research.mjs) prüft Kosten, Epochen, Zeitwerte, Nachfolger und Radien. Die inklusive Kreisgrenze, Beschränkung auf den Eigentümer und Umrechnung in Spielzeit sind Szenarioregeln bis zum Vergleich mit laufenden Referenzpartien.
+
+`node --test tests/ward.test.js` prüft alle Stufen, Grenzwerte, Gebäudeverlust, Speichern und Replay. Nach dem Bau von `earth-web` prüft `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/ward-restart.mjs` einen Serverneustart während der Forschung mit freier Platzierung. `node tests/university.mjs` prüft beide Sprachen im Browser gegen Docker. Am 29.12.2026 bestätigte Chromium 151 mit Vulkan auf einer RTX 5070 Ti bei 1280 × 800 den bezahlten Wechsel von 8 auf 9 m nach dem Neuladen in beiden Profilen. Die kurze Bildratenmessung während der Sicht- und Stabilitätstests ergab rund 60 FPS.
 
 ## Schiffsreparatur
 

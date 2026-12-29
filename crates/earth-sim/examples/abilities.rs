@@ -13,7 +13,7 @@ fn trace(expansion: bool, quake: bool) -> Trace {
     let leader = b.add(1, Strategist, [8., 0.], 80).unwrap();
     let priest = b.add(0, Priest, [32., 0.], 60).unwrap();
     let target = b.add(1, Infantry, [40., 0.], 60).unwrap();
-    let school = b.add(1, University, [50., 0.], 1000).unwrap();
+    let school = b.add(1, University, [49., 0.], 1000).unwrap();
     let prophet = b.add(0, Prophet, [64., 0.], 60).unwrap();
     let disaster = if quake {
         Disaster::Quake

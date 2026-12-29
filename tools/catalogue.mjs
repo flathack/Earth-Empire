@@ -11,7 +11,7 @@ import {kernel} from '../web/kernel.js'
 import {epochs,advancement} from '../web/epochs.js'
 
 function effect(tech){
-  const kinds=['percent','fee','buildingSight','buildingHp','dockRepair'].filter(k=>tech[k]!==undefined)
+  const kinds=['percent','fee','buildingSight','buildingHp','dockRepair','universityWard'].filter(k=>tech[k]!==undefined)
   if(kinds.length!==1)throw Error('Ambiguous effect for '+tech.id)
   const kind=kinds[0]
   if(kind==='percent')return {harvest:{resource:tech.resource,percent:tech.percent}}

@@ -11,11 +11,16 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 10 buildings, 43 units, 37 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 10 buildings, 44 units, 37 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 10 buildings, 43 units, 42 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 10 buildings, 44 units, 42 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
+const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
 const cases=[
+  [c=>ward(c).price.wood++,/invalid ward research/],
+  [c=>ward(c).effect.universityWard++,/invalid ward research/],
+  [c=>delete ward(c).requires,/invalid ward research/],
+  [c=>ward(c).site='town',/invalid research/],
   [c=>shipyard(c).price.gold++,/invalid dock research/],
   [c=>shipyard(c).effect.dockRepair++,/invalid dock research/],
   [c=>delete shipyard(c).requires,/invalid dock research/],

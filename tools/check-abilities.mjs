@@ -27,6 +27,8 @@ try{
   assert.deepEqual(result,native)
   for(const [i,trace] of result.entries()){
     assert.deepEqual(trace[0],[0,86,3,1,i%2?30:60,100])
+    // At 9 m the first upgrade interrupts the cast just before it lands.
+    assert.ok(trace.slice(0,120).every(row=>row[3]===1))
     assert.deepEqual(trace[120],[120,91,3,0,i%2?54:84,i%2?76:82])
     console.log(i<2?'EE':'AoC',i%2?'quake':'storm',trace.length,'matching ticks',browser.version())
   }

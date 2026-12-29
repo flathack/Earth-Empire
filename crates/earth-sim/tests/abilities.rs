@@ -96,7 +96,7 @@ fn a_new_ward_during_conversion_interrupts_even_if_it_is_destroyed() {
     let mut b = Encounter::new(false, 4, 4).unwrap();
     let priest = b.add(0, Priest, [0., 0.], 80).unwrap();
     let target = b.add(1, Infantry, [8., 0.], 80).unwrap();
-    let university = b.add(1, University, [18., 0.], 1000).unwrap();
+    let university = b.add(1, University, [17., 0.], 1000).unwrap();
     b.order(priest, Convert(target)).unwrap();
     advance(&mut b, 29);
     b.extend_ward(1).unwrap();
@@ -117,7 +117,7 @@ fn every_ward_tier_stops_at_its_circular_boundary() {
         let mut b = Encounter::new(true, epoch, 2).unwrap();
         let priest = b.add(0, Priest, [0., 0.], 1).unwrap();
         let foe = b.add(1, Infantry, [0., 0.], 1).unwrap();
-        b.add(1, University, [10. + 2. * i as f64, 0.], 1).unwrap();
+        b.add(1, University, [9. + i as f64, 0.], 1).unwrap();
         for _ in 0..=i {
             b.extend_ward(1).unwrap()
         }

@@ -62,6 +62,36 @@ async function run(profile,epoch,lang){
   await page.mouse.click(280,399)
   await page.locator('#stock').getByText(/14825$/).waitFor()
   await page.mouse.click(280,399)
+  if(epoch===4){
+    const label=lang==='de'?'Bekehrungsschutz':'Conversion protection'
+    const radius=n=>page.locator('#info').getByText(label+' · '+n+' m')
+    const button=page.getByRole('button',{name:lang==='de'?/^Philosophie/:/^Philosophy/})
+    await radius(8).waitFor()
+    const {wood,iron,tech}=state.players[0]
+    assert.ok(!tech.includes('philosophy'))
+    await button.click()
+    await radius(9).waitFor()
+    function verifyWard(){
+      const player=state.players[0]
+      assert.equal(player.wood,wood-125)
+      assert.equal(player.iron,iron-25)
+      assert.equal(player.tech.filter(t=>t==='philosophy').length,1)
+    }
+    verifyWard()
+    await page.screenshot({path:dir+'/'+profile+'-ward.png'})
+    await page.reload()
+    await page.locator('#status').getByText(/online/).waitFor()
+    await page.mouse.click(280,399)
+    await radius(9).waitFor()
+    verifyWard()
+    assert.equal(await button.count(),0)
+    console.log(profile,lang,'philosophy payment and 8 → 9 m after reload verified')
+    if(lang==='de'){
+      assert.deepEqual(errors,[])
+      await page.close()
+      return
+    }
+  }
   if(epoch>=5){
     const [label,id,rate]=epoch===5?[/^Fangdamm/,'cofferdam',2]:
       epoch===8?[/^Dry dock/,'dryDock',5]:[/^Tauchausrüstung/,'divingGear',9]
@@ -112,6 +142,7 @@ async function run(profile,epoch,lang){
 }
 try{
   await run('EE',3,'de')
+  await run('EE',4,'de')
   await run('AoC',4,'en')
   await run('EE',5,'de')
   await run('AoC',8,'en')

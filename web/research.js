@@ -84,7 +84,30 @@ for(const [i,[id,de,en]] of dockResearch.entries()){
 export function dockLevel(player){
   return 1+dockResearch.findLastIndex(([id])=>player.tech?.includes(id))
 }
+const wards=[
+  ['philosophy','Philosophie','Philosophy'],
+  ['lawSchools','Rechtsschulen','Law schools'],
+  ['scientificMethod','Wissenschaftliche Methode','Scientific method'],
+  ['civilLiberty','Bürgerfreiheit','Civil liberty'],
+  ['digitalLibrary','Digitale Bibliothek','Digital library'],
+]
+for(const [i,[id,de,en]] of wards.entries()){
+  const level=i+1
+  technologies.push({id,de,en,requires:wards[i-1]?.[0],site:'university',
+    price:{wood:kernel.ward_wood(level),iron:kernel.ward_iron(level)},epoch:kernel.ward_epoch(level),
+    ticks:kernel.ward_ticks(),universityWard:kernel.ward_radius(level)})
+}
+export function wardLevel(player){
+  return 1+wards.findLastIndex(([id])=>player.tech?.includes(id))
+}
+export function protectedByUniversity(game,target){
+  if(!game.ward||target.hp<=0||target.owner<0)return false
+  const level=wardLevel(game.players[target.owner])
+  return game.entities.some(site=>site.type==='university'&&site.owner===target.owner&&
+    site.hp>0&&!site.buildLeft&&kernel.ward_covers(level,site.x-target.x,site.z-target.z))
+}
 export function enabled(game,tech){
+  if(tech.universityWard)return game.ward===1
   if(tech.dockRepair)return game.shipyard===1
   if(tech.resource==='forage')return game.foraging===1
   return true

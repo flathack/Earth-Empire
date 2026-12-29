@@ -17,7 +17,7 @@ import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {technologies,available,dockLevel,enabled} from './research.js'
+import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
 import {teamRoom,outcome,onlineCount} from './team-room.js'
 import {tributeDialog} from './tribute-ui.js'
@@ -101,6 +101,8 @@ const scene=await view(canvas,$('map'),resumeInput).catch(error=>{
   throw error
 })
 const sound=gameAudio(t,scene.listener)
+const wardLabel=lang==='de'?'Bekehrungsschutz':'Conversion protection'
+const wardInfo=radius=>wardLabel+' · '+radius+' m'
 const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
 const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
@@ -292,6 +294,8 @@ function refresh(){
   }
   if(e?.owner===player&&!e.buildLeft){
     if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p))
+    if(game.ward&&e.type==='university')$('info').textContent+=' · '+wardInfo(kernel.ward_radius(wardLevel(p)))
+    if(e.type==='soldier'&&protectedByUniversity(game,e))$('info').textContent+=' · '+wardLabel
     const zone=zones.find(z=>z.id===e.id)
     if(zone)$('info').textContent+=' · '+t('Moral')+' '+zone.level+'/'+zone.limit+' · '+t('Häuser')+' '+zone.houses
     if(e.type==='house')$('info').textContent+=' · '+t('Zentren in Reichweite')+' '+zones.filter(z=>within(z,e)).length
@@ -451,7 +455,7 @@ function refresh(){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')

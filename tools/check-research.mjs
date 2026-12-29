@@ -20,7 +20,8 @@ function read(filename){
 // The numeric research key avoids relying on translated or misspelled names.
 const dockKeys={cofferdam:5088,dryDock:8077,divingGear:11045}
 const structureKeys={oilLamp:3055,lantern:6003,gasLamp:9012,pulley:4059,concrete:8013,buildingCodes:12005}
-const buildingKeys={...structureKeys,...dockKeys}
+const wardKeys={philosophy:4006,lawSchools:6002,scientificMethod:8012,civilLiberty:10000,digitalLibrary:13005}
+const buildingKeys={...structureKeys,...dockKeys,...wardKeys}
 function checkGroups(profile){
   const groups=new Map(read(profile+'/Gruppen').map(g=>[+g.ID,g]))
   const types=[...Object.keys(buildings),'town','capital']
@@ -53,6 +54,8 @@ function checkGroups(profile){
 for(const profile of ['EE','AoC']){
   const costs=read(profile+'-Forschung')
   const effects=read(profile+'/Forschungsfolgen')
+  const areas=new Map(read(profile+'/Bereiche').map(area=>[+area.ID,area]))
+  assert.equal(kernel.ward_radius(0),+areas.get(9).Radius_roh,profile+' base university radius')
   const groups=checkGroups(profile)
   const links=read(profile+'/Techniklinks')
   const chains=read(profile+'/Effektketten')
@@ -84,14 +87,24 @@ for(const profile of ['EE','AoC']){
         +e.Schluessel===buildingKeys[tech.requires]&&e.Zieltechnik===row.Forschung),tech.id)
       const effect=chains.find(e=>e.EventID===link.EventID&&e.Aktion==='Attribut')
       assert.ok(effect,tech.id)
+      if(Object.hasOwn(wardKeys,tech.id)){
+        const level=Object.keys(wardKeys).indexOf(tech.id)+1
+        assert.equal(+effect.QuelleID,structureID(profile,'university'),tech.id)
+        assert.equal(+effect.AttributCode,40,tech.id)
+        assert.equal(+effect.F56,20+level,tech.id)
+        const area=areas.get(+effect.F56)
+        assert.equal(area.Name,row.Wirkbereich,tech.id)
+        assert.equal(tech.universityWard,+area.Radius_roh,tech.id)
+        assert.equal(kernel.ward_radius(level),+area.Radius_roh,tech.id)
+        continue
+      }
       if(tech.dockRepair){
-        const areas=read(profile+'/Bereiche')
         const level=Object.keys(dockKeys).indexOf(tech.id)+1
         assert.equal(+effect.QuelleID,structureID(profile,'dock'))
         assert.equal(+effect.AttributCode,40)
         assert.equal(+effect.F56,39+level)
         for(const [id,n] of [[32,0],[+effect.F56,level]]){
-          const area=areas.find(r=>+r.ID===id)
+          const area=areas.get(id)
           assert.equal(+area.Radius_roh,kernel.shipyard_radius())
           assert.equal(+area.F140,kernel.shipyard_rate(n))
           if(n)assert.equal(area.Name,row.Wirkbereich)

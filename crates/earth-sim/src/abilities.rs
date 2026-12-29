@@ -3,8 +3,58 @@
 use crate::damage::Hit;
 use crate::navigation::Point;
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const WARD_EPOCHS: [u8; 5] = [4, 6, 8, 10, 13];
+pub const WARD_IDS: [&str; 5] = [
+    "philosophy",
+    "lawSchools",
+    "scientificMethod",
+    "civilLiberty",
+    "digitalLibrary",
+];
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ward_epoch(level: u32) -> u32 {
+    WARD_EPOCHS
+        .get(level.wrapping_sub(1) as usize)
+        .copied()
+        .unwrap_or(0)
+        .into()
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ward_iron(level: u32) -> u32 {
+    if ward_epoch(level) == 0 {
+        0
+    } else {
+        25 * level
+    }
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ward_wood(level: u32) -> u32 {
+    if ward_epoch(level) == 0 {
+        0
+    } else {
+        (100 + 25 * level).min(200)
+    }
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ward_ticks() -> u32 {
+    80
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ward_radius(level: u32) -> u32 {
+    if level > WARD_EPOCHS.len() as u32 {
+        0
+    } else {
+        8 + level
+    }
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ward_covers(level: u32, dx: f64, dz: f64) -> bool {
+    let radius = ward_radius(level);
+    radius > 0 && near([dx, dz], [0., 0.], radius)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -204,13 +254,19 @@ impl Encounter {
         Ok(())
     }
     fn sheltered(&self, unit: &Unit, role: Role) -> bool {
-        let r = if role == Role::University {
-            8 + 2 * u32::from(self.wards[unit.owner])
-        } else {
-            8
-        };
         self.units.iter().any(|u| {
-            u.hp > 0 && u.owner == unit.owner && u.role == role && near(u.point, unit.point, r)
+            u.hp > 0
+                && u.owner == unit.owner
+                && u.role == role
+                && if role == Role::University {
+                    ward_covers(
+                        self.wards[unit.owner].into(),
+                        u.point[0] - unit.point[0],
+                        u.point[1] - unit.point[1],
+                    )
+                } else {
+                    near(u.point, unit.point, 8)
+                }
         })
     }
     pub fn morale(&self, id: Id, base: u32) -> Result<u32, Error> {
