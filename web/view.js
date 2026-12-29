@@ -1,3 +1,4 @@
+import {sightOutline} from './sight.js'
 import {worldSize,isGenerated,terrainHeight,landing} from './terrain-rules.js'
 import {kernel} from './kernel.js'
 import {surfaceHit,hillPitch,reliefChart} from './map-view.js'
@@ -162,8 +163,15 @@ export async function view(canvas,map){
     const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
     const rally=focus?.rally
     // Draw the selected building's own range, excluding shared team vision.
-    sight=focus&&game.players[focus.owner]&&isBuilding(focus.type)&&!focus.buildLeft?
-      {x:focus.x,z:focus.z,r:sightRadius(focus.type,sightBonus(game.players[focus.owner]))}:null
+    if(focus&&game.players[focus.owner]&&isBuilding(focus.type)&&focus.hp>0&&!focus.planned){
+      const {x,z,type,owner}=focus,r=sightRadius(type,sightBonus(game.players[owner]))
+      if(!sight||sight.x!==x||sight.z!==z||sight.r!==r){
+        const path=new Path2D()
+        for(const [col,row] of sightOutline(x,z,r,width))path.lineTo(col*172/100,row*172/100)
+        path.closePath()
+        sight={x,z,r,path}
+      }
+    }else sight=null
     flag.visible=!!rally
     if(rally)flag.position.set(rally.x,height(rally.x,rally.z),rally.z)
     mask.update(game.vision)
@@ -349,10 +357,8 @@ export async function view(canvas,map){
     }
     ctx.drawImage(mask.chart,0,0,172,172)
     if(sight){
-      ctx.beginPath()
-      ctx.arc(86+sight.x*scale,86+sight.z*scale,sight.r*scale,0,Math.PI*2)
       ctx.strokeStyle='#ffe3a7d9'
-      ctx.stroke()
+      ctx.stroke(sight.path)
     }
     ctx.strokeStyle='#fff9'
     const span=distance*100/width
