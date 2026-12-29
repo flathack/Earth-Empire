@@ -61,5 +61,70 @@
       "bytes": 10664,
       "sha256": "7cff12d2f4eaff16b0f28256f055ec36c87523cbdf0e7b93a7717656c5b4675d"
     }
+  ],
+  "recordings": [
+    {
+      "file": "alarm.ogg",
+      "kind": "alarm",
+      "source": "web/instruments.js: abstimmt Alarmton (Glocke, 330 Hz)",
+      "bytes": 4761,
+      "sha256": "bffbe178e95acc1d8c6c6d1443c44bca202133a1f937f2ad70044a74d3f60a6a"
+    },
+    {
+      "file": "ambient.ogg",
+      "kind": "ambient",
+      "source": "web/instruments.js: Wind- und Flussbett aus gefiltertem Rauschen, 7 s Schleife",
+      "bytes": 40541,
+      "sha256": "618dc3d454ec7bdb6f0005e4921a3396dbeba2ec7409aac00438dc0148c7a0c3"
+    },
+    {
+      "file": "cannon.ogg",
+      "kind": "cannon",
+      "source": "web/instruments.js: Geschützfeuer mit tiefem Impuls und Rauschen",
+      "bytes": 8125,
+      "sha256": "39c93e9bf502a21fc8bc8f242d91a482e731540c95bee79a92eddc738196afe4"
+    },
+    {
+      "file": "complete.ogg",
+      "kind": "complete",
+      "source": "web/instruments.js: Abgeschlossener Bauauftrag (Glocke, 988 Hz)",
+      "bytes": 4613,
+      "sha256": "e3974ded30a618c07ffb4aad29ee322829dff9073b228259a0d31e6297b1082c"
+    },
+    {
+      "file": "music.ogg",
+      "kind": "music",
+      "source": "web/instruments.js: Eigene acht Takte in 4/4 bei 80 bpm, 24 s Schleife",
+      "bytes": 60262,
+      "sha256": "5fc8209664db9cf7fbf5d0c802b2086ebc42c985bfeb25d6159bd8ed8f4c3e6f"
+    },
+    {
+      "file": "oar.ogg",
+      "kind": "oar",
+      "source": "web/instruments.js: Ruderschlag und Wasserrauschen am Boot",
+      "bytes": 6840,
+      "sha256": "66b5d724458b69e4cf1329e085369924cc978dd8bef187938c61f2a59f8f0ba1"
+    },
+    {
+      "file": "strike.ogg",
+      "kind": "strike",
+      "source": "web/instruments.js: Metallischer Treffer mit kurzem Nachhall",
+      "bytes": 4853,
+      "sha256": "fce3a49b5707ac2ce35e8c302d3254a79e35e1476b9f505bd7670fc40660c715"
+    },
+    {
+      "file": "ui.ogg",
+      "kind": "ui",
+      "source": "web/instruments.js: Kurzer Bedienungston (Glocke, 740 Hz)",
+      "bytes": 4774,
+      "sha256": "c65bf2f1d440ac647a4e979e0b6277cff325603682d7c2b3d61251e81d7f4b79"
+    },
+    {
+      "file": "work.ogg",
+      "kind": "work",
+      "source": "web/instruments.js: Kurzer Holz- oder Werkzeuganschlag",
+      "bytes": 4813,
+      "sha256": "92f7c15494c2b5fe3ec7752dfd5f7f480de0a87dfeb91b547be8d23204b6b367"
+    }
   ]
 }
