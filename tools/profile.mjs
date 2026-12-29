@@ -1,12 +1,17 @@
 import {chromium} from 'playwright'
-import {mkdir,writeFile} from 'node:fs/promises'
+import {mkdir,rm,writeFile} from 'node:fs/promises'
+const args=process.env.DEFAULT_GRAPHICS?[]:[
+  ...(process.env.NO_COMPOSITOR?['--disable-gpu-compositing']:[]),
+  '--enable-unsafe-webgpu','--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface'
+]
 const browser=await chromium.launch({
   executablePath:process.env.CHROMIUM_PATH,
-  args:[...(process.env.NO_COMPOSITOR?['--disable-gpu-compositing']:[]),'--enable-unsafe-webgpu','--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface']
+  args
 })
 const folder='build/profile'
 await mkdir(folder,{recursive:true})
 try{
+  await rm(folder+'/report.json',{force:true})
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -22,7 +27,14 @@ try{
     const adapter=gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)
     return {adapter,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,ready:performance.now()}
   })
+  const software=/swiftshader|llvmpipe|lavapipe|software rasterizer/i.test(info.adapter)
   const results=[]
+  console.log('Adapter',info.adapter)
+  const report={...info,version:browser.version(),software,args,lite:Boolean(process.env.LITE),results}
+  if(software&&!process.env.ALLOW_SOFTWARE){
+    await writeFile(folder+'/report.json',JSON.stringify(report,null,2))
+    throw Error('Software rendering detected. Set ALLOW_SOFTWARE=1 for a separate CPU benchmark.')
+  }
   for(const [name,wheel] of [['normal',0],['detail',-1150],['overview',1850]]){
     await page.mouse.move(960,540)
     if(wheel)await page.mouse.wheel(0,wheel)
@@ -41,7 +53,6 @@ try{
     results.push({name,p50:sorted[89],p95:sorted[170],fps:180000/times.reduce((a,b)=>a+b)})
   }
   if(errors.length)throw Error(errors.join('\n'))
-  const report={...info,version:browser.version(),results}
   console.log(report)
   await writeFile(folder+'/report.json',JSON.stringify(report,null,2))
 }finally{await browser.close()}

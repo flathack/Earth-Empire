@@ -53,3 +53,9 @@ NO_COMPOSITOR=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json node too
 ```
 
 `node tests/context.mjs` prüft mit SwiftShader den Verlust und die Wiederherstellung eines laufenden WebGL-Kontexts. Während des Ausfalls darf kein Befehl über den WebSocket gehen. Nach der Wiederherstellung muss genau ein Bürgerauftrag angenommen werden. Ein zweiter Test verweigert die Erstellung des ersten Kontexts. Erst der ausdrückliche Wiederholungsversuch in Lite verbindet den Client mit seinem ursprünglichen Raum. Diese kontrollierten Fehlerfälle prüfen die Bedienung und belegen keine Behebung des NVIDIA-Treiberproblems.
+
+## Software-Renderer und wechselnde Systemlast
+
+Mit `env -u VK_DRIVER_FILES DEFAULT_GRAPHICS=1 node tools/profile.mjs` verzichtet der Test auf zusätzliche Grafikoptionen. Im vollständigen Headless-Chromium 161 wählten sowohl die normale als auch die [reduzierte Variante](chromium161/swiftshader.json) SwiftShader. Diese Ergebnisse lassen keine Aussage über den normalen Desktop-Browser zu. Beim Erkennen von SwiftShader, llvmpipe oder lavapipe schreibt das Werkzeug die Gerätekennung und beendet den Lauf mit Fehlerstatus. `ALLOW_SOFTWARE=1` ermöglicht getrennte CPU-Messungen. Neue Berichte speichern zusätzlich die gesetzten Chromium-Optionen und die Grafikstufe.
+
+Die [Wiederholung mit Chromium 151](nvidia-151-wiederholung.json) auf der RTX 5070 Ti mit deaktiviertem GPU-Compositing erreichte unter wechselnder Systemlast 39,1 FPS auf Spielhöhe, 36,0 FPS in Nahsicht und 42,7 FPS in der Übersicht. Die deutlich höheren p95-Zeiten bis 83,3 ms zeigen, dass der frühere Lauf mit rund 60 FPS keine stabile Untergrenze belegt. Für eine belastbare Messreihe sind konstante Hintergrundlast und eine definierte Schlacht erforderlich.

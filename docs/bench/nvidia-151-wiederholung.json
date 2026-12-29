@@ -1,0 +1,36 @@
+{
+  "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 5070 Ti (0x00002C05)), NVIDIA)",
+  "width": 1920,
+  "height": 1080,
+  "ready": 3314.1999999955297,
+  "version": "151.0.7922.34",
+  "software": false,
+  "args": [
+    "--disable-gpu-compositing",
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--use-angle=vulkan",
+    "--disable-vulkan-surface"
+  ],
+  "lite": false,
+  "results": [
+    {
+      "name": "normal",
+      "p50": 16.699999999999818,
+      "p95": 50,
+      "fps": 39.132136179833914
+    },
+    {
+      "name": "detail",
+      "p50": 16.700000000000728,
+      "p95": 83.29999999999927,
+      "fps": 36.00144005760231
+    },
+    {
+      "name": "overview",
+      "p50": 16.700000000000728,
+      "p95": 49.900000000001455,
+      "fps": 42.690446826676805
+    }
+  ]
+}
