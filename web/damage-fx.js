@@ -14,8 +14,20 @@ const vents=new Map([
   ['hospital', [.32,2.42,.18]],
   ['university', [.48,3.32,.19]],
   ['granary',    [.32,2.51,.19]],
-  ['farm',       [.21,.77,-.32]]
+  ['farm',       [.21,.77,-.32]],
+  ['dock',       [0,2.35,0]],
+  ['wall',       [0,1.25,0]],
+  ['gate',       [0,2.35,0]],
+  ['tower',      [0,3.1,0]],
+  ['babel',      [0,5.3,0]],
+  ['ishtar',     [0,4.2,0]],
+  ['zeus',       [0,3.8,0]],
+  ['alexandria', [0,3.9,0]],
+  ['pharos',     [0,7.8,0]],
+  ['colosseum',  [0,2.3,0]]
 ])
+// The renderer only produces smoke, embers and glow for these building types.
+export const hasDamageSmoke=type=>vents.has(type)
 const limit=96, sprites=20
 
 // One instanced draw. Each building contributes a single packed attribute,

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
-import {damageEffects} from '../web/damage-fx.js'
+import {damageEffects,hasDamageSmoke} from '../web/damage-fx.js'
+import {wonderTypes} from '../web/wonders.js'
 
 const building={owner:0,type:'town',id:10,hp:50,maxHp:500,buildLeft:0,x:4.7,z:-8.5}
 const vision='0'.repeat(4154)+'2'+'0'.repeat(5845)
@@ -24,11 +25,16 @@ test('effects require completed, damaged, currently visible structures',()=>{
   }
   update({entities:[building]},60)
   assert.equal(mesh.visible,false)
-  for(const type of ['town','capital','settlement','barracks','archery','granary','farm']){
+  const types=['town','capital','settlement','barracks','archery','granary','farm',
+    'house','temple','hospital','university','dock','wall','gate','tower',...wonderTypes]
+  assert.equal(types.length,21)
+  for(const type of types){
+    assert.equal(hasDamageSmoke(type),true,type)
     update({entities:[{...building,type}],vision},600)
-    assert.equal(mesh.visible,true)
-    assert.ok(mesh.geometry.attributes.vent.getY(0)>0)
+    assert.equal(mesh.visible,true,type)
+    assert.ok(mesh.geometry.attributes.vent.getY(0)>0,type)
   }
+  assert.equal(hasDamageSmoke('soldier'),false)
 })
 
 test('repair, removal and fog clear emitters in the same frame',()=>{

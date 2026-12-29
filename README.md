@@ -6,6 +6,8 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Ep
 
 Im [Einzelspieler](docs/zivilisationen.md#einzelspieler) kannst du für dich und den Computer getrennte Zivilisationen wählen. Im [Teamspiel](docs/zivilisationen.md#teamspiel) kann der Gastgeber feste Zivilisationen oder eigene Entwürfe mit 100 Punkten erlauben. Das [Säulensymbol](docs/steuerung.md#eigene-zivilisation) oben links zeigt während der Partie die eigenen Boni. Die Waage öffnet [Bündnisse und Tribute](docs/teamspiel.md#bündnisse-und-tribute). Mit **Bild auf** öffnest du die [bisherigen Nachrichten](docs/steuerung.md#nachrichten-und-missionsziele).
 
+Das [Modellinventar](docs/modelle.md) ordnet jedes Objekt je Epoche einer Modellfamilie zu und meldet fehlende Bau-, Schadens-, Zerstörungs- und Epochenvarianten mit `node tools/check-models.mjs`.
+
 Mit Bürgern kannst du [Mauern ziehen, Tore setzen und Wachtürme bauen](docs/bauen.md#befestigungen). Wähle Bürger und öffne **Weltwunder** in der Bauleiste. Die [sechs Wunder](docs/wunder-effekte.md) wirken auch bei ausgeschaltetem Wundersieg. Die Lobby legt Anzahl und Haltezeit für den Teamsieg fest.
 
 Der [Szenarioeditor](docs/szenarien.md) verbindet eigene Karten, Ziele und zeitgesteuerte Ereignisse zu Einzelspielerkampagnen.
