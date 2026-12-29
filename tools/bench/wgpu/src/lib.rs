@@ -114,46 +114,8 @@ fn buffer(device: &Device, data: &[f32], usage: BufferUsages) -> Buffer {
 #[wasm_bindgen]
 impl Renderer {
     pub async fn create(canvas: HtmlCanvasElement, gpu: bool) -> Result<Renderer, JsValue> {
-        let mut descriptor = InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = if gpu {
-            Backends::BROWSER_WEBGPU
-        } else {
-            Backends::GL
-        };
-        let instance = Instance::new(descriptor);
-        let width = canvas.width();
-        let height = canvas.height();
-        let surface = instance
-            .create_surface(SurfaceTarget::Canvas(canvas))
-            .map_err(|e| e.to_string())?;
-        let adapter = instance
-            .request_adapter(&RequestAdapterOptions {
-                compatible_surface: Some(&surface),
-                ..Default::default()
-            })
-            .await
-            .map_err(|e| e.to_string())?;
-        let info = adapter.get_info();
-        if info.backend
-            != if gpu {
-                Backend::BrowserWebGpu
-            } else {
-                Backend::Gl
-            }
-        {
-            return Err("Unexpected wgpu backend".into());
-        }
-        let (device, queue) = adapter
-            .request_device(&DeviceDescriptor {
-                required_limits: Limits::downlevel_webgl2_defaults(),
-                ..Default::default()
-            })
-            .await
-            .map_err(|e| e.to_string())?;
-        let config = surface
-            .get_default_config(&adapter, width, height)
-            .ok_or("Unsupported surface")?;
-        surface.configure(&device, &config);
+        let (surface, device, queue, config, name) = backend(canvas, gpu).await?;
+        let (width, height) = (config.width, config.height);
         let shader = device.create_shader_module(include_wgsl!("scene.wgsl"));
         let light = Mat4::orthographic_rh(-36., 36., -36., 36., 1., 150.)
             * Mat4::look_at_rh(Vec3::new(-34., 46., 22.), Vec3::ZERO, Vec3::Y);
@@ -213,7 +175,7 @@ impl Renderer {
             shadow,
             scene,
             batches: vec![],
-            adapter: format!("{:?} {}", info.backend, info.name),
+            adapter: name,
         })
     }
 
@@ -311,4 +273,68 @@ impl Renderer {
         self.queue.present(frame);
         Ok(())
     }
+}
+
+mod river;
+
+async fn backend(
+    canvas: HtmlCanvasElement,
+    gpu: bool,
+) -> Result<
+    (
+        Surface<'static>,
+        Device,
+        Queue,
+        SurfaceConfiguration,
+        String,
+    ),
+    JsValue,
+> {
+    let mut descriptor = InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = if gpu {
+        Backends::BROWSER_WEBGPU
+    } else {
+        Backends::GL
+    };
+    let instance = Instance::new(descriptor);
+    let width = canvas.width();
+    let height = canvas.height();
+    let surface = instance
+        .create_surface(SurfaceTarget::Canvas(canvas))
+        .map_err(|e| e.to_string())?;
+    let adapter = instance
+        .request_adapter(&RequestAdapterOptions {
+            compatible_surface: Some(&surface),
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    let info = adapter.get_info();
+    if info.backend
+        != if gpu {
+            Backend::BrowserWebGpu
+        } else {
+            Backend::Gl
+        }
+    {
+        return Err("Unexpected wgpu backend".into());
+    }
+    let (device, queue) = adapter
+        .request_device(&DeviceDescriptor {
+            required_limits: Limits::downlevel_webgl2_defaults(),
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    let config = surface
+        .get_default_config(&adapter, width, height)
+        .ok_or("Unsupported surface")?;
+    surface.configure(&device, &config);
+    Ok((
+        surface,
+        device,
+        queue,
+        config,
+        format!("{:?} {}", info.backend, info.name),
+    ))
 }
