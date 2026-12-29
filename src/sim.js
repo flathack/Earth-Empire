@@ -1,3 +1,4 @@
+import {traffic,reserve,formation} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
 import {buildings,buildingCosts,footprint as radius,checkSite} from '../web/construction.js'
@@ -42,7 +43,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   if (!Number.isInteger(count) || count < 1 || count > starts.length) throw new RangeError('player count')
-  const game = { settings,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:1,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const [x,z] = starts[i], side = Math.sign(z)
     const stock=settings.stock==='deathmatch'?
@@ -225,8 +226,7 @@ export function command(game,owner,cmd) {
     }
   } else return 'invalid'
   // Stable entity order makes the formation independent of selection order.
-  const columns = Math.ceil(Math.sqrt(units.length))
-  const rows = Math.ceil(units.length/columns)
+  const slots=type==='move'&&units.length>1&&formation(units.length,x,z,game.movement)
   for (const [i,e] of units.entries()) {
     if(type==='attack'&&!hit(game,e,target))continue
     if(type==='build'&&game.construction){
@@ -234,14 +234,12 @@ export function command(game,owner,cmd) {
       continue
     }
     e.order = {...order}
-    if (type==='move' && units.length>1) {
-      const row = Math.floor(i/columns)
-      const width = Math.min(columns,units.length-row*columns)
-      const slot = {
-        x:x+1.25*(i%columns-(width-1)/2),
-        z:z+1.25*(row-(rows-1)/2),
-      }
+    if(slots){
+      const slot=slots(i)
       if (onMap(slot)) Object.assign(e.order,slot)
+      // Separate opposite flows with five lanes in each direction.
+      if(game.movement&&Math.abs(e.z)>4&&Math.abs(e.order.z)>=7&&e.z*e.order.z<0)
+        e.order.lane=Math.sign(e.order.z)*(.6+.96*(i%5))
     }
   }
   return null
@@ -272,6 +270,12 @@ function navigation(game,owner) {
   const cached=cache.get(owner)
   if (cached && buildings.length===cached.buildings.length &&
       buildings.every((e,i)=>e===cached.buildings[i])) return cached
+  const nav=graph(buildings)
+  cache.set(owner,nav)
+  return nav
+}
+
+function graph(buildings){
   const nodes=[]
   for (const x of [-4.9,0,4.9]) for (const z of [-4,4]) nodes.push({x,z})
   for (const b of buildings) {
@@ -283,9 +287,7 @@ function navigation(game,owner) {
       if (onMap(node)) nodes.push(node)
     }
   }
-  const nav={buildings,nodes,edges:new Map()}
-  cache.set(owner,nav)
-  return nav
+  return {buildings,nodes,edges:new Map()}
 }
 
 function clear(nav,a,b) {
@@ -409,11 +411,40 @@ function joinCrew(game,nav,teams,site,worker){
   crew.push(worker)
 }
 
-function work(game,e,byId,nav,repairs,sites,zones) {
+function work(game,e,byId,nav,repairs,sites,zones,grid) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
   if (a.type==='move') {
-    if (approach(nav,e,a,0.01)) e.order=null
+    const {x,z}=e
+    if(grid&&a.blocked>=3){
+      delete a.blocked
+      delete a.lane
+      const obstacles=game.entities.filter(b=>mobile(b)&&!b.order&&b.hp&&distance(e,b)<4)
+      if(obstacles.some(b=>distance(a,b)<.7&&distance(e,b)<1.16)){e.order=null;return}
+      if(obstacles.length){
+        const local=graph(nav.buildings.concat(obstacles))
+        const goal=a.path?.at(-1)??a
+        if(!clear(local,e,goal)&&!obstacles.some(b=>distance(goal,b)<.7))
+          a.detour=route(local,e,goal)
+      }
+    }
+    let crossing
+    if(a.lane){
+      const side=Math.sign(a.lane)
+      if(z*side>=6.85)delete a.lane
+      else {
+        const entering=z*side< -4.65&&Math.abs(x-a.lane)>.65
+        crossing={x:a.lane,z:side*(entering?-5:7)}
+        if(!clear(nav,crossing,crossing)){delete a.lane;crossing=null}
+      }
+    }
+    const via=a.detour?.at(-1)
+    if(via&&!clear(nav,e,via))delete a.detour
+    if(a.detour?.length){
+      if(approach(nav,e,via,.01))a.detour.pop()
+    }else if(crossing)approach(nav,e,crossing,.01)
+    else if (approach(nav,e,a,0.01)) e.order=null
+    if(grid&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to)&&clear(nav,from,to))
     return
   }
   if (a.type==='gather' && (a.returning || e.load && (!target?.hp || e.resource!==yields[target.type]))) {
@@ -433,7 +464,11 @@ function work(game,e,byId,nav,repairs,sites,zones) {
   const weapon=a.type==='attack'&&e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
   const reach=weapon?radius(target)+Math.max(.7,weapon.range):
     target.type==='farm'?.5:radius(target)+.7
-  if (!approach(nav,e,target,reach)) return
+  const {x,z}=e
+  if (!approach(nav,e,target,reach)){
+    if(grid&&a.type==='attack'&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to)&&clear(nav,from,to))
+    return
+  }
   if(a.type==='repair'){
     joinCrew(game,nav,repairs,target,e)
   }else if(a.type==='populate')populate(e,target)
@@ -491,6 +526,7 @@ export function step(game) {
   const byId=new Map(game.entities.map(e=>[e.id,e]))
   // The start-of-tick house count is shared by every attacker.
   const zones=moraleZones(game.entities,game.settings?.moraleMode)
+  const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities):null
   const paths=new Map(),repairs=new Map(),sites=new Map()
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
@@ -499,7 +535,7 @@ export function step(game) {
       if(!paths.has(e.owner))paths.set(e.owner,navigation(game,e.owner))
       const previous=e.order
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
-      work(game,e,byId,paths.get(e.owner),repairs,sites,zones)
+      work(game,e,byId,paths.get(e.owner),repairs,sites,zones,grid)
       if(planned&&!byId.get(previous.target)?.planned)paths.clear()
       if(previous.type==='build'&&previous!==e.order)resume(e,previous)
     }
@@ -532,6 +568,6 @@ export function step(game) {
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
   game.entities=game.entities.filter(e=>e.hp>0)
-  const alive=new Set(game.entities.filter(e=>e.owner>=0&&!['farm','granary','house'].includes(e.type)).map(e=>e.owner))
+  const alive=new Set(game.entities.filter(e=>e.owner>=0&&(!game.movement||!e.planned)&&!['farm','granary','house'].includes(e.type)).map(e=>e.owner))
   if (game.players.length>1 && alive.size===1) game.winner=alive.values().next().value
 }

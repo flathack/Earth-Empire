@@ -18,7 +18,12 @@ function reveal(grid, entity) {
 
 function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
-  return { id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit }
+  const publicState={ id, type, owner, x, z, hp, maxHp }
+  // Match the JSON save format even for contacts remembered across reloads.
+  if(buildLeft!==undefined)publicState.buildLeft=buildLeft
+  if(buildTotal!==undefined)publicState.buildTotal=buildTotal
+  if(unit!==undefined)publicState.unit=unit
+  return publicState
 }
 
 // Update every player, even while disconnected. Version 1 saves without

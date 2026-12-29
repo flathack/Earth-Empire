@@ -223,7 +223,14 @@ function rally(x,z,target){
 }
 $('map').oncontextmenu=e=>{
   e.preventDefault()
-  rally((e.offsetX/e.currentTarget.clientWidth-.5)*100,(e.offsetY/e.currentTarget.clientHeight-.5)*100)
+  if(!game||graphicsLost||building||game.winner!=null)return
+  const x=(e.offsetX/e.currentTarget.clientWidth-.5)*100
+  const z=(e.offsetY/e.currentTarget.clientHeight-.5)*100
+  if(rally(x,z))return
+  if(ids.length&&ids.every(id=>game.entities.some(u=>u.id===id&&u.owner===player&&['villager','soldier'].includes(u.type)))){
+    scene.confirm({x,z},'move')
+    send('move',{x,z})
+  }
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
