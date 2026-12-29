@@ -306,6 +306,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   tuft.setAttribute('color',new THREE.Float32BufferAttribute(tints,3))
   tuft.computeVertexNormals()
   const stalks=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true})
+  stalks.name='wind-grass'
   stalks.onBeforeCompile=shader=>{
     shader.uniforms.elapsed=clock
     shader.vertexShader='uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -335,7 +336,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     const reflect=dry?null:river(scene,grain,clock,lite,terrain)
     return (seconds,renderer,camera)=>{
       clock.value=seconds
-      reflect?.(renderer,camera)
+      if(renderer)reflect?.(renderer,camera)
     }
   }
   // Wooded foothills beyond the playable area.
@@ -367,7 +368,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     clock.value=seconds
     reeds(seconds)
     sway(seconds)
-    reflect(renderer,camera)
+    if(renderer)reflect(renderer,camera)
   }
 }
 

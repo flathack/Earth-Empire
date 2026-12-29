@@ -1,5 +1,7 @@
 # Rust und wgpu bei 200 Soldaten
 
+Die [Flussstudie](../../../docs/fluss-rust.md) prüft zusätzlich die Siedlung aus drei Kamerahöhen mit demselben Grafikgerät.
+
 Der [Rust-Renderer](src/lib.rs) verwendet wgpu 31.0.1 und dieselben [drei Geometrien und Bewegungen](../scene.js) wie Three.js und Babylon.js. Beim Start übergibt der [Browser](../wgpu.js) Positionen, Normalen, Vertexfarben und Instanzmatrizen. Pro Bild folgen Kamera und 200 Matrizen mit zusammen 12.800 Byte. Rust erzeugt die Projektion, die Schattenkarte und das Farbbild. Beide APIs verwenden denselben [Shader](src/scene.wgsl). Der angeforderte Grafikpfad ist fest vorgegeben. Ein fehlender WebGPU-Adapter wird als Ausfall protokolliert.
 
 ## Reproduktion
