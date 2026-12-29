@@ -1,3 +1,4 @@
+import {sightButton} from './occlusion.js'
 import {teamSignals} from './signals.js'
 import {matchHud,idleCitizen} from './hud.js'
 import {playMission} from './campaign.js'
@@ -151,6 +152,7 @@ const teams=teamRoom(room,packet=>{
   ws.send(JSON.stringify(packet))
   return true
 },()=>send('resign'),solo)
+if(scene)sightButton($('sight-mode'),lang,scene.sightMode)
 const signals=teamSignals({lang,scene,sound,notice,
   prepare(){
     endGesture()

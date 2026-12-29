@@ -1,3 +1,4 @@
+import {occlusion} from "./occlusion.js"
 import {patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
@@ -89,6 +90,7 @@ export async function view(canvas,map,onRecovered,measure){
   }
   const morale=moraleView(scene,height)
   const traces=fireEffects(scene,height),damage=damageEffects(scene,height)
+  const sightMode=occlusion()
   const nodes=new Map(),center=new T.Vector3(),keys=new Set()
   let yaw=-.38,distance=38,game,selected=[]
   const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe09b,side:T.DoubleSide}))
@@ -152,6 +154,7 @@ export async function view(canvas,map,onRecovered,measure){
   // A discontinuous replay seek can turn a finished hall back into a
   // foundation. Recreate its scaffold and discard obsolete shots and poses.
   function removeNode(node){
+    sightMode.remove(node)
     node.getObjectByName('ground-support')?.dispose()
     releaseRig(node)
     scene.remove(node)
@@ -263,6 +266,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         mark.scale.setScalar(e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
+        if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
       const node=nodes.get(e.id)
       // Keep trotting for the entire server step, including interpolated frames.
@@ -374,8 +378,7 @@ export async function view(canvas,map,onRecovered,measure){
     const point=ground(x,y)
     // A ridge in front of a unit must also occlude its selection target.
     const limit=generated&&point?ray.ray.origin.distanceTo(point)+.08:Infinity
-    let hit=ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true).find(h=>(h.object.visible||h.object.isSkinnedMesh)&&h.distance<=limit)?.object
-    while(hit&&!hit.userData.id)hit=hit.parent
+    const hit=sightMode.pick(ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true),limit)
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
       (e.buildLeft||e.type==='archery'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
@@ -598,6 +601,7 @@ export async function view(canvas,map,onRecovered,measure){
     measure?.('terrain')
     animals?.(world*.001);terrain?.(world*.001,renderer,camera)
     measure?.('scene')
+    sightMode.update(camera,nodes)
     renderer.render(scene,camera)
     measure?.('end')
     if(recovering&&!contextLost()){
@@ -605,5 +609,5 @@ export async function view(canvas,map,onRecovered,measure){
       onRecovered?.()
     }
   })
-  return {flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
+  return {sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
 }

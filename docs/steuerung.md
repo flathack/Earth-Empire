@@ -13,6 +13,7 @@ Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienu
 - Linksklick wählt ein Ziel, ein gezogener Rahmen eigene bewegliche Einheiten. Strg + Klick oder Strg + Rahmen erweitert die Auswahl. Doppelklick wählt eigene Einheiten desselben Typs im Bildausschnitt.
 - Umschalt + Ziffer speichert die eigene Auswahl in einer von zehn Gruppen. Eine Ziffer ruft die Gruppe ab. Zweimal dieselbe Ziffer innerhalb von 400 ms zentriert die Kamera auf den noch vorhandenen Mitgliedern. Die zehn Schaltflächen unten verwenden dieselben Gruppen. Umschalt + Klick speichert, Klick ruft ab und Doppelklick zentriert. Die Gruppen gelten für die laufende Seite.
 - Rechtsklick erteilt den zum Ziel passenden Auftrag, etwa Bewegung, Sammeln, Reparatur oder Angriff. Umschalt + Rechtsklick hängt Wegpunkte an. Strg + Rechtsklick auf den Boden lässt Truppen unterwegs angreifen. Rechtsziehen bestimmt die Blickrichtung am Ziel.
+- Das **Auge** unter der Minikarte wechselt zwischen Automatik, durchsichtig und blickdicht. Die Automatik prüft die Sichtlinie von der Kamera zum Oberkörper jeder sichtbaren Einheit. Ein Dach oder Baum in dieser Linie wird durchlässig. Ein Klick trifft dann die Einheit dahinter. Ohne Einheit am Mauszeiger bleibt das Gebäude oder der Baum anwählbar. F5 bleibt im Browser zum Neuladen frei.
 - Die [Flagge unter der Minikarte](teamspiel.md#signal-auf-der-minikarte) setzt per Linksklick auf Karte oder Welt einen Treffpunkt für das eigene Team. Esc bricht die Zielwahl ab.
 - Auf der Minikarte springt die Kamera mit Linksklick zum Ziel. Ein Rechtsklick schickt die Auswahl dorthin oder setzt den Sammelpunkt eines Produktionsgebäudes. Die Größe der Oberfläche verändert die Zielposition nicht.
 - Gebäude folgen dem freien Klickpunkt. Die Bauprüfung im Rust-Kern, die Platzierung in der Welt und das Replay verwenden weiterhin Nachkommastellen. Die Anzeige nennt benötigte Kasernen für den Epochenwechsel, Baufortschritt und die Restzeit des ersten Auftrags. Ein Balken zeigt den Fortschritt von Bau, Forschung oder Produktion.
@@ -40,7 +41,7 @@ Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Engli
 
 ## Gestaltungsziel für die Spieloberfläche
 
-[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Aktionssymbole, individuelle Porträts und Sichtumschaltung sind noch offen. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
+[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Aktionssymbole und individuelle Porträts sind noch offen. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
 
 | Bereich | Ziel für die laufende Partie |
 | --- | --- |
@@ -61,3 +62,5 @@ Bei der Abnahme dieselbe Spielsituation vor und nach dem Umbau aufnehmen. Bürge
 Die Symbole in [stock-art.svg](../web/stock-art.svg) und [hud-relief.svg](../web/hud-relief.svg) sind eigene Vektorzeichnungen. Die Reliefs stehen für Kategorien. Die Aktionsliste verwendet weiterhin Text und lässt sich bei wenig Platz vertikal scrollen.
 
 Nach dem Docker-Start prüft `GPU=1 node tests/hud.mjs` die Anordnung, die Auswahl freier Bürger, Gruppen und die stabile Position der Anzeigen in Deutsch und Englisch bei 390 × 844, 640 × 480, 800 × 600, 1280 × 720, 1920 × 1080 und 2560 × 1440. `node tests/controls.mjs` prüft zusätzlich die vier Skalierungen aus #79, Kamerasprünge, Sammelpunkte und Ausbildungsfortschritt. Mit Chromium 151, Vulkan, Ryzen 7 7800X3D und RTX 5070 Ti ergaben die acht kurzen Messungen in der Siedlung jeweils rund 60 Bilder/s über 30 Bildintervalle. Für große Gefechte ist eine eigene Messung erforderlich.
+
+Die Reihenfolge der Sichtmodi folgt dem Abschnitt „Hidden Units“ im lokalen Handbuch. `node tests/occlusion.mjs` klickt bei 1280 × 720 viermal auf denselben Punkt. Die Auswahl wechselt von Bürger zu Bürger, Stadtzentrum und zurück zum Bürger. [Automatik](bilder/steuerung/sight-auto.jpg) und [blickdichte Dächer](bilder/steuerung/sight-solid.jpg) zeigen die Sicht vor dem jeweiligen Klick. `node --test tests/occlusion.test.js` prüft zusätzlich Bäume, geteilte Materialien, die Geländegrenze und das Entfernen einer Einheit aus der Sicht.

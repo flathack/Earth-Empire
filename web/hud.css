@@ -130,9 +130,14 @@ body:has(#waiting[open]) footer{visibility:hidden}
 }
 #navigation{position:relative}
 #map-tools{display:flex;width:100%;gap:3px}
-#flare{margin:0;padding:0 6px;height:25px;border-color:#ab9468;background:#25352f}
-#flare svg{display:block}
-#flare:hover,#flare[aria-pressed=true]{background:#765426;border-color:#ffdf91}
+#sight-mode .slash,#sight-mode .auto{display:none}
+#sight-mode[data-mode=solid] .slash,#sight-mode[data-mode=auto] .auto{display:block;stroke:#ffe09f}
+#sight-mode[data-mode=clear]{background:#765426;border-color:#ffdf91}
+#map-tools #idle{flex:1;min-width:0;white-space:nowrap}
+#map-tools :is(#sight-mode,#flare){padding:0 3px}
+#sight-mode,#flare{margin:0;padding:0 6px;height:25px;border-color:#ab9468;background:#25352f}
+#sight-mode svg,#flare svg{display:block}
+#sight-mode:hover,#flare:hover,#flare[aria-pressed=true]{background:#765426;border-color:#ffdf91}
 #flare-note{position:absolute;bottom:calc(100% + 6px);right:0;white-space:nowrap;padding:4px 10px;color:#ffdf91;background:#10201df5;border:1px solid #aa8e54}
 body:has(#flare[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
 /* Portrait screens need a full-width selection heading for translated names. */
