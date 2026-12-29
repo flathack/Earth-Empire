@@ -59,7 +59,7 @@ test('fort rules are versioned in the Rust core and keep the project table',()=>
     assert.equal(fortScale(101,450,675,revision),152)
     assert.equal(fortScale(300,900,450,revision),150)
   }
-  for(const bad of [0,4]){
+  for(const bad of [0,4,2**32+3,3-2**32]){
     assert.equal(fortSpec('wall',bad),null)
     assert.equal(fortAvailable('wall',3,bad),false)
     assert.equal(fortSight('wall',0,bad),0)
@@ -292,11 +292,39 @@ for(const profile of ['EE','AoC']){
     const blocked=structuredClone(game)
     Object.assign(blocked.entities.find(e=>e.id===ids[0]),{x:center.x,z:center.z+1.4})
     assert.equal(command(blocked,0,order),'site')
+    for(const patch of [
+      {hp:2**32+1},{hp:1.5},{maxHp:2**32+450},{buildTotal:'35'},
+      {buildTotal:2**32+35},{buildLeft:null},{ishtarBase:0},{ishtarBase:null},
+      {ishtarBase:450,maxHp:900},{ishtarBase:450,maxHp:675,buildLeft:1}
+    ]){
+      const bad=structuredClone(game)
+      Object.assign(bad.entities.find(e=>e.id===id),patch)
+      const before=structuredClone(bad)
+      assert.equal(command(bad,0,order),'site')
+      assert.deepEqual(bad,before)
+      assert.throws(()=>checkSave({version:1,seats:['a','b'],game:bad}),/Befestigung/)
+    }
     const boosted=structuredClone(game)
     const damaged=boosted.entities.find(e=>e.id===id)
     Object.assign(damaged,{ishtarBase:450,hp:225,maxHp:675})
     assert.equal(command(boosted,0,order),null)
     assert.deepEqual([damaged.hp,damaged.maxHp,damaged.ishtarBase],[375,1125,750])
+    checkSave({version:1,seats:['a','b'],game:boosted})
+    const tournament=structuredClone(game)
+    tournament.settings.moraleMode='tournament'
+    const last=tournament.entities.find(e=>e.id===id)
+    Object.assign(last,{ishtarBase:450,hp:1,maxHp:900})
+    assert.equal(command(tournament,0,order),null)
+    assert.deepEqual([last.hp,last.maxHp,last.ishtarBase],[2,1500,750])
+    for(const snapshot of [boosted,tournament]){
+      const fog=updateVision(snapshot)
+      const match={version:1,seats:['a','b'],game:snapshot,fog,replay:recordFrom(snapshot,fog)}
+      const {payload,format}=JSON.parse(JSON.stringify(encodeMatch(match)))
+      checkSave({...payload,format})
+      assert.equal(checksum(payload.game),checksum(snapshot))
+      payload.replay.initial.game.entities.find(e=>e.id===id).ishtarBase=450
+      assert.throws(()=>checkSave({...payload,format}),/Befestigung/)
+    }
     const stock=structuredClone(game.players),{x,z}=center
     assert.equal(command(game,0,order),null)
     recordOrder(data,0,2,order)

@@ -1,6 +1,6 @@
 import {gateSite} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
-import {fortSpec,isFort,fortSupported,fortAvailable,fortIshtar,fortScale,wallLine} from '../web/forts.js'
+import {kindId,isFort,fortSupported,wallLine} from '../web/forts.js'
 
 // Validate all segments against the previous reservations. Only commit the
 // debits, unit relocations and build queues when the entire order succeeds.
@@ -42,33 +42,28 @@ export function defend(game,tower,hostile,retaliate){
   retaliate(game,target,tower)
 }
 
+// Reject invalid wire values before the WebAssembly ABI can truncate them.
+const uint=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff
+function state(game,e,convert){
+  const epoch=game.players?.[e.owner]?.epoch
+  if(!uint(e.owner)||!uint(epoch)||!fortSupported(game.forts)||
+    !Number.isFinite(e.x)||!Number.isFinite(e.z)||
+    ![e.buildTotal,e.buildLeft,e.hp,e.maxHp].every(uint)||
+    (e.ishtarBase!==undefined&&(!uint(e.ishtarBase)||!e.ishtarBase)))return 0
+  return kernel.fort_state(game.forts,epoch,game.settings.moraleMode==='tournament',
+    kindId(e.type),e.buildTotal,e.buildLeft,e.hp,e.maxHp,e.ishtarBase??0,convert)
+}
+
 export function validForts(game){
-  const revision=game.forts
-  return (game.entities??[]).every(e=>{
-    if(!isFort(e.type))return true
-    if(!fortSupported(revision))return false
-    const {hp,ticks}=fortSpec(e.type,revision)
-    const boosted=e.ishtarBase!==undefined
-    return Number.isInteger(e.owner)&&game.players[e.owner]&&
-      fortAvailable(e.type,game.players[e.owner].epoch,revision)&&Number.isFinite(e.x)&&Number.isFinite(e.z)&&
-      e.buildTotal===ticks&&Number.isInteger(e.buildLeft)&&e.buildLeft>=0&&e.buildLeft<=ticks&&
-      Number.isInteger(e.hp)&&e.hp>0&&e.hp<=e.maxHp&&
-      (boosted?!e.buildLeft&&e.ishtarBase===hp&&e.maxHp===fortIshtar(hp,game.settings.moraleMode==='tournament',revision):e.maxHp===hp)
-  })
+  return (game.entities??[]).every(e=>!isFort(e.type)||state(game,e,false))
 }
 
 export function openGate(game,wall){
-  const revision=game.forts
-  if(!fortAvailable('gate',game.players[wall.owner].epoch,revision)||!gateSite(game,wall))return 'site'
-  const {hp,ticks}=fortSpec('gate',revision)
-  let maximum=hp
-  if(wall.ishtarBase!==undefined){
-    wall.ishtarBase=hp
-    maximum=fortIshtar(hp,game.settings.moraleMode==='tournament',revision)
-  }
-  wall.hp=fortScale(wall.hp,wall.maxHp,maximum,revision)
-  wall.maxHp=maximum
-  wall.buildTotal=ticks
-  wall.type='gate'
+  if(!gateSite(game,wall))return 'site'
+  const ptr=state(game,wall,true)
+  if(!ptr)return 'site'
+  const [buildTotal,hp,maxHp,base]=new Uint32Array(kernel.memory.buffer,ptr,4)
+  Object.assign(wall,{type:'gate',buildTotal,hp,maxHp})
+  if(base)wall.ishtarBase=base
   return null
 }

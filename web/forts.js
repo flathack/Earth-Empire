@@ -2,12 +2,12 @@ import {kernel} from './kernel.js'
 
 export const fortKinds=['wall','gate','tower']
 export const fortLatest=kernel.fort_latest()
-const kindId=kind=>fortKinds.indexOf(kind)+1
+export const kindId=kind=>fortKinds.indexOf(kind)+1
 
 // Project values until the comparison matches are available. Every consumer
 // receives the revision stored in game.forts so old saves stay reproducible.
 export function fortSupported(revision){
-  return Number.isInteger(revision)&&!!kernel.fort_supported(revision)
+  return Number.isInteger(revision)&&revision>0&&revision<=0xffffffff&&!!kernel.fort_supported(revision)
 }
 export function fortSpec(kind,revision=fortLatest){
   if(!fortKinds.includes(kind)||!fortSupported(revision))return null

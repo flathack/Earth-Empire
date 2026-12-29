@@ -34,12 +34,13 @@ Ziehe einen geraden Mauerzug von mehr als sechs Metern und warte, bis mindestens
 
 ![Einzeltor links und umgebaute Mauer rechts](bilder/befestigungen/umbau.jpg)
 
-Die vier flankierenden Stücke bleiben erhalten. Nur die Mitte wechselt Typ und maximale Trefferpunkte. Bei Schäden bleibt der relative Zustand mit der bisherigen Rundung auf ganze Trefferpunkte erhalten. Der Ischtar-Bonus wird auf den neuen Grundwert übertragen. Die Torachse folgt dem Mauerzug. Die Mitte behält ihre genaue Position und Kennung, auch bei schrägen Mauern. Der Umbau benötigt keinen Bürger und erfolgt im Projekt sofort. Die Referenzdauer ist noch ungeklärt.
+Die vier flankierenden Stücke bleiben erhalten. Nur die Mitte wechselt Typ und maximale Trefferpunkte. Rust berechnet die neuen Trefferpunkte aus dem bisherigen Anteil und rundet auf den nächsten ganzen Punkt auf. Eine Mauer mit 101 von 450 TP ergibt ein Tor mit 169 von 750 TP. Der Ischtar-Bonus wird auf den neuen Grundwert übertragen. Die Torachse folgt dem Mauerzug. Die Mitte behält ihre genaue Position und Kennung, auch bei schrägen Mauern. Der Umbau benötigt keinen Bürger und erfolgt im Projekt sofort. Die Referenzdauer ist noch ungeklärt.
 
 ### Regeln und Versionierung
 
 Die Regeln liegen versioniert im [Rust-Kern](../crates/earth-sim/src/forts.rs). Revision 1 entspricht der ersten Fassung aus #176 und bleibt für bestehende Spielstände und Wiederholungen erhalten. Neue reguläre Partien verwenden die Speicherkomponente `forts: 3` und den Befehl `wallLine` in Version 3. Nur diese Revision erlaubt `openGate`. Der Server prüft Geometrie, Besitz und Platz mit dem aktuellen Spielstand.
 
+- Beim Laden, bei der Prüfung des Replay-Starts und beim Umbau prüft `FortState` in Rust die Epoche, Bauzeit, Restarbeit, Trefferpunkte und den Ischtar-Grundwert. Der Server verwirft ungültige Zahlen vor der Übergabe an WebAssembly, damit etwa übergroße Werte nicht auf 32 Bit gekürzt werden.
 - Preise, Arbeitsschritte und Grund-TP je Bauwerk stammen aus der versionierten Tabelle.
 - Erstattung, Turmreichweite, Schaden, Zielauswahl, Nachladezeit, Sicht und die Ischtar-Skalierung werden mit derselben Revision abgefragt.
 - Die Universität erhöht in allen drei Revisionen die Sicht von Befestigungen, aber nicht ihre Trefferpunkte. Eine eigene Modernisierungsreihe für Mauern, Tore und Türme ist noch nicht umgesetzt.

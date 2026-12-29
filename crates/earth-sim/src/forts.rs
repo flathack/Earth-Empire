@@ -229,9 +229,143 @@ pub extern "C" fn gate_slot(revision: u32, dx: f64, dz: f64, x: f64, z: f64) -> 
     0
 }
 
+/// Persisted construction and health fields. The host resolves the owner,
+/// world position and neighbours before applying a transition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FortState {
+    pub kind: u32,
+    pub total: u32,
+    pub left: u32,
+    pub hp: u32,
+    pub maximum: u32,
+    pub ishtar_base: Option<u32>,
+}
+
+impl FortState {
+    pub fn valid(self, revision: u32, epoch: u32, tournament: bool) -> bool {
+        let Some(spec) = fort(revision, self.kind) else {
+            return false;
+        };
+        fort_available(revision, self.kind, epoch)
+            && self.total == spec.ticks
+            && self.left <= self.total
+            && (1..=self.maximum).contains(&self.hp)
+            && match self.ishtar_base {
+                None => self.maximum == spec.hp,
+                Some(base) => {
+                    self.left == 0
+                        && base == spec.hp
+                        && self.maximum == fort_ishtar(revision, base, tournament)
+                }
+            }
+    }
+
+    pub fn convert(self, revision: u32, epoch: u32, tournament: bool) -> Option<Self> {
+        if revision != 3
+            || self.kind != KIND_WALL
+            || self.left != 0
+            || !self.valid(revision, epoch, tournament)
+            || !fort_available(revision, KIND_GATE, epoch)
+        {
+            return None;
+        }
+        let gate = fort(revision, KIND_GATE)?;
+        let ishtar_base = self.ishtar_base.map(|_| gate.hp);
+        let maximum = ishtar_base.map_or(gate.hp, |base| fort_ishtar(revision, base, tournament));
+        Some(Self {
+            kind: KIND_GATE,
+            total: gate.ticks,
+            left: 0,
+            hp: fort_scale(revision, self.hp, self.maximum, maximum),
+            maximum,
+            ishtar_base,
+        })
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod state_adapter {
+    use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        static RESULT: Cell<[u32; 4]> = const { Cell::new([0; 4]) };
+    }
+
+    // Zero means rejected. The result is consumed synchronously by the host.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn fort_state(
+        revision: u32,
+        epoch: u32,
+        tournament: bool,
+        kind: u32,
+        total: u32,
+        left: u32,
+        hp: u32,
+        maximum: u32,
+        base: u32,
+        convert: bool,
+    ) -> *const u32 {
+        let state = FortState {
+            kind,
+            total,
+            left,
+            hp,
+            maximum,
+            ishtar_base: (base != 0).then_some(base),
+        };
+        let next = if convert {
+            state.convert(revision, epoch, tournament)
+        } else {
+            state.valid(revision, epoch, tournament).then_some(state)
+        };
+        let Some(next) = next else {
+            return std::ptr::null();
+        };
+        RESULT.with(|out| {
+            out.set([
+                next.total,
+                next.hp,
+                next.maximum,
+                next.ishtar_base.unwrap_or(0),
+            ]);
+            out.as_ptr().cast()
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_damage_level_survives_conversion_and_reload() {
+        for tournament in [false, true] {
+            for ishtar_base in [None, Some(450)] {
+                let maximum = ishtar_base.map_or(450, |base| fort_ishtar(3, base, tournament));
+                for hp in 1..=maximum {
+                    let wall = FortState {
+                        kind: KIND_WALL,
+                        total: 35,
+                        left: 0,
+                        hp,
+                        maximum,
+                        ishtar_base,
+                    };
+                    let gate = wall.convert(3, 3, tournament).unwrap();
+                    assert!(gate.valid(3, 3, tournament));
+                    assert_eq!(gate.kind, KIND_GATE);
+                    assert_eq!(gate.ishtar_base, ishtar_base.map(|_| 750));
+                    assert_eq!(gate.hp, (hp * gate.maximum).div_ceil(maximum));
+                    assert!(gate.convert(3, 3, tournament).is_none());
+                    for rev in [1, 2] {
+                        assert!(wall.valid(rev, 3, tournament));
+                        assert!(wall.convert(rev, 3, tournament).is_none());
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn exact_endpoints_and_no_walkable_gaps() {
