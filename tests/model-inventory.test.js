@@ -1,0 +1,84 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {INVENTORY_VERSION,inventory,report} from '../tools/check-models.mjs'
+import {catalogue} from '../tools/catalogue.mjs'
+import {hasDamageSmoke} from '../web/damage-fx.js'
+
+for(const profile of ['EE','AoC']){
+  test(profile+' model inventory covers every catalogue object and epoch',()=>{
+    const cat=catalogue(profile)
+    const first=inventory(profile),second=inventory(profile)
+    assert.deepEqual(first,second)
+    assert.equal(first.version,INVENTORY_VERSION)
+    assert.deepEqual(first.errors,[])
+    assert.equal(first.profile,profile)
+    assert.equal(first.maxEpoch,profile==='AoC'?15:14)
+    const buildings=first.objects.filter(o=>o.kind==='building')
+    assert.deepEqual(buildings.map(o=>o.id).sort(),cat.buildings.map(b=>b.id).sort())
+    const catalogueUnits=first.objects.filter(o=>o.kind==='unit'&&!o.refit)
+    assert.deepEqual(catalogueUnits.map(o=>o.id).sort(),cat.units.map(u=>u.id).sort())
+    const refits=first.objects.filter(o=>o.refit)
+    assert.equal(refits.length,cat.refits.length)
+    for(const refit of refits)assert.ok(cat.refits.some(r=>r.object===refit.object&&r.from<=refit.from))
+    assert.equal(first.summary.objects,first.objects.length)
+    assert.equal(first.summary.buildings,cat.buildings.length)
+    assert.equal(first.summary.units,cat.units.length+cat.refits.length)
+    assert.equal(first.summary.rows,first.objects.reduce((n,o)=>n+o.epochs.length,0))
+    assert.equal(first.summary.rows,Object.values(first.epochs).reduce((n,rows)=>n+rows.length,0))
+    for(const object of first.objects){
+      assert.ok(object.family&&object.builder&&object.module,object.id)
+      assert.ok(object.materials.length&&object.animations.length&&object.states.length,object.id)
+      assert.ok(object.epochs.length>0,object.id)
+      assert.ok(object.epochs.every(epoch=>Number.isInteger(epoch)&&epoch>=1&&epoch<=first.maxEpoch),object.id)
+      for(const epoch of object.epochs){
+        assert.ok(first.epochs[epoch].some(row=>row.kind===object.kind&&row.id===object.id&&row.object===object.object),object.id+'@'+epoch)
+      }
+    }
+    for(let epoch=1;epoch<=first.maxEpoch;epoch++){
+      assert.ok(first.epochs[epoch].length>0,'empty epoch '+epoch)
+    }
+    const ee=profile==='EE'
+    const epoch3=first.epochs[3].map(row=>row.id)
+    assert.ok(epoch3.includes('wall')&&epoch3.includes('gate')&&epoch3.includes('farm')&&epoch3.includes('university'))
+    const epoch1=first.epochs[1].map(row=>row.id)
+    assert.ok(epoch1.includes('tower')&&epoch1.includes('house')&&!epoch1.includes('wall'))
+    assert.equal(first.epochs[first.maxEpoch].some(row=>row.id==='watchman'),!ee)
+
+    const missing=new Map(first.objects.map(o=>[o.id,o.missing]))
+    for(const building of buildings){
+      assert.deepEqual(building.missing.filter(gap=>gap==='ruin-model'),['ruin-model'])
+      assert.equal(building.missing.includes('damage-smoke'),!hasDamageSmoke(building.id),building.id)
+      assert.equal(building.missing.includes('epoch-variants'),building.epochs.length>1,building.id)
+    }
+    assert.equal(first.missing['ruin-model'],buildings.length)
+    assert.equal(first.missing['damage-smoke'],10)
+    for(const unit of first.objects.filter(o=>o.kind==='unit')){
+      if(unit.family==='vessel'){
+        assert.ok(unit.missing.includes('wreck-model')&&unit.missing.includes('upgrade-variants'),unit.id)
+        assert.ok(unit.variants?.includes('transport'))
+      }else{
+        assert.ok(unit.missing.includes('death-animation'),unit.id)
+        assert.equal(unit.missing.includes('mount-model'),['elephant-archer','chariot-archer','cavalry-archer'].includes(unit.id),unit.id)
+      }
+      assert.equal(unit.missing.includes('epoch-variants'),unit.epochs.length>1,unit.id)
+    }
+    assert.equal(first.missing['mount-model'],3)
+    assert.deepEqual(Object.keys(first.missing).sort(),
+      ['damage-smoke','death-animation','epoch-variants','mount-model','ruin-model','upgrade-variants','wreck-model'])
+    const text=report(profile)
+    assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
+    assert.match(text,/missing: damage-smoke=10/)
+    assert.ok(!text.includes('ERROR'))
+  })
+}
+
+test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
+  const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
+  assert.match(text,/EE: 70 objects, 21 buildings, 49 units, 461 epoch rows/)
+  assert.match(text,/AoC: 71 objects, 21 buildings, 50 units, 501 epoch rows/)
+  const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
+  assert.equal(json.length,2)
+  assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])
+  assert.equal(json[0].errors.length,0)
+})

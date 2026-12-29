@@ -16,6 +16,8 @@ const vents=new Map([
   ['granary',    [.32,2.51,.19]],
   ['farm',       [.21,.77,-.32]]
 ])
+// The renderer only produces smoke, embers and glow for these building types.
+export const hasDamageSmoke=type=>vents.has(type)
 const limit=96, sprites=20
 
 // One instanced draw. Each building contributes a single packed attribute,

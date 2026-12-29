@@ -1,0 +1,197 @@
+// Static model and state inventory for every catalogue object ID. The
+// inventory describes the project assets currently shipped with the client
+// and reports gaps against the complete per-epoch state set.
+import {pathToFileURL} from 'node:url'
+import {catalogue} from './catalogue.mjs'
+import {hasDamageSmoke} from '../web/damage-fx.js'
+import {wonderTypes} from '../web/wonders.js'
+
+export const INVENTORY_VERSION=1
+
+const families={
+  fort:{
+    builder:'fortModel',module:'web/models.js',epochAware:false,
+    materials:['MeshStandardMaterial with vertex colours and team banner','castShadow/receiveShadow'],
+    animations:['build-rise'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  wonder:{
+    builder:'wonderModel',module:'web/wonder-models.js',epochAware:false,
+    materials:['PBR clay/wood/reed maps with normal maps','vertex-coloured bronze and team cloth','castShadow/receiveShadow'],
+    animations:['build-progress'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  temple:{
+    builder:'templeModel',module:'web/temple.js',epochAware:false,
+    materials:['PBR clay/wood/reed maps with vertex colours and team cloth','castShadow/receiveShadow'],
+    animations:['build-drop'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  hospital:{
+    builder:'hospitalModel',module:'web/hospital.js',epochAware:false,
+    materials:['PBR clay/wood/reed maps with vertex colours and team cloth','castShadow/receiveShadow'],
+    animations:['build-drop'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  university:{
+    builder:'universityModel',module:'web/university.js',epochAware:false,
+    materials:['PBR clay/wood maps with vertex colours, metal batch and team cloth','castShadow/receiveShadow'],
+    animations:['build-phases'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  house:{
+    builder:'houseModel',module:'web/house.js',epochAware:false,
+    materials:['PBR clay/wood/reed maps with vertex colours and dyed timber','castShadow/receiveShadow'],
+    animations:['build-drop'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  civic:{
+    builder:'civicModel',module:'web/civic-models.js',epochAware:false,
+    materials:['lodge PBR material','PBR clay/wood/reed batches with team banners and bronze','castShadow/receiveShadow'],
+    animations:['build-drop'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  lodge:{
+    builder:'models.js lodge assembly',module:'web/models.js',epochAware:false,
+    materials:['lodge PBR material with vertex-coloured additions and team banner','castShadow/receiveShadow'],
+    animations:['build-drop'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  farm:{
+    builder:'farmModel',module:'web/farm.js',epochAware:false,
+    materials:['DataTexture map/bumpMap MeshStandardMaterial with vertex colours','castShadow/receiveShadow'],
+    animations:['build-drop'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  dock:{
+    builder:"fishingModel('dock')",module:'web/fishing.js',epochAware:false,
+    materials:['MeshStandardMaterial wood/reed/rope vertex colours with team stripe','castShadow/receiveShadow'],
+    animations:['dock-progress'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  vessel:{
+    builder:"fishingModel('boat')",module:'web/fishing.js',epochAware:false,
+    materials:['MeshStandardMaterial wood/reed/cloth vertex colours with team stripe','castShadow/receiveShadow'],
+    animations:['bob'],
+    states:['complete','damaged','destroyed'],
+    variants:['fishing','transport'],
+  },
+  person:{
+    builder:'person',module:'web/people.js',epochAware:false,
+    materials:['articulated rig with garment surface controls for cloth, leather, skin and metal'],
+    animations:['idle','walk','work','attack'],
+    states:['complete','damaged','destroyed'],
+  },
+}
+
+const buildingFamilies={
+  wall:'fort',gate:'fort',tower:'fort',
+  babel:'wonder',ishtar:'wonder',zeus:'wonder',alexandria:'wonder',pharos:'wonder',colosseum:'wonder',
+  dock:'dock',house:'house',settlement:'civic',capital:'civic',
+  barracks:'lodge',archery:'lodge',town:'lodge',
+  farm:'farm',granary:'farm',
+  temple:'temple',hospital:'hospital',university:'university',
+}
+
+const mounted=new Set(['elephant-archer','chariot-archer','cavalry-archer'])
+
+function buildingEpochs(profile){
+  const max=profile==='AoC'?15:14
+  return {
+    wall:[3,max],gate:[3,max],tower:[1,max],
+    ...Object.fromEntries(wonderTypes.map(type=>[type,[3,max]])),
+    dock:[2,max],house:[1,max],settlement:[1,max],capital:[1,max],
+    barracks:[1,max],archery:[2,6],town:[1,max],
+    farm:[3,max],granary:[3,max],temple:[1,max],hospital:[3,max],university:[3,max],
+  }
+}
+
+function unitFamily(unit){
+  if(unit.id==='boat')return 'vessel'
+  if(unit.site==='temple'&&(unit.id==='priest'||unit.id==='prophet'))return 'person'
+  return 'person'
+}
+
+function entries(profile){
+  const cat=catalogue(profile),max=profile==='AoC'?15:14,errors=[]
+  const result=[]
+  const add=(entry)=>{
+    const meta=families[entry.family]
+    if(!meta){errors.push(`Unknown model family ${entry.family} for ${entry.kind} ${entry.id}`);return}
+    const missing=[]
+    if(entry.epochs.length>1&&!meta.epochAware)missing.push('epoch-variants')
+    if(entry.kind==='building'){
+      if(!hasDamageSmoke(entry.id))missing.push('damage-smoke')
+      missing.push('ruin-model')
+    }else if(entry.family==='vessel'){
+      missing.push('wreck-model','upgrade-variants')
+    }else{
+      missing.push('death-animation')
+      if(mounted.has(entry.id))missing.push('mount-model')
+    }
+    result.push({...entry,builder:meta.builder,module:meta.module,
+      materials:meta.materials,animations:meta.animations,states:meta.states,
+      ...(meta.variants?{variants:meta.variants}:{}),missing})
+  }
+  const spans=buildingEpochs(profile)
+  for(const b of cat.buildings){
+    const family=buildingFamilies[b.id]
+    if(!family){errors.push(`Unmapped building ${b.id}`);continue}
+    const [from,to]=spans[b.id]??[1,max]
+    add({kind:'building',id:b.id,object:b.object,family,
+      epochs:Array.from({length:to-from+1},(_,i)=>from+i)})
+  }
+  for(const u of cat.units){
+    const family=unitFamily(u)
+    add({kind:'unit',id:u.id,object:u.object,family,site:u.site,from:u.from,to:u.to,
+      epochs:Array.from({length:u.to-u.from+1},(_,i)=>u.from+i)})
+  }
+  for(const [i,refit] of cat.refits.entries()){
+    add({kind:'unit',id:`boat-refit-${i+1}`,object:refit.object,family:'vessel',site:'dock',
+      from:refit.from,to:max,refit:true,
+      epochs:Array.from({length:max-refit.from+1},(_,e)=>refit.from+e)})
+  }
+  // The transport shares the boat model and is a visual variant, not a new object ID.
+  const transport=cat.units.find(u=>u.id==='boat')
+  if(transport&&!families.vessel.variants.includes('transport'))errors.push('Missing transport variant')
+  return {result,errors,max}
+}
+
+export function inventory(profile){
+  if(profile!=='EE'&&profile!=='AoC')throw new RangeError('profile')
+  const {result,errors,max}=entries(profile)
+  const byEpoch={}
+  for(let epoch=1;epoch<=max;epoch++)byEpoch[epoch]=[]
+  for(const entry of result){
+    for(const epoch of entry.epochs){
+      byEpoch[epoch].push({kind:entry.kind,id:entry.id,object:entry.object,family:entry.family})
+    }
+  }
+  for(const epoch of Object.keys(byEpoch))byEpoch[epoch].sort((a,b)=>a.kind.localeCompare(b.kind)||a.object-b.object||a.id.localeCompare(b.id))
+  const missing={}
+  for(const entry of result)for(const gap of entry.missing)missing[gap]=(missing[gap]??0)+1
+  const familyCounts={}
+  for(const entry of result)familyCounts[entry.family]=(familyCounts[entry.family]??0)+1
+  return {version:INVENTORY_VERSION,profile,maxEpoch:max,
+    objects:result,epochs:byEpoch,errors,missing,familyCounts,
+    summary:{objects:result.length,buildings:result.filter(e=>e.kind==='building').length,
+      units:result.filter(e=>e.kind==='unit').length,
+      rows:result.reduce((n,e)=>n+e.epochs.length,0)}}
+}
+
+export function report(profile){
+  const value=inventory(profile)
+  const lines=[`${profile}: ${value.summary.objects} objects, ${value.summary.buildings} buildings, ${value.summary.units} units, ${value.summary.rows} epoch rows`]
+  lines.push('  families: '+Object.entries(value.familyCounts).map(([k,v])=>`${k}=${v}`).join(', '))
+  lines.push('  missing: '+Object.entries(value.missing).sort().map(([k,v])=>`${k}=${v}`).join(', '))
+  for(const error of value.errors)lines.push('  ERROR: '+error)
+  return lines.join('\n')
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const json=process.argv.includes('--json')
+  const values=['EE','AoC'].map(inventory)
+  if(json)process.stdout.write(JSON.stringify(values,null,2)+'\n')
+  else process.stdout.write(values.map(v=>report(v.profile)).join('\n')+'\n')
+  if(values.some(v=>v.errors.length))process.exitCode=1
+}
