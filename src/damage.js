@@ -131,3 +131,8 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   const levels = Math.max(0, Math.trunc(Math.min(10, morale, moraleLimit)))
   return direct - round(direct * levels / 10, rounding)
 }
+
+// Expose only the classification of an existing project object to rule audits.
+export function targetFamily(object){
+  return combat.get(object)?.family
+}

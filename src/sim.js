@@ -31,7 +31,7 @@ export const costs = {
   soldier: { food: 30, iron: 30 },
   research: { food: 100, wood: 100 },
 }
-const duration = {villager:56,soldier:64,research:80}
+export const duration = {villager:56,soldier:64,research:80}
 const health = { villager:65, soldier:85 }
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
