@@ -416,6 +416,29 @@ function route(nav,start,end) {
   return null
 }
 
+// An idle unit blocks a waypoint. Hand the entire local graph to earth-sim
+// and copy just the chosen nodes into the saved order.
+function detour(nav,start,end){
+  const count=1+nav.nodes.length
+  const ptr=kernel.detour_buffer(count,nav.buildings.length)
+  const data=new Float64Array(kernel.memory.buffer,ptr,2*count+3*nav.buildings.length)
+  let i=0
+  for(const p of [start,...nav.nodes]){
+    data[i++]=p.x
+    data[i++]=p.z
+  }
+  for(const b of nav.buildings){
+    data[i++]=b.x
+    data[i++]=b.z
+    data[i++]=radius(b)
+  }
+  const length=kernel.detour_path(count,end.x,end.z,nav.river)
+  if(length<0)return null
+  // The search can grow WASM memory, invalidating the input view.
+  const path=new Float64Array(kernel.memory.buffer,ptr,length)
+  return Array.from(path,index=>({...nav.nodes[index]}))
+}
+
 function approach(nav,unit,target,reach) {
   const order=unit.order
   if (target===order) {
@@ -551,7 +574,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
         // route around both to the actual destination, skipping the blocked node.
         const occupied=obstacles.some(b=>distance(goal,b)<.7)
         if(game.movement>=5&&goal!==a&&occupied){
-          a.detour=route(local,e,a)
+          a.detour=detour(local,e,a)
           if(a.detour)delete a.path
         }else if(!occupied&&!clear(local,e,goal))a.detour=route(local,e,goal)
       }

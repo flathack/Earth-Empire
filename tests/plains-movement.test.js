@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,createGame,step} from '../src/sim.js'
+import {recordFrom,replay} from '../src/replay.js'
+import {checkSave,IncompatibleSave} from '../src/saves.js'
 import {botCommands} from '../src/bot.js'
 import {playerView,updateVision} from '../src/visibility.js'
 import {checkSite} from '../web/construction.js'
@@ -54,31 +56,63 @@ function blockedPath(z){
   return {game,workers,house}
 }
 
-for(const [map,z] of [['plains',0],['river',20]])test(map+' routes around an idle builder blocking a house waypoint',()=>{
-  const {game,workers,house}=blockedPath(z)
-  const builder={x:workers[0].x,z:workers[0].z}
-  let restored
-  for(let i=0;i<150;i++){
+function clearance(a,b,site){
+  const dx=b.x-a.x,dz=b.z-a.z,x=site.x-a.x,z=site.z-a.z
+  const t=Math.max(0,Math.min(1,(x*dx+z*dz)/(dx*dx+dz*dz||1)))
+  return Math.hypot(x-dx*t,z-dz*t)
+}
+
+for(const [map,z] of [['plains',0],['river',20]])for(const version of [4,5])
+test(map+' movement '+version+' restores a blocked house waypoint and replays the route',()=>{
+  const {game,workers:[builder,walker],house}=blockedPath(z)
+  game.movement=version
+  assert.deepEqual([house.x,house.z,builder.x,builder.z,walker.x,walker.z],[27,z,29.25,z,31,z-11])
+  const log=recordFrom(game,updateVision(game))
+  let restored,arrival
+  for(let i=1;i<=150;i++){
+    const from={x:walker.x,z:walker.z}
     step(game)
-    if(restored)step(restored)
-    else if(workers[1].order?.detour?.length)restored=JSON.parse(JSON.stringify(game))
-    assert.equal(workers[0].x,builder.x)
-    assert.equal(workers[0].z,builder.z)
-    assert.ok(Math.hypot(workers[1].x-builder.x,workers[1].z-builder.z)>=.7)
-    assert.ok(Math.hypot(workers[1].x-house.x,workers[1].z-house.z)>=2)
+    if(i===32){
+      assert.equal(walker.order.blocked,3)
+      const save=JSON.parse(JSON.stringify({version:1,seats:[null,null],game,replay:log}))
+      checkSave(save)
+      restored=save.game
+    }else if(restored){
+      step(restored)
+      assert.deepEqual(restored,game)
+      if(i===33)restored=JSON.parse(JSON.stringify(restored))
+    }
+    assert.deepEqual([builder.x,builder.z],[29.25,z])
+    assert.ok(clearance(from,walker,house)>=2)
+    if(version===5){
+      assert.ok(clearance(from,walker,builder)>=.7)
+      if(i===33)assert.equal(walker.order.detour.length,4)
+      if(!walker.order)arrival??=i
+    }
   }
-  assert.ok(workers[1].z>z+10)
-  assert.equal(workers[1].order,null)
-  assert.deepEqual(restored,game)
+  assert.deepEqual(replay(log,game.tick),game)
+  if(version===5){
+    assert.equal(arrival,77)
+    assert.ok(Math.hypot(walker.x-25,walker.z-z-11)<=.01+1e-8)
+    assert.equal(walker.order,null)
+  }else{
+    assert.ok(Math.abs(walker.x-29.011188425154455)<1e-9)
+    assert.ok(Math.abs(walker.z-z+.769053772542104)<1e-9)
+    assert.equal(walker.order.blocked,1)
+  }
 })
 
-test('movement 4 keeps the original river route for saved games',()=>{
-  const {game,workers}=blockedPath(20)
-  game.movement=4
-  for(let i=0;i<150;i++)step(game)
-  assert.ok(Math.abs(workers[1].x-29.011188425154455)<1e-9)
-  assert.ok(Math.abs(workers[1].z-19.230946227457896)<1e-9)
-  assert.equal(workers[1].order.blocked,1)
+test('save and replay must agree on a supported movement version',()=>{
+  for(const movement of [undefined,1,2,3,4,5,0,6,4.5,'5',null]){
+    const game=createGame(2)
+    if(movement===undefined)delete game.movement
+    else game.movement=movement
+    const data={version:1,seats:[null,null],game,replay:recordFrom(game,[])}
+    if([undefined,1,2,3,4,5].includes(movement))checkSave(data)
+    else assert.throws(()=>checkSave(data),IncompatibleSave)
+    data.replay.initial.game.movement=movement===4?5:4
+    assert.throws(()=>checkSave(data),IncompatibleSave)
+  }
 })
 
 test('computer can place barracks on the plains midline using its own view',()=>{

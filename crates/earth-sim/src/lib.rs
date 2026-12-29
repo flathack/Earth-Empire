@@ -5,6 +5,7 @@ pub mod damage;
 pub mod fishing;
 pub mod harvest;
 pub mod hunting;
+pub mod navigation;
 pub mod placement;
 pub mod plains;
 pub mod production;
