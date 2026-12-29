@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+config/name="Earth Empire Compatibility Benchmark"
+
+[display]
+window/size/viewport_width=64
+window/size/viewport_height=36
+window/size/resizable=false
+window/vsync/vsync_mode=0
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
