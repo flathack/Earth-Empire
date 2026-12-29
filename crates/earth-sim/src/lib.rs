@@ -1,4 +1,5 @@
 //! Deterministic map, building and production rules for native and WASM hosts.
+pub mod abilities;
 pub mod ballistics;
 pub mod bridge;
 pub mod civic;
