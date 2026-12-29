@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Vector3,Raycaster} from 'three'
+import {person,pose,detail} from '../web/people.js'
+import {releaseRig} from '../web/rig.js'
+
+function mesh(root){
+  const visible=[]
+  root.traverseVisible(n=>{if(n.isMesh)visible.push(n)})
+  assert.equal(visible.length,1)
+  assert.ok(visible[0].isSkinnedMesh)
+  return visible[0]
+}
+
+test('LOD hysteresis preserves independent skeletons and shared geometry',()=>{
+  const a=person(true,0x4398cc,1),b=person(true,0x4398cc,4)
+  const skin=mesh(a),mid=skin.geometry
+  assert.equal(mid,mesh(b).geometry)
+  assert.notEqual(skin.skeleton,mesh(b).skeleton)
+  detail(a,17)
+  const near=skin.geometry
+  assert.ok(near.index.count>mid.index.count)
+  detail(a,20)
+  assert.equal(skin.geometry,near)
+  detail(a,22)
+  assert.equal(skin.geometry,mid)
+  detail(a,57)
+  const far=skin.geometry
+  assert.ok(far.index.count<mid.index.count)
+  detail(a,51)
+  assert.equal(skin.geometry,far)
+  detail(a,49)
+  assert.equal(skin.geometry,mid)
+  detail(a,2,true)
+  assert.equal(skin.geometry,mid)
+  detail(a,33,true)
+  detail(a,30,true)
+  assert.equal(skin.geometry,far)
+  assert.equal(mesh(a),skin)
+  skin.skeleton.computeBoneTexture()
+  let disposed=false
+  skin.skeleton.boneTexture.addEventListener('dispose',()=>disposed=true)
+  releaseRig(a)
+  assert.ok(disposed)
+  assert.equal(mesh(b).geometry,mid)
+  releaseRig(b)
+})
+
+test('unused geometry is evicted while active variants remain resident',()=>{
+  const a=person(false,1,1),b=person(false,2,1)
+  let active=0,unused=0
+  mesh(a).geometry.addEventListener('dispose',()=>active++)
+  mesh(b).geometry.addEventListener('dispose',()=>unused++)
+  releaseRig(b)
+  for(let i=3;i<17;i++)releaseRig(person(false,i,1))
+  assert.equal(active,0)
+  assert.equal(unused,1)
+  releaseRig(a)
+})
+
+test('normalized weights, grounded boots and accurate selection in world space',()=>{
+  const v=new Vector3()
+  for(const soldier of [false,true]){
+    const root=person(soldier,0x4398cc,2),skin=mesh(root)
+    root.rotation.y=.35
+    for(const distance of [12,38,78]){
+      detail(root,distance)
+      const {skinIndex,skinWeight,finish}=skin.geometry.attributes
+      assert.equal(finish.count,skinIndex.count)
+      const feet=[]
+      for(let i=0;i<skinIndex.count;i++){
+        const w=skinWeight.array.subarray(i*4,i*4+4)
+        assert.ok(Math.abs(w[0]+w[1]+w[2]+w[3]-1)<1e-6)
+        if([2,5].includes(skinIndex.getX(i)))feet.push(i)
+      }
+      assert.ok(feet.length)
+      for(let frame=0;frame<60;frame++){
+        root.position.set(13,2,7+frame*.03)
+        pose(root,{id:2},frame*16,true)
+        root.updateMatrixWorld(true)
+        skin.skeleton.update()
+        let floor=Infinity
+        for(const i of feet)floor=Math.min(floor,skin.getVertexPosition(i,v).y)
+        assert.ok(Math.abs(floor)<.01,'sole '+floor)
+      }
+      const ray=new Raycaster(new Vector3(13,3.2,root.position.z+3),new Vector3(0,0,-1))
+      assert.ok(ray.intersectObject(skin).length)
+    }
+    releaseRig(root)
+  }
+})
+
+test('work equipment follows the order, resource, LOD and return trip',()=>{
+  const root=person(false,0x4398cc,4)
+  const skin=mesh(root)
+  function act(type,resource,returning=false,moving=false){
+    pose(root,{id:4,resource,order:{type,returning}},940,moving)
+    root.updateMatrixWorld(true)
+    assert.equal(mesh(root),skin)
+    return skin.geometry
+  }
+  for(const distance of [12,38,78]){
+    detail(root,distance)
+    const empty=act('gather','food'),axe=act('gather','wood'),pick=act('gather','iron')
+    const hammer=act('repair')
+    assert.equal(new Set([empty,axe,pick,hammer]).size,4)
+    assert.equal(act('build'),hammer)
+    assert.equal(act('gather','gold'),pick)
+    assert.equal(act('gather','stone'),pick)
+    assert.equal(act('gather','wood'),axe)
+    assert.equal(act('gather','wood',true),empty)
+    assert.equal(act('build',null,false,true),empty)
+  }
+  releaseRig(root)
+})

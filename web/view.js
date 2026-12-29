@@ -7,7 +7,8 @@ import {damageEffects} from './damage-fx.js'
 import {isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
-import {pose} from './people.js'
+import {pose,detail} from './people.js'
+import {releaseRig} from './rig.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
 import * as T from 'three'
@@ -105,7 +106,7 @@ export async function view(canvas,map){
         const node=model(e,byId.get(e.unit)?.gear)
         node.userData.type=e.type
         node.userData.unit=e.unit
-        if(old){scene.remove(old);node.rotation.copy(old.rotation)}
+        if(old){releaseRig(old);scene.remove(old);node.rotation.copy(old.rotation)}
         node.position.set(e.x,0,e.z)
         node.userData.id=e.id
         if(e.buildLeft){
@@ -141,7 +142,7 @@ export async function view(canvas,map){
         node.children[1].visible=!e.buildLeft
       }
     }
-    for(const [id,n] of nodes)if(!live.has(id)){scene.remove(n);nodes.delete(id)}
+    for(const [id,n] of nodes)if(!live.has(id)){releaseRig(n);scene.remove(n);nodes.delete(id)}
   }
   const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
   const ghostMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.48,depthWrite:false})
@@ -260,6 +261,7 @@ export async function view(canvas,map){
           const target=nodes.get(aiming)
           if(target)node.rotation.y=Math.atan2(target.position.x-e.x,target.position.z-e.z)
         }
+        detail(node,camera.position.distanceTo(node.position),lite)
         pose(node,e,ms,moving)
       }
       if(flag.visible){

@@ -1,0 +1,61 @@
+import {chromium} from 'playwright'
+import {mkdir} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const dir='build/people/'+(process.argv[2]||'detail')
+await mkdir(dir,{recursive:true})
+const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
+try{
+  const page=await browser.newPage({viewport:{width:1500,height:950}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  const html=await (await page.request.get(origin)).text()
+  await page.route(origin+'/__portrait',r=>r.fulfill({contentType:'text/html',body:
+    '<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">'+html.match(/<script type="importmap">.*?<\/script>/s)[0]+'<body style="margin:0"></body>'}))
+  await page.goto(origin+'/__portrait')
+  await page.evaluate(async()=>{
+    const T=await import('three')
+    const {person,pose,detail}=await import('/people.js')
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,innerWidth/innerHeight,.01,100)
+    const renderer=new T.WebGLRenderer({antialias:true})
+    renderer.setSize(innerWidth,innerHeight)
+    renderer.toneMapping=T.ACESFilmicToneMapping
+    renderer.toneMappingExposure=1.15
+    renderer.shadowMap.enabled=true
+    renderer.shadowMap.type=T.PCFShadowMap
+    document.body.append(renderer.domElement)
+    scene.background=new T.Color(0x53625c)
+    const key=new T.DirectionalLight(0xffe6bd,3.2)
+    key.position.set(-4,5,3)
+    key.castShadow=true
+    key.shadow.mapSize.set(2048,2048)
+    key.shadow.normalBias=.004
+    Object.assign(key.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:.1,far:14})
+    scene.add(key,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
+    const ground=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({color:0x797158}))
+    ground.receiveShadow=true
+    ground.rotation.x=-Math.PI/2
+    scene.add(ground)
+    const actors=[person(false,0x4398cc,1),person(false,0x4398cc,2),person(true,0x4398cc,3)]
+    scene.add(...actors)
+    window.inspectPose=(tag)=>{
+      const close=tag==='faces'
+      const walking=tag==='walk'
+      actors.forEach((root,i)=>{
+        root.position.x=(i-1)*(close?.51:1.04)
+        root.rotation.y=(1-i)*.46
+        detail(root,4)
+        pose(root,{id:i+1,type:i===2?'soldier':'villager',resource:'wood',order:tag==='work'?{type:i===2?'attack':i?'build':'gather'}:null},tag==='work'&&i!==2?940:1220,walking)
+      })
+      camera.position.set(0,close?1.57:1.37,close?1.48:3.98)
+      camera.lookAt(0,close?1.42:1.08,0)
+      renderer.render(scene,camera)
+    }
+  })
+  for(const name of ['faces','standing','work','walk']){
+    await page.evaluate(tag=>window.inspectPose(tag),name)
+    await page.screenshot({path:dir+'/'+name+'.png'})
+    assert.deepEqual(errors,[])
+  }
+}finally{await browser.close()}

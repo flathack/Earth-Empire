@@ -26,11 +26,11 @@ export function uniform(shape,style,gear,unit,team){
   if(!ranged){
     const metal=plated?iron:0x9c6d3c, rim=plated?edge:brass
     const high=gear==='pike'||gear==='halberd'
-    shape(metal,[[1.62,.121,.137],[1.68,.112,.137],[1.744,.094,.1],
+    shape(metal,[[1.62,.116,.13],[1.68,.108,.13],[1.72,.097,.113],[1.752,.071,.084],
       [high?1.849:1.795,.012,.014]],20)
     shape(rim,[[1.61,high?.154:.122,high?.169:.138],[1.634,.119,.136]],20)
     for(const s of [-1,1]){
-      shape(metal,[[1.495,.014,.026,.091*s,.025],[1.564,.019,.042,.101*s,.032],
+      shape(metal,[[1.49,.008,.015,.083*s,.063],[1.521,.012,.029,.092*s,.061],[1.564,.017,.041,.096*s,.052],
         [1.626,.019,.043,.099*s,.033]],8)
     }
     if(['phalanx','shortsword'].includes(unit))
@@ -85,12 +85,19 @@ export function uniform(shape,style,gear,unit,team){
   }
 }
 
-export function shield(shape,gear,team) {
+export function shield(shape,gear,team,detailed=false) {
   if(!['mace','spear','sword','axe','pike','halberd'].includes(gear))return false
   const r=gear==='pike'||gear==='halberd'?.225:.32
   shape(leather,[[-.038,r,r],[.019,r,r],[.037,r-.028,r-.028]],24)
   shape(gear==='spear'?brass:iron,[[.019,r+.006,r+.006],[.041,r+.004,r+.004],[.045,r-.019,r-.019]],24)
-  shape(team,[[.034,r-.018,r-.018],[.05,.076,.076]],24)
+  if(!detailed)shape(team,[[.034,r-.018,r-.018],[.05,.076,.076]],24)
+  else{
+    shape(brass,[[.051,.095,.095],[.057,.091,.091],[.06,.076,.076]],24)
+    for(let i=0;i<10;i++){
+      const a=PI2*i/10,x=.088*Math.sin(a),z=.088*Math.cos(a)
+      shape(iron,[[.056,.006,.006,x,z],[.063,.004,.004,x,z],[.065,0,0,x,z]],6)
+    }
+  }
   shape(iron,[[.048,.084,.084],[.092,.056,.056],[.108,0,0]])
   for(let i=0;i<8;i++){
     const a=PI2*i/8,x=(r-.039)*Math.sin(a),z=(r-.039)*Math.cos(a)

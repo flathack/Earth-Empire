@@ -1,0 +1,98 @@
+import * as T from 'three'
+
+// One material for the complete character. Each vertex stores a roughness,
+// a metal fraction and a response to the woven grain in joint coordinates.
+export const finishes={
+  cloth:[.94,0,1],leather:[.65,0,.26],metal:[.37,.78,.08],
+  skin:[.59,0,.08],hair:[.84,0,.36],wood:[.73,0,.45]
+}
+export const surface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
+surface.onBeforeCompile=shader=>{
+  const common='varying vec3 finishParams; varying vec3 localPoint;\n'
+  shader.vertexShader=common+'attribute vec3 finish;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\nfinishParams=finish;localPoint=position;')
+  shader.fragmentShader=common+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    vec2 weaveUV=vec2(localPoint.x+localPoint.z*.71,localPoint.y)*680.;
+    vec2 fade=1.-smoothstep(vec2(.6),vec2(3.14),fwidth(weaveUV));
+    float thread=dot(fade,sin(weaveUV))*.064;
+    float yarn=sin(38.*localPoint.y+sin(21.*localPoint.x))*sin(43.*(localPoint.x-localPoint.z));
+    float wear=sin(201.*localPoint.y+14.*sin(18.*localPoint.z))*cos(131.*localPoint.x);
+    diffuseColor.rgb*=1.+wear*.06*(finishParams.z+finishParams.y);
+    diffuseColor.rgb*=1.+finishParams.z*(thread+.056*yarn);
+    float roughnessFactor=clamp(finishParams.x+.025*yarn,.23,1.);
+  `).replace('#include <metalnessmap_fragment>','float metalnessFactor=finishParams.y;')
+}
+
+const alloys=new Set([0x8e613b,0x64666a,0x66696c,0x7d7e76,0xc19653,0xb48b49,0x586069,0xb3b6ae,0x9c6d3c,0x87623c])
+const hide=new Set([0x613b21,0x503321,0x35261b,0x604733,0x805431,0x6a462e])
+export function finishFor(pigment,skin,hair){
+  if(pigment===skin)return finishes.skin
+  if(pigment===hair)return finishes.hair
+  if(alloys.has(pigment))return finishes.metal
+  return hide.has(pigment)?finishes.leather:finishes.cloth
+}
+
+export function decorate(shape,style,linen,side){
+  const hem=0x5e4930, brass=0xb48b49, strap=0x503321
+  // Bound neckline, slit and two ties.
+  shape(hem,[[1.425,.134,.1],[1.447,.101,.082],[1.458,.082,.078]],32,.014)
+  shape(linen,[[1.435,.128,.096],[1.443,.108,.089]],32,.02)
+  for(const s of [-1,1]){
+    shape(hem,[[1.297,.004,.004,s*.006,.143],[1.375,.007,.006,s*.014,.126],[1.429,.008,.006,s*.031,.096]],8)
+    for(let i=0;i<3;i++){
+      const y=1.338+.023*i
+      shape(strap,[[y,.004,.004,-s*.014,.141-i*.006],[y+.021,.004,.004,s*.02,.133-i*.006]],6)
+    }
+  }
+  // Folded hems and stitching above a worn lower edge.
+  if(!style.ranged){
+    for(const [y,color] of [[.648,hem],[.692,hem],[.7,linen]]){
+      shape(color,[[y,.228,.174],[y+.006,.228,.174]],48,.044)
+    }
+  }
+  const leather=0x613b21
+  for(const y of [.976,1.031])shape(hem,[[y,.182,.137],[y+.006,.181,.137]],28)
+  for(const s of [-1,1]){
+    shape(brass,[[.982,.005,.006,s*.034,.14],[1.031,.005,.006,s*.034,.14]],8)
+    shape(strap,[[.961,.011,.008,s*.096,.119],[1.046,.01,.007,s*.092,.114]],8)
+  }
+  for(const y of [.983,1.025])shape(brass,[[y,.036,.006,0,.14],[y+.006,.036,.006,0,.14]],12)
+  // Soft leather purse with a folded flap and clasp on the free hip.
+  if(!style.ranged){
+    shape(leather,[[.837,.04,.04,.178*side,.036],[.86,.064,.08,.18*side,.032],
+      [.94,.059,.087,.178*side,.026],[.994,.027,.049,.169*side,.024]],20,.024)
+    shape(strap,[[.913,.04,.076,.209*side,.031],[.968,.05,.083,.192*side,.025],[1,.022,.046,.169*side,.018]],18)
+    shape(brass,[[.9,.011,.012,.242*side,.036],[.926,.011,.012,.242*side,.036]],8)
+  }
+}
+
+// Worn hide over split boards, a rawhide seam and a riveted boss. The
+// underlying plank lines run through the paint, not the metal fittings.
+export function shieldFace(gear,team){
+  const r=gear==='pike'||gear==='halberd'?.225:.32
+  const size=r-.018
+  const xyz=[],rgb=[],indices=[]
+  const pigment=new T.Color(team).multiplyScalar(.56)
+  const leather=new T.Color(0x613b21),chalk=new T.Color(0xc8b486)
+  const n=96,m=24
+  for(let j=0;j<=m;j++)for(let i=0;i<n;i++){
+    const t=j/m,angle=i*2*Math.PI/n
+    const radius=.07+t*(size-.07),x=radius*Math.sin(angle),z=radius*Math.cos(angle)
+    const cut=Math.abs(Math.sin((x+.017)*41))
+    const grain=.45*Math.sin(244*x+1.6*Math.sin(36*z))+.32*Math.cos(23*z+193*x)+.23*Math.sin(526*x-75*z)
+    const join=1-T.MathUtils.smoothstep(cut,0,.24)
+    const wear=T.MathUtils.smoothstep(t*.64+.38*grain+.31*Math.cos(39*angle-32*t),.59,1.1)
+    const band=(j===4||j===19||j===20)
+    const c=pigment.clone().lerp(chalk,band?.83:0).lerp(leather,wear)
+    c.multiplyScalar((1+.23*grain-.28*join)*(.8+.2*Math.sin(Math.PI*t)))
+    xyz.push(x,.053-.016*t+.0014*(grain-join),z)
+    rgb.push(c.r,c.g,c.b)
+    const a=j*n+i,b=j*n+(i+1)%n
+    if(j)indices.push(a-n,b-n,b,a-n,b,a)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  return geo
+}

@@ -1,0 +1,95 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+
+// Bake the joint-local meshes into their shared rest pose. Blend the
+// lower tunic across the hips so it follows the supporting and swinging leg.
+const packed=new WeakMap()
+function pack(parts){
+  const first=parts[0].geometry
+  if(packed.has(first))return packed.get(first)
+  const geometry=mergeGeometries(parts.map(p=>p.geometry.clone().applyMatrix4(p.matrixWorld)))
+  const count=geometry.attributes.position.count
+  const indices=new Uint16Array(count*4),weights=new Float32Array(count*4)
+  let offset=0
+  for(const [index,part] of parts.entries()){
+    const end=offset+part.geometry.attributes.position.count*4
+    const positions=geometry.attributes.position
+    for(;offset<end;offset+=4){
+      indices[offset]=index
+      weights[offset]=1
+      if(index===6){
+        const y=positions.getY(offset/4),x=positions.getX(offset/4)
+        const leg=1-T.MathUtils.smoothstep(y,.79,.976)
+        const right=T.MathUtils.smoothstep(x,-.048,.048)
+        weights[offset]=1-leg
+        indices[offset+1]=0
+        weights[offset+1]=leg*(1-right)
+        indices[offset+2]=3
+        weights[offset+2]=leg*right
+      }
+    }
+  }
+  geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4))
+  geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
+  packed.set(first,geometry)
+  return geometry
+}
+
+function joints(root){
+  const result=[]
+  for(const branch of root.children.slice(0,3))branch.traverse(n=>{if(n.isMesh)result.push(n)})
+  return result
+}
+
+// Keep active variants and at most twelve unused ones across all teams.
+const idle=new Map(),users=new WeakMap()
+const rigs=new WeakMap()
+function drop(rig){
+  const source=rig.source
+  const remaining=users.get(source)-1
+  users.set(source,remaining)
+  if(remaining)return
+  idle.set(source,rig.skin.geometry)
+  if(idle.size>12){
+    const [old,geometry]=idle.entries().next().value
+    idle.delete(old)
+    geometry.dispose()
+    old.evict()
+  }
+}
+export function renderRig(root,source,level,material){
+  let rig=rigs.get(root)
+  if(rig?.source===source)return
+  const rest=joints(source)
+  const geometry=pack(rest)
+  idle.delete(source)
+  users.set(source,(users.get(source)||0)+1)
+  if(rig)drop(rig)
+  else{
+    const bones=joints(root)
+    const skeleton=new T.Skeleton(bones,rest.map(p=>p.matrixWorld.clone().invert()))
+    const skin=new T.SkinnedMesh(geometry,material)
+    skin.name='figure'
+    skin.castShadow=skin.receiveShadow=true
+    skin.layers.enable(1)
+    skin.bind(skeleton,new T.Matrix4())
+    // Avoid re-skinning every vertex on the CPU for frustum culling.
+    skin.boundingSphere=new T.Sphere(new T.Vector3(0,1.12,0),2.75)
+    for(const bone of bones)bone.visible=false
+    root.add(skin)
+    rig={skin}
+    rigs.set(root,rig)
+  }
+  rig.source=source
+  rig.skin.geometry=geometry
+  rig.level=level
+}
+
+export function releaseRig(root){
+  const rig=rigs.get(root)
+  if(!rig)return
+  drop(rig)
+  rig.skin.skeleton.dispose()
+  root.remove(rig.skin)
+  rigs.delete(root)
+}

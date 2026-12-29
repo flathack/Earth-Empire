@@ -1,20 +1,33 @@
+import {head,hand as palm} from './anatomy.js'
+import {gait} from './gait.js'
+import {renderRig} from './rig.js'
+import {surface,finishFor,finishes,decorate,shieldFace} from './garment.js'
 import * as T from 'three'
 import {outfit,uniform,shield,weapon} from './equipment.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Cross-sections in metres along a local vertical axis. Each mesh pivots at
 // its proximal joint. Limb, tunic and head profiles have separate proportions.
-const cloth=new T.MeshStandardMaterial({roughness:.93,vertexColors:true,side:T.DoubleSide})
+
 const people=new Map()
-function makeParts(){
+function sectionBuilder(level,skin,hair){
   const parts=[]
-  function profile(color,sections,n=12,folds=0){
+  function add(geo,params){
+    const values=new Float32Array(geo.attributes.position.count*3)
+    for(let i=0;i<values.length;i+=3)values.set(params,i)
+    geo.setAttribute('finish',new T.Float32BufferAttribute(values,3))
+    parts.push(geo)
+  }
+  function profile(color,sections,n=12,folds=0,params=finishFor(color,skin,hair)){
+    if(level===2)n=Math.min(n,6)
+    if(level===1)n=Math.min(n,14)
+    if(level===0&&n>=12)n*=2
     const xyz=[],rgb=[],indices=[]
     const base=new T.Color(color)
     for(const [j,[height,rx,rz,x=0,z=0]] of sections.entries()){
       for(let i=0;i<n;i++){
         const angle=i*2*Math.PI/n
-        const fold=folds*Math.sin(7*angle+j*.16)
+        const fold=level===2?0:folds*(.7*Math.sin(7*angle+j*.16)+.3*Math.sin(11*angle-j*.45))
         xyz.push(x+rx*(1+fold)*Math.sin(angle),height,z+rz*(1+fold)*Math.cos(angle))
         const f=1+fold*2-.08*Math.cos(3*angle+j*.4)
         rgb.push(base.r*f,base.g*f,base.b*f)
@@ -26,59 +39,96 @@ function makeParts(){
     geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     geo.setIndex(indices);geo.computeVertexNormals()
-    parts.push(geo)
+    add(geo,params)
   }
   function finish(){
-    const node=new T.Mesh(mergeGeometries(parts),cloth)
+    const node=new T.Mesh(mergeGeometries(parts),surface)
     node.castShadow=node.receiveShadow=true
     return node
   }
-  return {profile,finish}
+  return {profile,finish,add}
 }
 
-export function person(soldier,team,id,gear='spear',unit=''){
-  const key=[soldier,team,id%3,gear,unit].join('-')
-  if(people.has(key))return people.get(key).clone()
+// Shaft follows the palm through the fist. The cutting edge points away
+// from the wrist along the forearm, so both move with a single joint.
+function implement(parts,kind,makeParts){
+  const shaft=makeParts()
+  const z=kind==='hammer'?.34:.46
+  shaft.profile(0x875332,[[-.124,0,0],[-.12,.024,.021],[-.105,.023,.02],
+    [.09,.017,.016],[z,.021,.018],[z+.045,.02,.018],[z+.046,0,0]],12,0,finishes.wood)
+  for(const y of [-.087,-.071,.074,.09])
+    shaft.profile(0x503321,[[y,.022,.021],[y+.011,.022,.021]],10)
+  parts.add(shaft.finish().geometry.rotateX(Math.PI/2).translate(0,-.329,0),finishes.wood)
+  const blade=kind==='axe'?
+    [[-.165,.002,.095,.03],[-.145,.01,.083,.024],[-.088,.018,.047,.013],[-.04,.032,.037],[.035,.035,.038],[.057,.029,.035],[.058,0,0]]:
+    kind==='hammer'?
+    [[-.1,0,0],[-.098,.041,.045],[-.083,.042,.044],[-.065,.026,.031],[-.035,.034,.039],[.04,.034,.039],[.095,.019,.012],[.096,0,0]]:
+    [[-.225,0,0,.083],[-.163,.015,.013,.046],[-.065,.025,.025,.01],[-.035,.034,.037],[.035,.034,.037],[.112,.023,.021,.023],[.182,.045,.003,.064],[.183,0,0,.064]]
+  parts.profile(0x586069,blade.map(([y,w,d,dz=0])=>[y-.329,w,d,0,z+dz]),10,0,finishes.metal)
+}
+
+function template({soldier,team,id,gear,unit,tool},level){
+  const key=[soldier,team,id%3,gear,unit,tool,level].join('-')
+  if(people.has(key))return people.get(key)
   const root=new T.Group()
   const style=outfit(gear,unit,team)
   const ranged=soldier&&style.ranged
   root.userData={gear:soldier?gear:null,ranged}
-  const linen=[0xab9270,0x927752,0xccc0a0][id%3]
+  const linen=[0xa58c67,0x887152,0xc0ad8e][id%3]
   const skin=[0xad7754,0xc58a63,0x935e40][id%3], leather=0x503321
   const hair=[0x30231c,0x472e1c,0x251d18][id%3]
   const bronze=0x8e613b
+  const makeParts=()=>sectionBuilder(level,skin,hair)
   const torso=makeParts(),shape=torso.profile
   shape(soldier?style.coat:linen,[
-    [ranged?.817:.65,.205,.152],[ranged?.846:.68,.207,.152],[.86,.181,.135],[1.04,.158,.113],
-    [1.19,.196,.137],[1.32,.206,.132],[1.39,.214,.108],[1.44,.125,.088],[1.45,.063,.071]
-  ],28,.065)
-  if(!ranged)shape(team,[[.655,.211,.157],[.687,.212,.157]],28,.065)
+    [ranged?.817:.65,.222,.17],[ranged?.846:.68,.218,.167],[.86,.21,.162],[.923,.196,.146],[.978,.166,.119],[1.04,.158,.113],
+    [1.055,.186,.139],[1.088,.18,.13],[1.19,.196,.137],[1.32,.206,.132],[1.385,.24,.124],[1.41,.198,.104],[1.44,.125,.088],[1.45,.063,.071]
+  ],28,.042)
+  if(!ranged)shape(team,[[.655,.226,.173],[.687,.222,.171]],28,.042)
   shape(leather,[[.974,.178,.134],[1.04,.169,.128]])
-  shape(bronze,[[.981,.035,.01,0,.136],[1.029,.035,.01,0,.133]],8)
+  if(level!==0)shape(bronze,[[.981,.035,.01,0,.136],[1.029,.035,.01,0,.133]],8)
   shape(skin,[[1.395,.073,.075],[1.535,.064,.071]])
-  shape(skin,[
-    [1.485,.036,.059,0,.043],[1.516,.074,.094,0,.016],[1.578,.092,.104],
-    [1.637,.095,.105,0,-.006],[1.707,.081,.095,0,-.012],[1.743,.01,.004]
-  ],16)
-  shape(skin,[[1.565,.018,.016,0,.105],[1.581,.017,.024,0,.108],[1.622,.01,.007,0,.098]],8)
-  for(const s of [-1,1]){
-    shape(hair,[[1.597,.015,.006,s*.041,.091],[1.607,.021,.005,s*.041,.092]],8)
-    shape(skin,[[1.541,.008,.013,s*.095],[1.59,.015,.024,s*.094],[1.61,.004,.014,s*.09]],8)
+  if(level===0){
+    torso.add(head(skin,hair,id,soldier&&!style.early),finishes.skin)
+    decorate(shape,soldier?style:{ranged:false},soldier?style.coat:linen,id%2?1:-1)
+  }else{
+    shape(skin,[
+      [1.485,.036,.059,0,.043],[1.516,.074,.094,0,.016],[1.578,.092,.104],
+      [1.637,.095,.105,0,-.006],[1.707,.081,.095,0,-.012],[1.743,.01,.004]
+    ],16)
+    shape(skin,[[1.565,.018,.016,0,.105],[1.581,.017,.024,0,.108],[1.622,.01,.007,0,.098]],8)
+    for(const s of [-1,1]){
+      shape(hair,[[1.597,.015,.006,s*.041,.091],[1.607,.021,.005,s*.041,.092]],8)
+      shape(skin,[[1.541,.008,.013,s*.095],[1.59,.015,.024,s*.094],[1.61,.004,.014,s*.09]],8)
+    }
+    shape(hair,[[1.535,.084,.063,0,-.05],[1.63,.105,.094,0,-.025],[1.682,.098,.124,0,-.008],[1.739,.066,.076],[1.76,0,0]],20,.052)
+    if(id%3!==1)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.074,.066,0,.04],[1.55,.085,.064,0,.032]],12)
   }
-  shape(hair,[[1.535,.084,.063,0,-.05],[1.63,.105,.094,0,-.025],[1.682,.098,.124,0,-.008],[1.739,.066,.076],[1.76,0,0]],20,.052)
-  if(id%3!==1)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.074,.066,0,.04],[1.55,.085,.064,0,.032]],12)
   if(soldier)uniform(shape,style,gear,unit,team)
   for(const s of [-1,1]){
     const thigh=makeParts(),calf=makeParts()
-    thigh.profile(soldier?style.pants:0x604733,[[-.44,.061,.064],[-.35,.067,.078],[-.2,.085,.092],[0,.092,.11]])
-    calf.profile(ranged?style.pants:skin,[[-.39,.04,.05],[-.26,.051,.056,0,-.012],[-.14,.067,.074,0,-.018],[.027,.058,.068]])
+    thigh.profile(soldier?style.pants:0x604733,[[-.478,.055,.061],[-.452,.068,.078],[-.41,.071,.079],[-.35,.064,.074],[-.22,.072,.077],[-.08,.078,.086],[0,.071,.084]])
+    calf.profile(ranged?style.pants:skin,[[-.39,.04,.05],[-.26,.051,.056,0,-.012],[-.14,.067,.074,0,-.018],[.023,.052,.059],[.05,.036,.039]])
     calf.profile(soldier?style.boots:leather,[[-.4,.051,.056],[-.255,.059,.069,0,-.01]])
     if(soldier&&(ranged||style.plated)){
       calf.profile(style.plated?0x64666a:style.boots,[[-.298,.062,.071,0,-.01],[-.119,.077,.081,0,-.012]])
     }
-    calf.profile(0x35261b,[[-.455,.066,.135,0,.05],[-.418,.07,.137,0,.05],[-.38,.054,.084,0,.018],[-.347,.045,.045]])
+    if(level===0){
+      for(const y of [-.34,-.31,-.27])calf.profile(0x604733,[[y,.062,.07,0,-.008],[y+.011,.062,.07,0,-.008]])
+    }
+    if(level!==2){
+      const pants=soldier?style.pants:0x604733
+      thigh.profile(pants,[[-.492,.022,.028],[-.474,.062,.07],[-.449,.072,.082],[-.434,.071,.078]])
+      thigh.profile(leather,[[-.468,.068,.077],[-.455,.073,.082]],16)
+    }
+    const foot=makeParts()
+    foot.profile(0x35261b,[[-.455,.066,.135,0,.05],[-.418,.07,.137,0,.05],[-.38,.054,.084,0,.018],[-.347,.045,.045]])
+    if(level===0)foot.profile(0x251e19,[[-.455,.066,.135,0,.05],[-.44,.069,.136,0,.05]])
+    const boot=foot.finish()
+    boot.geometry.translate(0,.38,0)
+    boot.position.y=-.38
     const leg=thigh.finish(),shin=calf.finish()
-    leg.position.set(s*.098,.89,0);shin.position.y=-.435;leg.add(shin);root.add(leg)
+    leg.position.set(s*.098,.89,0);shin.position.y=-.435;shin.add(boot);leg.add(shin);root.add(leg)
   }
   const body=torso.finish()
   body.geometry.translate(0,-.96,0)
@@ -87,28 +137,60 @@ export function person(soldier,team,id,gear='spear',unit=''){
   for(const s of [-1,1]){
     const arm=makeParts(),forearm=makeParts()
     arm.profile(ranged?style.sleeve:skin,[[-.326,.048,.048],[-.18,.06,.065],[0,.061,.064]])
-    arm.profile(soldier?style.sleeve:linen,[[-.199,.073,.08],[-.063,.084,.088],[.036,.066,.074],[.064,.015,.017]],16,.055)
+    arm.profile(soldier?style.sleeve:linen,[[-.199,.073,.08],[-.063,.084,.088],[.01,.082,.084],[.034,.065,.067],[.052,.036,.034],[.057,0,0]],16,.055)
     arm.profile(team,[[-.202,.074,.085],[-.17,.08,.086]],16,.045)
-    forearm.profile(skin,[[-.388,.027,.035],[-.323,.042,.054],[-.26,.032,.038],[-.092,.056,.055],[.03,.047,.05]])
+    if(level===0){
+      forearm.profile(skin,[[-.265,.032,.038],[-.17,.045,.051],[-.092,.056,.055],[.03,.047,.05]])
+      forearm.add(palm(skin,s,soldier||s>0&&!!tool),finishes.skin)
+      arm.profile(0x604733,[[-.204,.075,.087],[-.195,.076,.087]],16,.034)
+    }else forearm.profile(skin,[[-.388,.027,.035],[-.323,.042,.054],[-.26,.032,.038],[-.092,.056,.055],[.03,.047,.05]])
     forearm.profile(leather,[[-.265,.037,.043],[-.22,.044,.052]])
     if(ranged||soldier&&style.plated){
       forearm.profile(ranged?style.sleeve:0x66696c,[[-.27,.048,.052],[-.11,.064,.065],[.035,.051,.053]])
       if(style.futuristic||style.plated)arm.profile(style.futuristic?style.coat:0x7d7e76,
         [[-.109,.091,.096],[-.035,.096,.103],[.049,.077,.082],[.081,.013,.018]],16)
     }
+    if(level===0&&!ranged&&!style.plated){
+      for(const y of [-.26,-.228])forearm.profile(0x76604a,[[y,.043,.049],[y+.005,.044,.05]])
+    }
+    if(tool&&s>0)implement(forearm,tool,makeParts)
     const upper=arm.finish(),lower=forearm.finish()
-    upper.position.set(s*.219,.4,0);upper.rotation.z=s*.12
+    upper.position.set(s*.208,.392,0);upper.rotation.z=s*.12
     lower.position.y=-.296;upper.add(lower);body.add(upper)
     if(soldier){
       const kit=makeParts()
       if(s>0)weapon(kit.profile,gear,unit,team)
-      else if(!shield(kit.profile,gear,team))continue
+      else if(!shield(kit.profile,gear,team,level===0))continue
+      else if(level===0)kit.add(shieldFace(gear,team),finishes.wood)
       const tool=kit.finish()
       tool.position.set(0,-.329,0);lower.add(tool)
     }
   }
+  root.updateMatrixWorld(true)
+  root.evict=()=>people.delete(key)
   people.set(key,root)
-  return root.clone()
+  return root
+}
+
+const settings=new WeakMap()
+export function person(soldier,team,id,gear='spear',unit=''){
+  const spec={soldier,team,id:id%3,gear,unit}
+  const source=template(spec,1)
+  const root=source.clone()
+  settings.set(root,{spec,level:1})
+  renderRig(root,source,1,surface)
+  return root
+}
+
+export function detail(node,distance,lite=false){
+  const state=settings.get(node)
+  if(!state)return
+  // Different entry/exit thresholds avoid flicker when panning.
+  const level=!lite&&distance<(state.level===0?21:18)?0:
+    distance>(lite?(state.level===2?28:32):state.level===2?50:56)?2:1
+  if(level===state.level)return
+  renderRig(node,template(state.spec,level),level,surface)
+  state.level=level
 }
 
 // Analytic two-link solution in torso space. Target the grip and forward
@@ -138,18 +220,23 @@ function aim(upper,side,tilt,recoil){
 }
 
 export function pose(node,e,ms,moving){
-  const [left,right,body]=node.children
-  const phase=ms*.014+e.id
+  const body=node.children[2]
+  const phase=gait(node,e,ms,moving)
   const firing=(e.order?.type==='attack'||e.order?.engage&&e.order.target)&&!moving
   const {gear,ranged}=node.userData
   const strike=firing?Math.max(0,Math.sin(ms*.00628))**5:0
-  const labor=!moving&&['gather','build','repair'].includes(e.order?.type)
+  const labor=!moving&&!e.order?.returning&&['gather','build','repair'].includes(e.order?.type)
+  const state=settings.get(node)
+  const tool=labor&&!gear?(e.order.type!=='gather'?'hammer':e.resource==='wood'?'axe':
+    ['stone','iron','gold'].includes(e.resource)?'pick':undefined):undefined
+  if(state.spec.tool!==tool){
+    state.spec.tool=tool
+    renderRig(node,template(state.spec,state.level),state.level,surface)
+  }
   const bend=labor?.23+.21*Math.cos(ms*.007):strike*.17
   body.rotation.x=ranged?-.035*strike:bend
-  for(const [i,leg] of [left,right].entries()){
+  for(let i=0;i<2;i++){
     const s=i?1:-1,step=moving?s*Math.sin(phase):0
-    leg.rotation.x=step*.48
-    leg.children[0].rotation.x=moving?Math.max(0,s*Math.cos(phase))*.84:0
     const arm=body.children[i],fore=arm.children[0]
     if(ranged){
       const tilt=firing?(gear==='mortar'?-.48:-.06*strike):.34+.052*Math.sin(phase)*(moving?1:0)
@@ -158,6 +245,11 @@ export function pose(node,e,ms,moving){
     }
     arm.rotation.x=-step*.27-(labor?bend*1.6:.08)-strike*.48
     fore.rotation.x=gear?-1.5:-.16-bend
+    if(tool&&i){
+      const swing=(1+Math.cos(ms*.007))*.5
+      arm.rotation.x=-1.05+.95*swing
+      fore.rotation.x=-1.56+1.4*swing
+    }
     if(fore.children.length){
       const tool=fore.children[0]
       const polearm=gear==='spear'||gear==='pike'||gear==='halberd'

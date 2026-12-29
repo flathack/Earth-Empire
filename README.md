@@ -37,6 +37,7 @@ Mit Node 24, `npm ci`, `npm test` und `npm start` lokal entwickeln. Bei laufende
 - [Server, Sicherung und Wiederholungsprüfung](docs/spielserver.md)
 - [Vergleich der Renderer und Messungen der Startkarte](docs/bench/README.md)
 - [Flussufer, Texturen, Sichtprüfung und Leistungswerte](docs/flussufer.md)
+- [Bürger und Soldaten im Bildvergleich und Lasttest](docs/figuren.md)
 - [Lokale Spielrecherche](docs/recherche/README.md)
 - Mit Strg und einer Ziffer eine Auswahl speichern. Die Ziffer ruft die Gruppe wieder auf. Im Raumdialog wechselt EN oder DE die Sprache und lädt den Client neu.
 - `node tests/rally.mjs` prüft Sammelpunkte im Browser einschließlich Beeren, Minikarte und Löschen der Flagge. Die Bedienung folgt dem lokalen Handbuch auf Seite 63. Bei erschöpften Quellen oder belegten Arbeitsplätzen wartet der neue Bürger am Ausgang.
