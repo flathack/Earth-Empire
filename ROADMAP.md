@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Die [Flussstudie](docs/fluss-rust.md) vergleicht WebGPU und WebGL2 in Rust mit vier festen Kameras (#59, #88). Die integrierte Radeon unterschreitet im Dorf mit WebGL2 das Ziel von 30 FPS (#156). Das Hauptspiel verwendet weiterhin Three.js.
+Die [Flussstudie](docs/fluss-rust.md) vergleicht WebGPU und WebGL2 in Rust mit vier festen Kameras (#59, #88). Auf der [integrierten Radeon des Ryzen 9 9900X3D](docs/fluss-radeon.md) erreicht das Dorf mit WebGL2 bei 1600 × 900 mindestens 47,2 FPS. Die Gegenprüfung auf dem Ryzen 7 7800X3D steht aus (#156). Das Hauptspiel verwendet weiterhin Three.js.
 
 Der [Regelkatalog](docs/regelkatalog.md) prüft beide Profile und den Abgleich mit der privaten Gold-Installation (#64). [Jagd und Sammeln](docs/epochen.md#jagd-und-sammeln) ergänzen die Wirtschaftsforschung auf 27 Stufen (#69).
 [Schiffsreparaturen](docs/epochen.md#schiffsreparatur) wirken auf eigene und verbündete Boote. Mit dem [Universitätsschutz](docs/epochen.md#bekehrungsschutz) sind 42 von 88 Stufen erforschbar (#69). Priester wirken bisher im kontrollierten Gefecht (#76).

@@ -12,9 +12,11 @@ Die [Testszene](../tools/bench/river-scene.js) lädt im Browser die ursprünglic
 - In der mittleren Ansicht lassen sich die dunkle Kieskante, Schilfgruppen und das vertäute Boot auseinanderhalten. Die Strömung versetzt zwei Wellenmuster, die den Spiegel der gegenüberliegenden Vegetation brechen. Die Wasserfläche liegt bei −0,32 m. Die Tiefe bis zum Flussbett bestimmt die Farbe.
 - In der Nahansicht sind Plankennähte, Seilwindungen und Schatten der Ruder auf dem Rumpf zu sehen. Das schwankende Boot belegt am Start 4,23 × 0,96 × 1,27 m einschließlich Ausrüstung. Die erste [Figur](figuren.md) misst im Stand 1,74 m. Die Hände reichen etwa bis zur Oberschenkelmitte. Der Vergleich mit der laufenden Partie zeigt weniger feines Gewebe, ein gleichmäßigeres Gesicht und glattere Steine. Einzelne Grashalme und die Blätter im Dorf zeigen Treppenstufen. Die Fotorealismus-Abnahme bleibt offen.
 
+Die [Radeon-Messung mit getrennten Durchläufen](fluss-radeon.md) enthält den aktuellen Vergleich und die Grenzen der Optimierung.
+
 ## Renderweg und Grenzen
 
-Der [Rust-Renderer](../tools/bench/wgpu/src/river.rs) erzeugt aus denselben Instanzen eine Schattenkarte mit 2048 × 2048 Texeln, eine gespiegelte Szene mit 800 × 450 Pixeln, das Hauptbild und zuletzt die Wasserfläche mit Tiefentest. Die Sonne wandert. Der [Shader](../tools/bench/wgpu/src/river.wgsl) schneidet Blätter auch im Schattenpass aus, mischt Farb-, Normalen- und ARM-Karten nach Gelände und dunkelt feuchte Stellen ab. Die [Quellen der Bodenscans](flussufer.md#material-und-herkunft) und eigenen Modelle entsprechen dem Browserprojekt. Die 16 RGBA8-Schichten mit elf Mipstufen belegen zusammen rund 85,3 MiB vor Treiberaufschlägen. Die Grasfarbe wird auf 1024² verkleinert. Stroh und Lehm verwenden die vorhandenen UVs und Farbkarten, ihre separaten Normalenkarten fehlen hier noch.
+Der [Rust-Renderer](../tools/bench/wgpu/src/river.rs) erzeugt aus denselben Instanzen eine Schattenkarte mit 2048 × 2048 Texeln für WebGPU oder 1536 × 1536 für WebGL2, eine gespiegelte Szene mit halber Breite und Höhe, das Hauptbild und zuletzt die Wasserfläche mit Tiefentest. Die Sonne wandert. Der [Shader](../tools/bench/wgpu/src/river.wgsl) schneidet Blätter auch im Schattenpass aus, mischt Farb-, Normalen- und ARM-Karten nach Gelände und dunkelt feuchte Stellen ab. Die [Quellen der Bodenscans](flussufer.md#material-und-herkunft) und eigenen Modelle entsprechen dem Browserprojekt. Die 16 RGBA8-Schichten mit elf Mipstufen belegen zusammen rund 85,3 MiB vor Treiberaufschlägen. Die Grasfarbe wird auf 1024² verkleinert. Stroh und Lehm verwenden die vorhandenen UVs und Farbkarten, ihre separaten Normalenkarten fehlen hier noch.
 
 Three.js erzeugt Geometrie, Materialien und Posen. Rust übernimmt Kamera und alle Zeichenaufrufe. Tiere und Boot bewegen sich, Menschen stehen in der hochaufgelösten Ausgangspose. Die Szene verwendet einen lokalen Spielstart ohne Serverdaten anderer Teilnehmer. Sie enthält weder Kriegsnebel noch Bedienoberfläche. Die laufende Mehrspielerpartie behält ihren bisherigen Renderer und ihre Sichtfilter. Die neue Messung deckt keine generierten Karten oder Geräteverluste ab.
 
@@ -46,13 +48,13 @@ Der [Browsertest](../tools/bench/river.mjs) kontrolliert Grafikpfad, Materialsch
 
 ## Wiederholbarer Bildvergleich
 
-Für die integrierte Radeon `GPU_ICD=/usr/share/vulkan/icd.d/radeon_icd.json` und einen eigenen Ausgabepfad setzen. `RIVER_HEIGHT=720` wählt 1280 × 720, mit 640 × 360 Pixeln für die Reflexion. Die Schattenkarte bleibt unverändert. Zwei Starts je Pfad getrennt ausführen. Die Messung benötigt die zu Playwright gehörende Chromium Headless Shell und ImageMagick 7.
+Für die integrierte Radeon `GPU_ICD=/usr/share/vulkan/icd.d/radeon_icd.json` und einen eigenen Ausgabepfad setzen. `RIVER_HEIGHT=720` wählt 1280 × 720, mit 640 × 360 Pixeln für die Reflexion. Die Schattenauflösung hängt vom Grafikpfad ab. Zwei Starts je Pfad getrennt ausführen. Die Messung benötigt die zu Playwright gehörende Chromium Headless Shell und ImageMagick 7.
 
 Nach jeder Zeitmessung zeichnet der Browser dieselbe Pose sechs Mal, bevor er die Seite aufnimmt. Das vermeidet veraltete Bilder bei verzögerter Ausgabe. Erst nach vollständigem Durchlauf einschließlich der Animationsprüfung wird `frames.jsonl` geschrieben. Ein Abbruch entfernt das frühere Messprotokoll des jeweiligen Starts. Der [Vergleich](../tools/bench/river-report.mjs) lehnt Kurzläufe, fehlende Ansichten, ungleiche Auflösungen und wechselnde Geräte innerhalb eines Pfads ab. Er prüft die Herstellerangabe zwischen den Pfaden. Bei zwei Karten desselben Herstellers muss die Gerätewahl zusätzlich überprüft werden.
 
 Die mittlere absolute Abweichung pro RGB-Kanal wird über das Bild und in 16 × 9 Teilflächen berechnet. Mehr als 3 von 255 Stufen insgesamt oder mehr als 15 in einer Teilfläche lösen einen Fehler aus. Diese Projektgrenzen sollen grobe Abweichungen sichtbar machen. Sie belegen keine fotorealistische Qualität. Die beiden Pfade werden in Aufnahmegröße verglichen. Beim Vergleich von 720p mit dem hinterlegten 900p-Bild werden beide auf 320 × 180 verkleinert. Der Bericht listet Bildfehler in `failures` und Messungen unter 30 FPS in `below30` getrennt auf.
 
-## Messung
+## Messung vor der Radeon-Optimierung
 
 Ryzen 9 9900X3D, GeForce RTX 4090, NVIDIA 620.85.02, Chromium 161.0.8219.4, Vulkan, GPU-Compositing aus, 1600 × 900. Pro Szene 139 Gruppen mit 27.002 Instanzen und 1.164.422 Dreiecken vor den einzelnen Renderdurchläufen. 42 Gruppen werden pro Bild aktualisiert.
 

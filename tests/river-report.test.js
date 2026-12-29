@@ -1,3 +1,4 @@
+import {visibility} from '../tools/bench/river-profile.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
@@ -35,4 +36,14 @@ test('matrix rejects missing cameras, wrong renderer and invalid intervals',t=>{
   frames[1].p95=0
   write(frames)
   assert.throws(()=>readRun(dir,'gl'))
+})
+
+test('lossless river IDs separate out-of-frustum, covered and visible instances',()=>{
+  const pixels=Buffer.from([0,0,0, 5,0,0, 5,0,0, 5,1,0])
+  assert.deepEqual(visibility(pixels,300,17),{visible:2,withoutPixel:15,culled:283})
+  assert.throws(()=>visibility(pixels,255,17))
+  assert.throws(()=>visibility(pixels,300,1))
+  assert.throws(()=>visibility(pixels,65536,17))
+  assert.throws(()=>visibility(Buffer.from([2,0,1]),5,3))
+  assert.throws(()=>visibility(Buffer.alloc(6),5,3))
 })

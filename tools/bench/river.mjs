@@ -1,3 +1,5 @@
+import {execFileSync} from 'node:child_process'
+import {costs,visibility} from './river-profile.js'
 import {launch} from './launch.js'
 import {mkdir,rm,writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
@@ -20,7 +22,8 @@ const gpu=mode==='gpu'
 const height=Number(process.env.RIVER_HEIGHT??900)
 assert.ok([720,900].includes(height),'RIVER_HEIGHT must be 720 or 900')
 const width=height*16/9
-const browser=await launch('hardware')
+const profile=!gpu&&!!process.env.RIVER_PROFILE
+const browser=await launch('hardware',{timers:profile})
 try{
   const page=await browser.newPage({viewport:{width,height}})
   const errors=[]
@@ -62,15 +65,16 @@ try{
   assert.ok(villager[1]>1.5 && villager[1]<2.1 && skiff[0]>4 && skiff[0]<4.5)
   // Keep the intended pose on screen for several refreshes so a delayed
   // presentation cannot substitute the last timed frame. Outside timings.
-  async function capture(x,z,distance,t){
-    await page.evaluate(async({x,z,distance,t})=>{
+  async function capture(x,z,distance,t,ids=false){
+    await page.evaluate(async({x,z,distance,t,ids})=>{
       for(let i=0;i<6;i++){
         await new Promise(requestAnimationFrame)
-        window.draw(x,z,distance,t)
+        window.draw(x,z,distance,t,ids)
       }
       await new Promise(requestAnimationFrame)
       if(window.contextLost)throw Error('WebGL2 context lost during river benchmark')
-    },{x,z,distance,t})
+    },{x,z,distance,t,ids})
+    if(ids)return page.screenshot({type:'png'})
     const image=await page.screenshot({type:'jpeg',quality:76})
     assert.ok(image.length>30000,'Blank or incomplete frame')
     return image
@@ -94,7 +98,15 @@ try{
     const image=await capture(x,z,distance,4)
     await writeFile(path,image)
     images.add(image.toString('base64'))
-    record({name,distance,...times})
+    const passes=profile?await page.evaluate(costs,{x,z,distance}):undefined
+    if(passes){
+      const input=await capture(x,z,distance,4,true)
+      await writeFile(out+'/'+name+'-ids.png',input)
+      const rgb=execFileSync('magick',['png:-','-depth','8','rgb:-'],{input,maxBuffer:width*height*4})
+      assert.equal(rgb.length,width*height*3)
+      passes.main=visibility(rgb,result.instances,passes.opaque.submitted+passes.water.submitted)
+    }
+    record({name,distance,...times,passes})
     assert.deepEqual(errors,[])
   }
   assert.equal(images.size,4,'Camera did not change')

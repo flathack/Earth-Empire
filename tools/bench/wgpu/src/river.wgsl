@@ -61,7 +61,7 @@ fn project(v:Vertex,mirrorView:bool)->Pixel{
     let basis=mat3x3f(v.a.xyz,v.b.xyz,v.c.xyz);
     let scale=vec3f(dot(v.a,v.a),dot(v.b,v.b),dot(v.c,v.c));
     let n=normalize(basis*(v.normal/max(scale,vec3f(.000001))));
-    return Pixel(scene.view*position,w.xyz,n,v.color*v.tint.xyz,
+    return Pixel(scene.view*position,w.xyz,n,select(v.color*v.tint.xyz,v.tint.xyz,scene.screen.z>0.),
         vec3f(v.zone.xy,select(v.zone.z,dot(v.d.xz,vec2f(.37,.61)),v.tint.w==10.)),u32(v.tint.w));
 }
 @vertex fn vertex(v:Vertex)->Pixel{return project(v,false);}
@@ -90,11 +90,20 @@ fn layer(p:vec2f,i:i32)->vec3f{
     return textureSample(scans,tile,p,i).rgb;
 }
 
-fn terrain(uv:vec2f,dx:vec2f,dy:vec2f,channel:i32)->mat3x3f{
-    return mat3x3f(
-        textureSampleGrad(scans,tile,uv/3.5,channel,dx/3.5,dy/3.5).rgb,
-        textureSampleGrad(scans,tile,uv/2.1,channel+3,dx/2.1,dy/2.1).rgb,
-        textureSampleGrad(scans,tile,uv/2.9,channel+6,dx/2.9,dy/2.9).rgb);
+// A dry grass pixel needs neither bank nor road maps. Derivatives are
+// evaluated before the material branches so mip selection stays unchanged.
+fn terrain(uv:vec2f,dx:vec2f,dy:vec2f,channel:i32,weights:vec3f)->mat3x3f{
+    var samples:mat3x3f;
+    if(weights.x>0.){
+        samples[0]=textureSampleGrad(scans,tile,uv/3.5,channel,dx/3.5,dy/3.5).rgb;
+    }
+    if(weights.y>0.){
+        samples[1]=textureSampleGrad(scans,tile,uv/2.1,channel+3,dx/2.1,dy/2.1).rgb;
+    }
+    if(weights.z>0.){
+        samples[2]=textureSampleGrad(scans,tile,uv/2.9,channel+6,dx/2.9,dy/2.9).rgb;
+    }
+    return samples;
 }
 
 fn shade(p:Pixel)->vec3f{
@@ -118,11 +127,11 @@ fn shade(p:Pixel)->vec3f{
         let edge=1.-smoothstep(.25,1.52,p.zone.y+scatter);
         let wet=1.-smoothstep(-.27,.52,p.zone.y+scatter*.27);
         let weights=vec3f((1.-edge)*(1.-track),(1.-edge)*track,edge);
-        let scansRGB=terrain(uv,dx,dy,0);
+        let scansRGB=terrain(uv,dx,dy,0,weights);
         let colors=mat3x3f(pow(scansRGB[0],vec3f(2.2))*vec3f(.79,1.27,.74),
             pow(scansRGB[1],vec3f(2.2))*vec3f(1.16,.96,.78),pow(scansRGB[2],vec3f(2.2))*.91);
-        let arm=terrain(uv,dx,dy,2)*weights;
-        let bumps=terrain(uv,dx,dy,1)*weights;
+        let arm=terrain(uv,dx,dy,2,weights)*weights;
+        let bumps=terrain(uv,dx,dy,1,weights)*weights;
         let tint=clamp(base/vec3f(.22,.225,.083),vec3f(.35),vec3f(1.85));
         base=colors*weights*mix(vec3f(1.),tint,.56*weights.x)*(1.-.49*wet)*mix(.32,1.,arm.r);
         rough=mix(clamp(arm.g,.48,.97),.25,wet);
@@ -156,7 +165,7 @@ fn shade(p:Pixel)->vec3f{
     if(p.world.y< -.32){discard;}
     return vec4f(c,1.);
 }
-@fragment fn paint(p:Pixel)->@location(0) vec4f{return display(shade(p));}
+@fragment fn paint(p:Pixel)->@location(0) vec4f{return select(display(shade(p)),vec4f(p.color,1.),scene.screen.z>0.);}
 
 @fragment fn water(p:Pixel)->@location(0) vec4f{
     let pos=p.world;
@@ -175,5 +184,5 @@ fn shade(p:Pixel)->vec3f{
     let sun=pow(max(0.,dot(n,normalize(scene.sun.xyz+eye))),180.);
     let glow=vec3f(1.,.9,.75)*sun*lit;
     let waterColor=mix(river*(.49+.58*lit),mirrored,fresnel)+glow;
-    return display(waterColor);
+    return select(display(waterColor),vec4f(p.color,1.),scene.screen.z>0.);
 }
