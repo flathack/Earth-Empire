@@ -108,3 +108,16 @@ ALLOW_SOFTWARE=1 PROFILE_BROWSER=firefox PROFILE_HEADED=1 LITE=1 \
 | AoC | 1920 × 1080 | 59,69 | 54,55 | 59,99 | 33,1 / 41,8 |
 
 Beim Zoom überschreitet schon die CPU-Zeit für die Animation im 95. Perzentil mit 19,1 bis 20,7 ms das Budget von 16,7 ms. Für #147 fehlen weiterhin stabile Bildzeiten, der Vergleich mit dem Rust-Renderer und ein Lauf auf Mittelklasse-Hardware.
+
+### Kontrolle der Waffenhaltung nach #157
+
+Beim [Kontrolllauf](army-5070ti-157.jsonl) mit dem Stand 755ec7b auf Ryzen 7 7800X3D, RTX 5070 Ti und Chromium 151.0.7922.34 unter Vulkan bestanden Einzel- und Rahmenauswahl in allen zwölf Abschnitten. Der Test verwendet den Three.js-Renderer aus Docker mit einem vorgegebenen Zustand für 2.048 Soldaten. Die GLB-Importstudie ist separat. Der Rechner war während der Messung auch anderweitig ausgelastet. Dieser einzelne Durchgang erlaubt keine Zuordnung der niedrigeren Bildraten zur Waffenhaltung.
+
+| Profil | Pixel | Schwenk FPS | Zoom FPS | Rückkehr FPS | Bildzeit beim Zoom p95 in ms |
+|---|---|---:|---:|---:|---:|
+| EE | 1280 × 800 | 55,52 | 49,61 | 59,51 | 41,1 |
+| AoC | 1280 × 800 | 43,17 | 45,30 | 57,60 | 45,4 |
+| EE | 1920 × 1080 | 32,40 | 39,81 | 56,86 | 52,8 |
+| AoC | 1920 × 1080 | 30,22 | 39,24 | 56,25 | 54,6 |
+
+Die Animationszeit beim Zoom lag im 95. Perzentil zwischen 28,4 und 35,5 ms. Für #147 bleibt der Vergleich mit identischer Hintergrundlast und mehreren Wiederholungen offen.
