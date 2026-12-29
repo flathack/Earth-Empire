@@ -135,3 +135,28 @@ body:has(#waiting[open]) footer{visibility:hidden}
 #flare:hover,#flare[aria-pressed=true]{background:#765426;border-color:#ffdf91}
 #flare-note{position:absolute;bottom:calc(100% + 6px);right:0;white-space:nowrap;padding:4px 10px;color:#ffdf91;background:#10201df5;border:1px solid #aa8e54}
 body:has(#flare[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
+/* Portrait screens need a full-width selection heading for translated names. */
+@media(max-width:540px), (max-width:665px) and (min-height:750px){
+  footer{grid-template-columns:minmax(0,1fr) clamp(96px,29%,144px);--side:clamp(128px,calc(19dvh / var(--hud,1)),162px)}
+  footer #selection{grid-column:1/-1;height:auto;max-height:76px;padding:7px 10px;border-bottom:0}
+  #selection .identity{border:0;padding:0}
+  #selection #relief{display:none}
+  #selection #name{font-size:15px}
+  #selection #info{margin:2px 0 0;font-size:11px}
+  #selection #progress{margin:3px 0}
+  #navigation{border-radius:0}
+  #commands{height:var(--side);border-left:1px solid var(--brass)}
+  #map-tools:has(#flare:not([hidden])){flex-wrap:wrap}
+  #map-tools #flare{width:100%}
+  #map-tools #flare svg{margin:auto}
+  #map-tools #idle{white-space:nowrap}
+  #groups button{min-width:0}
+  #stock span{flex-basis:30%;font-size:10px}
+  #stock span:before{width:13px;height:13px}
+  #flare-note{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:11px}
+  header{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 5px}
+  #era{grid-row:2;grid-column:1/-1;justify-self:center}
+  #ai-difficulty:not([hidden]){display:inline;margin-left:6px}
+  #room{max-width:24vw}
+  #status{max-width:18vw}
+}

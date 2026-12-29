@@ -24,7 +24,10 @@ async function run(lang){
         const el=document.getElementById(id),r=rect(id)
         return r.left<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5||el.scrollWidth>el.clientWidth+1
       })
-    return {fits,anchored:stock.y>innerHeight*.72&&selection.right<=stock.left&&stock.right<=map.left,
+    const positioned=innerWidth===390?
+      selection.bottom<=rect('commands').top&&selection.width===innerWidth&&rect('name').height<25:
+      selection.right<=stock.left
+    return {fits,anchored:stock.y>innerHeight*.72&&positioned&&stock.right<=map.left,
       x:map.x,y:map.y,stock:stock.y,square:Math.abs(map.width-map.height)<1}
   })
   try{
@@ -49,7 +52,7 @@ async function run(lang){
     await group.dblclick()
     assert.equal(await group.getAttribute('aria-pressed'),'true')
     await page.waitForFunction(()=>document.querySelector('#notice').hidden)
-    for(const [width,height] of [[1280,720],[1920,1080],[2560,1440],[800,600],[640,480]]){
+    for(const [width,height] of [[1280,720],[1920,1080],[2560,1440],[800,600],[640,480],[390,844]]){
       await page.setViewportSize({width,height})
       await page.waitForTimeout(250)
       const bounds=await layout()

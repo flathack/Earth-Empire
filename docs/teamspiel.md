@@ -11,6 +11,16 @@ Bei der Raumgründung kann der Gastgeber [Zivilisationen](zivilisationen.md) ein
 
 ![Platzvergabe mit Beobachter, menschlichem Spieler, KI und geschlossenem Platz](bilder/teams/slots.jpg)
 
+## Signal auf der Minikarte
+
+Sobald mindestens ein aktiver menschlicher Verbündeter online ist, erscheint neben **Untätig** eine Flagge. Die Flagge anklicken und dann mit der linken Maustaste einen Punkt auf der Welt oder der Minikarte markieren. Esc, Rechtsklick oder ein erneuter Klick auf die Flagge bricht die Zielwahl ab. Die Auswahl der eigenen Einheiten bleibt erhalten.
+
+Beim Absender und seinen aktiven menschlichen Verbündeten pulsiert vier Sekunden lang ein Ring auf der Minikarte. Eine Meldung nennt den Absender. Die Markierung hebt den Kriegsnebel nicht auf. Jeder Spieler kann alle 20 Simulationstakte ein Signal senden. Ein neues Signal desselben Spielers ersetzt das vorherige. Markierungen sind flüchtig und fehlen nach einem erneuten Beitritt sowie in Spielständen und Wiederholungen.
+
+Das Paket `flare` in Version 1 enthält genau Nachrichtentyp, Version und Weltkoordinaten X und Z. Der Server bezieht Absender und Teams aus dem Raum. Der Rust-Kern prüft Kartengrenzen, Abstand zwischen zwei Signalen und die Empfänger unter den aktiven menschlichen Plätzen. Die Antwort enthält zusätzlich die Platznummer des Absenders. Gegner und Beobachter bekommen das Paket nicht.
+
+`node --test tests/lobby.test.js` prüft unter anderem die Empfänger, ungültige Pakete, Abklingzeit, Wiederbeitritt und gespeicherte Befehle. Mit `EARTH_TEST_WEB="$PWD/target/debug/earth-web"` läuft derselbe Test über den Rust-Host. `GPU=1 node tests/team-browser.mjs` vergleicht die Nachrichten dreier Browser gegen Docker und prüft, dass die beiden Zielklicks keine Einheitenbefehle senden.
+
 ## Platzvergabe vor dem Start
 
 | Auswahl | Wirkung |
