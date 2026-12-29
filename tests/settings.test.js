@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { WebSocket } from 'ws'
 import { createMatchServer } from '../src/server.js'
 import { checkSave,IncompatibleSave } from '../src/saves.js'
-import { createGame } from '../src/sim.js'
+import { createGame, step } from '../src/sim.js'
 
 const options = { profile:'AoC', startEpoch:12, endEpoch:15, stock:'deathmatch' }
 const defaults = { profile:'EE', startEpoch:3, endEpoch:14, stock:'river' }
@@ -100,6 +100,10 @@ test('legacy save without settings projects the original Copper to Bronze range'
   const { saveDir, enter } = await fixture(t)
   const game = createGame(2)
   delete game.settings
+  for(let i=0;i<20;i++)step(game)
+  assert.equal(game.tick,20)
+  assert.equal(game.winner,null)
+  assert.equal(game.wonderClocks,undefined)
   await writeFile(join(saveDir, 'legacy.json'), JSON.stringify({ version:1, seats:[null,null], game }))
   const match = await enter('legacy', { settings:options })
   assert.deepEqual(match.game.settings, { ...defaults, endEpoch:4 })

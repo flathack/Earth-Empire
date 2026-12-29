@@ -3,7 +3,7 @@ import {isWonder} from '../web/wonders.js'
 import {initialStances} from '../web/diplomacy.js'
 
 export function advanceWonders(game,alive){
-  const required=game.settings.wonderTarget
+  const required=game.settings?.wonderTarget
   if(!required||game.winner!==null)return
   const n=game.players.length
   const rows=game.stances??initialStances(game.teams??game.players.map((_,i)=>i))
