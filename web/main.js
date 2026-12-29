@@ -1,3 +1,4 @@
+import {playMission} from './campaign.js'
 import {gameAudio} from './audio.js'
 import {receiveStates,stateCodec} from './state-stream.js'
 import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
@@ -58,6 +59,7 @@ $('solo').onclick=()=>{
   for(const [key,value] of new FormData(lobby.querySelector('form')))url.searchParams.set(key,value)
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
+  url.searchParams.delete('chapter')
   if(!lobby.querySelector('[name=revealMap]').checked)url.searchParams.delete('revealMap')
   url.searchParams.delete('civilizations')
   url.searchParams.delete('lockTeams')
@@ -529,6 +531,7 @@ function refresh(){
   }
   if(job)action(t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
 }
+const mission=playMission(params,room,scene)
 function connect(){
   seq=null
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
@@ -545,7 +548,7 @@ function connect(){
     sound.sync(null,player)
     notice(message,0)
   }
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',scenario:mission.scenario,stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
   ws.onmessage=receiveStates(ws,m=>{
     if(m.type==='tribute')return tributes.receive(m)
     if(m.type==='chat'||m.type==='lobby-chat')return teams.receive(m)
@@ -592,6 +595,7 @@ function connect(){
       if(observer())notice('Beobachter')
       focused=true
     }
+    mission.sync?.(game)
     sound.sync(m.lobby?null:game,player)
     const identity=observer()||m.lobby?.roles?.[player]==='observer'?'Beobachter':'Spieler'
     $('status').textContent=solo?t('Einzelspieler · gegen Computer'):t(identity)+' '+(player+1)+' · '+onlineCount(m)

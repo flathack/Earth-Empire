@@ -195,6 +195,8 @@ export async function view(canvas,map,onRecovered,measure){
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)
       if(specialist(focus.type))show(focus,faithRange(p,focus.type),0xf3da9c)
     }
+    const goal=state.mission?.camera
+    if(goal)show(goal,goal.r,0xffd66c)
     for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='storm'?0x9bd5ff:0xf6965a)
     for(;count<circles.length;count++)circles[count].visible=false
   }
@@ -414,6 +416,13 @@ export async function view(canvas,map,onRecovered,measure){
       ctx.fillRect(86+e.x*scale-w/2,86+e.z*scale-w/2,w,w)
     }
     ctx.drawImage(mask.chart,0,0,172,172)
+    const goal=game.mission?.camera
+    if(goal){
+      ctx.beginPath()
+      ctx.arc(86+goal.x*scale,86+goal.z*scale,Math.max(3,goal.r*scale),0,2*Math.PI)
+      ctx.strokeStyle='#ffda65'
+      ctx.stroke()
+    }
     if(sight){
       ctx.strokeStyle='#ffe3a7d9'
       ctx.stroke(sight.path)

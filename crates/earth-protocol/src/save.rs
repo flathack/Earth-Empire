@@ -22,6 +22,7 @@ pub enum Component {
     Ward,
     Medicine,
     Faith,
+    Scenario,
 }
 
 impl Component {
@@ -68,6 +69,7 @@ mod tests {
             Component::Ward,
             Component::Medicine,
             Component::Faith,
+            Component::Scenario,
         ] {
             assert!(component.compatible(None, None));
             assert!(component.compatible(Some(1), Some(1)));

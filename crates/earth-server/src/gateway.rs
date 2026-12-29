@@ -21,6 +21,8 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 struct Request<'a> {
     #[serde(rename = "type")]
     kind: &'a str,
+    scenario: Option<earth_sim::scenario::Scenario>,
+    solo: Option<bool>,
     player: Option<u8>,
     tick: Option<u64>,
     seq: Option<u64>,
@@ -177,6 +179,11 @@ impl Session {
 
     fn client(&mut self, raw: &str) -> Result<(), &'static str> {
         let p = serde_json::from_str::<Request>(raw).map_err(|_| "Ungültige Nachricht")?;
+        if let Some(script) = p.scenario
+            && (p.kind != "join" || p.solo != Some(true) || script.check().is_err())
+        {
+            return Err("Ungültiges Szenario");
+        }
         match (&mut *self, p.kind) {
             (Self::New, "join") => *self = Self::Joining(p.codec == Some("gzip-1")),
             (Self::New | Self::Joining(_), _) | (_, "join") => return Err("Ungültige Raumdaten"),

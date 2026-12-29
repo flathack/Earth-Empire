@@ -6,6 +6,8 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Ep
 
 Im [Teamspiel](docs/zivilisationen.md) kann der Gastgeber feste Zivilisationen oder eigene Entwürfe mit 100 Punkten erlauben.
 
+Der [Szenarioeditor](docs/szenarien.md) verbindet eigene Karten, Ziele und zeitgesteuerte Ereignisse zu Einzelspielerkampagnen.
+
 ## Lokal spielen
 
 Mit Docker Compose im Projektordner starten.
