@@ -176,7 +176,24 @@ export async function view(canvas,map,onRecovered,measure){
     releaseRig(node)
     scene.remove(node)
   }
+  const preloadSeen=new Set(),preloadQueue=[]
+  let preloadHandle=null,preloadDone=0,preloadFailed=0
+  function nextEpochStyle(epoch){
+    if(!Number.isFinite(epoch))return null
+    return epoch<6?6:epoch<9?9:epoch<12?12:null
+  }
+  function stopPreload(){
+    if(preloadHandle!==null){
+      if(typeof cancelIdleCallback==='function')cancelIdleCallback(preloadHandle)
+      else clearTimeout(preloadHandle)
+      preloadHandle=null
+    }
+    preloadQueue.length=0
+  }
   function reset(){
+    stopPreload()
+    preloadSeen.clear()
+    preloadDone=0;preloadFailed=0
     for(const node of nodes.values()){
       removeNode(node)
     }
@@ -225,6 +242,37 @@ export async function view(canvas,map,onRecovered,measure){
     for(;count<circles.length;count++)circles[count].visible=false
   }
   let tickAt=0,crowded=false,chartDirty=true
+  function schedulePreload(state,viewer,byId){
+    if(recording||viewer<0)return
+    const target=nextEpochStyle(state.players?.[viewer]?.epoch)
+    if(target===null)return
+    for(const e of state.entities){
+      if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
+      const key=[e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,target].join(':')
+      if(preloadSeen.has(key))continue
+      preloadSeen.add(key)
+      preloadQueue.push({e:{...e},gear:byId.get(e.unit)?.gear,epoch:target})
+    }
+    if(!preloadQueue.length||preloadHandle!==null)return
+    const arm=()=>typeof requestIdleCallback==='function'
+      ? requestIdleCallback(pump,{timeout:500})
+      : setTimeout(pump,16)
+    const pump=()=>{
+      preloadHandle=null
+      const job=preloadQueue.shift()
+      if(!job)return
+      try{
+        const node=fishingModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch)??model(job.e,job.gear,job.epoch)
+        if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
+        preloadDone++
+      }catch(error){
+        preloadFailed++
+        console.warn('Epoch preload failed',error)
+      }
+      if(preloadQueue.length)preloadHandle=arm()
+    }
+    preloadHandle=arm()
+  }
   function sync(state,ids,zones){
     const previous=game
     if(game?.tick!==state.tick)tickAt=performance.now()
@@ -420,6 +468,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       removeNode(n);nodes.delete(id)
     }
+    if(viewer>=0)schedulePreload(state,viewer,byId)
   }
   const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
   const ghostMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.48,depthWrite:false})
@@ -796,5 +845,5 @@ export async function view(canvas,map,onRecovered,measure){
       onRecovered?.()
     }
   })
-  return {onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,march:marchView(scene,height)}
+  return {onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
 }
