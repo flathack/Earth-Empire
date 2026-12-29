@@ -13,6 +13,7 @@ async function join(){
 }
 try{
   const a=await join()
+  await a.locator('#population').getByText(/6\/200/).waitFor()
   await a.screenshot({path:'build/river.png'})
   const b=await join()
   await a.getByText('Spieler 1 · 2/2 online').waitFor()
@@ -36,11 +37,15 @@ try{
   await a.locator('[name=profile]').selectOption('AoC')
   await a.locator('[name=startEpoch]').selectOption('14')
   await a.locator('[name=stock]').selectOption('deathmatch')
+  await a.locator('[name=worldLimit]').selectOption('800')
   await a.screenshot({path:'build/room.png'})
   await a.locator('#solo').click()
   await a.locator('#age').getByText('Nano Age').waitFor()
   await a.getByRole('button',{name:/Space Age/}).waitFor()
   await a.locator('#stock').getByText('15000').first().waitFor()
+  await a.locator('#population').getByText(/6\/400/).waitFor()
+  await a.getByRole('button',{name:/^Citizen/}).click()
+  await a.locator('#population').getByText(/6 \+1\/400/).waitFor()
   assert.deepEqual(errors,[])
   console.log('Two browser contexts joined, researched and reconnected')
 }finally{await browser.close()}

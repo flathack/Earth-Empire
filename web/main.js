@@ -1,3 +1,4 @@
+import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings} from './settings.js'
@@ -73,14 +74,16 @@ function refresh(){
   $('age').textContent=epochs[p.epoch][lang]
   $('age').title=game.settings.profile+' · '+epochs[game.settings.startEpoch][lang]+' – '+epochs[game.settings.endEpoch][lang]
   names.advance=epochs[p.epoch+1]?.[lang]??''
+  const {active,reserved,capacity,free}=population(game,player)
   const stock=['food','wood','stone','gold','iron'].map(k=>'<span><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
+    +'<span id="population"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t('Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
   if(unit)$('info').textContent+=' · '+t('Angriff')+' '+unit.attack+' · '+t('Reichweite')+' '+unit.range
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
-  const signature=[...ids,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[...ids,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -107,6 +110,7 @@ function refresh(){
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
         const button=action(label,()=>send(modernize?'upgrade':'train',{kind:u.id}))
         button.title='♥ '+u.hp+' · '+t('Angriff')+' '+u.attack+' · '+t('Reichweite')+' '+u.range+' · '+ticks/10+' s'
+        if(!modernize)button.disabled=free<(u.population??1)
         if(modernize){button.className='upgrade';button.disabled=pending.includes(u.id)}
       }
       for(const u of upgrade)offer(u,true)
@@ -114,7 +118,7 @@ function refresh(){
     }
   }
   if(e.type==='town'){
-    action('Bürger · 50 Nahrung',()=>send('train',{kind:'villager'}))
+    action('Bürger · 50 Nahrung',()=>send('train',{kind:'villager'})).disabled=free<1
     if(next){
       const button=action(names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
       button.title=Object.entries(next.price).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'

@@ -22,6 +22,8 @@ export const epochs = [null,
   return {de,en,food,gold,iron:gold,ms}
 })
 
+export const worldLimits=[100,200,400,800,1200,1600]
+
 export function settingsFor(input={}){
   if(!input||typeof input!=='object'||Array.isArray(input))throw new RangeError('settings')
   const {profile='EE',stock='river',startEpoch=3}=input
@@ -30,7 +32,12 @@ export function settingsFor(input={}){
   if(!['EE','AoC'].includes(profile)||!['river','deathmatch'].includes(stock)||
     !Number.isInteger(startEpoch)||!Number.isInteger(endEpoch)||
     startEpoch<1||startEpoch>endEpoch||endEpoch>max)throw new RangeError('settings')
-  return {profile,stock,startEpoch,endEpoch}
+  const settings={profile,stock,startEpoch,endEpoch}
+  if(input.worldLimit!==undefined){
+    if(!worldLimits.includes(input.worldLimit))throw new RangeError('worldLimit')
+    settings.worldLimit=input.worldLimit
+  }
+  return settings
 }
 
 export function advancement(player,settings){

@@ -1,3 +1,4 @@
+import {population,populationCost} from '../web/population.js'
 import {archeryRange} from '../web/archery.js'
 import {damage,structureID} from './damage.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
@@ -128,8 +129,7 @@ export function command(game,owner,cmd) {
     const next=job==='advance'?advancement(p,game.settings):null
     if (job==='advance' && (!next ||
         game.entities.filter(e=>e.owner===owner && e.type==='barracks' && !e.buildLeft).length<next.required)) return 'prerequisite'
-    if (type==='train' && game.entities.reduce((n,e)=>n+(e.owner!==owner ? 0 : mobile(e) ? 1 :
-        e.queue.filter(j=>j.kind==='villager'||j.kind==='soldier').length),0)>=200) return 'population'
+    if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
     if (!pay(p,job,troop?.price??next?.price??tech?.price)) return 'resources'
     const ticks=troop?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}

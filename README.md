@@ -2,7 +2,7 @@
 
 ## Flusswacht im Browser
 
-Im Raumdialog lassen sich Grundspiel oder Erweiterung, Start- und Endepoche sowie Startvorräte wählen. [Epochen und Wirtschaft](docs/epochen.md) dokumentiert die 15 Stufen und 22 Wirtschaftstechnologien. Die [Kaserne](docs/infanterie.md) bietet abhängig von der Epoche bis zu 32 verschiedene Truppentypen im Verlauf einer Partie. Die Gebäude behalten noch ihre frühe Bauweise.
+Im Raumdialog lassen sich Grundspiel oder Erweiterung, Start- und Endepoche sowie Startvorräte und ein optionales Weltbevölkerungslimit wählen. [Epochen und Wirtschaft](docs/epochen.md) dokumentiert die 15 Stufen und 22 Wirtschaftstechnologien. Die [Kaserne](docs/infanterie.md) bietet abhängig von der Epoche bis zu 32 verschiedene Truppentypen im Verlauf einer Partie. Die Gebäude behalten noch ihre frühe Bauweise.
 
 
 ```sh

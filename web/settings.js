@@ -1,4 +1,4 @@
-import {epochs} from './epochs.js'
+import {epochs,worldLimits} from './epochs.js'
 
 export function setupSettings(lobby, params) {
   const language = document.documentElement.lang === 'en' ? 'en' : 'de'
@@ -7,6 +7,9 @@ export function setupSettings(lobby, params) {
   }
   const form = lobby.querySelector('form')
   const {profile, startEpoch, endEpoch, stock} = form.elements
+  const limit=form.elements.worldLimit
+  for(const n of worldLimits)limit.add(new Option(String(n),String(n)))
+  if(worldLimits.includes(Number(params.get('worldLimit'))))limit.value=String(Number(params.get('worldLimit')))
   profile.value = params.get('profile') === 'AoC' ? 'AoC' : 'EE'
   stock.value = params.get('stock') === 'deathmatch' ? 'deathmatch' : 'river'
   const maxEpoch = () => profile.value === 'AoC' ? 15 : 14
@@ -45,6 +48,7 @@ export function setupSettings(lobby, params) {
     profile: profile.value,
     startEpoch: Number(startEpoch.value),
     endEpoch: Number(endEpoch.value),
+    ...(limit.value?{worldLimit:Number(limit.value)}:{}),
     stock: stock.value
   }
 }

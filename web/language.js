@@ -1,4 +1,5 @@
 const english={
+  'Bevölkerung':'Population',
   'Bogenschießplatz':'Archery Range',
   'Keine geeignete Waffe für dieses Ziel':'No suitable weapon for this target',
   'Aufwerten':'Upgrade','Angriff':'Attack','Reichweite':'Range',

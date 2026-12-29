@@ -19,3 +19,11 @@ Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](i
 `node --test tests/progression.test.js` prüft beide Reihen mit zusätzlich bereitgestellten Testressourcen, einschließlich Speicherung einen Schritt vor jedem Aufstieg. `node --test tests/economy.test.js` verwendet ausschließlich normale Spielerbefehle und die regulären Deathmatch-Vorräte. Ein Testspieler baut 27 weitere Kasernen, einen Kornspeicher und ein Feld, erforscht Bewässerung und steigt von der Vorzeit bis zur Weltraumzeit auf. Der zweite Spieler bleibt passiv. Der erste Lauf benötigte 30.608 Schritte.
 
 Der Linux-Test `node tests/farming.mjs` verwendet Chromium mit Vulkan und setzt eine laufende Partie-Instanz voraus. Er zieht einen Auswahlrahmen um vier Bürger, erteilt beide Bauaufträge per Maus und prüft die erste Nahrungslieferung. Mit `CHROMIUM_PATH` lässt sich ein vorhandener Browser wählen.
+
+## Bevölkerungsgrenze
+
+Flusswacht behält ohne weitere Einstellung 200 Plätze pro Spieler. Bei einem neuen Raum lässt sich optional ein Weltlimit festlegen, etwa mit `?room=Vier&count=4&worldLimit=800`. Alle vier Sitze erhalten dann je 200 Plätze wie im Beispiel des Handbuchs auf Seite 88. Die Zahl der verbundenen Browser ändert die Verteilung nicht. Die angebotenen Gesamtwerte und das Abrunden bei ungleichmäßiger Verteilung sind vorläufige Szenarioentscheidungen.
+
+Die Anzeige „6 +1/200“ bedeutet sechs aktive Plätze und eine Reservierung. Einheiten in Ausbildung reservieren Kapazität in allen Produktionsgebäuden. Abbruch und Zerstörung geben reservierte Plätze frei. Forschung und Aufwertungen verbrauchen keine weiteren Plätze. In einer Achtspielerpartie mit Weltlimit 100 blockierte die Simulation wie erwartet den siebten zusätzlichen Auftrag nach sechs anfänglichen Einheiten und sechs reservierten Plätzen. Rohstoffe blieben unverändert.
+
+Das Handbuch beschreibt ein mögliches geringfügiges Überschreiten. In Flusswacht gilt vorerst eine strikte Reservierung einschließlich mehrplatziger Einheiten. Die genaue Referenzregel, Krankenhausforschung, Kolosseum und Besetzung von Siedlungen sind offen. Die Tests stehen in `tests/population.test.js` und `tests/browser.mjs`.
