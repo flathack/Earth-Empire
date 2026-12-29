@@ -9,3 +9,5 @@ crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 earth-protocol = { path = "../earth-protocol" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

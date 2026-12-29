@@ -24,6 +24,7 @@ pub mod plains;
 pub mod production;
 pub mod progression;
 pub mod save;
+pub mod scenario;
 pub mod settings;
 pub mod shipyard;
 pub mod simulation;

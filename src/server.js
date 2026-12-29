@@ -77,7 +77,7 @@ export async function createMatchServer({
 
   const server = native ? workerServer(wss) : createServer((req,res)=>serve(req,res,webRoot))
 
-  function load(name, count, solo, requestedSettings, lobby) {
+  function load(name, count, solo, requestedSettings, lobby, scenario) {
     if (rooms.has(name)) return rooms.get(name)
     if (rooms.size >= 32) throw Error()
     const file = join(saveDir, name + '.json')
@@ -91,15 +91,15 @@ export async function createMatchServer({
       if (error.code !== 'ENOENT') throw error
       // A room's creator chooses its rules. Neither another seat nor a
       // returning client may override the live or saved match configuration.
-      const settings = settingsFor(requestedSettings,solo?'solo':lobby?'lobby':'open',count)
-      data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings), solo }
+      const settings = scenario===undefined?settingsFor(requestedSettings,solo?'solo':lobby?'lobby':'open',count):undefined
+      data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings, scenario), solo }
       if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
-      if(settings.civilizations)data.choices=Array(count).fill(null)
+      if(settings?.civilizations)data.choices=Array(count).fill(null)
       if (solo) {
         data.seats[1]='computer'
         // Record control in the replay's initial state. Damage must depend
         // only on simulation data, never on a socket or the submitting client.
-        if(settings.difficulty)data.game.roles=['human','computer']
+        if(data.game.settings?.difficulty)data.game.roles=['human','computer']
       }
     }
     data.fog = updateVision(data.game, data.fog)
@@ -182,7 +182,8 @@ export async function createMatchServer({
           return reject('Ungültige Raumdaten')
         let match
         try {
-          match = load(name, count, solo, msg.settings, lobby)
+          if(msg.scenario!==undefined&&!solo)return reject('Ungültiges Szenario')
+          match = load(name, count, solo, msg.settings, lobby, msg.scenario)
         } catch (error) {
           if(error instanceof IncompatibleSave)return reject(error.message)
           return reject(error instanceof RangeError ? 'Ungültige Partieoptionen' : 'Raum nicht verfügbar')

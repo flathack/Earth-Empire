@@ -1,0 +1,59 @@
+import {kernel} from './kernel.js'
+import {settingsFor} from './epochs.js'
+
+const encoder=new TextEncoder()
+export const rule=fields=>({at:1,period:0,count:1,when:'time',area:'',need:1,
+  then:'victory',target:'',value:1,text:'',...fields})
+export function template(){
+  return {version:1,title:'Am Südufer',objective:'Führe eine Einheit in den goldenen Kreis an der Furt.',
+    profile:'EE',age:3,terrain:-1,size:0,seed:0,
+    players:[{name:'Uferwache',food:1200,wood:550},{name:'Nordbund',food:900,wood:400}],
+    areas:[{id:'Furt',x:0,z:7,r:2.5}],
+    objects:[{kind:'soldier',side:0,x:-6.125,z:7.25}],
+    rules:[
+      rule({then:'message',text:'Die Furt liegt östlich der Vorhut.',count:2,period:150}),
+      rule({then:'camera',target:'Furt',at:10}),
+      rule({when:'enter',area:'Furt'}),
+      rule({at:1800,then:'defeat'}),
+    ]}
+}
+export function example(){
+  const second=template()
+  Object.assign(second,{title:'Neue Hände',objective:'Bilde im Stadtzentrum einen fünften Bürger aus.',
+    objects:[],rules:[rule({when:'citizens',need:5}),rule({then:'defeat',at:1800})]})
+  return {version:1,chapters:[template(),second]}
+}
+export function scenarioSettings(s){
+  const map=s.terrain===-1?{}:{mapType:'generated',mapPlayers:2,terrainKind:s.terrain,mapSize:s.size,seed:s.seed}
+  return settingsFor({...map,profile:s.profile,startEpoch:s.age,difficulty:'medium'},'solo',2)
+}
+function input(data,max=524288){
+  const bytes=encoder.encode(JSON.stringify(data))
+  const ptr=bytes.length<=max&&kernel.scenario_input(bytes.length)
+  if(!ptr)throw new RangeError('Szenario zu groß')
+  new Uint8Array(kernel.memory.buffer,ptr,bytes.length).set(bytes)
+}
+export function checkScenario(s){
+  input(s,6144)
+  const code=kernel.scenario_check()
+  if(!code)return
+  const n=1+code%100
+  throw new RangeError(code>=300?'Regel '+n+' · Bedingung, Effekt oder Gebietsverweis ungültig':
+    code>=200?'Objekt '+n+' · Typ, Spieler oder Position ungültig oder belegt':
+    code>=100?'Gebiet '+n+' · Kennung, Mittelpunkt oder Radius ungültig':
+    code===3?'Eine Siegbedingung fehlt':code===2?'Gelände ungültig':'Szenarioformat, Spieler oder Epoche ungültig')
+}
+export function checkCampaign(pack){
+  if(pack?.version!==1||!Array.isArray(pack.chapters)||!pack.chapters.length||pack.chapters.length>12||
+     Object.keys(pack).length!==2)throw new RangeError('Kampagne mit 1 bis 12 Kapiteln erwartet')
+  for(const [i,s] of pack.chapters.entries()){
+    try{checkScenario(s)}catch(e){throw new RangeError('Kapitel '+(i+1)+' · '+e.message)}
+  }
+  return pack
+}
+export function scenarioEvents(script,frame){
+  input([script,frame])
+  const bits=kernel.scenario_events()
+  if(bits<0)throw new RangeError('Ungültiger Szenariostand')
+  return bits
+}

@@ -1,3 +1,4 @@
+import {objective} from './scenarios.js'
 import {kernel} from '../web/kernel.js'
 import {isBuilding,sightBonus,sightRadius} from '../web/building-stats.js'
 import {worldSize} from '../web/terrain-rules.js'
@@ -146,6 +147,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
     ...(game.shipyard?{shipyard:game.shipyard}:{}),
     ...(game.foraging?{foraging:game.foraging}:{}),
     ...(game.transport?{transport:game.transport}:{}),
+    ...(game.scenario&&player===0?{mission:objective(game.mission)}:{}),
     tick: game.tick, winner: game.winner, vision, entities,
     ...(game.teams ? {teams:game.teams} : {}),
     ...(game.roles ? {roles:game.roles} : {}),

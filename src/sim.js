@@ -1,3 +1,5 @@
+import {startScenario,advanceScenario} from './scenarios.js'
+import {checkScenario,scenarioSettings} from '../web/scenarios.js'
 import {board,disembark} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {modified,civilianTraining} from '../web/civilizations.js'
@@ -61,7 +63,12 @@ function spawn(game, type, owner, x, z) {
   return entity
 }
 
-export function createGame(count=2,input) {
+export function createGame(count=2,input,scenario) {
+  if(scenario!==undefined){
+    if(count!==2)throw new RangeError('scenario')
+    checkScenario(scenario)
+    input=scenarioSettings(scenario)
+  }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
   const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
@@ -92,6 +99,7 @@ export function createGame(count=2,input) {
       game.entities.push({id:wildlife--,type,owner:-1,x,z,home:x,hp,maxHp:hp})
     }else spawn(game,type,-1,x,z)
   }
+  if(scenario)startScenario(game,structuredClone(scenario),spawn)
   return game
 }
 
@@ -997,7 +1005,8 @@ export function step(game) {
     })
   }
   game.entities=game.entities.filter(e=>e.hp>0)
-  if(game.players.length>1){
+  if(game.scenario)advanceScenario(game,spawn)
+  if(game.players.length>1&&game.winner===null){
     // Same four bits per seat as the lobby. No teams means free-for-all.
     const teams=game.teams?.reduce((word,team,i)=>word|(team<<(4*i)),0)??0x76543210
     const winner=kernel.conquest(game.players.length,teams,activeMask(contenders(game)))

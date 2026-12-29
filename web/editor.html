@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earth Empire · Szenarioeditor</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/editor.css">
+<header>
+  <a href="/">← Earth Empire</a><h1>Szenarioeditor</h1>
+  <nav><button id="import">Importieren</button><input id="file" type="file" accept=".json" hidden>
+    <button id="export">Exportieren</button><button id="save">Speichern</button>
+    <button id="resume" hidden>Fortsetzen</button><button id="play">Spielen</button></nav>
+</header>
+<main>
+  <section id="map-panel">
+    <div class="row"><label>Auf Karte setzen<select id="tool"></select></label>
+      <label id="side-label">Spieler<select id="side"></select></label>
+      <output id="coords">x · z</output></div>
+    <canvas id="terrain" width="720" height="720" aria-label="Gelände mit Startplätzen, Gebieten und Objekten"></canvas>
+    <div id="legend"><span>Eigener Platz</span><span>Computer</span><span>Gebiet</span><span>Rohstoff</span></div>
+  </section>
+  <section id="form-panel">
+    <div class="row"><label class="wide">Kampagnenfolge<select id="chapter"></select></label>
+      <button id="new">+ Kapitel</button><button id="remove">Entfernen</button></div>
+    <p id="status" role="status"></p>
+    <nav id="tabs"></nav>
+    <div id="fields"></div>
+  </section>
+</main>
+<script type="module" src="/editor.js"></script>
+</html>

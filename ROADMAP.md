@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Der [Szenarioeditor](docs/szenarien.md) nutzt die Rust-Karten, prüft Regeln und startet verknüpfte Missionen im Einzelspieler (#81).
+
 Der [Blender-Importtest](docs/asset-import.md) prüft 16 GLBs mit Rust und WebAssembly, einschließlich der Übergänge zwischen Schrittzyklen und Detailstufen (#60). Die Einbindung der GLBs in laufende Partien steht aus.
 
 Die [Flussstudie](docs/fluss-rust.md) vergleicht WebGPU und WebGL2 in Rust mit vier festen Kameras (#59, #88). Auf der [integrierten Radeon des Ryzen 9 9900X3D](docs/fluss-radeon.md) erreicht das Dorf mit WebGL2 bei 1600 × 900 mindestens 47,2 FPS. Die Gegenprüfung auf dem Ryzen 7 7800X3D brach wegen Geräteverlust ab (#159). Das Hauptspiel verwendet weiterhin Three.js.
