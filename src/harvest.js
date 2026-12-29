@@ -35,7 +35,7 @@ export function gather(game,worker,target,player){
 export function replaceDepleted(game,byId,reachable){
   for(const worker of game.entities){
     const order=worker.order
-    if(!worker.hp||order?.type!=='gather')continue
+    if(worker.type==='boat'||!worker.hp||order?.type!=='gather')continue
     const old=byId.get(order.target)
     if(!old||old.hp||old.owner!==-1)continue
     const ids=new Set([worker.id])

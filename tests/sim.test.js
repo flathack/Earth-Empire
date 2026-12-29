@@ -92,7 +92,7 @@ test('group move has deterministic slots and never crosses the river outside the
   assert.equal(command(copy,0,{...move,ids:ids.toReversed()}),null)
   for(let i=0;i<240;i++){
     step(g)
-    for(const e of g.entities) assert.ok(Math.abs(e.x)<5 || Math.abs(e.z)>=4)
+    for(const e of g.entities) assert.ok(e.type==='fish'?Math.abs(e.x)>=6&&e.z===0:Math.abs(e.x)<5 || Math.abs(e.z)>=4)
   }
   run(copy,240)
   assert.deepEqual(copy,g)
@@ -120,7 +120,7 @@ test('construction can resume with additional workers and does not charge twice'
 
 test('eight starting economies remain deterministic and located on the map',()=>{
   const g=createGame(8)
-  for(const e of g.entities) assert.ok(Math.abs(e.x)<=50 && Math.abs(e.z)<=50 && Math.abs(e.z)>=4)
+  for(const e of g.entities) assert.ok(Math.abs(e.x)<=50 && Math.abs(e.z)<=50 && (e.type==='fish'?e.z===0:Math.abs(e.z)>=4))
   const runs=Array.from({length:3},()=>{
     const match=createGame(8)
     for(let i=0;i<8;i++){

@@ -46,6 +46,8 @@ export function checkSave(data){
       throw new IncompatibleSave('Ungültige Teamzuordnung')
   }
   if(!validRoster(data))throw new IncompatibleSave('Ungültige Platzvergabe')
+  if((game.fishing!==undefined&&game.fishing!==1)||replay&&game.fishing!==replay.initial?.game?.fishing)
+    throw new IncompatibleSave('Unbekannte Fischfangversion')
   if((game.hunting!==undefined&&game.hunting!==1)||replay&&game.hunting!==replay.initial?.game?.hunting)
     throw new IncompatibleSave('Unbekannte Jagdversion')
   if((game.harvest!==undefined&&game.harvest!==1)||replay&&game.harvest!==replay.initial?.game?.harvest)

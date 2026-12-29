@@ -19,9 +19,12 @@ for(const [profile,mapType,expected] of starts){
     for(let n=1;n<=8;n++){
       for(const seed of seeds){
         // a41feea predates harvesting and wildlife. Compare all original fields.
-        const {harvest,hunting,...initial}=createGame(n,{profile,mapType,seed})
+        const {harvest,hunting,fishing,...initial}=createGame(n,{profile,mapType,seed})
         assert.equal(harvest,1)
         assert.equal(hunting,1)
+        assert.equal(fishing,1)
+        assert.deepEqual(initial.entities.filter(e=>e.type==='fish').map(e=>[e.x,e.z,e.hp]),
+          mapType==='river'?[-18,18,-35,35].map(x=>[x,0,450]):[])
         const deer=initial.entities.filter(e=>e.type==='deer')
         assert.equal(deer.length,n)
         for(const [slot,animal] of deer.entries()){
@@ -30,7 +33,7 @@ for(const [profile,mapType,expected] of starts){
           assert.equal(animal.owner,-1)
           assert.ok(Math.abs(Math.hypot(animal.x-town.x,animal.z-town.z)-12)<.001)
         }
-        initial.entities=initial.entities.filter(e=>e.type!=='deer')
+        initial.entities=initial.entities.filter(e=>e.type!=='deer'&&e.type!=='fish')
         hash.update(JSON.stringify(initial))
       }
     }

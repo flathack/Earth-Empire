@@ -81,6 +81,153 @@ pub extern "C" fn fishing_boat(epoch: u32, expansion: bool, completed: u32) -> u
     available(epoch, expansion, completed).map_or(0, |b| b.object)
 }
 
+// Match the scenario's existing production clock. The speed conversion,
+// capacity and work interval still require a live reference measurement.
+const MS_PER_TICK: u32 = 500;
+const CAPACITY: u32 = 20;
+const CATCH_TICKS: u32 = 2;
+
+/// Each improvement costs equal amounts of wood and food. Zero means
+/// the next hull is unavailable or the final improvement is complete.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn boat_upgrade_cost(epoch: u32, expansion: bool, level: u32) -> u32 {
+    next_upgrade(epoch, expansion, level).map_or(0, |u| u.food)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn boat_upgrade_ticks() -> u32 {
+    UPGRADE_MS / MS_PER_TICK
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn dock_wood() -> u32 {
+    DOCK_WOOD
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn dock_ticks() -> u32 {
+    DOCK_MS / MS_PER_TICK
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn dock_hp() -> u32 {
+    DOCK_HP
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn boat_wood() -> u32 {
+    BOAT_WOOD
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn boat_ticks() -> u32 {
+    BOAT_MS / MS_PER_TICK
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn boat_hp(level: u32) -> u32 {
+    BOATS.get(level as usize).map_or(0, |boat| boat.hp)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fish_food() -> u32 {
+    SCHOOL_FOOD
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn boat_capacity() -> u32 {
+    CAPACITY
+}
+
+/// Keep the entire footprint clear of the ford and preserve the exact hit point.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn dock_site(x: f64, z: f64, river: bool) -> bool {
+    river && (8.0..=47.0).contains(&x.abs()) && (3.8..=5.5).contains(&z.abs())
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn dock_exit(z: f64) -> f64 {
+    1.4_f64.copysign(z)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn boat_water(x: f64, z: f64) -> bool {
+    (6.0..=49.0).contains(&x.abs()) && z.abs() <= 2.0
+}
+
+/// Each side of the ford is a convex channel. A straight segment between
+/// two legal points on the same side stays in that channel for its full length.
+pub fn sail(x: f64, z: f64, tx: f64, tz: f64, reach: f64, level: u32) -> [f64; 3] {
+    let idle = [x, z, 0.];
+    let Some(boat) = BOATS.get(level as usize) else {
+        return idle;
+    };
+    if !boat_water(x, z)
+        || !boat_water(tx, tz)
+        || x.signum() != tx.signum()
+        || !reach.is_finite()
+        || reach < 0.
+    {
+        return idle;
+    }
+    let (dx, dz) = (tx - x, tz - z);
+    let distance = (dx * dx + dz * dz).sqrt();
+    if distance <= reach {
+        return [x, z, 1.];
+    }
+    let speed = f64::from(boat.speed_hundredths) * f64::from(MS_PER_TICK) / 100_000.;
+    let remaining = distance - reach;
+    if remaining <= speed && reach == 0. {
+        return [tx, tz, 1.];
+    }
+    let ratio = remaining.min(speed) / distance;
+    [
+        x + ratio * dx,
+        z + ratio * dz,
+        f64::from(remaining <= speed),
+    ]
+}
+
+/// The host debits a shared shoal in stable entity order. Never overfill or
+/// send an empty boat home if another boat takes the last fish first.
+pub fn catch(effort: u32, load: u32, stock: u32) -> [f64; 4] {
+    if load >= CAPACITY || stock == 0 {
+        return [0., load.into(), stock.into(), f64::from(load > 0)];
+    }
+    if effort < CATCH_TICKS - 1 {
+        return [(effort + 1).into(), load.into(), stock.into(), 0.];
+    }
+    [
+        0.,
+        (load + 1).into(),
+        (stock - 1).into(),
+        f64::from(load + 1 == CAPACITY || stock == 1),
+    ]
+}
+
+// Borrowed WASM results must be read before the next call of the same kind.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn boat_step(
+    x: f64,
+    z: f64,
+    tx: f64,
+    tz: f64,
+    reach: f64,
+    level: u32,
+) -> *const f64 {
+    use std::cell::Cell;
+    thread_local! {static OUTPUT: Cell<[f64;3]>=const {Cell::new([0.;3])};}
+    OUTPUT.with(|buf| {
+        buf.set(sail(x, z, tx, tz, reach, level));
+        buf.as_ptr().cast()
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn boat_fish(effort: u32, load: u32, stock: u32) -> *const f64 {
+    use std::cell::Cell;
+    thread_local! {static OUTPUT: Cell<[f64;4]>=const {Cell::new([0.;4])};}
+    OUTPUT.with(|buf| {
+        buf.set(catch(effort, load, stock));
+        buf.as_ptr().cast()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,5 +256,67 @@ mod tests {
             );
             assert_eq!(fishing_boat(16, expansion, 4), 0);
         }
+    }
+
+    #[test]
+    fn exact_shore_and_launch_limits() {
+        for sign in [-1., 1.] {
+            for x in [8., 11.123456, 47.] {
+                for z in [3.8, 4.234567, 5.5] {
+                    assert!(dock_site(sign * x, sign * z, true));
+                    assert!(!dock_site(sign * x, sign * z, false));
+                    let exit = dock_exit(sign * z);
+                    assert_eq!(exit, sign * 1.4);
+                    assert!(boat_water(sign * x, exit));
+                }
+            }
+        }
+        for (x, z) in [
+            (7.99999, 4.),
+            (47.00001, -4.),
+            (9., 3.79999),
+            (9., 5.50001),
+            (f64::NAN, 4.),
+            (9., f64::INFINITY),
+        ] {
+            assert!(!dock_site(x, z, true));
+        }
+    }
+
+    #[test]
+    fn sailing_respects_the_ford_and_stops_in_range() {
+        for (tx, tz) in [
+            (-10., 0.),
+            (5.99999, 1.),
+            (49.00001, 0.),
+            (20., -2.00001),
+            (f64::NAN, 0.),
+        ] {
+            assert_eq!(sail(10., 1., tx, tz, 100., 0), [10., 1., 0.]);
+        }
+        assert_eq!(sail(10., 1., 11., 1., 0., 0), [10.325, 1., 0.]);
+        assert_eq!(sail(10., 1., 11., 1., 0.75, 0), [10.25, 1., 1.]);
+        assert_eq!(sail(10., 1., 11., 1., 1., 0), [10., 1., 1.]);
+        assert_eq!(sail(10., 1., 11., 1., 0., 5), [10., 1., 0.]);
+        for sign in [-1., 1.] {
+            let mut step = [sign * 6., -2., 0.];
+            for _ in 0..150 {
+                step = sail(step[0], step[1], sign * 49., 2., 0., 0);
+                assert!(boat_water(step[0], step[1]));
+                assert_eq!(step[0].signum(), sign);
+            }
+            assert_eq!(step, [sign * 49., 2., 1.]);
+        }
+    }
+
+    #[test]
+    fn catch_conserves_food_and_returns_partial_cargo() {
+        assert_eq!(catch(0, 0, 450), [1., 0., 450., 0.]);
+        assert_eq!(catch(1, 0, 450), [0., 1., 449., 0.]);
+        assert_eq!(catch(1, 19, 431), [0., 20., 430., 1.]);
+        assert_eq!(catch(0, 20, 430), [0., 20., 430., 1.]);
+        assert_eq!(catch(1, 9, 1), [0., 10., 0., 1.]);
+        assert_eq!(catch(1, 7, 0), [0., 7., 0., 1.]);
+        assert_eq!(catch(1, 0, 0), [0., 0., 0., 0.]);
     }
 }

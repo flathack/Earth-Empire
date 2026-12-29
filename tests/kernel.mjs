@@ -46,7 +46,7 @@ try{
       assert.equal(game.entities.length,(rows.length-4)/3,context)
       for(const [i,e] of game.entities.entries()){
         const [kind,x,z]=rows.slice(4+3*i,7+3*i)
-        const type=['stone','iron','gold','tree','town','barracks','villager','soldier','berries','deer'][kind]
+        const type=['stone','iron','gold','tree','town','barracks','villager','soldier','berries','deer','fish'][kind]
         assert.deepEqual([e.type,e.x,e.z],[type,x,z],context+', '+profile+', entity '+i)
       }
     }

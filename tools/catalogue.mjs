@@ -27,6 +27,8 @@ export function catalogue(profile){
   return {
     version:1,profile,buildings,
     units:[...roster(profile).map(unit('barracks')),...archers(profile).map(unit('archery')),
+      unit('dock')({id:'boat',object:structureID(profile,'boat'),from:2,to:profile==='EE'?14:15,
+        price:costs.boat,ticks:duration.boat}),
       {id:'villager',object:villager,family:targetFamily(villager),site:'town',
         from:1,to:profile==='EE'?14:15,price:costs.villager,ticks:duration.villager}],
     research:technologies.map(tech=>({

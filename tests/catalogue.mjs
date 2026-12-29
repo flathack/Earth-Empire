@@ -11,8 +11,8 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 9 buildings, 42 units, 29 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 9 buildings, 43 units, 29 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 10 buildings, 43 units, 29 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 10 buildings, 44 units, 29 technologies, 15 ages/)
 const cases=[
   [c=>c.units.push(c.units[0]),/duplicate id/],
   [c=>c.units[0].object=c.buildings[0].object,/duplicate object/],

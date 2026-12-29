@@ -1,7 +1,7 @@
 // Temporary host adapter. The Rust kernel owns every starting coordinate.
 import {kernel} from '../web/kernel.js'
 
-const kinds=['stone','iron','gold','tree','town','barracks','villager','soldier','berries','deer']
+const kinds=['stone','iron','gold','tree','town','barracks','villager','soldier','berries','deer','fish']
 
 export function startingMap(count,seed){
   if(!Number.isInteger(count)||count<1||count>8)throw new RangeError('player count')

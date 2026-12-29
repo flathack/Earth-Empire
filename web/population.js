@@ -17,9 +17,9 @@ export function population(game,owner){
   let active=0,reserved=0
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue
-    if(e.type==='villager'||e.type==='soldier')active+=populationCost(e.unit)
+    if(e.type==='boat'||e.type==='villager'||e.type==='soldier')active+=populationCost(e.unit)
     for(const job of e.queue??[]){
-      if(job.kind==='villager'||job.kind==='soldier')reserved+=populationCost(job.unit)
+      if(job.kind==='boat'||job.kind==='villager'||job.kind==='soldier')reserved+=populationCost(job.unit)
     }
   }
   return {active,reserved,capacity,free:capacity-active-reserved}

@@ -11,6 +11,7 @@ import {catalogue} from './army.js'
 import {roofDetail} from './lodge.js'
 import {pose,detail} from './people.js'
 import {releaseRig} from './rig.js'
+import {fishingModel,dockPose,fishingPose} from './fishing.js'
 import {deer,deerPose} from './deer.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
@@ -41,7 +42,7 @@ export async function view(canvas,map){
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
   const [buildTerrain,model]=await Promise.all([prepareLandscape(lite),models()])
   const mask=fog()
-  let terrain,animals,plains=false,seed=0
+  let terrain,animals,moored,plains=false,seed=0
   const height=(x,z)=>plains?plainsHeight(x,z,seed):0
   function loadTerrain(settings){
     // An invite can omit map settings. Only the server knows which map
@@ -50,7 +51,10 @@ export async function view(canvas,map){
     seed=settings.seed
     const first=scene.children.length
     terrain=buildTerrain(scene,settings)
-    if(!plains)animals=wildlife(scene)
+    if(!plains){
+      animals=wildlife(scene)
+      moored=[scene.getObjectByName('fishing-skiff'),scene.getObjectByName('mooring')]
+    }
     for(const root of scene.children.slice(first)){
       root.traverse(node=>{if(node.name!=='river-surface')node.layers.enable(1)})
       mask.apply(root)
@@ -85,7 +89,7 @@ export async function view(canvas,map){
   health.frustumCulled=false;health.renderOrder=8
   scene.add(health)
   const bar=new T.Object3D(),tint=new T.Color()
-  const largeHall=type=>type==='barracks'||type==='archery'||type==='university'
+  const largeHall=type=>type==='dock'||type==='barracks'||type==='archery'||type==='university'
   function bars(){
     let i=0
     bar.quaternion.copy(camera.quaternion)
@@ -138,6 +142,11 @@ export async function view(canvas,map){
     flag.visible=!!rally
     if(rally)flag.position.set(rally.x,height(rally.x,rally.z),rally.z)
     mask.update(game.vision)
+    if(moored){
+      const occupied=state.entities.some(e=>
+        (e.type==='dock'||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
+      for(const prop of moored)prop.visible=!occupied
+    }
     const live=new Set()
     const {byId}=catalogue(game.settings.profile)
     for(const e of state.entities){
@@ -145,7 +154,9 @@ export async function view(canvas,map){
       const old=nodes.get(e.id)
       if(!old||old.userData.unit!==e.unit||old.userData.type!==e.type){
         const animal=e.type==='deer'||e.type==='carcass'
-        const node=animal?deer(e.type==='carcass'):model(e,byId.get(e.unit)?.gear)
+        const node=animal?deer(e.type==='carcass'):
+          fishingModel(e.type,colors[e.owner])??model(e,byId.get(e.unit)?.gear)
+        if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.type=e.type
         node.userData.unit=e.unit
@@ -159,7 +170,8 @@ export async function view(canvas,map){
         }
         node.traverse(part=>part.layers.enable(1))
         const mark=ring.clone()
-        mark.scale.setScalar(isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68)
+        if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
+        mark.scale.setScalar(e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
       }
       const node=nodes.get(e.id)
@@ -178,7 +190,9 @@ export async function view(canvas,map){
         frame.visible=!!e.buildLeft
         frame.children[1].visible=!e.planned&&e.type!=='farm'&&e.buildLeft>e.buildTotal*.12
       }
-      if(e.type==='university'){
+      if(e.type==='dock'){
+        dockPose(node,e.z,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
+      }else if(e.type==='university'){
         const progress=e.buildLeft?1-e.buildLeft/e.buildTotal:1
         for(const child of node.children){
           const phase=child.userData.phase
@@ -217,7 +231,7 @@ export async function view(canvas,map){
     ghost=null
     if(!Object.hasOwn(buildings,kind))return
     if(!ghosts.has(kind)){
-      const sample=model({type:kind,owner:player,id:0})
+      const sample=fishingModel(kind,colors[player])??model({type:kind,owner:player,id:0})
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
@@ -254,6 +268,7 @@ export async function view(canvas,map){
     ghost.visible=overMap&&!!terrainHit(sitePoint)
     if(!ghost.visible)return
     ghost.position.copy(sitePoint)
+    if(kind==='dock')dockPose(ghost,sitePoint.z)
     const blocked=checkSite(game.entities,owner,kind,sitePoint,game.settings).error||
       Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
@@ -269,7 +284,15 @@ export async function view(canvas,map){
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
       (e.buildLeft||e.type==='archery'||e.type==='university')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
-    return {x:point?.x,z:point?.z,id:hit?.userData.id??yard?.id}
+    // The individual fish surface between ripples. Use the complete
+    // shoal footprint on the actual water plane for reliable targeting.
+    let shoal
+    if(!hit&&!yard&&point&&!plains&&Math.abs(point.z)<4){
+      plane.constant=.32
+      const surface=ray.ray.intersectPlane(plane,new T.Vector3())
+      if(surface)shoal=game?.entities.find(e=>e.type==='fish'&&Math.hypot(surface.x-e.x,surface.z-e.z)<1.12)
+    }
+    return {x:point?.x,z:point?.z,id:hit?.userData.id??yard?.id??shoal?.id}
   }
   function rectangle(x,y,u,v,player){
     return game.entities.filter(e=>{
@@ -335,13 +358,21 @@ export async function view(canvas,map){
       for(const e of game.entities){
         const node=nodes.get(e.id)
         if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
-        if(!['soldier','villager','deer'].includes(e.type))continue
+        if(e.type==='fish'){
+          fishingPose(node,e,world*.001)
+          continue
+        }
+        if(!['soldier','villager','deer','boat'].includes(e.type))continue
         const dx=e.x-node.position.x,dz=e.z-node.position.z,moving=Math.hypot(dx,dz)>.02
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         else if(e.facing!==undefined)node.rotation.y=e.facing
         const f=recording?.speed===0?1:1-Math.exp(-dt*23*(recording?.speed??1))
         node.position.x+=dx*f;node.position.z+=dz*f
         node.position.y=height(node.position.x,node.position.z)
+        if(e.type==='boat'){
+          fishingPose(node,e,world*.001)
+          continue
+        }
         if(e.type==='deer'){
           deerPose(node,world*.001,node.userData.trotting,e.id)
           continue

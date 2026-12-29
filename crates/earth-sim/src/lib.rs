@@ -37,6 +37,7 @@ enum Kind {
     Soldier,
     Berries,
     Deer,
+    Fish,
 }
 
 /// ABI v1. Header: ABI, generator version, generator state, seats.
@@ -103,6 +104,11 @@ pub fn map_rows(seats: u32, seed: Option<u32>) -> Option<Vec<f64>> {
         };
         rows.extend([Deer as u32 as f64, px, pz]);
     }
+    if layout.is_none() {
+        for x in [-18., 18., -35., 35.] {
+            rows.extend([Fish as u32 as f64, x, 0.]);
+        }
+    }
     Some(rows)
 }
 
@@ -145,9 +151,9 @@ mod tests {
         }
         for seats in 1..=8 {
             let data = map_rows(seats, None).unwrap();
-            assert_eq!(data.len(), 4 + 75 * seats as usize);
+            assert_eq!(data.len(), 4 + 12 + 75 * seats as usize);
             assert_eq!(&data[4..7], &[4., -10., 16.]);
-            assert!(map_rows(seats, Some(0)).unwrap().len() > data.len());
+            assert!(map_rows(seats, Some(0)).unwrap().len() > data.len() - 12);
         }
     }
 }

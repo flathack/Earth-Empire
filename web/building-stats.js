@@ -5,6 +5,7 @@ import {civic,isTown} from './civic.js'
 
 // Members of the linked target groups that exist in the river scenario.
 const base={
+  dock:buildings.dock.hp,
   town:civic.town.hp,capital:civic.capital.hp,settlement:civic.settlement.hp,
   granary:civic.granary.hp,house:buildings.house.hp,university:buildings.university.hp,
   archery:archeryRange.hp,barracks:1500,farm:100,

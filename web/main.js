@@ -1,4 +1,5 @@
 import {kernel} from './kernel.js'
+import {hasRiver} from './terrain-rules.js'
 import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
@@ -91,7 +92,7 @@ const scene=await view(canvas,$('map')).catch(error=>{
   $('actions').inert=true
   throw error
 })
-const names={deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
 const marchLabels={
@@ -99,6 +100,8 @@ const marchLabels={
   deep:'Tiefer Keil',shallow:'Flacher Keil',circle:'Kreis nach vorn',outward:'Kreis nach außen'
 }
 const errors={
+  shore:'Hafen am Flussufer mit freier Ausfahrt platzieren',
+  water:'Schiffbares Wasser auf derselben Seite der Brücke wählen',
   tribute:'Tribut abgelehnt.',
   slot:'Platzänderung abgelehnt.',observe:'Rollenwechsel abgelehnt.',participants:'Mindestens zwei Personen müssen teilnehmen.',
   lobby:'Die Partie hat noch nicht begonnen.',team:'Teamwahl ungültig.',
@@ -161,6 +164,29 @@ function send(type,extra={}){
   if(ws.readyState!==1||!game||seq===null)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify(orderPacket(player,game.tick,++seq,{type,ids,...extra})))
 }
+function showFish(){
+  // Resolve the current positions and visibility at click time.
+  const source=game.entities.find(u=>u.owner===player&&ids.includes(u.id)&&['dock','boat'].includes(u.type))
+  if(!source)return
+  const distance=e=>Math.hypot(source.x-e.x,source.z-e.z)
+  const fish=game.entities.filter(e=>e.type==='fish'&&!e.remembered&&e.x*source.x>0)
+    .sort((a,b)=>distance(a)-distance(b))[0]
+  if(!fish)return notice('Kein Fischgrund in Sicht')
+  scene.center.set(fish.x,0,fish.z)
+  if(source.type==='boat')notice('Rechtsklick auf den Fischgrund zum Fischen')
+}
+function stopSelection(){
+  const units=party()
+  for(const boats of [false,true]){
+    const group=units.filter(e=>(e.type==='boat')===boats)
+    if(group.length)send('stop',{ids:group.map(e=>e.id)})
+  }
+}
+function beginBuild(kind){
+  building=kind
+  scene.preview(kind,player)
+  notice(kind==='dock'?'Flussufer anklicken · Esc zum Abbrechen':'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
+}
 function priceLabel(kind,site){
   return Object.entries(buildingCosts[kind]).map(([key,n])=>
     (site?refund(site,key):n)+' '+names[key]).join(' + ')
@@ -196,6 +222,14 @@ function refresh(){
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t(game.settings.mapType==='plains'?'Ebene':'Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+  if(e?.type==='boat'&&e.owner===player){
+    $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
+    if(e.order?.type==='gather'||e.order?.type==='unload'){
+      const returning=e.order.returning||e.load&&!game.entities.some(s=>s.id===e.order.target)
+      const dock=returning&&game.entities.some(d=>d.type==='dock'&&d.owner===player&&!d.buildLeft&&d.x*e.x>0)
+      $('info').textContent+=' · '+t(!returning?'Fischfang':dock?'Rückfahrt':'Wartet auf Hafen')
+    }
+  }
   if(e?.type==='carcass'){
     const seconds=Math.max(0,Math.ceil((e.born+kernel.deer_lifetime()-game.tick)/10))
     $('info').textContent+=' · '+t('Verdirbt in')+' '+seconds+' s'
@@ -229,7 +263,8 @@ function refresh(){
     .flatMap(b=>b.queue.map(q=>q.kind))
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier'].includes(e.type))
   const choice=selectedFormation(units)
-  const signature=[choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
+  const signature=[p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -250,16 +285,21 @@ function refresh(){
     for(const kind of formations)select.add(new Option(t(marchLabels[kind]),kind,false,kind===choice))
     select.onchange=()=>{send('formation',{kind:select.value});select.blur()}
     actions.append(select)
-    action(t('Anhalten')+' · P',()=>send('stop'))
+  }
+  const fleet=units.some(u=>u.type==='boat')
+  if(mobile||fleet){
+    action(t('Anhalten')+' · P',stopSelection).id='stop'
+  }
+  if(fleet){
+    action(t('Fischgrund zeigen'),showFish)
+    return
   }
   if(e.buildLeft){
     action(t('Bau abbrechen'),()=>send('abandon'))
     return
   }
   if(e.type==='villager'){
-    const build=kind=>action(names[kind]+' · '+priceLabel(kind),()=>{
-      building=kind;scene.preview(kind,player);notice('Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
-    })
+    const build=kind=>action(names[kind]+' · '+priceLabel(kind),()=>beginBuild(kind))
     build('settlement')
     build('house')
     if(units.every(u=>u.type==='villager'))action(t('Besiedeln'),()=>{
@@ -269,6 +309,20 @@ function refresh(){
     build('barracks')
     if(canBuildRange(p))build('archery')
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
+    if(game.fishing===1&&hasRiver(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
+  }
+  if(e.type==='dock'){
+    const train=action(names.boat+' · '+kernel.boat_wood()+' '+names.wood,()=>send('train',{kind:'boat'}))
+    train.disabled=free<1
+    const level=p.boatLevel??0
+    const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
+    if(cost){
+      const upgrade=action(names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}))
+      upgrade.disabled=refitting
+      upgrade.title='♥ '+kernel.boat_hp(level+1)+' · '+kernel.boat_upgrade_ticks()/10+' s'
+    }
+    train.title='♥ '+kernel.boat_hp(level)+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+kernel.boat_ticks()/10+' s'
+    action(t('Fischgrund zeigen'),showFish)
   }
   if(e.type==='barracks'||e.type==='archery'){
     if(!p.upgrades)action('Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
@@ -398,10 +452,46 @@ const box=$('box')
 function rally(x,z,target){
   const site=ids.length===1&&game?.entities.find(e=>e.id===ids[0]&&e.owner===player)
   if(game?.winner!=null||!site||site.buildLeft||!['town','capital','barracks','archery'].includes(site.type))return false
-  const gather=isTown(site.type)&&target&&target.type!=='deer'&&!target.remembered&&
+  const gather=isTown(site.type)&&target&&!['deer','fish'].includes(target.type)&&!target.remembered&&
     (target.owner===-1||target.type==='farm'&&target.owner===player)
   send('rally',gather?{target:target.id}:{x,z})
   rallySite=null;notice('')
+  return true
+}
+function party(){
+  return game.entities.filter(u=>u.owner===player&&ids.includes(u.id)&&['villager','soldier','boat'].includes(u.type))
+}
+// Mixed box selections keep their land units on shore. The bridge separates
+// the two fishing grounds, so a single water order stays on one river arm.
+function sail(units,hit,target){
+  const fish=target?.type==='fish'&&!target.remembered
+  const fleet=units.filter(u=>u.type==='boat')
+  if(!fleet.length){
+    if(!fish)return false
+    notice('Fischerboot auswählen')
+    return true
+  }
+  if(target?.type==='dock'&&target.owner===player&&!target.buildLeft){
+    const loaded=fleet.filter(u=>u.load&&u.x*target.x>0)
+    if(loaded.length){
+      send('unload',{ids:loaded.map(u=>u.id),target:target.id})
+      return true
+    }
+  }
+  if(!fish&&((target&&!target.remembered)||!kernel.boat_water(hit.x,hit.z))){
+    if(fleet.length<units.length)return false
+    notice(errors.water)
+    return true
+  }
+  const x=fish?target.x:hit.x
+  const actors=fleet.filter(u=>u.x*x>0)
+  if(!actors.length){
+    notice(errors.water)
+    return true
+  }
+  const type=fish?'gather':'move'
+  scene.confirm(hit,type)
+  send(type,{ids:actors.map(u=>u.id),...(fish?{target:target.id}:{x,z:hit.z})})
   return true
 }
 $('map').oncontextmenu=e=>{
@@ -410,10 +500,10 @@ $('map').oncontextmenu=e=>{
   const x=(e.offsetX/e.currentTarget.clientWidth-.5)*100
   const z=(e.offsetY/e.currentTarget.clientHeight-.5)*100
   if(rally(x,z))return
-  if(ids.length&&ids.every(id=>game.entities.some(u=>u.id===id&&u.owner===player&&['villager','soldier'].includes(u.type)))){
-    scene.confirm({x,z},'move')
-    send('move',{x,z,append:e.shiftKey,engage:e.ctrlKey})
-  }
+  const units=party()
+  if(!units.length||sail(units,{x,z}))return
+  scene.confirm({x,z},'move')
+  send('move',{ids:units.filter(u=>u.type!=='boat').map(u=>u.id),x,z,append:e.shiftKey,engage:e.ctrlKey})
 }
 let anchor=null,direction=null
 function endGesture(){
@@ -464,25 +554,28 @@ canvas.onpointerup=e=>{
       else notice('Ungeeignetes Gebäude')
     }else if(e.button===0){
       send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey})
-      if(e.shiftKey){building=kind;scene.preview(kind,player);notice('Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)}
+      if(e.shiftKey)beginBuild(kind)
     }
   }else if(e.button===2&&ids.length){
+    const units=party()
+    if(sail(units,hit,target))return
+    const land=units.filter(u=>u.type!=='boat')
+    if(!land.length)return
     if(!target?.remembered&&(target?.type==='deer'||target?.type==='carcass')){
       // Keep soldiers out of a mixed hunting party to preserve the food yield.
-      const party=game.entities.filter(u=>u.owner===player&&ids.includes(u.id))
-      const hunters=party.filter(u=>u.type==='villager')
+      const hunters=land.filter(u=>u.type==='villager')
       const type=hunters.length?'gather':'attack'
-      const actors=hunters.length?hunters:party.filter(u=>u.type==='soldier'&&target.type==='deer')
+      const actors=hunters.length?hunters:land.filter(u=>u.type==='soldier'&&target.type==='deer')
       if(!actors.length)return notice('Bitte nur Bürger auswählen')
       scene.confirm(hit,type)
       send(type,{ids:actors.map(u=>u.id),target:target.id})
       return
     }
-    const repair=target?.hp<target?.maxHp&&target.queue&&ids.every(id=>game.entities.find(u=>u.id===id)?.type==='villager')
+    const repair=target?.hp<target?.maxHp&&target.queue&&land.every(u=>u.type==='villager')
     const type=!target||target.remembered?'move':target.owner<0?'gather':allied(target.owner)?'move':target.owner!==player?'attack':
       target.buildLeft?'build':repair?'repair':target.type==='farm'?'gather':'move'
     scene.confirm(hit,type==='move'&&e.ctrlKey?'attack':type)
-    send(type,{engage:type==='move'&&e.ctrlKey,target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:(type==='build'||type==='move')&&e.shiftKey})
+    send(type,{ids:land.map(u=>u.id),engage:type==='move'&&e.ctrlKey,target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:(type==='build'||type==='move')&&e.shiftKey})
   }else{
     ids=Math.hypot(u-x,v-y)>5?scene.rectangle(u,v,x,y,player):target?[target.id]:[]
     refresh()
@@ -492,9 +585,9 @@ window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]'))return
   if(e.key==='Escape'&&game?.winner==null){endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(!game)return
-  if(!e.repeat&&$('formation')&&!e.ctrlKey&&!e.metaKey){
-    if(e.code==='KeyP'){endGesture();send('stop');return}
-    if(e.code==='KeyM'){
+  if(!e.repeat&&!e.ctrlKey&&!e.metaKey){
+    if(e.code==='KeyP'&&$('stop')){endGesture();stopSelection();return}
+    if(e.code==='KeyM'&&$('formation')){
       e.preventDefault()
       $('formation').focus()
       $('formation').showPicker?.()

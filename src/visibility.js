@@ -123,6 +123,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   // intact for scouting and never seed remembered contacts from hidden data.
   if(revealTerrain&&role!=='closed')vision=vision.replaceAll('0','1')
   return {
+    ...(game.fishing?{fishing:game.fishing}:{}),
     tick: game.tick, winner: game.winner, vision, entities,
     ...(game.teams ? {teams:game.teams} : {}),
     ...(game.roles ? {roles:game.roles} : {}),

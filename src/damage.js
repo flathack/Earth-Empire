@@ -6,7 +6,7 @@ import { roster as archers } from '../web/archery.js'
 // Equal for both profiles except the expansion's Watchman. This is the subset
 // of combat properties used here, not a general-purpose unit catalogue.
 const structures = new Map([
-  ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
+  ['dock', 36], ['boat', 108], ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
   ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54], ['university', 60],
 ])
 export function structureID(profile, type) {
@@ -22,7 +22,8 @@ function register(ids, attackClass, family, weapon, armor = {}) {
   for (const id of ids) combat.set(id, { power:power.get(id), attackClass, family, weapon, armor })
 }
 register([32], 38, 36, missile)
-register([34,35,37,41,42,43,52,54,60], null, 3, gun)
+register([108], null, 9, missile)
+register([34,35,36,37,41,42,43,52,54,60], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})
 register([21], 48, 13, shock, {1:4})
@@ -68,6 +69,7 @@ register([5], null, 5, missile) // aircraft target only
 const percentage = {
   3: {0:50, 2:20, 14:20, 17:33, 21:20, 25:20, 32:10, 38:25, 43:33,
     45:150, 46:33, 48:33, 49:33, 50:50, 52:50, 53:33, 54:20, 56:50, 57:50},
+  9: {8:0,9:0,12:0,16:44,20:0,36:0,37:0,40:190,41:75,51:0},
   10: {2:300, 25:175, 39:1200, 46:300, 48:80, 53:60, 54:135},
   12: {2:300, 14:90, 25:175, 32:90, 39:1200, 48:85, 49:150, 53:70, 54:85},
   13: {2:300, 14:300, 25:175, 32:175, 39:1200, 43:175, 48:150, 49:150},

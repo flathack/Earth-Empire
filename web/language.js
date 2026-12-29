@@ -1,4 +1,12 @@
 const english={
+  'Fischerboot aufwerten':'Upgrade fishing boat','Fischerboot':'Fishing boat','Fischgrund':'Fishing ground','Hafen':'Dock',
+  'Wartet auf Hafen':'Waiting for dock','Fischfang':'Fishing','Ladung':'Cargo','Rückfahrt':'Returning to dock',
+  'Hafen am Flussufer mit freier Ausfahrt platzieren':'Place the dock on a riverbank with a clear launch lane',
+  'Schiffbares Wasser auf derselben Seite der Brücke wählen':'Choose open water on the same side of the bridge',
+  'Flussufer anklicken · Esc zum Abbrechen':'Click the riverbank · Esc to cancel',
+  'Fischgrund zeigen':'Show fishing ground','Fischerboot auswählen':'Select a fishing boat',
+  'Kein Fischgrund in Sicht':'No fishing ground in sight',
+  'Rechtsklick auf den Fischgrund zum Fischen':'Right-click the fishing ground to fish',
   'Rothirsch':'Red deer','Hirschkadaver':'Deer carcass','Verdirbt in':'Spoils in',
   'Gelände aufgedeckt':'Terrain revealed',
   'Sichtweite':'Sight','Gebäudesicht':'Building sight','Gebäude-Lebenspunkte':'Building HP','des Grundwerts':'of base HP',

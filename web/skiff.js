@@ -38,7 +38,7 @@ function parts(){
   }
   return {add,tube,board,mesh}
 }
-function hull(){
+export function hull(){
   const {add,tube,board,mesh}=parts()
   for(const side of [-1,1]){
     for(let row=0;row<6;row++){

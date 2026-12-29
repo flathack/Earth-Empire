@@ -1,3 +1,4 @@
+import {launch,marineCommand,fish,refit} from './fishing.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap} from './plains.js'
@@ -27,12 +28,13 @@ import {advancement,settingsFor} from '../web/epochs.js'
 // parameters pending measurements of full matches.
 export const costs = {
   ...buildingCosts,
+  boat:{wood:kernel.boat_wood()},
   villager: { food: 50 },
   soldier: { food: 30, iron: 30 },
   research: { food: 100, wood: 100 },
 }
-export const duration = {villager:56,soldier:64,research:80}
-const health = { villager:65, soldier:85 }
+export const duration = {boat:kernel.boat_ticks(),villager:56,soldier:64,research:80}
+const health = { boat:kernel.boat_hp(0), villager:65, soldier:85 }
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
 const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
@@ -41,7 +43,8 @@ const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
 function spawn(game, type, owner, x, z) {
   const maxHp = isBuilding(type)?buildingHealth(type,game.players[owner]):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
   const entity = { id: game.nextId++, type, owner, x, z, hp: maxHp, maxHp }
-  if (mobile(entity)) Object.assign(entity, { order:null, cooldown:0 })
+  if(type==='boat')Object.assign(entity,{order:null,load:0,resource:'food'})
+  else if (mobile(entity)) Object.assign(entity, { order:null, cooldown:0 })
   else if (owner >= 0) Object.assign(entity, { queue:[], buildLeft:0 })
   game.entities.push(entity)
   return entity
@@ -50,7 +53,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   const layout=startingMap(count,settings.seed)
-  const game = { settings,movement:5,construction:2,harvest:1,hunting:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:5,construction:2,harvest:1,hunting:1,fishing:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -70,7 +73,10 @@ export function createGame(count=2,input) {
   // Keep the original allocation sequence for camps and recruited units.
   let wildlife=-2
   for(const [type,x,z] of layout.resources){
-    if(type==='deer'){
+    if(type==='fish'){
+      const hp=kernel.fish_food()
+      game.entities.push({id:wildlife--,type,owner:-1,x,z,hp,maxHp:hp})
+    }else if(type==='deer'){
       const hp=kernel.deer_health()
       game.entities.push({id:wildlife--,type,owner:-1,x,z,home:x,hp,maxHp:hp})
     }else spawn(game,type,-1,x,z)
@@ -108,7 +114,7 @@ export function hostile(game,a,b){
 
 export function contenders(game){
   return new Set(game.entities.filter(e=>e.owner>=0&&e.hp>0&&!game.players[e.owner].resigned&&
-    (!game.movement||!e.planned)&&!['farm','granary','house','university'].includes(e.type)).map(e=>e.owner))
+    (!game.movement||!e.planned)&&!['farm','granary','house','university','boat','dock'].includes(e.type)).map(e=>e.owner))
 }
 
 export function command(game,owner,cmd) {
@@ -137,6 +143,7 @@ export function command(game,owner,cmd) {
   const { type, kind, x, z } = cmd
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
+  if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target)
   if(type==='abandon'){
     const [site]=units
     if(units.length!==1||!site.buildLeft||!buildings[site.type])return 'site'
@@ -168,6 +175,18 @@ export function command(game,owner,cmd) {
     site.queue.shift()
     return null
   }
+  if(type==='upgrade'&&kind==='boat'){
+    const [dock]=units
+    if(!game.fishing||units.length!==1||dock.type!=='dock'||dock.buildLeft)return 'site'
+    const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',p.boatLevel??0)
+    if(!cost)return 'epoch'
+    if(kernel.queue_slot(dock.queue.length,false)<0)return 'queue'
+    if(game.entities.some(e=>e.owner===owner&&e.queue?.some(job=>job.kind==='refit')))return 'queued'
+    const paid={wood:cost,food:cost},ticks=kernel.boat_upgrade_ticks()
+    if(!pay(p,kind,paid))return 'resources'
+    dock.queue.push({kind:'refit',paid,left:ticks,total:ticks})
+    return null
+  }
   if(type==='upgrade'){
     const [site]=units
     if(!p.upgrades||units.length!==1||!['barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
@@ -183,7 +202,9 @@ export function command(game,owner,cmd) {
   if (['research','advance','train'].includes(type)) {
     const site = units[0]
     let troop
-    if(type==='train'&&kind!=='villager'&&p.upgrades){
+    if(type==='train'&&kind==='boat'){
+      if(!game.fishing||!hasRiver(game.settings)||!kernel.fishing_boat(p.epoch,game.settings.profile==='AoC',0))return 'epoch'
+    }else if(type==='train'&&kind!=='villager'&&p.upgrades){
       const profile=game.settings.profile
       troop=kind==='soldier'?defaultTroop(profile,p):productionOptions(game.settings,p,site.type).train.find(u=>u.id===kind)
       if(!troop)return 'invalid'
@@ -191,9 +212,9 @@ export function command(game,owner,cmd) {
     const job = troop?'soldier':type==='train' ? kind : type==='research' ? kind??'research' : type
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||(!p.tech&&job!=='research')))return 'invalid'
-    if (type==='train' && !['villager','soldier'].includes(job)) return 'invalid'
+    if (type==='train' && !['villager','soldier','boat'].includes(job)) return 'invalid'
     const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
-    const requiredSite=tech?.site??(job==='soldier'?militarySite:'town')
+    const requiredSite=tech?.site??(job==='boat'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     const slot=kernel.queue_slot(site.queue.length,job==='advance'&&!!game.settings)
     if (slot<0) return 'queue'
@@ -263,10 +284,17 @@ export function command(game,owner,cmd) {
     } else {
       const structure=kind??'barracks'
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
+      if(structure==='dock'&&(!game.fishing||p.epoch<2))return 'epoch'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
       const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings)
       if(error)return error
+      if(structure==='dock'){
+        // Verify a clear land approach before relocating units or taking wood.
+        const nav=navigation(game,owner)
+        const bank={x,z:z+Math.sign(z)*(r+.7)}
+        if(!clear(nav,bank,bank)||!units.every(u=>clear(nav,u,bank)||route(nav,u,bank)))return 'occupied'
+      }
       // Reserve all relocation spots before charging. A new foundation must
       // never displace opponents or strand its own builders inside the wall.
       const moves = new Map()
@@ -339,7 +367,7 @@ function freeExit(game,site,moves,worker) {
 // the ford. Navigation data are derived from geometry and never saved.
 const navCache=new WeakMap()
 function navigation(game,owner) {
-  const buildings=game.entities.filter(e=>e.owner>=0 && e.hp && (!e.planned||e.owner===owner) && !mobile(e) && e.type!=='farm')
+  const buildings=game.entities.filter(e=>e.owner>=0 && e.hp && (!e.planned||e.owner===owner) && !mobile(e) && e.type!=='boat' && e.type!=='farm')
   if(!navCache.has(game))navCache.set(game,new Map())
   const cache=navCache.get(game)
   const cached=cache.get(owner)
@@ -376,7 +404,7 @@ function clear(nav,a,b) {
   }
   const len=dx*dx+dz*dz
   for (const site of nav.buildings) {
-    if (site===b) continue
+    if (site===b||site===b.dock) continue
     const x=site.x-a.x,z=site.z-a.z
     const t=len ? Math.max(0,Math.min(1,(x*dx+z*dz)/len)) : 0
     if ((x-t*dx)**2+(z-t*dz)**2 < (radius(site)+0.35)**2) return false
@@ -423,6 +451,10 @@ function approach(nav,unit,target,reach) {
     const occupied=nav.buildings.find(b=>distance(b,target)<radius(b)+0.35)
     if (occupied) { target=occupied; reach=radius(occupied)+0.4 }
   }
+  // Aim for the dry edge when a dock origin lies just inside the river.
+  // Keep the actual foundation position and the existing collision radius.
+  if(target.type==='dock'&&Math.abs(target.z)<4)
+    target={x:target.x,z:Math.sign(target.z)*4,dock:target}
   const d=distance(unit,target)
   if (d<=reach+1e-8) {
     delete order.path
@@ -694,6 +726,10 @@ export function step(game) {
   const paths=new Map(),repairs=new Map(),sites=new Map()
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
+    if(e.type==='boat'){
+      if(e.order)fish(game,e,byId)
+      continue
+    }
     if (e.cooldown) e.cooldown--
     if(e.order){
       if(!paths.has(e.owner))paths.set(e.owner,navigation(game,e.owner))
@@ -712,8 +748,8 @@ export function step(game) {
     }
     const job=e.queue?.[0]
     if(!job)continue
-    const graduating=job.left<=1&&(job.kind==='villager'||job.kind==='soldier')
-    const exit=graduating?freeExit(game,e):null
+    const graduating=job.left<=1&&(job.kind==='boat'||job.kind==='villager'||job.kind==='soldier')
+    const exit=graduating?(job.kind==='boat'?launch(game,e):freeExit(game,e)):null
     job.left=kernel.production_left(job.left,graduating&&!exit)
     if(job.left)continue
     e.queue.shift()
@@ -724,9 +760,16 @@ export function step(game) {
       if(job.kind==='research')p.researched=true
     }
     else if (job.kind==='advance') p.epoch++
+    else if(job.kind==='refit'){
+      p.boatLevel=(p.boatLevel??0)+1
+      for(const boat of game.entities){
+        if(boat.type==='boat'&&boat.owner===e.owner&&boat.hp)refit(boat,p.boatLevel)
+      }
+    }
     else if(job.kind==='upgrade')completeUpgrade(game,e.owner,job.unit)
     else {
       const recruit=spawn(game,job.kind,e.owner,exit.x,exit.z)
+      if(job.kind==='boat'&&p.boatLevel)refit(recruit,p.boatLevel)
       if(job.unit)equip(recruit,catalogue(game.settings.profile).byId.get(job.unit))
       // Recheck exhausted sources and worker limits at graduation. On a
       // rejected assignment the recruit stays idle at the safe exit.

@@ -2,6 +2,7 @@ import {kernel} from './kernel.js'
 import {hasRiver} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
 export const buildings={
+  dock:{wood:kernel.dock_wood(),ticks:kernel.dock_ticks(),hp:kernel.dock_hp()},
   house:{wood:50,stone:40,ticks:70,hp:500},
   settlement:{wood:100,ticks:90},
   barracks:{wood:225,ticks:90},
@@ -21,7 +22,7 @@ export function refund(site,resource='wood'){
 
 export function footprint(e){
   if(['town','capital','settlement'].includes(e.type))return 3
-  if(e.type==='barracks'||e.type==='archery'||e.type==='university')return 2
+  if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='university')return 2
   if(e.type==='house'||e.type==='farm'||e.type==='granary')return 1.65
   return e.owner===-1?.8:.35
 }
@@ -29,7 +30,10 @@ export function footprint(e){
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
 export function checkSite(entities,owner,type,{x,z},settings){
-  if(typeof x!=='number'||typeof z!=='number'||!kernel.site_allowed(x,z,hasRiver(settings)))return {error:'position'}
+  if(!Number.isFinite(x)||!Number.isFinite(z))return {error:'position'}
+  if(type==='dock'){
+    if(!kernel.dock_site(x,z,hasRiver(settings)))return {error:'shore'}
+  }else if(!kernel.site_allowed(x,z,hasRiver(settings)))return {error:'position'}
   const radius=footprint({type,owner})
   const distance=e=>Math.hypot(e.x-x,e.z-z)
   let granary
