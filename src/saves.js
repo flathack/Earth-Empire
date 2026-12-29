@@ -1,3 +1,4 @@
+import {citizenHealth} from './medicine.js'
 import {available,enabled,techById} from '../web/research.js'
 import {validHolds} from './transport.js'
 import {attributes,levels,line,value} from '../web/attributes.js'
@@ -39,8 +40,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -49,7 +50,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -146,7 +147,7 @@ function validProjectiles(game){
 function validResearch(game){
   if(!Array.isArray(game.players))return false
   // Other server simulations may have only seat scores and no research.
-  if(game.entities===undefined&&!game.settings&&!game.ward&&!game.shipyard&&!game.foraging)
+  if(game.entities===undefined&&!game.settings&&!game.medicine&&!game.ward&&!game.shipyard&&!game.foraging)
     return game.players.every(player=>player?.tech===undefined)
   if(!Array.isArray(game.entities))return false
   const pending=new Set()
@@ -160,11 +161,20 @@ function validResearch(game){
         (tech.requires&&!player.tech.includes(tech.requires)))return false
     }
   }
+  const health=game.medicine?game.players.map(citizenHealth):null
   for(const site of game.entities){
+    if(site?.type==='hospital'&&(game.medicine!==1||!game.players[site.owner]?.tech||
+      game.players[site.owner].epoch<3||!Array.isArray(site.queue)))return false
+    if(health&&site?.owner>=0){
+      const valid=unit=>unit&&(unit.type!=='villager'||(unit.maxHp===health[site.owner]&&unit.hp>0&&unit.hp<=unit.maxHp))
+      if(!valid(site)||site.passengers!==undefined&&(!Array.isArray(site.passengers)||!site.passengers.every(valid)))return false
+    }
     if(!site?.queue)continue
     if(!Array.isArray(site.queue))return false
     for(const job of site.queue){
       const tech=techById.get(job?.kind)
+      if(site.type==='hospital'&&(!tech||site.buildLeft||site.planned||job.total!==tech.ticks||
+        !Number.isInteger(job.left)||job.left<1||job.left>tech.ticks))return false
       if(!tech)continue
       const player=game.players[site.owner],key=site.owner+'/'+tech.id
       if(!player||pending.has(key)||!enabled(game,tech)||

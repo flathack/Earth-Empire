@@ -6,6 +6,7 @@ import { roster as archers } from '../web/archery.js'
 // Equal for both profiles except the expansion's Watchman. This is the subset
 // of combat properties used here, not a general-purpose unit catalogue.
 const structures = new Map([
+  ['hospital', 65535], // Reserved project ID pending a verified original object number.
   ['dock', 36], ['boat', 108], ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
   ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54], ['university', 60],
 ])
@@ -23,7 +24,7 @@ function register(ids, attackClass, family, weapon, armor = {}) {
 }
 register([32], 38, 36, missile)
 register([108], null, 9, missile)
-register([34,35,36,37,41,42,43,52,54,60], null, 3, gun)
+register([34,35,36,37,41,42,43,52,54,60,65535], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})
 register([21], 48, 13, shock, {1:4})

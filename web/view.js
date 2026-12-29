@@ -115,7 +115,7 @@ export async function view(canvas,map,onRecovered,measure){
   health.frustumCulled=false;health.renderOrder=8
   scene.add(health)
   const bar=new T.Object3D(),tint=new T.Color()
-  const largeHall=type=>type==='dock'||type==='barracks'||type==='archery'||type==='university'
+  const largeHall=type=>type==='dock'||type==='barracks'||type==='archery'||type==='university'||type==='hospital'
   function bars(){
     let i=0
     bar.quaternion.copy(camera.quaternion)
@@ -264,7 +264,7 @@ export async function view(canvas,map,onRecovered,measure){
           child.scale.y=fraction
           child.position.y=[0,.36,2.7][phase]*(1-fraction)
         }
-      }else if(e.type==='farm'||e.type==='granary'||e.type==='house'){
+      }else if(e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'){
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
@@ -348,7 +348,7 @@ export async function view(canvas,map,onRecovered,measure){
     while(hit&&!hit.userData.id)hit=hit.parent
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
-      (e.buildLeft||e.type==='archery'||e.type==='university')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
+      (e.buildLeft||e.type==='archery'||e.type==='university'||e.type==='hospital')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
     // The individual fish surface between ripples. Use the complete
     // shoal footprint on the actual water plane for reliable targeting.
     let shoal

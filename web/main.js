@@ -17,6 +17,7 @@ import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
+import {medicalRank,careLabel,medicalLabel} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
 import {teamRoom,outcome,onlineCount} from './team-room.js'
@@ -104,7 +105,7 @@ const sound=gameAudio(t,scene.listener)
 const wardLabel=lang==='de'?'Bekehrungsschutz':'Conversion protection'
 const wardInfo=radius=>wardLabel+' · '+radius+' m'
 const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
-const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const tech of technologies)names[tech.id]=tech[lang]
@@ -294,6 +295,7 @@ function refresh(){
   }
   if(e?.owner===player&&!e.buildLeft){
     if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p))
+    if(game.medicine&&e.type==='hospital')$('info').textContent+=' · '+careLabel(medicalRank(p,'healing'),lang)
     if(game.ward&&e.type==='university')$('info').textContent+=' · '+wardInfo(kernel.ward_radius(wardLevel(p)))
     if(e.type==='soldier'&&protectedByUniversity(game,e))$('info').textContent+=' · '+wardLabel
     const zone=zones.find(z=>z.id===e.id)
@@ -318,7 +320,7 @@ function refresh(){
     }
   }
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
-  const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'||b.type==='university'))
+  const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'||b.type==='university'||b.type==='hospital'))
     .flatMap(b=>b.queue.map(q=>q.kind))
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier'].includes(e.type))
   const choice=selectedFormation(units)
@@ -404,6 +406,7 @@ function refresh(){
     build('barracks')
     if(canBuildRange(p))build('archery')
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
+    if(game.medicine&&p.epoch>=3)build('hospital')
     if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
   }
   if(e.type==='dock'){
@@ -455,7 +458,7 @@ function refresh(){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.site==='hospital'?medicalLabel(tech,lang):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')

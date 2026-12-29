@@ -11,12 +11,17 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 10 buildings, 43 units, 42 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 10 buildings, 44 units, 42 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 11 buildings, 43 units, 60 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 11 buildings, 44 units, 60 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
+const medical=c=>c.research.find(r=>r.id==='citizenCombat2')
 const cases=[
+  [c=>medical(c).price.gold++,/invalid medical research/],
+  [c=>medical(c).effect.citizenCombat++,/invalid medical research/],
+  [c=>delete medical(c).requires,/invalid medical research/],
+  [c=>medical(c).site='town',/invalid medical research/],
   [c=>ward(c).price.wood++,/invalid ward research/],
   [c=>ward(c).effect.universityWard++,/invalid ward research/],
   [c=>delete ward(c).requires,/invalid ward research/],

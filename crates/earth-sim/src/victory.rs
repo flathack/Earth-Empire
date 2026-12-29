@@ -13,7 +13,7 @@ pub extern "C" fn hostile_sides(a: u32, b: u32) -> bool {
 /// scenario kinds use private codes outside the catalogue.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn sustains_side(object: u32, blueprint: bool) -> bool {
-    !blueprint && !matches!(object, 42 | 52 | 37 | 60 | 108 | 36 | 0x10000..=0x10003)
+    !blueprint && !matches!(object, 42 | 52 | 37 | 60 | 108 | 36 | 0xffff..=0x10003)
 }
 
 /// The winner field identifies the lowest surviving seat, not a team number.
