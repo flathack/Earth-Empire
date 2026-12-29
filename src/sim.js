@@ -53,7 +53,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   const layout=startingMap(count,settings.seed)
-  const game = { settings,movement:5,construction:2,harvest:1,hunting:1,fishing:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:6,construction:2,harvest:1,hunting:1,fishing:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -599,6 +599,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
       delete a.blocked
       delete a.lane
       delete a.wideLane
+      delete a.laneExit
       delete a.extendedExit
       const obstacles=game.entities.filter(b=>mobile(b)&&!b.order&&b.hp&&distance(e,b)<4)
       if(obstacles.some(b=>distance(a,b)<.7&&distance(e,b)<1.16)){e.order=null;return}
@@ -620,6 +621,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
       if(!crossing||!clear(nav,crossing,crossing)){
         delete a.lane
         delete a.wideLane
+        delete a.laneExit
         delete a.extendedExit
         crossing=null
       }

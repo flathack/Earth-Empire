@@ -19,7 +19,7 @@ pub enum Component {
 impl Component {
     pub fn compatible(self, current: Option<u32>, initial: Option<u32>) -> bool {
         let latest = match self {
-            Self::Movement => 5,
+            Self::Movement => 6,
             Self::Construction => 2,
             _ => 1,
         };
@@ -57,9 +57,11 @@ mod tests {
             assert!(component.compatible(Some(1), Some(1)));
             assert!(!component.compatible(Some(0), Some(0)));
             assert!(!component.compatible(Some(1), None));
-            assert!(!component.compatible(Some(6), Some(6)));
+            assert!(!component.compatible(Some(7), Some(7)));
         }
         assert!(Component::Movement.compatible(Some(5), Some(5)));
+        assert!(Component::Movement.compatible(Some(6), Some(6)));
+        assert!(!Component::Movement.compatible(Some(6), Some(5)));
         assert!(Component::Construction.compatible(Some(2), Some(2)));
         assert!(!Component::Construction.compatible(Some(3), Some(3)));
     }

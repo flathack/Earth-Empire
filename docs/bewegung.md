@@ -112,3 +112,21 @@ Ryzen 9 9900X3D, Node 24.22.3, ein Warmlauf und fünf Messungen. Ankunft und lä
 | Später Gegenverkehr | 200 | 339 | 4 | 0,7000025 | 46,27 | 44,16 | 1,173 | 0,701 |
 
 Die Laufzeiten schwanken mit der Systemlast. Die Messung belegt gleiche Wege im Projekt. Für die Abstände und Wartezeiten der Gold Edition fehlen Messwerte.
+
+## Brückenbreite und Ausfahrt in Fassung 6
+
+`earth-sim` berechnet die fünf Richtungsbahnen und die breiten Spalten aus der Aufstellung. Sie liegen höchstens 4,5 Einheiten neben der Mitte. Ist ihr Abstand bei einseitigem Verkehr kleiner als der Körperdurchmesser 0,70, fächert die Gruppe versetzt auf. Eine Spalte auf der Zielseite biegt bei einem Abstand von 6 zur Brückenmitte ab, eine kreuzende bei 8. Die mittlere Spalte bleibt bei 7. Das Ziel selbst begrenzt den Auslauf. Bei einem Wechsel auf die Gegenverkehrsführung hat deren verlängerte Ausfahrt Vorrang.
+
+Neue Partien verwenden Bewegungsversion 6. Nur abweichende Ausfahrten erscheinen als `laneExit` im Auftrag. Beim Aufgeben der Spur fällt das Feld weg. Die Speicherformate v1 und v2 behalten die Bewegungsversion einer geladenen Partie. Die Vergleichsläufe mit den bisherigen Regeln ergaben dieselben 62 Weg- und Endprüfsummen wie vor der Umstellung. `tests/bridge.test.js` lädt zusätzlich die 200er-Gruppe mitten auf dem Weg und prüft jeden Zielplatz und den vollständigen Endzustand.
+
+Messung mit `node tools/bench-movement.mjs build/report91.json` unter Node 24.22.3 auf Ryzen 9 9900X3D. Je 200 Einheiten, Schritte bei 10 Hz. CPU-Zeit und längster Schritt sind die Mediane aus fünf Läufen nach einem Warmlauf.
+
+| Fall | Letzte Ankunft | Wartezeit P95 | Längste Pause | CPU ms | Spitze ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Einseitig, Fassung 1 | 385 | 21 | 6 | 62,27 | 1,04 |
+| Einseitig, Fassung 5 | 280 | 4 | 2 | 39,25 | 0,38 |
+| Einseitig, Fassung 6 | 279 | 4 | 3 | 39,79 | 0,46 |
+| Gleichzeitiger Gegenverkehr, Fassung 6 | 298 | 5 | 2 | 44,36 | 0,52 |
+| Gegenverkehr ab Schritt 73, Fassung 6 | 339 | 8 | 4 | 45,28 | 0,63 |
+
+Die letzte Ankunft verbessert sich bei 200 gleichgerichteten Einheiten um einen Schritt gegenüber Fassung 5, die längste Pause steigt um einen Schritt. Die beiden Gegenverkehrszeiten bleiben gleich. Alle Zielplätze wurden erreicht, ohne doppelte Positionen oder Abstände unter 0,70 je Schritt. Bei 20 Einheiten bleibt die letzte Ankunft bei 237. In der Versuchsreihe mit 170 Einheiten war die gestaffelte Ausfahrt zehn Schritte langsamer, mit 190 Einheiten acht Schritte schneller. Eine allgemeine Beschleunigung lässt sich daraus nicht ableiten. Für einen Vergleich mit der Gold Edition fehlen gemessene Wege.

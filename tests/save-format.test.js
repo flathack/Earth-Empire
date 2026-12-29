@@ -20,7 +20,7 @@ function room(game=createGame()){
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
 test('migrate all legacy movement revisions without changing game or replay history',t=>{
   const file=path(t)
-  for(const profile of ['EE','AoC'])for(const movement of [undefined,1,2,3,4,5]){
+  for(const profile of ['EE','AoC'])for(const movement of [undefined,1,2,3,4,5,6]){
     const game=createGame(2,{profile,mapType:'plains',seed:0xffffffff})
     if(movement===undefined)delete game.movement
     else game.movement=movement
