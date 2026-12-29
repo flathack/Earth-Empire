@@ -1,3 +1,4 @@
+import {replay,checksum} from '../src/replay.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm, symlink, readFile } from 'node:fs/promises'
@@ -188,9 +189,14 @@ test('single-player reserves the computer seat and retains it across restart', a
   const b=await first.connect()
   b.send(request)
   assert.equal((await b.receive('error')).message,'Raum voll')
-  await a.receive('state',s=>s.game.tick>=2)
+  const {game}=await a.receive('state',s=>s.game.tick>=2)
+  const town=game.entities.find(e=>e.type==='town' && e.owner===0)
+  a.send({type:'command',seq:1,cmd:{type:'train',kind:'villager',ids:[town.id]}})
+  await a.receive('state',s=>s.game.players[0].food===1150)
   await first.stop()
   const data=JSON.parse(await readFile(join(saveDir,'solo.json'),'utf8'))
+  assert.ok(data.replay.orders.some(o=>o.player===0 && o.seq===1))
+  assert.equal(checksum(replay(data.replay,data.game.tick)),checksum(data.game))
   assert.ok(data.game.entities.some(e=>e.owner===1 && (e.order||e.queue?.length)))
   const second=await start(), c=await second.connect()
   c.send({...request,token})

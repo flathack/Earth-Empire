@@ -1,3 +1,4 @@
+import {checkpoint,recordFrom,recordOrder,rules} from './replay.js'
 import { botCommands } from './bot.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
@@ -69,6 +70,8 @@ export async function createMatchServer({
       if (solo) data.seats[1] = 'computer'
     }
     data.fog = updateVision(data.game, data.fog)
+    if (data.replay && data.replay.rules !== rules) throw Error('Unsupported rules version')
+    data.replay ??= recordFrom(data.game, data.fog)
     const room = { name, file, data, clients: new Map() }
     rooms.set(name, room)
     return room
@@ -158,6 +161,7 @@ export async function createMatchServer({
         if (!canTarget(room.data.game, room.data.fog[player], msg.cmd)) return reject('target')
         const error = command(room.data.game, player, msg.cmd)
         if (error) reject(error)
+        else recordOrder(room.data, player, msg.seq, msg.cmd)
       } catch {
         reject('Ungültiger Befehl')
       }
@@ -186,11 +190,13 @@ export async function createMatchServer({
           const {game, fog, solo} = room.data
           if (solo && game.tick % 10 === 0) {
             for (const cmd of botCommands(playerView(game, 1, fog[1]), 1)) {
-              if (canTarget(game, fog[1], cmd)) command(game, 1, cmd)
+              if (canTarget(game, fog[1], cmd) && !command(game, 1, cmd))
+                recordOrder(room.data, 1, null, cmd)
             }
           }
           step(room.data.game)
           room.data.fog = updateVision(room.data.game, room.data.fog)
+          checkpoint(room.data)
         }
         broadcast(room)
       }
