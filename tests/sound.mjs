@@ -5,12 +5,15 @@ import {mkdir} from 'node:fs/promises'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const dir='build/sound'
 await mkdir(dir,{recursive:true})
+const lite=process.env.LITE==='1'
+const graphics=lite?['--enable-unsafe-swiftshader']:
+  ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface']
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
-  args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing',
+  args:[...graphics,'--disable-gpu-compositing',
     '--autoplay-policy=user-gesture-required']})
 async function run(lang){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
-  page.setDefaultTimeout(12000)
+  page.setDefaultTimeout(lite?30000:12000)
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   await page.addInitScript(()=>{
@@ -44,7 +47,7 @@ async function run(lang){
     await page.click('#controls-open')
     if(!await page.locator('#sound-options').evaluate(d=>d.open))await page.click('#sound-options summary')
   }
-  await page.goto(origin+'/?room=sound-'+lang+'-'+Date.now()+'&lang='+lang)
+  await page.goto(origin+'/?room=sound-'+lang+'-'+Date.now()+'&lang='+lang+(lite?'&lite=1&fps=2':''))
   await online()
   assert.equal(await page.evaluate(()=>!!window.probe),false)
   await open()

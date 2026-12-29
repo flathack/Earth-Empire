@@ -32,6 +32,7 @@ npm run build:kernel
 node --test tests/sound.test.js
 docker compose up -d --build --wait
 node tests/sound.mjs
+LITE=1 node tests/sound.mjs
 node tests/controls.mjs
 EARTH_IMAGE=$(docker compose images -q earth) ARMY_BROWSER=1 node tests/army-load.mjs
 ```
