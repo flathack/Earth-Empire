@@ -36,6 +36,14 @@ export async function view(canvas,map){
   indicator.material=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide})
   indicator.visible=false
   scene.add(indicator)
+  const flag=new T.Group()
+  const pole=new T.Mesh(new T.CylinderGeometry(.026,.043,2.4,8),new T.MeshStandardMaterial({color:0x684627}))
+  pole.position.y=1.2
+  const pennant=new T.Mesh(new T.PlaneGeometry(.96,.58,8,2),new T.MeshStandardMaterial({color:0xf0c452,side:T.DoubleSide}))
+  pennant.position.set(.48,2.1,0)
+  flag.add(pole,pennant)
+  flag.visible=false
+  scene.add(flag)
   let flash=0
   function confirm(point,action){
     if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return
@@ -72,6 +80,9 @@ export async function view(canvas,map){
   health.count=0
   function sync(state,ids){
     game=state;selected=ids
+    const rally=ids.length===1&&game.entities.find(e=>e.id===ids[0])?.rally
+    flag.visible=!!rally
+    if(rally)flag.position.set(rally.x,0,rally.z)
     mask.update(game.vision)
     const live=new Set()
     const {byId}=catalogue(game.settings.profile)
@@ -173,6 +184,15 @@ export async function view(canvas,map){
           if(target)node.rotation.y=Math.atan2(target.position.x-e.x,target.position.z-e.z)
         }
         pose(node,e,ms,moving)
+      }
+      if(flag.visible){
+        const cloth=pennant.geometry.attributes.position
+        for(let i=0;i<cloth.count;i++){
+          const u=cloth.getX(i)+.48
+          cloth.setZ(i,u*.13*Math.sin(u*7-ms*.005))
+        }
+        cloth.needsUpdate=true
+        flag.rotation.y=yaw
       }
       traces(nodes)
       bars()

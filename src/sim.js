@@ -81,6 +81,20 @@ export function command(game,owner,cmd) {
   const { type, kind, x, z } = cmd
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
+  if(type==='rally'){
+    const [site]=units
+    if(units.length!==1||!['town','barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
+    if(kind==='clear'){delete site.rally;return null}
+    if(cmd.target!==undefined){
+      if(site.type!=='town'||!target?.hp||!Object.hasOwn(yields,target.type))return 'target'
+      if(target.type==='farm'&&(target.owner!==owner||target.buildLeft))return 'target'
+      site.rally={type:'gather',target:target.id,x:target.x,z:target.z}
+    }else{
+      if(!onMap(cmd))return 'position'
+      site.rally={type:'move',x,z}
+    }
+    return null
+  }
   if(type==='cancel'){
     const [site]=units
     const job=site.queue?.[0]
@@ -431,6 +445,9 @@ export function step(game) {
     else {
       const recruit=spawn(game,job.kind,e.owner,exit.x,exit.z)
       if(job.unit)equip(recruit,catalogue(game.settings.profile).byId.get(job.unit))
+      // Recheck exhausted sources and worker limits at graduation. On a
+      // rejected assignment the recruit stays idle at the safe exit.
+      if(e.rally)command(game,e.owner,{...e.rally,ids:[recruit.id]})
     }
   }
   game.entities=game.entities.filter(e=>e.hp>0)

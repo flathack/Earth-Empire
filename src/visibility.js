@@ -50,7 +50,7 @@ export function updateVision(game, previous = [], revealMap = false) {
 }
 
 export function canTarget(game, fog, cmd) {
-  if (cmd.type !== 'attack' && cmd.type !== 'gather') return true
+  if (cmd.type !== 'attack' && cmd.type !== 'gather' && !(cmd.type==='rally'&&cmd.target!==undefined)) return true
   const target = game.entities.find(e => e.id === cmd.target)
   return Boolean(target && visible(fog.vision, target))
 }

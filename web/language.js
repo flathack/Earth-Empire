@@ -1,4 +1,6 @@
 const english={
+  'Sammelpunkt':'Rally point','Sammelpunkt löschen':'Clear rally point',
+  'Ziel anklicken · Esc zum Abbrechen':'Click destination · Esc to cancel',
   'Bevölkerung':'Population',
   'Bogenschießplatz':'Archery Range',
   'Keine geeignete Waffe für dieses Ziel':'No suitable weapon for this target',

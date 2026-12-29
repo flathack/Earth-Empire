@@ -53,7 +53,7 @@ const names={archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',vill
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
 const errors={targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
-let game,player,ws,seq=0,ids=[],building=false,previous='',start,focused=false
+let game,player,ws,seq=0,ids=[],rallySite=null,building=false,previous='',start,focused=false
 function send(type,extra={}){
   if(graphicsLost)return
   if(ws.readyState!==1)return notice('Warte auf Verbindung')
@@ -62,6 +62,7 @@ function send(type,extra={}){
 function refresh(){
   const p=game.players[player]
   const units=game.entities.filter(e=>ids.includes(e.id))
+  if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
   ids=units.map(e=>e.id)
   scene.sync(game,ids)
   const e=units[0],job=e?.queue?.[0]
@@ -83,7 +84,7 @@ function refresh(){
     (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
   if(unit)$('info').textContent+=' · '+t('Angriff')+' '+unit.attack+' · '+t('Reichweite')+' '+unit.range
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
-  const signature=[...ids,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -133,6 +134,10 @@ function refresh(){
     button.title=names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')+' · '+tech.ticks/10+' s'
     button.disabled=e.queue.some(q=>q.kind===tech.id)
   }
+  if(['town','barracks','archery'].includes(e.type)){
+    action(t('Sammelpunkt'),()=>{rallySite=e.id;notice('Ziel anklicken · Esc zum Abbrechen',0)})
+    if(e.rally)action(t('Sammelpunkt löschen'),()=>send('rally',{kind:'clear'}))
+  }
   if(job)action(t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
 }
 function connect(){
@@ -166,6 +171,19 @@ function connect(){
 connect()
 const groups=new Map()
 const box=$('box')
+function rally(x,z,target){
+  const site=ids.length===1&&game?.entities.find(e=>e.id===ids[0]&&e.owner===player)
+  if(!site||site.buildLeft||!['town','barracks','archery'].includes(site.type))return false
+  const gather=site.type==='town'&&target&&!target.remembered&&
+    (target.owner===-1||target.type==='farm'&&target.owner===player)
+  send('rally',gather?{target:target.id}:{x,z})
+  rallySite=null;notice('')
+  return true
+}
+$('map').oncontextmenu=e=>{
+  e.preventDefault()
+  rally((e.offsetX/e.currentTarget.clientWidth-.5)*100,(e.offsetY/e.currentTarget.clientHeight-.5)*100)
+}
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(!game||graphicsLost)return
@@ -184,6 +202,7 @@ canvas.onpointerup=e=>{
   const [u,v]=start,x=e.clientX,y=e.clientY
   start=null;box.hidden=true
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)
+  if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;notice('')
     if(e.button===0)send('build',{kind,x:hit.x,z:hit.z})
@@ -197,7 +216,7 @@ canvas.onpointerup=e=>{
   }
 }
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){building=false;notice('')}
+  if(e.key==='Escape'){rallySite=null;building=false;notice('')}
   if(lobby.open||!game)return
   if(e.code.startsWith('Digit')){
     const slot=e.code.slice(-1)
