@@ -84,7 +84,7 @@ export async function view(canvas,map,onRecovered){
     }
   }
   const morale=moraleView(scene,height)
-  const traces=fireEffects(scene),damage=damageEffects(scene,height)
+  const traces=fireEffects(scene,height),damage=damageEffects(scene,height)
   const nodes=new Map(),center=new T.Vector3(),keys=new Set()
   let yaw=-.38,distance=38,game,selected=[]
   const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe09b,side:T.DoubleSide}))
@@ -167,7 +167,9 @@ export async function view(canvas,map,onRecovered){
     dockPose(node,4.5,progress)
     node.getObjectByName('ground-support').place(generated,node,point)
   }
+  let tickAt=0
   function sync(state,ids,zones){
+    if(game?.tick!==state.tick)tickAt=performance.now()
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
@@ -471,7 +473,8 @@ export async function view(canvas,map,onRecovered){
       }
       morale.frame(nodes)
       drawPreview()
-      traces(nodes,world)
+      const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
+      traces(nodes,world,recording?world/100:game.tick+fraction)
       damage(game,world)
       bars()
       minimap()

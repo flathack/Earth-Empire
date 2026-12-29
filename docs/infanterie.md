@@ -12,7 +12,7 @@ Die Auswahl folgt den Epochen der installierten Tabellen. Die Elitegarde erschei
 - `npm test` prüft unter anderem die Ausbildung, parallele Warteschlangen, Reichweiten, Zieltypen und Spielstandwiederholung.
 - `node tests/barracks.mjs` startet gegen den laufenden Server vier Browserpartien in den Epochen I, IV, XI und XV. Die Aufnahmen liegen unter `build/barracks/`.
 
-Die Simulation berechnet Direkttreffer sofort. Sichtbare Flugbahnen sind grafische Effekte. Geschosslaufzeit, Flächenschaden, weitere Moralquellen und Höhenvorteile sind noch offen. Alte Partien ohne Aufwertungsdaten verwenden das frühere Kampfmodell. Die 17 Ausrüstungsgruppen sind eine erste visuelle Unterscheidung. Historisch passende Gebäude und die endgültigen Figuren fehlen.
+Fünf Waffen verwenden in neuen Partien [Geschossflug und Flächenschaden](treffer.md#geschossflug). Die übrigen Waffen treffen sofort. Weitere Moralquellen und Höhenvorteile sind noch offen. Alte Partien ohne Aufwertungsdaten verwenden das frühere Kampfmodell. Die 17 Ausrüstungsgruppen sind eine erste visuelle Unterscheidung. Historisch passende Gebäude und die endgültigen Figuren fehlen.
 
 ## Bogenschießplatz
 
