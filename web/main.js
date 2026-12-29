@@ -1,3 +1,4 @@
+import {t} from './language.js'
 import {view} from './view.js'
 const $=id=>document.getElementById(id)
 const canvas=$('world'),lobby=$('lobby')
@@ -18,12 +19,13 @@ $('cancel').onclick=()=>lobby.close()
 let timer
 function notice(msg,delay=3000){
   clearTimeout(timer)
-  $('notice').textContent=msg;$('notice').hidden=!msg
+  $('notice').textContent=t(msg);$('notice').hidden=!msg
   if(delay)timer=setTimeout(()=>notice('',0),delay)
 }
 const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.',0);throw error})
 const names={villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
-const errors={occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
+for(const key of Object.keys(names))names[key]=t(names[key])
+const errors={target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],building=false,previous='',start,focused=false
 function send(type,extra={}){
   if(ws.readyState!==1)return notice('Warte auf Verbindung')
@@ -35,19 +37,19 @@ function refresh(){
   ids=units.map(e=>e.id)
   scene.sync(game,ids)
   const e=units[0],job=e?.queue?.[0]
-  $('age').textContent=p.epoch===3?'Kupferzeit':'Bronzezeit'
+  $('age').textContent=t(p.epoch===3?'Kupferzeit':'Bronzezeit')
   const stock=['food','wood','stone','gold','iron'].map(k=>'<span><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
-  $('name').textContent=units.length>1?units.length+' ausgewählt':names[e?.type]||'Flusswacht'
-  $('info').textContent=!e?'Einheiten anklicken oder Auswahlrahmen ziehen':(e.owner<0?'Vorrat ':'♥ ')+e.hp+' / '+e.maxHp+
-    (e.buildLeft?' · Bau '+Math.ceil(e.buildLeft/10)+' s':job?' · '+names[job.kind]+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):names[e?.type]||t('Flusswacht')
+  $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
+    (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+names[job.kind]+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
   const signature=[...ids,!!e?.buildLeft,p.researched,p.epoch].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
   function action(label,fn){
     const button=document.createElement('button')
-    button.textContent=label;button.onclick=fn;actions.append(button)
+    button.textContent=label.split(' ').map(t).join(' ');button.onclick=fn;actions.append(button)
   }
   if(e?.owner!==player||e.buildLeft)return
   if(e.type==='villager')action('Kaserne · 225 Holz',()=>{building=true;notice('Bauplatz anklicken · Esc zum Abbrechen',0)})
@@ -76,7 +78,7 @@ function connect(){
       if(base){ids=[base.id];scene.center.set(base.x+2,0,base.z*.78)}
       focused=true
     }
-    $('status').textContent=solo?'Einzelspieler · gegen Computer':'Spieler '+(player+1)+' · '+m.online.length+'/'+game.players.length+' online'
+    $('status').textContent=solo?t('Einzelspieler · gegen Computer'):t('Spieler')+' '+(player+1)+' · '+m.online.length+'/'+game.players.length+' online'
     refresh()
     if(game.winner!=null)notice(game.winner===player?'Sieg':'Niederlage',0)
   }
@@ -87,6 +89,7 @@ function connect(){
   }
 }
 connect()
+const groups=new Map()
 const box=$('box')
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
@@ -119,7 +122,18 @@ canvas.onpointerup=e=>{
 }
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'){building=false;notice('')}
-  if(e.code==='Space'&&game&&!lobby.open){
+  if(lobby.open||!game)return
+  if(e.code.startsWith('Digit')){
+    const slot=e.code.slice(-1)
+    if(e.ctrlKey) {
+      e.preventDefault()
+      groups.set(slot,game.entities.filter(u=>ids.includes(u.id)&&u.owner===player).map(u=>u.id))
+    }else if(groups.has(slot)){
+      ids=groups.get(slot);refresh()
+    }
+  }
+  if(e.code==='Space'){
+    e.preventDefault()
     const base=game.entities.find(t=>t.owner===player&&t.type==='town')
     if(base){scene.center.set(base.x,0,base.z);ids=[base.id];refresh()}
   }

@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Earth Empire · Flusswacht</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <canvas id="world"></canvas>
@@ -14,7 +15,7 @@
 <aside><span id="status"></span><br>Linksklick · Auswählen &nbsp; Rechtsklick · Auftrag<br>WASD · Kamera &nbsp; Rad · Zoom &nbsp; Q/E · Drehen</aside>
 <canvas id="map" width="172" height="172" title="Kamera bewegen"></canvas>
 </footer>
-<dialog id="lobby"><form>
+<dialog id="lobby"><form><button id="language" type="button" style="float:right">EN</button>
 <h2>Flusswacht</h2><button type="button" id="solo">Neue Partie gegen Computer</button><h3>Mehrspieler</h3><p>Für eine gemeinsame Partie denselben Raumnamen in zwei Browserprofilen öffnen.</p>
 <label>Raum <input name="room" required pattern="[a-zA-Z0-9_\-]{1,48}" maxlength="48"></label>
 <label>Plätze <input name="count" type="number" value="2" min="2" max="8"></label>

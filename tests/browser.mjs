@@ -28,6 +28,10 @@ try{
   await a.getByText('Einzelspieler · gegen Computer').waitFor()
   await a.getByRole('button',{name:/Bürger/}).click()
   await a.locator('#stock').getByText('1150').waitFor()
+  await a.locator('#room').click()
+  await a.locator('#language').click()
+  await a.getByText('Single player · against computer').waitFor()
+  await a.getByRole('button',{name:/Citizen/}).waitFor()
   assert.deepEqual(errors,[])
   console.log('Two browser contexts joined, researched and reconnected')
 }finally{await browser.close()}

@@ -1,0 +1,44 @@
+const english={
+  'Flusswacht':'River Watch','Die Flusslandschaft wird geladen …':'Loading the river valley …',
+  'Kamera bewegen':'Move camera','Neue Partie gegen Computer':'New match against computer',
+  'Mehrspieler':'Multiplayer','Für eine gemeinsame Partie denselben Raumnamen in zwei Browserprofilen öffnen.':'Open the same room in two browser profiles to play together.',
+  'Raum':'Room','Plätze':'Seats','Beitreten':'Join','Zurück':'Back','Partie':'Match',
+  'Linksklick · Auswählen   Rechtsklick · Auftrag':'Left click · Select   Right click · Order',
+  'WASD · Kamera   Rad · Zoom   Q/E · Drehen':'WASD · Pan   Wheel · Zoom   Q/E · Rotate',
+  'Bürger':'Citizen','Speerträger':'Spearman','Stadtzentrum':'Town centre','Kaserne':'Barracks',
+  'Baum':'Tree','Beeren':'Berries','Eisen':'Iron','Stein':'Stone','Nahrung':'Food','Holz':'Wood',
+  'Kupferzeit':'Copper Age','Bronzezeit':'Bronze Age','Handaxt':'Hand axe',
+  'Bauplatz belegt':'Site occupied','Rohstoffe fehlen':'Insufficient resources',
+  'Zwei fertige Kasernen erforderlich':'Two completed barracks required','Ziel nicht erreichbar':'Destination unreachable',
+  'Bitte nur Bürger auswählen':'Select citizens only','Bereits in Auftrag gegeben':'Already queued',
+  'Zuerst eine Einheit wählen':'Select a unit first','Warte auf Verbindung':'Waiting for connection',
+  'ausgewählt':'selected','Einheiten anklicken oder Auswahlrahmen ziehen':'Click units or drag to select',
+  'Vorrat':'Supply','Bau':'Construction','Bauplatz anklicken · Esc zum Abbrechen':'Click a site · Esc to cancel',
+  'Einzelspieler · gegen Computer':'Single player · against computer','Spieler':'Player','Sieg':'Victory','Niederlage':'Defeat',
+  'Spielplatz in einem anderen Fenster geöffnet':'Seat opened in another window',
+  'Verbindung wird wiederhergestellt …':'Reconnecting …','Raum voll':'Room full',
+  'Ungültige Raumdaten':'Invalid room settings','Ungültiger Zugang':'Invalid seat key',
+  'Speichern fehlgeschlagen':'Could not save','Raum nicht verfügbar':'Room unavailable',
+  'Dieser Raum verwendet einen anderen Spielmodus':'Room has a different game mode',
+  'Ziel außer Sicht':'Target out of sight','Eigene Einheit wählen':'Select a unit you control',
+  'Bevölkerungsgrenze erreicht':'Population limit reached','Warteschlange voll':'Queue full',
+  '3D-Ansicht konnte nicht starten. WebGL 2 prüfen.':'Could not start 3D view. Check WebGL 2.',
+}
+const en=localStorage.getItem('language')==='en'
+export const t=text=>en?english[text]??text:text
+document.documentElement.lang=en?'en':'de'
+document.getElementById('language').textContent=en?'DE':'EN'
+document.getElementById('language').onclick=()=>{
+  localStorage.setItem('language',en?'de':'en')
+  location.reload()
+}
+if(en){
+  document.title='Earth Empire · River Watch'
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
+  while(walker.nextNode()){
+    const n=walker.currentNode,text=n.data.trim()
+    if(english[text])n.data=n.data.replace(text,english[text])
+  }
+  const map=document.getElementById('map')
+  map.title=t(map.title)
+}
