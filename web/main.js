@@ -30,6 +30,7 @@ import {medicalRank,careLabel,medicalLabel} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
 import {teamRoom,outcome,onlineCount} from './team-room.js'
+import {friendly} from './diplomacy.js'
 import {tributeDialog} from './tribute-ui.js'
 import {view} from './view.js'
 const $=id=>document.getElementById(id)
@@ -139,6 +140,7 @@ const errors={
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
   shore:'Hafen am Flussufer mit freier Ausfahrt platzieren',
   water:'Schiffbares Wasser auf derselben Seite der Brücke wählen',
+  diplomacy:lang==='de'?'Bündnisänderung abgelehnt.':'Diplomacy change rejected.',
   tribute:'Tribut abgelehnt.',
   slot:'Platzänderung abgelehnt.',observe:'Rollenwechsel abgelehnt.',participants:'Mindestens zwei Personen müssen teilnehmen.',
   lobby:'Die Partie hat noch nicht begonnen.',team:'Teamwahl ungültig.',
@@ -194,7 +196,8 @@ heritage.onclick=()=>{
   }
   $('heritage').showModal()
 }
-const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice,journal)
+const tributes=tributeDialog(names,(gifts,mask)=>mask===undefined?send('tribute',{ids:undefined,gifts}):
+  send('diplomacy',{ids:undefined,version:1,mask,gifts}),notice,journal)
 function centerTown(base,settings){
   if(isGenerated(settings))scene.center.set(base.x,0,base.z)
   else if(settings.mapType==='plains')scene.center.set(base.x*.94,0,base.z*.94)
@@ -292,7 +295,7 @@ function priceLabel(kind,site){
     (site?refund(site,key):n)+' '+names[key]).join(' + ')
 }
 function allied(owner){
-  return owner>=0&&owner!==player&&game.teams&&game.teams[owner]===game.teams[player]
+  return owner>=0&&owner!==player&&friendly(game,player,owner)
 }
 const attrLabels=lang==='de'?
   ['Angriff','Lebenspunkte','Tempo','Reichweite','Schlagschutz','Pfeilschutz','Stichschutz']:
@@ -655,6 +658,7 @@ function connect(){
   ws.onopen=()=>ws.send(JSON.stringify({type:'join',scenario:mission.scenario,stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
   ws.onmessage=receiveStates(ws,m=>{
     if(m.type==='flare')return signals.receive(m)
+    if(m.type==='diplomacy')return tributes.announce(m)
     if(m.type==='tribute')return tributes.receive(m)
     if(m.type==='chat'||m.type==='lobby-chat')return teams.receive(m)
     if(m.type==='error'){

@@ -1,3 +1,5 @@
+import {initialStances,coalitionWinner} from '../web/diplomacy.js'
+import {contenders} from './sim.js'
 import {validScenario} from './scenarios.js'
 import {specialist,specialists} from '../web/faith.js'
 import {validFaith} from './faith.js'
@@ -44,8 +46,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -54,7 +56,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -205,6 +207,27 @@ function validResearch(game){
   return true
 }
 
+function validDiplomacy(game,replay){
+  const origin=replay?.initial?.game
+  if(!game.diplomacy)return [game,origin].every(g=>g?.stances===undefined&&g?.victors===undefined)&&
+    !replay?.orders.some(o=>o.cmd.type==='diplomacy')
+  if(!origin||!game.teams||!game.roles||!Array.isArray(game.stances)||origin.victors!==undefined)return false
+  const rows=initialStances(game.teams)
+  if(JSON.stringify(rows)!==JSON.stringify(origin.stances))return false
+  const participants=game.roles.reduce((mask,r,i)=>['human','computer'].includes(r)?mask|(1<<i):mask,0)
+  for(const {cmd,player} of replay.orders){
+    if(cmd.type!=='diplomacy')continue
+    if(cmd.version!==1||!Array.isArray(cmd.gifts)||!Number.isInteger(cmd.mask)||cmd.mask<0||cmd.mask>255||
+      rows[player]===cmd.mask||game.roles[player]!=='human'||
+      kernel.diplomacy_set(rows.length,participants,player,rows[player],cmd.mask,!!game.settings?.lockTeams)<0)return false
+    rows[player]=cmd.mask
+  }
+  if(JSON.stringify(rows)!==JSON.stringify(game.stances))return false
+  if(game.winner===null)return game.victors===undefined
+  const alive=[...contenders(game)].reduce((bits,i)=>bits|(1<<i),0)
+  return game.victors===alive&&game.winner>=0&&coalitionWinner(rows,alive)===game.winner
+}
+
 export function checkSave(data){
   if(!data||![1,version].includes(data.version)||!Array.isArray(data.seats)||
     !Array.isArray(data.game?.players)||data.seats.length!==data.game.players.length||
@@ -233,6 +256,7 @@ export function checkSave(data){
     if(!kernel.save_revision(id,revision(game,key),revision(origin,key)))
       throw new IncompatibleSave('Unbekannte '+errors[id])
   }
+  if(!validDiplomacy(game,replay))throw new IncompatibleSave('Ungültige Diplomatie')
   if(!validScenario(data))throw new IncompatibleSave('Ungültiges Szenario')
   const settings=data.game.settings
   const initial=data.replay?.initial?.game?.settings

@@ -1,3 +1,4 @@
+import {mutual,initialStances} from '../web/diplomacy.js'
 import {worldSize} from '../web/terrain-rules.js'
 import {canChoose,completeChoices,applyChoices} from './civilizations.js'
 import {validChoice} from '../web/civilizations.js'
@@ -101,6 +102,8 @@ export function configure(room,player,msg,save){
   // buildings on seats which have become observers or closed slots.
   if(data.game.settings.civilizations&&!completeChoices(data.game.settings,roles,data.choices))return 'civilization'
   const game=withRoles({...data.game,teams},roles)
+  game.diplomacy=1
+  game.stances=initialStances(teams)
   if(data.choices)applyChoices(game,data.choices)
   const fog=updateVision(game)
   const next={...data,game,fog,replay:recordFrom(game,fog)}
@@ -140,7 +143,7 @@ export function chat(room,player,{type,text,channel,recipients}){
   const teamOf=i=>room.directory?room.directory.team(room.name,i):teams[i]
   const audience=waiting?0xff:kernel.match_audience(players.length,player,
     mask(players,(_,i)=>observer(i)),mask(players,(_,i)=>{
-      const ally=teams&&teamOf(i)===teamOf(player)
+      const ally=room.data.game.diplomacy?mutual(room.data.game,player,i):teams&&teamOf(i)===teamOf(player)
       return channel==='all'||(channel==='allies'&&ally)||(channel==='enemies'&&!ally)||
         (channel==='custom'&&recipients.includes(i))
     }))
@@ -159,7 +162,7 @@ export function flare(room,player,msg,active){
     msg.version!==1||!Number.isFinite(msg.x)||!Number.isFinite(msg.z)||
     Object.keys(msg).some(key=>!['type','version','x','z'].includes(key)))return 'flare'
   const live=mask(game.players,(_,i)=>active.includes(i)&&controlsSeat(game,i)&&room.clients.get(i)?.readyState===1)
-  const teams=room.directory?game.teams.map((_,i)=>room.directory.team(room.name,i)):game.teams
+  const teams=game.diplomacy?game.teams.map((_,i)=>mutual(game,player,i)?0:1):room.directory?game.teams.map((_,i)=>room.directory.team(room.name,i)):game.teams
   const audience=kernel.flare_audience(teams.length,player,pack(teams),live)
   const elapsed=game.tick-(room.lastFlare?.[player]??-20)
   if(!audience||!kernel.flare_allowed(msg.x,msg.z,worldSize(game.settings),elapsed))return 'flare'

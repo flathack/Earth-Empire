@@ -235,7 +235,7 @@ body:has(#disembark[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
 #selection:has(#members button.member) #relief{display:none}
 #member-page{margin-left:auto;white-space:nowrap;font-size:12px;color:#dfc184}
 
-#heritage-open:not([hidden]){display:grid;place-items:center;flex:none;color:#ead19a}
+#tribute-open:not([hidden]),#heritage-open:not([hidden]){display:grid;place-items:center;flex:none;color:#ead19a}
 #heritage-title{margin:0;font:22px Georgia,serif;color:#f4dfb5}
 #heritage-summary{color:#d0c8b3}
 #heritage-bonuses{display:grid;grid-template-columns:1fr auto;margin:0}
@@ -263,4 +263,12 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
   header:has(#history-open:not([hidden])) #status{display:none}
   .network{gap:3px}
   #history-open:not([hidden]),#briefing:not([hidden]){padding:4px}
+}
+
+#diplomacy-help{margin:8px 0;color:#d4e5d4}
+#tribute-rows label{display:flex;align-items:center;gap:6px;color:#eddfbc;font-size:13px}
+#tribute-rows input{accent-color:#c9ae76;width:16px;height:16px;margin:2px 0}
+#tribute-rows th{min-width:135px}
+@media(max-width:570px){
+  #tribute-rows label{display:inline-flex;margin-left:10px;vertical-align:middle}
 }

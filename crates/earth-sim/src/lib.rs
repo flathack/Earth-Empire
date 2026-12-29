@@ -10,6 +10,7 @@ pub mod civilization;
 pub mod construction;
 pub mod damage;
 pub mod defence;
+pub mod diplomacy;
 pub mod faith;
 pub mod fishing;
 pub mod harvest;

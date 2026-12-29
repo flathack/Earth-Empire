@@ -1,3 +1,4 @@
+import {friendly} from './diplomacy.js'
 import {t} from './language.js'
 import {resources,tributeQuote} from './tribute.js'
 
@@ -7,7 +8,13 @@ const member=seat=>t('Spieler')+' '+(seat+1)
 export function tributeDialog(names,submit,notice,journal){
   const open=$('tribute-open'),dialog=$('tribute-dialog'),rows=$('tribute-rows')
   const clear=$('tribute-clear'),send=$('tribute-send')
-  let seats=[],stock,drafts=[],teams,owner,roles
+  let seats=[],stock,drafts=[],state,owner,roles,mask
+  const de=document.documentElement.lang==='de'
+  const title=de?'Bündnisse und Tribute':'Alliances and tributes'
+  open.title=title
+  open.setAttribute('aria-label',title)
+  const changed=()=>state.diplomacy&&mask!==state.stances[owner]
+  const locked=()=>!state.diplomacy||state.settings.lockTeams
   const summary=resources.map(key=>{
     const label=document.createElement('th')
     label.scope='col'
@@ -30,22 +37,50 @@ export function tributeDialog(names,submit,notice,journal){
       cost.classList.toggle('short',amount>stock[key])
       if(amount>stock[key])affordable=false
     }
-    clear.disabled=!gifts.length
-    send.disabled=!affordable
+    clear.disabled=!gifts.length&&!changed()
+    send.disabled=gifts.length?!affordable:!changed()
+    send.textContent=changed()?(de?'Bestätigen':'Confirm'):t('Tribut senden')
     $('tribute-error').hidden=!gifts.length||affordable
   }
+  function describe(side,to){
+    const allied=friendly(state,to,owner)
+    const prefix=state.diplomacy?(de?'Zu dir · ':'To you · '):''
+    const role=roles?.[to]==='computer'?t('Computer')+' · ':''
+    side.textContent=prefix+role+t(allied?'Verbündet':'Feindlich')
+    side.className=allied?'ally':'enemy'
+  }
   function prepare(){
+    mask=state.stances?.[owner]
     rows.replaceChildren()
+    $('tribute-title').textContent=title
+    $('diplomacy-help').textContent=member(owner)+' · '+(locked()?
+      (de?'Feste Beziehungen':'Fixed relations'):
+      (de?'Haken setzen, um eigene Angriffe zu stoppen. Die Gegenseite entscheidet unabhängig.':
+          'Check to stop your own attacks. The other player decides independently.'))
     drafts=seats.map(to=>({to}))
     for(const gift of drafts){
       const row=rows.insertRow(),label=document.createElement('th')
       label.scope='row'
       const recipient=member(gift.to)
       const side=document.createElement('small')
-      const allied=teams&&teams[gift.to]===teams[owner]
-      side.textContent=(roles?.[gift.to]==='computer'?t('Computer')+' · ':'')+t(allied?'Verbündet':'Feindlich')
-      side.className=allied?'ally':'enemy'
+      describe(side,gift.to)
       label.append(recipient,side)
+      if(state.diplomacy){
+        const stance=document.createElement('label'),box=document.createElement('input')
+        box.type='checkbox'
+        box.dataset.ally=gift.to
+        box.checked=friendly(state,owner,gift.to)
+        box.disabled=!!locked()
+        const text=de?'Verbünden':'Ally'
+        box.setAttribute('aria-label',text+' · '+recipient)
+        box.onchange=()=>{
+          if(box.checked)mask|=1<<gift.to
+          else mask&=~(1<<gift.to)
+          update()
+        }
+        stance.append(box,text)
+        label.append(stance)
+      }
       row.append(label)
       for(const key of resources){
         const button=document.createElement('button')
@@ -79,7 +114,7 @@ export function tributeDialog(names,submit,notice,journal){
   $('tribute-cancel').onclick=()=>dialog.close()
   send.onclick=()=>{
     if(send.disabled)return
-    submit(selected())
+    submit(selected(),changed()?mask:undefined)
     dialog.close()
   }
   function disconnect(){
@@ -92,17 +127,19 @@ export function tributeDialog(names,submit,notice,journal){
     if(lobby||game.winner!=null||game.roles?.[player]==='observer'||!own||own.resigned||!eligible.length)
       return disconnect()
     open.hidden=false
-    const changed=seats.join(',')!==eligible.join(',')
+    const reset=seats.join(',')!==eligible.join(',')||state?.stances?.[owner]!==game.stances?.[player]
+    const incoming=game.diplomacy&&seats.some(i=>friendly(state,i,owner)!==friendly(game,i,player))
     seats=eligible
-    teams=game.teams
+    state=game
     roles=game.roles
     owner=player
     const refresh=stock!==undefined&&(stock.tech?.length!==own.tech?.length||resources.some(key=>stock[key]!==own[key]))
     stock=own
     if(!dialog.open)return
     // A resignation can invalidate a draft while the dialog is open.
-    if(changed)prepare()
-    else if(refresh)update()
+    if(reset)return prepare()
+    if(incoming)drafts.forEach((gift,i)=>describe(rows.rows[i].querySelector('small'),gift.to))
+    if(refresh)update()
   }
   function receive({from,recipients}){
     const message=member(from)+' '+t('sendet Tribut an')+' '+recipients.map(member).join(', ')+'.'
@@ -115,5 +152,14 @@ export function tributeDialog(names,submit,notice,journal){
     log.scrollTop=log.scrollHeight
     notice(message)
   }
-  return {sync,disconnect,receive}
+  function announce({from,previous,mask}){
+    for(let i=0;i<8;i++){
+      if(!((previous^mask)&(1<<i)))continue
+      const text=member(from)+(de?' betrachtet ':' regards ')+member(i)+(de?' als ':' as ')+
+        (mask&(1<<i)?(de?'Verbündeten':'an ally'):(de?'Feind':'an enemy'))+'.'
+      journal.append(text)
+      notice(text)
+    }
+  }
+  return {sync,disconnect,receive,announce}
 }

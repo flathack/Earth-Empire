@@ -1,3 +1,4 @@
+import {mutual} from './diplomacy.js'
 import {minimapPoint} from './controls.js'
 import {worldSize} from './terrain-rules.js'
 import {kernel} from './kernel.js'
@@ -50,7 +51,7 @@ export function teamSignals({lang,send,prepare,notice,scene,sound}){
     sync({game,online,lobby},player){
       seat=player
       if(lobby||game.winner!=null||!game.teams||!game.eligibleRecipients?.some(i=>
-        online.includes(i)&&game.teams[i]===game.teams[player]&&(!game.roles||game.roles[i]==='human'))){
+        online.includes(i)&&mutual(game,player,i)&&(!game.roles||game.roles[i]==='human'))){
         if(!button.hidden)hide()
         return
       }

@@ -7,6 +7,7 @@ import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
+import {mutual,coalitionWinner} from '../web/diplomacy.js'
 import {transferTribute,resources} from '../web/tribute.js'
 import {seesContact} from './visibility.js'
 import {formations} from '../web/formations.js'
@@ -131,6 +132,7 @@ function side(game,owner){
 }
 
 export function hostile(game,a,b){
+  if(game.diplomacy===1)return side(game,a)>=0&&side(game,b)>=0&&!!kernel.diplomacy_hostile(game.players.length,game.stances[a],a,b)
   return kernel.hostile_sides(side(game,a),side(game,b))!==0
 }
 
@@ -156,6 +158,19 @@ export function command(game,owner,cmd) {
   if (game.winner !== null) return 'finished'
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
   if (game.players[owner].resigned || (game.roles&&!isPlayerRole(game.roles[owner]))) return 'finished'
+  if(cmd.type==='diplomacy'){
+    if(game.diplomacy!==1||cmd.version!==1||!Number.isInteger(cmd.mask)||cmd.mask<0||cmd.mask>255||
+      !Array.isArray(cmd.gifts)||Object.keys(cmd).some(k=>!['type','version','mask','gifts'].includes(k)))return 'diplomacy'
+    const active=activeMask(contenders(game))
+    const next=kernel.diplomacy_set(game.players.length,active,owner,game.stances[owner],cmd.mask,!!game.settings.lockTeams)
+    if(next<0||next===game.stances[owner])return 'diplomacy'
+    if(cmd.gifts.length){
+      const error=transferTribute(cmd.gifts,game.players,owner,active)
+      if(error)return error
+    }
+    game.stances[owner]=next
+    return null
+  }
   if(cmd.type==='tribute'){
     const alive=contenders(game)
     if(!alive.has(owner))return 'finished'
@@ -165,7 +180,7 @@ export function command(game,owner,cmd) {
     // A resignation acts only on the authenticated seat. Never let a second
     // command in the same tick eliminate the last remaining side too.
     const alive=contenders(game)
-    if(!alive.has(owner)||![...alive].some(other=>hostile(game,owner,other)))return 'finished'
+    if(!alive.has(owner)||![...alive].some(other=>!mutual(game,owner,other)))return 'finished'
     game.players[owner].resigned=true
     return null
   }
@@ -899,7 +914,8 @@ function repairFleet(game){
     let best=0
     const team=side(game,ship.owner)
     for(const dock of docks){
-      best=kernel.shipyard_offer(best,levels[dock.owner],side(game,dock.owner),team,dock.x-ship.x,dock.z-ship.z)
+      if(game.diplomacy&&!mutual(game,ship.owner,dock.owner))continue
+      best=kernel.shipyard_offer(best,levels[dock.owner],game.diplomacy?team:side(game,dock.owner),team,dock.x-ship.x,dock.z-ship.z)
     }
     ship.hp=kernel.shipyard_restore(ship.hp,ship.maxHp,best)
   }
@@ -1011,7 +1027,9 @@ export function step(game) {
   if(game.players.length>1&&game.winner===null){
     // Same four bits per seat as the lobby. No teams means free-for-all.
     const teams=game.teams?.reduce((word,team,i)=>word|(team<<(4*i)),0)??0x76543210
-    const winner=kernel.conquest(game.players.length,teams,activeMask(contenders(game)))
+    const alive=activeMask(contenders(game))
+    const winner=game.diplomacy?coalitionWinner(game.stances,alive):kernel.conquest(game.players.length,teams,alive)
+    if(winner>=0&&game.diplomacy)game.victors=alive
     if(winner>=0)game.winner=winner
   }
 }

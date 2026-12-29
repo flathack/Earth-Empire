@@ -272,14 +272,20 @@ export async function createMatchServer({
       lastSeq = msg.seq
       try {
         if (!canTarget(room.data.game, room.data.fog[player], msg.cmd)) return reject('target')
-        if(msg.cmd.type==='tribute'){
+        const changing=msg.cmd.type==='diplomacy'
+        const previous=room.data.game.stances?.[player]
+        if(changing||msg.cmd.type==='tribute'){
           const active=activeSeats(room.data)
           if(!Array.isArray(msg.cmd.gifts)||msg.cmd.gifts.some(g=>!active.includes(g?.to)))return reject('tribute')
         }
         const error = command(room.data.game, player, msg.cmd)
         if (error) return reject(error)
         recordOrder(room.data, player, msg.seq, msg.cmd)
-        if(msg.cmd.type==='tribute'){
+        if(changing){
+          const packet=JSON.stringify({type:'diplomacy',from:player,previous,mask:msg.cmd.mask})
+          for(const peer of room.clients.values())if(peer.readyState===WebSocket.OPEN)peer.send(packet)
+        }
+        if(msg.cmd.type==='tribute'||changing&&msg.cmd.gifts.length){
           const packet=JSON.stringify({type:'tribute',from:player,recipients:msg.cmd.gifts.map(g=>g.to)})
           for(const peer of room.clients.values())if(peer.readyState===WebSocket.OPEN)peer.send(packet)
         }

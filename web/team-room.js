@@ -1,3 +1,4 @@
+import {mutual,initialStances} from './diplomacy.js'
 import {civilizationEditor} from './civilization-editor.js'
 import {difficultyLabel,t} from './language.js'
 import {epochs} from './epochs.js'
@@ -26,6 +27,11 @@ export function onlineCount({game,lobby,online}){
 
 export function outcome(game,player){
   const {teams,winner}=game
+  if(game.diplomacy&&initialStances(teams).some((mask,i)=>game.stances[i]!==mask)){
+    const winners=teams.flatMap((_,i)=>game.victors&(1<<i)?[member(i)]:[])
+    const result=game.roles?.[player]==='observer'?'Gewinner':game.victors&(1<<player)?'Sieg':'Niederlage'
+    return t(result)+' · '+winners.join(', ')
+  }
   if(game.roles?.[player]==='observer')return t('Gewinner')+' · '+team(teams[winner])
   if(!teams)return t(winner===player?'Sieg':'Niederlage')
   const won=teams[player]===teams[winner]&&!game.players[player].resigned
@@ -41,6 +47,7 @@ export function teamRoom(room,emit,resign,solo,journal){
   const log=$('messages'),confirm=$('confirm-resign')
   const channel=$('chat-channel'),recipients=$('chat-recipients'),feed=$('chat-feed')
   let signature='',unread=0,observing=false,roster=''
+  let previousAllies
   const chatLabel=()=>t(observing?'Beobachterchat':'Chat')
   $('waiting-title').textContent=room
   waiting.oncancel=e=>e.preventDefault()
@@ -192,7 +199,7 @@ export function teamRoom(room,emit,resign,solo,journal){
       const box=document.createElement('input')
       box.type='checkbox'
       box.value=String(seat)
-      box.checked=!!game.teams&&game.teams[seat]===game.teams[player]
+      box.checked=mutual(game,player,seat)
       label.append(box,member(seat),document.createElement('small'))
       recipients.append(label)
     }
@@ -330,6 +337,14 @@ export function teamRoom(room,emit,resign,solo,journal){
           $('chat-team').textContent=game.teams?team(game.teams[player]):chatLabel()
           setRecipients(game,player)
         }
+      }
+      if(!observing&&game.diplomacy){
+        const allies=game.stances.map((_,i)=>mutual(game,player,i))
+        if(previousAllies)for(const box of recipients.querySelectorAll('input')){
+          if(previousAllies[box.value]&&!allies[box.value])box.checked=false
+        }
+        previousAllies=allies
+        $('chat-team').textContent=t('Chat')
       }
       if(!observing)updateRoster(packet.online)
       input.disabled=game.winner!=null

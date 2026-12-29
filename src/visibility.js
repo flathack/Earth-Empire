@@ -1,3 +1,4 @@
+import {mutual} from '../web/diplomacy.js'
 import {objective} from './scenarios.js'
 import {kernel} from '../web/kernel.js'
 import {isBuilding,sightBonus,sightRadius} from '../web/building-stats.js'
@@ -37,7 +38,7 @@ function mask(game,player,entities,old,revealMap,sight,width){
   for(const e of entities){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
-    if(e.owner===player||game.teams&&game.teams[e.owner]===game.teams[player]){
+    if(mutual(game,player,e.owner)){
       kernel.vision_reveal(e.x,e.z,sightRadius(e.type,sight[e.owner]),width)
     }
   }
@@ -149,6 +150,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
     ...(game.transport?{transport:game.transport}:{}),
     ...(game.scenario&&player===0?{mission:objective(game.mission)}:{}),
     tick: game.tick, winner: game.winner, vision, entities,
+    ...(game.diplomacy?{diplomacy:1,stances:game.stances,...(game.victors?{victors:game.victors}:{})}:{}),
     ...(game.teams ? {teams:game.teams} : {}),
     ...(game.roles ? {roles:game.roles} : {}),
     // Legacy river saves supported only the Copper to Bronze transition.
