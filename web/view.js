@@ -1,3 +1,4 @@
+import {pose} from './people.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
 import * as T from 'three'
@@ -108,9 +109,11 @@ export async function view(canvas,map){
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         const f=1-Math.exp(-dt*23)
         node.position.x+=dx*f;node.position.z+=dz*f
-        node.children[0].rotation.x=moving?Math.sin(ms*.014)*.53:0
-        node.children[1].rotation.x=-node.children[0].rotation.x
-        node.children[2].rotation.x=!moving&&e.order?.type==='gather'?.12*Math.sin(ms*.006):0
+        if(!moving&&e.order?.target){
+          const target=nodes.get(e.order.target)
+          if(target)node.rotation.y=Math.atan2(target.position.x-e.x,target.position.z-e.z)
+        }
+        pose(node,e,ms,moving)
       }
       minimap()
     }

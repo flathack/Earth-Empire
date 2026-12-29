@@ -1,3 +1,4 @@
+import {person} from './people.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -25,10 +26,12 @@ function batch(parts){
   mesh.castShadow=mesh.receiveShadow=true
   return mesh
 }
-export async function models(){
+export async function models(benchmark=false){
   const house=(await new GLTFLoader().loadAsync('/lodge.glb')).scene
   house.traverse(m=>{if(m.isMesh){m.material=paint;m.castShadow=m.receiveShadow=true}})
   return e=>{
+    if(!benchmark && (e.type==='villager'||e.type==='soldier'))
+      return person(e.type==='soldier',colors[e.owner],e.id)
     const key=e.type+':'+e.owner+':'+(e.owner<0?e.id%4:0)
     if(cache.has(key))return cache.get(key).clone()
     const root=new T.Group(), p=[],team=colors[e.owner],skin=0xb47d59

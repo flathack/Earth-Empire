@@ -15,7 +15,7 @@ globalThis.FileReader=class {
     this.onloadend()
   }
 }
-const create = await models()
+const create = await models(true)
 const soldier=create({id:1,type:'soldier',owner:0})
 soldier.updateMatrixWorld()
 const geometry=[]
