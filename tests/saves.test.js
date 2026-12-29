@@ -70,3 +70,35 @@ test('batch verification reports damaged saves and continues with subsequent cop
   assert.doesNotMatch(result.stderr,/not-for-logs/)
   assert.match(result.stdout,/Replay OK/)
 })
+
+test('timeline verifies completed milestones on stdin and omits seat keys and chat',()=>{
+  const game=createGame(),fog=updateVision(game)
+  const data={version:1,seats:['private-one','private-two'],game,fog,
+    replay:recordFrom(game,fog),chat:['private-chat']}
+  const report=()=>spawnSync(process.execPath,['tools/verify-save.mjs','--timeline','-'],
+    {encoding:'utf8',input:JSON.stringify(data)})
+  tick(data)
+  const early=JSON.parse(report().stdout)
+  assert.ok(data.replay.orders.some(o=>o.cmd.type==='build'))
+  assert.ok(early.seats.every(row=>row.firstBuilding===null&&row.firstResearch===null))
+  while(game.tick<700)tick(data)
+  const result=report()
+  assert.equal(result.status,0,result.stderr)
+  assert.doesNotMatch(result.stdout+result.stderr,/private-/)
+  const summary=JSON.parse(result.stdout)
+  assert.equal(summary.hash,checksum(game))
+  assert.equal(summary.checks,7)
+  assert.equal(summary.winner,null)
+  for(const seat of summary.seats){
+    assert.ok(seat.firstLoad>0&&seat.firstDelivery>seat.firstLoad)
+    assert.ok(seat.firstBuilding>0&&seat.firstRecruit>0)
+    assert.ok(seat.firstResearch>0&&seat.firstAdvance>seat.firstResearch)
+  }
+  data.replay.checks.push(data.replay.checks.at(-1))
+  assert.equal(report().status,1)
+  data.replay.checks.pop()
+  data.replay.orders.push({tick:game.tick+1,player:0,cmd:{type:'attack'}})
+  const invalid=report()
+  assert.equal(invalid.status,1)
+  assert.equal(invalid.stdout,'')
+})

@@ -20,7 +20,7 @@ export function checkpoint(data){
     data.replay.checks.push({tick:data.game.tick,hash:checksum(data.game)})
 }
 
-export function replay(log,endTick){
+export function replay(log,endTick,afterStep){
   if(log.rules!==rules)throw Error('Unsupported rules version')
   const {game,fog:initialFog}=copy(log.initial)
   if(!Number.isSafeInteger(endTick)||endTick<game.tick)throw Error('Invalid end tick')
@@ -37,5 +37,6 @@ export function replay(log,endTick){
     if(game.winner!=null)throw Error('Replay continues after victory')
     step(game)
     fog=updateVision(game,fog)
+    afterStep?.(game)
   }
 }

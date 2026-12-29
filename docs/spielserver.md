@@ -18,6 +18,28 @@ node tools/verify-save.mjs local/pruefung.json
 
 Der Prüfer spielt Steuerbefehle und bereits getroffene KI-Entscheidungen in der protokollierten Reihenfolge ein. Nach jeweils 100 Simulationsschritten und beim Sieg vergleicht er den Zustand mit einer gespeicherten Prüfsumme. Der erste fehlerhafte Prüfpunkt grenzt den Zeitraum des Fehlers ein. Zum Schluss vergleicht er den rekonstruierten mit dem gespeicherten Endzustand. Die Prüfung umfasst die Simulation. Kameraposition, Bildrate und grafische Animationen bleiben außerhalb des Vergleichs.
 
+## Ereignisse aus der Wiederholung
+
+Mit `--timeline` gibt der Prüfer pro erfolgreicher Wiederholung eine JSON-Zeile aus. Das folgende Beispiel liest den Spielstand direkt aus dem laufenden Compose-Container. Nur den Bericht speichern. Die Eingabe enthält private Raumdaten.
+
+```sh
+docker compose exec -T earth cat /data/Flusswacht.json | node tools/verify-save.mjs --timeline -
+```
+
+Die Zeitpunkte sind ganzzahlige Simulationsschritte seit Partiebeginn bei zehn Schritten pro Sekunde. Plätze und der Sieger zählen ab 1. Ein leeres Feld (`null`) bedeutet, dass das Ereignis im aufgezeichneten Zeitraum nicht beobachtet wurde. Ältere Aufzeichnungen können erst während der Partie beginnen.
+
+| Feld | Erster beobachteter Zustand je Platz |
+| --- | --- |
+| firstLoad | Ein Bürger trägt eine positive Ladung. |
+| firstDelivery | Die Ladung desselben Bürgers fiel auf null. In der Flusssimulation geschieht das bei der Ablieferung. |
+| firstBuilding | Ein Gebäude mit neuer Kennung ist fertiggestellt. |
+| firstRecruit | Ein neu ausgebildeter Bürger oder Soldat steht auf der Karte. |
+| firstResearch | Eine zusätzliche Technologie ist erforscht. |
+| firstAdvance | Die Epoche liegt über derjenigen bei Aufzeichnungsbeginn. |
+| firstAttackOrder | Der Server hat einen Angriffsbefehl angenommen. Der Zeitpunkt belegt keinen Treffer. |
+
+Der Bericht enthält die Endprüfsumme, die Zahl der gespeicherten Prüfpunkte und Befehle. Er lässt Raumname, Zugangsdaten, Nachrichten und vollständige Spielzustände weg. Der Prüfer lehnt auch doppelte Prüfzeitpunkte, rückwärts laufende Einträge und Befehle jenseits des gespeicherten Schritts ab. Die Prüfung umfasst vorhandene Prüfpunkte. Eine absichtlich entfernte Zwischenprüfung lässt sich damit nicht erkennen.
+
 ## Rotierende Sicherungen
 
 Neben der aktuellen Datei hält der Server die drei letzten periodischen Sicherungen unter `<Raum>.json.auto-1` bis `.auto-3`. Die Nummer bezeichnet einen Speicherplatz. Nach Schritt 300 wird bei Schritt 400 wieder Platz 1 verwendet. Zusätzliche Speicherungen beim Verlassen verdrängen diese Kopien nicht. Die Dateigröße wächst mit dem Befehlsprotokoll. Alle vier Dateien enthalten private Raumdaten.
