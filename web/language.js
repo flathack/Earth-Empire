@@ -75,6 +75,7 @@ const english={
   'Maximal sechs Bergleute je Mine':'Up to six workers per mine',
   'Freier Kornspeicher in der Nähe erforderlich':'Requires a nearby granary with free plots',
   'Forschung nicht verfügbar':'Research unavailable','Ungültige Partieoptionen':'Invalid match settings',
+  'Grafikverbindung wiederhergestellt. Karte wird neu gezeichnet.':'Graphics context restored. Redrawing the map.',
   'Grafikverbindung verloren. Die Partie läuft weiter.':'Graphics context lost. The match is still running.',
   'Erneut versuchen':'Retry',
   'Mit niedriger Auflösung neu laden':'Reload at reduced resolution',

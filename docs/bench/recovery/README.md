@@ -1,0 +1,56 @@
+# Eingaben und Grafik nach einem Ausfall
+
+Stand von [#89](https://github.com/flathack/Earth-Empire/issues/89) auf Basis von `ae78854`. Die vollständige Flusskarte nutzt Three.js mit WebGL 2. Der WASM-Kern und der WebSocket zum Rust-Prozess laufen bei einem Kontextverlust weiter. Der Client verwirft angefangene Mausgesten, einschließlich Sammelpunkten und Bauvorschau. Die Sperre greift bereits bei `isContextLost()`, bevor das Ereignis eintrifft. Nach `webglcontextrestored` bleibt die Meldung sichtbar, bis der Renderer die Karte neu gezeichnet hat. Auch bei einer Begrenzung auf 0,1 Bilder/s wartet der Client dafür keinen alten Bildtermin ab.
+
+## Wiederherstellung
+
+[WebGL-Test](../../../tests/context.mjs) in Chromium 161.0.8219.4 auf Linux, Ryzen 9 9900X3D, RTX 4090, Treiber 620.85.02. Jeweils zwei erzwungene Verluste per `WEBGL_lose_context` auf der laufenden Karte bei 800 × 600, in Lite intern 520 × 390. Die Farbprobe liest 96 × 72 Punkte des neu gezeichneten Bildes aus. Sie zählt unterschiedliche Kanalwerte und verwirft leere Bilder. Ein neuer Versuch nach verweigerter Kontexterzeugung verbindet sich erst in Lite mit dem ursprünglichen Raum.
+
+| Pfad | Wiederhergestellt | Kanalwerte | Spielbefehle während der Sperre | Bürgeraufträge danach |
+| --- | ---: | --- | ---: | ---: |
+| Standard, OpenGL ES 3.2 | 2/2 | 209 und 209 | 0 | 1 |
+| NVIDIA, Vulkan 1.4.357 | 2/2 | 208 und 209 | 0 | 1 |
+| NVIDIA, Vulkan, Lite | 2/2 | 208 und 208 | 0 | 1 |
+| SwiftShader, Software, Lite | 2/2 | 211 und 210 | 0 | 1 |
+
+Bei jedem Lauf blieb genau ein Socket offen. Der Test hält die rechte Maustaste bis nach der Wiederherstellung gedrückt und versucht dabei Aufträge über Aktionsleiste und Minikarte. Der erste gewollte Auftrag danach hat Sequenznummer 1 und senkt Nahrung von 1.200 auf 1.150.
+
+Der [WebGPU-Test](../../../tests/device-loss.mjs) verwendet im selben Browserclient ein eigenes Canvas mit der [Vergleichsszene](../../../tools/bench/README.md) und 200 Einheiten. Nach `GPUDevice.destroy()` wartet der Test auf `device.lost` mit Grund `destroyed`, entsorgt den alten Renderer und erstellt einen neuen auf demselben Canvas. Auf der RTX 4090 meldeten beide Durchläufe jeweils zwei verschiedene Geräte mit `nvidia / lovelace`, jeweils 229 Kanalwerte und 0 abweichende RGBA-Bytes bei 960 × 540. Der WebGL-Kontext der Partie blieb erhalten. Es gab je einen gewollten Auftrag und keine Wiederholung.
+
+**Grenzen.** Der erzwungene WebGPU-Softwarepfad mit SwiftShader scheiterte beim ersten Bild vor dem geplanten Geräteverlust mit `OperationError: A valid external Instance reference no longer exists.` Für die komplette Karte fehlt weiterhin der WebGPU-Renderer aus #58 und #59. Die Tests simulieren einen Verlust und belegen keine Behebung des früheren [Treiberproblems beim Start](../nvidia-4090/README.md).
+
+## Kamerafahrten
+
+Je zwei weitere Läufe mit der vollständigen Karte, drei Kamerahöhen, 60 Intervalle pro Höhe. Die Zeiten messen die Bildausgabe bei unterschiedlicher Bildwiederholrate. Der Profiler stuft einen Lauf auch dann als fehlgeschlagen ein, wenn der Browser einen verlorenen Kontext zwischen zwei Stichproben selbst wiederherstellt. Die JSON-Berichte enthalten Adapter, Flags, WASM-Prüfsumme, Ladezeiten, Speicher und Ereignisse.
+
+| Modus und Lauf | Spielhöhe p50 / p95 (ms) | Nahsicht p50 / p95 (ms) | Übersicht p50 / p95 (ms) | Bilder/s (Spielhöhe) |
+| --- | ---: | ---: | ---: | ---: |
+| [desktop-1](desktop-1.json) | 6,9 / 7,0 | 6,9 / 7,0 | 6,9 / 7,0 | 144,0 |
+| [desktop-2](desktop-2.json) | 6,9 / 7,0 | 6,9 / 7,0 | 7,0 / 7,0 | 144,0 |
+| [vulkan-1](vulkan-1.json) | 16,7 / 16,7 | 16,7 / 16,8 | 16,7 / 16,7 | 60,0 |
+| [vulkan-2](vulkan-2.json) | 16,7 / 16,7 | 16,7 / 16,7 | 16,7 / 16,7 | 60,0 |
+| [lite-1](lite-1.json) | 16,7 / 16,8 | 16,7 / 16,7 | 16,7 / 16,7 | 60,0 |
+| [lite-2](lite-2.json) | 16,7 / 16,8 | 16,7 / 16,8 | 16,7 / 16,8 | 60,0 |
+
+## Wiederholen
+
+Nach `npm ci`, `npx playwright install chromium` und dem Compose-Start im Projektstamm ausführen. Für den Standardpfad ist eine grafische Sitzung nötig. Die Vulkan-Messungen nutzen ANGLE mit deaktiviertem GPU-Compositing. Die Auflösung beträgt 1920 × 1080, intern 1248 × 702 in Lite. Für den isolierten WebGPU-Pfad setzt [launch.js](../../../tools/bench/launch.js) die Browserflags.
+
+```bash
+node tests/context.mjs
+PROFILE_HEADED=1 node tests/context.mjs default
+icd=/usr/share/vulkan/icd.d/nvidia_icd.json
+VK_DRIVER_FILES="$icd" REQUIRE_NVIDIA=1 node tests/context.mjs vulkan
+VK_DRIVER_FILES="$icd" REQUIRE_NVIDIA=1 LITE=1 node tests/context.mjs vulkan
+GPU_ICD="$icd" node tests/device-loss.mjs hardware
+
+export PROFILE_GPU=nvidia PROFILE_FRAMES=60
+for i in 1 2
+do
+  DEFAULT_GRAPHICS=1 PROFILE_HEADED=1 PROFILE_LABEL=desktop-$i node tools/profile.mjs
+  VK_DRIVER_FILES="$icd" NO_COMPOSITOR=1 PROFILE_LABEL=vulkan-$i node tools/profile.mjs
+  VK_DRIVER_FILES="$icd" NO_COMPOSITOR=1 LITE=1 PROFILE_LABEL=lite-$i node tools/profile.mjs
+done
+```
+
+Der getrennte Negativversuch lässt sich mit `node tests/device-loss.mjs software` wiederholen.

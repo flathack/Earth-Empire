@@ -1,0 +1,82 @@
+{
+  "engine": "chromium",
+  "headless": true,
+  "expectedGpu": "nvidia",
+  "args": [
+    "--disable-gpu-compositing",
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--use-angle=vulkan",
+    "--disable-vulkan-surface"
+  ],
+  "samples": 60,
+  "limit": 60000,
+  "lite": false,
+  "environment": {
+    "VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/nvidia_icd.json"
+  },
+  "results": [
+    {
+      "name": "normal",
+      "wheel": 0,
+      "load": 959.4000000003725,
+      "elapsed": 1319,
+      "memory": {
+        "rssKiB": 1003500,
+        "processes": 6,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 16.699999999999818,
+      "p95": 16.700000000000273,
+      "fps": 60.00600060006
+    },
+    {
+      "name": "detail",
+      "wheel": -1150,
+      "load": 582.2999999988824,
+      "elapsed": 2048,
+      "memory": {
+        "rssKiB": 1102164,
+        "processes": 6,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 16.700000000000045,
+      "p95": 16.799999999999955,
+      "fps": 60.00600060006001
+    },
+    {
+      "name": "overview",
+      "wheel": 700,
+      "load": 615.1999999992549,
+      "elapsed": 1832,
+      "memory": {
+        "rssKiB": 1059716,
+        "processes": 6,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 16.700000000000045,
+      "p95": 16.700000000000045,
+      "fps": 60
+    }
+  ],
+  "version": "161.0.8219.4",
+  "webglEvents": [],
+  "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "width": 1920,
+  "height": 1080,
+  "ready": 959.4000000003725,
+  "software": false,
+  "wasmSha256": "893530e8ed264ebaa6b9c3385c859ee7dfed2190b254b96da1de16e9fb6272bf"
+}

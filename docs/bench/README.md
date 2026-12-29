@@ -54,7 +54,7 @@ LITE=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json node tools/profil
 NO_COMPOSITOR=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json node tools/profile.mjs
 ```
 
-`node tests/context.mjs` prüft mit SwiftShader den Verlust und die Wiederherstellung eines laufenden WebGL-Kontexts. Während des Ausfalls darf kein Befehl über den WebSocket gehen. Nach der Wiederherstellung muss genau ein Bürgerauftrag angenommen werden. Ein zweiter Test verweigert die Erstellung des ersten Kontexts. Erst der ausdrückliche Wiederholungsversuch in Lite verbindet den Client mit seinem ursprünglichen Raum. Diese kontrollierten Fehlerfälle prüfen die Bedienung und belegen keine Behebung des NVIDIA-Treiberproblems.
+[Geräteverlust und Wiederherstellung](recovery/README.md) dokumentiert die getrennten Versuche mit WebGL 2 und WebGPU. `node tests/context.mjs` prüft mit SwiftShader den Verlust und die Wiederherstellung eines laufenden WebGL-Kontexts. Während des Ausfalls darf kein Befehl über den WebSocket gehen. Nach der Wiederherstellung muss genau ein Bürgerauftrag angenommen werden. Ein zweiter Test verweigert die Erstellung des ersten Kontexts. Erst der ausdrückliche Wiederholungsversuch in Lite verbindet den Client mit seinem ursprünglichen Raum. Diese kontrollierten Fehlerfälle prüfen die Bedienung und belegen keine Behebung des NVIDIA-Treiberproblems.
 
 ## Software-Renderer und wechselnde Systemlast
 

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {position} from './scene.js'
 
 export async function setup(canvas,batches,gpu){
-  const Renderer=gpu?(await import('/three/build/three.webgpu.js')).WebGPURenderer:T.WebGLRenderer
+  const Renderer=gpu?(await import(new URL('three.webgpu.js',import.meta.resolve('three')))).WebGPURenderer:T.WebGLRenderer
   const r=new Renderer({canvas,antialias:false})
   if(gpu){
     await r.init()
@@ -31,6 +31,8 @@ export async function setup(canvas,batches,gpu){
     return mesh
   })
   return {
+    device:gpu?r.backend.device:null,
+    dispose:()=>r.dispose(),
     render(a){
       camera.position.set(...position(batches,a))
       camera.lookAt(0,0,0)

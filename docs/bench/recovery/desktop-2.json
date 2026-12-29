@@ -1,0 +1,74 @@
+{
+  "engine": "chromium",
+  "headless": false,
+  "expectedGpu": "nvidia",
+  "args": [],
+  "samples": 60,
+  "limit": 60000,
+  "lite": false,
+  "environment": {},
+  "results": [
+    {
+      "name": "normal",
+      "wheel": 0,
+      "load": 1068.0999999996275,
+      "elapsed": 647,
+      "memory": {
+        "rssKiB": 1543700,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 6.900000000000091,
+      "p95": 7,
+      "fps": 143.95393474088294
+    },
+    {
+      "name": "detail",
+      "wheel": -1150,
+      "load": 677.9000000003725,
+      "elapsed": 1489,
+      "memory": {
+        "rssKiB": 1706048,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 6.900000000000091,
+      "p95": 7,
+      "fps": 143.98848092152633
+    },
+    {
+      "name": "overview",
+      "wheel": 700,
+      "load": 785.5,
+      "elapsed": 1334,
+      "memory": {
+        "rssKiB": 1739892,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 7,
+      "p95": 7,
+      "fps": 144.02304368698992
+    }
+  ],
+  "version": "161.0.8219.4",
+  "webglEvents": [],
+  "adapter": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)",
+  "width": 1920,
+  "height": 1080,
+  "ready": 1068.0999999996275,
+  "software": false,
+  "wasmSha256": "893530e8ed264ebaa6b9c3385c859ee7dfed2190b254b96da1de16e9fb6272bf"
+}
