@@ -1,6 +1,16 @@
 # Flusswacht im lokalen Betrieb
 
-Der Node-Prozess liefert die Browserdateien unter `/`, den Zustandscheck unter `/health` und Spielnachrichten über `/ws`. Compose bindet nur an die lokale Loopback-Adresse. Für einen öffentlichen Betrieb fehlen vor allem TLS-Terminierung, ein Raumverzeichnis mit Zugriffskontrolle, Quoten für persistente Daten und ein Löschkonzept.
+In Docker liefert der native Rust-Prozess `earth-web` mit Axum die Browserdateien unter `/`, den Zustandscheck unter `/health` und Spielnachrichten über `/ws`. Compose bindet nur an die lokale Loopback-Adresse. Für einen öffentlichen Betrieb fehlen vor allem TLS-Terminierung, ein Raumverzeichnis mit Zugriffskontrolle, Quoten für persistente Daten und ein Löschkonzept.
+
+## Verbindungen in Docker
+
+`curl -i http://127.0.0.1:8080/health` meldet im Containerbetrieb `x-earth-transport: rust-1` und die Prüfsumme des WASM-Moduls. Der Endpunkt bestätigt die Erreichbarkeit von HTTP. Der WebSocket-Test prüft zusätzlich den Weg bis zur Simulation.
+
+[Axum](../crates/earth-server/src/gateway.rs) akzeptiert Textnachrichten bis 8192 Byte. Erst die bestätigte Anmeldung bindet eine Verbindung an einen Platz. Rust prüft die Phasen Anmeldung, Warteraum und Partie, die Sitznummer, die Regelversion, die Befehlsfolge und das Zeitfenster von 50 Schritten. Der Spielprozess prüft den aktuellen Schritt bei Verarbeitung erneut. Livebilder und Wiederholungen dürfen nur für den gebundenen Platz private Spielerdaten enthalten. Beobachter sehen alle freigegebenen Objekte, fremde Kontostände bleiben ausgeblendet.
+
+Jede Verbindung besitzt einen eigenen Stream über einen [privaten Unix-Socket](../src/native.js). Der Node-Spielprozess lädt und speichert Partien, prüft Zugangsschlüssel und verwaltet die verbindliche Platzbelegung. Er berechnet mit Rust über WebAssembly und JavaScript die Zustände pro Spieler. Bei erneuter Anmeldung ersetzt er die alte Verbindung. Die alte Sitzung erhält den Schließcode 4001, ein freigegebener Platz 4002. Beim regulären Stopp beendet der Spielprozess den Rust-Listener und speichert die Räume.
+
+Der JSON-Vertrag und das Speicherformat bleiben gleich. Die Rust-Verbindung verwendet aktuell keine WebSocket-Komprimierung. Bandbreite und Last für große Schlachten sind noch zu messen. Die Tests mit acht Plätzen belegen die Sitzungslogik, keine Dauerlast.
 
 ## Spielstände und Wiederholung
 

@@ -49,7 +49,7 @@ Die AoC-Datei `readme_aoc.txt` beschreibt im Abschnitt „Difficulty Settings“
 
 [earth-sim](../crates/earth-sim/src/lobby.rs) prüft den ersten offenen Platz, bestätigte Ersetzungen, Rollenwechsel, die Startfreigabe und die Trennung der Chatempfänger nach dem Start. Bis zum Start teilen alle Teilnehmer den Raumchat. Für den Start müssen alle menschlichen Teilnehmer einschließlich der Beobachter gleichzeitig online und bereit sein. Eine gültige gespeicherte Platzbelegung allein reicht dafür nicht.
 
-Der WebSocket-Host ruft diese Regeln über WASM auf. Er ermittelt den Absender aus der aktuellen Verbindung und verwaltet Zugangsschlüssel, Teamwahl, Nachrichtenversand und Speicherung. Die Rollen im Spielstand und das Nachrichtenformat bleiben unverändert. Die vollständige Umstellung des Transports auf Rust ist in [#63](https://github.com/flathack/Earth-Empire/issues/63) offen.
+Der Spielprozess ruft diese Regeln über WASM auf. Er ermittelt den Absender aus der aktuellen Verbindung und verwaltet Zugangsschlüssel, Teamwahl, Nachrichtenversand und Speicherung. Die Rollen im Spielstand und das Nachrichtenformat bleiben unverändert. Im Container übernimmt [Axum](spielserver.md#verbindungen-in-docker) HTTP, WebSockets und die Prüfung der Sitzungswechsel.
 
 Der native Produktionsprozess akzeptiert optional eine endgültige Rollenliste vom vertrauenswürdigen Host. Beispiel für vier Plätze mit einem zuschauenden Gastgeber, einem Spieler, einer KI und einem geschlossenen Platz.
 

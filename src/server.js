@@ -1,3 +1,4 @@
+import {workerServer,serveNative} from './native.js'
 import {rules,maxCommandAge} from '../web/protocol.js'
 import {playbackService} from './playback.js'
 import {contenders} from './sim.js'
@@ -53,11 +54,10 @@ async function serve(req, res, webRoot) {
 
 export async function createMatchServer({
   saveDir = process.env.SAVE_DIR || join(root, 'local/saves'),
-  webRoot = join(root, 'web'), simulation,
+  webRoot = join(root, 'web'), simulation, native=false,
 } = {}) {
   const { createGame, step, command } = simulation ?? await import('./sim.js')
   mkdirSync(saveDir, { recursive: true, mode: 0o700 })
-  const server = createServer((req, res) => serve(req, res, webRoot))
   const rooms = new Map()
   const playback=playbackService()
   const wss = new WebSocketServer({
@@ -67,6 +67,8 @@ export async function createMatchServer({
       threshold: 1024, zlibDeflateOptions: {level: 1}, concurrencyLimit: 4,
     },
   })
+
+  const server = native ? workerServer(wss) : createServer((req,res)=>serve(req,res,webRoot))
 
   function load(name, count, solo, requestedSettings, lobby) {
     if (rooms.has(name)) return rooms.get(name)
@@ -128,7 +130,7 @@ export async function createMatchServer({
     }
   }
 
-  server.on('upgrade', (req, socket, head) => {
+  if(!native)server.on('upgrade', (req, socket, head) => {
     try {
       if (req.url !== '/ws' || (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host))
         return socket.destroy()
@@ -302,9 +304,13 @@ export async function createMatchServer({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const server = await createMatchServer()
-  server.listen(Number(process.env.PORT ?? 8080), '0.0.0.0', () => {
-    console.log('Earth Empire listening on', server.address().port)
-  })
-  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.shutdown())
+  const binary=process.env.EARTH_WEB
+  const server = await createMatchServer({native:!!binary})
+  if(binary)await serveNative(server,binary)
+  else {
+    server.listen(Number(process.env.PORT ?? 8080), '0.0.0.0', () => {
+      console.log('Earth Empire listening on', server.address().port)
+    })
+    for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.shutdown())
+  }
 }

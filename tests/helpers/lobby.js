@@ -1,4 +1,5 @@
 import {orderSender} from './orders.js'
+import {spawn} from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -22,6 +23,21 @@ export async function setup(t) {
     await rm(saveDir, { recursive:true, force:true })
   })
   async function start() {
+    if(process.env.EARTH_TEST_WEB){
+      const worker=spawn(process.execPath,['src/server.js'],{env:{...process.env,PORT:'0',SAVE_DIR:saveDir,
+        EARTH_WEB:process.env.EARTH_TEST_WEB},stdio:['ignore','pipe','inherit']})
+      const exited=once(worker,'exit')
+      const line=await Promise.race([once(worker.stdout,'data').then(([data])=>String(data)),
+        exited.then(()=>null)])
+      const port=Number(line?.match(/Earth Empire Rust listening on .*:(\d+)/)?.[1])
+      if(!port){worker.kill();throw Error('Rust server failed to start')}
+      server={address:()=>({port}),shutdown:async()=>{
+        worker.kill()
+        const [code]=await exited
+        if(code!==0)throw Error('Rust server shutdown failed')
+      }}
+      return
+    }
     server = await createMatchServer({ saveDir })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')

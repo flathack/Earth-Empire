@@ -18,10 +18,14 @@ jobs:
       - run: cargo test --locked --workspace
       - run: npm ci
       - run: npm test
+      - run: cargo build --locked -p earth-server --bin earth-web
+      - run: EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/lobby.test.js tests/slots.test.js
       - run: node tests/catalogue.mjs
       - run: node tools/bench-movement.mjs
       - run: npx playwright install --with-deps chromium
       - run: docker compose up -d --build --wait
+      - run: |
+          curl -fsSI http://127.0.0.1:8080/health | grep -i "x-earth-transport: rust-1"
       - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
       - run: node tests/kernel.mjs
       - run: node tests/atlas.mjs

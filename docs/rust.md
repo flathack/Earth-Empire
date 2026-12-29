@@ -11,6 +11,8 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 npm ci
 npm test
+cargo build --locked -p earth-server --bin earth-web
+EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/lobby.test.js tests/slots.test.js
 npx playwright install chromium
 docker compose up -d --build --wait
 EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
@@ -24,6 +26,12 @@ node tests/fishing.mjs
 ```
 
 `npm test` und `npm start` bauen das Modul vor dem Start. Wer einzelne Node-Tests oder Messwerkzeuge direkt aufruft, muss nach dem Checkout und nach Rust-Änderungen zuerst `npm run build:kernel` ausführen. Die Datei `web/earth_sim.wasm` ist ein lokales Build-Artefakt. Für `tests/plains.mjs` wird ein Vulkan-fähiger Chromium benötigt.
+
+## Nativer Webserver
+
+Docker startet den [Rust-Endpunkt](spielserver.md#verbindungen-in-docker) automatisch. Unter Linux kann nach dem obigen Build auch `EARTH_WEB="$PWD/target/debug/earth-web" npm start` verwendet werden. Ohne diese Variable bleibt `npm start` der Vergleichslauf mit dem alten HTTP- und WebSocket-Transport. Beide Varianten verwenden dieselben Spielregeln. Das separate Programm `earth-server` verarbeitet weiterhin binäre Produktionsbefehle.
+
+Die Tests mit `EARTH_TEST_WEB` starten pro Test einen eigenen Prozess mit dynamischem Port und temporärem Spielverzeichnis. Sie prüfen insbesondere den neunten Beitrittsversuch bei acht belegten Plätzen, Teamchat, abgelaufene Befehle, Sichtfilter, Aufgabe und die erste Ansicht nach Neustart. Die Prüfung nach 52 Schritten sendet einen verspäteten Produktionsauftrag, einen Auftrag mit fremder Platznummer und danach einen gültigen Auftrag. Nur der letzte darf im Spielstand stehen.
 
 ## Schnittstellen
 

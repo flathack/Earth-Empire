@@ -3,17 +3,22 @@ WORKDIR /kernel
 RUN rustup target add wasm32-unknown-unknown
 COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
+RUN cargo fetch --locked
 RUN cargo build --locked --offline --release --target wasm32-unknown-unknown -p earth-sim
 
-FROM node:24-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1
+RUN cargo build --locked --offline --release -p earth-server --bin earth-web
+
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts && mkdir /data && chown node:node /data
 COPY src/ src/
 COPY web/ web/
 COPY --from=kernel /kernel/target/wasm32-unknown-unknown/release/earth_sim.wasm web/earth_sim.wasm
+COPY --from=kernel /kernel/target/release/earth-web /usr/local/bin/earth-web
+ENV EARTH_WEB=/usr/local/bin/earth-web
 USER node
 ENV SAVE_DIR=/data
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=4s --start-period=5s CMD wget -qO- http://127.0.0.1:8080/health || exit 1
+HEALTHCHECK --interval=10s --timeout=4s --start-period=5s CMD ["node","-e","fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"]
 CMD ["node","src/server.js"]
