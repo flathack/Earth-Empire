@@ -123,6 +123,26 @@ pub extern "C" fn civ_valid(mode: u32, expansion: bool, id: u32, mask: u32) -> b
     }
 }
 
+/// Solo games use one ruleset for both seats. Infer it from the picks so a
+/// client cannot request a mode without supplying two complete choices.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_duel_mode(
+    expansion: bool,
+    human: u32,
+    human_mask: u32,
+    computer: u32,
+    computer_mask: u32,
+) -> u32 {
+    let mode = if human == 0 { 2 } else { 1 };
+    if civ_valid(mode, expansion, human, human_mask)
+        && civ_valid(mode, expansion, computer, computer_mask)
+    {
+        mode
+    } else {
+        0
+    }
+}
+
 /// A host may configure computer seats. No other connected human may
 /// change another participant's selection. Readiness freezes the editor.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -157,6 +177,20 @@ pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn both_solo_seats_must_use_the_same_mode_and_profile() {
+        for expansion in [false, true] {
+            let a = civ_preset(expansion, 1);
+            let b = civ_preset(expansion, 2);
+            assert_eq!(civ_duel_mode(expansion, 1, a, 2, b), 1);
+            assert_eq!(civ_duel_mode(expansion, 0, a, 0, b), 2);
+            assert_eq!(civ_duel_mode(expansion, 1, a, 0, b), 0);
+            assert_eq!(civ_duel_mode(expansion, 0, a, 2, b), 0);
+            assert_eq!(civ_duel_mode(!expansion, 1, a, 2, b), 0);
+            assert_eq!(civ_duel_mode(expansion, 0, a, 0, u32::MAX), 0);
+        }
+    }
+
     #[test]
     fn distinct_presets_and_strict_profile_and_mode_checks() {
         for expansion in [false, true] {

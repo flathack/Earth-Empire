@@ -1,6 +1,6 @@
 import {kernel} from '../web/kernel.js'
 import {isPlayerRole} from '../web/population.js'
-import {validChoice,modified,civilianTraining} from '../web/civilizations.js'
+import {soloMode,validChoice,modified,civilianTraining} from '../web/civilizations.js'
 import {citizenHealth} from './medicine.js'
 
 export function canChoose(roles,player,seat,locked){
@@ -24,7 +24,7 @@ export function applyChoices(game,choices){
   }
 }
 
-export function validCivilizations({game,replay,lobby,roles,choices}){
+export function validCivilizations({game,replay,solo,lobby,roles,choices}){
   const {settings,players}=game
   const initial=replay?.initial?.game
   const absent=g=>g.players.every(p=>p?.civilization===undefined)
@@ -34,9 +34,9 @@ export function validCivilizations({game,replay,lobby,roles,choices}){
     return Array.isArray(choices)&&choices.length===players.length&&
       choices.every((c,i)=>c===null||isPlayerRole(roles?.[i])&&validChoice(settings,c))
   }
-  if(choices!==undefined||!game.medicine||!game.teams||!Array.isArray(game.roles))return false
+  if(choices!==undefined||!game.medicine||(!solo&&!game.teams)||!Array.isArray(game.roles))return false
   const picks=players.map(p=>p?.civilization??null)
-  if(!completeChoices(settings,game.roles,picks))return false
+  if(solo?soloMode(settings.profile,picks)!==settings.civilizations:!completeChoices(settings,game.roles,picks))return false
   if(initial&&(!initial.medicine||JSON.stringify(initial.players.map(p=>p?.civilization??null))!==JSON.stringify(picks)))return false
   for(const snapshot of [game,initial]){
     if(!snapshot)continue

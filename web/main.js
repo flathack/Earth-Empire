@@ -65,12 +65,15 @@ $('room').textContent=room+' ▾'
 lobby.querySelector('[name=room]').value=room
 lobby.querySelector('[name=count]').value=count
 $('room').onclick=()=>lobby.showModal()
+const soloKey=name=>'earth:solo:'+name
 $('solo').onclick=()=>{
   if(!lobby.querySelector('[name=seed]').reportValidity())return
   const url=new URL(location.href)
   for(const key of ['mapType','seed','terrainKind','mapSize','mapPlayers'])url.searchParams.delete(key)
   for(const [key,value] of new FormData(lobby.querySelector('form')))url.searchParams.set(key,value)
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
+  const picks=teams.soloChoices()
+  if(picks)sessionStorage.setItem(soloKey(url.searchParams.get('room')),JSON.stringify(picks))
   url.searchParams.set('solo','1')
   url.searchParams.delete('chapter')
   url.searchParams.delete('story')
@@ -745,7 +748,8 @@ function connect(){
     sound.sync(null,player)
     notice(message,0)
   }
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',scenario:mission.scenario,stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
+  const soloChoices=solo&&!mission.scenario?JSON.parse(sessionStorage.getItem(soloKey(room))??'null')??undefined:undefined
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',soloChoices,scenario:mission.scenario,stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
   ws.onmessage=receiveStates(ws,m=>{
     if(m.type==='flare')return signals.receive(m)
     if(m.type==='diplomacy')return tributes.announce(m)
@@ -767,6 +771,7 @@ function connect(){
       return notice(message,joined?3000:0)
     }
     if(m.type==='welcome'){
+      if(soloChoices)sessionStorage.removeItem(soloKey(room))
       joined=true;seq=m.lastSeq;player=m.player;token=m.token;localStorage.setItem(key,token);teams.error('');notice('')
     }
     if(m.type==='playback')return replay.receive(m)

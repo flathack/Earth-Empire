@@ -1,3 +1,5 @@
+import {soloMode} from '../web/civilizations.js'
+import {applyChoices} from './civilizations.js'
 import {openDirectory,Connections} from './room-store.js'
 import {workerServer,serveNative} from './native.js'
 import {rules,maxCommandAge} from '../web/protocol.js'
@@ -77,7 +79,7 @@ export async function createMatchServer({
 
   const server = native ? workerServer(wss) : createServer((req,res)=>serve(req,res,webRoot))
 
-  function load(name, count, solo, requestedSettings, lobby, scenario) {
+  function load(name, count, solo, requestedSettings, lobby, scenario, soloChoices) {
     if (rooms.has(name)) return rooms.get(name)
     if (rooms.size >= 32) throw Error()
     const file = join(saveDir, name + '.json')
@@ -92,14 +94,20 @@ export async function createMatchServer({
       // A room's creator chooses its rules. Neither another seat nor a
       // returning client may override the live or saved match configuration.
       const settings = scenario===undefined?settingsFor(requestedSettings,solo?'solo':lobby?'lobby':'open',count):undefined
+      if(soloChoices!==undefined){
+        const mode=soloMode(settings.profile,soloChoices)
+        if(!mode)throw new RangeError('civilizations')
+        settings.civilizations=mode
+      }
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings, scenario), solo }
       if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
-      if(settings?.civilizations)data.choices=Array(count).fill(null)
+      if(lobby&&settings?.civilizations)data.choices=Array(count).fill(null)
       if (solo) {
         data.seats[1]='computer'
         // Record control in the replay's initial state. Damage must depend
         // only on simulation data, never on a socket or the submitting client.
-        if(data.game.settings?.difficulty)data.game.roles=['human','computer']
+        if(data.game.settings?.difficulty||soloChoices!==undefined)data.game.roles=['human','computer']
+        if(soloChoices!==undefined)applyChoices(data.game,soloChoices)
       }
     }
     data.fog = updateVision(data.game, data.fog)
@@ -183,7 +191,8 @@ export async function createMatchServer({
         let match
         try {
           if(msg.scenario!==undefined&&!solo)return reject('Ungültiges Szenario')
-          match = load(name, count, solo, msg.settings, lobby, msg.scenario)
+          if(msg.soloChoices!==undefined&&(!solo||msg.scenario!==undefined))return reject('Ungültige Partieoptionen')
+          match = load(name, count, solo, msg.settings, lobby, msg.scenario, msg.soloChoices)
         } catch (error) {
           if(error instanceof IncompatibleSave)return reject(error.message)
           return reject(error instanceof RangeError ? 'Ungültige Partieoptionen' : 'Raum nicht verfügbar')

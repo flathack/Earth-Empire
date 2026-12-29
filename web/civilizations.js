@@ -68,13 +68,22 @@ export const presets={
 export const points=mask=>kernel.civ_points(mask)
 export const budget=kernel.civ_budget()
 export const presetChoice=(profile,preset)=>({version:1,profile,preset,mask:kernel.civ_preset(profile==='AoC',preset)})
-export function validChoice(settings,choice){
-  const mode=['','preset','custom'].indexOf(settings?.civilizations)
-  if(mode<1||!choice||Array.isArray(choice)||typeof choice!=='object'||Object.keys(choice).length!==4||
-    choice.version!==1||choice.profile!==settings.profile||!Object.hasOwn(presets,choice.profile)||
+function wellFormed(profile,choice){
+  if(!choice||Array.isArray(choice)||typeof choice!=='object'||Object.keys(choice).length!==4||
+    choice.version!==1||choice.profile!==profile||!Object.hasOwn(presets,choice.profile)||
     !Number.isInteger(choice.preset)||choice.preset<0||choice.preset>presets[choice.profile].length||
     !Number.isInteger(choice.mask)||choice.mask<1||choice.mask>=2**bonuses.length)return false
-  return !!kernel.civ_valid(mode,choice.profile==='AoC',choice.preset,choice.mask)
+  return true
+}
+export function soloMode(profile,picks){
+  if(!Array.isArray(picks)||picks.length!==2)return null
+  const [a,b]=picks
+  if(!wellFormed(profile,a)||!wellFormed(profile,b))return null
+  return [null,'preset','custom'][kernel.civ_duel_mode(profile==='AoC',a.preset,a.mask,b.preset,b.mask)]
+}
+export function validChoice(settings,choice){
+  const mode=['','preset','custom'].indexOf(settings?.civilizations)
+  return mode>0&&wellFormed(settings.profile,choice)&&!!kernel.civ_valid(mode,choice.profile==='AoC',choice.preset,choice.mask)
 }
 const ids=new Map(bonuses.map(b=>[b.key,b.id]))
 export function modified(player,key,value){

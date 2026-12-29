@@ -1,4 +1,4 @@
-import {bonuses,budget,points,presetChoice,presets,validChoice} from './civilizations.js'
+import {bonuses,budget,points,presetChoice,presets,soloMode,validChoice} from './civilizations.js'
 
 const $=id=>document.getElementById(id)
 const english=document.documentElement.lang==='en'
@@ -16,7 +16,7 @@ export function civilizationEditor(emit){
   const dialog=$('civilization'),list=$('civ-list'),summary=$('civ-summary')
   const apply=$('civ-apply'),slots=$('civ-slots'),presetsMenu=$('civ-presets')
   const storage=$('civ-storage'),note=$('civ-note'),choices=$('civ-choices')
-  let settings,seat,choice
+  let settings,seat,choice,accept
   $('civ-points').max=budget
   const slotKey=()=>'earth:civ:1:'+settings.profile+':'+slots.value
   $('civ-close').onclick=()=>dialog.close()
@@ -44,7 +44,7 @@ export function civilizationEditor(emit){
   }
   apply.onclick=()=>{
     if(!validChoice(settings,choice))return
-    emit({type:'civilization',seat,choice})
+    accept(choice)
     dialog.close()
   }
   function refresh(){
@@ -64,7 +64,9 @@ export function civilizationEditor(emit){
       if(custom)row.title=picked?say('Zurückerhaltene Punkte','Refunded points'):say('Kosten in Punkten','Cost in points')
     }
   }
-  function open(i,current){
+  function open(i,current,rules,onApply){
+    settings=rules
+    accept=onApply
     seat=i
     const custom=settings.civilizations==='custom'
     choice=current??presetChoice(settings.profile,custom?0:1)
@@ -103,8 +105,7 @@ export function civilizationEditor(emit){
     refresh()
     dialog.showModal()
   }
-  function sync(lobby,player,rules){
-    settings=rules
+  function sync(lobby,player,settings){
     const managed=lobby.roles.map((role,i)=>role==='human'&&i===player||role==='computer'&&player===0)
     if(dialog.open&&(!managed[seat]||lobby.ready[player]))dialog.close()
     choices.replaceChildren()
@@ -115,12 +116,37 @@ export function civilizationEditor(emit){
       const value=lobby.choices[i]
       const text=value?(value.preset?title(settings.profile,value.preset):points(value.mask)+' / '+budget):
         say('Zivilisation wählen','Choose civilization')
-      const edit=button((i===player?say('Meine Wahl','My choice'):say('Computer ','Computer ')+(i+1))+' · '+text,()=>open(i,value))
+      const edit=button((i===player?say('Meine Wahl','My choice'):say('Computer ','Computer ')+(i+1))+' · '+text,()=>open(i,value,settings,
+        choice=>emit({type:'civilization',seat:i,choice})))
       edit.dataset.seat=i
       edit.disabled=lobby.ready[player]
       choices.append(edit)
     }
     return managed.some((allowed,i)=>allowed&&!lobby.chosen[i])
   }
-  return {sync,close:()=>dialog.close()}
+  const mode=$('solo-civ-mode'),profile=$('lobby').querySelector('[name=profile]')
+  const seats=$('solo-civ-choices'),start=$('solo')
+  let picks
+  function reset(){
+    picks=[null,null]
+    seats.replaceChildren()
+    start.disabled=!!mode.value
+    if(!mode.value)return
+    const rules={profile:profile.value,civilizations:mode.value}
+    for(const [i,name] of [say('Ich','Me'), 'Computer'].entries()){
+      const edit=button(name+' · '+say('Zivilisation wählen','Choose civilization'),()=>{
+        open(i,picks[i],rules,value=>{
+          picks[i]=value
+          edit.textContent=name+' · '+(value.preset?title(rules.profile,value.preset):points(value.mask)+' / '+budget)
+          start.disabled=soloMode(rules.profile,picks)!==rules.civilizations
+        })
+      })
+      edit.dataset.seat=i
+      seats.append(edit)
+    }
+  }
+  profile.addEventListener('change',reset)
+  mode.onchange=reset
+  reset()
+  return {sync,close:()=>dialog.close(),soloChoices:()=>mode.value?picks:undefined}
 }

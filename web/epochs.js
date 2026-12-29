@@ -95,7 +95,7 @@ export function settingsFor(input={},room,count){
     settings.civilizations=input.civilizations
   }
   // Direct simulations have no lobby context. The server supplies it for new rooms.
-  const context=room??(settings.civilizations||settings.lockTeams||settings.lockObservers?'lobby':'solo')
+  const context=room??(settings.lockTeams||settings.lockObservers?'lobby':'solo')
   if(!kernel.valid_start(['solo','open','lobby'].indexOf(context),Number(profile==='AoC'),
     Number(stock==='deathmatch'),startEpoch,endEpoch,settings.worldLimit??0,settings.speed??1,
     levels.indexOf(settings.difficulty)+1,modes.indexOf(settings.moraleMode??'scenario'),

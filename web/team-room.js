@@ -364,5 +364,5 @@ export function teamRoom(room,emit,resign,solo,journal){
     switchRoom.disabled=false
     if(waiting.open)error(reason)
   }
-  return {sync,receive,disconnected,error}
+  return {sync,receive,disconnected,error,soloChoices:editor.soloChoices}
 }

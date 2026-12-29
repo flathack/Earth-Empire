@@ -215,3 +215,39 @@ test('incompatible bonuses, changed starting drafts and forged refunds are rejec
   game.players[0].civilization=custom('EE',1)
   assert.throws(()=>checkSave({version:1,seats:['a','b'],game}),IncompatibleSave)
 })
+
+for(const profile of ['EE','AoC'])test(profile+' solo validates two civilizations before recording, hides the opponent and restores both',async t=>{
+  const server=await setup(t),client=await server.connect()
+  const settings={profile,speed:2,difficulty:'medium'}
+  const human=presetChoice(profile,3),computer=presetChoice(profile,2)
+  const soloChoices=profile==='EE'?[custom(profile,human.mask),custom(profile,1)]:[human,computer]
+  const join={type:'join',room:'river',solo:true,settings,soloChoices}
+  for(const invalid of [[human],[human,custom(profile,1)],[human,{...computer,mask:computer.mask+2**32}],
+    [human,presetChoice(profile==='EE'?'AoC':'EE',1)],[custom(profile,1),custom(profile,2047)]]){
+    await client.reject({...join,soloChoices:invalid})
+  }
+  await client.reject({...join,solo:false,settings:{profile}})
+  await client.reject({...join,scenario:{}})
+  const {token}=await client.join({solo:true,settings,soloChoices})
+  const {game}=await client.state()
+  assert.deepEqual(game.players[0].civilization,soloChoices[0])
+  assert.equal(game.players[1]?.civilization,undefined)
+  assert.equal(find(game,'villager').maxHp,85)
+  client.send({type:'command',seq:1,cmd:{type:'train',ids:[find(game,'town').id],kind:'villager'}})
+  const queued=await client.state(s=>find(s.game,'town').queue?.length&&s.game.tick>game.tick)
+  const job=find(queued.game,'town').queue[0]
+  assert.deepEqual(job.paid,{food:40})
+  assert.equal(job.total,50)
+  await client.close()
+  await server.stop()
+  const data=JSON.parse(await server.snapshot())
+  checkSave(data)
+  assert.deepEqual(data.game.players.map(p=>p.civilization),soloChoices)
+  assert.equal(checksum(replay(data.replay,data.game.tick)),checksum(data.game))
+  data.game.players[1].civilization=soloChoices[0]
+  assert.throws(()=>checkSave(data),IncompatibleSave)
+  await server.start()
+  const back=await server.connect()
+  await back.join({token,solo:true,soloChoices:soloChoices.slice().reverse()})
+  assert.deepEqual((await back.state()).game.players[0].civilization,soloChoices[0])
+})

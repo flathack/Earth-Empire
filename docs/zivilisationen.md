@@ -1,10 +1,18 @@
-# Zivilisationen im Teamspiel
+# Zivilisationen
+
+## Einzelspieler
+
+Im Spielmenü unter „Zivilisationen im Einzelspieler“ entweder „Vorgaben“ oder „Eigene Entwürfe“ wählen. „Ich“ und „Computer“ öffnen denselben Editor mit getrennten Auswahlen. Erst nach beiden Bestätigungen ist der Start möglich. Ein Wechsel des Regelwerks oder Modus setzt beide zurück. Gespeicherte Entwürfe bleiben verfügbar. „Ohne Boni“ ist die Voreinstellung.
+
+Der Browser übergibt die beiden Auswahlen beim ersten Beitritt als `soloChoices` in der Reihenfolge Mensch, Computer. Bis zur Bestätigung durch den Server liegen sie im Sitzungsspeicher des Tabs. Der Rust-Kern prüft beide Plätze mit `civ_duel_mode`. Der Server wendet die Boni vor der ersten Replay-Aufzeichnung an. Beim Wiederbeitritt gelten die ursprünglichen Werte. Szenarien und Mehrspielerräume akzeptieren dieses Feld nicht.
+
+## Teamspiel
 
 Beim Erstellen eines Raums „Vor dem Start Teams und Plätze festlegen“ markieren. Standard bleibt „Ohne Boni“. „Vorgaben“ bietet 21 feste Kombinationen für EE und 23 für AoC. Unter „Eigene Entwürfe“ kann jeder Spieler bis zu 100 Punkte ausgeben. Die drei Speicherplätze pro Profil bleiben im jeweiligen Browser. Ein ungültiger Speicherplatz lässt die aktuelle Auswahl unverändert.
 
 ![Eigener Entwurf mit 100 Punkten und Kosten für das Abwählen](bilder/zivilisationen.jpg)
 
-Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren nur, ob schon gewählt wurde. Der Gastgeber sieht und bearbeitet auch seine Computerplätze. Beobachter haben keine Wahl. Alle aktiven Plätze brauchen eine gültige Auswahl. Änderungen heben die Bereitschaft auf, ein Rollenwechsel löscht die Wahl des betroffenen Platzes. Einzelspieler und Räume mit direktem Einstieg verwenden weiter die bisherigen Regeln.
+Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren nur, ob schon gewählt wurde. Der Gastgeber sieht und bearbeitet auch seine Computerplätze. Beobachter haben keine Wahl. Alle aktiven Plätze brauchen eine gültige Auswahl. Änderungen heben die Bereitschaft auf, ein Rollenwechsel löscht die Wahl des betroffenen Platzes. Mehrspielerräume mit direktem Einstieg verwenden weiter die bisherigen Regeln.
 
 ## Punktwerte und Wirkung
 
@@ -36,6 +44,7 @@ cargo build --locked -p earth-server --bin earth-web
 EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/civilizations.test.js
 docker compose up --wait --build -d
 GPU=1 node tests/civilizations.mjs
+GPU=1 node tests/solo-civ.mjs
 ```
 
 Der Test prüft 2048 Masken, davon 1343 zulässige, 44 verschiedene Vorgaben, einen Neustart vor dem Spiel und die Replay-Prüfsumme nach 432 Takten. Chromium 161 unter Linux mit Vulkan, RTX 4090 und Ryzen 9 9900X3D, zwei Browserkontexte bei 1280 × 800. Nach dem Neuladen zeigten EE auf Deutsch und AoC auf Englisch je 7/230, 85 TP und 60,0 Bilder/s über 60 Bildintervalle. Der Dialog passte auch bei 390 × 844 in die Breite. Bilder liegen nach dem Lauf in `build/civilizations/`. Ohne GPU-Option läuft der Test mit SwiftShader.
