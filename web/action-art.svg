@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="64" viewBox="0 0 1024 64" stroke="#291d14" stroke-width="1.7" fill="url(#brass)" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="brass" x2=".45" y2="1">
+      <stop stop-color="#fffad1"/><stop offset=".25" stop-color="#f6ce80"/><stop offset=".52" stop-color="#b97738"/><stop offset=".7" stop-color="#ffdc90"/><stop offset="1" stop-color="#875025"/>
+    </linearGradient>
+    <linearGradient id="iron" x2=".75" y2=".9">
+      <stop stop-color="#546a79"/><stop offset=".3" stop-color="#f6ffff"/><stop offset=".6" stop-color="#8199ac"/><stop offset="1" stop-color="#344252"/>
+    </linearGradient>
+    <linearGradient id="cloth" x2="1" y2=".14">
+      <stop stop-color="#762d23"/><stop offset=".28" stop-color="#f19261"/><stop offset=".7" stop-color="#983021"/><stop offset="1" stop-color="#d95836"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".25" y2="1">
+      <stop stop-color="#966435"/><stop offset=".23" stop-color="#fff2bf"/><stop offset=".75" stop-color="#e4bd7d"/><stop offset="1" stop-color="#8f5429"/>
+    </linearGradient>
+  </defs>
+  <!-- Patrol compass -->
+  <g>
+    <circle cx="32" cy="8" r="6" fill="none" stroke="#dfb363" stroke-width="4"/>
+    <circle cx="32" cy="35" r="26"/><circle cx="32" cy="35" r="21" fill="#192d35"/>
+    <path d="M32 14V22M11 35H20M32 56V48M53 35H44" stroke="#dec592" stroke-width="3"/>
+    <path d="M16 52L26 29L48 18L38 41Z" fill="url(#iron)"/><path d="M26 29L48 18L38 41Z" fill="url(#cloth)"/>
+    <circle cx="32" cy="35" r="4"/>
+  </g>
+  <!-- Guard -->
+  <g transform="translate(64)">
+    <path d="M6 13L32 3L58 13Q57 48 32 61Q7 48 6 13Z"/>
+    <path d="M12 17L32 9L52 17Q51 44 32 54Q13 44 12 17Z" fill="url(#iron)"/>
+    <path d="M32 9L52 17Q51 44 32 54Z" fill="#28405b" opacity=".72"/>
+    <circle cx="32" cy="29" r="9"/><circle cx="32" cy="29" r="5" fill="url(#iron)"/>
+  </g>
+  <!-- Stop, gauntlet -->
+  <g transform="translate(128)">
+    <path d="M21 53L8 32Q6 24 13 27L20 34L14 12Q15 6 21 9L27 27L24 6Q26 1 31 5L35 25V6Q39 2 42 7L43 28L48 13Q53 10 54 16L50 40L44 53Z" fill="url(#iron)"/>
+    <path d="M19 48H47L50 60H16Z" fill="url(#cloth)"/>
+    <path d="M21 33Q31 25 48 32L43 46H26Z"/><path d="M26 35L41 34M30 40H38" stroke="#754824"/>
+  </g>
+  <!-- Populate -->
+  <g transform="translate(192) rotate(44 32 32)">
+    <path d="M28 22H36V59H28L17 58V50H22V46H17V40H28Z"/>
+    <circle cx="32" cy="18" r="15"/><circle cx="32" cy="18" r="8" fill="#182225"/>
+    <path d="M32 34V55" stroke="#ffedac" stroke-width="2.5"/>
+  </g>
+  <!-- Improve -->
+  <g transform="translate(256)">
+    <path d="M6 24L32 5L58 24V38L32 20L6 38Z"/>
+    <path d="M6 44L32 25L58 44V58L32 40L6 58Z" fill="url(#iron)"/>
+    <path d="M7 25L32 7L57 25M7 45L32 27L57 45" stroke="#fff4c9" fill="none"/>
+  </g>
+  <!-- Rally -->
+  <g transform="translate(320)">
+    <path d="M13 10Q25 2 36 11T60 11L54 24L60 37Q48 45 34 36T13 36Z" fill="url(#cloth)"/>
+    <path d="M13 36Q21 30 34 36T59 37" stroke="#efc775" fill="none" stroke-width="3"/>
+    <path d="M9 10H15V60H9Z"/><circle cx="12" cy="7" r="5"/>
+  </g>
+  <!-- Cancel -->
+  <g transform="translate(384)">
+    <circle cx="32" cy="32" r="26" fill="url(#cloth)" stroke="#d69457" stroke-width="3"/>
+    <path d="M20 14L32 26L44 14L50 20L38 32L50 44L44 50L32 38L20 50L14 44L26 32L14 20Z" fill="url(#paper)"/>
+  </g>
+  <!-- Demolish -->
+  <g transform="translate(448) rotate(39 32 32)">
+    <path d="M27 13H37V63H27Z"/><path d="M7 8H54V27H7Z" fill="url(#iron)"/>
+    <path d="M5 7H12V28H5ZM51 7H58V28H51Z" fill="url(#iron)"/>
+    <path d="M27 44L37 40M27 50L37 46M27 56L37 52" stroke="#804425" stroke-width="3"/>
+  </g>
+  <!-- Research -->
+  <g transform="translate(512) rotate(12 32 32)">
+    <path d="M11 10Q15 3 21 7H48Q57 7 55 18H48V53H12Z" fill="url(#paper)"/>
+    <path d="M48 18Q44 9 50 7M19 17H38M19 23H41M19 29H37M19 35H29" fill="none" stroke="#77482d" stroke-width="2.5"/>
+    <path d="M8 45H45Q40 52 47 56H12Q5 55 8 45Z"/>
+    <path d="M33 40L31 60L39 55L45 59L44 40Z" fill="url(#cloth)"/>
+    <circle cx="39" cy="40" r="8" fill="url(#cloth)" stroke="#ffc56c"/>
+  </g>
+  <!-- Advance -->
+  <g transform="translate(576)">
+    <path d="M12 10H17V55H12ZM47 10H52V55H47Z"/>
+    <path d="M18 10H46Q46 25 35 32Q46 39 46 55H18Q18 39 29 32Q18 25 18 10Z" fill="url(#iron)"/>
+    <path d="M22 18H42L32 32ZM21 53L32 42L43 53Z"/>
+    <path d="M7 4H57V12H7ZM7 52H57V60H7Z"/>
+  </g>
+  <!-- Storm -->
+  <g transform="translate(640)">
+    <path d="M12 37C-2 34 3 14 15 16C21 -2 44 2 47 17C64 14 66 40 49 37Z" fill="url(#iron)"/>
+    <path d="M30 22H46L33 38H43L16 62L25 43H16Z"/>
+  </g>
+  <!-- Earthquake -->
+  <g transform="translate(704)">
+    <path d="M4 54L11 21L29 10L22 32L31 34L17 58ZM32 57L42 30L33 28L44 5L57 29L61 51Z"/>
+    <path d="M11 21L21 23L4 54ZM44 5L47 33L61 51L57 29Z" fill="#844827"/>
+    <path d="M9 10L16 3L19 11ZM27 60L30 53L34 60Z" fill="url(#iron)"/>
+  </g>
+  <!-- Fishing -->
+  <g transform="translate(768)">
+    <path d="M5 31Q25 6 46 27L60 17L56 32L60 46L46 36Q20 57 5 31Z" fill="url(#iron)"/>
+    <path d="M21 19L29 9L40 22ZM19 45L33 54L30 44Z"/>
+    <circle cx="15" cy="29" r="3" fill="#0b171b"/>
+    <path d="M19 22Q29 32 19 41M27 27L40 32L27 36Z"/>
+  </g>
+  <!-- Transport -->
+  <g transform="translate(832)">
+    <path d="M6 38H61L49 54H15Z"/><path d="M12 43H53M18 49H47" stroke="#743e21" stroke-width="3"/>
+    <path d="M30 5H34V38H30Z"/><path d="M12 10H51Q43 21 51 34H12Q19 22 12 10Z" fill="url(#paper)"/>
+    <path d="M27 10H35V34H27Z" fill="url(#cloth)"/><path d="M9 57Q21 60 33 57T55 57" fill="none" stroke="#8ac4c3" stroke-width="3"/>
+  </g>
+  <!-- Priest -->
+  <g transform="translate(896)">
+    <path d="M10 24H54Q54 41 36 44V51L50 57V60H14V57L28 51V44Q10 41 10 24Z"/>
+    <ellipse cx="32" cy="24" rx="22" ry="5" fill="#802821" stroke="#f8d788"/>
+    <path d="M32 2L35 11L43 14L35 16L32 24L29 16L21 14L29 11Z" fill="#fff1b1"/>
+  </g>
+  <!-- Prophet -->
+  <g transform="translate(960)">
+    <path d="M8 60L32 3L56 60L32 49Z" fill="url(#iron)"/>
+    <path d="M32 3V49L56 60Z" fill="#2b435a"/>
+    <path d="M3 32Q32 5 61 32Q32 59 3 32Z"/>
+    <circle cx="32" cy="32" r="11" fill="#2b5264"/><circle cx="32" cy="32" r="6" fill="#101a22"/><circle cx="29" cy="29" r="3" fill="white" stroke="none"/>
+  </g>
+</svg>

@@ -10,7 +10,7 @@ Der [Szenarioeditor](docs/szenarien.md) verbindet eigene Karten, Ziele und zeitg
 
 [Acht Lernmissionen und vier historische Kampagnen](docs/kampagnen.md) bieten 37 eigene Einzelspielerkapitel mit gespeicherten Teilzielen.
 
-Die [Spielansicht](docs/steuerung.md) bündelt Vorräte und Befehle unten. Unter der Minikarte lassen sich untätige Bürger auswählen, Gebäude und Bäume durchsichtig schalten und [Treffpunkte für Verbündete markieren](docs/teamspiel.md#signal-auf-der-minikarte). Umschalt + Klick auf eine Gruppenziffer speichert die Auswahl.
+Die [Spielansicht](docs/steuerung.md) bündelt Vorräte und Befehle unten. Die [Bauleiste](docs/bilder/steuerung/bauen.jpg) zeigt Kosten bei Mauszeiger oder Tastaturfokus. Unter der Minikarte lassen sich untätige Bürger auswählen, Gebäude und Bäume durchsichtig schalten und [Treffpunkte für Verbündete markieren](docs/teamspiel.md#signal-auf-der-minikarte). Umschalt + Klick auf eine Gruppenziffer speichert die Auswahl.
 
 ## Lokal spielen
 

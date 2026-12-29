@@ -1,0 +1,31 @@
+// Tile order follows the original drawings in each strip. Keep the command
+// identity independent of translated names, prices and shortcut bindings.
+const strips={
+  'action-art':['patrol','guard','stop','populate','improve','rally','cancel','demolish',
+    'research','advance','storm','quake','fish','transport','priest','prophet'],
+  'build-art':['house','settlement','granary','farm','barracks','archery','dock',
+    'university','hospital','temple','town'],
+  'hud-relief':['capital','villager','soldier','boat']
+}
+const tiles=new Map()
+for(const [file,keys] of Object.entries(strips)){
+  keys.forEach((key,i)=>tiles.set(key,`url('/${file}.svg') ${100*i/(keys.length-1)}% center / ${keys.length*100}% 100% no-repeat`))
+}
+export function actionArt(button,kind){
+  button.dataset.command=kind
+  button.style.setProperty('--art',tiles.get(kind))
+}
+
+// The help panel lives outside the scrolling commands. Re-evaluate the
+// hovered button even when it is disabled or replaced under a still pointer.
+export function actionHelp(actions,help){
+  const refresh=event=>{
+    const focus=actions.querySelector('button:focus-visible')
+    const button=event.type==='focusin'?focus:actions.querySelector('button:hover')??focus
+    help.hidden=!button
+    if(button)help.textContent=[button.textContent,button.title].filter(Boolean).join(' · ')
+  }
+  for(const event of ['pointerover','pointerleave','focusin','focusout','scroll'])
+    actions.addEventListener(event,refresh)
+  new MutationObserver(refresh).observe(actions,{childList:true})
+}

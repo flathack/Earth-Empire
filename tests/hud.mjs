@@ -16,6 +16,20 @@ async function run(lang){
   const el=id=>page.locator('#'+id)
   const group=el('groups').locator('button').first()
   const capture=name=>page.screenshot({path:dir+'/'+lang+'-'+name+'.jpg',quality:90})
+  const commands=async required=>{
+    const tiles=await el('actions').locator('button').evaluateAll(buttons=>buttons.map(button=>{
+      const style=getComputedStyle(button,'::before')
+      return {id:button.dataset.command,image:style.backgroundImage,position:style.backgroundPosition,
+        size:parseFloat(style.width),text:button.textContent}
+    }))
+    for(const tile of tiles){
+      assert.ok(tile.id&&tile.text&&tile.size>=22)
+      assert.match(tile.image,/\/(action-art|build-art|hud-relief)\.svg/)
+    }
+    const selected=required.map(id=>tiles.find(tile=>tile.id===id))
+    assert.ok(selected.every(Boolean),JSON.stringify(tiles))
+    assert.equal(new Set(selected.map(tile=>tile.image+tile.position)).size,required.length)
+  }
   const layout=()=>page.evaluate(()=>{
     const rect=id=>document.getElementById(id).getBoundingClientRect()
     const stock=rect('stock'),map=rect('map'),selection=rect('selection')
@@ -38,10 +52,24 @@ async function run(lang){
     const town=await el('name').textContent()
     assert.equal(await el('groups').locator('button').count(),10)
     const initial=await layout()
+    await commands(['villager','advance','research','rally'])
     await capture('town')
     await el('idle').click()
     assert.equal(await el('name').textContent(),lang==='en'?'Citizen':'Bürger')
     assert.deepEqual(await layout(),initial)
+    await commands(['patrol','guard','stop','settlement','house','populate','barracks','farm','temple','dock'])
+    const house=el('actions').locator('[data-command=house]')
+    await page.mouse.move(160,170)
+    await el('actions').locator('[data-command=settlement]').focus()
+    await page.keyboard.press('Tab')
+    assert.ok(await house.evaluate(el=>el===document.activeElement))
+    assert.equal(await el('action-help').textContent(),await house.textContent())
+    await house.hover()
+    assert.equal(await el('action-help').textContent(),await house.textContent())
+    await capture('build')
+    await house.click()
+    await el('notice').getByText(/Bauplatz anklicken|Click site/).waitFor()
+    await page.keyboard.press('Escape')
     await el('idle').click({modifiers:['Shift']})
     await group.click({modifiers:['Shift']})
     assert.equal(await group.getAttribute('data-count'),'2')
@@ -58,6 +86,8 @@ async function run(lang){
       const bounds=await layout()
       console.log(lang,width,bounds)
       await capture(width)
+      assert.ok(await el('actions').evaluate(el=>el.scrollHeight<=el.clientHeight+1),
+        'citizen commands clipped at '+width)
       assert.deepEqual(bounds.fits,[])
       assert.ok(bounds.anchored&&bounds.square)
     }
@@ -68,4 +98,21 @@ async function run(lang){
     assert.deepEqual(errors,[])
   }finally{await page.close()}
 }
-try{for(const lang of ['de','en'])await run(lang)}finally{await browser.close()}
+async function touch(){
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true})
+  try{
+    await page.goto(origin+'/?room=hud-touch-'+Date.now()+'&lang=de&startEpoch=4')
+    await page.locator('#idle').getByText(/4$/).waitFor()
+    await page.tap('#idle')
+    const house=page.getByRole('button',{name:/^Wohnhaus ·/})
+    await house.scrollIntoViewIfNeeded()
+    assert.ok(await house.locator('span').evaluate(s=>s.clientWidth>40))
+    await page.screenshot({path:dir+'/touch.jpg'})
+    await house.tap()
+    await page.locator('#notice').getByText(/Bauplatz anklicken/).waitFor()
+  }finally{await page.close()}
+}
+try{
+  for(const lang of ['de','en'])await run(lang)
+  await touch()
+}finally{await browser.close()}

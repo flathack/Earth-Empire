@@ -1,3 +1,4 @@
+import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
 import {teamSignals} from './signals.js'
 import {matchHud,idleCitizen} from './hud.js'
@@ -152,6 +153,7 @@ const teams=teamRoom(room,packet=>{
   ws.send(JSON.stringify(packet))
   return true
 },()=>send('resign'),solo)
+actionHelp($('actions'),$('action-help'))
 if(scene)sightButton($('sight-mode'),lang,scene.sightMode)
 const signals=teamSignals({lang,scene,sound,notice,
   prepare(){
@@ -374,9 +376,15 @@ function refresh(){
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
-  function action(label,fn){
+  function action(kind,label,fn){
     const button=document.createElement('button')
-    button.textContent=label.split(' ').map(t).join(' ');button.onclick=fn;actions.append(button);return button
+    actionArt(button,kind)
+    const text=document.createElement('span')
+    text.textContent=label.split(' ').map(t).join(' ')
+    button.append(text)
+    button.onclick=fn
+    actions.append(button)
+    return button
   }
   if(replay.active()||game.winner!=null||e?.owner!==player)return
   if(mobile){
@@ -392,10 +400,10 @@ function refresh(){
     select.onchange=()=>{send('formation',{kind:select.value});select.blur()}
     actions.append(select)
     if(game.movement>=7){
-      action(t('Patrouille')+' · '+shortcut('patrol',t),()=>{
+      action('patrol',t('Patrouille')+' · '+shortcut('patrol',t),()=>{
         building='patrol';scene.preview(null);notice('Ziel anklicken · Esc zum Abbrechen',0)
       }).id='patrol'
-      action(t('Bewachen')+' · '+shortcut('guard',t),()=>{
+      action('guard',t('Bewachen')+' · '+shortcut('guard',t),()=>{
         building=false;scene.preview(null);notice('');send('guard')
       }).id='guard'
     }
@@ -419,7 +427,7 @@ function refresh(){
     }
     if(select.length){
       actions.append(select)
-      const buy=action((lang==='de'?'Typ verbessern':'Improve type')+' · '+kernel.attribute_ticks()/10+' s',
+      const buy=action('improve',(lang==='de'?'Typ verbessern':'Improve type')+' · '+kernel.attribute_ticks()/10+' s',
         ()=>send('attribute',{kind:select.value}))
       buy.id='improve'
       buy.className='upgrade'
@@ -428,21 +436,21 @@ function refresh(){
   }
   const fleet=units.some(u=>u.type==='boat')
   if(mobile||fleet){
-    action(t('Anhalten')+' · '+shortcut('stop',t),stopSelection).id='stop'
+    action('stop',t('Anhalten')+' · '+shortcut('stop',t),stopSelection).id='stop'
   }
   if(fleet){
-    if(units.some(u=>u.type==='boat'&&!u.transport))action(t('Fischgrund zeigen'),showFish)
+    if(units.some(u=>u.type==='boat'&&!u.transport))action('fish',t('Fischgrund zeigen'),showFish)
     return
   }
   if(e.buildLeft){
-    action(t('Bau abbrechen'),()=>send('abandon'))
+    action('cancel',t('Bau abbrechen'),()=>send('abandon'))
     return
   }
   if(e.type==='villager'){
-    const build=kind=>action(names[kind]+' · '+priceLabel(kind),()=>beginBuild(kind))
+    const build=kind=>action(kind,names[kind]+' · '+priceLabel(kind),()=>beginBuild(kind))
     build('settlement')
     build('house')
-    if(units.every(u=>u.type==='villager'))action(t('Besiedeln'),()=>{
+    if(units.every(u=>u.type==='villager'))action('populate',t('Besiedeln'),()=>{
       building='populate';scene.preview(null)
       notice('Dauerhaft besetzen · Gebäude anklicken · Esc zum Abbrechen',0)
     })
@@ -455,7 +463,7 @@ function refresh(){
   }
   if(e.type==='temple'){
     for(const [kind,spec] of Object.entries(specialists)){
-      const train=action(names[kind]+' · '+spec.price.food+' '+names.food+' + '+spec.price.gold+' '+names.gold,
+      const train=action(kind,names[kind]+' · '+spec.price.food+' '+names.food+' + '+spec.price.gold+' '+names.gold,
         ()=>send('train',{kind}))
       train.title='♥ '+faithHealth(p,kind)+' · '+spec.ticks/10+' s'
       train.disabled=free<1
@@ -464,7 +472,7 @@ function refresh(){
   if(units.length===1&&e.type==='prophet'){
     for(const kind of disasters){
       const f=patterns[kind]
-      const spell=action(names[kind]+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
+      const spell=action(kind,names[kind]+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
         building=kind;scene.preview(null);notice('Ziel anklicken · Esc zum Abbrechen',0)
       })
       spell.title=f.radius+' m · '+f.pulses+' × '+f.damage+(lang==='de'?' Schaden':' damage')
@@ -473,32 +481,32 @@ function refresh(){
   }
   if(e.type==='dock'){
     const civil=civilianTraining(p,'boat')
-    const train=action(names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}))
+    const train=action('boat',names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}))
     train.disabled=free<1
     if(game.transport){
-      const ferry=action(names.transport+' · '+kernel.transport_wood()+' '+names.wood,()=>send('train',{kind:'transport'}))
+      const ferry=action('transport',names.transport+' · '+kernel.transport_wood()+' '+names.wood,()=>send('train',{kind:'transport'}))
       ferry.disabled=free<1
       ferry.title='♥ '+kernel.transport_hp()+' · '+kernel.transport_capacity()+' '+t('Passagiere')+' · '+kernel.transport_ticks()/10+' s'
     }
     const level=p.boatLevel??0
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
     if(cost){
-      const upgrade=action(names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}))
+      const upgrade=action('improve',names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}))
       upgrade.disabled=refitting
       upgrade.title='♥ '+modified(p,'health',kernel.boat_hp(level+1))+' · '+kernel.boat_upgrade_ticks()/10+' s'
     }
     train.title='♥ '+modified(p,'health',kernel.boat_hp(level))+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+civil.ticks/10+' s'
-    action(t('Fischgrund zeigen'),showFish)
+    action('fish',t('Fischgrund zeigen'),showFish)
   }
   if(e.type==='barracks'||e.type==='archery'){
-    if(!p.upgrades)action('Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
+    if(!p.upgrades)action('soldier','Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
     else{
       const {train,upgrade}=productionOptions(game.settings,p,e.type)
       const offer=(u,modernize)=>{
         const {price,ticks}=modernize?u.upgrade:u
         const cost=Object.entries(price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' + ')
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
-        const button=action(label,()=>send(modernize?'upgrade':'train',{kind:u.id}))
+        const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}))
         const ranks=levels(game.settings.profile,p,u)
         button.title='♥ '+value(u,ranks,1,u.hp)+' · '+stats(u,ranks)+' · '+ticks/10+' s'
         if(!modernize)button.disabled=free<(u.population??1)
@@ -510,19 +518,19 @@ function refresh(){
   }
   if(isTown(e.type)){
     const civil=civilianTraining(p,'villager')
-    const train=action(names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}))
+    const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}))
     train.disabled=free<1
     train.title=civil.ticks/10+' s'
     if(next){
-      const button=action(names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
+      const button=action('advance',names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
       button.title=Object.entries(next.price).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
       button.disabled=built<next.required||civilQueue.includes('advance')
     }
-    if(!p.tech&&!p.researched)action('Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
+    if(!p.tech&&!p.researched)action('research','Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
   }
   for(const tech of technologies){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
-    const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
+    const button=action('research',tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
     const effect=tech.site==='temple'?faithLabel(tech,lang):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
@@ -532,15 +540,15 @@ function refresh(){
     button.disabled=civilQueue.includes(tech.id)
   }
   if(['town','capital','barracks','archery'].includes(e.type)){
-    action(t('Sammelpunkt'),()=>{rallySite=e.id;notice('Ziel anklicken · Esc zum Abbrechen',0)})
-    if(e.rally)action(t('Sammelpunkt löschen'),()=>send('rally',{kind:'clear'}))
+    action('rally',t('Sammelpunkt'),()=>{rallySite=e.id;notice('Ziel anklicken · Esc zum Abbrechen',0)})
+    if(e.rally)action('cancel',t('Sammelpunkt löschen'),()=>send('rally',{kind:'clear'}))
   }
   if(game.faith&&ids.length===1&&['university','temple','hospital'].includes(e.type)&&!e.queue.length){
-    const demolish=action(lang==='de'?'Abreißen':'Demolish',()=>{
+    const demolish=action('demolish',lang==='de'?'Abreißen':'Demolish',()=>{
       demolish.hidden=true
-      const confirm=action(lang==='de'?'Ohne Erstattung abreißen':'Demolish without refund',
+      const confirm=action('demolish',lang==='de'?'Ohne Erstattung abreißen':'Demolish without refund',
         ()=>send('demolish',{ids:[e.id],kind:e.type}))
-      const cancel=action(lang==='de'?'Behalten':'Keep',()=>{
+      const cancel=action('guard',lang==='de'?'Behalten':'Keep',()=>{
         confirm.remove()
         cancel.remove()
         demolish.hidden=false
@@ -549,7 +557,7 @@ function refresh(){
       cancel.focus()
     })
   }
-  if(job)action(t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
+  if(job)action('cancel',t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
 }
 const mission=playMission(params,room,scene)
 function connect(){

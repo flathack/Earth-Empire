@@ -41,7 +41,7 @@ Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Engli
 
 ## Gestaltungsziel für die Spieloberfläche
 
-[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Aktionssymbole und individuelle Porträts sind noch offen. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
+[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Einzelne Forschungs- und Einheitensymbole sowie individuelle Porträts sind noch offen. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
 
 | Bereich | Ziel für die laufende Partie |
 | --- | --- |
@@ -59,7 +59,9 @@ Bei der Abnahme dieselbe Spielsituation vor und nach dem Umbau aufnehmen. Bürge
 
 ### Prüfung der ersten Ausbaustufe
 
-Die Symbole in [stock-art.svg](../web/stock-art.svg) und [hud-relief.svg](../web/hud-relief.svg) sind eigene Vektorzeichnungen. Die Reliefs stehen für Kategorien. Die Aktionsliste verwendet weiterhin Text und lässt sich bei wenig Platz vertikal scrollen.
+Die Symbole in [stock-art.svg](../web/stock-art.svg) und [hud-relief.svg](../web/hud-relief.svg) sind eigene Vektorzeichnungen. Die Reliefs stehen für Kategorien. [Befehle](../web/action-art.svg) und [Gebäude](../web/build-art.svg) verwenden eigene Symbolleisten. Mit Maus und Tastatur zeigt die [kompakte Bürgerleiste](bilder/steuerung/bauen.jpg) Name, Kosten oder belegte Taste links über der Auswahl an, sobald der Mauszeiger oder Tastaturfokus auf einem Symbol steht. Mit Tab und Umschalt + Tab wechselst du zwischen den Befehlen. Enter aktiviert den gewählten Befehl, Esc bricht die Bauplatzwahl ab.
+
+Auf [Touchgeräten](bilder/steuerung/bauen-touch.jpg) bleiben die Beschriftungen direkt am Symbol. Wische in der Befehlsliste nach oben, um weitere Gebäude zu sehen. Bei Ausbildung und Forschung unterscheiden die sichtbaren Namen auch Befehle mit demselben Symbol. Am [Hafen](bilder/steuerung/hafen.jpg) sind Fischerboot und Transportboot getrennt gekennzeichnet.
 
 Nach dem Docker-Start prüft `GPU=1 node tests/hud.mjs` die Anordnung, die Auswahl freier Bürger, Gruppen und die stabile Position der Anzeigen in Deutsch und Englisch bei 390 × 844, 640 × 480, 800 × 600, 1280 × 720, 1920 × 1080 und 2560 × 1440. `node tests/controls.mjs` prüft zusätzlich die vier Skalierungen aus #79, Kamerasprünge, Sammelpunkte und Ausbildungsfortschritt. Mit Chromium 151, Vulkan, Ryzen 7 7800X3D und RTX 5070 Ti ergaben die acht kurzen Messungen in der Siedlung jeweils rund 60 Bilder/s über 30 Bildintervalle. Für große Gefechte ist eine eigene Messung erforderlich.
 
