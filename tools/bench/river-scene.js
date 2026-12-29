@@ -177,7 +177,7 @@ export async function build(renderer,game){
     stats.metres[name]=size.toArray().map(x=>+x.toFixed(2))
   }
   stats.layers=Array.from(loaded).sort((a,b)=>a-b)
-  return {stats,draw(x,z,distance,t){
+  return {stats,draw(x,z,distance,t,ids=false){
     wildlifeFrame(t)
     for(const {node,id} of herd)deerPose(node,t,false,id)
     terrain(t)
@@ -186,6 +186,6 @@ export async function build(renderer,game){
     for(const animate of update)animate()
     const yaw=-.38,pitch=.25+Math.min(distance/65,.84)
     const radius=distance*Math.cos(pitch)
-    renderer.render([x+radius*Math.sin(yaw),distance*Math.sin(pitch),z+radius*Math.cos(yaw)],[x,0,z],t)
+    renderer.render([x+radius*Math.sin(yaw),distance*Math.sin(pitch),z+radius*Math.cos(yaw)],[x,0,z],t,ids)
   }}
 }

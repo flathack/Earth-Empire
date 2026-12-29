@@ -275,6 +275,7 @@ impl Renderer {
     }
 }
 
+mod cull;
 mod river;
 
 async fn backend(
@@ -299,9 +300,7 @@ async fn backend(
     let instance = Instance::new(descriptor);
     let width = canvas.width();
     let height = canvas.height();
-    let surface = instance
-        .create_surface(SurfaceTarget::Canvas(canvas))
-        .map_err(|e| e.to_string())?;
+    let surface = canvas_surface(&instance, canvas)?;
     let adapter = instance
         .request_adapter(&RequestAdapterOptions {
             compatible_surface: Some(&surface),
@@ -337,4 +336,19 @@ async fn backend(
         config,
         format!("{:?} {}", info.backend, info.name),
     ))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn canvas_surface(
+    instance: &Instance,
+    canvas: HtmlCanvasElement,
+) -> Result<Surface<'static>, JsValue> {
+    instance
+        .create_surface(SurfaceTarget::Canvas(canvas))
+        .map_err(|e| e.to_string().into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn canvas_surface(_: &Instance, _: HtmlCanvasElement) -> Result<Surface<'static>, JsValue> {
+    Err(JsValue::NULL)
 }

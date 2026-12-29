@@ -1,15 +1,90 @@
 //! Separate pipeline for the river comparison. Keep the 200-unit workload
 //! unchanged. Terrain, vegetation and models share indexed instance batches.
 use super::*;
+use cull::{Bounds, Frustum};
+use glam::Vec4;
+
+// Each pass has its own compact instance list. Never cull shadow casters
+// against the camera: a tree outside the image may still shadow the bank.
+struct Draw {
+    buffer: Buffer,
+    rows: Vec<f32>,
+    clip: Option<Mat4>,
+}
+
+impl Draw {
+    fn new(device: &Device, rows: &[f32]) -> Self {
+        Self {
+            buffer: buffer(device, rows, BufferUsages::VERTEX | BufferUsages::COPY_DST),
+            rows: Vec::with_capacity(rows.len()),
+            clip: None,
+        }
+    }
+}
 
 struct Mesh {
     geometry: Buffer,
     indices: Buffer,
-    poses: Buffer,
+    source: Vec<f32>,
+    bounds: Bounds,
+    spheres: Vec<Vec4>,
+    draws: [Draw; 3],
+    first: u32,
     count: u32,
-    instances: u32,
+
     cast: bool,
     water: bool,
+}
+
+impl Mesh {
+    // Reuse a static view until either its clip matrix or the poses change.
+    // Diagnostic frames replace the tint, so the following draw also uploads.
+    fn prepare(
+        &mut self,
+        queue: &Queue,
+        pass: usize,
+        clip: Mat4,
+        frustum: &Frustum,
+        ids: bool,
+        encode: f32,
+    ) {
+        let draw = &mut self.draws[pass.min(2)];
+        if draw.clip != Some(clip) || ids {
+            draw.clip = if ids { None } else { Some(clip) };
+            draw.rows.clear();
+            for (id, (&sphere, row)) in self
+                .spheres
+                .iter()
+                .zip(self.source.as_chunks::<20>().0)
+                .enumerate()
+            {
+                if !frustum.intersects(sphere) || (pass == 1 && sphere.y + sphere.w < -0.32) {
+                    continue;
+                }
+                let mut row = *row;
+                if ids {
+                    let code = self.first + id as u32;
+                    let channel = |byte: u32| {
+                        let c = byte as f32 / 255.;
+                        if encode != 0. {
+                            c
+                        } else if c <= 0.04045 {
+                            c / 12.92
+                        } else {
+                            ((c + 0.055) / 1.055).powf(2.4)
+                        }
+                    };
+                    row[16] = channel(code & 255);
+                    row[17] = channel(code >> 8);
+                    row[18] = 0.;
+                }
+                draw.rows.extend(row);
+            }
+            if !draw.rows.is_empty() {
+                queue.write_buffer(&draw.buffer, 0, bytemuck::cast_slice(&draw.rows));
+            }
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -116,7 +191,9 @@ impl River {
             &[0.; 44],
             BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         );
-        let shadows = depth(&device, 2048, 2048, true);
+        // Keep the full reflection and colour targets. GL is shadow-bound on RADV.
+        let side = if gpu { 2048 } else { 1536 };
+        let shadows = depth(&device, side, side, true);
         let target = texture(
             &device,
             width / 2,
@@ -275,6 +352,17 @@ impl River {
             return Err("Invalid river geometry".into());
         }
         let id = self.meshes.len();
+        let bounds = Bounds::from_vertices(geometry);
+        let spheres = poses
+            .as_chunks::<20>()
+            .0
+            .iter()
+            .map(|row| bounds.sphere(row))
+            .collect();
+        let first = self
+            .meshes
+            .last()
+            .map_or(1, |m| m.first + m.spheres.len() as u32);
         self.meshes.push(Mesh {
             geometry: buffer(&self.device, geometry, BufferUsages::VERTEX),
             indices: self.device.create_buffer_init(&util::BufferInitDescriptor {
@@ -282,30 +370,40 @@ impl River {
                 contents: bytemuck::cast_slice(indices),
                 usage: BufferUsages::INDEX,
             }),
-            poses: buffer(
-                &self.device,
-                poses,
-                BufferUsages::VERTEX | BufferUsages::COPY_DST,
-            ),
+            source: poses.to_vec(),
+            bounds,
+            spheres,
+            first,
+            draws: std::array::from_fn(|_| Draw::new(&self.device, poses)),
             count: indices.len() as u32,
-            instances: (poses.len() / 20) as u32,
             cast,
             water,
         });
         Ok(id)
     }
 
-    pub fn animate(&self, id: usize, poses: &[f32]) -> Result<(), JsValue> {
-        let mesh = self.meshes.get(id).ok_or("Unknown river batch")?;
-        if poses.len() != mesh.instances as usize * 20 {
+    pub fn animate(&mut self, id: usize, poses: &[f32]) -> Result<(), JsValue> {
+        let mesh = self.meshes.get_mut(id).ok_or("Unknown river batch")?;
+        if poses.len() != mesh.source.len() {
             return Err("Changed river batch size".into());
         }
-        self.queue
-            .write_buffer(&mesh.poses, 0, bytemuck::cast_slice(poses));
+        mesh.source.copy_from_slice(poses);
+        for (sphere, row) in mesh.spheres.iter_mut().zip(poses.as_chunks::<20>().0) {
+            *sphere = mesh.bounds.sphere(row);
+        }
+        for draw in &mut mesh.draws {
+            draw.clip = None;
+        }
         Ok(())
     }
 
-    pub fn render(&self, eye: &[f32], focus: &[f32], seconds: f32) -> Result<(), JsValue> {
+    pub fn render(
+        &mut self,
+        eye: &[f32],
+        focus: &[f32],
+        seconds: f32,
+        ids: bool,
+    ) -> Result<(), JsValue> {
         if eye.len() != 3
             || focus.len() != 3
             || !eye.iter().chain(focus).all(|v| v.is_finite())
@@ -323,7 +421,11 @@ impl River {
         let sun = Vec3::new(-34. + 12. * (seconds * 0.07).sin(), 46., 22.);
         let light = Mat4::orthographic_rh(-36., 36., -36., 36., 1., 150.)
             * Mat4::look_at_rh(focus + sun, focus, Vec3::Y);
+        let reflected = Mat4::from_translation(Vec3::new(0., -0.64, 0.))
+            * Mat4::from_scale(Vec3::new(1., -1., 1.));
+        let clips = [light, view * reflected, view];
         let mut data = [0.; 44];
+        data[42] = f32::from(ids);
         data[..16].copy_from_slice(&view.to_cols_array());
         data[16..32].copy_from_slice(&light.to_cols_array());
         data[32..36].copy_from_slice(&eye.extend(seconds).to_array());
@@ -339,6 +441,8 @@ impl River {
         let output = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (i, stage) in self.passes.iter().enumerate() {
+            let clip = clips[i.min(2)];
+            let frustum = Frustum::new(clip);
             let color = [Some(RenderPassColorAttachment {
                 view: if i == 1 { &self.target } else { &output },
                 resolve_target: None,
@@ -346,6 +450,8 @@ impl River {
                 ops: Operations {
                     load: if i == 3 {
                         LoadOp::Load
+                    } else if ids {
+                        LoadOp::Clear(Color::BLACK)
                     } else {
                         LoadOp::Clear(Color {
                             r: 0.73,
@@ -375,14 +481,19 @@ impl River {
             });
             pass.set_pipeline(&stage.pipeline);
             pass.set_bind_group(0, &stage.group, &[]);
-            for m in &self.meshes {
+            for m in &mut self.meshes {
                 if (i == 0 && !m.cast) || m.water != (i == 3) {
                     continue;
                 }
+                m.prepare(&self.queue, i, clip, &frustum, ids, self.encode);
+                let draw = &m.draws[i.min(2)];
+                if draw.rows.is_empty() {
+                    continue;
+                }
                 pass.set_vertex_buffer(0, m.geometry.slice(..));
-                pass.set_vertex_buffer(1, m.poses.slice(..));
+                pass.set_vertex_buffer(1, draw.buffer.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), IndexFormat::Uint32);
-                pass.draw_indexed(0..m.count, 0, 0..m.instances);
+                pass.draw_indexed(0..m.count, 0, 0..(draw.rows.len() / 20) as u32);
             }
         }
         self.queue.submit([encoder.finish()]);
