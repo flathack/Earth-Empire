@@ -50,6 +50,7 @@ Der [Versuch zu Helden, Priestern und Propheten](faehigkeiten.md) vergleicht ein
 | [construction](../crates/earth-sim/src/construction.rs) | Beitrag pro Bürger, Korrektur bei Personalwechsel, Restbauzeit, Erstattung und Materialbedarf für Reparaturen |
 | [civic](../crates/earth-sim/src/civic.rs) | Besetzungsgrenzen, Gebäudeaufstieg, Übernahme von Schaden und Ertrag pro Ablieferung |
 | [production](../crates/earth-sim/src/production.rs) | Abbuchung der fünf Rohstoffe, Einfügeposition, Wartezeit bei blockiertem Ausgang und Bevölkerungslimit |
+| [limestone](../crates/earth-sim/src/limestone.rs) | Kachelbare Steinoberflächen für Mauer, Tor und Turm. Getrennt vom Zufall der Simulation. |
 | [forts](../crates/earth-sim/src/forts.rs) | Versionierte Preise, Erstattung, Sicht, Turmwirkung, Aufwertungsgrenze, Ischtar-Skalierung und Freigaben für Mauern, Tore und Türme |
 
 Die WASM-Funktionen für Arbeit und Zahlung liefern kurzlebige Ergebnisse. Die Anbindung liest die Werte unmittelbar aus. Der Server verwaltet weiterhin Objektlisten, Auftragsverweise, Bewegungen, Sammelziele und die Reihenfolge der Simulationsschritte in JavaScript. Diese Trennung lässt alte Spielstände verwendbar.

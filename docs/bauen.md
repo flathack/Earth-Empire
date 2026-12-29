@@ -54,7 +54,23 @@ PROFILE=AoC node tests/forts.mjs
 
 Am 29.12.2026 liefen beide Profile mit je zwei Chromium-Clients gegen den nativen Rust-Server `earth-web` unter Linux mit Vulkan auf einem Ryzen 9 9900X3D und einer RTX 4090 bei 1280 × 800. Über 60 Bildintervalle nach dem Neuladen ergaben sich 60,0 FPS in EE und 59,0 FPS in AoC. Der Vergleich der deutschen und englischen Screenshots zeigte die vier Mauerstücke, das Tor und den Wachturm an denselben Positionen. Der Gegner sah außerhalb seiner Sichtweite keine Befestigungen. Die Messung gilt nur für diese kleine Szene.
 
-Ein zweiter Durchlauf mit Docker Compose, zwei Chromium-Clients pro Profil, Ryzen 7 7800X3D, RTX 5070 Ti und 1280 × 800 bestätigte [freie Vorschau](bilder/befestigungen/vorschau.jpg), [fertigen Bau](bilder/befestigungen/gebaut.jpg), Sichtschutz und Wiederverbindung. Nach dem Neuladen liefen 55,4 (EE) und 60,0 (AoC) Browser-Bildcallbacks pro Sekunde. Das misst die Taktung von `requestAnimationFrame`, keine Spielbildrate unter Last. Beide Läufe zeigen Revision 1. Die Aufnahmen in `tests/forts.mjs` erfassen inzwischen zusätzlich Nahaufnahme und strategische Ansicht als `build/forts/<PROFIL>-near.jpg` und `build/forts/<PROFIL>-strategic.jpg`. Ein Docker-Lauf mit diesen Aufnahmen und die Beurteilung von Material, Schatten und Geometrie nach dem Qualitätsstandard aus #85 stehen auf diesem Rechner noch aus, weil Docker und Chromium nicht installiert sind.
+Ein zweiter Durchlauf mit Docker Compose, zwei Chromium-Clients pro Profil, Ryzen 7 7800X3D, RTX 5070 Ti und 1280 × 800 bestätigte [freie Vorschau](bilder/befestigungen/vorschau.jpg), [fertigen Bau](bilder/befestigungen/gebaut.jpg), Sichtschutz und Wiederverbindung. Nach dem Neuladen liefen 55,4 (EE) und 60,0 (AoC) Browser-Bildcallbacks pro Sekunde. Das misst die Taktung von `requestAnimationFrame`, keine Spielbildrate unter Last. Beide Läufe zeigen Revision 1. Die Aufnahmen in `tests/forts.mjs` erfassen inzwischen zusätzlich Nahaufnahme und strategische Ansicht als `build/forts/<PROFIL>-near.jpg` und `build/forts/<PROFIL>-strategic.jpg`.
+
+### Material und Durchgang
+
+![Freier Torbogen und Wachtürme am Fluss](bilder/befestigungen/torbogen.jpg)
+
+Die [Nahaufnahme](bilder/befestigungen/nah.jpg) zeigt abgeschrägte Steinkanten, versetzte Fugen, Schießscharten und gewölbte Stoffbahnen. Die Steinflächen teilen sich pro Bauwerkstyp dieselbe Geometrie über alle Teamfarben. Der Rust-Kern erzeugt beim ersten Einsatz drei kachelbare Texturen mit je 256 × 256 Pixeln für Farbe, Normalen und kombinierte Umgebungsverdeckung und Rauheit. Eine Mauer braucht einen Zeichenaufruf, Tor und Turm je zwei pro Hauptdurchlauf. Die Fahnen erscheinen ab 95 Prozent Baufortschritt. Nur die sichtbare Steinlage passt sich an benachbarte Mauerstücke und nahe Pfeiler an. Die Auswahl und die gespeicherten Positionen bleiben unverändert.
+
+Für #183 liefen EE und AoC in Docker mit je zwei Chromium-151-Clients bei 1280 × 800. Nach dem Wiederbeitritt stimmten Positionen und Gegnersicht. Eine separate Testaufstellung bei 1920 × 1080 zeigte auf dem Ryzen 7 7800X3D mit RTX 5070 Ti in beiden Profilen 60 FPS am Spielzähler. Die Momentaufnahme erfasst sieben fertige Gebäude in einer kleinen Szene. Für lange Mauerzüge fehlen noch Messungen und vereinfachte Fernmodelle. Das Material ist ein erster gemeinsamer Stand für beide Profile. Die Epochenvarianten und die Qualitätsabnahme bleiben offen.
+
+Für die Galerie einen eigenen Testcontainer verwenden. Der Test legt zwei Spielstände an. Ohne GPU-Option verwendet er SwiftShader.
+
+```sh
+EARTH_PORT=18971 docker compose -p ee-fort up -d --wait --build
+EARTH_URL=http://127.0.0.1:18971 EARTH_FORT_CONTAINER=ee-fort-earth-1 node tests/fort-gallery.mjs
+```
+
 
 ## Messungen und Entscheidungen
 

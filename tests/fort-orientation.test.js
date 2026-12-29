@@ -1,3 +1,4 @@
+import {fitWall,fortProgress} from '../web/fort-model.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -77,5 +78,77 @@ test('fort models put their wall, arch and cap geometry along local x',()=>{
     }else{
       assert.ok(width>1.8&&height>3)
     }
+  }
+})
+
+test('limestone uses shared mipmapped PBR layers, while construction and team dyes stay local',()=>{
+  const tower=fortModel('tower',0x4398cc),other=fortModel('tower',0xc54d32)
+  const [stone,cloth]=tower.children
+  assert.equal(stone.geometry,other.children[0].geometry)
+  assert.notEqual(cloth.geometry,other.children[1].geometry)
+  const mat=stone.material
+  assert.equal(mat,fortModel('wall',0).children[0].material)
+  assert.equal(mat.roughnessMap,mat.aoMap)
+  for(const layer of [mat.map,mat.normalMap,mat.roughnessMap]){
+    assert.equal(layer.image.data.length,256*256*4)
+    assert.equal(layer.wrapS,T.RepeatWrapping)
+    assert.ok(layer.generateMipmaps)
+  }
+  fortProgress(tower,.3)
+  assert.ok(stone.scale.y<.4&&!cloth.visible)
+  assert.equal(other.children[0].scale.y,1)
+  assert.ok(other.children[1].visible)
+  fortProgress(tower,1)
+  assert.ok(cloth.visible&&stone.scale.y===1)
+  for(const [kind,budget] of [['wall',800],['gate',1600],['tower',5000]]){
+    const parts=fortModel(kind,1).children
+    assert.ok(parts.length<=2)
+    assert.ok(parts.reduce((n,m)=>n+m.geometry.index.count/3,0)<=budget)
+    for(const mesh of parts)assert.ok(mesh.castShadow&&mesh.receiveShadow)
+  }
+})
+
+test('the vaulted gate is open below the keystone on both faces',()=>{
+  const model=fortModel('gate',0)
+  model.updateMatrixWorld()
+  for(const side of [-1,1]){
+    const hits=(x,y)=>new T.Raycaster(new T.Vector3(x,y,2*side),new T.Vector3(0,0,-side))
+      .intersectObject(model).length
+    for(const x of [-.35,0,.35])assert.equal(hits(x,1.8),0)
+    assert.ok(hits(0,2.2)>0)
+    assert.ok(hits(.96,1)>0)
+  }
+})
+
+test('wall skins meet at shared midpoints without moving selections or bridging destroyed sections',()=>{
+  for(const length of [1,2,2.1,4,9.3,48]){
+    const a={x:1.123,z:3.47},b={x:a.x+length*.8,z:a.z+length*.6}
+    const points=wallLine(a,b)
+    assert.ok(points.length>=2)
+    const walls=points.map(p=>({...p,owner:0,type:'wall',hp:450}))
+    let end
+    for(const [i,p] of points.entries()){
+      const node=fortModel('wall',1)
+      node.rotation.y=lineFacing(a,b)
+      node.position.set(p.x,0,p.z)
+      const mesh=node.children[0]
+      fitWall(node,p,[],0,points)
+      const preview=mesh.scale.x
+      fitWall(node,p,walls,0)
+      assert.ok(close(preview,mesh.scale.x))
+      assert.equal(node.position.x,p.x)
+      assert.equal(node.position.z,p.z)
+      const center=Math.hypot(p.x-a.x,p.z-a.z)+mesh.position.x
+      if(i)assert.ok(close(end-(center-.905*mesh.scale.x),.014))
+      end=center+.905*mesh.scale.x
+    }
+  }
+  const node=fortModel('wall',1),p={x:0,z:0}
+  const tower={x:2.12,z:0,owner:0,hp:900,type:'tower'}
+  fitWall(node,p,[tower],0)
+  assert.ok(node.children[0].position.x>0)
+  for(const changes of [{hp:0},{owner:1},{planned:true},{x:3}]){
+    fitWall(node,p,[{...tower,...changes}],0)
+    assert.equal(node.children[0].position.x,0)
   }
 })

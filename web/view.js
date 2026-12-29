@@ -1,3 +1,4 @@
+import {fitWall,fortProgress} from './fort-model.js'
 import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
 import {invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
@@ -325,7 +326,8 @@ export async function view(canvas,map,onRecovered,measure){
         const facing=fortFacing(e.type,e,state.entities,node.userData.facing??node.rotation.y)
         node.userData.facing=facing
         node.rotation.y=facing
-        node.children[0].scale.y=e.buildLeft?Math.max(.02,1-e.buildLeft/e.buildTotal):1
+        if(e.type==='wall')fitWall(node,e,state.entities,e.owner)
+        fortProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(isWonder(e.type)){
         wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
@@ -428,6 +430,7 @@ export async function view(canvas,map,onRecovered,measure){
       ghost.rotation.y=wallStart?facing:
         fortFacing(kind,{type:kind,owner,x:sitePoint.x,z:sitePoint.z},game.entities,0)
     }
+    if(kind==='wall')fitWall(ghost,sitePoint,game.entities,owner,points)
     for(let i=0;i<points.length-1;i++){
       if(!sections[i]){
         sections[i]=ghost.clone()
@@ -441,6 +444,7 @@ export async function view(canvas,map,onRecovered,measure){
       sections[i].visible=true
       sections[i].position.set(x,height(x,z),z)
       sections[i].rotation.y=facing
+      fitWall(sections[i],points[i],game.entities,owner,points)
       if(generated)sections[i].getObjectByName('ground-support').place(generated,sections[i],points[i])
     }
     const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings).error)||

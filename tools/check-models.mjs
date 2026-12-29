@@ -10,8 +10,8 @@ export const INVENTORY_VERSION=1
 
 const families={
   fort:{
-    builder:'fortModel',module:'web/models.js',epochAware:false,
-    materials:['MeshStandardMaterial with vertex colours and team banner','castShadow/receiveShadow'],
+    builder:'fortModel',module:'web/fort-model.js',epochAware:false,
+    materials:['Rust limestone albedo, normal, occlusion and roughness with vertex colours and dyed banners','castShadow/receiveShadow'],
     animations:['build-rise'],
     states:['planned','building','complete','damaged','destroyed'],
   },

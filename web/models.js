@@ -1,3 +1,5 @@
+import {fortModel} from './fort-model.js'
+export {fortModel}
 import {isFort} from './forts.js'
 import {isWonder} from './wonders.js'
 import {wonderModel} from './wonder-models.js'
@@ -36,60 +38,6 @@ function batch(parts){
   const mesh=new T.Mesh(mergeGeometries(parts),paint)
   mesh.castShadow=mesh.receiveShadow=true
   return mesh
-}
-const cube=new T.BoxGeometry(1,1,1)
-export function fortModel(kind,team){
-  const key=kind+':'+team
-  if(cache.has(key))return cache.get(key).clone()
-  const pieces=[],root=new T.Group()
-  const stone=[0xbba783,0xa18c6f,0xcbb998,0xb4a185]
-  const block=(color,x,y,z,w,h,d)=>part(pieces,cube,color,x,y,z,w,h,d)
-  const masonry=(x,width,rows,depth=width)=>{
-    const narrow=depth!==width
-    for(let i=0;i<rows;i++){
-      const size=width*(1-.016*i),deep=depth*(1-.016*i)
-      if(!narrow){
-        block(stone[i%4],x,.15+i*.3,0,size,.292,deep)
-        for(const s of [-1,1])block(0x736047,x+(i%2?.17:-.17)*size,.15+i*.3,s*deep*.5,.014,.29,.012)
-      }else{
-        // Two staggered stones per course keep the layers continuous along
-        // the free wall direction.
-        const split=.38+(i%2)*.24,seam=size*(split-.5)
-        for(const [side,share,index] of [[-1,split,0],[1,1-split,1]]){
-          const w=size*share
-          block(stone[(i+index)%4],x+side*(size/2-w/2),.15+i*.3,0,w-.01,.292,deep)
-        }
-        for(const s of [-1,1])block(0x736047,x+seam,.15+i*.3,s*deep*.5,.014,.29,.012)
-        block(0x736047,x+seam,.15+i*.3,0,.014,.29,deep+.006)
-      }
-    }
-    const y=rows*.3
-    block(0x766048,x,y,0,width+.1,.12,depth+.1)
-    for(const a of [-1,1])for(const b of [-1,1])
-      block(0xdac6a0,x+a*width*(narrow?.31:.36),y+.2,b*(narrow?depth*.3:width*.36),
-        narrow?width*.27:width*.29,.36,narrow?depth*.27:width*.29)
-    return y
-  }
-  if(kind==='gate'){
-    for(const s of [-1,1])masonry(s*.98,.71,8)
-    block(0x67452e,0,2.1,0,2.22,.28,.66)
-    block(team,0,2.36,0,1.35,.2,.69)
-    for(let i=-3;i<=3;i++)block(0x382e28,i*.17,1.88,0,.07,.29,.1)
-  }else if(kind==='wall'){
-    masonry(0,1.8,4,1.15)
-  }else{
-    const top=masonry(0,1.85,10)
-    for(const s of [-1,1]){
-      block(0x372d25,0,2.2,s*.84,.14,.53,.04)
-      block(team,s*.86,2.23,0,.05,.97,.56)
-    }
-    block(0x62412d,0,top+.87,0,.08,1.95,.08)
-    block(team,.45,top+1.5,0,.86,.54,.055)
-    block(0xe4c483,.45,top+1.31,0,.87,.058,.06)
-  }
-  root.add(batch(pieces))
-  cache.set(key,root)
-  return root.clone()
 }
 export async function models(benchmark=false){
   const house=(await new GLTFLoader().loadAsync('/lodge.glb')).scene
