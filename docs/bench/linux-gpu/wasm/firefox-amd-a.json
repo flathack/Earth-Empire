@@ -1,0 +1,75 @@
+{
+  "engine": "firefox",
+  "headless": false,
+  "expectedGpu": "amd",
+  "args": [],
+  "samples": 180,
+  "limit": 60000,
+  "lite": false,
+  "environment": {
+    "DRI_PRIME": "pci-0000_16_00_0",
+    "MOZ_DRM_DEVICE": "/dev/dri/renderD129",
+    "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+    "__GLX_VENDOR_LIBRARY_NAME": "mesa"
+  },
+  "results": [
+    {
+      "name": "normal",
+      "wheel": 0,
+      "load": 954,
+      "elapsed": 3535,
+      "memory": {
+        "rssKiB": 1290040,
+        "processes": 12,
+        "devices": [
+          "/dev/dri/renderD129"
+        ]
+      },
+      "p50": 21,
+      "p95": 30,
+      "fps": 54.005400540054005
+    },
+    {
+      "name": "detail",
+      "wheel": -1150,
+      "load": 733,
+      "elapsed": 5596,
+      "memory": {
+        "rssKiB": 1529196,
+        "processes": 12,
+        "devices": [
+          "/dev/dri/renderD129"
+        ]
+      },
+      "p50": 24,
+      "p95": 48,
+      "fps": 39.80539584254755
+    },
+    {
+      "name": "overview",
+      "wheel": 700,
+      "load": 766,
+      "elapsed": 3473,
+      "memory": {
+        "rssKiB": 1746576,
+        "processes": 12,
+        "devices": [
+          "/dev/dri/renderD129"
+        ]
+      },
+      "p50": 14,
+      "p95": 27.999999999999773,
+      "fps": 70.58823529411765
+    }
+  ],
+  "version": "162.0.1",
+  "adapter": "Radeon HD 3200 Graphics, or similar",
+  "width": 1920,
+  "height": 1080,
+  "ready": 954,
+  "software": false,
+  "wasmSha256": "994ac77cfa73181bd3df1f1aeebaf5a46dae6b7f74fa002820807c88d330be92",
+  "vendors": {
+    "/dev/dri/renderD129": "0x1002"
+  }
+}

@@ -1,5 +1,7 @@
 # Firefox und Chromium auf dem Linux-Desktop
 
+[Wiederholung mit geprüftem Rust/WASM-Spielkern und Kontrolle der Firefox-Geräte](wasm/README.md)
+
 Am 29.12.2026 lief die Flusskarte aus a1727a6 mit einem Spieler, laufender Simulation und vollständigen Grafikdetails. Für jede Kombination wurden zwei Browserprozesse nacheinander gestartet. Die Ausgabe hatte 1920 × 1080 Pixel. Alle Kameras erfassten je 180 Intervalle von `requestAnimationFrame` bei gedrückter E-Taste. Der Test misst die vom Browser gelieferten Bildintervalle, einschließlich der Begrenzung durch den Bildschirm.
 
 ## Messaufbau
