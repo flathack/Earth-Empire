@@ -53,6 +53,8 @@ Die Aufstellungen und Befehle orientieren sich an der [Recherche zu beiden Profi
 | Rechts ziehen | Am Ziel beginnen, in Blickrichtung ziehen. Ringe markieren Zielplätze, Dreiecke die Blickrichtung. Beim Loslassen erhält der Server Ziel und Winkel. |
 | Umschalt + Rechtsklick | Wegpunkt an laufende Bewegung anhängen. Ohne Umschalt wird die Route ersetzt. Die Minikarte unterstützt beide Varianten. |
 | Strg + Rechtsklick auf Gelände | Vorrücken. Der nächste angreifbare Gegner in eigener Sicht und Waffenreichweite wird angegriffen. Verlässt er die Reichweite, setzt die Einheit den Marsch fort. |
+| Patrouille und Linksklick | Zwischen Ausgangspunkt und Ziel pendeln, unterwegs Gegner in Waffenreichweite angreifen. Umschalt beim Setzen hängt die Patrouille an eine Route an. |
+| Bewachen oder Alt + G | Den aktuellen Standort schützen und nach dem Einsatz zurückkehren. |
 | P | Anhalten und Wegpunkte löschen. Ein direkter Angriff auf einen bestimmten Gegner läuft gemäß Handbuch S. 109 weiter. |
 
 Die Vorschau zeigt die gewünschte Aufstellung. Der Server entscheidet über belegte Plätze. Ohne vorgegebene Richtung schaut die Gruppe vom bisherigen Schwerpunkt zum neuen Ziel. Die Brücke begrenzt die Aufstellung auf höchstens sechs Spalten, auch bei einer Kreisformation. Der Abstand von 1,70 bzw. 2,20 in lockerer Aufstellung, die Ringgrößen, die Zielpriorität beim Vorrücken und das Limit von 32 zusätzlichen Wegpunkten sind eigene Entscheidungen. Gruppentempo und Zusammenhalt bei Rechtsziehen erfordern noch Vergleichsmessungen. Die Aufstellung kann sich auf dem Weg auseinanderziehen.
@@ -164,3 +166,26 @@ cmp tools/delays-fd037a0.json build/delays.json
 ```
 
 Der Vergleich erfasst die Projektversionen auf der Flusskarte. Für versetzte Starts im Originalspiel liegen keine entsprechenden Messreihen vor.
+
+## Patrouille und Bewachen in Bewegungsversion 7
+
+Neue Partien bieten die beiden Befehle für Bürger und Soldaten an. Der Server lehnt sie für ältere Bewegungsfassungen ab. Die Ziele werden in der Reihenfolge der Einheiten im Spielzustand vergeben, unabhängig von der Auswahlreihenfolge. Die Wegsuche verwendet die feste Reihenfolge der Knoten. Die Platzreservierung verarbeitet frühere und spätere Nachbarn in der Reihenfolge des Simulationsschritts. Bei gleich weit entfernten Gegnern bleibt der erste zulässige Kontakt ausgewählt.
+
+Jede Einheit merkt sich beim Patrouillieren ihren eigenen Ausgangspunkt und den zugewiesenen Zielplatz. Eine neue Formation verändert bereits vergebene Zielplätze nicht. Ein angehängter Wegpunkt hat bei Ankunft Vorrang vor der Umkehr. Bewachen ersetzt die bisherige Route. Der [Rust-Kern](../crates/earth-sim/src/march.rs) bewertet den Gegnerabstand relativ zur Einheit und begrenzt die Verfolgung auf Ziele im Umkreis von zwölf Metern um den Posten. Zusätzlich ist eigene Sicht erforderlich. Geht der Kontakt verloren oder stirbt der Gegner, kehrt die Wache zurück. Die zwölf Meter sind ein Szenariowert. Die [Quelle zur Haltung](recherche/bewegung.md) nennt keine gemessene Entfernung.
+
+### Lastfälle
+
+`node tools/bench-movement.mjs build/report.json` vergleicht die vollständigen Positionsfolgen mit Version 6. Alle zehn Grundfälle und die elf verspäteten Starts blieben identisch. Bei den verzögerten Starts lag die letzte Ankunft spätestens bei Schritt 347. Die Tabelle zeigt Schritte bei 10 Hz und den Median der Prozesszeit von fünf Durchläufen einschließlich Prüflogik in Millisekunden. Node 24.22.3 auf Ryzen 9 9900X3D unter Linux. Die Zeitwerte hängen von der übrigen Last ab.
+
+| Strecke | Einheiten | Erste | Median | p95 | Letzte | Längste Pause | CPU v6 | CPU v7 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ufer | 1 | 163 | 163 | 163 | 163 | 0 | 0,19 | 0,45 |
+| Ufer | 20 | 129 | 132 | 170 | 170 | 1 | 5,27 | 4,13 |
+| Ufer | 200 | 126 | 155 | 172 | 176 | 1 | 24,25 | 22,11 |
+| Brücke | 1 | 218 | 218 | 218 | 218 | 0 | 0,20 | 0,20 |
+| Brücke | 20 | 183 | 198 | 234 | 237 | 1 | 2,71 | 2,77 |
+| Brücke | 200 | 186 | 239 | 267 | 279 | 3 | 38,66 | 38,52 |
+
+`node --test tests/march.test.js tests/patrol.test.js` prüft acht Aufstellungen, Vorrücken, Abbruch, Patrouille und Bewachen einschließlich Wiederholung und Laden. Ein Bürger und ein Soldat mit 0,36 und 0,45 Metern pro Schritt passieren einen Tordurchgang zwischen zwei Häusern. Weitere Fälle belegen einen Zielplatz und entfernen während des Marsches ein Hindernis. Ein eigenes bedienbares Tor ist noch offen. Die Patrouille auf einer generierten Karte verläuft außerhalb des alten 100-Meter-Quadrats.
+
+`node tests/traffic.mjs` prüft die Bedienung in Chromium mit Docker, darunter eine Kreisformation, Ausrichtung, Wegpunkte, Patrouille, Bewachen, Anhalten und Wiedereinstieg. Für identische Patrouillen im Originalspiel liegen keine aufgezeichneten Vergleichswege vor.
