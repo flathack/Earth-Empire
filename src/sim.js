@@ -720,7 +720,7 @@ function strike(game,e,target,weapon,zones){
   retaliate(game,target,e)
 }
 
-function effectiveRange(game,e,weapon){
+export function effectiveRange(game,e,weapon){
   return kernel.weapon_range(weapon?value(weapon,levels(game.settings.profile,game.players[e.owner],weapon),3,weapon.range):0)
 }
 

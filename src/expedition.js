@@ -1,8 +1,9 @@
 import {kernel} from '../web/kernel.js'
 import {barracksOptions,catalogue} from '../web/army.js'
 import {worldSize,isGenerated,landPoint} from '../web/terrain-rules.js'
-import {checkSite} from '../web/construction.js'
-import {damage} from './damage.js'
+import {effectiveRange} from './sim.js'
+import {checkSite,footprint} from '../web/construction.js'
+import {damage,structureID} from './damage.js'
 import {disembark} from './transport.js'
 
 // Cache only static terrain probes, never decisions, contacts or unit IDs.
@@ -55,11 +56,41 @@ export function counter(profile,p,enemy,fallback,funds){
   return choice
 }
 
+// Keep melee units marching when only a ranged ally can reach a ship.
+// A boat alone is neither a land raid nor a reason to suspend departures.
+function shoreFire(result,view,army,boats){
+  if(!boats.length)return army
+  const {profile}=view.settings,boatObject=structureID(profile,'boat')
+  const {byId}=catalogue(profile)
+  const shots=new Map()
+  const free=army.filter(unit=>{
+    const weapon=byId.get(unit.unit)
+    if(!weapon||!damage(profile,weapon.object,boatObject))return true
+    const range=effectiveRange(view,unit,weapon)
+    let target,nearest=Infinity
+    for(const boat of boats){
+      const d=distance(unit,boat)
+      if(!kernel.expedition_shot(d,range+footprint(boat),nearest))continue
+      nearest=d
+      target=boat
+    }
+    if(!target)return true
+    if(unit.order?.type!=='attack'||unit.order.target!==target.id){
+      if(!shots.has(target.id))shots.set(target.id,[])
+      shots.get(target.id).push(unit.id)
+    }
+    return false
+  })
+  for(const [target,ids] of shots)result.push({type:'attack',ids,target})
+  return free
+}
+
 export function islandOrders(result,view,plan,town,troops,visible,launch,focus){
   const {ship,port,rally,sea,beach}=plan
   const home=e=>kernel.expedition_home(e.x,e.z,town.x,town.z)
   const defenders=troops.filter(home),away=troops.filter(e=>!home(e))
-  const raid=visible.filter(home),field=visible.filter(e=>!home(e))
+  const land=visible.filter(e=>e.type!=='boat'),boats=visible.filter(e=>e.type==='boat')
+  const raid=land.filter(home),field=land.filter(e=>!home(e))
   const move=(units,point,engage=false)=>{
     const ids=units.filter(e=>e.order?.type!=='move'||distance(e.order,point)>1).map(e=>e.id)
     if(ids.length)result.push({type:'move',ids,...point,engage})
@@ -71,7 +102,20 @@ export function islandOrders(result,view,plan,town,troops,visible,launch,focus){
     move(retreat.filter(e=>distance(e,beach)>2),beach)
     const group=away.filter(e=>!retreat.includes(e))
     if(field.length&&group.length)focus(result,group,field)
-    else move(group.filter(e=>!e.order),{x:-town.x,z:-town.z},true)
+    else {
+      const free=shoreFire(result,view,group,boats)
+      move(free.filter(e=>!e.order||boats.some(b=>b.id===e.order.target)),{x:-town.x,z:-town.z},true)
+    }
+  }
+  // Only the guard is free during muster. Do not issue both a boarding
+  // order and an attack to the same soldier on this decision tick.
+  if(!raid.length&&defenders.length&&boats.length){
+    const guard=defenders.reduce((a,b)=>distance(a,rally)>distance(b,rally)?a:b)
+    const pursuing=guard.order?.type==='attack'&&boats.some(b=>b.id===guard.order.target)
+    if(!guard.order||pursuing){
+      const free=shoreFire(result,view,[guard],boats)
+      if(pursuing)move(free,rally)
+    }
   }
   if(!ship)return
   const phase=kernel.expedition_ferry(!!ship.order,ship.passengers.length>0,

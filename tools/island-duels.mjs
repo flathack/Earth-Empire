@@ -1,19 +1,24 @@
 // Fixed 10 Hz duels. Output one JSON object per match for offline comparison.
 import assert from 'node:assert/strict'
-import {command,step,createGame,withRoles} from '../src/sim.js'
+import {footprint} from '../web/construction.js'
+import {catalogue} from '../web/army.js'
+import {command,step,createGame,withRoles,effectiveRange} from '../src/sim.js'
 import {runComputers} from '../src/computers.js'
 import {updateVision} from '../src/visibility.js'
 import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
 import {resources} from '../web/tribute.js'
 
+const limit=Number(process.env.ISLAND_TICKS??6000)
+assert.ok(Number.isSafeInteger(limit)&&limit>0,'ISLAND_TICKS must be a positive integer')
+
 function run(settings){
   const game=withRoles(createGame(2,settings),['computer','computer'])
   const data={game,fog:updateVision(game)}
   data.replay=recordFrom(game,data.fog)
-  const players=game.players.map(()=>({build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0}))
+  const players=game.players.map(()=>({build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0}))
   let last=[0,0]
   const rejected={}
-  while(game.winner===null&&game.tick<6000){
+  while(game.winner===null&&game.tick<limit){
     runComputers(data,(game,seat,cmd)=>{
       const error=command(game,seat,cmd)
       if(error){
@@ -22,7 +27,19 @@ function run(settings){
         return error
       }
       const info=players[seat]
-      if(cmd.type==='attack')info.firstAttack??=game.tick
+      if(cmd.type==='attack'){
+        info.firstAttack??=game.tick
+        const target=game.entities.find(e=>e.id===cmd.target)
+        if(target.type==='boat'){
+          info.boatOrders++
+          for(const id of cmd.ids){
+            const unit=game.entities.find(e=>e.id===id)
+            const weapon=catalogue(settings.profile).byId.get(unit.unit)
+            const reach=effectiveRange(game,unit,weapon)+footprint(target)
+            if(Math.hypot(unit.x-target.x,unit.z-target.z)>reach+1e-8)info.outOfReach++
+          }
+        }
+      }
       if(cmd.type==='board')info.loads.push([game.tick,cmd.ids.length])
       if(cmd.type==='disembark')info.landings.push(game.tick)
       if(cmd.type==='build'&&cmd.kind)info.build.push([game.tick,cmd.kind])
@@ -31,7 +48,10 @@ function run(settings){
           cmd.type==='build'&&cmd.kind)last[seat]=game.tick
       return null
     })
+    const towns=game.entities.filter(e=>e.type==='town'||e.type==='capital')
+    const hp=towns.map(e=>e.hp)
     step(game)
+    towns.forEach((town,i)=>players[town.owner].townDamage+=Math.max(0,hp[i]-town.hp))
     data.fog=updateVision(game,data.fog)
     checkpoint(data)
     for(const [seat,info] of players.entries()){

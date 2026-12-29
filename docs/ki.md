@@ -91,3 +91,25 @@ node tests/island-ai.mjs
 ```
 
 Der Chromium-Test mit Vulkan spielt auf beiden Inselsorten gegen Schwer bei doppelter Geschwindigkeit. Er prüft die Ankunft und den Schutz der gegnerischen Ladung. Auf großen Inseln bleibt das Boot bei diesem Start außerhalb der Sichtweite. Die Soldaten erscheinen an Land. Die Simulationstests laden während der Überfahrt neu und vergleichen alle nachfolgenden Befehle und beide Endzustände.
+
+## Küstenziele und Langzeittest
+
+Inselstrategie ab #186. Die KI wählt an Land zuerst sichtbare Landziele. Sie prüft bei jedem Soldaten einzeln, ob er ein sichtbares Boot vom eigenen Standort aus treffen kann. Der Rust-Kern vergleicht die Entfernung mit Waffenreichweite und Zielradius. Die Wache kann schießen, während die übrigen Soldaten zum Einschiffen bereitbleiben. Ein Boot allein unterbricht das Einschiffen nicht. Befehle laufen durch die normale Sicht- und Befehlsprüfung. Ein Replay spielt die damals bestätigten Befehle ab.
+
+Beim schweren EE-Duell auf kleinen Inseln erhielten zuvor 13 Speerträger immer wieder den Angriffsbefehl für Transportboot 56, obwohl sie das Wasser nicht betreten konnten. Die gegnerische Stadt hatte bei Takt 18000 weiterhin alle 4000 TP. Mit der neuen Zielwahl gewinnt die erste Seite bei Takt 2267.
+
+| Messlauf | Sieger ermittelt | Angriffsaufträge auf Boote | Soldaten außerhalb der Reichweite |
+| --- | ---: | ---: | ---: |
+| [59c3c92 bis 6000 Takte](bench/island-targets-before.jsonl) | 0/12 | 1964 | 16402 |
+| [Neue Zielwahl bis 6000 Takte](bench/island-targets-after.jsonl) | 1/12 | 0 | 0 |
+| [Neue Zielwahl bis 18000 Takte](bench/island-targets-long.jsonl) | 7/12 | 0 | 0 |
+
+Jeder Lauf enthält je zwei Computergegner gleicher Schwierigkeit, beide Profile, alle drei Stufen und beide Inselsorten mit Startwert 42, Kartengröße 0 und Epoche 3. Ein Soldat wird je Auftrag erneut gezählt. Der Vergleich verwendet dieselbe WASM-Datei und dieselben Messfelder. Für die Ausgangsversion wurde die vorhandene Reichweitenfunktion zum Messen exportiert. Bei den zwölf Testaufstellungen kamen keine Boote in eine geeignete Schussposition. Der [Einzeltest](../tests/island-ai.test.js) prüft den Schuss eines Bogenschützen neben einem Speerträger sowie ungeeignete Waffen und erinnerte Kontakte.
+
+Alle sechs Langpartien auf großen Inseln endeten mit einem Sieger. Auf kleinen Inseln blieben fünf Duelle nach 30 Spielminuten offen. Die Parteien landeten weiter Truppen, erreichten aber keine Schäden am Stadtzentrum. Die Messung gilt nur für diesen Startwert. Die Prüfsumme jeder Partie wurde aus der Wiederholung rekonstruiert.
+
+```sh
+npm run build:kernel
+node tools/island-duels.mjs
+ISLAND_TICKS=18000 node tools/island-duels.mjs
+```

@@ -97,6 +97,14 @@ pub extern "C" fn expedition_withdraw(hp: u32, max_hp: u32, allies: u32, foes: u
     hp.saturating_mul(4) <= max_hp && foes > allies
 }
 
+/// A land detachment cannot follow a boat into open water. Take a shot
+/// only from the current position, and keep the nearest eligible contact.
+/// Distances are in metres, including the target footprint in reach.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_shot(distance: f64, reach: f64, nearest: f64) -> bool {
+    distance >= 0. && reach.is_finite() && distance <= reach + 1e-8 && distance < nearest
+}
+
 /// Weight damage per attack interval by the number of hits a recruit
 /// could withstand against this observed unit. Ignore invalid matchups.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -117,6 +125,15 @@ pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn coastal_targets_require_an_immediate_shot() {
+        assert!(expedition_shot(1.05, 1.05, f64::INFINITY));
+        assert!(!expedition_shot(1.051, 1.05, f64::INFINITY));
+        assert!(!expedition_shot(1., 1.05, 1.));
+        assert!(!expedition_shot(f64::NAN, 1.05, f64::INFINITY));
+        assert!(expedition_shot(3., 5., 4.));
+    }
+
     #[test]
     fn both_boat_endpoints_and_waiting_place_are_legal() {
         for kind in [4, 5] {

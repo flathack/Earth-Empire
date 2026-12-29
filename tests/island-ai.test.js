@@ -101,3 +101,55 @@ test('outnumbered wounded soldiers return to their beach while the guard defends
   assert.ok(orders.some(c=>c.type==='move'&&c.ids.includes(wounded.id)&&c.x===beach.x&&c.z===beach.z))
   assert.ok(!orders.some(c=>c.type==='attack'&&c.ids.includes(wounded.id)))
 })
+
+for(const profile of ['EE','AoC'])test(profile+' island soldiers prioritize visible land targets and never chase a boat into the sea',()=>{
+  const {game,fog}=match(profile,4)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const own=view.entities.filter(e=>e.owner===1)
+  const town=own.find(e=>e.type==='town')
+  const [spear,archer]=own.filter(e=>e.type==='soldier')
+  Object.assign(spear,{x:-town.x,z:-town.z,unit:'spearman'})
+  Object.assign(archer,{x:spear.x,z:spear.z,unit:'bowman'})
+  const boat={id:800,type:'boat',owner:0,x:spear.x+3,z:spear.z,hp:240,transport:true}
+  const land={id:801,type:'town',owner:0,x:spear.x-4,z:spear.z,hp:4000}
+  const other={...boat,id:802,x:spear.x+3.4}
+  view.entities.push(other,boat,land)
+  const orders=()=>botCommands(view,1)
+  const attacks=()=>orders().filter(c=>c.type==='attack')
+  assert.deepEqual(attacks(),[{type:'attack',ids:[spear.id,archer.id],target:land.id}])
+  land.remembered=true
+  assert.deepEqual(attacks(),[{type:'attack',ids:[archer.id],target:boat.id}])
+  assert.ok(orders().some(c=>c.type==='move'&&c.engage&&c.ids.includes(spear.id)))
+  archer.order={type:'attack',target:boat.id}
+  assert.deepEqual(attacks(),[])
+  boat.x+=10
+  other.remembered=true
+  assert.deepEqual(attacks(),[])
+  assert.ok(orders().some(c=>c.type==='move'&&c.ids.includes(archer.id)))
+  boat.x-=10
+  archer.unit='stinger'
+  assert.deepEqual(attacks(),[])
+  archer.unit='bowman'
+  archer.order=null
+  boat.owner=1
+  boat.passengers=[]
+  assert.deepEqual(attacks(),[])
+})
+
+test('an offshore transport alone does not prevent embarkation',()=>{
+  const {game,fog}=match('EE',4)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const own=view.entities.filter(e=>e.owner===1)
+  const town=own.find(e=>e.type==='town')
+  const {port,rally}=expedition(view,town,own)
+  const [ready,guard]=own.filter(e=>e.type==='soldier')
+  Object.assign(ready,rally)
+  guard.order={type:'attack',target:901}
+  view.tick=900
+  view.entities.push({type:'boat',id:900,transport:true,owner:1,...port,passengers:[],hp:240},
+    {type:'boat',id:901,transport:true,owner:0,x:port.x,z:port.z+5,hp:240})
+  const commands=botCommands(view,1)
+  assert.ok(commands.some(c=>c.type==='board'&&c.ids.includes(ready.id)))
+  assert.ok(!commands.some(c=>c.type==='attack'&&c.ids.includes(ready.id)))
+  assert.ok(commands.some(c=>c.type==='move'&&c.ids.includes(guard.id)&&c.x===rally.x&&c.z===rally.z))
+})
