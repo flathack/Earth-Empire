@@ -77,6 +77,8 @@ jobs:
       - run: node tests/farm-epochs-live.mjs
       - run: node tests/lodge-epochs.mjs
       - run: node tests/lodge-epochs-live.mjs
+      - run: node tests/civic-epochs.mjs
+      - run: node tests/civic-epochs-live.mjs
       - run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: node tests/command-stream.mjs
@@ -109,6 +111,7 @@ jobs:
             build/public-epochs/*.jpg
             build/farm-epochs/*.jpg
             build/lodge-epochs/*.jpg
+            build/civic-epochs/*.jpg
             build/generated/*.png
             build/slots/*.png
             build/tribute/*.png

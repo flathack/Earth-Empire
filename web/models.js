@@ -55,7 +55,7 @@ export async function models(benchmark=false){
     if(e.type==='hospital')return hospitalModel(colors[e.owner],epoch)
     if(e.type==='university')return universityModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch)
-    if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner])
+    if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner],epoch)
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type,epoch)
     if(e.type==='town'||e.type==='barracks'||e.type==='archery'){
       const key='lodge:'+e.type+':'+e.owner+':'+epochStyle(epoch)

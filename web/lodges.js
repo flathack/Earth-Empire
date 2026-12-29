@@ -180,6 +180,10 @@ function archeryDetails(parts,style,team){
   }
 }
 
+export function styledLodge(house,epoch=3){
+  return styledHall(house,epochStyle(epoch))
+}
+
 export function lodgeModel(type,house,team,epoch=3){
   if(!['town','barracks','archery'].includes(type))throw Error('Unsupported lodge model')
   const style=epochStyle(epoch),root=new T.Group(),parts=[]
