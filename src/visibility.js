@@ -8,7 +8,7 @@ const observerVision = '2'.repeat(size * size)
 const emptyVision = '0'.repeat(size * size)
 const cell = value => Math.max(0, Math.min(size - 1, Math.floor(value + 50)))
 const index = e => cell(e.z) * size + cell(e.x)
-const stationary = e => e.owner === -1 || isBuilding(e.type)
+const stationary = e => e.owner === -1 && e.type!=='deer' && e.type!=='carcass' || isBuilding(e.type)
 const visible = (vision, entity) => !entity.planned && vision[index(entity)] === '2'
 
 export function seesContact(observer,target,extra=0){
@@ -25,13 +25,14 @@ function reveal(grid, entity, extra) {
   }
 }
 
-function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing }) {
+function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
   if(buildLeft!==undefined)publicState.buildLeft=buildLeft
   if(buildTotal!==undefined)publicState.buildTotal=buildTotal
   if(unit!==undefined)publicState.unit=unit
+  if(born!==undefined)publicState.born=born
   if(facing!==undefined)publicState.facing=facing
   return publicState
 }
@@ -62,7 +63,7 @@ export function updateVision(game, previous = [], revealMap = false) {
     const known = (old?.known ?? []).filter(e => !visible(vision, e))
     for (const e of entities) {
       if (e.owner === player) {
-        if (e.order?.type === 'attack') {
+        if (e.order?.type === 'attack'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
           if (!target || !visible(vision, target)) e.order = null
         }

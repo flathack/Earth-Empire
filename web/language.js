@@ -1,4 +1,5 @@
 const english={
+  'Rothirsch':'Red deer','Hirschkadaver':'Deer carcass','Verdirbt in':'Spoils in',
   'Gelände aufgedeckt':'Terrain revealed',
   'Sichtweite':'Sight','Gebäudesicht':'Building sight','Gebäude-Lebenspunkte':'Building HP','des Grundwerts':'of base HP',
   'Universität':'University','Tributgebühr':'Tribute fee',

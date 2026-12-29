@@ -18,9 +18,18 @@ for(const [profile,mapType,expected] of starts){
     const seeds=mapType==='river'?[undefined]:[0,1,42,0x7fffffff,0x80000000,0xffffffff]
     for(let n=1;n<=8;n++){
       for(const seed of seeds){
-        // a41feea predates the harvest rule version. Compare all original fields.
+        // a41feea predates harvesting and wildlife. Compare all original fields.
         const {harvest,...initial}=createGame(n,{profile,mapType,seed})
         assert.equal(harvest,1)
+        const deer=initial.entities.filter(e=>e.type==='deer')
+        assert.equal(deer.length,n)
+        for(const [slot,animal] of deer.entries()){
+          const town=initial.entities.find(e=>e.owner===slot&&e.type==='town')
+          assert.equal(animal.id,-2-slot)
+          assert.equal(animal.owner,-1)
+          assert.ok(Math.abs(Math.hypot(animal.x-town.x,animal.z-town.z)-12)<.001)
+        }
+        initial.entities=initial.entities.filter(e=>e.type!=='deer')
         hash.update(JSON.stringify(initial))
       }
     }

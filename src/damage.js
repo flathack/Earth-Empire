@@ -5,7 +5,7 @@ import { roster as archers } from '../web/archery.js'
 // Equal for both profiles except the expansion's Watchman. This is the subset
 // of combat properties used here, not a general-purpose unit catalogue.
 const structures = new Map([
-  ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
+  ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
   ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54], ['university', 60],
 ])
 export function structureID(profile, type) {
@@ -60,6 +60,7 @@ register([277], 21, 49, arrow, {1:3, 2:5})
 register([16], 39, 29, arrow)
 // Additional targets and attackers in the isolated runtime measurements.
 register([136], 49, 15, shock, {1:6})
+register([261], null, 17, shock)
 register([5], null, 5, missile) // aircraft target only
 
 // Target family -> attack class -> percentage. Only non-neutral interactions.
@@ -70,6 +71,7 @@ const percentage = {
   12: {2:300, 14:90, 25:175, 32:90, 39:1200, 48:85, 49:150, 53:70, 54:85},
   13: {2:300, 14:300, 25:175, 32:175, 39:1200, 43:175, 48:150, 49:150},
   15: {2:350, 17:220, 38:125, 48:150, 49:150, 53:140},
+  17: {1:0, 9:0, 11:0, 12:0, 18:0, 23:150, 27:44, 36:0, 37:0, 40:0, 41:0, 47:0},
   23: {2:300, 25:175, 39:1200, 49:200},
   29: {39:1200, 43:250, 46:400},
   31: {2:150, 49:125},

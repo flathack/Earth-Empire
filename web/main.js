@@ -1,3 +1,4 @@
+import {kernel} from './kernel.js'
 import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
@@ -80,7 +81,7 @@ const scene=await view(canvas,$('map')).catch(error=>{
   $('actions').inert=true
   throw error
 })
-const names={university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
 const marchLabels={
@@ -183,8 +184,12 @@ function refresh(){
     +'<span id="population"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t(game.settings.mapType==='plains'?'Ebene':'Flusswacht')
-  $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
+  $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+  if(e?.type==='carcass'){
+    const seconds=Math.max(0,Math.ceil((e.born+kernel.deer_lifetime()-game.tick)/10))
+    $('info').textContent+=' · '+t('Verdirbt in')+' '+seconds+' s'
+  }
   if(e?.owner>=0&&e.owner!==player&&game.teams){
     if(!observer())$('info').textContent+=' · '+t(allied(e.owner)?'Verbündet':'Feindlich')
     $('info').textContent+=' · '+t(game.roles?.[e.owner]==='computer'?'Computer':'Spieler')+' '+(e.owner+1)+' · Team '+(game.teams[e.owner]+1)
@@ -383,7 +388,7 @@ const box=$('box')
 function rally(x,z,target){
   const site=ids.length===1&&game?.entities.find(e=>e.id===ids[0]&&e.owner===player)
   if(game?.winner!=null||!site||site.buildLeft||!['town','capital','barracks','archery'].includes(site.type))return false
-  const gather=isTown(site.type)&&target&&!target.remembered&&
+  const gather=isTown(site.type)&&target&&target.type!=='deer'&&!target.remembered&&
     (target.owner===-1||target.type==='farm'&&target.owner===player)
   send('rally',gather?{target:target.id}:{x,z})
   rallySite=null;notice('')
@@ -452,6 +457,17 @@ canvas.onpointerup=e=>{
       if(e.shiftKey){building=kind;scene.preview(kind,player);notice('Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)}
     }
   }else if(e.button===2&&ids.length){
+    if(!target?.remembered&&(target?.type==='deer'||target?.type==='carcass')){
+      // Keep soldiers out of a mixed hunting party to preserve the food yield.
+      const party=game.entities.filter(u=>u.owner===player&&ids.includes(u.id))
+      const hunters=party.filter(u=>u.type==='villager')
+      const type=hunters.length?'gather':'attack'
+      const actors=hunters.length?hunters:party.filter(u=>u.type==='soldier'&&target.type==='deer')
+      if(!actors.length)return notice('Bitte nur Bürger auswählen')
+      scene.confirm(hit,type)
+      send(type,{ids:actors.map(u=>u.id),target:target.id})
+      return
+    }
     const repair=target?.hp<target?.maxHp&&target.queue&&ids.every(id=>game.entities.find(u=>u.id===id)?.type==='villager')
     const type=!target||target.remembered?'move':target.owner<0?'gather':allied(target.owner)?'move':target.owner!==player?'attack':
       target.buildLeft?'build':repair?'repair':target.type==='farm'?'gather':'move'

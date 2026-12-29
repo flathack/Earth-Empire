@@ -2,6 +2,7 @@
 pub mod civic;
 pub mod construction;
 pub mod harvest;
+pub mod hunting;
 pub mod placement;
 pub mod plains;
 pub mod production;
@@ -31,10 +32,11 @@ enum Kind {
     Villager,
     Soldier,
     Berries,
+    Deer,
 }
 
 /// ABI v1. Header: ABI, generator version, generator state, seats.
-/// Followed by 24 rows per seat, then neutral deposits. Each row is
+/// Followed by 24 rows per seat, then deposits and deer. Each row is
 /// [kind, x, z]. Doubles preserve the original river's unrounded offsets.
 pub fn map_rows(seats: u32, seed: Option<u32>) -> Option<Vec<f64>> {
     use Kind::*;
@@ -83,10 +85,19 @@ pub fn map_rows(seats: u32, seed: Option<u32>) -> Option<Vec<f64>> {
             );
         }
     }
-    if let Some(map) = layout {
-        for (kind, [x, z]) in map.resources {
+    if let Some(map) = &layout {
+        for &(kind, [x, z]) in &map.resources {
             rows.extend([kind as f64, x, z]);
         }
+    }
+    // Append wildlife after all existing deposits to preserve their order.
+    for &[x, z] in starts {
+        let [px, pz] = if layout.is_some() {
+            plains::radial_position(x, z, 0., -12.)
+        } else {
+            [x - 140_f64.sqrt() * z.signum(), z + 2. * z.signum()]
+        };
+        rows.extend([Deer as u32 as f64, px, pz]);
     }
     Some(rows)
 }
@@ -130,7 +141,7 @@ mod tests {
         }
         for seats in 1..=8 {
             let data = map_rows(seats, None).unwrap();
-            assert_eq!(data.len(), 4 + 72 * seats as usize);
+            assert_eq!(data.len(), 4 + 75 * seats as usize);
             assert_eq!(&data[4..7], &[4., -10., 16.]);
             assert!(map_rows(seats, Some(0)).unwrap().len() > data.len());
         }

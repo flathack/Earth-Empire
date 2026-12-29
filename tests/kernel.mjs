@@ -14,6 +14,10 @@ try{
     if(response.headers.get('Content-Type')!=='application/wasm')throw Error('Incorrect WASM MIME type')
     const {instance}=await WebAssembly.instantiateStreaming(response)
     const {generate,rows_ptr,memory}=instance.exports
+    const {deer_health,deer_meat,deer_spoiled,deer_stride}=instance.exports
+    if(deer_health()!==12||deer_meat(0)!==120||deer_meat(1)!==24||
+      deer_spoiled(1199)||!deer_spoiled(1200)||deer_stride(40,0)!==.06||deer_stride(100,0)!==-.06)
+      throw Error('Unexpected hunting rules')
     for(const args of [[0,0,0],[9,1,1],[1,2,0],[2,0,1]]){
       if(generate(...args)!==0)throw Error('Invalid map accepted')
     }
@@ -39,7 +43,7 @@ try{
       assert.equal(game.entities.length,(rows.length-4)/3,context)
       for(const [i,e] of game.entities.entries()){
         const [kind,x,z]=rows.slice(4+3*i,7+3*i)
-        const type=['stone','iron','gold','tree','town','barracks','villager','soldier','berries'][kind]
+        const type=['stone','iron','gold','tree','town','barracks','villager','soldier','berries','deer'][kind]
         assert.deepEqual([e.type,e.x,e.z],[type,x,z],context+', '+profile+', entity '+i)
       }
     }

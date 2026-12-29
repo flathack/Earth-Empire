@@ -1,0 +1,236 @@
+import * as T from 'three'
+
+// Local +Z is the nose. Build each articulated part as one indexed mesh.
+// Instances share the coat, individually coloured surfaces and all geometry.
+const {sin,cos,PI}=Math
+const rigs=new WeakMap()
+const parts=new Map()
+const chestnut=0xa46138,russet=0xb57145,umber=0x613d2b,cream=0xe6cc9f,
+  belly=0xc39c73,hooves=0x372b24,velvet=0x835b37,ivory=0xe0c49a
+
+function fur(){
+  const n=256,pixels=new Uint8Array(n*n*4)
+  let seed=217
+  for(let i=0;i<pixels.length;i+=4){
+    seed=Math.imul(seed,1664525)+1013904223|0
+    const light=177+(seed>>>26)
+    pixels.set([light,light,light,255],i)
+  }
+  const map=new T.DataTexture(pixels,n,n)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  return new T.MeshStandardMaterial({map,vertexColors:true,roughness:.88,bumpMap:map,bumpScale:.0005})
+}
+
+function geometry(build){
+  const pos=[],tints=[],uv=[],indices=[]
+  // Sections are [z, y, lateral radius, dorsoventral radius, colour, x].
+  function sweep(rows,sides=12,pattern){
+    const points=rows.map(([z,y,,,,x=0])=>new T.Vector3(x,y,z))
+    let u=new T.Vector3(1,0,0),length=0
+    rows.forEach(([, ,width,depth,tint],i)=>{
+      const p=points[i],last=points[i-1]??p,next=points[i+1]??p
+      const axis=next.clone().sub(last).normalize()
+      if(Math.abs(axis.dot(u))>.97)u.set(0,0,1)
+      const v=new T.Vector3().crossVectors(axis,u).normalize()
+      u.crossVectors(v,axis).normalize()
+      length+=last.distanceTo(p)
+      for(let j=0;j<sides;j++){
+        const a=2*PI*j/sides,x=cos(a),y=sin(a)
+        const q=p.clone().addScaledVector(u,x*width).addScaledVector(v,y*depth)
+        const color=new T.Color(tint)
+        if(pattern)pattern(color,y,i)
+        color.multiplyScalar(.96+.035*cos(7*i+11*j))
+        pos.push(q.x,q.y,q.z)
+        tints.push(color.r,color.g,color.b)
+        uv.push(1.05*j/sides,length*.35)
+        if(i>0){
+          const from=pos.length/3-1-sides,to=from+(j+1===sides?1-sides:1)
+          indices.push(from,to,from+sides,to,to+sides,from+sides)
+        }
+      }
+    })
+  }
+  build(sweep)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
+}
+
+let material
+function part(parent,name,build,x=0,y=0,z=0){
+  if(!parts.has(name))parts.set(name,geometry(build))
+  const node=new T.Mesh(parts.get(name),material??=fur())
+  node.castShadow=node.receiveShadow=true
+  node.position.set(x,y,z)
+  parent.add(node)
+  return node
+}
+
+function trunk(sweep){
+  sweep([[-.75,.91,0,0,cream],[-.72,.92,.11,.15,cream],
+    [-.645,.914,.19,.207,belly],[-.55,.913,.224,.24,russet],
+    [-.44,.925,.218,.232,chestnut],[-.31,.92,.18,.203,russet],
+    [-.175,.888,.195,.214,russet],[.01,.87,.217,.227,russet],
+    [.15,.873,.22,.24,chestnut],[.285,.891,.217,.254,0x844a2b],
+    [.4,.9,.214,.26,umber],[.487,.913,.199,.239,0x553321],
+    [.567,.938,.16,.193,0x563320],[.655,.972,0,0,umber]],24,(c,y,i)=>{
+      if(y>.83)c.lerp(new T.Color(umber),(y-.83)*3.1)
+      if(y<-.57)c.lerp(new T.Color(i<10?cream:umber),(-y-.57)*1.95)
+    })
+  sweep([[-.66,1.05,0,0,umber],[-.723,1.02,.054,.04,chestnut],
+    [-.776,.968,.05,.033,belly],[-.792,.9,.026,.015,cream],[-.787,.875,0,0,cream]])
+}
+
+function mane(sweep){
+  sweep([[-.059,-.075,0,0,umber],[-.03,-.055,.153,.177,umber],[.029,.014,.175,.204,umber],
+    [.113,.112,.16,.203,0x523323],[.201,.223,.139,.176,0x5c3a28],
+    [.278,.325,.119,.14,umber],[.341,.42,.099,.108,0x845135],
+    [.382,.488,.075,.079,umber],[.4,.51,0,0,umber]],20,
+    (c,y,i)=>{if(i>4&&y<-.55)c.lerp(new T.Color(cream),-.8*y)})
+}
+
+function antlers(sweep,s){
+  function tine(rows){
+    sweep(rows.map(([x,y,z,r,c=velvet])=>[z,y,r,r,c,s*x]),8)
+  }
+  tine([[.052,.051,.003,.026],[.073,.124,-.012,.03],[.123,.191,-.043,.022],
+    [.19,.287,-.109,.021],[.231,.354,-.186,.02],[.259,.443,-.289,.016],
+    [.248,.528,-.35,.012,belly],[.219,.607,-.362,0,ivory]])
+  tine([[.082,.141,-.021,.018],[.094,.177,.042,.016],[.101,.21,.122,.01,belly],
+    [.093,.264,.17,0,ivory]])
+  tine([[.145,.223,-.067,.017],[.166,.275,-.017,.014],[.178,.353,.011,.01,belly],
+    [.17,.418,.061,0,ivory]])
+  tine([[.226,.347,-.185,.015],[.24,.412,-.138,.013],[.245,.49,-.103,.008,belly],
+    [.226,.565,-.065,0,ivory]])
+  tine([[.254,.44,-.286,.014],[.275,.508,-.27,.011],[.291,.57,-.237,.008,belly],
+    [.29,.628,-.199,0,ivory]])
+  tine([[.244,.517,-.344,.011],[.297,.539,-.38,.009,belly],[.341,.58,-.407,0,ivory]])
+}
+
+function skull(sweep){
+  sweep([[-.1,.023,0,0,umber],[-.065,.017,.089,.092,umber],
+    [.012,.017,.114,.117,0x714127],[.068,.011,.113,.121,0x875338],
+    [.121,-.016,.098,.104,0x935c39],[.178,-.051,.075,.091,0x825239],
+    [.248,-.102,.062,.066,0x86563d],[.297,-.131,.064,.057,belly],
+    [.327,-.143,.047,.045,0x392c25],[.345,-.15,0,0,hooves]],18,
+    (c,y)=>{if(y<-.65)c.lerp(new T.Color(cream),-y*.93)})
+  sweep([[.293,-.115,.049,.043,hooves],[.324,-.126,.061,.041,0x251e1a],
+    [.35,-.145,.044,.032,0x181818],[.364,-.15,0,0,hooves]])
+  for(const s of [-1,1]){
+    antlers(sweep,s)
+    const x=.104*s
+    sweep([[.044,.027,0,0,umber,x],[.066,.038,.011,.008,0xb78658,x],[.09,.039,.012,.008,0xb78658,x],
+      [.137,.025,0,0,belly,x]],10)
+    sweep([[.057,.017,0,0,hooves,x],[.079,.012,.017,.017,0x170f0b,x],
+      [.092,.012,.015,.016,0x1e150f,x],[.119,.002,0,0,hooves,x]],10)
+    sweep([[.078,.017,0,0,cream,s*.12],[.083,.019,.003,.003,0xffffff,s*.12],
+      [.086,.018,0,0,cream,s*.12]],6)
+    sweep([[.29,-.162,0,0,hooves,s*.058],[.31,-.17,.003,.004,hooves,s*.057],
+      [.346,-.177,0,0,hooves,s*.027]],6)
+  }
+}
+
+function ear(sweep){
+  sweep([[0,0,.02,.018,umber],[0,.05,.042,.026,russet],[0,.11,.05,.025,belly],
+    [0,.163,.033,.014,umber],[0,.208,0,0,0x382519]],12,
+    (c,y)=>{if(y>.36)c.lerp(new T.Color(cream),y)})
+}
+
+function thigh(sweep){
+  sweep([[0,.19,0,0,chestnut],[-.014,.115,.091,.124,chestnut],
+    [0,.02,.11,.148,russet],[.026,-.074,.108,.146,russet],
+    [.068,-.168,.087,.124,chestnut],[.089,-.24,.065,.08,belly],
+    [.042,-.335,.046,.069,chestnut],[-.005,-.438,.028,.048,umber],
+    [0,-.498,.031,.034,chestnut],[0,-.538,0,0,umber]],14)
+}
+function forearm(sweep){
+  sweep([[0,.162,0,0,umber],[.005,.051,.081,.099,umber],
+    [-.021,-.085,.071,.091,0x734324],[-.042,-.177,.059,.075,0x874c29],
+    [-.012,-.29,.038,.058,russet],[0,-.4,.024,.033,umber],
+    [0,-.455,.029,.036,chestnut],[0,-.49,0,0,umber]])
+}
+function shin(sweep){
+  sweep([[0,.04,0,0,umber],[0,0,.029,.035,chestnut],
+    [0,-.094,.022,.026,0x945a38],[0,-.24,.019,.024,chestnut],
+    [-.007,-.305,.026,.032,umber],[0,-.345,.026,.029,belly],
+    [.007,-.38,.027,.035,umber],[.008,-.4,0,0,hooves]],10)
+}
+function hoof(sweep){
+  for(const s of [-1,1])sweep([[0,.023,0,0,umber,s*.012],[.004,.003,.013,.028,hooves,s*.012],
+    [.014,-.029,.017,.049,hooves,s*.016],[.018,-.046,.016,.051,0x2e2521,s*.017],
+    [.02,-.05,0,0,hooves,s*.017]],8)
+}
+
+export function deer(dead=false){
+  const root=new T.Group()
+  const body=part(root,'body',trunk)
+  const neck=part(body,'mane',mane,0,.966,.433)
+  const head=part(neck,'skull',skull,0,.485,.382)
+  const ears=[],legs=[]
+  for(const side of [-1,1]){
+    ears.push(part(head,'ear',ear,.083*side,.025,-.054))
+    for(const back of [false,true]){
+      const arm=part(body,back?'thigh':'forearm',back?thigh:forearm,
+        side*(back?.129:.126),back?.902:.881,back?-.49:.403)
+      const shank=part(arm,'shin',shin,0,back?-.5:-.455,0)
+      const foot=part(shank,'hoof',hoof,0,-.38,0)
+      legs.push({arm,shank,foot,side,back})
+    }
+  }
+  rigs.set(root,{body,neck,head,ears,legs,dead})
+  if(dead){
+    body.rotation.z=PI/2
+    body.position.set(.785,.224,0)
+    neck.rotation.x=.61
+    head.rotation.set(-.32,-.38,-.36)
+    ears[0].rotation.z=.34
+    ears[1].rotation.z=-.8
+    for(const {arm,shank,foot,side,back} of legs){
+      arm.rotation.x=back?.44+side*.24:-.49+side*.23
+      shank.rotation.x=back?-.74:1.55+side*.32
+      foot.rotation.x=-.19
+    }
+  }else deerPose(root,0,false,0)
+  return root
+}
+
+// A trot uses diagonal pairs. Solve the knee and hock from the hoof goal so
+// the contact phase stays on the terrain even as the shoulder line rises.
+export function deerPose(node,time,moving,id=0){
+  const rig=rigs.get(node)
+  if(!rig||rig.dead)return
+  const {body,neck,head,ears,legs}=rig
+  const t=time+id*.579
+  const phase=t*9.5
+  const graze=moving?0:T.MathUtils.smoothstep(sin(t*.61),.09,.69)
+  const rise=moving?.016*cos(2*phase)-.023:.003*sin(3*t)
+  body.position.y=rise
+  neck.rotation.x=moving?.39+.055*sin(2*phase):.025+graze*2.03+.017*sin(t*4)
+  head.rotation.x=(moving?.055:graze*1.02+.037*sin(2*t))-neck.rotation.x
+  head.rotation.y=.097*sin(t*1.7)
+  for(let i=0;i<ears.length;i++){
+    const pinna=ears[i]
+    pinna.rotation.z=(i? -1:1)*(.94+.13*sin(t*3+i))
+    pinna.rotation.x=-.29+.17*cos(t*4+i)
+  }
+  for(const {arm,shank,foot,side,back} of legs){
+    const a=back?.5:.455,b=.38
+    const stride=side*(back?-1:1)
+    const z=(back?-.104:.01)+(moving?.219*stride*sin(phase):.037*side)
+    const lift=moving?.135*Math.max(0,stride*cos(phase))**2:0
+    const y=arm.position.y+rise-.059-lift
+    const dist=Math.hypot(y,z)
+    const bend=(back?-1:1)*Math.acos(T.MathUtils.clamp((dist*dist-a*a-b*b)/(2*a*b),-1,1))
+    arm.rotation.x=-Math.atan2(z,y)-Math.atan2(b*sin(bend),a+b*cos(bend))
+    shank.rotation.x=bend
+    foot.rotation.x=-bend-arm.rotation.x-lift*2
+  }
+}

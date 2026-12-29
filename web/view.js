@@ -11,6 +11,7 @@ import {catalogue} from './army.js'
 import {roofDetail} from './lodge.js'
 import {pose,detail} from './people.js'
 import {releaseRig} from './rig.js'
+import {deer,deerPose} from './deer.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
 import * as T from 'three'
@@ -143,7 +144,9 @@ export async function view(canvas,map){
       live.add(e.id)
       const old=nodes.get(e.id)
       if(!old||old.userData.unit!==e.unit||old.userData.type!==e.type){
-        const node=model(e,byId.get(e.unit)?.gear)
+        const animal=e.type==='deer'||e.type==='carcass'
+        const node=animal?deer(e.type==='carcass'):model(e,byId.get(e.unit)?.gear)
+        if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.type=e.type
         node.userData.unit=e.unit
         if(old){releaseRig(old);scene.remove(old);node.rotation.copy(old.rotation)}
@@ -160,6 +163,12 @@ export async function view(canvas,map){
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
       }
       const node=nodes.get(e.id)
+      // Keep trotting for the entire server step, including interpolated frames.
+      if(e.type==='deer'&&node.userData.step!==state.tick){
+        const prev=node.userData
+        prev.trotting=prev.step!==undefined&&(prev.x!==e.x||prev.z!==e.z)
+        prev.step=state.tick;prev.x=e.x;prev.z=e.z
+      }
       if(e.shot?.tick===state.tick && node.userData.shot?.tick!==state.tick){
         node.userData.shot={...e.shot,time:recording?.time??performance.now()}
       }
@@ -326,13 +335,17 @@ export async function view(canvas,map){
       for(const e of game.entities){
         const node=nodes.get(e.id)
         if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
-        if(!['soldier','villager'].includes(e.type))continue
+        if(!['soldier','villager','deer'].includes(e.type))continue
         const dx=e.x-node.position.x,dz=e.z-node.position.z,moving=Math.hypot(dx,dz)>.02
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         else if(e.facing!==undefined)node.rotation.y=e.facing
         const f=recording?.speed===0?1:1-Math.exp(-dt*23*(recording?.speed??1))
         node.position.x+=dx*f;node.position.z+=dz*f
         node.position.y=height(node.position.x,node.position.z)
+        if(e.type==='deer'){
+          deerPose(node,world*.001,node.userData.trotting,e.id)
+          continue
+        }
         const aiming=e.order?.target??(game.tick-e.shot?.tick<2?e.shot.target:null)
         if(!moving&&aiming){
           const target=nodes.get(aiming)

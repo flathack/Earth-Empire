@@ -28,7 +28,7 @@ test('seeded towns have matching supplies, clear footprints and space inside the
     for(const town of towns){
       const counts={}
       for(const e of all.filter(e=>distance(e,town)<15))counts[e.type]=(counts[e.type]||0)+1
-      assert.deepEqual(counts,{town:1,barracks:1,villager:4,soldier:2,berries:1,stone:1,iron:1,gold:1,tree:12})
+      assert.deepEqual(counts,{town:1,barracks:1,villager:4,soldier:2,berries:1,stone:1,iron:1,gold:1,tree:12,deer:1})
     }
     for(const [i,e] of all.entries()){
       assert.ok(Math.max(Math.abs(e.x),Math.abs(e.z))+footprint(e)<50)

@@ -66,9 +66,14 @@ export function createGame(count=2,input) {
       if(type==='soldier')equip(entity,troop)
     }
   }
-  if(layout.generator){
-    game.mapGenerator=layout.generator
-    for(const [type,x,z] of layout.resources)spawn(game,type,-1,x,z)
+  if(layout.generator)game.mapGenerator=layout.generator
+  // Keep the original allocation sequence for camps and recruited units.
+  let wildlife=-2
+  for(const [type,x,z] of layout.resources){
+    if(type==='deer'){
+      const hp=kernel.deer_health()
+      game.entities.push({id:wildlife--,type,owner:-1,x,z,home:x,hp,maxHp:hp})
+    }else spawn(game,type,-1,x,z)
   }
   return game
 }
@@ -157,7 +162,7 @@ export function command(game,owner,cmd) {
     if(units.length!==1||!['town','capital','barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
     if(kind==='clear'){delete site.rally;return null}
     if(cmd.target!==undefined){
-      if(!isTown(site.type)||!target?.hp||!Object.hasOwn(yields,target.type))return 'target'
+      if(!isTown(site.type)||target?.type==='deer'||!target?.hp||!Object.hasOwn(yields,target.type))return 'target'
       if(target.type==='farm'&&(target.owner!==owner||target.buildLeft))return 'target'
       site.rally={type:'gather',target:target.id,x:target.x,z:target.z}
     }else{
@@ -251,7 +256,8 @@ export function command(game,owner,cmd) {
     order = {type,x,z}
     if(cmd.engage===true)order.engage=true
   } else if (type==='attack') {
-    if (!target || target.planned || !hostile(game,owner,target.owner)) return 'target'
+    if (!target || target.planned) return 'target'
+    if(target.type==='deer'?!units.every(e=>e.type==='soldier'):!hostile(game,owner,target.owner))return 'target'
     if(!units.some(e=>hit(game,e,target)>0))return 'targetClass'
     order = {type,target:target.id}
   } else if (type==='build' || type==='gather') {
@@ -262,7 +268,7 @@ export function command(game,owner,cmd) {
         if(target.owner!==owner||target.buildLeft||units.length!==1||
           !game.entities.some(e=>e.id===target.granary&&e.hp>0))return 'target'
         if(game.entities.some(e=>e.order?.type==='gather'&&e.order.target===target.id&&!ids.has(e.id)))return 'occupied'
-      }else if(target.owner!==-1)return 'target'
+      }else if(target.owner!==-1||!Object.hasOwn(yields,target.type))return 'target'
       if(game.settings&&!mineOpen(game.entities,target,ids))return 'miners'
       order = {type,target:target.id}
     } else if (cmd.target!==undefined) {
@@ -478,6 +484,15 @@ function strike(game,e,target,weapon,zones){
   const points=hit(game,e,target,zones)
   if(!points&&!hit(game,e,target)){e.order=null;return}
   target.hp=Math.max(0,target.hp-points)
+  if(target.type==='deer'&&points){
+    if(e.type==='soldier')target.military=true
+    if(!target.hp){
+      const hp=kernel.deer_meat(!!target.military)
+      Object.assign(target,{type:'carcass',hp,maxHp:hp,born:game.tick})
+      delete target.home
+      delete target.military
+    }
+  }
   // Same accelerated scenario clock as production (2 ticks per raw second).
   e.cooldown=weapon?Math.max(1,Math.round(weapon.interval*2)):10
   if(weapon&&weapon.range>1.5)e.shot={tick:game.tick,target:target.id}
@@ -609,7 +624,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   }
   if (!target?.hp || a.type==='build' && !target.buildLeft || a.type==='repair'&&target.hp===target.maxHp) {e.order=null;return}
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
-  if(a.type==='attack'&&!hostile(game,e.owner,target.owner)){e.order=null;return}
+  if(a.type==='attack'&&target.type!=='deer'&&!hostile(game,e.owner,target.owner)){e.order=null;return}
   const weapon=a.type==='attack'&&e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
   const reach=weapon?radius(target)+Math.max(.7,weapon.range):
     target.type==='farm'?.5:radius(target)+.7
@@ -621,7 +636,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   if(a.type==='repair'){
     joinCrew(game,nav,repairs,target,e)
   }else if(a.type==='populate')populate(e,target,game.players[e.owner])
-  else if (a.type==='attack') {
+  else if (a.type==='attack'||a.type==='gather'&&target.type==='deer') {
     strike(game,e,target,weapon,zones)
   } else if (a.type==='build') {
     if(target.planned){
@@ -672,6 +687,16 @@ function reinforce(game,owner){
 export function step(game) {
   if (game.winner!==null) return
   game.tick++
+  for(const animal of game.entities){
+    if(animal.type==='carcass'&&kernel.deer_spoiled(game.tick-animal.born))animal.hp=0
+    if(animal.type!=='deer')continue
+    const dx=kernel.deer_stride(game.tick,-2-animal.id)
+    if(!dx)continue
+    const next={x:animal.x+dx,z:animal.z}
+    if(Math.abs(next.x-animal.home)<=1.200001&&onMap(next,game.settings)&&
+      !game.entities.some(site=>site!==animal&&site.hp&&!site.planned&&!mobile(site)&&
+        distance(next,site)<radius(site)+radius(animal)))animal.x=next.x
+  }
   // Resolve departures before movement, combat and production. Keep the
   // victory transition on a tick boundary for saves and replay checksums.
   if(game.players.some(p=>p.resigned))

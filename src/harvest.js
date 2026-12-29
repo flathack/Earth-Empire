@@ -2,7 +2,7 @@ import {kernel} from '../web/kernel.js'
 import {harvestCost} from '../web/research.js'
 import {seesContact} from './visibility.js'
 
-export const yields={farm:'food',tree:'wood',berries:'food',stone:'stone',gold:'gold',iron:'iron'}
+export const yields={deer:'food',carcass:'food',farm:'food',tree:'wood',berries:'food',stone:'stone',gold:'gold',iron:'iron'}
 
 export function mineOpen(entities,site,ids){
   if(!['stone','iron','gold'].includes(site.type))return true
