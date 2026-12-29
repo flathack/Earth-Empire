@@ -145,13 +145,13 @@ for(const profile of ['EE','AoC'])test(profile+' preserves paid training through
   assert.ok(game.entities.slice(-2).every(e=>e.unit==='maceman'))
 })
 
-test('research, troop type upgrades and unsupported attribute orders are distinct',()=>{
+test('research, troop type upgrades and attribute orders are distinct',()=>{
   const game=createGame(2,{startEpoch:3,stock:'deathmatch'})
   const site=find(game,'barracks'),town=find(game,'town')
   const before=structuredClone(game)
   assert.equal(order(game,town,'research',{kind:'maceman'}),'invalid')
   assert.equal(order(game,site,'upgrade',{kind:'research'}),'epoch')
-  assert.ok(order(game,find(game,'soldier'),'attribute',{kind:'attack'}))
+  assert.ok(order(game,find(game,'soldier'),'attribute',{kind:'maceman'}))
   assert.deepEqual(game,before)
   assert.equal(order(game,town,'research',{kind:'research'}),null)
   tick(game,town.queue[0].left)

@@ -137,6 +137,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   return {
     ...(game.movement>=7?{movement:game.movement}:{}),
     ...(game.fishing?{fishing:game.fishing}:{}),
+    ...(game.attributes&&game.settings?{attributes:game.attributes}:{}),
     ...(game.shipyard?{shipyard:game.shipyard}:{}),
     ...(game.foraging?{foraging:game.foraging}:{}),
     ...(game.transport?{transport:game.transport}:{}),

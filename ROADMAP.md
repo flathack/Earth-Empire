@@ -4,6 +4,9 @@
 
 Der [Regelkatalog](docs/regelkatalog.md) prüft beide Profile und den Abgleich mit der privaten Gold-Installation (#64). [Jagd und Sammeln](docs/epochen.md#jagd-und-sammeln) ergänzen die Wirtschaftsforschung auf 27 Stufen (#69).
 [Schiffsreparaturen](docs/epochen.md#schiffsreparatur) wirken auf eigene und verbündete Boote. Damit sind 37 von 88 Forschungsstufen im Grundspiel spielbar (#69).
+[Einheitenattribute](docs/attribute.md) gelten für 38 ausbildbare Landtypen in EE und 39 in AoC. Der Test deckt die 20 bzw. 21 bezahlbaren Landaufwertungen einschließlich laufender Produktion und Laden ab (#69).
+
+Der lokale Abgleich deckt 88 Forschungsstufen ab. Im Hauptspiel fehlen noch [Hospital #152](https://github.com/flathack/Earth-Empire/issues/152), [Tempel #153](https://github.com/flathack/Earth-Empire/issues/153) und [Schutzradius #99](https://github.com/flathack/Earth-Empire/issues/99).
 
 ## Zielarchitektur
 

@@ -17,9 +17,10 @@ import {buildings,buildingCosts,footprint as radius,checkSite} from '../web/cons
 import {civic,isTown,staffCount} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
+import {quote,levels,value} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
-import {equip,completeUpgrade} from './army.js'
+import {equip,completeUpgrade,finishImprovements} from './army.js'
 import {technologies,techById,available,dockLevel,enabled} from '../web/research.js'
 import {advancement,settingsFor} from '../web/epochs.js'
 // River settlement scenario. All clocks are integer simulation ticks (10 Hz).
@@ -55,7 +56,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -160,6 +161,18 @@ export function command(game,owner,cmd) {
   if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
+  if(type==='attribute'){
+    const selected=units[0]
+    if(!game.attributes||!game.settings||units.length!==1||selected.type!=='soldier'||!selected.hp)return 'invalid'
+    const unit=catalogue(game.settings.profile).byId.get(selected.unit)
+    const offer=quote(game.settings.profile,p,unit,kind)
+    if(!offer)return 'invalid'
+    if(!pay(p,kind,offer.price))return 'resources'
+    p.improvements??={}
+    const entry=p.improvements[offer.root]??={levels:0}
+    Object.assign(entry,{unit:unit.id,kind,left:kernel.attribute_ticks()})
+    return null
+  }
   if(type==='disembark')return disembark(game,units,cmd)
   if(units.some(e=>e.transport)&&!['move','stop'].includes(type))return 'unit'
   if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target,game.settings)
@@ -409,6 +422,7 @@ function navigation(game,owner) {
   if (cached && buildings.length===cached.buildings.length &&
       buildings.every((e,i)=>e===cached.buildings[i])) return cached
   const nav=graph(buildings,game.settings)
+  nav.player=game.players[owner]
   cache.set(owner,nav)
   return nav
 }
@@ -536,7 +550,11 @@ function approach(nav,unit,target,reach) {
     dest=waypoint
   }
   const len=distance(unit,dest)
-  const speed=unit.type==='soldier'?0.45:0.36
+  let speed=unit.type==='soldier'?0.45:0.36
+  if(unit.unit&&nav.player.improvements){
+    const type=catalogue(nav.settings.profile).byId.get(unit.unit)
+    speed=value(type,levels(nav.settings.profile,nav.player,type),2,speed)
+  }
   const remaining=dest===target ? len-reach : len
   if (dest!==target && remaining<=speed) {
     unit.x=dest.x
@@ -556,6 +574,8 @@ function hit(game,attacker,target,zones=[]){
   const {byId}=catalogue(profile)
   const object=e=>e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
   return damage(profile,object(attacker),object(target),{
+    attackLevels:attacker.due?attacker.levels??0:levels(profile,game.players[attacker.owner],byId.get(attacker.unit)),
+    defenseLevels:levels(profile,game.players[target.owner],byId.get(target.unit)),
     morale:Math.max(target.morale??0,moraleFor(zones,target)),
     computerDifficulty:game.roles?.[attacker.owner]==='computer'?game.settings.difficulty:undefined
   })
@@ -602,7 +622,8 @@ function strike(game,e,target,weapon,zones){
       const aim={sx:e.x,sz:e.z,x:target.x,z:target.z}
       Object.assign(e.shot,aim,{flight})
       game.projectiles??=[]
-      game.projectiles.push({id,owner,unit,...aim,target:target.id,tick:game.tick,due:game.tick+flight})
+      const packed=levels(game.settings.profile,game.players[owner],weapon)
+      game.projectiles.push({id,owner,unit,...(packed?{levels:packed}:{}),...aim,target:target.id,tick:game.tick,due:game.tick+flight})
       return
     }
   }
@@ -619,12 +640,16 @@ function strike(game,e,target,weapon,zones){
   retaliate(game,target,e)
 }
 
+function effectiveRange(game,e,weapon){
+  return kernel.weapon_range(weapon?value(weapon,levels(game.settings.profile,game.players[e.owner],weapon),3,weapon.range):0)
+}
+
 // Only guards may leave their waypoint to intercept a nearby enemy.
 // Ties keep entity order. Never acquire a hidden foundation or a contact
 // beyond the unit's own vision, even with a long-range weapon.
 function engage(game,e,zones,nav,grid){
   const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
-  const range=kernel.weapon_range(weapon?.range??0)
+  const range=effectiveRange(game,e,weapon)
   let target,best=Infinity
   for(const other of game.entities){
     if(!hostile(game,e.owner,other.owner)||!other.hp||other.planned)continue
@@ -769,7 +794,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
   if(a.type==='attack'&&target.type!=='deer'&&!hostile(game,e.owner,target.owner)){e.order=null;return}
   const weapon=a.type==='attack'&&e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
-  const reach=weapon?radius(target)+kernel.weapon_range(weapon.range):
+  const reach=weapon?radius(target)+effectiveRange(game,e,weapon):
     target.type==='farm'?.5:radius(target)+.7
   const {x,z}=e
   if (!approach(nav,e,target,reach)){
@@ -845,6 +870,7 @@ function repairFleet(game){
 export function step(game) {
   if (game.winner!==null) return
   game.tick++
+  if(game.attributes&&game.settings)finishImprovements(game)
   for(const animal of game.entities){
     if(animal.type==='carcass'&&kernel.deer_spoiled(game.tick-animal.born))animal.hp=0
     if(animal.type!=='deer')continue
@@ -916,7 +942,10 @@ export function step(game) {
         Object.assign(recruit,{transport:true,passengers:[],hp,maxHp:hp})
       }
       if(job.kind==='boat'&&p.boatLevel)refit(recruit,p.boatLevel)
-      if(job.unit)equip(recruit,catalogue(game.settings.profile).byId.get(job.unit))
+      if(job.unit){
+        const type=catalogue(game.settings.profile).byId.get(job.unit)
+        equip(recruit,type,levels(game.settings.profile,p,type))
+      }
       // Recheck exhausted sources and worker limits at graduation. On a
       // rejected assignment the recruit stays idle at the safe exit.
       if(e.rally)command(game,e.owner,{...e.rally,ids:[recruit.id]})

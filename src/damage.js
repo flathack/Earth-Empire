@@ -116,7 +116,10 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   // never taken from a player's order or inferred from the terrain.
   const expansion=profile==='AoC'
   const difficulty=expansion&&options.computerDifficulty
-  return kernel.direct_damage(attack,armor,attacker.weapon,target.weapon,percent,
+  const strength=options.attackLevels?kernel.attribute_value(attackerObjectID,options.attackLevels,0,attack):attack
+  const shield=options.defenseLevels&&attacker.weapon<3?
+    kernel.attribute_value(targetObjectID,options.defenseLevels,4+attacker.weapon,armor):armor
+  return kernel.direct_damage(strength,shield,attacker.weapon,target.weapon,percent,
     morale,moraleLimit,roundingMode(rounding),
     options.objectClass===5?options.heightDifference:NaN,
     expansion&&!!options.aocStatus,difficulty==='easy'?66:difficulty==='hard'?150:100)

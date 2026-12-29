@@ -15,6 +15,20 @@ const effects=new Map([
   ['Goldabbau verbessern','gold'],['Eisenabbau verbessern','iron'],['Feldarbeit verbessern','farm'],
   ['Gebäudesicht erweitern','buildingSight'],['Gebäudestabilität verbessern','buildingHp'],
   ['Tribut günstiger machen','fee'],
+  ['Bürger und Hunde widerstandsfähiger machen, Bürgerangriff stärken','citizenCombat'],
+  ['Heiltempo und Wirkungsradius erhöhen','healing'],
+  ['Bürger beschleunigen','citizenSpeed'],
+  ['Bevölkerungslimit um je fünf Plätze erhöhen','population'],
+  ['Schutzradius der Universität vergrößern','universityWard'],
+  ['Propheten widerstandsfähiger machen','prophetHp'],
+  ['Propheten beschleunigen','prophetSpeed'],
+  ['Aktionsradius der Propheten vergrößern','prophetRange'],
+  ['Schutzradius des Tempels erweitern','templeWard'],
+  ['Priester widerstandsfähiger machen','priestHp'],
+  ['Priester beschleunigen','priestSpeed'],
+  ['Bekehrungsreichweite erhöhen','conversionRange'],
+  ['Erst Priester, danach auch Gebäude als Ziele zulassen','conversionTarget'],
+  ['Erholung zwischen Bekehrungen beschleunigen','conversionCooldown'],
 ])
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 const reference=new Map()
@@ -26,7 +40,8 @@ for(const line of read('docs/recherche/forschung.md').split(/\r?\n/)){
   for(const epoch of ages.split(',').map(Number)){
     assert.ok(Number.isInteger(epoch)&&epoch>previous&&epoch<=14)
     previous=epoch
-    const key=[site,effects.get(what)??what,epoch].join('/')
+    assert.ok(effects.has(what),'Unknown documented effect '+what)
+    const key=[site,effects.get(what),epoch].join('/')
     assert.ok(!reference.has(key),key)
     reference.set(key,{site,epoch})
   }
@@ -47,8 +62,8 @@ const upgrades=ee.units.filter(u=>u.previous)
 console.log('EE research',ee.research.length,'of',reference.size,'land unit pairs',upgrades.length)
 
 if(process.argv.includes('--local')){
-  const rows=name=>{
-    const [header,...lines]=read('local/recherche/EE/'+name+'.csv').replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/)
+  const rows=(name,dir='EE/')=>{
+    const [header,...lines]=read('local/recherche/'+dir+name+'.csv').replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/)
     const keys=header.split(';')
     return lines.map(line=>{
       const values=line.split(';')
@@ -56,9 +71,65 @@ if(process.argv.includes('--local')){
       return Object.fromEntries(keys.map((k,i)=>[k,values[i].replace(/^"(.*)"$/,'$1').replaceAll('""','"')]))
     })
   }
+  // Compare each active entry to one documented stage, including effects
+  // still unavailable for purchase. Multi-effect entries count only once.
+  const buildings=new Map([['b  Temple','temple'],['b  Hospital','hospital'],
+    ['b  University','university'],['b  Town Center','town'],['b  Granary','granary']])
+  const field=new Map([
+    ['town/Stein','stone'],['town/Holz','wood'],['town/Eisen','iron'],['town/Gold','gold'],
+    ['town/Jagd/Sammeln A+Jagd/Sammeln B','forage'],['granary/Feldarbeit','farm'],
+    ['university/Sicht','buildingSight'],['university/Lebenspunkte','buildingHp'],
+    ['university/Tribut','fee'],['university/Bereichseffekt/b  Dock','dockRepair'],
+    ['university/Bereichseffekt/b  University','universityWard'],
+    ['hospital/Angriff+Lebenspunkte+Lebenspunkte','citizenCombat'],
+    ['hospital/Bewegung','citizenSpeed'],['hospital/Bevölkerungsgrenze','population'],
+    ['hospital/Bereichseffekt/b  Hospital','healing'],
+    ['temple/Bereichseffekt/b  Temple','templeWard'],['temple/Aufladung','conversionCooldown'],
+    ['temple/Lebenspunkte/Prophet','prophetHp'],['temple/Lebenspunkte/Priest','priestHp'],
+    ['temple/Bewegung/Prophet','prophetSpeed'],['temple/Bewegung/Priest','priestSpeed'],
+    ['temple/Reichweite/Prophet','prophetRange'],['temple/Reichweite/Priest','conversionRange'],
+    ['temple/Priester bekehren','conversionTarget'],['temple/Gebäude bekehren','conversionTarget'],
+  ])
+  const entries=rows('EE-Forschung','').filter(r=>r.Hinweis!=='Sonderfall')
+  const actions=rows('Forschungsfolgen'),remaining=new Set(reference.keys())
+  const research=new Map(),keys=new Set()
+  assert.equal(entries.length,88)
+  for(const entry of entries){
+    const site=buildings.get(entry.Zuordnungen.split(' | ')[0])
+    const matches=actions.filter(r=>r.Forschung===entry.Kennung)
+    assert.ok(matches.length&&matches.every(r=>r.Epoche===entry.Block&&r.Schluessel===matches[0].Schluessel))
+    const id=matches[0].Schluessel
+    assert.ok(!keys.has(id)&&!research.has(entry.Kennung))
+    keys.add(id)
+    const fields=matches.filter(r=>r.Aktion==='Attribut')
+    const signature=fields.map(r=>r.Attribut).sort().join('+')
+    const targeted=signature==='Bereichseffekt'||(site==='temple'&&['Lebenspunkte','Bewegung','Reichweite'].includes(signature))
+    const effect=field.get(site+'/'+signature+(targeted?'/'+fields[0].Zielgebiet:''))
+    const key=[site,effect,+entry.Block].join('/')
+    assert.ok(remaining.delete(key),'Missing or duplicate EE reference '+key)
+    research.set(entry.Kennung,{site,effect,epoch:+entry.Block,id})
+  }
+  assert.equal(remaining.size,0)
+  assert.ok(actions.every(r=>research.has(r.Forschung)&&['Attribut','Freischaltung'].includes(r.Aktion)))
+  const links=actions.filter(r=>r.Aktion==='Freischaltung')
+  assert.equal(links.length,63)
+  for(const link of links){
+    const from=research.get(link.Forschung),to=research.get(link.Zieltechnik)
+    assert.ok(to&&from.epoch<to.epoch&&from.site===to.site&&from.effect===to.effect&&!to.requires)
+    to.requires=from.id
+  }
+  validateTiers([...research.values()],14)
+  for(const row of research.values()){
+    const earlier=[...research.values()].filter(r=>r.site===row.site&&r.effect===row.effect&&r.epoch<row.epoch)
+    // The two conversion target permissions are independent in these tables.
+    const expected=row.effect==='conversionTarget'?undefined:earlier.sort((a,b)=>b.epoch-a.epoch)[0]?.id
+    assert.equal(row.requires,expected,row.effect)
+  }
+  console.log('EE local research',research.size,'stages,',links.length,'unlock edges,',actions.length-links.length,'attribute rows')
   const changes=rows('Typwechsel')
   const objects=new Map(rows('Kampf').map(r=>[Number(r.ObjektID),r.Objekt]))
   assert.equal(changes.length,157,'Unexpected number of type changes')
+  assert.equal(new Set(changes.map(r=>JSON.stringify([r.Alt,r.Neu]))).size,156)
   const names=new Map(ee.units.map(u=>[u.id,objects.get(u.object)]))
   const matched=new Set()
   for(const unit of upgrades){

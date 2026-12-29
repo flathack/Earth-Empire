@@ -18,6 +18,6 @@ Im Kartenatlas eine Landschaft und mindestens zwei Plätze wählen, dann **Lobby
 
 ## Entwicklung
 
-[Rust-Plan](ROADMAP.md) · [Regelkatalog](docs/regelkatalog.md) · [Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Mitarbeiten](AGENTS.md) · [Recherche](docs/recherche/README.md)
+[Rust-Plan](ROADMAP.md) · [Regelkatalog](docs/regelkatalog.md) · [Einheiten verbessern](docs/attribute.md) · [Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Mitarbeiten](AGENTS.md) · [Recherche](docs/recherche/README.md)
 
 [Rust lokal bauen und testen](docs/rust.md). Zum Spielen genügt Docker Compose.

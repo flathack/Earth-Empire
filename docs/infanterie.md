@@ -1,5 +1,7 @@
 # Infanterie in Flusswacht
 
+[Attribute verbessern](attribute.md) beschreibt Angriff, Lebenspunkte, Tempo, Reichweite und Schutz einer Aufwertungslinie.
+
 Kaserne auswählen und einen Truppentyp anklicken. Die Ausbildung verbraucht Rohstoffe und reserviert einen Bevölkerungsplatz. Ein Rechtsklick mit ausgewählten Einheiten auf einen sichtbaren Gegner startet den Angriff. Einheiten ohne passendes Angriffsziel erhalten dabei keinen neuen Angriffsbefehl. Der Stinger-Schütze kann ausschließlich Luftziele bekämpfen. Im Szenario gibt es noch keine Flugzeuge.
 
 Im Grundspiel sind 31 Typen und 16 Aufwertungen über alle Epochen verteilt. In der Erweiterung kommt der Wachmann als Nachfolger des Guardian hinzu. Ein Start in einer späteren Epoche schaltet die bis dahin verfügbaren Aufwertungen frei. Beim Aufstieg während einer Partie müssen Spieler die Aufwertungen in der Kaserne bezahlen. Beispiel für die Bronzezeit ab einem Start in der Kupferzeit ist der Wechsel vom Speerträger zur Phalanx. Nach Abschluss wechseln auch Einheiten in anderen Ausbildungswarteschlangen. Verwundete Einheiten behalten ihren relativen Gesundheitszustand gerundet auf ganze Trefferpunkte. Diese Szenarioregeln benötigen noch Vergleichspartien.

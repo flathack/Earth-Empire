@@ -1,5 +1,6 @@
 import {receiveStates,stateCodec} from './state-stream.js'
 import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
+import {attributes,line,levels,quote,value} from './attributes.js'
 import {kernel} from './kernel.js'
 import {hasRiver,hasWater,isGenerated,worldSize,boatPoint} from './terrain-rules.js'
 import {landscapes} from './map-labels.js'
@@ -211,6 +212,12 @@ function priceLabel(kind,site){
 function allied(owner){
   return owner>=0&&owner!==player&&game.teams&&game.teams[owner]===game.teams[player]
 }
+const attrLabels=lang==='de'?
+  ['Angriff','Lebenspunkte','Tempo','Reichweite','Schlagschutz','Pfeilschutz','Stichschutz']:
+  ['Attack','Hit points','Speed','Range','Shock armour','Arrow armour','Pierce armour']
+function stats(u,n){
+  return t('Angriff')+' '+value(u,n,0,u.attack)+' · '+t('Reichweite')+' '+Number(value(u,n,3,u.range).toFixed(3))
+}
 function refresh(){
   const p=game.players[player]
   const units=game.entities.filter(e=>ids.includes(e.id))
@@ -287,14 +294,31 @@ function refresh(){
     if(e.type==='house')$('info').textContent+=' · '+t('Zentren in Reichweite')+' '+zones.filter(z=>within(z,e)).length
     if(e.type==='soldier'||e.type==='villager')$('info').textContent+=' · '+t('Moral')+' '+moraleFor(zones,e)
   }
-  if(unit)$('info').textContent+=' · '+t('Angriff')+' '+unit.attack+' · '+t('Reichweite')+' '+unit.range
+  const mine=game.attributes&&unit&&e.owner===player
+  const improving=mine&&units.length===1
+  const root=mine?line(game.settings.profile,unit):null
+  const entry=root&&p.improvements?.[root]
+  const packed=entry?.levels??0
+  if(unit)$('info').textContent+=' · '+stats(unit,packed)
+  if(improving){
+    $('info').textContent+=' · '+(lang==='de'?'Schritte ':'Steps ')+kernel.attribute_steps(unit.object,packed)+'/'+kernel.attribute_limit()
+    if(entry?.left){
+      $('info').textContent+=' · '+attrLabels[attributes.indexOf(entry.kind)]+' '+Math.ceil(entry.left/10)+' s'
+      progress.hidden=false
+      progress.max=kernel.attribute_ticks()
+      progress.value=progress.max-entry.left
+      progress.setAttribute('aria-label',attrLabels[attributes.indexOf(entry.kind)])
+    }
+  }
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
   const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'||b.type==='university'))
     .flatMap(b=>b.queue.map(q=>q.kind))
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier'].includes(e.type))
   const choice=selectedFormation(units)
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
-  const signature=[p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
+    Object.values(p.improvements).map(r=>r.levels).join(','):''
+  const signature=[unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -322,6 +346,32 @@ function refresh(){
       action(t('Bewachen')+' · '+shortcut('guard',t),()=>{
         building=false;scene.preview(null);notice('');send('guard')
       }).id='guard'
+    }
+  }
+  if(improving&&!entry?.left){
+    const select=document.createElement('select')
+    select.id='attribute'
+    select.setAttribute('aria-label',lang==='de'?'Einheitentyp verbessern':'Improve unit type')
+    for(const [i,kind] of attributes.entries()){
+      const offer=quote(game.settings.profile,p,unit,kind)
+      if(!offer)continue
+      const rank=kernel.attribute_rank(packed,i)+1
+      const cost=Object.entries(offer.price).map(([k,n])=>n+' '+names[k]).join(' + ')
+      const steps=kernel.attribute_steps(unit.object,offer.next)-kernel.attribute_steps(unit.object,packed)
+      const base=[unit.attack,unit.hp,100,unit.range][i]
+      const display=n=>Number(value(unit,n,i,base).toFixed(3))+(i===2?'%':'')
+      const change=base===undefined?'':(' · '+display(packed)+' → '+display(offer.next))
+      const option=new Option(attrLabels[i]+' '+rank+change+' · '+cost,kind)
+      option.title=steps+' '+(lang==='de'?(steps===1?'Schritt':'Schritte'):(steps===1?'step':'steps'))
+      select.add(option)
+    }
+    if(select.length){
+      actions.append(select)
+      const buy=action((lang==='de'?'Typ verbessern':'Improve type')+' · '+kernel.attribute_ticks()/10+' s',
+        ()=>send('attribute',{kind:select.value}))
+      buy.id='improve'
+      buy.className='upgrade'
+      buy.title=lang==='de'?'Gilt für alle aktuellen und künftigen Einheiten dieser Linie':'Applies to all current and future units of this line'
     }
   }
   const fleet=units.some(u=>u.type==='boat')
@@ -376,7 +426,8 @@ function refresh(){
         const cost=Object.entries(price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' + ')
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
         const button=action(label,()=>send(modernize?'upgrade':'train',{kind:u.id}))
-        button.title='♥ '+u.hp+' · '+t('Angriff')+' '+u.attack+' · '+t('Reichweite')+' '+u.range+' · '+ticks/10+' s'
+        const ranks=levels(game.settings.profile,p,u)
+        button.title='♥ '+value(u,ranks,1,u.hp)+' · '+stats(u,ranks)+' · '+ticks/10+' s'
         if(!modernize)button.disabled=free<(u.population??1)
         if(modernize){button.className='upgrade';button.disabled=pending.includes(u.id)}
       }

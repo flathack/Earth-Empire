@@ -1,5 +1,6 @@
 import {available,enabled,techById} from '../web/research.js'
 import {validHolds} from './transport.js'
+import {attributes,levels,line,value} from '../web/attributes.js'
 import {catalogue} from '../web/army.js'
 import {plainsLayout,generatedMap} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
@@ -38,8 +39,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -48,7 +49,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -79,6 +80,43 @@ function validateTimeline(game,replay){
   }
 }
 
+function validLevels(unit,n){
+  return Number.isInteger(n)&&n>=0&&n<=0xffffffff&&kernel.attribute_steps(unit.object,n)>=0
+}
+
+function validImprovements(game){
+  if(!game.attributes||!game.settings)return game.players?.every(p=>p?.improvements===undefined)
+  const profile=game.settings?.profile
+  if(!['EE','AoC'].includes(profile)||!Array.isArray(game.players))return false
+  const {byId}=catalogue(profile)
+  for(const player of game.players){
+    if(player?.improvements===undefined)continue
+    const entries=player.improvements
+    if(!entries||typeof entries!=='object'||Array.isArray(entries))return false
+    for(const [root,entry] of Object.entries(entries)){
+      const base=byId.get(root)
+      if(!base||base.previous||!entry||!validLevels(base,entry.levels))return false
+      if(entry.left===undefined){
+        if(!entry.levels||entry.unit!==undefined||entry.kind!==undefined)return false
+        continue
+      }
+      const unit=byId.get(entry.unit)
+      if(!unit||line(profile,unit)!==root||!Number.isInteger(entry.left)||
+          entry.left<=0||entry.left>kernel.attribute_ticks()||
+          !kernel.attribute_next(unit.object,entry.levels,attributes.indexOf(entry.kind)))return false
+    }
+  }
+  if(!Array.isArray(game.entities))return false
+  function validHealth(e){
+    if(!e||e.type!=='soldier')return true
+    const unit=byId.get(e.unit)
+    const ranks=levels(profile,game.players[e.owner],unit)
+    return !ranks||e.maxHp===value(unit,ranks,1,unit.hp)
+  }
+  return game.entities.every(e=>validHealth(e)&&
+    (e?.passengers===undefined||Array.isArray(e.passengers)&&e.passengers.every(validHealth)))
+}
+
 function validProjectiles(game){
   if(game.projectiles===undefined)return true
   if(!game.ballistics||!['EE','AoC'].includes(game.settings?.profile)||!Array.isArray(game.projectiles))return false
@@ -93,7 +131,13 @@ function validProjectiles(game){
     const unit=catalogue(game.settings.profile).byId.get(shot.unit)
     const span=Math.hypot(shot.x-shot.sx,shot.z-shot.sz)
     // A dock can be targeted at the shore, up to 4 m from its 2 m footprint.
-    return unit&&span<=unit.range+6+1e-8&&kernel.flight_ticks(unit.object,span)===shot.due-shot.tick
+    if(!unit)return false
+    if(shot.levels!==undefined){
+      if(!game.attributes||!validLevels(unit,shot.levels))return false
+      const now=levels(game.settings.profile,game.players[shot.owner],unit)
+      if(attributes.some((_,i)=>kernel.attribute_rank(shot.levels,i)>kernel.attribute_rank(now,i)))return false
+    }
+    return span<=value(unit,shot.levels,3,unit.range)+6+1e-8&&kernel.flight_ticks(unit.object,span)===shot.due-shot.tick
   })
 }
 
@@ -160,6 +204,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')
     if(!validResearch(snapshot))throw new IncompatibleSave('Ungültiger Forschungsstand')
     if(!validHolds(snapshot))throw new IncompatibleSave('Ungültige Transportladung')
     if(!validProjectiles(snapshot))throw new IncompatibleSave('Ungültiges Geschoss')

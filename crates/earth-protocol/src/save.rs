@@ -18,6 +18,7 @@ pub enum Component {
     Transport,
     Foraging,
     Shipyard,
+    Attributes,
 }
 
 impl Component {
@@ -60,6 +61,7 @@ mod tests {
             Component::Transport,
             Component::Foraging,
             Component::Shipyard,
+            Component::Attributes,
         ] {
             assert!(component.compatible(None, None));
             assert!(component.compatible(Some(1), Some(1)));

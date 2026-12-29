@@ -1,22 +1,54 @@
 import {catalogue} from '../web/army.js'
-export function equip(entity,unit){
+import {kernel} from '../web/kernel.js'
+import {attributes,levels,line,value} from '../web/attributes.js'
+
+export function equip(entity,unit,packed=0){
+  const maxHp=value(unit,packed,1,unit.hp)
   // Preserve relative health and identity. Changing a model must not clear
   // a pending order or grant an extra attack.
-  entity.hp=Math.max(1,Math.round(entity.hp*unit.hp/entity.maxHp))
-  entity.maxHp=unit.hp
+  entity.hp=Math.max(1,Math.round(entity.hp*maxHp/entity.maxHp))
+  entity.maxHp=maxHp
   entity.unit=unit.id
 }
 
 export function completeUpgrade(game,owner,id){
   const unit=catalogue(game.settings.profile).byId.get(id)
+  const packed=levels(game.settings.profile,game.players[owner],unit)
   game.players[owner].upgrades.push(id)
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue
-    if(e.unit===unit.previous)equip(e,unit)
-    for(const passenger of e.passengers??[])if(passenger.unit===unit.previous)equip(passenger,unit)
+    if(e.unit===unit.previous)equip(e,unit,packed)
+    for(const passenger of e.passengers??[])if(passenger.unit===unit.previous)equip(passenger,unit,packed)
     if(e.type==='barracks'||e.type==='archery'){
       for(const entry of e.queue){
         if(entry.kind==='soldier'&&entry.unit===unit.previous)entry.unit=id
+      }
+    }
+  }
+}
+
+export function finishImprovements(game){
+  const profile=game.settings.profile
+  for(const [owner,player] of game.players.entries()){
+    if(!player.improvements||player.resigned)continue
+    for(const [root,entry] of Object.entries(player.improvements)){
+      if(!entry.left||--entry.left)continue
+      const {byId}=catalogue(profile)
+      const unit=byId.get(entry.unit)
+      entry.levels=kernel.attribute_next(unit.object,entry.levels,attributes.indexOf(entry.kind))
+      const health=entry.kind==='health'
+      delete entry.left
+      delete entry.kind
+      delete entry.unit
+      if(!health)continue
+      function update(e){
+        const type=byId.get(e.unit)
+        if(type&&e.hp>0&&line(profile,type)===root)equip(e,type,entry.levels)
+      }
+      for(const e of game.entities){
+        if(e.owner!==owner||!e.hp)continue
+        update(e)
+        for(const passenger of e.passengers??[])update(passenger)
       }
     }
   }

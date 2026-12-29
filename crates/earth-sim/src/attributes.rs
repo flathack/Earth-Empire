@@ -1,0 +1,146 @@
+//! Per-line improvements. Two bits per attribute in save revision 1.
+//! Prices, rounding, 10-step budget and 5 s duration are scenario rules.
+const COUNT: u32 = 7;
+const LIMIT: u32 = 10;
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_profile(object: u32) -> u32 {
+    match object {
+        24 => 15,
+        170 | 207 | 10 | 15 | 17 => 16,
+        296 | 96 => 17,
+        25 | 26 | 368 => 19,
+        20..=23 | 262 | 677 | 678 => 20,
+        28..=30 | 679 => 21,
+        657 | 92 => 22,
+        512 | 121 => 25,
+        204 | 31 | 149 | 19 | 150 | 151 | 788 => 26,
+        673 | 674 | 16 => 65,
+        676 | 152 | 219 => 67,
+        _ => 0,
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_percent(object: u32, stat: u32) -> u32 {
+    let profile = attribute_profile(object);
+    match (profile, stat) {
+        (0, _) => 0,
+        (_, 0 | 1) => 15,
+        (_, 2) => 10,
+        (15 | 19 | 20, 3) => 0,
+        (_, 3) => 15,
+        (15 | 19, 4 | 6) | (16, 5 | 6) | (17 | 20, 4) => 15,
+        (20, 5) => 40,
+        _ => 0,
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_factor(object: u32, stat: u32) -> u32 {
+    if attribute_percent(object, stat) == 0 {
+        return 0;
+    }
+    match (attribute_profile(object), stat) {
+        (_, 4..) => 75,
+        (17, 2) => 225,
+        (15..=20, _) => 200,
+        (25 | 26 | 67, 2) => 175,
+        (21 | 26 | 67, _) => 150,
+        (65, 2) => 75,
+        (65, _) => 60,
+        _ => 100,
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_ticks() -> u32 {
+    50
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_limit() -> u32 {
+    LIMIT
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_rank(levels: u32, stat: u32) -> u32 {
+    if stat < COUNT {
+        levels >> (stat * 2) & 3
+    } else {
+        0
+    }
+}
+
+/// Reject unknown flags, overfilled ranks and unavailable armour channels.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_steps(object: u32, levels: u32) -> i32 {
+    if levels >> (2 * COUNT) != 0 || attribute_profile(object) == 0 {
+        return -1;
+    }
+    let mut total = 0;
+    for stat in 0..COUNT {
+        let rank = attribute_rank(levels, stat);
+        if rank > 2 || (rank > 0 && attribute_percent(object, stat) == 0) {
+            return -1;
+        }
+        total += rank * if stat < 4 { 2 } else { 1 };
+    }
+    if total > LIMIT { -1 } else { total as i32 }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_next(object: u32, levels: u32, stat: u32) -> u32 {
+    if stat >= COUNT || attribute_steps(object, levels) < 0 || attribute_rank(levels, stat) >= 2 {
+        return 0;
+    }
+    let next = levels + (1 << (stat * 2));
+    if attribute_steps(object, next) < 0 {
+        0
+    } else {
+        next
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_price(object: u32, stat: u32, base: u32) -> u32 {
+    (base.saturating_mul(attribute_factor(object, stat))).div_ceil(100)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_value(object: u32, levels: u32, stat: u32, base: f64) -> f64 {
+    let rank = attribute_rank(levels, stat);
+    let pct = attribute_percent(object, stat);
+    if rank == 0 || pct == 0 {
+        return base;
+    }
+    let bonus = base * f64::from(rank * pct) / 100.;
+    if stat == 2 || stat == 3 {
+        base + bonus
+    } else {
+        base + bonus.round().max(f64::from(rank))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn step_budget_and_weapon_limits() {
+        let mut levels = 0;
+        for (i, stat) in [0, 1, 2, 4, 5, 0].into_iter().enumerate() {
+            levels = attribute_next(20, levels, stat);
+            assert_eq!(attribute_steps(20, levels), [2, 4, 6, 7, 8, 10][i]);
+        }
+        assert_eq!(attribute_next(20, levels, 1), 0);
+        assert_eq!(attribute_next(20, 0, 3), 0);
+        assert_eq!(attribute_next(20, 0, u32::MAX), 0);
+        assert_eq!(attribute_steps(20, 3), -1);
+        assert_eq!(attribute_steps(20, 1 << 14), -1);
+        assert_eq!(attribute_steps(999, 0), -1);
+        assert_eq!(attribute_next(10, 2, 0), 0);
+        assert_eq!(attribute_value(20, 1, 0, 8.), 9.);
+        assert_eq!(attribute_value(20, 4, 1, 135.), 155.);
+        assert_eq!(attribute_price(20, 4, 30), 23);
+    }
+}
