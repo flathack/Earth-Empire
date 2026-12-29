@@ -28,12 +28,14 @@ async function join(i){
       if(packet.type==='error')errors.push(packet.message)
     })
   })
-  await p.goto(url)
+  // The second client checks live visibility via WebSocket. Keep both
+  // connections active but leave CPU rendering time for the captured view.
+  await p.goto(i&&process.env.LITE?url.replace('fps=2','fps=0.25'):url)
   await p.locator('#status').getByText(/online/).waitFor({timeout:connectTimeout})
   return p
 }
 const a=await join(0)
-const snap=name=>a.screenshot({path:dir+'/'+profile+'-'+name+'.jpg',quality:92})
+const snap=name=>a.screenshot({path:dir+'/'+profile+'-'+name+'.jpg',quality:92,timeout:connectTimeout})
 const site=()=>games[0]?.entities.find(e=>e.type===kind)
 async function until(test,ms=12000){
   const deadline=Date.now()+ms
@@ -102,6 +104,6 @@ try{
   assert.deepEqual(errors,[])
 } catch(error){
   console.log(errors)
-  await snap('error')
+  await snap('error').catch(e=>console.error('Diagnostic screenshot failed',e.message))
   throw error
 } finally {await browser.close()}
