@@ -1,8 +1,6 @@
 // Temporary host adapter. The Rust kernel owns every starting coordinate.
-import {readFileSync} from 'node:fs'
+import {kernel} from '../web/kernel.js'
 
-const bytes=readFileSync(new URL('../web/earth_sim.wasm',import.meta.url))
-const kernel=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
 const kinds=['stone','iron','gold','tree','town','barracks','villager','soldier','berries']
 
 export function startingMap(count,seed){

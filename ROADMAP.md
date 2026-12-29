@@ -11,6 +11,8 @@
 | `earth-server` | Nativer Rust-Prozess für Lobby, WebSockets, Befehlsprüfung, Simulation und persistente Partien. Tokio und Axum sind die Ausgangskandidaten. |
 | `earth-client` | Rust als WebAssembly für Eingabe, Oberfläche, Ton und 3D. wgpu mit WebGPU und WebGL2 gegen die bisherigen Renderer messen. |
 
+**Spielregel** · [Gebäude frei platzieren](docs/bauen.md). Die Bauposition folgt dem Klick ohne Rasterbindung. Diese Vorgabe hat Vorrang vor dem Referenzverhalten.
+
 Der Server entscheidet über die Partie. Jeder Client erhält nur erlaubte Sichtdaten. Der Client braucht keine lokale Installation. JavaScript bleibt für die Browseranbindung und während der Umstellung für Vergleichsläufe verfügbar.
 
 ## Reihenfolge und Abnahme

@@ -1,4 +1,5 @@
 //! Tick-zero map generation shared by the server and WebAssembly.
+pub mod placement;
 pub mod plains;
 use earth_protocol::MapRequest;
 
