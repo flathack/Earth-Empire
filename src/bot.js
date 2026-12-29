@@ -227,7 +227,9 @@ export function botCommands(view,player) {
   }
   const profile=view.settings?.profile
   const fallback=p.upgrades&&defaultTroop(profile,p)
-  const troop=crossing&&fallback?counter(profile,p,nearest(town,visible.filter(e=>e.type==='soldier')),fallback,funds):fallback
+  const visibleSoldiers=visible.filter(e=>e.type==='soldier')
+  const enemySoldier=town?nearest(town,visibleSoldiers):visibleSoldiers[0]
+  const troop=fallback?counter(profile,p,enemySoldier,fallback,funds):fallback
   const offers=p.upgrades?barracksOptions(profile,p).upgrade:[]
   const busy=new Set(barracks.flatMap(b=>b.queue.filter(j=>j.kind==='upgrade').map(j=>j.unit)))
   for (const b of barracks) {
