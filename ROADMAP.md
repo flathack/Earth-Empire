@@ -17,6 +17,8 @@ Der Server entscheidet über die Partie. Jeder Client erhält nur erlaubte Sicht
 
 ## Reihenfolge und Abnahme
 
+Der [native Befehlsstrom](docs/befehlsstrom.md) läuft im Vergleichstest für Produktion. Der Spielserver verwendet den gemeinsamen Rust-Kern über WASM für [Treffer](docs/treffer.md) und [Jagd](docs/jagd.md). Der [Regelkatalog](docs/regelkatalog.md) prüft beide Profile.
+
 1. **Vergleichsbasis sichern.** Prototyp und Testdaten versionieren. Die Ebene mit reproduzierbaren Startwerten zuerst portieren. Positionen und Ressourcen für zwei bis acht Plätze nativ und im Browser vergleichen.
 2. **Simulation und Backend umstellen.** Mit 10 Schritten pro Sekunde beginnen. Befehle, Kriegsnebel, KI, Speicherung und Replays für beide Regelprofile prüfen. Nach einem Neustart dieselben Eingaben bis zum selben Endzustand ausführen.
 3. **[Flusssiedlung abnehmen](https://github.com/flathack/Earth-Empire/issues/87).** Zwei Browser auf einem Docker-Server spielen von der Rohstoffgewinnung über Bau, Forschung und Epochenwechsel bis zum Kampf. Gelände, Wasser, PBR-Gebäude, animierte Menschen und Tiere aus drei Kamerahöhen prüfen.

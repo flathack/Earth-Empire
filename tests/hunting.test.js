@@ -83,3 +83,18 @@ test('stop and fog cancel pursuit and leave no tracking marker',()=>{
   for(const cmd of [hunt,attack])assert.equal(canTarget(game,fog[0],cmd),false)
   assert.ok(!playerView(game,0,fog[0]).entities.some(e=>e.id===deer.id))
 })
+test('legacy saves stay wildlife-free and incompatible hunting versions fail closed',()=>{
+  const {game}=setup()
+  delete game.hunting
+  game.entities=game.entities.filter(e=>e.type!=='deer')
+  const fog=updateVision(game)
+  const data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
+  checkSave(data)
+  until(game,250)
+  assert.equal(checksum(game),checksum(replay(data.replay,250)))
+  assert.ok(!game.entities.some(e=>e.type==='deer'))
+  game.hunting=1
+  assert.throws(()=>checkSave(data),/Jagdversion/)
+  data.replay.initial.game.hunting=game.hunting=2
+  assert.throws(()=>checkSave(data),/Jagdversion/)
+})

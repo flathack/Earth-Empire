@@ -1,0 +1,31 @@
+# Rotwild und Fleischtransport
+
+Pro Startplatz weidet auf Fluss und Ebene ein Rothirsch. Bürger auswählen und mit der rechten Maustaste auf den Hirsch klicken. In gemischten Gruppen jagen nur die Bürger. Reine Militärgruppen greifen das Tier an. Am Kadaver zeigen die Vorratsanzeige und ein Countdown die verbleibende Nahrung und Zeit an.
+
+[Hirsch am Waldrand](bilder/jagd/near.jpg) · [Nach der ersten Lieferung](bilder/jagd/delivery.jpg)
+
+## Quellen und Grenzen
+
+Das Grundspielhandbuch beschreibt auf S. 70 und 82 Jagd, Zerlegen, Verderb und Fleischverlust durch Militär. In beiden lokalen Regelprofilen hat Objekt 261 zwölf Trefferpunkte und 120 Nahrung. Der [lokale Prüfer](../tools/check-deer.mjs) benötigt den privaten Archivleser in `local/recherche` und die installierte Gold Edition. Er überprüft außerdem den Geschwindigkeitswert 0,6.
+
+Die [Rust-Regeln](../crates/earth-sim/src/hunting.rs) interpretieren den Wert versuchsweise als 0,6 m/s. Die kurze Weidestrecke, zwölf Meter Abstand zum Zentrum, 120 Spielsekunden Haltbarkeit und 24 verbleibende Nahrung nach mindestens einem militärischen Treffer sind vorläufige Szenariowerte. Kontrollierte Vergleichspartien in der Gold Edition stehen aus. Das eigene Modell ist auf die Strategieansicht ausgelegt. In der Nahansicht fehlt feine Fellstruktur.
+
+## Messung
+
+Ein Bürger (ID 3) erhält bei Tick 0 den Jagdauftrag. Beide Profile ergeben bei 10 Hz dieselben Werte. Die Ebene verwendet Seed 42. Geliefert ist der Zuwachs im Lager ohne Startbestand.
+
+| Karte | Erlegt bei Tick | Lager nach 60 s | Getragen | Am Tier | Lager nach 300 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fluss | 55 | 90 | 10 | 20 | 120 |
+| Ebene | 34 | 90 | 8 | 22 | 120 |
+
+Bei 300 Sekunden sind die Restmengen null. Der Test vergleicht durchgehende Simulation, Laden mit Fleisch im Gepäck und Replay per Prüfsumme. Neue Partien setzen `hunting: 1`. Frühere Spielstände behalten ihre ursprünglichen Objekte und erhalten kein Wild nachträglich. Tiere und Kadaver verschwinden außerhalb der Sicht. Ihre negativen IDs lassen die Reihenfolge der bestehenden Gebäude und Rekruten unverändert.
+
+```sh
+npm run build:kernel
+node --test tests/hunting.test.js
+docker compose up -d --build --wait
+node tests/hunt.mjs
+```
+
+Der Chromium-Test mit Vulkan bei 1280 × 800 auf einer RTX 5070 Ti zeigte nach der ersten Lieferung von vier Bürgern 1240 Nahrung. Über 1,5 Sekunden wurden rund 60 Animationsaufrufe pro Sekunde gemessen. Diese kurze Stichprobe misst weder die GPU-Zeit noch die Leistung einer großen Schlacht.

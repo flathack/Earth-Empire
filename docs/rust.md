@@ -14,6 +14,9 @@ npm test
 npx playwright install chromium
 docker compose up -d --build --wait
 node tests/kernel.mjs
+node tests/command-stream.mjs
+node tests/spear.mjs
+node tests/hunt.mjs
 ```
 
 `npm test` und `npm start` bauen das Modul vor dem Start. Wer einzelne Node-Tests oder Messwerkzeuge direkt aufruft, muss nach dem Checkout und nach Rust-Änderungen zuerst `npm run build:kernel` ausführen. Die Datei `web/earth_sim.wasm` ist ein lokales Build-Artefakt. Für `tests/plains.mjs` wird ein Vulkan-fähiger Chromium benötigt.

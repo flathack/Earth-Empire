@@ -50,7 +50,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   const layout=startingMap(count,settings.seed)
-  const game = { settings,movement:5,construction:2,harvest:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:5,construction:2,harvest:1,hunting:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
