@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {fishingModel,dockPose} from '../web/fishing.js'
+
+function digest(model){
+  model.updateMatrixWorld(true)
+  let hash=2166136261,meshes=0,vertices=0
+  model.traverse(node=>{
+    if(!node.isMesh)return
+    meshes++
+    const p=node.geometry.attributes.position.array
+    vertices+=p.length/3
+    for(const value of p)hash=Math.imul(hash^Math.round((value+10)*1e4),16777619)>>>0
+  })
+  const box=new T.Box3().setFromObject(model)
+  return {hash:hash.toString(16),meshes,vertices,minY:+box.min.y.toFixed(2),maxY:+box.max.y.toFixed(2)}
+}
+
+test('dock epochs use four distinct finite styles without changing the refit hull',()=>{
+  const docks=[3,6,9,12].map(epoch=>fishingModel('dock',0x4398cc,false,0,epoch))
+  const signatures=docks.map(digest)
+  assert.equal(new Set(signatures.map(row=>row.hash)).size,4)
+  assert.ok(signatures.every(row=>row.meshes===5&&row.vertices>35000))
+  assert.ok(signatures.every(row=>row.minY>=-1.1&&row.minY<=-1&&row.maxY>=2.6))
+  assert.ok(signatures.slice(1).every(row=>row.maxY>signatures[0].maxY))
+  for(const model of docks){
+    assert.equal(model.children.length,2)
+    assert.equal(model.children[0].children.length,2)
+    assert.equal(model.children[1].isGroup,true)
+    model.traverse(node=>{
+      if(!node.isMesh)return
+      assert.equal(node.castShadow,true)
+      assert.equal(node.receiveShadow,true)
+      for(const value of node.geometry.attributes.position.array)assert.ok(Number.isFinite(value))
+    })
+    dockPose(model,-5.2,1)
+    assert.ok(Number.isFinite(model.rotation.y))
+    assert.equal(model.children[0].visible,true)
+    assert.equal(model.children[1].visible,true)
+  }
+  assert.deepEqual(digest(fishingModel('dock',0x4398cc,false,0,4)),digest(fishingModel('dock',0x4398cc,false,0,5)))
+  assert.deepEqual(digest(fishingModel('dock',0x4398cc,false,0,15)),digest(fishingModel('dock',0x4398cc,false,0,12)))
+  assert.deepEqual(digest(fishingModel('dock',0x4398cc,true,4,12)),digest(fishingModel('dock',0x4398cc,true,4,12)))
+})
+
+test('dock epochs keep teams visible, caches separate and copies independent',()=>{
+  for(const epoch of [3,6,9,12])for(const team of [0x4398cc,0xd85b3f]){
+    const model=fishingModel('dock',team,false,0,epoch),copy=fishingModel('dock',team,false,0,epoch)
+    assert.notEqual(model,copy)
+    assert.notEqual(model.children[0],copy.children[0])
+    const color=new T.Color(team)
+    let marked=false
+    model.traverse(node=>{
+      if(!node.isMesh||!node.geometry.attributes.color)return
+      const values=node.geometry.attributes.color.array
+      for(let i=0;i<values.length;i+=3)
+        if(Math.abs(values[i]-color.r)<1e-6&&Math.abs(values[i+1]-color.g)<1e-6&&Math.abs(values[i+2]-color.b)<1e-6)marked=true
+    })
+    assert.equal(marked,true,'team marker '+epoch)
+    copy.children[0].position.y=-1
+    assert.equal(model.children[0].position.y,0)
+  }
+  const red=fishingModel('dock',0xd85b3f,false,0,12),blue=fishingModel('dock',0x4398cc,false,0,12)
+  let differing=false
+  blue.traverse(node=>{
+    if(!node.isMesh)return
+    const other=red.children[1].children.find(mesh=>mesh.material===node.material)
+    if(other&&other.geometry.attributes.color&&node.geometry.attributes.color.array.some((v,i)=>v!==other.geometry.attributes.color.array[i]))differing=true
+  })
+  assert.equal(differing,true)
+})

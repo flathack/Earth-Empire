@@ -285,7 +285,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(needsModelRebuild(old,e,level)||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner],e.transport,e.level)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3)
+          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.owner=e.owner
@@ -452,7 +452,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const key=style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=fishingModel(kind,colors[player])??model({type:kind,owner:player,id:0},undefined,epoch??3)
+      const sample=fishingModel(kind,colors[player],false,0,epoch??3)??model({type:kind,owner:player,id:0},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
