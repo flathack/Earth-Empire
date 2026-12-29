@@ -23,6 +23,19 @@ Der Server berechnet das Layout mit Generatorversion 1 in [`earth-sim`](../crate
 - `npm test` prüft unter anderem die Startflächen für zwei bis acht Plätze, beschädigte Generatorzustände, den Serverneustart mit Startwert 0 und vollständige KI-Partien für EE und AoC mit Laden bei Schritt 500 und Replay bis zum Sieg.
 - `node tests/plains.mjs` prüft am laufenden Docker-Server mit Vulkan-Chromium die deutsche Lobby, den englischen Gast, Minikarte, Neuverbindung, Aufgabe und Wiedergabe sowie Einzelspieler und Rückkehr zur Flusskarte. Die PNG-Aufnahmen landen unter `build/plains`. Für eine eigene Chromium-Installation kann `CHROMIUM_PATH` gesetzt werden.
 
+## Messung der Startkamera
+
+`plains_yaw` in `earth-sim` berechnet den Blickwinkel aus der Position des eigenen Stadtzentrums. Die bisherige Drehung um 0,48 Radiant gegenüber der radialen Blickachse bleibt erhalten. Der Winkel ist eine eigene Entscheidung für diese Karte. Ein Originalwert liegt dafür nicht vor. Für die Startwerte 0, 42 und 4294967295 prüfen Rust und WASM insgesamt 105 Plätze. In Blickrichtung liegen die zwölf Startbäume jeweils mehr als fünf Einheiten hinter dem Zentrum und die vier Bürger mehr als drei davor.
+
+`node tests/plains.mjs` vergleicht bei Startwert 42 die Blickrichtung der gerenderten Kamera und die mittleren 800 × 400 Pixel der Bilder. Der Test verkleinert den Ausschnitt auf 100 × 50 Pixel und misst den mittleren absoluten Unterschied je RGB-Kanal auf einer Skala von 0 bis 255. Kleine Unterschiede entstehen beispielsweise durch Animationen. Nach dem Wiederverbinden darf der Unterschied höchstens ein Viertel der Änderung durch die Drehung erreichen. Zusätzlich muss der Winkel bis auf 0,00000001 Radiant gleich bleiben.
+
+| Platz | Startwinkel | Nach Drehung und Wiederverbindung | Bildunterschied durch Drehung | Nach Wiederverbindung | Bilder/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Gastgeber (Q) | 2,82283 | 2,26283 | 23,78 | 0,28 | 59,8 |
+| Gast (E) | −0,31876 | 0,24140 | 22,18 | 0,15 | 59,1 |
+
+Messung mit Ryzen 9 9900X3D, GeForce RTX 4090, Chromium über Vulkan und zwei Browserprofilen mit je 1280 × 800 Pixeln. Die Bildraten gelten für diesen kurzen Test bis zur jeweiligen Wiederverbindung. Ein Neuladen stellt den Startwinkel wieder her. Auf der Flusskarte bleibt er bei −0,38 Radiant.
+
 ![Nahansicht der Gebäude und Einheiten](bilder/ebene/near.jpg)
 
 Die Aufnahmen zeigen den aktuellen Browserstand bei 1280 × 800. In der Nahansicht fallen die gleichförmige Kleidung und die steifen Körperhaltungen auf. Dichte Baumkronen verdecken je nach Kamerawinkel das Gebäude. Der angestrebte fotorealistische Qualitätsstandard bleibt offen.

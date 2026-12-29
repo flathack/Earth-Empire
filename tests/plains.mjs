@@ -1,3 +1,4 @@
+import {watchCamera,sameAngle,capture,checkReconnect} from './camera-check.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -59,19 +60,23 @@ try{
   assert.deepEqual(latest.de.settings,latest.en.settings)
   const {x,z}=base('de')
   assert.ok(Math.hypot(base('en').x+x,base('en').z+z)<.01)
-  await a.screenshot({path:dir+'/town.png'})
-  await b.screenshot({path:dir+'/guest.png'})
-  await b.keyboard.down('e')
-  await b.waitForTimeout(500)
-  await b.keyboard.up('e')
-  await b.waitForTimeout(300)
-  await b.screenshot({path:dir+'/turned.png'})
-  const connected=b.waitForEvent('websocket')
-  await b.evaluate(()=>window.testConnection.close())
-  const socket=await connected
-  await socket.waitForEvent('framereceived')
-  await b.waitForTimeout(500)
-  await b.screenshot({path:dir+'/reconnected.png'})
+  for(const [page,lang] of [[a,'de'],[b,'en']]){
+    const town=base(lang)
+    sameAngle(await watchCamera(page),Math.atan2(town.x,town.z)+Math.PI-.48)
+  }
+  console.log('WebGL',await a.evaluate(()=>{
+    const gl=document.querySelector('#world').getContext('webgl2')
+    const info=gl.getExtension('WEBGL_debug_renderer_info')
+    return info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
+  }))
+  const town=await capture(a,dir+'/town.png')
+  const guest=await capture(b,dir+'/guest.png')
+  await checkReconnect(b,'e',guest,dir,'')
+  await checkReconnect(a,'q',town,dir,'host-')
+  await a.reload()
+  await a.locator('#status').getByText(/online/).waitFor()
+  await viewReady(a)
+  sameAngle(await watchCamera(a),Math.atan2(x,z)+Math.PI-.48)
   await a.mouse.move(640,380)
   await a.mouse.wheel(0,-920)
   await a.waitForTimeout(600)
@@ -114,6 +119,7 @@ try{
   await b.selectOption('[name=mapType]','river')
   await b.click('#solo')
   await b.locator('#status').getByText(/Single player/).waitFor()
+  sameAngle(await watchCamera(b),-.38)
   assert.equal(latest.en.settings.mapType,undefined)
   assert.equal(latest.en.settings.seed,undefined)
   assert.deepEqual(errors,[])
