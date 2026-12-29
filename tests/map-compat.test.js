@@ -19,10 +19,11 @@ for(const [profile,mapType,expected] of starts){
     for(let n=1;n<=8;n++){
       for(const seed of seeds){
         // a41feea predates harvesting and wildlife. Compare all original fields.
-        const {harvest,hunting,fishing,...initial}=createGame(n,{profile,mapType,seed})
+        const {harvest,hunting,fishing,ballistics,...initial}=createGame(n,{profile,mapType,seed})
         assert.equal(harvest,1)
         assert.equal(hunting,1)
         assert.equal(fishing,1)
+        assert.equal(ballistics,1)
         // a41feea selected movement 5. Preserve its field order and checksum.
         assert.equal(initial.movement,7)
         initial.movement=5

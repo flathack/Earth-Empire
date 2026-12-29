@@ -53,7 +53,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -541,10 +541,51 @@ function hit(game,attacker,target,zones=[]){
   })
 }
 
+function retaliate(game,target,source){
+  if(source?.hp&&target.hp&&target.type==='soldier'&&!target.order&&hit(game,target,source))
+    target.order={type:'attack',target:source.id}
+}
+
+// Ground impacts resolve in launch order before units move or repair.
+// The firing unit can die or upgrade without changing a shell in flight.
+function impacts(game,byId,zones){
+  const pending=[]
+  for(const shot of game.projectiles){
+    if(game.players[shot.owner].resigned)continue
+    if(shot.due>game.tick){pending.push(shot);continue}
+    const object=catalogue(game.settings.profile).byId.get(shot.unit).object
+    for(const target of game.entities){
+      if(!target.hp||target.planned||target.owner<0)continue
+      const divisor=kernel.blast_divisor(object,hostile(game,shot.owner,target.owner),
+        target.id===shot.target,distance(shot,target),radius(target))
+      if(!divisor)continue
+      const points=hit(game,shot,target,zones)
+      if(!points)continue
+      target.hp=kernel.after_blast(target.hp,points,divisor)
+      retaliate(game,target,byId.get(shot.id))
+    }
+  }
+  if(pending.length)game.projectiles=pending
+  else delete game.projectiles
+}
+
 function strike(game,e,target,weapon,zones){
   if(e.cooldown)return
   const points=hit(game,e,target,zones)
   if(!points&&!hit(game,e,target)){e.order=null;return}
+  e.cooldown=weapon?kernel.reload_ticks(weapon.interval):10
+  if(weapon&&weapon.range>1.5){
+    e.shot={tick:game.tick,target:target.id}
+    const flight=game.ballistics&&target.owner>=0&&kernel.flight_ticks(weapon.object,distance(e,target))
+    if(flight){
+      const {id,owner,unit}=e
+      const aim={sx:e.x,sz:e.z,x:target.x,z:target.z}
+      Object.assign(e.shot,aim,{flight})
+      game.projectiles??=[]
+      game.projectiles.push({id,owner,unit,...aim,target:target.id,tick:game.tick,due:game.tick+flight})
+      return
+    }
+  }
   target.hp=Math.max(0,target.hp-points)
   if(target.type==='deer'&&points){
     if(e.type==='soldier')target.military=true
@@ -555,11 +596,7 @@ function strike(game,e,target,weapon,zones){
       delete target.military
     }
   }
-  // Same accelerated scenario clock as production (2 ticks per raw second).
-  e.cooldown=weapon?Math.max(1,Math.round(weapon.interval*2)):10
-  if(weapon&&weapon.range>1.5)e.shot={tick:game.tick,target:target.id}
-  if(target.hp&&target.type==='soldier'&&!target.order&&hit(game,target,e))
-    target.order={type:'attack',target:e.id}
+  retaliate(game,target,e)
 }
 
 // Only guards may leave their waypoint to intercept a nearby enemy.
@@ -567,7 +604,7 @@ function strike(game,e,target,weapon,zones){
 // beyond the unit's own vision, even with a long-range weapon.
 function engage(game,e,zones,nav,grid){
   const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
-  const range=Math.max(.7,weapon?.range??0)
+  const range=kernel.weapon_range(weapon?.range??0)
   let target,best=Infinity
   for(const other of game.entities){
     if(!hostile(game,e.owner,other.owner)||!other.hp||other.planned)continue
@@ -712,7 +749,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
   if(a.type==='attack'&&target.type!=='deer'&&!hostile(game,e.owner,target.owner)){e.order=null;return}
   const weapon=a.type==='attack'&&e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
-  const reach=weapon?radius(target)+Math.max(.7,weapon.range):
+  const reach=weapon?radius(target)+kernel.weapon_range(weapon.range):
     target.type==='farm'?.5:radius(target)+.7
   const {x,z}=e
   if (!approach(nav,e,target,reach)){
@@ -790,6 +827,7 @@ export function step(game) {
   const byId=new Map(game.entities.map(e=>[e.id,e]))
   // The start-of-tick house count is shared by every attacker.
   const zones=moraleZones(game.entities,game.settings?.moraleMode)
+  if(game.projectiles)impacts(game,byId,zones)
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
   const paths=new Map(),repairs=new Map(),sites=new Map()
   for (const e of byId.values()) {

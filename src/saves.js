@@ -1,3 +1,4 @@
+import {catalogue} from '../web/army.js'
 import {plainsLayout,generatedMap} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
@@ -35,8 +36,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -44,7 +45,9 @@ function revision(game,key){
 }
 
 function components(game){
-  return Object.fromEntries(revisions.map(key=>[key,revision(game,key)]).concat([
+  // Pre-ballistics v2 manifests never contained this key.
+  const keys=game.ballistics?revisions:revisions.filter(key=>key!=='ballistics')
+  return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
 }
@@ -74,6 +77,24 @@ function validateTimeline(game,replay){
   }
 }
 
+function validProjectiles(game){
+  if(game.projectiles===undefined)return true
+  if(!game.ballistics||!['EE','AoC'].includes(game.settings?.profile)||!Array.isArray(game.projectiles))return false
+  let previous=0
+  return game.projectiles.every(shot=>{
+    if(!shot||!Number.isInteger(shot.owner)||!game.players?.[shot.owner]||
+       ![shot.id,shot.target].every(id=>Number.isSafeInteger(id)&&id>0&&id<game.nextId)||
+       ![shot.sx,shot.sz,shot.x,shot.z].every(Number.isFinite)||
+       !Number.isSafeInteger(shot.tick)||shot.tick<previous||shot.tick<1||shot.tick>game.tick||
+       !Number.isSafeInteger(shot.due)||shot.due<=game.tick)return false
+    previous=shot.tick
+    const unit=catalogue(game.settings.profile).byId.get(shot.unit)
+    const span=Math.hypot(shot.x-shot.sx,shot.z-shot.sz)
+    // A dock can be targeted at the shore, up to 4 m from its 2 m footprint.
+    return unit&&span<=unit.range+6+1e-8&&kernel.flight_ticks(unit.object,span)===shot.due-shot.tick
+  })
+}
+
 export function checkSave(data){
   if(!data||![1,version].includes(data.version)||!Array.isArray(data.seats)||
     !Array.isArray(data.game?.players)||data.seats.length!==data.game.players.length||
@@ -100,6 +121,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validProjectiles(snapshot))throw new IncompatibleSave('Ungültiges Geschoss')
     try{
       const map=snapshot.mapGenerator
       if(snapshot.settings?.mapType==='generated'){
