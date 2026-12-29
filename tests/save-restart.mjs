@@ -1,6 +1,7 @@
 // Use a private save directory and a fresh container per step. No Compose
 // room or volume is touched, even when a migration fails.
 import {chromium} from 'playwright'
+import {bindUser} from './docker-user.js'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -14,12 +15,13 @@ const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:3000
 // legacy save. Without one, the same JSON payload gets a v1 envelope.
 const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
 const prior=process.env.EARTH_V1_IMAGE
+const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
 const dir=mkdtempSync(join(tmpdir(),'earth-restart-'))
 const file=join(dir,'restart.json')
 let browser,token
 async function start(page,train=false){
   const id=docker('run','--rm','--detach','--pull=never','--publish','127.0.0.1::8080',
-    '--user',process.getuid()+':'+process.getgid(),'--mount','type=bind,src='+dir+',dst=/data',train&&prior?prior:image)
+    '--user',user,'--mount','type=bind,src='+dir+',dst=/data',train&&prior?prior:image)
   try{
     const address=docker('port',id,'8080/tcp')
     assert.match(address,/^127\.0\.0\.1:\d+$/)

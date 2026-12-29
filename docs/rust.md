@@ -45,3 +45,5 @@ Die WASM-Funktionen für Arbeit und Zahlung liefern kurzlebige Ergebnisse. Die A
 ## Spielstände nach Containerwechsel
 
 `tests/save-restart.mjs` startet unter Linux isolierte Container mit einem temporären Verzeichnis und prüft über Chromium Sitzplatz, Auftrag und Abbuchung nach Neustarts. Für einen echten Versionswechsel zusätzlich `EARTH_V1_IMAGE` auf die lokale Image-ID des vorherigen Servers setzen. Ohne diese Variable erzeugt der Test das v1-Format aus einem aktuellen Spielstand. Fehlerfälle prüfen bytegenau, dass die Datei unverändert bleibt.
+
+Bei lokalem Rootless Docker verwendet der Neustarttest die Container-ID 0, die dort dem unprivilegierten Benutzer des Daemons entspricht. Bei regulärem Docker verwendet er UID und GID des aufrufenden Prozesses. Das temporäre Verzeichnis bleibt privat.
