@@ -1,8 +1,9 @@
-//! Duel scouting policy for islands. Only the local town and public ground
+//! Duel scouting policy for islands. Only a friendly rally point and public ground
 //! elevation enter the plan. No spawn table, opposing seat or entity list.
 use super::{Kind, Terrain};
+use crate::fishing::DOCK_WOOD;
 use crate::navigation::Point;
-use crate::transport::{shore_transfer, transport_capacity};
+use crate::transport::{shore_transfer, transport_capacity, transport_wood};
 
 impl Terrain {
     pub fn expedition(&self, home: Point, attempt: u32) -> Option<[Point; 5]> {
@@ -78,10 +79,27 @@ pub extern "C" fn expedition_ferry(
 }
 
 /// On small islands defenders can reach the beach before the first wave
-/// clears it. Add a second ferry once a guard and two loads are possible.
+/// clears it. On large islands wait until both boats can be filled while
+/// leaving a full detachment to defend the home shore. Smaller forces
+/// use the lower threshold from epoch 5 if they can replace the dock
+/// and both boats even after paying for a second ferry.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn expedition_fleet(small: bool, troops: u32) -> u32 {
-    1 + u32::from(small && troops > transport_capacity() + 1)
+pub extern "C" fn expedition_fleet(small: bool, troops: u32, wood: u32, epoch: u32) -> u32 {
+    let capacity = transport_capacity();
+    let surplus = epoch >= 5 && wood >= DOCK_WOOD + 3 * transport_wood();
+    let required = if small || surplus {
+        capacity + 2
+    } else {
+        3 * capacity
+    };
+    1 + u32::from(troops >= required)
+}
+
+/// Without a base, only tie down a guard when a second soldier can board
+/// at this shore or a loaded ferry still needs its destination.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_relay(idle: bool, local: u32, aboard: u32) -> bool {
+    idle && local > 0 && (local > 1 || aboard > 0)
 }
 
 /// After losing the final outpost there is no longer a rendezvous point.
@@ -136,6 +154,19 @@ pub extern "C" fn expedition_score(dealt: u32, taken: u32, interval: f64, hp: u3
     f64::from(dealt) * f64::from(hp) / (interval * f64::from(taken.max(1)))
 }
 
+/// Pair late reinforcements on long crossings. Release the lead boat on
+/// the next half-minute boundary even if the second one cannot return.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_convoy(
+    large: bool,
+    epoch: u32,
+    reserve: u32,
+    port_distance: f64,
+    tick: u32,
+) -> bool {
+    large && epoch >= 5 && reserve > 1 && port_distance <= 0.1 && !tick.is_multiple_of(300)
+}
+
 /// At ten ticks per second allow a partial load at twelve-second intervals.
 /// The schedule uses the simulation clock and needs no extra state on reload.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -147,10 +178,29 @@ pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bo
 mod tests {
     use super::*;
     #[test]
+    fn reinforcement_waits_only_at_the_home_port_and_has_a_deadline() {
+        assert!(expedition_convoy(true, 5, 2, 0.1, 2990));
+        assert!(!expedition_convoy(true, 5, 2, 0., 3000));
+        assert!(!expedition_convoy(true, 5, 2, 1., 2990));
+        assert!(!expedition_convoy(true, 5, 1, 0., 2990));
+        assert!(!expedition_convoy(true, 4, 2, 0., 2990));
+        assert!(!expedition_convoy(false, 5, 2, 0., 2990));
+    }
+    #[test]
     fn second_ferry_needs_a_spare_detachment() {
-        assert_eq!(expedition_fleet(true, 5), 1);
-        assert_eq!(expedition_fleet(true, 6), 2);
-        assert_eq!(expedition_fleet(false, 14), 1);
+        assert_eq!(expedition_fleet(true, 5, 0, 5), 1);
+        assert_eq!(expedition_fleet(true, 6, 0, 5), 2);
+        assert_eq!(expedition_fleet(false, 11, 0, 5), 1);
+        assert_eq!(expedition_fleet(false, 12, 0, 5), 2);
+        let surplus = DOCK_WOOD + 3 * transport_wood();
+        assert_eq!(expedition_fleet(false, 8, surplus - 1, 5), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus, 4), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus, 5), 2);
+        assert_eq!(expedition_fleet(false, 5, surplus, 5), 1);
+        assert!(!expedition_relay(false, 3, 0));
+        assert!(!expedition_relay(true, 1, 0));
+        assert!(expedition_relay(true, 2, 0));
+        assert!(expedition_relay(true, 1, 1));
         for i in 0..16 {
             let (x, z) = (expedition_beach(i, 0), expedition_beach(i, 1));
             assert!(shore_transfer(0., 0., x, z, false));

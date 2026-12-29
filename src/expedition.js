@@ -31,12 +31,22 @@ export function expedition(view,town,own){
   // After losing the town, collect the expedition from the opposite coast
   // and bring it back to a surviving outpost. Never query the spawn table.
   const base=town??own.find(e=>e.type==='settlement')??own.find(e=>e.type==='barracks')
-  if(!base||!town&&!ships.length)return fleet
-  const origin=town??{x:-base.x,z:-base.z}
-  let routes=plans.get(base)
-  if(!routes||routes.settings!==settings){
-    routes={settings,points:[]}
-    plans.set(base,routes)
+  if(!town&&!ships.length)return fleet
+  // With no buildings left, keep one soldier at the rendezvous. Identity
+  // and position are part of the save, so reloads need no separate AI log.
+  const soldiers=base?[]:own.filter(e=>e.type==='soldier')
+  const guard=soldiers.reduce((a,b)=>!a||b.id<a.id?b:a,null)
+  if(!base){
+    if(!guard)return fleet
+    const local=soldiers.filter(e=>kernel.expedition_home(e.x,e.z,guard.x,guard.z))
+    if(!kernel.expedition_relay(!guard.order,local.length,fleet.aboard))return fleet
+  }
+  const origin=town??guard??{x:-base.x,z:-base.z}
+  const key=base??guard
+  let routes=plans.get(key)
+  if(!routes||routes.settings!==settings||routes.x!==origin.x||routes.z!==origin.z){
+    routes={settings,points:[],x:origin.x,z:origin.z}
+    plans.set(key,routes)
   }
   for(let i=0;i<8;i++){
     if(!(i in routes.points))routes.points[i]=route(origin,settings,i)
@@ -44,7 +54,7 @@ export function expedition(view,town,own){
     if(!points)continue
     if(town&&(dock?distance(dock,points.site)>.01:
       checkSite(view.entities,town.owner,'dock',points.site,settings).error))continue
-    return {...points,dock,...fleet,origin}
+    return {...points,dock,...fleet,origin,guard}
   }
   if(!town)return fleet
 }
@@ -149,7 +159,7 @@ export function islandOrders(result,view,plan,troops,visible,launch,focus,scout)
   // Only the guard is free during muster. Do not issue both a boarding
   // order and an attack to the same soldier on this decision tick.
   if(!raid.length&&defenders.length&&boats.length){
-    const guard=defenders.reduce((a,b)=>distance(a,rally)>distance(b,rally)?a:b)
+    const guard=plan.guard??defenders.reduce((a,b)=>distance(a,rally)>distance(b,rally)?a:b)
     const pursuing=guard.order?.type==='attack'&&boats.some(b=>b.id===guard.order.target)
     if(!guard.order||pursuing){
       const free=shoreFire(result,view,[guard],boats)
@@ -157,13 +167,19 @@ export function islandOrders(result,view,plan,troops,visible,launch,focus,scout)
     }
   }
   if(!ships.length)return
-  const pool=defenders.sort((a,b)=>distance(a,rally)-distance(b,rally))
+  const pool=defenders.slice().sort((a,b)=>Number(a===plan.guard)-Number(b===plan.guard)||
+    distance(a,rally)-distance(b,rally))
   let landing
   for(const ship of ships){
     const phase=kernel.expedition_ferry(!!ship.order,ship.passengers.length>0,
       distance(ship,sea),distance(ship,port),view.tick>=launch)
     // Discriminants of terrain::expedition::Ferry.
-    if(phase===1)move([ship],sea)
+    if(phase===1){
+      const wait=ships.some(other=>!other.passengers.length)&&!raid.length&&
+        kernel.expedition_convoy(view.settings.terrainKind===5,view.players[ship.owner].epoch,
+          defenders.length,distance(ship,port),view.tick)
+      if(!wait)move([ship],sea)
+    }
     if(phase===3)move([ship],port)
     if(phase===2){
       // Probe only the filtered view. Never mutate the shared passengers.

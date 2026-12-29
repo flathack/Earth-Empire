@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {command,step,createGame,withRoles} from '../src/sim.js'
+import {command,costs,step,createGame,withRoles} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
 import {botCommands} from '../src/bot.js'
 import {runComputers} from '../src/computers.js'
@@ -193,4 +193,87 @@ test('AoC ferry unloads after the last outpost falls and the duel replays to vic
   for(const player of [0,1]){
     assert.equal(new Set(loads.filter(o=>o.player===player).map(o=>o.cmd.target)).size,2)
   }
+})
+
+test('without a base the stationary guard keeps the ferry route stable across reloading and boarding',()=>{
+  const {game,fog}=match('AoC',4)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const [guard,passenger]=view.entities.filter(e=>e.type==='soldier')
+  const town=view.entities.find(e=>e.type==='town')
+  Object.assign(guard,{x:town.x,z:town.z})
+  const ship={type:'boat',id:900,transport:true,owner:1,passengers:[],hp:240}
+  view.entities=[passenger,ship,guard]
+  view.tick=900
+  const plan=()=>expedition(view,undefined,view.entities)
+  const route=plan()
+  assert.equal(route.guard,guard)
+  Object.assign(ship,route.port)
+  Object.assign(passenger,route.rally)
+  const board=botCommands(view,1).find(c=>c.type==='board')
+  assert.deepEqual(board.ids,[passenger.id])
+  assert.equal(command(view,1,board),null)
+  assert.deepEqual(plan().sea,route.sea)
+  const orders=botCommands(view,1)
+  assert.deepEqual(orders,botCommands(structuredClone(view),1))
+  assert.ok(orders.some(c=>c.type==='move'&&c.ids.includes(ship.id)&&c.x===route.sea.x&&c.z===route.sea.z))
+  guard.z+=2
+  const moved=plan()
+  const restored=structuredClone(view)
+  assert.deepEqual(moved,expedition(restored,undefined,restored.entities))
+  assert.notDeepEqual(moved.port,route.port)
+  ship.passengers=[]
+  Object.assign(passenger,route.beach)
+  view.entities.push(passenger)
+  assert.equal(plan().guard,undefined)
+})
+
+test('large-island reserves fund a second ferry only after protecting the early economy',()=>{
+  const {game,fog}=match('EE',5)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const own=view.entities.filter(e=>e.owner===1)
+  const town=own.find(e=>e.type==='town')
+  const {site,port}=expedition(view,town,own)
+  const dock={type:'dock',id:900,owner:1,...site,queue:[],hp:2000,maxHp:2000}
+  const ship={type:'boat',id:901,owner:1,...port,transport:true,passengers:[],hp:240}
+  const troop=own.find(e=>e.type==='soldier')
+  for(let id=902;id<906;id++)ship.passengers.push({...troop,id})
+  view.entities.push(dock,ship)
+  const train=()=>botCommands(view,1).find(c=>c.kind==='transport')
+  const reserve=costs.dock.wood+3*costs.transport.wood
+  const p=view.players[1]
+  p.epoch=4
+  p.wood=reserve
+  assert.equal(train(),undefined)
+  p.epoch=5
+  p.wood--
+  assert.equal(train(),undefined)
+  p.wood++
+  const order=train()
+  assert.deepEqual(order,{type:'train',ids:[dock.id],kind:'transport'})
+  assert.equal(command(view,1,order),null)
+  assert.equal(p.wood,reserve-costs.transport.wood)
+  assert.equal(train(),undefined)
+})
+
+test('late reinforcements wait for the other boat in either entity order, with a timed release',()=>{
+  const {game,fog}=match('AoC',5)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const own=view.entities.filter(e=>e.owner===1)
+  const town=own.find(e=>e.type==='town')
+  const {port,sea}=expedition(view,town,own)
+  const troop=own.find(e=>e.type==='soldier')
+  const lead={type:'boat',id:900,transport:true,owner:1,...port,passengers:[{...troop,id:902}],hp:240}
+  const escort={...lead,id:901,passengers:[]}
+  view.entities.push(escort,lead)
+  view.players[1].epoch=5
+  const departs=()=>botCommands(view,1).some(c=>c.type==='move'&&c.ids.includes(900)&&c.x===sea.x&&c.z===sea.z)
+  view.tick=2990
+  assert.ok(!departs())
+  view.entities.reverse()
+  assert.ok(!departs())
+  view.tick=3000
+  assert.ok(departs())
+  view.tick=3010
+  escort.passengers.push({...troop,id:903})
+  assert.ok(departs())
 })

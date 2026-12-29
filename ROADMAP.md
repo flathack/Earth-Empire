@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Mit [Verstärkung und Rücktransport](docs/ki.md#verstärkung-und-rücktransport) enden 22 von 24 Testpartien innerhalb von 30 Spielminuten (#193). Zwei AoC-Partien bleiben offen (#196).
+Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Mit [Sammelpunkten und gemeinsamer Abfahrt](docs/ki.md#sammelpunkte-und-gemeinsame-abfahrt) enden alle 36 Duelle mit einem Sieger, davon 34 innerhalb von 30 Spielminuten (#196, #197). Auf großen Inseln bleiben hohe Holzreserven ungenutzt (#200).
 
 Das [Mauerwerk](docs/bauen.md#material-und-durchgang) verwendet ein gemeinsames Rust-Steinmaterial für Torbogen, Mauer und Wachturm (#183).
 

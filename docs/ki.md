@@ -142,3 +142,41 @@ npm run build:kernel
 ISLAND_TICKS=18000 ISLAND_SEED=42 node tools/island-duels.mjs
 ISLAND_TICKS=18000 ISLAND_SEED=73 node tools/island-duels.mjs
 ```
+
+## Sammelpunkte und gemeinsame Abfahrt
+
+Nach dem Verlust von Stadt, Siedlung und Kaserne kann ein ruhender Soldat zum Sammelpunkt werden (#196). Die KI wählt die niedrigste eigene Soldaten-ID. Rust prüft, ob mindestens ein zweiter Soldat auf derselben Kartenseite steht oder noch eine Ladung unterwegs ist. Der Posten bleibt beim Einschiffen zurück. Bewegt er sich, berechnet der Rust-Kern die Küstenroute neu. Die Entscheidung verwendet ausschließlich die gefilterte Sicht und benötigt keinen neuen Spielstandseintrag.
+
+Auf großen Inseln bestellt die KI ab zwölf Soldaten das zweite Boot. Damit reicht die Truppenstärke rechnerisch für zwei volle Ladungen und vier Verteidiger. Ab Epoche 5 genügen sechs Soldaten, sofern nach dem Kauf genug Holz für den Wiederaufbau des Hafens und beider Boote übrig bleibt. Aktuell müssen vor dem Kauf mindestens 475 Holz verfügbar sein. Ab Epoche 5 wartet ein beladenes Boot am Hafen bei ausreichender Reserve auf ein zweites leeres Boot. Beim nächsten durch 300 teilbaren Takt oder bei einem erkannten Landangriff entfällt die Wartezeit (#197).
+
+Das sind eigene KI-Entscheidungen. Derzeit fehlen Vergleichsdaten für die Flottenplanung der Gold Edition. Die Einteilung in zwei Kartenseiten ist auf Inselduelle beschränkt. Der Rust-Kern berechnet die Routen, Schwellen und Abfahrtsregeln. JavaScript bereitet die Spieleransicht auf, gruppiert Soldaten und erzeugt die Befehle.
+
+### Messergebnisse
+
+Je zwei Computer derselben Stufe auf 128-m-Karten mit Start in Epoche 3. Die Zahlen sind Takte bis zum Sieg, bei zehn Takten pro Spielsekunde. Die Messdateien enthalten pro Seite die Baufolge, die Epochenwechsel, den ersten Angriff, die Überfahrten und die Endvorräte.
+
+| Inseln | Profil | Stufe | [42](bench/island-convoy-42.jsonl) | [73](bench/island-convoy-73.jsonl) | [137](bench/island-convoy-137.jsonl) |
+|---|---|---|---:|---:|---:|
+| Klein | EE | Leicht | 3650 | 6180 | 5387 |
+| Klein | EE | Mittel | 2434 | 2448 | 3252 |
+| Klein | EE | Schwer | 2259 | 2736 | 2593 |
+| Klein | AoC | Leicht | 4386 | 8370 | 4051 |
+| Klein | AoC | Mittel | 2434 | 2448 | 3252 |
+| Klein | AoC | Schwer | 2742 | 2029 | 2111 |
+| Groß | EE | Leicht | 7597 | 7216 | 14618 |
+| Groß | EE | Mittel | 8185 | 5866 | 21994 |
+| Groß | EE | Schwer | 3811 | 4292 | 3085 |
+| Groß | AoC | Leicht | 10072 | 8863 | 16686 |
+| Groß | AoC | Mittel | 8185 | 5866 | 21994 |
+| Groß | AoC | Schwer | 3192 | 4106 | 6045 |
+
+34 von 36 Duellen endeten innerhalb von 30 Spielminuten. Für Startwert 137 wurde die Beobachtung auf bis zu 60 Minuten verlängert. Beide mittleren Partien auf großen Inseln endeten nach 36 Minuten und 39,4 Sekunden. Alle Endprüfsummen stimmten beim Replay überein. Kein Befehl wurde abgewiesen. Keine Einheit erhielt einen Angriff auf ein Boot außerhalb ihrer Reichweite.
+
+Pro Seite beträgt der Median der längsten Pause zwischen strategischen Befehlen 84 Sekunden auf kleinen und 51,8 Sekunden auf großen Inseln. Die Maxima liegen bei 424 und 213,2 Sekunden. Laufende Bewegungen, Verteidigung und Lieferungen können in solche Pausen fallen. Auf kleinen Inseln gaben alle 36 Seiten einen Siedlungsauftrag, auf großen keine. Auf großen Inseln blieben im Median 4.154 Holz und nur 28 Nahrung übrig. Die Arbeiterverteilung und Standortsuche bleiben unter #200 offen.
+
+```sh
+npm run build:kernel
+ISLAND_TICKS=18000 ISLAND_SEED=42 node tools/island-duels.mjs
+ISLAND_TICKS=18000 ISLAND_SEED=73 node tools/island-duels.mjs
+ISLAND_TICKS=36000 ISLAND_SEED=137 node tools/island-duels.mjs
+```
