@@ -33,3 +33,17 @@ Messung mit `NO_COMPOSITOR=1 node tools/profile.mjs`, Chromium 151.0.7922.34 unt
 | Übersicht | 59,7 | 16,8 ms |
 
 Das ist eine Momentaufnahme der Startpartie mit teilweise verdeckter Karte. Messungen auf Mittelklasse-Hardware, mit vollständig aufgedeckter Karte und mit großen Armeen bleiben offen. Gesichter, Hände, Kleidung, Dachkanten, flächige Fahnen und die Baumkronen fallen in der Nahansicht weiterhin als vereinfachte Modelle auf. Auch die Wasserfarbe und die Übergänge des Kriegsnebels benötigen weitere Arbeit. Die grafische Abnahme von [Issue 4](https://github.com/flathack/Earth-Empire/issues/4) bleibt offen.
+
+## Schilfdach der Halle
+
+| Bisherige Nahaufnahme | Neue Nahaufnahme |
+|---|---|
+| ![Gleichförmige Dachstreifen](bilder/schilf/vorher.jpg) | ![Unregelmäßiger Schnitt und überlappende Reihen](bilder/schilf/detail.jpg) |
+
+Die Aufnahmen aus dem Browser verwenden dieselbe Zoomstufe und Beleuchtung. Durch die Kameradrehung vor dem Zoom weicht der Blickwinkel leicht ab. Weitere Aufnahmen zeigen die [Spielhöhe](bilder/schilf/normal.jpg) und die [Übersicht](bilder/schilf/overview.jpg).
+
+Das Material erzeugt pro Quadratmeter 1.536 leicht gebogene Halme mit variabler Dicke und Färbung. Ihr Relief liefert die Normalen. Die Unterkante jeder Lage schließt an die unterschiedlich langen Halme an. Farb- und Rauheitswerte variieren gemeinsam. Die Texturen sind prozedural und mit 512 × 512 Pixeln je Quadratmeter noch begrenzt. Die Flächen zwischen den Lagen wirken in der Nähe stellenweise zu regelmäßig.
+
+Die Halle hat zwei gemeinsam genutzte Dachgeometrien. Unter 22 Metern erscheinen die Schnittkanten mit 19.040 Dreiecken pro Dach. Ab 25 Metern und in Lite genügen 2.720 Dreiecke. Die unterschiedlichen Schwellen verhindern ständiges Umschalten. Der Test in `tests/reed.test.js` prüft Schnittkanten, Faserrichtung, Grenzwerte und unabhängige Detailwahl bei gemeinsam genutzten Geometrien.
+
+Ein [Lauf ohne Detailwechsel](bench/schilf-ohne-lod.json) mit dem neuen Dach ergab in der Übersicht 51,7 FPS. [Mit Detailwechsel](bench/schilf-lod.json) waren es 57,8 FPS auf Spielhöhe und jeweils 60,0 FPS in Nahsicht und Übersicht. Gemessen mit `tools/profile.mjs` auf der RTX 5070 Ti unter Chromium bei 1920 × 1080 und deaktiviertem GPU-Compositing. Die Einzelmessungen in der Startaufstellung lassen keine gesicherte Aussage über den Geschwindigkeitsgewinn oder über große Gefechte zu.

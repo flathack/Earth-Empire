@@ -8,6 +8,7 @@ import {damageEffects} from './damage-fx.js'
 import {isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
+import {roofDetail} from './lodge.js'
 import {pose,detail} from './people.js'
 import {releaseRig} from './rig.js'
 import {wildlife} from './wildlife.js'
@@ -282,6 +283,7 @@ export async function view(canvas,map){
     if(game){
       for(const e of game.entities){
         const node=nodes.get(e.id)
+        if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
         if(!['soldier','villager'].includes(e.type))continue
         const dx=e.x-node.position.x,dz=e.z-node.position.z,moving=Math.hypot(dx,dz)>.02
         if(moving)node.rotation.y=Math.atan2(dx,dz)
@@ -293,7 +295,8 @@ export async function view(canvas,map){
           const target=nodes.get(aiming)
           if(target)node.rotation.y=Math.atan2(target.position.x-e.x,target.position.z-e.z)
         }
-        detail(node,camera.position.distanceTo(node.position),lite)
+        const range=camera.position.distanceTo(node.position)
+        detail(node,range,lite)
         pose(node,e,ms,moving)
       }
       if(flag.visible){
