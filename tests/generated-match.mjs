@@ -1,0 +1,52 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {createGame} from '../src/sim.js'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
+  ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
+const room='coast-'+Date.now()
+const url=(process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room='+room+'&lobby=1&count=2'+(process.env.LITE?'&lite&fps=0.1':'')
+const errors=[]
+async function join(index){
+  const page=await browser.newPage({viewport:{width:1280,height:800}})
+  const client={page}
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.type==='error')errors.push(packet.message)
+    if(packet.type==='state')client.game=packet.game
+  }))
+  await page.goto(url+(index?'&mapType=plains&seed=2':'&mapType=generated&terrainKind=1&mapSize=2&seed=42'))
+  await page.locator('#waiting-settings').filter({hasText:/Mittelmeer/}).waitFor()
+  const game=client.game
+  assert.equal(game.settings.mapPlayers,2)
+  assert.equal(game.settings.seed,42)
+  assert.equal(game.settings.terrainKind,1)
+  assert.equal(game.settings.mapSize,2)
+  const base=g=>g.entities.find(e=>e.type==='town'&&e.owner===index)
+  const expected=base(createGame(2,game.settings))
+  assert.equal(base(game).x,expected.x)
+  assert.equal(base(game).z,expected.z)
+  return client
+}
+try{
+  await mkdir('build/generated',{recursive:true})
+  const a=await join(0),b=await join(1)
+  await b.page.locator('#ready').click()
+  await a.page.bringToFront()
+  await a.page.locator('#ready').click()
+  await a.page.locator('#start-match').click()
+  await a.page.locator('#waiting').waitFor({state:'hidden'})
+  await a.page.locator('#population').getByText(/6\/200/).waitFor()
+  await a.page.getByRole('button',{name:/^Handaxt/}).click()
+  await a.page.locator('#stock').getByText('1100').waitFor()
+  await a.page.screenshot({path:'build/generated/host.png'})
+  await b.page.bringToFront()
+  await b.page.screenshot({path:'build/generated/guest.png'})
+  await b.page.reload()
+  await b.page.getByText('Spieler 2 · 2/2 online').waitFor()
+  assert.deepEqual(b.game.settings,a.game.settings)
+  assert.ok(b.game.tick>0)
+  assert.deepEqual(errors,[])
+  console.log(room,'Two clients, map selection, research and reconnect passed')
+}finally{await browser.close()}

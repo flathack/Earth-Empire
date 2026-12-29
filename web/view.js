@@ -1,3 +1,6 @@
+import {worldSize,isGenerated,terrainHeight,landing} from './terrain-rules.js'
+import {kernel} from './kernel.js'
+import {surfaceHit,hillPitch,reliefChart} from './map-view.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {cameraPitch,plainsYaw} from './camera.js'
 import {marchView} from './march-view.js'
@@ -43,15 +46,25 @@ export async function view(canvas,map){
   const [buildTerrain,model]=await Promise.all([prepareLandscape(lite),models()])
   const mask=fog()
   let terrain,animals,moored,plains=false,seed=0
-  const height=(x,z)=>plains?plainsHeight(x,z,seed):0
+  let generated,chart,width=100
+  const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
   function loadTerrain(settings){
     // An invite can omit map settings. Only the server knows which map
     // this room actually uses. Include only landscape objects in reflections.
     plains=settings.mapType==='plains'
     seed=settings.seed
+    if(isGenerated(settings)){
+      generated=settings
+      width=worldSize(settings)
+      mask.setWidth(width)
+      scene.background.setRGB(.085,.116,.13,T.SRGBColorSpace)
+      chart=reliefChart(map.width,width,(x,z)=>terrainHeight(settings,x,z),kernel.terrain_climate())
+      camera.far=Math.max(360,2*width)
+      camera.updateProjectionMatrix()
+    }
     const first=scene.children.length
     terrain=buildTerrain(scene,settings)
-    if(!plains){
+    if(!plains&&!generated){
       animals=wildlife(scene)
       moored=[scene.getObjectByName('fishing-skiff'),scene.getObjectByName('mooring')]
     }
@@ -130,6 +143,18 @@ export async function view(canvas,map){
     nodes.clear()
     flash=0
   }
+  function displayHeight(e,x,z){
+    // Boat and shoal geometry uses local y=-.32 for the old river.
+    if(generated&&['fish','boat'].includes(e.type))return .32
+    if(generated&&e.type==='dock')return Math.max(.32,height(x,z))
+    return height(x,z)
+  }
+  function alignDock(node,point,progress=1){
+    if(!generated)return dockPose(node,point.z,progress)
+    const end=landing(generated,point.x,point.z)
+    dockPose(node,4.5,progress)
+    if(end)node.rotation.y=Math.atan2(point.x-end.x,point.z-end.z)
+  }
   function sync(state,ids,zones){
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
@@ -161,7 +186,7 @@ export async function view(canvas,map){
         node.userData.type=e.type
         node.userData.unit=e.unit
         if(old){releaseRig(old);scene.remove(old);node.rotation.copy(old.rotation)}
-        node.position.set(e.x,height(e.x,e.z),e.z)
+        node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
         node.userData.id=e.id
         if(e.buildLeft){
           const frame=scaffold(e.type)
@@ -191,7 +216,7 @@ export async function view(canvas,map){
         frame.children[1].visible=!e.planned&&e.type!=='farm'&&e.buildLeft>e.buildTotal*.12
       }
       if(e.type==='dock'){
-        dockPose(node,e.z,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
+        alignDock(node,e,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='university'){
         const progress=e.buildLeft?1-e.buildLeft/e.buildTotal:1
         for(const child of node.children){
@@ -254,6 +279,7 @@ export async function view(canvas,map){
   canvas.addEventListener('pointerleave',()=>{overMap=false})
   const sitePoint=new T.Vector3()
   function terrainHit(point){
+    if(generated)return surfaceHit(ray.ray,point,width/2,height)
     plane.constant=0
     if(!ray.ray.intersectPlane(plane,point))return null
     if(plains)for(let i=0;i<3;i++){
@@ -268,7 +294,10 @@ export async function view(canvas,map){
     ghost.visible=overMap&&!!terrainHit(sitePoint)
     if(!ghost.visible)return
     ghost.position.copy(sitePoint)
-    if(kind==='dock')dockPose(ghost,sitePoint.z)
+    if(kind==='dock'){
+      if(generated)ghost.position.y=displayHeight({type:kind},sitePoint.x,sitePoint.z)
+      alignDock(ghost,sitePoint)
+    }
     const blocked=checkSite(game.entities,owner,kind,sitePoint,game.settings).error||
       Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
@@ -279,7 +308,9 @@ export async function view(canvas,map){
   }
   function pick(x,y){
     const point=ground(x,y)
-    let hit=ray.intersectObjects([...nodes.values()],true).find(h=>h.object.visible)?.object
+    // A ridge in front of a unit must also occlude its selection target.
+    const limit=generated&&point?ray.ray.origin.distanceTo(point)+.08:Infinity
+    let hit=ray.intersectObjects([...nodes.values()],true).find(h=>h.object.visible&&h.distance<=limit)?.object
     while(hit&&!hit.userData.id)hit=hit.parent
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
@@ -287,8 +318,8 @@ export async function view(canvas,map){
     // The individual fish surface between ripples. Use the complete
     // shoal footprint on the actual water plane for reliable targeting.
     let shoal
-    if(!hit&&!yard&&point&&!plains&&Math.abs(point.z)<4){
-      plane.constant=.32
+    if(!hit&&!yard&&point&&!plains&&(generated?point.y<.01:Math.abs(point.z)<4)){
+      plane.constant=generated?0:.32
       const surface=ray.ray.intersectPlane(plane,new T.Vector3())
       if(surface)shoal=game?.entities.find(e=>e.type==='fish'&&Math.hypot(surface.x-e.x,surface.z-e.z)<1.12)
     }
@@ -305,27 +336,30 @@ export async function view(canvas,map){
   const ctx=map.getContext('2d')
   function minimap(){
     ctx.fillStyle='#484b33';ctx.fillRect(0,0,172,172)
-    if(!plains){
+    const scale=172/width
+    if(chart)ctx.drawImage(chart,0,0)
+    else if(!plains){
       ctx.fillStyle='#497174';ctx.fillRect(0,79,172,14)
       ctx.fillStyle='#aa9366';ctx.fillRect(78,79,16,14)
     }
     for(const e of game.entities){
       ctx.fillStyle=selected.includes(e.id)?'white':e.owner<0?'#aaa57b':'#'+colors[e.owner].toString(16).padStart(6,'0')
       const w=isDepot(e.type)?7:e.owner<0?3:4
-      ctx.fillRect(86+e.x*1.72-w/2,86+e.z*1.72-w/2,w,w)
+      ctx.fillRect(86+e.x*scale-w/2,86+e.z*scale-w/2,w,w)
     }
     ctx.drawImage(mask.chart,0,0,172,172)
     if(sight){
       ctx.beginPath()
-      ctx.arc(86+sight.x*1.72,86+sight.z*1.72,sight.r*1.72,0,Math.PI*2)
+      ctx.arc(86+sight.x*scale,86+sight.z*scale,sight.r*scale,0,Math.PI*2)
       ctx.strokeStyle='#ffe3a7d9'
       ctx.stroke()
     }
     ctx.strokeStyle='#fff9'
-    ctx.strokeRect(86+center.x*1.72-distance*.8,86+center.z*1.72-distance*.6,distance*1.6,distance*1.2)
+    const span=distance*100/width
+    ctx.strokeRect(86+center.x*scale-span*.8,86+center.z*scale-span*.6,span*1.6,span*1.2)
   }
-  map.onclick=e=>center.set((e.offsetX/map.clientWidth-.5)*100,0,(e.offsetY/map.clientHeight-.5)*100)
-  canvas.onwheel=e=>{distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),7,100)}
+  map.onclick=e=>center.set((e.offsetX/map.clientWidth-.5)*width,0,(e.offsetY/map.clientHeight-.5)*width)
+  canvas.onwheel=e=>{distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),7,width)}
   window.onkeydown=e=>{
     if(!document.querySelector('dialog[open]')&&!e.target?.closest?.('input,textarea,select'))keys.add(e.code)
   }
@@ -345,10 +379,12 @@ export async function view(canvas,map){
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
     yaw+=axis('KeyE','KeyQ')*dt*1.6
     const s=Math.sin(yaw),c=Math.cos(yaw),x=axis('KeyD','KeyA'),z=axis('KeyS','KeyW')
-    center.x=T.MathUtils.clamp(center.x+(c*x+s*z)*dt*distance*.65,-50,50)
-    center.z=T.MathUtils.clamp(center.z+(c*z-s*x)*dt*distance*.65,-50,50)
+    center.x=T.MathUtils.clamp(center.x+(c*x+s*z)*dt*distance*.65,-width/2,width/2)
+    center.z=T.MathUtils.clamp(center.z+(c*z-s*x)*dt*distance*.65,-width/2,width/2)
     center.y=height(center.x,center.z)
-    const desired=cameraPitch(center,distance,s,c,game?.entities??[])
+    const base=cameraPitch(center,distance,s,c,game?.entities??[])
+    const desired=generated?hillPitch(center,distance,s,c,base,height):base
+    if(generated)scene.fog.density=Math.min(.009,.63/distance)
     lift=Math.max(desired,desired+(lift-desired)*Math.exp(-dt*7))
     const pitch=lift
     camera.position.set(s*Math.cos(pitch),Math.sin(pitch),c*Math.cos(pitch)).multiplyScalar(distance).add(center)
@@ -368,7 +404,7 @@ export async function view(canvas,map){
         else if(e.facing!==undefined)node.rotation.y=e.facing
         const f=recording?.speed===0?1:1-Math.exp(-dt*23*(recording?.speed??1))
         node.position.x+=dx*f;node.position.z+=dz*f
-        node.position.y=height(node.position.x,node.position.z)
+        node.position.y=displayHeight(e,node.position.x,node.position.z)
         if(e.type==='boat'){
           fishingPose(node,e,world*.001)
           continue

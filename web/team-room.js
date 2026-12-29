@@ -1,10 +1,16 @@
 import {difficultyLabel,t} from './language.js'
 import {epochs} from './epochs.js'
+import {landscapes,mapSizes} from './map-labels.js'
 import {colors} from './models.js'
 
 const $=id=>document.getElementById(id)
-const mapLabel=settings=>settings.mapType==='plains'
-  ?t('Ebene')+' · '+t('Startwert')+' '+settings.seed:t('Flusswacht')
+function mapLabel(settings){
+  const lang=document.documentElement.lang
+  const seed=t('Startwert')+' '+settings.seed
+  if(settings.mapType==='generated')
+    return [landscapes[lang][settings.terrainKind],mapSizes[lang][settings.mapSize],seed].join(' · ')
+  return settings.mapType==='plains'?t('Ebene')+' · '+seed:t('Flusswacht')
+}
 const member=i=>t('Spieler')+' '+(i+1)
 const team=i=>'Team '+(i+1)
 const roleLabel=role=>t({human:'Spieler',observer:'Beobachter',computer:'Computer',closed:'Geschlossen',open:'Offen'}[role])

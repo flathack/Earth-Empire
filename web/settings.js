@@ -1,4 +1,19 @@
+import {landscapes,mapSizes} from './map-labels.js'
 import {epochs,worldLimits} from './epochs.js'
+
+// Invitations deliberately omit map parameters. Fill in the authoritative
+// selection once, without changing the reconnect request or an open editor.
+export function syncGeneratedMap(lobby,settings){
+  if(lobby.open||settings?.mapType!=='generated')return
+  const {mapType,mapSize,terrainKind,seed,count}=lobby.querySelector('form').elements
+  mapType.value='generated'
+  mapType.dispatchEvent(new Event('change'))
+  mapSize.value=settings.mapSize
+  terrainKind.value=settings.terrainKind
+  seed.value=settings.seed
+  seed.setCustomValidity('')
+  count.value=settings.mapPlayers
+}
 
 export function setupSettings(lobby, params) {
   const language = document.documentElement.lang === 'en' ? 'en' : 'de'
@@ -6,16 +21,38 @@ export function setupSettings(lobby, params) {
     for (const label of lobby.querySelectorAll('[data-en]')) label.textContent = label.dataset.en
   }
   const form = lobby.querySelector('form')
-  const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty, mapType, seed} = form.elements
+  const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty, mapType, seed, terrainKind, mapSize, count} = form.elements
   const solo=params.has('solo'),teamRoom=!solo&&(params.get('lobby')==='1'||params.get('observe')==='1')
   const {speed,lockTeams,lockObservers}=form.elements
   if(solo&&['0.5','1','2'].includes(params.get('speed')))speed.value=params.get('speed')
   lockTeams.checked=teamRoom&&params.get('lockTeams')==='1'
   lockObservers.checked=teamRoom&&params.get('lockObservers')==='1'
   const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
-  mapType.value=params.get('mapType')==='plains'?'plains':'river'
+  mapType.value=['plains','generated'].includes(params.get('mapType'))?params.get('mapType'):'river'
+  for(const [field,labels,fallback] of [[terrainKind,landscapes,1],[mapSize,mapSizes,2]]){
+    labels[language].forEach((value,i)=>field.add(new Option(value,i)))
+    field.value=params.get(field.name)??String(fallback)
+    if(!field.value)field.value=String(fallback)
+  }
+  const atlas=lobby.querySelector('#open-atlas')
+  atlas.onclick=event=>{
+    const params=new URLSearchParams({lang:language})
+    if(mapType.value==='generated'){
+      if(!seed.reportValidity()||!count.reportValidity()){event.preventDefault();return}
+      if(!seed.value)seed.value=randomSeed()
+      params.set('kind',terrainKind.value)
+      params.set('size',mapSize.value)
+      params.set('seats',count.valueAsNumber)
+      params.set('seed',seed.valueAsNumber)
+    }
+    atlas.href='/atlas.html?'+params
+  }
   function updateMap(){
-    seed.disabled=mapType.value!=='plains'
+    seed.disabled=mapType.value==='river'
+    for(const field of [terrainKind,mapSize]){
+      field.disabled=mapType.value!=='generated'
+      field.closest('label').hidden=field.disabled
+    }
     seed.placeholder=seed.disabled?'—':language==='en'?'Random if empty':'Leer für Zufallswert'
   }
   seed.title=language==='en'?'Whole number from 0 to 4294967295 or leave blank for a random seed.':
@@ -39,6 +76,7 @@ export function setupSettings(lobby, params) {
   // Both the native multiplayer form and solo's FormData use this hook.
   // Leave an empty field empty so the next submission draws a fresh seed.
   form.addEventListener('formdata',({formData})=>{
+    if(params.has('lang'))formData.set('lang',language)
     if(seed.disabled){
       formData.delete('mapType')
       formData.delete('seed')
@@ -101,7 +139,11 @@ export function setupSettings(lobby, params) {
   // Snapshot the initial URL. Editing an open form must not alter reconnects.
   return {
     profile: profile.value,
-    ...(!seed.disabled?{mapType:'plains',seed:seed.valueAsNumber}:{}),
+    ...(!seed.disabled?{mapType:mapType.value,seed:seed.valueAsNumber}:{}),
+    ...(mapType.value==='generated'?{
+      terrainKind:Number(terrainKind.value),mapSize:Number(mapSize.value),
+      mapPlayers:solo?2:Number(params.get('count')||2)
+    }:{}),
     ...(reveal.checked?{revealMap:true}:{}),
     startEpoch: Number(startEpoch.value),
     endEpoch: Number(endEpoch.value),

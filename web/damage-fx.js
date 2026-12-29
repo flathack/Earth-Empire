@@ -1,3 +1,4 @@
+import {worldSize} from './terrain-rules.js'
 import * as T from 'three'
 
 // Local chimney points on the exposed roof slope or the tops of the stalks.
@@ -166,8 +167,9 @@ export function damageEffects(scene,height=()=>0){
       if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&e.hp<e.maxHp*.45))continue
       const vent=vents.get(e.type)
       if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
-      const col=T.MathUtils.clamp(Math.floor(e.x+50),0,99)
-      const row=T.MathUtils.clamp(Math.floor(e.z+50),0,99)
+      const scale=100/worldSize(game.settings)
+      const col=T.MathUtils.clamp(Math.floor(e.x*scale+50),0,99)
+      const row=T.MathUtils.clamp(Math.floor(e.z*scale+50),0,99)
       if(game.vision[100*row+col]!=='2')continue
       const strength=1-T.MathUtils.smoothstep(e.hp/e.maxHp,.055,.45)
       ventsBuffer.setXYZW(used,e.x+vent[0],vent[1]+height(e.x,e.z),e.z+vent[2],strength)

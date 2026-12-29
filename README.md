@@ -2,7 +2,7 @@
 
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Epochen, große Schlachten und eine möglichst fotorealistische Welt mit eigenen Modellen, Texturen und Kampagnen.
 
-**Stand** · Rust erzeugt die Startaufstellung von Fluss und Ebene und prüft [freie Bauplätze](docs/bauen.md) in Browser und Server. Der Rust-Kern berechnet auch [Jagd und Verderb](docs/jagd.md), [Trefferschaden und Moral](docs/treffer.md), [Fischfang und Rohstoffarbeit](docs/ernte.md#fischfang), Baufortschritt, Reparaturen, Gebäudebesetzung und Produktionszeiten pro Schritt. Der Node.js-Server führt die Simulation mit WebAssembly und JavaScript aus. Three.js rendert die Welt.
+**Stand** · Rust erzeugt sieben Landschaften in sechs Größen sowie die bisherigen Szenarien Fluss und Ebene und prüft [freie Bauplätze](docs/bauen.md) in Browser und Server. Der Rust-Kern berechnet auch [Jagd und Verderb](docs/jagd.md), [Trefferschaden und Moral](docs/treffer.md), [Fischfang und Rohstoffarbeit](docs/ernte.md#fischfang), Baufortschritt, Reparaturen, Gebäudebesetzung und Produktionszeiten pro Schritt. Der Node.js-Server führt die Simulation mit WebAssembly und JavaScript aus. Three.js rendert die Welt.
 
 ## Lokal spielen
 
@@ -14,7 +14,7 @@ docker compose up -d --build --wait
 
 [Spiel öffnen](http://127.0.0.1:8080/) · [Ebene mit Startwert 42](http://127.0.0.1:8080/?room=Ebene42&mapType=plains&seed=42) · [Kartenatlas](http://127.0.0.1:8080/atlas.html) · [Steuerung und Mehrspieler](docs/prototyp.md)
 
-Für eine gemeinsame Partie denselben Raum in zwei Browserprofilen öffnen. Zum Beenden `docker compose down` ausführen. [Spielstände](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Volume erhalten. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
+Im Kartenatlas eine Landschaft und mindestens zwei Plätze wählen, dann **Lobby mit dieser Karte öffnen** anklicken. Für eine gemeinsame Partie denselben Raum in zwei Browserprofilen öffnen. Zum Beenden `docker compose down` ausführen. [Spielstände](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Volume erhalten. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
 
 ## Entwicklung
 

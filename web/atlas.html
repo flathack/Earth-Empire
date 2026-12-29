@@ -13,6 +13,9 @@ a{color:inherit} h1{font:2.6rem Georgia,serif;margin:1.5rem 0 .4rem}
 p,label,footer{font-size:.9rem;color:#bac6c6} label{display:block;flex:1;min-width:0;margin-top:1rem}
 select,input,button{font:inherit;width:100%;margin-top:.4rem;padding:.65rem;background:#1a2a30;color:white;border:1px solid #536467;border-radius:4px}
 button{color:#152126;background:#e5c28a;cursor:pointer;font-weight:600;margin-top:1rem}
+#launch{display:block;color:#ffdfa8;text-align:center;padding:.7rem;border:1px solid #536467;border-radius:4px;margin-top:.7rem;text-decoration:none}
+#launch:hover{background:#1a2a30}
+#launch[hidden]{display:none}
 button:hover{background:#ffdfa8} ul{padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.45rem 1.6rem;font-size:.9rem}
 i{border-radius:50%;width:.65rem;height:.65rem;display:inline-block;margin-right:.45rem;border:1px solid #fff5}
 li b{font-weight:500;font-variant-numeric:tabular-nums;color:#c8d3ce}
@@ -35,6 +38,7 @@ output{color:#f7d8a4}hr{border:none;border-top:1px solid #435153;margin:1.4rem 0
 </div>
 <label><span id="number"></span><input name="seed" type="number" required min="0" max="4294967295" step="1"></label>
 <button type="button" id="roll"></button>
+<a id="launch" hidden></a>
 </form>
 <section><hr><ul id="legend"></ul><a href="/" id="back"></a></section>
 </aside>

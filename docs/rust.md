@@ -16,6 +16,7 @@ docker compose up -d --build --wait
 EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
 node tests/kernel.mjs
 node tests/atlas.mjs
+node tests/generated-match.mjs
 node tests/command-stream.mjs
 node tests/spear.mjs
 node tests/hunt.mjs

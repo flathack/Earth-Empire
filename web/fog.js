@@ -10,7 +10,7 @@ export function fog(){
   chart.width=chart.height=100
   const ctx=chart.getContext('2d'), pixels=ctx.createImageData(100,100)
   let previous
-  const materials=new WeakSet()
+  const materials=new WeakSet(),scale={value:.01},edge={value:0}
   function apply(root){
     root.traverse(node=>{
       const mat=node.material
@@ -21,10 +21,12 @@ export function fog(){
       mat.onBeforeCompile=(shader,renderer)=>{
         compile.call(mat,shader,renderer)
         shader.uniforms.visibilityGrid={value:texture}
-        shader.vertexShader='varying vec2 visionUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        shader.uniforms.visionScale=scale
+        shader.uniforms.visionEdge=edge
+        shader.vertexShader='uniform float visionScale; varying vec2 visionUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
           #include <project_vertex>
           vec3 worldOffset = mvPosition.xyz * mat3(viewMatrix);
-          visionUV = (worldOffset.xz+cameraPosition.xz)*.01+.5;
+          visionUV = (worldOffset.xz+cameraPosition.xz)*visionScale+.5;
         `)
         // Hidden opaque land needs depth and the fog colour only. Skip the
         // nine terrain maps, normal reconstruction and lighting in that case.
@@ -35,9 +37,13 @@ export function fog(){
               return;
             }
         `)
-        shader.fragmentShader='varying vec2 visionUV; uniform sampler2D visibilityGrid;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
+        shader.fragmentShader='uniform float visionEdge; varying vec2 visionUV; uniform sampler2D visibilityGrid;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
           #include <fog_fragment>
           float visibility = texture2D(visibilityGrid,visionUV).r;
+          if(visionEdge>0.){
+            vec2 outside=abs(visionUV-.5)-.5;
+            visibility*=1.-smoothstep(0.,visionEdge,max(outside.x,outside.y));
+          }
           vec3 mist = vec3(.085,.116,.13);
           gl_FragColor.rgb = mix(mist,gl_FragColor.rgb,visibility);
         `)
@@ -55,5 +61,5 @@ export function fog(){
     ctx.putImageData(pixels,0,0)
     texture.needsUpdate=true
   }
-  return {apply,update,chart}
+  return {apply,update,chart,setWidth(width){scale.value=1/width;edge.value=9/width}}
 }

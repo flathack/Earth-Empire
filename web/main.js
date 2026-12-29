@@ -1,5 +1,6 @@
 import {kernel} from './kernel.js'
-import {hasRiver} from './terrain-rules.js'
+import {hasRiver,hasWater,isGenerated,worldSize,boatPoint} from './terrain-rules.js'
+import {landscapes} from './map-labels.js'
 import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
@@ -11,7 +12,7 @@ import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
-import {setupSettings} from './settings.js'
+import {setupSettings,syncGeneratedMap} from './settings.js'
 import {technologies,available} from './research.js'
 import {difficultyLabel,t} from './language.js'
 import {teamRoom,outcome,onlineCount} from './team-room.js'
@@ -46,8 +47,7 @@ $('room').onclick=()=>lobby.showModal()
 $('solo').onclick=()=>{
   if(!lobby.querySelector('[name=seed]').reportValidity())return
   const url=new URL(location.href)
-  url.searchParams.delete('mapType')
-  url.searchParams.delete('seed')
+  for(const key of ['mapType','seed','terrainKind','mapSize','mapPlayers'])url.searchParams.delete(key)
   for(const [key,value] of new FormData(lobby.querySelector('form')))url.searchParams.set(key,value)
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
@@ -116,7 +116,8 @@ const teams=teamRoom(room,packet=>{
 },()=>send('resign'),solo)
 const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice)
 function centerTown(base,settings){
-  if(settings.mapType==='plains')scene.center.set(base.x*.94,0,base.z*.94)
+  if(isGenerated(settings))scene.center.set(base.x,0,base.z)
+  else if(settings.mapType==='plains')scene.center.set(base.x*.94,0,base.z*.94)
   else scene.center.set(base.x+2,0,base.z*.78)
 }
 let result=null
@@ -169,7 +170,7 @@ function showFish(){
   const source=game.entities.find(u=>u.owner===player&&ids.includes(u.id)&&['dock','boat'].includes(u.type))
   if(!source)return
   const distance=e=>Math.hypot(source.x-e.x,source.z-e.z)
-  const fish=game.entities.filter(e=>e.type==='fish'&&!e.remembered&&e.x*source.x>0)
+  const fish=game.entities.filter(e=>e.type==='fish'&&!e.remembered&&sameArm(e.x,source.x))
     .sort((a,b)=>distance(a)-distance(b))[0]
   if(!fish)return notice('Kein Fischgrund in Sicht')
   scene.center.set(fish.x,0,fish.z)
@@ -185,7 +186,8 @@ function stopSelection(){
 function beginBuild(kind){
   building=kind
   scene.preview(kind,player)
-  notice(kind==='dock'?'Flussufer anklicken · Esc zum Abbrechen':'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
+  const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
+  notice(kind==='dock'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
 }
 function priceLabel(kind,site){
   return Object.entries(buildingCosts[kind]).map(([key,n])=>
@@ -219,14 +221,14 @@ function refresh(){
   const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
     +'<span id="population"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
-  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t(game.settings.mapType==='plains'?'Ebene':'Flusswacht')
+  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
   if(e?.type==='boat'&&e.owner===player){
     $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
     if(e.order?.type==='gather'||e.order?.type==='unload'){
       const returning=e.order.returning||e.load&&!game.entities.some(s=>s.id===e.order.target)
-      const dock=returning&&game.entities.some(d=>d.type==='dock'&&d.owner===player&&!d.buildLeft&&d.x*e.x>0)
+      const dock=returning&&game.entities.some(d=>d.type==='dock'&&d.owner===player&&!d.buildLeft&&sameArm(d.x,e.x))
       $('info').textContent+=' · '+t(!returning?'Fischfang':dock?'Rückfahrt':'Wartet auf Hafen')
     }
   }
@@ -309,7 +311,7 @@ function refresh(){
     build('barracks')
     if(canBuildRange(p))build('archery')
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
-    if(game.fishing===1&&hasRiver(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
+    if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
   }
   if(e.type==='dock'){
     const train=action(names.boat+' · '+kernel.boat_wood()+' '+names.wood,()=>send('train',{kind:'boat'}))
@@ -398,7 +400,7 @@ function connect(){
         if(!lobby.open)lobby.showModal()
         return
       }
-      const message=errors[m.message]||m.message
+      const message=orderError(m.message)
       if($('waiting').open)return teams.error(message)
       return notice(message,joined?3000:0)
     }
@@ -408,6 +410,7 @@ function connect(){
     if(m.type==='playback')return replay.receive(m)
     if(m.type!=='state'||replay.active())return
     replay.sync(m.game,player)
+    if(!game)syncGeneratedMap(lobby,m.game.settings)
     game=m.game
     teams.sync(m,player)
     tributes.sync(m,player)
@@ -421,6 +424,10 @@ function connect(){
         ids=[base.id]
         centerTown(base,game.settings)
         if(game.settings.mapType==='plains')scene.facePlainsTown(base)
+        if(isGenerated(game.settings)){
+          const barracks=game.entities.find(e=>e.owner===base.owner&&e.type==='barracks')
+          if(barracks)scene.facePlainsTown({x:base.z-barracks.z,z:barracks.x-base.x})
+        }
       }
       if(observer())notice('Beobachter')
       focused=true
@@ -461,8 +468,15 @@ function rally(x,z,target){
 function party(){
   return game.entities.filter(u=>u.owner===player&&ids.includes(u.id)&&['villager','soldier','boat'].includes(u.type))
 }
-// Mixed box selections keep their land units on shore. The bridge separates
-// the two fishing grounds, so a single water order stays on one river arm.
+function orderError(code){
+  if(isGenerated(game?.settings)){
+    if(code==='shore')return 'Hafen an Land bis 3,5 m vom Wasser platzieren'
+    if(code==='water')return 'Schiffbares Wasser wählen'
+  }
+  return errors[code]||code
+}
+// Only the legacy ford divides water orders by the sign of the x coordinate.
+function sameArm(x,other){return !hasRiver(game.settings)||x*other>0}
 function sail(units,hit,target){
   const fish=target?.type==='fish'&&!target.remembered
   const fleet=units.filter(u=>u.type==='boat')
@@ -472,21 +486,21 @@ function sail(units,hit,target){
     return true
   }
   if(target?.type==='dock'&&target.owner===player&&!target.buildLeft){
-    const loaded=fleet.filter(u=>u.load&&u.x*target.x>0)
+    const loaded=fleet.filter(u=>u.load&&sameArm(u.x,target.x))
     if(loaded.length){
       send('unload',{ids:loaded.map(u=>u.id),target:target.id})
       return true
     }
   }
-  if(!fish&&((target&&!target.remembered)||!kernel.boat_water(hit.x,hit.z))){
+  if(!fish&&((target&&!target.remembered)||!boatPoint(game.settings,hit.x,hit.z))){
     if(fleet.length<units.length)return false
-    notice(errors.water)
+    notice(orderError('water'))
     return true
   }
   const x=fish?target.x:hit.x
-  const actors=fleet.filter(u=>u.x*x>0)
+  const actors=fleet.filter(u=>sameArm(u.x,x))
   if(!actors.length){
-    notice(errors.water)
+    notice(orderError('water'))
     return true
   }
   const type=fish?'gather':'move'
@@ -497,8 +511,9 @@ function sail(units,hit,target){
 $('map').oncontextmenu=e=>{
   e.preventDefault()
   if(!game||replay.active()||graphicsLost||building||game.winner!=null)return
-  const x=(e.offsetX/e.currentTarget.clientWidth-.5)*100
-  const z=(e.offsetY/e.currentTarget.clientHeight-.5)*100
+  const width=worldSize(game.settings)
+  const x=(e.offsetX/e.currentTarget.clientWidth-.5)*width
+  const z=(e.offsetY/e.currentTarget.clientHeight-.5)*width
   if(rally(x,z))return
   const units=party()
   if(!units.length||sail(units,{x,z}))return

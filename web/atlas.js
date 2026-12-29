@@ -1,4 +1,5 @@
 // Inspection view. The Rust kernel owns heights, shoreline and every spawn.
+import {landscapes,mapSizes} from './map-labels.js'
 import {kernel as k} from './kernel.js'
 const $=id=>document.getElementById(id)
 const query=new URLSearchParams(location.search)
@@ -7,7 +8,7 @@ const t=(de,english)=>en?english:de
 document.documentElement.lang=en?'en':'de'
 $('language').textContent=t('EN','DE')
 $('heading').textContent=t('Kartenatlas','Map atlas')
-$('note').textContent=t('Vorschau der neuen Landschaften. Die Lobby bietet bisher Fluss und Ebene an.','New terrain preview. The lobby currently offers River and Plains.')
+$('launch').textContent=t('Lobby mit dieser Karte öffnen','Create lobby with this map')
 $('back').textContent=t('Zurück zum Spiel','Back to game')
 $('roll').textContent=t('Neuer Startwert','New seed')
 $('land').textContent=t('Landschaft','Terrain')
@@ -15,9 +16,8 @@ $('area').textContent=t('Größe','Size')
 $('players').textContent=t('Spieler','Players')
 $('number').textContent=t('Startwert','Seed')
 const form=document.querySelector('form'),fields=form.elements
-const types=t('Kontinent|Mittelmeer|Hochland|Ebene|Große Inseln|Kleine Inseln|Turnierinseln',
-  'Continental|Mediterranean|Highlands|Plains|Large islands|Small islands|Tournament islands').split('|')
-const sizes=t('Winzig|Klein|Mittel|Groß|Riesig|Gigantisch','Tiny|Small|Medium|Large|Huge|Gigantic').split('|')
+const types=landscapes[document.documentElement.lang]
+const sizes=mapSizes[document.documentElement.lang]
 const climate=t(['Gemäßigt','Winter','Wüste'],['Temperate','Winter','Desert'])
 const labels=t('Stein|Eisen|Gold|Bäume|Städte|Kasernen|Bürger|Soldaten|Beeren|Wild|Fisch',
   'Stone|Iron|Gold|Trees|Towns|Barracks|Citizens|Soldiers|Berries|Deer|Fish').split('|')
@@ -63,10 +63,17 @@ function relief(zone){
   ctx.putImageData(image,0,0)
 }
 function render(){
-  if(!form.checkValidity())return
+  if(!form.checkValidity()){$('launch').hidden=true;return}
   const [kind,size,seats,seed]=['kind','size','seats','seed'].map(key=>Number(fields[key].value))
   width=k.terrain_open(kind,size,seats,seed)
   if(!width)throw Error('Invalid terrain')
+  $('note').textContent=seats<2?t('Ein Startplatz dient der Vorschau. Für eine Partie mindestens zwei Spieler wählen.','One starting location is for previews. Select at least two players to launch a match.'):
+    t('Die Lobby übernimmt Landschaft, Größe, Spielerzahl und Startwert.','The lobby uses this terrain, map size, player count and seed.')
+  $('launch').hidden=seats<2
+  $('launch').href='/?'+new URLSearchParams({
+    room:'Atlas-'+crypto.getRandomValues(new Uint32Array(2)).join('-'),count:seats,lobby:1,
+    mapType:'generated',terrainKind:kind,mapSize:size,seed,lang:document.documentElement.lang
+  })
   const zone=k.terrain_climate()
   relief(zone)
   const length=k.terrain_rows()

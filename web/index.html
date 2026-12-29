@@ -62,6 +62,7 @@
   <form method="get">
     <div class="lobby-title">
       <h2 id="lobby-title">Flusswacht</h2>
+      <a id="open-atlas" href="/atlas.html" target="_blank" rel="noopener" data-en="Map atlas">Kartenatlas</a>
       <button id="language" type="button">EN</button>
     </div>
     <fieldset>
@@ -71,10 +72,17 @@
           <select name="mapType">
             <option value="river">Flusswacht</option>
             <option value="plains">Ebene</option>
+            <option value="generated" data-en="Generated landscape">Zufallskarte</option>
           </select>
         </label>
         <label><span>Startwert</span>
           <input name="seed" type="number" inputmode="numeric" min="0" max="4294967295" step="1" autocomplete="off" disabled>
+        </label>
+        <label hidden><span data-en="Landscape">Landschaft</span>
+          <select name="terrainKind" disabled></select>
+        </label>
+        <label hidden><span data-en="Map size">Kartengröße</span>
+          <select name="mapSize" disabled></select>
         </label>
         <label><span data-en="Rules">Regelwerk</span>
           <select name="profile">

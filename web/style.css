@@ -21,7 +21,11 @@ button+button{margin-left:6px}
 dialog{width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;color:#fff4d9;padding:clamp(14px,3vw,26px);background:#141e1b;color-scheme:dark}
 .lobby-title,.lobby-actions{display:flex;align-items:center;justify-content:space-between}
 #lobby h2,#lobby h3,#lobby fieldset{margin:0}
-#lobby h2{font-size:25px}
+#lobby h2{font-size:25px;overflow-wrap:anywhere}
+#lobby .lobby-title{gap:12px}
+#lobby #open-atlas{color:#ffe5ac;white-space:nowrap;margin-left:auto}
+#lobby label[hidden]{display:none}
+@media(max-width:445px){#lobby .lobby-title{flex-wrap:wrap}#lobby h2{width:100%}}
 #lobby fieldset{padding:0;border:0;min-width:0}
 #lobby legend,#lobby h3{font:18px Georgia;color:#ffe5ac;margin:16px 0 8px;padding:0}
 #lobby h3{border-top:1px solid #ab94686b;padding-top:14px}

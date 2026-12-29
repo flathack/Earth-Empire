@@ -27,4 +27,4 @@ Der [native Befehlsstrom](docs/befehlsstrom.md) läuft im Vergleichstest für Pr
 
 Die [bisherige Anleitung](docs/prototyp.md) dokumentiert den Ausgangsstand. Ein Modul wird erst abgelöst, wenn sein Ersatz den Vergleich besteht oder jede beabsichtigte Änderung belegt ist. Frühere Messwerte gelten nur für die jeweils geprüfte Version.
 
-Der [Geländegenerator](docs/kartengenerator.md) für sieben Landschaften wird nativ und in Chromium geprüft. Die Lobby bietet weiterhin Fluss und Ebene an.
+Der [Geländegenerator](docs/kartengenerator.md) für sieben Landschaften wird nativ und in Chromium geprüft. Atlas und Lobby starten generierte Karten. Für Inselpartien fehlen noch Truppentransporte und eine Marine-KI.

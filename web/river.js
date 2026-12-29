@@ -1,12 +1,10 @@
 import * as T from 'three'
 
-const level=-.32
 const up=new T.Vector3(0,1,0)
-const plane=new T.Plane(up,-level)
 
 // A second camera sees the scene from below the river. Its near plane is
 // the water surface, so neither the bed nor buried geometry blocks the view.
-export function reflectCamera(camera,mirror,project){
+export function reflectCamera(camera,mirror,project,level=-.32){
   camera.updateMatrixWorld()
   mirror.position.copy(camera.position)
   mirror.position.y=2*level-camera.position.y
@@ -16,7 +14,7 @@ export function reflectCamera(camera,mirror,project){
   mirror.updateMatrixWorld()
   const p=mirror.projectionMatrix.copy(camera.projectionMatrix)
   project.multiplyMatrices(p,mirror.matrixWorldInverse)
-  const clip=plane.clone().applyMatrix4(mirror.matrixWorldInverse)
+  const clip=new T.Plane(up.clone(),-level).applyMatrix4(mirror.matrixWorldInverse)
   const row=new T.Vector4(...clip.normal.toArray(),clip.constant)
   const corner=new T.Vector4(Math.sign(row.x),Math.sign(row.y),1,1).applyMatrix4(camera.projectionMatrixInverse)
   row.multiplyScalar(2/row.dot(corner))
@@ -24,22 +22,26 @@ export function reflectCamera(camera,mirror,project){
   mirror.projectionMatrixInverse.copy(p).invert()
 }
 
-export function river(scene,grain,clock,lite){
+export function river(scene,grain,clock,lite,terrain){
+  const level=terrain?0:-.32
+  const width=terrain?.width
   const mirror=new T.PerspectiveCamera()
   mirror.layers.set(1)
   const matrix=new T.Matrix4(),strength={value:0}
   const target=lite?null:new T.WebGLRenderTarget(640,360)
   const material=new T.MeshStandardMaterial({roughness:.36})
-  material.customProgramCacheKey=()=>lite?'river-sky':'river-planar'
+  material.customProgramCacheKey=()=>(lite?'river-sky':'river-planar')+(width?'-coast':'')
   material.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:grain}
     shader.uniforms.elapsed=clock
     shader.uniforms.mirrorStrength=strength
     shader.uniforms.mirrorVP={value:matrix}
     shader.uniforms.reflection={value:target?.texture??null}
-    shader.vertexShader='varying vec3 riverPoint;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nriverPoint=(modelMatrix*vec4(position,1.)).xyz;')
-    shader.fragmentShader=`
+    const varying=width?'varying float waterDepth;':''
+    const attribute=width?'attribute float bedDepth;':''
+    shader.vertexShader=varying+attribute+'varying vec3 riverPoint;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nriverPoint=(modelMatrix*vec4(position,1.)).xyz;'+(width?'waterDepth=bedDepth;':''))
+    shader.fragmentShader=varying+`
       varying vec3 riverPoint;
       uniform sampler2D grain,reflection;
       uniform float elapsed,mirrorStrength;
@@ -52,9 +54,15 @@ export function river(scene,grain,clock,lite){
       vec2 slopes=(a.rg+b.gr-1.)*vec2(.105,.18);
       slopes.y+=.035*sin(p.y*14.+a.r*8.+p.x*1.4-elapsed*1.9);
       normal=normalize(mat3(viewMatrix)*vec3(slopes.x,1.,slopes.y));
+      ${width?`
+      float shore=1.-smoothstep(.0,1.8,waterDepth+.28*(a.r-.5));
+      float shade=1.;
+      vec3 riverBed=mix(vec3(.006,.045,.072),vec3(.11,.18,.124),shore);
+      `:`
       float shore=smoothstep(2.2,4.2,abs(p.y)+.65*(a.r-.5));
       float shade=.48+.52*smoothstep(4.5,5.45,abs(p.x));
       vec3 riverBed=mix(vec3(.006,.039,.043),vec3(.105,.112,.062),shore);
+      `}
       diffuseColor.rgb=riverBed*shade*(.80+.20*(a.r+b.r));
       float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
       float reflectance=.075+.69*pow(grazing,3.);
@@ -69,13 +77,29 @@ export function river(scene,grain,clock,lite){
       #include <opaque_fragment>
     `)
   }
-  const water=new T.Mesh(new T.PlaneGeometry(470,12).rotateX(-Math.PI/2),material)
+  const cells=width?Math.ceil(width)+32:1
+  const geometry=new T.PlaneGeometry(width??470,width??12,cells,cells).rotateX(-Math.PI/2)
+  if(width){
+    const p=geometry.attributes.position,depth=new T.BufferAttribute(new Float32Array(p.count),1)
+    const axis=i=>{
+      const outside=Math.abs(i)-width/2
+      return outside<=0?i:Math.sign(i)*(width/2+outside**2*Math.max(1,width/128))
+    }
+    for(let i=0;i<p.count;i++){
+      const x=axis(i%(cells+1)-cells/2),z=axis(Math.floor(i/(cells+1))-cells/2)
+      p.setXYZ(i,x,0,z)
+      depth.setX(i,-terrain.elevation(x,z))
+    }
+    geometry.setAttribute('bedDepth',depth)
+  }
+  const water=new T.Mesh(geometry,material)
   water.name='river-surface'
   water.position.y=level
   water.receiveShadow=true
   scene.add(water)
   const frustum=new T.Frustum(),vp=new T.Matrix4()
-  const bounds=new T.Box3(new T.Vector3(-65,level,-5),new T.Vector3(65,level,5))
+  const a=width?width/2:65,b=width?width/2:5
+  const bounds=new T.Box3(new T.Vector3(-a,level,-b),new T.Vector3(a,level,b))
   return (renderer,camera)=>{
     if(!target)return
     strength.value=1-T.MathUtils.smoothstep(camera.position.y,28,44)
@@ -83,7 +107,7 @@ export function river(scene,grain,clock,lite){
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     if(!frustum.setFromProjectionMatrix(vp).intersectsBox(bounds))return
-    reflectCamera(camera,mirror,matrix)
+    reflectCamera(camera,mirror,matrix,level)
     const previous=renderer.getRenderTarget(),update=renderer.shadowMap.autoUpdate
     try{
       renderer.shadowMap.autoUpdate=false

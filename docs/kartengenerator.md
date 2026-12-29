@@ -1,10 +1,18 @@
 # Gelände für neue Szenarien
 
-Der Rust-Kern in `earth-sim::terrain` erzeugt Höhen, Startflächen und Rohstoffplätze für sieben Landschaften. Die bestehenden Partien verwenden weiterhin die bisherigen Fluss- und Ebenengeneratoren. Die Auswahl der neuen Landschaften in der Lobby, Wegfindung, 3D-Darstellung und Speicherung folgen in [#66](https://github.com/flathack/Earth-Empire/issues/66).
+Der Rust-Kern in `earth-sim::terrain` erzeugt Höhen, Startflächen und Rohstoffplätze für sieben Landschaften. Alle sieben Landschaften sind über den Kartenatlas und den Spielraum mit zwei bis acht Plätzen spielbar. Die bisherigen Szenarien Fluss und Ebene behalten ihr eigenes Format.
 
 ## Kartenatlas
 
-Nach dem Compose-Start den [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=2&seats=4&seed=42) öffnen. Landschaft, Größe, Spielerzahl und Startwert werden in der Adresse gespeichert. Bei gleichem Build erzeugt der Link dieselbe Karte. Die Ansicht zeigt die Höhen des Rust-Kerns als schattiertes Relief. Die Zahlen markieren Stadtzentren. Die Legende zählt die Vorkommen auf der gesamten Karte. Der Mauszeiger zeigt Weltkoordinaten und Höhe. Der Atlas erstellt keinen Spielraum und hat keinen Zugriff auf laufende Partien.
+Nach dem Compose-Start den [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=2&seats=4&seed=42) öffnen. Landschaft, Größe, Spielerzahl und Startwert werden in der Adresse gespeichert. Bei gleichem Build erzeugt der Link dieselbe Karte. Die Ansicht zeigt die Höhen des Rust-Kerns als schattiertes Relief. Die Zahlen markieren Stadtzentren. Die Legende zählt die Vorkommen auf der gesamten Karte. Der Mauszeiger zeigt Weltkoordinaten und Höhe. Mit **Lobby mit dieser Karte öffnen** startet ein neuer Raum. Den Einladungslink an die anderen Spieler weitergeben. Bei nur einem Startplatz zeigt der Atlas eine Vorschau. Die Einzelspieleroption im Spiel nutzt zwei Plätze mit einem Computergegner.
+
+## Spielbetrieb
+
+Der erste Beitritt legt die Karte fest. Abweichende Einstellungen späterer Teilnehmer ändern den Raum nicht. Beim Laden prüft der Server Kartentyp, Größe, Platzzahl, Startwert und die Versionen von Gelände und Vorkommen gegen die gespeicherte Karte und den Anfangszustand der Wiederholung. Die Oberfläche zeigt beim Beitritt die tatsächliche Karte des Raums.
+
+Der Rust-Kern prüft Küste, Baufläche und Steigung am exakten Klickpunkt und an acht Punkten des Gebäudeumfangs. Der Höhenunterschied zum Mittelpunkt darf an diesen Punkten höchstens 60 Prozent des Radius betragen. Für Häfen sucht der Kern in acht Richtungen einen Auslauf 3,5 Meter vor der Baustelle und einen trockenen Zugang auf der Gegenseite. Die Bauposition bleibt frei. Die Wegsuche prüft direkte Segmente und verwendet bei Hindernissen A* mit zwei Metern Abstand zwischen Hilfspunkten. Die Prüfung der Küstenlinie tastet Segmente höchstens alle 0,5 Meter ab. Sehr schmale Durchgänge können dadurch unzugänglich sein. Diese Maße sind vorläufige Spielparameter.
+
+Kamera, Mauszeiger und Minikarte verwenden die Weltbreite der Partie. Der Boden folgt im Spiel der kontinuierlichen Höhe des Rust-Kerns, das 3D-Netz nähert sich der Fläche über Dreiecke an. An steilen Stellen können Gebäudesockel und Stege ins Gelände ragen. Der Landgegner erkundet erreichbare Gebiete, beherrscht aber noch keine Invasion über See. Ohne Truppentransport können Partien auf getrennten Inseln festlaufen. Die Grafik ist weiterhin ein Zwischenstand.
 
 ## Quellen und Grenzen
 
@@ -26,7 +34,7 @@ Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272,
 
 Jeder Platz erhält dieselbe Startausstattung wie auf der bisherigen Ebene mit Stadt, Kaserne, vier Bürgern, zwei Soldaten, Beeren, je einem Vorkommen von Stein, Eisen und Gold, zwölf Bäumen sowie Wild. Eine Fläche von 11,5 Metern Radius bleibt eben. Die Abstände der Startvorräte sind für alle Plätze einer Karte gleich. Zusätzliche Vorkommen und Baumgruppen hängen von Gelände und Größe ab. Die Zufallsströme für Waldformen, Startwald und Vorkommen sind getrennt. Die Verteilung außerhalb der Startorte ist asymmetrisch. Für jeden Start an einer Wasserkarte sucht der Generator in acht Richtungen einen Fischgrund mit mindestens einem halben Meter Tiefe und acht untergetauchten Nachbarpunkten.
 
-Die Ressourcenfassung 2 und die Geländefassung 3 gelten für die Vorschau. Die alten Fluss- und Ebenenpartien behalten ihre bisherigen Regeln. Der Vergleich mit den Startmengen und Laufwegen der Gold Edition steht noch aus.
+Die Ressourcenfassung 2 und die Geländefassung 3 gelten für Vorschau und Spiel. Die alten Fluss- und Ebenenpartien behalten ihre bisherigen Regeln. Der Vergleich mit den Startmengen und Laufwegen der Gold Edition steht noch aus.
 
 ## Schnittstelle und Prüfung
 
@@ -37,3 +45,11 @@ Die Ressourcenfassung 2 und die Geländefassung 3 gelten für die Vorschau. Die 
 `cargo test -p earth-sim --test supplies` prüft für 1.008 Konfigurationen Wiederholbarkeit, Abstände, Land- und Wasserflächen sowie Startmengen. `node tests/atlas.mjs` prüft die Ansicht auf Deutsch und Englisch, einen Sprachwechsel mit identischer Karte, den größten Startwert und das erneute Öffnen eines Links.
 
 `cargo test -p earth-sim terrain` prüft Startumgebungen für 1 bis 8 Plätze, trockene Inlandskarten und Turniergrenzen. Nach dem Compose-Build vergleicht `node tests/kernel.mjs` für alle 42 Kombinationen je drei Startszenarien in Chromium und nativem Rust. Alle 36.414 Höhen, Klimakennungen und Startkoordinaten stimmten im ersten Lauf überein. Der zusätzliche Test `cargo test -p earth-sim --test terrain_access` prüft für zwei, fünf und acht Spieler die Landverbindungen, die Trennung der Startinseln und den Zugang zur Küste. In 126 Fällen sind die erwarteten Flächen auf jeweils 101 × 101 Höhenproben verbunden. Diese Stichprobe berücksichtigt noch keine Steigungsgrenzen, Einheitenradien oder Hafenabmessungen.
+
+
+## Integrationstests
+
+- `node --test tests/generated-match.test.js tests/generated-vision.test.js tests/map-view.test.js` prüft unter anderem die freie Bauposition jenseits der alten Grenze, Bewegungen um das Binnenmeer, Fang und Ablieferung nach dem Laden, Sicht und Geländeklicks.
+- `node tests/generated-match.mjs` startet eine Mittelmeer-Lobby mit zwei Browserprofilen. Der Gast verlangt eine andere Karte. Beide erhalten die Karte des Hosts und können nach Forschung und Wiederverbindung weiterspielen.
+- `EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs` prüft zusätzlich die Wiederaufnahme einer Turnierinsel-Partie in einem neuen Container und den Endzustand der Wiederholung.
+- Im lokalen Test mit einem Ryzen 7 7800X3D, einer RTX 5070 Ti und Chromium 151 erreichten drei isolierte Ansichten mit einem Stadtzentrum bei 980 × 680 Pixeln rund 60 FPS über jeweils 31 Bildintervalle. Die Messung belegt keine Bildrate für große Schlachten.

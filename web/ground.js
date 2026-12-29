@@ -19,13 +19,13 @@ export async function prepareGround(grain,lite){
     uniforms[layers[i]+'_'+k]={value:texture}
   })))
   // Share the scan textures while keeping material state scene-local.
-  return dry=>materialFor(uniforms,lite,dry)
+  return (dry,climate=0)=>materialFor(uniforms,lite,dry,climate)
 }
 
-function materialFor(uniforms,lite,dry){
+function materialFor(uniforms,lite,dry,climate){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
   material.userData.opaqueGround=true
-  material.customProgramCacheKey=()=>(dry?'meadow':'bank')+(lite?'-lite':'-pbr')
+  material.customProgramCacheKey=()=>(dry?'meadow':'bank')+(lite?'-lite':'-pbr')+climate
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
     // The dry map has no gravel shore. Reuse that third sample budget
@@ -59,6 +59,7 @@ function materialFor(uniforms,lite,dry){
         // Low frequency colour varies across the entire map, independent of tile UVs.
         vec3 tint=clamp(diffuseColor.rgb/vec3(.22,.225,.083),vec3(.35),vec3(1.85));
         diffuseColor.rgb=colour*mix(vec3(1.),tint,.56*${dry?'(1.-track)':'weights.x'})*(1.-.49*wet);
+        ${climate===1?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.78,.85)*(.9+.42*scatter),smoothstep(.15,1.1,blendZone.y)*(.74+.19*breakup.r));':''}
         ${lite?'':`
         vec3 surface=texture2D(turf_arm,fieldUV).rgb*weights.x+
           texture2D(dirt_arm,roadUV).rgb*weights.y+texture2D(${third}_arm,bankUV).rgb*weights.z;

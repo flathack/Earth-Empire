@@ -1,4 +1,7 @@
 const english={
+  'Hafen an Land bis 3,5 m vom Wasser platzieren':'Place the dock on land within 3.5 m of water',
+  'Schiffbares Wasser wählen':'Choose navigable water',
+  'Ufer anklicken · Esc zum Abbrechen':'Click the shore · Esc to cancel',
   'Fischerboot aufwerten':'Upgrade fishing boat','Fischerboot':'Fishing boat','Fischgrund':'Fishing ground','Hafen':'Dock',
   'Wartet auf Hafen':'Waiting for dock','Fischfang':'Fishing','Ladung':'Cargo','Rückfahrt':'Returning to dock',
   'Hafen am Flussufer mit freier Ausfahrt platzieren':'Place the dock on a riverbank with a clear launch lane',
@@ -101,7 +104,8 @@ const english={
   'Bevölkerungsgrenze erreicht':'Population limit reached','Warteschlange voll':'Queue full',
   '3D-Ansicht konnte nicht starten. WebGL 2 prüfen.':'Could not start 3D view. Check WebGL 2.',
 }
-const en=localStorage.getItem('language')==='en'
+const chosenLanguage=new URLSearchParams(location.search).get('lang')
+const en=['en','de'].includes(chosenLanguage)?chosenLanguage==='en':localStorage.getItem('language')==='en'
 export const t=text=>en?english[text]??text:text
 export function difficultyLabel(settings){
   const level=settings.difficulty==='hard'?'Schwer':settings.difficulty==='easy'?'Leicht':'Mittel'
@@ -111,7 +115,9 @@ document.documentElement.lang=en?'en':'de'
 document.getElementById('language').textContent=en?'DE':'EN'
 document.getElementById('language').onclick=()=>{
   localStorage.setItem('language',en?'de':'en')
-  location.reload()
+  const url=new URL(location.href)
+  url.searchParams.delete('lang')
+  location.replace(url)
 }
 if(en){
   document.title='Earth Empire · River Watch'

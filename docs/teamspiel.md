@@ -79,6 +79,8 @@ Die [WebSocket-Tests](../tests/slots.test.js) prüfen zusätzlich die Rechte bei
 
 Für Fluss und Ebene berechnet [earth-sim](../crates/earth-sim/src/vision.rs) die Kreisflächen und Zielgrenzen in demselben 100 × 100 m großen Sichtfeld. Eine Zelle entspricht einem Meter. Das gilt nur für die Sicht. Gebäude behalten die angeklickten Weltkoordinaten. [earth-protocol](../crates/earth-protocol/src/vision.rs) entscheidet für jede Position zwischen verborgenem Kontakt, eigenen Daten, öffentlichem Kontakt und Erinnerung. Der Server ruft beide Module über WASM auf. Die Zuordnung lebender Sichtquellen zu Teams, die Feldliste der öffentlichen Kontakte und der WebSocket-Versand bleiben im Node-Host.
 
+Auf generierten Karten projiziert Rust die Sichtweite in Metern auf 100 × 100 Zellen. Je nach Kartengröße entspricht eine Zelle 1,28 bis 4,48 Metern. Sicht und Zielprüfung verwenden dieselbe Projektionsregel. Die Bauposition wird davon unabhängig geprüft.
+
 Das bisherige JSON-Format mit 10.000 ASCII-Ziffern bleibt erhalten. `0` steht für unbekanntes Gelände, `1` für erkundetes Gelände und `2` für aktuelle Sicht. Nur auf erkundetem Gelände darf ein früher beobachtetes stationäres Objekt als Erinnerung erscheinen. Sein Zustand stammt aus der letzten Sichtung. Aufgedecktes Gelände erweitert die Sicht auf Gegner nicht. Vor der Berechnung für den nächsten Platz wird der gesamte Arbeitsbereich aus dessen eigenem Spielstand befüllt oder neu initialisiert. Unvollständige Masken werden abgewiesen.
 
 ### Messung gegen eb91d4a

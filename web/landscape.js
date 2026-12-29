@@ -1,3 +1,5 @@
+import {terrainHeight,worldSize,isGenerated} from './terrain-rules.js'
+import {kernel} from './kernel.js'
 import {skiff} from './skiff.js'
 import {river} from './river.js'
 import {prepareGround} from './ground.js'
@@ -94,19 +96,50 @@ function plains(seed){
   return {elevation:(x,z)=>plainsHeight(x,z,seed),road:track,shore:()=>5,noise:field,dry:true}
 }
 
+function generatedLandscape(settings){
+  const width=worldSize(settings)
+  // Continue the terrain behind the playable edge so an oblique camera
+  // never looks through a cut in the ground. Picking still stops at width.
+  const elevation=(x,z)=>{
+    const y=terrainHeight(settings,x,z)
+    const margin=max(abs(x),abs(z))-width/2
+    if(margin<=0)return y
+    const outer=dry?3+12*field(x*.041,z*.041):-4
+    return mix(y,outer,smooth(0,24,margin))
+  }
+  const climate=kernel.terrain_climate()
+  const dry=settings.terrainKind===2||settings.terrainKind===3
+  const dx=hash(settings.seed,23)*193,dz=hash(settings.seed,53)*179
+  const field=(x,z)=>noise(x+dx,z+dz)
+  return {elevation,width,climate,dry,noise:field,
+    shore:(x,z,y=elevation(x,z))=>dry?5:y,
+    road:(x,z)=>climate===2?1.1:(field(x*.12,z*.12)-.78)*3}
+}
+
 function surface(scene,ground,terrain) {
   const {elevation,shore,road,noise,dry}=terrain
-  const n=288
+  const {width,climate}=terrain
+  const n=width?Math.min(512,Math.ceil(width/.55/2)*2)+32:288
   const geo=new THREE.PlaneGeometry(1,1,n,n).rotateX(-PI/2)
   const position=geo.attributes.position, colors=[],zones=[]
-  const axis=i=>Math.sign(i)*(abs(i)*.45 + max(0,abs(i)-122)**2*.36)
+  const axis=i=>{
+    if(!width)return Math.sign(i)*(abs(i)*.45+max(0,abs(i)-122)**2*.36)
+    const outside=abs(i)-(n-32)/2
+    return outside<=0?i*width/(n-32):Math.sign(i)*(width/2+outside**2*max(1,width/128))
+  }
   const grass=new THREE.Color(dry?0x918949:0x788047), straw=new THREE.Color(dry?0xc2a75a:0xb09d65)
   const shade=new THREE.Color(0x445431), path=new THREE.Color(0xb7976c)
   const bank=new THREE.Color(0x7c745a), wet=new THREE.Color(0x433e31)
+  if(climate===1){
+    grass.setHex(0xb7c7c9);straw.setHex(0xe4e6df);shade.setHex(0x899799)
+  }else if(climate===2){
+    grass.setHex(0xb59664);straw.setHex(0xe4bc78);shade.setHex(0x967446)
+  }
+  const edge=width?width/2-2:48
   const c=new THREE.Color()
   for(let i=0;i<position.count;i++) {
     const x=axis(i%(n+1)-n/2), z=axis(floor(i/(n+1))-n/2)
-    const y=elevation(x,z), s=shore(x,z), pathMask=road(x,z)
+    const y=elevation(x,z), s=shore(x,z,y), pathMask=road(x,z)
     position.setXYZ(i,x,y,z)
     const moisture=noise(x*.085,z*.085)*.6+noise(x*.26,z*.26)*.4
     c.copy(grass).lerp(straw,smooth(.43,.88,moisture))
@@ -114,7 +147,7 @@ function surface(scene,ground,terrain) {
       .lerp(path,.85*smooth(-.8,.85,pathMask))
       .lerp(bank,1-smooth(.28,1.9,s+noise(x,z)*.52))
       .lerp(wet,1-smooth(-.26,.42,s))
-      .multiplyScalar((.76+.45*noise(x*1.32,z*1.32))*(1-.46*smooth(48,64,max(abs(x),abs(z)))))
+      .multiplyScalar((.76+.45*noise(x*1.32,z*1.32))*(1-.46*smooth(edge,width?width/2:64,max(abs(x),abs(z)))))
     colors.push(c.r,c.g,c.b)
     zones.push(pathMask,s)
   }
@@ -175,8 +208,8 @@ export async function prepareLandscape(lite=false){
   const material=await prepareGround(grain,lite)
   const floodplain={elevation,shore,road,noise,dry:false}
   return (scene,settings={})=>{
-    const terrain=settings.mapType==='plains'?plains(settings.seed):floodplain
-    return buildLandscape(scene,lite,grain,material(terrain.dry),terrain,terrain.dry?settings.seed:18027)
+    const terrain=isGenerated(settings)?generatedLandscape(settings):settings.mapType==='plains'?plains(settings.seed):floodplain
+    return buildLandscape(scene,lite,grain,material(terrain.dry,terrain.climate),terrain,terrain.dry||terrain.width?settings.seed:18027)
   }
 }
 
@@ -190,8 +223,9 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   const range=(a,b)=>mix(a,b,random())
   const clock={value:0}
   surface(scene,ground,terrain)
-  const reeds=dry?null:riparian(scene,{shore,elevation,noise,lite})
-  const sway=dry?null:skiff(scene)
+  const {width,climate}=terrain
+  const reeds=dry||width?null:riparian(scene,{shore,elevation,noise,lite})
+  const sway=dry||width?null:skiff(scene)
   const batches=[]
   function batch(geometry,material=new THREE.MeshStandardMaterial({roughness:.92}),cast=true) {
     const matrices=[],colors=[]
@@ -212,7 +246,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
       colors.push(new THREE.Color(color))
     }
   }
-  if(!dry)bridge(grain,batch,range)
+  if(!dry&&!width)bridge(grain,batch,range)
   // Pebbles use one weathered base mesh with per-instance transforms.
   const rockGeo=new THREE.IcosahedronGeometry(1,1)
   const p=rockGeo.attributes.position
@@ -233,7 +267,16 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     `)
   }
   const rock=batch(rockGeo,rockMat)
-  if(dry){
+  if(width){
+    const half=width/2
+    for(let i=0;i<(lite?3500:10500);i++){
+      const x=range(-half,half),z=range(-half,half),y=elevation(x,z)
+      if(y<-.45||((dry||y>1.3)&&noise(x*.22,z*.22)<.67))continue
+      const r=.035+random()**3*(dry||y>1.3?.14:.43)
+      rock(x,y-r*.26,z,r,r*range(.44,.9),r*range(.62,1.3),
+        new THREE.Color(0x898273).multiplyScalar(range(.52,1.19)),range(-.28,.28),random()*PI)
+    }
+  }else if(dry){
     // Concentrate the grit in washes and at the edges of the packed tracks.
     for(let i=0;i<(lite?1100:3500);i++){
       const x=range(-52,52),z=range(-52,52)
@@ -275,10 +318,11 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   const grass=batch(tuft,stalks,false)
   const fieldGrass=dry?batch(seedHeads(),stalks,false):null
   for(let i=0;i<(lite?4800:18000);i++) {
-    const x=range(-54,54),z=range(-54,54)
-    if(shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
+    const radius=width?width/2:54
+    const x=range(-radius,radius),z=range(-radius,radius)
+    if(climate===2||shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
     const h=range(.07,.24)
-    const color=new THREE.Color(dry?0x9a904d:0x788047).multiplyScalar(range(.62,1.14))
+    const color=new THREE.Color(climate===1?0x9ea398:dry?0x9a904d:0x788047).multiplyScalar(range(.62,1.14))
     if(dry&&h>.16&&noise(x*.15,z*.15)>.56){
       fieldGrass(x,elevation(x,z)-.014,z,1,h*1.95,1,
         new THREE.Color(0xc8ad6b).multiplyScalar(range(.7,1.1)),0,PI*random())
@@ -286,6 +330,14 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
     grass(x,elevation(x,z)-.028,z,range(.64,1.23),h,1,color,0,PI*random())
   }
 
+  if(width){
+    for(const flush of batches)flush()
+    const reflect=dry?null:river(scene,grain,clock,lite,terrain)
+    return (seconds,renderer,camera)=>{
+      clock.value=seconds
+      reflect?.(renderer,camera)
+    }
+  }
   // Wooded foothills beyond the playable area.
   const trunk=batch(new THREE.CylinderGeometry(.33,1,1,7))
   const crown=batch(...foliage())
