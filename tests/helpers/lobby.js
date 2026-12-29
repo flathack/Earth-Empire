@@ -1,3 +1,4 @@
+import {orderSender} from './orders.js'
 import { once } from 'node:events'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -30,7 +31,7 @@ export async function setup(t) {
     await once(ws, 'open')
     const messages = []
     ws.on('message', raw => messages.push(JSON.parse(raw)))
-    const send = msg => ws.send(JSON.stringify(msg))
+    const send = orderSender(ws)
     async function receive(type, check = () => true) {
       const signal = AbortSignal.timeout(3500)
       for (;;) {
