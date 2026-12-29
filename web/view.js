@@ -1,4 +1,4 @@
-import {fitWall,fortProgress} from './fort-model.js'
+import {fitWall,fortProgress,fortEpoch} from './fort-model.js'
 import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
 import {invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
@@ -230,6 +230,8 @@ export async function view(canvas,map,onRecovered,measure){
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
+    if(ghost&&isFort(kind)&&ghost.userData.previewStyle!==fortEpoch(state.players[owner]?.epoch))
+      selectGhost()
     // At double speed the live server advances twice between broadcasts.
     // Playback sends individual steps and can jump to an unrelated frame.
     const stride=!recording&&state.settings.speed===2?2:1
@@ -436,7 +438,18 @@ export async function view(canvas,map,onRecovered,measure){
     owner=player
     ghost=null
     if(!Object.hasOwn(buildings,kind))return
-    if(!ghosts.has(kind)){
+    selectGhost()
+  }
+  function selectGhost(){
+    const style=isFort(kind)?fortEpoch(game?.players?.[owner]?.epoch):undefined
+    const player=owner
+    if(ghost)ghost.visible=false
+    if(kind==='wall'&&sections.length&&sections[0].userData.previewStyle!==style){
+      for(const segment of sections)scene.remove(segment)
+      sections.length=0
+    }
+    const key=style===undefined?kind:kind+':'+style
+    if(!ghosts.has(key)){
       const sample=fishingModel(kind,colors[player])??model({type:kind,owner:player,id:0},undefined,game?.players?.[player]?.epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
@@ -450,9 +463,10 @@ export async function view(canvas,map,onRecovered,measure){
       circle.scale.setScalar(footprint({type:kind,owner:player}))
       sample.add(circle)
       scene.add(sample)
-      ghosts.set(kind,sample)
+      if(style!==undefined)sample.userData.previewStyle=style
+      ghosts.set(key,sample)
     }
-    ghost=ghosts.get(kind)
+    ghost=ghosts.get(key)
   }
   canvas.addEventListener('pointermove',e=>{
     overMap=true

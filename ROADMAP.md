@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Die [Mauern, Tore und Türme](docs/modelle.md#epochenvarianten-der-befestigungen) wechseln in vier Baustilen mit der Epoche, auch bei einer begonnenen Vorschau (#205). [Reiter und Todesanimationen](docs/modelle.md#todesanimationen) sind integriert. Für 52 EE- und 53 AoC-Objekte fehlen noch Epochenvarianten (#85).
+
 Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Mit [Sammelpunkten und gemeinsamer Abfahrt](docs/ki.md#sammelpunkte-und-gemeinsame-abfahrt) enden alle 36 Duelle mit einem Sieger, davon 34 innerhalb von 30 Spielminuten (#196, #197). Auf großen Inseln bleiben hohe Holzreserven ungenutzt (#200).
 
 Das [Mauerwerk](docs/bauen.md#material-und-durchgang) verwendet ein gemeinsames Rust-Steinmaterial für Torbogen, Mauer und Wachturm (#183).

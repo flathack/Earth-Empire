@@ -67,7 +67,7 @@ Die Studioaufnahme zeigt Streitwagen, Kavallerie und Elefant bei 1400 × 650 Pix
 
 ## Epochenvarianten der Befestigungen
 
-[web/fort-model.js](../web/fort-model.js) wählt für Mauer, Tor und Wachturm vier Baustile nach der Epoche des Besitzers: Bronzezeit (warmes Steinmauerwerk mit Zinnen), Mittelalter (kühleres Steinmauerwerk mit hölzernen Wehrgängen), Industriezeitalter (Ziegel mit Eisenbändern) und Moderne (Beton mit Stahlplatten und Radarstab auf dem Turm). Die Zinnen, Durchgänge, Wappenbanner und freien Mauerverbindungen bleiben unverändert. Der Eigenbau wechselt beim Epochenwechsel sofort das Modell, Auswahl, Position und Replay-Zustand bleiben erhalten. Fremde oder erinnerte Befestigungen ohne bekannte Epoche verwenden den Bronzezeit-Stil; die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+[web/fort-model.js](../web/fort-model.js) wählt für Mauer, Tor und Wachturm vier Baustile nach der Epoche des Besitzers: Bronzezeit (warmes Steinmauerwerk mit Zinnen), Mittelalter (kühleres Steinmauerwerk mit hölzernen Wehrgängen), Industriezeitalter (Ziegel mit Eisenbändern) und Moderne (Beton mit Stahlplatten und Radarstab auf dem Turm). Die Zinnen, Durchgänge, Wappenbanner und freien Mauerverbindungen bleiben unverändert. Beim Epochenwechsel aktualisieren sich eigene Befestigungen und die aktive Bauvorschau. Auswahl, Position und Startpunkt einer angefangenen Mauerlinie bleiben erhalten. Fremde oder erinnerte Befestigungen ohne bekannte Epoche verwenden den Bronzezeit-Stil; die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
 
 ![Vier Epochenstile für Mauer, Tor und Wachturm](bilder/modelle/festungen-epochen.jpg)
 
