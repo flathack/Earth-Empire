@@ -71,7 +71,7 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   vessel:{
-    builder:"fishingModel('boat')",module:'web/fishing.js',epochAware:false,refitAware:true,wreckAware:true,
+    builder:"fishingModel('boat')",module:'web/fishing.js',epochAware:true,refitAware:true,wreckAware:true,
     materials:['MeshStandardMaterial wood/reed/cloth vertex colours with team stripe','castShadow/receiveShadow'],
     animations:['bob'],
     states:['complete','damaged','destroyed'],

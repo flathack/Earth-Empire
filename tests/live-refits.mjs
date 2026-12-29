@@ -76,7 +76,8 @@ try{
         if(!scene)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
         const [node]=nodes()
         const boat=state.entities.find(e=>e.id===id)
-        const expected=geometry(fishingModel('boat',colors[boat.owner],false,level).children)
+        const epoch=state.players[boat.owner]?.epoch??3
+        const expected=geometry(fishingModel('boat',colors[boat.owner],false,level,epoch).children)
         if(nodes().length!==1||geometry(node.children.slice(0,-1))!==expected)throw Error('wrong hull '+level)
         if(!node.children.at(-1).visible||node.position.x!==boat.x||node.position.z!==boat.z)
           throw Error('selection or position lost at '+level)

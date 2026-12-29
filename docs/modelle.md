@@ -145,11 +145,26 @@ Eigene Häfen und die aktive Bauvorschau wechseln beim Epochenwechsel sofort, oh
 
 Die Aufnahme zeigt alle vier Stile bei 380 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/dock-epochs.test.js](../tests/dock-epochs.test.js) prüft die vier Stile, endliche Geometrie, Pose, Teamfarben und Cache-Trennung; [tests/dock-epochs-live.mjs](../tests/dock-epochs-live.mjs) prüft den Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Häfen in beiden Profilen über die Szene. `node tests/dock-epochs.mjs` erzeugt die Aufnahme unter `build/dock-epochs/styles.jpg`.
 
+## Epochenvarianten der Boote
+
+[web/fishing.js](../web/fishing.js) gestaltet alle fünf Fischerbootstufen und das Transportboot je Besitzer-Epoche in vier Stilen. Die Refitstufen behalten ihre bisherigen Rümpfe, Masten, Aufbauten und Teamfarben; die Holz- und Rumpfmaterialien werden je Epoche getönt und die Epochenmerkmale kommen als zusätzliche Geometrie hinzu:
+
+- **Bronzezeit:** unveränderte Grundmodelle aller fünf Refitstufen und des Transportboots.
+- **Mittelalter:** runde Holzschilde mit Teamnabe an beiden Rumpfseiten, erhöhter Vorsteven und Heckstab mit Teampennant.
+- **Industriezeitalter:** Eisenbänder mit Nieten entlang der Rumpfseiten und ein eiserner Bugramm.
+- **Moderne:** zwei Hydrofoil-Ausleger mit Streben und türkiser Rumpflinie sowie ein Bug-Sensormast mit Querbalken und Glaskuppel.
+
+Eigene Boote wechseln beim Epochenwechsel und bei Refitstufen sofort das Modell; Auswahl und Position bleiben erhalten. Fremde Boote oder Kontakte ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt. Das Transportboot folgt derselben Epochenzuordnung.
+
+![Vier Epochenstile über alle fünf Bootsstufen](bilder/modelle/boote-epochen.jpg)
+
+Die Aufnahme zeigt alle zwanzig Kombinationen aus fünf Refitstufen und vier Epochen bei 1080 × 780 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/boat-epochs.test.js](../tests/boat-epochs.test.js) prüft die vier Stile je Refitstufe, Teamfarben, Materialtrennung und Cache-Isolation; [tests/boat-epochs-live.mjs](../tests/boat-epochs-live.mjs) prüft den Epochenwechsel eigener Boote, die Auswahl und die Epochenprivatsphäre fremder Boote in beiden Profilen über die Szene. `tests/live-refits.mjs` prüft weiterhin Refitstufen, Replay-Rücksprung und Vorwärtssuche mit den Epochenmodellen. `node tests/boat-epochs.mjs` erzeugt die Aufnahme unter `build/boat-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 40 | 41 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 35 | 36 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 
