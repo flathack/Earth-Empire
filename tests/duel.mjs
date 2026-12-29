@@ -32,7 +32,7 @@ async function seat(i){
 try{
   await seat(0);await seat(1)
   const until=Date.now()+480000
-  let rejoined=false
+  let rejoined=false,rejoinTick
   while(Date.now()<until){
     await new Promise(resolve=>setTimeout(resolve,80))
     if(errors.length)throw Error(errors.join('\n'))
@@ -46,6 +46,7 @@ try{
       await seats[1].reload()
       await seats[1].getByText('Spieler 2 · 2/2 online').waitFor()
       rejoined=true
+      rejoinTick=tick
       console.log('rejoined',tick)
       continue
     }
@@ -67,7 +68,7 @@ try{
     assert.equal(await page.locator('#actions button').count(),0)
     await page.screenshot({path:folder+'/player-'+i+'.png'})
   }
-  const result={room,winner,tick:views[0].tick,actions:[...actions],rejoined,errors}
+  const result={room,winner,tick:views[0].tick,actions:[...actions],rejoined,rejoinTick,errors}
   console.log(result)
   await writeFile(folder+'/match.json',JSON.stringify({...result,frames},null,2))
 }finally{await browser.close()}

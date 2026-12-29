@@ -1,6 +1,6 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,writeFile} from 'node:fs/promises'
 
 const dir='build/playback'
 await mkdir(dir,{recursive:true})
@@ -96,6 +96,29 @@ try{
   }
   await a.screenshot({path:dir+'/de.png'})
   await b.screenshot({path:dir+'/en.png'})
+  if(process.env.DUEL_CAPTURE){
+    assert.equal(await tick(a),650)
+    await a.keyboard.press('Space')
+    await a.mouse.move(640,400)
+    const views=[]
+    let previous=38
+    for(const distance of [68,32,12]){
+      await a.mouse.wheel(0,1000*Math.log(distance/previous))
+      previous=distance
+      const timing=await a.evaluate(async()=>{
+        const times=[]
+        for(let i=0;i<131;i++)times.push(await new Promise(requestAnimationFrame))
+        const ms=times.slice(11).map((value,i)=>value-times[i+10]).sort((a,b)=>a-b)
+        return {meanMs:(times[130]-times[10])/120,p95Ms:ms[113],maxMs:ms[119]}
+      })
+      assert.equal(await tick(a),650)
+      await a.screenshot({path:'build/duel/camera-'+distance+'.png'})
+      views.push({distance,...timing})
+    }
+    assert.equal(await tick(b),0)
+    await writeFile('build/duel/frames.json',JSON.stringify(views,null,2))
+    console.log('Paused replay, tick 650, browser frames',views)
+  }
   await a.click('#replay-close')
   await a.locator('#notice').getByText(/Sieg|Niederlage/).waitFor()
   await b.reload()

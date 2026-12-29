@@ -98,6 +98,10 @@ Mit `node tools/audit-saves.mjs local/backup-v1` lässt sich die Migration aller
 
 Im lokalen Migrationstest ließen sich alle 479 Dateien einschließlich Sicherungen in v2 überführen. Alle 472 Wiederholungen mit Spielverlauf erreichten den erwarteten Endzustand. Sechs Dateien enthielten kein Protokoll und eine stand bei Schritt 0. Bei alten Kornspeichern darf die Simulation beim Bau kein neues Besetzungsfeld ergänzen, damit sich der Prüfwert nicht ändert.
 
+## Abnahme mit dem Rust-Endpunkt
+
+[Zwei vollständige Partien, Serverberichte und drei Kamerahöhen](bench/fluss87/README.md) dokumentieren den Weg von der ersten Rohstofflieferung bis zum Sieg. Die Prüfung umfasst die Wiederanmeldung und eine unabhängige Wiedergabe beider Plätze im zweiten Container.
+
 ## Zwei Browser bis zur Eroberung
 
 Am 29.12.2026 lief der Docker-Stand 02f2aba in zwei isolierten Chromium-Profilen mit dem Test aus [duel.mjs](../tests/duel.mjs). Die Testspieler steuerten über dieselbe WebSocket-Schnittstelle wie die Benutzeroberfläche. Nach Tick 409 wurde die zweite Seite neu geladen und belegte wieder denselben Spielplatz.
