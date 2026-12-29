@@ -43,7 +43,7 @@ Im gezeigten Beispiel teilen sich Spieler und KI das Weltbevölkerungslimit von 
 
 Die Sicht der verbündeten Einheiten deckt die Karte für das ganze Team auf. Gegner verschwinden beim Verlassen der gemeinsamen Sicht. Gebäude und Bodenschätze bleiben mit dem zuletzt beobachteten Zustand auf der Karte. Vorräte, Befehle, Ladung und Produktionswarteschlangen bleiben privat. Ein Rechtsklick auf Verbündete bewegt die Auswahl dorthin. Auch auf einem Angriffsmarsch greifen Soldaten nur Gegner an.
 
-Mit der Eingabetaste den Chat öffnen. In einer Teamrunde ist zunächst das eigene Team ausgewählt. Vor dem Senden die Empfänger prüfen. Möglich sind Verbündete, Gegner, alle aktiven Spieler oder einzelne Plätze. Der Server bestätigt dem Absender die Nachricht und übermittelt keine Liste der ausgewählten Empfänger. Pro Nachricht sind bis zu 240 Zeichen möglich. Der Server speichert keine Chatverläufe.
+Mit der Eingabetaste den Chat öffnen. In einer Teamrunde ist zunächst das eigene Team ausgewählt. Vor dem Senden die Empfänger prüfen. Möglich sind Verbündete, Gegner, alle aktiven Spieler oder einzelne Plätze. Der Server bestätigt dem Absender die Nachricht und übermittelt keine Liste der ausgewählten Empfänger. Pro Nachricht sind bis zu 240 Zeichen möglich. Der Server speichert keine Chatverläufe. Der [Verlauf](steuerung.md#nachrichten-und-missionsziele) im Browser wird beim Wechsel zum Beobachter geleert.
 
 ![Nachricht an das eigene Team](bilder/teams/chat.jpg)
 

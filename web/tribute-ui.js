@@ -4,7 +4,7 @@ import {resources,tributeQuote} from './tribute.js'
 const $=id=>document.getElementById(id)
 const member=seat=>t('Spieler')+' '+(seat+1)
 
-export function tributeDialog(names,submit,notice){
+export function tributeDialog(names,submit,notice,journal){
   const open=$('tribute-open'),dialog=$('tribute-dialog'),rows=$('tribute-rows')
   const clear=$('tribute-clear'),send=$('tribute-send')
   let seats=[],stock,drafts=[],teams,owner,roles
@@ -109,6 +109,7 @@ export function tributeDialog(names,submit,notice){
     const log=$('messages'),line=document.createElement('p')
     line.className='tribute-event'
     line.textContent=message
+    journal.append(line)
     log.append(line)
     if(log.childElementCount>80)log.firstElementChild.remove()
     log.scrollTop=log.scrollHeight

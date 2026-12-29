@@ -32,7 +32,7 @@ export function outcome(game,player){
   return t(won?'Sieg':'Niederlage')+' · '+team(teams[winner])
 }
 
-export function teamRoom(room,emit,resign,solo){
+export function teamRoom(room,emit,resign,solo,journal){
   const editor=civilizationEditor(emit)
   const waiting=$('waiting'),ready=$('ready'),select=$('team'),invite=$('invite')
   const observe=$('observe'),confirmSlot=$('confirm-slot')
@@ -288,6 +288,7 @@ export function teamRoom(room,emit,resign,solo){
     if(messages.childElementCount>80)messages.firstElementChild.remove()
     messages.scrollTop=messages.scrollHeight
     if(type==='chat'){
+      journal.append(row)
       const line=row.cloneNode(true)
       feed.append(line)
       if(feed.childElementCount>4)feed.firstElementChild.remove()
@@ -313,6 +314,7 @@ export function teamRoom(room,emit,resign,solo){
       observing=true
       unread=0
       input.value=''
+      journal.clear()
       log.replaceChildren()
       feed.replaceChildren()
       input.setCustomValidity('')

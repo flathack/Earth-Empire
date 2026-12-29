@@ -114,6 +114,7 @@ try{
   await stock(a,1,150)
   await stock(b,0,1300)
   await stock(b,1,650)
+  assert.match(await b.locator('#history-list .tribute-event').last().textContent(),/Player 1 sent tribute to Player 2/)
   assert.match(await b.locator('#messages p').last().textContent(),/Player 1 sent tribute to Player 2/)
   await b.click('#tribute-open')
   await b.click('[data-to="0"][data-resource="wood"]')

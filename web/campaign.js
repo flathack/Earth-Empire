@@ -42,7 +42,7 @@ export function launch(pack,index,id,samples){
   resume(state,id)
 }
 
-export function playMission(params,room,scene){
+export function playMission(params,room,scene,journal){
   if(!params.has('chapter')||!params.has('solo'))return {}
   const id=params.get('story'),index=Number(params.get('chapter'))-1
   const back=id?'/campaigns.html':'/editor.html'
@@ -74,6 +74,15 @@ export function playMission(params,room,scene){
   for(const [button,n] of [['restart',index],['next-chapter',index+1]]){
     $(button).onclick=()=>{if(current())launch(state.pack,n,id)}
   }
+  const briefing=$('briefing')
+  briefing.title=label('Missionsziele','Objectives')
+  briefing.setAttribute('aria-label',briefing.title)
+  function showBriefing(show){
+    panel.hidden=!show
+    briefing.setAttribute('aria-expanded',String(show))
+    if(show)briefing.removeAttribute('data-new')
+  }
+  briefing.onclick=()=>showBriefing(panel.hidden)
   let message,camera,animation,finished=false
   function pan(point){
     cancelAnimationFrame(animation)
@@ -87,8 +96,9 @@ export function playMission(params,room,scene){
   }
   function sync({mission,winner,tick}){
     if(!mission||finished)return
-    if(panel.hidden){
-      panel.hidden=false
+    if(briefing.hidden){
+      briefing.hidden=false
+      showBriefing(true)
       $('mission-title').textContent=(index+1)+' · '+display.title
       $('objective').textContent=display.objective
       panel.title=display.players.map(p=>p.name).join(' · ')
@@ -114,12 +124,15 @@ export function playMission(params,room,scene){
       const i=scenario.rules.findIndex(r=>r.then==='message'&&r.text===mission.message.text)
       $('dispatch').textContent=display.rules[i]?.text??mission.message.text
       $('dispatch').dataset.tick=message
+      journal.append($('dispatch').textContent,message)
+      if(panel.hidden)briefing.dataset.new='true'
     }
     if(mission.camera&&camera!==mission.camera.tick){
       camera=mission.camera.tick
       if(tick-camera<10)pan(mission.camera)
     }
     if(winner==null)return
+    showBriefing(true)
     finished=true
     const latest=current()
     if(winner!==0||!latest)return

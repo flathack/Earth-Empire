@@ -90,3 +90,17 @@ In Partien mit Zivilisationswahl öffnet das Säulensymbol oben links die Übers
 ![Eigene Zivilisation mit sieben aktiven Boni](bilder/steuerung/zivilisation.jpg)
 
 Der Docker-Test `tests/civilizations.mjs` prüft mit zwei Browser-Clients einen deutschen EE-Entwurf und eine englische AoC-Vorgabe nach erneutem Laden. Bei 390, 640 und 1280 Pixeln Breite blieben die Boni lesbar und die Schaltfläche erreichbar. Nach Schließen des Fensters bei 1280 × 800 erreichten beide kleinen Partien 60 FPS auf Ryzen 7 7800X3D und RTX 5070 Ti in Chromium 151 mit Vulkan.
+
+## Nachrichten und Missionsziele
+
+Nach der ersten Nachricht erscheint oben rechts ein Uhrensymbol. Ein Klick darauf oder **Bild auf** öffnet die bisherigen Nachrichten mit Spielzeit. **Esc** schließt das Fenster. Beim Lesen älterer Zeilen bleibt die Position erhalten. Am unteren Ende folgt der Verlauf neuen Einträgen. Im Chat-Eingabefeld und in anderen Dialogen behält die Taste ihre übliche Funktion.
+
+![Verlauf aus Sicht des dritten Spielers](bilder/steuerung/verlauf.jpg)
+
+Der Verlauf enthält die in diesem Tab empfangenen Spielnachrichten, Tributmeldungen und angezeigten Szenariodialoge. Die Lobby bleibt getrennt. Beim Wechsel zum Beobachter wird der Verlauf gelöscht. Nach dem Neuladen stehen alte Chats nicht mehr zur Verfügung. Ein Szenario kann die zuletzt aktive Meldung erneut anzeigen. Für Chat und Tribut ist die Zeit der letzte im Browser bekannte Spielstand bei Empfang.
+
+In einem Szenario blendet die Flagge oben rechts die Missionsziele ein oder aus. Bei einer neuen Meldung im zugeklappten Fenster wird die Flagge hervorgehoben. Zum Kapitelende öffnet sich die Übersicht wieder, damit Neustart und nächstes Kapitel erreichbar sind.
+
+Grundlage sind das lokale Grundspielhandbuch, S. 48, und die Tastentabelle im Anhang. Der Client verwendet die vom Server zugestellten Nachrichten. Ein vollständiges Archiv früherer Sitzungen ist nicht vorgesehen.
+
+Die Docker-Prüfung mit drei Clients bei 1366 × 768 in `tests/team-browser.mjs` vergleicht den Verlauf verschiedener Empfänger und prüft das Löschen nach Aufgabe. `tests/scenario-language.mjs` prüft beide Sprachen bei 390 × 844 und 1280 × 800. In diesen vier Szenariotests wurden jeweils 60 FPS gemessen (Chromium 151, Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D).

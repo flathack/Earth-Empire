@@ -18,7 +18,19 @@
     </button>
   </div>
   <div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div>
-  <div class="network"><span id="status"></span><time id="game-time"></time><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button></div>
+  <div class="network"><span id="status"></span><time id="game-time"></time>
+    <button id="history-open" hidden aria-controls="message-history" aria-haspopup="dialog" aria-keyshortcuts="PageUp">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 6v7l5 2"/>
+      </svg>
+    </button>
+    <button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button>
+    <button id="briefing" hidden aria-controls="mission" aria-expanded="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M5 22V2m0 2q4-3 8-1t8 0v10q-4 2-8 0t-8 1"/>
+      </svg>
+    </button>
+  </div>
 </header>
 <div id="sound-caption" role="status"></div>
 <div id="notice" role="status">Die Karte wird geladen …</div>
@@ -73,6 +85,10 @@
     <output id="flare-note" role="status" hidden></output>
   </div>
 </footer>
+<dialog id="message-history" aria-labelledby="history-title">
+  <form method="dialog" class="lobby-title"><h2 id="history-title"></h2><button id="history-close"></button></form>
+  <ol id="history-list" class="chat-log" tabindex="0" aria-labelledby="history-title"></ol>
+</dialog>
 <dialog id="heritage" aria-labelledby="heritage-title">
   <form method="dialog" class="lobby-title"><h2 id="heritage-title"></h2><button id="heritage-close"></button></form>
   <p id="heritage-summary"></p>

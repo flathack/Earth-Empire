@@ -3,6 +3,7 @@ import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
 import {teamSignals} from './signals.js'
 import {matchHud,idleCitizen} from './hud.js'
+import {messageHistory} from './message-history.js'
 import {playMission} from './campaign.js'
 import {gameAudio} from './audio.js'
 import {receiveStates,stateCodec} from './state-stream.js'
@@ -150,11 +151,12 @@ setupControls(t,()=>{
   previous=''
   if(game)refresh()
 })
+const journal=messageHistory(lang,()=>game?.tick??0)
 const teams=teamRoom(room,packet=>{
   if(ws.readyState!==WebSocket.OPEN)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify(packet))
   return true
-},()=>send('resign'),solo)
+},()=>send('resign'),solo,journal)
 actionHelp($('actions'),$('action-help'))
 if(scene)sightButton($('sight-mode'),lang,scene.sightMode)
 const signals=teamSignals({lang,scene,sound,notice,
@@ -192,7 +194,7 @@ heritage.onclick=()=>{
   }
   $('heritage').showModal()
 }
-const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice)
+const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice,journal)
 function centerTown(base,settings){
   if(isGenerated(settings))scene.center.set(base.x,0,base.z)
   else if(settings.mapType==='plains')scene.center.set(base.x*.94,0,base.z*.94)
@@ -633,7 +635,7 @@ function refresh(){
   }
   if(job)action('cancel',t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
 }
-const mission=playMission(params,room,scene)
+const mission=playMission(params,room,scene,journal)
 function connect(){
   seq=null
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
@@ -985,6 +987,11 @@ window.addEventListener('keydown',e=>{
   if(!game)return
   const code=gameKey(e)
   if(!code)return
+  if(code==='PageUp'&&!$('history-open').hidden&&!replay.active()){
+    e.preventDefault()
+    journal.show()
+    return
+  }
   if(/^Digit[0-9]$/.test(code))return groupAction(code.slice(-1),e)
   lastGroup=null
   if(code===bindings.town){
