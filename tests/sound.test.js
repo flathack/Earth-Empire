@@ -1,0 +1,84 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {audioSettings,availableSlot,slots,sounds} from '../web/sound-events.js'
+import {instruments} from '../web/instruments.js'
+import {fixture} from './helpers/army.js'
+import {step} from '../src/sim.js'
+import {playerView,updateVision} from '../src/visibility.js'
+
+const eye={x:0,z:0,yaw:0,distance:20}
+const unit={id:1,owner:0,x:8,z:0,hp:100,type:'soldier'}
+const foe={...unit,id:2,owner:1}
+const before={tick:10,entities:[unit,foe]}
+const shot={...unit,shot:{tick:11,target:2}}
+const next=(...entities)=>({tick:11,entities})
+
+test('camera stereo, zoom, range, hidden targets and timeline breaks',()=>{
+  const state=next(shot,foe)
+  const [a]=sounds(before,state,0,eye)
+  const [b]=sounds(before,state,0,{...eye,yaw:Math.PI})
+  assert.equal(a.kind,'strike')
+  assert.ok(a.pan>0&&b.pan<0)
+  assert.ok(sounds(before,state,0,{...eye,distance:100})[0].gain<a.gain)
+  assert.deepEqual(sounds(before,state,0,{...eye,x:120}),[])
+  for(const frame of [next(shot),next(shot,{...foe,remembered:true}),next({...shot,remembered:true},foe),
+    next(shot,{...foe,planned:true}),next({...shot,shot:{tick:10,target:2}},foe)])
+    assert.deepEqual(sounds(before,frame,0,eye),[])
+  for(const prior of [null,state,{...before,tick:9},{...before,tick:12}])
+    assert.deepEqual(sounds(prior,state,0,eye),[])
+})
+
+test('work, launch, boat and completion use only current observations',()=>{
+  const cases=[
+    [{type:'villager',load:1},{load:2},'work'],
+    [{type:'boat',id:7},{x:9},'oar'],
+    [{type:'house',buildLeft:1},{buildLeft:0},'complete'],
+    [{type:'house',buildLeft:10},{buildLeft:9},'work'],
+    [{},{shot:{tick:11,target:2,flight:5}},'cannon'],
+    [{},{hp:99},'alarm'],
+  ]
+  for(const [prev,delta,kind] of cases){
+    const e={...unit,...prev}
+    const result=sounds({tick:10,entities:[e,foe]},next({...e,...delta},foe),0,eye)
+    assert.equal(result[0]?.kind,kind)
+  }
+  assert.deepEqual(sounds(before,next(unit,{...foe,hp:80}),0,eye),[])
+})
+
+for(const profile of ['EE','AoC'])test(profile+' limits simultaneous volleys from the 2,048-soldier fixture',()=>{
+  const {game,fog,lobby}=fixture(profile)
+  game.teams=lobby
+  const previous=structuredClone(playerView(game,7,fog[7]))
+  for(const e of game.entities)if(e.type==='soldier')e.cooldown=0
+  step(game)
+  const frame=playerView(game,7,updateVision(game,fog)[7])
+  assert.equal(frame.entities.filter(e=>e.shot).length,2048)
+  const events=sounds(previous,frame,7,{...eye,z:-18,distance:52})
+  assert.deepEqual(events.map(e=>e.kind),['alarm','strike'])
+  const active=[]
+  for(let i=0;i<2048;i++){
+    const slot=availableSlot(active,1)
+    if(slot>=0)active[slot]={rank:1}
+  }
+  assert.equal(active.length,slots)
+  assert.equal(slots,6)
+  assert.equal(availableSlot(active,1),-1)
+  assert.equal(availableSlot(active,5),0)
+})
+
+test('the local score and effects are deterministic, audible and below full scale',()=>{
+  const ctx={createBuffer:(_,length)=>{
+    const data=new Float32Array(length)
+    return {getChannelData:()=>data}
+  }}
+  const first=instruments(ctx),second=instruments(ctx)
+  for(const [name,buffer] of Object.entries(first)){
+    const pcm=buffer.getChannelData(0)
+    assert.deepEqual(pcm,second[name].getChannelData(0))
+    let peak=0
+    for(const n of pcm)peak=Math.max(peak,Math.abs(n))
+    assert.ok(peak>.02&&peak<1,name+' '+peak)
+    assert.ok(Math.abs(pcm[0]-pcm.at(-1))<.025,name)
+  }
+  assert.deepEqual(audioSettings({music:101,effects:-1,ui:'5',voice:NaN,mute:'false'}),audioSettings())
+})

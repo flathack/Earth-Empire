@@ -1,0 +1,189 @@
+import {audioSettings,availableSlot,sounds} from './sound-events.js'
+import {instruments} from './instruments.js'
+
+const labels={music:'Musik',ambient:'Umgebung',effects:'Effekte',ui:'Bedienung',voice:'Sprache'}
+const captions={alarm:'Wir werden angegriffen!',complete:'Gebäude fertig.',strike:'Kampf',
+  cannon:'Geschützfeuer',work:'Arbeit',oar:'Ruderschlag'}
+const key='earth.audio.v1'
+const $=id=>document.getElementById(id)
+
+export function gameAudio(t,listener){
+  let saved
+  try{saved=audioSettings(JSON.parse(localStorage.getItem(key)))}catch{saved=audioSettings()}
+  let current=saved,ctx,buffers,previous,playing=false,gesture=false,focused=document.hasFocus()
+  const buses={},active=[],recent=new Map()
+  const synthesis=window.speechSynthesis
+  const localVoice=()=>synthesis?.getVoices().find(v=>v.localService&&
+    v.lang.split('-')[0]===document.documentElement.lang)
+  let speaking,captionTimer,reportAt=-Infinity
+  const enabled=()=>gesture&&playing&&focused&&!document.hidden
+  function silence(){
+    if(speaking){synthesis.cancel();speaking=null}
+    for(const {source} of active)source.stop()
+    active.length=0
+    recent.clear()
+    if(ctx&&ctx.state!=='closed')ctx.suspend().catch(()=>{})
+  }
+  function clearCaption(){
+    clearTimeout(captionTimer)
+    $('sound-caption').textContent=''
+    $('sound-preview').textContent=''
+  }
+  function report(kind){
+    if(!enabled()||performance.now()-reportAt<2200)return
+    if(!current.captions&&(current.mute||!current.voice))return
+    const text=t(captions[kind])
+    if(current.captions){
+      clearCaption()
+      const area=$('controls').open?'sound-preview':'sound-caption'
+      $(area).textContent=text
+      captionTimer=setTimeout(clearCaption,2000)
+    }
+    const spoken=kind==='alarm'||kind==='complete'
+    if(spoken&&!current.mute&&current.voice&&synthesis&&!speaking){
+      const voice=localVoice()
+      if(!voice)return
+      const line=new SpeechSynthesisUtterance(text)
+      line.voice=voice
+      line.lang=voice.lang
+      line.volume=current.voice/100
+      line.onend=line.onerror=()=>{if(speaking===line)speaking=null}
+      speaking=line
+      synthesis.speak(line)
+    }
+    if(current.captions||spoken)reportAt=performance.now()
+  }
+  function sourceFor(kind){
+    const source=ctx.createBufferSource()
+    source.buffer=buffers[kind]
+    return source
+  }
+  function start(){
+    ctx=new AudioContext()
+    buffers=instruments(ctx)
+    const limiter=ctx.createDynamicsCompressor()
+    limiter.connect(ctx.destination)
+    for(const name of ['music','ambient','effects','ui']){
+      const bus=buses[name]=ctx.createGain()
+      bus.gain.value=current[name]/100
+      bus.connect(limiter)
+      if(name==='music'||name==='ambient'){
+        const source=sourceFor(name)
+        source.loop=true
+        source.connect(bus)
+        source.start()
+      }
+    }
+  }
+  function apply(settings=current){
+    current=settings
+    if(!enabled()||!settings.captions)clearCaption()
+    if(!enabled()||settings.mute)return silence()
+    if(!settings.voice&&speaking){synthesis.cancel();speaking=null}
+    if(!window.AudioContext)return
+    try{
+      if(!ctx)start()
+      for(const [name,bus] of Object.entries(buses))
+        bus.gain.setTargetAtTime(settings[name]/100,ctx.currentTime,.015)
+      ctx.resume().catch(()=>{})
+    }catch{
+      // Denied audio must never interrupt the socket or input handler.
+      ctx?.close().catch(()=>{})
+      ctx=null
+    }
+  }
+  function play({kind,rank,gain,pan}){
+    if(!enabled()||!ctx||current.mute||ctx.state!=='running')return
+    const bus=kind==='ui'?'ui':'effects'
+    if(!current[bus]||ctx.currentTime<(recent.get(kind)??0))return
+    const slot=availableSlot(active,rank)
+    if(slot<0)return
+    recent.set(kind,ctx.currentTime+(kind==='alarm'?2:kind==='ui'?.08:.14))
+    const source=sourceFor(kind)
+    const level=ctx.createGain(),stereo=ctx.createStereoPanner()
+    level.gain.value=gain
+    stereo.pan.value=pan
+    source.connect(level).connect(stereo).connect(buses[bus])
+    const entry={rank,source}
+    source.onended=()=>{
+      const i=active.indexOf(entry)
+      if(i>=0)active.splice(i,1)
+      source.disconnect()
+      level.disconnect()
+      stereo.disconnect()
+    }
+    active[slot]?.source.stop()
+    active[slot]=entry
+    source.start()
+  }
+  function interact(event){
+    if(!event.isTrusted||event.repeat)return
+    if(!gesture||!current.mute&&ctx?.state==='suspended'){
+      gesture=true
+      apply()
+    }
+  }
+  for(const name of ['pointerdown','keydown','click'])window.addEventListener(name,interact,true)
+  window.addEventListener('blur',()=>{focused=false;apply()})
+  window.addEventListener('focus',()=>{focused=true;apply()})
+  document.addEventListener('visibilitychange',()=>apply())
+  const panel=$('sound-settings')
+  for(const [name,label] of Object.entries(labels)){
+    const row=document.createElement('label')
+    const slider=document.createElement('input')
+    slider.type='range'
+    slider.id='sound-'+name
+    const output=document.createElement('output')
+    output.htmlFor.add(slider.id)
+    row.append(t(label),slider,output)
+    panel.append(row)
+  }
+  const fields=Object.keys(saved)
+  function show(settings){
+    for(const name of fields){
+      const field=$('sound-'+name)
+      if(field.type==='checkbox')field.checked=settings[name]
+      else{
+        field.value=settings[name]
+        field.nextElementSibling.value=settings[name]+' %'
+      }
+    }
+  }
+  function read(){
+    const values={}
+    for(const name of fields){
+      const field=$('sound-'+name)
+      values[name]=field.type==='checkbox'?field.checked:field.valueAsNumber
+    }
+    return audioSettings(values)
+  }
+  show(saved)
+  panel.oninput=()=>{
+    const draft=read()
+    show(draft)
+    apply(draft)
+  }
+  const confirm=()=>play({kind:'ui',rank:6,gain:.65,pan:0})
+  $('sound-test').onclick=()=>{
+    confirm()
+    reportAt=-Infinity
+    report('complete')
+    if(current.voice&&!current.mute&&!localVoice())
+      $('sound-preview').textContent=t('Keine lokale Stimme verfügbar.')
+  }
+  $('keys-save').addEventListener('click',()=>{
+    saved=read()
+    try{localStorage.setItem(key,JSON.stringify(saved))}catch{}
+  })
+  $('controls').addEventListener('close',()=>{clearCaption();show(saved);apply(saved)})
+  return {confirm,sync(game,player){
+    const live=!!game&&game.winner==null
+    if(playing!==live){playing=live;apply()}
+    if(enabled()&&previous&&(current.captions||!current.mute&&(current.effects||current.voice))){
+      const events=sounds(previous,game,player,listener())
+      if(events.length)report(events[0].kind)
+      for(const event of events)play(event)
+    }
+    previous=live?game:null
+  }}
+}

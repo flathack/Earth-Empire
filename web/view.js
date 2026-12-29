@@ -543,5 +543,5 @@ export async function view(canvas,map,onRecovered,measure){
       onRecovered?.()
     }
   })
-  return {contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
+  return {listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
 }
