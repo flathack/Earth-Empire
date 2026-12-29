@@ -2,6 +2,7 @@
 //! use a search lattice. Orders, buildings and shoreline exits never snap.
 use super::{RING, Terrain};
 use crate::navigation::{Obstacle, Point, clear};
+use crate::transport::shore_transfer;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 const UNIT: f64 = 0.35;
@@ -72,6 +73,34 @@ impl Terrain {
         })
     }
 
+    /// Find a reachable place to stop beside a freely chosen beach. Probe
+    /// concentric rings in a fixed order, first at the usual dock distance.
+    /// No entity data (including hidden shoreline occupants) enters the plan.
+    pub fn transport_approach(&self, start: Point, land: Point) -> Option<Point> {
+        if !self.surface(land, UNIT, false) || !self.surface(start, 0.4, true) {
+            return None;
+        }
+        let near = |[u, v]: Point| shore_transfer(u, v, land[0], land[1], false);
+        if near(start) {
+            return Some(start);
+        }
+        let mut stops = vec![];
+        for radius in [3.5, 2., 5., 5.999] {
+            for (i, [a, b]) in RING.into_iter().enumerate() {
+                let [c, d] = RING[(i + 1) % RING.len()];
+                for [dx, dz] in [[a, b], [a + c, b + d]] {
+                    let r = radius / dx.hypot(dz);
+                    let stop = [land[0] + r * dx, land[1] + r * dz];
+                    if near(stop) && self.surface(stop, 0.4, true) {
+                        stops.push(stop);
+                    }
+                }
+            }
+        }
+        self.route(start, land, true, &[], &stops)
+            .map(|(_, stop)| stop)
+    }
+
     /// The stack excludes the final target, which may be a moving unit.
     pub fn path(
         &self,
@@ -80,12 +109,29 @@ impl Terrain {
         water: bool,
         blocks: &[Obstacle],
     ) -> Option<Vec<Point>> {
+        self.route(start, end, water, blocks, &[end])
+            .map(|(path, _)| path)
+    }
+
+    /// Check all possible final connections in one search. A disconnected
+    /// stretch of water should not cause a full A* pass for each candidate.
+    fn route(
+        &self,
+        start: Point,
+        end: Point,
+        water: bool,
+        blocks: &[Obstacle],
+        stops: &[Point],
+    ) -> Option<(Vec<Point>, Point)> {
+        stops.first()?;
         let legal = |a, b| clear(a, b, blocks, false) && self.segment(a, b, water);
-        if legal(start, end) {
-            return Some(vec![]);
+        if let Some(&stop) = stops.iter().find(|&&stop| legal(start, stop)) {
+            return Some((vec![], stop));
         }
+        // Preserve the cheap direct-segment case above for ordinary paths.
+        // Shore candidates have already been checked when sampling stops.
         let r = if water { 0.4 } else { UNIT };
-        if !self.surface(start, r, water) || !self.surface(end, r, water) {
+        if !self.surface(start, r, water) || !self.surface(stops[0], r, water) {
             return None;
         }
         let half = self.width / 2.;
@@ -109,14 +155,21 @@ impl Terrain {
                 continue;
             }
             let a = if i == root { start } else { pos(i) };
-            if (a[0] - end[0]).hypot(a[1] - end[1]) <= 5. && legal(a, end) {
+            // The final segment is at most 5 m and each candidate is
+            // within 6 m of the requested position. Skip distant batches.
+            if (a[0] - end[0]).abs() <= 11.
+                && (a[1] - end[1]).abs() <= 11.
+                && let Some(&stop) = stops
+                    .iter()
+                    .find(|&&p| (a[0] - p[0]).hypot(a[1] - p[1]) <= 5. && legal(a, p))
+            {
                 let mut path = vec![];
                 let mut j = i;
                 while j != root {
                     path.push(pos(j));
                     j = prev[j];
                 }
-                return Some(path);
+                return Some((path, stop));
             }
             for [dx, dz] in RING {
                 let x = (i % n).wrapping_add_signed(dx as isize);
@@ -146,6 +199,34 @@ impl Terrain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn transport_approach_preserves_fractional_beaches_on_generated_coasts() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let start = [0., 0.];
+        let land = [-52.65, 4.78];
+        let stop = map.transport_approach(start, land).unwrap();
+        assert_eq!(map.transport_approach(start, land), Some(stop));
+        assert_eq!(map.transport_approach(stop, land), Some(stop));
+        assert!(map.path(start, stop, true, &[]).is_some());
+        assert!(shore_transfer(stop[0], stop[1], land[0], land[1], false));
+        for bad in [start, map.starts[0], [f64::NAN, 1.], [0., f64::INFINITY]] {
+            assert_eq!(map.transport_approach(start, bad), None);
+        }
+        assert_eq!(map.transport_approach(land, land), None);
+    }
+
+    #[test]
+    fn approach_rounds_an_island_instead_of_crossing_it() {
+        let map = Terrain::new(6, 2, 2, 42).unwrap();
+        let start = [-101., 0.];
+        let land = [-45.25, 0.013];
+        let stop = map.transport_approach(start, land).unwrap();
+        assert!(!map.segment(start, stop, true));
+        let path = map.path(start, stop, true, &[]).unwrap();
+        assert!(!path.is_empty());
+        assert!(shore_transfer(stop[0], stop[1], land[0], land[1], false));
+    }
+
     #[test]
     fn paths_retain_fractional_endpoints_and_clear_the_coast() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();

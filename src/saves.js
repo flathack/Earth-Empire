@@ -80,6 +80,9 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
+      if(name==='orders'&&entry.cmd.type==='land'&&(game.transport!==2||
+        !Number.isFinite(entry.cmd.x)||!Number.isFinite(entry.cmd.z)))
+        throw new IncompatibleSave('Ungültiger Landebefehl')
       if(name==='orders'&&entry.cmd.type==='research'){
         const tech=techById.get(entry.cmd.kind)
         if(tech&&!enabled(game,tech))throw new IncompatibleSave('Unzulässige Forschung in der Wiederholung')

@@ -42,7 +42,7 @@ export function marineCommand(boats,cmd,target,s){
   return null
 }
 
-function sail(boat,to,reach,s){
+export function sail(boat,to,reach,s){
   const coastal=isGenerated(s)
   let path
   if(coastal){

@@ -1,6 +1,6 @@
 import {startScenario,advanceScenario} from './scenarios.js'
 import {checkScenario,scenarioSettings} from '../web/scenarios.js'
-import {board,disembark} from './transport.js'
+import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {modified,civilianTraining} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
@@ -71,7 +71,7 @@ export function createGame(count=2,input,scenario) {
   }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:2,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -190,6 +190,7 @@ export function command(game,owner,cmd) {
     Object.assign(entry,{unit:unit.id,kind,left:kernel.attribute_ticks()})
     return null
   }
+  if(type==='land')return orderLanding(game,units,cmd)
   if(type==='disembark')return disembark(game,units,cmd)
   if(units.some(e=>e.transport)&&!['move','stop'].includes(type))return 'unit'
   if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target,game.settings)
@@ -931,7 +932,8 @@ export function step(game) {
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
     if(e.type==='boat'){
-      if(e.order)fish(game,e,byId)
+      if(e.order?.type==='land')approachShore(game,e)
+      else if(e.order)fish(game,e,byId)
       continue
     }
     if (e.cooldown) e.cooldown--

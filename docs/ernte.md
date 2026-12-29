@@ -75,18 +75,29 @@ Die [Browserprüfung](../tests/fishing.mjs) verwendet vier Bürger. Chromium mit
 In neuen Partien ab Epoche II einen Hafen errichten und **Transportboot** wählen. Das größere Boot trägt eine zusätzliche Bahn in Teamfarbe mitten im Segel und hat Sitzbänke statt Fischkörben.
 
 1. Das Boot am Ufer anhalten. Bis zu vier eigene Bürger und Soldaten am Ufer markieren und das Boot rechts anklicken. Die ganze Gruppe muss sich innerhalb von 6 m befinden und an Bord passen.
-2. Das Transportboot wählen. Ein Rechtsklick auf schiffbares Wasser bewegt es. Die Brücke trennt weiterhin die beiden Flussabschnitte. Zur Überfahrt das Boot auf die andere Seite der Flussmitte fahren.
-3. Nach dem Anhalten **Ausladen** wählen und mit Links- oder Rechtsklick auf der Welt oder Minikarte ein freies Ufer innerhalb von 6 m bestimmen. Esc bricht die Zielwahl ab. Ein direkter Rechtsklick auf das freie Ufer funktioniert ebenfalls. Der Server prüft zuerst alle Plätze. Wenn der Platz für die Gruppe fehlt, bleiben alle an Bord. Auf erzeugten Landschaften gelten die tatsächlichen Wasser- und Landflächen.
+2. Das Transportboot wählen. Ein Rechtsklick auf schiffbares Wasser bewegt es. Die Brücke trennt weiterhin die beiden Flussabschnitte. Für die automatische Überfahrt kann das Boot direkt nach dem Einschiffen am Ausgangsufer bleiben.
+3. Nach dem Anhalten **Ausladen** wählen und mit Links- oder Rechtsklick auf der Welt oder Minikarte ein freies, erreichbares Ufer bestimmen. Esc bricht die Zielwahl ab. Nach der Abfahrt hebt **Anhalten** oder ein neuer Fahrbefehl den Landungsauftrag auf. Ein direkter Rechtsklick auf das freie Ufer funktioniert ebenfalls. Der Server prüft zuerst alle Plätze. Wenn der Platz für die Gruppe fehlt, bleiben alle an Bord. Auf erzeugten Landschaften gelten die tatsächlichen Wasser- und Landflächen.
 
 ![Ausgewählter Transporter mit einem Passagier nach der Wiederverbindung](bilder/transport/an-bord.jpg)
 
 Der [Rust-Kern](../crates/earth-sim/src/transport.rs) legt vorläufig vier Plätze, 100 Holz, 60 Ticks Bauzeit, 240 Lebenspunkte und die Übergangsdistanz fest. Das Boot nutzt die Bewegung und Zielklasse des ersten Fischerboots. Fischfang und dessen Aufwertungen bleiben den Fischerbooten vorbehalten. Die [Recherche](recherche/einheiten.md) belegt den Hafen als Produktionsstätte. Für die genannten Transportwerte fehlt der Abgleich mit der Gold Edition.
 
-Das [Einschiffen](../src/transport.js) löscht den laufenden Befehl. Gesundheit, laufende Abklingzeit, bereits getragene Rohstoffe und Kennung bleiben erhalten. Nur der Eigentümer sieht die Ladung. Passagiere zählen zur Bevölkerung und erhalten abgeschlossene Typwechsel. Sie können weder sehen noch kämpfen. Beim Untergang gehen sie verloren. Alte Spielstände ohne `transport:1` verwenden den bisherigen Hafen.
+Das [Einschiffen](../src/transport.js) löscht den laufenden Befehl. Gesundheit, laufende Abklingzeit, bereits getragene Rohstoffe und Kennung bleiben erhalten. Nur der Eigentümer sieht die Ladung. Passagiere zählen zur Bevölkerung und erhalten abgeschlossene Typwechsel. Sie können weder sehen noch kämpfen. Beim Untergang gehen sie verloren. Spielstände ohne Transportkomponente behalten den reinen Fischerhafen.
 
-Anders als im lokalen Handbuch beim Entladen von Transportern beschrieben, fährt das Boot bisher nicht automatisch zu weiter entfernten Ufern. Die Anfahrt wird unter [#170](https://github.com/flathack/Earth-Empire/issues/170) verfolgt. Browser und Server prüfen mit `transport_can_land` aus dem Rust-Kern, ob das Boot angehalten hat und die Ladung gültig ist.
+### Automatische Uferanfahrt
+
+![Transportboot bei der Anfahrt zur gewählten Küste](bilder/transport/anfahrt.jpg)
+
+Neue Partien verwenden `transport:2`. Der Befehl `land` enthält die Bootskennung und den ungerundeten Landpunkt. Wie im lokalen Handbuch im Abschnitt zum Entladen von Transportern beschrieben, fährt das Boot selbständig zum Ziel und setzt die gesamte Gruppe an Land. Fehlt bei Ankunft Platz, bleibt die Gruppe an Bord und das Boot hält an. In Version 1 muss der Spieler zuerst selbst bis auf 6 m heranfahren. Der bisherige Befehl `disembark` bleibt in beiden Versionen auf die unmittelbare Landung beschränkt.
+
+Auf der Flusskarte führt die Fahrt zum gewählten Ufer auf derselben Seite der Brücke. Auf generierten Karten prüft der Rust-Kern bis zu 64 Wasserpunkte in höchstens 6 m Entfernung zum Landziel. Eine gemeinsame Wegsuche berücksichtigt nur das Gelände. Die Belegung am Ziel wird erst bei Ankunft geprüft. Das schützt die Positionen von Einheiten im Kriegsnebel. Sehr schmale Nischen zwischen den geprüften Punkten können unentdeckt bleiben. Die Radien und die Suchmethode sind eigene Festlegungen. Ein direkter Vergleich der Fahrtzeiten und der Wahl des Haltepunkts mit der laufenden Gold Edition steht aus.
+
+Spielstände speichern das Uferziel, den Haltepunkt und die noch ausstehenden Wegpunkte. Beim Laden prüft der Server die Transportversion und die Wasserstrecken. Replays rekonstruieren die Route aus dem Auftrag.
 
 ### Überfahrt prüfen
+
+- Für den Fluss prüfen `PROFILE=EE AUTO_LANDING=1 node tests/transport.mjs` und `AUTO_LANDING=1 MAP_LANDING=1 node tests/transport.mjs` Welt- und Minikartenklick. Nach dem Wiederverbinden landete Bürger 3 in beiden Profilen bei ungefähr (−36,047 / −5,233).
+- Auf der Mittelmeerkarte (Größe 2, Seed 42) prüfen `PROFILE=EE MAP_LANDING=1 node tests/coastal-landing.mjs` und `node tests/coastal-landing.mjs` eine Route mit 13 Zwischenpunkten. Beide Läufe im Docker-Browser erreichten den jeweils angeklickten freien Weltpunkt bei ungefähr (−31,442 / 39,907). Die Simulationstests vergleichen in beiden Profilen zusätzlich Spielstand und Replay.
 
 - `node tests/transport.mjs` prüft Passagierporträt, Esc und Ausladen per Linksklick. `MAP_LANDING=1 node tests/transport.mjs` verwendet den Rechtsklick auf die Minikarte. `DIRECT_LANDING=1 node tests/transport.mjs` prüft den direkten Rechtsklick. Nach Wiederverbindung erreichte Bürger 3 in allen drei Durchläufen das Nordufer. Chromium 151 mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D erreichte bei 1280 × 800 jeweils rund 60 Bilder/s über 30 Bildintervalle.
 

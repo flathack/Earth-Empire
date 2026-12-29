@@ -293,6 +293,27 @@ mod wasm {
             }
         })
     }
+    /// Reuses the waypoint buffer. Copy the pair before calling terrain_path.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn transport_approach(
+        sx: f64,
+        sz: f64,
+        x: f64,
+        z: f64,
+        generated: bool,
+    ) -> *const f64 {
+        let exit = if generated {
+            ACTIVE.with_borrow(|t| t.as_ref()?.transport_approach([sx, sz], [x, z]))
+        } else {
+            crate::transport::river_approach([sx, sz], [x, z])
+        };
+        PATH.with_borrow_mut(|path| {
+            path.clear();
+            path.push(exit.unwrap_or([f64::NAN; 2]));
+            path.as_ptr().cast()
+        })
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_landing(x: f64, z: f64) -> *const f64 {
         let exit = ACTIVE.with_borrow(|t| t.as_ref()?.landing([x, z]));

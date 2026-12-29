@@ -243,8 +243,8 @@ function cancelLanding(){
 function landAt(point){
   const id=landingShip
   cancelLanding()
-  if(!point)return notice(errors.beach)
-  send('disembark',{ids:[id],x:point.x,z:point.z})
+  if(!point)return notice(orderError('beach'))
+  send(game.transport===2?'land':'disembark',{ids:[id],x:point.x,z:point.z})
 }
 function stopSelection(){
   cancelLanding()
@@ -288,7 +288,10 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     $('info').textContent+=' · '+dockInfo(kernel.shipyard_rate(dockLevel(p)))
   if(e?.transport&&e.owner===player){
     $('info').textContent+=' · '+t('Passagiere')+' '+e.passengers.length+'/'+kernel.transport_capacity()
-    $('info').textContent+=' · '+t(e.passengers.length?'Rechtsklick auf freies Ufer zum Anlanden':'Einheiten am Ufer auswählen und Boot rechts anklicken')
+    if(e.order?.type==='land'){
+      const label=lang==='de'?'Uferanfahrt':'Approaching shore'
+      $('info').textContent+=' · '+label+' ('+e.order.x.toFixed(1)+', '+e.order.z.toFixed(1)+')'
+    }else $('info').textContent+=' · '+t(e.passengers.length?'Rechtsklick auf freies Ufer zum Anlanden':'Einheiten am Ufer auswählen und Boot rechts anklicken')
   }else if(e?.type==='boat'&&e.owner===player){
     $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
     if(e.order?.type==='gather'||e.order?.type==='unload'){
@@ -474,7 +477,10 @@ function refresh(){
         signals.cancel()
         landingShip=e.id
         unload.setAttribute('aria-pressed','true')
-        notice(lang==='de'?'Nahes Ufer anklicken · Esc zum Abbrechen':'Click a nearby shore · Esc to cancel',0)
+        const prompt=game.transport===2?
+          (lang==='de'?'Zielufer anklicken':'Click the destination shore'):
+          (lang==='de'?'Nahes Ufer anklicken':'Click a nearby shore')
+        notice(prompt+(lang==='de'?' · Esc zum Abbrechen':' · Esc to cancel'),0)
       })
       unload.id='disembark'
       unload.disabled=!canLand
@@ -750,6 +756,8 @@ function party(){
   return game.entities.filter(u=>u.owner===player&&ids.includes(u.id)&&['villager','soldier','priest','prophet','boat'].includes(u.type))
 }
 function orderError(code){
+  if(code==='beach'&&game?.transport===2)return lang==='de'?
+    'Freies, erreichbares Ufer wählen':'Choose open, reachable ground on the shore'
   if(isGenerated(game?.settings)){
     if(code==='shore')return 'Hafen an Land bis 3,5 m vom Wasser platzieren'
     if(code==='water')return 'Schiffbares Wasser wählen'
@@ -772,7 +780,7 @@ function sail(units,hit,target){
   }
   if(fleet.length===1&&fleet[0].transport&&fleet[0].passengers.length&&
     !target&&!boatPoint(game.settings,hit.x,hit.z)){
-    send('disembark',{ids:[fleet[0].id],x:hit.x,z:hit.z})
+    send(game.transport===2?'land':'disembark',{ids:[fleet[0].id],x:hit.x,z:hit.z})
     return true
   }
   if(target?.type==='dock'&&target.owner===player&&!target.buildLeft){

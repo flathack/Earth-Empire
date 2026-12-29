@@ -55,7 +55,7 @@ for(const profile of ['EE','AoC']){
     const {payload,format}=encodeMatch(data)
     const restored=JSON.parse(JSON.stringify({...payload,format}))
     checkSave(restored)
-    assert.equal(restored.format.components.transport,1)
+    assert.equal(restored.format.components.transport,2)
     assert.equal(restored.game.entities.find(e=>e.id===boat.id).passengers[0].id,3)
     const all={vision:'2'.repeat(10000),known:[]}
     for(const seat of [0,1]){
@@ -161,3 +161,127 @@ test('generated coast keeps the original unrounded landing point and rejects ope
   assert.equal(command(game,0,{...land,x,z}),null)
   assert.deepEqual([worker.x,worker.z],[x,z])
 })
+
+for(const profile of ['EE','AoC']){
+  test(profile+' automatic landing persists across a river crossing, reconnect and replay',()=>{
+    const {game,data,boat,send,advance}=crossing(profile)
+    const land={type:'land',ids:[boat.id],x:-36.213,z:-5.234}
+    assert.equal(command(game,0,land),'hold')
+    send({type:'board',ids:[3],target:boat.id})
+    for(const bad of [{x:18},{z:-9},{z:0},{x:NaN},{x:'-22'}])
+      assert.equal(command(game,0,{...land,...bad}),'beach')
+    send(land)
+    advance(15)
+    assert.equal(boat.order.type,'land')
+    assert.equal(boat.passengers.length,1)
+    const seen=playerView(game,1,{vision:'2'.repeat(10000),known:[]}).entities.find(e=>e.id===boat.id)
+    assert(!('order' in seen)&&!('passengers' in seen))
+    const {payload,format}=encodeMatch(data)
+    const restored=JSON.parse(JSON.stringify({...payload,format}))
+    checkSave(restored)
+    const broken=structuredClone(restored)
+    broken.game.entities.find(e=>e.id===boat.id).order.approach.x=30
+    assert.throws(()=>checkSave(broken),IncompatibleSave)
+    advance(100)
+    for(let i=0;i<100;i++)step(restored.game)
+    const citizen=game.entities.find(e=>e.id===3)
+    assert.deepEqual([citizen.x,citizen.z],[land.x,land.z])
+    assert.equal(boat.order,null)
+    assert.equal(boat.passengers.length,0)
+    assert.equal(checksum(game),checksum(restored.game))
+    assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+  })
+}
+
+test('stop, diversion and sinking cancel pending landings',()=>{
+  for(const action of ['stop','move','sink']){
+    const {game,boat,send,advance}=crossing()
+    send({type:'board',ids:[3],target:boat.id})
+    send({type:'land',ids:[boat.id],x:-31,z:-5})
+    advance(5)
+    if(action==='sink')boat.hp=0
+    else send({type:action,ids:[boat.id],x:-12,z:1})
+    advance(120)
+    assert(!game.entities.some(e=>e.id===3))
+    assert.equal(game.entities.includes(boat),action!=='sink')
+    if(action!=='sink')assert.equal(boat.passengers[0].id,3)
+  }
+})
+
+test('legacy transport revision keeps immediate orders and rejects new landing commands',()=>{
+  const {game,data,boat,send,advance}=crossing()
+  data.replay.initial.game.transport=game.transport=1
+  data.replay.checks=[]
+  send({type:'board',ids:[3],target:boat.id})
+  assert.equal(command(game,0,{type:'land',ids:[boat.id],x:-31,z:-5}),'invalid')
+  send({type:'move',ids:[boat.id],x:-31,z:-2})
+  advance(100)
+  send({type:'disembark',ids:[boat.id],x:-31,z:-5})
+  checkSave(data)
+  assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+})
+
+test('a newly occupied beach blocks the entire group without disclosing it at departure',()=>{
+  const {game,boat,send,advance}=crossing()
+  const second=game.entities.find(e=>e.id===4)
+  Object.assign(second,{x:boat.x,z:5})
+  send({type:'board',ids:[3,4],target:boat.id})
+  const land={type:'land',ids:[boat.id],x:-36,z:-5}
+  send(land)
+  advance(6)
+  for(const dx of [-5,-2.5,0,2.5,5]){
+    game.entities.push({type:'house',id:game.nextId++,owner:1,x:land.x+dx,z:land.z,hp:500,maxHp:500,queue:[]})
+  }
+  advance(100)
+  assert.equal(boat.order,null)
+  assert.equal(boat.passengers.length,2)
+  assert(!game.entities.some(e=>e.id===3||e.id===4))
+})
+
+for(const profile of ['EE','AoC']){
+  test(profile+' generated coast follows a multi-leg route and restores the remaining water path',()=>{
+    const game=createGame(2,{profile,mapType:'generated',terrainKind:1,mapSize:2,seed:42})
+    const data={game,seats:['a','b'],version:1,fog:updateVision(game)}
+    data.replay=recordFrom(game,data.fog)
+    const send=cmd=>{
+      assert.equal(command(game,0,cmd),null)
+      recordOrder(data,0,data.replay.orders.length+1,cmd)
+    }
+    const advance=n=>{
+      for(let i=0;i<n;i++){
+        step(game)
+        data.fog=updateVision(game,data.fog)
+        checkpoint(data)
+      }
+    }
+    send({type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78})
+    const dock=game.entities.at(-1)
+    advance(200)
+    send({type:'train',kind:'transport',ids:[dock.id]})
+    advance(60)
+    const ship=game.entities.at(-1)
+    send({type:'board',ids:[3],target:ship.id})
+    const land={type:'land',ids:[ship.id],x:-30.724,z:40.019}
+    assert.equal(command(game,0,{...land,x:0,z:0}),'beach')
+    send(land)
+    checkSave(data)
+    advance(20)
+    assert.ok(ship.order.path.length>0)
+    const {payload,format}=encodeMatch(data)
+    const restored=JSON.parse(JSON.stringify({...payload,format}))
+    checkSave(restored)
+    const broken=structuredClone(restored)
+    broken.game.entities.find(e=>e.id===ship.id).order.path.push({x:land.x,z:land.z})
+    assert.throws(()=>checkSave(broken),IncompatibleSave)
+    for(let i=0;i<220;i++){
+      advance(1)
+      if(ship.order)checkSave(data)
+      step(restored.game)
+    }
+    assert.equal(ship.order,null)
+    const unit=game.entities.find(e=>e.id===3)
+    assert.deepEqual([unit.x,unit.z],[land.x,land.z])
+    assert.equal(checksum(game),checksum(restored.game))
+    assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+  })
+}
