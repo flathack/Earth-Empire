@@ -147,7 +147,7 @@ ISLAND_TICKS=18000 ISLAND_SEED=73 node tools/island-duels.mjs
 
 Nach dem Verlust von Stadt, Siedlung und Kaserne kann ein ruhender Soldat zum Sammelpunkt werden (#196). Die KI wählt die niedrigste eigene Soldaten-ID. Rust prüft, ob mindestens ein zweiter Soldat auf derselben Kartenseite steht oder noch eine Ladung unterwegs ist. Der Posten bleibt beim Einschiffen zurück. Bewegt er sich, berechnet der Rust-Kern die Küstenroute neu. Die Entscheidung verwendet ausschließlich die gefilterte Sicht und benötigt keinen neuen Spielstandseintrag.
 
-Auf großen Inseln bestellt die KI ab zwölf Soldaten das zweite Boot. Damit reicht die Truppenstärke rechnerisch für zwei volle Ladungen und vier Verteidiger. Ab Epoche 5 genügen sechs Soldaten, sofern nach dem Kauf genug Holz für den Wiederaufbau des Hafens und beider Boote übrig bleibt. Aktuell müssen vor dem Kauf mindestens 475 Holz verfügbar sein. Ab Epoche 5 wartet ein beladenes Boot am Hafen bei ausreichender Reserve auf ein zweites leeres Boot. Beim nächsten durch 300 teilbaren Takt oder bei einem erkannten Landangriff entfällt die Wartezeit (#197).
+Auf kleinen Inseln bestellt die KI ab zwölf Soldaten das zweite Boot. Damit reicht die Truppenstärke rechnerisch für zwei volle Ladungen und vier Verteidiger. Ab Epoche 5 genügen sechs Soldaten, sofern nach dem Kauf genug Holz für den Wiederaufbau des Hafens und beider Boote übrig bleibt. Aktuell müssen vor dem Kauf mindestens 475 Holz verfügbar sein. Ab Epoche 5 wartet ein beladenes Boot am Hafen bei ausreichender Reserve auf ein zweites leeres Boot. Beim nächsten durch 300 teilbaren Takt oder bei einem erkannten Landangriff entfällt die Wartezeit (#197).
 
 Das sind eigene KI-Entscheidungen. Derzeit fehlen Vergleichsdaten für die Flottenplanung der Gold Edition. Die Einteilung in zwei Kartenseiten ist auf Inselduelle beschränkt. Der Rust-Kern berechnet die Routen, Schwellen und Abfahrtsregeln. JavaScript bereitet die Spieleransicht auf, gruppiert Soldaten und erzeugt die Befehle.
 
@@ -157,22 +157,22 @@ Je zwei Computer derselben Stufe auf 128-m-Karten mit Start in Epoche 3. Die Zah
 
 | Inseln | Profil | Stufe | [42](bench/island-convoy-42.jsonl) | [73](bench/island-convoy-73.jsonl) | [137](bench/island-convoy-137.jsonl) |
 |---|---|---|---:|---:|---:|
-| Klein | EE | Leicht | 3650 | 6180 | 5387 |
-| Klein | EE | Mittel | 2434 | 2448 | 3252 |
-| Klein | EE | Schwer | 2259 | 2736 | 2593 |
-| Klein | AoC | Leicht | 4386 | 8370 | 4051 |
-| Klein | AoC | Mittel | 2434 | 2448 | 3252 |
-| Klein | AoC | Schwer | 2742 | 2029 | 2111 |
-| Groß | EE | Leicht | 7597 | 7216 | 14618 |
-| Groß | EE | Mittel | 8185 | 5866 | 21994 |
-| Groß | EE | Schwer | 3811 | 4292 | 3085 |
-| Groß | AoC | Leicht | 10072 | 8863 | 16686 |
-| Groß | AoC | Mittel | 8185 | 5866 | 21994 |
-| Groß | AoC | Schwer | 3192 | 4106 | 6045 |
+| Groß | EE | Leicht | 3650 | 6180 | 5387 |
+| Groß | EE | Mittel | 2434 | 2448 | 3252 |
+| Groß | EE | Schwer | 2259 | 2736 | 2593 |
+| Groß | AoC | Leicht | 4386 | 8370 | 4051 |
+| Groß | AoC | Mittel | 2434 | 2448 | 3252 |
+| Groß | AoC | Schwer | 2742 | 2029 | 2111 |
+| Klein | EE | Leicht | 7597 | 7216 | 14618 |
+| Klein | EE | Mittel | 8185 | 5866 | 21994 |
+| Klein | EE | Schwer | 3811 | 4292 | 3085 |
+| Klein | AoC | Leicht | 10072 | 8863 | 16686 |
+| Klein | AoC | Mittel | 8185 | 5866 | 21994 |
+| Klein | AoC | Schwer | 3192 | 4106 | 6045 |
 
-34 von 36 Duellen endeten innerhalb von 30 Spielminuten. Für Startwert 137 wurde die Beobachtung auf bis zu 60 Minuten verlängert. Beide mittleren Partien auf großen Inseln endeten nach 36 Minuten und 39,4 Sekunden. Alle Endprüfsummen stimmten beim Replay überein. Kein Befehl wurde abgewiesen. Keine Einheit erhielt einen Angriff auf ein Boot außerhalb ihrer Reichweite.
+34 von 36 Duellen endeten innerhalb von 30 Spielminuten. Für Startwert 137 wurde die Beobachtung auf bis zu 60 Minuten verlängert. Beide mittleren Partien auf kleinen Inseln endeten nach 36 Minuten und 39,4 Sekunden. Alle Endprüfsummen stimmten beim Replay überein. Kein Befehl wurde abgewiesen. Keine Einheit erhielt einen Angriff auf ein Boot außerhalb ihrer Reichweite.
 
-Pro Seite beträgt der Median der längsten Pause zwischen strategischen Befehlen 84 Sekunden auf kleinen und 51,8 Sekunden auf großen Inseln. Die Maxima liegen bei 424 und 213,2 Sekunden. Laufende Bewegungen, Verteidigung und Lieferungen können in solche Pausen fallen. Auf kleinen Inseln gaben alle 36 Seiten einen Siedlungsauftrag, auf großen keine. Auf großen Inseln blieben im Median 4.154 Holz und nur 28 Nahrung übrig. Die Arbeiterverteilung und Standortsuche bleiben unter #200 offen.
+Pro Seite beträgt der Median der längsten Pause zwischen strategischen Befehlen 84 Sekunden auf großen und 51,8 Sekunden auf kleinen Inseln. Die Maxima liegen bei 424 und 213,2 Sekunden. Laufende Bewegungen, Verteidigung und Lieferungen können in solche Pausen fallen. Auf großen Inseln gaben alle 36 Seiten einen Siedlungsauftrag, auf kleinen keine. Auf kleinen Inseln blieben im Median 4.154 Holz und nur 28 Nahrung übrig. Die Arbeiterverteilung und Standortsuche bleiben unter #200 offen.
 
 ```sh
 npm run build:kernel
@@ -183,13 +183,13 @@ ISLAND_TICKS=36000 ISLAND_SEED=137 node tools/island-duels.mjs
 
 ## Feldbau auf engen Inseln
 
-Auf der großen Insel mit Startwert 42 verdrängt die zweite Kaserne mögliche Lagerstandorte. Beim Rückgang der Beeren findet die bisherige Suche zeitweise nur Speicherplätze mit jeweils einem Feld. Für zwei Felder reicht der Platz dort nicht. Nach der letzten Ernte fällen dann zeitweise alle sechs Bürger Holz.
+Auf der kleinen Insel mit Startwert 42 verdrängt die zweite Kaserne mögliche Lagerstandorte. Beim Rückgang der Beeren findet die bisherige Suche zeitweise nur Speicherplätze mit jeweils einem Feld. Für zwei Felder reicht der Platz dort nicht. Nach der letzten Ernte fällen dann zeitweise alle sechs Bürger Holz.
 
 Die KI prüft zuerst die bisherigen zwölf Positionen. Auf generierten Karten liefert der Rust-Kern bei Bedarf bis zu 160 weitere freie Koordinaten auf fünf Radien. Für diese Plätze verlangt die KI sichtbaren, bebaubaren Boden, eine Landverbindung zur Stadt und mindestens zwölf Meter Abstand zu sichtbaren feindlichen Soldaten. Die Maske der zwölf möglichen Feldpositionen geht zurück an Rust. Dort werden bis zu drei untereinander verträgliche Flächen gewählt. Ein neuer Speicher braucht mindestens zwei und genug Holz für den Speicher und das erste Feld. Spieler platzieren Gebäude weiterhin frei.
 
 ### Vergleich mit dem Konvoiversuch
 
-Je 18 Duelle auf kleinen und großen Inseln mit zwei Profilen, drei Schwierigkeiten und drei Startwerten. Alle 36 Wiederholungen ergeben dieselbe Prüfsumme wie die zugehörige Partie. Kein Befehl wurde abgewiesen. Die Tabelle zeigt Mediane der 36 Spielerplätze auf großen Inseln, für die Dauer den Median der 18 Partien. Eine Lieferung zählt nach dem Abladen. Die Fracht enthält keine Lagerboni. Für die Rate teilen wir die Fracht jedes Platzes durch die Dauer seiner Partie in Spielminuten.
+Je 18 Duelle auf großen und kleinen Inseln mit zwei Profilen, drei Schwierigkeiten und drei Startwerten. Alle 36 Wiederholungen ergeben dieselbe Prüfsumme wie die zugehörige Partie. Kein Befehl wurde abgewiesen. Die Tabelle zeigt Mediane der 36 Spielerplätze auf kleinen Inseln, für die Dauer den Median der 18 Partien. Eine Lieferung zählt nach dem Abladen. Die Fracht enthält keine Lagerboni. Für die Rate teilen wir die Fracht jedes Platzes durch die Dauer seiner Partie in Spielminuten.
 
 | Messwert | Vorher | Mit Standortsuche |
 | --- | ---: | ---: |
@@ -204,9 +204,9 @@ Je 18 Duelle auf kleinen und großen Inseln mit zwei Profilen, drei Schwierigkei
 | Holz am Ende | 4.154 | 4.797 |
 | Spielzeit in Ticks bei 10 Hz | 7.406,5 | 20.622 |
 
-Auf kleinen Inseln bleiben alle Sieger und Endzeiten gleich. In AoC, leicht, Startwert 137 beginnt eine Seite den Speicher 380 Ticks früher. Dort ändert sich die Prüfsumme. Die anderen 17 Endzustände bleiben identisch.
+Auf großen Inseln bleiben alle Sieger und Endzeiten gleich. In AoC, leicht, Startwert 137 beginnt eine Seite den Speicher 380 Ticks früher. Dort ändert sich die Prüfsumme. Die anderen 17 Endzustände bleiben identisch.
 
-Über beide Größen hinweg enden 23 statt 34 Partien in 30 Spielminuten. Alle enden bis Tick 30.444. Eine zusätzliche Suche für Kasernen zusammen mit einer anderen Bedarfsrechnung für eingeschiffte Truppen ließ drei Partien nach 36.000 Ticks offen. Eine erst bei höchstens 150 Nahrung erweiterte Suche erreichte 29 Siege innerhalb von 30 Minuten, aber nur 28 Plätze mit Feldbau auf großen Inseln. Wir priorisieren die verlässlichere Versorgung. Die Lager an Minen und der Holzüberhang bleiben unter #200 offen, die längeren Partien unter #207.
+Über beide Inseltypen hinweg enden 23 statt 34 Partien in 30 Spielminuten. Alle enden bis Tick 30.444. Eine zusätzliche Suche für Kasernen zusammen mit einer anderen Bedarfsrechnung für eingeschiffte Truppen ließ drei Partien nach 36.000 Ticks offen. Eine erst bei höchstens 150 Nahrung erweiterte Suche erreichte 29 Siege innerhalb von 30 Minuten, aber nur 28 Plätze mit Feldbau auf kleinen Inseln. Wir priorisieren die verlässlichere Versorgung. Die Lager an Minen und der Holzüberhang bleiben unter #200 offen, die längeren Partien unter #207.
 
 Die [Lieferungen des Ausgangsstands](bench/island-deliveries-before.jsonl) sind über das Feld `hash` mit den früheren Konvoidaten verknüpft. Das Messwerkzeug lief dafür mit der Spiellogik aus `45b1160`. Neue Daten für [42](bench/island-economy-42.jsonl), [73](bench/island-economy-73.jsonl) und [137](bench/island-economy-137.jsonl) lassen sich so reproduzieren.
 
@@ -224,13 +224,13 @@ In den 13 bisherigen Duellen über 30 Spielminuten starben 3.014 von 4.089 gelan
 
 Der Rust-Kern erlaubt nun ab Tick 3.000 auch in der Bronzezeit die niedrigere Mannschaftsschwelle für die zweite Fähre. Die KI muss nach dem Kauf weiterhin Hafen und beide Boote ersetzen können. Das erste Boot kann im Hafen auf Verstärkung warten, spätestens zur nächsten halben Spielminute darf es auslaufen. Ein laufender Angriff hebt die Wartepflicht auf.
 
-Auf großen Inseln bewertet die angelandete Gruppe nach fünf Spielminuten mehrere sichtbare Kämpfer gemeinsam. Für jedes Ziel zählt die mittlere Entfernung aller angreifenden Einheiten zuzüglich bis zu vier Metern entsprechend dem Anteil verbleibender Trefferpunkte. Ein bereits angegriffenes Ziel erhält einen Meter Abzug. Der kleinste Wert gewinnt, bei Gleichstand die kleinere ID. Verwundete auf dem Rückzug bleiben aus der Gruppe. Die Werte sind eine KI-Entscheidung des Projekts. Schaden, Nachschub und Sichtregeln bleiben unverändert.
+Auf kleinen Inseln bewertet die angelandete Gruppe nach fünf Spielminuten mehrere sichtbare Kämpfer gemeinsam. Für jedes Ziel zählt die mittlere Entfernung aller angreifenden Einheiten zuzüglich bis zu vier Metern entsprechend dem Anteil verbleibender Trefferpunkte. Ein bereits angegriffenes Ziel erhält einen Meter Abzug. Der großste Wert gewinnt, bei Gleichstand die großere ID. Verwundete auf dem Rückzug bleiben aus der Gruppe. Die Werte sind eine KI-Entscheidung des Projekts. Schaden, Nachschub und Sichtregeln bleiben unverändert.
 
 ### Messung über 72 Kartenkonfigurationen
 
-[Vergleichsdaten je Partie](bench/island-waves.jsonl) mit dem Ausgangsstand 81b0800. Die ersten drei Startwerte dienten der Entwicklung, drei weitere der unabhängigen Kontrolle. Je Startwert liefen zwei Kartentypen, zwei Profile und drei Schwierigkeiten bei 10 Hz. Alle 144 Läufe hatten übereinstimmende Replay-Prüfsummen und keine abgewiesenen Befehle. Die 36 kleinen Inselpartien blieben jeweils identisch.
+[Vergleichsdaten je Partie](bench/island-waves.jsonl) mit dem Ausgangsstand 81b0800. Die ersten drei Startwerte dienten der Entwicklung, drei weitere der unabhängigen Kontrolle. Je Startwert liefen zwei Kartentypen, zwei Profile und drei Schwierigkeiten bei 10 Hz. Alle 144 Läufe hatten übereinstimmende Replay-Prüfsummen und keine abgewiesenen Befehle. Die 36 großen Inselpartien blieben jeweils identisch.
 
-| Messwert für große Inseln mit 42, 73 und 137 | Vorher | Jetzt |
+| Messwert für kleine Inseln mit 42, 73 und 137 | Vorher | Jetzt |
 | --- | ---: | ---: |
 | Siege von Platz 0 / Platz 1 | 8 / 10 | 9 / 9 |
 | Spieldauer im Median, Ticks | 20.622 | 13.008,5 |
@@ -244,7 +244,7 @@ Auf großen Inseln bewertet die angelandete Gruppe nach fünf Spielminuten mehre
 
 Die Pausen und Frachtraten sind Mediane über Spielerplätze. Das Messwerkzeug zählt jede Fähre getrennt und prüft Todesfälle nur bis zum Ende der Partie. Die Verteidigerzahl umfasst die ganze gegnerische Kartenhälfte ohne Passagiere. Nur das Messwerkzeug kennt diesen Wert.
 
-Auf beiden Kartengrößen zusammen endeten mit 42, 73 und 137 nun 33 statt 23 von 36 Spielen innerhalb von 30 Minuten. Mit 17, 89 und 211 waren es 27 statt 15. Dort blieben nach einer Stunde noch sieben statt zehn Spiele offen. Sechs davon betreffen kleine Inseln (#210). Das siebte, EE schwer auf der großen Insel mit 89, endete bei verlängerter Messung erst nach 64.702 Ticks. Auch AoC schwer mit 137 dauerte länger als zuvor (#211).
+Auf beiden Inseltypen zusammen endeten mit 42, 73 und 137 nun 33 statt 23 von 36 Spielen innerhalb von 30 Minuten. Mit 17, 89 und 211 waren es 27 statt 15. Dort blieben nach einer Stunde noch sieben statt zehn Spiele offen. Sechs davon betreffen große Inseln (#210). Das siebte, EE schwer auf der kleinen Insel mit 89, endete bei verlängerter Messung erst nach 64.702 Ticks. Auch AoC schwer mit 137 dauerte länger als zuvor (#211).
 
 ```sh
 npm run build:kernel

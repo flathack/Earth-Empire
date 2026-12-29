@@ -228,7 +228,7 @@ test('without a base the stationary guard keeps the ferry route stable across re
   assert.equal(plan().guard,undefined)
 })
 
-test('large-island reserves fund a second ferry only after protecting the early economy',()=>{
+test('small-island reserves fund a second ferry only after protecting the early economy',()=>{
   const {game,fog}=match('EE',5)
   const view=structuredClone(playerView(game,1,fog[1]))
   const own=view.entities.filter(e=>e.owner===1)
@@ -279,7 +279,7 @@ test('late reinforcements wait for the other boat in either entity order, with a
   assert.ok(departs())
 })
 
-test('crowded large islands sustain two working fields after berries run low',()=>{
+test('crowded small islands sustain two working fields after berries run low',()=>{
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'easy',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
   const fog=updateVision(game)

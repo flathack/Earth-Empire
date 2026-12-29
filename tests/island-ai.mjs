@@ -37,7 +37,7 @@ async function run(profile,terrainKind){
     assert.equal(game.settings.terrainKind,terrainKind)
     assert.equal(game.settings.profile,profile)
     assert.ok(landing)
-    // On large islands the boat remains beyond the defenders' sight.
+    // On large land masses the boat remains beyond the defenders' sight.
     if(terrainKind===4)assert.equal(boat,undefined)
     else assert.ok(boat&&landing>=boat)
     assert.deepEqual(errors,[])
