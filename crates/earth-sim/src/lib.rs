@@ -7,6 +7,7 @@ pub mod hunting;
 pub mod placement;
 pub mod plains;
 pub mod production;
+pub mod settings;
 pub mod simulation;
 use earth_protocol::MapRequest;
 

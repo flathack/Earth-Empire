@@ -27,8 +27,16 @@ const waitForTeams=joinObserver||!solo&&params.get('lobby')==='1'
 const teamOption=lobby.querySelector('[name=lobby]'),observerOption=lobby.querySelector('[name=observe]')
 teamOption.checked=waitForTeams
 observerOption.checked=joinObserver
-observerOption.onchange=()=>{if(observerOption.checked)teamOption.checked=true}
-teamOption.onchange=()=>{if(!teamOption.checked)observerOption.checked=false}
+const locks=$('room-locks'),lockObservers=lobby.querySelector('[name=lockObservers]')
+function updateLocks(){
+  locks.hidden=!teamOption.checked
+  for(const input of locks.querySelectorAll('input'))input.disabled=locks.hidden
+  observerOption.disabled=!locks.hidden&&lockObservers.checked
+  if(locks.hidden||observerOption.disabled)observerOption.checked=false
+}
+observerOption.onchange=()=>{if(observerOption.checked)teamOption.checked=true;updateLocks()}
+teamOption.onchange=lockObservers.onchange=updateLocks
+updateLocks()
 const room=params.get('room')||(solo?'Allein':'Flusswacht'),count=solo?2:Number(params.get('count')||2)
 $('room').textContent=room+' ▾'
 lobby.querySelector('[name=room]').value=room
@@ -43,6 +51,8 @@ $('solo').onclick=()=>{
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
   if(!lobby.querySelector('[name=revealMap]').checked)url.searchParams.delete('revealMap')
+  url.searchParams.delete('lockTeams')
+  url.searchParams.delete('lockObservers')
   url.searchParams.delete('lobby')
   url.searchParams.delete('observe')
   location.assign(url)

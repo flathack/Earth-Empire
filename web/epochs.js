@@ -1,3 +1,4 @@
+import {kernel} from './kernel.js'
 // Cost of entering the target age in standard games, shared by EE and AoC.
 // Durations are the database values before the river scenario's time scale.
 export const epochs = [null,
@@ -24,14 +25,20 @@ export const epochs = [null,
 
 export const worldLimits=[100,200,400,800,1200,1600]
 
-export function settingsFor(input={}){
+const options=new Set(['profile','stock','startEpoch','endEpoch','worldLimit','mapType','seed',
+  'revealMap','difficulty','moraleMode','speed','lockTeams','lockObservers'])
+const modes=['scenario','standard','tournament']
+const levels=['easy','medium','hard']
+
+export function settingsFor(input={},room){
   if(!input||typeof input!=='object'||Array.isArray(input))throw new RangeError('settings')
+  if(room&&Object.keys(input).some(key=>!options.has(key)))throw new RangeError('settings')
   const {profile='EE',stock='river',startEpoch=3}=input
   const max=profile==='AoC'?15:14
   const {endEpoch=max}=input
   if(!['EE','AoC'].includes(profile)||!['river','deathmatch'].includes(stock)||
     !Number.isInteger(startEpoch)||!Number.isInteger(endEpoch)||
-    startEpoch<1||startEpoch>endEpoch||endEpoch>max)throw new RangeError('settings')
+    startEpoch<1||startEpoch>0xffffffff||endEpoch<1||endEpoch>0xffffffff)throw new RangeError('settings')
   const settings={profile,stock,startEpoch,endEpoch}
   // Keep the serialized form of earlier river matches unchanged.
   if(input.mapType==='plains'){
@@ -46,17 +53,32 @@ export function settingsFor(input={}){
     if(input.revealMap)settings.revealMap=true
   }
   if(input.difficulty!==undefined){
-    if(!['easy','medium','hard'].includes(input.difficulty))throw new RangeError('difficulty')
+    if(!levels.includes(input.difficulty))throw new RangeError('difficulty')
     settings.difficulty=input.difficulty
   }
   if(input.moraleMode!==undefined){
-    if(!['scenario','standard','tournament'].includes(input.moraleMode))throw new RangeError('moraleMode')
+    if(!modes.includes(input.moraleMode))throw new RangeError('moraleMode')
     settings.moraleMode=input.moraleMode
   }
   if(input.worldLimit!==undefined){
     if(!worldLimits.includes(input.worldLimit))throw new RangeError('worldLimit')
     settings.worldLimit=input.worldLimit
   }
+  if(input.speed!==undefined){
+    if(!Number.isFinite(input.speed))throw new RangeError('speed')
+    settings.speed=input.speed
+  }
+  for(const key of ['lockTeams','lockObservers']){
+    if(input[key]===undefined)continue
+    if(typeof input[key]!=='boolean')throw new RangeError(key)
+    if(input[key])settings[key]=true
+  }
+  // Direct simulations have no lobby context. The server supplies it for new rooms.
+  const context=room??(settings.lockTeams||settings.lockObservers?'lobby':'solo')
+  if(!kernel.valid_start(['solo','open','lobby'].indexOf(context),Number(profile==='AoC'),
+    Number(stock==='deathmatch'),startEpoch,endEpoch,settings.worldLimit??0,settings.speed??1,
+    levels.indexOf(settings.difficulty)+1,modes.indexOf(settings.moraleMode??'scenario'),
+    (settings.lockTeams?1:0)|(settings.lockObservers?2:0)))throw new RangeError('settings')
   return settings
 }
 

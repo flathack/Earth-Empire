@@ -1,8 +1,9 @@
+import {kernel} from './kernel.js'
 export const moraleRules={
   town:{area:4,radius:10,max:2},
   capital:{area:14,radius:10,max:4}
 }
-export const moraleCapBonus={scenario:0,tournament:0,standard:2}
+const modes=['scenario','standard','tournament']
 
 // Map coordinates are centred on the river. Offset by 50 before truncating
 // to the positive tile space used by the local area query.
@@ -24,7 +25,7 @@ export function moraleZones(entities,mode='scenario'){
     if(e.type==='house')houses.push(e)
     const rule=moraleRules[e.type]
     if(rule)zones.push({id:e.id,owner:e.owner,x:e.x,z:e.z,radius:rule.radius,
-      limit:rule.max+moraleCapBonus[mode],houses:0,level:0})
+      limit:kernel.morale_cap(rule.max,modes.indexOf(mode)),houses:0,level:0})
   }
   for(const zone of zones){
     for(const house of houses){

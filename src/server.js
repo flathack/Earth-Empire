@@ -80,7 +80,7 @@ export async function createMatchServer({
       if (error.code !== 'ENOENT') throw error
       // A room's creator chooses its rules. Neither another seat nor a
       // returning client may override the live or saved match configuration.
-      const settings = settingsFor(requestedSettings)
+      const settings = settingsFor(requestedSettings,solo?'solo':lobby?'lobby':'open')
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings), solo }
       if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
       if (solo) {
@@ -169,7 +169,7 @@ export async function createMatchServer({
         }
         const { seats } = match.data
         const roles=match.data.lobby?rolesFor(match.data):match.data.game.roles
-        if(observe&&!token&&!match.data.lobby){
+        if(observe&&!token&&(!match.data.lobby||match.data.game.settings?.lockObservers)){
           if(!match.clients.size)rooms.delete(name)
           return reject('observe')
         }
@@ -272,8 +272,11 @@ export async function createMatchServer({
           if(ticks%10===0)broadcast(room)
           continue
         }
-        if (room.data.game.winner == null) {
-          const {game}=room.data
+        // Speed changes the number of whole fixed steps, never the step size.
+        const {game}=room.data
+        const speed=game.settings?.speed??1
+        if(speed===0.5&&ticks%2)continue
+        for(let i=0;i<Math.max(1,speed)&&game.winner==null;i++){
           runComputers(room.data,command)
           step(room.data.game)
           room.data.fog = updateVision(room.data.game, room.data.fog)
