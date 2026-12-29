@@ -1,3 +1,4 @@
+import {gateSite} from './construction.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {productionQueue,researchButtons} from './production-hud.js'
 import {memberPanel} from './members.js'
@@ -538,7 +539,9 @@ function refresh(){
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
-  const signature=[loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const wall=e?.type==='wall'&&e.owner===player&&ids.length===1&&game.forts===3
+  const gateReady=wall&&gateSite(game,e)
+  const signature=[gateReady,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
@@ -635,6 +638,14 @@ function refresh(){
   if(e.buildLeft){
     action('cancel',t('Bau abbrechen'),()=>send('abandon'))
     return
+  }
+  if(wall){
+    const de=lang==='de'
+    const button=action('openGate',de?'In Tor umwandeln · kostenlos':'Convert to gate · free',
+      ()=>send('openGate',{ids:[e.id],kind:'gate'}),'gate')
+    button.disabled=!gateReady
+    button.title=de?'Fünf fertige Mauerstücke in gerader Linie. Mitte auswählen und Durchgang freihalten.':
+      'Select the middle of five completed walls in a straight line. Keep the passage clear.'
   }
   if(e.type==='villager'){
     const build=kind=>action(kind,names[kind]+' · '+priceLabel(kind),()=>beginBuild(kind))

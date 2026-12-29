@@ -1,7 +1,7 @@
 import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,contactAction} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
-import {planWall,defend} from './forts.js'
+import {planWall,defend,openGate} from './forts.js'
 import {fortAvailable,fortLatest,fortSpec,fortSupported,isFort} from '../web/forts.js'
 import {wonderStep} from '../web/wonder-effects.js'
 import {advanceWonders} from './wonders.js'
@@ -202,6 +202,10 @@ export function command(game,owner,cmd,chainStart) {
   if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
+  if(type==='openGate'){
+    if(game.forts!==3||cmd.ids.length!==1||cmd.target!==undefined||kind!=='gate')return 'invalid'
+    return openGate(game,units[0])
+  }
   if(type==='wallLine')return planWall(game,owner,cmd,command)
   if(type==='convert'||type==='invoke')return cast(game,units,cmd,target,hostile)
   if(type==='attribute'){

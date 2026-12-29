@@ -8,7 +8,8 @@ use crate::construction::building_refund;
 use crate::vision::vision_radius;
 use crate::wonder_effects::{wonder_ishtar, wonder_scale};
 
-pub const LATEST: u32 = 2;
+/// Revision 3 also allows turning the centre of a straight wall into a gate.
+pub const LATEST: u32 = 3;
 pub const KIND_WALL: u32 = 1;
 pub const KIND_GATE: u32 = 2;
 pub const KIND_TOWER: u32 = 3;
@@ -49,7 +50,7 @@ const PROJECT: [Fort; 3] = [
 
 fn fort(revision: u32, kind: u32) -> Option<Fort> {
     let table: &[Fort; 3] = match revision {
-        1 | 2 => &PROJECT,
+        1..=LATEST => &PROJECT,
         _ => return None,
     };
     let index = match kind {
@@ -68,7 +69,7 @@ pub extern "C" fn fort_latest() -> u32 {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn fort_supported(revision: u32) -> bool {
-    matches!(revision, 1 | 2)
+    matches!(revision, 1..=LATEST)
 }
 
 /// Project identifiers stay outside the edition object families.
@@ -85,7 +86,7 @@ pub extern "C" fn fort_object(kind: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn fort_available(revision: u32, kind: u32, epoch: u32) -> bool {
     match revision {
-        1 | 2 => match kind {
+        1..=LATEST => match kind {
             KIND_WALL | KIND_GATE => (3..=15).contains(&epoch),
             KIND_TOWER => (1..=15).contains(&epoch),
             _ => false,
@@ -211,6 +212,23 @@ pub extern "C" fn fort_scale(revision: u32, hp: u32, previous: u32, next: u32) -
     }
 }
 
+/// A candidate's displacement is measured from the selected wall, in
+/// multiples of one freely oriented step. No rounding to a map grid.
+/// Each side must supply its immediate neighbour and one more section.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn gate_slot(revision: u32, dx: f64, dz: f64, x: f64, z: f64) -> u32 {
+    const EPS: f64 = 1e-6;
+    if revision != 3 || !(1.5 - EPS..=2. + EPS).contains(&dx.hypot(dz)) {
+        return 0;
+    }
+    for (i, factor) in [-2., -1., 1., 2.].into_iter().enumerate() {
+        if (x - dx * factor).hypot(z - dz * factor) <= EPS {
+            return 1 << i;
+        }
+    }
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,12 +250,12 @@ mod tests {
 
     #[test]
     fn revisions_preserve_the_table_and_version_every_rule() {
-        assert_eq!(fort_latest(), 2);
+        assert_eq!(fort_latest(), 3);
         assert_eq!(fort_object(KIND_WALL), 0x10001);
         assert_eq!(fort_object(KIND_GATE), 0x10003);
         assert_eq!(fort_object(KIND_TOWER), 0x10002);
         assert_eq!(fort_object(99), 0);
-        for revision in [1, 2] {
+        for revision in [1, 2, 3] {
             assert!(fort_supported(revision));
             for kind in [KIND_WALL, KIND_GATE, KIND_TOWER] {
                 assert!(!fort_available(revision, kind, 0));
@@ -295,8 +313,23 @@ mod tests {
     }
 
     #[test]
+    fn gate_requires_two_complete_flanks_without_snapping() {
+        let mask = [-2., -1., 1., 2.].into_iter().fold(0, |mask, k| {
+            mask | gate_slot(3, 1.2, -1.6, k * 1.2, k * -1.6)
+        });
+        assert_eq!(mask, 15);
+        assert_eq!(gate_slot(3, 1.5, 0., -3., 0.), 1);
+        assert_eq!(gate_slot(3, 1.5, 0., -3., 0.001), 0);
+        assert_eq!(gate_slot(3, 2.1, 0., -2.1, 0.), 0);
+        assert_eq!(gate_slot(3, f64::NAN, 0., 0., 0.), 0);
+        for old in [1, 2, 4] {
+            assert_eq!(gate_slot(old, 2., 0., -2., 0.), 0);
+        }
+    }
+
+    #[test]
     fn unsupported_revisions_fail_closed() {
-        for revision in [0, 3, u32::MAX] {
+        for revision in [0, 4, u32::MAX] {
             assert!(!fort_supported(revision));
             assert!(!fort_available(revision, KIND_WALL, 3));
             assert_eq!(fort_price(revision, KIND_WALL, 2), 0);

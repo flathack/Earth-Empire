@@ -33,7 +33,8 @@ impl Component {
         let latest = match self {
             Self::Movement => 8,
             Self::Scenario => 3,
-            Self::Construction | Self::Transport | Self::Faith | Self::Forts => 2,
+            Self::Construction | Self::Transport | Self::Faith => 2,
+            Self::Forts => 3,
             _ => 1,
         };
         current == initial && current.is_none_or(|v| (1..=latest).contains(&v))
@@ -103,7 +104,8 @@ mod tests {
         assert!(Component::Forts.compatible(Some(1), Some(1)));
         assert!(Component::Forts.compatible(Some(2), Some(2)));
         assert!(!Component::Forts.compatible(Some(1), Some(2)));
-        assert!(!Component::Forts.compatible(Some(3), Some(3)));
+        assert!(Component::Forts.compatible(Some(3), Some(3)));
+        assert!(!Component::Forts.compatible(Some(4), Some(4)));
     }
     #[test]
     fn three_periodic_slots_and_no_manual_rotation() {

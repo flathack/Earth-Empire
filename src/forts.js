@@ -1,5 +1,6 @@
+import {gateSite} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
-import {fortSpec,isFort,fortSupported,fortAvailable,fortIshtar,wallLine} from '../web/forts.js'
+import {fortSpec,isFort,fortSupported,fortAvailable,fortIshtar,fortScale,wallLine} from '../web/forts.js'
 
 // Validate all segments against the previous reservations. Only commit the
 // debits, unit relocations and build queues when the entire order succeeds.
@@ -54,4 +55,20 @@ export function validForts(game){
       Number.isInteger(e.hp)&&e.hp>0&&e.hp<=e.maxHp&&
       (boosted?!e.buildLeft&&e.ishtarBase===hp&&e.maxHp===fortIshtar(hp,game.settings.moraleMode==='tournament',revision):e.maxHp===hp)
   })
+}
+
+export function openGate(game,wall){
+  const revision=game.forts
+  if(!fortAvailable('gate',game.players[wall.owner].epoch,revision)||!gateSite(game,wall))return 'site'
+  const {hp,ticks}=fortSpec('gate',revision)
+  let maximum=hp
+  if(wall.ishtarBase!==undefined){
+    wall.ishtarBase=hp
+    maximum=fortIshtar(hp,game.settings.moraleMode==='tournament',revision)
+  }
+  wall.hp=fortScale(wall.hp,wall.maxHp,maximum,revision)
+  wall.maxHp=maximum
+  wall.buildTotal=ticks
+  wall.type='gate'
+  return null
 }

@@ -86,6 +86,12 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
+      if(name==='orders'&&entry.cmd.type==='openGate'){
+        const cmd=entry.cmd
+        if(game.forts!==3||cmd.kind!=='gate'||cmd.target!==undefined||
+          !Array.isArray(cmd.ids)||cmd.ids.length!==1||!Number.isSafeInteger(cmd.ids[0]))
+          throw new IncompatibleSave('Ungültiger Torumbau')
+      }
       if(name==='orders'&&entry.cmd.type==='wallLine'){
         const cmd=entry.cmd
         if(!fortSupported(game.forts)||cmd.version!==game.forts||!wallLine(cmd,{x:cmd.endX,z:cmd.endZ}).length)

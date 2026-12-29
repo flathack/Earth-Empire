@@ -1,6 +1,6 @@
 # Befestigungen in öffentlichen Angaben
 
-Stand 29.12.2026 · Öffentliche Quellen, nicht lokal gegen die Gold-Installation geprüft. Die lokalen Tabellen unter `local/recherche/` und kontrollierte Partien stehen für diesen Abgleich noch aus (#177).
+Stand 30.12.2026 · Öffentliche Angaben und lokaler Tabellenabgleich. Die Laufzeitprüfung steht noch aus (#177).
 
 ## Mauern, Tore und Wachtürme
 
@@ -18,7 +18,7 @@ Weitere öffentliche Angaben nennen im Turniermodus 210 Stein für Türme sowie 
 
 Mauern werden als Linie zwischen zwei Punkten gebaut. Ein Tor kann laut den öffentlichen Angaben nur auf einem geraden Abschnitt aus mindestens fünf aufeinanderfolgenden Mauerstücken gesetzt werden. Ausgewählte Mauerstücke werden dabei ohne zusätzliche Kosten, ohne Bürger und unmittelbar in ein Tor umgewandelt. Das Tor lässt eigene und verbündete Einheiten passieren. Der [Leitfaden im Handbuch](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=56) beschreibt den Grundablauf der Mauererrichtung; die genaue Umwandlungsregel ist hier nur über die öffentlichen Datenblätter belegt.
 
-Flusswacht bildet Tore derzeit als eigenständige, frei platzierte Bauwerke mit eigenem Preis und eigener Bauzeit ab. Die kostenlose Umwandlung eines bestehenden Mauerzugs ist eine offene Abweichung, weil dafür zuerst die lokale Originalprüfung und eine Zuordnung zur freien Geometrie in Flusswacht nötig sind.
+Seit Revision 3 unterstützt Flusswacht die [Umwandlung](../bauen.md#mauer-in-ein-tor-umwandeln) zusätzlich zum eigenständigen Torbau. Die Auswahl der Mitte, der Erhalt der vier Nachbarn und die proportionale Übernahme von Schäden sind Projektentscheidungen für freie Koordinaten.
 
 ## Modernisierung
 
@@ -30,11 +30,10 @@ Das Projekt hat diese separate Befestigungsforschung noch nicht umgesetzt. Die U
 
 Die drei Befestigungen verwenden in Flusswacht eigene Projektkennungen: Mauer 65537 (`0x10001`), Turm 65538 (`0x10002`) und Tor 65539 (`0x10003`), jeweils mit Projektfamilie 3. Sie stehen in [forts.rs](../../crates/earth-sim/src/forts.rs) und werden vom [Katalogprüfer](../../tools/rules/src/lib.rs) sowie im Schadensmodell zentral verwendet. Der Abgleich mit den lokalen Gold-Objektfamilien lässt diese Kennungen bewusst aus, damit sie nicht mit 16-Bit-Editionsobjekten verwechselt werden.
 
-## Offene lokale Prüfung
+## Lokaler Tabellenabgleich
 
-Auf dem aktuellen Rechner fehlen die lokalen Rohdaten und die Vergleichsinstallation. Deshalb sind die obigen Werte weder als Gold-Messung noch als Grundlage für eine Änderung der Projektwerte belegt. Offen bleiben:
+`python3 tools/fort-audit.py` liest die privaten Bauauswertungen aus `local/recherche/`. Alle sechs Tore des Grundspiels und alle neun der Erweiterung verweisen auf eine passende Mauer und haben keine Rohstoffkosten. Der Zeitwert 10.000 belegt für sich keine wirksame Wartezeit. Die Zuordnung läuft über das Objekt der Mauer, da die Anzeigenamen in der digitalen Epoche abweichen.
 
-- lokale Bau- und Kampftabellen beider Profile je Epoche, beginnend mit der Kupferzeit und getrennt nach Turm, Mauer und Tor,
-- kontrollierte Partien für Preis, Bauzeit, Trefferpunkte, Modernisierung, Sicht und Schaden,
-- die Einordnung der Turnier- und AoC-Abweichungen,
-- die kostenlose Mauer→Tor-Umwandlung und die getrennte Modernisierungskette.
+Die 19 regulären Bauvarianten von EE stimmen bei Grund-TP und rohem Angriff mit ihren Gegenstücken in AoC überein. AoC ergänzt drei reguläre Varianten in XV. Palisaden und Bambus sind gesonderte Familien. In III stehen für die reguläre Mauer 10 Stein und 7.000 TP, für das Tor 14.000 TP und für den Turm 175 Stein, 1.450 TP und 68 roher Angriff. Diese Werte wurden nicht als tatsächliche Schadens- oder Bauzeitmessungen übernommen.
+
+Offen bleiben kontrollierte Partien zu Bauzeit, Torbreite, Schaden, Modernisierung, Sicht, Turniermodus und Sonderfamilien sowie der Abgleich der Kampftabellen je Epoche.

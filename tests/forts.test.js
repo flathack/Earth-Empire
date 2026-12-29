@@ -25,13 +25,14 @@ function complete(game,cmd){
 }
 
 test('fort rules are versioned in the Rust core and keep the project table',()=>{
-  assert.equal(fortLatest,2)
-  assert.equal(kernel.fort_latest(),2)
+  assert.equal(fortLatest,3)
+  assert.equal(kernel.fort_latest(),3)
   assert.equal(fortSupported(1),true)
   assert.equal(fortSupported(2),true)
   assert.equal(fortSupported(0),false)
-  assert.equal(fortSupported(3),false)
-  for(const revision of [1,2]){
+  assert.equal(fortSupported(3),true)
+  assert.equal(fortSupported(4),false)
+  for(const revision of [1,2,3]){
     assert.deepEqual(fortSpec('wall',revision),{stone:15,ticks:35,hp:450})
     assert.deepEqual(fortSpec('gate',revision),{stone:60,wood:30,ticks:90,hp:750})
     assert.deepEqual(fortSpec('tower',revision),{stone:100,wood:75,ticks:140,hp:900})
@@ -58,7 +59,7 @@ test('fort rules are versioned in the Rust core and keep the project table',()=>
     assert.equal(fortScale(101,450,675,revision),152)
     assert.equal(fortScale(300,900,450,revision),150)
   }
-  for(const bad of [0,3]){
+  for(const bad of [0,4]){
     assert.equal(fortSpec('wall',bad),null)
     assert.equal(fortAvailable('wall',3,bad),false)
     assert.equal(fortSight('wall',0,bad),0)
@@ -75,7 +76,7 @@ for(const profile of ['EE','AoC']){
     assert.equal(game.forts,fortLatest)
     const data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
     const stock=game.players[0].stone
-    for(const bad of [{version:1},{version:3},{endZ:NaN},{endX:49},{endZ:0},{ids:[1]},{endX:-10,endZ:16}]){
+    for(const bad of [{version:1},{version:2},{version:4},{endZ:NaN},{endX:49},{endZ:0},{ids:[1]},{endX:-10,endZ:16}]){
       const before=checksum(game)
       assert.ok(command(game,0,{...line,...bad}))
       assert.equal(checksum(game),before)
@@ -110,7 +111,7 @@ for(const profile of ['EE','AoC']){
     data.replay.orders[0].cmd.version=1
     assert.throws(()=>checkSave(data),/Mauerzug/)
     data.replay.orders[0].cmd.version=line.version
-    data.replay.initial.game.forts=3
+    data.replay.initial.game.forts=4
     assert.throws(()=>checkSave(data),/Befestigung/)
   })
 
@@ -135,8 +136,8 @@ for(const profile of ['EE','AoC']){
     wrong.replay.orders[0].cmd.version=2
     assert.throws(()=>checkSave(wrong),/Mauerzug/)
     const unsupported=JSON.parse(JSON.stringify({...payload,format}))
-    unsupported.game.forts=3
-    unsupported.replay.initial.game.forts=3
+    unsupported.game.forts=4
+    unsupported.replay.initial.game.forts=4
     unsupported.replay.orders=[]
     assert.throws(()=>checkSave(unsupported),/Befestigungsversion/)
     const bare=make()
@@ -151,7 +152,7 @@ for(const profile of ['EE','AoC']){
     const game=make({},3)
     delete game.forts
     assert.equal(command(game,0,build('gate')),'epoch')
-    game.forts=3
+    game.forts=4
     assert.equal(command(game,0,build('gate')),'epoch')
     game.forts=1
     const gate=complete(game,build('gate'))
@@ -232,7 +233,7 @@ for(const profile of ['EE','AoC']){
   })
 
   for(const moraleMode of ['scenario','tournament']){
-    for(const revision of [1,2]){
+    for(const revision of [1,2,3]){
       test(profile+' Ishtar before and after construction, wounds and final loss · '+moraleMode+' · v'+revision,()=>{
         const game=make({moraleMode})
         game.forts=revision
@@ -256,4 +257,75 @@ for(const profile of ['EE','AoC']){
       })
     }
   }
+}
+
+for(const profile of ['EE','AoC']){
+  test(profile+' converts a complete diagonal five-wall span without cost and replays the gate',()=>{
+    const game=createGame(2,{profile,startEpoch:3,stock:'deathmatch'})
+    const cmd={...line,endX:line.x+6.03,endZ:line.z+2.41}
+    const data={version:1,seats:['a','b'],game,fog:updateVision(game)}
+    data.replay=recordFrom(game,data.fog)
+    assert.equal(command(game,0,cmd),null)
+    recordOrder(data,0,1,cmd)
+    const walls=game.entities.filter(e=>e.type==='wall')
+    assert.equal(walls.length,5)
+    const center=walls[2],id=center.id
+    const order={type:'openGate',kind:'gate',ids:[id]}
+    assert.equal(command(game,0,order),'site')
+    run(game,600)
+    const before=checksum(game)
+    assert.equal(command(game,1,order),'ownership')
+    assert.equal(command(game,0,{...order,ids:[id,id]}),'invalid')
+    assert.equal(command(game,0,{...order,ids:[walls[1].id]}),'site')
+    assert.equal(checksum(game),before)
+    for(const forts of [1,2]){
+      const old=structuredClone(game)
+      old.forts=forts
+      assert.equal(command(old,0,order),'invalid')
+      checkSave({version:1,seats:['a','b'],game:old})
+    }
+    for(const change of [{owner:1},{buildLeft:1},{planned:true},{hp:0},{z:walls[4].z+.1}]){
+      const broken=structuredClone(game)
+      Object.assign(broken.entities.find(e=>e.id===walls[4].id),change)
+      assert.equal(command(broken,0,order),'site')
+    }
+    const blocked=structuredClone(game)
+    Object.assign(blocked.entities.find(e=>e.id===ids[0]),{x:center.x,z:center.z+1.4})
+    assert.equal(command(blocked,0,order),'site')
+    const boosted=structuredClone(game)
+    const damaged=boosted.entities.find(e=>e.id===id)
+    Object.assign(damaged,{ishtarBase:450,hp:225,maxHp:675})
+    assert.equal(command(boosted,0,order),null)
+    assert.deepEqual([damaged.hp,damaged.maxHp,damaged.ishtarBase],[375,1125,750])
+    const stock=structuredClone(game.players),{x,z}=center
+    assert.equal(command(game,0,order),null)
+    recordOrder(data,0,2,order)
+    assert.deepEqual(game.players,stock)
+    assert.deepEqual([center.id,center.x,center.z,center.type,center.hp,center.buildTotal],[id,x,z,'gate',750,90])
+    assert.equal(command(game,0,order),'site')
+    const length=Math.hypot(cmd.endX-cmd.x,cmd.endZ-cmd.z)
+    const nx=(cmd.z-cmd.endZ)/length,nz=(cmd.endX-cmd.x)/length
+    for(const allied of [true,false]){
+      const match=createGame(3,{profile,startEpoch:3,stock:'deathmatch'})
+      for(const wall of walls)match.entities.push({...wall,id:match.nextId++})
+      match.teams=allied?[0,0,2]:[0,1,2]
+      const walker=match.entities.find(e=>e.owner===1&&e.type==='villager')
+      Object.assign(walker,{x:x+3*nx,z:z+3*nz})
+      assert.equal(command(match,1,{type:'move',ids:[walker.id],x:x-3*nx,z:z-3*nz}),null)
+      let closest=Infinity
+      for(let i=0;i<120;i++){
+        step(match)
+        closest=Math.min(closest,Math.hypot(walker.x-x,walker.z-z))
+      }
+      assert.ok(allied?closest<.3:closest>=1.6-1e-8)
+      assert.ok(Math.hypot(walker.x-x+3*nx,walker.z-z+3*nz)<.1)
+    }
+    run(game,10)
+    data.fog=updateVision(game,data.fog)
+    const saved=JSON.parse(JSON.stringify(encodeMatch(data)))
+    checkSave({...saved.payload,format:saved.format})
+    assert.equal(checksum(replay(saved.payload.replay,game.tick)),checksum(game))
+    saved.payload.replay.orders[1].cmd.ids=[]
+    assert.throws(()=>checkSave({...saved.payload,format:saved.format}),/Torumbau/)
+  })
 }

@@ -86,3 +86,31 @@ export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity
   }
   return {granary}
 }
+
+// A converted arch shares masonry with its two immediate neighbours.
+// All other obstacles still count. Never relocate a unit for a conversion.
+export function gateSite(game,wall){
+  const built=e=>e.type==='wall'&&e.owner===wall.owner&&e.hp>0&&!e.planned&&!e.buildLeft
+  if(game.forts!==3||!built(wall))return false
+  const nearby=game.entities.filter(e=>e.id!==wall.id&&built(e)&&
+    Math.hypot(e.x-wall.x,e.z-wall.z)<=4.00001)
+  if(nearby.length<4)return false
+  for(const axis of nearby){
+    const dx=axis.x-wall.x,dz=axis.z-wall.z
+    let mask=0
+    const joints=new Set([wall.id])
+    for(const other of nearby){
+      const slot=kernel.gate_slot(game.forts,dx,dz,other.x-wall.x,other.z-wall.z)
+      if(slot&mask)return false
+      mask|=slot
+      if(slot===2||slot===4)joints.add(other.id)
+    }
+    if(mask!==15)continue
+    const obstacles=game.entities.filter(e=>!joints.has(e.id))
+    if(obstacles.some(e=>e.hp&&e.owner===wall.owner&&
+      ['villager','soldier','priest','prophet'].includes(e.type)&&
+      kernel.site_overlaps(e.x-wall.x,e.z-wall.z,footprint({type:'gate'}),footprint(e),true)))return false
+    return !checkSite(obstacles,wall.owner,'gate',wall,game.settings).error
+  }
+  return false
+}

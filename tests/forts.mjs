@@ -47,7 +47,7 @@ async function until(test,ms=12000){
 }
 try{
   await join(1)
-  await until(()=>games[0]?.forts===2&&games[1]?.forts===2)
+  await until(()=>games[0]?.forts===3&&games[1]?.forts===3)
   await a.mouse.move(510,330)
   await a.mouse.down()
   await a.mouse.move(650,398,{steps:3})
@@ -60,14 +60,14 @@ try{
   await a.waitForTimeout(500)
   await a.mouse.move(640,400)
   await a.mouse.down()
-  await a.mouse.move(755,400,{steps:4})
+  await a.mouse.move(818,400,{steps:4})
   await snap('preview')
   await a.mouse.up()
   await until(()=>site())
   const walls=g=>g.entities.filter(e=>e.type==='wall')
   const points=walls(games[0]).map(e=>[e.x,e.z])
   console.log(profile,points)
-  assert.ok(points.length>=2)
+  assert.equal(points.length,5)
   assert.equal(walls(games[1]).length,0)
   await until(()=>walls(games[0]).every(e=>!e.buildLeft),60000)
   for(const [type,x,y] of [['gate',550,400],['tower',650,500]]){
@@ -77,6 +77,20 @@ try{
     await until(()=>games[0].entities.some(e=>e.type===type&&!e.buildLeft),60000)
     assert.ok(!games[1].entities.some(e=>e.type===type))
   }
+  const center=walls(games[0])[2]
+  const beforeGate=games[0].players[0]
+  await a.mouse.click(729,400)
+  const convert=a.locator('[data-command=openGate]')
+  await convert.waitFor({timeout:5000})
+  assert.match(await convert.textContent(),profile==='EE'?/kostenlos/:/free/)
+  await convert.click()
+  await until(()=>games[0].entities.some(e=>e.id===center.id&&e.type==='gate'))
+  const converted=games[0].entities.find(e=>e.id===center.id)
+  assert.deepEqual([converted.x,converted.z,converted.buildLeft],[center.x,center.z,0])
+  for(const key of ['wood','stone'])assert.equal(games[0].players[0][key],beforeGate[key])
+  assert.equal(walls(games[0]).length,4)
+  assert.equal(games[0].entities.filter(e=>e.type==='gate').length,2)
+  await snap('converted')
   await a.click('#sight-mode')
   await a.click('#sight-mode')
   await a.locator('#sight-mode[data-mode=solid]').waitFor()
