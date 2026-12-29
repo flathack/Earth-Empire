@@ -1,0 +1,126 @@
+//! Starter supplies use the existing 24-row seat convention. Extra deposits
+//! use a separate stream so changing vegetation never moves a shoreline.
+use super::{Kind as Landscape, RING, Terrain, mix};
+use crate::Kind;
+
+pub const RESOURCE_VERSION: u32 = 1;
+struct Stream(u32);
+impl Stream {
+    fn draw(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x9e3779b9);
+        f64::from(mix(self.0)) / 4294967296.
+    }
+}
+
+impl Terrain {
+    /// Triples [entity ID, x, z], in spawn order. No map header.
+    pub fn spawn_rows(&self) -> Vec<f64> {
+        use Kind::*;
+        let mut rows = Vec::new();
+        let rotation = mix(self.seed ^ 0x524f5441) % 4;
+        for (seat, &[x, z]) in self.starts.iter().enumerate() {
+            let mut add = |kind: Kind, a: f64, b: f64| {
+                let (dx, dz) = match (rotation + seat as u32) % 4 {
+                    0 => (a, b),
+                    1 => (-b, a),
+                    2 => (-a, -b),
+                    _ => (b, -a),
+                };
+                rows.extend([kind as u32 as f64, x + dx, z + dz]);
+            };
+            add(Town, 0., 0.);
+            add(Barracks, 6.5, 0.);
+            for i in 0..4 {
+                add(Villager, 1.3 * f64::from(i) - 1.95, -5.)
+            }
+            for i in 0..2 {
+                add(Soldier, 5. + 1.4 * f64::from(i), -3.5)
+            }
+            add(Berries, -5., -4.);
+            add(Stone, -7., -1.);
+            add(Iron, 1., -8.);
+            add(Gold, 7., 4.);
+            for i in 0..12 {
+                add(
+                    Tree,
+                    -6. + 2.1 * f64::from(i % 6),
+                    5. + 2.2 * f64::from(i / 6),
+                )
+            }
+        }
+        let mut rng = Stream(self.seed ^ 0x4d494e45);
+        let mut trees = Stream(self.seed ^ 0x54524545);
+        let mut clearings: Vec<[f64; 2]> = vec![];
+        let target = (self.width * self.width / 1000.) as usize;
+        for _ in 0..target * 10 {
+            if clearings.len() == target {
+                break;
+            }
+            let [x, z] = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 8.));
+            if self.starts.iter().any(|[a, b]| (x - a).hypot(z - b) < 17.)
+                || clearings.iter().any(|[a, b]| (x - a).hypot(z - b) < 9.)
+            {
+                continue;
+            }
+            let Some(h) = self.height(x, z) else { continue };
+            if h < 0.6
+                || RING.iter().any(|[a, b]| {
+                    !self
+                        .height(x + 2.6 * a, z + 2.6 * b)
+                        .is_some_and(|v| v > 0.3 && (h - v).abs() < 2.)
+                })
+            {
+                continue;
+            }
+            let kind = [Stone, Iron, Gold, Tree][clearings.len() % 4];
+            clearings.push([x, z]);
+            rows.extend([kind as u32 as f64, x, z]);
+            if matches!(kind, Tree) {
+                for [a, b] in RING {
+                    let px = x + 2.2 * a + 0.3 * (trees.draw() - 0.5);
+                    let pz = z + 2.2 * b + 0.3 * (trees.draw() - 0.5);
+                    if self.height(px, pz).is_some_and(|v| v > 0.3) {
+                        rows.extend([Tree as u32 as f64, px, pz]);
+                    }
+                }
+            }
+        }
+        for &[x, z] in &self.starts {
+            rows.extend([Deer as u32 as f64, x - 10.3, z])
+        }
+        if !matches!(self.kind, Landscape::Highlands | Landscape::Plains) {
+            let mut shoals: Vec<[f64; 2]> = vec![];
+            for &origin in &self.starts {
+                if let Some([x, z]) = self.shoal(origin, &shoals) {
+                    rows.extend([Fish as u32 as f64, x, z]);
+                    shoals.push([x, z]);
+                }
+            }
+        }
+        rows
+    }
+
+    fn shoal(&self, [x, z]: [f64; 2], others: &[[f64; 2]]) -> Option<[f64; 2]> {
+        for step in 1..=self.width as usize {
+            for [a, b] in RING {
+                let r = step as f64 / a.hypot(b);
+                let (px, pz) = (x + r * a, z + r * b);
+                let Some(h) = self.height(px, pz) else {
+                    continue;
+                };
+                if h >= 0. {
+                    continue;
+                }
+                if h < -0.5
+                    && others.iter().all(|[u, v]| (px - u).hypot(pz - v) > 4.)
+                    && RING
+                        .iter()
+                        .all(|[dx, dz]| self.height(px + dx, pz + dz).is_some_and(|d| d < 0.))
+                {
+                    return Some([px, pz]);
+                }
+            }
+        }
+        None
+    }
+}

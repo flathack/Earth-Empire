@@ -1,6 +1,8 @@
 //! Continuous terrain for new scenarios. Existing river and plains saves keep
 //! their original generators. Horizontal coordinates and heights are metres.
-pub const VERSION: u32 = 1;
+mod resources;
+pub use resources::RESOURCE_VERSION;
+pub const VERSION: u32 = 2;
 const WIDTH: [f64; 6] = [128., 160., 208., 272., 352., 448.];
 const RING: [[f64; 2]; 8] = [
     [0., 1.],
@@ -147,7 +149,7 @@ impl Terrain {
             }
         };
         // A flat starting area with a smooth transition to natural terrain.
-        let t = ((distance - 8.) / 3.).clamp(0., 1.);
+        let t = ((distance - 11.5) / 3.).clamp(0., 1.);
         Some(2. + (raw.clamp(-6., 20.) - 2.) * (t * t * (3. - 2. * t)))
     }
 }
@@ -221,6 +223,23 @@ mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {static ACTIVE:RefCell<Option<Terrain>>=const{RefCell::new(None)};}
+
+    thread_local! {static SPAWNS:RefCell<Vec<f64>>=const{RefCell::new(Vec::new())};}
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_rows() -> usize {
+        ACTIVE.with_borrow(|active| {
+            SPAWNS.with_borrow_mut(|rows| {
+                *rows = active.as_ref().map(Terrain::spawn_rows).unwrap_or_default();
+                rows.len()
+            })
+        })
+    }
+    // Read exactly terrain_rows() doubles before the next request.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_ptr() -> *const f64 {
+        SPAWNS.with_borrow(|rows| rows.as_ptr())
+    }
 
     // One active terrain per WASM instance. Clear it on a rejected request.
     #[unsafe(no_mangle)]

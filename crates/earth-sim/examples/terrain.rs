@@ -14,6 +14,7 @@ fn main() {
                         );
                     }
                 }
+                row.extend(t.spawn_rows());
                 println!("{row:?}");
             }
         }
