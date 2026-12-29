@@ -1,0 +1,33 @@
+{
+  "adapter": "llvmpipe, or similar",
+  "width": 1248,
+  "height": 702,
+  "ready": 1374,
+  "engine": "firefox",
+  "headless": false,
+  "version": "162.0.1",
+  "software": true,
+  "args": [],
+  "samples": 180,
+  "lite": true,
+  "results": [
+    {
+      "name": "normal",
+      "p50": 51.51999999999953,
+      "p95": 84.92000000000007,
+      "fps": 15.80372476232954
+    },
+    {
+      "name": "detail",
+      "p50": 84.81999999999971,
+      "p95": 153.38000000000102,
+      "fps": 10.886052064358338
+    },
+    {
+      "name": "overview",
+      "p50": 67.92000000000553,
+      "p95": 118.43999999999869,
+      "fps": 13.460480030630071
+    }
+  ]
+}

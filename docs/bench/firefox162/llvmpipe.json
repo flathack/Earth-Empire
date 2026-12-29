@@ -1,0 +1,13 @@
+{
+  "adapter": "llvmpipe, or similar",
+  "width": 1920,
+  "height": 1080,
+  "ready": 11024,
+  "engine": "firefox",
+  "headless": false,
+  "version": "162.0.1",
+  "software": true,
+  "args": [],
+  "lite": false,
+  "results": []
+}

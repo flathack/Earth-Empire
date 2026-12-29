@@ -59,3 +59,33 @@ NO_COMPOSITOR=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json node too
 Mit `env -u VK_DRIVER_FILES DEFAULT_GRAPHICS=1 node tools/profile.mjs` verzichtet der Test auf zusätzliche Grafikoptionen. Im vollständigen Headless-Chromium 161 wählten sowohl die normale als auch die [reduzierte Variante](chromium161/swiftshader.json) SwiftShader. Diese Ergebnisse lassen keine Aussage über den normalen Desktop-Browser zu. Beim Erkennen von SwiftShader, llvmpipe oder lavapipe schreibt das Werkzeug die Gerätekennung und beendet den Lauf mit Fehlerstatus. `ALLOW_SOFTWARE=1` ermöglicht getrennte CPU-Messungen. Neue Berichte speichern zusätzlich die gesetzten Chromium-Optionen und die Grafikstufe.
 
 Die [Wiederholung mit Chromium 151](nvidia-151-wiederholung.json) auf der RTX 5070 Ti mit deaktiviertem GPU-Compositing erreichte unter wechselnder Systemlast 39,1 FPS auf Spielhöhe, 36,0 FPS in Nahsicht und 42,7 FPS in der Übersicht. Die deutlich höheren p95-Zeiten bis 83,3 ms zeigen, dass der frühere Lauf mit rund 60 FPS keine stabile Untergrenze belegt. Für eine belastbare Messreihe sind konstante Hintergrundlast und eine definierte Schlacht erforderlich.
+
+## Firefox 162.0.1
+
+`PROFILE_BROWSER=firefox` wählt das Firefox-Paket von Playwright. Die Chromium-Startparameter entfallen. `PROFILE_HEADED=1` startet den Browser mit einem Fenster. Dafür ist ein Display erforderlich. Die Berichte und Screenshots landen im Ordner `build/profile-firefox-headed/`. Über `FIREFOX_PATH` lässt sich ein abweichender Playwright-kompatibler Build angeben.
+
+Auf dem Linux-Testsystem lehnte Firefox im Headless-Modus die WebGL-2-Erstellung ab. Im virtuellen X-Server Xvfb lieferte der Standardpfad [llvmpipe](firefox162/llvmpipe.json). Der Benchmark erkannte die Softwareausgabe. Mit Mesa Zink und der Radeon-ICD gelang eine [Aufnahme der vollen Spielansicht](firefox162/normal.jpg). Der volle Lauf überschritt das Zeitbudget von 85 Sekunden. Firefox meldete einen verallgemeinerten Radeon-Namen. Eine native GPU-Messung mit dem normalen Desktop-Treiber bleibt offen.
+
+```sh
+npx playwright install firefox
+PROFILE_BROWSER=firefox node tools/profile.mjs
+PROFILE_BROWSER=firefox PROFILE_HEADED=1 node tools/profile.mjs
+```
+
+Der folgende Kurztest ist speziell für den virtuellen Bildschirm gedacht. Er nutzt Lite und 20 statt 180 Intervalle je Stufe. Die unterschiedlichen Stichprobengrößen, die Bildausgabe über Xvfb und der zusätzliche Übersetzungsschritt über Zink schließen direkte Geschwindigkeitsvergleiche mit dem Chromium-Lauf aus.
+
+```sh
+MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 \
+  VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json \
+  PROFILE_BROWSER=firefox PROFILE_HEADED=1 PROFILE_FRAMES=20 LITE=1 \
+  xvfb-run -a -s '-screen 0 1920x1080x24' node tools/profile.mjs
+```
+
+Auch dieser Zink-Kurztest blieb auf Spielhöhe stehen und wurde nach 130 Sekunden beendet. Für weitere Versuche gilt pro Kamerastufe eine Frist von 60 Sekunden. `PROFILE_TIMEOUT_MS` akzeptiert 100 bis 600000 Millisekunden. Bei Überschreitung beendet sich der Prüfer mit Fehlerstatus, schreibt Kamera, Adapter und Teilmessungen in `failure.json` und schließt den Browser. Der nächste Start entfernt die vorherigen Ergebnisdateien und Kamerabilder im jeweiligen Ausgabeordner. Ein absichtlich auf 100 ms begrenzter Test brach wie erwartet bei der ersten Kamera ab. Die Wiederholung mit regulärer Frist durchlief alle drei Stufen.
+
+Ein explizit zugelassener [CPU-Lauf mit llvmpipe](firefox162/lite-cpu.json) lieferte auf Spielhöhe 15,8 FPS, in [Nahsicht](firefox162/lite-cpu.jpg) 10,9 FPS und in der Übersicht 13,5 FPS. Hier wurden 180 Intervalle je Stufe bei 1248 × 702 Pixeln ausgewertet. Das sind Werte für die Softwareausgabe.
+
+```sh
+ALLOW_SOFTWARE=1 PROFILE_BROWSER=firefox PROFILE_HEADED=1 LITE=1 \
+  xvfb-run -a -s '-screen 0 1920x1080x24' node tools/profile.mjs
+```
