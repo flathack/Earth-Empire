@@ -20,6 +20,12 @@ Der Server bestimmt den Absender aus der Verbindung. Er prüft sämtliche Empfä
 
 Alle verbundenen Clients sehen eine Nachricht mit den beteiligten Spielern. Beträge und Lagerbestände bleiben privat. Die [englische Gegenansicht](bilder/tribut/receive.jpg) zeigt die Ankunft und die eigene Vorschau ohne Handelsrecht.
 
+## Diagnose in GitHub Actions
+
+`LITE=1 node tests/tribute.mjs` führt den Zwei-Browser-Test mit gedrosselter 3D-Ausgabe gegen den Docker-Server aus. Im [früheren Fehlerfall](https://github.com/flathack/Earth-Empire/actions/runs/52523342365) fehlte die erwartete Anzeige von 275 Holz. Der Test beobachtet nun vor dem Tastendruck beide WebSocket-Richtungen. Er akzeptiert die Abbuchung erst nach dem Versand von Handelsrecht, sobald der Server 275 Holz und 550 Eisen sowie den Auftrag oder die fertige Technik meldet. Das Protokoll nennt Befehlsnummer, Spielschritte und Bestände. Danach prüft der Test die passenden Felder der Anzeige und die Gutschrift auch nach dem Neuladen.
+
+Bei einem Fehler enthält das Artefakt `river` die verfügbaren Bilder `failure-*.png` beider Browser. Das Testprotokoll lässt Anmeldedaten, vollständige Pakete und freie Konsolentexte aus.
+
 ## Quellen und Grenzen
 
 Das [Grundspielhandbuch, S. 125](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=126) beschreibt Schritte, Empfänger, Gebühren und Benachrichtigung. Die lokalen Tabellen beider Profile nennen Bau 328, Kampfobjekt 60, Technik 69, Ereignis 102 und Effekt 937 für Attribut 38.
