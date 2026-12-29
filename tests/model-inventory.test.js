@@ -48,11 +48,12 @@ for(const profile of ['EE','AoC']){
     const missing=new Map(first.objects.map(o=>[o.id,o.missing]))
     for(const building of buildings){
       assert.deepEqual(building.missing.filter(gap=>gap==='ruin-model'),['ruin-model'])
-      assert.equal(building.missing.includes('damage-smoke'),!hasDamageSmoke(building.id),building.id)
+      assert.equal(hasDamageSmoke(building.id),true,building.id)
+      assert.equal(building.missing.includes('damage-smoke'),false,building.id)
       assert.equal(building.missing.includes('epoch-variants'),building.epochs.length>1,building.id)
     }
     assert.equal(first.missing['ruin-model'],buildings.length)
-    assert.equal(first.missing['damage-smoke'],10)
+    assert.equal(first.missing['damage-smoke'],undefined)
     for(const unit of first.objects.filter(o=>o.kind==='unit')){
       if(unit.family==='vessel'){
         assert.ok(unit.missing.includes('wreck-model')&&unit.missing.includes('upgrade-variants'),unit.id)
@@ -65,10 +66,10 @@ for(const profile of ['EE','AoC']){
     }
     assert.equal(first.missing['mount-model'],3)
     assert.deepEqual(Object.keys(first.missing).sort(),
-      ['damage-smoke','death-animation','epoch-variants','mount-model','ruin-model','upgrade-variants','wreck-model'])
+      ['death-animation','epoch-variants','mount-model','ruin-model','upgrade-variants','wreck-model'])
     const text=report(profile)
     assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
-    assert.match(text,/missing: damage-smoke=10/)
+    assert.match(text,/missing: death-animation=/)
     assert.ok(!text.includes('ERROR'))
   })
 }

@@ -22,14 +22,13 @@ Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospita
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
 | `epoch-variants` | 55 | 56 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
-| `damage-smoke` | 10 | 10 | Rauch-, Glut- und Brandsprites fehlen für Mauern, Tore, Türme, alle sechs Wunder und den Hafen. Dort erscheint bei Schaden nur der Auswahlbalken. |
 | `ruin-model` | 21 | 21 | Zerstörte Gebäude verschwinden ohne Trümmer- oder Ruinenmodell. |
 | `death-animation` | 44 | 45 | Einheiten werden ohne Sterbeanimation oder Leichnam entfernt. |
 | `mount-model` | 3 | 3 | Streitwagen-, Kavallerie- und Elefantenbogenschützen verwenden das Fußmodell und sind nicht in der Produktion. |
 | `wreck-model` | 5 | 5 | Fischerboot, Transportvariante und Refit-Objekte hinterlassen kein Wrack. |
 | `upgrade-variants` | 5 | 5 | Die Bootsrefits verwenden dieselbe Hülle wie das Ausgangsboot. |
 
-Die Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
+Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 
 ## Abgrenzung
 
