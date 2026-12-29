@@ -2,7 +2,7 @@
 //! their original generators. Horizontal coordinates and heights are metres.
 mod resources;
 pub use resources::RESOURCE_VERSION;
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 const WIDTH: [f64; 6] = [128., 160., 208., 272., 352., 448.];
 const RING: [[f64; 2]; 8] = [
     [0., 1.],
@@ -116,11 +116,21 @@ impl Terrain {
         let detail = noise(self.seed ^ 0x46494e45, u * 17., v * 17.);
         let rough = hill * 0.75 + detail * 0.25;
         let mut nearest = f64::INFINITY;
+        let mut plateau = 2.;
         let mut shore = f64::INFINITY;
         for &[a, b] in &self.starts {
             let (dx, dz) = ((x - a) / half, (z - b) / half);
             let d = dx * dx + dz * dz;
-            nearest = nearest.min(d);
+            if d < nearest {
+                nearest = d;
+                plateau = match self.kind {
+                    Continental => 5.,
+                    Mediterranean => ((a * a + b * b).sqrt() / half - 0.44) * 21.,
+                    Highlands => 10.,
+                    Plains => 2.,
+                    _ => 3.,
+                };
+            }
             shore = shore.min(if self.kind == SmallIslands {
                 dx * dx * 1.6 + dz * dz
             } else {
@@ -149,8 +159,14 @@ impl Terrain {
             }
         };
         // A flat starting area with a smooth transition to natural terrain.
-        let t = ((distance - 11.5) / 3.).clamp(0., 1.);
-        Some(2. + (raw.clamp(-6., 20.) - 2.) * (t * t * (3. - 2. * t)))
+        // Blend high ground over a longer distance than the narrow beaches.
+        // Fade before the midpoint between towns, where the nearest seat changes.
+        let span = 3. + ((self.width * 0.15 - 11.5).clamp(5., 24.) - 3.) * (raw / 4.).clamp(0., 1.);
+        let t = ((distance - 11.5) / span).clamp(0., 1.);
+        if t == 1. {
+            return Some(raw.clamp(-6., 20.));
+        }
+        Some(plateau + (raw.clamp(-6., 20.) - plateau) * (t * t * (3. - 2. * t)))
     }
 }
 
@@ -171,7 +187,11 @@ mod tests {
                             for [dx, dz] in RING {
                                 for step in 0..=10 {
                                     let t = f64::from(step) / 2.;
-                                    assert_eq!(map.height(x + dx * t, z + dz * t), Some(2.));
+                                    assert!(map.height(x, z).unwrap() > 0.);
+                                    assert_eq!(
+                                        map.height(x + dx * t, z + dz * t),
+                                        map.height(x, z)
+                                    );
                                 }
                             }
                         }

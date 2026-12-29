@@ -24,6 +24,7 @@ jobs:
       - run: docker compose up -d --build --wait
       - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
       - run: node tests/kernel.mjs
+      - run: node tests/atlas.mjs
       - run: node tests/command-stream.mjs
       - run: LITE=1 node tests/browser.mjs
       - run: LITE=1 node tests/tribute.mjs
@@ -36,4 +37,5 @@ jobs:
           name: river
           path: |
             build/river.png
+            build/atlas/*.png
             build/tribute/*.png

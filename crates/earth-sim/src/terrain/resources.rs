@@ -3,7 +3,7 @@
 use super::{Kind as Landscape, RING, Terrain, mix};
 use crate::Kind;
 
-pub const RESOURCE_VERSION: u32 = 1;
+pub const RESOURCE_VERSION: u32 = 2;
 struct Stream(u32);
 impl Stream {
     fn draw(&mut self) -> f64 {
@@ -40,11 +40,26 @@ impl Terrain {
             add(Stone, -7., -1.);
             add(Iron, 1., -8.);
             add(Gold, 7., 4.);
-            for i in 0..12 {
+            // A common seed gives every town the same gathering distances.
+            let mut grove = Stream(self.seed ^ 0x574f4f44);
+            for (dx, dz) in [
+                (-6.9, 4.1),
+                (-4.5, 4.6),
+                (-2.2, 5.1),
+                (0., 4.7),
+                (2.3, 4.2),
+                (4.5, 4.4),
+                (-6.2, 6.4),
+                (-4., 7.1),
+                (-1.5, 7.6),
+                (0.9, 7.1),
+                (3., 6.6),
+                (4.3, 8.5),
+            ] {
                 add(
                     Tree,
-                    -6. + 2.1 * f64::from(i % 6),
-                    5. + 2.2 * f64::from(i / 6),
+                    dx + 0.2 * (grove.draw() - 0.5),
+                    dz + 0.2 * (grove.draw() - 0.5),
                 )
             }
         }
@@ -56,9 +71,9 @@ impl Terrain {
             if clearings.len() == target {
                 break;
             }
-            let [x, z] = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 8.));
+            let [x, z] = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 10.));
             if self.starts.iter().any(|[a, b]| (x - a).hypot(z - b) < 17.)
-                || clearings.iter().any(|[a, b]| (x - a).hypot(z - b) < 9.)
+                || clearings.iter().any(|[a, b]| (x - a).hypot(z - b) < 10.)
             {
                 continue;
             }
@@ -76,10 +91,23 @@ impl Terrain {
             clearings.push([x, z]);
             rows.extend([kind as u32 as f64, x, z]);
             if matches!(kind, Tree) {
-                for [a, b] in RING {
-                    let px = x + 2.2 * a + 0.3 * (trees.draw() - 0.5);
-                    let pz = z + 2.2 * b + 0.3 * (trees.draw() - 0.5);
-                    if self.height(px, pz).is_some_and(|v| v > 0.3) {
+                let mut grove = vec![[x, z]];
+                for _ in 0..64 {
+                    if grove.len() == 9 {
+                        break;
+                    }
+                    let dx = 7.6 * (trees.draw() - 0.5);
+                    let dz = 7.6 * (trees.draw() - 0.5);
+                    if dx * dx + dz * dz > 14.44 {
+                        continue;
+                    }
+                    let (px, pz) = (x + dx, z + dz);
+                    if grove.iter().all(|[a, b]| (px - a).hypot(pz - b) > 1.9)
+                        && RING
+                            .iter()
+                            .all(|[a, b]| self.height(px + a, pz + b).is_some_and(|h| h > 0.3))
+                    {
+                        grove.push([px, pz]);
                         rows.extend([Tree as u32 as f64, px, pz]);
                     }
                 }
