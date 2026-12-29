@@ -1,3 +1,4 @@
+import {installPilot} from './helpers/orders.js'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -25,15 +26,7 @@ async function seat(i){
     if(packet.type==='error')errors.push(packet.message)
     if(packet.game)views[i]=packet.game
   }))
-  if(i===1)await page.addInitScript(()=>{
-    window.WebSocket=class extends WebSocket {
-      constructor(...params){
-        super(...params)
-        let seq=0
-        window.move=(id,z)=>this.send(JSON.stringify({seq:++seq,type:'command',cmd:{type:'move',ids:[id],x:0,z}}))
-      }
-    }
-  })
+  if(i===1)await page.addInitScript(installPilot)
   await page.goto(url)
   await page.getByText('Spieler '+(i+1)+' · ',{exact:false}).waitFor()
   return page
@@ -56,7 +49,7 @@ try{
     return false
   })
   assert.ok(!await red())
-  await b.evaluate(id=>window.move(id,6),id)
+  await b.evaluate(id=>window.play([{type:'move',ids:[id],x:0,z:6}]),id)
   await wait(()=>contact(0)?.z>5.9)
   await a.waitForTimeout(600)
   assert.ok(await red())
@@ -68,7 +61,7 @@ try{
   assert.equal(await name.textContent(),'Bürger')
   await a.screenshot({path:dir+'/selected.png'})
   assert.deepEqual(await crossing(),[255,255,255,255])
-  await b.evaluate(id=>window.move(id,-8),id)
+  await b.evaluate(id=>window.play([{type:'move',ids:[id],x:0,z:-8}]),id)
   await wait(()=>!contact(0)&&contact(1).z< -7.9)
   await name.getByText('Flusswacht').waitFor()
   assert.ok(!await red())

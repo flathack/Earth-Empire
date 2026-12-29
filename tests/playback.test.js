@@ -1,3 +1,4 @@
+import {orderSender} from './helpers/orders.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {on,once} from 'node:events'
@@ -33,7 +34,7 @@ async function setup(t){
     await once(ws,'open')
     // Keep wire order, including packets arriving together with the welcome.
     const packets=on(ws,'message',{close:['close'],signal:AbortSignal.timeout(10000)})
-    const send=message=>ws.send(JSON.stringify(message))
+    const send=orderSender(ws)
     let viewing=false
     async function read(type,check=()=>true){
       for(;;){

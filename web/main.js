@@ -1,3 +1,4 @@
+import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {formations} from './formations.js'
@@ -146,8 +147,8 @@ function observer(){
 }
 function send(type,extra={}){
   if(replay.active()||graphicsLost||observer()||game?.winner!=null||$('waiting').open||game?.players[player]?.resigned)return
-  if(ws.readyState!==1)return notice('Warte auf Verbindung')
-  ws.send(JSON.stringify({type:'command',seq:++seq,cmd:{type,ids,...extra}}))
+  if(ws.readyState!==1||!game||seq===null)return notice('Warte auf Verbindung')
+  ws.send(JSON.stringify(orderPacket(player,game.tick,++seq,{type,ids,...extra})))
 }
 function priceLabel(kind,site){
   return Object.entries(buildingCosts[kind]).map(([key,n])=>
@@ -298,6 +299,7 @@ function refresh(){
   if(job)action(t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
 }
 function connect(){
+  seq=null
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
   const key='earth:'+room
   let joined=false,token=localStorage.getItem(key)
@@ -332,7 +334,7 @@ function connect(){
       return notice(message,joined?3000:0)
     }
     if(m.type==='welcome'){
-      joined=true;player=m.player;token=m.token;localStorage.setItem(key,token);teams.error('');notice('')
+      joined=true;seq=m.lastSeq;player=m.player;token=m.token;localStorage.setItem(key,token);teams.error('');notice('')
     }
     if(m.type==='playback')return replay.receive(m)
     if(m.type!=='state'||replay.active())return

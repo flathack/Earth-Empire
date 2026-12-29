@@ -1,3 +1,4 @@
+import {rules,maxCommandAge} from '../web/protocol.js'
 import {playbackService} from './playback.js'
 import {contenders} from './sim.js'
 import {configure,chat,rolesFor} from './lobby.js'
@@ -138,7 +139,7 @@ export async function createMatchServer({
   })
 
   wss.on('connection', socket => {
-    let room, player, lastSeq = -1, budget = 60
+    let room, player, lastSeq, budget = 60
     const timeout = setTimeout(() => socket.terminate(), 15000)
     const reject = message => socket.send(JSON.stringify({ type: 'error', message }))
     socket.on('error', () => socket.terminate())
@@ -191,7 +192,14 @@ export async function createMatchServer({
         room.ready[player]=false
         room.clients.set(player, socket)
         previous?.close(4001, 'Reconnected')
-        socket.send(JSON.stringify({ type: 'welcome', player, token: key }))
+        // Older recordings restarted numbering on reconnect. Resume beyond
+        // every accepted order for this seat, including after a server restart.
+        lastSeq = 0
+        for (const order of room.data.replay.orders) {
+          if (order.player === player && Number.isSafeInteger(order.seq))
+            lastSeq = Math.max(lastSeq, order.seq)
+        }
+        socket.send(JSON.stringify({ type: 'welcome', player, token: key, lastSeq, rules, tick:room.data.game.tick }))
         return broadcast(room)
       }
       if (room.clients.get(player) !== socket) return
@@ -212,8 +220,13 @@ export async function createMatchServer({
         return
       }
       if(room.data.lobby)return reject('lobby')
-      if (msg.type !== 'command' || !Number.isSafeInteger(msg.seq) || msg.seq <= lastSeq ||
+      if (msg.type !== 'command' || msg.player !== player || !Number.isSafeInteger(msg.seq) ||
+          msg.seq <= lastSeq || msg.seq - lastSeq > 1024 ||
           !msg.cmd || typeof msg.cmd.type !== 'string') return reject('Ungültiger Befehl oder Sequenz')
+      if (msg.rules !== rules) return reject('Abweichende Regelversion. Bitte Seite neu laden.')
+      const tick = room.data.game.tick
+      if (!Number.isSafeInteger(msg.tick) || msg.tick < Math.max(0, tick - maxCommandAge) || msg.tick > tick)
+        return reject('Ungültiger oder veralteter Spielstand. Befehl wiederholen.')
       lastSeq = msg.seq
       try {
         if (!canTarget(room.data.game, room.data.fog[player], msg.cmd)) return reject('target')

@@ -115,3 +115,17 @@ Am 29.12.2026 spielten zwei getrennte Chromium-151-Profile auf dem Docker-Stand 
 | ![Sieg und intakte Siedlung](bilder/duell/platz-1.jpg) | ![Niederlage und zerstörte Siedlung](bilder/duell/platz-2.jpg) |
 
 Der Lauf bestätigt den Ablauf der Flusskarte. Die Kameramessungen im [Grafikbericht](bench/README.md) erfolgten separat. Ein gleichartig gemessener Vergleich mit der bereitgestellten Gold Edition fehlt.
+
+## Befehlsprotokoll und feste Schritte
+
+Der Server führt alle 100 ms einen Simulationsschritt aus. Neue Clients senden nach `welcome` den eigenen Platz, die lokal unterstützte Regelversion, den zuletzt empfangenen Spielschritt und eine steigende Sequenznummer. Beispiel für den ersten Befehl von Platz 0 im Raum mit Regelversion `river-1` und Ausgangssequenz 0
+
+```json
+{"type":"command","player":0,"rules":"river-1","tick":12,"seq":1,"cmd":{"type":"train","kind":"villager","ids":[1]}}
+```
+
+Der Server prüft den Platz gegen die Verbindung, die Regeln gegen das eigene Modul und die Sequenz gegen den letzten Wert. Die erste Nummer nach dem Verbinden ist `welcome.lastSeq + 1`. Bis zu 1024 Schritte Abstand zwischen Sequenznummern sind erlaubt. Beim Wiederbeitritt bestimmt die höchste angenommene Nummer des Platzes im gespeicherten Befehlsprotokoll den Startwert. So bleiben auch alte Aufzeichnungen mit zurückgesetzten Zählern lesbar. Ältere Clients müssen beim Wechsel auf dieses Protokoll neu geladen werden.
+
+Der gemeldete Tick darf höchstens 50 Schritte zurückliegen und nie in der Zukunft liegen. Diese Toleranz von nominell fünf Sekunden ist eine Entscheidung für die lokale Flusskarte. Der Server führt gültige Befehle in Empfangsreihenfolge aus und protokolliert den tatsächlichen Ausführungstick. KI-Befehle haben keine Netzwerksequenz. Ein langsamer Client kann Zwischenbilder verpassen. Jeder aktive Raum durchläuft weiterhin alle Simulationsschritte. Ohne Teilnehmer pausiert der Raum.
+
+`node --test tests/server-clock.test.js tests/server.test.js tests/replay.test.js` prüft für beide Regelprofile drei unabhängige Serverstarts mit denselben Aufträgen. Eine virtuelle Uhr taktet den Server einzeln oder in Blöcken zu 10 und 25 Schritten. Der Client setzt das Lesen während der Blöcke aus. Ein Lauf trennt nach Schritt 100 die letzte Verbindung für fünf Sekunden. Verglichen werden die Befehlsfolge, die Prüfsummen bei 100, 200 und 300 und die lokale Wiederholung. Eine Abweichung nennt den ersten betroffenen Prüfpunkt. Die Auflösung beträgt 100 Schritte. Die unterschiedlichen Taktraten sind Testbedingungen, die Spielgeschwindigkeit im Raum bleibt fest.

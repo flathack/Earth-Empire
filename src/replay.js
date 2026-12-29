@@ -2,7 +2,8 @@ import {createHash} from 'node:crypto'
 import {command,step} from './sim.js'
 import {updateVision,canTarget} from './visibility.js'
 
-export const rules='river-1'
+import {rules} from '../web/protocol.js'
+export {rules}
 const copy=value=>JSON.parse(JSON.stringify(value))
 export const checksum=game=>createHash('sha256').update(JSON.stringify(game)).digest('hex')
 
