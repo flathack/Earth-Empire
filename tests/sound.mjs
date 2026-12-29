@@ -47,7 +47,7 @@ async function run(lang){
     await page.click('#controls-open')
     if(!await page.locator('#sound-options').evaluate(d=>d.open))await page.click('#sound-options summary')
   }
-  await page.goto(origin+'/?room=sound-'+lang+'-'+Date.now()+'&lang='+lang+(lite?'&lite=1&fps=2':''))
+  await page.goto(origin+'/?room=sound-'+lang+'-'+Date.now()+'&lang='+lang+(lite?'&lite=1&fps=0.25':''))
   await online()
   assert.equal(await page.evaluate(()=>!!window.probe),false)
   await open()
@@ -55,9 +55,16 @@ async function run(lang){
   assert.deepEqual(await page.evaluate(()=>window.starts.slice(0,2)),[24,7])
   await page.check('#sound-captions')
   await page.locator('#sound-music').press('Home')
+  // A slow software frame can outlast the two-second preview. Read the
+  // real DOM after the game's click handler, before the next timer fires.
+  await page.locator('#sound-test').evaluate(button=>{
+    button.addEventListener('click',()=>{
+      window.previewAtClick=document.querySelector('#sound-preview').innerText
+    },{once:true})
+  })
   await page.click('#sound-test')
   await page.waitForFunction(()=>window.starts.length>2)
-  assert.equal(await page.textContent('#sound-preview'),lang==='de'?'Gebäude fertig.':'Building complete.')
+  assert.equal(await page.evaluate(()=>window.previewAtClick),lang==='de'?'Gebäude fertig.':'Building complete.')
   await page.screenshot({path:dir+'/'+lang+'.jpg',quality:90})
   const rms=await page.evaluate(()=>window.level())
   // No network speech engine may receive a line. Test with and without a
