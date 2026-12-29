@@ -1,3 +1,4 @@
+import { kernel } from '../web/kernel.js'
 import { roster } from '../web/infantry.js'
 import { roster as archers } from '../web/archery.js'
 
@@ -92,13 +93,12 @@ function familyPercent(family, attackClass) {
   return percentage[family][attackClass] ?? 100
 }
 
+function roundingMode(mode) {
+  return mode==='up'?1:mode==='down'?2:mode==='truncate'?3:0
+}
+
 export function round(value, mode) {
-  if (mode === 'up') return Math.ceil(value)
-  if (mode === 'down') return Math.floor(value)
-  if (mode === 'truncate') return Math.trunc(value)
-  // x87 nearest rounds ties to even. The live match mode is unconfirmed.
-  const floor = Math.floor(value)
-  return value - floor === 0.5 ? floor + (floor & 1) : Math.round(value)
+  return kernel.damage_round(value,roundingMode(mode))
 }
 
 export function damage(profile, attackerObjectID, targetObjectID, options = {}) {
@@ -110,28 +110,14 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
     rounding = 'nearest', morale = 0, moraleLimit = 10 } = options
   const percent = familyPercent(target.family, attacker.attackClass)
   if (!percent || attack <= 0 || ![attack, armor, morale, moraleLimit].every(Number.isFinite)) return 0
-  const counter = (attacker.weapon === shock && target.weapon === arrow) ||
-    (attacker.weapon === arrow && target.weapon === pierce) ||
-    (attacker.weapon === pierce && target.weapon === shock)
-  let hit = attack * (counter ? 1.5 : 1) * percent / 100
-  // Only for explicit runtime probes. No automatic mapping from terrain,
-  // civilisation or unit to either of these unconfirmed conditions.
-  if (profile === 'AoC' && options.aocStatus) hit *= 1.5
-  hit -= armor
-  if (options.objectClass === 5) {
-    if (options.heightDifference >= 0.82) hit *= 1.5
-    else if (options.heightDifference <= -0.41) hit *= 0.8
-  }
-  // The expansion's readme gives AI damage percentages, but does not
-  // specify rounding. Apply to net damage before the single direct-hit
-  // rounding step. Keep the unrelated status probe above independent.
-  if(profile==='AoC'){
-    if(options.computerDifficulty==='easy')hit=hit*66/100
-    else if(options.computerDifficulty==='hard')hit=hit*150/100
-  }
-  const direct = Math.max(1, round(hit, rounding))
-  const levels = Math.max(0, Math.trunc(Math.min(10, morale, moraleLimit)))
-  return direct - round(direct * levels / 10, rounding)
+  // The host chooses the profile. Status and height are explicit probes,
+  // never taken from a player's order or inferred from the terrain.
+  const expansion=profile==='AoC'
+  const difficulty=expansion&&options.computerDifficulty
+  return kernel.direct_damage(attack,armor,attacker.weapon,target.weapon,percent,
+    morale,moraleLimit,roundingMode(rounding),
+    options.objectClass===5?options.heightDifference:NaN,
+    expansion&&!!options.aocStatus,difficulty==='easy'?66:difficulty==='hard'?150:100)
 }
 
 // Expose only the classification of an existing project object to rule audits.

@@ -1,6 +1,7 @@
 //! Deterministic map, building and production rules for native and WASM hosts.
 pub mod civic;
 pub mod construction;
+pub mod damage;
 pub mod harvest;
 pub mod hunting;
 pub mod placement;
