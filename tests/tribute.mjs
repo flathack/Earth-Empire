@@ -9,17 +9,32 @@ const url=origin+'/?room=trade-'+Date.now()+'&profile=AoC&startEpoch=5'+(process
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--enable-unsafe-swiftshader']})
-const errors=[]
-let academy
+const errors=[],trace=[]
+let academy,sender
 async function join(lang){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   page.setDefaultTimeout(45000)
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.addInitScript(lang=>localStorage.setItem('language',lang),lang)
-  if(lang==='de')page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
-    if(!academy)academy=JSON.parse(payload).game?.entities.find(e=>e.type==='university')
-  }))
+  page.on('websocket',socket=>{
+    if(lang==='de')sender=socket
+    socket.on('close',()=>trace.push([lang,'closed']))
+    socket.on('framesent',({payload})=>{
+      const msg=JSON.parse(payload)
+      if(msg.type==='command')trace.push([lang,'sent',msg.seq,msg.cmd.type,msg.cmd.kind])
+    })
+    let lastStock
+    socket.on('framereceived',({payload})=>{
+      const msg=JSON.parse(payload)
+      if(msg.type==='error')trace.push([lang,'server',msg.message])
+      if(msg.type!=='state')return
+      if(!academy&&lang==='de')academy=msg.game.entities.find(e=>e.type==='university')
+      const own=msg.game.players.find(Boolean)
+      if(own.wood!==lastStock)trace.push([lang,msg.game.tick,own.wood])
+      lastStock=own.wood
+    })
+  })
   await page.goto(url)
   await page.locator('#status').getByText(/online/).waitFor()
   return page
@@ -52,7 +67,15 @@ try{
   const law=a.getByRole('button',{name:/^Handelsrecht/})
   await law.waitFor()
   await a.screenshot({path:dir+'/university.png'})
-  await law.click()
+  // Use keyboard activation for research, independently of slow pointer
+  // frames on software renderers. Only continue once the client sent it.
+  await Promise.all([
+    sender.waitForEvent('framesent',{predicate:({payload})=>{
+      const {cmd}=JSON.parse(payload)
+      return cmd?.type==='research'&&cmd.kind==='commercialLaw'
+    },timeout:45000}),
+    law.press('Enter'),
+  ])
   await stock(a,275)
   await a.click('#tribute-open')
   await food.click()
@@ -84,7 +107,7 @@ try{
   assert.deepEqual(errors,[])
   console.log('University, commercial law, two clients, localized tribute, reconnect OK')
 }catch(err){
-  console.error(errors)
+  console.error(errors,trace)
   for(const [i,ctx] of browser.contexts().entries())await ctx.pages()[0]?.screenshot({path:dir+'/failure-'+i+'.png'})
   throw err
 }finally{await browser.close()}

@@ -26,4 +26,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: river
-          path: build/river.png
+          path: |
+            build/river.png
+            build/tribute/*.png
