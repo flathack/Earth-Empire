@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {finish} from './house.js'
+import {epochStyle} from './epoch-style.js'
 
 const stonework=new Map(),livery=new Map(),accents=new Map()
 let limestone
@@ -11,10 +12,7 @@ const epochs=[
   {name:'industrial',material:'clay',palette:[0xa97252,0x9e6448,0xb47c5b,0xa46a4d,0xc08a67,0x945e44],dark:0x49342b,cap:0x8d5b43},
   {name:'modern',material:'clay',palette:[0x9ca6a6,0x8d9899,0xaab2b2,0x949f9f,0xb5bcba,0x828e90],dark:0x313b3e,cap:0x65747a},
 ]
-export function fortEpoch(epoch){
-  const value=Number.isFinite(epoch)?Math.floor(epoch):3
-  return value<=5?0:value<=8?1:value<=11?2:3
-}
+export const fortEpoch=epochStyle
 function material(style){
   return style.material==='clay'?finish('clay'):surface()
 }

@@ -1,4 +1,5 @@
-import {fitWall,fortProgress,fortEpoch} from './fort-model.js'
+import {fitWall,fortProgress} from './fort-model.js'
+import {epochModelTypes,epochStyle} from './epoch-style.js'
 import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
 import {invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
@@ -230,7 +231,7 @@ export async function view(canvas,map,onRecovered,measure){
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
-    if(ghost&&isFort(kind)&&ghost.userData.previewStyle!==fortEpoch(state.players[owner]?.epoch))
+    if(ghost&&epochModelTypes.has(kind)&&ghost.userData.previewStyle!==epochStyle(state.players[owner]?.epoch))
       selectGhost()
     // At double speed the live server advances twice between broadcasts.
     // Playback sends individual steps and can jump to an unrelated frame.
@@ -280,7 +281,7 @@ export async function view(canvas,map,onRecovered,measure){
     for(const e of state.entities){
       live.add(e.id)
       const old=nodes.get(e.id),level=modelLevel(e)
-      const epoch=isFort(e.type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
+      const epoch=epochModelTypes.has(e.type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
       if(needsModelRebuild(old,e,level)||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
@@ -441,7 +442,7 @@ export async function view(canvas,map,onRecovered,measure){
     selectGhost()
   }
   function selectGhost(){
-    const style=isFort(kind)?fortEpoch(game?.players?.[owner]?.epoch):undefined
+    const style=epochModelTypes.has(kind)?epochStyle(game?.players?.[owner]?.epoch):undefined
     const player=owner
     if(ghost)ghost.visible=false
     if(kind==='wall'&&sections.length&&sections[0].userData.previewStyle!==style){
