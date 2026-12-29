@@ -1,0 +1,19 @@
+{
+  "engine": "firefox",
+  "headless": false,
+  "version": "162.0.1",
+  "args": [],
+  "samples": 180,
+  "lite": false,
+  "environment": {},
+  "results": [],
+  "adapter": "NVIDIA GeForce GTX 980, or similar",
+  "width": 1920,
+  "height": 1080,
+  "ready": 957,
+  "software": false,
+  "stage": "normal",
+  "limit": 100,
+  "completed": 0,
+  "error": "firefox normal exceeded 100 ms on NVIDIA GeForce GTX 980, or similar"
+}
