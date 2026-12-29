@@ -78,12 +78,14 @@ export async function view(canvas,map){
         node.position.set(e.x,0,e.z)
         node.userData.id=e.id
         const mark=ring.clone()
-        mark.scale.setScalar(e.type==='town'?4:e.type==='barracks'?3:e.owner<0?1.5:.68)
+        mark.scale.setScalar(e.type==='town'?4:e.type==='barracks'?3:e.type==='farm'||e.type==='granary'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
       }
       const node=nodes.get(e.id)
       node.children.at(-1).visible=ids.includes(e.id)
-      if(e.buildLeft!=null){
+      if(e.type==='farm'||e.type==='granary'){
+        node.scale.y=e.buildLeft?1-.9*e.buildLeft/e.buildTotal:1
+      }else if(e.buildLeft!=null){
         const hall=node.children[0]
         hall.position.y=e.buildLeft?-.64*3.4*e.buildLeft/e.buildTotal:0
         hall.getObjectByName("Reed").visible=!e.buildLeft||e.buildLeft<e.buildTotal*.3

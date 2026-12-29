@@ -16,11 +16,43 @@
 <aside><span id="status"></span><br>Linksklick · Auswählen &nbsp; Rechtsklick · Auftrag<br>WASD · Kamera &nbsp; Rad · Zoom &nbsp; Q/E · Drehen</aside>
 <canvas id="map" width="172" height="172" title="Kamera bewegen"></canvas>
 </footer>
-<dialog id="lobby"><form><button id="language" type="button" style="float:right">EN</button>
-<h2>Flusswacht</h2><button type="button" id="solo">Neue Partie gegen Computer</button><h3>Mehrspieler</h3><p>Für eine gemeinsame Partie denselben Raumnamen in zwei Browserprofilen öffnen.</p>
-<label>Raum <input name="room" required pattern="[a-zA-Z0-9_\-]{1,48}" maxlength="48"></label>
-<label>Plätze <input name="count" type="number" value="2" min="2" max="8"></label>
-<button>Beitreten</button> <button type="button" id="cancel">Zurück</button>
-</form></dialog>
+<dialog id="lobby" aria-labelledby="lobby-title">
+  <form method="get">
+    <div class="lobby-title">
+      <h2 id="lobby-title">Flusswacht</h2>
+      <button id="language" type="button">EN</button>
+    </div>
+    <fieldset>
+      <legend data-en="Settings for new matches">Einstellungen für neue Partien</legend>
+      <div class="match-grid">
+        <label><span data-en="Rules">Regelwerk</span>
+          <select name="profile">
+            <option value="EE" data-en="Base game">Grundspiel</option>
+            <option value="AoC">The Art of Conquest</option>
+          </select>
+        </label>
+        <label><span data-en="Starting resources">Startressourcen</span>
+          <select name="stock">
+            <option value="river">Flusswacht</option>
+            <option value="deathmatch">Deathmatch</option>
+          </select>
+        </label>
+        <label><span data-en="Starting epoch">Startepoche</span><select name="startEpoch"></select></label>
+        <label><span data-en="Final epoch">Endepoche</span><select name="endEpoch"></select></label>
+      </div>
+    </fieldset>
+    <button type="button" id="solo">Neue Partie gegen Computer</button>
+    <h3>Mehrspieler</h3>
+    <p>Für eine gemeinsame Partie denselben Raumnamen in zwei Browserprofilen öffnen.</p>
+    <div class="room-grid">
+      <label>Raum <input name="room" required pattern="[a-zA-Z0-9_\-]{1,48}" maxlength="48" spellcheck="false"></label>
+      <label>Plätze <input name="count" type="number" value="2" min="2" max="8" required></label>
+    </div>
+    <div class="lobby-actions">
+      <button type="submit">Beitreten</button>
+      <button type="button" id="cancel">Zurück</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="/main.js"></script>
 </html>

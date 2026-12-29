@@ -1,3 +1,4 @@
+import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
 import {person} from './people.js'
 import * as T from 'three'
@@ -32,6 +33,7 @@ export async function models(benchmark=false){
   house.traverse(m=>{if(m.isMesh){m.material=paint;m.castShadow=m.receiveShadow=true}})
   if(!benchmark)finishLodge(house)
   return e=>{
+    if(e.type==='farm'||e.type==='granary')return farmModel(e.type)
     if(!benchmark && (e.type==='villager'||e.type==='soldier'))
       return person(e.type==='soldier',colors[e.owner],e.id)
     const key=e.type+':'+e.owner+':'+(e.owner<0?e.id%4:0)

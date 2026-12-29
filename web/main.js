@@ -1,8 +1,13 @@
+import {epochs,advancement} from './epochs.js'
+import {setupSettings} from './settings.js'
+import {technologies,available} from './research.js'
 import {t} from './language.js'
 import {view} from './view.js'
 const $=id=>document.getElementById(id)
 const canvas=$('world'),lobby=$('lobby')
 const params=new URLSearchParams(location.search)
+const settings=setupSettings(lobby,params)
+const lang=document.documentElement.lang
 const solo=params.has('solo')
 const room=params.get('room')||(solo?'Allein':'Flusswacht'),count=solo?2:Number(params.get('count')||2)
 $('room').textContent=room+' ▾'
@@ -11,6 +16,7 @@ lobby.querySelector('[name=count]').value=count
 $('room').onclick=()=>lobby.showModal()
 $('solo').onclick=()=>{
   const url=new URL(location.href)
+  for(const [key,value] of new FormData(lobby.querySelector('form')))url.searchParams.set(key,value)
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
   location.assign(url)
@@ -41,9 +47,10 @@ $('reload').onclick=()=>{
   location.assign(url)
 }
 const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.',0);throw error})
-const names={villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
-const errors={target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
+for(const tech of technologies)names[tech.id]=tech[lang]
+const errors={miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],building=false,previous='',start,focused=false
 function send(type,extra={}){
   if(graphicsLost)return
@@ -56,34 +63,56 @@ function refresh(){
   ids=units.map(e=>e.id)
   scene.sync(game,ids)
   const e=units[0],job=e?.queue?.[0]
-  $('age').textContent=t(p.epoch===3?'Kupferzeit':'Bronzezeit')
+  const next=advancement(p,game.settings)
+  const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
+  $('age').textContent=epochs[p.epoch][lang]
+  $('age').title=game.settings.profile+' · '+epochs[game.settings.startEpoch][lang]+' – '+epochs[game.settings.endEpoch][lang]
+  names.advance=epochs[p.epoch+1]?.[lang]??''
   const stock=['food','wood','stone','gold','iron'].map(k=>'<span><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):names[e?.type]||t('Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+names[job.kind]+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
-  const signature=[...ids,!!e?.buildLeft,p.researched,p.epoch].join('/')
+  const signature=[...ids,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
   function action(label,fn){
     const button=document.createElement('button')
-    button.textContent=label.split(' ').map(t).join(' ');button.onclick=fn;actions.append(button)
+    button.textContent=label.split(' ').map(t).join(' ');button.onclick=fn;actions.append(button);return button
   }
   if(e?.owner!==player||e.buildLeft)return
-  if(e.type==='villager')action('Kaserne · 225 Holz',()=>{building=true;notice('Bauplatz anklicken · Esc zum Abbrechen',0)})
+  if(e.type==='villager'){
+    const build=(kind,cost)=>action(names[kind]+' · '+cost+' '+names.wood,()=>{
+      building=kind;notice('Bauplatz anklicken · Esc zum Abbrechen',0)
+    })
+    build('barracks',225)
+    if(p.tech&&p.epoch>=3){build('granary',125);build('farm',50)}
+  }
   if(e.type==='barracks')action('Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
   if(e.type==='town'){
     action('Bürger · 50 Nahrung',()=>send('train',{kind:'villager'}))
-    if(!p.researched)action('Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
-    if(p.epoch===3)action('Bronzezeit',()=>send('advance'))
+    if(next){
+      const button=action(names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
+      button.title=Object.entries(next.price).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
+      button.disabled=built<next.required||e.queue.some(q=>q.kind==='advance')
+    }
+    if(!p.tech&&!p.researched)action('Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
   }
+  for(const tech of technologies){
+    if(!p.tech||tech.site!==e.type||!available(p,tech))continue
+    const button=action(tech[lang]+' · '+tech.price.food+' '+names.food+' + '+tech.price.wood+' '+names.wood,
+      ()=>send('research',{kind:tech.id}))
+    button.title=names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')+' · '+tech.ticks/10+' s'
+    button.disabled=e.queue.some(q=>q.kind===tech.id)
+  }
+  if(job)action(t('Abbrechen')+' · '+names[job.kind],()=>send('cancel',{kind:job.kind}))
 }
 function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
   const key='earth:'+room
   let joined=false
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,count,solo,token:localStorage.getItem(key)}))
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,count,solo,settings,token:localStorage.getItem(key)}))
   ws.onmessage=event=>{
     const m=JSON.parse(event.data)
     if(m.type==='error')return notice(errors[m.message]||m.message,joined?3000:0)
@@ -129,10 +158,10 @@ canvas.onpointerup=e=>{
   start=null;box.hidden=true
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)
   if(building){
-    building=false;notice('')
-    if(e.button===0)send('build',{kind:'barracks',x:hit.x,z:hit.z})
+    const kind=building;building=false;notice('')
+    if(e.button===0)send('build',{kind,x:hit.x,z:hit.z})
   }else if(e.button===2&&ids.length){
-    const type=!target||target.remembered?'move':target.owner<0?'gather':target.owner!==player?'attack':target.buildLeft?'build':'move'
+    const type=!target||target.remembered?'move':target.owner<0?'gather':target.owner!==player?'attack':target.buildLeft?'build':target.type==='farm'?'gather':'move'
     scene.confirm(hit,type)
     send(type,{target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z})
   }else{

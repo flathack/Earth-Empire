@@ -1,4 +1,8 @@
 const english={
+  'Feld':'Field','Kornspeicher':'Granary','Abbrechen':'Cancel','Kasernen':'Barracks','Arbeitszeit':'work time',
+  'Maximal sechs Bergleute je Mine':'Up to six workers per mine',
+  'Freier Kornspeicher in der Nähe erforderlich':'Requires a nearby granary with free plots',
+  'Forschung nicht verfügbar':'Research unavailable','Ungültige Partieoptionen':'Invalid match settings',
   'Grafikverbindung verloren. Die Partie läuft weiter.':'Graphics context lost. The match is still running.',
   'Mit niedriger Auflösung neu laden':'Reload at reduced resolution',
   'Flusswacht':'River Watch','Die Flusslandschaft wird geladen …':'Loading the river valley …',
