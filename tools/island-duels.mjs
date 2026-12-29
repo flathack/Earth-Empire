@@ -22,10 +22,16 @@ function run(settings){
   const data={game,fog:updateVision(game)}
   data.replay=recordFrom(game,data.fog)
   const players=game.players.map(()=>({trips:counters(),cargo:counters(),build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0}))
+  // Observe actual unloads, including concurrent transports. These totals
+  // never enter the AI's filtered view or the replay.
+  const shores=players.map((_,owner)=>game.entities.find(e=>e.owner===owner&&e.type==='town'))
+  const arrivals=new Map()
+  const waves=players.map(()=>({units:0,earlyLosses:0,defenders:0,contested:0,maxGap:0}))
   let last=[0,0]
   const rejected={}
   while(game.winner===null&&game.tick<limit){
     runComputers(data,(game,seat,cmd)=>{
+      const passengers=cmd.type==='disembark'?game.entities.find(e=>e.id===cmd.ids[0]).passengers:null
       const error=command(game,seat,cmd)
       if(error){
         const key=cmd.type+' '+error
@@ -47,7 +53,17 @@ function run(settings){
         }
       }
       if(cmd.type==='board')info.loads.push([game.tick,cmd.ids.length])
-      if(cmd.type==='disembark')info.landings.push(game.tick)
+      if(passengers){
+        const wave=waves[seat],home=shores[seat]
+        const defenders=game.entities.filter(e=>e.type==='soldier'&&e.owner!==seat&&
+          e.x*home.x+e.z*home.z<0).length
+        wave.defenders+=defenders
+        wave.contested+=Number(defenders>=passengers.length)
+        wave.units+=passengers.length
+        if(info.landings.length)wave.maxGap=Math.max(wave.maxGap,game.tick-info.landings.at(-1))
+        info.landings.push(game.tick)
+        for(const unit of passengers)arrivals.set(unit.id,{unit,wave,tick:game.tick})
+      }
       if(cmd.type==='build'&&cmd.kind)info.build.push([game.tick,cmd.kind])
       // A repeated march or gather order is not strategic progress.
       if(['attack','board','disembark','train','research','upgrade','advance'].includes(cmd.type)||
@@ -61,6 +77,10 @@ function run(settings){
     const carriers=game.entities.filter(e=>e.type==='villager'&&e.load>0&&e.order?.type==='gather')
       .map(e=>[e,e.resource,e.load])
     step(game)
+    for(const [id,{unit,wave,tick}] of arrivals){
+      if(unit.hp<=0)wave.earlyLosses++
+      if(unit.hp<=0||game.tick-tick>=200)arrivals.delete(id)
+    }
     for(const [worker,resource,amount] of carriers){
       if(worker.load!==0||worker.order?.returning!==false)continue
       const info=players[worker.owner]
@@ -80,7 +100,7 @@ function run(settings){
     info.stock=Object.fromEntries(resources.map(k=>[k,game.players[seat][k]]))
   const hash=checksum(game)
   assert.equal(checksum(replay(data.replay,game.tick)),hash)
-  return {...settings,tick:game.tick,winner:game.winner,players,rejected,hash}
+  return {...settings,tick:game.tick,winner:game.winner,players,waves,rejected,hash}
 }
 
 for(const terrainKind of [4,5])for(const profile of ['EE','AoC'])for(const difficulty of ['easy','medium','hard']){

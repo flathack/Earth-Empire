@@ -175,7 +175,7 @@ export function botCommands(view,player) {
   const building=own.find(e=>e.buildLeft)
   if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
     const {dock,site,ships,aboard}=crossing
-    const fleet=kernel.expedition_fleet(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch)
+    const fleet=kernel.expedition_fleet(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick)
     if(!dock&&!building){
       const worker=nearest(site,workers.filter(availableWorker))
       if(worker&&pay('dock'))result.push({type:'build',ids:[worker.id],kind:'dock',...site})

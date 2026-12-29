@@ -4,7 +4,7 @@
 
 [Wohnhäuser, Mauern, Tore und Türme](docs/modelle.md#epochenvarianten-der-befestigungen) wechseln in vier Baustilen mit der Epoche, auch bei einer begonnenen Vorschau (#205). Ebenso besitzen [Tempel, Hospital und Universität](docs/modelle.md#epochenvarianten-der-öffentlichen-bauten) sowie [Felder und Kornspeicher](docs/modelle.md#epochenvarianten-von-feldern-und-kornspeichern) eigene Epochenvarianten. [Reiter und Todesanimationen](docs/modelle.md#todesanimationen) sind integriert. Für 46 EE- und 47 AoC-Objekte fehlen noch Epochenvarianten (#85).
 
-Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Die [Standortsuche für Felder](docs/ki.md#feldbau-auf-engen-inseln) sichert mehr Nahrung. Auf großen Inseln bleiben hohe Holzreserven (#200). Alle 36 Duelle enden mit einem Sieger, 23 innerhalb von 30 Spielminuten (#207).
+Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Die [Standortsuche für Felder](docs/ki.md#feldbau-auf-engen-inseln) sichert mehr Nahrung. Auf großen Inseln bleiben hohe Holzreserven (#200). Mit [gemeinsamer Zielwahl](docs/ki.md#landungen-und-verstärkung) enden alle 36 bisherigen Duelle mit einem Sieger, 33 innerhalb von 30 Spielminuten (#207). Weitere Karten zeigen offene Fälle auf kleinen (#210) und großen Inseln (#211).
 
 Das [Mauerwerk](docs/bauen.md#material-und-durchgang) verwendet ein gemeinsames Rust-Steinmaterial für Torbogen, Mauer und Wachturm (#183).
 

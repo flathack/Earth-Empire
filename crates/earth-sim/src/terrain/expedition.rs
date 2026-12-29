@@ -78,15 +78,30 @@ pub extern "C" fn expedition_ferry(
     }
 }
 
+const OPENING_TICKS: u32 = 3000;
+
+// Give the first waves time to establish a beachhead. A Bronze Age
+// army can otherwise be stuck using one boat while saving for four
+// barracks. Keep the same replacement budget as later periods.
+fn reinforcement_window(epoch: u32, tick: u32) -> bool {
+    epoch >= 5 || (epoch == 4 && tick >= OPENING_TICKS)
+}
+
 /// On small islands defenders can reach the beach before the first wave
 /// clears it. On large islands wait until both boats can be filled while
 /// leaving a full detachment to defend the home shore. Smaller forces
-/// use the lower threshold from epoch 5 if they can replace the dock
+/// use the lower threshold during the reinforcement window if they can replace the dock
 /// and both boats even after paying for a second ferry.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn expedition_fleet(small: bool, troops: u32, wood: u32, epoch: u32) -> u32 {
+pub extern "C" fn expedition_fleet(
+    small: bool,
+    troops: u32,
+    wood: u32,
+    epoch: u32,
+    tick: u32,
+) -> u32 {
     let capacity = transport_capacity();
-    let surplus = epoch >= 5 && wood >= DOCK_WOOD + 3 * transport_wood();
+    let surplus = reinforcement_window(epoch, tick) && wood >= DOCK_WOOD + 3 * transport_wood();
     let required = if small || surplus {
         capacity + 2
     } else {
@@ -154,6 +169,26 @@ pub extern "C" fn expedition_score(dealt: u32, taken: u32, interval: f64, hp: u3
     f64::from(dealt) * f64::from(hp) / (interval * f64::from(taken.max(1)))
 }
 
+/// Keep the fast first-contact order during the opening rush.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_coordinate(large: bool, tick: u32, contacts: u32) -> bool {
+    large && tick >= OPENING_TICKS && contacts > 1
+}
+
+/// Compare visible combatants on the landing shore. Prefer a target
+/// that the whole group can close on. Finishing a wounded opponent is
+/// worth up to four metres of extra travel, retaining a lock one metre.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_target(
+    mean_distance: f64,
+    hp: u32,
+    max_hp: u32,
+    engaged: bool,
+) -> f64 {
+    let fraction = f64::from(hp.min(max_hp)) / f64::from(max_hp.max(1));
+    mean_distance + 4. * fraction - f64::from(engaged)
+}
+
 /// Pair late reinforcements on long crossings. Release the lead boat on
 /// the next half-minute boundary even if the second one cannot return.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -164,7 +199,11 @@ pub extern "C" fn expedition_convoy(
     port_distance: f64,
     tick: u32,
 ) -> bool {
-    large && epoch >= 5 && reserve > 1 && port_distance <= 0.1 && !tick.is_multiple_of(300)
+    large
+        && reinforcement_window(epoch, tick)
+        && reserve > 1
+        && port_distance <= 0.1
+        && !tick.is_multiple_of(300)
 }
 
 /// At ten ticks per second allow a partial load at twelve-second intervals.
@@ -178,25 +217,42 @@ pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bo
 mod tests {
     use super::*;
     #[test]
+    fn landing_group_finishes_nearby_targets_without_a_long_chase() {
+        assert!(!expedition_coordinate(true, 2999, 2));
+        assert!(expedition_coordinate(true, 3000, 2));
+        assert!(!expedition_coordinate(false, 3000, 2));
+        assert!(!expedition_coordinate(true, 3000, 1));
+        let nearby = expedition_target(2., 100, 100, false);
+        assert!(expedition_target(4., 25, 100, false) < nearby);
+        assert!(expedition_target(7., 1, 100, true) > nearby);
+        assert!(expedition_target(2.5, 100, 100, true) < nearby);
+    }
+
+    #[test]
     fn reinforcement_waits_only_at_the_home_port_and_has_a_deadline() {
         assert!(expedition_convoy(true, 5, 2, 0.1, 2990));
         assert!(!expedition_convoy(true, 5, 2, 0., 3000));
         assert!(!expedition_convoy(true, 5, 2, 1., 2990));
         assert!(!expedition_convoy(true, 5, 1, 0., 2990));
         assert!(!expedition_convoy(true, 4, 2, 0., 2990));
+        assert!(!expedition_convoy(true, 4, 2, 0., 3000));
+        assert!(expedition_convoy(true, 4, 2, 0., 3010));
         assert!(!expedition_convoy(false, 5, 2, 0., 2990));
     }
     #[test]
     fn second_ferry_needs_a_spare_detachment() {
-        assert_eq!(expedition_fleet(true, 5, 0, 5), 1);
-        assert_eq!(expedition_fleet(true, 6, 0, 5), 2);
-        assert_eq!(expedition_fleet(false, 11, 0, 5), 1);
-        assert_eq!(expedition_fleet(false, 12, 0, 5), 2);
+        assert_eq!(expedition_fleet(true, 5, 0, 5, 0), 1);
+        assert_eq!(expedition_fleet(true, 6, 0, 5, 0), 2);
+        assert_eq!(expedition_fleet(false, 11, 0, 5, 0), 1);
+        assert_eq!(expedition_fleet(false, 12, 0, 5, 0), 2);
         let surplus = DOCK_WOOD + 3 * transport_wood();
-        assert_eq!(expedition_fleet(false, 8, surplus - 1, 5), 1);
-        assert_eq!(expedition_fleet(false, 8, surplus, 4), 1);
-        assert_eq!(expedition_fleet(false, 8, surplus, 5), 2);
-        assert_eq!(expedition_fleet(false, 5, surplus, 5), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus - 1, 5, 0), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus, 4, 0), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus - 1, 4, 3000), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus, 4, 2999), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus, 4, 3000), 2);
+        assert_eq!(expedition_fleet(false, 8, surplus, 5, 0), 2);
+        assert_eq!(expedition_fleet(false, 5, surplus, 5, 0), 1);
         assert!(!expedition_relay(false, 3, 0));
         assert!(!expedition_relay(true, 1, 0));
         assert!(expedition_relay(true, 2, 0));

@@ -310,3 +310,29 @@ test('crowded large islands sustain two working fields after berries run low',()
   }
   assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
 })
+
+test('the landing group focuses a nearby wounded defender after the opening',()=>{
+  const {game,fog}=match('EE',5)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const own=view.entities.filter(e=>e.owner===1)
+  const town=own.find(e=>e.type==='town')
+  const soldiers=own.filter(e=>e.type==='soldier')
+  for(const [i,soldier] of soldiers.entries())
+    Object.assign(soldier,{x:-town.x+i,z:-town.z})
+  const [lead]=soldiers
+  const defender=(id,dx,hp)=>({...lead,owner:0,id,x:lead.x+dx,hp,maxHp:100})
+  const near=defender(801,-1,100),weak=defender(802,3,20)
+  view.entities.push(near,weak)
+  const target=()=>botCommands(view,1).find(o=>o.type==='attack'&&o.ids.includes(lead.id))?.target
+  view.tick=2990
+  assert.equal(target(),near.id)
+  view.tick=3000
+  assert.equal(target(),weak.id)
+  view.entities.reverse()
+  assert.equal(target(),weak.id)
+  weak.remembered=true
+  assert.equal(target(),near.id)
+  weak.remembered=false
+  weak.x=lead.x+9
+  assert.equal(target(),near.id)
+})

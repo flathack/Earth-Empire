@@ -133,6 +133,17 @@ function stranded(result,view,ships,army,visible,focus,scout){
   }
 }
 
+function landingTarget(group,foes){
+  let best=Infinity,target
+  for(const enemy of foes){
+    const mean=group.reduce((sum,e)=>sum+distance(e,enemy),0)/group.length
+    const engaged=group.some(e=>e.order?.type==='attack'&&e.order.target===enemy.id)
+    const score=kernel.expedition_target(mean,enemy.hp,enemy.maxHp,engaged)
+    if(score<best||score===best&&enemy.id<target.id){best=score;target=enemy}
+  }
+  return target
+}
+
 export function islandOrders(result,view,plan,troops,visible,launch,focus,scout){
   const {ships,port,rally,sea,beach,origin:town}=plan
   if(!town)return stranded(result,view,ships,troops,visible,focus,scout)
@@ -150,8 +161,12 @@ export function islandOrders(result,view,plan,troops,visible,launch,focus,scout)
     const retreat=away.filter(e=>kernel.expedition_withdraw(e.hp,e.maxHp,away.length,foes.length))
     move(retreat.filter(e=>distance(e,beach)>2),beach)
     const group=away.filter(e=>!retreat.includes(e))
-    if(field.length&&group.length)focus(result,group,field)
-    else {
+    if(field.length&&group.length){
+      const threats=field.filter(e=>e.type==='soldier'||e.type==='priest'||e.type==='prophet')
+      const target=kernel.expedition_coordinate(view.settings.terrainKind===5,view.tick,threats.length)?
+        landingTarget(group,threats):null
+      focus(result,group,target?[target]:field)
+    }else {
       const free=shoreFire(result,view,group,boats)
       move(free.filter(e=>!e.order||boats.some(b=>b.id===e.order.target)),{x:-town.x,z:-town.z},true)
     }

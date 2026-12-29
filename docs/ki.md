@@ -217,3 +217,39 @@ for seed in 42 73 137; do
   cmp "build/island-economy-$seed.jsonl" "docs/bench/island-economy-$seed.jsonl"
 done
 ```
+
+## Landungen und Verstärkung
+
+In den 13 bisherigen Duellen über 30 Spielminuten starben 3.014 von 4.089 gelandeten Soldaten innerhalb von 20 Sekunden. Bei 1.049 von 1.307 Entladungen standen auf der gegnerischen Kartenhälfte mindestens so viele Verteidiger wie Passagiere der jeweiligen Fähre. Eine gemeinsame Abfahrt allein ließ in einem Versuch eine Partie selbst nach einer Stunde offen.
+
+Der Rust-Kern erlaubt nun ab Tick 3.000 auch in der Bronzezeit die niedrigere Mannschaftsschwelle für die zweite Fähre. Die KI muss nach dem Kauf weiterhin Hafen und beide Boote ersetzen können. Das erste Boot kann im Hafen auf Verstärkung warten, spätestens zur nächsten halben Spielminute darf es auslaufen. Ein laufender Angriff hebt die Wartepflicht auf.
+
+Auf großen Inseln bewertet die angelandete Gruppe nach fünf Spielminuten mehrere sichtbare Kämpfer gemeinsam. Für jedes Ziel zählt die mittlere Entfernung aller angreifenden Einheiten zuzüglich bis zu vier Metern entsprechend dem Anteil verbleibender Trefferpunkte. Ein bereits angegriffenes Ziel erhält einen Meter Abzug. Der kleinste Wert gewinnt, bei Gleichstand die kleinere ID. Verwundete auf dem Rückzug bleiben aus der Gruppe. Die Werte sind eine KI-Entscheidung des Projekts. Schaden, Nachschub und Sichtregeln bleiben unverändert.
+
+### Messung über 72 Kartenkonfigurationen
+
+[Vergleichsdaten je Partie](bench/island-waves.jsonl) mit dem Ausgangsstand 81b0800. Die ersten drei Startwerte dienten der Entwicklung, drei weitere der unabhängigen Kontrolle. Je Startwert liefen zwei Kartentypen, zwei Profile und drei Schwierigkeiten bei 10 Hz. Alle 144 Läufe hatten übereinstimmende Replay-Prüfsummen und keine abgewiesenen Befehle. Die 36 kleinen Inselpartien blieben jeweils identisch.
+
+| Messwert für große Inseln mit 42, 73 und 137 | Vorher | Jetzt |
+| --- | ---: | ---: |
+| Siege von Platz 0 / Platz 1 | 8 / 10 | 9 / 9 |
+| Spieldauer im Median, Ticks | 20.622 | 13.008,5 |
+| Längste Partie, Ticks | 30.444 | 35.843 |
+| Gelandete Soldaten | 4.333 | 3.391 |
+| Davon innerhalb von 200 Ticks gefallen | 3.189 | 2.413 |
+| Entladungen mit mindestens gleich vielen Verteidigern | 1.096 / 1.380 | 894 / 1.168 |
+| Längste Pause zwischen Landungen im Median, Sekunden | 85,5 | 85 |
+| Längste Pause zwischen strategischen Befehlen im Median, Sekunden | 72,35 | 43,85 |
+| Fracht je Minute für Nahrung / Holz / Eisen / Gold | 358,3 / 144,9 / 269,2 / 35,1 | 373,7 / 167,6 / 279,0 / 31,6 |
+
+Die Pausen und Frachtraten sind Mediane über Spielerplätze. Das Messwerkzeug zählt jede Fähre getrennt und prüft Todesfälle nur bis zum Ende der Partie. Die Verteidigerzahl umfasst die ganze gegnerische Kartenhälfte ohne Passagiere. Nur das Messwerkzeug kennt diesen Wert.
+
+Auf beiden Kartengrößen zusammen endeten mit 42, 73 und 137 nun 33 statt 23 von 36 Spielen innerhalb von 30 Minuten. Mit 17, 89 und 211 waren es 27 statt 15. Dort blieben nach einer Stunde noch sieben statt zehn Spiele offen. Sechs davon betreffen kleine Inseln (#210). Das siebte, EE schwer auf der großen Insel mit 89, endete bei verlängerter Messung erst nach 64.702 Ticks. Auch AoC schwer mit 137 dauerte länger als zuvor (#211).
+
+```sh
+npm run build:kernel
+mkdir -p build
+for seed in 42 73 137 17 89 211; do
+  ISLAND_TICKS=36000 ISLAND_SEED=$seed node tools/island-duels.mjs > "build/waves-$seed.jsonl"
+done
+```
