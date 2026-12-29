@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,command,step} from '../src/sim.js'
-import {crossingPoint} from '../src/bridge.js'
+import {assignLane,crossingPoint} from '../src/bridge.js'
 
 function crossing(version) {
   const game=createGame(2)
@@ -46,7 +46,7 @@ test('version 2 preserves the original ten-wide lane encoding',()=>{
 
 test('one-way traffic uses both sides, a simultaneous return order splits the lanes',()=>{
   const {game,groups,send}=crossing()
-  assert.equal(game.movement,5)
+  assert.equal(game.movement,6)
   assert.ok(groups[0].some(e=>e.order.wideLane>0))
   assert.ok(groups[0].some(e=>e.order.wideLane<0))
   send(1)
@@ -102,5 +102,43 @@ test('late traffic merges outbound after the midpoint only in version 4',()=>{
       const nearby={...unit,order:{...unit.order,z:-8}}
       assert.equal(crossingPoint({...nearby,z:-1}).z,-8)
     }else assert.ok(!game.entities.some(e=>e.order.extendedExit))
+  }
+})
+
+test('only dense one-way columns stagger the exit, preserving it on reload',()=>{
+  for(const [version,count,expected] of [[5,200,[-7]],[6,169,[-7]],[6,200,[-8,-7,-6]]]){
+    const orders=Array.from({length:count},(_,i)=>{
+      const order={x:29,z:-26}
+      assignLane(order,i,version,count)
+      return order
+    })
+    const restored=JSON.parse(JSON.stringify(orders))
+    const exits=restored.map(order=>crossingPoint({x:0,z:0,order}).z)
+    assert.deepEqual([...new Set(exits)],expected)
+  }
+})
+
+test('200 mixed units retain all bridge destinations after saving on entry',()=>{
+  const game=createGame(1)
+  game.entities=Array.from({length:200},(_,i)=>({
+    id:game.nextId++,type:i%2?'soldier':'villager',owner:0,hp:65,maxHp:65,
+    x:-29+1.25*(i%15-(i<195?7:2)),z:26+1.25*(Math.floor(i/15)-6.5),order:null,cooldown:0
+  }))
+  const ids=game.entities.map(e=>e.id)
+  assert.equal(command(game,0,{type:'move',ids,x:29,z:-26}),null)
+  const goals=game.entities.map(e=>[e.order.x,e.order.z])
+  let copy
+  for(let i=0;i<280;i++){
+    step(game)
+    if(copy)step(copy)
+    else if(game.entities.some(e=>Math.abs(e.z)<4)){
+      assert.ok(game.entities.some(e=>e.order?.laneExit))
+      copy=JSON.parse(JSON.stringify(game))
+    }
+  }
+  assert.deepEqual(copy,game)
+  for(const [i,e] of game.entities.entries()){
+    assert.equal(e.order,null)
+    assert.ok(Math.hypot(e.x-goals[i][0],e.z-goals[i][1])<.011)
   }
 })

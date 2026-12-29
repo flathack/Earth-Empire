@@ -23,6 +23,9 @@ for(const [profile,mapType,expected] of starts){
         assert.equal(harvest,1)
         assert.equal(hunting,1)
         assert.equal(fishing,1)
+        // a41feea selected movement 5. Preserve its field order and checksum.
+        assert.equal(initial.movement,6)
+        initial.movement=5
         assert.deepEqual(initial.entities.filter(e=>e.type==='fish').map(e=>[e.x,e.z,e.hp]),
           mapType==='river'?[-18,18,-35,35].map(x=>[x,0,450]):[])
         const deer=initial.entities.filter(e=>e.type==='deer')

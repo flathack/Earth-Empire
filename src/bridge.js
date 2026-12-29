@@ -1,14 +1,13 @@
+import {kernel} from '../web/kernel.js'
+
 // The ford spans -5 < x < 5. The signed lane is the mover's fallback
 // when both banks send traffic. A second coordinate can use the whole width.
 export function assignLane(order,index,version,count) {
-  order.lane=Math.sign(order.z)*(.6+.96*(index%5))
-  if(version===2)order.wideLane=.96*(index%10-4.5)
-  if(version>=3){
-    // Retain formation columns instead of sending every fifth unit across
-    // its neighbours. The half-unit margins keep centres away from the edge.
-    const columns=Math.ceil(Math.sqrt(count))
-    const gap=Math.min(1.25,9/(columns-1))
-    order.wideLane=gap*(index%columns-(columns-1)/2)
+  order.lane=kernel.bridge_lane(index,order.z)
+  if(version>=2){
+    order.wideLane=kernel.bridge_wide_lane(index,count,version)
+    const exit=kernel.bridge_exit(version,count,order.wideLane,order.x,order.z)
+    if(exit!==7)order.laneExit=exit
   }
 }
 
@@ -28,7 +27,10 @@ export function shareBridge(entities,version) {
       for(const unit of entities){
         const a=unit.order
         if(crowded&&a?.lane)a.extendedExit=true
-        if(a?.lane&&Math.sign(a.lane)*unit.z< -4.65)delete a.wideLane
+        if(a?.lane&&Math.sign(a.lane)*unit.z< -4.65){
+          delete a.wideLane
+          delete a.laneExit
+        }
       }
       break
     }
@@ -39,7 +41,7 @@ export function shareBridge(entities,version) {
 export function crossingPoint(unit) {
   const {x,z,order}=unit
   const side=Math.sign(order.lane)
-  const exit=order.extendedExit?Math.min(12,Math.abs(order.z)):7
+  const exit=order.extendedExit?Math.min(12,Math.abs(order.z)):order.laneExit??7
   if(z*side>=exit-.15)return null
   // Keep the entry line to the midpoint, then merge onto the outbound
   // half. Reservations still enforce clearance at every step.

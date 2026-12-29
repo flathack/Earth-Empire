@@ -54,7 +54,8 @@ function proximity(units) {
 
 function run(count,route,mode,startTick=null) {
   const delayed=route==='delayed', counter=route==='counter'||delayed, game=createGame(counter?2:1)
-  if (mode==='v3') game.movement=3
+  if (mode==='v5') game.movement=5
+  else if (mode==='v3') game.movement=3
   else if (mode==='v1') game.movement=1
   else if (mode==='old') delete game.movement
   const groups=counter?[formation(game,count/2,0),formation(game,count/2,1)]:[formation(game,count,0)]
@@ -140,13 +141,13 @@ console.log(process.version,cpus()[0].model,'10 Hz, ticks, total unit count, con
 const results=[],traces=[]
 for(const route of ['bank','bridge','counter','delayed'])for(const count of ['counter','delayed'].includes(route)?[20,200]:[1,20,200]){
   let baseline
-  for(const mode of ['old','v1','v3','new']){
+  for(const mode of ['old','v1','v3','v5','new']){
     run(count,route,mode)
     const runs=Array.from({length:5},()=>run(count,route,mode))
     const {stats,failures,ticks,pair,missing,digest}=runs[0]
-    if(mode==='v3')baseline=stats.last
-    if(mode==='new'&&route==='bridge'&&count===200&&stats.last>baseline)
-      failures.push('last arrival regressed from v3: '+baseline)
+    if(mode==='v5')baseline=stats.last
+    if(mode==='new'&&route==='bridge'&&count===200&&stats.last>=baseline)
+      failures.push('last arrival did not improve on v5: '+baseline)
     const stable=runs.every(r=>r.digest===digest&&JSON.stringify(r.stats)===JSON.stringify(stats))
     const row={...stats,stable,cpuMs:median(runs.map(r=>r.cpuMs)).toFixed(2),
       peakMs:median(runs.map(r=>r.peakMs)).toFixed(2)}
