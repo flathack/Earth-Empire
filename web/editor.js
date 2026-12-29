@@ -1,5 +1,8 @@
+import {language,say} from './locale.js'
+import {ui,translated,setupPage} from './story-ui.js'
+import {chapterText} from './story-text.js'
 import {checkCampaign,example,rule,template} from './scenarios.js'
-import {campaign,launch,saveCampaign} from './campaign.js'
+import {campaign,launch,saveCampaign,resume} from './campaign.js'
 import {landscapes,mapSizes} from './map-labels.js'
 import {epochs} from './epochs.js'
 import {mapView} from './scenario-map.js'
@@ -12,9 +15,20 @@ const conditions={time:'Zeit erreicht',enter:'Eigene Einheiten im Gebiet',clear:
 const effects={message:'Nachricht',camera:'Kamerafahrt',reinforce:'Verstärkung',raid:'Gegnerischer Soldat',
   wood:'Holz gutschreiben',food:'Nahrung gutschreiben',victory:'Sieg',defeat:'Niederlage'}
 const indexed=labels=>Object.fromEntries(labels.map((label,i)=>[i,label]))
-let pack,index=0,tab=0,open=1,dirty=false
+let pack,index=0,tab=0,open=1,dirty=false,samples=[]
+const shown=i=>chapterText({pack,samples},i)
+let presentation
+function shownValue(record,key){
+  const scene=pack.chapters[index]
+  if(record===scene)return presentation[key]
+  for(const field of ['players','areas','rules']){
+    const i=scene[field].indexOf(record)
+    if(i!==-1)return presentation[field][i][key]
+  }
+  return record[key]
+}
 function note(text,bad=false){
-  $('status').textContent=text
+  $('status').textContent=ui(text)
   $('status').classList.toggle('bad',bad)
 }
 function guard(fn){
@@ -25,7 +39,7 @@ function edit(){
   open=1
   $('resume').hidden=true
   note('Ungespeichert · Geänderte Kampagnen beginnen in Kapitel 1.')
-  guard(()=>{map.redraw(pack.chapters[index]);checkCampaign(pack)})
+  guard(()=>{map.redraw(shown(index));checkCampaign(pack)})
   navigation()
 }
 function options(select,entries,value){
@@ -35,7 +49,7 @@ function options(select,entries,value){
 }
 function node(tag,parent,text){
   const n=document.createElement(tag)
-  if(text!==undefined)n.textContent=text
+  if(text!==undefined)n.textContent=ui(text)
   parent.append(n)
   return n
 }
@@ -53,10 +67,13 @@ function field(parent,title,record,key,choices,after){
   const label=node('label',parent,title),n=node(choices?'select':'input',label)
   n.name=key
   const numeric=typeof record[key]==='number'
-  if(choices)options(n,choices,record[key])
+  if(choices){
+    const raw=['side','area','target','size','age'].includes(key)
+    options(n,raw?choices:translated(choices),record[key])
+  }
   else{
     if(numeric){n.type='number';n.step='any'}
-    n.value=record[key]
+    n.value=shownValue(record,key)
   }
   n.onchange=()=>{
     const old=record[key]
@@ -70,21 +87,27 @@ function field(parent,title,record,key,choices,after){
 }
 function navigation(){
   const s=pack.chapters[index]
-  options($('chapter'),indexed(pack.chapters.map((c,i)=>(i+1)+' · '+c.title+(i>=open?' · gesperrt':''))),index)
+  presentation=shown(index)
+  options($('chapter'),indexed(pack.chapters.map((c,i)=>(i+1)+' · '+shown(i).title+(i>=open?say(' · gesperrt',' · locked'):''))),index)
   $('play').disabled=index>=open
   $('remove').disabled=pack.chapters.length<2
   $('new').disabled=pack.chapters.length>=12
-  options($('side'),indexed(s.players.map(p=>p.name)),$('side').value||0)
+  options($('side'),indexed(presentation.players.map(p=>p.name)),$('side').value||0)
   $('side-label').hidden=!['soldier','villager'].includes($('tool').value)
 }
 function load(state){
   pack=state.pack;open=state.open
+  samples=state.samples?.slice()??pack.chapters.map(()=>null)
   index=state.index??0
   tab=0
   $('resume').hidden=!state.room
-  $('resume').onclick=()=>location.assign('/?room='+encodeURIComponent(state.room)+'&solo=1&chapter='+(state.index+1))
+  $('resume').onclick=()=>resume(state)
   render()
-  note((open===1?'Kapitel 1':'Kapitel 1 bis '+open)+' spielbar · Ein Sieg öffnet das nächste Kapitel.')
+  readyNote()
+}
+function readyNote(){
+  note(say((open===1?'Kapitel 1':'Kapitel 1 bis '+open)+' spielbar · Ein Sieg öffnet das nächste Kapitel.',
+    (open===1?'Chapter 1':'Chapters 1 to '+open)+' available · Win to unlock the next chapter.'))
 }
 function render(){
   navigation()
@@ -100,13 +123,13 @@ function render(){
     field(form,'Ziel im Spiel',s,'objective')
     const age=row(form)
     field(age,'Profil',s,'profile',{EE:'EE',AoC:'AoC'},()=>{if(s.profile==='EE')s.age=Math.min(s.age,14)})
-    field(age,'Startepoche',s,'age',Object.fromEntries(epochs.flatMap((e,i)=>e&&(s.profile==='AoC'||i<=14)?[[i,i+' · '+e.de]]:[])))
+    field(age,'Startepoche',s,'age',Object.fromEntries(epochs.flatMap((e,i)=>e&&(s.profile==='AoC'||i<=14)?[[i,i+' · '+e[language]]]:[])))
     const terrain=row(form)
-    field(terrain,'Landschaft',s,'terrain',{'-1':'Flusswacht',...indexed(landscapes.de)},()=>{
+    field(terrain,'Landschaft',s,'terrain',{'-1':'Flusswacht',...indexed(landscapes[language])},()=>{
       if(s.terrain===-1)s.size=s.seed=0
     })
     if(s.terrain!==-1){
-      field(terrain,'Größe',s,'size',indexed(mapSizes.de))
+      field(terrain,'Größe',s,'size',indexed(mapSizes[language]))
       field(terrain,'Startwert',s,'seed')
     }
     node('h2',form,'Spieler und Vorräte')
@@ -121,11 +144,11 @@ function render(){
     const list=[null,s.areas,s.objects,s.rules][tab]
     if(tab===3){
       node('p',form,'10 Takte entsprechen einer Sekunde. Bedingungen gelten ab dem angegebenen Takt. Bei Wiederholung mindestens 10 Takte Abstand wählen.')
-      button(form,'+ Regel',()=>{s.rules.push(rule({then:'message',text:'Nachricht'}));edit();render();form.lastChild.scrollIntoView()})
+      button(form,'+ Regel',()=>{s.rules.push(rule({then:'message',text:ui('Nachricht')}));edit();render();form.lastChild.scrollIntoView()})
     }else node('p',form,'Zum Hinzufügen das Werkzeug über der Karte wählen und auf die gewünschte Position klicken.')
     for(const [i,item] of list.entries()){
       const card=node('article',form),line=row(card)
-      node('b',line,['','Gebiet','Objekt','Regel'][tab]+' '+(i+1))
+      node('b',line,ui(['','Gebiet','Objekt','Regel'][tab])+' '+(i+1))
       button(line,'Entfernen',()=>{list.splice(i,1);edit();render()})
       if(tab===3){ruleFields(card,s,item);continue}
       const top=row(card)
@@ -137,14 +160,14 @@ function render(){
       }else{
         const {area,...objects}=kinds
         field(top,'Typ',item,'kind',objects,()=>{item.side=['villager','soldier'].includes(item.kind)?Math.max(item.side,0):-1})
-        if(item.side!==-1)field(top,'Spieler',item,'side',indexed(s.players.map(p=>p.name)))
+        if(item.side!==-1)field(top,'Spieler',item,'side',indexed(presentation.players.map(p=>p.name)))
       }
       const coordinates=row(card)
       field(coordinates,'X',item,'x')
       field(coordinates,'Z',item,'z')
     }
   }
-  guard(()=>map.redraw(s))
+  guard(()=>map.redraw(presentation))
 }
 function ruleFields(card,s,r){
   const timing=row(card)
@@ -152,20 +175,29 @@ function ruleFields(card,s,r){
   field(timing,'Anzahl',r,'count')
   field(timing,'Abstand in Takten',r,'period')
   const condition=row(card)
-  const areas=Object.fromEntries([['','Gebiet wählen'],...s.areas.map(a=>[a.id,a.id])])
+  const areas=Object.fromEntries([['',ui('Gebiet wählen')],...s.areas.map((a,i)=>[a.id,presentation.areas[i].id])])
   const extra={goals:'Erreichte Teilziele',research:'Neue Forschungen',barracks:'Kasernen',temples:'Tempel',
     soldiers:'Soldaten',hospitals:'Hospitäler',granaries:'Kornspeicher',defeated:'Ausgeschaltete Gegner aus der Startliste'}
   field(condition,'Bedingung',r,'when',s.version===2?{...conditions,...extra}:conditions,()=>{r.area='';r.need=1})
   if(['enter','clear'].includes(r.when))field(condition,'Gebiet',r,'area',areas)
   if(!['time','clear'].includes(r.when))field(condition,'Mindestens',r,'need')
   const action=row(card)
-  field(action,'Effekt',r,'then',s.version===2?{...effects,goal:'Teilziel'}:effects,()=>{r.target='';r.text=r.then==='goal'?'Teilziel':r.then==='message'?'Nachricht':''})
+  field(action,'Effekt',r,'then',s.version===2?{...effects,goal:'Teilziel'}:effects,()=>{r.target='';r.text=r.then==='goal'?ui('Teilziel'):r.then==='message'?ui('Nachricht'):''})
   if(r.then==='message'||r.then==='goal')field(card,'Text',r,'text')
   if(['camera','reinforce','raid'].includes(r.then))field(action,'Ziel',r,'target',areas)
   if(['wood','food'].includes(r.then))field(action,'Menge',r,'value')
 }
 
-options($('tool'),kinds)
+function tools(){
+  options($('tool'),translated(kinds),$('tool').value||'area')
+}
+setupPage(()=>{
+  tools()
+  render()
+  if(dirty)edit()
+  else readyNote()
+})
+tools()
 $('tool').onchange=navigation
 $('terrain').onpointermove=e=>{
   const {x,z}=map.point(e)
@@ -175,8 +207,8 @@ $('terrain').onclick=e=>{
   const s=pack.chapters[index],kind=$('tool').value,p=map.point(e)
   if(kind==='area'){
     let n=1
-    while(s.areas.some(a=>a.id==='Ort '+n))n++
-    s.areas.push({...p,id:'Ort '+n,r:3})
+    while(s.areas.some(a=>a.id===say('Ort ','Site ')+n))n++
+    s.areas.push({...p,id:say('Ort ','Site ')+n,r:3})
     tab=1
   }else{
     s.objects.push({...p,kind,side:['villager','soldier'].includes(kind)?Number($('side').value):-1})
@@ -186,21 +218,24 @@ $('terrain').onclick=e=>{
 }
 $('chapter').onchange=()=>{index=Number($('chapter').value);tab=0;render()}
 $('new').onclick=()=>{
-  pack.chapters.push({...template(),title:'Kapitel '+(pack.chapters.length+1)})
+  const fresh=template()
+  pack.chapters.push({...chapterText({pack:{chapters:[fresh]},samples:[0]},0),title:say('Kapitel ','Chapter ')+(pack.chapters.length+1)})
+  samples.push(null)
   index=pack.chapters.length-1;tab=0;edit();render()
 }
 $('remove').onclick=()=>{
-  if(!confirm('Kapitel aus diesem Entwurf entfernen?'))return
+  if(!confirm(ui('Kapitel aus diesem Entwurf entfernen?')))return
+  samples.splice(index,1)
   pack.chapters.splice(index,1);index=Math.max(0,index-1);tab=0;edit();render()
 }
 $('save').onclick=()=>guard(()=>{
-  const saved=saveCampaign(pack)
+  const saved=saveCampaign(pack,samples)
   dirty=false
   open=saved.open
   navigation()
   note('Im Browser gespeichert.')
 })
-$('play').onclick=()=>guard(()=>{checkCampaign(pack);launch(pack,index);dirty=false})
+$('play').onclick=()=>guard(()=>{checkCampaign(pack);launch(pack,index,null,samples);dirty=false})
 $('export').onclick=()=>guard(()=>{
   checkCampaign(pack)
   const a=document.createElement('a')
@@ -216,13 +251,13 @@ $('file').onchange=async()=>{
   try{
     if(file.size>300000)throw Error('Datei zu groß')
     const data=checkCampaign(JSON.parse(await file.text()))
-    if(dirty&&!confirm('Ungespeicherte Änderungen ersetzen?'))return
+    if(dirty&&!confirm(ui('Ungespeicherte Änderungen ersetzen?')))return
     load({pack:data,open:1})
     edit()
     note('Import geprüft · Zum Übernehmen speichern.')
-  }catch(error){note(error.message,true)}
+  }catch(error){note(error instanceof SyntaxError?say('Ungültige JSON-Datei','Invalid JSON file'):error.message,true)}
 }
 window.addEventListener('beforeunload',event=>{
   if(dirty){event.preventDefault();event.returnValue=true}
 })
-try{load(campaign())}catch{load({pack:example(),open:1});note('Lokaler Entwurf ungültig. Beispiel geöffnet.',true)}
+try{load(campaign())}catch{load({pack:example(),open:1,samples:[0,1]});note('Lokaler Entwurf ungültig. Beispiel geöffnet.',true)}

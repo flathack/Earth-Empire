@@ -1,3 +1,4 @@
+import {language,toggleLanguage,localized} from './locale.js'
 const english={
   'Keine lokale Stimme verfügbar.':'No local voice available.',
   'Ton und Untertitel':'Sound and captions','Stummschalten':'Mute','Untertitel':'Captions',
@@ -124,8 +125,7 @@ const english={
   'Bevölkerungsgrenze erreicht':'Population limit reached','Warteschlange voll':'Queue full',
   '3D-Ansicht konnte nicht starten. WebGL 2 prüfen.':'Could not start 3D view. Check WebGL 2.',
 }
-const chosenLanguage=new URLSearchParams(location.search).get('lang')
-const en=['en','de'].includes(chosenLanguage)?chosenLanguage==='en':localStorage.getItem('language')==='en'
+const en=language==='en'
 export const t=text=>en?english[text]??text:text
 export function difficultyLabel(settings){
   const level=settings.difficulty==='hard'?'Schwer':settings.difficulty==='easy'?'Leicht':'Mittel'
@@ -134,11 +134,10 @@ export function difficultyLabel(settings){
 document.documentElement.lang=en?'en':'de'
 document.getElementById('language').textContent=en?'DE':'EN'
 document.getElementById('language').onclick=()=>{
-  localStorage.setItem('language',en?'de':'en')
-  const url=new URL(location.href)
-  url.searchParams.delete('lang')
-  location.replace(url)
+  toggleLanguage()
+  location.reload()
 }
+for(const a of document.querySelectorAll('#stories a'))a.href=localized(a.href)
 if(en){
   document.title='Earth Empire · River Watch'
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)

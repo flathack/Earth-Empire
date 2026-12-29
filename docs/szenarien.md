@@ -18,7 +18,7 @@ Der [Rust-Kern](../crates/earth-sim/src/scenario.rs) prüft dieselbe Kapitelstru
 
 Zehn Takte entsprechen einer Spielsekunde. Alle Bedingungen eines Takts sehen denselben Zustand nach Bewegung und Produktion. Sie prüfen Uhrzeit, Eintritt eigener Einheiten, Abwesenheit gegnerischer Einheiten, Holz, Nahrung, Bürger oder fertige Wohnhäuser. Verstärkungen, Angriffe durch neue gegnerische Soldaten, Vorräte, Nachrichten, Kamerafahrten, Sieg und Niederlage werden der Reihe nach ausgelöst. Eine gesperrte Position oder fehlende Bevölkerung verzögert das Erscheinen von Soldaten. Die Regel zählt erst bei Erfolg. Wiederholungen warten mindestens zehn Takte seit der letzten erfolgreichen Auslösung. Der erste abschließende Effekt beendet die Partie. Ansonsten bleibt der normale Eroberungssieg möglich.
 
-Die Kapitel sind eigene Entwürfe. Der Editor arbeitet mit den Landschaftsgeneratoren, ohne freie Höhenmalerei oder Import historischer Szenariodateien. Er bietet zwei feste Seiten, lineare Übergänge und lokale Freischaltungen. Das Bearbeitungsfenster ist deutsch. Die Prüfung erkennt fehlerhafte Verweise und ungültige Startpositionen. Ob eine Mission lösbar ist, muss der Autor im Spiel prüfen.
+Die Kapitel sind eigene Entwürfe. Der Editor arbeitet mit den Landschaftsgeneratoren, ohne freie Höhenmalerei oder Import historischer Szenariodateien. Er bietet zwei feste Seiten, lineare Übergänge und lokale Freischaltungen. Das Bearbeitungsfenster unterstützt Deutsch und Englisch. Die Prüfung erkennt fehlerhafte Verweise und ungültige Startpositionen. Ob eine Mission lösbar ist, muss der Autor im Spiel prüfen.
 
 ## Nachstellen
 
@@ -37,3 +37,24 @@ Der Simulationstest erzeugt alle 42 Varianten. In EE und AoC spielt er beide Kap
 Unter Linux auf Ryzen 9 9900X3D und GeForce RTX 4090 mit Chromium 161.0.8219.4 und Vulkan bei 1280 × 800 liefen Import, Ablehnung eines fehlenden Gebiets und der vollständige Wechsel zur zweiten Mission über Docker. Der Test markierte den Soldaten per Maus und schickte ihn an die Furt. Nach Neustart und Neuladen des zweiten Kapitels maß er während der Bürgerausbildung 60,0 Bilder/s über 60 Bildintervalle. Die Freischaltung blieb nach dem Sieg im Editor erhalten. Bei 390 × 844 passte das Startformular in die Breite.
 
 ![Kamerafahrt und Zielring an der Furt](bilder/furt.jpg)
+
+## Sprache beim Spielen und Bearbeiten
+
+Im Raumdialog, Editor und Kampagnenmenü wechselt „EN“ bzw. „DE“ die Sprache. Während einer Mission öffnet der Raumname die Sprachwahl. Die Partie verbindet sich danach erneut mit demselben Platz. Im Editor bleibt auch ein noch ungespeicherter Entwurf geöffnet. Eine URL mit `?lang=en` oder `?lang=de` gilt vor der gespeicherten Wahl. Links und Kapitelwechsel übernehmen die aktuelle Sprache.
+
+Der Editor speichert die Herkunft der beiden mitgelieferten Beispiele getrennt vom Kapitel. Die Anzeige übersetzt Titel, Ziele, Gebietsnamen und Meldungen. In der JSON-Datei und im Replay bleiben die ursprünglichen Bezeichnungen und Verweise erhalten. Importierte Texte werden selbst dann wörtlich angezeigt, wenn sie den Beispielen entsprechen. Vor dieser Änderung gespeicherte Entwürfe ohne Herkunftsangabe behandelt der Editor ebenfalls als eigene Texte.
+
+```sh
+node --test tests/scenario-language.test.js
+GPU=1 node tests/scenario-language.mjs
+```
+
+Der erste Test prüft die beiden Beispiele und alle 37 Kapitel aus der Kampagnenauswahl. Der zweite verwendet den laufenden Docker-Server. Er wechselt in der laufenden Mission zweimal die Sprache, bewegt den Soldaten zur Furt, setzt das zweite Kapitel fort und bildet den fünften Bürger aus. Er prüft zusätzlich einen ungültigen Gebietsverweis, die Rückfrage beim Entfernen sowie den unveränderten Import und Export eines eigenen Entwurfs. Die Bilder liegen in `build/translation/`.
+
+![Englische Fehlermeldung zu einer fehlenden Gebietsreferenz](bilder/scenario-editor-en.jpg)
+
+Der erste Vergleich bei 390 × 844 zeigte eine Überlagerung von „Wiederholung ansehen“ und „Zum Editor“. Die Missionskarte steht auf schmalen Bildschirmen beim Spielende unter der Wiedergabeschaltfläche. Beide Kapitelenden werden auf getrennte Klickflächen geprüft. Das Auswahlfeld in der unteren Spielleiste bricht bei 390 Pixeln weiterhin lange Wörter wie „Stadtzentrum“ um.
+
+![Getrennte Klickflächen nach dem zweiten Sieg](bilder/szenario-abschluss.jpg)
+
+Messung auf dem Stand der neuen Bedienleiste von 7e6f28f unter Linux mit Chromium 161.0.8219.4, Vulkan, RTX 4090 und Ryzen 9 9900X3D. Deutsch und Englisch liefen in getrennten Browserkontexten. Bei jeweils 1280 × 800 und 390 × 844 ergaben die 60 Bildintervalle während der Ausbildung in Kapitel 2 jeweils 60,0 Bilder/s. Die Eingabe erfolgte per Maus auch beim schmalen Fenster.

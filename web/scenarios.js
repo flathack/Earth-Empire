@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {kernel} from './kernel.js'
 import {settingsFor} from './epochs.js'
 
@@ -30,7 +31,7 @@ export function scenarioSettings(s){
 function input(data,max=524288){
   const bytes=encoder.encode(JSON.stringify(data))
   const ptr=bytes.length<=max&&kernel.scenario_input(bytes.length)
-  if(!ptr)throw new RangeError('Szenario zu groß')
+  if(!ptr)throw new RangeError(say('Szenario zu groß','Scenario too large'))
   new Uint8Array(kernel.memory.buffer,ptr,bytes.length).set(bytes)
 }
 export function checkScenario(s){
@@ -38,16 +39,21 @@ export function checkScenario(s){
   const code=kernel.scenario_check()
   if(!code)return
   const n=1+code%100
-  throw new RangeError(code>=300?'Regel '+n+' · Bedingung, Effekt oder Gebietsverweis ungültig':
-    code>=200?'Objekt '+n+' · Typ, Spieler oder Position ungültig oder belegt':
-    code>=100?'Gebiet '+n+' · Kennung, Mittelpunkt oder Radius ungültig':
-    code===3?'Eine Siegbedingung fehlt':code===2?'Gelände ungültig':'Szenarioformat, Spieler oder Epoche ungültig')
+  throw new RangeError(code>=300?say('Regel '+n+' · Bedingung, Effekt oder Gebietsverweis ungültig',
+      'Rule '+n+' · Invalid condition, effect or area reference'):
+    code>=200?say('Objekt '+n+' · Typ, Spieler oder Position ungültig oder belegt',
+      'Object '+n+' · Invalid type, player or position, or position occupied'):
+    code>=100?say('Gebiet '+n+' · Kennung, Mittelpunkt oder Radius ungültig',
+      'Area '+n+' · Invalid identifier, centre or radius'):
+    code===3?say('Eine Siegbedingung fehlt','A victory condition is required'):
+    code===2?say('Gelände ungültig','Invalid terrain'):
+    say('Szenarioformat, Spieler oder Epoche ungültig','Invalid scenario format, player or epoch'))
 }
 export function checkCampaign(pack){
   if(pack?.version!==1||!Array.isArray(pack.chapters)||!pack.chapters.length||pack.chapters.length>12||
-     Object.keys(pack).length!==2)throw new RangeError('Kampagne mit 1 bis 12 Kapiteln erwartet')
+     Object.keys(pack).length!==2)throw new RangeError(say('Kampagne mit 1 bis 12 Kapiteln erwartet','Expected a campaign with 1 to 12 chapters'))
   for(const [i,s] of pack.chapters.entries()){
-    try{checkScenario(s)}catch(e){throw new RangeError('Kapitel '+(i+1)+' · '+e.message)}
+    try{checkScenario(s)}catch(e){throw new RangeError(say('Kapitel ','Chapter ')+(i+1)+' · '+e.message)}
   }
   return pack
 }

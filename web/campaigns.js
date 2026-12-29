@@ -1,3 +1,6 @@
+import {language,localized} from './locale.js'
+import {setupPage,ui} from './story-ui.js'
+import {bookText,chapterText} from './story-text.js'
 import {stories} from './stories.js'
 import {campaign,launch,resume} from './campaign.js'
 import {mapView} from './scenario-map.js'
@@ -17,20 +20,24 @@ function button(container,title,note,select){
 function active(container,n){
   Array.from($(container).children,(b,i)=>b.setAttribute('aria-pressed',String(i===n)))
 }
-function bookAt(n){
+let activeBook,activeChapter
+function bookAt(n,selected){
+  activeBook=n
   const {book,state}=rows[n],id=book.id
-  history.replaceState(null,'','?story='+id)
+  history.replaceState(null,'',localized('?story='+id))
+  const info=bookText(book)
   active('books',n)
-  $('story').textContent=book.title
-  $('era').textContent=book.era
-  $('prologue').textContent=book.summary
+  $('story').textContent=info.title
+  $('era').textContent=info.era
+  $('prologue').textContent=info.summary
   $('chapters').replaceChildren()
   function show(i){
-    const s=state.pack.chapters[i]
+    activeChapter=i
+    const s=chapterText(state,i,id)
     active('chapters',i)
     map.redraw(s)
     const seconds=s.rules.at(-1).at/10
-    $('detail').textContent=landscapes.de[s.terrain]+' · '+Math.floor(seconds/60)+'∶'+String(seconds%60).padStart(2,'0')+' min'
+    $('detail').textContent=landscapes[language][s.terrain]+' · '+Math.floor(seconds/60)+'∶'+String(seconds%60).padStart(2,'0')+' min'
     $('title').textContent=s.title
     $('intro').textContent=s.objective
     $('tasks').replaceChildren()
@@ -46,12 +53,18 @@ function bookAt(n){
   }
   for(const [i,s] of state.pack.chapters.entries()){
     const mark=i>=state.open?'Gesperrt':i<state.completed?'Erledigt':'Offen'
-    button('chapters',(i+1)+' · '+s.title,mark,()=>show(i)).disabled=i>=state.open
+    button('chapters',(i+1)+' · '+chapterText(state,i,id).title,ui(mark),()=>show(i)).disabled=i>=state.open
   }
-  show(state.open-1)
+  show(selected??state.open-1)
 }
-for(const [i,{book,state}] of rows.entries()){
-  button('books',book.title,(state.completed??0)+' / '+book.rows.length,()=>bookAt(i))
+function render(){
+  $('books').replaceChildren()
+  for(const [i,{book,state}] of rows.entries()){
+    button('books',bookText(book).title,(state.completed??0)+' / '+book.rows.length,()=>bookAt(i))
+  }
+  bookAt(activeBook,activeChapter)
 }
 const id=new URLSearchParams(location.search).get('story')
-bookAt(Math.max(0,stories.findIndex(s=>s.id===id)))
+activeBook=Math.max(0,stories.findIndex(s=>s.id===id))
+setupPage(render)
+render()

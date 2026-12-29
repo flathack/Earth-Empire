@@ -97,7 +97,7 @@ Ein Schiffer sucht im Winter nach einem offenen Hafen. Sein Salz soll die Vorrä
 
 Die [Bestandszählung](recherche/spielumfang.md) liefert die Kapitelzahlen 8, 8, 8, 7 und 6. [#82](https://github.com/flathack/Earth-Empire/issues/82) verlangt vier historische Kampagnen. Die letzte Gruppe spielt daher in den Anden. Alle [deutschen Texte, Namen, Ziele, Zeitgrenzen und Kamerafahrten](../web/stories.js) sind für dieses Projekt verfasst. Die Schauplätze sind historische Fiktion. Die Karten verwenden eigene Startwerte des Rust-Generators. Gebäude, Truppen und Epochen folgen dem vorhandenen Spielangebot und bilden keine historischen Orte oder Ereignisse maßstabgetreu ab. Es gibt keine nachgestellten Originalmissionen, importierten Karten, Szenen oder Sprecheraufnahmen. Die Hinweise erscheinen als Text.
 
-[Szenarioformat](szenarien.md) 2 ergänzt Zielzähler, Militär, Gebäude, Forschung und den Verlust vorab gesetzter Gegner. Alte Kapitel bleiben auf Version 1. Diese kurzen Missionen verwenden Einzelaufträge und Kombinationen. Längere Erzählsequenzen, gesprochene Dialoge und eine englische Fassung fehlen.
+[Szenarioformat](szenarien.md) 2 ergänzt Zielzähler, Militär, Gebäude, Forschung und den Verlust vorab gesetzter Gegner. Alte Kapitel bleiben auf Version 1. Diese kurzen Missionen verwenden Einzelaufträge und Kombinationen. Die [englische Fassung](../web/story-text.js) umfasst alle fünf Reihen, Kapitel und Teilziele. Längere Erzählsequenzen und gesprochene Dialoge fehlen.
 
 ## Nachstellen
 

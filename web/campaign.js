@@ -1,3 +1,5 @@
+import {chapterText} from './story-text.js'
+import {localized,say} from './locale.js'
 import {storyPack} from './stories.js'
 import {checkCampaign,example} from './scenarios.js'
 
@@ -12,27 +14,28 @@ export function campaign(id){
     const state=JSON.parse(raw)
     if(id)state.pack=storyPack(id)
     checkCampaign(state.pack)
-    if(!Number.isInteger(state.open)||state.open<1||state.open>state.pack.chapters.length)throw Error('Stand ungültig')
+    if(!Number.isInteger(state.open)||state.open<1||state.open>state.pack.chapters.length)throw Error(say('Stand ungültig','Invalid progress'))
     return state
   }
-  return {pack:id?storyPack(id):example(),open:1}
+  return id?{pack:storyPack(id),open:1}:{pack:example(),samples:[0,1],open:1}
 }
-export function saveCampaign(pack){
+export function saveCampaign(pack,samples){
   checkCampaign(pack)
   let state
   try{state=campaign()}catch{}
   if(!state||JSON.stringify(pack)!==JSON.stringify(state.pack))state={pack,open:1}
+  if(samples)state.samples=samples
   store(state)
   return state
 }
 export function resume(state,id){
   const query=new URLSearchParams({room:state.room,solo:1,chapter:state.index+1})
   if(id)query.set('story',id)
-  location.assign('/?'+query)
+  location.assign(localized('/?'+query))
 }
-export function launch(pack,index,id){
-  const state=id?campaign(id):saveCampaign(pack)
-  if(index<0||index>=state.open)throw Error('Kapitel gesperrt')
+export function launch(pack,index,id,samples){
+  const state=id?campaign(id):saveCampaign(pack,samples)
+  if(index<0||index>=state.open)throw Error(say('Kapitel gesperrt','Chapter locked'))
   state.index=index
   state.room='Story-'+Array.from(crypto.getRandomValues(new Uint32Array(3)),n=>n.toString(36)).join('-')
   store(state,id)
@@ -44,21 +47,22 @@ export function playMission(params,room,scene){
   const id=params.get('story'),index=Number(params.get('chapter'))-1
   const back=id?'/campaigns.html':'/editor.html'
   let state
-  try{state=campaign(id)}catch{location.replace(back);return {}}
+  try{state=campaign(id)}catch{location.replace(localized(back));return {}}
   if(state.room!==room||index!==state.index||index>=state.open){
-    location.replace(back)
+    location.replace(localized(back))
     return {}
   }
   const $=id=>document.getElementById(id)
   const scenario=state.pack.chapters[index]
-  const english=document.documentElement.lang==='en'
-  const label=(a,b)=>english?b:a
+  const display=chapterText(state,index,id)
+  const tasks=display.rules.filter(r=>r.then==='goal')
+  const label=say
   const panel=document.createElement('aside')
   panel.id='mission'
   panel.hidden=true
   panel.innerHTML='<b id="mission-title"></b><div id="objective"></div><ul id="goals" hidden></ul><time id="clock"></time><div role="status" id="dispatch"></div><a id="return-editor" href="/editor.html"></a><button id="restart"></button><button id="next-chapter" hidden></button>'
   document.body.append(panel)
-  $('return-editor').href=id?back+'?story='+encodeURIComponent(id):back
+  $('return-editor').href=localized(id?back+'?story='+encodeURIComponent(id):back)
   $('return-editor').textContent=id?label('Kampagnen','Campaigns'):label('Zum Editor','Editor')
   $('restart').textContent=label('Neustart','Restart')
   $('next-chapter').textContent=label('Weiter','Next')
@@ -85,15 +89,15 @@ export function playMission(params,room,scene){
     if(!mission||finished)return
     if(panel.hidden){
       panel.hidden=false
-      $('mission-title').textContent=(index+1)+' · '+mission.title
-      $('objective').textContent=mission.objective
-      panel.title=mission.players.join(' · ')
+      $('mission-title').textContent=(index+1)+' · '+display.title
+      $('objective').textContent=display.objective
+      panel.title=display.players.map(p=>p.name).join(' · ')
     }
     if(mission.goals){
       const goals=$('goals')
       if(goals.hidden){
         goals.hidden=false
-        for(const goal of mission.goals){
+        for(const goal of tasks){
           const item=document.createElement('li')
           item.textContent=goal.text
           goals.append(item)
@@ -107,7 +111,8 @@ export function playMission(params,room,scene){
     }
     if(mission.message&&message!==mission.message.tick){
       message=mission.message.tick
-      $('dispatch').textContent=mission.message.text
+      const i=scenario.rules.findIndex(r=>r.then==='message'&&r.text===mission.message.text)
+      $('dispatch').textContent=display.rules[i]?.text??mission.message.text
       $('dispatch').dataset.tick=message
     }
     if(mission.camera&&camera!==mission.camera.tick){
