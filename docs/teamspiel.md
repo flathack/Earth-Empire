@@ -74,3 +74,28 @@ Der [Browsertest](../tests/slot-browser.mjs) läuft zweimal mit getrennten Chrom
 Vor der Erweiterung der KI um neue Siedlungen simulierte der [Eroberungstest](../tests/slot-duel.test.js) auf der Flusskarte zwei Computer mit zwei Zuschauern und einem geschlossenen Platz. Beide Computer erreichten in beiden Profilen die Bronzezeit. Platz 2 gewann jeweils bei Schritt 1.863 mit 106 protokollierten Befehlen insgesamt. Der Test prüft den Endzustand nach dem erneuten Abspielen. Die aktuellen Vergleichsläufe stehen im [KI-Bericht](ki.md). Er läuft ohne Browser und erlaubt keine Aussage zur Grafikleistung.
 
 Die [WebSocket-Tests](../tests/slots.test.js) prüfen zusätzlich die Rechte bei unterbrochener Gastgeberverbindung, ungültige Schlüssel, Serverneustart, Rollenverteilung und den Schutz privater Produktionsdaten in beiden Profilen.
+
+## Sichtfeld im Rust-Kern
+
+Für Fluss und Ebene berechnet [earth-sim](../crates/earth-sim/src/vision.rs) die Kreisflächen und Zielgrenzen in demselben 100 × 100 m großen Sichtfeld. Eine Zelle entspricht einem Meter. Das gilt nur für die Sicht. Gebäude behalten die angeklickten Weltkoordinaten. [earth-protocol](../crates/earth-protocol/src/vision.rs) entscheidet für jede Position zwischen verborgenem Kontakt, eigenen Daten, öffentlichem Kontakt und Erinnerung. Der Server ruft beide Module über WASM auf. Die Zuordnung lebender Sichtquellen zu Teams, die Feldliste der öffentlichen Kontakte und der WebSocket-Versand bleiben im Node-Host.
+
+Das bisherige JSON-Format mit 10.000 ASCII-Ziffern bleibt erhalten. `0` steht für unbekanntes Gelände, `1` für erkundetes Gelände und `2` für aktuelle Sicht. Nur auf erkundetem Gelände darf ein früher beobachtetes stationäres Objekt als Erinnerung erscheinen. Sein Zustand stammt aus der letzten Sichtung. Aufgedecktes Gelände erweitert die Sicht auf Gegner nicht. Vor der Berechnung für den nächsten Platz wird der gesamte Arbeitsbereich aus dessen eigenem Spielstand befüllt oder neu initialisiert. Unvollständige Masken werden abgewiesen.
+
+### Messung gegen eb91d4a
+
+In EE und AoC deckt ein Bürger abseits des Kartenrands 441 Zellen auf. Am Übergang und über den Fluss hinweg liegt ein Gegner bei zwölf Zellen Abstand noch im Sichtfeld, bei 13 außerhalb. Mit dem Tod des letzten verbündeten Spähers verschwinden Verfolgungsziel und aktueller Schuss im selben Schritt. Der Wechsel eines Verbündeten gibt nur die aktuell sichtbaren Kontakte frei. Nach Auflösung des Bündnisses bleibt der letzte beobachtete Gebäudestand erhalten. Ein Höhen- oder Deckungsabzug ist in diesen Szenarien nicht vorgesehen. Vergleichsmessungen im Originalspiel und die Anbindung der neuen Landschaften aus #132 stehen aus.
+
+Der Vergleich umfasst zwei Profile, zwei Karten und je drei Plätze bei Schritt 0 bis 400. Ein Bürger zieht zur Flussmitte und wieder zurück. Das Bündnis wechselt bei Schritt 100 und 300. Die Sicht wird bei 250 über JSON neu geladen. Die vier Prüfsummen über alle 4812 Sichtstände und Spieleransichten stimmen mit dem bisherigen Filter überein. Zur Wiederholung mit dem aktuellen Spielkern nur die Sichtimplementierung wechseln.
+
+```sh
+npm run build:kernel
+mkdir -p build
+git show eb91d4a:src/visibility.js > build/previous72.js
+sed 's|../src/visibility.js|./previous72.js|' tools/check-vision.mjs > build/compare72.mjs
+node build/compare72.mjs > build/old72.txt
+node tools/check-vision.mjs > build/new72.txt
+diff -u build/old72.txt build/new72.txt
+node --test tests/visibility.test.js tests/team-rules.test.js tests/slot-rules.test.js
+```
+
+Mit laufendem Docker-Container prüft `node tests/contact.mjs` einen ausgewählten gegnerischen Bürger in zwei Chromium-Profilen. Nach dem Rückzug verschwindet er aus der Nachricht, der Auswahl und der Minikarte und bleibt nach dem Wiedereinstieg verborgen. `GPU=1 node tests/reveal.mjs` prüft zusätzlich die Geländeaufdeckung. Beide Läufe bestanden bei 1280 × 800 auf der RTX 4090.

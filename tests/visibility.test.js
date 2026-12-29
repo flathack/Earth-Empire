@@ -233,3 +233,25 @@ for(const settings of [{},{mapType:'plains',seed:42}]){
     assert.equal(at(fog[0].vision,enemy.x,enemy.z),'1')
   })
 }
+
+test('WASM scratch space cannot pass exploration between seats or rooms',()=>{
+  const game=scenario(entity(1,'town',0,0))
+  const previous=updateVision(game)
+  assert.ok(previous[0].vision.includes('2'))
+  assert.equal(previous[1].vision,'0'.repeat(10000))
+  for(const vision of ['2'.repeat(99),'2'.repeat(9999)+'x','2'.repeat(10001)]){
+    assert.throws(()=>updateVision(game,[{vision,known:[]}]),/Invalid exploration/)
+  }
+  assert.equal(updateVision(scenario())[0].vision,'0'.repeat(10000))
+  assert.equal(updateVision(scenario(),previous)[0].vision,previous[0].vision.replaceAll('2','1'))
+})
+
+test('old contact records cannot restore hidden units or private building fields',()=>{
+  const game=scenario(entity(1,'villager',0,-32))
+  const site={...entity(2,'town',1,32),queue:[{kind:'soldier'}],rally:{type:'move',x:2,z:5}}
+  const known=[site,entity(3,'soldier',1,32),{...site,id:4,planned:true}]
+  assert.deepEqual(playerView(game,0,{known,vision:'0'.repeat(10000)},true).entities,game.entities)
+  const memory=playerView(game,0,{known,vision:'1'.repeat(10000)}).entities
+  assert.deepEqual(memory,[game.entities[0],{...entity(2,'town',1,32),remembered:true}])
+  assert.deepEqual(playerView(game,0,{known,vision:'2'.repeat(10000)}).entities,game.entities)
+})
