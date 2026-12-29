@@ -1,0 +1,14 @@
+services:
+  earth:
+    build: .
+    ports:
+      - "127.0.0.1:${EARTH_PORT:-8080}:8080"
+    volumes:
+      - matches:/data
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  matches:

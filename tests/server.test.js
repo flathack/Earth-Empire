@@ -1,0 +1,142 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, writeFile, rm, symlink, readFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { WebSocket } from 'ws'
+import { createMatchServer } from '../src/server.js'
+
+// Exercise networking and persistence independently of balance changes.
+const simulation = {
+  createGame: count => ({ tick: 0, players: Array(count).fill(0) }),
+  step: game => game.tick++,
+  command(game, player, cmd) {
+    if (cmd.type !== 'score') return 'invalid'
+    game.players[player]++
+    return null
+  },
+}
+
+async function setup(t, engine = simulation) {
+  const dir = await mkdtemp(join(tmpdir(), 'earth-server-'))
+  const saveDir = join(dir, 'saves'), webRoot = join(dir, 'web')
+  await mkdir(webRoot)
+  const servers = new Set()
+  t.after(async () => {
+    for (const server of servers) await server.shutdown()
+    await rm(dir, { recursive: true, force: true })
+  })
+  async function start() {
+    const server = await createMatchServer({ saveDir, webRoot, simulation: engine })
+    servers.add(server)
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const host = '127.0.0.1:' + server.address().port
+    async function connect() {
+      const ws = new WebSocket('ws://' + host + '/ws')
+      await once(ws, 'open')
+      return {
+        send: obj => ws.send(JSON.stringify(obj)),
+        receive: (type, check = () => true) => new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error('Timed out waiting for ' + type)), 2500)
+          function handle(raw) {
+            const msg = JSON.parse(raw)
+            if (msg.type !== type || !check(msg)) return
+            clearTimeout(timer)
+            ws.off('message', handle)
+            resolve(msg)
+          }
+          ws.on('message', handle)
+        }),
+      }
+    }
+    return { connect, url: 'http://' + host, stop: async () => {
+      await server.shutdown()
+      servers.delete(server)
+    } }
+  }
+  return { start, dir, saveDir, webRoot }
+}
+
+test('two clients share authoritative ticks, reject duplicate commands and restore after restart', async t => {
+  const { start, saveDir } = await setup(t)
+  const first = await start()
+  const a = await first.connect(), b = await first.connect(), c = await first.connect()
+  const joinRoom = { type:'join', room:'river' }
+  a.send(joinRoom)
+  const welcome = await a.receive('welcome')
+  assert.equal(welcome.player, 0)
+  b.send(joinRoom)
+  assert.equal((await b.receive('welcome')).player, 1)
+  c.send(joinRoom)
+  assert.match((await c.receive('error')).message, /voll/)
+  c.send({ ...joinRoom, token:'wrong' })
+  await c.receive('error')
+  const cmd = { type:'command', seq:1, player:1, cmd:{ type:'score' } }
+  a.send(cmd)
+  a.send(cmd)
+  await a.receive('error')
+  const state = await b.receive('state', s => s.game.players[0] && s.game.tick > 0)
+  assert.deepEqual(state.online, [0,1])
+  assert.deepEqual(state.game.players, [1,0])
+  await first.stop()
+  const snapshot = await readFile(join(saveDir, 'river.json'), 'utf8')
+  assert.ok(!snapshot.includes(welcome.token))
+  const second = await start()
+  const d = await second.connect()
+  d.send({ ...joinRoom, token:welcome.token })
+  assert.equal((await d.receive('welcome')).player, 0)
+  const restored = await d.receive('state')
+  assert.deepEqual(restored.game.players, [1,0])
+  assert.ok(restored.game.tick >= state.game.tick)
+})
+
+test('static assets, health and private files stay separated', async t => {
+  const { start, dir, webRoot } = await setup(t)
+  await writeFile(join(webRoot, 'index.html'), 'ready')
+  await writeFile(join(dir, 'private.json'), '{}')
+  await symlink(join(dir, 'private.json'), join(webRoot, 'leak.json'))
+  const { url, connect } = await start()
+  assert.equal(await (await fetch(url)).text(), 'ready')
+  assert.ok((await (await fetch(url + '/health')).json()).ok)
+  for (const path of ['/leak.json','/..%2fprivate.json','/src/server.js','/%ZZ']) {
+    assert.equal((await fetch(url + path)).status, 404)
+  }
+  const client = await connect()
+  for (const args of [{ room:'../x' },{ room:'river',count:9 }]) {
+    client.send({type:'join',...args})
+    await client.receive('error')
+  }
+})
+
+test('rooms isolate state and support eight seats', async t => {
+  const { start } = await setup(t)
+  const { connect } = await start()
+  for (let i=0; i<8; i++) {
+    const c = await connect()
+    c.send({ type:'join', room:'eight', count:8 })
+    assert.equal((await c.receive('welcome')).player, i)
+  }
+  const other = await connect()
+  other.send({ type:'join', room:'other' })
+  assert.equal((await other.receive('welcome')).player, 0)
+  assert.deepEqual((await other.receive('state')).online, [0])
+})
+
+test('river match rejects enemy orders and replicates a real training queue', async t => {
+  const { start } = await setup(t, await import('../src/sim.js'))
+  const { connect } = await start()
+  const a = await connect(), b = await connect()
+  a.send({ type:'join', room:'settlement' })
+  const { game } = await a.receive('state')
+  b.send({ type:'join', room:'settlement' })
+  await b.receive('welcome')
+  const town = game.entities.find(e => e.owner === 0 && e.type === 'town')
+  const order = { type:'command', seq:1, cmd:{ type:'train', ids:[town.id], kind:'villager' } }
+  b.send(order)
+  assert.equal((await b.receive('error')).message, 'ownership')
+  a.send(order)
+  const updated = await b.receive('state', s => s.game.players[0].food < game.players[0].food)
+  assert.equal(updated.game.entities.find(e => e.id === town.id).queue[0].kind, 'villager')
+})

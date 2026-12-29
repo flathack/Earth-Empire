@@ -1,0 +1,132 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { command, createGame, step } from '../src/sim.js'
+
+const find = (g, type, owner=0) => g.entities.find(e=>e.type===type && e.owner===owner)
+const run = (g,n) => { for(let i=0;i<n;i++) step(g) }
+const send = (g,e,type,args={}) => command(g,e.owner,{ids:[e.id],type,...args})
+
+test('authority and payment validation are atomic',()=>{
+  const g=createGame(), worker=find(g,'villager'), town=find(g,'town')
+  const before=structuredClone(g)
+  for(const cmd of [
+    {type:'move', ids:[worker.id,find(g,'villager',1).id],x:4,z:6},
+    {type:'move', ids:[worker.id],x:Infinity,z:6},
+    {type:'build',ids:[worker.id],x:0,z:0},
+    {type:'train',ids:[town.id],kind:'__proto__'},
+    {type:'attack',ids:[worker.id],target:town.id},
+    {type:'advance',ids:[town.id]},
+  ]) assert.ok(command(g,0,cmd))
+  assert.deepEqual(g,before)
+  g.players[0].food=49
+  assert.equal(send(g,town,'train',{kind:'villager'}),'resources')
+  assert.equal(g.players[0].food,49)
+})
+
+test('production, research, construction and age change are reproducible after restore',()=>{
+  const g=createGame(), town=find(g,'town'), p=g.players[0]
+  assert.equal(send(g,find(g,'villager'),'build',{x:-10,z:9}),null)
+  assert.equal(send(g,town,'research'),null)
+  assert.equal(send(g,town,'research'),'queued')
+  assert.equal(send(g,town,'train',{kind:'villager'}),null)
+  assert.equal(send(g,find(g,'barracks'),'train',{kind:'soldier'}),null)
+  run(g,150)
+  assert.equal(p.researched,true)
+  assert.equal(g.entities.filter(e=>e.type==='villager').length,9)
+  assert.equal(g.entities.filter(e=>e.type==='soldier').length,5)
+  assert.equal(g.entities.find(e=>e.type==='barracks' && e.buildTotal).hp,1500)
+  assert.equal(send(g,town,'advance'),null)
+  assert.equal(p.food,20)
+  assert.equal(p.wood,225)
+  assert.equal(p.gold,0)
+  assert.equal(p.iron,120)
+  const copy=JSON.parse(JSON.stringify(g))
+  run(g,270);run(copy,270)
+  assert.equal(p.epoch,4)
+  assert.deepEqual(copy,g)
+})
+
+test('resource harvesting conserves stock including final partial delivery',()=>{
+  for(const [type,key] of Object.entries({tree:'wood',berries:'food',gold:'gold',stone:'stone',iron:'iron'})){
+    const g=createGame(), worker=find(g,'villager'), source=find(g,type,-1)
+    source.hp=14
+    const initial=g.players[0][key]
+    assert.equal(send(g,worker,'gather',{target:source.id}),null)
+    run(g,400)
+    assert.equal(g.players[0][key],initial+14)
+    assert.equal(worker.order,null)
+  }
+})
+
+test('all crossings remain on land or inside ford',()=>{
+  const g=createGame(), soldier=find(g,'soldier')
+  for(const [x,z] of [[45,-40],[-50,50],[-20,-4],[4.9,0],[20,5],[-20,-5],[0,4],[-44,40]]){
+    assert.equal(send(g,soldier,'move',{x,z}),null)
+    for(let i=0;i<500 && soldier.order;i++){
+      step(g)
+      assert.ok(Math.abs(soldier.z)>=4 || Math.abs(soldier.x)<5)
+    }
+    assert.ok(Math.hypot(soldier.x-x,soldier.z-z)<0.02)
+  }
+})
+
+test('eliminating final opponent ends game and freezes simulation',()=>{
+  const g=createGame(), soldier=find(g,'soldier'), target=find(g,'villager',1)
+  g.entities=g.entities.filter(e=>e.owner!==1 || e===target)
+  assert.equal(send(g,soldier,'attack',{target:target.id}),null)
+  run(g,400)
+  assert.equal(g.winner,0)
+  const tick=g.tick
+  step(g)
+  assert.equal(g.tick,tick)
+  assert.equal(send(g,soldier,'move',{x:0,z:0}),'finished')
+})
+
+test('group move has deterministic slots and never crosses the river outside the ford',()=>{
+  const g=createGame(), copy=structuredClone(g)
+  const ids=g.entities.filter(e=>e.owner===0 && e.type==='villager').map(e=>e.id)
+  const move={type:'move',ids,x:20,z:-20}
+  assert.equal(command(g,0,move),null)
+  assert.equal(command(copy,0,{...move,ids:ids.toReversed()}),null)
+  for(let i=0;i<240;i++){
+    step(g)
+    for(const e of g.entities) assert.ok(Math.abs(e.x)<5 || Math.abs(e.z)>=4)
+  }
+  run(copy,240)
+  assert.deepEqual(copy,g)
+  const units=g.entities.filter(e=>ids.includes(e.id))
+  assert.ok(units.every(e=>!e.order))
+  assert.equal(new Set(units.map(e=>[e.x,e.z].join(','))).size,ids.length)
+})
+
+test('construction can resume with additional workers and does not charge twice',()=>{
+  const g=createGame(), workers=g.entities.filter(e=>e.owner===0 && e.type==='villager')
+  const ids=workers.map(e=>e.id)
+  send(g,workers[0],'build',{x:-10,z:9})
+  const site=g.entities.at(-1), wood=g.players[0].wood
+  run(g,20)
+  assert.equal(command(g,0,{ids,type:'move',x:0,z:0}),null)
+  const remaining=site.buildLeft
+  run(g,5)
+  assert.equal(site.buildLeft,remaining)
+  assert.equal(command(g,0,{ids,type:'build',target:site.id}),null)
+  run(g,50)
+  assert.equal(site.buildLeft,0)
+  assert.equal(site.hp,site.maxHp)
+  assert.equal(g.players[0].wood,wood)
+})
+
+test('eight starting economies remain deterministic and located on the map',()=>{
+  const g=createGame(8)
+  for(const e of g.entities) assert.ok(Math.abs(e.x)<=50 && Math.abs(e.z)<=50 && Math.abs(e.z)>=4)
+  const runs=Array.from({length:3},()=>{
+    const match=createGame(8)
+    for(let i=0;i<8;i++){
+      const worker=find(match,'villager',i)
+      send(match,worker,'gather',{target:find(match,'tree',-1).id})
+    }
+    run(match,500)
+    return JSON.stringify(match)
+  })
+  assert.equal(new Set(runs).size,1)
+})

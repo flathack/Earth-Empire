@@ -1,0 +1,196 @@
+import { createServer } from 'node:http'
+import { createHash, randomBytes } from 'node:crypto'
+import { createReadStream, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { realpath, stat } from 'node:fs/promises'
+import { extname, join, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { WebSocket, WebSocketServer } from 'ws'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const formats = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.ktx2': 'image/ktx2',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg',
+}
+const digest = value => createHash('sha256').update(value).digest('hex')
+
+async function serve(req, res, webRoot) {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Cache-Control', 'no-cache')
+  if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
+  try {
+    let path = decodeURIComponent(req.url.split('?')[0])
+    if (path === '/health') return res.writeHead(200, {'Content-Type':'application/json'}).end('{"ok":true}')
+    if (path === '/') path = '/index.html'
+    const vendor = path.startsWith('/vendor/three/')
+    const base = await realpath(vendor ? join(root, 'node_modules/three') : webRoot)
+    const name = vendor ? path.slice('/vendor/three/'.length) : path.slice(1)
+    if (!path.startsWith('/') || name.split('/').some(part => part.startsWith('.'))) throw Error()
+    const file = await realpath(join(base, name))
+    const mime = formats[extname(file)]
+    if (!mime || !file.startsWith(base + sep)) throw Error()
+    const info = await stat(file)
+    if (!info.isFile()) throw Error()
+    res.writeHead(200, { 'Content-Type': mime, 'Content-Length': info.size })
+    if (req.method === 'HEAD') return res.end()
+    createReadStream(file).on('error', () => res.destroy()).pipe(res)
+  } catch {
+    res.writeHead(404).end()
+  }
+}
+
+export async function createMatchServer({
+  saveDir = process.env.SAVE_DIR || join(root, 'local/saves'),
+  webRoot = join(root, 'web'), simulation,
+} = {}) {
+  const { createGame, step, command } = simulation ?? await import('./sim.js')
+  mkdirSync(saveDir, { recursive: true, mode: 0o700 })
+  const server = createServer((req, res) => serve(req, res, webRoot))
+  const rooms = new Map()
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 })
+
+  function load(name, count) {
+    if (rooms.has(name)) return rooms.get(name)
+    if (rooms.size >= 32) throw Error()
+    const file = join(saveDir, name + '.json')
+    let data
+    try {
+      data = JSON.parse(readFileSync(file, 'utf8'))
+      if (data.version !== 1 || !Array.isArray(data.seats) ||
+          data.seats.length !== data.game.players.length) throw Error()
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      data = { version: 1, seats: Array(count).fill(null), game: createGame(count) }
+    }
+    const room = { name, file, data, clients: new Map() }
+    rooms.set(name, room)
+    return room
+  }
+
+  function save(room) {
+    try {
+      writeFileSync(room.file + '.tmp', JSON.stringify(room.data), { mode: 0o600 })
+      renameSync(room.file + '.tmp', room.file)
+      return true
+    } catch (error) {
+      console.error('Save failed', room.name, error.code)
+      return false
+    }
+  }
+
+  function broadcast(room) {
+    const frame = JSON.stringify({ type: 'state', game: room.data.game, online: [...room.clients.keys()] })
+    for (const socket of room.clients.values()) {
+      if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < 512 * 1024) socket.send(frame)
+    }
+  }
+
+  server.on('upgrade', (req, socket, head) => {
+    try {
+      if (req.url !== '/ws' || (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host))
+        return socket.destroy()
+      wss.handleUpgrade(req, socket, head, client => wss.emit('connection', client))
+    } catch {
+      socket.destroy()
+    }
+  })
+
+  wss.on('connection', socket => {
+    let room, player, lastSeq = -1, budget = 60
+    const timeout = setTimeout(() => socket.terminate(), 15000)
+    const reject = message => socket.send(JSON.stringify({ type: 'error', message }))
+    socket.on('error', () => socket.terminate())
+    socket.on('pong', () => { socket.alive = true })
+    socket.alive = true
+    socket.refill = () => { budget = Math.min(60, budget + 3) }
+    socket.on('message', (raw, binary) => {
+      if (--budget < 0) return socket.close(1008, 'Rate limit')
+      let msg
+      try { msg = JSON.parse(raw.toString()) } catch { return reject('Ungültiges JSON') }
+      if (binary || !msg || typeof msg !== 'object') return reject('Ungültige Nachricht')
+      if (!room) {
+        const { room: name, token, count = 2 } = msg
+        if (msg.type !== 'join' || typeof name !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(name) ||
+            !Number.isInteger(count) || count < 2 || count > 8 || (token != null && typeof token !== 'string'))
+          return reject('Ungültige Raumdaten')
+        let match
+        try { match = load(name, count) } catch { return reject('Raum nicht verfügbar') }
+        const { seats } = match.data
+        player = seats.indexOf(token ? digest(token) : null)
+        if (player === -1) {
+          if (!match.clients.size) rooms.delete(name)
+          return reject(token ? 'Ungültiger Zugang' : 'Raum voll')
+        }
+        const key = token || randomBytes(32).toString('hex')
+        if (!token) {
+          seats[player] = digest(key)
+          if (!save(match)) {
+            seats[player] = null
+            return reject('Speichern fehlgeschlagen')
+          }
+        }
+        clearTimeout(timeout)
+        room = match
+        const previous = room.clients.get(player)
+        room.clients.set(player, socket)
+        previous?.close(4001, 'Reconnected')
+        socket.send(JSON.stringify({ type: 'welcome', player, token: key }))
+        return broadcast(room)
+      }
+      if (room.clients.get(player) !== socket) return
+      if (msg.type !== 'command' || !Number.isSafeInteger(msg.seq) || msg.seq <= lastSeq ||
+          !msg.cmd || typeof msg.cmd.type !== 'string') return reject('Ungültiger Befehl oder Sequenz')
+      lastSeq = msg.seq
+      try {
+        const error = command(room.data.game, player, msg.cmd)
+        if (error) reject(error)
+      } catch {
+        reject('Ungültiger Befehl')
+      }
+    })
+    socket.on('close', () => {
+      clearTimeout(timeout)
+      if (!room || room.clients.get(player) !== socket) return
+      room.clients.delete(player)
+      if (!room.clients.size && save(room)) rooms.delete(room.name)
+    })
+  })
+
+  let ticks = 0
+  const loop = setInterval(() => {
+    ticks++
+    for (const socket of wss.clients) {
+      socket.refill()
+      if (ticks % 150 === 0) {
+        if (!socket.alive) socket.terminate()
+        else { socket.alive = false; socket.ping() }
+      }
+    }
+    for (const room of rooms.values()) {
+      if (room.clients.size) {
+        if (room.data.game.winner == null) step(room.data.game)
+        broadcast(room)
+      }
+      if (ticks % 100 === 0 && save(room) && !room.clients.size) rooms.delete(room.name)
+    }
+  }, 100)
+  server.shutdown = () => {
+    clearInterval(loop)
+    for (const room of rooms.values()) save(room)
+    for (const socket of wss.clients) socket.terminate()
+    wss.close()
+    return new Promise(resolve => server.close(resolve))
+  }
+  return server
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const server = await createMatchServer()
+  server.listen(Number(process.env.PORT ?? 8080), '0.0.0.0', () => {
+    console.log('Earth Empire listening on', server.address().port)
+  })
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.shutdown())
+}
