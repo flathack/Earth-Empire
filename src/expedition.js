@@ -111,7 +111,41 @@ function tryLanding(result,landing,ship,point){
   return true
 }
 
+// Boarding preserves a passenger's previous land position in saves.
+// Use that point to recover the far shore without storing an AI waypoint.
+function rescue(result,view,ships,army,visible){
+  const cargo=ships.flatMap(s=>s.passengers)
+  if(army.length+cargo.length!==1)return false
+  const unit=army[0]??cargo[0]
+  if(unit.type!=='soldier'||!ships.length)return false
+  const home=e=>kernel.expedition_home(e.x,e.z,unit.x,unit.z)
+  const ship=cargo.length?ships.find(s=>s.passengers.length):
+    ships.reduce((a,b)=>distance(a,unit)<=distance(b,unit)?a:b)
+  if(cargo.length){
+    if(ship.order||!home(ship))return false
+  }else{
+    const contact=visible.some(e=>e.type!=='boat'&&home(e))
+    if(!kernel.expedition_rescue(unit.owner,view.tick,!unit.order&&!ship.order,contact))return false
+    if(kernel.shore_transfer(ship.x,ship.z,unit.x,unit.z,false)){
+      result.push({type:'board',ids:[unit.id],target:ship.id})
+      return true
+    }
+  }
+  for(let i=0;i<8;i++){
+    const path=route(unit,view.settings,i)
+    if(!path)continue
+    if(cargo.length)result.push({type:'move',ids:[ship.id],...path.sea})
+    else {
+      result.push({type:'move',ids:[ship.id],...path.port})
+      result.push({type:'move',ids:[unit.id],...path.rally})
+    }
+    return true
+  }
+  return false
+}
+
 function stranded(result,view,ships,army,visible,focus,scout){
+  if(rescue(result,view,ships,army,visible))return
   const landing={...view,entities:view.entities.slice()}
   for(const ship of ships){
     if(ship.order||!ship.passengers.length)continue
@@ -163,7 +197,9 @@ export function islandOrders(result,view,plan,troops,visible,launch,focus,scout)
     const group=away.filter(e=>!retreat.includes(e))
     if(field.length&&group.length){
       const threats=field.filter(e=>e.type==='soldier'||e.type==='priest'||e.type==='prophet')
-      const target=kernel.expedition_coordinate(view.settings.terrainKind===5,view.tick,threats.length)?
+      const workers=kernel.expedition_raid(view.tick,group.length,threats.length)?
+        field.filter(e=>e.type==='villager'):[]
+      const target=workers.length?landingTarget(group,workers):kernel.expedition_coordinate(view.settings.terrainKind===5,view.tick,threats.length)?
         landingTarget(group,threats):null
       focus(result,group,target?[target]:field)
     }else {

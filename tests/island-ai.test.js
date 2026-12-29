@@ -336,3 +336,42 @@ test('the landing group focuses a nearby wounded defender after the opening',()=
   weak.x=lead.x+9
   assert.equal(target(),near.id)
 })
+
+test('the last two soldiers meet after their towns fall and the pickup replays',()=>{
+  const game=withRoles(createGame(2,{profile:'EE',terrainKind:4,mapType:'generated',
+    difficulty:'medium',mapSize:0,seed:17,startEpoch:3,stock:'river'}),['computer','computer'])
+  const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,2910)
+  assert.equal(game.winner,null)
+  assert.ok(!game.entities.some(e=>['town','settlement','barracks'].includes(e.type)))
+  const ships=game.entities.filter(e=>e.transport)
+  const soldiers=game.entities.filter(e=>e.type==='soldier')
+  assert.ok(ships.some(e=>e.passengers.length===1&&!e.order))
+  assert.equal(soldiers.length+ships.reduce((n,e)=>n+e.passengers.length,0),2)
+  const restored=JSON.parse(JSON.stringify(data))
+  advance(data,5000)
+  advance(restored,5000)
+  assert.notEqual(game.winner,null)
+  assert.deepEqual(restored.replay.orders,data.replay.orders)
+  assert.equal(checksum(restored.game),checksum(game))
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+})
+
+test('only visible workers draw an established landing group away from the guard',()=>{
+  const {game,fog}=match('EE',4)
+  const view=structuredClone(playerView(game,1,fog[1]))
+  const town=view.entities.find(e=>e.type==='town')
+  const soldiers=view.entities.filter(e=>e.type==='soldier')
+  const point={x:-town.x,z:-town.z}
+  for(const s of soldiers)Object.assign(s,point)
+  const guard={...soldiers[0],owner:0,id:801}
+  const worker={...guard,type:'villager',id:802}
+  view.entities.push(guard,worker)
+  const target=()=>botCommands(view,1).find(o=>o.type==='attack')?.target
+  view.tick=12000
+  assert.equal(target(),guard.id)
+  view.entities.push({...soldiers[0],id:803})
+  assert.equal(target(),worker.id)
+  worker.remembered=true
+  assert.equal(target(),guard.id)
+})

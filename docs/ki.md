@@ -253,3 +253,26 @@ for seed in 42 73 137 17 89 211; do
   ISLAND_TICKS=36000 ISLAND_SEED=$seed node tools/island-duels.mjs > "build/waves-$seed.jsonl"
 done
 ```
+
+## Letzte Überfahrt und späte Angriffe
+
+Die Bezeichnungen folgen dem [Kartenmenü](../web/map-labels.js) und dem [Rust-Generator](../crates/earth-sim/src/terrain.rs). Typ 4 bezeichnet **Große Inseln** mit kürzerer Überfahrt, Typ 5 **Kleine Inseln** mit längerer Überfahrt. Frühere Berichte ab #196 hatten die Namen vertauscht. Die Messdaten behalten ihre ursprünglichen Kennungen.
+
+Auf großen Inseln mit Startwert 17 blieb nach Verlust beider Städte je ein Soldat auf getrennten Inseln zurück. Die KI reservierte den letzten Mann als Wache, obwohl es keinen Stützpunkt mehr gab. Auf 89 blockierte dieselbe Regel die Rückkehr zur verbliebenen gegnerischen Siedlung. Die KI kann nun eine leere Fähre und einen ruhenden Soldaten zu einem gemeinsamen Ufer schicken. Sie unterbricht hierfür kein lokales Gefecht. Die Plätze wechseln sich alle zwei Spielminuten beim Beginn der Suche ab, damit beide Seiten nicht gleichzeitig die Inseln tauschen. Nach dem Einschiffen reicht der gespeicherte Landpunkt des Passagiers, um das Zielufer zu bestimmen.
+
+Auf 211 kamen durchgehend Verstärkungen an. Beide Seiten ersetzten ihre Verluste schneller, als eine Gruppe zur Stadt vordringen konnte. Auf kurzen Überfahrten koordiniert die KI deshalb nach zehn Spielminuten ebenfalls Abfahrten und Zielwahl. Nach zwanzig Minuten darf eine Gruppe mit mindestens zwei Kämpfern Überlegenheit sichtbare Arbeiter angreifen. Bei langen Überfahrten kann dann eine dritte Fähre zwölf Soldaten gemeinsam transportieren. Dafür sind mindestens 14 Soldaten und vor dem Kauf Holz für einen Hafen und vier Fähren nötig. Die KI kennt weder verborgene Ziele noch die gegnerische Produktion. Die Schwellen sind eigene Strategieentscheidungen.
+
+### Ergebnisse für #210 und #211
+
+Der [neue Vergleich](bench/island-recovery.jsonl) verwendet dieselben 72 Konfigurationen und dieselbe Grenze von 36.000 Ticks wie [#207](bench/island-waves.jsonl). Die folgenden Zeilen zeigen die sieben vorher offenen Partien und den zweiten gezielt geprüften Ausreißer auf 137.
+
+| Typ | Startwert | Profil | Stufe | Vorher | Jetzt |
+| --- | ---: | --- | --- | ---: | ---: |
+| 4 | 17 | EE und AoC | Mittel | offen | 3.091 |
+| 4 | 89 | AoC | Leicht | offen | 7.464 |
+| 4 | 211 | EE und AoC | Mittel | offen | 22.599 |
+| 4 | 211 | AoC | Leicht | offen | 22.385 |
+| 5 | 89 | EE | Schwer | offen | 18.298 |
+| 5 | 137 | AoC | Schwer | 35.843 | 14.719 |
+
+Alle 72 Partien endeten mit einem Sieger. 64 statt 60 endeten vor Ablauf von 30 Spielminuten. Der längste Lauf dauerte 22.810 Ticks, also 38 Minuten und eine Sekunde. Vier Partien dauerten länger als vorher, alle auf kleinen Inseln. Auf 137 stieg die Dauer auf Mittel in beiden Profilen um 302 Ticks und auf Leicht in AoC um 3.955 Ticks. Auf 89 stieg sie in AoC Leicht um 5.232 Ticks. Es gab keine abgelehnten Befehle. Der zweite Durchlauf erzeugte für alle sechs Startwerte bytegleiche Messdateien. Jede Partie überprüft die Endprüfsumme durch erneutes Abspielen der angenommenen Befehle.

@@ -87,14 +87,14 @@ fn reinforcement_window(epoch: u32, tick: u32) -> bool {
     epoch >= 5 || (epoch == 4 && tick >= OPENING_TICKS)
 }
 
-/// On small islands defenders can reach the beach before the first wave
-/// clears it. On large islands wait until both boats can be filled while
+/// On larger land masses defenders can reach the beach before the first wave
+/// clears it. On smaller ones wait until both boats can be filled while
 /// leaving a full detachment to defend the home shore. Smaller forces
 /// use the lower threshold during the reinforcement window if they can replace the dock
 /// and both boats even after paying for a second ferry.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn expedition_fleet(
-    small: bool,
+    short_crossing: bool,
     troops: u32,
     wood: u32,
     epoch: u32,
@@ -102,11 +102,20 @@ pub extern "C" fn expedition_fleet(
 ) -> u32 {
     let capacity = transport_capacity();
     let surplus = reinforcement_window(epoch, tick) && wood >= DOCK_WOOD + 3 * transport_wood();
-    let required = if small || surplus {
+    let required = if short_crossing || surplus {
         capacity + 2
     } else {
         3 * capacity
     };
+    // A long late crossing can consume two full waves before a single
+    // defender falls. Keep two guards and the full fleet replacement cost.
+    if !short_crossing
+        && tick >= 4 * OPENING_TICKS
+        && troops >= 3 * capacity + 2
+        && wood >= DOCK_WOOD + 4 * transport_wood()
+    {
+        return 3;
+    }
     1 + u32::from(troops >= required)
 }
 
@@ -115,6 +124,14 @@ pub extern "C" fn expedition_fleet(
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn expedition_relay(idle: bool, local: u32, aboard: u32) -> bool {
     idle && local > 0 && (local > 1 || aboard > 0)
+}
+
+/// A sole survivor cannot leave a home guard. Alternate the search
+/// window by seat so two stranded armies do not simply exchange islands.
+/// Only an idle soldier without a local contact may start a rescue.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_rescue(seat: u32, tick: u32, idle: bool, local_contact: bool) -> bool {
+    idle && !local_contact && seat == (tick / 1200) % 2
 }
 
 /// After losing the final outpost there is no longer a rendezvous point.
@@ -169,10 +186,14 @@ pub extern "C" fn expedition_score(dealt: u32, taken: u32, interval: f64, hp: u3
     f64::from(dealt) * f64::from(hp) / (interval * f64::from(taken.max(1)))
 }
 
+fn coordinate_crossing(long_crossing: bool, tick: u32) -> bool {
+    long_crossing || tick >= 2 * OPENING_TICKS
+}
+
 /// Keep the fast first-contact order during the opening rush.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn expedition_coordinate(large: bool, tick: u32, contacts: u32) -> bool {
-    large && tick >= OPENING_TICKS && contacts > 1
+pub extern "C" fn expedition_coordinate(long_crossing: bool, tick: u32, contacts: u32) -> bool {
+    coordinate_crossing(long_crossing, tick) && tick >= OPENING_TICKS && contacts > 1
 }
 
 /// Compare visible combatants on the landing shore. Prefer a target
@@ -193,17 +214,24 @@ pub extern "C" fn expedition_target(
 /// the next half-minute boundary even if the second one cannot return.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn expedition_convoy(
-    large: bool,
+    long_crossing: bool,
     epoch: u32,
     reserve: u32,
     port_distance: f64,
     tick: u32,
 ) -> bool {
-    large
+    coordinate_crossing(long_crossing, tick)
         && reinforcement_window(epoch, tick)
         && reserve > 1
         && port_distance <= 0.1
         && !tick.is_multiple_of(300)
+}
+
+/// After twenty minutes, a group that can spare two soldiers beyond
+/// the local defenders may disrupt production instead of chasing guards.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_raid(tick: u32, group: u32, defenders: u32) -> bool {
+    tick >= 4 * OPENING_TICKS && group >= defenders.saturating_add(2)
 }
 
 /// At ten ticks per second allow a partial load at twelve-second intervals.
@@ -216,6 +244,38 @@ pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lone_survivors_alternate_search_without_interrupting_a_fight() {
+        for tick in [0, 1199, 1200, 2399, 2400] {
+            let seat = (tick / 1200) % 2;
+            assert!(expedition_rescue(seat, tick, true, false));
+            assert!(!expedition_rescue(1 - seat, tick, true, false));
+            assert!(!expedition_rescue(seat, tick, true, true));
+            assert!(!expedition_rescue(seat, tick, false, false));
+        }
+    }
+
+    #[test]
+    fn short_crossing_waits_for_sustained_pressure() {
+        assert!(!expedition_coordinate(false, 5999, 2));
+        assert!(expedition_coordinate(false, 6000, 2));
+        assert!(!expedition_convoy(false, 4, 2, 0., 5990));
+        assert!(expedition_convoy(false, 4, 2, 0., 6010));
+        assert!(!expedition_raid(11999, 5, 2));
+        assert!(!expedition_raid(12000, 3, 2));
+        assert!(expedition_raid(12000, 4, 2));
+    }
+
+    #[test]
+    fn third_ferry_requires_reserves_and_a_long_crossing() {
+        let wood = DOCK_WOOD + 4 * transport_wood();
+        assert_eq!(expedition_fleet(false, 14, wood, 5, 12000), 3);
+        assert_eq!(expedition_fleet(false, 14, wood - 1, 5, 12000), 2);
+        assert_eq!(expedition_fleet(false, 13, wood, 5, 12000), 2);
+        assert_eq!(expedition_fleet(true, 14, wood, 5, 12000), 2);
+        assert_eq!(expedition_fleet(false, 14, wood, 5, 11999), 2);
+    }
+
     #[test]
     fn landing_group_finishes_nearby_targets_without_a_long_chase() {
         assert!(!expedition_coordinate(true, 2999, 2));
