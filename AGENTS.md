@@ -1,0 +1,8 @@
+# Mitarbeit an Earth Empire
+
+- Lies [README.md](README.md) und [ROADMAP.md](ROADMAP.md). Prüfe offene Issues, Zuweisungen, PRs und lokale Änderungen. Übernimm nur Aufgaben, an denen du arbeitest. Codex nutzt `flathack` mit `codex-aktiv`. Andere Zuweisungen und laufende Arbeiten respektieren.
+- Implementiere neue Spiellogik in Rust. Halte den Kern deterministisch. Versioniere Regeländerungen, Nachrichten und Speicherformate. Der Server validiert Eingaben und filtert die Sicht.
+- Nutze [Recherche](docs/recherche/README.md) und dokumentiere Quellen, Messwerte und offene Abweichungen. Eigene oder veröffentlichungsfähige Assets verwenden. Originaldateien, Rohdaten aus `local/`, Schlüssel und Zugangsdaten bleiben lokal.
+- Prüfe den Prototyp mit `npm ci` und `npm test`. Ab vorhandenem Cargo-Workspace zusätzlich `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` und `cargo test --workspace` ausführen. Für Browsercode den WASM-Build prüfen.
+- Prüfe geänderte Spielabläufe mit Docker und echten Browsern. Bei Grafikänderungen Screenshots vergleichen und Hardware, Auflösung und Bildrate angeben. Keine ungeprüften Qualitätsversprechen.
+- Dokumentation und Issues aktualisieren. Zusammengehörige Änderungen gezielt committen. Tests und offene Punkte im Issue festhalten. Erst nach geprüfter Abnahme schließen.

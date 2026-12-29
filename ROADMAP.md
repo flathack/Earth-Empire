@@ -1,0 +1,24 @@
+# Rust-Roadmap
+
+[GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56)
+
+## Zielarchitektur
+
+| Geplantes Cargo-Paket | Verantwortung |
+| --- | --- |
+| `earth-sim` | Deterministische Regeln, Karten, KI und feste Zeitschritte. Gleicher Kern für native Tests und WebAssembly, ohne Netzwerk, Systemuhr oder Grafik. |
+| `earth-protocol` | Versionierte Befehle, gefilterte Zustände, Spielstände und Replays. Stabile IDs und explizite Migrationen. |
+| `earth-server` | Nativer Rust-Prozess für Lobby, WebSockets, Befehlsprüfung, Simulation und persistente Partien. Tokio und Axum sind die Ausgangskandidaten. |
+| `earth-client` | Rust als WebAssembly für Eingabe, Oberfläche, Ton und 3D. wgpu mit WebGPU und WebGL2 gegen die bisherigen Renderer messen. |
+
+Der Server entscheidet über die Partie. Jeder Client erhält nur erlaubte Sichtdaten. Der Client braucht keine lokale Installation. JavaScript bleibt für die Browseranbindung und während der Umstellung für Vergleichsläufe verfügbar.
+
+## Reihenfolge und Abnahme
+
+1. **Vergleichsbasis sichern.** Prototyp und Testdaten versionieren. Die Ebene mit reproduzierbaren Startwerten zuerst portieren. Positionen und Ressourcen für zwei bis acht Plätze nativ und im Browser vergleichen.
+2. **Simulation und Backend umstellen.** Mit 10 Schritten pro Sekunde beginnen. Befehle, Kriegsnebel, KI, Speicherung und Replays für beide Regelprofile prüfen. Nach einem Neustart dieselben Eingaben bis zum selben Endzustand ausführen.
+3. **Flusssiedlung abnehmen.** Zwei Browser auf einem Docker-Server spielen von der Rohstoffgewinnung über Bau, Forschung und Epochenwechsel bis zum Kampf. Gelände, Wasser, PBR-Gebäude, animierte Menschen und Tiere aus drei Kamerahöhen prüfen.
+4. **Spielumfang ausbauen.** 14 Grundepochen und die 15. Epoche der Erweiterung, Zivilisationen, Wirtschaft, Diplomatie, Land-, See-, Luft- und Weltraumkampf, Zufallskarten, Editoren, eigene Kampagnen, räumlicher Ton, eigene Musik sowie Deutsch und Englisch.
+5. **Veröffentlichung prüfen.** Vollständige Partien, acht Plätze, mehrere tausend Einheiten, Ladezeiten und Speicher messen. Ziel sind 60 FPS auf Gaming- und mindestens 30 FPS auf dokumentierter Mittelklasse-Hardware. Installation aus frischem Checkout und Wiederherstellung testen.
+
+Die [bisherige Anleitung](docs/prototyp.md) dokumentiert den Ausgangsstand. Ein Modul wird erst abgelöst, wenn sein Ersatz den Vergleich besteht oder jede beabsichtigte Änderung belegt ist. Frühere Messwerte gelten nur für die jeweils geprüfte Version.
