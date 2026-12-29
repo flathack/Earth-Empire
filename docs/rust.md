@@ -40,6 +40,8 @@ Die Tests mit `EARTH_TEST_WEB` starten pro Test einen eigenen Prozess mit dynami
 - [Vergleichsdaten](../tests/map-compat.test.js) aus a41feea sichern 112 Startzustände und 4096 Ebenenlayouts. Prüfsummen nur bei beabsichtigten, versionierten Änderungen ersetzen. [Browservergleich](../tests/kernel.mjs) prüft den ersten Zustand bei Tick 0 nativ, im ausgelieferten WASM und in beiden Serverprofilen. Spätere Schritte sind noch kein nativer Rust-Lauf.
 - [Freie Platzierung](../crates/earth-sim/src/placement.rs) prüft Geländegrenzen und Überlappungen mit kontinuierlichen Koordinaten. [Der gemeinsame Loader](../web/kernel.js) lädt im Browser per HTTP und im Node-Prozess direkt aus der Datei. Sichtfilter, Besitzverhältnisse und das Ausweichen eigener Arbeiter liegen weiter im bisherigen Spielcode. `node --test tests/free-placement.test.js` prüft beide Karten mit Baufolge, Speichern und Replay. `node tests/morale.mjs` vergleicht drei echte Klickbefehle mit den gebauten Häusern vor und nach dem Neuladen.
 
+Der [Versuch zu Helden, Priestern und Propheten](faehigkeiten.md) vergleicht ein separates Gefecht auf nativem Rust und WASM.
+
 ## Regeln während der Partie
 
 | Rust-Modul | Zuständigkeit |
