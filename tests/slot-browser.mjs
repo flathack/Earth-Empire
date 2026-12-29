@@ -13,7 +13,7 @@ async function open(url){
   page.setDefaultTimeout(45000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-  await page.goto(url+(process.env.LITE?'&lite=1':''))
+  await page.goto(url+(process.env.LITE?'&lite=1&fps=0.1':''))
   await page.waitForSelector('#waiting[open]')
   return page
 }
