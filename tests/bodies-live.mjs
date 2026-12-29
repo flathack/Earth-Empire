@@ -87,6 +87,20 @@ try{
       const multiAfter={...after,players,entities:after.entities.filter(e=>e.owner!==1)}
       sync(multiBefore);sync(multiAfter);await wait()
       if(bodies().length)throw Error('body on possible foreign resignation')
+      const contact=before.entities.find(e=>e.owner===1&&e.type==='soldier')
+      for(const owner of [0,1]){
+        client.reset()
+        const worker={...contact,owner,type:'villager'}
+        const depot={id:9999,type:'settlement',owner,hp:500,maxHp:500,x:worker.x+3.6,z:worker.z,buildLeft:0}
+        const start={...before,entities:[...after.entities,worker,depot]}
+        sync(start);sync({...after,entities:[...after.entities,depot]});await wait()
+        if(bodies().length)throw Error('staffed villager fell for owner '+owner)
+      }
+      client.reset()
+      const foundation={id:9998,type:'barracks',owner:1,x:contact.x,z:contact.z,
+        hp:10,maxHp:1500,buildLeft:99,buildTotal:100}
+      sync(before);sync({...after,entities:[...after.entities,foundation]});await wait()
+      if(bodies().length)throw Error('relocated enemy fell')
       return {count:nodes.length}
     },voyage(profile))
     assert.equal(result.count,2)

@@ -23,7 +23,7 @@ import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
 import {wrecks} from './wrecks.js'
 import {bodies} from './bodies.js'
-import {isDepot} from './civic.js'
+import {civic,isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
 import {roofDetail} from './lodge.js'
@@ -382,7 +382,17 @@ export async function view(canvas,map,onRecovered,measure){
           (state.players.length===2||state.entities.some(e=>e.owner===owner&&!e.remembered&&e.hp>0))
         const boarded=state.entities.some(e=>e.type==='boat'&&e.passengers?.some(p=>p.id===id))
         const nearBoat=state.entities.some(e=>e.type==='boat'&&e.hp>0&&Math.hypot(e.x-x,e.z-z)<=6.5)
-        if(known&&!boarded&&!nearBoat&&!nearWater(state.settings,x,z)){
+        // A villager can disappear into a depot in one command, even
+        // before its staffing order reaches the next broadcast. Foreign
+        // contacts expose neither staff counts nor private orders.
+        const staffing=e=>e.owner===owner&&Object.hasOwn(civic,e.type)&&
+          Math.hypot(e.x-x,e.z-z)<=footprint(e)+.7+stride*.432
+        const staffed=type==='villager'&&(previous.entities.some(staffing)||state.entities.some(staffing))
+        // A foundation may push its owner's figures beyond our vision.
+        const displaced=owner!==viewer&&state.entities.some(e=>e.owner===owner&&
+          e.buildLeft&&!e.planned&&isBuilding(e.type)&&e.type!=='farm'&&
+          Math.hypot(e.x-x,e.z-z)<=footprint(e)+.35+stride)
+        if(known&&!staffed&&!displaced&&!boarded&&!nearBoat&&!nearWater(state.settings,x,z)){
           sightMode.remove(n)
           const mark=n.children.at(-1)
           if(mark)mark.visible=false

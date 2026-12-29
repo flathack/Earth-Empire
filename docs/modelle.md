@@ -55,6 +55,8 @@ Die Erkennung ist konservativ: Eigene Figuren und bestätigt sichtbare fremde Fi
 
 Die Studioaufnahme zeigt Stehen, 0,12 s, 0,30 s, 0,55 s und 2 s nach dem Fall bei 1400 × 620 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/bodies.test.js](../tests/bodies.test.js) prüft Fallwinkel, Haltezeit, Begrenzung, Aufräumen und die Wasserprüfung; [tests/bodies-live.mjs](../tests/bodies-live.mjs) prüft eigene und sichtbare fremde Figuren, die Nähe zu Wasser, doppeltes Tempo, Replay-Sprünge und mögliche Aufgabe über die echte Szenenschnittstelle. `node tests/bodies.mjs` erzeugt die Aufnahme unter `build/bodies/figures.jpg`. Die visuelle Abnahme in einer vollen Schlacht steht weiterhin aus.
 
+Auch nahe einer möglichen Personalaufnahme oder einer fremden Baustelle kann eine Figur ohne Tod verschwinden. Bei diesen mehrdeutigen Kontakten entfällt der Effekt, auch wenn dort tatsächlich jemand fällt.
+
 ## Reitermodelle
 
 [web/mounts.js](../web/mounts.js) ergänzt eigene Reitermodelle für Streitwagen-, berittene und Elefantenbogenschützen. Der Streitwagenbogenschütze steht auf einem hölzernen Wagen mit zwei Speichenrädern, Zugpferd, Deichsel und Teamstreifen; der berittene Bogenschütze sitzt auf einem Pferd mit Satteldecke und angespreizten Beinen; der Elefantenbogenschütze steht in einem umwehrten Howdah mit Teambehang auf einem grauen Elefanten mit Stoßzähnen und Rüssel. Pferde- und Elefantenbeine schwingen im Gang, Räder drehen sich, der Reiter bleibt in seiner Sitz- oder Standpose. `web/models.js` wählt das jeweilige Modell anhand der Einheitenkennung; `web/people.js` und `web/rig.js` reichen Pose, Detailstufe und Freigabe an den Reiter weiter. `web/view.js` nutzt einen größeren Auswahlring für Reittiere.
