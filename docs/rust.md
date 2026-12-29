@@ -57,3 +57,18 @@ Die WASM-Funktionen für Arbeit und Zahlung liefern kurzlebige Ergebnisse. Die A
 `tests/save-restart.mjs` startet unter Linux isolierte Container mit einem temporären Verzeichnis und prüft über Chromium Sitzplatz, Auftrag und Abbuchung nach Neustarts. Für einen echten Versionswechsel zusätzlich `EARTH_V1_IMAGE` auf die lokale Image-ID des vorherigen Servers setzen. Ohne diese Variable erzeugt der Test das v1-Format aus einem aktuellen Spielstand. Fehlerfälle prüfen bytegenau, dass die Datei unverändert bleibt.
 
 Bei lokalem Rootless Docker verwendet der Neustarttest die Container-ID 0, die dort dem unprivilegierten Benutzer des Daemons entspricht. Bei regulärem Docker verwendet er UID und GID des aufrufenden Prozesses. Das temporäre Verzeichnis bleibt privat.
+
+## Nativer Raumspeicher unter Linux
+
+Docker baut und aktiviert `earth-store` automatisch. Für einen lokalen Start nach der Einrichtung oben beide Pfade setzen.
+
+```sh
+cargo build --locked -p earth-server --bin earth-web
+cargo build --locked -p earth-store --features node
+cp target/debug/libearth_store.so target/debug/earth-store.node
+EARTH_STORE="$PWD/target/debug/earth-store.node" EARTH_WEB="$PWD/target/debug/earth-web" npm start
+```
+
+Nach dem Compose-Start prüft `EARTH_IMAGE=$(docker compose images -q earth) node tests/room-restart.mjs` beide Profile in getrennten temporären Verzeichnissen. Der Test belegt acht Plätze, erzwingt einen Schreibfehler und einen Prozessabbruch und prüft Wiederbeitritt, Replay und reguläres Herunterfahren.
+
+Mit `EARTH_STORE="$PWD/target/debug/earth-store.node" node tools/audit-saves.mjs VERZEICHNIS` lassen sich vorhandene Spielstände und Sicherungen prüfen. Das Werkzeug schreibt nur in ein temporäres Verzeichnis und vergleicht die v2-Dateien beider Implementierungen byteweise. Die Ausgabe enthält nur Zähler.

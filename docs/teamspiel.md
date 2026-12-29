@@ -47,6 +47,8 @@ Die AoC-Datei `readme_aoc.txt` beschreibt im Abschnitt „Difficulty Settings“
 
 ## Platzrechte im Rust-Kern
 
+In Docker ordnet [earth-store](../crates/earth-store/src/lib.rs) jedem belegten Platz höchstens eine aktive Verbindungs-ID zu. Beim Wiederbeitritt ersetzt die neue ID die alte. Eine verspätete Abmeldung der alten Verbindung kann die neue Sitzung nicht trennen. Der [Adapter](../src/room-store.js) hält die zugehörigen Streams. Rust übernimmt geänderte Teams und Zugänge erst nach erfolgreichem Ersetzen der Spielstanddatei.
+
 [earth-sim](../crates/earth-sim/src/lobby.rs) prüft den ersten offenen Platz, bestätigte Ersetzungen, Rollenwechsel, die Startfreigabe und die Trennung der Chatempfänger nach dem Start. Bis zum Start teilen alle Teilnehmer den Raumchat. Für den Start müssen alle menschlichen Teilnehmer einschließlich der Beobachter gleichzeitig online und bereit sein. Eine gültige gespeicherte Platzbelegung allein reicht dafür nicht.
 
 Der Spielprozess ruft diese Regeln über WASM auf. Er ermittelt den Absender aus der aktuellen Verbindung und verwaltet Zugangsschlüssel, Teamwahl, Nachrichtenversand und Speicherung. Die Rollen im Spielstand und das Nachrichtenformat bleiben unverändert. Im Container übernimmt [Axum](spielserver.md#verbindungen-in-docker) HTTP, WebSockets und die Prüfung der Sitzungswechsel.

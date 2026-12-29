@@ -78,6 +78,35 @@ pub extern "C" fn lobby_change(
     }
 }
 
+/// A human can change their own team. Only the host can move computers.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn lobby_team(
+    count: u32,
+    roles: u32,
+    actor: u32,
+    target: u32,
+    team: u32,
+    ready: bool,
+    locked: bool,
+) -> bool {
+    if !(2..=8).contains(&count)
+        || actor >= count
+        || target >= count
+        || team >= count
+        || ready
+        || locked
+    {
+        return false;
+    }
+    let member = Role::decode(seat(roles, actor));
+    if actor == target {
+        return member == Some(Human);
+    }
+    actor == 0
+        && member.is_some_and(Role::participant)
+        && Role::decode(seat(roles, target)) == Some(Computer)
+}
+
 /// 0 accepted, 1 incomplete roster, 2 no opposition, 3 no authority or
 /// missing live votes. Computers count as armies but never as voters.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -159,6 +188,18 @@ mod tests {
         assert!(!lobby_change(3, roles, 0, 1, 0, true, true, false));
         assert!(!lobby_change(3, roles, 1, 1, 4, false, false, true));
         assert!(lobby_change(3, roles, 1, 1, 4, false, false, false));
+    }
+    #[test]
+    fn team_changes_require_an_unlocked_unready_participant() {
+        let roles = 0x1234;
+        assert!(lobby_team(4, roles, 0, 2, 0, false, false));
+        assert!(lobby_team(4, roles, 1, 1, 3, false, false));
+        for (actor, target) in [(0, 0), (0, 1), (1, 2), (2, 2), (3, 3), (4, 1)] {
+            assert!(!lobby_team(4, roles, actor, target, 1, false, false));
+        }
+        assert!(!lobby_team(4, roles, 0, 2, 4, false, false));
+        assert!(!lobby_team(4, roles, 0, 2, 1, true, false));
+        assert!(!lobby_team(4, roles, 1, 1, 0, false, true));
     }
     #[test]
     fn start_requires_two_live_participants_and_opposing_armies() {

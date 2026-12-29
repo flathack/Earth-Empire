@@ -3,7 +3,8 @@ import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
-import {checkSave,saveMatch,version} from '../src/saves.js'
+import {openDirectory} from '../src/room-store.js'
+import {checkSave,encodeMatch,saveMatch,version} from '../src/saves.js'
 import {checksum,replay} from '../src/replay.js'
 
 const folder=process.argv[2]
@@ -15,13 +16,23 @@ const counts={total:files.length,verified:0,noReplay:0,zeroTick:0,failed:0}
 const scratch=mkdtempSync(join(tmpdir(),'earth-audit-'))
 const copy=join(scratch,'copy.json')
 try{
+  const directory=openDirectory(scratch)
   for(const entry of files){
     try{
       const data=JSON.parse(readFileSync(join(folder,entry.name),'utf8'))
       checkSave(data)
       const {format,...payload}=data
       saveMatch(copy,data)
-      const loaded=JSON.parse(readFileSync(copy,'utf8'))
+      const reference=readFileSync(copy,'utf8')
+      if(directory){
+        rmSync(copy)
+        directory.register('copy',JSON.stringify(data))
+        const next=encodeMatch(data)
+        directory.commit('copy',JSON.stringify(next.payload),JSON.stringify(next.format),false)
+        if(directory.read('copy')!==reference)throw Error('Native save mismatch')
+        if(!directory.remove('copy'))throw Error('Room still bound')
+      }
+      const loaded=JSON.parse(reference)
       checkSave(loaded)
       const {format:manifest,...restored}=loaded
       if(!manifest||!isDeepStrictEqual(restored,{...payload,version}))throw Error('Migration mismatch')

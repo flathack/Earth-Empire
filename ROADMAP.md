@@ -8,7 +8,8 @@
 | --- | --- |
 | `earth-sim` | Deterministische Regeln, Karten, KI und feste Zeitschritte. Gleicher Kern für native Tests und WebAssembly, ohne Netzwerk, Systemuhr oder Grafik. |
 | `earth-protocol` | Versionierte Befehle, gefilterte Zustände, Spielstände und Replays. Stabile IDs und explizite Migrationen. |
-| `earth-server` | Nativer Rust-Prozess für Lobby, WebSockets, Befehlsprüfung, Simulation und persistente Partien. Tokio und Axum bedienen in Docker HTTP und WebSockets. Der Spielprozess für Speicherung und Teile der Simulation läuft weiterhin in Node.js. |
+| `earth-server` | Nativer Rust-Prozess für Lobby, WebSockets, Befehlsprüfung, Simulation und persistente Partien. Tokio und Axum bedienen in Docker HTTP und WebSockets. Die Simulation läuft weiter in Node.js mit Rust/WASM und JavaScript. |
+| `earth-store` | Native Rust-Bibliothek für Räume, Zugänge, Verbindungen und atomare Spielstanddateien. In Docker lädt sie der Node-Prozess über N-API. Die Übernahme in den Axum-Prozess bleibt in #141 offen. |
 | `earth-client` | Rust als WebAssembly für Eingabe, Oberfläche, Ton und 3D. wgpu mit WebGPU und WebGL2 gegen die bisherigen Renderer messen. |
 
 **Spielregel** · [Gebäude frei platzieren](docs/bauen.md). Die Bauposition folgt dem Klick ohne Rasterbindung. Diese Vorgabe hat Vorrang vor dem Referenzverhalten.

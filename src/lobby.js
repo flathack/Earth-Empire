@@ -68,8 +68,8 @@ export function configure(room,player,msg,save){
   }
   if(msg.type==='team'){
     const {seat=player,team}=msg
-    if(data.game.settings?.lockTeams||ready[player]||!validTeam(team,teams.length)||!validTeam(seat,teams.length))return 'team'
-    if(seat===player?roles[seat]!=='human':player!==0||roles[seat]!=='computer')return 'team'
+    if(!validTeam(team,teams.length)||!validTeam(seat,teams.length)||
+      !kernel.lobby_team(roles.length,roster(roles),player,seat,team,ready[player],!!data.game.settings?.lockTeams))return 'team'
     if(teams[seat]!==team)return change({lobby:teams.with(seat,team)})
     return
   }
@@ -121,9 +121,10 @@ export function chat(room,player,{type,text,channel,recipients}){
   // custom recipient list in messages forwarded to the other players.
   const packet=JSON.stringify({type,player,text:text.trim(),channel:channel==='allies'?undefined:channel})
   // The waiting room has one shared channel until the roster is final.
+  const teamOf=i=>room.directory?room.directory.team(room.name,i):teams[i]
   const audience=waiting?0xff:kernel.match_audience(players.length,player,
     mask(players,(_,i)=>observer(i)),mask(players,(_,i)=>{
-      const ally=teams&&teams[i]===teams[player]
+      const ally=teams&&teamOf(i)===teamOf(player)
       return channel==='all'||(channel==='allies'&&ally)||(channel==='enemies'&&!ally)||
         (channel==='custom'&&recipients.includes(i))
     }))

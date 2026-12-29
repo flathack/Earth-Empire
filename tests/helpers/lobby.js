@@ -42,47 +42,49 @@ export async function setup(t) {
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
   }
-  async function connect() {
-    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/ws')
-    await once(ws, 'open')
-    const messages = []
-    ws.on('message', raw => messages.push(JSON.parse(raw)))
-    const send = orderSender(ws)
-    async function receive(type, check = () => true) {
-      const signal = AbortSignal.timeout(3500)
-      for (;;) {
-        // Read each stream in order. Never reuse an earlier roster when a
-        // seat changes roles twice, or discard another stream's chat.
-        const index = messages.findIndex(msg => msg.type === type)
-        if (index >= 0) {
-          const [msg] = messages.splice(index, 1)
-          if (check(msg)) return msg
-          continue
-        }
-        if (type !== 'error') {
-          const error = messages.find(msg => msg.type === 'error')
-          if (error) throw Error(error.message)
-        }
-        await once(ws, 'message', { signal })
-      }
-    }
-    return {
-      send,
-      async join(options = {}) {
-        send({ type:'join', room, ...options })
-        return receive('welcome')
-      },
-      async reject(msg) {
-        send(msg)
-        await receive('error')
-      },
-      state: check => receive('state', check),
-      chat: () => receive('chat'),
-      lobbyChat: () => receive('lobby-chat'),
-      closed: async () => (await once(ws, 'close', { signal:AbortSignal.timeout(3500) }))[0],
-      close: async () => { ws.close(); await once(ws, 'close') },
-    }
-  }
+  const connect=()=>connectTo(server.address().port)
   await start()
   return { connect, stop, start, snapshot: () => readFile(join(saveDir, room+'.json'), 'utf8') }
+}
+
+export async function connectTo(port,timeout=3500) {
+  const ws = new WebSocket('ws://127.0.0.1:' + port + '/ws')
+  await once(ws, 'open')
+  const messages = []
+  ws.on('message', raw => messages.push(JSON.parse(raw)))
+  const send = orderSender(ws)
+  async function receive(type, check = () => true) {
+    const signal = AbortSignal.timeout(timeout)
+    for (;;) {
+      // Read each stream in order. Never reuse an earlier roster when a
+      // seat changes roles twice, or discard another stream's chat.
+      const index = messages.findIndex(msg => msg.type === type)
+      if (index >= 0) {
+        const [msg] = messages.splice(index, 1)
+        if (check(msg)) return msg
+        continue
+      }
+      if (type !== 'error') {
+        const error = messages.find(msg => msg.type === 'error')
+        if (error) throw Error(error.message)
+      }
+      await once(ws, 'message', { signal })
+    }
+  }
+  return {
+    send,
+    async join(options = {}) {
+      send({ type:'join', room, ...options })
+      return receive('welcome')
+    },
+    async reject(msg) {
+      send(msg)
+      await receive('error')
+    },
+    state: check => receive('state', check),
+    chat: () => receive('chat'),
+    lobbyChat: () => receive('lobby-chat'),
+    closed: async () => (await once(ws, 'close', { signal:AbortSignal.timeout(timeout) }))[0],
+    close: async () => { ws.close(); await once(ws, 'close') },
+  }
 }

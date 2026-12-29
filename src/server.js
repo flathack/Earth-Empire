@@ -1,9 +1,10 @@
+import {openDirectory,Connections} from './room-store.js'
 import {workerServer,serveNative} from './native.js'
 import {rules,maxCommandAge} from '../web/protocol.js'
 import {playbackService} from './playback.js'
 import {contenders} from './sim.js'
 import {configure,chat,rolesFor,joinSeat,controlsSeat} from './lobby.js'
-import {checkSave,IncompatibleSave,saveMatch,interval} from './saves.js'
+import {checkSave,IncompatibleSave,encodeMatch,saveMatch,interval} from './saves.js'
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
 import { runComputers } from './computers.js'
 import { settingsFor } from '../web/epochs.js'
@@ -58,7 +59,13 @@ export async function createMatchServer({
 } = {}) {
   const { createGame, step, command } = simulation ?? await import('./sim.js')
   mkdirSync(saveDir, { recursive: true, mode: 0o700 })
+  const directory=native?openDirectory(saveDir):null
   const rooms = new Map()
+  function unload(name){
+    // A failed final save keeps the simulation alive for the next retry.
+    if(rooms.get(name)?.pendingSave)return
+    if(!directory||directory.remove(name))rooms.delete(name)
+  }
   const playback=playbackService()
   const wss = new WebSocketServer({
     noServer: true, maxPayload: 8192,
@@ -76,7 +83,9 @@ export async function createMatchServer({
     const file = join(saveDir, name + '.json')
     let data
     try {
-      data = JSON.parse(readFileSync(file, 'utf8'))
+      const raw=directory?directory.read(name):readFileSync(file,'utf8')
+      if(raw===null)throw Object.assign(Error(),{code:'ENOENT'})
+      data=JSON.parse(raw)
       checkSave(data)
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
@@ -94,17 +103,25 @@ export async function createMatchServer({
     }
     data.fog = updateVision(data.game, data.fog)
     data.replay ??= recordFrom(data.game, data.fog)
-    const room = { name, file, data, ready:data.seats.map(()=>false), clients: new Map() }
+    if(directory)directory.register(name,JSON.stringify({version:data.version,seats:data.seats,
+      lobby:data.lobby,game:{tick:data.game.tick,teams:data.game.teams}}))
+    const clients=directory?new Connections(directory,name):new Map()
+    const room = { name, file, data, ready:data.seats.map(()=>false), clients, directory }
     rooms.set(name, room)
     return room
   }
 
   function save(room,rotate=false,data=room.data) {
     try {
-      saveMatch(room.file,data,rotate)
+      if(directory){
+        const {payload,format}=encodeMatch(data)
+        directory.commit(room.name,JSON.stringify(payload),JSON.stringify(format),rotate)
+      }else saveMatch(room.file,data,rotate)
+      room.pendingSave=false
       return true
     } catch (error) {
-      console.error('Save failed', room.name, error.code)
+      if(data===room.data)room.pendingSave=true
+      console.error('Save failed', room.name, error.code??error.name)
       return false
     }
   }
@@ -166,35 +183,44 @@ export async function createMatchServer({
           return reject(error instanceof RangeError ? 'Ungültige Partieoptionen' : 'Raum nicht verfügbar')
         }
         if (Boolean(match.data.solo) !== solo) {
-          if (!match.clients.size) rooms.delete(name)
+          if (!match.clients.size) unload(name)
           return reject('Dieser Raum verwendet einen anderen Spielmodus')
         }
         const { seats } = match.data
         const roles=match.data.lobby?rolesFor(match.data):match.data.game.roles
         if(observe&&!token&&(!match.data.lobby||match.data.game.settings?.lockObservers)){
-          if(!match.clients.size)rooms.delete(name)
+          if(!match.clients.size)unload(name)
           return reject('observe')
         }
-        player=token?seats.indexOf(digest(token)):
+        player=token?(directory?directory.authenticate(name,token):seats.indexOf(digest(token))):
           match.data.lobby?joinSeat(match.data,observe):
           roles&&!solo?roles.indexOf('open'):seats.indexOf(null)
         if (player === -1) {
-          if (!match.clients.size) rooms.delete(name)
+          if (!match.clients.size) unload(name)
           return reject(token ? 'Ungültiger Zugang' : 'Raum voll')
         }
         const key = token || randomBytes(32).toString('hex')
         if (!token) {
           const next={...match.data,seats:seats.with(player,digest(key))}
           if(match.data.lobby)next.roles=roles.with(player,observe?'observer':'human')
-          if(!save(match,false,next))return reject('Speichern fehlgeschlagen')
+          if(!save(match,false,next)){
+            if(!match.clients.size)unload(name)
+            return reject('Speichern fehlgeschlagen')
+          }
           match.data=next
           if(observe)match.ready.fill(false)
         }
+        let previous
+        if(directory){
+          try{previous=match.clients.bind(player,key,socket)}
+          catch{return reject('Ungültiger Zugang')}
+        }else{
+          previous=match.clients.get(player)
+          match.clients.set(player,socket)
+        }
         clearTimeout(timeout)
-        room = match
-        const previous = room.clients.get(player)
+        room=match
         room.ready[player]=false
-        room.clients.set(player, socket)
         previous?.close(4001, 'Reconnected')
         // Older recordings restarted numbering on reconnect. Resume beyond
         // every accepted order for this seat, including after a server restart.
@@ -257,7 +283,7 @@ export async function createMatchServer({
       room.clients.delete(player)
       room.ready[player]=false
       if(room.data.lobby)broadcast(room)
-      if (!room.clients.size && save(room)) rooms.delete(room.name)
+      if (!room.clients.size && save(room)) unload(room.name)
     })
   })
 
@@ -290,7 +316,7 @@ export async function createMatchServer({
         }
         broadcast(room)
       }
-      if (!room.clients.size && ticks % interval === 0 && save(room)) rooms.delete(room.name)
+      if (!room.clients.size && ticks % interval === 0 && save(room)) unload(room.name)
     }
   }, 100)
   server.shutdown = () => {

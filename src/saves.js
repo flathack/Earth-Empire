@@ -142,13 +142,18 @@ function atomic(file,text){
   renameSync(file+'.tmp',file)
 }
 
-export function saveMatch(file,data,rotate=false){
+export function encodeMatch(data){
   if(![1,version].includes(data.version))throw new IncompatibleSave('Unbekannte Spielstandversion')
   // Only the file envelope changes during migration. The simulation and
   // replay retain their old fields, property order and checkpoint hashes.
   const payload={...data,version}
   delete payload.format
-  const text=JSON.stringify({...payload,format:manifest(payload)})
+  return {payload,format:manifest(payload)}
+}
+
+export function saveMatch(file,data,rotate=false){
+  const {payload,format}=encodeMatch(data)
+  const text=JSON.stringify({...payload,format})
   const slot=rotate?kernel.save_slot(data.game.tick):0
   atomic(file,text)
   if(slot)atomic(file+'.auto-'+slot,text)
