@@ -103,11 +103,25 @@ Eigene Felder und Kornspeicher wechseln beim Epochenwechsel sofort das Modell, o
 
 Die Aufnahme zeigt alle acht Kombinationen bei 640 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/farm-epochs.test.js](../tests/farm-epochs.test.js) prüft die vier Stile, endliche Geometrie, die Einhaltung des Kornspeicher-Radius, Höhen und Cache-Trennung; [tests/farm-epochs-live.mjs](../tests/farm-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/farm-epochs.mjs` erzeugt die Aufnahme unter `build/farm-epochs/styles.jpg`.
 
+## Epochenvarianten von Stadtzentrum, Kaserne und Bogenschießplatz
+
+[web/lodges.js](../web/lodges.js) ergänzt die drei Lodge-Gebäude um vier Baustile und hält die bestehende Hallen- und Zieldarstellung in einer eigenen Quelle zusammen. Die Grundhalle wird je Epoche eingefärbt; die Zusatzbauten liegen im gemeinsamen Detail-Mesh:
+
+- **Stadtzentrum:** Bronzezeit-Halle, im Mittelalter ein steinerner Keep mit Zinnen und Torposten, im Industriezeitalter zwei Ziegelschornsteine mit Eisenbändern und ein Ziegelanbau, in der Moderne eine Glasvordach-Konstruktion mit Solarfeldern und Antenne.
+- **Kaserne:** gedrehte Grundhalle mit Fahne, im Mittelalter Keep und steinernes Tor, im Industriezeitalter zwei Schornsteine und ein Ziegelanbau, in der Moderne ein flacher Glas-/Solarmodul-Anbau mit Antenne.
+- **Bogenschießplatz:** Grundhalle mit drei Scheiben und Zielständer, im Mittelalter ein hölzerner Wachturm mit Schieferdach und Zaun, im Industriezeitalter ein Ziegelschornstein mit Metallschild über den Scheiben, in der Moderne ein Solar-Canopy über den Zielen und eine Sensor-/Kamera-Stange.
+
+Eigene Gebäude und die aktive Bauvorschau wechseln beim Epochenwechsel sofort, ohne Auswahl oder Position zu verlieren. Fremde oder erinnerte Gebäude ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+
+![Vier Epochenstile für Stadtzentrum, Kaserne und Bogenschießplatz](bilder/modelle/staedte-ausbildung-epochen.jpg)
+
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/lodge-epochs.test.js](../tests/lodge-epochs.test.js) prüft die vier Stile, finite und geerdete Geometrie, Materialtönung, Teamfarben und Cache-Trennung; [tests/lodge-epochs-live.mjs](../tests/lodge-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/lodge-epochs.mjs` erzeugt die Aufnahme unter `build/lodge-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 46 | 47 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 43 | 44 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 

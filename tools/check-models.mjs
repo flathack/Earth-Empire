@@ -53,7 +53,7 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   lodge:{
-    builder:'models.js lodge assembly',module:'web/models.js',epochAware:false,
+    builder:'lodgeModel',module:'web/lodges.js',epochAware:true,
     materials:['lodge PBR material with vertex-coloured additions and team banner','castShadow/receiveShadow'],
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],
