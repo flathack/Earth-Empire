@@ -59,7 +59,7 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   farm:{
-    builder:'farmModel',module:'web/farm.js',epochAware:false,
+    builder:'farmModel',module:'web/farm.js',epochAware:true,
     materials:['DataTexture map/bumpMap MeshStandardMaterial with vertex colours','castShadow/receiveShadow'],
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],
