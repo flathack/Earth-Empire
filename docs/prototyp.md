@@ -11,7 +11,7 @@ Im Raumdialog lassen sich Grundspiel oder Erweiterung, Start- und Endepoche sowi
 docker compose up -d --build --wait
 ```
 
-[Lokale Partie öffnen](http://127.0.0.1:8080/) · [Reduzierte Auflösung](http://127.0.0.1:8080/?lite) · [Roadmap](https://github.com/flathack/Earth-Empire/issues/1)
+[Lokale Partie öffnen](http://127.0.0.1:8080/) · [Reduzierte Auflösung](http://127.0.0.1:8080/?lite) · [Bisherige Roadmap](https://github.com/flathack/Earth-Empire/issues/1)
 
 Die erste spielbare Browserfassung verwendet Three.js mit WebGL 2 und einen autoritativen Node-Server mit 10 Simulationsschritten pro Sekunde. Die Engine-Auswahl für die Produktionsfassung ist offen. Der Zugang ist auf den lokalen Rechner begrenzt. Mit `EARTH_PORT=8090 docker compose up -d` lässt sich ein anderer Port wählen.
 

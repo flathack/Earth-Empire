@@ -1,6 +1,6 @@
 # Rust-Roadmap
 
-[GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56)
+[GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
 ## Zielarchitektur
 
@@ -17,8 +17,8 @@ Der Server entscheidet über die Partie. Jeder Client erhält nur erlaubte Sicht
 
 1. **Vergleichsbasis sichern.** Prototyp und Testdaten versionieren. Die Ebene mit reproduzierbaren Startwerten zuerst portieren. Positionen und Ressourcen für zwei bis acht Plätze nativ und im Browser vergleichen.
 2. **Simulation und Backend umstellen.** Mit 10 Schritten pro Sekunde beginnen. Befehle, Kriegsnebel, KI, Speicherung und Replays für beide Regelprofile prüfen. Nach einem Neustart dieselben Eingaben bis zum selben Endzustand ausführen.
-3. **Flusssiedlung abnehmen.** Zwei Browser auf einem Docker-Server spielen von der Rohstoffgewinnung über Bau, Forschung und Epochenwechsel bis zum Kampf. Gelände, Wasser, PBR-Gebäude, animierte Menschen und Tiere aus drei Kamerahöhen prüfen.
+3. **[Flusssiedlung abnehmen](https://github.com/flathack/Earth-Empire/issues/87).** Zwei Browser auf einem Docker-Server spielen von der Rohstoffgewinnung über Bau, Forschung und Epochenwechsel bis zum Kampf. Gelände, Wasser, PBR-Gebäude, animierte Menschen und Tiere aus drei Kamerahöhen prüfen.
 4. **Spielumfang ausbauen.** 14 Grundepochen und die 15. Epoche der Erweiterung, Zivilisationen, Wirtschaft, Diplomatie, Land-, See-, Luft- und Weltraumkampf, Zufallskarten, Editoren, eigene Kampagnen, räumlicher Ton, eigene Musik sowie Deutsch und Englisch.
-5. **Veröffentlichung prüfen.** Vollständige Partien, acht Plätze, mehrere tausend Einheiten, Ladezeiten und Speicher messen. Ziel sind 60 FPS auf Gaming- und mindestens 30 FPS auf dokumentierter Mittelklasse-Hardware. Installation aus frischem Checkout und Wiederherstellung testen.
+5. **[Veröffentlichung prüfen](https://github.com/flathack/Earth-Empire/issues/88).** Vollständige Partien, acht Plätze, mehrere tausend Einheiten, Ladezeiten und Speicher messen. Ziel sind 60 FPS auf Gaming- und mindestens 30 FPS auf dokumentierter Mittelklasse-Hardware. Installation aus frischem Checkout und Wiederherstellung testen.
 
 Die [bisherige Anleitung](docs/prototyp.md) dokumentiert den Ausgangsstand. Ein Modul wird erst abgelöst, wenn sein Ersatz den Vergleich besteht oder jede beabsichtigte Änderung belegt ist. Frühere Messwerte gelten nur für die jeweils geprüfte Version.

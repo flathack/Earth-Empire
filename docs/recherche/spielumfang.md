@@ -1,6 +1,6 @@
 # Spielumfang und Nachweis der Übereinstimmung
 
-[Roadmap mit 32 Arbeitspaketen](https://github.com/flathack/Earth-Empire/issues/1) · [Erste Browserpartie](https://github.com/flathack/Earth-Empire/issues/32) · [Freigabetests](https://github.com/flathack/Earth-Empire/issues/33)
+[Rust-Roadmap](https://github.com/flathack/Earth-Empire/issues/55) · [Erste Browserpartie](https://github.com/flathack/Earth-Empire/issues/87) · [Freigabetests](https://github.com/flathack/Earth-Empire/issues/88)
 
 Die Referenz ist die lokal bereitgestellte Gold Edition. Angaben aus Handbüchern beschreiben die vorgesehenen Regeln. Die [isolierten Laufzeittests](laufzeit.md) prüfen einzelne Berechnungen. Für das Verhalten einer ganzen Partie sind Vergleichsläufe erforderlich.
 
