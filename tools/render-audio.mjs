@@ -30,7 +30,8 @@ try{
     const source=join(dir,name+'.wav')
     writeFileSync(source,wav)
     execFileSync('ffmpeg',['-loglevel','error','-y','-i',source,'-ac','1','-ar','22050',
-      '-c:a','libvorbis','-q:a','4',join(out,name+'.ogg')])
+      '-c:a','libvorbis','-q:a','4','-fflags','+bitexact','-flags:v','+bitexact',
+      '-serial_offset','0',join(out,name+'.ogg')])
   }
   console.log('rendered',Object.keys(buffers).length,'instrument recordings to',out)
 }finally{

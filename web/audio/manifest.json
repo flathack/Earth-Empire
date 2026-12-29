@@ -67,64 +67,71 @@
       "file": "alarm.ogg",
       "kind": "alarm",
       "source": "web/instruments.js: abstimmt Alarmton (Glocke, 330 Hz)",
-      "bytes": 4761,
-      "sha256": "bffbe178e95acc1d8c6c6d1443c44bca202133a1f937f2ad70044a74d3f60a6a"
+      "bytes": 4745,
+      "sha256": "835831001372ac3fce7ce97e1b29421cfbad762cf3b9385bc73779e623938335"
     },
     {
       "file": "ambient.ogg",
       "kind": "ambient",
       "source": "web/instruments.js: Wind- und Flussbett aus gefiltertem Rauschen, 7 s Schleife",
-      "bytes": 40541,
-      "sha256": "618dc3d454ec7bdb6f0005e4921a3396dbeba2ec7409aac00438dc0148c7a0c3"
+      "bytes": 40525,
+      "sha256": "fc41d665fd87ac10c479f462ff464dd61fa2f83d230d422f18f4e4b7bea38377"
     },
     {
       "file": "cannon.ogg",
       "kind": "cannon",
       "source": "web/instruments.js: Geschützfeuer mit tiefem Impuls und Rauschen",
-      "bytes": 8125,
-      "sha256": "39c93e9bf502a21fc8bc8f242d91a482e731540c95bee79a92eddc738196afe4"
+      "bytes": 8109,
+      "sha256": "3913e932fefe8e0e8228fd40240124dc529ebebebe66efe88c7257a4de0a3a4e"
     },
     {
       "file": "complete.ogg",
       "kind": "complete",
       "source": "web/instruments.js: Abgeschlossener Bauauftrag (Glocke, 988 Hz)",
-      "bytes": 4613,
-      "sha256": "e3974ded30a618c07ffb4aad29ee322829dff9073b228259a0d31e6297b1082c"
+      "bytes": 4597,
+      "sha256": "8baa5d69f6f581d11e57b6265d28d712a05f75b8baabe5f26176d5305f91e1ef"
     },
     {
       "file": "music.ogg",
       "kind": "music",
       "source": "web/instruments.js: Eigene acht Takte in 4/4 bei 80 bpm, 24 s Schleife",
-      "bytes": 60262,
-      "sha256": "5fc8209664db9cf7fbf5d0c802b2086ebc42c985bfeb25d6159bd8ed8f4c3e6f"
+      "bytes": 60246,
+      "sha256": "0d82b4f7f14b05fd74a001fd212a739e0ac95288f1950869eb1578f4ece160e0"
     },
     {
       "file": "oar.ogg",
       "kind": "oar",
       "source": "web/instruments.js: Ruderschlag und Wasserrauschen am Boot",
-      "bytes": 6840,
-      "sha256": "66b5d724458b69e4cf1329e085369924cc978dd8bef187938c61f2a59f8f0ba1"
+      "bytes": 6824,
+      "sha256": "97a3f0b57d074fe92631ae7ae2b9dd645be9cde3cd489896fca2987cbaf9d6b6"
     },
     {
       "file": "strike.ogg",
       "kind": "strike",
       "source": "web/instruments.js: Metallischer Treffer mit kurzem Nachhall",
-      "bytes": 4853,
-      "sha256": "fce3a49b5707ac2ce35e8c302d3254a79e35e1476b9f505bd7670fc40660c715"
+      "bytes": 4837,
+      "sha256": "c16477ba18dffce5058f7092b037a5559e429b0345b1ec14b764cf196ea6f9e5"
+    },
+    {
+      "file": "transport.ogg",
+      "kind": "transport",
+      "source": "web/instruments.js: Tieferer Ruderschlag mit Wasserrauschen für das Transportboot",
+      "bytes": 8004,
+      "sha256": "27b38f232d376f65f3f2ccc5c785c4e141746d1f3abb463ae4ab14158065553c"
     },
     {
       "file": "ui.ogg",
       "kind": "ui",
       "source": "web/instruments.js: Kurzer Bedienungston (Glocke, 740 Hz)",
-      "bytes": 4774,
-      "sha256": "c65bf2f1d440ac647a4e979e0b6277cff325603682d7c2b3d61251e81d7f4b79"
+      "bytes": 4758,
+      "sha256": "93f657fc25ff1f582ea1534cdc1cd5cc7d4eed73e29ae1c3dead81f4593e492c"
     },
     {
       "file": "work.ogg",
       "kind": "work",
       "source": "web/instruments.js: Kurzer Holz- oder Werkzeuganschlag",
-      "bytes": 4813,
-      "sha256": "92f7c15494c2b5fe3ec7752dfd5f7f480de0a87dfeb91b547be8d23204b6b367"
+      "bytes": 4797,
+      "sha256": "aabab869e221ab38ebe7fe2e8ebe672f64542bc74f7b96d5fe2da57e831e1ef3"
     }
   ]
 }

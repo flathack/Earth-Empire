@@ -34,6 +34,7 @@ test('work, launch, boat and completion use only current observations',()=>{
   const cases=[
     [{type:'villager',load:1},{load:2},'work'],
     [{type:'boat',id:7},{x:9},'oar'],
+    [{type:'boat',transport:true,id:7},{x:9},'transport'],
     [{type:'house',buildLeft:1},{buildLeft:0},'complete'],
     [{type:'house',buildLeft:10},{buildLeft:9},'work'],
     [{},{shot:{tick:11,target:2,flight:5}},'cannon'],
@@ -89,7 +90,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
   const manifest=JSON.parse(readFileSync(new URL('../web/audio/manifest.json',import.meta.url),'utf8'))
   assert.equal(manifest.version,1)
   assert.equal(manifest.voices.length,4)
-  assert.equal(manifest.recordings.length,9)
+  assert.equal(manifest.recordings.length,10)
   assert.match(manifest.generator.name,/Piper/)
   const check=entries=>{
     for(const entry of entries){
@@ -108,7 +109,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
     assert.match(voice.modelSource,/huggingface\.co\/rhasspy\/piper-voices/)
   }
   assert.deepEqual(manifest.recordings.map(entry=>entry.kind).sort(),
-    ['alarm','ambient','cannon','complete','music','oar','strike','ui','work'])
+    ['alarm','ambient','cannon','complete','music','oar','strike','transport','ui','work'])
   for(const recording of manifest.recordings)assert.match(recording.source,/instrument/i)
   check(manifest.voices)
   check(manifest.recordings)

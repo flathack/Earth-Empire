@@ -43,7 +43,7 @@ export function sounds(before,state,player,listener){
     if(e.owner===player&&last.buildLeft&&!e.buildLeft)emit(e,'complete',3)
     else if(e.buildLeft<last.buildLeft&&(state.tick+e.id)%6===0)emit(e,'work',1)
     if(e.type==='villager'&&e.owner===player&&e.load>(last.load??0))emit(e,'work',1)
-    if(e.type==='boat'&&(state.tick+e.id)%9===0&&(e.x!==last.x||e.z!==last.z))emit(e,'oar',2)
+    if(e.type==='boat'&&(state.tick+e.id)%9===0&&(e.x!==last.x||e.z!==last.z))emit(e,e.transport?'transport':'oar',2)
   }
   return [...best.values()].sort((a,b)=>b.rank-a.rank).slice(0,3)
 }

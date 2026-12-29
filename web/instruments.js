@@ -18,7 +18,7 @@ export function instruments(context){
   function bell(f){
     return buffer(.48,t=>(.38*tone(f,t)+.12*tone(2.01*f,t)+.06*tone(3.08*f,t))*Math.exp(-10*t))
   }
-  let wind=0,wash=0,boom=0
+  let wind=0,wash=0,boom=0,hull=0
   const ambient=buffer(7,(t,n)=>{
     wind=.982*wind+.018*n
     return wind*(.6+.24*tone(2/7,t)+.12*tone(5/7,t))
@@ -46,5 +46,10 @@ export function instruments(context){
     work:buffer(.22,(t,n)=>(.25*n+.38*tone(230,t))*Math.exp(-32*t)),
     strike:buffer(.32,(t,n)=>.26*n*Math.exp(-52*t)+(.21*tone(1372,t)+.16*tone(2024,t))*Math.exp(-14*t)),
     oar:buffer(.58,(t,n)=>(wash=.84*wash+.16*n)*Math.sin(Math.PI*t/.58)*.6),
-    cannon:buffer(.85,(t,n)=>((boom=.9*boom+.1*n)+.38*tone(95-32*t,t))*Math.exp(-5*t))}
+    cannon:buffer(.85,(t,n)=>((boom=.9*boom+.1*n)+.38*tone(95-32*t,t))*Math.exp(-5*t)),
+    transport:buffer(.82,(t,n)=>{
+      const stroke=Math.sin(Math.PI*t/.82)
+      hull=.88*hull+.12*n
+      return stroke*.58*hull+.11*tone(118,t)*Math.exp(-18*t)+.035*n*Math.exp(-8*t)
+    })}
 }
