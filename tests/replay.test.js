@@ -8,7 +8,7 @@ import {checkpoint,checksum,recordFrom,recordOrder,replay} from '../src/replay.j
 test('recorded orders reproduce a complete match without running the bot again',()=>{
   const game=createGame(),data={game,fog:updateVision(game)}
   data.replay=recordFrom(game,data.fog)
-  while(game.winner===null&&game.tick<2500){
+  while(game.winner===null&&game.tick<4500){
     if(game.tick%10===0)for(let i=0;i<2;i++){
       for(const cmd of botCommands(playerView(game,i,data.fog[i]),i)){
         assert.equal(command(game,i,cmd),null)

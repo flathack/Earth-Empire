@@ -1,3 +1,6 @@
+import {damage,structureID} from './damage.js'
+import {catalogue,startUpgrades,barracksOptions,defaultTroop} from '../web/army.js'
+import {equip,completeUpgrade} from './army.js'
 import {technologies,techById,available,harvestCost} from '../web/research.js'
 import {advancement,settingsFor} from '../web/epochs.js'
 // River settlement scenario. All clocks are integer simulation ticks (10 Hz).
@@ -41,12 +44,14 @@ export function createGame(count=2,input) {
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
       {food:1200,wood:550,stone:200,gold:500,iron:650}
     const tech=technologies.filter(t=>t.epoch<settings.startEpoch).map(t=>t.id)
-    game.players.push({...stock,epoch:settings.startEpoch,tech,researched:tech.includes('research')})
+    const upgrades=startUpgrades(settings.profile,settings.startEpoch)
+    game.players.push({...stock,epoch:settings.startEpoch,tech,upgrades,researched:tech.includes('research')})
     const place = (type, dx, dz, owner=i) => spawn(game,type,owner,x+side*dx,z+side*dz)
     place('town',0,0)
     place('barracks',7,1)
     for (let j=0; j<4; j++) place('villager',j*1.3-1,-6)
-    for (let j=0; j<2; j++) place('soldier',5+j*1.4,-3)
+    const troop=defaultTroop(settings.profile,game.players[i])
+    for (let j=0; j<2; j++) equip(place('soldier',5+j*1.4,-3),troop)
     place('berries',-6,-3,-1)
     place('stone',-8,3,-1)
     place('iron',3,8,-1)
@@ -77,16 +82,34 @@ export function command(game,owner,cmd) {
     const [site]=units
     const job=site.queue?.[0]
     if(units.length!==1||!job||job.kind!==kind)return 'site'
-    const price=kind==='advance'?advancement(p,game.settings)?.price:techById.get(kind)?.price??costs[kind]
+    const price=job.paid??(kind==='advance'?advancement(p,game.settings)?.price:techById.get(kind)?.price??costs[kind])
     if(!price)return 'invalid'
     // Scenario policy until the exact refund is measured in a running match.
     for(const [key,value] of Object.entries(price))p[key]+=value
     site.queue.shift()
     return null
   }
+  if(type==='upgrade'){
+    const [site]=units
+    if(!p.upgrades||units.length!==1||site.type!=='barracks'||site.buildLeft)return 'site'
+    if(site.queue.length>=8)return 'queue'
+    const unit=barracksOptions(game.settings.profile,p).upgrade.find(u=>u.id===kind)
+    if(!unit)return 'epoch'
+    if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='upgrade'&&q.unit===kind)))return 'queued'
+    const {price,ticks}=unit.upgrade
+    if(!pay(p,kind,price))return 'resources'
+    site.queue.push({kind:'upgrade',unit:kind,paid:price,left:ticks,total:ticks})
+    return null
+  }
   if (['research','advance','train'].includes(type)) {
     const site = units[0]
-    const job = type==='train' ? kind : type==='research' ? kind??'research' : type
+    let troop
+    if(type==='train'&&kind!=='villager'&&p.upgrades){
+      const profile=game.settings.profile
+      troop=kind==='soldier'?defaultTroop(profile,p):barracksOptions(profile,p).train.find(u=>u.id===kind)
+      if(!troop)return 'invalid'
+    }
+    const job = troop?'soldier':type==='train' ? kind : type==='research' ? kind??'research' : type
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||(!p.tech&&job!=='research')))return 'invalid'
     if (type==='train' && !['villager','soldier'].includes(job)) return 'invalid'
@@ -103,9 +126,10 @@ export function command(game,owner,cmd) {
         game.entities.filter(e=>e.owner===owner && e.type==='barracks' && !e.buildLeft).length<next.required)) return 'prerequisite'
     if (type==='train' && game.entities.reduce((n,e)=>n+(e.owner!==owner ? 0 : mobile(e) ? 1 :
         e.queue.filter(j=>j.kind==='villager'||j.kind==='soldier').length),0)>=200) return 'population'
-    if (!pay(p,job,next?.price??tech?.price)) return 'resources'
-    const ticks=next?.ticks??tech?.ticks??duration[job]
+    if (!pay(p,job,troop?.price??next?.price??tech?.price)) return 'resources'
+    const ticks=troop?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
+    if(troop)Object.assign(entry,{unit:troop.id,paid:troop.price})
     if(next && game.settings)site.queue.splice(1,0,entry)
     else site.queue.push(entry)
     return null
@@ -117,6 +141,7 @@ export function command(game,owner,cmd) {
     order = {type,x,z}
   } else if (type==='attack') {
     if (!target || target.owner===owner || target.owner===-1) return 'target'
+    if(!units.some(e=>hit(game,e,target)>0))return 'targetClass'
     order = {type,target:target.id}
   } else if (type==='build' || type==='gather') {
     if (!units.every(e=>e.type==='villager')) return 'villager'
@@ -171,6 +196,7 @@ export function command(game,owner,cmd) {
   const columns = Math.ceil(Math.sqrt(units.length))
   const rows = Math.ceil(units.length/columns)
   for (const [i,e] of units.entries()) {
+    if(type==='attack'&&!hit(game,e,target))continue
     e.order = {...order}
     if (type==='move' && units.length>1) {
       const row = Math.floor(i/columns)
@@ -312,6 +338,14 @@ function approach(nav,unit,target,reach) {
   return false
 }
 
+function hit(game,attacker,target){
+  if(!game.players[attacker.owner].upgrades)return attacker.type==='soldier'?15:5
+  const profile=game.settings.profile
+  const {byId}=catalogue(profile)
+  const object=e=>e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
+  return damage(profile,object(attacker),object(target),{morale:target.morale??0})
+}
+
 function work(game,e,byId,nav) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
@@ -332,12 +366,20 @@ function work(game,e,byId,nav) {
   }
   if (!target?.hp || a.type==='build' && !target.buildLeft) {e.order=null;return}
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
-  if (!approach(nav,e,target,target.type==='farm'?.5:radius(target)+0.7)) return
+  const weapon=a.type==='attack'&&e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
+  const reach=weapon?radius(target)+Math.max(.7,weapon.range):
+    target.type==='farm'?.5:radius(target)+.7
+  if (!approach(nav,e,target,reach)) return
   if (a.type==='attack') {
     if (!e.cooldown) {
-      target.hp=Math.max(0,target.hp-(e.type==='soldier'?15:5))
-      e.cooldown=10
-      if (target.hp && target.type==='soldier' && !target.order) target.order={type:'attack',target:e.id}
+      const points=hit(game,e,target)
+      if(!points){e.order=null;return}
+      target.hp=Math.max(0,target.hp-points)
+      // Same accelerated scenario clock as production (2 ticks per raw second).
+      e.cooldown=weapon?Math.max(1,Math.round(weapon.interval*2)):10
+      if(weapon&&weapon.range>1.5)e.shot={tick:game.tick,target:target.id}
+      if (target.hp && target.type==='soldier' && !target.order && hit(game,target,e))
+        target.order={type:'attack',target:e.id}
     }
   } else if (a.type==='build') {
     const previous=Math.floor((target.maxHp-1)*target.buildLeft/target.buildTotal)
@@ -381,7 +423,11 @@ export function step(game) {
       if(job.kind==='research')p.researched=true
     }
     else if (job.kind==='advance') p.epoch++
-    else spawn(game,job.kind,e.owner,exit.x,exit.z)
+    else if(job.kind==='upgrade')completeUpgrade(game,e.owner,job.unit)
+    else {
+      const recruit=spawn(game,job.kind,e.owner,exit.x,exit.z)
+      if(job.unit)equip(recruit,catalogue(game.settings.profile).byId.get(job.unit))
+    }
   }
   game.entities=game.entities.filter(e=>e.hp>0)
   const alive=new Set(game.entities.filter(e=>e.owner>=0&&!['farm','granary'].includes(e.type)).map(e=>e.owner))

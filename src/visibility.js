@@ -16,9 +16,9 @@ function reveal(grid, entity) {
   }
 }
 
-function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal }) {
+function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
-  return { id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal }
+  return { id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit }
 }
 
 // Update every player, even while disconnected. Version 1 saves without
@@ -61,6 +61,9 @@ export function playerView(game, player, { vision, known }) {
     if (e.owner === player) entities.push(e)
     else if (visible(vision, e)) entities.push(sighting(e))
   }
+  const publicIDs=new Set(entities.map(e=>e.id))
+  const events=new Map((game.entities??[]).filter(e=>e.shot&&e.shot.tick===game.tick&&publicIDs.has(e.shot.target)).map(e=>[e.id,e.shot]))
+  for(const item of entities)if(item.owner!==player && events.has(item.id))item.shot=events.get(item.id)
   for (const e of known) {
     if (!visible(vision, e)) entities.push({ ...e, remembered: true })
   }

@@ -1,0 +1,111 @@
+import { roster } from '../web/infantry.js'
+
+// River scenario, direct hits only. IDs are Kampf.ObjektID, not training IDs.
+// Equal for both profiles except the expansion's Watchman. This is the subset
+// of combat properties used here, not a general-purpose unit catalogue.
+const structures = new Map([
+  ['villager', 32], ['town', 35], ['barracks', 34], ['farm', 42], ['granary', 52],
+])
+export function structureID(profile, type) {
+  return profile === 'EE' || profile === 'AoC' ? structures.get(type) ?? null : null
+}
+
+const power = new Map(roster('AoC').map(troop => [troop.object, troop.attack]))
+power.set(32, 5)
+power.set(10, 9)
+power.set(136, 17)
+const combat = new Map()
+const shock = 0, arrow = 1, pierce = 2, gun = 3, laser = 4, missile = 5
+function register(ids, attackClass, family, weapon, armor = {}) {
+  for (const id of ids) combat.set(id, { power:power.get(id), attackClass, family, weapon, armor })
+}
+register([32], 38, 36, missile)
+register([34,35,42,52], null, 3, gun)
+register([170], 0, 23, shock, {1:2, 2:2})
+register([20], 48, 13, shock, {1:1})
+register([21], 48, 13, shock, {1:4})
+register([22,23], 48, 13, shock, {1:6})
+register([24], 53, 40, pierce, {0:2})
+register([25], 53, 40, pierce, {0:3})
+register([26], 53, 40, pierce, {0:6, 2:4})
+register([368], 17, 40, pierce, {0:4})
+register([262], 19, 31, gun)
+register([677], 46, 45, missile)
+register([678], 43, 13, shock, {0:2, 1:4, 2:2})
+register([28,29,30], 14, 12, gun, {2:10})
+register([676], 56, 23, gun)
+register([673,674], 39, 23, gun)
+register([512], 25, 52, gun, {3:10})
+register([679], 50, 23, gun, {2:10})
+register([152,219], 57, 23, gun)
+register([657,92], 52, 23, missile)
+register([121], 2, 38, gun, {3:9})
+register([204,31], 32, 12, gun)
+register([149], 45, 23, gun)
+register([19], 7, 32, missile, {3:8})
+register([150,151], 32, 12, laser)
+register([788], 32, 12, laser, {3:5, 4:5, 5:5})
+// Additional targets and attackers in the isolated runtime measurements.
+register([10], 21, 29, arrow, {1:1, 2:3})
+register([136], 49, 15, shock, {1:6})
+register([5], null, 5, missile) // aircraft target only
+
+// Target family -> attack class -> percentage. Only non-neutral interactions.
+const percentage = {
+  3: {0:50, 2:20, 14:20, 17:33, 21:20, 25:20, 32:10, 38:25, 43:33,
+    45:150, 46:33, 48:33, 49:33, 50:50, 52:50, 53:33, 56:50, 57:50},
+  12: {2:300, 14:90, 25:175, 32:90, 39:1200, 48:85, 49:150, 53:70},
+  13: {2:300, 14:300, 25:175, 32:175, 39:1200, 43:175, 48:150, 49:150},
+  15: {2:350, 17:220, 38:125, 48:150, 49:150, 53:140},
+  23: {2:300, 25:175, 39:1200, 49:200},
+  29: {39:1200, 43:250, 46:400},
+  31: {2:150, 49:125},
+  32: {2:200},
+  36: {17:200, 25:50, 38:300, 39:300, 46:200, 48:200, 49:125},
+  38: {2:210, 14:50, 32:50, 39:1200, 52:50, 57:150},
+  40: {2:300, 14:170, 25:175, 39:1200, 43:125},
+  45: {2:300, 14:150, 21:15, 25:175, 32:175, 39:1200, 49:200},
+  52: {2:300, 14:80, 25:175, 39:1200, 49:200},
+}
+
+function familyPercent(family, attackClass) {
+  if (family === 5) return attackClass === 7 ? 100 : attackClass === 50 ? 75 : 0
+  if (attackClass === 7) return 0
+  if (attackClass === 19) return family === 3 ? 100 : 0
+  return percentage[family][attackClass] ?? 100
+}
+
+function round(value, mode) {
+  if (mode === 'up') return Math.ceil(value)
+  if (mode === 'down') return Math.floor(value)
+  if (mode === 'truncate') return Math.trunc(value)
+  // x87 nearest rounds ties to even. The live match mode is unconfirmed.
+  const floor = Math.floor(value)
+  return value - floor === 0.5 ? floor + (floor & 1) : Math.round(value)
+}
+
+export function damage(profile, attackerObjectID, targetObjectID, options = {}) {
+  if (profile !== 'EE' && profile !== 'AoC') return 0
+  if (profile === 'EE' && (attackerObjectID === 788 || targetObjectID === 788)) return 0
+  const attacker = combat.get(attackerObjectID), target = combat.get(targetObjectID)
+  if (!attacker || !target || attacker.attackClass === null) return 0
+  const { attack = attacker.power, armor = target.armor[attacker.weapon] ?? 0,
+    rounding = 'nearest', morale = 0, moraleLimit = 10 } = options
+  const percent = familyPercent(target.family, attacker.attackClass)
+  if (!percent || attack <= 0 || ![attack, armor, morale, moraleLimit].every(Number.isFinite)) return 0
+  const counter = (attacker.weapon === shock && target.weapon === arrow) ||
+    (attacker.weapon === arrow && target.weapon === pierce) ||
+    (attacker.weapon === pierce && target.weapon === shock)
+  let hit = attack * (counter ? 1.5 : 1) * percent / 100
+  // Only for explicit runtime probes. No automatic mapping from terrain,
+  // civilisation or unit to either of these unconfirmed conditions.
+  if (profile === 'AoC' && options.aocStatus) hit *= 1.5
+  hit -= armor
+  if (options.objectClass === 5) {
+    if (options.heightDifference >= 0.82) hit *= 1.5
+    else if (options.heightDifference <= -0.41) hit *= 0.8
+  }
+  const direct = Math.max(1, round(hit, rounding))
+  const levels = Math.max(0, Math.trunc(Math.min(10, morale, moraleLimit)))
+  return direct - round(direct * levels / 10, rounding)
+}

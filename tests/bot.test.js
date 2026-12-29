@@ -8,7 +8,7 @@ function match(bots) {
   const game=createGame()
   let fog=updateVision(game)
   const actions=new Set(), crossed=new Set()
-  while(game.winner===null && game.tick<2500) {
+  while(game.winner===null && game.tick<4500) {
     if(game.tick%10===0) for(const player of bots) {
       const view=playerView(game,player,fog[player])
       for(const cmd of botCommands(view,player)) {

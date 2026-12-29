@@ -1,3 +1,4 @@
+import {barracksOptions,defaultTroop} from '../web/army.js'
 import {advancement} from '../web/epochs.js'
 import { costs } from './sim.js'
 
@@ -52,8 +53,8 @@ export function botCommands(view,player) {
   const next=advancement(p,view.settings)
   const required=next?.required??2
   const funds={...p}
-  const pay = kind => {
-    const entries=Object.entries(kind==='advance'?next.price:costs[kind])
+  const pay = (kind,price) => {
+    const entries=Object.entries(price??(kind==='advance'?next.price:costs[kind]))
     if (!entries.every(([key,n])=>funds[key]>=n)) return false
     for (const [key,n] of entries) funds[key]-=n
     return true
@@ -94,12 +95,22 @@ export function botCommands(view,player) {
       result.push({type:'train',ids:[town.id],kind:'villager'})
   }
   let strength=troops.length+barracks.reduce((n,b)=>n+b.queue.length,0)
+  const profile=view.settings?.profile
+  const troop=p.upgrades&&defaultTroop(profile,p)
+  const offers=p.upgrades?barracksOptions(profile,p).upgrade:[]
+  const busy=new Set(barracks.flatMap(b=>b.queue.filter(j=>j.kind==='upgrade').map(j=>j.unit)))
   for (const b of barracks) {
     if (b.buildLeft || b.queue.length || strength>=10) continue
     if (next && p.epoch<=3 && !town?.queue.some(j=>j.kind==='advance') && strength>=5 &&
         !visible.length && town) continue
-    if (pay('soldier')) {
-      result.push({type:'train',ids:[b.id],kind:'soldier'})
+    const upgrade=offers.find(u=>!busy.has(u.id)&&troops.some(t=>t.unit===u.previous))
+    if(upgrade&&pay('upgrade',upgrade.upgrade.price)){
+      result.push({type:'upgrade',ids:[b.id],kind:upgrade.id})
+      busy.add(upgrade.id)
+      continue
+    }
+    if (pay('soldier',troop?.price)) {
+      result.push({type:'train',ids:[b.id],kind:troop?.id??'soldier'})
       strength++
     }
   }
