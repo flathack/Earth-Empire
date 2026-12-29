@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {person} from '../web/people.js'
+import {releaseRig} from '../web/rig.js'
+
+const cases=[[false,'','villager','villager'],[true,'spear','spearman','soldier'],[true,'rifle','marine','soldier'],[false,'','priest','priest']]
+
+test('shoulder vertices blend between torso and upper arms without moving headgear',()=>{
+  for(const [soldier,gear,unit,type] of cases){
+    const root=person(soldier,0x4398cc,1,gear,unit)
+    let skin
+    root.traverseVisible(node=>{if(node.isSkinnedMesh)skin=node})
+    assert.ok(skin,unit)
+    const idx=skin.geometry.attributes.skinIndex,w=skin.geometry.attributes.skinWeight,p=skin.geometry.attributes.position
+    const armWeights=new Map()
+    let blended=0,first=-1,arm=-1,plain=-1
+    for(let i=0;i<idx.count;i++){
+      const bs=[0,1,2,3].map(j=>idx.getComponent(i,j)),ws=[0,1,2,3].map(j=>w.getComponent(i,j))
+      assert.ok(Math.abs(ws.reduce((a,b)=>a+b,0)-1)<1e-6,unit+' normalized')
+      if(bs[0]!==6)continue
+      const y=p.getY(i),x=Math.abs(p.getX(i))
+      if(y>1.5){
+        for(let j=1;j<4;j++)assert.ok(bs[j]<7||bs[j]===6,unit+' head bound to arm')
+        continue
+      }
+      const slot=bs.findIndex((bone,j)=>j>0&&bone>=7&&ws[j]>0)
+      if(slot>0){
+        blended++
+        armWeights.set(bs[slot],Math.max(armWeights.get(bs[slot])??0,ws[slot]))
+        assert.ok(ws[slot]>0&&ws[slot]<=.381,unit+' shoulder weight')
+        assert.ok(y>=1.1&&y<=1.47&&x>=.1,unit+' shoulder location')
+        if(first<0){first=i;arm=bs[slot]}
+      }else if(plain<0&&y>1.0&&y<1.3&&x<.08)plain=i
+    }
+    assert.ok(blended>0,unit+' has blended shoulders')
+    assert.ok(armWeights.size>=1,unit+' arm bones')
+    assert.ok(plain>=0,unit+' chest control')
+    root.updateMatrixWorld(true)
+    skin.skeleton.update()
+    const point=new T.Vector3(),base=new T.Vector3(),chest=new T.Vector3()
+    skin.getVertexPosition(first,point);base.copy(point)
+    skin.getVertexPosition(plain,chest)
+    const bone=skin.skeleton.bones[arm]
+    bone.rotation.x+=.5
+    root.updateMatrixWorld(true)
+    skin.skeleton.update()
+    skin.getVertexPosition(first,point)
+    assert.ok(point.distanceTo(base)>.001,unit+' shoulder follows arm')
+    const after=new T.Vector3()
+    skin.getVertexPosition(plain,after)
+    assert.ok(after.distanceTo(chest)<1e-6,unit+' chest stays still')
+    assert.equal(skin.visible,true)
+    releaseRig(root)
+  }
+})
