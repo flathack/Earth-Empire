@@ -1,3 +1,4 @@
+import {availableWorker} from './workforce.js'
 import {checkSite,buildingCosts} from '../web/construction.js'
 
 // Plan enough room for at least two fields before committing the granary.
@@ -21,7 +22,7 @@ export function farmOrder(view,town,own,workers,resources){
   if(!granary&&berries.some(e=>e.hp>500))return
   const growers=workers.filter(w=>fields.some(f=>w.order?.target===f.id))
   if(growers.length>=Math.min(3,Math.max(1,Math.floor(workers.length/2))))return
-  const available=workers.filter(w=>!w.load&&!growers.includes(w)&&(!w.order||w.order.type==='gather'))
+  const available=workers.filter(w=>availableWorker(w)&&!growers.includes(w))
   const worker=available.find(w=>!w.order)??available.find(w=>berries.some(e=>w.order.target===e.id))??available[0]
   if(!worker)return
   const ids=[worker.id]

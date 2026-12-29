@@ -1,3 +1,4 @@
+import {assignWork,availableWorker} from './workforce.js'
 import {farmOrder} from './bot-farms.js'
 import {checkSite} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
@@ -10,7 +11,6 @@ import { costs, hostile } from './sim.js'
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
-const resource = { berries:'food', iron:'iron', tree:'wood', gold:'gold', stone:'stone' }
 const threat = { soldier:0, villager:1, barracks:2, archery:2, house:3, town:3, capital:3, settlement:4, granary:4, farm:5 }
 
 // Manual p. 30 describes Medium as the default. AoC readme_aoc.txt
@@ -44,7 +44,7 @@ function miningSite(view,town,workers,resources,own,visible){
     e.hp>=100&&distance(town,e)>=8&&e.z*town.z>0&&
     !visible.some(enemy=>distance(enemy,e)<12))
   for(const mine of mines){
-    const miner=workers.find(w=>w.order?.type==='gather'&&w.order.target===mine.id&&!w.load)
+    const miner=workers.find(w=>w.order?.type==='gather'&&w.order.target===mine.id&&availableWorker(w))
     if(!miner)continue
     const bearing=Math.atan2(mine.z-town.z,mine.x-town.x)
     for(const offset of [0,1,-1,2,-2,3,-3,4,-4]){
@@ -142,35 +142,19 @@ export function botCommands(view,player) {
     const order=farmOrder(view,town,own,workers,resources)
     if(order&&(order.type==='gather'||pay(order.kind)))result.push(order)
   }
-  const idle=workers.filter(e=>!e.order&&result[0]?.ids[0]!==e.id)
+  const builders=workers.filter(w=>availableWorker(w)&&
+    !own.some(e=>e.type==='farm'&&w.order?.target===e.id)).sort((a,b)=>Number(!!a.order)-Number(!!b.order))
   if(town&&!result.length&&!building&&workers.length>=4&&barracks.length>=2&&
     funds.wood>=costs.settlement.wood+(barracks.length<required?costs.barracks.wood:0)){
     const site=miningSite(view,town,workers,resources,own,visible)
     if(site&&pay('settlement'))result.push(site)
   }
-  if (town && idle.length) {
+  if (town && !result.length && builders.length) {
     if (building && !workers.some(e=>e.order?.type==='build' && e.order.target===building.id)) {
-      result.push({ type:'build',ids:[idle.shift().id],target:building.id })
-    } else if (!result.length&&barracks.length<required) {
+      result.push({ type:'build',ids:[builders[0].id],target:building.id })
+    } else if (!building&&barracks.length<required) {
       const site=siteFor(town,view.entities)
-      if (site && pay('barracks')) result.push({ type:'build',ids:[idle.shift().id],kind:'barracks',...site })
-    }
-    // Allocate by desired worker shares. Count current trips, including workers
-    // carrying goods back to the town, to avoid disrupting deliveries.
-    const desired={ food:3, iron:2, wood:barracks.length<required?2:1, gold:next&&p.gold<next.price.gold?2:0, stone:0 }
-    const assigned={food:0,iron:0,wood:0,gold:0,stone:0}
-    for(const w of workers) {
-      const src=resources.find(e=>w.order?.target===e.id)
-      if(src) assigned[resource[src.type]]++
-    }
-    for (const w of idle) {
-      const choices=resources.filter(e=>desired[resource[e.type]]>0)
-      const score=e=>desired[resource[e.type]]/(1+assigned[resource[e.type]])
-      choices.sort((a,b)=>score(b)-score(a) || distance(a,town)-distance(b,town))
-      const src=choices[0]
-      if (!src) break
-      result.push({type:'gather',ids:[w.id],target:src.id})
-      assigned[resource[src.type]]++
+      if (site && pay('barracks')) result.push({ type:'build',ids:[builders[0].id],kind:'barracks',...site })
     }
   }
 
@@ -202,6 +186,8 @@ export function botCommands(view,player) {
     }
   }
 
+  if(town)assignWork({view,player,town,barracks,troops,workers,orders:result,
+    limit:level.limit,troop,offers,next},funds,resources)
   const army=!town && !troops.length ? workers : troops
   deploy(result,view,{level,army,town,barracks,enemies,visible})
   return result

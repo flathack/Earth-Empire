@@ -18,7 +18,9 @@ Das lokale Grundspielhandbuch nennt auf Seite 30 die drei Stufen und Mittel als 
 
 Für reproduzierbare Wiederholungen bleibt die Schwierigkeit eines gespeicherten Raums erhalten. Die AoC-Readme beschreibt bei geladenen Spielständen die Übernahme der aktuellen Einstellung. Ältere Flusswacht-Spielstände ohne Schwierigkeitsfeld verwenden Mittel. Eine Wiederholung spielt die aufgezeichneten Befehle ab. Beim Weiterspielen eines alten Spielstands trifft die aktualisierte KI neue Entscheidungen.
 
-## Vergleich auf der Flusskarte
+## Vergleich auf der Flusskarte vor der Umverteilung (b580cd0)
+
+Die folgende Tabelle und der Messbericht dokumentieren den Ausgangsstand. Der [Vergleich der Arbeitsverteilung](arbeitsverteilung.md) erfasst auch vertauschte Startpositionen.
 
 Die beiden KIs starten jeweils auf der Nordseite bei (10, −16) und (−25, −23), auf den Plätzen 2 und 4. Zwei Beobachter belegen die übrigen Plätze. Die Simulation läuft mit zehn Schritten je Spielsekunde. Die Karte ist fest vorgegeben. Der Test vergleicht die Startpositionen aller sechs Läufe und zusätzlich den vollständigen Anfangszustand je Regelprofil ohne das Schwierigkeitsfeld.
 
