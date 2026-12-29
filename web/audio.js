@@ -65,6 +65,15 @@ export function gameAudio(t,listener){
     for(const entry of entries)if(entry)voiceBuffers[entry[0]]=entry[1]
     if(voicePending){const kind=voicePending;voicePending=null;playVoice(kind)}
   }
+  async function loadRecorded(context){
+    const names=['alarm','ambient','cannon','complete','music','oar','strike','ui','work']
+    const entries=await Promise.all(names.map(async name=>{
+      const response=await fetch('/audio/'+name+'.ogg')
+      if(!response.ok)throw Error('audio '+name)
+      return [name,await context.decodeAudioData(await response.arrayBuffer())]
+    }))
+    return Object.fromEntries(entries)
+  }
   function report(kind){
     if(!enabled()||performance.now()-reportAt<2200)return
     if(!current.captions&&(current.mute||!current.voice))return
@@ -85,22 +94,30 @@ export function gameAudio(t,listener){
     return source
   }
   function start(){
-    ctx=new AudioContext()
-    buffers=instruments(ctx)
-    const limiter=ctx.createDynamicsCompressor()
-    limiter.connect(ctx.destination)
+    const context=new AudioContext()
+    ctx=context
+    const limiter=context.createDynamicsCompressor()
+    limiter.connect(context.destination)
     for(const name of ['music','ambient','effects','ui','voice']){
-      const bus=buses[name]=ctx.createGain()
+      const bus=buses[name]=context.createGain()
       bus.gain.value=current[name]/100
       bus.connect(limiter)
-      if(name==='music'||name==='ambient'){
+    }
+    const begin=loaded=>{
+      if(ctx!==context)return
+      buffers=loaded
+      for(const name of ['music','ambient']){
         const source=sourceFor(name)
         source.loop=true
-        source.connect(bus)
+        source.connect(buses[name])
         source.start()
       }
     }
-    loadVoices(ctx).catch(()=>{})
+    loadRecorded(context).then(begin).catch(()=>{
+      if(ctx!==context)return
+      begin(instruments(context))
+    })
+    loadVoices(context).catch(()=>{})
   }
   function apply(settings=current){
     current=settings
@@ -120,7 +137,7 @@ export function gameAudio(t,listener){
     }
   }
   function play({kind,rank,gain,pan}){
-    if(!enabled()||!ctx||current.mute||ctx.state!=='running')return
+    if(!enabled()||!ctx||!buffers||!buffers[kind]||current.mute||ctx.state!=='running')return
     const bus=kind==='ui'?'ui':'effects'
     if(!current[bus]||ctx.currentTime<(recent.get(kind)??0))return
     const slot=availableSlot(active,rank)

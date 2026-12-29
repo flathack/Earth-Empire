@@ -10,14 +10,14 @@ Der Ton startet frühestens nach einer Eingabe im Browser. Das Spiel pausiert di
 
 | Kanal | Herkunft und Verfahren |
 | --- | --- |
-| Musik | Eigene Folge aus acht Takten in [instruments.js](../web/instruments.js), zwei gezupfte Stimmen mit Grundton und Obertönen, 80 Schläge je Minute, 24 Sekunden pro Durchlauf |
-| Umgebung | Lokal gefiltertes Rauschen mit langsam wechselnder Lautstärke für Wind |
-| Arbeit und Fahrzeuge | Kurzer Holzanschlag bei Baufortschritt und wachsender Traglast, Wassergeräusch bei bewegten Booten |
-| Kampf | Metallischer Treffer, tiefer Impuls für Geschützfeuer und Warnton bei eigenen Verlusten an Lebenspunkten |
-| Bedienung | Abklingende Töne für übermittelte Befehle und abgeschlossene Gebäude |
+| Musik | Eigene Aufnahme aus acht Takten in [instruments.js](../web/instruments.js), `music.ogg`, zwei gezupfte Stimmen mit Grundton und Obertönen, 80 Schläge je Minute, 24 Sekunden pro Durchlauf |
+| Umgebung | Eigene Aufnahme eines lokal gefilterten Rauschens mit langsam wechselnder Lautstärke für Wind, `ambient.ogg`, 7 Sekunden Schleife |
+| Arbeit und Fahrzeuge | Eigene Aufnahmen für Holzanschlag und Traglast (`work.ogg`) sowie Wassergeräusch bei bewegten Booten (`oar.ogg`) |
+| Kampf | Eigene Aufnahmen für metallischen Treffer (`strike.ogg`), Geschützfeuer (`cannon.ogg`) und Warnton bei eigenen Verlusten (`alarm.ogg`) |
+| Bedienung | Eigene Aufnahmen für übermittelte Befehle (`ui.ogg`) und abgeschlossene Gebäude (`complete.ogg`) |
 | Sprache | Eigene Aufnahmen der beiden Meldungen auf Deutsch und Englisch in `web/audio/`, erzeugt mit Piper 1.9.3, standardmäßig 0 % |
 
-Musik, Umgebung, Effekte und Bedienung werden beim Start im Browser berechnet. Die beiden festen Sprachmeldungen zu Angriff und Fertigstellung liegen als eigene Mono-Vorbis-Aufnahmen in [web/audio](../web/audio/README.md) bei. Die Texte stammen aus [language.js](../web/language.js); die deutschen Aufnahmen verwenden `de_DE-thorsten-medium` (Thorsten-Voice, CC0), die englischen `en_US-ljspeech-medium` (LJSpeech, Public Domain). Die Modelldateien selbst gehören nicht zum Projekt; Herkunft, Größen und SHA-256-Prüfsummen stehen im [Manifest](../web/audio/manifest.json). Es werden keine Aufnahmen, Samples oder Musikdateien Dritter mitgeliefert. Gesprochen werden ausschließlich diese beiden Meldungen; Chat, Spielernamen und andere Texte werden nie übergeben. Ohne Sprachkanal bleiben die Meldungen als Untertitel verfügbar. Aufnahmen für weitere Fahrzeugklassen fehlen noch.
+Die neun Instrumentaufnahmen werden aus [instruments.js](../web/instruments.js) mit [render-audio.mjs](../tools/render-audio.mjs) erzeugt und als Mono-Vorbis-Dateien in [web/audio](../web/audio/README.md) ausgeliefert. Fehlen sie im Browser, erzeugt der Client dieselben Klänge im Speicher als Rückfall. Die beiden festen Sprachmeldungen zu Angriff und Fertigstellung liegen ebenfalls als eigene Mono-Vorbis-Aufnahmen bei. Die Texte stammen aus [language.js](../web/language.js); die deutschen Aufnahmen verwenden `de_DE-thorsten-medium` (Thorsten-Voice, CC0), die englischen `en_US-ljspeech-medium` (LJSpeech, Public Domain). Die Modelldateien selbst gehören nicht zum Projekt; Herkunft, Größen und SHA-256-Prüfsummen aller dreizehn Aufnahmen stehen im [Manifest](../web/audio/manifest.json). Es werden keine Aufnahmen, Samples oder Musikdateien Dritter mitgeliefert. Gesprochen werden ausschließlich diese beiden Meldungen; Chat, Spielernamen und andere Texte werden nie übergeben. Ohne Sprachkanal bleiben die Meldungen als Untertitel verfügbar. Aufnahmen für weitere Fahrzeugklassen fehlen noch.
 
 ## Auswahl im Gefecht
 
@@ -37,6 +37,6 @@ node tests/controls.mjs
 EARTH_IMAGE=$(docker compose images -q earth) ARMY_BROWSER=1 node tests/army-load.mjs
 ```
 
-Der [Browser-Test](../tests/sound.mjs) prüft in Deutsch und Englisch die erste Eingabe, Signalpegel, die geladene Sprachaufnahme, Stummschaltung, Untertitel, Speichern, Verwerfen, Neuladen und Fokusereignisse. Er bewertet keine Aussprache. Der [Ereignistest](../tests/sound.test.js) löst in EE und AoC je 2.048 gleichzeitige Schüsse aus. Alarm und Treffer bleiben als zwei getrennte Geräusche erhalten. Außerdem prüft er die Grenze von sechs Kurzklängen, die Ersetzung bei höherer Priorität, Pegel und Übergänge der lokal erzeugten Signale sowie Größe, Ogg-Kopf und SHA-256-Prüfsummen aller Sprachaufnahmen gegen das Herkunftsmanifest.
+Der [Browser-Test](../tests/sound.mjs) prüft in Deutsch und Englisch die erste Eingabe, Signalpegel, die geladene Sprachaufnahme, Stummschaltung, Untertitel, Speichern, Verwerfen, Neuladen und Fokusereignisse. Er bewertet keine Aussprache. Der [Ereignistest](../tests/sound.test.js) löst in EE und AoC je 2.048 gleichzeitige Schüsse aus. Alarm und Treffer bleiben als zwei getrennte Geräusche erhalten. Außerdem prüft er die Grenze von sechs Kurzklängen, die Ersetzung bei höherer Priorität, Pegel und Übergänge der Instrumentsignale sowie Größe, Ogg-Kopf und SHA-256-Prüfsummen aller Instrument- und Sprachaufnahmen gegen das Herkunftsmanifest.
 
 Am 29.12.2026 auf Ryzen 9 9900X3D, RTX 4090, Chromium 161.0.8219.4 und Vulkan unter Linux geprüft. Die Oberfläche blieb bei 1280 × 800, 1024 × 640, 800 × 600 und 640 × 480 in beiden Sprachen innerhalb der Fensterbreite. Der zusätzliche Live-Test mit 2.048 Soldaten bei 1280 × 800 und sieben weiteren Clients erreichte in EE und AoC je 60 FPS bei p95 von 16,8 bzw. 16,7 ms.

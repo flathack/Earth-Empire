@@ -85,21 +85,31 @@ test('the local score and effects are deterministic, audible and below full scal
   assert.deepEqual(audioSettings({music:101,effects:-1,ui:'5',voice:NaN,mute:'false'}),audioSettings())
 })
 
-test('original voice recordings match their provenance manifest and Ogg container',()=>{
+test('original recordings match their provenance manifest and Ogg container',()=>{
   const manifest=JSON.parse(readFileSync(new URL('../web/audio/manifest.json',import.meta.url),'utf8'))
   assert.equal(manifest.version,1)
   assert.equal(manifest.voices.length,4)
+  assert.equal(manifest.recordings.length,9)
   assert.match(manifest.generator.name,/Piper/)
+  const check=entries=>{
+    for(const entry of entries){
+      const file=new URL('../web/audio/'+entry.file,import.meta.url)
+      const data=readFileSync(file)
+      assert.equal(data.length,entry.bytes)
+      assert.equal(data.subarray(0,4).toString('latin1'),'OggS')
+      assert.equal(createHash('sha256').update(data).digest('hex'),entry.sha256)
+    }
+    assert.equal(new Set(entries.map(entry=>entry.file)).size,entries.length)
+  }
   for(const voice of manifest.voices){
     assert.ok(['de','en'].includes(voice.language))
     assert.ok(['alarm','complete'].includes(voice.event))
     assert.match(voice.modelLicense,/^(CC0|Public Domain)$/)
     assert.match(voice.modelSource,/huggingface\.co\/rhasspy\/piper-voices/)
-    const file=new URL('../web/audio/'+voice.file,import.meta.url)
-    const data=readFileSync(file)
-    assert.equal(data.length,voice.bytes)
-    assert.equal(data.subarray(0,4).toString('latin1'),'OggS')
-    assert.equal(createHash('sha256').update(data).digest('hex'),voice.sha256)
   }
-  assert.equal(new Set(manifest.voices.map(voice=>voice.file)).size,4)
+  assert.deepEqual(manifest.recordings.map(entry=>entry.kind).sort(),
+    ['alarm','ambient','cannon','complete','music','oar','strike','ui','work'])
+  for(const recording of manifest.recordings)assert.match(recording.source,/instrument/i)
+  check(manifest.voices)
+  check(manifest.recordings)
 })
