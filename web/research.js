@@ -43,7 +43,7 @@ export const technologies=Object.entries(lines).flatMap(([resource,rows])=>
   })))
 // Technology 69, effect 937 sets the tribute fee to 25 per 100.
 technologies.push({id:'commercialLaw',epoch:5,price:{wood:100,iron:100},site:'university',
-  de:'Handelsrecht',en:'Commercial Law',ticks:50,fee:25})
+  de:'Handelsrecht',en:'Commercial Law',ticks:50,fee:kernel.tribute_fee(true)})
 // Both profiles use group 8 for sight and the first two HP upgrades.
 // Group 50 includes the same river structures and additional later types.
 for(const [id,epoch,wood,iron,de,en,requires] of [
