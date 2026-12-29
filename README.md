@@ -26,7 +26,11 @@ Für 50 Holz und 40 Stein ein Haus im markierten Bereich eines Stadtzentrums ode
 
 Für [Bau und Reparatur](docs/bauen.md) mit Umschalt weitere Bauplätze vormerken. Eine ausgewählte Baustelle lässt sich mit Entf abbrechen. Für die Reparatur Bürger auswählen und mit der rechten Maustaste auf ein beschädigtes eigenes Gebäude klicken.
 
-Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und Ressourcen bleiben auf dem letzten bekannten Stand, bis sie erneut sichtbar sind. Räume beginnen mit dem ersten Spieler. Für ein Duell oben rechts „Neue Partie gegen Computer“ wählen. Der Computer sammelt, baut, forscht und greift nach etwa einer Spielminute an. Freie Plätze in Mehrspielerräumen bleiben unbesetzt. Die Einheiten umgehen Gebäude und passieren die Brücke. Marschierende Gruppen weichen einander aus. Bei Sammelaufträgen können sich Einheiten noch überlagern. Sichtweiten und Kampfwerte sind vorläufig. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
+Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und Ressourcen bleiben auf dem letzten bekannten Stand, bis sie erneut sichtbar sind. Ohne Teamwahl beginnt die Simulation mit dem ersten Spieler. Für ein Duell oben rechts „Neue Partie gegen Computer“ wählen. Der Computer sammelt, baut, forscht und greift nach etwa einer Spielminute an. Freie Plätze in Mehrspielerräumen bleiben unbesetzt. Die Einheiten umgehen Gebäude und passieren die Brücke. Marschierende Gruppen weichen einander aus. Bei Sammelaufträgen können sich Einheiten noch überlagern. Sichtweiten und Kampfwerte sind vorläufig. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
+
+### Teamspiel
+
+Oben rechts einen neuen Raum mit zwei bis acht Plätzen anlegen und **Vor dem Start Teams wählen** aktivieren. Den Einladungslink in getrennten Browserprofilen öffnen. Sobald alle Spieler ihr Team gewählt und **Bereit** gedrückt haben, startet Spieler 1 die Partie. Verbündete teilen die Sicht. Die Eingabetaste öffnet den Chat. [Anleitung, Bilder und Prüfungen](docs/teamspiel.md)
 
 ### Entwicklung
 

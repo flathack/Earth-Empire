@@ -78,10 +78,30 @@ function pay(player,kind,price=costs[kind]) {
   return true
 }
 
+// Fixed teams are assigned before the first tick. Legacy matches and
+// free-for-all rooms have no team array and each seat fights independently.
+export function hostile(game,a,b){
+  return a>=0 && b>=0 && a!==b && (!game.teams || game.teams[a]!==game.teams[b])
+}
+
+function contenders(game){
+  return new Set(game.entities.filter(e=>e.owner>=0&&e.hp>0&&!game.players[e.owner].resigned&&
+    (!game.movement||!e.planned)&&!['farm','granary','house'].includes(e.type)).map(e=>e.owner))
+}
+
 export function command(game,owner,cmd) {
   if (game.winner !== null) return 'finished'
-  if (!Number.isInteger(owner) || !game.players[owner] || !cmd ||
-      !Array.isArray(cmd.ids) || !cmd.ids.length || cmd.ids.length>200) return 'invalid'
+  if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
+  if (game.players[owner].resigned) return 'finished'
+  if (cmd.type==='resign') {
+    // A resignation acts only on the authenticated seat. Never let a second
+    // command in the same tick eliminate the last remaining side too.
+    const alive=contenders(game)
+    if(!alive.has(owner)||![...alive].some(other=>hostile(game,owner,other)))return 'finished'
+    game.players[owner].resigned=true
+    return null
+  }
+  if (!Array.isArray(cmd.ids) || !cmd.ids.length || cmd.ids.length>200) return 'invalid'
   const ids = new Set(cmd.ids)
   const units = game.entities.filter(e => ids.has(e.id))
   if (units.length !== ids.size || units.some(e => e.owner!==owner)) return 'ownership'
@@ -193,7 +213,7 @@ export function command(game,owner,cmd) {
     order = {type,x,z}
     if(cmd.engage===true)order.engage=true
   } else if (type==='attack') {
-    if (!target || target.planned || target.owner===owner || target.owner===-1) return 'target'
+    if (!target || target.planned || !hostile(game,owner,target.owner)) return 'target'
     if(!units.some(e=>hit(game,e,target)>0))return 'targetClass'
     order = {type,target:target.id}
   } else if (type==='build' || type==='gather') {
@@ -434,7 +454,7 @@ function engage(game,e,zones){
   const range=Math.max(.7,weapon?.range??0)
   let target,best=Infinity
   for(const other of game.entities){
-    if(other.owner<0||other.owner===e.owner||!other.hp||other.planned)continue
+    if(!hostile(game,e.owner,other.owner)||!other.hp||other.planned)continue
     const d=(other.x-e.x)**2+(other.z-e.z)**2
     if(d>=best||d>(range+radius(other))**2||!seesContact(e,other)||!hit(game,e,other))continue
     target=other
@@ -524,6 +544,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   }
   if (!target?.hp || a.type==='build' && !target.buildLeft || a.type==='repair'&&target.hp===target.maxHp) {e.order=null;return}
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
+  if(a.type==='attack'&&!hostile(game,e.owner,target.owner)){e.order=null;return}
   const weapon=a.type==='attack'&&e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
   const reach=weapon?radius(target)+Math.max(.7,weapon.range):
     target.type==='farm'?.5:radius(target)+.7
@@ -577,6 +598,10 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
 export function step(game) {
   if (game.winner!==null) return
   game.tick++
+  // Resolve departures before movement, combat and production. Keep the
+  // victory transition on a tick boundary for saves and replay checksums.
+  if(game.players.some(p=>p.resigned))
+    game.entities=game.entities.filter(e=>!game.players[e.owner]?.resigned)
   const byId=new Map(game.entities.map(e=>[e.id,e]))
   // The start-of-tick house count is shared by every attacker.
   const zones=moraleZones(game.entities,game.settings?.moraleMode)
@@ -629,6 +654,8 @@ export function step(game) {
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
   game.entities=game.entities.filter(e=>e.hp>0)
-  const alive=new Set(game.entities.filter(e=>e.owner>=0&&(!game.movement||!e.planned)&&!['farm','granary','house'].includes(e.type)).map(e=>e.owner))
-  if (game.players.length>1 && alive.size===1) game.winner=alive.values().next().value
+  if(game.players.length>1){
+    const alive=[...contenders(game)]
+    if(alive.length&&!alive.some(owner=>hostile(game,owner,alive[0])))game.winner=Math.min(...alive)
+  }
 }

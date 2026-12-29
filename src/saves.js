@@ -1,3 +1,4 @@
+import {validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
 import {rules} from './replay.js'
 import {settingsFor} from '../web/epochs.js'
@@ -9,6 +10,15 @@ export function checkSave(data){
   if(data.version!==1||!Array.isArray(data.seats)||data.seats.length!==data.game?.players?.length)
     throw new IncompatibleSave('Unbekannte Spielstandversion')
   if(data.replay&&data.replay.rules!==rules)throw new IncompatibleSave('Unbekannte Simulationsversion')
+  const {lobby,seats,game,replay}=data
+  if(lobby!==undefined&&(data.solo||game.tick!==0||game.teams!==undefined||
+      !validTeams(lobby,seats.length)||replay?.orders?.length))
+    throw new IncompatibleSave('Ungültige Lobby')
+  if(game.teams!==undefined||replay?.initial?.game?.teams!==undefined){
+    if(data.solo||!validTeams(game.teams,seats.length)||new Set(game.teams).size<2||
+       (replay&&JSON.stringify(game.teams)!==JSON.stringify(replay.initial?.game?.teams)))
+      throw new IncompatibleSave('Ungültige Teamzuordnung')
+  }
   const settings=data.game.settings
   const initial=data.replay?.initial?.game?.settings
   if(settings===undefined&&initial===undefined)return // Early river scenarios.

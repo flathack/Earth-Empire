@@ -7,10 +7,28 @@
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <canvas id="world"></canvas>
-<header><strong>EARTH EMPIRE</strong><span id="age">Flusswacht</span><div id="stock"></div><button id="room">Partie</button></header>
+<header><strong>EARTH EMPIRE</strong><span id="age">Flusswacht</span><div id="stock"></div><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="room">Partie</button></header>
 <div id="notice" role="status">Die Flusslandschaft wird geladen …</div>
 <div id="lost" role="alert" hidden><p>Grafikverbindung verloren. Die Partie läuft weiter.</p><button id="reload">Mit niedriger Auflösung neu laden</button></div>
 <div id="box" hidden></div>
+<div id="chat-feed" class="chat-log" aria-hidden="true"></div>
+<div id="team-chat" hidden>
+  <div class="lobby-title"><b id="chat-team"></b><button id="chat-close">Schließen</button></div>
+  <div id="messages" class="chat-log" role="log"></div>
+  <label id="chat-destination">Senden an
+    <select id="chat-channel">
+      <option value="allies">Verbündete</option>
+      <option value="all">Alle</option>
+      <option value="enemies">Gegner</option>
+      <option value="custom">Auswahl</option>
+    </select>
+  </label>
+  <div id="chat-recipients" hidden></div>
+  <form id="chat-form" class="chat-entry">
+    <label><span id="chat-audience">Nachricht</span><input id="chat-input" required maxlength="240" autocomplete="off"></label>
+    <button>Senden</button>
+  </form>
+</div>
 <footer>
 <section><b id="name">Flusswacht</b><div id="info"></div><div id="actions"></div></section>
 <aside><span id="status"></span><br>Linksklick · Auswählen &nbsp; Rechtsklick · Auftrag<br>WASD · Kamera &nbsp; Rad · Zoom &nbsp; Q/E · Drehen</aside>
@@ -53,16 +71,57 @@
     </fieldset>
     <button type="button" id="solo">Neue Partie gegen Computer</button>
     <h3>Mehrspieler</h3>
-    <p>Für eine gemeinsame Partie denselben Raumnamen in zwei Browserprofilen öffnen.</p>
+    <p>Für eine gemeinsame Partie denselben Raum in getrennten Browserprofilen öffnen.</p>
     <div class="room-grid">
       <label>Raum <input name="room" required pattern="[a-zA-Z0-9_\-]{1,48}" maxlength="48" spellcheck="false"></label>
       <label>Plätze <input name="count" type="number" value="2" min="2" max="8" required></label>
     </div>
+    <label class="team-option"><input name="lobby" type="checkbox" value="1"> Vor dem Start Teams wählen und auf alle Spieler warten</label>
     <div class="lobby-actions">
       <button type="submit">Beitreten</button>
       <button type="button" id="cancel">Zurück</button>
     </div>
+    <button type="button" id="resign" hidden>Aktuelle Partie aufgeben</button>
   </form>
+</dialog>
+<dialog id="waiting" aria-labelledby="waiting-title">
+  <div class="lobby-title">
+    <h2 id="waiting-title"></h2>
+    <button id="switch-room">Raum wechseln</button>
+  </div>
+  <p id="waiting-settings"></p>
+  <div class="waiting-grid">
+    <div>
+      <div id="seats"></div>
+      <p id="waiting-hint"></p>
+      <div class="lobby-actions">
+        <label>Mein Team <select id="team"></select></label>
+        <button id="ready" aria-pressed="false">Bereit</button>
+      </div>
+      <button id="start-match" hidden disabled>Partie starten</button>
+    </div>
+    <div class="waiting-chat">
+      <b>Raumchat</b>
+      <div id="waiting-messages" class="chat-log" role="log"></div>
+      <form id="waiting-form" class="chat-entry">
+        <label>An alle im Raum <input id="waiting-input" required maxlength="240" autocomplete="off"></label>
+        <button>Senden</button>
+      </form>
+      <div class="invite-row">
+        <label>Einladungslink <input id="invite" readonly></label>
+        <button id="copy-invite">Kopieren</button>
+      </div>
+    </div>
+  </div>
+  <p id="waiting-error" role="alert" hidden></p>
+</dialog>
+<dialog id="confirm-resign" aria-labelledby="resign-title">
+  <h2 id="resign-title">Partie aufgeben?</h2>
+  <p>Du verlierst alle Einheiten und Gebäude. Das lässt sich nicht rückgängig machen.</p>
+  <div class="lobby-actions">
+    <button id="resign-no" autofocus>Abbrechen</button>
+    <button id="resign-yes">Aufgeben</button>
+  </div>
 </dialog>
 <script type="module" src="/main.js"></script>
 </html>

@@ -1,7 +1,7 @@
 import {isTown,isDepot} from '../web/civic.js'
 import {barracksOptions,defaultTroop} from '../web/army.js'
 import {advancement} from '../web/epochs.js'
-import { costs } from './sim.js'
+import { costs, hostile } from './sim.js'
 
 // River scenario opponent. Decisions depend solely on the current player's
 // view. All orders still go through the normal server checks, costs and queues.
@@ -41,13 +41,13 @@ function explore(view,origin,units) {
 
 export function botCommands(view,player) {
   const p=view.players[player]
-  if (!p || view.winner!==null) return []
+  if (!p || p.resigned || view.winner!==null) return []
   const own=view.entities.filter(e=>e.owner===player)
   const town=own.find(e=>isTown(e.type))
   const barracks=own.filter(e=>e.type==='barracks')
   const workers=own.filter(e=>e.type==='villager')
   const troops=own.filter(e=>e.type==='soldier')
-  const enemies=view.entities.filter(e=>e.owner>=0 && e.owner!==player)
+  const enemies=view.entities.filter(e=>hostile(view,player,e.owner))
   const visible=enemies.filter(e=>!e.remembered)
   const resources=view.entities.filter(e=>e.owner===-1 && !e.remembered)
   const result=[]

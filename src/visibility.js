@@ -1,6 +1,7 @@
 // The river scenario uses a one-metre grid. Radii are provisional scenario
 // values. Persist only cells and last sightings, never references to live units.
 const size = 100
+const observerVision = '2'.repeat(size * size)
 const cell = value => Math.max(0, Math.min(size - 1, Math.floor(value + 50)))
 const index = e => cell(e.z) * size + cell(e.x)
 const buildings = new Set(['house', 'town', 'capital', 'settlement', 'barracks', 'archery', 'farm', 'granary'])
@@ -43,8 +44,11 @@ export function updateVision(game, previous = [], revealMap = false) {
     // 0 unknown, 1 explored, 2 visible. ASCII bytes allow fast row fills.
     const grid = old ? Buffer.from(old.vision.replaceAll('2', '1'), 'ascii')
       : Buffer.alloc(size * size, revealMap ? 49 : 48)
+    // Fixed teams share current sight from live units only. Keep the
+    // exploration record and last sightings independent for each seat.
     for (const e of entities) {
-      if (e.owner === player && e.hp > 0 && !e.planned) reveal(grid, e)
+      if (e.owner < 0 || !(e.hp > 0) || e.planned) continue
+      if (e.owner === player || (game.teams && game.teams[e.owner] === game.teams[player])) reveal(grid, e)
     }
     const vision = grid.toString('ascii')
     // A vanished building remains remembered until the location is revisited.
@@ -68,6 +72,12 @@ export function canTarget(game, fog, cmd) {
 }
 
 export function playerView(game, player, { vision, known }) {
+  // Resignation grants spectator vision for this outgoing frame only.
+  // Never write it into shared sight or persist it in exploration data.
+  if (game.players[player]?.resigned) {
+    vision = observerVision
+    known = []
+  }
   const entities = []
   for (const e of game.entities ?? []) {
     if (e.owner === player) entities.push(e)
@@ -81,6 +91,7 @@ export function playerView(game, player, { vision, known }) {
   }
   return {
     tick: game.tick, winner: game.winner, vision, entities,
+    ...(game.teams ? {teams:game.teams} : {}),
     // Legacy river saves supported only the Copper to Bronze transition.
     settings: game.settings ?? { profile:'EE', startEpoch:3, endEpoch:4, stock:'river' },
     players: game.players.map((p, i) => player === i ? p : null),

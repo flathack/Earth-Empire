@@ -225,7 +225,10 @@ export async function view(canvas,map){
   }
   map.onclick=e=>center.set((e.offsetX/map.clientWidth-.5)*100,0,(e.offsetY/map.clientHeight-.5)*100)
   canvas.onwheel=e=>{distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),7,100)}
-  window.onkeydown=e=>{if(!document.querySelector('dialog[open]'))keys.add(e.code)}
+  window.onkeydown=e=>{
+    if(!document.querySelector('dialog[open]')&&!e.target?.closest?.('input,textarea,select'))keys.add(e.code)
+  }
+  window.addEventListener('focusin',()=>keys.clear())
   window.onkeyup=e=>keys.delete(e.code)
   window.onblur=()=>keys.clear()
   function resize(){

@@ -9,6 +9,7 @@ import {epochs,advancement} from './epochs.js'
 import {setupSettings} from './settings.js'
 import {technologies,available} from './research.js'
 import {t} from './language.js'
+import {teamRoom,outcome} from './team-room.js'
 import {view} from './view.js'
 const $=id=>document.getElementById(id)
 const canvas=$('world'),lobby=$('lobby')
@@ -16,6 +17,8 @@ const params=new URLSearchParams(location.search)
 const settings=setupSettings(lobby,params)
 const lang=document.documentElement.lang
 const solo=params.has('solo')
+const waitForTeams=!solo&&params.get('lobby')==='1'
+lobby.querySelector('[name=lobby]').checked=waitForTeams
 const room=params.get('room')||(solo?'Allein':'Flusswacht'),count=solo?2:Number(params.get('count')||2)
 $('room').textContent=room+' ▾'
 lobby.querySelector('[name=room]').value=room
@@ -26,6 +29,7 @@ $('solo').onclick=()=>{
   for(const [key,value] of new FormData(lobby.querySelector('form')))url.searchParams.set(key,value)
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
+  url.searchParams.delete('lobby')
   location.assign(url)
 }
 $('cancel').onclick=()=>lobby.close()
@@ -61,16 +65,28 @@ const marchLabels={
   short:'Kurze Linie',long:'Lange Linie',loose:'Lockere Linie',staggered:'Versetzte Linie',
   deep:'Tiefer Keil',shallow:'Flacher Keil',circle:'Kreis nach vorn',outward:'Kreis nach außen'
 }
-const errors={staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
+const errors={
+  lobby:'Die Partie hat noch nicht begonnen.',team:'Teamwahl ungültig.',
+  opponents:'Mindestens zwei gegnerische Teams bilden.',ready:'Bereitschaft konnte nicht geändert werden.',
+  start:'Nur Spieler 1 kann starten, wenn alle bereit sind.',chat:'Nachricht konnte nicht gesendet werden.',
+  staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],rallySite=null,building=false,previous='',start,focused=false
+const teams=teamRoom(room,packet=>{
+  if(ws.readyState!==WebSocket.OPEN)return notice('Warte auf Verbindung')
+  ws.send(JSON.stringify(packet))
+  return true
+},()=>send('resign'),solo)
 function send(type,extra={}){
-  if(graphicsLost||game?.winner!=null)return
+  if(graphicsLost||game?.winner!=null||$('waiting').open||game?.players[player]?.resigned)return
   if(ws.readyState!==1)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify({type:'command',seq:++seq,cmd:{type,ids,...extra}}))
 }
 function priceLabel(kind,site){
   return Object.entries(buildingCosts[kind]).map(([key,n])=>
     (site?refund(site,key):n)+' '+names[key]).join(' + ')
+}
+function allied(owner){
+  return owner>=0&&owner!==player&&game.teams&&game.teams[owner]===game.teams[player]
 }
 function refresh(){
   const p=game.players[player]
@@ -99,6 +115,9 @@ function refresh(){
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t('Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+  if(e?.owner>=0&&e.owner!==player&&game.teams){
+    $('info').textContent+=' · '+t(allied(e.owner)?'Verbündet':'Feindlich')+' · '+t('Spieler')+' '+(e.owner+1)+' · Team '+(game.teams[e.owner]+1)
+  }
   if(e?.owner===player&&e.buildLeft)$('info').textContent+=' · '+t('Rückzahlung')+' '+priceLabel(e.type,e)
   if(e?.order?.type==='build')$('info').textContent+=' · '+t('Bauaufträge')+' '+(1+(e.order.pending?.length??0))
   if(e?.order?.type==='move'){
@@ -207,15 +226,21 @@ function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
   const key='earth:'+room
   let joined=false
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,count,solo,settings,token:localStorage.getItem(key)}))
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,count,solo,settings,lobby:waitForTeams,token:localStorage.getItem(key)}))
   ws.onmessage=event=>{
     const m=JSON.parse(event.data)
-    if(m.type==='error')return notice(errors[m.message]||m.message,joined?3000:0)
+    if(m.type==='chat'||m.type==='lobby-chat')return teams.receive(m)
+    if(m.type==='error'){
+      const message=errors[m.message]||m.message
+      if($('waiting').open)return teams.error(message)
+      return notice(message,joined?3000:0)
+    }
     if(m.type==='welcome'){
-      joined=true;player=m.player;localStorage.setItem(key,m.token);notice('')
+      joined=true;player=m.player;localStorage.setItem(key,m.token);teams.error('');notice('')
     }
     if(m.type!=='state')return
     game=m.game
+    teams.sync(m,player)
     if(!focused){
       const base=game.entities.find(e=>e.owner===player&&isTown(e.type))
       if(base){ids=[base.id];scene.center.set(base.x+2,0,base.z*.78)}
@@ -225,12 +250,16 @@ function connect(){
     refresh()
     if(game.winner!=null){
       rallySite=null;building=false;scene.preview(null)
-      notice(game.winner===player?'Sieg':'Niederlage',0)
+      notice(outcome(game,player),0)
+    }else if(game.players[player].resigned){
+      rallySite=null;building=false;scene.preview(null);notice('Aufgegeben · Beobachter',0)
     }
   }
   ws.onclose=e=>{
-    if(e.code===4001)return notice('Spielplatz in einem anderen Fenster geöffnet',0)
-    notice('Verbindung wird wiederhergestellt …',0)
+    const reason=e.code===4001?'Spielplatz in einem anderen Fenster geöffnet':'Verbindung wird wiederhergestellt …'
+    teams.disconnected(reason)
+    notice(reason,0)
+    if(e.code===4001)return
     setTimeout(connect,1500)
   }
 }
@@ -309,7 +338,7 @@ canvas.onpointerup=e=>{
     }
   }else if(e.button===2&&ids.length){
     const repair=target?.hp<target?.maxHp&&target.queue&&ids.every(id=>game.entities.find(u=>u.id===id)?.type==='villager')
-    const type=!target||target.remembered?'move':target.owner<0?'gather':target.owner!==player?'attack':
+    const type=!target||target.remembered?'move':target.owner<0?'gather':allied(target.owner)?'move':target.owner!==player?'attack':
       target.buildLeft?'build':repair?'repair':target.type==='farm'?'gather':'move'
     scene.confirm(hit,type==='move'&&e.ctrlKey?'attack':type)
     send(type,{engage:type==='move'&&e.ctrlKey,target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:(type==='build'||type==='move')&&e.shiftKey})
@@ -319,8 +348,9 @@ canvas.onpointerup=e=>{
   }
 }
 window.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return
   if(e.key==='Escape'&&game?.winner==null){endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
-  if(lobby.open||!game)return
+  if(!game)return
   if(!e.repeat&&$('formation')&&!e.ctrlKey&&!e.metaKey){
     if(e.code==='KeyP'){endGesture();send('stop');return}
     if(e.code==='KeyM'){

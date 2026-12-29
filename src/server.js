@@ -1,3 +1,4 @@
+import {configure,chat} from './lobby.js'
 import {checkSave,IncompatibleSave,saveMatch,interval} from './saves.js'
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
 import { botCommands } from './bot.js'
@@ -63,7 +64,7 @@ export async function createMatchServer({
     },
   })
 
-  function load(name, count, solo, requestedSettings) {
+  function load(name, count, solo, requestedSettings, lobby) {
     if (rooms.has(name)) return rooms.get(name)
     if (rooms.size >= 32) throw Error()
     const file = join(saveDir, name + '.json')
@@ -77,18 +78,19 @@ export async function createMatchServer({
       // returning client may override the live or saved match configuration.
       const settings = settingsFor(requestedSettings)
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings), solo }
+      if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
       if (solo) data.seats[1] = 'computer'
     }
     data.fog = updateVision(data.game, data.fog)
     data.replay ??= recordFrom(data.game, data.fog)
-    const room = { name, file, data, clients: new Map() }
+    const room = { name, file, data, ready:data.seats.map(()=>false), clients: new Map() }
     rooms.set(name, room)
     return room
   }
 
-  function save(room,rotate=false) {
+  function save(room,rotate=false,data=room.data) {
     try {
-      saveMatch(room.file,room.data,rotate)
+      saveMatch(room.file,data,rotate)
       return true
     } catch (error) {
       console.error('Save failed', room.name, error.code)
@@ -97,11 +99,12 @@ export async function createMatchServer({
   }
 
   function broadcast(room) {
+    const lobby=room.data.lobby?{teams:room.data.lobby,ready:room.ready}:undefined
     const online = [...room.clients.keys()]
     for (const [player, socket] of room.clients) {
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
       const game = playerView(room.data.game, player, room.data.fog[player])
-      socket.send(JSON.stringify({ type: 'state', game, online }))
+      socket.send(JSON.stringify({ type: 'state', game, online, lobby }))
     }
   }
 
@@ -129,13 +132,13 @@ export async function createMatchServer({
       try { msg = JSON.parse(raw.toString()) } catch { return reject('Ungültiges JSON') }
       if (binary || !msg || typeof msg !== 'object') return reject('Ungültige Nachricht')
       if (!room) {
-        const { room: name, token, count = 2, solo = false } = msg
-        if (typeof solo !== 'boolean' || (solo && count !== 2) || msg.type !== 'join' || typeof name !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(name) ||
+        const { room: name, token, count = 2, solo = false, lobby = false } = msg
+        if (typeof lobby !== 'boolean' || (solo && lobby) || typeof solo !== 'boolean' || (solo && count !== 2) || msg.type !== 'join' || typeof name !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(name) ||
             !Number.isInteger(count) || count < 2 || count > 8 || (token != null && typeof token !== 'string'))
           return reject('Ungültige Raumdaten')
         let match
         try {
-          match = load(name, count, solo, msg.settings)
+          match = load(name, count, solo, msg.settings, lobby)
         } catch (error) {
           if(error instanceof IncompatibleSave)return reject(error.message)
           return reject(error instanceof RangeError ? 'Ungültige Partieoptionen' : 'Raum nicht verfügbar')
@@ -161,12 +164,24 @@ export async function createMatchServer({
         clearTimeout(timeout)
         room = match
         const previous = room.clients.get(player)
+        room.ready[player]=false
         room.clients.set(player, socket)
         previous?.close(4001, 'Reconnected')
         socket.send(JSON.stringify({ type: 'welcome', player, token: key }))
         return broadcast(room)
       }
       if (room.clients.get(player) !== socket) return
+      if(msg.type==='team'||msg.type==='ready'||msg.type==='start'){
+        const error=configure(room,player,msg,data=>save(room,false,data))
+        if(error)return reject(error)
+        return broadcast(room)
+      }
+      if(msg.type==='chat'||msg.type==='lobby-chat'){
+        const error=chat(room,player,msg)
+        if(error)reject(error)
+        return
+      }
+      if(room.data.lobby)return reject('lobby')
       if (msg.type !== 'command' || !Number.isSafeInteger(msg.seq) || msg.seq <= lastSeq ||
           !msg.cmd || typeof msg.cmd.type !== 'string') return reject('Ungültiger Befehl oder Sequenz')
       lastSeq = msg.seq
@@ -183,6 +198,8 @@ export async function createMatchServer({
       clearTimeout(timeout)
       if (!room || room.clients.get(player) !== socket) return
       room.clients.delete(player)
+      room.ready[player]=false
+      if(room.data.lobby)broadcast(room)
       if (!room.clients.size && save(room)) rooms.delete(room.name)
     })
   })
@@ -199,6 +216,10 @@ export async function createMatchServer({
     }
     for (const room of rooms.values()) {
       if (room.clients.size) {
+        if(room.data.lobby){
+          if(ticks%10===0)broadcast(room)
+          continue
+        }
         if (room.data.game.winner == null) {
           const {game, fog, solo} = room.data
           if (solo && game.tick % 10 === 0) {
