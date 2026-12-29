@@ -1,2 +1,3 @@
 id,source,author,license,changes,redistribution,status
 prototype_set,assets/models.gd,Earth Empire project,unspecified,procedural meshes,pending,placeholder
+river_village,tools/village.py,Earth Empire project,unspecified,generated GLB and Godot shaders,pending,art study

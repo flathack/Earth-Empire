@@ -2,7 +2,15 @@
 
 Eigenständiges 3D-Echtzeitstrategiespiel in Godot 4.8. Der aktuelle Stand ist ein **Mechaniktest mit Platzhaltergrafik**. Alle Modelle entstehen im Code. Keine Originaldateien oder externen Asset-Pakete enthalten.
 
-## Start
+## Flussdorf – 3D-Mustersiedlung
+
+In T3 **Mustersiedlung** wählen. Alternativ nach dem ersten Godot-Import mit `bash tools/godot.sh res://settlement/river.tscn` starten. Ein frischer Checkout braucht einmal `bash tools/godot.sh --headless --import`.
+
+1 zeigt die Übersicht, 2 die Halle und 3 das Ufer. WASD verschiebt die Kamera, die rechte Maustaste dreht sie und das Rad zoomt. F schaltet auf Augenhöhe oder zurück zur Übersicht. H blendet die Hilfe aus. Die freie Kamera besitzt keine Gebäudekollision.
+
+Die Szene ist eine eigenständige Grafikstudie ohne Einheiten oder Gefechtslogik. Sie verwendet prozedurale Materialien. Die GLB-Datei lässt sich mit `python3 tools/village.py` aus dem Quellcode neu erzeugen. Das überschreibt manuelle Änderungen an der GLB. Anschließend den Import wiederholen. Die Geometrie ist nach Materialien zusammengefasst. Für einzeln platzierbare Häuser müssen die Modelle noch getrennt werden.
+
+## Start des Mechaniktests
 
 In T3 „Gefecht starten“, „Godot-Editor“ oder „Tests“ auswählen. Alternativ die project.godot mit Godot 4.8 öffnen und F5 drücken. Unter Linux erkennt das Startskript die lokale Installation im Benutzer-Cache, GODOT als absoluten Pfad oder godot4 bzw. godot im PATH.
 
