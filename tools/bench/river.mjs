@@ -1,5 +1,5 @@
 import {launch} from './launch.js'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,rm,writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {createGame} from '../../src/sim.js'
@@ -7,18 +7,28 @@ import {createGame} from '../../src/sim.js'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const out=process.env.RIVER_OUT||'build/river'
 await mkdir(out,{recursive:true})
+const log=out+'/frames.jsonl'
+await rm(log,{force:true})
+const rows=[]
+function record(row){
+  rows.push(JSON.stringify(row))
+  console.log(rows.at(-1))
+}
 const mode=process.argv[2]||'gpu'
 assert.ok(['gl','gpu'].includes(mode))
 const gpu=mode==='gpu'
+const height=Number(process.env.RIVER_HEIGHT??900)
+assert.ok([720,900].includes(height),'RIVER_HEIGHT must be 720 or 900')
+const width=height*16/9
 const browser=await launch('hardware')
 try{
-  const page=await browser.newPage({viewport:{width:1600,height:900}})
+  const page=await browser.newPage({viewport:{width,height}})
   const errors=[]
   page.on('pageerror',err=>{errors.push(err.message);console.error(err.message.slice(0,800))})
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());console.error(m.text().slice(0,650))})
   const html=`<!doctype html><style>body{margin:0}</style>
     <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
-    <canvas width="1600" height="900"></canvas>`
+    <canvas width="${width}" height="${height}"></canvas>`
   await page.route('**/river-test.html',route=>route.fulfill({contentType:'text/html',body:html}))
   for(const name of ['river-scene.js','output/wasm/earth_bench.js','output/wasm/earth_bench_bg.wasm']){
     await page.route('**/'+name,route=>route.fulfill({path:fileURLToPath(new URL(name,import.meta.url))}))
@@ -29,17 +39,20 @@ try{
     const {default:init,River}=await import('/output/wasm/earth_bench.js')
     await init()
     const canvas=document.querySelector('canvas')
+    canvas.addEventListener('webglcontextlost',()=>{window.contextLost=true})
     const renderer=await River.create(canvas,gpu)
     const {build}=await import('/river-scene.js')
     const adapter=gpu?(await navigator.gpu.requestAdapter()).info:undefined
     const gl=gpu?null:canvas.getContext('webgl2')
+    const debug=gl?.getExtension('WEBGL_debug_renderer_info')
+    if(!gpu&&!debug)throw Error('WebGL2 renderer unavailable or context lost')
     const device=gpu?[adapter.vendor,adapter.architecture,adapter.isFallbackAdapter]:
-      gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
+      gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
     const data=await build(renderer,game)
     window.draw=data.draw
     return {backend:renderer.adapter(),device,...data.stats}
   },{game,gpu})
-  console.log(JSON.stringify({version:browser.version(),...result}))
+  record({version:browser.version(),width,height,intervals:process.env.QUICK?5:90,...result})
   assert.match(result.backend,gpu?/^BrowserWebGpu/:/^Gl/)
   if(gpu)assert.equal(result.device[2],false)
   assert.doesNotMatch(String(result.device),/swiftshader|llvmpipe|software/i)
@@ -47,6 +60,21 @@ try{
   assert.ok(result.animated>0 && result.instances>20000 && result.triangles>500000)
   const {villager,skiff}=result.metres
   assert.ok(villager[1]>1.5 && villager[1]<2.1 && skiff[0]>4 && skiff[0]<4.5)
+  // Keep the intended pose on screen for several refreshes so a delayed
+  // presentation cannot substitute the last timed frame. Outside timings.
+  async function capture(x,z,distance,t){
+    await page.evaluate(async({x,z,distance,t})=>{
+      for(let i=0;i<6;i++){
+        await new Promise(requestAnimationFrame)
+        window.draw(x,z,distance,t)
+      }
+      await new Promise(requestAnimationFrame)
+      if(window.contextLost)throw Error('WebGL2 context lost during river benchmark')
+    },{x,z,distance,t})
+    const image=await page.screenshot({type:'jpeg',quality:76})
+    assert.ok(image.length>30000,'Blank or incomplete frame')
+    return image
+  }
   const images=new Set()
   for(const [name,x,z,distance] of [['town',-10,16,38],['bank-wide',-11,4,38],
     ['bank-mid',-11,4,38*Math.exp(-.68)],['shore',-11,4,38*Math.exp(-1.25)]]){
@@ -58,23 +86,20 @@ try{
         if(i>=0)times.push(performance.now())
         window.draw(x,z,distance,4+i/60)
       }
-      await next()
-      window.draw(x,z,distance,4)
-      await next()
       const elapsed=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
       const fps=n*1000/(times[n]-times[0])
       return {fps:+fps.toFixed(1),p95:+elapsed[Math.ceil(n*.95)-1].toFixed(2)}
     },{x,z,distance,n:process.env.QUICK?5:90})
     const path=out+'/'+name+'.jpg'
-    const image=await page.screenshot({path,quality:76})
-    assert.ok(image.length>30000,'Blank or incomplete frame')
+    const image=await capture(x,z,distance,4)
+    await writeFile(path,image)
     images.add(image.toString('base64'))
-    console.log(JSON.stringify({name,distance,...times}))
+    record({name,distance,...times})
     assert.deepEqual(errors,[])
   }
   assert.equal(images.size,4,'Camera did not change')
-  await page.evaluate(()=>window.draw(-11,4,38*Math.exp(-1.25),6))
-  const later=await page.screenshot({type:'jpeg',quality:76})
-  assert.ok(later.length>30000 && !images.has(later.toString('base64')),'Frozen scene')
+  const later=await capture(-11,4,38*Math.exp(-1.25),6)
+  assert.ok(!images.has(later.toString('base64')),'Frozen scene')
   assert.deepEqual(errors,[])
+  await writeFile(log,rows.join('\n')+'\n')
 }finally{await browser.close()}

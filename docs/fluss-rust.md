@@ -29,16 +29,28 @@ npm run build:kernel
 bash tools/bench/wgpu/build.sh
 docker compose up --wait --build -d
 export EARTH_URL=http://127.0.0.1:${EARTH_PORT:-8080}
+unset CHROMIUM QUICK
 export NO_COMPOSITOR=1 GPU_ICD=/usr/share/vulkan/icd.d/nvidia_icd.json
+export RIVER_HEIGHT=900
+prefix=build/river
 for pass in 1 2; do
   for backend in gpu gl; do
-    RIVER_OUT=build/river-$backend-$pass node tools/bench/river.mjs "$backend"
+    RIVER_OUT=$prefix-$backend-$pass node tools/bench/river.mjs "$backend" || exit 1
   done
 done
+node tools/bench/river-report.mjs "$prefix" > "$prefix.json"
 GPU=1 VK_DRIVER_FILES="$GPU_ICD" node tests/terrain.mjs rust59
 ```
 
 Der [Browsertest](../tools/bench/river.mjs) kontrolliert Grafikpfad, Materialschichten, Größen, Geometrieumfang und Browserfehler. Er vergleicht vier Kamerabilder und ein weiteres Bild bei sechs Sekunden auf Veränderung. Pro Ansicht folgen auf zwölf Vorlaufbilder 90 Intervalle zwischen Aufrufen von requestAnimationFrame. Die Zahlen enthalten den Browser-Bildtakt und lassen keine Aussage zur maximalen GPU-Rate zu.
+
+## Wiederholbarer Bildvergleich
+
+Für die integrierte Radeon `GPU_ICD=/usr/share/vulkan/icd.d/radeon_icd.json` und einen eigenen Ausgabepfad setzen. `RIVER_HEIGHT=720` wählt 1280 × 720, mit 640 × 360 Pixeln für die Reflexion. Die Schattenkarte bleibt unverändert. Zwei Starts je Pfad getrennt ausführen. Die Messung benötigt die zu Playwright gehörende Chromium Headless Shell und ImageMagick 7.
+
+Nach jeder Zeitmessung zeichnet der Browser dieselbe Pose sechs Mal, bevor er die Seite aufnimmt. Das vermeidet veraltete Bilder bei verzögerter Ausgabe. Erst nach vollständigem Durchlauf einschließlich der Animationsprüfung wird `frames.jsonl` geschrieben. Ein Abbruch entfernt das frühere Messprotokoll des jeweiligen Starts. Der [Vergleich](../tools/bench/river-report.mjs) lehnt Kurzläufe, fehlende Ansichten, ungleiche Auflösungen und wechselnde Geräte innerhalb eines Pfads ab. Er prüft die Herstellerangabe zwischen den Pfaden. Bei zwei Karten desselben Herstellers muss die Gerätewahl zusätzlich überprüft werden.
+
+Die mittlere absolute Abweichung pro RGB-Kanal wird über das Bild und in 16 × 9 Teilflächen berechnet. Mehr als 3 von 255 Stufen insgesamt oder mehr als 15 in einer Teilfläche lösen einen Fehler aus. Diese Projektgrenzen sollen grobe Abweichungen sichtbar machen. Sie belegen keine fotorealistische Qualität. Die beiden Pfade werden in Aufnahmegröße verglichen. Beim Vergleich von 720p mit dem hinterlegten 900p-Bild werden beide auf 320 × 180 verkleinert. Der Bericht listet Bildfehler in `failures` und Messungen unter 30 FPS in `below30` getrennt auf.
 
 ## Messung
 
@@ -52,3 +64,20 @@ Ryzen 9 9900X3D, GeForce RTX 4090, NVIDIA 620.85.02, Chromium 161.0.8219.4, Vulk
 | WebGL2, Start 2 | 60,0 | 16,8 | 16,7 | 16,7 | 16,7 |
 
 Die acht Paare aus WebGPU und WebGL2 unterscheiden sich nach JPEG-Kodierung (Qualität 76) im Mittel je Farbkanal um 0,73 bis 0,87 von 255 Stufen, gemessen als Betrag der Differenz pro Pixel. Die verlinkten Bilder stammen aus dem ersten WebGPU-Lauf. Der bestehende Test mit 200 Soldaten erreichte auf beiden Pfaden weiterhin 60 FPS. Zusätzlich wurden alle sechs Kamerabilder der Docker-Partie aufgenommen. Andere GPUs und der Vergleich zur Originalausgabe stehen aus.
+
+## Gegenprüfung auf zwei GPUs am 29.12.2026
+
+Ryzen 7 7800X3D, RTX 5070 Ti mit NVIDIA 620.85.02 und integrierte Radeon mit Mesa 26.3.3, Playwright Chromium Headless Shell 161.0.8219.4, ANGLE/Vulkan, GPU-Compositing aus. Die Angaben sind die Spannen über zwei getrennte Starts. Die letzte Spalte enthält die höchste gemessene p95-Bildzeit aus den acht Einzelmessungen der Zeile.
+
+| Gerät | API | Auflösung | Dorf FPS | Ufer weit FPS | Ufer mittel FPS | Nah FPS | p95 max. in ms |
+|---|---|---|---:|---:|---:|---:|---:|
+| RTX 5070 Ti | WebGPU | 1600 × 900 | 53,5–60 | 60 | 60 | 60 | 17,1 |
+| RTX 5070 Ti | WebGL2 | 1600 × 900 | 60 | 60 | 60 | 60 | 16,8 |
+| Radeon | WebGPU | 1600 × 900 | 35,5–38 | 49,2–50,7 | 43,4–45,9 | 46,6–48,4 | 40,0 |
+| Radeon | WebGL2 | 1600 × 900 | 25,9–27 | 32,3–32,5 | 31,5–33,2 | 31–32,2 | 46,5 |
+| Radeon | WebGPU | 1280 × 720 | 39,7–43,7 | 56,5–60 | 54,4–58,7 | 53,3–58,4 | 37,0 |
+| Radeon | WebGL2 | 1280 × 720 | 28,1–28,4 | 36,1–37,2 | 35,5 | 34,8–36,3 | 42,2 |
+
+Alle 24 Bildpaare bestanden den Vergleich beider Pfade und mit den Projektbildern. Zwischen den Pfaden lagen die mittleren Abweichungen bei 0,63 bis 0,84 von 255 Stufen. Die vier Werte unter 30 FPS betreffen die WebGL2-Dorfansicht der Radeon (#156). Eine niedrigere Auflösung reicht hier allein nicht. Die 48 Messungen gelten nur für diese Szene. Sechs weitere Kamerabilder im Docker-Spiel bestätigten Terrain und Sichtfilter im bisherigen Renderer.
+
+Fehlversuche außerhalb der Tabelle gehören zur Kompatibilitätsprüfung (#89). Chromium 151 lieferte auf beiden Geräten trotz erkanntem WebGPU-Adapter schwarze Seitenbilder. Der vollständige Chromium 161 fand in der getesteten Headless-Konfiguration keinen WebGPU-Adapter. Bei einem Versuch mit direktem Canvas-Auslesen verlor ANGLE auf der Radeon das Vulkan-Gerät. Der Vergleich nutzt daher Seitenaufnahmen mit der Headless Shell, meldet leere Bilder und bricht bei WebGL-Kontextverlust ab. Eine Wiederherstellung des Gerätes wurde hier nicht nachgewiesen.
