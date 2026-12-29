@@ -26,4 +26,25 @@ Flusswacht behält ohne weitere Einstellung 200 Plätze pro Spieler. Bei einem n
 
 Die Anzeige „6 +1/200“ bedeutet sechs aktive Plätze und eine Reservierung. Einheiten in Ausbildung reservieren Kapazität in allen Produktionsgebäuden. Abbruch und Zerstörung geben reservierte Plätze frei. Forschung und Aufwertungen verbrauchen keine weiteren Plätze. In einer Achtspielerpartie mit Weltlimit 100 blockierte die Simulation wie erwartet den siebten zusätzlichen Auftrag nach sechs anfänglichen Einheiten und sechs reservierten Plätzen. Rohstoffe blieben unverändert.
 
-Das Handbuch beschreibt ein mögliches geringfügiges Überschreiten. In Flusswacht gilt vorerst eine strikte Reservierung einschließlich mehrplatziger Einheiten. Die genaue Referenzregel, Krankenhausforschung, Kolosseum und Besetzung von Siedlungen sind offen. Die Tests stehen in `tests/population.test.js` und `tests/browser.mjs`.
+Das Handbuch beschreibt ein mögliches geringfügiges Überschreiten. In Flusswacht gilt vorerst eine strikte Reservierung einschließlich mehrplatziger Einheiten. Die genaue Referenzregel, Krankenhausforschung und Kolosseum sind offen. Die Tests stehen in `tests/population.test.js` und `tests/browser.mjs`.
+
+## Siedlungen und Besetzung
+
+Eine Siedlung kostet 100 Holz und benötigt bei einem Arbeiter 90 Schritte ab Arbeitsbeginn. Ein Bürger oder eine Gruppe kann mit „Besiedeln“ und anschließendem Klick auf ein eigenes fertiges Gebäude dauerhaft eintreten. Der Eintritt gibt jeweils einen Bevölkerungsplatz frei. Bei voller Besetzung bleiben weitere Bürger draußen. Die nächstgelegene fertige Siedlung, das Stadtzentrum oder die Hauptstadt nehmen Rohstoffe an. Felder bleiben ihrem Kornspeicher zugeordnet.
+
+| Stufe | Dauerhafte Besetzung | Trefferpunkte | Zusätzlicher Ertrag je weiterem Bürger |
+| --- | --- | --- | --- |
+| Siedlung | 0 bis zum Ausbau bei 5 | 2.000 | 5 % für Erz und Stein |
+| Stadtzentrum | 5 bis zum Ausbau bei 15 | 4.000 | 2,5 % für Erz und Stein |
+| Hauptstadt | 15 bis 50 | 5.000 | 1,5 % für Erz und Stein |
+| Kornspeicher | 0 bis 8 | 2.000 | 3 % für Felder |
+
+Die Beiträge der früheren Stufen bleiben erhalten. Gold, Eisen und Stein erhalten bei fünf Bürgern insgesamt 25 %, bei 15 Bürgern 50 % und bei 50 Bürgern 102,5 % zusätzlich. Der verbesserte Kornspeicher erreicht mit acht Bürgern 24 %. In der Simulation entspricht eine Karteneinheit einer Referenzeinheit. Der Bonus gilt für eine quadrierte Entfernung von höchstens 20 zwischen Quelle und Abgabestelle. Im Test liefert eine Ladung von zehn Gold bei zwei Beschäftigten und einem Versatz von vier und zwei Einheiten elf Gold. Bei vier und 2,1 Einheiten bleibt es bei zehn.
+
+### Nachweise und Grenzen
+
+- Das [Handbuch](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=58) beschreibt die dauerhafte Besetzung auf S. 57–58, die Entwicklung auf S. 98 und die Gebäude auf S. 164–165. Flusswacht beginnt als Szenario mit einem Stadtzentrum und fünf bereits zugewiesenen Beschäftigten. Das Handbuch beschreibt für Zufallskarten eine Hauptstadt.
+- `PYTHON=/pfad/zur/python-umgebung/bin/python node tools/check-civic.mjs "/pfad/zur/Empire Earth Gold"` benötigt den privaten Archivleser in `local/recherche`, die dortigen Tabellen und dclimplode. Der Abgleich verifiziert je Version fünf Gebäudedatensätze, drei Übergänge und 62 Besetzungswerte einschließlich der Stufengrenzen. Die veröffentlichten Tests verwenden keine Originaldateien.
+- Die Entfernungsprüfung und die Addition der Beiträge stammen aus dem lokalen Ablieferungspfad beider Versionen. 648 isolierte Prüfungen je Version wurden mit Rundung zur nächsten geraden Zahl bei Gleichstand durchgeführt. Der tatsächlich aktive Rundungsmodus einer vollständigen Referenzpartie und der Kartenmaßstab müssen noch überprüft werden. Die Datenprüfung allein verifiziert diese Laufzeitwerte nicht.
+- Der Ausbau übernimmt den relativen Schaden, den Sammelpunkt und laufende Aufträge. Der Umgang mit Schaden und gemischten Ladungen ist vorläufig. Frühere Spielstände ohne Besetzungsdaten behalten bis zum ersten Eintritt die bisherige Abrechnung. Die verbesserte Kornspeichervariante nutzt noch das gleiche Modell. Hausabhängige Moral und der Einfluss auf Türme bleiben offen.
+- `node --test tests/civic.test.js tests/civic-models.test.js` prüft unter anderem die vollständige Entwicklung, identische Wiederholung, Erträge, Modellabmessungen und parallele Aufträge. `node tests/civic.mjs` prüft Bau, Besetzung, Wechsel des Modells und erneute Produktion nach dem Neuladen in Chromium.

@@ -1,4 +1,7 @@
 const english={
+  'Siedlung':'Settlement','Hauptstadt':'Capital','Besiedeln':'Populate','Besetzung':'Staff','Feldertrag':'Farm yield','Bergbauertrag':'Mining yield',
+  'Dauerhaft besetzen · Gebäude anklicken · Esc zum Abbrechen':'Permanent assignment · Click building · Esc to cancel',
+  'Ungeeignetes Gebäude':'Invalid building','Gebäude vollständig besetzt':'Building fully staffed',
   'Unbekannte Spielstandversion':'Unsupported save version',
   'Unbekannte Simulationsversion':'Unsupported simulation version',
   'Regelprofil passt nicht zum Spielstand':'Rule profile does not match the saved game',

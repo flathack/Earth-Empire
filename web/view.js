@@ -1,3 +1,4 @@
+import {isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
 import {pose} from './people.js'
@@ -63,9 +64,9 @@ export async function view(canvas,map){
       if(i+2>health.instanceMatrix.count)break
       if(e.owner<0||e.remembered||(!selected.includes(e.id)&&e.hp>=e.maxHp))continue
       const {x,z}=nodes.get(e.id).position
-      const width=(e.type==='town'||e.type==='barracks'||e.type==='archery'?3.2:1.55)*scale
+      const width=(isDepot(e.type)||e.type==='barracks'||e.type==='archery'?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
-      bar.position.set(x,e.type==='town'?5.4:e.type==='barracks'||e.type==='archery'?4.1:2.1,z)
+      bar.position.set(x,isDepot(e.type)?5.4:e.type==='barracks'||e.type==='archery'?4.1:2.1,z)
       bar.scale.set(width,.16*scale,1)
       bar.updateMatrix()
       health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))
@@ -89,14 +90,15 @@ export async function view(canvas,map){
     for(const e of state.entities){
       live.add(e.id)
       const old=nodes.get(e.id)
-      if(!old||old.userData.unit!==e.unit){
+      if(!old||old.userData.unit!==e.unit||old.userData.type!==e.type){
         const node=model(e,byId.get(e.unit)?.gear)
+        node.userData.type=e.type
         node.userData.unit=e.unit
         if(old){scene.remove(old);node.rotation.copy(old.rotation)}
         node.position.set(e.x,0,e.z)
         node.userData.id=e.id
         const mark=ring.clone()
-        mark.scale.setScalar(e.type==='town'?4:e.type==='barracks'||e.type==='archery'?3:e.type==='farm'||e.type==='granary'?2:e.owner<0?1.5:.68)
+        mark.scale.setScalar(isDepot(e.type)?4:e.type==='barracks'||e.type==='archery'?3:e.type==='farm'||e.type==='granary'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
       }
       const node=nodes.get(e.id)
@@ -141,7 +143,7 @@ export async function view(canvas,map){
     ctx.fillStyle='#aa9366';ctx.fillRect(78,79,16,14)
     for(const e of game.entities){
       ctx.fillStyle=selected.includes(e.id)?'white':e.owner<0?'#aaa57b':'#'+colors[e.owner].toString(16).padStart(6,'0')
-      const w=e.type==='town'?7:e.owner<0?3:4
+      const w=isDepot(e.type)?7:e.owner<0?3:4
       ctx.fillRect(86+e.x*1.72-w/2,86+e.z*1.72-w/2,w,w)
     }
     ctx.drawImage(mask.chart,0,0,172,172)

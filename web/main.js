@@ -1,3 +1,4 @@
+import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
@@ -49,10 +50,10 @@ $('reload').onclick=()=>{
   location.assign(url)
 }
 const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.',0);throw error})
-const names={archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
-const errors={targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
+const errors={staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],rallySite=null,building=false,previous='',start,focused=false
 function send(type,extra={}){
   if(graphicsLost||game?.winner!=null)return
@@ -82,9 +83,17 @@ function refresh(){
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t('Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+  if(e?.owner===player&&civic[e.type]&&!e.buildLeft){
+    const spec=civic[e.type]
+    const title=e.type==='granary'?'Feldertrag':'Bergbauertrag'
+    $('info').textContent+=' · '+t('Besetzung')+' '+staffCount(e)+'/'+spec.max+
+      (spec.next?' → '+names[spec.next]:'')+' · '+t(title)+' +'+marginalBonus(e)/10+' %'
+  }
   if(unit)$('info').textContent+=' · '+t('Angriff')+' '+unit.attack+' · '+t('Reichweite')+' '+unit.range
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
-  const signature=[game.winner,...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'))
+    .flatMap(b=>b.queue.map(q=>q.kind))
+  const signature=[game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -96,6 +105,11 @@ function refresh(){
   if(e.type==='villager'){
     const build=(kind,cost)=>action(names[kind]+' · '+cost+' '+names.wood,()=>{
       building=kind;notice('Bauplatz anklicken · Esc zum Abbrechen',0)
+    })
+    build('settlement',100)
+    if(units.every(u=>u.type==='villager'))action(t('Besiedeln'),()=>{
+      building='populate'
+      notice('Dauerhaft besetzen · Gebäude anklicken · Esc zum Abbrechen',0)
     })
     build('barracks',225)
     if(canBuildRange(p))build('archery',225)
@@ -118,23 +132,23 @@ function refresh(){
       for(const u of train)offer(u,false)
     }
   }
-  if(e.type==='town'){
+  if(isTown(e.type)){
     action('Bürger · 50 Nahrung',()=>send('train',{kind:'villager'})).disabled=free<1
     if(next){
       const button=action(names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
       button.title=Object.entries(next.price).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
-      button.disabled=built<next.required||e.queue.some(q=>q.kind==='advance')
+      button.disabled=built<next.required||civilQueue.includes('advance')
     }
     if(!p.tech&&!p.researched)action('Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
   }
   for(const tech of technologies){
-    if(!p.tech||tech.site!==e.type||!available(p,tech))continue
+    if(!p.tech||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action(tech[lang]+' · '+tech.price.food+' '+names.food+' + '+tech.price.wood+' '+names.wood,
       ()=>send('research',{kind:tech.id}))
     button.title=names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')+' · '+tech.ticks/10+' s'
-    button.disabled=e.queue.some(q=>q.kind===tech.id)
+    button.disabled=civilQueue.includes(tech.id)
   }
-  if(['town','barracks','archery'].includes(e.type)){
+  if(['town','capital','barracks','archery'].includes(e.type)){
     action(t('Sammelpunkt'),()=>{rallySite=e.id;notice('Ziel anklicken · Esc zum Abbrechen',0)})
     if(e.rally)action(t('Sammelpunkt löschen'),()=>send('rally',{kind:'clear'}))
   }
@@ -154,7 +168,7 @@ function connect(){
     if(m.type!=='state')return
     game=m.game
     if(!focused){
-      const base=game.entities.find(e=>e.owner===player&&e.type==='town')
+      const base=game.entities.find(e=>e.owner===player&&isTown(e.type))
       if(base){ids=[base.id];scene.center.set(base.x+2,0,base.z*.78)}
       focused=true
     }
@@ -176,8 +190,8 @@ const groups=new Map()
 const box=$('box')
 function rally(x,z,target){
   const site=ids.length===1&&game?.entities.find(e=>e.id===ids[0]&&e.owner===player)
-  if(game?.winner!=null||!site||site.buildLeft||!['town','barracks','archery'].includes(site.type))return false
-  const gather=site.type==='town'&&target&&!target.remembered&&
+  if(game?.winner!=null||!site||site.buildLeft||!['town','capital','barracks','archery'].includes(site.type))return false
+  const gather=isTown(site.type)&&target&&!target.remembered&&
     (target.owner===-1||target.type==='farm'&&target.owner===player)
   send('rally',gather?{target:target.id}:{x,z})
   rallySite=null;notice('')
@@ -208,7 +222,10 @@ canvas.onpointerup=e=>{
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;notice('')
-    if(e.button===0)send('build',{kind,x:hit.x,z:hit.z})
+    if(kind==='populate'){
+      if(target&&target.owner===player&&civic[target.type])send('populate',{target:target.id})
+      else notice('Ungeeignetes Gebäude')
+    }else if(e.button===0)send('build',{kind,x:hit.x,z:hit.z})
   }else if(e.button===2&&ids.length){
     const type=!target||target.remembered?'move':target.owner<0?'gather':target.owner!==player?'attack':target.buildLeft?'build':target.type==='farm'?'gather':'move'
     scene.confirm(hit,type)
@@ -232,7 +249,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.code==='Space'){
     e.preventDefault()
-    const base=game.entities.find(t=>t.owner===player&&t.type==='town')
+    const base=game.entities.find(t=>t.owner===player&&isTown(t.type))
     if(base){scene.center.set(base.x,0,base.z);ids=[base.id];refresh()}
   }
 })

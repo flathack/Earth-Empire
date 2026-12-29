@@ -1,3 +1,4 @@
+import {civicModel} from './civic-models.js'
 import {outcrop} from './outcrops.js'
 import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
@@ -35,6 +36,7 @@ export async function models(benchmark=false){
   if(!benchmark)finishLodge(house)
   return (e,gear)=>{
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
+    if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner])
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type)
     if(!benchmark && (e.type==='villager'||e.type==='soldier'))
       return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit)
