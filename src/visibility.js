@@ -5,7 +5,7 @@ const cell = value => Math.max(0, Math.min(size - 1, Math.floor(value + 50)))
 const index = e => cell(e.z) * size + cell(e.x)
 const buildings = new Set(['town', 'capital', 'settlement', 'barracks', 'archery', 'farm', 'granary'])
 const stationary = e => e.owner === -1 || buildings.has(e.type)
-const visible = (vision, entity) => vision[index(entity)] === '2'
+const visible = (vision, entity) => !entity.planned && vision[index(entity)] === '2'
 
 function reveal(grid, entity) {
   const x = cell(entity.x), z = cell(entity.z)
@@ -32,7 +32,7 @@ export function updateVision(game, previous = [], revealMap = false) {
     const grid = old ? Buffer.from(old.vision.replaceAll('2', '1'), 'ascii')
       : Buffer.alloc(size * size, revealMap ? 49 : 48)
     for (const e of entities) {
-      if (e.owner === player && e.hp > 0) reveal(grid, e)
+      if (e.owner === player && e.hp > 0 && !e.planned) reveal(grid, e)
     }
     const vision = grid.toString('ascii')
     // A vanished building remains remembered until the location is revisited.
