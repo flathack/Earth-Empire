@@ -1,4 +1,4 @@
-import {refund} from '../web/construction.js'
+import {buildingCosts,refund} from '../web/construction.js'
 
 export function schedule(worker,site,append){
   const current=worker.order
@@ -21,7 +21,7 @@ export function resume(worker,previous){
 }
 
 export function removeSite(game,site){
-  game.players[site.owner].wood+=refund(site)
+  for(const key of Object.keys(buildingCosts[site.type]))game.players[site.owner][key]+=refund(site,key)
   site.hp=0
   for(const unit of game.entities){
     const order=unit.order
@@ -47,17 +47,19 @@ export function repairQuote(maxHp,missing,workers,wood){
   return {hp,required:Math.trunc(raw+.0001),charge:Math.trunc(raw)}
 }
 
-export function repair(site,workers,player,wood){
+export function repair(site,workers,player,cost){
   for(const worker of workers){
     const order=worker.order
     if(!worker.hp||!site.hp||site.hp>=site.maxHp){worker.order=null;continue}
     order.elapsed=(order.elapsed??0)+1
     if(order.elapsed<2)continue
     order.elapsed=0
-    const {hp,required,charge}=repairQuote(site.maxHp,site.maxHp-site.hp,workers.length,wood)
-    if(player.wood<required){worker.order=null;continue}
-    player.wood-=charge
-    site.hp+=hp
+    const quotes=Object.entries(cost).map(([key,price])=>({
+      key,...repairQuote(site.maxHp,site.maxHp-site.hp,workers.length,price)
+    }))
+    if(quotes.some(q=>player[q.key]<q.required)){worker.order=null;continue}
+    for(const q of quotes)player[q.key]-=q.charge
+    site.hp+=quotes[0].hp
   }
   if(site.hp===site.maxHp)for(const worker of workers)worker.order=null
 }

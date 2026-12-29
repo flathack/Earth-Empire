@@ -33,6 +33,10 @@ export function settingsFor(input={}){
     !Number.isInteger(startEpoch)||!Number.isInteger(endEpoch)||
     startEpoch<1||startEpoch>endEpoch||endEpoch>max)throw new RangeError('settings')
   const settings={profile,stock,startEpoch,endEpoch}
+  if(input.moraleMode!==undefined){
+    if(!['scenario','standard','tournament'].includes(input.moraleMode))throw new RangeError('moraleMode')
+    settings.moraleMode=input.moraleMode
+  }
   if(input.worldLimit!==undefined){
     if(!worldLimits.includes(input.worldLimit))throw new RangeError('worldLimit')
     settings.worldLimit=input.worldLimit

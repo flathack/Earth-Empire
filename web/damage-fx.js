@@ -3,6 +3,7 @@ import * as T from 'three'
 // Local chimney points on the exposed roof slope or the tops of the stalks.
 // Keep these independent from the model cache and the simulation.
 const vents=new Map([
+  ['house',      [.25,2.77,.2]],
   ['town',       [.54,4.25,.64]],
   ['capital',    [.38,4.39,.38]],
   ['settlement', [.13,2.50,-.14]],

@@ -1,4 +1,5 @@
 const english={
+  'Wohnhaus':'House','Moral':'Morale','Häuser':'Houses','Zentren in Reichweite':'Centres in range',
   'Bau abbrechen':'Cancel construction','Bauaufträge':'Build orders','Rückzahlung':'Refund','Reparatur':'Repair',
   'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen':'Click site · Shift to queue more · Esc to cancel',
   'Siedlung':'Settlement','Hauptstadt':'Capital','Besiedeln':'Populate','Besetzung':'Staff','Feldertrag':'Farm yield','Bergbauertrag':'Mining yield',

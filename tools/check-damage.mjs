@@ -24,7 +24,7 @@ for (const profile of ['EE', 'AoC']) {
   const family = rows(profile + '/Familienmatrix')
   const troops = [...roster(profile), ...archers(profile)]
   const attackers = [...troops.map(t => t.object), structureID(profile,'villager'), 136]
-  const targets = [...attackers, 5, ...['settlement','town','capital','barracks','farm','granary','archery'].map(t => structureID(profile,t))]
+  const targets = [...attackers, 5, ...['settlement','town','capital','house','barracks','farm','granary','archery'].map(t => structureID(profile,t))]
   // Compare integer hundredths against the private matrices independently
   // from the abbreviated runtime rules and their floating point rounding.
   for (const a of attackers) for (const b of targets) {

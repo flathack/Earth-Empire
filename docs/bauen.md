@@ -1,6 +1,6 @@
 # Bau und Reparatur in Flusswacht
 
-Mit einem oder mehreren Bürgern ein Gebäude auswählen. Die Vorschau zeigt einen voraussichtlich freien Platz grün und einen belegten Platz oder fehlendes Holz rot. Sie berücksichtigt nur den eigenen Sichtstand. Der Server prüft den Ort und die Ausweichplätze der Einheiten beim Auftrag erneut.
+Mit einem oder mehreren Bürgern ein Gebäude auswählen. Die Vorschau zeigt einen voraussichtlich freien Platz grün und einen belegten Platz oder fehlende Rohstoffe rot. Sie berücksichtigt nur den eigenen Sichtstand. Der Server prüft den Ort und die Ausweichplätze der Einheiten beim Auftrag erneut.
 
 - **Linksklick** erteilt den Auftrag. Ein neuer Bau ohne Umschalttaste hat Vorrang. Anschließend kehren die Bürger zum vorherigen Bau zurück.
 - **Umschalt und Linksklick** fügt einen Standort hinten an und lässt die Vorschau aktiv. Esc oder Rechtsklick beendet die Platzierung.
@@ -9,9 +9,9 @@ Mit einem oder mehreren Bürgern ein Gebäude auswählen. Die Vorschau zeigt ein
 
 ## Messungen und Entscheidungen
 
-Das [Handbuch auf den Druckseiten 55–57 und 85–86](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=56) beschreibt die Baufolge, überlappende Fundamente, Rückzahlungen und Reparaturen. Beim Platzieren wird der volle Preis abgezogen. Vor Arbeitsbeginn ist das Fundament für Gegner unsichtbar und deckt selbst kein Land auf. Wenn sich zwei gegnerische Fundamente überschneiden, bleibt das zuerst begonnene erhalten. Der andere Spieler erhält sein Holz vollständig zurück. Bei gleichzeitiger Ankunft entscheidet in Flusswacht die stabile Reihenfolge der Einheiten.
+Das [Handbuch auf den Druckseiten 55–57 und 85–86](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=56) beschreibt die Baufolge, überlappende Fundamente, Rückzahlungen und Reparaturen. Beim Platzieren wird der volle Preis abgezogen. Vor Arbeitsbeginn ist das Fundament für Gegner unsichtbar und deckt selbst kein Land auf. Wenn sich zwei gegnerische Fundamente überschneiden, bleibt das zuerst begonnene erhalten. Der andere Spieler erhält seine Rohstoffe vollständig zurück. Bei gleichzeitiger Ankunft entscheidet in Flusswacht die stabile Reihenfolge der Einheiten.
 
-Ein aufgegebenes Fundament vor Arbeitsbeginn erstattet den vollen Betrag. Für den laufenden Bau ist nur eine Teilrückzahlung belegt. Flusswacht multipliziert den Holzpreis mit dem verbleibenden Anteil des Baufortschritts und rundet ab. Der Baufortschritt wird getrennt von erlittenem Schaden geführt. Eine vergleichende Messung des genauen Erstattungsbetrags und der Rundung in der Referenzpartie steht aus.
+Ein aufgegebenes Fundament vor Arbeitsbeginn erstattet den vollen Betrag. Für den laufenden Bau ist nur eine Teilrückzahlung belegt. Flusswacht multipliziert den Preis jeder Ressource mit dem verbleibenden Anteil des Baufortschritts und rundet ab. Der Baufortschritt wird getrennt von erlittenem Schaden geführt. Eine vergleichende Messung des genauen Erstattungsbetrags und der Rundung in der Referenzpartie steht aus.
 
 ### Beiträge pro Bürger
 
@@ -26,8 +26,9 @@ Ein Arbeitsintervall entspricht bei fünffacher Geschwindigkeit zwei Simulations
 | Stadtzentrum | durch Besetzung | 40 | 1 / 0 |
 | Hauptstadt | durch Besetzung | 50 | 1 / 0 |
 | Feld | 4 / 3 / 2 / 2 | 1 | 0 / 0 |
+| Haus | 15 / 10 / 9 / 8 | 5 | 0 / 0 (auch Stein) |
 
-Für die Materialprüfung wird der Anteil der reparierten Trefferpunkte mit einfacher Genauigkeit berechnet und mit dem Holzpreis multipliziert. Die Verfügbarkeitsprüfung addiert vor dem Abschneiden der Nachkommastellen 0,0001. Beim Abbuchen entfällt diese Toleranz. Das erklärt den Unterschied zwischen benötigtem und abgezogenem Holz. Sonderpreise, ein Wechsel der Mannschaft während der Reparatur und der verbesserte Kornspeicher benötigen weitere Referenztests. Beim Neubau wird der zweite Beitrag bei verändertem Personal korrigiert. Negative Beiträge werden vorläufig auf null begrenzt.
+Für die Materialprüfung wird der Anteil der reparierten Trefferpunkte mit einfacher Genauigkeit berechnet und mit dem jeweiligen Rohstoffpreis multipliziert. Die Verfügbarkeitsprüfung addiert vor dem Abschneiden der Nachkommastellen 0,0001. Beim Abbuchen entfällt diese Toleranz. Das erklärt den Unterschied zwischen benötigtem und abgezogenem Holz. Sonderpreise, ein Wechsel der Mannschaft während der Reparatur und der verbesserte Kornspeicher benötigen weitere Referenztests. Beim Neubau wird der zweite Beitrag bei verändertem Personal korrigiert. Negative Beiträge werden vorläufig auf null begrenzt.
 
 ## Testläufe
 

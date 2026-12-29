@@ -1,5 +1,6 @@
+import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
-import {buildings,footprint as radius,checkSite} from '../web/construction.js'
+import {buildings,buildingCosts,footprint as radius,checkSite} from '../web/construction.js'
 import {civic,isTown,staffCount} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost} from '../web/population.js'
@@ -15,13 +16,13 @@ import {advancement,settingsFor} from '../web/epochs.js'
 // Walking, harvesting, combat cadence, starting stocks and limits are tuning
 // parameters pending measurements of full matches.
 export const costs = {
-  ...Object.fromEntries(Object.entries(buildings).map(([type,{wood}])=>[type,{wood}])),
+  ...buildingCosts,
   villager: { food: 50 },
   soldier: { food: 30, iron: 30 },
   research: { food: 100, wood: 100 },
 }
 const duration = {villager:56,soldier:64,research:80}
-const health = { archery:archeryRange.hp, town:civic.town.hp, settlement:civic.settlement.hp, granary:civic.granary.hp, farm:100, barracks: 1500, villager: 65, soldier: 85 }
+const health = { house:buildings.house.hp, archery:archeryRange.hp, town:civic.town.hp, settlement:civic.settlement.hp, granary:civic.granary.hp, farm:100, barracks: 1500, villager: 65, soldier: 85 }
 const yields = { farm:'food', tree: 'wood', berries: 'food', stone: 'stone', gold: 'gold', iron: 'iron' }
 const starts = [[-10,16],[10,-16],[25,23],[-25,-23],[-33,34],[33,-34],[2,38],[-2,-38]]
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
@@ -375,15 +376,15 @@ function approach(nav,unit,target,reach) {
   return false
 }
 
-function hit(game,attacker,target){
+function hit(game,attacker,target,zones=[]){
   if(!game.players[attacker.owner].upgrades)return attacker.type==='soldier'?15:5
   const profile=game.settings.profile
   const {byId}=catalogue(profile)
   const object=e=>e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
-  return damage(profile,object(attacker),object(target),{morale:target.morale??0})
+  return damage(profile,object(attacker),object(target),{morale:Math.max(target.morale??0,moraleFor(zones,target))})
 }
 
-function work(game,e,byId,nav,repairs,sites) {
+function work(game,e,byId,nav,repairs,sites,zones) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
   if (a.type==='move') {
@@ -414,8 +415,8 @@ function work(game,e,byId,nav,repairs,sites) {
   }else if(a.type==='populate')populate(e,target)
   else if (a.type==='attack') {
     if (!e.cooldown) {
-      const points=hit(game,e,target)
-      if(!points){e.order=null;return}
+      const points=hit(game,e,target,zones)
+      if(!points&&!hit(game,e,target)){e.order=null;return}
       target.hp=Math.max(0,target.hp-points)
       // Same accelerated scenario clock as production (2 ticks per raw second).
       e.cooldown=weapon?Math.max(1,Math.round(weapon.interval*2)):10
@@ -465,6 +466,8 @@ export function step(game) {
   if (game.winner!==null) return
   game.tick++
   const byId=new Map(game.entities.map(e=>[e.id,e]))
+  // The start-of-tick house count is shared by every attacker.
+  const zones=moraleZones(game.entities,game.settings?.moraleMode)
   const paths=new Map(),repairs=new Map(),sites=new Map()
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
@@ -473,7 +476,7 @@ export function step(game) {
       if(!paths.has(e.owner))paths.set(e.owner,navigation(game,e.owner))
       const previous=e.order
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
-      work(game,e,byId,paths.get(e.owner),repairs,sites)
+      work(game,e,byId,paths.get(e.owner),repairs,sites,zones)
       if(planned&&!byId.get(previous.target)?.planned)paths.clear()
       if(previous.type==='build'&&previous!==e.order)resume(e,previous)
     }
@@ -503,9 +506,9 @@ export function step(game) {
   for(const [site,crew] of sites)construct(site,crew.filter(e=>e.hp))
   for(const [site,crew] of repairs){
     const cost=costs[isTown(site.type)?'settlement':site.type]
-    repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost.wood)
+    repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
   game.entities=game.entities.filter(e=>e.hp>0)
-  const alive=new Set(game.entities.filter(e=>e.owner>=0&&!['farm','granary'].includes(e.type)).map(e=>e.owner))
+  const alive=new Set(game.entities.filter(e=>e.owner>=0&&!['farm','granary','house'].includes(e.type)).map(e=>e.owner))
   if (game.players.length>1 && alive.size===1) game.winner=alive.values().next().value
 }

@@ -3,7 +3,7 @@
 const size = 100
 const cell = value => Math.max(0, Math.min(size - 1, Math.floor(value + 50)))
 const index = e => cell(e.z) * size + cell(e.x)
-const buildings = new Set(['town', 'capital', 'settlement', 'barracks', 'archery', 'farm', 'granary'])
+const buildings = new Set(['house', 'town', 'capital', 'settlement', 'barracks', 'archery', 'farm', 'granary'])
 const stationary = e => e.owner === -1 || buildings.has(e.type)
 const visible = (vision, entity) => !entity.planned && vision[index(entity)] === '2'
 

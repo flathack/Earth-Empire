@@ -6,7 +6,8 @@ export function setupSettings(lobby, params) {
     for (const label of lobby.querySelectorAll('[data-en]')) label.textContent = label.dataset.en
   }
   const form = lobby.querySelector('form')
-  const {profile, startEpoch, endEpoch, stock} = form.elements
+  const {profile, startEpoch, endEpoch, stock, moraleMode} = form.elements
+  if(['standard','tournament'].includes(params.get('moraleMode')))moraleMode.value=params.get('moraleMode')
   const limit=form.elements.worldLimit
   for(const n of worldLimits)limit.add(new Option(String(n),String(n)))
   if(worldLimits.includes(Number(params.get('worldLimit'))))limit.value=String(Number(params.get('worldLimit')))
@@ -49,6 +50,7 @@ export function setupSettings(lobby, params) {
     startEpoch: Number(startEpoch.value),
     endEpoch: Number(endEpoch.value),
     ...(limit.value?{worldLimit:Number(limit.value)}:{}),
+    moraleMode:moraleMode.value,
     stock: stock.value
   }
 }

@@ -1,5 +1,6 @@
 import {archeryRange} from './archery.js'
 export const buildings={
+  house:{wood:50,stone:40,ticks:70,hp:500},
   settlement:{wood:100,ticks:90},
   barracks:{wood:225,ticks:90},
   archery:{wood:archeryRange.price.wood,ticks:archeryRange.ticks},
@@ -7,15 +8,18 @@ export const buildings={
   granary:{wood:125,ticks:60}
 }
 
-// Until measured in a live match, return the whole unused fraction in wood.
-export function refund(site){
-  return Math.floor(buildings[site.type].wood*site.buildLeft/site.buildTotal)
+export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([type,{wood,stone}])=>
+  [type,stone?{wood,stone}:{wood}]))
+
+// Until verified in a live match, round down the unused share per resource.
+export function refund(site,resource='wood'){
+  return Math.floor(buildingCosts[site.type][resource]*site.buildLeft/site.buildTotal)
 }
 
 export function footprint(e){
   if(['town','capital','settlement'].includes(e.type))return 3
   if(e.type==='barracks'||e.type==='archery')return 2
-  if(e.type==='farm'||e.type==='granary')return 1.65
+  if(e.type==='house'||e.type==='farm'||e.type==='granary')return 1.65
   return e.owner===-1?.8:.35
 }
 

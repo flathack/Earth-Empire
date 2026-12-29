@@ -8,11 +8,11 @@ Die Auswahl folgt den Epochen der installierten Tabellen. Die Elitegarde erschei
 
 ## Prüfung
 
-- Mit lokaler Recherche prüfen `node tools/check-infantry.mjs` und `node tools/check-damage.mjs` Katalog, Aufwertungen, Waffenklassen, Rüstung und Treffer. Die 4.481 Paarungen einschließlich Siedlung, Hauptstadt, Bogenschießplatz und aller zehn dort katalogisierten Einheiten sind Tabellenvergleiche. 81 Direkttreffer stammen aus Laufzeitmessungen. Die weiteren 224 Werte betreffen den Stand vor Statuseffekten.
+- Mit lokaler Recherche prüfen `node tools/check-infantry.mjs` und `node tools/check-damage.mjs` Katalog, Aufwertungen, Waffenklassen, Rüstung und Treffer. Die 4.568 Paarungen einschließlich Haus, Siedlung, Hauptstadt, Bogenschießplatz und aller zehn dort katalogisierten Einheiten sind Tabellenvergleiche. 81 Direkttreffer stammen aus Laufzeitmessungen. Die weiteren 224 Werte betreffen den Stand vor Statuseffekten.
 - `npm test` prüft unter anderem die Ausbildung, parallele Warteschlangen, Reichweiten, Zieltypen und Spielstandwiederholung.
 - `node tests/barracks.mjs` startet gegen den laufenden Server vier Browserpartien in den Epochen I, IV, XI und XV. Die Aufnahmen liegen unter `build/barracks/`.
 
-Die Simulation berechnet Direkttreffer sofort. Sichtbare Flugbahnen sind grafische Effekte. Geschosslaufzeit, Flächenschaden, automatische Moralauren und Höhenvorteile sind noch offen. Alte Partien ohne Aufwertungsdaten verwenden das frühere Kampfmodell. Die 17 Ausrüstungsgruppen sind eine erste visuelle Unterscheidung. Historisch passende Gebäude und die endgültigen Figuren fehlen.
+Die Simulation berechnet Direkttreffer sofort. Sichtbare Flugbahnen sind grafische Effekte. Geschosslaufzeit, Flächenschaden, weitere Moralquellen und Höhenvorteile sind noch offen. Alte Partien ohne Aufwertungsdaten verwenden das frühere Kampfmodell. Die 17 Ausrüstungsgruppen sind eine erste visuelle Unterscheidung. Historisch passende Gebäude und die endgültigen Figuren fehlen.
 
 ## Bogenschießplatz
 

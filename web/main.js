@@ -1,4 +1,5 @@
-import {buildings,refund} from './construction.js'
+import {moraleZones,moraleFor,within} from './morale.js'
+import {buildingCosts,refund} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
@@ -51,7 +52,7 @@ $('reload').onclick=()=>{
   location.assign(url)
 }
 const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.',0);throw error})
-const names={settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
 const errors={staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
@@ -61,6 +62,10 @@ function send(type,extra={}){
   if(ws.readyState!==1)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify({type:'command',seq:++seq,cmd:{type,ids,...extra}}))
 }
+function priceLabel(kind,site){
+  return Object.entries(buildingCosts[kind]).map(([key,n])=>
+    (site?refund(site,key):n)+' '+names[key]).join(' + ')
+}
 function refresh(){
   const p=game.players[player]
   const units=game.entities.filter(e=>ids.includes(e.id))
@@ -69,7 +74,8 @@ function refresh(){
     building=false;scene.preview(null);notice('')
   }
   ids=units.map(e=>e.id)
-  scene.sync(game,ids)
+  const zones=moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
+  scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]
   const next=advancement(p,game.settings)
   const {byId}=catalogue(game.settings.profile)
@@ -87,7 +93,7 @@ function refresh(){
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t('Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
-  if(e?.owner===player&&e.buildLeft)$('info').textContent+=' · '+t('Rückzahlung')+' '+refund(e)+' '+names.wood
+  if(e?.owner===player&&e.buildLeft)$('info').textContent+=' · '+t('Rückzahlung')+' '+priceLabel(e.type,e)
   if(e?.order?.type==='build')$('info').textContent+=' · '+t('Bauaufträge')+' '+(1+(e.order.pending?.length??0))
   if(e?.order?.type==='repair')$('info').textContent+=' · '+t('Reparatur')
   if(e?.owner===player&&civic[e.type]&&!e.buildLeft){
@@ -95,6 +101,12 @@ function refresh(){
     const title=e.type==='granary'?'Feldertrag':'Bergbauertrag'
     $('info').textContent+=' · '+t('Besetzung')+' '+staffCount(e)+'/'+spec.max+
       (spec.next?' → '+names[spec.next]:'')+' · '+t(title)+' +'+marginalBonus(e)/10+' %'
+  }
+  if(e?.owner===player&&!e.buildLeft){
+    const zone=zones.find(z=>z.id===e.id)
+    if(zone)$('info').textContent+=' · '+t('Moral')+' '+zone.level+'/'+zone.limit+' · '+t('Häuser')+' '+zone.houses
+    if(e.type==='house')$('info').textContent+=' · '+t('Zentren in Reichweite')+' '+zones.filter(z=>within(z,e)).length
+    if(e.type==='soldier'||e.type==='villager')$('info').textContent+=' · '+t('Moral')+' '+moraleFor(zones,e)
   }
   if(unit)$('info').textContent+=' · '+t('Angriff')+' '+unit.attack+' · '+t('Reichweite')+' '+unit.range
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
@@ -114,10 +126,11 @@ function refresh(){
     return
   }
   if(e.type==='villager'){
-    const build=kind=>action(names[kind]+' · '+buildings[kind].wood+' '+names.wood,()=>{
+    const build=kind=>action(names[kind]+' · '+priceLabel(kind),()=>{
       building=kind;scene.preview(kind,player);notice('Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
     })
     build('settlement')
+    build('house')
     if(units.every(u=>u.type==='villager'))action(t('Besiedeln'),()=>{
       building='populate';scene.preview(null)
       notice('Dauerhaft besetzen · Gebäude anklicken · Esc zum Abbrechen',0)

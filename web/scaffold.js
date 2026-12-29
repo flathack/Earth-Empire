@@ -41,7 +41,7 @@ function frame(radius,high){
   return mesh
 }
 export function scaffold(type){
-  const r=type==='settlement'?2.9:type==='farm'||type==='granary'?1.65:2
+  const r=type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
   if(!cache.has(r)){
     const group=new T.Group()
     group.add(frame(r,false),frame(r,true))

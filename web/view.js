@@ -1,4 +1,5 @@
-import {checkSite,footprint,buildings} from './construction.js'
+import {moraleView} from './morale-view.js'
+import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {isDepot} from './civic.js'
@@ -31,6 +32,7 @@ export async function view(canvas,map){
   const water=landscape(scene),animals=wildlife(scene),model=await models()
   const mask=fog()
   mask.apply(scene)
+  const morale=moraleView(scene)
   const traces=fireEffects(scene),damage=damageEffects(scene)
   const nodes=new Map(),center=new T.Vector3(),keys=new Set()
   let yaw=-.38,distance=38,game,selected=[]
@@ -69,7 +71,7 @@ export async function view(canvas,map){
       const {x,z}=nodes.get(e.id).position
       const width=(isDepot(e.type)||e.type==='barracks'||e.type==='archery'?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
-      bar.position.set(x,isDepot(e.type)?5.4:e.type==='barracks'||e.type==='archery'?4.1:2.1,z)
+      bar.position.set(x,isDepot(e.type)?5.4:e.type==='barracks'||e.type==='archery'||e.type==='house'?4.1:2.1,z)
       bar.scale.set(width,.16*scale,1)
       bar.updateMatrix()
       health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))
@@ -82,7 +84,8 @@ export async function view(canvas,map){
     if(health.instanceColor)health.instanceColor.needsUpdate=true
   }
   health.count=0
-  function sync(state,ids){
+  function sync(state,ids,zones){
+    morale.sync(state.entities,ids,zones)
     game=state;selected=ids
     const rally=ids.length===1&&game.entities.find(e=>e.id===ids[0])?.rally
     flag.visible=!!rally
@@ -106,7 +109,7 @@ export async function view(canvas,map){
           node.add(frame)
         }
         const mark=ring.clone()
-        mark.scale.setScalar(isDepot(e.type)?4:e.type==='barracks'||e.type==='archery'?3:e.type==='farm'||e.type==='granary'?2:e.owner<0?1.5:.68)
+        mark.scale.setScalar(isDepot(e.type)?4:e.type==='barracks'||e.type==='archery'?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
       }
       const node=nodes.get(e.id)
@@ -119,11 +122,11 @@ export async function view(canvas,map){
         frame.visible=!!e.buildLeft
         frame.children[1].visible=!e.planned&&e.type!=='farm'&&e.buildLeft>e.buildTotal*.12
       }
-      if(e.type==='farm'||e.type==='granary'){
+      if(e.type==='farm'||e.type==='granary'||e.type==='house'){
         for(const child of node.children){
           if(child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
-          child.position.y=child.userData.baseHeight-(e.buildLeft?3*e.buildLeft/e.buildTotal:0)
+          child.position.y=child.userData.baseHeight-(e.buildLeft?3.25*e.buildLeft/e.buildTotal:0)
         }
       }else if(e.buildLeft!=null){
         const hall=node.children[0]
@@ -139,6 +142,7 @@ export async function view(canvas,map){
   const ghosts=new Map(),cursor=new T.Vector2()
   let ghost,kind,owner,overMap=false
   function preview(type,player){
+    morale.preview(type)
     if(ghost)ghost.visible=false
     kind=type
     owner=player
@@ -174,8 +178,8 @@ export async function view(canvas,map){
     if(!ghost.visible)return
     ghost.position.copy(sitePoint)
     const blocked=checkSite(game.entities,owner,kind,sitePoint).error||
-      game.players[owner].wood<buildings[kind].wood
-    ghostMaterial.color.setHex(blocked?0xe7774d:0x9fe5ab)
+      Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n)
+    ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
   }
   function pick(x,y){
     ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
@@ -255,6 +259,7 @@ export async function view(canvas,map){
         cloth.needsUpdate=true
         flag.rotation.y=yaw
       }
+      morale.frame(nodes)
       drawPreview()
       traces(nodes)
       damage(game,ms)
