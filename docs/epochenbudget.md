@@ -10,7 +10,15 @@ Die lokalen Tabellen `local/recherche/EE-Epochen.csv` und `AoC-Epochen.csv` best
 
 Eine getrennte Kopie des Grundspiels 2.00.2974 unter Wine 11.23 mit der mitgelieferten DirectDraw-Bibliothek erreichte den Dialog für Zufallskarten. Die Bedienung über den virtuellen Bildschirm war unzuverlässig. Es gibt bisher keine kontrollierte Originalpartie mit gemessenen Ausgaben. Die vorhandenen [Laufzeittests](recherche/laufzeit.md) prüfen Treffer und Zielwahl. Der Vergleich mit dem ursprünglichen Computergegner bleibt in [#42](https://github.com/flathack/Earth-Empire/issues/42) offen.
 
+## Kontrollversuch im Rust-Kern
+
+`earth-sim` entscheidet über Mindestbesatzung, Rücklagen und Vorrang der Verteidigung. Der Server stellt den Zustand aus der aktuellen Spielersicht zusammen. Er übernimmt die Warteschlangen, die Prüfung der Zahlbarkeit und die Ausführung der einzelnen Käufe.
+
+`node --test tests/bot-budget.test.js` stellt für beide Profile und jede Schwierigkeit zwei identische Städte in Epoche 4 bereit. Beide haben zwei freie Kasernen, sechs Bürger, die jeweilige Mindestbesatzung, 1.200 Nahrung und je 625 Gold und Eisen. Nur die Position eines gegnerischen Soldaten ändert sich. Die sichere Stadt bezahlt den Aufstieg vollständig. In drei Einheiten Entfernung löst der Gegner in allen sechs Paaren zwei Rekrutierungen aus. Übrig bleiben 1.140 Nahrung, 565 Eisen und 625 Gold. Ein separater Test prüft die Grenze von 17 Einheiten sowie eine bloß erinnerte Position.
+
 ## Vergleich gegen 0905b56
+
+Der Rust-Lauf übernimmt den vollständigen Spielzustand bei Schritt null aus `0905b56`. Die zwölf Startprüfsummen sind paarweise gleich. Die erste Forschungsbestellung wird jetzt getrennt von Ersatztruppen, Aufwertungen und Aufstiegen gemessen. Mit den bisherigen JavaScript-Entscheidungen aus `c969c48` sind alle zwölf Berichte einschließlich Befehlsfolgen und Endprüfsummen identisch.
 
 Die zwölf Vergleichspaare nutzen die [Flusskarte und denselben Versuchsaufbau](arbeitsverteilung.md). Der Test erfasst den tatsächlichen Abzug je angenommenem Auftrag vor der nächsten Lieferung. Jede gefallene Militäreinheit zählt für genau einen späteren Ersatzkauf, auch über Minutengrenzen hinweg. Sonstige Rekrutierungen zählen zum Ausbau. Die Einteilung beschreibt die Ausgaben unabhängig von der taktischen Absicht. Die Beträge enthalten auch noch laufende Aufträge und sind Bruttowerte.
 
@@ -23,11 +31,13 @@ Die Endspalten beziehen sich auf die gesamte Partie. In der zweiten Tabelle steh
 | Messwert | 120 s alt | 120 s neu | Ende alt | Ende neu |
 |---|---:|---:|---:|---:|
 | Gefallene Soldaten | 323 | 324 | 1077 | 1035 |
+| Forschung (Aufträge / Nahrung / Holz / Stein / Gold / Eisen) | 24 / 2400 / 2400 / 0 / 0 / 0 | 24 / 2400 / 2400 / 0 / 0 / 0 | 24 / 2400 / 2400 / 0 / 0 / 0 | 24 / 2400 / 2400 / 0 / 0 / 0 |
 | Ausbau (Aufträge / Nahrung / Eisen / Gold) | 193 / 5790 / 5790 / 0 | 193 / 5790 / 5790 / 0 | 196 / 5880 / 5880 / 0 | 196 / 5880 / 5880 / 0 |
 | Ersatz (Aufträge / Nahrung / Eisen / Gold) | 233 / 6990 / 6990 / 0 | 233 / 6990 / 6990 / 0 | 961 / 28830 / 28830 / 0 | 919 / 27570 / 27570 / 0 |
 | Aufwertung (Aufträge / Nahrung / Eisen / Gold) | 16 / 880 / 880 / 0 | 16 / 880 / 880 / 0 | 16 / 880 / 880 / 0 | 16 / 880 / 880 / 0 |
 | Aufstieg (Aufträge / Nahrung / Eisen / Gold) | 24 / 24000 / 12000 / 12000 | 24 / 24000 / 12000 / 12000 | 28 / 28800 / 14500 / 14500 | 28 / 28800 / 14500 / 14500 |
 | Spielerschritte | 28800 | 28800 | 83096 | 83054 |
+| Ablieferungen | 3869 | 3869 | 11683 | 11555 |
 | Nahrung leer | 6.91 % | 6.91 % | 3.91 % | 3.98 % |
 | Nahrung unter 50 | 35.53 % | 35.53 % | 35.95 % | 36.33 % |
 | Baustellenschritte | 7560 | 7560 | 11013 | 10976 |
@@ -61,9 +71,10 @@ Die Endspalten beziehen sich auf die gesamte Partie. In der zweiten Tabelle steh
 
 ```bash
 base=$(mktemp -d)
-git archive 0905b56 | tar -x -C "$base"
+npm run build:kernel
+git archive 0905b56 src web tools package.json | tar -x -C "$base"
 cp tools/bench-workforce.mjs "$base/tools/"
 node "$base/tools/bench-workforce.mjs" build/ai/budget-before.json
-node tools/bench-workforce.mjs build/ai/budget-after.json
+node tools/bench-workforce.mjs build/ai/budget-after.json build/ai/budget-before.json
 node tools/compare-workforce.mjs build/ai/budget-{before,after}.json
 ```
