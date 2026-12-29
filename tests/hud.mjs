@@ -148,6 +148,10 @@ async function touch(){
   try{
     await page.goto(origin+'/?room=hud-touch-'+Date.now()+'&lang=de&startEpoch=4')
     await page.locator('#idle').getByText(/4$/).waitFor()
+    const age=page.locator('[data-command=advance]')
+    await age.waitFor()
+    assert.ok(await age.isDisabled())
+    assert.match(await age.locator('span').evaluate(span=>getComputedStyle(span,'::after').content),/fertige Kasernen/)
     await page.tap('#idle')
     const house=page.getByRole('button',{name:/^Wohnhaus ·/})
     await house.scrollIntoViewIfNeeded()

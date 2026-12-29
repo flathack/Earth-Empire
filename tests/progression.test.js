@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,step,command} from '../src/sim.js'
 import {advancement,epochs} from '../web/epochs.js'
+import {ageBlock} from '../web/production-hud.js'
 import {validateTiers} from '../web/progression.js'
 import {technologies,harvestCost} from '../web/research.js'
 const tick=(g,n)=>{for(let i=0;i<n;i++)step(g)}
@@ -188,4 +189,32 @@ for(const profile of ['EE','AoC'])test(profile+' wild food timing is separate fr
     for(const source of ['deer','fish'])assert.equal(harvestCost(p,source),2000)
     assert.equal(harvestCost(p,'farm'),farm)
   }
+})
+
+test('age control matches authority after deliveries, queued work and a second transition',()=>{
+  const game=createGame(2,{profile:'AoC',startEpoch:13,stock:'deathmatch'})
+  const p=game.players[0],town=find(game,'town')
+  const preview=()=>ageBlock(p,advancement(p,game.settings),town.queue.length,
+    town.queue.some(j=>j.kind==='advance'),
+    game.entities.filter(e=>e.owner===0&&e.type==='barracks'&&!e.buildLeft).length)
+  function rejected(reason){
+    assert.equal(preview().reason,reason)
+    assert.equal(order(game,town,'advance'),reason)
+  }
+  rejected('prerequisite')
+  build(game,-10,9)
+  const next=advancement(p,game.settings)
+  p.food=0;p.gold=next.price.gold;p.iron=0
+  rejected('resources')
+  assert.deepEqual(preview().missing,['food','iron'])
+  Object.assign(p,next.price)
+  assert.equal(preview(),null)
+  assert.equal(order(game,town,'advance'),null)
+  rejected('queued')
+  tick(game,next.ticks)
+  assert.equal(p.epoch,14)
+  rejected('prerequisite')
+  p.food=10000
+  for(let i=0;i<8;i++)assert.equal(order(game,town,'train',{kind:'villager'}),null)
+  rejected('queue')
 })

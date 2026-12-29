@@ -114,6 +114,16 @@ Wähle einen [Soldaten oder eine reine Soldatengruppe](bilder/steuerung/haltung.
 
 **Wache halten** gilt nach einem Ortswechsel weiter. **Alt + G** gibt den bisherigen einzelnen Wachbefehl am aktuellen Ort. Das Tastatursymbol oben links erlaubt eine andere Belegung für B. Ist B in einem alten Profil bereits vergeben, bleibt die alte Taste erhalten und die Haltung bekommt eine freie Taste.
 
+## Epochenwechsel
+
+Wähle ein Stadtzentrum oder eine Hauptstadt. Beim Namen der nächsten Epoche steht die Zahl deiner fertigen Kasernen im Verhältnis zum Bedarf. Für den ersten Aufstieg zählen zwei, für den zweiten vier. Die Startkaserne zählt mit. Zeige auf den Befehl, um Kosten, Dauer und den aktuellen Sperrgrund zu sehen. Wenn nur noch Rohstoffe fehlen, zeigt die Hilfe den Fehlbetrag je Rohstoff. Auf Touchgeräten steht der Sperrgrund im Befehlsfeld.
+
+Der Epochenwechsel läuft direkt nach dem aktiven Auftrag und vor den übrigen wartenden Aufträgen. Auch bei mehreren Stadtzentren kann nur ein Aufstieg gleichzeitig geplant sein. Nach Erreichen der eingestellten letzten Epoche entfällt der Befehl. Die Kasernenregel gilt für das aktuelle Flussszenario.
+
+[Aufstieg zur Bronzezeit mit Restzeit und Abbruch](bilder/steuerung/aufstieg.jpg)
+
+Am 29.12.2026 prüfte `node tests/age-hud.mjs` im Chromium-Browser gegen Docker Compose den Bau der zweiten Kaserne, Abbruch, Neustart und Abschluss für Bronzezeit (EE) und Weltraumzeitalter (AoC). Bei 1280 × 800 auf Ryzen 7 7800X3D und RTX 5070 Ti zeigte der Spielzähler vor den Aufnahmen 36 bzw. 37 FPS. Während der AoC-Aufnahme sank die Anzeige auf 19 FPS. Das sind Momentwerte in der kleinen Siedlung. Das Ziel von stabilen 60 FPS bleibt offen.
+
 ## Forschung und Warteschlange
 
 Wähle ein eigenes Gebäude aus. Bei der Forschung stehen Kosten neben dem Symbol. Zeige mit der Maus auf einen Auftrag, um Wirkung und Dauer zu sehen. Bei mehrstufiger Forschung stehen die goldenen Rauten für die angebotene Stufe. Die übrigen Rauten zeigen, wie viele Stufen in der Reihe folgen. Die beiden letzten Erweiterungsstufen bei Priestern und Propheten sind nur in AoC verfügbar.

@@ -1,3 +1,4 @@
+import {ageOrder} from './epochs.js'
 import {kernel} from './kernel.js'
 import {resources} from './tribute.js'
 import {researchArt} from './research-art.js'
@@ -6,6 +7,15 @@ import {commandArt} from './action-art.js'
 export function researchBlock(player,price,length,queued){
   if(kernel.queue_slot(length,false)<0)return {reason:'queue'}
   if(queued)return {reason:'queued'}
+  return resourceBlock(player,price)
+}
+
+export function ageBlock(player,next,length,queued,built){
+  const order=ageOrder(length,queued,built,next)
+  return order.reason?order:resourceBlock(player,next.price)
+}
+
+function resourceBlock(player,price){
   const mask=kernel.missing_resources(...resources.map(key=>player[key]),...resources.map(key=>price[key]??0))
   if(mask)return {reason:'resources',missing:resources.filter((key,i)=>mask&(1<<i))}
   return null
@@ -16,7 +26,8 @@ export function researchButtons(reasonLabel,names){
   const buttons=[]
   function refresh(player,length,entry){
     const {button,tech,queued,hint}=entry
-    const block=researchBlock(player,tech.price,length,queued)
+    const block=entry.built===undefined?researchBlock(player,tech.price,length,queued):
+      ageBlock(player,tech,length,queued,entry.built)
     const costs=block?.missing?.map(key=>Math.ceil(tech.price[key]-player[key])+' '+names[key])
     const reason=block?[reasonLabel(block.reason),costs?.join(' + ')].filter(Boolean).join(' · '):''
     const title=reason?reason+' · '+hint:hint
@@ -29,6 +40,11 @@ export function researchButtons(reasonLabel,names){
   }
   return {
     clear(){buttons.length=0},
+    advance(button,tech,queued,hint,player,length,built){
+      const entry={button,tech,queued,hint,built}
+      buttons.push(entry)
+      refresh(player,length,entry)
+    },
     add(button,tech,queued,hint,player,length){
       button.dataset.tech=tech.id
       button.style.setProperty('--art',researchArt(tech.id))

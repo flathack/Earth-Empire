@@ -110,7 +110,7 @@ const english={
   'Baum':'Tree','Beeren':'Berries','Eisen':'Iron','Stein':'Stone','Nahrung':'Food','Holz':'Wood',
   'Kupferzeit':'Copper Age','Bronzezeit':'Bronze Age','Handaxt':'Hand axe',
   'Bauplatz belegt':'Site occupied','Rohstoffe fehlen':'Insufficient resources',
-  'Zwei fertige Kasernen erforderlich':'Two completed barracks required','Ziel nicht erreichbar':'Destination unreachable',
+  'Weitere fertige Kasernen erforderlich':'More completed barracks required','Ziel nicht erreichbar':'Destination unreachable',
   'Bitte nur Bürger auswählen':'Select citizens only','Bereits in Auftrag gegeben':'Already queued',
   'Zuerst eine Einheit wählen':'Select a unit first','Warte auf Verbindung':'Waiting for connection',
   'ausgewählt':'selected','Einheiten anklicken oder Auswahlrahmen ziehen':'Click units or drag to select',

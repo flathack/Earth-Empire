@@ -109,3 +109,8 @@ export function advancement(player,settings){
   const {food,gold,iron,ms}=epochs[player.epoch+1]
   return {price:{food,gold,iron},ticks:ms/500,required}
 }
+
+export function ageOrder(length,queued,built,next,priority=true){
+  const slot=kernel.age_slot(length,priority,queued,built,next?.required??0)
+  return slot<0?{reason:['queue','queued','prerequisite'][-slot-1]}:{slot}
+}

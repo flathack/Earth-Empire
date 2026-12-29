@@ -153,7 +153,7 @@ const errors={
   lobby:'Die Partie hat noch nicht begonnen.',team:'Teamwahl ungültig.',
   opponents:'Mindestens zwei gegnerische Teams bilden.',ready:'Bereitschaft konnte nicht geändert werden.',
   start:'Nur Spieler 1 kann starten, wenn alle bereit sind.',chat:'Nachricht konnte nicht gesendet werden.',
-  staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
+  staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Weitere fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let landingShip=null
 let game,player,ws,seq=0,ids=[],rallySite=null,building=false,previous='',start,focused=false
 setupControls(t,()=>{
@@ -672,8 +672,8 @@ function refresh(){
     train.title=civil.ticks/10+' s'
     if(next){
       const button=action('advance',names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
-      button.title=Object.entries(next.price).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
-      button.disabled=built<next.required||civilQueue.includes('advance')
+      const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
+      researchDeck.advance(button,next,civilQueue.includes('advance'),hint,p,e.queue.length,built)
     }
     if(!p.tech&&!p.researched)action('research','Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
   }

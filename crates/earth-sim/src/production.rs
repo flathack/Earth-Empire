@@ -14,6 +14,38 @@ pub extern "C" fn queue_slot(len: u32, priority: bool) -> i32 {
     }
 }
 
+/// Age orders preserve the legacy FIFO mode. A full queue takes precedence
+/// over an order in another town (-2) or an unavailable transition (-3).
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn age_slot(
+    len: u32,
+    priority: bool,
+    queued: bool,
+    built: u32,
+    required: u32,
+) -> i32 {
+    let slot = queue_slot(len, priority);
+    if slot < 0 {
+        slot
+    } else if queued {
+        -2
+    } else if required == 0 || built < required {
+        -3
+    } else {
+        slot
+    }
+}
+
+#[test]
+fn age_orders_require_completed_barracks_and_a_unique_slot() {
+    assert_eq!(age_slot(8, true, true, 0, 0), -1);
+    assert_eq!(age_slot(1, true, true, 2, 4), -2);
+    assert_eq!(age_slot(0, true, false, 28, 0), -3);
+    assert_eq!(age_slot(0, true, false, 3, 4), -3);
+    assert_eq!(age_slot(3, true, false, 4, 4), 1);
+    assert_eq!(age_slot(3, false, false, 4, 4), 3);
+}
+
 /// An occupied exit keeps the head job and its population reservation.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn production_left(remaining: u32, exit_blocked: bool) -> u32 {

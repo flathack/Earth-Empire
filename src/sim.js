@@ -36,7 +36,7 @@ import {cast,faithStep,updateClergy} from './faith.js'
 import {medicalRank} from '../web/medicine.js'
 import {citizenHealth,strengthen,heal} from './medicine.js'
 import {technologies,techById,available,dockLevel,enabled} from '../web/research.js'
-import {advancement,settingsFor} from '../web/epochs.js'
+import {advancement,ageOrder,settingsFor} from '../web/epochs.js'
 // River settlement scenario. All clocks are integer simulation ticks (10 Hz).
 // EE catalogue IDs 308, 446, 439, 596 and 6. Costs and base HP come from
 // the catalogue. Production uses a scenario speedup of 5x over nominal ms.
@@ -302,7 +302,15 @@ export function command(game,owner,cmd,chainStart) {
     const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
-    const slot=kernel.queue_slot(site.queue.length,job==='advance'&&!!game.settings)
+    const next=job==='advance'?advancement(p,game.settings):null
+    let slot
+    if(job==='advance'){
+      const queued=game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='advance'))
+      const built=game.entities.filter(e=>e.owner===owner&&e.type==='barracks'&&!e.buildLeft).length
+      const order=ageOrder(site.queue.length,queued,built,next,!!game.settings)
+      if(order.reason)return order.reason
+      slot=order.slot
+    }else slot=kernel.queue_slot(site.queue.length,false)
     if (slot<0) return 'queue'
     if (type!=='train' && site.queue.some(item=>item.kind===job)) return 'queued'
     if(tech&&p.tech){
@@ -310,10 +318,6 @@ export function command(game,owner,cmd,chainStart) {
       if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind===job)))return 'queued'
     }
     if (job==='research' && p.researched) return 'researched'
-    const next=job==='advance'?advancement(p,game.settings):null
-    if(job==='advance'&&game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='advance')))return 'queued'
-    if (job==='advance' && (!next ||
-        game.entities.filter(e=>e.owner===owner && e.type==='barracks' && !e.buildLeft).length<next.required)) return 'prerequisite'
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
     const civilian=p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
     if (!pay(p,job,civilian?.price??troop?.price??next?.price??tech?.price)) return 'resources'
