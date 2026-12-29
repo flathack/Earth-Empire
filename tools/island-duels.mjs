@@ -8,6 +8,8 @@ import {runComputers} from '../src/computers.js'
 import {updateVision} from '../src/visibility.js'
 import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
 import {resources} from '../web/tribute.js'
+import {availableWorker} from '../src/workforce.js'
+import {landSegment} from '../web/terrain-rules.js'
 
 const seed=Number(process.env.ISLAND_SEED??42)
 assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'ISLAND_SEED must be a u32')
@@ -31,10 +33,14 @@ function run(settings){
   }
   const data={game,fog:updateVision(game)}
   data.replay=recordFrom(game,data.fog)
-  const players=game.players.map(()=>({trips:counters(),mineralAtSettlement:0,cargo:counters(),build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0}))
+  const players=game.players.map(()=>({trips:counters(),mineralAtSettlement:0,cargo:counters(),build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0,
+    decisions:{},landingsUnreachable:0,landingsWithoutBase:0,unreachableWithoutBase:0,woodAtAge5:null,woodAfter5:0,maxIdleAfter5:0,workersEnd:0,maxWorkers:0,villagerDeaths:0,
+    farmsEnd:0,granariesEnd:0,barracksEnd:0,idleSamples:0,availableSamples:0,workerSamples:0,woodWorkerSamples:0,foodWorkerSamples:0,samplesAfter5:0,idleSamplesAfter5:0,availableSamplesAfter5:0,workerSamplesAfter5:0,woodWorkerSamplesAfter5:0,foodWorkerSamplesAfter5:0}))
   // Observe actual unloads, including concurrent transports. These totals
   // never enter the AI's filtered view or the replay.
   const shores=players.map((_,owner)=>game.entities.find(e=>e.owner===owner&&e.type==='town'))
+  const shorePoints=shores.map(e=>e?{x:e.x,z:e.z}:null)
+  const seenWorkers=new Set(game.entities.filter(e=>e.type==='villager'&&e.owner>=0).map(e=>e.id))
   const arrivals=new Map()
   const waves=players.map(()=>({units:0,earlyLosses:0,defenders:0,contested:0,maxGap:0}))
   let last=[0,0]
@@ -49,6 +55,7 @@ function run(settings){
         return error
       }
       const info=players[seat]
+      info.decisions[cmd.type]=(info.decisions[cmd.type]??0)+1
       if(cmd.type==='attack'){
         info.firstAttack??=game.tick
         const target=game.entities.find(e=>e.id===cmd.target)
@@ -72,6 +79,13 @@ function run(settings){
         wave.units+=passengers.length
         if(info.landings.length)wave.maxGap=Math.max(wave.maxGap,game.tick-info.landings.at(-1))
         info.landings.push(game.tick)
+        const unreachable=shorePoints[1-seat]&&!landSegment(game.settings,{x:cmd.x,z:cmd.z},shorePoints[1-seat])
+        if(unreachable)info.landingsUnreachable++
+        const hasBase=game.entities.some(e=>e.owner===seat&&e.hp>0&&!e.buildLeft&&['town','capital','settlement','barracks'].includes(e.type))
+        if(!hasBase){
+          info.landingsWithoutBase++
+          if(unreachable)info.unreachableWithoutBase++
+        }
         for(const unit of passengers)arrivals.set(unit.id,{unit,wave,tick:game.tick})
       }
       if(cmd.type==='build'&&cmd.kind)info.build.push([game.tick,cmd.kind])
@@ -95,6 +109,7 @@ function run(settings){
     for(const [worker,resource,amount] of carriers){
       if(worker.load!==0||worker.order?.returning!==false)continue
       const info=players[worker.owner]
+      if(resource==='wood'&&game.players[worker.owner].epoch>=5)info.woodAfter5+=amount
       info.trips[resource]++
       info.cargo[resource]+=amount
       // Only count unambiguous handoffs. Two overlapping delivery
@@ -106,13 +121,55 @@ function run(settings){
       }
     }
     towns.forEach((town,i)=>players[town.owner].townDamage+=Math.max(0,hp[i]-town.hp))
+    // Count missing worker identities over the game.
+    for(const e of game.entities)if(e.type==='villager'&&e.owner>=0)seenWorkers.add(e.id)
+    for(const seat of [0,1]){
+      const count=game.entities.filter(e=>e.type==='villager'&&e.owner===seat).length
+      players[seat].maxWorkers=Math.max(players[seat].maxWorkers,count)
+    }
     data.fog=updateVision(game,data.fog)
     checkpoint(data)
     for(const [seat,info] of players.entries()){
       info.maxIdle=Math.max(info.maxIdle,game.tick-last[seat])
       if(game.players[seat].epoch>settings.startEpoch)
         info.ages[game.players[seat].epoch]??=game.tick
+      if(info.ages[5]!==undefined){
+        if(info.woodAtAge5===null)info.woodAtAge5=game.players[seat].wood
+        info.maxIdleAfter5=Math.max(info.maxIdleAfter5,game.tick-last[seat])
+      }
     }
+    if(game.tick>0&&game.tick%600===0){
+      for(const [seat,info] of players.entries()){
+        const own=game.entities.filter(e=>e.owner===seat)
+        const workers=own.filter(e=>e.type==='villager')
+        const idle=workers.filter(e=>!e.order).length
+        const available=workers.filter(e=>availableWorker(e)).length
+        const woodWorkers=workers.filter(e=>e.order?.type==='gather'&&game.entities.find(t=>t.id===e.order.target)?.type==='tree').length
+        const foodWorkers=workers.filter(e=>{const t=e.order?.type==='gather'&&game.entities.find(t=>t.id===e.order.target);return t&&['farm','berries'].includes(t.type)}).length
+        info.workerSamples+=workers.length
+        info.idleSamples+=idle
+        info.availableSamples+=available
+        info.woodWorkerSamples+=woodWorkers
+        info.foodWorkerSamples+=foodWorkers
+        if(info.ages[5]!==undefined){
+          info.samplesAfter5++
+          info.idleSamplesAfter5+=idle
+          info.availableSamplesAfter5+=available
+          info.workerSamplesAfter5+=workers.length
+          info.woodWorkerSamplesAfter5+=woodWorkers
+          info.foodWorkerSamplesAfter5+=foodWorkers
+        }
+      }
+    }
+  }
+  for(const [seat,info] of players.entries()){
+    const own=game.entities.filter(e=>e.owner===seat)
+    info.workersEnd=own.filter(e=>e.type==='villager').length
+    info.farmsEnd=own.filter(e=>e.type==='farm'&&!e.buildLeft).length
+    info.granariesEnd=own.filter(e=>e.type==='granary'&&!e.buildLeft).length
+    info.barracksEnd=own.filter(e=>e.type==='barracks'&&!e.buildLeft).length
+    const live=new Set(own.filter(e=>e.type==='villager').map(e=>e.id))
+    info.villagerDeaths=[...seenWorkers].filter(id=>!live.has(id)).length
   }
   for(const [seat,info] of players.entries())
     info.stock=Object.fromEntries(resources.map(k=>[k,game.players[seat][k]]))

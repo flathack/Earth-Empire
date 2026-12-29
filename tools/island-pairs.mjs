@@ -19,9 +19,20 @@ for(const path of process.argv.slice(2)){
     assert.ok([0,1,null].includes(winner))
     const camp=winner===null?null:mode==='swapped'?1-winner:winner
     if(game.camps)assert.equal(game.winningCamp,camp)
-    const players=game.players.map(p=>({
+    const players=game.players.map((p,i)=>({
       food:p.stock.food,wood:p.stock.wood,delivered:p.cargo,minerals:p.mineralAtSettlement,
-      age5:p.ages[5]??null,landings:p.landings.length
+      age5:p.ages[5]??null,landings:p.landings.length,
+      ...(p.workersEnd===undefined?{}:{workers:p.workersEnd,maxWorkers:p.maxWorkers,
+        villagerDeaths:p.villagerDeaths,woodAtAge5:p.woodAtAge5,woodAfter5:p.woodAfter5,
+        maxIdle:p.maxIdle,maxIdleAfter5:p.maxIdleAfter5,farms:p.farmsEnd,
+        granaries:p.granariesEnd,barracks:p.barracksEnd,
+        landingsUnreachable:p.landingsUnreachable,landingsWithoutBase:p.landingsWithoutBase,unreachableWithoutBase:p.unreachableWithoutBase,idleSamples:p.idleSamples,
+        availableSamples:p.availableSamples,workerSamples:p.workerSamples,
+        woodWorkerSamples:p.woodWorkerSamples,foodWorkerSamples:p.foodWorkerSamples,
+        samplesAfter5:p.samplesAfter5,idleSamplesAfter5:p.idleSamplesAfter5,
+        availableSamplesAfter5:p.availableSamplesAfter5,workerSamplesAfter5:p.workerSamplesAfter5,
+        woodWorkerSamplesAfter5:p.woodWorkerSamplesAfter5,foodWorkerSamplesAfter5:p.foodWorkerSamplesAfter5,
+        decisions:p.decisions,wave:game.waves?.[i]??null}),
     }))
     pair[mode]={winner,camp,tick,hash,rejected,players}
     pairs.set(key,pair)

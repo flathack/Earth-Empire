@@ -373,4 +373,46 @@ Verteilte Truppen ohne Stützpunkt suchen nun nach Gegnern auf bereits erkundete
 
 In 40 von 54 Paaren gewann dasselbe geografische Lager. Bei den übrigen 14 wechselte das Siegerlager. Der Lauf mit umgekehrter Befehlsreihenfolge und unveränderten Besitzern ergab in allen 54 Fällen dasselbe Siegerlager wie der Besitzertausch. In 53 Fällen war auch die Endzeit identisch. Nur AoC Leicht mit 211 dauerte mit umgekehrter Reihenfolge 19.494 statt 18.614 Ticks. Alle 162 Partien endeten innerhalb von 36.000 Ticks ohne abgelehnte Befehle und mit übereinstimmenden Replays.
 
-Der Befund spricht für einen Einfluss der Reihenfolge. Die 54 Paare stammen von neun Karten, die sich je Profil und Schwierigkeit wiederholen. Um die Wirkung der Geländeausrichtung, Bauplatzsuche und Abholpunkte getrennt zu bestimmen, sind weitere Gegenproben erforderlich (#218). Die längeren Duelle und der Holzvorrat nach dem Aufstieg werden unter #222 weiter untersucht.
+Der Befund spricht für einen Einfluss der Reihenfolge. Die 54 Paare stammen von neun Karten, die sich je Profil und Schwierigkeit wiederholen. Um die Wirkung der Geländeausrichtung, Bauplatzsuche und Abholpunkte getrennt zu bestimmen, sind weitere Gegenproben erforderlich (#218).
+
+## Längere Inselduelle nach dem Kasernenausbau
+
+Für #222 wurden dieselben 54 Paare mit erweiterten Messfeldern aufgenommen. Die [Messdatei](bench/island-long-duels.jsonl) enthält je Paar die Läufe mit normaler und getauschter Besetzung, also 108 Spiele auf kleinen Inseln (Kartentyp 5, Größe 0) mit den neun Startwerten 17, 42, 73, 89, 137, 211, 29, 101 und 193, beiden Profilen und drei Schwierigkeitsstufen. Alle 108 Spiele endeten vor 36.000 Ticks, kein Befehl wurde abgewiesen, und Endtick, Sieger sowie die bisherigen Spielerfelder stimmen mit [island-pairs.jsonl](bench/island-pairs.jsonl) überein. Die erweiterten Felder beschreiben Arbeiter, Felder, Holz, Anlandungen und Entscheidungspausen, ohne die Spielsimulation zu verändern.
+
+```sh
+for seed in 17 42 73 89 137 211 29 101 193; do
+  for mode in normal swapped; do
+    ISLAND_CAMPS=$mode ISLAND_TICKS=36000 ISLAND_SEED=$seed node tools/island-duels.mjs
+  done
+done > build/island-long-raw.jsonl
+node tools/island-pairs.mjs build/island-long-raw.jsonl > build/island-long-duels.jsonl
+cmp build/island-long-duels.jsonl docs/bench/island-long-duels.jsonl
+node tools/island-long.mjs docs/bench/island-long-duels.jsonl
+```
+
+In 14 der 54 Paare lag mindestens ein Lauf über 18.000 Ticks; insgesamt waren 19 der 108 Spiele länger. Für die ursprünglichen Startwerte 42, 73 und 137 sind das weiterhin genau AoC Leicht mit 73 sowie EE und AoC Mittel mit 137. Alle Spiele der neuen Stichprobe endeten spätestens bei Tick 30.563.
+
+| Messwert | Alle 108 Spiele | Über 18.000 Ticks (19) | Bis 18.000 Ticks (89) |
+|---|---:|---:|---:|
+| Spieldauer in Ticks | 9.743,5 | 19.745 | 8.682 |
+| Landungen je Spiel | 41 | 98 | 35 |
+| Gelandete Einheiten je Spiel | 113,5 | 308 | 105 |
+| Frühe Verluste in unter 20 s je Spiel | 79,5 | 198 | 66 |
+| Umkämpfte Landungen je Spiel | 31 | 68 | 23 |
+| Felder am Ende je Seite | 2 | 3 | 2 |
+| Größte Arbeiterzahl je Seite | 6 | 6 | 6 |
+| Arbeiterverluste je Seite | 39,5 | 97 | 31 |
+| Längste Entscheidungspause je Seite in Ticks | 746,5 | 1.025 | 704,5 |
+| Davon nach Epoche V in Ticks | 925 | 730 | 1.010 |
+| Holz bei Epoche V je Seite | 4.159,5 | 4.452,5 | 4.028 |
+| Holzlieferung nach Epoche V je Seite | 284 | 470 | 75 |
+| Holz am Ende je Seite | 3.804,5 | 4.906,5 | 3.105 |
+| Nahrungsarbeiteranteil nach Epoche V | 39,21 % | 48,78 % | 37,71 % |
+| Holzarbeiteranteil nach Epoche V | 4,63 % | 4,71 % | 4,55 % |
+| Leerlaufanteil nach Epoche V | 0 % | 7,79 % | 0 % |
+
+Epoche V wurde in 32 von 38 Spielerläufen der langen Spiele erreicht (Median Tick 10.340) und in 68 von 178 der kurzen Spiele (Median Tick 8.475). Die langen Spiele sind damit keine Stillstände vor dem Aufstieg. Ihre Wirtschaft liefert mehr (Median Nahrung 14.560 statt 4.978, Eisen 10.710 statt 3.710, Mineralien am Außenlager 10.675 statt 3.650), verliert aber auch mehr Arbeiter. Die maximale Arbeiterzahl von sechs wird in allen langen Spielen erreicht; am Ende steht auf beiden Seiten im Median kein Arbeiter mehr. Entsprechend ist die Entscheidungspause nach Epoche V in den langen Spielen mit 730 Ticks nicht länger als in den kurzen mit 1.010 Ticks. Die längere Gesamtdauer entsteht durch wiederholte Anlandungen und Verluste: lange Spiele haben im Median 98 statt 35 Landungen, 308 statt 105 gelandete Einheiten und 198 statt 66 frühe Verluste. 68 statt 23 Landungen treffen auf mindestens so viele Verteidiger wie Passagiere.
+
+Von 5.694 Anlandungen hatten 19 (0,33 %) keinen Landweg zur gegnerischen Startstadt. Elf davon erfolgten nach Verlust aller Stützpunkte, die übrigen acht bei Startwert 29 für das Lager 0, während noch ein Ersatzstützpunkt bestand. In 18 der 19 langen Spiele trat keine solche Landung auf; im verbleibenden Spiel (AoC Leicht mit 211, gespiegelt) waren es sieben nach Stützpunktverlust. Der Großteil der langen Spiele wird daher nicht durch unerreichbare Landepunkte verlängert.
+
+Der Holzüberhang entsteht überwiegend vor Epoche V und bleibt danach liegen: Im Median stehen bei Epoche V bereits 4.452,5 Holz bereit, nach Epoche V werden nur 470 Holz geliefert, und am Ende sind es 4.906,5. Nach Epoche V arbeiten nur 4,71 % der erfassten Arbeiter an Bäumen, aber 48,78 % an Nahrung; der Leerlaufanteil liegt bei 7,79 % (kurze Spiele: 0 %). Der hohe Holzbestand nimmt also nach Epoche V keine Arbeitskraft von der Nahrung weg. Die Daten stützen keine startwertspezifische Änderung oder erzwungene Siege; eine allgemeine Änderung an Arbeiterobergrenze, Feldern oder zusätzlichen Fähren müsste eigene Vergleichsläufe gegen diese 54 Paare bestehen. Die 19 Landungen ohne Landweg nach Stützpunktverlust und die bei Startwert 29 verbleibende Ersatzroute bleiben als offener Befund notiert.
