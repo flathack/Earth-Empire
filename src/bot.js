@@ -11,6 +11,7 @@ import { costs, hostile } from './sim.js'
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
+const defenceRadius=17
 const threat = { soldier:0, villager:1, barracks:2, archery:2, house:3, town:3, capital:3, settlement:4, granary:4, farm:5 }
 
 // Manual p. 30 describes Medium as the default. AoC readme_aoc.txt
@@ -82,7 +83,7 @@ function focus(result,army,visible) {
 
 function deploy(result,view,{level,army,town,barracks,enemies,visible}) {
   if (!army.length) return
-  const nearby=town&&level!==medium?visible.filter(e=>distance(e,town)<=17):[]
+  const nearby=town&&level!==medium?visible.filter(e=>distance(e,town)<=defenceRadius):[]
   if (level===easy && town) {
     // Defend immediately, otherwise keep a guard and dispatch occasional
     // waves. Existing attacks finish before the next target is considered.
@@ -158,14 +159,30 @@ export function botCommands(view,player) {
     }
   }
 
-  if (town && !town.queue.length) {
+  // The town pays first in peacetime. Under direct attack spend on
+  // immediately available defenders before starting long civic projects.
+  const raid=town&&visible.some(e=>e.type==='soldier'&&distance(e,town)<=defenceRadius)
+  const ready=barracks.filter(b=>!b.buildLeft)
+  let strength=troops.length+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
+  const defend=raid&&strength<level.limit&&ready.some(b=>!b.queue.length)
+  function civicOrders(){
+    if (!town || town.queue.length) return
     if (p.epoch>=3 && !p.researched && pay('research')) result.push({type:'research',ids:[town.id]})
-    else if (next && barracks.filter(b=>!b.buildLeft).length>=required && pay('advance'))
+    else if (next && ready.length>=required && pay('advance'))
       result.push({type:'advance',ids:[town.id]})
     else if (workers.length<6 && (workers.length<3 || p.epoch>=4) && pay('villager'))
       result.push({type:'train',ids:[town.id],kind:'villager'})
   }
-  let strength=troops.length+barracks.reduce((n,b)=>n+b.queue.length,0)
+  if(!defend)civicOrders()
+  const saving=town&&next&&!raid&&barracks.length>=required&&
+    !town.queue.some(j=>j.kind==='advance')&&!result.some(o=>o.type==='advance')&&
+    funds.gold>=next.price.gold&&funds.iron>=next.price.iron*.25
+  const minimum=Math.ceil(level.limit*.6)
+  function militaryPurchase(kind,price=costs[kind]){
+    if(saving&&strength>=minimum&&Object.entries(price).some(([k,n])=>
+      funds[k]-n<(next.price[k]??0)))return false
+    return pay(kind,price)
+  }
   const profile=view.settings?.profile
   const troop=p.upgrades&&defaultTroop(profile,p)
   const offers=p.upgrades?barracksOptions(profile,p).upgrade:[]
@@ -175,17 +192,18 @@ export function botCommands(view,player) {
     if (next && p.epoch<=3 && !town?.queue.some(j=>j.kind==='advance') && strength>=5 &&
         !visible.length && town) continue
     const upgrade=offers.find(u=>!busy.has(u.id)&&troops.some(t=>t.unit===u.previous))
-    if(upgrade&&pay('upgrade',upgrade.upgrade.price)){
+    if((!defend||strength>=minimum)&&upgrade&&militaryPurchase('upgrade',upgrade.upgrade.price)){
       result.push({type:'upgrade',ids:[b.id],kind:upgrade.id})
       busy.add(upgrade.id)
       continue
     }
-    if (pay('soldier',troop?.price)) {
+    if (militaryPurchase('soldier',troop?.price)) {
       result.push({type:'train',ids:[b.id],kind:troop?.id??'soldier'})
       strength++
     }
   }
 
+  if(defend)civicOrders()
   if(town)assignWork({view,player,town,barracks,troops,workers,orders:result,
     limit:level.limit,troop,offers,next},funds,resources)
   const army=!town && !troops.length ? workers : troops

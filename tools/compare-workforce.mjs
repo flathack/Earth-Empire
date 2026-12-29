@@ -23,7 +23,16 @@ function summary(report,period){
   const queue=k=>percent(sum(s=>s.queues[k]?.busyTicks??0),sum(s=>s.queues[k]?.availableTicks??0))
   const total=sum(s=>Object.values(s.workerTicks).reduce((a,b)=>a+b,0))
   const work=k=>percent(sum(s=>s.workerTicks[k]??0),total)
+  const costs={}
+  if(before.runs[0].players[0].end.spending&&after.runs[0].players[0].end.spending){
+    costs['Gefallene Soldaten']=sum(s=>s.losses)
+    for(const [kind,name] of Object.entries({initial:'Ausbau',replacement:'Ersatz',upgrade:'Aufwertung',advance:'Aufstieg'})){
+      costs[name+' (Aufträge / Nahrung / Eisen / Gold)']=['orders','food','iron','gold']
+        .map(k=>sum(s=>s.spending[kind][k])).join(' / ')
+    }
+  }
   return {
+    ...costs,
     Spielerschritte:ticks,
     'Nahrung leer':percent(sum(s=>s.zeroFoodTicks),ticks),
     'Nahrung unter 50':percent(sum(s=>s.lowFoodTicks),ticks),

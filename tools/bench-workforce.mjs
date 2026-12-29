@@ -50,17 +50,41 @@ function launch(profile,difficulty,swapped) {
 }
 
 function counters() {
-  return {zeroFoodTicks:0,lowFoodTicks:0,siteTicks:0,queues:{},workerTicks:{}}
+  const spending = Object.fromEntries(['initial','replacement','upgrade','advance'].map(key =>
+    [key,{orders:0,...Object.fromEntries(resources.map(k => [k,0]))}]))
+  return {zeroFoodTicks:0,lowFoodTicks:0,siteTicks:0,queues:{},workerTicks:{},spending,losses:0}
 }
 
 function worker(side,id) {
   return side.workers[id] ??= {ticks:0,idleTicks:0,gatherOrders:0,loadedGatherOrders:0}
 }
 
+// Measure actual deductions around each accepted enqueue, before deliveries
+// or any other order in the same tick. One loss funds at most one replacement
+// classification, even if several barracks recruit simultaneously.
+function purchase(game,side,cmd) {
+  const {seat} = side
+  const soldier = cmd.type === 'train' && cmd.kind !== 'villager'
+  if (!soldier && cmd.type !== 'upgrade' && cmd.type !== 'advance')
+    return command(game,seat,cmd)
+  const p = game.players[seat]
+  const before = stock(p)
+  const error = command(game,seat,cmd)
+  if (error) return error
+  const kind = soldier ? (side.unreplaced ? 'replacement' : 'initial') : cmd.type
+  if (kind === 'replacement') side.unreplaced--
+  for (const totals of [side.total,side.window]) {
+    const spent = totals.spending[kind]
+    spent.orders++
+    for (const k of resources) spent[k] += before[k]-p[k]
+  }
+  return error
+}
+
 function sample(data,sides) {
   const {game} = data
   const start = data.replay.orders.length
-  runComputers(data,command)
+  runComputers(data,(game,seat,cmd) => purchase(game,sides.get(seat),cmd))
   const entities = new Map(game.entities.map(e => [e.id,e]))
   for (let i=start; i<data.replay.orders.length; i++) {
     const {cmd,player} = data.replay.orders[i]
@@ -118,11 +142,21 @@ function run(profile,difficulty,swapped) {
   const sides = new Map(seats.map(seat => [seat,{
     seat,start:position(game.entities.find(e => e.owner === seat && e.type === 'town')),
     epochs:[{tick:0,epoch:game.players[seat].epoch}],total:counters(),
-    window:counters(),windows:[],workers:{},
+    window:counters(),windows:[],workers:{},unreplaced:0,
   }]))
   while (game.tick < limit && game.winner === null) {
     sample(data,sides)
+    // Retain references through step(), which removes killed soldiers.
+    // Counting headcount deltas would miss losses offset by new arrivals.
+    const soldiers = game.entities.filter(e => e.type === 'soldier' && e.hp > 0)
     step(game)
+    for (const soldier of soldiers) {
+      if (soldier.hp > 0) continue
+      const side = sides.get(soldier.owner)
+      side.unreplaced++
+      side.total.losses++
+      side.window.losses++
+    }
     data.fog = updateVision(game,data.fog)
     checkpoint(data)
     for (const [seat,side] of sides) {
@@ -143,6 +177,11 @@ function run(profile,difficulty,swapped) {
   const players = Array.from(sides.values(),side => {
     const end = snapshot(side,game)
     const {seat,start,windows} = side
+    assert.equal(end.losses,end.spending.replacement.orders+side.unreplaced)
+    for (const [kind,spent] of Object.entries(end.spending)) {
+      for (const [key,value] of Object.entries(spent))
+        assert.equal(value,windows.reduce((sum,w) => sum+w.spending[kind][key],0))
+    }
     const workerTicks = Object.values(end.workers).reduce((n,w) => n+w.ticks,0)
     assert.equal(Object.values(end.workerTicks).reduce((n,v) => n+v,0),workerTicks)
     return {seat,start,early:side.early ?? end,end,windows}
@@ -157,6 +196,8 @@ const report = {
     early:'Cumulative through tick 1200 or victory if earlier. End is cumulative to victory or timeout.',
     windows:'Non-overlapping intervals ending at tick. Stock and epochs reflect completed steps. Activity sampled after accepted orders and before each step.',
     zeroFoodTicks:'No food in storage.',lowFoodTicks:'Food below the villager price of '+costs.villager.food+'.',
+    spending:'Gross resource debits and order counts on accepted soldier training, unit upgrades and epoch advances. Each fallen soldier labels the next unmatched soldier order as replacement. Other soldier orders count as initial expansion. This measures purchases, including unfinished jobs, independently of troop type and AI intent.',
+    losses:'Soldiers killed during the sampled steps. Unmatched losses carry across windows.',
     queues:'Building ticks by completed production facility. Busy counts a nonempty queue once. Job ticks count only the first entry.',
     siteTicks:'Building ticks on unfinished sites including plans.',
     workerTicks:'Villager ticks by order or assigned resource, including travel and return.',

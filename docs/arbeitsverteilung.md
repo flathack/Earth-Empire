@@ -1,5 +1,7 @@
 # Arbeitsverteilung in Flusswacht
 
+Dieser Bericht beschreibt den Stand 0905b56. Der [Folgevergleich](epochenbudget.md) untersucht Rücklagen und Verteidigung.
+
 Die KI plant pro Sekunde neu. Sie zieht bezahlte Aufträge ab, berücksichtigt reservierte Bevölkerungsplätze und schätzt die Kosten für sechs Bürger, die Zieltruppe, passende Aufwertungen, Forschung und den nächsten Epochenwechsel samt fehlenden Kasernen. Sie kennt nur die eigene Sicht. Vorräte und eintreffende Ladungen reduzieren den Bedarf. Ein Außenposten an der Eisenmine verringert nach Deckung der unmittelbaren Militärkosten die Priorität für weitere Bergleute.
 
 Nach der Ablieferung darf ein Arbeiter wechseln, wenn die Priorität je Arbeiter am neuen Ziel mehr als das 1,6-Fache beträgt. Ein neuer Sammelauftrag bleibt bis zur Ablieferung geschützt. Feldarbeiter bleiben beim Feld. Für Bauaufträge kommen zuerst freie, danach unbeladene Arbeiter nach der Ablieferung infrage. Die Gewichtung und die Reserven sind vorläufige Entscheidungen für diese Karte. Ein Abgleich mit dem Verhalten der Gold Edition steht noch aus.

@@ -80,6 +80,7 @@ export function assignWork(plan,funds,resources){
   if(view.entities.some(e=>e.owner===town.owner&&e.type==='settlement'&&!e.buildLeft)&&
      funds.iron>=military.iron)weight.iron*=.5
   if(funds.iron+incoming.iron>=military.iron+growth.iron+buffer.iron)weight.iron=0
+  if(funds.wood>=growth.wood+2*buffer.wood&&funds.iron>=growth.iron&&funds.gold>=growth.gold)weight.food*=2
   const sources=resources.filter(e=>e.hp>0&&weight[yields[e.type]]>0)
   const distance=e=>Math.hypot(e.x-town.x,e.z-town.z)
   sources.sort((a,b)=>distance(a)-distance(b)||a.id-b.id)
