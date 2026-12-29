@@ -1,5 +1,7 @@
 # Arbeitsverteilung in Flusswacht
 
+Der [Vergleich mit der Rust-Planung](arbeitsverteilung-rust.md) verwendet die ursprünglichen Startzustände und prüft zusätzlich die Befehlsfolgen.
+
 Dieser Bericht beschreibt den Stand 0905b56. Der [Folgevergleich](epochenbudget.md) untersucht Rücklagen und Verteidigung.
 
 Die KI plant pro Sekunde neu. Sie zieht bezahlte Aufträge ab, berücksichtigt reservierte Bevölkerungsplätze und schätzt die Kosten für sechs Bürger, die Zieltruppe, passende Aufwertungen, Forschung und den nächsten Epochenwechsel samt fehlenden Kasernen. Sie kennt nur die eigene Sicht. Vorräte und eintreffende Ladungen reduzieren den Bedarf. Ein Außenposten an der Eisenmine verringert nach Deckung der unmittelbaren Militärkosten die Priorität für weitere Bergleute.

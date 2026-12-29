@@ -1,0 +1,159 @@
+//! Workforce planning uses only the acting player's stocks and visible orders.
+//! A price row contains food, wood, stone, gold and iron, in that order.
+pub type Stock = [f64; 5];
+const FOOD: usize = 0;
+const WOOD: usize = 1;
+const GOLD: usize = 3;
+const IRON: usize = 4;
+const BUFFER: Stock = [150., 175., 0., 0., 90.];
+
+/// Prices exclude purchases already paid for. Existing and committed units
+/// count towards the target, with the remaining population shared by both.
+pub fn forecast(
+    [citizen, troop, upgrades, research, advance, barracks]: [Stock; 6],
+    free: u32,
+    citizens: u32,
+    army: u32,
+    limit: u32,
+    missing_sites: u32,
+) -> [Stock; 2] {
+    let recruits = free.min(6_u32.saturating_sub(citizens));
+    let soldiers = (free - recruits).min(limit.saturating_sub(army));
+    let military = std::array::from_fn(|i| troop[i] * f64::from(soldiers) + upgrades[i]);
+    let growth = std::array::from_fn(|i| {
+        citizen[i] * f64::from(recruits)
+            + research[i]
+            + advance[i]
+            + barracks[i] * f64::from(missing_sites)
+    });
+    [military, growth]
+}
+
+pub fn priorities(
+    [military, growth]: [Stock; 2],
+    funds: Stock,
+    incoming: Stock,
+    depot: bool,
+) -> Stock {
+    let mut weights = [3., 1., 0., 0., 1.15];
+    for (i, w) in weights.iter_mut().enumerate() {
+        let stock = funds[i] + incoming[i];
+        let need = military[i] + growth[i] + BUFFER[i];
+        if need == 0. {
+            continue;
+        }
+        if i == GOLD && stock < need {
+            *w = 1.;
+        }
+        let urgent =
+            military[i] > stock || (i == FOOD && stock < 90.) || (i == WOOD && stock < 100.);
+        let shortage = (need - stock).max(0.) / need;
+        *w = *w * (need / stock.max(1.)).min(1.) + shortage * 2. + if urgent { 3. } else { 0. };
+    }
+    if depot && funds[IRON] >= military[IRON] {
+        weights[IRON] *= 0.5;
+    }
+    if funds[IRON] + incoming[IRON] >= military[IRON] + growth[IRON] + BUFFER[IRON] {
+        weights[IRON] = 0.;
+    }
+    if funds[WOOD] >= growth[WOOD] + 2. * BUFFER[WOOD]
+        && funds[IRON] >= growth[IRON]
+        && funds[GOLD] >= growth[GOLD]
+    {
+        weights[FOOD] *= 2.;
+    }
+    weights
+}
+
+// A new order has no return flag yet. Only a deposit marks it as delivered.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn worker_available(loaded: bool, idle: bool, delivered: bool) -> bool {
+    !loaded && (idle || delivered)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn worker_switch(score: f64, current: f64, assigned: u32) -> bool {
+    assigned > 0 && score > 1.6 * current / f64::from(assigned)
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::*;
+    use std::cell::Cell;
+    // Six price rows, stock and cargo in. Military, growth and weights out.
+    thread_local! {
+        static DATA: Cell<[Stock;8]> = const { Cell::new([[0.;5];8]) };
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn workforce_buffer() -> *mut f64 {
+        DATA.with(|data| data.as_ptr().cast())
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn workforce_plan(
+        free: u32,
+        citizens: u32,
+        army: u32,
+        limit: u32,
+        missing_sites: u32,
+        depot: bool,
+    ) {
+        DATA.with(|buffer| {
+            let mut rows = buffer.get();
+            let demand = forecast(
+                *rows.first_chunk::<6>().unwrap(),
+                free,
+                citizens,
+                army,
+                limit,
+                missing_sites,
+            );
+            rows[2] = priorities(demand, rows[6], rows[7], depot);
+            rows[..2].copy_from_slice(&demand);
+            buffer.set(rows);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn one_free_slot_cannot_fund_two_units() {
+        let mut prices = [[0.; 5]; 6];
+        prices[0][FOOD] = 50.;
+        prices[1][FOOD] = 30.;
+        prices[2][IRON] = 55.;
+        prices[4][FOOD] = 1000.;
+        prices[5][WOOD] = 150.;
+        let [army, growth] = forecast(prices, 1, 5, 4, 6, 2);
+        assert_eq!(army, [0., 0., 0., 0., 55.]);
+        assert_eq!(growth, [1050., 300., 0., 0., 0.]);
+        let [army, growth] = forecast(prices, 1, 6, 4, 6, 0);
+        assert_eq!(army[FOOD], 30.);
+        assert_eq!(growth[FOOD], 1000.);
+    }
+
+    #[test]
+    fn incoming_iron_covers_the_last_shortfall() {
+        let mut demand = [[0.; 5]; 2];
+        demand[0][IRON] = 60.;
+        let mut funds = [0.; 5];
+        funds[IRON] = 140.;
+        let mut cargo = [0.; 5];
+        cargo[IRON] = 9.;
+        let weight = priorities(demand, funds, cargo, false)[IRON];
+        assert!(weight > 0.);
+        assert_eq!(priorities(demand, funds, cargo, true)[IRON], weight * 0.5);
+        cargo[IRON] = 10.;
+        assert_eq!(priorities(demand, funds, cargo, false)[IRON], 0.);
+    }
+
+    #[test]
+    fn protect_cargo_and_require_a_strict_gain() {
+        assert!(!worker_available(true, true, true));
+        assert!(!worker_available(false, false, false));
+        assert!(worker_available(false, false, true));
+        assert!(!worker_switch(1.6, 2., 2));
+        assert!(worker_switch(1.61, 2., 2));
+    }
+}

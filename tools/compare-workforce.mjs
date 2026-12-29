@@ -34,6 +34,7 @@ function summary(report,period){
   return {
     ...costs,
     Spielerschritte:ticks,
+    ...(sides.every(s=>Number.isInteger(s.deliveries))?{Ablieferungen:sum(s=>s.deliveries)}:{}),
     'Nahrung leer':percent(sum(s=>s.zeroFoodTicks),ticks),
     'Nahrung unter 50':percent(sum(s=>s.lowFoodTicks),ticks),
     Baustellenschritte:sum(s=>s.siteTicks),

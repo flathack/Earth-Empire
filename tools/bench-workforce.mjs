@@ -2,16 +2,19 @@
 // Run the same script in each checkout. Compare runs by profile, difficulty
 // and swapped, and require matching initialHash before comparing results.
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { configure } from '../src/lobby.js'
 import { runComputers } from '../src/computers.js'
 import { command, costs, createGame, step } from '../src/sim.js'
 import { updateVision } from '../src/visibility.js'
-import { checkpoint, checksum, replay } from '../src/replay.js'
+import { checkpoint, checksum, recordFrom, replay } from '../src/replay.js'
 import { checkSave } from '../src/saves.js'
 
 const file = process.argv[2] ?? 'build/ai/workforce-after.json'
+// Optional second file supplies complete tick-zero games, never their orders.
+// This also lets a new generator replay a comparison from an older release.
+const baseline = process.argv[3] && JSON.parse(await readFile(process.argv[3],'utf8'))
 const seats = [1,3], limit = 9000, earlyTick = 1200, interval = 600
 const resources = ['food','wood','stone','gold','iron']
 const yields = {berries:'food',farm:'food',tree:'wood',stone:'stone',gold:'gold',iron:'iron'}
@@ -45,6 +48,14 @@ function launch(profile,difficulty,swapped) {
   // Start after swapping so initial exploration and replay both reflect the
   // new positions. Neither AI sees the other player's private state.
   assert.equal(configure(room,0,{type:'start'},()=>true),undefined)
+  if (baseline) {
+    const source = baseline.runs.find(r => r.profile===profile && r.difficulty===difficulty && r.swapped===swapped)
+    const game = structuredClone(source.initialGame)
+    assert.equal(game.tick,0)
+    assert.equal(checksum(game),source.initialHash)
+    const fog = updateVision(game)
+    Object.assign(room.data,{game,fog,replay:recordFrom(game,fog)})
+  }
   checkSave(room.data)
   return room.data
 }
@@ -52,7 +63,7 @@ function launch(profile,difficulty,swapped) {
 function counters() {
   const spending = Object.fromEntries(['initial','replacement','upgrade','advance'].map(key =>
     [key,{orders:0,...Object.fromEntries(resources.map(k => [k,0]))}]))
-  return {zeroFoodTicks:0,lowFoodTicks:0,siteTicks:0,queues:{},workerTicks:{},spending,losses:0}
+  return {deliveries:0,zeroFoodTicks:0,lowFoodTicks:0,siteTicks:0,queues:{},workerTicks:{},spending,losses:0}
 }
 
 function worker(side,id) {
@@ -138,7 +149,8 @@ function snapshot(side,game) {
 function run(profile,difficulty,swapped) {
   const data = launch(profile,difficulty,swapped)
   const {game} = data
-  const initialHash = checksum(game)
+  const initialGame = structuredClone(game)
+  const initialHash = checksum(initialGame)
   const sides = new Map(seats.map(seat => [seat,{
     seat,start:position(game.entities.find(e => e.owner === seat && e.type === 'town')),
     epochs:[{tick:0,epoch:game.players[seat].epoch}],total:counters(),
@@ -149,7 +161,14 @@ function run(profile,difficulty,swapped) {
     // Retain references through step(), which removes killed soldiers.
     // Counting headcount deltas would miss losses offset by new arrivals.
     const soldiers = game.entities.filter(e => e.type === 'soldier' && e.hp > 0)
+    const carriers = game.entities.filter(e => e.type==='villager' && e.load>0 && e.order?.type==='gather')
     step(game)
+    for (const worker of carriers) {
+      if (worker.load!==0 || worker.order?.returning!==false) continue
+      const side = sides.get(worker.owner)
+      side.total.deliveries++
+      side.window.deliveries++
+    }
     for (const soldier of soldiers) {
       if (soldier.hp > 0) continue
       const side = sides.get(soldier.owner)
@@ -186,7 +205,7 @@ function run(profile,difficulty,swapped) {
     assert.equal(Object.values(end.workerTicks).reduce((n,v) => n+v,0),workerTicks)
     return {seat,start,early:side.early ?? end,end,windows}
   })
-  return {profile,difficulty,swapped,initialHash,tick,winner,timedOut:winner===null,replayHash,players}
+  return {profile,difficulty,swapped,initialGame,initialHash,orderHash:checksum(data.replay.orders),tick,winner,timedOut:winner===null,replayHash,players}
 }
 
 const report = {
@@ -197,6 +216,7 @@ const report = {
     windows:'Non-overlapping intervals ending at tick. Stock and epochs reflect completed steps. Activity sampled after accepted orders and before each step.',
     zeroFoodTicks:'No food in storage.',lowFoodTicks:'Food below the villager price of '+costs.villager.food+'.',
     spending:'Gross resource debits and order counts on accepted soldier training, unit upgrades and epoch advances. Each fallen soldier labels the next unmatched soldier order as replacement. Other soldier orders count as initial expansion. This measures purchases, including unfinished jobs, independently of troop type and AI intent.',
+    deliveries:'Loaded gatherers whose load was deposited during a step, counted per trip, not per resource unit.',
     losses:'Soldiers killed during the sampled steps. Unmatched losses carry across windows.',
     queues:'Building ticks by completed production facility. Busy counts a nonempty queue once. Job ticks count only the first entry.',
     siteTicks:'Building ticks on unfinished sites including plans.',
