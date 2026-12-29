@@ -1,12 +1,25 @@
 import * as T from 'three'
 
-// One texture row per soldier. Skeleton.update already computes the world
-// transform times the rest-pose inverse for each joint. Instance transforms
-// stay identity, including in the directional light's depth pass.
+// A joint maps the rest pose to world space. These affine transforms
+// always end in [0,0,0,1]. Pack the other three rows into three RGBA
+// texels directly, avoiding a second per-figure palette and copy.
+function writePose(skeleton,data,start){
+  const {bones,boneInverses}=skeleton
+  for(let i=0;i<bones.length;i++){
+    const world=bones[i].matrixWorld.elements,rest=boneInverses[i].elements
+    for(let row=0;row<3;row++){
+      const x=world[row],y=world[row+4],z=world[row+8],w=world[row+12]
+      for(let col=0;col<16;col+=4){
+        data[start++]=x*rest[col]+y*rest[col+1]+z*rest[col+2]+w*rest[col+3]
+      }
+    }
+  }
+}
+
 function batch(skin,capacity){
   const joints=skin.skeleton.bones.length
-  const matrices=new Float32Array(joints*16*capacity)
-  const texture=new T.DataTexture(matrices,joints*4,capacity,T.RGBAFormat,T.FloatType)
+  const matrices=new Float32Array(joints*12*capacity)
+  const texture=new T.DataTexture(matrices,joints*3,capacity,T.RGBAFormat,T.FloatType)
   const material=skin.material.clone()
   material.onBeforeCompile=skin.material.onBeforeCompile
   const mesh=new T.InstancedMesh(skin.geometry,material,capacity)
@@ -16,7 +29,7 @@ function batch(skin,capacity){
   for(const mat of [material,mesh.customDepthMaterial]){
     const compile=mat.onBeforeCompile
     mat.defines={...mat.defines,USE_SKINNING:1}
-    mat.customProgramCacheKey=()=> 'army-instance-1'
+    mat.customProgramCacheKey=()=> 'army-affine-1'
     mat.onBeforeCompile=(shader,renderer)=>{
       compile.call(mat,shader,renderer)
       shader.uniforms.jointRows={value:texture}
@@ -25,19 +38,19 @@ function batch(skin,capacity){
         const mat4 bindMatrix=mat4(1.);
         const mat4 bindMatrixInverse=mat4(1.);
         mat4 getBoneMatrix(const in float i){
-          ivec2 uv=ivec2(int(i)*4,gl_InstanceID);
-          return mat4(texelFetch(jointRows,uv,0),
+          ivec2 uv=ivec2(int(i)*3,gl_InstanceID);
+          return transpose(mat4(texelFetch(jointRows,uv,0),
             texelFetch(jointRows,uv+ivec2(1,0),0),
             texelFetch(jointRows,uv+ivec2(2,0),0),
-            texelFetch(jointRows,uv+ivec2(3,0),0));
+            vec4(0.,0.,0.,1.)));
         }`)
     }
   }
   return {mesh,capacity,draw(skins){
     mesh.count=skins.length
-    for(const [index,figure] of skins.entries()){
-      figure.skeleton.update()
-      matrices.set(figure.skeleton.boneMatrices.subarray(0,joints*16),index*joints*16)
+    for(let index=0;index<skins.length;index++){
+      const figure=skins[index]
+      writePose(figure.skeleton,matrices,index*joints*12)
       figure.visible=false
     }
     texture.needsUpdate=true

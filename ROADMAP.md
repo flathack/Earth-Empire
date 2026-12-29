@@ -23,7 +23,7 @@ Die [Erweiterungsregeln in `earth-sim`](docs/weltraum.md) prüfen alle 23 Zivili
 
 Der [Kartenatlas](docs/kartengenerator.md#hafenvorschläge) prüft Wege zum Hafen und zum Fischgrund. Alle 450 untersuchten Küstenstarts akzeptieren den Bauauftrag. Der Vergleich mit Referenzkarten bleibt unter #66 offen.
 
-Für #88 wertet [earth-load](docs/grossgefecht.md#messmatrix-für-die-freigabe) die sechs Lastfälle mit 2.048 Soldaten aus. Die CI erfasst die vier Serverläufe. Die beiden lokalen Chromium-Läufe lagen unter 60 FPS.
+Die [Gelenktextur](docs/bench/README.md#gelenkdaten-der-formationen) für große Formationen benötigt bei gleicher Kapazität 25 Prozent weniger Platz (#147). Für #88 wertet [earth-load](docs/grossgefecht.md#messmatrix-für-die-freigabe) die sechs Lastfälle mit 2.048 Soldaten aus. Die CI erfasst die vier Serverläufe. Die beiden lokalen Chromium-Läufe lagen unter 60 FPS.
 
 ## Zielarchitektur
 

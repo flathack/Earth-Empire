@@ -121,3 +121,35 @@ Beim [Kontrolllauf](army-5070ti-157.jsonl) mit dem Stand 755ec7b auf Ryzen 7 780
 | AoC | 1920 × 1080 | 30,22 | 39,24 | 56,25 | 54,6 |
 
 Die Animationszeit beim Zoom lag im 95. Perzentil zwischen 28,4 und 35,5 ms. Für #147 bleibt der Vergleich mit identischer Hintergrundlast und mehreren Wiederholungen offen.
+
+### Gelenkdaten der Formationen
+
+Am 29.12.2026 auf Ryzen 7 7800X3D, RTX 5070 Ti, Linux und Chromium 151.0.7922.34 unter Vulkan. [Ausgangsfahrt mit 1d2ce2d](army-palette-base.jsonl), [zwei Fahrten mit kompakter Textur](army-palette.jsonl) und [separater Kontrolllauf](army-palette-check.jsonl). Die Arrays enthalten p50, p95 und p99 in ms. Die [Testbeschreibung](../grossgefecht.md#kamerafahrt-über-die-aufstellung) beschreibt die Messgrenzen von CPU, GPU und Prozessspeicher.
+
+Bei den instanzierten Figuren enthält die letzte Zeile jeder affinen Matrix immer dieselben Werte. Der Client schreibt die drei übrigen Zeilen direkt in die gemeinsame Textur. Der Shader ergänzt die letzte Zeile im Farb- und Schattenpass. Die Einzelmodelle für die Auswahl bleiben erhalten. Die [Tests](../../tests/crowd.test.js) vergleichen die rekonstruierte Matrix jedes Gelenks mit Three.js nach Bewegungen, Skalierung, Detailwechsel und Wechsel der Instanzreihenfolge.
+
+Der isolierte [Vergleich](../../tools/bench-palette.mjs) verwendet 2.048 Gewehrschützen in drei Gruppen zu je 1.024 reservierten Zeilen mit zwölf Gelenken. Er misst die CPU-Arbeit ab fertigen Weltmatrizen einschließlich Gruppierung und Texturvorbereitung. Nach je 60 Aufwärmdurchläufen folgen 400 Messpaare mit wechselnder Reihenfolge. Das Ergebnis gilt für diese Aufstellung. Der tatsächliche Platzbedarf hängt von den aktiven Gruppen und ihrer Kapazität ab.
+
+| Variante | Texturbytes | p50 ms | p95 ms | p99 ms |
+|---|---:|---:|---:|---:|
+| Vier Texel pro Gelenk | 2.359.296 | 1,647 | 1,778 | 1,961 |
+| Drei Texel pro Gelenk | 1.769.472 | 1,409 | 1,442 | 1,640 |
+
+Mit installierten Projektabhängigkeiten und dem Ausgangscommit in der lokalen Historie ausführen.
+
+```sh
+mkdir -p build
+git show 1d2ce2d:web/crowd.js > build/crowd-old.mjs
+node tools/bench-palette.mjs
+```
+
+Alle zwölf JPEG-Dateien der ersten neuen Fahrt und des Kontrolllaufs sind jeweils bytegleich mit den zwölf Ausgangsbildern. Die Prüfungen für Schatten, Markierung, Rahmenauswahl, Verlassen des Sichtfelds und erneutes Anklicken nach der Rückkehr bestanden. Die Tabelle zeigt den Schwenk mit den meisten sichtbaren Figuren. Die übrigen Phasen stehen in den verlinkten Messreihen.
+
+| Profil | Breite | FPS vorher | FPS danach, drei Fahrten | Bildzeit p95 danach, ms |
+|---|---:|---:|---:|---:|
+| EE | 1280 | 43,47 | 55,34 / 43,51 / 52,44 | 24,9 / 38,1 / 28,4 |
+| AoC | 1280 | 43,37 | 41,78 / 54,52 / 56,45 | 40 / 21,3 / 23,7 |
+| EE | 1920 | 47,7 | 29,81 / 24,68 / 46,56 | 54,8 / 55,2 / 29 |
+| AoC | 1920 | 38,45 | 21,67 / 46,79 / 36,64 | 75,3 / 33,2 / 33,3 |
+
+Die Gesamtbildrate schwankt stark. Beim AoC-Schwenk in 1080p ergaben die ersten beiden Messungen mit der kompakten Textur 21,67 bzw. 46,79 FPS. Auch die Zeiten der übrigen Renderabschnitte schwankten. Die Hintergrundlast war nicht kontrolliert. Belegt sind der um 25 Prozent kleinere Texturpuffer und die geringere CPU-Zeit im isolierten Vergleich. Eine allgemeine Verbesserung der Bildrate ist daraus nicht ableitbar. Stabile 60 FPS, Mittelklasse-Hardware und der Vergleich mit dem Rust-Renderer bleiben in #147 offen.

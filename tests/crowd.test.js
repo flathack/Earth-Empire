@@ -31,6 +31,8 @@ test('instancing preserves distinct world poses, depth, picking, LOD and resourc
     const shader={uniforms:{},vertexShader:'#include <skinning_pars_vertex>',fragmentShader:''}
     material.onBeforeCompile(shader)
     assert.match(shader.vertexShader,/gl_InstanceID/)
+    assert.match(shader.vertexShader,/transpose\(mat4/)
+    assert.equal(shader.vertexShader.match(/texelFetch/g).length,3)
     return shader.uniforms.jointRows.value
   }
   const rows=texture(mesh.material)
@@ -38,10 +40,13 @@ test('instancing preserves distinct world poses, depth, picking, LOD and resourc
   for(const [i,skin] of skins.entries()){
     assert.equal(skin.visible,false)
     const {bones,boneInverses}=skin.skeleton
+    assert.equal(rows.image.width,bones.length*3)
     for(const [j,bone] of bones.entries()){
-      const offset=(i*bones.length+j)*16
+      const offset=(i*bones.length+j)*12
       const expected=new Matrix4().multiplyMatrices(bone.matrixWorld,boneInverses[j])
-      assert.deepEqual(rows.image.data.slice(offset,offset+16),new Float32Array(expected.elements))
+      const packed=rows.image.data.slice(offset,offset+12)
+      const actual=new Matrix4().set(...packed,0,0,0,1)
+      assert.deepEqual(new Float32Array(actual.elements),new Float32Array(expected.elements))
     }
   }
   const ray=new Raycaster(new Vector3(0,1.3,4),new Vector3(0,0,-1))
@@ -53,4 +58,39 @@ test('instancing preserves distinct world poses, depth, picking, LOD and resourc
   assert.ok(skins.every(s=>s.visible))
   assert.equal(disposed,2)
   for(const root of roots)releaseRig(root)
+})
+
+test('packed palettes retain every moving joint when the instance order changes',()=>{
+  const scene=new Scene(),draw=crowd(scene)
+  const units=Array.from({length:7},(_,i)=>person(true,0x457289,i*3,'rifle'))
+  scene.add(...units)
+  for(const [frame,distance] of [74,36,12,74].entries()){
+    units.reverse()
+    const skins=units.map((unit,i)=>{
+      unit.position.set(i*.3-4,2-i*.6,frame*2)
+      unit.rotation.set(.15*i,.4*frame,.12)
+      unit.scale.set(1+.02*i,.9,1.1)
+      detail(unit,distance)
+      pose(unit,{id:i,order:{type:'attack'}},frame*227+i*41,frame%2===0)
+      return unit.getObjectByName('figure')
+    })
+    scene.updateMatrixWorld(true)
+    draw(skins)
+    const batch=scene.children.find(n=>n.isInstancedMesh)
+    const shader={uniforms:{},vertexShader:'#include <skinning_pars_vertex>',fragmentShader:''}
+    batch.material.onBeforeCompile(shader)
+    const {width,height,data}=shader.uniforms.jointRows.value.image
+    assert.equal(height,8)
+    assert.equal(width,skins[0].skeleton.bones.length*3)
+    for(const [i,skin] of skins.entries()){
+      skin.skeleton.update()
+      for(let j=0;j<width/3;j++){
+        const start=i*width*4+j*12
+        const packed=new Matrix4().set(...data.slice(start,start+12),0,0,0,1)
+        assert.deepEqual(new Float32Array(packed.elements),skin.skeleton.boneMatrices.slice(j*16,j*16+16))
+      }
+    }
+  }
+  draw([])
+  units.forEach(releaseRig)
 })
