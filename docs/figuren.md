@@ -42,7 +42,7 @@ Vergleich mit a1cb7b6 unter Chromium 151.0.7922.34, Three.js r188, WebGL2 über 
 | 200 | 38 m | 60 → 60 | 16,7 → 16,7 | 4.001 → 401 | 1.034.370 → 1.125.570 |
 | 200 | 78 m | 60 → 60 | 16,8 → 16,8 | 4.001 → 401 | 1.034.370 → 529.586 |
 
-Die Nahansicht kostet rund zehnmal so viele Dreiecke wie vorher. In der Fernansicht sinkt die Zahl auf etwa die Hälfte. Die Bildrate ist bei 60 Hz begrenzt. Kurze Einzelmessungen erlauben keine Aussage über dauerhaft stabile Bildraten mit Landschaft, Simulation und großen Armeen. Ein zusätzlicher Versuch auf der integrierten AMD-Grafik verlor bereits mit der alten Version bei 20 Figuren und 38 m den WebGL-Kontext. Für Mittelklasse-Hardware fehlt damit ein belastbares Ergebnis.
+Die Nahansicht kostet rund zehnmal so viele Dreiecke wie vorher. In der Fernansicht sinkt die Zahl auf etwa die Hälfte. Die Bildrate ist bei 60 Hz begrenzt. Kurze Einzelmessungen erlauben keine Aussage über dauerhaft stabile Bildraten mit Landschaft, Simulation und großen Armeen. Für eine definierte Mittelklasse-Grafikkarte fehlt noch ein belastbares Ergebnis.
 
 ## Reproduktion
 
@@ -60,3 +60,13 @@ Die Messdaten und Bilder liegen lokal in `build/people` und `build/terrain`. Die
 ## Offene Bildarbeit
 
 Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Finger und Gesicht bleiben in festen Posen. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#38](https://github.com/flathack/Earth-Empire/issues/38) steht aus.
+
+## Integrierte AMD-Grafik und Bildaufnahme
+
+Bei [#39](https://github.com/flathack/Earth-Empire/issues/39) trat auf dem Ryzen 7 7800X3D mit RADV und ANGLE Vulkan 1.4.363 ein reproduzierbarer Kontextverlust nach dem ersten Aufruf von `canvas.toDataURL()` auf. Betroffen waren sowohl die alten als auch die neuen Figuren. Auch mit deaktiviertem GPU-Compositing brach der Test ab. Ohne Bildauslese liefen alle neun Fälle durch.
+
+Der Test speichert jetzt über Playwright einen Browser-Screenshot nach der Messung. Damit liefen alle neun Fälle auf AMD und NVIDIA mit GPU-Compositing durch. Auch die sechs Spielansichten aus `tests/terrain.mjs` ließen sich auf AMD mit den dortigen Chromium-Optionen aufnehmen. Der Befund betrifft das Testwerkzeug. Die Ursache im Browser oder Treiber ist ungeklärt.
+
+Beim Kontrolllauf mit 200 Figuren bei 12, 38 und 78 m erreichte die integrierte Grafik 18,9 / 50 / 60 FPS und die RTX 5070 Ti 57,1 / 60 / 60 FPS. Die Nahstufe ist auf der integrierten Grafik für diese Last zu teuer.
+
+Mit `LITE=1` erreichte der AMD-Test bei 1040 × 585 internen Pixeln und 200 Figuren 60 / 59 / 60 FPS. Im Spiel aktiviert [der Parameter lite](http://127.0.0.1:8080/?lite) die reduzierten Einstellungen. Die Messung gilt ausschließlich für die isolierte Figurenszene.

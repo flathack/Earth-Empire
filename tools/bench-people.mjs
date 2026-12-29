@@ -18,7 +18,7 @@ const warmup=12,frames=60
 await mkdir(directory,{recursive:true})
 const browser=await chromium.launch({
   executablePath:process.env.CHROMIUM_PATH||process.env.CHROMIUM||chromium.executablePath(),
-  args:['--enable-features=Vulkan,VulkanFromANGLE','--use-angle=vulkan','--disable-vulkan-surface'],
+  args:[...(process.env.NO_COMPOSITOR?['--disable-gpu-compositing']:[]),'--enable-features=Vulkan,VulkanFromANGLE','--use-angle=vulkan','--disable-vulkan-surface'],
   env:process.env.GPU_ICD?{...process.env,VK_DRIVER_FILES:process.env.GPU_ICD}:process.env,
 })
 try {
@@ -124,8 +124,7 @@ try {
       const fps=1000*frames/intervals.reduce((sum,n)=>sum+n,0)
       // Use exactly the same animation phase for every comparison.
       draw(15)
-      const png=count===20?canvas.toDataURL('image/png').split(',')[1]:null
-      return {count,distance,fps,p50:p(.5),p95:p(.95),calls:Math.max(...calls),triangles:Math.max(...triangles),intervals,png}
+      return {count,distance,fps,p50:p(.5),p95:p(.95),calls:Math.max(...calls),triangles:Math.max(...triangles),intervals}
     }
     return {device,three:T.REVISION,lod:typeof people.detail==='function',width:canvas.width,height:canvas.height,exposure:renderer.toneMappingExposure}
   },{lite,warmup,frames})
@@ -134,10 +133,11 @@ try {
   console.log(info)
   console.log('actors distance fps p95_ms draw_calls triangles')
   for(const count of [1,20,200])for(const distance of [12,38,78]){
-    const {png,intervals,...row}=await page.evaluate(([n,d])=>window.runPeople(n,d),[count,distance])
+    const {intervals,...row}=await page.evaluate(([n,d])=>window.runPeople(n,d),[count,distance])
     assert.deepEqual(errors,[])
     assert.ok(row.calls>1&&row.triangles>2&&row.fps>0&&row.p95>0)
-    if(png)await writeFile(resolve(directory,'people-'+distance+'.png'),Buffer.from(png,'base64'))
+    // Native canvas readback can lose the WebGL context on RADV (#39).
+    if(count===20)await page.screenshot({path:resolve(directory,'people-'+distance+'.png')})
     report.results.push({...row,intervals})
     await writeFile(resolve(directory,'metrics.json'),JSON.stringify(report,null,2))
     console.log(count,distance,row.fps.toFixed(2),row.p95.toFixed(2),row.calls,row.triangles)
