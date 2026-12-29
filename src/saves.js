@@ -1,4 +1,6 @@
 import {validBehaviours} from './behaviour.js'
+import {wallLine} from '../web/forts.js'
+import {validForts} from './forts.js'
 import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
 import {contenders} from './sim.js'
@@ -48,8 +50,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -58,7 +60,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -84,6 +86,11 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
+      if(name==='orders'&&entry.cmd.type==='wallLine'){
+        const cmd=entry.cmd
+        if(game.forts!==1||cmd.version!==1||!wallLine(cmd,{x:cmd.endX,z:cmd.endZ}).length)
+          throw new IncompatibleSave('Ungültiger Mauerzug')
+      }
       if(name==='orders'&&entry.cmd.type==='land'&&(game.transport!==2||
         !Number.isFinite(entry.cmd.x)||!Number.isFinite(entry.cmd.z)))
         throw new IncompatibleSave('Ungültiger Landebefehl')
@@ -287,6 +294,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validForts(snapshot))throw new IncompatibleSave('Ungültige Befestigung')
     if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')
     if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')
     if(!validResearch(snapshot))throw new IncompatibleSave('Ungültiger Forschungsstand')

@@ -11,14 +11,17 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 18 buildings, 45 units, 88 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 18 buildings, 46 units, 90 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 21 buildings, 45 units, 88 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 21 buildings, 46 units, 90 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
 const medical=c=>c.research.find(r=>r.id==='citizenCombat2')
 const religious=c=>c.research.find(r=>r.id==='conversionTarget2')
 const cases=[
+  [c=>c.buildings.find(b=>b.id==='wall').object=0x10004,/invalid building object/],
+  [c=>c.buildings.find(b=>b.id==='gate').family=44,/invalid building object/],
+  [c=>c.buildings.find(b=>b.id==='town').object=0x20001,/invalid building object/],
   [c=>religious(c).requires='conversionTarget1',/invalid temple research/],
   [c=>religious(c).price.gold++,/invalid temple research/],
   [c=>religious(c).effect.conversionTarget=1,/invalid temple research/],
@@ -60,7 +63,7 @@ const cases=[
   [c=>c.refits[3].hp++,/invalid refit/],
   [c=>c.units.find(u=>u.id==='boat').ticks++,/invalid fishing line/],
   [c=>c.units.push(c.units[0]),/duplicate id/],
-  [c=>c.units[0].object=c.buildings[0].object,/duplicate object/],
+  [c=>c.units[0].object=c.buildings.find(b=>b.id==='town').object,/duplicate object/],
   [c=>c.units[0].family=60,/invalid family/],
   [c=>c.units[0].price.food=-1,/invalid value/],
   [c=>c.units[0].site='unknown',/bad training/],

@@ -1,0 +1,134 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {command,createGame,step} from '../src/sim.js'
+import {updateVision,playerView,canTarget} from '../src/visibility.js'
+import {checksum,recordFrom,recordOrder,replay} from '../src/replay.js'
+import {checkSave,encodeMatch} from '../src/saves.js'
+import {forts} from '../web/forts.js'
+
+const ids=[3,4,5,6]
+const line={type:'wallLine',version:1,ids,x:-23.83720930232552,z:9.883720930232684,endX:-19.942654877613442,endZ:11.439255511854416}
+const build=(kind,x=line.x,z=line.z)=>({type:'build',kind,x,z,ids})
+const run=(game,n)=>{while(n--)step(game)}
+function complete(game,cmd){
+  assert.equal(command(game,0,cmd),null)
+  const site=game.entities.at(-1)
+  for(let i=0;i<1800&&site.buildLeft;i++)step(game)
+  assert.equal(site.buildLeft,0)
+  return site
+}
+
+for(const profile of ['EE','AoC']){
+  const make=(opts={},count=2)=>createGame(count,{profile,startEpoch:14,stock:'deathmatch',...opts})
+  test(profile+' atomic free wall drag, cancellation, visibility, save and replay',()=>{
+    const game=make(),fog=updateVision(game)
+    const data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
+    const stock=game.players[0].stone
+    for(const bad of [{version:2},{endZ:NaN},{endX:49},{endZ:0},{ids:[1]},{endX:-10,endZ:16}]){
+      const before=checksum(game)
+      assert.ok(command(game,0,{...line,...bad}))
+      assert.equal(checksum(game),before)
+    }
+    game.players[0].stone=45
+    assert.equal(command(game,0,line),'resources')
+    assert.equal(game.players[0].stone,45)
+    game.players[0].stone=stock
+    assert.equal(command(game,0,line),null)
+    recordOrder(data,0,1,line)
+    const walls=game.entities.filter(e=>e.type==='wall')
+    assert.equal(walls.length,4)
+    assert.deepEqual([walls[0].x,walls[0].z,walls[3].x,walls[3].z],[line.x,line.z,line.endX,line.endZ])
+    const cancel={type:'abandon',ids:[walls[3].id]}
+    assert.equal(command(game,1,cancel),'ownership')
+    assert.equal(command(game,0,cancel),null)
+    recordOrder(data,0,2,cancel)
+    assert.equal(game.players[0].stone,stock-45)
+    for(const ticks of [15,350]){
+      run(game,ticks)
+      data.fog=updateVision(game,data.fog)
+      assert.ok(!playerView(game,1,data.fog[1]).entities.some(e=>e.type==='wall'))
+      assert.ok(!canTarget(game,data.fog[1],{type:'attack',target:walls[0].id},1))
+      const {payload,format}=JSON.parse(JSON.stringify(encodeMatch(data)))
+      checkSave({...payload,format})
+      assert.equal(checksum(replay(payload.replay,game.tick)),checksum(game))
+    }
+    assert.ok(walls.slice(0,3).every(e=>e.hp===450&&!e.buildLeft))
+    data.replay.orders[0].cmd.version=2
+    assert.throws(()=>checkSave(data),/Mauerzug/)
+    data.replay.orders[0].cmd.version=1
+    data.replay.initial.game.forts=2
+    assert.throws(()=>checkSave(data),/Befestigung/)
+  })
+
+  test(profile+' early towers, old saves, allied passage, hostile detour and destruction',()=>{
+    const early=make({startEpoch:1})
+    for(const type of ['gate','wall'])assert.equal(command(early,0,build(type)),'epoch')
+    assert.equal(command(early,0,build('tower')),null)
+    const game=make({},3)
+    delete game.forts
+    assert.equal(command(game,0,build('gate')),'epoch')
+    game.forts=1
+    const gate=complete(game,build('gate'))
+    for(const owner of [0,1]){
+      for(const allied of [true,false]){
+        const match=structuredClone(game)
+        match.teams=allied?[0,0,2]:[0,1,2]
+        const unit=match.entities.find(e=>e.owner===owner&&e.type==='villager')
+        Object.assign(unit,{x:gate.x,z:gate.z+4})
+        assert.equal(command(match,owner,{type:'move',ids:[unit.id],x:gate.x,z:gate.z-3}),null)
+        let closest=Infinity
+        for(let i=0;i<50;i++){
+          step(match)
+          closest=Math.min(closest,Math.hypot(unit.x-gate.x,unit.z-gate.z))
+        }
+        assert.ok(owner===0||allied?closest<.3:closest>=1.6-1e-8)
+        assert.ok(Math.abs(unit.z-(gate.z-3))<.1)
+      }
+    }
+    const enemy=game.entities.find(e=>e.owner===1&&e.type==='villager')
+    Object.assign(enemy,{x:gate.x,z:gate.z+2})
+    gate.hp=1
+    assert.equal(command(game,1,{type:'attack',ids:[enemy.id],target:gate.id}),null)
+    run(game,5)
+    assert.ok(!game.entities.includes(gate))
+  })
+
+  test(profile+' tower only fires on hostile troops in reach',()=>{
+    const game=make({},3),tower=complete(game,build('tower'))
+    const enemy=game.entities.find(e=>e.owner===1&&e.type==='villager')
+    Object.assign(enemy,{x:tower.x,z:tower.z+8})
+    game.teams=[0,0,2]
+    const before=enemy.hp
+    step(game)
+    assert.equal(enemy.hp,before)
+    game.teams=[0,1,2]
+    step(game)
+    assert.equal(enemy.hp,before-12)
+    enemy.z+=2
+    run(game,15)
+    assert.equal(enemy.hp,before-12)
+  })
+
+  for(const moraleMode of ['scenario','tournament']){
+    test(profile+' Ishtar before and after construction, wounds and final loss · '+moraleMode,()=>{
+      const game=make({moraleMode})
+      const wall=complete(game,build('wall')),gate=complete(game,build('gate',-21,10))
+      wall.hp=101
+      const first=complete(game,build('ishtar',-3.125,10))
+      const tower=complete(game,build('tower',-25,15))
+      const second=complete(game,build('ishtar',7.125,10))
+      const factor=moraleMode==='tournament'?2:1.5
+      first.hp=0
+      step(game)
+      for(const e of [wall,gate,tower])assert.equal(e.maxHp,forts[e.type].hp*factor)
+      assert.equal(wall.hp,Math.ceil(101*factor))
+      tower.hp=300
+      checkSave({version:1,seats:['a','b'],game})
+      second.hp=0
+      step(game)
+      assert.equal(wall.hp,101)
+      assert.equal(tower.hp,300/factor)
+      for(const e of [wall,gate,tower])assert.equal(e.maxHp,forts[e.type].hp)
+    })
+  }
+}

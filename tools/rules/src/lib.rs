@@ -29,7 +29,7 @@ struct Cost {
 #[serde(deny_unknown_fields)]
 pub struct Building {
     id: Id,
-    object: Object,
+    object: u32,
     family: Family,
     price: Option<Cost>,
     next: Option<Id>,
@@ -181,7 +181,8 @@ impl Catalogue {
         let mut families: BTreeMap<_, _> = self
             .buildings
             .iter()
-            .map(|b| (b.object.0, b.family.0))
+            // Project-only fort IDs have no corresponding Gold record.
+            .filter_map(|b| u16::try_from(b.object).ok().map(|id| (id, b.family.0)))
             .chain(self.units.iter().map(|u| (u.object.0, u.family.0)))
             .collect();
         if let Some(boat) = self.units.iter().find(|u| u.id.0 == "boat") {
@@ -238,14 +239,13 @@ impl Catalogue {
             }
         }
         let mut objects = BTreeSet::new();
-        for (object, family) in self
-            .buildings
-            .iter()
-            .map(|b| (&b.object, &b.family))
-            .chain(self.units.iter().map(|u| (&u.object, &u.family)))
-        {
+        for (object, family) in self.buildings.iter().map(|b| (b.object, &b.family)).chain(
+            self.units
+                .iter()
+                .map(|u| (u32::from(u.object.0), &u.family)),
+        ) {
             if family.0 >= families || !objects.insert(object) {
-                return Err(format!("invalid family or duplicate object {}", object.0));
+                return Err(format!("invalid family or duplicate object {}", object));
             }
         }
         let sites: BTreeSet<_> = self.buildings.iter().map(|b| &b.id).collect();
@@ -268,6 +268,18 @@ impl Catalogue {
                 .collect(),
         )?;
         for b in &self.buildings {
+            let internal = match b.id.0.as_str() {
+                "wall" => Some(0x10001),
+                "tower" => Some(0x10002),
+                "gate" => Some(0x10003),
+                _ => None,
+            };
+            if match internal {
+                Some(id) => b.object != id || b.family.0 != 3,
+                None => u16::try_from(b.object).is_err(),
+            } {
+                return Err(format!("invalid building object {}", b.id.0));
+            }
             let promoted = self
                 .buildings
                 .iter()
@@ -305,13 +317,13 @@ impl Catalogue {
             .iter()
             .find(|b| b.id.0 == "hospital")
             .ok_or("missing hospital")?;
-        if hospital.object.0 != 62 || hospital.family.0 != 3 {
+        if hospital.object != 62 || hospital.family.0 != 3 {
             return Err("invalid hospital object".into());
         }
         if !self
             .buildings
             .iter()
-            .any(|b| b.id.0 == "temple" && b.object.0 == 39 && b.family.0 == 3)
+            .any(|b| b.id.0 == "temple" && b.object == 39 && b.family.0 == 3)
         {
             return Err("invalid temple".into());
         }
@@ -634,7 +646,7 @@ impl Catalogue {
                 wood: upgrade.wood,
                 ..Cost::default()
             };
-            if !objects.insert(&row.object)
+            if !objects.insert(u32::from(row.object.0))
                 || u32::from(row.object.0) != upgrade.to.object
                 || row.from != upgrade.to.first_epoch
                 || row.hp != upgrade.to.hp

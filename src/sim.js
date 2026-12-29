@@ -1,5 +1,7 @@
 import {setBehaviour,automaticPost,retreat,contactAction} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
+import {planWall,defend} from './forts.js'
+import {fortAvailable,isFort} from '../web/forts.js'
 import {wonderStep} from '../web/wonder-effects.js'
 import {advanceWonders} from './wonders.js'
 import {startScenario,advanceScenario} from './scenarios.js'
@@ -79,6 +81,7 @@ export function createGame(count=2,input,scenario) {
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:2,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.wonders=1
+    game.forts=1
     if(settings.wonderTarget)game.wonderClocks=[]
   }
   for (let i=0; i<count; i++) {
@@ -144,13 +147,11 @@ export function hostile(game,a,b){
   return kernel.hostile_sides(side(game,a),side(game,b))!==0
 }
 
-// Private codes for scenario fixtures without a production catalogue entry.
-const scenarioObjects=new Map([['wall',0x10001],['tower',0x10002],['gate',0x10003]])
 export function contenders(game){
   const alive=new Set()
   for(const e of game.entities){
     if(!(e.hp>0)||alive.has(e.owner)||side(game,e.owner)<0||game.players[e.owner].resigned)continue
-    const object=scenarioObjects.get(e.type)??structureID(game.settings?.profile??'EE',e.type)??0
+    const object=structureID(game.settings?.profile??'EE',e.type)??0
     if(e.passengers?.length||kernel.sustains_side(object,!!game.movement&&!!e.planned))alive.add(e.owner)
   }
   return alive
@@ -162,7 +163,7 @@ function activeMask(alive){
   return active
 }
 
-export function command(game,owner,cmd) {
+export function command(game,owner,cmd,chainStart) {
   if (game.winner !== null) return 'finished'
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
   if (game.players[owner].resigned || (game.roles&&!isPlayerRole(game.roles[owner]))) return 'finished'
@@ -200,6 +201,7 @@ export function command(game,owner,cmd) {
   if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
+  if(type==='wallLine')return planWall(game,owner,cmd,command)
   if(type==='convert'||type==='invoke')return cast(game,units,cmd,target,hostile)
   if(type==='attribute'){
     const selected=units[0]
@@ -380,13 +382,14 @@ export function command(game,owner,cmd) {
     } else {
       const structure=kind??'barracks'
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
+      if(isFort(structure)&&(game.forts!==1||!fortAvailable(structure,p.epoch)))return 'epoch'
       if(isWonder(structure)&&(!game.wonders||!kernel.wonder_unlocked(game.settings.startEpoch,p.epoch)))return 'epoch'
       if(structure==='temple'&&!game.faith)return 'invalid'
       if(structure==='hospital'&&game.medicine!==1)return 'invalid'
       if(structure==='dock'&&(!game.fishing||p.epoch<2))return 'epoch'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university','hospital'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
-      const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings)
+      const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart)
       if(error)return error
       if(structure==='dock'||isGenerated(game.settings)){
         // Verify a clear land approach before relocating units or taking wood.
@@ -473,7 +476,8 @@ function freeExit(game,site,moves,worker) {
 // the ford. Navigation data are derived from geometry and never saved.
 const navCache=new WeakMap()
 function navigation(game,owner) {
-  const buildings=game.entities.filter(e=>e.owner>=0 && e.hp && (!e.planned||e.owner===owner) && !mobile(e) && e.type!=='boat' && e.type!=='farm')
+  const buildings=game.entities.filter(e=>e.owner>=0 && e.hp && (!e.planned||e.owner===owner) && !mobile(e) && e.type!=='boat' && e.type!=='farm' &&
+    !(e.type==='gate'&&game.forts&&kernel.gate_passable(e.buildLeft,mutual(game,owner,e.owner))))
   if(!navCache.has(game))navCache.set(game,new Map())
   const cache=navCache.get(game)
   const cached=cache.get(owner)
@@ -916,7 +920,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
 function reinforce(game,owner){
   const changed=new Set()
   for(const site of game.entities){
-    if(site.owner!==owner||!site.hp||!isBuilding(site.type)||isWonder(site.type))continue
+    if(site.owner!==owner||!site.hp||!isBuilding(site.type)||isWonder(site.type)||isFort(site.type))continue
     const next=buildingHealth(site.type,game.players[owner])
     const scale=hp=>scaledHealth(hp,site.maxHp,next)
     if(site.buildLeft){
@@ -984,6 +988,7 @@ export function step(game) {
       continue
     }
     if (e.cooldown) e.cooldown--
+    if(game.forts&&e.type==='tower')defend(game,e,hostile,retaliate)
     if(e.order&&e.order.type!=='convert'&&e.order.type!=='invoke'){
       if(!paths.has(e.owner))paths.set(e.owner,navigation(game,e.owner))
       const previous=e.order

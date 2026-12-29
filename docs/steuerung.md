@@ -72,7 +72,7 @@ Die Reihenfolge der Sichtmodi folgt dem Abschnitt „Hidden Units“ im lokalen 
 
 ### Porträts für Auswahl und Ausbildung
 
-[62 Motive](../web/portraits.webp) zeigen die 18 aktuellen Gebäude einschließlich der sechs [Weltwunder](wunder-effekte.md), beide Bootstypen, Bürger, Priester, Propheten und 39 militärische Fußtruppen. In der [Kaserne](bilder/steuerung/kaserne.jpg) zeigt der Auftrag das Porträt der künftigen Einheit. Das gleiche Motiv erscheint nach der Auswahl links unten. Die Gesichter sind Typbilder, keine individuellen Abbilder der Figuren in der Welt.
+[62 Motive](../web/portraits.webp) und [drei Befestigungssymbole](../web/fort-art.svg) zeigen die 21 aktuellen Gebäude einschließlich der sechs [Weltwunder](wunder-effekte.md), beide Bootstypen, Bürger, Priester, Propheten und 39 militärische Fußtruppen. In der [Kaserne](bilder/steuerung/kaserne.jpg) zeigt der Auftrag das Porträt der künftigen Einheit. Das gleiche Motiv erscheint nach der Auswahl links unten. Die Gesichter sind Typbilder, keine individuellen Abbilder der Figuren in der Welt.
 
 Die [Zuordnung](../web/portraits.js) ist in beiden Sprachen und Regelversionen identisch. Sie folgt den Kennungen der Spielobjekte. Neue Typen brauchen einen eigenen Eintrag. Der Test `node --test tests/portraits.test.js` vergleicht die Liste mit beiden Katalogen.
 

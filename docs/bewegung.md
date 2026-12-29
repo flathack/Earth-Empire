@@ -186,7 +186,7 @@ Jede Einheit merkt sich beim Patrouillieren ihren eigenen Ausgangspunkt und den 
 | Brücke | 20 | 183 | 198 | 234 | 237 | 1 | 2,71 | 2,77 |
 | Brücke | 200 | 186 | 239 | 267 | 279 | 3 | 38,66 | 38,52 |
 
-`node --test tests/march.test.js tests/patrol.test.js` prüft acht Aufstellungen, Vorrücken, Abbruch, Patrouille und Bewachen einschließlich Wiederholung und Laden. Ein Bürger und ein Soldat mit 0,36 und 0,45 Metern pro Schritt passieren einen Tordurchgang zwischen zwei Häusern. Weitere Fälle belegen einen Zielplatz und entfernen während des Marsches ein Hindernis. Ein eigenes bedienbares Tor ist noch offen. Die Patrouille auf einer generierten Karte verläuft außerhalb des alten 100-Meter-Quadrats.
+`node --test tests/march.test.js tests/patrol.test.js` prüft acht Aufstellungen, Vorrücken, Abbruch, Patrouille und Bewachen einschließlich Wiederholung und Laden. Ein Bürger und ein Soldat mit 0,36 und 0,45 Metern pro Schritt passieren einen Tordurchgang zwischen zwei Häusern. Weitere Fälle belegen einen Zielplatz und entfernen während des Marsches ein Hindernis. [Fertige Tore](bauen.md#befestigungen) lassen die eigene Seite und gegenseitig Verbündete passieren. Die Patrouille auf einer generierten Karte verläuft außerhalb des alten 100-Meter-Quadrats.
 
 `node tests/traffic.mjs` prüft die Bedienung in Chromium mit Docker, darunter eine Kreisformation, Ausrichtung, Wegpunkte, Patrouille, Bewachen, Anhalten und Wiedereinstieg. Für identische Patrouillen im Originalspiel liegen keine aufgezeichneten Vergleichswege vor.
 

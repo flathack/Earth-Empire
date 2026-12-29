@@ -10,7 +10,7 @@ node tests/catalogue.mjs
 cargo test --locked --manifest-path tools/rules/Cargo.toml
 ```
 
-Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Für das [Szenarioformat](szenarien.md) nutzt auch `earth-sim` die Bibliotheken `serde` und `serde_json`. Der Docker-Build lädt die Abhängigkeiten vor dem Offline-Build mit `cargo fetch --locked`. Mit den [Wundern](wunder-effekte.md) umfasst die Prüfung 18 Gebäude je Profil, 88 Technologien, 45 Einheiten und 14 Epochen im Grundspiel sowie 90 Technologien, 46 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
+Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Für das [Szenarioformat](szenarien.md) nutzt auch `earth-sim` die Bibliotheken `serde` und `serde_json`. Der Docker-Build lädt die Abhängigkeiten vor dem Offline-Build mit `cargo fetch --locked`. Mit den [Befestigungen](bauen.md#befestigungen) umfasst die Prüfung 21 Gebäude je Profil, 88 Technologien, 45 Einheiten und 14 Epochen im Grundspiel sowie 90 Technologien, 46 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
 
 Der lokale Abgleich bestätigt für Tempel, Priester und Prophet die Objekte 39, 1 und 216 mit den Zielfamilien 3, 6 und 23 in beiden Profilen. Der öffentliche Prüfer prüft die Ausbildung, 28 gemeinsame und zwei zusätzliche AoC-Stufen und die beiden unabhängigen Freigaben zur Bekehrung.
 
@@ -73,3 +73,7 @@ Für einen lokalen Abgleich zwei unabhängig gewonnene Listen in einer privaten 
 ```
 
 `node tools/check-catalogue.mjs local/effects.json` zählt die gemeinsamen Vorkommen pro Paar und meldet jede Abweichung in beiden Richtungen mit Exitcode 1. Im Beispiel stimmen zwei Verweise überein, obwohl beide Listen drei Einträge haben. Dieser Hilfsvergleich zählt Mehrfachbelegungen ohne Positionsprüfung. Für die positionsgenaue Prüfung dient der Archivleser oben.
+
+## Kennungen für Befestigungen
+
+Der Rust-Prüfer akzeptiert bei Gebäuden die drei internen Kennungen 65537 für Mauern, 65538 für Türme und 65539 für Tore mit der Projektfamilie 3. Andere Gebäude müssen in den 16-Bit-Bereich passen. Die Projektnummern werden beim Abgleich mit den lokalen Gold-Tabellen ausgelassen. Ein Abschneiden auf 16 Bit würde sie mit anderen Objekten verwechseln. Die drei Typen sind im Baukatalog enthalten, der Abgleich der epochenabhängigen Originalwerte folgt in #177.

@@ -9,13 +9,17 @@ export const portraits=[
   'sharpshooter','elite-guard','grenadier','partisan','trench-mortar','grenade-launcher',
   'machine-gun','doughboy','sniper','marine','flamethrower','bazooka',
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
-  'bowman','javelin','composite-bow','pilum','crossbow','longbow'
+  'bowman','javelin','composite-bow','pilum','crossbow','longbow',
+  'wall','gate','tower'
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){
   const i=portraits.indexOf(id)
   if(i<0)return null
-  return `url('/portraits.webp') ${100*(i%columns)/(columns-1)}% ${100*Math.floor(i/columns)/(rows-1)}% / ${columns*100}% ${rows*100}% no-repeat`
+  const atlas=portraits.length-3
+  if(i>=atlas)return `url('/fort-art.svg') ${(i-atlas)*50}% center / 300% 100% no-repeat`
+  const atlasRows=Math.ceil(atlas/columns)
+  return `url('/portraits.webp') ${100*(i%columns)/(columns-1)}% ${100*Math.floor(i/columns)/(atlasRows-1)}% / ${columns*100}% ${atlasRows*100}% no-repeat`
 }
 
 export function portraitId(entity){

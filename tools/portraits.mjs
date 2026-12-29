@@ -1,7 +1,12 @@
 // Run against a local Compose instance with the current game models.
 import {chromium} from 'playwright'
 import {writeFile} from 'node:fs/promises'
-import {portraits,columns,rows} from '../web/portraits.js'
+import {portraits as all,portrait,columns} from '../web/portraits.js'
+
+// Fortifications use a separate SVG strip. They must not be interpreted
+// as extra faces at the end of the contact sheet.
+const portraits=all.filter(id=>portrait(id).includes('/portraits.webp'))
+const rows=Math.ceil(portraits.length/columns)
 
 const url=new URL(process.env.EARTH_URL||'http://127.0.0.1:8080')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,

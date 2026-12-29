@@ -154,7 +154,7 @@ In älteren Partien wertet der Server die festen Seiten, die verbleibenden Trupp
 
 1. Der Server verarbeitet bestätigte Befehle in Eingangsreihenfolge. Eine Aufgabe entfernt den Platz sofort aus der Menge gültiger Tributempfänger.
 2. Im nächsten Schritt entfernt die Simulation seine Einheiten und Gebäude. Kampf, Produktion, Bau und Reparatur werden abgeschlossen.
-3. Am Ende des Schritts prüft der Server die noch aktiven Seiten. Häuser, Universitäten, Kornspeicher, Farmen, Fischerboote und Docks allein verhindern keine Eroberung. Der Eroberungstest setzt Krankenhaus, Mauer, Turm und Tor direkt auf die Karte. Mauern, Türme und Tore fehlen noch im Baumenü.
+3. Am Ende des Schritts prüft der Server die noch aktiven Seiten. Häuser, Universitäten, Kornspeicher, Farmen, Fischerboote und Docks allein verhindern keine Eroberung. Der Eroberungstest setzt Krankenhaus, Mauer, Turm und Tor direkt auf die Karte. Bürger können [Befestigungen](bauen.md#befestigungen) in neuen regulären Partien frei setzen.
 
 Im [Versuch für EE und AoC](../tests/victory.test.js) bezahlt Platz 1 aus dem letzten Vorrat von 280 Nahrung zweimal 100 zuzüglich Gebühren. Bei nachfolgender Aufgabe von Platz 3 bleiben beide Zahlungen gebucht. Trifft die Aufgabe zuerst ein, wird die gesamte Zahlung abgelehnt. In beiden Reihenfolgen gewinnt das Team der Plätze 1 und 2 bei Tick 1. Ein Speicherstand zwischen den Befehlen und der Siegauswertung sowie das Replay reproduzieren das Ergebnis.
 

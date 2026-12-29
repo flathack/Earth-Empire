@@ -1,3 +1,4 @@
+import {isFort} from '../web/forts.js'
 import {specialists} from '../web/faith.js'
 import {auditTemple} from './faith-audit.mjs'
 import {auditMedicine} from './medicine-audit.mjs'
@@ -49,6 +50,11 @@ function checkGroups(profile){
       id=Number(group.F172)
     }
     for(const type of types){
+      if(isFort(type)){
+        assert.ok(structureID(profile,type)>0xffff)
+        assert.ok(!objects.has(structureID(profile,type)))
+        continue
+      }
       assert.equal(objects.has(structureID(profile,type)),isWonder(type)===(root===132),profile+' group '+root+' '+type)
     }
     assert.ok(!objects.has(structureID(profile,'villager')))
@@ -217,7 +223,7 @@ for(const profile of ['EE','AoC']){
   // This older snapshot predates hospital and temple probes. The object groups above include it.
   for(const type of [...Object.keys(buildings),'town','capital']){
     // Group 132 is audited above. These technologies target only 8 and 50.
-    if(isWonder(type))continue
+    if(isWonder(type)||isFort(type))continue
     if((type==='hospital'||type==='temple')&&!rows.some(m=>+m.ObjektID===structureID(profile,type)))continue
     const object=structureID(profile,type)
     const p={tech:[]}

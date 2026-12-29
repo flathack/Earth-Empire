@@ -42,7 +42,7 @@ function frame(radius,high){
 }
 import {isWonder} from './wonders.js'
 export function scaffold(type){
-  const r=isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
+  const r=type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
   if(!cache.has(r)){
     const group=new T.Group()
     group.add(frame(r,false),frame(r,true))

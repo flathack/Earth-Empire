@@ -2,7 +2,9 @@ import {kernel} from './kernel.js'
 import {hasRiver,isGenerated,terrainSite,landing} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
 import {wonders,isWonder} from './wonders.js'
+import {forts} from './forts.js'
 export const buildings={
+  ...forts,
   ...Object.fromEntries(Object.entries(wonders).map(([kind,[,metal]])=>
     [kind,{wood:500,stone:500,[metal]:500,ticks:1800,hp:3500}])),
   dock:{wood:kernel.dock_wood(),ticks:kernel.dock_ticks(),hp:kernel.dock_hp()},
@@ -26,6 +28,8 @@ export function refund(site,resource='wood'){
 }
 
 export function footprint(e){
+  if(e.type==='wall')return .7
+  if(e.type==='gate'||e.type==='tower')return 1.25
   if(isWonder(e.type))return 4
   if(['town','capital','settlement'].includes(e.type))return 3
   if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='temple'||e.type==='hospital'||e.type==='university')return 2
@@ -35,7 +39,7 @@ export function footprint(e){
 
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
-export function checkSite(entities,owner,type,{x,z},settings){
+export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity){
   if(!Number.isFinite(x)||!Number.isFinite(z))return {error:'position'}
   if(isGenerated(settings)){
     if(type==='dock'){
@@ -55,6 +59,8 @@ export function checkSite(entities,owner,type,{x,z},settings){
   }
   for(const e of entities){
     if(!e.hp||e.planned&&e.owner!==owner)continue
+    // Neighbours within a single validated chain share masonry.
+    if(type==='wall'&&e.type==='wall'&&e.id>=chainStart)continue
     const unit=['priest','prophet','villager','soldier'].includes(e.type)
     if(unit&&(type==='farm'||e.owner===owner))continue
     if(kernel.site_overlaps(e.x-x,e.z-z,radius,footprint(e),unit))return {error:'occupied'}

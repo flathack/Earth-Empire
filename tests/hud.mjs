@@ -25,7 +25,7 @@ async function run(lang){
     }))
     for(const tile of tiles){
       assert.ok(tile.id&&tile.text&&tile.size>=22)
-      assert.match(tile.image,/\/((action-art|build-art|hud-relief|research-art)\.svg|portraits\.webp)/)
+      assert.match(tile.image,/\/((action-art|build-art|hud-relief|fort-art|research-art)\.svg|portraits\.webp)/)
     }
     const selected=required.map(id=>tiles.find(tile=>tile.id===id))
     assert.ok(selected.every(Boolean),JSON.stringify(tiles))
@@ -98,7 +98,7 @@ async function run(lang){
     assert.equal(await relief.getAttribute('data-kind'),'villager')
     assert.equal(await relief.evaluate(el=>getComputedStyle(el).backgroundPosition.split(',')[0]),citizen)
     assert.deepEqual(await layout(),initial)
-    await commands(['patrol','guard','stop','settlement','house','populate','barracks','farm','temple','dock'])
+    await commands(['patrol','guard','stop','settlement','house','populate','barracks','farm','temple','dock','forts'])
     const house=el('actions').locator('[data-command=house]')
     await page.mouse.move(160,170)
     await el('actions').locator('[data-command=settlement]').focus()

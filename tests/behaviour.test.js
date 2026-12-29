@@ -115,3 +115,30 @@ for(const profile of ['EE','AoC']){
     assert.throws(()=>checkSave(data),/Verhalten|verhalten/)
   })
 }
+
+for(const profile of ['EE','AoC'])test(profile+' a tower makes a scout retreat without taking control of a stationary defender',()=>{
+  const game=createGame(2,{profile,startEpoch:3,stock:'deathmatch'})
+  const ids=[3,4,5,6]
+  assert.equal(command(game,0,{type:'build',kind:'tower',ids,x:-23.8372,z:9.8837}),null)
+  const tower=game.entities.at(-1)
+  advance(game,300)
+  assert.equal(tower.buildLeft,0)
+  const unit=game.entities.find(e=>e.type==='soldier'&&e.owner===1)
+  const start={x:tower.x,z:tower.z+8}
+  Object.assign(unit,start)
+  const choose=kind=>command(game,1,{type:'behaviour',kind,ids:[unit.id]})
+  assert.equal(choose('scout'),null)
+  const hp=unit.hp
+  advance(game,10)
+  assert.ok(unit.hp<hp&&unit.z>start.z)
+  assert.equal(choose('stand'),null)
+  Object.assign(unit,start)
+  const wounded=unit.hp
+  advance(game,10)
+  assert.ok(unit.hp<wounded)
+  assert.deepEqual([unit.x,unit.z],[start.x,start.z])
+  assert.equal(choose('aggressive'),null)
+  step(game)
+  assert.ok(unit.order?.target!==undefined)
+  checkSave({version:1,seats:['a','b'],game})
+})
