@@ -29,3 +29,13 @@ Alte Spielstände und neue Räume ohne aktivierte Option enthalten kein zusätzl
 | Ausgewählt am Südufer | Zurück im Kriegsnebel |
 | --- | --- |
 | ![Gegner mit Lebensbalken und Auswahlring](bilder/erkundung/selected.jpg) | ![Freies Ufer ohne Markierung und geleerte Auswahl](bilder/erkundung/lost.jpg) |
+
+## Gemessene Sichtgrenzen
+
+`node --test tests/visibility.test.js` vergleicht für beide Profile auf Flusskarte und Ebene mit Startwert 42 alle 10.000 Zellen mit einem Kreis um einen einzelnen Bürger. Bei den Standorten (0, ±6) an der Brücke und (20, ±6) am Ufer sind jeweils 441 Zellen sichtbar. Auf der gegenüberliegenden Seite ist ein Gegner in zwölf Zellen Abstand noch sichtbar und als Ziel erreichbar, in dreizehn Zellen Abstand verborgen. Die Messung betrifft die Sichtprüfung eines Zielbefehls. Die Waffenreichweite wird getrennt geprüft.
+
+Die Flusskarte beschränkt die Bewegung durch das Wasser. Die Sicht reicht ungehindert darüber. Ein Bürger läuft von (20, 14) nach (20, −14) und zurück. Er nutzt am Fluss die Brücke und auf der Ebene den direkten Weg. Bei jedem Schritt stimmen der Zieltest, die Sicht des Bürgers und die übertragenen Kontakte überein. Nach dem Rückweg bleibt das Gebiet erkundet.
+
+Fällt der letzte verbündete Späher, endet die Verfolgung noch beim Aktualisieren des Sichtfelds. Bei einem Teamwechsel wird nur die aktuelle Sicht geteilt. Frühere Erkundungen eines neuen Partners bleiben privat. Nach einer Trennung bleibt das zuletzt gemeinsam gesehene Gebäude mit den damaligen Trefferpunkten im Gedächtnis. Der Test wechselt die Teamzuordnung direkt im Simulationszustand. Die Teams laufender Partien bleiben fest.
+
+Auch ein Marsch mit Angriff unterwegs kann nach Verlust der Sicht kurzzeitig noch die Kennung des alten Ziels enthalten. Der Server entfernt diese Kennung aus der ausgehenden Ansicht und behält Marschziel und Auftrag bei. Die gespeicherte Simulation und ihre Prüfsumme bleiben unverändert.

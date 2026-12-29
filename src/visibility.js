@@ -88,20 +88,31 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   }
   const entities = []
   const shots = []
+  const engagements = []
   for (const e of game.entities ?? []) {
     if (e.owner !== player && !visible(vision,e)) continue
     let item = e
     if (e.owner !== player) item = sighting(e)
-    else if (e.shot) {
-      // The simulation retains the last shot. Never send a stale target ID.
-      item = {...e}
-      delete item.shot
+    else {
+      // Keep transient aim data out of the packet until both endpoints
+      // are known to be visible. Never edit the simulation or replay.
+      const aiming = e.order?.engage && e.order.target !== undefined
+      if (e.shot || aiming) {
+        item = {...e}
+        delete item.shot
+        if (aiming) engagements.push(item)
+      }
     }
     entities.push(item)
     if (e.shot && e.shot.tick === game.tick) shots.push([item,e.shot])
   }
-  if (shots.length) {
+  if (shots.length || engagements.length) {
     const publicIDs = new Set(entities.map(e => e.id))
+    for (const item of engagements) {
+      if (publicIDs.has(item.order.target)) continue
+      item.order = {...item.order}
+      delete item.order.target
+    }
     for (const [item,shot] of shots) if (publicIDs.has(shot.target)) item.shot = shot
   }
   for (const e of known) {

@@ -1,6 +1,7 @@
+import {command,createGame,step} from '../src/sim.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { updateVision, playerView, canTarget } from '../src/visibility.js'
+import { updateVision, playerView, canTarget, seesContact } from '../src/visibility.js'
 
 const entity = (id, type, owner, x, z = 0) => ({ id, type, owner, x, z, hp: 100, maxHp: 100 })
 const scenario = (...entities) => ({ players: [{ gold: 50 }, { gold: 200 }], entities, nextId: 99 })
@@ -100,3 +101,135 @@ test('only current shots with two visible endpoints survive a player snapshot',(
   assert.ok(!('shot' in view()))
   assert.deepEqual(archer.shot,{tick:7,target:2})
 })
+
+for(const settings of [{profile:'EE'},{profile:'AoC'},{profile:'EE',mapType:'plains',seed:42},{profile:'AoC',mapType:'plains',seed:42}]){
+  test(settings.profile+' sight at both banks, bridge and open ground on '+(settings.mapType??'river'),()=>{
+    // Compare the entire mask with an independent circle at each position.
+    // Units on the banks look across water at x=20, across the ford at x=0.
+    for(const x of [0,20])for(const direction of [-1,1]){
+      const z=direction*6
+      const scout=entity(1,'villager',0,x,z)
+      const enemy=entity(2,'soldier',1,x,-z)
+      const game={...scenario(scout,enemy),settings}
+      const command={type:'attack',target:enemy.id}
+      const [first]=updateVision(game)
+      assert.equal(first.vision.split('2').length-1,441)
+      for(let row=-50;row<50;row++)for(let col=-50;col<50;col++){
+        const expected=(col-x)**2+(row-z)**2<=144
+        assert.equal(at(first.vision,col,row)==='2',expected)
+        assert.equal(seesContact(scout,{x:col,z:row}),expected)
+      }
+      assert.ok(canTarget(game,first,command))
+      assert.ok(playerView(game,0,first).entities.some(e=>e.id===enemy.id))
+      enemy.z-=direction
+      assert.equal(canTarget(game,first,command),false)
+      assert.deepEqual(playerView(game,0,first).entities,[scout])
+    }
+  })
+}
+
+test('the last allied scout dying removes pursuit, live contacts and shots in the same update',()=>{
+  const attacker=entity(1,'soldier',0,-32,7)
+  const scout=entity(2,'villager',1,20,6)
+  const ally=entity(3,'soldier',1,20,5)
+  const enemy=entity(4,'soldier',2,20,-6)
+  const town=entity(5,'town',2,20,-5)
+  const game={players:[{},{},{}],teams:[0,0,2],tick:9,entities:[attacker,scout,ally,enemy,town]}
+  const order={type:'attack',target:enemy.id}
+  attacker.order=order
+  let fog=updateVision(game)
+  scout.hp=0
+  fog=updateVision(game,fog)
+  assert.ok(canTarget(game,fog[0],order))
+  assert.equal(attacker.order,order)
+  ally.hp=0
+  attacker.shot={tick:9,target:enemy.id}
+  town.hp=10
+  fog=updateVision(game,fog)
+  assert.equal(attacker.order,null)
+  assert.equal(canTarget(game,fog[0],order),false)
+  assert.equal(at(fog[0].vision,20,-6),'1')
+  const view=playerView(game,0,fog[0])
+  assert.ok(!view.entities.some(e=>e.id===enemy.id))
+  assert.ok(!view.entities[0].shot)
+  assert.deepEqual(view.entities.filter(e=>e.remembered).map(e=>[e.id,e.hp]),[[5,100]])
+})
+
+test('changing alliances shares current sight only and keeps independent exploration after reload',()=>{
+  const local=entity(1,'villager',0,-30,10)
+  const scout=entity(2,'soldier',1,0,6)
+  const enemy=entity(3,'soldier',2,0,-6)
+  const town=entity(4,'town',2,0,-5)
+  const game={players:[{},{},{}],teams:[0,1,2],entities:[local,scout,enemy,town]}
+  const order={type:'attack',target:3}
+  let fog=updateVision(game)
+  assert.equal(at(fog[0].vision,0,-6),'0')
+  scout.x=30
+  game.teams[1]=0
+  fog=updateVision(game,fog)
+  assert.equal(at(fog[1].vision,0,-6),'1')
+  assert.equal(at(fog[0].vision,0,-6),'0')
+  assert.ok(!fog[0].known.some(e=>e.id===4))
+  scout.x=0
+  fog=updateVision(game,fog)
+  assert.ok(canTarget(game,fog[0],order))
+  game.teams[1]=1
+  town.hp=70
+  fog=updateVision(game,JSON.parse(JSON.stringify(fog)))
+  assert.equal(at(fog[0].vision,0,-6),'1')
+  assert.equal(canTarget(game,fog[0],order),false)
+  assert.equal(fog[0].known.find(e=>e.id===4).hp,100)
+  assert.equal(fog[1].known.find(e=>e.id===4).hp,70)
+  game.teams[1]=0
+  fog=updateVision(game,fog)
+  assert.ok(canTarget(game,fog[0],order))
+  assert.equal(fog[0].known.find(e=>e.id===4).hp,70)
+})
+
+test('attack-move drops hidden target IDs from outgoing orders without changing the simulation',()=>{
+  const guard=entity(1,'soldier',0,0,6)
+  const enemy=entity(2,'soldier',1,0,-6)
+  guard.order={type:'move',engage:true,x:0,z:-20,target:2}
+  const game=scenario(guard,enemy)
+  const first=updateVision(game)
+  assert.equal(playerView(game,0,first[0]).entities[0].order.target,2)
+  enemy.z=-7
+  const next=updateVision(game,first)
+  const before=structuredClone(game)
+  const view=playerView(game,0,next[0])
+  assert.deepEqual(view.entities.map(e=>e.id),[1])
+  assert.deepEqual(view.entities[0].order,{type:'move',engage:true,x:0,z:-20})
+  assert.deepEqual(game,before)
+})
+
+for(const settings of [{},{mapType:'plains',seed:42}]){
+  test('a moving scout reveals and loses contacts on '+(settings.mapType??'river'),()=>{
+    const game=createGame(2,settings)
+    const [scout,enemy]=[0,1].map(owner=>game.entities.find(e=>e.owner===owner&&e.type==='villager'))
+    game.entities=[scout,enemy]
+    Object.assign(scout,{x:20,z:14})
+    Object.assign(enemy,{x:20,z:-19})
+    const target={type:'attack',target:enemy.id}
+    let fog=updateVision(game),crossing=false
+    const changes=[false]
+    for(const z of [-14,14]){
+      assert.equal(command(game,0,{type:'move',ids:[scout.id],x:20,z}),null)
+      for(let elapsed=0;scout.order&&elapsed<400;elapsed++){
+        step(game)
+        fog=updateVision(game,fog)
+        if(Math.abs(scout.z)<4){
+          crossing=true
+          assert.ok(settings.mapType?Math.abs(scout.x-20)<1:Math.abs(scout.x)<5)
+        }
+        const visible=canTarget(game,fog[0],target)
+        assert.equal(visible,seesContact(scout,enemy),'target at tick '+game.tick)
+        assert.equal(playerView(game,0,fog[0]).entities.some(e=>e.id===enemy.id),visible)
+        if(changes.at(-1)!==visible)changes.push(visible)
+      }
+      assert.equal(scout.order,null)
+    }
+    assert.ok(crossing)
+    assert.deepEqual(changes,[false,true,false])
+    assert.equal(at(fog[0].vision,enemy.x,enemy.z),'1')
+  })
+}
