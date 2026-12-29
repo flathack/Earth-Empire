@@ -1,3 +1,4 @@
+import {installPilot} from './helpers/orders.js'
 // End-to-end exercise. Both pages use the normal browser renderer and public
 // WebSocket protocol. Test pilots consume only the frames their seat received.
 import {chromium} from 'playwright'
@@ -18,16 +19,7 @@ async function seat(i){
   const page=await browser.newPage({viewport:{width:1100,height:700}})
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-  await page.addInitScript(()=>{
-    const Socket=WebSocket
-    window.WebSocket=class extends Socket {
-      constructor(...params){
-        super(...params)
-        let seq=0
-        window.play=orders=>orders.forEach(cmd=>this.send(JSON.stringify({type:'command',seq:++seq,cmd})))
-      }
-    }
-  })
+  await page.addInitScript(installPilot)
   page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
     const packet=JSON.parse(payload)
     if(packet.type==='error')errors.push(packet.message)

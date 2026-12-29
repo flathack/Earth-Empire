@@ -20,16 +20,16 @@ try{
       for(let seat=0;seat<2;seat++){
         const ws=new WebSocket('/ws')
         sockets.push(ws)
-        let player,seq=0,training=false,moving=false,attacking=false
+        let player,rules,seq=0,training=false,moving=false,attacking=false
         ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,settings:{profile,startEpoch:2}}))
         ws.onmessage=({data})=>{
           const message=JSON.parse(data)
           if(message.type==='error')return end(null,message.message)
-          if(message.type==='welcome'){player=message.player;return}
+          if(message.type==='welcome'){player=message.player;rules=message.rules;seq=message.lastSeq;return}
           if(message.type!=='state')return
           const {entities,tick}=message.game
           function order(entity,cmd){
-            ws.send(JSON.stringify({type:'command',player,tick,seq:++seq,rules:message.rules,
+            ws.send(JSON.stringify({type:'command',player,tick,seq:++seq,rules,
               cmd:{ids:[entity.id],...cmd}}))
           }
           if(player===1&&!training){

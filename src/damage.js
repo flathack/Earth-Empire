@@ -117,3 +117,8 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
     options.objectClass===5?options.heightDifference:NaN,
     expansion&&!!options.aocStatus,difficulty==='easy'?66:difficulty==='hard'?150:100)
 }
+
+// Expose only the classification of an existing project object to rule audits.
+export function targetFamily(object){
+  return combat.get(object)?.family
+}

@@ -1,0 +1,15 @@
+{
+  "devices": [
+    {
+      "deviceId": 9860,
+      "driverVendor": "NVIDIA",
+      "driverVersion": "620.85.2.0"
+    },
+    {
+      "deviceId": 5056,
+      "driverVendor": "",
+      "driverVersion": ""
+    }
+  ],
+  "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json"
+}

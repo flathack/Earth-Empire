@@ -1,0 +1,9 @@
+[package]
+name = "earth-server"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+earth-protocol = { path = "../earth-protocol" }
+earth-sim = { path = "../earth-sim" }

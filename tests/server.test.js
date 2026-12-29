@@ -1,3 +1,4 @@
+import {orderSender} from './helpers/orders.js'
 import {replay,checksum} from '../src/replay.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -39,7 +40,7 @@ async function setup(t, engine = simulation) {
       await once(ws, 'open')
       return {
         extensions: ws.extensions,
-        send: obj => ws.send(JSON.stringify(obj)),
+        send: orderSender(ws),
         receive: (type, check = () => true) => new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(Error('Timed out waiting for ' + type)), 2500)
           function handle(raw) {
@@ -76,7 +77,7 @@ test('two clients share authoritative ticks, reject duplicate commands and resto
   assert.match((await c.receive('error')).message, /voll/)
   c.send({ ...joinRoom, token:'wrong' })
   await c.receive('error')
-  const cmd = { type:'command', seq:1, player:1, cmd:{ type:'score' } }
+  const cmd = { type:'command', seq:1, player:0, cmd:{ type:'score' } }
   a.send(cmd)
   a.send(cmd)
   await a.receive('error')
@@ -274,4 +275,41 @@ test('tribute is authorized once, announced publicly without amounts and restore
   assert.equal(game.players[0].wood,130)
   assert.equal(game.players[0].food,1060)
   assert.deepEqual(game.eligibleRecipients,[1,2])
+})
+
+test('command envelope binds seat, rules, observed tick and sequence across restart', async t => {
+  const {start,saveDir}=await setup(t,{
+    ...simulation,createGame:count=>({...simulation.createGame(count),tick:100})
+  })
+  const joinRoom={type:'join',room:'protocol'}
+  const first=await start()
+  const a=await first.connect()
+  a.send(joinRoom)
+  const {token,lastSeq,rules}=await a.receive('welcome')
+  assert.equal(lastSeq,0)
+  assert.equal(rules,'river-1')
+  const order={type:'command',seq:1,cmd:{type:'score'}}
+  for(const field of [{player:1},{player:undefined},{rules:'older'},{rules:undefined},
+    {tick:0},{tick:1e6},{tick:100.5},{tick:undefined},{seq:0},{seq:1.5},{seq:Number.MAX_SAFE_INTEGER}]){
+    a.send({...order,...field})
+    await a.receive('error')
+  }
+  a.send(order)
+  await a.receive('state',s=>s.game.players[0]===1)
+  const b=await first.connect()
+  b.send({...joinRoom,token})
+  assert.equal((await b.receive('welcome')).lastSeq,1)
+  b.send(order)
+  await b.receive('error')
+  await first.stop()
+  const second=await start(), c=await second.connect()
+  c.send({...joinRoom,token})
+  assert.equal((await c.receive('welcome')).lastSeq,1)
+  c.send(order)
+  await c.receive('error')
+  c.send({...order,seq:2})
+  await c.receive('state',s=>s.game.players[0]===2)
+  await second.stop()
+  const {replay}=JSON.parse(await readFile(join(saveDir,'protocol.json')))
+  assert.deepEqual(replay.orders.map(o=>[o.player,o.seq]),[[0,1],[0,2]])
 })

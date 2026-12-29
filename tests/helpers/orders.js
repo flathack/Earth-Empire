@@ -1,0 +1,27 @@
+// Like the browser, stamp commands with the latest live state received.
+// Tests can override any field to exercise malformed packets.
+export function orderSender(ws) {
+  let player, rules, tick
+  ws.on('message', raw => {
+    const packet=JSON.parse(raw)
+    if(packet.type==='welcome')({player,rules,tick}=packet)
+    if(packet.type==='state')tick=packet.game.tick
+  })
+  return msg => ws.send(JSON.stringify(msg.type==='command' ? {player,rules,tick,...msg} : msg))
+}
+
+// Installed by Playwright in the two tests with scripted pilots.
+export function installPilot() {
+  window.WebSocket=class extends WebSocket {
+    constructor(...params){
+      super(...params)
+      let player,rules,tick,seq
+      this.addEventListener('message',event=>{
+        const packet=JSON.parse(event.data)
+        if(packet.type==='welcome')({player,rules,lastSeq:seq}=packet)
+        if(packet.type==='state')tick=packet.game.tick
+      })
+      window.play=orders=>orders.forEach(cmd=>this.send(JSON.stringify({type:'command',player,rules,tick,seq:++seq,cmd})))
+    }
+  }
+}

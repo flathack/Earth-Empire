@@ -7,6 +7,14 @@ name = "earth-protocol"
 version = "0.1.0"
 
 [[package]]
+name = "earth-server"
+version = "0.1.0"
+dependencies = [
+ "earth-protocol",
+ "earth-sim",
+]
+
+[[package]]
 name = "earth-sim"
 version = "0.1.0"
 dependencies = [

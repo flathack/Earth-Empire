@@ -1,5 +1,7 @@
 # Messungen der spielbaren Flusskarte
 
+[NVIDIA-Startdiagnose auf der RTX 4090](nvidia-4090/README.md) mit Protokollen zu Kontextverlust, Wiederherstellung und Einfluss der Treiberabfrage.
+
 Die erste Browserfassung nutzt Three.js und WebGL 2. Die Spielsimulation läuft getrennt vom Renderer. Für eine endgültige Wahl fehlen längere Läufe, belastbare Daten für große Armeen und die Prüfung in weiteren Browsern.
 
 - [Isolierter Enginevergleich](../../tools/bench/README.md) mit 200 Soldaten in Three.js und Babylon.js, einschließlich der getesteten WebGPU-Pfade.
@@ -89,3 +91,7 @@ Ein explizit zugelassener [CPU-Lauf mit llvmpipe](firefox162/lite-cpu.json) lief
 ALLOW_SOFTWARE=1 PROFILE_BROWSER=firefox PROFILE_HEADED=1 LITE=1 \
   xvfb-run -a -s '-screen 0 1920x1080x24' node tools/profile.mjs
 ```
+
+## Hardwarevergleich unter Linux
+
+[Firefox und Chromium auf integrierter AMD-Grafik und NVIDIA RTX 4090](linux-gpu/README.md) mit Bildvergleich, Speicher, Ladezeit und Bildintervallen aus je zwei Läufen. Das aktuelle Werkzeug setzt die Kamera vor jeder Stufe zurück.

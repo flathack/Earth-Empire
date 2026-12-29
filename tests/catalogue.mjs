@@ -1,0 +1,46 @@
+import {execFileSync,spawnSync} from 'node:child_process'
+import assert from 'node:assert/strict'
+import {join} from 'node:path'
+import {catalogue,compareLinks} from '../tools/catalogue.mjs'
+
+const manifest=['--manifest-path','tools/rules/Cargo.toml']
+execFileSync('cargo',['build','--locked',...manifest],{stdio:'inherit'})
+const dir=JSON.parse(execFileSync('cargo',['metadata','--no-deps','--format-version=1',...manifest])).target_directory
+const binary=join(dir,'debug',process.platform==='win32'?'earth-rules.exe':'earth-rules')
+const source=['EE','AoC'].map(catalogue)
+const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
+const ok=check(source)
+assert.equal(ok.status,0,ok.stderr)
+assert.match(ok.stdout,/EE: 9 buildings, 42 units, 29 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 9 buildings, 43 units, 29 technologies, 15 ages/)
+const cases=[
+  [c=>c.units.push(c.units[0]),/duplicate id/],
+  [c=>c.units[0].object=c.buildings[0].object,/duplicate object/],
+  [c=>c.units[0].family=60,/invalid family/],
+  [c=>c.units[0].price.food=-1,/invalid value/],
+  [c=>c.units[0].site='unknown',/bad training/],
+  [c=>c.units[0].previous=c.units[0].id,/cycle/],
+  [c=>c.buildings[0].next='unknown',/missing link/],
+  [c=>c.research[0].requires=c.research[1].id,/cycle/],
+  [c=>c.research[0].requires='unknown',/missing link/],
+  [c=>c.research[0].effect.harvest.percent=100,/invalid research/],
+  [c=>c.units[0].local='private',/unknown field/],
+  [c=>c.ages[1].epoch=1,/invalid age/],
+]
+for(const index of [0,1])for(const [change,pattern] of cases){
+  const data=structuredClone(source)
+  change(data[index])
+  const result=check(data)
+  assert.equal(result.status,1,String(change))
+  assert.match(result.stderr,pattern)
+}
+assert.equal(check([source[0],source[0]]).status,1)
+assert.ok(!source[0].units.some(u=>u.id==='watchman'))
+assert.ok(source[1].units.some(u=>u.id==='watchman'))
+assert.deepEqual(compareLinks([[0,1],[0,1],[2,3]],[[2,3],[0,1],[0,4]]),{
+  database:3,conversion:3,confirmed:2,differences:[
+    {event:0,effect:1,database:2,conversion:1},{event:0,effect:4,database:0,conversion:1},
+  ],
+})
+assert.throws(()=>compareLinks([],[]),/Missing/)
+console.log(ok.stdout.trim(), '\n25 invalid catalogues rejected, effect multiplicities checked')
