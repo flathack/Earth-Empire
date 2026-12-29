@@ -1,4 +1,5 @@
-import {worldSize,isGenerated,terrainHeight,landing} from './terrain-rules.js'
+import {supports} from './foundation.js'
+import {worldSize,isGenerated,terrainHeight} from './terrain-rules.js'
 import {kernel} from './kernel.js'
 import {surfaceHit,hillPitch,reliefChart} from './map-view.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
@@ -135,10 +136,14 @@ export async function view(canvas,map){
   let sight
   // A discontinuous replay seek can turn a finished hall back into a
   // foundation. Recreate its scaffold and discard obsolete shots and poses.
+  function removeNode(node){
+    node.getObjectByName('ground-support')?.dispose()
+    releaseRig(node)
+    scene.remove(node)
+  }
   function reset(){
     for(const node of nodes.values()){
-      releaseRig(node)
-      scene.remove(node)
+      removeNode(node)
     }
     nodes.clear()
     flash=0
@@ -146,14 +151,12 @@ export async function view(canvas,map){
   function displayHeight(e,x,z){
     // Boat and shoal geometry uses local y=-.32 for the old river.
     if(generated&&['fish','boat'].includes(e.type))return .32
-    if(generated&&e.type==='dock')return Math.max(.32,height(x,z))
     return height(x,z)
   }
   function alignDock(node,point,progress=1){
     if(!generated)return dockPose(node,point.z,progress)
-    const end=landing(generated,point.x,point.z)
     dockPose(node,4.5,progress)
-    if(end)node.rotation.y=Math.atan2(point.x-end.x,point.z-end.z)
+    node.getObjectByName('ground-support').place(generated,node,point)
   }
   function sync(state,ids,zones){
     if(!terrain)loadTerrain(state.settings)
@@ -185,9 +188,14 @@ export async function view(canvas,map){
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.type=e.type
         node.userData.unit=e.unit
-        if(old){releaseRig(old);scene.remove(old);node.rotation.copy(old.rotation)}
+        if(old){removeNode(old);node.rotation.copy(old.rotation)}
         node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
         node.userData.id=e.id
+        if(generated&&isBuilding(e.type)){
+          const base=supports(e.type)
+          node.add(base)
+          base.place(generated,node,e)
+        }
         if(e.buildLeft){
           const frame=scaffold(e.type)
           frame.name='scaffold'
@@ -231,7 +239,7 @@ export async function view(canvas,map){
         }
       }else if(e.type==='farm'||e.type==='granary'||e.type==='house'){
         for(const child of node.children){
-          if(child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
+          if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
           child.position.y=child.userData.baseHeight-(e.buildLeft?3.25*e.buildLeft/e.buildTotal:0)
         }
@@ -242,7 +250,7 @@ export async function view(canvas,map){
         node.children[1].visible=!e.buildLeft
       }
     }
-    for(const [id,n] of nodes)if(!live.has(id)){releaseRig(n);scene.remove(n);nodes.delete(id)}
+    for(const [id,n] of nodes)if(!live.has(id)){removeNode(n);nodes.delete(id)}
   }
   const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
   const ghostMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.48,depthWrite:false})
@@ -263,6 +271,7 @@ export async function view(canvas,map){
         n.castShadow=n.receiveShadow=false
         n.renderOrder=2
       })
+      if(generated)sample.add(supports(kind,ghostMaterial))
       const circle=ring.clone()
       circle.material=ghostMaterial
       circle.scale.setScalar(footprint({type:kind,owner:player}))
@@ -294,10 +303,8 @@ export async function view(canvas,map){
     ghost.visible=overMap&&!!terrainHit(sitePoint)
     if(!ghost.visible)return
     ghost.position.copy(sitePoint)
-    if(kind==='dock'){
-      if(generated)ghost.position.y=displayHeight({type:kind},sitePoint.x,sitePoint.z)
-      alignDock(ghost,sitePoint)
-    }
+    if(kind==='dock')alignDock(ghost,sitePoint)
+    else if(generated)ghost.getObjectByName('ground-support').place(generated,ghost,sitePoint)
     const blocked=checkSite(game.entities,owner,kind,sitePoint,game.settings).error||
       Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)

@@ -1,4 +1,4 @@
-import {terrainHeight,worldSize,isGenerated} from './terrain-rules.js'
+import {terrainHeight,worldSize,isGenerated,terrainSegments} from './terrain-rules.js'
 import {kernel} from './kernel.js'
 import {skiff} from './skiff.js'
 import {river} from './river.js'
@@ -119,7 +119,7 @@ function generatedLandscape(settings){
 function surface(scene,ground,terrain) {
   const {elevation,shore,road,noise,dry}=terrain
   const {width,climate}=terrain
-  const n=width?Math.min(512,Math.ceil(width/.55/2)*2)+32:288
+  const n=width?terrainSegments(width)+32:288
   const geo=new THREE.PlaneGeometry(1,1,n,n).rotateX(-PI/2)
   const position=geo.attributes.position, colors=[],zones=[]
   const axis=i=>{

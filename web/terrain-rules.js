@@ -18,6 +18,7 @@ export function worldSize(s){
   }
   return current.width
 }
+export const terrainSegments=width=>Math.min(512,Math.ceil(width/.55/2)*2)
 export function terrainHeight(s,x,z){
   const half=worldSize(s)/2
   return kernel.terrain_height(Math.max(-half,Math.min(half,x)),Math.max(-half,Math.min(half,z)))
