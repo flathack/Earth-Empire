@@ -1,0 +1,61 @@
+{
+  "engine": "firefox",
+  "headless": false,
+  "version": "162.0.1",
+  "args": [],
+  "samples": 180,
+  "lite": false,
+  "environment": {},
+  "results": [
+    {
+      "name": "normal",
+      "wheel": 0,
+      "memory": {
+        "rssKiB": 1508068,
+        "processes": 12,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 7,
+      "p95": 7,
+      "fps": 143.88489208633092
+    },
+    {
+      "name": "detail",
+      "wheel": -1150,
+      "memory": {
+        "rssKiB": 1933440,
+        "processes": 12,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 7,
+      "p95": 7,
+      "fps": 144
+    },
+    {
+      "name": "overview",
+      "wheel": 700,
+      "memory": {
+        "rssKiB": 2173496,
+        "processes": 12,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 7,
+      "p95": 14,
+      "fps": 119.44260119442603
+    }
+  ],
+  "adapter": "NVIDIA GeForce GTX 980, or similar",
+  "width": 1920,
+  "height": 1080,
+  "ready": 975,
+  "software": false
+}

@@ -1,0 +1,65 @@
+{
+  "engine": "chromium",
+  "headless": true,
+  "version": "161.0.8219.4",
+  "args": [
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--use-angle=vulkan",
+    "--disable-vulkan-surface"
+  ],
+  "samples": 180,
+  "lite": false,
+  "environment": {
+    "VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/radeon_icd.json"
+  },
+  "results": [
+    {
+      "name": "normal",
+      "wheel": 0,
+      "memory": {
+        "rssKiB": 1375788,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD129"
+        ]
+      },
+      "p50": 16.700000000000045,
+      "p95": 33.40000000000009,
+      "fps": 46.7544611548352
+    },
+    {
+      "name": "detail",
+      "wheel": -1150,
+      "memory": {
+        "rssKiB": 1488120,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD129"
+        ]
+      },
+      "p50": 33.30000000000018,
+      "p95": 33.400000000000546,
+      "fps": 34.28636735937827
+    },
+    {
+      "name": "overview",
+      "wheel": 700,
+      "memory": {
+        "rssKiB": 1535028,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD129"
+        ]
+      },
+      "p50": 16.699999999999818,
+      "p95": 16.700000000000273,
+      "fps": 60.002000066668884
+    }
+  ],
+  "adapter": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+  "width": 1920,
+  "height": 1080,
+  "ready": 902.5,
+  "software": false
+}
