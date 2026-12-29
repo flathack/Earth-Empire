@@ -51,3 +51,18 @@ test('planned and queued units share the last two population slots',()=>{
   assert.equal(forecast(plan).growth.food,100)
   assert.equal(forecast(plan).military.iron,0)
 })
+
+test('the next age includes only missing barracks and an unpaid advance',()=>{
+  const plan=scenario()
+  plan.next={price:{food:1000,gold:500,iron:500},required:2}
+  const before=forecast(plan).growth
+  assert.deepEqual(before,{food:1200,wood:325,stone:0,gold:500,iron:500})
+  plan.orders.push({type:'build',kind:'barracks'})
+  assert.equal(forecast(plan).growth.wood,100)
+  plan.orders.push({type:'advance'})
+  const paid=forecast(plan).growth
+  assert.deepEqual(paid,{food:200,wood:100,stone:0,gold:0,iron:0})
+  plan.orders=[]
+  plan.town.queue.push({kind:'advance'})
+  assert.deepEqual(forecast(plan).growth,paid)
+})

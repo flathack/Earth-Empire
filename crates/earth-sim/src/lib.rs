@@ -12,6 +12,7 @@ pub mod production;
 pub mod settings;
 pub mod simulation;
 pub mod tribute;
+pub mod workforce;
 use earth_protocol::MapRequest;
 
 const RIVER: [[f64; 2]; 8] = [
