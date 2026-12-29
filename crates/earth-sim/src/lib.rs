@@ -5,6 +5,7 @@ pub mod harvest;
 pub mod placement;
 pub mod plains;
 pub mod production;
+pub mod simulation;
 use earth_protocol::MapRequest;
 
 const RIVER: [[f64; 2]; 8] = [

@@ -1,5 +1,6 @@
 //! Shared request formats for native and WebAssembly builds.
 #![forbid(unsafe_code)]
+pub mod order;
 
 /// Start a plains layout. One seat is valid for generation and replay tests.
 /// A multiplayer lobby separately enforces the minimum number of players.
