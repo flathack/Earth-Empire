@@ -48,7 +48,7 @@ Der [Browsertest](../tools/bench/river.mjs) kontrolliert Grafikpfad, Materialsch
 
 ## Wiederholbarer Bildvergleich
 
-Für die integrierte Radeon `GPU_ICD=/usr/share/vulkan/icd.d/radeon_icd.json` und einen eigenen Ausgabepfad setzen. `RIVER_HEIGHT=720` wählt 1280 × 720, mit 640 × 360 Pixeln für die Reflexion. Die Schattenauflösung hängt vom Grafikpfad ab. Zwei Starts je Pfad getrennt ausführen. Die Messung benötigt die zu Playwright gehörende Chromium Headless Shell und ImageMagick 7.
+Auf dem Ryzen 7 7800X3D traten [Geräteverluste](fluss-radeon.md#geräteverlust-auf-dem-ryzen-7-7800x3d) auf. Dort bis zur Klärung keine weiteren Lastläufe starten. Für andere integrierte Radeon-Geräte `GPU_ICD=/usr/share/vulkan/icd.d/radeon_icd.json` und einen eigenen Ausgabepfad setzen. `RIVER_HEIGHT=720` wählt 1280 × 720, mit 640 × 360 Pixeln für die Reflexion. Die Schattenauflösung hängt vom Grafikpfad ab. Zwei Starts je Pfad getrennt ausführen. Die Messung benötigt die zu Playwright gehörende Chromium Headless Shell und ImageMagick 7.
 
 Nach jeder Zeitmessung zeichnet der Browser dieselbe Pose sechs Mal, bevor er die Seite aufnimmt. Das vermeidet veraltete Bilder bei verzögerter Ausgabe. Erst nach vollständigem Durchlauf einschließlich der Animationsprüfung wird `frames.jsonl` geschrieben. Ein Abbruch entfernt das frühere Messprotokoll des jeweiligen Starts. Der [Vergleich](../tools/bench/river-report.mjs) lehnt Kurzläufe, fehlende Ansichten, ungleiche Auflösungen und wechselnde Geräte innerhalb eines Pfads ab. Er prüft die Herstellerangabe zwischen den Pfaden. Bei zwei Karten desselben Herstellers muss die Gerätewahl zusätzlich überprüft werden.
 

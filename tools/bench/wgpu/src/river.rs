@@ -3,6 +3,10 @@
 use super::*;
 use cull::{Bounds, Frustum};
 use glam::Vec4;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 // Each pass has its own compact instance list. Never cull shadow casters
 // against the camera: a tree outside the image may still shadow the bank.
@@ -89,6 +93,7 @@ impl Mesh {
 
 #[wasm_bindgen]
 pub struct River {
+    lost: Arc<AtomicBool>,
     surface: Surface<'static>,
     device: Device,
     queue: Queue,
@@ -184,6 +189,11 @@ fn texture(
 impl River {
     pub async fn create(canvas: HtmlCanvasElement, gpu: bool) -> Result<River, JsValue> {
         let (surface, device, queue, config, adapter) = backend(canvas, gpu).await?;
+        let lost = Arc::new(AtomicBool::new(false));
+        if gpu {
+            let flag = Arc::clone(&lost);
+            device.set_device_lost_callback(move |_, _| flag.store(true, Ordering::Relaxed));
+        }
         let (width, height) = (config.width, config.height);
         let shader = device.create_shader_module(include_wgsl!("river.wgsl"));
         let uniforms = buffer(
@@ -276,6 +286,7 @@ impl River {
             stage(Some("water"), config.format, z, 6),
         ];
         Ok(Self {
+            lost,
             surface,
             device,
             queue,
@@ -292,6 +303,10 @@ impl River {
             },
             adapter,
         })
+    }
+
+    pub fn device_lost(&self) -> bool {
+        self.lost.load(Ordering::Relaxed)
     }
 
     pub fn adapter(&self) -> String {
@@ -404,6 +419,9 @@ impl River {
         seconds: f32,
         ids: bool,
     ) -> Result<(), JsValue> {
+        if self.device_lost() {
+            return Err("WebGPU device lost".into());
+        }
         if eye.len() != 3
             || focus.len() != 3
             || !eye.iter().chain(focus).all(|v| v.is_finite())

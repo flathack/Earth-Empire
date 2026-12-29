@@ -23,8 +23,14 @@ const height=Number(process.env.RIVER_HEIGHT??900)
 assert.ok([720,900].includes(height),'RIVER_HEIGHT must be 720 or 900')
 const width=height*16/9
 const profile=!gpu&&!!process.env.RIVER_PROFILE
-const browser=await launch('hardware',{timers:profile})
+const simulateLoss=process.env.RIVER_TEST_LOSS==='1'
+
+const failure=out+'/failure.json'
+await rm(failure,{force:true})
+let browser,stage='launch',camera=null,device=null
 try{
+  browser=await launch(simulateLoss?'software':'hardware',{timers:profile,softwareVulkan:gpu&&simulateLoss})
+  stage='setup'
   const page=await browser.newPage({viewport:{width,height}})
   const errors=[]
   page.on('pageerror',err=>{errors.push(err.message);console.error(err.message.slice(0,800))})
@@ -38,6 +44,16 @@ try{
   }
   await page.goto(origin+'/river-test.html')
   const game=createGame(2,{profile:'EE'})
+  if(simulateLoss&&gpu)await page.evaluate(()=>{
+    // Only the isolated software probe intercepts the benchmark device.
+    const request=GPUAdapter.prototype.requestDevice
+    GPUAdapter.prototype.requestDevice=async function(...args){
+      if(!this.info.isFallbackAdapter)throw Error('Expected software WebGPU')
+      const device=await request.apply(this,args)
+      window.loseSoftwareDevice=()=>device.destroy()
+      return device
+    }
+  })
   const result=await page.evaluate(async({game,gpu})=>{
     const {default:init,River}=await import('/output/wasm/earth_bench.js')
     await init()
@@ -52,12 +68,42 @@ try{
     const device=gpu?[adapter.vendor,adapter.architecture,adapter.isFallbackAdapter]:
       gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
     const data=await build(renderer,game)
-    window.draw=data.draw
+    window.checkRiver=()=>{
+      if(window.contextLost||gl?.isContextLost())throw Error('WebGL2 context lost')
+      if(renderer.device_lost())throw Error('WebGPU device lost')
+    }
+    window.draw=(...args)=>{
+      if(window.contextLost)throw Error('WebGL2 context lost')
+      data.draw(...args)
+    }
     return {backend:renderer.adapter(),device,...data.stats}
   },{game,gpu})
+  device=result.device
   record({version:browser.version(),width,height,intervals:process.env.QUICK?5:90,...result})
   assert.match(result.backend,gpu?/^BrowserWebGpu/:/^Gl/)
-  if(gpu)assert.equal(result.device[2],false)
+  if(gpu)assert.equal(result.device[2],simulateLoss)
+  if(simulateLoss&&gpu){
+    stage='loss-test'
+    await page.evaluate(()=>window.loseSoftwareDevice())
+    await page.waitForFunction(()=>{
+      try{window.checkRiver()}catch(error){return error.message==='WebGPU device lost'}
+      return false
+    },null,{timeout:5000})
+    await page.evaluate(()=>window.checkRiver())
+    throw Error('Loss was not detected')
+  }
+  if(simulateLoss){
+    assert.match(String(device),/swiftshader/i)
+    stage='loss-test'
+    await page.evaluate(async()=>{
+      const canvas=document.querySelector('canvas'),gl=canvas.getContext('webgl2')
+      const lost=new Promise(resolve=>canvas.addEventListener('webglcontextlost',resolve,{once:true}))
+      gl.getExtension('WEBGL_lose_context').loseContext()
+      await Promise.race([lost,new Promise((_,reject)=>setTimeout(()=>reject(Error('No loss event')),5000))])
+      window.checkRiver()
+    })
+    throw Error('Loss was not detected')
+  }
   assert.doesNotMatch(String(result.device),/swiftshader|llvmpipe|software/i)
   assert.deepEqual(result.layers,[9,10,11,12,13,14,15])
   assert.ok(result.animated>0 && result.instances>20000 && result.triangles>500000)
@@ -72,7 +118,7 @@ try{
         window.draw(x,z,distance,t,ids)
       }
       await new Promise(requestAnimationFrame)
-      if(window.contextLost)throw Error('WebGL2 context lost during river benchmark')
+      window.checkRiver()
     },{x,z,distance,t,ids})
     if(ids)return page.screenshot({type:'png'})
     const image=await page.screenshot({type:'jpeg',quality:76})
@@ -82,6 +128,8 @@ try{
   const images=new Set()
   for(const [name,x,z,distance] of [['town',-10,16,38],['bank-wide',-11,4,38],
     ['bank-mid',-11,4,38*Math.exp(-.68)],['shore',-11,4,38*Math.exp(-1.25)]]){
+    camera=name
+    stage='timing'
     const times=await page.evaluate(async({x,z,distance,n})=>{
       const next=()=>new Promise(requestAnimationFrame)
       const times=[]
@@ -94,10 +142,12 @@ try{
       const fps=n*1000/(times[n]-times[0])
       return {fps:+fps.toFixed(1),p95:+elapsed[Math.ceil(n*.95)-1].toFixed(2)}
     },{x,z,distance,n:process.env.QUICK?5:90})
+    stage='capture'
     const path=out+'/'+name+'.jpg'
     const image=await capture(x,z,distance,4)
     await writeFile(path,image)
     images.add(image.toString('base64'))
+    stage='profile'
     const passes=profile?await page.evaluate(costs,{x,z,distance}):undefined
     if(passes){
       const input=await capture(x,z,distance,4,true)
@@ -110,8 +160,17 @@ try{
     assert.deepEqual(errors,[])
   }
   assert.equal(images.size,4,'Camera did not change')
+  stage='animation'
   const later=await capture(-11,4,38*Math.exp(-1.25),6)
   assert.ok(!images.has(later.toString('base64')),'Frozen scene')
   assert.deepEqual(errors,[])
+  await page.evaluate(()=>window.checkRiver())
+  stage='complete'
   await writeFile(log,rows.join('\n')+'\n')
-}finally{await browser.close()}
+}catch(error){
+  // Keep the report free of URLs, paths, command arguments and raw logs.
+  const reason=/context lost|device lost/i.test(error.message)?'device-loss':'failed'
+  await writeFile(failure,JSON.stringify({mode,profile,width,height,stage,camera,device,
+    version:browser?.version(),reason,completed:Math.max(0,rows.length-1)})+'\n')
+  throw error
+}finally{await browser?.close()}

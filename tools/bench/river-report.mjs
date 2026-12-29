@@ -2,7 +2,7 @@
 // decodes the same 8-bit RGB channels for both Chromium JPEG encoders.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 
 const cameras=['town','bank-wide','bank-mid','shore']
@@ -36,6 +36,7 @@ export function exceedsTolerance({mean,worst}){
 }
 
 export function readRun(path,api){
+  assert.ok(!existsSync(path+'/failure.json'),'Failed run: '+path)
   const [header,...frames]=readFileSync(path+'/frames.jsonl','utf8').trim().split('\n').map(JSON.parse)
   assert.match(header.backend,api==='gpu'?/^BrowserWebGpu/:/^Gl /,path)
   assert.deepEqual(frames.map(f=>f.name),cameras,path)

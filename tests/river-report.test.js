@@ -31,6 +31,9 @@ test('matrix rejects missing cameras, wrong renderer and invalid intervals',t=>{
   write(frames)
   assert.deepEqual(readRun(dir,'gl').frames,frames)
   assert.throws(()=>readRun(dir,'gpu'))
+  writeFileSync(join(dir,'failure.json'),'{}')
+  assert.throws(()=>readRun(dir,'gl'),/Failed run/)
+  rmSync(join(dir,'failure.json'))
   write(frames.slice(1))
   assert.throws(()=>readRun(dir,'gl'))
   frames[1].p95=0

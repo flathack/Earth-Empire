@@ -7,6 +7,10 @@ export RIVER_PROFILE=1
 unset QUICK
 out="${RIVER_OUT:-build/river-radeon}"
 mkdir -p "$out"
+# Do not leave an old matrix available after an interrupted run.
+for h in 900 720; do
+  rm -f -- "$out/$h.json" "$out/$h"-{gl,gpu}-{1,2}/frames.jsonl
+done
 for height in 900 720; do
   prefix="$out/$height"
   for pass in 1 2; do
