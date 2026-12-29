@@ -44,6 +44,24 @@ Vergleich mit a1cb7b6 unter Chromium 151.0.7922.34, Three.js r188, WebGL2 über 
 
 Die Nahansicht kostet rund zehnmal so viele Dreiecke wie vorher. In der Fernansicht sinkt die Zahl auf etwa die Hälfte. Die Bildrate ist bei 60 Hz begrenzt. Kurze Einzelmessungen erlauben keine Aussage über dauerhaft stabile Bildraten mit Landschaft, Simulation und großen Armeen. Für eine definierte Mittelklasse-Grafikkarte fehlt noch ein belastbares Ergebnis.
 
+### Wiederholung am 29.12.2026 auf RTX 4090
+
+Auf `main` (`2e94d54`), Chromium 161.0.8219.4, Three.js r188, ANGLE/OpenGL ES 3.2 auf NVIDIA RTX 4090, Treiber 620.85.02, 1600 × 900, Exposure 1,15, zwölf Aufwärmbilder und 60 Intervalle je Fall. Der vollständige Bericht mit den Einzelintervallen steht in [figuren-4090-gl.json](bench/figuren-4090-gl.json). Der Lauf verwendete `PEOPLE_ANGLE=gl`; ein paralleler Versuch mit erzwungenem Vulkan verlor im Aufbau den WebGL-Kontext und ist kein gültiger Messwert. Alle neun Fälle blieben im 60-Hz-Bildtakt, einschließlich 200 Figuren in der Nahstufe.
+
+| Figuren | Abstand | FPS | P95 in ms | Zeichenaufrufe | Dreiecke |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 12 m | 60,01 | 16,70 | 3 | 44.642 |
+| 1 | 38 m | 60,01 | 16,70 | 3 | 4.762 |
+| 1 | 78 m | 60,00 | 16,70 | 3 | 2.114 |
+| 20 | 12 m | 60,00 | 16,70 | 41 | 1.046.754 |
+| 20 | 38 m | 60,00 | 16,70 | 41 | 112.530 |
+| 20 | 78 m | 60,00 | 16,70 | 41 | 52.946 |
+| 200 | 12 m | 60,00 | 16,70 | 401 | 10.472.514 |
+| 200 | 38 m | 60,00 | 16,70 | 401 | 1.125.570 |
+| 200 | 78 m | 60,01 | 16,80 | 401 | 529.586 |
+
+Die lokalen Aufnahmen liegen unter `build/people/main-4090/people-12.png`, `people-38.png` und `people-78.png`; der Lauf prüft zusätzlich den Wechsel der Detailstufen und die gemeinsame Geometrie der Instanzen. Die Messung belegt die Kosten der vorhandenen Figuren, nicht ihre fotorealistische Abnahme.
+
 ## Reproduktion
 
 Nach dem Start mit Docker Compose und Installation der Entwicklungsabhängigkeiten im Projektordner ausführen. Für den Lasttest wird Hardware-WebGL benötigt. Über CHROMIUM_PATH kann ein vollständiger Chromium-Browser ausgewählt werden. GPU_ICD legt für den Lasttest die Vulkan-Treiberdatei fest.
@@ -51,6 +69,7 @@ Nach dem Start mit Docker Compose und Installation der Entwicklungsabhängigkeit
 ```sh
 npm test
 node tools/bench-people.mjs measured
+PEOPLE_ANGLE=gl GPU_ICD=/usr/share/vulkan/icd.d/nvidia_icd.json node tools/bench-people.mjs main-4090
 node tests/portrait.mjs tools
 GPU=1 node tests/terrain.mjs measured
 ```
@@ -59,7 +78,7 @@ Die Messdaten und Bilder liegen lokal in `build/people` und `build/terrain`. Die
 
 ## Offene Bildarbeit
 
-Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Finger und Gesicht bleiben in festen Posen. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#38](https://github.com/flathack/Earth-Empire/issues/38) steht aus.
+Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Finger und Gesicht bleiben in festen Posen. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#93](https://github.com/flathack/Earth-Empire/issues/93) steht aus.
 
 ## Integrierte AMD-Grafik und Bildaufnahme
 
