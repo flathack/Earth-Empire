@@ -4,8 +4,9 @@
 const cell=1.7
 const key=(x,z)=>Math.floor(x/cell)+128*Math.floor(z/cell)
 
-export function traffic(entities){
+export function traffic(entities,version){
   const grid=new Map()
+  grid.yielding=version>=3
   for(const e of entities){
     if(!e.hp||!['villager','soldier'].includes(e.type))continue
     const k=key(e.x,e.z)
@@ -19,6 +20,8 @@ const turns=[0,20,-20,40,-40,60,-60,80,-80,100,-100,120,-120].map(deg=>
   [Math.cos(deg*Math.PI/180),Math.sin(deg*Math.PI/180)])
 
 export function reserve(grid,unit,x,z,legal){
+  const waits=unit.order.waits??0
+  if(waits)delete unit.order.waits
   const base=key(x,z),near=[]
   for(let row=-128;row<=128;row+=128)for(let col=-1;col<=1;col++){
     const bucket=grid.get(base+row+col)
@@ -40,6 +43,26 @@ export function reserve(grid,unit,x,z,legal){
       if(!legal({x,z},next))continue
       Object.assign(unit,next)
       return
+    }
+  }
+  if(grid.yielding&&unit.order.type==='move'){
+    // A dense opposing queue can leave no forward or lateral step.
+    // Yield a little ground after repeated failures, without moving
+    // through other bodies or stepping outside navigable terrain.
+    if(waits<3){
+      unit.order.waits=waits+1
+      unit.x=x
+      unit.z=z
+      return
+    }
+    for(const scale of [.5,.2,.1]){
+      for(const [c,s] of turns){
+        const next={x:x-(dx*c-dz*s)*scale,z:z-(dz*c+dx*s)*scale}
+        if(near.some(e=>(next.x-e.x)**2+(next.z-e.z)**2<.49000001))continue
+        if(!legal({x,z},next))continue
+        Object.assign(unit,next)
+        return
+      }
     }
   }
   unit.x=x

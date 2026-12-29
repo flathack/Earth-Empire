@@ -51,11 +51,15 @@ function proximity(units) {
   return {measure,stats:()=>({minDistance:pair?Math.sqrt(closest):null,pair,contacts,overlap})}
 }
 
-function run(count,route,mode) {
-  const counter=route==='counter', game=createGame(counter?2:1)
-  if (mode==='new') game.movement=1
+function run(count,route,mode,startTick=null) {
+  const delayed=route==='delayed', counter=route==='counter'||delayed, game=createGame(counter?2:1)
+  if (mode==='new') game.movement=3
+  else if (mode==='v1') game.movement=1
   else delete game.movement
   const groups=counter?[formation(game,count/2,0),formation(game,count/2,1)]:[formation(game,count,0)]
+  // The late group starts close enough to meet the first column while
+  // some of its members are still crossing. Both groups have legal spawns.
+  if(delayed)for(const e of groups[1]){e.x-=17;e.z+=12}
   const units=game.entities=groups.flat()
   const cpu=process.cpuUsage()
   const distances=proximity(units)
@@ -63,15 +67,23 @@ function run(count,route,mode) {
   const positions=new Float64Array(2*count), bytes=Buffer.from(positions.buffer)
   const path=createHash('sha256')
   const failures=[]
-  let peak=0,stalled=0,longestWait=0,arrived=0,ticks=0,slots=[]
+  let peak=0,stalled=0,longestWait=0,arrived=0,ticks=0,lateStart=null
+  const slots=new Map()
   try {
-    for(const [owner,group] of groups.entries()){
+    function send(owner){
+      const group=groups[owner]
       const error=command(game,owner,{type:'move',ids:group.map(e=>e.id),x:owner?-29:29,z:owner||route==='bank'?26:-26})
       if(error)throw Error('Move rejected for player '+owner+': '+error)
+      for(const e of group)slots.set(e,{x:e.order.x,z:e.order.z})
     }
-    slots=units.map(e=>({x:e.order.x,z:e.order.z}))
+    send(0)
+    if(counter&&!delayed)send(1)
     distances.measure(0)
-    while (ticks<deadline&&arrived<count) {
+    while (ticks<(startTick===null?deadline:900)&&arrived<count) {
+      if(delayed&&lateStart===null&&(startTick===null?groups[0].some(e=>Math.abs(e.z)<4):ticks===startTick)){
+        lateStart=ticks
+        send(1)
+      }
       for(let i=0;i<count;i++){
         positions[i*2]=units[i].x
         positions[i*2+1]=units[i].z
@@ -83,9 +95,9 @@ function run(count,route,mode) {
       ticks++
       distances.measure(ticks)
       for (const [i,e] of units.entries()) {
-        if(arrival[i]!==null) continue
+        if(arrival[i]!==null||!slots.has(e)) continue
         if(!e.order){
-          if(Math.hypot(e.x-slots[i].x,e.z-slots[i].z)<.011) {
+          if(Math.hypot(e.x-slots.get(e).x,e.z-slots.get(e).z)<.011) {
             arrival[i]=ticks
             arrived++
           }
@@ -105,26 +117,31 @@ function run(count,route,mode) {
   const times=arrival.filter(t=>t!==null).sort((a,b)=>a-b)
   const waits=[...waited].sort((a,b)=>a-b)
   const missing=units.flatMap((e,i)=>arrival[i]===null?[{
-    id:e.id,owner:e.owner,x:e.x,z:e.z,target:slots[i],waiting:waited[i],order:e.order?.type??null,
+    id:e.id,owner:e.owner,x:e.x,z:e.z,target:slots.get(e),waiting:waited[i],order:e.order?.type??null,
   }]:[])
   if(arrived!==count)failures.push('missed slots: '+missing.length)
+  if(delayed&&lateStart===null)failures.push('no in-progress crossing')
   if(contacts)failures.push('centre distance below '+clearance)
   if(overlap)failures.push('duplicate positions')
-  const stats={mode,route,count,arrived,first:times[0]??null,median:percentile(times,.5),
+  const stats={mode,route,count,lateStart,arrived,first:times[0]??null,median:percentile(times,.5),
     p95:percentile(times,.95),last:times.at(-1)??null,stalled,waitP95:percentile(waits,.95),
     waitMax:waits.at(-1),longestWait,minDistance,contacts,overlap}
-  path.update(JSON.stringify(units.map(e=>[e.x,e.z])))
+  path.update(JSON.stringify(game))
   return {stats,failures,ticks,pair,missing:missing.slice(0,8),digest:path.digest('hex'),
     cpuMs:(elapsed.user+elapsed.system)/1000,peakMs:peak}
 }
 
 console.log(process.version,cpus()[0].model,'10 Hz, ticks, total unit count, contacts = pair-ticks')
 const results=[]
-for(const route of ['bank','bridge','counter'])for(const count of route==='counter'?[20,200]:[1,20,200]){
-  for(const mode of ['old','new']){
+for(const route of ['bank','bridge','counter','delayed'])for(const count of ['counter','delayed'].includes(route)?[20,200]:[1,20,200]){
+  let baseline
+  for(const mode of ['old','v1','new']){
     run(count,route,mode)
     const runs=Array.from({length:5},()=>run(count,route,mode))
     const {stats,failures,ticks,pair,missing,digest}=runs[0]
+    if(mode==='v1')baseline=stats.last
+    if(mode==='new'&&route==='bridge'&&count===200&&stats.last>=baseline)
+      failures.push('last arrival did not improve over v1: '+baseline)
     const stable=runs.every(r=>r.digest===digest&&JSON.stringify(r.stats)===JSON.stringify(stats))
     const row={...stats,stable,cpuMs:median(runs.map(r=>r.cpuMs)).toFixed(2),
       peakMs:median(runs.map(r=>r.peakMs)).toFixed(2)}
@@ -137,3 +154,18 @@ for(const route of ['bank','bridge','counter'])for(const count of route==='count
   }
 }
 console.table(results)
+
+// Stress the entrance when the second order arrives before, during or
+// after the first group commits to the crossing. Count overruns separately.
+const timings=[]
+for(let start=50;start<=100;start+=5){
+  const a=run(200,'delayed','new',start)
+  const b=run(200,'delayed','new',start)
+  const {arrived,last,contacts,longestWait}=a.stats
+  timings.push({start,arrived,last,longestWait,contacts,over600:last>deadline})
+  if(a.failures.length||b.failures.length||a.digest!==b.digest){
+    console.error(JSON.stringify({start,errors:a.failures,missing:a.missing}))
+    process.exitCode=1
+  }
+}
+console.table(timings)

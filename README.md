@@ -20,6 +20,8 @@ Die erste spielbare Browserfassung verwendet Three.js mit WebGL 2 und einen auto
 5. Eine [Siedlung](docs/epochen.md#siedlungen-und-besetzung) für 100 Holz bauen. Bürger auswählen, „Besiedeln“ drücken und das Gebäude anklicken. Die Zuweisung ist dauerhaft. Fünf Bürger machen die Siedlung zum Stadtzentrum, insgesamt 15 zur Hauptstadt.
 6. Die Partie pausiert beim letzten Verlassen. Der Server speichert alle zehn Sekunden und beim Beenden im Docker-Volume. `docker compose down` behält die Spielstände. Für eine neue Partie einen neuen Raumnamen wählen.
 
+**Gruppenbefehle** · Einheiten auswählen und mit M eine von acht Formationen wählen. Mit der rechten Maustaste am Ziel ansetzen und in Blickrichtung ziehen. Umschalt + Rechtsklick hängt Wegpunkte an. Strg + Rechtsklick auf Gelände lässt die Gruppe unterwegs Gegner in Waffenreichweite angreifen. P hält die Gruppe an. Ein gezielt erteilter Angriff bleibt dabei aktiv. [Steuerung und Messwerte](docs/bewegung.md)
+
 Für 50 Holz und 40 Stein ein Haus im markierten Bereich eines Stadtzentrums oder einer Hauptstadt bauen. Goldene Punkte zeigen die [Moral](docs/moral.md) eigener Einheiten. Gelb bedeutet beim Platzieren, dass das Haus aktuell keinen zusätzlichen Schutz bringt. Die Bevölkerungsgrenze bleibt gleich.
 
 Für [Bau und Reparatur](docs/bauen.md) mit Umschalt weitere Bauplätze vormerken. Eine ausgewählte Baustelle lässt sich mit Entf abbrechen. Für die Reparatur Bürger auswählen und mit der rechten Maustaste auf ein beschädigtes eigenes Gebäude klicken.

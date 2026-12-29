@@ -1,3 +1,4 @@
+import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
 import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
 import {scaffold} from './scaffold.js'
@@ -181,9 +182,12 @@ export async function view(canvas,map){
       Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
   }
-  function pick(x,y){
+  function ground(x,y){
     ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
-    const point=ray.ray.intersectPlane(plane,new T.Vector3())
+    return ray.ray.intersectPlane(plane,new T.Vector3())
+  }
+  function pick(x,y){
+    const point=ground(x,y)
     let hit=ray.intersectObjects([...nodes.values()],true).find(h=>h.object.visible)?.object
     while(hit&&!hit.userData.id)hit=hit.parent
     // A foundation or open practice yard can be empty under the cursor.
@@ -241,6 +245,7 @@ export async function view(canvas,map){
         if(!['soldier','villager'].includes(e.type))continue
         const dx=e.x-node.position.x,dz=e.z-node.position.z,moving=Math.hypot(dx,dz)>.02
         if(moving)node.rotation.y=Math.atan2(dx,dz)
+        else if(e.facing!==undefined)node.rotation.y=e.facing
         const f=1-Math.exp(-dt*23)
         node.position.x+=dx*f;node.position.z+=dz*f
         const aiming=e.order?.target??(game.tick-e.shot?.tick<2?e.shot.target:null)
@@ -272,5 +277,5 @@ export async function view(canvas,map){
     }
     water(ms*.001);animals(ms*.001);renderer.render(scene,camera)
   })
-  return {sync,pick,rectangle,center,confirm,preview}
+  return {sync,pick,ground,rectangle,center,confirm,preview,march:marchView(scene)}
 }

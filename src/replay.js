@@ -12,8 +12,8 @@ export function recordFrom(game,fog){
 
 // Persist only accepted simulation inputs. Login keys and socket data are excluded.
 export function recordOrder(data,player,seq,cmd){
-  const {type,ids,target,kind,x,z,append}=cmd
-  data.replay.orders.push({tick:data.game.tick,player,seq,cmd:copy({type,ids,target,kind,x,z,append})})
+  const {type,ids,target,kind,x,z,append,heading,engage}=cmd
+  data.replay.orders.push({tick:data.game.tick,player,seq,cmd:copy({type,ids,target,kind,x,z,append,heading,engage})})
 }
 export function checkpoint(data){
   if(data.game.tick%100===0||data.game.winner!=null)

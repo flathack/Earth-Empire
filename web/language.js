@@ -1,4 +1,8 @@
 const english={
+  'Vorrücken':'Attack move','Wegpunkte':'Waypoints',
+  'Kurze Linie':'Short line','Lange Linie':'Long line','Lockere Linie':'Loose line','Versetzte Linie':'Staggered line',
+  'Tiefer Keil':'Deep wedge','Flacher Keil':'Shallow wedge','Kreis nach vorn':'Circle facing forward','Kreis nach außen':'Circle facing out',
+  'Anhalten':'Stop','Gemischte Formation':'Mixed formation','M · Aufstellung wählen, rechts ziehen zum Ausrichten':'M · Choose formation, right-drag to face a direction',
   'Wohnhaus':'House','Moral':'Morale','Häuser':'Houses','Zentren in Reichweite':'Centres in range',
   'Bau abbrechen':'Cancel construction','Bauaufträge':'Build orders','Rückzahlung':'Refund','Reparatur':'Repair',
   'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen':'Click site · Shift to queue more · Esc to cancel',

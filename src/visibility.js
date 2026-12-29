@@ -7,22 +7,29 @@ const buildings = new Set(['house', 'town', 'capital', 'settlement', 'barracks',
 const stationary = e => e.owner === -1 || buildings.has(e.type)
 const visible = (vision, entity) => !entity.planned && vision[index(entity)] === '2'
 
+const sightRadius=entity=>entity.type==='town'||entity.type==='capital'?17:12
+export function seesContact(observer,target){
+  return !target.planned&&(cell(observer.x)-cell(target.x))**2+
+    (cell(observer.z)-cell(target.z))**2<=sightRadius(observer)**2
+}
+
 function reveal(grid, entity) {
   const x = cell(entity.x), z = cell(entity.z)
-  const radius = entity.type === 'town'||entity.type==='capital' ? 17 : 12
+  const radius = sightRadius(entity)
   for (let row = Math.max(0, z - radius); row <= Math.min(size - 1, z + radius); row++) {
     const half = Math.floor(Math.sqrt(radius ** 2 - (row - z) ** 2))
     grid.fill(50, row * size + Math.max(0, x - half), row * size + Math.min(size, x + half + 1))
   }
 }
 
-function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit }) {
+function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
   if(buildLeft!==undefined)publicState.buildLeft=buildLeft
   if(buildTotal!==undefined)publicState.buildTotal=buildTotal
   if(unit!==undefined)publicState.unit=unit
+  if(facing!==undefined)publicState.facing=facing
   return publicState
 }
 

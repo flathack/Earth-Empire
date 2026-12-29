@@ -42,3 +42,34 @@ Bei 200 Einheiten unterschritten zuvor am Ufer 6.181, auf der Brücke 27.364 und
 Die Abstände gelten für die gemessenen Schritte. Zwischenpositionen, Arbeiter auf Sammelwegen, bereits ineinander stehende Einheiten und alle denkbaren Blockaden sind damit nicht abgedeckt. Die Größen, Abstände und Ausweichwinkel sind eigene Szenariowerte. Die Messung belegt keine Bildrate und keine Übereinstimmung der Laufzeiten mit der Referenz.
 
 `node tests/traffic.mjs` schickt in Chromium vier Bürger per Rechtsklick auf die Minikarte über die Brücke und prüft jeden Zielplatz. Die Aufnahmen liegen lokal unter `build/traffic/`. `node tests/rally.mjs` prüft die Sammelpunkte der Gebäude. Die Spielstände aus beiden früheren Bauversionen werden mit dem ursprünglichen Bewegungsverhalten wiedergegeben.
+
+## Formationen und Wegpunkte
+
+Die Aufstellungen und Befehle orientieren sich an der [Recherche zu beiden Profilen](recherche/bewegung.md). Die Auswahl gilt für die nächsten Marschbefehle der ausgewählten Einheiten und wird mit dem Spielstand gespeichert. Laufende Bewegungen behalten ihre Ziele. Unterschiedliche Vorgaben in einer Auswahl ergeben für den nächsten gemeinsamen Marsch eine kurze Linie.
+
+| Eingabe | Wirkung |
+| --- | --- |
+| M oder Auswahlfeld | Kurze, lange, lockere oder versetzte Linie, tiefer oder flacher Keil, Kreis nach vorn oder außen |
+| Rechts ziehen | Am Ziel beginnen, in Blickrichtung ziehen. Ringe markieren Zielplätze, Dreiecke die Blickrichtung. Beim Loslassen erhält der Server Ziel und Winkel. |
+| Umschalt + Rechtsklick | Wegpunkt an laufende Bewegung anhängen. Ohne Umschalt wird die Route ersetzt. Die Minikarte unterstützt beide Varianten. |
+| Strg + Rechtsklick auf Gelände | Vorrücken. Der nächste angreifbare Gegner in eigener Sicht und Waffenreichweite wird angegriffen. Verlässt er die Reichweite, setzt die Einheit den Marsch fort. |
+| P | Anhalten und Wegpunkte löschen. Ein direkter Angriff auf einen bestimmten Gegner läuft gemäß Handbuch S. 109 weiter. |
+
+Die Vorschau zeigt die gewünschte Aufstellung. Der Server entscheidet über belegte Plätze. Ohne vorgegebene Richtung schaut die Gruppe vom bisherigen Schwerpunkt zum neuen Ziel. Die Brücke begrenzt die Aufstellung auf höchstens sechs Spalten, auch bei einer Kreisformation. Der Abstand von 1,70 bzw. 2,20 in lockerer Aufstellung, die Ringgrößen, die Zielpriorität beim Vorrücken und das Limit von 32 zusätzlichen Wegpunkten sind eigene Entscheidungen. Gruppentempo und Zusammenhalt bei Rechtsziehen erfordern noch Vergleichsmessungen. Die Aufstellung kann sich auf dem Weg auseinanderziehen.
+
+## Dritte Messung mit flexibler Brückenbreite
+
+Einseitige Gruppen verwenden die ganze verfügbare Breite. Bei Gegenverkehr ordnen sich noch nicht eingefahrene Einheiten auf ihrer Richtungshälfte ein. Bereits auf der Brücke laufende Einheiten behalten ihre Spur. Falls Vorwärts- und Seitenschritte mehrfach scheitern, kann ein kurzer Rückwärtsschritt Platz schaffen. Spielstände der ersten und zweiten Bewegungsfassung behalten ihre frühere Spurwahl.
+
+Vergleich mit je 200 Einheiten auf derselben Maschine und jeweils fünf Wiederholungen. Zeiten in Simulationsschritten bei 10 Hz. Die CPU-Zeit enthält die Messlogik und schwankt mit der Systemlast.
+
+| Versuch | Letzte Ankunft | Wartezeit P95 | Längste Pause | CPU ms | Spitze ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Einseitig, bisherige fünf Spuren | 385 | 21 | 6 | 89,79 | 1,65 |
+| Einseitig, volle Breite | 280 | 4 | 2 | 50,43 | 0,37 |
+| Gegenverkehr ab Start | 298 | 5 | 2 | 59,14 | 0,66 |
+| Gegengruppe startet beim Einfahren in Schritt 73 | 316 | 12 | 7 | 61,78 | 1,26 |
+
+Die zusätzliche Zeitreihe startet die näher am Übergang aufgestellte zweite Gruppe in Schritt 50 bis 100 in Fünferschritten. Alle elf Fälle wurden zweimal mit identischen Pfaden und Endständen abgespielt. Alle erreichten ihren Zielplatz bei mindestens 0,70 Abstand. Bei Start in Schritt 85 und 90 lag die letzte Ankunft in Schritt 654 und 657. Diese zwei Fälle überschreiten die 600 Schritte des Hauptversuchs. Der Zusatztest meldet diese Fälle eigens und beobachtet bis zu 900 Schritte. Die längste einzelne Pause betrug 91 Schritte.
+
+Die Prüfungen stehen in `tests/bridge.test.js`, `tests/formations.test.js`, `tests/march.test.js` und `tools/bench-movement.mjs`. Der Chromium-Test `node tests/traffic.mjs` prüft zusätzlich die Kreisformation nach außen, Rechtsziehen, Vorrücken, Anhängen, Anhalten und Neuladen.

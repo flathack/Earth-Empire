@@ -1,3 +1,7 @@
+import {seesContact} from './visibility.js'
+import {formations} from '../web/formations.js'
+import {marchSlots} from '../web/march.js'
+import {assignLane,shareBridge,crossingPoint} from './bridge.js'
 import {traffic,reserve,formation} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
@@ -43,7 +47,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   if (!Number.isInteger(count) || count < 1 || count > starts.length) throw new RangeError('player count')
-  const game = { settings,movement:1,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:3,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const [x,z] = starts[i], side = Math.sign(z)
     const stock=settings.stock==='deathmatch'?
@@ -163,6 +167,15 @@ export function command(game,owner,cmd) {
     return null
   }
   if (!units.every(mobile)) return 'unit'
+  if(type==='formation'){
+    if(!formations.includes(kind))return 'invalid'
+    for(const unit of units)unit.formation=kind
+    return null
+  }
+  if(type==='stop'){
+    for(const unit of units)if(unit.order?.type!=='attack')unit.order=null
+    return null
+  }
   let order
   if(type==='repair'){
     if(!units.every(e=>e.type==='villager'))return 'villager'
@@ -175,7 +188,10 @@ export function command(game,owner,cmd) {
     order={type,target:target.id}
   }else if (type==='move') {
     if (!onMap(cmd)) return 'position'
+    if(cmd.heading!==undefined&&(!Number.isFinite(cmd.heading)||Math.abs(cmd.heading)>Math.PI))return 'invalid'
+    if(cmd.append===true&&units.some(e=>e.order?.type==='move'&&e.order.waypoints?.length>=32))return 'queue'
     order = {type,x,z}
+    if(cmd.engage===true)order.engage=true
   } else if (type==='attack') {
     if (!target || target.planned || target.owner===owner || target.owner===-1) return 'target'
     if(!units.some(e=>hit(game,e,target)>0))return 'targetClass'
@@ -226,22 +242,34 @@ export function command(game,owner,cmd) {
     }
   } else return 'invalid'
   // Stable entity order makes the formation independent of selection order.
-  const slots=type==='move'&&units.length>1&&formation(units.length,x,z,game.movement)
+  const marching=type==='move'
+  const queue=marching&&cmd.append===true
+  const arranged=marching&&(cmd.heading!==undefined||units.some(e=>e.formation))
+  const positions=arranged&&marchSlots(units,x,z,cmd.heading,queue)
+  const slots=marching&&units.length>1&&!arranged&&formation(units.length,x,z,game.movement)
   for (const [i,e] of units.entries()) {
     if(type==='attack'&&!hit(game,e,target))continue
     if(type==='build'&&game.construction){
       schedule(e,order.target,cmd.append===true)
       continue
     }
+    const prior=queue&&e.order?.type==='move'?e.order:null
+    if(!prior)delete e.facing
     e.order = {...order}
-    if(slots){
-      const slot=slots(i)
+    if(slots||positions){
+      const slot=positions?positions[i]:slots(i)
       if (onMap(slot)) Object.assign(e.order,slot)
-      // Separate opposite flows with five lanes in each direction.
-      if(game.movement&&Math.abs(e.z)>4&&Math.abs(e.order.z)>=7&&e.z*e.order.z<0)
-        e.order.lane=Math.sign(e.order.z)*(.6+.96*(i%5))
+      const from=prior?.waypoints?.at(-1)??prior??e
+      if(units.length>1&&game.movement&&Math.abs(from.z)>4&&Math.abs(e.order.z)>=7&&from.z*e.order.z<0)
+        assignLane(e.order,i,game.movement,units.length)
+    }
+    if(prior){
+      prior.waypoints??=[]
+      prior.waypoints.push(e.order)
+      e.order=prior
     }
   }
+  if(game.movement>=2&&(slots||positions)&&units.some(e=>e.order?.lane))shareBridge(game.entities)
   return null
 }
 
@@ -386,6 +414,38 @@ function hit(game,attacker,target,zones=[]){
   return damage(profile,object(attacker),object(target),{morale:Math.max(target.morale??0,moraleFor(zones,target))})
 }
 
+function strike(game,e,target,weapon,zones){
+  if(e.cooldown)return
+  const points=hit(game,e,target,zones)
+  if(!points&&!hit(game,e,target)){e.order=null;return}
+  target.hp=Math.max(0,target.hp-points)
+  // Same accelerated scenario clock as production (2 ticks per raw second).
+  e.cooldown=weapon?Math.max(1,Math.round(weapon.interval*2)):10
+  if(weapon&&weapon.range>1.5)e.shot={tick:game.tick,target:target.id}
+  if(target.hp&&target.type==='soldier'&&!target.order&&hit(game,target,e))
+    target.order={type:'attack',target:e.id}
+}
+
+// Fight in weapon range without pursuing enemies away from the waypoint.
+// Ties keep entity order. Never acquire a hidden foundation or a contact
+// beyond the unit's own vision, even with a long-range weapon.
+function engage(game,e,zones){
+  const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
+  const range=Math.max(.7,weapon?.range??0)
+  let target,best=Infinity
+  for(const other of game.entities){
+    if(other.owner<0||other.owner===e.owner||!other.hp||other.planned)continue
+    const d=(other.x-e.x)**2+(other.z-e.z)**2
+    if(d>=best||d>(range+radius(other))**2||!seesContact(e,other)||!hit(game,e,other))continue
+    target=other
+    best=d
+  }
+  if(!target){delete e.order.target;return false}
+  e.order.target=target.id
+  strike(game,e,target,weapon,zones)
+  return true
+}
+
 // A shared route can leave a whole crew on the same waypoint. Workers
 // already in reach can sidestep along the wall while contributing normally.
 // Earlier workers keep priority. Never move farther than a walking tick.
@@ -415,10 +475,12 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
   if (a.type==='move') {
+    if(a.engage&&engage(game,e,zones))return
     const {x,z}=e
     if(grid&&a.blocked>=3){
       delete a.blocked
       delete a.lane
+      delete a.wideLane
       const obstacles=game.entities.filter(b=>mobile(b)&&!b.order&&b.hp&&distance(e,b)<4)
       if(obstacles.some(b=>distance(a,b)<.7&&distance(e,b)<1.16)){e.order=null;return}
       if(obstacles.length){
@@ -430,12 +492,11 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
     }
     let crossing
     if(a.lane){
-      const side=Math.sign(a.lane)
-      if(z*side>=6.85)delete a.lane
-      else {
-        const entering=z*side< -4.65&&Math.abs(x-a.lane)>.65
-        crossing={x:a.lane,z:side*(entering?-5:7)}
-        if(!clear(nav,crossing,crossing)){delete a.lane;crossing=null}
+      crossing=crossingPoint(e)
+      if(!crossing||!clear(nav,crossing,crossing)){
+        delete a.lane
+        delete a.wideLane
+        crossing=null
       }
     }
     const via=a.detour?.at(-1)
@@ -473,16 +534,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
     joinCrew(game,nav,repairs,target,e)
   }else if(a.type==='populate')populate(e,target)
   else if (a.type==='attack') {
-    if (!e.cooldown) {
-      const points=hit(game,e,target,zones)
-      if(!points&&!hit(game,e,target)){e.order=null;return}
-      target.hp=Math.max(0,target.hp-points)
-      // Same accelerated scenario clock as production (2 ticks per raw second).
-      e.cooldown=weapon?Math.max(1,Math.round(weapon.interval*2)):10
-      if(weapon&&weapon.range>1.5)e.shot={tick:game.tick,target:target.id}
-      if (target.hp && target.type==='soldier' && !target.order && hit(game,target,e))
-        target.order={type:'attack',target:e.id}
-    }
+    strike(game,e,target,weapon,zones)
   } else if (a.type==='build') {
     if(target.planned){
       // A blueprint cannot obstruct hostile units before the first work tick.
@@ -526,7 +578,7 @@ export function step(game) {
   const byId=new Map(game.entities.map(e=>[e.id,e]))
   // The start-of-tick house count is shared by every attacker.
   const zones=moraleZones(game.entities,game.settings?.moraleMode)
-  const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities):null
+  const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
   const paths=new Map(),repairs=new Map(),sites=new Map()
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
@@ -536,6 +588,13 @@ export function step(game) {
       const previous=e.order
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
       work(game,e,byId,paths.get(e.owner),repairs,sites,zones,grid)
+      if(previous.type==='move'&&!e.order){
+        if(previous.waypoints?.length){
+          e.order=previous.waypoints.shift()
+          if(previous.waypoints.length)e.order.waypoints=previous.waypoints
+          if(game.movement>=2&&e.order.lane)shareBridge(game.entities)
+        }else if(previous.facing!==undefined)e.facing=previous.facing
+      }
       if(planned&&!byId.get(previous.target)?.planned)paths.clear()
       if(previous.type==='build'&&previous!==e.order)resume(e,previous)
     }

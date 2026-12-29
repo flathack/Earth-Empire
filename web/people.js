@@ -140,7 +140,7 @@ function aim(upper,side,tilt,recoil){
 export function pose(node,e,ms,moving){
   const [left,right,body]=node.children
   const phase=ms*.014+e.id
-  const firing=e.order?.type==='attack'&&!moving
+  const firing=(e.order?.type==='attack'||e.order?.engage&&e.order.target)&&!moving
   const {gear,ranged}=node.userData
   const strike=firing?Math.max(0,Math.sin(ms*.00628))**5:0
   const labor=!moving&&['gather','build','repair'].includes(e.order?.type)

@@ -1,3 +1,5 @@
+import {formations} from './formations.js'
+import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
 import {buildingCosts,refund} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
@@ -55,6 +57,10 @@ const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte 
 const names={house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
+const marchLabels={
+  short:'Kurze Linie',long:'Lange Linie',loose:'Lockere Linie',staggered:'Versetzte Linie',
+  deep:'Tiefer Keil',shallow:'Flacher Keil',circle:'Kreis nach vorn',outward:'Kreis nach außen'
+}
 const errors={staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],rallySite=null,building=false,previous='',start,focused=false
 function send(type,extra={}){
@@ -95,6 +101,9 @@ function refresh(){
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
   if(e?.owner===player&&e.buildLeft)$('info').textContent+=' · '+t('Rückzahlung')+' '+priceLabel(e.type,e)
   if(e?.order?.type==='build')$('info').textContent+=' · '+t('Bauaufträge')+' '+(1+(e.order.pending?.length??0))
+  if(e?.order?.type==='move'){
+    $('info').textContent+=' · '+t(e.order.engage?'Vorrücken':'Wegpunkte')+' '+(1+(e.order.waypoints?.length??0))
+  }
   if(e?.order?.type==='repair')$('info').textContent+=' · '+t('Reparatur')
   if(e?.owner===player&&civic[e.type]&&!e.buildLeft){
     const spec=civic[e.type]
@@ -112,7 +121,9 @@ function refresh(){
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
   const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'))
     .flatMap(b=>b.queue.map(q=>q.kind))
-  const signature=[game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier'].includes(e.type))
+  const choice=selectedFormation(units)
+  const signature=[choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -121,6 +132,20 @@ function refresh(){
     button.textContent=label.split(' ').map(t).join(' ');button.onclick=fn;actions.append(button);return button
   }
   if(game.winner!=null||e?.owner!==player)return
+  if(mobile){
+    const select=document.createElement('select')
+    select.id='formation'
+    select.setAttribute('aria-label',t('Formation'))
+    select.title=t('M · Aufstellung wählen, rechts ziehen zum Ausrichten')
+    if(!choice||choice==='mixed'){
+      select.add(new Option(t(choice?'Gemischte Formation':'Formation')+' · M','',true,true))
+      select.options[0].disabled=true
+    }
+    for(const kind of formations)select.add(new Option(t(marchLabels[kind]),kind,false,kind===choice))
+    select.onchange=()=>{send('formation',{kind:select.value});select.blur()}
+    actions.append(select)
+    action(t('Anhalten')+' · P',()=>send('stop'))
+  }
   if(e.buildLeft){
     action(t('Bau abbrechen'),()=>send('abandon'))
     return
@@ -229,26 +254,48 @@ $('map').oncontextmenu=e=>{
   if(rally(x,z))return
   if(ids.length&&ids.every(id=>game.entities.some(u=>u.id===id&&u.owner===player&&['villager','soldier'].includes(u.type)))){
     scene.confirm({x,z},'move')
-    send('move',{x,z})
+    send('move',{x,z,append:e.shiftKey,engage:e.ctrlKey})
   }
+}
+let anchor=null,direction=null
+function endGesture(){
+  anchor=null;direction=null;start=null;box.hidden=true;scene.march()
+}
+function dragMarch(e){
+  if(!anchor||!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])<8)return
+  const point=scene.ground(e.clientX,e.clientY)
+  if(!point)return
+  const units=game.entities.filter(u=>ids.includes(u.id)&&u.owner===player)
+  if(!units.length||units.length>200)return
+  direction=Math.atan2(point.x-anchor.x,point.z-anchor.z)
+  scene.march(marchSlots(units,anchor.x,anchor.z,direction,e.shiftKey))
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(!game||graphicsLost)return
   canvas.setPointerCapture(e.pointerId)
   start=[e.clientX,e.clientY]
+  if(e.button===2&&!building&&!rallySite&&$('formation'))anchor=scene.ground(...start)
 }
 canvas.onpointermove=e=>{
+  if(e.buttons===2)return dragMarch(e)
   if(!start||e.buttons!==1)return
   const [x,y]=start
   box.hidden=false
   Object.assign(box.style,{left:Math.min(x,e.clientX)+'px',top:Math.min(y,e.clientY)+'px',width:Math.abs(e.clientX-x)+'px',height:Math.abs(e.clientY-y)+'px'})
 }
-canvas.onpointercancel=()=>{start=null;box.hidden=true}
+canvas.onpointercancel=endGesture
 canvas.onpointerup=e=>{
   if(!start||graphicsLost)return
   const [u,v]=start,x=e.clientX,y=e.clientY
-  start=null;box.hidden=true
+  if(e.button===2)dragMarch(e)
+  if(e.button===2&&anchor&&direction!==null){
+    send('move',{x:anchor.x,z:anchor.z,heading:direction,append:e.shiftKey,engage:e.ctrlKey})
+    scene.confirm(anchor,'move')
+    endGesture()
+    return
+  }
+  endGesture()
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
@@ -264,16 +311,25 @@ canvas.onpointerup=e=>{
     const repair=target?.hp<target?.maxHp&&target.queue&&ids.every(id=>game.entities.find(u=>u.id===id)?.type==='villager')
     const type=!target||target.remembered?'move':target.owner<0?'gather':target.owner!==player?'attack':
       target.buildLeft?'build':repair?'repair':target.type==='farm'?'gather':'move'
-    scene.confirm(hit,type)
-    send(type,{target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:type==='build'&&e.shiftKey})
+    scene.confirm(hit,type==='move'&&e.ctrlKey?'attack':type)
+    send(type,{engage:type==='move'&&e.ctrlKey,target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:(type==='build'||type==='move')&&e.shiftKey})
   }else{
     ids=Math.hypot(u-x,v-y)>5?scene.rectangle(u,v,x,y,player):target?[target.id]:[]
     refresh()
   }
 }
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&game?.winner==null){rallySite=null;building=false;scene.preview(null);notice('')}
+  if(e.key==='Escape'&&game?.winner==null){endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(lobby.open||!game)return
+  if(!e.repeat&&$('formation')&&!e.ctrlKey&&!e.metaKey){
+    if(e.code==='KeyP'){endGesture();send('stop');return}
+    if(e.code==='KeyM'){
+      e.preventDefault()
+      $('formation').focus()
+      $('formation').showPicker?.()
+      return
+    }
+  }
   if(e.code==='Delete'&&!e.repeat&&ids.length===1&&game.entities.some(site=>site.id===ids[0]&&site.owner===player&&site.buildLeft))send('abandon')
   if(e.code.startsWith('Digit')){
     const slot=e.code.slice(-1)

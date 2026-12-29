@@ -47,3 +47,4 @@ button:disabled{opacity:.64;cursor:default}
 section{max-height:43vh;overflow:auto;pointer-events:auto}
 #actions button.upgrade{border-color:#d6b772;background:#594729}
 #actions button.upgrade:hover{background:#786137}
+#actions select{font-size:13px;color:#ffe5ac;background:#263a30;padding:7px 10px}
