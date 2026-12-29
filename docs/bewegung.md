@@ -130,3 +130,37 @@ Messung mit `node tools/bench-movement.mjs build/report91.json` unter Node 24.22
 | Gegenverkehr ab Schritt 73, Fassung 6 | 339 | 8 | 4 | 45,28 | 0,63 |
 
 Die letzte Ankunft verbessert sich bei 200 gleichgerichteten Einheiten um einen Schritt gegenüber Fassung 5, die längste Pause steigt um einen Schritt. Die beiden Gegenverkehrszeiten bleiben gleich. Alle Zielplätze wurden erreicht, ohne doppelte Positionen oder Abstände unter 0,70 je Schritt. Bei 20 Einheiten bleibt die letzte Ankunft bei 237. In der Versuchsreihe mit 170 Einheiten war die gestaffelte Ausfahrt zehn Schritte langsamer, mit 190 Einheiten acht Schritte schneller. Eine allgemeine Beschleunigung lässt sich daraus nicht ableiten. Für einen Vergleich mit der Gold Edition fehlen gemessene Wege.
+
+## Engstelle bei spätem Gegenverkehr
+
+Beim Start der Gegengruppe in Schritt 85 blieb in `fd037a0` eine Einheit zwischen den Schritten 207 und 297 bei (3,152 / −6,708) stehen. Am Ende dieser Pause standen sechs Nachbarn im Abstand unter 1,16, davon drei mit Zielen am anderen Ufer. Ausfahrende Einheiten kreuzten die einfahrende Kolonne. Der Rust-Test `delayed_group_85` verwendet die tatsächlichen Positionen vor der Platzreservierung. Bei Schritt 294 ist auch ein Rückwärtsschritt blockiert. Bei Schritt 298 öffnet sich ein Ausweg.
+
+Der Rust-Kern hält bei spätem Gegenverkehr die Einfahrt bis einschließlich der Mitte frei von Spurwechseln. Danach nutzt jede Richtung ihre eigene Hälfte. Der Auslauf endet spätestens zwölf Einheiten von der Mitte entfernt oder am näheren Ziel. Die vorhandenen Bewegungsregeln bleiben erhalten. Die 72 Prüfsummen der Wege und Endstände stimmen vor und nach diesem Port überein.
+
+Die elf versetzten Starts mit je 200 Einheiten vergleichen den archivierten Stand mit Bewegungsversion 6. Alle erreichten ihren Zielplatz bei mindestens 0,70 Abstand pro Schritt. Zwei Läufe je Start stimmen in der aktuellen Fassung überein. Die einseitige Querung bleibt bei 279 Schritten.
+
+| Start | Letzte Ankunft fd037a0 | Letzte Ankunft v6 | Längste Pause fd037a0 | Längste Pause v6 |
+| ---: | ---: | ---: | ---: | ---: |
+| 50 | 309 | 309 | 3 | 3 |
+| 55 | 341 | 341 | 6 | 6 |
+| 60 | 332 | 332 | 3 | 3 |
+| 65 | 347 | 347 | 5 | 5 |
+| 70 | 330 | 330 | 5 | 5 |
+| 75 | 444 | 346 | 30 | 5 |
+| 80 | 536 | 323 | 31 | 3 |
+| 85 | 654 | 344 | 91 | 3 |
+| 90 | 657 | 342 | 51 | 5 |
+| 95 | 514 | 324 | 51 | 6 |
+| 100 | 576 | 340 | 87 | 3 |
+
+`node tools/bench-movement.mjs build/report.json` prüft die historischen Positionsfolgen und schreibt die Positionen und Nachbarn der längsten Pausen in den Bericht. Der Test schlägt bei mehr als sechs Schritten Stillstand oder einer letzten Ankunft ab Schritt 600 fehl. Die historischen Werte lassen sich unabhängig neu erzeugen.
+
+```sh
+base=$(mktemp -d)
+git archive fd037a0 src web tools package.json | tar -x -C "$base"
+cp tools/bench-movement.mjs "$base/tools/"
+node "$base/tools/bench-movement.mjs" --reference > build/delays.json
+cmp tools/delays-fd037a0.json build/delays.json
+```
+
+Der Vergleich erfasst die Projektversionen auf der Flusskarte. Für versetzte Starts im Originalspiel liegen keine entsprechenden Messreihen vor.

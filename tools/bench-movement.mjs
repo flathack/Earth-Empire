@@ -1,5 +1,6 @@
 import {command,createGame,step} from '../src/sim.js'
-import {writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
 import {cpus} from 'node:os'
 import {createHash} from 'node:crypto'
 
@@ -110,6 +111,10 @@ function run(count,route,mode,startTick=null) {
           if(idle[i]>longestWait){
             longestWait=idle[i]
             pause={id:e.id,owner:e.owner,x:e.x,z:e.z,start:ticks-idle[i]+1,end:ticks}
+            if(startTick!==null){
+              pause.nearby=units.filter(other=>other!==e&&Math.hypot(e.x-other.x,e.z-other.z)<1.16)
+                .map(({id,owner,x,z,order})=>({id,owner,x,z,goal:order&&[order.x,order.z]}))
+            }
           }
           if(idle[i]===10)stalled++
         } else idle[i]=0
@@ -132,10 +137,29 @@ function run(count,route,mode,startTick=null) {
   const stats={mode,route,count,lateStart,arrived,first:times[0]??null,median:percentile(times,.5),
     p95:percentile(times,.95),last:times.at(-1)??null,stalled,waitP95:percentile(waits,.95),
     waitMax:waits.at(-1),longestWait,minDistance,contacts,overlap}
+  // Compare only positions across releases. Host metadata and entity IDs
+  // have changed since fd037a0, while formation order remains stable.
+  const positionsHash=path.copy().update(JSON.stringify(units.map(e=>[e.x,e.z]))).digest('hex')
   path.update(JSON.stringify(game))
-  return {stats,failures,ticks,pair,pause,missing:missing.slice(0,8),digest:path.digest('hex'),
+  return {stats,failures,ticks,pair,pause,positionsHash,missing:missing.slice(0,8),digest:path.digest('hex'),
     cpuMs:(elapsed.user+elapsed.system)/1000,peakMs:peak}
 }
+
+function regression(sample){
+  const {lateStart:start,arrived,last,longestWait}=sample.stats
+  assert.deepEqual(sample.failures,[])
+  return {start,arrived,last,longestWait,positionsHash:sample.positionsHash}
+}
+
+// Copy this script into the archived project to measure the old engine.
+if(process.argv[2]==='--reference'){
+  assert.equal(createGame(2).movement,3)
+  const runs=Array.from({length:11},(_,i)=>regression(run(200,'delayed','v3',50+5*i)))
+  console.log(JSON.stringify(runs,null,2))
+  process.exit(0)
+}
+const reference=JSON.parse(readFileSync(new URL('./delays-fd037a0.json',import.meta.url),'utf8'))
+assert.equal(reference.length,11)
 
 console.log(process.version,cpus()[0].model,'10 Hz, ticks, total unit count, contacts = pair-ticks')
 const results=[],traces=[]
@@ -167,14 +191,15 @@ console.table(results)
 const timings=[]
 for(let start=50;start<=100;start+=5){
   const old=run(200,'delayed','v3',start)
+  assert.deepEqual(regression(old),reference[timings.length])
   const a=run(200,'delayed','new',start)
   const b=run(200,'delayed','new',start)
   const {arrived,last,contacts,longestWait,minDistance}=a.stats
-  for(const sample of [old,a])traces.push({mode:sample.stats.mode,route:'delayed',count:200,start,digest:sample.digest})
+  for(const sample of [old,a])traces.push({mode:sample.stats.mode,route:'delayed',count:200,start,positionsHash:sample.positionsHash,pause:sample.pause,digest:sample.digest})
   timings.push({start,arrived,oldLast:old.stats.last,last,oldWait:old.stats.longestWait,
     longestWait,minDistance,contacts,stable:a.digest===b.digest})
-  if(a.failures.length||b.failures.length||a.digest!==b.digest||last>=deadline){
-    console.error(JSON.stringify({start,errors:a.failures,missing:a.missing,pause:a.pause}))
+  if(a.failures.length||b.failures.length||a.digest!==b.digest||last>=deadline||longestWait>6){
+    console.error(JSON.stringify({start,errors:a.failures,missing:a.missing,last,longestWait,pause:a.pause}))
     process.exitCode=1
   }
 }

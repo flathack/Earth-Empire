@@ -1,0 +1,79 @@
+[
+  {
+    "start": 50,
+    "arrived": 200,
+    "last": 309,
+    "longestWait": 3,
+    "positionsHash": "d0468cefa995473845138eec9c9398d2be51c903f717d80a2c49fba65917d227"
+  },
+  {
+    "start": 55,
+    "arrived": 200,
+    "last": 341,
+    "longestWait": 6,
+    "positionsHash": "21c10c0e7690fede6626c8c06f0ac0bcd8e465e82ed02cbb5caaa9ba0a1d836b"
+  },
+  {
+    "start": 60,
+    "arrived": 200,
+    "last": 332,
+    "longestWait": 3,
+    "positionsHash": "ff3a8ad236236a13d08cbc2a000e6787f5bea5e043d52ee21010c230716f5766"
+  },
+  {
+    "start": 65,
+    "arrived": 200,
+    "last": 347,
+    "longestWait": 5,
+    "positionsHash": "47aa742040146eb9c142999b832dda2e3a15928e60e6007074850ba0e8a5f26e"
+  },
+  {
+    "start": 70,
+    "arrived": 200,
+    "last": 330,
+    "longestWait": 5,
+    "positionsHash": "26af49a9f9e436a3731a7f0a007aa3a44066df2f750628d36771226490c92de4"
+  },
+  {
+    "start": 75,
+    "arrived": 200,
+    "last": 444,
+    "longestWait": 30,
+    "positionsHash": "55ec96ea8b2b6f69866cf60dda4a4198ecc1384b75ca5f2acb019e54aa50e3cd"
+  },
+  {
+    "start": 80,
+    "arrived": 200,
+    "last": 536,
+    "longestWait": 31,
+    "positionsHash": "b745f0f869843cc21d84c8f1d5fbba4ced242fb1f921b7eec67481b34bde9f94"
+  },
+  {
+    "start": 85,
+    "arrived": 200,
+    "last": 654,
+    "longestWait": 91,
+    "positionsHash": "e0a31afae1349da6700cd23be6deb7ce82f97d9a5f864939d16ac7359a912ec4"
+  },
+  {
+    "start": 90,
+    "arrived": 200,
+    "last": 657,
+    "longestWait": 51,
+    "positionsHash": "12061d49a4c13e5ad3f438d57769a09b0a33c64686a8f655ad5565dfb1087baa"
+  },
+  {
+    "start": 95,
+    "arrived": 200,
+    "last": 514,
+    "longestWait": 51,
+    "positionsHash": "a8249b5ae2dd5e5a9ddb7763a8e7b557a91a708a2e56fb5d9d3331bb15285590"
+  },
+  {
+    "start": 100,
+    "arrived": 200,
+    "last": 576,
+    "longestWait": 87,
+    "positionsHash": "654c327da42b2e2e1840481a626fe254fa1abf6b43459cda5e0c4a31de7302ea"
+  }
+]

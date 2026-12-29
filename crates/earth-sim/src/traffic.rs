@@ -136,4 +136,33 @@ mod tests {
         assert_eq!(index, 39);
         assert_eq!(back, [-0.225, 0.]);
     }
+
+    #[test]
+    fn delayed_group_85_cannot_move_at_tick_294_but_can_yield_at_298() {
+        // Movement 3, second group released at step 85, mover 230.
+        // Exact candidate and neighbour centres before reserving its step.
+        let from = [3.152381584998548, -6.707820958540363];
+        let to = [2.845501622556569, -6.378693796714407];
+        let blocked = [
+            [3.037813715864709, -7.40420060260072],
+            [2.4131353720701614, -6.824055452215675],
+            [3.841307723981966, -6.875134692291133],
+            [3.7145301158157835, -7.61724727117111],
+            [2.687549009946809, -6.153692180850962],
+            [3.6471559149853476, -6.19483644241215],
+        ];
+        let opening = [
+            [2.9478478561234045, -7.406679328282975],
+            [3.841307723981966, -6.875134692291133],
+            [3.7366684027424246, -7.574862642531564],
+            [2.7565238302708988, -6.095783008054329],
+            [3.2675323579100706, -5.594881921304173],
+            [2.393673490741445, -6.814870495786741],
+            [3.6471559149853476, -6.19483644241215],
+        ];
+        assert_eq!(candidate(from, to, &blocked, 0, true), None);
+        let (index, step) = candidate(from, to, &opening, 0, true).unwrap();
+        assert!(index >= 39);
+        assert!(opening.iter().all(|other| distance2(*other, step) >= CLEAR));
+    }
 }
