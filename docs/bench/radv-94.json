@@ -1,0 +1,469 @@
+[
+  {
+    "label": "vulkan-default-screenshot",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--use-angle=vulkan"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60,
+        16.8
+      ]
+    ]
+  },
+  {
+    "label": "vulkan-default-canvas",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--use-angle=vulkan"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60.01,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "vulkan-flag-screenshot",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--use-angle=vulkan",
+      "--disable-gpu-compositing"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60,
+        16.8
+      ]
+    ]
+  },
+  {
+    "label": "vulkan-flag-canvas",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--use-angle=vulkan",
+      "--disable-gpu-compositing"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60.01,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60.01,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "gl-default-screenshot",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--use-angle=gl"
+    ],
+    "device": "ANGLE (AMD, AMD Ryzen 9 9900X3D 12-Core Processor (radeonsi raphael_mendocino ACO), OpenGL ES 3.2)",
+    "angle": "(gl=egl-angle,angle=opengl)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60.01,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "gl-default-canvas",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--use-angle=gl"
+    ],
+    "device": "ANGLE (AMD, AMD Ryzen 9 9900X3D 12-Core Processor (radeonsi raphael_mendocino ACO), OpenGL ES 3.2)",
+    "angle": "(gl=egl-angle,angle=opengl)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60,
+        16.8
+      ]
+    ]
+  },
+  {
+    "label": "gl-flag-screenshot",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--use-angle=gl",
+      "--disable-gpu-compositing"
+    ],
+    "device": "ANGLE (AMD, AMD Ryzen 9 9900X3D 12-Core Processor (radeonsi raphael_mendocino ACO), OpenGL ES 3.2)",
+    "angle": "(gl=egl-angle,angle=opengl)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60.01,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "gl-flag-canvas",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--use-angle=gl",
+      "--disable-gpu-compositing"
+    ],
+    "device": "ANGLE (AMD, AMD Ryzen 9 9900X3D 12-Core Processor (radeonsi raphael_mendocino ACO), OpenGL ES 3.2)",
+    "angle": "(gl=egl-angle,angle=opengl)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60.01,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60.01,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "original-default-screenshot",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--enable-features=Vulkan,VulkanFromANGLE",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "disabled_software",
+    "webgl": "enabled_readback",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60,
+        16.8
+      ],
+      [
+        20,
+        38,
+        60,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "original-default-canvas",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--enable-features=Vulkan,VulkanFromANGLE",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "disabled_software",
+    "webgl": "enabled_readback",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60,
+        16.8
+      ],
+      [
+        20,
+        38,
+        60,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "original-flag-screenshot",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--enable-features=Vulkan,VulkanFromANGLE",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface",
+      "--disable-gpu-compositing"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "disabled_software",
+    "webgl": "enabled_readback",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "original-flag-canvas",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--enable-features=Vulkan,VulkanFromANGLE",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface",
+      "--disable-gpu-compositing"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "disabled_software",
+    "webgl": "enabled_readback",
+    "events": [],
+    "stage": "20@38",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        20,
+        12,
+        60.01,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "full",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--enable-features=Vulkan,VulkanFromANGLE",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "disabled_software",
+    "webgl": "enabled_readback",
+    "events": [],
+    "stage": "200@78",
+    "driverLost": false,
+    "gpuExit": false,
+    "results": [
+      [
+        1,
+        12,
+        60.01,
+        16.7
+      ],
+      [
+        1,
+        38,
+        60,
+        16.7
+      ],
+      [
+        1,
+        78,
+        60.01,
+        16.7
+      ],
+      [
+        20,
+        12,
+        60,
+        16.7
+      ],
+      [
+        20,
+        38,
+        60,
+        16.7
+      ],
+      [
+        20,
+        78,
+        60.01,
+        16.7
+      ],
+      [
+        200,
+        12,
+        20.46,
+        50.1
+      ],
+      [
+        200,
+        38,
+        59.02,
+        16.8
+      ],
+      [
+        200,
+        78,
+        60,
+        16.7
+      ]
+    ]
+  },
+  {
+    "label": "town",
+    "ok": true,
+    "chromium": "161.0.8219.4",
+    "args": [
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface",
+      "--disable-gpu-compositing"
+    ],
+    "device": "ANGLE (AMD, Vulkan 1.4.363 (AMD Ryzen 9 9900X3D 12-Core Processor (RADV RAPHAEL_MENDOCINO) (0x000013C0)), radv)",
+    "angle": "(gl=egl-angle,angle=vulkan)",
+    "compositing": "enabled",
+    "webgl": "enabled",
+    "events": [],
+    "stage": "crossing",
+    "driverLost": false,
+    "gpuExit": false
+  }
+]

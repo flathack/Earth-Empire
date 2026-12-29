@@ -4,8 +4,9 @@
 // the default Docker port. LITE=1 switches to the client low-quality settings.
 // Counters include the floor and shadow pass. Time is requestAnimationFrame
 // cadence, not pure GPU execution time. Results exclude map and UI rendering.
+import {graphicsProbe} from './graphics-probe.mjs'
 import {chromium} from 'playwright'
-import {mkdir,writeFile} from 'node:fs/promises'
+import {mkdir,rm,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -16,13 +17,25 @@ const viewport={width:1600,height:900}
 const lite=Boolean(process.env.LITE)
 const warmup=12,frames=60
 await mkdir(directory,{recursive:true})
+const angle=process.env.PEOPLE_ANGLE
+if(angle&&!['gl','vulkan'].includes(angle))throw Error('Choose gl or vulkan')
+const args=angle?['--use-angle='+angle]:['--enable-features=Vulkan,VulkanFromANGLE','--use-angle=vulkan','--disable-vulkan-surface']
+if(process.env.NO_COMPOSITOR)args.push('--disable-gpu-compositing')
+const pair=Boolean(process.env.PEOPLE_PAIR)
+const readback=pair&&Boolean(process.env.PEOPLE_READBACK)
+const file=resolve(directory,'metrics.json')
+await rm(file,{force:true})
 const browser=await chromium.launch({
   executablePath:process.env.CHROMIUM_PATH||process.env.CHROMIUM||chromium.executablePath(),
-  args:[...(process.env.NO_COMPOSITOR?['--disable-gpu-compositing']:[]),'--enable-features=Vulkan,VulkanFromANGLE','--use-angle=vulkan','--disable-vulkan-surface'],
+  args,
   env:process.env.GPU_ICD?{...process.env,VK_DRIVER_FILES:process.env.GPU_ICD}:process.env,
 })
+let probe
 try {
   const page=await browser.newPage({viewport,deviceScaleFactor:1})
+  probe=await graphicsProbe(browser,page,args)
+  const {report,check}=probe
+  Object.assign(report,{stage:'setup',pair,readback,lite,warmup,frames,results:[]})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -41,7 +54,7 @@ try {
       '<body style="margin:0"><canvas style="display:block;width:100vw;height:100vh"></canvas>',
   }))
   await page.goto(origin+'/__people-benchmark')
-  const info=await page.evaluate(async ({lite,frames,warmup})=>{
+  const info=await page.evaluate(async ({lite,frames,warmup,readback})=>{
     const T=await import('three')
     const people=await import('/people.js')
     const {cameraPitch}=await import('/camera.js')
@@ -124,24 +137,37 @@ try {
       const fps=1000*frames/intervals.reduce((sum,n)=>sum+n,0)
       // Use exactly the same animation phase for every comparison.
       draw(15)
+      // Historical #39 control only. Keep the readback in the same frame.
+      if(readback&&!canvas.toDataURL('image/png').startsWith('data:image/png;base64,'))throw Error('Readback failed')
       return {count,distance,fps,p50:p(.5),p95:p(.95),calls:Math.max(...calls),triangles:Math.max(...triangles),intervals}
     }
     return {device,three:T.REVISION,lod:typeof people.detail==='function',width:canvas.width,height:canvas.height,exposure:renderer.toneMappingExposure}
-  },{lite,warmup,frames})
+  },{lite,warmup,frames,readback})
   assert.ok(info.device&&!/swiftshader|llvmpipe/i.test(info.device),'Hardware WebGL2 required, got '+info.device)
-  const report={...info,chromium:browser.version(),lite,warmup,frames,hash,results:[]}
+  Object.assign(report,info,{hash})
+  await check('canvas')
   console.log(info)
   console.log('actors distance fps p95_ms draw_calls triangles')
-  for(const count of [1,20,200])for(const distance of [12,38,78]){
+  for(const count of pair?[20]:[1,20,200])for(const distance of pair?[12,38]:[12,38,78]){
+    report.stage=count+'@'+distance
     const {intervals,...row}=await page.evaluate(([n,d])=>window.runPeople(n,d),[count,distance])
     assert.deepEqual(errors,[])
     assert.ok(row.calls>1&&row.triangles>2&&row.fps>0&&row.p95>0)
     // Native canvas readback can lose the WebGL context on RADV (#39).
-    if(count===20)await page.screenshot({path:resolve(directory,'people-'+distance+'.png')})
+    if(count===20&&!readback)await page.screenshot({path:resolve(directory,'people-'+distance+'.png')})
+    await check('canvas')
     report.results.push({...row,intervals})
-    await writeFile(resolve(directory,'metrics.json'),JSON.stringify(report,null,2))
     console.log(count,distance,row.fps.toFixed(2),row.p95.toFixed(2),row.calls,row.triangles)
   }
+  await probe.inventory()
+  await check('canvas')
+  assert.deepEqual(errors,[])
+  report.complete=true
 } finally {
-  await browser.close()
+  try{
+    if(probe){
+      if(!probe.report.complete)await probe.inventory().catch(()=>{})
+      await writeFile(file,JSON.stringify(probe.report,null,2)+'\n')
+    }
+  }finally{await browser.close()}
 }

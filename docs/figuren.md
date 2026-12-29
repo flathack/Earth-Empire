@@ -70,3 +70,36 @@ Der Test speichert jetzt über Playwright einen Browser-Screenshot nach der Mess
 Beim Kontrolllauf mit 200 Figuren bei 12, 38 und 78 m erreichte die integrierte Grafik 18,9 / 50 / 60 FPS und die RTX 5070 Ti 57,1 / 60 / 60 FPS. Die Nahstufe ist auf der integrierten Grafik für diese Last zu teuer.
 
 Mit `LITE=1` erreichte der AMD-Test bei 1040 × 585 internen Pixeln und 200 Figuren 60 / 59 / 60 FPS. Im Spiel aktiviert [der Parameter lite](http://127.0.0.1:8080/?lite) die reduzierten Einstellungen. Die Messung gilt ausschließlich für die isolierte Figurenszene.
+
+### Wiederholung auf dem Ryzen 9 9900X3D (#94)
+
+Am 29.12.2026 lief der Docker-Stand `a63ac52` mit Rust/WASM-Spielkern und Three.js unter Linux. Die integrierte GPU meldete sich als RAPHAEL_MENDOCINO (PCI 16:00.0, Mesa 26.3.3, Vulkan 1.4.363). Chromium 161.0.8219.4 lief ohne Fenster bei 1600 × 900. Der [Messbericht](bench/radv-94.json) enthält je Prozess die Startoptionen, den WebGL-Renderer, den ANGLE-Pfad und die von Chromium nach der Messung gemeldeten Funktionszustände. Die Werte in `results` sind Anzahl, Abstand, FPS und p95 in Millisekunden.
+
+Für die zwölf kurzen Läufe zeichnete jeder neue Prozess erst 20 Figuren bei 12 m und dann bei 38 m. Je Konfiguration wurden Browser-Screenshot und das frühere `toDataURL()` getrennt geprüft, jeweils mit und ohne `--disable-gpu-compositing`.
+
+| ANGLE und Optionen im Figurentest | GPU-Compositing laut Chromium | WebGL | Erfolgreiche Folgen |
+|---|---|---|---:|
+| Vulkan über RADV, nur Backend gewählt | enabled | enabled | 4/4 |
+| OpenGL über radeonsi, nur Backend gewählt | enabled | enabled | 4/4 |
+| Vulkan über RADV mit VulkanFromANGLE und deaktivierter Vulkan-Oberfläche | disabled_software | enabled_readback | 4/4 |
+
+Das Compositing-Flag allein änderte die gemeldeten Zustände in keiner der drei Reihen. Die dritte Reihe ändert zusätzlich den Präsentationspfad. Ein isolierter Effekt des Compositings lässt sich daraus nicht ableiten. Die WebGL-Ausgabe blieb auf der AMD-GPU. Der Test der Flusssiedlung nutzte die Playwright Headless Shell mit ihren bisherigen Optionen. Alle sechs Ansichten einschließlich Ufer und Brücke wurden mit geladenem WASM-Modul aufgenommen.
+
+Der frühere Fehler auf dem 7800X3D trat hier in zwei Durchgängen nicht auf. Es gab weder WebGL-Verlustereignisse noch Meldungen zu `VK_ERROR_DEVICE_LOST` oder einem unerwarteten Ende des GPU-Prozesses im Chromium-Protokoll. Ein fehlender Protokolleintrag schließt Treiberfehler nicht aus. Die Kontrollprüfung in `tests/context.mjs` löst gezielt einen WebGL-Verlust aus. Auch nach erfolgreicher Wiederherstellung verwirft die Messung diesen Lauf.
+
+| Figuren | 12 m FPS / p95 ms | 38 m FPS / p95 ms | 78 m FPS / p95 ms |
+|---:|---:|---:|---:|
+| 1 | 60,0 / 16,7 | 60,0 / 16,7 | 60,0 / 16,7 |
+| 20 | 60,0 / 16,7 | 60,0 / 16,7 | 60,0 / 16,7 |
+| 200 | 20,5 / 50,1 | 59,0 / 16,8 | 60,0 / 16,7 |
+
+Die Zahlen stammen aus dem zweiten vollständigen Durchgang mit zwölf Aufwärmbildern und 60 gemessenen Intervallen je Fall. Bei 200 Figuren in Nahsicht bleibt Lite sinnvoll. Für normale Messungen bleiben die Browser-Screenshots voreingestellt. Aus den Headless-Läufen ergibt sich keine Empfehlung für geänderte Desktop-Startoptionen. Die Messung gilt für die aktuelle Figurenszene. Der geplante wgpu-Renderer und die neuen Figuren aus #93 sind noch offen.
+
+Zur Wiederholung nach dem Start des Containers PCI-Adresse und Mesa-Pfade an die lokale GPU anpassen. In `build/radv.json` stehen die Ergebnisse einschließlich fehlgeschlagener Fälle. Bei einem Fehler endet das Skript mit einem Fehlerstatus.
+
+```sh
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json \
+  __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+  DRI_PRIME=pci-0000_16_00_0 node tools/bench-radv.mjs
+node tests/context.mjs
+```
