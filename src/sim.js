@@ -1,4 +1,5 @@
 import {kernel} from '../web/kernel.js'
+import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap} from './plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {tributeQuote,resources} from '../web/tribute.js'
@@ -17,7 +18,7 @@ import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {damage,structureID} from './damage.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade} from './army.js'
-import {technologies,techById,available,harvestCost} from '../web/research.js'
+import {technologies,techById,available} from '../web/research.js'
 import {advancement,settingsFor} from '../web/epochs.js'
 // River settlement scenario. All clocks are integer simulation ticks (10 Hz).
 // EE catalogue IDs 308, 446, 439, 596 and 6. Costs and base HP come from
@@ -32,7 +33,6 @@ export const costs = {
 }
 const duration = {villager:56,soldier:64,research:80}
 const health = { villager:65, soldier:85 }
-const yields = { farm:'food', tree: 'wood', berries: 'food', stone: 'stone', gold: 'gold', iron: 'iron' }
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
 const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
@@ -50,7 +50,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   const layout=startingMap(count,settings.seed)
-  const game = { settings,movement:5,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:5,construction:2,harvest:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -263,10 +263,7 @@ export function command(game,owner,cmd) {
           !game.entities.some(e=>e.id===target.granary&&e.hp>0))return 'target'
         if(game.entities.some(e=>e.order?.type==='gather'&&e.order.target===target.id&&!ids.has(e.id)))return 'occupied'
       }else if(target.owner!==-1)return 'target'
-      if(game.settings && ['stone','iron','gold'].includes(target.type)){
-        const assigned=game.entities.filter(e=>e.order?.type==='gather'&&e.order.target===target.id&&!ids.has(e.id))
-        if(assigned.length+units.length>6)return 'miners'
-      }
+      if(game.settings&&!mineOpen(game.entities,target,ids))return 'miners'
       order = {type,target:target.id}
     } else if (cmd.target!==undefined) {
       if(!target?.buildLeft||target.owner!==owner)return 'site'
@@ -577,17 +574,38 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
     if(grid&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to,game.settings)&&clear(nav,from,to))
     return
   }
-  if (a.type==='gather' && (a.returning || e.load && (!target?.hp || e.resource!==yields[target.type]))) {
-    const store=target?.type==='farm'?byId.get(target.granary):null
-    const town=store?.hp&&e.resource==='food'?store:nearestDepot(game,e)
-    if (!town) e.order=null
-    else if (approach(nav,e,town,radius(town)+0.4)) {
-      deposit(p,e,town,target)
-      delete e.source
-      e.load=0
-      a.returning=false
+  if(a.type==='gather'){
+    const same=!!target?.hp&&e.resource===yields[target.type]
+    if(kernel.harvest_return(game.harvest??0,e.load??0,!!a.returning,same)){
+      const store=target?.type==='farm'?byId.get(target.granary):null
+      const fallback=byId.get(a.depot)
+      let town=store?.hp&&e.resource==='food'?store:fallback?.hp?fallback:nearestDepot(game,e)
+      let blocked
+      while(town){
+        if(approach(nav,e,town,radius(town)+0.4)){
+          deposit(p,e,town,target)
+          delete e.source
+          delete a.depot
+          e.load=0
+          a.returning=false
+          return
+        }
+        // approach clears the order only when the path search failed.
+        if(e.order||!game.harvest)return
+        blocked??=new Set()
+        blocked.add(town.id)
+        town=nearestDepot(game,e,blocked)
+        if(town){
+          e.order=a
+          delete a.path
+          a.depot=town.id
+        }
+      }
+      e.order=null
+      return
     }
-    return
+    // A previous worker may have exhausted this source in the same tick.
+    if(game.harvest&&target?.owner===-1&&!target.hp)return
   }
   if (!target?.hp || a.type==='build' && !target.buildLeft || a.type==='repair'&&target.hp===target.maxHp) {e.order=null;return}
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
@@ -624,22 +642,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
     target.buildLeft--
     target.hp+=previous-Math.floor((target.maxHp-1)*target.buildLeft/target.buildTotal)
     if (!target.buildLeft) e.order=target.type==='farm'?{type:'gather',target:target.id}:null
-  } else {
-    e.resource=yields[target.type]
-    // Hand Axe effect 827 reduces the time per wood unit by 15%.
-    const interval=harvestCost(p,target.type)/(p.tech?1:100)
-    a.effort=(a.effort??0)+(p.tech?1000:10)
-    if (a.effort>=interval) {
-      a.effort-=interval
-      if(game.entities.some(site=>site.owner===e.owner&&site.staff!==undefined)){
-        if(!e.load)e.source=target.id
-        else if(e.source!==target.id)e.source=null
-      }
-      e.load=(e.load??0)+1
-      if(target.type!=='farm')target.hp--
-      if (e.load>=10 || !target.hp) a.returning=true
-    }
-  }
+  } else gather(game,e,target,p)
 }
 
 // Keep construction progress and damage independent of the new maximum.
@@ -723,6 +726,12 @@ export function step(game) {
   for(const [site,crew] of repairs){
     const cost=costs[isTown(site.type)?'settlement':site.type]
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
+  }
+  if(game.harvest&&game.entities.some(e=>e.owner===-1&&!e.hp)){
+    replaceDepleted(game,byId,(worker,source)=>{
+      const nav=paths.get(worker.owner)??navigation(game,worker.owner)
+      return clear(nav,worker,source)||route(nav,worker,source)!==null
+    })
   }
   game.entities=game.entities.filter(e=>e.hp>0)
   if(game.players.length>1){

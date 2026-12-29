@@ -1,3 +1,4 @@
+import {kernel} from './kernel.js'
 // Cost and percent reduction of time per resource unit. Each chain is
 // ordered by its prerequisite, independent of the selected starting age.
 const lines={
@@ -61,12 +62,12 @@ export function available(player,tech){
     (!tech.requires||player.tech.includes(tech.requires))
 }
 export function harvestCost(player,source){
-  if(!player.tech)return source==='tree'&&player.researched?1700:2000
+  let cost=kernel.harvest_base()
+  if(!player.tech)return source==='tree'&&player.researched?kernel.harvest_upgrade(cost,15):cost
   const resource=source==='tree'?'wood':source
-  let cost=2000
   for(const id of player.tech){
     const tech=techById.get(id)
-    if(tech.resource===resource)cost=Math.round(cost*(100-tech.percent)/100)
+    if(tech.resource===resource)cost=kernel.harvest_upgrade(cost,tech.percent)
   }
   return cost
 }

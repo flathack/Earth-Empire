@@ -46,6 +46,8 @@ export function checkSave(data){
       throw new IncompatibleSave('Ungültige Teamzuordnung')
   }
   if(!validRoster(data))throw new IncompatibleSave('Ungültige Platzvergabe')
+  if((game.harvest!==undefined&&game.harvest!==1)||replay&&game.harvest!==replay.initial?.game?.harvest)
+    throw new IncompatibleSave('Unbekannte Simulationsversion')
   const settings=data.game.settings
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){

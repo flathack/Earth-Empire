@@ -17,7 +17,12 @@ for(const [profile,mapType,expected] of starts){
     const hash=createHash('sha256')
     const seeds=mapType==='river'?[undefined]:[0,1,42,0x7fffffff,0x80000000,0xffffffff]
     for(let n=1;n<=8;n++){
-      for(const seed of seeds)hash.update(JSON.stringify(createGame(n,{profile,mapType,seed})))
+      for(const seed of seeds){
+        // a41feea predates the harvest rule version. Compare all original fields.
+        const {harvest,...initial}=createGame(n,{profile,mapType,seed})
+        assert.equal(harvest,1)
+        hash.update(JSON.stringify(initial))
+      }
     }
     assert.equal(hash.digest('hex'),expected)
   })

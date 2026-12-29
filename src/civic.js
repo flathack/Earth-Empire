@@ -18,10 +18,10 @@ export function populate(worker,site,player){
   }
 }
 
-export function nearestDepot(game,worker){
+export function nearestDepot(game,worker,blocked){
   let nearest,dist=Infinity
   for(const site of game.entities){
-    if(site.owner!==worker.owner||!site.hp||site.buildLeft||!isDepot(site.type))continue
+    if(site.owner!==worker.owner||!site.hp||site.buildLeft||!isDepot(site.type)||blocked?.has(site.id))continue
     const d=(worker.x-site.x)**2+(worker.z-site.z)**2
     if(d<dist){dist=d;nearest=site}
   }

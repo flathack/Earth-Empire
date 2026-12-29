@@ -28,6 +28,9 @@ try{
   await page.getByRole('button',{name:/^Bürger/}).click()
   await page.locator('#population').getByText(/7\/200/).waitFor({timeout:10000})
   assert.ok(view.entities.some(e=>e.type==='villager'&&e.order?.target===source))
+  // The rally must result in a credited delivery, not just a queued order.
+  await page.locator('#stock').getByText('1160').waitFor({timeout:15000})
+  assert.equal(view.players[0].food,1160)
   await clear.click()
   await clear.waitFor({state:'detached'})
   await page.locator('#map').click({button:'right',position:{x:68,y:118}})

@@ -49,6 +49,8 @@ test('production, research, construction and age change are reproducible after r
 test('resource harvesting conserves stock including final partial delivery',()=>{
   for(const [type,key] of Object.entries({tree:'wood',berries:'food',gold:'gold',stone:'stone',iron:'iron'})){
     const g=createGame(), worker=find(g,'villager'), source=find(g,type,-1)
+    // Isolate the last available source so automatic continuation has no target.
+    g.entities=g.entities.filter(e=>e.type!==type||e===source)
     source.hp=14
     const initial=g.players[0][key]
     assert.equal(send(g,worker,'gather',{target:source.id}),null)

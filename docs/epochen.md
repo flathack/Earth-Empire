@@ -1,5 +1,7 @@
 # Epochen und Wirtschaft in Flusswacht
 
+[Sammeln und Abliefern](ernte.md) beschreibt den automatischen Quellenwechsel und die Erträge nach 60 und 300 Spielsekunden.
+
 Neue Räume wählen im Dialog Grundspiel oder Erweiterung. Das Grundspiel umfasst Vorzeit bis Nanozeit, die Erweiterung zusätzlich die Weltraumzeit. Start und Ende dürfen gleich sein. Die Eröffnung eines bestehenden Raums übernimmt dessen gespeicherte Optionen. Ältere Spielstände ohne Regelprofil behalten das bisherige Kupfer- bis Bronzezeit-Szenario.
 
 Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](infanterie.md). Spätere Zeitalter verwenden weiterhin die frühen Gebäudemodelle. Es fehlen insbesondere die weiteren Truppengattungen und Weltallregeln.

@@ -1,0 +1,51 @@
+import {kernel} from '../web/kernel.js'
+import {harvestCost} from '../web/research.js'
+import {seesContact} from './visibility.js'
+
+export const yields={farm:'food',tree:'wood',berries:'food',stone:'stone',gold:'gold',iron:'iron'}
+
+export function mineOpen(entities,site,ids){
+  if(!['stone','iron','gold'].includes(site.type))return true
+  let assigned=0
+  for(const other of entities){
+    if(other.order?.type==='gather'&&other.order.target===site.id&&!ids.has(other.id))assigned++
+  }
+  return kernel.mine_open(assigned,ids.size)
+}
+
+export function gather(game,worker,target,player){
+  const order=worker.order,load=worker.load??0
+  worker.resource=yields[target.type]
+  const ptr=kernel.harvest_tick(order.effort??0,load,target.hp,harvestCost(player,target.type),
+    target.type==='farm',!player.tech)
+  const [effort,next,stock,returning]=new Float64Array(kernel.memory.buffer,ptr,4)
+  order.effort=effort
+  if(next===load)return
+  if(game.entities.some(site=>site.owner===worker.owner&&site.staff!==undefined)){
+    if(!load)worker.source=target.id
+    else if(worker.source!==target.id)worker.source=null
+  }
+  worker.load=next
+  target.hp=stock
+  if(returning)order.returning=true
+}
+
+// Resolve in stable worker order before the exhausted entities disappear.
+// A worker may only choose sources it can see. Keep any load on the way home.
+export function replaceDepleted(game,byId,reachable){
+  for(const worker of game.entities){
+    const order=worker.order
+    if(!worker.hp||order?.type!=='gather')continue
+    const old=byId.get(order.target)
+    if(!old||old.hp||old.owner!==-1)continue
+    const ids=new Set([worker.id])
+    const d=e=>(e.x-old.x)**2+(e.z-old.z)**2
+    const next=game.entities.filter(e=>e.hp>0&&e.owner===-1&&e.type===old.type&&
+      seesContact(worker,e)&&d(e)<=144&&mineOpen(game.entities,e,ids))
+      .sort((a,b)=>d(a)-d(b)||a.id-b.id).find(e=>reachable(worker,e))
+    if(next){
+      worker.order={type:'gather',target:next.id}
+      if(worker.load)worker.order.returning=true
+    }else if(!worker.load)worker.order=null
+  }
+}
