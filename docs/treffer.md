@@ -37,7 +37,7 @@ Die Geschwindigkeit von 2 m je Tick und der Streuradius von 1,5 m sind **vorläu
 
 Nach dem Docker-Start misst `node tests/ballistics.mjs` die Zustände zweier unabhängiger Browserplätze. Der Test legt Bilder vor, während und nach dem Flug in `build/ballistics/` ab. Unter Linux mit Chromium 161, Vulkan, RTX 4090, Ryzen 9 9900X3D und 1280 × 800 erreichten beide Profile 60 Bilder/s über 30 Bildintervalle. Über die Brücke sank die Gesundheit des Frontsoldaten nach fünf Ticks von 370 auf 280. Die Spur war nur auf dem mittleren Bild sichtbar.
 
-Eine Gold-Edition-Messung für Flugzeit, Schadensradius, Eigenbeschuss und Zerstörungszeit fehlt. Auch berittene Truppen, Fahrzeuge und Roboter fehlen im spielbaren Katalog.
+Eine Gold-Edition-Messung für Flugzeit, Schadensradius, Eigenbeschuss und Zerstörungszeit fehlt. Die drei berittenen Bogenschützen sind inzwischen spielbar; Nahkampfreiter, Fahrzeuge und Roboter fehlen weiterhin im spielbaren Katalog.
 
 ## Belagerung von Befestigungen
 

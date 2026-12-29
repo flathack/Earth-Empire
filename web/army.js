@@ -3,7 +3,6 @@ import {validateTiers} from './progression.js'
 import {roster} from './infantry.js'
 import {roster as archers,archeryRange} from './archery.js'
 
-// Keep mounted units out of production until mounts and chariots are supported.
 export function canBuildRange(p){
   return !!p.upgrades && p.epoch>=archeryRange.from && p.epoch<=archeryRange.to
 }
@@ -16,11 +15,10 @@ export function catalogue(profile){
     const last=profile==='AoC'?15:14
     validateTiers(list,last)
     validateTiers(range,last)
-    const foot=range.filter(u=>u.population===1)
-    const all=[...list,...foot]
+    const all=[...list,...range]
     const byId=new Map(all.map(unit=>[unit.id,unit]))
     const successor=new Map(all.filter(u=>u.previous).map(u=>[u.previous,u]))
-    catalogues.set(profile,{list,foot,byId,successor})
+    catalogues.set(profile,{list,range,byId,successor})
   }
   return catalogues.get(profile)
 }
@@ -36,12 +34,12 @@ export function barracksOptions(profile,p){
 }
 
 export function productionOptions({profile,startEpoch},p,site){
-  const {list,foot,byId,successor}=catalogue(profile)
-  const units=site==='archery'?foot:list
+  const {list,range,byId,successor}=catalogue(profile)
+  const units=site==='archery'?range:list
   const unlocked=new Set(p.upgrades)
   const train=[],upgrade=[]
   // Derive starting archery upgrades without modifying existing replay snapshots.
-  if(site==='archery')for(const u of foot)if(u.previous&&u.from<=startEpoch)unlocked.add(u.id)
+  if(site==='archery')for(const u of range)if(u.previous&&u.from<=startEpoch)unlocked.add(u.id)
   for(const u of units){
     const base=byId.get(u.previous)
     const action=kernel.troop_option(p.epoch,u.from,u.to,!u.previous||unlocked.has(u.id),

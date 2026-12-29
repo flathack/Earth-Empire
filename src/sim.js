@@ -304,7 +304,7 @@ export function command(game,owner,cmd,chainStart) {
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||!enabled(game,tech)||(!p.tech&&job!=='research')))return 'invalid'
     if (type==='train' && !specialist(job) && !['villager','soldier','boat','transport'].includes(job)) return 'invalid'
-    const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
+    const militarySite=troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     const next=job==='advance'?advancement(p,game.settings):null

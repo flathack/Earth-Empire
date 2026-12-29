@@ -21,7 +21,14 @@ try{
   await page.locator("#stock").getByText(/14775/).waitFor({timeout:4000})
   await page.mouse.click(280,399)
   await page.locator('#name').getByText('Bogenschießplatz').waitFor({timeout:3000})
-  await page.getByRole('button',{name:/^Bogenschütze ·/}).click({timeout:20000})
+  await page.getByRole('button',{name:/^Bogenschütze ·/}).waitFor({timeout:20000})
+  for(const [unit,hp] of [['chariot-archer',180],['elephant-archer',600]]){
+    const button=page.locator('button[data-unit="'+unit+'"]')
+    await button.waitFor({state:'attached',timeout:3000})
+    assert.ok((await button.evaluate(el=>el.style.getPropertyValue('--art'))).includes('/portraits.webp'),unit)
+    assert.match(await button.getAttribute('title'),new RegExp('♥ '+hp+' '),unit)
+  }
+  await page.getByRole('button',{name:/^Bogenschütze ·/}).click()
   const queue=page.locator('#info').getByText(/Bogenschütze/)
   await queue.waitFor({timeout:3000})
   await queue.waitFor({state:'detached',timeout:12000})
