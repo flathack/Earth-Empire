@@ -1,0 +1,395 @@
+//! Native, read-only audit. No strings, tables or logs are written or bundled.
+//! External codes and array positions occupy different namespaces.
+use earth_rules::Profile;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{self, Read};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Event(u32);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Effect(u32);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Slot(usize);
+type Chains = BTreeMap<Event, Vec<Effect>>;
+type Result<T> = std::result::Result<T, &'static str>;
+
+struct Database {
+    slots: BTreeMap<Effect, Slot>,
+    chains: Chains,
+}
+
+fn number(bytes: &[u8]) -> u32 {
+    u32::from_le_bytes(bytes[..4].try_into().unwrap())
+}
+
+fn database(events: &[u8], effects: &[u8], width: usize) -> Result<Database> {
+    let mut slots = BTreeMap::new();
+    if !effects.len().is_multiple_of(width) {
+        return Err("partial effect row");
+    }
+    for (index, row) in effects.chunks_exact(width).enumerate() {
+        let code = Effect(number(row));
+        if code.0 == 0 {
+            continue;
+        }
+        if index == 0
+            || number(&row[4..]) as usize != index
+            || slots.insert(code, Slot(index)).is_some()
+        {
+            return Err("duplicate effect code or invalid slot");
+        }
+    }
+    let mut chains = Chains::new();
+    let mut tail = events;
+    for _ in 0..1500 {
+        let header = tail.get(..108).ok_or("short event header")?;
+        let code = Event(number(&header[100..]));
+        let count = number(&header[104..]) as usize;
+        if count > 2000 {
+            return Err("invalid event length");
+        }
+        let row = tail.get(108..108 + count * 4).ok_or("short effect list")?;
+        tail = &tail[108 + count * 4..];
+        if code.0 == 0 {
+            if count != 0 || header[0] != 0 {
+                return Err("event without code");
+            }
+            continue;
+        }
+        let mut chain = Vec::with_capacity(count);
+        for id in row.as_chunks::<4>().0 {
+            let slot = number(id) as usize;
+            if slot >= effects.len() / width {
+                return Err("missing effect slot");
+            }
+            let effect = Effect(number(&effects[slot * width..]));
+            if slots.get(&effect) != Some(&Slot(slot)) {
+                return Err("empty effect slot");
+            }
+            chain.push(effect);
+        }
+        if chains.insert(code, chain).is_some() {
+            return Err("duplicate event code");
+        }
+    }
+    if !tail.is_empty() {
+        return Err("trailing event bytes");
+    }
+    Ok(Database { slots, chains })
+}
+
+fn log_chains(log: &[u8]) -> Result<Chains> {
+    let mut chains = Chains::new();
+    let mut index = 0;
+    for line in log.split(|c| *c == b'\n') {
+        let line = line.trim_ascii_start();
+        if !line.starts_with(b"EventDetails Record") {
+            continue;
+        }
+        let line = std::str::from_utf8(line).map_err(|_| "invalid link line")?;
+        let (record, rest) = line["EventDetails Record".len()..]
+            .trim_start()
+            .strip_prefix('[')
+            .and_then(|s| s.split_once(']'))
+            .ok_or("missing record number")?;
+        if record.parse::<usize>() != Ok(index) {
+            return Err("nonconsecutive log record");
+        }
+        index += 1;
+        let (event, rest) = rest
+            .trim_start()
+            .strip_prefix('=')
+            .map(str::trim_start)
+            .and_then(|s| s.strip_prefix("EventID{"))
+            .and_then(|s| s.split_once('}'))
+            .ok_or("invalid event field")?;
+        let effect = rest
+            .trim()
+            .strip_prefix("and")
+            .map(str::trim_start)
+            .and_then(|s| s.strip_prefix("EffectID{"))
+            .and_then(|s| s.strip_suffix('}'))
+            .ok_or("invalid effect field")?;
+        let event = Event(event.trim().parse().map_err(|_| "invalid event code")?);
+        let effect = Effect(effect.trim().parse().map_err(|_| "invalid effect code")?);
+        chains.entry(event).or_default().push(effect);
+    }
+    if index == 0 {
+        return Err("missing conversion links");
+    }
+    Ok(chains)
+}
+
+fn counts(db: &Database) -> (usize, usize, usize, usize) {
+    let unique = db.chains.values().flatten().collect::<BTreeSet<_>>();
+    (
+        db.chains.len(),
+        db.slots.len(),
+        db.chains.values().map(Vec::len).sum(),
+        unique.len(),
+    )
+}
+
+// Compare within each event. The file order of the events differs between
+// the log and the database. Keep duplicates and original positions intact.
+fn compare(db: &Database, log: &Chains) -> Result<Vec<(Event, usize, Effect, Effect)>> {
+    if log.keys().any(|e| !db.chains.contains_key(e)) {
+        return Err("unknown logged event");
+    }
+    let mut changes = vec![];
+    for (event, actual) in &db.chains {
+        let expected = log.get(event).map_or(&[][..], Vec::as_slice);
+        if expected.len() != actual.len() {
+            return Err("effect count mismatch");
+        }
+        for (i, (&a, &b)) in expected.iter().zip(actual).enumerate() {
+            if a != b {
+                changes.push((*event, i + 1, a, b))
+            }
+        }
+    }
+    Ok(changes)
+}
+
+fn part(reader: &mut impl Read) -> Result<Vec<u8>> {
+    let mut size = [0; 4];
+    reader.read_exact(&mut size).map_err(|_| "missing input")?;
+    let size = number(&size) as usize;
+    if !(1..=2_000_000).contains(&size) {
+        return Err("invalid input length");
+    }
+    let mut bytes = vec![0; size];
+    reader.read_exact(&mut bytes).map_err(|_| "short input")?;
+    Ok(bytes)
+}
+
+// A type change may refer to a source object or an entire unit group.
+// The destination is always an object. Leave all asset labels in memory.
+fn indexed(data: &[u8], width: usize, offset: usize, id: u32) -> Result<&[u8]> {
+    if data.len() < 4
+        || (number(data) as usize).checked_mul(width) != Some(data.len() - 4)
+        || id >= number(data)
+    {
+        return Err("invalid table size or record index");
+    }
+    let start = 4 + id as usize * width;
+    let row = &data[start..start + width];
+    if row[0] == 0 || number(&row[offset..]) != id {
+        return Err("empty or mismatched record");
+    }
+    Ok(row)
+}
+
+fn check_objects(
+    catalogue: &earth_rules::Catalogue,
+    db: &Database,
+    effects: &[u8],
+    objects: &[u8],
+    groups: &[u8],
+) -> Result<()> {
+    let (width, stride, total) = match catalogue.profile {
+        Profile::EE => (1948, 68, 157),
+        Profile::AoC => (1960, 88, 181),
+    };
+    let families = catalogue.object_families();
+    for (&id, &family) in &families {
+        let row = indexed(objects, width, 116, id.into())?;
+        if number(&row[104..]) != u32::from(family) {
+            return Err("target family mismatch");
+        }
+    }
+    let mut changes = Vec::new();
+    let mut grouped = 0;
+    for code in db.chains.values().flatten() {
+        let row = &effects[db.slots[code].0 * stride..];
+        if number(&row[32..]) != 19 {
+            continue;
+        }
+        let source = number(&row[20..]);
+        let target = number(&row[24..]);
+        indexed(objects, width, 116, target)?;
+        if source == u32::MAX {
+            indexed(groups, 184, 104, number(&row[28..]))?;
+            grouped += 1;
+        } else {
+            indexed(objects, width, 116, source)?;
+            changes.push((source as u16, target as u16));
+        }
+    }
+    if changes.len() + grouped != total {
+        return Err("unexpected type-change count");
+    }
+    let pairs = catalogue.upgrade_pairs();
+    if !pairs.iter().all(|edge| changes.contains(edge)) {
+        return Err("unconfirmed upgrade pair");
+    }
+    let confirmed = changes.iter().filter(|edge| pairs.contains(edge)).count();
+    println!(
+        "{:?}: {} object families, {total} type changes ({grouped} group sources), {} catalogue upgrade pairs match {confirmed} references",
+        catalogue.profile,
+        families.len(),
+        pairs.len()
+    );
+    Ok(())
+}
+
+pub fn audit() -> Result<()> {
+    let mut reader = io::stdin().lock();
+    let catalogues: Vec<earth_rules::Catalogue> =
+        serde_json::from_slice(&part(&mut reader)?).map_err(|_| "invalid projection")?;
+    earth_rules::validate(&catalogues).map_err(|_| "catalogue validation failed")?;
+    for (profile, width, expected) in [
+        (Profile::EE, 68, (280, 1042, 976, 940)),
+        (Profile::AoC, 88, (317, 1193, 1170, 1091)),
+    ] {
+        let events = part(&mut reader)?;
+        let effects = part(&mut reader)?;
+        if effects.len() != 2000 * width {
+            return Err("unexpected effect table size");
+        }
+        let db = database(&events, &effects, width)?;
+        let catalogue = catalogues
+            .iter()
+            .find(|c| c.profile == profile)
+            .ok_or("missing profile")?;
+        check_objects(
+            catalogue,
+            &db,
+            &effects,
+            &part(&mut reader)?,
+            &part(&mut reader)?,
+        )?;
+        let totals = counts(&db);
+        if totals != expected {
+            return Err("unexpected Gold database counts");
+        }
+        println!(
+            "{profile:?}: {} events, {} effects, {} references, {} distinct targets",
+            totals.0, totals.1, totals.2, totals.3
+        );
+        if profile == Profile::EE {
+            let log = log_chains(&part(&mut reader)?)?;
+            let changes = compare(&db, &log)?;
+            if changes != [(Event(315), 3, Effect(288), Effect(402))] {
+                return Err("unexpected conversion differences");
+            }
+            println!("EE: 975/976 ordered links agree, one known substitution");
+        }
+        let references = db
+            .chains
+            .iter()
+            .flat_map(|(event, chain)| {
+                chain
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, effect)| **effect == Effect(402))
+                    .map(move |(i, _)| (*event, i + 1))
+            })
+            .collect::<Vec<_>>();
+        if db.slots.contains_key(&Effect(288))
+            || db.slots.get(&Effect(402)) != Some(&Slot(239))
+            || references != [(Event(262), 4), (Event(315), 3)]
+        {
+            return Err("unexpected shared effect mapping");
+        }
+        println!("{profile:?}: shared slot verified, logged alternate code absent");
+    }
+    if reader.read(&mut [0]).map_err(|_| "input error")? != 0 {
+        return Err("trailing input");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn event(code: u32, links: &[u32]) -> Vec<u8> {
+        let mut row = vec![0; 100];
+        row.extend(code.to_le_bytes());
+        row.extend((links.len() as u32).to_le_bytes());
+        for link in links {
+            row.extend(link.to_le_bytes())
+        }
+        row
+    }
+    fn sample() -> (Vec<u8>, Vec<u8>) {
+        let mut events = event(9, &[1, 2, 1]);
+        events.extend(event(3, &[1]));
+        events.extend(vec![0; 1498 * 108]);
+        let effects = [0u32, 0, 45, 1, 71, 2]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect();
+        (events, effects)
+    }
+    fn log(pairs: &[(u32, u32)]) -> Chains {
+        let lines = pairs
+            .iter()
+            .enumerate()
+            .map(|(i, (e, v))| {
+                format!(
+                    "EventDetails Record   [{i}] = EventID{{ {e} }}   and EffectID{{ {v} }}\r\n"
+                )
+            })
+            .collect::<String>();
+        log_chains(lines.as_bytes()).unwrap()
+    }
+    #[test]
+    fn compares_local_order_preserving_duplicates() {
+        let (events, effects) = sample();
+        let db = database(&events, &effects, 8).unwrap();
+        assert_eq!(counts(&db), (2, 2, 4, 2));
+        let other = log(&[(3, 45), (9, 45), (9, 71), (9, 45)]);
+        assert!(compare(&db, &other).unwrap().is_empty());
+        let swapped = log(&[(9, 71), (9, 45), (3, 45), (9, 45)]);
+        assert_eq!(compare(&db, &swapped).unwrap().len(), 2);
+        let replaced = log(&[(9, 45), (9, 66), (3, 45), (9, 45)]);
+        assert_eq!(
+            compare(&db, &replaced).unwrap(),
+            [(Event(9), 2, Effect(66), Effect(71))]
+        );
+        assert!(compare(&db, &log(&[(9, 45), (9, 71), (3, 45)])).is_err());
+        assert!(compare(&db, &log(&[(20, 45)])).is_err());
+    }
+    #[test]
+    fn rejects_invalid_slots_duplicates_and_truncation() {
+        let (events, effects) = sample();
+        for (offset, bad) in [(108, 0u32), (108, 5), (104, u32::MAX), (220, 9)] {
+            let mut rows = events.clone();
+            rows[offset..offset + 4].copy_from_slice(&bad.to_le_bytes());
+            assert!(database(&rows, &effects, 8).is_err())
+        }
+        for (offset, bad) in [(16, 45u32), (20, 1), (8, 0)] {
+            let mut rows = effects.clone();
+            rows[offset..offset + 4].copy_from_slice(&bad.to_le_bytes());
+            assert!(database(&events, &rows, 8).is_err())
+        }
+        assert!(database(&events[..events.len() - 1], &effects, 8).is_err());
+        assert!(database(&events, &effects[..effects.len() - 1], 8).is_err());
+        assert!(part(&mut &[5, 0, 0, 0, 1][..]).is_err());
+    }
+    #[test]
+    fn checks_indexed_source_and_destination_bounds() {
+        let mut data = vec![0; 4 + 2 * 12];
+        data[..4].copy_from_slice(&2u32.to_le_bytes());
+        data[16] = 1;
+        data[24] = 1;
+        assert!(indexed(&data, 12, 8, 1).is_ok());
+        assert!(indexed(&data, 12, 8, 0).is_err());
+        assert!(indexed(&data, 12, 8, 2).is_err());
+        assert!(indexed(&data[..27], 12, 8, 1).is_err());
+        data[24] = 2;
+        assert!(indexed(&data, 12, 8, 1).is_err());
+    }
+    #[test]
+    fn rejects_gaps_and_malformed_log_records() {
+        for line in [
+            "",
+            "EventDetails Record [1] = EventID{9} and EffectID{4}",
+            "EventDetails Record [0] = EventID{9} and EffectID{}",
+            "EventDetails Record [0] = EventID{9} and EffectID{4} extra",
+        ] {
+            assert!(log_chains(line.as_bytes()).is_err())
+        }
+    }
+}

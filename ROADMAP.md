@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Der [Regelkatalog](docs/regelkatalog.md) prüft beide Profile und den Abgleich mit der privaten Gold-Installation (#64).
+
 ## Zielarchitektur
 
 | Geplantes Cargo-Paket | Verantwortung |

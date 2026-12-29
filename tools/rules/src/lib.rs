@@ -1,4 +1,5 @@
 //! Native audit of project-owned data. No input from local research is bundled.
+use earth_sim::{fishing, progression, transport};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,7 +15,7 @@ struct Object(u16);
 #[derive(Debug, Deserialize)]
 struct Family(u8);
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Cost {
     food: u32,
@@ -93,6 +94,29 @@ pub struct Age {
     epoch: u8,
     price: Cost,
     ms: u32,
+    prerequisites: Vec<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refit {
+    object: Object,
+    from: u32,
+    hp: u32,
+    price: Cost,
+    ticks: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Transport {
+    id: Id,
+    base: Id,
+    site: Id,
+    price: Cost,
+    ticks: u32,
+    capacity: u32,
+    hp: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -104,6 +128,8 @@ pub struct Catalogue {
     pub units: Vec<Unit>,
     pub research: Vec<Research>,
     pub ages: Vec<Age>,
+    refits: Vec<Refit>,
+    transport: Transport,
 }
 
 impl Cost {
@@ -133,12 +159,49 @@ fn links(edges: BTreeMap<&Id, Option<&Id>>) -> Result<(), String> {
 }
 
 impl Catalogue {
+    /// Numeric links from the approved projection only. Refitted fishing
+    /// vessels retain the target family of their base hull.
+    pub fn object_families(&self) -> BTreeMap<u16, u8> {
+        let mut families: BTreeMap<_, _> = self
+            .buildings
+            .iter()
+            .map(|b| (b.object.0, b.family.0))
+            .chain(self.units.iter().map(|u| (u.object.0, u.family.0)))
+            .collect();
+        if let Some(boat) = self.units.iter().find(|u| u.id.0 == "boat") {
+            for hull in &self.refits {
+                families.insert(hull.object.0, boat.family.0);
+            }
+        }
+        families
+    }
+
+    pub fn upgrade_pairs(&self) -> BTreeSet<(u16, u16)> {
+        let units: BTreeMap<_, _> = self.units.iter().map(|u| (&u.id, u.object.0)).collect();
+        let mut pairs = BTreeSet::new();
+        for unit in &self.units {
+            if let Some(id) = &unit.previous
+                && let Some(&base) = units.get(id)
+            {
+                pairs.insert((base, unit.object.0));
+            }
+        }
+        if let Some(boat) = self.units.iter().find(|u| u.id.0 == "boat") {
+            let mut last = boat.object.0;
+            for hull in &self.refits {
+                pairs.insert((last, hull.object.0));
+                last = hull.object.0;
+            }
+        }
+        pairs
+    }
+
     fn check(&self) -> Result<(), String> {
         let (max, families) = match self.profile {
             Profile::EE => (14, 55),
             Profile::AoC => (15, 60),
         };
-        if self.version != 1
+        if self.version != 2
             || self.ages.len() != max as usize
             || self.units.is_empty()
             || self.research.is_empty()
@@ -152,6 +215,7 @@ impl Catalogue {
             .map(|b| &b.id)
             .chain(self.units.iter().map(|u| &u.id))
             .chain(self.research.iter().map(|r| &r.id))
+            .chain([&self.transport.id])
         {
             if id.0.is_empty() || !ids.insert(id) {
                 return Err(format!("empty or duplicate id {}", id.0));
@@ -253,10 +317,77 @@ impl Catalogue {
                 return Err(format!("invalid research {}", r.id.0));
             }
         }
+        let expansion = self.profile == Profile::AoC;
         for (i, age) in self.ages.iter().enumerate() {
-            if usize::from(age.epoch) != i + 1 || age.ms == 0 || age.price.free() != (i == 0) {
+            let epoch = i as u32 + 1;
+            let mineral = progression::age_mineral(epoch);
+            let price = Cost {
+                food: progression::age_food(epoch),
+                iron: mineral,
+                gold: mineral,
+                ..Cost::default()
+            };
+            if u32::from(age.epoch) != epoch
+                || age.ms != progression::age_ms(epoch)
+                || age.price != price
+                || !age
+                    .prerequisites
+                    .iter()
+                    .copied()
+                    .eq((1..epoch).map(|first| {
+                        progression::age_required(first, epoch - 1, max.into(), expansion)
+                    }))
+            {
                 return Err(format!("invalid age {}", age.epoch));
             }
+        }
+        let boat = self
+            .units
+            .iter()
+            .find(|u| u.id.0 == "boat")
+            .ok_or("missing fishing boat")?;
+        let wood = |wood| Cost {
+            wood,
+            ..Cost::default()
+        };
+        if boat.site.0 != "dock"
+            || boat.object.0 as u32 != fishing::BOATS[0].object
+            || boat.from as u32 != fishing::BOATS[0].first_epoch
+            || boat.to != max
+            || boat.ticks != fishing::boat_ticks()
+            || boat.price != wood(fishing::boat_wood())
+            || self.refits.len() + 1 != fishing::BOATS.len()
+        {
+            return Err("invalid fishing line".into());
+        }
+        for (i, row) in self.refits.iter().enumerate() {
+            let upgrade =
+                fishing::next_upgrade(max.into(), expansion, i as u32).ok_or("missing refit")?;
+            let price = Cost {
+                food: upgrade.food,
+                wood: upgrade.wood,
+                ..Cost::default()
+            };
+            if !objects.insert(&row.object)
+                || u32::from(row.object.0) != upgrade.to.object
+                || row.from != upgrade.to.first_epoch
+                || row.hp != upgrade.to.hp
+                || row.price != price
+                || row.ticks != fishing::boat_upgrade_ticks()
+            {
+                return Err(format!("invalid refit {}", i + 1));
+            }
+        }
+        let ferry = &self.transport;
+        if ferry.id.0 != "transport"
+            || ferry.base != boat.id
+            || ferry.site != boat.site
+            || ferry.price != wood(transport::transport_wood())
+            || ferry.ticks != transport::transport_ticks()
+            || ferry.hp != transport::transport_hp()
+            || ferry.capacity != transport::transport_capacity()
+        {
+            return Err("invalid transport variant".into());
         }
         Ok(())
     }

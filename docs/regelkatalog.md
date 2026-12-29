@@ -7,9 +7,10 @@ npm ci
 npm run build:kernel
 node tools/check-catalogue.mjs
 node tests/catalogue.mjs
+cargo test --locked --manifest-path tools/rules/Cargo.toml
 ```
 
-Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Mit dem Hafen und dem Fischerboot umfasst die Prüfung 10 Gebäude und 29 Technologien je Profil, 43 Einheiten und 14 Epochen im Grundspiel sowie 44 Einheiten und 15 Epochen in AoC. Die vier [Bootsverbesserungen](ernte.md#fischfang) prüft der Rust-Kern separat. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
+Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Mit dem Hafen und dem Fischerboot umfasst die Prüfung 10 Gebäude und 29 Technologien je Profil, 43 Einheiten und 14 Epochen im Grundspiel sowie 44 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
 
 ## Herkunft und Veröffentlichung
 
@@ -21,13 +22,45 @@ Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Off
 | Objekt-ID der Gebäude und Bürger, Zielfamilie aller Objekte | [Kampftabelle](../src/damage.js) | Server und lokale Prüfung. Getrennt von Ausbildungs-IDs. |
 | Technologiekürzel, Epoche, Ort, Kosten, Dauer, Voraussetzung und Wirkung | [Forschung](../web/research.js) | Bereits veröffentlichte Spielwerte für Sammelzeit, Gebühren, Gebäudesicht und Trefferpunkte. |
 | Epochenfolge, Preis und Grunddauer | [Rust-Kern](../crates/earth-sim/src/progression.rs) und [Epochen](../web/epochs.js) | Bereits veröffentlichte Spielwerte vor der Beschleunigung des Szenarios. |
+| Fischerboot, vier Rumpfstufen, Objektfolge, Lebenspunkte, Aufstiegspreise und Dauer | [Fischfang](../crates/earth-sim/src/fishing.rs) | Native Prüfung gegen die WASM-Werte des Spiels. |
+| Transportboot, Basisobjekt, Kapazität, Lebenspunkte, Preis und Dauer | [Transport](../crates/earth-sim/src/transport.rs) | Vorläufige Szenariowerte. Die Variante hat eine eigene Auftrags-ID, verwendet aber das Kampfobjekt des Fischerboots. |
 | Exportdaten und Konvertierungsprotokoll | Lokale Recherche | Privat. Keine Übernahme ins Browserpaket. |
 
 Die Projektion liest ausschließlich die benannten Module. Weder der native Prüfer noch seine Eingaben liegen in `web/`. Der Abgleich erzeugt keine Browserdateien. Das Modell lehnt unbekannte Felder, doppelte IDs und Objektbelegungen, ungültige Kosten, fehlende Ziele und Zyklen ab. Numerische Objekt-IDs und fachliche Kürzel sind je Profil getrennt. Das gleiche Kürzel in EE und AoC ist zulässig.
 
+Der native Prüfer vergleicht die Kosten, Grunddauer und erforderliche Kasernenzahl je möglicher Startepoche mit den Werten des WASM-Moduls. Das sind 91 Kombinationen in EE und 105 in AoC. Die CI prüft beide Profile, 63 absichtlich fehlerhafte Kataloge und vier synthetische Rust-Tests. Für den eigenständigen Prüfer gilt die Lockdatei unter `tools/rules`.
+
+## Abgleich mit der lokalen Gold Edition
+
+Nach dem WASM-Build benötigt der optionale [Archivleser](../tools/audit-gold.py) Python 3.9 oder neuer mit `dclimplode==0.0.1.0`. Nur mit der eigenen, vertrauenswürdigen Installation ausführen. Den Ordner angeben, der beide Spielverzeichnisse enthält.
+
+```sh
+python3 tools/audit-gold.py "/Pfad/zu/Empire Earth Gold"
+```
+
+Der Leser gibt Ereignisse, Effekte, Objekte und Gruppen beider Profile sowie das EE-Konvertierungsprotokoll über eine anonyme Pipe an den [nativen Prüfer](../tools/rules/src/gold.rs). Er schreibt keine entpackten Dateien. Die CI verwendet ausschließlich synthetische Daten und bereits veröffentlichte Spielwerte. Der private Abgleich gilt für den untersuchten Gold-Stand. Bei abweichenden Anzahlen, Referenzen oder Protokolldifferenzen schlägt der Test fehl.
+
+| Messung am 29.12.2026 | EE | AoC |
+| --- | ---: | ---: |
+| Ereignisse mit Code | 280 | 317 |
+| Belegte Effekte | 1.042 | 1.193 |
+| Gültige Effektverweise | 976 | 1.170 |
+| Unterschiedliche Effektziele | 940 | 1.091 |
+| Geprüfte Objekt-IDs samt Zielfamilie des Projektkatalogs | 57 | 58 |
+| Geprüfte Typwechsel mit gültiger Quelle und gültigem Ziel | 157 | 181 |
+| Davon mit einer Gruppe als Quelle | 0 | 2 |
+| Unterschiedliche Aufwertungspaare im Projektkatalog einschließlich Fischerboote | 25 | 26 |
+| Zugehörige Verweise in den Originaltabellen | 26 | 27 |
+
+Eine belegte Zeile und eine durch das Spiel ausgelöste Wirkung sind getrennt zu prüfen. Die Tabelle zeigt Datenverweise. Für die vollständige Spiellogik der noch fehlenden Einheiten und Forschungen gelten die jeweiligen Fachissues.
+
 ## Die 976 Effektverweise
 
-Der [bisherige Befund](recherche/README.md#vertiefung-der-lokalen-analyse) bestätigt 975 Verweise. Der verbleibende Verweis gehört zum Startereignis. Im Repository gibt es weder das ursprüngliche Konvertierungsprotokoll noch dessen Einzeleinträge. Es ist offen, ob dort ein Verweis fehlt, ein anderes Ziel steht oder die Mehrfachbelegung abweicht. Die 29 spielbaren Technologien sind eine Teilmenge und können diese Frage allein nicht beantworten.
+Der [ursprüngliche Abgleich](recherche/README.md#vertiefung-der-lokalen-analyse) ist reproduziert. Der Rust-Prüfer löst jeden internen Index auf seinen externen Code auf und prüft die gespeicherte Zeilennummer. Die Ereignisse stehen in beiden Quellen in unterschiedlicher Reihenfolge. Innerhalb jedes Ereignisses vergleicht er die Einträge positionsgenau einschließlich Wiederholungen.
+
+**975 der 976 Positionen stimmen überein.** Die einzige Ersetzung befindet sich im Startereignis mit Code 315 an Position 3. Das Protokoll nennt im nullbasierten Datensatz 294 den Effektcode 288. Die Datenbank referenziert dort den internen Index 239 mit Code 402. Derselbe Index wird außerdem in Ereignis 262 an Position 4 benutzt. In beiden Profilen fehlt ein eigener Effektdatensatz mit Code 288. Es gibt keine Lücke in der Verweisliste. Die Daten belegen weder die Ursache der Ersetzung beim Konvertieren noch eine konkrete Wirkung zur Laufzeit. Der Prüfer übernimmt deshalb keine automatische Korrektur. Für AoC liegt kein vergleichbares Protokoll vor.
+
+## Optionaler Paarvergleich
 
 Für einen lokalen Abgleich zwei unabhängig gewonnene Listen in einer privaten JSON-Datei unter `local/` bereitstellen. Die Felder `database` und `conversion` enthalten jeweils Paare aus numerischer Ereignis-ID und Effekt-ID. Duplikate erhalten. Die Zahlen im folgenden Beispiel sind synthetisch.
 
@@ -35,4 +68,4 @@ Für einen lokalen Abgleich zwei unabhängig gewonnene Listen in einer privaten 
 {"database":[[0,1],[0,1],[2,3]],"conversion":[[2,3],[0,1],[0,4]]}
 ```
 
-`node tools/check-catalogue.mjs local/effects.json` zählt die gemeinsamen Vorkommen pro Paar und meldet jede Abweichung in beiden Richtungen mit Exitcode 1. Im Beispiel stimmen zwei Verweise überein, obwohl beide Listen drei Einträge haben. Ohne gepaarten Export bleibt die Originalprüfung ausdrücklich offen. Für die Erweiterung ist kein vergleichbares Protokoll dokumentiert.
+`node tools/check-catalogue.mjs local/effects.json` zählt die gemeinsamen Vorkommen pro Paar und meldet jede Abweichung in beiden Richtungen mit Exitcode 1. Im Beispiel stimmen zwei Verweise überein, obwohl beide Listen drei Einträge haben. Dieser Hilfsvergleich zählt Mehrfachbelegungen ohne Positionsprüfung. Für die positionsgenaue Prüfung dient der Archivleser oben.

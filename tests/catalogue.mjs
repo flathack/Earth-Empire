@@ -14,6 +14,25 @@ assert.equal(ok.status,0,ok.stderr)
 assert.match(ok.stdout,/EE: 10 buildings, 43 units, 29 technologies, 14 ages/)
 assert.match(ok.stdout,/AoC: 10 buildings, 44 units, 29 technologies, 15 ages/)
 const cases=[
+  [c=>c.version=1,/unsupported/],
+  [c=>c.ages[1].price.food++,/invalid age/],
+  [c=>c.ages[5].prerequisites[1]++,/invalid age/],
+  [c=>c.ages.at(-1).prerequisites.pop(),/invalid age/],
+  [c=>c.ages[3].ms++,/invalid age/],
+  [c=>c.transport.id='boat',/duplicate id/],
+  [c=>c.transport.base='unknown',/transport variant/],
+  [c=>c.transport.site='town',/transport variant/],
+  [c=>c.transport.capacity++,/transport variant/],
+  [c=>c.transport.hp++,/transport variant/],
+  [c=>c.transport.price.gold=1,/transport variant/],
+  [c=>c.transport.ticks++,/transport variant/],
+  [c=>c.refits[0].object=c.units[0].object,/invalid refit/],
+  [c=>c.refits.reverse(),/invalid refit/],
+  [c=>c.refits.pop(),/invalid fishing line/],
+  [c=>c.refits[1].price.wood++,/invalid refit/],
+  [c=>c.refits[2].from++,/invalid refit/],
+  [c=>c.refits[3].hp++,/invalid refit/],
+  [c=>c.units.find(u=>u.id==='boat').ticks++,/invalid fishing line/],
   [c=>c.units.push(c.units[0]),/duplicate id/],
   [c=>c.units[0].object=c.buildings[0].object,/duplicate object/],
   [c=>c.units[0].family=60,/invalid family/],
@@ -43,4 +62,4 @@ assert.deepEqual(compareLinks([[0,1],[0,1],[2,3]],[[2,3],[0,1],[0,4]]),{
   ],
 })
 assert.throws(()=>compareLinks([],[]),/Missing/)
-console.log(ok.stdout.trim(), '\n25 invalid catalogues rejected, effect multiplicities checked')
+console.log(ok.stdout.trim(), '\n'+(1+2*cases.length)+' invalid catalogues rejected, effect multiplicities checked')

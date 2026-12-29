@@ -11,4 +11,4 @@ if(file){
   const diff=compareLinks(database,conversion)
   console.log(JSON.stringify(diff,null,2))
   if(diff.differences.length)process.exitCode=1
-}else console.log('EE conversion log: open (no paired export provided)')
+}else console.log('Conversion check skipped. Use tools/audit-gold.py for the private installation.')

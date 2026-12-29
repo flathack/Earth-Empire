@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url'
 // Project data only. Do not copy entire rows, display strings or local exports.
 import {roster} from '../web/infantry.js'
 import {roster as archers} from '../web/archery.js'
@@ -6,7 +7,8 @@ import {buildingCosts} from '../web/construction.js'
 import {civic} from '../web/civic.js'
 import {structureID,targetFamily} from '../src/damage.js'
 import {costs,duration} from '../src/sim.js'
-import {epochs} from '../web/epochs.js'
+import {kernel} from '../web/kernel.js'
+import {epochs,advancement} from '../web/epochs.js'
 
 function effect(tech){
   const kinds=['percent','fee','buildingSight','buildingHp'].filter(k=>tech[k]!==undefined)
@@ -16,6 +18,20 @@ function effect(tech){
   return {[kind]:tech[kind]}
 }
 export function catalogue(profile){
+  const expansion=profile==='AoC',endEpoch=expansion?15:14
+  const ages=epochs.slice(1,endEpoch+1).map(({food,iron,gold,ms},i)=>{
+    const prerequisites=Array.from({length:i},(_,j)=>
+      advancement({epoch:i},{startEpoch:j+1,endEpoch,profile}).required)
+    return {epoch:i+1,price:{food,iron,gold},ms,prerequisites}
+  })
+  const refits=[]
+  for(let level=1;level<endEpoch;level++){
+    const from=ages.find(({epoch})=>kernel.fishing_boat(epoch,expansion,level))?.epoch
+    if(!from)break
+    const cost=kernel.boat_upgrade_cost(from,expansion,level-1)
+    refits.push({object:kernel.fishing_boat(from,expansion,level),from,
+      hp:kernel.boat_hp(level),price:{food:cost,wood:cost},ticks:kernel.boat_upgrade_ticks()})
+  }
   const unit=site=>({id,object,from,to,price,ticks,previous,upgrade})=>({
     id,object,family:targetFamily(object),from,to,price,ticks,site,previous,upgrade,
   })
@@ -25,7 +41,9 @@ export function catalogue(profile){
   })
   const villager=structureID(profile,'villager')
   return {
-    version:1,profile,buildings,
+    version:2,profile,buildings,ages,refits,
+    transport:{id:'transport',base:'boat',site:'dock',price:costs.transport,ticks:duration.transport,
+      capacity:kernel.transport_capacity(),hp:kernel.transport_hp()},
     units:[...roster(profile).map(unit('barracks')),...archers(profile).map(unit('archery')),
       unit('dock')({id:'boat',object:structureID(profile,'boat'),from:2,to:profile==='EE'?14:15,
         price:costs.boat,ticks:duration.boat}),
@@ -35,8 +53,6 @@ export function catalogue(profile){
       id:tech.id,site:tech.site,epoch:tech.epoch,price:tech.price,ticks:tech.ticks,
       requires:tech.requires,effect:effect(tech),
     })),
-    ages:epochs.slice(1,profile==='EE'?15:16).map(({food,iron,gold,ms},i)=>
-      ({epoch:i+1,price:{food,iron,gold},ms})),
   }
 }
 
@@ -61,3 +77,6 @@ export function compareLinks(database,conversion){
     differences:pairs.filter(r=>r.database!==r.conversion),
   }
 }
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)
+  process.stdout.write(JSON.stringify(['EE','AoC'].map(catalogue)))

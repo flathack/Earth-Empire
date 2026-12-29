@@ -42,7 +42,7 @@ for(const site of sites.values()){
 validateTiers(ee.research,14)
 for(const site of new Set(ee.units.map(u=>u.site)))validateTiers(ee.units.filter(u=>u.site===site),14)
 const upgrades=ee.units.filter(u=>u.previous)
-console.log('EE research',ee.research.length,'of',reference.size,'catalogue type changes',upgrades.length)
+console.log('EE research',ee.research.length,'of',reference.size,'land unit pairs',upgrades.length)
 
 if(process.argv.includes('--local')){
   const rows=name=>{
@@ -66,5 +66,14 @@ if(process.argv.includes('--local')){
     assert.ok(hits.length,'Missing reference edge for '+unit.id)
     for(const row of hits)matched.add(row)
   }
-  console.log('EE reference rows with a catalogue type pair',matched.size,'of',changes.length)
+  console.log('EE reference rows with a land unit pair',matched.size,'of',changes.length)
+  let previous=names.get('boat')
+  for(const hull of ee.refits){
+    const target=objects.get(hull.object)
+    const hits=changes.filter(row=>row.Alt===previous&&row.Neu===target)
+    assert.ok(previous&&target&&hits.length,'Missing reference edge for fishing boat')
+    for(const row of hits)matched.add(row)
+    previous=target
+  }
+  console.log('EE reference rows including fishing refits',matched.size,'of',changes.length)
 }else console.log('EE private type-change table not checked (use --local)')

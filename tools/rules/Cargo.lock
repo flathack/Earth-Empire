@@ -3,11 +3,23 @@
 version = 4
 
 [[package]]
+name = "earth-protocol"
+version = "0.1.0"
+
+[[package]]
 name = "earth-rules"
 version = "0.1.0"
 dependencies = [
+ "earth-sim",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "earth-sim"
+version = "0.1.0"
+dependencies = [
+ "earth-protocol",
 ]
 
 [[package]]
