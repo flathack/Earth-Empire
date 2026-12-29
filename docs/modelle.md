@@ -150,7 +150,7 @@ Die Aufnahme zeigt alle vier Stile bei 380 × 1020 Pixeln mit Chromium 161.0.821
 [web/fishing.js](../web/fishing.js) gestaltet alle fünf Fischerbootstufen und das Transportboot je Besitzer-Epoche in vier Stilen. Die Refitstufen behalten ihre bisherigen Rümpfe, Masten, Aufbauten und Teamfarben; die Holz- und Rumpfmaterialien werden je Epoche getönt und die Epochenmerkmale kommen als zusätzliche Geometrie hinzu:
 
 - **Bronzezeit:** unveränderte Grundmodelle aller fünf Refitstufen und des Transportboots.
-- **Mittelalter:** runde Holzschilde mit Teamnabe an beiden Rumpfseiten, erhöhter Achtersteven und Heckstab mit Teampennant.
+- **Mittelalter:** runde Holzschilde mit Teamnabe an beiden Rumpfseiten, erhöhter Vorsteven und Heckstab mit Teampennant.
 - **Industriezeitalter:** Eisenbänder mit Nieten entlang der Rumpfseiten und ein eiserner Bugramm.
 - **Moderne:** zwei Hydrofoil-Ausleger mit Streben und türkiser Rumpflinie sowie ein Bug-Sensormast mit Querbalken und Glaskuppel.
 
