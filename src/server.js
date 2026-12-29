@@ -53,7 +53,13 @@ export async function createMatchServer({
   mkdirSync(saveDir, { recursive: true, mode: 0o700 })
   const server = createServer((req, res) => serve(req, res, webRoot))
   const rooms = new Map()
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 })
+  const wss = new WebSocketServer({
+    noServer: true, maxPayload: 8192,
+    perMessageDeflate: {
+      serverNoContextTakeover: true, clientNoContextTakeover: true,
+      threshold: 1024, zlibDeflateOptions: {level: 1}, concurrencyLimit: 4,
+    },
+  })
 
   function load(name, count, solo) {
     if (rooms.has(name)) return rooms.get(name)

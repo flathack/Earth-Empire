@@ -38,6 +38,7 @@ async function setup(t, engine = simulation) {
       const ws = new WebSocket('ws://' + host + '/ws')
       await once(ws, 'open')
       return {
+        extensions: ws.extensions,
         send: obj => ws.send(JSON.stringify(obj)),
         receive: (type, check = () => true) => new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(Error('Timed out waiting for ' + type)), 2500)
@@ -64,6 +65,7 @@ test('two clients share authoritative ticks, reject duplicate commands and resto
   const { start, saveDir } = await setup(t)
   const first = await start()
   const a = await first.connect(), b = await first.connect(), c = await first.connect()
+  assert.ok(a.extensions.includes('permessage-deflate'))
   const joinRoom = { type:'join', room:'river' }
   a.send(joinRoom)
   const welcome = await a.receive('welcome')
