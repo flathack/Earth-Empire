@@ -38,3 +38,14 @@ test('scaled minimap projects a free target independent of zoom, map size and bo
     assert.ok(Math.abs(x-.1742*width)<1e-10&&Math.abs(z+.1282*width)<1e-10)
   }
 })
+
+test('existing layouts with a custom B shortcut survive the addition of behaviour',()=>{
+  const old=preferences()
+  delete old.bindings.behaviour
+  old.bindings.patrol='KeyB'
+  const {bindings}=preferences(old)
+  assert.equal(bindings.patrol,'KeyB')
+  assert.notEqual(bindings.behaviour,'KeyB')
+  assert.equal(new Set(Object.values(bindings)).size,13)
+  assert.equal(preferences().bindings.behaviour,'KeyB')
+})

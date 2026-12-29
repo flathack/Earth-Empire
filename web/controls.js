@@ -1,7 +1,7 @@
 // Browser preferences only. Orders and placement coordinates stay unchanged.
 const defaults={
   up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',turnLeft:'KeyQ',turnRight:'KeyE',
-  town:'Space',formation:'KeyM',stop:'KeyP',guard:'Alt+KeyG',patrol:'KeyZ',abandon:'Delete'
+  town:'Space',formation:'KeyM',behaviour:'KeyB',stop:'KeyP',guard:'Alt+KeyG',patrol:'KeyZ',abandon:'Delete'
 }
 export const bindings={...defaults}
 const keys=[...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
@@ -9,10 +9,16 @@ const keys=[...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
 const scales=[85,100,115,125]
 const storageKey='earth.controls.v1'
 export function preferences(value){
-  const values=Object.keys(defaults).map(action=>value?.bindings?.[action])
+  const saved={...value?.bindings}
+  // Keep old custom layouts even if they already used B for another action.
+  if(saved.behaviour===undefined){
+    const used=new Set(Object.values(saved))
+    saved.behaviour=used.has('KeyB')?keys.find(code=>!used.has(code)):'KeyB'
+  }
+  const values=Object.keys(defaults).map(action=>saved[action])
   const bindings={...defaults}
   if(values.every(code=>keys.includes(code))&&new Set(values).size===values.length){
-    for(const action of Object.keys(defaults))bindings[action]=value.bindings[action]
+    for(const action of Object.keys(defaults))bindings[action]=saved[action]
   }
   return {bindings,scale:scales.includes(value?.scale)?value.scale:100}
 }
@@ -52,7 +58,7 @@ export function setupControls(t,changed){
   const $=id=>document.getElementById(id)
   const dialog=$('controls'),open=$('controls-open')
   const labels={up:'Vorwärts',left:'Links',down:'Rückwärts',right:'Rechts',turnLeft:'Links drehen',turnRight:'Rechts drehen',
-    town:'Stadtzentrum',formation:'Formation',stop:'Anhalten',guard:'Bewachen',patrol:'Patrouille',abandon:'Bau abbrechen'}
+    town:'Stadtzentrum',formation:'Formation',behaviour:'Einheitenverhalten',stop:'Anhalten',guard:'Bewachen',patrol:'Patrouille',abandon:'Bau abbrechen'}
   open.title=t('Steuerung')
   open.setAttribute('aria-label',open.title)
   let current,draft

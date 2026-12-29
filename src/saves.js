@@ -1,3 +1,4 @@
+import {validBehaviours} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
 import {contenders} from './sim.js'
@@ -290,6 +291,7 @@ export function checkSave(data){
     if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')
     if(!validResearch(snapshot))throw new IncompatibleSave('Ungültiger Forschungsstand')
     if(!validHolds(snapshot))throw new IncompatibleSave('Ungültige Transportladung')
+    if(!validBehaviours(snapshot))throw new IncompatibleSave('Ungültiges Einheitenverhalten')
     if(!validProjectiles(snapshot))throw new IncompatibleSave('Ungültiges Geschoss')
     try{
       const map=snapshot.mapGenerator

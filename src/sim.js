@@ -1,3 +1,4 @@
+import {setBehaviour,automaticPost,retreat,contactAction} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
 import {wonderStep} from '../web/wonder-effects.js'
 import {advanceWonders} from './wonders.js'
@@ -75,7 +76,7 @@ export function createGame(count=2,input,scenario) {
   }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:2,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:2,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.wonders=1
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -324,6 +325,7 @@ export function command(game,owner,cmd) {
   if (!units.every(mobile)) return 'unit'
   if(type==='board'&&units.some(e=>specialist(e.type)))return 'unit'
   if(type==='board')return board(game,units,target)
+  if(type==='behaviour')return setBehaviour(game,units,kind)
   if(type==='guard'){
     for(const e of units){
       delete e.facing
@@ -642,7 +644,15 @@ function hit(game,attacker,target,zones=[]){
 }
 
 function retaliate(game,target,source){
-  if(source?.hp&&target.hp&&target.type==='soldier'&&!target.order&&hit(game,target,source))
+  if(!source?.hp||!target.hp||target.type!=='soldier'||target.order)return
+  if(target.behaviour){
+    if(target.behaviour==='scout'&&hostile(game,target.owner,source.owner)){
+      const nav=navigation(game,target.owner)
+      retreat(game,target,source,point=>onMap(point,game.settings)&&clear(nav,target,point))
+    }
+    return
+  }
+  if(hit(game,target,source))
     target.order={type:'attack',target:source.id}
 }
 
@@ -704,26 +714,37 @@ function effectiveRange(game,e,weapon){
   return kernel.weapon_range(weapon?value(weapon,levels(game.settings.profile,game.players[e.owner],weapon),3,weapon.range):0)
 }
 
-// Only guards may leave their waypoint to intercept a nearby enemy.
+// Explicit attack-move and patrol retain the movement 7 rules.
 // Ties keep entity order. Never acquire a hidden foundation or a contact
 // beyond the unit's own vision, even with a long-range weapon.
 function engage(game,e,zones,nav,grid){
   const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
   const range=effectiveRange(game,e,weapon)
-  let target,best=Infinity
+  let target,best=Infinity,intercept=false
   for(const other of game.entities){
     if(!hostile(game,e.owner,other.owner)||!other.hp||other.planned)continue
     const d=(other.x-e.x)**2+(other.z-e.z)**2
     const home=e.order.guard?(other.x-e.order.x)**2+(other.z-e.order.z)**2:0
+    if(e.order.automatic){
+      const locked=e.behaviour==='aggressive'&&other.id===e.order.target
+      if(!locked&&d>=best)continue
+      const action=contactAction(game,e,other,d,home,range+radius(other))
+      if(!action||!hit(game,e,other))continue
+      target=other
+      best=d
+      intercept=action===2
+      if(locked)break
+      continue
+    }
     const rank=kernel.march_rank(!!e.order.guard,d,home,range+radius(other))
     if(rank>=best||!seesContact(e,other,0,game.settings)||!hit(game,e,other))continue
     target=other
     best=d
   }
-  if(e.order.guard&&target?.id!==e.order.target)delete e.order.path
+  if((e.order.guard||e.order.automatic)&&target?.id!==e.order.target)delete e.order.path
   if(!target){delete e.order.target;return false}
   e.order.target=target.id
-  if(e.order.guard&&best>(range+radius(target)+1e-8)**2){
+  if(e.order.automatic?intercept:e.order.guard&&best>(range+radius(target)+1e-8)**2){
     const {x,z,order}=e
     approach(nav,e,target,range+radius(target))
     // An unreachable contact must not cancel the guard post.
@@ -765,6 +786,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   const target=byId.get(a.target)
   if (a.type==='move') {
     if(a.engage&&engage(game,e,zones,nav,grid))return
+    if(a.automatic&&a.engage&&!a.guard){e.order=null;return}
     const {x,z}=e
     if(grid&&a.blocked>=3){
       delete a.blocked
@@ -951,6 +973,7 @@ export function step(game) {
   // The start-of-tick house count is shared by every attacker.
   const zones=moraleZones(game.entities,game.settings?.moraleMode)
   if(game.projectiles)impacts(game,byId,zones)
+  if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour)automaticPost(e)
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
   const paths=new Map(),repairs=new Map(),sites=new Map()
   for (const e of byId.values()) {

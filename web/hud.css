@@ -310,3 +310,23 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
     content:attr(data-reason);display:block;color:#ffdf91;font-size:11px
   }
 }
+
+/* Octagonal badges sit inside the picker without intercepting taps. */
+#actions .tactical-picker{
+  position:relative;display:flex;max-width:100%;min-width:0;--badge-size:28px
+}
+#actions .tactical-picker::before{
+  content:"";position:absolute;left:4px;top:50%;transform:translateY(-50%);
+  width:var(--badge-size);aspect-ratio:1;pointer-events:none;
+  background:url('/tactics.svg') var(--badge-x) center / 1400% 100% no-repeat
+}
+#actions .tactical-picker select{
+  padding-left:calc(var(--badge-size) + 10px);min-height:calc(var(--badge-size) + 8px);
+  max-width:100%;min-width:0;cursor:pointer
+}
+#actions .tactical-picker select:hover{border-color:#ffdf91}
+#actions .tactical-picker select:focus-visible{outline:2px solid #ffdf91;outline-offset:1px}
+#actions .tactical-picker option{color:#f5eace;background:#202e2c}
+@container(max-width:1080px){
+  #actions .tactical-picker{--badge-size:22px}
+}

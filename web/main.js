@@ -17,6 +17,7 @@ import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {formations} from './formations.js'
+import {selectedBehaviour,behaviourPicker,tacticalPicker,automaticLabel} from './behaviour-ui.js'
 import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
 import {wonders,wonderTypes} from './wonders.js'
@@ -378,7 +379,9 @@ function selectionInfo(e,p,zones,job,jobName,progress){
   }
   if(e?.owner===player&&e.buildLeft)$('info').textContent+=' · '+t('Rückzahlung')+' '+priceLabel(e.type,e)
   if(e?.order?.type==='build')$('info').textContent+=' · '+t('Bauaufträge')+' '+(1+(e.order.pending?.length??0))
-  if(e?.order?.type==='move'){
+  if(e?.order?.automatic&&e.behaviour){
+    $('info').textContent+=' · '+automaticLabel(e.behaviour,lang)
+  }else if(e?.order?.type==='move'){
     const mode=e.order.guard?'Bewachen':e.order.patrol?'Patrouille':e.order.engage?'Vorrücken':'Wegpunkte'
     $('info').textContent+=' · '+t(mode)+(e.order.guard?'':' '+(1+(e.order.waypoints?.length??0)))
   }
@@ -476,10 +479,11 @@ function refresh(){
     .flatMap(b=>b.queue.map(q=>q.kind))
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier','priest','prophet'].includes(e.type))
   const choice=selectedFormation(units)
+  const behaviour=game.movement>=8&&mobile?selectedBehaviour(units):null
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
-  const signature=[loaded,canLand,e?.owner,specialist(e?.type)&&!!e.cooldown,e?.power,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[loaded,canLand,e?.owner,specialist(e?.type)&&!!e.cooldown,e?.power,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     researchDeck.update(p,e?.queue?.length)
     return
@@ -509,7 +513,8 @@ function refresh(){
     }
     for(const kind of formations)select.add(new Option(t(marchLabels[kind]),kind,false,kind===choice))
     select.onchange=()=>{send('formation',{kind:select.value});select.blur()}
-    actions.append(select)
+    if(behaviour)actions.append(behaviourPicker(behaviour,lang,send,shortcut('behaviour',t)))
+    actions.append(behaviour?tacticalPicker(select,choice??'short'):select)
     if(game.movement>=7){
       action('patrol',t('Patrouille')+' · '+shortcut('patrol',t),()=>{
         building='patrol';scene.preview(null);notice('Ziel anklicken · Esc zum Abbrechen',0)
@@ -1060,13 +1065,13 @@ window.addEventListener('keydown',e=>{
     e.preventDefault()
     send('abandon')
   }
-  for(const action of ['guard','stop','patrol','formation']){
+  for(const action of ['guard','stop','patrol','formation','behaviour']){
     if(code!==bindings[action]||!$(action))continue
     e.preventDefault()
     endGesture()
-    if(action==='formation'){
-      $('formation').focus()
-      $('formation').showPicker?.()
+    if(action==='formation'||action==='behaviour'){
+      $(action).focus()
+      $(action).showPicker?.()
     }else $(action).click()
   }
 })

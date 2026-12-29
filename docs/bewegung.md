@@ -189,3 +189,23 @@ Jede Einheit merkt sich beim Patrouillieren ihren eigenen Ausgangspunkt und den 
 `node --test tests/march.test.js tests/patrol.test.js` prüft acht Aufstellungen, Vorrücken, Abbruch, Patrouille und Bewachen einschließlich Wiederholung und Laden. Ein Bürger und ein Soldat mit 0,36 und 0,45 Metern pro Schritt passieren einen Tordurchgang zwischen zwei Häusern. Weitere Fälle belegen einen Zielplatz und entfernen während des Marsches ein Hindernis. Ein eigenes bedienbares Tor ist noch offen. Die Patrouille auf einer generierten Karte verläuft außerhalb des alten 100-Meter-Quadrats.
 
 `node tests/traffic.mjs` prüft die Bedienung in Chromium mit Docker, darunter eine Kreisformation, Ausrichtung, Wegpunkte, Patrouille, Bewachen, Anhalten und Wiedereinstieg. Für identische Patrouillen im Originalspiel liegen keine aufgezeichneten Vergleichswege vor.
+
+## Dauerhafte Haltungen in Bewegungsversion 8
+
+Die [Handbuchauswertung](recherche/bewegung.md) unterscheidet Haltungen von Bewegungsbefehlen und Formationen. Eine Haltung gilt in neuen Partien pro Soldat. Mehrere eigene Soldaten erhalten den Befehl gemeinsam. Bei fremden Einheiten, Bürgern in der Auswahl oder ungültiger Haltung lehnt der Server die ganze Änderung ab. Gegner sehen weder Haltung noch Marschziel. Die Haltungen bleiben über Transport, Ortswechsel und Spielstand hinweg erhalten.
+
+| Auswahl | Reaktion eines freien Soldaten |
+| --- | --- |
+| Spähen | Greift nur auf Befehl an. Bei einem Treffer durch einen sichtbaren Gegner prüft er Rückzugsorte gerade und schräg vom Gegner weg. |
+| Stellung halten | Greift aus eigener Waffenreichweite an und bleibt am Standort. |
+| Wache halten | Fängt Gegner im Umkreis des Postens ab und kehrt bei Kontaktverlust zurück. Nach einem Marsch wird die neue Position zum Posten. |
+| Aggressiv | Verfolgt einen Gegner, solange er lebt, feindlich und persönlich sichtbar ist. Ein näherer Gegner unterbricht diese Verfolgung nicht. |
+| Gegenwehr | Behält die bisherige Reaktion des Projekts bei. Der Soldat wehrt einen Angriff ab, wenn er gerade keinen Auftrag ausführt. |
+
+Der [Rust-Kern](../crates/earth-sim/src/march.rs) prüft Modus, Eingriffsbereich und Waffenreichweite und berechnet die Rückzugsvektoren. Der Server prüft Diplomatie, eigene Sicht, Hindernisse und mögliche Treffer. Automatische Reaktionen ersetzen keine direkten Befehle. Bei gleicher Entfernung entscheidet die Reihenfolge im Spielzustand. Die [Tests](../tests/behaviour.test.js) behandeln beide Regelprofile, Positionswechsel, Angriff, Zielverlust, Rückkehr, Sichtschutz und Replay. Ältere Spielstände bis Bewegung 7 behalten ihre Regeln.
+
+### Offene Abweichungen
+
+Das Handbuch nennt Aggressiv als Standard für die meisten Militärtypen. Das Projekt startet vorerst mit Gegenwehr, damit die bisherigen Aufträge und KI-Partien ohne explizite Haltungswahl ihr Verhalten behalten. Der Wachradius von zwölf Metern und die gestaffelten Rückzugsstrecken von sechs, drei und einem Meter sind Projektwerte. Ein Späher flieht bei einem Treffer nur, wenn er den Angreifer selbst sieht und ein freier Weg vorhanden ist. Die Haltungen gelten bisher für Landsoldaten.
+
+Im [Docker-Browsertest](../tests/behaviour.mjs) wählt ein Spieler über B die Haltung und testet alle fünf Einstellungen und acht Formationen. Der Server bestätigt die Änderung, den neuen Posten nach einem Marsch und die Auswahl nach Neuladen. Bei 1280 × 800 zeigte das HUD in der [deutschen EE-Aufnahme](bilder/steuerung/haltung.jpg) 57 FPS, in AoC auf Englisch 54 FPS. Das sind Momentaufnahmen in Chromium 151 mit Vulkan auf einem Ryzen 7 7800X3D mit RTX 5070 Ti. Die Auswahl wurde zusätzlich bei 390 × 844 geprüft.

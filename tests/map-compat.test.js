@@ -34,7 +34,7 @@ for(const [profile,mapType,expected] of starts){
         assert.equal(faith,profile==='AoC'?2:1)
         assert.equal(attributes,1)
         // a41feea selected movement 5. Preserve its field order and checksum.
-        assert.equal(initial.movement,7)
+        assert.equal(initial.movement,8)
         initial.movement=5
         assert.deepEqual(initial.entities.filter(e=>e.type==='fish').map(e=>[e.x,e.z,e.hp]),
           mapType==='river'?[-18,18,-35,35].map(x=>[x,0,450]):[])

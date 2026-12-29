@@ -1,6 +1,6 @@
 # Steuerung im Browser
 
-Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich zwölf Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
+Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich 13 Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
 
 Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienung und Sprachmeldungen getrennt einstellen.
 
@@ -26,6 +26,7 @@ Oben rechts wechselt ein Klick auf die Spielzeit zwischen Zeit mit Spieltempo un
 | Q, E | Kamera drehen |
 | Mausrad | Zoomen |
 | Leertaste | Stadtzentrum oder Hauptstadt auswählen und zentrieren |
+| B | Dauerhafte Haltung für eigene Soldaten wählen |
 | M | Formation wählen |
 | P | Anhalten |
 | Z | Patrouillenziel wählen |
@@ -106,6 +107,12 @@ In einem Szenario blendet die Flagge oben rechts die Missionsziele ein oder aus.
 Grundlage sind das lokale Grundspielhandbuch, S. 48, und die Tastentabelle im Anhang. Der Client verwendet die vom Server zugestellten Nachrichten. Ein vollständiges Archiv früherer Sitzungen ist nicht vorgesehen.
 
 Die Docker-Prüfung mit drei Clients bei 1366 × 768 in `tests/team-browser.mjs` vergleicht den Verlauf verschiedener Empfänger und prüft das Löschen nach Aufgabe. `tests/scenario-language.mjs` prüft beide Sprachen bei 390 × 844 und 1280 × 800. In diesen vier Szenariotests wurden jeweils 60 FPS gemessen (Chromium 151, Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D).
+
+## Soldaten führen
+
+Wähle einen [Soldaten oder eine reine Soldatengruppe](bilder/steuerung/haltung.jpg) aus. **B** öffnet die [Haltung](bewegung.md#dauerhafte-haltungen-in-bewegungsversion-8). **M** öffnet die acht Formationen. Die beiden achteckigen Symbole zeigen die bestätigte Wahl. Bei gemischten Haltungen kannst du allen ausgewählten Soldaten gemeinsam eine neue zuweisen.
+
+**Wache halten** gilt nach einem Ortswechsel weiter. **Alt + G** gibt den bisherigen einzelnen Wachbefehl am aktuellen Ort. Das Tastatursymbol oben links erlaubt eine andere Belegung für B. Ist B in einem alten Profil bereits vergeben, bleibt die alte Taste erhalten und die Haltung bekommt eine freie Taste.
 
 ## Forschung und Warteschlange
 

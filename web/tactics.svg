@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="896" height="64" viewBox="0 0 896 64" stroke="#191915" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7" fill="url(#gold)">
+  <defs>
+    <linearGradient id="gold" x2=".28" y2="1">
+      <stop stop-color="#fff4b1"/><stop offset=".37" stop-color="#dfac5e"/><stop offset=".64" stop-color="#a47535"/><stop offset=".79" stop-color="#ffdf91"/><stop offset="1" stop-color="#9b5929"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".88" y2=".6">
+      <stop stop-color="#576778"/><stop offset=".4" stop-color="#f8ffff"/><stop offset="1" stop-color="#768e9c"/>
+    </linearGradient>
+    <radialGradient id="slate" cx=".35" cy=".2" r=".85">
+      <stop stop-color="#45585a"/><stop offset="1" stop-color="#0e191d"/>
+    </radialGradient>
+    <g id="frame">
+      <path d="M19 1H45L63 19V45L45 63H19L1 45V19Z"/>
+      <path d="M21 6H43L58 21V43L43 58H21L6 43V21Z" fill="url(#slate)"/>
+    </g>
+    <g id="blade">
+      <path d="M28 34V14L32 7 36 14V34Z" fill="url(#steel)"/>
+      <path d="M32 13V34" stroke="#61747d"/>
+      <path d="M22 34H42L44 39 35 38V47L37 49 35 53H29L27 49 29 47V38L20 39Z"/>
+    </g>
+    <path id="file" d="M0 -7L6 5 0 3 -6 5Z" fill="#ffda85"/>
+    <g id="row">
+      <use xlink:href="#file" x="-14"/><use xlink:href="#file"/><use xlink:href="#file" x="14"/>
+    </g>
+  </defs>
+  <g>
+    <use xlink:href="#frame"/>
+    <path d="M14 18Q32 17 38 11L48 18Q48 42 32 53Q16 42 14 18Z"/>
+    <path d="M20 23Q29 23 37 17L43 21Q42 35 32 46Q22 38 20 23Z" fill="#7e3425"/>
+    <use xlink:href="#blade" transform="rotate(42 32 32)"/>
+  </g>
+  <g transform="translate(64)">
+    <use xlink:href="#frame"/>
+    <path d="M9 32Q32 6 55 32Q32 58 9 32Z" fill="url(#steel)"/>
+    <circle cx="32" cy="32" r="13"/><circle cx="32" cy="32" r="7" fill="#12252d"/>
+    <circle cx="29" cy="28" r="3" fill="#fff" stroke="none"/>
+  </g>
+  <g transform="translate(128)">
+    <use xlink:href="#frame"/>
+    <path d="M11 18L32 10 53 18Q52 42 32 55Q12 42 11 18Z"/>
+    <path d="M17 22L32 16 47 22Q46 38 32 48Q18 38 17 22Z" fill="#295475"/>
+    <path d="M27 21H37V43H27Z" fill="url(#steel)"/>
+  </g>
+  <g transform="translate(192)">
+    <use xlink:href="#frame"/>
+    <path d="M14 14H22V21H28V14H36V21H42V14H50V28L44 31 48 50H16L20 31 14 28Z"/>
+    <path d="M27 50V40Q32 32 37 40V50Z" fill="#12252d"/>
+    <path d="M20 30H44M18 45H26M38 45H46" fill="none" stroke="#754828"/>
+  </g>
+  <g transform="translate(256)">
+    <use xlink:href="#frame"/>
+    <circle cx="32" cy="32" r="20" fill="#883424"/>
+    <use xlink:href="#blade" transform="rotate(-45 32 32)"/>
+    <use xlink:href="#blade" transform="rotate(45 32 32)"/>
+  </g>
+  <g transform="translate(320)">
+    <use xlink:href="#frame"/>
+    <path d="M29 50V34L16 24 11 30V12H29L23 18 32 26 41 18 35 12H53V30L48 24 35 34V50Z"/>
+  </g>
+  <g transform="translate(384)">
+    <use xlink:href="#frame"/>
+    <use xlink:href="#row" x="32" y="24"/><use xlink:href="#row" x="32" y="40"/>
+  </g>
+  <g transform="translate(448)">
+    <use xlink:href="#frame"/>
+    <g transform="translate(32 32) scale(.8 1.15)">
+      <use xlink:href="#file" x="-21"/><use xlink:href="#file" x="-7"/><use xlink:href="#file" x="7"/><use xlink:href="#file" x="21"/>
+    </g>
+  </g>
+  <g transform="translate(512)">
+    <use xlink:href="#frame"/>
+    <use xlink:href="#file" x="20" y="20"/><use xlink:href="#file" x="44" y="20"/>
+    <use xlink:href="#file" x="20" y="44"/><use xlink:href="#file" x="44" y="44"/>
+  </g>
+  <g transform="translate(576)">
+    <use xlink:href="#frame"/>
+    <use xlink:href="#row" x="32" y="24"/>
+    <use xlink:href="#file" x="25" y="40"/><use xlink:href="#file" x="39" y="40"/>
+  </g>
+  <g transform="translate(640)">
+    <use xlink:href="#frame"/>
+    <use xlink:href="#file" x="32" y="17"/>
+    <use xlink:href="#file" x="25" y="31"/><use xlink:href="#file" x="39" y="31"/>
+    <use xlink:href="#row" x="32" y="45"/>
+  </g>
+  <g transform="translate(704)">
+    <use xlink:href="#frame"/>
+    <use xlink:href="#file" x="32" y="21"/>
+    <use xlink:href="#file" x="17" y="38"/><use xlink:href="#file" x="47" y="38"/>
+  </g>
+  <g transform="translate(768)">
+    <use xlink:href="#frame"/>
+    <use xlink:href="#file" x="32" y="16"/><use xlink:href="#file" x="32" y="48"/>
+    <use xlink:href="#file" x="16" y="32"/><use xlink:href="#file" x="48" y="32"/>
+  </g>
+  <g transform="translate(832)">
+    <use xlink:href="#frame"/>
+    <use xlink:href="#file" x="32" y="16"/>
+    <use xlink:href="#file" x="32" y="16" transform="rotate(90 32 32)"/>
+    <use xlink:href="#file" x="32" y="16" transform="rotate(180 32 32)"/>
+    <use xlink:href="#file" x="32" y="16" transform="rotate(270 32 32)"/>
+  </g>
+</svg>

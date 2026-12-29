@@ -52,3 +52,77 @@ mod tests {
         assert_eq!(march_arrival(true, true, false), 0);
     }
 }
+
+// Movement 8. Manual p. 109. Automatic engagement is subordinate to
+// direct player orders. Preserve the previous retaliation-only mode (0).
+const SCOUT: u32 = 1;
+const STAND: u32 = 2;
+const GUARD: u32 = 3;
+const AGGRESSIVE: u32 = 4;
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn behaviour_valid(version: u32, mode: u32) -> bool {
+    version == 8 && mode <= AGGRESSIVE
+}
+
+/// 0 ignores the contact, 1 fires without moving, 2 intercepts.
+/// Distances are squared. Visibility uses the unit's own sight, not team sight.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn behaviour_action(
+    mode: u32,
+    visible: bool,
+    distance: f64,
+    home: f64,
+    reach: f64,
+) -> u32 {
+    if !visible || !distance.is_finite() || distance < 0. || !reach.is_finite() || reach < 0. {
+        return 0;
+    }
+    let in_range = distance <= (reach + 1e-8).powi(2);
+    match mode {
+        GUARD if !(0. ..=144.).contains(&home) => 0,
+        STAND | GUARD | AGGRESSIVE if in_range => 1,
+        GUARD | AGGRESSIVE => 2,
+        _ => 0,
+    }
+}
+
+/// Candidate retreat vectors, checked against terrain by the host. First
+/// try straight back, then either diagonal. Shorten near a bank or map edge.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn scout_offset(mode: u32, dx: f64, dz: f64, attempt: u32, z_axis: bool) -> f64 {
+    if mode != SCOUT || attempt >= 9 || !dx.is_finite() || !dz.is_finite() {
+        return f64::NAN;
+    }
+    let side = [0., 1., -1.][attempt as usize % 3];
+    let (x, z) = if dx == 0. && dz == 0. {
+        (1., 0.)
+    } else {
+        (dx - side * dz, dz + side * dx)
+    };
+    let length = [6., 3., 1.][attempt as usize / 3];
+    length * (if z_axis { z } else { x }) / (x * x + z * z).sqrt()
+}
+
+#[test]
+fn behaviour_respects_sight_range_and_post() {
+    for mode in 0..=4 {
+        assert!(behaviour_valid(8, mode));
+        assert!(!behaviour_valid(7, mode));
+        assert_eq!(behaviour_action(mode, false, 1., 1., 10.), 0);
+    }
+    assert!(!behaviour_valid(8, 5));
+    assert_eq!(behaviour_action(SCOUT, true, 1., 1., 2.), 0);
+    assert_eq!(behaviour_action(STAND, true, 4., 1., 2.), 1);
+    assert_eq!(behaviour_action(STAND, true, 5., 1., 2.), 0);
+    assert_eq!(behaviour_action(GUARD, true, 9., 144., 2.), 2);
+    assert_eq!(behaviour_action(GUARD, true, 1., 144.1, 2.), 0);
+    assert_eq!(behaviour_action(AGGRESSIVE, true, 9., 200., 2.), 2);
+    for attempt in 0..9 {
+        let x = scout_offset(SCOUT, 3., 4., attempt, false);
+        let z = scout_offset(SCOUT, 3., 4., attempt, true);
+        assert!(3. * x + 4. * z > 0.);
+        assert!((x.hypot(z) - [6., 3., 1.][attempt as usize / 3]).abs() < 1e-9);
+    }
+    assert!(scout_offset(STAND, 1., 1., 0, false).is_nan());
+}
