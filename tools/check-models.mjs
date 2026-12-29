@@ -41,7 +41,7 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   house:{
-    builder:'houseModel',module:'web/house.js',epochAware:false,
+    builder:'houseModel',module:'web/house.js',epochAware:true,
     materials:['PBR clay/wood/reed maps with vertex colours and dyed timber','castShadow/receiveShadow'],
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],

@@ -1,0 +1,7 @@
+export const epochModelTypes=new Set(['wall','gate','tower','house'])
+export const EPOCH_STYLES=4
+
+export function epochStyle(epoch){
+  const value=Number.isFinite(epoch)?Math.floor(epoch):3
+  return value<=5?0:value<=8?1:value<=11?2:3
+}

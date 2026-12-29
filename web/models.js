@@ -52,7 +52,7 @@ export async function models(benchmark=false){
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type)
     if(e.type==='hospital')return hospitalModel(colors[e.owner])
     if(e.type==='university')return universityModel(colors[e.owner])
-    if(e.type==='house')return houseModel(colors[e.owner],e.id)
+    if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner])
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type)
     if(!benchmark && (e.type==='villager'||e.type==='soldier')){
