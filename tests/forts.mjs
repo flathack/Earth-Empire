@@ -8,7 +8,8 @@ const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-const errors=[],games=[]
+const errors=[],games=[],sockets=[]
+const connectTimeout=process.env.LITE?90000:30000
 const profile=process.env.PROFILE==='EE'?'EE':'AoC'
 const kind='wall'
 const url=origin+'/?room=forts-'+profile+'-'+Date.now()+'&profile='+profile+'&startEpoch=14&stock=deathmatch'+(process.env.LITE?'&lite=1&fps=2':'')
@@ -17,13 +18,18 @@ async function join(i){
   p.setDefaultTimeout(30000)
   await p.addInitScript(lang=>localStorage.setItem('language',lang),i===0?(profile==='EE'?'de':'en'):(profile==='EE'?'en':'de'))
   p.on('pageerror',err=>errors.push(err.message))
-  p.on('websocket',s=>s.on('framereceived',({payload})=>{
-    const packet=JSON.parse(payload)
-    if(packet.type==='state')games[i]=packet.game
-    if(packet.type==='error')errors.push(packet.message)
-  }))
+  p.on('websocket',s=>{
+    sockets[i]=(sockets[i]??0)+1
+    const generation=sockets[i]
+    s.on('framereceived',({payload})=>{
+      if(generation!==sockets[i])return
+      const packet=JSON.parse(payload)
+      if(packet.type==='state')games[i]=packet.game
+      if(packet.type==='error')errors.push(packet.message)
+    })
+  })
   await p.goto(url)
-  await p.locator('#status').getByText(/online/).waitFor()
+  await p.locator('#status').getByText(/online/).waitFor({timeout:connectTimeout})
   return p
 }
 const a=await join(0)
@@ -72,12 +78,17 @@ try{
   await a.click('#sight-mode')
   await a.locator('#sight-mode[data-mode=solid]').waitFor()
   await snap('built')
+  const forts=g=>g.entities.filter(e=>['wall','gate','tower'].includes(e.type))
+    .map(({id,type,owner,x,z,buildLeft})=>({id,type,owner,x,z,buildLeft}))
+  const saved=forts(games[0]),before=games[0].tick
+  // Invalidate the previous socket before navigation, including in-flight frames.
+  sockets[0]++
   games[0]=null
-  await a.reload()
-  await a.locator('#status').getByText(/online/).waitFor()
-  await until(()=>games[0]?.entities.some(e=>e.type==='tower'))
-  assert.deepEqual(walls(games[0]).map(e=>[e.x,e.z]),points)
-  assert.equal(walls(games[1]).length,0)
+  await a.reload({waitUntil:'domcontentloaded',timeout:connectTimeout})
+  await until(()=>games[0]?.tick>before&&games[1]?.tick>before,connectTimeout)
+  await a.locator('#status').getByText(/2\/2 online/).waitFor({timeout:connectTimeout})
+  assert.deepEqual(forts(games[0]),saved)
+  assert.deepEqual(forts(games[1]),[])
   if(!process.env.LITE){
     const fps=await a.evaluate(async()=>{
       const frame=()=>new Promise(requestAnimationFrame)
