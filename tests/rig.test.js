@@ -144,3 +144,35 @@ test('rifle and mortar grips survive LOD, recoil and return to rest',()=>{
     releaseRig(unit)
   }
 })
+
+test('polearms clear the ground and pivot at the palm through stride and thrust',()=>{
+  const point=new Vector3(),palm=new Vector3()
+  for(const gear of ['spear','pike','halberd']){
+    const unit=person(true,0x4398cc,0,gear),skin=mesh(unit)
+    const fore=unit.children[2].children[1].children[0]
+    const shaft=fore.children[0]
+    const bone=skin.skeleton.bones.indexOf(shaft)
+    for(const distance of [10,38,64]){
+      detail(unit,distance)
+      const {position,skinIndex}=skin.geometry.attributes
+      const ends=[]
+      for(let i=0;i<position.count;i++){
+        if(skinIndex.getX(i)!==bone)continue
+        point.fromBufferAttribute(position,i).applyMatrix4(skin.skeleton.boneInverses[bone])
+        if(point.y< -1)ends.push(point.clone())
+      }
+      assert.ok(ends.length)
+      for(const type of ['idle','move','attack']){
+        for(let i=0;i<=100;i++){
+          if(type==='move')unit.position.z+=.0136
+          pose(unit,{id:0,order:{type}},i*10,type==='move')
+          unit.updateMatrixWorld(true)
+          palm.set(0,-.329,0).applyMatrix4(fore.matrixWorld)
+          assert.ok(point.setFromMatrixPosition(shaft.matrixWorld).distanceTo(palm)<1e-6)
+          for(const end of ends)assert.ok(point.copy(end).applyMatrix4(shaft.matrixWorld).y>=0,gear+' '+type)
+        }
+      }
+    }
+    releaseRig(unit)
+  }
+})

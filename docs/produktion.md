@@ -8,6 +8,8 @@ Zunächst nur eine Halle, einen animierten Siedler, eine Baumgruppe und ein Stü
 
 ## 2. Asset-Workflow
 
+Der [Blender- und WASM-Importtest](asset-import.md) prüft die ersten Projektmodelle für den Rust-Client.
+
 - Blender in Metern, Godot mit einer Einheit pro Meter. Ursprung am Boden, bei Figuren zwischen den Füßen. Gebäude mit dokumentierter Grundfläche, Eingang und Sammelpunkt.
 - Eigene Quellen außerhalb des öffentlichen Repos aufbewahren. Für das Spiel glTF 2.0 als GLB mit angewendeter Skalierung exportieren. Albedo ohne eingebackene Beleuchtung, Normalen und ORM für PBR. Die erste Figur benötigt Idle, Laufen, Fällen und Steinabbau.
 - Pro Modell Herkunft, Urheber, Lizenz, Bearbeitungen und Freigabe zur Weitergabe in assets/catalog.csv dokumentieren. Keine Installationsmedien in Git ablegen.

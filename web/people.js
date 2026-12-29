@@ -260,7 +260,10 @@ export function pose(node,e,ms,moving){
     if(fore.children.length){
       const tool=fore.children[0]
       const polearm=gear==='spear'||gear==='pike'||gear==='halberd'
-      const swing=gear==='bow'?.16:gear==='javelin'?strike*1.65:polearm?strike*1.45:-.45+strike*2.12
+      // Keep the 1.035 m butt above the ground as the hand drops during
+      // gait and combat. Tilt around the palm without moving the grip.
+      const carry=moving?.6:firing?.33:0
+      const swing=gear==='bow'?.16:gear==='javelin'?strike*1.65:polearm?carry+(1.45-carry)*strike:-.45+strike*2.12
       tool.rotation.x=-fore.rotation.x-arm.rotation.x-bend+(i?swing:Math.PI/2)
     }
   }
