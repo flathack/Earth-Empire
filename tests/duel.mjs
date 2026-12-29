@@ -72,6 +72,7 @@ try{
   const winner=views[0].winner
   for(const [i,page] of seats.entries()){
     await page.locator('#notice').getByText(i===winner?'Sieg':'Niederlage').waitFor()
+    assert.equal(await page.locator('#actions button').count(),0)
     await page.screenshot({path:folder+'/player-'+i+'.png'})
   }
   const result={room,winner,tick:views[0].tick,actions:[...actions],rejoined,errors}

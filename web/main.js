@@ -55,7 +55,7 @@ for(const tech of technologies)names[tech.id]=tech[lang]
 const errors={targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],rallySite=null,building=false,previous='',start,focused=false
 function send(type,extra={}){
-  if(graphicsLost)return
+  if(graphicsLost||game?.winner!=null)return
   if(ws.readyState!==1)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify({type:'command',seq:++seq,cmd:{type,ids,...extra}}))
 }
@@ -84,7 +84,7 @@ function refresh(){
     (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
   if(unit)$('info').textContent+=' · '+t('Angriff')+' '+unit.attack+' · '+t('Reichweite')+' '+unit.range
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
-  const signature=[...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[game.winner,...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -92,7 +92,7 @@ function refresh(){
     const button=document.createElement('button')
     button.textContent=label.split(' ').map(t).join(' ');button.onclick=fn;actions.append(button);return button
   }
-  if(e?.owner!==player||e.buildLeft)return
+  if(game.winner!=null||e?.owner!==player||e.buildLeft)return
   if(e.type==='villager'){
     const build=(kind,cost)=>action(names[kind]+' · '+cost+' '+names.wood,()=>{
       building=kind;notice('Bauplatz anklicken · Esc zum Abbrechen',0)
@@ -160,7 +160,10 @@ function connect(){
     }
     $('status').textContent=solo?t('Einzelspieler · gegen Computer'):t('Spieler')+' '+(player+1)+' · '+m.online.length+'/'+game.players.length+' online'
     refresh()
-    if(game.winner!=null)notice(game.winner===player?'Sieg':'Niederlage',0)
+    if(game.winner!=null){
+      rallySite=null;building=false
+      notice(game.winner===player?'Sieg':'Niederlage',0)
+    }
   }
   ws.onclose=e=>{
     if(e.code===4001)return notice('Spielplatz in einem anderen Fenster geöffnet',0)
@@ -173,7 +176,7 @@ const groups=new Map()
 const box=$('box')
 function rally(x,z,target){
   const site=ids.length===1&&game?.entities.find(e=>e.id===ids[0]&&e.owner===player)
-  if(!site||site.buildLeft||!['town','barracks','archery'].includes(site.type))return false
+  if(game?.winner!=null||!site||site.buildLeft||!['town','barracks','archery'].includes(site.type))return false
   const gather=site.type==='town'&&target&&!target.remembered&&
     (target.owner===-1||target.type==='farm'&&target.owner===player)
   send('rally',gather?{target:target.id}:{x,z})
@@ -216,7 +219,7 @@ canvas.onpointerup=e=>{
   }
 }
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){rallySite=null;building=false;notice('')}
+  if(e.key==='Escape'&&game?.winner==null){rallySite=null;building=false;notice('')}
   if(lobby.open||!game)return
   if(e.code.startsWith('Digit')){
     const slot=e.code.slice(-1)

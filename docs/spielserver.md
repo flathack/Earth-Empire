@@ -30,6 +30,8 @@ docker compose cp earth:/data/Flusswacht.json.auto-1 local/sicherung.json
 node tools/verify-save.mjs local/sicherung.json
 ```
 
+Mehrere lokale Kopien lassen sich gemeinsam mit `node tools/verify-save.mjs local/sicherung-*.json` prüfen. Bei einer fehlerhaften Datei prüft das Werkzeug alle weiteren Kopien und endet mit Fehlerstatus. Eine ungültige JSON-Datei führt zu einer Meldung ohne Auszug aus dem Spielstand.
+
 Der Server verwendet beim Start die Hauptdatei. Bei einem Konflikt zwischen gespeichertem Regelprofil und der Ausgangslage des Befehlsprotokolls bricht der Beitritt mit einer Fehlermeldung ab. Die gespeicherten Regeln haben weiterhin Vorrang vor den Lobby-Einstellungen eines beitretenden Spielers. Es gibt keinen automatischen Rücksprung auf einen älteren Stand.
 
 `node --test tests/saves.test.js tests/server.test.js` prüft die Rotation, den Serverzeitpunkt, inkompatible Profile und die Wiederaufnahme einer laufenden Schlacht für beide Profile. Die Vergleichsläufe prüfen 500 aufeinanderfolgende Simulationszustände sowie das Sichtsystem am Ende. Die KI entscheidet anhand der aktuellen Sicht und verwendet in Flusswacht keinen Zufallsgenerator. Ein Abspieler im Browser, ein Zufallszustand für künftige Zufallskarten und Versionsmigrationen sind noch offen.
@@ -41,3 +43,9 @@ Am 29.12.2026 lief der Docker-Stand 02f2aba in zwei isolierten Chromium-Profilen
 Beide Seiten errichteten eine weitere Kaserne, sammelten Rohstoffe, bildeten Truppen aus, erforschten die Handaxt und wechselten in die Bronzezeit. Spieler 2 gewann bei Tick 1669. Die erste Seite zeigte Niederlage, die zweite Sieg. In beiden Browsern traten keine gemeldeten Skriptfehler auf.
 
 Die lokale Wiederholung des aus dem Volume kopierten Spielstands reproduzierte alle 17 Prüfpunkte und den Endzustand aus 138 Befehlen. Die Endprüfsumme dieses Laufs lautet `6eed2e24be36352b8fa72cb0c9bc74488bbe526af975d9ce72ba42ed5887808e`. Die Zeitpunkte neu gesendeter Befehle hängen bei einer neuen Browserpartie von der Verbindungs- und Renderlatenz ab. Nur die Wiederholung des konkreten Befehlsprotokolls muss dieselbe Prüfsumme liefern.
+
+## Duell mit Infanterie und Wiederaufnahme
+
+Der Lauf mit 24c78e6 begann im Standardprofil mit zwei Chromium-Clients. Der zweite Client kehrte nach Schritt 403 zurück. Der Testprozess endete bei Schritt 2.314 durch SIGTERM. Die gesicherte Partie reproduzierte bis dahin 225 Befehle und 23 Prüfpunkte. Für die Fortsetzung wurden nur in einer isolierten Kopie beide Testplätze für neue Browserprofile freigegeben. Der Quellraum blieb erhalten. Diese Prüfung umfasst damit zwei getrennte Browsersitzungen.
+
+Der Docker-Server mit 6e65aa0 führte die Kopie ab Schritt 2.314 fort. Nach einem weiteren Seiten-Reload gewann Spieler 2 in Schritt 3.879. Beide Clients zeigten das richtige Ergebnis. Bau, Rohstoffgewinnung, Ausbildung, Forschung, Epochenaufstieg, Bewegung und Angriff waren im Protokoll vertreten. Die Wiederholung aller 297 Befehle bestätigte 39 Prüfpunkte einschließlich Endzustand mit SHA-256 `f2762eb87727c1fd24e54673c8ea7068e5167da7c61c68e37746148a1a09ebea`. Auch die drei Sicherungen bei 3.600, 3.700 und 3.800 Schritten bestanden separat.

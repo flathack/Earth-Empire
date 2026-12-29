@@ -1,6 +1,7 @@
+import {spawnSync} from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs'
+import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createGame,command,step} from '../src/sim.js'
@@ -53,4 +54,19 @@ for(const profile of ['EE','AoC'])test(profile+' rotating saves resume a live fi
   assert.equal(checksum(replay(restored.replay,game.tick)),checksum(game))
   saveMatch(file,restored)
   assert.equal(readdirSync(dir).length,4)
+})
+
+test('batch verification reports damaged saves and continues with subsequent copies',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'river-batch-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const file=join(dir,'match.json'),bad=file+'.auto-1'
+  const game=createGame(),fog=updateVision(game)
+  const data={version:1,seats:[null,null],game,fog,replay:recordFrom(game,fog)}
+  saveMatch(file,data)
+  writeFileSync(bad,'{"private":"not-for-logs",')
+  const result=spawnSync(process.execPath,['tools/verify-save.mjs',bad,file],{encoding:'utf8'})
+  assert.equal(result.status,1)
+  assert.match(result.stderr,/Invalid JSON/)
+  assert.doesNotMatch(result.stderr,/not-for-logs/)
+  assert.match(result.stdout,/Replay OK/)
 })
