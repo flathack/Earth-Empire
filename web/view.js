@@ -210,7 +210,7 @@ export async function view(canvas,map,onRecovered){
       if(!old||old.userData.unit!==e.unit||old.userData.type!==e.type){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner])??model(e,byId.get(e.unit)?.gear)
+          fishingModel(e.type,colors[e.owner],e.transport)??model(e,byId.get(e.unit)?.gear)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.type=e.type

@@ -13,6 +13,7 @@ export function completeUpgrade(game,owner,id){
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue
     if(e.unit===unit.previous)equip(e,unit)
+    for(const passenger of e.passengers??[])if(passenger.unit===unit.previous)equip(passenger,unit)
     if(e.type==='barracks'||e.type==='archery'){
       for(const entry of e.queue){
         if(entry.kind==='soldier'&&entry.unit===unit.previous)entry.unit=id

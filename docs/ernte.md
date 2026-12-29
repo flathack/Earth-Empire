@@ -67,3 +67,23 @@ Ein Bürger baut bei (−12,12345 | 4,23891). Nach 120 Schritten wird das Boot b
 Die [Simulationstests](../tests/fishing.test.js) vergleichen Prüfsummen nach durchgehendem Spiel, Laden auf der Rückfahrt und Replay. Sie prüfen außerdem zwei Boote am letzten Fang, gesperrte Ausfahrt, Verlust und Neubau des Hafens, Teilmengen und Verbesserungen. Neue Partien setzen `fishing: 1`. Bestehende Spielstände ohne diese Version erhalten keine nachträglichen Fischgründe.
 
 Die [Browserprüfung](../tests/fishing.mjs) verwendet vier Bürger. Chromium mit Vulkan auf einer RTX 5070 Ti bei 1280 × 800 zeigte 1220 Nahrung nach der ersten Lieferung und rund 60 Animationsaufrufe pro Sekunde während 1,5 Sekunden. Die Messung beschreibt eine kleine Siedlung.
+
+## Transport am Hafen
+
+In neuen Partien ab Epoche II einen Hafen errichten und **Transportboot** wählen. Das größere Boot trägt eine zusätzliche Bahn in Teamfarbe mitten im Segel und hat Sitzbänke statt Fischkörben.
+
+1. Das Boot am Ufer anhalten. Bis zu vier eigene Bürger und Soldaten am Ufer markieren und das Boot rechts anklicken. Die ganze Gruppe muss sich innerhalb von 6 m befinden und an Bord passen.
+2. Das Transportboot wählen. Ein Rechtsklick auf schiffbares Wasser bewegt es. Die Brücke trennt weiterhin die beiden Flussabschnitte. Zur Überfahrt das Boot auf die andere Seite der Flussmitte fahren.
+3. Nach dem Anhalten mit Rechtsklick auf freies Land am nahen Ufer aussteigen. Der Server prüft zuerst alle Plätze. Wenn der Platz für die Gruppe fehlt, bleiben alle an Bord. Auf erzeugten Landschaften gelten die tatsächlichen Wasser- und Landflächen.
+
+![Ausgewählter Transporter mit einem Passagier nach der Wiederverbindung](bilder/transport/an-bord.jpg)
+
+Der [Rust-Kern](../crates/earth-sim/src/transport.rs) legt vorläufig vier Plätze, 100 Holz, 60 Ticks Bauzeit, 240 Lebenspunkte und die Übergangsdistanz fest. Das Boot nutzt die Bewegung und Zielklasse des ersten Fischerboots. Fischfang und dessen Aufwertungen bleiben den Fischerbooten vorbehalten. Die [Recherche](recherche/einheiten.md) belegt den Hafen als Produktionsstätte. Für die genannten Transportwerte fehlt der Abgleich mit der Gold Edition.
+
+Das [Einschiffen](../src/transport.js) löscht den laufenden Befehl. Gesundheit, laufende Abklingzeit, bereits getragene Rohstoffe und Kennung bleiben erhalten. Nur der Eigentümer sieht die Ladung. Passagiere zählen zur Bevölkerung und erhalten abgeschlossene Typwechsel. Sie können weder sehen noch kämpfen. Beim Untergang gehen sie verloren. Alte Spielstände ohne `transport:1` verwenden den bisherigen Hafen.
+
+### Überfahrt prüfen
+
+- `npm test` prüft mit [EE und AoC](../tests/transport.test.js) das Speichern während der Fahrt, Landung und Replay, außerdem Eigentümerwechsel in manipulierten Daten, Sichtschutz, Überladung und das freie Gelände auf einer erzeugten Karte. Beim Beschuss durch einen Handkanonier sinkt die Gesundheit des letzten beladenen Schiffs von 240 über 175, 110 und 45 auf 0. Erst dann gewinnt die Gegenseite.
+- Nach dem Start in Docker prüfen `node tests/transport.mjs` und `node tests/fishing.mjs` die Bedienung und den Fischfang. In Chromium 161 mit Vulkan auf einer RTX 4090, Ryzen 9 9900X3D, 1280 × 800 erreichten beide Versuche 60 Bilder/s. Nach Wiederverbindung während der Fahrt kam Bürger 3 in AoC am Nordufer bei ungefähr (−21,395 / −4,718) an. Die Aufnahmen von Hafen, Stapellauf, beladenem Boot und Landung liegen in `build/transport/`.
+- U-Boote und ihre Entdeckung, Flugzeuge, Träger, Luftabwehr und strategische Angriffe bleiben offen.

@@ -137,7 +137,7 @@ function pier(team){
 }
 
 let keel
-function vessel(team){
+function vessel(team,transport){
   keel??=hull()
   const w=workshop()
   // A short, raked mast supports a square linen sail with painted selvages.
@@ -156,13 +156,18 @@ function vessel(team){
       p.setXYZ(k,.17-.36*z+sin(PI*t)*(.32-.09*u*u),.76+1.436*t+.094*u*u*(1-t),z)
     }
     cloth.computeVertexNormals()
-    w.add(cloth,i===0||i===8?team:i%2?linen:0xdbccaa,stripe)
+    w.add(cloth,i===0||i===8||transport&&i===4?team:i%2?linen:0xdbccaa,stripe)
   }
-  w.creel(-.8,.064,.18,.192)
-  w.creel(-.92,.064,-.18,.154)
+  if(transport){
+    for(const x of [-1.12,-.59,.66,1.13])
+      w.add(new T.BoxGeometry(.27,.055,.82).translate(x,.19,0),ash)
+  }else{
+    w.creel(-.8,.064,.18,.192)
+    w.creel(-.92,.064,-.18,.154)
+  }
   const rig=w.finishBatch()
   rig.add(keel.clone())
-  rig.scale.setScalar(.68)
+  rig.scale.setScalar(transport?.83:.68)
   rig.rotation.y=-PI/2
   const root=new T.Group()
   root.add(rig)
@@ -187,10 +192,10 @@ function shoal(){
   return root
 }
 
-export function fishingModel(type,team){
+export function fishingModel(type,team,transport=false){
   if(!['dock','boat','fish'].includes(type))return null
-  const key=type+':'+team
-  if(!templates.has(key))templates.set(key,type==='dock'?pier(team):type==='boat'?vessel(team):shoal())
+  const key=type+':'+team+':'+transport
+  if(!templates.has(key))templates.set(key,type==='dock'?pier(team):type==='boat'?vessel(team,transport):shoal())
   return templates.get(key).clone()
 }
 

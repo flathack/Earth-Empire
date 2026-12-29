@@ -98,7 +98,7 @@ const scene=await view(canvas,$('map'),resumeInput).catch(error=>{
   $('actions').inert=true
   throw error
 })
-const names={refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
 const marchLabels={
@@ -106,6 +106,8 @@ const marchLabels={
   deep:'Tiefer Keil',shallow:'Flacher Keil',circle:'Kreis nach vorn',outward:'Kreis nach außen'
 }
 const errors={
+  hold:'Ein angehaltenes Transportboot mit passenden Plätzen wählen',
+  beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
   shore:'Hafen am Flussufer mit freier Ausfahrt platzieren',
   water:'Schiffbares Wasser auf derselben Seite der Brücke wählen',
   tribute:'Tribut abgelehnt.',
@@ -232,7 +234,7 @@ function refresh(){
   const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
     +'<span id="population"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
-  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
+  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.transport?'transport':e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
   const progress=$('progress')
@@ -242,7 +244,10 @@ function refresh(){
     progress.max=job?.total??e.buildTotal
     progress.value=progress.max-(job?.left??e.buildLeft)
   }
-  if(e?.type==='boat'&&e.owner===player){
+  if(e?.transport&&e.owner===player){
+    $('info').textContent+=' · '+t('Passagiere')+' '+e.passengers.length+'/'+kernel.transport_capacity()
+    $('info').textContent+=' · '+t(e.passengers.length?'Rechtsklick auf freies Ufer zum Anlanden':'Einheiten am Ufer auswählen und Boot rechts anklicken')
+  }else if(e?.type==='boat'&&e.owner===player){
     $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
     if(e.order?.type==='gather'||e.order?.type==='unload'){
       const returning=e.order.returning||e.load&&!game.entities.some(s=>s.id===e.order.target)
@@ -320,7 +325,7 @@ function refresh(){
     action(t('Anhalten')+' · '+shortcut('stop',t),stopSelection).id='stop'
   }
   if(fleet){
-    action(t('Fischgrund zeigen'),showFish)
+    if(units.some(u=>u.type==='boat'&&!u.transport))action(t('Fischgrund zeigen'),showFish)
     return
   }
   if(e.buildLeft){
@@ -343,6 +348,11 @@ function refresh(){
   if(e.type==='dock'){
     const train=action(names.boat+' · '+kernel.boat_wood()+' '+names.wood,()=>send('train',{kind:'boat'}))
     train.disabled=free<1
+    if(game.transport){
+      const ferry=action(names.transport+' · '+kernel.transport_wood()+' '+names.wood,()=>send('train',{kind:'transport'}))
+      ferry.disabled=free<1
+      ferry.title='♥ '+kernel.transport_hp()+' · '+kernel.transport_capacity()+' '+t('Passagiere')+' · '+kernel.transport_ticks()/10+' s'
+    }
     const level=p.boatLevel??0
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
     if(cost){
@@ -507,8 +517,17 @@ function sail(units,hit,target){
   const fish=target?.type==='fish'&&!target.remembered
   const fleet=units.filter(u=>u.type==='boat')
   if(!fleet.length){
+    if(target?.transport&&target.owner===player&&units.length){
+      send('board',{ids:units.map(u=>u.id),target:target.id})
+      return true
+    }
     if(!fish)return false
     notice('Fischerboot auswählen')
+    return true
+  }
+  if(fleet.length===1&&fleet[0].transport&&fleet[0].passengers.length&&
+    !target&&!boatPoint(game.settings,hit.x,hit.z)){
+    send('disembark',{ids:[fleet[0].id],x:hit.x,z:hit.z})
     return true
   }
   if(target?.type==='dock'&&target.owner===player&&!target.buildLeft){
@@ -524,7 +543,7 @@ function sail(units,hit,target){
     return true
   }
   const x=fish?target.x:hit.x
-  const actors=fleet.filter(u=>sameArm(u.x,x))
+  const actors=fleet.filter(u=>(!fish||!u.transport)&&sameArm(u.x,x))
   if(!actors.length){
     notice(orderError('water'))
     return true
@@ -644,7 +663,7 @@ canvas.ondblclick=e=>{
   const target=game.entities.find(unit=>unit.id===hit.id&&unit.owner===player&&'order'in unit)
   if(!target)return
   const visible=new Set(scene.rectangle(0,0,innerWidth,innerHeight,player))
-  ids=game.entities.filter(unit=>visible.has(unit.id)&&unit.type===target.type&&unit.unit===target.unit).map(unit=>unit.id)
+  ids=game.entities.filter(unit=>visible.has(unit.id)&&unit.type===target.type&&unit.transport===target.transport&&unit.unit===target.unit).map(unit=>unit.id)
   refresh()
 }
 let lastGroup
