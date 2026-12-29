@@ -1,4 +1,4 @@
-import {t} from './language.js'
+import {difficultyLabel,t} from './language.js'
 import {epochs} from './epochs.js'
 import {colors} from './models.js'
 
@@ -125,7 +125,7 @@ export function teamRoom(room,emit,resign,solo){
     const lang=document.documentElement.lang
     const {profile,startEpoch,endEpoch}=game.settings
     $('waiting-settings').textContent=t('Flusswacht')+' · '+profile+' · '+epochs[startEpoch][lang]+' – '+epochs[endEpoch][lang]+
-      ' · '+onlineCount({game,lobby,online})
+      ' · '+difficultyLabel(game.settings)+' · '+onlineCount({game,lobby,online})
     if(!waiting.open){
       // Build the invitation from public room data only.
       const url=new URL(location.pathname,location.origin)

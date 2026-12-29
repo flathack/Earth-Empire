@@ -10,10 +10,16 @@ export class IncompatibleSave extends Error {}
 // computer into a claimable seat or attach a saved key to a closed slot.
 function validRoster({lobby,roles,game,seats,solo,replay}){
   const initial=replay?.initial?.game?.roles
-  if(roles===undefined&&game.roles===undefined&&initial===undefined)return true
+  if(roles===undefined&&game.roles===undefined&&initial===undefined)
+    return !(game.settings?.difficulty&&(solo||game.teams))
   const waiting=lobby!==undefined
   const roster=waiting?roles:game.roles
-  if(solo||!Array.isArray(roster)||roster.length!==seats.length||!connectedRole(roster[0]))return false
+  if(solo){
+    return !waiting&&roles===undefined&&seats.length===2&&seats[1]==='computer'&&
+      game.roles?.[0]==='human'&&game.roles?.[1]==='computer'&&Array.isArray(game.roles)&&
+      game.roles.length===2&&(!replay||JSON.stringify(initial)===JSON.stringify(game.roles))
+  }
+  if(!Array.isArray(roster)||roster.length!==seats.length||!connectedRole(roster[0]))return false
   if(waiting){
     if(game.roles!==undefined||initial!==undefined)return false
   }else if(roles!==undefined||!game.teams||!opposingTeams(game.teams,roster)||

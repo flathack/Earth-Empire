@@ -8,7 +8,7 @@ import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings} from './settings.js'
 import {technologies,available} from './research.js'
-import {t} from './language.js'
+import {difficultyLabel,t} from './language.js'
 import {teamRoom,outcome,onlineCount} from './team-room.js'
 import {view} from './view.js'
 const $=id=>document.getElementById(id)
@@ -273,6 +273,10 @@ function connect(){
     game=m.game
     teams.sync(m,player)
     if(!focused&&!m.lobby){
+      if(solo||game.roles?.includes('computer')){
+        $('ai-difficulty').textContent=difficultyLabel(game.settings)
+        $('ai-difficulty').hidden=false
+      }
       const base=game.entities.find(e=>(observer()||e.owner===player)&&isTown(e.type))
       if(base){ids=[base.id];scene.center.set(base.x+2,0,base.z*.78)}
       if(observer())notice('Beobachter')

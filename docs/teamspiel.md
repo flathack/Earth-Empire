@@ -43,7 +43,7 @@ Das lokale Grundspielhandbuch beschreibt auf den gedruckten Seiten 25–26 den R
 
 Für die Startprüfung zählen auch Zuschauer zu den verbundenen Personen. Dadurch können zwei Menschen einer reinen KI-Partie zusehen. Das ist unsere Auslegung der Mindestzahl auf Seite 32. Die Originalregel für diesen Sonderfall ist noch zu prüfen. Die Flusskarte verwendet feste Teams. Direkteinstieg und Einzelspiel ohne Teamlobby bleiben verfügbar.
 
-Die AoC-Datei `readme_aoc.txt` beschreibt im Abschnitt „Difficulty Settings“ eine gemeinsame Schwierigkeitsstufe für die Computergegner sowie 66 % Schaden auf leicht und 150 % auf schwer. Die Flusssiedlung hat bislang ein einheitliches KI-Verhalten. Die getrennte Prüfung der Schadenswerte, Angriffshäufigkeiten und Spielstärken gehört zu [#23](https://github.com/flathack/Earth-Empire/issues/23).
+Die AoC-Datei `readme_aoc.txt` beschreibt im Abschnitt „Difficulty Settings“ eine gemeinsame Schwierigkeitsstufe für die Computergegner sowie 66 % Schaden auf leicht und 150 % auf schwer. Der Raum verwendet die beim Anlegen gewählte [Schwierigkeit](ki.md). Die tatsächliche Stufe steht in der Lobby und während der Partie unter der Epoche.
 
 ## Technische Prüfung
 
@@ -71,6 +71,6 @@ Der [Browsertest](../tests/slot-browser.mjs) läuft zweimal mit getrennten Chrom
 | EE | Nanozeitalter | 7 | 7 |
 | AoC | Weltraumzeitalter | 8 | 7 |
 
-Unabhängig davon simuliert der [Eroberungstest](../tests/slot-duel.test.js) auf der Flusskarte zwei Computer mit zwei Zuschauern und einem geschlossenen Platz. Beide Computer erreichten in beiden Profilen die Bronzezeit. Platz 2 gewann jeweils bei Schritt 1.863 mit 106 protokollierten Befehlen insgesamt. Der Test prüft den Endzustand nach dem erneuten Abspielen. Er läuft ohne Browser und erlaubt keine Aussage zur Grafikleistung.
+Vor der Erweiterung der KI um neue Siedlungen simulierte der [Eroberungstest](../tests/slot-duel.test.js) auf der Flusskarte zwei Computer mit zwei Zuschauern und einem geschlossenen Platz. Beide Computer erreichten in beiden Profilen die Bronzezeit. Platz 2 gewann jeweils bei Schritt 1.863 mit 106 protokollierten Befehlen insgesamt. Der Test prüft den Endzustand nach dem erneuten Abspielen. Die aktuellen Vergleichsläufe stehen im [KI-Bericht](ki.md). Er läuft ohne Browser und erlaubt keine Aussage zur Grafikleistung.
 
 Die [WebSocket-Tests](../tests/slots.test.js) prüfen zusätzlich die Rechte bei unterbrochener Gastgeberverbindung, ungültige Schlüssel, Serverneustart, Rollenverteilung und den Schutz privater Produktionsdaten in beiden Profilen.

@@ -1,3 +1,5 @@
+import {farmOrder} from './bot-farms.js'
+import {checkSite} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
 import {barracksOptions,defaultTroop} from '../web/army.js'
 import {advancement} from '../web/epochs.js'
@@ -11,6 +13,15 @@ const nearest = (from,items) => items.reduce((best,e) =>
 const resource = { berries:'food', iron:'iron', tree:'wood', gold:'gold', stone:'stone' }
 const threat = { soldier:0, villager:1, barracks:2, archery:2, house:3, town:3, capital:3, settlement:4, granary:4, farm:5 }
 
+// Manual p. 30 describes Medium as the default. AoC readme_aoc.txt
+// (Difficulty Settings) specifies relative aggression and frequency. Neither
+// source nor the extracted unit AI transitions gives strategic wave timings.
+// These 10 Hz river-scenario timings and army sizes are provisional for both
+// profiles. They do not alter economic costs or the rate of production.
+const easy={launch:900,limit:8}
+const medium={launch:600,limit:10}
+const hard={launch:300,limit:14}
+
 function siteFor(town,entities) {
   const side=Math.sign(town.z)
   for (const [dx,dz] of [[0,-8],[-6,-7],[6,-7],[-12,0],[12,0],[0,13]]) {
@@ -21,6 +32,29 @@ function siteFor(town,entities) {
         e.type==='barracks'||e.type==='archery'?4.25:e.owner<0?3.05:2.35))) return site
   }
   return null
+}
+
+// Place a depot just beyond a worked mine. The mineral deposit bonus
+// requires a source within sqrt(20) metres. Leave the town side open for
+// miners and test every candidate against the same rules as human orders.
+function miningSite(view,town,workers,resources,own,visible){
+  const depots=own.filter(e=>isDepot(e.type))
+  if(depots.length>=2)return
+  const mines=resources.filter(e=>['iron','gold','stone'].includes(e.type)&&
+    e.hp>=100&&distance(town,e)>=8&&e.z*town.z>0&&
+    !visible.some(enemy=>distance(enemy,e)<12))
+  for(const mine of mines){
+    const miner=workers.find(w=>w.order?.type==='gather'&&w.order.target===mine.id&&!w.load)
+    if(!miner)continue
+    const bearing=Math.atan2(mine.z-town.z,mine.x-town.x)
+    for(const offset of [0,1,-1,2,-2,3,-3,4,-4]){
+      const angle=bearing+offset*Math.PI/8
+      const x=mine.x+4.25*Math.cos(angle),z=mine.z+4.25*Math.sin(angle)
+      const index=Math.floor(z+50)*100+Math.floor(x+50)
+      if(view.vision[index]!=='2'||checkSite(view.entities,town.owner,'settlement',{x,z}).error)continue
+      return {type:'build',ids:[miner.id],kind:'settlement',x,z}
+    }
+  }
 }
 
 function explore(view,origin,units) {
@@ -39,9 +73,52 @@ function explore(view,origin,units) {
   return nearest(units[0],frontier) ?? {x,z}
 }
 
+function focus(result,army,visible) {
+  const priority=Math.min(...visible.map(e=>threat[e.type]))
+  const target=nearest(army[0],visible.filter(e=>threat[e.type]===priority))
+  const ids=army.filter(e=>e.order?.type!=='attack' || e.order.target!==target.id).map(e=>e.id)
+  if (ids.length) result.push({type:'attack',ids,target:target.id})
+}
+
+function deploy(result,view,{level,army,town,barracks,enemies,visible}) {
+  if (!army.length) return
+  const nearby=town&&level!==medium?visible.filter(e=>distance(e,town)<=17):[]
+  if (level===easy && town) {
+    // Defend immediately, otherwise keep a guard and dispatch occasional
+    // waves. Existing attacks finish before the next target is considered.
+    if (nearby.length) return focus(result,army,nearby)
+    if (view.tick<level.launch || view.tick%(visible.length?30:100)!==0) return
+    const guard=army.length>2?nearest(town,army):null
+    army=army.filter(e=>e!==guard&&e.order?.type!=='attack')
+    if (!army.length) return
+  }
+  if (visible.length) {
+    // Avoid pulling the entire assault back across the river to chase a
+    // single raider. Split only if there are also confirmed targets ahead.
+    if (level===hard && army.length>=4 && nearby.length && nearby.length<visible.length) {
+      const field=visible.filter(e=>!nearby.includes(e))
+      const ordered=army.slice().sort((a,b)=>distance(a,town)-distance(b,town))
+      const defenders=Math.min(Math.floor(army.length/2),nearby.length+1)
+      focus(result,ordered.slice(0,defenders),nearby)
+      focus(result,ordered.slice(defenders),field)
+    } else focus(result,army,visible)
+  } else if (view.tick>=level.launch || !town) {
+    const ready=army.filter(e=>!e.order)
+    if (ready.length) {
+      const origin=town??barracks[0]??army[0]
+      const goal=nearest(ready[0],enemies) ?? explore(view,origin,ready)
+      const move={type:'move',ids:ready.map(e=>e.id),x:goal.x,z:goal.z}
+      if (level===hard) move.engage=true
+      result.push(move)
+    }
+  }
+}
+
 export function botCommands(view,player) {
   const p=view.players[player]
   if (!p || p.resigned || view.winner!==null) return []
+  const difficulty=view.settings?.difficulty
+  const level=difficulty==='easy'?easy:difficulty==='hard'?hard:medium
   const own=view.entities.filter(e=>e.owner===player)
   const town=own.find(e=>isTown(e.type))
   const barracks=own.filter(e=>e.type==='barracks')
@@ -60,12 +137,21 @@ export function botCommands(view,player) {
     for (const [key,n] of entries) funds[key]-=n
     return true
   }
-  const idle=workers.filter(e=>!e.order)
-  const building=barracks.find(e=>e.buildLeft)
+  const building=own.find(e=>e.buildLeft)
+  if(town&&!building&&workers.length){
+    const order=farmOrder(view,town,own,workers,resources)
+    if(order&&(order.type==='gather'||pay(order.kind)))result.push(order)
+  }
+  const idle=workers.filter(e=>!e.order&&result[0]?.ids[0]!==e.id)
+  if(town&&!result.length&&!building&&workers.length>=4&&barracks.length>=2&&
+    funds.wood>=costs.settlement.wood+(barracks.length<required?costs.barracks.wood:0)){
+    const site=miningSite(view,town,workers,resources,own,visible)
+    if(site&&pay('settlement'))result.push(site)
+  }
   if (town && idle.length) {
     if (building && !workers.some(e=>e.order?.type==='build' && e.order.target===building.id)) {
       result.push({ type:'build',ids:[idle.shift().id],target:building.id })
-    } else if (barracks.length<required) {
+    } else if (!result.length&&barracks.length<required) {
       const site=siteFor(town,view.entities)
       if (site && pay('barracks')) result.push({ type:'build',ids:[idle.shift().id],kind:'barracks',...site })
     }
@@ -101,7 +187,7 @@ export function botCommands(view,player) {
   const offers=p.upgrades?barracksOptions(profile,p).upgrade:[]
   const busy=new Set(barracks.flatMap(b=>b.queue.filter(j=>j.kind==='upgrade').map(j=>j.unit)))
   for (const b of barracks) {
-    if (b.buildLeft || b.queue.length || strength>=10) continue
+    if (b.buildLeft || b.queue.length || strength>=level.limit) continue
     if (next && p.epoch<=3 && !town?.queue.some(j=>j.kind==='advance') && strength>=5 &&
         !visible.length && town) continue
     const upgrade=offers.find(u=>!busy.has(u.id)&&troops.some(t=>t.unit===u.previous))
@@ -117,20 +203,6 @@ export function botCommands(view,player) {
   }
 
   const army=!town && !troops.length ? workers : troops
-  if (!army.length) return result
-  const origin=town ?? barracks[0] ?? army[0]
-  if (visible.length) {
-    // Focus fire on the nearest threat of the highest priority.
-    const priority=Math.min(...visible.map(e=>threat[e.type]))
-    const target=nearest(army[0],visible.filter(e=>threat[e.type]===priority))
-    const ids=army.filter(e=>e.order?.type!=='attack' || e.order.target!==target.id).map(e=>e.id)
-    if (ids.length) result.push({type:'attack',ids,target:target.id})
-  } else if (view.tick>=600 || !town) {
-    const ready=army.filter(e=>!e.order)
-    if (ready.length) {
-      const goal=nearest(ready[0],enemies) ?? explore(view,origin,ready)
-      result.push({type:'move',ids:ready.map(e=>e.id),x:goal.x,z:goal.z})
-    }
-  }
+  deploy(result,view,{level,army,town,barracks,enemies,visible})
   return result
 }

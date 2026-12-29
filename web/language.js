@@ -1,4 +1,6 @@
 const english={
+  'Schwierigkeit für alle Computergegner':'Difficulty for all computer players',
+  'Leicht':'Easy','Mittel':'Medium','Schwer':'Hard',
   'Dein bisheriger Zugang ist ungültig. Du kannst erneut einem freien Platz beitreten.':'Your previous seat key is invalid. You can join again in any open seat.',
   'Verbündet':'Ally','Feindlich':'Enemy',
   'Vor dem Start Teams und Plätze festlegen':'Set up teams and seats before starting',
@@ -81,6 +83,10 @@ const english={
 }
 const en=localStorage.getItem('language')==='en'
 export const t=text=>en?english[text]??text:text
+export function difficultyLabel(settings){
+  const level=settings.difficulty==='hard'?'Schwer':settings.difficulty==='easy'?'Leicht':'Mittel'
+  return t('Computer')+' · '+t(level)
+}
 document.documentElement.lang=en?'en':'de'
 document.getElementById('language').textContent=en?'DE':'EN'
 document.getElementById('language').onclick=()=>{

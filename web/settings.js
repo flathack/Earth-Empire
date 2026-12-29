@@ -6,7 +6,20 @@ export function setupSettings(lobby, params) {
     for (const label of lobby.querySelectorAll('[data-en]')) label.textContent = label.dataset.en
   }
   const form = lobby.querySelector('form')
-  const {profile, startEpoch, endEpoch, stock, moraleMode} = form.elements
+  const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty} = form.elements
+  // URL options configure a new match. Only a deliberately submitted choice
+  // can replace a local preference, never an invitation or a state packet.
+  const key='ai-difficulty'
+  const levels=['easy','medium','hard']
+  const requested=params.get('difficulty'),preferred=localStorage.getItem(key)
+  difficulty.value=levels.includes(requested)?requested:levels.includes(preferred)?preferred:'medium'
+  let edited=false
+  difficulty.onchange=()=>{edited=true}
+  function remember(){
+    if(edited)localStorage.setItem(key,difficulty.value)
+  }
+  form.addEventListener('submit',remember)
+  lobby.querySelector('#solo').addEventListener('click',remember)
   if(['standard','tournament'].includes(params.get('moraleMode')))moraleMode.value=params.get('moraleMode')
   const limit=form.elements.worldLimit
   for(const n of worldLimits)limit.add(new Option(String(n),String(n)))
@@ -51,6 +64,7 @@ export function setupSettings(lobby, params) {
     endEpoch: Number(endEpoch.value),
     ...(limit.value?{worldLimit:Number(limit.value)}:{}),
     moraleMode:moraleMode.value,
+    difficulty:difficulty.value,
     stock: stock.value
   }
 }

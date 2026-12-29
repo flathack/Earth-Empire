@@ -79,7 +79,12 @@ export async function createMatchServer({
       const settings = settingsFor(requestedSettings)
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings), solo }
       if (lobby) data.lobby=Array.from({length:count},(_,i)=>i)
-      if (solo) data.seats[1] = 'computer'
+      if (solo) {
+        data.seats[1]='computer'
+        // Record control in the replay's initial state. Damage must depend
+        // only on simulation data, never on a socket or the submitting client.
+        if(settings.difficulty)data.game.roles=['human','computer']
+      }
     }
     data.fog = updateVision(data.game, data.fog)
     data.replay ??= recordFrom(data.game, data.fog)
@@ -153,7 +158,7 @@ export async function createMatchServer({
           if(!match.clients.size)rooms.delete(name)
           return reject('observe')
         }
-        player=token?seats.indexOf(digest(token)):roles?roles.indexOf('open'):seats.indexOf(null)
+        player=token?seats.indexOf(digest(token)):roles&&!solo?roles.indexOf('open'):seats.indexOf(null)
         if (player === -1) {
           if (!match.clients.size) rooms.delete(name)
           return reject(token ? 'Ungültiger Zugang' : 'Raum voll')

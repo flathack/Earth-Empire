@@ -1,0 +1,1225 @@
+{
+  "scenario": "river",
+  "tickRate": 10,
+  "tickLimit": 9000,
+  "stallTicks": 600,
+  "definitions": {
+    "stalled": "Neither side made progress for 600 consecutive ticks.",
+    "longestStallTicks": "Ticks without a deposit, a new unit, a completed building, an epoch change or damage dealt. Reported per side and jointly.",
+    "firstAttackTick": "First accepted explicit attack order. Automatic combat may precede this.",
+    "firstDamageTick": "First net HP loss observed on the opposing army or its buildings during a tick.",
+    "expansion": "Completed new settlement or town. Distance from original town in map metres.",
+    "outpostIron": "Iron unloaded at settlements before staffing bonuses.",
+    "farmFood": "Food unloaded from fields before staffing bonuses.",
+    "workerTicks": "Villager time by order or gathering source, including trips to drop off cargo.",
+    "unusedStock": "Inventory at victory or timeout, excluding cargo."
+  },
+  "runs": [
+    {
+      "profile": "EE",
+      "difficulty": "easy",
+      "tick": 7720,
+      "winner": 1,
+      "timedOut": false,
+      "stalled": false,
+      "longestStallTicks": 43,
+      "firstDamageTick": 937,
+      "players": [
+        {
+          "seat": 1,
+          "start": {
+            "x": 10,
+            "z": -16
+          },
+          "construction": [
+            {
+              "id": 97,
+              "kind": "barracks",
+              "x": 16,
+              "z": -9,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 101,
+              "kind": "settlement",
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 115,
+              "kind": "barracks",
+              "x": 10,
+              "z": -8,
+              "orderTick": 430,
+              "completedTick": 537
+            },
+            {
+              "id": 157,
+              "kind": "barracks",
+              "x": 4,
+              "z": -9,
+              "orderTick": 1640,
+              "completedTick": 1764
+            },
+            {
+              "id": 185,
+              "kind": "granary",
+              "x": 18,
+              "z": -16,
+              "orderTick": 2430,
+              "completedTick": 2498
+            },
+            {
+              "id": 189,
+              "kind": "farm",
+              "x": 22.5,
+              "z": -16,
+              "orderTick": 2500,
+              "completedTick": 2571
+            },
+            {
+              "id": 195,
+              "kind": "farm",
+              "x": 20.25,
+              "z": -12.102885682970026,
+              "orderTick": 2580,
+              "completedTick": 2650
+            }
+          ],
+          "expansion": [
+            {
+              "id": 101,
+              "tick": 216,
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "distance": 12.79400374531753
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 930,
+          "firstMoveTick": 900,
+          "firstEngageMoveTick": null,
+          "firstDamageTick": 937,
+          "outpostIron": 7720,
+          "farmFood": 3090,
+          "attackOrders": 193,
+          "orders": 382,
+          "workerTicks": {
+            "build": 643,
+            "berries": 8268,
+            "tree": 7541,
+            "iron": 16420,
+            "idle": 57,
+            "gold": 2156,
+            "return": 44,
+            "farm": 10219
+          },
+          "longestStallTicks": 43,
+          "lastProgressTick": 7720,
+          "unusedStock": {
+            "food": 985,
+            "wood": 1400,
+            "stone": 200,
+            "gold": 640,
+            "iron": 3335
+          }
+        },
+        {
+          "seat": 3,
+          "start": {
+            "x": -25,
+            "z": -23
+          },
+          "construction": [
+            {
+              "id": 98,
+              "kind": "barracks",
+              "x": -19,
+              "z": -16,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 102,
+              "kind": "settlement",
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 116,
+              "kind": "barracks",
+              "x": -25,
+              "z": -15,
+              "orderTick": 430,
+              "completedTick": 537
+            },
+            {
+              "id": 158,
+              "kind": "barracks",
+              "x": -31,
+              "z": -16,
+              "orderTick": 1640,
+              "completedTick": 1764
+            },
+            {
+              "id": 188,
+              "kind": "granary",
+              "x": -17,
+              "z": -23,
+              "orderTick": 2470,
+              "completedTick": 2536
+            },
+            {
+              "id": 192,
+              "kind": "farm",
+              "x": -12.5,
+              "z": -23,
+              "orderTick": 2540,
+              "completedTick": 2610
+            },
+            {
+              "id": 196,
+              "kind": "farm",
+              "x": -14.75,
+              "z": -19.102885682970026,
+              "orderTick": 2610,
+              "completedTick": 2718
+            },
+            {
+              "id": 270,
+              "kind": "farm",
+              "x": -12.5,
+              "z": -23,
+              "orderTick": 4060,
+              "completedTick": 4110
+            }
+          ],
+          "expansion": [
+            {
+              "id": 102,
+              "tick": 216,
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "distance": 12.794003745317529
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 930,
+          "firstMoveTick": 900,
+          "firstEngageMoveTick": null,
+          "firstDamageTick": 938,
+          "outpostIron": 5630,
+          "farmFood": 2130,
+          "attackOrders": 215,
+          "orders": 413,
+          "workerTicks": {
+            "build": 728,
+            "berries": 8290,
+            "tree": 5912,
+            "iron": 12040,
+            "idle": 80,
+            "gold": 2120,
+            "return": 43,
+            "farm": 7355
+          },
+          "longestStallTicks": 1069,
+          "lastProgressTick": 6651,
+          "unusedStock": {
+            "food": 0,
+            "wood": 980,
+            "stone": 200,
+            "gold": 630,
+            "iron": 1425
+          }
+        }
+      ],
+      "replay": {
+        "file": "EE-easy.json",
+        "verified": true,
+        "hash": "273332c331b40d083f56a79ebd08efd26bb29bbcf7cf6898d1ec44aa7f5b2f60",
+        "checkpoints": 78,
+        "orders": 795
+      }
+    },
+    {
+      "profile": "EE",
+      "difficulty": "medium",
+      "tick": 1905,
+      "winner": 1,
+      "timedOut": false,
+      "stalled": false,
+      "longestStallTicks": 43,
+      "firstDamageTick": 631,
+      "players": [
+        {
+          "seat": 1,
+          "start": {
+            "x": 10,
+            "z": -16
+          },
+          "construction": [
+            {
+              "id": 97,
+              "kind": "barracks",
+              "x": 16,
+              "z": -9,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 101,
+              "kind": "settlement",
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 117,
+              "kind": "barracks",
+              "x": 10,
+              "z": -8,
+              "orderTick": 430,
+              "completedTick": 537
+            },
+            {
+              "id": 140,
+              "kind": "barracks",
+              "x": 4,
+              "z": -9,
+              "orderTick": 1640,
+              "completedTick": 1764
+            }
+          ],
+          "expansion": [
+            {
+              "id": 101,
+              "tick": 216,
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "distance": 12.79400374531753
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 620,
+          "firstMoveTick": 600,
+          "firstEngageMoveTick": null,
+          "firstDamageTick": 631,
+          "outpostIron": 800,
+          "farmFood": 0,
+          "attackOrders": 37,
+          "orders": 73,
+          "workerTicks": {
+            "build": 434,
+            "berries": 5075,
+            "tree": 1765,
+            "iron": 1795,
+            "idle": 25,
+            "gold": 1375,
+            "return": 9
+          },
+          "longestStallTicks": 43,
+          "lastProgressTick": 1905,
+          "unusedStock": {
+            "food": 955,
+            "wood": 205,
+            "stone": 200,
+            "gold": 400,
+            "iron": 405
+          }
+        },
+        {
+          "seat": 3,
+          "start": {
+            "x": -25,
+            "z": -23
+          },
+          "construction": [
+            {
+              "id": 98,
+              "kind": "barracks",
+              "x": -19,
+              "z": -16,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 102,
+              "kind": "settlement",
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 118,
+              "kind": "barracks",
+              "x": -25,
+              "z": -15,
+              "orderTick": 430,
+              "completedTick": 537
+            }
+          ],
+          "expansion": [
+            {
+              "id": 102,
+              "tick": 216,
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "distance": 12.794003745317529
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 620,
+          "firstMoveTick": 600,
+          "firstEngageMoveTick": null,
+          "firstDamageTick": 631,
+          "outpostIron": 380,
+          "farmFood": 0,
+          "attackOrders": 20,
+          "orders": 54,
+          "workerTicks": {
+            "build": 310,
+            "berries": 2041,
+            "tree": 990,
+            "iron": 928,
+            "idle": 26,
+            "gold": 522
+          },
+          "longestStallTicks": 878,
+          "lastProgressTick": 1027,
+          "unusedStock": {
+            "food": 15,
+            "wood": 190,
+            "stone": 200,
+            "gold": 140,
+            "iron": 75
+          }
+        }
+      ],
+      "replay": {
+        "file": "EE-medium.json",
+        "verified": true,
+        "hash": "644dcb6f73642988829a1b11ec24ad44482ffae3d645b80cf91615d65a6ba434",
+        "checkpoints": 20,
+        "orders": 127
+      }
+    },
+    {
+      "profile": "EE",
+      "difficulty": "hard",
+      "tick": 1924,
+      "winner": 3,
+      "timedOut": false,
+      "stalled": false,
+      "longestStallTicks": 43,
+      "firstDamageTick": 331,
+      "players": [
+        {
+          "seat": 1,
+          "start": {
+            "x": 10,
+            "z": -16
+          },
+          "construction": [
+            {
+              "id": 97,
+              "kind": "barracks",
+              "x": 16,
+              "z": -9,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 101,
+              "kind": "settlement",
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 117,
+              "kind": "barracks",
+              "x": 10,
+              "z": -8,
+              "orderTick": 430,
+              "completedTick": 537
+            }
+          ],
+          "expansion": [
+            {
+              "id": 101,
+              "tick": 216,
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "distance": 12.79400374531753
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 320,
+          "firstMoveTick": 300,
+          "firstEngageMoveTick": 300,
+          "firstDamageTick": 332,
+          "outpostIron": 200,
+          "farmFood": 0,
+          "attackOrders": 20,
+          "orders": 50,
+          "workerTicks": {
+            "build": 310,
+            "berries": 1500,
+            "tree": 728,
+            "iron": 575,
+            "idle": 22,
+            "gold": 85
+          },
+          "longestStallTicks": 1126,
+          "lastProgressTick": 798,
+          "unusedStock": {
+            "food": 30,
+            "wood": 100,
+            "stone": 200,
+            "gold": 10,
+            "iron": 10
+          }
+        },
+        {
+          "seat": 3,
+          "start": {
+            "x": -25,
+            "z": -23
+          },
+          "construction": [
+            {
+              "id": 98,
+              "kind": "barracks",
+              "x": -19,
+              "z": -16,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 102,
+              "kind": "settlement",
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 118,
+              "kind": "barracks",
+              "x": -25,
+              "z": -15,
+              "orderTick": 430,
+              "completedTick": 537
+            },
+            {
+              "id": 141,
+              "kind": "barracks",
+              "x": -31,
+              "z": -16,
+              "orderTick": 1640,
+              "completedTick": 1764
+            }
+          ],
+          "expansion": [
+            {
+              "id": 102,
+              "tick": 216,
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "distance": 12.794003745317529
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 320,
+          "firstMoveTick": 300,
+          "firstEngageMoveTick": 300,
+          "firstDamageTick": 331,
+          "outpostIron": 810,
+          "farmFood": 0,
+          "attackOrders": 43,
+          "orders": 83,
+          "workerTicks": {
+            "build": 434,
+            "berries": 5002,
+            "tree": 1784,
+            "iron": 1814,
+            "idle": 25,
+            "gold": 1384,
+            "return": 9
+          },
+          "longestStallTicks": 43,
+          "lastProgressTick": 1924,
+          "unusedStock": {
+            "food": 860,
+            "wood": 205,
+            "stone": 200,
+            "gold": 400,
+            "iron": 350
+          }
+        }
+      ],
+      "replay": {
+        "file": "EE-hard.json",
+        "verified": true,
+        "hash": "c4509c1db68810d9c78af294c8968eda3263ba089ff773e7b967ac5c3ca92042",
+        "checkpoints": 20,
+        "orders": 133
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "easy",
+      "tick": 4698,
+      "winner": 1,
+      "timedOut": false,
+      "stalled": false,
+      "longestStallTicks": 43,
+      "firstDamageTick": 937,
+      "players": [
+        {
+          "seat": 1,
+          "start": {
+            "x": 10,
+            "z": -16
+          },
+          "construction": [
+            {
+              "id": 97,
+              "kind": "barracks",
+              "x": 16,
+              "z": -9,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 101,
+              "kind": "settlement",
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 115,
+              "kind": "barracks",
+              "x": 10,
+              "z": -8,
+              "orderTick": 430,
+              "completedTick": 537
+            },
+            {
+              "id": 149,
+              "kind": "barracks",
+              "x": 4,
+              "z": -9,
+              "orderTick": 1640,
+              "completedTick": 1764
+            },
+            {
+              "id": 181,
+              "kind": "granary",
+              "x": 18,
+              "z": -16,
+              "orderTick": 2430,
+              "completedTick": 2498
+            },
+            {
+              "id": 182,
+              "kind": "farm",
+              "x": 22.5,
+              "z": -16,
+              "orderTick": 2500,
+              "completedTick": 2571
+            },
+            {
+              "id": 183,
+              "kind": "farm",
+              "x": 20.25,
+              "z": -12.102885682970026,
+              "orderTick": 2580,
+              "completedTick": 2650
+            },
+            {
+              "id": 184,
+              "kind": "barracks",
+              "x": -2,
+              "z": -16,
+              "orderTick": 3510,
+              "completedTick": 3639
+            }
+          ],
+          "expansion": [
+            {
+              "id": 101,
+              "tick": 216,
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "distance": 12.79400374531753
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            },
+            {
+              "tick": 3150,
+              "epoch": 5
+            }
+          ],
+          "firstAttackTick": 930,
+          "firstMoveTick": 900,
+          "firstEngageMoveTick": null,
+          "firstDamageTick": 937,
+          "outpostIron": 2130,
+          "farmFood": 1260,
+          "attackOrders": 68,
+          "orders": 121,
+          "workerTicks": {
+            "build": 772,
+            "berries": 9056,
+            "tree": 4412,
+            "iron": 4588,
+            "idle": 38,
+            "gold": 4208,
+            "return": 27,
+            "farm": 4175
+          },
+          "longestStallTicks": 43,
+          "lastProgressTick": 4698,
+          "unusedStock": {
+            "food": 1805,
+            "wood": 525,
+            "stone": 200,
+            "gold": 635,
+            "iron": 870
+          }
+        },
+        {
+          "seat": 3,
+          "start": {
+            "x": -25,
+            "z": -23
+          },
+          "construction": [
+            {
+              "id": 98,
+              "kind": "barracks",
+              "x": -19,
+              "z": -16,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 102,
+              "kind": "settlement",
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 116,
+              "kind": "barracks",
+              "x": -25,
+              "z": -15,
+              "orderTick": 430,
+              "completedTick": 537
+            },
+            {
+              "id": 150,
+              "kind": "barracks",
+              "x": -31,
+              "z": -16,
+              "orderTick": 1640,
+              "completedTick": 1764
+            }
+          ],
+          "expansion": [
+            {
+              "id": 102,
+              "tick": 216,
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "distance": 12.794003745317529
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 930,
+          "firstMoveTick": 900,
+          "firstEngageMoveTick": null,
+          "firstDamageTick": 938,
+          "outpostIron": 1090,
+          "farmFood": 0,
+          "attackOrders": 44,
+          "orders": 121,
+          "workerTicks": {
+            "build": 434,
+            "berries": 5795,
+            "tree": 2172,
+            "iron": 2404,
+            "idle": 65,
+            "gold": 2044,
+            "return": 9
+          },
+          "longestStallTicks": 2188,
+          "lastProgressTick": 2510,
+          "unusedStock": {
+            "food": 25,
+            "wood": 325,
+            "stone": 200,
+            "gold": 600,
+            "iron": 95
+          }
+        }
+      ],
+      "replay": {
+        "file": "AoC-easy.json",
+        "verified": true,
+        "hash": "9271e196a9df42d83881281ef16816c88d74cf7e5a94953a82dde1a1534e1d78",
+        "checkpoints": 47,
+        "orders": 242
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "medium",
+      "tick": 1905,
+      "winner": 1,
+      "timedOut": false,
+      "stalled": false,
+      "longestStallTicks": 43,
+      "firstDamageTick": 631,
+      "players": [
+        {
+          "seat": 1,
+          "start": {
+            "x": 10,
+            "z": -16
+          },
+          "construction": [
+            {
+              "id": 97,
+              "kind": "barracks",
+              "x": 16,
+              "z": -9,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 101,
+              "kind": "settlement",
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 117,
+              "kind": "barracks",
+              "x": 10,
+              "z": -8,
+              "orderTick": 430,
+              "completedTick": 537
+            },
+            {
+              "id": 140,
+              "kind": "barracks",
+              "x": 4,
+              "z": -9,
+              "orderTick": 1640,
+              "completedTick": 1764
+            }
+          ],
+          "expansion": [
+            {
+              "id": 101,
+              "tick": 216,
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "distance": 12.79400374531753
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 620,
+          "firstMoveTick": 600,
+          "firstEngageMoveTick": null,
+          "firstDamageTick": 631,
+          "outpostIron": 800,
+          "farmFood": 0,
+          "attackOrders": 37,
+          "orders": 73,
+          "workerTicks": {
+            "build": 434,
+            "berries": 5075,
+            "tree": 1765,
+            "iron": 1795,
+            "idle": 25,
+            "gold": 1375,
+            "return": 9
+          },
+          "longestStallTicks": 43,
+          "lastProgressTick": 1905,
+          "unusedStock": {
+            "food": 955,
+            "wood": 205,
+            "stone": 200,
+            "gold": 400,
+            "iron": 405
+          }
+        },
+        {
+          "seat": 3,
+          "start": {
+            "x": -25,
+            "z": -23
+          },
+          "construction": [
+            {
+              "id": 98,
+              "kind": "barracks",
+              "x": -19,
+              "z": -16,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 102,
+              "kind": "settlement",
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 118,
+              "kind": "barracks",
+              "x": -25,
+              "z": -15,
+              "orderTick": 430,
+              "completedTick": 537
+            }
+          ],
+          "expansion": [
+            {
+              "id": 102,
+              "tick": 216,
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "distance": 12.794003745317529
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 620,
+          "firstMoveTick": 600,
+          "firstEngageMoveTick": null,
+          "firstDamageTick": 631,
+          "outpostIron": 380,
+          "farmFood": 0,
+          "attackOrders": 20,
+          "orders": 54,
+          "workerTicks": {
+            "build": 310,
+            "berries": 2041,
+            "tree": 990,
+            "iron": 928,
+            "idle": 26,
+            "gold": 522
+          },
+          "longestStallTicks": 878,
+          "lastProgressTick": 1027,
+          "unusedStock": {
+            "food": 15,
+            "wood": 190,
+            "stone": 200,
+            "gold": 140,
+            "iron": 75
+          }
+        }
+      ],
+      "replay": {
+        "file": "AoC-medium.json",
+        "verified": true,
+        "hash": "7d4f080eef2d7b92e7a3710a58b746f7646ab7eb39433c78efe495a4e3cd2823",
+        "checkpoints": 20,
+        "orders": 127
+      }
+    },
+    {
+      "profile": "AoC",
+      "difficulty": "hard",
+      "tick": 1812,
+      "winner": 1,
+      "timedOut": false,
+      "stalled": false,
+      "longestStallTicks": 43,
+      "firstDamageTick": 331,
+      "players": [
+        {
+          "seat": 1,
+          "start": {
+            "x": 10,
+            "z": -16
+          },
+          "construction": [
+            {
+              "id": 97,
+              "kind": "barracks",
+              "x": 16,
+              "z": -9,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 101,
+              "kind": "settlement",
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 117,
+              "kind": "barracks",
+              "x": 10,
+              "z": -8,
+              "orderTick": 430,
+              "completedTick": 537
+            },
+            {
+              "id": 142,
+              "kind": "barracks",
+              "x": 4,
+              "z": -9,
+              "orderTick": 1640,
+              "completedTick": 1764
+            }
+          ],
+          "expansion": [
+            {
+              "id": 101,
+              "tick": 216,
+              "x": 5.507725373249334,
+              "z": -27.979399004668437,
+              "distance": 12.79400374531753
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 320,
+          "firstMoveTick": 300,
+          "firstEngageMoveTick": 300,
+          "firstDamageTick": 332,
+          "outpostIron": 750,
+          "farmFood": 0,
+          "attackOrders": 49,
+          "orders": 92,
+          "workerTicks": {
+            "build": 434,
+            "berries": 4666,
+            "tree": 1672,
+            "iron": 1702,
+            "idle": 25,
+            "gold": 1272,
+            "return": 9
+          },
+          "longestStallTicks": 43,
+          "lastProgressTick": 1812,
+          "unusedStock": {
+            "food": 670,
+            "wood": 175,
+            "stone": 200,
+            "gold": 370,
+            "iron": 200
+          }
+        },
+        {
+          "seat": 3,
+          "start": {
+            "x": -25,
+            "z": -23
+          },
+          "construction": [
+            {
+              "id": 98,
+              "kind": "barracks",
+              "x": -19,
+              "z": -16,
+              "orderTick": 0,
+              "completedTick": 97
+            },
+            {
+              "id": 102,
+              "kind": "settlement",
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "orderTick": 110,
+              "completedTick": 216
+            },
+            {
+              "id": 118,
+              "kind": "barracks",
+              "x": -25,
+              "z": -15,
+              "orderTick": 430,
+              "completedTick": 537
+            }
+          ],
+          "expansion": [
+            {
+              "id": 102,
+              "tick": 216,
+              "x": -29.492274626750664,
+              "z": -34.97939900466844,
+              "distance": 12.794003745317529
+            }
+          ],
+          "epochs": [
+            {
+              "tick": 0,
+              "epoch": 3
+            },
+            {
+              "tick": 370,
+              "epoch": 4
+            }
+          ],
+          "firstAttackTick": 320,
+          "firstMoveTick": 300,
+          "firstEngageMoveTick": 300,
+          "firstDamageTick": 331,
+          "outpostIron": 500,
+          "farmFood": 0,
+          "attackOrders": 16,
+          "orders": 43,
+          "workerTicks": {
+            "build": 310,
+            "berries": 1110,
+            "tree": 686,
+            "iron": 1179,
+            "idle": 14,
+            "gold": 740
+          },
+          "longestStallTicks": 540,
+          "lastProgressTick": 1272,
+          "unusedStock": {
+            "food": 10,
+            "wood": 100,
+            "stone": 200,
+            "gold": 210,
+            "iron": 310
+          }
+        }
+      ],
+      "replay": {
+        "file": "AoC-hard.json",
+        "verified": true,
+        "hash": "c3e3e88992b7c689410cd36d000320bfe96046817ee11552a088f1ed1d0a9549",
+        "checkpoints": 19,
+        "orders": 135
+      }
+    }
+  ],
+  "mapHash": "aa4d9f7a57b289181dd3f912e2a5c7d5c5d245f2699b59bc7acfcbcdd6c9127c"
+}

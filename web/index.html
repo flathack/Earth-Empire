@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <canvas id="world"></canvas>
-<header><strong>EARTH EMPIRE</strong><span id="age">Flusswacht</span><div id="stock"></div><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="room">Partie</button></header>
+<header><strong>EARTH EMPIRE</strong><div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div><div id="stock"></div><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="room">Partie</button></header>
 <div id="notice" role="status">Die Flusslandschaft wird geladen …</div>
 <div id="lost" role="alert" hidden><p>Grafikverbindung verloren. Die Partie läuft weiter.</p><button id="reload">Mit niedriger Auflösung neu laden</button></div>
 <div id="box" hidden></div>
@@ -66,6 +66,13 @@
         </label>
         <label><span data-en="World population limit">Weltbevölkerungslimit</span>
           <select name="worldLimit"><option value="" data-en="200 per player">200 je Spieler</option></select>
+        </label>
+        <label class="difficulty-option"><span>Schwierigkeit für alle Computergegner</span>
+          <select name="difficulty">
+            <option value="easy">Leicht</option>
+            <option value="medium" selected>Mittel</option>
+            <option value="hard">Schwer</option>
+          </select>
         </label>
       </div>
     </fieldset>

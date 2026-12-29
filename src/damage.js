@@ -120,6 +120,13 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
     if (options.heightDifference >= 0.82) hit *= 1.5
     else if (options.heightDifference <= -0.41) hit *= 0.8
   }
+  // The expansion's readme gives AI damage percentages, but does not
+  // specify rounding. Apply to net damage before the single direct-hit
+  // rounding step. Keep the unrelated status probe above independent.
+  if(profile==='AoC'){
+    if(options.computerDifficulty==='easy')hit=hit*66/100
+    else if(options.computerDifficulty==='hard')hit=hit*150/100
+  }
   const direct = Math.max(1, round(hit, rounding))
   const levels = Math.max(0, Math.trunc(Math.min(10, morale, moraleLimit)))
   return direct - round(direct * levels / 10, rounding)

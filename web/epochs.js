@@ -33,6 +33,11 @@ export function settingsFor(input={}){
     !Number.isInteger(startEpoch)||!Number.isInteger(endEpoch)||
     startEpoch<1||startEpoch>endEpoch||endEpoch>max)throw new RangeError('settings')
   const settings={profile,stock,startEpoch,endEpoch}
+  // Keep the serialized form of earlier river matches unchanged.
+  if(input.difficulty!==undefined){
+    if(!['easy','medium','hard'].includes(input.difficulty))throw new RangeError('difficulty')
+    settings.difficulty=input.difficulty
+  }
   if(input.moraleMode!==undefined){
     if(!['scenario','standard','tournament'].includes(input.moraleMode))throw new RangeError('moraleMode')
     settings.moraleMode=input.moraleMode

@@ -445,7 +445,10 @@ function hit(game,attacker,target,zones=[]){
   const profile=game.settings.profile
   const {byId}=catalogue(profile)
   const object=e=>e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
-  return damage(profile,object(attacker),object(target),{morale:Math.max(target.morale??0,moraleFor(zones,target))})
+  return damage(profile,object(attacker),object(target),{
+    morale:Math.max(target.morale??0,moraleFor(zones,target)),
+    computerDifficulty:game.roles?.[attacker.owner]==='computer'?game.settings.difficulty:undefined
+  })
 }
 
 function strike(game,e,target,weapon,zones){

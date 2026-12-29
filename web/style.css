@@ -43,7 +43,12 @@ dialog::backdrop{background:#121c1b90}
 #actions{display:flex;flex-wrap:wrap;gap:6px;max-width:min(53vw,750px)}
 #actions button{margin:0;font-size:13px}
 button:disabled{opacity:.64;cursor:default}
-#age{pointer-events:auto;max-width:16em}
+#era{max-width:16em}
+#age{pointer-events:auto}
+#ai-difficulty:not([hidden]){display:block;white-space:nowrap;margin:0}
+#ai-difficulty[hidden]{display:none}
+#lobby .difficulty-option{grid-column:1/-1;align-items:center;grid-template-columns:1fr minmax(100px,34%)}
+@media(max-width:445px){#lobby .difficulty-option{grid-template-columns:1fr}}
 section{max-height:43vh;overflow:auto;pointer-events:auto}
 #actions button.upgrade{border-color:#d6b772;background:#594729}
 #actions button.upgrade:hover{background:#786137}
@@ -105,3 +110,12 @@ section{max-height:43vh;overflow:auto;pointer-events:auto}
 /* The roster is still editable, so the preview's stocks and unit counts
    do not yet describe the actual starting armies. */
 body:has(#waiting[open]) :is(#stock,#age,footer section,#map){visibility:hidden}
+@media(min-width:446px) and (max-height:820px){
+  #lobby{padding:14px 20px}
+  #lobby legend,#lobby h3{margin:8px 0 6px}
+  #lobby h3{padding-top:7px}
+  #lobby .match-grid{row-gap:6px}
+  #lobby label{gap:2px}
+  #lobby :is(select,input:not([type=checkbox]),button){padding-block:5px}
+  #lobby .team-option,#lobby .lobby-actions,#solo,#resign{margin-top:8px}
+}

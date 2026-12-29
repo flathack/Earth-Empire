@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WebSocket } from 'ws'
 import { createMatchServer } from '../src/server.js'
+import { checkSave,IncompatibleSave } from '../src/saves.js'
 import { createGame } from '../src/sim.js'
 
 const options = { profile:'AoC', startEpoch:12, endEpoch:15, stock:'deathmatch' }
@@ -50,7 +51,7 @@ async function fixture(t) {
 test('invalid creation options never claim a slot or write a save, legacy join uses defaults', async t => {
   const { saveDir, enter } = await fixture(t)
   for (const settings of [
-    null, [], 'invalid', { profile:'unknown' }, { stock:'unlimited' },
+    null, [], 'invalid', { difficulty:null }, { difficulty:['easy'] }, { difficulty:2 }, { difficulty:'expert' }, { profile:'unknown' }, { stock:'unlimited' },
     { startEpoch:0 }, { startEpoch:3.5 }, { startEpoch:9, endEpoch:8 },
     { startEpoch:'3' }, { endEpoch:6.25 }, { endEpoch:'14' },
     { profile:'EE', endEpoch:15 }, { profile:'AoC', endEpoch:16 },
@@ -97,4 +98,23 @@ test('legacy save without settings projects the original Copper to Bronze range'
   await writeFile(join(saveDir, 'legacy.json'), JSON.stringify({ version:1, seats:[null,null], game }))
   const match = await enter('legacy', { settings:options })
   assert.deepEqual(match.game.settings, { ...defaults, endEpoch:4 })
+})
+
+test('solo difficulty and AI controller survive restart, conflicting options and replay verification',async t=>{
+  const {enter,saveDir,restart}=await fixture(t)
+  const settings={...options,difficulty:'hard'}
+  const first=await enter('challenge',{solo:true,settings})
+  assert.deepEqual(first.game.roles,['human','computer'])
+  await restart()
+  const restored=await enter('challenge',{solo:true,settings:{difficulty:'easy'},token:first.token})
+  assert.deepEqual(restored.game.settings,settings)
+  const data=JSON.parse(await readFile(join(saveDir,'challenge.json'),'utf8'))
+  checkSave(data)
+  assert.deepEqual(data.replay.initial.game.roles,['human','computer'])
+  assert.deepEqual(data.replay.initial.game.settings,settings)
+  data.game.roles.reverse()
+  assert.throws(()=>checkSave(data),IncompatibleSave)
+  data.game.roles.reverse()
+  data.game.settings.difficulty='medium'
+  assert.throws(()=>checkSave(data),IncompatibleSave)
 })
