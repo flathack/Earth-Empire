@@ -1,3 +1,4 @@
+import {validHolds} from './transport.js'
 import {catalogue} from '../web/army.js'
 import {plainsLayout,generatedMap} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
@@ -36,8 +37,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -45,8 +46,8 @@ function revision(game,key){
 }
 
 function components(game){
-  // Pre-ballistics v2 manifests never contained this key.
-  const keys=game.ballistics?revisions:revisions.filter(key=>key!=='ballistics')
+  // Older v2 manifests predate these optional components.
+  const keys=revisions.filter(key=>!['ballistics','transport'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -121,6 +122,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validHolds(snapshot))throw new IncompatibleSave('Ungültige Transportladung')
     if(!validProjectiles(snapshot))throw new IncompatibleSave('Ungültiges Geschoss')
     try{
       const map=snapshot.mapGenerator

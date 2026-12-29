@@ -43,10 +43,11 @@ function mask(game,player,entities,old,revealMap,sight,width){
   return grid.toString('ascii')
 }
 
-function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
+function sighting({ id, type, transport, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
+  if(transport)publicState.transport=true
   if(buildLeft!==undefined)publicState.buildLeft=buildLeft
   if(buildTotal!==undefined)publicState.buildTotal=buildTotal
   if(unit!==undefined)publicState.unit=unit
@@ -136,6 +137,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   return {
     ...(game.movement>=7?{movement:game.movement}:{}),
     ...(game.fishing?{fishing:game.fishing}:{}),
+    ...(game.transport?{transport:game.transport}:{}),
     tick: game.tick, winner: game.winner, vision, entities,
     ...(game.teams ? {teams:game.teams} : {}),
     ...(game.roles ? {roles:game.roles} : {}),

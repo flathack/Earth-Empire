@@ -1,0 +1,91 @@
+import {chromium} from 'playwright'
+import {installPilot} from './helpers/orders.js'
+import {mkdir} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+const dir='build/transport'
+await mkdir(dir,{recursive:true})
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
+  args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
+const page=await browser.newPage({viewport:{width:1280,height:800}})
+const errors=[]
+let game
+page.on('pageerror',err=>errors.push(err.message))
+page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+  const packet=JSON.parse(payload)
+  if(packet.type==='state')game=packet.game
+  if(packet.type==='error')errors.push(packet.message)
+}))
+await page.addInitScript(installPilot)
+const send=cmd=>page.evaluate(cmd=>window.play([cmd]),cmd)
+const ship=()=>game.entities.find(e=>e.transport)
+const worker=()=>game.entities.find(e=>e.id===3)
+const snap=phase=>page.screenshot({path:dir+'/'+phase+'.jpg',quality:90})
+async function wait(condition){
+  const limit=Date.now()+25000
+  while(!condition()){
+    assert.deepEqual(errors,[])
+    if(Date.now()>limit)throw Error('Timeout '+condition)
+    await page.waitForTimeout(70)
+  }
+}
+async function focus(x,z){
+  await page.locator('#map').click({position:{x:Math.round(86+1.72*x),y:Math.round(86+1.72*z)}})
+  await page.waitForTimeout(350)
+}
+try{
+  const url=process.env.EARTH_URL||'http://127.0.0.1:8080'
+  await page.goto(url+'/?room=transport-'+Date.now()+'&profile=AoC')
+  await wait(()=>game?.tick>0)
+  await send({type:'build',ids:[3],kind:'dock',x:-12.12345,z:4.23891})
+  await wait(()=>game.entities.some(e=>e.type==='dock'))
+  // The scripted pilot and UI each start with the sequence from welcome.
+  // Rejoin when switching control between them.
+  await page.reload()
+  await page.locator('#status').getByText(/online/).waitFor()
+  await focus(-12,4)
+  await page.mouse.move(640,350)
+  await page.mouse.wheel(0,-920)
+  await wait(()=>game.entities.some(e=>e.type==='dock'&&!e.buildLeft))
+  await page.mouse.click(640,377)
+  await snap('dock')
+  await page.getByRole('button',{name:/^Transportboot · 100 Holz/}).click({timeout:4000})
+  await wait(()=>ship())
+  const id=ship().id
+  await page.waitForTimeout(250)
+  await snap('launch')
+  await page.mouse.click(767,451)
+  assert.equal(await page.locator('#name').textContent(),'Bürger')
+  await page.mouse.click(505,350,{button:'right'})
+  await wait(()=>ship().passengers.length===1)
+  assert(!worker())
+  await page.reload()
+  await page.locator('#status').getByText(/online/).waitFor()
+  await send({type:'move',ids:[id],x:-24,z:-1.6})
+  await wait(()=>ship().x< -14)
+  const departure=game.tick
+  await page.reload()
+  await wait(()=>game.tick>departure&&ship()?.passengers[0]?.id===3)
+  assert(!worker())
+  await wait(()=>!ship().order)
+  assert.equal(ship().x,-24)
+  await focus(-24,-1.6)
+  await page.mouse.move(580,335)
+  await page.mouse.down()
+  await page.mouse.move(700,455,{steps:5})
+  await page.mouse.up()
+  await snap('loaded')
+  assert.match(await page.locator('#info').textContent(),/Passagiere 1\/4/)
+  await page.mouse.click(670,330,{button:'right'})
+  await wait(()=>worker())
+  assert.equal(ship().passengers.length,0)
+  assert(worker().z<=-4)
+  assert.deepEqual(errors,[])
+  await snap('landed')
+  const fps=await page.evaluate(async()=>{
+    const times=[]
+    while(times.length<31)times.push(await new Promise(requestAnimationFrame))
+    return Math.round(30000/(times[30]-times[0]))
+  })
+  console.log('AoC',browser.version(),{departure,arrival:game.tick,fps,x:worker().x,z:worker().z})
+}finally{await browser.close()}

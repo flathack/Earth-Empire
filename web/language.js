@@ -1,4 +1,9 @@
 const english={
+  'Transportboot':'Transport boat','Passagiere':'Passengers',
+  'Ein angehaltenes Transportboot mit passenden Plätzen wählen':'Select one stopped transport with suitable capacity',
+  'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen':'Choose open ground on the same bank within 6 m',
+  'Rechtsklick auf freies Ufer zum Anlanden':'Right-click an open bank to land',
+  'Einheiten am Ufer auswählen und Boot rechts anklicken':'Select units on the bank and right-click the boat',
   'Standardbelegung':'Restore defaults','Steuerung':'Controls','Oberfläche':'Interface','Vorwärts':'Forward','Rückwärts':'Back',
   'Links':'Left','Rechts':'Right','Links drehen':'Turn left','Rechts drehen':'Turn right',
   'Leertaste':'Space','Entf':'Delete','Speichern':'Save','Kamera':'Pan','Rad · Zoom':'Wheel · Zoom','Drehen':'Rotate',

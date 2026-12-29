@@ -20,6 +20,7 @@ pub mod settings;
 pub mod simulation;
 pub mod terrain;
 pub mod traffic;
+pub mod transport;
 pub mod tribute;
 pub mod victory;
 pub mod vision;
