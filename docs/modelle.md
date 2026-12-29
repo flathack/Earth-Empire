@@ -25,12 +25,19 @@ Die vier Refitstufen des Fischerboots erhalten eigene Silhouetten. Stufe 1 ergä
 
 Die Aufnahme zeigt die Stufen 0 bis 4 in einem eigenen Studiolicht bei 1500 × 650 Pixeln, erzeugt mit Chromium 161.0.8219.4 und SwiftShader. Sie belegt die unterscheidbaren Aufbauten und Teamfarben, keine Bildrate. [tests/vessel-models.test.js](../tests/vessel-models.test.js) prüft unterschiedliche Geometrie, endliche Grenzen, Schatteneinstellungen und Teamfarben aller Stufen sowie die unveränderte Transportvariante. `node tests/refits.mjs` erzeugt die Aufnahme gegen den laufenden Spielserver reproduzierbar unter `build/refits/boats.jpg`.
 
+## Ruinen
+
+Zerstörte fertige Gebäude hinterlassen eine typabhängige Ruine. [web/ruins.js](../web/ruins.js) erzeugt für alle 21 Gebäudetypen eigene Trümmerfelder aus Mauerresten, Steinblöcken und verkohlten Balken; Wunder erhalten größere Sockelreste und gebrochene Säulen, Felder eine niedrige Erdschicht mit Zaunresten, der Hafen gebrochene Pfähle, Bretter und ein loses Seil. Die Modelle werden je Typ einmal erzeugt und im Client auf höchstens 48 gleichzeitige Ruinen begrenzt. Bei einem neuen Spielstand, einem Replay-Sprung oder dem Neuladen werden sie mit der Szene geleert. Geplante Fundamente und noch im Bau befindliche Gebäude hinterlassen keine Ruine.
+
+![Ruinen von Wunder, Wohnhaus, Feld, Turm, Mauer und Hafen](bilder/modelle/ruinen.jpg)
+
+Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 640 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, wiederum ohne Aussage zur Bildrate. [web/ruins.js](../web/ruins.js) wird durch [tests/ruins.test.js](../tests/ruins.test.js) für alle Katalogtypen, endliche Grenzen, Schatteneinstellungen, Geländehöhe, Begrenzung und Zurücksetzen geprüft. `node tests/ruins.mjs` erzeugt die Aufnahme unter `build/ruins/sites.jpg`. Das Verhalten in einer laufenden Partie mit Zerstörung und die visuelle Abnahme am fertigen Spielbild stehen weiterhin aus.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
 | `epoch-variants` | 55 | 56 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
-| `ruin-model` | 21 | 21 | Zerstörte Gebäude verschwinden ohne Trümmer- oder Ruinenmodell. |
 | `death-animation` | 44 | 45 | Einheiten werden ohne Sterbeanimation oder Leichnam entfernt. |
 | `mount-model` | 3 | 3 | Streitwagen-, Kavallerie- und Elefantenbogenschützen verwenden das Fußmodell und sind nicht in der Produktion. |
 | `wreck-model` | 5 | 5 | Fischerboot, Transportvariante und Refit-Objekte hinterlassen kein Wrack. |

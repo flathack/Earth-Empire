@@ -59,6 +59,7 @@ jobs:
       - run: node tests/kernel.mjs
       - run: node tests/atlas.mjs
       - run: node tests/refits.mjs
+      - run: node tests/ruins.mjs
       - run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: node tests/command-stream.mjs
@@ -82,6 +83,7 @@ jobs:
             build/river.png
             build/atlas/*.png
             build/refits/*.jpg
+            build/ruins/*.jpg
             build/generated/*.png
             build/slots/*.png
             build/tribute/*.png

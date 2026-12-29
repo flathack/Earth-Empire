@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {INVENTORY_VERSION,inventory,report} from '../tools/check-models.mjs'
 import {catalogue} from '../tools/catalogue.mjs'
 import {hasDamageSmoke} from '../web/damage-fx.js'
+import {hasRuin} from '../web/ruins.js'
 
 for(const profile of ['EE','AoC']){
   test(profile+' model inventory covers every catalogue object and epoch',()=>{
@@ -47,12 +48,13 @@ for(const profile of ['EE','AoC']){
 
     const missing=new Map(first.objects.map(o=>[o.id,o.missing]))
     for(const building of buildings){
-      assert.deepEqual(building.missing.filter(gap=>gap==='ruin-model'),['ruin-model'])
+      assert.equal(hasRuin(building.id),true,building.id)
+      assert.equal(building.missing.includes('ruin-model'),false,building.id)
       assert.equal(hasDamageSmoke(building.id),true,building.id)
       assert.equal(building.missing.includes('damage-smoke'),false,building.id)
       assert.equal(building.missing.includes('epoch-variants'),building.epochs.length>1,building.id)
     }
-    assert.equal(first.missing['ruin-model'],buildings.length)
+    assert.equal(first.missing['ruin-model'],undefined)
     assert.equal(first.missing['damage-smoke'],undefined)
     for(const unit of first.objects.filter(o=>o.kind==='unit')){
       if(unit.family==='vessel'){
@@ -68,7 +70,7 @@ for(const profile of ['EE','AoC']){
     assert.equal(first.missing['mount-model'],3)
     assert.equal(first.missing['upgrade-variants'],undefined)
     assert.deepEqual(Object.keys(first.missing).sort(),
-      ['death-animation','epoch-variants','mount-model','ruin-model','wreck-model'])
+      ['death-animation','epoch-variants','mount-model','wreck-model'])
     const text=report(profile)
     assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
     assert.match(text,/missing: death-animation=/)
