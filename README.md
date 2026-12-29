@@ -12,7 +12,7 @@ Mit Docker Compose im Projektordner starten.
 docker compose up -d --build --wait
 ```
 
-[Spiel öffnen](http://127.0.0.1:8080/) · [Ebene mit Startwert 42](http://127.0.0.1:8080/?room=Ebene42&mapType=plains&seed=42) · [Kartenatlas](http://127.0.0.1:8080/atlas.html) · [Steuerung und Mehrspieler](docs/prototyp.md)
+[Spiel öffnen](http://127.0.0.1:8080/) · [Ebene mit Startwert 42](http://127.0.0.1:8080/?room=Ebene42&mapType=plains&seed=42) · [Kartenatlas](http://127.0.0.1:8080/atlas.html) · [Steuerung](docs/steuerung.md) · [Mehrspieler](docs/prototyp.md#teamspiel)
 
 Im Kartenatlas eine Landschaft und mindestens zwei Plätze wählen, dann **Lobby mit dieser Karte öffnen** anklicken. Für eine gemeinsame Partie denselben Raum in zwei Browserprofilen öffnen. Zum Beenden `docker compose down` ausführen. [Spielstände](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Volume erhalten. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
 

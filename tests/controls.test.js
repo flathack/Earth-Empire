@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {gameKey,preferences,rebind,minimapPoint} from '../web/controls.js'
+
+test('binding swaps preserve one distinct shortcut per action and persist independently of scale',()=>{
+  const draft=preferences()
+  rebind(draft.bindings,'stop','KeyW')
+  assert.equal(draft.bindings.up,'KeyP')
+  assert.equal(draft.bindings.stop,'KeyW')
+  draft.scale=125
+  const loaded=preferences(JSON.parse(JSON.stringify(draft)))
+  assert.deepEqual(loaded,draft)
+  rebind(loaded.bindings,'town','ArrowUp')
+  assert.equal(loaded.bindings.town,'ArrowUp')
+  assert.equal(draft.bindings.town,'Space')
+  rebind(loaded.bindings,'guard','Ctrl+KeyR')
+  assert.equal(loaded.bindings.guard,'Alt+KeyG')
+  loaded.bindings.down='KeyP'
+  assert.deepEqual(preferences(loaded),{...preferences(),scale:125})
+  assert.deepEqual(preferences({scale:-5,bindings:{left:'KeyZ'}}),preferences())
+})
+test('browser modifiers, repeat, text and composition never trigger an action',()=>{
+  for(const flag of ['ctrlKey','metaKey','altKey','repeat','isComposing','defaultPrevented']){
+    for(const code of ['KeyW','KeyP','Digit1','Delete','Space'])assert.equal(gameKey({code,[flag]:true}),undefined)
+  }
+  assert.equal(gameKey({code:'KeyY',key:'z'}),'KeyZ')
+  assert.equal(gameKey({code:'KeyW',target:{closest:()=>true}}),undefined)
+  assert.equal(gameKey({code:'KeyG',altKey:true}),'Alt+KeyG')
+  assert.equal(gameKey({code:'Digit0',shiftKey:true}),'Digit0')
+  assert.equal(gameKey({code:'KeyM',shiftKey:true}),undefined)
+})
+test('scaled minimap projects a free target independent of zoom, map size and border',()=>{
+  for(const zoom of [.85,1,1.15,1.25])for(const width of [100,208,448]){
+    const currentTarget={clientWidth:172,clientHeight:172,clientLeft:1,clientTop:1,offsetWidth:174,offsetHeight:174,
+      getBoundingClientRect:()=>({left:211,top:370,width:174*zoom,height:174*zoom})}
+    const event={currentTarget,clientX:211+(1+172*.6742)*zoom,clientY:370+(1+172*.3718)*zoom}
+    const {x,z}=minimapPoint(event,width)
+    assert.ok(Math.abs(x-.1742*width)<1e-10&&Math.abs(z+.1282*width)<1e-10)
+  }
+})

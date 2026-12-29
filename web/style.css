@@ -44,7 +44,7 @@ dialog{width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overfl
 .lobby-actions button{min-width:110px}
 @media(max-width:445px){.match-grid{grid-template-columns:minmax(0,1fr)}}
 dialog::backdrop{background:#121c1b90}
-@media(max-width:950px){aside,strong{display:none}header,#stock{gap:8px}#map{margin-left:auto}footer{gap:4px;padding:6px}small{display:block}}
+@media(max-width:950px){#stock{gap:8px}small{display:block}}
 #lost{position:fixed;inset:30% auto auto 50%;transform:translateX(-50%);background:#141e1b;border:1px solid #ab9468;padding:22px;z-index:3}
 #actions{display:flex;flex-wrap:wrap;gap:6px;max-width:min(53vw,750px)}
 #actions button{margin:0;font-size:13px}
@@ -55,7 +55,7 @@ button:disabled{opacity:.64;cursor:default}
 #ai-difficulty[hidden]{display:none}
 #lobby .difficulty-option{grid-column:1/-1;align-items:center;grid-template-columns:1fr minmax(100px,34%)}
 @media(max-width:445px){#lobby .difficulty-option{grid-template-columns:1fr}}
-section{max-height:43vh;overflow:auto;pointer-events:auto}
+section{max-height:calc(43dvh / var(--hud,1));overflow:auto;pointer-events:auto;scrollbar-color:#ab9468 #141e1b;overscroll-behavior:contain}
 #actions button.upgrade{border-color:#d6b772;background:#594729}
 #actions button.upgrade:hover{background:#786137}
 #actions select{font-size:13px;color:#ffe5ac;background:#263a30;padding:7px 10px}
@@ -150,13 +150,6 @@ body:has(#waiting[open]) :is(#stock,#age,footer section,#map){visibility:hidden}
 #tribute-send:enabled:hover{background:#ffe5ac}
 .tribute-event{color:#ffe5ac}
 @media(max-width:1250px){header:has(#tribute-open:not([hidden])) strong{display:none}}
-@media(max-width:850px){
-  header{flex-wrap:wrap;padding:6px 10px}
-  #era{margin-right:auto}
-  #stock{flex-basis:100%;order:1;font-size:12px;justify-content:space-between}
-  #stock small{margin:0}
-  header button{padding:6px 8px}
-}
 #tribute-rows small{display:block;margin:0;font-weight:400}
 #tribute-rows .ally{color:#b5e5a1}
 #tribute-rows .enemy{color:#f3b49b}
@@ -171,4 +164,55 @@ body:has(#waiting[open]) :is(#stock,#age,footer section,#map){visibility:hidden}
   .tribute-actions{display:grid;grid-template-columns:1fr 1fr}
   .tribute-actions button{margin:0;padding:8px}
   #tribute-send{grid-column:1/-1}
+}
+
+/* The map and HUD scale independently of the 3D canvas and pointer rays. */
+header,footer,#notice,#chat-feed,#team-chat{zoom:var(--hud,1)}
+header{gap:clamp(7px,1vw,20px)}
+header button+button{margin:0}
+#controls-open{padding:8px 10px;display:grid;place-items:center;flex:none}
+#controls{width:min(650px,calc(100vw - 24px))}
+#controls h2{margin:0}
+#controls .lobby-title{gap:12px;flex-wrap:wrap}
+#controls select{min-width:94px;padding:5px 8px;font-variant-numeric:tabular-nums}
+#controls p{font-size:13px;margin:6px 0;color:#dacaaf}
+#controls :focus-visible{outline:2px solid #ffe5ac;outline-offset:2px}
+#bindings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;margin:16px 0 12px}
+#bindings label{display:flex;justify-content:space-between;align-items:center;gap:4px;padding-block:6px;border-bottom:1px solid #ab946840}
+#keys-reset{margin-right:auto}
+#keys-save{background:#e6c892;color:#141e1b}
+#camera-hint{white-space:pre-wrap}
+#progress{width:100%;height:6px;margin:3px 0 8px;accent-color:#e6c892}
+#progress:not([hidden]){display:block}
+header #stock{flex-wrap:wrap;row-gap:2px}
+footer section{min-width:min(290px,45vw);overflow-wrap:anywhere}
+#map{flex:none}
+#actions :is(button,select){max-width:100%;overflow-wrap:anywhere}
+#controls button{white-space:normal}
+@media(max-width:1450px){
+  :is([data-hud="115"],[data-hud="125"]) header strong{display:none}
+}
+@media(max-width:1180px){
+  header strong,#mouse-hint{display:none}
+  aside{position:absolute;right:8px;bottom:182px;max-width:174px;padding:4px 8px}
+  #map{margin-left:auto}
+  header{padding:7px 12px}
+  footer{padding:8px;gap:8px}
+  #stock small{display:block;margin:0}
+}
+@media(max-width:950px){
+  header{flex-wrap:wrap;padding:6px 10px}
+  #era{margin-right:auto}
+  #stock{flex-basis:100%;order:1;font-size:12px;justify-content:space-between}
+  header button{padding:6px 8px}
+}
+@media(max-width:700px){
+  footer{--map-size:clamp(100px,23vw,148px)}
+  #map{width:var(--map-size);height:auto}
+  aside{bottom:calc(var(--map-size) + 8px);max-width:var(--map-size)}
+  #actions button{padding:5px 8px}
+  footer section{padding:10px;min-width:0}
+  #team-chat{max-width:72vw;right:10px}
+  #bindings{grid-template-columns:1fr}
+  #controls .tribute-actions{display:flex;flex-wrap:wrap}
 }
