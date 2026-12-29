@@ -55,7 +55,8 @@ function proximity(units) {
 
 function run(count,route,mode,startTick=null) {
   const delayed=route==='delayed', counter=route==='counter'||delayed, game=createGame(counter?2:1)
-  if (mode==='v5') game.movement=5
+  if (mode==='v6') game.movement=6
+  else if (mode==='v5') game.movement=5
   else if (mode==='v3') game.movement=3
   else if (mode==='v1') game.movement=1
   else if (mode==='old') delete game.movement
@@ -164,19 +165,21 @@ assert.equal(reference.length,11)
 console.log(process.version,cpus()[0].model,'10 Hz, ticks, total unit count, contacts = pair-ticks')
 const results=[],traces=[]
 for(const route of ['bank','bridge','counter','delayed'])for(const count of ['counter','delayed'].includes(route)?[20,200]:[1,20,200]){
-  let baseline
-  for(const mode of ['old','v1','v3','v5','new']){
+  let baseline,previous
+  for(const mode of ['old','v1','v3','v5','v6','new']){
     run(count,route,mode)
     const runs=Array.from({length:5},()=>run(count,route,mode))
     const {stats,failures,ticks,pair,missing,digest}=runs[0]
     if(mode==='v5')baseline=stats.last
+    if(mode==='v6')previous=runs[0].positionsHash
+    if(mode==='new')assert.equal(runs[0].positionsHash,previous,route+' '+count+' changed from v6')
     if(mode==='new'&&route==='bridge'&&count===200&&stats.last>=baseline)
       failures.push('last arrival did not improve on v5: '+baseline)
     const stable=runs.every(r=>r.digest===digest&&JSON.stringify(r.stats)===JSON.stringify(stats))
     const row={...stats,stable,cpuMs:median(runs.map(r=>r.cpuMs)).toFixed(2),
       peakMs:median(runs.map(r=>r.peakMs)).toFixed(2)}
     results.push(row)
-    traces.push({mode,route,count,digest,peakMs:Math.max(...runs.map(r=>r.peakMs))})
+    traces.push({mode,route,count,digest,positionsHash:runs[0].positionsHash,peakMs:Math.max(...runs.map(r=>r.peakMs))})
     if(!stable||runs.some(r=>r.failures.length)){
       const details=stable?{...row,failures,ticks,pair,missing}:runs
       if(mode==='new'||!stable)console.error(JSON.stringify(details))
@@ -194,6 +197,7 @@ for(let start=50;start<=100;start+=5){
   assert.deepEqual(regression(old),reference[timings.length])
   const a=run(200,'delayed','new',start)
   const b=run(200,'delayed','new',start)
+  assert.equal(a.positionsHash,run(200,'delayed','v6',start).positionsHash,'v6 delayed '+start)
   const {arrived,last,contacts,longestWait,minDistance}=a.stats
   for(const sample of [old,a])traces.push({mode:sample.stats.mode,route:'delayed',count:200,start,positionsHash:sample.positionsHash,pause:sample.pause,digest:sample.digest})
   timings.push({start,arrived,oldLast:old.stats.last,last,oldWait:old.stats.longestWait,

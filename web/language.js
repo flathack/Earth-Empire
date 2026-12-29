@@ -51,7 +51,7 @@ const english={
   'Bereitschaft konnte nicht geändert werden.':'Could not change ready status.',
   'Nachricht konnte nicht gesendet werden.':'Could not send message.',
 
-  'Vorrücken':'Attack move','Wegpunkte':'Waypoints',
+  'Patrouille':'Patrol','Bewachen':'Guard','Vorrücken':'Attack move','Wegpunkte':'Waypoints',
   'Kurze Linie':'Short line','Lange Linie':'Long line','Lockere Linie':'Loose line','Versetzte Linie':'Staggered line',
   'Tiefer Keil':'Deep wedge','Flacher Keil':'Shallow wedge','Kreis nach vorn':'Circle facing forward','Kreis nach außen':'Circle facing out',
   'Anhalten':'Stop','Gemischte Formation':'Mixed formation','M · Aufstellung wählen, rechts ziehen zum Ausrichten':'M · Choose formation, right-drag to face a direction',

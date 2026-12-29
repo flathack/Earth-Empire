@@ -177,6 +177,7 @@ function showFish(){
   if(source.type==='boat')notice('Rechtsklick auf den Fischgrund zum Fischen')
 }
 function stopSelection(){
+  if(building==='patrol'){building=false;notice('')}
   const units=party()
   for(const boats of [false,true]){
     const group=units.filter(e=>(e.type==='boat')===boats)
@@ -200,7 +201,7 @@ function refresh(){
   const p=game.players[player]
   const units=game.entities.filter(e=>ids.includes(e.id))
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
-  if(building&&(!units.length||units.some(e=>e.type!=='villager'))){
+  if(building&&(!units.length||units.some(e=>e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier')))){
     building=false;scene.preview(null);notice('')
   }
   ids=units.map(e=>e.id)
@@ -243,7 +244,8 @@ function refresh(){
   if(e?.owner===player&&e.buildLeft)$('info').textContent+=' · '+t('Rückzahlung')+' '+priceLabel(e.type,e)
   if(e?.order?.type==='build')$('info').textContent+=' · '+t('Bauaufträge')+' '+(1+(e.order.pending?.length??0))
   if(e?.order?.type==='move'){
-    $('info').textContent+=' · '+t(e.order.engage?'Vorrücken':'Wegpunkte')+' '+(1+(e.order.waypoints?.length??0))
+    const mode=e.order.guard?'Bewachen':e.order.patrol?'Patrouille':e.order.engage?'Vorrücken':'Wegpunkte'
+    $('info').textContent+=' · '+t(mode)+(e.order.guard?'':' '+(1+(e.order.waypoints?.length??0)))
   }
   if(e?.order?.type==='repair')$('info').textContent+=' · '+t('Reparatur')
   if(e?.owner===player&&civic[e.type]&&!e.buildLeft){
@@ -287,6 +289,14 @@ function refresh(){
     for(const kind of formations)select.add(new Option(t(marchLabels[kind]),kind,false,kind===choice))
     select.onchange=()=>{send('formation',{kind:select.value});select.blur()}
     actions.append(select)
+    if(game.movement>=7){
+      action(t('Patrouille'),()=>{
+        building='patrol';scene.preview(null);notice('Ziel anklicken · Esc zum Abbrechen',0)
+      }).id='patrol'
+      action(t('Bewachen')+' · Alt+G',()=>{
+        building=false;scene.preview(null);notice('');send('guard')
+      }).id='guard'
+    }
   }
   const fleet=units.some(u=>u.type==='boat')
   if(mobile||fleet){
@@ -564,7 +574,12 @@ canvas.onpointerup=e=>{
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;scene.preview(null);notice('')
-    if(kind==='populate'){
+    if(kind==='patrol'){
+      if(e.button===0){
+        send('patrol',{x:hit.x,z:hit.z,append:e.shiftKey})
+        scene.confirm(hit,'move')
+      }
+    }else if(kind==='populate'){
       if(target&&target.owner===player&&civic[target.type])send('populate',{target:target.id})
       else notice('Ungeeignetes Gebäude')
     }else if(e.button===0){
@@ -601,6 +616,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&game?.winner==null){endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(!game)return
   if(!e.repeat&&!e.ctrlKey&&!e.metaKey){
+    if(e.code==='KeyG'&&e.altKey&&$('guard')){e.preventDefault();endGesture();$('guard').click();return}
     if(e.code==='KeyP'&&$('stop')){endGesture();stopSelection();return}
     if(e.code==='KeyM'&&$('formation')){
       e.preventDefault()

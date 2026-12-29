@@ -53,7 +53,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:6,construction:2,harvest:1,hunting:1,fishing:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -141,6 +141,7 @@ export function command(game,owner,cmd) {
   const units = game.entities.filter(e => ids.has(e.id))
   if (units.length !== ids.size || units.some(e => e.owner!==owner)) return 'ownership'
   const { type, kind, x, z } = cmd
+  if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
   if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target,game.settings)
@@ -237,6 +238,13 @@ export function command(game,owner,cmd) {
     return null
   }
   if (!units.every(mobile)) return 'unit'
+  if(type==='guard'){
+    for(const e of units){
+      delete e.facing
+      e.order={type:'move',x:e.x,z:e.z,guard:true,engage:true}
+    }
+    return null
+  }
   if(type==='formation'){
     if(!formations.includes(kind))return 'invalid'
     for(const unit of units)unit.formation=kind
@@ -256,12 +264,12 @@ export function command(game,owner,cmd) {
     if(!target||target.owner!==owner||!civic[target.type]||target.buildLeft)return 'site'
     if(staffCount(target)>=civic[target.type].max)return 'staffFull'
     order={type,target:target.id}
-  }else if (type==='move') {
+  }else if (type==='move'||type==='patrol') {
     if (!onMap(cmd,game.settings)) return 'position'
     if(cmd.heading!==undefined&&(!Number.isFinite(cmd.heading)||Math.abs(cmd.heading)>Math.PI))return 'invalid'
     if(cmd.append===true&&units.some(e=>e.order?.type==='move'&&e.order.waypoints?.length>=32))return 'queue'
-    order = {type,x,z}
-    if(cmd.engage===true)order.engage=true
+    order = {type:'move',x,z}
+    if(cmd.engage===true||type==='patrol')order.engage=true
   } else if (type==='attack') {
     if (!target || target.planned) return 'target'
     if(target.type==='deer'?!units.every(e=>e.type==='soldier'):!hostile(game,owner,target.owner))return 'target'
@@ -320,7 +328,7 @@ export function command(game,owner,cmd) {
     }
   } else return 'invalid'
   // Stable entity order makes the formation independent of selection order.
-  const marching=type==='move'
+  const marching=type==='move'||type==='patrol'
   const queue=marching&&cmd.append===true
   const arranged=marching&&(cmd.heading!==undefined||units.some(e=>e.formation))
   const positions=arranged&&marchSlots(units,x,z,cmd.heading,queue,game.settings)
@@ -331,7 +339,7 @@ export function command(game,owner,cmd) {
       schedule(e,order.target,cmd.append===true)
       continue
     }
-    const prior=queue&&e.order?.type==='move'?e.order:null
+    const prior=queue&&e.order?.type==='move'&&!e.order.guard?e.order:null
     if(!prior)delete e.facing
     e.order = {...order}
     if(slots||positions){
@@ -340,6 +348,10 @@ export function command(game,owner,cmd) {
       const from=prior?.waypoints?.at(-1)??prior??e
       if(units.length>1&&game.movement&&hasRiver(game.settings)&&Math.abs(from.z)>4&&Math.abs(e.order.z)>=7&&from.z*e.order.z<0)
         assignLane(e.order,i,game.movement,units.length)
+    }
+    if(type==='patrol'){
+      const from=prior?.waypoints?.at(-1)??prior??e
+      e.order.patrol={x:from.x,z:from.z,index:i,count:units.length}
     }
     if(prior){
       prior.waypoints??=[]
@@ -550,22 +562,33 @@ function strike(game,e,target,weapon,zones){
     target.order={type:'attack',target:e.id}
 }
 
-// Fight in weapon range without pursuing enemies away from the waypoint.
+// Only guards may leave their waypoint to intercept a nearby enemy.
 // Ties keep entity order. Never acquire a hidden foundation or a contact
 // beyond the unit's own vision, even with a long-range weapon.
-function engage(game,e,zones){
+function engage(game,e,zones,nav,grid){
   const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
   const range=Math.max(.7,weapon?.range??0)
   let target,best=Infinity
   for(const other of game.entities){
     if(!hostile(game,e.owner,other.owner)||!other.hp||other.planned)continue
     const d=(other.x-e.x)**2+(other.z-e.z)**2
-    if(d>=best||d>(range+radius(other))**2||!seesContact(e,other,0,game.settings)||!hit(game,e,other))continue
+    const home=e.order.guard?(other.x-e.order.x)**2+(other.z-e.order.z)**2:0
+    const rank=kernel.march_rank(!!e.order.guard,d,home,range+radius(other))
+    if(rank>=best||!seesContact(e,other,0,game.settings)||!hit(game,e,other))continue
     target=other
     best=d
   }
+  if(e.order.guard&&target?.id!==e.order.target)delete e.order.path
   if(!target){delete e.order.target;return false}
   e.order.target=target.id
+  if(e.order.guard&&best>(range+radius(target)+1e-8)**2){
+    const {x,z,order}=e
+    approach(nav,e,target,range+radius(target))
+    // An unreachable contact must not cancel the guard post.
+    if(!e.order){delete order.target;e.order=order;return false}
+    reserve(grid,e,x,z,(from,to)=>onMap(to,game.settings)&&clear(nav,from,to))
+    return true
+  }
   strike(game,e,target,weapon,zones)
   return true
 }
@@ -599,7 +622,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
   if (a.type==='move') {
-    if(a.engage&&engage(game,e,zones))return
+    if(a.engage&&engage(game,e,zones,nav,grid))return
     const {x,z}=e
     if(grid&&a.blocked>=3){
       delete a.blocked
@@ -637,7 +660,18 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
     if(a.detour?.length){
       if(approach(nav,e,via,.01))a.detour.pop()
     }else if(crossing)approach(nav,e,crossing,.01)
-    else if (approach(nav,e,a,0.01)) e.order=null
+    else if(approach(nav,e,a,0.01)){
+      const mode=kernel.march_arrival(!!a.waypoints?.length,!!a.guard,!!a.patrol)
+      if(mode===1)return
+      if(mode===2){
+        const {x,z,index,count}=a.patrol
+        e.order={type:'move',x,z,engage:true,patrol:{x:a.x,z:a.z,index,count}}
+        if(count>1&&hasRiver(game.settings)&&Math.abs(e.z)>4&&Math.abs(z)>=7&&e.z*z<0)
+          assignLane(e.order,index,game.movement,count)
+        return
+      }
+      e.order=null
+    }
     if(grid&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to,game.settings)&&clear(nav,from,to))
     return
   }

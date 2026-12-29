@@ -103,12 +103,12 @@ test(map+' movement '+version+' restores a blocked house waypoint and replays th
 })
 
 test('save and replay must agree on a supported movement version',()=>{
-  for(const movement of [undefined,1,2,3,4,5,6,0,7,4.5,'5',null]){
+  for(const movement of [undefined,1,2,3,4,5,6,7,0,8,4.5,'5',null]){
     const game=createGame(2)
     if(movement===undefined)delete game.movement
     else game.movement=movement
     const data={version:1,seats:[null,null],game,replay:recordFrom(game,[])}
-    if([undefined,1,2,3,4,5,6].includes(movement))checkSave(data)
+    if([undefined,1,2,3,4,5,6,7].includes(movement))checkSave(data)
     else assert.throws(()=>checkSave(data),IncompatibleSave)
     data.replay.initial.game.movement=movement===4?5:4
     assert.throws(()=>checkSave(data),IncompatibleSave)

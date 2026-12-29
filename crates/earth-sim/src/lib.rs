@@ -7,6 +7,7 @@ pub mod defence;
 pub mod fishing;
 pub mod harvest;
 pub mod hunting;
+pub mod march;
 pub mod navigation;
 pub mod placement;
 pub mod plains;

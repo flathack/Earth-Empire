@@ -46,7 +46,7 @@ test('version 2 preserves the original ten-wide lane encoding',()=>{
 
 test('one-way traffic uses both sides, a simultaneous return order splits the lanes',()=>{
   const {game,groups,send}=crossing()
-  assert.equal(game.movement,6)
+  assert.equal(game.movement,7)
   assert.ok(groups[0].some(e=>e.order.wideLane>0))
   assert.ok(groups[0].some(e=>e.order.wideLane<0))
   send(1)
