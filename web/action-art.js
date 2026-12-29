@@ -1,3 +1,4 @@
+import {portrait} from './portraits.js'
 // Tile order follows the original drawings in each strip. Keep the command
 // identity independent of translated names, prices and shortcut bindings.
 const strips={
@@ -11,9 +12,10 @@ const tiles=new Map()
 for(const [file,keys] of Object.entries(strips)){
   keys.forEach((key,i)=>tiles.set(key,`url('/${file}.svg') ${100*i/(keys.length-1)}% center / ${keys.length*100}% 100% no-repeat`))
 }
-export function actionArt(button,kind){
+export function actionArt(button,kind,unit){
+  if(unit)button.dataset.unit=unit
   button.dataset.command=kind
-  button.style.setProperty('--art',tiles.get(kind))
+  button.style.setProperty('--art',portrait(unit)??tiles.get(kind))
 }
 
 // The help panel lives outside the scrolling commands. Re-evaluate the

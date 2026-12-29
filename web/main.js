@@ -376,9 +376,9 @@ function refresh(){
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
-  function action(kind,label,fn){
+  function action(kind,label,fn,unitId){
     const button=document.createElement('button')
-    actionArt(button,kind)
+    actionArt(button,kind,unitId)
     const text=document.createElement('span')
     text.textContent=label.split(' ').map(t).join(' ')
     button.append(text)
@@ -464,7 +464,7 @@ function refresh(){
   if(e.type==='temple'){
     for(const [kind,spec] of Object.entries(specialists)){
       const train=action(kind,names[kind]+' · '+spec.price.food+' '+names.food+' + '+spec.price.gold+' '+names.gold,
-        ()=>send('train',{kind}))
+        ()=>send('train',{kind}),kind)
       train.title='♥ '+faithHealth(p,kind)+' · '+spec.ticks/10+' s'
       train.disabled=free<1
     }
@@ -481,10 +481,10 @@ function refresh(){
   }
   if(e.type==='dock'){
     const civil=civilianTraining(p,'boat')
-    const train=action('boat',names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}))
+    const train=action('boat',names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}),'boat')
     train.disabled=free<1
     if(game.transport){
-      const ferry=action('transport',names.transport+' · '+kernel.transport_wood()+' '+names.wood,()=>send('train',{kind:'transport'}))
+      const ferry=action('transport',names.transport+' · '+kernel.transport_wood()+' '+names.wood,()=>send('train',{kind:'transport'}),'transport')
       ferry.disabled=free<1
       ferry.title='♥ '+kernel.transport_hp()+' · '+kernel.transport_capacity()+' '+t('Passagiere')+' · '+kernel.transport_ticks()/10+' s'
     }
@@ -499,14 +499,14 @@ function refresh(){
     action('fish',t('Fischgrund zeigen'),showFish)
   }
   if(e.type==='barracks'||e.type==='archery'){
-    if(!p.upgrades)action('soldier','Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
+    if(!p.upgrades)action('soldier','Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}),'spearman')
     else{
       const {train,upgrade}=productionOptions(game.settings,p,e.type)
       const offer=(u,modernize)=>{
         const {price,ticks}=modernize?u.upgrade:u
         const cost=Object.entries(price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' + ')
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
-        const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}))
+        const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}),u.id)
         const ranks=levels(game.settings.profile,p,u)
         button.title='♥ '+value(u,ranks,1,u.hp)+' · '+stats(u,ranks)+' · '+ticks/10+' s'
         if(!modernize)button.disabled=free<(u.population??1)
@@ -518,7 +518,7 @@ function refresh(){
   }
   if(isTown(e.type)){
     const civil=civilianTraining(p,'villager')
-    const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}))
+    const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}),'villager')
     train.disabled=free<1
     train.title=civil.ticks/10+' s'
     if(next){

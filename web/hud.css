@@ -34,11 +34,8 @@ footer section,#navigation{height:var(--side);max-height:none;padding:10px;borde
 #relief{
   flex:none;width:clamp(44px,7cqw,68px);aspect-ratio:1;border:1px solid #be9e60;border-radius:50%;
   box-shadow:0 0 0 2px #101818,0 0 0 3px #89714270,inset 0 2px 8px #000;
-  background:url('/hud-relief.svg') 0 center/400% 100% no-repeat,#131e1c;
+  background:var(--portrait,url('/hud-relief.svg') 0 center/400% 100% no-repeat),#131e1c;
 }
-#relief[data-kind=citizen]{background-position:33.333% center}
-#relief[data-kind=army]{background-position:66.667% center}
-#relief[data-kind=ship]{background-position:100% center}
 #name{font:clamp(16px,1.5cqw,22px)/1.15 Georgia;letter-spacing:.5px}
 #info{font-size:13px;line-height:1.42;margin:6px 0}
 #commands{display:flex;flex-direction:column;height:calc(var(--side)*.79);border-inline:0;padding:4px 5px}
@@ -205,4 +202,10 @@ body:has(#flare[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
 }
 @media (hover:none){
   #action-help{display:none}
+}
+/* A late barracks can offer several lines at once. Fit up to four full
+   rows beside the selection panel before resorting to vertical scrolling. */
+@container(min-width:1081px){
+  #commands:has([data-command=soldier]){height:auto}
+  #actions:has([data-command=soldier]){flex:auto;max-height:min(174px,30dvh)}
 }

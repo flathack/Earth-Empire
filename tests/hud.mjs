@@ -12,7 +12,7 @@ async function run(lang){
   page.setDefaultTimeout(15000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('response',r=>{if(!r.ok()&&r.url().endsWith('.svg'))errors.push(r.url())})
+  page.on('response',r=>{if(!r.ok()&&/\.(svg|webp)$/.test(r.url()))errors.push(r.url())})
   const el=id=>page.locator('#'+id)
   const group=el('groups').locator('button').first()
   const capture=name=>page.screenshot({path:dir+'/'+lang+'-'+name+'.jpg',quality:90})
@@ -24,7 +24,7 @@ async function run(lang){
     }))
     for(const tile of tiles){
       assert.ok(tile.id&&tile.text&&tile.size>=22)
-      assert.match(tile.image,/\/(action-art|build-art|hud-relief)\.svg/)
+      assert.match(tile.image,/\/((action-art|build-art|hud-relief)\.svg|portraits\.webp)/)
     }
     const selected=required.map(id=>tiles.find(tile=>tile.id===id))
     assert.ok(selected.every(Boolean),JSON.stringify(tiles))
@@ -53,9 +53,22 @@ async function run(lang){
     assert.equal(await el('groups').locator('button').count(),10)
     const initial=await layout()
     await commands(['villager','advance','research','rally'])
+    const relief=el('relief')
+    assert.match(await relief.evaluate(el=>getComputedStyle(el).backgroundImage),/portraits\.webp/)
+    const citizen=await el('actions').locator('[data-unit=villager]').evaluate(el=>
+      getComputedStyle(el,'::before').backgroundPosition.split(',')[0])
+    const size=await page.evaluate(async()=>{
+      const img=new Image()
+      img.src='/portraits.webp'
+      await img.decode()
+      return [img.naturalWidth,img.naturalHeight]
+    })
+    assert.deepEqual(size,[1008,1152])
     await capture('town')
     await el('idle').click()
     assert.equal(await el('name').textContent(),lang==='en'?'Citizen':'Bürger')
+    assert.equal(await relief.getAttribute('data-kind'),'villager')
+    assert.equal(await relief.evaluate(el=>getComputedStyle(el).backgroundPosition.split(',')[0]),citizen)
     assert.deepEqual(await layout(),initial)
     await commands(['patrol','guard','stop','settlement','house','populate','barracks','farm','temple','dock'])
     const house=el('actions').locator('[data-command=house]')

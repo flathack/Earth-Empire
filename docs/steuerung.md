@@ -41,7 +41,7 @@ Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Engli
 
 ## Gestaltungsziel für die Spieloberfläche
 
-[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Einzelne Forschungs- und Einheitensymbole sowie individuelle Porträts sind noch offen. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
+[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Einzelne Forschungssymbole und die Übersicht der Gruppenmitglieder sind noch offen. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
 
 | Bereich | Ziel für die laufende Partie |
 | --- | --- |
@@ -59,10 +59,18 @@ Bei der Abnahme dieselbe Spielsituation vor und nach dem Umbau aufnehmen. Bürge
 
 ### Prüfung der ersten Ausbaustufe
 
-Die Symbole in [stock-art.svg](../web/stock-art.svg) und [hud-relief.svg](../web/hud-relief.svg) sind eigene Vektorzeichnungen. Die Reliefs stehen für Kategorien. [Befehle](../web/action-art.svg) und [Gebäude](../web/build-art.svg) verwenden eigene Symbolleisten. Mit Maus und Tastatur zeigt die [kompakte Bürgerleiste](bilder/steuerung/bauen.jpg) Name, Kosten oder belegte Taste links über der Auswahl an, sobald der Mauszeiger oder Tastaturfokus auf einem Symbol steht. Mit Tab und Umschalt + Tab wechselst du zwischen den Befehlen. Enter aktiviert den gewählten Befehl, Esc bricht die Bauplatzwahl ab.
+Die Symbole in [stock-art.svg](../web/stock-art.svg) und [hud-relief.svg](../web/hud-relief.svg) sind eigene Vektorzeichnungen. Ohne Auswahl bleibt das Stadtwappen sichtbar. [Befehle](../web/action-art.svg) und [Gebäude](../web/build-art.svg) verwenden eigene Symbolleisten. Mit Maus und Tastatur zeigt die [kompakte Bürgerleiste](bilder/steuerung/bauen.jpg) Name, Kosten oder belegte Taste links über der Auswahl an, sobald der Mauszeiger oder Tastaturfokus auf einem Symbol steht. Mit Tab und Umschalt + Tab wechselst du zwischen den Befehlen. Enter aktiviert den gewählten Befehl, Esc bricht die Bauplatzwahl ab.
 
-Auf [Touchgeräten](bilder/steuerung/bauen-touch.jpg) bleiben die Beschriftungen direkt am Symbol. Wische in der Befehlsliste nach oben, um weitere Gebäude zu sehen. Bei Ausbildung und Forschung unterscheiden die sichtbaren Namen auch Befehle mit demselben Symbol. Am [Hafen](bilder/steuerung/hafen.jpg) sind Fischerboot und Transportboot getrennt gekennzeichnet.
+Auf [Touchgeräten](bilder/steuerung/bauen-touch.jpg) bleiben die Beschriftungen direkt am Symbol. Wische in der Befehlsliste nach oben, um weitere Gebäude zu sehen. Bei der Forschung unterscheiden die sichtbaren Namen auch Befehle mit demselben Symbol. Am [Hafen](bilder/steuerung/hafen.jpg) sind Fischerboot und Transportboot getrennt gekennzeichnet.
 
 Nach dem Docker-Start prüft `GPU=1 node tests/hud.mjs` die Anordnung, die Auswahl freier Bürger, Gruppen und die stabile Position der Anzeigen in Deutsch und Englisch bei 390 × 844, 640 × 480, 800 × 600, 1280 × 720, 1920 × 1080 und 2560 × 1440. `node tests/controls.mjs` prüft zusätzlich die vier Skalierungen aus #79, Kamerasprünge, Sammelpunkte und Ausbildungsfortschritt. Mit Chromium 151, Vulkan, Ryzen 7 7800X3D und RTX 5070 Ti ergaben die acht kurzen Messungen in der Siedlung jeweils rund 60 Bilder/s über 30 Bildintervalle. Für große Gefechte ist eine eigene Messung erforderlich.
 
 Die Reihenfolge der Sichtmodi folgt dem Abschnitt „Hidden Units“ im lokalen Handbuch. `node tests/occlusion.mjs` klickt bei 1280 × 720 viermal auf denselben Punkt. Die Auswahl wechselt von Bürger zu Bürger, Stadtzentrum und zurück zum Bürger. [Automatik](bilder/steuerung/sight-auto.jpg) und [blickdichte Dächer](bilder/steuerung/sight-solid.jpg) zeigen die Sicht vor dem jeweiligen Klick. `node --test tests/occlusion.test.js` prüft zusätzlich Bäume, geteilte Materialien, die Geländegrenze und das Entfernen einer Einheit aus der Sicht.
+
+### Porträts für Auswahl und Ausbildung
+
+[56 Motive](../web/portraits.webp) zeigen die zwölf aktuellen Gebäude, beide Bootstypen, Bürger, Priester, Propheten und 39 militärische Fußtruppen. In der [Kaserne](bilder/steuerung/kaserne.jpg) zeigt der Auftrag das Porträt der künftigen Einheit. Das gleiche Motiv erscheint nach der Auswahl links unten. Eine Gruppe zeigt bisher das erste Mitglied. Die Gesichter sind Typbilder, keine individuellen Abbilder der Figuren in der Welt.
+
+Die [Zuordnung](../web/portraits.js) ist in beiden Sprachen und Regelversionen identisch. Sie folgt den Kennungen der Spielobjekte. Neue Typen brauchen einen eigenen Eintrag. Der Test `node --test tests/portraits.test.js` vergleicht die Liste mit beiden Katalogen.
+
+Nach `npm ci` und dem Start der aktuellen Compose-Version erzeugt `node tools/portraits.mjs` die WebP-Datei. Der Export nutzt Chromium mit SwiftShader und rendert die Gebäude und Boote aus den Projektmodellen. Die 42 fiktiven Personen stammen aus einem eigens mit ImageGen erstellten [Porträtbogen](../tools/art/people.png). Die Quelldatei bleibt außerhalb des Docker-Images. Zur Laufzeit lädt der Browser eine Bilddatei mit 144 × 144 Pixeln pro Motiv. Die Darstellung benötigt keine zusätzliche 3D-Kamera.

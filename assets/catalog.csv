@@ -19,3 +19,9 @@ river_skiff,web/skiff.js,Earth Empire project,project source,lapstrake hull oars
 river_anatomy,web/anatomy.js,Earth Empire project,project source,three head variants and open and closed hand poses in metres,original,art study
 river_clothing,web/garment.js,Earth Empire project,project source,woven cloth and characteristic material finishes,original,art study
 river_people,web/people.js,Earth Empire project,project source,body profiles and work tools in metres,original,art study
+hud_people,tools/art/people.png,Earth Empire project with OpenAI ImageGen,generated for project,42 fictional adult character portraits for the command panel,project asset,UI
+hud_portraits,web/portraits.webp,Earth Empire project,project source,tools/portraits.mjs combines hud_people and renders of twelve buildings and two boats,project asset,UI
+hud_actions,web/action-art.svg,Earth Empire project,project source,command emblems drawn in SVG,original,UI
+hud_build,web/build-art.svg,Earth Empire project,project source,eleven building emblems drawn in SVG,original,UI
+hud_resources,web/stock-art.svg,Earth Empire project,project source,resource and population emblems drawn in SVG,original,UI
+hud_relief,web/hud-relief.svg,Earth Empire project,project source,selection fallback emblems drawn in SVG,original,UI

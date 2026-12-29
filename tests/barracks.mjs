@@ -17,8 +17,12 @@ try{
     await page.mouse.click(830,460)
     await page.locator('#name').getByText('Kaserne').waitFor({timeout:4000})
     const train=page.getByRole('button',{name:new RegExp('^'+name+' ·')})
+    assert.equal(await page.locator('#relief').getAttribute('data-kind'),'barracks')
+    assert.equal(await train.getAttribute('data-unit'),({1:'clubman',4:'phalanx',11:'marine',15:'watchman'})[age])
+    assert.match(await train.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/portraits\.webp/)
     await train.click({timeout:4000})
     await page.locator('#info').getByText(new RegExp(name)).waitFor({timeout:4000})
+    assert.ok(await page.locator('#actions').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'clipped commands at epoch '+age)
     await page.screenshot({path:dir+'/era-'+age+'.png'})
     await page.locator('#info').getByText(new RegExp(name)).waitFor({state:'detached',timeout:15000})
   }

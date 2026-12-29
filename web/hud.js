@@ -1,3 +1,4 @@
+import {portrait,portraitId} from './portraits.js'
 import {kernel} from './kernel.js'
 
 const $=id=>document.getElementById(id)
@@ -24,10 +25,11 @@ export function matchHud(lang,groupAction,selectIdle){
   return (game,player,units,groups,watching)=>{
     const seconds=Math.floor(game.tick/10)
     text($('game-time'),Math.floor(seconds/60)+':'+pad(seconds%60)+' · '+(game.settings.speed??1)+'×')
-    const kind=units[0]?.type
-    const relief=kind==='boat'||kind==='dock'?'ship':kind==='soldier'||kind==='barracks'||kind==='archery'?'army':
-      ['villager','prophet','priest'].includes(kind)?'citizen':'city'
-    if($('relief').dataset.kind!==relief)$('relief').dataset.kind=relief
+    const relief=$('relief'),kind=portraitId(units[0])??'city'
+    if(relief.dataset.kind!==kind){
+      relief.dataset.kind=kind
+      relief.style.setProperty('--portrait',portrait(kind)??'')
+    }
     controls.hidden=idle.hidden=watching
     if(watching)return
     let count=0
