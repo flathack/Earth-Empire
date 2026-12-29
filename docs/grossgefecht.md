@@ -1,8 +1,29 @@
 # Lasttest mit 2.048 Soldaten
 
-Am 29.12.2026 auf einem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 gemessen. Der [Test](../tests/army-load.mjs) stellt eine Partie auf der Ebene mit Seed 42, Epoche 10, zwei Teams und 1.024 gegnerischen Paaren her. Die Testaufstellung überschreitet bewusst die normale Bevölkerungsgrenze. In der ersten Variante sind alle acht Plätze über WebSockets verbunden. In der zweiten steuert die KI den achten Platz. Sie gab in beiden Profilen sieben akzeptierte Befehle ab. Jeder Durchlauf prüft den letzten Spielstand gegen das Replay.
+Am 29.12.2026 auf einem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 gemessen. Der [Test](../tests/army-load.mjs) stellt eine Partie auf der Ebene mit Seed 42, Epoche 10, zwei Teams und 1.024 gegnerischen Paaren her. Die Testaufstellung überschreitet bewusst die normale Bevölkerungsgrenze. In der ersten Variante sind alle acht Plätze über WebSockets verbunden. In der zweiten steuert die KI den achten Platz. In der früheren Messung gab sie in beiden Profilen sieben akzeptierte Befehle ab. Jeder Durchlauf prüft den letzten Spielstand gegen das Replay.
 
-## Server und Netz
+## Messmatrix für die Freigabe
+
+Der [Rust-Bericht](../crates/earth-server/src/load_report.rs) prüft für #88 pro Profil zwei Serverläufe und zählt fehlende Browserläufe gesondert. Er verwirft doppelte Fälle, gemischte Docker-Images, falsche Szenarien, fehlende KI-Befehle, unvollständige Messreihen und Läufe mit gesetztem Bildlimit. Die CI schreibt die vier Serverergebnisse in die Zusammenfassung und legt `load-server.json` und `load-report.md` im Artefakt `river` ab. Der Browserlauf mit dedizierter GPU ist separat.
+
+Am 29.12.2026 liefen alle sechs Fälle nacheinander auf Linux mit Ryzen 7 7800X3D, Docker und cgroup v2. Chromium 151.0.7922.34 verwendete Vulkan auf einer RTX 5070 Ti bei 1280 × 800. Die KI gab neun Befehle in EE und sieben in AoC ab.
+
+Ebene, Seed 42, Epoche X, Deathmatch, 100 Schritte. Zeitangaben in ms. Netzvolumen nur für die gemessenen WebSocket-Clients ohne Chromium.
+
+| Profil | Plätze | Sim p95 | Gesamt p95 | >100 ms | Empfang p95 | MB | MiB bei 0/25/50/75/100 | FPS | Bild p95 |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|
+| EE | 8 Clients | 6.95 | 21.89 | 0 | 109.73 | 18.63 | 79.1 / 135.1 / 134.5 / 134.9 / 140.8 | — | — |
+| EE | 7 Clients + KI | 12.23 | 27.97 | 0 | 113.84 | 16.57 | 90.4 / 142.9 / 147.3 / 140.6 / 142.3 | — | — |
+| EE | 7 Clients + Chromium | 9.30 | 25.15 | 0 | 114.24 | 16.38 | 101.3 / 137.9 / 136.6 / 138.0 / 144.1 | 51.84 | 29.90 |
+| AoC | 8 Clients | 10.80 | 26.36 | 0 | 111.76 | 18.63 | 89.2 / 147.2 / 140.9 / 138.9 / 145.1 | — | — |
+| AoC | 7 Clients + KI | 7.82 | 20.72 | 0 | 109.57 | 16.57 | 91.3 / 147.4 / 154.3 / 149.1 / 164.5 | — | — |
+| AoC | 7 Clients + Chromium | 10.55 | 26.98 | 0 | 112.59 | 16.38 | 100.7 / 146.3 / 138.9 / 139.4 / 144.8 | 49.11 | 34.60 |
+
+Fehlende Browserläufe 0 · Schritte über 100 ms 0 · gemessene Läufe unter 60 FPS 2 · davon unter 30 FPS 0.
+
+Die Browsermessung beginnt nach dem Kamerasprung und endet nach dem Empfang von Schritt 100. Mit `frameProbe=1` zählt sie die Rückkehr aus `renderer.render` im sichtbaren Tab bei intaktem Kontext. Das misst die Abgabe an WebGL. Der tatsächliche Präsentationszeitpunkt am Monitor bleibt unbekannt. Das Bildschirmfoto folgt erst nach dem Messfenster. Der Kontrolllauf mit 10 FPS Obergrenze ergab 9,7 bzw. 9,6 Renderaufrufe je Sekunde. Die Messung gilt nur für diese kurze Landschlacht. Die längeren Partien, Mittelklasse-Hardware, andere Browser und Karten sowie Luft- und Seekampf bleiben offen.
+
+## Frühere Messung von Server und Netz
 
 Je 100 Schritte zu 100 ms. Die Größen in dezimalen MB enthalten nur ausgehende Zustandsdaten ohne Transportheader. Der Vergleich prüft alle 3.000 Nachrichten nach dem Entpacken über einen Hash je Platz in Empfangsreihenfolge. Alle vier Vergleiche stimmten überein.
 
@@ -22,9 +43,9 @@ Je 100 Schritte zu 100 ms. Die Größen in dezimalen MB enthalten nur ausgehende
 | AoC, acht Clients | 93,9 | 131,3 | 140,3 | 136,8 | 141,6 |
 | AoC, sieben Clients und KI | 87,6 | 139,3 | 138,0 | 139,6 | 144,5 |
 
-## Browser und Grafik
+## Frühere Messung der Browser-Aufrufe
 
-Für die Grafikmessung spielt Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 mit sieben weiteren WebSocket-Clients. Die Kamera blickt nach dem Minikartensprung auf die Formationen. Gemessen wurden die Zeitstempel von `requestAnimationFrame` bis Schritt 100. Der Test erzeugt bei Schritt 25 einen Screenshot. Die Figurenzahl sinkt während des Kampfes.
+Für die Grafikmessung spielt Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 mit sieben weiteren WebSocket-Clients. Die Kamera blickt nach dem Minikartensprung auf die Formationen. Gemessen wurden die Zeitstempel von `requestAnimationFrame` bis Schritt 100. Die damalige Testversion erzeugte bei Schritt 25 einen Screenshot. Die Figurenzahl sinkt während des Kampfes.
 
 | Profil | Vorher | Nur Sichtbegrenzung, LOD und Minikarten-Cache | Mit Instancing, zwei Durchläufe | Bildzeit p95 mit Instancing |
 | --- | ---: | ---: | ---: | ---: |
@@ -43,6 +64,8 @@ docker compose up -d --build --wait
 export EARTH_IMAGE=$(docker compose images -q earth)
 COMPARE=1 node tests/army-load.mjs
 ARMY_BROWSER=1 node tests/army-load.mjs
+cargo run --quiet --locked -p earth-server --bin earth-load -- build/load-server.json build/load-chromium.json
+ARMY_BROWSER=1 ARMY_FPS=10 node tests/army-load.mjs
 ```
 
 Der Grafiklauf setzt Vulkan voraus. Bei einer externen Chromium-Installation `CHROMIUM_PATH` setzen. Die Bilder liegen unter `build/army-EE.jpg` und `build/army-AoC.jpg`. Die Tests verwenden eigene temporäre Verzeichnisse und isolierte Container.

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 // Use only an isolated container and the private temporary save below.
 import assert from 'node:assert/strict'
 import {execFileSync,spawnSync} from 'node:child_process'
-import {mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {writeFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -15,17 +15,24 @@ import {connectTo,room} from './helpers/lobby.js'
 
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:30000}).trim()
 const render=process.env.ARMY_BROWSER==='1'
-if(render)mkdirSync('build',{recursive:true})
+const cap=Number(process.env.ARMY_FPS??0)
+assert.ok(Number.isInteger(cap)&&cap>=0&&cap<=240&&(!cap||render))
+const results=[]
+mkdirSync('build',{recursive:true})
+const report='build/load-'+(render?'chromium'+(cap?'-'+cap:''):'server')+'.json'
+rmSync(report,{force:true})
 const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
 const p95=values=>+values.toSorted((a,b)=>a-b)[Math.ceil(values.length*.95)-1].toFixed(2)
 async function run(profile,ai,packed){
   const dir=mkdtempSync(join(tmpdir(),'earth-army-'))
   const file=join(dir,room+'.json')
-  let id,browser,page,binaryFrames=0
+  let id,browser,page,graphics=null,binaryFrames=0
   const errors=[]
   try{
-    saveMatch(file,fixture(profile))
+    const start=fixture(profile)
+    const {mapType,seed,startEpoch,stock}=start.game.settings
+    saveMatch(file,start)
     id=docker('run','--detach','--pull=never','--publish','127.0.0.1::8080','--user',user,
       '--env','EARTH_TICK_METRICS=1','--mount','type=bind,src='+dir+',dst=/data',image)
     const address=docker('port',id,'8080/tcp')
@@ -66,7 +73,7 @@ async function run(profile,ai,packed){
       page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
         if(typeof payload!=='string')binaryFrames++
       }))
-      await page.goto('http://'+address+'/?room='+room+'&count=8&lobby=1')
+      await page.goto('http://'+address+'/?room='+room+'&count=8&lobby=1&frameProbe=1'+(cap?'&fps='+cap:''))
       await page.click('#ready')
       await page.waitForSelector('#ready[aria-pressed=true]')
     }
@@ -84,22 +91,29 @@ async function run(profile,ai,packed){
       await page.locator('#map').click({position:{x:86,y:62}})
       await page.evaluate(()=>{
         window.times=[]
-        requestAnimationFrame(function stamp(t){window.times.push(t);requestAnimationFrame(stamp)})
+        document.querySelector('#world').addEventListener('earth-render',()=>window.times.push(performance.now()))
       })
     }
     for(const tick of [25,50,75,100]){
       await Promise.all(clients.map(c=>c.state(s=>s.game.tick>=tick)))
       sample()
-      if(render&&tick===25)await page.screenshot({path:'build/army-'+profile+'.jpg'})
     }
     if(render){
-      const times=await page.evaluate(()=>window.times)
+      const {times,gpu,width,height}=await page.evaluate(()=>{
+        const canvas=document.querySelector('#world'),gl=canvas.getContext('webgl2')
+        const ext=gl.getExtension('WEBGL_debug_renderer_info')
+        return {times:window.times,gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',
+          width:canvas.width,height:canvas.height}
+      })
       assert.ok(times.length>1&&binaryFrames>=100)
       assert.deepEqual(errors,[])
       assert.match(await page.textContent('#status'),/online/)
-      console.log({profile,chromium:browser.version(),binaryFrames,
-        fps:+(1000*(times.length-1)/(times.at(-1)-times[0])).toFixed(1),
-        frameP95:p95(times.slice(1).map((t,i)=>t-times[i]))})
+      const intervals=times.slice(1).map((t,i)=>t-times[i])
+      const fps=1000*intervals.length/(times.at(-1)-times[0])
+      if(cap)assert.ok(fps<=cap*1.1,'renderer bypassed cap: '+fps)
+      graphics={chromium:browser.version(),gpu,width,height,cap,intervals,binaryFrames}
+      console.log({profile,chromium:browser.version(),binaryFrames,cap,fps:+fps.toFixed(1),frameP95:p95(intervals)})
+      await page.screenshot({path:'build/army-'+profile+'.jpg'})
     }
     docker('stop',id)
     const output=spawnSync('docker',['logs',id],{encoding:'utf8',timeout:30000})
@@ -124,6 +138,9 @@ async function run(profile,ai,packed){
       totalP95:p95(ticks.map(t=>t.totalMs)),over100:ticks.filter(t=>t.totalMs>100).length,
       maxMs:+Math.max(...ticks.map(t=>t.totalMs)).toFixed(2),survivors:troops.length,tick:saved.game.tick,hash}))
     assert.equal(frames,clients.length*100)
+    if(packed)results.push({profile,image,mapType,seed,startEpoch,stock,ai,aiOrders,clients:clients.length,
+      soldiers:start.game.entities.filter(e=>e.type==='soldier').length,frames,bytes,decoded,memory,
+      gaps,tickMs:ticks.map(t=>t.totalMs),simMs:ticks.map(t=>t.simulationMs),graphics})
     return {decoded,wireHash}
   }finally{
     await browser?.close()
@@ -134,3 +151,4 @@ for(const profile of ['EE','AoC'])for(const ai of (render?[false]:[false,true]))
   const result=await run(profile,ai,true)
   if(!render&&process.env.COMPARE==='1')assert.deepEqual(await run(profile,ai,false),result)
 }
+writeFileSync(report,JSON.stringify(results)+'\n')

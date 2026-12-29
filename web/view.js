@@ -37,6 +37,9 @@ export async function view(canvas,map,onRecovered,measure){
   const lite=params.has('lite')
   const fps=Number(params.get('fps'))
   const frameMs=Number.isFinite(fps)&&fps>=.1?1000/fps:0
+  // The opt-in load probe counts completed render calls only. Skipped
+  // animation callbacks, hidden tabs and lost contexts must not count.
+  const probe=params.get('frameProbe')==='1'
   let nextRender=0
   const renderer=new T.WebGLRenderer({canvas,antialias:!lite})
   const contextLost=()=>renderer.getContext().isContextLost()
@@ -667,6 +670,7 @@ export async function view(canvas,map,onRecovered,measure){
     measure?.('scene')
     sightMode.update(camera,nodes)
     renderer.render(scene,camera)
+    if(probe&&!document.hidden&&!contextLost())canvas.dispatchEvent(new Event('earth-render'))
     if(reportRate){
       if(frameStart===undefined||document.hidden){
         frameStart=document.hidden?undefined:ms
