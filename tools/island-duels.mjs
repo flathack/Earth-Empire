@@ -9,13 +9,17 @@ import {updateVision} from '../src/visibility.js'
 import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
 import {resources} from '../web/tribute.js'
 import {availableWorker} from '../src/workforce.js'
-import {landSegment} from '../web/terrain-rules.js'
+import {landSegment,terrainPath} from '../web/terrain-rules.js'
 
 const seed=Number(process.env.ISLAND_SEED??42)
 assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'ISLAND_SEED must be a u32')
 const limit=Number(process.env.ISLAND_TICKS??6000)
 assert.ok(Number.isSafeInteger(limit)&&limit>0,'ISLAND_TICKS must be a positive integer')
 
+// The published paired benchmark includes the original fort revision in
+// its checkpoint hashes. Leave live rules untouched for new measurements.
+const baseline=process.env.ISLAND_BASELINE
+assert.ok(baseline===undefined||baseline==='3cec353','Unknown island baseline')
 const camps=process.env.ISLAND_CAMPS??'all'
 assert.ok(['all','normal','swapped'].includes(camps),'ISLAND_CAMPS must be all, normal or swapped')
 
@@ -25,6 +29,7 @@ function counters(){
 
 function run(settings){
   const game=withRoles(createGame(2,settings),['computer','computer'])
+  if(baseline)game.forts=2
   // The two economic profiles start identical. Keep map coordinates, IDs,
   // entity order and neutral resources fixed. Swap before vision or replay.
   if(camps==='swapped'){
@@ -80,7 +85,16 @@ function run(settings){
         if(info.landings.length)wave.maxGap=Math.max(wave.maxGap,game.tick-info.landings.at(-1))
         info.landings.push(game.tick)
         const unreachable=shorePoints[1-seat]&&!landSegment(game.settings,{x:cmd.x,z:cmd.z},shorePoints[1-seat])
-        if(unreachable)info.landingsUnreachable++
+        // Preserve the published straight-line counter, but also check
+        // whether the pathfinder can walk around the intervening coast.
+        if(unreachable){
+          info.landingsUnreachable++
+          if(process.env.ISLAND_TRACE_ROUTES==='1'){
+            const path=terrainPath(game.settings,cmd,shorePoints[1-seat])
+            console.error(JSON.stringify({seed,camps,profile:settings.profile,difficulty:settings.difficulty,
+              tick:game.tick,seat,x:cmd.x,z:cmd.z,waypoints:path?.length??null}))
+          }
+        }
         const hasBase=game.entities.some(e=>e.owner===seat&&e.hp>0&&!e.buildLeft&&['town','capital','settlement','barracks'].includes(e.type))
         if(!hasBase){
           info.landingsWithoutBase++

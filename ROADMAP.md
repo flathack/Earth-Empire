@@ -6,6 +6,8 @@
 
 Ein fertiger gerader Mauerabschnitt lässt sich [kostenlos in ein Tor umwandeln](docs/bauen.md#mauer-in-ein-tor-umwandeln). Die Platzierung bleibt rasterfrei. Rust prüft Baufortschritt und Trefferpunkte beim Umbau und beim Laden mit denselben Regeln. Die [Modernisierung](docs/bauen.md#befestigungen-modernisieren) ist ab Revision 4 in beiden Profilen spielbar.
 
+Die [Auswertung der 108 Inselpartien](docs/ki.md#längere-inselduelle-nach-dem-kasernenausbau) ist reproduziert (#222). Die KI-Landepunkte ohne Anschluss an das Angriffsziel werden in #226 untersucht.
+
 Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Die [Standortsuche für Felder](docs/ki.md#feldbau-auf-engen-inseln) sichert mehr Nahrung. Auf kleinen Inseln nutzen alle 72 getesteten Plätze ein [Minenlager](docs/ki.md#minenlager-auf-kleinen-inseln). Durch den [Kasernenausbau](docs/ki.md#holz-für-den-epochenwechsel) erreichen 39 statt 21 Plätze Epoche 5 (#200). Alle 72 bisherigen Duelle enden mit einem Sieger, 61 innerhalb von 30 Spielminuten. Die [Gegenprobe mit vertauschten Lagern](docs/ki.md#vertauschte-startlager) deckte einen behobenen Stillstand auf (#220). Offen bleiben die Verteilung der Siege (#218) und längere Duelle nach dem Ausbau (#222).
 
 Das [Mauerwerk](docs/bauen.md#material-und-durchgang) verwendet ein gemeinsames Rust-Steinmaterial für Torbogen, Mauer und Wachturm (#183).

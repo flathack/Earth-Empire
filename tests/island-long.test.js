@@ -8,11 +8,19 @@ test('checked-in island long-duel comparison covers all 54 pairs with economy an
     .trim().split('\n').map(line=>JSON.parse(line))
   assert.equal(rows.length,54)
   assert.equal(new Set(rows.map(r=>[r.seed,r.profile,r.difficulty].join('/'))).size,54)
+  const baseline=readFileSync(new URL('../docs/bench/island-pairs.jsonl',import.meta.url),'utf8')
+    .trim().split('\n').map(line=>JSON.parse(line))
+  assert.equal(baseline.length,rows.length)
   let games=0,long=0,longPairs=0,landings=0,unreachable=0
   for(const row of rows){
     let pairLong=false
     for(const mode of ['normal','swapped']){
       const run=row[mode]
+      const prior=baseline.find(r=>r.seed===row.seed&&r.profile===row.profile&&r.difficulty===row.difficulty)[mode]
+      for(const field of ['hash','winner','camp','tick','rejected'])assert.deepEqual(run[field],prior[field])
+      for(const [seat,player] of prior.players.entries()){
+        for(const [key,value] of Object.entries(player))assert.deepEqual(run.players[seat][key],value)
+      }
       assert.ok(run?.hash)
       assert.deepEqual(run.rejected,{})
       assert.equal(run.players.length,2)

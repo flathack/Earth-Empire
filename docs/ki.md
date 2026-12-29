@@ -356,7 +356,7 @@ for seed in 17 42 73 89 137 211 29 101 193; do
       script="$tmp/$script"
       camps=normal
     fi
-    ISLAND_CAMPS=$camps ISLAND_TICKS=36000 ISLAND_SEED=$seed node "$script" > "$tmp/$mode-$seed.jsonl"
+    ISLAND_BASELINE=3cec353 ISLAND_CAMPS=$camps ISLAND_TICKS=36000 ISLAND_SEED=$seed node "$script" > "$tmp/$mode-$seed.jsonl"
   done
 done
 node tools/island-pairs.mjs "$tmp"/{normal,swapped}-*.jsonl --reverse "$tmp"/reverse-*.jsonl > "$tmp/pairs.jsonl"
@@ -377,12 +377,14 @@ Der Befund spricht für einen Einfluss der Reihenfolge. Die 54 Paare stammen von
 
 ## Längere Inselduelle nach dem Kasernenausbau
 
+Die Prüfsummen enthalten die Befestigungsrevision. `ISLAND_BASELINE=3cec353` setzt ausschließlich für diese Messung die damalige Revision 2. Ohne die Variable verwendet der Test die aktuellen Spielregeln.
+
 Für #222 wurden dieselben 54 Paare mit erweiterten Messfeldern aufgenommen. Die [Messdatei](bench/island-long-duels.jsonl) enthält je Paar die Läufe mit normaler und getauschter Besetzung, also 108 Spiele auf kleinen Inseln (Kartentyp 5, Größe 0) mit den neun Startwerten 17, 42, 73, 89, 137, 211, 29, 101 und 193, beiden Profilen und drei Schwierigkeitsstufen. Alle 108 Spiele endeten vor 36.000 Ticks, kein Befehl wurde abgewiesen, und Endtick, Sieger sowie die bisherigen Spielerfelder stimmen mit [island-pairs.jsonl](bench/island-pairs.jsonl) überein. Die erweiterten Felder beschreiben Arbeiter, Felder, Holz, Anlandungen und Entscheidungspausen, ohne die Spielsimulation zu verändern.
 
 ```sh
 for seed in 17 42 73 89 137 211 29 101 193; do
   for mode in normal swapped; do
-    ISLAND_CAMPS=$mode ISLAND_TICKS=36000 ISLAND_SEED=$seed node tools/island-duels.mjs
+    ISLAND_BASELINE=3cec353 ISLAND_CAMPS=$mode ISLAND_TICKS=36000 ISLAND_SEED=$seed node tools/island-duels.mjs
   done
 done > build/island-long-raw.jsonl
 node tools/island-pairs.mjs build/island-long-raw.jsonl > build/island-long-duels.jsonl
@@ -413,6 +415,8 @@ In 14 der 54 Paare lag mindestens ein Lauf über 18.000 Ticks; insgesamt waren 1
 
 Epoche V wurde in 32 von 38 Spielerläufen der langen Spiele erreicht (Median Tick 10.340) und in 68 von 178 der kurzen Spiele (Median Tick 8.475). Die langen Spiele sind damit keine Stillstände vor dem Aufstieg. Ihre Wirtschaft liefert mehr (Median Nahrung 14.560 statt 4.978, Eisen 10.710 statt 3.710, Mineralien am Außenlager 10.675 statt 3.650), verliert aber auch mehr Arbeiter. Die maximale Arbeiterzahl von sechs wird in allen langen Spielen erreicht; am Ende steht auf beiden Seiten im Median kein Arbeiter mehr. Entsprechend ist die Entscheidungspause nach Epoche V in den langen Spielen mit 730 Ticks nicht länger als in den kurzen mit 1.010 Ticks. Die längere Gesamtdauer entsteht durch wiederholte Anlandungen und Verluste: lange Spiele haben im Median 98 statt 35 Landungen, 308 statt 105 gelandete Einheiten und 198 statt 66 frühe Verluste. 68 statt 23 Landungen treffen auf mindestens so viele Verteidiger wie Passagiere.
 
-Von 5.694 Anlandungen hatten 19 (0,33 %) keinen Landweg zur gegnerischen Startstadt. Elf davon erfolgten nach Verlust aller Stützpunkte, die übrigen acht bei Startwert 29 für das Lager 0, während noch ein Ersatzstützpunkt bestand. In 18 der 19 langen Spiele trat keine solche Landung auf; im verbleibenden Spiel (AoC Leicht mit 211, gespiegelt) waren es sieben nach Stützpunktverlust. Der Großteil der langen Spiele wird daher nicht durch unerreichbare Landepunkte verlängert.
+Mit `ISLAND_TRACE_ROUTES=1` schreibt der Test bei fehlender direkter Landverbindung die Wegpunktsuche auf die Standardfehlerausgabe. In sieben betroffenen Partien mit 29 und 211 blieb die Prüfsumme gegenüber der Messreihe gleich. Für alle 19 auffälligen Befehle lieferte die Rust-Wegfindung auch ohne Gebäudehindernisse keinen Pfad vom angeforderten Ausstiegspunkt zur gegnerischen Startstadt. Die tatsächliche Position einzelner Passagiere und das aktuelle Angriffsziel können abweichen.
 
-Der Holzüberhang entsteht überwiegend vor Epoche V und bleibt danach liegen: Im Median stehen bei Epoche V bereits 4.452,5 Holz bereit, nach Epoche V werden nur 470 Holz geliefert, und am Ende sind es 4.906,5. Nach Epoche V arbeiten nur 4,71 % der erfassten Arbeiter an Bäumen, aber 48,78 % an Nahrung; der Leerlaufanteil liegt bei 7,79 % (kurze Spiele: 0 %). Der hohe Holzbestand nimmt also nach Epoche V keine Arbeitskraft von der Nahrung weg. Die Daten stützen keine startwertspezifische Änderung oder erzwungene Siege; eine allgemeine Änderung an Arbeiterobergrenze, Feldern oder zusätzlichen Fähren müsste eigene Vergleichsläufe gegen diese 54 Paare bestehen. Die 19 Landungen ohne Landweg nach Stützpunktverlust und die bei Startwert 29 verbleibende Ersatzroute bleiben als offener Befund notiert.
+Von 5.694 Anlandungen hatten 19 (0,33 %) keinen solchen Landweg. Elf davon erfolgten nach Verlust aller Stützpunkte, die übrigen acht bei Startwert 29 für das Lager 0, während noch ein Ersatzstützpunkt bestand. In 18 der 19 langen Spiele trat keine solche Landung auf; im verbleibenden Spiel (AoC Leicht mit 211, gespiegelt) waren es sieben nach Stützpunktverlust. Der Großteil der langen Spiele wird daher nicht durch unerreichbare Landepunkte verlängert.
+
+Der Holzüberhang entsteht überwiegend vor Epoche V und bleibt danach liegen: Im Median stehen bei Epoche V bereits 4.452,5 Holz bereit, nach Epoche V werden nur 470 Holz geliefert, und am Ende sind es 4.906,5. Nach Epoche V arbeiten nur 4,71 % der erfassten Arbeiter an Bäumen, aber 48,78 % an Nahrung; der Leerlaufanteil liegt bei 7,79 % (kurze Spiele: 0 %). Der hohe Holzbestand nimmt also nach Epoche V keine Arbeitskraft von der Nahrung weg. Die Daten stützen keine startwertspezifische Änderung oder erzwungene Siege; eine allgemeine Änderung an Arbeiterobergrenze, Feldern oder zusätzlichen Fähren müsste eigene Vergleichsläufe gegen diese 54 Paare bestehen. Die elf Fälle ohne Stützpunkt und acht mit verbleibender Basis werden in [#226](https://github.com/flathack/Earth-Empire/issues/226) untersucht.
