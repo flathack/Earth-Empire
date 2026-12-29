@@ -2,6 +2,9 @@
 
 ## Flusswacht im Browser
 
+Im Raumdialog lassen sich Grundspiel oder Erweiterung, Start- und Endepoche sowie Startvorräte wählen. [Epochen und Wirtschaft](docs/epochen.md) dokumentiert die 15 Stufen und 22 Wirtschaftstechnologien. Die späteren Epochen nutzen noch das frühe Truppenangebot und die Modelle der Flusssiedlung.
+
+
 ```sh
 docker compose up -d --build --wait
 ```
@@ -12,7 +15,7 @@ Die erste spielbare Browserfassung verwendet Three.js mit WebGL 2 und einen auto
 
 1. Oben rechts einen Raum wählen. Für den zweiten Spieler dieselbe URL in einem zweiten Browserprofil öffnen. Das erste Profil behält durch einen lokalen Schlüssel seinen Platz. Weitere Tabs desselben Profils übernehmen die Verbindung.
 2. Bürger anklicken oder mit der linken Maustaste einen Rahmen ziehen. Rechtsklick auf Bäume, Beeren oder Vorkommen startet die Arbeit. Rechtsklick auf Gelände bewegt Einheiten, auf Feinde erteilt er einen Angriffsbefehl.
-3. Mit einem Bürger eine zweite Kaserne auf freiem Land bauen. Im Stadtzentrum die Handaxt erforschen und nach Fertigstellung beider Kasernen für 1.000 Nahrung, 500 Gold und 500 Eisen in die Bronzezeit aufsteigen. Die Kaserne bildet Speerträger aus.
+3. Im Standardstart in der Kupferzeit mit einem Bürger eine zweite Kaserne auf freiem Land bauen. Im Stadtzentrum die Handaxt erforschen und nach Fertigstellung beider Kasernen für 1.000 Nahrung, 500 Gold und 500 Eisen in die Bronzezeit aufsteigen. Die Kaserne bildet Speerträger aus. Ab der Kupferzeit lassen sich Kornspeicher und in deren Nähe Felder bauen. Nach Fertigstellung übernimmt ein Bürger die Feldarbeit.
 4. WASD verschiebt die Kamera, Q/E dreht sie, das Mausrad zoomt. Leertaste wählt das Stadtzentrum. Die Minikarte springt zum angeklickten Ort.
 5. Die Partie pausiert beim letzten Verlassen. Der Server speichert alle zehn Sekunden und beim Beenden im Docker-Volume. `docker compose down` behält die Spielstände. Für eine neue Partie einen neuen Raumnamen wählen.
 
