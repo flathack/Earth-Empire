@@ -1,8 +1,11 @@
+import {graphicsProbe} from '../tools/graphics-probe.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
+const args=['--enable-unsafe-swiftshader']
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args})
 try{
   const page=await browser.newPage({viewport:{width:800,height:600}})
+  const probe=await graphicsProbe(browser,page,args)
   const errors=[],orders=[]
   page.on('websocket',socket=>socket.on('framesent',({payload})=>{
     const packet=JSON.parse(payload)
@@ -28,6 +31,9 @@ try{
   await page.locator('#stock').getByText('1150').waitFor()
   assert.deepEqual(orders,['train'])
   assert.deepEqual(errors,[])
+  // Recovery is a success for the game, but invalidates a GPU measurement.
+  assert.deepEqual(probe.report.events,['webglcontextlost','webglcontextrestored'])
+  await assert.rejects(probe.check('#world'),/WebGL failure/)
   await page.close()
   const fresh=await browser.newPage({viewport:{width:980,height:700}})
   const sockets=[]
