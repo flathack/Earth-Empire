@@ -1,3 +1,4 @@
+import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
 import {worldSize,isGenerated,terrainHeight} from './terrain-rules.js'
 import {sightOutline} from './sight.js'
@@ -351,6 +352,7 @@ export async function view(canvas,map,onRecovered){
     return game.entities.filter(e=>{
       if(e.owner!==player||!('order'in e))return false
       const p=new T.Vector3(e.x,height(e.x,e.z)+1,e.z).project(camera)
+      if(p.z< -1||p.z>1)return false
       const a=(1+p.x)*innerWidth/2,b=(1-p.y)*innerHeight/2
       return (x-a)*(u-a)<=0&&(y-b)*(v-b)<=0
     }).map(e=>e.id)
@@ -378,14 +380,30 @@ export async function view(canvas,map,onRecovered){
     const span=distance*100/width
     ctx.strokeRect(86+center.x*scale-span*.8,86+center.z*scale-span*.6,span*1.6,span*1.2)
   }
-  map.onclick=e=>center.set((e.offsetX/map.clientWidth-.5)*width,0,(e.offsetY/map.clientHeight-.5)*width)
-  canvas.onwheel=e=>{distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),7,width)}
-  window.onkeydown=e=>{
-    if(!document.querySelector('dialog[open]')&&!e.target?.closest?.('input,textarea,select'))keys.add(e.code)
+  map.onclick=e=>{
+    const {x,z}=minimapPoint(e,width)
+    center.set(x,0,z)
   }
-  window.addEventListener('focusin',()=>keys.clear())
-  window.onkeyup=e=>keys.delete(e.code)
-  window.onblur=()=>keys.clear()
+  canvas.onwheel=e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return
+    distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),7,width)
+  }
+  window.addEventListener('keydown',e=>{
+    if(document.querySelector('dialog[open]'))return
+    const code=gameKey(e)
+    if(!code||!['up','down','left','right','turnLeft','turnRight'].some(action=>bindings[action]===code))return
+    e.preventDefault()
+    keys.add(code)
+  })
+  const clearKeys=()=>keys.clear()
+  window.addEventListener('focusin',clearKeys)
+  window.addEventListener('keyup',e=>{
+    keys.delete(keyCode(e))
+    if(e.code==='KeyG'||e.key==='Alt')keys.delete('Alt+KeyG')
+  },true)
+  window.addEventListener('blur',clearKeys)
+  document.addEventListener('visibilitychange',clearKeys)
+  canvas.addEventListener('webglcontextlost',clearKeys)
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
     renderer.setPixelRatio(lite?.65:1);renderer.setSize(innerWidth,innerHeight,false)
@@ -397,8 +415,8 @@ export async function view(canvas,map,onRecovered){
     const dt=Math.min(.1,(ms-last)/1000);last=ms
     const world=recording?recording.time+T.MathUtils.clamp((ms-recording.at)*recording.speed,0,100):ms
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
-    yaw+=axis('KeyE','KeyQ')*dt*1.6
-    const s=Math.sin(yaw),c=Math.cos(yaw),x=axis('KeyD','KeyA'),z=axis('KeyS','KeyW')
+    yaw+=axis(bindings.turnRight,bindings.turnLeft)*dt*1.6
+    const s=Math.sin(yaw),c=Math.cos(yaw),x=axis(bindings.right,bindings.left),z=axis(bindings.down,bindings.up)
     center.x=T.MathUtils.clamp(center.x+(c*x+s*z)*dt*distance*.65,-width/2,width/2)
     center.z=T.MathUtils.clamp(center.z+(c*z-s*x)*dt*distance*.65,-width/2,width/2)
     center.y=height(center.x,center.z)

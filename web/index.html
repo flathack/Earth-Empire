@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/playback.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <canvas id="world"></canvas>
-<header><strong>EARTH EMPIRE</strong><div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div><div id="stock"></div><button id="tribute-open" hidden aria-controls="tribute-dialog" aria-haspopup="dialog">Tribut</button><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="room">Partie</button></header>
+<header><strong>EARTH EMPIRE</strong><div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div><div id="stock"></div><button id="tribute-open" hidden aria-controls="tribute-dialog" aria-haspopup="dialog">Tribut</button><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="controls-open" aria-haspopup="dialog" aria-controls="controls"><svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="3" width="22" height="14" rx="2"/><path d="M4 7h2m2 0h2m2 0h2m2 0h3M4 10h3m2 0h2m2 0h2m2 0h3M7 13h10"/></svg></button><button id="room">Partie</button></header>
 <div id="notice" role="status">Die Karte wird geladen …</div>
 <div id="lost" role="alert" hidden><p>Grafikverbindung verloren. Die Partie läuft weiter.</p><button id="reload">Mit niedriger Auflösung neu laden</button></div>
 <div id="box" hidden></div>
@@ -31,10 +31,22 @@
   </form>
 </div>
 <footer>
-<section><b id="name">Flusswacht</b><div id="info"></div><div id="actions"></div></section>
-<aside><span id="status"></span><br>Linksklick · Auswählen &nbsp; Rechtsklick · Auftrag<br>WASD · Kamera &nbsp; Rad · Zoom &nbsp; Q/E · Drehen</aside>
+<section><b id="name">Flusswacht</b><div id="info"></div><progress id="progress" hidden></progress><div id="actions"></div></section>
+<aside><span id="status"></span><span id="mouse-hint"><br>Linksklick · Auswählen &nbsp; Rechtsklick · Auftrag<br><span id="camera-hint"></span></span></aside>
 <canvas id="map" width="172" height="172" title="Linksklick · Kamera, Rechtsklick · Bewegen oder Sammelpunkt"></canvas>
 </footer>
+<dialog id="controls" aria-labelledby="controls-title">
+  <div class="lobby-title"><h2 id="controls-title">Steuerung</h2><label>Oberfläche <select id="hud-scale"></select></label></div>
+  <div id="bindings"></div>
+  <p>Belegte Tasten werden getauscht.</p>
+  <p>Umschalt + Ziffer speichert eine Gruppe. Einmal drücken wählt sie aus, zweimal zentriert die Kamera.</p>
+  <p>Doppelklick wählt eigene Einheiten desselben Typs im Bild. Strg + Klick erweitert die Auswahl.</p>
+  <div class="tribute-actions">
+    <button id="keys-reset">Standardbelegung</button>
+    <button id="keys-cancel">Abbrechen</button>
+    <button id="keys-save">Speichern</button>
+  </div>
+</dialog>
 <dialog id="tribute-dialog" aria-labelledby="tribute-title" aria-describedby="tribute-help">
   <h2 id="tribute-title">Tribute</h2>
   <p id="tribute-help">Linksklick +100 · Rechtsklick −100 · Die Gebühr zahlst du zusätzlich.</p>

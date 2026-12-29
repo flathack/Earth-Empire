@@ -1,3 +1,4 @@
+import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
 import {kernel} from './kernel.js'
 import {hasRiver,hasWater,isGenerated,worldSize,boatPoint} from './terrain-rules.js'
 import {landscapes} from './map-labels.js'
@@ -113,6 +114,10 @@ const errors={
   start:'Nur Spieler 1 kann starten, wenn alle bereit sind.',chat:'Nachricht konnte nicht gesendet werden.',
   staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],rallySite=null,building=false,previous='',start,focused=false
+setupControls(t,()=>{
+  previous=''
+  if(game)refresh()
+})
 const teams=teamRoom(room,packet=>{
   if(ws.readyState!==WebSocket.OPEN)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify(packet))
@@ -229,6 +234,13 @@ function refresh(){
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+  const progress=$('progress')
+  progress.hidden=!(job?.total>0||e?.buildLeft>0)
+  if(!progress.hidden){
+    progress.setAttribute('aria-label',jobName??t('Bau'))
+    progress.max=job?.total??e.buildTotal
+    progress.value=progress.max-(job?.left??e.buildLeft)
+  }
   if(e?.type==='boat'&&e.owner===player){
     $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
     if(e.order?.type==='gather'||e.order?.type==='unload'){
@@ -285,26 +297,26 @@ function refresh(){
     const select=document.createElement('select')
     select.id='formation'
     select.setAttribute('aria-label',t('Formation'))
-    select.title=t('M · Aufstellung wählen, rechts ziehen zum Ausrichten')
+    select.title=shortcut('formation',t)+' · '+t('Aufstellung wählen, rechts ziehen zum Ausrichten')
     if(!choice||choice==='mixed'){
-      select.add(new Option(t(choice?'Gemischte Formation':'Formation')+' · M','',true,true))
+      select.add(new Option(t(choice?'Gemischte Formation':'Formation')+' · '+shortcut('formation',t),'',true,true))
       select.options[0].disabled=true
     }
     for(const kind of formations)select.add(new Option(t(marchLabels[kind]),kind,false,kind===choice))
     select.onchange=()=>{send('formation',{kind:select.value});select.blur()}
     actions.append(select)
     if(game.movement>=7){
-      action(t('Patrouille'),()=>{
+      action(t('Patrouille')+' · '+shortcut('patrol',t),()=>{
         building='patrol';scene.preview(null);notice('Ziel anklicken · Esc zum Abbrechen',0)
       }).id='patrol'
-      action(t('Bewachen')+' · Alt+G',()=>{
+      action(t('Bewachen')+' · '+shortcut('guard',t),()=>{
         building=false;scene.preview(null);notice('');send('guard')
       }).id='guard'
     }
   }
   const fleet=units.some(u=>u.type==='boat')
   if(mobile||fleet){
-    action(t('Anhalten')+' · P',stopSelection).id='stop'
+    action(t('Anhalten')+' · '+shortcut('stop',t),stopSelection).id='stop'
   }
   if(fleet){
     action(t('Fischgrund zeigen'),showFish)
@@ -525,9 +537,7 @@ function sail(units,hit,target){
 $('map').oncontextmenu=e=>{
   e.preventDefault()
   if(!game||replay.active()||graphicsLost||building||game.winner!=null)return
-  const width=worldSize(game.settings)
-  const x=(e.offsetX/e.currentTarget.clientWidth-.5)*width
-  const z=(e.offsetY/e.currentTarget.clientHeight-.5)*width
+  const {x,z}=minimapPoint(e,worldSize(game.settings))
   if(rally(x,z))return
   const units=party()
   if(!units.length||sail(units,{x,z}))return
@@ -620,37 +630,75 @@ canvas.onpointerup=e=>{
     scene.confirm(hit,type==='move'&&e.ctrlKey?'attack':type)
     send(type,{ids:land.map(u=>u.id),engage:type==='move'&&e.ctrlKey,target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:(type==='build'||type==='move')&&e.shiftKey})
   }else{
-    ids=Math.hypot(u-x,v-y)>5?scene.rectangle(u,v,x,y,player):target?[target.id]:[]
+    const picked=Math.hypot(u-x,v-y)>5?scene.rectangle(u,v,x,y,player):target?[target.id]:[]
+    if(e.ctrlKey){
+      const combined=new Set([...ids,...picked])
+      ids=game.entities.filter(unit=>unit.owner===player&&'order'in unit&&combined.has(unit.id)).map(unit=>unit.id)
+    }else ids=picked
     refresh()
   }
 }
+canvas.ondblclick=e=>{
+  if(!game||graphicsLost||building||e.button!==0||observer())return
+  const hit=scene.pick(e.clientX,e.clientY)
+  const target=game.entities.find(unit=>unit.id===hit.id&&unit.owner===player&&'order'in unit)
+  if(!target)return
+  const visible=new Set(scene.rectangle(0,0,innerWidth,innerHeight,player))
+  ids=game.entities.filter(unit=>visible.has(unit.id)&&unit.type===target.type&&unit.unit===target.unit).map(unit=>unit.id)
+  refresh()
+}
+let lastGroup
+function resetInput(){
+  lastGroup=null
+  endGesture()
+}
+window.addEventListener('blur',resetInput)
+document.addEventListener('visibilitychange',resetInput)
 window.addEventListener('keydown',e=>{
   if(graphicsLost||document.querySelector('dialog[open]'))return
   if(e.key==='Escape'&&game?.winner==null){endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(!game)return
-  if(!e.repeat&&!e.ctrlKey&&!e.metaKey){
-    if(e.code==='KeyG'&&e.altKey&&$('guard')){e.preventDefault();endGesture();$('guard').click();return}
-    if(e.code==='KeyP'&&$('stop')){endGesture();stopSelection();return}
-    if(e.code==='KeyM'&&$('formation')){
-      e.preventDefault()
-      $('formation').focus()
-      $('formation').showPicker?.()
-      return
-    }
-  }
-  if(e.code==='Delete'&&!e.repeat&&ids.length===1&&game.entities.some(site=>site.id===ids[0]&&site.owner===player&&site.buildLeft))send('abandon')
-  if(e.code.startsWith('Digit')){
-    const slot=e.code.slice(-1)
-    if(e.ctrlKey) {
-      e.preventDefault()
-      groups.set(slot,game.entities.filter(u=>ids.includes(u.id)&&u.owner===player).map(u=>u.id))
+  const code=gameKey(e)
+  if(!code)return
+  if(/^Digit[0-9]$/.test(code)){
+    const slot=code.slice(-1)
+    if(e.shiftKey){
+      lastGroup=null
+      const own=game.entities.filter(unit=>ids.includes(unit.id)&&unit.owner===player)
+      if(!own.length)return notice('Keine eigene Auswahl')
+      groups.set(slot,own.map(unit=>unit.id))
+      notice(t('Gruppe gespeichert')+' · '+slot,1400)
     }else if(groups.has(slot)){
-      ids=groups.get(slot);refresh()
+      const members=game.entities.filter(unit=>unit.owner===player&&groups.get(slot).includes(unit.id))
+      ids=members.map(unit=>unit.id)
+      if(members.length&&lastGroup?.slot===slot&&e.timeStamp-lastGroup.at<400){
+        const mean=axis=>members.reduce((sum,unit)=>sum+unit[axis],0)/members.length
+        scene.center.set(mean('x'),0,mean('z'))
+      }
+      lastGroup={slot,at:e.timeStamp}
+      refresh()
     }
+    return
   }
-  if(e.code==='Space'){
+  lastGroup=null
+  if(code===bindings.town){
     e.preventDefault()
     const base=game.entities.find(t=>(observer()||t.owner===player)&&isTown(t.type))
     if(base){scene.center.set(base.x,0,base.z);ids=[base.id];refresh()}
+    return
+  }
+  if(replay.active()||observer()||game.winner!=null)return
+  if(code===bindings.abandon&&ids.length===1&&game.entities.some(site=>site.id===ids[0]&&site.owner===player&&site.buildLeft)){
+    e.preventDefault()
+    send('abandon')
+  }
+  for(const action of ['guard','stop','patrol','formation']){
+    if(code!==bindings[action]||!$(action))continue
+    e.preventDefault()
+    endGesture()
+    if(action==='formation'){
+      $('formation').focus()
+      $('formation').showPicker?.()
+    }else $(action).click()
   }
 })
