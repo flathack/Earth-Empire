@@ -2,6 +2,8 @@
 
 Stand 29.12.2026 · Betrachtet werden das Grundspiel und separat The Art of Conquest (Zeitalter der Eroberungen). Die Übersicht beschreibt das veröffentlichte Spiel. Sie enthält keine Spielressourcen und ist vom Godot-Projekt entkoppelt.
 
+[Spielumfang, Kampagnenvergleich und Prüfplan](spielumfang.md)
+
 [Alle 15 Epochen mit militärischen und wirtschaftlichen Schwerpunkten](epochen.csv) · [Forschung nach Wirkung und Epoche](forschung.md) · [Gebäude, Truppengattungen und Konter](einheiten.md)
 
 ## Was ein Epochenwechsel tatsächlich bewirkt
