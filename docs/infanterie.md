@@ -18,7 +18,7 @@ Fünf Waffen verwenden in neuen Partien [Geschossflug und Flächenschaden](treff
 
 ## Bogenschießplatz
 
-Von Epoche II bis VI einen Bürger auswählen und für 225 Holz einen Bogenschießplatz errichten. Bei normalem Szenariotempo dauert die Arbeit eines Bürgers am Bauplatz neun Sekunden. Das Gebäude hat 1.250 Trefferpunkte. Mit einem Start in Epoche IV kann es Bogenschützen und Speerwerfer ausbilden. Für den Speerwerfer nennen die installierten Tabellen IV, das Handbuch auf Seite 272 nennt III.
+Von Epoche II bis VI einen Bürger auswählen und für 225 Holz einen Bogenschießplatz errichten. Bei normalem Szenariotempo dauert die Arbeit eines Bürgers am Bauplatz neun Sekunden. Das Gebäude hat 1.250 Trefferpunkte. Bei einem Start in Epoche IV sind Bogenschützen, Speerwerfer, Streitwagenbogenschützen und Elefantenbogenschützen verfügbar. Für den Speerwerfer nennen die installierten Tabellen IV, das Handbuch auf Seite 272 nennt III.
 
 | Linie | Verfügbarkeit im Szenario |
 | --- | --- |
@@ -30,4 +30,4 @@ Der Abgleich mit `node tools/check-archery.mjs` umfasst pro Profil zehn Typen un
 
 Die Reitermodelle, Auswahlringe und Beinanimationen sind bereits vorhanden ([Reitermodelle](modelle.md#reitermodelle)). `tests/archery.test.js` prüft Ausbildung, Kosten, Dauer, TP, Bevölkerungsreservierung, Aufwertung zum berittenen Bogenschützen und die Ablehnung von Attributstufen für alle drei Typen. Die Schadens- und Gegenklassenprüfung in `tests/damage.test.js` umfasst sie ebenfalls; Kampf- und Reichweitenproben im laufenden Netzspiel sowie Vergleichspartien mit der Gold Edition stehen noch aus.
 
-`node tests/archery.mjs` baut in Chromium einen Bogenschießplatz am Fluss. Vor dem Bau stehen 15.000 Holz und 10.000 Gold zur Verfügung. Nach dem Bau bleiben 14.775 Holz. Nach einem Bogenschützen bleiben 14.735 Holz und 9.970 Gold. Der Testlauf bestätigte diese Werte und prüft zusätzlich die Schaltflächen und Porträts der berittenen Typen. Das Bild liegt unter `build/archery/range.png`.
+`node tests/archery.mjs` baut in Chromium einen Bogenschießplatz am Fluss. Vor dem Bau stehen 15.000 Holz und 10.000 Gold zur Verfügung. Nach dem Bau bleiben 14.775 Holz. Nach einem Bogenschützen bleiben 14.735 Holz und 9.970 Gold. Der Testlauf bestätigte diese Werte und prüft zusätzlich die Schaltflächen und Porträts der berittenen Typen. Anschließend bildet der Test einen Elefanten- und einen Streitwagenbogenschützen aus und prüft 600 und 180 TP sowie die verbleibenden 14.880 Nahrung, 14.675 Holz und 9.845 Gold. Die Aufnahmen liegen unter `build/archery/range.png` und `build/archery/mounted.png`.

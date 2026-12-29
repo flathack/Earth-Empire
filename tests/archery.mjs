@@ -8,6 +8,12 @@ await mkdir(dir,{recursive:true})
 try{
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   const errors=[]
+  let game
+  page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.type==='state')game=packet.game
+    if(packet.type==='error')errors.push(packet.message)
+  }))
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?profile=AoC&stock=deathmatch&startEpoch=4&room=archers-'+Date.now())
@@ -35,6 +41,18 @@ try{
   await page.locator("#stock").getByText(/14735/).waitFor({timeout:4000})
   await page.locator("#stock").getByText(/9970/).waitFor({timeout:4000})
   await page.screenshot({path:dir+'/range.png'})
+  for(const id of ['elephant-archer','chariot-archer']){
+    await page.locator('button[data-unit="'+id+'"]').click()
+  }
+  const troops=()=>game.entities.filter(e=>e.owner===0&&['elephant-archer','chariot-archer'].includes(e.unit))
+  const deadline=Date.now()+26000
+  while(troops().length<2&&Date.now()<deadline)await page.waitForTimeout(100)
+  assert.deepEqual(troops().map(e=>[e.unit,e.hp]),[['elephant-archer',600],['chariot-archer',180]])
+  const {food,wood,gold}=game.players[0]
+  assert.deepEqual([food,wood,gold],[14880,14675,9845])
+  await page.mouse.move(400,200)
+  await page.waitForTimeout(400)
+  await page.screenshot({path:dir+'/mounted.png'})
   assert.deepEqual(errors,[])
   console.log('Archery range construction and production passed in Chromium')
 }catch(err){
