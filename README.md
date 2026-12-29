@@ -16,6 +16,8 @@ docker compose up -d --build --wait
 
 Für eine gemeinsame Partie denselben Raum in zwei Browserprofilen öffnen. Zum Beenden `docker compose down` ausführen. Spielstände bleiben im Volume erhalten.
 
+Für die Rust-Migration gibt es einen [separaten Compose-Start mit WASM-Versionsprüfung, lokalem TLS und Anleitung zur Rückkehr](deploy/README.md).
+
 ## Entwicklung
 
 [Rust-Plan](ROADMAP.md) · [Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Mitarbeiten](AGENTS.md) · [Recherche](docs/recherche/README.md)
