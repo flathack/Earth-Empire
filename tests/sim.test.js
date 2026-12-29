@@ -130,3 +130,75 @@ test('eight starting economies remain deterministic and located on the map',()=>
   })
   assert.equal(new Set(runs).size,1)
 })
+
+test('paths clear buildings, reroute around new foundations and survive a save',()=>{
+  const g=createGame(), worker=find(g,'villager'), soldier=find(g,'soldier')
+  Object.assign(soldier,{x:-23,z:16})
+  send(g,soldier,'move',{x:10,z:16})
+  run(g,6)
+  assert.equal(send(g,worker,'build',{x:4,z:16}),null)
+  const copy=JSON.parse(JSON.stringify(g))
+  for(let i=0;i<140;i++){
+    step(g)
+    for(const e of g.entities.filter(e=>e.queue)) {
+      const r=e.type==='town'?3:2
+      assert.ok(Math.hypot(soldier.x-e.x,soldier.z-e.z)>=r+0.35)
+    }
+  }
+  run(copy,140)
+  assert.deepEqual(copy,g)
+  assert.equal(soldier.order,null)
+  assert.ok(Math.hypot(soldier.x-10,soldier.z-16)<0.02)
+})
+
+test('builders leave footprint, an occupied enemy site rejects placement before payment',()=>{
+  const g=createGame(), worker=find(g,'villager')
+  assert.equal(send(g,worker,'build',{x:-10,z:9}),null)
+  for(const e of g.entities.filter(e=>e.order!==undefined)) {
+    assert.ok(Math.hypot(e.x+10,e.z-9)>=2.35)
+  }
+  const saved=g.players[0].wood
+  assert.equal(send(g,worker,'build',{x:10,z:-9}),'occupied')
+  assert.equal(g.players[0].wood,saved)
+})
+
+test('a shared exhausted source sends every worker with a partial load home exactly once',()=>{
+  const g=createGame(), source=find(g,'gold',-1)
+  const workers=g.entities.filter(e=>e.type==='villager' && e.owner===0).slice(0,2)
+  for (const [i,e] of workers.entries()) Object.assign(e,{x:source.x+1,z:source.z+i})
+  source.hp=9
+  const stock=g.players[0].gold
+  command(g,0,{type:'gather',target:source.id,ids:workers.map(e=>e.id)})
+  run(g,10)
+  assert.ok(!g.entities.includes(source))
+  assert.equal(g.players[0].gold,stock)
+  assert.deepEqual(workers.map(e=>e.load),[5,4])
+  run(g,150)
+  assert.equal(g.players[0].gold,stock+9)
+  assert.ok(workers.every(e=>!e.load && !e.order))
+})
+
+test('eight queued soldiers occupy distinct clear positions and blocked exits wait',()=>{
+  const g=createGame(), b=find(g,'barracks')
+  const before=g.nextId
+  for(let i=0;i<8;i++) assert.equal(send(g,b,'train',{kind:'soldier'}),null)
+  run(g,8*64)
+  const recruits=g.entities.filter(e=>e.id>=before)
+  assert.equal(recruits.length,8)
+  for(const recruit of recruits) for(const other of g.entities){
+    if(recruit===other) continue
+    const radius=other.type==='town'?3:other.type==='barracks'?2:other.owner<0?0.8:0.35
+    assert.ok(Math.hypot(recruit.x-other.x,recruit.z-other.z)>=radius+0.35)
+  }
+  const old=g.nextId
+  for(let i=0;i<24;i++) {
+    g.entities.push({...recruits[0],id:g.nextId++,x:b.x+2.6*Math.cos(i*Math.PI/12),z:b.z+2.6*Math.sin(i*Math.PI/12)})
+  }
+  assert.equal(send(g,b,'train',{kind:'soldier'}),null)
+  run(g,100)
+  assert.equal(b.queue[0].left,1)
+  g.entities=g.entities.filter(e=>e.id<old)
+  step(g)
+  assert.equal(b.queue.length,0)
+  assert.equal(g.entities.filter(e=>e.id>=old).length,1)
+})

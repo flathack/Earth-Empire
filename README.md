@@ -16,7 +16,7 @@ Die erste spielbare Browserfassung verwendet Three.js mit WebGL 2 und einen auto
 4. WASD verschiebt die Kamera, Q/E dreht sie, das Mausrad zoomt. Leertaste wählt das Stadtzentrum. Die Minikarte springt zum angeklickten Ort.
 5. Die Partie pausiert beim letzten Verlassen. Der Server speichert alle zehn Sekunden und beim Beenden im Docker-Volume. `docker compose down` behält die Spielstände. Für eine neue Partie einen neuen Raumnamen wählen.
 
-Die aktuelle Karte ist aufgedeckt. Räume beginnen mit dem ersten Spieler. Unbesetzte Plätze haben keine strategische KI. Die Einheiten nutzen vereinfachte Wege und Kampfwerte. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
+Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und Ressourcen bleiben auf dem letzten bekannten Stand, bis sie erneut sichtbar sind. Räume beginnen mit dem ersten Spieler. Unbesetzte Plätze haben keine strategische KI. Die Einheiten umgehen Gebäude und passieren die Brücke. Sie können einander noch durchqueren. Sichtweiten und Kampfwerte sind vorläufig. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
 
 ### Entwicklung
 

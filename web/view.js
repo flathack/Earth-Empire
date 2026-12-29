@@ -1,3 +1,5 @@
+import {wildlife} from './wildlife.js'
+import {fog} from './fog.js'
 import * as T from 'three'
 import {landscape} from './landscape.js'
 import {models,colors} from './models.js'
@@ -19,13 +21,16 @@ export async function view(canvas,map){
   sun.shadow.normalBias=.035
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
-  const water=landscape(scene),model=await models()
+  const water=landscape(scene),animals=wildlife(scene),model=await models()
+  const mask=fog()
+  mask.apply(scene)
   const nodes=new Map(),center=new T.Vector3(),keys=new Set()
   let yaw=-.38,distance=38,game,selected=[]
   const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe09b,side:T.DoubleSide}))
   ring.rotation.x=-Math.PI/2;ring.position.y=.08
   function sync(state,ids){
     game=state;selected=ids
+    mask.update(game.vision)
     const live=new Set()
     for(const e of state.entities){
       live.add(e.id)
@@ -35,7 +40,7 @@ export async function view(canvas,map){
         node.userData.id=e.id
         const mark=ring.clone()
         mark.scale.setScalar(e.type==='town'?4:e.type==='barracks'?3:e.owner<0?1.5:.68)
-        node.add(mark);scene.add(node);nodes.set(e.id,node)
+        node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
       }
       const node=nodes.get(e.id)
       node.children.at(-1).visible=ids.includes(e.id)
@@ -69,6 +74,7 @@ export async function view(canvas,map){
       const w=e.type==='town'?7:e.owner<0?3:4
       ctx.fillRect(86+e.x*1.72-w/2,86+e.z*1.72-w/2,w,w)
     }
+    ctx.drawImage(mask.chart,0,0,172,172)
     ctx.strokeStyle='#fff9'
     ctx.strokeRect(86+center.x*1.72-distance*.8,86+center.z*1.72-distance*.6,distance*1.6,distance*1.2)
   }
@@ -97,7 +103,7 @@ export async function view(canvas,map){
     if(game){
       for(const e of game.entities){
         const node=nodes.get(e.id)
-        if(!('order' in e))continue
+        if(!['soldier','villager'].includes(e.type))continue
         const dx=e.x-node.position.x,dz=e.z-node.position.z,moving=Math.hypot(dx,dz)>.02
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         const f=1-Math.exp(-dt*23)
@@ -108,7 +114,7 @@ export async function view(canvas,map){
       }
       minimap()
     }
-    water(ms*.001);renderer.render(scene,camera)
+    water(ms*.001);animals(ms*.001);renderer.render(scene,camera)
   })
   return {sync,pick,rectangle,center}
 }

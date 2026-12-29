@@ -5,6 +5,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { extname, join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { WebSocket, WebSocketServer } from 'ws'
+import { canTarget, playerView, updateVision } from './visibility.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const formats = {
@@ -65,6 +66,7 @@ export async function createMatchServer({
       if (error.code !== 'ENOENT') throw error
       data = { version: 1, seats: Array(count).fill(null), game: createGame(count) }
     }
+    data.fog = updateVision(data.game, data.fog)
     const room = { name, file, data, clients: new Map() }
     rooms.set(name, room)
     return room
@@ -82,9 +84,11 @@ export async function createMatchServer({
   }
 
   function broadcast(room) {
-    const frame = JSON.stringify({ type: 'state', game: room.data.game, online: [...room.clients.keys()] })
-    for (const socket of room.clients.values()) {
-      if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < 512 * 1024) socket.send(frame)
+    const online = [...room.clients.keys()]
+    for (const [player, socket] of room.clients) {
+      if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
+      const game = playerView(room.data.game, player, room.data.fog[player])
+      socket.send(JSON.stringify({ type: 'state', game, online }))
     }
   }
 
@@ -145,6 +149,7 @@ export async function createMatchServer({
           !msg.cmd || typeof msg.cmd.type !== 'string') return reject('Ungültiger Befehl oder Sequenz')
       lastSeq = msg.seq
       try {
+        if (!canTarget(room.data.game, room.data.fog[player], msg.cmd)) return reject('target')
         const error = command(room.data.game, player, msg.cmd)
         if (error) reject(error)
       } catch {
@@ -171,7 +176,10 @@ export async function createMatchServer({
     }
     for (const room of rooms.values()) {
       if (room.clients.size) {
-        if (room.data.game.winner == null) step(room.data.game)
+        if (room.data.game.winner == null) {
+          step(room.data.game)
+          room.data.fog = updateVision(room.data.game, room.data.fog)
+        }
         broadcast(room)
       }
       if (ticks % 100 === 0 && save(room) && !room.clients.size) rooms.delete(room.name)

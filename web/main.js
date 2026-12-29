@@ -103,8 +103,8 @@ canvas.onpointerup=e=>{
     building=false;notice('')
     if(e.button===0)send('build',{kind:'barracks',x:hit.x,z:hit.z})
   }else if(e.button===2&&ids.length){
-    const type=!target?'move':target.owner<0?'gather':target.owner!==player?'attack':target.buildLeft?'build':'move'
-    send(type,{target:hit.id,x:hit.x,z:hit.z})
+    const type=!target||target.remembered?'move':target.owner<0?'gather':target.owner!==player?'attack':target.buildLeft?'build':'move'
+    send(type,{target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z})
   }else{
     ids=Math.hypot(u-x,v-y)>5?scene.rectangle(u,v,x,y,player):target?[target.id]:[]
     refresh()

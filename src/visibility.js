@@ -1,0 +1,70 @@
+// The river scenario uses a one-metre grid. Radii are provisional scenario
+// values. Persist only cells and last sightings, never references to live units.
+const size = 100
+const cell = value => Math.max(0, Math.min(size - 1, Math.floor(value + 50)))
+const index = e => cell(e.z) * size + cell(e.x)
+const stationary = e => e.owner === -1 || e.type === 'town' || e.type === 'barracks'
+const visible = (vision, entity) => vision[index(entity)] === '2'
+
+function reveal(grid, entity) {
+  const x = cell(entity.x), z = cell(entity.z)
+  const radius = entity.type === 'town' ? 17 : 12
+  for (let row = Math.max(0, z - radius); row <= Math.min(size - 1, z + radius); row++) {
+    const half = Math.floor(Math.sqrt(radius ** 2 - (row - z) ** 2))
+    grid.fill(50, row * size + Math.max(0, x - half), row * size + Math.min(size, x + half + 1))
+  }
+}
+
+function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal }) {
+  // Explicit public fields prevent production, destinations and cargo leaking.
+  return { id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal }
+}
+
+// Update every player, even while disconnected. Version 1 saves without
+// exploration start with only the area visible at load time.
+export function updateVision(game, previous = [], revealMap = false) {
+  const entities = game.entities ?? []
+  const byId = new Map(entities.map(e => [e.id, e]))
+  return game.players.map((_, player) => {
+    const old = previous[player]
+    // 0 unknown, 1 explored, 2 visible. ASCII bytes allow fast row fills.
+    const grid = old ? Buffer.from(old.vision.replaceAll('2', '1'), 'ascii')
+      : Buffer.alloc(size * size, revealMap ? 49 : 48)
+    for (const e of entities) {
+      if (e.owner === player && e.hp > 0) reveal(grid, e)
+    }
+    const vision = grid.toString('ascii')
+    // A vanished building remains remembered until the location is revisited.
+    const known = (old?.known ?? []).filter(e => !visible(vision, e))
+    for (const e of entities) {
+      if (e.owner === player) {
+        if (e.order?.type === 'attack') {
+          const target = byId.get(e.order.target)
+          if (!target || !visible(vision, target)) e.order = null
+        }
+      } else if (stationary(e) && visible(vision, e)) known.push(sighting(e))
+    }
+    return { vision, known }
+  })
+}
+
+export function canTarget(game, fog, cmd) {
+  if (cmd.type !== 'attack' && cmd.type !== 'gather') return true
+  const target = game.entities.find(e => e.id === cmd.target)
+  return Boolean(target && visible(fog.vision, target))
+}
+
+export function playerView(game, player, { vision, known }) {
+  const entities = []
+  for (const e of game.entities ?? []) {
+    if (e.owner === player) entities.push(e)
+    else if (visible(vision, e)) entities.push(sighting(e))
+  }
+  for (const e of known) {
+    if (!visible(vision, e)) entities.push({ ...e, remembered: true })
+  }
+  return {
+    tick: game.tick, winner: game.winner, vision, entities,
+    players: game.players.map((p, i) => player === i ? p : null),
+  }
+}

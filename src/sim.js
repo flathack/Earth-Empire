@@ -101,7 +101,18 @@ export function command(game,owner,cmd) {
       if ((kind!==undefined && kind!=='barracks') || !onMap(cmd) || Math.abs(z)<6 ||
           Math.max(Math.abs(x),Math.abs(z))>48) return 'position'
       if (game.entities.some(e=>!mobile(e) && distance(e,cmd)<radius(e)+2.25)) return 'occupied'
+      // Reserve all relocation spots before charging. A new foundation must
+      // never displace opponents or strand its own builders inside the wall.
+      const moves = new Map()
+      for (const e of game.entities) {
+        if (!mobile(e) || distance(e,cmd)>=2+radius(e)) continue
+        if (e.owner!==owner) return 'occupied'
+        const spot = freeExit(game,{x,z,type:'barracks'},moves,e)
+        if (!spot) return 'occupied'
+        moves.set(e,spot)
+      }
       if (!pay(p,'barracks')) return 'resources'
+      for (const [e,spot] of moves) Object.assign(e,spot)
       const site = spawn(game,'barracks',owner,x,z)
       site.buildLeft = site.buildTotal = duration.barracks
       site.hp = 1
@@ -126,33 +137,144 @@ export function command(game,owner,cmd) {
   return null
 }
 
-// Route across the single ford. Approach the bank on the current side before
-// entering the channel, and stay in the channel until reaching the far bank.
-function approach(unit,target,reach) {
-  let dest = target
-  if (Math.abs(unit.x)>=5 && Math.sign(unit.z)*target.z<4)
-    dest={x:0,z:Math.sign(unit.z)*4}
-  else if (Math.abs(target.x)>=5 && Math.sign(target.z)*unit.z<4)
-    dest={x:0,z:Math.sign(target.z)*4}
-  const d=distance(unit,dest)
-  if (dest===target && d<=reach) return true
-  const k=Math.min(1,(unit.type==='soldier'?0.45:0.36)/d)
-  unit.x+=(dest.x-unit.x)*k
-  unit.z+=(dest.z-unit.z)*k
+// Production and relocation use the same clearance as walking. Wait when
+// the exits are blocked rather than spawning on top of a unit or in water.
+function freeExit(game,site,moves,worker) {
+  const offset=worker ? Math.atan2(worker.z-site.z,worker.x-site.x) : 0
+  for (let i=0;i<24;i++) {
+    const angle=offset+Math.ceil(i/2)*(i%2 ? 1 : -1)*Math.PI/12
+    const r=radius(site)+0.6
+    const spot={x:site.x+r*Math.cos(angle),z:site.z+r*Math.sin(angle)}
+    if (onMap(spot) && game.entities.every(e=>e===worker || !e.hp ||
+        distance(spot,moves?.get(e)??e)>=radius(e)+0.36)) return spot
+  }
+  return null
+}
+
+// A visibility graph around circular building footprints and the two banks.
+// Each edge is checked over its entire length, including entry and exit from
+// the ford. Navigation data are derived from geometry and never saved.
+const navCache=new WeakMap()
+function navigation(game) {
+  const buildings=game.entities.filter(e=>e.owner>=0 && !mobile(e))
+  const cached=navCache.get(game)
+  if (cached && buildings.length===cached.buildings.length &&
+      buildings.every((e,i)=>e===cached.buildings[i])) return cached
+  const nodes=[]
+  for (const x of [-4.9,0,4.9]) for (const z of [-4,4]) nodes.push({x,z})
+  for (const b of buildings) {
+    // The chord between adjacent points must clear the inflated radius.
+    const r=(radius(b)+0.36)/Math.cos(Math.PI/12)
+    for (let i=0;i<12;i++) {
+      const angle=Math.PI*i/6
+      const node={x:b.x+r*Math.cos(angle),z:b.z+r*Math.sin(angle)}
+      if (onMap(node)) nodes.push(node)
+    }
+  }
+  const nav={buildings,nodes,edges:new Map()}
+  navCache.set(game,nav)
+  return nav
+}
+
+function clear(nav,a,b) {
+  const dx=b.x-a.x, dz=b.z-a.z
+  if (Math.min(a.z,b.z)<4 && Math.max(a.z,b.z)>-4 && dz) {
+    for (const bank of [-4,4]) {
+      const t=(bank-a.z)/dz
+      if (t>=0 && t<=1 && Math.abs(a.x+t*dx)>=5) return false
+    }
+  }
+  const len=dx*dx+dz*dz
+  for (const site of nav.buildings) {
+    if (site===b) continue
+    const x=site.x-a.x,z=site.z-a.z
+    const t=len ? Math.max(0,Math.min(1,(x*dx+z*dz)/len)) : 0
+    if ((x-t*dx)**2+(z-t*dz)**2 < (radius(site)+0.35)**2) return false
+  }
+  return true
+}
+
+// A* with lazy adjacency. Open nodes are iterated in insertion order, giving
+// stable tie breaks even when rebuilding the cache after a save/load.
+function route(nav,start,end) {
+  const open=new Set([start]), cost=new Map([[start,0]]), previous=new Map()
+  while (open.size) {
+    let next, best=Infinity
+    for (const node of open) {
+      const estimate=cost.get(node)+distance(node,end)
+      if (estimate<best) { next=node; best=estimate }
+    }
+    open.delete(next)
+    if (clear(nav,next,end)) {
+      const path=[]
+      for (let n=next;n!==start;n=previous.get(n)) path.push({x:n.x,z:n.z})
+      return path
+    }
+    let edges=nav.edges.get(next)
+    if (!edges) {
+      edges=nav.nodes.filter(n=>n!==next && clear(nav,next,n))
+      if (next!==start) nav.edges.set(next,edges)
+    }
+    for (const node of edges) {
+      const g=cost.get(next)+distance(next,node)
+      if (g>=(cost.get(node)??Infinity)) continue
+      previous.set(node,next)
+      cost.set(node,g)
+      open.add(node)
+    }
+  }
+  return null
+}
+
+function approach(nav,unit,target,reach) {
+  const order=unit.order
+  if (target===order) {
+    // A formation slot can fall inside a building. Stop at its perimeter.
+    const occupied=nav.buildings.find(b=>distance(b,target)<radius(b)+0.35)
+    if (occupied) { target=occupied; reach=radius(occupied)+0.4 }
+  }
+  const d=distance(unit,target)
+  if (d<=reach+1e-8) {
+    delete order.path
+    return true
+  }
+  let dest=target
+  if (clear(nav,unit,target)) delete order.path
+  else {
+    let waypoint=order.path?.at(-1)
+    if (!waypoint || !clear(nav,unit,waypoint)) {
+      order.path=route(nav,unit,target)
+      waypoint=order.path?.at(-1)
+      if (!waypoint) {unit.order=null;return false}
+    }
+    dest=waypoint
+  }
+  const len=distance(unit,dest)
+  const speed=unit.type==='soldier'?0.45:0.36
+  const remaining=dest===target ? len-reach : len
+  if (dest!==target && remaining<=speed) {
+    unit.x=dest.x
+    unit.z=dest.z
+    order.path.pop()
+  } else {
+    const k=Math.min(speed,remaining)/len
+    unit.x+=(dest.x-unit.x)*k
+    unit.z+=(dest.z-unit.z)*k
+  }
   return false
 }
 
-function work(game,e,byId) {
+function work(game,e,byId,nav) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
   if (a.type==='move') {
-    if (approach(e,a,0.01)) e.order=null
+    if (approach(nav,e,a,0.01)) e.order=null
     return
   }
   if (a.type==='gather' && (a.returning || e.load && (!target?.hp || e.resource!==yields[target.type]))) {
     const town=game.entities.find(t=>t.type==='town' && t.owner===e.owner && t.hp>0)
     if (!town) e.order=null
-    else if (approach(e,town,radius(town)+0.4)) {
+    else if (approach(nav,e,town,radius(town)+0.4)) {
       p[e.resource]+=e.load
       e.load=0
       a.returning=false
@@ -160,7 +282,7 @@ function work(game,e,byId) {
     return
   }
   if (!target?.hp || a.type==='build' && !target.buildLeft) {e.order=null;return}
-  if (!approach(e,target,radius(target)+0.7)) return
+  if (!approach(nav,e,target,radius(target)+0.7)) return
   if (a.type==='attack') {
     if (!e.cooldown) {
       target.hp=Math.max(0,target.hp-(e.type==='soldier'?15:5))
@@ -190,17 +312,23 @@ export function step(game) {
   if (game.winner!==null) return
   game.tick++
   const byId=new Map(game.entities.map(e=>[e.id,e]))
+  const nav=navigation(game)
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
     if (e.cooldown) e.cooldown--
-    if (e.order) work(game,e,byId)
+    if (e.order) work(game,e,byId,nav)
     const job=e.queue?.[0]
     if (!job || --job.left>0) continue
+    let exit
+    if (job.kind==='villager' || job.kind==='soldier') {
+      exit=freeExit(game,e)
+      if (!exit) { job.left=1; continue }
+    }
     e.queue.shift()
     const p=game.players[e.owner]
     if (job.kind==='research') p.researched=true
     else if (job.kind==='advance') p.epoch=4
-    else spawn(game,job.kind,e.owner,e.x+(e.x>0?-1:1)*(radius(e)+0.75),e.z)
+    else spawn(game,job.kind,e.owner,exit.x,exit.z)
   }
   game.entities=game.entities.filter(e=>e.hp>0)
   const alive=new Set(game.entities.filter(e=>e.owner>=0).map(e=>e.owner))

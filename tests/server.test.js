@@ -77,9 +77,9 @@ test('two clients share authoritative ticks, reject duplicate commands and resto
   a.send(cmd)
   a.send(cmd)
   await a.receive('error')
-  const state = await b.receive('state', s => s.game.players[0] && s.game.tick > 0)
+  const state = await a.receive('state', s => s.game.players[0] && s.game.tick > 0)
   assert.deepEqual(state.online, [0,1])
-  assert.deepEqual(state.game.players, [1,0])
+  assert.deepEqual(state.game.players, [1,null])
   await first.stop()
   const snapshot = await readFile(join(saveDir, 'river.json'), 'utf8')
   assert.ok(!snapshot.includes(welcome.token))
@@ -88,7 +88,7 @@ test('two clients share authoritative ticks, reject duplicate commands and resto
   d.send({ ...joinRoom, token:welcome.token })
   assert.equal((await d.receive('welcome')).player, 0)
   const restored = await d.receive('state')
-  assert.deepEqual(restored.game.players, [1,0])
+  assert.deepEqual(restored.game.players, [1,null])
   assert.ok(restored.game.tick >= state.game.tick)
 })
 
@@ -137,6 +137,43 @@ test('river match rejects enemy orders and replicates a real training queue', as
   b.send(order)
   assert.equal((await b.receive('error')).message, 'ownership')
   a.send(order)
-  const updated = await b.receive('state', s => s.game.players[0].food < game.players[0].food)
+  const updated = await a.receive('state', s => s.game.players[0].food < game.players[0].food)
   assert.equal(updated.game.entities.find(e => e.id === town.id).queue[0].kind, 'villager')
+  const enemy = await b.receive('state')
+  assert.equal(enemy.game.players[0], null)
+  assert.equal(enemy.game.entities.some(e => e.owner === 0), false)
+  const soldier = enemy.game.entities.find(e => e.type === 'soldier' && e.owner === 1)
+  b.send({ type:'command', seq:2, cmd:{ type:'attack', ids:[soldier.id], target:town.id } })
+  assert.equal((await b.receive('error')).message, 'target')
+  assert.equal(enemy.game.vision.length, 10000)
+})
+
+test('remembered sights survive token reconnect and a server restart', async t => {
+  const engine = {
+    createGame: () => ({ tick:0, players:[{},{}], entities:[
+      { owner:0, type:'soldier', id:1, hp:100, x:0, z:0 },
+      { owner:1, type:'town', id:2, hp:100, x:5, z:0 },
+    ] }),
+    step(game) {
+      game.tick++
+      game.entities[0].x = -40
+      game.entities[1].hp = 50
+    },
+    command: () => null,
+  }
+  const { start } = await setup(t, engine)
+  const first = await start()
+  const a = await first.connect()
+  a.send({ type:'join', room:'fog' })
+  const { token } = await a.receive('welcome')
+  const observed = await a.receive('state', s => s.game.tick > 0)
+  assert.equal(observed.game.entities[1].remembered, true)
+  await first.stop()
+  const second = await start()
+  const b = await second.connect()
+  b.send({ type:'join', room:'fog', token })
+  const { game } = await b.receive('state')
+  assert.equal(game.vision[5055], '1')
+  assert.equal(game.entities[1].hp, 100)
+  assert.equal(game.entities[1].remembered, true)
 })
