@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {fishingModel,fishingPose} from '../web/fishing.js'
+import {modelLevel,needsModelRebuild} from '../web/model-key.js'
 
 function digest(model){
   model.updateMatrixWorld(true)
@@ -70,4 +71,25 @@ test('each refit keeps a team-coloured marker and returns independent scene node
       assert.equal(marked,true,`team marker at level ${level}`)
     }
   }
+})
+
+test('boat refits rebuild only the affected scene node and replay jumps restore the old level',()=>{
+  const node={userData:{owner:0,unit:undefined,type:'boat',level:0}}
+  const boat=level=>({owner:0,type:'boat',level})
+  assert.equal(modelLevel(boat(undefined)),0)
+  assert.equal(modelLevel(boat(3)),3)
+  assert.equal(modelLevel({owner:0,type:'boat',transport:true,level:4}),0)
+  assert.equal(modelLevel({owner:0,type:'dock',level:4}),0)
+  assert.equal(needsModelRebuild(undefined,boat(0)),true)
+  assert.equal(needsModelRebuild(node,boat(undefined)),false)
+  assert.equal(needsModelRebuild(node,boat(0)),false)
+  assert.equal(needsModelRebuild(node,boat(1)),true)
+  node.userData.level=1
+  assert.equal(needsModelRebuild(node,boat(1)),false)
+  assert.equal(needsModelRebuild(node,boat(0)),true)
+  const transport={userData:{owner:0,type:'boat',level:0}}
+  assert.equal(needsModelRebuild(transport,{owner:0,type:'boat',transport:true,level:4}),false)
+  assert.equal(needsModelRebuild(node,{owner:1,type:'boat',level:1}),true)
+  assert.equal(needsModelRebuild(node,{owner:0,type:'boat',level:1,unit:'x'}),true)
+  assert.equal(needsModelRebuild(node,{owner:0,type:'dock'}),true)
 })

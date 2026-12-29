@@ -34,6 +34,7 @@ import {fog} from './fog.js'
 import * as T from 'three'
 import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
+import {modelLevel,needsModelRebuild} from './model-key.js'
 
 export async function view(canvas,map,onRecovered,measure){
   const params=new URLSearchParams(location.search)
@@ -264,8 +265,8 @@ export async function view(canvas,map,onRecovered,measure){
     const {byId}=catalogue(game.settings.profile)
     for(const e of state.entities){
       live.add(e.id)
-      const old=nodes.get(e.id)
-      if(!old||old.userData.owner!==e.owner||old.userData.unit!==e.unit||old.userData.type!==e.type){
+      const old=nodes.get(e.id),level=modelLevel(e)
+      if(needsModelRebuild(old,e)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
           fishingModel(e.type,colors[e.owner],e.transport,e.level)??model(e,byId.get(e.unit)?.gear)
@@ -274,6 +275,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.owner=e.owner
         node.userData.type=e.type
         node.userData.unit=e.unit
+        node.userData.level=level
         node.userData.facing=old?.userData.facing??0
         if(old){removeNode(old);node.rotation.copy(old.rotation)}
         node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
