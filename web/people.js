@@ -189,6 +189,8 @@ export function person(soldier,team,id,gear='spear',unit=''){
 }
 
 export function detail(node,distance,lite=false){
+  const rider=node.userData?.rider
+  if(rider){detail(rider,distance,lite);return}
   const state=settings.get(node)
   if(!state)return
   // Different entry/exit thresholds avoid flicker when panning.
@@ -226,6 +228,21 @@ function aim(upper,side,tilt,recoil){
 }
 
 export function pose(node,e,ms,moving){
+  const rider=node.userData?.rider
+  if(rider){
+    pose(rider,e,ms,false)
+    if(node.userData.seat?.seated){
+      const [left,right]=rider.children
+      left.position.set(-.2,.88,0)
+      left.rotation.set(-.35,0,-.55)
+      right.position.set(.2,.88,0)
+      right.rotation.set(-.35,0,.55)
+      left.children[0].rotation.x=1.05
+      right.children[0].rotation.x=1.05
+    }
+    node.userData.poseMount?.(node,e,ms,moving)
+    return
+  }
   const body=node.children[2]
   const phase=gait(node,e,ms,moving)
   const firing=(e.order?.type==='attack'||e.order?.engage&&e.order.target)&&!moving

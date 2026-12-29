@@ -86,6 +86,7 @@ export function renderRig(root,source,level,material){
 }
 
 export function releaseRig(root){
+  if(root.userData?.rider){releaseRig(root.userData.rider);return}
   const rig=rigs.get(root)
   if(!rig)return
   drop(rig)

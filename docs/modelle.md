@@ -55,12 +55,19 @@ Die Erkennung ist konservativ: Eigene Figuren und bestätigt sichtbare fremde Fi
 
 Die Studioaufnahme zeigt Stehen, 0,12 s, 0,30 s, 0,55 s und 2 s nach dem Fall bei 1400 × 620 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/bodies.test.js](../tests/bodies.test.js) prüft Fallwinkel, Haltezeit, Begrenzung, Aufräumen und die Wasserprüfung; [tests/bodies-live.mjs](../tests/bodies-live.mjs) prüft eigene und sichtbare fremde Figuren, die Nähe zu Wasser, doppeltes Tempo, Replay-Sprünge und mögliche Aufgabe über die echte Szenenschnittstelle. `node tests/bodies.mjs` erzeugt die Aufnahme unter `build/bodies/figures.jpg`. Die visuelle Abnahme in einer vollen Schlacht steht weiterhin aus.
 
+## Reitermodelle
+
+[web/mounts.js](../web/mounts.js) ergänzt eigene Reitermodelle für Streitwagen-, berittene und Elefantenbogenschützen. Der Streitwagenbogenschütze steht auf einem hölzernen Wagen mit zwei Speichenrädern, Zugpferd, Deichsel und Teamstreifen; der berittene Bogenschütze sitzt auf einem Pferd mit Satteldecke und angespreizten Beinen; der Elefantenbogenschütze steht in einem umwehrten Howdah mit Teambehang auf einem grauen Elefanten mit Stoßzähnen und Rüssel. Pferde- und Elefantenbeine schwingen im Gang, Räder drehen sich, der Reiter bleibt in seiner Sitz- oder Standpose. `web/models.js` wählt das jeweilige Modell anhand der Einheitenkennung; `web/people.js` und `web/rig.js` reichen Pose, Detailstufe und Freigabe an den Reiter weiter. `web/view.js` nutzt einen größeren Auswahlring für Reittiere.
+
+![Drei Reitermodelle im Vergleich](bilder/modelle/reiter.jpg)
+
+Die Studioaufnahme zeigt Streitwagen, Kavallerie und Elefant bei 1400 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/mounts.test.js](../tests/mounts.test.js) prüft Geometrie, endliche Grenzen, Schatten, Teamfarben, Beinanimation und Freigabe; [tests/mounts-live.mjs](../tests/mounts-live.mjs) prüft alle drei Modelle, Auswahlring, Beinanimation und Entfernen in beiden Profilen über die Szene. `node tests/mounts.mjs` erzeugt die Aufnahme unter `build/mounts/archers.jpg`. Die drei Einheiten bleiben weiterhin aus dem regulären Bogenschießplatz-Katalog in `web/army.js` ausgeschlossen; die Produktionsfreigabe und die taktische Prüfung im Gefecht bleiben offen.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
 | `epoch-variants` | 55 | 56 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
-| `mount-model` | 3 | 3 | Streitwagen-, Kavallerie- und Elefantenbogenschützen verwenden das Fußmodell und sind nicht in der Produktion. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 
