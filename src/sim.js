@@ -24,7 +24,7 @@ import {assignLane,shareBridge,crossingPoint} from './bridge.js'
 import {traffic,reserve,formation} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
-import {buildings,buildingCosts,footprint as radius,checkSite} from '../web/construction.js'
+import {buildings,buildingCosts,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
 import {civic,isTown,staffCount} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
@@ -1052,7 +1052,7 @@ export function step(game) {
   }
   for(const [site,crew] of sites)construct(site,crew.filter(e=>e.hp))
   for(const [site,crew] of repairs){
-    const cost=costs[isTown(site.type)?'settlement':site.type]
+    const cost=repairCosts(site.type,game.forts)
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
   if(game.faith)faithStep(game,byId,hostile)

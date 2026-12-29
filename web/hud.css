@@ -181,7 +181,11 @@ body:has(#flare[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
   #actions button[data-command]:not([hidden]){padding:2px 4px 2px 2px;gap:4px}
   #actions button[data-command]::before{width:22px}
 }
-#action-help{
+#repair-estimate[hidden],footer:has(#action-help:not([hidden])) #repair-estimate{display:none}
+#repair-estimate{white-space:pre-line}
+#repair-estimate::first-line{font-weight:600}
+#repair-estimate.short{border-color:#cf8665;color:#ffccae}
+#repair-estimate,#action-help{
   position:absolute;bottom:calc(100% + 5px);left:5px;max-width:min(420px,95%);
   border:1px solid var(--brass);box-shadow:var(--edge);background:#101d1df7;
   padding:8px 11px;color:var(--type);font-size:13px;line-height:1.45;overflow-wrap:anywhere;

@@ -77,10 +77,13 @@ Ein Arbeitsintervall entspricht bei fünffacher Geschwindigkeit zwei Simulations
 | Feld | 4 / 3 / 2 / 2 | 1 | 0 / 0 |
 | Haus | 15 / 10 / 9 / 8 | 5 | 0 / 0 (auch Stein) |
 
+Die [Reparaturvorschau](steuerung.md#gebäudereparatur) verwendet `repair_total` in Rust. Bei unveränderter Mannschaft haben alle vollen Beiträge dieselben Kosten. Für den Mindestvorrat genügt der größere der beiden Beträge, die unmittelbar vor dem letzten vollen und vor dem verkürzten Beitrag einschließlich des bisherigen Verbrauchs benötigt werden. Eine Kaserne mit 1400 von 1500 TP kostet mit einem Bürger insgesamt 13 Holz, mit vier gleichzeitig arbeitenden Bürgern 12 Holz. Bei einem Wachturm mit 890 von 900 TP muss ein Bürger einen Stein vorfinden und verbraucht keinen. Die Bestätigung am Originalturm steht aus.
+
 Für die Materialprüfung wird der Anteil der reparierten Trefferpunkte mit einfacher Genauigkeit berechnet und mit dem jeweiligen Rohstoffpreis multipliziert. Die Verfügbarkeitsprüfung addiert vor dem Abschneiden der Nachkommastellen 0,0001. Beim Abbuchen entfällt diese Toleranz. Das erklärt den Unterschied zwischen benötigtem und abgezogenem Holz. Sonderpreise, ein Wechsel der Mannschaft während der Reparatur und der verbesserte Kornspeicher benötigen weitere Referenztests. Beim Neubau wird der zweite Beitrag bei verändertem Personal korrigiert. Negative Beiträge werden vorläufig auf null begrenzt.
 
 ## Testläufe
 
+- `node --test tests/repair-estimate.test.js` vergleicht den Bedarf mit der tatsächlichen Reparatur mehrerer Gebäudetypen. `node tests/repair-estimate.mjs` startet einen eigenen Testserver. Für einen isolierten Docker-Test `EARTH_REPAIR_CONTAINER` auf den Namen des Testcontainers und `EARTH_URL` auf dessen Adresse setzen. Der Test legt drei eigene Spielstände im Testvolume an. Bilder erscheinen unter `build/repair-estimate/`.
 - `node --test tests/construction.test.js tests/damage-fx.test.js` prüft unter anderem Sichtschutz, konkurrierende Fundamente, Rückzahlungen, Warteschlangen, Materialmangel, Bau- und Reparaturraten sowie identische Wiederholungen.
 - `node tests/construction.mjs` startet für den reproduzierbaren Schaden einen separaten lokalen Server mit einer Kaserne bei 300 von 1.500 TP. Vier ausgewählte Bürger reparierten sie in Chromium für 148 Holz. Der zweite Teil verwendet den laufenden Compose-Server. Er baut zwei Fundamente, entfernt das zweite per Entf und bricht das erste während der Arbeiten ab. Die Aufnahmen liegen in `build/construction/`.
 - Bei weniger als 45 % verbleibender Gesundheit zeigen sichtbare fertige Gebäude Rauch und Glut. Der Schwellenwert ist eine grafische Entscheidung. Das System zeigt höchstens 96 Quellen gleichzeitig. Beim Verlust der Sicht verschwindet der Effekt.

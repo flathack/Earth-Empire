@@ -1,8 +1,9 @@
+import {isTown} from './civic.js'
 import {kernel} from './kernel.js'
 import {hasRiver,isGenerated,terrainSite,landing} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
 import {wonders,isWonder} from './wonders.js'
-import {forts,fortLatest,isFort,fortSpec,fortRefund} from './forts.js'
+import {forts,fortLatest,isFort,fortSpec,fortRefund,fortCosts} from './forts.js'
 export const buildings={
   ...forts,
   ...Object.fromEntries(Object.entries(wonders).map(([kind,[,metal]])=>
@@ -21,6 +22,20 @@ export const buildings={
 
 export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([type,{ticks,hp,...price}])=>
   [type,price]))
+
+export function repairCosts(type,revision){
+  return isFort(type)?fortCosts(type,revision):buildingCosts[isTown(type)?'settlement':type]
+}
+
+export function repairEstimate(site,workers,player,revision){
+  const costs=repairCosts(site.type,revision)
+  if(!costs||!workers||site.buildLeft||!site.hp||site.hp>=site.maxHp)return []
+  return Object.entries(costs).map(([key,cost])=>{
+    const ptr=kernel.repair_estimate(site.maxHp,site.maxHp-site.hp,workers,cost)
+    const [,required,charge]=new Float64Array(kernel.memory.buffer,ptr,3)
+    return {key,required,charge,shortfall:Math.max(0,required-player[key])}
+  })
+}
 
 // Until verified in a live match, round down the unused share per resource.
 export function refund(site,resource='wood',revision=fortLatest){

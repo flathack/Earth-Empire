@@ -24,7 +24,7 @@ import {moraleZones,moraleFor,within} from './morale.js'
 import {forts,fortLatest,fortCosts,fortAvailable,fortSupported,fortTowerRange,isFort} from './forts.js'
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait} from './portraits.js'
-import {buildingCosts,refund} from './construction.js'
+import {buildingCosts,refund,repairEstimate} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
@@ -364,6 +364,19 @@ const attrLabels=lang==='de'?
 function stats(u,n){
   return t('Angriff')+' '+value(u,n,0,u.attack)+' · '+t('Reichweite')+' '+Number(value(u,n,3,u.range).toFixed(3))
 }
+function repairSummary(site,workers){
+  if(site?.owner!==player||!site.queue||site.remembered||observer()||replay.active())return ''
+  const rows=repairEstimate(site,workers,game.players[player],game.forts)
+  if(!rows.length)return ''
+  const amount=field=>rows.filter(r=>r[field]).map(r=>r[field]+' '+t(names[r.key])).join(' + ')
+  const needed=amount('required'),missing=amount('shortfall')
+  const title=lang==='de'?'Reparatur mit '+workers+' Bürger'+(workers===1?'':'n'):
+    'Repair with '+workers+' citizen'+(workers===1?'':'s')
+  const detail=needed?(lang==='de'?'Mindestvorrat ':'Minimum stock ')+needed+
+    (lang==='de'?' · Abzug ':' · Spent ')+(amount('charge')||'0'):
+    (lang==='de'?'Kein Material nötig':'No materials needed')
+  return {text:[title,detail,missing&&(lang==='de'?'Fehlt ':'Missing ')+missing].filter(Boolean).join('\n'),missing}
+}
 function selectionInfo(e,p,zones,job,jobName,progress){
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
@@ -495,6 +508,11 @@ function refresh(){
     $('info').textContent='♥ '+sum('hp')+' / '+sum('maxHp')+(lang==='de'?' gesamt':' total')
     progress.hidden=true
   }else selectionInfo(e,p,zones,job,jobName,progress)
+  const estimate=$('repair-estimate')
+  const summary=units.length===1&&repairSummary(e,1)
+  estimate.hidden=!summary
+  estimate.classList.toggle('short',!!summary?.missing)
+  if(estimate.textContent!==(summary?.text??''))estimate.textContent=summary?.text??''
   const mine=game.attributes&&unit&&e.owner===player
   const improving=mine&&units.length===1
   const root=mine?line(game.settings.profile,unit):null
@@ -1064,6 +1082,10 @@ canvas.onpointerup=e=>{
     const repair=target?.hp<target?.maxHp&&target.queue&&land.every(u=>u.type==='villager')
     const type=!target||target.remembered?'move':target.owner<0?'gather':allied(target.owner)?'move':target.owner!==player?'attack':
       target.buildLeft?'build':repair?'repair':target.type==='farm'?'gather':'move'
+    if(type==='repair'){
+      const summary=repairSummary(target,land.length)
+      if(summary)notice(summary.text.replaceAll('\n',' · '),5000)
+    }
     scene.confirm(hit,type==='move'&&e.ctrlKey?'attack':type)
     send(type,{ids:land.map(u=>u.id),engage:type==='move'&&e.ctrlKey,target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:(type==='build'||type==='move')&&e.shiftKey})
   }else{

@@ -51,6 +51,28 @@ pub fn quote(max_hp: f64, missing: f64, crew: u32, cost: f64) -> Quote {
     }
 }
 
+/// Minimum starting stock and actual consumption for a constant crew.
+/// All but the last contribution are identical. The peak requirement is
+/// either just before the last full contribution or before the remainder.
+pub fn repair_total(max_hp: f64, missing: f64, crew: u32, cost: f64) -> Quote {
+    if crew == 0 || !(0. < missing && missing <= max_hp && max_hp.is_finite()) {
+        return Quote {
+            hp: 0.,
+            required: 0.,
+            charge: 0.,
+        };
+    }
+    let full = quote(max_hp, missing, crew, cost);
+    let count = (missing / full.hp).ceil() - 1.;
+    let last = quote(max_hp, missing - count * full.hp, crew, cost);
+    let spent = count * full.charge;
+    Quote {
+        hp: missing,
+        required: (spent + last.required).max(spent - full.charge + full.required),
+        charge: spent + last.charge,
+    }
+}
+
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn work_clock(elapsed: u32) -> u32 {
     if elapsed == 0 { 1 } else { 0 }
@@ -96,6 +118,16 @@ mod wasm {
             _ => 0.,
         };
         output([work.added, work.remaining, next])
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn repair_estimate(
+        max_hp: f64,
+        missing: f64,
+        crew: u32,
+        cost: f64,
+    ) -> *const f64 {
+        let q = super::repair_total(max_hp, missing, crew, cost);
+        output([q.hp, q.required, q.charge])
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn repair_quote(max_hp: f64, missing: f64, crew: u32, cost: f64) -> *const f64 {
@@ -156,6 +188,50 @@ mod tests {
         );
         assert_eq!(quote(1500., 0.125, 2, 225.).hp, 0.125);
     }
+    #[test]
+    fn forecast_matches_sequential_repairs_including_short_last_steps() {
+        for (hp, cost) in [
+            (900., 100.),
+            (900., 75.),
+            (1500., 225.),
+            (4000., 100.),
+            (3500., 500.),
+            (450., 15.),
+        ] {
+            for crew in [1, 2, 3, 4, 9, 32] {
+                for missing in [0.125, 1., 9., 10., 20.5, 120., hp - 1.] {
+                    let mut left = missing;
+                    let mut stock: f64 = 0.;
+                    let mut paid = 0.;
+                    while left > 0. {
+                        let step = quote(hp, left, crew, cost);
+                        stock = stock.max(paid + step.required);
+                        paid += step.charge;
+                        left -= step.hp;
+                    }
+                    assert_eq!(
+                        repair_total(hp, missing, crew, cost),
+                        Quote {
+                            hp: missing,
+                            required: stock,
+                            charge: paid
+                        }
+                    );
+                }
+            }
+        }
+        assert_eq!(
+            repair_total(900., 10., 1, 100.),
+            Quote {
+                hp: 10.,
+                required: 1.,
+                charge: 0.
+            }
+        );
+        assert_eq!(repair_total(900., 8., 1, 100.).required, 0.);
+        assert_eq!(repair_total(900., 10., 0, 100.).hp, 0.);
+    }
+
     #[test]
     fn cancel_only_refunds_unused_material() {
         assert_eq!(building_refund(225., 90., 90.), 225.);

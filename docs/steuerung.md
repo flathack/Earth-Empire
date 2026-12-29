@@ -114,6 +114,14 @@ Wähle einen [Soldaten oder eine reine Soldatengruppe](bilder/steuerung/haltung.
 
 **Wache halten** gilt nach einem Ortswechsel weiter. **Alt + G** gibt den bisherigen einzelnen Wachbefehl am aktuellen Ort. Das Tastatursymbol oben links erlaubt eine andere Belegung für B. Ist B in einem alten Profil bereits vergeben, bleibt die alte Taste erhalten und die Haltung bekommt eine freie Taste.
 
+## Gebäudereparatur
+
+Wähle ein beschädigtes eigenes Gebäude. Über der Auswahl siehst du die geschätzten Kosten bis zur vollständigen Reparatur mit einem Bürger. **Mindestvorrat** gibt an, was vor Beginn im Lager liegen muss. **Abzug** zeigt, was davon verbraucht wird. **Fehlt** nennt den Fehlbetrag.
+
+Wähle einen oder mehrere Bürger und klicke mit der rechten Maustaste auf das Gebäude. Die Meldung berechnet die Kosten für die gewählte Gruppe. Treffen die Bürger zu unterschiedlichen Zeiten ein, wechseln sie die Arbeit oder nimmt das Gebäude weiteren Schaden, kann der Verbrauch abweichen. Fehlt vor einem Arbeitsschritt Material, endet der Auftrag des betroffenen Bürgers.
+
+![Vorschau einer Kaserne mit fehlendem Holz](bilder/steuerung/reparatur.jpg)
+
 ## Reparaturbereich im Hafen
 
 Wähle einen fertigen eigenen Hafen. Der türkise Kreis zeigt, wo Fischer- und Transportboote repariert werden. Entscheidend ist der Mittelpunkt des Schiffs. In der Auswahl steht **Im Reparaturbereich**, sobald ein eigener oder beidseitig verbündeter Hafen das Schiff erreicht. Ein volles Schiff behält diesen Hinweis. Die Anzeige nennt keine fremden Forschungsstufen. Die [Aufwertungen](epochen.md#schiffsreparatur) erforschst du an der Universität.
