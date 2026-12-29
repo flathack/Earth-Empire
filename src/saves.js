@@ -1,10 +1,11 @@
 import {plainsLayout} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
-import {rules} from './replay.js'
+import {checksum,rules} from './replay.js'
+import {kernel} from '../web/kernel.js'
 import {settingsFor} from '../web/epochs.js'
 
-export const interval=100,slots=3
+export const interval=kernel.save_interval(),slots=kernel.save_slots(),version=kernel.save_version()
 export class IncompatibleSave extends Error {}
 
 // Read old rooms without role metadata, but never silently turn a recorded
@@ -32,8 +33,51 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
   })
 }
 
+// IDs follow earth-sim::save_revision. A missing field denotes the original
+// behaviour. Only this absence maps to zero at the WASM boundary.
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion']
+function revision(game,key){
+  const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
+  if(n===undefined)return 0
+  return Number.isInteger(n)&&n>0&&n<=0xffffffff?n:-1
+}
+
+function components(game){
+  return Object.fromEntries(revisions.map(key=>[key,revision(game,key)]).concat([
+    ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
+  ]))
+}
+
+function manifest(payload){
+  return {profile:payload.game.settings?.profile??'EE',rules,components:components(payload.game),
+    checksum:checksum(payload)}
+}
+
+function validateTimeline(game,replay){
+  const start=replay?replay.initial?.game?.tick:game.tick
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(game.tick)||
+    !kernel.save_tick(start,start,game.tick,false))throw new IncompatibleSave('Ungültiger Spielzeitpunkt')
+  if(!replay)return
+  for(const name of ['orders','checks']){
+    const entries=replay[name]
+    if(!Array.isArray(entries))throw new IncompatibleSave('Unvollständige Wiederholung')
+    let previous=start
+    for(const [i,entry] of entries.entries()){
+      if(!Number.isSafeInteger(entry?.tick)||!kernel.save_tick(previous,entry.tick,game.tick,name==='checks'&&i>0))
+        throw new IncompatibleSave('Ungültige Reihenfolge der Wiederholung')
+      if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
+          entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
+        throw new IncompatibleSave('Ungültiger Spielbefehl')
+      previous=entry.tick
+    }
+  }
+}
+
 export function checkSave(data){
-  if(data.version!==1||!Array.isArray(data.seats)||data.seats.length!==data.game?.players?.length)
+  if(!data||![1,version].includes(data.version)||!Array.isArray(data.seats)||
+    !Array.isArray(data.game?.players)||data.seats.length!==data.game.players.length||
+    data.seats.length<1||data.seats.length>8||data.version===1&&data.format!==undefined)
     throw new IncompatibleSave('Unbekannte Spielstandversion')
   if(data.replay&&data.replay.rules!==rules)throw new IncompatibleSave('Unbekannte Simulationsversion')
   const {lobby,seats,game,replay}=data
@@ -46,15 +90,12 @@ export function checkSave(data){
       throw new IncompatibleSave('Ungültige Teamzuordnung')
   }
   if(!validRoster(data))throw new IncompatibleSave('Ungültige Platzvergabe')
-  if((game.fishing!==undefined&&game.fishing!==1)||replay&&game.fishing!==replay.initial?.game?.fishing)
-    throw new IncompatibleSave('Unbekannte Fischfangversion')
-  if((game.movement!==undefined&&(!Number.isInteger(game.movement)||game.movement<1||game.movement>5))||
-      replay&&game.movement!==replay.initial?.game?.movement)
-    throw new IncompatibleSave('Unbekannte Bewegungsversion')
-  if((game.hunting!==undefined&&game.hunting!==1)||replay&&game.hunting!==replay.initial?.game?.hunting)
-    throw new IncompatibleSave('Unbekannte Jagdversion')
-  if((game.harvest!==undefined&&game.harvest!==1)||replay&&game.harvest!==replay.initial?.game?.harvest)
-    throw new IncompatibleSave('Unbekannte Simulationsversion')
+  validateTimeline(game,replay)
+  const origin=replay?replay.initial.game:game
+  for(const [id,key] of revisions.entries()){
+    if(!kernel.save_revision(id,revision(game,key),revision(origin,key)))
+      throw new IncompatibleSave('Unbekannte '+errors[id])
+  }
   const settings=data.game.settings
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
@@ -67,8 +108,7 @@ export function checkSave(data){
       }else if(map!==undefined)throw Error()
     }catch{throw new IncompatibleSave('Karte passt nicht zum Spielstand')}
   }
-  if(settings===undefined&&initial===undefined)return // Early river scenarios.
-  try{
+  if(settings!==undefined||initial!==undefined)try{
     if(!settings||data.replay&&!initial)throw Error()
     const current=settingsFor(settings)
     // Older drop-in saves included the creator's unused AI preference.
@@ -80,6 +120,17 @@ export function checkSave(data){
   }catch{
     throw new IncompatibleSave('Regelprofil passt nicht zum Spielstand')
   }
+  if(data.version===version){
+    const {format,...payload}=data
+    if(!format||format.rules!==rules||format.profile!==(settings?.profile??'EE'))
+      throw new IncompatibleSave('Regelprofil passt nicht zum Spielstand')
+    const expected=components(game)
+    if(!format.components||Object.keys(format.components).length!==Object.keys(expected).length||
+      Object.entries(expected).some(([key,value])=>format.components[key]!==value))
+      throw new IncompatibleSave('Unbekannte Datenversion im Spielstand')
+    if(format.checksum!==checksum(payload))
+      throw new IncompatibleSave('Spielstand beschädigt. Prüfsumme stimmt nicht überein.')
+  }
 }
 
 function atomic(file,text){
@@ -88,10 +139,13 @@ function atomic(file,text){
 }
 
 export function saveMatch(file,data,rotate=false){
-  const text=JSON.stringify(data)
+  if(![1,version].includes(data.version))throw new IncompatibleSave('Unbekannte Spielstandversion')
+  // Only the file envelope changes during migration. The simulation and
+  // replay retain their old fields, property order and checkpoint hashes.
+  const payload={...data,version}
+  delete payload.format
+  const text=JSON.stringify({...payload,format:manifest(payload)})
+  const slot=rotate?kernel.save_slot(data.game.tick):0
   atomic(file,text)
-  if(rotate){
-    const slot=(Math.floor(data.game.tick/interval)-1)%slots+1
-    atomic(file+'.auto-'+slot,text)
-  }
+  if(slot)atomic(file+'.auto-'+slot,text)
 }

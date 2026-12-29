@@ -9,6 +9,7 @@ pub mod navigation;
 pub mod placement;
 pub mod plains;
 pub mod production;
+pub mod save;
 pub mod settings;
 pub mod simulation;
 pub mod tribute;

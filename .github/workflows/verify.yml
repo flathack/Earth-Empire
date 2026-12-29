@@ -22,6 +22,7 @@ jobs:
       - run: node tools/bench-movement.mjs
       - run: npx playwright install --with-deps chromium
       - run: docker compose up -d --build --wait
+      - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
       - run: node tests/kernel.mjs
       - run: node tests/command-stream.mjs
       - run: LITE=1 node tests/browser.mjs

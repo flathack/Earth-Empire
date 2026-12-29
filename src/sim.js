@@ -308,7 +308,10 @@ export function command(game,owner,cmd) {
       if (!pay(p,structure)) return 'resources'
       for (const [e,spot] of moves) Object.assign(e,spot)
       const site = spawn(game,structure,owner,x,z)
-      if(civic[structure])site.staff=0
+      // Before staffed towns (3a881d0) granaries had no staff field.
+      // Even an extra zero changes historical checkpoint hashes.
+      if(civic[structure]&&(structure!=='granary'||game.construction||
+          game.entities.some(e=>e.staff!==undefined)))site.staff=0
       if(granary)site.granary=granary.id
       site.buildLeft = site.buildTotal = buildings[structure].ticks
       site.hp = 1

@@ -1,0 +1,65 @@
+//! Bindings for the JSON host. Do not truncate invalid numbers into valid
+//! versions or allow 32-bit tick wrapping at the WebAssembly boundary.
+use earth_protocol::save::{self, Component};
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn save_version() -> u32 {
+    save::VERSION
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn save_interval() -> u32 {
+    save::INTERVAL
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn save_slots() -> u32 {
+    save::SLOTS
+}
+
+fn tick(n: f64) -> Option<u64> {
+    ((0.0..=save::MAX_TICK as f64).contains(&n) && n.fract() == 0.).then_some(n as u64)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn save_slot(n: f64) -> u32 {
+    tick(n).and_then(save::autosave_slot).unwrap_or(0)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn save_tick(previous: f64, entry: f64, end: f64, strict: bool) -> bool {
+    match (tick(previous), tick(entry), tick(end)) {
+        (Some(p), Some(t), Some(e)) => save::accepts_tick(p, t, e, strict),
+        _ => false,
+    }
+}
+
+/// Wire code zero denotes a missing legacy field. The host rejects explicit zero.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn save_revision(id: u32, current: u32, initial: u32) -> bool {
+    let component = match id {
+        0 => Component::Movement,
+        1 => Component::Construction,
+        2 => Component::Harvest,
+        3 => Component::Hunting,
+        4 => Component::Fishing,
+        5 => Component::Map,
+        _ => return false,
+    };
+    component.compatible(
+        (current != 0).then_some(current),
+        (initial != 0).then_some(initial),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn invalid_numbers_do_not_wrap() {
+        for bad in [f64::NAN, f64::INFINITY, -1., 3.5, 9007199254740992.] {
+            assert!(!save_tick(0., bad, 500., false));
+            assert_eq!(save_slot(bad), 0);
+        }
+        assert_eq!(save_slot(4294967300.), 2);
+        assert!(!save_revision(6, 1, 1));
+    }
+}
