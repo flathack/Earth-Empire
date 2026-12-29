@@ -78,7 +78,7 @@ const families={
     variants:['fishing','transport','refit-levels-0-4'],
   },
   person:{
-    builder:'person',module:'web/people.js',epochAware:false,
+    builder:'person',module:'web/people.js',epochAware:false,mountAware:true,
     materials:['articulated rig with garment surface controls for cloth, leather, skin and metal'],
     animations:['idle','walk','work','attack'],
     states:['complete','damaged','destroyed'],
@@ -129,7 +129,7 @@ function entries(profile){
       if(!meta.refitAware)missing.push('upgrade-variants')
     }else{
       missing.push('death-animation')
-      if(mounted.has(entry.id))missing.push('mount-model')
+      if(mounted.has(entry.id)&&!meta.mountAware)missing.push('mount-model')
     }
     result.push({...entry,builder:meta.builder,module:meta.module,
       materials:meta.materials,animations:meta.animations,states:meta.states,

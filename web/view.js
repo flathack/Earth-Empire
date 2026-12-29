@@ -302,7 +302,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.traverse(part=>part.layers.enable(1))
         const mark=ring.clone()
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
-        mark.scale.setScalar(isWonder(e.type)?5:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68)
+        mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
@@ -681,7 +681,7 @@ export async function view(canvas,map,onRecovered,measure){
         const range=camera.position.distanceTo(node.position)
         detail(node,crowded&&range>21?range*1.65:range,lite)
         pose(node,e,world,moving)
-        const skin=node.children.find(part=>part.isSkinnedMesh)
+        const skin=(node.userData.rider??node).children.find(part=>part.isSkinnedMesh)
         if(skin){
           skin.visible=true
           if(crowded)figures.push(skin)

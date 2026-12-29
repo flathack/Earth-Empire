@@ -12,6 +12,7 @@ import {outcrop} from './outcrops.js'
 import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
 import {person} from './people.js'
+import {mountedFigure,mountedUnits} from './mounts.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -54,8 +55,11 @@ export async function models(benchmark=false){
     if(e.type==='house')return houseModel(colors[e.owner],e.id)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner])
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type)
-    if(!benchmark && (e.type==='villager'||e.type==='soldier'))
+    if(!benchmark && (e.type==='villager'||e.type==='soldier')){
+      if(e.type==='soldier'&&mountedUnits.has(e.unit))
+        return mountedFigure(e.unit,colors[e.owner],e.id)
       return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit)
+    }
     const key=e.type+':'+e.owner+':'+(e.owner<0?e.id%4:0)
     if(cache.has(key))return cache.get(key).clone()
     const root=new T.Group(), p=[],team=colors[e.owner],skin=0xb47d59
