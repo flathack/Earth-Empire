@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { once, on } from 'node:events'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { WebSocket } from 'ws'
+import { createMatchServer } from '../src/server.js'
+import { createGame } from '../src/sim.js'
+
+const options = { profile:'AoC', startEpoch:12, endEpoch:15, stock:'deathmatch' }
+const defaults = { profile:'EE', startEpoch:3, endEpoch:14, stock:'river' }
+
+async function fixture(t) {
+  const saveDir = await mkdtemp(join(tmpdir(), 'earth-settings-'))
+  let server
+  async function start() {
+    server = await createMatchServer({ saveDir })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+  }
+  t.after(async () => {
+    await server?.shutdown()
+    await rm(saveDir, { recursive:true, force:true })
+  })
+  await start()
+  async function enter(room, fields = {}) {
+    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/ws')
+    await once(ws, 'open')
+    const messages = on(ws, 'message', { signal:AbortSignal.timeout(3000) })
+    ws.send(JSON.stringify({ type:'join', room, ...fields }))
+    let welcome
+    for await (const [raw] of messages) {
+      const msg = JSON.parse(raw)
+      if (msg.type === 'error') {
+        ws.close()
+        return { error:msg.message }
+      }
+      if (msg.type === 'welcome') welcome = msg
+      if (msg.type === 'state') return { ...welcome, game:msg.game }
+    }
+  }
+  async function restart() {
+    await server.shutdown()
+    await start()
+  }
+  return { saveDir, enter, restart }
+}
+
+test('invalid creation options never claim a slot or write a save, legacy join uses defaults', async t => {
+  const { saveDir, enter } = await fixture(t)
+  for (const settings of [
+    null, [], 'invalid', { profile:'unknown' }, { stock:'unlimited' },
+    { startEpoch:0 }, { startEpoch:3.5 }, { startEpoch:9, endEpoch:8 },
+    { startEpoch:'3' }, { endEpoch:6.25 }, { endEpoch:'14' },
+    { profile:'EE', endEpoch:15 }, { profile:'AoC', endEpoch:16 },
+  ]) {
+    const response = await enter('river', { settings })
+    assert.equal(response.error, 'Ungültige Partieoptionen', JSON.stringify(settings))
+  }
+  assert.deepEqual(await readdir(saveDir), [])
+  const { game, player } = await enter('river')
+  assert.equal(player, 0)
+  assert.deepEqual(game.settings, defaults)
+  const expansion = await enter('expansion', { settings:{ profile:'AoC' } })
+  assert.deepEqual(expansion.game.settings, { ...defaults, profile:'AoC', endEpoch:15 })
+})
+
+test('creator options survive another player joining, token reconnect and disk reload', async t => {
+  const { saveDir, enter, restart } = await fixture(t)
+  const host = await enter('stars', { settings:options })
+  assert.deepEqual(host.game.settings, options)
+  const { epoch, food, wood, stone, gold, iron } = host.game.players[host.player]
+  assert.equal(epoch, options.startEpoch)
+  assert.deepEqual([food, wood, stone, gold, iron], [15000, 15000, 5000, 10000, 10000])
+  const guest = await enter('stars', { settings:defaults })
+  assert.equal(guest.player, 1)
+  assert.deepEqual(guest.game.settings, options)
+  assert.equal(guest.game.players[1].epoch, options.startEpoch)
+  assert.equal(guest.game.players[0], null)
+  const live = await enter('stars', { token:host.token, settings:{ endEpoch:99 } })
+  assert.equal(live.player, 0)
+  assert.deepEqual(live.game.settings, options)
+  await restart()
+  const saved = JSON.parse(await readFile(join(saveDir, 'stars.json'), 'utf8'))
+  assert.deepEqual(saved.game.settings, options)
+  assert.deepEqual(saved.replay.initial.game.settings, options)
+  const restored = await enter('stars', { token:guest.token, settings:null })
+  assert.equal(restored.player, 1)
+  assert.deepEqual(restored.game.settings, options)
+})
+
+test('legacy save without settings projects the original Copper to Bronze range', async t => {
+  const { saveDir, enter } = await fixture(t)
+  const game = createGame(2)
+  delete game.settings
+  await writeFile(join(saveDir, 'legacy.json'), JSON.stringify({ version:1, seats:[null,null], game }))
+  const match = await enter('legacy', { settings:options })
+  assert.deepEqual(match.game.settings, { ...defaults, endEpoch:4 })
+})

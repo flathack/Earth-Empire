@@ -1,0 +1,57 @@
+// Cost and percent reduction of time per resource unit. Each chain is
+// ordered by its prerequisite, independent of the selected starting age.
+const lines={
+  stone:[
+    ['hafts',2,75,50,15,'Werkzeugschäfte','Hafts'],
+    ['windlass',7,100,50,12,'Seilwinde','Windlass'],
+    ['drills',10,125,75,10,'Bohrhämmer','Hammer drills'],
+  ],
+  wood:[
+    ['research',3,100,100,15,'Handaxt','Hand axe'],
+    ['saw',5,125,125,12,'Säge','Saw'],
+    ['forestry',8,150,150,10,'Forstwirtschaft','Forestry'],
+    ['logging',11,175,175,7,'Mechanisierte Holzernte','Mechanized logging'],
+  ],
+  farm:[
+    ['irrigation',3,75,75,15,'Bewässerung','Irrigation'],
+    ['plow',6,100,100,12,'Räderpflug','Wheeled plow'],
+    ['enclosure',9,150,100,9,'Einhegung','Enclosure'],
+    ['pesticides',12,175,125,6,'Pflanzenschutz','Pesticides'],
+    ['hydroponics',14,200,175,5,'Hydrokultur','Hydroponics'],
+  ],
+  gold:[
+    ['metal',4,150,100,15,'Metallverarbeitung','Metalworking'],
+    ['amalgam',6,175,125,12,'Amalgamation','Amalgamation'],
+    ['steam',9,200,150,9,'Dampfmaschine','Steam engine'],
+    ['hydraulics',12,225,175,6,'Hydraulischer Abbau','Hydraulic mining'],
+    ['atoms',14,250,200,5,'Atommanipulation','Atom manipulation'],
+  ],
+  iron:[
+    ['chisel',4,150,100,15,'Gehärteter Meißel','Hardened chisel'],
+    ['shafts',6,175,125,12,'Schachtbau','Shaft mining'],
+    ['blasting',9,200,150,9,'Sprengtechnik','Mining explosives'],
+    ['furnace',12,225,175,6,'Sauerstoffofen','Oxygen furnace'],
+    ['core',14,250,200,6,'Kernbergbau','Core mining'],
+  ],
+}
+export const technologies=Object.entries(lines).flatMap(([resource,rows])=>
+  rows.map(([id,epoch,food,wood,percent,de,en],index)=>({
+    id,epoch,price:{food,wood},resource,percent,de,en,
+    requires:rows[index-1]?.[0],site:resource==='farm'?'granary':'town',
+    ticks:resource==='farm'?60:80,
+  })))
+export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
+export function available(player,tech){
+  return player.epoch>=tech.epoch && !player.tech.includes(tech.id) &&
+    (!tech.requires||player.tech.includes(tech.requires))
+}
+export function harvestCost(player,source){
+  if(!player.tech)return source==='tree'&&player.researched?1700:2000
+  const resource=source==='tree'?'wood':source
+  let cost=2000
+  for(const id of player.tech){
+    const tech=techById.get(id)
+    if(tech.resource===resource)cost=Math.round(cost*(100-tech.percent)/100)
+  }
+  return cost
+}

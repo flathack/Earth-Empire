@@ -1,5 +1,6 @@
 import {checkpoint,recordFrom,recordOrder,rules} from './replay.js'
 import { botCommands } from './bot.js'
+import { settingsFor } from '../web/epochs.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -61,7 +62,7 @@ export async function createMatchServer({
     },
   })
 
-  function load(name, count, solo) {
+  function load(name, count, solo, requestedSettings) {
     if (rooms.has(name)) return rooms.get(name)
     if (rooms.size >= 32) throw Error()
     const file = join(saveDir, name + '.json')
@@ -72,7 +73,10 @@ export async function createMatchServer({
           data.seats.length !== data.game.players.length) throw Error()
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
-      data = { version: 1, seats: Array(count).fill(null), game: createGame(count), solo }
+      // A room's creator chooses its rules. Neither another seat nor a
+      // returning client may override the live or saved match configuration.
+      const settings = settingsFor(requestedSettings)
+      data = { version: 1, seats: Array(count).fill(null), game: createGame(count, settings), solo }
       if (solo) data.seats[1] = 'computer'
     }
     data.fog = updateVision(data.game, data.fog)
@@ -132,7 +136,11 @@ export async function createMatchServer({
             !Number.isInteger(count) || count < 2 || count > 8 || (token != null && typeof token !== 'string'))
           return reject('Ungültige Raumdaten')
         let match
-        try { match = load(name, count, solo) } catch { return reject('Raum nicht verfügbar') }
+        try {
+          match = load(name, count, solo, msg.settings)
+        } catch (error) {
+          return reject(error instanceof RangeError ? 'Ungültige Partieoptionen' : 'Raum nicht verfügbar')
+        }
         if (Boolean(match.data.solo) !== solo) {
           if (!match.clients.size) rooms.delete(name)
           return reject('Dieser Raum verwendet einen anderen Spielmodus')

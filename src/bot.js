@@ -1,3 +1,4 @@
+import {advancement} from '../web/epochs.js'
 import { costs } from './sim.js'
 
 // River scenario opponent. Decisions depend solely on the current player's
@@ -6,7 +7,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
 const resource = { berries:'food', iron:'iron', tree:'wood', gold:'gold', stone:'stone' }
-const threat = { soldier:0, villager:1, barracks:2, town:3 }
+const threat = { soldier:0, villager:1, barracks:2, town:3, granary:4, farm:5 }
 
 function siteFor(town,entities) {
   const side=Math.sign(town.z)
@@ -48,9 +49,11 @@ export function botCommands(view,player) {
   const visible=enemies.filter(e=>!e.remembered)
   const resources=view.entities.filter(e=>e.owner===-1 && !e.remembered)
   const result=[]
+  const next=advancement(p,view.settings)
+  const required=next?.required??2
   const funds={...p}
   const pay = kind => {
-    const entries=Object.entries(costs[kind])
+    const entries=Object.entries(kind==='advance'?next.price:costs[kind])
     if (!entries.every(([key,n])=>funds[key]>=n)) return false
     for (const [key,n] of entries) funds[key]-=n
     return true
@@ -60,13 +63,13 @@ export function botCommands(view,player) {
   if (town && idle.length) {
     if (building && !workers.some(e=>e.order?.type==='build' && e.order.target===building.id)) {
       result.push({ type:'build',ids:[idle.shift().id],target:building.id })
-    } else if (barracks.length<2) {
+    } else if (barracks.length<required) {
       const site=siteFor(town,view.entities)
       if (site && pay('barracks')) result.push({ type:'build',ids:[idle.shift().id],kind:'barracks',...site })
     }
     // Allocate by desired worker shares. Count current trips, including workers
     // carrying goods back to the town, to avoid disrupting deliveries.
-    const desired={ food:3, iron:2, wood:barracks.length<2?2:1, gold:p.gold<500 && p.epoch===3?2:0, stone:0 }
+    const desired={ food:3, iron:2, wood:barracks.length<required?2:1, gold:next&&p.gold<next.price.gold?2:0, stone:0 }
     const assigned={food:0,iron:0,wood:0,gold:0,stone:0}
     for(const w of workers) {
       const src=resources.find(e=>w.order?.target===e.id)
@@ -84,8 +87,8 @@ export function botCommands(view,player) {
   }
 
   if (town && !town.queue.length) {
-    if (!p.researched && pay('research')) result.push({type:'research',ids:[town.id]})
-    else if (p.epoch===3 && barracks.filter(b=>!b.buildLeft).length>=2 && pay('advance'))
+    if (p.epoch>=3 && !p.researched && pay('research')) result.push({type:'research',ids:[town.id]})
+    else if (next && barracks.filter(b=>!b.buildLeft).length>=required && pay('advance'))
       result.push({type:'advance',ids:[town.id]})
     else if (workers.length<6 && (workers.length<3 || p.epoch>=4) && pay('villager'))
       result.push({type:'train',ids:[town.id],kind:'villager'})
@@ -93,7 +96,7 @@ export function botCommands(view,player) {
   let strength=troops.length+barracks.reduce((n,b)=>n+b.queue.length,0)
   for (const b of barracks) {
     if (b.buildLeft || b.queue.length || strength>=10) continue
-    if (p.epoch===3 && !town?.queue.some(j=>j.kind==='advance') && strength>=5 &&
+    if (next && p.epoch<=3 && !town?.queue.some(j=>j.kind==='advance') && strength>=5 &&
         !visible.length && town) continue
     if (pay('soldier')) {
       result.push({type:'train',ids:[b.id],kind:'soldier'})

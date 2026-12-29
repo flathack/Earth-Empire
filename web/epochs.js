@@ -1,0 +1,40 @@
+// Cost of entering the target age in standard games, shared by EE and AoC.
+// Durations are the database values before the river scenario's time scale.
+export const epochs = [null,
+  ['Vorzeit','Prehistoric',0,0,120000],
+  ['Steinzeit','Stone Age',850,0,125000],
+  ['Kupferzeit','Copper Age',750,400,130000],
+  ['Bronzezeit','Bronze Age',1000,500,135000],
+  ['Frühes Mittelalter','Dark Age',1200,625,140000],
+  ['Mittelalter','Middle Ages',1450,725,145000],
+  ['Renaissance','Renaissance',1650,825,150000],
+  ['Imperialzeitalter','Imperial Age',1750,850,155000],
+  ['Industriezeitalter','Industrial Age',1800,900,160000],
+  ['Atomzeitalter – Erster Weltkrieg','Atomic Age – World War I',2200,1100,165000],
+  ['Atomzeitalter – Zweiter Weltkrieg','Atomic Age – World War II',2250,1150,170000],
+  ['Atomzeitalter – Moderne','Atomic Age – Modern',2350,1175,175000],
+  ['Digitalzeitalter','Digital Age',2675,1350,180000],
+  ['Nanozeitalter','Nano Age',2700,1375,185000],
+  ['Weltraumzeitalter','Space Age',3000,1500,190000],
+].map(row=>{
+  if(!row)return null
+  const [de,en,food,gold,ms]=row
+  return {de,en,food,gold,iron:gold,ms}
+})
+
+export function settingsFor(input={}){
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new RangeError('settings')
+  const {profile='EE',stock='river',startEpoch=3}=input
+  const max=profile==='AoC'?15:14
+  const {endEpoch=max}=input
+  if(!['EE','AoC'].includes(profile)||!['river','deathmatch'].includes(stock)||
+    !Number.isInteger(startEpoch)||!Number.isInteger(endEpoch)||
+    startEpoch<1||startEpoch>endEpoch||endEpoch>max)throw new RangeError('settings')
+  return {profile,stock,startEpoch,endEpoch}
+}
+
+export function advancement(player,settings){
+  if(player.epoch>=(settings?.endEpoch??4))return null
+  const {food,gold,iron,ms}=epochs[player.epoch+1]
+  return {price:{food,gold,iron},ticks:ms/500,required:2*(1+player.epoch-(settings?.startEpoch??3))}
+}

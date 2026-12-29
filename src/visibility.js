@@ -3,7 +3,8 @@
 const size = 100
 const cell = value => Math.max(0, Math.min(size - 1, Math.floor(value + 50)))
 const index = e => cell(e.z) * size + cell(e.x)
-const stationary = e => e.owner === -1 || e.type === 'town' || e.type === 'barracks'
+const buildings = new Set(['town', 'barracks', 'farm', 'granary'])
+const stationary = e => e.owner === -1 || buildings.has(e.type)
 const visible = (vision, entity) => vision[index(entity)] === '2'
 
 function reveal(grid, entity) {
@@ -65,6 +66,8 @@ export function playerView(game, player, { vision, known }) {
   }
   return {
     tick: game.tick, winner: game.winner, vision, entities,
+    // Legacy river saves supported only the Copper to Bronze transition.
+    settings: game.settings ?? { profile:'EE', startEpoch:3, endEpoch:4, stock:'river' },
     players: game.players.map((p, i) => player === i ? p : null),
   }
 }
