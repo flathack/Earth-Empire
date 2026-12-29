@@ -296,9 +296,13 @@ function shoal(){
   return root
 }
 
+export function boatTier(level){
+  return Math.max(0,Math.min(4,Number.isInteger(level)?level:0))
+}
+
 export function fishingModel(type,team,transport=false,level=0){
   if(!['dock','boat','fish'].includes(type))return null
-  const tier=transport?0:Math.max(0,Math.min(4,Number.isInteger(level)?level:0))
+  const tier=transport?0:boatTier(level)
   const key=type+':'+team+':'+transport+':'+tier
   if(!templates.has(key))templates.set(key,type==='dock'?pier(team):type==='boat'?vessel(team,transport,tier):shoal())
   return templates.get(key).clone()

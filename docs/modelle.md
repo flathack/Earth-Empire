@@ -25,6 +25,8 @@ Die vier Refitstufen des Fischerboots erhalten eigene Silhouetten. Stufe 1 ergä
 
 Die Aufnahme zeigt die Stufen 0 bis 4 in einem eigenen Studiolicht bei 1500 × 650 Pixeln, erzeugt mit Chromium 161.0.8219.4 und SwiftShader. Sie belegt die unterscheidbaren Aufbauten und Teamfarben, keine Bildrate. [tests/vessel-models.test.js](../tests/vessel-models.test.js) prüft unterschiedliche Geometrie, endliche Grenzen, Schatteneinstellungen und Teamfarben aller Stufen sowie die unveränderte Transportvariante. `node tests/refits.mjs` erzeugt die Aufnahme gegen den laufenden Spielserver reproduzierbar unter `build/refits/boats.jpg`.
 
+Bei eigenen Booten wechselt das Modell nach Abschluss der Aufwertung und beim Zeitsprung im Replay. Die Auswahl bleibt am Boot. Fremde Sichtkontakte ohne Stufenangabe zeigen das Grundmodell. Transportboote behalten ihren Aufbau. `node tests/live-refits.mjs` prüft die Geometrie aller fünf Stufen in derselben Spielszene für EE und AoC gegen den laufenden Server.
+
 ## Ruinen
 
 Zerstörte fertige Gebäude hinterlassen eine typabhängige Ruine. [web/ruins.js](../web/ruins.js) erzeugt für alle 21 Gebäudetypen eigene Trümmerfelder aus Mauerresten, Steinblöcken und verkohlten Balken; Wunder erhalten größere Sockelreste und gebrochene Säulen, Felder eine niedrige Erdschicht mit Zaunresten, der Hafen gebrochene Pfähle, Bretter und ein loses Seil. Die Modelle werden je Typ einmal erzeugt und im Client auf höchstens 48 gleichzeitige Ruinen begrenzt. Bei einem neuen Spielstand, einem Replay-Sprung oder dem Neuladen werden sie mit der Szene geleert. Geplante Fundamente und noch im Bau befindliche Gebäude hinterlassen keine Ruine.

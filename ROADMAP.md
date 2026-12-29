@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Die [Fischerboote](docs/modelle.md#bootsrefits) wechseln ihren Aufbau auch im Replay (#189). Die [Insel-KI](docs/ki.md#küstenziele-und-langzeittest) verfolgt keine unerreichbaren Boote mehr (#186). Fünf der zwölf Testpartien bleiben nach 30 Minuten offen (#78).
+
 Das [Mauerwerk](docs/bauen.md#material-und-durchgang) verwendet ein gemeinsames Rust-Steinmaterial für Torbogen, Mauer und Wachturm (#183).
 
 Die [Gebäudereparatur](docs/steuerung.md#gebäudereparatur) zeigt Mindestvorrat, Verbrauch und Fehlbetrag für einen Bürger und beim Auftrag für die gewählte Gruppe (#181).

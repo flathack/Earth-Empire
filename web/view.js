@@ -27,7 +27,7 @@ import {catalogue} from './army.js'
 import {roofDetail} from './lodge.js'
 import {pose,detail} from './people.js'
 import {releaseRig} from './rig.js'
-import {fishingModel,dockPose,fishingPose} from './fishing.js'
+import {boatTier,fishingModel,dockPose,fishingPose} from './fishing.js'
 import {deer,deerPose} from './deer.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
@@ -265,12 +265,14 @@ export async function view(canvas,map,onRecovered,measure){
     for(const e of state.entities){
       live.add(e.id)
       const old=nodes.get(e.id)
-      if(!old||old.userData.owner!==e.owner||old.userData.unit!==e.unit||old.userData.type!==e.type){
+      const variant=e.type==='boat'?(e.transport?'transport':boatTier(e.level)):undefined
+      if(!old||old.userData.boatVariant!==variant||old.userData.owner!==e.owner||old.userData.unit!==e.unit||old.userData.type!==e.type){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
           fishingModel(e.type,colors[e.owner],e.transport,e.level)??model(e,byId.get(e.unit)?.gear)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
+        if(e.type==='boat')node.userData.boatVariant=variant
         node.userData.owner=e.owner
         node.userData.type=e.type
         node.userData.unit=e.unit
