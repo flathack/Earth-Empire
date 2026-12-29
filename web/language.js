@@ -5,6 +5,7 @@ const english={
   'Sprache':'Voice','Probehören':'Test sound','Sprachmeldungen sind eigene Aufnahmen auf Deutsch und Englisch.':'Voice alerts are original recordings in German and English.',
   'Wir werden angegriffen!':'We are under attack!','Gebäude fertig.':'Building complete.',
   'Geschützfeuer':'Artillery fire','Kampf':'Combat','Arbeit':'Work','Ruderschlag':'Oars',
+  'Ruderschlag des Transportboots':'Transport boat oars',
   'Transportboot':'Transport boat','Passagiere':'Passengers',
   'Ein angehaltenes Transportboot mit passenden Plätzen wählen':'Select one stopped transport with suitable capacity',
   'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen':'Choose open ground on the same bank within 6 m',
