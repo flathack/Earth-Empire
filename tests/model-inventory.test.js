@@ -5,6 +5,7 @@ import {INVENTORY_VERSION,inventory,report} from '../tools/check-models.mjs'
 import {catalogue} from '../tools/catalogue.mjs'
 import {hasDamageSmoke} from '../web/damage-fx.js'
 import {hasRuin} from '../web/ruins.js'
+import {wreckModel} from '../web/wrecks.js'
 
 for(const profile of ['EE','AoC']){
   test(profile+' model inventory covers every catalogue object and epoch',()=>{
@@ -58,8 +59,8 @@ for(const profile of ['EE','AoC']){
     assert.equal(first.missing['damage-smoke'],undefined)
     for(const unit of first.objects.filter(o=>o.kind==='unit')){
       if(unit.family==='vessel'){
-        assert.deepEqual(unit.missing.filter(gap=>gap==='wreck-model'),['wreck-model'],unit.id)
-        assert.equal(unit.missing.includes('upgrade-variants'),false,unit.id)
+        assert.deepEqual(unit.missing.filter(gap=>gap!=='epoch-variants'),[])
+        assert.ok(wreckModel(false,0)&&wreckModel(true,0))
         assert.ok(unit.variants?.includes('transport')&&unit.variants?.includes('refit-levels-0-4'))
       }else{
         assert.ok(unit.missing.includes('death-animation'),unit.id)
@@ -68,9 +69,10 @@ for(const profile of ['EE','AoC']){
       assert.equal(unit.missing.includes('epoch-variants'),unit.epochs.length>1,unit.id)
     }
     assert.equal(first.missing['mount-model'],3)
+    assert.equal(first.missing['wreck-model'],undefined)
     assert.equal(first.missing['upgrade-variants'],undefined)
     assert.deepEqual(Object.keys(first.missing).sort(),
-      ['death-animation','epoch-variants','mount-model','wreck-model'])
+      ['death-animation','epoch-variants','mount-model'])
     const text=report(profile)
     assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
     assert.match(text,/missing: death-animation=/)

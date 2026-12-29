@@ -35,6 +35,14 @@ Zerstörte fertige Gebäude hinterlassen eine typabhängige Ruine. [web/ruins.js
 
 Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 640 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, wiederum ohne Aussage zur Bildrate. [web/ruins.js](../web/ruins.js) wird durch [tests/ruins.test.js](../tests/ruins.test.js) für alle Katalogtypen, endliche Grenzen, Schatteneinstellungen, Geländehöhe, Begrenzung und Zurücksetzen geprüft. `node tests/ruins.mjs` erzeugt die Aufnahme unter `build/ruins/sites.jpg`. Das Verhalten in einer laufenden Partie mit Zerstörung und die visuelle Abnahme am fertigen Spielbild stehen weiterhin aus.
 
+## Wracks
+
+Zerstörte Boote sinken nicht spurlos: [web/wrecks.js](../web/wrecks.js) erzeugt für die fünf Fischerbootstufen und das Transportboot jeweils ein eigenes, dunkles Wrack aus gebrochenem Rumpf, Balken und treibenden Planken. Wracks schaukeln leicht, werden je Szene auf 32 begrenzt und bei einem neuen Spielstand, Replay-Sprung oder Neuladen mit der Szene geleert. Ein eigenes Boot hinterlässt beim Verschwinden sofort ein Wrack. Bei fremden Booten prüft der Client, ob die gesamte Zellnachbarschaft der letzten Position noch sichtbar ist; nur dann kann das Boot nicht bloß aus der Sicht gefahren sein und wird als Wrack dargestellt. Verschwindet ein Kontakt am Sichtrand oder bei Sichtverlust, entsteht kein Wrack.
+
+![Wracks der Bootsstufen 0 bis 4 und des Transportboots](bilder/modelle/wracks.jpg)
+
+Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/wrecks.test.js](../tests/wrecks.test.js) prüft die sechs Modelle, endliche Grenzen, Schatten, Begrenzung, Schwebeanimation, Zurücksetzen und die Sichtbarkeitsprüfung. [tests/wrecks-live.mjs](../tests/wrecks-live.mjs) prüft in beiden Profilen eigene und sichtbare fremde Boote, einen Kontakt am Sichtrand sowie das Zurücksetzen über die echte Szenenschnittstelle. `node tests/wrecks.mjs` erzeugt die Aufnahme unter `build/wrecks/boats.jpg`. Die visuelle Abnahme im laufenden Gefecht steht weiterhin aus.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
@@ -42,7 +50,6 @@ Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 640 Pixeln mit Chromium 161
 | `epoch-variants` | 55 | 56 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 | `death-animation` | 44 | 45 | Einheiten werden ohne Sterbeanimation oder Leichnam entfernt. |
 | `mount-model` | 3 | 3 | Streitwagen-, Kavallerie- und Elefantenbogenschützen verwenden das Fußmodell und sind nicht in der Produktion. |
-| `wreck-model` | 5 | 5 | Fischerboot, Transportvariante und Refit-Objekte hinterlassen kein Wrack. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 

@@ -71,7 +71,7 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   vessel:{
-    builder:"fishingModel('boat')",module:'web/fishing.js',epochAware:false,refitAware:true,
+    builder:"fishingModel('boat')",module:'web/fishing.js',epochAware:false,refitAware:true,wreckAware:true,
     materials:['MeshStandardMaterial wood/reed/cloth vertex colours with team stripe','castShadow/receiveShadow'],
     animations:['bob'],
     states:['complete','damaged','destroyed'],
@@ -125,7 +125,7 @@ function entries(profile){
       if(!hasDamageSmoke(entry.id))missing.push('damage-smoke')
       if(!hasRuin(entry.id))missing.push('ruin-model')
     }else if(entry.family==='vessel'){
-      missing.push('wreck-model')
+      if(!meta.wreckAware)missing.push('wreck-model')
       if(!meta.refitAware)missing.push('upgrade-variants')
     }else{
       missing.push('death-animation')

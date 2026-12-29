@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {command,createGame,step} from '../src/sim.js'
+import {playerView,updateVision} from '../src/visibility.js'
+
+function voyage(profile){
+  const game=createGame(2,{profile,startEpoch:13,stock:'deathmatch'})
+  let fog=updateVision(game)
+  const frames=[]
+  const snap=()=>frames.push(structuredClone(playerView(game,0,fog[0])))
+  const advance=()=>{step(game);fog=updateVision(game,fog);snap()}
+  assert.equal(command(game,0,{type:'build',ids:[3],kind:'dock',x:-12.12345,z:4.23891}),null)
+  for(let i=0;i<120;i++){step(game);fog=updateVision(game,fog)}
+  const dock=game.entities.find(e=>e.type==='dock'&&e.owner===0)
+  assert.ok(dock)
+  assert.equal(command(game,0,{type:'train',kind:'boat',ids:[dock.id]}),null)
+  for(let i=0;i<60;i++){step(game);fog=updateVision(game,fog)}
+  const own=game.entities.find(e=>e.type==='boat'&&e.owner===0)
+  assert.ok(own)
+  snap()
+  const ownAt={x:own.x,z:own.z}
+  own.hp=0
+  advance()
+  // A visible enemy boat whose whole neighbourhood stays visible must leave a wreck.
+  const town=game.entities.find(e=>e.type==='town'&&e.owner===0)
+  const enemy={type:'boat',id:game.nextId++,owner:1,x:town.x+3,z:town.z,hp:120,maxHp:120,facing:.5}
+  game.entities.push(enemy)
+  advance()
+  assert.ok(frames.at(-1).entities.some(e=>e.id===enemy.id))
+  const enemyAt={x:enemy.x,z:enemy.z}
+  enemy.hp=0
+  advance()
+  // At the vision boundary a vanished boat could simply be hidden; no wreck.
+  const width=100,vision=fog[0].vision
+  let edge
+  for(let row=1;row<99&&!edge;row++)for(let col=1;col<99;col++){
+    if(vision[row*100+col]!=='2')continue
+    let complete=true
+    for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)
+      if(vision[(row+dz)*100+col+dx]!=='2')complete=false
+    if(!complete){edge={x:col-49.5,z:row-49.5};break}
+  }
+  assert.ok(edge)
+  const hidden={type:'boat',id:game.nextId++,owner:1,x:edge.x,z:edge.z,hp:120,maxHp:120,facing:0}
+  game.entities.push(hidden)
+  advance()
+  assert.ok(frames.at(-1).entities.some(e=>e.id===hidden.id))
+  game.entities=game.entities.filter(e=>e!==hidden)
+  advance()
+  assert.ok(!frames.at(-1).entities.some(e=>e.id===hidden.id))
+  return {frames,ownAt,enemyAt}
+}
+
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
+  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+try{
+  for(const profile of ['EE','AoC']){
+    const page=await browser.newPage({viewport:{width:800,height:500}})
+    const errors=[]
+    page.on('pageerror',err=>errors.push(err.message))
+    await page.route('**/wreck-voyage',route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
+      <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+      <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
+    await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/wreck-voyage')
+    const result=await page.evaluate(async({frames,ownAt,enemyAt})=>{
+      const {Scene}=await import('three')
+      const {view}=await import('/view.js')
+      const {moraleZones}=await import('/morale.js')
+      const client=await view(document.querySelector('#world'),document.querySelector('#map'))
+      const original=Scene.prototype.onAfterRender
+      let scene
+      Scene.prototype.onAfterRender=function(renderer,s,camera){
+        original.call(this,renderer,s,camera)
+        if(!renderer.getRenderTarget()&&camera.isPerspectiveCamera)scene=this
+      }
+      const wrecks=()=>scene?scene.children.filter(n=>n.userData.wreck!==undefined):[]
+      for(const state of frames){
+        const zones=moraleZones(state.entities,state.settings.moraleMode)
+        client.sync(state,[],zones)
+        if(!scene)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        await new Promise(requestAnimationFrame)
+      }
+      const nodes=wrecks()
+      const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<1e-6
+      const own=nodes.find(n=>near(n.position,ownAt)),enemy=nodes.find(n=>near(n.position,enemyAt))
+      if(nodes.length!==2||!own||!enemy)throw Error('wrong wreck positions: '+nodes.length)
+      client.sync(frames.at(-1),[],moraleZones(frames.at(-1).entities,frames.at(-1).settings.moraleMode))
+      if(wrecks().length!==2)throw Error('duplicate wreck')
+      client.reset()
+      if(wrecks().length!==0)throw Error('wreck survived reset')
+      return {count:nodes.length}
+    },voyage(profile))
+    assert.equal(result.count,2)
+    assert.deepEqual(errors,[])
+    console.log(profile,'verified own and visible enemy wrecks, hidden boundary and reset')
+    await page.close()
+  }
+}finally{await browser.close()}
