@@ -59,3 +59,12 @@ Die vom Nutzer bereitgestellte Gold-Installation enthält zwei separate Datenarc
 Die 96 Grundspiel-Einträge des internen Typs 0 enthalten drei Gerüste, vier ausdrücklich ungenutzte Datensätze und einen Platzhalter. Die übrigen 88 passen nach Epoche und Forschungsort zum Faltblatt. Die Angabe von 150 Technologien in der Einleitung des Handbuchs ist daher nicht mit der Anzahl dieses einen Datensatztyps gleichzusetzen. Upgrades und Ausbau haben eigene Typcodes. Die Objektdatei umfasst auch Szenarioelemente. Die Anzahl ihrer Zeilen ist keine Anzahl spielbarer Einheiten.
 
 Das Erweiterungsblatt nennt außerdem eine Besonderheit pro Zivilisation. Beispiele sind griechische Brandpfeile, französische Tarnung ruhender Truppen, der US-Markt und japanische Cyber-Ninjas. Die technische Zuordnung verteilt sich über mehrere Klassen.
+
+## Vertiefung der lokalen Analyse
+
+Die lokale Suchansicht liegt in `local/recherche/Katalog.html`. Sie enthält für beide Ausgaben je 37 Tabellen. Die lokale README dokumentiert Feldbedeutungen, Grenzen und den erneuten Export. Diese Dateien sind nur auf dem Rechner mit der Auswertung verfügbar.
+
+- Der Einheitenvergleich zeigt den Grundangriff, die Ziel-Lebenspunkte und getrennte Werte für Waffen- und Familienbeziehungen. Das Grundspiel führt 55 Zielfamilien, die Erweiterung 60. Der genaue Schaden nach Rüstung, Rundung und Moral bleibt offen.
+- Der Abgleich mit dem Konvertierungsprotokoll des Grundspiels bestätigt 975 von 976 Effektverweisen. Die Abweichung betrifft das Startereignis. Das Erweiterungsarchiv enthält kein entsprechendes Protokoll.
+- Alle 88 zuvor ermittelten Forschungskandidaten des Grundspiels lassen sich zu konkreten Effekten verfolgen. Ein Auftrag kann die Werte einer Gruppe ändern und zugleich eine Folgetechnologie freischalten.
+- Alle verwendeten KI-Profilnamen konnten in beiden Archiven Skripten zugeordnet werden. Die Regeln unterscheiden beispielsweise zwischen einem manuell erteilten Angriff und einer selbständig begonnenen Verfolgung. Strategische Computerprofile sind nur teilweise entschlüsselt.
