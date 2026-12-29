@@ -1,3 +1,4 @@
+import {hasRiver} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
 export const buildings={
   house:{wood:50,stone:40,ticks:70,hp:500},
@@ -26,8 +27,8 @@ export function footprint(e){
 
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
-export function checkSite(entities,owner,type,{x,z}){
-  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(z)<6||
+export function checkSite(entities,owner,type,{x,z},settings){
+  if(!Number.isFinite(x)||!Number.isFinite(z)||(hasRiver(settings)&&Math.abs(z)<6)||
     Math.max(Math.abs(x),Math.abs(z))>48)return {error:'position'}
   const radius=footprint({type,owner})
   const distance=e=>Math.hypot(e.x-x,e.z-z)

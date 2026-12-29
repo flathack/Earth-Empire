@@ -33,7 +33,10 @@ lobby.querySelector('[name=room]').value=room
 lobby.querySelector('[name=count]').value=count
 $('room').onclick=()=>lobby.showModal()
 $('solo').onclick=()=>{
+  if(!lobby.querySelector('[name=seed]').reportValidity())return
   const url=new URL(location.href)
+  url.searchParams.delete('mapType')
+  url.searchParams.delete('seed')
   for(const [key,value] of new FormData(lobby.querySelector('form')))url.searchParams.set(key,value)
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
@@ -97,6 +100,10 @@ const teams=teamRoom(room,packet=>{
   return true
 },()=>send('resign'),solo)
 const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice)
+function centerTown(base,settings){
+  if(settings.mapType==='plains')scene.center.set(base.x*.94,0,base.z*.94)
+  else scene.center.set(base.x+2,0,base.z*.78)
+}
 let result=null
 const replay=playback({
   language:lang,
@@ -113,7 +120,7 @@ const replay=playback({
       notice('')
       const base=frame.entities.find(e=>e.owner===player&&isTown(e.type))
       ids=base?[base.id]:[]
-      if(base)scene.center.set(base.x+2,0,base.z*.78)
+      if(base)centerTown(base,frame.settings)
       $('status').textContent=lang==='en'?'Replay · Player '+(player+1):'Wiederholung · Spieler '+(player+1)
       scene.reset()
     }else if(frame.tick<game.tick||frame.tick>game.tick+1)scene.reset()
@@ -174,7 +181,7 @@ function refresh(){
   const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
     +'<span id="population"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
-  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t('Flusswacht')
+  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t(game.settings.mapType==='plains'?'Ebene':'Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
   if(e?.owner>=0&&e.owner!==player&&game.teams){
@@ -339,7 +346,7 @@ function connect(){
         $('ai-difficulty').hidden=false
       }
       const base=game.entities.find(e=>(observer()||e.owner===player)&&isTown(e.type))
-      if(base){ids=[base.id];scene.center.set(base.x+2,0,base.z*.78)}
+      if(base){ids=[base.id];centerTown(base,game.settings)}
       if(observer())notice('Beobachter')
       focused=true
     }
@@ -398,7 +405,7 @@ function dragMarch(e){
   const units=game.entities.filter(u=>ids.includes(u.id)&&u.owner===player)
   if(!units.length||units.length>200)return
   direction=Math.atan2(point.x-anchor.x,point.z-anchor.z)
-  scene.march(marchSlots(units,anchor.x,anchor.z,direction,e.shiftKey))
+  scene.march(marchSlots(units,anchor.x,anchor.z,direction,e.shiftKey,game.settings))
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{

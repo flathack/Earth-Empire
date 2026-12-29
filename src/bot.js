@@ -1,12 +1,13 @@
 import {assignWork,availableWorker} from './workforce.js'
 import {farmOrder} from './bot-farms.js'
+import {hasRiver} from '../web/terrain-rules.js'
 import {checkSite} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
 import {barracksOptions,defaultTroop} from '../web/army.js'
 import {advancement} from '../web/epochs.js'
 import { costs, hostile } from './sim.js'
 
-// River scenario opponent. Decisions depend solely on the current player's
+// Scenario opponent. Decisions depend solely on the current player's
 // view. All orders still go through the normal server checks, costs and queues.
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
@@ -23,11 +24,11 @@ const easy={launch:900,limit:8}
 const medium={launch:600,limit:10}
 const hard={launch:300,limit:14}
 
-function siteFor(town,entities) {
-  const side=Math.sign(town.z)
+function siteFor(town,{entities,settings}) {
+  const side=Math.sign(town.z)||1
   for (const [dx,dz] of [[0,-8],[-6,-7],[6,-7],[-12,0],[12,0],[0,13]]) {
     const x=town.x+side*dx, z=town.z+side*dz
-    if (Math.abs(x)>48 || Math.abs(z)>48 || Math.abs(z)<6) continue
+    if (Math.abs(x)>48 || Math.abs(z)>48 || (hasRiver(settings)&&Math.abs(z)<6)) continue
     const site={x,z}
     if (entities.every(e=>distance(e,site)>=(isDepot(e.type)?5.25:
         e.type==='barracks'||e.type==='archery'||e.type==='university'?4.25:e.owner<0?3.05:2.35))) return site
@@ -42,7 +43,7 @@ function miningSite(view,town,workers,resources,own,visible){
   const depots=own.filter(e=>isDepot(e.type))
   if(depots.length>=2)return
   const mines=resources.filter(e=>['iron','gold','stone'].includes(e.type)&&
-    e.hp>=100&&distance(town,e)>=8&&e.z*town.z>0&&
+    e.hp>=100&&distance(town,e)>=8&&(!hasRiver(view.settings)||e.z*town.z>0)&&
     !visible.some(enemy=>distance(enemy,e)<12))
   for(const mine of mines){
     const miner=workers.find(w=>w.order?.type==='gather'&&w.order.target===mine.id&&availableWorker(w))
@@ -52,7 +53,7 @@ function miningSite(view,town,workers,resources,own,visible){
       const angle=bearing+offset*Math.PI/8
       const x=mine.x+4.25*Math.cos(angle),z=mine.z+4.25*Math.sin(angle)
       const index=Math.floor(z+50)*100+Math.floor(x+50)
-      if(view.vision[index]!=='2'||checkSite(view.entities,town.owner,'settlement',{x,z}).error)continue
+      if(view.vision[index]!=='2'||checkSite(view.entities,town.owner,'settlement',{x,z},view.settings).error)continue
       return {type:'build',ids:[miner.id],kind:'settlement',x,z}
     }
   }
@@ -68,7 +69,7 @@ function explore(view,origin,units) {
   if (unknown(x,z)) return {x,z}
   const frontier=[]
   for(let z=-44; z<=44; z+=11) {
-    if (!z) continue
+    if (!z&&hasRiver(view.settings)) continue
     for(let x=-44; x<=44; x+=11) if (unknown(x,z)) frontier.push({x,z})
   }
   return nearest(units[0],frontier) ?? {x,z}
@@ -154,7 +155,7 @@ export function botCommands(view,player) {
     if (building && !workers.some(e=>e.order?.type==='build' && e.order.target===building.id)) {
       result.push({ type:'build',ids:[builders[0].id],target:building.id })
     } else if (!building&&barracks.length<required) {
-      const site=siteFor(town,view.entities)
+      const site=siteFor(town,view)
       if (site && pay('barracks')) result.push({ type:'build',ids:[builders[0].id],kind:'barracks',...site })
     }
   }

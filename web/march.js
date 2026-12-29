@@ -7,7 +7,7 @@ export function selectedFormation(units){
 
 // Headings are measured from +Z towards +X. When no direction is supplied,
 // face away from the centroid of the group's previous waypoint or position.
-export function marchSlots(units,x,z,heading,append){
+export function marchSlots(units,x,z,heading,append,settings){
   const choice=selectedFormation(units)
   const kind=!choice||choice==='mixed'?'short':choice
   let dx=0,dz=0
@@ -16,5 +16,5 @@ export function marchSlots(units,x,z,heading,append){
     dx+=x-from.x
     dz+=z-from.z
   }
-  return layout(units.length,x,z,kind,heading??Math.atan2(dx,dz))
+  return layout(units.length,x,z,kind,heading??Math.atan2(dx,dz),settings)
 }

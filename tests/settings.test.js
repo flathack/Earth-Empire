@@ -67,7 +67,8 @@ test('invalid creation options never claim a slot or write a save, legacy join u
   assert.deepEqual(expansion.game.settings, { ...defaults, profile:'AoC', endEpoch:15 })
 })
 
-test('creator options survive another player joining, token reconnect and disk reload', async t => {
+for(const config of [options,{...options,mapType:'plains',seed:0}])test('creator options survive join, reconnect and disk reload on '+(config.mapType||'river'), async t => {
+  const options=config
   const { saveDir, enter, restart } = await fixture(t)
   const host = await enter('stars', { settings:options })
   assert.deepEqual(host.game.settings, options)
@@ -86,6 +87,10 @@ test('creator options survive another player joining, token reconnect and disk r
   const saved = JSON.parse(await readFile(join(saveDir, 'stars.json'), 'utf8'))
   assert.deepEqual(saved.game.settings, options)
   assert.deepEqual(saved.replay.initial.game.settings, options)
+  if(options.mapType){
+    assert.equal(saved.game.mapGenerator.version,1)
+    assert.deepEqual(saved.game.mapGenerator,saved.replay.initial.game.mapGenerator)
+  }
   const restored = await enter('stars', { token:guest.token, settings:null })
   assert.equal(restored.player, 1)
   assert.deepEqual(restored.game.settings, options)

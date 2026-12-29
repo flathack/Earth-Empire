@@ -1,7 +1,9 @@
+import {plainsLayout,radialPosition} from '../web/plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {tributeQuote,resources} from '../web/tribute.js'
 import {seesContact} from './visibility.js'
 import {formations} from '../web/formations.js'
+import {hasRiver} from '../web/terrain-rules.js'
 import {marchSlots} from '../web/march.js'
 import {assignLane,shareBridge,crossingPoint} from './bridge.js'
 import {traffic,reserve,formation} from './traffic.js'
@@ -33,8 +35,8 @@ const yields = { farm:'food', tree: 'wood', berries: 'food', stone: 'stone', gol
 const starts = [[-10,16],[10,-16],[25,23],[-25,-23],[-33,34],[33,-34],[2,38],[-2,-38]]
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
-const onMap = ({x,z}) => Number.isFinite(x) && Number.isFinite(z) &&
-  Math.max(Math.abs(x),Math.abs(z)) <= 50 && (Math.abs(z) >= 4 || Math.abs(x) < 5)
+const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
+  Math.max(Math.abs(x),Math.abs(z)) <= 50 && (!hasRiver(settings) || Math.abs(z) >= 4 || Math.abs(x) < 5)
 
 function spawn(game, type, owner, x, z) {
   const maxHp = isBuilding(type)?buildingHealth(type,game.players[owner]):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
@@ -48,16 +50,19 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   if (!Number.isInteger(count) || count < 1 || count > starts.length) throw new RangeError('player count')
-  const game = { settings,movement:4,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const layout=settings.mapType==='plains'?plainsLayout(count,settings.seed):null
+  const game = { settings,movement:5,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
-    const [x,z] = starts[i], side = Math.sign(z)
+    const [x,z] = (layout?.starts??starts)[i], side = Math.sign(z)
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
       {food:1200,wood:550,stone:200,gold:500,iron:650}
     const tech=technologies.filter(t=>t.epoch<settings.startEpoch).map(t=>t.id)
     const upgrades=startUpgrades(settings.profile,settings.startEpoch)
     game.players.push({...stock,epoch:settings.startEpoch,tech,upgrades,researched:tech.includes('research')})
-    const place = (type, dx, dz, owner=i) => spawn(game,type,owner,x+side*dx,z+side*dz)
+    const place = (type,dx,dz,owner=i) => layout?
+      spawn(game,type,owner,...radialPosition(x,z,dx,dz)):
+      spawn(game,type,owner,x+side*dx,z+side*dz)
     place('town',0,0).staff=civic.town.min
     place('barracks',7,1)
     for (let j=0; j<4; j++) place('villager',j*1.3-1,-6)
@@ -68,6 +73,10 @@ export function createGame(count=2,input) {
     place('iron',3,8,-1)
     place('gold',8,6,-1)
     for (let j=0; j<12; j++) place('tree',-9+j%4*2.15,6+Math.floor(j/4)*2+j%2*0.9,-1)
+  }
+  if(layout){
+    game.mapGenerator=layout.generator
+    for(const [type,x,z] of layout.resources)spawn(game,type,-1,x,z)
   }
   return game
 }
@@ -159,7 +168,7 @@ export function command(game,owner,cmd) {
       if(target.type==='farm'&&(target.owner!==owner||target.buildLeft))return 'target'
       site.rally={type:'gather',target:target.id,x:target.x,z:target.z}
     }else{
-      if(!onMap(cmd))return 'position'
+      if(!onMap(cmd,game.settings))return 'position'
       site.rally={type:'move',x,z}
     }
     return null
@@ -243,7 +252,7 @@ export function command(game,owner,cmd) {
     if(staffCount(target)>=civic[target.type].max)return 'staffFull'
     order={type,target:target.id}
   }else if (type==='move') {
-    if (!onMap(cmd)) return 'position'
+    if (!onMap(cmd,game.settings)) return 'position'
     if(cmd.heading!==undefined&&(!Number.isFinite(cmd.heading)||Math.abs(cmd.heading)>Math.PI))return 'invalid'
     if(cmd.append===true&&units.some(e=>e.order?.type==='move'&&e.order.waypoints?.length>=32))return 'queue'
     order = {type,x,z}
@@ -274,7 +283,7 @@ export function command(game,owner,cmd) {
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
-      const {error,granary}=checkSite(game.entities,owner,structure,cmd)
+      const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings)
       if(error)return error
       // Reserve all relocation spots before charging. A new foundation must
       // never displace opponents or strand its own builders inside the wall.
@@ -301,8 +310,8 @@ export function command(game,owner,cmd) {
   const marching=type==='move'
   const queue=marching&&cmd.append===true
   const arranged=marching&&(cmd.heading!==undefined||units.some(e=>e.formation))
-  const positions=arranged&&marchSlots(units,x,z,cmd.heading,queue)
-  const slots=marching&&units.length>1&&!arranged&&formation(units.length,x,z,game.movement)
+  const positions=arranged&&marchSlots(units,x,z,cmd.heading,queue,game.settings)
+  const slots=marching&&units.length>1&&!arranged&&formation(units.length,x,z,game.movement,game.settings)
   for (const [i,e] of units.entries()) {
     if(type==='attack'&&!hit(game,e,target))continue
     if(type==='build'&&game.construction){
@@ -314,9 +323,9 @@ export function command(game,owner,cmd) {
     e.order = {...order}
     if(slots||positions){
       const slot=positions?positions[i]:slots(i)
-      if (onMap(slot)) Object.assign(e.order,slot)
+      if (onMap(slot,game.settings)) Object.assign(e.order,slot)
       const from=prior?.waypoints?.at(-1)??prior??e
-      if(units.length>1&&game.movement&&Math.abs(from.z)>4&&Math.abs(e.order.z)>=7&&from.z*e.order.z<0)
+      if(units.length>1&&game.movement&&hasRiver(game.settings)&&Math.abs(from.z)>4&&Math.abs(e.order.z)>=7&&from.z*e.order.z<0)
         assignLane(e.order,i,game.movement,units.length)
     }
     if(prior){
@@ -337,7 +346,7 @@ function freeExit(game,site,moves,worker) {
     const angle=offset+Math.ceil(i/2)*(i%2 ? 1 : -1)*Math.PI/12
     const r=radius(site)+0.6
     const spot={x:site.x+r*Math.cos(angle),z:site.z+r*Math.sin(angle)}
-    if (onMap(spot) && game.entities.every(e=>e===worker || !e.hp || e.planned&&e.owner!==site.owner ||
+    if (onMap(spot,game.settings) && game.entities.every(e=>e===worker || !e.hp || e.planned&&e.owner!==site.owner ||
         distance(spot,moves?.get(e)??e)>=radius(e)+0.36)) return spot
   }
   return null
@@ -354,29 +363,30 @@ function navigation(game,owner) {
   const cached=cache.get(owner)
   if (cached && buildings.length===cached.buildings.length &&
       buildings.every((e,i)=>e===cached.buildings[i])) return cached
-  const nav=graph(buildings)
+  const nav=graph(buildings,game.settings)
   cache.set(owner,nav)
   return nav
 }
 
-function graph(buildings){
+function graph(buildings,settings){
   const nodes=[]
-  for (const x of [-4.9,0,4.9]) for (const z of [-4,4]) nodes.push({x,z})
+  const river=hasRiver(settings)
+  if(river)for (const x of [-4.9,0,4.9]) for (const z of [-4,4]) nodes.push({x,z})
   for (const b of buildings) {
     // The chord between adjacent points must clear the inflated radius.
     const r=(radius(b)+0.36)/Math.cos(Math.PI/12)
     for (let i=0;i<12;i++) {
       const angle=Math.PI*i/6
       const node={x:b.x+r*Math.cos(angle),z:b.z+r*Math.sin(angle)}
-      if (onMap(node)) nodes.push(node)
+      if (onMap(node,settings)) nodes.push(node)
     }
   }
-  return {buildings,nodes,edges:new Map()}
+  return {buildings,nodes,river,edges:new Map()}
 }
 
 function clear(nav,a,b) {
   const dx=b.x-a.x, dz=b.z-a.z
-  if (Math.min(a.z,b.z)<4 && Math.max(a.z,b.z)>-4 && dz) {
+  if (nav.river && Math.min(a.z,b.z)<4 && Math.max(a.z,b.z)>-4 && dz) {
     for (const bank of [-4,4]) {
       const t=(bank-a.z)/dz
       if (t>=0 && t<=1 && Math.abs(a.x+t*dx)>=5) return false
@@ -518,11 +528,11 @@ function joinCrew(game,nav,teams,site,worker){
     for(let i=1;i<=2*Math.PI/arc;i++){
       const delta=Math.ceil(i/2)*arc*(i%2?1:-1)
       const goal={x:site.x+r*Math.cos(angle+delta),z:site.z+r*Math.sin(angle+delta)}
-      if(!onMap(goal)||!clear(nav,goal,goal)||crew.some(other=>distance(goal,other)<.76))continue
+      if(!onMap(goal,game.settings)||!clear(nav,goal,goal)||crew.some(other=>distance(goal,other)<.76))continue
       const turn=Math.sign(delta)*Math.min(Math.abs(delta),.32/r)
       const nextRadius=Math.min(r,distance(worker,site)+.1)
       const next={x:site.x+nextRadius*Math.cos(angle+turn),z:site.z+nextRadius*Math.sin(angle+turn)}
-      if(!onMap(next)||distance(worker,next)>.36||!clear(nav,worker,next))continue
+      if(!onMap(next,game.settings)||distance(worker,next)>.36||!clear(nav,worker,next))continue
       Object.assign(worker,next)
       break
     }
@@ -544,10 +554,15 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
       const obstacles=game.entities.filter(b=>mobile(b)&&!b.order&&b.hp&&distance(e,b)<4)
       if(obstacles.some(b=>distance(a,b)<.7&&distance(e,b)<1.16)){e.order=null;return}
       if(obstacles.length){
-        const local=graph(nav.buildings.concat(obstacles))
+        const local=graph(nav.buildings.concat(obstacles),game.settings)
         const goal=a.path?.at(-1)??a
-        if(!clear(local,e,goal)&&!obstacles.some(b=>distance(goal,b)<.7))
-          a.detour=route(local,e,goal)
+        // A worker can stand on the building's routing node. In that case
+        // route around both to the actual destination, skipping the blocked node.
+        const occupied=obstacles.some(b=>distance(goal,b)<.7)
+        if(game.movement>=5&&goal!==a&&occupied){
+          a.detour=route(local,e,a)
+          if(a.detour)delete a.path
+        }else if(!occupied&&!clear(local,e,goal))a.detour=route(local,e,goal)
       }
     }
     let crossing
@@ -566,7 +581,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
       if(approach(nav,e,via,.01))a.detour.pop()
     }else if(crossing)approach(nav,e,crossing,.01)
     else if (approach(nav,e,a,0.01)) e.order=null
-    if(grid&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to)&&clear(nav,from,to))
+    if(grid&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to,game.settings)&&clear(nav,from,to))
     return
   }
   if (a.type==='gather' && (a.returning || e.load && (!target?.hp || e.resource!==yields[target.type]))) {
@@ -589,7 +604,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
     target.type==='farm'?.5:radius(target)+.7
   const {x,z}=e
   if (!approach(nav,e,target,reach)){
-    if(grid&&a.type==='attack'&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to)&&clear(nav,from,to))
+    if(grid&&a.type==='attack'&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to,game.settings)&&clear(nav,from,to))
     return
   }
   if(a.type==='repair'){

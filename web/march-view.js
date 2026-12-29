@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // A ring and a triangular facing marker for each destination, in two draws.
-export function marchView(scene){
+export function marchView(scene,height=()=>0){
   const arrows=new T.BufferGeometry()
   arrows.setAttribute('position',new T.Float32BufferAttribute([-.23,0,.5, .23,0,.5, 0,0,.92],3))
   const material=new T.MeshBasicMaterial({color:0xffe6a1,side:T.DoubleSide,depthTest:false,toneMapped:false,
@@ -21,7 +21,7 @@ export function marchView(scene){
       mesh.visible=mesh.count>0
       for(let i=0;i<mesh.count;i++){
         const {x,z,facing}=slots[i]
-        mesh.setMatrixAt(i,matrix.makeRotationY(facing).setPosition(x,.17,z))
+        mesh.setMatrixAt(i,matrix.makeRotationY(facing).setPosition(x,.17+height(x,z),z))
       }
       mesh.instanceMatrix.needsUpdate=true
     }

@@ -28,7 +28,9 @@ Für [Bau und Reparatur](docs/bauen.md) mit Umschalt weitere Bauplätze vormerke
 
 Nach Sieg oder Niederlage öffnet **Wiederholung ansehen** die [3D-Wiedergabe](docs/spielserver.md#wiedergabe-im-browser) mit Einzelbildern, Zeitregler und vier Geschwindigkeiten. Jeder Platz sieht seinen damaligen Kartenausschnitt und kann die Kamera frei bewegen.
 
-[Gelände aufdecken](docs/erkundung.md) zeigt beim Start die Flusskarte mit aktivem Kriegsnebel. Die Option ist standardmäßig ausgeschaltet.
+[Ebene mit Startwert 42 spielen](http://127.0.0.1:8080/?room=Ebene42&mapType=plains&seed=42) · [Kartenwahl, Startwerte und Browserbilder](docs/ebene.md)
+
+[Gelände aufdecken](docs/erkundung.md) zeigt beim Start das Gelände auf beiden Karten mit aktivem Kriegsnebel. Die Option ist standardmäßig ausgeschaltet.
 
 Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und Ressourcen bleiben auf dem letzten bekannten Stand, bis sie erneut sichtbar sind. Ohne Teamwahl beginnt die Simulation mit dem ersten Spieler. Für ein Duell oben rechts „Neue Partie gegen Computer“ wählen. Für alle Computer einer neuen Partie gilt dieselbe [Schwierigkeit](docs/ki.md). Auf Mittel beginnt die KI ihren ersten Vorstoß ohne vorherigen Feindkontakt nach einer Spielminute, auf Leicht nach 90 und auf Schwer nach 30 Sekunden. Sie [spart für Epochenwechsel](docs/epochenbudget.md), [verteilt Arbeiter nach dem aktuellen Bedarf](docs/arbeitsverteilung.md), baut Siedlungen bei Minen und legt Felder an, wenn die Beeren knapp werden. Freie Plätze in Mehrspielerräumen bleiben unbesetzt. Die Einheiten umgehen Gebäude und passieren die Brücke. Marschierende Gruppen weichen einander aus. Bei Sammelaufträgen können sich Einheiten noch überlagern. Sichtweiten und Kampfwerte sind vorläufig. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
 

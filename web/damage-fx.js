@@ -135,7 +135,7 @@ function turbulence(){
   return map
 }
 
-export function damageEffects(scene){
+export function damageEffects(scene,height=()=>0){
   const quad=new T.PlaneGeometry(1,1)
   const geometry=new T.InstancedBufferGeometry()
   geometry.setIndex(quad.index)
@@ -170,7 +170,7 @@ export function damageEffects(scene){
       const row=T.MathUtils.clamp(Math.floor(e.z+50),0,99)
       if(game.vision[100*row+col]!=='2')continue
       const strength=1-T.MathUtils.smoothstep(e.hp/e.maxHp,.055,.45)
-      ventsBuffer.setXYZW(used,e.x+vent[0],vent[1],e.z+vent[2],strength)
+      ventsBuffer.setXYZW(used,e.x+vent[0],vent[1]+height(e.x,e.z),e.z+vent[2],strength)
       if(++used===limit)break
     }
     const previous=geometry.instanceCount/sprites

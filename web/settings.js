@@ -6,7 +6,41 @@ export function setupSettings(lobby, params) {
     for (const label of lobby.querySelectorAll('[data-en]')) label.textContent = label.dataset.en
   }
   const form = lobby.querySelector('form')
-  const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty} = form.elements
+  const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty, mapType, seed} = form.elements
+  const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
+  mapType.value=params.get('mapType')==='plains'?'plains':'river'
+  function updateMap(){
+    seed.disabled=mapType.value!=='plains'
+    seed.placeholder=seed.disabled?'—':language==='en'?'Random if empty':'Leer für Zufallswert'
+  }
+  seed.title=language==='en'?'Whole number from 0 to 4294967295 or leave blank for a random seed.':
+    'Ganze Zahl von 0 bis 4294967295 oder leer lassen für einen Zufallswert.'
+  seed.oninput=()=>{
+    seed.setCustomValidity('')
+    if(!seed.validity.valid)seed.setCustomValidity(seed.title)
+  }
+  mapType.onchange=()=>{
+    if(mapType.value==='river'){
+      seed.value=''
+      seed.setCustomValidity('')
+    }
+    updateMap()
+  }
+  updateMap()
+  if(!seed.disabled){
+    const raw=params.get('seed')
+    seed.value=/^[0-9]{1,10}$/.test(raw)&&Number(raw)<=Number(seed.max)?raw:String(randomSeed())
+  }
+  // Both the native multiplayer form and solo's FormData use this hook.
+  // Leave an empty field empty so the next submission draws a fresh seed.
+  form.addEventListener('formdata',({formData})=>{
+    if(seed.disabled){
+      formData.delete('mapType')
+      formData.delete('seed')
+    }else{
+      formData.set('seed',String(seed.value===''?randomSeed():seed.valueAsNumber))
+    }
+  })
   // URL options configure a new match. Only a deliberately submitted choice
   // can replace a local preference, never an invitation or a state packet.
   const key='ai-difficulty'
@@ -62,6 +96,7 @@ export function setupSettings(lobby, params) {
   // Snapshot the initial URL. Editing an open form must not alter reconnects.
   return {
     profile: profile.value,
+    ...(!seed.disabled?{mapType:'plains',seed:seed.valueAsNumber}:{}),
     ...(reveal.checked?{revealMap:true}:{}),
     startEpoch: Number(startEpoch.value),
     endEpoch: Number(endEpoch.value),

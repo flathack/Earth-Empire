@@ -1,3 +1,5 @@
+import {hasRiver} from '../web/terrain-rules.js'
+
 // Fixed order reservations. A cell spans the sum of two body radii plus
 // a full step. Entries remain in their original bucket for one tick, so
 // include the maximum displacement of a previously processed neighbour.
@@ -71,16 +73,17 @@ export function reserve(grid,unit,x,z,legal){
 
 // Leave a passage wider than a body between final positions. Shift the
 // formation as a whole at map edges. On the bridge, file into six columns.
-export function formation(count,x,z,modern){
+export function formation(count,x,z,modern,settings){
   const gap=modern?1.65:1.25
-  const bridge=modern&&Math.abs(z)<4
+  const river=hasRiver(settings),bridge=modern&&river&&Math.abs(z)<4
   const columns=Math.min(bridge?6:count,Math.ceil(Math.sqrt(count)))
   const rows=Math.ceil(count/columns)
   if(modern){
     const dx=(columns-1)*gap/2,dz=(rows-1)*gap/2
     const limit=(bridge?4.95:50)-dx
     x=Math.max(-limit,Math.min(limit,x))
-    if(!bridge)z=Math.sign(z)*Math.min(50-dz,Math.max(4+dz,Math.abs(z)))
+    if(!river)z=Math.max(-50+dz,Math.min(50-dz,z))
+    else if(!bridge)z=Math.sign(z)*Math.min(50-dz,Math.max(4+dz,Math.abs(z)))
   }
   return i=>{
     const row=Math.floor(i/columns)

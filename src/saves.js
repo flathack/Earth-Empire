@@ -1,3 +1,4 @@
+import {plainsLayout} from '../web/plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
 import {rules} from './replay.js'
@@ -47,6 +48,16 @@ export function checkSave(data){
   if(!validRoster(data))throw new IncompatibleSave('Ungültige Platzvergabe')
   const settings=data.game.settings
   const initial=data.replay?.initial?.game?.settings
+  for(const snapshot of [game,replay?.initial?.game]){
+    if(!snapshot)continue
+    try{
+      const map=snapshot.mapGenerator
+      if(snapshot.settings?.mapType==='plains'){
+        const {generator}=plainsLayout(seats.length,snapshot.settings.seed)
+        if(map?.version!==generator.version||map.state!==generator.state)throw Error()
+      }else if(map!==undefined)throw Error()
+    }catch{throw new IncompatibleSave('Karte passt nicht zum Spielstand')}
+  }
   if(settings===undefined&&initial===undefined)return // Early river scenarios.
   try{
     if(!settings||data.replay&&!initial)throw Error()

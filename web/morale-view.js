@@ -4,7 +4,7 @@ import {houseBounds,moraleFor,within} from './morale.js'
 // Render a single instanced batch for the points around friendly units.
 // Each marker is positioned at the interpolated feet rather than the next
 // simulation position. The level itself is always from the simulation tick.
-export function moraleView(scene){
+export function moraleView(scene,height=()=>0){
   const marks=new T.InstancedMesh(new T.CircleGeometry(.098,10).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({color:0xffdd85,toneMapped:false}),1600*6)
   marks.frustumCulled=false
@@ -25,10 +25,10 @@ export function moraleView(scene){
       border.visible=true
       if(planned){
         const {x,z:row,width}=houseBounds(z)
-        border.position.set(x+width/2,.12,row+width/2)
+        border.position.set(x+width/2,.12+height(x+width/2,row+width/2),row+width/2)
         border.scale.setScalar(width/Math.sqrt(2))
       }else{
-        border.position.set(z.x,.12,z.z)
+        border.position.set(z.x,.12+height(z.x,z.z),z.z)
         border.scale.setScalar(z.radius*Math.SQRT2)
       }
     }
@@ -54,7 +54,7 @@ export function moraleView(scene){
       const at=nodes.get(spot.id).position
       for(let j=0;j<spot.level&&n<marks.instanceMatrix.count;j++){
         const angle=(j-(spot.level-1)*.5)*.49
-        marks.setMatrixAt(n++,matrix.makeTranslation(at.x+.82*Math.sin(angle),.13,at.z+.82*Math.cos(angle)))
+        marks.setMatrixAt(n++,matrix.makeTranslation(at.x+.82*Math.sin(angle),.13+at.y,at.z+.82*Math.cos(angle)))
       }
     }
     marks.visible=n>0

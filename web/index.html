@@ -9,7 +9,7 @@
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <canvas id="world"></canvas>
 <header><strong>EARTH EMPIRE</strong><div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div><div id="stock"></div><button id="tribute-open" hidden aria-controls="tribute-dialog" aria-haspopup="dialog">Tribut</button><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="room">Partie</button></header>
-<div id="notice" role="status">Die Flusslandschaft wird geladen …</div>
+<div id="notice" role="status">Die Karte wird geladen …</div>
 <div id="lost" role="alert" hidden><p>Grafikverbindung verloren. Die Partie läuft weiter.</p><button id="reload">Mit niedriger Auflösung neu laden</button></div>
 <div id="box" hidden></div>
 <div id="chat-feed" class="chat-log" aria-hidden="true"></div>
@@ -67,6 +67,15 @@
     <fieldset>
       <legend data-en="Settings for new matches">Einstellungen für neue Partien</legend>
       <div class="match-grid">
+        <label><span>Kartentyp</span>
+          <select name="mapType">
+            <option value="river">Flusswacht</option>
+            <option value="plains">Ebene</option>
+          </select>
+        </label>
+        <label><span>Startwert</span>
+          <input name="seed" type="number" inputmode="numeric" min="0" max="4294967295" step="1" autocomplete="off" disabled>
+        </label>
         <label><span data-en="Rules">Regelwerk</span>
           <select name="profile">
             <option value="EE" data-en="Base game">Grundspiel</option>

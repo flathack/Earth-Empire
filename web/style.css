@@ -31,6 +31,8 @@ dialog{width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overfl
 #lobby label{display:grid;gap:4px;min-width:0;color:#dacaaf;font-size:13px}
 #lobby input,#lobby select{width:100%;min-width:0;padding:8px;background:#1f302a;color:#fff4d9;font-size:14px}
 #lobby input{cursor:text}
+#lobby input[name=seed]:disabled{cursor:default;background:transparent;border-color:#ab94685c}
+#lobby input[name=seed]::placeholder{color:#dacaaf;opacity:1}
 #lobby :focus-visible{outline:2px solid #ffe5ac;outline-offset:2px}
 #solo,.lobby-actions{margin-top:16px;width:100%}
 #solo,#lobby button[type=submit]{background:#525d3c;border-color:#cab27e}
@@ -110,7 +112,7 @@ section{max-height:43vh;overflow:auto;pointer-events:auto}
 /* The roster is still editable, so the preview's stocks and unit counts
    do not yet describe the actual starting armies. */
 body:has(#waiting[open]) :is(#stock,#age,footer section,#map){visibility:hidden}
-@media(min-width:446px) and (max-height:820px){
+@media(min-width:446px) and (max-height:905px){
   #lobby{padding:14px 20px}
   #lobby legend,#lobby h3{margin:8px 0 6px}
   #lobby h3{padding-top:7px}
@@ -118,6 +120,10 @@ body:has(#waiting[open]) :is(#stock,#age,footer section,#map){visibility:hidden}
   #lobby label{gap:2px}
   #lobby :is(select,input:not([type=checkbox]),button){padding-block:5px}
   #lobby .team-option,#lobby .lobby-actions,#solo,#resign{margin-top:8px}
+}
+@media(min-width:446px) and (max-height:750px){
+  #lobby label,#lobby p{line-height:1.24}
+  #lobby .team-option{margin-top:6px}
 }
 #tribute-dialog{width:min(720px,calc(100vw - 24px))}
 #tribute-title{margin:0}

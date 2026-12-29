@@ -1,6 +1,6 @@
 import {skiff} from './skiff.js'
 import {river} from './river.js'
-import {groundMaterial} from './ground.js'
+import {prepareGround} from './ground.js'
 import {riparian} from './riparian.js'
 import * as THREE from 'three'
 
@@ -63,28 +63,60 @@ function road(x,z) {
     + (noise(x*.85,z*.85)-.5)*1.3 - max(0,a-19)*.13
 }
 
-function surface(scene,ground) {
+// These gentle folds stay below a 3% grade on the playable 100 m square.
+// Sampling is independent of the number and order of game objects. Heights
+// can be reconstructed by picking, pose updates and camera positioning.
+export function plainsHeight(x,z,seed){
+  const u=x+(seed&65535)*.7081,v=z+(seed>>>16)*.8397
+  const waves=.33*sin(.049*u+.011*v)*cos(.043*v)+.19*sin(.047*v-.021*u)
+    +.055*cos(.081*u+.068*v)
+  const margin=max(abs(x),abs(z))-50
+  if(margin<=0)return waves
+  return waves+smooth(0,39,margin)*(1.3+noise(u*.039,v*.039)*5.2)
+    +smooth(24,128,margin)*noise(u*.017,v*.017)*13
+}
+
+function plains(seed){
+  const dx=hash(seed,23)*193,dz=hash(seed,53)*179
+  const field=(x,z)=>noise(x+dx,z+dz)
+  const turn=hash(seed,88)*PI,c=cos(turn),s=sin(turn)
+  // Meandering old trails pass through the settlement belt. Deliberately
+  // don't depend on seat locations, even when terrain starts revealed.
+  function track(x,z){
+    const u=x*c-z*s,v=x*s+z*c
+    const radius=Math.hypot(u,v)
+    const outer=31.5+5*(field(x*.055,z*.055)-.5)+1.2*sin(v*.19)
+    const circuit=1.02-abs(radius-outer)
+    const branch=.77-abs(v-3.1*sin(u*.125)-4*(field(x*.05,z*.05)-.5))
+    const wear=field(x*.19,z*.19)-.5
+    return max(circuit,branch)+wear*.73+(field(x*.94,z*.94)-.5)*.8
+  }
+  return {elevation:(x,z)=>plainsHeight(x,z,seed),road:track,shore:()=>5,noise:field,dry:true}
+}
+
+function surface(scene,ground,terrain) {
+  const {elevation,shore,road,noise,dry}=terrain
   const n=288
   const geo=new THREE.PlaneGeometry(1,1,n,n).rotateX(-PI/2)
   const position=geo.attributes.position, colors=[],zones=[]
   const axis=i=>Math.sign(i)*(abs(i)*.45 + max(0,abs(i)-122)**2*.36)
-  const grass=new THREE.Color(0x788047), straw=new THREE.Color(0xb09d65)
+  const grass=new THREE.Color(dry?0x918949:0x788047), straw=new THREE.Color(dry?0xc2a75a:0xb09d65)
   const shade=new THREE.Color(0x445431), path=new THREE.Color(0xb7976c)
   const bank=new THREE.Color(0x7c745a), wet=new THREE.Color(0x433e31)
   const c=new THREE.Color()
   for(let i=0;i<position.count;i++) {
     const x=axis(i%(n+1)-n/2), z=axis(floor(i/(n+1))-n/2)
-    const y=elevation(x,z), s=shore(x,z)
+    const y=elevation(x,z), s=shore(x,z), pathMask=road(x,z)
     position.setXYZ(i,x,y,z)
     const moisture=noise(x*.085,z*.085)*.6+noise(x*.26,z*.26)*.4
     c.copy(grass).lerp(straw,smooth(.43,.88,moisture))
       .lerp(shade,1-smooth(.16,.54,moisture))
-      .lerp(path,.85*smooth(-.8,.85,road(x,z)))
+      .lerp(path,.85*smooth(-.8,.85,pathMask))
       .lerp(bank,1-smooth(.28,1.9,s+noise(x,z)*.52))
       .lerp(wet,1-smooth(-.26,.42,s))
       .multiplyScalar((.76+.45*noise(x*1.32,z*1.32))*(1-.46*smooth(48,64,max(abs(x),abs(z)))))
     colors.push(c.r,c.g,c.b)
-    zones.push(road(x,z),s)
+    zones.push(pathMask,s)
   }
   geo.setAttribute('terrainZone',new THREE.Float32BufferAttribute(zones,2))
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
@@ -136,14 +168,30 @@ export function foliage() {
   return [geo,material]
 }
 
+// Fetch the shared scans before joining the match. Build geometry only
+// after the server has supplied the authoritative map type and seed.
+export async function prepareLandscape(lite=false){
+  const grain=grainMap()
+  const material=await prepareGround(grain,lite)
+  const floodplain={elevation,shore,road,noise,dry:false}
+  return (scene,settings={})=>{
+    const terrain=settings.mapType==='plains'?plains(settings.seed):floodplain
+    return buildLandscape(scene,lite,grain,material(terrain.dry),terrain,terrain.dry?settings.seed:18027)
+  }
+}
+
 export async function landscape(scene,lite=false) {
-  let seed=18027
+  return (await prepareLandscape(lite))(scene)
+}
+
+function buildLandscape(scene,lite,grain,ground,terrain,seed){
+  const {elevation,shore,road,noise,dry}=terrain
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const range=(a,b)=>mix(a,b,random())
-  const grain=grainMap(),clock={value:0}
-  surface(scene,await groundMaterial(grain,lite))
-  const reeds=riparian(scene,{shore,elevation,noise,lite})
-  const sway=skiff(scene)
+  const clock={value:0}
+  surface(scene,ground,terrain)
+  const reeds=dry?null:riparian(scene,{shore,elevation,noise,lite})
+  const sway=dry?null:skiff(scene)
   const batches=[]
   function batch(geometry,material=new THREE.MeshStandardMaterial({roughness:.92}),cast=true) {
     const matrices=[],colors=[]
@@ -164,6 +212,114 @@ export async function landscape(scene,lite=false) {
       colors.push(new THREE.Color(color))
     }
   }
+  if(!dry)bridge(grain,batch,range)
+  // Pebbles use one weathered base mesh with per-instance transforms.
+  const rockGeo=new THREE.IcosahedronGeometry(1,1)
+  const p=rockGeo.attributes.position
+  for(let i=0;i<p.count;i++) {
+    const v=new THREE.Vector3().fromBufferAttribute(p,i)
+    v.multiplyScalar(.77+.39*noise(v.x*2+v.y,v.z*3))
+    p.setXYZ(i,v.x,v.y,v.z)
+  }
+  rockGeo.computeVertexNormals()
+  const rockMat=new THREE.MeshStandardMaterial({roughness:.89})
+  rockMat.onBeforeCompile=shader=>{
+    shader.uniforms.grain={value:grain}
+    shader.vertexShader='varying vec3 stone;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n stone = position;')
+    shader.fragmentShader='varying vec3 stone; uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      vec3 speckle=texture2D(grain,stone.xz*.54+stone.y*.32).rgb;
+      diffuseColor.rgb*=max(.22,1.+dot(speckle-.5,vec3(.72,.63,.54)))*smoothstep(-.8,.65,stone.y);
+    `)
+  }
+  const rock=batch(rockGeo,rockMat)
+  if(dry){
+    // Concentrate the grit in washes and at the edges of the packed tracks.
+    for(let i=0;i<(lite?1100:3500);i++){
+      const x=range(-52,52),z=range(-52,52)
+      if(abs(road(x,z))>.43&&noise(x*.22,z*.22)<.78)continue
+      const radius=.035+random()**3*.14
+      rock(x,elevation(x,z)-.018,z,radius,range(.4,.8)*radius,radius*range(.55,1.3),
+        new THREE.Color(0x968673).multiplyScalar(range(.57,1.15)),range(-.16,.16),random()*PI)
+    }
+  }else for(let i=0;i<1150;i++) {
+    const x=range(-68,68), z=(random()<.5?1:-1)*range(3.2,5.55)
+    if(abs(x)<5.2) continue
+    const radius=.035+random()**3*.47
+    rock(x,elevation(x,z)-.02,z,radius,range(.45,.88)*radius,radius*range(.6,1.4),
+      new THREE.Color(0x887f6e).multiplyScalar(range(.52,1.25)),range(-.28,.28),random()*PI)
+  }
+
+  // Tufts with shaded roots, tapered tips and irregular lean.
+  const blades=[],tints=[]
+  for(let j=0;j<12;j++) {
+    const a=range(0,PI*2), x=range(-.16,.16),z=range(-.16,.16),h=range(.43,1)
+    const dx=cos(a)*.024,dz=sin(a)*.024
+    blades.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dz*9,h,z-dx*9)
+    tints.push(.34,.34,.24,.46,.5,.31,1.45,1.35,.97)
+  }
+  const tuft=new THREE.BufferGeometry()
+  tuft.setAttribute('position',new THREE.Float32BufferAttribute(blades,3))
+  tuft.setAttribute('color',new THREE.Float32BufferAttribute(tints,3))
+  tuft.computeVertexNormals()
+  const stalks=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true})
+  stalks.onBeforeCompile=shader=>{
+    shader.uniforms.elapsed=clock
+    shader.vertexShader='uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      vec3 transformed = vec3(position);
+      vec2 root=instanceMatrix[3].xz;
+      float wind=sin(elapsed*1.7+root.x*.7+root.y*.3)+.36*cos(root.x*3.+elapsed*3.1);
+      transformed.x+=.105*wind*position.y*position.y;
+    `)
+  }
+  const grass=batch(tuft,stalks,false)
+  const fieldGrass=dry?batch(seedHeads(),stalks,false):null
+  for(let i=0;i<(lite?4800:18000);i++) {
+    const x=range(-54,54),z=range(-54,54)
+    if(shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
+    const h=range(.07,.24)
+    const color=new THREE.Color(dry?0x9a904d:0x788047).multiplyScalar(range(.62,1.14))
+    if(dry&&h>.16&&noise(x*.15,z*.15)>.56){
+      fieldGrass(x,elevation(x,z)-.014,z,1,h*1.95,1,
+        new THREE.Color(0xc8ad6b).multiplyScalar(range(.7,1.1)),0,PI*random())
+    }
+    grass(x,elevation(x,z)-.028,z,range(.64,1.23),h,1,color,0,PI*random())
+  }
+
+  // Wooded foothills beyond the playable area.
+  const trunk=batch(new THREE.CylinderGeometry(.33,1,1,7))
+  const crown=batch(...foliage())
+  for(let i=0;i<2150;i++) {
+    const x=range(-89,89),z=range(-89,89)
+    if(max(abs(x),abs(z))<54||(!dry&&abs(z)<6)||noise(x*.071,z*.071)<.27) continue
+    const y=elevation(x,z)-.45,h=range(4.5,12),r=h*range(.14,.28)
+    trunk(x,y+h*.35,z,h*.026,h*.75,h*.026,0x523e2f)
+    for(let j=0;j<3;j++) {
+      const spin=j*2*PI/3
+      trunk(x+cos(spin)*r*.39,y+h*.46,z-sin(spin)*r*.39,
+        h*.012,h*.29,h*.012,0x4e3e32,0,spin,-.64)
+    }
+    const hue=range(.19,.27)
+    for(let j=0;j<8;j++) {
+      const a=PI*.77*j, d=r*(1-j/8)
+      crown(x+sin(a)*d,y+h*(.52+.045*j),z+cos(a)*d,
+        r*range(.5,.91),h*range(.1,.22),r*range(.52,.96),
+        new THREE.Color().setHSL(hue,.41,.068+j*.015),random(),a,random())
+    }
+  }
+
+  for(const flush of batches) flush()
+  if(dry)return seconds=>{clock.value=seconds}
+  const reflect=river(scene,grain,clock,lite)
+  return (seconds,renderer,camera)=>{
+    clock.value=seconds
+    reeds(seconds)
+    sway(seconds)
+    reflect(renderer,camera)
+  }
+}
+
+function bridge(grain,batch,range){
   // UVs run along each timber. Offset the annual rings between planks.
   const wood=grain.clone()
   wood.repeat.set(1,1)
@@ -203,93 +359,33 @@ export async function landscape(scene,lite=false) {
     }
     pole(x,.81,0,.083,10,.083,0xc0a37b,PI/2)
   }
-  // Scattered river stones use one weathered base mesh with per-instance transforms.
-  const rockGeo=new THREE.IcosahedronGeometry(1,1)
-  const p=rockGeo.attributes.position
-  for(let i=0;i<p.count;i++) {
-    const v=new THREE.Vector3().fromBufferAttribute(p,i)
-    v.multiplyScalar(.77+.39*noise(v.x*2+v.y,v.z*3))
-    p.setXYZ(i,v.x,v.y,v.z)
-  }
-  rockGeo.computeVertexNormals()
-  const rockMat=new THREE.MeshStandardMaterial({roughness:.89})
-  rockMat.onBeforeCompile=shader=>{
-    shader.uniforms.grain={value:grain}
-    shader.vertexShader='varying vec3 stone;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n stone = position;')
-    shader.fragmentShader='varying vec3 stone; uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      vec3 speckle=texture2D(grain,stone.xz*.54+stone.y*.32).rgb;
-      diffuseColor.rgb*=max(.22,1.+dot(speckle-.5,vec3(.72,.63,.54)))*smoothstep(-.8,.65,stone.y);
-    `)
-  }
-  const rock=batch(rockGeo,rockMat)
-  for(let i=0;i<1150;i++) {
-    const x=range(-68,68), z=(random()<.5?1:-1)*range(3.2,5.55)
-    if(abs(x)<5.2) continue
-    const radius=.035+random()**3*.47
-    rock(x,elevation(x,z)-.02,z,radius,range(.45,.88)*radius,radius*range(.6,1.4),
-      new THREE.Color(0x887f6e).multiplyScalar(range(.52,1.25)),range(-.28,.28),random()*PI)
-  }
+}
 
-  // Tufts with shaded roots, tapered tips and irregular lean.
-  const blades=[],tints=[]
-  for(let j=0;j<12;j++) {
-    const a=range(0,PI*2), x=range(-.16,.16),z=range(-.16,.16),h=range(.43,1)
-    const dx=cos(a)*.024,dz=sin(a)*.024
-    blades.push(x-dx,0,z-dz,x+dx,0,z+dz,x+dz*9,h,z-dx*9)
-    tints.push(.34,.34,.24,.46,.5,.31,1.45,1.35,.97)
-  }
-  const tuft=new THREE.BufferGeometry()
-  tuft.setAttribute('position',new THREE.Float32BufferAttribute(blades,3))
-  tuft.setAttribute('color',new THREE.Float32BufferAttribute(tints,3))
-  tuft.computeVertexNormals()
-  const stalks=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true})
-  stalks.onBeforeCompile=shader=>{
-    shader.uniforms.elapsed=clock
-    shader.vertexShader='uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      vec3 transformed = vec3(position);
-      vec2 root=instanceMatrix[3].xz;
-      float wind=sin(elapsed*1.7+root.x*.7+root.y*.3)+.36*cos(root.x*3.+elapsed*3.1);
-      transformed.x+=.105*wind*position.y*position.y;
-    `)
-  }
-  const grass=batch(tuft,stalks,false)
-  for(let i=0;i<(lite?4800:18000);i++) {
-    const x=range(-54,54),z=range(-54,54)
-    if(shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
-    const h=range(.07,.24)
-    const color=new THREE.Color(0x788047).multiplyScalar(range(.62,1.14))
-    grass(x,elevation(x,z)-.028,z,range(.64,1.23),h,1,color,0,PI*random())
-  }
-
-  // Wooded foothills beyond the playable area.
-  const trunk=batch(new THREE.CylinderGeometry(.33,1,1,7))
-  const crown=batch(...foliage())
-  for(let i=0;i<2150;i++) {
-    const x=range(-89,89),z=range(-89,89)
-    if(max(abs(x),abs(z))<54||abs(z)<6||noise(x*.071,z*.071)<.27) continue
-    const y=elevation(x,z)-.45,h=range(4.5,12),r=h*range(.14,.28)
-    trunk(x,y+h*.35,z,h*.026,h*.75,h*.026,0x523e2f)
-    for(let j=0;j<3;j++) {
-      const spin=j*2*PI/3
-      trunk(x+cos(spin)*r*.39,y+h*.46,z-sin(spin)*r*.39,
-        h*.012,h*.29,h*.012,0x4e3e32,0,spin,-.64)
-    }
-    const hue=range(.19,.27)
-    for(let j=0;j<8;j++) {
-      const a=PI*.77*j, d=r*(1-j/8)
-      crown(x+sin(a)*d,y+h*(.52+.045*j),z+cos(a)*d,
-        r*range(.5,.91),h*range(.1,.22),r*range(.52,.96),
-        new THREE.Color().setHSL(hue,.41,.068+j*.015),random(),a,random())
+// Seed-bearing stalks in small bunches, with dangling awns and curved
+// blades. Coordinates share the grass shader's 0..1 wind weighting.
+function seedHeads(){
+  const xyz=[],rgb=[],indices=[]
+  function stem(x,z,a,h,r,rows){
+    const c=cos(a),s=sin(a)
+    for(const [t,w,bend,shade] of rows){
+      const offset=xyz.length/3
+      for(const side of [-1,1]){
+        xyz.push(x+c*r*bend-s*w*side,h*t,z+s*r*bend+c*w*side)
+        rgb.push(shade,shade,shade*.82)
+      }
+      if(t>0&&offset>=2)indices.push(offset-2,offset-1,offset,offset-1,offset+1,offset)
     }
   }
-
-  for(const flush of batches) flush()
-  const reflect=river(scene,grain,clock,lite)
-  return (seconds,renderer,camera)=>{
-    clock.value=seconds
-    reeds(seconds)
-    sway(seconds)
-    reflect(renderer,camera)
+  for(let j=0;j<4;j++){
+    const a=2.4*j,x=sin(a)*.075,z=cos(a)*.075,h=.72+.27*hash(j,8)
+    stem(x,z,a,h,.09,[[0,.006,0,.37],[.52,.005,.32,.82],[.8,.004,.71,1],
+      [.86,.013,.78,1.19],[.94,.009,.87,1.37],[1,.001,1,1.56]])
+    stem(x,z,a+PI*.91,h,.16,[[0,.007,0,.28],[.28,.013,.23,.58],[.45,.009,.65,.82],[.41,.001,1,1]])
   }
+  const geo=new THREE.BufferGeometry()
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
 }

@@ -34,6 +34,13 @@ export function settingsFor(input={}){
     startEpoch<1||startEpoch>endEpoch||endEpoch>max)throw new RangeError('settings')
   const settings={profile,stock,startEpoch,endEpoch}
   // Keep the serialized form of earlier river matches unchanged.
+  if(input.mapType==='plains'){
+    if(!Number.isInteger(input.seed)||input.seed<0||input.seed>0xffffffff)throw new RangeError('settings')
+    settings.mapType='plains'
+    settings.seed=input.seed
+  }else if((input.mapType!==undefined&&input.mapType!=='river')||input.seed!==undefined){
+    throw new RangeError('settings')
+  }
   if(input.revealMap!==undefined){
     if(typeof input.revealMap!=='boolean')throw new RangeError('settings')
     if(input.revealMap)settings.revealMap=true

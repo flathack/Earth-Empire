@@ -3,6 +3,8 @@ import {epochs} from './epochs.js'
 import {colors} from './models.js'
 
 const $=id=>document.getElementById(id)
+const mapLabel=settings=>settings.mapType==='plains'
+  ?t('Ebene')+' · '+t('Startwert')+' '+settings.seed:t('Flusswacht')
 const member=i=>t('Spieler')+' '+(i+1)
 const team=i=>'Team '+(i+1)
 const roleLabel=role=>t({human:'Spieler',observer:'Beobachter',computer:'Computer',closed:'Geschlossen',open:'Offen'}[role])
@@ -124,7 +126,7 @@ export function teamRoom(room,emit,resign,solo){
     const {teams,ready:flags,roles=teams.map(()=>'human')}=lobby
     const lang=document.documentElement.lang
     const {profile,startEpoch,endEpoch}=game.settings
-    $('waiting-settings').textContent=t('Flusswacht')+' · '+profile+' · '+epochs[startEpoch][lang]+' – '+epochs[endEpoch][lang]+
+    $('waiting-settings').textContent=mapLabel(game.settings)+' · '+profile+' · '+epochs[startEpoch][lang]+' – '+epochs[endEpoch][lang]+
       (game.settings.revealMap?' · '+t('Gelände aufgedeckt'):'')+
       ' · '+difficultyLabel(game.settings)+' · '+onlineCount({game,lobby,online})
     if(!waiting.open){
@@ -285,6 +287,11 @@ export function teamRoom(room,emit,resign,solo){
   }
   function sync(packet,player){
     const {game,lobby}=packet
+    const map=mapLabel(game.settings)
+    if($('lobby-title').textContent!==map){
+      $('lobby-title').textContent=map
+      document.title='Earth Empire · '+map
+    }
     const resigned=game.players[player].resigned||game.roles?.[player]==='observer'
     $('resign').hidden=!!lobby||game.winner!=null||!!resigned
     if($('resign').hidden&&confirm.open)confirm.close()

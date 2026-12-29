@@ -14,7 +14,7 @@ import {releaseRig} from './rig.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
 import * as T from 'three'
-import {landscape} from './landscape.js'
+import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
 
 export async function view(canvas,map){
@@ -38,14 +38,25 @@ export async function view(canvas,map){
   sun.shadow.normalBias=.035
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
-  const [water,model]=await Promise.all([landscape(scene,lite),models()])
-  const animals=wildlife(scene)
-  // The reflection pass excludes overlays, selections and the river itself.
-  scene.traverse(node=>{if(node.name!=='river-surface')node.layers.enable(1)})
+  const [buildTerrain,model]=await Promise.all([prepareLandscape(lite),models()])
   const mask=fog()
-  mask.apply(scene)
-  const morale=moraleView(scene)
-  const traces=fireEffects(scene),damage=damageEffects(scene)
+  let terrain,animals,plains=false,seed=0
+  const height=(x,z)=>plains?plainsHeight(x,z,seed):0
+  function loadTerrain(settings){
+    // An invite can omit map settings. Only the server knows which map
+    // this room actually uses. Include only landscape objects in reflections.
+    plains=settings.mapType==='plains'
+    seed=settings.seed
+    const first=scene.children.length
+    terrain=buildTerrain(scene,settings)
+    if(!plains)animals=wildlife(scene)
+    for(const root of scene.children.slice(first)){
+      root.traverse(node=>{if(node.name!=='river-surface')node.layers.enable(1)})
+      mask.apply(root)
+    }
+  }
+  const morale=moraleView(scene,height)
+  const traces=fireEffects(scene),damage=damageEffects(scene,height)
   const nodes=new Map(),center=new T.Vector3(),keys=new Set()
   let yaw=-.38,distance=38,game,selected=[]
   const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe09b,side:T.DoubleSide}))
@@ -65,7 +76,7 @@ export async function view(canvas,map){
   let flash=0
   function confirm(point,action){
     if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return
-    indicator.position.set(point.x,.15,point.z)
+    indicator.position.set(point.x,height(point.x,point.z)+.15,point.z)
     indicator.material.color.set(action==='attack'?0xe94227:action==='gather'?0x86d67b:0xffe6a1)
     flash=performance.now()
   }
@@ -81,10 +92,10 @@ export async function view(canvas,map){
     for(const e of game.entities){
       if(i+2>health.instanceMatrix.count)break
       if(e.owner<0||e.remembered||(!selected.includes(e.id)&&e.hp>=e.maxHp))continue
-      const {x,z}=nodes.get(e.id).position
+      const {x,y,z}=nodes.get(e.id).position
       const width=(isDepot(e.type)||largeHall(e.type)?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
-      bar.position.set(x,isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:2.1,z)
+      bar.position.set(x,y+(isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:2.1),z)
       bar.scale.set(width,.16*scale,1)
       bar.updateMatrix()
       health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))
@@ -115,6 +126,7 @@ export async function view(canvas,map){
     flash=0
   }
   function sync(state,ids,zones){
+    if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
     const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
@@ -123,7 +135,7 @@ export async function view(canvas,map){
     sight=focus&&game.players[focus.owner]&&isBuilding(focus.type)&&!focus.buildLeft?
       {x:focus.x,z:focus.z,r:sightRadius(focus.type,sightBonus(game.players[focus.owner]))}:null
     flag.visible=!!rally
-    if(rally)flag.position.set(rally.x,0,rally.z)
+    if(rally)flag.position.set(rally.x,height(rally.x,rally.z),rally.z)
     mask.update(game.vision)
     const live=new Set()
     const {byId}=catalogue(game.settings.profile)
@@ -135,7 +147,7 @@ export async function view(canvas,map){
         node.userData.type=e.type
         node.userData.unit=e.unit
         if(old){releaseRig(old);scene.remove(old);node.rotation.copy(old.rotation)}
-        node.position.set(e.x,0,e.z)
+        node.position.set(e.x,height(e.x,e.z),e.z)
         node.userData.id=e.id
         if(e.buildLeft){
           const frame=scaffold(e.type)
@@ -218,19 +230,28 @@ export async function view(canvas,map){
   })
   canvas.addEventListener('pointerleave',()=>{overMap=false})
   const sitePoint=new T.Vector3()
+  function terrainHit(point){
+    plane.constant=0
+    if(!ray.ray.intersectPlane(plane,point))return null
+    if(plains)for(let i=0;i<3;i++){
+      plane.constant=-height(T.MathUtils.clamp(point.x,-50,50),T.MathUtils.clamp(point.z,-50,50))
+      if(!ray.ray.intersectPlane(plane,point))return null
+    }
+    return point
+  }
   function drawPreview(){
     if(!ghost)return
     ray.setFromCamera(cursor,camera)
-    ghost.visible=overMap&&!!ray.ray.intersectPlane(plane,sitePoint)
+    ghost.visible=overMap&&!!terrainHit(sitePoint)
     if(!ghost.visible)return
     ghost.position.copy(sitePoint)
-    const blocked=checkSite(game.entities,owner,kind,sitePoint).error||
+    const blocked=checkSite(game.entities,owner,kind,sitePoint,game.settings).error||
       Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
   }
   function ground(x,y){
     ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
-    return ray.ray.intersectPlane(plane,new T.Vector3())
+    return terrainHit(new T.Vector3())
   }
   function pick(x,y){
     const point=ground(x,y)
@@ -244,7 +265,7 @@ export async function view(canvas,map){
   function rectangle(x,y,u,v,player){
     return game.entities.filter(e=>{
       if(e.owner!==player||!('order'in e))return false
-      const p=new T.Vector3(e.x,1,e.z).project(camera)
+      const p=new T.Vector3(e.x,height(e.x,e.z)+1,e.z).project(camera)
       const a=(1+p.x)*innerWidth/2,b=(1-p.y)*innerHeight/2
       return (x-a)*(u-a)<=0&&(y-b)*(v-b)<=0
     }).map(e=>e.id)
@@ -252,8 +273,10 @@ export async function view(canvas,map){
   const ctx=map.getContext('2d')
   function minimap(){
     ctx.fillStyle='#484b33';ctx.fillRect(0,0,172,172)
-    ctx.fillStyle='#497174';ctx.fillRect(0,79,172,14)
-    ctx.fillStyle='#aa9366';ctx.fillRect(78,79,16,14)
+    if(!plains){
+      ctx.fillStyle='#497174';ctx.fillRect(0,79,172,14)
+      ctx.fillStyle='#aa9366';ctx.fillRect(78,79,16,14)
+    }
     for(const e of game.entities){
       ctx.fillStyle=selected.includes(e.id)?'white':e.owner<0?'#aaa57b':'#'+colors[e.owner].toString(16).padStart(6,'0')
       const w=isDepot(e.type)?7:e.owner<0?3:4
@@ -284,6 +307,7 @@ export async function view(canvas,map){
   resize();window.onresize=resize
   let last=performance.now(),lift=0
   renderer.setAnimationLoop(ms=>{
+    if(!terrain)return
     const dt=Math.min(.1,(ms-last)/1000);last=ms
     const world=recording?recording.time+T.MathUtils.clamp((ms-recording.at)*recording.speed,0,100):ms
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
@@ -291,6 +315,7 @@ export async function view(canvas,map){
     const s=Math.sin(yaw),c=Math.cos(yaw),x=axis('KeyD','KeyA'),z=axis('KeyS','KeyW')
     center.x=T.MathUtils.clamp(center.x+(c*x+s*z)*dt*distance*.65,-50,50)
     center.z=T.MathUtils.clamp(center.z+(c*z-s*x)*dt*distance*.65,-50,50)
+    center.y=height(center.x,center.z)
     const desired=cameraPitch(center,distance,s,c,game?.entities??[])
     lift=Math.max(desired,desired+(lift-desired)*Math.exp(-dt*7))
     const pitch=lift
@@ -307,6 +332,7 @@ export async function view(canvas,map){
         else if(e.facing!==undefined)node.rotation.y=e.facing
         const f=recording?.speed===0?1:1-Math.exp(-dt*23*(recording?.speed??1))
         node.position.x+=dx*f;node.position.z+=dz*f
+        node.position.y=height(node.position.x,node.position.z)
         const aiming=e.order?.target??(game.tick-e.shot?.tick<2?e.shot.target:null)
         if(!moving&&aiming){
           const target=nodes.get(aiming)
@@ -340,7 +366,7 @@ export async function view(canvas,map){
     // minimap updates and the server tick (especially on software WebGL).
     if(ms<nextRender)return
     nextRender=ms+frameMs
-    animals(world*.001);water(world*.001,renderer,camera);renderer.render(scene,camera)
+    animals?.(world*.001);terrain?.(world*.001,renderer,camera);renderer.render(scene,camera)
   })
-  return {sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene)}
+  return {sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
 }
