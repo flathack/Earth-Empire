@@ -21,3 +21,11 @@ Alte Spielstände und neue Räume ohne aktivierte Option enthalten kein zusätzl
 - `npm test` prüft Sichtverlust, gespeicherte Kontakte, Zielbefehle und Raumoptionen nach einem Serverneustart. Je zwei Computerduelle pro Regelwerk laufen mit und ohne aufgedecktes Gelände bis zur Eroberung und werden anhand der Prüfsumme nachgespielt.
 - `node tests/reveal.mjs` prüft am laufenden Docker-Server eine deutsche und eine englische Browser-Sitzung, die Minikartenpixel, empfangene Kontakte und den Wiedereinstieg des Gasts. Bilder liegen unter `build/reveal/`.
 - Ob die Referenz bei aufgedecktem Gelände einzelne Rohstoffquellen schon vor dem ersten Sichtkontakt markiert, ist noch offen. Die Flusskarte verbirgt sie zunächst. Ebenso offen bleiben die Kalibrierung der Sichtradien und der Einfluss des Geländes in #45.
+
+## Sichtverlust an der Brücke
+
+`node tests/contact.mjs` schickt im zweiten Browser einen Bürger über die Brücke. Spieler 1 klickt ihn an. Der Test prüft den roten Kontakt auf der Minikarte und den Wechsel zur weißen Auswahlmarkierung. Nach dem Rückmarsch muss derselbe Pixel wieder dem ursprünglichen Gelände entsprechen. Der erste Client erhält keine Entität mehr, verliert die Auswahl und sieht den Gegner auch nach dem erneuten Beitritt nicht. Der zweite Client bestätigt, dass der Bürger am anderen Ufer lebt.
+
+| Ausgewählt am Südufer | Zurück im Kriegsnebel |
+| --- | --- |
+| ![Gegner mit Lebensbalken und Auswahlring](bilder/erkundung/selected.jpg) | ![Freies Ufer ohne Markierung und geleerte Auswahl](bilder/erkundung/lost.jpg) |
