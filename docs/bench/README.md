@@ -95,3 +95,16 @@ ALLOW_SOFTWARE=1 PROFILE_BROWSER=firefox PROFILE_HEADED=1 LITE=1 \
 ## Hardwarevergleich unter Linux
 
 [Firefox und Chromium auf integrierter AMD-Grafik und NVIDIA RTX 4090](linux-gpu/README.md) mit Bildvergleich, Speicher, Ladezeit und Bildintervallen aus je zwei Läufen. Das aktuelle Werkzeug setzt die Kamera vor jeder Stufe zurück.
+
+## 2.048 Soldaten auf der RTX 5070 Ti
+
+[Messdaten](army-5070ti.jsonl) zur [Kamerafahrt](../grossgefecht.md) aus #149, integriert in 7e0a769. Die Messung lief am 29.12.2026 mit der Hafenlogik aus e7da434 unter Linux auf einem Ryzen 7 7800X3D, einer RTX 5070 Ti und Chromium 151 über Vulkan. Nach dem Compose-Start lief `ARMY_RUNS=1 node tests/army-camera.mjs` mit dem NVIDIA-Vulkan-Treiber. Dies ist ein einzelner Durchgang je Profil und Auflösung, kein Vorher-Nachher-Vergleich.
+
+| Profil | Pixel | Schwenk FPS | Zoom FPS | Rückkehr FPS | Bildzeit beim Zoom p95 / p99 in ms |
+|---|---|---:|---:|---:|---:|
+| EE | 1280 × 800 | 60,00 | 55,42 | 59,51 | 27,9 / 38,7 |
+| AoC | 1280 × 800 | 60,00 | 55,82 | 59,51 | 27,7 / 38,7 |
+| EE | 1920 × 1080 | 60,00 | 54,14 | 60,01 | 33,9 / 43,8 |
+| AoC | 1920 × 1080 | 59,69 | 54,55 | 59,99 | 33,1 / 41,8 |
+
+Beim Zoom überschreitet schon die CPU-Zeit für die Animation im 95. Perzentil mit 19,1 bis 20,7 ms das Budget von 16,7 ms. Für #147 fehlen weiterhin stabile Bildzeiten, der Vergleich mit dem Rust-Renderer und ein Lauf auf Mittelklasse-Hardware.
