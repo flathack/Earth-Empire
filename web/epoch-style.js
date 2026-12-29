@@ -1,4 +1,4 @@
-export const epochModelTypes=new Set(['wall','gate','tower','house'])
+export const epochModelTypes=new Set(['wall','gate','tower','house','temple','hospital','university'])
 export const EPOCH_STYLES=4
 
 export function epochStyle(epoch){
