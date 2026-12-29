@@ -19,7 +19,7 @@ Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospita
 
 ## Bootsrefits
 
-Die vier Refitstufen des Fischerboots erhalten eigene Silhouetten. Stufe 1 ergänzt Bronzebänder, Steven und Wimpel, Stufe 2 ein Achterdeck samt höherem Mast und Toppsegel, Stufe 3 ein Motorboot mit Ruderhaus, Schornstein und Kisten und Stufe 4 einen modernen Kutter mit Radarbogen, Rettungsring und zwei Außenbordern. Die Teamfarbe bleibt an Segeln, Aufbauten und Wimpeln sichtbar. `web/view.js` übergibt `e.level` an `fishingModel`; das Transportboot bleibt unverändert auf Stufe 0.
+Die vier Refitstufen des Fischerboots erhalten eigene Silhouetten. Stufe 1 ergänzt Bronzebänder, Steven und Wimpel, Stufe 2 ein Achterdeck samt höherem Mast und Toppsegel, Stufe 3 ein Motorboot mit Ruderhaus, Schornstein und Kisten und Stufe 4 einen modernen Kutter mit Radarbogen, Rettungsring und zwei Außenbordern. Die Teamfarbe bleibt an Segeln, Aufbauten und Wimpeln sichtbar. `web/view.js` übergibt `e.level` an `fishingModel` und ersetzt eine vorhandene Bootsinstanz beim Aufwerten sofort durch das neue Modell; bei einem Replay-Rücksprung oder Neuladen entsteht wieder die gespeicherte Stufe. Auswahl, Position und private Spieldaten bleiben unverändert, das Transportboot bleibt auf Stufe 0.
 
 ![Fünf Bootsstufen im Modellvergleich](bilder/modelle/boote.jpg)
 

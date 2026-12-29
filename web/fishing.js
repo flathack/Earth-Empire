@@ -1,3 +1,4 @@
+import {boatTier} from './model-key.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
@@ -294,10 +295,6 @@ function shoal(){
   ripple.raycast=()=>{}
   for(let i=0;i<6;i++)root.add(body.clone(),ripple.clone())
   return root
-}
-
-export function boatTier(level){
-  return Math.max(0,Math.min(4,Number.isInteger(level)?level:0))
 }
 
 export function fishingModel(type,team,transport=false,level=0){
