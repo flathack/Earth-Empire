@@ -1,5 +1,6 @@
 // Fixed 10 Hz duels. Output one JSON object per match for offline comparison.
 import assert from 'node:assert/strict'
+import {isDepot} from '../web/civic.js'
 import {footprint} from '../web/construction.js'
 import {catalogue} from '../web/army.js'
 import {command,step,createGame,withRoles,effectiveRange} from '../src/sim.js'
@@ -21,7 +22,7 @@ function run(settings){
   const game=withRoles(createGame(2,settings),['computer','computer'])
   const data={game,fog:updateVision(game)}
   data.replay=recordFrom(game,data.fog)
-  const players=game.players.map(()=>({trips:counters(),cargo:counters(),build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0}))
+  const players=game.players.map(()=>({trips:counters(),mineralAtSettlement:0,cargo:counters(),build:[],ages:{},loads:[],landings:[],firstAttack:null,maxIdle:0,boatOrders:0,outOfReach:0,townDamage:0}))
   // Observe actual unloads, including concurrent transports. These totals
   // never enter the AI's filtered view or the replay.
   const shores=players.map((_,owner)=>game.entities.find(e=>e.owner===owner&&e.type==='town'))
@@ -76,6 +77,7 @@ function run(settings){
     // deposit clears both the load and returning flag. Cargo excludes bonuses.
     const carriers=game.entities.filter(e=>e.type==='villager'&&e.load>0&&e.order?.type==='gather')
       .map(e=>[e,e.resource,e.load])
+    const depots=game.entities.filter(e=>isDepot(e.type)&&!e.buildLeft&&e.hp>0)
     step(game)
     for(const [id,{unit,wave,tick}] of arrivals){
       if(unit.hp<=0)wave.earlyLosses++
@@ -86,6 +88,13 @@ function run(settings){
       const info=players[worker.owner]
       info.trips[resource]++
       info.cargo[resource]+=amount
+      // Only count unambiguous handoffs. Two overlapping delivery
+      // radii or a depot completed during this tick may undercount.
+      if(['iron','stone','gold'].includes(resource)){
+        const near=depots.filter(e=>e.owner===worker.owner&&
+          Math.hypot(worker.x-e.x,worker.z-e.z)<=footprint(e)+0.4+1e-8)
+        if(near.length===1&&near[0].type==='settlement')info.mineralAtSettlement+=amount
+      }
     }
     towns.forEach((town,i)=>players[town.owner].townDamage+=Math.max(0,hp[i]-town.hp))
     data.fog=updateVision(game,data.fog)

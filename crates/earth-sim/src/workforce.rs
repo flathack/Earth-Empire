@@ -65,6 +65,31 @@ pub fn priorities(
     weights
 }
 
+/// Leave two pedestrian widths between the dock and the new depot.
+/// Near a harbour, favour the outer edge to keep the town approach open.
+/// Equal scores keep the first viable bearing.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn mining_score(dock_gap: f64, mine_to_dock: f64, town_distance: f64) -> f64 {
+    if dock_gap < 2. * 0.7 {
+        -1.
+    } else if mine_to_dock < 8. {
+        town_distance
+    } else {
+        0.
+    }
+}
+
+/// A mine and settlement require 4.05 m clearance. Keep the centre
+/// within the mineral delivery radius, while leaving room for a barracks
+/// on an alternate bearing ten metres from the town.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn mining_offset(index: usize, axis: usize, depot: bool) -> f64 {
+    if index >= 32 {
+        return f64::NAN;
+    }
+    ring_offset(index, axis, if depot { 4.25 } else { 10. })
+}
+
 /// Free coordinates relative to the town when the usual granary sites
 /// are crowded. Each ring tests 32 bearings; none snap to terrain cells.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -72,6 +97,10 @@ pub extern "C" fn granary_offset(index: usize, axis: usize) -> f64 {
     let Some(radius) = [6., 10., 7., 9., 11.].get(index / 32) else {
         return f64::NAN;
     };
+    ring_offset(index, axis, *radius)
+}
+
+fn ring_offset(index: usize, axis: usize, radius: f64) -> f64 {
     let angle = std::f64::consts::TAU * (index % 32) as f64 / 32.;
     match axis {
         0 => radius * angle.cos(),
@@ -176,6 +205,31 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keep_harbour_access_and_prefer_outer_sites_only_near_a_dock() {
+        assert_eq!(mining_score(1.39, 5., 9.), -1.);
+        assert!(mining_score(1.4, 5., 9.) > mining_score(2., 5., 8.));
+        assert_eq!(mining_score(2., 8., 9.), mining_score(3., 12., 8.));
+        assert_eq!(mining_score(f64::INFINITY, f64::INFINITY, 9.), 0.);
+    }
+
+    #[test]
+    fn mining_sites_fit_the_bonus_radius_without_snapping() {
+        for i in 0..32 {
+            for (depot, radius) in [(true, 4.25), (false, 10.)] {
+                let x = mining_offset(i, 0, depot);
+                let z = mining_offset(i, 1, depot);
+                assert!((x.hypot(z) - radius).abs() < 1e-10);
+                if depot {
+                    assert!(x.hypot(z) >= 4.05 && x * x + z * z <= 20.);
+                }
+            }
+        }
+        assert_ne!(mining_offset(1, 0, true).fract(), 0.);
+        assert!(mining_offset(32, 0, true).is_nan());
+        assert!(mining_offset(0, 2, false).is_nan());
+    }
+
     #[test]
     fn granaries_use_free_coordinates_on_five_rings() {
         for i in 0..160 {

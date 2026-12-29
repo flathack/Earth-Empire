@@ -276,3 +276,31 @@ Der [neue Vergleich](bench/island-recovery.jsonl) verwendet dieselben 72 Konfigu
 | 5 | 137 | AoC | Schwer | 35.843 | 14.719 |
 
 Alle 72 Partien endeten mit einem Sieger. 64 statt 60 endeten vor Ablauf von 30 Spielminuten. Der längste Lauf dauerte 22.810 Ticks, also 38 Minuten und eine Sekunde. Vier Partien dauerten länger als vorher, alle auf kleinen Inseln. Auf 137 stieg die Dauer auf Mittel in beiden Profilen um 302 Ticks und auf Leicht in AoC um 3.955 Ticks. Auf 89 stieg sie in AoC Leicht um 5.232 Ticks. Es gab keine abgelehnten Befehle. Der zweite Durchlauf erzeugte für alle sechs Startwerte bytegleiche Messdateien. Jede Partie überprüft die Endprüfsumme durch erneutes Abspielen der angenommenen Befehle.
+
+## Minenlager auf kleinen Inseln
+
+Beim Start mit 42 blieben nach dem Hafenbau zwei mögliche Lagerplätze an der Eisenmine. Die zweite Kaserne belegte beide. Die KI sucht jetzt auf kleinen Inseln für eine bereits bearbeitete Mine zuerst nach einem sichtbaren, sicheren Lagerplatz mit Landverbindung. Rust liefert 32 freie Positionen auf einem Kreis mit 4,25 m Radius. Nahe einem Hafen bevorzugt die KI die Außenseite und lässt zwischen Hafen und Lager mindestens 1,4 m frei. Diese Abstände sind Heuristiken der KI. Die freie Platzierung für Spieler bleibt unverändert.
+
+Für die zweite Kaserne prüft die KI bei Bedarf 32 weitere Standorte in 10 m Entfernung zur Stadt. Findet sie keine Alternative, hat die Kaserne Vorrang. Der Bergarbeiter übernimmt den Lagerbau erst mit leeren Händen. Dafür müssen mindestens vier Arbeiter und zwei Kasernen vorhanden sein. Das Holz für die nächste erforderliche Kaserne bleibt reserviert. Sichtbare Gegner im Umkreis von 12 m um Mine oder Bauplatz verhindern das Vorhaben. Ein Kornspeicher kann beim Bau einen Soldaten aus der Reichweite der Fähre verdrängen. Daher prüft die KI die gesamte Gruppe unmittelbar vor dem Einschiffen erneut.
+
+Vergleich mit 23b946e über 36 Duelle auf kleinen Inseln mit 17, 42, 73, 89, 137 und 211, beiden Profilen und drei Schwierigkeiten. Bestände und Lieferungen sind Mediane über die 72 Spielerplätze.
+
+| Messwert | Vorher | Mit Minenlagerplanung |
+|---|---:|---:|
+| Plätze mit zusätzlicher Siedlung | 12 | 72 |
+| Plätze mit Feldbau | 61 | 66 |
+| Plätze mit Epoche 5 | 7 | 21 |
+| Nahrung am Ende | 66,5 | 76 |
+| Holz am Ende | 2.603 | 4.539,5 |
+| Nahrung pro Spielminute | 373,8 | 389,2 |
+| Holz pro Spielminute | 178,4 | 231,6 |
+| Eisen pro Spielminute | 268,7 | 285,0 |
+| Median der Siegdauer in Ticks | 11.961 | 12.088,5 |
+| Längste Partie in Ticks | 22.810 | 26.594 |
+| Siege von Platz 2 | 21 | 31 |
+
+Alle 72 Plätze lieferten mindestens 670 Einheiten Erz oder Stein an die zusätzliche Siedlung. Die Messung zählt nur bestätigte Entladungen mit genau einem Lager in Reichweite, ohne Boni. Bei den ursprünglichen drei Startwerten 42, 73 und 137 sank der Median der Siegdauer von 13.008,5 auf 12.130,5 Ticks. Alle 18 Partien endeten innerhalb von 30 Spielminuten. Über beide Kartentypen blieben es 64 von 72. Die 36 Endprüfsummen auf großen Inseln blieben gleich. Alle Replays stimmten mit dem Endzustand überein.
+
+Der höhere Holzbestand bleibt offen (#200). Auch der häufigere Sieg von Platz 2 erfordert Gegenproben mit gespiegelten Karten (#218). Die Stichprobe allein belegt keinen allgemeinen Vorteil.
+
+Die [Messdatei](bench/island-mines.jsonl) enthält pro Partie die aktuellen Werte und den vorherigen Lauf. Die Felder in `players` und `previousPlayers` enthalten pro Platz in dieser Reihenfolge Nahrung und Holz am Ende, gelieferte Nahrung, Holz und Eisen, Mineralien am zusätzlichen Lager (vorher nicht erfasst), Siedlungsauftrag als 0 oder 1 und Tick des Aufstiegs in Epoche 5. Reproduktion mit dem oben beschriebenen Aufruf von `tools/island-duels.mjs` für alle sechs Startwerte und 36.000 Ticks.

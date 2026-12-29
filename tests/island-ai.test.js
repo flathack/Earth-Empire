@@ -279,12 +279,25 @@ test('late reinforcements wait for the other boat in either entity order, with a
   assert.ok(departs())
 })
 
+test('a granary can move one passenger beyond reach before boarding in the same tick',()=>{
+  const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
+    difficulty:'medium',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
+  const fog=updateVision(game)
+  const data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,2320)
+  const orders=botCommands(playerView(game,0,data.fog[0],false),0)
+  assert.ok(orders.some(cmd=>cmd.kind==='granary'))
+  assert.ok(orders.some(cmd=>cmd.type==='board'))
+  advance(data,2331)
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+})
+
 test('crowded small islands sustain two working fields after berries run low',()=>{
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'easy',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
-  advance(data,2450)
+  advance(data,2120)
   const view=structuredClone(playerView(game,0,data.fog[0]))
   const own=view.entities.filter(e=>e.owner===0)
   const town=own.find(e=>e.type==='town')

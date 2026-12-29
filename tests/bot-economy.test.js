@@ -33,6 +33,42 @@ for(const profile of ['EE','AoC']){
     assert.ok(outpost&&delivered)
     assert.equal(game.entities.filter(e=>e.type==='settlement').length,1)
   })
+  test(profile+' keeps a working iron depot beside the second barracks on small islands',()=>{
+    let game=createGame(2,{profile,terrainKind:5,mapType:'generated',difficulty:'easy',
+      seed:42,mapSize:0,startEpoch:3,stock:'river'})
+    let fog=updateVision(game),delivered=0
+    while(game.tick<1200){
+      if(game.tick%10===0){
+        const view=playerView(game,0,fog[0])
+        const orders=botCommands(view,0)
+        if(orders.some(cmd=>cmd.kind==='settlement')){
+          const poor=structuredClone(view)
+          poor.players[0].wood=0
+          assert.ok(!botCommands(poor,0).some(cmd=>cmd.kind==='settlement'))
+          const danger=structuredClone(view)
+          const site=orders.find(cmd=>cmd.kind==='settlement')
+          danger.entities.push({type:'soldier',owner:1,id:99999,hp:100,x:site.x+1,z:site.z})
+          assert.ok(!botCommands(danger,0).some(cmd=>cmd.kind==='settlement'))
+        }
+        for(const order of orders)assert.equal(command(game,0,order),null)
+      }
+      const miners=game.entities.filter(e=>e.owner===0&&e.resource==='iron'&&e.load&&
+        e.order?.returning&&nearestDepot(game,e)?.type==='settlement')
+      const before=game.players[0].iron
+      step(game)
+      fog=updateVision(game,fog)
+      if(miners.some(e=>!e.load)&&game.players[0].iron>before)delivered++
+      if(game.tick===600){
+        game=JSON.parse(JSON.stringify(game))
+        fog=updateVision(game,JSON.parse(JSON.stringify(fog)))
+        delivered=0
+      }
+    }
+    const own=game.entities.filter(e=>e.owner===0&&!e.buildLeft)
+    assert.ok(own.filter(e=>e.type==='barracks').length>=2)
+    assert.equal(own.filter(e=>e.type==='settlement').length,1)
+    assert.ok(delivered>0)
+  })
   test(profile+' farms when the home berries run out and delivers food',()=>{
     const game=createGame(2,{profile})
     for(const e of game.entities)if(e.type==='berries')e.hp=1

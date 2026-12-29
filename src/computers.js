@@ -1,3 +1,4 @@
+import {near as withinReach} from './transport.js'
 import {botCommands} from './bot.js'
 import {canTarget,playerView} from './visibility.js'
 import {recordOrder} from './replay.js'
@@ -12,6 +13,13 @@ export function runComputers(data,command){
     // The AI uses unexplored cells to plan patrols even on a known map.
     const view=playerView(game,seat,fog[seat],false)
     for(const cmd of botCommands(view,seat)){
+      // An earlier foundation in this same batch can relocate passengers.
+      // Recheck only our own units before issuing the whole group order.
+      if(cmd.type==='board'){
+        const own=id=>game.entities.find(e=>e.id===id&&e.owner===seat)
+        const ship=own(cmd.target)
+        if(!ship||!cmd.ids.map(own).every(e=>e&&withinReach(game.settings,ship,e)))continue
+      }
       if(canTarget(game,fog[seat],cmd,seat)&&!command(game,seat,cmd))
         recordOrder(data,seat,null,cmd)
     }

@@ -5,7 +5,7 @@ import {assignWork,availableWorker} from './workforce.js'
 import {farmOrder} from './bot-farms.js'
 import {hasRiver,isGenerated,landSegment,worldSize} from '../web/terrain-rules.js'
 import {visionAt} from './visibility.js'
-import {checkSite} from '../web/construction.js'
+import {checkSite,footprint} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
 import {barracksOptions,defaultTroop} from '../web/army.js'
 import {advancement} from '../web/epochs.js'
@@ -28,40 +28,69 @@ const easy={launch:900,limit:8}
 const medium={launch:600,limit:10}
 const hard={launch:300,limit:14}
 
+const smallIslands=settings=>isGenerated(settings)&&settings.terrainKind===5
+const depotRadius=footprint({type:'settlement',owner:0})
+const barracksRadius=footprint({type:'barracks',owner:0})
 const directions=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)])
 const barracksSites=[[0,-8],[-6,-7],[6,-7],[-12,0],[12,0],[0,13]]
 // Start groves turn with each camp. Try the remaining approaches too.
 const generatedSites=barracksSites.concat(directions.map(([x,z])=>[9*x,9*z]))
 
-function siteFor(town,view) {
+function siteFor(town,view,reserved) {
   const {entities,settings}=view
   const side=Math.sign(town.z)||1
   const generated=isGenerated(settings)
   const offsets=generated?generatedSites:barracksSites
-  for (const [dx,dz] of offsets) {
+  let fallback
+  for(let i=0;i<offsets.length+(reserved?32:0);i++){
+    const slot=i-offsets.length
+    const [dx,dz]=offsets[i]??[kernel.mining_offset(slot,0,false),kernel.mining_offset(slot,1,false)]
     const x=town.x+side*dx, z=town.z+side*dz
     const site={x,z}
     if(generated){
       if(visionAt(view,x,z)!=='2'||checkSite(entities,town.owner,'barracks',site,settings).error)continue
     }else if(Math.abs(x)>48 || Math.abs(z)>48 || (hasRiver(settings)&&Math.abs(z)<6))continue
     if (entities.every(e=>distance(e,site)>=(isDepot(e.type)?5.25:
-        e.type==='barracks'||e.type==='archery'||e.type==='university'?4.25:e.owner<0?3.05:2.35))) return site
+        e.type==='barracks'||e.type==='archery'||e.type==='university'?4.25:e.owner<0?3.05:2.35))){
+      if(!reserved||!kernel.site_overlaps(x-reserved.x,z-reserved.z,barracksRadius,depotRadius,false))return site
+      fallback??=site
+    }
   }
-  return null
+  return fallback
 }
 
 // Place a depot just beyond a worked mine. The mineral deposit bonus
 // requires a source within sqrt(20) metres. Leave the town side open for
 // miners and test every candidate against the same rules as human orders.
-function miningSite(view,town,workers,resources,own,visible){
+function miningSite(view,town,workers,resources,own,visible,planning=false){
   const depots=own.filter(e=>isDepot(e.type))
   if(depots.length>=2)return
   const mines=resources.filter(e=>['iron','gold','stone'].includes(e.type)&&
     e.hp>=100&&distance(town,e)>=8&&(!hasRiver(view.settings)||e.z*town.z>0)&&
     !visible.some(enemy=>distance(enemy,e)<12))
   for(const mine of mines){
-    const miner=workers.find(w=>w.order?.type==='gather'&&w.order.target===mine.id&&availableWorker(w))
+    const miner=workers.find(w=>w.order?.type==='gather'&&w.order.target===mine.id&&(planning||availableWorker(w)))
     if(!miner)continue
+    if(smallIslands(view.settings)){
+      const docks=own.filter(e=>e.type==='dock')
+      const harbourDistance=point=>Math.min(...docks.map(d=>distance(d,point)))
+      const near=harbourDistance(mine)
+      let best,score=-1
+      for(let i=0;i<32;i++){
+        const x=mine.x+kernel.mining_offset(i,0,true),z=mine.z+kernel.mining_offset(i,1,true)
+        if(visionAt(view,x,z)!=='2'||checkSite(view.entities,town.owner,'settlement',{x,z},view.settings).error)continue
+        if(visible.some(e=>distance(e,{x,z})<12)||!landSegment(view.settings,mine,{x,z}))continue
+        const gap=harbourDistance({x,z})-depotRadius-footprint({type:'dock',owner:town.owner})
+        const value=kernel.mining_score(gap,near,distance(town,{x,z}))
+        if(value>score){
+          best={type:'build',ids:[miner.id],kind:'settlement',x,z}
+          score=value
+          if(!value)break
+        }
+      }
+      if(best)return best
+      continue
+    }
     const bearing=Math.atan2(mine.z-town.z,mine.x-town.x)
     for(const offset of [0,1,-1,2,-2,3,-3,4,-4]){
       const angle=bearing+offset*Math.PI/8
@@ -198,7 +227,9 @@ export function botCommands(view,player) {
     if (building && !workers.some(e=>e.order?.type==='build' && e.order.target===building.id)) {
       result.push({ type:'build',ids:[builders[0].id],target:building.id })
     } else if (!building&&barracks.length<required) {
-      const site=siteFor(town,view)
+      const reserved=smallIslands(view.settings)&&barracks.length===1&&
+        miningSite(view,town,workers,resources,own,visible,true)
+      const site=siteFor(town,view,reserved)
       if (site && pay('barracks')) result.push({ type:'build',ids:[builders[0].id],kind:'barracks',...site })
     }
   }

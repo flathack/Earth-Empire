@@ -4,7 +4,7 @@ import {sail} from './fishing.js'
 import {boatPoint,hasRiver,landPoint,isGenerated,worldSize,terrainPath} from '../web/terrain-rules.js'
 import {catalogue} from '../web/army.js'
 
-function near(settings,ship,point){
+export function near(settings,ship,point){
   return kernel.shore_transfer(ship.x,ship.z,point.x,point.z,hasRiver(settings))&&
     landPoint(settings,point.x,point.z,.35)
 }

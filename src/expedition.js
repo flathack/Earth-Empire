@@ -1,10 +1,10 @@
 import {kernel} from '../web/kernel.js'
 import {barracksOptions,catalogue} from '../web/army.js'
-import {worldSize,isGenerated,landPoint} from '../web/terrain-rules.js'
+import {worldSize,isGenerated} from '../web/terrain-rules.js'
 import {effectiveRange} from './sim.js'
 import {checkSite,footprint} from '../web/construction.js'
 import {damage,structureID} from './damage.js'
-import {disembark} from './transport.js'
+import {disembark,near as withinReach} from './transport.js'
 
 // Cache only static terrain probes, never decisions, contacts or unit IDs.
 // Own entities retain identity between rounds, but not after a save reload.
@@ -126,7 +126,7 @@ function rescue(result,view,ships,army,visible){
   }else{
     const contact=visible.some(e=>e.type!=='boat'&&home(e))
     if(!kernel.expedition_rescue(unit.owner,view.tick,!unit.order&&!ship.order,contact))return false
-    if(kernel.shore_transfer(ship.x,ship.z,unit.x,unit.z,false)){
+    if(withinReach(view.settings,ship,unit)){
       result.push({type:'board',ids:[unit.id],target:ship.id})
       return true
     }
@@ -245,7 +245,7 @@ export function islandOrders(result,view,plan,troops,visible,launch,focus,scout)
     if(phase!==4)continue
     const count=kernel.expedition_size(pool.length,raid.length>0)
     const group=pool.splice(0,count)
-    const ready=group.filter(e=>kernel.shore_transfer(ship.x,ship.z,e.x,e.z,false)&&landPoint(view.settings,e.x,e.z,.35))
+    const ready=group.filter(e=>withinReach(view.settings,ship,e))
     if(kernel.expedition_depart(ready.length,count,view.tick-launch))
       result.push({type:'board',ids:ready.map(e=>e.id),target:ship.id})
     else move(group.filter(e=>!ready.includes(e)),rally)
