@@ -1,3 +1,4 @@
+import {matchHud,idleCitizen} from './hud.js'
 import {playMission} from './campaign.js'
 import {gameAudio} from './audio.js'
 import {receiveStates,stateCodec} from './state-stream.js'
@@ -246,6 +247,7 @@ function refresh(){
     building=false;scene.preview(null);notice('')
   }
   ids=units.map(e=>e.id)
+  updateHud(game,player,units,groups,observer())
   const zones=moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
   scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]
@@ -621,6 +623,39 @@ function connect(){
 }
 connect()
 const groups=new Map()
+const updateHud=matchHud(lang,groupAction,selectIdle)
+function groupAction(slot,e){
+  if(!game||observer()||graphicsLost||$('waiting').open)return
+  if(e.shiftKey){
+    lastGroup=null
+    const own=game.entities.filter(unit=>ids.includes(unit.id)&&unit.owner===player)
+    if(!own.length)return notice('Keine eigene Auswahl')
+    groups.set(slot,own.map(unit=>unit.id))
+    refresh()
+    notice(t('Gruppe gespeichert')+' · '+slot,1400)
+  }else if(groups.has(slot)){
+    const members=game.entities.filter(unit=>unit.owner===player&&groups.get(slot).includes(unit.id))
+    ids=members.map(unit=>unit.id)
+    if(members.length&&lastGroup?.slot===slot&&e.timeStamp-lastGroup.at<400){
+      const mean=axis=>members.reduce((sum,unit)=>sum+unit[axis],0)/members.length
+      scene.center.set(mean('x'),0,mean('z'))
+    }
+    lastGroup={slot,at:e.timeStamp}
+    refresh()
+  }
+}
+let idleCursor=0
+function selectIdle(add){
+  if(!game||observer()||graphicsLost||$('waiting').open)return
+  const citizen=idleCitizen(game.entities,player,idleCursor)
+  if(!citizen)return
+  idleCursor=citizen.id
+  lastGroup=null
+  const own=add?game.entities.filter(e=>e.owner===player&&ids.includes(e.id)).map(e=>e.id):[]
+  ids=[...new Set([...own,citizen.id])]
+  scene.center.set(citizen.x,0,citizen.z)
+  refresh()
+}
 const box=$('box')
 function rally(x,z,target){
   const site=ids.length===1&&game?.entities.find(e=>e.id===ids[0]&&e.owner===player)
@@ -819,26 +854,7 @@ window.addEventListener('keydown',e=>{
   if(!game)return
   const code=gameKey(e)
   if(!code)return
-  if(/^Digit[0-9]$/.test(code)){
-    const slot=code.slice(-1)
-    if(e.shiftKey){
-      lastGroup=null
-      const own=game.entities.filter(unit=>ids.includes(unit.id)&&unit.owner===player)
-      if(!own.length)return notice('Keine eigene Auswahl')
-      groups.set(slot,own.map(unit=>unit.id))
-      notice(t('Gruppe gespeichert')+' · '+slot,1400)
-    }else if(groups.has(slot)){
-      const members=game.entities.filter(unit=>unit.owner===player&&groups.get(slot).includes(unit.id))
-      ids=members.map(unit=>unit.id)
-      if(members.length&&lastGroup?.slot===slot&&e.timeStamp-lastGroup.at<400){
-        const mean=axis=>members.reduce((sum,unit)=>sum+unit[axis],0)/members.length
-        scene.center.set(mean('x'),0,mean('z'))
-      }
-      lastGroup={slot,at:e.timeStamp}
-      refresh()
-    }
-    return
-  }
+  if(/^Digit[0-9]$/.test(code))return groupAction(code.slice(-1),e)
   lastGroup=null
   if(code===bindings.town){
     e.preventDefault()

@@ -1,0 +1,61 @@
+import {kernel} from './kernel.js'
+
+const $=id=>document.getElementById(id)
+const text=(el,value)=>{if(el.textContent!==value)el.textContent=value}
+const pad=value=>String(value).padStart(2,'0')
+
+export function matchHud(lang,groupAction,selectIdle){
+  const en=lang==='en'
+  const controls=$('groups'),idle=$('idle')
+  controls.setAttribute('aria-label',en?'Control groups':'Kontrollgruppen')
+  if(en)$('mouse-hint').firstChild.nodeValue='Left click · Select   Right click · Order'
+  const buttons=new Map()
+  for(const slot of '1234567890'){
+    const button=document.createElement('button')
+    button.textContent=slot
+    button.title=(en?'Group ':'Gruppe ')+slot+(en?' · Shift + click to assign · Double click to center':
+      ' · Umschalt + Klick zum Speichern · Doppelklick zum Zentrieren')
+    button.onclick=event=>groupAction(slot,event)
+    controls.append(button)
+    buttons.set(slot,button)
+  }
+  idle.title=en?'Next idle citizen · Shift to add':'Nächster untätiger Bürger · Umschalt zum Hinzufügen'
+  idle.onclick=event=>selectIdle(event.shiftKey)
+  return (game,player,units,groups,watching)=>{
+    const seconds=Math.floor(game.tick/10)
+    text($('game-time'),Math.floor(seconds/60)+':'+pad(seconds%60)+' · '+(game.settings.speed??1)+'×')
+    const kind=units[0]?.type
+    const relief=kind==='boat'||kind==='dock'?'ship':kind==='soldier'||kind==='barracks'||kind==='archery'?'army':
+      ['villager','prophet','priest'].includes(kind)?'citizen':'city'
+    if($('relief').dataset.kind!==relief)$('relief').dataset.kind=relief
+    controls.hidden=idle.hidden=watching
+    if(watching)return
+    let count=0
+    const owned=groups.size?new Set():null
+    for(const entity of game.entities){
+      if(entity.owner!==player)continue
+      owned?.add(entity.id)
+      if(entity.type==='villager'&&!entity.order)count++
+    }
+    text(idle,(en?'Idle':'Untätig')+' · '+count)
+    idle.disabled=!count
+    for(const [slot,button] of buttons){
+      const ids=groups.get(slot)
+      const n=ids?.filter(id=>owned.has(id)).length??0
+      const value=String(n)
+      if(button.dataset.count!==value){
+        button.dataset.count=value
+        button.setAttribute('aria-label',(en?'Group ':'Gruppe ')+slot+' · '+n)
+      }
+      const selected=n>0&&n===units.length&&units.every(e=>ids.includes(e.id))
+      if(button.getAttribute('aria-pressed')!==String(selected))button.setAttribute('aria-pressed',selected)
+    }
+  }
+}
+
+export function idleCitizen(entities,player,cursor){
+  let next=0
+  for(const e of entities)if(e.owner===player&&e.type==='villager')
+    next=kernel.next_idle_citizen(cursor,next,e.id,!!e.order)
+  return next?entities.find(e=>e.id===next):null
+}

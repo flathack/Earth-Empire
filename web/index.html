@@ -6,9 +6,14 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/playback.css">
+<link rel="stylesheet" href="/hud.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <canvas id="world"></canvas>
-<header><strong>EARTH EMPIRE</strong><div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div><div id="stock"></div><button id="tribute-open" hidden aria-controls="tribute-dialog" aria-haspopup="dialog">Tribut</button><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="controls-open" aria-haspopup="dialog" aria-controls="controls"><svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="3" width="22" height="14" rx="2"/><path d="M4 7h2m2 0h2m2 0h2m2 0h3M4 10h3m2 0h2m2 0h2m2 0h3M7 13h10"/></svg></button><button id="room">Partie</button></header>
+<header>
+  <div class="menus"><button id="room">Partie</button><button id="controls-open" aria-haspopup="dialog" aria-controls="controls"><svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="3" width="22" height="14" rx="2"/><path d="M4 7h2m2 0h2m2 0h2m2 0h3M4 10h3m2 0h2m2 0h2m2 0h3M7 13h10"/></svg></button><button id="tribute-open" hidden aria-controls="tribute-dialog" aria-haspopup="dialog">Tribut</button></div>
+  <div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div>
+  <div class="network"><span id="status"></span><time id="game-time"></time><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button></div>
+</header>
 <div id="sound-caption" role="status"></div>
 <div id="notice" role="status">Die Karte wird geladen …</div>
 <div id="lost" role="alert" hidden><p>Grafikverbindung verloren. Die Partie läuft weiter.</p><button id="reload">Mit niedriger Auflösung neu laden</button></div>
@@ -32,9 +37,19 @@
   </form>
 </div>
 <footer>
-<section><b id="name">Flusswacht</b><div id="info"></div><progress id="progress" hidden></progress><div id="actions"></div></section>
-<aside><span id="status"></span><span id="mouse-hint"><br>Linksklick · Auswählen &nbsp; Rechtsklick · Auftrag<br><span id="camera-hint"></span></span></aside>
-<canvas id="map" width="172" height="172" title="Linksklick · Kamera, Rechtsklick · Bewegen oder Sammelpunkt"></canvas>
+  <section id="selection">
+    <div class="identity"><div id="relief" aria-hidden="true"></div><b id="name">Flusswacht</b></div>
+    <div id="info"></div><progress id="progress" hidden></progress>
+  </section>
+  <div id="commands">
+    <div id="actions"></div>
+    <span id="mouse-hint">Linksklick · Auswählen &nbsp; Rechtsklick · Auftrag<br><span id="camera-hint"></span></span>
+    <div id="economy"><div id="stock"></div><div id="groups" role="group"></div></div>
+  </div>
+  <div id="navigation">
+    <canvas id="map" width="172" height="172" title="Linksklick · Kamera, Rechtsklick · Bewegen oder Sammelpunkt"></canvas>
+    <button id="idle" disabled></button>
+  </div>
 </footer>
 <dialog id="controls" aria-labelledby="controls-title">
   <div class="lobby-title"><h2 id="controls-title">Steuerung</h2><label>Oberfläche <select id="hud-scale"></select></label></div>

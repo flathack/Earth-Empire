@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="128" viewBox="0 0 512 128" fill="url(#gold)" stroke="#442917" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="gold" x2=".66" y2="1">
+      <stop stop-color="#fff5c3"/><stop offset=".24" stop-color="#eec57d"/><stop offset=".6" stop-color="#b67736"/><stop offset=".82" stop-color="#734524"/><stop offset="1" stop-color="#e3ae63"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".1" y2="1">
+      <stop stop-color="#fff5ca"/><stop offset=".33" stop-color="#e6bf78"/><stop offset=".72" stop-color="#98612f"/><stop offset="1" stop-color="#e1ae61"/>
+    </linearGradient>
+    <linearGradient id="flute">
+      <stop stop-color="#815026"/><stop offset=".2" stop-color="#ffeabb"/><stop offset=".48" stop-color="#efbd68"/><stop offset=".63" stop-color="#b07d3c"/><stop offset=".86" stop-color="#72401d"/><stop offset="1" stop-color="#eabf74"/>
+    </linearGradient>
+    <radialGradient id="bronze" cx=".28" cy=".35" r=".75">
+      <stop stop-color="#fff0b2"/><stop offset=".4" stop-color="#e3b46b"/><stop offset=".72" stop-color="#a0672e"/><stop offset=".89" stop-color="#633a20"/><stop offset="1" stop-color="#cf9750"/>
+    </radialGradient>
+    <g id="column">
+      <path d="M-5 53H5L7 98H-7Z" fill="url(#flute)"/>
+      <path d="M-2 59L-3 95M2 59L3 95" stroke="#764924" stroke-width="1.25"/>
+      <path d="M-9 49H9L7 55H-7ZM-7 96H7L9 101H-9Z" fill="url(#edge)"/>
+      <path d="M-7 50H7M-6 97H6" stroke="#ffe8a3" stroke-width="1.5"/>
+    </g>
+    <path id="lock" d="M0 13C-5 3 6-5 15 1C6 1 4 6 6 10L11 7Q10 16 0 13Z" stroke-width="1.4"/>
+    <path id="oar" d="M0 0L-13 13L-18 17" stroke="#e9b869" stroke-width="2.5"/>
+  </defs>
+
+  <!-- Pediment and fluted columns -->
+  <g>
+    <path d="M17 43H111V104H17Z" fill="#362a20"/>
+    <path d="M37 99V59H91V99H76V66H52V99Z" fill="#775031"/>
+    <use xlink:href="#column" x="26"/>
+    <use xlink:href="#column" x="51"/>
+    <use xlink:href="#column" x="77"/>
+    <use xlink:href="#column" x="102"/>
+    <path d="M12 37H116L112 48H16Z" fill="url(#edge)"/>
+    <path d="M20 43H108" stroke="#58361e" stroke-width="4" stroke-dasharray="2 6"/>
+    <path d="M5 38L64 7L123 38Z"/>
+    <path d="M25 34L64 14L103 34Z" fill="#784323"/>
+    <path d="M8 37L64 8L120 37M12 38H116" fill="none" stroke="#ffedb9" stroke-width="2.4"/>
+    <circle cx="64" cy="27" r="7" fill="url(#bronze)"/>
+    <path d="M42 31Q51 33 55 27M86 31Q77 33 73 27" fill="none" stroke="#e8b866"/>
+    <path d="M15 101H113L116 107H12ZM12 107H116L120 113H8ZM8 113H120L124 119H4Z" fill="url(#edge)"/>
+    <path d="M17 102H111M14 108H114M11 114H117" stroke="#fae2a5" stroke-width="1.4"/>
+  </g>
+
+  <!-- Citizen in profile -->
+  <g transform="translate(128)">
+    <path d="M18 115Q32 109 40 95L44 79L34 53L46 23L80 25L91 36L94 49L92 53L101 68Q102 71 93 72L94 78L91 81L93 84L90 87Q94 98 82 97L70 96Q67 105 85 115L66 122Z" fill="url(#bronze)"/>
+    <path d="M44 80L56 61L67 84L81 88L72 94L68 103L61 99L49 108L38 110Q48 92 44 80Z" fill="#7e4824" stroke="none"/>
+    <path d="M45 87L53 79L61 93L47 106Z" stroke="none"/>
+    <path d="M64 65Q77 61 85 65L86 78L77 87L66 81Z" stroke="none"/>
+    <path d="M72 52Q80 46 91 50L83 53L86 61L80 59Z" fill="#5b341d" stroke="none"/>
+    <path d="M75 55L86 54L83 58Z" fill="#fff1bc" stroke-width="1.4"/>
+    <path d="M85 70Q88 68 91 71M85 80Q89 78 93 80M89 84H92M70 95L56 84" fill="none"/>
+    <path d="M94 55L100 68L96 69M77 63L82 62M47 91L43 101" fill="none" stroke="#ffda91"/>
+    <path d="M31 77Q20 65 26 52Q18 34 31 30Q28 19 44 17Q48 6 60 11Q70 1 79 11Q89 8 95 18Q105 25 92 36L85 30L80 37L68 34L64 49L57 56L50 54L49 68L44 79Z" fill="#794925"/>
+    <use xlink:href="#lock" transform="translate(24 43) rotate(-23)"/>
+    <use xlink:href="#lock" transform="translate(30 28) rotate(-28)"/>
+    <use xlink:href="#lock" transform="translate(43 20) rotate(-29)"/>
+    <use xlink:href="#lock" transform="translate(58 13) rotate(-13)"/>
+    <use xlink:href="#lock" transform="translate(75 11) rotate(12)"/>
+    <use xlink:href="#lock" transform="translate(87 16) rotate(21)"/>
+    <use xlink:href="#lock" transform="translate(70 23) rotate(-4)"/>
+    <use xlink:href="#lock" transform="translate(51 28) rotate(-7)"/>
+    <use xlink:href="#lock" transform="translate(36 41) rotate(-26)"/>
+    <use xlink:href="#lock" transform="translate(46 47) rotate(-18)"/>
+    <use xlink:href="#lock" transform="translate(29 56) rotate(-18)"/>
+    <use xlink:href="#lock" transform="translate(32 67) rotate(-28)"/>
+    <path d="M59 57C49 43 40 56 48 67Q56 78 59 64" fill="url(#edge)"/>
+    <path d="M48 60Q48 54 54 58L53 64" fill="none"/>
+    <path d="M12 115L34 102L52 108L67 103L91 116L76 122H47Z"/>
+    <path d="M23 113L35 108L54 114L67 108L79 115" fill="none" stroke="#ffda8b"/>
+  </g>
+
+  <!-- Crested helmet and cheek guard -->
+  <g transform="translate(256)">
+    <path d="M13 91Q19 68 10 54Q5 37 19 25Q54-9 100 19L94 34Q64 16 35 38Q21 48 21 70Z" fill="url(#edge)"/>
+    <path d="M14 56L22 51M13 44L20 45M17 33L25 39M26 23L33 33M37 17L42 28M49 13L51 25M61 11V23M75 12L72 24M89 16L84 26" fill="none" stroke="#724222" stroke-width="2.5"/>
+    <path d="M36 40Q54 15 92 31L87 41Z"/>
+    <path d="M28 72Q24 35 63 30Q98 25 105 62L91 71L83 94L49 103L17 94Q33 84 28 72Z" fill="url(#bronze)"/>
+    <path d="M33 59Q42 29 75 33" stroke="#fff1c5" fill="none" stroke-width="2.7"/>
+    <path d="M28 70Q66 48 105 60L108 65Q67 57 29 77Z" fill="url(#edge)"/>
+    <path d="M34 79L26 92L47 95M41 77L35 89L47 90" fill="none" stroke="#d7a455"/>
+    <path d="M83 64L104 65L112 89L103 86L98 72L84 77L89 110L77 119L54 105L49 81Q49 70 60 69Z"/>
+    <path d="M74 71L85 69L79 77L83 107L76 113L61 101L56 80Z" fill="url(#bronze)"/>
+    <circle cx="61" cy="78" r="4" fill="url(#edge)"/>
+    <path d="M67 83L75 103L65 95ZM98 66L104 68L108 84" fill="none" stroke="#f8d895"/>
+    <path d="M91 81L99 80L103 90L100 91L102 96L99 98L100 105L92 107Z" fill="url(#edge)"/>
+    <path d="M38 66L42 64M51 61L55 60M65 58L69 57M80 56H84M94 57L98 58" stroke="#fff4cc" stroke-width="2.4"/>
+  </g>
+
+  <!-- Merchant galley -->
+  <g transform="translate(384)">
+    <path d="M56 8H61V86H56Z" fill="url(#flute)"/>
+    <path d="M61 9Q72 3 88 12L77 13L84 19Q71 14 61 19Z" fill="url(#edge)"/>
+    <path d="M8 86L54 22M60 22L112 83M59 27L95 88M29 36L16 87" stroke="#c69958" stroke-width="1.7" fill="none"/>
+    <path d="M29 29L89 24Q113 46 94 74Q64 69 34 79Q45 57 29 29Z" fill="url(#edge)"/>
+    <path d="M50 29Q69 50 54 74M72 26Q93 50 75 72" fill="none" stroke="#915225" stroke-width="6"/>
+    <path d="M34 31Q52 55 40 73M54 31Q72 51 58 71M77 29Q96 51 81 69" fill="none" stroke="#fff2b7" stroke-width="2.5"/>
+    <path d="M22 30L95 23" stroke="#e7b369" stroke-width="4"/>
+    <path d="M7 72L11 70L21 80Q68 96 107 76L109 64L119 61L122 67L115 68Q116 92 98 103L26 106Q11 97 7 72Z" fill="url(#gold)"/>
+    <path d="M15 81Q66 103 110 81M22 96Q69 108 103 94" fill="none" stroke="#57331b" stroke-width="3"/>
+    <path d="M21 82Q64 97 105 78" fill="none" stroke="#fff0b1"/>
+    <use xlink:href="#oar" x="37" y="94"/>
+    <use xlink:href="#oar" x="49" y="96"/>
+    <use xlink:href="#oar" x="61" y="96"/>
+    <use xlink:href="#oar" x="73" y="96"/>
+    <use xlink:href="#oar" x="85" y="94"/>
+    <use xlink:href="#oar" x="97" y="92"/>
+    <path d="M6 112Q19 103 32 112T58 112T84 112T110 112L122 111M26 119Q39 112 52 119T78 119T104 119" stroke="#e2bb74" stroke-width="3" fill="none"/>
+  </g>
+</svg>

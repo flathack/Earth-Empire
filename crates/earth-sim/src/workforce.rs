@@ -65,6 +65,20 @@ pub fn priorities(
     weights
 }
 
+/// Fold eligible citizens into a stable cycle independent of entity order.
+/// IDs start at one. A stopped carrier still needs an order from the player.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn next_idle_citizen(cursor: u32, best: u32, id: u32, busy: bool) -> u32 {
+    if busy || id == 0 {
+        return best;
+    }
+    if best == 0 || (id <= cursor, id) < (best <= cursor, best) {
+        id
+    } else {
+        best
+    }
+}
+
 // A new order has no return flag yet. Only a deposit marks it as delivered.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn worker_available(loaded: bool, idle: bool, delivered: bool) -> bool {
@@ -117,6 +131,22 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn idle_cycle_skips_busy_citizens_and_wraps_after_a_lost_selection() {
+        let next = |cursor| {
+            [(9, false), (4, true), (2, false), (8, false)]
+                .into_iter()
+                .fold(0, |best, (id, busy)| {
+                    next_idle_citizen(cursor, best, id, busy)
+                })
+        };
+        assert_eq!(
+            [next(0), next(2), next(7), next(8), next(9)],
+            [2, 8, 8, 9, 2]
+        );
+        assert_eq!(next_idle_citizen(9, 0, 9, true), 0);
+    }
+
     #[test]
     fn one_free_slot_cannot_fund_two_units() {
         let mut prices = [[0.; 5]; 6];
