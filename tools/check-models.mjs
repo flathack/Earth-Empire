@@ -47,7 +47,7 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   civic:{
-    builder:'civicModel',module:'web/civic-models.js',epochAware:false,
+    builder:'civicModel',module:'web/civic-models.js',epochAware:true,
     materials:['lodge PBR material','PBR clay/wood/reed batches with team banners and bronze','castShadow/receiveShadow'],
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],

@@ -117,11 +117,24 @@ Eigene Gebäude und die aktive Bauvorschau wechseln beim Epochenwechsel sofort, 
 
 Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/lodge-epochs.test.js](../tests/lodge-epochs.test.js) prüft die vier Stile, finite und geerdete Geometrie, Materialtönung, Teamfarben und Cache-Trennung; [tests/lodge-epochs-live.mjs](../tests/lodge-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/lodge-epochs.mjs` erzeugt die Aufnahme unter `build/lodge-epochs/styles.jpg`.
 
+## Epochenvarianten von Siedlung und Hauptstadt
+
+[web/civic-models.js](../web/civic-models.js) gestaltet die beiden Ausbaustufen der Siedlung in vier Epochenstilen. Die gemeinsame Lodge-Halle und die Detailgeometrie werden je Stil eingefärbt; die Zusatzbauten bleiben im zweiten Kind der Wurzel und damit in einem einzigen Detail-Mesh:
+
+- **Siedlung:** Bronzezeit-Marktplatz mit Zaun, Markisen und Fässern; im Mittelalter ein steinerner Wachturm mit Zinnen sowie Torposten; im Industriezeitalter ein Ziegel-Boilerhaus mit hohem Schornstein und Gaslaternen; in der Moderne ein Glas-Marktkiosk mit Solarfeld, Sitzblöcken und Antennenmast.
+- **Hauptstadt:** Bronzezeit-Zitadelle mit Doppeltürmen und Sonnenmedaillons; im Mittelalter ein zentraler Stein-Keep mit Zinnen und Schieferhelm; im Industriezeitalter zwei hohe Ziegelschornsteine und Eisenlüfter; in der Moderne ein verglaster Verwaltungsflügel mit Solaranlage und Antennenmast.
+
+Eigene Siedlungen und Hauptstädte wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder Position zu verlieren; die aktive Bauvorschau wird ebenso ersetzt. Fremde oder erinnerte Gebäude ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+
+![Vier Epochenstile für Siedlung und Hauptstadt](bilder/modelle/siedlung-hauptstadt-epochen.jpg)
+
+Die Aufnahme zeigt alle acht Kombinationen bei 640 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/civic-epochs.test.js](../tests/civic-epochs.test.js) prüft die vier Stile, endliche und geerdete Geometrie, Teamfarben, Materialtönung und Cache-Trennung; [tests/civic-epochs-live.mjs](../tests/civic-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/civic-epochs.mjs` erzeugt die Aufnahme unter `build/civic-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 43 | 44 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 41 | 42 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 
