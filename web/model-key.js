@@ -13,3 +13,15 @@ export function needsModelRebuild(old,entity,level=modelLevel(entity)){
   return data.owner!==entity.owner||data.unit!==entity.unit||data.type!==entity.type||
     data.level!==level||(entity.type==='boat'&&!!data.transport!==!!entity.transport)
 }
+
+// A vanished visible boat can only be a wreck when its whole one-cell
+// neighbourhood is still visible now; boats move at most 0.08 m per tick.
+export function fullyVisible(vision,x,z,width){
+  if(typeof vision!=='string'||vision.length!==10000||!Number.isFinite(x)||!Number.isFinite(z)||
+    !Number.isFinite(width)||width<=0)return false
+  const scale=100/width,col=Math.floor(x*scale+50),row=Math.floor(z*scale+50)
+  if(col<1||col>98||row<1||row>98)return false
+  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)
+    if(vision[(row+dz)*100+col+dx]!=='2')return false
+  return true
+}

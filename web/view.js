@@ -21,6 +21,7 @@ import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
+import {wrecks} from './wrecks.js'
 import {isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
@@ -34,7 +35,7 @@ import {fog} from './fog.js'
 import * as T from 'three'
 import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
-import {modelLevel,needsModelRebuild} from './model-key.js'
+import {fullyVisible,modelLevel,needsModelRebuild} from './model-key.js'
 
 export async function view(canvas,map,onRecovered,measure){
   const params=new URLSearchParams(location.search)
@@ -74,7 +75,7 @@ export async function view(canvas,map,onRecovered,measure){
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
-  const siteRuins=ruins(scene,height)
+  const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene)
   function loadTerrain(settings){
     // An invite can omit map settings. Only the server knows which map
     // this room actually uses. Include only landscape objects in reflections.
@@ -177,6 +178,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     nodes.clear()
     siteRuins.reset()
+    siteWrecks.reset()
     flash=0
   }
   function displayHeight(e,x,z){
@@ -219,10 +221,13 @@ export async function view(canvas,map,onRecovered,measure){
   }
   let tickAt=0,crowded=false,chartDirty=true
   function sync(state,ids,zones){
+    const previous=game
     if(game?.tick!==state.tick)tickAt=performance.now()
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
+    const continuous=!!previous&&state.tick===previous.tick+1&&previous.winner==null&&state.winner==null
+    const viewer=state.players?.findIndex(Boolean)??-1
     chartDirty=true
     // Hysteresis prevents whole armies switching detail on a single loss.
     const figures=state.entities.reduce((n,e)=>n+Number(specialist(e.type)||e.type==='soldier'||e.type==='villager'),0)
@@ -302,6 +307,13 @@ export async function view(canvas,map,onRecovered,measure){
       node.userData.planned=!!e.planned
       node.userData.buildLeft=e.buildLeft
       node.userData.hp=e.hp
+      if(e.type==='boat'){
+        node.userData.boatX=e.x
+        node.userData.boatZ=e.z
+        node.userData.boatFacing=e.facing??node.rotation.y
+        node.userData.boatTransport=!!e.transport
+        node.userData.boatLevel=modelLevel(e)
+      }
       // Keep trotting for the entire server step, including interpolated frames.
       if(e.type==='deer'&&node.userData.step!==state.tick){
         const prev=node.userData
@@ -353,9 +365,15 @@ export async function view(canvas,map,onRecovered,measure){
       }
     }
     for(const [id,n] of nodes)if(!live.has(id)){
-      const {type,planned,buildLeft,hp}=n.userData
+      const {type,planned,buildLeft,hp,owner}=n.userData
       if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
         siteRuins.add({id,type,x:n.position.x,z:n.position.z})
+      if(type==='boat'&&hp>0&&continuous&&!state.players?.[owner]?.resigned){
+        const x=n.userData.boatX,z=n.userData.boatZ
+        const known=owner===viewer||fullyVisible(state.vision,x,z,worldSize(state.settings))
+        if(known)siteWrecks.add({id,transport:n.userData.boatTransport,level:n.userData.boatLevel,
+          x,z,y:n.position.y,facing:n.userData.boatFacing})
+      }
       removeNode(n);nodes.delete(id)
     }
   }
@@ -680,6 +698,7 @@ export async function view(canvas,map,onRecovered,measure){
       const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
       traces(nodes,world,recording?world/100:game.tick+fraction)
       damage(game,world)
+      siteWrecks.update(world)
       bars()
       minimap()
       const elapsed=(ms-flash)/620
