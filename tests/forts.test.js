@@ -4,10 +4,16 @@ import {command,createGame,step} from '../src/sim.js'
 import {updateVision,playerView,canTarget} from '../src/visibility.js'
 import {checksum,recordFrom,recordOrder,replay} from '../src/replay.js'
 import {checkSave,encodeMatch} from '../src/saves.js'
-import {forts} from '../web/forts.js'
+import {refund} from '../web/construction.js'
+import {buildingHealth,sightRadius} from '../web/building-stats.js'
+import {kernel} from '../web/kernel.js'
+import {
+  forts,fortLatest,fortSpec,fortSupported,fortAvailable,fortSight,fortHealth,fortRefund,
+  fortIshtar,fortScale,fortTowerRange
+} from '../web/forts.js'
 
 const ids=[3,4,5,6]
-const line={type:'wallLine',version:1,ids,x:-23.83720930232552,z:9.883720930232684,endX:-19.942654877613442,endZ:11.439255511854416}
+const line={type:'wallLine',version:fortLatest,ids,x:-23.83720930232552,z:9.883720930232684,endX:-19.942654877613442,endZ:11.439255511854416}
 const build=(kind,x=line.x,z=line.z)=>({type:'build',kind,x,z,ids})
 const run=(game,n)=>{while(n--)step(game)}
 function complete(game,cmd){
@@ -18,13 +24,58 @@ function complete(game,cmd){
   return site
 }
 
+test('fort rules are versioned in the Rust core and keep the project table',()=>{
+  assert.equal(fortLatest,2)
+  assert.equal(kernel.fort_latest(),2)
+  assert.equal(fortSupported(1),true)
+  assert.equal(fortSupported(2),true)
+  assert.equal(fortSupported(0),false)
+  assert.equal(fortSupported(3),false)
+  for(const revision of [1,2]){
+    assert.deepEqual(fortSpec('wall',revision),{stone:15,ticks:35,hp:450})
+    assert.deepEqual(fortSpec('gate',revision),{stone:60,wood:30,ticks:90,hp:750})
+    assert.deepEqual(fortSpec('tower',revision),{stone:100,wood:75,ticks:140,hp:900})
+    assert.deepEqual(forts.wall,fortSpec('wall',fortLatest))
+    assert.equal(fortAvailable('wall',2,revision),false)
+    assert.equal(fortAvailable('wall',3,revision),true)
+    assert.equal(fortAvailable('gate',2,revision),false)
+    assert.equal(fortAvailable('gate',3,revision),true)
+    assert.equal(fortAvailable('tower',1,revision),true)
+    assert.equal(fortSight('wall',0,revision),12)
+    assert.equal(fortSight('tower',3,revision),15)
+    assert.equal(sightRadius('wall',3,revision),15)
+    assert.equal(fortHealth('tower',150,revision),900)
+    assert.equal(buildingHealth('tower',{tech:['pulley','concrete','buildingCodes']},revision),900)
+    assert.equal(fortRefund('gate',30,1,3,revision),10)
+    assert.equal(fortTowerRange(revision),9)
+    assert.equal(kernel.tower_damage(revision,9,true),12)
+    assert.equal(kernel.tower_damage(revision,9.001,true),0)
+    assert.equal(kernel.tower_reload(revision),10)
+    assert.ok(kernel.tower_prefer(revision,8,2,8,3))
+    assert.ok(!kernel.tower_prefer(revision,8,3,8,2))
+    assert.equal(fortIshtar(450,false,revision),675)
+    assert.equal(fortIshtar(450,true,revision),900)
+    assert.equal(fortScale(101,450,675,revision),152)
+    assert.equal(fortScale(300,900,450,revision),150)
+  }
+  for(const bad of [0,3]){
+    assert.equal(fortSpec('wall',bad),null)
+    assert.equal(fortAvailable('wall',3,bad),false)
+    assert.equal(fortSight('wall',0,bad),0)
+    assert.equal(fortHealth('wall',0,bad),0)
+    assert.equal(fortRefund('wall',15,1,3,bad),0)
+    assert.equal(fortTowerRange(bad),0)
+  }
+})
+
 for(const profile of ['EE','AoC']){
   const make=(opts={},count=2)=>createGame(count,{profile,startEpoch:14,stock:'deathmatch',...opts})
   test(profile+' atomic free wall drag, cancellation, visibility, save and replay',()=>{
     const game=make(),fog=updateVision(game)
+    assert.equal(game.forts,fortLatest)
     const data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
     const stock=game.players[0].stone
-    for(const bad of [{version:2},{endZ:NaN},{endX:49},{endZ:0},{ids:[1]},{endX:-10,endZ:16}]){
+    for(const bad of [{version:1},{version:3},{endZ:NaN},{endX:49},{endZ:0},{ids:[1]},{endX:-10,endZ:16}]){
       const before=checksum(game)
       assert.ok(command(game,0,{...line,...bad}))
       assert.equal(checksum(game),before)
@@ -37,6 +88,7 @@ for(const profile of ['EE','AoC']){
     recordOrder(data,0,1,line)
     const walls=game.entities.filter(e=>e.type==='wall')
     assert.equal(walls.length,4)
+    assert.ok(walls.every(wall=>!('facing' in wall)))
     assert.deepEqual([walls[0].x,walls[0].z,walls[3].x,walls[3].z],[line.x,line.z,line.endX,line.endZ])
     const cancel={type:'abandon',ids:[walls[3].id]}
     assert.equal(command(game,1,cancel),'ownership')
@@ -52,12 +104,44 @@ for(const profile of ['EE','AoC']){
       checkSave({...payload,format})
       assert.equal(checksum(replay(payload.replay,game.tick)),checksum(game))
     }
-    assert.ok(walls.slice(0,3).every(e=>e.hp===450&&!e.buildLeft))
-    data.replay.orders[0].cmd.version=2
-    assert.throws(()=>checkSave(data),/Mauerzug/)
+    assert.ok(walls.slice(0,3).every(e=>e.hp===fortSpec('wall',game.forts).hp&&!e.buildLeft))
+    const partial={...walls[0],buildLeft:walls[0].buildTotal>>1}
+    assert.equal(refund(partial,'stone',game.forts),7)
     data.replay.orders[0].cmd.version=1
-    data.replay.initial.game.forts=2
+    assert.throws(()=>checkSave(data),/Mauerzug/)
+    data.replay.orders[0].cmd.version=line.version
+    data.replay.initial.game.forts=3
     assert.throws(()=>checkSave(data),/Befestigung/)
+  })
+
+  test(profile+' revision 1 saves and replays remain readable',()=>{
+    const game=make()
+    game.forts=1
+    const legacy={...line,version:1}
+    const fog=updateVision(game)
+    const data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
+    const before=checksum(game)
+    assert.equal(command(game,0,{...legacy,version:2}),'invalid')
+    assert.equal(checksum(game),before)
+    assert.equal(command(game,0,legacy),null)
+    recordOrder(data,0,1,legacy)
+    run(game,40)
+    data.fog=updateVision(game,data.fog)
+    const {payload,format}=JSON.parse(JSON.stringify(encodeMatch(data)))
+    assert.equal(format.components.forts,1)
+    checkSave({...payload,format})
+    assert.equal(checksum(replay(payload.replay,40)),checksum(game))
+    const wrong=JSON.parse(JSON.stringify({...payload,format}))
+    wrong.replay.orders[0].cmd.version=2
+    assert.throws(()=>checkSave(wrong),/Mauerzug/)
+    const unsupported=JSON.parse(JSON.stringify({...payload,format}))
+    unsupported.game.forts=3
+    unsupported.replay.initial.game.forts=3
+    unsupported.replay.orders=[]
+    assert.throws(()=>checkSave(unsupported),/Befestigungsversion/)
+    const bare=make()
+    delete bare.forts
+    checkSave({version:1,seats:['a','b'],game:bare})
   })
 
   test(profile+' early towers, old saves, allied passage, hostile detour and destruction',()=>{
@@ -66,6 +150,8 @@ for(const profile of ['EE','AoC']){
     assert.equal(command(early,0,build('tower')),null)
     const game=make({},3)
     delete game.forts
+    assert.equal(command(game,0,build('gate')),'epoch')
+    game.forts=3
     assert.equal(command(game,0,build('gate')),'epoch')
     game.forts=1
     const gate=complete(game,build('gate'))
@@ -93,6 +179,42 @@ for(const profile of ['EE','AoC']){
     assert.ok(!game.entities.includes(gate))
   })
 
+  test(profile+' own and allied units pass a slanting wall gate while enemies detour',()=>{
+    const game=make({},3)
+    const gate=complete(game,build('gate'))
+    const u=Math.SQRT1_2,nx=-u,nz=u
+    const walls=[]
+    for(const sign of [-1,1]){
+      const a={x:gate.x+sign*2.5*u,z:gate.z+sign*2.5*u}
+      const b={x:gate.x+sign*4.17*u,z:gate.z+sign*4.17*u}
+      assert.equal(command(game,0,{type:'wallLine',version:game.forts,ids,x:a.x,z:a.z,endX:b.x,endZ:b.z}),null)
+    }
+    for(const wall of game.entities.filter(e=>e.type==='wall')){
+      wall.buildLeft=0
+      delete wall.planned
+      wall.hp=wall.maxHp=fortSpec('wall',game.forts).hp
+      walls.push(wall)
+    }
+    assert.equal(walls.length,4)
+    for(const wall of walls)assert.ok(Math.abs((wall.x-gate.x)*u+(wall.z-gate.z)*u)>=2.5-1e-8)
+    for(const owner of [0,1]){
+      for(const allied of [true,false]){
+        const match=structuredClone(game)
+        match.teams=allied?[0,0,2]:[0,1,2]
+        const unit=match.entities.find(e=>e.owner===owner&&e.type==='villager')
+        Object.assign(unit,{x:gate.x+nx*4,z:gate.z+nz*4})
+        assert.equal(command(match,owner,{type:'move',ids:[unit.id],x:gate.x-nx*3,z:gate.z-nz*3}),null)
+        let closest=Infinity
+        for(let i=0;i<100;i++){
+          step(match)
+          closest=Math.min(closest,Math.hypot(unit.x-gate.x,unit.z-gate.z))
+        }
+        assert.ok(owner===0||allied?closest<.3:closest>=1.6-1e-8)
+        assert.ok(Math.hypot(unit.x-(gate.x-nx*3),unit.z-(gate.z-nz*3))<.1)
+      }
+    }
+  })
+
   test(profile+' tower only fires on hostile troops in reach',()=>{
     const game=make({},3),tower=complete(game,build('tower'))
     const enemy=game.entities.find(e=>e.owner===1&&e.type==='villager')
@@ -110,25 +232,28 @@ for(const profile of ['EE','AoC']){
   })
 
   for(const moraleMode of ['scenario','tournament']){
-    test(profile+' Ishtar before and after construction, wounds and final loss · '+moraleMode,()=>{
-      const game=make({moraleMode})
-      const wall=complete(game,build('wall')),gate=complete(game,build('gate',-21,10))
-      wall.hp=101
-      const first=complete(game,build('ishtar',-3.125,10))
-      const tower=complete(game,build('tower',-25,15))
-      const second=complete(game,build('ishtar',7.125,10))
-      const factor=moraleMode==='tournament'?2:1.5
-      first.hp=0
-      step(game)
-      for(const e of [wall,gate,tower])assert.equal(e.maxHp,forts[e.type].hp*factor)
-      assert.equal(wall.hp,Math.ceil(101*factor))
-      tower.hp=300
-      checkSave({version:1,seats:['a','b'],game})
-      second.hp=0
-      step(game)
-      assert.equal(wall.hp,101)
-      assert.equal(tower.hp,300/factor)
-      for(const e of [wall,gate,tower])assert.equal(e.maxHp,forts[e.type].hp)
-    })
+    for(const revision of [1,2]){
+      test(profile+' Ishtar before and after construction, wounds and final loss · '+moraleMode+' · v'+revision,()=>{
+        const game=make({moraleMode})
+        game.forts=revision
+        const wall=complete(game,build('wall')),gate=complete(game,build('gate',-21,10))
+        wall.hp=101
+        const first=complete(game,build('ishtar',-3.125,10))
+        const tower=complete(game,build('tower',-25,15))
+        const second=complete(game,build('ishtar',7.125,10))
+        const factor=moraleMode==='tournament'?2:1.5
+        first.hp=0
+        step(game)
+        for(const e of [wall,gate,tower])assert.equal(e.maxHp,fortSpec(e.type,revision).hp*factor)
+        assert.equal(wall.hp,Math.ceil(101*factor))
+        tower.hp=300
+        checkSave({version:1,seats:['a','b'],game})
+        second.hp=0
+        step(game)
+        assert.equal(wall.hp,101)
+        assert.equal(tower.hp,300/factor)
+        for(const e of [wall,gate,tower])assert.equal(e.maxHp,fortSpec(e.type,revision).hp)
+      })
+    }
   }
 }

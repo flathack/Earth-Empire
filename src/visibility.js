@@ -22,8 +22,8 @@ function access(vision,e,width,own=false,memory=false){
 const stationary = e => e.owner === -1 && e.type!=='deer' && e.type!=='carcass' || isBuilding(e.type)
 const visible = (vision,entity,width) => access(vision,entity,width)===PUBLIC
 
-export function seesContact(observer,target,extra=0,settings){
-  return !target.planned&&!!kernel.vision_covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.type,extra),worldSize(settings))
+export function seesContact(observer,target,extra=0,settings,forts){
+  return !target.planned&&!!kernel.vision_covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.type,extra,forts),worldSize(settings))
 }
 
 function mask(game,player,entities,old,revealMap,sight,width){
@@ -40,7 +40,7 @@ function mask(game,player,entities,old,revealMap,sight,width){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
     if(mutual(game,player,e.owner)){
-      kernel.vision_reveal(e.x,e.z,sightRadius(e.type,sight[e.owner]),width)
+      kernel.vision_reveal(e.x,e.z,sightRadius(e.type,sight[e.owner],game.forts),width)
     }
   }
   return grid.toString('ascii')
@@ -146,7 +146,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   if(revealTerrain&&role!=='closed')vision=vision.replaceAll('0','1')
   if(!spectator&&!revealTerrain&&game.wonders)vision=pharosTerrain(game,player,vision)
   return {
-    ...(game.forts?{forts:1}:{}),
+    ...(game.forts?{forts:game.forts}:{}),
     ...(game.wonders?{wonders:1,populationShift:populationDelta(game,player),
       ...(game.wonderClocks?{wonderClocks:game.wonderClocks}:{}),
       ...(game.wonderVictory?{wonderVictory:true,victors:game.victors}:{})}:{}),

@@ -2,7 +2,7 @@ import {kernel} from './kernel.js'
 import {hasRiver,isGenerated,terrainSite,landing} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
 import {wonders,isWonder} from './wonders.js'
-import {forts} from './forts.js'
+import {forts,fortLatest,isFort,fortSpec,fortRefund} from './forts.js'
 export const buildings={
   ...forts,
   ...Object.fromEntries(Object.entries(wonders).map(([kind,[,metal]])=>
@@ -23,7 +23,11 @@ export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([ty
   [type,price]))
 
 // Until verified in a live match, round down the unused share per resource.
-export function refund(site,resource='wood'){
+export function refund(site,resource='wood',revision=fortLatest){
+  if(isFort(site.type)){
+    const spec=fortSpec(site.type,revision)
+    return spec?fortRefund(site.type,spec[resource]??0,site.buildLeft,site.buildTotal,revision):0
+  }
   return kernel.building_refund(buildingCosts[site.type][resource],site.buildLeft,site.buildTotal)
 }
 

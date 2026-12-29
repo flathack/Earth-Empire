@@ -1,0 +1,40 @@
+# Befestigungen in öffentlichen Angaben
+
+Stand 29.12.2026 · Öffentliche Quellen, nicht lokal gegen die Gold-Installation geprüft. Die lokalen Tabellen unter `local/recherche/` und kontrollierte Partien stehen für diesen Abgleich noch aus (#177).
+
+## Mauern, Tore und Wachtürme
+
+Die Community-Datenblätter von Empire Earth Heaven nennen für das Grundspiel getrennte Werte je Epoche:
+
+| Bauwerk | Erste Epoche | Preis | Bauzeit | Grund-TP | Sicht | Sonstiges |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| Mauerstück | III (Kupferzeit) | 10 Stein | 15 s | 7.000 | 1 | 1 × 1, wird an Stadtzentrum oder Hauptstadt modernisiert |
+| Tor | III | kostenlose Umwandlung eines geraden Mauerzugs | ohne Bürger, sofort | 14.000 | 2 | 5 × 1, Umwandlung aus mindestens 5 aufeinanderfolgenden Mauerstücken |
+| Wachturm | I (Vorzeit) | 175 Stein | 143 s | 1.000 | 4 | Angriff 50, Reichweite 4; Modernisierung an Stadtzentrum oder Hauptstadt |
+
+Weitere öffentliche Angaben nennen im Turniermodus 210 Stein für Türme sowie reduzierte Trefferpunkte für Türme, Mauern und Tore. Die Angaben stammen aus [Wall](https://ee.heavengames.com/eeh/gameinfo/buildings/wall/), [Gate](https://ee.heavengames.com/eeh/gameinfo/buildings/gate/), [Tower](https://ee.heavengames.com/eeh/gameinfo/buildings/tower/) und [Buildings](https://ee.heavengames.com/eeh/gameinfo/buildings/).
+
+## Umwandlung von Mauerstücken in Tore
+
+Mauern werden als Linie zwischen zwei Punkten gebaut. Ein Tor kann laut den öffentlichen Angaben nur auf einem geraden Abschnitt aus mindestens fünf aufeinanderfolgenden Mauerstücken gesetzt werden. Ausgewählte Mauerstücke werden dabei ohne zusätzliche Kosten, ohne Bürger und unmittelbar in ein Tor umgewandelt. Das Tor lässt eigene und verbündete Einheiten passieren. Der [Leitfaden im Handbuch](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=56) beschreibt den Grundablauf der Mauererrichtung; die genaue Umwandlungsregel ist hier nur über die öffentlichen Datenblätter belegt.
+
+Flusswacht bildet Tore derzeit als eigenständige, frei platzierte Bauwerke mit eigenem Preis und eigener Bauzeit ab. Die kostenlose Umwandlung eines bestehenden Mauerzugs ist eine offene Abweichung, weil dafür zuerst die lokale Originalprüfung und eine Zuordnung zur freien Geometrie in Flusswacht nötig sind.
+
+## Modernisierung
+
+Für Mauern, Tore und Türme nennt die öffentliche Verteidigungsforschung eine gemeinsame Reihe „Walls and Towers“ ab Epoche III mit weiteren Stufen in IV, VI, VIII, X und XIII; AoC ergänzt eine Stufe in XV. Die Stufen kosten 50, 100, 150, 200, 250, 300 und in AoC 100 Stein und dauern jeweils 45 Sekunden. Die angegebenen Zuwächse liegen bei Trefferpunkten, teils zusätzlich bei Turmreichweite. Quelle: [Technologies – Defense](https://ee.heavengames.com/eeh/gameinfo/technologies/defense/).
+
+Das Projekt hat diese separate Befestigungsforschung noch nicht umgesetzt. Die Universität erhöht in Flusswacht aktuell die Sicht von Befestigungen, aber nicht ihre Trefferpunkte; die Projekttabelle für Verteidigungsstufen bleibt offen.
+
+## Trennung der Kennungen
+
+Die drei Befestigungen verwenden in Flusswacht eigene Projektkennungen: Mauer 65537 (`0x10001`), Turm 65538 (`0x10002`) und Tor 65539 (`0x10003`), jeweils mit Projektfamilie 3. Sie stehen in [forts.rs](../../crates/earth-sim/src/forts.rs) und werden vom [Katalogprüfer](../../tools/rules/src/lib.rs) sowie im Schadensmodell zentral verwendet. Der Abgleich mit den lokalen Gold-Objektfamilien lässt diese Kennungen bewusst aus, damit sie nicht mit 16-Bit-Editionsobjekten verwechselt werden.
+
+## Offene lokale Prüfung
+
+Auf dem aktuellen Rechner fehlen die lokalen Rohdaten und die Vergleichsinstallation. Deshalb sind die obigen Werte weder als Gold-Messung noch als Grundlage für eine Änderung der Projektwerte belegt. Offen bleiben:
+
+- lokale Bau- und Kampftabellen beider Profile je Epoche, beginnend mit der Kupferzeit und getrennt nach Turm, Mauer und Tor,
+- kontrollierte Partien für Preis, Bauzeit, Trefferpunkte, Modernisierung, Sicht und Schaden,
+- die Einordnung der Turnier- und AoC-Abweichungen,
+- die kostenlose Mauer→Tor-Umwandlung und die getrennte Modernisierungskette.

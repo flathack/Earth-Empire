@@ -47,6 +47,7 @@ async function until(test,ms=12000){
 }
 try{
   await join(1)
+  await until(()=>games[0]?.forts===2&&games[1]?.forts===2)
   await a.mouse.move(510,330)
   await a.mouse.down()
   await a.mouse.move(650,398,{steps:3})
@@ -80,6 +81,13 @@ try{
   await a.click('#sight-mode')
   await a.locator('#sight-mode[data-mode=solid]').waitFor()
   await snap('built')
+  await a.mouse.move(640,400)
+  await a.mouse.wheel(0,-1000)
+  await a.waitForTimeout(300)
+  await snap('near')
+  await a.mouse.wheel(0,1400)
+  await a.waitForTimeout(300)
+  await snap('strategic')
   const forts=g=>g.entities.filter(e=>['wall','gate','tower'].includes(e.type))
     .map(({id,type,owner,x,z,buildLeft})=>({id,type,owner,x,z,buildLeft}))
   const saved=forts(games[0]),before=games[0].tick

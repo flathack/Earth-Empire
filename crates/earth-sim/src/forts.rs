@@ -1,17 +1,145 @@
-//! Free fortifications, revision 1. Distances are world metres.
-//! A wall chain leaves less than a pedestrian diameter between neighbours.
+//! Free fortifications. Distances are world metres.
+//! Revision 1 preserves the values first shipped in #176. Revision 2 keeps
+//! those provisional balance values and makes the complete rule table
+//! (prices, refunds, tower fire, upgrades, sight and Ishtar) explicit in the
+//! deterministic core. A wall chain leaves less than a pedestrian diameter
+//! between neighbours.
+use crate::construction::building_refund;
+use crate::vision::vision_radius;
+use crate::wonder_effects::{wonder_ishtar, wonder_scale};
+
+pub const LATEST: u32 = 2;
+pub const KIND_WALL: u32 = 1;
+pub const KIND_GATE: u32 = 2;
+pub const KIND_TOWER: u32 = 3;
+pub const FAMILY: u8 = 3;
+pub const WALL_OBJECT: u32 = 0x10001;
+pub const TOWER_OBJECT: u32 = 0x10002;
+pub const GATE_OBJECT: u32 = 0x10003;
+
+#[derive(Clone, Copy)]
+struct Fort {
+    wood: u32,
+    stone: u32,
+    ticks: u32,
+    hp: u32,
+}
+
+// Project values until the local comparison matches are available.
+const PROJECT: [Fort; 3] = [
+    Fort {
+        wood: 0,
+        stone: 15,
+        ticks: 35,
+        hp: 450,
+    },
+    Fort {
+        wood: 30,
+        stone: 60,
+        ticks: 90,
+        hp: 750,
+    },
+    Fort {
+        wood: 75,
+        stone: 100,
+        ticks: 140,
+        hp: 900,
+    },
+];
+
+fn fort(revision: u32, kind: u32) -> Option<Fort> {
+    let table: &[Fort; 3] = match revision {
+        1 | 2 => &PROJECT,
+        _ => return None,
+    };
+    let index = match kind {
+        KIND_WALL => 0,
+        KIND_GATE => 1,
+        KIND_TOWER => 2,
+        _ => return None,
+    };
+    Some(table[index])
+}
+
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn fort_available(kind: u32, epoch: u32) -> bool {
+pub extern "C" fn fort_latest() -> u32 {
+    LATEST
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_supported(revision: u32) -> bool {
+    matches!(revision, 1 | 2)
+}
+
+/// Project identifiers stay outside the edition object families.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_object(kind: u32) -> u32 {
     match kind {
-        1 | 2 => (3..=15).contains(&epoch),
-        3 => (1..=15).contains(&epoch),
-        _ => false,
+        KIND_WALL => WALL_OBJECT,
+        KIND_GATE => GATE_OBJECT,
+        KIND_TOWER => TOWER_OBJECT,
+        _ => 0,
     }
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn gate_passable(remaining: u32, mutual: bool) -> bool {
-    remaining == 0 && mutual
+pub extern "C" fn fort_available(revision: u32, kind: u32, epoch: u32) -> bool {
+    match revision {
+        1 | 2 => match kind {
+            KIND_WALL | KIND_GATE => (3..=15).contains(&epoch),
+            KIND_TOWER => (1..=15).contains(&epoch),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// Resource fields follow the shared tribute order: 0 food, 1 wood, 2 stone,
+/// 3 gold, 4 iron.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_price(revision: u32, kind: u32, resource: u32) -> u32 {
+    let Some(f) = fort(revision, kind) else {
+        return 0;
+    };
+    match resource {
+        1 => f.wood,
+        2 => f.stone,
+        _ => 0,
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_ticks(revision: u32, kind: u32) -> u32 {
+    fort(revision, kind).map_or(0, |f| f.ticks)
+}
+
+/// Generic university stability research never upgrades fortifications.
+/// Fort-specific modernization is a separate rule and still open.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_hp(revision: u32, kind: u32, building_bonus: u32) -> u32 {
+    let _ = building_bonus;
+    fort(revision, kind).map_or(0, |f| f.hp)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_sight(revision: u32, kind: u32, extra: u32) -> u32 {
+    if fort(revision, kind).is_none() {
+        return 0;
+    }
+    vision_radius(true, false, extra)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_refund(revision: u32, cost: f64, left: f64, total: f64) -> f64 {
+    if !fort_supported(revision) {
+        return 0.;
+    }
+    building_refund(cost, left, total)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn gate_passable(revision: u32, remaining: u32, mutual: bool) -> bool {
+    fort_supported(revision) && remaining == 0 && mutual
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -35,8 +163,13 @@ pub extern "C" fn wall_axis(a: f64, b: f64, index: u32, count: u32) -> f64 {
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn tower_damage(distance: f64, hostile: bool) -> u32 {
-    if hostile && (0.0..=9.).contains(&distance) {
+pub extern "C" fn tower_range(revision: u32) -> f64 {
+    if fort_supported(revision) { 9. } else { 0. }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn tower_damage(revision: u32, distance: f64, hostile: bool) -> u32 {
+    if hostile && (0.0..=tower_range(revision)).contains(&distance) && fort_supported(revision) {
         12
     } else {
         0
@@ -45,18 +178,43 @@ pub extern "C" fn tower_damage(distance: f64, hostile: bool) -> u32 {
 
 /// Select the nearest eligible target, breaking ties by stable entity ID.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn tower_prefer(distance: f64, id: u32, best: f64, previous: u32) -> bool {
-    distance < best || (distance == best && id < previous)
+pub extern "C" fn tower_prefer(
+    revision: u32,
+    distance: f64,
+    id: u32,
+    best: f64,
+    previous: u32,
+) -> bool {
+    fort_supported(revision) && (distance < best || (distance == best && id < previous))
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn tower_reload() -> u32 {
-    10
+pub extern "C" fn tower_reload(revision: u32) -> u32 {
+    if fort_supported(revision) { 10 } else { 0 }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_ishtar(revision: u32, base: u32, tournament: bool) -> u32 {
+    if fort_supported(revision) {
+        wonder_ishtar(base, tournament)
+    } else {
+        base
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_scale(revision: u32, hp: u32, previous: u32, next: u32) -> u32 {
+    if fort_supported(revision) {
+        wonder_scale(hp, previous, next)
+    } else {
+        hp
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn exact_endpoints_and_no_walkable_gaps() {
         for i in 100..=4800 {
@@ -71,18 +229,90 @@ mod tests {
             assert_eq!(wall_count(d, 0.), 0);
         }
     }
+
     #[test]
-    fn access_and_defence() {
-        assert!(gate_passable(0, true));
-        assert!(!gate_passable(1, true));
-        assert!(!gate_passable(0, false));
-        assert!(fort_available(3, 1));
-        assert!(!fort_available(2, 2));
-        assert!(fort_available(1, 3));
-        assert_eq!(tower_damage(9., true), 12);
-        assert_eq!(tower_damage(9.001, true), 0);
-        assert_eq!(tower_damage(1., false), 0);
-        assert!(tower_prefer(8., 2, 8., 3));
-        assert!(!tower_prefer(8., 3, 8., 2));
+    fn revisions_preserve_the_table_and_version_every_rule() {
+        assert_eq!(fort_latest(), 2);
+        assert_eq!(fort_object(KIND_WALL), 0x10001);
+        assert_eq!(fort_object(KIND_GATE), 0x10003);
+        assert_eq!(fort_object(KIND_TOWER), 0x10002);
+        assert_eq!(fort_object(99), 0);
+        for revision in [1, 2] {
+            assert!(fort_supported(revision));
+            for kind in [KIND_WALL, KIND_GATE, KIND_TOWER] {
+                assert!(!fort_available(revision, kind, 0));
+            }
+            assert!(fort_available(revision, KIND_WALL, 3));
+            assert!(!fort_available(revision, KIND_WALL, 2));
+            assert!(fort_available(revision, KIND_GATE, 3));
+            assert!(fort_available(revision, KIND_TOWER, 1));
+            assert_eq!(
+                [
+                    fort_price(revision, KIND_WALL, 2),
+                    fort_price(revision, KIND_WALL, 1),
+                    fort_ticks(revision, KIND_WALL),
+                    fort_hp(revision, KIND_WALL, 0),
+                ],
+                [15, 0, 35, 450]
+            );
+            assert_eq!(
+                [
+                    fort_price(revision, KIND_GATE, 2),
+                    fort_price(revision, KIND_GATE, 1),
+                    fort_ticks(revision, KIND_GATE),
+                    fort_hp(revision, KIND_GATE, 150),
+                ],
+                [60, 30, 90, 750]
+            );
+            assert_eq!(
+                [
+                    fort_price(revision, KIND_TOWER, 2),
+                    fort_price(revision, KIND_TOWER, 1),
+                    fort_ticks(revision, KIND_TOWER),
+                    fort_hp(revision, KIND_TOWER, 150),
+                ],
+                [100, 75, 140, 900]
+            );
+            assert_eq!(fort_sight(revision, KIND_WALL, 0), 12);
+            assert_eq!(fort_sight(revision, KIND_TOWER, 3), 15);
+            assert_eq!(fort_refund(revision, 150., 1., 3.), 50.);
+            assert_eq!(fort_refund(revision, 100., 2., 3.), 66.);
+            assert!(gate_passable(revision, 0, true));
+            assert!(!gate_passable(revision, 1, true));
+            assert!(!gate_passable(revision, 0, false));
+            assert_eq!(tower_range(revision), 9.);
+            assert_eq!(tower_damage(revision, 9., true), 12);
+            assert_eq!(tower_damage(revision, 9.001, true), 0);
+            assert_eq!(tower_damage(revision, 1., false), 0);
+            assert!(tower_prefer(revision, 8., 2, 8., 3));
+            assert!(!tower_prefer(revision, 8., 3, 8., 2));
+            assert_eq!(tower_reload(revision), 10);
+            assert_eq!(fort_ishtar(revision, 450, false), 675);
+            assert_eq!(fort_ishtar(revision, 450, true), 900);
+            assert_eq!(fort_scale(revision, 101, 450, 675), 152);
+            assert_eq!(fort_scale(revision, 300, 900, 450), 150);
+        }
+    }
+
+    #[test]
+    fn unsupported_revisions_fail_closed() {
+        for revision in [0, 3, u32::MAX] {
+            assert!(!fort_supported(revision));
+            assert!(!fort_available(revision, KIND_WALL, 3));
+            assert_eq!(fort_price(revision, KIND_WALL, 2), 0);
+            assert_eq!(fort_ticks(revision, KIND_WALL), 0);
+            assert_eq!(fort_hp(revision, KIND_WALL, 0), 0);
+            assert_eq!(fort_sight(revision, KIND_WALL, 0), 0);
+            assert_eq!(fort_refund(revision, 15., 1., 2.), 0.);
+            assert!(!gate_passable(revision, 0, true));
+            assert_eq!(tower_range(revision), 0.);
+            assert_eq!(tower_damage(revision, 1., true), 0);
+            assert!(!tower_prefer(revision, 1., 1, 2., 2));
+            assert_eq!(tower_reload(revision), 0);
+            assert_eq!(fort_ishtar(revision, 450, true), 450);
+            assert_eq!(fort_scale(revision, 101, 450, 675), 101);
+        }
+        assert_eq!(fort_price(1, 99, 2), 0);
+        assert_eq!(fort_ticks(1, 0), 0);
     }
 }

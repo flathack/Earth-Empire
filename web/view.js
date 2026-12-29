@@ -14,6 +14,7 @@ import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
 import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine} from './forts.js'
+import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder} from './wonders.js'
 import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
 import {scaffold} from './scaffold.js'
@@ -226,7 +227,7 @@ export async function view(canvas,map,onRecovered,measure){
     // Draw the selected building's own range, excluding shared team vision.
     ranges(state,focus)
     if(focus&&game.players[focus.owner]&&isBuilding(focus.type)&&focus.hp>0&&!focus.planned){
-      const {x,z,type,owner}=focus,r=sightRadius(type,sightBonus(game.players[owner]))
+      const {x,z,type,owner}=focus,r=sightRadius(type,sightBonus(game.players[owner]),game.forts)
       if(!sight||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
         const path=new Path2D()
         for(const [col,row] of sightOutline(x,z,r,width))path.lineTo(col*172/100,row*172/100)
@@ -269,6 +270,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.owner=e.owner
         node.userData.type=e.type
         node.userData.unit=e.unit
+        node.userData.facing=old?.userData.facing??0
         if(old){removeNode(old);node.rotation.copy(old.rotation)}
         node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
         node.userData.id=e.id
@@ -320,6 +322,9 @@ export async function view(canvas,map,onRecovered,measure){
           child.position.y=[0,.36,2.7][phase]*(1-fraction)
         }
       }else if(isFort(e.type)){
+        const facing=fortFacing(e.type,e,state.entities,node.userData.facing??node.rotation.y)
+        node.userData.facing=facing
+        node.rotation.y=facing
         node.children[0].scale.y=e.buildLeft?Math.max(.02,1-e.buildLeft/e.buildTotal):1
       }else if(isWonder(e.type)){
         wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
@@ -418,6 +423,11 @@ export async function view(canvas,map,onRecovered,measure){
     if(kind==='dock')alignDock(ghost,sitePoint)
     else if(generated)ghost.getObjectByName('ground-support').place(generated,ghost,sitePoint)
     const points=wallStart?wallLine(wallStart,sitePoint):[sitePoint]
+    const facing=wallStart?lineFacing(wallStart,sitePoint):0
+    if(isFort(kind)){
+      ghost.rotation.y=wallStart?facing:
+        fortFacing(kind,{type:kind,owner,x:sitePoint.x,z:sitePoint.z},game.entities,0)
+    }
     for(let i=0;i<points.length-1;i++){
       if(!sections[i]){
         sections[i]=ghost.clone()
@@ -430,6 +440,7 @@ export async function view(canvas,map,onRecovered,measure){
       const {x,z}=points[i]
       sections[i].visible=true
       sections[i].position.set(x,height(x,z),z)
+      sections[i].rotation.y=facing
       if(generated)sections[i].getObjectByName('ground-support').place(generated,sections[i],points[i])
     }
     const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings).error)||

@@ -26,15 +26,27 @@ Beide Endpunkte eines Mauerzugs bleiben frei. Bei 1 bis 48 Metern verteilt der [
 
 Fertige Tore lassen eigene und gegenseitig verbündete Fußtruppen passieren. Feinde müssen den Weg außen herum nehmen oder eine Bresche schlagen. Der Turm fügt der nächsten feindlichen Fußtruppe im Umkreis von neun Metern alle zehn Schritte 12 Schadenspunkte zu. Bei gleicher Entfernung entscheidet die kleinere Objektkennung. Das [Ischtar-Tor](wunder-effekte.md) erhöht die maximalen Trefferpunkte fertiger Befestigungen um 50 Prozent, im Turniermodus um 100 Prozent. Der Verlust der letzten Kopie hebt die Verstärkung wieder auf.
 
+Torbögen, Mauerköpfe und die durchgehenden Steinlagen richten sich nach der freien Richtung des Mauerzugs. Die Ausrichtung wird nur beim Zeichnen aus den benachbarten Mauerpositionen abgeleitet; sie wird nicht gespeichert und ändert weder Baukosten noch Wegfindung. Vorschau, Bauphasen und Zerstörung verwenden dieselbe Richtung. Für ein einzelnes Bauwerk oder nach dem Verlust aller Nachbarn bleibt die letzte Ausrichtung erhalten. Eigene und verbündete Einheiten passieren Tore an geraden und schrägen Mauerzügen; Feinde umgehen sie. Die Mauerstücke sind entlang der Zugachse länger als tief, die Torbögen liegen auf derselben Achse und die Steinlagen laufen in Richtung des Zugs.
+
+### Regeln und Versionierung
+
+Die Regeln liegen versioniert im [Rust-Kern](../crates/earth-sim/src/forts.rs). Revision 1 entspricht der ersten Fassung aus #176 und bleibt für bestehende Spielstände und Wiederholungen erhalten. Neue reguläre Partien verwenden die optionale Speicherkomponente `forts: 2` und den Befehl `wallLine` in Version 2; die Nachrichtenversion muss zur Partieversion passen.
+
+- Preise, Arbeitsschritte und Grund-TP je Bauwerk stammen aus der versionierten Tabelle.
+- Erstattung, Turmreichweite, Schaden, Zielauswahl, Nachladezeit, Sicht und die Ischtar-Skalierung werden mit derselben Revision abgefragt.
+- Die Universität erhöht in beiden Revisionen die Sicht von Befestigungen, aber nicht ihre Trefferpunkte. Eine eigene Modernisierungsreihe für Mauern, Tore und Türme ist noch nicht umgesetzt.
+- Spielstände mit `forts: 1` werden weiter gelesen und mit ihren alten Werten geprüft. Ältere Spielstände ohne das Feld bleiben ohne Befestigungsbau lesbar. Eine unbekannte Revision wird abgelehnt.
+- Die Projektkennungen 65537 (Mauer), 65538 (Turm) und 65539 (Tor) mit Familie 3 sind von den Editionsfamilien getrennt und zentral im Kern abgelegt.
+
+[Simulationstests](../tests/forts.test.js) prüfen beide Profile, alte Spielstände mit Revision 1, Revision 2, Kosten, Erstattung, Abbruch, Sicht, gerades und schräges Tor, Wegfindung, Zerstörung, Turmzielauswahl, Ischtar mit beiden Revisionen und den unveränderten Speicher- und Wiederholungsablauf. [Ausrichtungstests](../tests/fort-orientation.test.js) prüfen gerade und schräge Mauerzüge, Tore und Türme an Mauerzügen, den Verlust von Nachbarn sowie die Geometrieachsen der Modelle.
+
 ### Messung und Grenzen
 
-Die [Einheitenübersicht](recherche/einheiten.md) nennt die Freigabeepochen. Preise, Größen, Bauzeiten, Trefferpunkte, Turmwirkung und Durchgangsregeln sind vorläufige Projektwerte. Für den Vergleich mit der Gold Edition fehlen lokale Vergleichspartien. Die drei Modelle und Symbole sind eigene Entwürfe. Der Torbogen hat eine feste Ausrichtung. Die Wegfindung verwendet kreisförmige Hindernisse.
-
-Neue reguläre Partien verwenden die optionale Speicherkomponente `forts: 1`. Ältere Spielstände und Szenarien behalten ihren bisherigen Umfang. Der Server validiert den Befehl `wallLine` in Version 1 und speichert Anfang und Ende für das Replay. [Simulationstests](../tests/forts.test.js) prüfen beide Profile, Sicht, Kosten, Abbruch, Wegfindung, Zerstörung, Speicherstände und den Verlust des Ischtar-Bonus.
+Die [Recherche zu Befestigungen](recherche/befestigungen.md) fasst öffentliche Angaben zu Mauer, Tor und Turm zusammen. Dort sind auch die kostenlose Mauer→Tor-Umwandlung aus mindestens fünf geraden Mauerstücken und die getrennte Modernisierungsreihe ab Epoche III beschrieben. Diese öffentlichen Werte weichen deutlich von den vorläufigen Projektwerten ab und sind nicht lokal gegen die Gold Edition geprüft. Lokale Tabellen und kontrollierte Partien fehlen auf diesem Rechner; deshalb bleiben die Projektwerte unverändert und die Umwandlung sowie die Modernisierung sind offene Abweichungen. Die drei Modelle und Symbole sind eigene Entwürfe. Die Wegfindung verwendet kreisförmige Hindernisse.
 
 ```sh
 npm run build:kernel
-node --test tests/forts.test.js
+node --test tests/forts.test.js tests/fort-orientation.test.js
 docker compose up -d --build --wait
 PROFILE=EE node tests/forts.mjs
 PROFILE=AoC node tests/forts.mjs
@@ -42,7 +54,7 @@ PROFILE=AoC node tests/forts.mjs
 
 Am 29.12.2026 liefen beide Profile mit je zwei Chromium-Clients gegen den nativen Rust-Server `earth-web` unter Linux mit Vulkan auf einem Ryzen 9 9900X3D und einer RTX 4090 bei 1280 × 800. Über 60 Bildintervalle nach dem Neuladen ergaben sich 60,0 FPS in EE und 59,0 FPS in AoC. Der Vergleich der deutschen und englischen Screenshots zeigte die vier Mauerstücke, das Tor und den Wachturm an denselben Positionen. Der Gegner sah außerhalb seiner Sichtweite keine Befestigungen. Die Messung gilt nur für diese kleine Szene.
 
-Ein zweiter Durchlauf mit Docker Compose, zwei Chromium-Clients pro Profil, Ryzen 7 7800X3D, RTX 5070 Ti und 1280 × 800 bestätigte [freie Vorschau](bilder/befestigungen/vorschau.jpg), [fertigen Bau](bilder/befestigungen/gebaut.jpg), Sichtschutz und Wiederverbindung. Nach dem Neuladen liefen 55,4 (EE) und 60,0 (AoC) Browser-Bildcallbacks pro Sekunde. Das misst die Taktung von `requestAnimationFrame`, keine Spielbildrate unter Last. Der Abgleich der Werte je Epoche, die Ausrichtung der Tore und die grafische Überarbeitung bleiben in #177 offen.
+Ein zweiter Durchlauf mit Docker Compose, zwei Chromium-Clients pro Profil, Ryzen 7 7800X3D, RTX 5070 Ti und 1280 × 800 bestätigte [freie Vorschau](bilder/befestigungen/vorschau.jpg), [fertigen Bau](bilder/befestigungen/gebaut.jpg), Sichtschutz und Wiederverbindung. Nach dem Neuladen liefen 55,4 (EE) und 60,0 (AoC) Browser-Bildcallbacks pro Sekunde. Das misst die Taktung von `requestAnimationFrame`, keine Spielbildrate unter Last. Beide Läufe zeigen Revision 1. Die Aufnahmen in `tests/forts.mjs` erfassen inzwischen zusätzlich Nahaufnahme und strategische Ansicht als `build/forts/<PROFIL>-near.jpg` und `build/forts/<PROFIL>-strategic.jpg`. Ein Docker-Lauf mit diesen Aufnahmen und die Beurteilung von Material, Schatten und Geometrie nach dem Qualitätsstandard aus #85 stehen auf diesem Rechner noch aus, weil Docker und Chromium nicht installiert sind.
 
 ## Messungen und Entscheidungen
 

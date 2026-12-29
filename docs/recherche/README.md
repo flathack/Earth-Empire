@@ -4,7 +4,7 @@ Stand 29.12.2026 · Betrachtet werden das Grundspiel und separat The Art of Conq
 
 [Spielumfang, Kampagnenvergleich und Prüfplan](spielumfang.md)
 
-[Alle 15 Epochen mit militärischen und wirtschaftlichen Schwerpunkten](epochen.csv) · [Forschung nach Wirkung und Epoche](forschung.md) · [Gebäude, Truppengattungen und Konter](einheiten.md)
+[Alle 15 Epochen mit militärischen und wirtschaftlichen Schwerpunkten](epochen.csv) · [Forschung nach Wirkung und Epoche](forschung.md) · [Gebäude, Truppengattungen und Konter](einheiten.md) · [Befestigungen in öffentlichen Angaben](befestigungen.md)
 
 ## Was ein Epochenwechsel tatsächlich bewirkt
 
