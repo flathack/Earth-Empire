@@ -44,7 +44,21 @@ try{
       lakeShore:!!k.space_dock_valid(1,15,-42,0),
       deepSpace:!!k.space_dock_valid(1,15,0,0),
     }
-    return {traces,meta:{version:k.orbit_version(),powers,docks}}
+    const repair={
+      epoch:k.space_dock_repair_epoch(),
+      ticks:k.space_dock_repair_ticks(),
+      food:k.space_dock_repair_cost(0),
+      gold:k.space_dock_repair_cost(1),
+      unknown:k.space_dock_repair_cost(2),
+      aoc15:!!k.space_dock_repair_enabled(1,15),
+      ee15:!!k.space_dock_repair_enabled(0,15),
+      aoc14:!!k.space_dock_repair_enabled(1,14),
+      rate:k.space_dock_repair_rate(0),
+      upgradedRate:k.space_dock_repair_rate(1),
+      radius:k.space_dock_repair_radius(0),
+      upgradedRadius:k.space_dock_repair_radius(1),
+    }
+    return {traces,meta:{version:k.orbit_version(),powers,docks,repair}}
   },{exampleData:exampleWasm,kernelData:kernelWasm})
 
   assert.deepEqual(traces,native)
@@ -73,6 +87,11 @@ try{
   assert.deepEqual(meta.docks,{
     borderAoc15:true,borderEe15:false,borderAoc14:false,
     inland:false,lakeShore:false,deepSpace:false,
+  })
+  assert.deepEqual(meta.repair,{
+    epoch:15,ticks:50,food:250,gold:200,unknown:0,
+    aoc15:true,ee15:false,aoc14:false,
+    rate:4,upgradedRate:8,radius:8,upgradedRadius:11,
   })
   console.log('orbit digital+isolation',traces[0].length,'matching ticks',browser.version())
   console.log('orbit space-age',traces[1].length,'matching ticks',browser.version())

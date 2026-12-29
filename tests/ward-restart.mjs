@@ -14,6 +14,7 @@ for(const profile of ['EE','AoC'])for(const [building,kind,price,threshold,start
   ...(profile==='AoC'?[
     ['temple','priestHp5',{gold:125},25,15],
     ['temple','prophetHp4',{gold:100},25,15],
+    ['hospital','spaceDockRepair',{food:250,gold:200},40,15],
   ]:[]),
 ])test(profile+' '+kind+' research survives a server restart',async t=>{
   const server=await setup(t)

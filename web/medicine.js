@@ -26,8 +26,23 @@ for(const [line,[effect,de,en]] of lines.entries()){
   }
   chains.set(effect,ids)
 }
+export const spaceDockResearch=[{id:'spaceDockRepair',site:'hospital',
+  epoch:kernel.space_dock_repair_epoch(),
+  price:{food:kernel.space_dock_repair_cost(0),gold:kernel.space_dock_repair_cost(1)},
+  ticks:kernel.space_dock_repair_ticks(),spaceDockRepair:1,
+  de:'Weltraumhafen-Reparatur',en:'Space Dock Repair'}]
+
 export function medicalRank(player,effect){
   return 1+chains.get(effect).findLastIndex(id=>player?.tech?.includes(id))
+}
+
+export function spaceDockRepairRank(player){
+  return player?.tech?.includes(spaceDockResearch[0].id)?1:0
+}
+
+export function spaceDockRepair(player){
+  const rank=spaceDockRepairRank(player)
+  return {rate:kernel.space_dock_repair_rate(rank),radius:kernel.space_dock_repair_radius(rank)}
 }
 
 export function careLabel(rank,lang){
@@ -36,6 +51,11 @@ export function careLabel(rank,lang){
 }
 
 export function medicalLabel(tech,lang,p){
+  if(tech.spaceDockRepair){
+    const {rate,radius}=spaceDockRepair({tech:[tech.id]})
+    return (lang==='de'?'Weltraumreparatur':'Space dock repair')+' · +'+rate+
+      (lang==='de'?' TP/s':' HP/s')+' · '+radius+' m'
+  }
   if(tech.healing)return careLabel(tech.healing,lang)
   if(tech.population)return (lang==='de'?'Bevölkerung':'Population')+' +'+kernel.medical_population(tech.population)
   if(tech.citizenSpeed)return (lang==='de'?'Bürger':'Citizen')+' · '+(kernel.medical_speed(tech.citizenSpeed)*10).toFixed(2)+' m/s'
