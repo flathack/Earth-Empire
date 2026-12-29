@@ -17,7 +17,7 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   wonder:{
-    builder:'wonderModel',module:'web/wonder-models.js',epochAware:false,
+    builder:'wonderModel',module:'web/wonder-models.js',epochAware:true,
     materials:['PBR clay/wood/reed maps with normal maps','vertex-coloured bronze and team cloth','castShadow/receiveShadow'],
     animations:['build-progress'],
     states:['planned','building','complete','damaged','destroyed'],

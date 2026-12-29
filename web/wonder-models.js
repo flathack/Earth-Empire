@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {finish} from './house.js'
+import {epochStyle} from './epoch-style.js'
 
 const {sin,cos,PI}=Math
 const marble=0xe7d9bb,stone=0xc4ad8c,base=0x9c866e,bronze=0xc5964d
@@ -7,10 +8,40 @@ const brick=0xb06a44,lapis=0x28567b,turquoise=0x3e827e,oak=0x663b25
 const cloth=Symbol('team')
 const cube=new T.BoxGeometry()
 const templates=new Map(),dyes=new Map(),stages=new WeakMap()
+const styles=[
+  {marble:0xe7d9bb,stone:0xc4ad8c,base:0x9c866e,bronze:0xc5964d,brick:0xb06a44,lapis:0x28567b,lapisDark:0x254972,turquoise:0x3e827e,pool:0x457775,oak:0x663b25,brickB:0xb07d57,brickC:0xc38f66,woodLight:0xa8724b,roofLight:0xc57750,roofDark:0x9e5436,brickDark:0x9f4f34,sand:0xd7b588,flame:0xffbb5b},
+  {marble:0xd6d0c0,stone:0xa8a291,base:0x7c766b,bronze:0x897755,brick:0x596268,lapis:0x364155,lapisDark:0x2b3445,turquoise:0x4c5f63,pool:0x4b6464,oak:0x4c3629,brickB:0xa19a89,brickC:0xb6af9c,woodLight:0x7d614a,roofLight:0x6b7578,roofDark:0x50595d,brickDark:0x4e565a,sand:0xbfb7a3,flame:0xffa64d},
+  {marble:0xccc4b1,stone:0xafa08c,base:0x827364,bronze:0x566165,brick:0xa85d46,lapis:0x3c5660,lapisDark:0x2d424b,turquoise:0x5a7b78,pool:0x55706f,oak:0x523b2d,brickB:0xb0654d,brickC:0xbf785e,woodLight:0x876049,roofLight:0xb56b50,roofDark:0x5b6467,brickDark:0x4d575a,sand:0xb9ae97,flame:0xffcb66},
+  {marble:0xd8ddda,stone:0x9da7a7,base:0x737e81,bronze:0x8d9a9f,brick:0x7d8c91,lapis:0x2e6f8f,lapisDark:0x235a75,turquoise:0x5ba1b1,pool:0x4f9db0,oak:0x60696b,brickB:0xb9c2c1,brickC:0xcbd2d0,woodLight:0x879496,roofLight:0x8fa2a8,roofDark:0x52646b,brickDark:0x52636b,sand:0xb6bfbb,flame:0xbfe8ff},
+]
+function recolor(color,style){
+  const p=styles[style]
+  switch(color){
+    case 0xe7d9bb: return p.marble
+    case 0xc4ad8c: return p.stone
+    case 0x9c866e: return p.base
+    case 0xc5964d: return p.bronze
+    case 0xb06a44: return p.brick
+    case 0x28567b: return p.lapis
+    case 0x254972: return p.lapisDark
+    case 0x3e827e: return p.turquoise
+    case 0x457775: return p.pool
+    case 0x663b25: return p.oak
+    case 0xb07d57: return p.brickB
+    case 0xc38f66: return p.brickC
+    case 0xa8724b: return p.woodLight
+    case 0xc57750: return p.roofLight
+    case 0x9e5436: return p.roofDark
+    case 0x9f4f34: return p.brickDark
+    case 0xd7b588: return p.sand
+    case 0xffbb5b: return p.flame
+    default: return color
+  }
+}
 
 // Place each architectural element directly in one indexed batch per finish.
 // UV distances are in world metres. Repeat the same masonry across all teams.
-function build(kind){
+function build(kind,style=0){
   const root=new T.Group(),batches=new Map()
   const transform=new T.Matrix4(),normalTransform=new T.Matrix3()
   const p=new T.Vector3(),n=new T.Vector3(),tint=new T.Color()
@@ -20,7 +51,7 @@ function build(kind){
     const b=batches.get(finishName),offset=b.position.length/3
     transform.makeRotationFromEuler(new T.Euler(0,yaw,roll,'YXZ')).scale(p.set(w,h,d)).setPosition(x,y,z)
     normalTransform.getNormalMatrix(transform)
-    tint.set(c===cloth?0xffffff:c).multiplyScalar(.96+.075*sin(41*x+91*y+67*z))
+    tint.set(c===cloth?0xffffff:recolor(c,style)).multiplyScalar(.96+.075*sin(41*x+91*y+67*z))
     const {position,normal}=shape.attributes
     let top=-Infinity
     for(let i=0;i<position.count;i++){
@@ -240,6 +271,181 @@ function build(kind){
     }
     place(new T.CylinderGeometry(3.18,3.18,2.84,48,1,true),stone,0,1.48,0)
   }else throw new RangeError('unknown wonder')
+  const cone=(c,x,y,z,r,h,sides=8,yaw=0)=>place(new T.ConeGeometry(r,h,sides),c,x,y+h/2,z,1,1,1,yaw)
+  const orb=(c,x,y,z,r)=>place(new T.SphereGeometry(r,10,7),c,x,y,z)
+  const ring=(c,x,y,z,r,tube)=>place(new T.TorusGeometry(r,tube,6,24).rotateX(PI/2),c,x,y,z)
+  if(style===1){
+    if(kind==='babel'){
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        box(stone,sx*2.34,0,sz*2.34,.42,3.65,.42)
+        drum(stone,sx*2.34,3.65,sz*2.34,.33,.27,.44,8)
+        cone(turquoise,sx*2.34,4.09,sz*2.34,.34,.62,8)
+        orb(bronze,sx*2.34,4.77,sz*2.34,.065)
+      }
+      drum(stone,0,5.3,0,.46,.36,.7,8)
+      cone(turquoise,0,6.0,0,.5,1.5,8)
+      orb(bronze,0,7.55,0,.09)
+    }else if(kind==='ishtar'){
+      for(const side of [-1,1]){
+        drum(stone,side*1.99,4.18,0,.88,.86,.5,8)
+        cone(turquoise,side*1.99,4.68,0,1.0,1.35,8)
+        orb(bronze,side*1.99,6.1,0,.075)
+        for(const z of [-.7,.7])box(stone,side*3.05,.18,z,.26,2.5,.7)
+      }
+    }else if(kind==='zeus'){
+      drum(stone,0,4.1,0,.62,.48,.7,8)
+      cone(turquoise,0,4.8,0,.58,1.45,8)
+      orb(bronze,0,6.32,0,.075)
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        const x=sx*1.55,z=sz*2.45
+        box(stone,x,3.32,z,.34,1.5,.34)
+        cone(turquoise,x,4.82,z,.3,.55,8)
+      }
+    }else if(kind==='alexandria'){
+      for(const side of [-1,1]){
+        const x=side*2.35,z=2.05
+        box(stone,x,.31,z,.56,3.35,.56)
+        box(stone,x,3.66,z,.68,.14,.68)
+        cone(turquoise,x,3.8,z,.48,.9,8)
+        orb(bronze,x,4.77,z,.06)
+      }
+      drum(stone,0,4.34,-.99,.42,.36,.45,8)
+      cone(turquoise,0,4.79,-.99,.43,1.05,8)
+      orb(bronze,0,5.9,-.99,.07)
+    }else if(kind==='pharos'){
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        const x=sx*2.02,z=sz*2.02
+        box(stone,x,.2,z,.46,2.55,.46)
+        box(stone,x,2.75,z,.56,.12,.56)
+        cone(turquoise,x,2.87,z,.4,.68,8)
+        orb(bronze,x,3.57,z,.06)
+      }
+      box(bronze,0,8.36,0,.07,1.1,.07)
+      box(bronze,0,8.95,0,.55,.06,.06)
+      orb(bronze,0,9.46,0,.07)
+    }else{
+      for(let i=0;i<4;i++){
+        const a=i*PI/2,x=3.35*sin(a),z=3.35*cos(a)
+        box(stone,x,0,z,.62,3.95,.95,a)
+        box(stone,x,3.95,z,.74,.14,1.05,a)
+        cone(turquoise,x,4.09,z,.48,.78,8)
+      }
+    }
+  }else if(style===2){
+    if(kind==='babel'){
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        const x=sx*2.2,z=sz*2.2
+        box(brick,x,.18,z,.36,5.2,.36)
+        for(const y of [1.6,3.0,4.4])box(bronze,x,y,z,.42,.07,.42)
+        box(bronze,x,5.38,z,.46,.13,.46)
+        box(bronze,x,5.51,z,.29,.07,.29)
+      }
+      box(brick,0,5.32,0,.55,1.75,.55)
+      box(bronze,0,6.1,0,.62,.06,.62)
+      box(bronze,0,7.07,0,.65,.14,.65)
+      box(bronze,0,7.21,0,.38,.07,.38)
+    }else if(kind==='ishtar'){
+      for(const side of [-1,1]){
+        box(brick,side*1.99,4.62,0,.46,1.7,.46)
+        for(const y of [5.15,5.82])box(bronze,side*1.99,y,0,.52,.06,.52)
+        box(bronze,side*1.99,6.32,0,.56,.12,.56)
+        box(bronze,side*3.08,.18,0,.22,2.2,.9)
+      }
+    }else if(kind==='zeus'){
+      for(const side of [-1,1]){
+        const x=side*1.45,z=side*1.8
+        box(brick,x,3.5,z,.44,2.7,.44)
+        for(const y of [4.3,5.2,5.9])box(bronze,x,y,z,.5,.065,.5)
+        box(bronze,x,6.2,z,.52,.13,.52)
+        box(bronze,x,6.33,z,.32,.07,.32)
+      }
+      box(bronze,0,4.24,0,.55,.085,5.7)
+    }else if(kind==='alexandria'){
+      for(const side of [-1,1]){
+        const x=side*2.45,z=-1.9
+        box(brick,x,.31,z,.46,4.9,.46)
+        for(const y of [1.4,2.6,3.8,4.8])box(bronze,x,y,z,.52,.07,.52)
+        box(bronze,x,5.21,z,.55,.13,.55)
+        box(bronze,x,5.34,z,.34,.07,.34)
+      }
+    }else if(kind==='pharos'){
+      box(brick,2.38,.2,.55,.5,4.3,.5)
+      for(const y of [1.2,2.2,3.2,4.1])box(bronze,2.38,y,.55,.56,.07,.56)
+      box(bronze,2.38,4.5,.55,.58,.13,.58)
+      box(bronze,2.38,4.63,.55,.36,.07,.36)
+      ring(bronze,0,5.42,0,1.34,.075)
+      ring(bronze,0,8.02,0,.58,.05)
+    }else{
+      for(let i=0;i<4;i++){
+        const a=i*PI/2,x=3.28*sin(a),z=3.28*cos(a)
+        box(brick,x,.13,z,.44,4.15,.44,a)
+        for(const y of [1.2,2.3,3.4,4.05])box(bronze,x,y,z,.5,.07,.5,a)
+        box(bronze,x,4.28,z,.52,.13,.52,a)
+        box(bronze,x,4.41,z,.34,.07,.34,a)
+      }
+    }
+  }else if(style===3){
+    if(kind==='babel'){
+      for(const [x,z] of [[1.25,0],[-1.25,0],[0,1.25],[0,-1.25]])
+        box(lapis,x,2.6,z,.72,.055,.54,0,x?x*.16:0)
+      box(lapis,0,5.34,0,1.05,.95,1.05)
+      box(bronze,0,6.29,0,1.22,.1,1.22)
+      box(lapis,0,6.39,0,1.0,.06,1.0)
+      box(bronze,0,6.39,0,.075,1.55,.075)
+      for(const y of [7.0,7.5])box(bronze,0,y,0,1.1,.04,.04)
+      box(lapis,0,6.78,0,.55,.16,.55)
+    }else if(kind==='ishtar'){
+      for(const side of [-1,1]){
+        box(lapis,side*1.99,4.18,0,1.1,1.1,1.1)
+        box(bronze,side*1.99,5.28,0,1.3,.06,1.3)
+        box(bronze,side*1.99,5.34,-.4,.07,1.4,.07)
+        for(const y of [5.85,6.25])box(bronze,side*1.99,y,-.4,.75,.035,.035)
+        box(lapis,side*1.99,5.5,.4,.55,.22,.55)
+        box(bronze,side*3.02,.18,0,.18,2.4,.92)
+      }
+    }else if(kind==='zeus'){
+      for(const side of [-1,1])
+        box(lapis,side*.98,3.76,0,1.55,.045,4.8,0,-side*.416)
+      box(lapis,0,4.14,0,1.2,.55,1.2)
+      box(bronze,0,4.69,0,1.4,.1,1.4)
+      box(lapis,0,4.79,0,.95,.06,.95)
+      box(bronze,0,4.85,0,.07,1.4,.07)
+      for(const y of [5.4,5.85])box(bronze,0,y,0,.85,.035,.035)
+      box(lapis,0,5.15,0,.35,.18,.35)
+    }else if(kind==='alexandria'){
+      for(const side of [-1,1]){
+        box(lapis,side*1.91,2.14,0,1.25,.055,4.25)
+        for(const z of [-1.5,-.5,.5,1.5])box(bronze,side*1.91,2.17,z,1.3,.03,.04)
+      }
+      box(lapis,0,4.3,-.99,.5,.55,.5)
+      box(bronze,0,4.85,-.99,.62,.08,.62)
+      box(bronze,0,4.93,-.99,.06,1.35,.06)
+      for(const y of [5.5,5.95])box(bronze,0,y,-.99,.85,.035,.035)
+      box(lapis,0,5.15,-.99,.32,.16,.32)
+    }else if(kind==='pharos'){
+      for(const sx of [-1,1])for(const sz of [-1,1])
+        box(lapis,sx*1.08,4.28,sz*1.08,.58,.055,.58)
+      box(bronze,0,8.42,0,.07,1.55,.07)
+      for(const y of [9.05,9.55])box(bronze,0,y,0,.9,.04,.04)
+      box(lapis,0,8.8,0,.55,.2,.55)
+      orb(bronze,0,10.0,0,.065)
+    }else{
+      ring(bronze,0,3.08,0,3.32,.11)
+      for(let i=0;i<8;i++){
+        const a=i*PI/4,x=3.32*sin(a),z=3.32*cos(a)
+        box(bronze,x,2.86,z,.09,.22,.09,a)
+      }
+      for(let i=0;i<4;i++){
+        const a=i*PI/2,x=3.32*sin(a),z=3.32*cos(a)
+        box(lapis,x,3.19,z,1.15,.055,.55,a)
+      }
+      for(let i=0;i<4;i++){
+        const a=PI/4+i*PI/2,x=3.35*sin(a),z=3.35*cos(a)
+        box(bronze,x,.13,z,.12,3.9,.12,a)
+        box(lapis,x,4.03,z,.5,.22,.32,a)
+      }
+    }
+  }
   const height=Math.max(...[...batches.values()].flatMap(b=>b.parts.map(part=>part.top)))
   for(const [name,b] of batches){
     const geometry=new T.BufferGeometry()
@@ -264,9 +470,10 @@ function build(kind){
   return root
 }
 
-export function wonderModel(kind,color){
-  if(!templates.has(kind))templates.set(kind,build(kind))
-  const root=templates.get(kind).clone()
+export function wonderModel(kind,color,epoch=3){
+  const style=epochStyle(epoch),key=kind+':'+style
+  if(!templates.has(key))templates.set(key,build(kind,style))
+  const root=templates.get(key).clone()
   if(!dyes.has(color)){
     const dye=finish('reed').clone()
     dye.color.set(color)
