@@ -211,3 +211,23 @@ test('automatic continuation skips a full mine and reserves the sixth free place
     assert.equal(game.entities.filter(e=>e.order?.target===mine.id).length,6)
   }
 })
+
+for(const type of ['berries','carcass'])test(type+' retains partial work when wild food research completes',()=>{
+  const {game,town,worker,tree}=field()
+  Object.assign(tree,{type,born:0})
+  const data=start(game)
+  const cmd={type:'research',ids:[town.id],kind:'flintTools'}
+  assert.equal(command(game,0,cmd),null)
+  recordOrder(data,0,1,cmd)
+  run(game,48)
+  gather(data,tree,worker)
+  step(game)
+  assert.equal(worker.order.effort,1000)
+  step(game)
+  assert.equal(worker.load,1)
+  assert.equal(worker.order.effort,300)
+  run(game,15)
+  assert.equal(worker.load,10)
+  assert.equal(worker.order.returning,true)
+  compare(data,30)
+})

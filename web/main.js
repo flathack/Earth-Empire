@@ -100,6 +100,7 @@ const scene=await view(canvas,$('map'),resumeInput).catch(error=>{
 })
 const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
+names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const tech of technologies)names[tech.id]=tech[lang]
 const marchLabels={
   short:'Kurze Linie',long:'Lange Linie',loose:'Lockere Linie',staggered:'Versetzte Linie',
@@ -390,7 +391,7 @@ function refresh(){
     if(!p.tech&&!p.researched)action('Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
   }
   for(const tech of technologies){
-    if(!p.tech||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
+    if(!p.tech||(tech.resource==='forage'&&!game.foraging)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
     const effect=tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':

@@ -57,6 +57,18 @@ for(const [id,epoch,wood,stone,de,en,requires] of [
   ['concrete',8,325,225,'Beton','Concrete','pulley'],
   ['buildingCodes',12,350,250,'Bauvorschriften','Building Codes','concrete'],
 ])technologies.push({id,epoch,price:{wood,stone},de,en,requires,site:'university',ticks:80,buildingHp:50})
+const foraging=[
+  ['flintTools','Feuersteinmesser','Flint knives'],
+  ['falconry','Falknerei','Falconry'],
+  ['landCare','Landschaftspflege','Land stewardship'],
+  ['habitatLaw','Naturschutzrecht','Conservation law'],
+  ['selfSupply','Selbstversorgung','Self-sufficiency'],
+]
+for(const [i,[id,de,en]] of foraging.entries()){
+  technologies.push({id,de,en,requires:foraging[i-1]?.[0],resource:'forage',site:'town',
+    epoch:kernel.forage_epoch(i),price:{food:kernel.forage_food(i)},
+    percent:kernel.forage_percent(i),ticks:kernel.forage_ticks()})
+}
 validateTiers(technologies,14)
 export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
 export function available(player,tech){
@@ -66,7 +78,7 @@ export function available(player,tech){
 export function harvestCost(player,source){
   let cost=kernel.harvest_base()
   if(!player.tech)return source==='tree'&&player.researched?kernel.harvest_upgrade(cost,15):cost
-  const resource=source==='tree'?'wood':source
+  const resource=source==='tree'?'wood':source==='berries'||source==='carcass'?'forage':source
   for(const id of player.tech){
     const tech=techById.get(id)
     if(tech.resource===resource)cost=kernel.harvest_upgrade(cost,tech.percent)

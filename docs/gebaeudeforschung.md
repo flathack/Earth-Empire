@@ -27,7 +27,7 @@ Die folgenden Werte gelten für EE und AoC. Die erste Zahl jeder Messreihe gilt 
 | --- | ---: | ---: | --- | --- |
 | Haus, Feld | 2 | 1,65 | 12 / 13 / 14 / 15 | 441 / 529 / 613 / 709 |
 | Universität, Kaserne, Bogenschießplatz | 3 | 2 | 12 / 13 / 14 / 15 | 441 / 529 / 613 / 709 |
-| Hafen | offen | 2 | 12 / 13 / 14 / 15 | 441 / 529 / 613 / 709 |
+| Hafen | 3 | 2 | 12 / 13 / 14 / 15 | 441 / 529 / 613 / 709 |
 | Siedlung | 4 | 3 | 12 / 13 / 14 / 15 | 441 / 529 / 613 / 709 |
 | Kornspeicher | 5 | 1,65 | 12 / 13 / 14 / 15 | 441 / 529 / 613 / 709 |
 | Stadtzentrum, Hauptstadt | 5 | 3 | 17 / 18 / 19 / 20 | 901 / 1009 / 1129 / 1257 |
@@ -50,10 +50,10 @@ Baupläne beginnen weiterhin mit einem Lebenspunkt. Bei einer laufenden Baustell
 
 ## Messung und Reproduktion
 
-Beide Profile verweisen bei den ersten fünf Effekten auf Gruppe 8 und bei den Bauvorschriften auf Gruppe 50. Die verketteten Objektlisten 8 → 48 → 49 → 29 und 50 → 51 → 52 → 53 → 55 enthalten die neun umgesetzten Gebäudetypen einschließlich Feld und Kornspeicher. Die Prüfung kontrolliert Zielzuordnung, Kosten, Voraussetzungen, Effekte und Zeitwerte getrennt.
+Beide Profile verweisen bei den ersten fünf Effekten auf Gruppe 8 und bei den Bauvorschriften auf Gruppe 50. Die verketteten Objektlisten 8 → 48 → 49 → 29 und 50 → 51 → 52 → 53 → 55 enthalten die zehn umgesetzten Gebäudetypen einschließlich Feld, Kornspeicher und Hafen. Die Prüfung kontrolliert Zielzuordnung, Kosten, Voraussetzungen, Effekte und Zeitwerte getrennt.
 
-Die lokalen Messungen führen isoliert die Routinen für Sicht, neue maximale Lebenspunkte und Anpassung des aktuellen Werts vor dem abschließenden Schreibvorgang aus. Pro Profil und Gebäudetyp ergeben drei Sichtstufen und drei Stabilitätsstufen mit jeweils sechs unterschiedlichen Schadensständen 21 Fälle. Alle 378 Fälle stimmen mit den hier implementierten Änderungen überein. Das Verfahren prüft weder die abschließende Zustandsübernahme im Original noch das Zusammenspiel mit Zivilisationsboni.
+Die lokalen Messungen führen isoliert die Routinen für Sicht, neue maximale Lebenspunkte und Anpassung des aktuellen Werts vor dem abschließenden Schreibvorgang aus. Pro Profil und Gebäudetyp ergeben drei Sichtstufen und drei Stabilitätsstufen mit jeweils sechs unterschiedlichen Schadensständen 21 Fälle. Alle 420 Fälle stimmen mit den hier implementierten Änderungen überein. Das Verfahren prüft weder die abschließende Zustandsübernahme im Original noch das Zusammenspiel mit Zivilisationsboni.
 
-- Mit den lokalen Exporten und der Messreihe aus `local/recherche/gebaeudeforschung.py` prüft `node tools/check-research.mjs` die Zahlen beider Profile. Originalprogramme und Rohdaten bleiben lokal.
+- Mit den lokalen Exporten und der Messreihe aus `local/recherche/gebaeudeforschung-mit-hafen.py` prüft `node tools/check-research.mjs` die Zahlen beider Profile. Originalprogramme und Rohdaten bleiben lokal.
 - `npm test` prüft unter anderem gemeinsame Sicht, Bau, Reparatur, Forschungsschlangen, Gebäudeverlust und die Wiederholung aus einem gespeicherten Zustand.
 - `docker compose up -d --build --wait` und `node tests/university.mjs` prüfen Bau, Auswahl, Forschung, Wirkung und Neuladen in deutscher und englischer Sprache.

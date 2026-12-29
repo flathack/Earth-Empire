@@ -1,5 +1,5 @@
 //! Native audit of project-owned data. No input from local research is bundled.
-use earth_sim::{fishing, progression, transport};
+use earth_sim::{fishing, harvest, progression, transport};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -65,6 +65,7 @@ enum Resource {
     Stone,
     Iron,
     Farm,
+    Forage,
 }
 
 #[derive(Debug, Deserialize)]
@@ -283,6 +284,52 @@ impl Catalogue {
             {
                 return Err(format!("conflicting upgrade {}", u.id.0));
             }
+        }
+        let forage_ids = [
+            "flintTools",
+            "falconry",
+            "landCare",
+            "habitatLaw",
+            "selfSupply",
+        ];
+        if self
+            .research
+            .iter()
+            .filter(|r| {
+                matches!(
+                    r.effect,
+                    Effect::Harvest {
+                        resource: Resource::Forage,
+                        ..
+                    }
+                )
+            })
+            .count()
+            != forage_ids.len()
+        {
+            return Err("invalid foraging line".into());
+        }
+        let mut previous = None;
+        for (i, id) in forage_ids.into_iter().enumerate() {
+            let index = i as u32;
+            let row = self
+                .research
+                .iter()
+                .find(|r| r.id.0 == id)
+                .ok_or("missing foraging tier")?;
+            let price = Cost {
+                food: harvest::forage_food(index),
+                ..Cost::default()
+            };
+            if u32::from(row.epoch) != harvest::forage_epoch(index)
+                || row.ticks != harvest::forage_ticks()
+                || row.price != price
+                || row.requires.as_ref() != previous
+                || !matches!(row.effect, Effect::Harvest{resource:Resource::Forage,percent} if u32::from(percent)==harvest::forage_percent(index))
+            {
+                return Err(format!("invalid foraging tier {id}"));
+            }
+            previous = Some(&row.id);
         }
         for r in &self.research {
             let effect_ok = match r.effect {

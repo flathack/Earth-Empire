@@ -51,7 +51,7 @@ test('migrate all legacy movement revisions without changing game or replay hist
 })
 test('unversioned granary stays unstaffed during historical playback',t=>{
   const game=createGame()
-  for(const key of ['movement','construction','harvest','hunting','fishing','ballistics','transport'])delete game[key]
+  for(const key of ['movement','construction','harvest','hunting','fishing','ballistics','transport','foraging'])delete game[key]
   for(const e of game.entities)delete e.staff
   const data=room(game),file=path(t)
   const cmd={type:'build',kind:'granary',ids:[3],x:-.3449379286933869,z:12.825415381091904}
@@ -110,4 +110,44 @@ test('reject inconsistent component versions, unsafe timestamps and altered payl
   unknown.version=999
   assert.throws(()=>saveMatch(file,unknown),IncompatibleSave)
   checkSave(read(file))
+})
+
+for(const profile of ['EE','AoC'])test(profile+' wild food research survives a save one tick before completion',t=>{
+  const game=createGame(2,{profile,startEpoch:3})
+  const data=room(game),file=path(t)
+  const town=game.entities.find(e=>e.type==='town'&&e.owner===0)
+  const cmd={type:'research',ids:[town.id],kind:'flintTools'}
+  const food=game.players[0].food
+  assert.equal(command(game,0,cmd),null)
+  recordOrder(data,0,1,cmd)
+  assert.equal(command(game,0,cmd),'queued')
+  assert.equal(game.players[0].food,food-75)
+  for(let i=0;i<49;i++)step(game)
+  data.fog=updateVision(game,data.fog)
+  assert.equal(town.queue[0].left,1)
+  saveMatch(file,data,true)
+  const loaded=read(file)
+  checkSave(loaded)
+  assert.equal(loaded.format.components.foraging,1)
+  assert.equal(loaded.game.players[0].tech.includes(cmd.kind),false)
+  step(loaded.game)
+  step(game)
+  assert.equal(checksum(loaded.game),checksum(game))
+  assert.equal(checksum(replay(data.replay,50)),checksum(game))
+  assert.equal(command(loaded.game,0,cmd),'epoch')
+  assert.equal(loaded.game.players[0].tech.filter(id=>id===cmd.kind).length,1)
+  assert.equal(loaded.game.players[1].tech.includes(cmd.kind),false)
+})
+
+test('old saves keep their research options and cannot mix foraging revisions',t=>{
+  const data=room(),file=path(t)
+  delete data.game.foraging
+  assert.throws(()=>checkSave(data),IncompatibleSave)
+  delete data.replay.initial.game.foraging
+  saveMatch(file,data,true)
+  const saved=read(file)
+  checkSave(saved)
+  assert.ok(!('foraging' in saved.format.components))
+  const town=saved.game.entities.find(e=>e.type==='town'&&e.owner===0)
+  assert.equal(command(saved.game,0,{type:'research',ids:[town.id],kind:'flintTools'}),'invalid')
 })

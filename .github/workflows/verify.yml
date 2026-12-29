@@ -40,6 +40,7 @@ jobs:
       - run: node tests/command-stream.mjs
       - run: LITE=1 node tests/browser.mjs
       - run: LITE=1 node tests/tribute.mjs
+      - run: LITE=1 node tests/foraging.mjs
       - run: node tests/context.mjs
       - if: always()
         run: docker compose logs && docker compose down -v
@@ -53,3 +54,4 @@ jobs:
             build/generated/*.png
             build/slots/*.png
             build/tribute/*.png
+            build/foraging/*.png

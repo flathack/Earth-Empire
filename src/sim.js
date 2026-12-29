@@ -55,7 +55,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -231,7 +231,7 @@ export function command(game,owner,cmd) {
     }
     const job = troop?'soldier':type==='train' ? kind : type==='research' ? kind??'research' : type
     const tech=type==='research'?techById.get(job):null
-    if(type==='research'&&(!tech||(!p.tech&&job!=='research')))return 'invalid'
+    if(type==='research'&&(!tech||(tech.resource==='forage'&&!game.foraging)||(!p.tech&&job!=='research')))return 'invalid'
     if (type==='train' && !['villager','soldier','boat','transport'].includes(job)) return 'invalid'
     const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')

@@ -5,7 +5,7 @@ import {buildingHealth,isBuilding,scaledHealth,sightBonus,sightRadius} from '../
 import {buildings} from '../web/construction.js'
 import {tributeQuote,resources as stocks} from '../web/tribute.js'
 import {technologies} from '../web/research.js'
-const resources={Holz:'wood',Feldarbeit:'farm',Eisen:'iron',Gold:'gold',Stein:'stone',Tribut:'tribute'}
+const resources={'Jagd/Sammeln A':'forage',Holz:'wood',Feldarbeit:'farm',Eisen:'iron',Gold:'gold',Stein:'stone',Tribut:'tribute'}
 function read(filename){
   const url=new URL('../local/recherche/'+filename+'.csv',import.meta.url)
   const [head,...lines]=readFileSync(url,'utf8').replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/)
@@ -67,7 +67,7 @@ for(const profile of ['EE','AoC']){
     names.set(tech.id,row.Forschung)
     const cost=costs.find(c=>c.Kennung===row.Forschung)
     assert.ok(cost,tech.id)
-    assert.deepEqual([tech.price.food??0,tech.price.wood,tech.price.stone??0,tech.price.gold??0,tech.price.iron??0,tech.ticks*500],
+    assert.deepEqual([tech.price.food??0,tech.price.wood??0,tech.price.stone??0,tech.price.gold??0,tech.price.iron??0,tech.ticks*500],
       [cost.Nahrung,cost.Holz,cost.Stein,cost.Gold,cost.Eisen,cost.Zeit_roh].map(Number),tech.id)
     if(key){
       const link=links.find(r=>+r.Schluessel===key)
@@ -95,6 +95,12 @@ for(const profile of ['EE','AoC']){
       assert.ok(cost.Zuordnungen.includes('University'))
       assert.equal(tech.fee/100,Number(row.WertB))
       continue
+    }
+    if(tech.resource==='forage'){
+      const pair=chains.filter(e=>e.Technik===row.Forschung&&e.Aktion==='Attribut')
+      assert.deepEqual(pair.map(e=>+e.AttributCode).sort(),[31,32],tech.id)
+      assert.ok(pair.every(e=>+e.GruppeID===92&&+e.WertA===0&&+e.WertB===-tech.percent/100),tech.id)
+      assert.ok(cost.Zuordnungen.includes('Capitol'),tech.id)
     }
     assert.equal(tech.percent/100,-Number(row.WertB),tech.id)
     assert.ok(cost.Zuordnungen.includes(tech.site==='town'?'Town Center':'Granary'),tech.id)
@@ -129,7 +135,7 @@ console.log(probes.length,'tribute cost probes verified')
 
 // Compare numerical outputs of the two isolated gameplay routines. The
 // absolute river sight radius is provisional, so compare the deltas only.
-const measurements=read('Gebaeudeforschung')
+const measurements=read('Gebaeudeforschung-mit-Hafen')
 const unique=new Set()
 for(const profile of ['EE','AoC']){
   const links=read(profile+'/Techniklinks')

@@ -9,9 +9,9 @@ Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](i
 ## Quellen und Vergleich
 
 - Das [Handbuch](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922) beschreibt Start- und Endepoche auf S. 29, Aufstieg und Produktionsvorrang auf S. 64 und 75–77, Sammlung und Landwirtschaft auf S. 82–83 sowie den Kornspeicher im Gebäudekapitel.
-- Mit den lokalen Exporten prüfen `node tools/check-epochs.mjs` und `node tools/check-research.mjs` beide Profile. Die Epochenprüfung erfasst 116 Zahlenwerte und prüft zusätzlich, dass die Aufstiege weder Holz noch Stein kosten. Die Technikprüfung vergleicht Kosten, Epochen, Ausbildungsort, Wirkung und Freischaltungsfolge der 22 Wirtschaftstechnologien, der sechs [Gebäudeaufwertungen](gebaeudeforschung.md) und von [Handelsrecht](tribut.md) pro Profil.
+- Mit den lokalen Exporten prüfen `node tools/check-epochs.mjs` und `node tools/check-research.mjs` beide Profile. Die Epochenprüfung erfasst 116 Zahlenwerte und prüft zusätzlich, dass die Aufstiege weder Holz noch Stein kosten. Die Technikprüfung vergleicht Kosten, Epochen, Ausbildungsort, Wirkung und Freischaltungsfolge der 27 Wirtschaftstechnologien, der sechs [Gebäudeaufwertungen](gebaeudeforschung.md) und von [Handelsrecht](tribut.md) pro Profil.
 - Die Szenariozeit beträgt ein Fünftel der nominellen Datenbankzeit. Das beschleunigt unter anderem die Aufstiege auf 25 bis 38 Spielsekunden. Die Handaxt verkürzt die Arbeitszeit pro Holzeinheit um 15 Prozent. Mehrere Effekte derselben Reihe werden vorläufig nacheinander multipliziert. Ob die Referenz so rundet, ist offen.
-- Bei Start in einer späteren Epoche sind die Wirtschaftstechnologien früherer Epochen abgeschlossen. Forschung der gewählten Startstufe bleibt zu bezahlen. Die 22 Optionen verteilen sich auf Holz, Stein, Eisen, Gold und Feldarbeit. Forschung am Kornspeicher wirkt auf Feldarbeit, nicht auf das Sammeln von Beeren.
+- Bei Start in einer späteren Epoche sind die Wirtschaftstechnologien früherer Epochen abgeschlossen. Forschung der gewählten Startstufe bleibt zu bezahlen. Die 27 Optionen verteilen sich auf Holz, Stein, Eisen, Gold, Feldarbeit sowie Jagd und Sammeln. Forschung am Kornspeicher wirkt auf Feldarbeit, nicht auf das Sammeln von Beeren.
 - Das Szenario zählt aktuell zwei zusätzliche fertige Kasernen je Aufstieg. Die bisher vorhandene Kaserne zählt beim ersten Aufstieg mit. Ob zerstörte Bauten noch zählen, bleibt offen. Der Aufstieg folgt dem bereits laufenden Auftrag und hat Vorrang vor den übrigen. Der Abbruch des laufenden Auftrags erstattet im Szenario die Kosten vollständig. Das genaue Erstattungsverhalten der Referenz ist offen.
 - Die Tabellen beider Profile nennen beim Deathmatch 15.000 Nahrung und Holz, 5.000 Stein und je 10.000 Gold und Eisen. Die kleineren Vorräte der Flusswacht sind eigene Szenariowerte. Als vorläufige Kapazitäten dienen 500 je Baum, 2.500 je Busch und 300.000 je Mine aus den lokalen Objektfeldern. Die Referenzwerte sind noch nicht in vollständigen Partien vermessen.
 - Pro Mine sind höchstens sechs Bergleute vorgesehen. Jeder Kornspeicher versorgt bis zu acht Felder, jedes Feld beschäftigt einen Bürger. Der Abstand von sechs Karteneinheiten ist vorläufig. Solange Feld und Kornspeicher bestehen, verbraucht eine Ernte keine Gebäudetrefferpunkte.
@@ -65,14 +65,14 @@ In beiden Profilen wurde ein verwundeter Keulenkämpfer vor dem Aufstieg ausgebi
 
 | Ort | An den spielbaren Katalog angebunden | Dokumentiert |
 |---|---:|---:|
-| Zentrum | 17 | 22 |
+| Zentrum | 22 | 22 |
 | Kornspeicher | 5 | 5 |
 | Hospital | 0 | 18 |
 | Universität | 7 | 15 |
 | Tempel | 0 | 28 |
-| Gesamt | 29 | 88 |
+| Gesamt | 34 | 88 |
 
-Die übrigen 59 Stufen sind offen. Die 21 Vorgängerbeziehungen im veröffentlichten Einheitenkatalog umfassen auch berittene Bogenschützen, die noch nicht ausgebildet werden können. Für den Vergleich mit den 157 lokalen Typwechseln liest `node tools/check-progression.mjs --local` die Tabellen `EE/Typwechsel.csv` und `EE/Kampf.csv` unter `local/recherche/`. Es prüft die Zeilenzahl und die vorhandenen Typenpaare. Für Auslöser, Kosten und Dauer dienen die separaten Infanterie- und Bogenschützenprüfungen. Der anschließende Lauf mit den lokalen Tabellen fand alle 21 Typenpaare in insgesamt 22 der 157 Zeilen. Mit den vier Fischerboot-Aufwertungen deckt der Katalog 26 der 157 Zeilen ab. 131 Zeilen bleiben ohne entsprechendes Katalogpaar. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich Objekt-IDs, Zielklassen und die Erweiterung. Mehrere Ereignisse können dasselbe Paar verwenden. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
+Die übrigen 54 Stufen sind offen. Die 21 Vorgängerbeziehungen im veröffentlichten Einheitenkatalog umfassen auch berittene Bogenschützen, die noch nicht ausgebildet werden können. Für den Vergleich mit den 157 lokalen Typwechseln liest `node tools/check-progression.mjs --local` die Tabellen `EE/Typwechsel.csv` und `EE/Kampf.csv` unter `local/recherche/`. Es prüft die Zeilenzahl und die vorhandenen Typenpaare. Für Auslöser, Kosten und Dauer dienen die separaten Infanterie- und Bogenschützenprüfungen. Der anschließende Lauf mit den lokalen Tabellen fand alle 21 Typenpaare in insgesamt 22 der 157 Zeilen. Mit den vier Fischerboot-Aufwertungen deckt der Katalog 26 der 157 Zeilen ab. 131 Zeilen bleiben ohne entsprechendes Katalogpaar. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich Objekt-IDs, Zielklassen und die Erweiterung. Mehrere Ereignisse können dasselbe Paar verwenden. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
 
 Individuelle Attributverbesserungen für Truppentypen sind im Szenario noch nicht implementiert. Der Test prüft die Ablehnung eines solchen Befehls ohne Abbuchung und die Trennung von Forschung und Typwechsel. Preise und Wirkungen dieser Verbesserungen bleiben offen.
 
@@ -82,3 +82,19 @@ node tools/check-progression.mjs
 node tests/catalogue.mjs
 node --test tests/progression.test.js tests/army.test.js tests/archery.test.js
 ```
+
+## Jagd und Sammeln
+
+Neue Partien verwenden in beiden Profilen die Komponente `foraging` in Version 1. Ältere Spielstände und Wiederholungen ohne diese Komponente behalten ihre bisherigen Optionen. Im Stadtzentrum oder in der Hauptstadt belegt eine Stufe 50 Ticks (5 Spielsekunden). Jede Stufe setzt die vorige voraus.
+
+| Epoche | Forschung | Nahrung | Zeitersparnis je Stufe |
+|---|---|---:|---:|
+| III | Feuersteinmesser | 75 | 15 % |
+| V | Falknerei | 100 | 12 % |
+| VIII | Landschaftspflege | 125 | 9 % |
+| XI | Naturschutzrecht | 150 | 6 % |
+| XIII | Selbstversorgung | 175 | 5 % |
+
+Die lokalen Effektketten ändern je Stufe die Attribute 31 und 32 der Gruppe 92 um denselben Anteil. Im Szenario gilt die Verkürzung einmal für das Pflücken von Beeren und einmal für das Ausnehmen von Wild. Jagdschaden, Felder und Fischfang bleiben unverändert. Die Multiplikation und Rundung je Stufe sind vorläufig. Der erste Abschluss verkürzt das Intervall von 2.000 auf 1.700 Arbeitseinheiten. Ein Bürger mit bereits 1.000 Einheiten behält beim nächsten Arbeitsschritt 300 als Rest.
+
+`node tests/foraging.mjs` prüft gegen Docker die deutsche und englische Oberfläche, Kosten und Abschluss. Die Tests für Ernte, Epochen und Spielstände prüfen laufende Arbeit, späten Einstieg, Laden und Replay.

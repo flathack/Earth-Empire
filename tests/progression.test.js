@@ -79,7 +79,7 @@ test('farms need a granary, are worked individually and return recurring food wi
   assert.equal(worker.order,null)
 })
 
-test('previous research at start, all five economic chains and locked follow-up technologies',()=>{
+test('previous research at start, all six economic chains and locked follow-up technologies',()=>{
   const g=createGame(2,{startEpoch:14,stock:'deathmatch'})
   const p=g.players[0],town=find(g,'town'),granary=build(g,10,16,'granary')
   assert.equal(p.tech.length,technologies.filter(t=>t.epoch<14).length)
@@ -88,7 +88,7 @@ test('previous research at start, all five economic chains and locked follow-up 
     assert.equal(order(g,site,'research',{kind:tech.id}),null)
     tick(g,tech.ticks)
   }
-  assert.equal(p.tech.length,29)
+  assert.equal(p.tech.length,34)
   assert.ok(p.tech.includes('commercialLaw'))
   for(const source of ['tree','stone','farm','iron','gold'])assert.ok(harvestCost(p,source)<1700)
   const early=createGame()
@@ -165,5 +165,25 @@ test('WASM validates missing links, duplicate identifiers and cycles without con
     [base,{...next,epoch:3}],[{...base,epoch:15}],[{...base,epoch:2**32+1}]]){
     assert.throws(()=>validateTiers(bad,14),/progression/)
     validateTiers([next,base],14)
+  }
+})
+
+for(const profile of ['EE','AoC'])test(profile+' wild food timing is separate from fishing, farming and killing deer',()=>{
+  let interval=2000
+  for(const [epoch,kind,food,percent] of [[3,'flintTools',75,15],[5,'falconry',100,12],
+    [8,'landCare',125,9],[11,'habitatLaw',150,6],[13,'selfSupply',175,5]]){
+    const game=createGame(2,{profile,startEpoch:epoch})
+    const p=game.players[0],town=find(game,'town')
+    const before=p.food,farm=harvestCost(p,'farm')
+    assert.equal(harvestCost(p,'berries'),interval)
+    assert.equal(order(game,town,'research',{kind}),null)
+    assert.equal(p.food,before-food)
+    tick(game,49)
+    assert.equal(harvestCost(p,'carcass'),interval)
+    step(game)
+    interval=Math.round(interval*(100-percent)/100)
+    for(const source of ['berries','carcass'])assert.equal(harvestCost(p,source),interval)
+    for(const source of ['deer','fish'])assert.equal(harvestCost(p,source),2000)
+    assert.equal(harvestCost(p,'farm'),farm)
   }
 })

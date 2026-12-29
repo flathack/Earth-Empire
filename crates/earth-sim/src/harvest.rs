@@ -1,4 +1,34 @@
 //! Gathering rules. The effort scale is part of the save format.
+/// Both profiles apply the same reductions to the two wild food jobs.
+/// Index zero is the first purchase. Farms and fishing have separate rules.
+const FORAGING: [(u32, u32, u32); 5] = [
+    (3, 75, 15),
+    (5, 100, 12),
+    (8, 125, 9),
+    (11, 150, 6),
+    (13, 175, 5),
+];
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn forage_epoch(index: u32) -> u32 {
+    FORAGING.get(index as usize).map_or(0, |row| row.0)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn forage_food(index: u32) -> u32 {
+    FORAGING.get(index as usize).map_or(0, |row| row.1)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn forage_percent(index: u32) -> u32 {
+    FORAGING.get(index as usize).map_or(0, |row| row.2)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn forage_ticks() -> u32 {
+    50 // 25 seconds at 1/5 scenario duration and 10 ticks per second
+}
+
 pub const CAPACITY: u32 = 10;
 const BASE: u32 = 2000;
 
