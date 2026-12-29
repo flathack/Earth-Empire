@@ -29,13 +29,13 @@ Der Versuch umfasst 24 Einzelläufe mit je einem Bürger in der Kupferzeit, sech
 
 Die Gutschriften sind bei diesen Startbedingungen auf beiden Karten und in beiden Profilen gleich. Die erste Goldlieferung erreicht das Lager nach 75 bzw. 76 Schritten. Die alte Regel liefert nur 500 Holz, weil der Bürger nach dem ersten Baum stehen bleibt. Der Messlauf mit `--legacy` stimmt bytegenau mit der vor dem Port gemessenen Ausgabe aus 73cfae0 überein.
 
-Die Werte stammen aus Earth Empire. Die [Jagd](jagd.md) hat eigene Messreihen. Vergleichsläufe der installierten Gold Edition und Fischfang bleiben unter [#67](https://github.com/flathack/Earth-Empire/issues/67) offen. Die Tests sichern zusätzlich Teilladungen, sechs konkurrierende Bergleute, blockierte Lager, Save/Load und Replay. Alte Spielstände ohne Ernteversion verwenden weiterhin den alten Ablauf. Bei abweichenden Versionen in Spielstand und Replay lehnt der Server das Laden ab.
+Die Werte stammen aus Earth Empire. Die [Jagd](jagd.md) hat eigene Messreihen. Vergleichsläufe der installierten Gold Edition bleiben unter [#67](https://github.com/flathack/Earth-Empire/issues/67) offen. Die Tests sichern zusätzlich Teilladungen, sechs konkurrierende Bergleute, blockierte Lager, Save/Load und Replay. Alte Spielstände ohne Ernteversion verwenden weiterhin den alten Ablauf. Bei abweichenden Versionen in Spielstand und Replay lehnt der Server das Laden ab.
 
-## Fischfang in Vorbereitung
+## Fischfang
 
-Der [Rust-Katalog](../crates/earth-sim/src/fishing.rs) prüft Epoche und Anzahl der abgeschlossenen Verbesserungen. Eine spätere Epoche allein löst keinen Typwechsel aus. Welche Verbesserungen bei einem späten Spielstart bereits abgeschlossen sind, muss noch gemessen werden. Der Spielserver bietet Bau und Ausbildung im Hafen noch nicht an.
+Der [Rust-Katalog](../crates/earth-sim/src/fishing.rs) prüft Epoche und Anzahl der abgeschlossenen Verbesserungen. Eine spätere Epoche allein löst keinen Typwechsel aus. Welche Verbesserungen bei einem späten Spielstart bereits abgeschlossen sind, muss noch gemessen werden. Bis dahin beginnt jede Flotte mit der ersten Stufe. Die vier Verbesserungen wirken auf bestehende und neu ausgebildete Boote. Bereits geladene Nahrung und der relative Zustand des Rumpfs bleiben erhalten.
 
-Grundspielhandbuch S. 83 und lokaler Vergleich der Gold Edition mit der Erweiterung am 29.12.2026. Ab der Steinzeit kostet der Hafen 175 Holz und hat 2000 TP. Der Rohwert der Bauzeit beträgt 45 000 ms. Alle fünf Boote kosten je 50 Holz und benötigen 30 000 ms. Eine Verbesserung dauert laut Daten 45 000 ms. Für die spätere Simulation sind diese Werte von der Spielgeschwindigkeit getrennt zu behandeln.
+Grundspielhandbuch S. 83 und lokaler Vergleich der Gold Edition mit der Erweiterung am 29.12.2026. Ab der Steinzeit kostet der Hafen 175 Holz und hat 2000 TP. Der Rohwert der Bauzeit beträgt 45 000 ms. Alle fünf Boote kosten je 50 Holz und benötigen 30 000 ms. Eine Verbesserung dauert laut Daten 45 000 ms. Die Flusskarte rechnet 500 ms Rohzeit in einen Schritt um. Bei 10 Hz dauern Bau, Ausbildung und Aufwertung damit 9, 6 und 9 Spielsekunden.
 
 | Ab Epoche | Objekt | TP | Tempo roh | Verbesserung in Nahrung und Holz |
 | ---: | ---: | ---: | ---: | ---: |
@@ -45,4 +45,25 @@ Grundspielhandbuch S. 83 und lokaler Vergleich der Gold Edition mit der Erweiter
 | 11 | 211 | 700 | 0,80 | je 150 |
 | 13 | 332 | 900 | 0,80 | je 130 |
 
-Für beide Profile wurden die lokalen Tabellen Bauten, Objekte und Upgrades über die Kennungen mit Techniklinks und Typwechsel sowie die Zielobjekte mit Kampf verglichen. Die Ereignisnamen nennen zum Teil frühere Epochen als die tatsächlichen Verknüpfungen. Maßgeblich sind die Freischaltung und die Abfolge der Voraussetzungen. Beim Fischbestand (Objekt 315) unterscheiden sich der eine Trefferpunkt und die 450 Nahrung im Ressourcenfeld. Fangzeit, Traglast und Verhalten bei Verlust des nächstgelegenen eigenen Hafens sind unter [#119](https://github.com/flathack/Earth-Empire/issues/119) offen.
+Für beide Profile wurden die lokalen Tabellen Bauten, Objekte und Upgrades über die Kennungen mit Techniklinks und Typwechsel sowie die Zielobjekte mit Kampf verglichen. Die Ereignisnamen nennen zum Teil frühere Epochen als die tatsächlichen Verknüpfungen. Maßgeblich sind die Freischaltung und die Abfolge der Voraussetzungen. Beim Fischbestand (Objekt 315) unterscheiden sich der eine Trefferpunkt und die 450 Nahrung im Ressourcenfeld. Die genauen Laufzeitwerte für Fangzeit, Traglast und das Verhalten bei Verlust des Hafens sind in der Gold Edition noch zu prüfen.
+
+### Vom Ufer zum Lager
+
+Auf der Flusskarte Bürger markieren, **Hafen** wählen und auf ein freies Stück Ufer klicken. Der Server übernimmt die angeklickten Koordinaten ohne Rundung. Der Bauplatz braucht einen freien Landzugang und Platz für die Ausfahrt. Ein belegter Stapellauf wartet, bis das vorige Boot abgelegt hat. Nach dem Bau den Hafen anklicken und **Fischerboot** bestellen. Das Boot auswählen, **Fischgrund zeigen** drücken und den Schwarm rechts anklicken. P hält das Boot an. Ein Rechtsklick auf einen eigenen Hafen liefert auch eine Teilladung ab.
+
+[Anleger und Boot](bilder/fischfang/launch.jpg) · [Fang im Fluss](bilder/fischfang/catch.jpg)
+
+Die Brücke trennt zwei Fahrbereiche. Ein Boot fährt zum nächsten fertigen eigenen Hafen im selben Bereich. Bei Verlust aller erreichbaren Häfen wartet es mit seiner Ladung auf einen Ersatz. Die vier Fischgründe liegen bei x ±18 und ±35 in der Flussmitte. Derzeit gelten 20 Nahrung pro Fahrt, ein Fang pro zwei Schritte und eine direkte Fahrt ohne Ausweichmanöver zwischen Booten. Diese Einstellungen sind vorläufig. Alle fünf Bootsvarianten verwenden vorerst dasselbe Modell.
+
+### Messung für beide Profile
+
+Ein Bürger baut bei (−12,12345 | 4,23891). Nach 120 Schritten wird das Boot beauftragt. Die Messung beginnt nach weiteren 60 Schritten mit dem Fangauftrag für den Fischgrund bei (−18 | 0). Anfangsbestand 450. Beide Profile ergeben bei gleicher Strecke dieselben Zahlen.
+
+| Spielzeit ab Auftrag | Im Lager verbucht | Im Boot | Am Fischgrund |
+| --- | ---: | ---: | ---: |
+| 60 s | 160 | 16 | 274 |
+| 300 s | 450 | 0 | 0 |
+
+Die [Simulationstests](../tests/fishing.test.js) vergleichen Prüfsummen nach durchgehendem Spiel, Laden auf der Rückfahrt und Replay. Sie prüfen außerdem zwei Boote am letzten Fang, gesperrte Ausfahrt, Verlust und Neubau des Hafens, Teilmengen und Verbesserungen. Neue Partien setzen `fishing: 1`. Bestehende Spielstände ohne diese Version erhalten keine nachträglichen Fischgründe.
+
+Die [Browserprüfung](../tests/fishing.mjs) verwendet vier Bürger. Chromium mit Vulkan auf einer RTX 5070 Ti bei 1280 × 800 zeigte 1220 Nahrung nach der ersten Lieferung und rund 60 Animationsaufrufe pro Sekunde während 1,5 Sekunden. Die Messung beschreibt eine kleine Siedlung.

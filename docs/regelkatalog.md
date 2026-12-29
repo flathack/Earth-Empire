@@ -9,7 +9,7 @@ node tools/check-catalogue.mjs
 node tests/catalogue.mjs
 ```
 
-Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Im Stand 79149e2 umfasst die Prüfung 9 Gebäude und 29 Technologien je Profil, 42 Einheiten und 14 Epochen im Grundspiel sowie 43 Einheiten und 15 Epochen in AoC. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
+Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Mit dem Hafen und dem Fischerboot umfasst die Prüfung 10 Gebäude und 29 Technologien je Profil, 43 Einheiten und 14 Epochen im Grundspiel sowie 44 Einheiten und 15 Epochen in AoC. Die vier [Bootsverbesserungen](ernte.md#fischfang) prüft der Rust-Kern separat. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
 
 ## Herkunft und Veröffentlichung
 

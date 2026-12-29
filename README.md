@@ -2,7 +2,7 @@
 
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Epochen, große Schlachten und eine möglichst fotorealistische Welt mit eigenen Modellen, Texturen und Kampagnen.
 
-**Stand** · Rust erzeugt die Startaufstellung von Fluss und Ebene und prüft [freie Bauplätze](docs/bauen.md) in Browser und Server. Der Rust-Kern berechnet auch [Jagd und Verderb](docs/jagd.md), [Trefferschaden und Moral](docs/treffer.md), [Rohstoffarbeit](docs/ernte.md), Baufortschritt, Reparaturen, Gebäudebesetzung und Produktionszeiten pro Schritt. Der Node.js-Server führt die Simulation mit WebAssembly und JavaScript aus. Three.js rendert die Welt.
+**Stand** · Rust erzeugt die Startaufstellung von Fluss und Ebene und prüft [freie Bauplätze](docs/bauen.md) in Browser und Server. Der Rust-Kern berechnet auch [Jagd und Verderb](docs/jagd.md), [Trefferschaden und Moral](docs/treffer.md), [Fischfang und Rohstoffarbeit](docs/ernte.md#fischfang), Baufortschritt, Reparaturen, Gebäudebesetzung und Produktionszeiten pro Schritt. Der Node.js-Server führt die Simulation mit WebAssembly und JavaScript aus. Three.js rendert die Welt.
 
 ## Lokal spielen
 
