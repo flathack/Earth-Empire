@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {Group,MeshBasicMaterial} from 'three'
+import {foundationPlan,supports} from '../web/foundation.js'
 import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
@@ -7,7 +9,7 @@ import {createGame,step,command} from '../src/sim.js'
 import {updateVision,canTarget} from '../src/visibility.js'
 import {checkSave,saveMatch} from '../src/saves.js'
 import {recordFrom,recordOrder,replay,checkpoint} from '../src/replay.js'
-import {terrainHeight,landPoint,boatPoint,worldSize} from '../web/terrain-rules.js'
+import {terrainHeight,landPoint,boatPoint,landing,worldSize} from '../web/terrain-rules.js'
 
 const options={mapType:'generated',terrainKind:1,mapSize:2,seed:42}
 function room(game){
@@ -110,3 +112,44 @@ test('shoreline dock trains a boat, catches and unloads after reload in AoC',t=>
   assert.deepEqual(loaded.game,game)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
 })
+
+for(const [kind,x,z] of [['house',-56.281,10.107],['dock',-52.65,4.78]]){
+  test(kind+' supports cover the slope and match preview after reload',t=>{
+    const data=room(createGame(2,options)),{game}=data
+    const plan=foundationPlan(game.settings,kind,x,z)
+    const {side,ground,level,bottom,angle}=plan
+    let low=Infinity,high=-Infinity
+    for(let i=0;i<=200;i++)for(let j=0;j<=200;j++){
+      const y=ground(side*(i/100-1),kind==='dock'?-2.45+4.25*j/200:side*(j/100-1))
+      low=Math.min(low,y)
+      high=Math.max(high,y)
+    }
+    assert.ok(high-ground(0,0)>.5)
+    assert.ok(high<level&&bottom<low)
+    if(kind==='dock'){
+      const exit=landing(game.settings,x,z)
+      assert.ok(boatPoint(game.settings,exit.x,exit.z))
+      assert.ok(landPoint(game.settings,2*x-exit.x,2*z-exit.z,.35))
+      assert.ok(Math.hypot(exit.x-x+3.5*Math.sin(angle),exit.z-z+3.5*Math.cos(angle))<1e-8)
+      assert.ok(ground(0,-3.5)<0&&ground(0,3.5)>0)
+    }
+    const preview=supports(kind,new MeshBasicMaterial()),ghost=new Group()
+    preview.place(game.settings,ghost,{x:x+.7,z:z-.9})
+    preview.place(game.settings,ghost,{x,z})
+    order(data,{type:'build',kind,x,z,ids:[3]})
+    const site=game.entities.at(-1)
+    for(let i=0;i<200&&site.buildLeft;i++)tick(data)
+    assert.equal(site.buildLeft,0)
+    const loaded=restore(t,data)
+    const saved=loaded.game.entities.find(e=>e.id===site.id)
+    assert.deepEqual([saved.x,saved.z],[x,z])
+    assert.deepEqual(replay(loaded.replay,game.tick),game)
+    const base=supports(kind),node=new Group()
+    base.place(loaded.game.settings,node,saved)
+    assert.deepEqual([ghost.position.y,node.position.y,ghost.rotation.y,node.rotation.y],[level,level,angle,angle])
+    assert.ok(base.count>0&&base.count<=base.instanceMatrix.count)
+    assert.equal(base.count,preview.count)
+    const matrices=mesh=>mesh.instanceMatrix.array.slice(0,16*mesh.count)
+    assert.deepEqual(matrices(base),matrices(preview))
+  })
+}

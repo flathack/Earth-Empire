@@ -12,7 +12,27 @@ Der erste Beitritt legt die Karte fest. Abweichende Einstellungen späterer Teil
 
 Der Rust-Kern prüft Küste, Baufläche und Steigung am exakten Klickpunkt und an acht Punkten des Gebäudeumfangs. Der Höhenunterschied zum Mittelpunkt darf an diesen Punkten höchstens 60 Prozent des Radius betragen. Für Häfen sucht der Kern in acht Richtungen einen Auslauf 3,5 Meter vor der Baustelle und einen trockenen Zugang auf der Gegenseite. Die Bauposition bleibt frei. Die Wegsuche prüft direkte Segmente und verwendet bei Hindernissen A* mit zwei Metern Abstand zwischen Hilfspunkten. Die Prüfung der Küstenlinie tastet Segmente höchstens alle 0,5 Meter ab. Sehr schmale Durchgänge können dadurch unzugänglich sein. Diese Maße sind vorläufige Spielparameter.
 
-Kamera, Mauszeiger und Minikarte verwenden die Weltbreite der Partie. Der Boden folgt im Spiel der kontinuierlichen Höhe des Rust-Kerns, das 3D-Netz nähert sich der Fläche über Dreiecke an. An steilen Stellen können Gebäudesockel und Stege ins Gelände ragen. Der Landgegner erkundet erreichbare Gebiete, beherrscht aber noch keine Invasion über See. Ohne Truppentransport können Partien auf getrennten Inseln festlaufen. Die Grafik ist weiterhin ein Zwischenstand.
+Kamera, Mauszeiger und Minikarte verwenden die Weltbreite der Partie. Der Boden folgt im Spiel der kontinuierlichen Höhe des Rust-Kerns, das 3D-Netz nähert sich der Fläche über Dreiecke an. Auf generierten Karten passen sich [Sockel und Stege](#bau-am-hang-und-am-ufer) dem Gelände an. Der Landgegner erkundet erreichbare Gebiete, beherrscht aber noch keine Invasion über See. Ohne Truppentransport können Partien auf getrennten Inseln festlaufen. Die Grafik ist weiterhin ein Zwischenstand.
+
+## Bau am Hang und am Ufer
+
+Vorschau und fertiges Gebäude verwenden denselben Unterbau. Der Renderer tastet die Grundfläche in Abständen bis 20 cm ab und berücksichtigt die Eckpunkte der überlappenden Geländedreiecke. Die Auflage liegt 5,5 cm über dem größten ermittelten Wert. Die Mauer und die Pfähle reichen 20 cm unter den kleinsten Wert. Der Steg zeigt zur vom Rust-Kern geprüften Ausfahrt, der Zugang zur gegenüberliegenden Landseite. Diese Geometrie ist rein grafisch. Stufen und Steg verlängern die Kollisionsfläche nicht. Auf starkem Gefälle können die Aufbauten hoch ausfallen.
+
+Messung für #137 auf Mittelmeer, Größe 2, zwei Plätze, Startwert 42, Geländeversion 3. Höhen in Metern über dem Wasserspiegel, jeweils 201 Messpunkte je Kante. Die Koordinaten bleiben beim Bauen, Speichern, Laden und im Replay unverändert.
+
+| Bauplatz (x, z) | Mitte | Rand min. bis max. | Auflage |
+| --- | ---: | ---: | ---: |
+| Wohnhaus (−56,281 / 10,107) | 3,859 | 3,016 bis 4,399 | 4,532 |
+| Hafen (−52,65 / 4,78) | 1,654 | 0,127 bis 4,092 | 4,285 |
+
+Die Hafenausfahrt bei x = −49,15 liegt 0,180 m unter Wasser, der Landzugang bei x = −56,15 liegt 4,468 m darüber. Beide haben z = 4,78. Im alten Bild verschwand der landseitige Teil des Stegs im Ufer. Im neuen Bild ist der Übergang vom Zugang zum Deck frei.
+
+| Objekt | Vor Änderung (60115ef) | Vorschau | Gebaut |
+| --- | --- | --- | --- |
+| Haus | [Nah](bilder/fundamente/house-before.jpg) | [Nah](bilder/fundamente/house-preview-near.jpg) · [Strategie](bilder/fundamente/house-preview-strategy.jpg) | [Nah](bilder/fundamente/house-built-near.jpg) · [Strategie](bilder/fundamente/house-built-strategy.jpg) |
+| Hafen | [Nah](bilder/fundamente/dock-before.jpg) | [Nah](bilder/fundamente/dock-preview-near.jpg) · [Strategie](bilder/fundamente/dock-preview-strategy.jpg) | [Nah](bilder/fundamente/dock-built-near.jpg) · [Strategie](bilder/fundamente/dock-built-strategy.jpg) |
+
+Nach `npm ci`, `npm run build:kernel` und dem Compose-Start prüfen `node --test tests/generated-match.test.js` und `node tests/foundations.mjs` beide Stellen. Das Browser-Skript rendert die gefilterte Spielersicht ohne HUD und speichert acht Bilder in `build/foundations/`. Chromium 161, Vulkan, RTX 4090, Ryzen 9 9900X3D, 1280 × 800. Jeweils rund 60 Bilder/s über 30 Bildintervalle nach dem Kamerastopp. Die Messung gilt für diese zwei Ausschnitte.
 
 ## Quellen und Grenzen
 

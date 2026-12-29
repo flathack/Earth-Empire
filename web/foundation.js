@@ -1,0 +1,120 @@
+import * as T from 'three'
+import {finish} from './house.js'
+import {footprint} from './construction.js'
+import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.js'
+
+// Visual supports only. Keep the simulation's continuous hit and collision
+// footprint intact. Local -Z points towards the launch on a generated shore.
+export function foundationPlan(settings,type,x,z){
+  const dock=type==='dock',exit=dock&&landing(settings,x,z)
+  const angle=exit?Math.atan2(x-exit.x,z-exit.z):0
+  const s=Math.sin(angle),c=Math.cos(angle)
+  const ground=(u,v)=>terrainHeight(settings,x+c*u+s*v,z-s*u+c*v)
+  const radius=footprint({type,owner:0})
+  const side=dock?1.44:type==='house'?1.29:radius
+  const back=dock?-2.45:-side,front=dock?1.8:side
+  // Bound both the continuous surface and the triangles that the camera
+  // sees. A triangle cannot rise above its highest vertex. Include the
+  // neighbouring grid vertices on each side, even for a diagonal pier.
+  const width=worldSize(settings),step=width/terrainSegments(width)
+  const pad=step*(Math.abs(s)+Math.abs(c)),extent=Math.hypot(side,-back)+2*step
+  let high=-Infinity,low=Infinity
+  function include(y){high=Math.max(high,y);low=Math.min(low,y)}
+  for(let i=Math.ceil((x-extent)/step);i*step<=x+extent;i++){
+    for(let j=Math.ceil((z-extent)/step);j*step<=z+extent;j++){
+      const dx=i*step-x,dz=j*step-z,u=c*dx-s*dz,v=s*dx+c*dz
+      if(Math.abs(u)<=side+pad&&v>=back-pad&&v<=front+pad)
+        include(terrainHeight(settings,i*step,j*step))
+    }
+  }
+  const nx=Math.ceil(side*2/.2),nz=Math.ceil((front-back)/.2)
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++)
+    include(ground(side*(2*i/nx-1),back+(front-back)*j/nz))
+  const level=Math.max(dock?.32:0,high+.055)
+  return {x,z,side,angle,level,bottom:low-.2,ground}
+}
+
+const block=new T.BoxGeometry()
+block.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(block.attributes.position.count*3).fill(1),3))
+const transform=new T.Object3D(),tint=new T.Color()
+export function supports(type,preview){
+  const dock=type==='dock'
+  const mesh=new T.InstancedMesh(block,preview??finish(dock?'wood':'clay'),dock?36:96)
+  mesh.name='ground-support'
+  mesh.count=0
+  mesh.castShadow=mesh.receiveShadow=!preview
+  if(preview)mesh.renderOrder=2
+  function beam(x,y,z,w,h,d,color,rx=0,rz=0){
+    transform.position.set(x,y,z)
+    transform.scale.set(w,h,d)
+    transform.rotation.set(rx,0,rz)
+    transform.updateMatrix()
+    if(!preview)mesh.setColorAt(mesh.count,tint.setHex(color))
+    mesh.setMatrixAt(mesh.count++,transform.matrix)
+  }
+  function masonry({side:r,level,bottom,ground}){
+    const depth=level-bottom
+    beam(0,-depth/2,0,2*r-.07,depth,2*r-.07,0x645949)
+    // Offset the joints between courses. One instanced draw per building.
+    const rows=Math.min(3,Math.ceil(depth/.33)),h=depth/rows
+    const n=Math.min(7,Math.ceil(2*r/.58))
+    for(let row=0;row<rows;row++){
+      const y=-(row+.5)*h,count=n-row%2
+      for(const sign of [-1,1])for(let i=0;i<count;i++){
+        const w=2*r/count,a=-r+(i+.5)*w
+        const shade=[0x998770,0x827766,0x8c806f,0xa09279][(i+row*3)%4]
+        beam(a,y,sign*(r-.04),w-.012,h-.012,.1,shade)
+        beam(sign*(r-.04),y,a,.1,h-.012,w-.012,shade)
+      }
+    }
+    beam(0,-.04,0,2*r+.04,.082,2*r+.04,0xa89b80)
+    if(type==='house'){
+      // A shared stair covers both mirrored doorway variants.
+      const rise=level-ground(0,r+.82)
+      const steps=Math.min(5,Math.ceil(rise/.19))
+      for(let i=0;i<steps;i++){
+        const z=r+.09+i*.18
+        const base=Math.min(ground(-.7,z),ground(.7,z),ground(0,z))-.22
+        const top=Math.max(level-rise*(i+1)/(steps+1),ground(0,z)+.04)
+        if(top<level&&top>base)beam(0,(top+base)/2-level,z,1.4,top-base,.185,0x998770)
+      }
+    }
+  }
+  function timber({level,bottom,ground}){
+    const depth=level-bottom
+    // Match the existing pier posts, including the stretched outer apron.
+    for(const [x,z] of [[1.24,1.21],[1.24,-.58],[1.07,-2.145]]){
+      for(const sign of [-1,1])beam(sign*x,-depth/2,z,.165,depth,.165,0x5b412e)
+      beam(0,-.12,z,2*x+.23,.18,.17,0x795336)
+      const drop=level-Math.max(ground(-x,z),ground(x,z),0)-.36
+      if(drop>.6)for(const sign of [-1,1])
+        beam(0,-.23-drop/2,z+sign*.085,.12,Math.hypot(2*x,drop),.11,0x805939,0,sign*Math.atan2(2*x,drop))
+    }
+    // Step down to the dry bank opposite the launch, leaving -Z unobstructed.
+    const end=ground(.38,3.35)
+    for(let i=0;i<7;i++){
+      const z=1.89+.23*i
+      const top=Math.max(level+.07+(end-level)*((i+1)/7),ground(-.14,z)+.04,ground(.9,z)+.04)
+      beam(.38,top-level-.055,z,1.08,.11,.235,i%2?0xa4764b:0x95623c)
+      for(const x of [-.04,.8]){
+        const base=Math.min(top-.18,ground(x,z)-.22)
+        beam(x,(base+top)/2-level,z,.12,top-base-.02,.13,0x58402e)
+      }
+    }
+  }
+  let plan
+  mesh.place=(settings,node,point)=>{
+    if(!plan||point.x!==plan.x||point.z!==plan.z){
+      plan=foundationPlan(settings,type,point.x,point.z)
+      mesh.count=0
+      if(dock)timber(plan)
+      else masonry(plan)
+      mesh.instanceMatrix.needsUpdate=true
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+      mesh.computeBoundingSphere()
+    }
+    node.position.y=plan.level
+    if(dock)node.rotation.y=plan.angle
+  }
+  return mesh
+}
