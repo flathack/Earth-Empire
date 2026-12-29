@@ -67,7 +67,7 @@ for(const profile of ['EE','AoC']){
         assert.ok(unit.animations.includes('death'),unit.id)
         assert.equal(unit.missing.includes("mount-model"),false,unit.id)
       }
-      assert.equal(unit.missing.includes('epoch-variants'),unit.epochs.length>1,unit.id)
+      assert.equal(unit.missing.includes('epoch-variants'),unit.family!=='vessel'&&unit.epochs.length>1,unit.id)
     }
     assert.equal(first.missing['mount-model'],undefined)
     assert.equal(first.missing['death-animation'],undefined)

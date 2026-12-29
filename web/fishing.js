@@ -8,7 +8,7 @@ import {epochStyle} from './epoch-style.js'
 const {sin,cos,PI}=Math
 const bark=0x5d3925,oak=0x96623e,ash=0xbe925e,rope=0xc3a77a,linen=0xe7d8b0
 const water=-.32,up=new T.Vector3(0,1,0)
-const templates=new Map()
+const templates=new Map(),hullTints=new Map()
 const v=(...p)=>new T.Vector3(...p)
 const stripe=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88})
 const dockTints=[null,[.88,.86,.80],[1.0,.80,.68],[.78,.86,.90]]
@@ -206,6 +206,17 @@ function pier(team,style=0){
 }
 
 let keel
+function tintedHull(style){
+  const mesh=keel.clone()
+  let material=hullTints.get(style)
+  if(!material){
+    material=keel.material.clone()
+    material.color.setRGB(...dockTints[style])
+    hullTints.set(style,material)
+  }
+  mesh.material=material
+  return mesh
+}
 function pennant(w,team,x,y,z,length,height){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([
@@ -216,9 +227,9 @@ function pennant(w,team,x,y,z,length,height){
   w.add(g,team,stripe)
 }
 
-function vessel(team,transport,level=0){
+function vessel(team,transport,level=0,style=0){
   keel??=hull()
-  const w=workshop()
+  const w=workshop(style)
   const tier=transport?0:Math.max(0,Math.min(4,level))
   if(tier<3){
     // A short, raked mast supports a square linen sail with painted selvages.
@@ -339,8 +350,45 @@ function vessel(team,transport,level=0){
     }
     w.add(new T.BoxGeometry(.38,.18,.42).translate(.58,.48,0),0x5d7d88)
   }
+  const metal=(geometry,color)=>{
+    w.add(geometry,color,stripe)
+  }
+  if(style===1){
+    // Medieval round shields, a raised prow and a stern staff with team pennant.
+    for(const side of [-1,1])for(const x of [-1.02,-.34,.42]){
+      w.add(new T.CylinderGeometry(.16,.16,.036,14).rotateX(PI/2).translate(x,.35,side*.535),0x7d5032)
+      w.add(new T.TorusGeometry(.16,.022,6,14).translate(x,.35,side*.558),0x9c6d3c,stripe)
+      w.add(new T.SphereGeometry(.045,8,6).scale(1,1,.42).translate(x,.35,side*.58),team,stripe)
+    }
+    w.spar([1.72,.36,0],[1.9,1.03,0],.05,bark)
+    w.add(new T.SphereGeometry(.065,8,6).translate(1.92,1.08,0),0x9c6d3c,stripe)
+    w.spar([-1.38,.37,0],[-1.55,1.08,0],.032,bark)
+    pennant(w,team,-1.55,1.04,0,.28,.18)
+  }else if(style===2){
+    // Industrial iron belts, rivets and a bow ram.
+    for(const side of [-1,1]){
+      metal(new T.BoxGeometry(2.15,.105,.036).translate(-.08,.31,side*.56),0x4a5357)
+      metal(new T.BoxGeometry(2.35,.075,.036).translate(-.05,.44,side*.548),0x3d4549)
+      for(let i=0;i<9;i++)
+        w.add(new T.SphereGeometry(.024,6,4).translate(-1.12+i*.27,.31,side*.582),0x747c7d,stripe)
+      metal(new T.BoxGeometry(.42,.14,.28).translate(1.86,.34,side*.02),0x4a5357)
+    }
+    metal(new T.BoxGeometry(.34,.13,.16).translate(2.06,.34,0),0x3d4549)
+  }else if(style===3){
+    // Modern hydrofoil outriggers, teal hull stripe and bow sensor mast.
+    for(const side of [-1,1]){
+      metal(new T.BoxGeometry(1.52,.15,.17).translate(-.1,.21,side*1.02),0x748388)
+      metal(new T.BoxGeometry(.48,.18,.24).translate(-.78,.22,side*1.02),0x5e7076)
+      w.spar([-.05,.43,side*.55],[-.12,.25,side*.99],.032,0x748388,stripe)
+      w.spar([.78,.41,side*.52],[.58,.25,side*.99],.028,0x748388,stripe)
+      metal(new T.BoxGeometry(1.72,.055,.035).translate(-.06,.47,side*.57),0x4f7f8c)
+    }
+    w.spar([1.28,.37,0],[1.18,1.42,0],.025,0x59676a,stripe)
+    for(const y of [.92,1.14])w.spar([.98,y,0],[1.4,y,0],.017,0x748388,stripe)
+    w.add(new T.SphereGeometry(.055,8,6).translate(1.18,1.47,0),0x78cad6,stripe)
+  }
   const rig=w.finishBatch()
-  rig.add(keel.clone())
+  rig.add(style===0?keel.clone():tintedHull(style))
   rig.scale.setScalar(transport?.83:.68)
   rig.rotation.y=-PI/2
   const root=new T.Group()
@@ -368,9 +416,10 @@ function shoal(){
 export function fishingModel(type,team,transport=false,level=0,epoch=3){
   if(!['dock','boat','fish'].includes(type))return null
   const tier=transport?0:boatTier(level)
-  const style=type==='dock'?epochStyle(epoch):0
-  const key=type+':'+team+':'+transport+':'+tier+(type==='dock'?':'+style:'')
-  if(!templates.has(key))templates.set(key,type==='dock'?pier(team,style):type==='boat'?vessel(team,transport,tier):shoal())
+  const styled=type==='dock'||type==='boat'
+  const style=styled?epochStyle(epoch):0
+  const key=type+':'+team+':'+transport+':'+tier+(styled?':'+style:'')
+  if(!templates.has(key))templates.set(key,type==='dock'?pier(team,style):type==='boat'?vessel(team,transport,tier,style):shoal())
   return templates.get(key).clone()
 }
 
