@@ -1,3 +1,4 @@
+import {available,enabled,techById} from '../web/research.js'
 import {validHolds} from './transport.js'
 import {catalogue} from '../web/army.js'
 import {plainsLayout,generatedMap} from './plains.js'
@@ -37,8 +38,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -47,7 +48,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -96,6 +97,43 @@ function validProjectiles(game){
   })
 }
 
+// A duplicate completion would compound harvesting and building bonuses.
+// Use the same prerequisites as a new order, independent of stored list order.
+function validResearch(game){
+  if(!Array.isArray(game.players))return false
+  // Other server simulations may have only seat scores and no research.
+  if(game.entities===undefined&&!game.settings&&!game.shipyard&&!game.foraging)
+    return game.players.every(player=>player?.tech===undefined)
+  if(!Array.isArray(game.entities))return false
+  const pending=new Set()
+  for(const player of game.players){
+    if(!player)return false
+    if(player.tech===undefined)continue // Original hand-axe flag.
+    if(!Array.isArray(player.tech)||new Set(player.tech).size!==player.tech.length)return false
+    for(const id of player.tech){
+      const tech=techById.get(id)
+      if(!tech||!enabled(game,tech)||!(player.epoch>=tech.epoch)||
+        (tech.requires&&!player.tech.includes(tech.requires)))return false
+    }
+  }
+  for(const site of game.entities){
+    if(!site?.queue)continue
+    if(!Array.isArray(site.queue))return false
+    for(const job of site.queue){
+      const tech=techById.get(job?.kind)
+      if(!tech)continue
+      const player=game.players[site.owner],key=site.owner+'/'+tech.id
+      if(!player||pending.has(key)||!enabled(game,tech)||
+        (site.type==='capital'?'town':site.type)!==tech.site)return false
+      if(player.tech){
+        if(!available(player,tech))return false
+      }else if(tech.id!=='research'||player.researched)return false
+      pending.add(key)
+    }
+  }
+  return true
+}
+
 export function checkSave(data){
   if(!data||![1,version].includes(data.version)||!Array.isArray(data.seats)||
     !Array.isArray(data.game?.players)||data.seats.length!==data.game.players.length||
@@ -122,6 +160,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validResearch(snapshot))throw new IncompatibleSave('Ungültiger Forschungsstand')
     if(!validHolds(snapshot))throw new IncompatibleSave('Ungültige Transportladung')
     if(!validProjectiles(snapshot))throw new IncompatibleSave('Ungültiges Geschoss')
     try{

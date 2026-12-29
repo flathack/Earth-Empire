@@ -11,10 +11,15 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 10 buildings, 43 units, 34 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 10 buildings, 44 units, 34 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 10 buildings, 43 units, 37 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 10 buildings, 44 units, 37 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
+const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const cases=[
+  [c=>shipyard(c).price.gold++,/invalid dock research/],
+  [c=>shipyard(c).effect.dockRepair++,/invalid dock research/],
+  [c=>delete shipyard(c).requires,/invalid dock research/],
+  [c=>shipyard(c).site='dock',/invalid research/],
   [c=>forage(c).price.food++,/invalid foraging/],
   [c=>forage(c).ticks++,/invalid foraging/],
   [c=>forage(c).effect.harvest.resource='farm',/invalid foraging/],

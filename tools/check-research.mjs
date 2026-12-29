@@ -4,6 +4,7 @@ import {structureID} from '../src/damage.js'
 import {buildingHealth,isBuilding,scaledHealth,sightBonus,sightRadius} from '../web/building-stats.js'
 import {buildings} from '../web/construction.js'
 import {tributeQuote,resources as stocks} from '../web/tribute.js'
+import {kernel} from '../web/kernel.js'
 import {technologies} from '../web/research.js'
 const resources={'Jagd/Sammeln A':'forage',Holz:'wood',Feldarbeit:'farm',Eisen:'iron',Gold:'gold',Stein:'stone',Tribut:'tribute'}
 function read(filename){
@@ -17,7 +18,9 @@ function read(filename){
   })
 }
 // The numeric research key avoids relying on translated or misspelled names.
-const buildingKeys={oilLamp:3055,lantern:6003,gasLamp:9012,pulley:4059,concrete:8013,buildingCodes:12005}
+const dockKeys={cofferdam:5088,dryDock:8077,divingGear:11045}
+const structureKeys={oilLamp:3055,lantern:6003,gasLamp:9012,pulley:4059,concrete:8013,buildingCodes:12005}
+const buildingKeys={...structureKeys,...dockKeys}
 function checkGroups(profile){
   const groups=new Map(read(profile+'/Gruppen').map(g=>[+g.ID,g]))
   const types=[...Object.keys(buildings),'town','capital']
@@ -81,6 +84,21 @@ for(const profile of ['EE','AoC']){
         +e.Schluessel===buildingKeys[tech.requires]&&e.Zieltechnik===row.Forschung),tech.id)
       const effect=chains.find(e=>e.EventID===link.EventID&&e.Aktion==='Attribut')
       assert.ok(effect,tech.id)
+      if(tech.dockRepair){
+        const areas=read(profile+'/Bereiche')
+        const level=Object.keys(dockKeys).indexOf(tech.id)+1
+        assert.equal(+effect.QuelleID,structureID(profile,'dock'))
+        assert.equal(+effect.AttributCode,40)
+        assert.equal(+effect.F56,39+level)
+        for(const [id,n] of [[32,0],[+effect.F56,level]]){
+          const area=areas.find(r=>+r.ID===id)
+          assert.equal(+area.Radius_roh,kernel.shipyard_radius())
+          assert.equal(+area.F140,kernel.shipyard_rate(n))
+          if(n)assert.equal(area.Name,row.Wirkbereich)
+        }
+        assert.equal(tech.dockRepair,kernel.shipyard_rate(level))
+        continue
+      }
       const root=tech.id==='buildingCodes'?50:8
       assert.equal(+effect.GruppeID,root,tech.id)
       assert.equal(row.Zielgebiet,groups.get(root),tech.id)
@@ -143,7 +161,7 @@ for(const profile of ['EE','AoC']){
   for(const type of [...Object.keys(buildings),'town','capital']){
     const object=structureID(profile,type)
     const p={tech:[]}
-    for(const [id,key] of Object.entries(buildingKeys)){
+    for(const [id,key] of Object.entries(structureKeys)){
       const name=links.find(r=>+r.Schluessel===key).Name
       const samples=rows.filter(m=>+m.ObjektID===object&&m.Technik===name)
       const sight=technologies.find(t=>t.id===id).buildingSight

@@ -17,6 +17,7 @@ pub mod production;
 pub mod progression;
 pub mod save;
 pub mod settings;
+pub mod shipyard;
 pub mod simulation;
 pub mod terrain;
 pub mod traffic;

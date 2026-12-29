@@ -160,10 +160,12 @@ for(const profile of ['EE','AoC'])test(profile+' upgrades preserve health, catch
   assert.equal(command(game,0,order),'queued')
   send({type:'cancel',kind:'refit',ids:order.ids})
   assert.deepEqual([p.food,p.wood],[food,wood])
-  boat.hp=60
   send({type:'gather',ids:[boat.id],target:school.id})
   run(30)
   send({type:'stop',ids:[boat.id]})
+  // Isolate refit scaling after sailing outside the repair field.
+  assert.ok(Math.hypot(boat.x-dock.x,boat.z-dock.z)>6)
+  boat.hp=60
   const amount=boat.load
   let sum=0
   for(const [cost,max] of [[50,280],[105,420],[150,700],[130,900]]){

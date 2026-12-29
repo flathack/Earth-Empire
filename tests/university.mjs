@@ -16,10 +16,21 @@ async function run(profile,epoch,lang){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.addInitScript(lang=>{
     localStorage.setItem('language',lang)
-    const stroke=CanvasRenderingContext2D.prototype.stroke
-    CanvasRenderingContext2D.prototype.stroke=function(...args){
-      if(this.canvas.id==='map'&&args[0] instanceof Path2D)window.sightPath=args[0]
+    // The chart is cached offscreen. Only observe paths from a layer
+    // actually composited into the visible minimap.
+    const proto=CanvasRenderingContext2D.prototype
+    const {stroke,drawImage,clearRect}=proto,paths=new WeakMap()
+    proto.clearRect=function(...args){
+      paths.delete(this.canvas)
+      return clearRect.apply(this,args)
+    }
+    proto.stroke=function(...args){
+      if(args[0] instanceof Path2D)paths.set(this.canvas,args[0])
       return stroke.apply(this,args)
+    }
+    proto.drawImage=function(...args){
+      if(this.canvas.id==='map')window.sightPath=paths.get(args[0])
+      return drawImage.apply(this,args)
     }
   },lang)
   // Sample the actual path passed to the minimap at the 10,000 cell centres.
@@ -34,6 +45,12 @@ async function run(profile,epoch,lang){
       return cells===expected
     },expected,{polling:200,timeout:5000})
   }
+  let state
+  page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.type==='state')state=packet.game
+    if(packet.type==='error')errors.push(packet.message)
+  }))
   const url=origin+'/?room=university-'+profile+'-'+Date.now()+'&profile='+profile+'&startEpoch='+epoch+'&stock=deathmatch'
   await page.goto(url+(process.env.LITE?'&lite=1':''))
   await page.locator('#status').getByText(/online/).waitFor()
@@ -45,6 +62,26 @@ async function run(profile,epoch,lang){
   await page.mouse.click(280,399)
   await page.locator('#stock').getByText(/14825$/).waitFor()
   await page.mouse.click(280,399)
+  if(epoch>=5){
+    const [label,id,rate]=epoch===5?[/^Fangdamm/,'cofferdam',2]:
+      epoch===8?[/^Dry dock/,'dryDock',5]:[/^Tauchausrüstung/,'divingGear',9]
+    const button=page.getByRole('button',{name:label})
+    await button.waitFor()
+    const title=await button.getAttribute('title')
+    assert.ok(title.includes(lang==='de'?'Schiffsreparatur':'Ship repair'))
+    assert.ok(title.includes('+'+rate+' '+(lang==='de'?'TP':'HP')+'/s · 6 m'))
+    await page.screenshot({path:dir+'/'+id+'.png'})
+    await button.click()
+    await button.waitFor({state:'detached'})
+    assert.ok(state.players[0].tech.includes(id))
+    await page.reload()
+    await page.locator('#status').getByText(/online/).waitFor()
+    assert.equal(state.players[0].tech.filter(t=>t===id).length,1)
+    assert.deepEqual(errors,[])
+    console.log(profile,lang,id,rate,'ship repair verified')
+    await page.close()
+    return
+  }
   const sight=epoch===3
   const research=page.getByRole('button',{name:sight?/^Öllampe/:/^Pulley/})
   await research.waitFor()
@@ -76,5 +113,8 @@ async function run(profile,epoch,lang){
 try{
   await run('EE',3,'de')
   await run('AoC',4,'en')
-  console.log('Both university research branches passed in Chromium')
+  await run('EE',5,'de')
+  await run('AoC',8,'en')
+  await run('EE',11,'de')
+  console.log('University research branches passed in Chromium')
 }finally{await browser.close()}

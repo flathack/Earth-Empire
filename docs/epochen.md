@@ -9,7 +9,7 @@ Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](i
 ## Quellen und Vergleich
 
 - Das [Handbuch](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922) beschreibt Start- und Endepoche auf S. 29, Aufstieg und Produktionsvorrang auf S. 64 und 75–77, Sammlung und Landwirtschaft auf S. 82–83 sowie den Kornspeicher im Gebäudekapitel.
-- Mit den lokalen Exporten prüfen `node tools/check-epochs.mjs` und `node tools/check-research.mjs` beide Profile. Die Epochenprüfung erfasst 116 Zahlenwerte und prüft zusätzlich, dass die Aufstiege weder Holz noch Stein kosten. Die Technikprüfung vergleicht Kosten, Epochen, Ausbildungsort, Wirkung und Freischaltungsfolge der 27 Wirtschaftstechnologien, der sechs [Gebäudeaufwertungen](gebaeudeforschung.md) und von [Handelsrecht](tribut.md) pro Profil.
+- Mit den lokalen Exporten prüfen `node tools/check-epochs.mjs` und `node tools/check-research.mjs` beide Profile. Die Epochenprüfung erfasst 116 Zahlenwerte und prüft zusätzlich, dass die Aufstiege weder Holz noch Stein kosten. Die Technikprüfung vergleicht Kosten, Epochen, Ausbildungsort, Wirkung und Freischaltungsfolge der 27 Wirtschaftstechnologien, der sechs [Gebäudeaufwertungen](gebaeudeforschung.md), der drei Stufen [Schiffsreparatur](#schiffsreparatur) und von [Handelsrecht](tribut.md) pro Profil.
 - Die Szenariozeit beträgt ein Fünftel der nominellen Datenbankzeit. Das beschleunigt unter anderem die Aufstiege auf 25 bis 38 Spielsekunden. Die Handaxt verkürzt die Arbeitszeit pro Holzeinheit um 15 Prozent. Mehrere Effekte derselben Reihe werden vorläufig nacheinander multipliziert. Ob die Referenz so rundet, ist offen.
 - Bei Start in einer späteren Epoche sind die Wirtschaftstechnologien früherer Epochen abgeschlossen. Forschung der gewählten Startstufe bleibt zu bezahlen. Die 27 Optionen verteilen sich auf Holz, Stein, Eisen, Gold, Feldarbeit sowie Jagd und Sammeln. Forschung am Kornspeicher wirkt auf Feldarbeit, nicht auf das Sammeln von Beeren.
 - Das Szenario zählt aktuell zwei zusätzliche fertige Kasernen je Aufstieg. Die bisher vorhandene Kaserne zählt beim ersten Aufstieg mit. Ob zerstörte Bauten noch zählen, bleibt offen. Der Aufstieg folgt dem bereits laufenden Auftrag und hat Vorrang vor den übrigen. Der Abbruch des laufenden Auftrags erstattet im Szenario die Kosten vollständig. Das genaue Erstattungsverhalten der Referenz ist offen.
@@ -68,11 +68,11 @@ In beiden Profilen wurde ein verwundeter Keulenkämpfer vor dem Aufstieg ausgebi
 | Zentrum | 22 | 22 |
 | Kornspeicher | 5 | 5 |
 | Hospital | 0 | 18 |
-| Universität | 7 | 15 |
+| Universität | 10 | 15 |
 | Tempel | 0 | 28 |
-| Gesamt | 34 | 88 |
+| Gesamt | 37 | 88 |
 
-Die übrigen 54 Stufen sind offen. Die 21 Vorgängerbeziehungen im veröffentlichten Einheitenkatalog umfassen auch berittene Bogenschützen, die noch nicht ausgebildet werden können. Für den Vergleich mit den 157 lokalen Typwechseln liest `node tools/check-progression.mjs --local` die Tabellen `EE/Typwechsel.csv` und `EE/Kampf.csv` unter `local/recherche/`. Es prüft die Zeilenzahl und die vorhandenen Typenpaare. Für Auslöser, Kosten und Dauer dienen die separaten Infanterie- und Bogenschützenprüfungen. Der anschließende Lauf mit den lokalen Tabellen fand alle 21 Typenpaare in insgesamt 22 der 157 Zeilen. Mit den vier Fischerboot-Aufwertungen deckt der Katalog 26 der 157 Zeilen ab. 131 Zeilen bleiben ohne entsprechendes Katalogpaar. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich Objekt-IDs, Zielklassen und die Erweiterung. Mehrere Ereignisse können dasselbe Paar verwenden. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
+Die übrigen 51 Stufen sind offen. Die 21 Vorgängerbeziehungen im veröffentlichten Einheitenkatalog umfassen auch berittene Bogenschützen, die noch nicht ausgebildet werden können. Für den Vergleich mit den 157 lokalen Typwechseln liest `node tools/check-progression.mjs --local` die Tabellen `EE/Typwechsel.csv` und `EE/Kampf.csv` unter `local/recherche/`. Es prüft die Zeilenzahl und die vorhandenen Typenpaare. Für Auslöser, Kosten und Dauer dienen die separaten Infanterie- und Bogenschützenprüfungen. Der anschließende Lauf mit den lokalen Tabellen fand alle 21 Typenpaare in insgesamt 22 der 157 Zeilen. Mit den vier Fischerboot-Aufwertungen deckt der Katalog 26 der 157 Zeilen ab. 131 Zeilen bleiben ohne entsprechendes Katalogpaar. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich Objekt-IDs, Zielklassen und die Erweiterung. Mehrere Ereignisse können dasselbe Paar verwenden. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
 
 Individuelle Attributverbesserungen für Truppentypen sind im Szenario noch nicht implementiert. Der Test prüft die Ablehnung eines solchen Befehls ohne Abbuchung und die Trennung von Forschung und Typwechsel. Preise und Wirkungen dieser Verbesserungen bleiben offen.
 
@@ -98,3 +98,20 @@ Neue Partien verwenden in beiden Profilen die Komponente `foraging` in Version 1
 Die lokalen Effektketten ändern je Stufe die Attribute 31 und 32 der Gruppe 92 um denselben Anteil. Im Szenario gilt die Verkürzung einmal für das Pflücken von Beeren und einmal für das Ausnehmen von Wild. Jagdschaden, Felder und Fischfang bleiben unverändert. Die Multiplikation und Rundung je Stufe sind vorläufig. Der erste Abschluss verkürzt das Intervall von 2.000 auf 1.700 Arbeitseinheiten. Ein Bürger mit bereits 1.000 Einheiten behält beim nächsten Arbeitsschritt 300 als Rest.
 
 `node tests/foraging.mjs` prüft gegen Docker die deutsche und englische Oberfläche, Kosten und Abschluss. Die Tests für Ernte, Epochen und Spielstände prüfen laufende Arbeit, späten Einstieg, Laden und Replay.
+
+## Schiffsreparatur
+
+Neue Partien verwenden `shipyard` in Version 1. Ein fertiger Hafen repariert beschädigte Fischer- und Transportboote der eigenen Seite und verbündeter Spieler automatisch. Im Hafenfenster stehen Stärke und Radius. Forschung an einer Universität gilt für alle Häfen des Besitzers. Beim Start in einer späteren Epoche gelten die vorherigen Stufen als abgeschlossen.
+
+| Epoche | Forschung | Kosten | TP pro Impuls |
+|---|---|---|---:|
+| II | Grundwirkung des Hafens | keine Zusatzkosten | 1 |
+| V | Fangdamm | 100 Holz, 50 Gold | 2 |
+| VIII | Trockendock | 100 Holz, 75 Gold | 5 |
+| XI | Tauchausrüstung | 250 Holz, 100 Eisen | 9 |
+
+Die drei Aufwertungen bauen aufeinander auf. Jede dauert im Szenario 50 Ticks. Die [Rust-Regeln](../crates/earth-sim/src/shipyard.rs) prüfen die Entfernung zwischen den Mittelpunkten einschließlich der Grenze von 6 m. Jeder zehnte Tick berücksichtigt nach Bewegung und Kampf die stärkste verfügbare Wirkung. Die Besatzung und der Fischvorrat bleiben unverändert. Gesunkene Schiffe und Baustellen sind ausgeschlossen. Ältere Spielstände erhalten keine neue Hafenwirkung.
+
+Das Grundspielhandbuch beschreibt auf S. 98 und 113 eigene und verbündete Schiffe, automatische Reparatur und Forschung. `node tools/check-research.mjs` prüft lokal in beiden Profilen die Kosten, Zeiten, Verkettung und Bereichseffekte am Hafen. Die Einträge 32, 40, 41 und 42 haben jeweils Radius 6. Feld F140 steigt von 1 auf 2, 5 und 9. Die Interpretation als TP je Spielsekunde, die Entfernungsmessung und die Auswahl des stärksten Hafens bei Überschneidungen sind vorläufige Szenarioregeln. Für den Raumhafen gelten eigene Werte.
+
+`node --test tests/shipyard.test.js` prüft beide Profile, konkurrierende Bereiche, Besatzung, Laden und Wiederholung. Gegen Docker testen `node tests/university.mjs` und `node tests/fishing.mjs` die Forschung und die Anzeige am Hafen.

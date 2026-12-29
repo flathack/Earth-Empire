@@ -62,6 +62,7 @@ try{
   await waitFor(()=>!entity('dock').buildLeft,'construction')
   await snap('dock')
   await page.mouse.click(643,373)
+  await page.locator('#info').getByText(/Schiffsreparatur · \+1 TP\/s · 6 m/).waitFor({timeout:3000})
   await button(/^Fischerboot · 50 Holz/).click({timeout:3000})
   await waitFor(()=>entity('boat'),'launch')
   assert.equal(game.players[0].wood,325)

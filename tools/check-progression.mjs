@@ -9,6 +9,7 @@ const ee=catalogue('EE')
 const sites=new Map([['Zentrum','town'],['Kornspeicher','granary'],['Hospital','hospital'],
   ['Universität','university'],['Tempel','temple']])
 const effects=new Map([
+  ['Schiffsreparaturen beschleunigen','dockRepair'],
   ['Jagen und Sammeln verbessern','forage'],
   ['Stein schneller gewinnen','stone'],['Holz schneller schlagen','wood'],
   ['Goldabbau verbessern','gold'],['Eisenabbau verbessern','iron'],['Feldarbeit verbessern','farm'],

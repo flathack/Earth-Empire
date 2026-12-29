@@ -69,6 +69,26 @@ for(const [i,[id,de,en]] of foraging.entries()){
     epoch:kernel.forage_epoch(i),price:{food:kernel.forage_food(i)},
     percent:kernel.forage_percent(i),ticks:kernel.forage_ticks()})
 }
+const dockResearch=[
+  ['cofferdam','Fangdamm','Cofferdam'],
+  ['dryDock','Trockendock','Dry dock'],
+  ['divingGear','Tauchausrüstung','Diving gear'],
+]
+for(const [i,[id,de,en]] of dockResearch.entries()){
+  const level=i+1,price={wood:kernel.shipyard_wood(level)}
+  if(kernel.shipyard_gold(level))price.gold=kernel.shipyard_gold(level)
+  if(kernel.shipyard_iron(level))price.iron=kernel.shipyard_iron(level)
+  technologies.push({id,de,en,requires:dockResearch[i-1]?.[0],site:'university',price,
+    epoch:kernel.shipyard_epoch(level),ticks:kernel.shipyard_ticks(),dockRepair:kernel.shipyard_rate(level)})
+}
+export function dockLevel(player){
+  return 1+dockResearch.findLastIndex(([id])=>player.tech?.includes(id))
+}
+export function enabled(game,tech){
+  if(tech.dockRepair)return game.shipyard===1
+  if(tech.resource==='forage')return game.foraging===1
+  return true
+}
 validateTiers(technologies,14)
 export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
 export function available(player,tech){

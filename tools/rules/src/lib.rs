@@ -1,5 +1,5 @@
 //! Native audit of project-owned data. No input from local research is bundled.
-use earth_sim::{fishing, harvest, progression, transport};
+use earth_sim::{fishing, harvest, progression, shipyard, transport};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -73,6 +73,7 @@ enum Resource {
 enum Effect {
     Harvest { resource: Resource, percent: u8 },
     Fee(u8),
+    DockRepair(u32),
     BuildingHp(u16),
     BuildingSight(u16),
 }
@@ -285,6 +286,29 @@ impl Catalogue {
                 return Err(format!("conflicting upgrade {}", u.id.0));
             }
         }
+        let mut prior = None;
+        for tier in shipyard::TIERS {
+            let row = self
+                .research
+                .iter()
+                .find(|r| r.id.0 == tier.id)
+                .ok_or("missing dock research")?;
+            let price = Cost {
+                wood: tier.wood,
+                gold: tier.gold,
+                iron: tier.iron,
+                ..Cost::default()
+            };
+            if row.price != price
+                || row.epoch != tier.epoch
+                || row.ticks != shipyard::shipyard_ticks()
+                || row.requires.as_ref() != prior
+                || !matches!(row.effect,Effect::DockRepair(n) if n==tier.repair)
+            {
+                return Err(format!("invalid dock research {}", tier.id));
+            }
+            prior = Some(&row.id);
+        }
         let forage_ids = [
             "flintTools",
             "falconry",
@@ -343,6 +367,9 @@ impl Catalogue {
                         "town"
                     };
                     r.site.0 == site && (1..100).contains(&percent)
+                }
+                Effect::DockRepair(_) => {
+                    r.site.0 == "university" && shipyard::TIERS.iter().any(|tier| tier.id == r.id.0)
                 }
                 Effect::Fee(value) => r.site.0 == "university" && value <= 100,
                 Effect::BuildingHp(value) | Effect::BuildingSight(value) => {

@@ -20,7 +20,7 @@ import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {damage,structureID} from './damage.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade} from './army.js'
-import {technologies,techById,available} from '../web/research.js'
+import {technologies,techById,available,dockLevel,enabled} from '../web/research.js'
 import {advancement,settingsFor} from '../web/epochs.js'
 // River settlement scenario. All clocks are integer simulation ticks (10 Hz).
 // EE catalogue IDs 308, 446, 439, 596 and 6. Costs and base HP come from
@@ -55,7 +55,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:1,foraging:1,shipyard:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -231,7 +231,7 @@ export function command(game,owner,cmd) {
     }
     const job = troop?'soldier':type==='train' ? kind : type==='research' ? kind??'research' : type
     const tech=type==='research'?techById.get(job):null
-    if(type==='research'&&(!tech||(tech.resource==='forage'&&!game.foraging)||(!p.tech&&job!=='research')))return 'invalid'
+    if(type==='research'&&(!tech||!enabled(game,tech)||(!p.tech&&job!=='research')))return 'invalid'
     if (type==='train' && !['villager','soldier','boat','transport'].includes(job)) return 'invalid'
     const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')
@@ -827,6 +827,21 @@ function reinforce(game,owner){
   }
 }
 
+function repairFleet(game){
+  const docks=game.entities.filter(e=>e.type==='dock'&&e.hp>0&&!e.buildLeft&&!e.planned)
+  if(!docks.length)return
+  const levels=game.players.map(dockLevel)
+  for(const ship of game.entities){
+    if(ship.type!=='boat'||ship.hp<=0||ship.hp>=ship.maxHp)continue
+    let best=0
+    const team=side(game,ship.owner)
+    for(const dock of docks){
+      best=kernel.shipyard_offer(best,levels[dock.owner],side(game,dock.owner),team,dock.x-ship.x,dock.z-ship.z)
+    }
+    ship.hp=kernel.shipyard_restore(ship.hp,ship.maxHp,best)
+  }
+}
+
 export function step(game) {
   if (game.winner!==null) return
   game.tick++
@@ -912,6 +927,7 @@ export function step(game) {
     const cost=costs[isTown(site.type)?'settlement':site.type]
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
+  if(game.shipyard&&kernel.shipyard_pulse(game.tick))repairFleet(game)
   if(game.harvest&&game.entities.some(e=>e.owner===-1&&!e.hp)){
     replaceDepleted(game,byId,(worker,source)=>{
       const nav=paths.get(worker.owner)??navigation(game,worker.owner)

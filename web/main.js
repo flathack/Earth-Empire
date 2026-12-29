@@ -15,7 +15,7 @@ import {population} from './population.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {technologies,available} from './research.js'
+import {technologies,available,dockLevel,enabled} from './research.js'
 import {difficultyLabel,t} from './language.js'
 import {teamRoom,outcome,onlineCount} from './team-room.js'
 import {tributeDialog} from './tribute-ui.js'
@@ -98,6 +98,7 @@ const scene=await view(canvas,$('map'),resumeInput).catch(error=>{
   $('actions').inert=true
   throw error
 })
+const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
 const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
@@ -245,6 +246,8 @@ function refresh(){
     progress.max=job?.total??e.buildTotal
     progress.value=progress.max-(job?.left??e.buildLeft)
   }
+  if(game.shipyard&&e?.type==='dock'&&!e.buildLeft&&e.owner===player)
+    $('info').textContent+=' · '+dockInfo(kernel.shipyard_rate(dockLevel(p)))
   if(e?.transport&&e.owner===player){
     $('info').textContent+=' · '+t('Passagiere')+' '+e.passengers.length+'/'+kernel.transport_capacity()
     $('info').textContent+=' · '+t(e.passengers.length?'Rechtsklick auf freies Ufer zum Anlanden':'Einheiten am Ufer auswählen und Boot rechts anklicken')
@@ -391,10 +394,10 @@ function refresh(){
     if(!p.tech&&!p.researched)action('Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
   }
   for(const tech of technologies){
-    if(!p.tech||(tech.resource==='forage'&&!game.foraging)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
+    if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')

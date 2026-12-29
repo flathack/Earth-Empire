@@ -10,7 +10,7 @@ node tests/catalogue.mjs
 cargo test --locked --manifest-path tools/rules/Cargo.toml
 ```
 
-Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Mit dem Hafen und dem Fischerboot umfasst die Prüfung 10 Gebäude und 34 Technologien je Profil, 43 Einheiten und 14 Epochen im Grundspiel sowie 44 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
+Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Mit dem Hafen und dem Fischerboot umfasst die Prüfung 10 Gebäude und 37 Technologien je Profil, 43 Einheiten und 14 Epochen im Grundspiel sowie 44 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
 
 ## Herkunft und Veröffentlichung
 
@@ -28,7 +28,7 @@ Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Off
 
 Die Projektion liest ausschließlich die benannten Module. Weder der native Prüfer noch seine Eingaben liegen in `web/`. Der Abgleich erzeugt keine Browserdateien. Das Modell lehnt unbekannte Felder, doppelte IDs und Objektbelegungen, ungültige Kosten, fehlende Ziele und Zyklen ab. Numerische Objekt-IDs und fachliche Kürzel sind je Profil getrennt. Das gleiche Kürzel in EE und AoC ist zulässig.
 
-Der native Prüfer vergleicht die Kosten, Grunddauer und erforderliche Kasernenzahl je möglicher Startepoche mit den Werten des WASM-Moduls. Das sind 91 Kombinationen in EE und 105 in AoC. Die CI prüft beide Profile, 73 absichtlich fehlerhafte Kataloge und vier synthetische Rust-Tests. Für den eigenständigen Prüfer gilt die Lockdatei unter `tools/rules`.
+Der native Prüfer vergleicht die Kosten, Grunddauer und erforderliche Kasernenzahl je möglicher Startepoche mit den Werten des WASM-Moduls. Das sind 91 Kombinationen in EE und 105 in AoC. Die CI prüft beide Profile, 81 absichtlich fehlerhafte Kataloge und vier synthetische Rust-Tests. Für den eigenständigen Prüfer gilt die Lockdatei unter `tools/rules`.
 
 ## Abgleich mit der lokalen Gold Edition
 
