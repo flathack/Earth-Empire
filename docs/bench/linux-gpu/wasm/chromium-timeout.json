@@ -1,0 +1,40 @@
+{
+  "engine": "chromium",
+  "headless": false,
+  "expectedGpu": "nvidia",
+  "args": [],
+  "samples": 180,
+  "limit": 60000,
+  "lite": false,
+  "environment": {},
+  "results": [
+    {
+      "name": "normal",
+      "wheel": 0,
+      "load": 1086.4000000003725,
+      "elapsed": 2042,
+      "memory": {
+        "rssKiB": 1595308,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 10,
+      "p95": 10.099999999999909,
+      "fps": 99.98333611064822
+    }
+  ],
+  "version": "161.0.8219.4",
+  "adapter": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)",
+  "width": 1920,
+  "height": 1080,
+  "ready": 1086.4000000003725,
+  "software": false,
+  "wasmSha256": "994ac77cfa73181bd3df1f1aeebaf5a46dae6b7f74fa002820807c88d330be92",
+  "stage": "detail",
+  "completed": 1,
+  "error": "chromium detail exceeded 60000 ms on ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)"
+}
