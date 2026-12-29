@@ -47,8 +47,8 @@ try{
     const repair={
       epoch:k.space_dock_repair_epoch(),
       ticks:k.space_dock_repair_ticks(),
-      food:k.space_dock_repair_cost(0),
-      gold:k.space_dock_repair_cost(1),
+      gold:k.space_dock_repair_cost(0),
+      iron:k.space_dock_repair_cost(1),
       unknown:k.space_dock_repair_cost(2),
       aoc15:!!k.space_dock_repair_enabled(1,15),
       ee15:!!k.space_dock_repair_enabled(0,15),
@@ -89,7 +89,7 @@ try{
     inland:false,lakeShore:false,deepSpace:false,
   })
   assert.deepEqual(meta.repair,{
-    epoch:15,ticks:50,food:250,gold:200,unknown:0,
+    epoch:15,ticks:50,gold:250,iron:250,unknown:0,
     aoc15:true,ee15:false,aoc14:false,
     rate:4,upgradedRate:8,radius:8,upgradedRadius:11,
   })

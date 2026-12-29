@@ -36,7 +36,7 @@ async function run(lang){
   }
   const name=lang==='de'?'Weltraumhafen-Reparatur':'Space Dock Repair'
   const effect=lang==='de'?'Weltraumreparatur · +8 TP/s · 11 m':'Space dock repair · +8 HP/s · 11 m'
-  const button=()=>page.getByRole('button',{name:name+' · 250 '+(lang==='de'?'Nahrung':'Food')+' + 200 '+(lang==='de'?'Gold':'Gold'),exact:true})
+  const button=()=>page.getByRole('button',{name:name+' · 250 Gold + 250 '+(lang==='de'?'Eisen':'Iron'),exact:true})
   const snap=file=>page.screenshot({path:dir+'/'+lang+'-'+file+'.jpg',quality:86})
   try{
     await page.goto(origin+'/?room=space-hospital-'+lang+'-'+Date.now()+
@@ -59,11 +59,11 @@ async function run(lang){
     await option.waitFor()
     assert.equal(await option.getAttribute('title'),effect+' · 5 s')
     await snap('available')
-    const [food,gold]=[player().food,player().gold]
+    const [food,gold,iron]=[player().food,player().gold,player().iron]
     await option.click()
     await wait(()=>player().tech.includes('spaceDockRepair'),'spaceDockRepair')
     assert.equal(queued.get('spaceDockRepair'),50)
-    assert.deepEqual([player().food,player().gold],[food-250,gold-200])
+    assert.deepEqual([player().food,player().gold,player().iron],[food,gold-250,iron-250])
     await button().waitFor({state:'detached'})
     const info=page.locator('#info').getByText(new RegExp(effect.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')))
     await info.waitFor()
@@ -79,7 +79,7 @@ async function run(lang){
     assert.equal(await button().count(),0)
     await snap('restored')
     assert.deepEqual(errors,[])
-    console.log('AoC XV',lang,'spaceDockRepair 50 ticks,',food-250,'food,',gold-200,'gold after reload')
+    console.log('AoC XV',lang,'spaceDockRepair 50 ticks,',gold-250,'gold,',iron-250,'iron after reload')
   }catch(err){
     await snap('failed')
     throw err

@@ -28,7 +28,7 @@ for(const [line,[effect,de,en]] of lines.entries()){
 }
 export const spaceDockResearch=[{id:'spaceDockRepair',site:'hospital',
   epoch:kernel.space_dock_repair_epoch(),
-  price:{food:kernel.space_dock_repair_cost(0),gold:kernel.space_dock_repair_cost(1)},
+  price:{gold:kernel.space_dock_repair_cost(0),iron:kernel.space_dock_repair_cost(1)},
   ticks:kernel.space_dock_repair_ticks(),spaceDockRepair:1,
   de:'Weltraumhafen-Reparatur',en:'Space Dock Repair'}]
 

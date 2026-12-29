@@ -19,8 +19,8 @@ pub const UPGRADED_SPACE_DOCK_RADIUS: f64 = 11.0;
 pub const BASE_SPACE_DOCK_RATE: u32 = 4;
 pub const UPGRADED_SPACE_DOCK_RATE: u32 = 8;
 pub const SPACE_DOCK_REPAIR_EPOCH: u32 = 15;
-pub const SPACE_DOCK_REPAIR_FOOD: u32 = 250;
-pub const SPACE_DOCK_REPAIR_GOLD: u32 = 200;
+pub const SPACE_DOCK_REPAIR_IRON: u32 = 250;
+pub const SPACE_DOCK_REPAIR_GOLD: u32 = 250;
 pub const SPACE_DOCK_REPAIR_TICKS: u32 = 50;
 pub const ORBITAL_STATION_RADIUS: f64 = 24.0;
 pub const ORBITAL_STATION_MORALE: u32 = 3;
@@ -816,12 +816,12 @@ impl Sector {
         if !has_hospital {
             return Err(Error::Missing);
         }
-        if self.stocks[owner].food < SPACE_DOCK_REPAIR_FOOD
+        if self.stocks[owner].iron < SPACE_DOCK_REPAIR_IRON
             || self.stocks[owner].gold < SPACE_DOCK_REPAIR_GOLD
         {
             return Err(Error::Resources);
         }
-        self.stocks[owner].food -= SPACE_DOCK_REPAIR_FOOD;
+        self.stocks[owner].iron -= SPACE_DOCK_REPAIR_IRON;
         self.stocks[owner].gold -= SPACE_DOCK_REPAIR_GOLD;
         self.space_dock_repair_due[owner] = Some(self.tick + u64::from(SPACE_DOCK_REPAIR_TICKS));
         Ok(())
@@ -2027,7 +2027,7 @@ pub extern "C" fn space_dock_repair_epoch() -> u32 {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn space_dock_repair_cost(field: u32) -> u32 {
-    [SPACE_DOCK_REPAIR_FOOD, SPACE_DOCK_REPAIR_GOLD]
+    [SPACE_DOCK_REPAIR_GOLD, SPACE_DOCK_REPAIR_IRON]
         .get(field as usize)
         .copied()
         .unwrap_or(0)
@@ -2093,7 +2093,7 @@ mod tests {
     fn space_dock_repair_research_matches_live_catalogue_values() {
         assert_eq!(space_dock_repair_epoch(), 15);
         assert_eq!(space_dock_repair_cost(0), 250);
-        assert_eq!(space_dock_repair_cost(1), 200);
+        assert_eq!(space_dock_repair_cost(1), 250);
         assert_eq!(space_dock_repair_cost(2), 0);
         assert_eq!(space_dock_repair_ticks(), 50);
         assert!(space_dock_repair_enabled(true, 15));

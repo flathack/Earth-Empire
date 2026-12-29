@@ -869,7 +869,12 @@ fn space_dock_only_on_land_space_borders_and_hospital_space_dock_repair() {
     // Hospital Space Dock Repair research requires a Hospital.
     assert_eq!(s.research_space_dock_repair(0), Err(Missing));
     let _hospital = s.add(0, Hospital, [-34.0, 0.0], 900).unwrap();
+    let before = s.stock(0).unwrap();
     s.research_space_dock_repair(0).unwrap();
+    let after = s.stock(0).unwrap();
+    assert_eq!(after.food, before.food);
+    assert_eq!(after.gold, before.gold - 250);
+    assert_eq!(after.iron, before.iron - 250);
     assert_eq!(s.research_space_dock_repair(0), Err(Busy));
     advance(&mut s, SPACE_DOCK_REPAIR_TICKS);
     assert!(s.space_dock_repair_unlocked(0));

@@ -454,7 +454,7 @@ impl Catalogue {
         if self.profile == Profile::AoC {
             let row = space_id.ok_or("missing space dock repair")?;
             let price = Cost {
-                food: orbit::SPACE_DOCK_REPAIR_FOOD,
+                iron: orbit::SPACE_DOCK_REPAIR_IRON,
                 gold: orbit::SPACE_DOCK_REPAIR_GOLD,
                 ..Cost::default()
             };

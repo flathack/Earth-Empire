@@ -51,9 +51,9 @@ test(profile+' buys '+tech.id+' on its first available turn, loads and replays',
 test('Space Dock Repair research is confined to AoC Epoch XV and stores live state',()=>{
   const tech=spaceDockResearch[0]
   assert.deepEqual([tech.id,tech.site,tech.epoch,tech.price,tech.ticks,tech.spaceDockRepair,tech.de,tech.en],
-    ['spaceDockRepair','hospital',15,{food:250,gold:200},50,1,'Weltraumhafen-Reparatur','Space Dock Repair'])
+    ['spaceDockRepair','hospital',15,{gold:250,iron:250},50,1,'Weltraumhafen-Reparatur','Space Dock Repair'])
   assert.deepEqual([kernel.space_dock_repair_epoch(),kernel.space_dock_repair_cost(0),
-    kernel.space_dock_repair_cost(1),kernel.space_dock_repair_ticks()],[15,250,200,50])
+    kernel.space_dock_repair_cost(1),kernel.space_dock_repair_ticks()],[15,250,250,50])
   const aoc=createGame(2,{profile:'AoC',startEpoch:14,stock:'deathmatch'})
   assert.equal(enabled(aoc,tech),true)
   assert.equal(available(aoc.players[0],tech),false)
@@ -66,10 +66,25 @@ test('Space Dock Repair research is confined to AoC Epoch XV and stores live sta
   assert.equal(enabled(old,tech),false)
 })
 
+test('Space Dock Repair needs both metals and no food',()=>{
+  const {game,site}=setup('AoC',15)
+  const p=game.players[0]
+  const order={type:'research',ids:[site.id],kind:'spaceDockRepair'}
+  for(const [gold,iron] of [[249,250],[250,249]]){
+    Object.assign(p,{food:1000,gold,iron})
+    const before=checksum(game)
+    assert.equal(command(game,0,order),'resources')
+    assert.equal(checksum(game),before)
+  }
+  Object.assign(p,{food:0,gold:250,iron:250})
+  assert.equal(command(game,0,order),null)
+  assert.deepEqual([p.food,p.gold,p.iron],[0,0,0])
+})
+
 test('AoC buys Space Dock Repair on its first available turn, loads and replays',()=>{
   const tech=spaceDockResearch[0]
   const {game,site}=setup('AoC',15)
-  const p=game.players[0],stock=[p.food,p.gold]
+  const p=game.players[0],stock=[p.food,p.gold,p.iron]
   const fog=updateVision(game),data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
   const cmd={type:'research',ids:[site.id],kind:tech.id}
   assert.equal(spaceDockRepairRank(p),0)
@@ -88,7 +103,7 @@ test('AoC buys Space Dock Repair on its first available turn, loads and replays'
   checkSave(restored)
   assert.equal(checksum(game),checksum(restored.game))
   assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
-  assert.deepEqual([p.food,p.gold],[stock[0]-250,stock[1]-200])
+  assert.deepEqual([p.food,p.gold,p.iron],[stock[0],stock[1]-250,stock[2]-250])
   assert.equal(spaceDockRepairRank(p),1)
   assert.deepEqual(spaceDockRepair(p),{rate:8,radius:11})
   assert.equal(command(game,0,cmd),'epoch')
