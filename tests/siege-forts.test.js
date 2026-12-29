@@ -15,6 +15,28 @@ const expected={
   gate:{hits:17,repairHits:18,heal:8,heals:[8,8,8,8,8,5]},
   tower:{hits:20,repairHits:21,heal:9,heals:[9,9,9,9,9]},
 }
+const artillery={
+  'hand-cannon':{interval:16,drop:32,targets:{
+    wall:{hits:15,first:5,destroyed:229},gate:{hits:24,first:5,destroyed:373},
+    tower:{hits:19,first:5,gunDown:291,hp:292},
+  }},
+  'trench-mortar':{interval:16,drop:45,targets:{
+    wall:{hits:10,first:6,destroyed:150},gate:{hits:17,first:6,destroyed:262},
+    tower:{hits:20,first:6,destroyed:310},
+  }},
+  'heavy-mortar':{interval:16,drop:60,targets:{
+    wall:{hits:8,first:7,destroyed:119},gate:{hits:13,first:7,destroyed:199},
+    tower:{hits:15,first:7,destroyed:231},
+  }},
+  'grenade-launcher':{interval:8,drop:8,targets:{
+    wall:{hits:57,first:4,destroyed:452},gate:{hits:94,first:4,destroyed:748},
+    tower:{hits:54,first:4,gunDown:431,hp:468},
+  }},
+  'bazooka':{interval:8,drop:10,targets:{
+    wall:{hits:45,first:5,destroyed:357},gate:{hits:75,first:5,destroyed:597},
+    tower:{hits:66,first:5,gunDown:521,hp:240},
+  }},
+}
 
 function prepare(profile,kind){
   const game=createGame(2,{profile,startEpoch:10,stock:'deathmatch'})
@@ -103,6 +125,59 @@ for(const profile of ['EE','AoC']){
         assert.equal(heals.at(-1),firstHit+(kind==='gate'?12:10))
       }
       assert.equal(game.entities.includes(target),false)
+    }
+  })
+
+
+  test(profile+' all explosive infantry weapons follow their range, reload and tower retaliation against forts',()=>{
+    for(const [weapon,spec] of Object.entries(artillery)){
+      for(const kind of ['wall','gate','tower']){
+        const game=createGame(2,{profile,startEpoch:12,stock:'deathmatch'})
+        const builder=game.entities.find(e=>e.type==='villager'&&e.owner===0)
+        assert.equal(command(game,0,{type:'build',kind,ids:[builder.id],...site}),null)
+        const target=game.entities.at(-1)
+        while(target.buildLeft)step(game)
+        const gun=game.entities.find(e=>e.type==='soldier'&&e.owner===1)
+        const unit=catalogue(profile).byId.get(weapon)
+        equip(gun,unit)
+        Object.assign(gun,{x:target.x+unit.range-.1,z:target.z})
+        const attackTick=game.tick
+        assert.equal(command(game,1,{type:'attack',ids:[gun.id],target:target.id}),null)
+        const want=spec.targets[kind],hits=[]
+        let destroyedAt=null,gunDownAt=null
+        while(game.tick<attackTick+900){
+          const hp=target.hp,hadTarget=game.entities.includes(target),hadGun=game.entities.includes(gun)
+          step(game)
+          const live=game.entities.includes(target)
+          if(hadTarget&&live&&target.hp<hp)hits.push({tick:game.tick-attackTick,drop:hp-target.hp})
+          if(hadTarget&&!live)hits.push({tick:game.tick-attackTick,drop:hp})
+          if(hadTarget&&!live&&destroyedAt===null)destroyedAt=game.tick-attackTick
+          if(hadGun&&!game.entities.includes(gun)&&gunDownAt===null)gunDownAt=game.tick-attackTick
+          if(want.destroyed!==undefined&&destroyedAt!==null){
+            if(!live)break
+          }
+          if(want.gunDown!==undefined&&gunDownAt!==null&&!game.entities.includes(gun)&&
+            !game.projectiles?.some(p=>p.id===gun.id))break
+        }
+        assert.equal(hits.length,want.hits,`${profile} ${weapon} ${kind}`)
+        assert.equal(hits[0].tick,want.first,`${profile} ${weapon} ${kind}`)
+        assert.ok(hits.every((hit,index)=>hit.tick===want.first+spec.interval*index),`${profile} ${weapon} ${kind}`)
+        assert.ok(hits.slice(0,-1).every(hit=>hit.drop===spec.drop),`${profile} ${weapon} ${kind}`)
+        if(want.destroyed!==undefined){
+          assert.equal(destroyedAt,want.destroyed,`${profile} ${weapon} ${kind}`)
+          assert.equal(hits.at(-1).drop,target.maxHp-spec.drop*(want.hits-1),`${profile} ${weapon} ${kind}`)
+          assert.equal(destroyedAt,hits.at(-1).tick,`${profile} ${weapon} ${kind}`)
+          assert.equal(game.entities.includes(gun),true,`${profile} ${weapon} ${kind}`)
+          assert.equal(gunDownAt,null,`${profile} ${weapon} ${kind}`)
+        }else{
+          assert.equal(destroyedAt,null,`${profile} ${weapon} ${kind}`)
+          assert.equal(hits.at(-1).drop,spec.drop,`${profile} ${weapon} ${kind}`)
+          assert.equal(gunDownAt,want.gunDown,`${profile} ${weapon} ${kind}`)
+          assert.equal(game.entities.includes(target),true,`${profile} ${weapon} ${kind}`)
+          assert.equal(target.hp,want.hp,`${profile} ${weapon} ${kind}`)
+          assert.equal(game.entities.includes(gun),false,`${profile} ${weapon} ${kind}`)
+        }
+      }
     }
   })
 
