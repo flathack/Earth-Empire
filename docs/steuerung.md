@@ -32,3 +32,21 @@ Die [Referenz](recherche/bewegung.md#auswahl-und-befehle) verwendet Strg + Ziffe
 Nach `npm ci`, `npm run build:kernel` und dem Compose-Start führen `node --test tests/controls.test.js`, `node tests/controls.mjs` und `node tests/traffic.mjs` die Eingabeprüfungen aus. Der Browsertest zeichnet die tatsächlich gesendeten Spielbefehle auf und liest die auf der Minikarte gezeichnete Kameraposition. Bei jeder Größe prüft er, dass Kamerasprung und Sammelpunkt dieselbe Zielstelle treffen. Das Protokoll enthält keine Zugangsdaten.
 
 Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Englisch](bilder/steuerung/en-controls.jpg) bei [1280 × 800 und 100 %](bilder/steuerung/de-1280.jpg), 1024 × 640 und 115 %, [800 × 600 und 125 %](bilder/steuerung/de-800.jpg) und [640 × 480 und 85 %](bilder/steuerung/en-640.jpg) geprüft. Keine horizontale Überbreite der geprüften Bereiche. Bei wenig Höhe scrollt die Aktionsliste vertikal. Die acht Stichproben über jeweils 30 Bildintervalle ergaben rund 60 Bilder/s. Die Bildschirmfotos unter `build/controls/` zeigen eine geänderte Belegung mit Pfeil nach oben und X.
+
+## Gestaltungsziel für die Spieloberfläche
+
+[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den geplanten Umbau. Die aktuelle Oberfläche zeigt Vorräte oben, lange Textbefehle links unten und eine separate Minikarte rechts. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
+
+| Bereich | Ziel für die laufende Partie |
+| --- | --- |
+| Obere Leiste | Links Spielmenü, Diplomatie, Tribute und Zivilisation. Mittig die Epoche. Rechts Zeit, Tempo, Meldungen, Chat und Missionsziel. |
+| Links unten | Erhöhtes Auswahlfeld mit eigenem Porträt, Name, Trefferpunkten, Werten und Verbesserungen. Bei Gruppen und Transportern die Mitglieder oder Fracht anzeigen. |
+| Mitte unten | Aktionssymbole neben der Auswahl, anschließend Bau, Ausbildung, Forschung und Epochenwechsel. Aufträge mit Anzahl, Fortschritt und Abbruch. Kurzinfo links unten mit Kosten, Voraussetzungen und Taste. |
+| Unterer Streifen | Nahrung, Holz, Stein, Gold, Eisen und Bevölkerung in fester Reihenfolge. Zehn anklickbare Kontrollgruppen mit Belegung. |
+| Rechts unten | Erhöhte quadratische Minikarte mit Sicht und Kameraausschnitt. Darunter untätige Bürger, Transparenz verdeckender Objekte und Signale für Verbündete. |
+
+Die beiden Seitenfelder rahmen eine flache Mitte ein. Die Karte bleibt bis unmittelbar an die Bedienfelder sichtbar. Ein Wechsel der Auswahl darf Minikarte, Vorräte und Gruppen nicht verschieben. Einheiten hinter Bäumen oder Gebäuden bleiben nur im Rahmen der vom Server freigegebenen Sicht auswählbar. Gebäude folgen weiterhin dem freien Weltpunkt.
+
+Für die moderne Fassung sind fein ausgearbeitete eigene Porträts, realistische Werkzeuge und Materialien, dezente Metallkanten, klare Ziffern und scharfe, skalierbare Schrift vorgesehen. Verfügbare, gesperrte, aktive und vorgemerkte Befehle unterscheiden sich auch ohne Farberkennung. Auf kleinen Bildschirmen dürfen zusätzliche Befehle umblättern. Auswahl, Vorräte und Minikarte bleiben erreichbar.
+
+Bei der Abnahme dieselbe Spielsituation vor und nach dem Umbau aufnehmen. Bürger mit Baumenü, gemischte Gruppe, Stadtzentrum mit Warteschlange, Tempel mit Forschung und beladener Transporter decken die wichtigsten Wechsel ab. Die lokale Referenz und die eigenen Renderings nebeneinander prüfen. Nur eigene Aufnahmen veröffentlichen.
