@@ -30,7 +30,9 @@ try{
       await page.mouse.move(600,365)
       await page.waitForTimeout(600)
       await page.mouse.down()
-      await page.mouse.move(644,425,{steps:5})
+      // Allow the minimap click to round to a CSS pixel. At 1280 × 800 the
+      // first soldier projects to x≈648 and the next to x≈684.
+      await page.mouse.move(660,425,{steps:5})
       await page.mouse.up()
       await page.locator('#attribute').waitFor()
     }
