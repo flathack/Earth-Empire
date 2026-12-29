@@ -58,6 +58,7 @@ jobs:
           cat build/load-report.md >> "$GITHUB_STEP_SUMMARY"
       - run: node tests/kernel.mjs
       - run: node tests/atlas.mjs
+      - run: node tests/refits.mjs
       - run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: node tests/command-stream.mjs
@@ -80,6 +81,7 @@ jobs:
             build/load-report.md
             build/river.png
             build/atlas/*.png
+            build/refits/*.jpg
             build/generated/*.png
             build/slots/*.png
             build/tribute/*.png
