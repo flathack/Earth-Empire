@@ -1,7 +1,8 @@
+import {moraleFor,moraleZones} from '../web/morale.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,createGame,step} from '../src/sim.js'
-import {deposit,nearestDepot} from '../src/civic.js'
+import {deposit,nearestDepot,populate} from '../src/civic.js'
 import {population} from '../web/population.js'
 import {updateVision,playerView} from '../src/visibility.js'
 import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
@@ -132,4 +133,32 @@ test('second town cannot duplicate a pending age change or research',()=>{
   assert.equal(send(game,capital,'advance'),'queued')
   tick(game,600)
   assert.equal(game.players[0].epoch,4)
+})
+
+test('staff thresholds change mineral deliveries and the nearby morale cap in the same tick',()=>{
+  const game=createGame()
+  const [site,,worker]=game.entities
+  Object.assign(site,{type:'settlement',staff:0,hp:2000,maxHp:2000})
+  const houses=[[-6,-6],[6,-6],[-6,6],[6,6]].map(([dx,dz])=>({
+    type:'house',x:site.x+dx,z:site.z+dz,hp:500,owner:site.owner
+  }))
+  const ore={id:1000,x:site.x+4,z:site.z+2,type:'gold'}
+  const carrier={source:ore.id,resource:'gold',load:100}
+  const before=()=>{
+    const player={gold:0}
+    deposit(player,carrier,site,ore)
+    const zones=moraleZones([site,...houses])
+    const morale=moraleFor(zones,worker)
+    return [site.type,site.staff,player.gold,morale]
+  }
+  assert.deepEqual(before(),['settlement',0,100,0])
+  for(let n=1;n<=15;n++){
+    const entrant={...worker}
+    populate(entrant,site,game.players[0])
+    assert.equal(entrant.hp,0)
+    if(n===4)assert.deepEqual(before(),['settlement',4,120,0])
+    if(n===5)assert.deepEqual(before(),['town',5,125,2])
+    if(n===14)assert.deepEqual(before(),['town',14,148,2])
+  }
+  assert.deepEqual(before(),['capital',15,150,4])
 })

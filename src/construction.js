@@ -1,3 +1,4 @@
+import {kernel} from '../web/kernel.js'
 import {buildingCosts,refund} from '../web/construction.js'
 
 export function schedule(worker,site,append){
@@ -37,23 +38,22 @@ export function removeSite(game,site){
   game.entities=game.entities.filter(e=>e!==site)
 }
 
-// The extracted unit interval is 1000 ms, or two river-scenario ticks.
-// Each worker pays separately for the HP it actually restores. The original
-// availability check has a small tolerance absent in the final debit.
-export function repairQuote(maxHp,missing,workers,wood){
-  const base=Math.ceil(maxHp/100)
-  const hp=Math.min(missing,Math.ceil(base*3/(workers+2)))
-  const raw=wood*Math.fround(hp/maxHp)
-  return {hp,required:Math.trunc(raw+.0001),charge:Math.trunc(raw)}
+// Copy each result before the next Rust call reuses its output buffer.
+function triple(ptr){
+  return new Float64Array(kernel.memory.buffer,ptr,3)
+}
+
+export function repairQuote(maxHp,missing,workers,cost){
+  const [hp,required,charge]=triple(kernel.repair_quote(maxHp,missing,workers,cost))
+  return {hp,required,charge}
 }
 
 export function repair(site,workers,player,cost){
   for(const worker of workers){
     const order=worker.order
     if(!worker.hp||!site.hp||site.hp>=site.maxHp){worker.order=null;continue}
-    order.elapsed=(order.elapsed??0)+1
-    if(order.elapsed<2)continue
-    order.elapsed=0
+    order.elapsed=kernel.work_clock(order.elapsed??0)
+    if(order.elapsed)continue
     const quotes=Object.entries(cost).map(([key,price])=>({
       key,...repairQuote(site.maxHp,site.maxHp-site.hp,workers.length,price)
     }))
@@ -68,22 +68,17 @@ export function repair(site,workers,player,cost){
 // Keep construction progress separate from combat damage.
 export function construct(site,crew){
   if(!site.hp||!crew.length)return
-  const n=crew.length
-  const ms=site.buildTotal*500
-  const amount=Math.ceil(Math.fround(1000*Math.fround(site.maxHp/(ms*3/(n+2)))/n))
   for(const worker of crew){
     const order=worker.order
-    order.elapsed=(order.elapsed??0)+1
-    if(order.elapsed<2)continue
-    order.elapsed=0
-    const advance=Math.max(0,order.first==null?amount:amount*2-order.first)
-    if(order.first===undefined)order.first=amount
-    else order.first=null
+    order.elapsed=kernel.work_clock(order.elapsed??0)
+    if(order.elapsed)continue
     const done=site.completedHp??1
-    const contribution=Math.min(site.maxHp-done,advance)
+    const first=order.first===undefined?-1:order.first??0
+    const [contribution,remaining,next]=triple(kernel.build_work(site.maxHp,site.buildTotal,done,crew.length,first))
+    order.first=next||null
     site.hp+=contribution
     site.completedHp=done+contribution
-    site.buildLeft=Math.ceil(site.buildTotal*(site.maxHp-site.completedHp)/(site.maxHp-1))
+    site.buildLeft=remaining
     if(!site.buildLeft){
       delete site.completedHp
       let farmer=site.type==='farm'

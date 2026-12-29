@@ -39,3 +39,17 @@ Für die Materialprüfung wird der Anteil der reparierten Trefferpunkte mit einf
 - Bei weniger als 45 % verbleibender Gesundheit zeigen sichtbare fertige Gebäude Rauch und Glut. Der Schwellenwert ist eine grafische Entscheidung. Das System zeigt höchstens 96 Quellen gleichzeitig. Beim Verlust der Sicht verschwindet der Effekt.
 - Räume vor Einführung des neuen Bauablaufs behalten für bestehende Wiederholungen die alte einfache Bauzeitberechnung. Für Warteschlangen und verdeckte Fundamente einen neuen Raum starten.
 - Neue Räume ab Bauversion 2 verteilen gemeinsam eintreffende Bürger bei Bau und Reparatur entlang der Gebäudewand. Pro Schritt bewegen sie sich höchstens um ihre normale Gehstrecke. Die Abstände sind eine eigene Entscheidung für bessere Lesbarkeit. Felder, volle oder blockierte Gebäuderänder und Begegnungen auf dem Weg bleiben Sonderfälle. Alte Wiederholungen verwenden weiterhin die ursprünglichen Positionen.
+
+## Besetzung, Abgaben und Moral
+
+Der Test in `tests/civic.test.js` setzt vier eigene fertige Wohnhäuser im Einflussbereich voraus. Er liefert jeweils 100 Gold aus einer zugeordneten Mine an der Entfernungsgrenze ab. Der Wert dient als Rechengröße. Die Bürger tragen im laufenden Szenario kleinere Mengen.
+
+| Besetzung | Gebäude | Gutgeschriebenes Gold | Moral im Szenariomodus |
+| ---: | --- | ---: | ---: |
+| 0 | Siedlung | 100 | 0 |
+| 4 | Siedlung | 120 | 0 |
+| 5 | Stadtzentrum | 125 | 2 |
+| 14 | Stadtzentrum | 148 | 2 |
+| 15 | Hauptstadt | 150 | 4 |
+
+Die Tabelle zeigt das Verhalten der Rust-Regeln im Spiel. Sie bestätigt keine exakte Übereinstimmung mit einer Referenzpartie. Die Steuerung der Bauvorschau und die freie Platzierung gelten auch nach dem Gebäudeaufstieg.

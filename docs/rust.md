@@ -23,4 +23,16 @@ node tests/kernel.mjs
 - [earth-protocol](../crates/earth-protocol/src/lib.rs) prüft Platzanzahl und Startwert. Die binäre Kartenanfrage ist separat versioniert. Das Netzwerkprotokoll des bisherigen Servers bleibt JSON.
 - [earth-sim](../crates/earth-sim/src/lib.rs) erzeugt die Kartenobjekte beider Startaufstellungen in fester Reihenfolge. Die [Node-Anbindung](../src/plains.js) liest die Daten vor dem nächsten Aufruf aus dem WASM-Speicher. Eigentümer, Profilwerte und Ausrüstung weist derzeit die JavaScript-Simulation zu.
 - [Vergleichsdaten](../tests/map-compat.test.js) aus a41feea sichern 112 Startzustände und 4096 Ebenenlayouts. Prüfsummen nur bei beabsichtigten, versionierten Änderungen ersetzen. [Browservergleich](../tests/kernel.mjs) prüft den ersten Zustand bei Tick 0 nativ, im ausgelieferten WASM und in beiden Serverprofilen. Spätere Schritte sind noch kein nativer Rust-Lauf.
-- [Freie Platzierung](../crates/earth-sim/src/placement.rs) prüft Geländegrenzen und Überlappungen mit kontinuierlichen Koordinaten. [Der gemeinsame Loader](../web/kernel.js) lädt im Browser per HTTP und im Node-Prozess direkt aus der Datei. Sichtfilter, Besitzverhältnisse, Rohstoffe und das Ausweichen eigener Arbeiter liegen weiter im bisherigen Spielcode. `node --test tests/free-placement.test.js` prüft beide Karten mit Baufolge, Speichern und Replay. `node tests/morale.mjs` vergleicht drei echte Klickbefehle mit den gebauten Häusern vor und nach dem Neuladen.
+- [Freie Platzierung](../crates/earth-sim/src/placement.rs) prüft Geländegrenzen und Überlappungen mit kontinuierlichen Koordinaten. [Der gemeinsame Loader](../web/kernel.js) lädt im Browser per HTTP und im Node-Prozess direkt aus der Datei. Sichtfilter, Besitzverhältnisse und das Ausweichen eigener Arbeiter liegen weiter im bisherigen Spielcode. `node --test tests/free-placement.test.js` prüft beide Karten mit Baufolge, Speichern und Replay. `node tests/morale.mjs` vergleicht drei echte Klickbefehle mit den gebauten Häusern vor und nach dem Neuladen.
+
+## Regeln während der Partie
+
+| Rust-Modul | Zuständigkeit |
+| --- | --- |
+| [construction](../crates/earth-sim/src/construction.rs) | Beitrag pro Bürger, Korrektur bei Personalwechsel, Restbauzeit, Erstattung und Materialbedarf für Reparaturen |
+| [civic](../crates/earth-sim/src/civic.rs) | Besetzungsgrenzen, Gebäudeaufstieg, Übernahme von Schaden und Ertrag pro Ablieferung |
+| [production](../crates/earth-sim/src/production.rs) | Abbuchung der fünf Rohstoffe, Einfügeposition, Wartezeit bei blockiertem Ausgang und Bevölkerungslimit |
+
+Die WASM-Funktionen für Arbeit und Zahlung liefern kurzlebige Ergebnisse. Die Anbindung liest die Werte unmittelbar aus. Der Server verwaltet weiterhin Objektlisten, Auftragsverweise, Bewegungen, Sammelziele und die Reihenfolge der Simulationsschritte in JavaScript. Diese Trennung lässt alte Spielstände verwendbar.
+
+`node --test tests/production-parity.test.js` vergleicht auf Fluss und Ebene beide Regelprofile mit 468a97c. Die Prüfsumme über je 400 Schritte erfasst Aufträge, Baufortschritt, Belegung, Trefferpunkte, Warteschlangen, Nahrung, Holz und Stein. Diese Messung prüft die Migration. Für einen Abgleich mit den Referenzspielen sind weitere kontrollierte Partien nötig.

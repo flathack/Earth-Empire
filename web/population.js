@@ -1,3 +1,4 @@
+import {kernel} from './kernel.js'
 import {archery} from './archery.js'
 
 const places=new Map(archery.map(unit=>[unit.id,unit.population]))
@@ -12,7 +13,7 @@ export function population(game,owner){
   // does not change the remaining players' capacities.
   if(game.roles&&!isPlayerRole(game.roles[owner]))
     return {active:0,reserved:0,capacity:0,free:0}
-  const capacity=limit?Math.floor(limit/(game.roles?.filter(isPlayerRole).length??game.players.length)):200
+  const capacity=kernel.population_limit(limit??0,game.roles?.filter(isPlayerRole).length??game.players.length)
   let active=0,reserved=0
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue

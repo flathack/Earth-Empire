@@ -1,6 +1,9 @@
-//! Tick-zero map generation shared by the server and WebAssembly.
+//! Deterministic map, building and production rules for native and WASM hosts.
+pub mod civic;
+pub mod construction;
 pub mod placement;
 pub mod plains;
+pub mod production;
 use earth_protocol::MapRequest;
 
 const RIVER: [[f64; 2]; 8] = [

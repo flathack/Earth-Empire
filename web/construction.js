@@ -16,7 +16,7 @@ export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([ty
 
 // Until verified in a live match, round down the unused share per resource.
 export function refund(site,resource='wood'){
-  return Math.floor(buildingCosts[site.type][resource]*site.buildLeft/site.buildTotal)
+  return kernel.building_refund(buildingCosts[site.type][resource],site.buildLeft,site.buildTotal)
 }
 
 export function footprint(e){

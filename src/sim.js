@@ -1,3 +1,4 @@
+import {kernel} from '../web/kernel.js'
 import {startingMap} from './plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {tributeQuote,resources} from '../web/tribute.js'
@@ -85,9 +86,10 @@ export function withRoles(game,roles){
 }
 
 function pay(player,kind,price=costs[kind]) {
-  const entries = Object.entries(price)
-  if (entries.some(([key,n]) => player[key]<n)) return false
-  for (const [key,n] of entries) player[key]-=n
+  const ptr=kernel.try_pay(...resources.map(key=>player[key]),...resources.map(key=>price[key]??0))
+  if(!ptr)return false
+  const balance=new Float64Array(kernel.memory.buffer,ptr,resources.length)
+  for(const [i,key] of resources.entries())player[key]=balance[i]
   return true
 }
 
@@ -178,7 +180,7 @@ export function command(game,owner,cmd) {
   if(type==='upgrade'){
     const [site]=units
     if(!p.upgrades||units.length!==1||!['barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
-    if(site.queue.length>=8)return 'queue'
+    if(kernel.queue_slot(site.queue.length,false)<0)return 'queue'
     const unit=productionOptions(game.settings,p,site.type).upgrade.find(u=>u.id===kind)
     if(!unit)return 'epoch'
     if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='upgrade'&&q.unit===kind)))return 'queued'
@@ -202,7 +204,8 @@ export function command(game,owner,cmd) {
     const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
-    if (site.queue.length>=8) return 'queue'
+    const slot=kernel.queue_slot(site.queue.length,job==='advance'&&!!game.settings)
+    if (slot<0) return 'queue'
     if (type!=='train' && site.queue.some(item=>item.kind===job)) return 'queued'
     if(tech&&p.tech){
       if(!available(p,tech))return 'epoch'
@@ -218,8 +221,7 @@ export function command(game,owner,cmd) {
     const ticks=troop?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
     if(troop)Object.assign(entry,{unit:troop.id,paid:troop.price})
-    if(next && game.settings)site.queue.splice(1,0,entry)
-    else site.queue.push(entry)
+    site.queue.splice(slot,0,entry)
     return null
   }
   if (!units.every(mobile)) return 'unit'
@@ -695,12 +697,11 @@ export function step(game) {
       if(previous.type==='build'&&previous!==e.order)resume(e,previous)
     }
     const job=e.queue?.[0]
-    if (!job || --job.left>0) continue
-    let exit
-    if (job.kind==='villager' || job.kind==='soldier') {
-      exit=freeExit(game,e)
-      if (!exit) { job.left=1; continue }
-    }
+    if(!job)continue
+    const graduating=job.left<=1&&(job.kind==='villager'||job.kind==='soldier')
+    const exit=graduating?freeExit(game,e):null
+    job.left=kernel.production_left(job.left,graduating&&!exit)
+    if(job.left)continue
     e.queue.shift()
     const p=game.players[e.owner]
     if (techById.has(job.kind)) {
