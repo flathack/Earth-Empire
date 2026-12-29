@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 pub mod order;
 pub mod save;
+pub mod vision;
 
 /// Start a plains layout. One seat is valid for generation and replay tests.
 /// A multiplayer lobby separately enforces the minimum number of players.
