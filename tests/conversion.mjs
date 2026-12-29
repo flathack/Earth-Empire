@@ -29,7 +29,7 @@ async function run(profile){
     await page.locator('#status').getByText(/online/).waitFor()
   }
   async function wait(condition){
-    const limit=Date.now()+24000
+    const limit=Date.now()+36000
     while(!condition()){
       assert.deepEqual(errors,[])
       if(Date.now()>limit)throw Error('Timeout '+condition)

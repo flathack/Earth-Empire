@@ -6,7 +6,7 @@ import { roster as archers } from '../web/archery.js'
 // Equal for both profiles except the expansion's Watchman. This is the subset
 // of combat properties used here, not a general-purpose unit catalogue.
 const structures = new Map([
-  ['temple',65534], ['priest',65533], ['prophet',65532],
+  ['temple',39], ['priest',1], ['prophet',216],
   ['hospital', 62],
   ['dock', 36], ['boat', 108], ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
   ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54], ['university', 60],
@@ -24,9 +24,10 @@ function register(ids, attackClass, family, weapon, armor = {}) {
   for (const id of ids) combat.set(id, { power:power.get(id), attackClass, family, weapon, armor })
 }
 register([32], 38, 36, missile)
-register([65533,65532], null, 36, missile)
+register([1], null, 6, missile)
+register([216], null, 23, missile)
 register([108], null, 9, missile)
-register([34,35,36,37,41,42,43,52,54,60,62,65534], null, 3, gun)
+register([34,35,36,37,41,42,43,52,54,60,62,39], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})
 register([21], 48, 13, shock, {1:4})
@@ -70,6 +71,7 @@ register([5], null, 5, missile) // aircraft target only
 
 // Target family -> attack class -> percentage. Only non-neutral interactions.
 const percentage = {
+  6: {2:300, 7:0, 14:75, 32:75, 39:1200},
   3: {0:50, 2:20, 14:20, 17:33, 21:20, 25:20, 32:10, 38:25, 43:33,
     45:150, 46:33, 48:33, 49:33, 50:50, 52:50, 53:33, 54:20, 56:50, 57:50},
   9: {8:0,9:0,12:0,16:44,20:0,36:0,37:0,40:190,41:75,51:0},

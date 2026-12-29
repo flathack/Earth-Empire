@@ -12,8 +12,8 @@ const lines=[
   ['conversionCooldown','Besinnung','Contemplation'],
 ]
 export const specialists={
-  priest:{de:'Priester',en:'Priest',price:{food:75,gold:50},ticks:60},
-  prophet:{de:'Prophet',en:'Prophet',price:{food:100,gold:100},ticks:80},
+  priest:{de:'Priester',en:'Priest',price:{food:50,gold:125},ticks:90},
+  prophet:{de:'Prophet',en:'Prophet',price:{food:200,gold:200},ticks:100},
 }
 export const specialist=type=>type==='priest'||type==='prophet'
 export const templeResearch=[]
@@ -25,9 +25,14 @@ for(const [line,[effect,de,en]] of lines.entries()){
     const names=effect==='conversionTarget'?
       (rank===1?{de,en}:{de:'Gebäude bekehren',en:'Convert buildings'}):
       {de:de+' '+rank,en:en+' '+rank}
+    const price={}
+    for(const [field,key] of ['food','gold'].entries()){
+      const amount=kernel.faith_cost(line,rank,field)
+      if(amount)price[key]=amount
+    }
     templeResearch.push({id,site:'temple',...names,[effect]:rank,epoch:kernel.faith_epoch(line,rank),
       requires:kernel.faith_linked(line,rank)?ids.at(-1):undefined,
-      price:{wood:kernel.faith_wood(rank),gold:kernel.faith_gold(rank)},ticks:kernel.faith_ticks()})
+      price,ticks:kernel.faith_ticks()})
     ids.push(id)
   }
   chains.set(effect,ids)

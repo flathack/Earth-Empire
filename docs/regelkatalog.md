@@ -12,7 +12,7 @@ cargo test --locked --manifest-path tools/rules/Cargo.toml
 
 Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Dadurch bleibt der Offline-Build von `earth-sim` frei von den JSON-Abhängigkeiten des Prüfwerkzeugs. Mit dem [Tempel](tempel.md) umfasst die Prüfung 12 Gebäude und 88 Technologien je Profil, 45 Einheiten und 14 Epochen im Grundspiel sowie 46 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Die Bogenschützenliste enthält auch die drei derzeit von der Ausbildung ausgeschlossenen berittenen oder fahrenden Einträge. Der Prüfer schaltet keine Einheiten frei.
 
-Die vorläufigen Kennungen für Tempel, Priester und Prophet (65534, 65533, 65532) sind vom lokalen Familienabgleich ausgenommen. Der öffentliche Prüfer prüft die Ausbildung, alle 28 Stufen und die beiden unabhängigen Freigaben zur Bekehrung.
+Der lokale Abgleich bestätigt für Tempel, Priester und Prophet die Objekte 39, 1 und 216 mit den Zielfamilien 3, 6 und 23 in beiden Profilen. Der öffentliche Prüfer prüft die Ausbildung, alle 28 Stufen und die beiden unabhängigen Freigaben zur Bekehrung.
 
 Beide lokalen Archive bestätigen Objekt 62 für das Hospital. Der öffentliche Prüfer verlangt Familie 3 und prüft die vier Reihen mit allen 18 Preisen und Voraussetzungen.
 
@@ -50,7 +50,7 @@ Der Leser gibt Ereignisse, Effekte, Objekte und Gruppen beider Profile sowie das
 | Belegte Effekte | 1.042 | 1.193 |
 | Gültige Effektverweise | 976 | 1.170 |
 | Unterschiedliche Effektziele | 940 | 1.091 |
-| Geprüfte Objekt-IDs samt Zielfamilie des Projektkatalogs | 58 | 59 |
+| Geprüfte Objekt-IDs samt Zielfamilie des Projektkatalogs | 61 | 62 |
 | Geprüfte Typwechsel mit gültiger Quelle und gültigem Ziel | 157 | 181 |
 | Davon mit einer Gruppe als Quelle | 0 | 2 |
 | Unterschiedliche Aufwertungspaare im Projektkatalog einschließlich Fischerboote | 25 | 26 |

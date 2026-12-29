@@ -9,22 +9,67 @@ const effects=new Map([
   ['Lebenspunkte/Prophet','prophetHp'],['Lebenspunkte/Priest','priestHp'],
   ['Bewegung/Prophet','prophetSpeed'],['Bewegung/Priest','priestSpeed'],
   ['Reichweite/Prophet','prophetRange'],['Reichweite/Priest','conversionRange'],
-  ['Bereichseffekt/b  Temple','templeWard'],['Aufladung','conversionCooldown'],
-  ['Priester bekehren','conversionTarget1'],['Gebäude bekehren','conversionTarget2'],
+  ['Bereichseffekt/b  Temple','templeWard'],['Aufladung/Priest','conversionCooldown'],
+  ['Priester bekehren/Priests','conversionTarget1'],['Gebäude bekehren/Priest','conversionTarget2'],
 ])
 function matches(row,cost,ticks){
-  return +row.Nahrung===0&&+row.Holz===cost.wood&&+row.Stein===(cost.stone??0)&&
-    +row.Gold===(cost.gold??0)&&+row.Eisen===0&&+row.Zeit_roh===500*ticks
+  const actual=[row.Nahrung,row.Holz,row.Stein,row.Gold,row.Eisen,row.Zeit_roh]
+  const expected=[cost.food,cost.wood,cost.stone,cost.gold,cost.iron,ticks*500]
+  return actual.every((value,i)=>String(value??'').trim()!==''&&+value===(expected[i]??0))
 }
-export function auditTemple(costs,actions,sites,areas){
-  const names=new Map()
+
+// AoC extends common priest effects to emissaries. Conversion permissions
+// apply to the priest tower as well. Require exact targets and equal effects.
+function primaryEffect(rows,profile){
+  const keyOf=r=>effects.get(r.Attribut+'/'+r.Zielgebiet)
+  const primary=rows.filter(keyOf)
+  assert.equal(primary.length,1,'expected one primary target per temple stage')
+  const [row]=primary
+  const targets=[row.Zielgebiet]
+  if(profile==='AoC'&&['Priest','Priests'].includes(row.Zielgebiet)){
+    targets.push('Emissary')
+    if(keyOf(row).startsWith('conversionTarget'))targets.push('b  Priest Tower')
+  }
+  assert.deepEqual(rows.map(r=>r.Zielgebiet).sort(),targets.sort(),row.Forschung)
+  for(const extra of rows){
+    if(extra===row)continue
+    for(const field of ['Attribut','WertA','WertB','Wirkbereich']){
+      assert.equal(extra[field],row[field],row.Forschung+' '+field)
+    }
+  }
+  return [row,keyOf(row)]
+}
+
+// Epoch XV adds two successors to shared lines. Keep their prerequisites,
+// prices and effect signatures separate from the playable 28 stages.
+function checkExpansion(entries,actions,names,profile){
+  const pending=new Map()
+  if(profile==='AoC'){
+    pending.set(names.get('priestHp4'),[125,[['Lebenspunkte','Priest',0,.7]]])
+    pending.set(names.get('prophetHp3'),[100,[['Aufladung','Prophet',1,0],['Lebenspunkte','Prophet',0,.6]]])
+  }
+  assert.equal(entries.length,pending.size,profile+' extra temple stages')
+  for(const entry of entries){
+    const from=actions.filter(r=>r.Aktion==='Freischaltung'&&r.Zieltechnik===entry.Kennung)
+    assert.equal(from.length,1,entry.Kennung)
+    const previous=from[0].Forschung
+    assert.ok(pending.has(previous),entry.Kennung)
+    const [gold,expected]=pending.get(previous)
+    pending.delete(previous)
+    assert.ok(matches(entry,{gold},30),entry.Kennung)
+    const attrs=actions.filter(r=>r.Forschung===entry.Kennung&&r.Aktion==='Attribut')
+    const actual=attrs.map(r=>[r.Attribut,r.Zielgebiet,+r.WertA,+r.WertB])
+    assert.deepEqual(actual.sort(),expected,entry.Kennung)
+  }
+}
+export function auditTemple(costs,actions,sites,areas,profile='EE'){
+  const names=new Map(),extra=[]
   let prices=0,radii=0,links=0
   for(const entry of costs){
     if(entry.Hinweis==='Sonderfall'||entry.Zuordnungen.split(' | ')[0]!=='b  Temple')continue
+    if(+entry.Block===15){extra.push(entry);continue}
     const rows=actions.filter(r=>r.Forschung===entry.Kennung&&r.Aktion==='Attribut')
-    assert.equal(rows.length,1,'expected one attribute per temple stage')
-    const [row]=rows
-    const key=effects.get(row.Attribut+'/'+row.Zielgebiet)??effects.get(row.Attribut)
+    const [row,key]=primaryEffect(rows,profile)
     const tech=templeResearch.find(t=>t.epoch===+entry.Block&&(t.id===key||t[key]))
     assert.ok(tech&&!names.has(tech.id),'unexpected temple stage in epoch '+entry.Block)
     names.set(tech.id,entry.Kennung)
@@ -41,6 +86,7 @@ export function auditTemple(costs,actions,sites,areas){
     if(t.requires)assert.ok(from[0].Forschung===names.get(t.requires),t.id)
     links+=from.length
   }
+  checkExpansion(extra,actions,names,profile)
   const temple=sites.find(b=>b.Kennung==='b  Temple')
   assert.ok(temple,'missing temple building')
   const b=buildings.temple

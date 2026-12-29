@@ -11,7 +11,7 @@ function scalar(game){
   if(!centres.length)return
   const ranks=game.players.map(p=>medicalRank(p,'healing'))
   for(const e of game.entities){
-    if(e.owner<0||e.hp<=0||e.hp>=e.maxHp||!['villager','soldier','dog'].includes(e.type))continue
+    if(e.owner<0||e.hp<=0||e.hp>=e.maxHp||!['villager','soldier','priest','prophet','dog'].includes(e.type))continue
     for(const site of centres){
       if(site.owner!==e.owner)continue
       const hp=kernel.medical_restore(ranks[e.owner],e.hp,e.maxHp,e.x-site.x,e.z-site.z)

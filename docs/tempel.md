@@ -11,15 +11,21 @@ Ab der Vorzeit können Bürger in beiden Profilen einen Tempel frei bauen. Das a
 
 ## Stand der Spielregeln
 
-Die [Epochen und Wirkungsziele](recherche/forschung.md) stammen aus der veröffentlichten Matrix. Das [kontrollierte Gefecht](faehigkeiten.md) liefert Ausgangswerte für Fähigkeiten. Die Preise, Zeiten, Einheitenwerte, Steigerungen und über das Grundspiel hinausgehenden Annahmen bleiben vorläufig. Der Tempel kostet 125 Holz und 75 Stein bei 90 Arbeitstakten und 850 Grund-TP. Der Priester kostet 75 Nahrung und 50 Gold bei 60 Takten, der Prophet 100 Nahrung und 100 Gold bei 80 Takten. Beide brauchen je einen Platz. Je Forschungsstufe sind 60 Takte vorgesehen, 50 Holz und 25 Gold zuzüglich je 25 Holz und Gold pro Stufennummer.
+Die lokalen Tabellen beider Profile bestätigen die Bauwerte und die Ausbildung im Tempel. Ein Simulationstakt entspricht bei diesen Aufträgen 500 Rohzeiteinheiten. Die [Rust-Preise](../crates/earth-sim/src/faith.rs) der 28 gemeinsamen Forschungsstufen verwenden Nahrung und Gold. Jede Stufe benötigt 30 Takte. Für die Steigerungen von TP, Tempo und Reichweite der Einheiten sowie das [kontrollierte Gefecht](faehigkeiten.md) fehlen Vergleichspartien.
+
+| Auftrag | Kosten | Takte | Grund-TP |
+|---|---|---:|---:|
+| Tempel | 225 Holz, 50 Stein | 200 | 1.000 |
+| Priester | 50 Nahrung, 125 Gold | 90 | 100 |
+| Prophet | 200 Nahrung, 200 Gold | 100 | 150 |
 
 | Wirkung | Epochen | Startwert und Änderung |
 |---|---|---|
-| Propheten-TP | I, V, VIII | 80, je +15 |
+| Propheten-TP | I, V, VIII | 150, je +15 |
 | Prophetentempo | I, IV, VII | 3 m/s, je +0,2 m/s |
 | Aktionsradius | II, V, VII | 16 m, je +2 m |
 | Tempelschutz | II, IV, VI, IX | 8 m, je +1 m |
-| Priester-TP | II, VI, IX, XII | 65, je +10 |
+| Priester-TP | II, VI, IX, XII | 100, je +10 |
 | Priestertempo | III, VI, X, XIII | 3,2 m/s, je +0,2 m/s |
 | Bekehrungsreichweite | III, V, VIII, XI | 8 m, je +1 m |
 | Priester als Ziel | VII | Unabhängige Freigabe |
@@ -34,6 +40,10 @@ Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Ei
 
 - `npm run build:kernel` und `node --test tests/faith.test.js` prüfen alle 56 Käufe über beide Profile jeweils mit Laden kurz vor Abschluss und Replay. Weitere Fälle decken beide unabhängigen Freigaben, laufende Aufträge, Unterbrechungen, Schutz und Spätstarts ab.
 - `cargo build --locked -p earth-server --bin earth-web` und `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/ward-restart.mjs` prüfen das Speichern und Wiederaufnehmen einer laufenden Forschung samt Replay nach einem Prozessneustart.
-- Nach `docker compose up --wait --build -d` prüft `GPU=1 node tests/temple.mjs` die Bedienung auf Deutsch und Englisch. Der erste Prophet stieg von 80 auf 95 TP. Nach Neuladen und vier Sturmimpulsen verblieben 68 Energie. Auf Linux mit Ryzen 9 9900X3D, RTX 4090, Chromium 161 und Vulkan erreichten beide Startdörfer bei 1280 × 800 über je 90 Bildintervalle 60 Bilder/s.
-- `GPU=1 node tests/conversion.mjs` führt pro Profil zwei getrennte Browserplätze über den Docker-Server zusammen. Ein Späher hält die Sicht nach der Bekehrung. Beim EE-Lauf meldeten beide Seiten den Wechsel in Takt 195, bei AoC in Takt 192. Das entsprach jeweils dem aus dem laufenden Auftrag berechneten Abschlusstakt. Der Soldat behielt seine Kennung und alle 85 TP. Die absoluten Taktnummern hängen vom Verbindungsaufbau ab.
-- `node tools/check-progression.mjs` findet alle 28 Stufen. Mit privaten Exporten prüfen `node tools/check-progression.mjs --local` und `node tools/check-research.mjs` zusätzlich Ziele und Freischaltungen. Die zweite Prüfung zählt übereinstimmende Preise mit Dauer, Schutzradien und Gebäudewerte. Hier standen nur die öffentliche Matrix und künstliche Prüfdaten zur Verfügung. Originalkennungen, Kosten, Sonderfälle der Erweiterung und Wirkungen in Referenzpartien bleiben zu prüfen.
+- Nach `docker compose up --wait --build -d` prüft `GPU=1 node tests/temple.mjs` die Bedienung auf Deutsch und Englisch. Der erste Prophet stieg von 150 auf 165 TP. Nach Neuladen und vier Sturmimpulsen verblieben 68 Energie. Auf Linux mit Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151 und Vulkan erreichten beide Startdörfer bei 1280 × 800 über je 90 Bildintervalle 60 Bilder/s.
+- `GPU=1 node tests/conversion.mjs` führt pro Profil zwei getrennte Browserplätze über den Docker-Server zusammen. Ein Späher hält die Sicht nach der Bekehrung. Beide Clients meldeten den Besitzerwechsel in EE in Takt 336 und in AoC in Takt 337. Der Soldat behielt seine 85 TP. Die Prüfung vergleicht den Wechsel auf beiden Clients mit dem erwarteten Abschlusstakt und kontrolliert Kennung, Besitzer, Lebenspunkte und private Befehle.
+- `node tools/check-progression.mjs --local` und `node tools/check-research.mjs` prüfen mit privaten Exporten alle 28 Stufen, 18 direkte Freischaltungen, vier Schutzradien, Preise, Zeiten, Bau und Ausbildung. Die Freigaben zur Bekehrung von Priestern und Gebäuden sind voneinander unabhängig.
+
+## Erweiterung und offene Abweichungen
+
+Der Abgleich erfasst in AoC zusätzliche Wirkungen gemeinsamer Stufen auf Gesandte und Priestertürme. Epoche XV enthält zwei weitere Tempelstufen. Für 125 Gold folgt eine TP-Stufe für Priester, für 100 Gold eine kombinierte TP- und Aufladungsstufe für Propheten. Beide dauern im verwendeten Zeitmaß 30 Takte. Die Integration ist unter [#162](https://github.com/flathack/Earth-Empire/issues/162) offen. Die 88 spielbaren Stufen beziehen sich auf die dokumentierten Reihen des Grundspiels.

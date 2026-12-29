@@ -1,3 +1,4 @@
+import {specialists} from '../web/faith.js'
 import {auditTemple} from './faith-audit.mjs'
 import {auditMedicine} from './medicine-audit.mjs'
 import {readFileSync} from 'node:fs'
@@ -28,7 +29,7 @@ const wardKeys={philosophy:4006,lawSchools:6002,scientificMethod:8012,civilLiber
 const buildingKeys={...structureKeys,...dockKeys,...wardKeys}
 function checkGroups(profile){
   const groups=new Map(read(profile+'/Gruppen').map(g=>[+g.ID,g]))
-  const types=[...Object.keys(buildings),'town','capital'].filter(t=>t!=='temple')
+  const types=[...Object.keys(buildings),'town','capital']
   for(const type of types)assert.ok(isBuilding(type),type+' missing from building bonuses')
   assert.ok(!isBuilding('villager'))
   const result=new Map()
@@ -56,6 +57,15 @@ function checkGroups(profile){
 }
 
 for(const profile of ['EE','AoC']){
+  const objects=read(profile+'-Objekte')
+  for(const [role,name] of [['priest','Priest'],['prophet','Prophet']]){
+    const rows=objects.filter(r=>r.Objekt===name&&r.Zuordnungen.split(' | ')[0]==='b  Temple')
+    assert.equal(rows.length,1,role)
+    const [row]=rows
+    const {price,ticks}=specialists[role]
+    assert.deepEqual([row.Block,row.Nahrung,row.Holz,row.Stein,row.Gold,row.Eisen,row.Zeit_roh,row.LP].map(Number),
+      [1,price.food,0,0,price.gold,0,ticks*500,kernel.faith_hp(role==='prophet',0)],profile+' '+role)
+  }
   const costs=read(profile+'-Forschung')
   const effects=read(profile+'/Forschungsfolgen')
   const areas=new Map(read(profile+'/Bereiche').map(area=>[+area.ID,area]))
@@ -70,7 +80,10 @@ for(const profile of ['EE','AoC']){
   const matches=auditMedicine(costs.filter(c=>!space.includes(c)),effects,read(profile+'-Bauten'),[...areas.values()])
   assert.deepEqual(matches,{prices:18,population:4,radii:4,hpTargets:2,building:true})
   console.log(profile,'hospital matches',matches,'pending space repair',space.length)
-  console.log(profile,'temple matches',auditTemple(costs,effects,read(profile+'-Bauten'),[...areas.values()]))
+  const temple=auditTemple(costs,effects,read(profile+'-Bauten'),[...areas.values()],profile)
+  assert.deepEqual(temple,{stages:28,links:18,prices:28,radii:4,building:true})
+  assert.equal(kernel.temple_radius(0),+areas.get(8).Radius_roh,profile+' base temple radius')
+  console.log(profile,'temple matches',temple,'pending epoch XV stages',profile==='AoC'?2:0)
   assert.equal(kernel.ward_radius(0),+areas.get(9).Radius_roh,profile+' base university radius')
   const groups=checkGroups(profile)
   const links=read(profile+'/Techniklinks')
@@ -187,9 +200,9 @@ const unique=new Set()
 for(const profile of ['EE','AoC']){
   const links=read(profile+'/Techniklinks')
   const rows=measurements.filter(m=>m.Profil===profile)
-  // This older snapshot predates hospital probes. The object groups above include it.
+  // This older snapshot predates hospital and temple probes. The object groups above include it.
   for(const type of [...Object.keys(buildings),'town','capital']){
-    if(type==='hospital'&&!rows.some(m=>+m.ObjektID===structureID(profile,type)))continue
+    if((type==='hospital'||type==='temple')&&!rows.some(m=>+m.ObjektID===structureID(profile,type)))continue
     const object=structureID(profile,type)
     const p={tech:[]}
     for(const [id,key] of Object.entries(structureKeys)){

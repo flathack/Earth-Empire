@@ -10,7 +10,7 @@ Der [Regelkatalog](docs/regelkatalog.md) prüft beide Profile und den Abgleich m
 [Schiffsreparaturen](docs/epochen.md#schiffsreparatur) wirken auf eigene und verbündete Boote. Mit dem [Universitätsschutz](docs/epochen.md#bekehrungsschutz), dem [Hospital](docs/hospital.md) und dem [Tempel](docs/tempel.md) sind alle 88 Stufen erforschbar (#69). Priester und Propheten wirken im Hauptspiel, Helden bleiben im kontrollierten Gefecht (#76).
 [Einheitenattribute](docs/attribute.md) gelten für 38 ausbildbare Landtypen in EE und 39 in AoC. Der Test deckt die 20 bzw. 21 bezahlbaren Landaufwertungen einschließlich laufender Produktion und Laden ab (#69).
 
-Der lokale Abgleich deckt 88 Forschungsstufen ab. Die Spielwerte für [Hospital #152](https://github.com/flathack/Earth-Empire/issues/152) brauchen noch Referenzmessungen. Für [Tempel #153](https://github.com/flathack/Earth-Empire/issues/153) und [Schutzradius #99](https://github.com/flathack/Earth-Empire/issues/99) stehen Vergleichspartien aus.
+Der lokale Abgleich deckt 88 gemeinsame Forschungsstufen ab. Zwei zusätzliche [Tempelstufen in Epoche XV](https://github.com/flathack/Earth-Empire/issues/162) fehlen noch im Spiel. Die Spielwerte für [Hospital #152](https://github.com/flathack/Earth-Empire/issues/152) brauchen noch Referenzmessungen. Für [Tempel #153](https://github.com/flathack/Earth-Empire/issues/153) und [Schutzradius #99](https://github.com/flathack/Earth-Empire/issues/99) stehen Vergleichspartien aus.
 
 ## Zielarchitektur
 

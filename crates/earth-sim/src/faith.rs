@@ -1,5 +1,5 @@
 //! Live temple rules, revision 1. Ages follow the research matrix.
-//! Costs and deltas are scenario settings. Baselines follow the duel.
+//! Shared research costs and durations match both profiles. Baselines follow the duel.
 use crate::abilities::Disaster;
 
 pub const LINES: [&str; 9] = [
@@ -41,24 +41,38 @@ pub extern "C" fn faith_linked(line: u32, rank: u32) -> bool {
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn faith_gold(rank: u32) -> u32 {
-    25 + 25 * rank.min(4)
+pub extern "C" fn faith_cost(line: u32, rank: u32, field: u32) -> u32 {
+    // Food and gold for the 28 shared stages, in LINES order.
+    const COSTS: [&[[u32; 2]]; 9] = [
+        &[[0, 50], [0, 75], [0, 100]],
+        &[[75, 0], [150, 0], [150, 0]],
+        &[[50, 50], [0, 125], [0, 150]],
+        &[[125, 50], [150, 50], [175, 75], [200, 100]],
+        &[[0, 50], [0, 75], [0, 100], [0, 125]],
+        &[[100, 0], [125, 0], [150, 0], [175, 0]],
+        &[[100, 50], [125, 75], [150, 100], [175, 125]],
+        &[[0, 75], [0, 175]],
+        &[[0, 150]],
+    ];
+    COSTS
+        .get(line as usize)
+        .and_then(|row| row.get(rank.wrapping_sub(1) as usize))
+        .and_then(|cost| cost.get(field as usize))
+        .copied()
+        .unwrap_or(0)
 }
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn faith_wood(rank: u32) -> u32 {
-    50 + 25 * rank.min(4)
-}
+
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_ticks() -> u32 {
-    60
+    30 // 15,000 source time units at 500 per simulation tick
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_hp(prophet: bool, rank: u32) -> u32 {
     if prophet {
-        80 + 15 * rank.min(3)
+        150 + 15 * rank.min(3)
     } else {
-        65 + 10 * rank.min(4)
+        100 + 10 * rank.min(4)
     }
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -160,6 +174,21 @@ pub extern "C" fn disaster_hit(hp: f64, quake: bool, dx: f64, dz: f64, protected
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn each_shared_stage_has_a_price_and_a_three_second_duration() {
+        assert_eq!(faith_ticks(), 30);
+        for line in 0..=9 {
+            for rank in 0..=5 {
+                let food = faith_cost(line, rank, 0);
+                let gold = faith_cost(line, rank, 1);
+                assert_eq!(food + gold > 0, faith_epoch(line, rank) > 0);
+                assert_eq!(faith_cost(line, rank, 2), 0);
+            }
+        }
+        assert_eq!(faith_cost(1, 2, 0), 150);
+        assert_eq!(faith_cost(7, 1, 1), 75);
+        assert_eq!(faith_cost(7, 2, 1), 175);
+    }
     #[test]
     fn two_independent_permissions_and_eighteen_edges() {
         assert_eq!(EPOCHS.iter().map(|line| line.len()).sum::<usize>(), 28);

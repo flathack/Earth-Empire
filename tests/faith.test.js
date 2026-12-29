@@ -17,7 +17,7 @@ function setup(profile,startEpoch){
   const game=createGame(2,{profile,startEpoch,stock:'deathmatch'})
   const worker=find(game,'villager')
   assert.equal(order(game,worker,'build',{kind:'temple',x:-10.125,z:8.25}),null)
-  run(game,200)
+  run(game,300)
   const site=find(game,'temple')
   assert.deepEqual([site.x,site.z,site.buildLeft],[-10.125,8.25,0])
   return {game,site,p:game.players[0]}
@@ -52,20 +52,20 @@ function finish(data,n){
 for(const profile of ['EE','AoC'])for(const tech of templeResearch)
 test(profile+' buys '+tech.id+' with exact costs, load and replay',()=>{
   const {game,site,p}=setup(profile,tech.epoch)
-  const {wood,gold}=p
+  const {food,wood,gold}=p
   if(tech.requires)assert.ok(p.tech.includes(tech.requires))
   const data=start(game,site,'research',{kind:tech.id})
   assert.equal(order(game,site,'research',{kind:tech.id}),'queued')
-  run(game,59)
+  run(game,tech.ticks-1)
   assert.ok(!p.tech.includes(tech.id))
   finish(data,1)
   assert.ok(p.tech.includes(tech.id))
-  assert.deepEqual([p.wood,p.gold],[wood-tech.price.wood,gold-tech.price.gold])
+  assert.deepEqual([p.food,p.wood,p.gold],[food-(tech.price.food??0),wood,gold-(tech.price.gold??0)])
   assert.equal(order(game,site,'research',{kind:tech.id}),'epoch')
 })
 
 for(const [role,id,epoch,before,after] of [
-  ['priest','priestHp1',2,65,75],['prophet','prophetHp1',1,80,95],
+  ['priest','priestHp1',2,100,110],['prophet','prophetHp1',1,150,165],
 ])test(role+' wounds rescale once and new recruits inherit the maximum',()=>{
   const {game,site}=setup('EE',epoch)
   const first=train(game,role)
@@ -179,7 +179,7 @@ test('storm pulses survive a save and the prophet, and respect temple protection
 test('late research changes range, actual walking distance, recovery, power and ward radius',()=>{
   const {game,p}=setup('AoC',15)
   const priest=train(game,'priest'),prophet=train(game,'prophet')
-  assert.deepEqual([priest.hp,prophet.hp,faithRange(p,'priest'),faithRange(p,'prophet'),templeRadius(p)],[105,125,12,22,12])
+  assert.deepEqual([priest.hp,prophet.hp,faithRange(p,'priest'),faithRange(p,'prophet'),templeRadius(p)],[140,195,12,22,12])
   for(const [unit,speed] of [[priest,.4],[prophet,.36]]){
     Object.assign(unit,{x:-34,z:26})
     assert.equal(order(game,unit,'move',{x:-25,z:26}),null)
@@ -212,7 +212,7 @@ test('reject forged temple state and keep old rules inactive',()=>{
     Object.assign(find(bad.game,'prophet'),change)
     assert.throws(()=>checkSave(bad),IncompatibleSave)
   }
-  site.queue=[{kind:'priest',total:60,left:61}]
+  site.queue=[{kind:'priest',total:90,left:91}]
   assert.throws(()=>checkSave(data),IncompatibleSave)
   site.queue=[]
   assert.equal(order(game,prophet,'invoke',{kind:'quake',x:NaN,z:0}),'target')
@@ -246,19 +246,59 @@ test('private temple audit distinguishes priest, building and prophet targets',a
     templeWard:'Bereichseffekt',conversionCooldown:'Aufladung',
     conversionTarget1:'Priester bekehren',conversionTarget2:'Gebäude bekehren'}
   for(const t of templeResearch){
-    costs.push({Kennung:t.id,Zuordnungen:'b  Temple',Block:t.epoch,Nahrung:0,Holz:t.price.wood,
-      Stein:0,Gold:t.price.gold,Eisen:0,Zeit_roh:30000})
+    costs.push({Kennung:t.id,Zuordnungen:'b  Temple',Block:t.epoch,Nahrung:t.price.food??0,Holz:0,
+      Stein:0,Gold:t.price.gold??0,Eisen:0,Zeit_roh:15000})
     const line=t.id.replace(/\d$/,'')
     const Attribut=names[t.id]??names[line]??names[line.replace(/^(prophet|priest|conversion)/,'')]
-    const Zielgebiet=t.templeWard?'b  Temple':line.startsWith('prophet')?'Prophet':'Priest'
+    const Zielgebiet=t.id==='conversionTarget1'?'Priests':t.templeWard?'b  Temple':line.startsWith('prophet')?'Prophet':'Priest'
     actions.push({Aktion:'Attribut',Forschung:t.id,Attribut,Zielgebiet,Wirkbereich:t.id})
     if(t.templeWard)areas.push({Name:t.id,Radius_roh:8+t.templeWard})
     if(t.requires)actions.push({Aktion:'Freischaltung',Forschung:t.requires,Zieltechnik:t.id})
   }
-  const site={Kennung:'b  Temple',Block:1,LP:850,Nahrung:0,Holz:125,Stein:75,Gold:0,Eisen:0,Zeit_roh:45000}
+  const site={Kennung:'b  Temple',Block:1,LP:1000,Nahrung:0,Holz:225,Stein:50,Gold:0,Eisen:0,Zeit_roh:100000}
   const compare=()=>auditTemple(costs,actions,[site],areas)
   costs[0].Gold++
   assert.deepEqual(compare(),{stages:28,links:18,prices:27,radii:4,building:true})
   actions.push({Aktion:'Freischaltung',Forschung:'conversionTarget1',Zieltechnik:'conversionTarget2'})
   assert.throws(compare,/conversionTarget2/)
+})
+
+for(const profile of ['EE','AoC'])test(profile+' university protects a soldier until the last hit, conversion then survives reload',()=>{
+  const {game}=setup(profile,5)
+  const priest=train(game,'priest')
+  const enemy=find(game,'soldier',1)
+  const worker=find(game,'villager',1)
+  assert.equal(order(game,worker,'build',{kind:'university',x:10.125,z:-8.25}),null)
+  run(game,200)
+  const site=find(game,'university',1)
+  assert.equal(site.buildLeft,0)
+  Object.assign(enemy,{x:site.x-9,z:site.z,order:null})
+  Object.assign(priest,{x:enemy.x-2,z:enemy.z})
+  const cast={type:'convert',ids:[priest.id],target:enemy.id}
+  assert.equal(canTarget(game,updateVision(game)[0],cast),true)
+  assert.equal(command(game,0,cast),'conversion')
+  const attacker=find(game,'soldier')
+  Object.assign(attacker,{x:site.x-2.5,z:site.z,order:null})
+  site.hp=1
+  assert.equal(order(game,attacker,'attack',{target:site.id}),null)
+  step(game)
+  assert.ok(!game.entities.includes(site))
+  const data=start(game,priest,'convert',{target:enemy.id})
+  run(game,29)
+  assert.equal(enemy.owner,1)
+  finish(data,1)
+  assert.equal(enemy.owner,0)
+})
+
+for(const profile of ['EE','AoC'])test(profile+' hospital heals newly trained priests and prophets',()=>{
+  const {game}=setup(profile,5)
+  const crew=find(game,'villager')
+  assert.equal(order(game,crew,'build',{kind:'hospital',x:-35,z:32}),null)
+  run(game,400)
+  const hospital=find(game,'hospital')
+  assert.equal(hospital.buildLeft,0)
+  const units=['priest','prophet'].map(type=>train(game,type))
+  for(const [i,unit] of units.entries())Object.assign(unit,{hp:10,x:hospital.x+(i?3:-3),z:hospital.z})
+  run(game,10)
+  assert.deepEqual(units.map(e=>e.hp),[13,13])
 })

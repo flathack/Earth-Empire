@@ -181,15 +181,8 @@ impl Catalogue {
         let mut families: BTreeMap<_, _> = self
             .buildings
             .iter()
-            // The local Gold audit cannot resolve the scenario-only ID.
-            .filter(|b| b.id.0 != "temple")
             .map(|b| (b.object.0, b.family.0))
-            .chain(
-                self.units
-                    .iter()
-                    .filter(|u| u.site.0 != "temple")
-                    .map(|u| (u.object.0, u.family.0)),
-            )
+            .chain(self.units.iter().map(|u| (u.object.0, u.family.0)))
             .collect();
         if let Some(boat) = self.units.iter().find(|u| u.id.0 == "boat") {
             for hull in &self.refits {
@@ -318,13 +311,13 @@ impl Catalogue {
         if !self
             .buildings
             .iter()
-            .any(|b| b.id.0 == "temple" && b.object.0 == 65534 && b.family.0 == 3)
+            .any(|b| b.id.0 == "temple" && b.object.0 == 39 && b.family.0 == 3)
         {
             return Err("invalid temple".into());
         }
-        for (id, object, food, gold, ticks) in [
-            ("priest", 65533, 75, 50, 60),
-            ("prophet", 65532, 100, 100, 80),
+        for (id, object, family, food, gold, ticks) in [
+            ("priest", 1, 6, 50, 125, 90),
+            ("prophet", 216, 23, 200, 200, 100),
         ] {
             let cost = Cost {
                 food,
@@ -335,7 +328,7 @@ impl Catalogue {
                 u.id.0 == id
                     && u.object.0 == object
                     && u.site.0 == "temple"
-                    && u.family.0 == 36
+                    && u.family.0 == family
                     && u.price == cost
                     && u.from == 1
                     && u.to == max
@@ -346,7 +339,8 @@ impl Catalogue {
             }
         }
         let mut temple = 0;
-        for (line, epochs) in faith::LINES.iter().zip(faith::EPOCHS) {
+        for (index, (line, epochs)) in faith::LINES.iter().zip(faith::EPOCHS).enumerate() {
+            let index = index as u32;
             let mut previous = None;
             for (i, &epoch) in epochs.iter().enumerate() {
                 let rank = i as u32 + 1;
@@ -357,8 +351,8 @@ impl Catalogue {
                     .find(|r| r.id.0 == id)
                     .ok_or("missing temple research")?;
                 let cost = Cost {
-                    wood: faith::faith_wood(rank),
-                    gold: faith::faith_gold(rank),
+                    food: faith::faith_cost(index, rank, 0),
+                    gold: faith::faith_cost(index, rank, 1),
                     ..Default::default()
                 };
                 let actual = match r.effect {
