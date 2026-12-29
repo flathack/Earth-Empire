@@ -106,3 +106,15 @@ In einem Szenario blendet die Flagge oben rechts die Missionsziele ein oder aus.
 Grundlage sind das lokale Grundspielhandbuch, S. 48, und die Tastentabelle im Anhang. Der Client verwendet die vom Server zugestellten Nachrichten. Ein vollständiges Archiv früherer Sitzungen ist nicht vorgesehen.
 
 Die Docker-Prüfung mit drei Clients bei 1366 × 768 in `tests/team-browser.mjs` vergleicht den Verlauf verschiedener Empfänger und prüft das Löschen nach Aufgabe. `tests/scenario-language.mjs` prüft beide Sprachen bei 390 × 844 und 1280 × 800. In diesen vier Szenariotests wurden jeweils 60 FPS gemessen (Chromium 151, Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D).
+
+## Vergleich der Spielansichten
+
+Die Tests in Chromium vergleichen fünf Auswahlen mit dem Aufbau aus Kapitel IV des lokal bereitgestellten Handbuchs. Die Ansicht wechselt während einer laufenden Partie zwischen 1280 × 720, 1920 × 1080, 2560 × 1440 und 390 × 844. Die Auswahl muss erhalten bleiben. Auf schmalen Bildschirmen sitzt die Auswahl über den Befehlen. In längeren Listen lässt sich scrollen.
+
+| Auswahl | Prüfung | Aufruf bei laufendem Docker-Server |
+| --- | --- | --- |
+| Stadtzentrum, Bürger und Gruppe | Porträt, Baukosten, Kontrollgruppe, Spielzeit und Bildrate | `GPU=1 node tests/hud.mjs` |
+| [Tempel](bilder/steuerung/tempel-auswahl.jpg) | Schutzradius, Forschungsauftrag, Prophet und Priester | `GPU=1 node tests/temple.mjs` |
+| [Transportboot mit Passagier](bilder/steuerung/transport-kompakt.jpg) | Beladen, Wiederbeitritt, Auswahl und Ausladen | `node tests/transport.mjs` und `UI_LANG=en node tests/transport.mjs` |
+
+Die Aufnahmen landen unter `build/hud`. Die Tests prüfen Anordnung und Bedienung in beiden Sprachen. Die visuelle Beurteilung von Material, Schrift und Symbolen erfolgt anhand der Aufnahmen. Das Referenzbild bleibt lokal.

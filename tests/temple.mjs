@@ -1,3 +1,4 @@
+import {inspectSelection} from './helpers/hud-layout.js'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -52,6 +53,7 @@ async function run(profile,epoch,lang){
     await range.waitFor()
     const research=page.getByRole('button',{name:lang==='de'?/^Standhaftigkeit 1/:/^Fortitude 1/})
     await snap('temple')
+    await inspectSelection(page,lang,'temple')
     await page.getByRole('button',{name:/^Prophet ·/}).click()
     await research.click()
     await page.getByRole('button',{name:/^Priest(er)? ·/}).click()

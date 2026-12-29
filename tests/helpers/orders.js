@@ -18,11 +18,12 @@ export function installPilot() {
   window.WebSocket=class extends WebSocket {
     constructor(...params){
       super(...params)
+      window.pilotReady=false
       let player,rules,tick,seq
       this.addEventListener('message',event=>{
         const packet=JSON.parse(event.data)
         if(packet.type==='welcome')({player,rules,lastSeq:seq}=packet)
-        if(packet.type==='state')tick=packet.game.tick
+        if(packet.type==='state'){tick=packet.game.tick;window.pilotReady=true}
       })
       window.play=orders=>orders.forEach(cmd=>this.send(JSON.stringify({type:'command',player,rules,tick,seq:++seq,cmd})))
     }

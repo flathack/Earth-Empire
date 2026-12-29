@@ -1,3 +1,4 @@
+import {inspectSelection} from './helpers/hud-layout.js'
 import {chromium} from 'playwright'
 import {installPilot} from './helpers/orders.js'
 import {mkdir} from 'node:fs/promises'
@@ -8,6 +9,9 @@ await mkdir(dir,{recursive:true})
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
   args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
 const page=await browser.newPage({viewport:{width:1280,height:800}})
+const en=process.env.UI_LANG==='en'
+const lang=en?'en':'de'
+await page.addInitScript(lang=>localStorage.setItem('language',lang),lang)
 const errors=[]
 let game
 page.on('pageerror',err=>errors.push(err.message))
@@ -17,10 +21,13 @@ page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
   if(packet.type==='error')errors.push(packet.message)
 }))
 await page.addInitScript(installPilot)
-const send=cmd=>page.evaluate(cmd=>window.play([cmd]),cmd)
+const send=async cmd=>{
+  await page.waitForFunction(()=>window.pilotReady)
+  await page.evaluate(cmd=>window.play([cmd]),cmd)
+}
 const ship=()=>game.entities.find(e=>e.transport)
 const worker=()=>game.entities.find(e=>e.id===3)
-const snap=phase=>page.screenshot({path:dir+'/'+phase+'.jpg',quality:90})
+const snap=phase=>page.screenshot({path:dir+'/'+(en?'en-':'')+phase+'.jpg',quality:90})
 async function wait(condition){
   const limit=Date.now()+25000
   while(!condition()){
@@ -49,13 +56,13 @@ try{
   await wait(()=>game.entities.some(e=>e.type==='dock'&&!e.buildLeft))
   await page.mouse.click(640,377)
   await snap('dock')
-  await page.getByRole('button',{name:/^Transportboot · 100 Holz/}).click({timeout:4000})
+  await page.getByRole('button',{name:en?/^Transport boat · 100 /:/^Transportboot · 100 Holz/}).click({timeout:4000})
   await wait(()=>ship())
   const id=ship().id
   await page.waitForTimeout(250)
   await snap('launch')
   await page.mouse.click(767,451)
-  assert.equal(await page.locator('#name').textContent(),'Bürger')
+  assert.equal(await page.locator('#name').textContent(),en?'Citizen':'Bürger')
   await page.mouse.click(505,350,{button:'right'})
   await wait(()=>ship().passengers.length===1)
   assert(!worker())
@@ -100,14 +107,15 @@ try{
     await page.mouse.move(700,455,{steps:5})
     await page.mouse.up()
     await snap('loaded')
-    assert.match(await page.locator('#info').textContent(),/Passagiere 1\/4/)
+    await inspectSelection(page,lang,'transport')
+    assert.match(await page.locator('#info').textContent(),en?/Passengers 1\/4/:/Passagiere 1\/4/)
     const passengers=page.locator('#members [role=img]')
     assert.equal(await passengers.count(),1)
     assert.equal(await passengers.first().getAttribute('data-id'),'3')
-    assert.match(await passengers.first().getAttribute('aria-label'),/^Bürger · /)
+    assert.match(await passengers.first().getAttribute('aria-label'),en?/^Citizen · /:/^Bürger · /)
     await passengers.first().click()
     assert.equal(await page.locator('#relief').getAttribute('data-kind'),'transport')
-    const unload=page.getByRole('button',{name:'Ausladen',exact:true})
+    const unload=page.getByRole('button',{name:en?'Unload':'Ausladen',exact:true})
     await unload.click()
     assert.equal(await unload.getAttribute('aria-pressed'),'true')
     await page.keyboard.press('Escape')

@@ -1,3 +1,4 @@
+import {inspectSelection} from './helpers/hud-layout.js'
 import {chromium} from 'playwright'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -73,6 +74,7 @@ async function run(lang){
     })
     assert.deepEqual(size,[1008,1296])
     await capture('town')
+    await inspectSelection(page,lang,'town')
     await page.mouse.move(450,225)
     await page.mouse.down()
     await page.mouse.move(845,415,{steps:4})
@@ -106,6 +108,7 @@ async function run(lang){
     await house.hover()
     assert.equal(await el('action-help').textContent(),await house.textContent())
     await capture('build')
+    await inspectSelection(page,lang,'build')
     await house.click()
     await el('notice').getByText(/Bauplatz anklicken|Click site/).waitFor()
     await page.keyboard.press('Escape')
