@@ -21,7 +21,7 @@ export async function view(canvas,map){
   const params=new URLSearchParams(location.search)
   const lite=params.has('lite')
   const fps=Number(params.get('fps'))
-  const frameMs=Number.isFinite(fps)&&fps>=1?1000/fps:0
+  const frameMs=Number.isFinite(fps)&&fps>=.1?1000/fps:0
   let nextRender=0
   const renderer=new T.WebGLRenderer({canvas,antialias:!lite})
   renderer.shadowMap.enabled=true

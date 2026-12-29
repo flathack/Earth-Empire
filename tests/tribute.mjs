@@ -5,7 +5,7 @@ import {mkdir} from 'node:fs/promises'
 const dir='build/tribute'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
-const url=origin+'/?room=trade-'+Date.now()+'&profile=AoC&startEpoch=5'+(process.env.LITE?'&lite=1&fps=1':'')
+const url=origin+'/?room=trade-'+Date.now()+'&profile=AoC&startEpoch=5'+(process.env.LITE?'&lite=1&fps=0.1':'')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
@@ -66,6 +66,9 @@ try{
   await a.locator('#name').getByText('Universität').waitFor()
   const law=a.getByRole('button',{name:/^Handelsrecht/})
   await law.waitFor()
+  // With CPU WebGL, give the next 3D frame time to show the completed
+  // building before capturing it. HUD and network run at normal speed.
+  if(process.env.LITE)await a.waitForTimeout(10200)
   await a.screenshot({path:dir+'/university.png'})
   // Use keyboard activation for research, independently of slow pointer
   // frames on software renderers. Only continue once the client sent it.
@@ -102,7 +105,7 @@ try{
   await a.mouse.click(map.x+map.width*(.5+academy.x/100),map.y+map.height*(.5+(academy.z-1)/100))
   await a.mouse.move(640,350)
   await a.mouse.wheel(0,-1100)
-  await a.waitForTimeout(900)
+  await a.waitForTimeout(process.env.LITE?10200:900)
   await a.screenshot({path:dir+'/detail.png'})
   assert.deepEqual(errors,[])
   console.log('University, commercial law, two clients, localized tribute, reconnect OK')
