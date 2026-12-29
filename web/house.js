@@ -12,7 +12,7 @@ function sequence(seed){
 
 // Metric UVs run along the stems and timber. For plaster use the same height
 // field for diffuse variation and normal perturbation, with isotropic grain.
-function finish(kind){
+export function finish(kind){
   if(patterns.has(kind))return patterns.get(kind)
   const n=256,rand=sequence(894),field=new Float32Array(n*n)
   const grain=Float32Array.from({length:n},rand)

@@ -9,3 +9,8 @@ river_civic,web/civic-models.js,Earth Empire project,project source,settlement y
 river_scaffold,web/scaffold.js,Earth Empire project,project source,procedural site stakes and timber bracing,original,art study
 river_damage,web/damage-fx.js,Earth Empire project,project source,procedural smoke and embers,original,art study
 river_house,web/house.js,Earth Empire project,project source,three procedural timber and plaster residences,original,art study
+river_turf,https://polyhaven.com/a/grass_ground,Charlotte Baglioni,CC0-1.0,unchanged 1K and 2K JPEG maps,permitted,integrated
+river_path,https://polyhaven.com/a/grass_path_3,Rob Tuytel,CC0-1.0,unchanged 1K JPEG maps,permitted,integrated
+river_gravel,https://polyhaven.com/a/river_small_rocks,Rob Tuytel and Rico Cilliers,CC0-1.0,unchanged 1K JPEG maps,permitted,integrated
+river_plants,web/riparian.js,Earth Empire project,project source,instanced reeds sedges roots and flowering stems,original,art study
+river_skiff,web/skiff.js,Earth Empire project,project source,lapstrake hull oars rope and mooring,original,art study

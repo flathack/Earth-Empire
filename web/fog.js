@@ -26,6 +26,15 @@ export function fog(){
           vec3 worldOffset = mvPosition.xyz * mat3(viewMatrix);
           visionUV = (worldOffset.xz+cameraPosition.xz)*.01+.5;
         `)
+        // Hidden opaque land needs depth and the fog colour only. Skip the
+        // nine terrain maps, normal reconstruction and lighting in that case.
+        if(mat.userData.opaqueGround)shader.fragmentShader=shader.fragmentShader.replace('void main() {',`
+          void main() {
+            if(texture2D(visibilityGrid,visionUV).r==0.){
+              gl_FragColor=vec4(.085,.116,.13,1.);
+              return;
+            }
+        `)
         shader.fragmentShader='varying vec2 visionUV; uniform sampler2D visibilityGrid;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
           #include <fog_fragment>
           float visibility = texture2D(visibilityGrid,visionUV).r;

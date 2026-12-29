@@ -1,3 +1,7 @@
+import {skiff} from './skiff.js'
+import {river} from './river.js'
+import {groundMaterial} from './ground.js'
+import {riparian} from './riparian.js'
 import * as THREE from 'three'
 
 const { abs, sin, cos, floor, max, min, PI } = Math
@@ -59,10 +63,10 @@ function road(x,z) {
     + (noise(x*.85,z*.85)-.5)*1.3 - max(0,a-19)*.13
 }
 
-function surface(scene,grain,clock) {
+function surface(scene,ground) {
   const n=288
   const geo=new THREE.PlaneGeometry(1,1,n,n).rotateX(-PI/2)
-  const position=geo.attributes.position, colors=[]
+  const position=geo.attributes.position, colors=[],zones=[]
   const axis=i=>Math.sign(i)*(abs(i)*.45 + max(0,abs(i)-122)**2*.36)
   const grass=new THREE.Color(0x788047), straw=new THREE.Color(0xb09d65)
   const shade=new THREE.Color(0x445431), path=new THREE.Color(0xb7976c)
@@ -80,45 +84,15 @@ function surface(scene,grain,clock) {
       .lerp(wet,1-smooth(-.26,.42,s))
       .multiplyScalar((.76+.45*noise(x*1.32,z*1.32))*(1-.46*smooth(48,64,max(abs(x),abs(z)))))
     colors.push(c.r,c.g,c.b)
+    zones.push(road(x,z),s)
   }
+  geo.setAttribute('terrainZone',new THREE.Float32BufferAttribute(zones,2))
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
   geo.computeVertexNormals()
 
-  function material(water) {
-    const mat=new THREE.MeshStandardMaterial({vertexColors:!water,roughness:water ? .23 : .96})
-    mat.customProgramCacheKey=()=>water?'river':'meadow'
-    mat.onBeforeCompile=shader=>{
-      shader.uniforms.grain={value:grain}
-      shader.uniforms.elapsed=clock
-      shader.vertexShader='varying vec2 worldXZ;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>', '#include <begin_vertex>\n worldXZ = position.xz;')
-      shader.fragmentShader='varying vec2 worldXZ; uniform sampler2D grain; uniform float elapsed;\n'+shader.fragmentShader
-        .replace('#include <normal_fragment_maps>',water?`
-          vec2 uv=worldXZ*vec2(.044,.12);
-          vec3 a=texture2D(grain,uv-vec2(elapsed*.025,elapsed*.006)).rgb;
-          vec3 b=texture2D(grain,uv.yx*1.9-vec2(-elapsed*.01,elapsed*.051)).rgb;
-          vec2 slope=(a.rg+b.gr-1.)*vec2(.21,.41);
-          normal=normalize(mat3(viewMatrix)*vec3(slope.x,1.,slope.y));
-          float edge=smoothstep(2.1,4.35,abs(worldXZ.y)+a.r*.65);
-          vec3 water=mix(vec3(.016,.076,.084),vec3(.132,.161,.097),edge);
-          float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-          diffuseColor.rgb=mix(water,vec3(.44,.62,.75),.064+fresnel*.87);
-          diffuseColor.rgb+=.029*(a.r+b.r-1.)+.14*edge*smoothstep(1.39,1.72,a.r+b.r);
-          diffuseColor.rgb*=.64+.36*smoothstep(4.4,5.6,abs(worldXZ.x));
-        `:`
-          vec3 a=texture2D(grain,worldXZ*.13).rgb;
-          vec3 b=texture2D(grain,worldXZ.yx*.37).rgb;
-          diffuseColor.rgb*=max(.25,1.+dot(a-.5,vec3(.66,.65,.52))+dot(b-.5,vec3(.45,.54,.39)));
-          normal=normalize(normal+mat3(viewMatrix)*vec3(a.g-.5,0.,b.g-.5)*.54);
-        `)
-    }
-    return mat
-  }
-  const land=new THREE.Mesh(geo,material(false))
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(470,12).rotateX(-PI/2),material(true))
-  water.position.y=-.32
-  water.receiveShadow=land.receiveShadow=true
-  scene.add(land,water)
+  const land=new THREE.Mesh(geo,ground)
+  land.receiveShadow=true
+  scene.add(land)
 }
 
 // A cutout of several hundred tiny sprays, layered on intersecting planes.
@@ -162,12 +136,14 @@ export function foliage() {
   return [geo,material]
 }
 
-export function landscape(scene) {
+export async function landscape(scene,lite=false) {
   let seed=18027
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const range=(a,b)=>mix(a,b,random())
   const grain=grainMap(),clock={value:0}
-  surface(scene,grain,clock)
+  surface(scene,await groundMaterial(grain,lite))
+  const reeds=riparian(scene,{shore,elevation,noise,lite})
+  const sway=skiff(scene)
   const batches=[]
   function batch(geometry,material=new THREE.MeshStandardMaterial({roughness:.92}),cast=true) {
     const matrices=[],colors=[]
@@ -278,12 +254,11 @@ export function landscape(scene) {
     `)
   }
   const grass=batch(tuft,stalks,false)
-  for(let i=0;i<7600;i++) {
-    const x=range(-54,54),z=i<2600?(random()<.5?1:-1)*range(3.85,6.8):range(-54,54)
-    const s=shore(x,z), reed=s<1.46
-    if(s<-.43||road(x,z)>-.2||(!reed&&noise(x*.42,z*.42)<.44)) continue
-    const h=reed?range(.27,.93):range(.085,.29)
-    const color=new THREE.Color(reed?0x85843e:0x9d9a51).multiplyScalar(range(.62,1.14))
+  for(let i=0;i<(lite?4800:18000);i++) {
+    const x=range(-54,54),z=range(-54,54)
+    if(shore(x,z)<1.12||road(x,z)>-.2||noise(x*.42,z*.42)<.37)continue
+    const h=range(.07,.24)
+    const color=new THREE.Color(0x788047).multiplyScalar(range(.62,1.14))
     grass(x,elevation(x,z)-.028,z,range(.64,1.23),h,1,color,0,PI*random())
   }
 
@@ -310,5 +285,11 @@ export function landscape(scene) {
   }
 
   for(const flush of batches) flush()
-  return seconds=>{clock.value=seconds}
+  const reflect=river(scene,grain,clock,lite)
+  return (seconds,renderer,camera)=>{
+    clock.value=seconds
+    reeds(seconds)
+    sway(seconds)
+    reflect(renderer,camera)
+  }
 }

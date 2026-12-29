@@ -26,7 +26,7 @@ Für 50 Holz und 40 Stein ein Haus im markierten Bereich eines Stadtzentrums ode
 
 Für [Bau und Reparatur](docs/bauen.md) mit Umschalt weitere Bauplätze vormerken. Eine ausgewählte Baustelle lässt sich mit Entf abbrechen. Für die Reparatur Bürger auswählen und mit der rechten Maustaste auf ein beschädigtes eigenes Gebäude klicken.
 
-Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und Ressourcen bleiben auf dem letzten bekannten Stand, bis sie erneut sichtbar sind. Räume beginnen mit dem ersten Spieler. Für ein Duell oben rechts „Neue Partie gegen Computer“ wählen. Der Computer sammelt, baut, forscht und greift nach etwa einer Spielminute an. Freie Plätze in Mehrspielerräumen bleiben unbesetzt. Die Einheiten umgehen Gebäude und passieren die Brücke. Sie können einander noch durchqueren. Sichtweiten und Kampfwerte sind vorläufig. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
+Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und Ressourcen bleiben auf dem letzten bekannten Stand, bis sie erneut sichtbar sind. Räume beginnen mit dem ersten Spieler. Für ein Duell oben rechts „Neue Partie gegen Computer“ wählen. Der Computer sammelt, baut, forscht und greift nach etwa einer Spielminute an. Freie Plätze in Mehrspielerräumen bleiben unbesetzt. Die Einheiten umgehen Gebäude und passieren die Brücke. Marschierende Gruppen weichen einander aus. Bei Sammelaufträgen können sich Einheiten noch überlagern. Sichtweiten und Kampfwerte sind vorläufig. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
 
 ### Entwicklung
 
@@ -36,6 +36,7 @@ Mit Node 24, `npm ci`, `npm test` und `npm start` lokal entwickeln. Bei laufende
 
 - [Server, Sicherung und Wiederholungsprüfung](docs/spielserver.md)
 - [Vergleich der Renderer und Messungen der Startkarte](docs/bench/README.md)
+- [Flussufer, Texturen, Sichtprüfung und Leistungswerte](docs/flussufer.md)
 - [Lokale Spielrecherche](docs/recherche/README.md)
 - Mit Strg und einer Ziffer eine Auswahl speichern. Die Ziffer ruft die Gruppe wieder auf. Im Raumdialog wechselt EN oder DE die Sprache und lädt den Client neu.
 - `node tests/rally.mjs` prüft Sammelpunkte im Browser einschließlich Beeren, Minikarte und Löschen der Flagge. Die Bedienung folgt dem lokalen Handbuch auf Seite 63. Bei erschöpften Quellen oder belegten Arbeitsplätzen wartet der neue Bürger am Ausgang.

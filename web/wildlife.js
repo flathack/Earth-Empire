@@ -88,7 +88,7 @@ function mallard(drake) {
 // The curves stay clear of both the bridge and the variable banks.
 function course(t,i) {
   const a=t*.089+i*.415
-  return {x:-17.8+8.8*sin(a), z:(1.69+.38*i)*cos(a)+.09*sin(a*3+i),
+  return {x:-17.8+8.8*sin(a), z:(1.69+.38*i-.96*THREE.MathUtils.smoothstep(sin(a),.28,.6))*cos(a)+.09*sin(a*3+i),
     yaw:atan2(8.8*cos(a),-(1.69+.38*i)*sin(a)+.27*cos(a*3+i))}
 }
 

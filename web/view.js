@@ -1,3 +1,4 @@
+import {cameraPitch} from './camera.js'
 import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
 import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
@@ -30,7 +31,10 @@ export async function view(canvas,map){
   sun.shadow.normalBias=.035
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
-  const water=landscape(scene),animals=wildlife(scene),model=await models()
+  const [water,model]=await Promise.all([landscape(scene,lite),models()])
+  const animals=wildlife(scene)
+  // The reflection pass excludes overlays, selections and the river itself.
+  scene.traverse(node=>{if(node.name!=='river-surface')node.layers.enable(1)})
   const mask=fog()
   mask.apply(scene)
   const morale=moraleView(scene)
@@ -109,6 +113,7 @@ export async function view(canvas,map){
           frame.name='scaffold'
           node.add(frame)
         }
+        node.traverse(part=>part.layers.enable(1))
         const mark=ring.clone()
         mark.scale.setScalar(isDepot(e.type)?4:e.type==='barracks'||e.type==='archery'?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
@@ -227,7 +232,7 @@ export async function view(canvas,map){
     renderer.setPixelRatio(lite?.65:1);renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.onresize=resize
-  let last=performance.now()
+  let last=performance.now(),lift=0
   renderer.setAnimationLoop(ms=>{
     const dt=Math.min(.1,(ms-last)/1000);last=ms
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
@@ -235,7 +240,9 @@ export async function view(canvas,map){
     const s=Math.sin(yaw),c=Math.cos(yaw),x=axis('KeyD','KeyA'),z=axis('KeyS','KeyW')
     center.x=T.MathUtils.clamp(center.x+(c*x+s*z)*dt*distance*.65,-50,50)
     center.z=T.MathUtils.clamp(center.z+(c*z-s*x)*dt*distance*.65,-50,50)
-    const pitch=.25+Math.min(distance/65,.84)
+    const desired=cameraPitch(center,distance,s,c,game?.entities??[])
+    lift=Math.max(desired,desired+(lift-desired)*Math.exp(-dt*7))
+    const pitch=lift
     camera.position.set(s*Math.cos(pitch),Math.sin(pitch),c*Math.cos(pitch)).multiplyScalar(distance).add(center)
     camera.lookAt(center)
     sun.position.set(-34,46,22).add(center);sun.target.position.copy(center)
@@ -275,7 +282,7 @@ export async function view(canvas,map){
       if(indicator.visible)indicator.scale.setScalar(.28+elapsed*.92)
       if(indicator.visible)indicator.material.opacity=1-elapsed
     }
-    water(ms*.001);animals(ms*.001);renderer.render(scene,camera)
+    animals(ms*.001);water(ms*.001,renderer,camera);renderer.render(scene,camera)
   })
   return {sync,pick,ground,rectangle,center,confirm,preview,march:marchView(scene)}
 }

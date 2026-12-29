@@ -1,0 +1,25 @@
+// Raise a low camera when the segment to the focus would enter a nearby
+// building or canopy. Only the player's own view supplies obstructions.
+const clearance={
+  town:[3.4,6],capital:[3.6,7],barracks:[2.9,5],archery:[2.3,3.8],
+  granary:[2,4],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
+}
+export function cameraPitch(center,distance,s,c,entities){
+  const base=.25+Math.min(distance/65,.84)
+  if(distance>=27)return base
+  let pitch=base
+  for(const e of entities){
+    const bounds=clearance[e.type]
+    if(!bounds||e.planned)continue
+    const [radius,height]=bounds
+    const x=e.x-center.x,z=e.z-center.z
+    const along=s*x+c*z,across=Math.abs(c*x-s*z)
+    if(along<=0||across>=radius+1.6||along>distance+radius)continue
+    const edge=Math.max(.15,along-Math.sqrt(Math.max(0,radius*radius-across*across)))
+    // Don't chase the roof when the building itself is the focal point.
+    const influence=Math.min(1,Math.hypot(x,z)/radius,Math.max(0,(radius+1.6-across)/1.6),
+      (distance+radius-along)/2,(27-distance)/6)
+    pitch=Math.max(pitch,base+influence*(Math.min(1.24,Math.atan2(height+.6,edge))-base))
+  }
+  return pitch
+}
