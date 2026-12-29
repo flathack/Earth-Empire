@@ -1,0 +1,307 @@
+{
+  "meta": {
+    "date": "2026-12-29T23:02:29.838Z",
+    "chromium": "161.0.8219.4",
+    "angle": "gl",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)",
+    "three": "188",
+    "viewport": [
+      1000,
+      560
+    ],
+    "note": "Texture bytes are raw RGBA8 estimates incl. 4/3 mip estimate; browser RSS includes Chromium processes; no driver VRAM readback."
+  },
+  "scenes": [
+    {
+      "epoch": 3,
+      "label": "FRÜH · EPOCHE 3",
+      "render": {
+        "frame": 1,
+        "calls": 85,
+        "triangles": 239026,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 41,
+        "textures": 27
+      }
+    },
+    {
+      "epoch": 9,
+      "label": "INDUSTRIE · EPOCHE 9",
+      "render": {
+        "frame": 2,
+        "calls": 93,
+        "triangles": 250786,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 82,
+        "textures": 40
+      }
+    },
+    {
+      "epoch": 12,
+      "label": "FUTURISTISCH · EPOCHE 12",
+      "render": {
+        "frame": 3,
+        "calls": 89,
+        "triangles": 197826,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 121,
+        "textures": 53
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "frueh-200",
+      "figures": 200,
+      "buildings": 8,
+      "epochs": [
+        3
+      ],
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)",
+      "three": "188",
+      "render": {
+        "frame": 1,
+        "calls": 449,
+        "triangles": 1200974,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 26,
+        "textures": 218
+      },
+      "unique": {
+        "meshes": 225,
+        "vertices": 517443,
+        "triangles": 600488,
+        "geometries": 26,
+        "materials": 13,
+        "textures": 215,
+        "materialTextures": 15,
+        "skeletonTextures": 200,
+        "materialResolutions": {
+          "512x512": 4,
+          "256x256": 11
+        },
+        "skeletonResolutions": {
+          "8x8": 200
+        },
+        "maxTexture": [
+          512,
+          512
+        ],
+        "textureRGBABytes": 7129088,
+        "textureMipBytes": 9505379,
+        "materialBytes": 7077888,
+        "skeletonBytes": 51200,
+        "geometryBytes": 8335904
+      },
+      "heap": {
+        "used": 105411072,
+        "total": 125805052
+      },
+      "rss": {
+        "rssKiB": 1338268,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      }
+    },
+    {
+      "name": "industrie-200",
+      "figures": 200,
+      "buildings": 8,
+      "epochs": [
+        9
+      ],
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)",
+      "three": "188",
+      "render": {
+        "frame": 1,
+        "calls": 453,
+        "triangles": 1399058,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 28,
+        "textures": 215
+      },
+      "unique": {
+        "meshes": 227,
+        "vertices": 599074,
+        "triangles": 699530,
+        "geometries": 28,
+        "materials": 13,
+        "textures": 212,
+        "materialTextures": 12,
+        "skeletonTextures": 200,
+        "materialResolutions": {
+          "512x512": 4,
+          "256x256": 8
+        },
+        "skeletonResolutions": {
+          "8x8": 200
+        },
+        "maxTexture": [
+          512,
+          512
+        ],
+        "textureRGBABytes": 6342656,
+        "textureMipBytes": 8456804,
+        "materialBytes": 6291456,
+        "skeletonBytes": 51200,
+        "geometryBytes": 8613188
+      },
+      "heap": {
+        "used": 85449975,
+        "total": 148533663
+      },
+      "rss": {
+        "rssKiB": 1360864,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      }
+    },
+    {
+      "name": "futur-200",
+      "figures": 200,
+      "buildings": 8,
+      "epochs": [
+        12
+      ],
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)",
+      "three": "188",
+      "render": {
+        "frame": 1,
+        "calls": 451,
+        "triangles": 1523386,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 27,
+        "textures": 215
+      },
+      "unique": {
+        "meshes": 226,
+        "vertices": 597002,
+        "triangles": 761694,
+        "geometries": 27,
+        "materials": 13,
+        "textures": 212,
+        "materialTextures": 12,
+        "skeletonTextures": 200,
+        "materialResolutions": {
+          "512x512": 4,
+          "256x256": 8
+        },
+        "skeletonResolutions": {
+          "8x8": 200
+        },
+        "maxTexture": [
+          512,
+          512
+        ],
+        "textureRGBABytes": 6342656,
+        "textureMipBytes": 8456804,
+        "materialBytes": 6291456,
+        "skeletonBytes": 51200,
+        "geometryBytes": 6085212
+      },
+      "heap": {
+        "used": 92195843,
+        "total": 155511051
+      },
+      "rss": {
+        "rssKiB": 1366780,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      }
+    },
+    {
+      "name": "gemischt-400",
+      "figures": 400,
+      "buildings": 8,
+      "epochs": [
+        3,
+        6,
+        9,
+        12
+      ],
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)",
+      "three": "188",
+      "render": {
+        "frame": 1,
+        "calls": 853,
+        "triangles": 2733166,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 49,
+        "textures": 415
+      },
+      "unique": {
+        "meshes": 427,
+        "vertices": 1047704,
+        "triangles": 1366584,
+        "geometries": 49,
+        "materials": 15,
+        "textures": 412,
+        "materialTextures": 12,
+        "skeletonTextures": 400,
+        "materialResolutions": {
+          "512x512": 4,
+          "256x256": 8
+        },
+        "skeletonResolutions": {
+          "8x8": 400
+        },
+        "maxTexture": [
+          512,
+          512
+        ],
+        "textureRGBABytes": 6393856,
+        "textureMipBytes": 8525004,
+        "materialBytes": 6291456,
+        "skeletonBytes": 102400,
+        "geometryBytes": 11854248
+      },
+      "heap": {
+        "used": 100535539,
+        "total": 145213259
+      },
+      "rss": {
+        "rssKiB": 1375536,
+        "processes": 9,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      }
+    }
+  ],
+  "complete": true
+}

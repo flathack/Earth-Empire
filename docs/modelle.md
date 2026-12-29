@@ -192,6 +192,29 @@ Die Reiterfiguren von Streitwagen-, Kavallerie- und Elefantenbogenschützen erha
 
 Die Aufnahme zeigt sechzehn Beispiele bei 1020 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/person-epochs.test.js](../tests/person-epochs.test.js) prüft alle Personeneinträge beider Profile auf vier unterscheidbare Stile, endliche Posen, Teamfarben, LOD und Reiter; [tests/person-epochs-live.mjs](../tests/person-epochs-live.mjs) prüft den Epochenwechsel eigener Figuren und die Epochenprivatsphäre fremder Kontakte in beiden Profilen über die Szene. `node tests/person-epochs.mjs` erzeugt die Aufnahme unter `build/person-epochs/styles.jpg`.
 
+## Epochenvergleich, Vorladen und Messungen
+
+[tools/measure-epochs.mjs](../tools/measure-epochs.mjs) stellt dieselbe Szene aus zwölf Gebäuden und acht Figuren für Epoche 3, 9 und 12 unter identischem Licht, identischer Kamera und derselben Teamfarbe gegenüber. Die Aufnahme zeigt die drei Szenen untereinander; die Gebäude und Figuren stammen aus den echten Laufzeitbauern, nicht aus einer vereinfachten Nachbildung.
+
+![Drei Epochen im selben Licht und derselben Kamera](bilder/modelle/epochen-szenen.jpg)
+
+Die Aufnahme wurde mit Chromium 161.0.8219.4, Three.js r188 und ANGLE/OpenGL ES 3.2 auf einer NVIDIA RTX 4090 (Treiber 620.85.02) bei 1000 × 560 Pixeln je Szene erzeugt. Sie belegt Aufbau, Silhouetten und Teamfarben im direkten Vergleich; die subjektive Qualitätsabnahme am fertigen Spielbild bleibt offen. Der vollständige Messbericht mit Rohwerten liegt in [epochen-85.json](bench/epochen-85.json).
+
+Für die Lastmessung erzeugt dasselbe Werkzeug vier gemischte Armeen aus 200 Figuren (je Epoche 3, 9 und 12) sowie 400 Figuren aus allen vier Epochen gleichzeitig, jeweils mit acht Gebäuden. Die Messung ist eine einzelne gerenderte Szene im direkten Modellaufbau, ohne Gelände, Oberfläche oder Instancing; sie ist keine Bildratenmessung und liest keinen Treiberspeicher (VRAM) aus. Texturmengen sind unkomprimierte RGBA8-Schätzungen inklusive 4/3-Mipmap-Zuschlag; RSS umfasst alle Chromium-Prozesse.
+
+| Szene | Figuren | Zeichenaufrufe | Dreiecke (Renderer inkl. Schatten) | Sichtbare Dreiecke | Geometrien | Texturen (Material + Knochen) | Maximale Textur | RGBA-Texturbytes | Geometriebytes | JS-Heap | Browser-RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Früh (3) | 200 | 449 | 1.200.974 | 600.488 | 26 | 215 (15 + 200) | 512 × 512 | 7,13 MB | 8,34 MB | 100,5 MiB | 1.307 MiB |
+| Industrie (9) | 200 | 453 | 1.399.058 | 699.530 | 28 | 212 (12 + 200) | 512 × 512 | 6,34 MB | 8,61 MB | 81,5 MiB | 1.329 MiB |
+| Futuristisch (12) | 200 | 451 | 1.523.386 | 761.694 | 27 | 212 (12 + 200) | 512 × 512 | 6,34 MB | 6,09 MB | 87,9 MiB | 1.335 MiB |
+| Gemischt (3, 6, 9, 12) | 400 | 853 | 2.733.166 | 1.366.584 | 49 | 412 (12 + 400) | 512 × 512 | 6,39 MB | 11,85 MB | 95,9 MiB | 1.343 MiB |
+
+Die Materialtexturen sind bei allen Fällen 256 × 256 oder 512 × 512 Pixel; die 200 bzw. 400 Knochentexturen der Skinned Meshes sind 8 × 8 Pixel. Die 400 gemischten Figuren benötigen 49 statt 26–28 Geometrien, weil jede Kombination aus Einheit, Variante und Epoche eigene Geometrie hält. Die Aufnahme der 400er-Lastszene liegt unter [epochen-armee.jpg](bilder/modelle/epochen-armee.jpg).
+
+Für den Epochenwechsel lädt [web/view.js](../web/view.js) die Modelle der nächsten Stilgrenze (6, 9, 12) nach dem Zeichnen im Leerlauf über `requestIdleCallback` vor. Eigene Gebäude, Boote und Figuren ersetzen ihre Knoten anschließend synchron im nächsten `sync`, bevor ein Bild gezeichnet wird; fremde Kontakte bleiben beim Bronzezeit-Stil. [tests/epoch-switch-live.mjs](../tests/epoch-switch-live.mjs) prüft in beiden Profilen, dass die Vorladung für die nächste Grenze abgeschlossen wird und nach jedem Wechsel sofort alle Knoten mit der neuen Epoche in der Szene stehen, ohne leere Zwischenbilder.
+
+`EARTH_URL=http://127.0.0.1:8080 node tools/measure-epochs.mjs` erzeugt die Aufnahmen und den Bericht unter `build/epochs/`; `EPOCH_ANGLE=swiftshader` wählt softwarebasiertes WebGL.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
@@ -202,4 +225,4 @@ Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und 
 
 ## Abgrenzung
 
-Das Inventar beschreibt den aktuellen Projektstand und ist keine Messung der Gold Edition. Frühe, industrielle und futuristische Szenen im selben Licht, Silhouetten und Teamfarben aus Spielhöhe, Vorladen beim Epochenwechsel sowie Speicher- und Texturmessungen bleiben offen. Die Modelle und Texturen sind eigene prozedurale Assets; Originaldateien werden nicht verwendet.
+Das Inventar beschreibt den aktuellen Projektstand und ist keine Messung der Gold Edition. Der Szenenvergleich, die Lastmessung und das Vorladen beim Epochenwechsel sind als reproduzierbare Nachweise dokumentiert; die menschliche Qualitätsabnahme der Szenen und weiterer Hardware-/Referenzvergleich bleiben offen. Die Modelle und Texturen sind eigene prozedurale Assets; Originaldateien werden nicht verwendet.

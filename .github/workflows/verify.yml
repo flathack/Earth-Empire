@@ -87,6 +87,7 @@ jobs:
       - run: node tests/wonder-epochs-live.mjs
       - run: node tests/person-epochs.mjs
       - run: node tests/person-epochs-live.mjs
+      - run: node tests/epoch-switch-live.mjs
       - run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: node tests/command-stream.mjs
