@@ -1,0 +1,89 @@
+import {kernel} from './kernel.js'
+
+// Stable bit positions in earth_sim::civilization v1. Display text is local.
+export const bonuses=[
+  ['forage','Jagen und Sammeln','Hunting and gathering'],
+  ['wood','Holzfällen','Wood cutting'],
+  ['stone','Steinabbau','Stone mining'],
+  ['gold','Goldabbau','Gold mining'],
+  ['iron','Eisenabbau','Iron mining'],
+  ['farm','Feldarbeit','Farming'],
+  ['attack','Bürgerangriff','Citizen attack'],
+  ['time','Ausbildungszeit','Training time'],
+  ['price','Ausbildungskosten','Training costs'],
+  ['health','Lebenspunkte','Hit points'],
+  ['population','Bevölkerung','Population limit'],
+].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:id===7||id===8}))
+
+export const presets={
+  EE:[
+    ['Auenbund','Floodplain League'],
+    ['Bergstädte','Mountain Cities'],
+    ['Uferwache','River Guard'],
+    ['Waldtäler','Wooded Valleys'],
+    ['Erzgebirge','Ore Mountains'],
+    ['Kalkhügel','Limestone Hills'],
+    ['Seentäler','Lake Valleys'],
+    ['Nadelwälder','Pine Forests'],
+    ['Goldene Ebene','Golden Plain'],
+    ['Flussinseln','River Islands'],
+    ['Bernsteinküste','Amber Coast'],
+    ['Steintal','Stone Valley'],
+    ['Felsenland','Rock Country'],
+    ['Waldsiedlungen','Forest Settlements'],
+    ['Weinberge','Vineyards'],
+    ['Weideland','Pasturelands'],
+    ['Tannenhain','Fir Grove'],
+    ['Nordwald','Northern Forest'],
+    ['Goldküste','Gold Coast'],
+    ['Eisenhügel','Iron Hills'],
+    ['Kornkammer','Breadbasket'],
+  ],
+  AoC:[
+    ['Hochland','Highlands'],
+    ['Eisenhafen','Iron Harbour'],
+    ['Küstenbund','Coastal League'],
+    ['Nördliche Seen','Northern Lakes'],
+    ['Südhang','Southern Slopes'],
+    ['Buchenland','Beechlands'],
+    ['Sonnental','Sun Valley'],
+    ['Hügelland','Hill Country'],
+    ['Basaltplateau','Basalt Plateau'],
+    ['Kupferküste','Copper Coast'],
+    ['Westufer','Western Shore'],
+    ['Hochwald','High Forest'],
+    ['Grüne Hügel','Green Hills'],
+    ['Eichental','Oak Valley'],
+    ['Mühlental','Mill Valley'],
+    ['Grenzmark','Frontier'],
+    ['Seenbund','Lake League'],
+    ['Inselstädte','Island Cities'],
+    ['Freihäfen','Free Ports'],
+    ['Handelsbund','Trading League'],
+    ['Steilküste','Cliff Coast'],
+    ['Bergpässe','Mountain Passes'],
+    ['Flussdelta','River Delta'],
+  ],
+}
+export const points=mask=>kernel.civ_points(mask)
+export const budget=kernel.civ_budget()
+export const presetChoice=(profile,preset)=>({version:1,profile,preset,mask:kernel.civ_preset(profile==='AoC',preset)})
+export function validChoice(settings,choice){
+  const mode=['','preset','custom'].indexOf(settings?.civilizations)
+  if(mode<1||!choice||Array.isArray(choice)||typeof choice!=='object'||Object.keys(choice).length!==4||
+    choice.version!==1||choice.profile!==settings.profile||!Object.hasOwn(presets,choice.profile)||
+    !Number.isInteger(choice.preset)||choice.preset<0||choice.preset>presets[choice.profile].length||
+    !Number.isInteger(choice.mask)||choice.mask<1||choice.mask>=2**bonuses.length)return false
+  return !!kernel.civ_valid(mode,choice.profile==='AoC',choice.preset,choice.mask)
+}
+const ids=new Map(bonuses.map(b=>[b.key,b.id]))
+export function modified(player,key,value){
+  if(!player?.civilization||!ids.has(key))return value
+  return kernel.civ_value(player.civilization.mask,ids.get(key),value)
+}
+export function civilianTraining(p,kind){
+  const boat=kind==='boat'
+  const ticks=modified(p,'time',boat?kernel.boat_ticks():56)
+  const price=boat?{wood:modified(p,'price',kernel.boat_wood())}:{food:modified(p,'price',50)}
+  return {price,ticks}
+}

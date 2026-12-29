@@ -6,6 +6,7 @@ pub mod ballistics;
 pub mod bridge;
 pub mod care;
 pub mod civic;
+pub mod civilization;
 pub mod construction;
 pub mod damage;
 pub mod defence;

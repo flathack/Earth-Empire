@@ -1,3 +1,5 @@
+import {canChoose,completeChoices,applyChoices} from './civilizations.js'
+import {validChoice} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 import {isPlayerRole} from '../web/population.js'
 import {withRoles} from './sim.js'
@@ -41,9 +43,17 @@ export function configure(room,player,msg,save){
   const roles=rolesFor(data)
   function change(fields){
     const candidate={...data,...fields}
+    if(fields.roles&&data.choices)candidate.choices=data.choices.map((c,i)=>fields.roles[i]===roles[i]?c:null)
     if(!save(candidate))return saveError
     room.data=candidate
     ready.fill(false)
+  }
+  if(msg.type==='civilization'){
+    const {seat=player,choice}=msg
+    if(!data.choices||!canChoose(roles,player,seat,ready[player])||!validChoice(data.game.settings,choice))return 'civilization'
+    const old=data.choices[seat]
+    if(old?.mask===choice.mask&&old.preset===choice.preset)return
+    return change({choices:data.choices.with(seat,choice)})
   }
   if(msg.type==='slot'){
     const {seat,role}=msg
@@ -75,6 +85,8 @@ export function configure(room,player,msg,save){
   }
   if(msg.type==='ready'){
     if(typeof msg.ready!=='boolean')return 'ready'
+    if(msg.ready&&data.choices&&roles.some((role,i)=>(role==='human'&&i===player||
+       role==='computer'&&player===0)&&!data.choices[i]))return 'civilization'
     if(msg.ready&&!roles.includes('open')&&!opposingTeams(teams,roles))return 'opponents'
     ready[player]=msg.ready
     return
@@ -86,9 +98,12 @@ export function configure(room,player,msg,save){
 
   // Compute initial vision from the final roster only, excluding preview
   // buildings on seats which have become observers or closed slots.
+  if(data.game.settings.civilizations&&!completeChoices(data.game.settings,roles,data.choices))return 'civilization'
   const game=withRoles({...data.game,teams},roles)
+  if(data.choices)applyChoices(game,data.choices)
   const fog=updateVision(game)
   const next={...data,game,fog,replay:recordFrom(game,fog)}
+  delete next.choices
   delete next.lobby
   delete next.roles
   if(!save(next)){

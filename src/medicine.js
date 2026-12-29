@@ -1,16 +1,17 @@
+import {modified} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 import {medicalRank} from '../web/medicine.js'
 import {scaledHealth} from '../web/building-stats.js'
 
 export function citizenHealth(player){
-  return kernel.medical_hp(65,medicalRank(player,'citizenCombat'))
+  return modified(player,'health',kernel.medical_hp(65,medicalRank(player,'citizenCombat')))
 }
 
 export function strengthen(game,owner){
-  const rank=medicalRank(game.players[owner],'citizenCombat')
+  const maximum=citizenHealth(game.players[owner])
   function apply(unit){
     if(unit.hp<=0||!(unit.type==='villager'||unit.type==='dog'))return
-    const next=unit.type==='dog'?kernel.medical_hp(unit.maxHp,1):kernel.medical_hp(65,rank)
+    const next=unit.type==='dog'?kernel.medical_hp(unit.maxHp,1):maximum
     unit.hp=scaledHealth(unit.hp,unit.maxHp,next)
     unit.maxHp=next
   }

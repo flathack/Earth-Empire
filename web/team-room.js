@@ -1,3 +1,4 @@
+import {civilizationEditor} from './civilization-editor.js'
 import {difficultyLabel,t} from './language.js'
 import {epochs} from './epochs.js'
 import {landscapes,mapSizes} from './map-labels.js'
@@ -32,6 +33,7 @@ export function outcome(game,player){
 }
 
 export function teamRoom(room,emit,resign,solo){
+  const editor=civilizationEditor(emit)
   const waiting=$('waiting'),ready=$('ready'),select=$('team'),invite=$('invite')
   const observe=$('observe'),confirmSlot=$('confirm-slot')
   const start=$('start-match'),switchRoom=$('switch-room')
@@ -144,6 +146,7 @@ export function teamRoom(room,emit,resign,solo){
       waiting.showModal()
     }
     const host=player===0,locked=flags[player]
+    const missing=editor.sync({...lobby,roles},player,game.settings)
     $('seats').replaceChildren(...roles.map((role,i)=>{
       const row=document.createElement('div')
       if(i===player)row.classList.add('self')
@@ -169,14 +172,14 @@ export function teamRoom(room,emit,resign,solo){
     select.disabled=locked||observe.checked||!!game.settings.lockTeams
     ready.setAttribute('aria-pressed',String(locked))
     ready.textContent=t(locked?'Nicht bereit':'Bereit')
-    ready.disabled=false
+    ready.disabled=missing&&!locked
     const opponents=new Set(teams.filter((_,seat)=>active(roles[seat])))
     const reason=roles.includes('open')?'Alle offenen Plätze belegen oder schließen.':
       roles.filter(participant).length<2?'Mindestens zwei Personen müssen teilnehmen.':
       opponents.size<2?'Mindestens zwei gegnerische Teams bilden.':''
     start.hidden=!host
     start.disabled=!host||!!reason||roles.some((role,i)=>participant(role)&&(!online.includes(i)||!flags[i]))
-    $('waiting-hint').textContent=t(reason||(host?'Sobald alle bereit sind, kannst du die Partie starten.':
+    $('waiting-hint').textContent=missing?(lang==='de'?'Zuerst Zivilisation wählen.':'Choose a civilization first.'):t(reason||(host?'Sobald alle bereit sind, kannst du die Partie starten.':
       'Spieler 1 startet die Partie, wenn alle bereit sind.'))
   }
 
@@ -304,7 +307,7 @@ export function teamRoom(room,emit,resign,solo){
     if($('resign').hidden&&confirm.open)confirm.close()
     if(lobby)return showWaiting(packet,player)
     if(confirmSlot.open)confirmSlot.close()
-    if(waiting.open)waiting.close()
+    if(waiting.open){editor.close();waiting.close()}
     if(resigned&&!observing){
       // A team draft must never be posted into the observer channel.
       observing=true

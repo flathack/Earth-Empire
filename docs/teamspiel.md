@@ -1,6 +1,8 @@
 # Teamspiel in Flusswacht
 
 ## Gemeinsamer Start
+Bei der Raumgründung kann der Gastgeber [Zivilisationen](zivilisationen.md) einschalten. Dann wählt jeder vor der Bereitschaft seine Boni. Der Gastgeber übernimmt die Computerplätze.
+
 
 1. Im Raumdialog einen neuen Namen, zwei bis acht Plätze, Regelprofil, Epochen und Startbedingungen wählen. Die Teamwahl aktivieren und beitreten. In bestehenden Räumen gelten die gespeicherten Regeln.
 2. Den Einladungslink in unabhängigen Browserprofilen auf demselben Rechner öffnen. Der Link enthält nur Raumname, Anzahl der Plätze und Lobbymodus. Ein weiterer Tab desselben Profils übernimmt den bisherigen Platz.

@@ -1,3 +1,4 @@
+import {presetChoice} from '../web/civilizations.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame} from '../src/sim.js'
@@ -65,4 +66,12 @@ test('the next age includes only missing barracks and an unpaid advance',()=>{
   plan.orders=[]
   plan.town.queue.push({kind:'advance'})
   assert.deepEqual(forecast(plan).growth,paid)
+})
+
+test('the AI only budgets the discounted price for uncommitted citizens',()=>{
+  const plan=scenario()
+  plan.view.players[0].civilization=presetChoice('EE',3)
+  assert.equal(forecast(plan).growth.food,180)
+  plan.orders=[{type:'train',kind:'villager'}]
+  assert.equal(forecast(plan).growth.food,140)
 })

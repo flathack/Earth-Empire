@@ -1,5 +1,6 @@
 import {specialist} from './faith.js'
 import {medicalRank} from './medicine.js'
+import {modified} from './civilizations.js'
 import {kernel} from './kernel.js'
 import {archery} from './archery.js'
 
@@ -15,7 +16,8 @@ export function population(game,owner){
   // does not change the remaining players' capacities.
   if(game.roles&&!isPlayerRole(game.roles[owner]))
     return {active:0,reserved:0,capacity:0,free:0}
-  const capacity=kernel.population_limit(limit??0,game.roles?.filter(isPlayerRole).length??game.players.length)
+  const base=kernel.population_limit(limit??0,game.roles?.filter(isPlayerRole).length??game.players.length)
+  const capacity=modified(game.players[owner],'population',base)
     +(game.medicine?kernel.medical_population(medicalRank(game.players[owner],'population')):0)
   let active=0,reserved=0
   for(const e of game.entities){

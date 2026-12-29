@@ -1,3 +1,4 @@
+import {modified} from './civilizations.js'
 import {kernel} from './kernel.js'
 
 // Stable save keys, independent of the language displayed by the client.
@@ -34,11 +35,11 @@ export function careLabel(rank,lang){
     (lang==='de'?' TP/s':' HP/s')+' · '+kernel.medical_radius(rank)+' m'
 }
 
-export function medicalLabel(tech,lang){
+export function medicalLabel(tech,lang,p){
   if(tech.healing)return careLabel(tech.healing,lang)
   if(tech.population)return (lang==='de'?'Bevölkerung':'Population')+' +'+kernel.medical_population(tech.population)
   if(tech.citizenSpeed)return (lang==='de'?'Bürger':'Citizen')+' · '+(kernel.medical_speed(tech.citizenSpeed)*10).toFixed(2)+' m/s'
   const rank=tech.citizenCombat
-  return (lang==='de'?'Bürger':'Citizen')+' · '+kernel.medical_hp(65,rank)+
-    (lang==='de'?' TP · Angriff ':' HP · Attack ')+kernel.medical_attack(rank)
+  return (lang==='de'?'Bürger':'Citizen')+' · '+modified(p,'health',kernel.medical_hp(65,rank))+
+    (lang==='de'?' TP · Angriff ':' HP · Attack ')+modified(p,'attack',kernel.medical_attack(rank))
 }

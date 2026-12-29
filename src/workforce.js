@@ -1,5 +1,5 @@
 import {kernel} from '../web/kernel.js'
-import {costs} from './sim.js'
+import {civilianTraining} from '../web/civilizations.js'
 import {population} from '../web/population.js'
 import {buildingCosts} from '../web/construction.js'
 import {techById} from '../web/research.js'
@@ -43,7 +43,7 @@ function workforcePlan({view,player,town,barracks,troops,workers,orders,limit,tr
   const depot=view.entities.some(e=>e.owner===town.owner&&e.type==='settlement'&&!e.buildLeft)
   // The host resolves visible jobs and catalogue entries. earth-sim prices
   // the remaining population and returns the two budgets and priorities.
-  const rows=[costs.villager,troop?.price,upgrades,research,advance?.price,buildingCosts.barracks,funds,incoming]
+  const rows=[civilianTraining(p,'villager').price,troop?.price,upgrades,research,advance?.price,buildingCosts.barracks,funds,incoming]
   const data=new Float64Array(kernel.memory.buffer,kernel.workforce_buffer(),rows.length*keys.length)
   let i=0
   for(const row of rows)for(const key of keys)data[i++]=row?.[key]??0

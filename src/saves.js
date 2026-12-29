@@ -1,5 +1,6 @@
 import {specialist,specialists} from '../web/faith.js'
 import {validFaith} from './faith.js'
+import {validCivilizations} from './civilizations.js'
 import {citizenHealth} from './medicine.js'
 import {available,enabled,techById} from '../web/research.js'
 import {validHolds} from './transport.js'
@@ -238,6 +239,7 @@ export function checkSave(data){
       }else if(map!==undefined)throw Error()
     }catch{throw new IncompatibleSave('Karte passt nicht zum Spielstand')}
   }
+  if(!validCivilizations(data))throw new IncompatibleSave('Ungültige Zivilisation')
   if(settings!==undefined||initial!==undefined)try{
     if(!settings||data.replay&&!initial)throw Error()
     const current=settingsFor(settings)

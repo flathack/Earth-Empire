@@ -1,0 +1,209 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {setup} from './helpers/lobby.js'
+import {settingsFor} from '../web/epochs.js'
+import {validChoice,points,presetChoice,presets} from '../web/civilizations.js'
+import {configure} from '../src/lobby.js'
+import {command,step,createGame} from '../src/sim.js'
+import {harvestCost} from '../web/research.js'
+import {population} from '../web/population.js'
+import {checksum,replay,recordOrder} from '../src/replay.js'
+import {checkSave,IncompatibleSave} from '../src/saves.js'
+import {kernel} from '../web/kernel.js'
+
+const ready={type:'ready',ready:true},begin={type:'start'}
+const pick=(choice,seat)=>({type:'civilization',choice,seat})
+const custom=(profile,mask)=>({profile,version:1,mask,preset:0})
+const find=(game,type,owner=0)=>game.entities.find(e=>e.type===type&&e.owner===owner)
+const run=(game,n)=>{while(n-->0)step(game)}
+function match(profile,startEpoch=3){
+  const game=createGame(2,{profile,startEpoch,civilizations:'custom',stock:'deathmatch'})
+  const data={game,seats:['a','b'],version:1,lobby:[0,1],roles:['human','human'],choices:[null,null]}
+  const room={data,ready:[false,false],clients:new Map([0,1].map(i=>[i,{readyState:1}]))}
+  const send=(i,msg)=>assert.equal(configure(room,i,msg,()=>true),undefined)
+  send(0,pick(custom(profile,presetChoice('EE',3).mask)))
+  send(1,pick(custom(profile,1)))
+  send(0,ready)
+  send(1,ready)
+  send(0,begin)
+  checkSave(room.data)
+  return room.data
+}
+
+test('all eleven-bit combinations use category surcharges exactly once per pair',()=>{
+  let accepted=0
+  for(let mask=0;mask<2048;mask++){
+    const ids=[11,13,9,11,11,9,1,20,25,3,9]
+    const count=(a,b)=>ids.slice(a,b).filter((_,i)=>mask&(1<<(a+i))).length
+    const e=count(0,6),u=count(6,10)
+    const total=ids.reduce((sum,cost,i)=>sum+(mask&(1<<i)?cost:0),0)+3*e*(e-1)+u*(u-1)
+    assert.equal(points(mask),total)
+    for(const profile of ['EE','AoC'])assert.equal(validChoice({profile,civilizations:'custom'},custom(profile,mask)),total>0&&total<=100)
+    if(total>0&&total<=100)accepted++
+  }
+  assert.equal(accepted,1343)
+  for(const context of ['solo','open'])assert.throws(()=>settingsFor({civilizations:'custom'},context))
+  assert.throws(()=>settingsFor({civilizations:'other'},'lobby'))
+})
+
+test('presets bind to edition and mode, reject forged inputs before WASM coercion',()=>{
+  const masks=new Set()
+  for(const profile of ['EE','AoC'])for(const [i] of presets[profile].entries()){
+    const id=i+1
+    const choice=presetChoice(profile,id)
+    masks.add(choice.mask)
+    assert.ok(points(choice.mask)>=96&&points(choice.mask)<=100)
+    const settings={profile,civilizations:'preset'}
+    assert.ok(validChoice(settings,choice))
+    for(const change of [{profile:profile==='EE'?'AoC':'EE'},{mask:choice.mask^1},{preset:0},
+      {version:2},{mask:choice.mask+2**32},{preset:id+2**32},{price:0},{mask:1.75},{mask:null}]){
+      assert.ok(!validChoice(settings,{...choice,...change}))
+    }
+    assert.ok(!validChoice({profile,civilizations:'custom'},choice))
+  }
+  assert.deepEqual([presets.EE.length,presets.AoC.length,masks.size],[21,23,44])
+})
+
+for(const profile of ['EE','AoC']){
+  test(profile+' combines production, cancellation, research, combat, quota and replay',()=>{
+    const data=match(profile),{game}=data
+    const player=game.players[0],town=find(game,'town')
+    const send=cmd=>{
+      assert.equal(command(game,0,cmd),null)
+      recordOrder(data,0,data.replay.orders.length+1,cmd)
+    }
+    assert.equal(population(game,0).capacity,230)
+    assert.equal(population(game,1).capacity,200)
+    assert.equal(find(game,'villager').hp,85)
+    assert.equal(harvestCost(player,'tree'),1739)
+    assert.equal(harvestCost({...player,tech:['research']},'tree'),1478)
+    const train={type:'train',ids:[town.id],kind:'villager'}
+    send(train)
+    assert.deepEqual(town.queue[0],{kind:'villager',total:50,left:50,paid:{food:40}})
+    run(game,22)
+    send({...train,type:'cancel'})
+    assert.equal(player.food,15000)
+    send(train)
+    run(game,49)
+    checkSave(data)
+    assert.equal(population(game,0).reserved,1)
+    step(game)
+    assert.equal(population(game,0).active,7)
+    assert.equal(game.entities.at(-1).hp,85)
+    send({type:'build',ids:[3],kind:'hospital',x:-10.125,z:8.25})
+    run(game,300)
+    const hospital=find(game,'hospital')
+    send({type:'research',ids:[hospital.id],kind:'citizenCombat1'})
+    run(game,60)
+    assert.equal(find(game,'villager').maxHp,98)
+    checkSave(data)
+    assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+    const a=find(game,'villager'),b=find(game,'villager',1)
+    Object.assign(b,{x:a.x+.6,z:a.z})
+    assert.equal(command(game,0,{type:'attack',ids:[a.id],target:b.id}),null)
+    step(game)
+    assert.equal(b.maxHp-b.hp,30)
+    const late=match(profile,15-(profile==='EE'?1:0)).game
+    assert.equal(population(late,0).capacity,profile==='AoC'?250:245)
+    assert.equal(find(late,'villager').maxHp,163)
+  })
+
+  test(profile+' fishing boats share the training cost and keep their HP bonus across refits',()=>{
+    const data=match(profile,9),{game}=data,p=game.players[0]
+    const send=cmd=>{
+      assert.equal(command(game,0,cmd),null)
+      recordOrder(data,0,data.replay.orders.length+1,cmd)
+    }
+    send({type:'build',ids:[3],kind:'dock',x:-12.12345,z:4.23891})
+    run(game,320)
+    const dock=find(game,'dock'),wood=p.wood
+    send({type:'train',kind:'boat',ids:[dock.id]})
+    assert.equal(dock.queue[0].total,54)
+    assert.equal(p.wood,wood-40)
+    run(game,54)
+    const boat=find(game,'boat')
+    assert.equal(boat.maxHp,156)
+    send({type:'upgrade',kind:'boat',ids:[dock.id]})
+    run(game,kernel.boat_upgrade_ticks())
+    assert.equal(boat.maxHp,Math.round(kernel.boat_hp(1)*1.3))
+    checkSave(data)
+    assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+  })
+
+  test(profile+' human and computer seat choices survive server restart, votes and ownership are enforced',async t=>{
+    const host=await setup(t)
+    const a=await host.connect(),b=await host.connect()
+    const first=await a.join({lobby:true,count:3,settings:{profile,civilizations:'preset'}})
+    const second=await b.join()
+    const choice=presetChoice(profile,3)
+    await a.reject(ready)
+    await a.reject(pick(custom(profile,1)))
+    await b.reject(pick(choice,0))
+    a.send({type:'slot',seat:2,role:'computer'})
+    await b.state(s=>s.lobby?.roles[2]==='computer')
+    await b.reject(pick(choice,2))
+    a.send(pick(choice))
+    await a.reject(ready)
+    a.send(pick(choice,2))
+    b.send(pick(choice))
+    const s=await b.state(s=>s.lobby?.chosen.every(Boolean))
+    assert.deepEqual(s.lobby.choices,[null,choice,null])
+    b.send(ready)
+    await a.state(s=>s.lobby?.ready[1])
+    await b.reject(pick(presetChoice(profile,2)))
+    a.send(pick(presetChoice(profile,1),2))
+    const reset=await a.state(s=>s.lobby?.choices[2]?.preset===1)
+    assert.deepEqual(reset.lobby.ready,[false,false,false])
+    await a.close()
+    await b.close()
+    await host.stop()
+    checkSave(JSON.parse(await host.snapshot()))
+    await host.start()
+    const back=await host.connect(),other=await host.connect()
+    await back.join({token:first.token})
+    await other.join({token:second.token})
+    const lobby=(await back.state()).lobby
+    assert.deepEqual(lobby.choices,[choice,null,presetChoice(profile,1)])
+    other.send({type:'observe',observe:true})
+    await back.state(s=>s.lobby?.roles[1]==='observer'&&!s.lobby.chosen[1])
+    await other.reject(pick(choice))
+    other.send({type:'observe',observe:false})
+    await other.state(s=>s.lobby?.roles[1]==='human'&&!s.lobby.chosen[1])
+    other.send(pick(choice))
+    await back.state(s=>s.lobby?.chosen.every(Boolean))
+    back.send(ready)
+    other.send(ready)
+    await back.state(s=>s.lobby?.ready[0]&&s.lobby.ready[1])
+    back.send(begin)
+    const {game}=await back.state(s=>!s.lobby)
+    assert.deepEqual(game.players[0].civilization,choice)
+    assert.equal(game.players[1],null)
+    await back.reject(pick(choice))
+    await back.close()
+    await other.close()
+    await host.stop()
+    const saved=JSON.parse(await host.snapshot())
+    checkSave(saved)
+    assert.equal(saved.game.players[2].civilization.preset,1)
+    assert.equal(checksum(replay(saved.replay,saved.game.tick)),checksum(saved.game))
+  })
+}
+test('incompatible bonuses, changed starting drafts and forged refunds are rejected',()=>{
+  const data=match('EE')
+  const town=find(data.game,'town')
+  assert.equal(command(data.game,0,{type:'train',ids:[town.id],kind:'villager'}),null)
+  for(const change of [
+    d=>d.game.players[0].civilization.mask=2047,
+    d=>d.game.players[0].civilization.version=2,
+    d=>d.replay.initial.game.players[0].civilization.mask=1,
+    d=>find(d.game,'town').queue[0].paid.food++,
+    d=>d.choices=[null,null],
+  ]){
+    const bad=structuredClone(data)
+    change(bad)
+    assert.throws(()=>checkSave(bad),IncompatibleSave)
+  }
+  const game=createGame()
+  game.players[0].civilization=custom('EE',1)
+  assert.throws(()=>checkSave({version:1,seats:['a','b'],game}),IncompatibleSave)
+})

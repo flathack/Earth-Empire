@@ -1,4 +1,5 @@
 import {boatPoint,isGenerated,landing,terrainPath} from '../web/terrain-rules.js'
+import {modified} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 
 // The bridge separates the two navigable reaches. A boat can never round it
@@ -7,8 +8,8 @@ const sameReach=(a,b,s)=>isGenerated(s)?!!b&&terrainPath(s,a,b,true)!==null:a.x*
 const water=({x,z},s)=>Number.isFinite(x)&&Number.isFinite(z)&&boatPoint(s,x,z)
 const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel.dock_exit(dock.z)})
 
-export function refit(boat,level){
-  const hp=kernel.boat_hp(level)
+export function refit(boat,level,player){
+  const hp=modified(player,'health',kernel.boat_hp(level))
   boat.hp=Math.max(1,Math.round(boat.hp*hp/boat.maxHp))
   boat.maxHp=hp
   boat.level=level

@@ -1,0 +1,126 @@
+import {bonuses,budget,points,presetChoice,presets,validChoice} from './civilizations.js'
+
+const $=id=>document.getElementById(id)
+const english=document.documentElement.lang==='en'
+const say=(de,en)=>english?en:de
+const title=(p,i)=>presets[p][i-1][english?1:0]
+const button=(text,action)=>{
+  const el=document.createElement('button')
+  el.type='button'
+  el.textContent=text
+  el.onclick=action
+  return el
+}
+
+export function civilizationEditor(emit){
+  const dialog=$('civilization'),list=$('civ-list'),summary=$('civ-summary')
+  const apply=$('civ-apply'),slots=$('civ-slots'),presetsMenu=$('civ-presets')
+  const storage=$('civ-storage'),note=$('civ-note'),choices=$('civ-choices')
+  let settings,seat,choice
+  $('civ-points').max=budget
+  const slotKey=()=>'earth:civ:1:'+settings.profile+':'+slots.value
+  $('civ-close').onclick=()=>dialog.close()
+  $('civ-close').textContent=say('Zurück','Back')
+  $('civ-save').textContent=say('Speichern','Save')
+  $('civ-load').textContent=say('Laden','Load')
+  apply.textContent=say('Übernehmen','Apply')
+  for(let i=1;i<=3;i++)slots.add(new Option(say('Entwurf ','Draft ')+i,i))
+  slots.setAttribute('aria-label',say('Lokaler Entwurf','Local draft'))
+  $('civ-save').onclick=()=>{
+    if(!validChoice(settings,choice))return
+    try{
+      localStorage.setItem(slotKey(),JSON.stringify(choice))
+      note.textContent=say('In diesem Browser gespeichert.','Saved in this browser.')
+    }catch{note.textContent=say('Speichern fehlgeschlagen.','Could not save.')}
+  }
+  $('civ-load').onclick=()=>{
+    try{
+      const data=JSON.parse(localStorage.getItem(slotKey()))
+      if(!validChoice(settings,data))throw Error()
+      choice=data
+      refresh()
+      note.textContent=say('Entwurf geladen.','Draft loaded.')
+    }catch{note.textContent=say('Kein gültiger Entwurf in diesem Platz.','No valid draft in this slot.')}
+  }
+  apply.onclick=()=>{
+    if(!validChoice(settings,choice))return
+    emit({type:'civilization',seat,choice})
+    dialog.close()
+  }
+  function refresh(){
+    const spent=points(choice.mask),custom=settings.civilizations==='custom'
+    summary.textContent=spent+' / '+budget+say(' Punkte',' points')
+    $('civ-points').value=spent
+    apply.disabled=$('civ-save').disabled=!validChoice(settings,choice)
+    note.textContent=custom?say('Weitere Auswahl in derselben Gruppe erhöht den Preis.','Further choices in the same group cost more.'):
+      say('Die Boni dieser Vorgabe sind fest.','These preset bonuses are fixed.')
+    if(!custom)presetsMenu.value=String(choice.preset)
+    for(const row of list.querySelectorAll('button')){
+      const bit=1<<Number(row.value),picked=!!(choice.mask&bit)
+      row.setAttribute('aria-pressed',String(picked))
+      const next=points(choice.mask^bit)
+      row.disabled=!custom||!picked&&next>budget
+      row.lastChild.textContent=custom?(picked?'−':'+')+Math.abs(next-spent):(picked?'✓':'')
+      if(custom)row.title=picked?say('Zurückerhaltene Punkte','Refunded points'):say('Kosten in Punkten','Cost in points')
+    }
+  }
+  function open(i,current){
+    seat=i
+    const custom=settings.civilizations==='custom'
+    choice=current??presetChoice(settings.profile,custom?0:1)
+    $('civ-title').textContent=say('Zivilisation · Platz ','Civilization · Seat ')+(i+1)+' · '+settings.profile
+    storage.hidden=!custom
+    presetsMenu.hidden=custom
+    presetsMenu.setAttribute('aria-label',say('Vorgabe','Preset'))
+    presetsMenu.replaceChildren()
+    if(!custom)for(const [i] of presets[settings.profile].entries()){
+      const id=i+1
+      presetsMenu.add(new Option(title(settings.profile,id),id))
+    }
+    presetsMenu.onchange=()=>{
+      choice=presetChoice(settings.profile,Number(presetsMenu.value))
+      refresh()
+    }
+    list.replaceChildren()
+    for(const [from,to,label] of [[0,6,say('Wirtschaft','Economy')],[6,10,say('Bürger und Fischerboote','Citizens and fishing boats')],[10,11,say('Allgemein','General')]]){
+      const section=document.createElement('div')
+      const heading=document.createElement('h3')
+      heading.textContent=label
+      section.append(heading)
+      for(const b of bonuses.slice(from,to)){
+        const row=button(b[english?'en':'de'],()=>{
+          choice={...choice,mask:choice.mask^(1<<b.id)}
+          refresh()
+        })
+        row.value=b.id
+        const effect=document.createElement('span')
+        effect.textContent=(b.discount?'−':'+')+b.percent+' %'
+        row.append(effect,document.createElement('small'))
+        section.append(row)
+      }
+      list.append(section)
+    }
+    refresh()
+    dialog.showModal()
+  }
+  function sync(lobby,player,rules){
+    settings=rules
+    const managed=lobby.roles.map((role,i)=>role==='human'&&i===player||role==='computer'&&player===0)
+    if(dialog.open&&(!managed[seat]||lobby.ready[player]))dialog.close()
+    choices.replaceChildren()
+    choices.hidden=!settings.civilizations||!managed.some(Boolean)
+    if(choices.hidden)return false
+    for(const [i,allowed] of managed.entries()){
+      if(!allowed)continue
+      const value=lobby.choices[i]
+      const text=value?(value.preset?title(settings.profile,value.preset):points(value.mask)+' / '+budget):
+        say('Zivilisation wählen','Choose civilization')
+      const edit=button((i===player?say('Meine Wahl','My choice'):say('Computer ','Computer ')+(i+1))+' · '+text,()=>open(i,value))
+      edit.dataset.seat=i
+      edit.disabled=lobby.ready[player]
+      choices.append(edit)
+    }
+    return managed.some((allowed,i)=>allowed&&!lobby.chosen[i])
+  }
+  return {sync,close:()=>dialog.close()}
+}
