@@ -1,3 +1,4 @@
+import {teamSignals} from './signals.js'
 import {matchHud,idleCitizen} from './hud.js'
 import {playMission} from './campaign.js'
 import {gameAudio} from './audio.js'
@@ -125,6 +126,7 @@ const marchLabels={
   deep:'Tiefer Keil',shallow:'Flacher Keil',circle:'Kreis nach vorn',outward:'Kreis nach außen'
 }
 const errors={
+  flare:lang==='de'?'Signal momentan nicht möglich':'Signal unavailable right now',
   power:lang==='de'?'Zu wenig Energie':'Insufficient energy',
   recovering:lang==='de'?'Erholung läuft':'Still recovering',
   conversion:lang==='de'?'Ziel, Reichweite, Schutz und freie Plätze prüfen':'Check target, range, protection and free population',
@@ -149,6 +151,17 @@ const teams=teamRoom(room,packet=>{
   ws.send(JSON.stringify(packet))
   return true
 },()=>send('resign'),solo)
+const signals=teamSignals({lang,scene,sound,notice,
+  prepare(){
+    endGesture()
+    building=false
+    rallySite=null
+    scene.preview(null)
+  },
+  send(packet){
+    if(ws?.readyState===WebSocket.OPEN&&!replay.active()&&!graphicsLost)ws.send(JSON.stringify(packet))
+  },
+})
 const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice)
 function centerTown(base,settings){
   if(isGenerated(settings))scene.center.set(base.x,0,base.z)
@@ -164,6 +177,7 @@ const replay=playback({
     return true
   },
   show(frame,speed){
+    signals.hide()
     scene.playbackTime(frame.tick,speed)
     if(!result){
       result={game,ids,center:scene.center.clone(),status:$('status').textContent}
@@ -221,6 +235,7 @@ function stopSelection(){
   }
 }
 function beginBuild(kind){
+  signals.cancel()
   building=kind
   scene.preview(kind,player)
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
@@ -553,6 +568,7 @@ function connect(){
   }
   ws.onopen=()=>ws.send(JSON.stringify({type:'join',scenario:mission.scenario,stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
   ws.onmessage=receiveStates(ws,m=>{
+    if(m.type==='flare')return signals.receive(m)
     if(m.type==='tribute')return tributes.receive(m)
     if(m.type==='chat'||m.type==='lobby-chat')return teams.receive(m)
     if(m.type==='error'){
@@ -579,6 +595,7 @@ function connect(){
     if(!game)syncGeneratedMap(lobby,m.game.settings)
     game=m.game
     teams.sync(m,player)
+    signals.sync(m,player)
     tributes.sync(m,player)
     if(!focused&&!m.lobby){
       if(solo||game.roles?.includes('computer')){
@@ -611,6 +628,7 @@ function connect(){
     }
   })
   ws.onclose=e=>{
+    signals.hide()
     sound.sync(null,player)
     replay.disconnect()
     if(e.code===4002)return releaseSeat('Der Gastgeber hat deinen Platz neu vergeben.')
@@ -754,6 +772,11 @@ function dragMarch(e){
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(!game||graphicsLost||e.button===2&&replay.active())return
+  if(signals.active()){
+    if(e.button===0)signals.aim(scene.ground(e.clientX,e.clientY))
+    else signals.cancel()
+    return
+  }
   canvas.setPointerCapture(e.pointerId)
   start=[e.clientX,e.clientY]
   if(e.button===2&&!observer()&&!building&&!rallySite&&$('formation'))anchor=scene.ground(...start)
@@ -844,6 +867,7 @@ canvas.ondblclick=e=>{
 }
 let lastGroup
 function resetInput(){
+  signals.cancel()
   lastGroup=null
   endGesture()
 }
@@ -851,7 +875,7 @@ window.addEventListener('blur',resetInput)
 document.addEventListener('visibilitychange',resetInput)
 window.addEventListener('keydown',e=>{
   if(graphicsLost||document.querySelector('dialog[open]'))return
-  if(e.key==='Escape'&&game?.winner==null){endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
+  if(e.key==='Escape'&&game?.winner==null){signals.cancel();endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(!game)return
   const code=gameKey(e)
   if(!code)return

@@ -167,9 +167,67 @@ pub extern "C" fn match_audience(count: u32, sender: u32, spectators: u32, chose
     audience & ((1 << count) - 1)
 }
 
+/// A flare is an ephemeral team message. The host derives live human seats
+/// and packed team numbers from the match, never from the message.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn flare_audience(count: u32, sender: u32, teams: u32, live: u32) -> u32 {
+    if !(2..=8).contains(&count) || sender >= count || live & (1 << sender) == 0 {
+        return 0;
+    }
+    let team = |seat: u32| (teams >> (seat * 4)) & 15;
+    let own = team(sender);
+    if own >= count {
+        return 0;
+    }
+    let mut recipients = 0u32;
+    for seat in 0..count {
+        if team(seat) == own {
+            recipients |= live & (1 << seat);
+        }
+    }
+    if recipients.count_ones() > 1 {
+        recipients
+    } else {
+        0
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn flare_allowed(x: f64, z: f64, width: f64, elapsed: u32) -> bool {
+    width.is_finite()
+        && width > 0.
+        && x.abs() <= width / 2.
+        && z.abs() <= width / 2.
+        && elapsed >= 20
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn flares_require_a_second_live_ally_and_stay_inside_the_world() {
+        for live in 0..=255 {
+            for sender in 0..8 {
+                let team = if sender % 2 == 0 { 0x55 } else { 0xaa };
+                let active: u32 = team & live;
+                let expected = if active.count_ones() > 1 && active & (1 << sender) != 0 {
+                    active
+                } else {
+                    0
+                };
+                assert_eq!(flare_audience(8, sender, 0x10101010, live), expected);
+            }
+        }
+        assert_eq!(flare_audience(3, 3, 0, 255), 0);
+        assert_eq!(flare_audience(3, 0, 0xfff, 255), 0);
+        assert_eq!(flare_audience(3, 1, 0, 255), 7);
+        assert!(flare_allowed(-224., 224., 448., 20));
+        assert!(!flare_allowed(-224.01, 0., 448., 20));
+        assert!(!flare_allowed(0., 0., 100., 19));
+        assert!(!flare_allowed(f64::NAN, 0., 100., 20));
+        assert!(!flare_allowed(0., f64::INFINITY, 100., 20));
+    }
+
     #[test]
     fn observer_host_keeps_authority_but_cannot_replace_itself() {
         let roles = 0x034;

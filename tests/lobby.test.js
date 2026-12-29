@@ -267,3 +267,54 @@ test('late commands never debit a reconnected seat or expose the other army',asy
   assert.deepEqual(saved.game.entities.filter(e=>e.owner===0).map(e=>e.id),
                    game.entities.filter(e=>e.owner===0).map(e=>e.id))
 })
+
+test('private flares use authenticated active teammates and never enter orders or vision',async t=>{
+  const host=await setup(t)
+  const seats=[],tokens=[]
+  const marker={type:'flare',version:1,x:-47.275,z:49.875}
+  for(let i=0;i<5;i++){
+    const seat=await host.connect()
+    const {token}=await seat.join({lobby:true,count:5,observe:i===4})
+    seats.push(seat)
+    tokens.push(token)
+  }
+  const [a,b,c,d,observer]=seats
+  await a.reject(marker)
+  b.send(team(0))
+  d.send(team(0))
+  await a.state(s=>s.lobby?.teams[1]===0&&s.lobby.teams[3]===0)
+  for(const seat of seats)seat.send(ready)
+  await a.state(allReady)
+  a.send(begin)
+  await a.state(s=>s.game.tick>0)
+  d.send({type:'command',seq:1,cmd:{type:'resign'}})
+  await d.state(s=>s.game.players[3].resigned)
+  for(const seat of [observer,c,d])await seat.reject(marker)
+  for(const patch of [{x:50.001},{z:-51},{version:2},{x:null},{x:'0'},{player:2},{recipients:[2]}])
+    await a.reject({...marker,...patch})
+  const {game}=await b.state(s=>s.game.tick>1)
+  a.send(marker)
+  for(const seat of [a,b])assert.deepEqual(await seat.flare(),{...marker,player:0})
+  await a.reject(marker)
+  const later=await b.state(s=>s.game.tick>game.tick)
+  assert.equal(later.game.vision,game.vision)
+  for(const seat of [c,d,observer]){
+    await seat.state(s=>s.game.tick>later.game.tick)
+    assert.equal(seat.pendingFlares(),0)
+  }
+  await b.close()
+  await a.state(s=>s.online.length===4)
+  const back=await host.connect()
+  await back.join({token:tokens[1]})
+  await back.state(s=>s.game.tick>later.game.tick+21)
+  assert.equal(back.pendingFlares(),0)
+  a.send(marker)
+  assert.deepEqual(await back.flare(),{...marker,player:0})
+  await a.close()
+  await back.state(s=>s.online.length===4)
+  await back.reject(marker)
+  await host.stop()
+  const saved=JSON.parse(await host.snapshot())
+  assert.deepEqual(saved.replay.orders.map(o=>o.cmd.type),['resign'])
+  assert.ok(!JSON.stringify(saved).includes('"flare"'))
+})

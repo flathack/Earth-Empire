@@ -128,3 +128,10 @@ body:has(#waiting[open]) footer{visibility:hidden}
   #navigation{height:auto}
   footer #map{width:100%;height:auto}
 }
+#navigation{position:relative}
+#map-tools{display:flex;width:100%;gap:3px}
+#flare{margin:0;padding:0 6px;height:25px;border-color:#ab9468;background:#25352f}
+#flare svg{display:block}
+#flare:hover,#flare[aria-pressed=true]{background:#765426;border-color:#ffdf91}
+#flare-note{position:absolute;bottom:calc(100% + 6px);right:0;white-space:nowrap;padding:4px 10px;color:#ffdf91;background:#10201df5;border:1px solid #aa8e54}
+body:has(#flare[aria-pressed=true]) :is(#world,#map){cursor:crosshair}

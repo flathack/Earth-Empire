@@ -428,12 +428,37 @@ export async function view(canvas,map,onRecovered,measure){
       ctx.stroke(sight.path)
     }
   }
+  const flares=new Map()
+  function flare({player,x,z}){
+    flares.set(player,{x,z,start:performance.now()})
+  }
   function minimap(){
     if(chartDirty){drawChart();chartDirty=false}
     overlay.drawImage(layer,0,0)
     overlay.strokeStyle='#fff9'
     const span=distance*100/width,scale=172/width
     overlay.strokeRect(86+center.x*scale-span*.8,86+center.z*scale-span*.6,span*1.6,span*1.2)
+    if(!flares.size)return
+    overlay.save()
+    const now=performance.now()
+    for(const [seat,marker] of flares){
+      const age=now-marker.start
+      if(age>=4000){flares.delete(seat);continue}
+      const x=86+marker.x*scale,z=86+marker.z*scale
+      const ring=4+12*(age%1000)/1000
+      overlay.globalAlpha=Math.min(1,(4000-age)/500)
+      overlay.beginPath()
+      overlay.arc(x,z,ring,0,Math.PI*2)
+      overlay.lineWidth=4
+      overlay.strokeStyle='#251906'
+      overlay.stroke()
+      overlay.lineWidth=2
+      overlay.strokeStyle='#ffda65'
+      overlay.stroke()
+      overlay.fillStyle='#fff9cc'
+      overlay.fillRect(x-2,z-2,4,4)
+    }
+    overlay.restore()
   }
   map.onclick=e=>{
     const {x,z}=minimapPoint(e,width)
@@ -580,5 +605,5 @@ export async function view(canvas,map,onRecovered,measure){
       onRecovered?.()
     }
   })
-  return {listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
+  return {flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
 }

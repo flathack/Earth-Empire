@@ -1,3 +1,4 @@
+import {worldSize} from '../web/terrain-rules.js'
 import {canChoose,completeChoices,applyChoices} from './civilizations.js'
 import {validChoice} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
@@ -147,5 +148,25 @@ export function chat(room,player,{type,text,channel,recipients}){
     const recipient=audience&(1<<seat)
     if(recipient&&peer.readyState===1&&peer.bufferedAmount<512*1024)
       peer.send(packet)
+  }
+}
+
+// Outside the simulation and saved orders. Keep the cooldown on the room
+// so reconnecting to a running match does not bypass it.
+export function flare(room,player,msg,active){
+  const game=room.data.game
+  if(!game.teams||room.data.solo||room.data.lobby||game.winner!==null||
+    msg.version!==1||!Number.isFinite(msg.x)||!Number.isFinite(msg.z)||
+    Object.keys(msg).some(key=>!['type','version','x','z'].includes(key)))return 'flare'
+  const live=mask(game.players,(_,i)=>active.includes(i)&&controlsSeat(game,i)&&room.clients.get(i)?.readyState===1)
+  const teams=room.directory?game.teams.map((_,i)=>room.directory.team(room.name,i)):game.teams
+  const audience=kernel.flare_audience(teams.length,player,pack(teams),live)
+  const elapsed=game.tick-(room.lastFlare?.[player]??-20)
+  if(!audience||!kernel.flare_allowed(msg.x,msg.z,worldSize(game.settings),elapsed))return 'flare'
+  room.lastFlare??=[]
+  room.lastFlare[player]=game.tick
+  const packet=JSON.stringify({type:'flare',version:1,player,x:msg.x,z:msg.z})
+  for(const [seat,peer] of room.clients){
+    if((audience&(1<<seat))&&peer.bufferedAmount<512*1024)peer.send(packet)
   }
 }

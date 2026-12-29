@@ -84,6 +84,8 @@ export async function connectTo(port,timeout=3500,observe) {
     },
     state: check => receive('state', check),
     chat: () => receive('chat'),
+    flare: () => receive('flare'),
+    pendingFlares: () => messages.filter(m=>m.type==='flare').length,
     lobbyChat: () => receive('lobby-chat'),
     closed: async () => (await once(ws, 'close', { signal:AbortSignal.timeout(timeout) }))[0],
     close: async () => { ws.close(); await once(ws, 'close') },

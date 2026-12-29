@@ -3,7 +3,7 @@ import {workerServer,serveNative} from './native.js'
 import {rules,maxCommandAge} from '../web/protocol.js'
 import {playbackService} from './playback.js'
 import {contenders} from './sim.js'
-import {configure,chat,rolesFor,joinSeat,controlsSeat} from './lobby.js'
+import {configure,chat,flare,rolesFor,joinSeat,controlsSeat} from './lobby.js'
 import {checkSave,IncompatibleSave,encodeMatch,saveMatch,interval} from './saves.js'
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
 import { runComputers } from './computers.js'
@@ -249,6 +249,11 @@ export async function createMatchServer({
         const error=configure(room,player,msg,data=>save(room,false,data))
         if(error)return reject(error)
         return broadcast(room)
+      }
+      if(msg.type==='flare'){
+        const error=flare(room,player,msg,activeSeats(room.data))
+        if(error)reject(error)
+        return
       }
       if(msg.type==='chat'||msg.type==='lobby-chat'){
         const error=chat(room,player,msg)
