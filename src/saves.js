@@ -1,4 +1,4 @@
-import {plainsLayout} from '../web/plains.js'
+import {plainsLayout} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
 import {rules} from './replay.js'

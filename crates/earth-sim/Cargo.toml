@@ -1,0 +1,11 @@
+[package]
+name = "earth-sim"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+earth-protocol = { path = "../earth-protocol" }

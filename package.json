@@ -1,1 +1,19 @@
-{"name":"earth-empire","private":true,"type":"module","scripts":{"start":"node src/server.js","test":"node --test tests/*.test.js"},"dependencies":{"three":"^0.188.0","ws":"^8.23.4"},"devDependencies":{"playwright":"^1.66.1"}}
+{
+  "name": "earth-empire",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
+    "build:kernel": "node tools/build-kernel.mjs",
+    "prestart": "npm run build:kernel",
+    "pretest": "npm run build:kernel"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

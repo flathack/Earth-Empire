@@ -10,3 +10,6 @@ local/
 
 node_modules/
 playwright-report/
+
+/target/
+/web/earth_sim.wasm

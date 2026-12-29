@@ -4,3 +4,9 @@
 !web/**
 !src/**
 !package*.json
+!crates/
+!crates/**
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+web/earth_sim.wasm

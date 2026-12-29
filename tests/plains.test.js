@@ -6,7 +6,7 @@ import {checkSave,IncompatibleSave} from '../src/saves.js'
 import {recordFrom} from '../src/replay.js'
 import {settingsFor} from '../web/epochs.js'
 import {footprint} from '../web/construction.js'
-import {plainsLayout} from '../web/plains.js'
+import {plainsLayout} from '../src/plains.js'
 
 const plains=seed=>({mapType:'plains',seed})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
