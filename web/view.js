@@ -45,7 +45,12 @@ export async function view(canvas,map){
       }
       const node=nodes.get(e.id)
       node.children.at(-1).visible=ids.includes(e.id)
-      if(e.buildLeft!=null)node.scale.y=e.buildLeft?1-.9*e.buildLeft/e.buildTotal:1
+      if(e.buildLeft!=null){
+        const hall=node.children[0]
+        hall.position.y=e.buildLeft?-.64*3.4*e.buildLeft/e.buildTotal:0
+        hall.getObjectByName("Reed").visible=!e.buildLeft||e.buildLeft<e.buildTotal*.3
+        node.children[1].visible=!e.buildLeft
+      }
     }
     for(const [id,n] of nodes)if(!live.has(id)){scene.remove(n);nodes.delete(id)}
   }
