@@ -26,6 +26,7 @@ test('camera raises at an obstruction while leaving distant and unobstructed vie
   const town={x:-10,z:16,type:'town'}
   const high=cameraPitch(center,11,s,c,[town])
   assert.ok(high>base+.4&&high<=1.24)
+  assert.ok(cameraPitch(center,11,s,c,[{...town,type:'university'}])>base)
   for(const ignored of [{...town,planned:true},{...town,z:5},{...town,x:15},{...town,type:'soldier'}])
     assert.equal(cameraPitch(center,11,s,c,[ignored]),base)
   assert.equal(cameraPitch(center,38,s,c,[town]),cameraPitch(center,38,s,c,[]))

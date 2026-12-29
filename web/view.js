@@ -1,3 +1,4 @@
+import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {cameraPitch} from './camera.js'
 import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
@@ -91,10 +92,15 @@ export async function view(canvas,map){
     if(health.instanceColor)health.instanceColor.needsUpdate=true
   }
   health.count=0
+  let sight
   function sync(state,ids,zones){
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
-    const rally=ids.length===1&&game.entities.find(e=>e.id===ids[0])?.rally
+    const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
+    const rally=focus?.rally
+    // Draw the selected building's own range, excluding shared team vision.
+    sight=focus&&game.players[focus.owner]&&isBuilding(focus.type)&&!focus.buildLeft?
+      {x:focus.x,z:focus.z,r:sightRadius(focus.type,sightBonus(game.players[focus.owner]))}:null
     flag.visible=!!rally
     if(rally)flag.position.set(rally.x,0,rally.z)
     mask.update(game.vision)
@@ -233,6 +239,12 @@ export async function view(canvas,map){
       ctx.fillRect(86+e.x*1.72-w/2,86+e.z*1.72-w/2,w,w)
     }
     ctx.drawImage(mask.chart,0,0,172,172)
+    if(sight){
+      ctx.beginPath()
+      ctx.arc(86+sight.x*1.72,86+sight.z*1.72,sight.r*1.72,0,Math.PI*2)
+      ctx.strokeStyle='#ffe3a7d9'
+      ctx.stroke()
+    }
     ctx.strokeStyle='#fff9'
     ctx.strokeRect(86+center.x*1.72-distance*.8,86+center.z*1.72-distance*.6,distance*1.6,distance*1.2)
   }

@@ -16,7 +16,7 @@ function range(game){
   assert.equal(site.buildLeft,90)
   assert.equal(issue(game,site,'train',productionOptions(game.settings,p,site.type).train[0].id),'site')
   for(let i=0;i<200&&site.buildLeft;i++)step(game)
-  assert.equal(site.hp,1250)
+  assert.equal(site.hp,game.settings.startEpoch>4?1875:1250)
   return site
 }
 

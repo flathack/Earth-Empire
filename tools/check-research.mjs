@@ -1,5 +1,7 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {structureID} from '../src/damage.js'
+import {buildingHealth,isBuilding,scaledHealth,sightBonus,sightRadius} from '../web/building-stats.js'
 import {buildings} from '../web/construction.js'
 import {tributeQuote,resources as stocks} from '../web/tribute.js'
 import {technologies} from '../web/research.js'
@@ -14,21 +16,81 @@ function read(filename){
     return Object.fromEntries(fields.map((f,i)=>[f,row[i]]))
   })
 }
+// The numeric research key avoids relying on translated or misspelled names.
+const buildingKeys={oilLamp:3055,lantern:6003,gasLamp:9012,pulley:4059,concrete:8013,buildingCodes:12005}
+function checkGroups(profile){
+  const groups=new Map(read(profile+'/Gruppen').map(g=>[+g.ID,g]))
+  const types=[...Object.keys(buildings),'town','capital']
+  for(const type of types)assert.ok(isBuilding(type),type+' missing from building bonuses')
+  assert.ok(!isBuilding('villager'))
+  const result=new Map()
+  for(const root of [8,50]){
+    // F172 links successive blocks of eight object IDs. A -1 in the middle
+    // of the object list is an unused slot, not the end of the chain.
+    const seen=new Set(),objects=new Set()
+    for(let id=root;id!==-1;){
+      const group=groups.get(id)
+      assert.ok(group&&!seen.has(id),profile+' invalid building group '+id)
+      seen.add(id)
+      for(const field of group.Objektfelder.split('|')){
+        const object=Number(field)
+        if(object>=0)objects.add(object)
+      }
+      id=Number(group.F172)
+    }
+    for(const type of types){
+      assert.ok(objects.has(structureID(profile,type)),profile+' group '+root+' missing '+type)
+    }
+    assert.ok(!objects.has(structureID(profile,'villager')))
+    result.set(root,groups.get(root).Name)
+  }
+  return result
+}
+
 for(const profile of ['EE','AoC']){
   const costs=read(profile+'-Forschung')
   const effects=read(profile+'/Forschungsfolgen')
-  const attr=effects.filter(row=>row.Aktion==='Attribut'&&Object.hasOwn(resources,row.Attribut))
+  const groups=checkGroups(profile)
+  const links=read(profile+'/Techniklinks')
+  const chains=read(profile+'/Effektketten')
+  const attr=effects.filter(row=>row.Aktion==='Attribut'&&
+    (Object.hasOwn(resources,row.Attribut)||Object.values(buildingKeys).includes(+row.Schluessel)))
   assert.equal(technologies.length,attr.length)
+  for(const id of Object.keys(buildingKeys))assert.ok(technologies.some(t=>t.id===id),id)
   const names=new Map()
   for(const tech of technologies){
-    const hits=attr.filter(row=>resources[row.Attribut]===(tech.resource??'tribute')&&Number(row.Epoche)===tech.epoch)
+    const key=buildingKeys[tech.id]
+    const hits=attr.filter(row=>Number(row.Epoche)===tech.epoch&&
+      (key?+row.Schluessel===key:resources[row.Attribut]===(tech.resource??'tribute')))
     assert.equal(hits.length,1,tech.id)
     const [row]=hits
     names.set(tech.id,row.Forschung)
     const cost=costs.find(c=>c.Kennung===row.Forschung)
     assert.ok(cost,tech.id)
-    assert.deepEqual([tech.price.food??0,tech.price.wood,0,0,tech.price.iron??0,tech.ticks*500],
+    assert.deepEqual([tech.price.food??0,tech.price.wood,tech.price.stone??0,tech.price.gold??0,tech.price.iron??0,tech.ticks*500],
       [cost.Nahrung,cost.Holz,cost.Stein,cost.Gold,cost.Eisen,cost.Zeit_roh].map(Number),tech.id)
+    if(key){
+      const link=links.find(r=>+r.Schluessel===key)
+      assert.ok(link,tech.id)
+      assert.equal(link.ID,cost.ID,tech.id)
+      assert.equal(tech.site,'university',tech.id)
+      assert.equal(cost.Zuordnungen,'b  University',tech.id)
+      assert.equal(+cost.Block,tech.epoch,tech.id)
+      assert.equal(link.Querverweise,tech.requires?String(buildingKeys[tech.requires]):'',tech.id)
+      if(tech.requires)assert.ok(effects.some(e=>e.Aktion==='Freischaltung'&&
+        +e.Schluessel===buildingKeys[tech.requires]&&e.Zieltechnik===row.Forschung),tech.id)
+      const effect=chains.find(e=>e.EventID===link.EventID&&e.Aktion==='Attribut')
+      assert.ok(effect,tech.id)
+      const root=tech.id==='buildingCodes'?50:8
+      assert.equal(+effect.GruppeID,root,tech.id)
+      assert.equal(row.Zielgebiet,groups.get(root),tech.id)
+      assert.notEqual(tech.buildingSight===undefined,tech.buildingHp===undefined,tech.id)
+      const values=tech.buildingSight?['Sicht',tech.buildingSight,0]:['Lebenspunkte',0,tech.buildingHp/100]
+      for(const source of [row,effect]){
+        assert.deepEqual([source.Attribut,+source.WertA,+source.WertB],values,tech.id)
+      }
+      continue
+    }
     if(tech.site==='university'){
       assert.ok(cost.Zuordnungen.includes('University'))
       assert.equal(tech.fee/100,Number(row.WertB))
@@ -64,3 +126,40 @@ for(const profile of ['EE','AoC'])for(const law of [false,true]){
   }
 }
 console.log(probes.length,'tribute cost probes verified')
+
+// Compare numerical outputs of the two isolated gameplay routines. The
+// absolute river sight radius is provisional, so compare the deltas only.
+const measurements=read('Gebaeudeforschung')
+const unique=new Set()
+for(const profile of ['EE','AoC']){
+  const links=read(profile+'/Techniklinks')
+  const rows=measurements.filter(m=>m.Profil===profile)
+  for(const type of [...Object.keys(buildings),'town','capital']){
+    const object=structureID(profile,type)
+    const p={tech:[]}
+    for(const [id,key] of Object.entries(buildingKeys)){
+      const name=links.find(r=>+r.Schluessel===key).Name
+      const samples=rows.filter(m=>+m.ObjektID===object&&m.Technik===name)
+      const sight=technologies.find(t=>t.id===id).buildingSight
+      assert.equal(samples.length,sight?1:6,profile+' '+type+' '+id)
+      const stat=()=>sight?sightRadius(type,sightBonus(p)):buildingHealth(type,p)
+      const old=stat()
+      p.tech.push(id)
+      const next=stat()
+      for(const row of samples){
+        const label=[profile,type,id,row.LP_vorher].join('/')
+        assert.ok(!unique.has(label),label)
+        unique.add(label)
+        assert.equal(row.Attribut,sight?'Sicht':'LP',label)
+        if(sight)assert.equal(next-old,row.Neu-row.Alt,label)
+        else{
+          assert.equal(old,+row.Alt,label)
+          assert.equal(next,+row.Neu,label)
+          assert.equal(scaledHealth(+row.LP_vorher,old,next),+row.LP_nachher,label)
+        }
+      }
+    }
+  }
+}
+assert.equal(unique.size,measurements.length)
+console.log(unique.size,'building research probes verified')

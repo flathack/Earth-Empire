@@ -1,3 +1,4 @@
+import {isBuilding,sightBonus,sightRadius} from '../web/building-stats.js'
 import {isPlayerRole} from '../web/population.js'
 
 // The river scenario uses a one-metre grid. Radii are provisional scenario
@@ -7,19 +8,17 @@ const observerVision = '2'.repeat(size * size)
 const emptyVision = '0'.repeat(size * size)
 const cell = value => Math.max(0, Math.min(size - 1, Math.floor(value + 50)))
 const index = e => cell(e.z) * size + cell(e.x)
-const buildings = new Set(['house', 'town', 'capital', 'settlement', 'barracks', 'archery', 'university', 'farm', 'granary'])
-const stationary = e => e.owner === -1 || buildings.has(e.type)
+const stationary = e => e.owner === -1 || isBuilding(e.type)
 const visible = (vision, entity) => !entity.planned && vision[index(entity)] === '2'
 
-const sightRadius=entity=>entity.type==='town'||entity.type==='capital'?17:12
-export function seesContact(observer,target){
+export function seesContact(observer,target,extra=0){
   return !target.planned&&(cell(observer.x)-cell(target.x))**2+
-    (cell(observer.z)-cell(target.z))**2<=sightRadius(observer)**2
+    (cell(observer.z)-cell(target.z))**2<=sightRadius(observer.type,extra)**2
 }
 
-function reveal(grid, entity) {
+function reveal(grid, entity, extra) {
   const x = cell(entity.x), z = cell(entity.z)
-  const radius = sightRadius(entity)
+  const radius = sightRadius(entity.type,extra)
   for (let row = Math.max(0, z - radius); row <= Math.min(size - 1, z + radius); row++) {
     const half = Math.floor(Math.sqrt(radius ** 2 - (row - z) ** 2))
     grid.fill(50, row * size + Math.max(0, x - half), row * size + Math.min(size, x + half + 1))
@@ -42,6 +41,7 @@ function sighting({ id, type, owner, x, z, hp, maxHp, buildLeft, buildTotal, uni
 export function updateVision(game, previous = [], revealMap = false) {
   const entities = game.entities ?? []
   const byId = new Map(entities.map(e => [e.id, e]))
+  const sight=game.players.map(sightBonus)
   return game.players.map((_, player) => {
     // Observer sight is supplied only by playerView. Discard exploration
     // from the setup screen when a seat no longer controls a civilisation.
@@ -55,7 +55,7 @@ export function updateVision(game, previous = [], revealMap = false) {
     for (const e of entities) {
       if (e.owner < 0 || !(e.hp > 0) || e.planned) continue
       if (game.roles && !isPlayerRole(game.roles[e.owner])) continue
-      if (e.owner === player || (game.teams && game.teams[e.owner] === game.teams[player])) reveal(grid, e)
+      if (e.owner === player || (game.teams && game.teams[e.owner] === game.teams[player])) reveal(grid, e, sight[e.owner])
     }
     const vision = grid.toString('ascii')
     // A vanished building remains remembered until the location is revisited.

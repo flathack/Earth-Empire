@@ -1,3 +1,4 @@
+import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {tributeQuote,resources} from '../web/tribute.js'
 import {seesContact} from './visibility.js'
 import {formations} from '../web/formations.js'
@@ -10,7 +11,6 @@ import {buildings,buildingCosts,footprint as radius,checkSite} from '../web/cons
 import {civic,isTown,staffCount} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
-import {archeryRange} from '../web/archery.js'
 import {damage,structureID} from './damage.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade} from './army.js'
@@ -28,7 +28,7 @@ export const costs = {
   research: { food: 100, wood: 100 },
 }
 const duration = {villager:56,soldier:64,research:80}
-const health = { house:buildings.house.hp, university:buildings.university.hp, archery:archeryRange.hp, town:civic.town.hp, settlement:civic.settlement.hp, granary:civic.granary.hp, farm:100, barracks: 1500, villager: 65, soldier: 85 }
+const health = { villager:65, soldier:85 }
 const yields = { farm:'food', tree: 'wood', berries: 'food', stone: 'stone', gold: 'gold', iron: 'iron' }
 const starts = [[-10,16],[10,-16],[25,23],[-25,-23],[-33,34],[33,-34],[2,38],[-2,-38]]
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
@@ -37,7 +37,7 @@ const onMap = ({x,z}) => Number.isFinite(x) && Number.isFinite(z) &&
   Math.max(Math.abs(x),Math.abs(z)) <= 50 && (Math.abs(z) >= 4 || Math.abs(x) < 5)
 
 function spawn(game, type, owner, x, z) {
-  const maxHp = health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
+  const maxHp = isBuilding(type)?buildingHealth(type,game.players[owner]):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
   const entity = { id: game.nextId++, type, owner, x, z, hp: maxHp, maxHp }
   if (mobile(entity)) Object.assign(entity, { order:null, cooldown:0 })
   else if (owner >= 0) Object.assign(entity, { queue:[], buildLeft:0 })
@@ -594,7 +594,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
   }
   if(a.type==='repair'){
     joinCrew(game,nav,repairs,target,e)
-  }else if(a.type==='populate')populate(e,target)
+  }else if(a.type==='populate')populate(e,target,game.players[e.owner])
   else if (a.type==='attack') {
     strike(game,e,target,weapon,zones)
   } else if (a.type==='build') {
@@ -631,6 +631,30 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
       if(target.type!=='farm')target.hp--
       if (e.load>=10 || !target.hp) a.returning=true
     }
+  }
+}
+
+// Keep construction progress and damage independent of the new maximum.
+// A plan still starts at one HP and destroyed sites must never be revived.
+function reinforce(game,owner){
+  const changed=new Set()
+  for(const site of game.entities){
+    if(site.owner!==owner||!site.hp||!isBuilding(site.type))continue
+    const next=buildingHealth(site.type,game.players[owner])
+    const scale=hp=>scaledHealth(hp,site.maxHp,next)
+    if(site.buildLeft){
+      changed.add(site.id)
+      if(site.completedHp){
+        const done=Math.min(next-1,scale(site.completedHp))
+        site.hp=Math.min(done,scale(site.hp))
+        site.completedHp=done
+      }
+    }else site.hp=scale(site.hp)
+    site.maxHp=next
+  }
+  // Start a new pair of construction pulses when the work rate changes.
+  for(const e of game.entities){
+    if(e.order?.type==='build'&&changed.has(e.order.target))delete e.order.first
   }
 }
 
@@ -675,6 +699,7 @@ export function step(game) {
     const p=game.players[e.owner]
     if (techById.has(job.kind)) {
       p.tech?.push(job.kind)
+      if(techById.get(job.kind).buildingHp)reinforce(game,e.owner)
       if(job.kind==='research')p.researched=true
     }
     else if (job.kind==='advance') p.epoch++

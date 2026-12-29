@@ -43,6 +43,18 @@ export const technologies=Object.entries(lines).flatMap(([resource,rows])=>
 // Technology 69, effect 937 sets the tribute fee to 25 per 100.
 technologies.push({id:'commercialLaw',epoch:5,price:{wood:100,iron:100},site:'university',
   de:'Handelsrecht',en:'Commercial Law',ticks:50,fee:25})
+// Both profiles use group 8 for sight and the first two HP upgrades.
+// Group 50 includes the same river structures and additional later types.
+for(const [id,epoch,wood,iron,de,en,requires] of [
+  ['oilLamp',3,100,50,'Öllampe','Oil Lamp'],
+  ['lantern',6,100,75,'Blendlaterne','Bull’s-eye Lantern','oilLamp'],
+  ['gasLamp',9,150,100,'Gaslampe','Gas Lamp','lantern'],
+])technologies.push({id,epoch,price:{wood,iron},de,en,requires,site:'university',ticks:50,buildingSight:1})
+for(const [id,epoch,wood,stone,de,en,requires] of [
+  ['pulley',4,300,200,'Flaschenzug','Pulley'],
+  ['concrete',8,325,225,'Beton','Concrete','pulley'],
+  ['buildingCodes',12,350,250,'Bauvorschriften','Building Codes','concrete'],
+])technologies.push({id,epoch,price:{wood,stone},de,en,requires,site:'university',ticks:80,buildingHp:50})
 export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
 export function available(player,tech){
   return player.epoch>=tech.epoch && !player.tech.includes(tech.id) &&

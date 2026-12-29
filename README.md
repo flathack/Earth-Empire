@@ -28,7 +28,7 @@ Für [Bau und Reparatur](docs/bauen.md) mit Umschalt weitere Bauplätze vormerke
 
 Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und Ressourcen bleiben auf dem letzten bekannten Stand, bis sie erneut sichtbar sind. Ohne Teamwahl beginnt die Simulation mit dem ersten Spieler. Für ein Duell oben rechts „Neue Partie gegen Computer“ wählen. Für alle Computer einer neuen Partie gilt dieselbe [Schwierigkeit](docs/ki.md). Auf Mittel beginnt die KI ihren ersten Vorstoß ohne vorherigen Feindkontakt nach einer Spielminute, auf Leicht nach 90 und auf Schwer nach 30 Sekunden. Sie [spart für Epochenwechsel](docs/epochenbudget.md), [verteilt Arbeiter nach dem aktuellen Bedarf](docs/arbeitsverteilung.md), baut Siedlungen bei Minen und legt Felder an, wenn die Beeren knapp werden. Freie Plätze in Mehrspielerräumen bleiben unbesetzt. Die Einheiten umgehen Gebäude und passieren die Brücke. Marschierende Gruppen weichen einander aus. Bei Sammelaufträgen können sich Einheiten noch überlagern. Sichtweiten und Kampfwerte sind vorläufig. Die Produktionszeiten sind für dieses Szenario fünfmal schneller. Die Grafik ist eine erste Arbeitsfassung. Keine Originaldateien werden ausgeliefert.
 
-Ab der Kupferzeit können Bürger eine [Universität für Handelsrecht](docs/tribut.md) errichten. Über **Tribut** lassen sich alle fünf Rohstoffe an mehrere Spieler gleichzeitig senden.
+Ab der Kupferzeit können Bürger eine [Universität für Gebäudeforschung](docs/gebaeudeforschung.md) und [Handelsrecht](docs/tribut.md) errichten. Über **Tribut** lassen sich alle fünf Rohstoffe an mehrere Spieler gleichzeitig senden.
 
 ### Teamspiel
 

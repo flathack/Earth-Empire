@@ -1,7 +1,8 @@
+import {buildingHealth} from '../web/building-stats.js'
 import {round} from './damage.js'
 import {civic,isDepot,staffCount,marginalBonus} from '../web/civic.js'
 
-export function populate(worker,site){
+export function populate(worker,site,player){
   worker.order=null
   const spec=civic[site.type]
   if(staffCount(site)>=spec.max)return
@@ -9,7 +10,7 @@ export function populate(worker,site){
   worker.hp=0
   if(site.staff===spec.max&&spec.next){
     site.type=spec.next
-    const hp=civic[site.type].hp
+    const hp=buildingHealth(site.type,player)
     site.hp=Math.max(1,Math.round(hp*site.hp/site.maxHp))
     site.maxHp=hp
   }

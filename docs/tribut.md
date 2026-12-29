@@ -8,7 +8,7 @@ Der Empfänger bekommt den ausgewählten Betrag. Der Absender bezahlt zusätzlic
 
 ## Universität
 
-Ab der Kupferzeit können Bürger für 175 Holz und 50 Stein eine Universität bauen. Sie hat 1.000 Lebenspunkte. Die [Gebäudeansicht](bilder/tribut/university.jpg) zeigt die Universität am Ufer der Flusskarte. Das Modell besteht aus sieben zusammengefassten Geometrien mit insgesamt 14.436 Dreiecken. Fundament, Säulenhalle und Dach werden nacheinander sichtbar.
+Ab der Kupferzeit können Bürger für 175 Holz und 50 Stein eine Universität bauen. Sie hat vor der [Gebäudeforschung](gebaeudeforschung.md) 1.000 Lebenspunkte. Die [Gebäudeansicht](bilder/tribut/university.jpg) zeigt die Universität am Ufer der Flusskarte. Das Modell besteht aus sieben zusammengefassten Geometrien mit insgesamt 14.436 Dreiecken. Fundament, Säulenhalle und Dach werden nacheinander sichtbar.
 
 ![Universität an der Flusswacht](bilder/tribut/detail.jpg)
 

@@ -1,3 +1,4 @@
+import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {formations} from './formations.js'
 import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
@@ -146,6 +147,7 @@ function refresh(){
       (spec.next?' → '+names[spec.next]:'')+' · '+t(title)+' +'+marginalBonus(e)/10+' %'
   }
   if(e?.owner===player&&!e.buildLeft){
+    if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p))
     const zone=zones.find(z=>z.id===e.id)
     if(zone)$('info').textContent+=' · '+t('Moral')+' '+zone.level+'/'+zone.limit+' · '+t('Häuser')+' '+zone.houses
     if(e.type==='house')$('info').textContent+=' · '+t('Zentren in Reichweite')+' '+zones.filter(z=>within(z,e)).length
@@ -228,7 +230,11 @@ function refresh(){
     if(!p.tech||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    button.title=tech.fee?t('Tributgebühr')+' · '+tech.fee+' % · '+tech.ticks/10+' s':names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')+' · '+tech.ticks/10+' s'
+    const effect=tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+      tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
+      tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
+      names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')
+    button.title=effect+' · '+tech.ticks/10+' s'
     button.disabled=civilQueue.includes(tech.id)
   }
   if(['town','capital','barracks','archery'].includes(e.type)){

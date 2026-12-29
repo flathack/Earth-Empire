@@ -1,0 +1,28 @@
+import {techById} from './research.js'
+import {buildings} from './construction.js'
+import {archeryRange} from './archery.js'
+import {civic,isTown} from './civic.js'
+
+// Members of the linked target groups that exist in the river scenario.
+const base={
+  town:civic.town.hp,capital:civic.capital.hp,settlement:civic.settlement.hp,
+  granary:civic.granary.hp,house:buildings.house.hp,university:buildings.university.hp,
+  archery:archeryRange.hp,barracks:1500,farm:100,
+}
+export const isBuilding=type=>Object.hasOwn(base,type)
+
+function bonus(player,key){
+  let sum=0
+  for(const id of player?.tech??[])sum+=techById.get(id)?.[key]??0
+  return sum
+}
+export const sightBonus=player=>bonus(player,'buildingSight')
+export function sightRadius(type,extra=0){
+  return (isTown(type)?17:12)+(isBuilding(type)?extra:0)
+}
+export function buildingHealth(type,player){
+  return base[type]+Math.trunc(base[type]*bonus(player,'buildingHp')/100)
+}
+
+// Both Gold builds round the surviving fraction upward on an HP upgrade.
+export const scaledHealth=(hp,oldMax,newMax)=>Math.ceil(Math.fround(hp*newMax/oldMax))
