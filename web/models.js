@@ -1,3 +1,4 @@
+import {outcrop} from './outcrops.js'
 import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
 import {person} from './people.js'
@@ -33,6 +34,7 @@ export async function models(benchmark=false){
   house.traverse(m=>{if(m.isMesh){m.material=paint;m.castShadow=m.receiveShadow=true}})
   if(!benchmark)finishLodge(house)
   return (e,gear)=>{
+    if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type)
     if(!benchmark && (e.type==='villager'||e.type==='soldier'))
       return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit)
@@ -60,6 +62,21 @@ export async function models(benchmark=false){
         part(p,ball,team,-.3,1,.24,.31,.36,.065)
         part(p,ball,0xbd9861,-.3,1,.3,.095,.095,.052)
       }
+    }else if(e.type==='archery'){
+      const shed=house.clone()
+      shed.scale.set(.51,.52,.33)
+      shed.position.z=-1.05
+      root.add(shed)
+      // Straw targets with painted linen faces, timber supports and stakes.
+      const face=new T.CylinderGeometry(1,1,1,32).rotateX(Math.PI/2)
+      for(const x of [-1.25,0,1.25]){
+        for(const side of [-1,1])part(p,rod,0x684828,x+.2*side,.61,.94,.055,1.32,.055,.26*side)
+        for(const [i,tint] of [0xa67a3e,0xdec99d,team,0xeee1bc,0x8c321f].entries()){
+          const r=.495-i*.096
+          part(p,face,tint,x,.99,i?1.12+i*.01:1,r,r,i?.012:.24)
+        }
+      }
+      for(let i=0;i<24;i++)part(p,rod,0x936839,i*.16-1.84,.22,1.65,.066,.46+.08*Math.cos(i),.062)
     }else if(e.type==='town'||e.type==='barracks'){
       const hall=house.clone()
       hall.scale.setScalar(e.type==='town'?.86:.64)

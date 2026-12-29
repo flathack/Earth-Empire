@@ -161,7 +161,7 @@ export function pose(node,e,ms,moving){
     if(fore.children.length){
       const tool=fore.children[0]
       const polearm=gear==='spear'||gear==='pike'||gear==='halberd'
-      const swing=polearm?strike*1.45:-.45+strike*2.12
+      const swing=gear==='bow'?.16:gear==='javelin'?strike*1.65:polearm?strike*1.45:-.45+strike*2.12
       tool.rotation.x=-fore.rotation.x-arm.rotation.x-bend+(i?swing:Math.PI/2)
     }
   }

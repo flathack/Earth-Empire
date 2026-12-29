@@ -3,7 +3,7 @@
 const leather=0x613b21, brass=0xc19653, iron=0x586069, edge=0xb3b6ae, dark=0x282e2d
 const firearms=new Set(['musket','rifle','laser','cannon','mortar','launcher','machinegun','flame'])
 export function outfit(gear,unit,team){
-  const ranged=firearms.has(gear), early=['club','stone','log'].includes(gear)||unit==='barbarian'
+  const ranged=firearms.has(gear)||gear==='crossbow', early=['club','stone','log'].includes(gear)||unit==='barbarian'
   const futuristic=gear==='laser', plated=['sword','axe','pike','halberd'].includes(gear)
   const period=ranged&&(gear==='musket'||gear==='cannon'||['sharpshooter','partisan'].includes(unit))
   const suit=unit==='elite-guard'?0x733727:unit==='sharpshooter'?0x475137:futuristic?(unit==='watchman'?0xb8b8b2:unit==='guardian'?0x48576a:0x303d46):
@@ -101,7 +101,25 @@ export function shield(shape,gear,team) {
 const PI2=2*Math.PI
 
 export function weapon(shape,gear,unit,team){
-  if(gear==='stone'){
+  if(gear==='bow'){
+    const h=unit==='longbow'?.87:unit==='composite-bow'?.56:.69
+    const limbs=Array.from({length:21},(_,i)=>{
+      const t=i/10-1,r=.023-.014*Math.abs(t)
+      return [t*h,r,r,0,-.235*t*t+(unit==='composite-bow'?.065*t**8:0)]
+    })
+    shape(0x986537,limbs,9)
+    shape(0xe4dbba,[[-h,.003,.003,0,limbs[0][4]],[h,.003,.003,0,limbs[0][4]]],5)
+    shape(leather,[[-.073,.028,.029],[.073,.028,.029]])
+  }else if(gear==='crossbow'){
+    shape(0x80502f,[[-.22,.034,.054],[.38,.026,.034],[.59,.024,.021]],8)
+    for(const sign of [-1,1]){
+      shape(iron,[[.32,.011,.014,sign*.388],[.42,.054,.019,sign*.272],[.5,.038,.023,sign*.036],[.52,.012,.017,0]],8)
+      shape(0xdac6a0,[[.04,.004,.004],[.32,.004,.004,sign*.388]],5)
+    }
+  }else if(gear==='sling'){
+    for(const sign of [-1,1])shape(leather,[[0,.007,.007],[.43,.007,.007,sign*.04]],6)
+    shape(0x756453,[[.41,.03,.035],[.46,.052,.044],[.50,.017,.021]],8)
+  }else if(gear==='stone'){
     shape(0x77705e,[[-.054,.031,.042],[-.021,.067,.072],[.049,.052,.059],[.079,.024,.032]],7,.14)
   }else if(['club','mace','log','axe'].includes(gear)){
     const beam=gear==='log'

@@ -1,3 +1,7 @@
 id,source,author,license,changes,redistribution,status
 prototype_set,assets/models.gd,Earth Empire project,unspecified,procedural meshes,pending,placeholder
 river_village,tools/village.py,Earth Empire project,unspecified,generated GLB and Godot shaders,pending,art study
+river_outcrops,web/outcrops.js,Earth Empire project,project source,procedural rock meshes and mineral maps,original,art study
+river_soldiers,web/people.js,Earth Empire project,project source,procedural character rig and poses,original,art study
+river_equipment,web/equipment.js,Earth Empire project,project source,procedural clothing weapons and shields,original,art study
+river_archery,web/models.js,Earth Empire project,project source,training yard with timber supports and targets,original,art study

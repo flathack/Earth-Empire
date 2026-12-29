@@ -8,8 +8,22 @@ Die Auswahl folgt den Epochen der installierten Tabellen. Die Elitegarde erschei
 
 ## Prüfung
 
-- Mit lokaler Recherche prüfen `node tools/check-infantry.mjs` und `node tools/check-damage.mjs` Katalog, Aufwertungen, Waffenklassen, Rüstung und Treffer. Die 2.726 Paarungen sind Tabellenvergleiche. 81 Direkttreffer stammen aus Laufzeitmessungen. Die weiteren 224 Werte betreffen den Stand vor Statuseffekten.
+- Mit lokaler Recherche prüfen `node tools/check-infantry.mjs` und `node tools/check-damage.mjs` Katalog, Aufwertungen, Waffenklassen, Rüstung und Treffer. Die 4.307 Paarungen einschließlich Bogenschießplatz und aller zehn dort katalogisierten Einheiten sind Tabellenvergleiche. 81 Direkttreffer stammen aus Laufzeitmessungen. Die weiteren 224 Werte betreffen den Stand vor Statuseffekten.
 - `npm test` prüft unter anderem die Ausbildung, parallele Warteschlangen, Reichweiten, Zieltypen und Spielstandwiederholung.
 - `node tests/barracks.mjs` startet gegen den laufenden Server vier Browserpartien in den Epochen I, IV, XI und XV. Die Aufnahmen liegen unter `build/barracks/`.
 
 Die Simulation berechnet Direkttreffer sofort. Sichtbare Flugbahnen sind grafische Effekte. Geschosslaufzeit, Flächenschaden, automatische Moralauren und Höhenvorteile sind noch offen. Alte Partien ohne Aufwertungsdaten verwenden das frühere Kampfmodell. Die 17 Ausrüstungsgruppen sind eine erste visuelle Unterscheidung. Historisch passende Gebäude und die endgültigen Figuren fehlen.
+
+## Bogenschießplatz
+
+Von Epoche II bis VI einen Bürger auswählen und für 225 Holz einen Bogenschießplatz errichten. Bei normalem Szenariotempo dauert die Arbeit eines Bürgers am Bauplatz neun Sekunden. Das Gebäude hat 1.250 Trefferpunkte. Mit einem Start in Epoche IV kann es Bogenschützen und Speerwerfer ausbilden. Für den Speerwerfer nennen die installierten Tabellen IV, das Handbuch auf Seite 272 nennt III.
+
+| Linie | Verfügbarkeit im Szenario |
+| --- | --- |
+| Schleuderer → Bogenschütze → Kompositbogenschütze → Langbogenschütze | Ab II, III, V und VI |
+| Speerwerfer → Pilumwerfer | Ab IV und V, jeweils bis Ende V |
+| Armbrustschütze | V und VI |
+
+Der Abgleich mit `node tools/check-archery.mjs` umfasst pro Profil zehn Typen und fünf Aufwertungen. Streitwagenbogenschütze, berittener Bogenschütze und Elefantenbogenschütze fehlen in der Produktion. Diese drei Typen benötigen jeweils zwei Bevölkerungsplätze. Auch die griechischen Brandpfeile der Erweiterung fehlen noch.
+
+`node tests/archery.mjs` baut in Chromium einen Bogenschießplatz am Fluss. Vor dem Bau stehen 15.000 Holz und 10.000 Gold zur Verfügung. Nach dem Bau bleiben 14.775 Holz. Nach einem Bogenschützen bleiben 14.735 Holz und 9.970 Gold. Der Testlauf bestätigte diese Werte. Das Bild liegt unter `build/archery/range.png`.

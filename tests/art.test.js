@@ -1,3 +1,4 @@
+import {archery} from '../web/archery.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {person,pose} from '../web/people.js'
@@ -21,8 +22,8 @@ test('citizen and soldier rigs are independent, grounded and finite through a wa
   }
 })
 
-test('all barracks outfits have finite geometry, independent poses and a grounded stance',()=>{
-  const units=roster('AoC')
+test('all playable infantry and archery outfits have finite geometry, independent poses and a grounded stance',()=>{
+  const units=[...roster('AoC'),...archery.filter(u=>u.population===1)]
   const seen=new Set()
   for(const {id,gear} of units){
     const figure=person(true,0x337daa,1,gear,id)
@@ -46,7 +47,7 @@ test('all barracks outfits have finite geometry, independent poses and a grounde
       }
     }
   }
-  assert.deepEqual(seen,new Set('club mace sword spear pike halberd stone log axe musket rifle laser cannon mortar launcher machinegun flame'.split(' ')))
+  assert.deepEqual(seen,new Set('club mace sword spear pike halberd stone log axe musket rifle laser cannon mortar launcher machinegun flame sling bow javelin crossbow'.split(' ')))
 })
 
 test('reusing a person id across upgrades cannot return its previous weapon',()=>{

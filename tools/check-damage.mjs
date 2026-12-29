@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { damage, structureID } from '../src/damage.js'
 import { roster } from '../web/infantry.js'
+import { roster as archers } from '../web/archery.js'
 
 function rows(file) {
   const csv = readFileSync(new URL('../local/recherche/' + file + '.csv', import.meta.url), 'utf8')
@@ -21,8 +22,9 @@ for (const profile of ['EE', 'AoC']) {
   const byName = new Map(units.map(u => [u.Objekt, +u.ObjektID]))
   const weapon = rows(profile + '/Waffenmatrix')
   const family = rows(profile + '/Familienmatrix')
-  const attackers = [...roster(profile).map(t => t.object), structureID(profile,'villager'), 10, 136]
-  const targets = [...attackers, 5, ...['town','barracks','farm','granary'].map(t => structureID(profile,t))]
+  const troops = [...roster(profile), ...archers(profile)]
+  const attackers = [...troops.map(t => t.object), structureID(profile,'villager'), 136]
+  const targets = [...attackers, 5, ...['town','barracks','farm','granary','archery'].map(t => structureID(profile,t))]
   // Compare integer hundredths against the private matrices independently
   // from the abbreviated runtime rules and their floating point rounding.
   for (const a of attackers) for (const b of targets) {

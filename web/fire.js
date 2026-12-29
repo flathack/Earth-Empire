@@ -22,7 +22,7 @@ export function fireEffects(scene){
       const delta=end.sub(start),len=delta.length()
       if(len<.1)continue
       const gear=node.userData.gear
-      const mat=material(gear==='laser'?0x71e6ff:gear==='stone'?0x795b43:0xffbe64)
+      const mat=material(gear==='laser'?0x71e6ff:['stone','sling','bow','crossbow','javelin'].includes(gear)?0x795b43:0xffbe64)
       if(!pool[n]){
         pool[n]=new T.Mesh(geometry,mat)
         scene.add(pool[n])
@@ -33,7 +33,7 @@ export function fireEffects(scene){
       const beam=gear==='laser'
       trace.scale.set(1,beam?len:Math.min(.6,len*.2),1)
       trace.position.copy(start).addScaledVector(delta,beam?.5:f)
-      if(['stone','mortar'].includes(gear))trace.position.y+=f*(1-f)*len
+      if(['stone','mortar','bow','sling','javelin'].includes(gear))trace.position.y+=f*(1-f)*len
       trace.quaternion.setFromUnitVectors(axis,delta.normalize())
     }
     for(;n<pool.length;n++)pool[n].visible=false

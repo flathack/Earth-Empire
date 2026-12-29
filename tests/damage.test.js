@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { damage, structureID } from '../src/damage.js'
 import { roster } from '../web/infantry.js'
+import { roster as archers } from '../web/archery.js'
 
 test('weapon counters, family bonuses and armour follow the isolated runtime examples', () => {
   for (const profile of ['EE', 'AoC']) {
@@ -51,9 +52,9 @@ test('morale subtracts a rounded reduction subject to cap', () => {
 
 test('citizen, buildings and every barracks type have a defined interaction', () => {
   for (const profile of ['EE','AoC']) {
-    const buildings = ['town','barracks','farm','granary'].map(type => structureID(profile,type))
+    const buildings = ['town','barracks','farm','granary','archery'].map(type => structureID(profile,type))
     const citizen = structureID(profile,'villager')
-    assert.deepEqual(buildings,[35,34,42,52])
+    assert.deepEqual(buildings,[35,34,42,52,54])
     assert.equal(citizen,32)
     assert.equal(damage(profile,citizen,citizen),15)
     for (const id of buildings) {
@@ -77,4 +78,24 @@ test('missing IDs, profile mismatch and invalid stats fail closed', () => {
   assert.equal(damage('EE',-1,24), 0)
   assert.equal(damage('other',20,24), 0)
   assert.equal(damage('EE',20,24,{ attack:NaN }), 0)
+})
+
+test('range units use the appropriate counters, target families and armour', () => {
+  for (const profile of ['EE','AoC']) {
+    assert.equal(damage(profile,16,24), 720)
+    assert.equal(damage(profile,12,24), 36)
+    assert.equal(damage(profile,11,677), 3)
+    assert.equal(damage(profile,24,277), 25)
+    assert.equal(damage(profile,20,11), 6)
+    assert.equal(damage(profile,15,296), 20)
+    assert.equal(damage(profile,296,20), 16)
+    for (const {object} of archers(profile)) {
+      assert.ok(damage(profile,object,54) > 0)
+      assert.ok(damage(profile,object,32) > 0)
+      assert.ok(damage(profile,32,object) > 0)
+      assert.equal(damage(profile,object,5), 0)
+      assert.equal(damage(profile,19,object), 0)
+      assert.equal(damage(profile,262,object), 0)
+    }
+  }
 })

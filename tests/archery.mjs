@@ -1,0 +1,36 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
+  args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
+const dir='build/archery'
+await mkdir(dir,{recursive:true})
+try{
+  const page=await browser.newPage({viewport:{width:1280,height:800}})
+  const errors=[]
+  page.on('pageerror',err=>errors.push(err.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?profile=AoC&stock=deathmatch&startEpoch=4&room=archers-'+Date.now())
+  await page.getByText('Spieler 1 · 1/2 online').waitFor()
+  await page.mouse.move(510,330)
+  await page.mouse.down()
+  await page.mouse.move(650,398,{steps:6})
+  await page.mouse.up()
+  await page.getByRole('button',{name:/^Bogenschießplatz/}).click({timeout:3000})
+  await page.mouse.click(280,399)
+  await page.locator("#stock").getByText(/14775/).waitFor({timeout:4000})
+  await page.mouse.click(280,399)
+  await page.locator('#name').getByText('Bogenschießplatz').waitFor({timeout:3000})
+  await page.getByRole('button',{name:/^Bogenschütze ·/}).click({timeout:20000})
+  const queue=page.locator('#info').getByText(/Bogenschütze/)
+  await queue.waitFor({timeout:3000})
+  await queue.waitFor({state:'detached',timeout:12000})
+  await page.locator("#stock").getByText(/14735/).waitFor({timeout:4000})
+  await page.locator("#stock").getByText(/9970/).waitFor({timeout:4000})
+  await page.screenshot({path:dir+'/range.png'})
+  assert.deepEqual(errors,[])
+  console.log('Archery range construction and production passed in Chromium')
+}catch(err){
+  await browser.contexts()[0]?.pages()[0]?.screenshot({path:dir+'/failure.png'})
+  throw err
+}finally{await browser.close()}

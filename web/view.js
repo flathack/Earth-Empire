@@ -55,9 +55,9 @@ export async function view(canvas,map){
       if(i+2>health.instanceMatrix.count)break
       if(e.owner<0||e.remembered||(!selected.includes(e.id)&&e.hp>=e.maxHp))continue
       const {x,z}=nodes.get(e.id).position
-      const width=(e.type==='town'||e.type==='barracks'?3.2:1.55)*scale
+      const width=(e.type==='town'||e.type==='barracks'||e.type==='archery'?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
-      bar.position.set(x,e.type==='town'?5.4:e.type==='barracks'?4.1:2.1,z)
+      bar.position.set(x,e.type==='town'?5.4:e.type==='barracks'||e.type==='archery'?4.1:2.1,z)
       bar.scale.set(width,.16*scale,1)
       bar.updateMatrix()
       health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))
@@ -85,7 +85,7 @@ export async function view(canvas,map){
         node.position.set(e.x,0,e.z)
         node.userData.id=e.id
         const mark=ring.clone()
-        mark.scale.setScalar(e.type==='town'?4:e.type==='barracks'?3:e.type==='farm'||e.type==='granary'?2:e.owner<0?1.5:.68)
+        mark.scale.setScalar(e.type==='town'?4:e.type==='barracks'||e.type==='archery'?3:e.type==='farm'||e.type==='granary'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
       }
       const node=nodes.get(e.id)
@@ -110,7 +110,10 @@ export async function view(canvas,map){
     const point=ray.ray.intersectPlane(plane,new T.Vector3())
     let hit=ray.intersectObjects([...nodes.values()],true).find(h=>h.object.visible)?.object
     while(hit&&!hit.userData.id)hit=hit.parent
-    return {x:point?.x,z:point?.z,id:hit?.userData.id}
+    // A foundation or open practice yard can be empty under the cursor.
+    const yard=!hit&&point&&game?.entities.find(e=>
+      (e.buildLeft||e.type==='archery')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
+    return {x:point?.x,z:point?.z,id:hit?.userData.id??yard?.id}
   }
   function rectangle(x,y,u,v,player){
     return game.entities.filter(e=>{

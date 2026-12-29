@@ -1,5 +1,6 @@
+import {archeryRange} from '../web/archery.js'
 import {damage,structureID} from './damage.js'
-import {catalogue,startUpgrades,barracksOptions,defaultTroop} from '../web/army.js'
+import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade} from './army.js'
 import {technologies,techById,available,harvestCost} from '../web/research.js'
 import {advancement,settingsFor} from '../web/epochs.js'
@@ -9,18 +10,19 @@ import {advancement,settingsFor} from '../web/epochs.js'
 // Walking, harvesting, combat cadence, starting stocks and limits are tuning
 // parameters pending measurements of full matches.
 export const costs = {
+  archery:archeryRange.price,
   barracks: { wood: 225 },
   villager: { food: 50 },
   soldier: { food: 30, iron: 30 },
   research: { food: 100, wood: 100 },
   granary:{wood:125}, farm:{wood:50},
 }
-const duration = { barracks: 90, villager: 56, soldier: 64, research: 80, granary:60, farm:60 }
-const health = { town: 4000, granary:2000, farm:100, barracks: 1500, villager: 65, soldier: 85 }
+const duration = { archery:archeryRange.ticks, barracks: 90, villager: 56, soldier: 64, research: 80, granary:60, farm:60 }
+const health = { archery:archeryRange.hp, town: 4000, granary:2000, farm:100, barracks: 1500, villager: 65, soldier: 85 }
 const yields = { farm:'food', tree: 'wood', berries: 'food', stone: 'stone', gold: 'gold', iron: 'iron' }
 const starts = [[-10,16],[10,-16],[25,23],[-25,-23],[-33,34],[33,-34],[2,38],[-2,-38]]
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
-const radius = e => e.type === 'town' ? 3 : e.type === 'barracks' ? 2 : e.type==='farm'||e.type==='granary'?1.65:e.owner === -1 ? 0.8 : 0.35
+const radius = e => e.type === 'town' ? 3 : e.type === 'barracks' || e.type==='archery' ? 2 : e.type==='farm'||e.type==='granary'?1.65:e.owner === -1 ? 0.8 : 0.35
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
 const onMap = ({x,z}) => Number.isFinite(x) && Number.isFinite(z) &&
   Math.max(Math.abs(x),Math.abs(z)) <= 50 && (Math.abs(z) >= 4 || Math.abs(x) < 5)
@@ -91,9 +93,9 @@ export function command(game,owner,cmd) {
   }
   if(type==='upgrade'){
     const [site]=units
-    if(!p.upgrades||units.length!==1||site.type!=='barracks'||site.buildLeft)return 'site'
+    if(!p.upgrades||units.length!==1||!['barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
     if(site.queue.length>=8)return 'queue'
-    const unit=barracksOptions(game.settings.profile,p).upgrade.find(u=>u.id===kind)
+    const unit=productionOptions(game.settings,p,site.type).upgrade.find(u=>u.id===kind)
     if(!unit)return 'epoch'
     if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='upgrade'&&q.unit===kind)))return 'queued'
     const {price,ticks}=unit.upgrade
@@ -106,14 +108,16 @@ export function command(game,owner,cmd) {
     let troop
     if(type==='train'&&kind!=='villager'&&p.upgrades){
       const profile=game.settings.profile
-      troop=kind==='soldier'?defaultTroop(profile,p):barracksOptions(profile,p).train.find(u=>u.id===kind)
+      troop=kind==='soldier'?defaultTroop(profile,p):productionOptions(game.settings,p,site.type).train.find(u=>u.id===kind)
       if(!troop)return 'invalid'
     }
     const job = troop?'soldier':type==='train' ? kind : type==='research' ? kind??'research' : type
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||(!p.tech&&job!=='research')))return 'invalid'
     if (type==='train' && !['villager','soldier'].includes(job)) return 'invalid'
-    if (units.length!==1 || site.type!==(tech?.site??(job==='soldier'?'barracks':'town')) || site.buildLeft) return 'site'
+    const militarySite=troop && catalogue(game.settings.profile).foot.includes(troop)?'archery':'barracks'
+    const requiredSite=tech?.site??(job==='soldier'?militarySite:'town')
+    if (units.length!==1 || site.type!==requiredSite || site.buildLeft) return 'site'
     if (site.queue.length>=8) return 'queue'
     if (type!=='train' && site.queue.some(item=>item.kind===job)) return 'queued'
     if(tech&&p.tech){
@@ -161,8 +165,8 @@ export function command(game,owner,cmd) {
       order = {type,target:target.id}
     } else {
       const structure=kind??'barracks'
-      if(!['farm','granary','barracks'].includes(structure))return 'invalid'
-      if(structure!=='barracks' && (p.epoch<3||!game.settings))return 'epoch'
+      if(!['farm','granary','barracks','archery'].includes(structure))return 'invalid'
+      if(structure==='archery'?!canBuildRange(p):structure!=='barracks' && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
       if (!onMap(cmd) || Math.abs(z)<6 ||
           Math.max(Math.abs(x),Math.abs(z))>48) return 'position'

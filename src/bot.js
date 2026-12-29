@@ -8,7 +8,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
 const resource = { berries:'food', iron:'iron', tree:'wood', gold:'gold', stone:'stone' }
-const threat = { soldier:0, villager:1, barracks:2, town:3, granary:4, farm:5 }
+const threat = { soldier:0, villager:1, barracks:2, archery:2, town:3, granary:4, farm:5 }
 
 function siteFor(town,entities) {
   const side=Math.sign(town.z)
@@ -17,7 +17,7 @@ function siteFor(town,entities) {
     if (Math.abs(x)>48 || Math.abs(z)>48 || Math.abs(z)<6) continue
     const site={x,z}
     if (entities.every(e=>distance(e,site)>=(e.type==='town'?5.25:
-        e.type==='barracks'?4.25:e.owner<0?3.05:2.35))) return site
+        e.type==='barracks'||e.type==='archery'?4.25:e.owner<0?3.05:2.35))) return site
   }
   return null
 }
