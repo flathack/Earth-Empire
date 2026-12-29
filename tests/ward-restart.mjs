@@ -6,7 +6,7 @@ import {checkSave} from '../src/saves.js'
 
 for(const profile of ['EE','AoC'])for(const [building,kind,price,threshold] of [
   ['university','philosophy',{wood:125,iron:25},70],
-  ['hospital','healing1',{food:75,gold:25},50],
+  ['hospital','healing1',{food:150,gold:50},50],
 ])test(profile+' '+building+' research survives a server restart',async t=>{
   const server=await setup(t)
   const client=await server.connect()

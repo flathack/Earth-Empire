@@ -16,7 +16,7 @@ const build=game=>command(game,0,{type:'build',ids:[find(game,'villager').id],ki
 function setup(profile,startEpoch){
   const game=createGame(2,{profile,startEpoch,stock:'deathmatch'})
   assert.equal(build(game),null)
-  run(game,200)
+  run(game,300)
   const site=find(game,'hospital')
   assert.deepEqual([site.x,site.z,site.buildLeft],[-10.125,8.25,0])
   return {game,site}
@@ -24,7 +24,7 @@ function setup(profile,startEpoch){
 for(const profile of ['EE','AoC'])for(const tech of medicalResearch)
 test(profile+' buys '+tech.id+' on its first available turn, loads and replays',()=>{
   const {game,site}=setup(profile,tech.epoch)
-  const p=game.players[0],stock=[p.food,p.gold]
+  const p=game.players[0],stock=[p.food,p.wood,p.gold]
   const fog=updateVision(game),data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
   const cmd={type:'research',ids:[site.id],kind:tech.id}
   const effect=tech.id.slice(0,-1)
@@ -32,7 +32,7 @@ test(profile+' buys '+tech.id+' on its first available turn, loads and replays',
   assert.equal(command(game,0,cmd),null)
   recordOrder(data,0,1,cmd)
   assert.equal(command(game,0,cmd),'queued')
-  run(game,59)
+  run(game,tech.ticks-1)
   assert.equal(medicalRank(p,effect),tech[effect]-1)
   const restored=JSON.parse(JSON.stringify(data))
   checkSave(restored)
@@ -41,7 +41,7 @@ test(profile+' buys '+tech.id+' on its first available turn, loads and replays',
   checkSave(restored)
   assert.equal(checksum(game),checksum(restored.game))
   assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
-  assert.deepEqual([p.food+tech.price.food,p.gold+tech.price.gold],stock)
+  assert.deepEqual([p.food+tech.price.food,p.wood+(tech.price.wood??0),p.gold+(tech.price.gold??0)],stock)
   assert.equal(medicalRank(p,effect),tech[effect])
   assert.equal(command(game,0,cmd),'epoch')
 })
@@ -50,7 +50,7 @@ test('placement, sight, construction costs, private orders and destroyed laborat
   assert.equal(build(createGame(2,{startEpoch:2})),'epoch')
   const {game,site}=setup('EE',3),p=game.players[0]
   assert.equal(build(game),'occupied')
-  assert.deepEqual([p.wood,p.stone,site.maxHp],[14850,4950,900])
+  assert.deepEqual([p.wood,p.stone,site.maxHp],[14750,4900,1000])
   assert.equal(command(game,0,{type:'research',ids:[site.id],kind:'citizenCombat1'}),null)
   const scout=find(game,'villager',1)
   Object.assign(scout,{x:site.x+2.5,z:site.z})
@@ -88,7 +88,7 @@ test('wounds keep their fraction, future citizens and passengers receive the new
 test('healing respects ownership, timing, injury, distance and overlapping buildings',()=>{
   const {game,site}=setup('AoC',5)
   const unit=find(game,'soldier')
-  Object.assign(unit,{hp:10,x:site.x+6,z:site.z,order:null})
+  Object.assign(unit,{hp:10,x:site.x+3,z:site.z,order:null})
   run(game,9)
   assert.equal(unit.hp,10)
   step(game)
@@ -103,7 +103,7 @@ test('healing respects ownership, timing, injury, distance and overlapping build
 
 test('later starts combine attack, health, movement and population',()=>{
   for(const [profile,startEpoch,hp,hit,speed,capacity] of [
-    ['EE',3,65,15,.36,200],['EE',4,75,18,.36,200],['AoC',15,125,33,.432,220],
+    ['EE',3,65,15,.36,200],['EE',4,75,24,.36,200],['AoC',15,125,63,.432,220],
   ]){
     const game=createGame(2,{profile,startEpoch})
     const a=find(game,'villager'),b=find(game,'villager',1)
@@ -179,14 +179,14 @@ test('private comparison counts price deviations but rejects missing links',asyn
     population:['Bevölkerungsgrenze'],healing:['Bereichseffekt']}
   for(const t of medicalResearch){
     costs.push({Kennung:t.id,Zuordnungen:'b  Hospital',Block:t.epoch,Nahrung:t.price.food,
-      Holz:0,Stein:0,Gold:t.price.gold,Eisen:0,Zeit_roh:30000})
+      Holz:t.price.wood??0,Stein:0,Gold:t.price.gold??0,Eisen:0,Zeit_roh:t.ticks*500})
     const attrs=fields[t.id.slice(0,-1)]
     for(const [i,Attribut] of attrs.entries())effects.push({Aktion:'Attribut',Forschung:t.id,Attribut,
-      Zielgebiet:t.healing?'b  Hospital':String(i),WertA:5,WertB:0,Wirkbereich:t.id})
-    if(t.healing)areas.push({Name:t.id,Radius_roh:5+t.healing})
+      Zielgebiet:t.healing?'b  Hospital':String(i),WertA:Attribut==="Angriff"?[3,2,2,3,3,3][t.citizenCombat-1]:5,WertB:0,Wirkbereich:t.id})
+    if(t.healing)areas.push({Name:t.id,Radius_roh:[2,3,5,7,9][t.healing],F140:[2,3,4,5,7][t.healing]})
     if(t.requires)effects.push({Aktion:'Freischaltung',Forschung:t.requires,Zieltechnik:t.id})
   }
-  const site={Kennung:'b  Hospital',Block:3,LP:900,Nahrung:0,Holz:150,Stein:50,Gold:0,Eisen:0,Zeit_roh:50000}
+  const site={Kennung:'b  Hospital',Block:3,LP:1000,Nahrung:0,Holz:250,Stein:100,Gold:0,Eisen:0,Zeit_roh:110000}
   const compare=()=>auditMedicine(costs,effects,[site],areas)
   costs[0].Gold++
   assert.deepEqual(compare(),{prices:17,population:4,radii:4,hpTargets:2,building:true})

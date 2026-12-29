@@ -7,8 +7,7 @@ import {buildings} from '../web/construction.js'
 import {tributeQuote,resources as stocks} from '../web/tribute.js'
 import {kernel} from '../web/kernel.js'
 import {technologies as allTechnologies} from '../web/research.js'
-// Hospital costs and effects have their own comparison while the scenario
-// still uses a private object number and provisional prices.
+// Hospital lines have a separate graph and area check below.
 const technologies=allTechnologies.filter(t=>t.site!=='hospital')
 const resources={'Jagd/Sammeln A':'forage',Holz:'wood',Feldarbeit:'farm',Eisen:'iron',Gold:'gold',Stein:'stone',Tribut:'tribute'}
 function read(filename){
@@ -28,7 +27,7 @@ const wardKeys={philosophy:4006,lawSchools:6002,scientificMethod:8012,civilLiber
 const buildingKeys={...structureKeys,...dockKeys,...wardKeys}
 function checkGroups(profile){
   const groups=new Map(read(profile+'/Gruppen').map(g=>[+g.ID,g]))
-  const types=[...Object.keys(buildings),'town','capital'].filter(t=>t!=='hospital')
+  const types=[...Object.keys(buildings),'town','capital']
   for(const type of types)assert.ok(isBuilding(type),type+' missing from building bonuses')
   assert.ok(!isBuilding('villager'))
   const result=new Map()
@@ -59,7 +58,17 @@ for(const profile of ['EE','AoC']){
   const costs=read(profile+'-Forschung')
   const effects=read(profile+'/Forschungsfolgen')
   const areas=new Map(read(profile+'/Bereiche').map(area=>[+area.ID,area]))
-  console.log(profile,'hospital matches',auditMedicine(costs,effects,read(profile+'-Bauten'),[...areas.values()]))
+  // AoC has one additional space repair entry at the hospital (#83).
+  // Keep the 18 shared lines strict and reject any unknown extra stage.
+  const space=costs.filter(c=>+c.Block===15&&c.Zuordnungen.split(' | ')[0]==='b  Hospital'&&c.Hinweis!=='Sonderfall')
+  assert.equal(space.length,profile==='AoC'?1:0)
+  if(space.length){
+    const attrs=effects.filter(e=>e.Forschung===space[0].Kennung&&e.Aktion==='Attribut')
+    assert.deepEqual(attrs.map(a=>a.Zielgebiet),['Space Dock Repair'])
+  }
+  const matches=auditMedicine(costs.filter(c=>!space.includes(c)),effects,read(profile+'-Bauten'),[...areas.values()])
+  assert.deepEqual(matches,{prices:18,population:4,radii:4,hpTargets:2,building:true})
+  console.log(profile,'hospital matches',matches,'pending space repair',space.length)
   assert.equal(kernel.ward_radius(0),+areas.get(9).Radius_roh,profile+' base university radius')
   const groups=checkGroups(profile)
   const links=read(profile+'/Techniklinks')
@@ -176,7 +185,9 @@ const unique=new Set()
 for(const profile of ['EE','AoC']){
   const links=read(profile+'/Techniklinks')
   const rows=measurements.filter(m=>m.Profil===profile)
+  // This older snapshot predates hospital probes. The object groups above include it.
   for(const type of [...Object.keys(buildings),'town','capital']){
+    if(type==='hospital'&&!rows.some(m=>+m.ObjektID===structureID(profile,type)))continue
     const object=structureID(profile,type)
     const p={tech:[]}
     for(const [id,key] of Object.entries(structureKeys)){

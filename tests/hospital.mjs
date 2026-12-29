@@ -32,14 +32,14 @@ async function run(profile,epoch,lang){
   await page.mouse.up()
   await page.getByRole('button',{name:/^Hospital/}).click()
   await page.mouse.click(280,399)
-  await page.locator('#stock').getByText(/14850$/).waitFor()
+  await page.locator('#stock').getByText(/14750$/).waitFor()
   await page.mouse.click(280,399)
-  const care=page.locator('#info').getByText(lang==='de'?/Heilung · \+3 TP\/s · 6 m/:/Healing · \+3 HP\/s · 6 m/)
+  const care=page.locator('#info').getByText(lang==='de'?/Heilung · \+3 TP\/s · 3 m/:/Healing · \+3 HP\/s · 3 m/)
   const button=page.getByRole('button',{name:lang==='de'?/^Hygiene 1/:/^Sanitation 1/})
   await care.waitFor()
   assert.match(await button.getAttribute('title'),/\+5 /)
   const {food,gold,stone}=state.players[0]
-  assert.equal(stone,4950)
+  assert.equal(stone,4900)
   const capacity=async()=>Number((await page.locator('#population').textContent()).split('/')[1])
   const initial=await capacity()
   await page.screenshot({path:dir+'/'+lang+'.jpg',quality:87})
@@ -47,8 +47,8 @@ async function run(profile,epoch,lang){
   const check=async()=>{
     await page.locator('#population').getByText(new RegExp('/'+(initial+5)+'$')).waitFor()
     const p=state.players[0]
-    assert.equal(p.food,food-75)
-    assert.equal(p.gold,gold-25)
+    assert.equal(p.food,food-300)
+    assert.equal(p.gold,gold-150)
     assert.equal(p.tech.filter(t=>t==='population1').length,1)
     assert.equal(await button.count(),0)
   }

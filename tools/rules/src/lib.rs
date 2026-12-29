@@ -172,8 +172,6 @@ impl Catalogue {
         let mut families: BTreeMap<_, _> = self
             .buildings
             .iter()
-            // The local Gold audit cannot resolve the scenario-only ID.
-            .filter(|b| b.id.0 != "hospital")
             .map(|b| (b.object.0, b.family.0))
             .chain(self.units.iter().map(|u| (u.object.0, u.family.0)))
             .collect();
@@ -298,11 +296,12 @@ impl Catalogue {
             .iter()
             .find(|b| b.id.0 == "hospital")
             .ok_or("missing hospital")?;
-        if hospital.object.0 != u16::MAX || hospital.family.0 != 3 {
+        if hospital.object.0 != 62 || hospital.family.0 != 3 {
             return Err("invalid hospital object".into());
         }
         let mut medical = 0;
-        for (line, epochs) in medicine::LINES.iter().zip(medicine::EPOCHS) {
+        for (index, (line, epochs)) in medicine::LINES.iter().zip(medicine::EPOCHS).enumerate() {
+            let index = index as u32;
             let mut previous = None;
             for (i, &epoch) in epochs.iter().enumerate() {
                 let rank = i as u32 + 1;
@@ -313,8 +312,9 @@ impl Catalogue {
                     .find(|r| r.id.0 == id)
                     .ok_or("missing medical research")?;
                 let cost = Cost {
-                    food: medicine::medicine_food(rank),
-                    gold: medicine::medicine_gold(rank),
+                    food: medicine::medicine_cost(index, rank, 0),
+                    wood: medicine::medicine_cost(index, rank, 1),
+                    gold: medicine::medicine_cost(index, rank, 2),
                     ..Default::default()
                 };
                 let actual = match r.effect {
@@ -327,7 +327,7 @@ impl Catalogue {
                 if r.site.0 != "hospital"
                     || actual != (*line, rank)
                     || r.price != cost
-                    || r.ticks != medicine::medicine_ticks()
+                    || r.ticks != medicine::medicine_ticks(index)
                     || u32::from(r.epoch) != epoch
                     || r.requires.as_ref() != previous
                 {

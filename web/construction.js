@@ -8,7 +8,7 @@ export const buildings={
   barracks:{wood:225,ticks:90},
   archery:{wood:archeryRange.price.wood,ticks:archeryRange.ticks},
   farm:{wood:50,ticks:60},
-  hospital:{wood:150,stone:50,ticks:100,hp:900},
+  hospital:{wood:250,stone:100,ticks:220,hp:1000},
   university:{wood:175,stone:50,ticks:110,hp:1000},
   granary:{wood:125,ticks:60}
 }

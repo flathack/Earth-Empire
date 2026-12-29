@@ -18,7 +18,7 @@ const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
 const medical=c=>c.research.find(r=>r.id==='citizenCombat2')
 const cases=[
-  [c=>medical(c).price.gold++,/invalid medical research/],
+  [c=>medical(c).price.wood++,/invalid medical research/],
   [c=>medical(c).effect.citizenCombat++,/invalid medical research/],
   [c=>delete medical(c).requires,/invalid medical research/],
   [c=>medical(c).site='town',/invalid medical research/],

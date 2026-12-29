@@ -24,11 +24,18 @@ export function auditMedicine(costs,effects,sites,areas){
     ids.set(tech.id,entry.Kennung)
     if(samePrice(entry,tech.price,tech.ticks))matches.prices++
     if(tech.population&&+attrs[0].WertA===5&&+attrs[0].WertB===0)matches.population++
-    if(tech.citizenCombat)for(const row of attrs)if(row.Attribut==='Lebenspunkte')targets.add(row.Zielgebiet)
+    if(tech.citizenCombat){
+      const rank=tech.citizenCombat
+      const attack=attrs.find(row=>row.Attribut==='Angriff')
+      assert.equal(+attack.WertA,kernel.medical_attack(rank)-kernel.medical_attack(rank-1),tech.id)
+      assert.equal(+attack.WertB,0)
+      for(const row of attrs)if(row.Attribut==='Lebenspunkte')targets.add(row.Zielgebiet)
+    }
     if(tech.healing){
       assert.equal(attrs[0].Zielgebiet,'b  Hospital')
       const area=areas.find(a=>a.Name===attrs[0].Wirkbereich)
-      if(+area?.Radius_roh===kernel.medical_radius(tech.healing))matches.radii++
+      assert.equal(+area.F140,kernel.medical_rate(tech.healing),tech.id)
+      if(+area.Radius_roh===kernel.medical_radius(tech.healing))matches.radii++
     }
   }
   assert.equal(ids.size,medicalResearch.length)

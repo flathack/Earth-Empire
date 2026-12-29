@@ -89,9 +89,10 @@ try{
   await a.locator('#age').getByText('Nano Age').waitFor()
   await a.getByRole('button',{name:/Space Age/}).waitFor()
   await a.locator('#stock').getByText('15000').first().waitFor()
-  await a.locator('#population').getByText(/6\/400/).waitFor()
+  // Epoch XIV starts with Sanitation I–III. Rank IV still needs research.
+  await a.locator('#population').getByText(/6\/415/).waitFor()
   await a.getByRole('button',{name:/^Citizen/}).click()
-  await a.locator('#population').getByText(/6 \+1\/400/).waitFor()
+  await a.locator('#population').getByText(/6 \+1\/415/).waitFor()
   assert.deepEqual(errors,[])
   console.log('Two browser contexts joined, researched and reconnected')
 }finally{await browser.close()}

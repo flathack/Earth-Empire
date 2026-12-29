@@ -13,9 +13,14 @@ for(const [line,[effect,de,en]] of lines.entries()){
   const ids=[]
   for(let rank=1;kernel.medicine_epoch(line,rank);rank++){
     const id=effect+rank
+    const price={}
+    for(const [field,key] of ['food','wood','gold'].entries()){
+      const amount=kernel.medicine_cost(line,rank,field)
+      if(amount)price[key]=amount
+    }
     medicalResearch.push({id,site:'hospital',requires:ids.at(-1),[effect]:rank,
       de:de+' '+rank,en:en+' '+rank,epoch:kernel.medicine_epoch(line,rank),
-      price:{food:kernel.medicine_food(rank),gold:kernel.medicine_gold(rank)},ticks:kernel.medicine_ticks()})
+      price,ticks:kernel.medicine_ticks(line)})
     ids.push(id)
   }
   chains.set(effect,ids)
