@@ -21,7 +21,7 @@ import {formations} from './formations.js'
 import {selectedBehaviour,behaviourPicker,tacticalPicker,automaticLabel} from './behaviour-ui.js'
 import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
-import {forts,fortAvailable} from './forts.js'
+import {forts,fortLatest,fortCosts,fortAvailable,fortSupported,fortTowerRange,isFort} from './forts.js'
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait} from './portraits.js'
 import {buildingCosts,refund} from './construction.js'
@@ -302,14 +302,17 @@ function beginBuild(kind){
   notice(kind==='dock'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
 }
 function priceLabel(kind,site){
-  return Object.entries(buildingCosts[kind]).map(([key,n])=>
-    (site?refund(site,key):n)+' '+names[key]).join(' + ')
+  const revision=game?.forts??fortLatest
+  const table=isFort(kind)?fortCosts(kind,revision):buildingCosts[kind]
+  return Object.entries(table).map(([key,n])=>
+    (site?refund(site,key,revision):n)+' '+names[key]).join(' + ')
 }
 function chooseStructure(defence=false){
+  const range=fortTowerRange(game?.forts??fortLatest)
   const descriptions={
     wall:['Ziehen für mehrere Stücke · Preis pro Stück','Drag for several sections · Price per section'],
     gate:['Durchgang für Verbündete','Passage for allies'],
-    tower:['Verteidigt im Umkreis von 9 m','Defends a 9 m radius']
+    tower:[`Verteidigt im Umkreis von ${range} m`,`Defends a ${range} m radius`]
   }
   const de=lang==='de',cards=$('wonder-cards')
   const {wonderTarget,wonderSeconds}=game.settings
@@ -324,7 +327,7 @@ function chooseStructure(defence=false){
   }
   cards.replaceChildren()
   for(const kind of defence?Object.keys(forts):wonderTypes){
-    if(defence&&!fortAvailable(kind,game.players[player].epoch))continue
+    if(defence&&!fortAvailable(kind,game.players[player].epoch,game.forts))continue
     const button=document.createElement('button')
     button.dataset[defence?'fort':'wonder']=kind
     const name=document.createElement('b'),effect=document.createElement('span'),price=document.createElement('small')
@@ -413,7 +416,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       (spec.next?' → '+names[spec.next]:'')+' · '+t(title)+' +'+marginalBonus(e)/10+' %'
   }
   if(e?.owner===player&&!e.buildLeft){
-    if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p))
+    if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p),game.forts)
     if(e.type==='temple')$('info').textContent+=(lang==='de'?' · Schutzradius ':' · Protection radius ')+templeRadius(p)+' m'
     if(specialist(e.type)){
       $('info').textContent+=' · '+t('Reichweite')+' '+faithRange(p,e.type)+' m'
@@ -625,7 +628,7 @@ function refresh(){
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
     if(game.medicine&&p.epoch>=3)build('hospital')
     if(game.faith)build('temple')
-    if(game.forts)action('forts',lang==='de'?'Befestigungen':'Fortifications',()=>chooseStructure(true),'tower')
+    if(game.forts&&fortSupported(game.forts))action('forts',lang==='de'?'Befestigungen':'Fortifications',()=>chooseStructure(true),'tower')
     if(game.wonders&&kernel.wonder_unlocked(game.settings.startEpoch,p.epoch))
       action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
     if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
@@ -1029,7 +1032,7 @@ canvas.onpointerup=e=>{
       if(target&&target.owner===player&&civic[target.type])send('populate',{target:target.id})
       else notice('Ungeeignetes Gebäude')
     }else if(e.button===0){
-      if(wallStart)send('wallLine',{version:1,x:wallStart.x,z:wallStart.z,endX:hit.x,endZ:hit.z,append:e.shiftKey})
+      if(wallStart)send('wallLine',{version:game.forts,x:wallStart.x,z:wallStart.z,endX:hit.x,endZ:hit.z,append:e.shiftKey})
       else send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey})
       if(e.shiftKey)beginBuild(kind)
     }

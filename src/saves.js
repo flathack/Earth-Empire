@@ -1,5 +1,5 @@
 import {validBehaviours} from './behaviour.js'
-import {wallLine} from '../web/forts.js'
+import {wallLine,fortSupported} from '../web/forts.js'
 import {validForts} from './forts.js'
 import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
@@ -88,7 +88,7 @@ function validateTimeline(game,replay){
         throw new IncompatibleSave('Ungültiger Spielbefehl')
       if(name==='orders'&&entry.cmd.type==='wallLine'){
         const cmd=entry.cmd
-        if(game.forts!==1||cmd.version!==1||!wallLine(cmd,{x:cmd.endX,z:cmd.endZ}).length)
+        if(!fortSupported(game.forts)||cmd.version!==game.forts||!wallLine(cmd,{x:cmd.endX,z:cmd.endZ}).length)
           throw new IncompatibleSave('Ungültiger Mauerzug')
       }
       if(name==='orders'&&entry.cmd.type==='land'&&(game.transport!==2||

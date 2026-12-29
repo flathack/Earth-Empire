@@ -2,7 +2,7 @@ import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,contactAction} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
 import {planWall,defend} from './forts.js'
-import {fortAvailable,isFort} from '../web/forts.js'
+import {fortAvailable,fortLatest,fortSpec,fortSupported,isFort} from '../web/forts.js'
 import {wonderStep} from '../web/wonder-effects.js'
 import {advanceWonders} from './wonders.js'
 import {startScenario,advanceScenario} from './scenarios.js'
@@ -61,7 +61,7 @@ const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
 
 function spawn(game, type, owner, x, z) {
   const maxHp = specialist(type)?faithHealth(game.players[owner],type):type==='villager'&&game.medicine?citizenHealth(game.players[owner]):
-    isBuilding(type)?buildingHealth(type,game.players[owner]):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
+    isBuilding(type)?buildingHealth(type,game.players[owner],game.forts):health[type] ?? (type==='tree'?500:type==='berries'?2500:300000)
   const entity = { id: game.nextId++, type, owner, x, z, hp: maxHp, maxHp }
   if(type==='prophet')entity.power=100
   if(type==='boat')Object.assign(entity,{order:null,load:0,resource:'food'})
@@ -82,7 +82,7 @@ export function createGame(count=2,input,scenario) {
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:2,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.wonders=1
-    game.forts=1
+    game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
   }
   for (let i=0; i<count; i++) {
@@ -387,7 +387,8 @@ export function command(game,owner,cmd,chainStart) {
     } else {
       const structure=kind??'barracks'
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
-      if(isFort(structure)&&(game.forts!==1||!fortAvailable(structure,p.epoch)))return 'epoch'
+      if(isFort(structure)&&(!fortSupported(game.forts)||!fortAvailable(structure,p.epoch,game.forts)))return 'epoch'
+      const spec=isFort(structure)?fortSpec(structure,game.forts):buildings[structure]
       if(isWonder(structure)&&(!game.wonders||!kernel.wonder_unlocked(game.settings.startEpoch,p.epoch)))return 'epoch'
       if(structure==='temple'&&!game.faith)return 'invalid'
       if(structure==='hospital'&&game.medicine!==1)return 'invalid'
@@ -412,7 +413,7 @@ export function command(game,owner,cmd,chainStart) {
         if (!spot) return 'occupied'
         moves.set(e,spot)
       }
-      if (!pay(p,structure)) return 'resources'
+      if (!pay(p,structure,isFort(structure)?spec:undefined)) return 'resources'
       for (const [e,spot] of moves) Object.assign(e,spot)
       const site = spawn(game,structure,owner,x,z)
       // Before staffed towns (3a881d0) granaries had no staff field.
@@ -420,7 +421,7 @@ export function command(game,owner,cmd,chainStart) {
       if(civic[structure]&&(structure!=='granary'||game.construction||
           game.entities.some(e=>e.staff!==undefined)))site.staff=0
       if(granary)site.granary=granary.id
-      site.buildLeft = site.buildTotal = buildings[structure].ticks
+      site.buildLeft = site.buildTotal = spec.ticks
       site.hp = 1
       if(game.construction)site.planned=true
       order = {type,target:site.id}
@@ -482,7 +483,7 @@ function freeExit(game,site,moves,worker) {
 const navCache=new WeakMap()
 function navigation(game,owner) {
   const buildings=game.entities.filter(e=>e.owner>=0 && e.hp && (!e.planned||e.owner===owner) && !mobile(e) && e.type!=='boat' && e.type!=='farm' &&
-    !(e.type==='gate'&&game.forts&&kernel.gate_passable(e.buildLeft,mutual(game,owner,e.owner))))
+    !(e.type==='gate'&&game.forts&&kernel.gate_passable(game.forts,e.buildLeft,mutual(game,owner,e.owner))))
   if(!navCache.has(game))navCache.set(game,new Map())
   const cache=navCache.get(game)
   const cached=cache.get(owner)
@@ -746,7 +747,7 @@ function engage(game,e,zones,nav,grid){
       continue
     }
     const rank=kernel.march_rank(!!e.order.guard,d,home,range+radius(other))
-    if(rank>=best||!seesContact(e,other,0,game.settings)||!hit(game,e,other))continue
+    if(rank>=best||!seesContact(e,other,0,game.settings,game.forts)||!hit(game,e,other))continue
     target=other
     best=d
   }
@@ -926,7 +927,7 @@ function reinforce(game,owner){
   const changed=new Set()
   for(const site of game.entities){
     if(site.owner!==owner||!site.hp||!isBuilding(site.type)||isWonder(site.type)||isFort(site.type))continue
-    const next=buildingHealth(site.type,game.players[owner])
+    const next=buildingHealth(site.type,game.players[owner],game.forts)
     const scale=hp=>scaledHealth(hp,site.maxHp,next)
     if(site.buildLeft){
       changed.add(site.id)

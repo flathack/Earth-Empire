@@ -1,5 +1,7 @@
 //! Native audit of project-owned data. No input from local research is bundled.
-use earth_sim::{abilities, faith, fishing, harvest, medicine, progression, shipyard, transport};
+use earth_sim::{
+    abilities, faith, fishing, forts, harvest, medicine, progression, shipyard, transport,
+};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -269,13 +271,13 @@ impl Catalogue {
         )?;
         for b in &self.buildings {
             let internal = match b.id.0.as_str() {
-                "wall" => Some(0x10001),
-                "tower" => Some(0x10002),
-                "gate" => Some(0x10003),
+                "wall" => Some(forts::WALL_OBJECT),
+                "tower" => Some(forts::TOWER_OBJECT),
+                "gate" => Some(forts::GATE_OBJECT),
                 _ => None,
             };
             if match internal {
-                Some(id) => b.object != id || b.family.0 != 3,
+                Some(id) => b.object != id || b.family.0 != forts::FAMILY,
                 None => u16::try_from(b.object).is_err(),
             } {
                 return Err(format!("invalid building object {}", b.id.0));

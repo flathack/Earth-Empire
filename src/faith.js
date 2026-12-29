@@ -75,7 +75,7 @@ function convert(game,owner,target){
       // Do not transfer another player's paid orders or private rally point.
       target.queue=[]
       delete target.rally
-      hp=buildingHealth(target.type,p)
+      hp=buildingHealth(target.type,p,game.forts)
       for(const unit of game.entities)if(unit.order?.type==='repair'&&unit.order.target===target.id)unit.order=null
     }
     target.hp=scaledHealth(target.hp,target.maxHp,hp)

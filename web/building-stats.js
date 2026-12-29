@@ -6,7 +6,7 @@ import {civic,isTown} from './civic.js'
 
 // Members of the linked target groups that exist in the river scenario.
 import {isWonder,wonderTypes} from './wonders.js'
-import {forts,isFort} from './forts.js'
+import {forts,fortLatest,isFort,fortSight,fortHealth} from './forts.js'
 const base={
   ...Object.fromEntries(Object.entries(forts).map(([type,spec])=>[type,spec.hp])),
   ...Object.fromEntries(wonderTypes.map(type=>[type,buildings[type].hp])),
@@ -23,11 +23,13 @@ function bonus(player,key){
   return sum
 }
 export const sightBonus=player=>bonus(player,'buildingSight')
-export function sightRadius(type,extra=0){
+export function sightRadius(type,extra=0,revision=fortLatest){
+  if(isFort(type))return fortSight(type,extra,revision)
   return kernel.vision_radius(isBuilding(type),isTown(type),isWonder(type)?0:extra)
 }
-export function buildingHealth(type,player){
-  if(isWonder(type)||isFort(type))return base[type]
+export function buildingHealth(type,player,revision=fortLatest){
+  if(isWonder(type))return base[type]
+  if(isFort(type))return fortHealth(type,bonus(player,'buildingHp'),revision)
   return base[type]+Math.trunc(base[type]*bonus(player,'buildingHp')/100)
 }
 

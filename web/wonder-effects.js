@@ -1,5 +1,6 @@
 import {kernel} from './kernel.js'
 import {isBuilding} from './building-stats.js'
+import {fortIshtar,fortScale} from './forts.js'
 import {friendly,mutual} from './diplomacy.js'
 import {boatPoint,worldSize,isGenerated,hasWater} from './terrain-rules.js'
 
@@ -18,14 +19,15 @@ export function wonderStep(game){
   }
   if(!gates&&(!temples||game.tick%10)&&!boosted)return
   const tournament=game.settings?.moraleMode==='tournament'
+  const revision=game.forts??0
   for(const e of game.entities){
     if(e.owner<0||!complete(e))continue
     if(forts.has(e.type)){
       const enabled=!!(gates&(1<<e.owner))
       if(enabled===(e.ishtarBase!==undefined))continue
       const base=e.ishtarBase??e.maxHp
-      const maximum=enabled?kernel.wonder_ishtar(base,tournament):base
-      e.hp=kernel.wonder_scale(e.hp,e.maxHp,maximum)
+      const maximum=enabled?fortIshtar(base,tournament,revision):base
+      e.hp=fortScale(e.hp,e.maxHp,maximum,revision)
       e.maxHp=maximum
       if(enabled)e.ishtarBase=base
       else delete e.ishtarBase

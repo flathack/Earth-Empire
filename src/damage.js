@@ -7,7 +7,7 @@ import { roster as archers } from '../web/archery.js'
 // of combat properties used here, not a general-purpose unit catalogue.
 import {wonders} from '../web/wonders.js'
 const structures = new Map([
-  ['wall',0x10001],['tower',0x10002],['gate',0x10003],
+  ['wall',kernel.fort_object(1)],['tower',kernel.fort_object(3)],['gate',kernel.fort_object(2)],
   ...Object.entries(wonders).map(([kind,[id]])=>[kind,id]),
   ['temple',39], ['priest',1], ['prophet',216],
   ['hospital', 62],

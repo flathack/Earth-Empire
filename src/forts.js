@@ -1,10 +1,10 @@
 import {kernel} from '../web/kernel.js'
-import {forts,isFort,fortAvailable,wallLine} from '../web/forts.js'
+import {fortSpec,isFort,fortSupported,fortAvailable,fortIshtar,wallLine} from '../web/forts.js'
 
 // Validate all segments against the previous reservations. Only commit the
 // debits, unit relocations and build queues when the entire order succeeds.
 export function planWall(game,owner,cmd,build){
-  if(cmd.version!==1||game.forts!==1||cmd.target!==undefined)return 'invalid'
+  if(!fortSupported(game.forts)||cmd.version!==game.forts||cmd.target!==undefined)return 'invalid'
   const line=wallLine(cmd,{x:cmd.endX,z:cmd.endZ})
   if(!line.length)return 'position'
   const draft={...game,players:game.players.slice(),entities:game.entities.map(e=>({...e}))}
@@ -22,33 +22,36 @@ export function planWall(game,owner,cmd,build){
 }
 
 export function defend(game,tower,hostile,retaliate){
-  if(tower.buildLeft||tower.planned||tower.cooldown)return
+  if(!fortSupported(game.forts)||tower.buildLeft||tower.planned||tower.cooldown)return
+  const revision=game.forts
   let target,nearest=Infinity,damage
   for(const e of game.entities){
     if(!e.hp||!['villager','soldier','priest','prophet'].includes(e.type))continue
     const d=Math.hypot(e.x-tower.x,e.z-tower.z)
-    const points=kernel.tower_damage(d,hostile(game,tower.owner,e.owner))
-    if(!points||!kernel.tower_prefer(d,e.id,nearest,target?.id??0))continue
+    const points=kernel.tower_damage(revision,d,hostile(game,tower.owner,e.owner))
+    if(!points||!kernel.tower_prefer(revision,d,e.id,nearest,target?.id??0))continue
     target=e
     nearest=d
     damage=points
   }
   if(!target)return
-  tower.cooldown=kernel.tower_reload()
+  tower.cooldown=kernel.tower_reload(revision)
   tower.shot={tick:game.tick,target:target.id}
   target.hp=Math.max(0,target.hp-damage)
   retaliate(game,target,tower)
 }
 
 export function validForts(game){
+  const revision=game.forts
   return (game.entities??[]).every(e=>{
     if(!isFort(e.type))return true
-    const {hp,ticks}=forts[e.type]
+    if(!fortSupported(revision))return false
+    const {hp,ticks}=fortSpec(e.type,revision)
     const boosted=e.ishtarBase!==undefined
-    return game.forts===1&&Number.isInteger(e.owner)&&game.players[e.owner]&&
-      fortAvailable(e.type,game.players[e.owner].epoch)&&Number.isFinite(e.x)&&Number.isFinite(e.z)&&
+    return Number.isInteger(e.owner)&&game.players[e.owner]&&
+      fortAvailable(e.type,game.players[e.owner].epoch,revision)&&Number.isFinite(e.x)&&Number.isFinite(e.z)&&
       e.buildTotal===ticks&&Number.isInteger(e.buildLeft)&&e.buildLeft>=0&&e.buildLeft<=ticks&&
       Number.isInteger(e.hp)&&e.hp>0&&e.hp<=e.maxHp&&
-      (boosted?!e.buildLeft&&e.ishtarBase===hp&&e.maxHp===kernel.wonder_ishtar(hp,game.settings.moraleMode==='tournament'):e.maxHp===hp)
+      (boosted?!e.buildLeft&&e.ishtarBase===hp&&e.maxHp===fortIshtar(hp,game.settings.moraleMode==='tournament',revision):e.maxHp===hp)
   })
 }
