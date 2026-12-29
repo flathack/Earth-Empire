@@ -5,9 +5,19 @@ import {colors} from './models.js'
 const $=id=>document.getElementById(id)
 const member=i=>t('Spieler')+' '+(i+1)
 const team=i=>'Team '+(i+1)
+const roleLabel=role=>t({human:'Spieler',observer:'Beobachter',computer:'Computer',closed:'Geschlossen',open:'Offen'}[role])
+const participant=role=>role==='human'||role==='observer'
+const active=role=>role==='human'||role==='computer'
+export function onlineCount({game,lobby,online}){
+  const roles=lobby?.roles??game.roles
+  const capacity=roles?roles.filter(r=>participant(r)||r==='open').length:game.players.length
+  const count=roles?online.filter(i=>participant(roles[i])).length:online.length
+  return count+'/'+capacity+' online'
+}
 
 export function outcome(game,player){
   const {teams,winner}=game
+  if(game.roles?.[player]==='observer')return t('Gewinner')+' · '+team(teams[winner])
   if(!teams)return t(winner===player?'Sieg':'Niederlage')
   const won=teams[player]===teams[winner]&&!game.players[player].resigned
   return t(won?'Sieg':'Niederlage')+' · '+team(teams[winner])
@@ -15,6 +25,7 @@ export function outcome(game,player){
 
 export function teamRoom(room,emit,resign,solo){
   const waiting=$('waiting'),ready=$('ready'),select=$('team'),invite=$('invite')
+  const observe=$('observe'),confirmSlot=$('confirm-slot')
   const start=$('start-match'),switchRoom=$('switch-room')
   const toggle=$('chat-toggle'),chat=$('team-chat'),input=$('chat-input')
   const log=$('messages'),confirm=$('confirm-resign')
@@ -33,8 +44,53 @@ export function teamRoom(room,emit,resign,solo){
   }
 
   function error(text){
+    if(text&&waiting.open)signature=''
     $('waiting-error').textContent=t(text)
     $('waiting-error').hidden=!text
+  }
+  observe.onchange=()=>{
+    error('')
+    emit({type:'observe',observe:observe.checked})
+  }
+  $('slot-no').onclick=()=>confirmSlot.close()
+  function roleSelect(seat,current,locked){
+    const picker=document.createElement('select')
+    picker.dataset.slot=String(seat)
+    picker.setAttribute('aria-label',t('Rolle')+' · '+t('Platz')+' '+(seat+1))
+    if(participant(current)){
+      const option=new Option(roleLabel(current),current)
+      option.disabled=true
+      picker.add(option)
+    }
+    for(const role of ['open','closed','computer'])picker.add(new Option(roleLabel(role),role))
+    picker.value=current
+    picker.disabled=locked
+    picker.onchange=()=>{
+      error('')
+      const role=picker.value
+      picker.value=current
+      if(!participant(current))return emit({type:'slot',seat,role})
+      $('slot-target').textContent=t('Platz')+' '+(seat+1)+' · '+roleLabel(current)+' → '+roleLabel(role)
+      $('slot-yes').onclick=()=>{
+        confirmSlot.close()
+        emit({type:'slot',seat,role,confirm:true})
+      }
+      confirmSlot.showModal()
+    }
+    return picker
+  }
+  function aiTeam(seat,teams,locked){
+    const picker=document.createElement('select')
+    picker.dataset.team=String(seat)
+    picker.setAttribute('aria-label','Team · '+t('Platz')+' '+(seat+1))
+    for(const i of teams.keys())picker.add(new Option(team(i),i))
+    picker.value=String(teams[seat])
+    picker.disabled=locked
+    picker.onchange=()=>{
+      error('')
+      emit({type:'team',seat,team:Number(picker.value)})
+    }
+    return picker
   }
   select.onchange=()=>{
     error('')
@@ -64,11 +120,12 @@ export function teamRoom(room,emit,resign,solo){
     const key=JSON.stringify([lobby,online,player])
     if(key===signature)return
     signature=key
-    const {teams,ready:flags}=lobby
+    if(confirmSlot.open)confirmSlot.close()
+    const {teams,ready:flags,roles=teams.map(()=>'human')}=lobby
     const lang=document.documentElement.lang
     const {profile,startEpoch,endEpoch}=game.settings
     $('waiting-settings').textContent=t('Flusswacht')+' · '+profile+' · '+epochs[startEpoch][lang]+' – '+epochs[endEpoch][lang]+
-      ' · '+online.length+'/'+teams.length+' online'
+      ' · '+onlineCount({game,lobby,online})
     if(!waiting.open){
       // Build the invitation from public room data only.
       const url=new URL(location.pathname,location.origin)
@@ -77,35 +134,47 @@ export function teamRoom(room,emit,resign,solo){
       for(const i of teams.keys())select.add(new Option(team(i),i))
       waiting.showModal()
     }
-    $('seats').replaceChildren(...teams.map((id,i)=>{
+    const host=player===0,locked=flags[player]
+    $('seats').replaceChildren(...roles.map((role,i)=>{
       const row=document.createElement('div')
       if(i===player)row.classList.add('self')
-      const status=!online.includes(i)?'offline':flags[i]?t('Bereit'):t('Wartet')
-      for(const value of [member(i)+(i===player?' · '+t('Du'):''),team(id),status]){
-        const cell=document.createElement('span')
-        cell.textContent=value
-        row.append(cell)
+      const status=!participant(role)?'':!online.includes(i)?'offline':flags[i]?t('Bereit'):t('Wartet')
+      const label=t('Platz')+' '+(i+1)+(i===player?' · '+t('Du'):'')
+      const roleCell=host&&i!==player?roleSelect(i,role,locked):roleLabel(role)
+      const teamCell=host&&role==='computer'?aiTeam(i,teams,locked):active(role)?team(teams[i]):'—'
+      for(const value of [label,roleCell,teamCell,status]){
+        if(value instanceof HTMLElement)row.append(value)
+        else{
+          const cell=document.createElement('span')
+          cell.textContent=value
+          row.append(cell)
+        }
       }
-      if(flags[i])row.classList.add('ready')
+      if(flags[i]&&participant(role))row.classList.add('ready')
       return row
     }))
+    observe.checked=roles[player]==='observer'
+    observe.disabled=switchRoom.disabled=locked
     select.value=String(teams[player])
-    ready.setAttribute('aria-pressed',String(flags[player]))
-    ready.textContent=t(flags[player]?'Nicht bereit':'Bereit')
+    select.disabled=locked||observe.checked
+    ready.setAttribute('aria-pressed',String(locked))
+    ready.textContent=t(locked?'Nicht bereit':'Bereit')
     ready.disabled=false
-    select.disabled=switchRoom.disabled=flags[player]
-    start.hidden=player!==0
-    start.disabled=player!==0||!teams.every((_,i)=>online.includes(i)&&flags[i])
-    $('waiting-hint').textContent=t(new Set(teams).size<2?
-      'Mindestens zwei gegnerische Teams bilden.':player===0?
-      'Sobald alle bereit sind, kannst du die Partie starten.':'Spieler 1 startet die Partie, wenn alle bereit sind.')
+    const opponents=new Set(teams.filter((_,seat)=>active(roles[seat])))
+    const reason=roles.includes('open')?'Alle offenen Plätze belegen oder schließen.':
+      roles.filter(participant).length<2?'Mindestens zwei Personen müssen teilnehmen.':
+      opponents.size<2?'Mindestens zwei gegnerische Teams bilden.':''
+    start.hidden=!host
+    start.disabled=!host||!!reason||roles.some((role,i)=>participant(role)&&(!online.includes(i)||!flags[i]))
+    $('waiting-hint').textContent=t(reason||(host?'Sobald alle bereit sind, kannst du die Partie starten.':
+      'Spieler 1 startet die Partie, wenn alle bereit sind.'))
   }
 
   // Private selections survive changing the channel and reopening the chat.
   function setRecipients(game,player){
     channel.value=game.teams?'allies':'all'
     for(const seat of game.players.keys()){
-      if(seat===player)continue
+      if(seat===player||game.roles&&game.roles[seat]!=='human')continue
       const label=document.createElement('label')
       const box=document.createElement('input')
       box.type='checkbox'
@@ -215,10 +284,11 @@ export function teamRoom(room,emit,resign,solo){
   }
   function sync(packet,player){
     const {game,lobby}=packet
-    const resigned=game.players[player].resigned
+    const resigned=game.players[player].resigned||game.roles?.[player]==='observer'
     $('resign').hidden=!!lobby||game.winner!=null||!!resigned
     if($('resign').hidden&&confirm.open)confirm.close()
     if(lobby)return showWaiting(packet,player)
+    if(confirmSlot.open)confirmSlot.close()
     if(waiting.open)waiting.close()
     if(resigned&&!observing){
       // A team draft must never be posted into the observer channel.
@@ -248,7 +318,9 @@ export function teamRoom(room,emit,resign,solo){
   }
   function disconnected(reason){
     signature=''
-    ready.disabled=select.disabled=start.disabled=true
+    if(confirmSlot.open)confirmSlot.close()
+    for(const picker of $('seats').querySelectorAll('select'))picker.disabled=true
+    ready.disabled=observe.disabled=select.disabled=start.disabled=true
     switchRoom.disabled=false
     if(waiting.open)error(reason)
   }

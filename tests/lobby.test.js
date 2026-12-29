@@ -1,75 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { WebSocket } from 'ws'
-import { createMatchServer } from '../src/server.js'
+import { room, setup } from './helpers/lobby.js'
 import { checksum, replay } from '../src/replay.js'
 
 const ready = { type:'ready', ready:true }
 const begin = { type:'start' }
 const allReady = s => s.lobby?.ready.every(Boolean)
 const team = team => ({ type:'team', team })
-const room = 'river'
-
-// Keep the first state even when welcome and state arrive in a single frame
-// batch. Waiting for the next broadcast would mask stale reconnect snapshots.
-async function setup(t) {
-  const saveDir = await mkdtemp(join(tmpdir(), 'earth-lobby-'))
-  let server
-  async function stop() {
-    if (server) await server.shutdown()
-    server = null
-  }
-  t.after(async () => {
-    await stop()
-    await rm(saveDir, { recursive:true, force:true })
-  })
-  async function start() {
-    server = await createMatchServer({ saveDir })
-    server.listen(0, '127.0.0.1')
-    await once(server, 'listening')
-  }
-  async function connect() {
-    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/ws')
-    await once(ws, 'open')
-    const messages = []
-    ws.on('message', raw => messages.push(JSON.parse(raw)))
-    const send = msg => ws.send(JSON.stringify(msg))
-    async function receive(type, check = () => true) {
-      const signal = AbortSignal.timeout(3500)
-      for (;;) {
-        const index = messages.findIndex(msg => msg.type === type && check(msg))
-        if (index >= 0) return messages.splice(index, 1)[0]
-        if (type !== 'error') {
-          const error = messages.find(msg => msg.type === 'error')
-          if (error) throw Error(error.message)
-        }
-        await once(ws, 'message', { signal })
-      }
-    }
-    return {
-      send,
-      async join(options = {}) {
-        send({ type:'join', room, ...options })
-        return receive('welcome')
-      },
-      async reject(msg) {
-        send(msg)
-        await receive('error')
-      },
-      state: check => receive('state', check),
-      chat: () => receive('chat'),
-      lobbyChat: () => receive('lobby-chat'),
-      close: async () => { ws.close(); await once(ws, 'close') },
-    }
-  }
-  await start()
-  return { connect, stop, start, snapshot: () => readFile(join(saveDir, room+'.json'), 'utf8') }
-}
 
 test('pregame freezes orders and ticks, resets consent, and restores team choices without readiness', async t => {
   const host = await setup(t)

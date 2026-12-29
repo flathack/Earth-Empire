@@ -8,7 +8,7 @@ import {schedule,resume,removeSite,repair,construct} from './construction.js'
 import {buildings,buildingCosts,footprint as radius,checkSite} from '../web/construction.js'
 import {civic,isTown,staffCount} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
-import {population,populationCost} from '../web/population.js'
+import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {archeryRange} from '../web/archery.js'
 import {damage,structureID} from './damage.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
@@ -71,6 +71,18 @@ export function createGame(count=2,input) {
   return game
 }
 
+// Apply the lobby selection once, before the first tick. Preserve seat IDs,
+// map resources and the entity allocator even when a starting army is absent.
+export function withRoles(game,roles){
+  if(game.tick!==0||game.roles!==undefined||!Array.isArray(roles)||roles.length!==game.players.length||
+    game.players.some((_,i)=>!isPlayerRole(roles[i])&&roles[i]!=='closed'&&roles[i]!=='observer'))
+    throw new RangeError('seat roles')
+  const match=structuredClone(game)
+  match.roles=roles.slice()
+  match.entities=match.entities.filter(e=>e.owner<0||isPlayerRole(match.roles[e.owner]))
+  return match
+}
+
 function pay(player,kind,price=costs[kind]) {
   const entries = Object.entries(price)
   if (entries.some(([key,n]) => player[key]<n)) return false
@@ -81,7 +93,9 @@ function pay(player,kind,price=costs[kind]) {
 // Fixed teams are assigned before the first tick. Legacy matches and
 // free-for-all rooms have no team array and each seat fights independently.
 export function hostile(game,a,b){
-  return a>=0 && b>=0 && a!==b && (!game.teams || game.teams[a]!==game.teams[b])
+  return a>=0 && b>=0 && a!==b &&
+    (!game.roles || (isPlayerRole(game.roles[a]) && isPlayerRole(game.roles[b]))) &&
+    (!game.teams || game.teams[a]!==game.teams[b])
 }
 
 function contenders(game){
@@ -92,7 +106,7 @@ function contenders(game){
 export function command(game,owner,cmd) {
   if (game.winner !== null) return 'finished'
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
-  if (game.players[owner].resigned) return 'finished'
+  if (game.players[owner].resigned || (game.roles&&!isPlayerRole(game.roles[owner]))) return 'finished'
   if (cmd.type==='resign') {
     // A resignation acts only on the authenticated seat. Never let a second
     // command in the same tick eliminate the last remaining side too.

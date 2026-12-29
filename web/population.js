@@ -2,12 +2,17 @@ import {archery} from './archery.js'
 
 const places=new Map(archery.map(unit=>[unit.id,unit.population]))
 export const populationCost=unit=>places.get(unit)??1
+export const isPlayerRole=role=>role==='human'||role==='computer'
 
 // Only count the owner's visible forces and reservations. Research and
 // upgrades share the same queues but do not create an additional unit.
 export function population(game,owner){
   const limit=game.settings?.worldLimit
-  const capacity=limit?Math.floor(limit/game.players.length):200
+  // The world limit is split at launch (manual p. 88). A later resignation
+  // does not change the remaining players' capacities.
+  if(game.roles&&!isPlayerRole(game.roles[owner]))
+    return {active:0,reserved:0,capacity:0,free:0}
+  const capacity=limit?Math.floor(limit/(game.roles?.filter(isPlayerRole).length??game.players.length)):200
   let active=0,reserved=0
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue

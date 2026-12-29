@@ -79,3 +79,45 @@ test('all four chat audiences route by seat and never disclose private recipient
   delete room.data.game.teams
   send(undefined,undefined,[0,2])
 })
+
+test('failed seat release preserves key, votes and socket until a durable replacement',()=>{
+  const room=setup()
+  room.ready[0]=false
+  let code
+  room.clients.get(1).close=value=>code=value
+  const release={type:'slot',seat:1,role:'computer',confirm:true}
+  const before=structuredClone(room.data)
+  assert.ok(configure(room,0,release,()=>false))
+  assert.deepEqual(room.data,before)
+  assert.equal(code,undefined)
+  assert.equal(room.ready[1],true)
+  assert.equal(configure(room,0,release,data=>{
+    checkSave(data)
+    assert.equal(data.seats[1],null)
+    assert.equal(code,undefined)
+    return true
+  }),undefined)
+  assert.equal(code,4002)
+  assert.equal(room.clients.has(1),false)
+  assert.deepEqual(room.ready,[false,false,false])
+})
+
+test('inconsistent seat credentials and replay roles cannot be loaded',()=>{
+  const room=setup()
+  room.ready.fill(false)
+  room.clients.delete(1)
+  configure(room,0,{type:'slot',seat:1,role:'closed',confirm:true},()=>true)
+  checkSave(room.data)
+  const checkBad=data=>assert.throws(()=>checkSave(data),IncompatibleSave)
+  checkBad({...room.data,seats:['a','stale','c']})
+  checkBad({...room.data,roles:['human','bad','human']})
+  checkBad({...room.data,roles:['closed','closed','human']})
+  room.ready=[true,false,true]
+  configure(room,0,{type:'start'},()=>true)
+  const data=room.data
+  assert.deepEqual(data.game.roles,['human','closed','human'])
+  checkSave(data)
+  checkBad({...data,game:{...data.game,roles:['human','computer','human']}})
+  checkBad({...data,game:{...data.game,roles:undefined}})
+  checkBad({...data,roles:data.game.roles})
+})

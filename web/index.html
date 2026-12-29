@@ -72,11 +72,13 @@
     <button type="button" id="solo">Neue Partie gegen Computer</button>
     <h3>Mehrspieler</h3>
     <p>Für eine gemeinsame Partie denselben Raum in getrennten Browserprofilen öffnen.</p>
+    <p id="join-error" role="alert" hidden>Dein bisheriger Zugang ist ungültig. Du kannst erneut einem freien Platz beitreten.</p>
     <div class="room-grid">
       <label>Raum <input name="room" required pattern="[a-zA-Z0-9_\-]{1,48}" maxlength="48" spellcheck="false"></label>
       <label>Plätze <input name="count" type="number" value="2" min="2" max="8" required></label>
     </div>
-    <label class="team-option"><input name="lobby" type="checkbox" value="1"> Vor dem Start Teams wählen und auf alle Spieler warten</label>
+    <label class="team-option"><input name="lobby" type="checkbox" value="1"> Vor dem Start Teams und Plätze festlegen</label>
+    <label class="team-option"><input name="observe" type="checkbox" value="1"> Als Beobachter beitreten</label>
     <div class="lobby-actions">
       <button type="submit">Beitreten</button>
       <button type="button" id="cancel">Zurück</button>
@@ -98,6 +100,7 @@
         <label>Mein Team <select id="team"></select></label>
         <button id="ready" aria-pressed="false">Bereit</button>
       </div>
+      <label class="team-option"><input id="observe" type="checkbox"> Als Beobachter teilnehmen</label>
       <button id="start-match" hidden disabled>Partie starten</button>
     </div>
     <div class="waiting-chat">
@@ -114,6 +117,15 @@
     </div>
   </div>
   <p id="waiting-error" role="alert" hidden></p>
+</dialog>
+<dialog id="confirm-slot" aria-labelledby="slot-title">
+  <h2 id="slot-title">Platz neu vergeben?</h2>
+  <p id="slot-target"></p>
+  <p>Der bisherige Zugang wird dauerhaft entfernt. Eine bestehende Verbindung wird getrennt.</p>
+  <div class="lobby-actions">
+    <button id="slot-no" autofocus>Abbrechen</button>
+    <button id="slot-yes">Platz neu vergeben</button>
+  </div>
 </dialog>
 <dialog id="confirm-resign" aria-labelledby="resign-title">
   <h2 id="resign-title">Partie aufgeben?</h2>

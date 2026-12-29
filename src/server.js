@@ -1,7 +1,7 @@
-import {configure,chat} from './lobby.js'
+import {configure,chat,rolesFor} from './lobby.js'
 import {checkSave,IncompatibleSave,saveMatch,interval} from './saves.js'
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
-import { botCommands } from './bot.js'
+import { runComputers } from './computers.js'
 import { settingsFor } from '../web/epochs.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
@@ -99,7 +99,7 @@ export async function createMatchServer({
   }
 
   function broadcast(room) {
-    const lobby=room.data.lobby?{teams:room.data.lobby,ready:room.ready}:undefined
+    const lobby=room.data.lobby?{teams:room.data.lobby,ready:room.ready,roles:rolesFor(room.data)}:undefined
     const online = [...room.clients.keys()]
     for (const [player, socket] of room.clients) {
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
@@ -132,8 +132,8 @@ export async function createMatchServer({
       try { msg = JSON.parse(raw.toString()) } catch { return reject('Ungültiges JSON') }
       if (binary || !msg || typeof msg !== 'object') return reject('Ungültige Nachricht')
       if (!room) {
-        const { room: name, token, count = 2, solo = false, lobby = false } = msg
-        if (typeof lobby !== 'boolean' || (solo && lobby) || typeof solo !== 'boolean' || (solo && count !== 2) || msg.type !== 'join' || typeof name !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(name) ||
+        const { room: name, token, count = 2, solo = false, lobby = false, observe = false } = msg
+        if (typeof observe !== 'boolean' || typeof lobby !== 'boolean' || (solo && lobby) || typeof solo !== 'boolean' || (solo && count !== 2) || msg.type !== 'join' || typeof name !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(name) ||
             !Number.isInteger(count) || count < 2 || count > 8 || (token != null && typeof token !== 'string'))
           return reject('Ungültige Raumdaten')
         let match
@@ -148,18 +148,23 @@ export async function createMatchServer({
           return reject('Dieser Raum verwendet einen anderen Spielmodus')
         }
         const { seats } = match.data
-        player = seats.indexOf(token ? digest(token) : null)
+        const roles=match.data.lobby?rolesFor(match.data):match.data.game.roles
+        if(observe&&!token&&!match.data.lobby){
+          if(!match.clients.size)rooms.delete(name)
+          return reject('observe')
+        }
+        player=token?seats.indexOf(digest(token)):roles?roles.indexOf('open'):seats.indexOf(null)
         if (player === -1) {
           if (!match.clients.size) rooms.delete(name)
           return reject(token ? 'Ungültiger Zugang' : 'Raum voll')
         }
         const key = token || randomBytes(32).toString('hex')
         if (!token) {
-          seats[player] = digest(key)
-          if (!save(match)) {
-            seats[player] = null
-            return reject('Speichern fehlgeschlagen')
-          }
+          const next={...match.data,seats:seats.with(player,digest(key))}
+          if(match.data.lobby)next.roles=roles.with(player,observe?'observer':'human')
+          if(!save(match,false,next))return reject('Speichern fehlgeschlagen')
+          match.data=next
+          if(observe)match.ready.fill(false)
         }
         clearTimeout(timeout)
         room = match
@@ -171,7 +176,7 @@ export async function createMatchServer({
         return broadcast(room)
       }
       if (room.clients.get(player) !== socket) return
-      if(msg.type==='team'||msg.type==='ready'||msg.type==='start'){
+      if(['team','ready','start','slot','observe'].includes(msg.type)){
         const error=configure(room,player,msg,data=>save(room,false,data))
         if(error)return reject(error)
         return broadcast(room)
@@ -221,13 +226,8 @@ export async function createMatchServer({
           continue
         }
         if (room.data.game.winner == null) {
-          const {game, fog, solo} = room.data
-          if (solo && game.tick % 10 === 0) {
-            for (const cmd of botCommands(playerView(game, 1, fog[1]), 1)) {
-              if (canTarget(game, fog[1], cmd) && !command(game, 1, cmd))
-                recordOrder(room.data, 1, null, cmd)
-            }
-          }
+          const {game}=room.data
+          runComputers(room.data,command)
           step(room.data.game)
           room.data.fog = updateVision(room.data.game, room.data.fog)
           checkpoint(room.data)

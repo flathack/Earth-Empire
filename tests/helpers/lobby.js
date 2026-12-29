@@ -1,0 +1,71 @@
+import { once } from 'node:events'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { WebSocket } from 'ws'
+import { createMatchServer } from '../../src/server.js'
+
+export const room = 'river'
+
+// Keep the first state even when welcome and state arrive in a single frame
+// batch. Waiting for the next broadcast would mask stale reconnect snapshots.
+export async function setup(t) {
+  const saveDir = await mkdtemp(join(tmpdir(), 'earth-lobby-'))
+  let server
+  async function stop() {
+    if (server) await server.shutdown()
+    server = null
+  }
+  t.after(async () => {
+    await stop()
+    await rm(saveDir, { recursive:true, force:true })
+  })
+  async function start() {
+    server = await createMatchServer({ saveDir })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+  }
+  async function connect() {
+    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/ws')
+    await once(ws, 'open')
+    const messages = []
+    ws.on('message', raw => messages.push(JSON.parse(raw)))
+    const send = msg => ws.send(JSON.stringify(msg))
+    async function receive(type, check = () => true) {
+      const signal = AbortSignal.timeout(3500)
+      for (;;) {
+        // Read each stream in order. Never reuse an earlier roster when a
+        // seat changes roles twice, or discard another stream's chat.
+        const index = messages.findIndex(msg => msg.type === type)
+        if (index >= 0) {
+          const [msg] = messages.splice(index, 1)
+          if (check(msg)) return msg
+          continue
+        }
+        if (type !== 'error') {
+          const error = messages.find(msg => msg.type === 'error')
+          if (error) throw Error(error.message)
+        }
+        await once(ws, 'message', { signal })
+      }
+    }
+    return {
+      send,
+      async join(options = {}) {
+        send({ type:'join', room, ...options })
+        return receive('welcome')
+      },
+      async reject(msg) {
+        send(msg)
+        await receive('error')
+      },
+      state: check => receive('state', check),
+      chat: () => receive('chat'),
+      lobbyChat: () => receive('lobby-chat'),
+      closed: async () => (await once(ws, 'close', { signal:AbortSignal.timeout(3500) }))[0],
+      close: async () => { ws.close(); await once(ws, 'close') },
+    }
+  }
+  await start()
+  return { connect, stop, start, snapshot: () => readFile(join(saveDir, room+'.json'), 'utf8') }
+}

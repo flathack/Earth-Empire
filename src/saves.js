@@ -1,10 +1,29 @@
-import {validTeams} from './lobby.js'
+import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
 import {rules} from './replay.js'
 import {settingsFor} from '../web/epochs.js'
 
 export const interval=100,slots=3
 export class IncompatibleSave extends Error {}
+
+// Read old rooms without role metadata, but never silently turn a recorded
+// computer into a claimable seat or attach a saved key to a closed slot.
+function validRoster({lobby,roles,game,seats,solo,replay}){
+  const initial=replay?.initial?.game?.roles
+  if(roles===undefined&&game.roles===undefined&&initial===undefined)return true
+  const waiting=lobby!==undefined
+  const roster=waiting?roles:game.roles
+  if(solo||!Array.isArray(roster)||roster.length!==seats.length||!connectedRole(roster[0]))return false
+  if(waiting){
+    if(game.roles!==undefined||initial!==undefined)return false
+  }else if(roles!==undefined||!game.teams||!opposingTeams(game.teams,roster)||
+    roster.filter(connectedRole).length<2||
+    (replay&&JSON.stringify(initial)!==JSON.stringify(roster)))return false
+  return roster.every((role,i)=>{
+    if(connectedRole(role))return typeof seats[i]==='string'&&!!seats[i]
+    return seats[i]===null&&(role==='computer'||role==='closed'||(waiting&&role==='open'))
+  })
+}
 
 export function checkSave(data){
   if(data.version!==1||!Array.isArray(data.seats)||data.seats.length!==data.game?.players?.length)
@@ -19,6 +38,7 @@ export function checkSave(data){
        (replay&&JSON.stringify(game.teams)!==JSON.stringify(replay.initial?.game?.teams)))
       throw new IncompatibleSave('Ungültige Teamzuordnung')
   }
+  if(!validRoster(data))throw new IncompatibleSave('Ungültige Platzvergabe')
   const settings=data.game.settings
   const initial=data.replay?.initial?.game?.settings
   if(settings===undefined&&initial===undefined)return // Early river scenarios.

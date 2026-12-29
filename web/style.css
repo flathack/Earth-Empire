@@ -48,8 +48,8 @@ section{max-height:43vh;overflow:auto;pointer-events:auto}
 #actions button.upgrade{border-color:#d6b772;background:#594729}
 #actions button.upgrade:hover{background:#786137}
 #actions select{font-size:13px;color:#ffe5ac;background:#263a30;padding:7px 10px}
-#lobby .team-option{margin-top:12px;display:flex;align-items:center;gap:8px;cursor:pointer}
-#lobby [name=lobby]{width:17px;height:17px;flex-shrink:0;margin:0;accent-color:#c4a265;cursor:pointer}
+#lobby .team-option,#waiting .team-option{margin-top:12px;display:flex;align-items:center;gap:8px;cursor:pointer}
+#lobby .team-option input,#observe{width:17px;height:17px;flex-shrink:0;margin:0;accent-color:#c4a265;cursor:pointer}
 #resign{width:100%;margin-top:14px;background:transparent;color:#e3bbaa;border-color:#97695b}
 #resign:hover,#resign-yes{background:#713e31;color:#fff4d9}
 #resign-yes:hover{background:#874733}
@@ -58,7 +58,10 @@ section{max-height:43vh;overflow:auto;pointer-events:auto}
 #switch-room{flex-shrink:0}
 #waiting-settings,#waiting-hint{color:#dacaaf;margin:10px 0}
 #seats{border-block:1px solid #ab94686b}
-#seats>div{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:6px;padding:8px}
+#seats>div{display:grid;grid-template-columns:1.2fr 1.4fr 1fr .85fr;align-items:center;gap:6px;padding:5px 8px;min-height:40px}
+#seats select{min-width:0;width:100%;padding:5px;font-size:13px}
+#slot-yes{background:#713e31}
+#slot-yes:hover{background:#874733}
 #seats>div+div{border-top:1px solid #ab946833}
 #seats .self{background:#37453b}
 #seats span:last-child{text-align:right;color:#c5bca8}
@@ -66,7 +69,9 @@ section{max-height:43vh;overflow:auto;pointer-events:auto}
 #ready{background:#525d3c;border-color:#cab27e}
 #ready[aria-pressed=true]{background:#263a30}
 #ready:hover{background:#65754a}
-#waiting-error{color:#ffb799}
+#waiting-error,#lobby #join-error{color:#ffb799}
+#stock[hidden]{display:none}
+#stock[hidden]+#chat-toggle{margin-left:auto}
 .invite-row,.chat-entry{display:flex;gap:8px;align-items:end;margin-top:16px}
 .invite-row label,.chat-entry label{flex:1;min-width:0;color:#dacaaf}
 .invite-row input,.chat-entry input{display:block;width:100%;margin-top:4px;cursor:text;background:#1f302a;color:#fff4d9}
@@ -78,15 +83,16 @@ section{max-height:43vh;overflow:auto;pointer-events:auto}
 #room{max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #chat-toggle{white-space:nowrap}
 @media(max-width:1130px){header:has(#chat-toggle:not([hidden])) strong{display:none}}
-#waiting{width:min(846px,calc(100vw - 24px))}
-.waiting-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+#waiting{width:min(958px,calc(100vw - 24px))}
+.waiting-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:26px}
 .waiting-chat{display:flex;flex-direction:column;min-width:0}
 #waiting-messages{flex:1 1 88px;margin-top:8px;padding:0 10px;background:#0d1714;border:1px solid #ab946854}
 #start-match{width:100%;margin-top:14px}
 #start-match:enabled{color:#141e1b;background:#e6c892}
 #start-match:enabled:hover{background:#ffe5ac}
 #waiting :disabled{cursor:default;opacity:.62}
-@media(max-width:730px){.waiting-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:835px){.waiting-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){#seats>div{grid-template-columns:1fr 1.4fr}}
 #chat-feed{position:fixed;left:20px;top:82px;pointer-events:none;max-width:min(440px,45vw);max-height:40dvh;overflow:hidden}
 #chat-feed p{background:#0d1714ed;padding:5px 10px;width:fit-content}
 #team-chat{max-height:calc(100dvh - 100px);overflow-y:auto}
@@ -96,3 +102,6 @@ section{max-height:43vh;overflow:auto;pointer-events:auto}
 #chat-recipients label{display:flex;align-items:center;gap:4px;cursor:pointer}
 #chat-recipients input{accent-color:#c4a265}
 #chat-recipients small{margin:0}
+/* The roster is still editable, so the preview's stocks and unit counts
+   do not yet describe the actual starting armies. */
+body:has(#waiting[open]) :is(#stock,#age,footer section,#map){visibility:hidden}

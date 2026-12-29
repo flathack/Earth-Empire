@@ -30,7 +30,7 @@ Der Server filtert fremde Einheiten und Ressourcen nach Sichtweite. Gebäude und
 
 ### Teamspiel
 
-Oben rechts einen neuen Raum mit zwei bis acht Plätzen anlegen und **Vor dem Start Teams wählen** aktivieren. Den Einladungslink in getrennten Browserprofilen öffnen. Sobald alle Spieler ihr Team gewählt und **Bereit** gedrückt haben, startet Spieler 1 die Partie. Verbündete teilen die Sicht. Die Eingabetaste öffnet den Chat. [Anleitung, Bilder und Prüfungen](docs/teamspiel.md)
+Oben rechts einen neuen Raum mit zwei bis acht Plätzen anlegen und **Vor dem Start Teams wählen** aktivieren. Den Einladungslink in getrennten Browserprofilen öffnen. Der Gastgeber kann freie Plätze schließen oder mit einer KI besetzen und selbst als Beobachter teilnehmen. Sobald alle Teilnehmer **Bereit** gedrückt haben und zwei gegnerische Seiten besetzt sind, startet der Gastgeber die Partie. Verbündete teilen die Sicht. Die Eingabetaste öffnet den Chat. [Anleitung, Bilder und Prüfungen](docs/teamspiel.md)
 
 ### Entwicklung
 
