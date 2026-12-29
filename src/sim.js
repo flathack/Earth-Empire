@@ -1,3 +1,4 @@
+import {tributeQuote,resources} from '../web/tribute.js'
 import {seesContact} from './visibility.js'
 import {formations} from '../web/formations.js'
 import {marchSlots} from '../web/march.js'
@@ -27,7 +28,7 @@ export const costs = {
   research: { food: 100, wood: 100 },
 }
 const duration = {villager:56,soldier:64,research:80}
-const health = { house:buildings.house.hp, archery:archeryRange.hp, town:civic.town.hp, settlement:civic.settlement.hp, granary:civic.granary.hp, farm:100, barracks: 1500, villager: 65, soldier: 85 }
+const health = { house:buildings.house.hp, university:buildings.university.hp, archery:archeryRange.hp, town:civic.town.hp, settlement:civic.settlement.hp, granary:civic.granary.hp, farm:100, barracks: 1500, villager: 65, soldier: 85 }
 const yields = { farm:'food', tree: 'wood', berries: 'food', stone: 'stone', gold: 'gold', iron: 'iron' }
 const starts = [[-10,16],[10,-16],[25,23],[-25,-23],[-33,34],[33,-34],[2,38],[-2,-38]]
 const mobile = e => e.type === 'villager' || e.type === 'soldier'
@@ -98,15 +99,36 @@ export function hostile(game,a,b){
     (!game.teams || game.teams[a]!==game.teams[b])
 }
 
-function contenders(game){
+export function contenders(game){
   return new Set(game.entities.filter(e=>e.owner>=0&&e.hp>0&&!game.players[e.owner].resigned&&
-    (!game.movement||!e.planned)&&!['farm','granary','house'].includes(e.type)).map(e=>e.owner))
+    (!game.movement||!e.planned)&&!['farm','granary','house','university'].includes(e.type)).map(e=>e.owner))
 }
 
 export function command(game,owner,cmd) {
   if (game.winner !== null) return 'finished'
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
   if (game.players[owner].resigned || (game.roles&&!isPlayerRole(game.roles[owner]))) return 'finished'
+  if(cmd.type==='tribute'){
+    const sender=game.players[owner]
+    const quote=tributeQuote(cmd.gifts,sender)
+    if(!quote)return 'tribute'
+    const alive=contenders(game)
+    if(!alive.has(owner))return 'finished'
+    // Validate the entire batch before touching any stock. Diplomacy does
+    // not restrict gifts, even to a hostile or temporarily disconnected seat.
+    for(const gift of cmd.gifts){
+      if(gift.to===owner||!alive.has(gift.to)||
+         (game.roles&&!isPlayerRole(game.roles[gift.to])))return 'tribute'
+      const recipient=game.players[gift.to]
+      if(resources.some(k=>!Number.isSafeInteger(recipient[k]+(gift[k]??0))))return 'tribute'
+    }
+    if(resources.some(k=>sender[k]<quote.total[k]))return 'resources'
+    for(const k of resources)sender[k]-=quote.total[k]
+    for(const gift of cmd.gifts){
+      for(const k of resources)game.players[gift.to][k]+=gift[k]??0
+    }
+    return null
+  }
   if (cmd.type==='resign') {
     // A resignation acts only on the authenticated seat. Never let a second
     // command in the same tick eliminate the last remaining side too.
@@ -250,7 +272,7 @@ export function command(game,owner,cmd) {
     } else {
       const structure=kind??'barracks'
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
-      if(structure==='archery'?!canBuildRange(p):['farm','granary'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
+      if(structure==='archery'?!canBuildRange(p):['farm','granary','university'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
       const {error,granary}=checkSite(game.entities,owner,structure,cmd)
       if(error)return error

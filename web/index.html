@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <canvas id="world"></canvas>
-<header><strong>EARTH EMPIRE</strong><div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div><div id="stock"></div><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="room">Partie</button></header>
+<header><strong>EARTH EMPIRE</strong><div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div><div id="stock"></div><button id="tribute-open" hidden aria-controls="tribute-dialog" aria-haspopup="dialog">Tribut</button><button id="chat-toggle" hidden aria-controls="team-chat" aria-expanded="false">Chat</button><button id="room">Partie</button></header>
 <div id="notice" role="status">Die Flusslandschaft wird geladen …</div>
 <div id="lost" role="alert" hidden><p>Grafikverbindung verloren. Die Partie läuft weiter.</p><button id="reload">Mit niedriger Auflösung neu laden</button></div>
 <div id="box" hidden></div>
@@ -34,6 +34,29 @@
 <aside><span id="status"></span><br>Linksklick · Auswählen &nbsp; Rechtsklick · Auftrag<br>WASD · Kamera &nbsp; Rad · Zoom &nbsp; Q/E · Drehen</aside>
 <canvas id="map" width="172" height="172" title="Linksklick · Kamera, Rechtsklick · Bewegen oder Sammelpunkt"></canvas>
 </footer>
+<dialog id="tribute-dialog" aria-labelledby="tribute-title" aria-describedby="tribute-help">
+  <h2 id="tribute-title">Tribute</h2>
+  <p id="tribute-help">Linksklick +100 · Rechtsklick −100 · Die Gebühr zahlst du zusätzlich.</p>
+  <div class="tribute-scroll">
+    <table aria-labelledby="tribute-title">
+      <thead>
+        <tr id="tribute-labels"><th>Empfänger</th></tr>
+        <tr id="tribute-stock"><th scope="row">Vorrat</th></tr>
+      </thead>
+      <tbody id="tribute-rows"></tbody>
+      <tfoot>
+        <tr id="tribute-fees"><th scope="row">Gebühr</th></tr>
+        <tr id="tribute-totals"><th scope="row">Gesamtkosten</th></tr>
+      </tfoot>
+    </table>
+  </div>
+  <p id="tribute-error" role="status" hidden>Rohstoffe fehlen</p>
+  <div class="tribute-actions">
+    <button id="tribute-clear">Zurücksetzen</button>
+    <button id="tribute-cancel">Abbrechen</button>
+    <button id="tribute-send" disabled>Tribut senden</button>
+  </div>
+</dialog>
 <dialog id="lobby" aria-labelledby="lobby-title">
   <form method="get">
     <div class="lobby-title">

@@ -1,3 +1,4 @@
+import {contenders} from './sim.js'
 import {configure,chat,rolesFor} from './lobby.js'
 import {checkSave,IncompatibleSave,saveMatch,interval} from './saves.js'
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
@@ -103,12 +104,22 @@ export async function createMatchServer({
     }
   }
 
+  // Unclaimed seats in a drop-in room have starting units but no player.
+  // This transport-level check does not belong in the replay simulation.
+  function activeSeats({game,seats,lobby}){
+    if(lobby||game.winner!==null||!game.entities)return []
+    const alive=contenders(game)
+    return game.players.flatMap((_,i)=>alive.has(i)&&(seats[i]||game.roles?.[i]==='computer')?[i]:[])
+  }
+
   function broadcast(room) {
+    const active=activeSeats(room.data)
     const lobby=room.data.lobby?{teams:room.data.lobby,ready:room.ready,roles:rolesFor(room.data)}:undefined
     const online = [...room.clients.keys()]
     for (const [player, socket] of room.clients) {
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
       const game = playerView(room.data.game, player, room.data.fog[player])
+      game.eligibleRecipients=active.includes(player)?active.filter(i=>i!==player):[]
       socket.send(JSON.stringify({ type: 'state', game, online, lobby }))
     }
   }
@@ -197,9 +208,17 @@ export async function createMatchServer({
       lastSeq = msg.seq
       try {
         if (!canTarget(room.data.game, room.data.fog[player], msg.cmd)) return reject('target')
+        if(msg.cmd.type==='tribute'){
+          const active=activeSeats(room.data)
+          if(!Array.isArray(msg.cmd.gifts)||msg.cmd.gifts.some(g=>!active.includes(g?.to)))return reject('tribute')
+        }
         const error = command(room.data.game, player, msg.cmd)
-        if (error) reject(error)
-        else recordOrder(room.data, player, msg.seq, msg.cmd)
+        if (error) return reject(error)
+        recordOrder(room.data, player, msg.seq, msg.cmd)
+        if(msg.cmd.type==='tribute'){
+          const packet=JSON.stringify({type:'tribute',from:player,recipients:msg.cmd.gifts.map(g=>g.to)})
+          for(const peer of room.clients.values())if(peer.readyState===WebSocket.OPEN)peer.send(packet)
+        }
       } catch {
         reject('Ungültiger Befehl')
       }

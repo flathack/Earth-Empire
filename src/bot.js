@@ -12,7 +12,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
 const defenceRadius=17
-const threat = { soldier:0, villager:1, barracks:2, archery:2, house:3, town:3, capital:3, settlement:4, granary:4, farm:5 }
+const threat = { soldier:0, villager:1, barracks:2, archery:2, house:3, town:3, capital:3, settlement:4, granary:4, university:4, farm:5 }
 
 // Manual p. 30 describes Medium as the default. AoC readme_aoc.txt
 // (Difficulty Settings) specifies relative aggression and frequency. Neither
@@ -30,7 +30,7 @@ function siteFor(town,entities) {
     if (Math.abs(x)>48 || Math.abs(z)>48 || Math.abs(z)<6) continue
     const site={x,z}
     if (entities.every(e=>distance(e,site)>=(isDepot(e.type)?5.25:
-        e.type==='barracks'||e.type==='archery'?4.25:e.owner<0?3.05:2.35))) return site
+        e.type==='barracks'||e.type==='archery'||e.type==='university'?4.25:e.owner<0?3.05:2.35))) return site
   }
   return null
 }

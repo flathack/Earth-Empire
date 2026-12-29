@@ -40,6 +40,9 @@ export const technologies=Object.entries(lines).flatMap(([resource,rows])=>
     requires:rows[index-1]?.[0],site:resource==='farm'?'granary':'town',
     ticks:resource==='farm'?60:80,
   })))
+// Technology 69, effect 937 sets the tribute fee to 25 per 100.
+technologies.push({id:'commercialLaw',epoch:5,price:{wood:100,iron:100},site:'university',
+  de:'Handelsrecht',en:'Commercial Law',ticks:50,fee:25})
 export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
 export function available(player,tech){
   return player.epoch>=tech.epoch && !player.tech.includes(tech.id) &&

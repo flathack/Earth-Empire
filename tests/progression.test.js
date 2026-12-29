@@ -87,7 +87,8 @@ test('previous research at start, all five economic chains and locked follow-up 
     assert.equal(order(g,site,'research',{kind:tech.id}),null)
     tick(g,tech.ticks)
   }
-  assert.equal(p.tech.length,22)
+  assert.equal(p.tech.length,23)
+  assert.ok(p.tech.includes('commercialLaw'))
   for(const source of ['tree','stone','farm','iron','gold'])assert.ok(harvestCost(p,source)<1700)
   const early=createGame()
   assert.equal(order(early,find(early,'town'),'research',{kind:'saw'}),'epoch')

@@ -10,6 +10,7 @@ import {setupSettings} from './settings.js'
 import {technologies,available} from './research.js'
 import {difficultyLabel,t} from './language.js'
 import {teamRoom,outcome,onlineCount} from './team-room.js'
+import {tributeDialog} from './tribute-ui.js'
 import {view} from './view.js'
 const $=id=>document.getElementById(id)
 const canvas=$('world'),lobby=$('lobby')
@@ -64,7 +65,7 @@ $('reload').onclick=()=>{
   location.assign(url)
 }
 const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.',0);throw error})
-const names={house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={university:'Universität',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
 const marchLabels={
@@ -72,6 +73,7 @@ const marchLabels={
   deep:'Tiefer Keil',shallow:'Flacher Keil',circle:'Kreis nach vorn',outward:'Kreis nach außen'
 }
 const errors={
+  tribute:'Tribut abgelehnt.',
   slot:'Platzänderung abgelehnt.',observe:'Rollenwechsel abgelehnt.',participants:'Mindestens zwei Personen müssen teilnehmen.',
   lobby:'Die Partie hat noch nicht begonnen.',team:'Teamwahl ungültig.',
   opponents:'Mindestens zwei gegnerische Teams bilden.',ready:'Bereitschaft konnte nicht geändert werden.',
@@ -83,6 +85,7 @@ const teams=teamRoom(room,packet=>{
   ws.send(JSON.stringify(packet))
   return true
 },()=>send('resign'),solo)
+const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice)
 function observer(){
   return game?.roles?.[player]==='observer'
 }
@@ -150,7 +153,7 @@ function refresh(){
   }
   if(unit)$('info').textContent+=' · '+t('Angriff')+' '+unit.attack+' · '+t('Reichweite')+' '+unit.range
   const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
-  const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'))
+  const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'||b.type==='university'))
     .flatMap(b=>b.queue.map(q=>q.kind))
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier'].includes(e.type))
   const choice=selectedFormation(units)
@@ -193,7 +196,7 @@ function refresh(){
     })
     build('barracks')
     if(canBuildRange(p))build('archery')
-    if(p.tech&&p.epoch>=3){build('granary');build('farm')}
+    if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
   }
   if(e.type==='barracks'||e.type==='archery'){
     if(!p.upgrades)action('Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
@@ -223,9 +226,9 @@ function refresh(){
   }
   for(const tech of technologies){
     if(!p.tech||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
-    const button=action(tech[lang]+' · '+tech.price.food+' '+names.food+' + '+tech.price.wood+' '+names.wood,
+    const button=action(tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    button.title=names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')+' · '+tech.ticks/10+' s'
+    button.title=tech.fee?t('Tributgebühr')+' · '+tech.fee+' % · '+tech.ticks/10+' s':names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')+' · '+tech.ticks/10+' s'
     button.disabled=civilQueue.includes(tech.id)
   }
   if(['town','capital','barracks','archery'].includes(e.type)){
@@ -244,12 +247,14 @@ function connect(){
     $('waiting').close()
     $('status').textContent='offline'
     $('actions').replaceChildren()
+    tributes.disconnect()
     game=null
     notice(message,0)
   }
   ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
   ws.onmessage=event=>{
     const m=JSON.parse(event.data)
+    if(m.type==='tribute')return tributes.receive(m)
     if(m.type==='chat'||m.type==='lobby-chat')return teams.receive(m)
     if(m.type==='error'){
       if(!joined&&token&&m.message==='Ungültiger Zugang'){
@@ -272,6 +277,7 @@ function connect(){
     if(m.type!=='state')return
     game=m.game
     teams.sync(m,player)
+    tributes.sync(m,player)
     if(!focused&&!m.lobby){
       if(solo||game.roles?.includes('computer')){
         $('ai-difficulty').textContent=difficultyLabel(game.settings)
@@ -295,6 +301,7 @@ function connect(){
   ws.onclose=e=>{
     if(e.code===4002)return releaseSeat('Der Gastgeber hat deinen Platz neu vergeben.')
     const reason=e.code===4001?'Spielplatz in einem anderen Fenster geöffnet':'Verbindung wird wiederhergestellt …'
+    tributes.disconnect()
     teams.disconnected(reason)
     notice(reason,0)
     if(e.code===4001)return

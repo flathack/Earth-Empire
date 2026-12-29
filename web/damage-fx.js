@@ -9,6 +9,7 @@ const vents=new Map([
   ['settlement', [.13,2.50,-.14]],
   ['barracks',   [.63,3.10,.44]],
   ['archery',    [.28,2.64,-.72]],
+  ['university', [.48,3.32,.19]],
   ['granary',    [.32,2.51,.19]],
   ['farm',       [.21,.77,-.32]]
 ])

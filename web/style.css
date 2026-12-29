@@ -76,7 +76,7 @@ section{max-height:43vh;overflow:auto;pointer-events:auto}
 #ready:hover{background:#65754a}
 #waiting-error,#lobby #join-error{color:#ffb799}
 #stock[hidden]{display:none}
-#stock[hidden]+#chat-toggle{margin-left:auto}
+#stock[hidden]~#chat-toggle{margin-left:auto}
 .invite-row,.chat-entry{display:flex;gap:8px;align-items:end;margin-top:16px}
 .invite-row label,.chat-entry label{flex:1;min-width:0;color:#dacaaf}
 .invite-row input,.chat-entry input{display:block;width:100%;margin-top:4px;cursor:text;background:#1f302a;color:#fff4d9}
@@ -118,4 +118,47 @@ body:has(#waiting[open]) :is(#stock,#age,footer section,#map){visibility:hidden}
   #lobby label{gap:2px}
   #lobby :is(select,input:not([type=checkbox]),button){padding-block:5px}
   #lobby .team-option,#lobby .lobby-actions,#solo,#resign{margin-top:8px}
+}
+#tribute-dialog{width:min(720px,calc(100vw - 24px))}
+#tribute-title{margin:0}
+#tribute-help{color:#dacaaf;margin:8px 0 16px}
+.tribute-scroll{overflow:auto}
+.tribute-scroll table{border-collapse:collapse;width:100%;text-align:center;font-variant-numeric:tabular-nums}
+.tribute-scroll th{color:#ffe5ac;font-weight:500}
+.tribute-scroll th:first-child{text-align:left;position:sticky;left:0;background:#141e1b}
+.tribute-scroll :is(th,td){padding:6px 4px}
+.tribute-scroll thead,.tribute-scroll tbody{border-bottom:1px solid #ab94686b}
+.tribute-scroll button{width:100%;min-width:58px;padding:8px}
+.tribute-scroll .chosen{background:#565d3e;border-color:#e6c892}
+#tribute-stock,#tribute-fees{color:#dacaaf}
+#tribute-totals{font-weight:600}
+#tribute-totals .short,#tribute-error{color:#ffb799}
+.tribute-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.tribute-actions button{margin:0}
+#tribute-clear{margin-right:auto}
+#tribute-send:enabled{color:#141e1b;background:#e6c892}
+#tribute-send:enabled:hover{background:#ffe5ac}
+.tribute-event{color:#ffe5ac}
+@media(max-width:1250px){header:has(#tribute-open:not([hidden])) strong{display:none}}
+@media(max-width:850px){
+  header{flex-wrap:wrap;padding:6px 10px}
+  #era{margin-right:auto}
+  #stock{flex-basis:100%;order:1;font-size:12px;justify-content:space-between}
+  #stock small{margin:0}
+  header button{padding:6px 8px}
+}
+#tribute-rows small{display:block;margin:0;font-weight:400}
+#tribute-rows .ally{color:#b5e5a1}
+#tribute-rows .enemy{color:#f3b49b}
+@media(max-width:570px){
+  .tribute-scroll :is(table,thead,tbody,tfoot){display:block}
+  .tribute-scroll tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;font-size:12px;padding-block:4px}
+  .tribute-scroll :is(th,td){padding:2px;overflow-wrap:anywhere}
+  .tribute-scroll th:first-child{position:static;grid-column:1/-1;color:#dacaaf}
+  .tribute-scroll #tribute-labels th:first-child{display:none}
+  .tribute-scroll #tribute-rows small{display:inline;margin-left:8px;font-size:11px}
+  .tribute-scroll button{min-width:0;padding:10px 1px}
+  .tribute-actions{display:grid;grid-template-columns:1fr 1fr}
+  .tribute-actions button{margin:0;padding:8px}
+  #tribute-send{grid-column:1/-1}
 }

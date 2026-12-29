@@ -1,4 +1,10 @@
 const english={
+  'Universität':'University','Tributgebühr':'Tribute fee',
+  'Tribut':'Tribute','Tribute':'Tributes','Empfänger':'Recipient','Gebühr':'Fee','Gesamtkosten':'Total cost',
+  'Zurücksetzen':'Clear','Tribut senden':'Send tribute','Tribut abgelehnt.':'Tribute rejected.',
+  'sendet Tribut an':'sent tribute to',
+  'Linksklick +100 · Rechtsklick −100 · Die Gebühr zahlst du zusätzlich.':'Left click +100 · Right click −100 · You pay the fee on top.',
+
   'Schwierigkeit für alle Computergegner':'Difficulty for all computer players',
   'Leicht':'Easy','Mittel':'Medium','Schwer':'Hard',
   'Dein bisheriger Zugang ist ungültig. Du kannst erneut einem freien Platz beitreten.':'Your previous seat key is invalid. You can join again in any open seat.',
