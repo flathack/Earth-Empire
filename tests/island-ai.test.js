@@ -62,6 +62,30 @@ test('counter training is limited to the visible type and affordable options',()
   assert.equal(counter('EE',p,{unit:'phalanx'},line,{food:0,iron:0,gold:0}),line)
 })
 
+for(const profile of ['EE','AoC'])test(profile+' visible soldiers change regular-map training to the affordable counter',()=>{
+  const game=createGame(2,{profile,startEpoch:5,stock:'deathmatch'})
+  const p=game.players[0]
+  Object.assign(p,{food:2000,wood:2000,stone:2000,gold:2000,iron:2000})
+  const town=game.entities.find(e=>e.type==='town'&&e.owner===0)
+  const barracks=game.entities.find(e=>e.type==='barracks'&&e.owner===0)
+  const enemy=game.entities.find(e=>e.type==='soldier'&&e.owner===1)
+  Object.assign(enemy,{x:town.x+30,z:town.z,unit:'phalanx'})
+  const hidden=playerView(game,0,updateVision(game)[0])
+  assert.notEqual(botCommands(hidden,0).find(cmd=>cmd.type==='train'&&cmd.ids.includes(barracks.id))?.kind,'barbarian')
+  Object.assign(enemy,{x:town.x+4,z:town.z})
+  const visible=playerView(game,0,updateVision(game)[0])
+  const train=botCommands(visible,0).find(cmd=>cmd.type==='train'&&cmd.ids.includes(barracks.id))
+  assert.equal(train.kind,'barbarian')
+  // A remembered contact or insufficient stock keeps the default line.
+  visible.entities.find(e=>e.id===enemy.id).remembered=true
+  assert.notEqual(botCommands(visible,0).find(cmd=>cmd.type==='train'&&cmd.ids.includes(barracks.id))?.kind,'barbarian')
+  p.iron=0
+  p.food=0
+  const poor=playerView(game,0,updateVision(game)[0])
+  const fallback=botCommands(poor,0).find(cmd=>cmd.type==='train'&&cmd.ids.includes(barracks.id))
+  assert.ok(!fallback||fallback.kind!=='barbarian')
+})
+
 test('outnumbered wounded soldiers return to their beach while the guard defends home',()=>{
   const {game,fog}=match('EE',5)
   const view=structuredClone(playerView(game,1,fog[1]))
