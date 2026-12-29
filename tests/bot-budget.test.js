@@ -68,3 +68,29 @@ test('incomplete mineral supply keeps recruitment open instead of freezing a sma
   p.gold=0
   assert.deepEqual(purchases(game),['train','train'])
 })
+
+for(const profile of ['EE','AoC'])for(const [difficulty,guard] of [['easy',5],['medium',6],['hard',9]]){
+  test(profile+' '+difficulty+' identical reserves fund an advance or two defenders',()=>{
+    const {game,town,p}=setup(profile,guard)
+    game.settings.difficulty=difficulty
+    const raid=structuredClone(game)
+    const enemy=raid.entities.find(e=>e.owner===1&&e.type==='soldier')
+    Object.assign(enemy,{x:town.x+3,z:town.z})
+    const stores=p=>[p.food,p.wood,p.gold,p.iron]
+    assert.deepEqual(stores(p),stores(raid.players[0]))
+    assert.deepEqual(purchases(game),['advance'])
+    assert.deepEqual(stores(p),[0,0,0,0])
+    assert.deepEqual(purchases(raid),['train','train'])
+    assert.deepEqual(stores(raid.players[0]),[1140,0,625,565])
+  })
+}
+
+test('only current sight within the defence radius releases a fully funded reserve',()=>{
+  const {game,town}=setup('EE')
+  for(const [distance,remembered,first] of [[17,false,'train'],[17.001,false,'advance'],[3,true,'advance']]){
+    const view=playerView(game,0,updateVision(game)[0])
+    view.entities.push({type:'soldier',owner:1,id:game.nextId,x:town.x+distance,z:town.z,remembered})
+    const purchase=botCommands(view,0).find(o=>['advance','train','upgrade'].includes(o.type))
+    assert.equal(purchase.type,first)
+  }
+})

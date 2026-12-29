@@ -1,3 +1,4 @@
+import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker} from './workforce.js'
 import {farmOrder} from './bot-farms.js'
 import {hasRiver} from '../web/terrain-rules.js'
@@ -12,7 +13,7 @@ import { costs, hostile } from './sim.js'
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
-const defenceRadius=17
+const defenceRadius=kernel.defence_radius()
 const threat = { soldier:0, villager:1, barracks:2, archery:2, house:3, town:3, capital:3, settlement:4, granary:4, university:4, farm:5 }
 
 // Manual p. 30 describes Medium as the default. AoC readme_aoc.txt
@@ -165,7 +166,7 @@ export function botCommands(view,player) {
   const raid=town&&visible.some(e=>e.type==='soldier'&&distance(e,town)<=defenceRadius)
   const ready=barracks.filter(b=>!b.buildLeft)
   let strength=troops.length+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
-  const defend=raid&&strength<level.limit&&ready.some(b=>!b.queue.length)
+  const defend=kernel.defend_first(!!raid,strength,level.limit,ready.some(b=>!b.queue.length))
   function civicOrders(){
     if (!town || town.queue.length) return
     if (p.epoch>=3 && !p.researched && pay('research')) result.push({type:'research',ids:[town.id]})
@@ -175,13 +176,12 @@ export function botCommands(view,player) {
       result.push({type:'train',ids:[town.id],kind:'villager'})
   }
   if(!defend)civicOrders()
-  const saving=town&&next&&!raid&&barracks.length>=required&&
-    !town.queue.some(j=>j.kind==='advance')&&!result.some(o=>o.type==='advance')&&
-    funds.gold>=next.price.gold&&funds.iron>=next.price.iron*.25
-  const minimum=Math.ceil(level.limit*.6)
+  const saving=town&&next&&!town.queue.some(j=>j.kind==='advance')&&!result.some(o=>o.type==='advance')&&
+    kernel.reserve_epoch(raid,barracks.length,required,funds.gold,funds.iron,next.price.gold,next.price.iron)
+  const guardReady=()=>kernel.guard_ready(strength,level.limit)
   function militaryPurchase(kind,price=costs[kind]){
-    if(saving&&strength>=minimum&&Object.entries(price).some(([k,n])=>
-      funds[k]-n<(next.price[k]??0)))return false
+    if(saving&&guardReady()&&Object.entries(price).some(([k,n])=>
+      !kernel.reserve_covers(funds[k],n,next.price[k]??0)))return false
     return pay(kind,price)
   }
   const profile=view.settings?.profile
@@ -193,7 +193,7 @@ export function botCommands(view,player) {
     if (next && p.epoch<=3 && !town?.queue.some(j=>j.kind==='advance') && strength>=5 &&
         !visible.length && town) continue
     const upgrade=offers.find(u=>!busy.has(u.id)&&troops.some(t=>t.unit===u.previous))
-    if((!defend||strength>=minimum)&&upgrade&&militaryPurchase('upgrade',upgrade.upgrade.price)){
+    if((!defend||guardReady())&&upgrade&&militaryPurchase('upgrade',upgrade.upgrade.price)){
       result.push({type:'upgrade',ids:[b.id],kind:upgrade.id})
       busy.add(upgrade.id)
       continue

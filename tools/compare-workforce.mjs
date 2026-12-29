@@ -26,6 +26,10 @@ function summary(report,period){
   const costs={}
   if(before.runs[0].players[0].end.spending&&after.runs[0].players[0].end.spending){
     costs['Gefallene Soldaten']=sum(s=>s.losses)
+    if([before,after].every(r=>r.runs[0].players[0].end.spending.research)){
+      costs['Forschung (Aufträge / Nahrung / Holz / Stein / Gold / Eisen)']=
+        ['orders','food','wood','stone','gold','iron'].map(k=>sum(s=>s.spending.research[k])).join(' / ')
+    }
     for(const [kind,name] of Object.entries({initial:'Ausbau',replacement:'Ersatz',upgrade:'Aufwertung',advance:'Aufstieg'})){
       costs[name+' (Aufträge / Nahrung / Eisen / Gold)']=['orders','food','iron','gold']
         .map(k=>sum(s=>s.spending[kind][k])).join(' / ')

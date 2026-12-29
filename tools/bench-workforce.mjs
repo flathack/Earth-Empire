@@ -61,7 +61,7 @@ function launch(profile,difficulty,swapped) {
 }
 
 function counters() {
-  const spending = Object.fromEntries(['initial','replacement','upgrade','advance'].map(key =>
+  const spending = Object.fromEntries(['initial','replacement','upgrade','research','advance'].map(key =>
     [key,{orders:0,...Object.fromEntries(resources.map(k => [k,0]))}]))
   return {deliveries:0,zeroFoodTicks:0,lowFoodTicks:0,siteTicks:0,queues:{},workerTicks:{},spending,losses:0}
 }
@@ -76,7 +76,7 @@ function worker(side,id) {
 function purchase(game,side,cmd) {
   const {seat} = side
   const soldier = cmd.type === 'train' && cmd.kind !== 'villager'
-  if (!soldier && cmd.type !== 'upgrade' && cmd.type !== 'advance')
+  if (!soldier && !['upgrade','research','advance'].includes(cmd.type))
     return command(game,seat,cmd)
   const p = game.players[seat]
   const before = stock(p)
@@ -215,7 +215,7 @@ const report = {
     early:'Cumulative through tick 1200 or victory if earlier. End is cumulative to victory or timeout.',
     windows:'Non-overlapping intervals ending at tick. Stock and epochs reflect completed steps. Activity sampled after accepted orders and before each step.',
     zeroFoodTicks:'No food in storage.',lowFoodTicks:'Food below the villager price of '+costs.villager.food+'.',
-    spending:'Gross resource debits and order counts on accepted soldier training, unit upgrades and epoch advances. Each fallen soldier labels the next unmatched soldier order as replacement. Other soldier orders count as initial expansion. This measures purchases, including unfinished jobs, independently of troop type and AI intent.',
+    spending:'Gross resource debits and order counts on accepted soldier training, unit upgrades, research and epoch advances. Each fallen soldier labels the next unmatched soldier order as replacement. Other soldier orders count as initial expansion. This measures purchases, including unfinished jobs, independently of troop type and AI intent.',
     deliveries:'Loaded gatherers whose load was deposited during a step, counted per trip, not per resource unit.',
     losses:'Soldiers killed during the sampled steps. Unmatched losses carry across windows.',
     queues:'Building ticks by completed production facility. Busy counts a nonempty queue once. Job ticks count only the first entry.',
