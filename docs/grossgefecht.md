@@ -46,3 +46,56 @@ ARMY_BROWSER=1 node tests/army-load.mjs
 ```
 
 Der Grafiklauf setzt Vulkan voraus. Bei einer externen Chromium-Installation `CHROMIUM_PATH` setzen. Die Bilder liegen unter `build/army-EE.jpg` und `build/army-AoC.jpg`. Die Tests verwenden eigene temporäre Verzeichnisse und isolierte Container.
+
+## Kamerafahrt über die Aufstellung
+
+Der [Kameratest](../tests/army-camera.mjs) verwendet dieselbe [Aufstellung](../tests/helpers/army.js) wie der Netztest. Er öffnet den ausgelieferten Three.js-Renderer in Chromium mit Welt, Minikarte und Auswahl. Playwright stellt eine minimale HTML-Seite bereit. Der Server braucht dafür keinen Testzugang. Die Messung lässt Lobby, DOM-Menüs, WebSocket-Verkehr und laufende Simulation aus.
+
+```sh
+docker compose up -d --build --wait
+mkdir -p build
+EARTH_URL=http://127.0.0.1:8080 ARMY_RUNS=3 node tests/army-camera.mjs > build/army-camera.jsonl
+```
+
+Der Test prüft 2.048 sichtbare Soldaten in der gefilterten Sicht von Platz acht nach dem ersten Schritt. Die Welt bleibt auf diesem Stand. Die Animation läuft in jeder Phase je Bild um 1/60 s weiter. Nach 60 Aufwärmbildern folgen drei Abschnitte mit je 120 Bildintervallen.
+
+1. Bei 52 m Kameraabstand um 20 m nach rechts und links über die Schützen schwenken.
+2. In 60 Bildern bis auf 10 m heranfahren und die Nahansicht halten.
+3. Um 41 m in X- und 62 m in Z-Richtung aus der Formation fahren und zurückkehren. Die ausgewählte Figur muss auf halber Strecke aus der Szene ausgehängt sein.
+
+Nach jeder Phase prüft der Test Auswahlrechteck, Markierung und Schatteneinstellung der Figur. In der Nahansicht und nach der Rückkehr muss der Strahl durch den Oberkörper wieder dieselbe Einheit treffen. Die zwölf JPEGs unter `build/army-camera/` entstehen im ersten Durchlauf bei angehaltener Animation außerhalb des Messintervalls. Für die Rückkehr klingt zunächst die von Gebäuden verursachte Kameraneigung ab.
+
+Die JSON-Zeilen enthalten je Durchlauf und Abschnitt p50, p95 und p99 in ms, jeweils nach aufsteigendem Rang mit Aufrundung. `frame` misst den Abstand zweier Aufrufe der Animationsschleife über `performance.now()`. Die CPU-Werte umfassen die verstrichene Zeit im Hauptthread einschließlich möglicher Wartezeiten. `animation` enthält Sichtkegel, Detailstufen und Posen, `overlay` unter anderem Moral, Kampfspuren, Lebensbalken und Minikarte. `scene` umfasst Matrix- und Gruppenaufbau bis zur Schattenberechnung. `terrain` misst die Vorbereitung der Landschaft, `ground` den Zeichenaufruf der Bodenfläche im Farbpass.
+
+Die GPU-Abfragen verwenden `EXT_disjoint_timer_query_webgl2` und lesen die Ergebnisse erst nach der Messung aus. Fehlende, unvollständige oder ungültige Messreihen erscheinen als `null`. Der Farbpass enthält den Boden, die Figuren mit Haut- und Kleidungsverformung, Vegetation und weitere Objekte. Seine Zeiten enthalten bereits `groundGPU`. Die Verformung im Vertexshader und die 2D-Oberfläche lassen sich damit nicht separat auf der GPU beziffern.
+
+### Messung am 29.12.2026
+
+Linux, Ryzen 9 9900X3D, GeForce RTX 4090, NVIDIA 620.85.02, Chromium 161.0.8219.4, ANGLE über Vulkan, 60-Hz-Takt und volle Auflösung. Pro Zeile stehen die Mediane der sechs Einzelwerte aus drei Fahrten je Profil. Das Minimum der Bildrate und das Maximum der p99 zeigen auch einzelne langsamere Fahrten.
+
+| Breite | Abschnitt | FPS min | p50 | p95 | p99 | p99 max | Animation CPU | Schatten GPU | Farbe GPU | davon Boden GPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1280 | Schwenk | 59,87 | 16,7 | 16,8 | 17,2 | 18,4 | 2,7 | 0,93 | 6,32 | 0,38 |
+| 1280 | Zoom | 58,54 | 16,7 | 16,8 | 16,8 | 26,8 | 0,9 | 1,49 | 6,39 | 0,74 |
+| 1280 | Rückkehr | 60 | 16,7 | 16,8 | 16,8 | 16,9 | 0,7 | 0,92 | 8,67 | 0,65 |
+| 1920 | Schwenk | 60 | 16,7 | 16,8 | 16,95 | 20,2 | 3,2 | 0,88 | 5,26 | 0,62 |
+| 1920 | Zoom | 58,07 | 16,7 | 16,95 | 19,0 | 28,3 | 1,15 | 1,05 | 8,46 | 0,86 |
+| 1920 | Rückkehr | 60 | 16,7 | 16,8 | 16,8 | 16,8 | 0,9 | 0,74 | 9,55 | 0,59 |
+
+Beim Schwenk sank der Median der CPU-Zeit für die Animation gegenüber dem [Kontrolllauf](bench/army-before.jsonl) mit den Figuren aus `7ba1e4b` (eine Fahrt je Profil und Auflösung).
+Bei 1280 × 800 waren es 4,1 vor und 2,7 ms nach der Änderung.
+Bei 1920 × 1080 waren es 4,75 vor und 3,2 ms nach der Änderung.
+Die Waffenhaltung wird in lokalen Koordinaten nur bei verändertem Winkel oder Rückstoß neu berechnet. Die Bewegungen der Beine und des Oberkörpers laufen weiter. Eine zusätzliche Shader-Variante mit bedingten Gelenkzugriffen brachte keinen eindeutigen Vorteil und wurde verworfen.
+
+Die [Einzelmessungen](bench/army-after.jsonl) enthalten auch die CPU-Zeit der Einblendungen und des Geländes. Die folgende Tabelle zeigt die Summe der RSS-Werte aller Chromium-Prozesse in MiB, je Fahrt in der Reihenfolge Schwenk, Zoom und Rückkehr. Gemeinsam genutzte Seiten können mehrfach enthalten sein. Der kurze Test erlaubt keine Aussage über einen Dauerbetrieb.
+
+| Breite | Profil | Fahrt 1 | Fahrt 2 | Fahrt 3 |
+| --- | --- | ---: | ---: | ---: |
+| 1280 | EE | 1026 / 1147 / 1188 | 1174 / 1176 / 1188 | 1190 / 1192 / 1200 |
+| 1280 | AoC | 1046 / 1164 / 1203 | 1190 / 1192 / 1202 | 1203 / 1205 / 1214 |
+| 1920 | EE | 1042 / 1171 / 1214 | 1195 / 1196 / 1211 | 1212 / 1214 / 1227 |
+| 1920 | AoC | 1051 / 1173 / 1215 | 1196 / 1198 / 1212 | 1213 / 1214 / 1228 |
+
+Alle zwölf Bilder stimmten mit dem Kontrolllauf nach dem Dekodieren pixelgenau überein (ImageMagick, RMSE 0). Ein Vergleich direkt nach der Rückkehr zeigte noch die ausklingende Neigung der Kamera. Deshalb warten beide Läufe für dieses Bild drei Sekunden außerhalb der Messung. Die übrigen Bilder entstehen nach 30 zusätzlichen Frames.
+
+Im separaten Netztest mit sieben weiteren Clients bei 1280 × 800 erreichten EE und AoC vor und nach der Anpassung jeweils 60 FPS bei p95 von 16,8 bzw. 16,7 ms. Die Kamerafahrt fällt beim ersten Zoom zeitweise darunter. Für #147 fehlen weiterhin ein Test auf einer Mittelklasse-GPU und derselbe Kartenlauf mit dem Rust-Renderer. Der Rust-Vergleich aus #58 zeigt erst eine separate Szene mit 200 Figuren.

@@ -26,7 +26,7 @@ import * as T from 'three'
 import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
 
-export async function view(canvas,map,onRecovered){
+export async function view(canvas,map,onRecovered,measure){
   const params=new URLSearchParams(location.search)
   const lite=params.has('lite')
   const fps=Number(params.get('fps'))
@@ -433,6 +433,7 @@ export async function view(canvas,map,onRecovered){
   let last=performance.now(),lift=0
   renderer.setAnimationLoop(ms=>{
     if(!terrain||contextLost())return
+    measure?.('camera',renderer)
     const dt=Math.min(.1,(ms-last)/1000);last=ms
     const world=recording?recording.time+T.MathUtils.clamp((ms-recording.at)*recording.speed,0,100):ms
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
@@ -450,6 +451,7 @@ export async function view(canvas,map,onRecovered){
     camera.lookAt(center)
     sun.position.set(-34,46,22).add(center);sun.target.position.copy(center)
     if(game){
+      measure?.('animation')
       figures.length=0
       if(crowded){
         camera.updateMatrixWorld()
@@ -511,6 +513,7 @@ export async function view(canvas,map,onRecovered){
         cloth.needsUpdate=true
         flag.rotation.y=yaw
       }
+      measure?.('overlay')
       morale.frame(nodes)
       drawPreview()
       const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
@@ -525,9 +528,16 @@ export async function view(canvas,map,onRecovered){
     }
     // Limit expensive 3D passes independently of camera input, picking,
     // minimap updates and the server tick (especially on software WebGL).
-    if(ms<nextRender)return
+    if(ms<nextRender){
+      measure?.('end')
+      return
+    }
     nextRender=ms+frameMs
-    animals?.(world*.001);terrain?.(world*.001,renderer,camera);renderer.render(scene,camera)
+    measure?.('terrain')
+    animals?.(world*.001);terrain?.(world*.001,renderer,camera)
+    measure?.('scene')
+    renderer.render(scene,camera)
+    measure?.('end')
     if(recovering&&!contextLost()){
       recovering=false
       onRecovered?.()

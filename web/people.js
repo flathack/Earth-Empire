@@ -235,14 +235,21 @@ export function pose(node,e,ms,moving){
   }
   const bend=labor?.23+.21*Math.cos(ms*.007):strike*.17
   body.rotation.x=ranged?-.035*strike:bend
+  // The grip is solved in torso space. Breathing, facing, and detail
+  // changes move the rig but leave these local joint rotations intact.
+  if(ranged){
+    const tilt=firing?(gear==='mortar'?-.48:-.06*strike):.34+(moving?.052*Math.sin(phase):0)
+    if(state.tilt!==tilt||state.strike!==strike){
+      aim(body.children[0],-1,tilt,strike*.061)
+      aim(body.children[1],1,tilt,strike*.061)
+      state.tilt=tilt
+      state.strike=strike
+    }
+    return
+  }
   for(let i=0;i<2;i++){
     const s=i?1:-1,step=moving?s*Math.sin(phase):0
     const arm=body.children[i],fore=arm.children[0]
-    if(ranged){
-      const tilt=firing?(gear==='mortar'?-.48:-.06*strike):.34+.052*Math.sin(phase)*(moving?1:0)
-      aim(arm,s,tilt,strike*.061)
-      continue
-    }
     arm.rotation.x=-step*.27-(labor?bend*1.6:.08)-strike*.48
     fore.rotation.x=gear?-1.5:-.16-bend
     if(tool&&i){
