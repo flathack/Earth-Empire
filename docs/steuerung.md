@@ -41,7 +41,7 @@ Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Engli
 
 ## Gestaltungsziel für die Spieloberfläche
 
-[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Einzelne Forschungssymbole und die Übersicht der Gruppenmitglieder sind noch offen. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
+[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Einzelne Forschungssymbole stehen noch aus. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
 
 | Bereich | Ziel für die laufende Partie |
 | --- | --- |
@@ -69,8 +69,16 @@ Die Reihenfolge der Sichtmodi folgt dem Abschnitt „Hidden Units“ im lokalen 
 
 ### Porträts für Auswahl und Ausbildung
 
-[56 Motive](../web/portraits.webp) zeigen die zwölf aktuellen Gebäude, beide Bootstypen, Bürger, Priester, Propheten und 39 militärische Fußtruppen. In der [Kaserne](bilder/steuerung/kaserne.jpg) zeigt der Auftrag das Porträt der künftigen Einheit. Das gleiche Motiv erscheint nach der Auswahl links unten. Eine Gruppe zeigt bisher das erste Mitglied. Die Gesichter sind Typbilder, keine individuellen Abbilder der Figuren in der Welt.
+[56 Motive](../web/portraits.webp) zeigen die zwölf aktuellen Gebäude, beide Bootstypen, Bürger, Priester, Propheten und 39 militärische Fußtruppen. In der [Kaserne](bilder/steuerung/kaserne.jpg) zeigt der Auftrag das Porträt der künftigen Einheit. Das gleiche Motiv erscheint nach der Auswahl links unten. Die Gesichter sind Typbilder, keine individuellen Abbilder der Figuren in der Welt.
 
 Die [Zuordnung](../web/portraits.js) ist in beiden Sprachen und Regelversionen identisch. Sie folgt den Kennungen der Spielobjekte. Neue Typen brauchen einen eigenen Eintrag. Der Test `node --test tests/portraits.test.js` vergleicht die Liste mit beiden Katalogen.
 
 Nach `npm ci` und dem Start der aktuellen Compose-Version erzeugt `node tools/portraits.mjs` die WebP-Datei. Der Export nutzt Chromium mit SwiftShader und rendert die Gebäude und Boote aus den Projektmodellen. Die 42 fiktiven Personen stammen aus einem eigens mit ImageGen erstellten [Porträtbogen](../tools/art/people.png). Die Quelldatei bleibt außerhalb des Docker-Images. Zur Laufzeit lädt der Browser eine Bilddatei mit 144 × 144 Pixeln pro Motiv. Die Darstellung benötigt keine zusätzliche 3D-Kamera.
+
+### Gruppen und Passagiere
+
+Bei einer [Mehrfachauswahl](bilder/steuerung/gruppe.jpg) zeigt das linke Feld die gemeinsamen Trefferpunkte und bis zu vier Mitglieder pro Seite. Die kleinen Balken zeigen die Gesundheit der einzelnen Einheiten. Mit den Pfeilen blätterst du durch die Auswahl. Ein Klick auf ein Porträt wählt die betreffende Einheit allein aus. Die gespeicherte Kontrollgruppe bleibt erhalten.
+
+Beim [Transportboot](bilder/transport/an-bord.jpg) stehen die Porträts für die Passagiere. Ein Klick auf einen Passagier ändert die Auswahl des Boots nicht. Nur der Eigentümer sieht die Ladung. Mit **Ausladen** wählst du ein nahes Ufer für die gesamte Gruppe. [Ablauf und Grenzen der Überfahrt](ernte.md#überfahrt-prüfen).
+
+Grundlage sind die Abschnitte „Unit/Cargo Display“ und „Selecting Units“ des lokalen Handbuchs. Die Aufteilung auf vier Porträts je Seite und die Summenanzeige sind eigene Entscheidungen für die Browseransicht.

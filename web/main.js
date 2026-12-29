@@ -1,3 +1,4 @@
+import {memberPanel} from './members.js'
 import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
 import {teamSignals} from './signals.js'
@@ -143,6 +144,7 @@ const errors={
   opponents:'Mindestens zwei gegnerische Teams bilden.',ready:'Bereitschaft konnte nicht geändert werden.',
   start:'Nur Spieler 1 kann starten, wenn alle bereit sind.',chat:'Nachricht konnte nicht gesendet werden.',
   staffFull:'Gebäude vollständig besetzt',site:'Ungeeignetes Gebäude',targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
+let landingShip=null
 let game,player,ws,seq=0,ids=[],rallySite=null,building=false,previous='',start,focused=false
 setupControls(t,()=>{
   previous=''
@@ -157,6 +159,7 @@ actionHelp($('actions'),$('action-help'))
 if(scene)sightButton($('sight-mode'),lang,scene.sightMode)
 const signals=teamSignals({lang,scene,sound,notice,
   prepare(){
+    cancelLanding()
     endGesture()
     building=false
     rallySite=null
@@ -181,6 +184,7 @@ const replay=playback({
     return true
   },
   show(frame,speed){
+    cancelLanding()
     signals.hide()
     scene.playbackTime(frame.tick,speed)
     if(!result){
@@ -230,7 +234,20 @@ function showFish(){
   scene.center.set(fish.x,0,fish.z)
   if(source.type==='boat')notice('Rechtsklick auf den Fischgrund zum Fischen')
 }
+function cancelLanding(){
+  if(landingShip===null)return
+  landingShip=null
+  $('disembark')?.setAttribute('aria-pressed','false')
+  notice('')
+}
+function landAt(point){
+  const id=landingShip
+  cancelLanding()
+  if(!point)return notice(errors.beach)
+  send('disembark',{ids:[id],x:point.x,z:point.z})
+}
 function stopSelection(){
+  cancelLanding()
   if(building==='patrol'||disasters.includes(building)){building=false;notice('')}
   const units=party()
   for(const boats of [false,true]){
@@ -258,37 +275,9 @@ const attrLabels=lang==='de'?
 function stats(u,n){
   return t('Angriff')+' '+value(u,n,0,u.attack)+' · '+t('Reichweite')+' '+Number(value(u,n,3,u.range).toFixed(3))
 }
-function refresh(){
-  const p=game.players[player]
-  const units=game.entities.filter(e=>ids.includes(e.id))
-  if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
-  if(building&&(!units.length||units.some(e=>e.owner!==player||(disasters.includes(building)?
-    e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
-    building=false;scene.preview(null);notice('')
-  }
-  ids=units.map(e=>e.id)
-  updateHud(game,player,units,groups,observer())
-  const zones=moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
-  scene.sync(game,ids,zones)
-  const e=units[0],job=e?.queue?.[0]
-  const next=advancement(p,game.settings)
-  const {byId}=catalogue(game.settings.profile)
-  const unit=byId.get(e?.unit)
-  const queued=byId.get(job?.unit)
-  const jobName=queued?(job.kind==='upgrade'?t('Aufwerten')+' · ':'')+queued[lang]:names[job?.kind]
-  const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
-  $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
-  $('age').title=game.settings.profile+' · '+epochs[game.settings.startEpoch][lang]+' – '+epochs[game.settings.endEpoch][lang]
-  names.advance=epochs[p.epoch+1]?.[lang]??''
-  const {active,reserved,capacity,free}=population(game,player)
-  $('stock').hidden=observer()
-  const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span title="'+names[k]+'"><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
-    +'<span id="population" title="'+t('Bevölkerung')+'"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
-  if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
-  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.transport?'transport':e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
+function selectionInfo(e,p,zones,job,jobName,progress){
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
     (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
-  const progress=$('progress')
   progress.hidden=!(job?.total>0||e?.buildLeft>0)
   if(!progress.hidden){
     progress.setAttribute('aria-label',jobName??t('Bau'))
@@ -348,12 +337,52 @@ function refresh(){
     if(e.type==='house')$('info').textContent+=' · '+t('Zentren in Reichweite')+' '+zones.filter(z=>within(z,e)).length
     if(e.type==='soldier'||e.type==='villager')$('info').textContent+=' · '+t('Moral')+' '+moraleFor(zones,e)
   }
+}
+function refresh(){
+  const p=game.players[player]
+  const selectedIds=new Set(ids)
+  const units=game.entities.filter(e=>selectedIds.has(e.id))
+  if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
+  if(building&&(!units.length||units.some(e=>e.owner!==player||(disasters.includes(building)?
+    e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
+    building=false;scene.preview(null);notice('')
+  }
+  ids=units.map(e=>e.id)
+  updateHud(game,player,units,groups,observer())
+  const zones=moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
+  scene.sync(game,ids,zones)
+  const e=units[0],job=e?.queue?.[0]
+  const next=advancement(p,game.settings)
+  const {byId}=catalogue(game.settings.profile)
+  const unit=byId.get(e?.unit)
+  updateMembers(units,player,u=>byId.get(u.unit)?.[lang]??names[u.transport?'transport':u.type])
+  const loaded=units.length===1&&e.owner===player&&e.transport&&e.passengers?.length>0
+  const canLand=loaded&&kernel.transport_can_land(e.passengers.length,!!e.order)
+  if(landingShip!==null&&(!canLand||e.id!==landingShip||replay.active()||observer()||game.winner!=null))cancelLanding()
+  const queued=byId.get(job?.unit)
+  const jobName=queued?(job.kind==='upgrade'?t('Aufwerten')+' · ':'')+queued[lang]:names[job?.kind]
+  const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
+  $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
+  $('age').title=game.settings.profile+' · '+epochs[game.settings.startEpoch][lang]+' – '+epochs[game.settings.endEpoch][lang]
+  names.advance=epochs[p.epoch+1]?.[lang]??''
+  const {active,reserved,capacity,free}=population(game,player)
+  $('stock').hidden=observer()
+  const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span title="'+names[k]+'"><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
+    +'<span id="population" title="'+t('Bevölkerung')+'"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
+  if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
+  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.transport?'transport':e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
+  const progress=$('progress')
+  if(units.length>1){
+    const sum=key=>units.reduce((total,u)=>total+u[key],0)
+    $('info').textContent='♥ '+sum('hp')+' / '+sum('maxHp')+(lang==='de'?' gesamt':' total')
+    progress.hidden=true
+  }else selectionInfo(e,p,zones,job,jobName,progress)
   const mine=game.attributes&&unit&&e.owner===player
   const improving=mine&&units.length===1
   const root=mine?line(game.settings.profile,unit):null
   const entry=root&&p.improvements?.[root]
   const packed=entry?.levels??0
-  if(unit)$('info').textContent+=' · '+stats(unit,packed)
+  if(unit&&units.length===1)$('info').textContent+=' · '+stats(unit,packed)
   if(improving){
     $('info').textContent+=' · '+(lang==='de'?'Schritte ':'Steps ')+kernel.attribute_steps(unit.object,packed)+'/'+kernel.attribute_limit()
     if(entry?.left){
@@ -372,7 +401,7 @@ function refresh(){
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
-  const signature=[e?.owner,specialist(e?.type)&&!!e.cooldown,e?.power,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[loaded,canLand,e?.owner,specialist(e?.type)&&!!e.cooldown,e?.power,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -439,6 +468,20 @@ function refresh(){
     action('stop',t('Anhalten')+' · '+shortcut('stop',t),stopSelection).id='stop'
   }
   if(fleet){
+    if(loaded){
+      const unload=action('transport',lang==='de'?'Ausladen':'Unload',()=>{
+        if(landingShip!==null)return cancelLanding()
+        signals.cancel()
+        landingShip=e.id
+        unload.setAttribute('aria-pressed','true')
+        notice(lang==='de'?'Nahes Ufer anklicken · Esc zum Abbrechen':'Click a nearby shore · Esc to cancel',0)
+      })
+      unload.id='disembark'
+      unload.disabled=!canLand
+      unload.setAttribute('aria-pressed',String(landingShip===e.id))
+      unload.title=canLand?(lang==='de'?'Alle Passagiere anlanden':'Land all passengers'):
+        (lang==='de'?'Boot zuerst anhalten':'Stop the boat first')
+    }
     if(units.some(u=>u.type==='boat'&&!u.transport))action('fish',t('Fischgrund zeigen'),showFish)
     return
   }
@@ -638,6 +681,7 @@ function connect(){
     }
   })
   ws.onclose=e=>{
+    cancelLanding()
     signals.hide()
     sound.sync(null,player)
     replay.disconnect()
@@ -652,6 +696,13 @@ function connect(){
 }
 connect()
 const groups=new Map()
+const updateMembers=memberPanel($('members'),$('member-page'),lang,id=>{
+  if(!game||graphicsLost||$('waiting').open||!ids.includes(id))return
+  signals.cancel()
+  lastGroup=null
+  ids=[id]
+  refresh()
+})
 const updateHud=matchHud(lang,groupAction,selectIdle)
 function groupAction(slot,e){
   if(!game||observer()||graphicsLost||$('waiting').open)return
@@ -747,6 +798,12 @@ function sail(units,hit,target){
   send(type,{ids:actors.map(u=>u.id),...(fish?{target:target.id}:{x,z:hit.z})})
   return true
 }
+for(const event of ['click','contextmenu'])$('map').addEventListener(event,e=>{
+  if(landingShip===null)return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  landAt(minimapPoint(e,worldSize(game.settings)))
+},true)
 $('map').oncontextmenu=e=>{
   e.preventDefault()
   if(!game||replay.active()||graphicsLost||building||game.winner!=null)return
@@ -764,6 +821,7 @@ function endGesture(){
 // A pointer held across a loss must not turn into an order on release.
 // Install only after the scene and gesture state have been initialized.
 canvas.addEventListener('webglcontextlost',()=>{
+  cancelLanding()
   endGesture()
   if(building||rallySite)notice('')
   building=false
@@ -782,6 +840,10 @@ function dragMarch(e){
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(!game||graphicsLost||e.button===2&&replay.active())return
+  if(landingShip!==null){
+    if(e.button===0||e.button===2)landAt(scene.ground(e.clientX,e.clientY))
+    return
+  }
   if(signals.active()){
     if(e.button===0)signals.aim(scene.ground(e.clientX,e.clientY))
     else signals.cancel()
@@ -877,6 +939,7 @@ canvas.ondblclick=e=>{
 }
 let lastGroup
 function resetInput(){
+  cancelLanding()
   signals.cancel()
   lastGroup=null
   endGesture()
@@ -885,7 +948,7 @@ window.addEventListener('blur',resetInput)
 document.addEventListener('visibilitychange',resetInput)
 window.addEventListener('keydown',e=>{
   if(graphicsLost||document.querySelector('dialog[open]'))return
-  if(e.key==='Escape'&&game?.winner==null){signals.cancel();endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
+  if(e.key==='Escape'&&game?.winner==null){cancelLanding();signals.cancel();endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(!game)return
   const code=gameKey(e)
   if(!code)return

@@ -24,7 +24,7 @@ export function board(game,units,ship){
 
 export function disembark(game,ships,point){
   const [ship]=ships
-  if(!game.transport||ships.length!==1||!ship.transport||!ship.passengers.length||ship.order)return 'hold'
+  if(!game.transport||ships.length!==1||!ship.transport||!kernel.transport_can_land(ship.passengers.length,!!ship.order))return 'hold'
   if(!Number.isFinite(point.x)||!Number.isFinite(point.z)||!near(game.settings,ship,point))return 'beach'
   const dx=point.x-ship.x,dz=point.z-ship.z,length=Math.hypot(dx,dz)
   if(!length)return 'beach'

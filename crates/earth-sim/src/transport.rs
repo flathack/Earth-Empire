@@ -23,6 +23,12 @@ pub extern "C" fn transport_room(aboard: u32, boarding: u32) -> bool {
     boarding > 0 && aboard.saturating_add(boarding) <= transport_capacity()
 }
 
+/// Only a stationary transport can empty its entire hold at the chosen shore.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn transport_can_land(aboard: u32, has_order: bool) -> bool {
+    !has_order && (1..=transport_capacity()).contains(&aboard)
+}
+
 /// In the river scenario the bridge and opposite bank cannot be used as
 /// shortcuts. The host checks both endpoints against the current terrain.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -43,6 +49,14 @@ pub extern "C" fn shore_offset(attempt: u32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn landing_requires_an_idle_ship_with_a_valid_load() {
+        for count in 0..=transport_capacity() + 1 {
+            assert!(!transport_can_land(count, true));
+            assert_eq!(transport_can_land(count, false), (1..=4).contains(&count));
+        }
+    }
+
     #[test]
     fn vessel_and_beach_limits() {
         assert!(transport_room(2, 2));

@@ -76,7 +76,7 @@ In neuen Partien ab Epoche II einen Hafen errichten und **Transportboot** wähle
 
 1. Das Boot am Ufer anhalten. Bis zu vier eigene Bürger und Soldaten am Ufer markieren und das Boot rechts anklicken. Die ganze Gruppe muss sich innerhalb von 6 m befinden und an Bord passen.
 2. Das Transportboot wählen. Ein Rechtsklick auf schiffbares Wasser bewegt es. Die Brücke trennt weiterhin die beiden Flussabschnitte. Zur Überfahrt das Boot auf die andere Seite der Flussmitte fahren.
-3. Nach dem Anhalten mit Rechtsklick auf freies Land am nahen Ufer aussteigen. Der Server prüft zuerst alle Plätze. Wenn der Platz für die Gruppe fehlt, bleiben alle an Bord. Auf erzeugten Landschaften gelten die tatsächlichen Wasser- und Landflächen.
+3. Nach dem Anhalten **Ausladen** wählen und mit Links- oder Rechtsklick auf der Welt oder Minikarte ein freies Ufer innerhalb von 6 m bestimmen. Esc bricht die Zielwahl ab. Ein direkter Rechtsklick auf das freie Ufer funktioniert ebenfalls. Der Server prüft zuerst alle Plätze. Wenn der Platz für die Gruppe fehlt, bleiben alle an Bord. Auf erzeugten Landschaften gelten die tatsächlichen Wasser- und Landflächen.
 
 ![Ausgewählter Transporter mit einem Passagier nach der Wiederverbindung](bilder/transport/an-bord.jpg)
 
@@ -84,7 +84,11 @@ Der [Rust-Kern](../crates/earth-sim/src/transport.rs) legt vorläufig vier Plät
 
 Das [Einschiffen](../src/transport.js) löscht den laufenden Befehl. Gesundheit, laufende Abklingzeit, bereits getragene Rohstoffe und Kennung bleiben erhalten. Nur der Eigentümer sieht die Ladung. Passagiere zählen zur Bevölkerung und erhalten abgeschlossene Typwechsel. Sie können weder sehen noch kämpfen. Beim Untergang gehen sie verloren. Alte Spielstände ohne `transport:1` verwenden den bisherigen Hafen.
 
+Anders als im lokalen Handbuch beim Entladen von Transportern beschrieben, fährt das Boot bisher nicht automatisch zu weiter entfernten Ufern. Die Anfahrt wird unter [#170](https://github.com/flathack/Earth-Empire/issues/170) verfolgt. Browser und Server prüfen mit `transport_can_land` aus dem Rust-Kern, ob das Boot angehalten hat und die Ladung gültig ist.
+
 ### Überfahrt prüfen
+
+- `node tests/transport.mjs` prüft Passagierporträt, Esc und Ausladen per Linksklick. `MAP_LANDING=1 node tests/transport.mjs` verwendet den Rechtsklick auf die Minikarte. `DIRECT_LANDING=1 node tests/transport.mjs` prüft den direkten Rechtsklick. Nach Wiederverbindung erreichte Bürger 3 in allen drei Durchläufen das Nordufer. Chromium 151 mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D erreichte bei 1280 × 800 jeweils rund 60 Bilder/s über 30 Bildintervalle.
 
 - `npm test` prüft mit [EE und AoC](../tests/transport.test.js) das Speichern während der Fahrt, Landung und Replay, außerdem Eigentümerwechsel in manipulierten Daten, Sichtschutz, Überladung und das freie Gelände auf einer erzeugten Karte. Beim Beschuss durch einen Handkanonier sinkt die Gesundheit des letzten beladenen Schiffs von 240 über 175, 110 und 45 auf 0. Erst dann gewinnt die Gegenseite.
 - Nach dem Start in Docker prüfen `node tests/transport.mjs` und `node tests/fishing.mjs` die Bedienung und den Fischfang. In Chromium 161 mit Vulkan auf einer RTX 4090, Ryzen 9 9900X3D, 1280 × 800 erreichten beide Versuche 60 Bilder/s. Nach Wiederverbindung während der Fahrt kam Bürger 3 in AoC am Nordufer bei ungefähr (−21,395 / −4,718) an. Die Aufnahmen von Hafen, Stapellauf, beladenem Boot und Landung liegen in `build/transport/`.

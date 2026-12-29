@@ -209,3 +209,28 @@ body:has(#flare[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
   #commands:has([data-command=soldier]){height:auto}
   #actions:has([data-command=soldier]){flex:auto;max-height:min(174px,30dvh)}
 }
+/* Bound the portrait count even for an army selection. */
+#members:not([hidden]){display:flex;gap:3px;align-items:center;margin-top:5px}
+#members button{padding:0;margin:0;height:34px;width:20px;line-height:1}
+#members .member{
+  position:relative;display:block;width:min(3.2cqw,40px);min-width:0;height:auto;
+  aspect-ratio:1;border:1px solid #aa9158;background:var(--portrait),#152120;
+}
+#members .member:after{
+  position:absolute;content:"";inset:auto 0 0;height:3px;
+  background:linear-gradient(to right,#a9ce75 var(--health),#632e25 var(--health));
+}
+#members .member:is(:hover,:focus-visible){outline:1px solid #ffe6a5}
+#selection:has(#members:not([hidden])) #relief{width:42px}
+@container(max-width:1080px){
+  #members .member{width:30px}
+  #selection:has(#members:not([hidden])) .identity{padding-bottom:3px}
+  #selection:has(#members:not([hidden])) #relief{display:none}
+}
+@media(max-width:540px), (max-width:665px) and (min-height:750px){
+  footer #selection:has(#members:not([hidden])){max-height:120px}
+}
+#actions #disembark[aria-pressed=true]{border-color:#ffdf91;background:#765426}
+body:has(#disembark[aria-pressed=true]) :is(#world,#map){cursor:crosshair}
+#selection:has(#members button.member) #relief{display:none}
+#member-page{margin-left:auto;white-space:nowrap;font-size:12px;color:#dfc184}
