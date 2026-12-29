@@ -130,11 +130,26 @@ Eigene Siedlungen und Hauptstädte wechseln beim Epochenwechsel sofort das Model
 
 Die Aufnahme zeigt alle acht Kombinationen bei 640 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/civic-epochs.test.js](../tests/civic-epochs.test.js) prüft die vier Stile, endliche und geerdete Geometrie, Teamfarben, Materialtönung und Cache-Trennung; [tests/civic-epochs-live.mjs](../tests/civic-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/civic-epochs.mjs` erzeugt die Aufnahme unter `build/civic-epochs/styles.jpg`.
 
+## Epochenvarianten des Hafens
+
+[web/fishing.js](../web/fishing.js) gestaltet den Hafen je Besitzer-Epoche in vier Stilen. Die Decks, Pfähle, Taue und Reetdächer werden je Epoche getönt; die Zusatzbauten liegen in der Schutzhütte und erscheinen mit deren Baufortschritt:
+
+- **Bronzezeit:** offener Holzpier mit Schutzhütte, Netz, Reusen und Fässern.
+- **Mittelalter:** steinerner Wachtturm mit Zinnen und zwei steinerne Poller am Anleger.
+- **Industriezeitalter:** eiserner Hafendrehkran mit Lastkahnhaken, hoher Ziegelschornstein mit Eisenbändern und drei Poller mit Laternen.
+- **Moderne:** Stahlcontainer-Gantry mit verglastem Führerhaus, zwei Frachtcontainer, Solar-Sensorstation und Stahlpoller.
+
+Eigene Häfen und die aktive Bauvorschau wechseln beim Epochenwechsel sofort, ohne Auswahl oder Position zu verlieren; die Bootsrefits und das Transportboot bleiben unverändert. Fremde oder erinnerte Häfen ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+
+![Vier Epochenstile des Hafens](bilder/modelle/hafen-epochen.jpg)
+
+Die Aufnahme zeigt alle vier Stile bei 380 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/dock-epochs.test.js](../tests/dock-epochs.test.js) prüft die vier Stile, endliche Geometrie, Pose, Teamfarben und Cache-Trennung; [tests/dock-epochs-live.mjs](../tests/dock-epochs-live.mjs) prüft den Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Häfen in beiden Profilen über die Szene. `node tests/dock-epochs.mjs` erzeugt die Aufnahme unter `build/dock-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 41 | 42 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 40 | 41 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 

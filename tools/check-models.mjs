@@ -65,7 +65,7 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   dock:{
-    builder:"fishingModel('dock')",module:'web/fishing.js',epochAware:false,
+    builder:"fishingModel('dock')",module:'web/fishing.js',epochAware:true,
     materials:['MeshStandardMaterial wood/reed/rope vertex colours with team stripe','castShadow/receiveShadow'],
     animations:['dock-progress'],
     states:['planned','building','complete','damaged','destroyed'],

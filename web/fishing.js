@@ -3,6 +3,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
 import {hull} from './skiff.js'
+import {epochStyle} from './epoch-style.js'
 
 const {sin,cos,PI}=Math
 const bark=0x5d3925,oak=0x96623e,ash=0xbe925e,rope=0xc3a77a,linen=0xe7d8b0
@@ -10,25 +11,27 @@ const water=-.32,up=new T.Vector3(0,1,0)
 const templates=new Map()
 const v=(...p)=>new T.Vector3(...p)
 const stripe=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88})
+const dockTints=[null,[.88,.86,.80],[1.0,.80,.68],[.78,.86,.90]]
 
 // Batch by material, preserving the local fibres on every pile and board.
-function workshop(){
-  const parts=new Map()
+function workshop(style=0){
+  const parts=new Map(),ratio=dockTints[style]??null
   function add(g,tint,material=finish('wood')){
     const batch=parts.get(material)??[]
     const rgb=[],c=new T.Color(tint)
+    if(ratio&&material!==stripe)c.multiply(new T.Color(...ratio))
     for(let i=0;i<g.attributes.position.count;i++)rgb.push(c.r,c.g,c.b)
     g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     batch.push(g.index?g.toNonIndexed():g)
     parts.set(material,batch)
   }
-  function spar(a,b,r,color=oak){
+  function spar(a,b,r,color=oak,material=finish('wood')){
     const from=v(...a),dir=v(...b).sub(from)
     const g=new T.CylinderGeometry(.92*r,r,dir.length(),8)
     const uv=g.attributes.uv
     for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*6*r,uv.getY(i)*dir.length())
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,dir.normalize()))
-    add(g.translate(...from.lerp(v(...b),.5).toArray()),color)
+    add(g.translate(...from.lerp(v(...b),.5).toArray()),color,material)
   }
   function line(a,b,c,r=.013,tint=rope){
     const path=new T.QuadraticBezierCurve3(v(...a),v(...b),v(...c))
@@ -54,10 +57,10 @@ function workshop(){
   return {add,spar,line,creel,finishBatch}
 }
 
-function pier(team){
+function pier(team,style=0){
   // Local -Z points out to the river. Keep the deck at a fixed height above
   // the current while the piles reach into the bed on either bank.
-  const w=workshop(),extension=workshop()
+  const w=workshop(style),extension=workshop(style)
   for(let i=0;i<21;i++){
     const z=1.28-.15*i,beam=i<14?2.75:i<17?1.38:2.33
     const g=new T.BoxGeometry(beam+.04*cos(i*11),.087,.142)
@@ -87,7 +90,7 @@ function pier(team){
   deck.add(apron)
   // Lift a timber shelter on the landward half. One bay stays open for
   // unloading and the shaded side is screened with vertical willow slats.
-  const h=workshop()
+  const h=workshop(style)
   for(const side of [-1,1]){
     const z=.31+side*.74
     for(const x of [-1.02,.53]){
@@ -129,6 +132,71 @@ function pier(team){
       const end=Math.min(1,2*(s===1?1-u:u))
       if(!end)continue
       h.line(net(u,0),net(u+s*end*.25,end*.5),net(u+s*end*.5,end),.006,0xa58c67)
+    }
+  }
+  const box=(x,y,z,w,height,d,color,material=stripe)=>{
+    h.add(new T.BoxGeometry(w,height,d).translate(x,y,z),color,material)
+  }
+  if(style===1){
+    // Medieval stone watchtower with slate cap and two stone bollards.
+    const tx=1.24,tz=1.28
+    box(tx,1.6,tz,.62,3.2,.62,0x969184,stripe)
+    box(tx,3.27,tz,.76,.14,.76,0xaaa493,stripe)
+    for(const dx of [-1,1])for(const dz of [-1,1])box(tx+dx*.25,3.45,tz+dz*.25,.22,.24,.22,0x969184,stripe)
+    box(tx,2.66,tz+.325,.13,.4,.035,0x24201b,stripe)
+    h.add(new T.PlaneGeometry(.32,.72,4,4).translate(tx,1.95,tz+.33),team,stripe)
+    for(const [x,z] of [[-1.25,1.35],[1.05,-1.35]]){
+      box(x,.34,z,.3,.48,.3,0x8f8a7e,stripe)
+      box(x,.61,z,.22,.1,.22,0xa8a292,stripe)
+    }
+  }else if(style===2){
+    // Industrial iron dockside crane, brick stack and mooring bollards.
+    const iron=0x4a5357,glow=0xf1d27a
+    const cx=-1.05,cz=-1.34
+    box(cx,.55,cz,.56,1.0,.56,0x9a5a43,stripe)
+    box(cx,1.1,cz,.64,.14,.64,iron,stripe)
+    h.spar([cx,1.16,cz],[cx,3.3,cz],.075,iron,stripe)
+    h.spar([cx,3.1,cz],[.28,3.42,-1.35],.062,iron,stripe)
+    h.spar([cx,2.95,cz],[-.28,3.25,-1.15],.05,iron,stripe)
+    h.spar([cx,3.18,cz-.02],[cx-.62,2.7,cz-.02],.05,iron,stripe)
+    box(cx-.63,2.58,cz-.02,.3,.3,.32,0x6b7477,stripe)
+    h.line([.2,3.38,-1.35],[.2,2.55,-1.35],[.2,1.9,-1.35],.014,0x3d4346)
+    box(.2,1.82,-1.35,.16,.18,.045,0x2f3538,stripe)
+    h.spar([cx,3.2,cz],[cx+.45,3.2,cz],.04,iron,stripe)
+    const px=1.24,pz=1.18,ph=3.6
+    h.add(new T.CylinderGeometry(.17,.21,ph,8).translate(px,ph/2,pz),0xa65d45,stripe)
+    for(const y of [2.1,2.75,3.32])h.add(new T.CylinderGeometry(.24,.24,.07,10).translate(px,y,pz),iron,stripe)
+    h.add(new T.CylinderGeometry(.25,.25,.13,10).translate(px,ph+.06,pz),iron,stripe)
+    h.add(new T.CylinderGeometry(.15,.15,.1,10).translate(px,ph+.18,pz),0x30383b,stripe)
+    for(const [x,z] of [[-1.2,1.38],[1.1,-1.35],[.98,-.2]]){
+      h.add(new T.CylinderGeometry(.09,.12,.34,8).translate(x,.18,z),iron,stripe)
+      h.add(new T.CylinderGeometry(.13,.13,.06,8).translate(x,.38,z),glow,stripe)
+    }
+  }else if(style===3){
+    // Modern container gantry, two cargo boxes, solar mast and mooring posts.
+    const steel=0x748388,glass=0x1f394b,solar=0x1f394b
+    const gx=1.24,gz=-.62
+    for(const z of [gz-.52,gz+.52])box(gx,1.55,z,.14,2.9,.14,steel,stripe)
+    box(gx,3.05,gz,.16,.14,1.36,steel,stripe)
+    box(gx-.24,3.05,gz,.62,.14,.16,steel,stripe)
+    box(gx-.52,2.75,gz-.48,.3,.32,.34,glass,stripe)
+    box(gx-.52,2.75,gz+.48,.3,.32,.34,glass,stripe)
+    h.spar([gx-.52,2.95,gz],[gx-.52,2.2,gz],.012,0x3d4d55,stripe)
+    box(gx-.52,1.95,gz,.16,.15,.22,steel,stripe)
+    for(const z of [gz-.52,gz+.52])h.spar([gx,gz+ (z-gz)*.65], [gx-.62,3.02,z],.04,steel,stripe)
+    const cx=-.72,cz=-1.36
+    box(cx,.56,cz,.86,.76,.86,0x4f7d8c,stripe)
+    for(const y of [.21,.43,.65,.87])box(cx,y,cz+.435,.88,.025,.02,steel,stripe)
+    box(cx+.42,.56,cz+.43,.07,.56,.025,team,stripe)
+    box(cx+.08,1.1,cz-.02,.7,.36,.78,0x9a6a4c,stripe)
+    box(cx+.08,1.28,cz, .02,.2,.74,0x2e454c,stripe)
+    const lx=-1.2,lz=1.34,lh=2.9
+    h.spar([lx,.16,lz],[lx,lh,lz],.055,steel,stripe)
+    box(lx+.1,lh+.06,lz,.62,.06,.44,solar,stripe)
+    for(const dz of [-.12,0,.12])box(lx+.1,lh+.1,lz+dz,.64,.025,.025,steel,stripe)
+    box(lx+.02,lh-.06,lz,.2,.16,.16,glass,stripe)
+    for(const [x,z] of [[-1.28,1.0],[1.12,-1.36]]){
+      h.add(new T.CylinderGeometry(.085,.11,.32,8).translate(x,.17,z),steel,stripe)
     }
   }
   const shelter=h.finishBatch()
@@ -297,11 +365,12 @@ function shoal(){
   return root
 }
 
-export function fishingModel(type,team,transport=false,level=0){
+export function fishingModel(type,team,transport=false,level=0,epoch=3){
   if(!['dock','boat','fish'].includes(type))return null
   const tier=transport?0:boatTier(level)
-  const key=type+':'+team+':'+transport+':'+tier
-  if(!templates.has(key))templates.set(key,type==='dock'?pier(team):type==='boat'?vessel(team,transport,tier):shoal())
+  const style=type==='dock'?epochStyle(epoch):0
+  const key=type+':'+team+':'+transport+':'+tier+(type==='dock'?':'+style:'')
+  if(!templates.has(key))templates.set(key,type==='dock'?pier(team,style):type==='boat'?vessel(team,transport,tier):shoal())
   return templates.get(key).clone()
 }
 
