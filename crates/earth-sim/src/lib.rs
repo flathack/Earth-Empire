@@ -19,6 +19,7 @@ pub mod lobby;
 pub mod march;
 pub mod medicine;
 pub mod navigation;
+pub mod orbit;
 pub mod placement;
 pub mod plains;
 pub mod production;

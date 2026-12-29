@@ -45,6 +45,7 @@ jobs:
       - run: node tools/bench-care.mjs
       - run: npx playwright install --with-deps chromium
       - run: node tools/check-abilities.mjs
+      - run: node tools/check-orbit.mjs
       - run: docker compose up -d --build --wait
       - run: |
           curl -fsSI http://127.0.0.1:8080/health | grep -i "x-earth-transport: rust-1"

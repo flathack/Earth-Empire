@@ -62,6 +62,14 @@ test('presets bind to edition and mode, reject forged inputs before WASM coercio
     assert.ok(!validChoice({profile,civilizations:'custom'},choice))
   }
   assert.deepEqual([presets.EE.length,presets.AoC.length,masks.size],[21,23,44])
+  // Switching profile from AoC to EE must never expose any AoC civilization power.
+  assert.equal(kernel.orbit_version(),1)
+  for(let id=1;id<=23;id++){
+    assert.equal(kernel.civ_power_id(0,id),0)
+    assert.equal(kernel.civ_power_id(1,id),id)
+    assert.equal(kernel.civ_power_min_epoch(0,id),0)
+    assert.ok(kernel.civ_power_min_epoch(1,id)>=1&&kernel.civ_power_max_epoch(1,id)<=15)
+  }
 })
 
 for(const profile of ['EE','AoC']){

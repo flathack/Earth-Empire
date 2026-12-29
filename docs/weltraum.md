@@ -1,0 +1,76 @@
+# Erweiterung in `earth-sim`: 15. Epoche, Weltraum und Zivilisationskräfte
+
+Das [Rust-Modell](../crates/earth-sim/src/orbit.rs) in Version 1 (`orbit_version() == 1`) kapselt die Regeln von *The Art of Conquest* (AoC) für Epoche XV, Weltraumgefechte, den Spionagesatelliten ab Epoche XIII sowie alle 23 Zivilisationskräfte in einem deterministischen 10-Hz-Sektor. Wie beim [kontrollierten Gefecht zu #76](faehigkeiten.md) bleibt das Modell von den laufenden Spielständen und der Live-WebSocket-Simulation getrennt, bis Weltraumkarten, 3D-Modelle und Referenzmessungen aus der Gold Edition vorliegen. Die [Hospitalforschung zur Weltraumreparatur](hospital.md#offene-vergleiche) wird entsprechend im Live-Katalog (`web/research.js`) noch nicht freigeschaltet.
+
+## Profilisolation und Profilwechsel
+
+- Im Grundprofil (`expansion = false`, EE) sind Epoche XV, alle 23 Zivilisationskräfte (`civ_power_id(false, 1..=23) == 0`), der Spionagesatellit, der Weltraumhafen, alle Raumschiffe, Roboterfarm, Orbitalstation, Meteorsturm sowie die Hospitalforschung zur Weltraumreparatur gesperrt (`Error::Profile`).
+- Ein Profilwechsel von AoC zurück auf EE (`switch_profile(false)`) begrenzt die Epoche auf höchstens 14, entfernt alle Zivilisationszuweisungen, laufenden Kräfte, Tarnungen, Brände, Logikbomben, fliegenden Raketen, Fallschirmjäger-Abwürfe, Meteorstürme, Abklingzeiten und die Weltraumreparatur-Forschung. Keine AoC-Kraft wird ins Grundspiel übertragen.
+
+## Alle 23 Zivilisationskräfte
+
+Die 23 Kräfte in [powers.rs](../crates/earth-sim/src/orbit/powers.rs) sind den 23 AoC-Vorgaben aus [civilization.rs](../crates/earth-sim/src/civilization.rs) 1:1 zugeordnet (`1..=23`). Die Konzepte orientieren sich am [Erweiterungshandbuch und der Projekt-Recherche](recherche/README.md#erweiterung-abgrenzen); alle Epochengrenzen, Dauern, Abklingzeiten und Zahlenwerte sind vorläufige Szenariowerte.
+
+| Nr. | Kraft | Epochen | Dauer | Abklingzeit | Geprüfte Wirkung und Gegenmaßnahme |
+| ---: | --- | --- | ---: | ---: | --- |
+| 1 | `FlamingArrows` | III–IX | 60 | 120 | Brandschaden auf Gebäude (3 TP/s); Löschen (`extinguish`) beendet Brand. |
+| 2 | `SpoilsOfWar` | I–XV | 0 | 80 | Nach 3 Abschüssen freier Bürger am Zentrum; volles Bevölkerungslimit blockiert. |
+| 3 | `Adaptation` | I–XV | 100 | 150 | Bekehrung eines feindlichen Zentrums gibt Vorräte und +2 Moral; Universität blockiert. |
+| 4 | `PriestTower` | III–XV | 80 | 40 | Priester im Turm bekehrt bis 12 m; Turmzerstörung oder Universität bricht ab. |
+| 5 | `Insurance` | V–XV | 120 | 180 | Erstattung bei Verlusten im Zeitfenster; Bekehrung oder Ablauf löst keine Zahlung aus. |
+| 6 | `Pathfinding` | I–XV | 80 | 100 | +25 % Tempo für 80 Takte; Kampfschaden bricht den Schub sofort ab. |
+| 7 | `JustInTime` | IX–XV | 0 | 90 | Sofortausbildung in Kaserne gegen Aufpreis (150 Nahrung); Vorratsmangel blockiert. |
+| 8 | `Exploration` | I–XV | 100 | 150 | Zentrumssicht steigt von 12 auf 20 m; getarnte Feinde bleiben verborgen. |
+| 9 | `Camouflage` | IV–XV | 60 | 60 | Tarnt ruhende Einheit ab 20 Ruhetakten; Spionagesatellit deckt auf, Bewegung bricht Tarnung. |
+| 10 | `Crusaders` | V–X | 30 | 80 | Kavallerie bekehrt Infanterie in 30 Takten; Universitätsschutz blockiert. |
+| 11 | `MilitiaCall` | IX–XV | 90 | 140 | Bürger erhalten +8 Angriff für 90 Takte; fällt exakt nach 90 Takten zurück. |
+| 12 | `Palisades` | I–VI | 120 | 100 | +4 Rüstung für Turm/Zentrum; Belagerungs-/Feuerschaden umgeht den Bonus. |
+| 13 | `Paratroopers` | X–XV | 20 | 160 | Flugplatz wirft 2 Soldaten auf Land ab; Flugabwehr (`AntiAir`) fängt im Flug ab. |
+| 14 | `CyberNinja` | XIII–XV | 70 | 140 | Getarnter Infiltrator legt Zielgebäude 70 Takte lahm; Spionagesatellit deckt auf. |
+| 15 | `Emissaries` | II–XV | 30 | 90 | Priester bleibt beim Bekehren getarnt; Spionagesatellit deckt auf, Universität blockiert. |
+| 16 | `Metallurgy` | IV–XV | 0 | 50 | Tauscht bis zu 200 Gold/Eisen 1:1 am Zentrum; zerstörtes Zentrum blockiert. |
+| 17 | `Fanaticism` | I–XV | 60 | 120 | Opfert 25 % aktuelle TP für +50 % Angriff; Fokusfeuer nutzt die geringeren TP aus. |
+| 18 | `MissileBase` | XII–XV | 30 | 240 | Strategische Rakete auf Land oder Weltraum; Raketenabwehr (`AntiMissileBattery`) fängt ab. |
+| 19 | `Expansionism` | II–XV | 40 | 180 | Bürger gründet direkt ein Zentrum auf freiem Land; Tod des Bürgers bricht ab. |
+| 20 | `TownCloak` | XIII–XV | 80 | 160 | Zentrum tarnt Umgebung (10 m) gegen Energie; Spionagesatellit durchdringt Tarnung. |
+| 21 | `DeepMining` | II–XV | 120 | 80 | Erhöht Bergbaugrenze von 6 auf 7 Arbeiter; nach 120 Takten Rückstellung auf 6. |
+| 22 | `Conquistadors` | VII–XI | 100 | 120 | Kavalleriesicht steigt auf 16 m samt Tarnerkennung (10 m); Tod beendet Aufklärung. |
+| 23 | `FreeMarket` | VIII–XV | 0 | 40 | Handel mit 95 % Ertrag am Zentrum; zerstörtes oder lahmgelegtes Zentrum blockiert. |
+
+## Kontinuierliche Planetenkarte, Weltraumhafen und Flotte
+
+[space.rs](../crates/earth-sim/src/orbit/space.rs) modelliert einen kontinuierlichen Sektor (`±80 m × ±60 m`, kein Bauraster) mit zwei Planeten (`Planet Alpha` bei `(-40, 0)`, `Planet Beta` bei `(+40, 0)`, jeweils Radius `24 m`), einem Binnensee auf Alpha (`Domain::Water`, Radius `6 m` bei `(-48, 0)`) und umgebendem Weltraum (`Domain::Space`).
+
+- **Weltraumhafen (`SpaceDock`)**: Frei auf kontinuierlichen Weltkoordinaten platzierbar (`space_dock_valid`), jedoch ausschließlich in AoC ab Epoche XV und streng an der **Land-Weltraum-Grenze** (Abstand zum Planetenrand `≤ 1,25 m`, Land- und Weltraumanteil am Baukreis `2,5 m`, kein Wasser, keine Gebäudeüberlappung). Binnenland, offener Weltraum und das Land-Wasser-Ufer des Binnensees werden abgelehnt (`Error::Border`).
+- **Weltraumreparatur & Hospitalforschung**: Fertige Weltraumhäfen reparieren jede Sekunde eigene beschädigte Raumfahrzeuge (Basis: 4 TP/s in 8 m). Landtruppen und feindliche Schiffe bleiben ausgeschlossen. Die Hospitalforschung `research_space_dock_repair` (nur AoC, Epoche XV, aktives Hospital, 50 Takte) steigert die Reparatur auf 8 TP/s in 11 m.
+- **Träger und Jäger (`SpaceCarrier`, `SpaceFighter`)**: Ein Träger fasst bis zu 6 Jäger, baut sie im Hangar, startet sie in den Weltraum und ruft sie bis 6 m Abstand zurück. Angedockte Jäger bleiben für den Gegner verborgen, werden im Hangar repariert (3 TP/s) und gehen bei Zerstörung des Trägers verloren; gestartete Jäger überleben.
+- **Raumtransporter (`SpaceTransport`)**: Bewegt sich ausschließlich im Weltraum, nimmt bis zu 6 Landeinheiten an der Land-Weltraum-Grenze (Abstand `≤ 6 m`) auf, hält die Passagierliste privat (`visible_to == false`), überquert den Weltraum und setzt Truppen atomar auf freiem Land des Zielplaneten ab (Hin- und Rückflug geprüft). Landungen im Weltraum, im Wasser oder auf Gebäudeflächen werden abgewiesen.
+- **Verteidigung**: `SpaceTurret` (Epoche XV, Land, 14 m Reichweite) bekämpft sichtbare feindliche Raumfahrzeuge und Spionagesatelliten (18 Schaden/s) und ignoriert Landtruppen. `AntiMissileBattery` (Epoche XV, Land, 16 m Schutzschirm) fängt strategische Raketen im Flug schadensfrei ab.
+
+## Digitalzeitalter bis Weltraumzeitalter
+
+- **Spionagesatellit (`SpySatellite`)**: In AoC bereits ab **Epoche XIII (Digitalzeitalter)** verfügbar (in Epoche XII und in EE gesperrt). Überfliegt Land, Wasser und Weltraum, bietet 18 m Sicht und deckt getarnte Ziele (`Camouflage`, `CyberNinja`, `Emissaries`, `TownCloak`) auf. Private Laderäume und Trägerhangars bleiben geschützt.
+- **Roboterfarm (`RoboticFarm`)**: In AoC ab Epoche XV auf Land platzierbar oder als Aufwertung einer normalen Farm. Erzeugt jede Sekunde 15 Nahrung ohne zugewiesene Bürger (normale Farm ohne Bürger: 0 Nahrung). Eine Logikbombe des Cyber-Ninjas pausiert die Produktion bis zum Ablauf der Störung.
+- **Orbitalstation (`OrbitalStation`)**: In AoC ab Epoche XV ausschließlich im Weltraum platzierbar. Gewährt eigenen Raumfahrzeugen innerhalb von exakt `24,0 m` nicht stapelbar `+3` Moral (begrenzt auf 10), geprüft über reale Trefferberechnung mit `earth_sim::damage::Hit`. Landtruppen und Feinde erhalten keinen Bonus; bei Zerstörung entfällt die Aura sofort.
+- **Meteorsturm (`MeteorStorm`)**: Prophetenkatastrophe in AoC ab Epoche XV mit Ziel im Weltraum (Reichweite 24 m, 80 Energie, Landziele abgelehnt). Verursacht vier Impulse zu je 25 Schaden im exakten Wirkungsradius von `9,0 m` auf Raumfahrzeuge (Schiffe bei `9,01 m` und Landtruppen bleiben unversehrt) und läuft auch nach dem Tod des Propheten weiter.
+
+## Reproduzierbare Tests und Messergebnisse
+
+Am 29.12.2026 wurden alle nativen Rust-Tests sowie der Schritt-für-Schritt-Vergleich zwischen nativem Rust und WebAssembly in Chromium 161.0.8219.4 geprüft:
+
+```sh
+cargo test --locked -p earth-sim --test orbit
+cargo run --locked --release -p earth-sim --example orbit
+node tools/check-orbit.mjs
+node --test tests/civilizations.test.js
+```
+
+- **Native Rust-Suite** (`crates/earth-sim/tests/orbit.rs`): 7 Tests decken alle 23 Zivilisationskräfte (Aktivierung, Epochengrenzen, Dauer, Abklingzeit, Gegenmaßnahme, Profilwechsel), Weltraumhafen-Platzierung und Hospitalreparatur, Träger/Jäger/Transporter/Verteidigung, Spionagesatellit ab Epoche XIII, Roboterfarm, Orbitalstation, Meteorsturm sowie Determinismus nach Zustandsklon ab.
+- **Native-vs-WASM-Vergleich** (`tools/check-orbit.mjs`, Chromium 161.0.8219.4): Alle 121 Schritte im Digitalzeitalter-/Profilwechsel-Szenario (`Mode 0`) und alle 121 Schritte im Epoche-XV-Weltraumszenario (`Mode 1`, insgesamt 242 Takte) stimmten zwischen nativem Rust und Chromium-WASM exakt überein. Zusätzlich prüfte Chromium die exportierten Kernel-Funktionen `orbit_version`, `civ_power_id`, Epochen-/Dauerwerte aller 23 Kräfte sowie `space_dock_valid` in `web/earth_sim.wasm`.
+
+## Quellen und offene Abweichungen zur Referenz
+
+- **Quellen**: [Erweiterungshandbuch Spiegel (`A`)](https://manualmachine.com/gamespc/empireearththeartofconquest/1118660-user-manual/), [MobyGames (`M`)](https://www.mobygames.com/game/8037/empire-earth-the-art-of-conquest/), [Projekt-Recherche](recherche/README.md#erweiterung-abgrenzen), [Spielumfang und Prüfplan](recherche/spielumfang.md) sowie der lokale Abgleich aus [#83](https://github.com/flathack/Earth-Empire/issues/83) und [#162](https://github.com/flathack/Earth-Empire/issues/162).
+- **Vorläufige Zahlenwerte**: Alle Rohstoffpreise, Trefferpunkte, Wirkungsradien, Dauern, Abklingzeiten, Moralboni (`+3`), Schadenswerte und die 1:1-Zuordnung der 23 Kräfte zu den eigenen AoC-Vorgaben sind vorläufige Szenariowerte. Kontrollierte Vergleichspartien mit der lokalen Gold Edition stehen aus.
+- **Hospitalforschung „Space Dock Repair“**: Der lokale Abgleich bestätigt in AoC Epoche XV einen zusätzlichen Hospital-Eintrag mit Zielgebiet `Space Dock Repair`. Forschungsort, betroffene Raumfahrzeuge, exakte Kosten/Zeiten und Wirkung im Live-Spiel sind noch gegen die Gold Edition zu messen; im Live-Katalog (`web/research.js`) bleibt die Stufe daher gesperrt.
+- **Live-Integration**: 3D-Weltraumkarten, Modelle, Netzwerkprotokoll, Spielstände und Benutzeroberfläche für Epoche XV, Raumflotten und Zivilisationskräfte sind noch nicht an die Live-Simulation angebunden und bleiben für die Integration nach Referenzmessung offen.
