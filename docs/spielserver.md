@@ -84,7 +84,9 @@ Der Server verwendet beim Start die Hauptdatei. Bei einem Konflikt zwischen gesp
 
 `node --test tests/saves.test.js tests/save-format.test.js tests/save-battle.test.js tests/server.test.js` prüft unter anderem Rotation, Profilwechsel, den Zufallszustand der Ebene und die alten Bewegungsfassungen. Der Kampftest speichert in beiden Profilen bei Schritt 237 mit laufender Forschung, verwundeten Speerkämpfern und beladenem Boot. Bis Schritt 737 vergleicht er Spielzustand und Sicht nach jedem Schritt mit der durchlaufenden Partie.
 
-Im lokalen Migrationstest ließen sich alle 459 Dateien einschließlich Sicherungen in v2 überführen. Alle 452 Wiederholungen mit Spielverlauf erreichten den erwarteten Endzustand. Sechs Dateien enthielten kein Protokoll und eine stand bei Schritt 0. Bei alten Kornspeichern darf die Simulation beim Bau kein neues Besetzungsfeld ergänzen, damit sich der Prüfwert nicht ändert.
+Mit `node tools/audit-saves.mjs local/backup-v1` lässt sich die Migration aller Raumdateien und periodischen Sicherungen eines Verzeichnisses vorab prüfen. Das Werkzeug schreibt nur in ein temporäres Verzeichnis, zählt die Ergebnisse ohne Raumnamen und meldet Fehler über den Exitcode. Bei fehlendem Replay oder Schritt 0 prüft es nur die Migration.
+
+Im lokalen Migrationstest ließen sich alle 479 Dateien einschließlich Sicherungen in v2 überführen. Alle 472 Wiederholungen mit Spielverlauf erreichten den erwarteten Endzustand. Sechs Dateien enthielten kein Protokoll und eine stand bei Schritt 0. Bei alten Kornspeichern darf die Simulation beim Bau kein neues Besetzungsfeld ergänzen, damit sich der Prüfwert nicht ändert.
 
 ## Zwei Browser bis zur Eroberung
 
