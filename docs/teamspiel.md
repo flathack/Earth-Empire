@@ -45,6 +45,20 @@ Für die Startprüfung zählen auch Zuschauer zu den verbundenen Personen. Dadur
 
 Die AoC-Datei `readme_aoc.txt` beschreibt im Abschnitt „Difficulty Settings“ eine gemeinsame Schwierigkeitsstufe für die Computergegner sowie 66 % Schaden auf leicht und 150 % auf schwer. Der Raum verwendet die beim Anlegen gewählte [Schwierigkeit](ki.md). Die tatsächliche Stufe steht in der Lobby und während der Partie unter der Epoche.
 
+## Platzrechte im Rust-Kern
+
+[earth-sim](../crates/earth-sim/src/lobby.rs) prüft den ersten offenen Platz, bestätigte Ersetzungen, Rollenwechsel, die Startfreigabe und die Trennung der Chatempfänger nach dem Start. Bis zum Start teilen alle Teilnehmer den Raumchat. Für den Start müssen alle menschlichen Teilnehmer einschließlich der Beobachter gleichzeitig online und bereit sein. Eine gültige gespeicherte Platzbelegung allein reicht dafür nicht.
+
+Der WebSocket-Host ruft diese Regeln über WASM auf. Er ermittelt den Absender aus der aktuellen Verbindung und verwaltet Zugangsschlüssel, Teamwahl, Nachrichtenversand und Speicherung. Die Rollen im Spielstand und das Nachrichtenformat bleiben unverändert. Die vollständige Umstellung des Transports auf Rust ist in [#63](https://github.com/flathack/Earth-Empire/issues/63) offen.
+
+Der native Produktionsprozess akzeptiert optional eine endgültige Rollenliste vom vertrauenswürdigen Host. Beispiel für vier Plätze mit einem zuschauenden Gastgeber, einem Spieler, einer KI und einem geschlossenen Platz.
+
+```sh
+cargo run -p earth-server -- 4 --roles=observer,human,computer,closed --fast
+```
+
+Der Prozess liest binäre [Befehle](befehlsstrom.md) von der Standardeingabe. Ohne Liste gelten wie bisher alle Plätze als menschlich. Mit Liste lässt der Prozess externe Befehle nur für menschliche Spieler durch. Die Liste steuert den Eingang von Befehlen. Die native Produktionssimulation baut derzeit noch keine vollständigen Armeen oder KI-Partien auf. Der [Prozesstest](../crates/earth-server/tests/roles.rs) vergleicht den Endzustand nach vier gültig codierten Befehlen mit dem Zustand nach dem einzigen zulässigen Befehl.
+
 ## Technische Prüfung
 
 Der Server hält die Simulation bis zum Start bei Schritt null. Die Teamzuordnung wird im Spielstand gespeichert. Bereitschaft gilt nur für die aktuelle Verbindung. Beim Start speichert der Server die gemeinsame Sicht und die Teams auch im Ausgangszustand der Wiederholung. Eine fehlerhafte Speicherung verhindert den Start.

@@ -1,7 +1,7 @@
 import {rules,maxCommandAge} from '../web/protocol.js'
 import {playbackService} from './playback.js'
 import {contenders} from './sim.js'
-import {configure,chat,rolesFor} from './lobby.js'
+import {configure,chat,rolesFor,joinSeat,controlsSeat} from './lobby.js'
 import {checkSave,IncompatibleSave,saveMatch,interval} from './saves.js'
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
 import { runComputers } from './computers.js'
@@ -173,7 +173,9 @@ export async function createMatchServer({
           if(!match.clients.size)rooms.delete(name)
           return reject('observe')
         }
-        player=token?seats.indexOf(digest(token)):roles&&!solo?roles.indexOf('open'):seats.indexOf(null)
+        player=token?seats.indexOf(digest(token)):
+          match.data.lobby?joinSeat(match.data,observe):
+          roles&&!solo?roles.indexOf('open'):seats.indexOf(null)
         if (player === -1) {
           if (!match.clients.size) rooms.delete(name)
           return reject(token ? 'Ungültiger Zugang' : 'Raum voll')
@@ -227,6 +229,7 @@ export async function createMatchServer({
       const tick = room.data.game.tick
       if (!Number.isSafeInteger(msg.tick) || msg.tick < Math.max(0, tick - maxCommandAge) || msg.tick > tick)
         return reject('Ungültiger oder veralteter Spielstand. Befehl wiederholen.')
+      if(!controlsSeat(room.data.game,player))return reject('finished')
       lastSeq = msg.seq
       try {
         if (!canTarget(room.data.game, room.data.fog[player], msg.cmd)) return reject('target')

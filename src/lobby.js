@@ -1,3 +1,4 @@
+import {kernel} from '../web/kernel.js'
 import {isPlayerRole} from '../web/population.js'
 import {withRoles} from './sim.js'
 import {updateVision} from './visibility.js'
@@ -15,6 +16,20 @@ export function opposingTeams(teams,roles){
 
 // Older waiting rooms only stored the occupied seat keys.
 export const rolesFor=data=>data.roles??data.seats.map(key=>key?'human':'open')
+// Internal Rust ABI only. Persisted role names and client messages stay unchanged.
+const roleIds=['open','closed','computer','human','observer']
+const pack=values=>values.reduce((word,value,i)=>word|((value&15)<<(4*i)),0)
+const roster=roles=>pack(roles.map(role=>roleIds.indexOf(role)))
+const mask=(values,include)=>values.reduce((word,value,i)=>include(value,i)?word|(1<<i):word,0)
+
+export function controlsSeat(game,player){
+  const role=game.roles?game.roles[player]:'human'
+  return kernel.lobby_controls(roleIds.indexOf(role),!!game.players[player].resigned)
+}
+
+export function joinSeat(data,observe){
+  return kernel.lobby_join(data.seats.length,roster(rolesFor(data)),observe,!!data.game.settings?.lockObservers)
+}
 const saveError='Speichern fehlgeschlagen'
 
 // Readiness belongs to a connection. Changes to the roster invalidate all
@@ -32,9 +47,9 @@ export function configure(room,player,msg,save){
   }
   if(msg.type==='slot'){
     const {seat,role}=msg
-    if(player!==0||ready[player]||!validTeam(seat,teams.length)||seat===0||
-       !['open','closed','computer'].includes(role))return 'slot'
-    if(connectedRole(roles[seat])&&msg.confirm!==true)return 'slot'
+    if(!validTeam(seat,teams.length)||!['open','closed','computer'].includes(role)||
+       !kernel.lobby_change(roles.length,roster(roles),player,seat,roleIds.indexOf(role),
+         ready[player],msg.confirm===true,false))return 'slot'
     if(roles[seat]===role)return
     const err=change({roles:roles.with(seat,role),seats:data.seats.with(seat,null)})
     if(err)return err
@@ -44,8 +59,10 @@ export function configure(room,player,msg,save){
     return
   }
   if(msg.type==='observe'){
-    if(data.game.settings?.lockObservers||ready[player]||typeof msg.observe!=='boolean')return 'observe'
+    if(typeof msg.observe!=='boolean')return 'observe'
     const role=msg.observe?'observer':'human'
+    if(!kernel.lobby_change(roles.length,roster(roles),player,player,roleIds.indexOf(role),
+       ready[player],false,!!data.game.settings?.lockObservers))return 'observe'
     if(role!==roles[player])return change({roles:roles.with(player,role)})
     return
   }
@@ -62,10 +79,10 @@ export function configure(room,player,msg,save){
     ready[player]=msg.ready
     return
   }
-  if(msg.type!=='start'||player!==0)return 'start'
-  if(roles.includes('open')||roles.filter(connectedRole).length<2)return 'participants'
-  if(!opposingTeams(teams,roles))return 'opponents'
-  if(roles.some((role,i)=>connectedRole(role)&&(!ready[i]||clients.get(i)?.readyState!==1)))return 'start'
+  if(msg.type!=='start')return 'start'
+  const refusal=kernel.lobby_start(roles.length,roster(roles),pack(teams),player,
+    mask(ready,Boolean),mask(roles,(_,i)=>clients.get(i)?.readyState===1))
+  if(refusal)return [null,'participants','opponents','start'][refusal]??'start'
 
   // Compute initial vision from the final roster only, excluding preview
   // buildings on seats which have become observers or closed slots.
@@ -103,11 +120,15 @@ export function chat(room,player,{type,text,channel,recipients}){
   // Derive sender and audience from the authenticated seat. Never include a
   // custom recipient list in messages forwarded to the other players.
   const packet=JSON.stringify({type,player,text:text.trim(),channel:channel==='allies'?undefined:channel})
+  // The waiting room has one shared channel until the roster is final.
+  const audience=waiting?0xff:kernel.match_audience(players.length,player,
+    mask(players,(_,i)=>observer(i)),mask(players,(_,i)=>{
+      const ally=teams&&teams[i]===teams[player]
+      return channel==='all'||(channel==='allies'&&ally)||(channel==='enemies'&&!ally)||
+        (channel==='custom'&&recipients.includes(i))
+    }))
   for(const [seat,peer] of room.clients){
-    const ally=teams&&teams[seat]===teams[player]
-    const recipient=waiting||seat===player||(observing?observer(seat):
-      !observer(seat)&&(channel==='all'||(channel==='allies'&&ally)||
-      (channel==='enemies'&&!ally)||(channel==='custom'&&recipients.includes(seat))))
+    const recipient=audience&(1<<seat)
     if(recipient&&peer.readyState===1&&peer.bufferedAmount<512*1024)
       peer.send(packet)
   }
