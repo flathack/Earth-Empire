@@ -100,6 +100,13 @@
         <label><span data-en="World population limit">Weltbevölkerungslimit</span>
           <select name="worldLimit"><option value="" data-en="200 per player">200 je Spieler</option></select>
         </label>
+        <label class="difficulty-option"><span data-en="Solo game speed">Spieltempo im Einzelspieler</span>
+          <select name="speed">
+            <option value="0.5">0,5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
         <label class="difficulty-option"><span>Schwierigkeit für alle Computergegner</span>
           <select name="difficulty">
             <option value="easy">Leicht</option>
@@ -120,6 +127,10 @@
     </div>
     <label class="team-option"><input name="lobby" type="checkbox" value="1"> Vor dem Start Teams und Plätze festlegen</label>
     <label class="team-option"><input name="observe" type="checkbox" value="1"> Als Beobachter beitreten</label>
+    <div id="room-locks" hidden>
+      <label class="team-option"><input name="lockTeams" type="checkbox" value="1"><span data-en="Lock teams to individual seats">Jeden Platz als eigenes Team festlegen</span></label>
+      <label class="team-option"><input name="lockObservers" type="checkbox" value="1"><span data-en="Disable observers">Beobachter sperren</span></label>
+    </div>
     <div class="lobby-actions">
       <button type="submit">Beitreten</button>
       <button type="button" id="cancel">Zurück</button>

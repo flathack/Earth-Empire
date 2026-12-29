@@ -144,7 +144,7 @@ export function teamRoom(room,emit,resign,solo){
       const status=!participant(role)?'':!online.includes(i)?'offline':flags[i]?t('Bereit'):t('Wartet')
       const label=t('Platz')+' '+(i+1)+(i===player?' · '+t('Du'):'')
       const roleCell=host&&i!==player?roleSelect(i,role,locked):roleLabel(role)
-      const teamCell=host&&role==='computer'?aiTeam(i,teams,locked):active(role)?team(teams[i]):'—'
+      const teamCell=host&&role==='computer'?aiTeam(i,teams,locked||!!game.settings.lockTeams):active(role)?team(teams[i]):'—'
       for(const value of [label,roleCell,teamCell,status]){
         if(value instanceof HTMLElement)row.append(value)
         else{
@@ -157,9 +157,10 @@ export function teamRoom(room,emit,resign,solo){
       return row
     }))
     observe.checked=roles[player]==='observer'
-    observe.disabled=switchRoom.disabled=locked
+    switchRoom.disabled=locked
+    observe.disabled=locked||!!game.settings.lockObservers
     select.value=String(teams[player])
-    select.disabled=locked||observe.checked
+    select.disabled=locked||observe.checked||!!game.settings.lockTeams
     ready.setAttribute('aria-pressed',String(locked))
     ready.textContent=t(locked?'Nicht bereit':'Bereit')
     ready.disabled=false

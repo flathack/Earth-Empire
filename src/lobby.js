@@ -44,14 +44,14 @@ export function configure(room,player,msg,save){
     return
   }
   if(msg.type==='observe'){
-    if(ready[player]||typeof msg.observe!=='boolean')return 'observe'
+    if(data.game.settings?.lockObservers||ready[player]||typeof msg.observe!=='boolean')return 'observe'
     const role=msg.observe?'observer':'human'
     if(role!==roles[player])return change({roles:roles.with(player,role)})
     return
   }
   if(msg.type==='team'){
     const {seat=player,team}=msg
-    if(ready[player]||!validTeam(team,teams.length)||!validTeam(seat,teams.length))return 'team'
+    if(data.game.settings?.lockTeams||ready[player]||!validTeam(team,teams.length)||!validTeam(seat,teams.length))return 'team'
     if(seat===player?roles[seat]!=='human':player!==0||roles[seat]!=='computer')return 'team'
     if(teams[seat]!==team)return change({lobby:teams.with(seat,team)})
     return

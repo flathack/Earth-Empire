@@ -64,6 +64,11 @@ export function checkSave(data){
   try{
     if(!settings||data.replay&&!initial)throw Error()
     const current=settingsFor(settings)
+    // Older drop-in saves included the creator's unused AI preference.
+    if(!data.solo&&(current.speed??1)!==1)throw Error()
+    if((current.lockTeams||current.lockObservers)&&(data.solo||!lobby&&!game.teams))throw Error()
+    if(current.lockObservers&&(data.roles??game.roles)?.includes('observer'))throw Error()
+    if(current.lockTeams&&(lobby??game.teams).some((team,i)=>team!==i))throw Error()
     if(data.replay&&JSON.stringify(current)!==JSON.stringify(settingsFor(initial)))throw Error()
   }catch{
     throw new IncompatibleSave('Regelprofil passt nicht zum Spielstand')

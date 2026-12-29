@@ -7,6 +7,11 @@ export function setupSettings(lobby, params) {
   }
   const form = lobby.querySelector('form')
   const {profile, startEpoch, endEpoch, stock, moraleMode, difficulty, mapType, seed} = form.elements
+  const solo=params.has('solo'),teamRoom=!solo&&(params.get('lobby')==='1'||params.get('observe')==='1')
+  const {speed,lockTeams,lockObservers}=form.elements
+  if(solo&&['0.5','1','2'].includes(params.get('speed')))speed.value=params.get('speed')
+  lockTeams.checked=teamRoom&&params.get('lockTeams')==='1'
+  lockObservers.checked=teamRoom&&params.get('lockObservers')==='1'
   const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
   mapType.value=params.get('mapType')==='plains'?'plains':'river'
   function updateMap(){
@@ -102,7 +107,10 @@ export function setupSettings(lobby, params) {
     endEpoch: Number(endEpoch.value),
     ...(limit.value?{worldLimit:Number(limit.value)}:{}),
     moraleMode:moraleMode.value,
-    difficulty:difficulty.value,
+    ...(solo||teamRoom?{difficulty:difficulty.value}:{}),
+    ...(solo?{speed:Number(speed.value)}:{}),
+    ...(lockTeams.checked?{lockTeams:true}:{}),
+    ...(lockObservers.checked?{lockObservers:true}:{}),
     stock: stock.value
   }
 }
