@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,step,command} from '../src/sim.js'
 import {advancement,epochs} from '../web/epochs.js'
+import {validateTiers} from '../web/progression.js'
 import {technologies,harvestCost} from '../web/research.js'
 const tick=(g,n)=>{for(let i=0;i<n;i++)step(g)}
 const find=(g,type)=>g.entities.find(e=>e.type===type&&e.owner===0)
@@ -93,4 +94,76 @@ test('previous research at start, all five economic chains and locked follow-up 
   const early=createGame()
   assert.equal(order(early,find(early,'town'),'research',{kind:'saw'}),'epoch')
   assert.equal(order(early,find(early,'town'),'research',{kind:'irrigation'}),'site')
+})
+
+for(const profile of ['EE','AoC'])test(profile+' preserves paid training through an age change and applies a type upgrade once after reload',()=>{
+  const game=createGame(2,{profile,startEpoch:2,stock:'deathmatch'})
+  const town=find(game,'town'),site=find(game,'barracks')
+  const second=build(game,-35,32)
+  build(game,-27,32)
+  build(game,-19,32)
+  const p=game.players[0]
+  assert.equal(order(game,site,'train',{kind:'clubman'}),null)
+  tick(game,site.queue[0].left)
+  const veteran=game.entities.at(-1)
+  veteran.hp=90
+  const oldHp=veteran.maxHp
+  assert.equal(order(game,town,'advance'),null)
+  tick(game,town.queue[0].left)
+  assert.equal(p.epoch,3)
+  assert.equal(veteran.unit,'clubman')
+  assert.equal(order(game,town,'advance'),null)
+  tick(game,town.queue[0].left-30)
+  assert.equal(order(game,site,'upgrade',{kind:'maceman'}),null)
+  assert.equal(order(game,second,'train',{kind:'clubman'}),null)
+  const paid=structuredClone(second.queue[0].paid)
+  tick(game,30)
+  assert.equal(p.epoch,4)
+  assert.equal(veteran.unit,'clubman')
+  assert.equal(second.queue[0].unit,'clubman')
+  tick(game,second.queue[0].left)
+  const before=game.entities.at(-1)
+  assert.equal(before.unit,'clubman')
+  assert.equal(order(game,second,'train',{kind:'clubman'}),null)
+  tick(game,site.queue[0].left-1)
+  const resumed=JSON.parse(JSON.stringify(game))
+  step(game)
+  step(resumed)
+  assert.deepEqual(resumed,game)
+  assert.equal(veteran.unit,'maceman')
+  assert.equal(veteran.hp,Math.round(90*veteran.maxHp/oldHp))
+  assert.equal(before.unit,'maceman')
+  assert.equal(second.queue[0].unit,'maceman')
+  assert.deepEqual(second.queue[0].paid,paid)
+  assert.equal(order(game,site,'upgrade',{kind:'maceman'}),'epoch')
+  assert.equal(order(game,site,'train',{kind:'maceman'}),null)
+  assert.equal(order(resumed,find(resumed,'barracks'),'train',{kind:'maceman'}),null)
+  tick(game,100)
+  tick(resumed,100)
+  assert.deepEqual(resumed,game)
+  assert.equal(p.upgrades.filter(id=>id==='maceman').length,1)
+  assert.ok(game.entities.slice(-2).every(e=>e.unit==='maceman'))
+})
+
+test('research, troop type upgrades and unsupported attribute orders are distinct',()=>{
+  const game=createGame(2,{startEpoch:3,stock:'deathmatch'})
+  const site=find(game,'barracks'),town=find(game,'town')
+  const before=structuredClone(game)
+  assert.equal(order(game,town,'research',{kind:'maceman'}),'invalid')
+  assert.equal(order(game,site,'upgrade',{kind:'research'}),'epoch')
+  assert.ok(order(game,find(game,'soldier'),'attribute',{kind:'attack'}))
+  assert.deepEqual(game,before)
+  assert.equal(order(game,town,'research',{kind:'research'}),null)
+  tick(game,town.queue[0].left)
+  assert.deepEqual(game.players[0].upgrades,before.players[0].upgrades)
+  assert.ok(game.players[0].tech.includes('research'))
+})
+
+test('WASM validates missing links, duplicate identifiers and cycles without contaminating the next graph',()=>{
+  const base={id:'base',epoch:3},next={id:'next',requires:'base',epoch:4}
+  for(const bad of [[next],[base,base],[{...base,requires:'next'},next],
+    [base,{...next,epoch:3}],[{...base,epoch:15}],[{...base,epoch:2**32+1}]]){
+    assert.throws(()=>validateTiers(bad,14),/progression/)
+    validateTiers([next,base],14)
+  }
 })

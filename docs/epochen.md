@@ -50,3 +50,35 @@ Die Beiträge der früheren Stufen bleiben erhalten. Gold, Eisen und Stein erhal
 - Die Entfernungsprüfung und die Addition der Beiträge stammen aus dem lokalen Ablieferungspfad beider Versionen. 648 isolierte Prüfungen je Version wurden mit Rundung zur nächsten geraden Zahl bei Gleichstand durchgeführt. Der tatsächlich aktive Rundungsmodus einer vollständigen Referenzpartie und der Kartenmaßstab müssen noch überprüft werden. Die Datenprüfung allein verifiziert diese Laufzeitwerte nicht.
 - Der Ausbau übernimmt den relativen Schaden, den Sammelpunkt und laufende Aufträge. Der Umgang mit Schaden und gemischten Ladungen ist vorläufig. Frühere Spielstände ohne Besetzungsdaten behalten bis zum ersten Eintritt die bisherige Abrechnung. Die verbesserte Kornspeichervariante nutzt noch das gleiche Modell. Die [Moral durch Häuser](moral.md) schützt mobile Einheiten. Der Einfluss auf Türme bleibt offen.
 - `node --test tests/civic.test.js tests/civic-models.test.js` prüft unter anderem die vollständige Entwicklung, identische Wiederholung, Erträge, Modellabmessungen und parallele Aufträge. `node tests/civic.mjs` prüft Bau, Besetzung, Wechsel des Modells und erneute Produktion nach dem Neuladen in Chromium.
+
+## Aufstieg und Freischaltungen in Rust (#69)
+
+[earth-sim](../crates/earth-sim/src/progression.rs) liefert Kosten, Grunddauer und die erforderliche Kasernenzahl für die gewählte Start- und Endepoche. In der Flusswacht summieren sich die 13 Aufstiege des Grundspiels auf 22.625 Nahrung, je 10.975 Gold und Eisen und 4030 Arbeitsschritte im Zentrum. Bau, Rohstoffgewinnung und Wartezeiten kommen hinzu. Der bisherige Zeitfaktor und die Voraussetzung von zwei Kasernen je Stufe bleiben Szenarioregeln.
+
+Für die veröffentlichten Forschungsketten und Typwechsel muss jeder Vorgänger im selben Katalog enthalten sein und früher freigeschaltet werden. Fehlende Ziele, Zyklen, ungültige Epochen und doppelte Kürzel verhindern das Einlesen. Der Browser und der Server nutzen dieselben WASM-Funktionen. In einem Vergleich mit `eb91d4a` stimmten alle 15 Epochenzeilen, 1240 Kombinationen aus Start-, aktueller und Endepoche, 1361 Ausbildungs- und Aufwertungslisten sowie 6525 Forschungsentscheidungen überein.
+
+In beiden Profilen wurde ein verwundeter Keulenkämpfer vor dem Aufstieg ausgebildet. Während des nächsten Aufstiegs liefen Aufwertung und Ausbildung parallel. Der Epochenwechsel allein ließ den Truppentyp unverändert. Beim Abschluss der Aufwertung wechselten der Veteran, der inzwischen ausgebildete Kämpfer und der nächste laufende Auftrag zum Streitkolbenkämpfer. Der bezahlte Preis blieb erhalten. Ein Spielstand unmittelbar vor dem Abschluss ergab nach weiteren 101 Schritten denselben Zustand wie die durchlaufende Partie.
+
+### Katalogabdeckung
+
+`node tools/check-progression.mjs` vergleicht Ort, Wirkung und Epoche mit den [88 dokumentierten Stufen](recherche/forschung.md). Es bestehen folgende Zuordnungen.
+
+| Ort | An den spielbaren Katalog angebunden | Dokumentiert |
+|---|---:|---:|
+| Zentrum | 17 | 22 |
+| Kornspeicher | 5 | 5 |
+| Hospital | 0 | 18 |
+| Universität | 7 | 15 |
+| Tempel | 0 | 28 |
+| Gesamt | 29 | 88 |
+
+Die übrigen 59 Stufen sind offen. Die 21 Vorgängerbeziehungen im veröffentlichten Einheitenkatalog umfassen auch berittene Bogenschützen, die noch nicht ausgebildet werden können. Für den Vergleich mit den 157 lokalen Typwechseln liest `node tools/check-progression.mjs --local` die Tabellen `EE/Typwechsel.csv` und `EE/Kampf.csv` unter `local/recherche/`. Es prüft die Zeilenzahl und die vorhandenen Typenpaare. Für Auslöser, Kosten und Dauer dienen die separaten Infanterie- und Bogenschützenprüfungen. Der lokale Export fehlte bei diesem Lauf. Lediglich das Einlesen und die Ablehnung einer fehlenden Zeile wurden mit synthetischen Testdaten geprüft.
+
+Individuelle Attributverbesserungen für Truppentypen sind im Szenario noch nicht implementiert. Der Test prüft die Ablehnung eines solchen Befehls ohne Abbuchung und die Trennung von Forschung und Typwechsel. Preise und Wirkungen dieser Verbesserungen bleiben offen.
+
+```sh
+npm run build:kernel
+node tools/check-progression.mjs
+node tests/catalogue.mjs
+node --test tests/progression.test.js tests/army.test.js tests/archery.test.js
+```
