@@ -2,6 +2,7 @@ import {checkScenario,scenarioSettings,scenarioEvents} from '../web/scenarios.js
 import {footprint} from '../web/construction.js'
 import {landPoint} from '../web/terrain-rules.js'
 import {defaultTroop} from '../web/army.js'
+import {technologies} from '../web/research.js'
 import {levels} from '../web/attributes.js'
 import {equip} from './army.js'
 import {population} from '../web/population.js'
@@ -16,10 +17,14 @@ function add(game,spawn,kind,side,x,z){
 }
 
 export function startScenario(game,script,spawn){
-  game.scenario=1
+  game.scenario=script.version
   game.mission={script,history:script.rules.map(()=>[0,0])}
   script.players.forEach(({food,wood},i)=>Object.assign(game.players[i],{food,wood}))
-  for(const {kind,side,x,z} of script.objects)add(game,spawn,kind,side,x,z)
+  if(script.version===2)game.mission.opponents=[]
+  for(const {kind,side,x,z} of script.objects){
+    if(script.version===2&&side===1)game.mission.opponents.push(game.nextId)
+    add(game,spawn,kind,side,x,z)
+  }
 }
 
 export function validScenario({game,solo,replay}){
@@ -30,6 +35,12 @@ export function validScenario({game,solo,replay}){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
   try{
     checkScenario(script)
+    if(script.version!==game.scenario)return false
+    if(game.scenario===2){
+      const ids=start.mission.opponents
+      const first=start.nextId-script.objects.length
+      if(!same(ids,script.objects.flatMap((o,i)=>o.side===1?[first+i]:[]))||!same(ids,game.mission.opponents))return false
+    }
     if(!same(script,start.mission.script)||!same(scenarioSettings(script),game.settings))return false
     for(const state of [start,game]){
       const {history,message,camera}=state.mission
@@ -62,12 +73,22 @@ function reinforce(game,spawn,side,area){
   }
   return false
 }
+const counter={soldier:'soldiers',barracks:'barracks',temple:'temples',hospital:'hospitals',granary:'granaries'}
 export function advanceScenario(game,spawn){
   const m=game.mission,{script,history}=m
   const {food,wood}=game.players[0]
   const frame={tick:game.tick,history,food,wood,units:[],citizens:0,houses:0}
+  if(game.scenario===2){
+    Object.assign(frame,{soldiers:0,barracks:0,temples:0,hospitals:0,granaries:0,
+      research:game.players[0].tech.length-technologies.filter(t=>t.epoch<script.age).length,
+      defeated:m.opponents.filter(id=>!game.entities.some(e=>e.id===id&&e.owner===1||e.passengers?.some(p=>p.id===id&&p.owner===1))).length})
+  }
   for(const e of game.entities){
     if(e.owner<0||e.buildLeft||e.planned)continue
+    if(game.scenario===2&&e.owner===0){
+      const key=counter[e.type]
+      if(key)frame[key]++
+    }
     if(e.owner===0&&e.type==='house')frame.houses++
     if(e.owner===0&&e.type==='villager')frame.citizens++
     if(['soldier','villager','prophet','priest','boat'].includes(e.type))frame.units.push([e.owner,e.x,e.z])
@@ -89,10 +110,12 @@ export function advanceScenario(game,spawn){
   }
 }
 
-export function objective({script,message,camera}){
+export function objective({script,message,camera,history}){
   const {title,objective,players,areas,rules}=script
   const point=camera&&areas.find(a=>a.id===rules[camera.id].target)
   return {title,objective,players:players.map(p=>p.name),
+    ...(script.version===2?{goals:rules.flatMap((r,i)=>r.then==='goal'?[{text:r.text,done:!!history[i][0]}]:[]),
+      deadline:rules.find(r=>r.when==='time'&&r.then==='defeat')?.at}:{}),
     ...(message?{message:{tick:message.tick,text:rules[message.id].text}}:{}),
     ...(point?{camera:{tick:camera.tick,x:point.x,z:point.z,r:point.r}}:{})}
 }

@@ -5,6 +5,7 @@
 Die [Spieloberfläche](docs/steuerung.md#gestaltungsziel-für-die-spieloberfläche) soll die vertraute Anordnung und Bedienung von Empire Earth mit modernen, eigens erstellten Grafiken verbinden. Die visuelle Abnahme läuft über [#166](https://github.com/flathack/Earth-Empire/issues/166) und ergänzt die Funktionstests aus #79.
 
 Der [Szenarioeditor](docs/szenarien.md) nutzt die Rust-Karten, prüft Regeln und startet verknüpfte Missionen im Einzelspieler (#81). Die englische Oberfläche und die Übersetzung der Beispielmissionen sind unter [#165](https://github.com/flathack/Earth-Empire/issues/165) offen.
+Die [Kampagnen](docs/kampagnen.md) ergänzen 37 eigene Kapitel mit getrennten Freischaltungen, Zeitgrenzen und Erfolgswegen (#82).
 
 Der [Blender-Importtest](docs/asset-import.md) prüft 16 GLBs mit Rust und WebAssembly, einschließlich der Übergänge zwischen Schrittzyklen und Detailstufen (#60). Die Einbindung der GLBs in laufende Partien steht aus.
 

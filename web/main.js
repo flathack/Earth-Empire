@@ -60,6 +60,7 @@ $('solo').onclick=()=>{
   url.searchParams.set('room','Solo-'+Date.now().toString(36))
   url.searchParams.set('solo','1')
   url.searchParams.delete('chapter')
+  url.searchParams.delete('story')
   if(!lobby.querySelector('[name=revealMap]').checked)url.searchParams.delete('revealMap')
   url.searchParams.delete('civilizations')
   url.searchParams.delete('lockTeams')

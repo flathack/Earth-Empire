@@ -12,7 +12,7 @@ test('scenario import checks version, map, areas, land, roles, collisions, effec
   assert.deepEqual(checkCampaign(JSON.parse(JSON.stringify(pack))),pack)
   assert.throws(()=>checkCampaign({...pack,chapters:[]}))
   for(const change of [
-    s=>s.version++,s=>s.title='',s=>s.age=15,s=>s.players[1].food=-1,s=>s.terrain=7,s=>s.areas.push(s.areas[0]),
+    s=>s.version=3,s=>s.title='',s=>s.age=15,s=>s.players[1].food=-1,s=>s.terrain=7,s=>s.areas.push(s.areas[0]),
     s=>s.areas[0].x=500,s=>s.objects[0].side=-1,s=>s.objects[0].x=-51,s=>s.objects[0].z=0,
     s=>s.objects.push(s.objects[0]),s=>Object.assign(s.objects[0],{x:-10,z:16}),
     s=>s.rules[0].period=0,s=>s.rules[0].then='code',s=>s.rules[1].target='missing',

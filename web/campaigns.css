@@ -1,0 +1,32 @@
+:root{color-scheme:dark;--text:#f4ead3;--gold:#e4c384;--rule:#52675a}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 70% 40%,#293f35,#0f1917 82%);min-height:100vh;color:var(--text);font:15px/1.5 system-ui}
+main,header{width:min(1140px,93%);margin:auto}
+header,.actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+header{padding:20px 0;border-bottom:1px solid var(--rule)}
+a,small{color:var(--gold);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3{font:normal clamp(27px,3vw,42px)/1.1 Georgia;margin:24px 0 6px}
+h2{font-size:29px;margin-top:8px}
+h3{font-size:24px;margin-top:6px;color:#ffe6b4}
+p{margin:6px 0 16px;color:#c5d3c7}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:22px 0}
+button{color:inherit;background:#182722ed;cursor:pointer;font:inherit;border:1px solid var(--rule);padding:10px 14px;text-align:left;border-radius:3px}
+button:disabled{opacity:.62;cursor:default}
+button:hover:enabled,button[aria-pressed=true]{border-color:#d0ad70;background:#344d42}
+button[aria-pressed=true]{box-shadow:inset 3px 0 #e7c783}
+nav button{display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+small{font-size:12px;letter-spacing:1px;text-transform:uppercase}
+section{display:grid;grid-template-columns:2fr 3fr;gap:30px;padding-bottom:24px}
+#chapters{display:grid;gap:6px}
+#chapters button{display:flex;gap:10px;justify-content:space-between;padding:8px 12px}
+#chapters small{align-self:center;font-size:10px}
+article{align-self:start;border:1px solid #9a875d;background:#13221e;box-shadow:0 12px 30px #0005;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+canvas{width:100%;border:1px solid #bba06a;display:block}
+ul{list-style:'◇  ';padding:0 0 0 18px;font-size:14px}
+li{margin:6px 0}
+.actions{justify-content:start;flex-wrap:wrap}
+#play{background:#e5ca93;color:#182521;font-weight:600}
+#play:hover{background:#ffe5af}
+@media(max-width:1050px){article{grid-template-columns:1fr}canvas{width:min(100%,300px);margin:auto}nav{grid-template-columns:repeat(auto-fit,minmax(147px,1fr))}}
+@media(max-width:740px){section{grid-template-columns:1fr;gap:16px}nav button{font-size:13px;padding:8px}article{padding:14px}#chapters{max-height:30vh;overflow:auto}}

@@ -70,7 +70,9 @@ mod tests {
         }
         assert_eq!(save_slot(4294967300.), 2);
         assert!(save_revision(14, 1, 1));
-        assert!(!save_revision(14, 2, 2));
+        assert!(save_revision(14, 2, 2));
+        assert!(!save_revision(14, 2, 1));
+        assert!(!save_revision(14, 3, 3));
         assert!(!save_revision(15, 1, 1));
     }
 }

@@ -248,8 +248,14 @@ footer section{min-width:min(290px,45vw);overflow-wrap:anywhere}
 #civ-choices{margin:10px 0}
 #civ-apply{margin-left:auto}
 @media(max-width:680px){#civ-list{display:block}#civ-meter{margin:10px 0}#civ-list button{font-size:13px;padding:7px}}
-#open-editor,#mission a{color:#ffe5ac}
-#open-editor{display:block;margin:10px 0}
+#stories a,#mission a{color:#ffe5ac}
+#stories{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
+#mission:has(#goals:not([hidden])){text-align:left;max-height:50vh;overflow:auto}
+#goals{padding:0;list-style:none;margin:7px 0}
+#goals li:before{content:'◇ ';color:#efd69f}
+#goals .done{color:#92d8b8}
+#goals .done:before{content:'✓ ';color:inherit}
+#clock{font-variant-numeric:tabular-nums;color:#ffe5ac;float:right;margin-left:10px}
 #mission{position:fixed;left:15px;top:82px;width:min(310px,75vw);padding:12px 15px;background:#14211ee8;border:1px solid #ab9468;overflow-wrap:anywhere;box-shadow:0 6px 20px #0005}
 #mission b{font-size:17px;letter-spacing:1px}
 #mission button{margin:8px 0 0 10px;padding:4px 9px}

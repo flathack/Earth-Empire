@@ -8,6 +8,8 @@ Im [Teamspiel](docs/zivilisationen.md) kann der Gastgeber feste Zivilisationen o
 
 Der [Szenarioeditor](docs/szenarien.md) verbindet eigene Karten, Ziele und zeitgesteuerte Ereignisse zu Einzelspielerkampagnen.
 
+[Acht Lernmissionen und vier historische Kampagnen](docs/kampagnen.md) bieten 37 eigene Einzelspielerkapitel mit gespeicherten Teilzielen.
+
 ## Lokal spielen
 
 Mit Docker Compose im Projektordner starten.
