@@ -24,8 +24,7 @@ export async function setup(t) {
   })
   async function start() {
     if(process.env.EARTH_TEST_WEB){
-      const worker=spawn(process.execPath,['src/server.js'],{env:{...process.env,PORT:'0',SAVE_DIR:saveDir,
-        EARTH_WEB:process.env.EARTH_TEST_WEB},stdio:['ignore','pipe','inherit']})
+      const worker=spawn(process.env.EARTH_TEST_WEB,[],{env:{...process.env,PORT:'0',SAVE_DIR:saveDir},stdio:['ignore','pipe','inherit']})
       const exited=once(worker,'exit')
       const line=await Promise.race([once(worker.stdout,'data').then(([data])=>String(data)),
         exited.then(()=>null)])

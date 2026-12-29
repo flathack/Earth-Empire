@@ -12,9 +12,6 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-#[cfg(feature = "node")]
-mod node;
-
 #[derive(Deserialize)]
 struct Header {
     version: u32,

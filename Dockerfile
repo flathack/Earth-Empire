@@ -6,7 +6,7 @@ COPY crates/ crates/
 RUN cargo fetch --locked
 RUN cargo build --locked --offline --release --target wasm32-unknown-unknown -p earth-sim
 
-RUN cargo build --locked --offline --release -p earth-server --bin earth-web && cargo build --locked --offline --release -p earth-store --features node
+RUN cargo build --locked --offline --release -p earth-server --bin earth-web
 
 FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 WORKDIR /app
@@ -16,10 +16,8 @@ COPY src/ src/
 COPY web/ web/
 COPY --from=kernel /kernel/target/wasm32-unknown-unknown/release/earth_sim.wasm web/earth_sim.wasm
 COPY --from=kernel /kernel/target/release/earth-web /usr/local/bin/earth-web
-COPY --from=kernel /kernel/target/release/libearth_store.so /app/earth-store.node
-ENV EARTH_WEB=/usr/local/bin/earth-web EARTH_STORE=/app/earth-store.node
 USER node
 ENV SAVE_DIR=/data
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=4s --start-period=5s CMD ["node","-e","fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"]
-CMD ["node","src/server.js"]
+CMD ["/usr/local/bin/earth-web"]

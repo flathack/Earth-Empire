@@ -1,12 +1,25 @@
-//! Public HTTP and WebSocket endpoint. The game worker owns the authoritative
-//! simulation and durable seats. Each connection has its own private IPC stream.
+//! Axum owns the public listener, room directory and simulation child.
 #[cfg(unix)]
 #[path = "../gateway.rs"]
 mod gateway;
 #[cfg(unix)]
-#[tokio::main]
+#[path = "../host.rs"]
+mod host;
+#[cfg(unix)]
+#[path = "../rooms.rs"]
+mod rooms;
+#[cfg(unix)]
+#[tokio::main(worker_threads = 2)]
 async fn main() -> std::io::Result<()> {
-    gateway::run().await
+    if std::env::args().nth(1).as_deref() == Some("--audit-store") {
+        let scratch = tempfile::tempdir()?;
+        return rooms::serve(
+            earth_store::Directory::new(scratch.path().into()),
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+        );
+    }
+    host::run().await
 }
 #[cfg(not(unix))]
 fn main() {

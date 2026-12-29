@@ -19,10 +19,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: cargo build --locked -p earth-server --bin earth-web
-      - run: cargo clippy --locked -p earth-store --features node --all-targets -- -D warnings
-      - run: cargo build --locked -p earth-store --features node
-      - run: cp target/debug/libearth_store.so target/debug/earth-store.node
-      - run: EARTH_STORE="$PWD/target/debug/earth-store.node" EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/lobby.test.js tests/slots.test.js
+      - run: EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/lobby.test.js tests/slots.test.js
+      - run: node tests/host-lifecycle.mjs
       - run: node tests/catalogue.mjs
       - run: node tools/bench-movement.mjs
       - run: npx playwright install --with-deps chromium

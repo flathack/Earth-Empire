@@ -29,7 +29,7 @@ node tests/fishing.mjs
 
 ## Nativer Webserver
 
-Docker startet den [Rust-Endpunkt](spielserver.md#verbindungen-in-docker) automatisch. Unter Linux kann nach dem obigen Build auch `EARTH_WEB="$PWD/target/debug/earth-web" npm start` verwendet werden. Ohne diese Variable bleibt `npm start` der Vergleichslauf mit dem alten HTTP- und WebSocket-Transport. Beide Varianten verwenden dieselben Spielregeln. Das separate Programm `earth-server` verarbeitet weiterhin binäre Produktionsbefehle.
+Docker startet den [Rust-Endpunkt](spielserver.md#verbindungen-in-docker) automatisch. Unter Linux kann nach dem obigen Build auch `target/debug/earth-web` verwendet werden. Für einen lokalen Vergleich bleibt `npm start` der Vergleichslauf mit dem alten HTTP- und WebSocket-Transport. Beide Varianten verwenden dieselben Spielregeln. Das separate Programm `earth-server` verarbeitet weiterhin binäre Produktionsbefehle.
 
 Die Tests mit `EARTH_TEST_WEB` starten pro Test einen eigenen Prozess mit dynamischem Port und temporärem Spielverzeichnis. Sie prüfen insbesondere den neunten Beitrittsversuch bei acht belegten Plätzen, Teamchat, abgelaufene Befehle, Sichtfilter, Aufgabe und die erste Ansicht nach Neustart. Die Prüfung nach 52 Schritten sendet einen verspäteten Produktionsauftrag, einen Auftrag mit fremder Platznummer und danach einen gültigen Auftrag. Nur der letzte darf im Spielstand stehen.
 
@@ -60,15 +60,17 @@ Bei lokalem Rootless Docker verwendet der Neustarttest die Container-ID 0, die d
 
 ## Nativer Raumspeicher unter Linux
 
-Docker baut und aktiviert `earth-store` automatisch. Für einen lokalen Start nach der Einrichtung oben beide Pfade setzen.
+Docker startet `earth-web` als Hauptprozess. Für den lokalen Betrieb im Projektordner nach der Einrichtung oben ausführen.
 
 ```sh
+npm run build:kernel
 cargo build --locked -p earth-server --bin earth-web
-cargo build --locked -p earth-store --features node
-cp target/debug/libearth_store.so target/debug/earth-store.node
-EARTH_STORE="$PWD/target/debug/earth-store.node" EARTH_WEB="$PWD/target/debug/earth-web" npm start
+node tests/host-lifecycle.mjs
+target/debug/earth-web
 ```
+
+Der Linux-Test prüft beide Profile mit einem im Flug gespeicherten Geschoss, die Übereinstimmung mit dem Replay, einen fehlgeschlagenen Schreibvorgang beim Beenden und den unerwarteten Ausfall des Kindprozesses.
 
 Nach dem Compose-Start prüft `EARTH_IMAGE=$(docker compose images -q earth) node tests/room-restart.mjs` beide Profile in getrennten temporären Verzeichnissen. Der Test belegt acht Plätze, erzwingt einen Schreibfehler und einen Prozessabbruch und prüft Wiederbeitritt, Replay und reguläres Herunterfahren.
 
-Mit `EARTH_STORE="$PWD/target/debug/earth-store.node" node tools/audit-saves.mjs VERZEICHNIS` lassen sich vorhandene Spielstände und Sicherungen prüfen. Das Werkzeug schreibt nur in ein temporäres Verzeichnis und vergleicht die v2-Dateien beider Implementierungen byteweise. Die Ausgabe enthält nur Zähler.
+Mit `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node tools/audit-saves.mjs VERZEICHNIS` lassen sich vorhandene Spielstände und Sicherungen prüfen. Das Werkzeug schreibt nur in ein temporäres Verzeichnis und vergleicht die v2-Dateien beider Implementierungen byteweise. Die Ausgabe enthält nur Zähler.

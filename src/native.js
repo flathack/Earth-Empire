@@ -2,11 +2,7 @@
 // the game worker. Keep the existing connection identity and save lifecycle.
 import {createServer} from 'node:net'
 import {EventEmitter,once} from 'node:events'
-import {spawn} from 'node:child_process'
-import {mkdtemp,readFile,rm} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-import {createHash} from 'node:crypto'
+import {writeSync} from 'node:fs'
 import {createInterface} from 'node:readline'
 
 export function workerServer(hub){
@@ -42,22 +38,15 @@ export function workerServer(hub){
   })
 }
 
-export async function serveNative(server,binary){
-  const dir=await mkdtemp(join(tmpdir(),'earth-'))
-  const path=join(dir,'worker.sock')
+export async function serveNative(server,path){
+  server.listen(path)
+  await once(server,'listening')
   let stopping=false
-  try{
-    server.listen(path)
-    await once(server,'listening')
-    const bytes=await readFile(new URL('../web/earth_sim.wasm',import.meta.url))
-    const child=spawn(binary,[],{stdio:'inherit',env:{...process.env,EARTH_WORKER:path,
-      EARTH_KERNEL:'sha256-'+createHash('sha256').update(bytes).digest('base64')}})
-    const stop=()=>{stopping=true;child.kill('SIGTERM')}
-    for(const signal of ['SIGINT','SIGTERM'])process.once(signal,stop)
-    const [code]=await once(child,'exit')
-    if(!stopping)process.exitCode=code||1
-  }finally{
+  async function stop(){
+    if(stopping)return
+    stopping=true
     await server.shutdown()
-    await rm(dir,{recursive:true,force:true})
   }
+  for(const signal of ['SIGINT','SIGTERM'])process.on(signal,stop)
+  writeSync(1,'ready\n')
 }

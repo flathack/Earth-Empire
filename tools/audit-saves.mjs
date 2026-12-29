@@ -3,7 +3,7 @@ import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
-import {openDirectory} from '../src/room-store.js'
+import {spawnSync} from 'node:child_process'
 import {checkSave,encodeMatch,saveMatch,version} from '../src/saves.js'
 import {checksum,replay} from '../src/replay.js'
 
@@ -16,7 +16,7 @@ const counts={total:files.length,verified:0,noReplay:0,zeroTick:0,failed:0}
 const scratch=mkdtempSync(join(tmpdir(),'earth-audit-'))
 const copy=join(scratch,'copy.json')
 try{
-  const directory=openDirectory(scratch)
+  const host=process.env.EARTH_TEST_WEB
   for(const entry of files){
     try{
       const data=JSON.parse(readFileSync(join(folder,entry.name),'utf8'))
@@ -24,13 +24,24 @@ try{
       const {format,...payload}=data
       saveMatch(copy,data)
       const reference=readFileSync(copy,'utf8')
-      if(directory){
-        rmSync(copy)
-        directory.register('copy',JSON.stringify(data))
+      if(host){
+        // Run the same command protocol as the simulation against a private
+        // temporary Rust directory. Never pass save contents via argv.
         const next=encodeMatch(data)
-        directory.commit('copy',JSON.stringify(next.payload),JSON.stringify(next.format),false)
-        if(directory.read('copy')!==reference)throw Error('Native save mismatch')
-        if(!directory.remove('copy'))throw Error('Room still bound')
+        const input=[{register:['copy',JSON.stringify(data)]},
+          {commit:['copy',JSON.stringify(next.payload),JSON.stringify(next.format),false]},
+          {read:['copy']},{remove:['copy']}].map(op=>JSON.stringify(op)+'\n').join('')
+        const {status,stdout}=spawnSync(host,['--audit-store'],{input,maxBuffer:Buffer.byteLength(input)+4096})
+        if(status!==0)throw Error('Storage audit failed')
+        let offset=0
+        for(const expected of [null,null,reference,true]){
+          const size=stdout.readUInt32BE(offset)
+          offset+=4
+          const reply=JSON.parse(stdout.toString('utf8',offset,offset+size))
+          if(reply.value!==expected)throw Error('Native save mismatch')
+          offset+=size
+        }
+        if(offset!==stdout.length)throw Error('Unexpected storage response')
       }
       const loaded=JSON.parse(reference)
       checkSave(loaded)

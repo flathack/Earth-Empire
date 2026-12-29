@@ -29,9 +29,8 @@ async function exercise(profile){
       const health=await fetch('http://'+address+'/health',{signal:AbortSignal.timeout(1000)}).catch(()=>null)
       if(health?.ok){
         assert.equal(health.headers.get('x-earth-transport'),'rust-1')
-        // The addon must actually be mapped in the game process.
-        assert.equal(docker('exec',id,'node','-e',
-          "console.log(require('fs').readFileSync('/proc/1/maps','utf8').includes('/app/earth-store.node'))"),'true')
+        assert.equal(health.headers.get('x-earth-store'),'rust-1')
+        assert.equal(docker('exec',id,'cat','/proc/1/comm'),'earth-web')
         return
       }
       await delay(100)

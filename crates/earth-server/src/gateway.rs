@@ -293,10 +293,8 @@ async fn upgrade(
         })
 }
 
-pub async fn run() -> io::Result<()> {
-    let path = std::env::var("EARTH_WORKER").map_err(io::Error::other)?;
+pub async fn run(path: String, integrity: String) -> io::Result<()> {
     let port = std::env::var("PORT").unwrap_or_else(|_| "8080".into());
-    let integrity = std::env::var("EARTH_KERNEL").map_err(io::Error::other)?;
     let app = Router::new()
         .route(
             "/health",
@@ -305,6 +303,7 @@ pub async fn run() -> io::Result<()> {
                     [
                         ("content-type", "application/json".to_owned()),
                         ("x-earth-transport", "rust-1".to_owned()),
+                        ("x-earth-store", "rust-1".to_owned()),
                         ("x-kernel-integrity", integrity),
                     ],
                     r#"{"ok":true}"#,

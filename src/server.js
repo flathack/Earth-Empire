@@ -58,8 +58,8 @@ export async function createMatchServer({
   webRoot = join(root, 'web'), simulation, native=false,
 } = {}) {
   const { createGame, step, command } = simulation ?? await import('./sim.js')
-  mkdirSync(saveDir, { recursive: true, mode: 0o700 })
-  const directory=native?openDirectory(saveDir):null
+  if(!native)mkdirSync(saveDir, { recursive: true, mode: 0o700 })
+  const directory=native?openDirectory():null
   const rooms = new Map()
   function unload(name){
     // A failed final save keeps the simulation alive for the next retry.
@@ -137,8 +137,9 @@ export async function createMatchServer({
   function broadcast(room) {
     const active=activeSeats(room.data)
     const lobby=room.data.lobby?{teams:room.data.lobby,ready:room.ready,roles:rolesFor(room.data)}:undefined
-    const online = [...room.clients.keys()]
-    for (const [player, socket] of room.clients) {
+    const connections=[...room.clients]
+    const online=connections.map(([seat])=>seat)
+    for (const [player, socket] of connections) {
       if(playback.active(socket))continue
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
       const game = playerView(room.data.game, player, room.data.fog[player])
@@ -321,7 +322,9 @@ export async function createMatchServer({
   }, 100)
   server.shutdown = () => {
     clearInterval(loop)
-    for (const room of rooms.values()) save(room)
+    for (const room of rooms.values()) {
+      if(!save(room)&&native)process.exitCode=1
+    }
     for (const socket of wss.clients) socket.terminate()
     wss.close()
     return new Promise(resolve => server.close(resolve))
@@ -330,9 +333,9 @@ export async function createMatchServer({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const binary=process.env.EARTH_WEB
-  const server = await createMatchServer({native:!!binary})
-  if(binary)await serveNative(server,binary)
+  const worker=process.env.EARTH_WORKER
+  const server = await createMatchServer({native:!!worker})
+  if(worker)await serveNative(server,worker)
   else {
     server.listen(Number(process.env.PORT ?? 8080), '0.0.0.0', () => {
       console.log('Earth Empire listening on', server.address().port)
