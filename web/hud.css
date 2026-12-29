@@ -290,3 +290,23 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
   #wonder-cards button{grid-template-columns:60px 1fr;font-size:12px}
   #wonder-cards b{font-size:15px}
 }
+
+#production-queue:not([hidden]){
+  display:flex;list-style:none;padding:2px 6px;margin:0;gap:3px;
+  border-bottom:1px solid #a68c5566;background:#0d191b;flex:none
+}
+#production-queue li{
+  width:clamp(16px,2.1cqw,28px);aspect-ratio:1;min-width:0;
+  background:var(--art),#1e2b2c;border:1px solid #887852;border-radius:2px
+}
+#production-queue li:first-child{border-color:#ffdf91;box-shadow:0 2px #ffdf91;margin-right:4px}
+/* A queue adds a row above the controls. Keep the existing action area. */
+#commands:has(#production-queue:not([hidden])){height:auto}
+#production-queue:not([hidden])+#actions{
+  flex:auto;min-height:84px;max-height:clamp(98px,22dvh,174px)
+}
+@media (hover:none){
+  #actions button[data-tech]:disabled span::after{
+    content:attr(data-reason);display:block;color:#ffdf91;font-size:11px
+  }
+}

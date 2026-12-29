@@ -12,10 +12,11 @@ const tiles=new Map()
 for(const [file,keys] of Object.entries(strips)){
   keys.forEach((key,i)=>tiles.set(key,`url('/${file}.svg') ${100*i/(keys.length-1)}% center / ${keys.length*100}% 100% no-repeat`))
 }
+export const commandArt=(kind,unit)=>portrait(unit)??tiles.get(kind)
 export function actionArt(button,kind,unit){
   if(unit)button.dataset.unit=unit
   button.dataset.command=kind
-  button.style.setProperty('--art',portrait(unit)??tiles.get(kind))
+  button.style.setProperty('--art',commandArt(kind,unit))
 }
 
 // The help panel lives outside the scrolling commands. Re-evaluate the
@@ -29,5 +30,5 @@ export function actionHelp(actions,help){
   }
   for(const event of ['pointerover','pointerleave','focusin','focusout','scroll'])
     actions.addEventListener(event,refresh)
-  new MutationObserver(refresh).observe(actions,{childList:true})
+  new MutationObserver(refresh).observe(actions,{childList:true,subtree:true,attributes:true,attributeFilter:['title']})
 }

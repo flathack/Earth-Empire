@@ -1,3 +1,4 @@
+import {productionQueue,researchButtons} from './production-hud.js'
 import {memberPanel} from './members.js'
 import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
@@ -163,6 +164,8 @@ const teams=teamRoom(room,packet=>{
   return true
 },()=>send('resign'),solo,journal)
 actionHelp($('actions'),$('action-help'))
+const showQueue=productionQueue($('production-queue'),lang)
+const researchDeck=researchButtons(reason=>t(errors[reason]),names)
 if(scene)sightButton($('sight-mode'),lang,scene.sightMode)
 const signals=teamSignals({lang,scene,sound,notice,
   prepare(){
@@ -429,8 +432,12 @@ function refresh(){
   const loaded=units.length===1&&e.owner===player&&e.transport&&e.passengers?.length>0
   const canLand=loaded&&kernel.transport_can_land(e.passengers.length,!!e.order)
   if(landingShip!==null&&(!canLand||e.id!==landingShip||replay.active()||observer()||game.winner!=null))cancelLanding()
-  const queued=byId.get(job?.unit)
-  const jobName=queued?(job.kind==='upgrade'?t('Aufwerten')+' · ':'')+queued[lang]:names[job?.kind]
+  const labelJob=item=>{
+    const unit=byId.get(item?.unit)
+    return unit?(item.kind==='upgrade'?t('Aufwerten')+' · ':'')+unit[lang]:names[item?.kind]
+  }
+  const jobName=labelJob(job)
+  showQueue(units.length===1&&e.owner===player&&!observer()?e.queue:null,labelJob)
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
   showWonderClocks()
   $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
@@ -473,7 +480,11 @@ function refresh(){
   const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
   const signature=[loaded,canLand,e?.owner,specialist(e?.type)&&!!e.cooldown,e?.power,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
-  if(signature===previous)return
+  if(signature===previous){
+    researchDeck.update(p,e?.queue?.length)
+    return
+  }
+  researchDeck.clear()
   previous=signature
   const actions=$('actions');actions.replaceChildren()
   function action(kind,label,fn,unitId){
@@ -655,8 +666,7 @@ function refresh(){
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')
-    button.title=effect+' · '+tech.ticks/10+' s'
-    button.disabled=civilQueue.includes(tech.id)
+    researchDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+tech.ticks/10+' s',p,e.queue.length)
   }
   if(['town','capital','barracks','archery'].includes(e.type)){
     action('rally',t('Sammelpunkt'),()=>{rallySite=e.id;notice('Ziel anklicken · Esc zum Abbrechen',0)})
@@ -690,6 +700,7 @@ function connect(){
     $('waiting').close()
     $('status').textContent='offline'
     $('actions').replaceChildren()
+    showQueue(null)
     tributes.disconnect()
     game=null
     sound.sync(null,player)

@@ -25,7 +25,7 @@ async function run(lang){
     }))
     for(const tile of tiles){
       assert.ok(tile.id&&tile.text&&tile.size>=22)
-      assert.match(tile.image,/\/((action-art|build-art|hud-relief)\.svg|portraits\.webp)/)
+      assert.match(tile.image,/\/((action-art|build-art|hud-relief|research-art)\.svg|portraits\.webp)/)
     }
     const selected=required.map(id=>tiles.find(tile=>tile.id===id))
     assert.ok(selected.every(Boolean),JSON.stringify(tiles))

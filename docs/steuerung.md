@@ -43,7 +43,7 @@ Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Engli
 
 ## Gestaltungsziel für die Spieloberfläche
 
-[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Einzelne Forschungssymbole stehen noch aus. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
+[Aufgabe #166](https://github.com/flathack/Earth-Empire/issues/166) beschreibt den Umbau. Auswahl und Minikarte rahmen die Befehle und Vorräte ein. Die [Forschungsreihe und ihre Stufe](#forschung-und-warteschlange) sind am Symbol erkennbar. Für die neue Fassung gilt die Aufteilung im lokal bereitgestellten Handbuch `Manual.pdf`, Kapitel IV, gedruckte Seiten 40–50. Die Übersicht steht auf PDF-Seite 41.
 
 | Bereich | Ziel für die laufende Partie |
 | --- | --- |
@@ -106,6 +106,18 @@ In einem Szenario blendet die Flagge oben rechts die Missionsziele ein oder aus.
 Grundlage sind das lokale Grundspielhandbuch, S. 48, und die Tastentabelle im Anhang. Der Client verwendet die vom Server zugestellten Nachrichten. Ein vollständiges Archiv früherer Sitzungen ist nicht vorgesehen.
 
 Die Docker-Prüfung mit drei Clients bei 1366 × 768 in `tests/team-browser.mjs` vergleicht den Verlauf verschiedener Empfänger und prüft das Löschen nach Aufgabe. `tests/scenario-language.mjs` prüft beide Sprachen bei 390 × 844 und 1280 × 800. In diesen vier Szenariotests wurden jeweils 60 FPS gemessen (Chromium 151, Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D).
+
+## Forschung und Warteschlange
+
+Wähle ein eigenes Gebäude aus. Bei der Forschung stehen Kosten neben dem Symbol. Zeige mit der Maus auf einen Auftrag, um Wirkung und Dauer zu sehen. Bei mehrstufiger Forschung stehen die goldenen Rauten für die angebotene Stufe. Die übrigen Rauten zeigen, wie viele Stufen in der Reihe folgen. Die beiden letzten Erweiterungsstufen bei Priestern und Propheten sind nur in AoC verfügbar.
+
+![Stadtzentrum mit Metallverarbeitung, gehärtetem Meißel und Bürger in der Warteschlange](bilder/steuerung/forschung.jpg)
+
+Die Reihe über den Befehlen zeigt bis zu acht Aufträge in ihrer tatsächlichen Reihenfolge. Der goldene Rand markiert den laufenden Auftrag. **Abbrechen** entfernt diesen Auftrag. Die übrigen rücken nach. Auf schmalen Geräten lässt sich die Befehlsliste scrollen.
+
+Wenn ein Auftrag bereits läuft, das Gebäude keinen freien Platz mehr hat oder der Vorrat zu klein ist, ist die Forschung gesperrt. Die Hilfe nennt den Grund und bei knappen Vorräten die fehlende Menge je Rohstoff. Auf Touchgeräten steht der Grund direkt im gesperrten Feld. Neue Lieferungen aktualisieren die Anzeige. Der [Rust-Kern](../crates/earth-sim/src/production.rs) prüft in der Vorschau dieselben fünf Rohstoffe wie bei der Abbuchung.
+
+Der [Symbolbogen](../web/research-art.svg) enthält 55 Motive mit 90 unterscheidbaren Feldern. Nach Änderungen am Katalog erzeugen `npm run build:kernel` und `node tools/research-art.mjs` die Datei erneut. Der [Katalogtest](../tests/research-art.test.js) prüft Reihenfolge und Abdeckung. Bei laufendem Docker-Server prüft `GPU=1 node tests/research-hud.mjs` alle 90 gerenderten Felder, zwei Forschungsaufträge, einen Bürger, Abbruch und Abschluss in beiden Sprachen. Die Aufnahme entstand in Chromium 151 mit Vulkan bei 1280 × 720 auf einem Ryzen 7 7800X3D mit RTX 5070 Ti. Ein separater Lauf zeigte fünf Sekunden nach dem Laden mit drei eingereihten Aufträgen 42 bis 60 gerenderte Bilder pro Sekunde (Median 53, zehn Messwerte im Abstand von 1,05 Sekunden, eine Bildschirmaufnahme während der Messung).
 
 ## Vergleich der Spielansichten
 

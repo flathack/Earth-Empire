@@ -53,16 +53,53 @@ mod tests {
     }
 }
 
-/// Food, wood, stone, gold and iron, in protocol order. Never expose a
-/// partially charged balance if any one of the resources is missing.
-pub fn pay(mut stock: [f64; 5], price: [f64; 5]) -> Option<[f64; 5]> {
-    for (available, cost) in stock.iter_mut().zip(price) {
-        if !available.is_finite() || !cost.is_finite() || cost < 0. || *available < cost {
-            return None;
+/// The server and HUD use the same test. Bits follow protocol order, from
+/// food (bit zero) through iron (bit four). Reject invalid numbers as well.
+fn missing(stock: [f64; 5], price: [f64; 5]) -> u32 {
+    let mut mask = 0;
+    for (i, (available, cost)) in stock.into_iter().zip(price).enumerate() {
+        if !available.is_finite() || !cost.is_finite() || cost < 0. || available < cost {
+            mask |= 1 << i;
         }
-        *available -= cost;
     }
-    Some(stock)
+    mask
+}
+
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn missing_resources(
+    food: f64,
+    wood: f64,
+    stone: f64,
+    gold: f64,
+    iron: f64,
+    food_cost: f64,
+    wood_cost: f64,
+    stone_cost: f64,
+    gold_cost: f64,
+    iron_cost: f64,
+) -> u32 {
+    missing(
+        [food, wood, stone, gold, iron],
+        [food_cost, wood_cost, stone_cost, gold_cost, iron_cost],
+    )
+}
+
+pub fn pay(stock: [f64; 5], price: [f64; 5]) -> Option<[f64; 5]> {
+    (missing(stock, price) == 0).then(|| std::array::from_fn(|i| stock[i] - price[i]))
+}
+
+#[test]
+fn preview_matches_payment_for_every_combination_of_shortages() {
+    for mask in 0..32 {
+        let stock = std::array::from_fn(|i| if mask & (1 << i) == 0 { 10. } else { 9.5 });
+        assert_eq!(missing(stock, [10.; 5]), mask);
+        assert_eq!(pay(stock, [10.; 5]).is_some(), mask == 0);
+    }
+    assert_eq!(
+        missing([f64::INFINITY, 0., 0., 0., 0.], [0., -1., 0., f64::NAN, 0.]),
+        11
+    );
 }
 
 #[cfg(target_arch = "wasm32")]
