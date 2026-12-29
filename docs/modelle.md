@@ -45,12 +45,21 @@ Der Client vergleicht aufeinanderfolgende Zustände während einer laufenden Par
 
 Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/wrecks.test.js](../tests/wrecks.test.js) prüft die sechs Modelle, endliche Grenzen, Schatten, Begrenzung, Schwebeanimation, Zurücksetzen und die Sichtbarkeitsprüfung. [tests/wrecks-live.mjs](../tests/wrecks-live.mjs) prüft in beiden Profilen eigene und sichtbare fremde Boote, einen Kontakt am Sichtrand sowie das Zurücksetzen über die echte Szenenschnittstelle. `node tests/wrecks.mjs` erzeugt die Aufnahme unter `build/wrecks/boats.jpg`. Die visuelle Abnahme im laufenden Gefecht steht weiterhin aus.
 
+## Todesanimationen
+
+[web/bodies.js](../web/bodies.js) lässt gefallene Figuren kurz liegen, statt sie sofort zu entfernen. Der vorhandene Figurenknoten wird mit seinem Skelett und seiner letzten Pose in eine eigene Gruppe gehängt, in 550 ms zur Seite gedreht, 5,5 s gehalten und anschließend langsam abgesenkt und freigegeben. Die Fallseite ist aus der Kennung abgeleitet; höchstens 64 Körper bleiben gleichzeitig, bei Reset oder Neuladen werden sie geleert.
+
+Die Erkennung ist konservativ: Eigene Figuren und bestätigt sichtbare fremde Figuren mit vollständig sichtbarer Zellnachbarschaft erhalten eine Animation nur bei fortlaufenden Takten (einschließlich zwei Takten bei doppeltem Live-Tempo). Bei mehr als zwei Plätzen muss ein weiterer aktueller Kontakt desselben Besitzers sichtbar sein, damit eine Aufgabe nicht als Tod erscheint. Keine Animation entsteht an Replay-Sprüngen, bei Besitzerwechsel/Bekehrung, wenn die Kennung in Passagierdaten eines Transportboots liegt, bei einem sichtbaren Boot in 6,5 m Nähe oder im 7,5-m-Radius um schiffbares Wasser; damit wird ein Einschiffen in ein verdecktes Transportboot nicht als Tod fehlgedeutet. Figuren, die in der Nähe von Wasser fallen, bleiben ohne Effekt.
+
+![Fünf Stufen der Todesanimation](bilder/modelle/tode.jpg)
+
+Die Studioaufnahme zeigt Stehen, 0,12 s, 0,30 s, 0,55 s und 2 s nach dem Fall bei 1400 × 620 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/bodies.test.js](../tests/bodies.test.js) prüft Fallwinkel, Haltezeit, Begrenzung, Aufräumen und die Wasserprüfung; [tests/bodies-live.mjs](../tests/bodies-live.mjs) prüft eigene und sichtbare fremde Figuren, die Nähe zu Wasser, doppeltes Tempo, Replay-Sprünge und mögliche Aufgabe über die echte Szenenschnittstelle. `node tests/bodies.mjs` erzeugt die Aufnahme unter `build/bodies/figures.jpg`. Die visuelle Abnahme in einer vollen Schlacht steht weiterhin aus.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
 | `epoch-variants` | 55 | 56 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
-| `death-animation` | 44 | 45 | Einheiten werden ohne Sterbeanimation oder Leichnam entfernt. |
 | `mount-model` | 3 | 3 | Streitwagen-, Kavallerie- und Elefantenbogenschützen verwenden das Fußmodell und sind nicht in der Produktion. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.

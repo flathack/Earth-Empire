@@ -22,6 +22,7 @@ import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
 import {wrecks} from './wrecks.js'
+import {bodies} from './bodies.js'
 import {isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
@@ -35,7 +36,9 @@ import {fog} from './fog.js'
 import * as T from 'three'
 import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
-import {fullyVisible,modelLevel,needsModelRebuild} from './model-key.js'
+import {fullyVisible,modelLevel,nearWater,needsModelRebuild} from './model-key.js'
+
+const figureTypes=new Set(['villager','soldier','priest','prophet'])
 
 export async function view(canvas,map,onRecovered,measure){
   const params=new URLSearchParams(location.search)
@@ -75,7 +78,7 @@ export async function view(canvas,map,onRecovered,measure){
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
-  const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene)
+  const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene),siteBodies=bodies(scene)
   function loadTerrain(settings){
     // An invite can omit map settings. Only the server knows which map
     // this room actually uses. Include only landscape objects in reflections.
@@ -179,6 +182,7 @@ export async function view(canvas,map,onRecovered,measure){
     nodes.clear()
     siteRuins.reset()
     siteWrecks.reset()
+    siteBodies.reset()
     flash=0
   }
   function displayHeight(e,x,z){
@@ -315,6 +319,10 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.boatZ=e.z
         node.userData.boatFacing=e.facing??node.rotation.y
       }
+      if(figureTypes.has(e.type)){
+        node.userData.unitX=e.x
+        node.userData.unitZ=e.z
+      }
       // Keep trotting for the entire server step, including interpolated frames.
       if(e.type==='deer'&&node.userData.step!==state.tick){
         const prev=node.userData
@@ -367,6 +375,23 @@ export async function view(canvas,map,onRecovered,measure){
     }
     for(const [id,n] of nodes)if(!live.has(id)){
       const {type,planned,buildLeft,hp,owner}=n.userData
+      let fallen=false
+      if(figureTypes.has(type)&&hp>0&&continuous&&!state.players?.[owner]?.resigned){
+        const x=n.userData.unitX,z=n.userData.unitZ
+        const known=owner===viewer||fullyVisible(state.vision,x,z,worldSize(state.settings))&&
+          (state.players.length===2||state.entities.some(e=>e.owner===owner&&!e.remembered&&e.hp>0))
+        const boarded=state.entities.some(e=>e.type==='boat'&&e.passengers?.some(p=>p.id===id))
+        const nearBoat=state.entities.some(e=>e.type==='boat'&&e.hp>0&&Math.hypot(e.x-x,e.z-z)<=6.5)
+        if(known&&!boarded&&!nearBoat&&!nearWater(state.settings,x,z)){
+          sightMode.remove(n)
+          const mark=n.children.at(-1)
+          if(mark)mark.visible=false
+          siteBodies.add(n)
+          nodes.delete(id)
+          fallen=true
+        }
+      }
+      if(fallen)continue
       if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
         siteRuins.add({id,type,x:n.position.x,z:n.position.z})
       if(type==='boat'&&hp>0&&continuous&&!state.players?.[owner]?.resigned){
@@ -703,6 +728,7 @@ export async function view(canvas,map,onRecovered,measure){
       traces(nodes,world,recording?world/100:game.tick+fraction)
       damage(game,world)
       siteWrecks.update(world)
+      siteBodies.update(world)
       bars()
       minimap()
       const elapsed=(ms-flash)/620

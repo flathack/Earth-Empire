@@ -63,6 +63,8 @@ jobs:
       - run: node tests/ruins.mjs
       - run: node tests/wrecks.mjs
       - run: node tests/wrecks-live.mjs
+      - run: node tests/bodies.mjs
+      - run: node tests/bodies-live.mjs
       - run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: node tests/command-stream.mjs
@@ -88,6 +90,7 @@ jobs:
             build/refits/*.jpg
             build/ruins/*.jpg
             build/wrecks/*.jpg
+            build/bodies/*.jpg
             build/generated/*.png
             build/slots/*.png
             build/tribute/*.png
