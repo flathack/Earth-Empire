@@ -1,38 +1,82 @@
 import {graphicsProbe} from '../tools/graphics-probe.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-const args=['--enable-unsafe-swiftshader']
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args})
+const modes={
+  software:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],
+  default:[],
+  vulkan:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']
+}
+const mode=process.argv[2]??'software'
+if(!Object.hasOwn(modes,mode))throw Error('Choose software, default or vulkan')
+const args=modes[mode],lite=mode==='software'||!!process.env.LITE
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args,headless:!process.env.PROFILE_HEADED})
 try{
   const page=await browser.newPage({viewport:{width:800,height:600}})
   const probe=await graphicsProbe(browser,page,args)
-  const errors=[],orders=[]
+  const errors=[],orders=[],connections=[]
+  page.on('websocket',socket=>connections.push(socket))
   page.on('websocket',socket=>socket.on('framesent',({payload})=>{
     const packet=JSON.parse(payload)
-    if(packet.type==='command')orders.push(packet.cmd.type)
+    if(packet.type==='command')orders.push([packet.seq,packet.cmd.type])
   }))
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?lite&fps=0.1&room=context-'+Date.now())
+  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?'+(lite?'lite&':'')+'fps=0.1&room=context-'+Date.now())
   await page.locator('#status').getByText(/online/).waitFor({state:'attached'})
-  await page.evaluate(()=>{
-    window.loss=document.getElementById('world').getContext('webgl2').getExtension('WEBGL_lose_context')
-    window.loss.loseContext()
+  const renderer=await page.evaluate(()=>{
+    const canvas=document.getElementById('world'),gl=canvas.getContext('webgl2')
+    const info=gl.getExtension('WEBGL_debug_renderer_info')
+    return gl.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)
   })
-  await page.locator('#lost').waitFor()
-  assert.equal(await page.locator('#actions').evaluate(el=>el.inert),true)
-  // Exercise the send guard independently of the overlay and inert flag.
+  console.log({renderer,lite,version:browser.version(),args})
+  if(mode==='vulkan'&&process.env.REQUIRE_NVIDIA)assert.match(renderer,/NVIDIA/)
+  if(mode==='software')assert.match(renderer,/swiftshader/i)
   const citizen=page.locator('#actions button').filter({hasText:/Bürger/})
-  await citizen.dispatchEvent('click')
-  await page.locator('#map').dispatchEvent('contextmenu',{clientX:80,clientY:80})
-  assert.deepEqual(orders,[])
-  await page.evaluate(()=>window.loss.restoreContext())
-  await page.locator('#lost').waitFor({state:'hidden'})
+  for(let i=0;i<2;i++){
+    // Start a real rally gesture, then keep the pointer down until recovery.
+    await page.mouse.move(350,255)
+    await page.mouse.down({button:'right'})
+    await citizen.evaluate(button=>{
+      const canvas=document.getElementById('world')
+      const lost=document.getElementById('lost')
+      window.recovery={}
+      canvas.addEventListener('webglcontextrestored',()=>{
+        recovery.blocked=!lost.hidden&&document.getElementById('actions').inert
+        button.dispatchEvent(new MouseEvent('click'))
+        const observer=new MutationObserver(()=>{
+          if(!lost.hidden)return
+          observer.disconnect()
+          // Sample the frame before the browser discards the drawing buffer.
+          const probe=document.createElement('canvas').getContext('2d')
+          probe.drawImage(canvas,0,0,96,72)
+          recovery.shades=new Set(probe.getImageData(0,0,96,72).data).size
+        })
+        observer.observe(lost,{attributes:true,attributeFilter:['hidden']})
+      },{once:true})
+      window.loss=canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+      loss.loseContext()
+      // The WebGL loss event itself is asynchronous.
+      button.dispatchEvent(new MouseEvent('click'))
+    })
+    await page.locator('#lost').waitFor()
+    assert.equal(await page.locator('#actions').evaluate(el=>el.inert),true)
+    await citizen.dispatchEvent('click')
+    await page.locator('#map').dispatchEvent('contextmenu',{clientX:80,clientY:80})
+    assert.deepEqual(orders,[])
+    await page.evaluate(()=>window.loss.restoreContext())
+    await page.locator('#lost').waitFor({state:'hidden'})
+    await page.mouse.up({button:'right'})
+    const recovery=await page.evaluate(()=>window.recovery)
+    assert.ok(recovery.blocked&&recovery.shades>32,JSON.stringify(recovery))
+    console.log('Restored',i+1,recovery)
+    assert.deepEqual(orders,[])
+  }
   await page.getByRole('button',{name:/Bürger/}).click()
   await page.locator('#stock').getByText('1150').waitFor()
-  assert.deepEqual(orders,['train'])
+  assert.deepEqual(orders,[[1,'train']])
+  assert.equal(connections.length,1)
   assert.deepEqual(errors,[])
   // Recovery is a success for the game, but invalidates a GPU measurement.
-  assert.deepEqual(probe.report.events,['webglcontextlost','webglcontextrestored'])
+  assert.deepEqual(probe.report.events,Array(2).fill(['webglcontextlost','webglcontextrestored']).flat())
   await assert.rejects(probe.check('#world'),/WebGL failure/)
   await page.close()
   const fresh=await browser.newPage({viewport:{width:980,height:700}})

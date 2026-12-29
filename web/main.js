@@ -70,21 +70,25 @@ if(params.has('lite'))$('reload').textContent=t('Erneut versuchen')
 canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault()
   graphicsLost=true
+  $('lost').querySelector('p').textContent=t('Grafikverbindung verloren. Die Partie läuft weiter.')
   $('lost').hidden=false
   $('actions').inert=true
   $('box').hidden=true
 })
 canvas.addEventListener('webglcontextrestored',()=>{
+  $('lost').querySelector('p').textContent=t('Grafikverbindung wiederhergestellt. Karte wird neu gezeichnet.')
+})
+function resumeInput(){
   graphicsLost=false
   $('lost').hidden=true
   $('actions').inert=false
-})
+}
 $('reload').onclick=()=>{
   const url=new URL(location.href)
   url.searchParams.set('lite','1')
   location.assign(url)
 }
-const scene=await view(canvas,$('map')).catch(error=>{
+const scene=await view(canvas,$('map'),resumeInput).catch(error=>{
   // Startup can fail before the first context loss event or socket join.
   notice('')
   $('lost').querySelector('p').textContent=t('3D-Ansicht konnte nicht starten. WebGL 2 prüfen.')
@@ -161,7 +165,7 @@ function observer(){
   return game?.roles?.[player]==='observer'
 }
 function send(type,extra={}){
-  if(replay.active()||graphicsLost||observer()||game?.winner!=null||$('waiting').open||game?.players[player]?.resigned)return
+  if(replay.active()||graphicsLost||scene.contextLost()||observer()||game?.winner!=null||$('waiting').open||game?.players[player]?.resigned)return
   if(ws.readyState!==1||!game||seq===null)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify(orderPacket(player,game.tick,++seq,{type,ids,...extra})))
 }
@@ -534,6 +538,15 @@ let anchor=null,direction=null
 function endGesture(){
   anchor=null;direction=null;start=null;box.hidden=true;scene.march()
 }
+// A pointer held across a loss must not turn into an order on release.
+// Install only after the scene and gesture state have been initialized.
+canvas.addEventListener('webglcontextlost',()=>{
+  endGesture()
+  if(building||rallySite)notice('')
+  building=false
+  rallySite=null
+  scene.preview(null)
+})
 function dragMarch(e){
   if(!anchor||!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])<8)return
   const point=scene.ground(e.clientX,e.clientY)
@@ -612,7 +625,7 @@ canvas.onpointerup=e=>{
   }
 }
 window.addEventListener('keydown',e=>{
-  if(document.querySelector('dialog[open]'))return
+  if(graphicsLost||document.querySelector('dialog[open]'))return
   if(e.key==='Escape'&&game?.winner==null){endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(!game)return
   if(!e.repeat&&!e.ctrlKey&&!e.metaKey){

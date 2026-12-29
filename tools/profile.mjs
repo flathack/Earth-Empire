@@ -1,3 +1,4 @@
+import {graphicsProbe} from './graphics-probe.mjs'
 import {checkGpu} from './profile-gpu.js'
 import {createHash} from 'node:crypto'
 import {browserMemory} from './browser-memory.mjs'
@@ -46,6 +47,7 @@ try{
     await writeFile(folder+'/gpu.json',JSON.stringify({devices,icd:process.env.VK_DRIVER_FILES},null,2))
   }
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
+  if(engine==='chromium')report.webglEvents=(await graphicsProbe(browser,page,args)).report.events
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.location().url+' '+m.text())})
@@ -141,6 +143,7 @@ try{
   }
   phase=undefined
   stage='validation'
+  if(report.webglEvents?.length)throw Error('WebGL events during benchmark '+report.webglEvents.join(', '))
   if(errors.length)throw Error(errors.join('\n'))
   stage='shutdown'
   await browser.close()

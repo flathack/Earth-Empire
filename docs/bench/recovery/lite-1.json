@@ -1,0 +1,82 @@
+{
+  "engine": "chromium",
+  "headless": true,
+  "expectedGpu": "nvidia",
+  "args": [
+    "--disable-gpu-compositing",
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--use-angle=vulkan",
+    "--disable-vulkan-surface"
+  ],
+  "samples": 60,
+  "limit": 60000,
+  "lite": true,
+  "environment": {
+    "VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/nvidia_icd.json"
+  },
+  "results": [
+    {
+      "name": "normal",
+      "wheel": 0,
+      "load": 801.2999999988824,
+      "elapsed": 1344,
+      "memory": {
+        "rssKiB": 947044,
+        "processes": 6,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 16.700000000000045,
+      "p95": 16.799999999999955,
+      "fps": 60.00600060006001
+    },
+    {
+      "name": "detail",
+      "wheel": -1150,
+      "load": 461.30000000074506,
+      "elapsed": 1983,
+      "memory": {
+        "rssKiB": 1039536,
+        "processes": 6,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 16.700000000000045,
+      "p95": 16.700000000000045,
+      "fps": 60.00600060006
+    },
+    {
+      "name": "overview",
+      "wheel": 700,
+      "load": 441.59999999962747,
+      "elapsed": 1648,
+      "memory": {
+        "rssKiB": 1102976,
+        "processes": 6,
+        "devices": [
+          "/dev/dri/renderD128",
+          "/dev/dri/renderD129",
+          "/dev/nvidia0"
+        ]
+      },
+      "p50": 16.700000000000045,
+      "p95": 16.700000000000045,
+      "fps": 60.00600060006001
+    }
+  ],
+  "version": "161.0.8219.4",
+  "webglEvents": [],
+  "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "width": 1248,
+  "height": 702,
+  "ready": 801.2999999988824,
+  "software": false,
+  "wasmSha256": "893530e8ed264ebaa6b9c3385c859ee7dfed2190b254b96da1de16e9fb6272bf"
+}

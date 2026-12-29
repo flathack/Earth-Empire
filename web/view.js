@@ -24,13 +24,20 @@ import * as T from 'three'
 import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
 
-export async function view(canvas,map){
+export async function view(canvas,map,onRecovered){
   const params=new URLSearchParams(location.search)
   const lite=params.has('lite')
   const fps=Number(params.get('fps'))
   const frameMs=Number.isFinite(fps)&&fps>=.1?1000/fps:0
   let nextRender=0
   const renderer=new T.WebGLRenderer({canvas,antialias:!lite})
+  const contextLost=()=>renderer.getContext().isContextLost()
+  let recovering=false
+  canvas.addEventListener('webglcontextrestored',()=>{
+    // Ignore the old frame deadline, even when the software cap is 0.1 Hz.
+    nextRender=0
+    recovering=true
+  })
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.toneMapping=T.ACESFilmicToneMapping
@@ -386,7 +393,7 @@ export async function view(canvas,map){
   resize();window.onresize=resize
   let last=performance.now(),lift=0
   renderer.setAnimationLoop(ms=>{
-    if(!terrain)return
+    if(!terrain||contextLost())return
     const dt=Math.min(.1,(ms-last)/1000);last=ms
     const world=recording?recording.time+T.MathUtils.clamp((ms-recording.at)*recording.speed,0,100):ms
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
@@ -460,6 +467,10 @@ export async function view(canvas,map){
     if(ms<nextRender)return
     nextRender=ms+frameMs
     animals?.(world*.001);terrain?.(world*.001,renderer,camera);renderer.render(scene,camera)
+    if(recovering&&!contextLost()){
+      recovering=false
+      onRecovered?.()
+    }
   })
-  return {facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
+  return {contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
 }
