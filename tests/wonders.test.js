@@ -5,6 +5,7 @@ import {checkpoint,checksum,recordFrom,recordOrder,replay} from '../src/replay.j
 import {updateVision,playerView} from '../src/visibility.js'
 import {checkSave,encodeMatch} from '../src/saves.js'
 import {initialStances} from '../web/diplomacy.js'
+import {advanceWonders} from '../src/wonders.js'
 import {wonderTypes,wonders} from '../web/wonders.js'
 import {settingsFor} from '../web/epochs.js'
 import {structureID,targetFamily} from '../src/damage.js'
@@ -101,3 +102,41 @@ test('alliance in the last tick resets the hold, identical copies count and losi
   assert.equal(game.victors,3)
   assert.equal(game.wonderVictory,true)
 })
+
+for(const profile of ['EE','AoC']){
+  test(profile+' breaking an alliance one tick before victory discards the joint clock',()=>{
+    for(const keepsTarget of [false,true]){
+      const teams=[0,0,2]
+      const game=withRoles({...createGame(3,{profile,...options,wonderTarget:2}),teams},teams.map(()=>'human'))
+      Object.assign(game,{diplomacy:1,stances:initialStances(teams)})
+      complete(game,0)
+      complete(game,keepsTarget?0:1,'pharos')
+      advance(game,599)
+      assert.deepEqual(game.wonderClocks,[{members:3,elapsed:599}])
+      assert.equal(command(game,0,{type:'diplomacy',version:1,mask:0,gifts:[]}),null)
+      step(game)
+      assert.equal(game.winner,null)
+      assert.deepEqual(game.wonderClocks,keepsTarget?[{members:1,elapsed:1}]:[])
+    }
+  })
+
+  test(profile+' every target and duration requires the full uninterrupted hold',()=>{
+    for(const wonderSeconds of [60,180,300,600])for(let wonderTarget=1;wonderTarget<=6;wonderTarget++){
+      const game=createGame(2,{profile,...options,wonderTarget,wonderSeconds})
+      for(let i=0;i<wonderTarget-1;i++)complete(game,0)
+      step(game)
+      assert.deepEqual(game.wonderClocks,[])
+      complete(game,0)
+      step(game)
+      assert.deepEqual(game.wonderClocks,[{members:1,elapsed:1}])
+      const end=wonderSeconds*10
+      for(let elapsed=1;elapsed<end-2;elapsed++)advanceWonders(game,3)
+      step(game)
+      assert.equal(game.winner,null)
+      step(game)
+      assert.equal(game.winner,0)
+      assert.equal(game.wonderVictory,true)
+      assert.deepEqual(game.wonderClocks,[{members:1,elapsed:end}])
+    }
+  })
+}

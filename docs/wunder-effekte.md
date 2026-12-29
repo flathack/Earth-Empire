@@ -32,3 +32,24 @@ Die Tests in [wonder-effects.test.js](../tests/wonder-effects.test.js) behandeln
 Das Handbuch beschreibt auf S. 157–158 die Siegbedingung und steigende Kosten. Der [Datenvergleich](../tools/check-research.mjs) prüft in beiden Editionen die lokalen Bau-, Kampf- und Gruppentabellen. Alle sechs Wunder gehören zur Gruppe 132 und erhalten keine gewöhnlichen Gebäude- und Sichtboni. Sie haben 3.500 TP und kosten je 500 Holz und Stein sowie 500 Gold oder Eisen. Der Bau benötigt im Spiel 1.800 Arbeitsschritte. Die genaue Preisstaffel je Epoche, Baugrenzen, Bauzeit und Effektwerte müssen noch in Vergleichspartien gemessen werden (#172). Das Ischtar-Tor wirkt bisher auf Testobjekte. Der freie Bau von Befestigungen folgt in #173.
 
 [Simulationstests](../tests/wonders.test.js) prüfen Kosten, Abbruch, Überlappung, Bündniswechsel, Zerstörung vor Ablauf und die Prüfsummen von Spielstand und Replay. [Der Browserlauf](../tests/wonders.mjs) verwendet zwei Chromium-Clients auf demselben Docker-Server. Mit `PROFILE=EE node tests/wonders.mjs` entsteht die Bibliothek, mit `PROFILE=AoC node tests/wonders.mjs` der Turm. Die Uhr läuft nach dem Neuladen bis Schritt 600 weiter. Bei der Bibliothek sieht der Bauherr die feindliche Stadt und keine dort versteckten Bürger. Die kleine Szene erreichte bei 1280 × 800 in Chromium 151 mit Vulkan auf einem Ryzen 7 7800X3D mit RTX 5070 Ti 60 Browser-Bildcallbacks pro Sekunde. Für große Karten ist die Messung nicht aussagekräftig.
+
+## Vergleichsreihe für #172
+
+Am 29.12.2026 mit dem WASM-Kern aus dem Projektstand `5a0fd7e` auf der Flusskarte gemessen. Die Ergebnisse beschreiben Earth Empire. Für den Vergleich mit der Gold Edition fehlen auf diesem Rechner die spielbaren Originalinstallationen.
+
+```sh
+npm run build:kernel
+node --test tests/wonder*.test.js
+```
+
+[Preise und Abbruch](../tests/wonder-prices.test.js) verwenden zwei Plätze mit Deathmatch-Vorräten. Die Preisprüfung setzt die aktuelle Epoche gezielt zwischen Start- und Endepoche und vergleicht den Bestand aller fünf Rohstoffe vor und nach jedem Baubefehl. Der separate Abbruchversuch durchläuft die Epochen mit regulären Befehlen.
+
+| Versuch | Messwert in EE und AoC |
+| --- | --- |
+| Alle sechs Typen in 560 EE- und 680 AoC-Kombinationen aus Start-, aktueller und Endepoche | 7.440 Fälle. Vor der Freigabe keine Abbuchung. Danach je 500 Holz, Stein und das in der Bauauswahl genannte Metall. |
+| Zwei gleichartige Baustellen, zusätzlich eine zweite Kopie nach Fertigstellung der ersten in der letzten Epoche | Zweite Kopie zum selben Preis. Sofortiger Abbruch erstattet den ganzen Preis. Ein fertiges Wunder lässt sich nicht mehr abbrechen. |
+| Start in der Steinzeit, drei weitere Kasernen, Aufstieg zur Kupferzeit, ein Bürger baut während des nächsten Aufstiegs | Bei Eintritt in die Bronzezeit verblieben 1.545 von 1.800 Arbeitsschritten. Alle zwölf Versuche erstatteten je 429 Holz, Stein und Gold oder Eisen. |
+| Ein bis sechs Wunder, jeweils 1, 3, 5 und 10 Minuten | Alle 48 Profil- und Einstellungskombinationen endeten nach 600, 1.800, 3.000 oder 6.000 Schritten. Der Test ruft zwischen den Grenzschritten nur die Uhr auf. |
+| Einseitige Auflösung nach 599 von 600 Schritten, Ziel zwei Wunder | Bei je einem Wunder erlischt die gemeinsame Uhr. Besitzt ein Spieler beide, steht seine eigene Uhr im nächsten Schritt bei 1. |
+
+Die konstante Preisregel weicht vom Hinweis auf steigende Kosten im Handbuch ab. Für Vergleichspartien in jeder Edition den Vorrat vor und nach dem Auftrag, den Fertigstellungsgrad beim Abbruch und die tatsächlich erstatteten Mengen getrennt festhalten. Die Messung von zwei Kopien belegt keine allgemeine Baugrenze. Preisstaffel, Originaldauer und die Grenzen der sechs Wirkungen bleiben offen.
