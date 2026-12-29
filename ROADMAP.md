@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Der [Szenarioeditor](docs/szenarien.md) nutzt die Rust-Karten, prüft Regeln und startet verknüpfte Missionen im Einzelspieler (#81).
+Der [Szenarioeditor](docs/szenarien.md) nutzt die Rust-Karten, prüft Regeln und startet verknüpfte Missionen im Einzelspieler (#81). Die englische Oberfläche und die Übersetzung der Beispielmissionen sind unter [#165](https://github.com/flathack/Earth-Empire/issues/165) offen.
 
 Der [Blender-Importtest](docs/asset-import.md) prüft 16 GLBs mit Rust und WebAssembly, einschließlich der Übergänge zwischen Schrittzyklen und Detailstufen (#60). Die Einbindung der GLBs in laufende Partien steht aus.
 

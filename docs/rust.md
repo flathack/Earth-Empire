@@ -12,12 +12,13 @@ cargo test --locked --workspace
 npm ci
 npm test
 cargo build --locked -p earth-server --bin earth-web
-EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/lobby.test.js tests/slots.test.js
+EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/lobby.test.js tests/slots.test.js tests/civilizations.test.js tests/scenarios.test.js
 npx playwright install chromium
 docker compose up -d --build --wait
 EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
 node tests/kernel.mjs
 node tests/atlas.mjs
+node tests/scenarios.mjs
 node tests/generated-match.mjs
 node tests/command-stream.mjs
 node tests/spear.mjs
