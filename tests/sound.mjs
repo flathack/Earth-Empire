@@ -14,8 +14,11 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
 async function run(lang){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   page.setDefaultTimeout(lite?30000:12000)
-  const errors=[]
+  const errors=[],assets=[]
   page.on('pageerror',err=>errors.push(err.message))
+  page.on('response',response=>{
+    if(response.url().includes('/audio/voice-'))assets.push([new URL(response.url()).pathname,response.status()])
+  })
   await page.addInitScript(()=>{
     window.starts=[]
     window.AudioContext=class extends AudioContext{
@@ -67,22 +70,15 @@ async function run(lang){
   assert.equal(await page.evaluate(()=>window.previewAtClick),lang==='de'?'Gebäude fertig.':'Building complete.')
   await page.screenshot({path:dir+'/'+lang+'.jpg',quality:90})
   const rms=await page.evaluate(()=>window.level())
-  // No network speech engine may receive a line. Test with and without a
-  // matching local voice even on machines that have no voice installed.
-  await page.evaluate(lang=>{
-    window.lines=[]
-    window.local=false
-    const synth=window.speechSynthesis
-    synth.getVoices=()=>[{lang,localService:false},{lang,localService:window.local}]
-    synth.speak=line=>{window.lines.push([line.text,line.voice.localService,line.volume]);line.onend()}
-    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
-  },lang)
   await page.locator('#sound-voice').press('End')
+  const withoutVoice=await page.evaluate(()=>window.starts.length)
   await page.click('#sound-test')
-  assert.deepEqual(await page.evaluate(()=>window.lines),[])
-  await page.evaluate(()=>{window.local=true})
-  await page.click('#sound-test')
-  assert.deepEqual(await page.evaluate(()=>window.lines),[[lang==='de'?'Gebäude fertig.':'Building complete.',true,1]])
+  await page.waitForFunction(count=>window.starts.length>=count+2,withoutVoice)
+  const voiceDuration=await page.evaluate(()=>window.starts.at(-1))
+  assert.ok(voiceDuration>1&&voiceDuration<2,lang+' recorded voice '+voiceDuration)
+  const paths=assets.map(([path,status])=>status===200&&path)
+  assert.ok(paths.includes('/audio/voice-'+lang+'-complete.ogg'),JSON.stringify(assets))
+  assert.ok(paths.includes('/audio/voice-'+lang+'-alarm.ogg'),JSON.stringify(assets))
   await page.check('#sound-mute')
   await page.waitForFunction(()=>window.probe.state==='suspended')
   const count=await page.evaluate(()=>window.starts.length)

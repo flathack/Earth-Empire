@@ -11,14 +11,20 @@ export function gameAudio(t,listener){
   let saved
   try{saved=audioSettings(JSON.parse(localStorage.getItem(key)))}catch{saved=audioSettings()}
   let current=saved,ctx,buffers,previous,playing=false,gesture=false,focused=document.hasFocus()
-  const buses={},active=[],recent=new Map()
-  const synthesis=window.speechSynthesis
-  const localVoice=()=>synthesis?.getVoices().find(v=>v.localService&&
-    v.lang.split('-')[0]===document.documentElement.lang)
-  let speaking,captionTimer,reportAt=-Infinity
+  const buses={},active=[],recent=new Map(),voiceBuffers={}
+  let captionTimer,reportAt=-Infinity,voiceSource,voicePending
   const enabled=()=>gesture&&playing&&focused&&!document.hidden
+  function stopVoice(){
+    voicePending=null
+    if(!voiceSource)return
+    const source=voiceSource
+    voiceSource=null
+    source.onended=null
+    try{source.stop()}catch{}
+    source.disconnect()
+  }
   function silence(){
-    if(speaking){synthesis.cancel();speaking=null}
+    stopVoice()
     for(const {source} of active)source.stop()
     active.length=0
     recent.clear()
@@ -28,6 +34,36 @@ export function gameAudio(t,listener){
     clearTimeout(captionTimer)
     $('sound-caption').textContent=''
     $('sound-preview').textContent=''
+  }
+  function playVoice(kind){
+    if(!enabled()||!ctx||current.mute||!current.voice||ctx.state!=='running')return
+    const buffer=voiceBuffers[kind]
+    if(!buffer){voicePending=kind;return}
+    if(voiceSource)return
+    const source=ctx.createBufferSource()
+    source.buffer=buffer
+    source.connect(buses.voice)
+    voiceSource=source
+    source.onended=()=>{
+      if(voiceSource!==source)return
+      voiceSource=null
+      source.disconnect()
+    }
+    source.start()
+  }
+  async function loadVoices(context){
+    const language=document.documentElement.lang.slice(0,2)==='en'?'en':'de'
+    const entries=await Promise.all(['alarm','complete'].map(async kind=>{
+      try{
+        const response=await fetch('/audio/voice-'+language+'-'+kind+'.ogg')
+        if(!response.ok)return null
+        const buffer=await context.decodeAudioData(await response.arrayBuffer())
+        return [kind,buffer]
+      }catch{return null}
+    }))
+    if(ctx!==context)return
+    for(const entry of entries)if(entry)voiceBuffers[entry[0]]=entry[1]
+    if(voicePending){const kind=voicePending;voicePending=null;playVoice(kind)}
   }
   function report(kind){
     if(!enabled()||performance.now()-reportAt<2200)return
@@ -40,17 +76,7 @@ export function gameAudio(t,listener){
       captionTimer=setTimeout(clearCaption,2000)
     }
     const spoken=kind==='alarm'||kind==='complete'
-    if(spoken&&!current.mute&&current.voice&&synthesis&&!speaking){
-      const voice=localVoice()
-      if(!voice)return
-      const line=new SpeechSynthesisUtterance(text)
-      line.voice=voice
-      line.lang=voice.lang
-      line.volume=current.voice/100
-      line.onend=line.onerror=()=>{if(speaking===line)speaking=null}
-      speaking=line
-      synthesis.speak(line)
-    }
+    if(spoken&&!current.mute&&current.voice)playVoice(kind)
     if(current.captions||spoken)reportAt=performance.now()
   }
   function sourceFor(kind){
@@ -63,7 +89,7 @@ export function gameAudio(t,listener){
     buffers=instruments(ctx)
     const limiter=ctx.createDynamicsCompressor()
     limiter.connect(ctx.destination)
-    for(const name of ['music','ambient','effects','ui']){
+    for(const name of ['music','ambient','effects','ui','voice']){
       const bus=buses[name]=ctx.createGain()
       bus.gain.value=current[name]/100
       bus.connect(limiter)
@@ -74,12 +100,13 @@ export function gameAudio(t,listener){
         source.start()
       }
     }
+    loadVoices(ctx).catch(()=>{})
   }
   function apply(settings=current){
     current=settings
     if(!enabled()||!settings.captions)clearCaption()
     if(!enabled()||settings.mute)return silence()
-    if(!settings.voice&&speaking){synthesis.cancel();speaking=null}
+    if(!settings.voice)stopVoice()
     if(!window.AudioContext)return
     try{
       if(!ctx)start()
@@ -168,8 +195,6 @@ export function gameAudio(t,listener){
     confirm()
     reportAt=-Infinity
     report('complete')
-    if(current.voice&&!current.mute&&!localVoice())
-      $('sound-preview').textContent=t('Keine lokale Stimme verfügbar.')
   }
   $('keys-save').addEventListener('click',()=>{
     saved=read()
