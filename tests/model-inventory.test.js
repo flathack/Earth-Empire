@@ -53,7 +53,7 @@ for(const profile of ['EE','AoC']){
       assert.equal(building.missing.includes('ruin-model'),false,building.id)
       assert.equal(hasDamageSmoke(building.id),true,building.id)
       assert.equal(building.missing.includes('damage-smoke'),false,building.id)
-      assert.equal(building.missing.includes('epoch-variants'),!['wall','gate','tower','house'].includes(building.id)&&building.epochs.length>1,building.id)
+      assert.equal(building.missing.includes('epoch-variants'),!['wall','gate','tower','house','temple','hospital','university'].includes(building.id)&&building.epochs.length>1,building.id)
     }
     assert.equal(first.missing['ruin-model'],undefined)
     assert.equal(first.missing['damage-smoke'],undefined)

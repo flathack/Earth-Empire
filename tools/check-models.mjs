@@ -23,19 +23,19 @@ const families={
     states:['planned','building','complete','damaged','destroyed'],
   },
   temple:{
-    builder:'templeModel',module:'web/temple.js',epochAware:false,
+    builder:'templeModel',module:'web/temple.js',epochAware:true,
     materials:['PBR clay/wood/reed maps with vertex colours and team cloth','castShadow/receiveShadow'],
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],
   },
   hospital:{
-    builder:'hospitalModel',module:'web/hospital.js',epochAware:false,
+    builder:'hospitalModel',module:'web/hospital.js',epochAware:true,
     materials:['PBR clay/wood/reed maps with vertex colours and team cloth','castShadow/receiveShadow'],
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],
   },
   university:{
-    builder:'universityModel',module:'web/university.js',epochAware:false,
+    builder:'universityModel',module:'web/university.js',epochAware:true,
     materials:['PBR clay/wood maps with vertex colours, metal batch and team cloth','castShadow/receiveShadow'],
     animations:['build-phases'],
     states:['planned','building','complete','damaged','destroyed'],

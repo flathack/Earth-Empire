@@ -71,6 +71,8 @@ jobs:
       - run: node tests/fort-epochs-live.mjs
       - run: node tests/house-epochs.mjs
       - run: node tests/house-epochs-live.mjs
+      - run: node tests/public-epochs.mjs
+      - run: node tests/public-epochs-live.mjs
       - run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: node tests/command-stream.mjs
@@ -100,6 +102,7 @@ jobs:
             build/mounts/*.jpg
             build/fort-epochs/*.jpg
             build/house-epochs/*.jpg
+            build/public-epochs/*.jpg
             build/generated/*.png
             build/slots/*.png
             build/tribute/*.png

@@ -1,15 +1,22 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
+import {epochStyle} from './epoch-style.js'
 
 const {PI,sin,cos}=Math
-const limestone=0xe6d6b3,shadow=0xab987b,oak=0x774529,bronze=0xd49d54
-const banners=new Map()
-let template
+const banners=new Map(),templates=new Map()
+const styles=[
+  {limestone:0xe6d6b3,shadow:0xab987b,oak:0x774529,bronze:0xd49d54,door:0x2d2017,dark:0x211810,inner:0x70624c,brick:0xd7c097,gable:0xc0a37b,roofA:0xb85c36,roofB:0xd07b4a,roofC:0xc66a40,trim:0x725441,solar:0x263d4c},
+  {limestone:0xd3ccb8,shadow:0x9b9484,oak:0x5d402c,bronze:0x8a7448,door:0x2a1d15,dark:0x1c1611,inner:0x5c5347,brick:0xb9ab8c,gable:0xa79d85,roofA:0x3f464c,roofB:0x586168,roofC:0x4d565d,trim:0x4a4340,solar:0x263d4c},
+  {limestone:0xb0654b,shadow:0x8a4d3a,oak:0x4e382b,bronze:0x4c5559,door:0x2a1e18,dark:0x1b1714,inner:0x6a4a3c,brick:0xd2b89a,gable:0x975843,roofA:0x4f5c60,roofB:0x6c7b7e,roofC:0x5e6c70,trim:0x5c4b40,solar:0x263d4c},
+  {limestone:0xd6dbd8,shadow:0x98a2a2,oak:0x666a69,bronze:0x88959b,door:0x27333a,dark:0x1c2428,inner:0x7f8b8c,brick:0xc7cfcd,gable:0xb9c1bf,roofA:0x4f7f90,roofB:0x72a4b4,roofC:0x5f8f9f,trim:0x6d7878,solar:0x1f394b},
+]
 
 // A small teaching hall with a four-column portico, terracotta pan and cover
 // tiles and an astronomical dial in each gable. Dimensions are in map units.
-function academy(){
+function academy(style=0){
+  const palette=styles[style]
+  const {limestone,shadow,oak,bronze,door,dark,inner,brick,gable,roofA,roofB,roofC,trim,solar}=palette
   const root=new T.Group()
   const batches=new Map()
   let seed=3733
@@ -76,14 +83,14 @@ function academy(){
   }
   block(0,.5,-1.605,3.285,.232,.102,shadow)
   for(const x of [-1.34,-.67,0,.67,1.34]){
-    block(x,1.94,-1.619,.397,.551,.028,0x2d2017,'oak')
+    block(x,1.94,-1.619,.397,.551,.028,door,'oak')
     for(let j=-1;j<=1;j++)block(x+j*.097,1.94,-1.644,.027,.556,.045,oak,'oak')
     for(const y of [1.64,2.24])block(x,y,-1.647,.47,.074,.115,limestone)
   }
   block(0,2.2,-.54,2.76,.49,1.85,shadow)
-  block(0,1.155,-.12,1.34,1.6,.11,0x211810)
+  block(0,1.155,-.12,1.34,1.6,.11,dark)
   for(const side of [-1,1]){
-    block(side*1.46,1.41,-.59,.18,2.1,1.89,0x70624c)
+    block(side*1.46,1.41,-.59,.18,2.1,1.89,inner)
     block(side*.976,1.41,.2,1.03,2.1,.2,shadow)
     for(let j=0;j<8;j++){
       const y=.49+j*.263
@@ -96,11 +103,11 @@ function academy(){
         add(new T.BoxGeometry(.09,.255,right-left-.008),
           side*1.562,y,(left+right)*.5-1.565,limestone)
       }
-      block(side*1.016,y,.325,1.18,.255,.093,0xd7c097)
+      block(side*1.016,y,.325,1.18,.255,.093,brick)
     }
     block(side*1.56,.5,-.606,.17,.232,2.02,shadow)
     for(const z of [-1.27,-.59,.09]){
-      block(side*1.606,1.94,z,.035,.555,.437,0x2d2017,'oak')
+      block(side*1.606,1.94,z,.035,.555,.437,door,'oak')
       for(let j=-1;j<=1;j++)block(side*1.644,1.94,z+j*.107,.045,.546,.024,oak,'oak')
       for(const y of [1.64,2.24])block(side*1.642,y,z,.135,.074,.54,limestone)
     }
@@ -116,44 +123,91 @@ function academy(){
   }
   block(0,2.023,.323,1.166,.15,.247,oak,'oak')
   block(0,2.514,-.137,3.42,.13,2.94,limestone)
-  block(0,2.645,-.137,3.37,.135,2.91,0x725441)
+  block(0,2.645,-.137,3.37,.135,2.91,trim)
   for(const side of [-1,1]){
     for(let j=-9;j<=9;j++)block(.176*j,2.65,-.137+side*1.465,.08,.113,.077,limestone)
     for(let j=-8;j<=8;j++)block(side*1.69,2.65,-.137+.17*j,.077,.113,.075,limestone)
   }
 
   phase=2
-  block(0,2.75,-.137,3.585,.1,3.06,limestone)
-  // Gable walls, fascia, cast-bronze dial and the two tiled slopes.
-  const gable=new T.Shape()
-  gable.moveTo(-1.75,0);gable.lineTo(1.75,0);gable.lineTo(0,.631);gable.closePath()
-  const slope=Math.atan(.36)
-  add(new T.ExtrudeGeometry(gable,{depth:2.96,bevelEnabled:false}),0,2.796,-1.617,0xc0a37b)
-  for(const side of [-1,1]){
-    const face=-.137+side*1.512
-    add(new T.TorusGeometry(.164,.019,6,28),0,3.019,face,bronze,'bronze')
-    for(let i=0;i<8;i++){
-      const a=i*PI/4
-      block(.084*cos(a),3.019+.084*sin(a),face,.157,.019,.018,bronze,'bronze',a)
+  if(style===3){
+    // Modern flat roof with parapet, solar array, skylight and antenna.
+    block(0,2.85,-.137,3.64,.16,3.08,limestone)
+    for(const side of [-1,1]){
+      block(side*1.76,2.99,-.137,.12,.2,3.08,shadow)
+      block(0,2.99,-.137+side*1.49,3.64,.2,.12,shadow)
     }
-    for(const s of [-1,1])block(s*.88,3.12,face,1.89,.089,.092,limestone,undefined,-s*slope)
-    for(let row=0;row<8;row++){
-      const offset=side*(row+.5)*.229
-      const height=3.488-Math.abs(offset)*.36
-      for(let tile=0;tile<13;tile++){
-        const z=-1.613+tile*.246
-        block(offset,height,z,.259,.055,.244,0xb85c36,undefined,-side*slope)
+    add(new T.BoxGeometry(1.2,.05,.66).rotateX(-.22),-.55,3.1,.45,solar,'bronze')
+    for(const dx of [-.4,0,.4])
+      add(new T.BoxGeometry(.036,.026,.69).rotateX(-.22),-.55+dx,3.137,.45,bronze,'bronze')
+    block(.85,3.08,.45,.55,.3,.62,shadow)
+    block(.85,3.245,.45,.44,.025,.5,dark)
+    add(new T.BoxGeometry(.9,.07,.42),.75,3.01,-.7,roofB,'stone')
+    add(new T.CylinderGeometry(.02,.028,1.15,8),1.02,3.52,-1.02,bronze,'bronze')
+    for(const y of [3.72,3.97])block(1.02,y,-1.02,.42,.034,.034,bronze,'bronze')
+    add(new T.SphereGeometry(.055,10,7),1.02,4.12,-1.02,bronze,'bronze')
+  }else{
+    block(0,2.75,-.137,3.585,.1,3.06,limestone)
+    // Gable walls, fascia, cast-bronze dial and the two tiled slopes.
+    const gableShape=new T.Shape()
+    gableShape.moveTo(-1.75,0);gableShape.lineTo(1.75,0);gableShape.lineTo(0,.631);gableShape.closePath()
+    const slope=Math.atan(.36)
+    add(new T.ExtrudeGeometry(gableShape,{depth:2.96,bevelEnabled:false}),0,2.796,-1.617,gable)
+    for(const side of [-1,1]){
+      const face=-.137+side*1.512
+      add(new T.TorusGeometry(.164,.019,6,28),0,3.019,face,bronze,'bronze')
+      for(let i=0;i<8;i++){
+        const a=i*PI/4
+        block(.084*cos(a),3.019+.084*sin(a),face,.157,.019,.018,bronze,'bronze',a)
       }
-      for(let i=0;i<=13;i++){
-        const cover=new T.CylinderGeometry(.047,.054,.262,7,1,true,PI/2,PI)
-        cover.rotateX(PI/2).rotateY(PI/2).rotateZ(-side*slope)
-        add(cover,offset,height+.024,-1.736+i*.246,0xd07b4a)
+      for(const s of [-1,1])block(s*.88,3.12,face,1.89,.089,.092,limestone,undefined,-s*slope)
+      for(let row=0;row<8;row++){
+        const offset=side*(row+.5)*.229
+        const height=3.488-Math.abs(offset)*.36
+        for(let tile=0;tile<13;tile++){
+          const z=-1.613+tile*.246
+          block(offset,height,z,.259,.055,.244,roofA,undefined,-side*slope)
+        }
+        for(let i=0;i<=13;i++){
+          const cover=new T.CylinderGeometry(.047,.054,.262,7,1,true,PI/2,PI)
+          cover.rotateX(PI/2).rotateY(PI/2).rotateZ(-side*slope)
+          add(cover,offset,height+.024,-1.736+i*.246,roofB)
+        }
       }
     }
-  }
-  for(let i=0;i<11;i++){
-    const cap=new T.CylinderGeometry(.077,.086,.307,10,1,true,PI/2,PI).rotateX(PI/2)
-    add(cap,0,3.505,-1.618+i*.297,0xc66a40)
+    for(let i=0;i<11;i++){
+      const cap=new T.CylinderGeometry(.077,.086,.307,10,1,true,PI/2,PI).rotateX(PI/2)
+      add(cap,0,3.505,-1.618+i*.297,roofC)
+    }
+    if(style===1){
+      // Medieval central tower and slate spire over the ridge.
+      block(0,3.35,-.95,.72,1.8,.72,limestone)
+      for(const side of [-1,1]){
+        block(side*.371,3.58,-.95,.03,.46,.34,dark)
+        block(0,3.58,-.95+side*.371,.34,.46,.03,dark)
+      }
+      block(0,4.28,-.95,.84,.12,.84,limestone)
+      add(new T.CylinderGeometry(.018,.55,.95,4).rotateY(PI/4),0,4.815,-.95,roofA,'stone')
+      add(new T.SphereGeometry(.055,10,7),0,5.33,-.95,bronze,'bronze')
+      for(const side of [-1,1]){
+        for(const z of [-1.05,-.2,.65]){
+          block(side*1.7,1.74,z,.16,2.95,.2,shadow)
+          block(side*1.7,3.26,z,.21,.16,.25,limestone)
+        }
+      }
+    }else if(style===2){
+      // Industrial brick stacks and iron roof vents.
+      for(const side of [-1,1]){
+        block(side*1.22,3.2,-1.05,.38,2.1,.38,shadow)
+        for(const y of [2.7,3.35,4.12])block(side*1.22,y,-1.05,.43,.06,.43,bronze,'bronze')
+        block(side*1.22,4.31,-1.05,.46,.12,.46,bronze,'bronze')
+        block(side*1.22,4.4,-1.05,.3,.07,.3,dark)
+      }
+      for(const z of [-.85,.85]){
+        block(0,3.58,z,.36,.24,.46,bronze,'bronze')
+        block(0,3.72,z,.42,.055,.52,dark)
+      }
+    }
   }
 
   for(const [key,parts] of batches){
@@ -167,14 +221,15 @@ function academy(){
   return root
 }
 
-export function universityModel(team){
-  template??=academy()
+export function universityModel(team,epoch=3){
+  const style=epochStyle(epoch)
+  if(!templates.has(style))templates.set(style,academy(style))
   if(!banners.has(team)){
     const cloth=finish('wood').clone()
     cloth.color.set(team)
     banners.set(team,cloth)
   }
-  const building=template.clone()
+  const building=templates.get(style).clone()
   building.getObjectByName('cloth').material=banners.get(team)
   return building
 }

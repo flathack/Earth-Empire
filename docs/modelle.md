@@ -83,11 +83,21 @@ Eigene Häuser wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder
 
 Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/house-epochs.test.js](../tests/house-epochs.test.js) prüft die vier Stile, Varianten, Teamfärbung, Cache-Trennung, endliche Grenzen, Schatten und die gemeinsame Epochenzuordnung; [tests/house-epochs-live.mjs](../tests/house-epochs-live.mjs) prüft den Epochenwechsel eigener Häuser sowie die Epochenprivatsphäre fremder Häuser in beiden Profilen über die Szene. `node tests/house-epochs.mjs` erzeugt die Aufnahme unter `build/house-epochs/styles.jpg`.
 
+## Epochenvarianten der öffentlichen Bauten
+
+Tempel, Hospital und Universität verwenden ebenfalls vier Baustile nach der Epoche des Besitzers. Der Tempel bleibt ein achteckiger Zentralbau, wechselt aber von warmem Stein mit grünem Kuppeldach über mittelalterliche Steinbuttressen und hohe Schieferspitze, einen industriellen Ziegelturm mit Eisenbändern und eine moderne Glaslaterne mit Antenne. Das Hospital erhält mittelalterliche Steinbuttressen und einen hohen Kamin, im Industriezeitalter Ziegelmauern mit Schornstein und Dachlüftern und in der Moderne ein Flachdach mit Attika, Solarfeld und Lüftungsgerät; die Krankenbetten und der Kräutergarten bleiben erhalten. Die Universität behält Portikus, Hörsaal und die farbigen Teambanner, ergänzt im Mittelalter einen zentralen Turm mit Schieferhelm, im Industriezeitalter hohe Ziegelschornsteine und Eisenlüfter und zeigt in der Moderne ein Flachdach mit Solaranlage, Oberlicht und Antenne.
+
+Bei einem Epochenwechsel werden eigene Gebäude und die aktive Bauvorschau sofort ersetzt; Auswahl, Position und der Phasenaufbau der Universität bleiben erhalten. Fremde oder erinnerte Gebäude ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+
+![Vier Epochenstile für Tempel, Hospital und Universität](bilder/modelle/oeffentliche-bauten-epochen.jpg)
+
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/public-epochs.test.js](../tests/public-epochs.test.js) prüft die vier Stile, endliche und geerdete Geometrie, Teamfarben, Cache-Trennung und die Bauphasen der Universität; [tests/public-epochs-live.mjs](../tests/public-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/public-epochs.mjs` erzeugt die Aufnahme unter `build/public-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 51 | 52 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 48 | 49 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 
 Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
 
