@@ -23,11 +23,11 @@ export function shareBridge(entities,version) {
       // turning straight toward its destination can block the opposing
       // ramp. Route both queues past the ramp before they fan out.
       const crowded=version>=4&&entities.some(other=>other.hp&&
-        other.order?.wideLane!==undefined&&Math.sign(other.order.lane)*other.z>=-4.65)
+        other.order?.wideLane!==undefined&&kernel.bridge_committed(other.order.lane,other.z))
       for(const unit of entities){
         const a=unit.order
         if(crowded&&a?.lane)a.extendedExit=true
-        if(a?.lane&&Math.sign(a.lane)*unit.z< -4.65){
+        if(a?.lane&&!kernel.bridge_committed(a.lane,unit.z)){
           delete a.wideLane
           delete a.laneExit
         }
@@ -40,12 +40,8 @@ export function shareBridge(entities,version) {
 
 export function crossingPoint(unit) {
   const {x,z,order}=unit
-  const side=Math.sign(order.lane)
-  const exit=order.extendedExit?Math.min(12,Math.abs(order.z)):order.laneExit??7
-  if(z*side>=exit-.15)return null
-  // Keep the entry line to the midpoint, then merge onto the outbound
-  // half. Reservations still enforce clearance at every step.
-  const lane=order.extendedExit&&z*side>0?order.lane:order.wideLane??order.lane
-  const entering=z*side< -4.65&&Math.abs(x-lane)>.65
-  return {x:lane,z:side*(entering?-5:exit)}
+  const extended=!!order.extendedExit
+  const lane=kernel.bridge_column(z,order.lane,order.wideLane??order.lane,extended)
+  const target=kernel.bridge_target(x,z,order.lane,lane,order.z,order.laneExit??7,extended)
+  return target===0?null:{x:lane,z:target}
 }
