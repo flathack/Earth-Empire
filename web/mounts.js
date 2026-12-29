@@ -145,12 +145,12 @@ const builders={
   'elephant-archer':(team,id)=>elephant(team,id),
 }
 
-export function mountedFigure(unit,team,id=0){
+export function mountedFigure(unit,team,id=0,epoch=3){
   if(!mountedUnits.has(unit))return null
   const wrapper=new T.Group()
   const mount=builders[unit](team,id)
   const seat=mount.userData.riderSeat
-  const rider=person(true,team,id,'bow',unit)
+  const rider=person(true,team,id,'bow',unit,epoch)
   rider.position.set(0,seat.y,seat.z)
   rider.scale.setScalar(seat.scale)
   wrapper.userData.rider=rider

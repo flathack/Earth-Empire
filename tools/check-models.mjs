@@ -78,7 +78,7 @@ const families={
     variants:['fishing','transport','refit-levels-0-4'],
   },
   person:{
-    builder:'person',module:'web/people.js',epochAware:false,deathAware:true,mountAware:true,
+    builder:'person',module:'web/people.js',epochAware:true,deathAware:true,mountAware:true,
     materials:['articulated rig with garment surface controls for cloth, leather, skin and metal'],
     animations:['idle','walk','work','attack','death'],
     states:['complete','damaged','destroyed'],
@@ -185,7 +185,8 @@ export function report(profile){
   const value=inventory(profile)
   const lines=[`${profile}: ${value.summary.objects} objects, ${value.summary.buildings} buildings, ${value.summary.units} units, ${value.summary.rows} epoch rows`]
   lines.push('  families: '+Object.entries(value.familyCounts).map(([k,v])=>`${k}=${v}`).join(', '))
-  lines.push('  missing: '+Object.entries(value.missing).sort().map(([k,v])=>`${k}=${v}`).join(', '))
+  const gaps=Object.entries(value.missing).sort().map(([k,v])=>`${k}=${v}`)
+  lines.push('  missing: '+(gaps.length?gaps.join(', '):'none'))
   for(const error of value.errors)lines.push('  ERROR: '+error)
   return lines.join('\n')
 }

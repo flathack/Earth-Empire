@@ -5,6 +5,7 @@ import {surface,finishFor,finishes,decorate,shieldFace} from './garment.js'
 import * as T from 'three'
 import {outfit,uniform,shield,weapon} from './equipment.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {epochStyle} from './epoch-style.js'
 
 // Cross-sections in metres along a local vertical axis. Each mesh pivots at
 // its proximal joint. Limb, tunic and head profiles have separate proportions.
@@ -67,8 +68,8 @@ function implement(parts,kind,makeParts){
   parts.profile(0x586069,blade.map(([y,w,d,dz=0])=>[y-.329,w,d,0,z+dz]),10,0,finishes.metal)
 }
 
-function template({soldier,team,id,gear,unit,tool},level){
-  const key=[soldier,team,id%3,gear,unit,tool,level].join('-')
+function template({soldier,team,id,gear,unit,tool,era=0},level){
+  const key=[soldier,team,id%3,gear,unit,tool,level,era].join('-')
   if(people.has(key))return people.get(key)
   const root=new T.Group()
   const style=outfit(gear,unit,team)
@@ -111,6 +112,48 @@ function template({soldier,team,id,gear,unit,tool},level){
     shape(0xc3964b,[[1.671,.126,.139],[1.699,.13,.141]],18)
   }
   if(soldier)uniform(shape,style,gear,unit,team)
+  if(era===1){
+    // Medieval wool mantle, hood and brass clasp.
+    const wool=0x5c4b38,hood=0x4c3d2d,leather=0x503321,brass=0xb48b49
+    shape(wool,[[1.285,.214,.147,0,0],[1.305,.235,.157,0,0],[1.37,.237,.15,0,.004],[1.42,.185,.129,0,.012],[1.445,.12,.085,0,.02]],28,.045,finishes.cloth)
+    shape(team,[[1.283,.218,.151,0,0],[1.296,.228,.154,0,0]],24,0,finishes.cloth)
+    shape(hood,[[1.39,.105,.1,0,-.075],[1.45,.135,.115,0,-.085],[1.53,.13,.105,0,-.09],[1.585,.09,.075,0,-.075]],22,.035,finishes.cloth)
+    shape(brass,[[1.372,.026,.014,0,.142],[1.392,.025,.014,0,.14]],10,0,finishes.metal)
+    shape(leather,[[1.34,.01,.009,.115,.092],[1.37,.011,.009,.105,.1]],6,0,finishes.leather)
+  }else if(era===2){
+    // Industrial greatcoat, epaulettes, belt, satchel and cap.
+    const coat=0x353b3d,dark=0x2f3436,leather=0x4d3a2b,brass=0xb48b49
+    shape(coat,[[.61,.235,.178,0,0],[.635,.239,.181,0,0],[.78,.224,.165,0,0],[.88,.205,.151,0,0],[.965,.181,.14,0,0]],28,.03,finishes.cloth)
+    shape(dark,[[.61,.238,.181,0,0],[.632,.24,.182,0,0]],24,0,finishes.cloth)
+    for(const s of [-1,1]){
+      shape(team,[[1.372,.045,.07,s*.235,.005],[1.398,.055,.078,s*.245,.005],[1.418,.032,.055,s*.24,.005]],12,0,finishes.cloth)
+      shape(brass,[[1.405,.018,.018,s*.265,.005],[1.42,.015,.015,s*.265,.005]],8,0,finishes.metal)
+    }
+    shape(leather,[[.935,.185,.145,0,0],[.96,.188,.148,0,0],[1.035,.176,.138,0,0]],24,0,finishes.leather)
+    shape(brass,[[.968,.035,.012,0,.146],[.987,.035,.012,0,.145]],8,0,finishes.metal)
+    for(const y of [1.12,1.2,1.28])
+      shape(brass,[[y,.011,.007,0,.141],[y+.012,.011,.007,0,.141]],6,0,finishes.metal)
+    shape(leather,[[.82,.06,.045,.17,-.02],[.86,.075,.055,.175,-.02],[.94,.072,.052,.17,-.02],[.975,.04,.035,.16,-.02]],14,.02,finishes.leather)
+    if(!soldier||(!ranged&&!style.plated&&!style.futuristic)){
+      shape(dark,[[1.66,.1,.113,0,-.006],[1.685,.105,.119,0,-.006],[1.725,.103,.118,0,-.006],[1.77,.085,.1,0,-.006],[1.785,.045,.06,0,-.006]],20,0,finishes.cloth)
+      shape(brass,[[1.672,.107,.121,0,-.006],[1.686,.108,.122,0,-.006]],20,0,finishes.metal)
+    }
+  }else if(era===3){
+    // Modern plate carrier, team patch, backpack with antenna, headset and knee pads.
+    const vest=0x3f4c4a,pack=0x343d3c,pouch=0x4c5a56,band=0x252c2d,steel=0x64666a
+    shape(vest,[[1.035,.198,.148,0,0],[1.055,.214,.156,0,0],[1.275,.225,.158,0,0],[1.36,.238,.145,0,0],[1.405,.2,.115,0,0]],28,.025,finishes.cloth)
+    shape(pouch,[[1.08,.045,.03,.088,.152],[1.085,.05,.034,.088,.156],[1.21,.05,.034,.088,.158],[1.225,.042,.03,.088,.154]],10,0,finishes.cloth)
+    shape(pouch,[[1.08,.045,.03,-.088,.152],[1.085,.05,.034,-.088,.156],[1.21,.05,.034,-.088,.158],[1.225,.042,.03,-.088,.154]],10,0,finishes.cloth)
+    shape(team,[[1.215,.07,.012,.105,.158],[1.29,.07,.012,.105,.156]],10,0,finishes.cloth)
+    shape(pack,[[1.02,.13,.06,0,-.215],[1.05,.155,.075,0,-.225],[1.3,.15,.07,0,-.22],[1.355,.11,.052,0,-.205]],18,.025,finishes.cloth)
+    shape(pack,[[1.08,.028,.02,0,-.295],[1.12,.035,.026,0,-.3],[1.28,.035,.026,0,-.298],[1.31,.025,.018,0,-.29]],10,0,finishes.cloth)
+    shape(steel,[[1.34,.012,.012,.115,-.235],[1.55,.008,.008,.12,-.245],[1.66,.004,.004,.122,-.25]],8,0,finishes.metal)
+    shape(team,[[1.585,.007,.007,.122,-.25],[1.61,.007,.007,.122,-.25]],6,0,finishes.cloth)
+    shape(band,[[1.612,.103,.113,0,-.008],[1.632,.109,.119,0,-.008],[1.654,.105,.115,0,-.008]],22,0,finishes.cloth)
+    for(const s of [-1,1])
+      shape(band,[[1.585,.022,.03,s*.099,.008],[1.63,.027,.034,s*.102,.008]],10,0,finishes.cloth)
+    shape(steel,[[1.59,.014,.012,.125,-.028],[1.605,.012,.012,.132,-.008],[1.622,.012,.012,.116,.028]],6,0,finishes.metal)
+  }
   for(const s of [-1,1]){
     const thigh=makeParts(),calf=makeParts()
     thigh.profile(soldier?style.pants:0x604733,[[-.478,.055,.061],[-.452,.068,.078],[-.41,.071,.079],[-.35,.064,.074],[-.22,.072,.077],[-.08,.078,.086],[0,.071,.084]])
@@ -122,6 +165,8 @@ function template({soldier,team,id,gear,unit,tool},level){
     if(level===0){
       for(const y of [-.34,-.31,-.27])calf.profile(0x604733,[[y,.062,.07,0,-.008],[y+.011,.062,.07,0,-.008]])
     }
+    if(era===3)
+      calf.profile(0x2d3535,[[-.335,.064,.073,0,-.012],[-.3,.078,.084,0,-.014],[-.19,.079,.085,0,-.018],[-.155,.062,.07,0,-.018]],14,0,finishes.cloth)
     if(level!==2){
       const pants=soldier?style.pants:0x604733
       thigh.profile(pants,[[-.492,.022,.028],[-.474,.062,.07],[-.449,.072,.082],[-.434,.071,.078]])
@@ -179,8 +224,8 @@ function template({soldier,team,id,gear,unit,tool},level){
 }
 
 const settings=new WeakMap()
-export function person(soldier,team,id,gear='spear',unit=''){
-  const spec={soldier,team,id:id%3,gear,unit}
+export function person(soldier,team,id,gear='spear',unit='',epoch=3){
+  const spec={soldier,team,id:id%3,gear,unit,era:epochStyle(epoch)}
   const source=template(spec,1)
   const root=source.clone()
   settings.set(root,{spec,level:1})

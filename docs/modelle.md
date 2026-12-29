@@ -177,13 +177,28 @@ Eigene Weltwunder und die aktive Bauvorschau wechseln beim Epochenwechsel sofort
 
 Die Aufnahme zeigt alle 24 Kombinationen bei 1300 × 740 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/wonder-epochs.test.js](../tests/wonder-epochs.test.js) prüft die vier Stile, Bauphasen, Teamfarben, Radius, Dreieckszahlen und Cache-Trennung; [tests/wonder-epochs-live.mjs](../tests/wonder-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Weltwunder in beiden Profilen über die Szene. `node tests/wonder-epochs.mjs` erzeugt die Aufnahme unter `build/wonder-epochs/styles.jpg`.
 
+## Epochenvarianten der Personen
+
+[web/people.js](../web/people.js) und [web/mounts.js](../web/mounts.js) gestalten alle Personeneinheiten je Besitzer-Epoche in vier Stilen. Die bestehenden Uniformen, Waffen, Schilde, Posen, LOD-Stufen und Sterbeanimationen bleiben unverändert; die Epochenmerkmale kommen als zusätzliche Geometrie auf demselben Knochengerüst hinzu und werden für Detailstufen automatisch vereinfacht:
+
+- **Bronzezeit:** unveränderte Grundmodelle aller Bürger, Soldaten, Priester, Propheten und Reiter.
+- **Mittelalter:** wollener Schultermantel mit Teamkante, Kapuze auf dem Rücken, Messingbrosche und Lederschlaufe.
+- **Industriezeitalter:** langer Mantelrock mit dunklem Saum, Schulterklappen mit Knopf, Ledergürtel, Satchel am Rücken und Mantelkappe für Figuren ohne Helm.
+- **Moderne:** Plattenweste mit Taschen und Teampatch, Rucksack mit Funkantenne, Kopfhörerband mit Ohrenschützern und Knieschoner.
+
+Die Reiterfiguren von Streitwagen-, Kavallerie- und Elefantenbogenschützen erhalten dieselben Stile über ihre Reiter; die Reittiere selbst bleiben unverändert. Eigene Figuren wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl, Position oder Pose zu verlieren. Fremde oder erinnerte Kontakte ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
+
+![Vier Epochenstile für Bürger, Speerträger, Musketier und Priester](bilder/modelle/personen-epochen.jpg)
+
+Die Aufnahme zeigt sechzehn Beispiele bei 1020 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/person-epochs.test.js](../tests/person-epochs.test.js) prüft alle Personeneinträge beider Profile auf vier unterscheidbare Stile, endliche Posen, Teamfarben, LOD und Reiter; [tests/person-epochs-live.mjs](../tests/person-epochs-live.mjs) prüft den Epochenwechsel eigener Figuren und die Epochenprivatsphäre fremder Kontakte in beiden Profilen über die Szene. `node tests/person-epochs.mjs` erzeugt die Aufnahme unter `build/person-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 29 | 30 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 0 | 0 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 
-Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Die übrigen Lücken sind der Ausgangsbestand für die weitere Modell- und Animationsarbeit aus #85. Die Inventarprüfung meldet sie bewusst als offene Varianten, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt dagegen zu einem Fehler und Exitcode 1.
+Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Das Inventar meldet derzeit keine fehlenden Modellvarianten mehr (`missing: none`). Die Inventarprüfung zählt fehlende Varianten weiterhin offen aus, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt zu einem Fehler und Exitcode 1. Die visuelle Schlachtabnahme, der Vergleich im selben Licht und die Speicher-/Texturmessungen bleiben als Abnahme von #85 offen.
 
 ## Abgrenzung
 

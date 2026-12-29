@@ -67,17 +67,16 @@ for(const profile of ['EE','AoC']){
         assert.ok(unit.animations.includes('death'),unit.id)
         assert.equal(unit.missing.includes("mount-model"),false,unit.id)
       }
-      assert.equal(unit.missing.includes('epoch-variants'),unit.family!=='vessel'&&unit.epochs.length>1,unit.id)
+      assert.equal(unit.missing.includes('epoch-variants'),false,unit.id)
     }
     assert.equal(first.missing['mount-model'],undefined)
     assert.equal(first.missing['death-animation'],undefined)
     assert.equal(first.missing['wreck-model'],undefined)
     assert.equal(first.missing['upgrade-variants'],undefined)
-    assert.deepEqual(Object.keys(first.missing).sort(),
-      ['epoch-variants'])
+    assert.deepEqual(Object.keys(first.missing).sort(),[])
     const text=report(profile)
     assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
-    assert.match(text,/missing: epoch-variants=/)
+    assert.match(text,/missing: none/)
     assert.ok(!text.includes('ERROR'))
   })
 }
