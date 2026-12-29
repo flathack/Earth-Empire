@@ -1,3 +1,4 @@
+import {playbackService} from './playback.js'
 import {contenders} from './sim.js'
 import {configure,chat,rolesFor} from './lobby.js'
 import {checkSave,IncompatibleSave,saveMatch,interval} from './saves.js'
@@ -57,6 +58,7 @@ export async function createMatchServer({
   mkdirSync(saveDir, { recursive: true, mode: 0o700 })
   const server = createServer((req, res) => serve(req, res, webRoot))
   const rooms = new Map()
+  const playback=playbackService()
   const wss = new WebSocketServer({
     noServer: true, maxPayload: 8192,
     perMessageDeflate: {
@@ -117,6 +119,7 @@ export async function createMatchServer({
     const lobby=room.data.lobby?{teams:room.data.lobby,ready:room.ready,roles:rolesFor(room.data)}:undefined
     const online = [...room.clients.keys()]
     for (const [player, socket] of room.clients) {
+      if(playback.active(socket))continue
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
       const game = playerView(room.data.game, player, room.data.fog[player])
       game.eligibleRecipients=active.includes(player)?active.filter(i=>i!==player):[]
@@ -192,6 +195,12 @@ export async function createMatchServer({
         return broadcast(room)
       }
       if (room.clients.get(player) !== socket) return
+      if(msg.type==='playback'){
+        playback.request(socket,player,room.data,msg)
+        if(msg.action==='stop')broadcast(room)
+        return
+      }
+      if(playback.active(socket))return reject('playback')
       if(['team','ready','start','slot','observe'].includes(msg.type)){
         const error=configure(room,player,msg,data=>save(room,false,data))
         if(error)return reject(error)
@@ -224,6 +233,7 @@ export async function createMatchServer({
       }
     })
     socket.on('close', () => {
+      playback.stop(socket)
       clearTimeout(timeout)
       if (!room || room.clients.get(player) !== socket) return
       room.clients.delete(player)
