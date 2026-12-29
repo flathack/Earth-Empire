@@ -29,7 +29,7 @@ function workforcePlan({view,player,town,barracks,troops,workers,orders,limit,tr
   const citizens=workers.length+town.queue.filter(j=>j.kind==='villager').length+
     planned.filter(o=>o.kind==='villager').length
   const army=troops.length+queued.filter(j=>j.kind==='soldier').length+
-    planned.filter(o=>o.kind!=='villager').length
+    planned.filter(o=>o.kind!=='villager'&&o.kind!=='transport').length
   const upgrades=empty()
   for(const u of offers){
     if(!troops.some(e=>e.unit===u.previous)||

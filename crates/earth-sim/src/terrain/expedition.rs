@@ -1,0 +1,159 @@
+//! Duel scouting policy for islands. Only the local town and public ground
+//! elevation enter the plan. No spawn table, opposing seat or entity list.
+use super::{Kind, Terrain};
+use crate::navigation::Point;
+use crate::transport::{shore_transfer, transport_capacity};
+
+impl Terrain {
+    pub fn expedition(&self, home: Point, attempt: u32) -> Option<[Point; 5]> {
+        if !matches!(self.kind, Kind::SmallIslands | Kind::LargeIslands) || attempt >= 8 {
+            return None;
+        }
+        let [x, z] = home;
+        let length = x.hypot(z);
+        if length < 1. || !self.surface(home, 0., false) {
+            return None;
+        }
+        let (u, v) = (-x / length, -z / length);
+        // Keep outgoing and incoming beaches apart. Try another bearing
+        // when a visible resource or building already occupies the dock.
+        let side = [6., -6., 4., -4., 8., -8., 2., -2.][attempt as usize];
+        let shore = |sign: f64| {
+            for step in 0..(2. * length) as u32 {
+                let d = f64::from(step) * 0.5;
+                let land = [sign * (x + u * d) - v * side, sign * (z + v * d) + u * side];
+                if let Some(water) = self.landing(land) {
+                    // Wait beside the dock, clear of its two-metre footprint.
+                    let dx = (land[0] - water[0]) / 3.5;
+                    let dz = (land[1] - water[1]) / 3.5;
+                    for k in [3., -3.] {
+                        let wait = [land[0] + dx - dz * k, land[1] + dz + dx * k];
+                        if self.surface(wait, 0.5, false)
+                            && shore_transfer(water[0], water[1], wait[0], wait[1], false)
+                        {
+                            return Some((land, water, wait));
+                        }
+                    }
+                }
+            }
+            None
+        };
+        let (dock, port, rally) = shore(1.)?;
+        let (beach, sea, _) = shore(-1.)?;
+        if self.segment(dock, beach, false) || self.path(port, sea, true, &[]).is_none() {
+            return None;
+        }
+        Some([dock, port, rally, sea, beach])
+    }
+}
+
+#[repr(u32)]
+#[derive(Debug, PartialEq, Eq)]
+pub enum Ferry {
+    Wait,
+    Sail,
+    Land,
+    Return,
+    Muster,
+}
+
+/// Derive the next order from the owned boat rather than a separate clock
+/// or queue. A lost dock need not strand troops already in transit.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_ferry(
+    busy: bool,
+    loaded: bool,
+    at_sea: f64,
+    at_port: f64,
+    launched: bool,
+) -> Ferry {
+    match () {
+        _ if busy => Ferry::Wait,
+        _ if loaded && at_sea > 0.1 => Ferry::Sail,
+        _ if loaded => Ferry::Land,
+        _ if at_port > 0.1 => Ferry::Return,
+        _ if launched => Ferry::Muster,
+        _ => Ferry::Wait,
+    }
+}
+
+/// Keep a guard on the home island. Suspend new departures during a raid.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_size(home: u32, raid: bool) -> u32 {
+    if raid {
+        0
+    } else {
+        home.saturating_sub(1).min(transport_capacity())
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_home(x: f64, z: f64, tx: f64, tz: f64) -> bool {
+    x * tx + z * tz >= 0.
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_withdraw(hp: u32, max_hp: u32, allies: u32, foes: u32) -> bool {
+    hp.saturating_mul(4) <= max_hp && foes > allies
+}
+
+/// Weight damage per attack interval by the number of hits a recruit
+/// could withstand against this observed unit. Ignore invalid matchups.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_score(dealt: u32, taken: u32, interval: f64, hp: u32) -> f64 {
+    if interval <= 0. || !interval.is_finite() {
+        return 0.;
+    }
+    f64::from(dealt) * f64::from(hp) / (interval * f64::from(taken.max(1)))
+}
+
+/// At ten ticks per second allow a partial load at twelve-second intervals.
+/// The schedule uses the simulation clock and needs no extra state on reload.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bool {
+    ready > 0 && ready <= wanted && (ready == wanted || elapsed % 120 == 110)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn both_boat_endpoints_and_waiting_place_are_legal() {
+        for kind in [4, 5] {
+            for size in 0..6 {
+                for seed in [42, 73] {
+                    let map = Terrain::new(kind, size, 2, seed).unwrap();
+                    for &home in &map.starts {
+                        let [dock, port, rally, sea, beach] =
+                            (0..8).find_map(|i| map.expedition(home, i)).unwrap();
+                        assert_eq!(map.landing(dock), Some(port));
+                        assert_eq!(map.landing(beach), Some(sea));
+                        assert!(shore_transfer(port[0], port[1], rally[0], rally[1], false));
+                        assert!(!expedition_home(beach[0], beach[1], home[0], home[1]));
+                    }
+                }
+            }
+        }
+        let map = Terrain::new(3, 0, 2, 42).unwrap();
+        assert_eq!(map.expedition(map.starts[0], 0), None);
+    }
+    #[test]
+    fn home_guard_and_outnumbered_retreat() {
+        assert_eq!(expedition_ferry(true, true, 20., 0., true), Ferry::Wait);
+        assert_eq!(expedition_ferry(false, true, 20., 0., true), Ferry::Sail);
+        assert_eq!(expedition_ferry(false, true, 0., 20., true), Ferry::Land);
+        assert_eq!(expedition_ferry(false, false, 0., 20., true), Ferry::Return);
+        assert_eq!(expedition_ferry(false, false, 20., 0., true), Ferry::Muster);
+        assert_eq!(expedition_size(4, false), 3);
+        assert_eq!(expedition_size(10, false), 4);
+        assert_eq!(expedition_size(4, true), 0);
+        assert!(expedition_depart(4, 4, 0));
+        assert!(!expedition_depart(1, 4, 100));
+        assert!(expedition_depart(1, 4, 110));
+        assert!(!expedition_depart(0, 4, 110));
+        assert!(expedition_withdraw(25, 100, 1, 2));
+        assert!(!expedition_withdraw(26, 100, 1, 2));
+        assert!(!expedition_withdraw(25, 100, 2, 2));
+        assert!(expedition_score(22, 5, 2., 90) > expedition_score(22, 10, 2., 90));
+    }
+}

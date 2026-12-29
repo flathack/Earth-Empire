@@ -1,5 +1,6 @@
 //! Continuous terrain for new scenarios. Existing river and plains saves keep
 //! their original generators. Horizontal coordinates and heights are metres.
+pub mod expedition;
 mod resources;
 mod travel;
 pub use resources::RESOURCE_VERSION;
@@ -265,6 +266,17 @@ mod wasm {
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_segment(x: f64, z: f64, u: f64, v: f64, water: bool) -> bool {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.segment([x, z], [u, v], water)))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_expedition(x: f64, z: f64, attempt: u32) -> *const f64 {
+        let Some(points) = ACTIVE.with_borrow(|t| t.as_ref()?.expedition([x, z], attempt)) else {
+            return std::ptr::null();
+        };
+        PATH.with_borrow_mut(|path| {
+            path.clear();
+            path.extend(points);
+            path.as_ptr().cast()
+        })
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_landing(x: f64, z: f64) -> *const f64 {

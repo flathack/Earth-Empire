@@ -1,3 +1,4 @@
+import {expedition,counter,islandOrders} from './expedition.js'
 import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker} from './workforce.js'
 import {farmOrder} from './bot-farms.js'
@@ -167,8 +168,18 @@ export function botCommands(view,player) {
     for (const [key,n] of entries) funds[key]-=n
     return true
   }
+  const crossing=expedition(view,town,own)
   const building=own.find(e=>e.buildLeft)
-  if(town&&!building&&workers.length){
+  if(crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
+    const {dock,site,ship}=crossing
+    if(!dock&&!building){
+      const worker=nearest(site,workers.filter(availableWorker))
+      if(worker&&pay('dock'))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
+    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&!ship&&pay('transport')){
+      result.push({type:'train',ids:[dock.id],kind:'transport'})
+    }
+  }
+  if(town&&!result.length&&!building&&workers.length){
     const order=farmOrder(view,town,own,workers,resources)
     if(order&&(order.type==='gather'||pay(order.kind)))result.push(order)
   }
@@ -192,7 +203,7 @@ export function botCommands(view,player) {
   // immediately available defenders before starting long civic projects.
   const raid=town&&visible.some(e=>e.type==='soldier'&&distance(e,town)<=defenceRadius)
   const ready=barracks.filter(b=>!b.buildLeft)
-  let strength=troops.length+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
+  let strength=troops.length+(crossing?.ship?.passengers.length??0)+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
   const defend=kernel.defend_first(!!raid,strength,level.limit,ready.some(b=>!b.queue.length))
   function civicOrders(){
     if (!town || town.queue.length) return
@@ -212,7 +223,8 @@ export function botCommands(view,player) {
     return pay(kind,price)
   }
   const profile=view.settings?.profile
-  const troop=p.upgrades&&defaultTroop(profile,p)
+  const fallback=p.upgrades&&defaultTroop(profile,p)
+  const troop=crossing&&fallback?counter(profile,p,nearest(town,visible.filter(e=>e.type==='soldier')),fallback,funds):fallback
   const offers=p.upgrades?barracksOptions(profile,p).upgrade:[]
   const busy=new Set(barracks.flatMap(b=>b.queue.filter(j=>j.kind==='upgrade').map(j=>j.unit)))
   for (const b of barracks) {
@@ -235,6 +247,7 @@ export function botCommands(view,player) {
   if(town)assignWork({view,player,town,barracks,troops,workers,orders:result,
     limit:level.limit,troop,offers,next},funds,resources)
   const army=!town && !troops.length ? workers : troops
-  deploy(result,view,{level,army,town,barracks,enemies,visible})
+  if(crossing)islandOrders(result,view,crossing,town,troops,visible.filter(e=>e.type in threat),level.launch,focus)
+  else deploy(result,view,{level,army,town,barracks,enemies,visible})
   return result
 }
