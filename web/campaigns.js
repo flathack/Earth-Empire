@@ -37,7 +37,8 @@ function bookAt(n,selected){
     active('chapters',i)
     map.redraw(s)
     const seconds=s.rules.at(-1).at/10
-    $('detail').textContent=landscapes[language][s.terrain]+' · '+Math.floor(seconds/60)+'∶'+String(seconds%60).padStart(2,'0')+' min'
+    const ageLabel=language==='en'?'Epoch ':'Epoche '
+    $('detail').textContent=s.profile+' · '+ageLabel+s.age+' · '+landscapes[language][s.terrain]+' · '+Math.floor(seconds/60)+'∶'+String(seconds%60).padStart(2,'0')+' min'
     $('title').textContent=s.title
     $('intro').textContent=s.objective
     $('tasks').replaceChildren()
@@ -60,7 +61,7 @@ function bookAt(n,selected){
 function render(){
   $('books').replaceChildren()
   for(const [i,{book,state}] of rows.entries()){
-    button('books',bookText(book).title,(state.completed??0)+' / '+book.rows.length,()=>bookAt(i))
+    button('books',bookText(book).title,book.profile+' · '+(state.completed??0)+' / '+book.rows.length,()=>bookAt(i))
   }
   bookAt(activeBook,activeChapter)
 }

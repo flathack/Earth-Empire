@@ -22,7 +22,7 @@ try{
   assert.match(draft,/Eigenes Kapitel/)
   await page.goto(root+'/campaigns.html')
   await el('#title').getByText('Ein Platz am Herd').waitFor()
-  assert.equal(await el('#books button').count(),5)
+  assert.equal(await el('#books button').count(),9)
   assert.equal(await el('#chapters button:disabled').count(),7)
   await shot('library')
   await click('#play')

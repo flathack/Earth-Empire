@@ -3,8 +3,8 @@ import {language,localized,say,toggleLanguage} from './locale.js'
 const labels={
   'Szenarioeditor':'Scenario editor','Szenarioeditor →':'Scenario editor →','Kampagnen':'Campaigns',
   'Kampagnen →':'Campaigns →','Lernmissionen und Kampagnen':'Tutorials and campaigns',
-  'Fünf Geschichten mit eigenen Spielständen. Jeder Sieg öffnet das nächste Kapitel dieser Reihe.':
-    'Five stories with separate saves. Each victory unlocks the next chapter in that story.',
+  'Neun Reihen für Grundspiel (EE) und Erweiterung (AoC) mit getrennten Spielständen. Jeder Sieg öffnet das nächste Kapitel dieser Reihe.':
+    'Nine series for base game (EE) and expansion (AoC) with separate saves. Each victory unlocks the next chapter in that series.',
   'Kapitel starten':'Start chapter','Fortsetzen':'Resume','Gesperrt':'Locked','Erledigt':'Completed','Offen':'Open',
   'Karte mit Startplätzen und Zielgebieten':'Map with starting positions and objectives',
   'Importieren':'Import','Exportieren':'Export','Speichern':'Save','Spielen':'Play',

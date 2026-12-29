@@ -23,7 +23,7 @@ test('all supplied chapters have a separate English presentation and stable save
     }
     assert.equal(JSON.stringify(pack),before)
   }
-  assert.equal(total,37)
+  assert.equal(total,63)
 })
 
 test('imported text stays literal even if it matches a shipped example or a UI label',()=>{

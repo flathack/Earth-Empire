@@ -10,7 +10,7 @@ Wähle Bürger und öffne **Weltwunder** in der Bauleiste. Die [sechs Wunder](do
 
 Der [Szenarioeditor](docs/szenarien.md) verbindet eigene Karten, Ziele und zeitgesteuerte Ereignisse zu Einzelspielerkampagnen.
 
-[Acht Lernmissionen und vier historische Kampagnen](docs/kampagnen.md) bieten 37 eigene Einzelspielerkapitel mit gespeicherten Teilzielen.
+[Acht Lernmissionen und vier historische Kampagnen](docs/kampagnen.md) bieten 37 eigene EE-Kapitel; die [Erweiterungskampagnen](docs/erweiterungskampagnen.md) ergänzen acht AoC-Lernmissionen und 18 AoC-Szenarien mit Szenarioformat v3 und getrennten Spielständen.
 
 Die [Spielansicht](docs/steuerung.md) bündelt Vorräte und Befehle unten. Auswahl und Ausbildung zeigen [Porträts](docs/steuerung.md#porträts-für-auswahl-und-ausbildung) der jeweiligen Typen. Die [Bauleiste](docs/bilder/steuerung/bauen.jpg) zeigt Kosten bei Mauszeiger oder Tastaturfokus. Unter der Minikarte lassen sich untätige Bürger auswählen, Gebäude und Bäume durchsichtig schalten und [Treffpunkte für Verbündete markieren](docs/teamspiel.md#signal-auf-der-minikarte). Umschalt + Klick auf eine Gruppenziffer speichert die Auswahl. Links lassen sich [Gruppenmitglieder auswählen und Passagiere anzeigen](docs/steuerung.md#gruppen-und-passagiere). **Ausladen** schickt das Transportboot [zum gewählten Ufer](docs/ernte.md#automatische-uferanfahrt).
 

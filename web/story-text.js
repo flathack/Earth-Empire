@@ -3,17 +3,19 @@ import {example} from './scenarios.js'
 
 // Display strings only. Keep the German scenario that was saved or sent to
 // the server intact, including area keys used to resolve triggers.
+const baseSchoolEn=[
+  ['A place at the hearth','Click Citizen in the town centre. Training costs 50 food.'],
+  ['The yellow circle','Drag a box around the soldiers with the left mouse button. Right-click inside the circle to send them there.'],
+  ['Firewood','Select citizens and right-click a tree. The wood counts once they return to the town centre.'],
+  ['Travel provisions','Select all four citizens and right-click the berry bush near the town.'],
+  ['Under one roof','Select citizens, click House and place it on open ground. The preview shows obstacles.'],
+  ['Tools','Choose Hand axe in the town centre. Hover over the offer to see what it does.'],
+  ['A second rank','Train two more soldiers at the barracks. Send two units to the meeting point together.'],
+  ['Market day','Order both soldiers to attack by right-clicking the red intruder. Build a granary and train a citizen.'],
+]
+
 const books={
-  schule:['River School','Basics','From your first order to defending a market town.','Ford apprentices','Far bank',[
-    ['A place at the hearth','Click Citizen in the town centre. Training costs 50 food.'],
-    ['The yellow circle','Drag a box around the soldiers with the left mouse button. Right-click inside the circle to send them there.'],
-    ['Firewood','Select citizens and right-click a tree. The wood counts once they return to the town centre.'],
-    ['Travel provisions','Select all four citizens and right-click the berry bush near the town.'],
-    ['Under one roof','Select citizens, click House and place it on open ground. The preview shows obstacles.'],
-    ['Tools','Choose Hand axe in the town centre. Hover over the offer to see what it does.'],
-    ['A second rank','Train two more soldiers at the barracks. Send two units to the meeting point together.'],
-    ['Market day','Order both soldiers to attack by right-clicking the red intruder. Build a granary and train a citizen.'],
-  ]],
+  schule:['River School','Basics','From your first order to defending a market town.','Ford apprentices','Far bank',baseSchoolEn],
   inseln:['Scribes of the Aegean','Antiquity','Eight islands have lost their shipping records. Only the clay tablets of a young scribe remain legible.','Island council','Corsairs',[
     ['The blank tablet','One mark for every basket. The ferryman expects his first copy by sunset.'],
     ['Cedar Bay','The carpenter has ordered wood. His apprentice is still waiting for the council to give him work.'],
@@ -51,7 +53,42 @@ const books={
     ['The empty station','Only the hearth remains. Provide shelter and care for the weary runners.'],
     ['A call across the valley','The valley awaits the signal. Gather four people at the pass and open the festival grounds.'],
   ]],
+  'schule-aoc':['River School · Expansion','AoC Basics','Eight tutorials in the expansion profile: five shared basics and three expanded trials.','Ford apprentices','Far bank',[
+    baseSchoolEn[0],
+    baseSchoolEn[1],
+    baseSchoolEn[2],
+    baseSchoolEn[3],
+    ['Building up on the frontier','Build a house and a university to test growth and protection in the expansion profile.'],
+    baseSchoolEn[5],
+    ['Combat and defence','Stop the marked intruder and incoming raid, expand the guard to four soldiers and hold the rally circle.'],
+    ['Priests and prophets','Raise a temple in Epoch XV, train both a priest and a prophet and research an AoC temple stage.'],
+  ]],
+  tiber:['Bridges of the South','Antiquity · AoC','A road warden links six garrisons along ancient Mediterranean trade routes.','Bridge Watch','Border Raiders',[
+    ['Milestone one','The first post needs granary stores and one extra hand for the worksite.'],
+    ['The reed ford','Two shelters guard the ferry. Then advance two sentries to the bank.'],
+    ['The hillside archive','Keep the road rolls safe. Build a university and test a new technique.'],
+    ['Torches at the bridge','Raiders test the crossing. Drive back the scout and reinforce the garrison.'],
+    ['Oath at the sanctuary','A temple rallies the watch. Train a priest and send two units to the rally point.'],
+    ['The final bridge','Before winter, camp, academy and infirmary face pressure. Keep all three standing.'],
+  ]],
+  atoll:['Beacons of the Lagoon','Island War · AoC','Six atolls form an open-sea supply chain. Docks, boats and field hospitals keep the route open.','Lagoon Fleet','Privateers',[
+    ['The first quay','Build a dock along the shore and launch the first boat into the lagoon.'],
+    ['Signals in the mist','Secure the landing with a dock, four soldiers and two guards at the circle.'],
+    ['Reef infirmary','Storm surges have worn down the crew. Build a hospital and gather fresh food.'],
+    ['Watch at the channel','Privateers probe the gap. Repel the vanguard and ready both dock and boat.'],
+    ['Storm over the islands','Coordinate the island outposts with a university, new research and four soldiers.'],
+    ['The sixth beacon','The last atoll needs a dock, a hospital and a clear harbour approach.'],
+  ]],
+  stern:['Yards of Dawn','Future & Space · AoC','From Digital Age coastal labs to the temples and orbital relay posts of Epoch XV.','Dawn Watch','Disruptor Fleet',[
+    ['Data on the ridge','The Digital Age relay post calls for a university and six citizens.'],
+    ['Cooling in the valley','Secure medicine, grain storage and timber for the next phase.'],
+    ['Sector alert','A disruptor squad has landed in the Nano Age. Clear the threat and occupy the beacon.'],
+    ['The quiet grid','Between stations, a university and priest guard the crew against conversion.'],
+    ['Threshold of orbit','Epoch XV begins: raise a temple, call a prophet and complete one AoC temple stage.'],
+    ['Dawn launch window','The final Epoch XV trial: defeat the intruder, train a priest and finish both AoC temple stages.'],
+  ]],
 }
+
 export function bookText(book,lang=language){
   if(lang!=='en')return book
   const [title,era,summary]=books[book.id]
@@ -61,6 +98,11 @@ const goals={
   citizens:n=>'Have '+n+' citizens',soldiers:n=>'Field '+n+' soldiers',
   houses:n=>n===1?'Build a house':'Build '+n+' houses',barracks:()=>'Build a second barracks',
   hospitals:()=>'Build a hospital',temples:()=>'Build a temple',granaries:()=>'Build a granary',
+  universities:()=>'Build a university',docks:()=>'Build a dock',
+  boats:n=>n===1?'Launch a boat':'Launch '+n+' boats',
+  priests:n=>n===1?'Train a priest':'Train '+n+' priests',
+  prophets:n=>n===1?'Train a prophet':'Train '+n+' prophets',
+  expansionTech:n=>n===1?'Research one AoC Epoch XV temple stage':'Research both AoC Epoch XV temple stages',
   wood:n=>'Stockpile '+n+' wood',food:n=>'Stockpile '+n+' food',
   enter:n=>n===1?'Move one unit into the circle':'Gather '+n+' units in the circle',
   research:()=>'Research one new technology',defeated:()=>'Defeat the marked intruder',
@@ -92,7 +134,7 @@ export function chapterText(state,index,id,lang=language){
     if(sample===0&&copy.rules[0]?.text===base.rules[0].text)copy.rules[0].text='The ford lies east of the vanguard.'
   }
   for(const area of copy.areas){
-    const name=id?{Angriff:'Attack',Ziel:'Target',Wache:'Watch'}[area.id]:area.id==='Furt'?'Ford':null
+    const name=id?{Angriff:'Attack',Ziel:'Target',Wache:'Watch',Überfall:'Raid'}[area.id]:area.id==='Furt'?'Ford':null
     if(!name)continue
     for(const r of copy.rules)for(const key of ['target','area'])if(r[key]===area.id)r[key]=name
     area.id=name
