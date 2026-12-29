@@ -1,3 +1,4 @@
+import {playback} from './playback.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {formations} from './formations.js'
 import {selectedFormation,marchSlots} from './march.js'
@@ -96,11 +97,48 @@ const teams=teamRoom(room,packet=>{
   return true
 },()=>send('resign'),solo)
 const tributes=tributeDialog(names,gifts=>send('tribute',{ids:undefined,gifts}),notice)
+let result=null
+const replay=playback({
+  language:lang,
+  send(packet){
+    if(ws?.readyState!==WebSocket.OPEN)return false
+    ws.send(JSON.stringify(packet))
+    return true
+  },
+  show(frame,speed){
+    scene.playbackTime(frame.tick,speed)
+    if(!result){
+      result={game,ids,center:scene.center.clone(),status:$('status').textContent}
+      endGesture()
+      notice('')
+      const base=frame.entities.find(e=>e.owner===player&&isTown(e.type))
+      ids=base?[base.id]:[]
+      if(base)scene.center.set(base.x+2,0,base.z*.78)
+      $('status').textContent=lang==='en'?'Replay · Player '+(player+1):'Wiederholung · Spieler '+(player+1)
+      scene.reset()
+    }else if(frame.tick<game.tick||frame.tick>game.tick+1)scene.reset()
+    game=frame
+    refresh()
+  },
+  restore(){
+    if(!result)return
+    scene.reset()
+    scene.playbackTime()
+    scene.center.copy(result.center)
+    game=result.game
+    ids=result.ids
+    $('status').textContent=result.status
+    result=null
+    previous=''
+    refresh()
+    notice(outcome(game,player),0)
+  }
+})
 function observer(){
   return game?.roles?.[player]==='observer'
 }
 function send(type,extra={}){
-  if(graphicsLost||observer()||game?.winner!=null||$('waiting').open||game?.players[player]?.resigned)return
+  if(replay.active()||graphicsLost||observer()||game?.winner!=null||$('waiting').open||game?.players[player]?.resigned)return
   if(ws.readyState!==1)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify({type:'command',seq:++seq,cmd:{type,ids,...extra}}))
 }
@@ -176,7 +214,7 @@ function refresh(){
     const button=document.createElement('button')
     button.textContent=label.split(' ').map(t).join(' ');button.onclick=fn;actions.append(button);return button
   }
-  if(game.winner!=null||e?.owner!==player)return
+  if(replay.active()||game.winner!=null||e?.owner!==player)return
   if(mobile){
     const select=document.createElement('select')
     select.id='formation'
@@ -289,7 +327,9 @@ function connect(){
     if(m.type==='welcome'){
       joined=true;player=m.player;token=m.token;localStorage.setItem(key,token);teams.error('');notice('')
     }
-    if(m.type!=='state')return
+    if(m.type==='playback')return replay.receive(m)
+    if(m.type!=='state'||replay.active())return
+    replay.sync(m.game,player)
     game=m.game
     teams.sync(m,player)
     tributes.sync(m,player)
@@ -314,6 +354,7 @@ function connect(){
     }
   }
   ws.onclose=e=>{
+    replay.disconnect()
     if(e.code===4002)return releaseSeat('Der Gastgeber hat deinen Platz neu vergeben.')
     const reason=e.code===4001?'Spielplatz in einem anderen Fenster geöffnet':'Verbindung wird wiederhergestellt …'
     tributes.disconnect()
@@ -337,7 +378,7 @@ function rally(x,z,target){
 }
 $('map').oncontextmenu=e=>{
   e.preventDefault()
-  if(!game||graphicsLost||building||game.winner!=null)return
+  if(!game||replay.active()||graphicsLost||building||game.winner!=null)return
   const x=(e.offsetX/e.currentTarget.clientWidth-.5)*100
   const z=(e.offsetY/e.currentTarget.clientHeight-.5)*100
   if(rally(x,z))return
@@ -361,7 +402,7 @@ function dragMarch(e){
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
-  if(!game||graphicsLost)return
+  if(!game||graphicsLost||e.button===2&&replay.active())return
   canvas.setPointerCapture(e.pointerId)
   start=[e.clientX,e.clientY]
   if(e.button===2&&!observer()&&!building&&!rallySite&&$('formation'))anchor=scene.ground(...start)
@@ -386,7 +427,7 @@ canvas.onpointerup=e=>{
   }
   endGesture()
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)
-  if(e.button===2&&observer())return
+  if(e.button===2&&(observer()||replay.active()))return
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;scene.preview(null);notice('')

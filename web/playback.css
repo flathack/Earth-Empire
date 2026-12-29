@@ -1,0 +1,32 @@
+#replay-launch:not([hidden]){
+  position:fixed;top:max(152px,calc(16% + 50px));left:50%;transform:translateX(-50%);
+  display:grid;justify-items:center;gap:6px;z-index:1
+}
+#watch-replay,#replay-controls #replay-play{background:#e6c892;color:#141e1b}
+#watch-replay:hover,#replay-controls #replay-play:hover{background:#ffe5ac}
+#replay-error{color:#ffb799;background:#141e1bf0;padding:5px 12px}
+#replay-controls:not([hidden]){
+  position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);
+  width:min(820px,calc(100vw - 24px));display:flex;align-items:center;gap:5px;
+  padding:8px 10px;background:#141e1bf5;border:1px solid #ab9468;
+  box-shadow:0 6px 24px #0006;pointer-events:auto;font-variant-numeric:tabular-nums;z-index:1
+}
+#replay-label{font:17px Georgia;letter-spacing:1px;color:#ffe5ac;margin-inline:4px 8px}
+#replay-controls button{display:grid;place-items:center;margin:0;padding:0;width:34px;height:34px;flex-shrink:0}
+#replay-controls svg{fill:currentColor}
+#replay-controls :focus-visible,#watch-replay:focus-visible{outline:2px solid #ffe5ac;outline-offset:2px}
+#replay-controls :disabled{opacity:.52}
+#replay-controls #replay-close{background:transparent}
+#replay-controls #replay-close:hover{background:#713e31}
+#replay-time{font-size:13px;white-space:nowrap;margin-inline:5px}
+#replay-range{accent-color:#e6c892;flex:1;min-width:32px;padding:0;margin-inline:6px;height:24px}
+#replay-speed{padding:4px;height:34px}
+@media(max-width:680px){
+  #replay-controls:not([hidden]){flex-wrap:wrap;justify-content:center}
+  #replay-label{display:none}
+  #replay-range{order:1;flex-basis:100%}
+}
+@media(max-width:460px){
+  #replay-time{order:1;flex-basis:100%;text-align:center}
+}
+body:has(#replay-controls:not([hidden])) :is(#team-chat,#chat-toggle,#chat-feed,#tribute-open,#notice){display:none}

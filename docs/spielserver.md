@@ -18,6 +18,26 @@ node tools/verify-save.mjs local/pruefung.json
 
 Der Prüfer spielt Steuerbefehle und bereits getroffene KI-Entscheidungen in der protokollierten Reihenfolge ein. Nach jeweils 100 Simulationsschritten und beim Sieg vergleicht er den Zustand mit einer gespeicherten Prüfsumme. Der erste fehlerhafte Prüfpunkt grenzt den Zeitraum des Fehlers ein. Zum Schluss vergleicht er den rekonstruierten mit dem gespeicherten Endzustand. Die Prüfung umfasst die Simulation. Kameraposition, Bildrate und grafische Animationen bleiben außerhalb des Vergleichs.
 
+## Wiedergabe im Browser
+
+Nach der Entscheidung einer Partie unter dem Ergebnis **Wiederholung ansehen** wählen. Der Abspieler beginnt pausiert am ersten gespeicherten Schritt. Mit dem Regler lässt sich eine Stelle ansteuern. Die beiden Einzelschritttasten ändern die Zeit um jeweils eine Zehntelsekunde. Das Dreieck startet die Wiedergabe mit halbem, einfachem, doppeltem oder vierfachem Tempo. Am Ende startet es wieder von vorne. Das Kreuz kehrt zur Ergebniskarte zurück.
+
+![Pausierte Bronzezeit mit einem Gefecht an der Brücke](bilder/wiedergabe/de.jpg)
+
+Die [englische Ansicht](bilder/wiedergabe/en.jpg) zeigt den zweiten Platz derselben Partie, noch am Anfang der Aufzeichnung. Beide Browser können gleichzeitig unterschiedliche Zeitpunkte betrachten. Rechtsklick und Spielbefehle bleiben gesperrt. WASD, Q/E, Mausrad, Auswahl und Minikarte funktionieren auch während der Pause. Beim Neuladen landet man beim [Ergebnis](bilder/wiedergabe/result.jpg).
+
+### Ablauf und Grenzen
+
+Erst nach dem Beitritt zu einem beendeten Raum nimmt der Server Wiedergabebefehle an. Jeder aktive Betrachter bekommt einen separaten Worker mit einer Kopie der Ausgangslage und der angenommenen Befehle. Die Wiedergabe prüft die gespeicherten Prüfsummen beim Erreichen der jeweiligen Schritte und den Endzustand beim Erreichen des Endes. Eine Abweichung beendet nur die betroffene Wiedergabe. Die Wiederholung rekonstruiert den historischen Kriegsnebel. Für einen Spieler, der aufgibt, gilt der Beobachterblick erst nach der Aufgabe. Chat, Platzschlüssel und interne Zwischenstände sind kein Bestandteil der Wiedergabepakete.
+
+Der Server erlaubt gleichzeitig acht Wiedergaben. Pro Betrachter bleiben bis zu zwölf Zwischenstände im Abstand von 200 Schritten im Arbeitsspeicher. Ein Sprung vor den ältesten Zwischenstand muss den Verlauf vom Anfang an berechnen. Abspielgeschwindigkeiten sind Sollwerte. Netzwerk und Rechenlast können die Anzeige verzögern. Der Abspieler setzt einen passenden Spielstand auf dem Server voraus. Es gibt noch keinen portablen Dateiexport für den Browser.
+
+### Prüfung
+
+- `node --test tests/playback.test.js` prüft beide Regelprofile über echte WebSockets einschließlich Serverneustart, ungültiger Befehle, schneller Sprünge, beschädigter Prüfpunkte und abweichender Endzustände.
+- `node tests/playback.mjs` benötigt eine laufende Flusskarte und Chromium mit Vulkan. Zwei Browserprofile spielen eine kurze Partie bis zur Aufgabe. Der Test vergleicht während der Pause zwei Bilder derselben Ansicht und prüft anschließend, dass die Kamera das Bild bei unverändertem Spielstand bewegen kann.
+- Die Bilder oben stammen aus einer isolierten Testkopie des Duells über 1975 Schritte mit zwei freien Testplätzen. Der Test nutzte `PLAYBACK_ROOM` mit dem Namen der Kopie. Ein Sprung ans Ende prüfte die gesamte Aufzeichnung. Danach wechselte der erste Browser zurück zum Start und auf Schritt 650, der zweite blieb auf Schritt null. Für diesen Testfall gelten die Epochen und Startbedingungen des unten dokumentierten Duells.
+
 ## Ereignisse aus der Wiederholung
 
 Mit `--timeline` gibt der Prüfer pro erfolgreicher Wiederholung eine JSON-Zeile aus. Das folgende Beispiel liest den Spielstand direkt aus dem laufenden Compose-Container. Nur den Bericht speichern. Die Eingabe enthält private Raumdaten.
@@ -56,7 +76,7 @@ Mehrere lokale Kopien lassen sich gemeinsam mit `node tools/verify-save.mjs loca
 
 Der Server verwendet beim Start die Hauptdatei. Bei einem Konflikt zwischen gespeichertem Regelprofil und der Ausgangslage des Befehlsprotokolls bricht der Beitritt mit einer Fehlermeldung ab. Die gespeicherten Regeln haben weiterhin Vorrang vor den Lobby-Einstellungen eines beitretenden Spielers. Es gibt keinen automatischen Rücksprung auf einen älteren Stand.
 
-`node --test tests/saves.test.js tests/server.test.js` prüft die Rotation, den Serverzeitpunkt, inkompatible Profile und die Wiederaufnahme einer laufenden Schlacht für beide Profile. Die Vergleichsläufe prüfen 500 aufeinanderfolgende Simulationszustände sowie das Sichtsystem am Ende. Die KI entscheidet anhand der aktuellen Sicht und verwendet in Flusswacht keinen Zufallsgenerator. Ein Abspieler im Browser, ein Zufallszustand für künftige Zufallskarten und Versionsmigrationen sind noch offen.
+`node --test tests/saves.test.js tests/server.test.js` prüft die Rotation, den Serverzeitpunkt, inkompatible Profile und die Wiederaufnahme einer laufenden Schlacht für beide Profile. Die Vergleichsläufe prüfen 500 aufeinanderfolgende Simulationszustände sowie das Sichtsystem am Ende. Die KI entscheidet anhand der aktuellen Sicht und verwendet in Flusswacht keinen Zufallsgenerator. Ein Zufallszustand für künftige Zufallskarten und Versionsmigrationen sind noch offen.
 
 ## Zwei Browser bis zur Eroberung
 

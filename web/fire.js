@@ -10,11 +10,11 @@ export function fireEffects(scene){
     if(!materials.has(color))materials.set(color,new T.MeshBasicMaterial({color,toneMapped:false}))
     return materials.get(color)
   }
-  function show(nodes){
+  function show(nodes,now=performance.now()){
     let n=0
     for(const node of nodes.values()){
       const shot=node.userData.shot
-      if(!shot||performance.now()-shot.time>135)continue
+      if(!shot||now-shot.time>135)continue
       const victim=nodes.get(shot.target)
       if(!victim)continue
       start.copy(node.position);start.y+=1.36
@@ -29,7 +29,7 @@ export function fireEffects(scene){
       }
       const trace=pool[n++]
       trace.visible=true;trace.material=mat
-      const f=Math.min(1,(performance.now()-shot.time)/135)
+      const f=Math.min(1,(now-shot.time)/135)
       const beam=gear==='laser'
       trace.scale.set(1,beam?len:Math.min(.6,len*.2),1)
       trace.position.copy(start).addScaledVector(delta,beam?.5:f)

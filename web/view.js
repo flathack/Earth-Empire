@@ -97,7 +97,23 @@ export async function view(canvas,map){
     if(health.instanceColor)health.instanceColor.needsUpdate=true
   }
   health.count=0
+  // Keep the camera and interface responsive during a pause. The world
+  // clock can interpolate at most one tick beyond the last received state.
+  let recording=null
+  function playbackTime(tick,speed){
+    recording=tick===undefined?null:{time:tick*100,speed,at:performance.now()}
+  }
   let sight
+  // A discontinuous replay seek can turn a finished hall back into a
+  // foundation. Recreate its scaffold and discard obsolete shots and poses.
+  function reset(){
+    for(const node of nodes.values()){
+      releaseRig(node)
+      scene.remove(node)
+    }
+    nodes.clear()
+    flash=0
+  }
   function sync(state,ids,zones){
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
@@ -133,7 +149,7 @@ export async function view(canvas,map){
       }
       const node=nodes.get(e.id)
       if(e.shot?.tick===state.tick && node.userData.shot?.tick!==state.tick){
-        node.userData.shot={...e.shot,time:performance.now()}
+        node.userData.shot={...e.shot,time:recording?.time??performance.now()}
       }
       node.children.at(-1).visible=ids.includes(e.id)
       const frame=node.children.at(-2)
@@ -269,6 +285,7 @@ export async function view(canvas,map){
   let last=performance.now(),lift=0
   renderer.setAnimationLoop(ms=>{
     const dt=Math.min(.1,(ms-last)/1000);last=ms
+    const world=recording?recording.time+T.MathUtils.clamp((ms-recording.at)*recording.speed,0,100):ms
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
     yaw+=axis('KeyE','KeyQ')*dt*1.6
     const s=Math.sin(yaw),c=Math.cos(yaw),x=axis('KeyD','KeyA'),z=axis('KeyS','KeyW')
@@ -288,7 +305,7 @@ export async function view(canvas,map){
         const dx=e.x-node.position.x,dz=e.z-node.position.z,moving=Math.hypot(dx,dz)>.02
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         else if(e.facing!==undefined)node.rotation.y=e.facing
-        const f=1-Math.exp(-dt*23)
+        const f=recording?.speed===0?1:1-Math.exp(-dt*23*(recording?.speed??1))
         node.position.x+=dx*f;node.position.z+=dz*f
         const aiming=e.order?.target??(game.tick-e.shot?.tick<2?e.shot.target:null)
         if(!moving&&aiming){
@@ -297,21 +314,21 @@ export async function view(canvas,map){
         }
         const range=camera.position.distanceTo(node.position)
         detail(node,range,lite)
-        pose(node,e,ms,moving)
+        pose(node,e,world,moving)
       }
       if(flag.visible){
         const cloth=pennant.geometry.attributes.position
         for(let i=0;i<cloth.count;i++){
           const u=cloth.getX(i)+.48
-          cloth.setZ(i,u*.13*Math.sin(u*7-ms*.005))
+          cloth.setZ(i,u*.13*Math.sin(u*7-world*.005))
         }
         cloth.needsUpdate=true
         flag.rotation.y=yaw
       }
       morale.frame(nodes)
       drawPreview()
-      traces(nodes)
-      damage(game,ms)
+      traces(nodes,world)
+      damage(game,world)
       bars()
       minimap()
       const elapsed=(ms-flash)/620
@@ -323,7 +340,7 @@ export async function view(canvas,map){
     // minimap updates and the server tick (especially on software WebGL).
     if(ms<nextRender)return
     nextRender=ms+frameMs
-    animals(ms*.001);water(ms*.001,renderer,camera);renderer.render(scene,camera)
+    animals(world*.001);water(world*.001,renderer,camera);renderer.render(scene,camera)
   })
-  return {sync,pick,ground,rectangle,center,confirm,preview,march:marchView(scene)}
+  return {sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene)}
 }
