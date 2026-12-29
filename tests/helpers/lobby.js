@@ -46,11 +46,15 @@ export async function setup(t) {
   return { connect, stop, start, snapshot: () => readFile(join(saveDir, room+'.json'), 'utf8') }
 }
 
-export async function connectTo(port,timeout=3500) {
+export async function connectTo(port,timeout=3500,observe) {
   const ws = new WebSocket('ws://127.0.0.1:' + port + '/ws')
   await once(ws, 'open')
   const messages = []
-  ws.on('message', raw => messages.push(JSON.parse(raw)))
+  ws.on('message',raw=>{
+    const message=JSON.parse(raw)
+    observe?.(message,raw.length)
+    messages.push(message)
+  })
   const send = orderSender(ws)
   async function receive(type, check = () => true) {
     const signal = AbortSignal.timeout(timeout)

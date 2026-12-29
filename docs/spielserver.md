@@ -157,3 +157,20 @@ Der Server prüft den Platz gegen die Verbindung, die Regeln gegen das eigene Mo
 Der gemeldete Tick darf höchstens 50 Schritte zurückliegen und nie in der Zukunft liegen. Diese Toleranz von nominell fünf Sekunden ist eine Entscheidung für die lokale Flusskarte. Der Server führt gültige Befehle in Empfangsreihenfolge aus und protokolliert den tatsächlichen Ausführungstick. KI-Befehle haben keine Netzwerksequenz. Ein langsamer Client kann Zwischenbilder verpassen. Jeder aktive Raum durchläuft weiterhin alle Simulationsschritte. Ohne Teilnehmer pausiert der Raum.
 
 `node --test tests/server-clock.test.js tests/server.test.js tests/replay.test.js` prüft für beide Regelprofile drei unabhängige Serverstarts mit denselben Aufträgen. Eine virtuelle Uhr taktet den Server einzeln oder in Blöcken zu 10 und 25 Schritten. Der Client setzt das Lesen während der Blöcke aus. Ein Lauf trennt nach Schritt 100 die letzte Verbindung für fünf Sekunden. Verglichen werden die Befehlsfolge, die Prüfsummen bei 100, 200 und 300 und die lokale Wiederholung. Eine Abweichung nennt den ersten betroffenen Prüfpunkt. Die Auflösung beträgt 100 Schritte. Die unterschiedlichen Taktraten sind Testbedingungen, die Spielgeschwindigkeit im Raum bleibt fest.
+
+## Ausgangsmessung mit acht Plätzen
+
+Auf Linux mit cgroup v2 nach dem Compose-Start ausführen.
+
+```sh
+MEASURE_ROOMS=1 EARTH_IMAGE=$(docker compose images -q earth) node tests/room-restart.mjs
+```
+
+Stand `73b40c8`, Ryzen 7 7800X3D, ein isolierter Container je Profil. Acht lokale WebSocket-Clients in zwei Teams bilden je einen Bürger aus. Der Test zählt alle 800 Zustandsnachrichten der Schritte 1 bis 100 vor dem erzwungenen Stopp. Die Bytezahl umfasst nur die ausgehenden JSON-Nutzdaten. Die Abstände sind Empfangszeiten am Client. CPU-Zeit und Speicher stammen aus der gesamten Container-cgroup einschließlich der Messbefehle.
+
+| Profil | Laufzeit | JSON gesamt | Empfangsabstand p95 / max | CPU-Zeit | Speicher Anfang / Ende |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EE | 10,049 s | 14 916 480 B | 101,34 / 104,53 ms | 371 ms | 34,9 / 48,9 MiB |
+| AoC | 10,072 s | 14 917 280 B | 101,34 / 103,99 ms | 379 ms | 34,7 / 49,4 MiB |
+
+Pro Platz fallen rund 186 kB je Spielsekunde an. Die Messung erfasst eine kleine Startpartie. Interne Tickdauer, langfristiger Speicherverlauf, Netzwerkverkehr bei großen Armeen, KI und Bildzeiten bleiben in #88 offen.

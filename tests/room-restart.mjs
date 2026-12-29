@@ -14,11 +14,51 @@ import {checksum,replay} from '../src/replay.js'
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:30000}).trim()
 const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
+// Optional Linux cgroup v2 baseline. Count wire JSON only, never retain
+// message contents or credentials. Timings are observed at the client.
+function roomMeter(){
+  const sample=id=>{
+    const [cpu,memory]=docker('exec',id,'sh','-c',
+      'head -1 /sys/fs/cgroup/cpu.stat; cat /sys/fs/cgroup/memory.current').split('\n')
+    assert.match(cpu,/^usage_usec [0-9]+$/)
+    return {cpu:Number(cpu.split(' ')[1]),memory:Number(memory),time:performance.now()}
+  }
+  let start,bytes=0,frames=0
+  const gaps=[]
+  return {
+    observer(){
+      let last
+      return (msg,size)=>{
+        if(!start||msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>100)return
+        const now=performance.now()
+        if(last!==undefined)gaps.push(now-last)
+        last=now
+        frames++
+        bytes+=size
+      }
+    },
+    begin(id){start=sample(id)},
+    report(id,profile){
+      const end=sample(id)
+      const ms=end.time-start.time
+      gaps.sort((a,b)=>a-b)
+      assert.equal(frames,800)
+      assert.equal(gaps.length,792)
+      console.log(JSON.stringify({profile,frames,bytes,ms:Math.round(ms),
+        gapP95ms:+gaps[Math.ceil(gaps.length*0.95)-1].toFixed(2),
+        gapMaxMs:+gaps.at(-1).toFixed(2),cpuMs:Math.round((end.cpu-start.cpu)/1000),
+        memoryBytes:[start.memory,end.memory]}))
+      start=null
+    },
+  }
+}
+
 async function exercise(profile){
   const dir=mkdtempSync(join(tmpdir(),'earth-eight-'))
   const file=join(dir,room+'.json')
   let id,port
-  const connect=()=>connectTo(port,20000)
+  const meter=process.env.MEASURE_ROOMS==='1'?roomMeter():null
+  const connect=()=>connectTo(port,20000,meter?.observer())
   async function start(){
     id=docker('run','--rm','--detach','--pull=never','--publish','127.0.0.1::8080',
       '--user',user,'--mount','type=bind,src='+dir+',dst=/data',image)
@@ -81,6 +121,7 @@ async function exercise(profile){
     await host.state(s=>s.lobby.teams.every((v,i)=>v===i%2))
     for(const seat of seats)seat.send({type:'ready',ready:true})
     await host.state(s=>s.lobby.ready.every(Boolean))
+    meter?.begin(id)
     host.send({type:'start'})
     const initial=await Promise.all(seats.map(seat=>seat.state(s=>!s.lobby)))
     for(const [i,seat] of seats.entries()){
@@ -88,7 +129,8 @@ async function exercise(profile){
       seat.send({type:'command',seq:1,cmd:{type:'train',ids:[town.id],kind:'villager'}})
       await seat.state(s=>s.game.players[i].food<initial[i].game.players[i].food)
     }
-    await host.state(s=>s.game.tick>=100)
+    await Promise.all(seats.map(seat=>seat.state(s=>s.game.tick>=100)))
+    meter?.report(id,profile)
     stop(true)
     const saved=read()
     assert.equal(saved.game.tick,100)
