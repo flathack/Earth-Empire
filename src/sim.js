@@ -42,7 +42,7 @@ function spawn(game, type, owner, x, z) {
 export function createGame(count=2,input) {
   const settings=settingsFor(input)
   if (!Number.isInteger(count) || count < 1 || count > starts.length) throw new RangeError('player count')
-  const game = { settings,construction:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,construction:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   for (let i=0; i<count; i++) {
     const [x,z] = starts[i], side = Math.sign(z)
     const stock=settings.stock==='deathmatch'?
@@ -384,6 +384,31 @@ function hit(game,attacker,target,zones=[]){
   return damage(profile,object(attacker),object(target),{morale:Math.max(target.morale??0,moraleFor(zones,target))})
 }
 
+// A shared route can leave a whole crew on the same waypoint. Workers
+// already in reach can sidestep along the wall while contributing normally.
+// Earlier workers keep priority. Never move farther than a walking tick.
+function joinCrew(game,nav,teams,site,worker){
+  if(!teams.has(site))teams.set(site,[])
+  const crew=teams.get(site)
+  if(game.construction>=2&&site.type!=='farm'&&crew.some(other=>distance(worker,other)<.76)){
+    const angle=Math.atan2(worker.z-site.z,worker.x-site.x)
+    const r=radius(site)+.67
+    const arc=Math.PI/Math.floor(Math.PI*r/.82)
+    for(let i=1;i<=2*Math.PI/arc;i++){
+      const delta=Math.ceil(i/2)*arc*(i%2?1:-1)
+      const goal={x:site.x+r*Math.cos(angle+delta),z:site.z+r*Math.sin(angle+delta)}
+      if(!onMap(goal)||!clear(nav,goal,goal)||crew.some(other=>distance(goal,other)<.76))continue
+      const turn=Math.sign(delta)*Math.min(Math.abs(delta),.32/r)
+      const nextRadius=Math.min(r,distance(worker,site)+.1)
+      const next={x:site.x+nextRadius*Math.cos(angle+turn),z:site.z+nextRadius*Math.sin(angle+turn)}
+      if(!onMap(next)||distance(worker,next)>.36||!clear(nav,worker,next))continue
+      Object.assign(worker,next)
+      break
+    }
+  }
+  crew.push(worker)
+}
+
 function work(game,e,byId,nav,repairs,sites,zones) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
@@ -410,8 +435,7 @@ function work(game,e,byId,nav,repairs,sites,zones) {
     target.type==='farm'?.5:radius(target)+.7
   if (!approach(nav,e,target,reach)) return
   if(a.type==='repair'){
-    if(!repairs.has(target))repairs.set(target,[])
-    repairs.get(target).push(e)
+    joinCrew(game,nav,repairs,target,e)
   }else if(a.type==='populate')populate(e,target)
   else if (a.type==='attack') {
     if (!e.cooldown) {
@@ -436,8 +460,7 @@ function work(game,e,byId,nav,repairs,sites,zones) {
       delete target.planned
     }
     if(game.construction){
-      if(!sites.has(target))sites.set(target,[])
-      sites.get(target).push(e)
+      joinCrew(game,nav,sites,target,e)
       return
     }
     const previous=Math.floor((target.maxHp-1)*target.buildLeft/target.buildTotal)

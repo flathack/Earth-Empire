@@ -168,3 +168,37 @@ test('queued site destruction and abandonment skip invalid targets without a sec
   assert.equal(end.hp,1500)
   assert.equal(g.players[0].wood,15000-450)
 })
+
+test('crews sharing one approach spread at walking speed without changing older replays',()=>{
+  for(const action of ['build','repair'])for(const version of [1,2]){
+    const game=createGame()
+    game.construction=version
+    const crew=game.entities.filter(e=>e.owner===0&&e.type==='villager')
+    const ids=crew.map(e=>e.id)
+    for(const worker of crew)Object.assign(worker,{x:-12,z:10})
+    assert.equal(command(game,0,{type:'build',kind:'house',ids,x:-17,z:10}),null)
+    const site=game.entities.at(-1)
+    if(action==='repair'){
+      delete site.planned
+      site.buildLeft=0
+      site.hp=150
+      assert.equal(command(game,0,{type:'repair',ids,target:site.id}),null)
+    }
+    const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+    const data=recordFrom(game,updateVision(game))
+    for(let i=0;i<120&&crew.some(w=>w.order);i++){
+      const before=structuredClone(crew)
+      step(game)
+      for(const [j,w] of crew.entries()){
+        assert.ok(distance(w,before[j])<=.360001)
+        assert.ok(distance(w,site)>=2)
+      }
+    }
+    assert.equal(site.hp,500)
+    for(const [j,w] of crew.entries())for(const other of crew.slice(j+1)){
+      if(version===1)assert.equal(distance(w,other),0)
+      else assert.ok(distance(w,other)>=.76)
+    }
+    assert.equal(checksum(replay(data,game.tick)),checksum(game))
+  }
+})
