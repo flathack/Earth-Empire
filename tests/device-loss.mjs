@@ -45,12 +45,21 @@ try{
         await new Promise(requestAnimationFrame)
       }
       renderer.render(.5)
-      const sample=document.createElement('canvas').getContext('2d')
-      sample.canvas.width=960
-      sample.canvas.height=540
-      sample.drawImage(canvas,0,0)
-      const pixels=sample.getImageData(0,0,960,540).data
-      await renderer.finish()
+      // Capture the submitted WebGPU frame before the browser presents it.
+      // A Canvas2D copy can be empty on Chromium 151 with Vulkan. The source
+      // is configured with COPY_SRC by Three.js. 960 * 4 is 256-byte aligned.
+      const device=renderer.device
+      const texture=canvas.getContext('webgpu').getCurrentTexture()
+      const bytesPerRow=canvas.width*4
+      const buffer=device.createBuffer({size:bytesPerRow*canvas.height,
+        usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ})
+      const encoder=device.createCommandEncoder()
+      encoder.copyTextureToBuffer({texture},{buffer,bytesPerRow},[canvas.width,canvas.height])
+      device.queue.submit([encoder.finish()])
+      await buffer.mapAsync(GPUMapMode.READ)
+      const pixels=new Uint8Array(buffer.getMappedRange()).slice()
+      buffer.unmap()
+      buffer.destroy()
       return {renderer,pixels,adapter:{vendor,architecture,description,isFallbackAdapter}}
     }
     const before=await draw()
