@@ -58,7 +58,7 @@ fn all_23_civilizations_enforce_epoch_bounds_and_profile_switch_isolation() {
         let mut aoc = Sector::new(true, spec.max_epoch, 12).unwrap();
         assert_eq!(aoc.assign_civ(0, preset), Ok(power));
         assert_eq!(aoc.civ_power(0), Some(power));
-        aoc.switch_profile(false);
+        aoc.switch_profile(false).unwrap();
         assert!(!aoc.expansion());
         assert!(aoc.epoch() <= 14);
         assert_eq!(aoc.civ_power(0), None);
@@ -130,7 +130,7 @@ fn civ_powers_1_to_8_activation_duration_and_countermeasures() {
             },
         )
         .unwrap();
-        s.switch_profile(false);
+        s.switch_profile(false).unwrap();
         advance(&mut s, 30);
         assert_eq!(s.get(enemy_tower).unwrap().hp, 394);
     }
@@ -1064,4 +1064,34 @@ fn spy_satellite_in_digital_age_robotic_farm_orbital_station_and_meteor_storm() 
     );
     assert_eq!(s.get(safe_ship).unwrap().hp, 220);
     assert_eq!(s.get(safe_land).unwrap().hp, 100);
+}
+
+#[test]
+fn profile_change_rejects_live_expansion_units_atomically() {
+    let mut s = Sector::new(true, 15, 10).unwrap();
+    let carrier = s.add(0, SpaceCarrier, [-5.0, 8.0], 360).unwrap();
+    let fighter = s.carrier_build_fighter(carrier).unwrap();
+    assert_eq!(s.switch_profile(false), Err(Profile));
+    assert!(s.expansion());
+    assert_eq!(s.epoch(), 15);
+    s.hurt(carrier, 360).unwrap();
+    s.switch_profile(false).unwrap();
+    assert!(s.carrier_launch(carrier, fighter).is_err());
+}
+
+#[test]
+fn boarding_breaks_conversion_and_prevents_retargeting_cargo() {
+    let mut s = Sector::new(true, 15, 10).unwrap();
+    s.assign_civ(1, 15).unwrap();
+    let ship = s.add(0, SpaceTransport, [-11.5, 0.0], 200).unwrap();
+    let target = s.add(0, Infantry, [-17.0, 0.0], 100).unwrap();
+    let priest = s.add(1, Priest, [-18.0, 0.0], 100).unwrap();
+    s.activate_power(1, Emissaries { priest, target }).unwrap();
+    s.board_transport(ship, target).unwrap();
+    advance(&mut s, 100);
+    assert_eq!(s.get(target).unwrap().owner, 0);
+    assert_eq!(
+        s.activate_power(1, Emissaries { priest, target }),
+        Err(Target)
+    );
 }

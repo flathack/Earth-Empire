@@ -5,6 +5,7 @@ Das [Rust-Modell](../crates/earth-sim/src/orbit.rs) in Version 1 (`orbit_version
 ## Profilisolation und Profilwechsel
 
 - Im Grundprofil (`expansion = false`, EE) sind Epoche XV, alle 23 Zivilisationskräfte (`civ_power_id(false, 1..=23) == 0`), der Spionagesatellit, der Weltraumhafen, alle Raumschiffe, Roboterfarm, Orbitalstation, Meteorsturm sowie die Hospitalforschung zur Weltraumreparatur gesperrt (`Error::Profile`).
+- Solange AoC-exklusive Einheiten oder Gebäude leben, lehnt Rust den Wechsel zu EE vor jeder Änderung ab. So bleiben auch Passagiere und angedockte Jäger erhalten. Beim Einsteigen endet eine laufende Bekehrung für beide Beteiligten. An Bord kann sie nicht neu beginnen.
 - Ein Profilwechsel von AoC zurück auf EE (`switch_profile(false)`) begrenzt die Epoche auf höchstens 14, entfernt alle Zivilisationszuweisungen, laufenden Kräfte, Tarnungen, Brände, Logikbomben, fliegenden Raketen, Fallschirmjäger-Abwürfe, Meteorstürme, Abklingzeiten und die Weltraumreparatur-Forschung. Keine AoC-Kraft wird ins Grundspiel übertragen.
 
 ## Alle 23 Zivilisationskräfte
@@ -65,7 +66,7 @@ node tools/check-orbit.mjs
 node --test tests/civilizations.test.js
 ```
 
-- **Native Rust-Suite** (`crates/earth-sim/tests/orbit.rs`): 7 Tests decken alle 23 Zivilisationskräfte (Aktivierung, Epochengrenzen, Dauer, Abklingzeit, Gegenmaßnahme, Profilwechsel), Weltraumhafen-Platzierung und Hospitalreparatur, Träger/Jäger/Transporter/Verteidigung, Spionagesatellit ab Epoche XIII, Roboterfarm, Orbitalstation, Meteorsturm sowie Determinismus nach Zustandsklon ab.
+- **Native Rust-Suite** (`crates/earth-sim/tests/orbit.rs`): 9 Tests decken alle 23 Zivilisationskräfte (Aktivierung, Epochengrenzen, Dauer, Abklingzeit, Gegenmaßnahme, Profilwechsel), Weltraumhafen-Platzierung und Hospitalreparatur, Träger/Jäger/Transporter/Verteidigung, Spionagesatellit ab Epoche XIII, Roboterfarm, Orbitalstation, Meteorsturm sowie Determinismus nach Zustandsklon ab.
 - **Native-vs-WASM-Vergleich** (`tools/check-orbit.mjs`, Chromium 161.0.8219.4): Alle 121 Schritte im Digitalzeitalter-/Profilwechsel-Szenario (`Mode 0`) und alle 121 Schritte im Epoche-XV-Weltraumszenario (`Mode 1`, insgesamt 242 Takte) stimmten zwischen nativem Rust und Chromium-WASM exakt überein. Zusätzlich prüfte Chromium die exportierten Kernel-Funktionen `orbit_version`, `civ_power_id`, Epochen-/Dauerwerte aller 23 Kräfte sowie `space_dock_valid` in `web/earth_sim.wasm`.
 
 ## Quellen und offene Abweichungen zur Referenz

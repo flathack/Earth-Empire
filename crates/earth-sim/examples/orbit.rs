@@ -54,7 +54,8 @@ fn trace_digital_and_isolation() -> Trace {
             }
             60 => {
                 // Profile switch from AoC to EE strips every power, cloak and AoC assignment.
-                s.switch_profile(false);
+                s.hurt(sat.unwrap(), 100).unwrap();
+                s.switch_profile(false).unwrap();
                 assert_eq!(s.assign_civ(0, 9), Err(Error::Profile));
                 assert_eq!(
                     s.activate_power(0, PowerOrder::Camouflage { unit: soldier }),

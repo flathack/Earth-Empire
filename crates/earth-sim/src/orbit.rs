@@ -575,7 +575,16 @@ impl Sector {
 
     /// Switching from AoC to EE strips every civilization power, active buff,
     /// expansion research, and in-flight power event so nothing leaks into EE.
-    pub fn switch_profile(&mut self, expansion: bool) {
+    /// Refuse incompatible live actors before mutating anything, preserving cargo.
+    pub fn switch_profile(&mut self, expansion: bool) -> Result<(), Error> {
+        if !expansion
+            && self
+                .units
+                .iter()
+                .any(|u| u.hp > 0 && u.role.is_expansion_only())
+        {
+            return Err(Error::Profile);
+        }
         self.expansion = expansion;
         if !expansion {
             self.epoch = self.epoch.min(14);
@@ -608,6 +617,7 @@ impl Sector {
                 u.conquistador_until = 0;
             }
         }
+        Ok(())
     }
 
     pub fn set_epoch(&mut self, epoch: u8) -> Result<(), Error> {
@@ -922,7 +932,10 @@ impl Sector {
         if transport.role != Role::SpaceTransport || !passenger.role.boardable() {
             return Err(Error::Role);
         }
-        if transport.owner != passenger.owner || passenger.aboard.is_some() {
+        if transport.owner != passenger.owner
+            || passenger.aboard.is_some()
+            || passenger.garrisoned_in.is_some()
+        {
             return Err(Error::Target);
         }
         if self.transport_cargo(transport_id).len() >= TRANSPORT_CAPACITY {
@@ -932,6 +945,8 @@ impl Sector {
             return Err(Error::Border);
         }
         let ship_pt = transport.point;
+        self.channels
+            .retain(|c| c.actor != unit_id && c.target != unit_id);
         self.units[unit_id].aboard = Some(transport_id);
         self.units[unit_id].point = ship_pt;
         self.units[unit_id].camouflaged_until = 0;
@@ -1348,7 +1363,11 @@ impl Sector {
                 if self.is_disabled(tw) {
                     return Err(Error::Disabled);
                 }
-                if t.owner == owner || t.role != Role::Infantry {
+                if p.aboard.is_some()
+                    || t.aboard.is_some()
+                    || t.owner == owner
+                    || t.role != Role::Infantry
+                {
                     return Err(Error::Target);
                 }
                 if !near(tw.point, t.point, 12.0) {
@@ -1425,7 +1444,11 @@ impl Sector {
                 if c.owner != owner || c.role != Role::Cavalry {
                     return Err(Error::Role);
                 }
-                if t.owner == owner || t.role != Role::Infantry {
+                if c.aboard.is_some()
+                    || t.aboard.is_some()
+                    || t.owner == owner
+                    || t.role != Role::Infantry
+                {
                     return Err(Error::Target);
                 }
                 if !near(c.point, t.point, 6.0) {
@@ -1503,7 +1526,11 @@ impl Sector {
                 if p.owner != owner || p.role != Role::Priest {
                     return Err(Error::Role);
                 }
-                if t.owner == owner || t.role != Role::Infantry {
+                if p.aboard.is_some()
+                    || t.aboard.is_some()
+                    || t.owner == owner
+                    || t.role != Role::Infantry
+                {
                     return Err(Error::Target);
                 }
                 if !near(p.point, t.point, 8.0) {
