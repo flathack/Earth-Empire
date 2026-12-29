@@ -12,7 +12,7 @@ export function runComputers(data,command){
     // The AI uses unexplored cells to plan patrols even on a known map.
     const view=playerView(game,seat,fog[seat],false)
     for(const cmd of botCommands(view,seat)){
-      if(canTarget(game,fog[seat],cmd)&&!command(game,seat,cmd))
+      if(canTarget(game,fog[seat],cmd,seat)&&!command(game,seat,cmd))
         recordOrder(data,seat,null,cmd)
     }
   }

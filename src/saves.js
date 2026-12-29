@@ -1,3 +1,4 @@
+import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
 import {contenders} from './sim.js'
 import {validScenario} from './scenarios.js'
@@ -46,8 +47,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -56,7 +57,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -209,7 +210,7 @@ function validResearch(game){
 
 function validDiplomacy(game,replay){
   const origin=replay?.initial?.game
-  if(!game.diplomacy)return [game,origin].every(g=>g?.stances===undefined&&g?.victors===undefined)&&
+  if(!game.diplomacy)return [game,origin].every(g=>g?.stances===undefined&&(g?.victors===undefined||g?.wonderVictory))&&
     !replay?.orders.some(o=>o.cmd.type==='diplomacy')
   if(!origin||!game.teams||!game.roles||!Array.isArray(game.stances)||origin.victors!==undefined)return false
   const rows=initialStances(game.teams)
@@ -224,8 +225,31 @@ function validDiplomacy(game,replay){
   }
   if(JSON.stringify(rows)!==JSON.stringify(game.stances))return false
   if(game.winner===null)return game.victors===undefined
+  if(game.wonderVictory)return true
   const alive=[...contenders(game)].reduce((bits,i)=>bits|(1<<i),0)
   return game.victors===alive&&game.winner>=0&&coalitionWinner(rows,alive)===game.winner
+}
+
+function validWonders(game){
+  const n=game.players.length
+  for(const e of game.entities??[]){
+    if(!isWonder(e.type))continue
+    if(game.wonders!==1||!Number.isInteger(e.owner)||!game.players[e.owner]||
+       e.buildTotal!==1800||!Number.isInteger(e.buildLeft)||e.buildLeft<0||e.buildLeft>1800||
+       !kernel.wonder_unlocked(game.settings.startEpoch,game.players[e.owner].epoch))return false
+  }
+  if(!game.settings?.wonderTarget)return game.wonderClocks===undefined&&game.wonderVictory===undefined
+  const clocks=game.wonderClocks,limit=game.settings.wonderSeconds*10
+  if(game.wonders!==1||!Array.isArray(clocks)||clocks.length>n)return false
+  const seen=new Set()
+  for(const clock of clocks){
+    if(!Number.isInteger(clock?.members)||clock.members<=0||clock.members>=1<<n||seen.has(clock.members)||
+       !Number.isInteger(clock.elapsed)||clock.elapsed<0||clock.elapsed>Math.min(game.tick,limit))return false
+    seen.add(clock.members)
+  }
+  const finished=clocks.find(c=>c.elapsed===limit)
+  if(!finished)return game.wonderVictory===undefined
+  return game.wonderVictory===true&&game.victors===finished.members&&game.winner===31-Math.clz32(finished.members&-finished.members)
 }
 
 export function checkSave(data){
@@ -262,6 +286,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')
     if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')
     if(!validResearch(snapshot))throw new IncompatibleSave('Ungültiger Forschungsstand')
     if(!validHolds(snapshot))throw new IncompatibleSave('Ungültige Transportladung')

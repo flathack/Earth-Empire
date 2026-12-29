@@ -5,8 +5,21 @@ const $=id=>document.getElementById(id)
 const text=(el,value)=>{if(el.textContent!==value)el.textContent=value}
 const pad=value=>String(value).padStart(2,'0')
 
-export function matchHud(lang,groupAction,selectIdle){
+export function matchHud(lang,groupAction,selectIdle,onFrameRate){
   const en=lang==='en'
+  const clock=$('game-time')
+  let showRate=false,rate='…',time=''
+  const display=()=>text(clock,showRate?rate+' FPS':time)
+  onFrameRate(value=>{
+    rate=value.toFixed(value<10?1:0)
+    if(showRate)display()
+  })
+  clock.title=en?'Switch between game time and frame rate':'Zwischen Spielzeit und Bildrate wechseln'
+  clock.onclick=()=>{
+    showRate=!showRate
+    clock.setAttribute('aria-pressed',String(showRate))
+    display()
+  }
   const controls=$('groups'),idle=$('idle')
   controls.setAttribute('aria-label',en?'Control groups':'Kontrollgruppen')
   if(en)$('mouse-hint').firstChild.nodeValue='Left click · Select   Right click · Order'
@@ -24,7 +37,8 @@ export function matchHud(lang,groupAction,selectIdle){
   idle.onclick=event=>selectIdle(event.shiftKey)
   return (game,player,units,groups,watching)=>{
     const seconds=Math.floor(game.tick/10)
-    text($('game-time'),Math.floor(seconds/60)+':'+pad(seconds%60)+' · '+(game.settings.speed??1)+'×')
+    time=Math.floor(seconds/60)+':'+pad(seconds%60)+' · '+(game.settings.speed??1)+'×'
+    display()
     const relief=$('relief'),kind=portraitId(units[0])??'city'
     if(relief.dataset.kind!==kind){
       relief.dataset.kind=kind

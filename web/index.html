@@ -22,7 +22,7 @@
     </button>
   </div>
   <div id="era"><span id="age">Flusswacht</span><small id="ai-difficulty" hidden></small></div>
-  <div class="network"><span id="status"></span><time id="game-time"></time>
+  <div class="network"><span id="status"></span><button id="game-time" aria-pressed="false"></button>
     <button id="history-open" hidden aria-controls="message-history" aria-haspopup="dialog" aria-keyshortcuts="PageUp">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 6v7l5 2"/>
@@ -36,6 +36,12 @@
     </button>
   </div>
 </header>
+<div id="wonder-clock" hidden></div>
+<dialog id="wonder-picker" aria-labelledby="wonder-heading">
+  <form method="dialog" class="lobby-title"><h2 id="wonder-heading"></h2><button id="wonder-close"></button></form>
+  <p id="wonder-rule"></p>
+  <div id="wonder-cards"></div>
+</dialog>
 <div id="sound-caption" role="status"></div>
 <div id="notice" role="status">Die Karte wird geladen …</div>
 <div id="lost" role="alert" hidden><p>Grafikverbindung verloren. Die Partie läuft weiter.</p><button id="reload">Mit niedriger Auflösung neu laden</button></div>
@@ -193,6 +199,12 @@
         </label>
         <label><span data-en="World population limit">Weltbevölkerungslimit</span>
           <select name="worldLimit"><option value="" data-en="200 per player">200 je Spieler</option></select>
+        </label>
+        <label><span data-en="Wonders for victory">Wunder zum Sieg</span>
+          <select name="wonderTarget"><option value="" data-en="Off">Aus</option></select>
+        </label>
+        <label><span data-en="Hold time">Haltezeit</span>
+          <select name="wonderSeconds"><option value="60">1 min</option><option value="180">3 min</option><option value="300" selected>5 min</option><option value="600">10 min</option></select>
         </label>
         <label class="difficulty-option"><span data-en="Solo game speed">Spieltempo im Einzelspieler</span>
           <select name="speed">

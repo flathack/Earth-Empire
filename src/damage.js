@@ -5,7 +5,9 @@ import { roster as archers } from '../web/archery.js'
 // River scenario, direct hits only. IDs are Kampf.ObjektID, not training IDs.
 // Equal for both profiles except the expansion's Watchman. This is the subset
 // of combat properties used here, not a general-purpose unit catalogue.
+import {wonders} from '../web/wonders.js'
 const structures = new Map([
+  ...Object.entries(wonders).map(([kind,[id]])=>[kind,id]),
   ['temple',39], ['priest',1], ['prophet',216],
   ['hospital', 62],
   ['dock', 36], ['boat', 108], ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
@@ -27,7 +29,7 @@ register([32], 38, 36, missile)
 register([1], null, 6, missile)
 register([216], null, 23, missile)
 register([108], null, 9, missile)
-register([34,35,36,37,41,42,43,52,54,60,62,39], null, 3, gun)
+register([275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,39], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})
 register([21], 48, 13, shock, {1:4})

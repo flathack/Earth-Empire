@@ -154,7 +154,7 @@ In älteren Partien wertet der Server die festen Seiten, die verbleibenden Trupp
 
 1. Der Server verarbeitet bestätigte Befehle in Eingangsreihenfolge. Eine Aufgabe entfernt den Platz sofort aus der Menge gültiger Tributempfänger.
 2. Im nächsten Schritt entfernt die Simulation seine Einheiten und Gebäude. Kampf, Produktion, Bau und Reparatur werden abgeschlossen.
-3. Am Ende des Schritts prüft der Server die noch aktiven Seiten. Häuser, Universitäten, Kornspeicher, Farmen, Fischerboote und Docks allein verhindern keine Eroberung. Krankenhaus, Mauer, Turm und Tor werden mit Testobjekten geprüft. Sie sind bisher nicht baubar.
+3. Am Ende des Schritts prüft der Server die noch aktiven Seiten. Häuser, Universitäten, Kornspeicher, Farmen, Fischerboote und Docks allein verhindern keine Eroberung. Der Eroberungstest setzt Krankenhaus, Mauer, Turm und Tor direkt auf die Karte. Mauern, Türme und Tore fehlen noch im Baumenü.
 
 Im [Versuch für EE und AoC](../tests/victory.test.js) bezahlt Platz 1 aus dem letzten Vorrat von 280 Nahrung zweimal 100 zuzüglich Gebühren. Bei nachfolgender Aufgabe von Platz 3 bleiben beide Zahlungen gebucht. Trifft die Aufgabe zuerst ein, wird die gesamte Zahlung abgelehnt. In beiden Reihenfolgen gewinnt das Team der Plätze 1 und 2 bei Tick 1. Ein Speicherstand zwischen den Befehlen und der Siegauswertung sowie das Replay reproduzieren das Ergebnis.
 
@@ -162,7 +162,7 @@ Im [Versuch für EE und AoC](../tests/victory.test.js) bezahlt Platz 1 aus dem l
 
 Die [Recherche zum Grundspiel](recherche/README.md) nennt sechs Wunder und ihre Wirkungen. Der [native Versuch](../crates/earth-sim/tests/victory.rs) ordnet jedem Wunder einen Effekt zu. Begonnene Bauten belegen einen Platz, fertige Exemplare zählen einzeln zum Teamziel. Der Effekt bleibt aktiv, bis das letzte fertige Exemplar zerstört wird. Der Versuch schaltet den Wundersieg unabhängig von den Effekten ab.
 
-Mit dem **Testziel von zwei Wundern für drei Ticks** zerstört der Versuch bei Tick 3 eines der beiden Wunder und stellt es bei Tick 4 wieder her. Der Zähler verläuft über 1, 2, 0, 1, 2, 3. Das Team gewinnt bei Tick 6. Bei gleichzeitigem Ablauf entscheidet im Versuch die Platzreihenfolge, Eroberung hat Vorrang. Diese Tie-Break-Regeln, Freigabeepochen, Baugrenzen, Schwellen, Dauer und Mehrfachwirkungen müssen noch mit dem Original abgeglichen werden. Die Partie im Browser bietet bisher weder Wunderbau noch die konkreten Wirkungen auf Einheiten, Bevölkerung und Sicht oder einen Wundersieg an.
+Mit dem **Testziel von zwei Wundern für drei Ticks** zerstört der Versuch bei Tick 3 eines der beiden Wunder und stellt es bei Tick 4 wieder her. Der Zähler verläuft über 1, 2, 0, 1, 2, 3. Das Team gewinnt bei Tick 6. Bei gleichzeitigem Ablauf entscheidet im Versuch die Platzreihenfolge, Eroberung hat Vorrang. Diese Tie-Break-Regeln, Freigabeepochen, Baugrenzen, Schwellen, Dauer und Mehrfachwirkungen müssen noch mit dem Original abgeglichen werden. Für laufende Browserpartien sind [Bau, Wirkungen und Wundersieg](wunder-effekte.md) separat mit längeren Zeitvorgaben geprüft.
 
 ### Prüfen
 

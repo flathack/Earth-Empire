@@ -27,7 +27,7 @@ export const epochs = [null,
 export const worldLimits=[100,200,400,800,1200,1600]
 
 const options=new Set(['profile','stock','startEpoch','endEpoch','worldLimit','mapType','seed','terrainKind','mapSize','mapPlayers','terrainVersion','resourceVersion',
-  'revealMap','difficulty','moraleMode','speed','lockTeams','lockObservers','civilizations'])
+  'wonderTarget','wonderSeconds','revealMap','difficulty','moraleMode','speed','lockTeams','lockObservers','civilizations'])
 const modes=['scenario','standard','tournament']
 const levels=['easy','medium','hard']
 
@@ -41,6 +41,12 @@ export function settingsFor(input={},room,count){
     !Number.isInteger(startEpoch)||!Number.isInteger(endEpoch)||
     startEpoch<1||startEpoch>0xffffffff||endEpoch<1||endEpoch>0xffffffff)throw new RangeError('settings')
   const settings={profile,stock,startEpoch,endEpoch}
+  if(input.wonderTarget!==undefined||input.wonderSeconds!==undefined){
+    const {wonderTarget,wonderSeconds=300}=input
+    if(!Number.isInteger(wonderTarget)||wonderTarget<1||wonderTarget>6||
+       ![60,180,300,600].includes(wonderSeconds))throw new RangeError('wonderTarget')
+    Object.assign(settings,{wonderTarget,wonderSeconds})
+  }
   // Keep the serialized form of earlier river matches unchanged.
   if(input.mapType!=='generated'&&['terrainKind','mapSize','mapPlayers','terrainVersion','resourceVersion'].some(key=>key in input))throw new RangeError('settings')
   if(input.mapType==='generated'){

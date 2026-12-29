@@ -1,3 +1,4 @@
+import {populationDelta} from './wonder-effects.js'
 import {specialist} from './faith.js'
 import {medicalRank} from './medicine.js'
 import {modified} from './civilizations.js'
@@ -19,6 +20,7 @@ export function population(game,owner){
   const base=kernel.population_limit(limit??0,game.roles?.filter(isPlayerRole).length??game.players.length)
   const capacity=modified(game.players[owner],'population',base)
     +(game.medicine?kernel.medical_population(medicalRank(game.players[owner],'population')):0)
+    +populationDelta(game,owner)
   let active=0,reserved=0
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue

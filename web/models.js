@@ -1,3 +1,5 @@
+import {isWonder} from './wonders.js'
+import {wonderModel} from './wonder-models.js'
 import {templeModel} from './temple.js'
 import {hospitalModel} from './hospital.js'
 import {universityModel} from './university.js'
@@ -40,6 +42,7 @@ export async function models(benchmark=false){
   if(!benchmark)finishLodge(house)
   return (e,gear)=>{
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
+    if(isWonder(e.type))return wonderModel(e.type,colors[e.owner])
     if(e.type==='temple')return templeModel(colors[e.owner])
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type)
     if(e.type==='hospital')return hospitalModel(colors[e.owner])

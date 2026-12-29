@@ -6,6 +6,8 @@ Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienu
 
 ![Stadtzentrum mit Auswahl links, Befehlen und Vorräten unten sowie Minikarte rechts](bilder/steuerung/spielansicht.jpg)
 
+Oben rechts wechselt ein Klick auf die Spielzeit zwischen Zeit mit Spieltempo und der [Bildrate](bilder/steuerung/bildrate.jpg). Der Zähler misst pro Sekunde die tatsächlich gezeichneten 3D-Bilder. F11 bleibt für den Vollbildmodus des Browsers frei. Die Aufnahme zeigt 30 FPS bei 1280 × 720 in Chromium 151 mit Vulkan auf einem Ryzen 7 7800X3D mit RTX 5070 Ti. Das ist eine Momentaufnahme beim Spielstart.
+
 ## Einheiten und Gruppen
 
 - **Untätig** unter der Minikarte wählt den nächsten eigenen Bürger ohne Auftrag und zentriert ihn. Umschalt + Klick fügt ihn zur eigenen Auswahl hinzu. Der Rust-Kern wechselt in der Reihenfolge der Einheiten-IDs und beginnt nach der letzten wieder vorn. Ein angehaltener Träger mit Ladung kann ebenfalls einen Auftrag erhalten.
@@ -69,7 +71,7 @@ Die Reihenfolge der Sichtmodi folgt dem Abschnitt „Hidden Units“ im lokalen 
 
 ### Porträts für Auswahl und Ausbildung
 
-[56 Motive](../web/portraits.webp) zeigen die zwölf aktuellen Gebäude, beide Bootstypen, Bürger, Priester, Propheten und 39 militärische Fußtruppen. In der [Kaserne](bilder/steuerung/kaserne.jpg) zeigt der Auftrag das Porträt der künftigen Einheit. Das gleiche Motiv erscheint nach der Auswahl links unten. Die Gesichter sind Typbilder, keine individuellen Abbilder der Figuren in der Welt.
+[62 Motive](../web/portraits.webp) zeigen die 18 aktuellen Gebäude einschließlich der sechs [Weltwunder](wunder-effekte.md), beide Bootstypen, Bürger, Priester, Propheten und 39 militärische Fußtruppen. In der [Kaserne](bilder/steuerung/kaserne.jpg) zeigt der Auftrag das Porträt der künftigen Einheit. Das gleiche Motiv erscheint nach der Auswahl links unten. Die Gesichter sind Typbilder, keine individuellen Abbilder der Figuren in der Welt.
 
 Die [Zuordnung](../web/portraits.js) ist in beiden Sprachen und Regelversionen identisch. Sie folgt den Kennungen der Spielobjekte. Neue Typen brauchen einen eigenen Eintrag. Der Test `node --test tests/portraits.test.js` vergleicht die Liste mit beiden Katalogen.
 

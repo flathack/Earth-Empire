@@ -15,7 +15,8 @@ header{
 header button,header #controls-open{padding:5px 11px;font-size:13px;border-radius:2px;background:#243330}
 header button:hover{background:#465449}
 #status{font-size:12px;color:#d0c8b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#game-time{white-space:nowrap;color:var(--type);padding:0 8px;font-size:13px}
+#game-time{border:0;background:transparent;white-space:nowrap;color:var(--type);padding:0 8px;font-size:13px}
+#game-time:hover{background:#465449}
 #era{text-align:center;line-height:1.15}
 #age{color:var(--type);font:18px Georgia;letter-spacing:1px}
 #age:before,#age:after{content:"◆";color:#c7a670;font-size:9px;vertical-align:middle;margin:0 14px}
@@ -271,4 +272,21 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
 #tribute-rows th{min-width:135px}
 @media(max-width:570px){
   #tribute-rows label{display:inline-flex;margin-left:10px;vertical-align:middle}
+}
+
+#wonder-clock{
+  position:fixed;top:76px;left:50%;transform:translateX(-50%);pointer-events:none;
+  background:#121e1df2;border:1px solid #aa9366;padding:5px 14px;color:#ffe1a3;
+  font-variant-numeric:tabular-nums;width:max-content;max-width:85vw;text-align:center
+}
+#wonder-picker{width:min(840px,calc(100vw - 24px))}
+#wonder-heading{margin:0;color:#edd6ac;font:23px Georgia,serif}
+#wonder-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px}
+#wonder-cards button{display:grid;grid-template-columns:84px 1fr;gap:3px 12px;text-align:left;align-items:center;margin:0;padding:9px}
+#wonder-cards button::before{content:"";grid-row:1/4;aspect-ratio:1;background:var(--art);border:1px solid #948359}
+#wonder-cards b{font:17px Georgia,serif;color:#fbe2b0}
+#wonder-cards small{color:#dacaaf}
+@media(max-width:500px){
+  #wonder-cards button{grid-template-columns:60px 1fr;font-size:12px}
+  #wonder-cards b{font-size:15px}
 }

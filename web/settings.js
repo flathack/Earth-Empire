@@ -102,6 +102,12 @@ export function setupSettings(lobby, params) {
   if(['standard','tournament'].includes(params.get('moraleMode')))moraleMode.value=params.get('moraleMode')
   const reveal=form.elements.revealMap
   reveal.checked=params.get('revealMap')==='1'
+  const {wonderTarget,wonderSeconds}=form.elements
+  for(let i=1;i<=6;i++)wonderTarget.add(new Option(String(i),String(i)))
+  if(/^[1-6]$/.test(params.get('wonderTarget')))wonderTarget.value=params.get('wonderTarget')
+  if(['60','180','300','600'].includes(params.get('wonderSeconds')))wonderSeconds.value=params.get('wonderSeconds')
+  wonderTarget.onchange=()=>{wonderSeconds.disabled=!wonderTarget.value}
+  wonderTarget.onchange()
   const limit=form.elements.worldLimit
   for(const n of worldLimits)limit.add(new Option(String(n),String(n)))
   if(worldLimits.includes(Number(params.get('worldLimit'))))limit.value=String(Number(params.get('worldLimit')))
@@ -149,6 +155,7 @@ export function setupSettings(lobby, params) {
     ...(reveal.checked?{revealMap:true}:{}),
     startEpoch: Number(startEpoch.value),
     endEpoch: Number(endEpoch.value),
+    ...(wonderTarget.value?{wonderTarget:Number(wonderTarget.value),wonderSeconds:Number(wonderSeconds.value)}:{}),
     ...(limit.value?{worldLimit:Number(limit.value)}:{}),
     moraleMode:moraleMode.value,
     ...(solo||teamRoom?{difficulty:difficulty.value}:{}),

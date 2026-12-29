@@ -27,6 +27,10 @@ export function onlineCount({game,lobby,online}){
 
 export function outcome(game,player){
   const {teams,winner}=game
+  if(game.wonderVictory){
+    const who=game.players.flatMap((_,i)=>game.victors&(1<<i)?[member(i)]:[])
+    return (document.documentElement.lang==='de'?'Wundersieg':'Wonder victory')+' · '+who.join(', ')
+  }
   if(game.diplomacy&&initialStances(teams).some((mask,i)=>game.stances[i]!==mask)){
     const winners=teams.flatMap((_,i)=>game.victors&(1<<i)?[member(i)]:[])
     const result=game.roles?.[player]==='observer'?'Gewinner':game.victors&(1<<player)?'Sieg':'Niederlage'
@@ -142,6 +146,7 @@ export function teamRoom(room,emit,resign,solo,journal){
     const lang=document.documentElement.lang
     const {profile,startEpoch,endEpoch}=game.settings
     $('waiting-settings').textContent=mapLabel(game.settings)+' · '+profile+' · '+epochs[startEpoch][lang]+' – '+epochs[endEpoch][lang]+
+      (game.settings.wonderTarget?' · '+game.settings.wonderTarget+(lang==='de'?' Wunder':' wonders')+' / '+game.settings.wonderSeconds+' s':'')+
       (game.settings.revealMap?' · '+t('Gelände aufgedeckt'):'')+
       ' · '+difficultyLabel(game.settings)+' · '+onlineCount({game,lobby,online})
     if(!waiting.open){

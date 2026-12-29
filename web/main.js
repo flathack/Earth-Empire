@@ -18,6 +18,8 @@ import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {formations} from './formations.js'
 import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
+import {wonders,wonderTypes} from './wonders.js'
+import {portrait as wonderPortrait} from './portraits.js'
 import {buildingCosts,refund} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
@@ -121,6 +123,7 @@ const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate
 const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
+for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
 names.temple=lang==='de'?'Tempel':'Temple'
 for(const [kind,unit] of Object.entries(specialists))names[kind]=unit[lang]
 names.quake=lang==='de'?'Erdbeben':'Earthquake'
@@ -294,6 +297,40 @@ function priceLabel(kind,site){
   return Object.entries(buildingCosts[kind]).map(([key,n])=>
     (site?refund(site,key):n)+' '+names[key]).join(' + ')
 }
+function chooseWonder(){
+  const de=lang==='de',cards=$('wonder-cards')
+  const {wonderTarget,wonderSeconds}=game.settings
+  $('wonder-heading').textContent=de?'Weltwunder':'Wonders'
+  $('wonder-close').textContent=de?'Schließen':'Close'
+  $('wonder-rule').textContent=wonderTarget?
+    (de?'Zum Sieg halten · ':'Hold for victory · ')+wonderTarget+(de?' Wunder · ':' wonders · ')+wonderSeconds/60+' min':
+    (de?'Wundersieg aus · Wirkungen bleiben aktiv':'Wonder victory off · Powers remain active')
+  cards.replaceChildren()
+  for(const kind of wonderTypes){
+    const button=document.createElement('button')
+    button.dataset.wonder=kind
+    const name=document.createElement('b'),effect=document.createElement('span'),price=document.createElement('small')
+    name.textContent=names[kind]
+    effect.textContent=wonders[kind][de?4:5]
+    price.textContent=priceLabel(kind)
+    button.append(name,effect,price)
+    button.style.setProperty('--art',wonderPortrait(kind))
+    button.onclick=()=>{$('wonder-picker').close();beginBuild(kind)}
+    cards.append(button)
+  }
+  $('wonder-picker').showModal()
+}
+function showWonderClocks(){
+  const clock=$('wonder-clock')
+  clock.hidden=!game.wonderClocks?.length||game.winner!=null
+  if(clock.hidden)return
+  clock.textContent=game.wonderClocks.map(({members,elapsed})=>{
+    const owners=game.players.flatMap((_,i)=>members&(1<<i)?[i+1]:[])
+    const seconds=game.settings.wonderSeconds-Math.floor(elapsed/10)
+    return (lang==='de'?'Wundersieg · Spieler ':'Wonder victory · Player ')+owners.join(' + ')+
+      ' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+  }).join('   /   ')
+}
 function allied(owner){
   return owner>=0&&owner!==player&&friendly(game,player,owner)
 }
@@ -395,6 +432,7 @@ function refresh(){
   const queued=byId.get(job?.unit)
   const jobName=queued?(job.kind==='upgrade'?t('Aufwerten')+' · ':'')+queued[lang]:names[job?.kind]
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
+  showWonderClocks()
   $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
   $('age').title=game.settings.profile+' · '+epochs[game.settings.startEpoch][lang]+' – '+epochs[game.settings.endEpoch][lang]
   names.advance=epochs[p.epoch+1]?.[lang]??''
@@ -538,6 +576,8 @@ function refresh(){
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
     if(game.medicine&&p.epoch>=3)build('hospital')
     if(game.faith)build('temple')
+    if(game.wonders&&kernel.wonder_unlocked(game.settings.startEpoch,p.epoch))
+      action('wonders',lang==='de'?'Weltwunder':'Wonders',chooseWonder,'babel')
     if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
   }
   if(e.type==='temple'){
@@ -740,7 +780,7 @@ const updateMembers=memberPanel($('members'),$('member-page'),lang,id=>{
   ids=[id]
   refresh()
 })
-const updateHud=matchHud(lang,groupAction,selectIdle)
+const updateHud=matchHud(lang,groupAction,selectIdle,scene.onFrameRate)
 function groupAction(slot,e){
   if(!game||observer()||graphicsLost||$('waiting').open)return
   if(e.shiftKey){

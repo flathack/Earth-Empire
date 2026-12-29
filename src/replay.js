@@ -39,7 +39,7 @@ export function replayCursor(log,cacheSize=0){
     }
     while(log.orders[index]?.tick===game.tick){
       const {player,cmd}=log.orders[index++]
-      if(!canTarget(game,fog[player],cmd)||command(game,player,cmd))throw Error('Invalid order at tick '+game.tick)
+      if(!canTarget(game,fog[player],cmd,player)||command(game,player,cmd))throw Error('Invalid order at tick '+game.tick)
     }
   }
   return function seek(endTick,afterStep){

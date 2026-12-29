@@ -11,6 +11,8 @@ import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {cameraPitch,plainsYaw} from './camera.js'
 import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
+import {wonderProgress} from './wonder-models.js'
+import {isWonder} from './wonders.js'
 import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
@@ -118,7 +120,7 @@ export async function view(canvas,map,onRecovered,measure){
   health.frustumCulled=false;health.renderOrder=8
   scene.add(health)
   const bar=new T.Object3D(),tint=new T.Color()
-  const largeHall=type=>type==='dock'||type==='barracks'||type==='archery'||type==='university'||type==='hospital'||type==='temple'
+  const largeHall=type=>isWonder(type)||type==='dock'||type==='barracks'||type==='archery'||type==='university'||type==='hospital'||type==='temple'
   function bars(){
     let i=0
     bar.quaternion.copy(camera.quaternion)
@@ -131,7 +133,7 @@ export async function view(canvas,map,onRecovered,measure){
       const {x,y,z}=node.position
       const width=(isDepot(e.type)||largeHall(e.type)?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
-      bar.position.set(x,y+(isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:2.1),z)
+      bar.position.set(x,y+(isWonder(e.type)?7:isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:2.1),z)
       bar.scale.set(width,.16*scale,1)
       bar.updateMatrix()
       health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))
@@ -228,7 +230,20 @@ export async function view(canvas,map,onRecovered,measure){
     }else sight=null
     flag.visible=!!rally
     if(rally)flag.position.set(rally.x,height(rally.x,rally.z),rally.z)
-    mask.update(game.vision)
+    // Light only the visual footprint of explicit public wonder contacts.
+    // The authoritative exploration and target checks remain unchanged.
+    let illuminated
+    for(const entity of state.entities){
+      if(!entity.wonderContact)continue
+      illuminated??=state.vision.split('')
+      const index=kernel.vision_index(entity.x,entity.z,width)
+      const reach=Math.ceil((footprint(entity)+1)*100/width)
+      const col=index%100,row=Math.floor(index/100)
+      for(let y=Math.max(0,row-reach);y<=Math.min(99,row+reach);y++)
+        for(let x=Math.max(0,col-reach);x<=Math.min(99,col+reach);x++)
+          if((x-col)**2+(y-row)**2<=reach**2)illuminated[y*100+x]='2'
+    }
+    mask.update(illuminated?.join('')??game.vision)
     if(moored){
       const occupied=state.entities.some(e=>
         (e.type==='dock'||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
@@ -264,7 +279,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.traverse(part=>part.layers.enable(1))
         const mark=ring.clone()
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
-        mark.scale.setScalar(e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68)
+        mark.scale.setScalar(isWonder(e.type)?5:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
@@ -298,6 +313,8 @@ export async function view(canvas,map,onRecovered,measure){
           child.scale.y=fraction
           child.position.y=[0,.36,2.7][phase]*(1-fraction)
         }
+      }else if(isWonder(e.type)){
+        wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
@@ -496,6 +513,7 @@ export async function view(canvas,map,onRecovered,measure){
   // Include the full rig and shadows cast just inside the frame.
   const extent=new T.Sphere(new T.Vector3(),5.5)
   let last=performance.now(),lift=0
+  let frameStart,rendered=0,reportRate
   renderer.setAnimationLoop(ms=>{
     if(!terrain||contextLost())return
     measure?.('camera',renderer)
@@ -603,11 +621,24 @@ export async function view(canvas,map,onRecovered,measure){
     measure?.('scene')
     sightMode.update(camera,nodes)
     renderer.render(scene,camera)
+    if(reportRate){
+      if(frameStart===undefined||document.hidden){
+        frameStart=document.hidden?undefined:ms
+        rendered=0
+      }else{
+        rendered++
+        if(ms-frameStart>=1000){
+          reportRate(rendered*1000/(ms-frameStart))
+          frameStart=ms
+          rendered=0
+        }
+      }
+    }
     measure?.('end')
     if(recovering&&!contextLost()){
       recovering=false
       onRecovered?.()
     }
   })
-  return {sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
+  return {onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,march:marchView(scene,height)}
 }

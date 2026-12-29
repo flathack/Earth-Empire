@@ -36,6 +36,8 @@ pub mod transport;
 pub mod tribute;
 pub mod victory;
 pub mod vision;
+pub mod wonder_clock;
+pub mod wonder_effects;
 pub mod workforce;
 use earth_protocol::MapRequest;
 

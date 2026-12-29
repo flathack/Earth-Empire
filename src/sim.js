@@ -1,3 +1,6 @@
+import {isWonder} from '../web/wonders.js'
+import {wonderStep} from '../web/wonder-effects.js'
+import {advanceWonders} from './wonders.js'
 import {startScenario,advanceScenario} from './scenarios.js'
 import {checkScenario,scenarioSettings} from '../web/scenarios.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
@@ -73,6 +76,10 @@ export function createGame(count=2,input,scenario) {
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
   const game = { settings,movement:7,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:2,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  if(!scenario){
+    game.wonders=1
+    if(settings.wonderTarget)game.wonderClocks=[]
+  }
   for (let i=0; i<count; i++) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
@@ -371,6 +378,7 @@ export function command(game,owner,cmd) {
     } else {
       const structure=kind??'barracks'
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
+      if(isWonder(structure)&&(!game.wonders||!kernel.wonder_unlocked(game.settings.startEpoch,p.epoch)))return 'epoch'
       if(structure==='temple'&&!game.faith)return 'invalid'
       if(structure==='hospital'&&game.medicine!==1)return 'invalid'
       if(structure==='dock'&&(!game.fishing||p.epoch<2))return 'epoch'
@@ -886,7 +894,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
 function reinforce(game,owner){
   const changed=new Set()
   for(const site of game.entities){
-    if(site.owner!==owner||!site.hp||!isBuilding(site.type))continue
+    if(site.owner!==owner||!site.hp||!isBuilding(site.type)||isWonder(site.type))continue
     const next=buildingHealth(site.type,game.players[owner])
     const scale=hp=>scaledHealth(hp,site.maxHp,next)
     if(site.buildLeft){
@@ -1023,6 +1031,7 @@ export function step(game) {
     })
   }
   game.entities=game.entities.filter(e=>e.hp>0)
+  if(game.wonders)wonderStep(game)
   if(game.scenario)advanceScenario(game,spawn)
   if(game.players.length>1&&game.winner===null){
     // Same four bits per seat as the lobby. No teams means free-for-all.
@@ -1031,5 +1040,6 @@ export function step(game) {
     const winner=game.diplomacy?coalitionWinner(game.stances,alive):kernel.conquest(game.players.length,teams,alive)
     if(winner>=0&&game.diplomacy)game.victors=alive
     if(winner>=0)game.winner=winner
+    else if(game.wonders)advanceWonders(game,alive)
   }
 }

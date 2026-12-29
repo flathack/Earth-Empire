@@ -1,3 +1,4 @@
+import {wonderObserver,wonderSight,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
 import {mutual} from '../web/diplomacy.js'
 import {objective} from './scenarios.js'
 import {kernel} from '../web/kernel.js'
@@ -69,6 +70,7 @@ export function updateVision(game, previous = [], revealMap = false) {
     // Observer sight is supplied only by playerView. Discard exploration
     // from the setup screen when a seat no longer controls a civilisation.
     if (game.roles && !isPlayerRole(game.roles[player])) return {vision:emptyVision, known:[]}
+    const extra=wonderObserver(game,player)
     const old = previous[player]
     const vision=mask(game,player,entities,old,revealMap,sight,width)
     // A vanished building remains remembered until the location is revisited.
@@ -77,7 +79,7 @@ export function updateVision(game, previous = [], revealMap = false) {
       if (e.owner === player) {
         if (e.order?.type === 'attack'||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
-          if (!target || !visible(vision,target,width)) e.order = null
+          if (!target || !visible(vision,target,width)&&!extra(target)) e.order = null
         }
       } else if (stationary(e) && visible(vision,e,width)) known.push(sighting(e))
     }
@@ -85,10 +87,10 @@ export function updateVision(game, previous = [], revealMap = false) {
   })
 }
 
-export function canTarget(game, fog, cmd) {
+export function canTarget(game, fog, cmd, player) {
   if (cmd.type !== 'attack' && cmd.type!=='convert' && cmd.type !== 'gather' && !(cmd.type==='rally'&&cmd.target!==undefined)) return true
   const target = game.entities.find(e => e.id === cmd.target)
-  return Boolean(target && visible(fog.vision,target,worldSize(game.settings)))
+  return Boolean(target && (visible(fog.vision,target,worldSize(game.settings))||player!==undefined&&wonderSight(game,player,target)))
 }
 
 export function playerView(game, player, { vision, known }, revealTerrain=game.settings?.revealMap) {
@@ -103,11 +105,17 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   }
   const entities = []
   const shots = []
+  const extra=wonderObserver(game,player)
+  const revealed=new Set()
   const engagements = []
   for (const e of game.entities ?? []) {
     const contact=access(vision,e,width,e.owner===player&&!spectator)
-    if(contact!==OWNER&&contact!==PUBLIC)continue
+    if(contact!==OWNER&&contact!==PUBLIC){
+      if(!extra(e))continue
+      revealed.add(e.id)
+    }
     let item=contact===OWNER?e:sighting(e)
+    if(revealed.has(e.id))item.wonderContact=true
     if(contact===OWNER){
       // Keep transient aim data out of the packet until both endpoints
       // are known to be visible. Never edit the simulation or replay.
@@ -131,12 +139,16 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
     for (const [item,shot] of shots) if (publicIDs.has(shot.target)) item.shot = shot
   }
   for (const e of known) {
-    if (stationary(e)&&access(vision,e,width,false,true)===MEMORY) entities.push({ ...sighting(e), remembered: true })
+    if (!revealed.has(e.id)&&stationary(e)&&access(vision,e,width,false,true)===MEMORY) entities.push({ ...sighting(e), remembered: true })
   }
   // Reveal map affects terrain only. Keep the actual exploration record
   // intact for scouting and never seed remembered contacts from hidden data.
   if(revealTerrain&&role!=='closed')vision=vision.replaceAll('0','1')
+  if(!spectator&&!revealTerrain&&game.wonders)vision=pharosTerrain(game,player,vision)
   return {
+    ...(game.wonders?{wonders:1,populationShift:populationDelta(game,player),
+      ...(game.wonderClocks?{wonderClocks:game.wonderClocks}:{}),
+      ...(game.wonderVictory?{wonderVictory:true,victors:game.victors}:{})}:{}),
     ...(game.movement>=7?{movement:game.movement}:{}),
     ...(game.fishing?{fishing:game.fishing}:{}),
     ...(game.attributes&&game.settings?{attributes:game.attributes}:{}),

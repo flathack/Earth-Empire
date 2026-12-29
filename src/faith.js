@@ -1,3 +1,4 @@
+import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
 import {faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {buildingHealth,scaledHealth} from '../web/building-stats.js'
@@ -99,8 +100,17 @@ export function faithStep(game,byId,hostile){
     if(a.left>0)continue
     e.order=null
     if(a.left<0)continue
-    if(a.type==='convert')convert(game,e.owner,target)
-    else{
+    if(a.type==='convert'){
+      const candidates=babelTargets(game,e,target,hostile)
+      convert(game,e.owner,target)
+      let extra=0
+      for(const other of candidates){
+        if(!kernel.wonder_babel(other.x-target.x,other.z-target.z,extra))break
+        if(!eligible(game,e,other,hostile))continue
+        convert(game,e.owner,other)
+        extra++
+      }
+    }else{
       const {x,z,kind}=a
       game.disasters??=[]
       game.disasters.push({x,z,kind,owner:e.owner,next:game.tick,left:patterns[kind].pulses})

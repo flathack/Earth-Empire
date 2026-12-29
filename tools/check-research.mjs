@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {structureID} from '../src/damage.js'
 import {buildingHealth,isBuilding,scaledHealth,sightBonus,sightRadius} from '../web/building-stats.js'
+import {wonderTypes,isWonder} from '../web/wonders.js'
 import {buildings} from '../web/construction.js'
 import {tributeQuote,resources as stocks} from '../web/tribute.js'
 import {kernel} from '../web/kernel.js'
@@ -33,7 +34,7 @@ function checkGroups(profile){
   for(const type of types)assert.ok(isBuilding(type),type+' missing from building bonuses')
   assert.ok(!isBuilding('villager'))
   const result=new Map()
-  for(const root of [8,50]){
+  for(const root of [8,50,132]){
     // F172 links successive blocks of eight object IDs. A -1 in the middle
     // of the object list is an unused slot, not the end of the chain.
     const seen=new Set(),objects=new Set()
@@ -48,7 +49,7 @@ function checkGroups(profile){
       id=Number(group.F172)
     }
     for(const type of types){
-      assert.ok(objects.has(structureID(profile,type)),profile+' group '+root+' missing '+type)
+      assert.equal(objects.has(structureID(profile,type)),isWonder(type)===(root===132),profile+' group '+root+' '+type)
     }
     assert.ok(!objects.has(structureID(profile,'villager')))
     result.set(root,groups.get(root).Name)
@@ -87,6 +88,18 @@ for(const profile of ['EE','AoC']){
   console.log(profile,'temple matches',temple)
   assert.equal(kernel.ward_radius(0),+areas.get(9).Radius_roh,profile+' base university radius')
   const groups=checkGroups(profile)
+  const combat=read(profile+'/Kampf')
+  const works=read(profile+'-Bauten')
+  for(const type of wonderTypes){
+    const object=combat.find(r=>+r.ObjektID===structureID(profile,type))
+    const row=works.find(r=>r.Objekt===object.Objekt)
+    const b=buildings[type],upgraded={tech:Object.keys(structureKeys)}
+    assert.deepEqual([+row.Holz,+row.Stein,+row.Gold,+row.Eisen,+row.Zeit_roh,+row.LP,+object.LP,+object.FamilieID],
+      [b.wood,b.stone,b.gold??0,b.iron??0,b.ticks*500,b.hp,b.hp,3],type)
+    assert.equal(buildingHealth(type,upgraded),b.hp)
+    assert.equal(sightRadius(type,sightBonus(upgraded)),sightRadius(type))
+  }
+  console.log(profile,'six wonder costs, times, HP, object groups and research exclusions verified')
   const links=read(profile+'/Techniklinks')
   const chains=read(profile+'/Effektketten')
   const attr=effects.filter(row=>row.Aktion==='Attribut'&&
@@ -203,6 +216,8 @@ for(const profile of ['EE','AoC']){
   const rows=measurements.filter(m=>m.Profil===profile)
   // This older snapshot predates hospital and temple probes. The object groups above include it.
   for(const type of [...Object.keys(buildings),'town','capital']){
+    // Group 132 is audited above. These technologies target only 8 and 50.
+    if(isWonder(type))continue
     if((type==='hospital'||type==='temple')&&!rows.some(m=>+m.ObjektID===structureID(profile,type)))continue
     const object=structureID(profile,type)
     const p={tech:[]}

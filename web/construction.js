@@ -1,7 +1,10 @@
 import {kernel} from './kernel.js'
 import {hasRiver,isGenerated,terrainSite,landing} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
+import {wonders,isWonder} from './wonders.js'
 export const buildings={
+  ...Object.fromEntries(Object.entries(wonders).map(([kind,[,metal]])=>
+    [kind,{wood:500,stone:500,[metal]:500,ticks:1800,hp:3500}])),
   dock:{wood:kernel.dock_wood(),ticks:kernel.dock_ticks(),hp:kernel.dock_hp()},
   house:{wood:50,stone:40,ticks:70,hp:500},
   settlement:{wood:100,ticks:90},
@@ -14,8 +17,8 @@ export const buildings={
   granary:{wood:125,ticks:60}
 }
 
-export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([type,{wood,stone}])=>
-  [type,stone?{wood,stone}:{wood}]))
+export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([type,{ticks,hp,...price}])=>
+  [type,price]))
 
 // Until verified in a live match, round down the unused share per resource.
 export function refund(site,resource='wood'){
@@ -23,6 +26,7 @@ export function refund(site,resource='wood'){
 }
 
 export function footprint(e){
+  if(isWonder(e.type))return 4
   if(['town','capital','settlement'].includes(e.type))return 3
   if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='temple'||e.type==='hospital'||e.type==='university')return 2
   if(e.type==='house'||e.type==='farm'||e.type==='granary')return 1.65
@@ -40,6 +44,7 @@ export function checkSite(entities,owner,type,{x,z},settings){
   }else if(type==='dock'){
     if(!kernel.dock_site(x,z,hasRiver(settings)))return {error:'shore'}
   }else if(!kernel.site_allowed(x,z,hasRiver(settings)))return {error:'position'}
+  if(isWonder(type)&&!isGenerated(settings)&&(Math.abs(x)>46||Math.abs(z)>46||hasRiver(settings)&&Math.abs(z)<8))return {error:'position'}
   const radius=footprint({type,owner})
   const distance=e=>Math.hypot(e.x-x,e.z-z)
   let granary

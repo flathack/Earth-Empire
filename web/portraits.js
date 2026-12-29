@@ -2,6 +2,7 @@
 export const portraits=[
   'town','capital','settlement','house','barracks','archery','temple',
   'farm','granary','hospital','university','dock','boat','transport',
+  'babel','ishtar','zeus','alexandria','pharos','colosseum',
   'villager','priest','prophet','rock-thrower','clubman','sampson',
   'spearman','maceman','shortsword','phalanx','viking','barbarian',
   'longsword','pikeman','arquebus','musketeer','halberdier','hand-cannon',

@@ -271,7 +271,7 @@ export async function createMatchServer({
       if(!controlsSeat(room.data.game,player))return reject('finished')
       lastSeq = msg.seq
       try {
-        if (!canTarget(room.data.game, room.data.fog[player], msg.cmd)) return reject('target')
+        if (!canTarget(room.data.game, room.data.fog[player], msg.cmd,player)) return reject('target')
         const changing=msg.cmd.type==='diplomacy'
         const previous=room.data.game.stances?.[player]
         if(changing||msg.cmd.type==='tribute'){

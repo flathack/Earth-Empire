@@ -12,7 +12,7 @@ test('both editions resolve all playable land troops, specialists, buildings and
   assert.deepEqual(new Set(portraits),keys)
   assert.equal(portraits.length,keys.size)
   assert.equal(new Set([...keys].map(portrait)).size,keys.size)
-  assert.equal(columns*rows,keys.size)
+  assert.equal(rows,Math.ceil(keys.size/columns))
 })
 test('promotion, refit and legacy entity IDs follow the selected type',()=>{
   assert.equal(portraitId({type:'soldier'}),'spearman')
