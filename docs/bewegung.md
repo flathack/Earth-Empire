@@ -89,3 +89,26 @@ Ein Haus bei (27, 0) versperrt den geraden Weg von (31, −11) nach (25, 11). De
 In Fassung 5 erreicht der Bürger das Ziel auf beiden Karten nach 77 Schritten. Der kleinste Abstand zum stehenden Bürger beträgt rund 0,703, zum Hauszentrum rund 2,148. Die Grenzen liegen bei 0,70 und 2,00. Der Bauarbeiter bleibt stehen. Fassung 4 bleibt im selben Versuch auch nach 150 Schritten an der Ecke hängen. Alte Aufzeichnungen behalten dieses Verhalten. Der Lader akzeptiert frühere Spielstände ohne Bewegungsversion und die Fassungen 1 bis 5. Spielstand und Replay müssen dieselbe Fassung verwenden.
 
 Die Werte vergleichen den Rust-Kern mit dem bisherigen Projektstand. Für diesen Weg liegt keine Messung aus dem Originalspiel vor. `node tools/bench-movement.mjs` und `node tests/traffic.mjs` prüfen zusätzlich Gruppen, Brückenverkehr und das Neuladen im Browser.
+
+## Ausweichen im Rust-Kern
+
+`earth-sim` prüft die Schrittziele gegen benachbarte Einheiten. Die Reihenfolge der Winkel und Schrittlängen ist fest. Der Server verwaltet das räumliche Raster und prüft das Gelände. Lehnt er einen Vorschlag ab, setzt der Kern die Suche beim nächsten Winkel fort. Ab Bewegungsversion 3 dürfen Marschbefehle nach drei erfolglosen Schritten rückwärts ausweichen. Ältere Aufträge warten weiter. Der Test in `tests/traffic.test.js` prüft dieses Verhalten für die Fassungen 1 bis 5 und ein dauerhaft besetztes Ziel.
+
+`node tools/bench-movement.mjs build/traffic.json` speichert zusätzlich die Prüfsummen der Wege einschließlich des Endzustands. Gegenüber `c969c48` stimmen alle 62 Prüfsummen überein. Das umfasst zehn Hauptfälle mit vier Regelfassungen und elf versetzte Starts mit je zwei Fassungen. Die folgenden Werte zeigen die aktuelle Fassung. Alle Einheiten erreichen ihre Zielplätze ohne Doppelbelegung. Der Mindestabstand gilt für die Positionen nach jedem Simulationsschritt.
+
+Ryzen 9 9900X3D, Node 24.22.3, ein Warmlauf und fünf Messungen. Ankunft und längste Pause in Schritten bei 10 Hz. CPU bezeichnet den Median der Prozesszeit einschließlich Messung in Millisekunden. Die Spitze ist der höchste gemessene Zeitbedarf eines einzelnen Simulationsschritts über alle fünf Läufe in Millisekunden. JS bezeichnet das bisherige Ausweichen und Rust den WASM-Aufruf auf demselben Server.
+
+| Strecke | Anzahl | Letzte Ankunft | Pause | Mindestabstand | CPU JS | CPU Rust | Spitze JS | Spitze Rust |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ufer | 1 | 163 | 0 | – | 0,46 | 0,49 | 0,090 | 0,071 |
+| Ufer | 20 | 170 | 1 | 0,7002669 | 5,36 | 5,09 | 0,818 | 0,360 |
+| Ufer | 200 | 176 | 1 | 0,7001145 | 23,73 | 29,31 | 0,725 | 0,963 |
+| Brücke | 1 | 218 | 0 | – | 0,21 | 0,22 | 0,005 | 0,004 |
+| Brücke | 20 | 237 | 1 | 0,7000624 | 3,05 | 3,00 | 0,164 | 0,359 |
+| Brücke | 200 | 280 | 2 | 0,7000017 | 41,59 | 40,04 | 0,604 | 0,784 |
+| Gegenverkehr | 20 | 234 | 0 | 0,7001474 | 2,98 | 3,20 | 0,110 | 0,233 |
+| Gegenverkehr | 200 | 298 | 2 | 0,7000034 | 46,03 | 45,61 | 0,555 | 0,917 |
+| Später Gegenverkehr | 20 | 270 | 1 | 0,7001101 | 2,86 | 3,26 | 0,137 | 0,191 |
+| Später Gegenverkehr | 200 | 339 | 4 | 0,7000025 | 46,27 | 44,16 | 1,173 | 0,701 |
+
+Die Laufzeiten schwanken mit der Systemlast. Die Messung belegt gleiche Wege im Projekt. Für die Abstände und Wartezeiten der Gold Edition fehlen Messwerte.

@@ -13,6 +13,7 @@ pub mod production;
 pub mod save;
 pub mod settings;
 pub mod simulation;
+pub mod traffic;
 pub mod tribute;
 pub mod workforce;
 use earth_protocol::MapRequest;
