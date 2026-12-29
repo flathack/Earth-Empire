@@ -1,0 +1,9 @@
+.godot/
+build/
+*.blend1
+*.tmp
+.env
+local/
+*.exe
+*.iso
+*.bin
