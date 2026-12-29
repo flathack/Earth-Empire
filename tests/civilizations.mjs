@@ -25,11 +25,9 @@ async function run(profile,mode){
       if(packet.type==='state')packets[seat]=packet
     }))
     if(seat)await page.goto(await pages[0].locator('#invite').inputValue())
-    else{
-      await page.goto(url)
-      assert.equal(await page.locator('#lobby [name=civilizations]').inputValue(),mode)
-    }
+    else await page.goto(url)
     await page.locator('#waiting[open]').waitFor()
+    if(!seat)assert.equal(await page.locator('#lobby [name=civilizations]').inputValue(),mode)
     assert.equal(await page.locator('#ready').isDisabled(),true)
     await page.locator('#civ-choices button').click()
     const label=page.locator('#civ-summary')
