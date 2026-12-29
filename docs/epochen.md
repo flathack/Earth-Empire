@@ -105,6 +105,8 @@ Die lokalen Effektketten ändern je Stufe die Attribute 31 und 32 der Gruppe 92 
 
 ## Bekehrungsschutz
 
+In `tests/faith.test.js` errichten zwei Spieler per regulärem Bauauftrag einen Tempel und eine Universität. Der ausgebildete Priester läuft zur Gegenseite. Sein Bekehrungsversuch scheitert unter Universitätsschutz. Nach dem [Abriss](bauen.md) gelingt er noch im selben Takt als neuer Auftrag. Der Besitzer wechselt 30 Takte später. In beiden Profilen stimmen die Prüfsummen nach Laden und Replay. `GPU=1 node tests/demolition.mjs` prüft die Bestätigung und das Zurücknehmen der Auswahl in beiden Sprachen.
+
 Eine fertige eigene Universität schützt Infanterie im Umkreis von 8 m. Die Anzeige an der Universität nennt den Radius, die Auswahl eines Soldaten zeigt den Schutz innerhalb des Kreises an. Eine Baustelle oder ein zerstörtes Gebäude zählt nicht. Im [Hauptspiel](tempel.md) und im [kontrollierten Gefecht](faehigkeiten.md) bricht eine laufende Bekehrung ab, sobald das Ziel geschützt ist.
 
 | Forschung | Epoche | Holz | Eisen | Radius |

@@ -22,7 +22,9 @@ export function resume(worker,previous){
 }
 
 export function removeSite(game,site){
-  for(const key of Object.keys(buildingCosts[site.type]))game.players[site.owner][key]+=refund(site,key)
+  if(site.buildLeft){
+    for(const key of Object.keys(buildingCosts[site.type]))game.players[site.owner][key]+=refund(site,key)
+  }
   site.hp=0
   for(const unit of game.entities){
     const order=unit.order

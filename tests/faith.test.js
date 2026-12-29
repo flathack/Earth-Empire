@@ -302,3 +302,54 @@ for(const profile of ['EE','AoC'])test(profile+' hospital heals newly trained pr
   run(game,10)
   assert.deepEqual(units.map(e=>e.hp),[13,13])
 })
+
+for(const profile of ['EE','AoC'])test(profile+' demolishing an active university releases its ward in a recorded match',()=>{
+  const game=createGame(2,{profile,startEpoch:5,stock:'deathmatch'})
+  const fog=updateVision(game),data={...specimen(game),fog,replay:recordFrom(game,fog)}
+  const seq=[0,0]
+  function issue(unit,type,options={}){
+    const cmd={type,ids:[unit.id],...options}
+    const seat=unit.owner
+    assert.ok(canTarget(game,updateVision(game)[seat],cmd))
+    assert.equal(command(game,seat,cmd),null)
+    recordOrder(data,seat,++seq[seat],cmd)
+  }
+  issue(find(game,'villager'),'build',{kind:'temple',x:-10.125,z:8.25})
+  issue(find(game,'villager',1),'build',{kind:'university',x:10.125,z:-8.25})
+  run(game,300)
+  issue(find(game,'temple'),'train',{kind:'priest'})
+  run(game,90)
+  const priest=find(game,'priest'),soldier=find(game,'soldier',1)
+  issue(priest,'move',{x:3,z:-9})
+  run(game,160)
+  const site=find(game,'university',1)
+  const cmd={type:'convert',ids:[priest.id],target:soldier.id}
+  assert.equal(canTarget(game,updateVision(game)[0],cmd),true)
+  assert.equal(command(game,0,cmd),'conversion')
+  const stock=structuredClone(game.players[1])
+  issue(site,'demolish',{kind:'university'})
+  assert.deepEqual(game.players[1],stock)
+  assert.ok(!game.entities.includes(site))
+  issue(priest,'convert',{target:soldier.id})
+  run(game,29)
+  assert.equal(soldier.owner,1)
+  finish(data,1)
+  assert.equal(soldier.owner,0)
+})
+
+test('demolition checks ownership, a single matching idle building, and replay revision',()=>{
+  const {game,site}=setup('EE',5)
+  const cmd={type:'demolish',ids:[site.id],kind:'temple'}
+  assert.equal(command(game,1,cmd),'ownership')
+  assert.equal(command(game,0,{...cmd,kind:'hospital'}),'site')
+  assert.equal(command(game,0,{...cmd,ids:[site.id,site.id]}),'site')
+  delete game.faith
+  assert.equal(command(game,0,cmd),'site')
+  game.faith=1
+  assert.equal(order(game,site,'train',{kind:'priest'}),null)
+  assert.equal(command(game,0,cmd),'site')
+  assert.equal(site.queue.length,1)
+  run(game,90)
+  assert.equal(command(game,0,cmd),null)
+  assert.equal(command(game,0,cmd),'ownership')
+})

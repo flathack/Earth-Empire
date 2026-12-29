@@ -184,6 +184,14 @@ export function command(game,owner,cmd) {
   if(type==='disembark')return disembark(game,units,cmd)
   if(units.some(e=>e.transport)&&!['move','stop'].includes(type))return 'unit'
   if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target,game.settings)
+  if(type==='demolish'){
+    const [site]=units
+    if(cmd.ids.length!==1||kind!==site.type||!kernel.can_demolish(game.faith??0,
+      structureID(game.settings?.profile,site.type),!!site.hp&&!site.buildLeft&&!site.planned,
+      site.queue?.length===0))return 'site'
+    removeSite(game,site)
+    return null
+  }
   if(type==='abandon'){
     const [site]=units
     if(units.length!==1||!site.buildLeft||!buildings[site.type])return 'site'

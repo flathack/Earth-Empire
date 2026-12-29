@@ -506,6 +506,20 @@ function refresh(){
     action(t('Sammelpunkt'),()=>{rallySite=e.id;notice('Ziel anklicken · Esc zum Abbrechen',0)})
     if(e.rally)action(t('Sammelpunkt löschen'),()=>send('rally',{kind:'clear'}))
   }
+  if(game.faith===1&&ids.length===1&&['university','temple','hospital'].includes(e.type)&&!e.queue.length){
+    const demolish=action(lang==='de'?'Abreißen':'Demolish',()=>{
+      demolish.hidden=true
+      const confirm=action(lang==='de'?'Ohne Erstattung abreißen':'Demolish without refund',
+        ()=>send('demolish',{ids:[e.id],kind:e.type}))
+      const cancel=action(lang==='de'?'Behalten':'Keep',()=>{
+        confirm.remove()
+        cancel.remove()
+        demolish.hidden=false
+        demolish.focus()
+      })
+      cancel.focus()
+    })
+  }
   if(job)action(t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
 }
 function connect(){

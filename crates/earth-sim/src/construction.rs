@@ -104,9 +104,26 @@ mod wasm {
     }
 }
 
+/// Only completed research buildings with an empty queue. Ownership and the
+/// selected entity ID are checked by the host before removal. No refund.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn can_demolish(faith: u32, object: u32, finished: bool, idle: bool) -> bool {
+    faith == 1 && matches!(object, 39 | 60 | 62) && finished && idle
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn demolition_requires_completed_idle_research_site() {
+        for object in [39, 60, 62] {
+            assert!(can_demolish(1, object, true, true));
+            assert!(!can_demolish(0, object, true, true));
+            assert!(!can_demolish(1, object, false, true));
+            assert!(!can_demolish(1, object, true, false));
+        }
+        assert!(!can_demolish(1, 35, true, true));
+    }
     #[test]
     fn early_crew_change_and_capped_completion() {
         let start = build(1500., 90., 1., 1, Phase::New);
