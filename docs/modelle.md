@@ -53,11 +53,21 @@ Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161
 
 Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
 
+## Epochenvarianten der Wohnhäuser
+
+[web/house.js](../web/house.js) erzeugt für die drei Hausvarianten vier Baustile nach der Epoche des Besitzers: Bronzezeit (Lehm- und Fachwerkbau mit Reetdach und bunten Stoffmarkisen), Mittelalter (hellere Steinflächen, Eckquader und Steinkamin), Industriezeitalter (Ziegelwände, Schieferdach, hoher Schornstein mit Eisenbändern und zwei Dachlüfter) und Moderne (helle Putzflächen, Flachdach mit Attika, Solarfeld, Wärmepumpe und Antenne). Teamfarben bleiben an Fachwerkbändern, Markisen und Fenstern sichtbar. Die Geometrie wird je Variante und Stil einmal erzeugt und zwischen Spielern mit derselben Teamfarbe geteilt; nur die gefärbten Holzattribute werden je Team kopiert.
+
+Eigene Häuser wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder Position zu verlieren. Fremde oder erinnerte Häuser ohne bekannte Epoche bleiben beim Bronzezeit-Stil; die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt. Auch die Bauvorschau verwendet die aktuelle Epoche des Spielers.
+
+![Vier Epochenstile für die drei Hausvarianten](bilder/modelle/haeuser-epochen.jpg)
+
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/house-epochs.test.js](../tests/house-epochs.test.js) prüft die vier Stile, Varianten, Teamfärbung, Cache-Trennung, endliche Grenzen, Schatten und die gemeinsame Epochenzuordnung; [tests/house-epochs-live.mjs](../tests/house-epochs-live.mjs) prüft den Epochenwechsel eigener Häuser sowie die Epochenprivatsphäre fremder Häuser in beiden Profilen über die Szene. `node tests/house-epochs.mjs` erzeugt die Aufnahme unter `build/house-epochs/styles.jpg`.
+
 ## Gemeldete Lücken
 
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
-| `epoch-variants` | 52 | 53 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `epoch-variants` | 51 | 52 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 | `death-animation` | 44 | 45 | Einheiten werden ohne Sterbeanimation oder Leichnam entfernt. |
 | `mount-model` | 3 | 3 | Streitwagen-, Kavallerie- und Elefantenbogenschützen verwenden das Fußmodell und sind nicht in der Produktion. |
 
