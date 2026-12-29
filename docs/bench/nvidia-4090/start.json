@@ -1,0 +1,592 @@
+[
+  {
+    "version": "161.0.8219.4",
+    "mode": "desktop",
+    "probe": "late",
+    "headless": false,
+    "lite": false,
+    "args": [],
+    "icd": null,
+    "events": [
+      {
+        "name": "context",
+        "ms": 102,
+        "adapter": null
+      },
+      {
+        "name": "drawElements",
+        "ms": 816,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 822,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 828,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 843,
+        "lost": false
+      }
+    ],
+    "overlay": false,
+    "adapter": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4090/PCIe/SSE2, OpenGL ES 3.2)",
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.02"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "software": false,
+    "ok": true
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "software",
+    "probe": "late",
+    "headless": true,
+    "lite": true,
+    "args": [
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader"
+    ],
+    "icd": null,
+    "events": [
+      {
+        "name": "context",
+        "ms": 181,
+        "adapter": null
+      },
+      {
+        "name": "drawArrays",
+        "ms": 493,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 496,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 496,
+        "lost": false
+      },
+      {
+        "name": "drawElements",
+        "ms": 609,
+        "lost": false
+      }
+    ],
+    "overlay": false,
+    "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "devices": [
+      {
+        "deviceId": 65535,
+        "driverVendor": "SwANGLE",
+        "driverVersion": "5.0.0"
+      }
+    ],
+    "software": true,
+    "ok": true
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "vulkan",
+    "probe": "both",
+    "headless": true,
+    "lite": false,
+    "args": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "events": [
+      {
+        "name": "context",
+        "ms": 55,
+        "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)"
+      },
+      {
+        "name": "drawElements",
+        "ms": 465,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 471,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 477,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 493,
+        "lost": false
+      }
+    ],
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.2.0"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+    "overlay": false,
+    "software": false,
+    "ok": true
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "vulkan",
+    "probe": "both",
+    "headless": true,
+    "lite": false,
+    "args": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "events": [
+      {
+        "name": "context",
+        "ms": 48,
+        "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)"
+      },
+      {
+        "name": "drawElements",
+        "ms": 455,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 461,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 467,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 484,
+        "lost": false
+      }
+    ],
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.2.0"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+    "overlay": false,
+    "software": false,
+    "ok": true
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "vulkan",
+    "probe": "driver",
+    "headless": true,
+    "lite": false,
+    "args": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "events": [
+      {
+        "name": "context",
+        "ms": 56,
+        "adapter": null
+      },
+      {
+        "name": "drawElements",
+        "ms": 448,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 455,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 462,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 479,
+        "lost": false
+      }
+    ],
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.2.0"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "overlay": false,
+    "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+    "software": false,
+    "ok": true
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "vulkan",
+    "probe": "driver",
+    "headless": true,
+    "lite": false,
+    "args": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "events": [
+      {
+        "name": "context",
+        "ms": 52,
+        "adapter": null
+      },
+      {
+        "name": "drawElements",
+        "ms": 441,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 447,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 454,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 471,
+        "lost": false
+      }
+    ],
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.2.0"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "overlay": false,
+    "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+    "software": false,
+    "ok": true
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "vulkan",
+    "probe": "late",
+    "headless": true,
+    "lite": false,
+    "args": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "events": [
+      {
+        "name": "context",
+        "ms": 206,
+        "adapter": null
+      },
+      {
+        "name": "webglcontextlost",
+        "ms": 338
+      },
+      {
+        "name": "webglcontextrestored",
+        "ms": 1342
+      },
+      {
+        "name": "drawElements",
+        "ms": 1377,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 1383,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 1488,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 1510,
+        "lost": false
+      }
+    ],
+    "overlay": false,
+    "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.2.0"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "software": false,
+    "ok": false
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "vulkan",
+    "probe": "late",
+    "headless": true,
+    "lite": false,
+    "args": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "events": [
+      {
+        "name": "context",
+        "ms": 164,
+        "adapter": null
+      },
+      {
+        "name": "webglcontextlost",
+        "ms": 297
+      },
+      {
+        "name": "webglcontextrestored",
+        "ms": 1300
+      },
+      {
+        "name": "drawElements",
+        "ms": 1330,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 1335,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 1440,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 1465,
+        "lost": false
+      }
+    ],
+    "overlay": false,
+    "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.2.0"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "software": false,
+    "ok": false
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "vulkan",
+    "probe": "renderer",
+    "headless": true,
+    "lite": false,
+    "args": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "events": [
+      {
+        "name": "context",
+        "ms": 177,
+        "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)"
+      },
+      {
+        "name": "webglcontextlost",
+        "ms": 311
+      },
+      {
+        "name": "webglcontextrestored",
+        "ms": 1314
+      },
+      {
+        "name": "drawElements",
+        "ms": 1340,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 1345,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 1454,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 1477,
+        "lost": false
+      }
+    ],
+    "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+    "overlay": false,
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.2.0"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "software": false,
+    "ok": false
+  },
+  {
+    "version": "161.0.8219.4",
+    "mode": "vulkan",
+    "probe": "renderer",
+    "headless": true,
+    "lite": false,
+    "args": [
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--disable-vulkan-surface"
+    ],
+    "icd": "/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "events": [
+      {
+        "name": "context",
+        "ms": 182,
+        "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)"
+      },
+      {
+        "name": "webglcontextlost",
+        "ms": 314
+      },
+      {
+        "name": "webglcontextrestored",
+        "ms": 1318
+      },
+      {
+        "name": "drawElements",
+        "ms": 1346,
+        "lost": false
+      },
+      {
+        "name": "drawArrays",
+        "ms": 1351,
+        "lost": false
+      },
+      {
+        "name": "drawElementsInstanced",
+        "ms": 1455,
+        "lost": false
+      },
+      {
+        "name": "drawArraysInstanced",
+        "ms": 1477,
+        "lost": false
+      }
+    ],
+    "adapter": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+    "overlay": false,
+    "devices": [
+      {
+        "deviceId": 9860,
+        "driverVendor": "NVIDIA",
+        "driverVersion": "620.85.2.0"
+      },
+      {
+        "deviceId": 5056,
+        "driverVendor": "",
+        "driverVersion": ""
+      }
+    ],
+    "software": false,
+    "ok": false
+  }
+]

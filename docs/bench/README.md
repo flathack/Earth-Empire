@@ -1,5 +1,7 @@
 # Messungen der spielbaren Flusskarte
 
+[NVIDIA-Startdiagnose auf der RTX 4090](nvidia-4090/README.md) mit Protokollen zu Kontextverlust, Wiederherstellung und Einfluss der Treiberabfrage.
+
 Die erste Browserfassung nutzt Three.js und WebGL 2. Die Spielsimulation läuft getrennt vom Renderer. Für eine endgültige Wahl fehlen längere Läufe, belastbare Daten für große Armeen und die Prüfung in weiteren Browsern.
 
 - [Isolierter Enginevergleich](../../tools/bench/README.md) mit 200 Soldaten in Three.js und Babylon.js, einschließlich der getesteten WebGPU-Pfade.

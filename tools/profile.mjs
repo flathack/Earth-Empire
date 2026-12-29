@@ -30,6 +30,16 @@ let stage='startup'
 try{
   for(const file of ['report.json','failure.json','normal.png','detail.png','overview.png'])
     await rm(folder+'/'+file,{force:true})
+  // Querying Chromium before opening the first tab changes GPU startup
+  // timing. Keep the control run untouched unless explicitly requested.
+  await rm(folder+'/gpu.json',{force:true})
+  if(engine==='chromium'&&process.env.PROFILE_GPU_INFO==='1'){
+    const cdp=await browser.newBrowserCDPSession()
+    const {gpu}=await cdp.send('SystemInfo.getInfo')
+    await cdp.detach()
+    const devices=gpu.devices.map(({deviceId,driverVendor,driverVersion})=>({deviceId,driverVendor,driverVersion}))
+    await writeFile(folder+'/gpu.json',JSON.stringify({devices,icd:process.env.VK_DRIVER_FILES},null,2))
+  }
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
