@@ -1,3 +1,4 @@
+import {catalogue,barracksOptions} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings} from './settings.js'
 import {technologies,available} from './research.js'
@@ -50,7 +51,7 @@ const scene=await view(canvas,$('map')).catch(error=>{notice('3D-Ansicht konnte 
 const names={granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 for(const tech of technologies)names[tech.id]=tech[lang]
-const errors={miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
+const errors={targetClass:'Keine geeignete Waffe für dieses Ziel',miners:'Maximal sechs Bergleute je Mine',granary:'Freier Kornspeicher in der Nähe erforderlich',epoch:'Forschung nicht verfügbar',target:'Ziel außer Sicht',ownership:'Eigene Einheit wählen',population:'Bevölkerungsgrenze erreicht',queue:'Warteschlange voll',occupied:'Bauplatz belegt',resources:'Rohstoffe fehlen',prerequisite:'Zwei fertige Kasernen erforderlich',position:'Ziel nicht erreichbar',villager:'Bitte nur Bürger auswählen',queued:'Bereits in Auftrag gegeben',unit:'Zuerst eine Einheit wählen'}
 let game,player,ws,seq=0,ids=[],building=false,previous='',start,focused=false
 function send(type,extra={}){
   if(graphicsLost)return
@@ -64,16 +65,22 @@ function refresh(){
   scene.sync(game,ids)
   const e=units[0],job=e?.queue?.[0]
   const next=advancement(p,game.settings)
+  const {byId}=catalogue(game.settings.profile)
+  const unit=byId.get(e?.unit)
+  const queued=byId.get(job?.unit)
+  const jobName=queued?(job.kind==='upgrade'?t('Aufwerten')+' · ':'')+queued[lang]:names[job?.kind]
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
   $('age').textContent=epochs[p.epoch][lang]
   $('age').title=game.settings.profile+' · '+epochs[game.settings.startEpoch][lang]+' – '+epochs[game.settings.endEpoch][lang]
   names.advance=epochs[p.epoch+1]?.[lang]??''
   const stock=['food','wood','stone','gold','iron'].map(k=>'<span><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
-  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):names[e?.type]||t('Flusswacht')
+  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type]||t('Flusswacht')
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
-    (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+names[job.kind]+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
-  const signature=[...ids,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+    (e.buildLeft?' · '+t('Bau')+' '+Math.ceil(e.buildLeft/10)+' s':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+  if(unit)$('info').textContent+=' · '+t('Angriff')+' '+unit.attack+' · '+t('Reichweite')+' '+unit.range
+  const pending=game.entities.filter(b=>b.owner===player&&b.type==='barracks').flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
+  const signature=[...ids,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous)return
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -89,7 +96,22 @@ function refresh(){
     build('barracks',225)
     if(p.tech&&p.epoch>=3){build('granary',125);build('farm',50)}
   }
-  if(e.type==='barracks')action('Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
+  if(e.type==='barracks'){
+    if(!p.upgrades)action('Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}))
+    else{
+      const {train,upgrade}=barracksOptions(game.settings.profile,p)
+      const offer=(u,modernize)=>{
+        const {price,ticks}=modernize?u.upgrade:u
+        const cost=Object.entries(price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' + ')
+        const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
+        const button=action(label,()=>send(modernize?'upgrade':'train',{kind:u.id}))
+        button.title='♥ '+u.hp+' · '+t('Angriff')+' '+u.attack+' · '+t('Reichweite')+' '+u.range+' · '+ticks/10+' s'
+        if(modernize){button.className='upgrade';button.disabled=pending.includes(u.id)}
+      }
+      for(const u of upgrade)offer(u,true)
+      for(const u of train)offer(u,false)
+    }
+  }
   if(e.type==='town'){
     action('Bürger · 50 Nahrung',()=>send('train',{kind:'villager'}))
     if(next){
@@ -106,7 +128,7 @@ function refresh(){
     button.title=names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')+' · '+tech.ticks/10+' s'
     button.disabled=e.queue.some(q=>q.kind===tech.id)
   }
-  if(job)action(t('Abbrechen')+' · '+names[job.kind],()=>send('cancel',{kind:job.kind}))
+  if(job)action(t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
 }
 function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')

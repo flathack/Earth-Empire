@@ -45,3 +45,5 @@ dialog::backdrop{background:#121c1b90}
 button:disabled{opacity:.64;cursor:default}
 #age{pointer-events:auto;max-width:16em}
 section{max-height:43vh;overflow:auto;pointer-events:auto}
+#actions button.upgrade{border-color:#d6b772;background:#594729}
+#actions button.upgrade:hover{background:#786137}

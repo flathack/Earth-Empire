@@ -1,4 +1,6 @@
 const english={
+  'Keine geeignete Waffe für dieses Ziel':'No suitable weapon for this target',
+  'Aufwerten':'Upgrade','Angriff':'Attack','Reichweite':'Range',
   'Feld':'Field','Kornspeicher':'Granary','Abbrechen':'Cancel','Kasernen':'Barracks','Arbeitszeit':'work time',
   'Maximal sechs Bergleute je Mine':'Up to six workers per mine',
   'Freier Kornspeicher in der Nähe erforderlich':'Requires a nearby granary with free plots',

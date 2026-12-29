@@ -39,7 +39,7 @@ async function seat(i){
 }
 try{
   await seat(0);await seat(1)
-  const until=Date.now()+300000
+  const until=Date.now()+480000
   let rejoined=false
   while(Date.now()<until){
     await new Promise(resolve=>setTimeout(resolve,80))

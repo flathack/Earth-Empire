@@ -2,7 +2,7 @@
 
 Neue Räume wählen im Dialog Grundspiel oder Erweiterung. Das Grundspiel umfasst Vorzeit bis Nanozeit, die Erweiterung zusätzlich die Weltraumzeit. Start und Ende dürfen gleich sein. Die Eröffnung eines bestehenden Raums übernimmt dessen gespeicherte Optionen. Ältere Spielstände ohne Regelprofil behalten das bisherige Kupfer- bis Bronzezeit-Szenario.
 
-Die Auswahl steuert Zeitabschnitt, Voraussetzungen und Forschung. Spätere Zeitalter verwenden zurzeit weiterhin die frühen Gebäude- und Einheitenmodelle. Es fehlen insbesondere die weiteren Truppengattungen, zeitabhängigen Typwechsel und Weltallregeln. Der Truppentyp Speerträger wird derzeit auch in der Vorzeit eingesetzt.
+Die Auswahl steuert Zeitabschnitt, Voraussetzungen, Forschung und [Infanterie](infanterie.md). Spätere Zeitalter verwenden weiterhin die frühen Gebäudemodelle. Es fehlen insbesondere die weiteren Truppengattungen und Weltallregeln.
 
 ## Quellen und Vergleich
 

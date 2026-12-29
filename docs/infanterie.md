@@ -1,0 +1,15 @@
+# Infanterie in Flusswacht
+
+Kaserne auswählen und einen Truppentyp anklicken. Die Ausbildung verbraucht Rohstoffe und reserviert einen Bevölkerungsplatz. Ein Rechtsklick mit ausgewählten Einheiten auf einen sichtbaren Gegner startet den Angriff. Einheiten ohne passendes Angriffsziel erhalten dabei keinen neuen Angriffsbefehl. Der Stinger-Schütze kann ausschließlich Luftziele bekämpfen. Im Szenario gibt es noch keine Flugzeuge.
+
+Im Grundspiel sind 31 Typen und 16 Aufwertungen über alle Epochen verteilt. In der Erweiterung kommt der Wachmann als Nachfolger des Guardian hinzu. Ein Start in einer späteren Epoche schaltet die bis dahin verfügbaren Aufwertungen frei. Beim Aufstieg während einer Partie müssen Spieler die Aufwertungen in der Kaserne bezahlen. Beispiel für die Bronzezeit ab einem Start in der Kupferzeit ist der Wechsel vom Speerträger zur Phalanx. Nach Abschluss wechseln auch Einheiten in anderen Ausbildungswarteschlangen. Verwundete Einheiten behalten ihren relativen Gesundheitszustand gerundet auf ganze Trefferpunkte. Diese Szenarioregeln benötigen noch Vergleichspartien.
+
+Die Auswahl folgt den Epochen der installierten Tabellen. Die Elitegarde erscheint dort in Epoche VIII, im Handbuch in IX. Die Bazooka ist auf XI beschränkt. Zivilisationsspezifische Truppen, Sanitäter und Sonderfähigkeiten stehen noch aus.
+
+## Prüfung
+
+- Mit lokaler Recherche prüfen `node tools/check-infantry.mjs` und `node tools/check-damage.mjs` Katalog, Aufwertungen, Waffenklassen, Rüstung und Treffer. Die 2.726 Paarungen sind Tabellenvergleiche. 81 Direkttreffer stammen aus Laufzeitmessungen. Die weiteren 224 Werte betreffen den Stand vor Statuseffekten.
+- `npm test` prüft unter anderem die Ausbildung, parallele Warteschlangen, Reichweiten, Zieltypen und Spielstandwiederholung.
+- `node tests/barracks.mjs` startet gegen den laufenden Server vier Browserpartien in den Epochen I, IV, XI und XV. Die Aufnahmen liegen unter `build/barracks/`.
+
+Die Simulation berechnet Direkttreffer sofort. Sichtbare Flugbahnen sind grafische Effekte. Geschosslaufzeit, Flächenschaden, automatische Moralauren und Höhenvorteile sind noch offen. Alte Partien ohne Aufwertungsdaten verwenden das frühere Kampfmodell. Die 17 Ausrüstungsgruppen sind eine erste visuelle Unterscheidung. Historisch passende Gebäude und die endgültigen Figuren fehlen.

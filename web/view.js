@@ -1,3 +1,5 @@
+import {fireEffects} from './fire.js'
+import {catalogue} from './army.js'
 import {pose} from './people.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
@@ -25,6 +27,7 @@ export async function view(canvas,map){
   const water=landscape(scene),animals=wildlife(scene),model=await models()
   const mask=fog()
   mask.apply(scene)
+  const traces=fireEffects(scene)
   const nodes=new Map(),center=new T.Vector3(),keys=new Set()
   let yaw=-.38,distance=38,game,selected=[]
   const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe09b,side:T.DoubleSide}))
@@ -71,10 +74,14 @@ export async function view(canvas,map){
     game=state;selected=ids
     mask.update(game.vision)
     const live=new Set()
+    const {byId}=catalogue(game.settings.profile)
     for(const e of state.entities){
       live.add(e.id)
-      if(!nodes.has(e.id)){
-        const node=model(e)
+      const old=nodes.get(e.id)
+      if(!old||old.userData.unit!==e.unit){
+        const node=model(e,byId.get(e.unit)?.gear)
+        node.userData.unit=e.unit
+        if(old){scene.remove(old);node.rotation.copy(old.rotation)}
         node.position.set(e.x,0,e.z)
         node.userData.id=e.id
         const mark=ring.clone()
@@ -82,6 +89,9 @@ export async function view(canvas,map){
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
       }
       const node=nodes.get(e.id)
+      if(e.shot?.tick===state.tick && node.userData.shot?.tick!==state.tick){
+        node.userData.shot={...e.shot,time:performance.now()}
+      }
       node.children.at(-1).visible=ids.includes(e.id)
       if(e.type==='farm'||e.type==='granary'){
         node.scale.y=e.buildLeft?1-.9*e.buildLeft/e.buildTotal:1
@@ -154,12 +164,14 @@ export async function view(canvas,map){
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         const f=1-Math.exp(-dt*23)
         node.position.x+=dx*f;node.position.z+=dz*f
-        if(!moving&&e.order?.target){
-          const target=nodes.get(e.order.target)
+        const aiming=e.order?.target??(game.tick-e.shot?.tick<2?e.shot.target:null)
+        if(!moving&&aiming){
+          const target=nodes.get(aiming)
           if(target)node.rotation.y=Math.atan2(target.position.x-e.x,target.position.z-e.z)
         }
         pose(node,e,ms,moving)
       }
+      traces(nodes)
       bars()
       minimap()
       const elapsed=(ms-flash)/620

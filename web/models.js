@@ -32,10 +32,10 @@ export async function models(benchmark=false){
   const house=(await new GLTFLoader().loadAsync('/lodge.glb')).scene
   house.traverse(m=>{if(m.isMesh){m.material=paint;m.castShadow=m.receiveShadow=true}})
   if(!benchmark)finishLodge(house)
-  return e=>{
+  return (e,gear)=>{
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type)
     if(!benchmark && (e.type==='villager'||e.type==='soldier'))
-      return person(e.type==='soldier',colors[e.owner],e.id)
+      return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit)
     const key=e.type+':'+e.owner+':'+(e.owner<0?e.id%4:0)
     if(cache.has(key))return cache.get(key).clone()
     const root=new T.Group(), p=[],team=colors[e.owner],skin=0xb47d59

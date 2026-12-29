@@ -1,0 +1,159 @@
+// Wearable and hand-held profiles in metres. Weapon shafts point towards
+// local +Y. The rig rotates them into the hands after solving the elbows.
+const leather=0x613b21, brass=0xc19653, iron=0x586069, edge=0xb3b6ae, dark=0x282e2d
+const firearms=new Set(['musket','rifle','laser','cannon','mortar','launcher','machinegun','flame'])
+export function outfit(gear,unit,team){
+  const ranged=firearms.has(gear), early=['club','stone','log'].includes(gear)||unit==='barbarian'
+  const futuristic=gear==='laser', plated=['sword','axe','pike','halberd'].includes(gear)
+  const period=ranged&&(gear==='musket'||gear==='cannon'||['sharpshooter','partisan'].includes(unit))
+  const suit=unit==='elite-guard'?0x733727:unit==='sharpshooter'?0x475137:futuristic?(unit==='watchman'?0xb8b8b2:unit==='guardian'?0x48576a:0x303d46):
+    period?(unit==='arquebus'?0x865435:0x4b4d57):
+    unit==='doughboy'?0x817455:unit==='marine'?0x58664e:0x5c5a41
+  return {ranged,period,early,plated,futuristic,
+    coat:ranged?suit:early?0x997552:plated?0x454246:0x704d33,
+    pants:period?0xc2b7a3:ranged?suit:0x604733,
+    sleeve:ranged?suit:early?0x9b7856:plated?iron:team,
+    boots:futuristic?dark:leather}
+}
+
+export function uniform(shape,style,gear,unit,team){
+  const {early,ranged,period,plated,futuristic,coat}=style
+  if(early){
+    shape(leather,[[1.04,.023,.012,-.11,.099],[1.24,.026,.015,.021,.141],[1.41,.03,.021,.14,.08]],8)
+    shape(team,[[1.622,.112,.128],[1.646,.114,.13]],20)
+    return
+  }
+  if(!ranged){
+    const metal=plated?iron:0x9c6d3c, rim=plated?edge:brass
+    const high=gear==='pike'||gear==='halberd'
+    shape(metal,[[1.62,.121,.137],[1.68,.112,.137],[1.744,.094,.1],
+      [high?1.849:1.795,.012,.014]],20)
+    shape(rim,[[1.61,high?.154:.122,high?.169:.138],[1.634,.119,.136]],20)
+    for(const s of [-1,1]){
+      shape(metal,[[1.495,.014,.026,.091*s,.025],[1.564,.019,.042,.101*s,.032],
+        [1.626,.019,.043,.099*s,.033]],8)
+    }
+    if(['phalanx','shortsword'].includes(unit))
+      shape(team,[[1.755,.019,.122,0,-.045],[1.842,.023,.143,0,-.062],[1.874,.009,.097,0,-.054]])
+    if(plated){
+      shape(iron,[[1.04,.182,.139],[1.141,.186,.155],[1.301,.224,.167],
+        [1.372,.218,.14],[1.43,.146,.1]],24)
+      shape(edge,[[1.038,.191,.144],[1.068,.183,.141]],20)
+      shape(team,[[1.405,.162,.126],[1.449,.113,.091]],20)
+    }else{
+      for(let i=0;i<5;i++){
+        const y=1.04+.062*i,w=.181+.009*i
+        shape(i%2?0x805431:0x6a462e,[[y,w+.01,.153],[y+.062,w,.148]],18)
+      }
+    }
+    return
+  }
+  if(period){
+    const shako=unit==='grenadier'||unit==='elite-guard'
+    const morion=unit==='arquebus'||gear==='cannon'
+    const top=shako?1.94:morion?1.825:1.808
+    const hat=morion?iron:0x362d25
+    shape(hat,[[1.638,.121,.135],[1.66,.111,.137],[top-.012,shako?.139:.101,.118],[top,0,0]],20)
+    shape(hat,[[1.633,.17,.182,0,.014],[1.657,.16,.169,0,.011]],18)
+    shape(brass,[[1.653,.125,.141],[1.669,.123,.139]],18)
+    for(const s of [-1,1]){
+      shape(0xdac6a0,[[1.03,.024,.014,-.141*s,.073],[1.22,.029,.012,0,.147],
+        [1.36,.027,.014,.117*s,.121],[1.415,.028,.021,.167*s,.077]],8)
+    }
+    shape(team,[[1.405,.176,.108],[1.455,.1,.086]],16)
+    return
+  }
+  const armour=futuristic?coat:gear==='launcher'&&unit==='stinger'?0x667052:0x494b36
+  const brim=unit==='doughboy'||gear==='mortar'
+  shape(armour,[[1.615,.127,.144],[1.684,.125,.145],[1.748,.101,.122],[1.795,.046,.057],[1.8,0,0]],20)
+  if(brim)shape(armour,[[1.621,.173,.181],[1.651,.131,.148]],20)
+  shape(futuristic?team:0x353628,[[1.634,.13,.149],[1.658,.129,.15]],20)
+  shape(armour,[[1.056,.199,.151],[1.282,.223,.171],[1.388,.22,.141],[1.44,.137,.099]],22)
+  for(const s of [-1,1]){
+    shape(dark,[[1.019,.082,.043,.093*s,.14],[1.15,.079,.049,.093*s,.155]],8)
+    shape(armour,[[1.103,.084,.051,.093*s,.156],[1.158,.076,.044,.093*s,.15]],8)
+    const tank=gear==='flame'||gear==='mortar'
+    shape(tank?0x565641:armour,[[.965,.059,.046,.082*s,-.174],
+      [1.02,.079,.081,.082*s,-.194],[1.378,.079,.082,.082*s,-.194],
+      [tank?1.458:1.408,.043,.044,.082*s,-.194]],10)
+    if(tank)shape(iron,[[1.17,.085,.087,.082*s,-.194],[1.196,.085,.087,.082*s,-.194]],10)
+  }
+  if(futuristic){
+    shape(dark,[[1.473,.072,.089,0,.035],[1.552,.115,.126,0,.016],[1.645,.124,.144]],20)
+    shape(0x78cad6,[[1.579,.102,.049,0,.095],[1.628,.118,.053,0,.095]],18)
+    shape(team,[[1.243,.113,.024,0,.154],[1.268,.139,.026,0,.151]],12)
+  }
+}
+
+export function shield(shape,gear,team) {
+  if(!['mace','spear','sword','axe','pike','halberd'].includes(gear))return false
+  const r=gear==='pike'||gear==='halberd'?.225:.32
+  shape(leather,[[-.038,r,r],[.019,r,r],[.037,r-.028,r-.028]],24)
+  shape(gear==='spear'?brass:iron,[[.019,r+.006,r+.006],[.041,r+.004,r+.004],[.045,r-.019,r-.019]],24)
+  shape(team,[[.034,r-.018,r-.018],[.05,.076,.076]],24)
+  shape(iron,[[.048,.084,.084],[.092,.056,.056],[.108,0,0]])
+  for(let i=0;i<8;i++){
+    const a=PI2*i/8,x=(r-.039)*Math.sin(a),z=(r-.039)*Math.cos(a)
+    shape(brass,[[.036,.01,.01,x,z],[.052,.008,.008,x,z],[.056,0,0,x,z]],6)
+  }
+  return true
+}
+const PI2=2*Math.PI
+
+export function weapon(shape,gear,unit,team){
+  if(gear==='stone'){
+    shape(0x77705e,[[-.054,.031,.042],[-.021,.067,.072],[.049,.052,.059],[.079,.024,.032]],7,.14)
+  }else if(['club','mace','log','axe'].includes(gear)){
+    const beam=gear==='log'
+    shape(leather,[[-.146,.028,.028],[.045,.019,.02],[.41,.038,.036],
+      [beam?.86:.558,beam?.082:.045,beam?.082:.046]],9,.045)
+    if(gear==='mace')shape(0x87623c,[[.41,.037,.039],[.464,.093,.092],[.537,.084,.084],[.573,.018,.019]],8,.18)
+    if(gear==='axe')shape(iron,[[.366,.007,.024,0,-.138],[.426,.023,.122,0,-.071],
+      [.514,.026,.129,0,-.081],[.545,.008,.046,0,-.15]],8)
+    if(gear==='club')shape(0x79502c,[[.26,.029,.031],[.477,.059,.068],[.56,.063,.071],[.59,.041,.046]],9,.11)
+  }else if(gear==='sword'){
+    shape(leather,[[-.142,.022,.021],[.079,.018,.019]],8)
+    shape(brass,[[.067,.037,.117],[.096,.036,.106]],10)
+    const blade=unit==='shortsword'?.61:.91
+    shape(unit==='shortsword'?brass:edge,[[.094,.013,.043],[blade-.116,.009,.029],[blade,0,0]],4)
+    shape(brass,[[-.173,.029,.03],[-.13,.027,.033]],8)
+  }else if(!firearms.has(gear)){
+    const length=gear==='pike'?1.76:1.17
+    shape(leather,[[-1.035,.019,.019],[length,.016,.016]],8)
+    shape(gear==='spear'?brass:edge,[[length-.02,.022,.021],[length+.055,.044,.016],[length+.255,0,0]],8)
+    if(gear==='halberd')shape(iron,[[.926,.004,.021,0,-.165],[1.03,.017,.127,0,-.088],
+      [1.157,.022,.156,0,-.055],[1.213,.004,.016,0,-.169]],8)
+  }else{
+    // The trigger hand is the origin. Negative local Z points up when aimed.
+    const tube=['launcher','mortar','cannon'].includes(gear)
+    const long=gear==='musket'||unit==='sniper'||unit==='sharpshooter'
+    const length=unit==='stinger'?.93:unit==='heavy-mortar'?.809:unit==='grenade-launcher'?.458:long?1.01:tube?.67:.566
+    const finish=gear==='laser'?0x677886:gear==='musket'?leather:dark
+    const radius=unit==='heavy-mortar'?.078:unit==='grenade-launcher'?.043:tube?.063:gear==='laser'?.042:.014
+    if(!tube){
+      shape(finish,[[-.26,.036,.066,0,-.046],[-.225,.032,.063,0,-.049],
+        [-.06,.023,.028,0,-.064],[.063,.033,.036,0,-.063],
+        [length*.68,.03,.028,0,-.057],[length*.736,.018,.019,0,-.061]],8)
+      shape(finish,[[-.035,.023,.058,0,-.012],[.009,.026,.055,0,-.014]],8)
+    }
+    shape(gear==='cannon'?brass:iron,[[tube?-.365:-.046,radius,radius,0,-.094],
+      [length,radius,radius,0,-.094]],12)
+    shape(dark,[[length-.048,radius+.009,radius+.009,0,-.094],
+      [length+.006,radius+.009,radius+.009,0,-.094],[length+.006,0,0,0,-.094]],12)
+    if(tube){
+      shape(gear==='cannon'?leather:0x5b603e,[[-.249,radius+.011,radius+.011,0,-.094],[.363,radius+.011,radius+.011,0,-.094]])
+      for(const y of [-.244,.031,.33])shape(dark,[[y,radius+.016,radius+.016,0,-.094],[y+.021,radius+.016,radius+.016,0,-.094]])
+      if(unit==='stinger')shape(dark,[[-.061,.026,.031,0,-.192],[.105,.026,.031,0,-.192]],8)
+    }else if(gear==='machinegun'){
+      shape(0x444633,[[.061,.068,.087,0,.012],[.187,.068,.087,0,.012]],8)
+      for(let i=0;i<6;i++)shape(iron,[[.237+i*.039,.034,.033,0,-.082],[.253+i*.039,.034,.033,0,-.082]],10)
+    }else if(gear==='laser'){
+      shape(team,[[.163,.041,.039,0,-.095],[.318,.042,.039,0,-.095]],10)
+      shape(0x89d7dd,[[length,.022,.022,0,-.094],[length+.012,.022,.022,0,-.094]],10)
+    }else if(unit==='sniper'){
+      shape(dark,[[-.083,.022,.022,0,-.132],[.149,.016,.016,0,-.132],[.179,.029,.029,0,-.132]])
+    }else if(gear==='flame'){
+      shape(brass,[[.434,.023,.023,0,-.095],[.553,.046,.046,0,-.095]])
+    }
+  }
+}
