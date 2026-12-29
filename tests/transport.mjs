@@ -66,8 +66,10 @@ try{
   await page.mouse.click(505,350,{button:'right'})
   await wait(()=>ship().passengers.length===1)
   assert(!worker())
+  await page.mouse.click(505,350)
+  await page.locator('#info').getByText(en?/In repair range/:/Im Reparaturbereich/).waitFor({timeout:4000})
+  await snap('repair-range')
   if(process.env.AUTO_LANDING){
-    await page.mouse.click(505,350)
     await page.locator('#disembark').waitFor({timeout:4000})
     if(process.env.MAP_LANDING){
       await page.click('#disembark')
@@ -109,6 +111,7 @@ try{
     await snap('loaded')
     await inspectSelection(page,lang,'transport')
     assert.match(await page.locator('#info').textContent(),en?/Passengers 1\/4/:/Passagiere 1\/4/)
+    assert.doesNotMatch(await page.locator('#info').textContent(),/In repair range|Im Reparaturbereich/)
     const passengers=page.locator('#members [role=img]')
     assert.equal(await passengers.count(),1)
     assert.equal(await passengers.first().getAttribute('data-id'),'3')

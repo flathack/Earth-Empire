@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {repairCoverage} from '../web/shipyard.js'
 import {command,step,createGame} from '../src/sim.js'
 import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
 import {updateVision,playerView} from '../src/visibility.js'
@@ -139,3 +140,40 @@ test('reject duplicate research, orphan upgrades and pending duplicate completio
     assert.throws(()=>checkSave(altered),/Forschungsstand/)
   }
 })
+
+for(const profile of ['EE','AoC'])for(const kind of ['boat','transport']){
+  test(profile+' '+kind+' repair range follows mutual diplomacy and visible, completed docks',()=>{
+    const {game,dock,boat}=yard(profile,11,kind)
+    game.players.push(structuredClone(game.players[1]))
+    game.entities.push({...game.entities.find(e=>e.type==='town'),owner:2,id:game.nextId++})
+    Object.assign(game,{teams:[0,1,2],diplomacy:1,stances:[2,0,0]})
+    boat.owner=1
+    boat.x=dock.x
+    boat.z=dock.z-6
+    function covered(){
+      const view=playerView(game,1,updateVision(game)[1])
+      assert.equal(view.players[0],null)
+      return repairCoverage(view,view.entities.find(e=>e.id===boat.id))
+    }
+    assert.equal(covered(),false)
+    run(game,10)
+    assert.equal(boat.hp,10)
+    game.stances[1]=1
+    assert.equal(covered(),true)
+    run(game,10)
+    assert.equal(boat.hp,15)
+    for(const flags of [{buildLeft:1},{planned:true},{remembered:true},{hp:0}]){
+      assert.equal(repairCoverage({...game,entities:[{...dock,...flags}]},boat),false)
+    }
+    assert.equal(repairCoverage({...game,shipyard:undefined},boat),false)
+    boat.z-=.00001
+    assert.equal(covered(),false)
+    run(game,10)
+    assert.equal(boat.hp,15)
+    boat.z+=1
+    game.stances[0]=0
+    assert.equal(covered(),false)
+    run(game,10)
+    assert.equal(boat.hp,15)
+  })
+}

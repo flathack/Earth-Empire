@@ -75,6 +75,13 @@ pub extern "C" fn shipyard_pulse(tick: f64) -> bool {
     tick > 0. && tick % 10. == 0.
 }
 
+/// The UI can answer the coverage question without receiving an ally's
+/// private research level. The simulation applies the best rate separately.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn shipyard_covers(allied: bool, dx: f64, dz: f64) -> bool {
+    allied && dx * dx + dz * dz <= shipyard_radius().powi(2)
+}
+
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn shipyard_offer(
     best: u32,
@@ -84,7 +91,7 @@ pub extern "C" fn shipyard_offer(
     dx: f64,
     dz: f64,
 ) -> u32 {
-    if team >= 0 && team == ship_team && dx * dx + dz * dz <= shipyard_radius().powi(2) {
+    if shipyard_covers(team >= 0 && team == ship_team, dx, dz) {
         best.max(shipyard_rate(level))
     } else {
         best
@@ -103,6 +110,20 @@ pub extern "C" fn shipyard_restore(hp: f64, limit: f64, rate: u32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn coverage_matches_the_base_repair_offer() {
+        for allied in [false, true] {
+            for dx in [0., 3., 6., 6.00001, f64::NAN, f64::INFINITY] {
+                for dz in [-4., 0., 6.] {
+                    assert_eq!(
+                        shipyard_covers(allied, dx, dz),
+                        shipyard_offer(0, 0, 0, i32::from(!allied), dx, dz) > 0
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn exact_boundary_team_and_overlap() {
         assert_eq!(shipyard_offer(0, 0, 0, 0, 0., 6.), 1);

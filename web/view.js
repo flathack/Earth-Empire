@@ -1,3 +1,4 @@
+import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
 import {invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
@@ -198,6 +199,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     if(focus&&!focus.buildLeft&&state.players[focus.owner]){
       const p=state.players[focus.owner]
+      if(state.shipyard&&operationalDock(focus))show(focus,kernel.shipyard_radius(),0x75edda)
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)
       if(specialist(focus.type))show(focus,faithRange(p,focus.type),0xf3da9c)
     }

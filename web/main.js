@@ -1,3 +1,4 @@
+import {operationalDock,repairCoverage} from './shipyard.js'
 import {productionQueue,researchButtons} from './production-hud.js'
 import {memberPanel} from './members.js'
 import {actionArt,actionHelp} from './action-art.js'
@@ -366,8 +367,14 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     progress.max=job?.total??e.buildTotal
     progress.value=progress.max-(job?.left??e.buildLeft)
   }
-  if(game.shipyard&&e?.type==='dock'&&!e.buildLeft&&e.owner===player)
+  if(game.shipyard&&e?.owner===player&&operationalDock(e))
     $('info').textContent+=' · '+dockInfo(kernel.shipyard_rate(dockLevel(p)))
+  if(e?.owner===player&&repairCoverage(game,e)){
+    const damaged=e.hp<e.maxHp
+    $('info').textContent+=' · '+(lang==='de'?
+      (damaged?'Im Reparaturbereich · beschädigt':'Im Reparaturbereich'):
+      (damaged?'In repair range · damaged':'In repair range'))
+  }
   if(e?.transport&&e.owner===player){
     $('info').textContent+=' · '+t('Passagiere')+' '+e.passengers.length+'/'+kernel.transport_capacity()
     if(e.order?.type==='land'){

@@ -6,6 +6,9 @@ import {checkSave} from '../src/saves.js'
 
 for(const profile of ['EE','AoC'])for(const [building,kind,price,threshold,startEpoch=4] of [
   ['university','philosophy',{wood:125,iron:25},70],
+  ['university','cofferdam',{wood:100,gold:50},40,5],
+  ['university','dryDock',{wood:100,gold:75},40,8],
+  ['university','divingGear',{wood:250,iron:100},40,11],
   ['hospital','healing1',{food:150,gold:50},50],
   ['temple','prophetSpeed2',{food:150},25],
   ...(profile==='AoC'?[

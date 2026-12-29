@@ -114,6 +114,12 @@ Wähle einen [Soldaten oder eine reine Soldatengruppe](bilder/steuerung/haltung.
 
 **Wache halten** gilt nach einem Ortswechsel weiter. **Alt + G** gibt den bisherigen einzelnen Wachbefehl am aktuellen Ort. Das Tastatursymbol oben links erlaubt eine andere Belegung für B. Ist B in einem alten Profil bereits vergeben, bleibt die alte Taste erhalten und die Haltung bekommt eine freie Taste.
 
+## Reparaturbereich im Hafen
+
+Wähle einen fertigen eigenen Hafen. Der türkise Kreis zeigt, wo Fischer- und Transportboote repariert werden. Entscheidend ist der Mittelpunkt des Schiffs. In der Auswahl steht **Im Reparaturbereich**, sobald ein eigener oder beidseitig verbündeter Hafen das Schiff erreicht. Ein volles Schiff behält diesen Hinweis. Die Anzeige nennt keine fremden Forschungsstufen. Die [Aufwertungen](epochen.md#schiffsreparatur) erforschst du an der Universität.
+
+![Ausgewählter Hafen mit Reparaturbereich am Flussufer](bilder/steuerung/hafenradius.jpg)
+
 ## Propheten
 
 Wähle einen einzelnen eigenen Propheten. **Sturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren. **Esc** beendet die Zielwahl.

@@ -1,3 +1,4 @@
+import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,contactAction} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
 import {planWall,defend} from './forts.js'
@@ -944,7 +945,7 @@ function reinforce(game,owner){
 }
 
 function repairFleet(game){
-  const docks=game.entities.filter(e=>e.type==='dock'&&e.hp>0&&!e.buildLeft&&!e.planned)
+  const docks=game.entities.filter(operationalDock)
   if(!docks.length)return
   const levels=game.players.map(dockLevel)
   for(const ship of game.entities){
