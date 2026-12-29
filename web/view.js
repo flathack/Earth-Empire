@@ -442,7 +442,8 @@ export async function view(canvas,map,onRecovered,measure){
     selectGhost()
   }
   function selectGhost(){
-    const style=epochModelTypes.has(kind)?epochStyle(game?.players?.[owner]?.epoch):undefined
+    const epoch=epochModelTypes.has(kind)?game?.players?.[owner]?.epoch??3:undefined
+    const style=epoch===undefined?undefined:epochStyle(epoch)
     const player=owner
     if(ghost)ghost.visible=false
     if(kind==='wall'&&sections.length&&sections[0].userData.previewStyle!==style){
@@ -451,7 +452,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const key=style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=fishingModel(kind,colors[player])??model({type:kind,owner:player,id:0},undefined,game?.players?.[player]?.epoch??3)
+      const sample=fishingModel(kind,colors[player])??model({type:kind,owner:player,id:0},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial

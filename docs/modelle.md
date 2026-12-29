@@ -77,7 +77,7 @@ Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium
 
 [web/house.js](../web/house.js) erzeugt für die drei Hausvarianten vier Baustile nach der Epoche des Besitzers: Bronzezeit (Lehm- und Fachwerkbau mit Reetdach und bunten Stoffmarkisen), Mittelalter (hellere Steinflächen, Eckquader und Steinkamin), Industriezeitalter (Ziegelwände, Schieferdach, hoher Schornstein mit Eisenbändern und zwei Dachlüfter) und Moderne (helle Putzflächen, Flachdach mit Attika, Solarfeld, Wärmepumpe und Antenne). Teamfarben bleiben an Fachwerkbändern, Markisen und Fenstern sichtbar. Die Geometrie wird je Variante und Stil einmal erzeugt und zwischen Spielern mit derselben Teamfarbe geteilt; nur die gefärbten Holzattribute werden je Team kopiert.
 
-Eigene Häuser wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder Position zu verlieren. Fremde oder erinnerte Häuser ohne bekannte Epoche bleiben beim Bronzezeit-Stil; die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt. Auch die Bauvorschau verwendet die aktuelle Epoche des Spielers.
+Eigene Häuser wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder Position zu verlieren. Fremde oder erinnerte Häuser ohne bekannte Epoche bleiben beim Bronzezeit-Stil; die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt. Die aktive Bauvorschau wird beim Epochenwechsel ebenso ersetzt.
 
 ![Vier Epochenstile für die drei Hausvarianten](bilder/modelle/haeuser-epochen.jpg)
 
