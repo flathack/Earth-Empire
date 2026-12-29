@@ -1,3 +1,4 @@
+import {haulSites} from './haul.js'
 import {kernel} from '../web/kernel.js'
 import {harvestCost} from '../web/research.js'
 import {seesContact} from './visibility.js'
@@ -39,10 +40,13 @@ export function replaceDepleted(game,byId,reachable){
     const old=byId.get(order.target)
     if(!old||old.hp||old.owner!==-1)continue
     const ids=new Set([worker.id])
-    const d=e=>(e.x-old.x)**2+(e.z-old.z)**2
-    const next=game.entities.filter(e=>e.hp>0&&e.owner===-1&&e.type===old.type&&
-      seesContact(worker,e,0,game.settings)&&d(e)<=144&&mineOpen(game.entities,e,ids))
-      .sort((a,b)=>d(a)-d(b)||a.id-b.id).find(e=>reachable(worker,e))
+    const sites=game.entities.filter(e=>e.hp>0&&e.owner===-1&&e.type===old.type&&
+      seesContact(worker,e,0,game.settings))
+    const data=haulSites(sites)
+    const count=kernel.haul_sources(old.x,old.z)
+    // Route searches may grow WASM memory. Resolve IDs before the first search.
+    const next=Array.from({length:count},(_,i)=>byId.get(data[3*i+2]))
+      .find(e=>mineOpen(game.entities,e,ids)&&reachable(worker,e))
     if(next){
       worker.order={type:'gather',target:next.id}
       if(worker.load)worker.order.returning=true

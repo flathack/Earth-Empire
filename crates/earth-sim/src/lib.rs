@@ -10,6 +10,7 @@ pub mod damage;
 pub mod defence;
 pub mod fishing;
 pub mod harvest;
+pub mod haul;
 pub mod hunting;
 pub mod lobby;
 pub mod march;

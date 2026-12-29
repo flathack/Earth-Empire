@@ -1,3 +1,4 @@
+import {haulSites} from './haul.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {kernel} from '../web/kernel.js'
 import {civic,isDepot,staffCount} from '../web/civic.js'
@@ -19,13 +20,14 @@ export function populate(worker,site,player){
 }
 
 export function nearestDepot(game,worker,blocked){
-  let nearest,dist=Infinity
+  const sites=[]
   for(const site of game.entities){
     if(site.owner!==worker.owner||!site.hp||site.buildLeft||!isDepot(site.type)||blocked?.has(site.id))continue
-    const d=(worker.x-site.x)**2+(worker.z-site.z)**2
-    if(d<dist){dist=d;nearest=site}
+    sites.push(site)
   }
-  return nearest
+  if(sites.length<2)return sites[0]
+  haulSites(sites)
+  return sites[kernel.haul_depot(worker.x,worker.z)]
 }
 
 // Source/cargo tags used by earth-sim. Resolve identity links here, before

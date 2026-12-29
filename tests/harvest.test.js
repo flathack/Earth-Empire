@@ -1,3 +1,5 @@
+import {replaceDepleted} from '../src/harvest.js'
+import {nearestDepot} from '../src/civic.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,createGame,step} from '../src/sim.js'
@@ -230,4 +232,24 @@ for(const type of ['berries','carcass'])test(type+' retains partial work when wi
   assert.equal(worker.load,10)
   assert.equal(worker.order.returning,true)
   compare(data,30)
+})
+
+test('depot ties keep world order while source ties use IDs and retry blocked routes',()=>{
+  const {game,town,worker,tree}=field()
+  const second={...town,id:game.nextId++,x:0,z:36}
+  game.entities.unshift(second)
+  assert.equal(nearestDepot(game,worker),second)
+  assert.equal(nearestDepot(game,worker,new Set([second.id])),town)
+  const first={...tree,id:game.nextId++,x:3.125}
+  const other={...tree,id:game.nextId++,x:-1.125}
+  game.entities.push(other,first)
+  tree.hp=0
+  worker.order={type:'gather',target:tree.id}
+  const attempts=[]
+  replaceDepleted(game,new Map(game.entities.map(e=>[e.id,e])),(_,site)=>{
+    attempts.push(site.id)
+    return site===other
+  })
+  assert.deepEqual(attempts,[first.id,other.id])
+  assert.equal(worker.order.target,other.id)
 })

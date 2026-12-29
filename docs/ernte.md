@@ -4,9 +4,11 @@ Neue Partien verwenden `harvest: 1`. Wer zehn Einheiten trägt, liefert vor der 
 
 Das Grundspielhandbuch beschreibt auf S. 71 und 81 die automatische Fortsetzung an nahen Quellen. Nach Erschöpfung wählt der Bürger ein erreichbares Vorkommen desselben Typs in eigener Sicht. Die Entfernung zur alten Quelle entscheidet, bei Gleichstand die kleinere Objekt-ID. Volle Minen werden übersprungen. Die Suchweite von zwölf Karteneinheiten, die Kapazität von zehn Einheiten und die Auswahl bei Gleichstand sind Szenarioentscheidungen. Die Sichtprüfung verwendet den aktuellen Sichtbereich des Bürgers, auch bei aufgedeckter Karte.
 
-Der [Rust-Kern](../crates/earth-sim/src/harvest.rs) berechnet Arbeitsaufwand, Forschungsabschläge, Ladung, Entnahme, Rückkehr und Minenlimit. Die [Anbindung](../src/harvest.js) verknüpft Arbeiter mit sichtbaren Quellen. Der JavaScript-Host sucht Wege und wendet die Ergebnisse auf die Welt an.
+Der [Rust-Kern](../crates/earth-sim/src/harvest.rs) berechnet Arbeitsaufwand, Forschungsabschläge, Ladung, Entnahme, Rückkehr und Minenlimit. Die [Anbindung](../src/harvest.js) verknüpft Arbeiter mit sichtbaren Quellen. [Rust](../crates/earth-sim/src/haul.rs) sortiert sichtbare Ersatzquellen im Suchradius und bestimmt das nächste Lager. Bei gleichem Abstand gewinnt beim Lager die Reihenfolge der Weltliste. Die Positionen bleiben ungerundet. Der JavaScript-Host sucht Wege und wendet die Ergebnisse auf die Welt an.
 
 ## Vergleichsmessung
+
+Der [Versuch zur Weglänge](transportwege.md) variiert ausschließlich den Abstand vom Lager zur Goldmine. Er trennt Laufzeit und Abbau in beiden Profilen.
 
 Nach `npm run build:kernel` im Projektordner ausführen.
 
