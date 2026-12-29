@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "rules": "river-1",
+  "source": "468a97c30e2ad5fe2d6e846f3bd7c975a0c4367a",
+  "mapAbi": 1,
+  "players": 2,
+  "mode": "multiplayer",
+  "settings": {"mapType":"river","stock":"river","startEpoch":3},
+  "tickMs": 100,
+  "profiles": ["EE","AoC"],
+  "cases": [
+    {
+      "id": "economy",
+      "until": 200,
+      "orders": [
+        {"tick":0,"player":0,"seq":1,"cmd":{"type":"gather","ids":[3],"target":13}}
+      ],
+      "fields": ["wood"],
+      "scenario": [[0,550],[74,560],[129,570],[184,580]],
+      "reference": {"EE":null,"AoC":null}
+    },
+    {
+      "id": "duel",
+      "until": 60,
+      "orders": [
+        {"tick":0,"player":0,"seq":1,"cmd":{"type":"move","ids":[7],"x":0,"z":0.6}},
+        {"tick":0,"player":1,"seq":1,"cmd":{"type":"move","ids":[31],"x":0,"z":-0.6}},
+        {"tick":22,"player":0,"seq":2,"cmd":{"type":"attack","ids":[7],"target":31}},
+        {"tick":22,"player":1,"seq":2,"cmd":{"type":"attack","ids":[31],"target":7}}
+      ],
+      "fields": ["hp7","hp31"],
+      "scenario": [[0,85,85],[31,70,70],[35,55,55],[39,40,40],[43,25,25],[47,10,10],[51,10,0]],
+      "reference": {"EE":null,"AoC":null}
+    },
+    {
+      "id": "age",
+      "until": 430,
+      "orders": [
+        {"tick":0,"player":0,"seq":1,"cmd":{"type":"build","ids":[3],"kind":"barracks","x":-10,"z":9}},
+        {"tick":150,"player":0,"seq":2,"cmd":{"type":"advance","ids":[1]}}
+      ],
+      "fields": ["epoch","food","gold","iron"],
+      "scenario": [[0,3,1200,500,650],[150,3,200,0,150],[420,4,200,0,150]],
+      "reference": {"EE":null,"AoC":null}
+    }
+  ]
+}
