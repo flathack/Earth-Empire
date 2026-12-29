@@ -36,27 +36,36 @@ Ziehe einen geraden Mauerzug von mehr als sechs Metern und warte, bis mindestens
 
 Die vier flankierenden Stücke bleiben erhalten. Nur die Mitte wechselt Typ und maximale Trefferpunkte. Rust berechnet die neuen Trefferpunkte aus dem bisherigen Anteil und rundet auf den nächsten ganzen Punkt auf. Eine Mauer mit 101 von 450 TP ergibt ein Tor mit 169 von 750 TP. Der Ischtar-Bonus wird auf den neuen Grundwert übertragen. Die Torachse folgt dem Mauerzug. Die Mitte behält ihre genaue Position und Kennung, auch bei schrägen Mauern. Der Umbau benötigt keinen Bürger und erfolgt im Projekt sofort. Die Referenzdauer ist noch ungeklärt.
 
+### Befestigungen modernisieren
+
+Wähle ab der Kupferzeit ein fertiges Stadtzentrum oder eine Hauptstadt und kaufe **Turmbau I** für 50 Stein. Nach neun Spielsekunden steigen die Trefferpunkte eines unbeschädigten Turms von 900 auf 1.305 und der Schaden pro Schuss von 12 auf 17. Ab der Bronzezeit kostet **Befestigungen II** 100 Stein. Damit steigen auch die Trefferpunkte von Mauern und Toren. Die Reichweite des Turms wächst von neun auf zehn Meter.
+
+![Stadtzentrum mit freigeschalteter zweiter Stufe nach dem Wiederbeitritt](bilder/befestigungen/forschung.jpg)
+
+In neuen regulären Partien sind die [sechs Stufen des Grundspiels und die siebte AoC-Stufe](recherche/befestigungen.md#modernisierung) einzeln zu kaufen, auch bei später Startzeit. Der Abbruch erstattet den Steinpreis. Fertige Bauwerke, laufende Baustellen und neue Fundamente profitieren vom Abschluss. Beschädigungen bleiben anteilig erhalten. Ein aktiver Ischtar-Bonus wird auf den neuen Grundwert angewandt. Die Stufen verändern weder die Position noch die Ausrichtung der Gebäude.
+
 ### Regeln und Versionierung
 
-Die Regeln liegen versioniert im [Rust-Kern](../crates/earth-sim/src/forts.rs). Revision 1 entspricht der ersten Fassung aus #176 und bleibt für bestehende Spielstände und Wiederholungen erhalten. Neue reguläre Partien verwenden die Speicherkomponente `forts: 3` und den Befehl `wallLine` in Version 3. Nur diese Revision erlaubt `openGate`. Der Server prüft Geometrie, Besitz und Platz mit dem aktuellen Spielstand.
+Die Regeln liegen versioniert im [Rust-Kern](../crates/earth-sim/src/forts.rs). Revision 1 entspricht der ersten Fassung aus #176 und bleibt für bestehende Spielstände und Wiederholungen erhalten. Neue reguläre Partien verwenden die Speicherkomponente `forts: 4` und den Befehl `wallLine` in Version 4. Ab Revision 3 gibt es `openGate`, ab Revision 4 die Modernisierung. Der Server prüft Geometrie, Besitz und Platz mit dem aktuellen Spielstand.
 
 - Beim Laden, bei der Prüfung des Replay-Starts und beim Umbau prüft `FortState` in Rust die Epoche, Bauzeit, Restarbeit, Trefferpunkte und den Ischtar-Grundwert. Der Server verwirft ungültige Zahlen vor der Übergabe an WebAssembly, damit etwa übergroße Werte nicht auf 32 Bit gekürzt werden.
 - Preise, Arbeitsschritte und Grund-TP je Bauwerk stammen aus der versionierten Tabelle.
 - Erstattung, Turmreichweite, Schaden, Zielauswahl, Nachladezeit, Sicht und die Ischtar-Skalierung werden mit derselben Revision abgefragt.
-- Die Universität erhöht in allen drei Revisionen die Sicht von Befestigungen, aber nicht ihre Trefferpunkte. Eine eigene Modernisierungsreihe für Mauern, Tore und Türme ist noch nicht umgesetzt.
-- Spielstände mit `forts: 1` oder `forts: 2` werden weiter gelesen und mit ihren alten Werten geprüft. Ältere Spielstände ohne das Feld bleiben ohne Befestigungsbau lesbar. Eine unbekannte Revision wird abgelehnt.
+- Die Universität erhöht in allen vier Revisionen die Sicht von Befestigungen, aber nicht ihre Trefferpunkte.
+- Spielstände mit `forts: 1`, `forts: 2` oder `forts: 3` werden weiter gelesen und mit ihren alten Werten geprüft. Ältere Spielstände ohne das Feld bleiben ohne Befestigungsbau lesbar. Eine unbekannte Revision wird abgelehnt.
 - Die Projektkennungen 65537 (Mauer), 65538 (Turm) und 65539 (Tor) mit Familie 3 sind von den Editionsfamilien getrennt und zentral im Kern abgelegt.
 
-[Simulationstests](../tests/forts.test.js) prüfen beide Profile, alte Spielstände mit Revision 1, Revision 2, Kosten, Erstattung, Abbruch, Sicht, gerades und schräges Tor, Wegfindung, Zerstörung, Turmzielauswahl, Ischtar mit allen drei Revisionen und den unveränderten Speicher- und Wiederholungsablauf. [Ausrichtungstests](../tests/fort-orientation.test.js) prüfen gerade und schräge Mauerzüge, Tore und Türme an Mauerzügen, den Verlust von Nachbarn sowie die Geometrieachsen der Modelle.
+[Simulationstests](../tests/forts.test.js) prüfen beide Profile, alte Spielstände mit Revision 1, Revision 2, Kosten, Erstattung, Abbruch, Sicht, gerades und schräges Tor, Wegfindung, Zerstörung, Turmzielauswahl, Ischtar mit allen vier Revisionen und den unveränderten Speicher- und Wiederholungsablauf. [Ausrichtungstests](../tests/fort-orientation.test.js) prüfen gerade und schräge Mauerzüge, Tore und Türme an Mauerzügen, den Verlust von Nachbarn sowie die Geometrieachsen der Modelle.
 
 ### Messung und Grenzen
 
-Die [Recherche zu Befestigungen](recherche/befestigungen.md) fasst öffentliche Angaben zu Mauer, Tor und Turm zusammen. Dort sind auch die kostenlose Mauer→Tor-Umwandlung aus mindestens fünf geraden Mauerstücken und die getrennte Modernisierungsreihe ab Epoche III beschrieben. Der [lokale Abgleich](../tools/fort-audit.py) bestätigt die Zuordnung der Tore zu Mauern ohne Rohstoffkosten. Die Projektwerte für unabhängige Bauwerke bleiben vorläufig. Modernisierungen und kontrollierte Vergleichspartien fehlen noch. Die drei Modelle und Symbole sind eigene Entwürfe. Die Wegfindung verwendet kreisförmige Hindernisse.
+Die [Recherche zu Befestigungen](recherche/befestigungen.md) fasst öffentliche Angaben zu Mauer, Tor und Turm zusammen. Dort sind auch die kostenlose Mauer→Tor-Umwandlung aus mindestens fünf geraden Mauerstücken und die getrennte Modernisierungsreihe ab Epoche III beschrieben. Der [lokale Abgleich](../tools/fort-audit.py) bestätigt die Zuordnung der Tore zu Mauern ohne Rohstoffkosten. Die Projektwerte für unabhängige Bauwerke bleiben vorläufig. Kontrollierte Vergleichspartien fehlen noch. Die drei Modelle und Symbole sind eigene Entwürfe. Die Wegfindung verwendet kreisförmige Hindernisse.
 
 ```sh
 npm run build:kernel
 node --test tests/forts.test.js tests/fort-orientation.test.js
 docker compose up -d --build --wait
+node tests/fort-research.mjs
 PROFILE=EE node tests/forts.mjs
 PROFILE=AoC node tests/forts.mjs
 ```
@@ -64,6 +73,8 @@ PROFILE=AoC node tests/forts.mjs
 Am 29.12.2026 liefen beide Profile mit je zwei Chromium-Clients gegen den nativen Rust-Server `earth-web` unter Linux mit Vulkan auf einem Ryzen 9 9900X3D und einer RTX 4090 bei 1280 × 800. Über 60 Bildintervalle nach dem Neuladen ergaben sich 60,0 FPS in EE und 59,0 FPS in AoC. Der Vergleich der deutschen und englischen Screenshots zeigte die vier Mauerstücke, das Tor und den Wachturm an denselben Positionen. Der Gegner sah außerhalb seiner Sichtweite keine Befestigungen. Die Messung gilt nur für diese kleine Szene.
 
 Ein zweiter Durchlauf mit Docker Compose, zwei Chromium-Clients pro Profil, Ryzen 7 7800X3D, RTX 5070 Ti und 1280 × 800 bestätigte [freie Vorschau](bilder/befestigungen/vorschau.jpg), [fertigen Bau](bilder/befestigungen/gebaut.jpg), Sichtschutz und Wiederverbindung. Nach dem Neuladen liefen 55,4 (EE) und 60,0 (AoC) Browser-Bildcallbacks pro Sekunde. Das misst die Taktung von `requestAnimationFrame`, keine Spielbildrate unter Last. Beide Läufe zeigen Revision 1. Die Aufnahmen in `tests/forts.mjs` erfassen inzwischen zusätzlich Nahaufnahme und strategische Ansicht als `build/forts/<PROFIL>-near.jpg` und `build/forts/<PROFIL>-strategic.jpg`.
+
+Revision 4 wurde mit Chromium 151 und Docker auf der RTX 5070 Ti bei 1280 × 800 geprüft. In beiden Profilen gelangen Kauf, Wiederbeitritt, Torumbau und die Sichttrennung mit zwei Clients. Die beiden Torläufe erreichten 60 Browser-Bildcallbacks pro Sekunde. Der separate Neustarttest unterbricht die erste Forschung am nativen Server und prüft Restzeit, Steinbestand und Replay.
 
 Für Revision 3 prüfte `tests/forts.mjs` mit zwei Chromium-151-Clients je Profil in Docker einen schrägen Zug aus fünf Stücken, Umbau, erhaltene Koordinaten, unveränderte Holz- und Steinvorräte, verdeckte Gegnersicht und Wiederbeitritt. Bei 1280 × 800 auf der RTX 5070 Ti wurden nach dem Neuladen 60,0 (EE) und 56,2 (AoC) Browser-Bildcallbacks pro Sekunde gemessen. Das ist keine Messung der 3D-Bildrate.
 

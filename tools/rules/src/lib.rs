@@ -91,6 +91,7 @@ enum Effect {
     CitizenSpeed(u32),
     Population(u32),
     SpaceDockRepair(u32),
+    FortRank(u32),
     BuildingHp(u16),
     BuildingSight(u16),
 }
@@ -445,6 +446,32 @@ impl Catalogue {
                 medical += 1;
             }
         }
+        let expansion = self.profile == Profile::AoC;
+        let mut previous = None;
+        let mut rank = 1;
+        while let Some(stage) = forts::modernization::level(expansion, rank) {
+            let id = format!("fortification{rank}");
+            let row = self
+                .research
+                .iter()
+                .find(|r| r.id.0 == id)
+                .ok_or("missing fort research")?;
+            let price = Cost {
+                stone: stage.stone,
+                ..Cost::default()
+            };
+            if row.site.0 != "town"
+                || u32::from(row.epoch) != stage.epoch
+                || row.price != price
+                || row.ticks != stage.ticks()
+                || row.requires.as_ref() != previous
+                || !matches!(row.effect, Effect::FortRank(n) if n == rank)
+            {
+                return Err(format!("invalid fort research {id}"));
+            }
+            previous = Some(&row.id);
+            rank += 1;
+        }
         let space: Vec<_> = self
             .research
             .iter()
@@ -598,6 +625,9 @@ impl Catalogue {
                 | Effect::CitizenSpeed(_)
                 | Effect::Population(_)
                 | Effect::SpaceDockRepair(_) => r.site.0 == "hospital",
+                Effect::FortRank(n) => {
+                    (1..rank).contains(&n) && r.id.0 == format!("fortification{n}")
+                }
                 Effect::UniversityWard(_) => {
                     r.site.0 == "university" && abilities::WARD_IDS.contains(&r.id.0.as_str())
                 }
@@ -624,7 +654,6 @@ impl Catalogue {
                 return Err(format!("invalid research {}", r.id.0));
             }
         }
-        let expansion = self.profile == Profile::AoC;
         for (i, age) in self.ages.iter().enumerate() {
             let epoch = i as u32 + 1;
             let mineral = progression::age_mineral(epoch);

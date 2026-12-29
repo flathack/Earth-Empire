@@ -45,3 +45,22 @@ export function wallLine(a,b){
     x:kernel.wall_axis(a.x,b.x,i,n),z:kernel.wall_axis(a.z,b.z,i,n)
   }))
 }
+
+export const fortResearch=['I','II','III','IV','V','VI','VII'].map((suffix,i)=>{
+  const fortRank=i+1,field=n=>kernel.fort_upgrade_field(true,fortRank,n)
+  return {id:'fortification'+fortRank,fortRank,epoch:field(0),price:{stone:field(4)},ticks:field(5),
+    requires:i?'fortification'+i:undefined,site:'town',
+    de:(i?'Befestigungen ':'Turmbau ')+suffix,en:(i?'Fortifications ':'Tower engineering ')+suffix}
+})
+export const fortRank=p=>Array.isArray(p?.tech)?1+fortResearch.findLastIndex(t=>p.tech.includes(t.id)):0
+export const rankedHealth=(kind,rank,revision)=>kernel.fort_rank_hp(revision,kindId(kind),rank)
+export const towerRange=(revision,rank)=>fortTowerRange(revision)+kernel.tower_bonus(revision,rank)
+export function fortEffect(rank,lang){
+  const hp=kind=>rankedHealth(kind,rank,fortLatest)
+  const de=lang==='de'
+  const text=[(de?'Turm ':'Tower ')+hp('tower')+(de?' TP':' HP'),
+    (de?'Schaden ':'Damage ')+kernel.tower_rank_damage(fortLatest,rank,0,true),
+    towerRange(fortLatest,rank)+' m']
+  if(rank>1)text.push((de?'Mauer ':'Wall ')+hp('wall'),(de?'Tor ':'Gate ')+hp('gate'))
+  return text.join(' · ')
+}

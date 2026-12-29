@@ -25,14 +25,14 @@ function complete(game,cmd){
 }
 
 test('fort rules are versioned in the Rust core and keep the project table',()=>{
-  assert.equal(fortLatest,3)
-  assert.equal(kernel.fort_latest(),3)
+  assert.equal(fortLatest,4)
+  assert.equal(kernel.fort_latest(),4)
   assert.equal(fortSupported(1),true)
   assert.equal(fortSupported(2),true)
   assert.equal(fortSupported(0),false)
   assert.equal(fortSupported(3),true)
-  assert.equal(fortSupported(4),false)
-  for(const revision of [1,2,3]){
+  assert.equal(fortSupported(5),false)
+  for(const revision of [1,2,3,4]){
     assert.deepEqual(fortSpec('wall',revision),{stone:15,ticks:35,hp:450})
     assert.deepEqual(fortSpec('gate',revision),{stone:60,wood:30,ticks:90,hp:750})
     assert.deepEqual(fortSpec('tower',revision),{stone:100,wood:75,ticks:140,hp:900})
@@ -59,7 +59,7 @@ test('fort rules are versioned in the Rust core and keep the project table',()=>
     assert.equal(fortScale(101,450,675,revision),152)
     assert.equal(fortScale(300,900,450,revision),150)
   }
-  for(const bad of [0,4,2**32+3,3-2**32]){
+  for(const bad of [0,5,2**32+3,3-2**32]){
     assert.equal(fortSpec('wall',bad),null)
     assert.equal(fortAvailable('wall',3,bad),false)
     assert.equal(fortSight('wall',0,bad),0)
@@ -76,7 +76,7 @@ for(const profile of ['EE','AoC']){
     assert.equal(game.forts,fortLatest)
     const data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
     const stock=game.players[0].stone
-    for(const bad of [{version:1},{version:2},{version:4},{endZ:NaN},{endX:49},{endZ:0},{ids:[1]},{endX:-10,endZ:16}]){
+    for(const bad of [{version:1},{version:2},{version:3},{version:5},{endZ:NaN},{endX:49},{endZ:0},{ids:[1]},{endX:-10,endZ:16}]){
       const before=checksum(game)
       assert.ok(command(game,0,{...line,...bad}))
       assert.equal(checksum(game),before)
@@ -111,7 +111,7 @@ for(const profile of ['EE','AoC']){
     data.replay.orders[0].cmd.version=1
     assert.throws(()=>checkSave(data),/Mauerzug/)
     data.replay.orders[0].cmd.version=line.version
-    data.replay.initial.game.forts=4
+    data.replay.initial.game.forts=5
     assert.throws(()=>checkSave(data),/Befestigung/)
   })
 
@@ -136,8 +136,8 @@ for(const profile of ['EE','AoC']){
     wrong.replay.orders[0].cmd.version=2
     assert.throws(()=>checkSave(wrong),/Mauerzug/)
     const unsupported=JSON.parse(JSON.stringify({...payload,format}))
-    unsupported.game.forts=4
-    unsupported.replay.initial.game.forts=4
+    unsupported.game.forts=5
+    unsupported.replay.initial.game.forts=5
     unsupported.replay.orders=[]
     assert.throws(()=>checkSave(unsupported),/Befestigungsversion/)
     const bare=make()
@@ -152,7 +152,7 @@ for(const profile of ['EE','AoC']){
     const game=make({},3)
     delete game.forts
     assert.equal(command(game,0,build('gate')),'epoch')
-    game.forts=4
+    game.forts=5
     assert.equal(command(game,0,build('gate')),'epoch')
     game.forts=1
     const gate=complete(game,build('gate'))
@@ -233,7 +233,7 @@ for(const profile of ['EE','AoC']){
   })
 
   for(const moraleMode of ['scenario','tournament']){
-    for(const revision of [1,2,3]){
+    for(const revision of [1,2,3,4]){
       test(profile+' Ishtar before and after construction, wounds and final loss · '+moraleMode+' · v'+revision,()=>{
         const game=make({moraleMode})
         game.forts=revision
@@ -357,3 +357,126 @@ for(const profile of ['EE','AoC']){
     assert.throws(()=>checkSave({...saved.payload,format:saved.format}),/Torumbau/)
   })
 }
+
+for(const profile of ['EE','AoC']){
+  const startEpoch=profile==='EE'?14:15
+  const make=()=>createGame(2,{profile,startEpoch,stock:'deathmatch'})
+  const order=(game,rank)=>({type:'research',ids:[game.entities.find(e=>e.owner===0&&e.type==='town').id],kind:'fortification'+rank})
+  test(profile+' researches every fort rank in order with save, restart and replay parity',()=>{
+    const game=make(),p=game.players[0],stock=p.stone
+    const tower=complete(game,build('tower'))
+    const data={version:1,seats:['a','b'],game,fog:updateVision(game)}
+    data.replay=recordFrom(game,data.fog)
+    const hp=[900,1305,1575,2813,4163,4388,4725,4950]
+    for(let i=1;i<=(profile==='EE'?6:7);i++){
+      const cmd=order(game,i)
+      assert.equal(command(game,0,cmd),null)
+      recordOrder(data,0,i,cmd)
+      assert.equal(command(game,0,cmd),'queued')
+      run(game,i===6?19:89)
+      assert.equal(tower.maxHp,hp[i-1])
+      const saved=JSON.parse(JSON.stringify(encodeMatch(data)))
+      checkSave({...saved.payload,format:saved.format})
+      const resumed=saved.payload.game
+      step(resumed)
+      step(game)
+      assert.equal(checksum(resumed),checksum(game))
+      assert.equal(tower.maxHp,hp[i])
+      assert.equal(tower.hp,hp[i])
+      assert.equal(command(game,0,cmd),'epoch')
+    }
+    assert.equal(p.stone,stock-100-(profile==='EE'?1050:1150))
+    assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+    checkSave(data)
+    if(profile==='EE')assert.equal(command(game,0,order(game,7)),'invalid')
+    const enemy=game.entities.find(e=>e.owner===1&&e.type==='villager')
+    const distance=profile==='EE'?13:14
+    Object.assign(enemy,{x:tower.x,z:tower.z+distance-.01})
+    step(game)
+    assert.equal(tower.shot.target,enemy.id)
+  })
+  test(profile+' rejects early ranks, old revisions, invalid queues and missing prerequisites',()=>{
+    const game=make(),cmd=order(game,1)
+    assert.equal(command(game,0,order(game,2)),'epoch')
+    for(const forts of [1,2,3]){
+      const old=structuredClone(game)
+      old.forts=forts
+      assert.equal(command(old,0,cmd),'invalid')
+      old.players[0].tech.push(cmd.kind)
+      assert.throws(()=>checkSave({version:1,seats:['a','b'],game:old}),/Forschungsstand/)
+    }
+    const early=createGame(2,{profile,startEpoch:2})
+    assert.equal(command(early,0,order(early,1)),'epoch')
+    assert.equal(command(game,0,cmd),null)
+    for(const patch of [{left:0},{total:89},{paid:{stone:900}},{kind:'fortification2'}]){
+      const bad=structuredClone(game)
+      Object.assign(bad.entities.find(e=>e.id===cmd.ids[0]).queue[0],patch)
+      assert.throws(()=>checkSave({version:1,seats:['a','b'],game:bad}),/Forschungsstand/)
+    }
+  })
+  test(profile+' upgrades damaged Ishtar walls, converts them and upgrades a busy tower foundation',()=>{
+    const game=make()
+    const wallsCmd={...line,endX:line.x+6.03,endZ:line.z+2.41}
+    assert.equal(command(game,0,wallsCmd),null)
+    run(game,600)
+    const wall=game.entities.filter(e=>e.type==='wall')[2]
+    const wonder=complete(game,build('ishtar',-3.125,10))
+    wall.hp=225
+    assert.equal(command(game,0,order(game,1)),null)
+    run(game,90)
+    assert.equal(wall.hp,225)
+    assert.equal(command(game,0,order(game,2)),null)
+    run(game,89)
+    assert.equal(command(game,0,build('tower',-25,15)),null)
+    const tower=game.entities.at(-1)
+    assert.equal(tower.maxHp,1305)
+    step(game)
+    assert.equal(tower.maxHp,1575)
+    assert.ok(tower.buildLeft>0)
+    assert.deepEqual([wall.ishtarBase,wall.maxHp,wall.hp],[499,fortIshtar(499,false),Math.ceil(fortIshtar(499,false)/3)])
+    assert.equal(command(game,0,{type:'openGate',kind:'gate',ids:[wall.id]}),null)
+    assert.equal(wall.ishtarBase,858)
+    assert.equal(wall.maxHp,1287)
+    run(game,500)
+    assert.equal(tower.maxHp,fortIshtar(1575,false))
+    wonder.hp=0
+    step(game)
+    assert.deepEqual([tower.maxHp,wall.maxHp],[1575,858])
+    checkSave({version:1,seats:['a','b'],game})
+    assert.equal(complete(game,build('wall',-20,17)).maxHp,499)
+  })
+}
+
+test('capital refunds research and upgrades a partially completed damaged tower without healing it',()=>{
+  const game=createGame(2,{profile:'EE',startEpoch:4,stock:'deathmatch'})
+  const capital=game.entities.find(e=>e.owner===0&&e.type==='town')
+  capital.type='capital'
+  const p=game.players[0],stock=p.stone
+  const job={type:'research',kind:'fortification1',ids:[capital.id]}
+  assert.equal(command(game,0,job),null)
+  run(game,5)
+  assert.equal(command(game,0,{...job,type:'cancel'}),null)
+  assert.equal(p.stone,stock)
+  p.stone=49
+  assert.equal(command(game,0,job),'resources')
+  p.stone=stock
+  assert.equal(command(game,0,job),null)
+  run(game,42)
+  assert.equal(command(game,0,{...build('tower'),ids:[3]}),null)
+  const site=game.entities.at(-1)
+  run(game,47)
+  assert.ok(site.completedHp>10&&site.buildLeft>0)
+  site.hp-=10
+  step(game)
+  assert.equal(site.maxHp,1305)
+  assert.ok(site.hp<site.completedHp&&site.buildLeft>0)
+  const damage=site.completedHp-site.hp
+  run(game,400)
+  assert.equal(site.buildLeft,0)
+  assert.equal(site.hp,1305-damage)
+  assert.equal(sightRadius('tower',0,4,p),12)
+  assert.equal(command(game,0,{...job,kind:'fortification2'}),null)
+  run(game,90)
+  assert.equal(sightRadius('tower',0,4,p),13)
+  assert.equal(sightRadius('tower',0,4,game.players[1]),12)
+})

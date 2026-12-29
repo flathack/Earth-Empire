@@ -2,7 +2,7 @@ import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,contactAction} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
 import {planWall,defend,openGate} from './forts.js'
-import {fortAvailable,fortLatest,fortSpec,fortSupported,isFort} from '../web/forts.js'
+import {fortScale,fortIshtar,fortAvailable,fortLatest,fortSpec,fortSupported,isFort} from '../web/forts.js'
 import {wonderStep} from '../web/wonder-effects.js'
 import {advanceWonders} from './wonders.js'
 import {startScenario,advanceScenario} from './scenarios.js'
@@ -89,7 +89,7 @@ export function createGame(count=2,input,scenario) {
     const stock=settings.stock==='deathmatch'?
       {food:15000,wood:15000,stone:5000,gold:10000,iron:10000}:
       {food:1200,wood:550,stone:200,gold:500,iron:650}
-    const tech=technologies.filter(t=>t.epoch<settings.startEpoch).map(t=>t.id)
+    const tech=technologies.filter(t=>!t.fortRank&&t.epoch<settings.startEpoch).map(t=>t.id)
     const upgrades=startUpgrades(settings.profile,settings.startEpoch)
     game.players.push({...stock,epoch:settings.startEpoch,tech,upgrades,researched:tech.includes('research')})
     const troop=defaultTroop(settings.profile,game.players[i])
@@ -203,7 +203,7 @@ export function command(game,owner,cmd,chainStart) {
   const p = game.players[owner]
   const target = game.entities.find(e=>e.id===cmd.target)
   if(type==='openGate'){
-    if(game.forts!==3||cmd.ids.length!==1||cmd.target!==undefined||kind!=='gate')return 'invalid'
+    if(![3,4].includes(game.forts)||cmd.ids.length!==1||cmd.target!==undefined||kind!=='gate')return 'invalid'
     return openGate(game,units[0])
   }
   if(type==='wallLine')return planWall(game,owner,cmd,command)
@@ -927,12 +927,17 @@ function work(game,e,byId,nav,repairs,sites,zones,grid) {
 
 // Keep construction progress and damage independent of the new maximum.
 // A plan still starts at one HP and destroyed sites must never be revived.
-function reinforce(game,owner){
+function reinforce(game,owner,defence=false){
   const changed=new Set()
   for(const site of game.entities){
-    if(site.owner!==owner||!site.hp||!isBuilding(site.type)||isWonder(site.type)||isFort(site.type))continue
-    const next=buildingHealth(site.type,game.players[owner],game.forts)
-    const scale=hp=>scaledHealth(hp,site.maxHp,next)
+    if(site.owner!==owner||!site.hp||!isBuilding(site.type)||isWonder(site.type)||isFort(site.type)!==defence)continue
+    let next=buildingHealth(site.type,game.players[owner],game.forts)
+    if(defence&&site.ishtarBase!==undefined){
+      site.ishtarBase=next
+      next=fortIshtar(next,game.settings.moraleMode==='tournament',game.forts)
+    }
+    if(defence&&next===site.maxHp)continue
+    const scale=hp=>defence?fortScale(hp,site.maxHp,next,game.forts):scaledHealth(hp,site.maxHp,next)
     if(site.buildLeft){
       changed.add(site.id)
       if(site.completedHp){
@@ -1027,6 +1032,7 @@ export function step(game) {
       p.tech?.push(job.kind)
       if(techById.get(job.kind).site==='temple')updateClergy(game,e.owner,techById.get(job.kind))
       if(techById.get(job.kind).citizenCombat)strengthen(game,e.owner)
+      if(techById.get(job.kind).fortRank)reinforce(game,e.owner,true)
       if(techById.get(job.kind).buildingHp)reinforce(game,e.owner)
       if(job.kind==='research')p.researched=true
     }

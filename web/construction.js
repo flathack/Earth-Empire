@@ -91,7 +91,7 @@ export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity
 // All other obstacles still count. Never relocate a unit for a conversion.
 export function gateSite(game,wall){
   const built=e=>e.type==='wall'&&e.owner===wall.owner&&e.hp>0&&!e.planned&&!e.buildLeft
-  if(game.forts!==3||!built(wall))return false
+  if(![3,4].includes(game.forts)||!built(wall))return false
   const nearby=game.entities.filter(e=>e.id!==wall.id&&built(e)&&
     Math.hypot(e.x-wall.x,e.z-wall.z)<=4.00001)
   if(nearby.length<4)return false

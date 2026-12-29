@@ -5,6 +5,7 @@ import {checksum,replay} from '../src/replay.js'
 import {checkSave} from '../src/saves.js'
 
 for(const profile of ['EE','AoC'])for(const [building,kind,price,threshold,startEpoch=4] of [
+  ['town','fortification1',{stone:50},75],
   ['university','philosophy',{wood:125,iron:25},70],
   ['university','cofferdam',{wood:100,gold:50},40,5],
   ['university','dryDock',{wood:100,gold:75},40,8],
@@ -30,9 +31,12 @@ for(const profile of ['EE','AoC'])for(const [building,kind,price,threshold,start
   const first=(await client.state()).game
   const site=g=>g.entities.find(e=>e.type===building&&e.owner===player)
   const worker=first.entities.find(e=>e.type==='villager'&&e.owner===player)
-  client.send({type:'command',seq:1,cmd:{type:'build',ids:[worker.id],kind:building,x:-10.125,z:8.25}})
-  const built=await wait(client,g=>site(g)?.buildLeft===0)
-  assert.equal(site(built).x,-10.125)
+  let built=first
+  if(building!=='town'){
+    client.send({type:'command',seq:1,cmd:{type:'build',ids:[worker.id],kind:building,x:-10.125,z:8.25}})
+    built=await wait(client,g=>site(g)?.buildLeft===0)
+    assert.equal(site(built).x,-10.125)
+  }
   const before=built.players[player]
   client.send({type:'command',seq:2,cmd:{type:'research',ids:[site(built).id],kind}})
   await wait(client,g=>site(g).queue[0]?.left<threshold)

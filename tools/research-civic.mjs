@@ -25,6 +25,14 @@ const leaf=(x,y)=>'<g transform="translate('+x+' '+y+')">'+
   path('M0 0Q-16 -4 -16 -18Q2 -17 0 0','leaf')+line('M-12 -14L0 0','#e3da83')+'</g>'
 
 export const civicArt={
+  fortification:
+    path('M7 25H14V30H21V25H43V30H50V25H57V51H7Z','stone')+
+    line('M7 35H57M7 43H57M13 35V43M51 35V43M17 43V51M47 43V51','#5a5248')+
+    path('M16 5H23V12H29V5H35V12H41V5H48V21L44 25L47 51H17L20 25L16 21Z','stone')+
+    path('M16 18H48V23H16Z')+
+    line('M21 31H43M20 39H44M20 46H44M26 23V31M38 23V31','#625442')+
+    path('M26 51V40A6 6 0 0 1 38 40V51Z','#1d282c')+
+    line('M32 25V29','#28231f',3),
   commercialLaw:
     path('M30 7H35V48L47 53V57H17V53L30 48Z','iron')+
     path('M12 19L32 13L52 19V23L32 19L12 23Z')+disc(32,16,5)+pan(15)+pan(49)+

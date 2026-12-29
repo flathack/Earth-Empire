@@ -86,7 +86,7 @@ export function advanceScenario(game,spawn){
   const frame={tick:game.tick,history,food,wood,units:[],citizens:0,houses:0}
   if(game.scenario>=2){
     Object.assign(frame,{soldiers:0,barracks:0,temples:0,hospitals:0,granaries:0,
-      research:game.players[0].tech.length-technologies.filter(t=>t.epoch<script.age).length,
+      research:game.players[0].tech.length-technologies.filter(t=>!t.fortRank&&t.epoch<script.age).length,
       defeated:m.opponents.filter(id=>!game.entities.some(e=>e.id===id&&e.owner===1||e.passengers?.some(p=>p.id===id&&p.owner===1))).length})
   }
   if(game.scenario>=3){

@@ -47,7 +47,7 @@ async function until(test,ms=12000){
 }
 try{
   await join(1)
-  await until(()=>games[0]?.forts===3&&games[1]?.forts===3)
+  await until(()=>games[0]?.forts===4&&games[1]?.forts===4)
   await a.mouse.move(510,330)
   await a.mouse.down()
   await a.mouse.move(650,398,{steps:3})

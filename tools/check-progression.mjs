@@ -47,8 +47,14 @@ for(const line of read('docs/recherche/forschung.md').split(/\r?\n/)){
   }
 }
 assert.equal(reference.size,88)
+// Fortifications belong to the separate upgrade table, checked with
+// tools/check-research.mjs and tools/fort-audit.py against the local profiles.
+const upgradesByRank=ee.research.filter(r=>r.effect.fortRank!==undefined)
+assert.deepEqual(upgradesByRank.map(r=>[r.site,r.effect.fortRank,r.epoch]),
+  [3,4,6,8,10,13].map((epoch,i)=>['town',i+1,epoch]))
 const unmatched=new Map(reference)
 for(const {site,epoch,effect} of ee.research){
+  if(effect.fortRank!==undefined)continue
   const key=[site,effect.harvest?.resource??Object.keys(effect)[0],epoch].join('/')
   assert.ok(unmatched.delete(key),'Unmatched or duplicate technology '+key)
 }
@@ -59,7 +65,9 @@ for(const site of sites.values()){
 validateTiers(ee.research,14)
 for(const site of new Set(ee.units.map(u=>u.site)))validateTiers(ee.units.filter(u=>u.site===site),14)
 const upgrades=ee.units.filter(u=>u.previous)
-console.log('EE research',ee.research.length,'of',reference.size,'land unit pairs',upgrades.length)
+assert.equal(unmatched.size,0)
+console.log('EE research',ee.research.length-upgradesByRank.length,'of',reference.size,
+  'fort upgrades',upgradesByRank.length,'land unit pairs',upgrades.length)
 
 if(process.argv.includes('--local')){
   const rows=(name,dir='EE/')=>{
@@ -149,4 +157,16 @@ if(process.argv.includes('--local')){
     previous=target
   }
   console.log('EE reference rows including fishing refits',matched.size,'of',changes.length)
+  // Air defence is a different family even when the same purchase triggers it.
+  const fortChain=rows('EE-Upgrades','').filter(r=>r.Typcode==='7'&&
+    r.Zuordnungen==='b  Town Center | b  Capitol'&&/tower/i.test(r.Kennung))
+  assert.equal(fortChain.length,upgradesByRank.length)
+  for(const [i,entry] of fortChain.entries()){
+    const stage=upgradesByRank[i]
+    assert.equal(stage.epoch,+entry.Block)
+    const hits=changes.filter(row=>row.Ausloeser===entry.Kennung&&/^b  (Guard Tower|Gate|Wall) - /.test(row.Alt))
+    assert.equal(hits.length,i===0?1:3,'Unexpected number of type changes for '+stage.id)
+    for(const row of hits)matched.add(row)
+  }
+  console.log('EE reference rows including fort upgrades',matched.size,'of',changes.length)
 }else console.log('EE private type-change table not checked (use --local)')

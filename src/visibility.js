@@ -40,7 +40,7 @@ function mask(game,player,entities,old,revealMap,sight,width){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
     if(mutual(game,player,e.owner)){
-      kernel.vision_reveal(e.x,e.z,sightRadius(e.type,sight[e.owner],game.forts),width)
+      kernel.vision_reveal(e.x,e.z,sightRadius(e.type,sight[e.owner],game.forts,game.players[e.owner]),width)
     }
   }
   return grid.toString('ascii')

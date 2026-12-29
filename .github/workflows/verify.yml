@@ -97,6 +97,7 @@ jobs:
       - run: LITE=1 node tests/attributes.mjs
       - run: LITE=1 node tests/sound.mjs
       - run: LITE=1 node tests/space-hospital.mjs
+      - run: LITE=1 node tests/fort-research.mjs
       - run: LITE=1 PROFILE=EE node tests/forts.mjs
       - run: LITE=1 PROFILE=AoC node tests/forts.mjs
       - run: node tests/context.mjs
@@ -134,3 +135,4 @@ jobs:
             build/sound/*.jpg
             build/space-hospital/*.jpg
             build/forts/*.jpg
+            build/fort-research/*.jpg

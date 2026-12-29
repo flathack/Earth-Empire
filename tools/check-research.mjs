@@ -12,8 +12,8 @@ import {buildings} from '../web/construction.js'
 import {tributeQuote,resources as stocks} from '../web/tribute.js'
 import {kernel} from '../web/kernel.js'
 import {technologies as allTechnologies} from '../web/research.js'
-// Hospital and temple lines have a separate graph and area check below.
-const technologies=allTechnologies.filter(t=>t.site!=='hospital'&&t.site!=='temple')
+// Hospital, temple and fort upgrades have separate checks below.
+const technologies=allTechnologies.filter(t=>t.site!=='hospital'&&t.site!=='temple'&&!t.fortRank)
 const resources={'Jagd/Sammeln A':'forage',Holz:'wood',Feldarbeit:'farm',Eisen:'iron',Gold:'gold',Stein:'stone',Tribut:'tribute'}
 function read(filename){
   const url=new URL('../local/recherche/'+filename+'.csv',import.meta.url)
@@ -113,6 +113,24 @@ for(const profile of ['EE','AoC']){
   }
   console.log(profile,'six wonder costs, times, HP, object groups and research exclusions verified')
   const links=read(profile+'/Techniklinks')
+  // Upgrade purchases are stored separately from attribute research.
+  const fortStages=allTechnologies.filter(t=>t.fortRank&&t.epoch<=(profile==='EE'?14:15))
+  const upgrades=read(profile+'-Upgrades').filter(r=>r.Typcode==='7'&&
+    r.Zuordnungen==='b  Town Center | b  Capitol'&&/tower/i.test(r.Kennung))
+  assert.equal(upgrades.length,profile==='EE'?6:7)
+  assert.equal(fortStages.length,upgrades.length)
+  let previous=''
+  for(const [i,row] of upgrades.entries()){
+    const stage=fortStages[i]
+    const link=links.find(r=>r.ID===row.ID&&r.Typ==='7')
+    assert.equal(link.Querverweise,previous)
+    assert.equal(link.Name,row.Kennung)
+    assert.equal(stage.requires,fortStages[i-1]?.id)
+    assert.deepEqual([stage.fortRank,stage.site,stage.epoch,stage.price,stage.ticks*500],
+      [i+1,'town',+row.Block,{stone:+row.Stein},+row.Zeit_roh],stage.id)
+    previous=link.Schluessel
+  }
+  console.log(profile,fortStages.length,'fort upgrades verified')
   const chains=read(profile+'/Effektketten')
   const attr=effects.filter(row=>row.Aktion==='Attribut'&&
     (Object.hasOwn(resources,row.Attribut)||Object.values(buildingKeys).includes(+row.Schluessel)))

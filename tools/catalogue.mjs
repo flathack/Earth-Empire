@@ -11,7 +11,7 @@ import {kernel} from '../web/kernel.js'
 import {epochs,advancement} from '../web/epochs.js'
 
 function effect(tech){
-  const kinds=['percent','fee','buildingSight','buildingHp','dockRepair','universityWard','citizenCombat','healing','citizenSpeed','population','spaceDockRepair',
+  const kinds=['percent','fee','buildingSight','buildingHp','dockRepair','universityWard','citizenCombat','healing','citizenSpeed','population','spaceDockRepair','fortRank',
     'prophetHp','prophetSpeed','prophetRange','templeWard','priestHp','priestSpeed','conversionRange','conversionTarget','conversionCooldown'].filter(k=>tech[k]!==undefined)
   if(kinds.length!==1)throw Error('Ambiguous effect for '+tech.id)
   const kind=kinds[0]

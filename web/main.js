@@ -22,7 +22,7 @@ import {formations} from './formations.js'
 import {selectedBehaviour,behaviourPicker,tacticalPicker,automaticLabel} from './behaviour-ui.js'
 import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
-import {forts,fortLatest,fortCosts,fortAvailable,fortSupported,fortTowerRange,isFort} from './forts.js'
+import {forts,fortLatest,fortCosts,fortAvailable,fortSupported,fortEffect,fortRank,towerRange,isFort} from './forts.js'
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait} from './portraits.js'
 import {buildingCosts,refund,repairEstimate} from './construction.js'
@@ -312,7 +312,7 @@ function priceLabel(kind,site){
     (site?refund(site,key,revision):n)+' '+names[key]).join(' + ')
 }
 function chooseStructure(defence=false){
-  const range=fortTowerRange(game?.forts??fortLatest)
+  const range=towerRange(game?.forts??fortLatest,fortRank(game?.players[player]))
   const descriptions={
     wall:['Ziehen für mehrere Stücke · Preis pro Stück','Drag for several sections · Price per section'],
     gate:['Durchgang für Verbündete','Passage for allies'],
@@ -433,7 +433,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       (spec.next?' → '+names[spec.next]:'')+' · '+t(title)+' +'+marginalBonus(e)/10+' %'
   }
   if(e?.owner===player&&!e.buildLeft){
-    if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p),game.forts)
+    if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p),game.forts,p)
     if(e.type==='temple')$('info').textContent+=(lang==='de'?' · Schutzradius ':' · Protection radius ')+templeRadius(p)+' m'
     if(specialist(e.type)){
       $('info').textContent+=' · '+t('Reichweite')+' '+faithRange(p,e.type)+' m'
@@ -542,7 +542,7 @@ function refresh(){
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
-  const wall=e?.type==='wall'&&e.owner===player&&ids.length===1&&game.forts===3
+  const wall=e?.type==='wall'&&e.owner===player&&ids.length===1&&[3,4].includes(game.forts)
   const gateReady=wall&&gateSite(game,e)
   const signature=[gateReady,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
@@ -739,7 +739,7 @@ function refresh(){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action('research',tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.site==='temple'?faithLabel(tech,lang):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.fortRank?fortEffect(tech.fortRank,lang):tech.site==='temple'?faithLabel(tech,lang):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')

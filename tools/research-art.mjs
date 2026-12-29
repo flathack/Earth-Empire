@@ -27,7 +27,7 @@ function tile({id},i){
   const rank=Number(id.slice(key.length))
   const count=families.filter(k=>k===key).length
   const pips=rank?Array.from({length:count},(_,j)=>{
-    const x=32+(j-(count-1)/2)*10
+    const x=32+(j-(count-1)/2)*Math.min(10,54/(count-1))
     return '<path d="M'+x+' 53l4.6 5-4.6 5-4.6-5Z" fill="'+(j<rank?'#ffdc84':'#152529')+'" stroke="'+(j<rank?'#6c431e':'#ac956a')+'" stroke-width="1"/>'
   }).join(''):''
   return '<svg id="tech-'+id+'" x="'+64*(i%columns)+'" y="'+64*Math.floor(i/columns)+'" width="64" height="64" overflow="hidden">'+art+pips+'</svg>'

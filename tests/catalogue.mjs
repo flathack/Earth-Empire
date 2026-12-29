@@ -11,14 +11,23 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 21 buildings, 45 units, 88 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 21 buildings, 46 units, 91 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 21 buildings, 45 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 21 buildings, 46 units, 98 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
 const medical=c=>c.research.find(r=>r.id==='citizenCombat2')
 const religious=c=>c.research.find(r=>r.id==='conversionTarget2')
+const fort=c=>c.research.find(r=>r.id==='fortification6')
 const cases=[
+  [c=>fort(c).effect.fortRank=5,/invalid fort research/],
+  [c=>fort(c).epoch=12,/invalid fort research/],
+  [c=>fort(c).ticks=90,/invalid fort research/],
+  [c=>fort(c).price.stone++,/invalid fort research/],
+  [c=>fort(c).price.wood=1,/invalid fort research/],
+  [c=>fort(c).requires='fortification4',/invalid fort research/],
+  [c=>fort(c).site='university',/invalid fort research/],
+  [c=>c.research.push({...fort(c),id:'rogueFort'}),/invalid research/],
   [c=>c.buildings.find(b=>b.id==='wall').object=0x10004,/invalid building object/],
   [c=>c.buildings.find(b=>b.id==='gate').family=44,/invalid building object/],
   [c=>c.buildings.find(b=>b.id==='town').object=0x20001,/invalid building object/],
@@ -83,6 +92,8 @@ for(const index of [0,1])for(const [change,pattern] of cases){
   assert.match(result.stderr,pattern)
 }
 const expansionCases=[
+  ([ee,aoc])=>ee.research.push(aoc.research.find(t=>t.id==='fortification7')),
+  ([,aoc])=>aoc.research=aoc.research.filter(t=>t.id!=='fortification7'),
   ([ee,aoc])=>ee.research.push(aoc.research.find(t=>t.id==='priestHp5')),
   ([,aoc])=>aoc.research.find(t=>t.id==='prophetHp4').price.gold++,
   ([,aoc])=>delete aoc.research.find(t=>t.id==='priestHp5').requires,

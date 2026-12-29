@@ -38,7 +38,7 @@ Der [Rust-Kern](../../crates/earth-sim/src/forts/modernization.rs) kennt die Rei
 
 Die erste Stufe ersetzt nur den frühen Turm. Erst ab IV wechseln auch reguläre Mauern und Tore. In XIII und XV führen die lokalen Verknüpfungen zusätzlich Flugabwehrgebäude auf. Der Zeitrohwert in XIII weicht in beiden Editionen von der pauschalen öffentlichen Angabe ab. Die Projekttakte verwenden den Faktor 500 der Hospitalforschung. Die tatsächliche Laufzeit im Original ist noch ungemessen.
 
-Die Tabelle steht dem nativen Kern und WebAssembly zur Verfügung. In den laufenden Spielrevisionen 1 bis 3 bleibt die bisherige Balance aktiv. Die Einbindung in Forschungsmenü, Bauaufträge und gespeicherte Partien steht aus. Die Rohwerte für Angriffe und Entfernungen müssen vor der Übernahme mit dem Schadensmodell und den Weltkoordinaten abgeglichen werden.
+Ab [Revision 4](../bauen.md#befestigungen-modernisieren) nutzt die Partie diese Kette. Für die Spielbalance übernimmt der Rust-Kern die relativen Zuwächse je Bauwerk und rundet einmal pro Stufe vom ursprünglichen Projektwert auf. Die erste Turmstufe ergibt etwa 900 × 1.450 / 1.000 = 1.305 TP und aufgerundet 12 × 68 / 50 = 17 Schaden. Jede zusätzliche Einheit Rohreichweite erhöht Reichweite und Sicht um einen Weltmeter. Das sind Projektannahmen. Die tatsächliche Schadenswirkung, die Zeitskala und die Entfernung im Original sind noch zu messen. Flugabwehr und Sonderfamilien erhalten in dieser Reihe bisher keine Aufwertung.
 
 ## Trennung der Kennungen
 

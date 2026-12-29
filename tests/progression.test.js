@@ -83,7 +83,8 @@ test('farms need a granary, are worked individually and return recurring food wi
 test('previous research at start, all six economic chains and locked follow-up technologies',()=>{
   const g=createGame(2,{startEpoch:14,stock:'deathmatch'})
   const p=g.players[0],town=find(g,'town'),granary=build(g,10,16,'granary')
-  assert.equal(p.tech.length,technologies.filter(t=>t.epoch<14).length)
+  assert.equal(p.tech.length,technologies.filter(t=>t.epoch<14&&!t.fortRank).length)
+  assert.ok(!p.tech.some(id=>id.startsWith('fortification')))
   const temple=build(g,-35,32,'temple')
   const hospital=build(g,-10.125,8.25,'hospital')
   for(const tech of technologies.filter(t=>t.epoch===14)){

@@ -10,7 +10,8 @@ use crate::vision::vision_radius;
 use crate::wonder_effects::{wonder_ishtar, wonder_scale};
 
 /// Revision 3 also allows turning the centre of a straight wall into a gate.
-pub const LATEST: u32 = 3;
+/// Revision 4 adds independently researched fort ranks.
+pub const LATEST: u32 = 4;
 pub const KIND_WALL: u32 = 1;
 pub const KIND_GATE: u32 = 2;
 pub const KIND_TOWER: u32 = 3;
@@ -219,7 +220,7 @@ pub extern "C" fn fort_scale(revision: u32, hp: u32, previous: u32, next: u32) -
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn gate_slot(revision: u32, dx: f64, dz: f64, x: f64, z: f64) -> u32 {
     const EPS: f64 = 1e-6;
-    if revision != 3 || !(1.5 - EPS..=2. + EPS).contains(&dx.hypot(dz)) {
+    if !(3..=LATEST).contains(&revision) || !(1.5 - EPS..=2. + EPS).contains(&dx.hypot(dz)) {
         return 0;
     }
     for (i, factor) in [-2., -1., 1., 2.].into_iter().enumerate() {
@@ -242,9 +243,52 @@ pub struct FortState {
     pub ishtar_base: Option<u32>,
 }
 
+/// Keep the live game's initial HP and weapon balance. Scale by each
+/// family's relative improvement, rounding once from the original base.
+fn ranked(revision: u32, kind: u32, rank: u32) -> Option<Fort> {
+    let mut spec = fort(revision, kind)?;
+    if rank != 0 {
+        if revision != 4 {
+            return None;
+        }
+        let base = modernization::level(true, 0)?.health(kind)?;
+        let current = modernization::level(true, rank)?.health(kind)?;
+        spec.hp = (spec.hp * current).div_ceil(base);
+    }
+    Some(spec)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fort_rank_hp(revision: u32, kind: u32, rank: u32) -> u32 {
+    ranked(revision, kind, rank).map_or(0, |f| f.hp)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn tower_bonus(revision: u32, rank: u32) -> u32 {
+    if revision != 4 {
+        return 0;
+    }
+    modernization::level(true, rank).map_or(0, |row| row.range - 4)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn tower_rank_damage(revision: u32, rank: u32, distance: f64, hostile: bool) -> u32 {
+    if rank == 0 {
+        return tower_damage(revision, distance, hostile);
+    }
+    let Some(row) = modernization::level(true, rank) else {
+        return 0;
+    };
+    let range = tower_range(revision) + f64::from(tower_bonus(revision, rank));
+    if revision != 4 || !hostile || !(0.0..=range).contains(&distance) {
+        return 0;
+    }
+    (tower_damage(revision, 0., true) * row.attack).div_ceil(50)
+}
+
 impl FortState {
-    pub fn valid(self, revision: u32, epoch: u32, tournament: bool) -> bool {
-        let Some(spec) = fort(revision, self.kind) else {
+    pub fn valid(self, revision: u32, epoch: u32, tournament: bool, rank: u32) -> bool {
+        let Some(spec) = ranked(revision, self.kind, rank) else {
             return false;
         };
         fort_available(revision, self.kind, epoch)
@@ -261,16 +305,16 @@ impl FortState {
             }
     }
 
-    pub fn convert(self, revision: u32, epoch: u32, tournament: bool) -> Option<Self> {
-        if revision != 3
+    pub fn convert(self, revision: u32, epoch: u32, tournament: bool, rank: u32) -> Option<Self> {
+        if !(3..=LATEST).contains(&revision)
             || self.kind != KIND_WALL
             || self.left != 0
-            || !self.valid(revision, epoch, tournament)
+            || !self.valid(revision, epoch, tournament, rank)
             || !fort_available(revision, KIND_GATE, epoch)
         {
             return None;
         }
-        let gate = fort(revision, KIND_GATE)?;
+        let gate = ranked(revision, KIND_GATE, rank)?;
         let ishtar_base = self.ishtar_base.map(|_| gate.hp);
         let maximum = ishtar_base.map_or(gate.hp, |base| fort_ishtar(revision, base, tournament));
         Some(Self {
@@ -306,6 +350,7 @@ mod state_adapter {
         maximum: u32,
         base: u32,
         convert: bool,
+        rank: u32,
     ) -> *const u32 {
         let state = FortState {
             kind,
@@ -316,9 +361,11 @@ mod state_adapter {
             ishtar_base: (base != 0).then_some(base),
         };
         let next = if convert {
-            state.convert(revision, epoch, tournament)
+            state.convert(revision, epoch, tournament, rank)
         } else {
-            state.valid(revision, epoch, tournament).then_some(state)
+            state
+                .valid(revision, epoch, tournament, rank)
+                .then_some(state)
         };
         let Some(next) = next else {
             return std::ptr::null();
@@ -353,18 +400,35 @@ mod tests {
                         maximum,
                         ishtar_base,
                     };
-                    let gate = wall.convert(3, 3, tournament).unwrap();
-                    assert!(gate.valid(3, 3, tournament));
+                    let gate = wall.convert(3, 3, tournament, 0).unwrap();
+                    assert!(gate.valid(3, 3, tournament, 0));
                     assert_eq!(gate.kind, KIND_GATE);
                     assert_eq!(gate.ishtar_base, ishtar_base.map(|_| 750));
                     assert_eq!(gate.hp, (hp * gate.maximum).div_ceil(maximum));
-                    assert!(gate.convert(3, 3, tournament).is_none());
+                    assert!(gate.convert(3, 3, tournament, 0).is_none());
                     for rev in [1, 2] {
-                        assert!(wall.valid(rev, 3, tournament));
-                        assert!(wall.convert(rev, 3, tournament).is_none());
+                        assert!(wall.valid(rev, 3, tournament, 0));
+                        assert!(wall.convert(rev, 3, tournament, 0).is_none());
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn upgraded_towers_keep_base_scale_and_fail_closed() {
+        for rank in 0..=7 {
+            let range = tower_range(4) + f64::from(tower_bonus(4, rank));
+            assert!(tower_rank_damage(4, rank, range, true) >= 12);
+            assert_eq!(tower_rank_damage(4, rank, range + 0.001, true), 0);
+            assert_eq!(tower_rank_damage(4, rank, range, false), 0);
+        }
+        assert_eq!(fort_rank_hp(4, KIND_TOWER, 1), 1305);
+        assert_eq!(fort_rank_hp(4, KIND_GATE, 2), 858);
+        assert_eq!(fort_rank_hp(4, KIND_WALL, 2), 499);
+        for (rev, rank) in [(3, 1), (4, 8), (5, 0)] {
+            assert_eq!(fort_rank_hp(rev, KIND_GATE, rank), 0);
+            assert_eq!(tower_rank_damage(rev, rank, 1., true), 0);
         }
     }
 
@@ -385,12 +449,12 @@ mod tests {
 
     #[test]
     fn revisions_preserve_the_table_and_version_every_rule() {
-        assert_eq!(fort_latest(), 3);
+        assert_eq!(fort_latest(), 4);
         assert_eq!(fort_object(KIND_WALL), 0x10001);
         assert_eq!(fort_object(KIND_GATE), 0x10003);
         assert_eq!(fort_object(KIND_TOWER), 0x10002);
         assert_eq!(fort_object(99), 0);
-        for revision in [1, 2, 3] {
+        for revision in [1, 2, 3, 4] {
             assert!(fort_supported(revision));
             for kind in [KIND_WALL, KIND_GATE, KIND_TOWER] {
                 assert!(!fort_available(revision, kind, 0));
@@ -457,14 +521,14 @@ mod tests {
         assert_eq!(gate_slot(3, 1.5, 0., -3., 0.001), 0);
         assert_eq!(gate_slot(3, 2.1, 0., -2.1, 0.), 0);
         assert_eq!(gate_slot(3, f64::NAN, 0., 0., 0.), 0);
-        for old in [1, 2, 4] {
+        for old in [1, 2, 5] {
             assert_eq!(gate_slot(old, 2., 0., -2., 0.), 0);
         }
     }
 
     #[test]
     fn unsupported_revisions_fail_closed() {
-        for revision in [0, 4, u32::MAX] {
+        for revision in [0, 5, u32::MAX] {
             assert!(!fort_supported(revision));
             assert!(!fort_available(revision, KIND_WALL, 3));
             assert_eq!(fort_price(revision, KIND_WALL, 2), 0);

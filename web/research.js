@@ -1,3 +1,4 @@
+import {fortResearch,fortRank} from './forts.js'
 import {templeResearch} from './faith.js'
 import {medicalResearch,spaceDockResearch} from './medicine.js'
 import {validateTiers} from './progression.js'
@@ -109,8 +110,9 @@ export function protectedByUniversity(game,target){
   return game.entities.some(site=>site.type==='university'&&site.owner===target.owner&&
     site.hp>0&&!site.buildLeft&&kernel.ward_covers(level,site.x-target.x,site.z-target.z))
 }
-technologies.push(...medicalResearch,...templeResearch,...spaceDockResearch)
+technologies.push(...medicalResearch,...templeResearch,...spaceDockResearch,...fortResearch)
 export function enabled(game,tech){
+  if(tech.fortRank)return game.forts===4&&!!kernel.fort_upgrade_field(game.settings?.profile==='AoC',tech.fortRank,0)
   if(tech.site==='temple')return !!kernel.faith_enabled(game.faith??0,game.settings?.profile==='AoC',tech.epoch)
   if(tech.spaceDockRepair)return game.medicine===1&&
     !!kernel.space_dock_repair_enabled(game.settings?.profile==='AoC',tech.epoch)
@@ -124,6 +126,7 @@ validateTiers(technologies.filter(t=>t.epoch<=14),14)
 validateTiers(technologies,15)
 export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
 export function available(player,tech){
+  if(tech.fortRank)return kernel.fort_upgrade_next(player.epoch===15,player.epoch,fortRank(player))===tech.fortRank
   return !!kernel.research_open(player.epoch,tech.epoch,player.tech.includes(tech.id),
     !tech.requires||player.tech.includes(tech.requires))
 }

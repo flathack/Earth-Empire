@@ -88,7 +88,7 @@ function validateTimeline(game,replay){
         throw new IncompatibleSave('Ungültiger Spielbefehl')
       if(name==='orders'&&entry.cmd.type==='openGate'){
         const cmd=entry.cmd
-        if(game.forts!==3||cmd.kind!=='gate'||cmd.target!==undefined||
+        if(![3,4].includes(game.forts)||cmd.kind!=='gate'||cmd.target!==undefined||
           !Array.isArray(cmd.ids)||cmd.ids.length!==1||!Number.isSafeInteger(cmd.ids[0]))
           throw new IncompatibleSave('Ungültiger Torumbau')
       }
@@ -209,6 +209,8 @@ function validResearch(game){
       }
       if(site.type==='hospital'&&(!tech||site.buildLeft||site.planned||job.total!==tech.ticks||
         !Number.isInteger(job.left)||job.left<1||job.left>tech.ticks))return false
+      if(tech?.fortRank&&(site.buildLeft||site.planned||job.total!==tech.ticks||job.paid!==undefined||
+        job.unit!==undefined||!Number.isInteger(job.left)||job.left<1||job.left>tech.ticks))return false
       if(!tech)continue
       const player=game.players[site.owner],key=site.owner+'/'+tech.id
       if(!player||pending.has(key)||!enabled(game,tech)||

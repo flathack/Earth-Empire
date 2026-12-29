@@ -1,6 +1,6 @@
 import {gateSite} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
-import {kindId,isFort,fortSupported,wallLine} from '../web/forts.js'
+import {fortRank,kindId,isFort,fortSupported,wallLine} from '../web/forts.js'
 
 // Validate all segments against the previous reservations. Only commit the
 // debits, unit relocations and build queues when the entire order succeeds.
@@ -24,12 +24,12 @@ export function planWall(game,owner,cmd,build){
 
 export function defend(game,tower,hostile,retaliate){
   if(!fortSupported(game.forts)||tower.buildLeft||tower.planned||tower.cooldown)return
-  const revision=game.forts
+  const revision=game.forts,rank=fortRank(game.players[tower.owner])
   let target,nearest=Infinity,damage
   for(const e of game.entities){
     if(!e.hp||!['villager','soldier','priest','prophet'].includes(e.type))continue
     const d=Math.hypot(e.x-tower.x,e.z-tower.z)
-    const points=kernel.tower_damage(revision,d,hostile(game,tower.owner,e.owner))
+    const points=kernel.tower_rank_damage(revision,rank,d,hostile(game,tower.owner,e.owner))
     if(!points||!kernel.tower_prefer(revision,d,e.id,nearest,target?.id??0))continue
     target=e
     nearest=d
@@ -51,7 +51,7 @@ function state(game,e,convert){
     ![e.buildTotal,e.buildLeft,e.hp,e.maxHp].every(uint)||
     (e.ishtarBase!==undefined&&(!uint(e.ishtarBase)||!e.ishtarBase)))return 0
   return kernel.fort_state(game.forts,epoch,game.settings.moraleMode==='tournament',
-    kindId(e.type),e.buildTotal,e.buildLeft,e.hp,e.maxHp,e.ishtarBase??0,convert)
+    kindId(e.type),e.buildTotal,e.buildLeft,e.hp,e.maxHp,e.ishtarBase??0,convert,fortRank(game.players[e.owner]))
 }
 
 export function validForts(game){
