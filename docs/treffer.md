@@ -51,8 +51,22 @@ Eine Gold-Edition-Messung für Flugzeit, Schadensradius, Eigenbeschuss und Zerst
 
 Die Werte sind in EE und AoC gleich. Die Mauer kostet im Versuch 15 Stein, das Tor 60 Stein und 30 Holz, der Turm 100 Stein und 75 Holz. Ohne Reparatur ändern sich die Vorräte nach dem Bau nicht mehr.
 
+### Weitere Geschützinfanterie gegen dieselben Bauwerke
+
+`node --test tests/siege-forts.test.js` prüft außerdem Handkanonier, schweren Mörser, Granatwerfer und Bazooka mit ihrer jeweiligen Reichweite aus dem Infanteriekatalog. Der Schütze steht knapp innerhalb der Reichweite auf Höhe der Befestigungsmitte. Alle fünf Waffen verwenden dieselbe Zielfamilie 3 und den vollen Primärtreffer; die Treffer folgen exakt dem Nachladeintervall (16 Takte bei Handkanonier, Grabenmörser und schwerem Mörser, 8 Takte bei Granatwerfer und Bazooka).
+
+| Waffe | Reichweite | Erster Treffer | Schaden je Treffer | Mauer zerstört | Tor zerstört | Wachturm |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Handkanonier | 8 m | 5 Takte | 32 | 229 Takte | 373 Takte | nicht zerstört: 292 TP, Schütze fällt 291 |
+| Grabenmörser | 10 m | 6 Takte | 45 | 150 Takte | 262 Takte | 310 Takte |
+| Schwerer Mörser | 11 m | 7 Takte | 60 | 119 Takte | 199 Takte | 231 Takte |
+| Granatwerfer | 6 m | 4 Takte | 8 | 452 Takte | 748 Takte | nicht zerstört: 468 TP, Schütze fällt 431 |
+| Bazooka | 7 m | 5 Takte | 10 | 357 Takte | 597 Takte | nicht zerstört: 240 TP, Schütze fällt 521 |
+
+Die Zeitpunkte zählen ab dem Angriffsbefehl. Handkanonier, Granatwerfer und Bazooka stehen im Wirkungsbereich des Turms (9 m) und verlieren das Gefecht gegen ihn, bevor sie ihn zerstören; Geschosse, die beim Tod des Schützen schon fliegen, treffen noch ein. Graben- und schwerer Mörser schießen aus größerer Entfernung und bleiben unversehrt. Das ist die aktuelle Projektregel, keine Messung der Gold Edition.
+
 Ein Bürger repariert nach dem ersten Treffer in Reichweite der Befestigung. Je Arbeitsintervall im Abstand von zwei Takten heilt er Mauerstücke um 5, Tore um 8 und Wachtürme um 9 TP. Die verfügbare Heilmenge entspricht `ceil(Basis-TP / 100)` je Bürger. Tor und Turm erreichen während der ersten Feuerpause wieder volle TP; ihr Reparaturauftrag endet dann. Die Mauer bleibt unter der Feuerfolge verwundet. Der Mörser trifft den Bürger im Streubereich ebenfalls für 45 TP; im Versuch mit Startepoche X (105 TP durch medizinische Verbesserungen) fällt er beim dritten Einschlag. Danach sinken die TP wieder um 45 je Treffer bis zur Zerstörung. Mit einem Bürger überlebt die Mauer zwölf statt zehn Treffer, das Tor 18 statt 17 und der Turm 21 statt 20.
 
 Die Materialprüfung zeigt eine offene Rundungsabweichung: Mauern und Tore verbuchen im Reparaturintervall 0 verbrauchte Rohstoffe als Bedarf und Abbuchung. Beim Turm verlangt die Verfügbarkeit 1 Stein, abgebucht werden wegen der einfachen Genauigkeit aber 0. Das entspricht der bisherigen `trunc`-Regel aus [Bauen](bauen.md#beiträge-pro-bürger) und ist keine gemessene Originalregel. Eigener Mörserbeschuss im Streuradius lässt eigene Mauern unverändert. Ein gespeicherter Schuss im Flug, der Treffer und die anschließende Replay-Wiederholung ergeben für Mauer und Tor in beiden Profilen dieselbe Prüfsumme.
 
-Für eine Referenzmessung fehlen weiterhin Treffer- und Zerstörungszeiten der Gold Edition, die genaue Reparaturkostenrundung sowie Belagerungseinheiten für Mauer, Tor und Turm. Der Grabenmörser ist derzeit die einzige geprüfte Geschützeinheit gegen diese Bauwerke; berittene Truppen, Fahrzeuge und Roboter fehlen im spielbaren Katalog. Die Sicht- und Schadenswerte der Befestigungen stehen in [Bauen](bauen.md#befestigungen).
+Für eine Referenzmessung fehlen weiterhin Treffer- und Zerstörungszeiten der Gold Edition, die genaue Reparaturkostenrundung sowie Belagerungseinheiten für Mauer, Tor und Turm. Als explosive Infanteriewaffen sind inzwischen alle fünf Katalogtypen gegen die drei Bauwerke geprüft; berittene Truppen, Fahrzeuge und Roboter fehlen im spielbaren Katalog. Die Sicht- und Schadenswerte der Befestigungen stehen in [Bauen](bauen.md#befestigungen).
