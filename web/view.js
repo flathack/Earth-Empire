@@ -1,3 +1,4 @@
+import {crowd} from './crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
 import {worldSize,isGenerated,terrainHeight} from './terrain-rules.js'
@@ -44,6 +45,8 @@ export async function view(canvas,map,onRecovered){
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.15
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,360)
+  const drawCrowd=crowd(scene),figures=[]
+  scene.onBeforeRender=(_,world,eye)=>{if(eye===camera)drawCrowd(figures)}
   scene.background=new T.Color(0xdce6e6)
   scene.fog=new T.FogExp2(0xdce6e6,.009)
   const sun=new T.DirectionalLight(0xffe6bd,3.2)
@@ -120,7 +123,9 @@ export async function view(canvas,map,onRecovered){
     for(const e of game.entities){
       if(i+2>health.instanceMatrix.count)break
       if(e.owner<0||e.remembered||(!selected.includes(e.id)&&e.hp>=e.maxHp))continue
-      const {x,y,z}=nodes.get(e.id).position
+      const node=nodes.get(e.id)
+      if(!node.parent)continue
+      const {x,y,z}=node.position
       const width=(isDepot(e.type)||largeHall(e.type)?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
       bar.position.set(x,y+(isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:2.1),z)
@@ -167,12 +172,16 @@ export async function view(canvas,map,onRecovered){
     dockPose(node,4.5,progress)
     node.getObjectByName('ground-support').place(generated,node,point)
   }
-  let tickAt=0
+  let tickAt=0,crowded=false,chartDirty=true
   function sync(state,ids,zones){
     if(game?.tick!==state.tick)tickAt=performance.now()
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
+    chartDirty=true
+    // Hysteresis prevents whole armies switching detail on a single loss.
+    const figures=state.entities.reduce((n,e)=>n+Number(e.type==='soldier'||e.type==='villager'),0)
+    crowded=figures>(crowded?400:500)
     const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
     const rally=focus?.rally
     // Draw the selected building's own range, excluding shared team vision.
@@ -335,7 +344,7 @@ export async function view(canvas,map,onRecovered){
     const point=ground(x,y)
     // A ridge in front of a unit must also occlude its selection target.
     const limit=generated&&point?ray.ray.origin.distanceTo(point)+.08:Infinity
-    let hit=ray.intersectObjects([...nodes.values()],true).find(h=>h.object.visible&&h.distance<=limit)?.object
+    let hit=ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true).find(h=>(h.object.visible||h.object.isSkinnedMesh)&&h.distance<=limit)?.object
     while(hit&&!hit.userData.id)hit=hit.parent
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
@@ -359,8 +368,11 @@ export async function view(canvas,map,onRecovered){
       return (x-a)*(u-a)<=0&&(y-b)*(v-b)<=0
     }).map(e=>e.id)
   }
-  const ctx=map.getContext('2d')
-  function minimap(){
+  const overlay=map.getContext('2d')
+  const layer=document.createElement('canvas')
+  layer.width=layer.height=172
+  const ctx=layer.getContext('2d')
+  function drawChart(){
     ctx.fillStyle='#484b33';ctx.fillRect(0,0,172,172)
     const scale=172/width
     if(chart)ctx.drawImage(chart,0,0)
@@ -378,9 +390,13 @@ export async function view(canvas,map,onRecovered){
       ctx.strokeStyle='#ffe3a7d9'
       ctx.stroke(sight.path)
     }
-    ctx.strokeStyle='#fff9'
-    const span=distance*100/width
-    ctx.strokeRect(86+center.x*scale-span*.8,86+center.z*scale-span*.6,span*1.6,span*1.2)
+  }
+  function minimap(){
+    if(chartDirty){drawChart();chartDirty=false}
+    overlay.drawImage(layer,0,0)
+    overlay.strokeStyle='#fff9'
+    const span=distance*100/width,scale=172/width
+    overlay.strokeRect(86+center.x*scale-span*.8,86+center.z*scale-span*.6,span*1.6,span*1.2)
   }
   map.onclick=e=>{
     const {x,z}=minimapPoint(e,width)
@@ -411,6 +427,9 @@ export async function view(canvas,map,onRecovered){
     renderer.setPixelRatio(lite?.65:1);renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.onresize=resize
+  const frustum=new T.Frustum(),projection=new T.Matrix4()
+  // Include the full rig and shadows cast just inside the frame.
+  const extent=new T.Sphere(new T.Vector3(),5.5)
   let last=performance.now(),lift=0
   renderer.setAnimationLoop(ms=>{
     if(!terrain||contextLost())return
@@ -431,6 +450,11 @@ export async function view(canvas,map,onRecovered){
     camera.lookAt(center)
     sun.position.set(-34,46,22).add(center);sun.target.position.copy(center)
     if(game){
+      figures.length=0
+      if(crowded){
+        camera.updateMatrixWorld()
+        frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      }
       for(const e of game.entities){
         const node=nodes.get(e.id)
         if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
@@ -453,14 +477,30 @@ export async function view(canvas,map,onRecovered){
           deerPose(node,world*.001,node.userData.trotting,e.id)
           continue
         }
+        // Detached skeletons retain interpolation, orders and minimap icons.
+        // Reattach before posing so panning never shows a stale animation.
+        if(crowded){
+          extent.center.copy(node.position)
+          extent.center.y+=1.12
+          if(!frustum.intersectsSphere(extent)){
+            if(node.parent)scene.remove(node)
+            continue
+          }
+        }
+        if(!node.parent)scene.add(node)
         const aiming=e.order?.target??(game.tick-e.shot?.tick<2?e.shot.target:null)
         if(!moving&&aiming){
           const target=nodes.get(aiming)
           if(target)node.rotation.y=Math.atan2(target.position.x-e.x,target.position.z-e.z)
         }
         const range=camera.position.distanceTo(node.position)
-        detail(node,range,lite)
+        detail(node,crowded&&range>21?range*1.65:range,lite)
         pose(node,e,world,moving)
+        const skin=node.children.find(part=>part.isSkinnedMesh)
+        if(skin){
+          skin.visible=true
+          if(crowded)figures.push(skin)
+        }
       }
       if(flag.visible){
         const cloth=pennant.geometry.attributes.position

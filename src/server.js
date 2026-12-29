@@ -288,6 +288,7 @@ export async function createMatchServer({
     })
   })
 
+  const measure=process.env.EARTH_TICK_METRICS==='1'
   let ticks = 0
   const loop = setInterval(() => {
     ticks++
@@ -308,6 +309,8 @@ export async function createMatchServer({
         const {game}=room.data
         const speed=game.settings?.speed??1
         if(speed===0.5&&ticks%2)continue
+        const start=measure?performance.now():0
+        const before=game.tick
         for(let i=0;i<Math.max(1,speed)&&game.winner==null;i++){
           runComputers(room.data,command)
           step(room.data.game)
@@ -315,7 +318,15 @@ export async function createMatchServer({
           checkpoint(room.data)
           if(game.tick%interval===0||game.winner!=null)save(room,game.tick%interval===0)
         }
+        const computed=measure?performance.now():0
         broadcast(room)
+        if(measure&&game.tick>before){
+          // Private diagnostics, one sample per scheduled batch. No room,
+          // player or order data. Includes autosaves on their actual step.
+          const done=performance.now()
+          console.error('EARTH_TICK',JSON.stringify({tick:game.tick,steps:game.tick-before,
+            simulationMs:computed-start,broadcastMs:done-computed,totalMs:done-start}))
+        }
       }
       if (!room.clients.size && ticks % interval === 0 && save(room)) unload(room.name)
     }

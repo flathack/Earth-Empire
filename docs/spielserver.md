@@ -14,7 +14,7 @@ Der [Rust-Server](../crates/earth-server/src/host.rs) läuft als PID 1 im Contai
 
 Bei SIGTERM oder SIGINT beendet Rust die Annahme neuer Verbindungen und signalisiert dem Kind das Herunterfahren. Die Speicherverwaltung bleibt bis zum Abschluss der letzten Schreibvorgänge aktiv. Bleibt das Kind länger als acht Sekunden hängen, beendet Rust es und meldet einen Fehler. Auch ein unerwarteter Abbruch des Kindes oder ein fehlgeschlagenes abschließendes Speichern führt zu einem Fehlerstatus.
 
-Der JSON-Vertrag und das Speicherformat bleiben gleich. Die Rust-Verbindung verwendet aktuell keine WebSocket-Komprimierung. Bandbreite und Last für große Schlachten sind noch zu messen. Die Tests mit acht Plätzen belegen die Sitzungslogik, keine Dauerlast.
+Der Browser fordert mit `stateCodec: "gzip-1"` beim Beitritt komprimierte Zustände an, wenn er `DecompressionStream` unterstützt. Axum verpackt einzeln geprüfte, bereits nach Sicht gefilterte Livezustände ab 64 KiB als binäre gzip-Nachricht, falls die Größe sinkt. Es gibt kein gemeinsames Wörterbuch zwischen Plätzen oder Nachrichten. Kleine Zustände, Chat, Anmeldung und Replay bleiben JSON-Text. Alte Clients ohne diese Angabe erhalten durchgehend Text. [Der Browser](../web/state-stream.js) verarbeitet beide Arten in Empfangsreihenfolge und verbindet sich bei defekten Daten oder mehr als 64 wartenden Nachrichten erneut. Siehe [Lastmessung](grossgefecht.md).
 
 ## Spielstände und Wiederholung
 

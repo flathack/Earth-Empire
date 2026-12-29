@@ -1,9 +1,12 @@
+import {gunzipSync} from 'node:zlib'
 // Like the browser, stamp commands with the latest live state received.
 // Tests can override any field to exercise malformed packets.
-export function orderSender(ws) {
+export function orderSender(ws,receive) {
   let player, rules, tick
-  ws.on('message', raw => {
-    const packet=JSON.parse(raw)
+  ws.on('message', (raw,binary) => {
+    const body=binary?gunzipSync(raw):raw
+    const packet=JSON.parse(body)
+    receive?.(packet,raw.length,body,binary)
     if(packet.type==='welcome')({player,rules,tick}=packet)
     if(packet.type==='state')tick=packet.game.tick
   })

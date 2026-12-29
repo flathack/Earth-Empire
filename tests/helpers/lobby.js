@@ -50,12 +50,10 @@ export async function connectTo(port,timeout=3500,observe) {
   const ws = new WebSocket('ws://127.0.0.1:' + port + '/ws')
   await once(ws, 'open')
   const messages = []
-  ws.on('message',raw=>{
-    const message=JSON.parse(raw)
-    observe?.(message,raw.length)
+  const send=orderSender(ws,(message,size,body,binary)=>{
+    observe?.(message,size,body,binary)
     messages.push(message)
   })
-  const send = orderSender(ws)
   async function receive(type, check = () => true) {
     const signal = AbortSignal.timeout(timeout)
     for (;;) {

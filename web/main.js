@@ -1,3 +1,4 @@
+import {receiveStates,stateCodec} from './state-stream.js'
 import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
 import {kernel} from './kernel.js'
 import {hasRiver,hasWater,isGenerated,worldSize,boatPoint} from './terrain-rules.js'
@@ -410,9 +411,8 @@ function connect(){
     game=null
     notice(message,0)
   }
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
-  ws.onmessage=event=>{
-    const m=JSON.parse(event.data)
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',stateCodec:stateCodec(),room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
+  ws.onmessage=receiveStates(ws,m=>{
     if(m.type==='tribute')return tributes.receive(m)
     if(m.type==='chat'||m.type==='lobby-chat')return teams.receive(m)
     if(m.type==='error'){
@@ -467,7 +467,7 @@ function connect(){
     }else if(game.players[player].resigned){
       rallySite=null;building=false;scene.preview(null);notice('Aufgegeben · Beobachter',0)
     }
-  }
+  })
   ws.onclose=e=>{
     replay.disconnect()
     if(e.code===4002)return releaseSeat('Der Gastgeber hat deinen Platz neu vergeben.')

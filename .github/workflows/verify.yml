@@ -29,6 +29,7 @@ jobs:
           curl -fsSI http://127.0.0.1:8080/health | grep -i "x-earth-transport: rust-1"
       - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
       - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/room-restart.mjs
+      - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/army-load.mjs
       - run: node tests/kernel.mjs
       - run: node tests/atlas.mjs
       - run: LITE=1 node tests/generated-match.mjs

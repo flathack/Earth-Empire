@@ -1,0 +1,157 @@
+import {createHash} from 'node:crypto'
+// Fixed stress fixture. Unit counts exceed the production population cap.
+// Use only an isolated container and the private temporary save below.
+import assert from 'node:assert/strict'
+import {execFileSync,spawnSync} from 'node:child_process'
+import {mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {setTimeout as delay} from 'node:timers/promises'
+import {createGame} from '../src/sim.js'
+import {checkSave,saveMatch} from '../src/saves.js'
+import {checksum,replay} from '../src/replay.js'
+import {updateVision} from '../src/visibility.js'
+import {bindUser} from './docker-user.js'
+import {connectTo,room} from './helpers/lobby.js'
+
+const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:30000}).trim()
+const render=process.env.ARMY_BROWSER==='1'
+if(render)mkdirSync('build',{recursive:true})
+const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
+const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
+const p95=values=>+values.toSorted((a,b)=>a-b)[Math.ceil(values.length*.95)-1].toFixed(2)
+function fixture(profile){
+  const game=createGame(8,{profile,startEpoch:10,stock:'deathmatch',mapType:'plains',seed:42})
+  const base=game.entities.find(e=>e.type==='soldier')
+  game.entities=game.entities.filter(e=>e.type!=='soldier')
+  const obstacles=game.entities.slice()
+  // Separate paired firing lines from starting settlements and resources.
+  let pairs=0
+  for(let z=-44;z<=44&&pairs<1024;z+=2.5){
+    for(let x=-44;x<=44&&pairs<1024;x+=1.25){
+      if(obstacles.some(e=>Math.hypot(e.x-x,e.z-z)<(e.owner<0?2.5:5)))continue
+      const owner=2*(pairs%4)
+      const id=game.nextId
+      for(let j=0;j<2;j++)game.entities.push({...base,owner:owner+j,x,z:z+j*1.1,
+        id:game.nextId++,cooldown:pairs%20,order:{type:'attack',target:id+1-j}})
+      pairs++
+    }
+  }
+  assert.equal(pairs,1024)
+  return {version:1,seats:Array(8).fill(null),game,lobby:[0,1,0,1,0,1,0,1],fog:updateVision(game)}
+}
+async function run(profile,ai,packed){
+  const dir=mkdtempSync(join(tmpdir(),'earth-army-'))
+  const file=join(dir,room+'.json')
+  let id,browser,page,binaryFrames=0
+  const errors=[]
+  try{
+    saveMatch(file,fixture(profile))
+    id=docker('run','--detach','--pull=never','--publish','127.0.0.1::8080','--user',user,
+      '--env','EARTH_TICK_METRICS=1','--mount','type=bind,src='+dir+',dst=/data',image)
+    const address=docker('port',id,'8080/tcp')
+    assert.match(address,/^127\.0\.0\.1:\d+$/)
+    for(let i=0;;i++){
+      if((await fetch('http://'+address+'/health',{signal:AbortSignal.timeout(1000)}).catch(()=>null))?.ok)break
+      if(i>=80)throw Error('Host unavailable')
+      await delay(100)
+    }
+    const clients=[],gaps=[],memory=[]
+    const streams=[]
+    let frames=0,bytes=0,decoded=0,compressed=0
+    for(let i=0;i<(ai||render?7:8);i++){
+      let last
+      const stream=createHash('sha256')
+      streams.push(stream)
+      const client=await connectTo(Number(address.split(':')[1]),30000,(msg,size,body,binary)=>{
+        if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>100)return
+        const now=performance.now()
+        if(last!==undefined)gaps.push(now-last)
+        last=now
+        stream.update(body)
+        decoded+=body.length
+        if(binary)compressed++
+        frames++
+        bytes+=size
+      })
+      assert.equal((await client.join({lobby:true,count:8,stateCodec:packed?'gzip-1':undefined})).player,i)
+      clients.push(client)
+    }
+    if(render){
+      const {chromium}=await import('playwright')
+      browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
+        args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
+      page=await browser.newPage({viewport:{width:1280,height:800}})
+      page.on('pageerror',err=>errors.push(err.message))
+      page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
+      page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+        if(typeof payload!=='string')binaryFrames++
+      }))
+      await page.goto('http://'+address+'/?room='+room+'&count=8&lobby=1')
+      await page.click('#ready')
+      await page.waitForSelector('#ready[aria-pressed=true]')
+    }
+    if(ai){
+      clients[0].send({type:'slot',seat:7,role:'computer'})
+      await clients[0].state(s=>s.lobby.roles[7]==='computer')
+    }
+    for(const c of clients)c.send({type:'ready',ready:true})
+    await clients[0].state(s=>s.lobby.ready.slice(0,clients.length).every(Boolean))
+    const sample=()=>memory.push(Number(docker('exec',id,'cat','/sys/fs/cgroup/memory.current')))
+    sample()
+    clients[0].send({type:'start'})
+    if(render){
+      await page.waitForSelector('#waiting',{state:'hidden'})
+      await page.locator('#map').click({position:{x:86,y:62}})
+      await page.evaluate(()=>{
+        window.times=[]
+        requestAnimationFrame(function stamp(t){window.times.push(t);requestAnimationFrame(stamp)})
+      })
+    }
+    for(const tick of [25,50,75,100]){
+      await Promise.all(clients.map(c=>c.state(s=>s.game.tick>=tick)))
+      sample()
+      if(render&&tick===25)await page.screenshot({path:'build/army-'+profile+'.jpg'})
+    }
+    if(render){
+      const times=await page.evaluate(()=>window.times)
+      assert.ok(times.length>1&&binaryFrames>=100)
+      assert.deepEqual(errors,[])
+      assert.match(await page.textContent('#status'),/online/)
+      console.log({profile,chromium:browser.version(),binaryFrames,
+        fps:+(1000*(times.length-1)/(times.at(-1)-times[0])).toFixed(1),
+        frameP95:p95(times.slice(1).map((t,i)=>t-times[i]))})
+    }
+    docker('stop',id)
+    const output=spawnSync('docker',['logs',id],{encoding:'utf8',timeout:30000})
+    assert.equal(output.status,0)
+    const logs=output.stdout+'\n'+output.stderr
+    const saved=JSON.parse(readFileSync(file,'utf8'))
+    checkSave(saved)
+    const hash=checksum(replay(saved.replay,saved.game.tick))
+    assert.equal(hash,checksum(saved.game))
+    const aiOrders=saved.replay.orders.filter(o=>o.player===7).length
+    if(ai)assert.ok(aiOrders>0)
+    const troops=saved.game.entities.filter(e=>e.type==='soldier')
+    assert.ok(troops.length<2048||troops.some(e=>e.hp<e.maxHp))
+    const ticks=logs.split('\n').filter(l=>l.startsWith('EARTH_TICK ')).map(l=>JSON.parse(l.slice(11))).slice(0,100)
+    assert.deepEqual(ticks.map(t=>t.tick),Array.from({length:100},(_,i)=>i+1))
+    const digest=createHash('sha256')
+    for(const stream of streams)digest.update(stream.digest())
+    const wireHash=digest.digest('hex')
+    assert.equal(compressed,packed?frames:0)
+    console.log(JSON.stringify({profile,compressed,decoded,wireHash,clients:clients.length,aiOrders,frames,bytes,memory,gapP95:p95(gaps),
+      simP95:p95(ticks.map(t=>t.simulationMs)),broadcastP95:p95(ticks.map(t=>t.broadcastMs)),
+      totalP95:p95(ticks.map(t=>t.totalMs)),over100:ticks.filter(t=>t.totalMs>100).length,
+      maxMs:+Math.max(...ticks.map(t=>t.totalMs)).toFixed(2),survivors:troops.length,tick:saved.game.tick,hash}))
+    assert.equal(frames,clients.length*100)
+    return {decoded,wireHash}
+  }finally{
+    await browser?.close()
+    try{if(id)docker('rm','-f',id)}finally{rmSync(dir,{recursive:true,force:true})}
+  }
+}
+for(const profile of ['EE','AoC'])for(const ai of (render?[false]:[false,true])){
+  const result=await run(profile,ai,true)
+  if(!render&&process.env.COMPARE==='1')assert.deepEqual(await run(profile,ai,false),result)
+}

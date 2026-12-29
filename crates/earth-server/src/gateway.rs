@@ -24,6 +24,8 @@ struct Request<'a> {
     player: Option<u8>,
     tick: Option<u64>,
     seq: Option<u64>,
+    #[serde(rename = "stateCodec")]
+    codec: Option<&'a str>,
     rules: Option<&'a str>,
 }
 #[derive(Deserialize)]
@@ -81,8 +83,9 @@ impl Snapshot {
 enum Session {
     #[default]
     New,
-    Joining,
+    Joining(bool),
     Bound {
+        gzip: bool,
         seat: u8,
         last: u64,
         rules: String,
@@ -98,13 +101,14 @@ impl Session {
             return false;
         };
         match (&mut *self, packet.kind) {
-            (Self::Joining, "welcome") => {
+            (Self::Joining(gzip), "welcome") => {
                 let (Some(seat @ 0..=7), Some(last), Some(rules), Some(tick)) =
                     (packet.player, packet.last, packet.rules, packet.tick)
                 else {
                     return false;
                 };
                 *self = Self::Bound {
+                    gzip: *gzip,
                     seat,
                     last,
                     rules: rules.to_owned(),
@@ -112,7 +116,7 @@ impl Session {
                     tick,
                 };
             }
-            (Self::Joining, "error") => *self = Self::New,
+            (Self::Joining(_), "error") => *self = Self::New,
             (
                 Self::Bound {
                     tick, seat, phase, ..
@@ -152,11 +156,30 @@ impl Session {
         }
         true
     }
+    // Called only after worker() validates the seat and private snapshot.
+    // Never mix dictionaries between clients, frames or message types.
+    fn encode(&self, raw: String) -> io::Result<Message> {
+        if raw.len() >= 64 * 1024
+            && matches!(self, Self::Bound { gzip: true, .. })
+            && raw.starts_with(r#"{"type":"state","#)
+        {
+            use std::io::Write;
+            let mut encoder =
+                flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            encoder.write_all(raw.as_bytes())?;
+            let packed = encoder.finish()?;
+            if packed.len() < raw.len() {
+                return Ok(Message::Binary(packed.into()));
+            }
+        }
+        Ok(Message::Text(raw.into()))
+    }
+
     fn client(&mut self, raw: &str) -> Result<(), &'static str> {
         let p = serde_json::from_str::<Request>(raw).map_err(|_| "Ungültige Nachricht")?;
         match (&mut *self, p.kind) {
-            (Self::New, "join") => *self = Self::Joining,
-            (Self::New | Self::Joining, _) | (_, "join") => return Err("Ungültige Raumdaten"),
+            (Self::New, "join") => *self = Self::Joining(p.codec == Some("gzip-1")),
+            (Self::New | Self::Joining(_), _) | (_, "join") => return Err("Ungültige Raumdaten"),
             (
                 Self::Bound {
                     seat,
@@ -164,6 +187,7 @@ impl Session {
                     rules,
                     phase,
                     tick,
+                    ..
                 },
                 "command",
             ) => {
@@ -231,7 +255,7 @@ async fn session(mut ws: WebSocket, path: Arc<str>) -> io::Result<()> {
                 if raw=="!ping"{Message::Ping(Default::default())}
                 else if let Some(code)=raw.strip_prefix("!close "){
                     Message::Close(Some(CloseFrame{code:code.parse().unwrap_or(1011),reason:Default::default()}))
-                }else if state.worker(&raw){Message::Text(raw.into())}
+                }else if state.worker(&raw){state.encode(raw)?}
                 else{break}
             }
             incoming=ws.recv()=>{
@@ -341,6 +365,42 @@ mod tests {
     const WELCOME: &str = r#"{"type":"welcome","player":1,"lastSeq":4,"rules":"river-1","tick":0}"#;
     const WAIT: &str = r#"{"type":"state","game":{"tick":0,"players":[null,{}]},"lobby":{"teams":[0,1],"roles":["human","human"],"ready":[false,false]}}"#;
     const PLAY: &str = r#"{"type":"state","game":{"tick":100,"players":[null,{}]}}"#;
+
+    #[test]
+    fn large_snapshots_require_opt_in_and_roundtrip_verbatim() {
+        use std::io::Read;
+        let mut s = Session::default();
+        let big = PLAY.replace(
+            "{}",
+            &format!(
+                r#"{{"text":"{}","x":-1.0123456789012345}}"#,
+                "ü".repeat(40000)
+            ),
+        );
+        s.client(r#"{"type":"join","stateCodec":"gzip-1"}"#)
+            .unwrap();
+        assert!(s.worker(r#"{"type":"error"}"#));
+        s.client(JOIN).unwrap();
+        assert!(s.worker(WELCOME) && s.worker(&big));
+        assert!(matches!(s.encode(big.clone()).unwrap(), Message::Text(_)));
+        let mut s = Session::default();
+        s.client(r#"{"type":"join","stateCodec":"gzip-1"}"#)
+            .unwrap();
+        assert!(s.worker(WELCOME) && s.worker(&big));
+        assert!(matches!(s.encode(PLAY.into()).unwrap(), Message::Text(_)));
+        assert!(matches!(
+            s.encode(big.replace("state", "chat")).unwrap(),
+            Message::Text(_)
+        ));
+        let Message::Binary(bytes) = s.encode(big.clone()).unwrap() else {
+            panic!()
+        };
+        let mut text = String::new();
+        flate2::read::GzDecoder::new(bytes.as_ref())
+            .read_to_string(&mut text)
+            .unwrap();
+        assert_eq!(text, big);
+    }
 
     #[test]
     fn rejoin_checks_authoritative_sequence_tick_and_seat() {

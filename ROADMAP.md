@@ -10,7 +10,7 @@
 | `earth-protocol` | Versionierte Befehle, gefilterte Zustände, Spielstände und Replays. Stabile IDs und explizite Migrationen. |
 | `earth-server` | Nativer Rust-Prozess für Lobby, WebSockets, Befehlsprüfung, Simulation und persistente Partien. Tokio und Axum bedienen in Docker HTTP und WebSockets. Die Simulation läuft weiter in Node.js mit Rust/WASM und JavaScript. |
 | `earth-store` | Native Rust-Bibliothek für Räume, Zugänge, Verbindungen und atomare Spielstanddateien. Im Axum-Prozess eingebunden. Die Ablösung des Simulationsprozesses und des Unix-Sockets bleibt in #141 offen. |
-| `earth-client` | Rust als WebAssembly für Eingabe, Oberfläche, Ton und 3D. wgpu mit WebGPU und WebGL2 gegen die bisherigen Renderer messen. |
+| `earth-client` | Rust als WebAssembly für Eingabe, Oberfläche, Ton und 3D. Der [Vergleich mit 200 Figuren](tools/bench/wgpu/README.md) empfiehlt wgpu mit WebGL2 als Rückfalloption. Die [echte Karte mit 2.048 Soldaten](docs/grossgefecht.md) läuft in Three.js. Port und Bildzeiten bleiben in #147 offen. |
 
 **Spielregel** · [Gebäude frei platzieren](docs/bauen.md). Die Bauposition folgt dem Klick ohne Rasterbindung. Diese Vorgabe hat Vorrang vor dem Referenzverhalten.
 
