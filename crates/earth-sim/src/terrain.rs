@@ -1,0 +1,259 @@
+//! Continuous terrain for new scenarios. Existing river and plains saves keep
+//! their original generators. Horizontal coordinates and heights are metres.
+pub const VERSION: u32 = 1;
+const WIDTH: [f64; 6] = [128., 160., 208., 272., 352., 448.];
+const RING: [[f64; 2]; 8] = [
+    [0., 1.],
+    [1., 1.],
+    [1., 0.],
+    [1., -1.],
+    [0., -1.],
+    [-1., -1.],
+    [-1., 0.],
+    [-1., 1.],
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Kind {
+    Continental,
+    Mediterranean,
+    Highlands,
+    Plains,
+    LargeIslands,
+    SmallIslands,
+    Tournament,
+}
+const KINDS: [Kind; 7] = [
+    Kind::Continental,
+    Kind::Mediterranean,
+    Kind::Highlands,
+    Kind::Plains,
+    Kind::LargeIslands,
+    Kind::SmallIslands,
+    Kind::Tournament,
+];
+
+#[derive(Debug)]
+pub struct Terrain {
+    pub kind: Kind,
+    pub width: f64,
+    pub starts: Vec<[f64; 2]>,
+    pub climate: u32,
+    seed: u32,
+}
+
+// Separate coordinate hashes keep terrain independent of evaluation order.
+fn mix(mut x: u32) -> u32 {
+    x = (x ^ (x >> 16)).wrapping_mul(0x7feb352d);
+    x = (x ^ (x >> 15)).wrapping_mul(0x846ca68b);
+    x ^ (x >> 16)
+}
+
+fn noise(seed: u32, x: f64, z: f64) -> f64 {
+    let ramp = |v: f64| {
+        let t = v - v.floor();
+        t * t * (3. - 2. * t)
+    };
+    let (u, v) = (ramp(x), ramp(z));
+    let (i, j) = (x.floor() as i32, z.floor() as i32);
+    let at = |a: i32, b: i32| {
+        f64::from(mix(seed
+            ^ (a as u32).wrapping_mul(0x9e3779b9)
+            ^ (b as u32).wrapping_mul(0x85ebca6b)))
+            / f64::from(u32::MAX)
+            * 2.
+            - 1.
+    };
+    let row = |b| at(i, b) * (1. - u) + at(i + 1, b) * u;
+    row(j) * (1. - v) + row(j + 1) * v
+}
+
+impl Terrain {
+    pub fn new(kind: u32, size: u32, seats: u32, seed: u32) -> Option<Self> {
+        let kind = *KINDS.get(kind as usize)?;
+        let width = *WIDTH.get(size as usize)?;
+        if !(1..=8).contains(&seats) {
+            return None;
+        }
+        let rotation = mix(seed ^ 0x54524e31) % 8;
+        let radius = if kind == Kind::Tournament && size == 0 {
+            0.4
+        } else {
+            0.33
+        };
+        let starts = (0..seats)
+            .map(|p| {
+                RING[((rotation + (p * 8 + seats / 2) / seats) % 8) as usize]
+                    .map(|v| v * width * radius)
+            })
+            .collect();
+        let climate = match mix(seed ^ 0x434c494d) % 10 {
+            0 => 1,
+            1 => 2,
+            _ => 0,
+        };
+        Some(Self {
+            kind,
+            width,
+            starts,
+            climate,
+            seed,
+        })
+    }
+
+    /// The shoreline is the zero contour. Negative heights are submerged.
+    pub fn height(&self, x: f64, z: f64) -> Option<f64> {
+        use Kind::*;
+        let half = self.width / 2.;
+        if !x.is_finite() || !z.is_finite() || x.abs() > half || z.abs() > half {
+            return None;
+        }
+        let (u, v) = (x / half, z / half);
+        let hill = noise(self.seed, u * 5., v * 5.);
+        let detail = noise(self.seed ^ 0x46494e45, u * 17., v * 17.);
+        let rough = hill * 0.75 + detail * 0.25;
+        let mut nearest = f64::INFINITY;
+        let mut shore = f64::INFINITY;
+        for &[a, b] in &self.starts {
+            let (dx, dz) = ((x - a) / half, (z - b) / half);
+            let d = dx * dx + dz * dz;
+            nearest = nearest.min(d);
+            shore = shore.min(if self.kind == SmallIslands {
+                dx * dx * 1.6 + dz * dz
+            } else {
+                d
+            });
+        }
+        let distance = nearest.sqrt() * half;
+        let raw = match self.kind {
+            Continental => (0.87 - u.abs().max(v.abs()) + rough * 0.09) * 28.,
+            Mediterranean => ((u * u + v * v).sqrt() - 0.44 + rough * 0.1) * 21.,
+            Highlands => 10. + rough * 9.5,
+            Plains => 2. + rough * 1.4,
+            LargeIslands | SmallIslands | Tournament => {
+                let radius = match self.kind {
+                    LargeIslands => 0.29,
+                    SmallIslands => 0.22,
+                    _ => 0.26,
+                };
+                let mut coast = radius - shore.sqrt() + rough * 0.03;
+                if self.kind == SmallIslands {
+                    let offset = hill * 0.07;
+                    coast =
+                        coast.max(0.13 - ((u - offset).powi(2) + v * v).sqrt() + detail * 0.025);
+                }
+                coast * 28.
+            }
+        };
+        // A flat starting area with a smooth transition to natural terrain.
+        let t = ((distance - 8.) / 3.).clamp(0., 1.);
+        Some(2. + (raw.clamp(-6., 20.) - 2.) * (t * t * (3. - 2. * t)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn all_starts_are_dry_separate_and_reachable_on_foot() {
+        for kind in 0..7 {
+            for size in 0..6 {
+                for seats in 1..=8 {
+                    for seed in [0, 42, u32::MAX] {
+                        let map = Terrain::new(kind, size, seats, seed).unwrap();
+                        for (i, &[x, z]) in map.starts.iter().enumerate() {
+                            for &[a, b] in &map.starts[..i] {
+                                assert!((a - x).hypot(b - z) > 32.)
+                            }
+                            for [dx, dz] in RING {
+                                for step in 0..=10 {
+                                    let t = f64::from(step) / 2.;
+                                    assert_eq!(map.height(x + dx * t, z + dz * t), Some(2.));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn tournament_boundary_and_dry_inland_maps() {
+        for size in 0..6 {
+            for kind in [2, 3, 6] {
+                let map = Terrain::new(kind, size, 8, 42).unwrap();
+                for i in -40i32..=40 {
+                    for j in -40i32..=40 {
+                        let h = map
+                            .height(
+                                f64::from(i) * map.width / 80.,
+                                f64::from(j) * map.width / 80.,
+                            )
+                            .unwrap();
+                        if kind != 6 {
+                            assert!(h > 0.)
+                        } else if i.abs().max(j.abs()) == 40 && size > 0 {
+                            assert!(h < 0.)
+                        }
+                    }
+                }
+                if kind == 6 && size == 0 {
+                    assert!(map.height(0., map.width / 2.).unwrap() > 0.)
+                }
+            }
+        }
+    }
+    #[test]
+    fn malformed_requests_have_no_terrain() {
+        for args in [(7, 0, 1), (0, 6, 1), (0, 0, 0), (0, 0, 9)] {
+            assert!(Terrain::new(args.0, args.1, args.2, 0).is_none())
+        }
+        let map = Terrain::new(1, 0, 2, 0).unwrap();
+        for x in [f64::NAN, f64::INFINITY, -64.01, 64.01] {
+            assert_eq!(map.height(x, 0.), None)
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::*;
+    use std::cell::RefCell;
+    thread_local! {static ACTIVE:RefCell<Option<Terrain>>=const{RefCell::new(None)};}
+
+    // One active terrain per WASM instance. Clear it on a rejected request.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_open(kind: u32, size: u32, seats: u32, seed: u32) -> f64 {
+        ACTIVE.with_borrow_mut(|current| {
+            *current = Terrain::new(kind, size, seats, seed);
+            current.as_ref().map_or(0., |t| t.width)
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_height(x: f64, z: f64) -> f64 {
+        ACTIVE.with_borrow(|current| {
+            current
+                .as_ref()
+                .and_then(|t| t.height(x, z))
+                .unwrap_or(f64::NAN)
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_start(player: usize, axis: usize) -> f64 {
+        ACTIVE.with_borrow(|current| {
+            current
+                .as_ref()
+                .and_then(|t| t.starts.get(player)?.get(axis))
+                .copied()
+                .unwrap_or(f64::NAN)
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_climate() -> u32 {
+        ACTIVE.with_borrow(|current| current.as_ref().map_or(u32::MAX, |t| t.climate))
+    }
+}

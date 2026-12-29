@@ -52,4 +52,25 @@ try{
     }
   }
   console.log('Tick 0: 32 native maps match Docker WASM in Chromium and 64 server starts across EE and AoC')
+  const terrain=execFileSync('cargo',['run','--locked','--quiet','--release','-p','earth-sim','--example','terrain'],
+    {encoding:'utf8',maxBuffer:4*1024*1024}).trim().split('\n').map(line=>JSON.parse(line))
+  const samples=await page.evaluate(async()=>{
+    const {instance}=await WebAssembly.instantiateStreaming(fetch('/earth_sim.wasm'))
+    const {terrain_open:open,terrain_height:height,terrain_start:start,terrain_climate:climate}=instance.exports
+    const rows=[]
+    for(let kind=0;kind<7;kind++)for(let size=0;size<6;size++){
+      for(const [seats,seed] of [[1,0],[2,42],[8,0xffffffff]]){
+        const width=open(kind,size,seats,seed),row=[width,climate()]
+        for(let p=0;p<seats;p++)row.push(start(p,0),start(p,1))
+        for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++)row.push(height(i*width/16,j*width/16))
+        rows.push(row)
+      }
+    }
+    if(open(7,0,2,0)!==0||!Number.isNaN(height(0,0))||!Number.isNaN(start(0,0)))
+      throw Error('Rejected map retained previous terrain')
+    return rows
+  })
+  assert.equal(samples.length,126)
+  for(const [index,row] of samples.entries())assert.deepEqual(row,terrain[index],'terrain '+index)
+  console.log('126 terrain layouts with 36,414 heights match native Rust')
 }finally{await browser.close()}

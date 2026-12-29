@@ -26,3 +26,5 @@ Der [native Befehlsstrom](docs/befehlsstrom.md) läuft im Vergleichstest für Pr
 5. **[Veröffentlichung prüfen](https://github.com/flathack/Earth-Empire/issues/88).** Vollständige Partien, acht Plätze, mehrere tausend Einheiten, Ladezeiten und Speicher messen. Ziel sind 60 FPS auf Gaming- und mindestens 30 FPS auf dokumentierter Mittelklasse-Hardware. Installation aus frischem Checkout und Wiederherstellung testen.
 
 Die [bisherige Anleitung](docs/prototyp.md) dokumentiert den Ausgangsstand. Ein Modul wird erst abgelöst, wenn sein Ersatz den Vergleich besteht oder jede beabsichtigte Änderung belegt ist. Frühere Messwerte gelten nur für die jeweils geprüfte Version.
+
+Der [Geländegenerator](docs/kartengenerator.md) für sieben Landschaften wird nativ und in Chromium geprüft. Die Lobby bietet weiterhin Fluss und Ebene an.
