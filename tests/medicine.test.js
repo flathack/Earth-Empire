@@ -172,24 +172,94 @@ test('all parts of the ward fit inside its construction circle',()=>{
   }
 })
 
-test('private comparison counts price deviations but rejects missing links',async()=>{
-  const {auditMedicine}=await import('../tools/medicine-audit.mjs')
+function medicalFixture(){
   const costs=[],effects=[],areas=[]
-  const fields={citizenCombat:['Angriff','Lebenspunkte','Lebenspunkte'],citizenSpeed:['Bewegung'],
-    population:['Bevölkerungsgrenze'],healing:['Bereichseffekt']}
   for(const t of medicalResearch){
     costs.push({Kennung:t.id,Zuordnungen:'b  Hospital',Block:t.epoch,Nahrung:t.price.food,
       Holz:t.price.wood??0,Stein:0,Gold:t.price.gold??0,Eisen:0,Zeit_roh:t.ticks*500})
-    const attrs=fields[t.id.slice(0,-1)]
-    for(const [i,Attribut] of attrs.entries())effects.push({Aktion:'Attribut',Forschung:t.id,Attribut,
-      Zielgebiet:t.healing?'b  Hospital':String(i),WertA:Attribut==="Angriff"?[3,2,2,3,3,3][t.citizenCombat-1]:5,WertB:0,Wirkbereich:t.id})
+    const add=(Attribut,Zielgebiet,WertA,WertB=0)=>effects.push({Aktion:'Attribut',Forschung:t.id,
+      Attribut,Zielgebiet,WertA,WertB,Wirkbereich:t.id})
+    if(t.citizenCombat){
+      const rank=t.citizenCombat
+      add('Lebenspunkte','Domestic Wolf',0,rank===5 ? 1.29 : rank<5 ? 0.7 : 1)
+      add('Angriff','Citizens 2',[3,2,2,3,3,3][rank-1])
+      add('Lebenspunkte','Citizens 1',0,rank<5 ? 0.7 : 1)
+    }
+    if(t.citizenSpeed)add('Bewegung','Citizens 1',.05)
+    if(t.population)add('Bevölkerungsgrenze','',5)
+    if(t.healing)add('Bereichseffekt','b  Hospital',0)
     if(t.healing)areas.push({Name:t.id,Radius_roh:[2,3,5,7,9][t.healing],F140:[2,3,4,5,7][t.healing]})
     if(t.requires)effects.push({Aktion:'Freischaltung',Forschung:t.requires,Zieltechnik:t.id})
   }
   const site={Kennung:'b  Hospital',Block:3,LP:1000,Nahrung:0,Holz:250,Stein:100,Gold:0,Eisen:0,Zeit_roh:110000}
+  return {costs,effects,site,areas}
+}
+
+test('private comparison counts price deviations but rejects missing links',async()=>{
+  const {auditMedicine}=await import('../tools/medicine-audit.mjs')
+  const {costs,effects,site,areas}=medicalFixture()
   const compare=()=>auditMedicine(costs,effects,[site],areas)
   costs[0].Gold++
   assert.deepEqual(compare(),{prices:17,population:4,radii:4,hpTargets:2,building:true})
   effects.pop()
   assert.throws(compare,/population4/)
+})
+
+test('hospital audit distinguishes citizen and dog effects at every rank',async()=>{
+  const {auditMedicine}=await import('../tools/medicine-audit.mjs')
+  for(const [id,target,change] of [
+    ['citizenCombat1','Citizens 2',{Zielgebiet:'Citizens 1'}],
+    ['citizenCombat2','Citizens 1',{WertB:.71}],
+    ['citizenCombat3','Domestic Wolf',{Zielgebiet:'Citizens 1'}],
+    ['citizenCombat4','Citizens 2',{WertA:2}],
+    ['citizenCombat5','Citizens 1',{WertB:1.29}],
+    ['citizenCombat5','Domestic Wolf',{WertB:1}],
+    ['citizenCombat6','Domestic Wolf',{WertA:''}],
+    ['citizenSpeed1','Citizens 1',{Zielgebiet:'Domestic Wolf'}],
+    ['citizenSpeed2','Citizens 1',{WertA:.04}],
+    ['citizenSpeed3','Citizens 1',{WertB:.05}],
+    ['citizenSpeed4','Citizens 1',{Zielgebiet:'Citizens 2'}],
+  ]){
+    const {costs,effects,site,areas}=medicalFixture()
+    Object.assign(effects.find(e=>e.Forschung===id&&e.Zielgebiet===target),change)
+    assert.throws(()=>auditMedicine(costs,effects,[site],areas),new RegExp(id))
+  }
+})
+
+for(const profile of ['EE','AoC'])test(profile+' saves just before a pulse on the edge of two hospitals',()=>{
+  const {game,site}=setup(profile,5)
+  const worker=find(game,'villager')
+  assert.equal(command(game,0,{type:'build',ids:[worker.id],kind:'hospital',x:site.x+6,z:site.z}),null)
+  run(game,300)
+  const sites=game.entities.filter(e=>e.type==='hospital')
+  assert.equal(sites.length,2)
+  assert.ok(sites.every(e=>!e.buildLeft))
+  Object.assign(worker,{x:site.x+3,z:site.z,hp:10,order:null})
+  const fog=updateVision(game)
+  const data={version:1,seats:['a','b'],game,fog,replay:recordFrom(game,fog)}
+  run(game,9)
+  assert.equal(worker.hp,10)
+  const copy=JSON.parse(JSON.stringify(data))
+  checkSave(copy)
+  for(const state of [game,copy.game]){
+    step(state)
+    assert.equal(find(state,'villager').hp,13)
+    run(state,10)
+    assert.equal(find(state,'villager').hp,16)
+  }
+  checkSave(copy)
+  assert.equal(checksum(game),checksum(copy.game))
+  assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+})
+
+test('hospital batches survive WASM growth and reuse with eight different owners',()=>{
+  const players=Array.from({length:8},(_,seat)=>({tech:Array.from({length:seat%5},(_,i)=>'healing'+(i+1))}))
+  const hospitals=players.map((_,owner)=>({type:'hospital',owner,x:owner*20.25,z:.375,hp:1}))
+  for(const size of [8,8192,8]){
+    const patients=Array.from({length:size},(_,i)=>({
+      type:'villager',owner:i%8,x:hospitals[i%8].x+2,z:.375,hp:1,maxHp:65,
+    }))
+    heal({players,entities:[...patients,...hospitals.toReversed()]})
+    for(const p of patients)assert.equal(p.hp,[3,4,5,6,8][p.owner%5])
+  }
 })

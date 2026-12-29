@@ -42,6 +42,7 @@ jobs:
       - run: node tests/catalogue.mjs
       - run: node tools/bench-movement.mjs
       - run: node tools/bench-haul.mjs
+      - run: node tools/bench-care.mjs
       - run: npx playwright install --with-deps chromium
       - run: node tools/check-abilities.mjs
       - run: docker compose up -d --build --wait

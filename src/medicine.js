@@ -22,18 +22,36 @@ export function strengthen(game,owner){
 }
 
 export function heal(game){
-  const centres=game.entities.filter(e=>e.type==='hospital'&&e.hp>0&&!e.buildLeft&&!e.planned)
-  if(!centres.length)return
-  const ranks=game.players.map(p=>medicalRank(p,'healing'))
-  for(const e of game.entities){
-    if(e.owner<0||e.hp<=0||e.hp>=e.maxHp||!['villager','soldier','dog'].includes(e.type))continue
-    for(const site of centres){
-      if(site.owner!==e.owner)continue
-      const hp=kernel.medical_restore(ranks[e.owner],e.hp,e.maxHp,e.x-site.x,e.z-site.z)
-      if(hp>e.hp){
-        e.hp=hp
-        break // The same patient can only receive one pulse per second.
-      }
-    }
+  const sites=game.entities.filter(e=>e.type==='hospital'&&e.hp>0&&!e.buildLeft&&!e.planned)
+  if(!sites.length)return
+  const patients=game.entities.filter(e=>e.owner>=0&&e.hp>0&&e.hp<e.maxHp&&
+    (e.type==='villager'||e.type==='soldier'||e.type==='dog'))
+  if(!patients.length)return
+  let levels=0
+  for(const [seat,player] of game.players.entries())levels|=medicalRank(player,'healing')<<(4*seat)
+
+  // Both allocations can grow memory. Obtain the views only afterwards.
+  const buildings=kernel.care_sites(sites.length)
+  const units=kernel.care_patients(patients.length)
+  const memory=kernel.memory.buffer
+  const positions=new Float64Array(memory,buildings,3*sites.length)
+  const owners=new Uint32Array(memory,buildings,6*sites.length)
+  for(let i=0;i<sites.length;i++){
+    const site=sites[i]
+    positions[3*i]=site.x
+    positions[3*i+1]=site.z
+    owners[6*i+4]=site.owner
   }
+  const health=new Float64Array(memory,units,5*patients.length)
+  const seats=new Uint32Array(memory,units,10*patients.length)
+  for(let i=0;i<patients.length;i++){
+    const e=patients[i]
+    health[5*i]=e.x
+    health[5*i+1]=e.z
+    health[5*i+2]=e.hp
+    health[5*i+3]=e.maxHp
+    seats[10*i+8]=e.owner
+  }
+  kernel.care_pulse(levels)
+  for(let i=0;i<patients.length;i++)patients[i].hp=health[5*i+2]
 }

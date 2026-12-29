@@ -26,8 +26,24 @@ Bei spätem Start sind Stufen aus früheren Epochen abgeschlossen. Ein Spielstan
 - `docker compose up --wait --build -d` und `GPU=1 node tests/hospital.mjs` prüfen EE auf Deutsch und AoC auf Englisch in Chromium mit Vulkan. In Epoche V zeigte das fertige Gebäude 1.500 TP, 13 m Sicht und 3 TP/s bei 3 m. Hygiene I kostete einmalig 300 Nahrung und 150 Gold. Das Limit stieg von 200 auf 205 und blieb nach dem Neuladen erhalten. Beide Ansichten erreichten rund 60 Bilder/s über je 90 Bildintervalle bei 1280 × 800 auf Linux mit GeForce RTX 5070 Ti. Das ist eine kurze Messung im Startdorf.
 - `node tools/check-progression.mjs --local` und `node tools/check-research.mjs` prüfen mit privaten Exporten Epochen, Preise, Dauer, Voraussetzungen, Angriffszuwächse, Heilwerte, Radien und Bevölkerungsboni. Der [Archivvergleich](regelkatalog.md) bestätigt die Zielfamilie des Hospitals in beiden Profilen.
 
+## Heilung im Rust-Kern
+
+Pro Sekunde übergibt der Server dem [Rust-Kern](../crates/earth-sim/src/care.rs) die aktiven Hospitäler und verletzten Landeinheiten. Rust sortiert die Gebäude nach Besitzer und X-Koordinate, grenzt die Suche binär ein und prüft dann den exakten Kreis. Die Reihenfolge der Weltobjekte und ihre freien Positionen bleiben erhalten. Nach dem ersten Treffer endet die Suche für diese Einheit.
+
+- `node --test tests/medicine.test.js` prüft einen Spielstand einen Takt vor der Heilung genau auf der gemeinsamen Kreisgrenze zweier Hospitäler. In beiden Profilen ergeben sich 10, 13 und 16 TP sowie gleiche Prüfsummen nach Laden und Replay. Ein weiterer Test wechselt bei acht Spielern von 8 auf 8.192 Patienten und zurück.
+- `GPU=1 node tests/care.mjs` öffnet zwei Browserprofile auf demselben Docker-Server. Drei Bürger bauen ein Hospital, ein gegnerischer Bürger verletzt den vierten und zieht sich zurück. Der Test vergleicht den vom Server gemeldeten TP-Zuwachs mit der Zahl der vergangenen Heilimpulse. In beiden Profilen stiegen die TP nach dem Rückzug in zwei Impulsen von 54 auf 60. Der Test lief auf der RTX 5070 Ti. Unter Software-Rendering kam ein Befehl zu spät an.
+- `node tools/bench-care.mjs` vergleicht die bisherige Einzelsuche und Rust/WASM für identische Momentaufnahmen. Die CI prüft die TP jeder Einheit. In den Zeiten sind die Übertragung zum WASM-Kern und das Zurückschreiben enthalten. Grafik, Netzwerk und übrige Simulation laufen dabei nicht.
+
+| Spieler | Verwundete | Hospitäler | Geheilt | Bisher in ms | Rust/WASM in ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 32 | 2 | 3 | 0,003 | 0,007 |
+| 8 | 2.048 | 8 | 50 | 0,106 | 0,074 |
+| 8 | 2.048 | 128 | 876 | 0,597 | 0,100 |
+
+Median aus 101 Impulsen nach 30 Aufwärmläufen, Ryzen 7 7800X3D, Node 26.8.1. Bei wenigen Hospitälern kann die Datenübergabe mehr Zeit kosten als die Suche einspart. In einer zweiten Messreihe mit acht Gebäuden lagen die Zeiten bei 0,057 und 0,066 ms. Bei 128 Gebäuden blieb der Vorteil in beiden Messreihen erhalten.
+
 ## Offene Vergleiche
 
-Die zwei Zielgruppen der TP-Forschung sind in den Tabellen getrennt. Für die Berechnung der TP-Zuwächse, die Kombination der Bewegungsboni, die Dauer zwischen Heilimpulsen und die Wirkung auf Verbündete fehlen kontrollierte Referenzpartien. Die pauschalen 10 TP sind vorläufig. Die älteren Messreihen zur Gebäudeforschung enthalten keine Hospitalproben.
+Der lokale Prüfer vergleicht die Zielgruppen und Koeffizienten jeder Stufe in beiden Profilen. Für Widerstandskraft V steht im zweiten Wertefeld bei Bürgern 1,00 und bei Hunden 1,29. Bei den übrigen fünf Stufen stimmen die beiden Felder je Stufe überein. Für die Berechnung der TP-Zuwächse, die Kombination der Bewegungsboni, die Dauer zwischen Heilimpulsen und die Wirkung auf Verbündete fehlen kontrollierte Referenzpartien. Die pauschalen 10 TP sind vorläufig. Die älteren Messreihen zur Gebäudeforschung enthalten keine Hospitalproben.
 
 Die Erweiterung ordnet dem Hospital in Epoche XV zusätzlich eine Forschung zur Weltraumreparatur zu. Der lokale Prüfer erwartet diesen Eintrag ausschließlich in AoC. Die Wirkung bleibt bei [#83](https://github.com/flathack/Earth-Empire/issues/83) offen.
