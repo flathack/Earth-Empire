@@ -5,7 +5,9 @@ const url=(process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room=test-'+Date.n
 const errors=[]
 // Record only command metadata and stock, never join packets or seat tokens.
 const research={sent:[],errors:[]}
+let firstSocket
 function traceResearch(socket){
+  firstSocket=socket
   socket.on('framesent',({payload})=>{
     const packet=JSON.parse(payload)
     if(packet.type==='command'&&packet.cmd.type==='research')
@@ -25,7 +27,7 @@ async function join(trace=false){
   if(trace)page.once('websocket',traceResearch)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
-  await page.goto(url+(process.env.LITE?'&lite&fps=1':''))
+  await page.goto(url+(process.env.LITE?'&lite&fps=0.1':''))
   await page.locator('#status').getByText(/online/).waitFor()
   return page
 }
@@ -37,10 +39,27 @@ try{
   await a.getByText('Spieler 1 · 2/2 online').waitFor()
   await b.getByText('Spieler 2 · 2/2 online').waitFor()
   try{
-    await a.getByRole('button',{name:/^Handaxt/}).click()
+    // On software renderers loading the second world can stall the first
+    // tab. Wait for fresh simulation traffic before issuing a single order.
+    await a.bringToFront()
+    const handAxe=a.getByRole('button',{name:/^Handaxt/})
+    await handAxe.focus()
+    const previous=research.latest.tick
+    await firstSocket.waitForEvent('framereceived',{timeout:15000,predicate:({payload})=>{
+      const packet=JSON.parse(payload)
+      return packet.type==='state'&&packet.game.tick>previous
+    }})
+    await Promise.all([
+      firstSocket.waitForEvent('framereceived',{timeout:15000,predicate:({payload})=>{
+        const packet=JSON.parse(payload)
+        return packet.type==='error'||packet.type==='state'&&packet.game.players[0]?.food===1100
+      }}),
+      handAxe.press('Enter')
+    ])
+    assert.deepEqual(research.errors,[])
     await a.locator('#stock').getByText('1100').waitFor()
     assert.equal(research.sent.length,1)
-    assert.deepEqual(research.errors,[])
+    assert.equal(research.sent[0].kind,'research')
     assert.ok(research.paid)
     console.log('Hand axe',research)
   }catch(error){
