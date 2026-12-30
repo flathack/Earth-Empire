@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {kindId} from './forts.js'
 import {kernel} from './kernel.js'
 import {finish} from './house.js'
 import {epochStyle} from './epoch-style.js'
@@ -278,8 +279,8 @@ export function fitWall(node,point,nearby,owner,preview=[]){
   function join(other,kind){
     const dx=other.x-point.x,dz=other.z-point.z
     const along=c*dx-s*dz,d=Math.abs(along)
-    if(d<.99||d>(kind==='gate'?2.55:kind==='tower'?2.22:2.001)||Math.abs(s*dx+c*dz)>.18)return
-    const reach=kind==='wall'?d/2:d-(kind==='gate'?1.36:.88)
+    const reach=kernel.wall_joint(kindId(kind),along,s*dx+c*dz)
+    if(!reach)return
     if(along<0&&d<negative){negative=d;left=reach}
     if(along>0&&d<positive){positive=d;right=reach}
   }
@@ -288,7 +289,9 @@ export function fitWall(node,point,nearby,owner,preview=[]){
     if(other.type==='wall'||other.type==='gate'||other.type==='tower')join(other,other.type)
   }
   for(const other of preview)join(other,'wall')
-  const mesh=node.children[0]
-  mesh.scale.x=(left+right+.014)/1.81
-  mesh.position.x=(right-left)/2
+  for(const mesh of node.children){
+    if(mesh.name!=='fort-masonry'&&mesh.name!=='fort-accents')continue
+    mesh.scale.x=(left+right+.014)/1.81
+    mesh.position.x=(right-left)/2
+  }
 }

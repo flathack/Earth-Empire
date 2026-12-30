@@ -4,6 +4,7 @@
 //! (prices, refunds, tower fire, upgrades, sight and Ishtar) explicit in the
 //! deterministic core. A wall chain leaves less than a pedestrian diameter
 //! between neighbours.
+pub mod joint;
 pub mod modernization;
 pub mod targeting;
 use crate::construction::building_refund;

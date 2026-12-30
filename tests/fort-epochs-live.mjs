@@ -5,7 +5,7 @@ import {playerView,updateVision} from '../src/visibility.js'
 
 function snapshot(profile){
   const game=createGame(2,{profile,startEpoch:3,stock:'river'})
-  const forts=[['wall',-16,9],['gate',-12,9],['tower',-18,9]]
+  const forts=[['wall',-16,9],['gate',-14.68,9.99],['tower',-20,9]]
   const ids=[]
   for(const [type,x,z] of forts){
     const id=game.nextId++
@@ -65,10 +65,21 @@ try{
       const modern=ghosts()
       if(modern.length!==line.length||modern.some(n=>n.userData.previewStyle!==3)||
         modern[0].children[0].geometry===line[0].children[0].geometry)throw Error('stale preview')
+      const verifyTrim=node=>{
+        const masonry=node.getObjectByName('fort-masonry'),trim=node.getObjectByName('fort-accents')
+        if(!trim||trim.scale.x!==masonry.scale.x||trim.position.x!==masonry.position.x)
+          throw Error('detached wall trim')
+      }
+      for(const section of modern)verifyTrim(section)
       client.preview('wall',0)
       await wait()
       if(ghosts().length!==1||ghosts()[0].userData.previewStyle!==3)throw Error('stale cached preview')
       const changed=nodes()
+      const end=changed.find(n=>n.userData.id===ids[0])
+      verifyTrim(end)
+      if(Math.abs(end.rotation.y+Math.atan2(.99,1.32))>1e-6||
+        Math.abs(end.children[0].position.x-(1.65-1.36-.905)/2)>1e-6)
+        throw Error('detached gate end')
       if(changed.length!==3)throw Error('changed forts missing')
       for(const node of changed){
         const current=look.get(node.userData.id)
@@ -76,6 +87,11 @@ try{
         if(current&&current.length===next.length&&current.every((v,i)=>v===next[i]))throw Error('epoch did not change masonry')
         if(!node.children.at(-1).visible)throw Error('selection lost')
       }
+      const existing=new Set(scene.children)
+      sync({...after,tick:after.tick+1,entities:after.entities.filter(e=>e.id!==ids[0])})
+      await wait()
+      const rubble=scene.children.find(n=>!existing.has(n)&&n.position.x===-16&&n.position.z===9)
+      if(!rubble||Math.abs(rubble.rotation.y-end.rotation.y)>1e-6)throw Error('lost wall axis at destruction')
       return {count:changed.length}
     },snapshot(profile))
     assert.equal(result.count,3)

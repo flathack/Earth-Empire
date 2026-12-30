@@ -70,3 +70,11 @@ test('ruins follow terrain, cap their scene entries and clear on reset',()=>{
   assert.equal(layer.count(),0)
   assert.equal(scene.children.length,0)
 })
+
+test('fallen forts retain the last visible axis, including zero',()=>{
+  const scene=new T.Scene(),layer=ruins(scene,()=>0)
+  for(const type of ['wall','gate','tower'])for(const facing of [0,-.61,1.23]){
+    layer.add({id:9,type,x:-7.325,z:2.9,facing})
+    assert.equal(scene.children.at(-1).rotation.y,facing)
+  }
+})

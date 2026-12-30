@@ -26,7 +26,20 @@ Beide Endpunkte eines Mauerzugs bleiben frei. Bei 1 bis 48 Metern verteilt der [
 
 Fertige Tore lassen eigene und gegenseitig verbündete Fußtruppen passieren. Feinde müssen den Weg außen herum nehmen oder eine Bresche schlagen. Der Turm fügt der nächsten feindlichen Fußtruppe im Umkreis von neun Metern alle zehn Schritte 12 Schadenspunkte zu. Bei gleicher Entfernung entscheidet die kleinere Objektkennung. Das [Ischtar-Tor](wunder-effekte.md) erhöht die maximalen Trefferpunkte fertiger Befestigungen um 50 Prozent, im Turniermodus um 100 Prozent. Der Verlust der letzten Kopie hebt die Verstärkung wieder auf.
 
-Torbögen, Mauerköpfe und die durchgehenden Steinlagen richten sich nach der freien Richtung des Mauerzugs. Die Ausrichtung wird nur beim Zeichnen aus den benachbarten Mauerpositionen abgeleitet; sie wird nicht gespeichert und ändert weder Baukosten noch Wegfindung. Vorschau, Bauphasen und Zerstörung verwenden dieselbe Richtung. Für ein einzelnes Bauwerk oder nach dem Verlust aller Nachbarn bleibt die letzte Ausrichtung erhalten. Eigene und verbündete Einheiten passieren Tore an geraden und schrägen Mauerzügen; Feinde umgehen sie. Die Mauerstücke sind entlang der Zugachse länger als tief, die Torbögen liegen auf derselben Achse und die Steinlagen laufen in Richtung des Zugs.
+### Freie Maueranschlüsse
+
+Torbögen, Mauerköpfe und Steinlagen folgen der Richtung des Mauerzugs. Die Achse ergibt sich zuerst aus benachbarten Mauerstücken. Steht ein einzelnes Stück direkt an einem eigenen Tor oder Turm, kann es auch nach einem Wiederbeitritt dessen Richtung aus den beiden Mittelpunkten bestimmen. Ohne Nachbarn bleibt die letzte bekannte Richtung im laufenden Client erhalten. Sie wird nicht gespeichert.
+
+[Rust](../crates/earth-sim/src/forts/joint.rs) berechnet die Naht zu jedem Nachbarn in lokalen Metern. Zwei Mauerstücke treffen sich auf halber Strecke. Am Tor endet die Mauer 1,36 m und am Turm 0,88 m vor der jeweiligen Mitte. Das sind Maße der aktuellen Modelle. Steinlagen, Holzbalken und Metallbeschläge werden gemeinsam angepasst. Auswahlring, Bauplatz und Kollisionsfläche bleiben unverändert. Eigene und verbündete Einheiten passieren das Tor, Feinde umgehen es.
+
+Der [Browsertest](../tests/fort-epochs-live.mjs) wechselt in beiden Profilen von Epoche III nach XII. Er prüft die Vorschau, die Auswahl und einen schrägen Toranschluss mit 1,65 m Abstand. Bei der Zerstörung behalten die Trümmer die letzte sichtbare Achse. Die [Geometrietests](../tests/fort-orientation.test.js) prüfen zusätzlich die halbfertige Mauer, verschiedene Epochen, den Verlust eines Nachbarn und unveränderte Auswahlringe.
+
+[Zwei Clients](../tests/forts.mjs) haben den schrägen Umbau und Wiederbeitritt in Docker Compose mit Chromium 151 bei 1280 × 800 auf der RTX 5070 Ti geprüft. Gemessen wurden 60 Bildcallbacks direkt nach dem Neuladen. Das ist eine kurze Stichprobe bei kleiner Siedlung.
+
+| Profil | Ansicht nach dem Umbau | Bildcallbacks pro Sekunde |
+| --- | --- | ---: |
+| EE | [Nahansicht](bilder/befestigungen/EE-near.jpg) · [Übersicht](bilder/befestigungen/EE-strategic.jpg) | 59,0 |
+| AoC | [Nahansicht](bilder/befestigungen/AoC-near.jpg) · [Übersicht](bilder/befestigungen/AoC-strategic.jpg) | 60,0 |
 
 ### Mauer in ein Tor umwandeln
 

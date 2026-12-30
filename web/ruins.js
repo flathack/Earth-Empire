@@ -172,11 +172,11 @@ export function ruinModel(type){
 
 export function ruins(scene,height,limit=48){
   const active=[]
-  function add({id,type,x,z}){
+  function add({id,type,x,z,facing}){
     if(!hasRuin(type)||!Number.isFinite(x)||!Number.isFinite(z))return
     const node=ruinModel(type)
     node.position.set(x,height(x,z),z)
-    node.rotation.y=(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
+    node.rotation.y=Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
     scene.add(node)
     active.push(node)
     if(active.length>limit){

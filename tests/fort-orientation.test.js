@@ -152,3 +152,36 @@ test('wall skins meet at shared midpoints without moving selections or bridging 
     assert.equal(node.children[0].position.x,0)
   }
 })
+
+test('a lone end follows its pier on first load, with all epoch trim attached',()=>{
+  const wall={id:1,type:'wall',owner:0,x:1.125,z:-4.7,hp:450}
+  for(const [type,d,width] of [['gate',1.5,1.36],['gate',2.4,1.36],['tower',2.12,.88]]){
+    const pier={...wall,id:2,type,x:wall.x+.8*d,z:wall.z+.6*d}
+    const entities=[wall,pier]
+    const facing=wallFacing(wall,entities)
+    assert.ok(near(facing,lineFacing(wall,pier)))
+    for(const changes of [{hp:0},{owner:1},{planned:true},{x:8}]){
+      assert.equal(wallFacing(wall,[wall,{...pier,...changes}],.2),.2)
+    }
+    for(const epoch of [6,9,12]){
+      const root=fortModel('wall',0x4398cc,epoch)
+      root.rotation.y=facing
+      const ring=new T.Group()
+      root.add(ring)
+      const [masonry,trim]=root.children
+      for(const progress of [.5,1]){
+        fortProgress(root,progress)
+        fitWall(root,wall,entities,0)
+        assert.equal(trim.visible,progress===1)
+        assert.equal(trim.position.x,masonry.position.x)
+        assert.equal(trim.scale.x,masonry.scale.x)
+        assert.ok(close(trim.position.x+.905*trim.scale.x,d-width+.007))
+        assert.equal(ring.position.x,0)
+        assert.equal(ring.scale.x,1)
+      }
+      fitWall(root,wall,[wall],0)
+      assert.equal(trim.position.x,0)
+      assert.equal(trim.scale.x,masonry.scale.x)
+    }
+  }
+})
