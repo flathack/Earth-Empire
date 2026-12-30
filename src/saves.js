@@ -13,7 +13,7 @@ import {validQueueEdit} from '../web/production.js'
 import {hasWater} from '../web/terrain-rules.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
-import {buildTicks,buildPrice,checkSite} from '../web/construction.js'
+import {buildTicks,buildPrice,checkSite,validRunway} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
@@ -122,6 +122,9 @@ function validateTimeline(game,replay){
           !Number.isSafeInteger(target)||target<=0||target===ids[0])
           throw new IncompatibleSave('Ungültiger Heldenbefehl')
       }
+      if(name==='orders'&&entry.cmd.runway!==undefined&&
+        (entry.cmd.type!=='build'||!validRunway(entry.cmd.runway,entry.cmd.kind,game.aviation)))
+        throw new IncompatibleSave('Ungültige Ausrichtung der Landebahn')
       if(name==='orders'&&entry.cmd.type==='palisades'){
         const {player,tick,cmd}=entry
         if(game.players[player]?.palisades!==1||!validPalisadesOrder(cmd)||!palisadesReady(casts.get(player),tick))
@@ -165,6 +168,7 @@ function validAirfields(game){
   if(game.aviation!==undefined&&(game.scenario||![1,2].includes(game.aviation)||
     !kernel.airfield_available(game.aviation,game.settings?.endEpoch,game.settings?.profile==='AoC')))return false
   for(const site of game.entities??[]){
+    if(!validRunway(site?.runway,site?.type,game.aviation))return false
     if(site?.type!=='airfield')continue
     const p=game.players[site.owner]
     if(!p||!Number.isInteger(site.owner)||

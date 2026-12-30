@@ -6,7 +6,7 @@ import {frigates,frigateStatsFor} from './navy.js'
 import {ferryLabels,ferryQueue} from './ferry-labels.js'
 import {hunterOrder,hunters} from './submarine.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
-import {gateStatus} from './construction.js'
+import {gateStatus,runwaySite} from './construction.js'
 import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {buildBlock,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
@@ -380,6 +380,9 @@ function beginBuild(kind){
   signals.cancel()
   building=kind
   scene.preview(kind==='settlement'?foundation(game,player):kind,player)
+  if(kind==='airfield'&&game.aviation===2)return notice(lang==='de'?
+    'Klicken zum Bauen · Ziehen zum Ausrichten der Piste · Esc zum Abbrechen':
+    'Click to build · Drag to orient the runway · Esc to cancel',0)
   if(kind==='wall')return notice(lang==='de'?'Mauer ziehen oder Einzelstück setzen · Esc zum Abbrechen':'Drag a wall or click for one section · Esc to cancel',0)
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   notice(kind==='dock'||kind==='navalYard'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
@@ -1435,6 +1438,7 @@ $('map').oncontextmenu=e=>{
 let anchor=null,direction=null
 function endGesture(){
   scene.wallAnchor(null)
+  scene.runwayAnchor(null)
   anchor=null;direction=null;start=null;box.hidden=true;scene.march()
 }
 // A pointer held across a loss must not turn into an order on release.
@@ -1472,12 +1476,13 @@ canvas.onpointerdown=e=>{
   }
   canvas.setPointerCapture(e.pointerId)
   start=[e.clientX,e.clientY]
+  if(building==='airfield'&&game.aviation===2&&e.button===0)scene.runwayAnchor(anchor=scene.ground(...start))
   if(building==='wall'&&e.button===0)scene.wallAnchor(anchor=scene.ground(...start))
   if(e.button===2&&!observer()&&!building&&!rallySite&&$('formation'))anchor=scene.ground(...start)
 }
 canvas.onpointermove=e=>{
   if(e.buttons===2)return dragMarch(e)
-  if(!start||e.buttons!==1||building==='wall')return
+  if(!start||e.buttons!==1||building==='wall'||building==='airfield')return
   const [x,y]=start
   box.hidden=false
   Object.assign(box.style,{left:Math.min(x,e.clientX)+'px',top:Math.min(y,e.clientY)+'px',width:Math.abs(e.clientX-x)+'px',height:Math.abs(e.clientY-y)+'px'})
@@ -1493,6 +1498,7 @@ canvas.onpointerup=e=>{
     endGesture()
     return
   }
+  const runwayStart=building==='airfield'&&e.button===0?anchor:null
   const wallStart=building==='wall'&&Math.hypot(x-u,y-v)>=8?anchor:null
   endGesture()
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)
@@ -1574,7 +1580,10 @@ canvas.onpointerup=e=>{
       else notice('Ungeeignetes Gebäude')
     }else if(e.button===0){
       if(wallStart)send('wallLine',{version:game.forts,x:wallStart.x,z:wallStart.z,endX:hit.x,endZ:hit.z,append:e.shiftKey})
-      else send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey})
+      else if(runwayStart){
+        if(Number.isFinite(hit.x)&&Number.isFinite(hit.z))
+          send('build',{kind,...runwaySite(runwayStart,hit),append:e.shiftKey})
+      }else send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey})
       if(e.shiftKey)beginBuild(kind)
     }
   }else if(e.button===2&&ids.length){

@@ -137,3 +137,61 @@ test('walkable strip reserves its real outline in both build orders, including o
   }
   assert.equal(check({...plot('villager',8,13),owner:1},field),undefined)
 })
+
+test('rotated terminal, bank and crossing strips use the same local coordinates',()=>{
+  const north={version:1,yaw:Math.PI/2}
+  const field={type:'airfield',owner:0,x:0,z:16,hp:1,runway:north}
+  const check=(site,entities=[],type='airfield')=>checkSite(entities,0,type,site,{},Infinity,2).error
+  assert.equal(check({...field,x:45.125}),undefined)
+  assert.equal(check({...field,x:45.125,runway:undefined}),'position')
+  assert.equal(check({...field,z:13.99}),'position')
+  assert.equal(check({...field,z:14}),undefined)
+  assert.equal(check({x:1.06,z:24},[field],'house'),'occupied')
+  assert.equal(check({x:8,z:17},[field],'house'),undefined)
+  const across={...field,x:8,z:22,runway:undefined}
+  assert.equal(check(across,[field]),'occupied')
+  assert.equal(check(field,[across]),'occupied')
+})
+
+test('drag heading survives construction, enemy contact, save and replay, rejects malformed orders',()=>{
+  const game=createGame(2,{profile:'AoC',startEpoch:15})
+  const fog=updateVision(game),data={game,fog,seats:['a','b'],version:1,replay:recordFrom(game,fog)}
+  const cmd={...build,runway:{version:1,yaw:.236788292}}
+  for(const runway of [null,{},[],{version:2,yaw:0},{...cmd.runway,extra:1},
+    ...[4,-4,Infinity,NaN,null,'0'].map(yaw=>({version:1,yaw}))]){
+    const before=checksum(game)
+    assert.ok(command(game,0,{...cmd,runway}))
+    assert.equal(checksum(game),before)
+  }
+  assert.ok(command(game,0,{...cmd,kind:'house'}))
+  assert.ok(command({...game,aviation:1},0,cmd))
+  assert.equal(command(game,0,cmd),null)
+  recordOrder(data,0,1,cmd)
+  const id=game.entities.at(-1).id
+  advance(data,240)
+  const saved=roundTrip(data)
+  assert.equal(checksum(replay(saved.replay,game.tick)),checksum(game))
+  const field=saved.game.entities.find(e=>e.id===id)
+  assert.deepEqual(field.runway,cmd.runway)
+  const contact=playerView(game,1,updateVision(game,data.fog)[1])
+  assert.equal(contact.entities.some(e=>e.id===id),false)
+  const scout=game.entities.find(e=>e.owner===1&&e.type==='villager')
+  Object.assign(scout,{x:cmd.x+4,z:cmd.z})
+  const seen=playerView(game,1,updateVision(game,data.fog)[1]).entities.find(e=>e.id===id)
+  assert.deepEqual(seen.runway,cmd.runway)
+  saved.replay.orders[0].cmd.runway.version=3
+  assert.throws(()=>checkSave(saved),IncompatibleSave)
+  saved.replay.orders[0].cmd.runway.version=1
+  field.runway.yaw=Math.PI/2
+  assert.throws(()=>checkSave(saved),IncompatibleSave)
+})
+
+test('turning along the generated coast clears the water without shifting the build point',()=>{
+  const game=createGame(2,{profile:'EE',startEpoch:10,mapType:'generated',terrainKind:1,mapSize:2,seed:42})
+  const site={...build,x:-58.02345,z:-5.01234}
+  assert.equal(command(game,0,site),'position')
+  const runway={version:1,yaw:Math.PI/2}
+  assert.equal(command(game,0,{...site,runway}),null)
+  const field=game.entities.at(-1)
+  assert.deepEqual([field.x,field.z,field.runway],[site.x,site.z,runway])
+})

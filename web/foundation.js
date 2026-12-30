@@ -5,9 +5,9 @@ import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.j
 
 // Visual supports only. Keep the simulation's continuous hit and collision
 // footprint intact. Local -Z points towards the launch on a generated shore.
-export function foundationPlan(settings,type,x,z,extended=false){
+export function foundationPlan(settings,type,x,z,extended=false,yaw=0){
   const dock=isShoreBuilding(type),exit=dock&&landing(settings,x,z)
-  const angle=exit?Math.atan2(x-exit.x,z-exit.z):0
+  const angle=exit?Math.atan2(x-exit.x,z-exit.z):extended?yaw:0
   const s=Math.sin(angle),c=Math.cos(angle)
   const ground=(u,v)=>terrainHeight(settings,x+c*u+s*v,z-s*u+c*v)
   const radius=footprint({type,owner:0})
@@ -105,8 +105,9 @@ export function supports(type,preview,aviation){
   }
   let plan
   mesh.place=(settings,node,point)=>{
-    if(!plan||point.x!==plan.x||point.z!==plan.z){
-      plan=foundationPlan(settings,type,point.x,point.z,extended)
+    const yaw=point.runway?.yaw??0
+    if(!plan||point.x!==plan.x||point.z!==plan.z||extended&&plan.angle!==yaw){
+      plan=foundationPlan(settings,type,point.x,point.z,extended,yaw)
       mesh.count=0
       if(dock)timber(plan)
       else masonry(plan)

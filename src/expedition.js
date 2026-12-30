@@ -56,7 +56,7 @@ export function expedition(view,town,own){
     if(!town&&settings.terrainKind===5&&
       !kernel.expedition_outer_shore(points.beach.x,points.beach.z,worldSize(settings)))continue
     if(town&&(dock?distance(dock,points.site)>.01:
-      checkSite(view.entities,town.owner,'dock',points.site,settings).error))continue
+      checkSite(view.entities,town.owner,'dock',points.site,settings,Infinity,view.aviation).error))continue
     return {...points,dock,...fleet,origin,guard}
   }
   if(!town)return fleet

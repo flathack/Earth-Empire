@@ -416,6 +416,22 @@ pub(crate) mod wasm {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.surface([x, z], r, water)))
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_runway(x: f64, z: f64, yaw: f64) -> bool {
+        if !yaw.is_finite() || yaw.abs() > std::f64::consts::PI {
+            return false;
+        }
+        let (s, c) = yaw.sin_cos();
+        // One disc covers each metre of the 1.6-wide strip, including corners.
+        ACTIVE.with_borrow(|t| {
+            t.as_ref().is_some_and(|t| {
+                (-10..10).all(|i| {
+                    let u = f64::from(i) + 0.5;
+                    t.site([x + c * u + s * 1.06, z - s * u + c * 1.06], 0.95)
+                })
+            })
+        })
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn terrain_site(x: f64, z: f64, r: f64) -> bool {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.site([x, z], r)))
     }

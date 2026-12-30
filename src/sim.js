@@ -231,6 +231,7 @@ export function command(game,owner,cmd,chainStart) {
   if (!(eligible&(1<<owner))) return 'finished'
   if(cmd.type==='diplomacy'||cmd.type==='tribute'||cmd.type==='resign')
     return playerOrder(game,owner,cmd,activeMask(game,eligible),sides(game))
+  if(cmd.runway!==undefined&&(cmd.type!=='build'||cmd.kind!=='airfield'||cmd.target!==undefined))return 'invalid'
   const selectedGroup=selectCommand(game.entities,owner,cmd)
   if(selectedGroup.error)return selectedGroup.error
   const {units,candidate}=selectedGroup
@@ -511,6 +512,7 @@ export function command(game,owner,cmd,chainStart) {
       // The order and its payment stay identical for both civic stages.
       const stage=structure==='settlement'?foundation(game,owner):structure
       const site = spawn(game,stage,owner,x,z)
+      if(cmd.runway)site.runway={version:1,yaw:cmd.runway.yaw}
       Object.assign(site,receipt)
       if(p.insurance===1)site.insured=structure
       // Before staffed towns (3a881d0) granaries had no staff field.

@@ -28,7 +28,7 @@ import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder} from './wonders.js'
-import {checkSite,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
+import {runwaySite,checkSite,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
@@ -559,6 +559,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(isShoreBuilding(e.type)){
         alignDock(node,e,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='airfield'){
+        node.rotation.y=e.runway?.yaw??0
         airfieldProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='stable'){
         stableProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
@@ -649,6 +650,8 @@ export async function view(canvas,map,onRecovered,measure){
   const ghosts=new Map(),cursor=new T.Vector2()
   let ghost,kind,owner,onValidAim,overMap=false
   const sections=[]
+  let runwayStart
+  function runwayAnchor(point){runwayStart=point}
   let wallStart
   function wallAnchor(point){
     wallStart=point
@@ -659,6 +662,7 @@ export async function view(canvas,map,onRecovered,measure){
     landing.reset(type==='landing'?report:undefined)
     onValidAim=Object.hasOwn(patterns,type)?report:undefined
     wallAnchor(null)
+    runwayAnchor(null)
     morale.preview(type)
     if(ghost)ghost.visible=false
     kind=type
@@ -753,10 +757,13 @@ export async function view(canvas,map,onRecovered,measure){
     ray.setFromCamera(cursor,camera)
     ghost.visible=overMap&&!!terrainHit(sitePoint)
     if(!ghost.visible)return
+    const runway=runwayStart&&kind==='airfield'?runwaySite(runwayStart,sitePoint):null
+    if(runway)sitePoint.copy(runwayStart)
+    if(kind==='airfield')ghost.rotation.y=runway?.runway?.yaw??0
     ghost.position.copy(sitePoint)
     if(isShoreBuilding(kind))alignDock(ghost,sitePoint)
-    else if(generated)ghost.getObjectByName('ground-support').place(generated,ghost,sitePoint)
-    const points=wallStart?wallLine(wallStart,sitePoint):[sitePoint]
+    else if(generated)ghost.getObjectByName('ground-support').place(generated,ghost,runway??sitePoint)
+    const points=wallStart?wallLine(wallStart,sitePoint):[runway??sitePoint]
     const facing=wallStart?lineFacing(wallStart,sitePoint):0
     if(isFort(kind)){
       ghost.rotation.y=wallStart?facing:
@@ -1122,5 +1129,5 @@ export async function view(canvas,map,onRecovered,measure){
   })
   return {previewCitizens(canvas,choice,seat,epoch,portraitGroup){
     if(!contextLost())civicPortrait(renderer,canvas,choice,colors[seat],epoch,portraitGroup)
-  },onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
+  },onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,runwayAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
 }
