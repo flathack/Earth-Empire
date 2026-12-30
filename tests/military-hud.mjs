@@ -16,6 +16,15 @@ try{
     const errors=[],orders=[]
     let game
     const site=()=>game.entities.find(e=>e.owner===0&&e.type==='stable')
+    // The server keeps producing while Chromium renders the tooltip.
+    // Count each paid elephant exactly once, including completed orders.
+    const checkProduction=expected=>{
+      const queue=site().queue
+      assert.ok(queue.every(job=>job.unit==='war-elephant'))
+      const trained=game.entities.filter(e=>e.owner===0&&e.type==='soldier'&&e.unit==='war-elephant')
+      assert.equal(queue.length+trained.length,expected)
+      return trained.length
+    }
     page.on('pageerror',error=>errors.push(error.message))
     page.on('websocket',socket=>{
       socket.on('framereceived',({payload})=>{
@@ -62,8 +71,7 @@ try{
       await elephant.evaluate(button=>{for(let i=0;i<5;i++)button.click()})
       await page.locator(train+'[data-blocked=resources]:disabled').waitFor()
       assert.equal(game.players[0].gold,20)
-      assert.equal(site().queue.length,6)
-      assert.ok(site().queue.every(job=>job.unit==='war-elephant'))
+      checkProduction(6)
       const reason=await elephant.locator('span').getAttribute('data-reason')
       assert.match(reason,de?/Rohstoffe fehlen.*60 Gold/:/Insufficient resources.*60 Gold/)
       assert.ok((await elephant.getAttribute('aria-description')).includes(reason))
@@ -71,16 +79,24 @@ try{
       await elephant.evaluate(button=>button.click())
       await elephant.hover()
       await snap('shortage')
+      // Exercise both the queued and completed states on fast runners too.
+      if(profile==='AoC'){
+        const deadline=Date.now()+20000
+        while(!checkProduction(6)){
+          if(Date.now()>deadline)throw Error('Missing trained elephant')
+          await page.waitForTimeout(100)
+        }
+      }
       await page.locator('#actions [data-command=cancel]').click()
       await page.locator(train+':enabled').waitFor()
       assert.equal(game.players[0].gold,100)
-      assert.equal(site().queue.length,5)
+      const completed=checkProduction(5)
       assert.equal(await elephant.locator('span').getAttribute('data-reason'),'')
       assert.doesNotMatch(await elephant.getAttribute('aria-description'),/60 Gold/)
       assert.equal(orders.filter(cmd=>cmd.type==='train').length,6)
       assert.equal(orders.filter(cmd=>cmd.type==='cancel').length,1)
       assert.deepEqual(errors,[])
-      console.log(profile,lang,'six paid orders, shortage and cancellation refund verified')
+      console.log(profile,lang,'six paid orders, shortage and cancellation refund verified', {completed})
     }catch(error){
       await snap('error').catch(()=>{})
       console.error(errors,orders)
