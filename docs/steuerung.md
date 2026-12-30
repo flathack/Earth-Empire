@@ -141,7 +141,7 @@ Wähle einen fertigen eigenen Hafen. Der türkise Kreis zeigt, wo Fischer- und T
 
 ## Propheten
 
-Wähle einen einzelnen eigenen Propheten. **Sturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren. **Esc** beendet die Zielwahl.
+Wähle einen einzelnen eigenen Propheten. **Feuersturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren. **Esc** beendet die Zielwahl.
 
 ## Epochenwechsel
 

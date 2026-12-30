@@ -245,7 +245,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const goal=state.mission?.camera
     if(goal)show(goal,goal.r,0xffd66c)
-    for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='storm'?0x9bd5ff:0xf6965a)
+    for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='storm'?(state.faith===3?0xff532e:0x9bd5ff):0xf6965a)
     for(;count<circles.length;count++)circles[count].visible=false
   }
   let tickAt=0,crowded=false,chartDirty=true
@@ -579,7 +579,7 @@ export async function view(canvas,map,onRecovered,measure){
       targetRing.visible=true
       targetRing.position.copy(sitePoint)
       targetRing.scale.setScalar(patterns[kind].radius)
-      targetRing.material.color.setHex(invocationTarget(game,caster,sitePoint)?0x80e4c4:0xff744e)
+      targetRing.material.color.setHex(invocationTarget(game,caster,sitePoint,kind)?0x80e4c4:0xff744e)
       return
     }
     if(!ghost)return

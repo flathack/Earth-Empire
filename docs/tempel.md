@@ -5,19 +5,19 @@ Ab der Vorzeit können Bürger in beiden Profilen einen Tempel frei bauen. Das a
 ![Tempel mit Schutzkreis und den ersten beiden Forschungen](bilder/tempel.jpg)
 
 - **Priester** auswählen und einen sichtbaren Gegner in Reichweite rechts anklicken. Nach drei Sekunden wechselt ein geeigneter Soldat die Seite. Verlust von Sicht oder Reichweite, Universitätsschutz, Tod, Bewegung, Stopp oder fehlende freie Plätze unterbrechen die Bekehrung. Der neue Besitzer braucht Platz einschließlich aller reservierten Einheiten.
-- **Propheten** auswählen, Sturm oder Erdbeben anklicken und einen Punkt in Reichweite wählen. Sturm kostet 40 Energie und trifft viermal für je 6 TP in 5 m. Erdbeben kostet 70 Energie und trifft dreimal für je 12 TP in 7 m. Der erste Impuls folgt nach einer Sekunde. Eine Unterbrechung davor verbraucht die reservierte Energie. Ein ausgelöstes Gebiet bleibt nach dem Tod des Propheten bestehen. Eigene und verbündete Ziele bleiben verschont. Jedes fertige eigene Tempelgebäude schützt gegen beide Katastrophen.
+- **Propheten** auswählen und einen Punkt für den Feuersturm oder einen Landpunkt für das Erdbeben anklicken. Der Feuersturm trifft Gebäude und Schiffe. Mauern, Tore und Türme bleiben verschont. Das Erdbeben trifft Gebäude und Befestigungen. **Beide Fähigkeiten können eigene und verbündete Ziele beschädigen.** Jeder fertige Tempel schützt die Umgebung unabhängig vom Besitzer. Der erste Impuls folgt nach einer Sekunde. Eine Unterbrechung davor verbraucht die reservierte Energie. Ein ausgelöstes Gebiet bleibt nach dem Tod des Propheten bestehen.
 
 ![Prophet nach dem ersten Impuls mit Reichweite, Energievorrat und Erholung](bilder/sturm.jpg)
 
 ## Ziele und Wartezeit
 
-Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Sturm** oder **Erdbeben**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt ausschließlich Entfernung und Kartengrenze. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
+Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Feuersturm** oder **Erdbeben**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt Entfernung, Kartengrenze und beim Erdbeben die Landfläche. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
 
 Die Befehlshilfe nennt fehlende Energie und die Zeit bis zur nächsten möglichen Aktivierung in Spielsekunden. Erholung und Regeneration laufen gleichzeitig. Der Rust-Kern berücksichtigt den nächsten vollen Sekundenwechsel der Partie sowie die aktuelle Forschungsstufe. Bei einer neuen Forschung oder einem anderen Auftrag aktualisiert sich die Prognose. Der Server prüft beim Auslösen Reichweite, Erholung und Energie erneut.
 
 ![Erdbeben vor der Auslösung mit Reichweite und Wirkungsradius](bilder/steuerung/erdbeben.jpg)
 
-![Restzeit bis zum nächsten Sturm und fehlende Energie nach dem Erdbeben](bilder/steuerung/energie.jpg)
+![Restzeit bis zum nächsten Feuersturm und fehlende Energie nach dem Erdbeben](bilder/steuerung/energie.jpg)
 
 ## Stand der Spielregeln
 
@@ -44,7 +44,35 @@ Die lokalen Tabellen beider Profile bestätigen die Bauwerte und die Ausbildung 
 
 Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Einheiten verwenden die gleichen Verbesserungen. Bei geänderten maximalen TP bleibt die Lebensfraktion aufgerundet erhalten. Propheten regenerieren alle zehn Takte zwei Energie bis 100. Mit Standhaftigkeit 4 steigt die Rate auf drei. Eine Universität der Zielseite schützt vor Bekehrung. Die Gebäudefreigabe gilt im Szenario für fertige Kasernen, Bogenschießplätze, Wohnhäuser, Universitäten, Hospitäler und Tempel. Laufende Aufträge und Sammelpunkte des alten Besitzers werden entfernt. Zentren, Baustellen, Wirtschaftsgebäude und Schiffe bleiben ausgenommen. Priester und Propheten können derzeit keine Transportboote nutzen.
 
-[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue Spiele tragen in EE `faith: 1` und in AoC `faith: 2`. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
+[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 3`. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
+
+## Katastrophen im Gefecht
+
+Die [Messreihe](../tests/calamities.test.js) läuft nach `npm run build:kernel` mit `node --test tests/calamities.test.js`. Sie misst das eigene Spiel über normale Aufträge, prüft die Änderung der Lebenspunkte in jedem Takt und vergleicht den geladenen Zustand und das Replay mit dem ununterbrochenen Lauf. Die folgende Tabelle gilt bei einfacher Geschwindigkeit für EE und AoC in Version 3.
+
+| Fähigkeit | Energie | Radius | Impulse ab Auftrag | Schaden je Impuls | Summe |
+|---|---:|---:|---|---:|---:|
+| Feuersturm | 40 | 5 m | 1, 2, 3 und 4 s | 6 | 24 |
+| Erdbeben | 70 | 7 m | 1, 2 und 3 s | 12 | 36 |
+
+Die Erholung dauert einschließlich Auslösung vier Sekunden. Die Regeneration läuft parallel alle zehn Takte bis zum Maximum von 100. Bei Auftrag auf der vollen Spielsekunde dauert das vollständige Nachladen nach einem Feuersturm 20 s und nach einem Erdbeben 35 s. Mit Standhaftigkeit IV in AoC dauert es 14 bzw. 24 s.
+
+| Start in | Reichweite | Tempelschutz | Energie pro Sekunde |
+|---|---:|---:|---:|
+| I | 16 m | 8 m | 2 |
+| III | 18 m | 9 m | 2 |
+| V | 18 m | 10 m | 2 |
+| VII | 20 m | 11 m | 2 |
+| X sowie XIV in EE | 22 m | 12 m | 2 |
+| XV in AoC nach Kauf von Standhaftigkeit IV | 22 m | 12 m | 3 |
+
+Die 24 Kombinationen prüfen jeweils den exakten Rand und einen Millimeter darüber, sowohl für das Ziel als auch für Treffer und Schutz. Vier weitere Tests prüfen unter anderem Wasser, ältere Regeln, eigene und verbündete Bauwerke sowie unfertige Tempel. Die Reichweite einer Forschungsstufe gilt bei einem Start in ihrer Epoche erst nach dem Kauf.
+
+Das Grundspielhandbuch S. 132–134 beschreibt Ziele, Schaden an beiden Seiten und Schutzgebiete. Die lokale Patchbeschreibung Abschnitt M nimmt Mauern und Türme ausdrücklich vom Feuersturm aus. Tore zählen in Flusswacht zu den Befestigungen. Die Schutzprüfung erfolgt für jedes getroffene Objekt und jeden Impuls. Ein geschützter Zielpunkt sperrt die Auslösung derzeit nicht. Der Feuersturm bleibt eine Punktwahl ohne Ausbreitung. Reichweiten, Kosten, Regeneration und Zeiten sind Messwerte der eigenen Simulation und müssen im Original überprüft werden.
+
+`node tools/check-calamities.mjs` vergleicht lokal die privaten Tabellen Katastrophen und Techniklinks. Alle 23 Grunddatensätze stimmen zwischen EE und AoC überein. Sechs Prophetenaktionen sind gemeinsam, die siebte in AoC ist laut Erweiterungshandbuch S. 14 der Meteorsturm gegen Raumschiffe in Epoche XV. Die unbenannten Felder F140 und F220 sind bei den mutmaßlichen Einträgen für Feuer und Erdbeben verschieden. Ihre Einheiten und Bedeutung sind ungeklärt. Weitere Fähigkeiten und der Referenzvergleich stehen in [#241](https://github.com/flathack/Earth-Empire/issues/241).
+
+Am 30.12.2026 bestätigte `node tests/temple.mjs` in Docker die deutsche und englische Bedienung einschließlich Zielvorschau und Warnhinweis. EE und AoC erreichten in den gespeicherten Zuständen und Replays identische Prüfsummen nach 527 bzw. 529 Schritten. Bei 1280 × 800 mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D zeigte der Spielzähler während des Bebens 58 bzw. 57 FPS. Beide Tests liefen parallel. Das sind Momentaufnahmen.
 
 ## Reproduktion
 
@@ -57,7 +85,7 @@ Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Ei
 
 ## Erweiterung und offene Abweichungen
 
-Neue AoC-Partien verwenden Tempelversion 2. Epoche XV ergänzt zwei Stufen mit jeweils 30 Takten. Die lokalen Tabellen bestätigen Kosten, Dauer, Vorgänger und Wirkungsziele. Der Prüfer zählt in AoC 30 Stufen und 20 direkte Freischaltungen. EE und ältere AoC-Spielstände mit Version 1 behalten 28 Tempelstufen. Auch in Warteschlangen und Wiederholungen sind die beiden Erweiterungen dort unzulässig.
+In AoC ist die Tempelforschung ab Version 2 erweitert. Epoche XV ergänzt zwei Stufen mit jeweils 30 Takten. Die lokalen Tabellen bestätigen Kosten, Dauer, Vorgänger und Wirkungsziele. Der Prüfer zählt in AoC 30 Stufen und 20 direkte Freischaltungen. EE und ältere AoC-Spielstände mit Version 1 behalten 28 Tempelstufen. Auch in Warteschlangen und Wiederholungen sind die beiden Erweiterungen dort unzulässig.
 
 | Vorgänger | Forschung | Gold | Vorläufige Wirkung |
 | --- | --- | ---: | --- |

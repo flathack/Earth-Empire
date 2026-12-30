@@ -469,7 +469,10 @@ function selectionInfo(e,p,zones,job,jobName,progress){
 const invocationButtons=new Map()
 function refreshInvocations(player,unit){
   for(const [kind,button] of invocationButtons){
-    const {wait,reason,title}=invocationStatus(player,unit,kind,game.tick,lang)
+    const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang)
+    const title=game.faith===3?details+' · '+(lang==='de'?
+      (kind==='quake'?'Bauwerke an Land':'Gebäude und Schiffe')+' · Auch eigene und verbündete Ziele':
+      (kind==='quake'?'Structures on land':'Buildings and ships')+' · Includes own and allied targets'):details
     if(button.title===title)continue
     button.title=title
     button.setAttribute('aria-description',title)
@@ -725,7 +728,8 @@ function refresh(){
   if(units.length===1&&e.type==='prophet'){
     for(const kind of disasters){
       const f=patterns[kind]
-      const spell=action(kind,names[kind]+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
+      const name=game.faith===3&&kind==='storm'?(lang==='de'?'Feuersturm':'Firestorm'):names[kind]
+      const spell=action(kind,name+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
         building=kind;scene.preview(kind,player);notice('Ziel anklicken · Esc zum Abbrechen',0)
       })
       invocationButtons.set(kind,spell)
@@ -1143,10 +1147,12 @@ canvas.onpointerup=e=>{
       scene.confirm(hit,'attack')
     }else if(disasters.includes(kind)){
       if(e.button===0){
-        if(!invocationTarget(game,party()[0],hit)){
+        if(!invocationTarget(game,party()[0],hit,kind)){
           building=kind
           scene.preview(kind,player)
-          notice(lang==='de'?'Außer Reichweite · Neues Ziel wählen · Esc':'Out of range · Choose another target · Esc',0)
+          notice(kind==='quake'&&game.faith===3?
+            (lang==='de'?'Land in Reichweite wählen · Esc':'Choose land in range · Esc'):
+            (lang==='de'?'Außer Reichweite · Neues Ziel wählen · Esc':'Out of range · Choose another target · Esc'),0)
           return
         }
         send('invoke',{kind,x:hit.x,z:hit.z})

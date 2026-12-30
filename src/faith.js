@@ -2,7 +2,8 @@ import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
 import {invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
-import {buildingHealth,scaledHealth} from '../web/building-stats.js'
+import {isFort} from '../web/forts.js'
+import {buildingHealth,scaledHealth,isBuilding} from '../web/building-stats.js'
 export {validCentre} from '../web/faith.js'
 import {population,populationCost} from '../web/population.js'
 import {protectedByUniversity} from '../web/research.js'
@@ -119,8 +120,12 @@ export function faithStep(game,byId,hostile){
     if(field.next!==game.tick)continue
     const quake=field.kind==='quake'
     for(const e of game.entities){
-      if(!e.hp||e.planned||!hostile(game,field.owner,e.owner))continue
-      const ward=wards.some(w=>w.owner===e.owner&&near(e,w,templeRadius(game.players[w.owner])))
+      if(!e.hp||e.planned)continue
+      if(game.faith===3){
+        const category=e.type==='boat'?3:isFort(e.type)?2:isBuilding(e.type)?1:0
+        if(e.owner<0||!kernel.calamity_target(quake,category))continue
+      }else if(!hostile(game,field.owner,e.owner))continue
+      const ward=wards.some(w=>(game.faith===3||w.owner===e.owner)&&near(e,w,templeRadius(game.players[w.owner])))
       e.hp=kernel.disaster_hit(e.hp,quake,e.x-field.x,e.z-field.z,ward)
     }
     field.next+=10

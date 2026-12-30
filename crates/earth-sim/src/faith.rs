@@ -30,6 +30,7 @@ pub extern "C" fn faith_enabled(revision: u32, expansion: bool, epoch: u32) -> b
     match revision {
         1 => (1..=14).contains(&epoch),
         2 => expansion && (1..=15).contains(&epoch),
+        3 => (1..=14).contains(&epoch) || expansion && epoch == 15,
         _ => false,
     }
 }
@@ -198,6 +199,14 @@ pub extern "C" fn disaster_hit(hp: f64, quake: bool, dx: f64, dz: f64, protected
     (hp - f64::from(disaster_stat(quake, 3))).max(0.)
 }
 
+/// Temple v3, manual pp. 132–134 and Gold readme section M.
+/// 1 = ordinary structure, 2 = fortification, 3 = vessel. Land units,
+/// resources and unbuilt plans are outside both damage classes.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn calamity_target(quake: bool, category: u32) -> bool {
+    matches!((quake, category), (_, 1) | (true, 2) | (false, 3))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -269,6 +278,20 @@ mod tests {
         assert!(faith_permit(2, true, false, 1, 1));
         assert!(!faith_permit(3, true, false, 1, 1));
         assert!(!faith_permit(1, true, true, 1, 2));
+    }
+    #[test]
+    fn calamity_targets_and_research_versions() {
+        for quake in [true, false] {
+            for category in 0..=4 {
+                assert_eq!(
+                    calamity_target(quake, category),
+                    category == 1 || category == if quake { 2 } else { 3 }
+                );
+            }
+        }
+        assert!(faith_enabled(3, false, 14));
+        assert!(!faith_enabled(3, false, 15));
+        assert!(faith_enabled(3, true, 15));
     }
     #[test]
     fn interruption_and_pulses() {

@@ -150,8 +150,9 @@ test('conversion respects fog, private commands, teams and simultaneous casts',(
   assert.equal(order(game,first,'convert',cmd),'recovering')
 })
 
-test('storm pulses survive a save and the prophet, and respect temple protection',()=>{
+test('legacy storm pulses survive a save and the prophet, and respect temple protection',()=>{
   const {game}=setup('EE',1)
+  game.faith=1
   const prophet=train(game,'prophet'),enemy=find(game,'soldier',1)
   const {x,z}=prophet
   Object.assign(enemy,{x:x+5,z})
