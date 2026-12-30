@@ -46,7 +46,7 @@ Nach `npm ci`, `npm run build:kernel` und dem Compose-Start prüfen `node --test
 
 Das mitgelieferte Grundspielhandbuch, gedruckte Seite 28, beschreibt unter „Map Type“ und „Map Size“ die Landschaften und Größen. Die Spielerzahlen sind Empfehlungen. Die Ausnahme bei kleinsten Turnierinseln erlaubt Kontakt zum Kartenrand. Eine Häufigkeit für Winter und Wüste oder exakte Abmessungen lassen sich daraus nicht ableiten. Im Erweiterungshandbuch liegt noch kein unabhängiger Nachweis für dieselben Parameter vor.
 
-| ID | Landschaft | Höhenfunktion der Version 3 |
+| ID | Landschaft | Höhenfunktion der Versionen 3 und 4 |
 | --- | --- | --- |
 | 0 | Kontinent | Land mit umgebender Küste |
 | 1 | Mittelmeer | Binnenmeer mit geschlossenem Landring |
@@ -56,17 +56,29 @@ Das mitgelieferte Grundspielhandbuch, gedruckte Seite 28, beschreibt unter „Ma
 | 5 | Kleine Inseln | Schmalere Inseln und eine freie Insel in der Mitte |
 | 6 | Turnierinseln | Wasser am Rand ab Small, Randkontakt bei Tiny |
 
-Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272, 352 und 448 Meter Seitenlänge. Die [Großkarten](grosskarten.md) ergänzen 768 und 1024 Meter. Die Klimakennungen 0, 1 und 2 stehen für gemäßigt, Winter und Wüste. Die Gewichtung 8 zu 1 zu 1 und die acht möglichen Richtungen der Startplätze sind eigene Testparameter. Unterschiede zu Originalpartien müssen noch gemessen werden.
+Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272, 352 und 448 Meter Seitenlänge. Die [Großkarten](grosskarten.md) ergänzen 768 und 1024 Meter. Die Klimakennungen 0, 1 und 2 stehen für gemäßigt, Winter und Wüste. Die acht möglichen Startrichtungen sind eine eigene Entscheidung.
+
+## Klima und Bauflächen
+
+Neue Karten verwenden Geländeversion 4. Die [lokalen Kartenskripte](recherche/kartenskripte.md) prüfen zuerst 55 für gemäßigt und anschließend 45 für Winter. Rust zieht für die zweite Prüfung unabhängig. Bei den Startwerten 0 bis 99.999 ergibt das 54.949 gemäßigte, 20.183 winterliche und 24.868 trockene Karten. Die tatsächliche Verteilung im Original bleibt unter #334 offen. Winter und Wüste haben noch dieselben grünen Baumkronen wie gemäßigte Karten (#335).
+
+Spielstände und Replays mit Version 3 behalten die Gewichtung 80/10/10. Alte Atlaslinks ohne Versionsangabe öffnen die aktuelle Fassung und können ein anderes Klima anzeigen. Geländeform und Rohstoffpositionen bleiben gleich. Ein gespeicherter AoC-Lauf der Vorversion mit Startwert 2 bestand die Wiederholung über 100 Ticks.
+
+Der [Messbericht](bench/terrain66.json) trennt sechs Grundgrößen und zwei Großkarten je Landschaft. Pro Größe liefen die Paare (Plätze, Startwert) (1, 0), (2, 42) und (8, 4294967295). Die 48.552 Höhenproben reichen von −6 bis 20 m. Von 43.008 Hauspositionen waren 22.906 vom Gelände her geeignet und 20.817 auch mit Startobjekten frei. Die 16 × 16 Messpunkte pro Karte liegen bei 37 und 63 Prozent der jeweiligen Zellbreite und -tiefe. Gebäude bleiben frei platzierbar. Der Bericht zählt Rohstoffobjekte einschließlich neutraler Vorkommen.
+
+Alle 440 Küstenplätze erhielten einen Hafenvorschlag, alle 176 Binnenplätze blieben ohne Vorschlag. Die größte Abweichung der Hafenkoordinaten zwischen Rust und Chromium betrug 1,42 × 10⁻¹⁴ m bei einer Toleranz von 10⁻¹⁰ m. Höhen, Startobjekte und Bauentscheidungen stimmten exakt überein. Der separate Klimatest über 1.024 Startwerte ergab 549 gemäßigte, 207 winterliche und 268 trockene Karten.
+
+Nach dem Kernel-Build und Compose-Start erzeugt `node tests/kernel.mjs` den Bericht unter `build/terrain66.json`. Mit `cargo test -p earth-sim climate_streams -- --nocapture` lässt sich der größere Klimatest wiederholen. `node --test tests/climate.test.js` prüft den Versionswechsel für beide Profile. Die Browserläufe `MAP_SEED=2 node tests/generated-match.mjs` und `MAP_SEED=7 node tests/generated-match.mjs` prüfen Winter und Wüste mit jeweils zwei Clients.
 
 ## Verteilung
 
 Jeder Platz erhält dieselbe Startausstattung wie auf der bisherigen Ebene mit Stadt, Kaserne, vier Bürgern, zwei Soldaten, Beeren, je einem Vorkommen von Stein, Eisen und Gold, zwölf Bäumen sowie Wild. Eine Fläche von 11,5 Metern Radius bleibt eben. Die Abstände der Startvorräte sind für alle Plätze einer Karte gleich. Zusätzliche Vorkommen und Baumgruppen hängen von Gelände und Größe ab. Die Zufallsströme für Waldformen, Startwald und Vorkommen sind getrennt. Die Verteilung außerhalb der Startorte ist asymmetrisch. Für jeden Start an einer Wasserkarte sucht der Generator in acht Richtungen einen Fischgrund mit mindestens einem halben Meter Tiefe und acht untergetauchten Nachbarpunkten.
 
-Die Ressourcenfassung 2 und die Geländefassung 3 gelten für Vorschau und Spiel. Die alten Fluss- und Ebenenpartien behalten ihre bisherigen Regeln. Der Vergleich mit den Startmengen und Laufwegen der Gold Edition steht noch aus.
+Die Ressourcenfassung 2 und die Geländefassung 4 gelten für Vorschau und Spiel. Die alten Fluss- und Ebenenpartien behalten ihre bisherigen Regeln. Der Vergleich mit den Startmengen und Laufwegen der Gold Edition steht noch aus.
 
 ## Schnittstelle und Prüfung
 
-`terrain_open(kind, size, seats, seed)` liefert die Breite oder 0 bei ungültigen Parametern. Pro WASM-Instanz ist eine Landschaft aktiv. `terrain_start(player, axis)` liefert die Koordinaten x und z über Achse 0 und 1. `terrain_climate()` liefert die Klimakennung. `terrain_height(x, z)` wertet beliebige Weltkoordinaten relativ zur Kartenmitte aus. Negative Höhen liegen unter Wasser. Ungültige Positionen liefern NaN. Das Abtasten für Tests schränkt die freie Gebäudeplatzierung nicht ein.
+`terrain_open(kind, size, seats, seed)` liefert die Breite oder 0 bei ungültigen Parametern. `terrain_open_revision(kind, size, seats, seed, revision)` unterstützt Version 3 und 4. Pro WASM-Instanz ist eine Landschaft aktiv. `terrain_start(player, axis)` liefert die Koordinaten x und z über Achse 0 und 1. `terrain_climate()` liefert die Klimakennung. `terrain_height(x, z)` wertet beliebige Weltkoordinaten relativ zur Kartenmitte aus. Negative Höhen liegen unter Wasser. Ungültige Positionen liefern NaN. Das Abtasten für Tests schränkt die freie Gebäudeplatzierung nicht ein.
 
 `terrain_rows()` erzeugt die Objektliste und gibt die Länge in 64-Bit-Gleitkommazahlen zurück. `terrain_ptr()` liefert den Zeiger auf Tripel aus Typnummer, x und z. Vor der nächsten Anfrage auslesen. Die ersten 24 Tripel pro Platz folgen der Reihenfolge des bisherigen Szenarios. Danach kommen die zusätzlichen Vorkommen, das Wild und gegebenenfalls Fisch.
 

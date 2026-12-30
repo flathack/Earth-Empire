@@ -53,7 +53,7 @@ docker compose up -d --build --wait
 
 Wird der Download der Spieldateien unterbrochen, lädt der Browser die Seite einmal neu. Bei erneutem Fehler **Erneut versuchen** wählen. Raum und Einstellungen in der Adresse bleiben erhalten.
 
-Auf Wasserkarten zeigt der Atlas auf Wunsch [Hafenvorschläge](docs/kartengenerator.md#hafenvorschläge) mit erreichbaren Fischgründen. Im Kartenatlas eine Landschaft und mindestens zwei Plätze wählen, dann **Lobby mit dieser Karte öffnen** anklicken. Für eine gemeinsame Partie denselben Raum in zwei Browserprofilen öffnen. Zum Beenden `docker compose down` ausführen. [Spielstände](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Volume erhalten. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
+Im [Kartenatlas](docs/kartengenerator.md#klima-und-bauflächen) kannst du mit Startwert 2 im Winter und mit 7 in der Wüste spielen. Auf Wasserkarten zeigt der Atlas auf Wunsch [Hafenvorschläge](docs/kartengenerator.md#hafenvorschläge) mit erreichbaren Fischgründen. Im Kartenatlas eine Landschaft und mindestens zwei Plätze wählen, dann **Lobby mit dieser Karte öffnen** anklicken. Für eine gemeinsame Partie denselben Raum in zwei Browserprofilen öffnen. Zum Beenden `docker compose down` ausführen. [Spielstände](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Volume erhalten. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
 
 ## Entwicklung
 

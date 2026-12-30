@@ -1,0 +1,404 @@
+{
+  "revision": 4,
+  "climateSeeds": 1024,
+  "climateCounts": [
+    549,
+    207,
+    268
+  ],
+  "maxPortDeltaM": 1.4210854715202004e-14,
+  "groups": [
+    {
+      "kind": 0,
+      "firstSize": 0,
+      "maps": 18,
+      "climates": [
+        12,
+        6,
+        0
+      ],
+      "starts": 66,
+      "harbors": 66,
+      "minHeightM": -5.819517141502926,
+      "maxHeightM": 20,
+      "heightSamples": 5202,
+      "submerged": 1685,
+      "houseSamples": 4608,
+      "terrainSuitable": 3049,
+      "freeHouseSites": 2760,
+      "resources": {
+        "stone": 432,
+        "iron": 426,
+        "gold": 426,
+        "tree": 3642,
+        "berries": 66,
+        "deer": 66,
+        "fish": 66
+      }
+    },
+    {
+      "kind": 0,
+      "firstSize": 6,
+      "maps": 6,
+      "climates": [
+        4,
+        2,
+        0
+      ],
+      "starts": 22,
+      "harbors": 22,
+      "minHeightM": -5.819517141502926,
+      "maxHeightM": 20,
+      "heightSamples": 1734,
+      "submerged": 564,
+      "houseSamples": 1536,
+      "terrainSuitable": 1134,
+      "freeHouseSites": 1065,
+      "resources": {
+        "stone": 1252,
+        "iron": 1249,
+        "gold": 1249,
+        "tree": 10245,
+        "berries": 22,
+        "deer": 22,
+        "fish": 22
+      }
+    },
+    {
+      "kind": 1,
+      "firstSize": 0,
+      "maps": 18,
+      "climates": [
+        12,
+        6,
+        0
+      ],
+      "starts": 66,
+      "harbors": 66,
+      "minHeightM": -6,
+      "maxHeightM": 20,
+      "heightSamples": 5202,
+      "submerged": 750,
+      "houseSamples": 4608,
+      "terrainSuitable": 3653,
+      "freeHouseSites": 3359,
+      "resources": {
+        "stone": 432,
+        "iron": 426,
+        "gold": 426,
+        "tree": 3645,
+        "berries": 66,
+        "deer": 66,
+        "fish": 66
+      }
+    },
+    {
+      "kind": 1,
+      "firstSize": 6,
+      "maps": 6,
+      "climates": [
+        4,
+        2,
+        0
+      ],
+      "starts": 22,
+      "harbors": 22,
+      "minHeightM": -6,
+      "maxHeightM": 20,
+      "heightSamples": 1734,
+      "submerged": 250,
+      "houseSamples": 1536,
+      "terrainSuitable": 1279,
+      "freeHouseSites": 1207,
+      "resources": {
+        "stone": 1252,
+        "iron": 1249,
+        "gold": 1249,
+        "tree": 10246,
+        "berries": 22,
+        "deer": 22,
+        "fish": 22
+      }
+    },
+    {
+      "kind": 2,
+      "firstSize": 0,
+      "maps": 18,
+      "climates": [
+        12,
+        6,
+        0
+      ],
+      "starts": 66,
+      "harbors": 0,
+      "minHeightM": 1.783566331635793,
+      "maxHeightM": 17.9223591846295,
+      "heightSamples": 5202,
+      "submerged": 0,
+      "houseSamples": 4608,
+      "terrainSuitable": 3103,
+      "freeHouseSites": 2833,
+      "resources": {
+        "stone": 429,
+        "iron": 423,
+        "gold": 423,
+        "tree": 3614,
+        "berries": 66,
+        "deer": 66,
+        "fish": 0
+      }
+    },
+    {
+      "kind": 2,
+      "firstSize": 6,
+      "maps": 6,
+      "climates": [
+        4,
+        2,
+        0
+      ],
+      "starts": 22,
+      "harbors": 0,
+      "minHeightM": 1.783566331635793,
+      "maxHeightM": 17.9223591846295,
+      "heightSamples": 1734,
+      "submerged": 0,
+      "houseSamples": 1536,
+      "terrainSuitable": 1536,
+      "freeHouseSites": 1468,
+      "resources": {
+        "stone": 1252,
+        "iron": 1249,
+        "gold": 1249,
+        "tree": 10246,
+        "berries": 22,
+        "deer": 22,
+        "fish": 0
+      }
+    },
+    {
+      "kind": 3,
+      "firstSize": 0,
+      "maps": 18,
+      "climates": [
+        12,
+        6,
+        0
+      ],
+      "starts": 66,
+      "harbors": 0,
+      "minHeightM": 0.7891571436094855,
+      "maxHeightM": 3.167505564050663,
+      "heightSamples": 5202,
+      "submerged": 0,
+      "houseSamples": 4608,
+      "terrainSuitable": 4608,
+      "freeHouseSites": 4308,
+      "resources": {
+        "stone": 432,
+        "iron": 426,
+        "gold": 426,
+        "tree": 3645,
+        "berries": 66,
+        "deer": 66,
+        "fish": 0
+      }
+    },
+    {
+      "kind": 3,
+      "firstSize": 6,
+      "maps": 6,
+      "climates": [
+        4,
+        2,
+        0
+      ],
+      "starts": 22,
+      "harbors": 0,
+      "minHeightM": 0.7891571436094855,
+      "maxHeightM": 3.167505564050663,
+      "heightSamples": 1734,
+      "submerged": 0,
+      "houseSamples": 1536,
+      "terrainSuitable": 1536,
+      "freeHouseSites": 1468,
+      "resources": {
+        "stone": 1252,
+        "iron": 1249,
+        "gold": 1249,
+        "tree": 10246,
+        "berries": 22,
+        "deer": 22,
+        "fish": 0
+      }
+    },
+    {
+      "kind": 4,
+      "firstSize": 0,
+      "maps": 18,
+      "climates": [
+        12,
+        6,
+        0
+      ],
+      "starts": 66,
+      "harbors": 66,
+      "minHeightM": -6,
+      "maxHeightM": 4.73687481961181,
+      "heightSamples": 5202,
+      "submerged": 4086,
+      "houseSamples": 4608,
+      "terrainSuitable": 961,
+      "freeHouseSites": 756,
+      "resources": {
+        "stone": 247,
+        "iron": 245,
+        "gold": 241,
+        "tree": 2145,
+        "berries": 66,
+        "deer": 66,
+        "fish": 66
+      }
+    },
+    {
+      "kind": 4,
+      "firstSize": 6,
+      "maps": 6,
+      "climates": [
+        4,
+        2,
+        0
+      ],
+      "starts": 22,
+      "harbors": 22,
+      "minHeightM": -6,
+      "maxHeightM": 5.983542434744841,
+      "heightSamples": 1734,
+      "submerged": 1362,
+      "houseSamples": 1536,
+      "terrainSuitable": 354,
+      "freeHouseSites": 311,
+      "resources": {
+        "stone": 695,
+        "iron": 694,
+        "gold": 694,
+        "tree": 5701,
+        "berries": 22,
+        "deer": 22,
+        "fish": 22
+      }
+    },
+    {
+      "kind": 5,
+      "firstSize": 0,
+      "maps": 18,
+      "climates": [
+        12,
+        6,
+        0
+      ],
+      "starts": 66,
+      "harbors": 66,
+      "minHeightM": -6,
+      "maxHeightM": 3.3929125811469074,
+      "heightSamples": 5202,
+      "submerged": 4671,
+      "houseSamples": 4608,
+      "terrainSuitable": 449,
+      "freeHouseSites": 294,
+      "resources": {
+        "stone": 168,
+        "iron": 162,
+        "gold": 158,
+        "tree": 1508,
+        "berries": 66,
+        "deer": 66,
+        "fish": 66
+      }
+    },
+    {
+      "kind": 5,
+      "firstSize": 6,
+      "maps": 6,
+      "climates": [
+        4,
+        2,
+        0
+      ],
+      "starts": 22,
+      "harbors": 22,
+      "minHeightM": -6,
+      "maxHeightM": 4.146594218599356,
+      "heightSamples": 1734,
+      "submerged": 1564,
+      "houseSamples": 1536,
+      "terrainSuitable": 182,
+      "freeHouseSites": 157,
+      "resources": {
+        "stone": 487,
+        "iron": 485,
+        "gold": 484,
+        "tree": 4003,
+        "berries": 22,
+        "deer": 22,
+        "fish": 22
+      }
+    },
+    {
+      "kind": 6,
+      "firstSize": 0,
+      "maps": 18,
+      "climates": [
+        12,
+        6,
+        0
+      ],
+      "starts": 66,
+      "harbors": 66,
+      "minHeightM": -6,
+      "maxHeightM": 4.069108477365882,
+      "heightSamples": 5202,
+      "submerged": 4307,
+      "houseSamples": 4608,
+      "terrainSuitable": 759,
+      "freeHouseSites": 564,
+      "resources": {
+        "stone": 230,
+        "iron": 227,
+        "gold": 224,
+        "tree": 2026,
+        "berries": 66,
+        "deer": 66,
+        "fish": 66
+      }
+    },
+    {
+      "kind": 6,
+      "firstSize": 6,
+      "maps": 6,
+      "climates": [
+        4,
+        2,
+        0
+      ],
+      "starts": 22,
+      "harbors": 22,
+      "minHeightM": -6,
+      "maxHeightM": 5.143542434744842,
+      "heightSamples": 1734,
+      "submerged": 1438,
+      "houseSamples": 1536,
+      "terrainSuitable": 303,
+      "freeHouseSites": 267,
+      "resources": {
+        "stone": 639,
+        "iron": 638,
+        "gold": 637,
+        "tree": 5226,
+        "berries": 22,
+        "deer": 22,
+        "fish": 22
+      }
+    }
+  ]
+}

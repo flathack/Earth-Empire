@@ -9,7 +9,7 @@ pub mod scouting;
 pub mod sites;
 mod travel;
 pub use resources::RESOURCE_VERSION;
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 // Save files and invitations refer to these widths by index. Append only.
 const WIDTH: [f64; 8] = [128., 160., 208., 272., 352., 448., 768., 1024.];
 
@@ -86,8 +86,43 @@ fn noise(seed: u32, x: f64, z: f64) -> f64 {
     row(j) * (1. - v) + row(j + 1) * v
 }
 
+// Keep revision 3 saves visually stable. In revision 4 the second
+// climate test is conditional, with a separate draw for winter.
+fn climate(seed: u32, revision: u32) -> Option<u32> {
+    let first = mix(seed ^ 0x434c494d);
+    match revision {
+        3 => Some(match first % 10 {
+            0 => 1,
+            1 => 2,
+            _ => 0,
+        }),
+        4 => {
+            let below = |draw: u32, pct: u64| u64::from(draw) * 100 < (pct << 32);
+            Some(if below(first, 55) {
+                0
+            } else if below(mix(seed ^ 0x57494e54), 45) {
+                1
+            } else {
+                2
+            })
+        }
+        _ => None,
+    }
+}
+
 impl Terrain {
     pub fn new(kind: u32, size: u32, seats: u32, seed: u32) -> Option<Self> {
+        Self::with_revision(kind, size, seats, seed, VERSION)
+    }
+
+    pub fn with_revision(
+        kind: u32,
+        size: u32,
+        seats: u32,
+        seed: u32,
+        revision: u32,
+    ) -> Option<Self> {
+        let climate = climate(seed, revision)?;
         let kind = *KINDS.get(kind as usize)?;
         let width = *WIDTH.get(size as usize)?;
         if !(1..=8).contains(&seats) {
@@ -105,11 +140,6 @@ impl Terrain {
                     .map(|v| v * width * radius)
             })
             .collect();
-        let climate = match mix(seed ^ 0x434c494d) % 10 {
-            0 => 1,
-            1 => 2,
-            _ => 0,
-        };
         Some(Self {
             kind,
             width,
@@ -206,6 +236,36 @@ pub extern "C" fn resource_version() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn climate_streams_and_legacy_maps() {
+        let mut counts = [0usize; 3];
+        for seed in 0..100_000 {
+            counts[climate(seed, VERSION).unwrap() as usize] += 1;
+        }
+        println!("climate 0..100000: {counts:?}");
+        for (observed, expected) in counts.into_iter().zip([55000, 20250, 24750]) {
+            assert!(observed.abs_diff(expected) < 600);
+        }
+        for kind in 0..7 {
+            for seed in [0, 5, 17, 42, 73, u32::MAX] {
+                let old = Terrain::with_revision(kind, 0, 2, seed, 3).unwrap();
+                let new = Terrain::new(kind, 0, 2, seed).unwrap();
+                assert_eq!(old.starts, new.starts);
+                assert_eq!(old.spawn_rows(), new.spawn_rows());
+                for x in [-61., 0., 26.] {
+                    assert_eq!(old.height(x, 4.), new.height(x, 4.));
+                }
+                assert_eq!(
+                    old.climate,
+                    if seed == 5 || seed == u32::MAX { 2 } else { 0 }
+                );
+            }
+        }
+        for revision in [0, 1, 2, 5, u32::MAX] {
+            assert!(Terrain::with_revision(0, 0, 2, 0, revision).is_none());
+        }
+    }
+
     #[test]
     fn all_starts_are_dry_separate_and_reachable_on_foot() {
         for kind in 0..7 {
@@ -609,8 +669,19 @@ mod wasm {
     // One active terrain per WASM instance. Clear it on a rejected request.
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_open(kind: u32, size: u32, seats: u32, seed: u32) -> f64 {
+        terrain_open_revision(kind, size, seats, seed, VERSION)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_open_revision(
+        kind: u32,
+        size: u32,
+        seats: u32,
+        seed: u32,
+        revision: u32,
+    ) -> f64 {
         ACTIVE.with_borrow_mut(|current| {
-            let Some(next) = Terrain::new(kind, size, seats, seed) else {
+            let Some(next) = Terrain::with_revision(kind, size, seats, seed, revision) else {
                 *current = None;
                 return 0.;
             };

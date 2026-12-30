@@ -88,6 +88,14 @@ try{
   await page.goto(url.href)
   await page.getByText(/Mittelmeer · 208/).waitFor()
   assert.ok(baseline===await pixels())
+  assert.match(await page.innerText('#summary'),/Gemäßigt/)
+  for(const [seed,label] of [[2,'Winter'],[7,'Wüste']]){
+    url.searchParams.set('seed',seed)
+    await page.goto(url.href)
+    await page.locator('#summary').filter({hasText:label}).waitFor()
+    assert.equal(new URL(await launch.getAttribute('href'),url).searchParams.get('seed'),String(seed))
+    await page.screenshot({path:'build/atlas/climate-'+seed+'.png',fullPage:true})
+  }
   assert.deepEqual(errors,[])
   console.log('Atlas render, DE/EN, mobile layout, maximum seed, lobby selection and invitation restoration passed')
 }finally{await browser.close()}

@@ -10,11 +10,11 @@ export const hasWater=s=>hasRiver(s)||isGenerated(s)&&![2,3].includes(s.terrainK
 let current
 export function worldSize(s){
   if(!isGenerated(s))return 100
-  const {terrainKind:k,mapSize:m,mapPlayers:p,seed}=s
-  if(!current||current.k!==k||current.m!==m||current.p!==p||current.seed!==seed){
-    const width=kernel.terrain_open(k,m,p,seed)
+  const {terrainKind:k,mapSize:m,mapPlayers:p,seed,terrainVersion:revision=kernel.terrain_version()}=s
+  if(!current||current.k!==k||current.m!==m||current.p!==p||current.seed!==seed||current.revision!==revision){
+    const width=kernel.terrain_open_revision(k,m,p,seed,revision)
     if(!width){current=null;throw new RangeError('terrain')}
-    current={k,m,p,seed,width}
+    current={k,m,p,seed,revision,width}
   }
   return current.width
 }

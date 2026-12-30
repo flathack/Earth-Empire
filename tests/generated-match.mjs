@@ -1,3 +1,4 @@
+import {gunzipSync} from 'node:zlib'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -5,6 +6,7 @@ import {updateVision,playerView} from '../src/visibility.js'
 import {createGame} from '../src/sim.js'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
+const seed=Number(process.env.MAP_SEED??42)
 const mapSize=Number(process.env.MAP_SIZE??2)
 const room='coast-'+Date.now()
 const url=(process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room='+room+'&lobby=1&count=2'+(process.env.LITE?'&lite&fps=0.1':'')
@@ -14,15 +16,16 @@ async function join(index){
   const client={page}
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
-    const packet=JSON.parse(payload)
+    const packet=JSON.parse(typeof payload==='string'?payload:gunzipSync(payload).toString())
     if(packet.type==='error')errors.push(packet.message)
     if(packet.type==='state')client.game=packet.game
   }))
-  await page.goto(url+(index?'&mapType=plains&seed=2':`&mapType=generated&terrainKind=1&mapSize=${mapSize}&seed=42`))
+  await page.goto(url+(index?'&mapType=plains&seed=2':`&mapType=generated&terrainKind=1&mapSize=${mapSize}&seed=${seed}`))
   await page.locator('#waiting-settings').filter({hasText:/Mittelmeer/}).waitFor()
   const game=client.game
   assert.equal(game.settings.mapPlayers,2)
-  assert.equal(game.settings.seed,42)
+  assert.equal(game.settings.seed,seed)
+  assert.equal(game.settings.terrainVersion,4)
   assert.equal(game.settings.terrainKind,1)
   assert.equal(game.settings.mapSize,mapSize)
   const base=g=>g.entities.find(e=>e.type==='town'&&e.owner===index)
@@ -50,7 +53,7 @@ try{
   await a.page.locator('#population').getByText(/6\/200/).waitFor()
   await a.page.getByRole('button',{name:/^Handaxt/}).click()
   await a.page.locator('#stock').getByText('1100').waitFor()
-  await a.page.screenshot({path:'build/generated/host.png'})
+  await a.page.screenshot({path:seed===42?'build/generated/host.png':'build/generated/host-'+seed+'.png'})
   await b.page.bringToFront()
   await b.page.screenshot({path:'build/generated/guest.png'})
   await b.page.reload()
