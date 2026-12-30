@@ -29,6 +29,8 @@ try{
     }))
     await page.addInitScript(lang=>localStorage.setItem('language',lang),lang)
     await page.goto(origin+'/?room=CivSpeed'+Date.now())
+    // The room button exists before the client module installs its click handler.
+    await page.locator('#status').getByText(/online/).waitFor()
     await page.click('#room')
     await page.selectOption('#lobby [name=profile]',profile)
     await page.selectOption('#solo-civ-mode','custom')
