@@ -133,6 +133,22 @@ Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus
 
 [Modelltests](../tests/mounts.test.js) prüfen unabhängige Posen, Teamfarben, geteilte Geometrie und den Bodenkontakt über einen Schritt. [Szenentests](../tests/mounts-live.mjs) prüfen Auswahl, Gang und Entfernen in EE und AoC. [Netztests](treffer.md#berittene-bogenschützen) prüfen die Schüsse. Mit `CLOSEUP=1 node tests/mounted-combat.mjs` entstehen die Brückenansichten.
 
+### Elefanten in Bewegung
+
+[Vorher](https://github.com/flathack/Earth-Empire/blob/e8e26f9/docs/bilder/stall/kriegselefant.jpg) und [nachher](bilder/stall/kriegselefant.jpg) mit identischer Kamera nach Ausbildung, Sammelpunkt und Neuladen. Für die Aufnahmen im Docker-Spiel mit Chromium 151 und NVIDIA Vulkan lief `TRAMPLE=1 GALLERY=1 GPU=1 node tests/stable.mjs`. Der zweite Start erreichte 60 (EE) und 59 (AoC) Bildcallbacks pro Sekunde über drei Sekunden. Der erste Start blieb beim Laden hängen (#300).
+
+Beim Kriegselefanten und beim Elefantenbogenschützen schwingt der [Rüssel](../web/elephant-trunk.js) mit dem Gang. [Rust](../crates/earth-sim/src/gait.rs) steuert die beiden Gelenke über die zurückgelegte Strecke. Die Spitze folgt zeitversetzt. Beim Halt kehrt sie in die gebogene Ruheform zurück. [Ohren, Augenlider und Stoßzähne](../web/elephant-face.js) teilen Geometrie zwischen Tieren derselben Einheit. Halsriemen und Ohr überlagern sich in der Nahansicht noch stellenweise. Die Falten am Rüssel wirken regelmäßig und die Füße brauchen weitere Arbeit (#228).
+
+Vergleich mit e8e26f9, Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151, Vulkan, 1920 × 1080. Je 20 Bogenschützen auf Pferden, Streitwagen und Elefanten. Die Kamera im Modelltest bleibt fest. Die Distanz bestimmt die Detailstufe. Alle sechs Durchläufe über 60 Intervalle erreichten 60 FPS.
+
+| Distanz | Dreiecke vorher → nachher | Zeichenaufrufe | Geometriepuffer in Byte |
+|---|---:|---:|---:|
+| 7 m | 2.129.280 → 2.240.240 | 198 → 208 | 945.888 → 1.079.848 |
+| 38 m | 391.280 → 401.120 | 173 → 178 | 702.192 → 759.480 |
+| 64 m | 222.280 → 220.520 | 173 → 178 | 612.692 → 656.260 |
+
+`MOUNT_INSTANCE=1 MOUNT_PROFILE=1 MOUNT_DISTANCE=7 GPU=1 node tests/mount-budget.mjs` mit und ohne `MOUNT_BASE=e8e26f9` wiederholen, dann mit 38 und 64. Alle Detailstufen gemeinsam benötigen 1.532.148 statt 1.361.812 Byte für eindeutige Geometriepuffer der Reittiere und Wagen. Die Zahlen enthalten weder Texturen noch Treiberspeicher. Eine Landschaft und größere Schlachten sind hier nicht enthalten.
+
 ### Materialien der Reitermodelle
 
 Der [Rust-Generator](../tools/assets/src/bin/finishes.rs) erzeugt aus periodischem Rauschen kurze Fellhaare, Hautfalten, Lederporen und Holzmaserung. Aus dem Projektverzeichnis mit `cargo run --locked --manifest-path tools/assets/Cargo.toml --bin finishes` neu erzeugen. Die Tests prüfen die Kachelränder und die Länge der Normalen. Alle zwölf PNG-Dateien unter `web/mounts/` gehören zum Browser-Client.

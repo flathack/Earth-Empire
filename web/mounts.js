@@ -1,3 +1,5 @@
+import {elephantTrunk} from './elephant-trunk.js'
+import {elephantFace} from './elephant-face.js'
 import {finish,loadFinish,distantFinish} from './mount-finishes.js'
 import {mountSupport} from './mount-ground.js'
 import {kernel} from './kernel.js'
@@ -125,25 +127,11 @@ function elephant(team){
   ],skin)
   body.rotation.x=Math.PI/2
   root.add(body)
-  root.add(loft([
-    [.42,0,0,1.98],[.46,.076,.083,1.96],[.51,.077,.11,1.89],
-    [.58,.08,.105,1.82],[.8,.098,.106,1.8],[1.08,.13,.14,1.84],
-    [1.34,.173,.155,1.79],[1.55,.222,.21,1.69],[1.78,.245,.21,1.62],
-    [1.97,.2,.16,1.59],[2.12,0,0,1.54]
-  ],skin))
+  elephantTrunk(root,skin,kit)
+  elephantFace(root,skin,kit)
   root.add(loft([[1.18,0,0,1.27],[1.31,.304,.35,1.29],[1.59,.453,.46,1.31],
     [1.87,.49,.5,1.28],[2.12,.422,.4,1.23],[2.32,.29,.26,1.21],[2.38,0,0,1.21]],skin))
   for(const s of [-1,1]){
-    root.add(loft([[1.29,0,0,.99,s*.5],[1.38,.053,.17,1,s*.56],
-      [1.62,.083,.32,1.04,s*.6],[1.96,.135,.38,1.07,s*.535],
-      [2.16,.11,.343,1.1,s*.49],[2.2,0,0,1.1,s*.42]],skin))
-    const eye=oval(.037,.029,.035,0x191714)
-    eye.position.set(s*.365,1.81,1.605)
-    const tusk=loft([[0,.067,.067,0],[.22,.056,.055,.05],[.45,.039,.037,.046],[.68,0,0,-.064]],0xe6dfc7)
-    tusk.rotation.x=1.69
-    tusk.position.set(s*.221,1.46,1.58)
-    tusk.rotation.z=-s*.12
-    root.add(eye,tusk)
     const blanket=box(.044,.69,1.17,0x692d25)
     blanket.position.set(s*.612,1.843,-.083)
     blanket.rotation.z=s*.116
@@ -281,6 +269,8 @@ export function mountedFigure(unit,team,id=0,epoch=3){
   }
   const wrapper=new T.Group()
   const mount=instance(unit,team,id)
+  const trunk=heavy&&mount.getObjectByName('trunk-base')
+  const tip=heavy&&mount.getObjectByName('trunk-tip')
   const seat=mount.userData.riderSeat
   const rider=person(true,team,id,gear??'bow',unit,epoch)
   rider.userData.shootAngle=seat.shootAngle??0
@@ -323,6 +313,11 @@ export function mountedFigure(unit,team,id=0,epoch=3){
     lastX=x
     lastZ=z
     const bob=moving&&!motion.userData.wheels.length?.018*Math.sin(phase*4*Math.PI):0
+    if(heavy){
+      trunk.rotation.x=moving?kernel.trunk_angle(phase,0):0
+      trunk.rotation.z=moving?kernel.trunk_angle(phase,1):0
+      tip.rotation.x=moving?kernel.trunk_angle(phase,2):0
+    }
     footing.align(node,ground)
     for(const leg of motion.userData.legs)
       stride(leg,phase,moving,bob/scale,seat.stride/scale,footing.support)

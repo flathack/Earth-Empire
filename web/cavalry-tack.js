@@ -29,9 +29,9 @@ export function tack(root,unit,team,{finish,loft,cord,oval}){
     for(const s of [-1,1]){
       add(cord([[s*.53,2.035,1.26],[s*.55,1.46,1.31],[s*.364,1.11,1.34],[0,1.01,1.28]],.049,hide))
       for(let i=0;i<4;i++)boss(s*(.19+.108*i),1.03+.048*i*i,1.38,.034)
-      const band=add(loft([[0,.074,.072,0],[.09,.071,.07,0]],brass))
-      band.rotation.set(1.69,0,-s*.12)
-      band.position.set(s*.239,1.46,1.73)
+      const band=add(loft([[0,.081,.082,0],[.09,.075,.076,0]],brass))
+      band.rotation.set(1.923,0,-s*.12)
+      band.position.set(s*.243,1.411,1.69)
     }
     return
   }

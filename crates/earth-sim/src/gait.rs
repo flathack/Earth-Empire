@@ -13,6 +13,22 @@ pub extern "C" fn hoof_lift(phase: f64) -> f64 {
     (4.0 * s * (1.0 - s)).powi(2)
 }
 
+/// The distal trunk follows the shoulder with a delay. Angles are local
+/// radians. Stance uses the relaxed, sculpted curve without an idle clock.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn trunk_angle(phase: f64, joint: u32) -> f64 {
+    if !phase.is_finite() {
+        return 0.;
+    }
+    let t = phase.rem_euclid(1.) * std::f64::consts::TAU;
+    match joint {
+        0 => 0.083 * t.sin(),
+        1 => 0.052 * (t - 0.4).cos(),
+        2 => 0.19 * (t - 1.1).sin() - 0.06,
+        _ => 0.,
+    }
+}
+
 /// Keep the current mesh through a small zoom reversal. Reduced graphics
 /// skips the closest tier, including small buckles and other fittings.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -109,6 +125,21 @@ pub extern "C" fn ram_effort(previous: f64, travel: f64, dt: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trunk_motion_is_periodic_and_bounded() {
+        for joint in 0..3 {
+            for step in -100..=100 {
+                let t = f64::from(step) / 100.;
+                let angle = trunk_angle(t, joint);
+                assert!(angle.abs() <= 0.25);
+                assert!((angle - trunk_angle(t + 1., joint)).abs() < 1e-12);
+            }
+        }
+        assert!(trunk_angle(0., 2) < 0.);
+        assert_eq!(trunk_angle(f64::NAN, 1), 0.);
+        assert_eq!(trunk_angle(0., 3), 0.);
+    }
 
     #[test]
     fn ram_pose_tracks_distance_and_replay_time() {

@@ -237,3 +237,31 @@ test('rigid fittings track their own joint across terrain, turns and detail chan
     assert.ok(aliases>0)
   }
 })
+
+for(const unit of ['elephant-archer','war-elephant']){
+  test(unit+' trunk follows distance across detail levels and rests without affecting another rider',()=>{
+    const a=mountedFigure(unit,0x4398cc,1),b=mountedFigure(unit,0xc54d32,2)
+    const base=a.getObjectByName('trunk-base'),tip=a.getObjectByName('trunk-tip')
+    const other=b.getObjectByName('trunk-tip')
+    assert.equal(tip.parent,base)
+    const end=new T.Vector3(.071,-.31,.327)
+    const atRest=tip.localToWorld(end.clone())
+    let maxTravel=0
+    for(let i=0;i<=120;i++){
+      detail(a,[7,38,64][Math.floor(i/40)%3])
+      a.position.z=i*a.userData.seat.stride/120
+      pose(a,{id:1},i*12,true)
+      const point=tip.localToWorld(end.clone()).sub(a.position)
+      assert.ok(point.y>.19&&point.y<.85)
+      assert.ok(Math.abs(point.x)<.2)
+      maxTravel=Math.max(maxTravel,point.distanceTo(atRest))
+      assert.equal(Math.abs(other.rotation.x),0)
+      if(i===0)assert.ok(tip.rotation.x<0)
+    }
+    assert.ok(maxTravel>.1)
+    pose(a,{id:1},1500,false)
+    assert.ok(tip.localToWorld(end.clone()).sub(a.position).distanceTo(atRest)<1e-8)
+    releaseRig(a)
+    releaseRig(b)
+  })
+}
