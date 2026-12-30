@@ -72,6 +72,16 @@ node --test tests/civilizations.test.js
 - **Native-vs-WASM-Vergleich** (`tools/check-orbit.mjs`, Chromium 161.0.8219.4): Alle 121 Schritte im Digitalzeitalter-/Profilwechsel-Szenario (`Mode 0`) und alle 121 Schritte im Epoche-XV-Weltraumszenario (`Mode 1`, insgesamt 242 Takte) stimmten zwischen nativem Rust und Chromium-WASM exakt überein. Zusätzlich prüfte Chromium die exportierten Kernel-Funktionen `orbit_version`, `civ_power_id`, Epochen-/Dauerwerte aller 23 Kräfte sowie `space_dock_valid` und die neuen Funktionen `space_dock_repair_epoch`, `space_dock_repair_cost`, `space_dock_repair_ticks`, `space_dock_repair_enabled`, `space_dock_repair_rate` und `space_dock_repair_radius` in `web/earth_sim.wasm`.
 - **Live-Katalog** (`tests/medicine.test.js`, `tests/ward-restart.mjs`, `tests/space-hospital.mjs`): Der Kauf von `spaceDockRepair` in AoC Epoche XV, die Ablehnung in EE und vor Epoche XV, gefälschte Spielstände, Laden/Replay, ein Serverneustart während der Forschung und die Browserbedienung auf Deutsch und Englisch sind geprüft. Der Browsertest prüft 50 Takte, 250 Gold und 250 Eisen sowie die Anzeige „+8 TP/s · 11 m“ nach dem Neuladen.
 
+### Profilwechsel während laufender Aktionen
+
+Am 30.12.2026 ergänzt der [native Test](../crates/earth-sim/tests/orbit.rs) zwei Fälle. Die Suite umfasst damit elf Tests. Ein Kontrolllauf ohne Profilwechsel führt die Aktionen jeweils im folgenden Schritt aus.
+
+- Bei Schritt 39 stehen Stadtgründung und Fallschirmabwurf verschiedener Spieler unmittelbar vor dem Abschluss. Der Wechsel zu EE stellt denselben Zustand wie im Vergleichslauf ohne beide Aufträge her. Nach der Rückkehr zu AoC erfordern beide Aufträge eine erneute Zivilisationswahl und können dann sofort beginnen.
+- Bei Schritt 29 unterbricht der Wechsel die getarnte Bekehrung. Nach sofortiger Rückkehr zu AoC bleibt der Soldat weitere 120 Takte beim ursprünglichen Besitzer. Die Tarnung endet und die Bergleute werden von sieben auf sechs begrenzt.
+- Ein lebender Träger mit angedocktem Jäger verhindert den Wechsel. Der gesamte Sektor einschließlich der sieben Bergleute und der laufenden Kraft bleibt bei Ablehnung unverändert.
+
+Der [Chromium-Test](../tools/check-orbit.mjs) prüft für alle 23 Vorgaben das genaue Epochenfenster, die Dauer und die Abklingzeit aus der obigen Tabelle für Szenarioversion 1. Im EE-Profil müssen alle fünf Ausgaben einschließlich der Kraft-ID null sein. Dieser Test prüft den isolierten Rust-Kern und seine WASM-Schnittstelle.
+
 ## Quellen und offene Abweichungen zur Referenz
 
 - **Quellen**: [Erweiterungshandbuch Spiegel (`A`)](https://manualmachine.com/gamespc/empireearththeartofconquest/1118660-user-manual/), [MobyGames (`M`)](https://www.mobygames.com/game/8037/empire-earth-the-art-of-conquest/), [Projekt-Recherche](recherche/README.md#erweiterung-abgrenzen), [Spielumfang und Prüfplan](recherche/spielumfang.md) sowie der lokale Abgleich aus [#83](https://github.com/flathack/Earth-Empire/issues/83) und [#162](https://github.com/flathack/Earth-Empire/issues/162).

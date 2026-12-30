@@ -29,7 +29,8 @@ try{
     const {instance:{exports:k}}=await WebAssembly.instantiate(decode(kernelData))
     const powers=Array.from({length:23},(_,i)=>({
       id:i+1,
-      ee:k.civ_power_id(0,i+1),
+      ee:[k.civ_power_id(0,i+1),k.civ_power_min_epoch(0,i+1),k.civ_power_max_epoch(0,i+1),
+        k.civ_power_duration(0,i+1),k.civ_power_cooldown(0,i+1)],
       aoc:k.civ_power_id(1,i+1),
       min:k.civ_power_min_epoch(1,i+1),
       max:k.civ_power_max_epoch(1,i+1),
@@ -80,10 +81,19 @@ try{
   assert.equal(meta.version,1)
   assert.equal(meta.powers.length,23)
   for(const p of meta.powers){
-    assert.equal(p.ee,0)
+    assert.deepEqual(p.ee,[0,0,0,0,0],`EE preset ${p.id}`)
     assert.equal(p.aoc,p.id)
-    assert.ok(p.min>=1&&p.min<=p.max&&p.max<=15&&p.cd>0)
   }
+  // Scenario revision 1, in preset order (docs/weltraum.md). These are
+  // project values, pending independent Gold Edition runtime measurements.
+  assert.deepEqual(meta.powers.map(p=>[p.min,p.max,p.dur,p.cd]),[
+    [3,9,60,120],[1,15,0,80],[1,15,100,150],[3,15,80,40],
+    [5,15,120,180],[1,15,80,100],[9,15,0,90],[1,15,100,150],
+    [4,15,60,60],[5,10,30,80],[9,15,90,140],[1,6,120,100],
+    [10,15,20,160],[13,15,70,140],[2,15,30,90],[4,15,0,50],
+    [1,15,60,120],[12,15,30,240],[2,15,40,180],[13,15,80,160],
+    [2,15,120,80],[7,11,100,120],[8,15,0,40],
+  ])
   assert.deepEqual(meta.docks,{
     borderAoc15:true,borderEe15:false,borderAoc14:false,
     inland:false,lakeShore:false,deepSpace:false,
