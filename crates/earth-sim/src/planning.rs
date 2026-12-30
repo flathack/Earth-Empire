@@ -1,4 +1,5 @@
 //! Synchronous request and response buffer shared by AI planning phases.
+use crate::terrain::sites::{Camp, Mining};
 use crate::{farming::FarmPlan, projects::Construction, purchases::Market};
 use serde::{Serialize, de::DeserializeOwned};
 use std::cell::RefCell;
@@ -43,4 +44,14 @@ pub extern "C" fn construction_plan() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn farm_plan() -> u32 {
     decide(FarmPlan::plan)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn camp_sites() -> u32 {
+    decide(Camp::sites)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn mining_sites() -> u32 {
+    decide(Mining::sites)
 }

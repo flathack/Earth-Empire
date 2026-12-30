@@ -4,6 +4,7 @@ pub mod expedition;
 mod harbor;
 mod resources;
 pub mod scouting;
+pub mod sites;
 mod travel;
 pub use resources::RESOURCE_VERSION;
 pub const VERSION: u32 = 3;

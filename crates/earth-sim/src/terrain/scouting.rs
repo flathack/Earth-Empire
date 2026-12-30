@@ -8,7 +8,7 @@ type Point = [f64; 2];
 
 // Preserve the original 16 unit vectors at i * PI / 8. Even tiny changes
 // in the axial components can cross a fog cell boundary on the old maps.
-const DIRECTIONS: [Point; 16] = [
+pub(super) const DIRECTIONS: [Point; 16] = [
     [1., 0.],
     [0.9238795325112867, 0.3826834323650898],
     [FRAC_1_SQRT_2, 0.7071067811865475],

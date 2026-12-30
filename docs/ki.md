@@ -28,6 +28,16 @@ Der [Server](../src/bot.js) sucht in der gefilterten Spielersicht nach einem fre
 
 Beim Port #310 lieferten 30.600 Testansichten auf Fluss, Ebene und zwei Inselkartentypen dieselben Befehle wie `14bc7e7`. Der [Regressionstest](../tests/bot-building-civ.test.js) blockiert in beiden Profilen einen Minenstandort mit einem Baum. Die KI kann dann am genauen Holzlimit den Stall bauen. Bei einem Holz weniger wartet sie.
 
+### Freie Standorte
+
+Der [Rust-Kern](../crates/earth-sim/src/terrain/sites.rs) ordnet Bauplätze für Kasernen und Stall nach den Abständen zu Hindernissen aus der eigenen Spielersicht. Eine Reservierung für ein Minenlager stellt überlappende Standorte zurück. Sind alle Alternativen blockiert, kann die KI den reservierten Platz trotzdem für die Kaserne nutzen.
+
+Für ein Minenlager berücksichtigt die KI sichtbare Vorkommen mit mindestens 100 Einheiten und mindestens acht Metern Abstand zur Stadt. Sichtbare Gegner in weniger als zwölf Metern Entfernung verhindern die Wahl der Mine. Auf kleinen Inseln bewertet Rust zusätzlich Abstand zum Hafen und Bedrohung am Bauplatz. Bei gleichem Ergebnis bleibt die Reihenfolge der Suchrichtungen erhalten.
+
+Der [Server](../src/bot-sites.js) prüft die sortierten Vorschläge auf generierten Karten mit den üblichen Sicht-, Gelände- und Kollisionsregeln. Auf kleinen Inseln muss die Strecke zwischen Mine und Lager begehbar sein. Für die anderen Minenstandorte liefert der Server die bisherigen trigonometrischen Koordinaten, damit der Port die Positionen exakt erhält. Die Platzierung bleibt rasterfrei.
+
+Für #313 ergaben 4.032 Abfragen für Militärgebäude und 17.756 für Minenlager dieselben Ergebnisse wie `05c9aab`. Die [Regressionstests](../tests/bot-sites.test.js) prüfen eine diagonale Mine genau an der Acht-Meter-Grenze, eine blockierte erste Wahl und eine reservierte Fläche als letzten sichtbaren Bauplatz.
+
 ## Feldwirtschaft
 
 Der [Rust-Kern](../crates/earth-sim/src/farming.rs) wartet mit dem Kornspeicher, solange ein sichtbarer Beerenstrauch im Umkreis von 15 Metern um das Stadtzentrum noch mehr als 500 Nahrung trägt. Die KI reserviert Holz für Speicher und erstes Feld. Beide Preise enthalten den jeweils separat gerundeten Zivilisationsbonus. Die Standortsuche prüft weiterhin freie Weltkoordinaten, Sicht und Platz für zwei Felder.
