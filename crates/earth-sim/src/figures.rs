@@ -25,6 +25,12 @@ pub extern "C" fn figure_textile(heritage: u32, epoch: u32) -> u32 {
         (1, 3..=4) => 1,
         (6, 4..=5) => 2,
         (2, 6..=7) => 3,
+        (3, 4..=5) => 4,  // Roman
+        (18, 5..=6) => 5, // Norse
+        (16, 6) => 6,     // Mongol
+        (17, 7..=8) => 7, // Japanese
+        (23, 7..=8) => 8, // Korean (AoC 2)
+        (28, 7..=8) => 9, // Chinese (AoC 7)
         _ => 0,
     }
 }
@@ -40,11 +46,21 @@ mod tests {
         }
         assert_eq!(figure_fit(6, 0), 1.);
         assert_eq!(figure_fit(1, 7), 1.);
-        for (nation, first, cloth) in [(1, 3, 1), (6, 4, 2), (2, 6, 3)] {
+        for (nation, first, last, cloth) in [
+            (1, 3, 4, 1),
+            (6, 4, 5, 2),
+            (2, 6, 7, 3),
+            (3, 4, 5, 4),
+            (18, 5, 6, 5),
+            (16, 6, 6, 6),
+            (17, 7, 8, 7),
+            (23, 7, 8, 8),
+            (28, 7, 8, 9),
+        ] {
             for age in 1..=15 {
                 assert_eq!(
                     figure_textile(nation, age),
-                    if (first..=first + 1).contains(&age) {
+                    if (first..=last).contains(&age) {
                         cloth
                     } else {
                         0

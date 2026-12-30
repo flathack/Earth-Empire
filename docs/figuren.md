@@ -1,5 +1,26 @@
 # Bürger und Soldaten der Flusssiedlung
 
+## Sechs weitere Gewänder (#323)
+
+[Stand](bilder/figuren/stoffe323.jpg) · [Schritt am Hang](bilder/figuren/stoffe323hang.jpg) · [Japaner in der Spielkamera](bilder/figuren/stoffe323spiel.jpg)
+
+Die Reihenfolge im Vergleichsbild entspricht den Zeilen der Tabelle. Rust ordnet die Schnitte den eigenen Bürgern zu. Die Einteilung in Spielepochen ist eine Annäherung. Die Gewänder sind eigene, für die Arbeit gekürzte Entwürfe. Der Bezug zu einer Vorlage beschreibt die Kleidung, nicht die Herkunft einer einzelnen Figur.
+
+| Vorlage | Epoche | Gestaltung und Quelle |
+|---|---|---|
+| Römer | IV–V | Zwei gewebte Längsstreifen auf hellem Stoff greifen die Tunika auf einer [Porträtmaske aus dem römischen Ägypten](https://www.metmuseum.org/art/collection/search/547698) auf. |
+| Nordleute | V–VI | Lange Ärmel, Beinwickel und eine Variante mit Trägern und Spangen orientieren sich an der [Kleidungsübersicht des dänischen Nationalmuseums](https://en.natmus.dk/historical-knowledge/denmark/prehistoric-period-until-1050-ad/the-viking-age/the-people/clothes-and-jewellery/). |
+| Mongolen | VI | Breiter Taillenbesatz und eingefasste Ärmel folgen Anregungen aus [The World of Khubilai Khan](https://www.metmuseum.org/exhibitions/listings/2010/khubilai-khan). Die höfischen Stoffe sind für die Spielfiguren vereinfacht. |
+| Japaner | VII–VIII | Überkreuzter Kragen und breiter Obi nach der [Kimono-Übersicht des V&A](https://www.vam.ac.uk/articles/kimono). Ärmellänge und Saum sind an die Arbeit mit Werkzeug angepasst. |
+| Koreaner (AoC) | VII–VIII | Die Jacke hat ein seitliches Bindeband über einem kontrastierenden Unterteil. Das [Jeogori im Met](https://www.metmuseum.org/art/collection/search/853920) ist ein modernes Beispiel für die Verschlussform. Die historische Ausführung bleibt zu prüfen. |
+| Chinesen (AoC) | VII–VIII | Das quadratische Brustfeld greift das Format eines [Ming-Rangabzeichens](https://www.metmuseum.org/art/collection/search/44079) auf. Die Raute ist ein erfundenes Teamzeichen. Das Kleidungsstück stellt keine historische Arbeitsuniform dar. |
+
+Kragen, Webstreifen und Unterstoff folgen derselben gefalteten Oberfläche und bewegen sich mit Hüfte und Schulter. Für den Bildvergleich `node tests/portrait.mjs stoffe` ausführen. Für den Gruppentest mit allen sechs Schnitten `PEOPLE_WOVEN=1 node tools/bench-people.mjs stoffe` verwenden.
+
+Chromium auf der RTX 5070 Ti bei 1600 × 900 erreichte im isolierten Gruppentest mit 100 Bürgern und 100 Soldaten bei 12, 38 und 78 m jeweils 60 FPS. Bei 12 m wurden 12.979.522 Dreiecke gezeichnet, bei 78 m noch 971.298. Bei gleichzeitig hoher CPU-Last durch parallele Kompilierung und weitere Tests lagen die Werte im ersten Lauf bei 26,28, 36,74 und 38,71 FPS. Die Last war unkontrolliert. Der Vergleich erlaubt keine Aussage über den isolierten Aufwand der Stoffe.
+
+In der vollständigen Spielansicht auf Titanisch mit sechs Einheiten der eigenen Partei wurden bei 1920 × 1080 kurzzeitig 60 FPS gemessen. `node tests/solo-civ.mjs` prüft die japanische Vorlage in Epoche VII und die 235 Plätze aus Grundwert, Völkerbonus und Hygiene I. Die Aufnahme liegt unter `build/civilizations/japan.png`.
+
 ## Blick und Lidschlag (#323)
 
 [Vier Nahaufnahmen](bilder/figuren/blick323.jpg) zeigen die Augen nach 0, 36, 80 und 400 ms. Zum Nachstellen bei laufendem Server `node tests/portrait.mjs blick` ausführen. Die Bilder liegen unter `build/people/blick/eye-*.png`.

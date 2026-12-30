@@ -11,7 +11,7 @@ Die historischen Namen ergänzen die bisherigen Spielvorlagen, etwa Auenbund · 
 
 ## Darstellung und Grenzen
 
-Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Jede Vorlage nutzt dieselben sechs individuellen Varianten für Haut, Haare und Gesicht. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für die eigenen Bürger gibt es [drei zusätzliche Gewänder](figuren.md) bei Ägyptern (III–IV), Griechen (IV–V) und Inka (VI–VII). Die übrigen 41 Vorlagen teilen sich vorerst die allgemeinen Schnitte.
+Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Jede Vorlage nutzt dieselben sechs individuellen Varianten für Haut, Haare und Gesicht. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für die eigenen Bürger gibt es [neun zusätzliche Gewänder](figuren.md) bei Ägyptern (III–IV), Griechen und Römern (IV–V), Nordleuten (V–VI), Mongolen (VI), Inka (VI–VII), Japanern, Koreanern und Chinesen (VII–VIII). Die übrigen 35 Vorlagen teilen sich vorerst die allgemeinen Schnitte.
 
 Die Spielansicht bekommt nur die eigene vollständige Vorlage. Gegnerische Kontakte behalten die neutralen Figuren mit Teamfarben. So bleiben die gegnerischen Boni verborgen. Auch eigene Entwürfe und Partien ohne Vorlage verwenden die Standardmodelle.
 

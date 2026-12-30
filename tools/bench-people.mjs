@@ -15,7 +15,7 @@ const directory=resolve('build/people',process.argv[2]||'current')
 const origin=new URL(process.env.EARTH_URL||'http://127.0.0.1:8080').origin
 const viewport={width:1600,height:900}
 const lite=Boolean(process.env.LITE)
-const hill=process.env.PEOPLE_HILL==='1'
+const hill=process.env.PEOPLE_HILL==='1',woven=process.env.PEOPLE_WOVEN==='1'
 const warmup=12,frames=60
 await mkdir(directory,{recursive:true})
 const angle=process.env.PEOPLE_ANGLE
@@ -36,7 +36,7 @@ try {
   const page=await browser.newPage({viewport,deviceScaleFactor:1})
   probe=await graphicsProbe(browser,page,args)
   const {report,check}=probe
-  Object.assign(report,{stage:'setup',pair,readback,lite,hill,warmup,frames,results:[]})
+  Object.assign(report,{stage:'setup',pair,readback,lite,hill,woven,warmup,frames,results:[]})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -55,7 +55,7 @@ try {
       '<body style="margin:0"><canvas style="display:block;width:100vw;height:100vh"></canvas>',
   }))
   await page.goto(origin+'/__people-benchmark')
-  const info=await page.evaluate(async ({lite,frames,warmup,readback,hill})=>{
+  const info=await page.evaluate(async ({lite,frames,warmup,readback,hill,woven})=>{
     const T=await import('three')
     const people=await import('/people.js')
     const {cameraPitch}=await import('/camera.js')
@@ -102,7 +102,9 @@ try {
         const id=i+1,soldier=i%2===1,moving=i%4<2
         const e={id,type:soldier?'soldier':'villager',unit:soldier?'spearman':'',
           order:{type:moving?'move':soldier?'attack':'gather'}}
-        const node=hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
+        const pair=Math.floor(i/2)
+        const [nation,age]=[[3,4],[18,5],[16,6],[17,7],[23,8],[28,7]][pair%6]
+        const node=woven?people.person(soldier,0x4398cc,Math.floor(pair/6),'spear',e.unit,age,nation):hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
           people.person(soldier,0x4398cc,id,'spear',e.unit)
         people.detail?.(node,distance,lite)
         // Submit all meshes even at near zoom where the outer ranks get clipped.
@@ -147,7 +149,7 @@ try {
       return {count,distance,fps,p50:p(.5),p95:p(.95),calls:Math.max(...calls),triangles:Math.max(...triangles),intervals}
     }
     return {device,three:T.REVISION,lod:typeof people.detail==='function',width:canvas.width,height:canvas.height,exposure:renderer.toneMappingExposure}
-  },{lite,warmup,frames,readback,hill})
+  },{lite,warmup,frames,readback,hill,woven})
   assert.ok(info.device&&!/swiftshader|llvmpipe/i.test(info.device),'Hardware WebGL2 required, got '+info.device)
   Object.assign(report,info,{hash})
   await check('canvas')

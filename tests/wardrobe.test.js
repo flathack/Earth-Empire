@@ -72,3 +72,32 @@ test('historical cuts enter and leave the geometry cache at period boundaries',(
     people.forEach(releaseRig)
   }
 })
+
+test('woven garments follow the selected EE and AoC presets in every detail level',async()=>{
+  const {kernel}=await import('../web/kernel.js')
+  const rows=[
+    ['Romans',4,5],['Norse',5,6],['Mongols',6,6],
+    ['Japanese',7,8],['Koreans',7,8],['Chinese',7,8]
+  ]
+  const all=[...presets.EE,...presets.AoC]
+  for(const [i,[nation,first,last]] of rows.entries()){
+    const h=1+all.findIndex(([,name])=>name.endsWith(' · '+nation))
+    assert.ok(h>0)
+    for(let age=1;age<=15;age++)
+      assert.equal(kernel.figure_textile(h,age),age>=first&&age<=last?4+i:0,nation)
+    for(const id of [1,3]){
+      const root=person(false,0x337daa,id,'spear','villager',first,h)
+      const sizes=[]
+      for(const range of [4,35,80,4]){
+        detail(root,range)
+        pose(root,{id,resource:'wood',order:{type:'gather'}},500,false)
+        const geom=root.getObjectByName('figure').geometry
+        const {position,normal,color}=geom.attributes
+        for(const a of [position,normal,color])assert.ok(a.array.every(Number.isFinite),nation)
+        sizes.push(position.count)
+      }
+      assert.ok(sizes[0]>sizes[1]&&sizes[1]>sizes[2]&&sizes[0]===sizes[3],nation)
+      releaseRig(root)
+    }
+  }
+})

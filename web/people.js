@@ -89,10 +89,13 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
   const prophet=unit==='prophet',clergy=prophet||unit==='priest'
   const dye=dyes[(heritage-1)%8],cut=Math.floor((heritage-1)/8)
   const fit=citizen?fits[id]:null
-  const covered=clergy||soldier&&!style.early||era>=2||era===1&&textile!==3
+  const covered=clergy||soldier&&!style.early||era>=2||era===1&&!textile
   const fabric=[
     [0x947451,0x806344,0xb6a687],[0xd9c699,0xc3b28e,0xe3d5b6],
-    [0xb3a282,0xa77b5c,0x768583],[0x906949,0x795442,0x9e8e70]
+    [0xb3a282,0xa77b5c,0x768583],[0x906949,0x795442,0x9e8e70],
+    [0xceb997,0xdacfb3,0xba9e80],[0x54716a,0x795143,0x647987],
+    [0x9f4d36,0x486078,0x517661],[0x3c506a,0x585673,0x54727a],
+    [0x94afa3,0xc9a073,0xc99995],[0x4d6378,0x7b4640,0x52605f]
   ]
   const linen=clergy?(prophet?0x493c6b:0xeee1c4):
     !textile&&heritage&&id%3===0?dye:fabric[textile][id%3]
@@ -110,7 +113,7 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
     [1.32,.196,.137],[1.353,.203,.13],[1.38,.194,.118],[1.411,.162,.106],[1.44,.125,.088],[1.45,.063,.071]
   ].slice(textile?4:0),28,.047)
   if(!ranged&&!textile)shape(team,[[.66,.226,.173],[.679,.222,.171]],28,.042)
-  if(textile)dress(shape,textile,id,team,linen,level)
+  if(textile)dress(shape,textile,id,team,linen,level,torso.add)
   else if(heritage){
     const accent=cut%2?0xd4b474:0xe9d9b8
     const band=(y,r,d,color,w)=>shape(color,[[y,r,d],[y+w,r-.002,d-.001]],22,.024,finishes.cloth)
@@ -156,7 +159,7 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
     shape(0xc3964b,[[1.671,.126,.139],[1.699,.13,.141]],18)
   }
   if(soldier)uniform(shape,style,gear,unit,team)
-  if(era===1&&textile!==3){
+  if(era===1&&!textile){
     // Medieval wool mantle, hood and brass clasp.
     const wool=heritage?dye:0x5c4b38,hood=0x4c3d2d,leather=0x503321,brass=0xb48b49
     shape(wool,[[1.285,.214,.147,0,0],[1.305,.235,.157,0,0],[1.37,.237,.15,0,.004],[1.42,.185,.129,0,.012],[1.445,.12,.085,0,.02]],28,.045,finishes.cloth)
@@ -200,12 +203,20 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
   }
   for(const s of [-1,1]){
     const thigh=makeParts(),calf=makeParts()
-    const sandals=textile===1||textile===2
+    const sandals=textile===1||textile===2||textile===4
     // Clear the folded fabric above the knee during a high uphill step.
     if(textile)thigh.profile(sandals?skin:0x56402e,[[-.468,.036,.038],[-.44,.05,.058],[-.407,.053,.061],[-.335,.05,.059],[-.252,.059,.067],[-.19,.051,.056],[-.15,.018,.02]],14)
     else thigh.profile(soldier?style.pants:0x56402e,[[-.478,.046,.054],[-.452,.055,.063],[-.41,.057,.068],[-.35,.053,.064],[-.24,.063,.076],[-.15,.077,.085],[-.08,.081,.094],[0,.076,.089]],14,.035)
     calf.profile(ranged?style.pants:skin,[[-.39,.034,.044],[-.29,.038,.045,0,-.008],[-.23,.047,.055,-s*.004,-.016],[-.16,.056,.064,-s*.005,-.019],[-.11,.055,.063,0,-.018],[-.064,.047,.054,0,-.008],[.023,.045,.053],[.05,.036,.039]])
     if(!sandals)calf.profile(soldier?style.boots:leather,[[-.4,.046,.054],[-.35,.044,.052],[-.29,.047,.056,0,-.01],[-.255,.051,.06,0,-.01]])
+    if(textile>=5){
+      const pants=textile===5?0x544238:0x393d43
+      calf.profile(pants,[[-.32,.055,.06,0,-.013],[-.27,.065,.072,0,-.013],[-.17,.071,.082,0,-.016],[-.06,.062,.066],[.055,.052,.059]],16,.05,finishes.cloth)
+      if(textile===5)for(let k=0;k<4;k++){
+        const y=-.34+k*.04
+        calf.profile(k%2?0x806344:0x71583e,[[y,.068,.078,0,-.012],[y+.044,.071,.081,0,-.012]],12,0,finishes.cloth)
+      }
+    }
     if(soldier&&(ranged||style.plated)){
       calf.profile(style.plated?0x64666a:style.boots,[[-.298,.062,.071,0,-.01],[-.119,.077,.081,0,-.012]])
     }
@@ -250,6 +261,12 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
       arm.profile(0x604733,[[-.204,.064,.07],[-.196,.064,.07]],16,.034)
     }else forearm.profile(skin,[[-.388,.027,.035],[-.323,.042,.054],[-.26,.032,.038],[-.092,.046,.048],[.03,.037,.041]])
     forearm.profile(leather,[[-.265,.033,.039],[-.22,.036,.041]])
+    if(textile>=5){
+      const r=textile===7?.081:textile===9?.071:.057
+      arm.profile(linen,[[-.342,.057,.063],[-.27,.062,.065],[-.18,.068,.072]],16,.044,finishes.cloth)
+      forearm.profile(linen,[[-.245,r,.055],[-.19,r+.007,.066],[-.1,.066,.071],[.035,.061,.064]],16,.058,finishes.cloth)
+      forearm.profile(textile===6?0xbe964e:team,[[-.252,r+.006,.061],[-.228,r+.008,.064]],16,0,finishes.cloth)
+    }
     if(ranged||soldier&&style.plated){
       forearm.profile(ranged?style.sleeve:0x66696c,[[-.27,.048,.052],[-.11,.064,.065],[.035,.051,.053]])
       if(style.futuristic||style.plated)arm.profile(style.futuristic?style.coat:0x7d7e76,

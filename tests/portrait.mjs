@@ -64,15 +64,18 @@ try{
       renderer.render(scene,camera)
     }
     const line=[1,1,6,6,2,2].map((h,i)=>person(false,0x4398cc,[1,3,2,4,0,5][i],'spear','villager',h===2?7:4,h))
+    const coats=[3,18,16,17,23,28].map((h,i)=>person(false,0x4398cc,[1,3,2,4,0,5][i],'spear','villager',[4,5,6,7,8,7][i],h))
     const slope=x=>x*.18
-    window.lineup=hill=>{
+    window.lineup=({hill,woven})=>{
       renderer.setSize(innerWidth,innerHeight)
       camera.aspect=innerWidth/innerHeight
       camera.updateProjectionMatrix()
       scene.remove(...actors)
-      scene.add(...line)
+      const models=woven?coats:line
+      scene.remove(...line,...coats)
+      scene.add(...models)
       ground.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(hill?-.18:0,1,0).normalize())
-      line.forEach((root,i)=>{
+      models.forEach((root,i)=>{
         const x=(i-2.5)*.665
         root.position.set(x,hill?slope(x):0,0)
         root.rotation.y=hill?1.18:(2.5-i)*.145
@@ -95,9 +98,9 @@ try{
     assert.deepEqual(errors,[])
   }
   await page.setViewportSize({width:1920,height:1080})
-  for(const hill of [false,true]){
-    await page.evaluate(hill=>window.lineup(hill),hill)
-    await page.screenshot({path:dir+(hill?'/hill.png':'/lineup.png')})
+  for(const woven of [false,true])for(const hill of [false,true]){
+    await page.evaluate(options=>window.lineup(options),{hill,woven})
+    await page.screenshot({path:dir+(woven?hill?'/coats-hill.png':'/coats.png':hill?'/hill.png':'/lineup.png')})
     assert.deepEqual(errors,[])
   }
 }finally{await browser.close()}
