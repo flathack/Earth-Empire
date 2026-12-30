@@ -30,6 +30,7 @@ jobs:
       - run: rustup show active-toolchain
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo clippy --locked -p earth-sim --target wasm32-unknown-unknown -- -D warnings
       - run: cargo test --locked --workspace
       - run: npm ci
       - run: npm test

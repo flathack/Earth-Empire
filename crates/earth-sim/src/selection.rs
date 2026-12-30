@@ -115,7 +115,9 @@ mod wasm {
                 *dst = *id as i64;
             }
             let world = values[count + 1..]
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|r| (r[0] as i64, r[1] as i32));
             match resolve(
                 seat,
