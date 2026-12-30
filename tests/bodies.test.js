@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {bodies,FALL_MS,HOLD_MS} from '../web/bodies.js'
+import {ramModel} from '../web/ram-model.js'
 import {nearWater} from '../web/model-key.js'
 
 function figure(id,x=0,z=0){
@@ -68,4 +69,22 @@ test('death effects are suppressed near navigable water but not on dry land',()=
   assert.equal(nearWater(generated,-61.36,30.16),false)
   assert.equal(nearWater({mapType:'river'},NaN,0),true)
   assert.equal(nearWater(null,0,0),true)
+})
+
+for(const unit of ['ram','heavy-ram'])test(unit+' leaves only wreckage and expires on the playback clock',()=>{
+  const scene=new T.Scene(),layer=bodies(scene),node=ramModel(unit,0x145bbc)
+  Object.assign(node.userData,{id:7,unit})
+  node.position.set(5,1,6)
+  node.rotation.y=.4
+  scene.add(node)
+  const {wrapper,fall}=layer.add(node)
+  assert.deepEqual(wrapper.position.toArray(),[5,1,6])
+  assert.equal(wrapper.rotation.y,.4)
+  assert.ok(fall.getObjectByName('ram-wreck'))
+  assert.equal(scene.getObjectByName('ram-operator-left'),undefined)
+  layer.update(120)
+  layer.update(120+HOLD_MS+FALL_MS-1)
+  assert.ok(fall.position.y<-1)
+  layer.update(120+HOLD_MS+FALL_MS)
+  assert.equal(scene.children.length,0)
 })

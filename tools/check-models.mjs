@@ -63,7 +63,7 @@ const families={
   ram:{
     builder:'ramModel',module:'web/ram-model.js',epochAware:true,deathAware:true,
     materials:['wood and leather surface maps, bronze, iron and team paint','castShadow/receiveShadow'],
-    animations:['roll','strike','death'],
+    animations:['roll','walk','grip','strike','splinters','death'],
     states:['complete','damaged','destroyed'],
     variants:['ram','heavy-ram'],
   },

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {ramWreck} from './ram-wreck.js'
 import {releaseRig} from './rig.js'
 
 export const FALL_MS=550, HOLD_MS=5500, LIMIT=64
@@ -22,10 +23,11 @@ export function bodies(scene,limit=LIMIT){
     scene.remove(node)
     node.position.set(0,0,0)
     node.rotation.set(0,0,0)
-    fall.add(node)
+    const debris=node.userData.poseRam?ramWreck(node):null
+    fall.add(debris?.root??node)
     wrapper.add(fall)
     scene.add(wrapper)
-    const entry={node,rig:node,wrapper,fall,side:(Number(node.userData.id)||0)%2?1:-1,start:undefined}
+    const entry={node,rig:node,wrapper,fall,debris,side:(Number(node.userData.id)||0)%2?1:-1,start:undefined}
     active.push(entry)
     while(active.length>limit)drop(active.shift())
     return entry
@@ -40,10 +42,15 @@ export function bodies(scene,limit=LIMIT){
         active.splice(i,1)
         continue
       }
+      const fade=T.MathUtils.clamp((age-(total-700))/700,0,1)
+      if(entry.debris){
+        entry.debris.pose(age/1000)
+        entry.fall.position.y=-1.5*fade*fade
+        continue
+      }
       const t=T.MathUtils.clamp(age/FALL_MS,0,1)
       const fall=t*t*(3-2*t)
       entry.fall.rotation.z=entry.side*Math.PI/2*fall
-      const fade=T.MathUtils.clamp((age-(total-700))/700,0,1)
       entry.fall.position.y=.16*fall-.42*fade*fade
     }
   }

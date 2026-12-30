@@ -25,7 +25,10 @@ async function run(profile,startEpoch,unit){
       if(packet.type==='error')errors.push(packet.message)
       if(packet.type==='state'){
         games[seat]=packet.game
-        const shot=packet.game.entities.find(e=>e.unit===unit)?.shot
+        const machine=packet.game.entities.find(e=>e.unit===unit)
+        // The last direct blow removes the target, so the filtered packet
+        // omits shot. Its owner still sees the cooldown restart on that tick.
+        const shot=machine?.shot??(!launchers&&machine?.cooldown===8?{tick:packet.game.tick}:null)
         if(!seat&&shot&&impacts.at(-1)!==shot.tick)impacts.push(shot.tick)
       }
     }))

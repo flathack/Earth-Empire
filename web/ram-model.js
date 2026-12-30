@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {ramCrew} from './ram-crew.js'
+import {kernel} from './kernel.js'
 import {batch} from './mount-shapes.js'
 import {chassis,timber,ash,hide,iron,bronze,livery,axle,track,radius,place,box,rod,wheel} from './siege-chassis.js'
 
@@ -29,8 +31,12 @@ function carriage(heavy){
       box(body,timber,s*.543,.843,0,.075,.126,1.65)
       box(body,livery,s*.585,.843,0,.02,.081,1.64)
     }else{
-      for(let i=0;i<5;i++)
-        box(body,i===3?livery:i%2?timber:ash,s*.57,.76+i*.176,0,.066,.171,2.04)
+      // Leave a slot in the middle board for the sliding cross-shaft.
+      for(let i=0;i<5;i++){
+        if(i===2){
+          for(const z of [-.68,.68])box(body,ash,s*.57,1.112,z,.066,.171,.68)
+        }else box(body,i===3?livery:i%2?timber:ash,s*.57,.76+i*.176,0,.066,.171,2.04)
+      }
       for(const z of [-.941,-.39,.39,.941]){
         box(body,iron,s*.612,1.11,z,.037,.897,.052)
         for(let i=0;i<5;i++)
@@ -82,6 +88,12 @@ function striker(heavy){
   for(const s of [-1,1]){
     box(beam,iron,s*r,0,1.127,.053,.08,.597)
   }
+  // The grips and through-pin move with the log, independently of the chassis.
+  rod(beam,iron,0,.11,0,.033,1.7).rotation.z=Math.PI/2
+  for(const s of [-1,1]){
+    rod(beam,ash,s*.82,.11,0,.035,1.26).rotation.x=Math.PI/2
+    for(const z of [-.58,0,.58])rod(beam,iron,s*.82,.11,z,.043,.071).rotation.x=Math.PI/2
+  }
   batch(beam)
   return beam
 }
@@ -106,18 +118,22 @@ export function ramModel(unit,team){
   // The simulation's position is towards the striking end of the chassis.
   const shift=heavy?-.78:-1.18
   const {root,body,poseChassis}=chassis(templates.get(heavy),team,shift)
-  root.userData.mountRadius=1.52
+  root.userData.mountRadius=1.76
   root.userData.markerZ=shift+.21
   const beam=body.getObjectByName('beam')
   const slings=body.children.filter(p=>p.name==='sling')
-  root.userData.poseRam=(distance,lite,elapsed,ground)=>{
-    poseChassis(distance,lite,ground)
+  const operators=ramCrew(body,team,heavy)
+  let stride=0,effort=0
+  root.userData.poseRam=(distance,lite,elapsed,ground,dt=1/60)=>{
+    const travel=poseChassis(distance,lite,ground)
+    stride=kernel.ram_stride(stride,travel)
+    effort=kernel.ram_effort(effort,travel,dt)
     // A confirmed hit starts the recoil. The two parallel slings constrain
     // the log to a circular arc while keeping its long axis horizontal.
-    const t=T.MathUtils.clamp(elapsed/6,0,1)
-    const swing=.37*Math.cos(t*Math.PI*2)*(1-t)**2
+    const swing=kernel.ram_swing(elapsed)
     for(const arm of slings)arm.rotation.x=-swing
     beam.position.set(0,hinge-drop*Math.cos(swing),drop*Math.sin(swing))
+    operators(distance,lite,stride,effort,beam.position.y,beam.position.z)
   }
   root.userData.poseRam(0,false,6)
   return root

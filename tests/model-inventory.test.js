@@ -74,7 +74,7 @@ for(const profile of ['EE','AoC']){
     }
     const rams=first.objects.filter(o=>o.family==='ram')
     assert.deepEqual(rams.map(o=>[o.id,o.epochs]),[['ram',[4,5,6]],['heavy-ram',[6]]])
-    assert.ok(rams.every(o=>o.builder==='ramModel'&&o.animations.includes('strike')&&o.animations.includes('roll')))
+    assert.ok(rams.every(o=>o.builder==='ramModel'&&['roll','walk','grip','strike','splinters','death'].every(a=>o.animations.includes(a))))
 
     for(const building of buildings){
       assert.equal(hasRuin(building.id),true,building.id)

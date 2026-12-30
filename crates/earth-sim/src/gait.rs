@@ -69,9 +69,67 @@ pub extern "C" fn hoof_adjustment(gap: f64, vertical: f64, length: f64) -> f64 {
     (gap / vertical).clamp(-limit, limit)
 }
 
+/// The operator's two steps span 1.20 m. Use exactly the travel accepted
+/// by the wheel rig so interpolation and frame rate cannot change the cadence.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ram_stride(phase: f64, travel: f64) -> f64 {
+    use std::f64::consts::TAU;
+    if !(0.0..2.0).contains(&travel) || !phase.is_finite() {
+        return 0.;
+    }
+    (phase + travel * TAU / 1.2).rem_euclid(TAU)
+}
+
+/// Elapsed time in ten-Hz ticks from a confirmed hit. The sling reverses
+/// after contact, overshoots its vertical rest, then settles before reload.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ram_swing(ticks: f64) -> f64 {
+    if !(0.0..6.0).contains(&ticks) {
+        return 0.;
+    }
+    let (a, b, t) = if ticks < 2.5 {
+        (0.37, -0.23, ticks / 2.5)
+    } else {
+        (-0.23, 0., (ticks - 2.5) / 3.5)
+    };
+    a + (b - a) * t * t * (3. - 2. * t)
+}
+
+/// Ease the crew into a planted posture when the wheels stop. A paused
+/// replay must preserve the pose regardless of how often the view renders.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ram_effort(previous: f64, travel: f64, dt: f64) -> f64 {
+    if !dt.is_finite() || dt <= 0. {
+        return previous;
+    }
+    let effort = (travel / (dt * 0.68)).clamp(0., 1.);
+    effort + (previous - effort) * (-18. * dt).exp()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ram_pose_tracks_distance_and_replay_time() {
+        let half = ram_stride(0., 0.6);
+        assert!((half - std::f64::consts::PI).abs() < 1e-12);
+        let mut phase = 0.;
+        let mut effort = 0.;
+        for _ in 0..30 {
+            phase = ram_stride(phase, 0.02);
+            effort = ram_effort(effort, 0.02, 1. / 60.);
+        }
+        assert!((phase - half).abs() < 1e-12);
+        assert!((effort - ram_effort(0., 0.6, 0.5)).abs() < 1e-12);
+        assert_eq!(ram_effort(effort, 0., 0.), effort);
+        assert!(ram_effort(effort, 0., 0.5) < 0.001);
+        assert_eq!(ram_stride(phase, 5.), 0.);
+        assert_eq!(ram_swing(0.), 0.37);
+        assert_eq!(ram_swing(2.5), -0.23);
+        assert_eq!(ram_swing(6.), 0.);
+        assert_eq!(ram_swing(f64::INFINITY), 0.);
+    }
 
     #[test]
     fn feet_follow_both_triangles_and_the_shared_edge() {

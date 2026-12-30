@@ -878,7 +878,7 @@ export async function view(canvas,map,onRecovered,measure){
         const range=camera.position.distanceTo(node.position)
         const poseMachine=node.userData.poseRam??node.userData.poseLauncher??node.userData.poseGun
         if(poseMachine){
-          poseMachine(range,lite,visualTick-node.userData.impactTick,terrain?.groundAt)
+          poseMachine(range,lite,visualTick-node.userData.impactTick,terrain?.groundAt,dt*(recording?.speed??1))
           if(node.visible)mounts.push(node.userData.mount)
           continue
         }

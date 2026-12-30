@@ -85,9 +85,11 @@ export function chassis(template,team,shift=0,wheelRadius=radius){
       level=next
     }
     const {x,y,z}=root.position
+    let travel=0
     if(lastX!==undefined){
       const step=Math.hypot(x-lastX,z-lastZ)
-      if(step<2)roll=(roll+step/wheelRadius)%(2*Math.PI)
+      if(step<2)travel=step
+      roll=(roll+travel/wheelRadius)%(2*Math.PI)
     }
     lastX=x
     lastZ=z
@@ -106,6 +108,7 @@ export function chassis(template,team,shift=0,wheelRadius=radius){
         p.y=wheelRadius+sample(at.x,at.z)-body.position.y-at.y
       }
     }
+    return travel
   }
   return {root,body,poseChassis}
 }

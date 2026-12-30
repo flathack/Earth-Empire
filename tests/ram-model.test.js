@@ -47,7 +47,12 @@ for(const unit of ['ram','heavy-ram']){
         if(!ticks)close(beam.position.distanceTo(impact),0)
       }
     }
-    assert.ok(costs[0]<12000&&costs[0]>costs[1]&&costs[1]>costs[2])
+    const crew=parts(root,'ram-operator-left').concat(parts(root,'ram-operator-right'))
+    assert.equal(crew.length,2)
+    poseRam(5,false,0)
+    const operators=crew.reduce((sum,n)=>sum+triangles(n),0)
+    assert.ok(operators<5500&&costs[0]-operators<12000)
+    assert.ok(costs[0]<17000&&costs[0]>costs[1]&&costs[1]>costs[2]&&costs[2]<5000)
     poseRam(5,false,0)
     assert.equal(triangles(root),costs[0])
   })
