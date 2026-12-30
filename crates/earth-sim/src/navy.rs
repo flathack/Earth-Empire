@@ -1,4 +1,4 @@
-//! First dock warship, shared by both profiles. The training record (457)
+//! Frigate line, shared by both profiles. The training record (457)
 //! and the combat object (242) use separate namespaces. As for fishing,
 //! a simulation step corresponds to 500 ms of source table time.
 
@@ -11,18 +11,110 @@ macro_rules! value {
     };
 }
 
-value!(raft_object, u32, 242);
-value!(raft_epoch, u32, 2);
+// Production costs and time are the same for every hull.
 value!(raft_wood, u32, 125);
 value!(raft_iron, u32, 125);
 value!(raft_ticks, u32, 72_000 / 500);
-value!(raft_hp, u32, 220);
-value!(raft_attack, u32, 12);
-value!(raft_range, f64, 3.);
-value!(raft_sight, f64, 5.);
-value!(raft_reload, u32, crate::ballistics::reload_ticks(3.));
-// Hundredths of a metre per source second, as for the ferry.
-value!(raft_speed, u32, 75);
+
+struct Frigate {
+    epoch: u32,
+    object: u32,
+    hp: u32,
+    attack: u32,
+    range: u32,
+    sight: u32,
+    speed: u32,
+    cost: u32,
+    armour: [u32; 4],
+}
+
+// Ordered by the type-change chain, not by technology or object number.
+// Speed is in hundredths of a metre per source second. Cost is paid
+// independently in wood and iron. Zero is the original war raft.
+#[rustfmt::skip]
+const LINE: [Frigate; 11] = {
+    const fn hull([epoch, object, hp, attack, range, sight, speed, cost]: [u32; 8], armour: [u32; 4]) -> Frigate {
+        Frigate { epoch, object, hp, attack, range, sight, speed, cost, armour }
+    }
+    [
+        hull([ 2, 242,  220,  12, 3,  5, 75,  0], [ 4,  4,  0,  0]),
+        hull([ 3, 253,  240,  15, 5,  8, 75, 20], [ 6,  6,  0,  0]),
+        hull([ 4, 252,  310,  18, 5,  8, 80, 25], [ 7,  7,  0,  0]),
+        hull([ 5, 324,  400,  21, 6,  9, 80, 35], [ 8,  8,  0,  0]),
+        hull([ 6, 255,  540,  25, 7, 10, 80, 40], [10, 10, 10,  0]),
+        hull([ 7, 205,  625,  33, 7,  9, 85, 45], [15, 15, 18,  0]),
+        hull([ 8, 249,  750,  38, 7,  9, 85, 55], [18, 18, 20,  0]),
+        hull([ 9, 258, 1060,  51, 8, 10, 85, 60], [20, 20, 22,  0]),
+        hull([10, 193, 1350,  55, 8, 11, 85, 65], [20, 20, 25,  0]),
+        hull([11, 246, 1600,  68, 8, 10, 85, 75], [20, 20, 30, 20]),
+        hull([13, 234, 2100, 100, 8, 11, 85, 85], [20, 20, 30, 30]),
+    ]
+};
+
+value!(frigate_count, u32, LINE.len() as u32);
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn frigate_upgrade(epoch: u32, expansion: bool, level: u32) -> u32 {
+    if level >= frigate_count() - 1
+        || epoch > 14 + u32::from(expansion)
+        || epoch < frigate_epoch(level + 1)
+    {
+        return 0;
+    }
+    level + 1
+}
+
+macro_rules! stat {
+    ($name:ident, $ty:ty, $h:ident, $v:expr) => {
+        #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+        pub extern "C" fn $name(level: u32) -> $ty {
+            LINE.get(level as usize)
+                .map_or_else(Default::default, |$h| $v)
+        }
+    };
+}
+
+stat!(frigate_object, u32, h, h.object);
+stat!(frigate_epoch, u32, h, h.epoch);
+stat!(frigate_hp, u32, h, h.hp);
+stat!(frigate_attack, u32, h, h.attack);
+stat!(frigate_range, f64, h, f64::from(h.range));
+stat!(frigate_sight, f64, h, f64::from(h.sight));
+stat!(frigate_speed, u32, h, h.speed);
+stat!(
+    frigate_reload,
+    u32,
+    h,
+    crate::ballistics::reload_ticks(if h.epoch == 2 { 3. } else { 2. })
+);
+stat!(frigate_cost, u32, h, h.cost);
+stat!(
+    frigate_ticks,
+    u32,
+    h,
+    if h.cost == 0 { 0 } else { 90_000 / 500 }
+);
+stat!(frigate_weapon, u32, _h, 5);
+stat!(frigate_class, u32, _h, 1);
+stat!(frigate_family, u32, _h, 9);
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn frigate_armour(level: u32, weapon: u32) -> u32 {
+    LINE.get(level as usize)
+        .and_then(|h| h.armour.get(weapon.wrapping_sub(1) as usize))
+        .copied()
+        .unwrap_or_default()
+}
+
+// Keep the original WASM entry points for revision 1.
+value!(raft_object, u32, frigate_object(0));
+value!(raft_epoch, u32, frigate_epoch(0));
+value!(raft_hp, u32, frigate_hp(0));
+value!(raft_attack, u32, frigate_attack(0));
+value!(raft_range, f64, frigate_range(0));
+value!(raft_sight, f64, frigate_sight(0));
+value!(raft_speed, u32, frigate_speed(0));
+value!(raft_reload, u32, frigate_reload(0));
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn raft_in_range(dx: f64, dz: f64) -> bool {
@@ -33,9 +125,21 @@ pub extern "C" fn raft_in_range(dx: f64, dz: f64) -> bool {
 /// 0 cancel, 1 pursue, 2 hold fire while reloading, 3 strike.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn raft_action(dx: f64, dz: f64, hostile: bool, cooldown: u32) -> u32 {
-    if !hostile || !dx.is_finite() || !dz.is_finite() {
+    frigate_action(0, dx, dz, hostile, cooldown)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn frigate_action(
+    level: u32,
+    dx: f64,
+    dz: f64,
+    hostile: bool,
+    cooldown: u32,
+) -> u32 {
+    let range = frigate_range(level);
+    if !hostile || range == 0. || !dx.is_finite() || !dz.is_finite() {
         0
-    } else if !raft_in_range(dx, dz) {
+    } else if dx * dx + dz * dz > range.powi(2) {
         1
     } else if cooldown > 0 {
         2
@@ -54,6 +158,50 @@ pub extern "C" fn raft_remaining(hp: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upgrades_follow_each_hull_without_a_twelfth_age_step() {
+        assert_eq!(frigate_count(), 11);
+        for level in 0..10 {
+            let epoch = frigate_epoch(level + 1);
+            assert_eq!(frigate_upgrade(epoch - 1, false, level), 0);
+            assert_eq!(frigate_upgrade(epoch, false, level), level + 1);
+            assert_eq!(frigate_upgrade(15, false, level), 0);
+            assert_eq!(frigate_upgrade(15, true, level), level + 1);
+        }
+        assert_eq!(frigate_upgrade(12, true, 9), 0);
+        assert_eq!(frigate_upgrade(15, true, 10), 0);
+        assert_eq!(frigate_upgrade(14, false, u32::MAX), 0);
+    }
+
+    #[test]
+    fn level_order_and_range_boundaries() {
+        for level in 0..11 {
+            let r = frigate_range(level);
+            assert_eq!(frigate_action(level, r, 0., true, 0), 3);
+            assert_eq!(frigate_action(level, r.next_up(), 0., true, 0), 1);
+            assert_eq!(frigate_action(level, 0., r, true, 6), 2);
+            assert_eq!(frigate_action(level, 0., r, false, 0), 0);
+            assert_eq!(frigate_armour(level, 0), 0);
+            assert_eq!(frigate_armour(level, 5), 0);
+            if level > 0 {
+                assert!(frigate_hp(level) > frigate_hp(level - 1));
+                assert_eq!(frigate_reload(level), 4);
+                assert_eq!(frigate_ticks(level), 180);
+            }
+        }
+        assert_eq!(frigate_ticks(0), 0);
+        assert_eq!(frigate_epoch(10), 13);
+        assert_eq!(frigate_armour(10, 4), 30);
+        assert_eq!(frigate_sight(4), 10.);
+        assert_eq!(frigate_sight(5), 9.);
+        for bad in [11, u32::MAX] {
+            assert_eq!(frigate_epoch(bad), 0);
+            assert_eq!(frigate_cost(bad), 0);
+            assert_eq!(frigate_armour(bad, 1), 0);
+            assert_eq!(frigate_action(bad, 0., 0., true, 0), 0);
+        }
+    }
 
     #[test]
     fn only_a_ready_raft_may_strike_a_live_enemy_in_range() {

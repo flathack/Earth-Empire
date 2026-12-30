@@ -1,6 +1,7 @@
 import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
-import {warRaft} from './navy.js'
+import {frigates} from './navy.js'
+import {frigateLabels,frigateQueue} from './frigate-labels.js'
 import {gateStatus} from './construction.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {productionQueue,researchButtons} from './production-hud.js'
@@ -133,8 +134,9 @@ const sound=gameAudio(t,scene.listener)
 const wardLabel=lang==='de'?'Bekehrungsschutz':'Conversion protection'
 const wardInfo=radius=>wardLabel+' · '+radius+' m'
 const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
-const names={warRaft:'Kriegsfloß',ferryRefit:'Transportboot aufwerten',transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={ferryRefit:'Transportboot aufwerten',transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
+for(const hull of frigateLabels)names[hull.id]=hull[lang]
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
 Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall:'Wall',gate:'Gate',tower:'Watchtower'})
@@ -378,8 +380,13 @@ function allied(owner){
 const attrLabels=lang==='de'?
   ['Angriff','Lebenspunkte','Tempo','Reichweite','Schlagschutz','Pfeilschutz','Stichschutz']:
   ['Attack','Hit points','Speed','Range','Shock armour','Arrow armour','Pierce armour']
-function raftStats(){
-  return t('Angriff')+' '+warRaft.attack+' · '+t('Reichweite')+' '+warRaft.range.toLocaleString(lang)+' m'
+function frigateStats(ship){
+  return t('Angriff')+' '+ship.attack+' · '+t('Reichweite')+' '+ship.range.toLocaleString(lang)+' m'
+}
+function frigateHelp(ship,ticks){
+  return '♥ '+ship.hp+' · '+frigateStats(ship)+' · '+t('Sichtweite')+' '+ship.sight.toLocaleString(lang)+
+    ' m · '+(ship.speed/20).toLocaleString(lang)+' m/s · '+t('Nachladen')+' '+
+    (ship.reload/10).toLocaleString(lang)+' s · '+t('Dauer')+' '+(ticks/10).toLocaleString(lang)+' s'
 }
 function stats(u,n){
   if(u.gear==='siege-tower')return kernel.siege_tower_capacity(u.object)+
@@ -431,7 +438,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       $('info').textContent+=' · '+label+' ('+e.order.x.toFixed(1)+', '+e.order.z.toFixed(1)+')'
     }else $('info').textContent+=' · '+t(e.passengers.length?'Rechtsklick auf freies Ufer zum Anlanden':'Einheiten am Ufer auswählen und Boot rechts anklicken')
   }else if(e?.warRaft){
-    $('info').textContent+=' · '+raftStats()
+    $('info').textContent+=' · '+frigateStats(frigates[e.frigateLevel??0])
     if(e.owner===player)$('info').textContent+=' · '+t('Rechtsklick auf ein feindliches Boot zum Angriff')
   }else if(e?.type==='boat'&&e.owner===player){
     $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
@@ -549,12 +556,16 @@ function refresh(){
   const loaded=units.length===1&&e.owner===player&&(tower||e.transport)&&e.passengers?.length>0
   const canLand=loaded&&kernel.transport_can_land(e.passengers.length,!!e.order)
   if(landingShip!==null&&(!canLand||e.id!==landingShip||replay.active()||observer()||game.winner!=null))cancelLanding()
+  const fleetRank=game.navy===2?p.frigateLevel??0:0
+  const queueRank=game.navy===2?game.players[e?.owner]?.frigateLevel??0:0
   const labelJob=item=>{
+    if(item?.kind==='warRaft')return names[item.unit??frigateLabels[queueRank].id]
+    if(item?.kind==='frigateRefit')return t('Aufwerten')+' · '+names[item.unit??frigateLabels[queueRank+1].id]
     const unit=byId.get(item?.unit)
     return unit?(item.kind==='upgrade'?t('Aufwerten')+' · ':'')+unit[lang]:names[item?.kind]
   }
   const jobName=labelJob(job)
-  showQueue(units.length===1&&e.owner===player&&!observer()?e.queue:null,labelJob)
+  showQueue(units.length===1&&e.owner===player&&!observer()?frigateQueue(e.queue,fleetRank):null,labelJob)
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
   showWonderClocks()
   $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
@@ -599,6 +610,7 @@ function refresh(){
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier','priest','prophet'].includes(e.type))
   const choice=selectedFormation(units)
   const behaviour=game.movement>=8&&mobile?selectedBehaviour(units):null
+  const upgradingFleet=game.navy===2&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='frigateRefit'))
   const upgradingFerry=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='ferryRefit'))
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&militarySite(e?.type)?
@@ -613,7 +625,7 @@ function refresh(){
     return {role:line===warriors?'warrior':'strategist',successor:promoting?null:successor,
       recruit:heroReady&&line[warriorRank(game,player,line)-3]}
   }):[]
-  const signature=[game.navy,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
@@ -831,11 +843,22 @@ function refresh(){
         upgrade.disabled=upgradingFerry
       }
     }
-    if(game.navy===1&&p.epoch>=warRaft.epoch){
-      const cost=warRaft.price.wood+' '+names.wood+' + '+warRaft.price.iron+' '+names.iron
-      const raft=action('warRaft',names.warRaft+' · '+cost,()=>send('train',{kind:'warRaft'}),'warRaft')
-      raft.disabled=free<1
-      raft.title='♥ '+warRaft.hp+' · '+raftStats()+' · '+(warRaft.ticks/10).toLocaleString(lang)+' s'
+    if(game.navy&&p.epoch>=frigates[0].epoch){
+      const current=frigates[fleetRank],next=frigates[fleetRank+1]
+      const order=(rank,upgrade)=>{
+        const id=frigateLabels[rank].id,ship=frigates[rank]
+        const {price,ticks}=upgrade?ship.upgrade:ship
+        const title=(upgrade?t('Aufwerten')+' · ':'')+names[id]
+        const cost=price.wood+' '+names.wood+' + '+price.iron+' '+names.iron
+        const button=action(upgrade?'improve':'warRaft',title+' · '+cost,
+          ()=>send(upgrade?'upgrade':'train',{kind:'warRaft'}),id)
+        button.dataset.unit=upgrade?'frigateRefit':'warRaft'
+        button.dataset.frigateLevel=rank
+        button.disabled=upgrade?upgradingFleet:free<1
+        button.title=frigateHelp(ship,ticks)
+      }
+      if(current)order(fleetRank,false)
+      if(game.navy===2&&next?.upgrade&&p.epoch>=next.epoch)order(fleetRank+1,true)
     }
     const level=p.boatLevel??0
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)

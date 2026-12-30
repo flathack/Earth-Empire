@@ -2,7 +2,8 @@ import {chromium} from 'playwright'
 import {installPilot} from './helpers/orders.js'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-const dir='build/war-raft'
+const refit=!!process.env.REFIT
+const dir=refit?'build/frigate-'+(process.env.PROFILE||'AoC'):'build/war-raft'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
@@ -39,9 +40,9 @@ try{
       if(packet.type==='state')states[i]=packet.game
       if(packet.type==='error')errors.push(packet.message)
     }))
-    await page.goto(origin+'/?frameProbe=1&profile='+(process.env.PROFILE||'AoC')+'&stock=deathmatch&startEpoch=2&room='+room)
+    await page.goto(origin+'/?frameProbe=1&profile='+(process.env.PROFILE||'AoC')+'&stock=deathmatch&startEpoch='+(refit?3:2)+'&room='+room)
     await wait(()=>states[i]?.tick>0)
-    assert.equal(states[i].navy,1)
+    assert.equal(states[i].navy,2)
     const ids=states[i].entities.filter(e=>e.type==='villager'&&e.owner===i).map(e=>e.id)
     await page.evaluate(cmd=>window.play([cmd]),{type:'build',ids,kind:'dock',x:i?-16.6:-12.12345,z:i?-4.24:4.23891})
     await wait(()=>own(i,'dock'))
@@ -85,6 +86,17 @@ try{
     await wait(()=>own(i,'dock')?.queue[0]?.kind==='warRaft')
     await snap(page,'training-'+i)
     await wait(()=>own(i,'boat')?.warRaft)
+    if(refit){
+      const upgrade=page.locator('button[data-unit="frigateRefit"]')
+      assert.equal(await upgrade.getAttribute('data-frigate-level'),'1')
+      await upgrade.click()
+      await wait(()=>own(i,'dock')?.queue[0]?.kind==='frigateRefit')
+      await page.locator('[data-job="frigateRefit"]').waitFor()
+      await snap(page,'refit-'+i)
+      await wait(()=>own(i,'boat')?.frigateLevel===1)
+      assert.equal(own(i,'boat').hp,240)
+      await page.locator('button[data-unit="warRaft"][data-frigate-level="1"]').waitFor()
+    }
   }))
   const [page]=pages
   const attacker=own(0,'boat'),enemy=own(1,'boat')
@@ -92,9 +104,9 @@ try{
   await page.waitForTimeout(600)
   await page.mouse.click(...await aim(page,attacker.id))
   await snap(page,'selected')
-  assert.equal(await page.locator('#relief').getAttribute('data-kind'),'warRaft')
+  assert.equal(await page.locator('#relief').getAttribute('data-kind'),refit?'frigate-1':'warRaft')
   await page.mouse.click(...await aim(page,enemy.id),{button:'right'})
-  await wait(()=>own(1,'boat')?.hp<220)
+  await wait(()=>own(1,'boat')?.hp<enemy.hp)
   await snap(page,'fight')
   const fps=await page.evaluate(async()=>{
     const canvas=document.querySelector('#world')
@@ -112,7 +124,7 @@ try{
   const tick=states[1].tick
   await pages[1].reload()
   await pages[1].locator('#status').getByText(/online/).waitFor()
-  await wait(()=>states[1].tick>tick&&own(1,'boat')?.id===enemy.id)
+  await wait(()=>states[1].tick>tick&&(!own(1,'boat')||own(1,'boat').id===enemy.id))
   await wait(()=>!own(1,'boat'))
   await snap(page,'victory')
   assert.deepEqual(errors,[])

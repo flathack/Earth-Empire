@@ -1,5 +1,5 @@
-import {warRaft} from '../web/navy.js'
-import {navalOrder,navalStep} from './navy.js'
+import {warRaft,frigates,frigateUpgrade} from '../web/navy.js'
+import {navalOrder,navalStep,refitFleet} from './navy.js'
 import {isTower} from '../web/tower-cargo.js'
 import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,chooseContact,contactIndex} from './behaviour.js'
@@ -91,7 +91,7 @@ export function createGame(count=2,input,scenario) {
   if(!scenario){
     game.heroes=5
     game.siege=5
-    game.navy=1
+    game.navy=2
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -288,16 +288,17 @@ export function command(game,owner,cmd,chainStart) {
     site.queue.shift()
     return null
   }
-  if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&hasRefits(game.transport))){
+  if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&hasRefits(game.transport)||kind==='warRaft'&&game.navy===2)){
     const [dock]=units
     if(!game.fishing||units.length!==1||dock.type!=='dock'||dock.buildLeft)return 'site'
-    const ferry=kind==='transport',next=ferry?ferryUpgrade(game,owner):null
-    const action=ferry?'ferryRefit':'refit'
-    const cost=ferry?next?.wood:kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',p.boatLevel??0)
+    const ferry=kind==='transport',armed=kind==='warRaft'
+    const next=armed?frigateUpgrade(game,owner):ferry?ferryUpgrade(game,owner):null
+    const action=armed?'frigateRefit':ferry?'ferryRefit':'refit'
+    const cost=armed?next?.price.wood:ferry?next?.wood:kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',p.boatLevel??0)
     if(!cost)return 'epoch'
     if(kernel.queue_slot(dock.queue.length,false)<0)return 'queue'
     if(game.entities.some(e=>e.owner===owner&&e.queue?.some(job=>job.kind===action)))return 'queued'
-    const paid=ferry?{wood:cost}:{wood:cost,food:cost},ticks=next?.ticks??kernel.boat_upgrade_ticks()
+    const paid=armed?{...next.price}:ferry?{wood:cost}:{wood:cost,food:cost},ticks=next?.ticks??kernel.boat_upgrade_ticks()
     if(!pay(p,kind,paid))return 'resources'
     dock.queue.push({kind:action,paid,left:ticks,total:ticks})
     return null
@@ -328,7 +329,7 @@ export function command(game,owner,cmd,chainStart) {
     }else if(type==='train'&&specialist(kind)){
       if(!game.faith)return 'invalid'
     }else if(type==='train'&&kind==='warRaft'){
-      if(game.navy!==1)return 'invalid'
+      if(!game.navy)return 'invalid'
       if(!hasWater(game.settings)||p.epoch<warRaft.epoch)return 'epoch'
     }else if(type==='train'&&(kind==='boat'||kind==='transport')){
       if(kind==='transport'&&!game.transport)return 'invalid'
@@ -688,7 +689,7 @@ function hit(game,attacker,target,zones=[]){
   if(!game.players[attacker.owner].upgrades)return attacker.type==='soldier'?15:5
   const profile=game.settings.profile
   const {byId}=catalogue(profile)
-  const object=e=>e.warRaft?kernel.raft_object():e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
+  const object=e=>e.warRaft?frigates[e.frigateLevel??0].object:e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
   return damage(profile,object(attacker),object(target),{
     attack:game.medicine&&attacker.type==='villager'?
       modified(game.players[attacker.owner],'attack',kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat'))):undefined,
@@ -1093,6 +1094,7 @@ export function step(game) {
       if(job.kind==='research')p.researched=true
     }
     else if (job.kind==='advance') p.epoch++
+    else if(job.kind==='frigateRefit')refitFleet(game,e.owner)
     else if(job.kind==='ferryRefit'){
       p.ferryLevel=(p.ferryLevel??0)+1
       const {hp}=ferryStats(game,e.owner)
@@ -1111,7 +1113,11 @@ export function step(game) {
     else if(job.kind==='upgrade')completeUpgrade(game,e.owner,job.unit)
     else {
       const recruit=spawn(game,ship?'boat':job.kind,e.owner,exit.x,exit.z)
-      if(job.kind==='warRaft')Object.assign(recruit,{warRaft:true,cooldown:0,hp:warRaft.hp,maxHp:warRaft.hp})
+      if(job.kind==='warRaft'){
+        const {hp}=frigates[p.frigateLevel??0]
+        Object.assign(recruit,{warRaft:true,cooldown:0,hp,maxHp:hp})
+        if(p.frigateLevel)recruit.frigateLevel=p.frigateLevel
+      }
       if(job.kind==='transport'){
         const {hp}=ferryStats(game,e.owner)
         Object.assign(recruit,{transport:true,passengers:[],hp,maxHp:hp})

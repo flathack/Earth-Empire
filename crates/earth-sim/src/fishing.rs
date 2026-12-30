@@ -233,7 +233,7 @@ pub extern "C" fn boat_step(
     thread_local! {static OUTPUT: Cell<[f64;3]>=const {Cell::new([0.;3])};}
     OUTPUT.with(|buf| {
         let speed = if war_raft {
-            crate::navy::raft_speed()
+            crate::navy::frigate_speed(level)
         } else {
             vessel_speed(level, ferry)
         };

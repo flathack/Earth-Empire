@@ -24,7 +24,7 @@ const stationary = e => e.owner === -1 && e.type!=='deer' && e.type!=='carcass' 
 const visible = (vision,entity,width) => access(vision,entity,width)===PUBLIC
 
 export function seesContact(observer,target,extra=0,settings,forts){
-  return !target.planned&&!!kernel.vision_covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.warRaft?"warRaft":observer.type,extra,forts),worldSize(settings))
+  return !target.planned&&!!kernel.vision_covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.warRaft?"warRaft":observer.type,extra,forts,undefined,observer.frigateLevel),worldSize(settings))
 }
 
 function mask(game,player,entities,old,revealMap,sight,width){
@@ -41,13 +41,13 @@ function mask(game,player,entities,old,revealMap,sight,width){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
     if(mutual(game,player,e.owner)){
-      kernel.vision_reveal(e.x,e.z,sightRadius(e.warRaft?"warRaft":e.type,sight[e.owner],game.forts,game.players[e.owner]),width)
+      kernel.vision_reveal(e.x,e.z,sightRadius(e.warRaft?"warRaft":e.type,sight[e.owner],game.forts,game.players[e.owner],e.frigateLevel),width)
     }
   }
   return grid.toString('ascii')
 }
 
-function sighting({ burning, affliction, shaken, id, type, transport, warRaft, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
+function sighting({ burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
@@ -55,6 +55,7 @@ function sighting({ burning, affliction, shaken, id, type, transport, warRaft, o
   if(affliction)publicState.affliction={kind:affliction.kind,left:affliction.left}
   if(shaken)publicState.shaken=shaken
   if(warRaft)publicState.warRaft=true
+  if(warRaft&&frigateLevel)publicState.frigateLevel=frigateLevel
   if(transport)publicState.transport=true
   if(buildLeft!==undefined)publicState.buildLeft=buildLeft
   if(buildTotal!==undefined)publicState.buildTotal=buildTotal

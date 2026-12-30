@@ -1,5 +1,6 @@
 import {warriors,strategists,heroes} from '../web/warriors.js'
 import { kernel } from '../web/kernel.js'
+import {frigates} from '../web/navy.js'
 import {siege} from '../web/siege.js'
 import { roster } from '../web/infantry.js'
 import { roster as archers } from '../web/archery.js'
@@ -22,7 +23,7 @@ export function structureID(profile, type) {
 
 const power = new Map([...roster('AoC'), ...archers('AoC'),...siege].map(troop => [troop.object, troop.attack]))
 for(const w of heroes)power.set(w.object,w.attack)
-power.set(kernel.raft_object(),kernel.raft_attack())
+for(const ship of frigates)power.set(ship.object,ship.attack)
 power.set(32, 5)
 power.set(136, 17)
 const combat = new Map()
@@ -49,7 +50,10 @@ register([32], 38, 36, missile)
 register([1], null, 6, missile)
 register([216], null, 23, missile)
 register([108], null, 9, missile)
-register([kernel.raft_object()],1,9,missile,{1:4,2:4})
+for(const [level,ship] of frigates.entries()){
+  const armor=Array.from({length:6},(_,weapon)=>kernel.frigate_armour(level,weapon))
+  register([ship.object],kernel.frigate_class(level),kernel.frigate_family(level),kernel.frigate_weapon(level),armor)
+}
 register([0x10001,0x10002,0x10003,275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,63,39], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})

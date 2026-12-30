@@ -1,3 +1,4 @@
+import {frigate,frigatePose} from './frigate-model.js'
 import {warRaft,raftPose} from './war-raft.js'
 import {boatTier} from './model-key.js'
 import * as T from 'three'
@@ -414,9 +415,13 @@ function shoal(){
   return root
 }
 
-export function fishingModel(type,team,transport=false,level=0,epoch=3,armed=false){
+export function fishingModel(type,team,transport=false,level=0,epoch=3,armed=false,frigateLevel=0){
   if(!['dock','boat','fish'].includes(type))return null
-  if(type==='boat'&&armed)return warRaft(team,workshop,stripe)
+  if(type==='boat'&&armed){
+    if(Number.isInteger(frigateLevel)&&frigateLevel>=2&&frigateLevel<=10)
+      return frigate(frigateLevel,team,workshop,stripe)
+    return warRaft(team,workshop,stripe,frigateLevel===1)
+  }
   const tier=transport?0:boatTier(level)
   const styled=type==='dock'||type==='boat'
   const style=styled?epochStyle(epoch):0
@@ -444,7 +449,8 @@ export function fishingPose(node,e,seconds,distance=32,lite=false){
     rig.position.y=water+.018*sin(1.66*t)
     rig.rotation.x=.018*cos(1.36*t)
     rig.rotation.z=.031*sin(1.81*t)
-    if(e.warRaft)raftPose(node,e,seconds,distance,lite)
+    if(rig.userData.frigateLevel>=2)frigatePose(rig,e,t)
+    if(e.warRaft&&node.userData.rider)raftPose(node,e,seconds,distance,lite)
     return
   }
   for(let i=0;i<6;i++){

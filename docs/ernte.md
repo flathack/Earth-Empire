@@ -163,10 +163,35 @@ In einer neuen freien Partie mit Wasser ab Epoche II den **Hafen** wählen und *
 
 Der [Archivabgleich](../tools/rules/src/gold.rs) prüft in beiden lokal bereitgestellten Profilen den Hafen 36, den Technikschlüssel 2001 und das Kampfobjekt 242. Die Produktionskennung 457 bezeichnet den Bauauftrag. Die [Rust-Regeln](../crates/earth-sim/src/navy.rs) verwenden 125 Holz, 125 Eisen, 220 LP, Angriff 12, Reichweite 3 m, Sicht 5 m und je 4 Rüstung gegen Pfeile und Stichwaffen. Die Zeitumrechnung folgt den Fischerbooten. 72.000 Tabelleneinheiten entsprechen 144 Schritten. Die Fahrt beträgt 0,375 m pro Schritt. Nach sechs Schritten ist der nächste Schuss möglich.
 
-Die neue Komponente `navy: 1` wird im Spielstand und im Replay geprüft. Ältere Spielstände und Szenarien behalten ihren bisherigen Umfang. Der Server prüft Eigentümer und Sicht, Rust entscheidet über Verfolgung, Nachladen und Treffer. Übertragen werden bei Gegnern nur der öffentliche Bootstyp und sichtbare Schüsse. Die eigene Warteschlange und das Angriffsziel bleiben privat.
+Die erste Marineversion `navy: 1` wird im Spielstand und im Replay geprüft. Ältere Spielstände und Szenarien behalten ihren bisherigen Umfang. Der Server prüft Eigentümer und Sicht, Rust entscheidet über Verfolgung, Nachladen und Treffer. Übertragen werden bei Gegnern nur der öffentliche Bootstyp samt Rumpfstufe und sichtbare Schüsse. Die eigene Warteschlange und das Angriffsziel bleiben privat.
 
 `node --test tests/war-raft.test.js tests/war-raft-model.test.js` prüft unter anderem Bau, Rückzahlung, Sichtverlust, Bündnis, Untergang eines beladenen Transporters, Laden während des Gefechts und Replay. Bei laufendem Docker-Server nutzt `PROFILE=EE node tests/war-raft-live.mjs` zwei getrennte Browserkontexte mit deutschem und englischem Menü. Für die Erweiterung `PROFILE=AoC` wählen. Der Test baut die Häfen bei (−12,12345 | 4,23891) und (−16,6 | −4,24) und gibt den Angriff per Rechtsklick.
 
 In beiden Profilen wurde das gegnerische Floß versenkt. Der zusätzliche Wiederbeitritt während des Gefechts wurde im EE-Lauf geprüft. Im Vordergrundfenster bei 1920 × 1080 erreichte Chromium 151 über ANGLE/Vulkan auf RTX 5070 Ti und Ryzen 7 7800X3D über drei Sekunden 59,2 FPS. Das ist eine einzelne Begegnung mit zwei Flößen.
 
-Offen bleiben der Vergleich im laufenden Original, der vorläufige Verbrauch von einem Bevölkerungsplatz, die Zeitskala und der direkte Treffer ohne simulierte Geschossflugzeit. Gegen alle Bootstypen gilt vorläufig derselbe Grundschaden. Das Wrack verwendet noch das allgemeine Bootsmodell (#267). Aufwertungen und spätere Fregatten folgen in #266. Automatischer Seeangriff, weitere Schiffsklassen und Luftkampf gehören zu #75.
+Offen bleiben der Vergleich im laufenden Original, der vorläufige Verbrauch von einem Bevölkerungsplatz, die Zeitskala und der direkte Treffer ohne simulierte Geschossflugzeit. Gegen alle Bootstypen gilt vorläufig derselbe Grundschaden. Das Wrack verwendet noch das allgemeine Bootsmodell (#267). Automatischer Seeangriff, weitere Schiffsklassen und Luftkampf gehören zu #75.
+
+### Fregatten
+
+In freien Partien mit `navy: 2` bietet der Hafen ab Epoche III **Aufwerten** an. Je Spieler kann nur ein solcher Auftrag gleichzeitig laufen, auch bei mehreren Häfen. Die Aufwertung belegt keinen Bevölkerungsplatz. Nach 180 Simulationsschritten wechseln alle eigenen Kriegsflöße und Fregatten zur nächsten Stufe. Der Anteil der verbleibenden Lebenspunkte, der Fahr- oder Angriffsbefehl und die restliche Nachladezeit bleiben erhalten. Ab dem nächsten Schuss dauert das Nachladen vier Schritte. Ein neuer Rumpf kostet weiterhin 125 Holz und 125 Eisen und braucht 144 Schritte. Für laufende Bauaufträge zählt die Stufe beim Stapellauf. Der Hafenausgang muss frei sein.
+
+[Auftrag im englischen Hafen](bilder/marine/refit-en.jpg) · [Gefecht nach der Aufwertung](bilder/marine/refit-battle.jpg)
+
+| Ab Epoche | Schiff | Je Holz und Eisen für Wechsel | LP | Angriff | Reichweite / Sicht in m |
+|---|---|---:|---:|---:|---:|
+| III | Verstärktes Kriegsfloß | 20 | 240 | 15 | 5 / 8 |
+| IV | Pentekontere | 25 | 310 | 18 | 5 / 8 |
+| V | [Schwere Pentekontere](bilder/marine/hull-3.jpg) | 35 | 400 | 21 | 6 / 9 |
+| VI | Dekere | 40 | 540 | 25 | 7 / 10 |
+| VII | Galeone | 45 | 625 | 33 | 7 / 9 |
+| VIII | Henri-Fregatte | 55 | 750 | 38 | 7 / 9 |
+| IX | [Königsfregatte](bilder/marine/hull-7.jpg) | 60 | 1060 | 51 | 8 / 10 |
+| X | Good Hope | 65 | 1350 | 55 | 8 / 11 |
+| XI | Warrington | 75 | 1600 | 68 | 8 / 10 |
+| XIII | [Juggernaut](bilder/marine/hull-10.jpg) | 85 | 2100 | 100 | 8 / 11 |
+
+Der Archivtest prüft je Profil elf Bau- und Kampfeinträge sowie zehn Aufwertungen mit Voraussetzungen und Effektketten. Die Sicht sinkt in VII und XI. In XII gibt es keinen Wechsel. Die Projektilkennung wechselt von 256 in II über 716 in III–VI, 84 in VII–IX und 289 in X–XI zu einem leeren Eintrag in XIII. Daraus lässt sich keine Flugzeit ableiten. Das Grundspielhandbuch S. 88 beschreibt den allgemeinen Bevölkerungsverbrauch mit Ausnahmen, ohne den Wert für Fregatten festzulegen. Die Messung im Original einschließlich Treffern auf Transporter bleibt in #266 offen.
+
+`node --test tests/frigate*.test.js tests/portraits.test.js` prüft unter anderem die gesamte Stufenfolge, Abbruch, Speicherstände, Replay, Sicht, Rumpfwechsel und die deutsche und englische Anzeige. Mit laufendem Server rendert `node tests/frigate-gallery.mjs` dieselbe Einheit in allen elf Stufen in einer kontrollierten Szene. Die Bilder zeigen den aktuellen Modellstand. Decks und Besatzungen brauchen mehr Details (#268).
+
+`REFIT=1 PROFILE=EE node tests/war-raft-live.mjs` und der entsprechende Lauf mit `PROFILE=AoC` haben mit je zwei Browsern auf einem Docker-Server Bau, Aufwertung in III, Auswahl, Angriff, Wiederbeitritt und Versenkung geprüft. Nach einem Timeout vor dem ersten Spielschritt lief EE mit zusätzlicher Startdiagnose durch. Auf Ryzen 7 7800X3D und RTX 5070 Ti mit Chromium 151 über ANGLE/Vulkan bei 1920 × 1080 erreichte das Vordergrundfenster während drei Sekunden 58,0 FPS in EE und 60,0 FPS in AoC. Gemessen wurde ein Duell zweier verstärkter Kriegsflöße.

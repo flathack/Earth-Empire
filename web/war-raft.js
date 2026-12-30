@@ -7,7 +7,7 @@ const hulls=new Map()
 
 // Local +Z is the bow. Two lashed crossbeams carry a split-board deck
 // above nine uneven logs. Leave the log ends and cut heartwood exposed.
-function build(team,w,cloth){
+function build(team,w,cloth,reinforced){
   for(let i=-4;i<=4;i++){
     const x=i*.168,r=.089+.004*sin(i*7),bow=1.64-.03*i*i+.041*cos(i*4)
     const stern=-1.52+.013*i*i+.029*sin(i*2)
@@ -62,14 +62,29 @@ function build(team,w,cloth){
   w.add(new T.CylinderGeometry(.147,.11,.086,14).translate(-.38,.26,.04),hide)
   for(let i=0;i<7;i++)
     w.add(new T.SphereGeometry(.048,7,5).translate(-.38+.086*sin(i*2.4),.318+i*.006,.04+.086*cos(i*2.4)),i%2?0x888170:0x626057,cloth)
+  if(reinforced){
+    // Copper bindings, side floats and forward breastwork on the upgraded raft.
+    for(const side of [-1,1]){
+      w.spar([side*.87,.013,-1.22],[side*.87,.013,1.39],.109,bark)
+      for(const z of [-.87,-.24,.42,1.03]){
+        w.spar([side*.59,.12,z],[side*.94,.12,z],.028,ash)
+        w.add(new T.TorusGeometry(.117,.017,6,12).translate(side*.87,.015,z),0xc47a4f,cloth)
+      }
+      w.spar([side*.57,.21,1.09],[side*.57,.78,1.09],.029,ash)
+    }
+    for(let j=0;j<4;j++)
+      w.add(new T.BoxGeometry(1.17,.094,.054).translate(0,.284+j*.1,1.105),j===3?team:j%2?ash:bark)
+  }
   const hull=w.finishBatch()
-  hull.name='war-raft'
+  hull.name=reinforced?'frigate-1':'war-raft'
+  hull.userData.frigateLevel=reinforced?1:0
   return hull
 }
 
-export function warRaft(team,workshop,cloth){
-  if(!hulls.has(team))hulls.set(team,build(team,workshop(),cloth))
-  const root=new T.Group(),hull=hulls.get(team).clone()
+export function warRaft(team,workshop,cloth,reinforced=false){
+  const key=team+':'+reinforced
+  if(!hulls.has(key))hulls.set(key,build(team,workshop(),cloth,reinforced))
+  const root=new T.Group(),hull=hulls.get(key).clone()
   // Cache only the rigid parts. Each slinger needs independent bones and
   // the existing rider disposal path releases its skin when the raft sinks.
   const crew=person(true,team,1,'sling','slinger',2)

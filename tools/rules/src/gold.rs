@@ -189,23 +189,99 @@ fn indexed(data: &[u8], width: usize, offset: usize, id: u32) -> Result<&[u8]> {
     Ok(row)
 }
 
+// Production key/id, upgrade key/id, event slot and projectile, by hull.
+#[rustfmt::skip]
+const DOCK: [[u32;6];11] = [
+    [2001,457,0,0,0,256],
+    [3041,842,3042,843,347,716],
+    [4035,459,4084,713,365,716],
+    [5015,456,5084,714,367,716],
+    [6038,496,6085,721,385,716],
+    [7004,460,7081,715,369,84],
+    [8007,499,8084,716,371,84],
+    [9020,501,9082,717,373,84],
+    [10051,844,10052,845,534,289],
+    [11041,492,11044,718,379,289],
+    [13040,668,13042,719,381,u32::MAX],
+];
+
 // Called from the bounded technology reader before the workshop-site filter.
-fn raft_training(row: &[u8], sites: &[u8], age: u32, ages: u32) -> Result<()> {
+fn frigate_tech(row: &[u8], sites: &[u8], age: u32, ages: u32, index: usize) -> Result<()> {
     let get = |offset: usize| number(&row[offset..]);
-    if age != navy::raft_epoch()
+    let level = index as u32;
+    let [build, build_id, upgrade, upgrade_id, slot, _] = DOCK[index];
+    let (key, id, event, kind, object, wood, iron, ticks, previous) =
+        if index > 0 && get(104) == upgrade {
+            let cost = navy::frigate_cost(level);
+            (
+                upgrade,
+                upgrade_id,
+                slot,
+                7,
+                0,
+                cost,
+                cost,
+                navy::frigate_ticks(level),
+                DOCK[index - 1][2],
+            )
+        } else {
+            (
+                build,
+                build_id,
+                0,
+                1,
+                navy::frigate_object(level),
+                navy::raft_wood(),
+                navy::raft_iron(),
+                navy::raft_ticks(),
+                upgrade,
+            )
+        };
+    if age != navy::frigate_epoch(level)
         || sites != 36u32.to_le_bytes()
-        || get(100) != 457
-        || get(104) != 2001
-        || get(108) != age - 1
-        || get(112) != ages
-        || get(172) != navy::raft_object()
-        || get(188) != 1
-        || [124, 128, 132, 136, 140, 144, 148].map(get)
-            != [navy::raft_wood(), 0, 0, 0, 0, navy::raft_iron(), 0]
-        || get(152) != navy::raft_ticks() * 500
-        || [156, 160, 164, 168].map(get) != [0; 4]
+        || [100, 104, 108, 112, 116].map(get) != [id, key, age - 1, ages, event]
+        || get(172) != object
+        || get(188) != kind
+        || row[245] != 0
+        || [124, 128, 132, 136, 140, 144, 148].map(get) != [wood, 0, 0, 0, 0, iron, 0]
+        || get(152) != ticks * 500
+        || [156, 160, 164, 168].map(get) != [previous, 0, 0, 0]
     {
-        return Err("unexpected war raft training record");
+        return Err("unexpected frigate technology record");
+    }
+    Ok(())
+}
+
+fn frigate_effects(index: usize, db: &Database, effects: &[u8], stride: usize) -> Result<()> {
+    let [build, _, _, _, slot, _] = DOCK[index];
+    let event = db.event_slots.get(&slot).ok_or("missing frigate event")?;
+    let chain = db.chains.get(event).ok_or("missing frigate effect chain")?;
+    let level = index as u32;
+    let none = u32::MAX;
+    let mut expected = vec![
+        [8, build, none, none],
+        [9, DOCK[index - 1][0], none, none],
+        [
+            19,
+            build,
+            navy::frigate_object(level - 1),
+            navy::frigate_object(level),
+        ],
+    ];
+    if let Some(next) = DOCK.get(index + 1) {
+        expected.push([8, next[2], none, none]);
+    }
+    let mut actual = chain
+        .iter()
+        .map(|id| {
+            let row = &effects[db.slots[id].0 * stride..];
+            [32, 40, 20, 24].map(|offset| number(&row[offset..]))
+        })
+        .collect::<Vec<_>>();
+    actual.sort_unstable();
+    expected.sort_unstable();
+    if actual != expected {
+        return Err("frigate upgrade effects mismatch");
     }
     Ok(())
 }
@@ -221,21 +297,37 @@ fn check_objects(
         Profile::EE => (1948, 68, 157),
         Profile::AoC => (1960, 88, 181),
     };
-    let raft = indexed(objects, width, 116, navy::raft_object())?;
-    let field = |offset: usize| number(&raft[offset..]);
-    if field(120) != navy::raft_hp()
-        || field(192) != navy::raft_attack()
-        || field(132) != (navy::raft_range() as f32).to_bits()
-        || field(136) != (navy::raft_sight() as f32).to_bits()
-        || field(140) != (navy::raft_reload() as f32 / 2.).to_bits()
-        || field(148) != (navy::raft_speed() as f32 / 100.).to_bits()
-        || [104, 188, 220, 224].map(field) != [9, 5, 256, 1]
-        || [196, 200, 204, 208, 212, 216].map(field) != [0, 4, 4, 0, 0, 0]
-    {
-        return Err("war raft object mismatch");
+    if navy::frigate_count() as usize != DOCK.len() {
+        return Err("frigate level count mismatch");
+    }
+    for (index, entry) in DOCK.iter().enumerate() {
+        let level = index as u32;
+        let hull = indexed(objects, width, 116, navy::frigate_object(level))?;
+        let field = |offset: usize| number(&hull[offset..]);
+        if field(120) != navy::frigate_hp(level)
+            || field(192) != navy::frigate_attack(level)
+            || field(132) != (navy::frigate_range(level) as f32).to_bits()
+            || field(136) != (navy::frigate_sight(level) as f32).to_bits()
+            || field(140) != (navy::frigate_reload(level) as f32 / 2.).to_bits()
+            || field(148) != (navy::frigate_speed(level) as f32 / 100.).to_bits()
+            || [104, 188, 220, 224].map(field)
+                != [
+                    navy::frigate_family(level),
+                    navy::frigate_weapon(level),
+                    entry[5],
+                    navy::frigate_class(level),
+                ]
+            || [196, 200, 204, 208, 212, 216].map(field)
+                != std::array::from_fn(|w| navy::frigate_armour(level, w as u32))
+        {
+            return Err("frigate object mismatch");
+        }
+        if index > 0 {
+            frigate_effects(index, db, effects, stride)?;
+        }
     }
     println!(
-        "{:?}: war raft training and combat object verified",
+        "{:?}: 11 frigate training and combat records, 10 upgrades and effect chains verified",
         catalogue.profile
     );
     // Candidate cargo fields in both editions. This checks static data,
@@ -387,13 +479,39 @@ mod tests {
             row[at..at + 4].copy_from_slice(&value.to_le_bytes());
         }
         let dock = 36u32.to_le_bytes();
-        assert_eq!(raft_training(&row, &dock, 2, 14), Ok(()));
-        assert!(raft_training(&row, &dock, 2, 15).is_err());
-        assert!(raft_training(&row, &63u32.to_le_bytes(), 2, 14).is_err());
+        assert_eq!(frigate_tech(&row, &dock, 2, 14, 0), Ok(()));
+        assert!(frigate_tech(&row, &dock, 2, 15, 0).is_err());
+        assert!(frigate_tech(&row, &63u32.to_le_bytes(), 2, 14, 0).is_err());
         for at in (124..=172).step_by(4) {
             let mut changed = row;
             changed[at] ^= 1;
-            assert!(raft_training(&changed, &dock, 2, 14).is_err());
+            assert!(frigate_tech(&changed, &dock, 2, 14, 0).is_err());
+        }
+    }
+
+    #[test]
+    fn frigate_upgrade_requires_previous_level_and_correct_event() {
+        let mut row = [0; 268];
+        for (at, value) in [
+            (100, 713u32),
+            (104, 4084),
+            (108, 3),
+            (112, 14),
+            (116, 365),
+            (124, 25),
+            (144, 25),
+            (152, 90000),
+            (156, 3042),
+            (188, 7),
+        ] {
+            row[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        let dock = 36u32.to_le_bytes();
+        assert_eq!(frigate_tech(&row, &dock, 4, 14, 2), Ok(()));
+        for at in [116, 124, 144, 152, 156, 172, 188, 245] {
+            let mut changed = row;
+            changed[at] ^= 1;
+            assert!(frigate_tech(&changed, &dock, 4, 14, 2).is_err());
         }
     }
 

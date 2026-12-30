@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-[Kriegsflöße](docs/ernte.md#kriegsfloß) ab Epoche II sind in EE und AoC spielbar (#264). Die Aufwertungen zur Fregatte folgen in #266. Weitere Schiffsklassen und Luftkampf bleiben in #75 offen.
+[Kriegsflöße](docs/ernte.md#kriegsfloß) ab Epoche II sind in EE und AoC spielbar (#264). [Zehn Flottenaufwertungen](docs/ernte.md#fregatten) bis Epoche XIII sind integriert. Der Laufzeitvergleich (#266), Wracks (#267) und Details der Decks (#268) stehen aus. Weitere Schiffsklassen und Luftkampf bleiben in #75 offen.
 
 [Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). [Gewölbte Baumkronen](docs/modelle.md#baumkronen) verwenden eine eigene Rust-Blatttextur (#262).
 Rust erzeugt [unregelmäßige Bodenfarben für die Fernansicht](docs/modelle.md#bodenfarben-aus-der-distanz) (#263).

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 96">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#172e39"/><stop offset=".62" stop-color="#749394"/><stop offset=".64" stop-color="#336676"/><stop offset="1" stop-color="#0e2331"/>
+  </linearGradient>
+  <linearGradient id="sail" x2="1" y2=".22">
+   <stop stop-color="#a6703c"/><stop offset=".27" stop-color="#f6ce83"/><stop offset=".78" stop-color="#ffedbf"/><stop offset="1" stop-color="#b2834b"/>
+  </linearGradient>
+  <linearGradient id="timber" x2="0" y2="1">
+   <stop stop-color="#d89e53"/><stop offset=".45" stop-color="#91512c"/><stop offset="1" stop-color="#301d15"/>
+  </linearGradient>
+  <linearGradient id="iron" x2="0" y2="1">
+   <stop stop-color="#e0e0ce"/><stop offset=".45" stop-color="#798d91"/><stop offset="1" stop-color="#293640"/>
+  </linearGradient>
+  <g id="sea">
+   <circle cx="48" cy="48" r="44" stroke="url(#sail)" stroke-width="4" fill="url(#sky)"/>
+   <path d="M12 72Q24 78 43 75T85 71M26 82Q40 85 61 80T77 79" fill="none" stroke="#89c5bf" stroke-width="2"/>
+  </g>
+  <g id="mast">
+   <path d="M0 0V58M-19 10H20" fill="none" stroke="#392319" stroke-width="4"/>
+   <path d="M0 1V58M-19 9H20" fill="none" stroke="#f4cc84" stroke-width="1.6"/>
+   <path d="M0 0L17 4 0 6Z" fill="#d94225"/>
+   <path d="M-17 11H17Q26 26 17 42H-17Q-10 27-17 11" stroke="#5c3a26" stroke-width="1.5" fill="url(#sail)"/>
+   <path d="M-5 12H3Q12 26 3 41H-5Q3 26-5 12" fill="#903b25"/>
+  </g>
+  <g id="oars" stroke="#f2bc72" stroke-width="2">
+   <path d="M33 59 20 75M41 59 28 75M49 59 36 75M57 59 44 75M65 59 52 75M73 59 60 75"/>
+  </g>
+  <g id="galley">
+   <path d="M13 44Q14 61 72 52L80 41 78 57 89 60 73 64Q14 80 13 44" fill="url(#timber)" stroke="#45261c" stroke-width="2"/>
+   <path d="M15 50Q23 64 77 54" fill="none" stroke="#e8b866" stroke-width="3"/>
+   <circle cx="73" cy="59" r="3" fill="#13181c" stroke="#ffd08b"/>
+  </g>
+  <g id="gunship">
+   <path d="M11 45 30 48 33 53H63L85 48 77 61 65 70H23Z" fill="url(#timber)" stroke="#392019" stroke-width="2"/>
+   <path d="M15 52Q42 63 81 53M20 61Q41 69 75 61" stroke="#f2be69" stroke-width="3" fill="none"/>
+   <path d="M22 58 74 59" stroke="#1b1819" stroke-width="4" stroke-dasharray="4 4"/>
+   <path d="M67 52 90 38" stroke="#d7a866" stroke-width="2"/>
+  </g>
+  <g id="steel">
+   <path d="M10 55 84 51 77 65 25 69Z" fill="url(#iron)" stroke="#162b36" stroke-width="2"/>
+   <path d="M18 62 77 59" stroke="#202832" stroke-width="3" stroke-dasharray="3 4"/>
+   <path d="M25 69 76 65" stroke="#b53f29" stroke-width="3"/>
+   <path d="M52 50V42H66V52M66 44 87 39" stroke="#283339" stroke-width="4" fill="#98a5a2"/>
+  </g>
+  <g id="stack">
+   <rect width="11" height="28" fill="url(#iron)" stroke="#1d2b37" stroke-width="2"/>
+   <path d="M0 7H11" stroke="#ae3e24" stroke-width="5"/>
+  </g>
+ </defs>
+ <g>
+  <use href="#sea"/><use href="#mast" x="48" y="12"/>
+  <path d="M12 63 78 57 84 66 16 72Z" fill="url(#timber)" stroke="#4f2c19" stroke-width="3"/>
+  <path d="M16 66 80 61M21 57 24 72M73 53 76 68" stroke="#e7b063" stroke-width="2"/>
+  <path d="M22 60H80" stroke="#b5492a" stroke-dasharray="9 3" stroke-width="10"/>
+  <path d="M25 57H80" stroke="#ffd38a" stroke-dasharray="3 9" stroke-width="5"/>
+ </g>
+ <g transform="translate(96)">
+  <use href="#sea"/><use href="#mast" x="40" y="14"/><use href="#galley"/><use href="#oars"/>
+ </g>
+ <g transform="translate(192)">
+  <use href="#sea"/><use href="#mast" x="37" y="13"/><use href="#mast" transform="translate(66 27) scale(.6)"/>
+  <use href="#galley"/><use href="#oars"/><use href="#oars" transform="translate(6 4)"/>
+ </g>
+ <g transform="translate(288)">
+  <use href="#sea"/><use href="#mast" x="47" y="10"/>
+  <path d="M16 56 13 37H28L30 55M57 53V35H74V54" stroke="#552e21" stroke-width="2" fill="url(#timber)"/>
+  <use href="#galley"/><use href="#oars"/><use href="#oars" transform="translate(8 4)"/>
+ </g>
+ <g transform="translate(384)">
+  <use href="#sea"/><use href="#mast" x="45" y="12"/>
+  <path d="M21 28 34 47H21ZM66 22V47H83Z" fill="url(#sail)" stroke="#563725" stroke-width="2"/>
+  <use href="#gunship"/>
+ </g>
+ <g transform="translate(480)">
+  <use href="#sea"/><use href="#mast" transform="translate(31 18) scale(.83)"/><use href="#mast" transform="translate(62 13) scale(.9)"/>
+  <use href="#gunship"/>
+  <path d="M17 47H32V38H17Z" fill="#812f1c" stroke="#e9b55e" stroke-width="2"/>
+ </g>
+ <g transform="translate(576)">
+  <use href="#sea"/><use href="#mast" transform="translate(23 24) scale(.56)"/><use href="#mast" x="47" y="9"/><use href="#mast" transform="translate(74 27) scale(.6)"/>
+  <use href="#gunship"/>
+  <path d="M13 47 28 50 32 59 17 55Z" fill="#d3a454" stroke="#2e2018" stroke-width="2"/>
+ </g>
+ <g transform="translate(672)">
+  <use href="#sea"/><use href="#stack" x="25" y="27"/><use href="#stack" x="40" y="27"/>
+  <path d="M59 49V13M49 26H70M55 18H65" stroke="#2c3032" stroke-width="3"/>
+  <path d="M52 47 51 33H67L65 47" fill="url(#iron)" stroke="#293640" stroke-width="2"/>
+  <use href="#steel"/>
+ </g>
+ <g transform="translate(768)">
+  <use href="#sea"/><use href="#stack" x="18" y="33"/><use href="#stack" x="31" y="32"/><use href="#stack" x="44" y="31"/>
+  <path d="M57 50 61 14M50 23H71L60 28" stroke="#25343c" stroke-width="3"/>
+  <use href="#steel"/>
+ </g>
+ <g transform="translate(864)">
+  <use href="#sea"/><path d="M18 59 25 35 33 36 42 17H56L64 57" fill="url(#iron)" stroke="#1b363e" stroke-width="2"/>
+  <path d="M38 27H55L53 33H36ZM30 44H60L57 49H28Z" fill="#143543"/>
+  <path d="M41 20H55M35 37H56" stroke="#edba62" stroke-width="3"/>
+  <use href="#steel"/>
+ </g>
+</svg>

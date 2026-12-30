@@ -56,7 +56,7 @@ export function sail(boat,to,reach,game){
     if(path.length){to=path.at(-1);reach=0}
   }
   const ferry=game.transport===5&&boat.transport===true
-  const level=ferry?game.players[boat.owner].ferryLevel??0:boat.level??0
+  const level=boat.warRaft?boat.frigateLevel??0:ferry?game.players[boat.owner].ferryLevel??0:boat.level??0
   const ptr=kernel.boat_step(boat.x,boat.z,to.x,to.z,reach,level,coastal,ferry,!!boat.warRaft)
   const [x,z,arrived]=new Float64Array(kernel.memory.buffer,ptr,3)
   if(x!==boat.x||z!==boat.z)boat.facing=Math.atan2(x-boat.x,z-boat.z)
