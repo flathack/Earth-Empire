@@ -1,3 +1,4 @@
+import {automaticLanding,cargoSlots} from './cargo.js'
 import {gateStatus} from './construction.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {productionQueue,researchButtons} from './production-hud.js'
@@ -287,7 +288,7 @@ function landAt(point){
   const id=landingShip
   cancelLanding()
   if(!point)return notice(orderError('beach'))
-  send(game.transport===2?'land':'disembark',{ids:[id],x:point.x,z:point.z})
+  send(automaticLanding(game.transport)?'land':'disembark',{ids:[id],x:point.x,z:point.z})
 }
 function stopSelection(){
   cancelLanding()
@@ -397,7 +398,10 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       (damaged?'In repair range · damaged':'In repair range'))
   }
   if(e?.transport&&e.owner===player){
-    $('info').textContent+=' · '+t('Passagiere')+' '+e.passengers.length+'/'+kernel.transport_capacity()
+    const slots=cargoSlots(game,e.passengers)
+    const label=game.transport===3?(lang==='de'?'Plätze':'Slots'):t('Passagiere')
+    $('info').textContent+=' · '+label+' '+slots+'/'+kernel.transport_limit(game.transport)
+    if(slots!==e.passengers.length)$('info').textContent+=' · '+t('Passagiere')+' '+e.passengers.length
     if(e.order?.type==='land'){
       const label=lang==='de'?'Uferanfahrt':'Approaching shore'
       $('info').textContent+=' · '+label+' ('+e.order.x.toFixed(1)+', '+e.order.z.toFixed(1)+')'
@@ -625,7 +629,7 @@ function refresh(){
         signals.cancel()
         landingShip=e.id
         unload.setAttribute('aria-pressed','true')
-        const prompt=game.transport===2?
+        const prompt=automaticLanding(game.transport)?
           (lang==='de'?'Zielufer anklicken':'Click the destination shore'):
           (lang==='de'?'Nahes Ufer anklicken':'Click a nearby shore')
         const cancel=lang==='de'?' · Esc zum Abbrechen':' · Esc to cancel'
@@ -709,7 +713,7 @@ function refresh(){
     if(game.transport){
       const ferry=action('transport',names.transport+' · '+kernel.transport_wood()+' '+names.wood,()=>send('train',{kind:'transport'}),'transport')
       ferry.disabled=free<1
-      ferry.title='♥ '+kernel.transport_hp()+' · '+kernel.transport_capacity()+' '+t('Passagiere')+' · '+kernel.transport_ticks()/10+' s'
+      ferry.title='♥ '+kernel.transport_hp()+' · '+kernel.transport_limit(game.transport)+' '+(lang==='de'?'Plätze':'slots')+' · '+kernel.transport_ticks()/10+' s'
     }
     const level=p.boatLevel??0
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
@@ -933,7 +937,7 @@ function party(){
   return game.entities.filter(u=>u.owner===player&&ids.includes(u.id)&&['villager','soldier','priest','prophet','boat'].includes(u.type))
 }
 function orderError(code){
-  if(code==='beach'&&game?.transport===2)return lang==='de'?
+  if(code==='beach'&&automaticLanding(game?.transport))return lang==='de'?
     'Freies, erreichbares Ufer wählen':'Choose open, reachable ground on the shore'
   if(isGenerated(game?.settings)){
     if(code==='shore')return 'Hafen an Land bis 3,5 m vom Wasser platzieren'
@@ -948,6 +952,14 @@ function sail(units,hit,target){
   const fleet=units.filter(u=>u.type==='boat')
   if(!fleet.length){
     if(target?.transport&&target.owner===player&&units.length){
+      if(game.transport===3&&target.passengers){
+        const free=kernel.transport_limit(game.transport)-cargoSlots(game,target.passengers)
+        const needed=cargoSlots(game,units)
+        if(needed>free){
+          notice(lang==='de'?'Benötigte Plätze: '+needed+' · Frei: '+free:'Slots needed: '+needed+' · Free: '+free)
+          return true
+        }
+      }
       send('board',{ids:units.map(u=>u.id),target:target.id})
       return true
     }
@@ -957,7 +969,7 @@ function sail(units,hit,target){
   }
   if(fleet.length===1&&fleet[0].transport&&fleet[0].passengers.length&&
     !target&&!boatPoint(game.settings,hit.x,hit.z)){
-    send(game.transport===2?'land':'disembark',{ids:[fleet[0].id],x:hit.x,z:hit.z})
+    send(automaticLanding(game.transport)?'land':'disembark',{ids:[fleet[0].id],x:hit.x,z:hit.z})
     return true
   }
   if(target?.type==='dock'&&target.owner===player&&!target.buildLeft){

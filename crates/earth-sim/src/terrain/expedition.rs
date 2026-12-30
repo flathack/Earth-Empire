@@ -3,7 +3,11 @@
 use super::{Kind, Terrain};
 use crate::fishing::DOCK_WOOD;
 use crate::navigation::Point;
-use crate::transport::{shore_transfer, transport_capacity, transport_wood};
+use crate::transport::{shore_transfer, transport_wood};
+
+// Tactics use detachments of four, even on a larger carrier. Four
+// mounted units fit the new hold and legacy games count heads.
+const DETACHMENT: u32 = 4;
 
 impl Terrain {
     /// A stranded ferry has no fixed destination. Search from a visible
@@ -124,7 +128,7 @@ fn reinforcement_window(epoch: u32, tick: u32) -> bool {
 }
 
 /// On larger land masses defenders can reach the beach before the first wave
-/// clears it. On smaller ones wait until both boats can be filled while
+/// clears it. On smaller ones wait until both detachments are ready while
 /// leaving a full detachment to defend the home shore. Smaller forces
 /// use the lower threshold during the reinforcement window if they can replace the dock
 /// and both boats even after paying for a second ferry.
@@ -136,7 +140,7 @@ pub extern "C" fn expedition_fleet(
     epoch: u32,
     tick: u32,
 ) -> u32 {
-    let capacity = transport_capacity();
+    let capacity = DETACHMENT;
     let surplus = reinforcement_window(epoch, tick) && wood >= DOCK_WOOD + 3 * transport_wood();
     let required = if short_crossing || surplus {
         capacity + 2
@@ -204,7 +208,7 @@ pub extern "C" fn expedition_size(home: u32, raid: bool) -> u32 {
     if raid {
         0
     } else {
-        home.saturating_sub(1).min(transport_capacity())
+        home.saturating_sub(1).min(DETACHMENT)
     }
 }
 

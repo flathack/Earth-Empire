@@ -197,6 +197,13 @@ impl Catalogue {
         families
     }
 
+    pub fn passengers(&self) -> impl Iterator<Item = u32> + '_ {
+        self.units
+            .iter()
+            .filter(|u| matches!(u.site.0.as_str(), "town" | "archery" | "barracks"))
+            .map(|u| u32::from(u.object.0))
+    }
+
     pub fn upgrade_pairs(&self) -> BTreeSet<(u16, u16)> {
         let units: BTreeMap<_, _> = self.units.iter().map(|u| (&u.id, u.object.0)).collect();
         let mut pairs = BTreeSet::new();

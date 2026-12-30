@@ -191,6 +191,18 @@ fn check_objects(
         Profile::EE => (1948, 68, 157),
         Profile::AoC => (1960, 88, 181),
     };
+    // Candidate cargo fields in both editions. This checks static data,
+    // not the outcome of an embarkation in a running Gold match.
+    for id in catalogue.passengers() {
+        let row = indexed(objects, width, 116, id)?;
+        if number(&row[428..]) != earth_sim::transport::transport_slots(3, id) {
+            return Err("passenger slot mismatch");
+        }
+    }
+    let ferry = indexed(objects, width, 116, 313)?;
+    if number(&ferry[432..]) != earth_sim::transport::transport_limit(3) {
+        return Err("early transport capacity mismatch");
+    }
     let families = catalogue.object_families();
     for (&id, &family) in &families {
         let row = indexed(objects, width, 116, id.into())?;

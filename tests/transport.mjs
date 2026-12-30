@@ -42,7 +42,7 @@ async function focus(x,z){
 }
 try{
   const url=process.env.EARTH_URL||'http://127.0.0.1:8080'
-  await page.goto(url+'/?room=transport-'+Date.now()+'&profile='+(process.env.PROFILE||'AoC'))
+  await page.goto(url+'/?room=transport-'+lang+'-'+Date.now()+'&profile='+(process.env.PROFILE||'AoC'))
   await wait(()=>game?.tick>0)
   await send({type:'build',ids:[3],kind:'dock',x:-12.12345,z:4.23891})
   await wait(()=>game.entities.some(e=>e.type==='dock'))
@@ -113,7 +113,7 @@ try{
     await page.mouse.up()
     await snap('loaded')
     await inspectSelection(page,lang,'transport')
-    assert.match(await page.locator('#info').textContent(),en?/Passengers 1\/4/:/Passagiere 1\/4/)
+    assert.match(await page.locator('#info').textContent(),en?/Slots 1\/10/:/Plätze 1\/10/)
     assert.doesNotMatch(await page.locator('#info').textContent(),/In repair range|Im Reparaturbereich/)
     const passengers=page.locator('#members [role=img]')
     assert.equal(await passengers.count(),1)

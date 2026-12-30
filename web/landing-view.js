@@ -1,3 +1,4 @@
+import {automaticLanding} from './cargo.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {near,shoreStop,landingPlaces} from './landing.js'
@@ -40,7 +41,7 @@ export function landingView(scene,height){
       return
     }
     const here=near(s,ship,point)
-    const stop=here?ship:game.transport!==2?null:same?last.stop:shoreStop(s,ship,point)
+    const stop=here?ship:!automaticLanding(game.transport)?null:same?last.stop:shoreStop(s,ship,point)
     last={x,z,sx:ship.x,sz:ship.z,tick:game.tick,time:same?last.time:now,stop}
     const plan=stop&&landingPlaces(game,ship,point,stop)
     const next=!stop?'invalid':!plan?'blocked':here?'ready':'approach'

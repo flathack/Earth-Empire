@@ -1,3 +1,4 @@
+import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
 import {validForts} from './forts.js'
@@ -97,7 +98,7 @@ function validateTimeline(game,replay){
         if(!fortSupported(game.forts)||cmd.version!==game.forts||!wallLine(cmd,{x:cmd.endX,z:cmd.endZ}).length)
           throw new IncompatibleSave('Ungültiger Mauerzug')
       }
-      if(name==='orders'&&entry.cmd.type==='land'&&(game.transport!==2||
+      if(name==='orders'&&entry.cmd.type==='land'&&(!automaticLanding(game.transport)||
         !Number.isFinite(entry.cmd.x)||!Number.isFinite(entry.cmd.z)))
         throw new IncompatibleSave('Ungültiger Landebefehl')
       if(name==='orders'&&entry.cmd.type==='research'){

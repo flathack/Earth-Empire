@@ -74,15 +74,25 @@ Die [Browserprüfung](../tests/fishing.mjs) verwendet vier Bürger. Chromium mit
 
 In neuen Partien ab Epoche II einen Hafen errichten und **Transportboot** wählen. Das größere Boot trägt eine zusätzliche Bahn in Teamfarbe mitten im Segel und hat Sitzbänke statt Fischkörben.
 
-1. Das Boot am Ufer anhalten. Bis zu vier eigene Bürger und Soldaten am Ufer markieren und das Boot rechts anklicken. Die ganze Gruppe muss sich innerhalb von 6 m befinden und an Bord passen.
+1. Das Boot am Ufer anhalten. Eigene Bürger und Soldaten am Ufer markieren und das Boot rechts anklicken. Die ganze Gruppe muss sich innerhalb von 6 m befinden und an Bord passen.
 2. Das Transportboot wählen. Ein Rechtsklick auf schiffbares Wasser bewegt es. Die Brücke trennt weiterhin die beiden Flussabschnitte. Für die automatische Überfahrt kann das Boot direkt nach dem Einschiffen am Ausgangsufer bleiben.
 3. Nach dem Anhalten **Ausladen** wählen und mit Links- oder Rechtsklick auf der Welt oder Minikarte ein freies, erreichbares Ufer bestimmen. Esc bricht die Zielwahl ab. Nach der Abfahrt hebt **Anhalten** oder ein neuer Fahrbefehl den Landungsauftrag auf. Ein direkter Rechtsklick auf das freie Ufer funktioniert ebenfalls. Der Server prüft zuerst alle Plätze. Wenn der Platz für die Gruppe fehlt, bleiben alle an Bord. Auf erzeugten Landschaften gelten die tatsächlichen Wasser- und Landflächen.
 
 ![Ausgewählter Transporter mit einem Passagier nach der Wiederverbindung](bilder/transport/an-bord.jpg)
 
-Der [Rust-Kern](../crates/earth-sim/src/transport.rs) legt vorläufig vier Plätze, 100 Holz, 60 Ticks Bauzeit, 240 Lebenspunkte und die Übergangsdistanz fest. Das Boot nutzt die Bewegung und Zielklasse des ersten Fischerboots. Fischfang und dessen Aufwertungen bleiben den Fischerbooten vorbehalten. Die [Recherche](recherche/einheiten.md) belegt den Hafen als Produktionsstätte. Für die genannten Transportwerte fehlt der Abgleich mit der Gold Edition.
+Der [Rust-Kern](../crates/earth-sim/src/transport.rs) legt vorläufig 100 Holz, 60 Ticks Bauzeit, 240 Lebenspunkte und die Übergangsdistanz fest. Das Boot nutzt die Bewegung und Zielklasse des ersten Fischerboots. Fischfang und dessen Aufwertungen bleiben den Fischerbooten vorbehalten. Die [Recherche](recherche/einheiten.md) belegt den Hafen als Produktionsstätte. Für die genannten Transportwerte fehlt der Abgleich mit der Gold Edition.
 
 Das [Einschiffen](../src/transport.js) löscht den laufenden Befehl. Gesundheit, laufende Abklingzeit, bereits getragene Rohstoffe und Kennung bleiben erhalten. Nur der Eigentümer sieht die Ladung. Passagiere zählen zur Bevölkerung und erhalten abgeschlossene Typwechsel. Sie können weder sehen noch kämpfen. Beim Untergang gehen sie verloren. Spielstände ohne Transportkomponente behalten den reinen Fischerhafen.
+
+### Frachtplätze
+
+Neue Partien verwenden `transport:3`. Ein Boot hat zehn Plätze. Bürger und Fußsoldaten benötigen je einen, Bogenschützen auf Pferd, Streitwagen und Elefant je zwei. Die Porträts lassen sich zu viert durchblättern. Bei Überladung bleibt die gesamte Gruppe an Land. Beim Ausladen benötigt jede Einheit genau eine freie Position. Die Insel-KI schickt weiterhin Gruppen von bis zu vier Soldaten pro Fahrt.
+
+[Sieben Passagiere auf zehn Plätzen](bilder/transport/fracht.jpg) · [Sieben Landepositionen](bilder/transport/gruppe.jpg)
+
+Das lokale Grundspielhandbuch beschreibt auf S. 111 den erhöhten Platzbedarf der Kavallerie. Der [lokale Prüfer](../tools/rules/src/gold.rs) vergleicht Feld 428 der Objektdatensätze für Bürger sowie alle im Projekt spielbaren Kasernen- und Bogenschießplatztypen mit der Rust-Regel. In EE sind das 42 Typen, in AoC 43. Feld 432 des Steinzeittransporters ergibt in beiden Profilen zehn. Die Zuordnung ist aus den Tabellen abgeleitet. Die Bestätigung im laufenden Original und die späteren Schiffsstufen stehen aus.
+
+Revisionen 1 und 2 zählen weiter vier einzelne Personen unabhängig vom Typ. [Speichertests](../tests/cargo.test.js) prüfen beide alten Regeln, Überladung, Sichtschutz und Replay. Der [Browsertest](../tests/cargo.mjs) lädt eine vorbereitete gemischte Gruppe aus einem Wegwerfvolume, blättert zur zweiten Seite und setzt alle sieben Personen gemeinsam an Land. Geprüft mit Docker, Chromium 151 und RTX 5070 Ti bei 1280 × 800. Beim separaten EE-Einzeltransport wurden nach dem Ausladen 60 FPS über 30 Bildintervalle gemessen.
 
 ### Vorschau der Landeplätze
 
@@ -104,7 +114,7 @@ Im [Browsertest](../tests/transport.mjs) mit Chromium 151 und Docker auf der RTX
 
 ![Transportboot bei der Anfahrt zur gewählten Küste](bilder/transport/anfahrt.jpg)
 
-Neue Partien verwenden `transport:2`. Der Befehl `land` enthält die Bootskennung und den ungerundeten Landpunkt. Wie im lokalen Handbuch im Abschnitt zum Entladen von Transportern beschrieben, fährt das Boot selbständig zum Ziel und setzt die gesamte Gruppe an Land. Fehlt bei Ankunft Platz, bleibt die Gruppe an Bord und das Boot hält an. In Version 1 muss der Spieler zuerst selbst bis auf 6 m heranfahren. Der bisherige Befehl `disembark` bleibt in beiden Versionen auf die unmittelbare Landung beschränkt.
+Die automatische Anfahrt gilt ab `transport:2`. Der Befehl `land` enthält die Bootskennung und den ungerundeten Landpunkt. Wie im lokalen Handbuch im Abschnitt zum Entladen von Transportern beschrieben, fährt das Boot selbständig zum Ziel und setzt die gesamte Gruppe an Land. Fehlt bei Ankunft Platz, bleibt die Gruppe an Bord und das Boot hält an. In Version 1 muss der Spieler zuerst selbst bis auf 6 m heranfahren. Der bisherige Befehl `disembark` bleibt in allen Versionen auf die unmittelbare Landung beschränkt.
 
 Auf der Flusskarte führt die Fahrt zum gewählten Ufer auf derselben Seite der Brücke. Auf generierten Karten prüft der Rust-Kern bis zu 64 Wasserpunkte in höchstens 6 m Entfernung zum Landziel. Eine gemeinsame Wegsuche berücksichtigt nur das Gelände. Die Belegung am Ziel wird erst bei Ankunft geprüft. Das schützt die Positionen von Einheiten im Kriegsnebel. Sehr schmale Nischen zwischen den geprüften Punkten können unentdeckt bleiben. Die Radien und die Suchmethode sind eigene Festlegungen. Ein direkter Vergleich der Fahrtzeiten und der Wahl des Haltepunkts mit der laufenden Gold Edition steht aus.
 

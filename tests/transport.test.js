@@ -55,7 +55,7 @@ for(const profile of ['EE','AoC']){
     const {payload,format}=encodeMatch(data)
     const restored=JSON.parse(JSON.stringify({...payload,format}))
     checkSave(restored)
-    assert.equal(restored.format.components.transport,2)
+    assert.equal(restored.format.components.transport,3)
     assert.equal(restored.game.entities.find(e=>e.id===boat.id).passengers[0].id,3)
     const all={vision:'2'.repeat(10000),known:[]}
     for(const seat of [0,1]){
@@ -84,6 +84,7 @@ for(const profile of ['EE','AoC']){
 
 test('boarding and landing are atomic and cannot skip a bank or a blocked beach',()=>{
   const {game,boat,send}=crossing()
+  game.transport=2 // legacy four-person hold
   const board=ids=>({type:'board',ids,target:boat.id})
   assert.equal(command(game,0,board([3,7])),'beach')
   assert.equal(command(game,1,{type:'board',ids:[27],target:boat.id}),'target')
