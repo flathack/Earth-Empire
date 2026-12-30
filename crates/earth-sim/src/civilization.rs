@@ -1,15 +1,17 @@
-//! Civilizations v1 through v19. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v20. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 88] = [
+const COST: [u32; 100] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
     6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2, 2, 4, 2,
-    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3, 3, 4, 11, 4, 11, 2,
+    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3, 3, 4, 11, 4, 11, 2, 2, 7, 3, 3, 3,
+    2, 2, 7, 3, 3, 3, 2,
 ];
-const PERCENT: [u32; 88] = [
+const PERCENT: [u32; 100] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
     25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
     25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20, 20, 50, 20,
-    30, 20, 20, 20, 20, 25, 30, 20, 20, 25, 20, 20, 50, 30, 15, 35,
+    30, 20, 20, 20, 20, 25, 30, 20, 20, 25, 20, 20, 50, 30, 15, 35, 30, 20, 20, 25, 20, 20, 30, 20,
+    20, 25, 20, 20,
 ];
 const BUDGET: u32 = 100;
 
@@ -112,7 +114,15 @@ pub extern "C" fn civ_points_words(low: u32, high: u32) -> i32 {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
-    let mask = join_words(low, high) | (u128::from(third) << 64);
+    if third >> 24 != 0 {
+        return -1;
+    }
+    civ_points_full(low, high, third, 0)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_points_full(low: u32, high: u32, third: u32, fourth: u32) -> i32 {
+    let mask = join_words(low, high) | (join_words(third, fourth) << 64);
     if mask >> COST.len() != 0 {
         return -1;
     }
@@ -124,7 +134,7 @@ pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
     let mut faith_counts = [0; 2];
     let mut siege_counts = [0; 2];
     let mut ship_counts = [0; 2];
-    let mut melee_counts = [0; 2];
+    let mut melee_counts = [0; 4];
     for (id, price) in COST.iter().enumerate() {
         if mask & (1 << id) == 0 {
             continue;
@@ -144,8 +154,13 @@ pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
                 spent += if id >= 26 { 5 } else { 4 } * *peers;
                 *peers += 1;
             }
-            33..=44 => {
-                let peers = &mut melee_counts[(id - 33) / 6];
+            33..=44 | 88..=99 => {
+                let group = if id >= 88 {
+                    2 + (id - 88) / 6
+                } else {
+                    (id - 33) / 6
+                };
+                let peers = &mut melee_counts[group];
                 spent += 3 * *peers;
                 *peers += 1;
             }
@@ -220,6 +235,9 @@ fn troop_start(object: u32) -> Option<u32> {
         20..=23 | 677 | 678 => Some(33),
         // Group 19 explicitly lists the spear line.
         24..=26 | 368 => Some(39),
+        // Groups 36 (families 15 and 48) and 35 (explicit units).
+        13 | 136 | 138 | 236 | 312 | 398 => Some(88),
+        137 | 139 | 675 | 744 | 745 => Some(94),
         // Groups 33 → 124 → 126 and 66 → 46 span multiple production sites.
         146 | 19 | 105 | 104 | 626 | 262 | 187 | 143 | 101 | 141 | 107 | 602 | 603 | 102 | 287
         | 103 | 308 | 149 => Some(45),
@@ -241,12 +259,33 @@ pub extern "C" fn civ_archer_stat(mask: u32, object: u32, stat: u32, base: f64) 
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_troop_stat(low: u32, high: u32, object: u32, stat: u32, base: f64) -> f64 {
-    let mask = join_words(low, high);
+    troop_stat(join_words(low, high), object, stat, base)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_troop_stat_full(
+    low: u32,
+    high: u32,
+    third: u32,
+    fourth: u32,
+    object: u32,
+    stat: u32,
+    base: f64,
+) -> f64 {
+    troop_stat(
+        join_words(low, high) | (join_words(third, fourth) << 64),
+        object,
+        stat,
+        base,
+    )
+}
+
+fn troop_stat(mask: u128, object: u32, stat: u32, base: f64) -> f64 {
     let Some(start) = troop_start(object) else {
         return base;
     };
     // Melee groups have no range slot. Their health and armor follow attack.
-    let ranged = !matches!(start, 33 | 39);
+    let ranged = !matches!(start, 33 | 39 | 88 | 94);
     let id = start
         + match stat {
             0 => 3,
@@ -280,8 +319,22 @@ pub extern "C" fn civ_troop_training(
     time: bool,
     base: u32,
 ) -> u32 {
+    civ_troop_training_full(low, high, 0, 0, object, time, base)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_troop_training_full(
+    low: u32,
+    high: u32,
+    third: u32,
+    fourth: u32,
+    object: u32,
+    time: bool,
+    base: u32,
+) -> u32 {
+    let mask = join_words(low, high) | (join_words(third, fourth) << 64);
     match troop_start(object) {
-        Some(start) => apply_value(join_words(low, high), start + u32::from(!time), base),
+        Some(start) => apply_value(mask, start + u32::from(!time), base),
         None => base,
     }
 }
@@ -323,6 +376,22 @@ pub extern "C" fn civ_valid_extended(mode: u32, id: u32, low: u32, high: u32, th
         && id == 0
         && (high >> 27 != 0 || third != 0)
         && (1..=BUDGET as i32).contains(&civ_points_extended(low, high, third))
+}
+
+/// v20 uses a fourth word only when a bonus beyond bit 95 is selected.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_valid_full(
+    mode: u32,
+    id: u32,
+    low: u32,
+    high: u32,
+    third: u32,
+    fourth: u32,
+) -> bool {
+    mode == 2
+        && id == 0
+        && (third >> 24 != 0 || fourth != 0)
+        && (1..=BUDGET as i32).contains(&civ_points_full(low, high, third, fourth))
 }
 
 /// General bonuses have no pair surcharge. Resistance belongs to the target.
@@ -461,7 +530,7 @@ fn apply_value(mask: u128, id: u32, base: u32) -> u32 {
     let value = match id {
         0..=5 => (n * 100 + (100 + p) / 2) / (100 + p),
         7 | 8 | 12 | 13 | 19 | 20 | 26 | 27 | 33 | 34 | 39 | 40 | 45 | 46 | 52 | 53 | 59 | 60
-        | 64 | 65 | 72 | 73 | 78 | 79 | 85 | 86 => (n * (100 - p) + 50) / 100,
+        | 64 | 65 | 72 | 73 | 78 | 79 | 85 | 86 | 88 | 89 | 94 | 95 => (n * (100 - p) + 50) / 100,
         10 => n * (100 + p) / 100,
         _ => (n * (100 + p) + 50) / 100,
     };
@@ -899,5 +968,60 @@ mod tests {
         assert_eq!(civ_citizen_range(range - 1), 2.);
         assert_eq!(civ_citizen_range(range), 2.7);
         assert_eq!(crate::ballistics::reload_ticks(citizen_interval()), 4);
+    }
+}
+
+#[cfg(test)]
+mod cavalry_tests {
+    use super::*;
+    #[test]
+    fn cavalry_words_and_prices() {
+        for subset in 0u32..64 {
+            let bits = subset as u64;
+            let sword = (bits << 24) as u32;
+            let spear = bits << 30;
+            let n = subset.count_ones() as i32;
+            let expected: i32 = [2, 7, 3, 3, 3, 2]
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| subset & (1 << i) != 0)
+                .map(|(_, price)| price)
+                .sum::<i32>()
+                + 3 * n * (n - 1) / 2;
+            assert_eq!(civ_points_full(0, 0, sword, 0), expected);
+            assert_eq!(
+                civ_points_full(0, 0, spear as u32, (spear >> 32) as u32),
+                expected
+            );
+            assert_eq!(
+                civ_points_full(0, 0, sword | spear as u32, (spear >> 32) as u32),
+                expected * 2
+            );
+        }
+        assert!(!civ_valid_full(2, 0, 0, 0, 0xff000000, 15));
+        assert_eq!(civ_points_full(0, 0, 0, 16), -1);
+        assert!(civ_valid_full(2, 0, 0, 0, 0, 8));
+        for object in [13, 136, 138, 236, 312, 137, 139] {
+            let spear = matches!(object, 137 | 139);
+            let (third, fourth) = if spear { (3 << 30, 15) } else { (63 << 24, 0) };
+            for (stat, value) in [125., 120., 120., 100., 120.].into_iter().enumerate() {
+                assert_eq!(
+                    civ_troop_stat_full(0, 0, third, fourth, object, stat as u32, 100.),
+                    value
+                );
+            }
+            assert_eq!(
+                civ_troop_training_full(0, 0, third, fourth, object, true, 86),
+                60
+            );
+            assert_eq!(
+                civ_troop_training_full(0, 0, third, fourth, object, false, 60),
+                48
+            );
+            assert_eq!(
+                civ_troop_stat_full(0, 0, third, fourth, if spear { 13 } else { 139 }, 0, 100.),
+                100.
+            );
+        }
     }
 }

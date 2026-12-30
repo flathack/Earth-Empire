@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 through v19. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v20. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -90,7 +90,19 @@ export const bonuses=[
   ['buildingTime','Gebäude · Bauzeit','Building time'],
   ['buildingCost','Gebäude · Baukosten','Building costs'],
   ['citizenRange','Bürgerreichweite','Citizen range'],
-].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40,45,46,52,53,59,60,64,65,72,73,78,79,85,86].includes(id)}))
+  ['swordRiderTime','Schwertreiter und Elefanten · Ausbildungszeit','Sword cavalry and elephants · training time'],
+  ['swordRiderCost','Schwertreiter und Elefanten · Ausbildungskosten','Sword cavalry and elephants · training costs'],
+  ['swordRiderSpeed','Schwertreiter und Elefanten · Tempo','Sword cavalry and elephants · speed'],
+  ['swordRiderAttack','Schwertreiter und Elefanten · Angriff','Sword cavalry and elephants · attack'],
+  ['swordRiderHealth','Schwertreiter und Elefanten · Lebenspunkte','Sword cavalry and elephants · hit points'],
+  ['swordRiderArmor','Schwertreiter und Elefanten · Rüstung','Sword cavalry and elephants · armor'],
+  ['spearRiderTime','Speerreiter · Ausbildungszeit','Spear cavalry · training time'],
+  ['spearRiderCost','Speerreiter · Ausbildungskosten','Spear cavalry · training costs'],
+  ['spearRiderSpeed','Speerreiter · Tempo','Spear cavalry · speed'],
+  ['spearRiderAttack','Speerreiter · Angriff','Spear cavalry · attack'],
+  ['spearRiderHealth','Speerreiter · Lebenspunkte','Spear cavalry · hit points'],
+  ['spearRiderArmor','Speerreiter · Rüstung','Spear cavalry · armor'],
+].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40,45,46,52,53,59,60,64,65,72,73,78,79,85,86,88,89,94,95].includes(id)}))
 
 export const presets={
   EE:[
@@ -142,34 +154,38 @@ export const presets={
     ['Flussdelta','River Delta'],
   ],
 }
-// v1–7 use one number. v8–10 store two and v11 and later store three unsigned words in low-first order.
+// v1–7 use one number. v8–10 store two and v11–19 use three words. v20 adds a fourth for bits 96–99.
 // Normalize only editor changes, never untrusted network or saved choices.
 export const lowWord=mask=>Array.isArray(mask)?mask[0]:mask
 export const highWord=mask=>Array.isArray(mask)?mask[1]:0
 export const thirdWord=mask=>Array.isArray(mask)?mask[2]??0:0
-export const hasBonus=(mask,id)=>!!((id<32?lowWord(mask):id<64?highWord(mask):thirdWord(mask))&(1<<(id%32)))
+export const fourthWord=mask=>Array.isArray(mask)?mask[3]??0:0
+export const hasBonus=(mask,id)=>!!((id<32?lowWord(mask):id<64?highWord(mask):id<96?thirdWord(mask):fourthWord(mask))&(1<<(id%32)))
 export function toggleBonus(mask,id){
-  const words=[lowWord(mask),highWord(mask),thirdWord(mask)]
+  const words=[lowWord(mask),highWord(mask),thirdWord(mask),fourthWord(mask)]
   const index=Math.floor(id/32)
   words[index]=(words[index]^(1<<(id%32)))>>>0
-  if(words[2]||words[1]>=2**27)return words
+  if(words[3])return words
+  if(words[2]||words[1]>=2**27)return words.slice(0,3)
   return words[1]||words[0]>=2**26?words.slice(0,2):words[0]
 }
 const unsigned=n=>Number.isInteger(n)&&n>=0&&n<2**32
 function validMask(mask){
   if(!Array.isArray(mask))return unsigned(mask)&&mask<2**26
   if(!unsigned(mask[0])||!unsigned(mask[1]))return false
-  if(mask.length===3)return unsigned(mask[2])&&mask[2]<2**(bonuses.length-64)&&(mask[2]!==0||mask[1]>=2**27)
+  if(mask.length===4)return unsigned(mask[2])&&unsigned(mask[3])&&mask[3]>0&&mask[3]<2**(bonuses.length-96)
+  if(mask.length===3)return unsigned(mask[2])&&(mask[2]!==0||mask[1]>=2**27)
   return mask.length===2&&mask[1]<2**27&&(mask[1]!==0||mask[0]>=2**26)
 }
 export function choiceVersion(mask){
   if(!validMask(mask))return 0
   if(!Array.isArray(mask))return kernel.civ_choice_version(mask)
+  if(mask.length===4||mask[2]>=2**24)return 20
   if(mask.length===3)return mask[2]>=8388608?19:mask[2]>=2097152?18:mask[2]>=1048576?17:mask[2]>=262144?16:mask[2]>=16384?15:mask[2]>=256?14:mask[2]>=64?13:mask[2]>=32?12:11
   return mask[1]>=8192?10:mask[1]>=2?9:8
 }
-export const points=mask=>validMask(mask)?kernel.civ_points_extended(lowWord(mask),highWord(mask),thirdWord(mask)):-1
-export const troopStat=(mask,object,stat,base)=>kernel.civ_troop_stat(lowWord(mask),highWord(mask),object,stat,base)
+export const points=mask=>validMask(mask)?kernel.civ_points_full(lowWord(mask),highWord(mask),thirdWord(mask),fourthWord(mask)):-1
+export const troopStat=(mask,object,stat,base)=>kernel.civ_troop_stat_full(lowWord(mask),highWord(mask),thirdWord(mask),fourthWord(mask),object,stat,base)
 export const budget=kernel.civ_budget()
 export const presetChoice=(profile,preset)=>({version:1,profile,preset,mask:kernel.civ_preset(profile==='AoC',preset)})
 function wellFormed(profile,choice){
@@ -192,6 +208,7 @@ export function soloMode(profile,picks){
 export function validChoice(settings,choice){
   const mode=['','preset','custom'].indexOf(settings?.civilizations)
   if(mode<=0||!wellFormed(settings.profile,choice))return false
+  if(choice.version===20)return !!kernel.civ_valid_full(mode,choice.preset,lowWord(choice.mask),highWord(choice.mask),thirdWord(choice.mask),fourthWord(choice.mask))
   if(choice.version>=11)return !!kernel.civ_valid_extended(mode,choice.preset,...choice.mask)
   return !!kernel.civ_valid_words(mode,choice.profile==='AoC',choice.preset,lowWord(choice.mask),highWord(choice.mask))
 }
@@ -211,7 +228,8 @@ export function civilianTraining(p,kind){
 // this quote only for recruitment, never for upgrading a line.
 export function troopTraining(p,unit){
   if(!(p?.civilization?.version>=3))return unit
-  const quote=(n,time)=>kernel.civ_troop_training(lowWord(p.civilization.mask),highWord(p.civilization.mask),unit.object,time,n)
+  const {mask}=p.civilization
+  const quote=(n,time)=>kernel.civ_troop_training_full(lowWord(mask),highWord(mask),thirdWord(mask),fourthWord(mask),unit.object,time,n)
   return {ticks:quote(unit.ticks,true),
     price:Object.fromEntries(Object.entries(unit.price).map(([k,n])=>[k,quote(n,false)]))}
 }

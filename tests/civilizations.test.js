@@ -736,7 +736,7 @@ for(const profile of ['EE','AoC'])test(profile+' mixed v7/v8 lobby preserves bot
 
 for(const range of [false,true])for(const fishing of [false,true])test('independent groups combine under the same 100 point budget, fishing = '+fishing+', citizen range = '+range,()=>{
   let counts=[1n]
-  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n],[72,6,92341131451484924n],[78,4,450944358692082595n],[82,5,1835027938970226477n]]){
+  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n],[72,6,92341131451484924n],[78,4,450944358692082595n],[82,5,1835027938970226477n],[88,6,15588461061057817974n],[94,6,123307366677243826971n]]){
     const next=[]
     for(let selection=0;selection<2**width;selection++){
       let mask=start===0&&(fishing||range)?[0,0,(fishing?32:0)+(range?2**23:0)]:0
@@ -751,8 +751,8 @@ for(const range of [false,true])for(const fishing of [false,true])test('independ
     counts=next
     if(!fishing&&!range)assert.equal(counts.reduce((sum,n)=>sum+n,0n)-1n,BigInt(total))
   }
-  if(range)assert.equal(counts.reduce((sum,n)=>sum+n,0n),fishing?130589960485315137n:961217990063661042n)
-  else if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),258047591239983942n)
+  if(range)assert.equal(counts.reduce((sum,n)=>sum+n,0n),fishing?7055152920718172720n:60622429419492221694n)
+  else if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),14865942205965764579n)
 })
 
 test('melee choices keep independent group prices and fall back to earlier encodings',()=>{
@@ -925,4 +925,67 @@ test('tower choices require version 16 and reject unknown building bits',()=>{
   assert.ok(validChoice(settings,choice))
   assert.ok(!validChoice(settings,{...choice,version:15}))
   assert.ok(!validChoice(settings,{...choice,mask:[0,0,2**20]}))
+})
+
+test('v20 requires the shortest exact mask and a fourth-word change invalidates ready votes',()=>{
+  const profile='EE',settings={profile,civilizations:'custom'}
+  const choice=mask=>({version:20,mask,profile,preset:0})
+  const base=[0,0,2**31],extended=toggleBonus(base,99)
+  assert.deepEqual(extended,[0,0,2**31,8])
+  assert.deepEqual(toggleBonus(extended,99),base)
+  assert.equal(choiceVersion(toggleBonus(base,95)),1)
+  for(const mask of [base,extended,[0,0,0,1]]){
+    assert.ok(validChoice(settings,choice(mask)))
+    assert.ok(!validChoice(settings,{...choice(mask),version:19}))
+  }
+  for(const mask of [[...base,0],[...base,16],[...base,-1],[...base,1.5],[...extended,1],[0,0,2**32,1]]){
+    assert.ok(!validChoice(settings,choice(mask)))
+    assert.equal(points(mask),-1)
+  }
+  const room={data:{game:createGame(2,settings),seats:['a','b'],lobby:[0,1],roles:['human','human'],
+    choices:[choice(base),null]},ready:[false,true]}
+  const submit=mask=>configure(room,0,{type:'civilization',choice:choice(mask)},()=>true)
+  assert.equal(submit(base),undefined)
+  assert.equal(room.ready[1],true)
+  for(const mask of [extended,[...base,2],base]){
+    room.ready[1]=true
+    assert.equal(submit(mask),undefined)
+    assert.deepEqual(room.ready,[false,false])
+    assert.deepEqual(room.data.choices[0].mask,mask)
+  }
+})
+
+for(const profile of ['EE','AoC'])test(profile+' mixed v19/v20 lobby preserves spear armor after restart',async t=>{
+  const host=await setup(t),a=await host.connect(),b=await host.connect()
+  const {token}=await a.join({lobby:true,settings:{profile,startEpoch:4,civilizations:'custom'}})
+  await b.join()
+  const legacy={...custom(profile,[0,0,2**23]),version:19}
+  const shorter={...custom(profile,[0,0,2**31]),version:20}
+  const armored={...shorter,mask:[...shorter.mask,8]}
+  await a.reject(pick({...armored,version:19}))
+  await a.reject(pick({...armored,mask:[...shorter.mask,16]}))
+  a.send(pick(shorter))
+  b.send(pick(legacy))
+  await b.state(s=>s.lobby?.chosen.every(Boolean))
+  b.send(ready)
+  await a.state(s=>s.lobby?.ready[1])
+  a.send(pick(armored))
+  const changed=await a.state(s=>s.lobby?.choices[0]?.mask.length===4)
+  assert.deepEqual(changed.lobby.ready,[false,false])
+  b.send(ready)
+  a.send(ready)
+  await a.state(s=>s.lobby?.ready.every(Boolean))
+  a.send(begin)
+  assert.deepEqual((await a.state(s=>!s.lobby)).game.players[0].civilization,armored)
+  await a.close()
+  await b.close()
+  await host.stop()
+  const saved=JSON.parse(await host.snapshot())
+  checkSave(saved)
+  assert.deepEqual(saved.game.players.map(p=>p.civilization),[armored,legacy])
+  assert.equal(checksum(replay(saved.replay,saved.game.tick)),checksum(saved.game))
+  await host.start()
+  const back=await host.connect()
+  await back.join({token})
+  assert.deepEqual((await back.state()).game.players[0].civilization,armored)
 })

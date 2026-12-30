@@ -94,6 +94,8 @@ export function civilizationEditor(emit){
       [[10,70,71],say('Allgemein','General')],
       [[33,34,35,36,37,38],say('Schwertinfanterie','Sword infantry')],
       [[39,40,41,42,43,44],say('Speerinfanterie','Spear infantry')],
+      [[88,89,90,91,92,93],say('Schwertreiter und Kriegselefanten','Sword cavalry and war elephants')],
+      [[94,95,96,97,98,99],say('Speerreiter','Spear cavalry')],
       [[45,46,47,48,49,50,51],say('Belagerung und Flugabwehr','Siege and air defense')],
       [[52,53,54,55,56,57,58],say('Feldgeschütze und Panzerabwehr','Field guns and anti-tank weapons')],
       [[59,60,61,62,63],say('Priester','Priests')],

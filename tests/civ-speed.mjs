@@ -38,7 +38,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),88)
+    assert.equal(await page.locator('#civ-list button').count(),100)
     assert.equal(await citizenRange.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.equal(await citizenRange.locator('span').textContent(),'+35 %')
     assert.equal(await citizenRange.locator('small').textContent(),'+2')
@@ -720,8 +720,80 @@ try{
       await page.click('#idle')
       await page.locator('#info').filter({hasText:lang==='de'?'Reichweite 2,7 m':'Range 2.7 m'}).waitFor()
     }
+    // Add both stable groups to the v19 draft. Spear training costs set the
+    // sign bit of word three, and spear armor alone requires a fourth word.
+    await page.click('#room')
+    await page.selectOption('#lobby [name=profile]',profile)
+    await page.selectOption('#solo-civ-mode','custom')
+    await edit(1)
+    await loadDraft(2)
+    await page.click('#civ-apply')
+    await edit(0)
+    await loadDraft(2)
+    for(const [start,de,en] of [
+      [88,'Schwertreiter und Kriegselefanten','Sword cavalry and war elephants'],
+      [94,'Speerreiter','Spear cavalry']
+    ]){
+      for(const [index,price] of [2,7,3,3,3,2].entries()){
+        const row=bonus(start+index)
+        assert.equal(await row.locator('xpath=../h3').textContent(),lang==='de'?de:en)
+        assert.equal(await row.locator('span').textContent(),['−30 %','−20 %','+20 %','+25 %','+20 %','+20 %'][index])
+        assert.equal(await row.locator('small').textContent(),'+'+price)
+        assert.ok(await row.isDisabled())
+      }
+    }
+    await buildingCost.click()
+    const riders=[bonus(88),bonus(91),bonus(95),bonus(99)]
+    const riderLabels=await Promise.all(riders.map(row=>row.evaluate(b=>b.firstChild.textContent)))
+    await riders[0].click()
+    assert.equal(await riders[1].locator('small').textContent(),'+6')
+    assert.equal(await riders[2].locator('small').textContent(),'+7')
+    await riders[1].click()
+    await riders[2].click()
+    assert.equal(await riders[3].locator('small').textContent(),'+5')
+    const third=hunters.mask[2]-2**22+2**24+2**27+2**31
+    const cavalry={...hunters,version:20,mask:[hunters.mask[0],hunters.mask[1],third]}
+    await page.selectOption('#civ-slots','1')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(1),cavalry)
+    await riders[3].click()
+    const armored={...cavalry,mask:[...cavalry.mask,8]}
+    assert.match(await page.textContent('#civ-summary'),/^97 \/ 100/)
+    await page.selectOption('#civ-slots','3')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(3),armored)
+    await loadDraft(1)
+    assert.equal(await riders[3].getAttribute('aria-pressed'),'false')
+    await loadDraft(3)
+    for(const row of riders)assert.equal(await row.getAttribute('aria-pressed'),'true')
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await riders[2].evaluate(row=>row.scrollIntoView({block:'center'}))
+      assert.ok(await page.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth&&
+        [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
+      await page.screenshot({path:dir+'/stable-'+lang+'-'+width+'.jpg',quality:92})
+    }
+    await page.click('#civ-apply')
+    const thirdUrl=page.url()
+    await page.click('#solo')
+    await page.waitForURL(url=>url.href!==thirdUrl&&url.searchParams.get('solo')==='1')
+    for(const reload of [false,true]){
+      if(reload){
+        choice=undefined
+        await page.reload()
+      }
+      await page.click('#heritage-open')
+      assert.deepEqual(submitted,[armored,hunters])
+      assert.deepEqual(choice,armored)
+      assert.match(await page.textContent('#heritage-summary'),/^97 \/ 100/)
+      const heritage=page.locator('#heritage-bonuses')
+      assert.equal(await heritage.locator('dt').count(),16)
+      for(const [i,name] of riderLabels.entries())
+        assert.equal(await heritage.getByText(name,{exact:true}).locator('xpath=following-sibling::dd[1]').textContent(),['−30 %','+25 %','−20 %','+20 %'][i])
+      await page.click('#heritage-close')
+    }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests, prophets, fishing, general, frigate, transport, tower, construction and citizen range bonuses, v1–v19 slots, solo start and reload passed')
+    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests, prophets, fishing, general, frigate, transport, tower, construction, citizen range and stable bonuses, v1–v20 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

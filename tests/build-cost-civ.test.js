@@ -46,7 +46,7 @@ test('building time and material discounts share the building group surcharge',(
     assert.equal(choiceVersion([0,0,bits]),18)
     assert.equal(points([0,0,bits]),price)
   }
-  assert.equal(points([0,0,2**24]),-1)
+  assert.equal(points([0,0,0,16]),-1)
 })
 
 for(const profile of ['EE','AoC']){
