@@ -92,11 +92,39 @@
       "sha256": "8baa5d69f6f581d11e57b6265d28d712a05f75b8baabe5f26176d5305f91e1ef"
     },
     {
+      "file": "convert.ogg",
+      "kind": "convert",
+      "source": "web/instruments.js: Harmonischer Tempelakkord mit Schimmer für Bekehrungen",
+      "bytes": 5167,
+      "sha256": "5321cde2cf39a0641302ce378bc2edd2bd38b7d3695509a94f4b1e3eb6adbab4"
+    },
+    {
+      "file": "cry.ogg",
+      "kind": "cry",
+      "source": "web/instruments.js: Resonantes Horn für den Schlachtruf von Kriegerhelden",
+      "bytes": 6709,
+      "sha256": "8080e30d14aae614f43a85a17ccb6bf9a7cc07add17d750745a8b1f32c415c05"
+    },
+    {
+      "file": "disaster.ogg",
+      "kind": "disaster",
+      "source": "web/instruments.js: Tiefes Grollen und Knistern für sichtbare Prophetenkatastrophen",
+      "bytes": 8803,
+      "sha256": "2138deaff2020c4eac6cbee7630889cbb6ef41f1c96b806765a60de3c44cdbc2"
+    },
+    {
       "file": "elephant.ogg",
       "kind": "elephant",
       "source": "web/instruments.js: Schwere Doppelschritte für Kriegs- und Bogenschützenelefanten",
       "bytes": 7392,
       "sha256": "5a0c53dfc9ead9eae3e0b813c74f1289540221eb1f05d8c1b4c2d8c54ec26100"
+    },
+    {
+      "file": "epoch.ogg",
+      "kind": "epoch",
+      "source": "web/instruments.js: Dreiton-Fanfare (D4–A4–D5) für den eigenen Epochenwechsel",
+      "bytes": 5908,
+      "sha256": "2797353625fbf9cae5796c7f8cf75724c597edca48696539948075c74cb48186"
     },
     {
       "file": "hooves.ogg",
@@ -125,6 +153,13 @@
       "source": "web/instruments.js: Schwerer Holzbalkenstoß mit Splitterimpuls für Rammböcke",
       "bytes": 5846,
       "sha256": "861375547ec1f445f588105c09e34757f04df93f36e8eaae154e57ac0a298273"
+    },
+    {
+      "file": "research.ogg",
+      "kind": "research",
+      "source": "web/instruments.js: Zweiton-Glocke (E5–A5) für abgeschlossene Forschung und Aufwertungen",
+      "bytes": 5058,
+      "sha256": "52d0159c69baa23819775fd643cd01d70d1a21cae1508a116464c1a04596ef89"
     },
     {
       "file": "siege.ogg",

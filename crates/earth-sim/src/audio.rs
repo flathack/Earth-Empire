@@ -90,6 +90,45 @@ pub extern "C" fn sound_shot_kind(
     1
 }
 
+/// Periodic rumble cadence (in 10 Hz ticks) for visible prophet disasters:
+/// 1 = firestorm, 2 = earthquake, 3 = hurricane, 4 = volcano, 5 = malaria, 6 = plague.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn sound_disaster_cadence(kind: u32) -> u32 {
+    match kind {
+        1..=6 => 12,
+        _ => 0,
+    }
+}
+
+/// Private player milestone transition between consecutive ticks:
+/// 0 = none, 1 = research/upgrade completed, 2 = epoch advanced.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn sound_player_milestone(
+    old_epoch: u32,
+    new_epoch: u32,
+    old_tech: u32,
+    new_tech: u32,
+    old_upgrades: u32,
+    new_upgrades: u32,
+) -> u32 {
+    if old_epoch > 0 && new_epoch > old_epoch {
+        return 2;
+    }
+    if new_tech > old_tech || new_upgrades > old_upgrades {
+        return 1;
+    }
+    0
+}
+
+/// Canonical priority tier for sound event categories (1 = lowest, 5 = highest).
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn sound_event_priority(category: u32) -> u32 {
+    match category {
+        1..=5 => category,
+        _ => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,5 +191,25 @@ mod tests {
         assert_eq!(sound_shot_kind(false, 0, 513, true), 1);
         assert_eq!(sound_shot_kind(false, 0, 0, true), 2);
         assert_eq!(sound_shot_kind(false, 0, 10, false), 1);
+    }
+
+    #[test]
+    fn disaster_cadence_and_player_milestones_are_bounded() {
+        for kind in 1..=6 {
+            assert_eq!(sound_disaster_cadence(kind), 12);
+        }
+        assert_eq!(sound_disaster_cadence(0), 0);
+        assert_eq!(sound_disaster_cadence(7), 0);
+        assert_eq!(sound_player_milestone(3, 4, 0, 1, 0, 1), 2);
+        assert_eq!(sound_player_milestone(0, 3, 0, 0, 0, 0), 0);
+        assert_eq!(sound_player_milestone(4, 3, 2, 1, 2, 1), 0);
+        assert_eq!(sound_player_milestone(3, 3, 1, 2, 0, 0), 1);
+        assert_eq!(sound_player_milestone(3, 3, 1, 1, 0, 1), 1);
+        assert_eq!(sound_player_milestone(3, 3, 1, 1, 1, 1), 0);
+        for tier in 1..=5 {
+            assert_eq!(sound_event_priority(tier), tier);
+        }
+        assert_eq!(sound_event_priority(0), 0);
+        assert_eq!(sound_event_priority(6), 0);
     }
 }
