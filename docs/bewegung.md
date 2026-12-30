@@ -82,6 +82,17 @@ In Fassung 3 querten ausfahrende Einheiten die Zufahrt der zweiten Gruppe. Beim 
 
 Im Vergleich mit Fassung 3 erreichten alle 200 Einheiten in den elf versetzten Fällen ihre Zielplätze nach 309 bis 347 Schritten. Die längste Pause sank auf sechs Schritte. Start in Schritt 85 und 90 ergab 344 bzw. 342 Schritte bis zur letzten Ankunft. Der Mindestabstand blieb über 0,70. Die einseitige Querung blieb bei 280, der gleichzeitige Gegenverkehr bei 298 Schritten. Der Test bricht jetzt bei einer letzten Ankunft ab Schritt 600 oder einer ausbleibenden Verbesserung der längsten Pause mit Fehler ab. Wiedergaben der Fassungen 1 bis 3 behalten ihre bisherigen Regeln.
 
+## Umwege um stehende Einheiten
+
+Nach drei blockierten Schritten entscheidet [earth-sim](../crates/earth-sim/src/navigation/avoid.rs) bei freigegebener Suche, ob die Einheit einen lokalen Umweg braucht. Der Host übergibt die aktuellen Positionen der Gebäude und der lebenden Landeinheiten ohne Auftrag. Dadurch zählen auch Bürger, die erst im laufenden Takt stehen geblieben sind.
+
+- Nur stehende Einheiten unter 4 m Abstand werden zu vorübergehenden Hindernissen.
+- Der Marsch endet, wenn dieselbe Einheit weniger als 0,70 m vom Endziel und weniger als 1,16 m vom Marschierenden entfernt steht.
+- Ein besetzter Zwischenpunkt führt ab Fassung 5 zur Suche nach einem Weg bis zum Endziel. Der alte Weg entfällt erst bei Erfolg. Auch eine erfolglose Suche verbraucht die Freigabe.
+- Bei freiem Zwischenpunkt und versperrter Verbindung gilt der Umweg nur bis zu diesem Zwischenpunkt.
+
+Für #389 stimmten alle 82 Abläufe aus `tools/bench-movement.mjs` mit f242ac9 überein, einschließlich der Positionsprüfsummen. `tests/avoid-idle.test.js` prüft unter anderem die Suche auf generiertem Gelände. Mit `EARTH_URL=http://127.0.0.1:8081 node tests/avoid-idle.mjs` lassen sich beide Profile im Browser prüfen. Beim Marsch zum benachbarten Bürger betrug der Endabstand vor und nach dem Neuladen rund 0,758 m.
+
 ## Belegte Hausecke in Fassung 5
 
 Ein Haus bei (27, 0) versperrt den geraden Weg von (31, −11) nach (25, 11). Der Bauarbeiter steht nach dem Bau bei (29,25 / 0). Er belegt den ersten Zwischenpunkt des normalen Weges. Nach drei blockierten Schritten berechnet `earth-sim` einen Weg zum eigentlichen Ziel. Dabei behandelt der Kern den stehenden Bürger und das Haus als Hindernisse und prüft die gesamte Länge jeder Verbindung. Die Reihenfolge der [in Rust erzeugten Knoten](umwege.md#stützpunkte-an-gebäuden-und-ufern) entscheidet bei gleich guten Wegen. Ein lokaler Umweg behält zusätzliche Hindernisse nur für die Dauer dieser Suche.

@@ -1,6 +1,7 @@
 //! Segment clearance and local replanning around stationary units.
 //! Fixed-map waypoint generation and replay-compatible path selection.
 pub mod approach;
+pub mod avoid;
 pub mod barriers;
 pub mod march;
 pub mod speed;
@@ -275,6 +276,7 @@ mod wasm {
         static MOTION: RefCell<[f64;3]> = const {RefCell::new([0.;3])};
         static GRAPH: RefCell<Planner> = RefCell::new(Planner::default());
         static BLOCKS: RefCell<Vec<Obstacle>> = const {RefCell::new(Vec::new())};
+        static LOCAL: RefCell<Vec<Obstacle>> = const {RefCell::new(Vec::new())};
         static DATA: RefCell<Vec<Point>> = const {RefCell::new(Vec::new())};
     }
 
@@ -403,6 +405,71 @@ mod wasm {
             terrain::terrain_path(x, z, u, v, false)
         } else {
             terrain::terrain_march(x, z, u, v, completed as u32)
+        }
+    }
+
+    // Separate from BLOCKS so temporary detours never replace a player's
+    // normal navigation buffer. Buildings precede live idle units.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn avoidance_buffer(count: usize) -> *mut f64 {
+        LOCAL.with_borrow_mut(|rows| {
+            rows.resize(count, [0.; 3]);
+            rows.as_mut_ptr().cast()
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn avoidance_path(
+        x: f64,
+        z: f64,
+        u: f64,
+        v: f64,
+        has_next: bool,
+        nx: f64,
+        nz: f64,
+        movement: u32,
+        river: bool,
+        generated: bool,
+        buildings: usize,
+        count: usize,
+    ) -> i32 {
+        use avoid::{Action, Blockage};
+        let blocked = Blockage {
+            start: [x, z],
+            target: [u, v],
+            waypoint: has_next.then_some([nx, nz]),
+            movement,
+        };
+        let action = LOCAL.with_borrow(|rows| {
+            let Some((sites, idle)) = rows
+                .get(..count)
+                .and_then(|r| r.split_at_checked(buildings))
+            else {
+                return Action::Keep;
+            };
+            let resolve = |t: Option<&crate::terrain::Terrain>| {
+                GRAPH.with_borrow_mut(|planner| blocked.resolve(sites, idle, river, t, planner))
+            };
+            if generated {
+                crate::terrain::wasm::with_land(|t| resolve(Some(t))).unwrap_or(Action::Keep)
+            } else {
+                resolve(None)
+            }
+        });
+        // Positive values contain the path length and the bypass bit. A
+        // failed search still consumes a permit but keeps the original path.
+        match action {
+            Action::Keep => -1,
+            Action::Stop => -2,
+            Action::Search { path: None, .. } => -3,
+            Action::Search {
+                path: Some(path),
+                bypass,
+            } => {
+                let code = 2 * path.len() as i32 + i32::from(bypass);
+                DATA.set(path);
+                code
+            }
         }
     }
 

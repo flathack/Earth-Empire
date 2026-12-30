@@ -59,15 +59,47 @@ export function segmentSet(buildings){
       const length=kernel.route_path(start.x,start.z,end.x,end.z,river,
         indices.get(end)??-1,indices.get(end.dock)??-1,local)
       if(length<0)return null
-      const ptr=kernel.route_points()
-      const path=new Float64Array(kernel.memory.buffer,ptr,length*2)
-      return Array.from({length},(_,i)=>({x:path[2*i],z:path[2*i+1]}))
+      return readRoute(length)
     },
     clear(a,b,river){
       activate()
       return !!kernel.navigation_clear(a.x,a.z,b.x,b.z,river,indices.get(b)??-1,indices.get(b.dock)??-1)
     }
   }
+}
+
+function readRoute(length){
+  const ptr=kernel.route_points()
+  const path=new Float64Array(kernel.memory.buffer,ptr,length*2)
+  return Array.from({length},(_,i)=>({x:path[2*i],z:path[2*i+1]}))
+}
+
+// Use current positions and orders, including units produced or stopped
+// since the traffic index was built at the start of the tick.
+export function avoidIdle(nav,game,unit,mobile,permits){
+  const {buildings,settings,river}=nav
+  const generated=isGenerated(settings)
+  if(generated)worldSize(settings)
+  const capacity=buildings.length+game.entities.length
+  const ptr=kernel.avoidance_buffer(capacity)
+  const rows=new Float64Array(kernel.memory.buffer,ptr,3*capacity)
+  let count=0
+  function append(e){
+    rows[3*count]=e.x
+    rows[3*count+1]=e.z
+    rows[3*count+2]=footprint(e)
+    count++
+  }
+  for(const site of buildings)append(site)
+  for(const e of game.entities)if(!e.order&&e.hp&&mobile(e))append(e)
+  const a=unit.order,next=a.path?.at(-1)
+  const code=kernel.avoidance_path(unit.x,unit.z,a.x,a.z,!!next,next?.x??0,next?.z??0,
+    game.movement,river,generated,buildings.length,count)
+  if(code===-1)return
+  if(code===-2){unit.order=null;return}
+  permits?.delete(unit)
+  a.detour=code===-3?null:readRoute(code>>>1)
+  if(code>=0&&(code&1))delete a.path
 }
 
 export function advance(unit,dest,reach,speed,waypoint){

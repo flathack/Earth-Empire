@@ -21,7 +21,7 @@ import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {citizenRange,modified,troopTraining,civilianTraining} from '../web/civilizations.js'
-import {advance,segmentSet,landObstacles,DIRECT,SEARCH,WAIT} from './segments.js'
+import {advance,avoidIdle,segmentSet,landObstacles,DIRECT,SEARCH,WAIT} from './segments.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -611,11 +611,6 @@ function route(nav,start,end,permit) {
   return nav.segments.route(start,end,nav.river)
 }
 
-function detour(nav,start,end){
-  if(isGenerated(nav.settings))return route(nav,start,end)
-  return nav.segments.route(start,end,nav.river,true)
-}
-
 function approach(nav,unit,requested,range,permits) {
   const order=unit.order
   const goal=nav.segments.approach(unit,requested,range,nav.river)
@@ -916,23 +911,8 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
       delete a.wideLane
       delete a.laneExit
       delete a.extendedExit
-      const obstacles=game.entities.filter(b=>mobile(b)&&!b.order&&b.hp&&distance(e,b)<4)
-      if(obstacles.some(b=>distance(a,b)<.7&&distance(e,b)<1.16)){e.order=null;return}
-      if(obstacles.length){
-        const local=graph(nav.buildings.concat(obstacles),game.settings)
-        const goal=a.path?.at(-1)??a
-        // A worker can stand on the building's routing node. In that case
-        // route around both to the actual destination, skipping the blocked node.
-        const occupied=obstacles.some(b=>distance(goal,b)<.7)
-        if(game.movement>=5&&goal!==a&&occupied){
-          permits?.delete(e)
-          a.detour=detour(local,e,a)
-          if(a.detour)delete a.path
-        }else if(!occupied&&!clear(local,e,goal)){
-          permits?.delete(e)
-          a.detour=route(local,e,goal)
-        }
-      }
+      avoidIdle(nav,game,e,mobile,permits)
+      if(!e.order)return
     }
     let crossing
     if(a.lane){
