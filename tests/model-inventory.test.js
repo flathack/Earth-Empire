@@ -242,5 +242,13 @@ test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])
-  assert.equal(json[0].errors.length,0)
+  assert.equal(text.split('\n').filter(line=>line.startsWith('    ')).length,12)
+  for(const profile of json){
+    assert.deepEqual(profile.errors,[])
+    const section=text.split(profile.profile+': ')[1].split('\nAoC:')[0]
+    for(const entry of profile.objects.filter(o=>o.missing.length)){
+      const line=`    unit ${entry.id} (object ${entry.object}, epochs ${entry.epochs.join(',')}): death-animation`
+      assert.ok(section.split('\n').includes(line),line)
+    }
+  }
 })
