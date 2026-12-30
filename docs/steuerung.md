@@ -187,6 +187,14 @@ Wähle ein eigenes Gebäude aus. Bei der Forschung stehen Kosten neben dem Symbo
 
 Die Reihe über den Befehlen zeigt bis zu acht Aufträge in ihrer tatsächlichen Reihenfolge. Auf schmalen Geräten lässt sich die Befehlsliste scrollen.
 
+### Ausgänge und Produktionsabschluss
+
+Der [Rust-Kern](../crates/earth-sim/src/production/completion.rs) prüft beim letzten Ausbildungstakt bis zu 24 Positionen am Gebäude. Er beginnt östlich des Mittelpunkts und sucht abwechselnd in beiden Richtungen in Schritten von 15 Grad. Bauhelfer weichen bei freier Platzierung zuerst in ihrer bisherigen Richtung aus. Bereits versetzte Helfer belegen ihren neuen Platz. Ein fremder, noch unsichtbarer Bauplan blockiert den Ausgang nicht.
+
+Am Hafen zählt der Wasserzugang. Zwischen dem neuen Schiff und jedem anderen Boot muss mindestens ein Meter liegen. Ist kein Platz frei, bleibt der Auftrag für den nächsten Versuch bei einem Resttakt. Forschung, Epochenwechsel und Aufrüstungen brauchen keinen Ausgang. Pro Gebäude endet höchstens ein Auftrag je Takt. Der Adapter setzt die Wirkung sofort um, sodass ein später ausgewertetes Gebäude die neue Einheit bereits berücksichtigt.
+
+Die [Positionsprüfung](../tests/production-exit.test.js) vergleicht alle Richtungen mit den bisherigen Koordinaten und prüft, dass wartende Aufträge ihren Fortschritt behalten.
+
 ### Warteschlange bearbeiten
 
 - **Umschalt + Klick** auf eine Einheit beauftragt bis zu fünf Exemplare. Die Zahl am Symbol zählt nur wartende Einheiten dieses Typs.

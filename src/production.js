@@ -1,3 +1,5 @@
+import {isGenerated,worldSize,hasRiver} from '../web/terrain-rules.js'
+import {footprint} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
 import {resources} from '../web/tribute.js'
 
@@ -41,4 +43,63 @@ export function refund(player,queue,index,cmd,price){
   settle(player,data)
   queue.splice(slot,1)
   return null
+}
+
+// Input tags and completion codes from production::completion. Keep string
+// names in saves. A missing catalogue entry must never create a free unit.
+const jobs=new Map([['villager',1],['soldier',1],['priest',1],['prophet',1],
+  ['boat',2],['transport',3],['warRaft',4],['advance',6],['refit',7],
+  ['ferryRefit',8],['frigateRefit',9],['upgrade',10]])
+export const finish={land:1,ship:2,research:3,age:4,fishing:5,ferry:6,fleet:7,upgrade:8}
+
+function resolve(game,site,tag,moves,worker){
+  const generated=isGenerated(game.settings)
+  if(generated)worldSize(game.settings)
+  // Allocate before reading memory.buffer because growing the obstacle list can detach it.
+  const ptr=kernel.exit_blocks(game.entities.length)
+  const rows=new Float64Array(kernel.memory.buffer,ptr,3*game.entities.length)
+  let n=0
+  for(const e of game.entities){
+    if(!e.hp||e===worker)continue
+    if(tag>=2?e.type!=='boat':e.planned&&e.owner!==site.owner)continue
+    const point=moves?.get(e)??e
+    rows[n++]=point.x
+    rows[n++]=point.z
+    rows[n++]=tag>=2?0:footprint(e)
+  }
+  return kernel.production_tick(tag,1,site.x,site.z,footprint(site),hasRiver(game.settings),generated,n/3)
+}
+
+export function exitPoint(){
+  const [x,z]=new Float64Array(kernel.memory.buffer,kernel.exit_point(),2)
+  return {x,z}
+}
+
+export function relocate(game,site,moves,worker){
+  // Worker bearings retain host trigonometry for exact replay of old saves.
+  const offset=Math.atan2(worker.z-site.z,worker.x-site.x)
+  const angles=new Float64Array(kernel.memory.buffer,kernel.exit_angles(),48)
+  for(let i=0;i<24;i++){
+    const angle=offset+Math.ceil(i/2)*(i%2?1:-1)*Math.PI/12
+    angles[i*2]=Math.cos(angle)
+    angles[i*2+1]=Math.sin(angle)
+  }
+  return resolve(game,site,0,moves,worker)?exitPoint():null
+}
+
+export function complete(game,site,job,research){
+  if(job.left>1){
+    job.left=kernel.production_left(job.left,false)
+    return 0
+  }
+  const tag=research?5:jobs.get(job.kind)
+  if(!tag)throw Error('Unknown production order')
+  const result=tag<=4?resolve(game,site,tag):kernel.production_tick(tag,1,0,0,0,false,false,0)
+  if(result<=0){
+    job.left=-result
+    return 0
+  }
+  job.left=0
+  site.queue.shift()
+  return result
 }

@@ -5,7 +5,7 @@ import {updateCover} from './camouflage.js'
 import {concealed} from './emissaries.js'
 import {settleLoss} from './insurance.js'
 import {metalShift,shiftPrice} from '../web/metallurgy.js'
-import {enqueue,refund} from './production.js'
+import {enqueue,refund,complete,finish,exitPoint,relocate} from './production.js'
 import {productionOrder,validQueueEdit} from '../web/production.js'
 import {cavalryById} from '../web/stable.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
@@ -22,7 +22,7 @@ import {startScenario,advanceScenario} from './scenarios.js'
 import {checkScenario,scenarioSettings} from '../web/scenarios.js'
 import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
-import {launch,marineCommand,fish,refit} from './fishing.js'
+import {marineCommand,fish,refit} from './fishing.js'
 import {citizenRange,modified,troopTraining,civilianTraining} from '../web/civilizations.js'
 import {advance,avoidIdle,dropLane,segmentSet,landObstacles,DIRECT,SEARCH,WAIT} from './segments.js'
 import {kernel} from '../web/kernel.js'
@@ -490,7 +490,7 @@ export function command(game,owner,cmd,chainStart) {
       for (const e of game.entities) {
         if (structure==='farm'||!mobile(e) || distance(e,cmd)>=r+radius(e)) continue
         if (e.owner!==owner) return 'occupied'
-        const spot = freeExit(game,{x,z,type:structure,owner},moves,e)
+        const spot = relocate(game,{x,z,type:structure,owner},moves,e)
         if (!spot) return 'occupied'
         moves.set(e,spot)
       }
@@ -521,20 +521,6 @@ export function command(game,owner,cmd,chainStart) {
     }
     delete e.facing
     e.order = {...order}
-  }
-  return null
-}
-
-// Production and relocation use the same clearance as walking. Wait when
-// the exits are blocked rather than spawning on top of a unit or in water.
-function freeExit(game,site,moves,worker) {
-  const offset=worker ? Math.atan2(worker.z-site.z,worker.x-site.x) : 0
-  for (let i=0;i<24;i++) {
-    const angle=offset+Math.ceil(i/2)*(i%2 ? 1 : -1)*Math.PI/12
-    const r=radius(site)+0.6
-    const spot={x:site.x+r*Math.cos(angle),z:site.z+r*Math.sin(angle)}
-    if (onMap(spot,game.settings) && game.entities.every(e=>e===worker || !e.hp || e.planned&&e.owner!==site.owner ||
-        distance(spot,moves?.get(e)??e)>=radius(e)+0.36)) return spot
   }
   return null
 }
@@ -1086,24 +1072,21 @@ export function step(game) {
     }
     const job=e.queue?.[0]
     if(!job)continue
-    const ship=job.kind==='boat'||job.kind==='transport'||job.kind==='warRaft'
-    const graduating=job.left<=1&&(ship||specialist(job.kind)||job.kind==='villager'||job.kind==='soldier')
-    const exit=graduating?(ship?launch(game,e):freeExit(game,e)):null
-    job.left=kernel.production_left(job.left,graduating&&!exit)
-    if(job.left)continue
-    e.queue.shift()
+    const tech=techById.get(job.kind)
+    const result=complete(game,e,job,tech)
+    if(!result)continue
     const p=game.players[e.owner]
-    if (techById.has(job.kind)) {
+    if(result===finish.research){
       p.tech?.push(job.kind)
-      if(techById.get(job.kind).site==='temple')updateClergy(game,e.owner,techById.get(job.kind))
-      if(techById.get(job.kind).citizenCombat)strengthen(game,e.owner)
-      if(techById.get(job.kind).fortRank)reinforce(game,e.owner,true)
-      if(techById.get(job.kind).buildingHp)reinforce(game,e.owner)
+      if(tech.site==='temple')updateClergy(game,e.owner,tech)
+      if(tech.citizenCombat)strengthen(game,e.owner)
+      if(tech.fortRank)reinforce(game,e.owner,true)
+      if(tech.buildingHp)reinforce(game,e.owner)
       if(job.kind==='research')p.researched=true
     }
-    else if (job.kind==='advance') p.epoch++
-    else if(job.kind==='frigateRefit')refitFleet(game,e.owner)
-    else if(job.kind==='ferryRefit'){
+    else if(result===finish.age) p.epoch++
+    else if(result===finish.fleet)refitFleet(game,e.owner)
+    else if(result===finish.ferry){
       p.ferryLevel=(p.ferryLevel??0)+1
       const {hp}=ferryStats(game,e.owner)
       for(const boat of game.entities){
@@ -1112,18 +1095,19 @@ export function step(game) {
         boat.maxHp=hp
       }
     }
-    else if(job.kind==='refit'){
+    else if(result===finish.fishing){
       p.boatLevel=(p.boatLevel??0)+1
       for(const boat of game.entities){
         if(boat.type==='boat'&&!boat.transport&&!boat.warRaft&&boat.owner===e.owner&&boat.hp)refit(boat,p.boatLevel,p)
       }
     }
-    else if(job.kind==='upgrade'){
+    else if(result===finish.upgrade){
       completeUpgrade(game,e.owner,job.unit)
       contacts.invalidate()
     }
     else {
-      const recruit=spawn(game,ship?'boat':job.kind,e.owner,exit.x,exit.z)
+      const exit=exitPoint()
+      const recruit=spawn(game,result===finish.ship?'boat':job.kind,e.owner,exit.x,exit.z)
       if(p.insurance===1)recruit.insured=job.trainedAs??job.unit??job.kind
       if(job.kind==='warRaft'){
         const {hp}=frigateStatsFor(p,p.frigateLevel??0)

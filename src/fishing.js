@@ -15,12 +15,6 @@ export function refit(boat,level,player){
   boat.level=level
 }
 
-export function launch(game,dock){
-  const spot=exit(dock,game.settings)
-  if(!spot||!water(spot,game.settings)||game.entities.some(e=>e.hp&&e.type==='boat'&&Math.hypot(e.x-spot.x,e.z-spot.z)<1))return null
-  return spot
-}
-
 export function marineCommand(boats,cmd,target,s){
   const {type,x,z}=cmd
   if(!boats.every(e=>e.type==='boat'))return 'unit'

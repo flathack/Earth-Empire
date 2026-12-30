@@ -1,4 +1,5 @@
 //! Queue rules for recruitment, research and epoch changes.
+pub mod completion;
 pub mod orders;
 const QUEUE_LIMIT: u32 = 8;
 
