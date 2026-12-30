@@ -170,3 +170,21 @@ test('shared temple research applies to emissaries, the final ordinary priest st
     verify(data)
   }
 })
+
+test('plague hides its target as soon as the last nearby scout leaves an emissary',()=>{
+  const {g,caster,guard}=field()
+  const prophet={id:g.nextId++,type:'prophet',owner:1,x:6,z:0,hp:150,maxHp:150,power:100,cooldown:0}
+  g.entities.push(prophet)
+  guard.x=2
+  const fog=updateVision(g)
+  const cast={type:'invoke',kind:'plague',target:caster.id,ids:[prophet.id]}
+  assert.equal(canTarget(g,fog[1],cast,1),true)
+  assert.equal(command(g,1,cast),null)
+  const order=()=>broadcastViews(g)(1,fog[1]).entities.find(e=>e.id===prophet.id).order
+  assert.equal(order().target,caster.id)
+  guard.x=2.001
+  assert.equal(order(),null)
+  assert.equal(prophet.order.target,caster.id)
+  updateVision(g,fog)
+  assert.equal(prophet.order,null)
+})

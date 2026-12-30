@@ -21,6 +21,14 @@ Die [Tests](../tests/calamities.test.js) prüfen eine Gebäudereihe in beiden Re
 
 Am 30.12.2026 bestätigte `node tests/temple.mjs` im Docker-Browser die Ablehnung eines freien Punkts, Abbruch mit Esc, Treffer am Rathaus und ein anschließendes Erdbeben. Die Prüfsummen von Spielstand und Replay stimmten in zwei erfolgreichen Durchläufen überein (EE nach 527 und 504, AoC nach 535 und 505 Takten). Mit dem überarbeiteten Flammeneffekt zeigten beide Browser kurzzeitig 60 FPS bei 1280 × 800 auf Ryzen 7 7800X3D, RTX 5070 Ti und Chromium 151 mit Vulkan.
 
+### Ortungsverlust während der Auslösung
+
+Ein Feuersturm auf ein gegnerisches Jagd-U-Boot setzt einen sichtbaren Kontakt voraus. Verliert der Spieler die Ortung, entfernt der Server beim Versand auch den Zielauftrag des eigenen Propheten aus der Ansicht. Das gilt selbst bei einer noch nicht aktualisierten Sichtmaske. Die Filterung verändert weder die Simulation noch das Replay. Dasselbe gilt für die Pest bei einem wieder verborgenen Gesandten.
+
+Im [Test für EE und AoC](../tests/calamities.test.js) ortet ein eigenes Jagd-U-Boot der ersten Stufe das Ziel in 8 m Entfernung. Bei einer Testverschiebung auf 8,001 m enthalten weder die Einzelansicht noch die gemeinsam berechneten Spieleransichten den gegnerischen Kontakt für den Zaubernden. Der Besitzer sieht sein Schiff weiterhin. Im gesonderten Verlauf mit aufgezeichnetem Fahrbefehl endet die Auslösung vor dem ersten Treffer. Die 40 Energie bleiben verbraucht, das Ziel behält 1.000 TP. Spielstand und Replay stimmen überein. Der [Gesandtentest](../tests/emissaries.test.js) prüft in AoC die Grenze von 2 auf 2,001 m.
+
+Diese Werte beschreiben die Projektregeln. Der Vergleich mit den Gold-Editionen in [#241](https://github.com/flathack/Earth-Empire/issues/241) bleibt offen.
+
 ## Hurrikan
 
 Wähle auf einer Wasserkarte den Propheten, dann **Hurrikan** und eine schiffbare Stelle in Reichweite. Der Wirbel trifft ausschließlich Schiffe, auch eigene und verbündete. Jeder fertige Tempel schützt Schiffe in seinem Umkreis.
