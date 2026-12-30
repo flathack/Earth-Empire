@@ -1,3 +1,4 @@
+import {foliage} from './crown.js'
 import {gridHeight} from './mount-ground.js'
 import {terrainHeight,worldSize,isGenerated,terrainSegments} from './terrain-rules.js'
 import {kernel} from './kernel.js'
@@ -160,47 +161,6 @@ function surface(scene,ground,terrain) {
   land.receiveShadow=true
   scene.add(land)
   return gridHeight(position,n)
-}
-
-// A cutout of several hundred tiny sprays, layered on intersecting planes.
-// Keeping alpha in the source texture lets the shadow pass use the same silhouette.
-export function foliage() {
-  const size=256,data=new Uint8Array(size*size*4)
-  for(let i=0;i<220;i++) {
-    const a=hash(i,8)*PI*2,r=Math.sqrt(hash(i,17))*.365
-    const x=.5+cos(a)*r, y=.5+sin(a)*r
-    for(let j=0;j<16;j++) {
-      const t=hash(i,j+22)*PI*2
-      const u=floor(size*(x+cos(t)*hash(i,j+124)*.109))
-      const v=floor(size*(y+sin(t)*hash(i,j+246)*.108))
-      const value=70+floor(83*hash(i,j+321)+62*y+37*hash(i,128))
-      for(let k=-4;k<=4;k++) for(let l=-4;l<=4;l++) {
-        const d=cos(t)*k+sin(t)*l, w=sin(t)*k-cos(t)*l
-        if(d*d*.0625+w*w*.32>1) continue
-        const n=((v+l)*size+u+k)*4
-        data[n]=data[n+1]=data[n+2]=value
-        data[n+3]=255
-      }
-    }
-  }
-  const map=new THREE.DataTexture(data,size,size)
-  map.generateMipmaps=true
-  map.minFilter=THREE.LinearMipmapLinearFilter
-  map.magFilter=THREE.LinearFilter
-  map.needsUpdate=true
-  const material=new THREE.MeshLambertMaterial({map,alphaTest:.43,side:THREE.DoubleSide})
-  const xyz=[],uv=[]
-  for(let j=0;j<4;j++) {
-    const plane=new THREE.PlaneGeometry(2.5,2.5).toNonIndexed()
-    plane.rotateX(j===3?-PI/2:.23).rotateY(PI*j/3)
-    xyz.push(...plane.attributes.position.array)
-    uv.push(...plane.attributes.uv.array)
-  }
-  const geo=new THREE.BufferGeometry()
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3))
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
-  geo.computeVertexNormals()
-  return [geo,material]
 }
 
 // Fetch the shared scans before joining the match. Build geometry only

@@ -27,9 +27,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const colors = [0x4398cc,0xc54d32,0xd4ac46,0x71b17b,0x9b76db,0xd97a33,0x42c8bb,0xe68ab4]
-import {foliage} from './landscape.js'
-const [leaves,leafPaint]=foliage()
-leafPaint.vertexColors=true
+import {treeCrown} from './crown.js'
 const cache = new Map()
 const paint = new T.MeshStandardMaterial({vertexColors:true,roughness:.89,side:T.DoubleSide})
 const ball = new T.SphereGeometry(1,10,7)
@@ -108,18 +106,7 @@ export async function models(benchmark=false){
     }else if(e.type==='berries'){
       root.add(berryModel(e.id))
     }else if(e.type==='tree'){
-      const clusters=[],tips=[]
-      let seed=127+e.id%7
-      function rand(){seed=seed*16807%2147483647;return seed/2147483647}
-      for(let i=0;i<24;i++){
-        const a=i*2.4,r=rand()*1.9,x=Math.sin(a)*r,z=Math.cos(a)*r
-        const y=3.5+rand()*1.7-r*.36
-        tips.push(new T.Vector3(x,y,z))
-        const size=.6+rand()*.57
-        part(clusters,leaves,new T.Color(0x687d39).multiplyScalar(rand()*.72+.47),x,y,z,size,size*.89,size,rand()*.8)
-      }
-      const canopy=batch(clusters)
-      canopy.material=leafPaint
+      const {canopy,tips}=treeCrown(e.id)
       root.add(canopy,treeWood(e.id,tips))
     }else{
       for(let i=0;i<11;i++){

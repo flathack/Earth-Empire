@@ -1,3 +1,4 @@
+import {crownDetail} from './crown.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {surfaceLayers} from './surface.js'
@@ -79,6 +80,7 @@ export function treeWood(id,tips){
 }
 
 export function treeDetail(node,distance,lite){
+  crownDetail(node,distance,lite)
   const mesh=node.getObjectByName('trunk')
   if(!mesh)return
   const pair=variants.get(mesh.geometry)

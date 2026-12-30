@@ -6,7 +6,7 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Ep
 
 Ein fertiger gerader Mauerabschnitt lässt sich [kostenlos in ein Tor umwandeln](docs/bauen.md#mauer-in-ein-tor-umwandeln). Die [Maueranschlüsse](docs/bauen.md#freie-maueranschlüsse) folgen der frei gewählten Richtung ohne Raster. [Turmbau und Befestigungen](docs/bauen.md#befestigungen-modernisieren) lassen sich am Stadtzentrum und an der Hauptstadt erforschen. Beim Torumbau prüft Rust die Mauerreihe und den Durchgang. Die Schaltfläche erklärt, was den Umbau verhindert.
 
-[Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). Die Baumkronen bleiben unter #262 offen.
+[Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). [Gewölbte Baumkronen](docs/modelle.md#baumkronen) verwenden eine eigene Rust-Blatttextur (#262).
 
 Stadtzentrum und Kaserne zeigen in den Epochen VI bis VIII [Sandsteintürme mit Schießscharten und Teamwappen](docs/modelle.md#mittelalterliche-gebäudetürme).
 

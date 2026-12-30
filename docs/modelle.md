@@ -393,6 +393,29 @@ Chromium 151 mit ANGLE/Vulkan auf RTX 5070 Ti und Ryzen 7 7800X3D, 1920 × 1080,
 | Baum nah | 992 | 1.670 | 59,3 | 60,0 |
 | Strauch nah | 3.072 | 14.630 | 60,0 | 57,8 |
 
-Die kurzen Einzelmessungen nahe 60 Hz belegen keine allgemeine Leistungsänderung. Die Kronen zeigen noch gekreuzte Blattflächen (#262). Mittelklasse-GPUs und große Waldkarten sind hier nicht vermessen.
+Die kurzen Einzelmessungen nahe 60 Hz belegen keine allgemeine Leistungsänderung. Die gekreuzten Blattflächen dieser Aufnahme wurden in #262 ersetzt. Messungen auf Mittelklasse-GPUs stehen aus.
 
 Mit laufendem Server erzeugt `EARTH_URL=http://127.0.0.1:8080 FOREST_RUN=current node tests/forest-live.mjs` die Aufnahmen unter `build/forest-current`. Standard ist Software-Rendering. Für den angegebenen Rechner zusätzlich `GPU=1`, `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json` und `CHROMIUM_PATH` auf das Chromium-Programm setzen. Der Test prüft Auswahl und Vorräte per Klick, Detailwechsel, Schattenflags und Schnittmodus. Die letzten drei Einheiten Holz und Nahrung prüft `tests/harvest.test.js` in der Simulation.
+
+## Baumkronen
+
+Rust erzeugt eine gemeinsame 256 × 256 Pixel große Blatttextur mit transparenten Zwischenräumen. An 24 Astenden sitzen jeweils vier gewölbte Blattgruppen. Ihre Oberflächennormalen folgen der Form der Gruppe, auch wenn man von unten durch die Krone blickt. Die sieben Varianten unterscheiden sich in Breite, Höhe, Verzweigung und Farbe.
+
+Beim Heranzoomen unter 58 m ersetzt die detaillierte Krone mit 768 Dreiecken die Fernansicht mit 192 Dreiecken. Beim Herauszoomen erfolgt der Wechsel erst ab 63 m. In reduzierter Grafik gelten 28 und 33 m. Der Kontrast zum Boden steigt unabhängig von der Detailstufe zwischen 42 und 125 m Kameratiefe. Das hilft bei der Rohstoffsuche in der Übersicht.
+
+[Vorher](bilder/modelle/kronen/alt.jpg) · [Nachher](bilder/modelle/kronen/crown.jpg) · [Gedrehte Kamera](bilder/modelle/kronen/canopy.jpg) · [Unterseite](bilder/modelle/kronen/tree.jpg) · [Hain](bilder/modelle/kronen/large-grove.jpg) · [Große Karte](bilder/modelle/kronen/large-overview.jpg)
+
+### Bildkosten zu #262
+
+Vergleich mit b2dcc84 bei 1920 × 1080 in Chromium 151 auf einer RTX 5070 Ti mit ANGLE/Vulkan und Ryzen 7 7800X3D. Gleiche Einstellungen wie bei #261, drei Sekunden pro Ansicht. Der Flusslauf in `tests/forest-live.mjs` prüft auch Auswahl und Schnittansicht auf einem laufenden Docker-Server.
+
+`node tests/forest-large-live.mjs` lädt den Spielrenderer vom selben Server und übergibt ihm einen festen Beobachterstand aus der lokalen Simulation. Die generierte Mittelmeerkarte misst 448 × 448 m, mit Seed 42 und 437 Bäumen in Epoche VI von AoC. Die Messung isoliert die Darstellung ohne laufende Netzwerkpartie. Die Baumzahlen und Dreiecke stammen aus dem Hauptfarbpass ohne Schatten und Reflexionen.
+
+| Ansicht | Dreiecke vorher | Dreiecke nachher | FPS vorher | FPS nachher |
+|---|---:|---:|---:|---:|
+| Fluss, Krone von oben, je Baum | 448 | 1.024 | 59,9 | 59,7 |
+| Fluss, unter der Krone, je Baum | 1.670 | 2.246 | 57,7 | 58,8 |
+| Mittelmeer, 12 Bäume bei 24 m | 5.376 | 12.288 | 57,6 | 59,9 |
+| Mittelmeer, 420 Bäume bei 448 m | 188.160 | 188.160 | 55,3 | 59,9 |
+
+Auf der großen Karte blieben es 24 bzw. 840 Zeichenaufrufe der Bäume. Die Tabelle enthält den separaten Lauf dieser Karte. Bei gleichzeitig laufender Node-Testsuite erreichte dieselbe Version im Hain 39,9 und in der Übersicht 28,2 FPS. Die Flussmessung folgte direkt auf den belasteten Lauf. Die Stichproben erlauben keine Aussage über einen Geschwindigkeitsgewinn. In der Übersicht fällt ein wiederkehrendes Bodenmuster auf (#263).
