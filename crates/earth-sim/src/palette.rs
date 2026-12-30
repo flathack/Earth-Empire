@@ -124,9 +124,12 @@ pub extern "C" fn palette_rows() -> *const f32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn palette_parents(joints: usize) -> *mut i32 {
     PALETTE.with_borrow_mut(|p| {
+        // Replacing the hierarchy invalidates the previous batch even when
+        // the next skeleton is smaller and its pose has not yet arrived.
+        p.pose_joints = 0;
+        p.pose_count = 0;
         if joints == 0 || joints > 256 {
-            p.pose_joints = 0;
-            p.pose_count = 0;
+            p.parents.clear();
             return std::ptr::null_mut();
         }
         p.parents.resize(joints, -1);
@@ -144,7 +147,7 @@ pub extern "C" fn palette_pose_input(joints: usize, count: usize) -> *mut f64 {
             || joints > 256
             || count == 0
             || count > palette_capacity()
-            || p.parents.len() < joints
+            || p.parents.len() != joints
         {
             p.pose_joints = 0;
             p.pose_count = 0;
@@ -302,4 +305,16 @@ fn palette_keeps_pose_and_joint_order_across_resizes() {
         assert!(palette_input(joints, count).is_null());
         assert!(palette_rows().is_null());
     }
+}
+
+#[test]
+fn replacing_parents_invalidates_pending_pose() {
+    assert!(!palette_parents(3).is_null());
+    assert!(!palette_pose_input(3, 1).is_null());
+    assert!(!palette_parents(1).is_null());
+    assert!(palette_pose_rows().is_null());
+    assert!(palette_pose_input(3, 1).is_null());
+    assert!(!palette_pose_input(1, 1).is_null());
+    assert!(palette_parents(0).is_null());
+    assert!(palette_pose_input(1, 1).is_null());
 }

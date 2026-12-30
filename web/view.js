@@ -377,7 +377,9 @@ export async function view(canvas,map,onRecovered,measure){
     const figures=state.entities.reduce((n,e)=>n+Number(specialist(e.type)||e.type==='soldier'||e.type==='villager'),0)
     const wasCrowded=crowded
     crowded=figures>(crowded?400:500)
-    if(wasCrowded&&!crowded)for(const node of nodes.values())setBoneAutoUpdate(node,true)
+    if(wasCrowded&&!crowded)for(const node of nodes.values()){
+      if((node.userData.rider??node).userData.bonesAuto===false)setBoneAutoUpdate(node,true)
+    }
     const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
     const rally=focus?.rally
     // Draw the selected building's own range, excluding shared team vision.
@@ -756,7 +758,7 @@ export async function view(canvas,map,onRecovered,measure){
     ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
     return terrainHit(new T.Vector3())
   }
-  const pickSphere=new T.Sphere(new T.Vector3(),2.75)
+  const pickSphere=new T.Sphere()
   function pick(x,y){
     const point=ground(x,y)
     // A ridge in front of a unit must also occlude its selection target.
@@ -765,7 +767,9 @@ export async function view(canvas,map,onRecovered,measure){
       if(!n.parent)continue
       const target=n.userData.rider??n
       if(target.userData.bonesAuto===false){
-        pickSphere.center.copy(n.position);pickSphere.center.y+=1.12
+        // Include rider height, root rotation and non-uniform figure scale.
+        const skin=n.userData.skin
+        pickSphere.copy(skin.boundingSphere).applyMatrix4(skin.matrixWorld)
         if(ray.ray.intersectsSphere(pickSphere)){
           setBoneAutoUpdate(n,true)
           target.updateWorldMatrix(true,false)

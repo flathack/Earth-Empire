@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Scene,Matrix4,Vector3,Raycaster} from 'three'
+import {Scene,Group,Matrix4,Vector3,Raycaster} from 'three'
 import {crowd} from '../web/crowd.js'
 import {person,pose,detail} from '../web/people.js'
 import {releaseRig} from '../web/rig.js'
@@ -188,4 +188,36 @@ test('Rust hierarchy propagation matches Three.js without bone updateMatrixWorld
   }
   draw([])
   units.forEach(releaseRig)
+})
+
+test('a transform outside the joint list still moves its descendants in a crowd',()=>{
+  const scene=new Scene(),draw=crowd(scene)
+  const roots=Array.from({length:4},()=>person(true,0x4599aa,2,'rifle'))
+  scene.add(...roots)
+  const skins=roots.map(n=>n.getObjectByName('figure'))
+  for(const [i,root] of roots.entries()){
+    const bone=skins[i].skeleton.bones.find(b=>b.parent!==root)
+    const pivot=new Group()
+    bone.parent.add(pivot)
+    pivot.add(bone)
+    pivot.position.x=i+.25
+    root.userData.bonesAuto=false
+    for(const branch of root.children.slice(0,3))branch.updateMatrixWorld=()=>{}
+  }
+  scene.updateMatrixWorld(true)
+  draw(skins)
+  const shader={uniforms:{},vertexShader:'#include <skinning_pars_vertex>',fragmentShader:''}
+  scene.children.find(n=>n.isInstancedMesh).material.onBeforeCompile(shader)
+  const {width,data}=shader.uniforms.jointRows.value.image
+  for(const [i,root] of roots.entries()){
+    for(const branch of root.children.slice(0,3))delete branch.updateMatrixWorld
+    root.updateMatrixWorld(true)
+    const skeleton=skins[i].skeleton
+    skeleton.update()
+    for(let j=0;j<skeleton.bones.length;j++)for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+      assert.equal(data[i*width*4+j*12+row*4+col],skeleton.boneMatrices[j*16+col*4+row])
+    }
+  }
+  draw([])
+  roots.forEach(releaseRig)
 })

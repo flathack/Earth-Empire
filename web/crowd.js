@@ -15,7 +15,9 @@ function hierarchy(skin){
   for(let j=0;j<bones.length;j++){
     const b=bones[j]
     const parent=b.parent===root?-1:bones.indexOf(b.parent)
-    if(parent<-1||parent>=j)return skin.skeleton[jointHierarchy]=false
+    // A non-bone pivot can carry its own translation, rotation or scale.
+    // Only the actual skin parent may be represented by the root sentinel.
+    if((parent===-1&&b.parent!==root)||parent>=j)return skin.skeleton[jointHierarchy]=false
     parents[j]=parent
     nodes[j]=[b.position,b.quaternion,b.scale]
   }
@@ -91,6 +93,7 @@ function writePoses(skins,matrices,joints){
       }
       for(let i=start;i<end;i++){
         const skin=skins[i]
+        syncUnbatched(skin)
         // Three updates each matrix in place. Cache references, never poses.
         const worlds=skin.skeleton[jointWorlds]??=skin.skeleton.bones.map(b=>b.matrixWorld.elements)
         for(let j=0;j<joints;j++){
