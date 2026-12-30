@@ -217,3 +217,17 @@ export function lodgeModel(type,house,team,epoch=3){
   root.add(detail)
   return root
 }
+
+// Fit the authored meshes before attaching the world-sized foundation, scaffold
+// and selection ring. Keep the same transform when the epoch changes.
+export function fitTrainingGround(root,type){
+  if(type!=='barracks'&&type!=='archery')return
+  const barracks=type==='barracks'
+  const scale=barracks?.62:.96
+  for(const part of root.children){
+    part.scale.multiplyScalar(scale)
+    part.position.multiplyScalar(scale)
+    part.position.x+=barracks?-.32:0
+    part.position.z+=barracks?-.17:.25
+  }
+}

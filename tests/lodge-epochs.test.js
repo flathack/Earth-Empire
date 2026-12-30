@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {finishLodge,roofDetail} from '../web/lodge.js'
-import {lodgeModel} from '../web/lodges.js'
+import {lodgeModel,fitTrainingGround} from '../web/lodges.js'
 
 const glb=await readFile(new URL('../web/lodge.glb',import.meta.url))
 const {scene:house}=await new GLTFLoader().parseAsync(Uint8Array.from(glb).buffer,'')
@@ -125,4 +125,17 @@ for(const kind of ['town','barracks'])test(kind+' shares stone surfaces but swit
   roofDetail(clone,10,true)
   assert.equal(copy.geometry,far)
   assert.equal(other.geometry,near)
+})
+
+for(const kind of ['barracks','archery'])test(kind+' fits its four-unit foundation across epochs',()=>{
+  for(const epoch of [3,6,9,12]){
+    const model=lodgeModel(kind,house,0x4398cc,epoch)
+    fitTrainingGround(model,kind)
+    const box=new T.Box3().setFromObject(model,true)
+    for(const axis of ['x','z']){
+      assert.ok(box.min[axis]>=-2&&box.max[axis]<=2,kind+' '+epoch+' '+axis)
+    }
+    assert.ok(box.max.x-box.min.x>3.5)
+    assert.equal(model.scale.y,1)
+  }
 })

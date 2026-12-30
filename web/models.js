@@ -19,7 +19,7 @@ import {gunModel} from './gun-model.js'
 import {siegeTowerModel} from './siege-tower-model.js'
 import {ramModel} from './ram-model.js'
 import {siegeWorkshopModel} from './siege-workshop.js'
-import {lodgeModel} from './lodges.js'
+import {lodgeModel,fitTrainingGround} from './lodges.js'
 import {epochStyle} from './epoch-style.js'
 import {person} from './people.js'
 import {mountedFigure,isMounted} from './mounts.js'
@@ -73,6 +73,7 @@ export async function models(benchmark=false){
       const key='lodge:'+e.type+':'+e.owner+':'+epochStyle(epoch)
       if(cache.has(key))return cache.get(key).clone()
       const node=lodgeModel(e.type,house,colors[e.owner],epoch)
+      fitTrainingGround(node,e.type)
       cache.set(key,node)
       return node.clone()
     }
