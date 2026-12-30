@@ -229,6 +229,7 @@ try{
   const views=soil?[['detail',-150,156,12],['field',-150,156,96],['overview',0,0,width]]:
     [['grove',...xy,24],['overview',0,0,width]]
   if(process.env.FOREST_PAN)views.push(['pan',0,0,width*.7])
+  if(process.env.FOREST_SAND)views.splice(1,0,['sand-detail',width*.42,0,12],['sand-field',width*.42,0,84])
   if(water){
     let shore=0
     while(shore<width/2&&terrainHeight(game.settings,shore,0)<0)shore++

@@ -64,6 +64,13 @@ function materialFor(uniforms,lite,dry,climate){
         `}
         vec2 fieldUV=st/3.5+breakup.r*.04;
         vec2 roadUV=st/2.1;
+        ${climate===2?`
+        // Bend the shared coordinates of all three sand maps with two
+        // smooth fields. Fine grains retain the same material alignment.
+        vec2 driftUV=mat2(.8,.6,-.6,.8)*st/31.;
+        vec2 drift=vec2(textureLod(soil,driftUV,4.).r,textureLod(soil,driftUV+.37,4.).r)-.5;
+        roadUV+=drift*1.85;
+        `:''}
         vec2 bankUV=${dry?'vec2(-st.y,st.x)/5.23+breakup.xy*.073':'st/2.9'};
         vec3 grass=texture2D(turf_diff,fieldUV).rgb;
         vec3 sand=texture2D(dirt_diff,roadUV).rgb;
@@ -75,6 +82,12 @@ function materialFor(uniforms,lite,dry,climate){
         vec2 soilUV=mat2(.8,.6,-.6,.8)*st/47.;
         float shade=texture2D(soil,soilUV).r-.5;
         vec3 meanSoil=textureLod(dirt_diff,roadUV,10.).rgb;
+        ${climate===2?`
+        // Remove the baked light patch, retaining the scan's local contrast.
+        vec3 localMean=textureLod(dirt_diff,roadUV,7.).rgb;
+        sand*=clamp(meanSoil/max(localMean,vec3(.02)),vec3(.42),vec3(2.2));
+        sand*=1.+.65*shade;
+        `:''}
         sand=mix(sand,meanSoil*(1.+.95*shade),distant);
         // Keep the larger grass scan detailed longer than the road.
         float meadow=smoothstep(.022,.056,footprint);

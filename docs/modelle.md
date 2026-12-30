@@ -543,3 +543,21 @@ Der Test misst in der Übersicht die Amplitude des ursprünglichen Rasters in zw
 Bei laufendem Server und den oben beschriebenen Browser-Variablen startet `SOIL=1 FOREST_RUN=boden node tests/forest-large-live.mjs` den Vergleichstest. Mit `LITE=1` wird die reduzierte Grafikstufe geprüft. Die Grenzwerte und Bildausschnitte stehen in `tests/soil-contrast.mjs`.
 
 Die reduzierte Grafikstufe rendert intern mit 1248 × 702 Pixeln und skaliert auf die volle Fenstergröße. Der Test kontrolliert die Größe der Zeichenfläche vor der Messung. In dieser Stufe sank die stärkste der vier Rasteramplituden von 2,46 auf 0,18. Der Nahkontrast blieb mit 0,834 gegenüber 0,838 nahezu gleich. Der Test fordert in beiden Grafikstufen mindestens 80 Prozent des jeweiligen Ausgangskontrasts und weniger als eine Helligkeitsstufe pro Rasteramplitude.
+
+## Wüstensand
+
+Die Wüste nutzt zwei versetzte Abfragen der von Rust erzeugten Bodentextur. Sie verschieben Farbe, Normalen und Rauheit gemeinsam. Der Shader gleicht den hellen Fleck im Scan über zwei Mip-Stufen an den mittleren Farbwert an. Damit bleiben einzelne Körner sichtbar. Andere Klimazonen verwenden weiterhin ihre bisherigen Koordinaten.
+
+| Full HD auf Titanisch, Startwert 7 | Vorher | Nachher | Stärkste Wiederholung |
+|---|---|---|---|
+| Kartenrand | [Bild](bilder/boden/vorher/large-edge.jpg) | [Bild](bilder/boden/nachher/large-edge.jpg) | 6,383 → 1,591 |
+| Küste | [Bild](bilder/boden/vorher/large-coast.jpg) | [Bild](bilder/boden/nachher/large-coast.jpg) | 4,453 → 1,989 |
+
+Die [Messwerte](bench/sand340.jsonl) gelten für die zwei Ausschnitte bei 24 m Kameradistanz. Chromium 151 erreichte im neuen Docker-Build auf der RTX 5070 Ti 59,9 FPS am Rand und 58,3 FPS an der Küste. Die drei Standbilder mit Startwert 42 blieben bytegleich. Die scharfe Uferlinie bleibt offen (#341).
+
+Mit NumPy und Pillow vergleicht der Test die beiden stärksten Richtungen der Texturwiederholung. Beide Amplituden müssen um mindestens 40 % sinken. Die mittlere Helligkeit darf um 10 %, der Kontrast benachbarter Pixel um 20 % abweichen.
+
+```sh
+python3 tools/sand-contrast.py --check docs/bilder/boden/vorher docs/bilder/boden/nachher
+FOREST_SAND=1 FOREST_SIZE=7 FOREST_SEED=7 FOREST_RUN=sand node tests/forest-large-live.mjs
+```
