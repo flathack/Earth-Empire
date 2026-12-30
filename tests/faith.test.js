@@ -217,7 +217,9 @@ test('reject forged temple state and keep old rules inactive',()=>{
   assert.throws(()=>checkSave(data),IncompatibleSave)
   site.queue=[]
   assert.equal(order(game,prophet,'invoke',{kind:'quake',x:NaN,z:0}),'target')
-  assert.equal(order(game,prophet,'invoke',{kind:'storm',x:prophet.x,z:prophet.z}),null)
+  const house={id:game.nextId++,type:'house',x:prophet.x+10,z:prophet.z,owner:0,hp:500,maxHp:500,queue:[]}
+  game.entities.push(house)
+  assert.equal(order(game,prophet,'invoke',{kind:'storm',target:house.id}),null)
   assert.equal(order(game,prophet,'stop'),null)
   run(game,10)
   assert.equal(game.disasters,undefined)
@@ -419,6 +421,8 @@ for(const profile of ['EE','AoC'])test(profile+' invocation preview matches serv
   assert.equal(status().wait,43)
   assert.match(status().title,/Missing energy 10 · Ready in 5 s · Range 16 m/)
   target.kind='storm'
+  target.target=game.nextId++
+  game.entities.push({id:target.target,type:'house',x:target.x,z:target.z,owner:0,hp:500,maxHp:500,queue:[]})
   for(let i=43;i>0;i--){
     assert.equal(status().wait,i)
     assert.equal(order(game,unit,'invoke',target),i>3?'recovering':'power')

@@ -30,7 +30,7 @@ pub extern "C" fn faith_enabled(revision: u32, expansion: bool, epoch: u32) -> b
     match revision {
         1 => (1..=14).contains(&epoch),
         2 => expansion && (1..=15).contains(&epoch),
-        3..=6 => (1..=14).contains(&epoch) || expansion && epoch == 15,
+        3..=7 => (1..=14).contains(&epoch) || expansion && epoch == 15,
         _ => false,
     }
 }
@@ -291,6 +291,31 @@ pub extern "C" fn calamity_target(kind: u32, category: u32) -> bool {
     )
 }
 
+/// Revision 7. A direct hit starts one finite clock. The next wave
+/// inherits the remaining pulses, so adjacent buildings cannot refuel it.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fire_clock() -> u32 {
+    1 + (disaster_stat(0, 2) - 1) * 10
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fire_pulse(left: u32) -> bool {
+    left <= fire_clock() && left % 10 == 1
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fire_contact(left: u32, dx: f64, dz: f64, category: u32) -> u32 {
+    if category == 1
+        && left < fire_clock()
+        && fire_pulse(left)
+        && faith_near(dx, dz, disaster_stat(0, 1))
+    {
+        left
+    } else {
+        0
+    }
+}
+
 /// Fraction of the remaining water course covered at 10 Hz.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn hurricane_step(dx: f64, dz: f64) -> f64 {
@@ -317,6 +342,21 @@ mod tests {
             hp = affliction_hit(5, left, hp, 200., false);
             assert_eq!(hp, 200. - 10. * f64::from((201 - left) / 10));
         }
+    }
+    #[test]
+    fn fire_spreads_only_on_following_pulses_to_adjacent_structures() {
+        assert!(faith_enabled(7, true, 15));
+        let pulses: Vec<_> = (0..=fire_clock())
+            .rev()
+            .filter(|n| fire_pulse(*n))
+            .collect();
+        assert_eq!(pulses, [31, 21, 11, 1]);
+        assert_eq!(fire_contact(31, 0., 0., 1), 0);
+        assert_eq!(fire_contact(21, 3., 4., 1), 21);
+        assert_eq!(fire_contact(21, 3.001, 4., 1), 0);
+        assert_eq!(fire_contact(11, 0., 0., 3), 0);
+        assert_eq!(fire_contact(1, 0., 0., 2), 0);
+        assert_eq!(fire_contact(10, 0., 0., 1), 0);
     }
     #[test]
     fn volcano_bounds_and_damage() {

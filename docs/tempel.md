@@ -5,9 +5,21 @@ Ab der Vorzeit können Bürger in beiden Profilen einen Tempel frei bauen. Das a
 ![Tempel mit Schutzkreis und den ersten beiden Forschungen](bilder/tempel.jpg)
 
 - **Priester** auswählen und einen sichtbaren Gegner in Reichweite rechts anklicken. Nach drei Sekunden wechselt ein geeigneter Soldat die Seite. Verlust von Sicht oder Reichweite, Universitätsschutz, Tod, Bewegung, Stopp oder fehlende freie Plätze unterbrechen die Bekehrung. Der neue Besitzer braucht Platz einschließlich aller reservierten Einheiten.
-- **Propheten** auswählen und einen Punkt für den Feuersturm oder einen Landpunkt für das Erdbeben anklicken. Der Feuersturm trifft Gebäude und Schiffe. Mauern, Tore und Türme bleiben verschont. Das Erdbeben trifft Gebäude und Befestigungen. **Beide Fähigkeiten können eigene und verbündete Ziele beschädigen.** Jeder fertige Tempel schützt die Umgebung unabhängig vom Besitzer. Der erste Impuls folgt nach einer Sekunde. Eine Unterbrechung davor verbraucht die reservierte Energie. Ein ausgelöstes Gebiet bleibt nach dem Tod des Propheten bestehen.
+- **Propheten** auswählen und ein sichtbares Gebäude oder Schiff für den Feuersturm oder einen Landpunkt für das Erdbeben anklicken. Der Feuersturm trifft Gebäude und Schiffe. Mauern, Tore und Türme bleiben verschont. Das Erdbeben trifft Gebäude und Befestigungen. **Beide Fähigkeiten können eigene und verbündete Ziele beschädigen.** Jeder fertige Tempel schützt die Umgebung unabhängig vom Besitzer. Der erste Impuls folgt nach einer Sekunde. Eine Unterbrechung davor verbraucht die reservierte Energie. Ein ausgelöstes Gebiet bleibt nach dem Tod des Propheten bestehen.
 
 ![Prophet nach dem ersten Impuls mit Reichweite, Energievorrat und Erholung](bilder/sturm.jpg)
+
+## Feuersturm
+
+Mit **Feuersturm** klickst du ein sichtbares Gebäude oder Schiff in Reichweite an. Der Kreis folgt dem Ziel. Freies Gelände, Baupläne, Tempel, Mauern, Tore und Türme sind ausgeschlossen. Verliert der Prophet vor dem ersten Treffer Sicht oder Reichweite, endet der Auftrag. Die reservierte Energie bleibt verbraucht. Nach dem ersten Treffer brennt das Ziel auch dann weiter, wenn der Prophet stirbt. Ein fahrendes Schiff nimmt den Brand mit.
+
+Die erste Sekunde trifft ausschließlich das gewählte Ziel. Bei jedem weiteren Impuls kann der Brand auf ungeschützte Gebäude im Umkreis von 5 m um ein brennendes Objekt überspringen. Neue Brände übernehmen die verbleibende Zeit. Dadurch endet die Kette mit dem vierten Impuls. Schiffe können Gebäude entzünden, fangen aber nur durch direkte Zielwahl Feuer. Der Schutzkreis eines fertigen Tempels löscht den Brand. Im Kriegsnebel verraten weder die letzte bekannte Gebäudeposition noch der Partikeleffekt den aktuellen Brandzustand.
+
+Die [Tests](../tests/calamities.test.js) prüfen eine Gebäudereihe in beiden Reihenfolgen. Die ersten vier Gebäude verlieren 24, 18, 12 und 6 TP. Das fünfte bleibt unbeschädigt. Reichweite, Übertragungszeit und Schadenswerte sind vorläufige Regeln für die neue Umsetzung. Das Handbuch bestätigt die mögliche Ausbreitung auf benachbarte Gebäude, die Patchhinweise in Abschnitt M korrigieren die Zieltypen.
+
+![Feuersturm am Rathaus in der Flusssiedlung](bilder/steuerung/feuersturm.jpg)
+
+Am 30.12.2026 bestätigte `node tests/temple.mjs` im Docker-Browser die Ablehnung eines freien Punkts, Abbruch mit Esc, Treffer am Rathaus und ein anschließendes Erdbeben. Die Prüfsummen von Spielstand und Replay stimmten in zwei erfolgreichen Durchläufen überein (EE nach 527 und 504, AoC nach 535 und 505 Takten). Mit dem überarbeiteten Flammeneffekt zeigten beide Browser kurzzeitig 60 FPS bei 1280 × 800 auf Ryzen 7 7800X3D, RTX 5070 Ti und Chromium 151 mit Vulkan.
 
 ## Hurrikan
 
@@ -86,7 +98,7 @@ Die lokalen Tabellen beider Profile bestätigen die Bauwerte und die Ausbildung 
 
 Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Einheiten verwenden die gleichen Verbesserungen. Bei geänderten maximalen TP bleibt die Lebensfraktion aufgerundet erhalten. Propheten regenerieren alle zehn Takte zwei Energie bis 100. Mit Standhaftigkeit 4 steigt die Rate auf drei. Eine Universität der Zielseite schützt vor Bekehrung. Die Gebäudefreigabe gilt im Szenario für fertige Kasernen, Bogenschießplätze, Wohnhäuser, Universitäten, Hospitäler und Tempel. Laufende Aufträge und Sammelpunkte des alten Besitzers werden entfernt. Zentren, Baustellen, Wirtschaftsgebäude und Schiffe bleiben ausgenommen. Priester und Propheten können derzeit keine Transportboote nutzen.
 
-[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 6`. Version 5 behält die vier bisherigen Fähigkeiten ohne Malaria und Pest. Version 4 behält den Hurrikan ohne Vulkan. Version 3 behält Feuersturm und Erdbeben ohne Hurrikan. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
+[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 7`. Version 6 behält die freie Punktwahl für den Feuersturm ohne Ausbreitung. Version 5 behält die vier bisherigen Fähigkeiten ohne Malaria und Pest. Version 4 behält den Hurrikan ohne Vulkan. Version 3 behält Feuersturm und Erdbeben ohne Hurrikan. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
 
 ## Katastrophen im Gefecht
 
@@ -111,9 +123,9 @@ Die Erholung dauert einschließlich Auslösung vier Sekunden. Die Regeneration l
 | X sowie XIV in EE | 22 m | 12 m | 2 |
 | XV in AoC nach Kauf von Standhaftigkeit IV | 22 m | 12 m | 3 |
 
-Die 24 Kombinationen prüfen jeweils den exakten Rand und einen Millimeter darüber, sowohl für das Ziel als auch für Treffer und Schutz. Vier weitere Tests prüfen unter anderem Wasser, ältere Regeln, eigene und verbündete Bauwerke sowie unfertige Tempel. Die Reichweite einer Forschungsstufe gilt bei einem Start in ihrer Epoche erst nach dem Kauf.
+Die 24 Kombinationen für den früheren Flächenbrand (Version 6) und das Erdbeben prüfen jeweils den exakten Rand und einen Millimeter darüber, sowohl für das Ziel als auch für Treffer und Schutz. Vier weitere Tests prüfen unter anderem Wasser, ältere Regeln, eigene und verbündete Bauwerke sowie unfertige Tempel. Die Reichweite einer Forschungsstufe gilt bei einem Start in ihrer Epoche erst nach dem Kauf.
 
-Das Grundspielhandbuch S. 132–134 beschreibt Ziele, Schaden an beiden Seiten und Schutzgebiete. Die lokale Patchbeschreibung Abschnitt M nimmt Mauern und Türme ausdrücklich vom Feuersturm aus. Tore zählen in Flusswacht zu den Befestigungen. Die Schutzprüfung erfolgt für jedes getroffene Objekt und jeden Impuls. Ein geschützter Zielpunkt sperrt die Auslösung derzeit nicht. Der Feuersturm bleibt eine Punktwahl ohne Ausbreitung. Reichweiten, Kosten, Regeneration und Zeiten sind Messwerte der eigenen Simulation und müssen im Original überprüft werden.
+Das Grundspielhandbuch S. 132–134 beschreibt Ziele, Schaden an beiden Seiten und Schutzgebiete. Die lokale Patchbeschreibung Abschnitt M nimmt Mauern und Türme ausdrücklich vom Feuersturm aus. Tore zählen in Flusswacht zu den Befestigungen. Die Schutzprüfung erfolgt für jedes getroffene Objekt und jeden Impuls. Ein geschützter Zielpunkt sperrt die Auslösung derzeit nicht. Reichweiten, Kosten, Regeneration und Zeiten sind Messwerte der eigenen Simulation und müssen im Original überprüft werden.
 
 `node tools/check-calamities.mjs` vergleicht lokal die privaten Tabellen Katastrophen und Techniklinks. Alle 23 Grunddatensätze stimmen zwischen EE und AoC überein. Sechs Prophetenaktionen sind gemeinsam, die siebte in AoC ist laut Erweiterungshandbuch S. 14 der Meteorsturm gegen Raumschiffe in Epoche XV. Die unbenannten Felder F140 und F220 sind bei den mutmaßlichen Einträgen für Feuer und Erdbeben verschieden. Ihre Einheiten und Bedeutung sind ungeklärt. Weitere Fähigkeiten und der Referenzvergleich stehen in [#241](https://github.com/flathack/Earth-Empire/issues/241).
 

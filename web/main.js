@@ -33,7 +33,7 @@ import {warriors,strategists,isStrategist,warriorRank,canTrainWarrior,nextWarrio
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
+import {targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {modified,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
@@ -416,6 +416,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       $('info').textContent+=' · '+t(!returning?'Fischfang':dock?'Rückfahrt':'Wartet auf Hafen')
     }
   }
+  if(e?.burning)$('info').textContent+=(lang==='de'?' · Brand ':' · Burning ')+Math.ceil(e.burning/10)+' s'
   if(e?.affliction)$('info').textContent+=' · '+spellNames[e.affliction.kind][lang]+' '+Math.ceil(e.affliction.left/10)+' s'
   if(e?.type==='carcass'){
     const seconds=Math.max(0,Math.ceil((e.born+kernel.deer_lifetime()-game.tick)/10))
@@ -745,7 +746,7 @@ function refresh(){
   }
   if(units.length===1&&e.type==='prophet'){
     for(const kind of disasters){
-      if(statusSpell(kind)&&game.faith!==6)continue
+      if(statusSpell(kind)&&game.faith<6)continue
       if(kind==='volcano'&&game.faith<5)continue
       if(kind==='hurricane'&&(game.faith<4||!hasWater(game.settings)))continue
       const steering=kind==='hurricane'&&!!hurricaneOf(game,e)
@@ -1173,17 +1174,18 @@ canvas.onpointerup=e=>{
       scene.confirm(hit,'attack')
     }else if(disasters.includes(kind)){
       if(e.button===0){
-        if(!invocationTarget(game,party()[0],kind==='plague'?target:hit,kind)){
+        if(!invocationTarget(game,party()[0],targetedSpell(game,kind)?target:hit,kind)){
           building=kind
           scene.preview(kind,player)
-          notice(kind==='plague'?
+          notice(kind==='storm'&&game.faith>=7?
+            (lang==='de'?'Sichtbares Gebäude oder Schiff in Reichweite wählen · Esc':'Choose a visible building or ship in range · Esc'):kind==='plague'?
             (lang==='de'?'Sichtbare Landtruppe wählen · Esc':'Choose a visible land unit · Esc'):kind==='hurricane'?
             (lang==='de'?'Erreichbares Wasser wählen · Esc':'Choose reachable water · Esc'):(kind==='malaria'||kind==='quake'&&game.faith>=3)?
             (lang==='de'?'Land in Reichweite wählen · Esc':'Choose land in range · Esc'):
             (lang==='de'?'Außer Reichweite · Neues Ziel wählen · Esc':'Out of range · Choose another target · Esc'),0)
           return
         }
-        send(kind==='hurricane'&&hurricaneOf(game,party()[0])?'steer':'invoke',kind==='plague'?{kind,target:target.id}:{kind,x:hit.x,z:hit.z})
+        send(kind==='hurricane'&&hurricaneOf(game,party()[0])?'steer':'invoke',targetedSpell(game,kind)?{kind,target:target.id}:{kind,x:hit.x,z:hit.z})
         scene.confirm(hit,'attack')
       }
     }else if(kind==='patrol'){

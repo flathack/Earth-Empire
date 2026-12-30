@@ -4,7 +4,7 @@ import {fitWall,fortProgress} from './fort-model.js'
 import {epochModelTypes,epochStyle} from './epoch-style.js'
 import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
-import {invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
+import {targetedSpell,invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
 import {mountCrowd} from './mount-crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
@@ -273,7 +273,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)
       if(specialist(focus.type))show(focus,faithRange(p,focus.type),0xf3da9c)
     }
-    if(state.faith===6)for(const e of state.entities){
+    if(state.faith>=6)for(const e of state.entities){
       if(e.affliction)show(e,.61,e.affliction.kind==='plague'?0xf193ff:0xffe249,statusGeometry)
     }
     const goal=state.mission?.camera
@@ -610,7 +610,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(!terrainHit(sitePoint))return
       const caster=game.entities.find(e=>e.id===selected[0]&&e.owner===owner)
       let point=sitePoint
-      if(kind==='plague'){
+      if(targetedSpell(game,kind)){
         const hit=pick((cursor.x+1)*innerWidth/2,(1-cursor.y)*innerHeight/2)
         point=game.entities.find(e=>e.id===hit.id)
         if(point)sitePoint.set(point.x,height(point.x,point.z),point.z)

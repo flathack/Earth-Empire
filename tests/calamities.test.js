@@ -28,6 +28,7 @@ for(const profile of ['EE','AoC']){
     for(const [kind,cost,radius,damage,count] of [['storm',40,5,6,4],['quake',70,7,12,3]]){
       test(profile+' epoch '+epoch+' '+kind+' boundary, pulse schedule, ward and replay',()=>{
         const {game,temple,prophet}=prepare(profile,epoch)
+        if(kind==='storm')game.faith=6 // Last revision with point targeting.
         // Static targets sample both sides of each circle, independent of pathfinding.
         const x=10,z=30
         Object.assign(prophet,{x:x-range,z})
@@ -91,6 +92,7 @@ for(const profile of ['EE','AoC']){
     const game=createGame(3,{profile,startEpoch:5,stock:'deathmatch'})
     game.teams=[0,0,1]
     for(const kind of ['storm','quake','hurricane','volcano']){
+      game.faith=kind==='storm'?6:7
       const types=['house','wall','gate','tower','boat','soldier','villager','prophet','farm']
       const hurt=kind==='volcano'?types:kind==='hurricane'?['boat']:kind==='quake'?['house','wall','gate','tower','farm']:['house','boat','farm']
       const targets=[0,1,2].flatMap(owner=>types.map(type=>({type,owner,hp:100,x:0,z:10})))
@@ -309,4 +311,123 @@ test('hospital heals after the status pulse, temple prevents damage and spread w
   assert.equal(patient.hp,hp+2)
   assert.equal(patient.affliction.left,180)
   assert.ok(!other.affliction)
+})
+
+for(const profile of ['EE','AoC'])test(profile+' targeted fire follows a finite wave, checks visibility, wards, saves and replay',()=>{
+  const {game,prophet,temple}=prepare(profile,1)
+  Object.assign(prophet,{x:-30,z:30})
+  Object.assign(temple,{x:-14,z:18})
+  const house=(x,z=30,owner=1)=>{
+    const site={id:game.nextId++,type:'house',x,z,hp:500,maxHp:500,owner,queue:[]}
+    game.entities.push(site)
+    return site
+  }
+  const main=house(-14),second=house(-9,30,0),third=house(-4),last=house(1)
+  const far=house(6),ward=house(-14,26),outside=house(-14,35.001)
+  if(profile==='AoC')game.entities.reverse()
+  const cast={type:'invoke',ids:[prophet.id],kind:'storm',target:main.id}
+  const fog=updateVision(game),data={game,version:1,seats:['a','b'],fog,replay:recordFrom(game,fog)}
+  assert.equal(canTarget(game,{vision:'0'.repeat(10000)},cast,0),false)
+  for(const target of [undefined,temple.id,prophet.id,second.id]){
+    assert.equal(command(game,0,{...cast,target,x:main.x,z:main.z}),'target')
+  }
+  for(const type of ['wall','gate','tower','soldier','fish']){
+    assert.equal(invocationTarget(game,prophet,{...main,type},'storm'),false)
+  }
+  assert.equal(prophet.power,100)
+  assert.ok(invocationTarget(game,prophet,main,'storm'))
+  // A second observer maintains vision at the very edge of cast range.
+  const scout=game.entities.find(e=>e.owner===0&&e.type==='villager')
+  Object.assign(scout,{x:-19,z:29})
+  data.fog=updateVision(game)
+  data.replay=recordFrom(game,data.fog)
+  assert.ok(canTarget(game,data.fog[0],cast,0))
+  assert.equal(command(game,0,cast),null)
+  recordOrder(data,0,1,cast)
+  run(game,9)
+  checkSave(structuredClone(data))
+  assert.equal(main.hp,500)
+  step(game)
+  assert.equal(main.burning,30)
+  const seen=updateVision(game)
+  assert.equal(playerView(game,0,seen[0]).entities.find(e=>e.id===main.id).burning,30)
+  assert.ok(!seen[0].known.find(e=>e.id===main.id)?.burning)
+  const bad=structuredClone(data)
+  bad.game.entities.find(e=>e.id===main.id).burning=31
+  assert.throws(()=>checkSave(bad),IncompatibleSave)
+  const hp=()=>[main,second,third,last,far,ward,outside].map(e=>e.hp)
+  assert.deepEqual(hp(),[494,500,500,500,500,500,500])
+  run(game,10)
+  assert.deepEqual(hp(),[488,494,500,500,500,500,500])
+  const copy=JSON.parse(JSON.stringify(data))
+  checkSave(copy)
+  run(game,10)
+  assert.deepEqual(hp(),[482,488,494,500,500,500,500])
+  run(game,10)
+  assert.deepEqual(hp(),[476,482,488,494,500,500,500])
+  assert.ok(!game.entities.some(e=>e.burning))
+  run(copy.game,20)
+  assert.equal(checksum(game),checksum(copy.game))
+  assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+})
+
+test('moving fire ship ignites shoreline buildings only, temple extinguishes the ship',()=>{
+  const {game,prophet,temple}=prepare('EE',1)
+  Object.assign(prophet,{x:-30,z:6})
+  const item=(type,x,z)=>{
+    const e={id:game.nextId++,type,x,z,owner:1,hp:200,maxHp:200}
+    game.entities.push(e)
+    return e
+  }
+  const ship=item('boat',-30,1),other=item('boat',-25,1)
+  const dock=item('dock',-25,5),old=item('dock',-30,5),tower=item('tower',-25,4)
+  assert.equal(command(game,0,{type:'invoke',ids:[prophet.id],kind:'storm',target:ship.id}),null)
+  function pulse(){
+    for(let i=0;i<10;i++){
+      game.tick++
+      faithStep(game,new Map(game.entities.map(e=>[e.id,e])),hostile)
+    }
+  }
+  pulse()
+  assert.equal(ship.hp,194)
+  ship.x=-25
+  pulse()
+  assert.deepEqual([ship,other,dock,old,tower].map(e=>e.hp),[188,200,194,200,200])
+  Object.assign(temple,{x:-25,z:8})
+  pulse()
+  assert.equal(ship.burning,undefined)
+  assert.equal(ship.hp,188)
+})
+
+test('legacy saves cannot inject active fires or status clocks',()=>{
+  const game=createGame(2,{profile:'EE',startEpoch:1})
+  const town=game.entities.find(e=>e.type==='town')
+  const citizen=game.entities.find(e=>e.type==='villager')
+  const data={game,seats:['a','b'],version:1}
+  game.faith=6
+  town.burning=20
+  assert.throws(()=>checkSave(data),IncompatibleSave)
+  delete town.burning
+  delete game.faith
+  checkSave(data)
+  citizen.affliction={kind:'malaria',left:20}
+  assert.throws(()=>checkSave(data),IncompatibleSave)
+})
+
+test('firestorm cancels on lost vision during the cast, before any fire starts',()=>{
+  const {game,prophet}=prepare('EE',1)
+  const town=game.entities.find(e=>e.type==='town'&&e.owner===1)
+  Object.assign(prophet,{x:town.x-4,z:town.z})
+  const cast={type:'invoke',ids:[prophet.id],kind:'storm',target:town.id}
+  const fog=updateVision(game)
+  assert.ok(canTarget(game,fog[0],cast,0))
+  assert.equal(command(game,0,cast),null)
+  run(game,5)
+  Object.assign(prophet,{x:-45,z:-45})
+  const unseen=updateVision(game,fog)
+  assert.equal(canTarget(game,unseen[0],cast,0),false)
+  assert.equal(prophet.order,null)
+  run(game,5)
+  assert.equal(town.burning,undefined)
+  assert.equal(prophet.power,62)
 })

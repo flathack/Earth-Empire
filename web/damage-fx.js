@@ -3,6 +3,7 @@ import * as T from 'three'
 
 // Local chimney points on the exposed roof slope or the tops of the stalks.
 // Keep these independent from the model cache and the simulation.
+const boatVent=[0,.58,0]
 const vents=new Map([
   ['house',      [.25,2.77,.2]],
   ['town',       [.54,4.25,.64]],
@@ -45,16 +46,18 @@ const vertexShader=`
   void main(){
     float slot=mod(float(gl_InstanceID),20.);
     vec3 anchor=vent.xyz;
-    power=vent.w;
+    // Negative strength marks the active spell without another GPU attribute.
+    bool burning=vent.w<0.;
+    power=abs(vent.w);
     float phase=fract(dot(anchor.xz,vec2(.197,.371)));
     seed=fract(slot*.618034+phase);
     plane=uv*2.-1.;
     float width, height;
-    if(slot<12.){
+    if(slot<(burning?9.:12.)){
       // A low wind draws the cooler edges away as the plume expands.
       kind=0.;
       age=fract(seconds*.26+slot/12.+phase);
-      float lift=age*(2.45+power*1.95);
+      float lift=age*(2.45+power*1.95)*(burning?1.32:1.);
       anchor.y+=lift;
       anchor.x+=age*(1.55+.33*sin(seconds*1.3+lift*2.7)+.62*(seed-.5));
       anchor.z+=(.09+.38*age)*cos(seed*13.+seconds+lift*1.72);
@@ -69,6 +72,13 @@ const vertexShader=`
       height=width*(1.11+.19*sin(seconds*6.+phase*31.));
       anchor.y+=.24+.085*sin(seconds*7.+phase);
       anchor.x+=.24*(seed-.5);
+      if(burning){
+        anchor.x+=1.55*(seed-.5);
+        anchor.z+=.57*sin(seed*16.);
+        anchor.y+=.56+.42*seed;
+        width*=1.8;
+        height*=2.6;
+      }
     }else{
       kind=2.;
       age=fract(seconds*(.65+.6*seed)+seed*13.);
@@ -178,14 +188,14 @@ export function damageEffects(scene,height=()=>0){
     // Rebuild solely from the current public view. Never keep a particle
     // trail alive after loss of vision, repairs or destruction.
     if(game?.vision?.length===10000)for(const e of game.entities){
-      if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&e.hp<e.maxHp*.45))continue
-      const vent=vents.get(e.type)
+      if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&(e.burning||e.hp<e.maxHp*.45)))continue
+      const vent=e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
       if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
       const scale=100/worldSize(game.settings)
       const col=T.MathUtils.clamp(Math.floor(e.x*scale+50),0,99)
       const row=T.MathUtils.clamp(Math.floor(e.z*scale+50),0,99)
       if(game.vision[100*row+col]!=='2')continue
-      const strength=1-T.MathUtils.smoothstep(e.hp/e.maxHp,.055,.45)
+      const strength=e.burning?-1:1-T.MathUtils.smoothstep(e.hp/e.maxHp,.055,.45)
       ventsBuffer.setXYZW(used,e.x+vent[0],vent[1]+height(e.x,e.z),e.z+vent[2],strength)
       if(++used===limit)break
     }

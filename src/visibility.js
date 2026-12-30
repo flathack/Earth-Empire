@@ -1,3 +1,4 @@
+import {targetedSpell} from '../web/faith.js'
 import {wonderObserver,wonderSight,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
 import {mutual} from '../web/diplomacy.js'
 import {objective} from './scenarios.js'
@@ -46,10 +47,11 @@ function mask(game,player,entities,old,revealMap,sight,width){
   return grid.toString('ascii')
 }
 
-function sighting({ affliction, shaken, id, type, transport, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
+function sighting({ burning, affliction, shaken, id, type, transport, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
+  if(burning)publicState.burning=burning
   if(affliction)publicState.affliction={kind:affliction.kind,left:affliction.left}
   if(shaken)publicState.shaken=shaken
   if(transport)publicState.transport=true
@@ -79,18 +81,22 @@ export function updateVision(game, previous = [], revealMap = false) {
     const known = (old?.known ?? []).filter(e => !visible(vision,e,width))
     for (const e of entities) {
       if (e.owner === player) {
-        if (e.order?.type === 'attack'||e.order?.type==='cry'||e.order?.type==='invoke'&&e.order.kind==='plague'||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
+        if (e.order?.type === 'attack'||e.order?.type==='cry'||e.order?.type==='invoke'&&targetedSpell(game,e.order.kind)||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
           if (!target || !visible(vision,target,width)&&!extra(target)) e.order = null
         }
-      } else if (stationary(e) && visible(vision,e,width)) known.push(sighting(e))
+      } else if (stationary(e) && visible(vision,e,width)) {
+        const memory=sighting(e)
+        delete memory.burning
+        known.push(memory)
+      }
     }
     return { vision, known }
   })
 }
 
 export function canTarget(game, fog, cmd, player) {
-  if (!(cmd.type==='invoke'&&cmd.kind==='plague')&&cmd.type !== 'attack' && cmd.type!=='cry' && cmd.type!=='convert' && cmd.type !== 'gather' && !(cmd.type==='rally'&&cmd.target!==undefined)) return true
+  if (!(cmd.type==='invoke'&&targetedSpell(game,cmd.kind))&&cmd.type !== 'attack' && cmd.type!=='cry' && cmd.type!=='convert' && cmd.type !== 'gather' && !(cmd.type==='rally'&&cmd.target!==undefined)) return true
   const target = game.entities.find(e => e.id === cmd.target)
   return Boolean(target && (visible(fog.vision,target,worldSize(game.settings))||player!==undefined&&wonderSight(game,player,target)))
 }

@@ -1,3 +1,6 @@
+import {buildings} from './construction.js'
+import {isFort} from './forts.js'
+import {isTown} from './civic.js'
 import {worldSize,landPoint,boatPoint,isGenerated} from './terrain-rules.js'
 import {kernel} from './kernel.js'
 
@@ -74,10 +77,17 @@ export function waterCourse(game,field,point){
     Math.sign(field.x)===Math.sign(point.x)
 }
 
+export const targetedSpell=(game,kind)=>kind==='plague'||kind==='storm'&&game.faith>=7
+export function fireClass(e){
+  if(!(e?.hp>0)||e.owner<0||e.remembered||e.planned||e.type==='temple')return 0
+  if(e.type==='boat')return 3
+  return !isFort(e.type)&&(Object.hasOwn(buildings,e.type)||isTown(e.type))?1:0
+}
 export const statusSpell=kind=>kind==='malaria'||kind==='plague'
 export const susceptible=e=>e?.hp>0&&e.owner>=0&&!e.remembered&&!e.cyber&&
   ['villager','soldier','dog','priest','prophet'].includes(e.type)
 export function invocationTarget(game,unit,point,kind=point.kind){
+  if(kind==='storm'&&game.faith>=7&&(!fireClass(point)||point.burning))return false
   if(kind==='plague'&&(!susceptible(point)||point.affliction?.kind==='plague'))return false
   const field=kind==='hurricane'&&hurricaneOf(game,unit)
   if(field)return waterCourse(game,field,point)
@@ -102,7 +112,7 @@ export function invocationStatus(player,unit,kind,tick,lang){
 export function validCentre(game,{x,z,kind},effect=kind){
   const limit=worldSize(game.settings)/2
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=limit&&Math.abs(z)<=limit&&
-    (!statusSpell(effect)||game.faith===6&&(effect==='plague'||landPoint(game.settings,x,z)))&&
+    (!statusSpell(effect)||game.faith>=6&&(effect==='plague'||landPoint(game.settings,x,z)))&&
     (effect!=='volcano'||game.faith>=5)&&
     (effect!=='hurricane'||game.faith>=4&&boatPoint(game.settings,x,z))&&
     (game.faith<3||effect!=='quake'||landPoint(game.settings,x,z))

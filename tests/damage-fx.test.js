@@ -65,3 +65,17 @@ test('bounded GPU storage and stronger emissions at lower health',()=>{
   assert.equal(mesh.geometry.instanceCount,vents.count*vents.meshPerAttribute)
   assert.equal(mesh.material.uniforms.seconds.value,1.25)
 })
+
+test('active fire overrides the damage threshold on ships and buildings only while visible',()=>{
+  const {mesh,update}=fixture()
+  for(const type of ['house','boat']){
+    const e={...building,type,hp:494,burning:30}
+    update({entities:[e],vision},0)
+    assert.equal(mesh.visible,true)
+    update({entities:[e],vision:'1'.repeat(10000)},100)
+    assert.equal(mesh.visible,false)
+    delete e.burning
+    update({entities:[e],vision},200)
+    assert.equal(mesh.visible,false)
+  }
+})
