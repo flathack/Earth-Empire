@@ -1,3 +1,4 @@
+import {foundation,isTown} from '../web/civic.js'
 import {siteLimit} from '../web/mining.js'
 import {kernel} from '../web/kernel.js'
 import {civilianTraining} from '../web/civilizations.js'
@@ -48,7 +49,9 @@ function workforcePlan({view,player,town,barracks,troops,workers,orders,limit,tr
   const research=p.epoch>=3&&!p.researched&&!pending('research')?techById.get('research').price:null
   const advance=next&&!pending('advance')?next:null
   const sites=barracks.length+orders.filter(o=>o.type==='build'&&o.kind==='barracks').length
-  const depot=view.entities.some(e=>e.owner===town.owner&&e.type==='settlement'&&!e.buildLeft)
+  const direct=foundation(view,player)==='town'
+  const depot=view.entities.some(e=>e.owner===town.owner&&!e.buildLeft&&(e.type==='settlement'||
+    direct&&e.id!==town.id&&isTown(e.type)&&e.buildTotal!==undefined))
   // The host resolves visible jobs and catalogue entries. earth-sim prices
   // the remaining population and returns the two budgets and priorities.
   const rows=[civilianTraining(p,'villager').price,troop?.price,upgrades,research,advance?.price,buildPrice('barracks',p),funds,incoming]

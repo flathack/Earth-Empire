@@ -126,7 +126,7 @@ export function botCommands(view,player) {
   if (!p || p.resigned || view.winner!==null) return []
   const level=armyLevel(view.settings?.difficulty)
   const own=view.entities.filter(e=>e.owner===player)
-  const town=own.find(e=>isTown(e.type))
+  const town=own.find(e=>isTown(e.type)&&!e.buildLeft)
   const barracks=own.filter(e=>e.type==='barracks')
   const workers=own.filter(e=>e.type==='villager')
   const troops=own.filter(e=>e.type==='soldier')

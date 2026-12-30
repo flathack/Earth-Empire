@@ -30,14 +30,14 @@ export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([ty
   [type,price]))
 
 export function buildPrice(kind,player,revision=fortLatest){
-  const price=isFort(kind)?fortCosts(kind,revision):buildingCosts[kind]
+  const price=isFort(kind)?fortCosts(kind,revision):buildingCosts[kind==='town'?'settlement':kind]
   const third=thirdWord(player?.civilization?.mask)
   if(!price||!third)return price
   return Object.fromEntries(Object.entries(price).map(([key,value])=>[key,kernel.civ_build_cost(third,value)]))
 }
 
 export function buildTicks(kind,player,revision=fortLatest){
-  const spec=isFort(kind)?fortSpec(kind,revision):buildings[kind]
+  const spec=isFort(kind)?fortSpec(kind,revision):buildings[kind==='town'?'settlement':kind]
   return spec?kernel.civ_build_time(thirdWord(player?.civilization?.mask),spec.ticks):0
 }
 

@@ -1,6 +1,6 @@
 import {shiftPrice} from '../web/metallurgy.js'
 import {kernel} from '../web/kernel.js'
-import {buildingCosts,refund,repairPayment} from '../web/construction.js'
+import {buildPrice,refund,repairPayment} from '../web/construction.js'
 
 export function schedule(worker,site,append){
   const current=worker.order
@@ -24,7 +24,7 @@ export function resume(worker,previous){
 
 export function removeSite(game,site){
   if(site.buildLeft){
-    for(const key of Object.keys(shiftPrice(buildingCosts[site.type],site.metalShift)))game.players[site.owner][key]+=refund(site,key,game.forts,game.players[site.owner])
+    for(const key of Object.keys(shiftPrice(buildPrice(site.type,game.players[site.owner],game.forts),site.metalShift)))game.players[site.owner][key]+=refund(site,key,game.forts,game.players[site.owner])
   }
   site.hp=0
   for(const unit of game.entities){

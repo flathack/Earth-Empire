@@ -1,3 +1,4 @@
+import {expansionist,expansionHint} from './civic.js'
 import {advancedMining,miningHint} from './mining.js'
 import {kernel} from './kernel.js'
 import {epochs} from './epochs.js'
@@ -80,6 +81,7 @@ export function civilizationEditor(emit,previewCitizens){
     apply.disabled=$('civ-save').disabled=!validChoice(settings,choice)
     note.textContent=custom?say('Gruppenaufschlag ab dem zweiten Bonus, außer bei „Allgemein“.','Each additional bonus in a group costs extra, except in General.'):
       metallurgyPreset(choice.profile,choice.preset)?metallurgyHint(english?'en':'de'):
+      expansionist(choice.profile,choice.preset,3)?expansionHint(english?'en':'de'):
       advancedMining(choice.profile,choice.preset)?miningHint(english?'en':'de'):
       say('Dieses Volk erhält die angezeigten Boni.','This civilization receives the bonuses shown.')
     list.classList.toggle('preset',!custom)

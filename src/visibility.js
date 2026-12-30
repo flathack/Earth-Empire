@@ -1,3 +1,4 @@
+import {foundation} from '../web/civic.js'
 import {hasRefits} from '../web/cargo.js'
 import {wardAt,targetedSpell} from '../web/faith.js'
 import {wonderObserver,wonderSight,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
@@ -252,6 +253,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
       ...(game.wonderClocks?{wonderClocks:game.wonderClocks}:{}),
       ...(game.wonderVictory?{wonderVictory:true,victors:game.victors}:{})}:{}),
     ...(game.movement>=7?{movement:game.movement}:{}),
+    ...(game.construction>=3&&foundation(game,player)==='town'?{construction:game.construction}:{}),
     ...(game.harvest>=2?{harvest:game.harvest}:{}),
     ...(game.fishing?{fishing:game.fishing}:{}),
     ...(game.attributes&&game.settings?{attributes:game.attributes}:{}),

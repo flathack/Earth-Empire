@@ -33,7 +33,7 @@ import {forts,fortLatest,fortAvailable,fortSupported,fortEffect,fortRank,towerRa
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait,portraitId} from './portraits.js'
 import {buildPrice,buildTicks,refund,repairEstimate} from './construction.js'
-import {civic,isTown,staffCount,marginalBonus} from './civic.js'
+import {civic,isTown,staffCount,marginalBonus,foundation,expansionHint} from './civic.js'
 import {population} from './population.js'
 import {canConscript} from './conscription.js'
 import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarrior,nextWarrior} from './warriors.js'
@@ -223,6 +223,9 @@ heritage.onclick=()=>{
   const mining=$('heritage-mining')
   mining.hidden=siteLimit(game,player,false)!==7
   mining.textContent=mining.hidden?'':miningHint(lang)
+  const expansion=$('heritage-expansion')
+  expansion.hidden=foundation(game,player)!=='town'
+  expansion.textContent=expansion.hidden?'':expansionHint(lang)
   const rows=$('heritage-bonuses')
   rows.replaceChildren()
   for(const bonus of bonuses){
@@ -330,7 +333,7 @@ const rallySource=type=>isTown(type)||militarySite(type)
 function beginBuild(kind){
   signals.cancel()
   building=kind
-  scene.preview(kind,player)
+  scene.preview(kind==='settlement'?foundation(game,player):kind,player)
   if(kind==='wall')return notice(lang==='de'?'Mauer ziehen oder Einzelstück setzen · Esc zum Abbrechen':'Drag a wall or click for one section · Esc to cancel',0)
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   notice(kind==='dock'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
@@ -860,8 +863,9 @@ function refresh(){
   }
   if(e.type==='villager'){
     const build=kind=>{
-      const label=()=>names[kind]+' · '+priceLabel(kind)
-      const button=action(kind,label(),()=>beginBuild(kind))
+      const stage=kind==='settlement'?foundation(game,player):kind
+      const label=()=>names[stage]+' · '+priceLabel(stage)
+      const button=action(stage,label(),()=>beginBuild(kind))
       if(p.metallurgy===1)metalLabels.push(()=>{button.firstElementChild.textContent=label()})
     }
     build('settlement')

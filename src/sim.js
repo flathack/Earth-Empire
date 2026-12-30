@@ -31,7 +31,7 @@ import {traffic,reserve,formation} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
 import {buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
-import {civic,isTown,staffCount} from '../web/civic.js'
+import {civic,isTown,staffCount,foundation} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {quote,levels,combatValue} from '../web/attributes.js'
@@ -278,7 +278,7 @@ export function command(game,owner,cmd,chainStart) {
   }
   if(type==='abandon'){
     const [site]=units
-    if(units.length!==1||!site.buildLeft||!buildings[site.type])return 'site'
+    if(units.length!==1||!site.buildLeft||!(buildings[site.type]||site.type==='town'))return 'site'
     removeSite(game,site)
     return null
   }
@@ -506,12 +506,14 @@ export function command(game,owner,cmd,chainStart) {
       const receipt={}
       if (!pay(p,structure,buildPrice(structure,p,game.forts),receipt)) return 'resources'
       for (const [e,spot] of moves) Object.assign(e,spot)
-      const site = spawn(game,structure,owner,x,z)
+      // The order and its payment stay identical for both civic stages.
+      const stage=structure==='settlement'?foundation(game,owner):structure
+      const site = spawn(game,stage,owner,x,z)
       Object.assign(site,receipt)
       // Before staffed towns (3a881d0) granaries had no staff field.
       // Even an extra zero changes historical checkpoint hashes.
       if(civic[structure]&&(structure!=='granary'||game.construction||
-          game.entities.some(e=>e.staff!==undefined)))site.staff=0
+          game.entities.some(e=>e.staff!==undefined)))site.staff=civic[stage].min
       if(granary)site.granary=granary.id
       site.buildLeft = site.buildTotal = buildTicks(structure,p,game.forts)
       site.hp = 1

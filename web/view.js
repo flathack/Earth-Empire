@@ -616,7 +616,7 @@ export async function view(canvas,map,onRecovered,measure){
     kind=type
     owner=player
     ghost=null
-    if(!Object.hasOwn(buildings,kind))return
+    if(kind!=='town'&&!Object.hasOwn(buildings,kind))return
     selectGhost()
   }
   function selectGhost(){

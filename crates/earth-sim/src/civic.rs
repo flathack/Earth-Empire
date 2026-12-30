@@ -48,6 +48,32 @@ fn stage(object: u32) -> Option<&'static Stage> {
     STAGES.iter().find(|s| s.object == object)
 }
 
+/// Free play uses the passive power from the first epoch. Orbit has its own
+/// timed action. Earlier construction revisions always found settlements.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civic_foundation(revision: u32, expansion: bool, preset: u32) -> u32 {
+    use crate::orbit::powers::Power;
+    if revision == 3 && Power::for_preset(expansion, preset) == Some(Power::Expansionism) {
+        TOWN.object
+    } else {
+        SETTLEMENT.object
+    }
+}
+
+#[test]
+fn only_expansionists_found_towns_directly() {
+    for preset in 0..=23 {
+        assert_eq!(civic_foundation(3, false, preset), 43);
+        assert_eq!(
+            civic_foundation(3, true, preset),
+            if preset == 19 { 35 } else { 43 }
+        );
+        for revision in 0..=2 {
+            assert_eq!(civic_foundation(revision, true, preset), 43);
+        }
+    }
+}
+
 /// Read-only metadata for the UI, catalogue checks and order validation.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civic_field(index: u32, field: u32) -> u32 {

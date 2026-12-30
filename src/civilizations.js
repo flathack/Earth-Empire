@@ -1,6 +1,6 @@
 import {metallurgyPreset} from '../web/metallurgy.js'
 import {buildTicks} from '../web/construction.js'
-import {isTown} from '../web/civic.js'
+import {isTown,civic,expansionist,foundation} from '../web/civic.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {isFort} from '../web/forts.js'
 import {kernel} from '../web/kernel.js'
@@ -25,6 +25,7 @@ export function completeChoices(settings,roles,choices){
 export function applyChoices(game,choices){
   // A lobby restored from an older server may receive a new range choice.
   if(choices.some(c=>c?.version>=19))game.ballistics=2
+  if(choices.some(c=>c&&expansionist(game.settings.profile,c.preset,3)))game.construction=3
   for(const [seat,choice] of choices.entries()){
     if(choice)game.players[seat].civilization=choice
     if(choice&&metallurgyPreset(game.settings.profile,choice.preset))game.players[seat].metallurgy=1
@@ -69,6 +70,7 @@ function validTroopJob(job,p,startEpoch,unit,byId){
 export function validCivilizations({game,replay,solo,lobby,roles,choices}){
   const {settings,players}=game
   const initial=replay?.initial?.game
+  if(game.construction===3&&!players.some((_,seat)=>foundation(game,seat)==='town'))return false
   const absent=g=>g.players.every(p=>p?.civilization===undefined)
   if(!settings?.civilizations||lobby){
     if(!absent(game)||initial&&!absent(initial))return false
@@ -87,6 +89,11 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
     if(snapshot.ballistics!==2&&picks.some(c=>c?.version>=19))return false
     for(const e of snapshot.entities){
       const p=snapshot.players[e.owner]
+      if(snapshot.construction===3&&p){
+        const direct=foundation(snapshot,e.owner)==='town'
+        if(direct&&e.type==='settlement')return false
+        if(e.type==='town'&&e.buildLeft&&(!direct||e.staff!==civic.town.min||e.queue?.length))return false
+      }
       if(p?.civilization?.version>=17&&isBuilding(e.type)&&!isFort(e.type)){
         if(p.civilization.version>=18&&(e.buildTotal!==undefined||e.buildLeft||e.planned)){
           const total=buildTicks(isTown(e.type)?'settlement':e.type,p,snapshot.forts)

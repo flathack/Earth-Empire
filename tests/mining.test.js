@@ -4,34 +4,12 @@ import {siteLimit} from '../web/mining.js'
 import {assignWork} from '../src/workforce.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {configure} from '../src/lobby.js'
-import {command,createGame,step} from '../src/sim.js'
-import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
-import {checkSave,encodeMatch,IncompatibleSave} from '../src/saves.js'
-import {presetChoice} from "../web/civilizations.js"
+import {command} from '../src/sim.js'
+import {checksum} from '../src/replay.js'
+import {checkSave,IncompatibleSave} from '../src/saves.js'
+import {presetMatch,send,tick,verify} from './preset-match.mjs'
 
-const tick=(g,n)=>{while(n-->0)step(g)}
-function send(data,cmd,player=0){
-  assert.equal(command(data.game,player,cmd),null,JSON.stringify(cmd))
-  recordOrder(data,player,data.replay.orders.length+1,cmd)
-}
-function verify(data){
-  const {payload,format}=encodeMatch(data)
-  const saved=JSON.parse(JSON.stringify({...payload,format}))
-  checkSave(saved)
-  assert.equal(checksum(replay(saved.replay,saved.game.tick)),checksum(data.game))
-  return saved
-}
-function start(profile='AoC',preset=21,startEpoch=4){
-  const game=createGame(2,{profile,startEpoch,civilizations:'preset',stock:'deathmatch',wonderTarget:1,wonderSeconds:60})
-  const data={game,seats:['a','b'],version:1,lobby:[0,1],roles:['human','human'],choices:[null,null]}
-  const room={data,ready:[false,false],clients:new Map([0,1].map(i=>[i,{readyState:1}]))}
-  const submit=(i,msg)=>assert.equal(configure(room,i,msg,()=>true),undefined)
-  for(const i of [0,1])submit(i,{type:'civilization',choice:presetChoice(profile,i?2:preset)})
-  for(const i of [0,1])submit(i,{type:'ready',ready:true})
-  submit(0,{type:'start'})
-  return room.data
-}
+const start=(profile='AoC',preset=21,startEpoch=4)=>presetMatch(profile,preset,startEpoch)
 
 for(const [profile,preset,limit] of [['AoC',21,7],['EE',21,6],['AoC',16,6]]){
   test(profile+' preset '+preset+' reserves whole groups and replays shared gathering slots',()=>{

@@ -54,3 +54,13 @@ Jeder Auftrag reserviert den Platz auch für den Weg zum Lager. Überschreitet e
 Das lokale Grundspielhandbuch nennt auf den PDF-Seiten 71 und 81 die Grenze von sechs. Das Erweiterungshandbuch auf S. 21 und `readme_aoc.txt` in den Zeilen 352–354 nennen Russland und alle Epochen. Die lokale Tabelle der Spezialkräfte bestätigt sieben Plätze. Die Zuordnung zu den Portugiesen folgt der bereits vorhandenen Projekttabelle für Vorlage 21. Das separate [Orbit-Szenario](weltraum.md) behält seine zeitlich begrenzte Variante.
 
 Neue freie Partien speichern `harvest: 2`. Bei alten Ständen und Szenarien bleiben sechs Plätze an Minen und die bisher unbegrenzte Zuweisung an Beeren erhalten. Die Revision muss mit dem Beginn der Wiederholung übereinstimmen. `node --test tests/mining.test.js` prüft Gruppen, KI, Sicht, erschöpfte Quellen, Spielstände und Replay. `node tests/mining.mjs` prüft mit Docker und Chromium die Wahl, acht Bürger, den abgewiesenen Zusatzauftrag und den Wiederbeitritt.
+
+## Expansionismus
+
+Wähle unter **The Art of Conquest** die Vorlage **Freihäfen · Suaheli**. Ab Epoche I können Bürger direkt ein Stadtzentrum gründen. Die [Bauvorschau](bilder/figuren/expansion-vorschau.jpg) zeigt das Gebäude am frei gewählten Ort. Nach der Fertigstellung kannst du im [Stadtzentrum](bilder/figuren/expansion-zentrum.jpg) sofort Bürger ausbilden. Auch die KI nutzt den Direktbau für ein zusätzliches Lager an der Mine.
+
+Die lokale Datei `readme_aoc.txt` nennt in Zeilen 328–330 das Osmanische Reich und alle Epochen. Die Zuordnung zu den Suaheli folgt der Projekttabelle für Vorlage 19. Laut lokaler Gebäudetabelle kosten Siedlung und Stadtzentrum jeweils 100 Holz und haben dieselbe Grundbauzeit von 45 000 Tabelleneinheiten (90 Simulationsschritte vor Modifikatoren). Das Zentrum hat 4 000 statt 2 000 Basistrefferpunkte. Die Startbesetzung von fünf Plätzen ohne Verbrauch von Bürgern folgt dem Mindestwert des eigenen Stadtzentrumsmodells. Ein Vergleich dieser Besetzung im laufenden Original steht aus.
+
+Neue freie Partien mit dieser Vorlage verwenden `construction: 3`. Der Server bestimmt für jeden Bauherrn über den Rust-Kern die Gebäudestufe des Siedlungsauftrags. Ältere Spielstände und Wiederholungen behalten die bisherige Regel. Das separate [Orbit-Szenario](weltraum.md) bleibt unverändert.
+
+`node --test tests/expansionism.test.js` prüft unter anderem Bau, Abbruch, KI, Speicherung und Wiederholung. `node tests/expansionism.mjs` prüft die Völkerwahl und den Bau im Browser auf Deutsch und Englisch einschließlich eines Gegenversuchs im Grundspiel.
