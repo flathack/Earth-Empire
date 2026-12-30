@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Die Babylonier setzen in freien AoC-Partien [getarnte Priester](docs/voelker.md#gesandte) ein (#351). Die Naherkennung ist vorläufig (#353). Der [Gebäudeabgleich](docs/gebaeudeforschung.md) prüft 420 Messwerte und nennt Lücken (#352).
+
 Die Georgier erhalten in neuen AoC-Partien ab Epoche I [Versicherungszahlungen bei Verlusten](docs/voelker.md#versicherung) (#345).
 Die Zapoteken erkunden in neuen freien AoC-Partien beim [Stadtaufstieg in Epoche VI–X](docs/voelker.md#erkundung) das Gelände (#344).
 Die Suaheli können in neuen freien AoC-Partien ab Epoche I [direkt Stadtzentren bauen](docs/voelker.md#expansionismus) (#343).

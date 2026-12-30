@@ -1,3 +1,4 @@
+import {concealed} from './emissaries.js'
 import {buildTicks} from '../web/construction.js'
 import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
@@ -119,7 +120,7 @@ export function faithStep(game,byId,hostile){
     const a=e.order
     if(a?.type!=='convert'&&a?.type!=='invoke')continue
     const target=byId.get(a.target)
-    const allowed=a.type==='invoke'?!targetedSpell(game,a.kind)||invocationTarget(game,e,target,a.kind):eligible(game,e,target,hostile)
+    const allowed=!concealed(game,e.owner,target)&&(a.type==='invoke'?!targetedSpell(game,a.kind)||invocationTarget(game,e,target,a.kind):eligible(game,e,target,hostile))
     a.left=kernel.faith_progress(a.left,allowed)
     if(a.left>0)continue
     e.order=null

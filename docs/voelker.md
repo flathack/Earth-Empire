@@ -90,3 +90,20 @@ Neue freie Partien speichern die Regelversion `insurance: 1` am Spieler und den 
 Die lokale Datei `readme_aoc.txt` nennt in Zeilen 300–302 das Byzantinische Reich und alle Epochen. Die Zuordnung zu den Georgiern folgt der Projektvorlage 5. Wir interpretieren F132 der lokalen Spezialkräftetabelle als zehn Prozent. Quote, Rundung, Startobjekte und Sonderfälle sind im laufenden Original noch zu prüfen. Das [Orbit-Szenario](weltraum.md) behält seine eigenen Zeitfenster.
 
 `node --test tests/insurance.test.js` prüft Verlustarten, Kosten, Profiltrennung, Spielstände und Replay. `node tests/insurance.mjs` prüft im Browser die Völkerwahl und den Verlust eines ausgebildeten Bürgers gegen die KI mit Wiederbeitritt vor und nach dem Gefecht.
+
+## Gesandte
+
+Wähle unter **The Art of Conquest** das **Mühlental · Babylonier**. Die Priester dieses Volkes bleiben beim Gehen und Bekehren getarnt. Gegnerische Einheiten und Gebäude entdecken sie im Umkreis von zwei Metern. Wenn der letzte Entdecker außer Reichweite gerät, verlieren direkte Angriffe und gezielte Zauber ihr Ziel. Flächenwirkungen wie ein Vulkanausbruch treffen weiterhin. Eine Universität schützt wie gewohnt vor Bekehrung.
+
+In neuen freien Partien gilt die Kraft ab Epoche I. Sie verändert weder Propheten noch die Tempel anderer Völker. Gegenseitige Verbündete teilen die Sicht und die Entdeckung. Zuschauer sehen öffentliche Kontakte. Ein aufgedecktes Gelände verrät keine Gesandten. Die Gegneransicht und die Computergegner erhalten dieselbe gefilterte Kontaktliste. Bei einem Besitzerwechsel gilt die Fähigkeit des neuen Besitzers. Die Kennung `emissaries: 1` muss in Spielstand und Replay-Start übereinstimmen. Ältere Partien laufen ohne die neue Kraft weiter.
+
+### Quellen und offene Fragen
+
+Das lokale Erweiterungshandbuch auf S. 18–19 und die Datei `readme_aoc.txt` in den Zeilen 308–310 beschreiben die Tarnung und nennen das Königreich Israel. Im Projekt verwendet die freie Partie die Zuordnung der eigenen AoC-Vorlage 15. Das [Orbitalszenario](weltraum.md) hat eigene Laufzeiten und Satelliten. Die privaten Tabellen zu Typwechseln und Effekten bestätigen, dass der Gesandte an die Stelle des Priesters tritt. Die 15 gemeinsamen Forschungswirkungen betreffen Lebenspunkte, Tempo, Bekehrungsreichweite, Zielgruppen und Erholung. Die fünfte Lebenspunkte-Stufe nennt nur den gewöhnlichen Priester. Deshalb entfällt sie im Tempel der Babylonier. Die Verfügbarkeit im Original und der vorläufige Entdeckungsradius müssen in Vergleichspartien geprüft werden (#353).
+
+### Tests
+
+- `node --test tests/emissaries.test.js` prüft unter anderem Sicht auf kleinen und großen Karten, Wachbefehle, Türme, Tempelforschung, Flächenschaden, alte Spielstände und Wiederholungen.
+- `EMISSARIES=1 node tests/conversion.mjs` prüft im Docker-Spiel mit zwei Browsern eine verdeckte Bekehrung, Entdeckung und erneute Tarnung.
+- `EMISSARIES=1 node tests/space-temple.mjs` prüft das Forschungsangebot in Epoche XV auf Deutsch und Englisch.
+- `node tools/check-research.mjs` benötigt die lokalen Forschungsdaten.

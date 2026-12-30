@@ -125,7 +125,11 @@ export function enabled(game,tech){
 validateTiers(technologies.filter(t=>t.epoch<=14),14)
 validateTiers(technologies,15)
 export const techById=new Map(technologies.map(tech=>[tech.id,tech]))
+export function appliesToPlayer(player,tech){
+  return !tech.priestHp||!!kernel.priest_hp_stage(player?.emissaries??0,tech.priestHp)
+}
 export function available(player,tech){
+  if(!appliesToPlayer(player,tech))return false
   if(tech.fortRank)return kernel.fort_upgrade_next(player.epoch===15,player.epoch,fortRank(player))===tech.fortRank
   return !!kernel.research_open(player.epoch,tech.epoch,player.tech.includes(tech.id),
     !tech.requires||player.tech.includes(tech.requires))

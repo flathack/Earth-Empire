@@ -6,8 +6,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--enable-unsafe-swiftshader']})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
-async function run(profile){
-  const url=origin+'/?room=conversion-'+profile+'-'+Date.now()+'&profile='+profile+'&stock=deathmatch'
+async function run(profile,emissaries=false){
+  const url=origin+'/?room=conversion-'+profile+'-'+Date.now()+'&profile='+profile+'&stock=deathmatch'+(emissaries?'&lobby=1&civilizations=preset':'')
   const pages=[],views=[],errors=[],changes=[]
   let soldier
   for(const seat of [0,1]){
@@ -25,8 +25,24 @@ async function run(profile){
       if(state.entities.some(e=>e.owner>=0&&e.owner!==seat&&('order'in e||'power'in e||'queue'in e)))
         errors.push('private contact fields')
     }))
-    await page.goto(url)
+    await page.goto(emissaries&&seat?await pages[0].locator('#invite').inputValue():url)
+    if(emissaries){
+      await page.click('#civ-choices button')
+      await page.selectOption('#civ-presets',seat?'2':'15')
+      if(!seat)assert.match(await page.innerText('#civ-note'),/Gesandte|Emissaries/)
+      await page.click('#civ-apply')
+      await page.locator('#ready:enabled').waitFor()
+      continue
+    }
     await page.locator('#status').getByText(/online/).waitFor()
+  }
+  if(emissaries){
+    for(const page of pages)await page.click('#ready')
+    await pages[0].click('#start-match')
+    for(const page of pages)await page.locator('#waiting').waitFor({state:'hidden'})
+    await pages[0].click('#heritage-open')
+    assert.match(await pages[0].innerText('#heritage-emissaries'),/Gesandte|Emissaries/)
+    await pages[0].click('#heritage-close')
   }
   async function wait(condition){
     const limit=Date.now()+36000
@@ -48,8 +64,11 @@ async function run(profile){
   await act(0,find(0,'temple'),{type:'train',kind:'priest'})
   const priest=()=>find(0,'priest')
   await wait(()=>priest()&&views[0].entities.some(e=>e.id===soldier.id))
+  const spotted=()=>views[1].entities.some(e=>e.id===priest().id)
+  assert.equal(spotted(),!emissaries)
   await act(0,priest(),{type:'convert',target:soldier.id})
   await wait(()=>priest().order?.type==='convert')
+  assert.equal(spotted(),!emissaries)
   const due=views[0].tick+priest().order.left
   await wait(()=>changes[0]&&changes[1])
   for(const seat of [0,1]){
@@ -59,12 +78,21 @@ async function run(profile){
     assert.equal(converted.owner,0)
     assert.equal('order'in converted,seat===0)
   }
+  if(emissaries){
+    assert.ok(!spotted())
+    const {x,z}=priest()
+    await act(1,find(1,'villager'),{type:'move',x:x+1.6,z})
+    await wait(spotted)
+    await act(1,find(1,'villager'),{type:'move',x:-3,z:9.75})
+    await wait(()=>!spotted())
+  }
   assert.deepEqual(errors,[])
-  console.log(profile,'conversion due',due,'seen at',changes,'HP',soldier.hp)
+  console.log(profile,emissaries?'emissaries':'standard','conversion due',due,'seen at',changes,'HP',soldier.hp)
   for(const page of pages)await page.close()
 }
 try{
-  for(const profile of ['EE','AoC'])await run(profile)
+  if(process.env.EMISSARIES)await run('AoC',true)
+  else for(const profile of ['EE','AoC'])await run(profile)
 }finally{
   await browser.close()
 }

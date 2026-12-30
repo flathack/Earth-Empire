@@ -1,3 +1,4 @@
+import {concealed} from './emissaries.js'
 import {settleLoss} from './insurance.js'
 import {metalShift,shiftPrice} from '../web/metallurgy.js'
 import {productionOrder,validQueueEdit} from '../web/production.js'
@@ -232,7 +233,8 @@ export function command(game,owner,cmd,chainStart) {
   const { type, kind, x, z } = cmd
   if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
-  const target = game.entities.find(e=>e.id===cmd.target)
+  const candidate = game.entities.find(e=>e.id===cmd.target)
+  const target=concealed(game,owner,candidate)?undefined:candidate
   if(type==='openGate'){
     if(![3,4].includes(game.forts)||cmd.ids.length!==1||cmd.target!==undefined||kind!=='gate')return 'invalid'
     return openGate(game,units[0])
@@ -763,7 +765,7 @@ function hit(game,attacker,target,zones=[]){
 }
 
 function retaliate(game,target,source){
-  if(!source?.hp||!target.hp||target.type!=='soldier'||target.order)return
+  if(!source?.hp||concealed(game,target.owner,source)||!target.hp||target.type!=='soldier'||target.order)return
   if(target.behaviour){
     if(target.behaviour==='scout'&&hostile(game,target.owner,source.owner)){
       const nav=navigation(game,target.owner)
@@ -1116,7 +1118,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
   }
   if (!target?.hp || a.type==='build' && !target.buildLeft || a.type==='repair'&&target.hp===target.maxHp) {e.order=null;return}
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
-  if(a.type==='attack'&&target.type!=='deer'&&!hostile(game,e.owner,target.owner)){e.order=null;return}
+  if(a.type==='attack'&&target.type!=='deer'&&(!hostile(game,e.owner,target.owner)||concealed(game,e.owner,target))){e.order=null;return}
   const weapon=a.type==='attack'||(a.type==='gather'&&target.type==='deer')?landWeapon(game,e):null
   const reach=weapon?kernel.weapon_reach(effectiveRange(game,e,weapon),radius(target)):
     target.type==='farm'?.5:radius(target)+.7

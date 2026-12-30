@@ -66,7 +66,9 @@ function checkGroups(profile){
 
 for(const profile of ['EE','AoC']){
   const objects=read(profile+'-Objekte')
-  for(const [role,name] of [['priest','Priest'],['prophet','Prophet']]){
+  const clergy=[['priest','Priest'],['prophet','Prophet']]
+  if(profile==='AoC')clergy.push(['priest','Emissary'])
+  for(const [role,name] of clergy){
     const rows=objects.filter(r=>r.Objekt===name&&r.Zuordnungen.split(' | ')[0]==='b  Temple')
     assert.equal(rows.length,1,role)
     const [row]=rows
@@ -76,6 +78,17 @@ for(const profile of ['EE','AoC']){
   }
   const costs=read(profile+'-Forschung')
   const effects=read(profile+'/Forschungsfolgen')
+  if(profile==='AoC'){
+    const swap=read(profile+'/Typwechsel').filter(row=>row.Neu==='Emissary')
+    assert.deepEqual(swap.map(row=>row.Alt),['Priest'])
+    const activation=costs.find(row=>row.Kennung===swap[0].Ausloeser)
+    assert.deepEqual([+activation.Block,+activation.Bis_roh],[1,15])
+    const shared=effects.filter(row=>row.Aktion==='Attribut'&&row.Zielgebiet==='Emissary')
+    assert.equal(shared.length,15)
+    for(let rank=1;rank<=5;rank++)assert.equal(!!kernel.priest_hp_stage(1,rank),
+      rank<=shared.filter(row=>row.Attribut==='Lebenspunkte').length)
+    console.log('AoC Emissary replacement and 15 shared research effects verified')
+  }
   const areas=new Map(read(profile+'/Bereiche').map(area=>[+area.ID,area]))
   // AoC has one additional space repair entry at the hospital (#83).
   // Keep the 18 shared lines strict and reject any unknown extra stage.

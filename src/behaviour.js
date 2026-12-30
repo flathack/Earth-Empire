@@ -1,3 +1,4 @@
+import {concealed} from './emissaries.js'
 import {worldSize} from '../web/terrain-rules.js'
 import {footprint} from '../web/construction.js'
 import {sightRadius} from '../web/building-stats.js'
@@ -92,7 +93,7 @@ export function chooseContact(game,e,range,hostile,canHit,index=contactIndex()){
     if(!choice)return null
     const target=game.entities[Math.abs(choice)-1]
     // Earlier actors may kill a target or begin building a blueprint.
-    if(target.hp&&!target.planned&&canHit(target))return {target,intercept:choice<0}
+    if(target.hp&&!target.planned&&!concealed(game,e.owner,target)&&canHit(target))return {target,intercept:choice<0}
     rejected=Math.abs(choice)
   }
 }

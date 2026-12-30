@@ -179,9 +179,9 @@ In AoC ist die Tempelforschung ab Version 2 erweitert. Epoche XV ergänzt zwei S
 
 | Vorgänger | Forschung | Gold | Vorläufige Wirkung |
 | --- | --- | ---: | --- |
-| Priester-TP IV | Priester-TP V | 125 | 140 → 150 TP |
+| Priester-TP IV | Priester-TP V (außer [Gesandte](voelker.md#gesandte)) | 125 | 140 → 150 TP |
 | Propheten-TP III | Propheten-TP IV | 100 | 195 → 210 TP, 3 statt 2 Energie pro Sekunde |
 
-Verletzte behalten ihren relativen Gesundheitszustand. Neue Einheiten übernehmen die maximale Gesundheit. Die TP setzen die bisherigen Schritte fort. Der zusätzliche Aufladungswert wird einmal pro zehn Takte angewendet. Kontrollierte Vergleichspartien zur Berechnung und zum Zeitintervall sowie die Integration von Gesandten und Priestertürmen bleiben unter [#162](https://github.com/flathack/Earth-Empire/issues/162) offen.
+Verletzte behalten ihren relativen Gesundheitszustand. Neue Einheiten übernehmen die maximale Gesundheit. Die TP setzen die bisherigen Schritte fort. Der zusätzliche Aufladungswert wird einmal pro zehn Takte angewendet. Kontrollierte Vergleichspartien zur Berechnung und zum Zeitintervall sowie die Integration der Priestertürme bleiben unter [#162](https://github.com/flathack/Earth-Empire/issues/162) offen.
 
 `GPU=1 node tests/space-temple.mjs` prüft beide Käufe und die Wiederverbindung auf Deutsch und Englisch gegen Docker. `tests/ward-restart.mjs` unterbricht jeden Auftrag mit einem Serverneustart.

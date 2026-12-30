@@ -16,6 +16,7 @@ pub mod deck;
 pub mod defence;
 pub mod deployment;
 pub mod diplomacy;
+pub mod emissaries;
 pub mod faith;
 pub mod farming;
 pub mod figures;

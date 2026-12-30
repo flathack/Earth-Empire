@@ -1,3 +1,4 @@
+import {concealed} from './emissaries.js'
 import {thirdWord} from '../web/civilizations.js'
 import {downhillDamage} from './damage.js'
 import {gateSite} from '../web/construction.js'
@@ -41,7 +42,7 @@ export function defend(game,tower,hostile,retaliate){
   for(const e of game.entities){
     const dx=e.x-tower.x,dz=e.z-tower.z
     if(Math.abs(dx)>reach||Math.abs(dz)>reach||!e.hp||e.owner<0||
-       !['villager','soldier','priest','prophet'].includes(e.type))continue
+       !['villager','soldier','priest','prophet'].includes(e.type)||concealed(game,tower.owner,e))continue
     const i=contacts.length*4
     rows[i]=e.id>>>0
     rows[i+1]=e.owner

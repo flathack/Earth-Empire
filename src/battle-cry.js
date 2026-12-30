@@ -1,3 +1,4 @@
+import {concealed} from './emissaries.js'
 import {kernel} from '../web/kernel.js'
 import {isStrategist} from '../web/warriors.js'
 
@@ -32,7 +33,7 @@ export function cryStep(game,byId,hostile){
     const order=hero.order
     if(!hero.hp||order?.type!=='cry')continue
     const centre=byId.get(order.target)
-    if(!reaches(game,hero.owner,hero,centre,hostile)){hero.order=null;continue}
+    if(!reaches(game,hero.owner,hero,centre,hostile)||concealed(game,hero.owner,centre)){hero.order=null;continue}
     if(--order.left)continue
     hero.order=null
     for(const unit of game.entities){

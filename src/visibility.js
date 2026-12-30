@@ -1,3 +1,4 @@
+import {concealed} from './emissaries.js'
 import {foundation} from '../web/civic.js'
 import {hasRefits} from '../web/cargo.js'
 import {wardAt,targetedSpell} from '../web/faith.js'
@@ -58,7 +59,7 @@ function sources(game,player,entities,sight,add){
 function select(game,player,fog,width){
   if(game.contactVision!==1)return false
   let snapshot=scouts.get(fog)
-  if(!snapshot||snapshot.game!==game||player!==undefined&&snapshot.player!==player){
+  if(!snapshot?.rows||snapshot.game!==game||player!==undefined&&snapshot.player!==player){
     const rows=[]
     if(Number.isInteger(player)&&game.players[player])
       sources(game,player,game.entities,game.players.map(sightBonus),(x,z,r)=>rows.push(x,z,r))
@@ -88,7 +89,10 @@ function mask(game,player,entities,old,revealMap,sight,width,fog){
     })
     active=rows
     scouts.set(fog,{game,player,rows})
-  }else sources(game,player,entities,sight,(x,z,r)=>kernel.vision_reveal(x,z,r,width))
+  }else {
+    scouts.set(fog,{game,player})
+    sources(game,player,entities,sight,(x,z,r)=>kernel.vision_reveal(x,z,r,width))
+  }
   // Allocating the spatial index may grow WASM memory.
   return Buffer.from(kernel.memory.buffer,ptr,size*size).toString('ascii')
 }
@@ -132,7 +136,7 @@ export function updateVision(game, previous = [], revealMap = false) {
       if (e.owner === player) {
         if (e.order?.type === 'attack'||e.order?.type==='conscript'||e.order?.type==='heal'||e.order?.type==='cry'||e.order?.type==='invoke'&&targetedSpell(game,e.order.kind)||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
-          if (!target || !visible(vision,target,width,exact)&&!extra(target)) e.order = null
+          if (!target || concealed(game,player,target) || !visible(vision,target,width,exact)&&!extra(target)) e.order = null
         }
       } else if (stationary(e) && visible(vision,e,width,exact)) {
         const memory=sighting(e)
@@ -151,7 +155,8 @@ export function canTarget(game, fog, cmd, player) {
   if(!needsTarget&&!(invoke&&game.faith>=8))return true
   const width=worldSize(game.settings)
   const exact=select(game,player,fog,width)
-  const sees=e=>visible(fog.vision,e,width,exact)||player!==undefined&&wonderSight(game,player,e)
+  const viewer=player??scouts.get(fog)?.player
+  const sees=e=>!concealed(game,viewer,e)&&(visible(fog.vision,e,width,exact)||player!==undefined&&wonderSight(game,player,e))
   const point=needsTarget?game.entities.find(e=>e.id===cmd.target):cmd
   if(needsTarget&&(!point||!sees(point)))return false
   return !invoke||!wardAt(game,player,point,sees)
@@ -193,6 +198,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
       if(!extra(e))continue
       revealed.add(e.id)
     }
+    if(!spectator&&concealed(game,player,e))continue
     const firing=e.shot && e.shot.tick === game.tick
     let item=e
     if(contact!==OWNER){

@@ -1,3 +1,4 @@
+import {emissaryRadius} from '../web/emissaries.js'
 import {insurancePreset} from '../web/insurance.js'
 import {insuredPrice} from './insurance.js'
 import {explorationPreset,surveyRadius} from '../web/civic.js'
@@ -20,7 +21,7 @@ import {validFaith} from './faith.js'
 import {validCivilizations} from './civilizations.js'
 import {troopTraining} from '../web/civilizations.js'
 import {citizenHealth} from './medicine.js'
-import {available,enabled,techById} from '../web/research.js'
+import {appliesToPlayer,available,enabled,techById} from '../web/research.js'
 import {validNavy} from './navy.js'
 import {validHolds} from './transport.js'
 import {attributes,levels,line,combatValue} from '../web/attributes.js'
@@ -126,7 +127,7 @@ function validateTimeline(game,replay){
         throw new IncompatibleSave('Ungültiger Landebefehl')
       if(name==='orders'&&entry.cmd.type==='research'){
         const tech=techById.get(entry.cmd.kind)
-        if(tech&&!enabled(game,tech))throw new IncompatibleSave('Unzulässige Forschung in der Wiederholung')
+        if(tech&&(!enabled(game,tech)||!appliesToPlayer(game.players[entry.player],tech)))throw new IncompatibleSave('Unzulässige Forschung in der Wiederholung')
       }
       previous=entry.tick
     }
@@ -383,7 +384,7 @@ function validResearch(game){
     if(!Array.isArray(player.tech)||new Set(player.tech).size!==player.tech.length)return false
     for(const id of player.tech){
       const tech=techById.get(id)
-      if(!tech||!enabled(game,tech)||!(player.epoch>=tech.epoch)||
+      if(!tech||!enabled(game,tech)||!appliesToPlayer(player,tech)||!(player.epoch>=tech.epoch)||
         (tech.requires&&!player.tech.includes(tech.requires)))return false
     }
   }
@@ -514,6 +515,9 @@ export function checkSave(data){
       if(p?.metallurgy!==game.players[seat]?.metallurgy||p?.metallurgy!==undefined&&
         (p.metallurgy!==1||!metallurgyPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Metallurgie')
+      if(p?.emissaries!==game.players[seat]?.emissaries||p?.emissaries!==undefined&&
+        (p.emissaries!==1||!emissaryRadius(snapshot.settings?.profile,p.civilization?.preset)))
+        throw new IncompatibleSave('Ungültige Gesandte')
       if(p?.insurance!==game.players[seat]?.insurance||p?.insurance!==undefined&&
         (p.insurance!==1||!insurancePreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Versicherung')
