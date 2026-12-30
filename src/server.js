@@ -17,7 +17,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { extname, join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { WebSocket, WebSocketServer } from 'ws'
-import { canTarget, playerView, updateVision } from './visibility.js'
+import { canTarget, playerView, broadcastViews, updateVision } from './visibility.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const formats = {
@@ -143,20 +143,32 @@ export async function createMatchServer({
     return game.players.flatMap((_,i)=>alive.has(i)&&(seats[i]||game.roles?.[i]==='computer')?[i]:[])
   }
 
-  function broadcast(room) {
+  function broadcast(room,metrics) {
     const active=activeSeats(room.data)
     const lobby=room.data.lobby?{teams:room.data.lobby,ready:room.ready,roles:rolesFor(room.data)}:undefined
     const connections=[...room.clients]
     const online=connections.map(([seat])=>seat)
+    const prepare=metrics?performance.now():0
+    const views=connections.length>1?broadcastViews(room.data.game):null
+    if(metrics)metrics.viewMs+=performance.now()-prepare
     for (const [player, socket] of connections) {
       if(playback.active(socket))continue
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
-      const game = playerView(room.data.game, player, room.data.fog[player])
+      const start=metrics?performance.now():0
+      const game = views?views(player,room.data.fog[player]):playerView(room.data.game, player, room.data.fog[player])
       const choices=room.data.choices
       const waiting=choices?{...lobby,chosen:choices.map(Boolean),choices:choices.map((choice,seat)=>
         seat===player||player===0&&lobby.roles[seat]==='computer'?choice:null)}:lobby
       game.eligibleRecipients=active.includes(player)?active.filter(i=>i!==player):[]
-      socket.send(JSON.stringify({ type: 'state', game, online, lobby:waiting }))
+      const filtered=metrics?performance.now():0
+      const packet=JSON.stringify({ type: 'state', game, online, lobby:waiting })
+      const encoded=metrics?performance.now():0
+      socket.send(packet)
+      if(metrics){
+        metrics.viewMs+=filtered-start
+        metrics.jsonMs+=encoded-filtered
+        metrics.handoffMs+=performance.now()-encoded
+      }
     }
   }
 
@@ -344,13 +356,14 @@ export async function createMatchServer({
           if(game.tick%interval===0||game.winner!=null)save(room,game.tick%interval===0)
         }
         const computed=measure?performance.now():0
-        broadcast(room)
+        const phases=measure?{viewMs:0,jsonMs:0,handoffMs:0}:undefined
+        broadcast(room,phases)
         if(measure&&game.tick>before){
           // Private diagnostics, one sample per scheduled batch. No room,
           // player or order data. Includes autosaves on their actual step.
           const done=performance.now()
           console.error('EARTH_TICK',JSON.stringify({tick:game.tick,steps:game.tick-before,
-            simulationMs:computed-start,broadcastMs:done-computed,totalMs:done-start}))
+            simulationMs:computed-start,broadcastMs:done-computed,totalMs:done-start,...phases}))
         }
       }
       if (!room.clients.size && ticks % interval === 0 && save(room)) unload(room.name)

@@ -93,7 +93,16 @@ export function canTarget(game, fog, cmd, player) {
   return Boolean(target && (visible(fog.vision,target,worldSize(game.settings))||player!==undefined&&wonderSight(game,player,target)))
 }
 
-export function playerView(game, player, { vision, known }, revealTerrain=game.settings?.revealMap) {
+// Scoped to one synchronous broadcast. Only immutable public fields and
+// world-to-mask offsets can be reused. Access and target checks stay per seat.
+export function broadcastViews(game) {
+  const width=worldSize(game.settings)
+  const offsets=(game.entities??[]).map(e=>kernel.vision_index(e.x,e.z,width))
+  const contacts=new Array(offsets.length)
+  return (player,fog)=>playerView(game,player,fog,undefined,{offsets,contacts})
+}
+
+export function playerView(game, player, { vision, known }, revealTerrain=game.settings?.revealMap, batch) {
   // Spectators see live public contacts on this outgoing frame only.
   // Never write that sight into a teammate's fog or persisted exploration.
   const role = game.roles?.[player]
@@ -108,14 +117,24 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   const extra=wonderObserver(game,player)
   const revealed=new Set()
   const engagements = []
-  for (const e of game.entities ?? []) {
-    const contact=access(vision,e,width,e.owner===player&&!spectator)
+  const source=game.entities??[]
+  for (let i=0;i<source.length;i++) {
+    const e=source[i]
+    const own=e.owner===player&&!spectator
+    const contact=batch?kernel.vision_access(vision.charCodeAt(batch.offsets[i]),own,!!e.planned,false)
+      :access(vision,e,width,own)
     if(contact!==OWNER&&contact!==PUBLIC){
       if(!extra(e))continue
       revealed.add(e.id)
     }
-    let item=contact===OWNER?e:sighting(e)
-    if(revealed.has(e.id))item.wonderContact=true
+    const firing=e.shot && e.shot.tick === game.tick
+    let item=e
+    if(contact!==OWNER){
+      // Shots and wonder contacts get seat-specific annotations below.
+      if(batch && contact===PUBLIC && !firing) item=batch.contacts[i]??=sighting(e)
+      else item=sighting(e)
+      if(contact!==PUBLIC)item.wonderContact=true
+    }
     if(contact===OWNER){
       // Keep transient aim data out of the packet until both endpoints
       // are known to be visible. Never edit the simulation or replay.
@@ -127,7 +146,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
       }
     }
     entities.push(item)
-    if (e.shot && e.shot.tick === game.tick) shots.push([item,e.shot])
+    if (firing) shots.push([item,e.shot])
   }
   if (shots.length || engagements.length) {
     const publicIDs = new Set(entities.map(e => e.id))

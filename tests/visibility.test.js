@@ -1,7 +1,7 @@
 import {command,createGame,step} from '../src/sim.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { updateVision, playerView, canTarget, seesContact } from '../src/visibility.js'
+import { broadcastViews, updateVision, playerView, canTarget, seesContact } from '../src/visibility.js'
 
 const entity = (id, type, owner, x, z = 0) => ({ id, type, owner, x, z, hp: 100, maxHp: 100 })
 const scenario = (...entities) => ({ players: [{ gold: 50 }, { gold: 200 }], entities, nextId: 99 })
@@ -254,4 +254,32 @@ test('old contact records cannot restore hidden units or private building fields
   const memory=playerView(game,0,{known,vision:'1'.repeat(10000)}).entities
   assert.deepEqual(memory,[game.entities[0],{...entity(2,'town',1,32),remembered:true}])
   assert.deepEqual(playerView(game,0,{known,vision:'2'.repeat(10000)}).entities,game.entities)
+})
+
+test('broadcast reuse isolates private orders, hidden targets and wonder contacts in both seat orders',()=>{
+  const shooter={...entity(1,'soldier',0,0),order:{type:'attack',target:2},shot:{tick:1,target:2}}
+  const target=entity(2,'soldier',1,20)
+  const town={...entity(3,'town',1,25),queue:['secret']}
+  const game={...scenario(shooter,target,town,entity(4,'alexandria',0,-2),
+    entity(5,'soldier',2,1),{...entity(6,'town',0,3),planned:true}),
+    tick:1,wonders:1,players:[{},{},{},{},{}],roles:['human','human','human','observer','closed']}
+  const fog=updateVision(game)
+  for(const order of [[3,2,1,0,4],[0,1,4,2,3]]){
+    const view=broadcastViews(game)
+    const packets=order.map(i=>view(i,fog[i]))
+    for(const [index,seat] of order.entries()){
+      assert.equal(JSON.stringify(packets[index]),JSON.stringify(playerView(game,seat,fog[seat])))
+    }
+    const contact=(seat,id)=>packets[order.indexOf(seat)].entities.find(e=>e.id===id)
+    assert.deepEqual(contact(3,1).shot,shooter.shot)
+    assert.equal(contact(2,1).shot,undefined)
+    assert.equal(contact(2,1).order,undefined)
+    assert.equal(contact(0,3).wonderContact,true)
+    assert.equal(contact(3,3).wonderContact,undefined)
+    assert.equal(contact(3,3).queue,undefined)
+    assert.equal(contact(3,6),undefined)
+    assert.equal(contact(4,1),undefined)
+  }
+  town.hp=8
+  assert.equal(broadcastViews(game)(3,fog[3]).entities.find(e=>e.id===3).hp,8)
 })

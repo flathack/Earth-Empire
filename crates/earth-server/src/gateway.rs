@@ -250,20 +250,30 @@ impl Budget {
 async fn session(mut ws: WebSocket, path: Arc<str>) -> io::Result<()> {
     let (read, mut write) = UnixStream::connect(&*path).await?.into_split();
     let mut lines = BufReader::new(read).lines();
+    let measure = std::env::var("EARTH_TICK_METRICS").as_deref() == Ok("1");
     let mut state = Session::default();
     let mut budget = Budget {
         since: std::time::Instant::now(),
         left: 60,
     };
     loop {
+        let mut sample = None;
         let outgoing = tokio::select! {
             line=lines.next_line()=>{
                 let Some(raw)=line? else{break};
                 if raw=="!ping"{Message::Ping(Default::default())}
                 else if let Some(code)=raw.strip_prefix("!close "){
                     Message::Close(Some(CloseFrame{code:code.parse().unwrap_or(1011),reason:Default::default()}))
-                }else if state.worker(&raw){state.encode(raw)?}
-                else{break}
+                }else{
+                    let start = (measure && raw.starts_with(r#"{"type":"state","#)).then(std::time::Instant::now);
+                    if !state.worker(&raw){break}
+                    let checked = start.map(|_| std::time::Instant::now());
+                    let packet = state.encode(raw)?;
+                    if let (Some(start), Some(checked), Session::Bound{tick,phase:Phase::Playing,..}) = (start,checked,&state){
+                        sample = Some((*tick,start,checked,std::time::Instant::now()));
+                    }
+                    packet
+                }
             }
             incoming=ws.recv()=>{
                 let Some(Ok(message))=incoming else{break};
@@ -294,6 +304,15 @@ async fn session(mut ws: WebSocket, path: Arc<str>) -> io::Result<()> {
         ) || closing
         {
             break;
+        }
+        if let Some((tick, start, checked, encoded)) = sample {
+            // The async send can overlap the worker and other connections.
+            let send = encoded.elapsed().as_micros();
+            let check = (checked - start).as_micros();
+            let encode = (encoded - checked).as_micros();
+            println!(
+                r#"EARTH_WS {{"tick":{tick},"checkUs":{check},"encodeUs":{encode},"sendUs":{send}}}"#
+            );
         }
     }
     Ok(())

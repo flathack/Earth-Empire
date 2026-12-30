@@ -6,6 +6,31 @@ Am 29.12.2026 auf einem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 gem
 
 Der [Rust-Bericht](../crates/earth-server/src/load_report.rs) prüft für #88 pro Profil zwei Serverläufe und zählt fehlende Browserläufe gesondert. Er verwirft doppelte Fälle, gemischte Docker-Images, falsche Szenarien, fehlende KI-Befehle, unvollständige Messreihen und Läufe mit gesetztem Bildlimit. Die CI schreibt die vier Serverergebnisse in die Zusammenfassung und legt `load-server.json` und `load-report.md` im Artefakt `river` ab. Chromium läuft separat auf der dedizierten GPU. Für jedes Profil erwartet der Bericht je einen Lauf bei 1280 × 800 und 1920 × 1080. Der Test prüft die tatsächliche Canvas-Größe. Die Perzentile verwenden den aufgerundeten Rang in der sortierten Messreihe. Die letzte Spalte zählt Intervalle über 50 ms und nennt die Gesamtzahl als Bezugsgröße.
 
+### Zustandsversand unter Last
+
+Für #233 am 30.12.2026 auf derselben Hardware wie im [Full-HD-Test](#full-hd-am-30122026). Je acht isolierte Docker-Partien mit und ohne Wiederverwendung öffentlicher Kontakte, jeweils mit derselben Messung im Spielprozess und in Axum. In jedem Fall lief die Partie über 100 gemessene Schritte. Die erste Messung mit unvollständigem Protokoll wurde verworfen. Die beiden Prozesse schreiben ihre Metriken jetzt auf getrennte Ausgabekanäle.
+
+Der [Sichtfilter](../src/visibility.js) berechnet für einen synchronen Versand die von Rust projizierte Position einer Einheit einmal. Nur öffentliche Felder normal sichtbarer Kontakte ohne aktuellen Schuss werden wiederverwendet. Rust entscheidet weiterhin für jeden Platz separat über den Zugriff. Aufträge, Schussziele, Wunderkontakte und Erinnerungen bleiben getrennt. Beim nächsten Versand entsteht die Liste neu.
+
+Zeit in ms, jeweils vor → nach der Optimierung. Die Spalte Gesamt enthält Simulation und synchronen Versand im Spielprozess.
+
+| Profil | Besetzung | Sicht p50 | Sicht p95 | Gesamt p95 | Schritte über 100 ms |
+|---|---|---:|---:|---:|---:|
+| EE | 8 Clients | 2,88 → 2,53 | 5,51 → 7,66 | 23,93 → 31,01 | 0 → 0 |
+| EE | 7 + KI | 2,69 → 2,12 | 10,93 → 5,39 | 42,15 → 23,86 | 0 → 0 |
+| EE | 7 + Chromium 1280 × 800 | 3,25 → 2,49 | 8,05 → 7,22 | 31,34 → 33,30 | 0 → 0 |
+| EE | 7 + Chromium 1920 × 1080 | 3,31 → 2,14 | 7,01 → 5,81 | 26,01 → 26,53 | 0 → 0 |
+| AoC | 8 Clients | 2,93 → 2,76 | 8,41 → 5,95 | 27,51 → 30,71 | 0 → 0 |
+| AoC | 7 + KI | 3,35 → 1,92 | 11,22 → 7,17 | 47,16 → 29,59 | 2 → 0 |
+| AoC | 7 + Chromium 1280 × 800 | 4,72 → 2,90 | 16,29 → 5,82 | 57,64 → 28,88 | 2 → 0 |
+| AoC | 7 + Chromium 1920 × 1080 | 3,68 → 2,51 | 8,64 → 6,93 | 36,44 → 34,91 | 0 → 0 |
+
+Vorher lagen 4 von 800 Schritten über 100 ms. Der langsamste KI-Schritt dauerte 128,05 ms, davon 65,16 ms Simulation, 30,70 ms Sicht, 23,50 ms JSON und 6,65 ms Übergabe. Im langsamsten Browserfall brauchten Sicht und JSON zusammen 82,76 ms. Nachher lag das Maximum bei 92,19 ms. Der Median der Sichtzeit sank in allen acht Fällen. Die Gesamtzeit p95 stieg in vier Fällen. Die Messung belegt weder eine eindeutige Ursache des ursprünglichen Ausreißers noch eine Obergrenze für Dauerlast.
+
+Alle 16 Spielstände stimmten mit ihrem jeweiligen Replay überein. Die Prüfsummen `wireHash` der entpackten Nachrichten je Platz über 100 Schritte waren vor und nach der Änderung für alle acht Fälle gleich. Das umfasst 5.800 Nachrichten je Variante. Chromium zählt für die Versandmessung mit, der Vergleich der Nachrichten verwendet nur die WebSocket-Testclients.
+
+Mit `EARTH_TICK_METRICS=1` schreibt der Spielprozess `EARTH_TICK` auf stderr. Die Übergabe endet beim Schreiben in den lokalen Stream. Rust schreibt `EARTH_WS` auf stdout und misst Paketprüfung, Kodierung und asynchrones Senden pro Nachricht in µs. Die Zeiten überlappen sich und enthalten keine Empfangsbestätigung. Der Test erwartet je Schritt genau eine Probe pro verbundener Sitzung. Der Rust-Bericht prüft Anzahl und Zeitbudget der Messwerte und liest auch ältere Dateien ohne Phasenmessung. Zur [Reproduktion](#reproduktion) die drei JSON-Dateien sowie die Konsolenausgabe pro Variante getrennt aufbewahren und den Bericht je Image einzeln erzeugen.
+
 ### Full HD am 30.12.2026
 
 Auf dem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 liefen acht Fälle aus demselben Image. Chromium 151.0.7922.34 verwendete Vulkan auf der RTX 5070 Ti. Jedes Replay ergab den gespeicherten Zustand.

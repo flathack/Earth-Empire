@@ -22,7 +22,35 @@ pub struct Run {
     gaps: Vec<f64>,
     tick_ms: Vec<f64>,
     sim_ms: Vec<f64>,
+    phases: Option<Phases>,
     graphics: Option<Graphics>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Phases {
+    view_ms: Vec<f64>,
+    json_ms: Vec<f64>,
+    handoff_ms: Vec<f64>,
+    check_us: Vec<u64>,
+    encode_us: Vec<u64>,
+    send_us: Vec<u64>,
+}
+
+impl Phases {
+    fn valid(&self, run: &Run) -> bool {
+        let frames = 100 * (run.clients + usize::from(run.graphics.is_some()));
+        [&self.check_us, &self.encode_us, &self.send_us]
+            .iter()
+            .all(|v| v.len() == frames)
+            && [&self.view_ms, &self.json_ms, &self.handoff_ms]
+                .iter()
+                .all(|v| v.len() == 100 && v.iter().all(|ms| ms.is_finite() && *ms >= 0.))
+            && (0..100).all(|i| {
+                self.view_ms[i] + self.json_ms[i] + self.handoff_ms[i]
+                    <= run.tick_ms[i] - run.sim_ms[i] + 1e-6
+            })
+    }
 }
 
 #[derive(Deserialize)]
@@ -94,6 +122,7 @@ impl Run {
             || self.gaps.len() != 99 * self.clients
             || self.tick_ms.len() != 100
             || self.sim_ms.len() != 100
+            || self.phases.as_ref().is_some_and(|p| !p.valid(self))
             || self.memory.len() != 5
             || self.memory.contains(&0)
             || self.bytes == 0
@@ -133,6 +162,7 @@ pub fn matrix(runs: &[Run]) -> Result<String, String> {
     let mut below30 = 0;
     let mut devices = Vec::new();
     let mut peaks = String::new();
+    let mut breakdown = String::new();
     for profile in ["EE", "AoC"] {
         for mode in ["8 Clients", "7 Clients + KI", BROWSER_800, BROWSER_HD] {
             let Some(r) = cases.get(&(profile, mode)) else {
@@ -175,6 +205,29 @@ pub fn matrix(runs: &[Run]) -> Result<String, String> {
             {
                 let sim = r.sim_ms[i];
                 writeln!(peaks, "\n{profile} {mode}, längster Schritt {} mit {total:.2} ms gesamt, {sim:.2} ms Simulation und {:.2} ms Broadcast.", i+1, total-sim).unwrap();
+                if let Some(p) = &r.phases {
+                    writeln!(
+                        peaks,
+                        "Davon Sicht {:.2} ms, JSON {:.2} ms und Übergabe {:.2} ms.",
+                        p.view_ms[i], p.json_ms[i], p.handoff_ms[i]
+                    )
+                    .unwrap();
+                }
+            }
+            if let Some(p) = &r.phases {
+                let us =
+                    |samples: &[u64]| p95(&samples.iter().map(|&v| v as f64).collect::<Vec<_>>());
+                writeln!(
+                    breakdown,
+                    "| {profile} | {mode} | {:.2} | {:.2} | {:.2} | {} | {} | {} |",
+                    p95(&p.view_ms),
+                    p95(&p.json_ms),
+                    p95(&p.handoff_ms),
+                    us(&p.check_us),
+                    us(&p.encode_us),
+                    us(&p.send_us)
+                )
+                .unwrap();
             }
             let mem = r
                 .memory
@@ -188,6 +241,10 @@ pub fn matrix(runs: &[Run]) -> Result<String, String> {
     }
     writeln!(report,"\nFehlende Browserläufe {missing} · Schritte über 100 ms {overruns} · gemessene Läufe unter 60 FPS {below60} · davon unter 30 FPS {below30}.").unwrap();
     report.push_str(&peaks);
+    if !breakdown.is_empty() {
+        report.push_str("\n### Zustandsversand p95\n\nSpielprozess in ms pro Schritt, Rust in µs pro Nachricht. Der Versand läuft parallel.\n\n| Profil | Plätze | Sicht | JSON | Übergabe | Prüfung | Kodierung | WebSocket |\n|---|---|---:|---:|---:|---:|---:|---:|\n");
+        report.push_str(&breakdown);
+    }
     for device in devices {
         writeln!(report, "\n{device}").unwrap()
     }
@@ -222,6 +279,7 @@ mod tests {
                     gaps: vec![100.; 99 * clients],
                     tick_ms: vec![20.; 100],
                     sim_ms: vec![7.; 100],
+                    phases: None,
                     graphics: None,
                 });
             }
@@ -263,6 +321,30 @@ mod tests {
         assert!(s.contains("Fehlende Browserläufe 3"));
         assert!(s.contains("unter 60 FPS 1 · davon unter 30 FPS 1"));
         data.last_mut().unwrap().graphics.as_mut().unwrap().cap = 25;
+        assert!(matrix(&data).is_err());
+    }
+
+    #[test]
+    fn verifies_phases_without_charging_parallel_sends_to_the_tick() {
+        let mut data = rows();
+        data[0].phases = Some(Phases {
+            view_ms: vec![3.; 100],
+            json_ms: vec![4.; 100],
+            handoff_ms: vec![1.; 100],
+            check_us: vec![200; 800],
+            encode_us: vec![350; 800],
+            send_us: vec![30000; 800],
+        });
+        assert!(
+            matrix(&data)
+                .unwrap()
+                .contains("| 3.00 | 4.00 | 1.00 | 200 | 350 | 30000 |")
+        );
+        data[0].phases.as_mut().unwrap().view_ms[12] = 10.;
+        assert!(matrix(&data).is_err());
+        data[0].tick_ms[12] = 105.;
+        assert!(matrix(&data).unwrap().contains("Davon Sicht 10.00 ms"));
+        data[0].phases.as_mut().unwrap().check_us.pop();
         assert!(matrix(&data).is_err());
     }
 

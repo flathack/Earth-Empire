@@ -134,18 +134,25 @@ async function run(profile,ai,packed){
     assert.ok(troops.length<2048||troops.some(e=>e.hp<e.maxHp))
     const ticks=logs.split('\n').filter(l=>l.startsWith('EARTH_TICK ')).map(l=>JSON.parse(l.slice(11))).slice(0,100)
     assert.deepEqual(ticks.map(t=>t.tick),Array.from({length:100},(_,i)=>i+1))
+    const sockets=logs.split('\n').filter(l=>l.startsWith('EARTH_WS ')).map(l=>JSON.parse(l.slice(9)))
+      .filter(s=>s.tick>=1&&s.tick<=100).sort((a,b)=>a.tick-b.tick)
+    const peers=clients.length+Number(render)
+    assert.deepEqual(sockets.map(s=>s.tick),Array.from({length:100*peers},(_,i)=>1+Math.floor(i/peers)))
+    const phases={viewMs:ticks.map(t=>t.viewMs),jsonMs:ticks.map(t=>t.jsonMs),handoffMs:ticks.map(t=>t.handoffMs),
+      checkUs:sockets.map(s=>s.checkUs),encodeUs:sockets.map(s=>s.encodeUs),sendUs:sockets.map(s=>s.sendUs)}
+    for(const samples of Object.values(phases))assert.ok(samples.every(v=>Number.isFinite(v)&&v>=0))
     const digest=createHash('sha256')
     for(const stream of streams)digest.update(stream.digest())
     const wireHash=digest.digest('hex')
     assert.equal(compressed,packed?frames:0)
-    console.log(JSON.stringify({profile,compressed,decoded,wireHash,clients:clients.length,aiOrders,frames,bytes,memory,gapP95:p95(gaps),
+    console.log(JSON.stringify({profile,phaseP95:Object.fromEntries(Object.entries(phases).map(([k,v])=>[k,p95(v)])),compressed,decoded,wireHash,clients:clients.length,aiOrders,frames,bytes,memory,gapP95:p95(gaps),
       simP95:p95(ticks.map(t=>t.simulationMs)),broadcastP95:p95(ticks.map(t=>t.broadcastMs)),
       totalP95:p95(ticks.map(t=>t.totalMs)),over100:ticks.filter(t=>t.totalMs>100).length,
       maxMs:+Math.max(...ticks.map(t=>t.totalMs)).toFixed(2),survivors:troops.length,tick:saved.game.tick,hash}))
     assert.equal(frames,clients.length*100)
     if(packed)results.push({profile,image,mapType,seed,startEpoch,stock,ai,aiOrders,clients:clients.length,
       soldiers:start.game.entities.filter(e=>e.type==='soldier').length,frames,bytes,decoded,memory,
-      gaps,tickMs:ticks.map(t=>t.totalMs),simMs:ticks.map(t=>t.simulationMs),graphics})
+      gaps,tickMs:ticks.map(t=>t.totalMs),simMs:ticks.map(t=>t.simulationMs),phases,graphics})
     return {decoded,wireHash}
   }finally{
     await browser?.close()
