@@ -63,6 +63,25 @@ pub const HULLS: [Hull; 6] = [
     },
 ];
 
+pub const FERRY_FAMILY: u32 = 9;
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_count() -> u32 {
+    HULLS.len() as u32
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_object(level: u32) -> u32 {
+    HULLS.get(level as usize).map_or(0, |h| h.object)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_epoch(level: u32) -> u32 {
+    HULLS.get(level as usize).map_or(0, |h| h.epoch)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_family() -> u32 {
+    FERRY_FAMILY
+}
+
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn ferry_upgrade(epoch: u32, expansion: bool, level: u32) -> u32 {
     HULLS
@@ -254,6 +273,30 @@ pub fn landing(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ferry_catalogue_uses_combat_ids_and_unlock_epochs() {
+        assert_eq!(ferry_count(), 6);
+        assert_eq!(ferry_family(), 9);
+        for (i, (object, epoch)) in [(313, 2), (110, 3), (111, 4), (112, 8), (113, 10), (114, 13)]
+            .into_iter()
+            .enumerate()
+        {
+            let level = i as u32;
+            assert_eq!(ferry_object(level), object);
+            assert_eq!(ferry_epoch(level), epoch);
+            if level > 0 {
+                for expansion in [false, true] {
+                    assert_eq!(ferry_upgrade(epoch - 1, expansion, level - 1), 0);
+                    assert!(ferry_upgrade(epoch, expansion, level - 1) > 0);
+                }
+            }
+        }
+        for level in [ferry_count(), u32::MAX] {
+            assert_eq!(ferry_object(level), 0);
+            assert_eq!(ferry_epoch(level), 0);
+        }
+    }
+
     #[test]
     fn full_party_or_none_with_a_blocked_centre() {
         let plan = |n, z| {

@@ -12,10 +12,10 @@ node --test tests/model-inventory.test.js
 
 | Profil | Objekte | Gebäude | Einheiten inkl. Bootsrefits | Epochenzeilen |
 | --- | ---: | ---: | ---: | ---: |
-| EE | 103 | 22 | 81 | 625 |
-| AoC | 104 | 22 | 82 | 688 |
+| EE | 109 | 22 | 87 | 675 |
+| AoC | 110 | 22 | 88 | 744 |
 
-Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`) und Personen (`person`). Die Transportfähre nutzt dasselbe Bootsobjekt mit einer eigenen Transportvariante. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
+Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Bei gleicher Epoche verwenden sie dasselbe Transportmodell. Für alle sechs gibt es vier gemeinsame Epochenstile und ein gemeinsames Wrack. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 
 Für jedes der elf Kriegsschiffe enthält die JSON-Ausgabe die Flottenstufe sowie Modul und Funktion für das fahrende Schiff und sein [Wrack](#wracks-der-kriegsschiffe). Die Tests laden diese Module, erzeugen beide Modelle und prüfen die Zuordnung von Schleuderer, Rudern, Flagge oder Buggeschütz. Die Epochenzeilen zählen mögliche Modelle ab der jeweiligen Freischaltung. Ein vollständiger Eintrag sagt noch nichts über die Qualität der Nahansicht aus.
 
@@ -382,8 +382,10 @@ Für den Epochenwechsel lädt [web/view.js](../web/view.js) die Modelle der näc
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
 | `epoch-variants` | 0 | 0 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
+| `upgrade-variants` | 5 | 5 | Den fünf Transportbootaufwertungen fehlt jeweils eine eigene Rumpfform. |
+| `wreck-variants` | 5 | 5 | Die fünf aufgewerteten Transportboote verwenden das Wrack des Grundmodells. |
 
-Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen inzwischen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände; die Ventpositionen stehen in `web/damage-fx.js`. Das Inventar meldet derzeit keine fehlenden Modellvarianten mehr (`missing: none`). Die Inventarprüfung zählt fehlende Varianten weiterhin offen aus, statt sie als vorhanden zu zählen; ein unbekanntes oder nicht zugeordnetes Objekt führt zu einem Fehler und Exitcode 1. Die visuelle Schlachtabnahme, der Vergleich im selben Licht und die Speicher-/Texturmessungen bleiben als Abnahme von #85 offen.
+Alle 22 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände. Die Positionen stehen in `web/damage-fx.js`. Die noch fehlenden Transportvarianten werden unter [#271](https://github.com/flathack/Earth-Empire/issues/271) verfolgt. Ein unbekanntes oder nicht zugeordnetes Objekt führt zu einem Fehler und Exitcode 1. Die visuelle Schlachtabnahme, der Vergleich im selben Licht und die Speicher- und Texturmessungen bleiben für #85 offen.
 
 ## Abgrenzung
 

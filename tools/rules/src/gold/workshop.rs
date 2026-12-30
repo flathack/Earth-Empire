@@ -1,5 +1,5 @@
 //! Static cross-check only. Byte 245 is a marker, not a runtime availability rule.
-use super::{Database, Event, Profile, Result, indexed, number};
+use super::{Database, DockLine, Event, Profile, Result, indexed, number};
 use earth_sim::siege;
 use std::collections::BTreeMap;
 
@@ -35,13 +35,16 @@ fn workshop(mut tree: &[u8], ages: u32, width: usize) -> Result<BTreeMap<u32, Te
                 continue;
             }
             let key = number(&row[104..]);
-            if let Some(index) = super::DOCK
-                .iter()
-                .position(|r| key != 0 && (key == r[0] || key == r[2]))
-            {
-                super::frigate_tech(row, sites, age, ages, index)?;
-                if !dock.insert(key) {
-                    return Err("duplicate frigate technology");
+            for line in [DockLine::Frigate, DockLine::Ferry] {
+                if let Some(index) = line
+                    .keys()
+                    .iter()
+                    .position(|r| key != 0 && (key == r[0] || key == r[2]))
+                {
+                    super::dock_tech(row, sites, age, ages, line, index)?;
+                    if !dock.insert(key) {
+                        return Err("duplicate dock technology");
+                    }
                 }
             }
             let entry = Tech {
@@ -84,8 +87,9 @@ fn workshop(mut tree: &[u8], ages: u32, width: usize) -> Result<BTreeMap<u32, Te
     if !tree.is_empty() {
         return Err("trailing technology data");
     }
-    if ages >= earth_sim::navy::raft_epoch() && dock.len() != 2 * super::DOCK.len() - 1 {
-        return Err("missing frigate technology");
+    let expected = (super::FRIGATES.len() + super::FERRIES.len()) * 2 - 2;
+    if ages >= earth_sim::navy::raft_epoch() && dock.len() != expected {
+        return Err("missing dock technology");
     }
     Ok(rows)
 }

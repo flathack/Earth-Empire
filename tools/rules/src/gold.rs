@@ -2,7 +2,7 @@
 //! External codes and array positions occupy different namespaces.
 mod workshop;
 use earth_rules::Profile;
-use earth_sim::navy;
+use earth_sim::{navy, transport};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
 
@@ -191,7 +191,7 @@ fn indexed(data: &[u8], width: usize, offset: usize, id: u32) -> Result<&[u8]> {
 
 // Production key/id, upgrade key/id, event slot and projectile, by hull.
 #[rustfmt::skip]
-const DOCK: [[u32;6];11] = [
+const FRIGATES: [[u32;6];11] = [
     [2001,457,0,0,0,256],
     [3041,842,3042,843,347,716],
     [4035,459,4084,713,365,716],
@@ -205,39 +205,89 @@ const DOCK: [[u32;6];11] = [
     [13040,668,13042,719,381,u32::MAX],
 ];
 
+// The two chains have different build costs but the same event format.
+// The projectile field must be empty for the unarmed transports.
+#[rustfmt::skip]
+const FERRIES: [[u32;6];transport::HULLS.len()] = [
+    [2002,462,0,0,0,u32::MAX],
+    [3039,657,3081,699,337,u32::MAX],
+    [4108,464,4109,700,339,u32::MAX],
+    [8020,466,8081,701,341,u32::MAX],
+    [10028,468,10027,702,343,u32::MAX],
+    [13095,465,13096,703,345,u32::MAX],
+];
+
+#[derive(Clone, Copy)]
+enum DockLine {
+    Frigate,
+    Ferry,
+}
+
+impl DockLine {
+    fn keys(self) -> &'static [[u32; 6]] {
+        match self {
+            Self::Frigate => &FRIGATES,
+            Self::Ferry => &FERRIES,
+        }
+    }
+
+    fn object(self, level: u32) -> u32 {
+        match self {
+            Self::Frigate => navy::frigate_object(level),
+            Self::Ferry => transport::ferry_object(level),
+        }
+    }
+}
+
 // Called from the bounded technology reader before the workshop-site filter.
-fn frigate_tech(row: &[u8], sites: &[u8], age: u32, ages: u32, index: usize) -> Result<()> {
+fn dock_tech(
+    row: &[u8],
+    sites: &[u8],
+    age: u32,
+    ages: u32,
+    line: DockLine,
+    index: usize,
+) -> Result<()> {
     let get = |offset: usize| number(&row[offset..]);
     let level = index as u32;
-    let [build, build_id, upgrade, upgrade_id, slot, _] = DOCK[index];
-    let (key, id, event, kind, object, wood, iron, ticks, previous) =
-        if index > 0 && get(104) == upgrade {
+    let keys = line.keys();
+    let [build, build_id, upgrade, upgrade_id, slot, _] = keys[index];
+    let upgrading = index > 0 && get(104) == upgrade;
+    let (key, id, event, kind, object, previous) = if upgrading {
+        (upgrade, upgrade_id, slot, 7, 0, keys[index - 1][2])
+    } else {
+        (build, build_id, 0, 1, line.object(level), upgrade)
+    };
+    let (epoch, wood, iron, ticks) = match line {
+        DockLine::Frigate if upgrading => {
             let cost = navy::frigate_cost(level);
             (
-                upgrade,
-                upgrade_id,
-                slot,
-                7,
-                0,
+                navy::frigate_epoch(level),
                 cost,
                 cost,
                 navy::frigate_ticks(level),
-                DOCK[index - 1][2],
             )
-        } else {
-            (
-                build,
-                build_id,
-                0,
-                1,
-                navy::frigate_object(level),
-                navy::raft_wood(),
-                navy::raft_iron(),
-                navy::raft_ticks(),
-                upgrade,
-            )
-        };
-    if age != navy::frigate_epoch(level)
+        }
+        DockLine::Frigate => (
+            navy::frigate_epoch(level),
+            navy::raft_wood(),
+            navy::raft_iron(),
+            navy::raft_ticks(),
+        ),
+        DockLine::Ferry if upgrading => (
+            transport::ferry_epoch(level),
+            transport::HULLS[index].upgrade_wood,
+            0,
+            transport::ferry_upgrade_ticks(),
+        ),
+        DockLine::Ferry => (
+            transport::ferry_epoch(level),
+            transport::ferry_wood(),
+            0,
+            transport::ferry_ticks(),
+        ),
+    };
+    if age != epoch
         || sites != 36u32.to_le_bytes()
         || [100, 104, 108, 112, 116].map(get) != [id, key, age - 1, ages, event]
         || get(172) != object
@@ -247,28 +297,30 @@ fn frigate_tech(row: &[u8], sites: &[u8], age: u32, ages: u32, index: usize) -> 
         || get(152) != ticks * 500
         || [156, 160, 164, 168].map(get) != [previous, 0, 0, 0]
     {
-        return Err("unexpected frigate technology record");
+        return Err("unexpected dock technology record");
     }
     Ok(())
 }
 
-fn frigate_effects(index: usize, db: &Database, effects: &[u8], stride: usize) -> Result<()> {
-    let [build, _, _, _, slot, _] = DOCK[index];
-    let event = db.event_slots.get(&slot).ok_or("missing frigate event")?;
-    let chain = db.chains.get(event).ok_or("missing frigate effect chain")?;
+fn dock_effects(
+    line: DockLine,
+    index: usize,
+    db: &Database,
+    effects: &[u8],
+    stride: usize,
+) -> Result<()> {
+    let keys = line.keys();
+    let [build, _, _, _, slot, _] = keys[index];
+    let event = db.event_slots.get(&slot).ok_or("missing dock event")?;
+    let chain = db.chains.get(event).ok_or("missing dock effect chain")?;
     let level = index as u32;
     let none = u32::MAX;
     let mut expected = vec![
         [8, build, none, none],
-        [9, DOCK[index - 1][0], none, none],
-        [
-            19,
-            build,
-            navy::frigate_object(level - 1),
-            navy::frigate_object(level),
-        ],
+        [9, keys[index - 1][0], none, none],
+        [19, build, line.object(level - 1), line.object(level)],
     ];
-    if let Some(next) = DOCK.get(index + 1) {
+    if let Some(next) = keys.get(index + 1) {
         expected.push([8, next[2], none, none]);
     }
     let mut actual = chain
@@ -281,7 +333,7 @@ fn frigate_effects(index: usize, db: &Database, effects: &[u8], stride: usize) -
     actual.sort_unstable();
     expected.sort_unstable();
     if actual != expected {
-        return Err("frigate upgrade effects mismatch");
+        return Err("dock upgrade effects mismatch");
     }
     Ok(())
 }
@@ -297,10 +349,10 @@ fn check_objects(
         Profile::EE => (1948, 68, 157),
         Profile::AoC => (1960, 88, 181),
     };
-    if navy::frigate_count() as usize != DOCK.len() {
+    if navy::frigate_count() as usize != FRIGATES.len() {
         return Err("frigate level count mismatch");
     }
-    for (index, entry) in DOCK.iter().enumerate() {
+    for (index, entry) in FRIGATES.iter().enumerate() {
         let level = index as u32;
         let hull = indexed(objects, width, 116, navy::frigate_object(level))?;
         let field = |offset: usize| number(&hull[offset..]);
@@ -323,7 +375,7 @@ fn check_objects(
             return Err("frigate object mismatch");
         }
         if index > 0 {
-            frigate_effects(index, db, effects, stride)?;
+            dock_effects(DockLine::Frigate, index, db, effects, stride)?;
         }
     }
     println!(
@@ -344,15 +396,29 @@ fn check_objects(
             return Err("fishing speed mismatch");
         }
     }
-    for hull in earth_sim::transport::HULLS {
+    for (index, hull) in transport::HULLS.iter().enumerate() {
         let ferry = indexed(objects, width, 116, hull.object)?;
+        if number(&ferry[112..]) != hull.epoch
+            || number(&ferry[120..]) != hull.hp
+            || number(&ferry[192..]) != 0
+            || number(&ferry[220..]) != FERRIES[index][5]
+        {
+            return Err("transport object mismatch");
+        }
         if number(&ferry[148..]) != (hull.speed_hundredths as f32 / 100.).to_bits() {
             return Err("transport speed mismatch");
         }
         if number(&ferry[432..]) != hull.slots {
             return Err("transport capacity mismatch");
         }
+        if index > 0 {
+            dock_effects(DockLine::Ferry, index, db, effects, stride)?;
+        }
     }
+    println!(
+        "{:?}: 6 ferry hulls and training records, 5 upgrades and effect chains verified",
+        catalogue.profile
+    );
     let families = catalogue.object_families();
     for (&id, &family) in &families {
         let row = indexed(objects, width, 116, id.into())?;
@@ -479,13 +545,13 @@ mod tests {
             row[at..at + 4].copy_from_slice(&value.to_le_bytes());
         }
         let dock = 36u32.to_le_bytes();
-        assert_eq!(frigate_tech(&row, &dock, 2, 14, 0), Ok(()));
-        assert!(frigate_tech(&row, &dock, 2, 15, 0).is_err());
-        assert!(frigate_tech(&row, &63u32.to_le_bytes(), 2, 14, 0).is_err());
+        assert_eq!(dock_tech(&row, &dock, 2, 14, DockLine::Frigate, 0), Ok(()));
+        assert!(dock_tech(&row, &dock, 2, 15, DockLine::Frigate, 0).is_err());
+        assert!(dock_tech(&row, &63u32.to_le_bytes(), 2, 14, DockLine::Frigate, 0).is_err());
         for at in (124..=172).step_by(4) {
             let mut changed = row;
             changed[at] ^= 1;
-            assert!(frigate_tech(&changed, &dock, 2, 14, 0).is_err());
+            assert!(dock_tech(&changed, &dock, 2, 14, DockLine::Frigate, 0).is_err());
         }
     }
 
@@ -507,11 +573,76 @@ mod tests {
             row[at..at + 4].copy_from_slice(&value.to_le_bytes());
         }
         let dock = 36u32.to_le_bytes();
-        assert_eq!(frigate_tech(&row, &dock, 4, 14, 2), Ok(()));
+        assert_eq!(dock_tech(&row, &dock, 4, 14, DockLine::Frigate, 2), Ok(()));
         for at in [116, 124, 144, 152, 156, 172, 188, 245] {
             let mut changed = row;
             changed[at] ^= 1;
-            assert!(frigate_tech(&changed, &dock, 4, 14, 2).is_err());
+            assert!(dock_tech(&changed, &dock, 4, 14, DockLine::Frigate, 2).is_err());
+        }
+    }
+
+    #[test]
+    fn ferry_training_and_upgrade_use_wood_and_distinct_prerequisites() {
+        let dock = 36u32.to_le_bytes();
+        for [id, key, slot, wood, ms, previous, object, kind] in [
+            [466u32, 8020, 0, 250, 50000, 8081, 112, 1],
+            [701, 8081, 341, 90, 75000, 4109, 0, 7],
+        ] {
+            let mut row = [0; 272];
+            for (at, value) in [
+                (100, id),
+                (104, key),
+                (108, 7),
+                (112, 15),
+                (116, slot),
+                (124, wood),
+                (152, ms),
+                (156, previous),
+                (172, object),
+                (188, kind),
+            ] {
+                row[at..at + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            assert_eq!(dock_tech(&row, &dock, 8, 15, DockLine::Ferry, 3), Ok(()));
+            for at in [104, 108, 112, 116, 124, 144, 148, 152, 156, 172, 188, 245] {
+                let mut changed = row;
+                changed[at] ^= 1;
+                assert!(dock_tech(&changed, &dock, 8, 15, DockLine::Ferry, 3).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn ferry_effects_require_the_correct_replacement_and_next_unlock() {
+        let none = u32::MAX;
+        let mut effects = vec![0; 4 * 68];
+        let mut db = Database {
+            event_slots: BTreeMap::from([(337, Event(1))]),
+            slots: BTreeMap::new(),
+            chains: BTreeMap::new(),
+        };
+        for (i, values) in [
+            [8, 3039, none, none],
+            [9, 2002, none, none],
+            [8, 4109, none, none],
+            [19, 3039, 313, 110],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let effect = Effect(i as u32 + 10);
+            db.slots.insert(effect, Slot(i));
+            db.chains.entry(Event(1)).or_default().push(effect);
+            for (offset, value) in [32, 40, 20, 24].into_iter().zip(values) {
+                let at = i * 68 + offset;
+                effects[at..at + 4].copy_from_slice(&value.to_le_bytes());
+            }
+        }
+        assert_eq!(dock_effects(DockLine::Ferry, 1, &db, &effects, 68), Ok(()));
+        for at in [40, 68 + 40, 2 * 68 + 40, 3 * 68 + 20, 3 * 68 + 24] {
+            effects[at] ^= 1;
+            assert!(dock_effects(DockLine::Ferry, 1, &db, &effects, 68).is_err());
+            effects[at] ^= 1;
         }
     }
 

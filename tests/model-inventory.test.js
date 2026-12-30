@@ -95,7 +95,9 @@ for(const profile of ['EE','AoC']){
       }else if(unit.family==='vessel'){
         assert.deepEqual(unit.missing.filter(gap=>gap!=='epoch-variants'),[])
         assert.ok(wreckModel(false,0)&&wreckModel(true,0))
-        assert.ok(unit.variants?.includes('transport')&&unit.variants?.includes('refit-levels-0-4'))
+        assert.deepEqual(unit.variants,['fishing','refit-levels-0-4'])
+      }else if(unit.family==='transport'){
+        assert.deepEqual(unit.missing,unit.ferryLevel?['upgrade-variants','wreck-variants']:[])
       }else{
         assert.equal(unit.missing.includes('death-animation'),false,unit.id)
         assert.ok(unit.animations.includes('death'),unit.id)
@@ -106,12 +108,47 @@ for(const profile of ['EE','AoC']){
     assert.equal(first.missing['mount-model'],undefined)
     assert.equal(first.missing['death-animation'],undefined)
     assert.equal(first.missing['wreck-model'],undefined)
-    assert.equal(first.missing['upgrade-variants'],undefined)
-    assert.deepEqual(Object.keys(first.missing).sort(),[])
+    assert.deepEqual(first.missing,{'upgrade-variants':5,'wreck-variants':5})
     const text=report(profile)
     assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
-    assert.match(text,/missing: none/)
+    assert.match(text,/missing: upgrade-variants=5, wreck-variants=5/)
     assert.ok(!text.includes('ERROR'))
+  })
+
+  test(profile+' transport upgrades share the base hull at a fixed epoch and a common wreck',async()=>{
+    const {objects,maxEpoch}=inventory(profile)
+    const ferries=objects.filter(o=>o.family==='transport')
+    assert.equal(ferries.length,6)
+    const geometry=node=>{
+      const meshes=[]
+      node.traverse(part=>{if(part.isMesh)meshes.push(part.geometry.uuid)})
+      assert.ok(meshes.length>0)
+      return meshes
+    }
+    const team=0x4398cc
+    const base=geometry(wreckModel(true,0))
+    assert.notDeepEqual(base,geometry(wreckModel(false,0)))
+    const styles=new Set()
+    for(const [level,from] of [2,3,4,8,10,13].entries()){
+      const ship=ferries.find(o=>o.ferryLevel===level)
+      assert.equal(ship.id,level?'transport-'+level:'transport')
+      assert.equal(ship.site,'dock')
+      assert.equal(ship.sharedModel,'transport')
+      assert.equal(ship.sharedWreck,'transport')
+      assert.deepEqual(ship.epochs,Array.from({length:maxEpoch-from+1},(_,i)=>from+i))
+      const build=(await import('../'+ship.module))[ship.builder]
+      const wreck=(await import('../'+ship.wreckModule))[ship.wreckBuilder]
+      assert.equal(build,fishingModel)
+      assert.equal(wreck,wreckModel)
+      assert.deepEqual(geometry(wreck(true,level)),base)
+      for(const epoch of ship.epochs){
+        const hull=geometry(build('boat',team,true,level,epoch))
+        assert.deepEqual(hull,geometry(build('boat',team,true,0,epoch)))
+        assert.notDeepEqual(hull,geometry(build('boat',team,false,0,epoch)))
+        styles.add(hull.join('/'))
+      }
+    }
+    assert.equal(styles.size,4)
   })
 
   test(profile+' warship inventory selects the real models and wrecks across all epochs',async()=>{
@@ -148,8 +185,8 @@ for(const profile of ['EE','AoC']){
 
 test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
-  assert.match(text,/EE: 103 objects, 22 buildings, 81 units, 625 epoch rows/)
-  assert.match(text,/AoC: 104 objects, 22 buildings, 82 units, 688 epoch rows/)
+  assert.match(text,/EE: 109 objects, 22 buildings, 87 units, 675 epoch rows/)
+  assert.match(text,/AoC: 110 objects, 22 buildings, 88 units, 744 epoch rows/)
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])

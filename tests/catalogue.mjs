@@ -11,12 +11,31 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 22 buildings, 77 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 22 buildings, 78 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 22 buildings, 83 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 22 buildings, 84 units, 98 technologies, 15 ages/)
 // These independent fixtures catch accidental changes shared by the Rust
 // auditor and the WASM-backed projection, in particular the AT currency swap.
 for(const cat of source){
-  const fleet=cat.units.filter(u=>u.site==='dock'&&u.id!=='boat')
+  const ferries=cat.units.filter(u=>u.cargo)
+  assert.equal(ferries.length,6)
+  for(const [level,[object,from,hp,capacity,speed,wood]] of [
+    [313,2,120,10,60,0],[110,3,200,10,70,30],[111,4,360,12,65,45],
+    [112,8,530,14,70,90],[113,10,750,14,70,110],[114,13,920,14,70,155],
+  ].entries()){
+    const ferry=ferries[level]
+    assert.equal(ferry.id,level?'transport-'+level:'transport')
+    assert.equal(ferry.site,'dock')
+    assert.equal(ferry.family,9)
+    assert.equal(ferry.object,object)
+    assert.equal(ferry.from,from)
+    assert.equal(ferry.to,cat.profile==='EE'?14:15)
+    assert.deepEqual(ferry.cargo,{hp,capacity,speed})
+    assert.deepEqual(ferry.price,{wood:250})
+    assert.equal(ferry.ticks,100)
+    assert.equal(ferry.previous,ferries[level-1]?.id)
+    assert.deepEqual(ferry.upgrade,level?{price:{wood},ticks:150}:undefined)
+  }
+  const fleet=cat.units.filter(u=>u.site==='dock'&&u.id!=='boat'&&!u.cargo)
   assert.equal(fleet.length,11)
   const ids=[242,253,252,324,255,205,249,258,193,246,234]
   const epochs=[2,3,4,5,6,7,8,9,10,11,13]
@@ -60,6 +79,7 @@ const fort=c=>c.research.find(r=>r.id==='fortification6')
 const ram=c=>c.units.find(u=>u.id==='ram')
 const heavy=c=>c.units.find(u=>u.id==='heavy-ram')
 const hull=(cat,id='frigate-10')=>cat.units.find(u=>u.id===id)
+const ferry=(cat,level=5)=>cat.units.find(u=>u.id===(level?'transport-'+level:'transport'))
 const cases=[
   [c=>c.version=2,/unsupported/],
   [c=>c.units=c.units.filter(u=>u.id!=='frigate-10'),/invalid frigate count/],
@@ -141,13 +161,30 @@ const cases=[
   [c=>c.ages[5].prerequisites[1]++,/invalid age/],
   [c=>c.ages.at(-1).prerequisites.pop(),/invalid age/],
   [c=>c.ages[3].ms++,/invalid age/],
-  [c=>c.transport.id='boat',/duplicate id/],
-  [c=>c.transport.base='unknown',/transport variant/],
-  [c=>c.transport.site='town',/transport variant/],
-  [c=>c.transport.capacity++,/transport variant/],
-  [c=>c.transport.hp++,/transport variant/],
-  [c=>c.transport.price.gold=1,/transport variant/],
-  [c=>c.transport.ticks++,/transport variant/],
+  [c=>c.version=3,/unsupported/],
+  [c=>c.transport={id:'transport'},/unknown field/],
+  [c=>ferry(c).id='boat',/duplicate id/],
+  [c=>ferry(c).id='transport-6',/missing transport/],
+  [c=>c.units=c.units.filter(u=>u.id!=='transport-5'),/invalid transport count/],
+  [c=>delete ferry(c).cargo,/invalid transport count/],
+  [c=>hull(c).cargo=ferry(c).cargo,/invalid transport count/],
+  [c=>ferry(c).cargo.capacity++,/invalid transport/],
+  [c=>ferry(c,0).cargo.hp++,/invalid transport/],
+  [c=>ferry(c,2).cargo.speed=70,/invalid transport/],
+  [c=>ferry(c).cargo.limit=9,/unknown field/],
+  [c=>ferry(c).family=8,/invalid transport/],
+  [c=>ferry(c).object=65000,/invalid transport/],
+  [c=>ferry(c).from=12,/invalid transport/],
+  [c=>ferry(c,3).to--,/invalid transport/],
+  [c=>ferry(c).site='town',/conflicting upgrade/],
+  [c=>ferry(c).price.gold=1,/invalid transport/],
+  [c=>ferry(c,0).price.wood++,/invalid transport/],
+  [c=>ferry(c).ticks++,/invalid transport/],
+  [c=>ferry(c,1).previous='boat',/invalid transport/],
+  [c=>{delete ferry(c).previous;delete ferry(c).upgrade},/invalid transport/],
+  [c=>ferry(c).upgrade.ticks++,/invalid transport/],
+  [c=>ferry(c,4).upgrade.price.wood++,/invalid transport/],
+  [c=>ferry(c,2).upgrade.price.iron=1,/invalid transport/],
   [c=>c.refits[0].object=c.units[0].object,/invalid refit/],
   [c=>c.refits.reverse(),/invalid refit/],
   [c=>c.refits.pop(),/invalid fishing line/],

@@ -58,6 +58,7 @@ pub struct Unit {
     ticks: u32,
     previous: Option<Id>,
     upgrade: Option<Upgrade>,
+    cargo: Option<Cargo>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -130,14 +131,10 @@ struct Refit {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Transport {
-    id: Id,
-    base: Id,
-    site: Id,
-    price: Cost,
-    ticks: u32,
+struct Cargo {
     capacity: u32,
     hp: u32,
+    speed: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -150,7 +147,6 @@ pub struct Catalogue {
     pub research: Vec<Research>,
     pub ages: Vec<Age>,
     refits: Vec<Refit>,
-    transport: Transport,
 }
 
 impl Cost {
@@ -225,11 +221,62 @@ impl Catalogue {
         pairs
     }
 
+    fn check_ferries(&self, max: u8) -> Result<(), String> {
+        let ferries: BTreeMap<_, _> = self
+            .units
+            .iter()
+            .filter_map(|u| u.cargo.as_ref().map(|cargo| (u.id.0.as_str(), (u, cargo))))
+            .collect();
+        if ferries.len() != transport::HULLS.len() {
+            return Err("invalid transport count".into());
+        }
+        let wood = |wood| Cost {
+            wood,
+            ..Cost::default()
+        };
+        let mut previous = None;
+        for (level, hull) in transport::HULLS.iter().enumerate() {
+            let id = if level == 0 {
+                "transport".to_owned()
+            } else {
+                format!("transport-{level}")
+            };
+            let &(unit, cargo) = ferries
+                .get(id.as_str())
+                .ok_or_else(|| format!("missing transport {id}"))?;
+            let valid_upgrade = match &unit.upgrade {
+                None => level == 0,
+                Some(step) => {
+                    level != 0
+                        && step.ticks == transport::ferry_upgrade_ticks()
+                        && step.price == wood(hull.upgrade_wood)
+                }
+            };
+            if unit.site.0 != "dock"
+                || u32::from(unit.object.0) != hull.object
+                || u32::from(unit.family.0) != transport::FERRY_FAMILY
+                || u32::from(unit.from) != hull.epoch
+                || unit.to != max
+                || unit.price != wood(transport::ferry_wood())
+                || unit.ticks != transport::ferry_ticks()
+                || unit.previous.as_ref() != previous
+                || cargo.hp != hull.hp
+                || cargo.capacity != hull.slots
+                || cargo.speed != hull.speed_hundredths
+                || !valid_upgrade
+            {
+                return Err(format!("invalid transport {id}"));
+            }
+            previous = Some(&unit.id);
+        }
+        Ok(())
+    }
+
     fn check_frigates(&self, max: u8) -> Result<(), String> {
         let fleet: BTreeMap<_, _> = self
             .units
             .iter()
-            .filter(|u| u.site.0 == "dock" && u.id.0 != "boat")
+            .filter(|u| u.site.0 == "dock" && u.id.0 != "boat" && u.cargo.is_none())
             .map(|u| (u.id.0.as_str(), u))
             .collect();
         if fleet.len() != navy::frigate_count() as usize {
@@ -285,7 +332,7 @@ impl Catalogue {
             Profile::EE => (14, 55),
             Profile::AoC => (15, 60),
         };
-        if self.version != 3
+        if self.version != 4
             || self.ages.len() != max as usize
             || self.units.is_empty()
             || self.research.is_empty()
@@ -299,7 +346,6 @@ impl Catalogue {
             .map(|b| &b.id)
             .chain(self.units.iter().map(|u| &u.id))
             .chain(self.research.iter().map(|r| &r.id))
-            .chain([&self.transport.id])
         {
             if id.0.is_empty() || !ids.insert(id) {
                 return Err(format!("empty or duplicate id {}", id.0));
@@ -816,6 +862,7 @@ impl Catalogue {
                 return Err(format!("invalid age {}", age.epoch));
             }
         }
+        self.check_ferries(max)?;
         self.check_frigates(max)?;
         let boat = self
             .units
@@ -853,17 +900,6 @@ impl Catalogue {
             {
                 return Err(format!("invalid refit {}", i + 1));
             }
-        }
-        let ferry = &self.transport;
-        if ferry.id.0 != "transport"
-            || ferry.base != boat.id
-            || ferry.site != boat.site
-            || ferry.price != wood(transport::ferry_wood())
-            || ferry.ticks != transport::ferry_ticks()
-            || ferry.hp != transport::ferry_hp(0)
-            || ferry.capacity != transport::ferry_slots(0)
-        {
-            return Err("invalid transport variant".into());
         }
         Ok(())
     }

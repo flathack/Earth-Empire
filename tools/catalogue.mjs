@@ -50,18 +50,27 @@ export function catalogue(profile){
     id:frigateLabels[level].id,object,from:epoch,to:endEpoch,price,ticks,
     previous:frigateLabels[level-1]?.id,upgrade:upgrade??undefined,
   }))
-  validateTiers(fleet,endEpoch)
+  const ferryId=level=>level?'transport-'+level:'transport'
+  const ferries=Array.from({length:kernel.ferry_count()},(_,level)=>{
+    const from=kernel.ferry_epoch(level)
+    return {
+      id:ferryId(level),object:kernel.ferry_object(level),family:kernel.ferry_family(),
+      site:'dock',from,to:endEpoch,price:{wood:kernel.ferry_wood()},ticks:kernel.ferry_ticks(),
+      cargo:{hp:kernel.ferry_hp(level),capacity:kernel.ferry_slots(level),speed:kernel.ferry_speed(level)},
+      previous:level?ferryId(level-1):undefined,
+      upgrade:level?{price:{wood:kernel.ferry_upgrade(from,expansion,level-1)},ticks:kernel.ferry_upgrade_ticks()}:undefined,
+    }
+  })
+  validateTiers([...fleet,...ferries],endEpoch)
   const villager=structureID(profile,'villager')
   return {
-    version:3,profile,buildings,ages,refits,
-    transport:{id:'transport',base:'boat',site:'dock',price:costs.transport,ticks:duration.transport,
-      capacity:kernel.ferry_slots(0),hp:kernel.ferry_hp(0)},
+    version:4,profile,buildings,ages,refits,
     units:[...list.map(unit('barracks')),...range.map(unit('archery')),...siege.map(unit('siege')),
       ...['priest','prophet'].map(id=>unit('temple')({id,object:structureID(profile,id),
         from:1,to:endEpoch,price:costs[id],ticks:duration[id]})),
       unit('dock')({id:'boat',object:structureID(profile,'boat'),from:2,to:profile==='EE'?14:15,
         price:costs.boat,ticks:duration.boat}),
-      ...fleet,
+      ...fleet,...ferries,
       {id:'villager',object:villager,family:targetFamily(villager),site:'town',
         from:1,to:profile==='EE'?14:15,price:costs.villager,ticks:duration.villager}],
     research:technologies.filter(t=>t.epoch<=endEpoch).map(tech=>({

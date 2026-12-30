@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-[Kriegsflöße](docs/ernte.md#kriegsfloß) ab Epoche II sind in EE und AoC spielbar (#264). [Zehn Flottenaufwertungen](docs/ernte.md#fregatten) bis Epoche XIII sind integriert. Alle elf Rümpfe haben [eigene Wracks](docs/modelle.md#wracks-der-kriegsschiffe) (#267). Der [Regelkatalog](docs/regelkatalog.md) und das [Modellinventar](docs/modelle.md) erfassen alle elf Stufen (#269). Laufzeitvergleich (#266) und Deckdetails (#268) stehen aus. Weitere Schiffsklassen und Luftkampf bleiben in #75 offen.
+[Kriegsflöße](docs/ernte.md#kriegsfloß) ab Epoche II sind in EE und AoC spielbar (#264). [Zehn Flottenaufwertungen](docs/ernte.md#fregatten) bis Epoche XIII sind integriert. Alle elf Rümpfe haben [eigene Wracks](docs/modelle.md#wracks-der-kriegsschiffe) (#267). Der [Regelkatalog](docs/regelkatalog.md) und das [Modellinventar](docs/modelle.md) erfassen alle elf Stufen (#269). Auch die sechs [Transportbootstufen](docs/ernte.md#transportboote-aufwerten) sind geprüft (#270). Eigene Transportmodelle und Wracks je Stufe fehlen noch (#271). Laufzeitvergleich (#266) und Deckdetails (#268) stehen aus. Weitere Schiffsklassen und Luftkampf bleiben in #75 offen.
 
 [Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). [Gewölbte Baumkronen](docs/modelle.md#baumkronen) verwenden eine eigene Rust-Blatttextur (#262).
 Rust erzeugt [unregelmäßige Bodenfarben für die Fernansicht](docs/modelle.md#bodenfarben-aus-der-distanz) (#263).

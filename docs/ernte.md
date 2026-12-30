@@ -93,7 +93,7 @@ Ab Epoche II kostet das Boot in neuen Partien 250 Holz und braucht 100 Takte. Im
 | X | 110 | 750 | 14 | 3,50 |
 | XIII | 155 | 920 | 14 | 3,50 |
 
-Die [Rust-Regeln](../crates/earth-sim/src/transport.rs) folgen den lokalen Objekt- und Aufwertungstabellen beider Profile. Die Zeitskala von 500 Tabelleneinheiten pro Takt entspricht der Annahme für Fischerboote. Der Abgleich in einer laufenden Originalpartie steht aus. Das separate AoC-Landungsboot LST ab XI ist in dieser Reihe nicht enthalten. Verfügbarkeit und Zuordnung sind offen. Modell und Zielklasse bleiben bisher gleich.
+Die [Rust-Regeln](../crates/earth-sim/src/transport.rs) folgen den lokalen Objekt- und Aufwertungstabellen beider Profile. Die Zeitskala von 500 Tabelleneinheiten pro Takt entspricht der Annahme für Fischerboote. Der Abgleich in einer laufenden Originalpartie steht aus. Das separate AoC-Landungsboot LST ab XI ist in dieser Reihe nicht enthalten. Verfügbarkeit und Zuordnung sind offen. Der [Regelkatalog](regelkatalog.md) führt sechs Objekt-IDs der Zielfamilie 9. Die Stufen teilen sich bislang vier Epochenstile und ein Wrack ([Modellinventar](modelle.md#gemeldete-lücken)).
 
 Transportrevision 5 verwendet für Fahrt und automatische Uferanfahrt das Tempo des fertigen Rumpfs. Das Hafenmenü zeigt die Geschwindigkeit für Bau und Aufwertung an. Der [lokale Abgleich](../tools/rules/src/gold.rs) prüft in beiden Profilen das Fließkommafeld bei Offset 148 für alle fünf Fischerboote und sechs Transporter. Die Rohwerte 0,60 / 0,70 / 0,65 / 0,70 / 0,70 / 0,70 ergeben mit der Fischerboot-Zeitskala die Werte oben. Auch die langsamere Fahrt nach der zweiten Aufwertung steht so in beiden Tabellen. Bis Revision 4 bleibt es bei 3,25 m/s für alle Transporter.
 

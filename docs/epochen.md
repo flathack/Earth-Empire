@@ -82,10 +82,11 @@ Die 157 Typwechsel im Grundspiel enthalten 156 verschiedene Paare. Zwei Ereignis
 | --- | ---: | ---: |
 | 34 Aufwertungen für Landeinheiten | 35 | 35 |
 | 10 [Flottenaufwertungen](ernte.md#fregatten) | 10 | 45 |
-| 4 Aufwertungen für Fischerboote | 4 | 49 |
-| Reguläre Befestigungsreihe | 16 | 65 |
+| 5 [Transportbootaufwertungen](ernte.md#transportboote-aufwerten) | 5 | 50 |
+| 4 Aufwertungen für Fischerboote | 4 | 54 |
+| Reguläre Befestigungsreihe | 16 | 70 |
 
-Für 92 Tabellenzeilen fehlt in diesem Vergleich noch eine Zuordnung. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich die Objekt-IDs, Zielklassen und Aufwertungspaare beider Profile. Er zählt die Befestigungen separat vom Einheitenkatalog. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
+Für 87 Tabellenzeilen fehlt in diesem Vergleich noch eine Zuordnung. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich die Objekt-IDs, Zielklassen und Aufwertungspaare beider Profile. Er zählt die Befestigungen separat vom Einheitenkatalog. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
 
 [Attributverbesserungen](attribute.md) gelten für die eigene Aufwertungslinie. Die Tests trennen diese Käufe von Gebäudeforschung und Typwechseln. Preise, Dauer, Grenzen und Rundung sind vorläufig.
 
