@@ -49,6 +49,23 @@ Pro Sekunde übergibt der Server dem [Rust-Kern](../crates/earth-sim/src/care.rs
 
 Median aus 101 Impulsen nach 30 Aufwärmläufen, Ryzen 7 7800X3D, Node 26.8.1. Bei wenigen Hospitälern kann die Datenübergabe mehr Zeit kosten als die Suche einspart. In einer zweiten Messreihe mit acht Gebäuden lagen die Zeiten bei 0,057 und 0,066 ms. Bei 128 Gebäuden blieb der Vorteil in beiden Messreihen erhalten.
 
+## Alle 18 Stufen in einer Partie
+
+Der [Durchlauf von III bis XIV](../tests/hospital-progression.test.js) startet in EE und AoC mit der jeweiligen Zivilisationsvorlage 3. Für die elf Epochenwechsel erhält der erste Spieler vorab 22 Kasernen insgesamt, 30.000 Nahrung sowie je 20.000 Gold und Eisen. Ein verletzter Hund mit 12 von 40 TP gehört zum Testaufbau. Er ist weiterhin keine ausbildbare Einheit. Die Partie beginnt vor dem Hospitalbau. Alle Forschungen werden in ihrer ersten verfügbaren Epoche beauftragt. Die Prüfung umfasst die letzte Wartephase vor jedem Abschluss, das Laden und die Prüfsumme nach dem Replay.
+
+| Messung | Ergebnis in beiden Profilen |
+| --- | --- |
+| Bürger nach Widerstandskraft VI mit TP-Bonus | 163 maximale TP, auch bei Neuausbildung |
+| Ein Treffer nach Widerstandskraft I bis VI mit Angriffsbonus | 30, 39, 48, 60, 69 und 81 TP Schaden |
+| Hund nach sechs Stufen | 100 maximale TP, verbleibende TP bei jedem Schritt anteilig aufgerundet |
+| Heilung des Hundes nach Heilkunde I bis IV | 3, 4, 5 und 7 TP am jeweiligen Rand, 0 TP einen Millimeter weiter |
+| Bürger nach Ausdauer IV | 0,432 m pro Takt |
+| Hygiene I bis IV mit Bevölkerungsbonus | 235, 240, 245 und 250 Plätze |
+
+Schadens-, Bewegungs- und Heilproben laufen auf Kopien der Partie. Der gegnerische Bürger erhält dort für die Schadensmessung 200 TP, damit auch der stärkste Treffer vollständig messbar ist. Für das Replay zählen nur die Befehle der Hauptpartie. Die Ergebnisse beschreiben die Projektregeln. Insbesondere der TP-Zuwachs beim Hund ist vorläufig.
+
+Nach `npm run build:kernel` mit `node --test tests/hospital-progression.test.js tests/medicine.test.js` wiederholen. Der separate [Zwei-Client-Test](../tests/care.mjs) am lokalen Rust-Gateway ergab am 30.12.2026 in Chromium auf der RTX 4090 bei beiden Profilen 51 → 60 Bürger-TP über drei Impulse.
+
 ## Offene Vergleiche
 
 Der lokale Prüfer vergleicht die Zielgruppen und Koeffizienten jeder Stufe in beiden Profilen. Für Widerstandskraft V steht im zweiten Wertefeld bei Bürgern 1,00 und bei Hunden 1,29. Bei den übrigen fünf Stufen stimmen die beiden Felder je Stufe überein. Für die Berechnung der TP-Zuwächse, die Kombination der Bewegungsboni, die Dauer zwischen Heilimpulsen und die Wirkung auf Verbündete fehlen kontrollierte Referenzpartien. Die pauschalen 10 TP sind vorläufig. Die älteren Messreihen zur Gebäudeforschung enthalten keine Hospitalproben.
