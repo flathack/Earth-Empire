@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3} from 'three'
-import {siegeWorkshopModel} from '../web/siege-workshop.js'
+import {siegeWorkshopModel,workshopDetail} from '../web/siege-workshop.js'
 import {epochModelTypes} from '../web/epoch-style.js'
 import {hasDamageSmoke} from '../web/damage-fx.js'
 import {ruinModel} from '../web/ruins.js'
@@ -9,7 +9,7 @@ import {cameraPitch} from '../web/camera.js'
 
 test('siege workshop fits the free two-metre site in each era with three construction stages',()=>{
   const heights=new Set()
-  for(const epoch of [4,6,9,13]){
+  for(const epoch of [4,6,7,9,12,14]){
     const model=siegeWorkshopModel(0x4398cc,epoch)
     assert.deepEqual([...new Set(model.children.map(mesh=>mesh.userData.phase))],[0,1,2])
     const bounds=new Box3().setFromObject(model,true)
@@ -19,7 +19,7 @@ test('siege workshop fits the free two-metre site in each era with three constru
     assert.ok(model.children.length<=10)
     let triangles=0
     for(const mesh of model.children){
-      assert.ok(mesh.castShadow&&mesh.receiveShadow)
+      assert.ok(mesh.castShadow&&mesh.receiveShadow&&mesh.material.isMeshStandardMaterial)
       const {position,uv,color,normal}=mesh.geometry.attributes
       triangles+=position.count/3
       for(const attr of [position,uv,color,normal]){
@@ -33,7 +33,7 @@ test('siege workshop fits the free two-metre site in each era with three constru
     }
     assert.ok(triangles<6500)
   }
-  assert.equal(heights.size,4)
+  assert.equal(heights.size,6)
   assert.ok(epochModelTypes.has('siege'))
 })
 
@@ -48,4 +48,54 @@ test('placement and team colours are isolated while mesh buffers are shared',()=
   assert.ok(ruinModel('siege').children.length>0)
   const pitch=entities=>cameraPitch({x:0,z:0},11,0,1,entities)
   assert.ok(pitch([{type:'siege',x:0,z:4}])>pitch([]))
+})
+
+test('each hall uses one shared pair of meshes per finish without leaking detail or stage state',()=>{
+  const triangles=n=>n.children.filter(m=>m.visible).reduce((a,m)=>a+m.geometry.attributes.position.count/3,0)
+  for(const [epoch,last,style] of [[7,8,2],[9,11,3],[12,13,4],[14,15,5]]){
+    const a=siegeWorkshopModel(0xde975a,epoch),b=siegeWorkshopModel(0x4398cc,last)
+    assert.equal(a.userData.workshopStyle,style)
+    assert.equal(b.userData.workshopStyle,style)
+    assert.equal(a.getObjectByName('cloth').material.color.getHex(),0xde975a)
+    assert.equal(b.getObjectByName('cloth').material.color.getHex(),0x4398cc)
+    const near=triangles(a)
+    const buffers=b.children.map(m=>m.geometry)
+    assert.ok(a.children.every((m,i)=>m.geometry===buffers[i]))
+    workshopDetail(a,24)
+    assert.equal(triangles(a),near)
+    workshopDetail(a,26)
+    const far=triangles(a)
+    assert.ok(far>600&&far<near*.5)
+    assert.equal(triangles(b),near)
+    for(const part of a.children.filter(m=>m.visible)){
+      const p=part.geometry.attributes.position
+      for(let i=0;i<p.count;i++)assert.ok(Math.hypot(p.getX(i),p.getZ(i))<2)
+    }
+    workshopDetail(a,23)
+    assert.equal(triangles(a),far)
+    workshopDetail(a,21)
+    assert.equal(triangles(a),near)
+    assert.ok(a.children.every((m,i)=>m.geometry===buffers[i]))
+    for(const m of a.children){
+      if(m.userData.phase===2)m.scale.y=0
+      if(m.userData.phase===1)m.userData.planned=true
+    }
+    for(const lite of [true,false]){
+      workshopDetail(a,10,lite)
+      assert.ok(a.children.every(m=>m.visible===(m.userData.phase===0)))
+    }
+  }
+})
+
+test('coated steel and task lighting share physically based finishes across the new halls',()=>{
+  const [a,b]=[9,15].map(epoch=>siegeWorkshopModel(0xffffff,epoch))
+  const steel=a.getObjectByName('steel').material
+  assert.equal(steel,b.getObjectByName('steel').material)
+  assert.equal(steel.metalnessMap,steel.roughnessMap)
+  assert.equal(steel.aoMap,steel.metalnessMap)
+  for(const texture of [steel.map,steel.normalMap,steel.roughnessMap]){
+    assert.ok(texture.generateMipmaps)
+    assert.equal(texture.image.data.length,256*256*4)
+  }
+  assert.ok(b.getObjectByName('glow').material.emissive.getHex()>0)
 })

@@ -55,7 +55,8 @@ const families={
   },
   workshop:{
     builder:'siegeWorkshopModel',module:'web/siege-workshop.js',epochAware:true,
-    materials:['wood and clay surface maps, iron and team cloth','castShadow/receiveShadow'],
+    variants:['timber','medieval','foundry','industrial','assembly','future'],
+    materials:['wood and clay surface maps, steel PBR, glazing, work lights and team cloth','castShadow/receiveShadow'],
     animations:['build-phases'],
     states:['planned','building','complete','damaged','destroyed'],
   },

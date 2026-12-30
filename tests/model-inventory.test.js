@@ -51,6 +51,7 @@ for(const profile of ['EE','AoC']){
     const span=(from,to=first.maxEpoch)=>Array.from({length:to-from+1},(_,i)=>from+i)
     assert.deepEqual(workshop.epochs,span(4))
     assert.equal(workshop.builder,'siegeWorkshopModel')
+    assert.deepEqual(workshop.variants,['timber','medieval','foundry','industrial','assembly','future'])
     const launchers=first.objects.filter(o=>o.family==='stone-launcher')
     assert.deepEqual(Object.fromEntries(launchers.map(o=>[o.id,o.epochs])),{
       catapult:[4,5,6],trebuchet:[6],'stone-thrower':[4,5,6],ballista:[6],

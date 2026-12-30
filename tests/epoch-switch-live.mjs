@@ -6,7 +6,7 @@ import {playerView,updateVision} from '../src/visibility.js'
 function snapshot(profile){
   const game=createGame(2,{profile,startEpoch:3,stock:'river'})
   const rows=[
-    ['house',-13,10],['granary',-15,10],['farm',-17,10],['wall',-12,12],['gate',-14,12],
+    ['siege',-22,15],['house',-13,10],['granary',-15,10],['farm',-17,10],['wall',-12,12],['gate',-14,12],
     ['tower',-16,12],['temple',-18,12],['hospital',-20,12],['university',-22,12],
     ['town',-13,14],['archery',-16,14],['dock',-19,14],['babel',-22,14],['pharos',-24,14],
     ['boat',-12,8],['villager',-11,10],['soldier',-10,10,'spearman'],['priest',-9,10],
@@ -64,7 +64,8 @@ try{
       const first=await waitPreload(20)
       if(first.failed||first.done<20)throw Error('initial preload did not complete '+JSON.stringify(first))
       const log=[]
-      for(const epoch of [6,9,12]){
+      client.preview('siege',0)
+      for(const [epoch,style] of [[6,1],[7,2],[9,3],[12,4],[14,5]]){
         const next=structuredClone(state)
         next.players[0].epoch=epoch
         const beforeDone=client.preloadState().done
@@ -75,20 +76,24 @@ try{
         await wait()
         if(nodes().length!==ids.length||!nodes().every(node=>node.userData.epoch===epoch))
           throw Error('missing node after painting epoch '+epoch)
+        const hall=nodes().find(node=>node.userData.type==='siege')
+        const sample=scene.children.find(n=>n.userData.previewStyle===style&&n.userData.workshopStyle===style)
+        if(hall.userData.workshopStyle!==style||!sample)throw Error('wrong workshop or preview at '+epoch)
         const stateNow=client.preloadState()
-        const nextPreload=epoch<12?await waitPreload(beforeDone+20):stateNow
+        const minimum=beforeDone+(epoch===7||epoch===12?1:20)
+        const nextPreload=epoch<14?await waitPreload(minimum):stateNow
         if(nextPreload.failed)throw Error('preload failed at '+epoch)
-        if(epoch<12&&nextPreload.done<beforeDone+20)throw Error('next epoch was not preloaded at '+epoch+' '+JSON.stringify(nextPreload))
+        if(epoch<14&&nextPreload.done<minimum)throw Error('next epoch was not preloaded at '+epoch+' '+JSON.stringify(nextPreload))
         log.push({epoch,done:nextPreload.done})
       }
       return {log,preload:client.preloadState()}
     },snapshot(profile))
     // Verify that node replacement itself is synchronous: the dedicated live
     // scene assertion below inspects the scene right after sync, before RAF.
-    assert.equal(result.log.length,3)
+    assert.equal(result.log.length,5)
     assert.equal(result.preload.failed,0)
     assert.deepEqual(errors,[])
-    console.log(profile,'verified synchronous epoch replacement and idle preload through epochs 3→6→9→12')
+    console.log(profile,'verified synchronous epoch replacement and idle preload through epochs 3→6→7→9→12→14')
     await page.close()
   }
 }finally{await browser.close()}

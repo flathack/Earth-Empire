@@ -1,22 +1,31 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
-import {epochStyle} from './epoch-style.js'
+import {kernel} from './kernel.js'
+import {surfaceLayers} from './surface.js'
+import {foundry} from './workshop-foundry.js'
+import {industrial} from './workshop-industrial.js'
+import {assembly} from './workshop-assembly.js'
 
 const templates=new Map(),liveries=new Map()
 const iron=new T.MeshStandardMaterial({roughness:.55,metalness:.48,vertexColors:true})
 const palettes=[
   [0xc6a37b,0x855634,0xb85d39,0x554536],
   [0xd5c4a4,0x71492f,0x52616b,0x473b30],
-  [0xb16346,0x613d2c,0x586165,0x43505b],
-  [0xb6b8b2,0x62625d,0x6d8088,0x515f66],
 ]
+const glass=new T.MeshStandardMaterial({roughness:.2,metalness:.22,vertexColors:true,
+  emissive:0x142632,side:T.DoubleSide})
+const glow=new T.MeshStandardMaterial({roughness:.58,vertexColors:true,emissive:0xff9f40,emissiveIntensity:.75})
+let steel
+const variants=new WeakMap()
 const {sin,cos,PI}=Math
 
-function workshop(style){
-  const [masonry,oak,roof,spur]=palettes[style]
-  const stone=0x9d9080,rope=0xc8995a,wrought=0x494647,heartwood=0xb9834d
-  const materials={clay:finish('clay'),wood:finish('wood'),iron,cloth:finish('wood')}
+function workshop(style,far){
+  if(style>=2&&!steel){
+    const layers=surfaceLayers(kernel.steel_tile())
+    steel=new T.MeshStandardMaterial({...layers,metalnessMap:layers.roughnessMap,metalness:1})
+  }
+  const materials={clay:finish('clay'),wood:finish('wood'),iron,cloth:finish('wood'),steel,glass,glow}
   const batches=new Map(),root=new T.Group()
   let phase=0,seed=485
   function place(g,x,y,z,tint,material){
@@ -50,6 +59,26 @@ function workshop(style){
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize()))
     place(g,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,tint,kind)
   }
+  const kit={box,shaft,place,stage:value=>{phase=value},far}
+  if(style<2)timber(kit,style)
+  else if(style===2)foundry(kit)
+  else if(style===3)industrial(kit)
+  else assembly(kit,style===5)
+  for(const [key,parts] of batches){
+    const [stage,kind]=key.split(':')
+    if(!materials[kind])throw Error('Unknown workshop finish '+kind)
+    const mesh=new T.Mesh(mergeGeometries(parts),materials[kind])
+    mesh.name=kind
+    mesh.userData.phase=Number(stage)
+    mesh.castShadow=mesh.receiveShadow=true
+    root.add(mesh)
+  }
+  return root
+}
+
+function timber({box,shaft,place,stage},style){
+  const [masonry,oak,roof,spur]=palettes[style]
+  const stone=0x9d9080,rope=0xc8995a,wrought=0x494647,heartwood=0xb9834d
   // The dressed plinth and loading apron follow the two-metre site circle.
   box(-.25,.085,-.25,2.1,.39,2.09,0x655643,'clay')
   for(let i=0;i<5;i++){
@@ -59,7 +88,7 @@ function workshop(style){
   }
   box(1.165,.12,.09,.56,.45,.69,stone,'clay')
 
-  phase=1
+  stage(1)
   // Open cart bay with through-tenoned bents, knee braces and a rear workbench.
   const sides=[-1,1]
   box(-.25,1.38,-1.13,1.83,2.04,.135,masonry,'clay')
@@ -74,7 +103,7 @@ function workshop(style){
     for(const y of [1.4,2.39,2.63])box(x,y,-.25,.17,.134,2.03,oak)
     for(let i=0;i<9;i++)box(x,1.9,-1.03+i*.195,.046,.88,.041,spur)
     for(const z of [-1.12,.62]){
-      box(x-s*.177,2.305,z,.625,.098,.109,oak,-s*PI/4)
+      box(x-s*.177,2.305,z,.625,.098,.109,oak,'wood',-s*PI/4)
       for(const y of [2.28,2.59])
         shaft([x,y,z-.11],[x,y,z+.11],.025,wrought,'iron')
     }
@@ -113,14 +142,14 @@ function workshop(style){
   box(-1.15,1.84,.709,.325,.8,.029,0xffffff,'cloth')
   box(-1.15,1.56,.731,.323,.037,.023,0xd3ae67,'iron')
 
-  phase=2
+  stage(2)
   // Lap courses on both pitches, closed by a row of individual ridge caps.
-  const rise=[.68,.9,.57,.48][style],run=1.1,slope=Math.atan2(rise,run)
+  const rise=[.68,.9][style],run=1.1,slope=Math.atan2(rise,run)
   const ridge=2.7+rise
   for(const s of sides){
     for(let row=0;row<7;row++){
       const t=(row+.5)/7
-      const count=style<2?9+row%2:3
+      const count=9+row%2
       for(let j=0;j<count;j++){
         box(-.25+s*t*run,ridge-t*rise,.805-(j+.5)*2.1/count,
           Math.hypot(run,rise)/7+.022,.083,2.1/count-.006,roof,'clay',-s*(slope-.115))
@@ -138,34 +167,51 @@ function workshop(style){
   if(style===1){
     shaft([-.25,2.68,.81],[-.25,ridge+.235,.81],.064,oak)
     shaft([-.25,3.72,.81],[-.25,3.845,.81],.09,0xb68b42,'iron')
-  }else if(style===2){
-    box(.38,3.21,-.78,.335,1.04,.335,masonry,'clay')
-    for(const y of [3.18,3.52,3.7])box(.38,y,-.78,.391,.064,.391,wrought,'iron')
-    box(.38,3.742,-.78,.243,.027,.243,0x28251e,'clay')
-  }else if(style===3){
-    for(const s of sides)for(const z of [-.9,-.26,.38])
-      box(-.25+s*.54,3.03,z,.795,.035,.61,0x294965,'iron',-s*slope)
   }
-  for(const [key,parts] of batches){
-    const [stage,kind]=key.split(':')
-    const mesh=new T.Mesh(mergeGeometries(parts),materials[kind])
-    mesh.name=kind
-    mesh.userData.phase=Number(stage)
-    mesh.castShadow=mesh.receiveShadow=true
-    root.add(mesh)
+}
+
+// Keep the same scene nodes, stage transforms and team materials at both distances.
+function template(style){
+  const near=workshop(style,false)
+  if(style<2)return near
+  const far=workshop(style,true)
+  const key=m=>m.userData.phase+':'+m.name
+  const reduced=new Map(far.children.map(m=>[key(m),m.geometry]))
+  for(const mesh of near.children){
+    const pair={near:mesh.geometry,far:reduced.get(key(mesh))}
+    variants.set(pair.near,pair)
+    if(pair.far)variants.set(pair.far,pair)
+    reduced.delete(key(mesh))
   }
-  return root
+  if(reduced.size)throw Error('Missing near workshop finish '+[...reduced.keys()])
+  return near
+}
+
+export function workshopDetail(node,distance,lite=false){
+  if(node.userData.workshopStyle<2)return
+  const far=!!kernel.workshop_far(distance,lite,node.userData.workshopFar)
+  if(node.userData.workshopFar===far)return
+  node.userData.workshopFar=far
+  for(const part of node.children){
+    const pair=variants.get(part.geometry)
+    if(!pair)continue
+    part.userData.omitted=far&&!pair.far
+    part.geometry=far&&pair.far?pair.far:pair.near
+    part.visible=!part.userData.omitted&&part.scale.y>0&&!part.userData.planned
+  }
 }
 
 export function siegeWorkshopModel(team,epoch=4){
-  const style=epochStyle(epoch)
-  if(!templates.has(style))templates.set(style,workshop(style))
+  const style=kernel.workshop_style(epoch)
+  if(!templates.has(style))templates.set(style,template(style))
   if(!liveries.has(team)){
     const cloth=finish('wood').clone()
     cloth.color.set(team)
     liveries.set(team,cloth)
   }
   const building=templates.get(style).clone()
-  building.getObjectByName('cloth').material=liveries.get(team)
+  building.userData.workshopStyle=style
+  building.userData.workshopFar=false
+  for(const part of building.children)if(part.name==='cloth')part.material=liveries.get(team)
   return building
 }

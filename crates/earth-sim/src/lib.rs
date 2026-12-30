@@ -38,6 +38,7 @@ pub mod settings;
 pub mod shipyard;
 pub mod siege;
 pub mod simulation;
+mod surface;
 pub mod terrain;
 pub mod traffic;
 pub mod transport;
@@ -48,6 +49,7 @@ pub mod warriors;
 pub mod wonder_clock;
 pub mod wonder_effects;
 pub mod workforce;
+pub mod workshop;
 use earth_protocol::MapRequest;
 
 const RIVER: [[f64; 2]; 8] = [

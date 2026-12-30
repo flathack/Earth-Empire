@@ -1,29 +1,6 @@
 //! Periodic limestone in linear colour space. The client copies three RGBA
 //! layers once per session. Rendering never consumes simulation randomness.
-const SIDE: usize = 256;
-const AREA: usize = SIDE * SIDE;
-
-fn grain(x: usize, y: usize, period: usize) -> f32 {
-    let a = (x % period) as u32;
-    let b = (y % period) as u32;
-    let mut v = a.wrapping_mul(2654435761) ^ b.wrapping_mul(2246822519) ^ 0x68bc21eb;
-    v = (v ^ (v >> 16)).wrapping_mul(0x7feb352d);
-    v = (v ^ (v >> 15)).wrapping_mul(0x846ca68b);
-    (v ^ (v >> 16)) as f32 / u32::MAX as f32 - 0.5
-}
-
-fn strata(x: usize, y: usize, step: usize) -> f32 {
-    let smooth = |i: usize| {
-        let t = (i % step) as f32 / step as f32;
-        t * t * (3.0 - 2.0 * t)
-    };
-    let (u, v) = (smooth(x), smooth(y));
-    let row = |j| {
-        let sample = |i| grain(i, j, SIDE / step);
-        sample(x / step) * (1. - u) + sample(x / step + 1) * u
-    };
-    row(y / step) * (1. - v) + row(y / step + 1) * v
-}
+use crate::surface::{AREA, SIDE, grain, normals, strata};
 
 /// Albedo, tangent-space normal and packed occlusion / roughness / metalness.
 pub fn tile() -> Vec<u8> {
@@ -52,19 +29,7 @@ pub fn tile() -> Vec<u8> {
             255,
         ]);
     }
-    for i in 0..AREA {
-        let x = i % SIDE;
-        let dx = heights[i - x + (x + SIDE - 1) % SIDE] - heights[i - x + (x + 1) % SIDE];
-        let dy = heights[(i + AREA - SIDE) % AREA] - heights[(i + SIDE) % AREA];
-        let scale = 127. / (1. + dx * dx + dy * dy).sqrt();
-        let at = 4 * AREA + i * 4;
-        layers[at..at + 4].copy_from_slice(&[
-            (128. + dx * scale) as u8,
-            (128. + dy * scale) as u8,
-            (128. + scale) as u8,
-            255,
-        ]);
-    }
+    normals(&mut layers, &heights);
     layers
 }
 

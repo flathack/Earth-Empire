@@ -73,6 +73,23 @@ Für den AoC-Skorpion (#255) und Belagerungstürme in IV und VI (#256) ist noch 
 | [Herkules](bilder/belagerung/hercules-close.jpg) | AoC | XV | 15 | 58,2 | 356 |
 | [Paladin](bilder/belagerung/paladin-close.jpg) | EE | XIII | 1 | 60,0 | 279 |
 
-Linux, Chromium 151 mit Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D, 1920 × 1080. Messdauer je drei Sekunden nach dem Gefecht, zeitweise parallel zu weiteren Tests. Die Werkstatt braucht noch eine zur Epoche passende Architektur (#258).
+Linux, Chromium 151 mit Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D, 1920 × 1080. Messdauer je drei Sekunden nach dem Gefecht, zeitweise parallel zu weiteren Tests. Die Aufnahmen der Geschütze stammen noch aus der Zeit vor dem Wechsel der Werkstattmodelle (#258).
 
 `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/gun-restart.mjs` prüft zusätzlich einen vollständigen Rust-Serverneustart während der Ausbildung des Basilisken und des Herkules. Bei beiden blieben Restzeit, Kosten und Replay erhalten.
+
+## Werkstattmodelle
+
+Die Werkstatt entwickelt sich beim Epochenwechsel am selben Standort weiter. Der Bauplatz bleibt frei wählbar und hat weiter zwei Meter Radius. Die neuen Hallen verwenden drei Bauphasen, Teamfarben, Arbeitsleuchten und Schatten. Das [Fundament mit teils errichtetem Aufbau](bilder/werkstatt/7-build.jpg) und die [Industriehalle aus strategischer Entfernung](bilder/werkstatt/9-far.jpg) zeigen zwei Ansichten neben den Nahaufnahmen.
+
+| Epochen | Modell und Full-HD-Aufnahme | Dreiecke nah | Dreiecke fern | Renderaufrufe/s nah |
+| --- | --- | ---: | ---: | ---: |
+| VII–VIII | [Gießerei mit Ofen, Hebezeug und Bronzeguss](bilder/werkstatt/7-close.jpg) | 5.200 | 872 | 60,0 |
+| IX–XI | [Industriehalle mit verglastem Sheddach und Laufkran](bilder/werkstatt/9-close.jpg) | 4.384 | 868 | 59,5 |
+| XII–XIII | [Montagehalle mit geripptem Bogendach](bilder/werkstatt/12-close.jpg) | 4.892 | 880 | 60,2 |
+| XIV–XV | [Fahrzeughalle mit außenliegenden Tragprofilen](bilder/werkstatt/15-close.jpg) | 3.224 | 1.084 | 60,0 |
+
+[Rust](../crates/earth-sim/src/workshop.rs) bestimmt die Modellstufe für Bestand, Vorschau und Vorladen. Ab 25 m Kameradistanz wechselt das Gebäude zur vereinfachten Geometrie, unter 22 m zurück. Diese Differenz verhindert ständiges Umschalten. Im reduzierten Grafikmodus bleibt die Fernstufe aktiv. Die Geometriepuffer werden je Modell geteilt. Die Sichtbarkeit der Bauteile folgt dem Baufortschritt jedes einzelnen Gebäudes.
+
+Die Stahlflächen nutzen in Rust erzeugte, kachelbare 256 × 256 Texturen für Grundfarbe, Normalen, Umgebungsverdeckung, Rauheit und Metallanteil. Die Arbeitsleuchten haben selbstleuchtende Oberflächen. Sie werfen keine eigenen dynamischen Schatten. Die Modelle erreichen noch keine fotorealistische Detailqualität.
+
+Nach dem Docker-Start prüft `node tests/workshop-live.mjs` vier freie Partien mit derselben Bauposition (−19,79166 m, 7,61284 m). Der Test zeichnet Bauphasen und beide Detailstufen auf und prüft die Schatteneinstellungen. Die Tabelle zeigt Messungen im Nahbereich über jeweils drei Sekunden mit Chromium 151, Vulkan auf RTX 5070 Ti, Ryzen 7 7800X3D, Linux und 1920 × 1080. Weitere Tests liefen zeitweise parallel. Die Zahlen gelten für diese kleinen Szenen. `node tests/epoch-switch-live.mjs` prüft zusätzlich in beiden Profilen die Vorschau und den Modellwechsel bis XIV.

@@ -30,6 +30,7 @@ import {bodies} from './bodies.js'
 import {civic,isDepot} from './civic.js'
 import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
+import {workshopDetail} from './siege-workshop.js'
 import {roofDetail} from './lodge.js'
 import {pose,detail} from './people.js'
 import {releaseRig} from './rig.js'
@@ -187,6 +188,7 @@ export async function view(canvas,map,onRecovered,measure){
   }
   const preloadSeen=new Set(),preloadQueue=[]
   let preloadHandle=null,preloadDone=0,preloadFailed=0
+  const previewStyle=(type,epoch)=>type==='siege'?kernel.workshop_style(epoch):epochStyle(epoch)
   function nextEpochStyle(epoch){
     if(!Number.isFinite(epoch))return null
     return epoch<6?6:epoch<9?9:epoch<12?12:null
@@ -289,10 +291,12 @@ export async function view(canvas,map,onRecovered,measure){
   let tickAt=0,crowded=false,chartDirty=true
   function schedulePreload(state,viewer,byId){
     if(recording||viewer<0)return
-    const target=nextEpochStyle(state.players?.[viewer]?.epoch)
-    if(target===null)return
+    const epoch=state.players?.[viewer]?.epoch,standard=nextEpochStyle(epoch)
+    if(!Number.isFinite(epoch)||epoch>=14)return
     for(const e of state.entities){
       if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
+      const target=e.type==='siege'?kernel.workshop_next(epoch):standard
+      if(!target)continue
       const key=[e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,target].join(':')
       if(preloadSeen.has(key))continue
       preloadSeen.add(key)
@@ -324,7 +328,7 @@ export async function view(canvas,map,onRecovered,measure){
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
-    if(ghost&&epochModelTypes.has(kind)&&ghost.userData.previewStyle!==epochStyle(state.players[owner]?.epoch))
+    if(ghost&&epochModelTypes.has(kind)&&ghost.userData.previewStyle!==previewStyle(kind,state.players[owner]?.epoch))
       selectGhost()
     // At double speed the live server advances twice between broadcasts.
     // Playback sends individual steps and can jump to an unrelated frame.
@@ -465,7 +469,8 @@ export async function view(canvas,map,onRecovered,measure){
           // Raise the stepped foundation, portico and pitched roof in order.
           const start=[0,.14,.77][phase],end=[.14,.77,1][phase]
           const fraction=T.MathUtils.smoothstep(progress,start,end)
-          child.visible=!e.planned&&fraction>0
+          child.userData.planned=!!e.planned
+          child.visible=!e.planned&&fraction>0&&!child.userData.omitted
           child.scale.y=fraction
           child.position.y=[0,.36,2.7][phase]*(1-fraction)
         }
@@ -559,7 +564,7 @@ export async function view(canvas,map,onRecovered,measure){
   }
   function selectGhost(){
     const epoch=epochModelTypes.has(kind)?game?.players?.[owner]?.epoch??3:undefined
-    const style=epoch===undefined?undefined:epochStyle(epoch)
+    const style=epoch===undefined?undefined:previewStyle(kind,epoch)
     const player=owner
     if(ghost)ghost.visible=false
     if(kind==='wall'&&sections.length&&sections[0].userData.previewStyle!==style){
@@ -830,7 +835,8 @@ export async function view(canvas,map,onRecovered,measure){
       }
       for(const e of game.entities){
         const node=nodes.get(e.id)
-        if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
+        if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
+        else if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
         if(e.type==='fish'){
           fishingPose(node,e,world*.001)
           continue
