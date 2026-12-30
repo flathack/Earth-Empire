@@ -1,3 +1,4 @@
+import {buildTicks} from '../web/construction.js'
 import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
@@ -73,6 +74,7 @@ export function cast(game,units,cmd,target,hostile){
 
 function convert(game,owner,target){
   const p=game.players[owner]
+  const previous=game.players[target.owner]
   target.owner=owner
   delete target.facing
   delete target.shot
@@ -90,6 +92,10 @@ function convert(game,owner,target){
       target.queue=[]
       delete target.rally
       hp=buildingHealth(target.type,p,game.forts)
+      // Only finished sites can change ownership. Keep the saved duration
+      // consistent with the new seat without adding fields to starting sites.
+      if(target.buildTotal!==undefined&&(previous?.civilization?.version>=18||p.civilization?.version>=18))
+        target.buildTotal=buildTicks(target.type,p,game.forts)
       for(const unit of game.entities)if(unit.order?.type==='repair'&&unit.order.target===target.id)unit.order=null
     }
     target.hp=scaledHealth(target.hp,target.maxHp,hp)

@@ -5,10 +5,10 @@ import {civilianTraining} from '../web/civilizations.js'
 import {expedition,counter,islandOrders,breachTarget} from './expedition.js'
 import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker} from './workforce.js'
-import {farmOrder} from './bot-farms.js'
+import {farmOrder,farmPairWood} from './bot-farms.js'
 import {hasRiver,isGenerated,landSegment,worldSize} from '../web/terrain-rules.js'
 import {visionAt} from './visibility.js'
-import {checkSite,footprint} from '../web/construction.js'
+import {checkSite,footprint,buildPrice} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
 import {barracksOptions,defaultTroop} from '../web/army.js'
 import {advancement} from '../web/epochs.js'
@@ -195,6 +195,15 @@ function deploy(result,view,{level,patrol,army,town,barracks,enemies,visible}) {
   }
 }
 
+function canExpand(view,player,raid,funds){
+  const p=view.players[player]
+  const needs=[!!raid,p.epoch+1,funds.food,funds.wood,Math.min(funds.gold,funds.iron),buildPrice('barracks',p).wood]
+  // Earlier replays retain the old reserve based on two legacy transports.
+  if(!(p.civilization?.version>=18))return kernel.island_expansion(...needs,farmPairWood(p))
+  const reserve=farmPairWood(p)+buildPrice('dock',p).wood+2*ferryStats(view,player).wood
+  return kernel.island_expansion_quote(...needs,reserve)
+}
+
 export function botCommands(view,player) {
   const p=view.players[player]
   if (!p || p.resigned || view.winner!==null) return []
@@ -224,24 +233,24 @@ export function botCommands(view,player) {
   if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
     const {dock,site,ships,aboard}=crossing
     const {wood}=ferryStats(view,player)
-    const fleet=kernel.expedition_fleet_quote(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,wood)
+    const fleet=kernel.expedition_fleet_quote(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,wood,buildPrice('dock',p).wood)
     if(!dock&&!building){
       const worker=nearest(site,workers.filter(availableWorker))
-      if(worker&&pay('dock'))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
+      if(worker&&pay('dock',buildPrice('dock',p)))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
     }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport',{wood})){
       result.push({type:'train',ids:[dock.id],kind:'transport'})
     }
   }
   if(town&&!result.length&&!building&&workers.length){
     const order=farmOrder(view,town,own,workers,resources,visible)
-    if(order&&(order.type==='gather'||pay(order.kind)))result.push(order)
+    if(order&&(order.type==='gather'||pay(order.kind,buildPrice(order.kind,p))))result.push(order)
   }
   const builders=workers.filter(w=>availableWorker(w)&&
     !own.some(e=>e.type==='farm'&&w.order?.target===e.id)).sort((a,b)=>Number(!!a.order)-Number(!!b.order))
   if(town&&!result.length&&!building&&workers.length>=4&&barracks.length>=2&&
-    funds.wood>=costs.settlement.wood+(barracks.length<required?costs.barracks.wood:0)){
+    funds.wood>=buildPrice('settlement',p).wood+(barracks.length<required?buildPrice('barracks',p).wood:0)){
     const site=miningSite(view,town,workers,resources,own,visible)
-    if(site&&pay('settlement'))result.push(site)
+    if(site&&pay('settlement',buildPrice('settlement',p)))result.push(site)
   }
   if (town && !result.length && builders.length) {
     if (building && !workers.some(e=>e.order?.type==='build' && e.order.target===building.id)) {
@@ -249,11 +258,9 @@ export function botCommands(view,player) {
     } else if (!building&&barracks.length<required) {
       const reserved=smallIslands(view.settings)&&barracks.length===1&&
         miningSite(view,town,workers,resources,own,visible,true)
-      const dock=smallIslands(view.settings)&&next&&kernel.island_expansion(!!raid,p.epoch+1,
-        funds.food,funds.wood,Math.min(funds.gold,funds.iron),costs.barracks.wood,
-        costs.granary.wood+costs.farm.wood)&&own.find(e=>e.type==='dock')
+      const dock=smallIslands(view.settings)&&next&&canExpand(view,player,raid,funds)&&own.find(e=>e.type==='dock')
       const site=siteFor(town,view,reserved,dock)
-      if(site&&pay('barracks')){
+      if(site&&pay('barracks',buildPrice('barracks',p))){
         if(dock){
           const rank=w=>kernel.expansion_builder(!w.order,
             resources.some(e=>e.id===w.order?.target&&e.type==='tree'))

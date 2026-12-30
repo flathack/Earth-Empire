@@ -79,12 +79,35 @@ pub extern "C" fn island_expansion(
     farm_pair: f64,
 ) -> bool {
     let fleet = crate::fishing::DOCK_WOOD + 2 * crate::transport::transport_wood();
+    island_expansion_quote(
+        raid,
+        next_age,
+        food,
+        wood,
+        minerals,
+        barracks,
+        farm_pair + f64::from(fleet),
+    )
+}
+
+/// Include both the replacement farm pair and the fleet in the reserve.
+/// Earlier replays retain the original fixed dock and transport allowance.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn island_expansion_quote(
+    raid: bool,
+    next_age: u32,
+    food: f64,
+    wood: f64,
+    minerals: f64,
+    barracks: f64,
+    reserve: f64,
+) -> bool {
     let food_cost = crate::progression::age_food(next_age);
     !raid
         && food_cost > 0
         && food >= f64::from(food_cost)
         && minerals >= f64::from(crate::progression::age_mineral(next_age))
-        && wood >= 2. * barracks + farm_pair + f64::from(fleet)
+        && wood >= 2. * barracks + reserve
 }
 
 /// The host excludes carriers and farmers before selecting a builder.
@@ -252,6 +275,13 @@ mod tests {
         let ready =
             |raid, age, food, wood, ore| island_expansion(raid, age, food, wood, ore, 225., 175.);
         assert!(ready(false, 5, 1200., 1000., 625.));
+        let reserve = 106. + 43. + 149. + 2. * 200.;
+        assert!(island_expansion_quote(
+            false, 5, 1200., 1080., 625., 191., reserve
+        ));
+        assert!(!island_expansion_quote(
+            false, 5, 1200., 1079., 625., 191., reserve
+        ));
         assert!(!ready(true, 5, 1200., 1000., 625.));
         assert!(!ready(false, 5, 1199., 1000., 625.));
         assert!(!ready(false, 5, 1200., 999., 625.));

@@ -27,10 +27,10 @@ import {formations} from './formations.js'
 import {selectedBehaviour,behaviourPicker,tacticalPicker,automaticLabel} from './behaviour-ui.js'
 import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
-import {forts,fortLatest,fortCosts,fortAvailable,fortSupported,fortEffect,fortRank,towerRange,towerAttack,isFort} from './forts.js'
+import {forts,fortLatest,fortAvailable,fortSupported,fortEffect,fortRank,towerRange,towerAttack} from './forts.js'
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait,portraitId} from './portraits.js'
-import {buildingCosts,refund,repairEstimate} from './construction.js'
+import {buildPrice,buildTicks,refund,repairEstimate} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
 import {canConscript} from './conscription.js'
@@ -326,11 +326,12 @@ function beginBuild(kind){
 }
 function priceLabel(kind,site){
   const revision=game?.forts??fortLatest
-  const table=isFort(kind)?fortCosts(kind,revision):buildingCosts[kind]
   const p=game?.players[player]
+  const table=buildPrice(kind,p,revision)
+  const time=!site&&hasBonus(p?.civilization?.mask,85)?' · '+(buildTicks(kind,p,revision)/10).toLocaleString(lang)+' s':''
   const hp=!site&&hasBonus(p?.civilization?.mask,84)?' · '+buildingHealth(kind,p,revision)+(lang==='de'?' TP':' HP'):''
   return Object.entries(table).map(([key,n])=>
-    (site?refund(site,key,revision):n)+' '+names[key]).join(' + ')+hp
+    (site?refund(site,key,revision,p):n)+' '+names[key]).join(' + ')+hp+time
 }
 function towerStats(p){
   const rank=fortRank(p),revision=game.forts??fortLatest

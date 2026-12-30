@@ -258,6 +258,7 @@ fn ranked(revision: u32, kind: u32, rank: u32, third: u32) -> Option<Fort> {
         let current = modernization::level(true, rank)?.health(kind)?;
         spec.hp = (spec.hp * current).div_ceil(base);
     }
+    spec.ticks = crate::civilization::civ_build_time(third, spec.ticks);
     spec.hp = crate::civilization::civ_building_health(third, spec.hp);
     Some(spec)
 }

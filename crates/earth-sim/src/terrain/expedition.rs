@@ -230,10 +230,10 @@ pub extern "C" fn expedition_fleet(
     } else {
         transport_wood()
     };
-    expedition_fleet_quote(short_crossing, troops, wood, epoch, tick, price)
+    expedition_fleet_quote(short_crossing, troops, wood, epoch, tick, price, DOCK_WOOD)
 }
 
-/// Reserve the same per-hull amount as the dock will charge this seat.
+/// Reserve the actual dock and ferry prices for this seat.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn expedition_fleet_quote(
     short_crossing: bool,
@@ -242,10 +242,11 @@ pub extern "C" fn expedition_fleet_quote(
     epoch: u32,
     tick: u32,
     price: u32,
+    dock: u32,
 ) -> u32 {
     let capacity = DETACHMENT;
-    let surplus = reinforcement_window(epoch, tick)
-        && wood >= DOCK_WOOD.saturating_add(price.saturating_mul(3));
+    let surplus =
+        reinforcement_window(epoch, tick) && wood >= dock.saturating_add(price.saturating_mul(3));
     let required = if short_crossing || surplus {
         capacity + 2
     } else {
@@ -256,7 +257,7 @@ pub extern "C" fn expedition_fleet_quote(
     if !short_crossing
         && tick >= 4 * OPENING_TICKS
         && troops >= 3 * capacity + 2
-        && wood >= DOCK_WOOD.saturating_add(price.saturating_mul(4))
+        && wood >= dock.saturating_add(price.saturating_mul(4))
     {
         return 3;
     }
@@ -613,20 +614,26 @@ mod tests {
     }
 
     #[test]
-    fn fleet_reserves_use_the_effective_ferry_price() {
-        for price in [200, 250] {
-            let reserve = DOCK_WOOD + 3 * price;
+    fn fleet_reserves_use_the_effective_dock_and_ferry_prices() {
+        for (dock, price) in [(DOCK_WOOD, 200), (DOCK_WOOD, 250), (149, 200), (149, 250)] {
+            let reserve = dock + 3 * price;
             assert_eq!(
-                expedition_fleet_quote(false, 8, reserve - 1, 5, 0, price),
+                expedition_fleet_quote(false, 8, reserve - 1, 5, 0, price, dock),
                 1
             );
-            assert_eq!(expedition_fleet_quote(false, 8, reserve, 5, 0, price), 2);
-            let late = DOCK_WOOD + 4 * price;
             assert_eq!(
-                expedition_fleet_quote(false, 14, late - 1, 5, 12000, price),
+                expedition_fleet_quote(false, 8, reserve, 5, 0, price, dock),
                 2
             );
-            assert_eq!(expedition_fleet_quote(false, 14, late, 5, 12000, price), 3);
+            let late = dock + 4 * price;
+            assert_eq!(
+                expedition_fleet_quote(false, 14, late - 1, 5, 12000, price, dock),
+                2
+            );
+            assert_eq!(
+                expedition_fleet_quote(false, 14, late, 5, 12000, price, dock),
+                3
+            );
         }
     }
 }

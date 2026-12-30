@@ -1,3 +1,5 @@
+import {buildTicks} from '../web/construction.js'
+import {isTown} from '../web/civic.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {isFort} from '../web/forts.js'
 import {kernel} from '../web/kernel.js'
@@ -81,6 +83,10 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
     for(const e of snapshot.entities){
       const p=snapshot.players[e.owner]
       if(p?.civilization?.version>=17&&isBuilding(e.type)&&!isFort(e.type)){
+        if(p.civilization.version>=18&&(e.buildTotal!==undefined||e.buildLeft||e.planned)){
+          const total=buildTicks(isTown(e.type)?'settlement':e.type,p,snapshot.forts)
+          if(e.buildTotal!==total||!Number.isInteger(e.buildLeft)||e.buildLeft<0||e.buildLeft>total)return false
+        }
         if(e.maxHp!==buildingHealth(e.type,p,snapshot.forts)||!(e.hp>0&&e.hp<=e.maxHp))return false
       }
       if(e.type==='boat'&&!e.transport&&!e.warRaft){

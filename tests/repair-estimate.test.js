@@ -48,3 +48,17 @@ for(const profile of ['EE','AoC'])test(profile+' repair estimate covers every ac
     }
   }
 })
+
+test('building cost discount applies equally to repair preview and worker charges',()=>{
+  const player={wood:0,stone:0,civilization:{version:18,mask:[0,0,2**22]}}
+  assert.deepEqual(repairCosts('capital',4,player),{wood:85})
+  assert.deepEqual(repairCosts('house',4,player),{wood:43,stone:34})
+  const site={type:'barracks',hp:750,maxHp:1500}
+  const workers=[{hp:65,order:{type:'repair'}}]
+  const [quote]=repairEstimate(site,1,player,4)
+  assert.equal(quote.charge,50)
+  player.wood=quote.required
+  for(let i=0;i<100;i++)repair(site,workers,player,repairCosts(site.type,4,player))
+  assert.equal(site.hp,1500)
+  assert.equal(player.wood,quote.required-quote.charge)
+})

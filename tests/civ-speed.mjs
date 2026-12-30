@@ -38,7 +38,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),85)
+    assert.equal(await page.locator('#civ-list button').count(),87)
     assert.equal(await speed.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.ok((await speed.textContent()).includes(label))
     assert.equal(await speed.locator('span').textContent(),'+20 %')
@@ -517,6 +517,13 @@ try{
     assert.equal(await buildingHealth.locator('span').textContent(),'+50 %')
     assert.equal(await buildingHealth.locator('small').textContent(),'+11')
     assert.ok(await buildingHealth.isDisabled())
+    const buildingTime=bonus(85),buildingCost=bonus(86)
+    for(const [row,effect,price] of [[buildingTime,'−30 %','+4'],[buildingCost,'−15 %','+11']]){
+      assert.equal(await row.locator('xpath=../h3').textContent(),lang==='de'?'Gebäude, Mauern und Türme':'Buildings, walls and towers')
+      assert.equal(await row.locator('span').textContent(),effect)
+      assert.equal(await row.locator('small').textContent(),price)
+      assert.ok(await row.isDisabled())
+    }
     await fishing.click()
     await towerAttack.click()
     assert.equal(await buildingHealth.locator('small').textContent(),'+14')
@@ -595,8 +602,70 @@ try{
       await page.click('#heritage-close')
       await page.locator('#info').filter({hasText:'6000 / 6000'}).waitFor()
     }
+    // Start another match from the saved v17 draft, keeping it unchanged on the AI seat.
+    await page.click('#room')
+    await page.selectOption('#lobby [name=profile]',profile)
+    await page.selectOption('#solo-civ-mode','custom')
+    const loadDraft=async slot=>{
+      await page.selectOption('#civ-slots',String(slot))
+      await page.click('#civ-load')
+    }
+    await edit(1)
+    await loadDraft(1)
+    await page.click('#civ-apply')
+    await edit(0)
+    await loadDraft(1)
+    assert.equal(await buildingTime.locator('small').textContent(),'+13')
+    assert.equal(await buildingCost.locator('small').textContent(),'+20')
+    for(const row of [siegeTime,siegeAttack,fieldCost,fieldArmor,...faithRows,mountain,frigateTime])await row.click()
+    assert.match(await page.textContent('#civ-summary'),/^64 \/ 100/)
+    await buildingTime.click()
+    assert.equal(await buildingCost.locator('small').textContent(),'+23')
+    await buildingCost.click()
+    assert.match(await page.textContent('#civ-summary'),/^100 \/ 100/)
+    const constructionRows=[towerAttack,towerRange,buildingHealth,buildingTime,buildingCost]
+    for(const [i,row] of constructionRows.entries())
+      assert.equal(await row.locator('small').textContent(),'−'+[15,16,23,16,23][i])
+    const construction={...buildings,version:18,mask:[buildings.mask[0],1+2**4+2**10,2**23-2**16]}
+    await page.selectOption('#civ-slots','3')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(3),construction)
+    await loadDraft(1)
+    assert.deepEqual(await slot(1),buildings)
+    for(const row of [buildingTime,buildingCost])assert.equal(await row.getAttribute('aria-pressed'),'false')
+    await loadDraft(3)
+    for(const row of constructionRows)assert.equal(await row.getAttribute('aria-pressed'),'true')
+    const constructionLabels=await Promise.all([buildingTime,buildingCost].map(row=>row.evaluate(b=>b.firstChild.textContent)))
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await buildingCost.evaluate(row=>row.scrollIntoView({block:'center'}))
+      assert.ok(await page.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth&&
+        [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
+      await page.screenshot({path:dir+'/construction-'+lang+'-'+width+'.jpg',quality:92})
+    }
+    await page.click('#civ-apply')
+    const firstUrl=page.url()
+    await page.click('#solo')
+    await page.waitForURL(url=>url.href!==firstUrl&&url.searchParams.get('solo')==='1')
+    for(const reload of [false,true]){
+      if(reload){
+        choice=undefined
+        await page.reload()
+      }
+      await page.click('#heritage-open')
+      assert.deepEqual(submitted,[construction,buildings])
+      assert.deepEqual(choice,construction)
+      const heritage=page.locator('#heritage-bonuses')
+      assert.equal(await heritage.locator('dt').count(),13)
+      for(const [i,name] of constructionLabels.entries())
+        assert.equal(await heritage.getByText(name,{exact:true}).locator('xpath=following-sibling::dd[1]').textContent(),['−30 %','−15 %'][i])
+      await page.click('#heritage-close')
+      await page.click('#idle')
+      assert.match(await page.textContent('[data-command=house]'),lang==='de'?/43 Holz \+ 34 Stein · 750 TP · 4,9 s/:/43 Wood \+ 34 Stone · 750 HP · 4\.9 s/)
+      assert.match(await page.textContent('[data-command=barracks]'),lang==='de'?/191 Holz · 2250 TP · 6,3 s/:/191 Wood · 2250 HP · 6\.3 s/)
+    }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests, prophets, fishing, general, frigate, transport, tower and building bonuses, v1–v17 slots, solo start and reload passed')
+    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests, prophets, fishing, general, frigate, transport, tower and construction bonuses, v1–v18 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

@@ -55,6 +55,12 @@ node tests/difficulty.mjs
 
 Der [Messbericht](bench/ki-stufen.json) enthält Baufolgen, Arbeitsaufträge, Epochen, Vorräte und Prüfsummen. Platznummern im JSON beginnen bei null. Der Browsertest prüft getrennte lokale Einstellungen, Sprachwechsel, Wiederverbindung und die tatsächliche Stufe im Teamraum. Offene Aufgaben aus [#23](https://github.com/flathack/Earth-Empire/issues/23) sind unter anderem Konterwahl, Rückzug, Transport auf Inselkarten und der Vergleich mit dem ursprünglichen Spiel.
 
+## Bauplanung mit Zivilisationsboni
+
+Die KI verwendet für Kaserne, Siedlung, Kornspeicher, Feld und Hafen die Preise des eigenen Spielers. Mit 15 % Rabatt kostet eine Kaserne 191 Holz und eine Siedlung 85 Holz. Vor dem Kornspeicher reserviert die KI auch das Holz für ein Feld, insgesamt 106 + 43 Holz.
+
+Im Entwurfsformat 18 prüft die Insel-KI vor der küstennahen Erweiterung die Reserve für zwei Kasernen, Kornspeicher, Feld, Hafen und zwei Transportboote. Bei modernen Transportbooten benötigt sie mit beiden Preisboni 1.080 Holz, mit Gebäuderabatt allein 1.180 Holz und mit dem reinen Bauzeitbonus 1.300 Holz. Ältere Formate behalten für reproduzierbare Replays ihre frühere Schwelle von 1.000 Holz.
+
 ## Überfahrten in Inselduellen
 
 Auf generierten großen und kleinen Inseln mit zwei Plätzen plant der [Rust-Kern](../crates/earth-sim/src/terrain/expedition.rs) eine Überfahrt. Ausgangspunkt ist die eigene Stadt. Die KI erkundet in Richtung der gegenüberliegenden Seite und nutzt die öffentliche Geländeform, die der Client ebenfalls kennt. Sie liest keine gegnerischen Startpositionen. Für den Hafen prüft sie bis zu acht seitliche Versätze und verwirft sichtbare Hindernisse. Die [Befehle](../src/expedition.js) werden aus der Spielersicht erzeugt und durchlaufen Sicht-, Kosten-, Weg- und Belegungsprüfung des Hosts. Erst angenommene Eingaben gelangen ins Replay.

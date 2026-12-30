@@ -1,3 +1,4 @@
+import {thirdWord} from './civilizations.js'
 import {workshop} from './siege.js'
 import {isTown} from './civic.js'
 import {kernel} from './kernel.js'
@@ -25,12 +26,24 @@ export const buildings={
 export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([type,{ticks,hp,...price}])=>
   [type,price]))
 
-export function repairCosts(type,revision){
-  return isFort(type)?fortCosts(type,revision):buildingCosts[isTown(type)?'settlement':type]
+export function buildPrice(kind,player,revision=fortLatest){
+  const price=isFort(kind)?fortCosts(kind,revision):buildingCosts[kind]
+  const third=thirdWord(player?.civilization?.mask)
+  if(!price||!third)return price
+  return Object.fromEntries(Object.entries(price).map(([key,value])=>[key,kernel.civ_build_cost(third,value)]))
+}
+
+export function buildTicks(kind,player,revision=fortLatest){
+  const spec=isFort(kind)?fortSpec(kind,revision):buildings[kind]
+  return spec?kernel.civ_build_time(thirdWord(player?.civilization?.mask),spec.ticks):0
+}
+
+export function repairCosts(type,revision,player){
+  return buildPrice(isTown(type)?'settlement':type,player,revision)
 }
 
 export function repairEstimate(site,workers,player,revision){
-  const costs=repairCosts(site.type,revision)
+  const costs=repairCosts(site.type,revision,player)
   if(!costs||!workers||site.buildLeft||!site.hp||site.hp>=site.maxHp)return []
   return Object.entries(costs).map(([key,cost])=>{
     const ptr=kernel.repair_estimate(site.maxHp,site.maxHp-site.hp,workers,cost)
@@ -40,12 +53,10 @@ export function repairEstimate(site,workers,player,revision){
 }
 
 // Until verified in a live match, round down the unused share per resource.
-export function refund(site,resource='wood',revision=fortLatest){
-  if(isFort(site.type)){
-    const spec=fortSpec(site.type,revision)
-    return spec?fortRefund(site.type,spec[resource]??0,site.buildLeft,site.buildTotal,revision):0
-  }
-  return kernel.building_refund(buildingCosts[site.type][resource],site.buildLeft,site.buildTotal)
+export function refund(site,resource='wood',revision=fortLatest,player){
+  const cost=buildPrice(site.type,player,revision)?.[resource]??0
+  if(isFort(site.type))return fortRefund(site.type,cost,site.buildLeft,site.buildTotal,revision)
+  return kernel.building_refund(cost,site.buildLeft,site.buildTotal)
 }
 
 export function footprint(e){

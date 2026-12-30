@@ -24,7 +24,7 @@ import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder} from './wonders.js'
-import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
+import {checkSite,footprint,buildings,buildPrice} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
@@ -701,7 +701,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(generated)sections[i].getObjectByName('ground-support').place(generated,sections[i],points[i])
     }
     const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings).error)||
-      Object.entries(buildingCosts[kind]).some(([key,n])=>game.players[owner][key]<n*points.length)
+      Object.entries(buildPrice(kind,game.players[owner],game.forts)).some(([key,n])=>game.players[owner][key]<n*points.length)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
   }
   function ground(x,y){

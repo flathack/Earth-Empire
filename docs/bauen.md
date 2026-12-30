@@ -12,6 +12,8 @@ Mit einem oder mehreren Bürgern ein Gebäude auswählen. Die Vorschau zeigt ein
 
 Der Abriss ist eine Szenarioregel für Partien mit `faith: 1` oder `faith: 2`. Der Server prüft Besitzer und Gebäudetyp beim Eingang des Befehls. Eine inzwischen begonnene Forschung oder Ausbildung verhindert den Abriss. Abgeschlossene Forschung bleibt erhalten, die Wirkung des Gebäudes am Standort endet sofort. Für die Kostenregel fehlt ein Vergleich mit dem Original.
 
+Mit [Bauzeit- und Kostenboni](zivilisationen.md#bauzeit-und-baukosten) zeigt das Baumenü die reduzierten Werte. Bei einem Abbruch erhältst du für jeden Rohstoff den ungenutzten Anteil des bezahlten Preises abgerundet zurück. Noch nicht begonnene Aufträge erstatten den gesamten bezahlten Betrag. Reparaturvorschau und Materialverbrauch berücksichtigen denselben Rabatt.
+
 ## Befestigungen
 
 Wähle Bürger und öffne **Befestigungen** in der Bauleiste. Ein Klick setzt ein einzelnes Mauerstück, ein Tor oder einen Wachturm. Für eine gerade Mauer die linke Maustaste am Anfang halten und am Ende loslassen. Die Vorschau zeigt alle Stücke. Die Kosten der Mauer gelten pro Stück. Umschalt hängt den Auftrag an die vorhandene Bauliste an.

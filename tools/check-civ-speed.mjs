@@ -1,3 +1,4 @@
+import {buildings,buildTicks,buildPrice} from '../web/construction.js'
 import {wonders} from '../web/wonders.js'
 import {buildingHealth} from '../web/building-stats.js'
 // Optional private CSV exports. Report aggregate checks only.
@@ -199,6 +200,21 @@ for(const profile of ['EE','AoC']){
   assert.ok(!buildingFamilies.includes(families.get(103)))
   const buildingFields=allFields.filter(r=>r.Gruppe==='Civ - Bldgs, Walls, Towers')
   assert.deepEqual(buildingFamilies,expansion?[3,37,44,46,59]:[3,37,44,46])
+  for(const [slot,key] of [['15','buildingTime'],['23','buildingCost']]){
+    const field=buildingFields.find(r=>r.Slot===slot)
+    const bonus=bonuses.find(b=>b.key===key)
+    const mask=toggleBonus(0,bonus.id),player={civilization:{version:18,mask}}
+    assert.equal(Number(field.WertA)*100,bonus.percent)
+    assert.equal(Number(field.WertB),points(mask)/100)
+    assert.equal(bonus.discount,true)
+    const reduced=n=>Math.round(n*(1-Number(field.WertA)))
+    for(const kind of Object.keys(buildings)){
+      if(slot==='15')assert.equal(buildTicks(kind,player),reduced(buildTicks(kind)))
+      else for(const [resource,n] of Object.entries(buildPrice(kind)))
+        assert.equal(buildPrice(kind,player)[resource],reduced(n))
+    }
+    console.log(profile,Object.keys(buildings).length,key,'discounts checked')
+  }
   const hpField=buildingFields.find(r=>r.Slot==='2')
   const hpBonus=bonuses.find(b=>b.key==='buildingHealth')
   const hpMask=toggleBonus(0,hpBonus.id)

@@ -1,3 +1,4 @@
+import {buildTicks} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
@@ -5,7 +6,7 @@ import {validForts} from './forts.js'
 import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
 import {contenders} from './sim.js'
-import {siegeById,siegeFor,workshop} from '../web/siege.js'
+import {siegeById,siegeFor} from '../web/siege.js'
 import {validScenario} from './scenarios.js'
 import {specialist,templeTraining} from '../web/faith.js'
 import {validFaith} from './faith.js'
@@ -139,7 +140,7 @@ function validSiege(game){
   }
   for(const e of game.entities??[]){
     if(e?.type==='siege'&&(!enabled||!game.players[e.owner]||!Array.isArray(e.queue)||
-      e.buildTotal!==workshop.ticks||!Number.isFinite(e.hp)||e.hp<=0||e.hp>e.maxHp))return false
+      e.buildTotal!==buildTicks('siege',game.players[e.owner])||!Number.isFinite(e.hp)||e.hp<=0||e.hp>e.maxHp))return false
     for(const unit of [e,...(Array.isArray(e?.passengers)?e.passengers:[])]){
       const type=siegeById.get(unit?.unit)
       if(!type)continue
@@ -380,7 +381,7 @@ function validWonders(game){
   for(const e of game.entities??[]){
     if(!isWonder(e.type))continue
     if(game.wonders!==1||!Number.isInteger(e.owner)||!game.players[e.owner]||
-       e.buildTotal!==1800||!Number.isInteger(e.buildLeft)||e.buildLeft<0||e.buildLeft>1800||
+       e.buildTotal!==buildTicks(e.type,game.players[e.owner])||!Number.isInteger(e.buildLeft)||e.buildLeft<0||e.buildLeft>e.buildTotal||
        !kernel.wonder_unlocked(game.settings.startEpoch,game.players[e.owner].epoch))return false
   }
   if(!game.settings?.wonderTarget)return game.wonderClocks===undefined&&game.wonderVictory===undefined

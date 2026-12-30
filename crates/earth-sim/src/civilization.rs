@@ -1,15 +1,15 @@
-//! Civilizations v1 through v17. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v18. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 85] = [
+const COST: [u32; 87] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
     6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2, 2, 4, 2,
-    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3, 3, 4, 11,
+    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3, 3, 4, 11, 4, 11,
 ];
-const PERCENT: [u32; 85] = [
+const PERCENT: [u32; 87] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
     25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
     25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20, 20, 50, 20,
-    30, 20, 20, 20, 20, 25, 30, 20, 20, 25, 20, 20, 50,
+    30, 20, 20, 20, 20, 25, 30, 20, 20, 25, 20, 20, 50, 30, 15,
 ];
 const BUDGET: u32 = 100;
 
@@ -164,7 +164,7 @@ pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
                 spent += 3 * *peers;
                 *peers += 1;
             }
-            82..=84 => {
+            82..=86 => {
                 spent += 3 * buildings;
                 buildings += 1;
             }
@@ -461,7 +461,7 @@ fn apply_value(mask: u128, id: u32, base: u32) -> u32 {
     let value = match id {
         0..=5 => (n * 100 + (100 + p) / 2) / (100 + p),
         7 | 8 | 12 | 13 | 19 | 20 | 26 | 27 | 33 | 34 | 39 | 40 | 45 | 46 | 52 | 53 | 59 | 60
-        | 64 | 65 | 72 | 73 | 78 | 79 => (n * (100 - p) + 50) / 100,
+        | 64 | 65 | 72 | 73 | 78 | 79 | 85 | 86 => (n * (100 - p) + 50) / 100,
         10 => n * (100 + p) / 100,
         _ => (n * (100 + p) + 50) / 100,
     };
@@ -492,6 +492,17 @@ pub extern "C" fn civ_tower_range(third: u32, revision: u32, rank: u32) -> f64 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_building_health(third: u32, base: u32) -> u32 {
     apply_value(u128::from(third) << 64, 84, base)
+}
+
+/// Construction time and each resource are discounted independently.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_build_time(third: u32, base: u32) -> u32 {
+    apply_value(u128::from(third) << 64, 85, base)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_build_cost(third: u32, base: u32) -> u32 {
+    apply_value(u128::from(third) << 64, 86, base)
 }
 
 #[cfg(test)]
@@ -756,7 +767,7 @@ mod tests {
         assert_eq!(civ_points_extended(0, 0, 31), 32);
         assert_eq!(civ_points_extended(0, priest, 31), 66);
         assert!(civ_valid_extended(2, 0, 0, priest, 31));
-        assert!(!civ_valid_extended(2, 0, 0, priest, 1 << 21));
+        assert!(!civ_valid_extended(2, 0, 0, priest, 1 << 23));
         assert!(!civ_valid_extended(2, 0, 1, 0, 0));
         assert_eq!(civ_faith(priest, 0, false, 3, 8.), 9.6);
         assert_eq!(civ_faith(priest, 0, true, 3, 8.), 8.);
@@ -847,5 +858,19 @@ mod tests {
         assert_eq!(civ_building_health(health, 101), 152);
         assert_eq!(civ_building_health(health, 0), 0);
         assert_eq!(civ_building_health(3 << 18, 500), 500);
+    }
+
+    #[test]
+    fn construction_discounts_are_independent() {
+        let time = 1 << 21;
+        let cost = 1 << 22;
+        assert_eq!(civ_points_extended(0, 0, time | cost), 18);
+        assert_eq!(civ_points_extended(0, 0, 31 << 18), 63);
+        assert_eq!(civ_build_time(time, 35), 25);
+        assert_eq!(civ_build_time(cost, 35), 35);
+        assert_eq!(civ_build_cost(cost, 50), 43);
+        assert_eq!(civ_build_cost(time, 50), 50);
+        assert_eq!(civ_build_cost(cost, 0), 0);
+        assert_eq!(civ_build_cost(cost, 225), 191);
     }
 }

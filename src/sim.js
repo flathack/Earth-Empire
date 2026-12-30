@@ -5,7 +5,7 @@ import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,chooseContact,contactIndex} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
 import {planWall,defend,openGate} from './forts.js'
-import {fortScale,fortIshtar,fortAvailable,fortLatest,fortSpec,fortSupported,isFort} from '../web/forts.js'
+import {fortScale,fortIshtar,fortAvailable,fortLatest,fortSupported,isFort} from '../web/forts.js'
 import {wonderStep} from '../web/wonder-effects.js'
 import {advanceWonders} from './wonders.js'
 import {startScenario,advanceScenario} from './scenarios.js'
@@ -27,7 +27,7 @@ import {assignLane,shareBridge,crossingPoint} from './bridge.js'
 import {traffic,reserve,formation} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
-import {buildings,buildingCosts,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
+import {buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
 import {civic,isTown,staffCount} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
@@ -435,7 +435,6 @@ export function command(game,owner,cmd,chainStart) {
       const structure=kind??'barracks'
       if(typeof structure!=='string'||!Object.hasOwn(buildings,structure))return 'invalid'
       if(isFort(structure)&&(!fortSupported(game.forts)||!fortAvailable(structure,p.epoch,game.forts)))return 'epoch'
-      const spec=isFort(structure)?fortSpec(structure,game.forts):buildings[structure]
       if(isWonder(structure)&&(!game.wonders||!kernel.wonder_unlocked(game.settings.startEpoch,p.epoch)))return 'epoch'
       if(structure==='temple'&&!game.faith)return 'invalid'
       if(structure==='hospital'&&game.medicine!==1)return 'invalid'
@@ -461,7 +460,7 @@ export function command(game,owner,cmd,chainStart) {
         if (!spot) return 'occupied'
         moves.set(e,spot)
       }
-      if (!pay(p,structure,isFort(structure)?spec:undefined)) return 'resources'
+      if (!pay(p,structure,buildPrice(structure,p,game.forts))) return 'resources'
       for (const [e,spot] of moves) Object.assign(e,spot)
       const site = spawn(game,structure,owner,x,z)
       // Before staffed towns (3a881d0) granaries had no staff field.
@@ -469,7 +468,7 @@ export function command(game,owner,cmd,chainStart) {
       if(civic[structure]&&(structure!=='granary'||game.construction||
           game.entities.some(e=>e.staff!==undefined)))site.staff=0
       if(granary)site.granary=granary.id
-      site.buildLeft = site.buildTotal = spec.ticks
+      site.buildLeft = site.buildTotal = buildTicks(structure,p,game.forts)
       site.hp = 1
       if(game.construction)site.planned=true
       order = {type,target:site.id}
@@ -1142,7 +1141,7 @@ export function step(game) {
   }
   for(const [site,crew] of sites)construct(site,crew.filter(e=>e.hp))
   for(const [site,crew] of repairs){
-    const cost=repairCosts(site.type,game.forts)
+    const cost=repairCosts(site.type,game.forts,game.players[site.owner])
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
   if(game.faith)faithStep(game,byId,hostile)

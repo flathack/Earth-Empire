@@ -2,7 +2,7 @@ import {kernel} from '../web/kernel.js'
 import {isGenerated,landSegment} from '../web/terrain-rules.js'
 import {visionAt} from './visibility.js'
 import {availableWorker} from './workforce.js'
-import {checkSite,buildingCosts} from '../web/construction.js'
+import {checkSite,buildPrice} from '../web/construction.js'
 
 // Plan enough room for at least two fields before committing the granary.
 // A field must be in the depot's six-metre service area, on visible land.
@@ -26,6 +26,8 @@ function layout(view,center,entities){
   return sites.filter(p=>slots&(1<<p.i))
 }
 
+export const farmPairWood=p=>buildPrice('granary',p).wood+buildPrice('farm',p).wood
+
 export function farmOrder(view,town,own,workers,resources,visible=[]){
   const granary=own.find(e=>e.type==='granary')
   const fields=granary?own.filter(e=>e.granary===granary.id):[]
@@ -42,7 +44,7 @@ export function farmOrder(view,town,own,workers,resources,visible=[]){
     if(free)return {type:'gather',ids,target:free.id}
     const plot=layout(view,granary,view.entities)[0]
     if(plot)return {type:'build',ids,kind:'farm',x:plot.x,z:plot.z}
-  }else if(view.players[town.owner].wood>=buildingCosts.granary.wood+buildingCosts.farm.wood){
+  }else if(view.players[town.owner].wood>=farmPairWood(view.players[town.owner])){
     for(const site of plots(view,town,'granary',view.entities)){
       if(site.i>=12&&visible.some(e=>e.type==='soldier'&&Math.hypot(site.x-e.x,site.z-e.z)<12))continue
       const future={...site,type:'granary',owner:town.owner,id:-1,hp:1}
