@@ -23,21 +23,14 @@ export function segmentSet(buildings){
       return sites.length===buildings.length&&sites.every((site,i)=>
         site===buildings[i]&&site.x===rows[3*i]&&site.z===rows[3*i+1]&&footprint(site)===rows[3*i+2])
     },
-    route(nodes,start,end,river,local=false){
+    route(start,end,river,local=false){
       activate()
-      const count=nodes.length+1,ptr=kernel.route_buffer(count)
-      const points=new Float64Array(kernel.memory.buffer,ptr,count*2)
-      points[0]=start.x
-      points[1]=start.z
-      for(let i=0;i<nodes.length;i++){
-        points[2*i+2]=nodes[i].x
-        points[2*i+3]=nodes[i].z
-      }
-      const length=kernel.route_path(end.x,end.z,river,indices.get(end)??-1,indices.get(end.dock)??-1,local)
+      const length=kernel.route_path(start.x,start.z,end.x,end.z,river,
+        indices.get(end)??-1,indices.get(end.dock)??-1,local)
       if(length<0)return null
-      // Search may grow WASM memory. Read the reversed path through a fresh view.
-      const path=new Float64Array(kernel.memory.buffer,ptr,length)
-      return Array.from(path,index=>({...nodes[index]}))
+      const ptr=kernel.route_points()
+      const path=new Float64Array(kernel.memory.buffer,ptr,length*2)
+      return Array.from({length},(_,i)=>({x:path[2*i],z:path[2*i+1]}))
     },
     clear(a,b,river){
       activate()

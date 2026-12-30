@@ -212,8 +212,14 @@ Nach `npm run build:kernel` prüfen `node --test tests/segments.test.js` und `ca
 
 ## A* auf Ebene und Flusskarte
 
-Seit #377 verwaltet Rust offene Knoten, Wegkosten, Vorgänger und die Sichtverbindungen zwischen Hindernissen. JavaScript bestimmt noch die Hindernisliste pro Spieler und erzeugt die geordneten Stützpunkte an Gebäuden und Ufern. Der Kern behält bei Gleichstand die Reihenfolge der Aufnahme in die offene Liste. Normale Wege verwenden die skalierte Distanz wie bei `Math.hypot` in V8. Lokales Ausweichen behält die bisherige Rust-Rundung. Der Test in `tests/segments.test.js` zeigt einen Fall, in dem das die Seite des Umwegs entscheidet.
+Seit #377 verwaltet Rust offene Knoten, Wegkosten, Vorgänger und die Sichtverbindungen zwischen Hindernissen. JavaScript bestimmt noch die Hindernisliste pro Spieler. Seit #380 erzeugt Rust auch die geordneten Stützpunkte an Gebäuden und Ufern. Der Kern behält bei Gleichstand die Reihenfolge der Aufnahme in die offene Liste. Normale Wege verwenden die skalierte Distanz wie bei `Math.hypot` in V8. Lokales Ausweichen behält die bisherige Rust-Rundung. Der Test in `tests/segments.test.js` zeigt einen Fall, in dem das die Seite des Umwegs entscheidet.
 
 Pro WASM-Instanz wird nur der zuletzt benutzte feste Graph zwischengespeichert. Jede Änderung der Knoten, Hindernisse oder Flussregel verwirft die Kanten. Start und Ziel bleiben auftragsspezifisch. Der Speicher für Kantenmarkierungen ist auf 16 MiB begrenzt. Bei über 4.096 festen Knoten prüft die Suche die Kanten direkt.
 
 Der Vergleich mit b98f19d ergab bei 4.000 Aufträgen auf 200 Graphen identische Wegpunktfolgen, einschließlich 858 Umwegen und 948 unerreichbaren Zielen. Auch 80 Aufträge auf vier Graphen mit 50, 60, 70 und 80 Gebäuden stimmten überein. Das sind synthetische Prüfungen der Wegwahl, keine Bildratenmessung.
+
+## Stützpunkte an Gebäuden und Ufern
+
+Der [Rust-Planer](../crates/earth-sim/src/navigation.rs) setzt auf der 100-m-Flusskarte zuerst sechs Punkte an beiden Brückenrampen. Für jedes Hindernis folgen zwölf Punkte in Schritten von 30 Grad. Der Kreisradius beträgt (Gebäuderadius + 0,36 m) / cos(15°). So bleibt auch die gerade Verbindung benachbarter Punkte außerhalb des benötigten Mindestabstands. Punkte außerhalb der Karte oder im Wasser abseits der Brücke entfallen. Frei gesetzte Gebäude behalten ihre Koordinaten.
+
+Die zwölf Richtungen entsprechen den bisherigen Werten von `Math.cos(Math.PI*i/6)` und `Math.sin(Math.PI*i/6)` einschließlich kleiner Restwerte an den Achsen. Der [Vergleich gegen a88f4ca](../tests/segments.test.js) prüft 6.000 Aufträge auf 300 Kartenkonfigurationen, darunter 1.214 Umwege und 1.615 unerreichbare Ziele. Nur die tatsächlich gewählten Wegpunkte gehen zurück an den Server. Erzeugte Karten nutzen ihre eigene Geländesuche und berechnen keine ungenutzten Gebäuderinge mehr.

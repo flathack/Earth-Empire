@@ -1,5 +1,5 @@
 //! Segment clearance and local replanning around stationary units.
-//! Keep the host's ordered nodes, including its exact floating point positions.
+//! Fixed-map waypoint generation and replay-compatible path selection.
 pub type Point = [f64; 2];
 /// Centre x, z and footprint radius before adding the walker's body.
 pub type Obstacle = [f64; 3];
@@ -58,6 +58,86 @@ pub fn detour(
     river: bool,
 ) -> Option<Vec<usize>> {
     search(points, goal, obstacles, river, [usize::MAX; 2], None)
+}
+
+// V8 cos/sin of Math.PI*i/6 in a88f4ca, including near-axis residuals.
+// Snapping these to zero changes which side wins a nearly symmetric route.
+const RING: [Point; 12] = [
+    [1., 0.],
+    [0.8660254037844387, 0.49999999999999994],
+    [0.5000000000000001, 0.8660254037844386],
+    [6.123233995736766e-17, 1.],
+    [-0.4999999999999998, 0.8660254037844387],
+    [-0.8660254037844387, 0.49999999999999994],
+    [-1., 1.2246467991473532e-16],
+    [-0.8660254037844388, -0.4999999999999997],
+    [-0.5000000000000004, -0.8660254037844385],
+    [-1.8369701987210297e-16, -1.],
+    [0.5000000000000001, -0.8660254037844386],
+    [0.8660254037844384, -0.5000000000000004],
+];
+
+fn waypoints(start: Point, obstacles: &[Obstacle], river: bool) -> Vec<Point> {
+    let mut points = vec![start];
+    if river {
+        for x in [-4.9, 0., 4.9] {
+            points.extend([[x, -4.], [x, 4.]]);
+        }
+    }
+    for &[x, z, radius] in obstacles {
+        // Adjacent chords clear the building and the walker's body.
+        let r = (radius + 0.36) / 0.9659258262890683;
+        for [dx, dz] in RING {
+            let u = x + r * dx;
+            let v = z + r * dz;
+            if u.abs() <= 50. && v.abs() <= 50. && (!river || v.abs() >= 4. || u.abs() < 5.) {
+                points.push([u, v]);
+            }
+        }
+    }
+    points
+}
+
+/// Planner for the 100 m plain and river. Generated maps use terrain::travel.
+#[derive(Default)]
+pub struct Planner {
+    points: Vec<Point>,
+    cache: RouteCache,
+}
+
+impl Planner {
+    /// Return the next waypoint last, matching the saved order stack.
+    pub fn path(
+        &mut self,
+        start: Point,
+        goal: Point,
+        obstacles: &[Obstacle],
+        river: bool,
+        skip: [usize; 2],
+    ) -> Option<Vec<Point>> {
+        if self.points.is_empty() || self.cache.river != river || self.cache.obstacles != obstacles
+        {
+            self.points = waypoints(start, obstacles, river);
+        } else {
+            self.points[0] = start;
+        }
+        let path = self
+            .cache
+            .route(&self.points, goal, obstacles, river, skip)?;
+        Some(path.into_iter().map(|i| self.points[i]).collect())
+    }
+}
+
+/// Temporary idle units must not evict the normal building graph.
+pub fn local_path(
+    start: Point,
+    goal: Point,
+    obstacles: &[Obstacle],
+    river: bool,
+) -> Option<Vec<Point>> {
+    let points = waypoints(start, obstacles, river);
+    let path = detour(&points, goal, obstacles, river)?;
+    Some(path.into_iter().map(|i| points[i]).collect())
 }
 
 /// Directed visibility between fixed nodes only. The start and destination
@@ -188,9 +268,9 @@ mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
-        static GRAPH: RefCell<RouteCache> = RefCell::new(RouteCache::default());
+        static GRAPH: RefCell<Planner> = RefCell::new(Planner::default());
         static BLOCKS: RefCell<Vec<Obstacle>> = const {RefCell::new(Vec::new())};
-        static DATA: RefCell<Vec<f64>> = const {RefCell::new(Vec::new())};
+        static DATA: RefCell<Vec<Point>> = const {RefCell::new(Vec::new())};
     }
 
     #[unsafe(no_mangle)]
@@ -214,49 +294,76 @@ mod wasm {
         BLOCKS.with_borrow(|rows| segment_clear([x, z], [u, v], rows, river, [goal, dock]))
     }
 
-    // One synchronous search. The result overwrites the point buffer.
     #[unsafe(no_mangle)]
-    pub extern "C" fn route_buffer(count: usize) -> *mut f64 {
-        DATA.with_borrow_mut(|data| {
-            data.resize(2 * count, 0.);
-            data.as_mut_ptr()
-        })
+    pub extern "C" fn route_points() -> *const f64 {
+        DATA.with_borrow(|points| points.as_ptr().cast())
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn route_path(
         x: f64,
         z: f64,
+        u: f64,
+        v: f64,
         river: bool,
         goal: usize,
         dock: usize,
         local: bool,
     ) -> i32 {
-        DATA.with_borrow_mut(|data| {
-            let points = data.as_chunks::<2>().0;
-            let path = BLOCKS.with_borrow(|blocks| {
-                if local {
-                    detour(points, [x, z], blocks, river)
-                } else {
-                    GRAPH.with_borrow_mut(|graph| {
-                        graph.route(points, [x, z], blocks, river, [goal, dock])
-                    })
-                }
-            });
-            let Some(path) = path else {
-                return -1;
-            };
-            for (dst, &index) in data.iter_mut().zip(&path) {
-                *dst = (index - 1) as f64;
+        let path = BLOCKS.with_borrow(|blocks| {
+            if local {
+                local_path([x, z], [u, v], blocks, river)
+            } else {
+                GRAPH.with_borrow_mut(|graph| {
+                    graph.path([x, z], [u, v], blocks, river, [goal, dock])
+                })
             }
-            path.len() as i32
-        })
+        });
+        let Some(path) = path else {
+            return -1;
+        };
+        let len = path.len();
+        DATA.set(path);
+        len as i32
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_nodes_clip_banks_and_borders_in_order() {
+        let start = [8., 6.];
+        let nodes = waypoints(start, &[[49.75, 4., 1.65]], true);
+        assert_eq!(
+            &nodes[..7],
+            &[
+                start,
+                [-4.9, -4.],
+                [-4.9, 4.],
+                [0., -4.],
+                [0., 4.],
+                [4.9, -4.],
+                [4.9, 4.]
+            ]
+        );
+        assert_eq!(nodes.len(), 11);
+        assert!(nodes[7..].iter().all(|&[x, z]| x <= 50. && z >= 4.));
+        assert_eq!(waypoints(start, &[[0., 0., 1.65]], false).len(), 13);
+    }
+
+    #[test]
+    fn near_ties_keep_both_legacy_roundings() {
+        let points = [[-6., 0.], [1., 3.000000000000001], [-1., -3.]];
+        let goal = [6., 0.];
+        let house = [[0., 0., 1.65]];
+        assert_eq!(
+            RouteCache::default().route(&points, goal, &house, false, [usize::MAX; 2]),
+            Some(vec![2])
+        );
+        assert_eq!(detour(&points, goal, &house, false), Some(vec![1]));
+    }
 
     #[test]
     fn equal_routes_keep_insertion_order_and_refresh_visibility() {

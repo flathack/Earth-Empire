@@ -84,7 +84,7 @@ Im Vergleich mit Fassung 3 erreichten alle 200 Einheiten in den elf versetzten F
 
 ## Belegte Hausecke in Fassung 5
 
-Ein Haus bei (27, 0) versperrt den geraden Weg von (31, −11) nach (25, 11). Der Bauarbeiter steht nach dem Bau bei (29,25 / 0). Er belegt den ersten Zwischenpunkt des normalen Weges. Nach drei blockierten Schritten berechnet `earth-sim` einen Weg zum eigentlichen Ziel. Dabei behandelt der Kern den stehenden Bürger und das Haus als Hindernisse und prüft die gesamte Länge jeder Verbindung. Die Reihenfolge der vom Server erzeugten Knoten entscheidet bei gleich guten Wegen. Andere Wegsuchen, die Reservierung pro Schritt und die Brückenaufteilung bleiben beim bisherigen Server.
+Ein Haus bei (27, 0) versperrt den geraden Weg von (31, −11) nach (25, 11). Der Bauarbeiter steht nach dem Bau bei (29,25 / 0). Er belegt den ersten Zwischenpunkt des normalen Weges. Nach drei blockierten Schritten berechnet `earth-sim` einen Weg zum eigentlichen Ziel. Dabei behandelt der Kern den stehenden Bürger und das Haus als Hindernisse und prüft die gesamte Länge jeder Verbindung. Die Reihenfolge der [in Rust erzeugten Knoten](umwege.md#stützpunkte-an-gebäuden-und-ufern) entscheidet bei gleich guten Wegen. Ein lokaler Umweg behält zusätzliche Hindernisse nur für die Dauer dieser Suche.
 
 `cargo test -p earth-sim navigation` prüft die Geometrie, die Ufergrenzen und den Umweg. `npm test` spielt die Bewegung in `tests/plains-movement.test.js` auf der Ebene und um 20 Einheiten entlang der Z-Achse versetzt auf der Flusskarte durch. Nach Schritt 32 lädt der Test den blockierten Auftrag, nach Schritt 33 den neu geplanten Weg. Beide Läufe stimmen bis Schritt 150 mit der ununterbrochenen Partie und am Ende mit dem Replay überein.
 

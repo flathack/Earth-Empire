@@ -599,19 +599,7 @@ function navigation(game,owner) {
 }
 
 function graph(buildings,settings){
-  const nodes=[]
-  const river=hasRiver(settings)
-  if(river)for (const x of [-4.9,0,4.9]) for (const z of [-4,4]) nodes.push({x,z})
-  for (const b of buildings) {
-    // The chord between adjacent points must clear the inflated radius.
-    const r=(radius(b)+0.36)/Math.cos(Math.PI/12)
-    for (let i=0;i<12;i++) {
-      const angle=Math.PI*i/6
-      const node={x:b.x+r*Math.cos(angle),z:b.z+r*Math.sin(angle)}
-      if (onMap(node,settings)) nodes.push(node)
-    }
-  }
-  return {buildings,nodes,river,settings,segments:segmentSet(buildings)}
+  return {buildings,river:hasRiver(settings),settings,segments:segmentSet(buildings)}
 }
 
 function clear(nav,a,b) {
@@ -624,12 +612,12 @@ function route(nav,start,end,permit) {
     const blocks=nav.buildings.filter(b=>b!==end&&b!==end.dock).map(b=>[b.x,b.z,radius(b)])
     return terrainPath(nav.settings,start,end,false,blocks,permit?.followers,permit?.completed)
   }
-  return nav.segments.route(nav.nodes,start,end,nav.river)
+  return nav.segments.route(start,end,nav.river)
 }
 
 function detour(nav,start,end){
   if(isGenerated(nav.settings))return route(nav,start,end)
-  return nav.segments.route(nav.nodes,start,end,nav.river,true)
+  return nav.segments.route(start,end,nav.river,true)
 }
 
 function approach(nav,unit,target,reach,permits) {
