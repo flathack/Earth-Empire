@@ -92,6 +92,20 @@
       "sha256": "8baa5d69f6f581d11e57b6265d28d712a05f75b8baabe5f26176d5305f91e1ef"
     },
     {
+      "file": "elephant.ogg",
+      "kind": "elephant",
+      "source": "web/instruments.js: Schwere Doppelschritte für Kriegs- und Bogenschützenelefanten",
+      "bytes": 7392,
+      "sha256": "5a0c53dfc9ead9eae3e0b813c74f1289540221eb1f05d8c1b4c2d8c54ec26100"
+    },
+    {
+      "file": "hooves.ogg",
+      "kind": "hooves",
+      "source": "web/instruments.js: Dreifacher Hufschlag für Kavallerie und Streitwagen",
+      "bytes": 6548,
+      "sha256": "3e7274d6bd92ee7cc9f5f061026b63604f525785f436e6cca124ba8a118ac3c1"
+    },
+    {
       "file": "music.ogg",
       "kind": "music",
       "source": "web/instruments.js: Eigene acht Takte in 4/4 bei 80 bpm, 24 s Schleife",
@@ -104,6 +118,20 @@
       "source": "web/instruments.js: Ruderschlag und Wasserrauschen am Boot",
       "bytes": 6824,
       "sha256": "97a3f0b57d074fe92631ae7ae2b9dd645be9cde3cd489896fca2987cbaf9d6b6"
+    },
+    {
+      "file": "ram.ogg",
+      "kind": "ram",
+      "source": "web/instruments.js: Schwerer Holzbalkenstoß mit Splitterimpuls für Rammböcke",
+      "bytes": 5846,
+      "sha256": "861375547ec1f445f588105c09e34757f04df93f36e8eaae154e57ac0a298273"
+    },
+    {
+      "file": "siege.ogg",
+      "kind": "siege",
+      "source": "web/instruments.js: Rollende Holzräder und Achsenknarren für Belagerungsgeräte",
+      "bytes": 7574,
+      "sha256": "aaf00ae4e71e74319b09b3966a561542020fdff5add278ab75a861ce4891dc90"
     },
     {
       "file": "strike.ogg",
@@ -125,6 +153,13 @@
       "source": "web/instruments.js: Kurzer Bedienungston (Glocke, 740 Hz)",
       "bytes": 4758,
       "sha256": "93f657fc25ff1f582ea1534cdc1cd5cc7d4eed73e29ae1c3dead81f4593e492c"
+    },
+    {
+      "file": "warship.ogg",
+      "kind": "warship",
+      "source": "web/instruments.js: Tieferer Rumpf- und Bugwellengang mit Holzknarren für Kriegsschiffe",
+      "bytes": 8569,
+      "sha256": "0e848f2538ac413688c6d9e4c647abae6dcd3684b6c319ac48d9646423c01446"
     },
     {
       "file": "work.ogg",

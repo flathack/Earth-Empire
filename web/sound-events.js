@@ -1,6 +1,10 @@
 import {kernel} from './kernel.js'
+import {catalogue} from './army.js'
 
 const defaults={music:18,ambient:28,effects:55,ui:35,voice:0}
+const moveKinds=[null,'oar','transport','warship','siege','hooves','elephant']
+const shotKinds=[null,'strike','cannon','ram']
+const unitObjects=new Map([...catalogue('AoC').byId].map(([id,u])=>[id,u.object]))
 export function audioSettings(value){
   const settings={mute:value?.mute===true,captions:value?.captions===true}
   for(const [key,fallback] of Object.entries(defaults)){
@@ -37,13 +41,21 @@ export function sounds(before,state,player,listener){
   }
   for(const e of now.values()){
     const last=old.get(e.id)
-    if(e.shot?.tick===state.tick&&now.has(e.shot.target))emit(e,e.shot.flight&&e.unit!=='persian-cavalry'?'cannon':'strike',4)
+    const object=e.unit?unitObjects.get(e.unit)??0:0
+    if(e.shot?.tick===state.tick&&now.has(e.shot.target)){
+      const shotKind=shotKinds[kernel.sound_shot_kind(!!e.warRaft,e.frigateLevel??0,object,!!e.shot.flight)]
+      if(shotKind)emit(e,shotKind,4)
+    }
     if(!last||last.owner!==e.owner)continue
     if(e.owner===player&&e.hp<last.hp)emit(e,'alarm',5)
     if(e.owner===player&&last.buildLeft&&!e.buildLeft)emit(e,'complete',3)
     else if(e.buildLeft<last.buildLeft&&(state.tick+e.id)%6===0)emit(e,'work',1)
     if(e.type==='villager'&&e.owner===player&&e.load>(last.load??0))emit(e,'work',1)
-    if(e.type==='boat'&&(state.tick+e.id)%9===0&&(e.x!==last.x||e.z!==last.z))emit(e,e.transport?'transport':'oar',2)
+    if(e.x!==last.x||e.z!==last.z){
+      const move=kernel.sound_move_kind(e.type==='boat',!!e.transport,!!e.warRaft,object)
+      const cadence=move?kernel.sound_move_cadence(move):0
+      if(cadence&&(state.tick+e.id)%cadence===0)emit(e,moveKinds[move],2)
+    }
   }
   return [...best.values()].sort((a,b)=>b.rank-a.rank).slice(0,3)
 }

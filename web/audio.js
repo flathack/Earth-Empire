@@ -3,7 +3,9 @@ import {instruments} from './instruments.js'
 
 const labels={music:'Musik',ambient:'Umgebung',effects:'Effekte',ui:'Bedienung',voice:'Sprache'}
 const captions={alarm:'Wir werden angegriffen!',complete:'Gebäude fertig.',strike:'Kampf',
-  cannon:'Geschützfeuer',work:'Arbeit',oar:'Ruderschlag',transport:'Ruderschlag des Transportboots'}
+  cannon:'Geschützfeuer',ram:'Rammbockstoß',work:'Arbeit',oar:'Ruderschlag',
+  transport:'Ruderschlag des Transportboots',warship:'Kriegsschiff auf Fahrt',
+  siege:'Rollendes Belagerungsgerät',hooves:'Hufschlag',elephant:'Elefantenschritt'}
 const key='earth.audio.v1'
 const $=id=>document.getElementById(id)
 
@@ -66,7 +68,7 @@ export function gameAudio(t,listener){
     if(voicePending){const kind=voicePending;voicePending=null;playVoice(kind)}
   }
   async function loadRecorded(context){
-    const names=['alarm','ambient','cannon','complete','music','oar','strike','transport','ui','work']
+    const names=['alarm','ambient','cannon','complete','elephant','hooves','music','oar','ram','siege','strike','transport','ui','warship','work']
     const entries=await Promise.all(names.map(async name=>{
       const response=await fetch('/audio/'+name+'.ogg')
       if(!response.ok)throw Error('audio '+name)

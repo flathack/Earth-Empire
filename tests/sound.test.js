@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {audioSettings,availableSlot,slots,sounds} from '../web/sound-events.js'
 import {instruments} from '../web/instruments.js'
+import {siege} from '../web/siege.js'
+import {cavalry} from '../web/stable.js'
 import {fixture} from './helpers/army.js'
 import {step} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
@@ -30,11 +32,24 @@ test('camera stereo, zoom, range, hidden targets and timeline breaks',()=>{
     assert.deepEqual(sounds(prior,state,0,eye),[])
 })
 
-test('work, launch, boat and completion use only current observations',()=>{
+test('work, launch, boat, vehicles, mounts and completion use only current observations',()=>{
   const cases=[
     [{type:'villager',load:1},{load:2},'work'],
     [{type:'boat',id:7},{x:9},'oar'],
     [{type:'boat',transport:true,id:7},{x:9},'transport'],
+    [{type:'boat',warRaft:true,id:7},{x:9},'warship'],
+    [{type:'boat',warRaft:true,frigateLevel:4,id:7},{shot:{tick:11,target:2}},'strike'],
+    [{type:'boat',warRaft:true,frigateLevel:5,id:7},{shot:{tick:11,target:2}},'cannon'],
+    [{type:'soldier',unit:'ram',id:7},{x:9},'siege'],
+    [{type:'soldier',unit:'ram',id:7},{shot:{tick:11,target:2}},'ram'],
+    [{type:'soldier',unit:'heavy-ram',id:7},{shot:{tick:11,target:2}},'ram'],
+    [{type:'soldier',unit:'at-57',id:7},{shot:{tick:11,target:2}},'cannon'],
+    [{type:'soldier',unit:'at-120',id:7},{shot:{tick:11,target:2}},'cannon'],
+    [{type:'soldier',unit:'horseman',id:7},{x:9},'hooves'],
+    [{type:'soldier',unit:'chariot-archer',id:7},{x:9},'hooves'],
+    [{type:'soldier',unit:'cavalry-archer',id:7},{x:9},'hooves'],
+    [{type:'soldier',unit:'war-elephant',id:7},{x:9},'elephant'],
+    [{type:'soldier',unit:'elephant-archer',id:7},{x:9},'elephant'],
     [{type:'house',buildLeft:1},{buildLeft:0},'complete'],
     [{type:'house',buildLeft:10},{buildLeft:9},'work'],
     [{},{shot:{tick:11,target:2,flight:5}},'cannon'],
@@ -43,8 +58,45 @@ test('work, launch, boat and completion use only current observations',()=>{
   for(const [prev,delta,kind] of cases){
     const e={...unit,...prev}
     const result=sounds({tick:10,entities:[e,foe]},next({...e,...delta},foe),0,eye)
-    assert.equal(result[0]?.kind,kind)
+    assert.equal(result[0]?.kind,kind,JSON.stringify({prev,delta,result}))
   }
+  // Every siege engine and mount class resolves cleanly without leaking hidden contacts.
+  for(const u of siege){
+    const e={...unit,id:7,unit:u.id}
+    assert.equal(sounds({tick:10,entities:[e]},next({...e,x:9}),0,eye)[0]?.kind,'siege',u.id)
+    assert.deepEqual(sounds({tick:10,entities:[e]},next({...e,x:9,remembered:true}),0,eye),[])
+  }
+  for(const u of cavalry){
+    const e={...unit,id:7,unit:u.id}
+    const expected=u.id==='war-elephant'?'elephant':'hooves'
+    assert.equal(sounds({tick:10,entities:[e]},next({...e,x:9}),0,eye)[0]?.kind,expected,u.id)
+  }
+  // Foot soldiers and stationary structures stay silent while moving or unchanged.
+  for(const foot of ['clubman','bowman','marine']){
+    const e={...unit,id:7,unit:foot}
+    assert.deepEqual(sounds({tick:10,entities:[e]},next({...e,x:9}),0,eye),[])
+  }
+  // Mixed vehicle/mount traffic still enforces priority order and the 3-event per-tick cap.
+  const mixedBefore=[
+    {...unit,id:7,unit:'ram',x:8},
+    {...unit,id:16,unit:'horseman',x:7},
+    {...unit,id:25,unit:'war-elephant',x:6},
+    {...unit,id:34,type:'boat',warRaft:true,x:5},
+    {...unit,id:43,type:'house',buildLeft:1,x:4},
+    foe,
+  ]
+  const mixedAfter=[
+    {...mixedBefore[0],x:9,shot:{tick:11,target:2}},
+    {...mixedBefore[1],x:8,hp:80},
+    {...mixedBefore[2],x:7},
+    {...mixedBefore[3],x:6},
+    {...mixedBefore[4],buildLeft:0},
+    foe,
+  ]
+  assert.deepEqual(
+    sounds({tick:10,entities:mixedBefore},{tick:11,entities:mixedAfter},0,eye).map(e=>e.kind),
+    ['alarm','ram','complete']
+  )
   assert.deepEqual(sounds(before,next(unit,{...foe,hp:80}),0,eye),[])
 })
 
@@ -90,7 +142,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
   const manifest=JSON.parse(readFileSync(new URL('../web/audio/manifest.json',import.meta.url),'utf8'))
   assert.equal(manifest.version,1)
   assert.equal(manifest.voices.length,4)
-  assert.equal(manifest.recordings.length,10)
+  assert.equal(manifest.recordings.length,15)
   assert.match(manifest.generator.name,/Piper/)
   const check=entries=>{
     for(const entry of entries){
@@ -109,7 +161,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
     assert.match(voice.modelSource,/huggingface\.co\/rhasspy\/piper-voices/)
   }
   assert.deepEqual(manifest.recordings.map(entry=>entry.kind).sort(),
-    ['alarm','ambient','cannon','complete','music','oar','strike','transport','ui','work'])
+    ['alarm','ambient','cannon','complete','elephant','hooves','music','oar','ram','siege','strike','transport','ui','warship','work'])
   for(const recording of manifest.recordings)assert.match(recording.source,/instrument/i)
   check(manifest.voices)
   check(manifest.recordings)
