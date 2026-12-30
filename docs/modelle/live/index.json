@@ -7581,6 +7581,105 @@
     "triangles": 7040
   },
   {
+    "id": "hunter-0",
+    "base": "hunter-0",
+    "de": "Küsten-U-Boot",
+    "object": 250,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "X–XV",
+    "age": 10,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "hunter",
+    "source": "web/hunter-model.js",
+    "animations": [
+      "bob",
+      "periscope",
+      "propeller",
+      "wake",
+      "sink"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.878,
+      1.25,
+      2.948
+    ],
+    "triangles": 2740
+  },
+  {
+    "id": "hunter-1",
+    "base": "hunter-1",
+    "de": "Jagd-U-Boot",
+    "object": 131,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "boat",
+    "level": 1,
+    "family": "hunter",
+    "source": "web/hunter-model.js",
+    "animations": [
+      "bob",
+      "periscope",
+      "propeller",
+      "wake",
+      "sink"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.954,
+      1.389,
+      3.275
+    ],
+    "triangles": 3048
+  },
+  {
+    "id": "hunter-2",
+    "base": "hunter-2",
+    "de": "Tiefsee-Jagd-U-Boot",
+    "object": 132,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XIV–XV",
+    "age": 14,
+    "variant": 0,
+    "type": "boat",
+    "level": 2,
+    "family": "hunter",
+    "source": "web/hunter-model.js",
+    "animations": [
+      "bob",
+      "periscope",
+      "propeller",
+      "wake",
+      "sink"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.954,
+      1.197,
+      3.589
+    ],
+    "triangles": 3196
+  },
+  {
     "id": "villager-s0",
     "base": "villager",
     "de": "Bürger",

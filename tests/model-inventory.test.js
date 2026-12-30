@@ -93,7 +93,7 @@ for(const profile of ['EE','AoC']){
     assert.equal(first.missing['ruin-model'],undefined)
     assert.equal(first.missing['damage-smoke'],undefined)
     for(const unit of first.objects.filter(o=>o.kind==='unit')){
-      if(unit.frigateLevel!==undefined){
+      if(unit.frigateLevel!==undefined||unit.hunterLevel!==undefined){
         assert.deepEqual(unit.missing,[])
         assert.ok(unit.animations.includes('sink'))
       }else if(unit.family==='vessel'){
@@ -158,6 +158,26 @@ for(const profile of ['EE','AoC']){
     assert.equal(styles.size,4)
   })
 
+  test(profile+' naval yard maps each hunter to the matching hull and wreck',async()=>{
+    const {objects,maxEpoch}=inventory(profile)
+    const hunters=objects.filter(o=>o.family==='hunter')
+    assert.equal(hunters.length,3)
+    for(const [level,from] of [10,12,14].entries()){
+      const ship=hunters.find(o=>o.id==='hunter-'+level)
+      assert.equal(ship.site,'navalYard')
+      assert.equal(ship.hunterLevel,level)
+      assert.equal(ship.object,[250,131,132][level])
+      assert.deepEqual(ship.epochs,Array.from({length:maxEpoch-from+1},(_,i)=>from+i))
+      const build=(await import('../'+ship.module))[ship.builder]
+      const wreck=(await import('../'+ship.wreckModule))[ship.wreckBuilder]
+      const hull=build(ship.hunterLevel,0x4398cc)
+      assert.equal(hull.children[0].name,ship.id)
+      assert.equal(hull.userData.hunter,true)
+      assert.equal(wreck(ship.hunterLevel).name,'hunter-wreck-'+level)
+      assert.equal(wreckModel(false,level,false,true).name,'hunter-wreck-'+level)
+    }
+  })
+
   test(profile+' warship inventory selects the real models and wrecks across all epochs',async()=>{
     const {objects,maxEpoch}=inventory(profile)
     const armed=objects.filter(o=>o.frigateLevel!==undefined)
@@ -192,8 +212,8 @@ for(const profile of ['EE','AoC']){
 
 test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
-  assert.match(text,/EE: 121 objects, 24 buildings, 97 units, 713 epoch rows/)
-  assert.match(text,/AoC: 122 objects, 24 buildings, 98 units, 783 epoch rows/)
+  assert.match(text,/EE: 124 objects, 24 buildings, 100 units, 722 epoch rows/)
+  assert.match(text,/AoC: 125 objects, 24 buildings, 101 units, 795 epoch rows/)
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])

@@ -27,13 +27,13 @@ try{
   await page.goto(origin+'/studio.html')
   const extras=await page.evaluate(async mode=>(await import('/tools/assets/studio.js')).studio(mode),mode)
   const rows=mode==='parts'?(await import('./model-parts.mjs')).parts():mode==='live'?liveModels():mode==='extras'?extras:(await import('./model-needs.mjs')).needs
-  // Select a base ID to regenerate its variants without overwriting unrelated images.
-  const selected=process.argv[3]
-  if(selected){
-    assert.ok(rows.some(row=>(row.base??row.id)===selected),'Unknown model '+selected)
+  // Select base IDs to regenerate their variants without overwriting unrelated images.
+  const selected=new Set(process.argv.slice(3))
+  if(selected.size){
+    for(const id of selected)assert.ok(rows.some(row=>(row.base??row.id)===id),'Unknown model '+id)
     const previous=new Map(JSON.parse(readFileSync(out+'/index.json','utf8')).map(row=>[row.id,row]))
     for(const row of rows){
-      if((row.base??row.id)===selected)continue
+      if(selected.has(row.base??row.id))continue
       const {dimensions,triangles,...meta}=previous.get(row.id)??{}
       assert.deepEqual(meta,JSON.parse(JSON.stringify(row)),'Missing or changed model '+row.id)
       Object.assign(row,{dimensions,triangles})
@@ -43,7 +43,7 @@ try{
   for(const [i,row] of rows.entries()){
     if(!/^[a-zA-Z0-9_-]+$/.test(row.id)||ids.has(row.id))throw Error('Invalid model key '+row.id)
     ids.add(row.id)
-    if(selected&&(row.base??row.id)!==selected)continue
+    if(selected.size&&!selected.has(row.base??row.id))continue
     const path=out+'/'+row.id+'.webp'
     if(i%10===0)console.log(i,rows.length,row.id)
     try{

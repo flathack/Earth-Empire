@@ -11,8 +11,8 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 24 buildings, 93 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 24 buildings, 94 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 24 buildings, 96 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 24 buildings, 97 units, 98 technologies, 15 ages/)
 // These independent fixtures catch accidental changes shared by the Rust
 // auditor and the WASM-backed projection, in particular the AT currency swap.
 for(const cat of source){
@@ -21,6 +21,13 @@ for(const cat of source){
   assert.equal(yard.family,3)
   assert.equal(yard.from,10)
   assert.deepEqual(yard.price,{wood:225})
+  const subs=cat.units.filter(u=>u.site==='navalYard')
+  assert.equal(subs.length,3)
+  for(const [level,[object,from,cost]] of [[250,10,0],[131,12,75],[132,14,80]].entries()){
+    assert.deepEqual(subs[level],{id:'hunter-'+level,site:'navalYard',object,family:7,
+      from,to:cat.profile==='EE'?14:15,price:{wood:190,iron:190},ticks:160,
+      previous:subs[level-1]?.id,upgrade:level?{price:{wood:cost,iron:cost},ticks:180}:undefined})
+  }
   const ferries=cat.units.filter(u=>u.cargo)
   assert.equal(ferries.length,6)
   for(const [level,[object,from,hp,capacity,speed,wood]] of [
@@ -87,6 +94,14 @@ const hull=(cat,id='frigate-10')=>cat.units.find(u=>u.id===id)
 const ferry=(cat,level=5)=>cat.units.find(u=>u.id===(level?'transport-'+level:'transport'))
 const yard=c=>c.buildings.find(b=>b.id==='navalYard')
 const cases=[
+  [c=>c.version=5,/unsupported/],
+  [c=>c.units=c.units.filter(u=>u.id!=='hunter-2'),/missing hunter/],
+  [c=>hull(c,'hunter-1').family=9,/invalid hunter/],
+  [c=>hull(c,'hunter-2').from--,/invalid hunter/],
+  [c=>hull(c,'hunter-1').upgrade.price.iron++,/invalid hunter/],
+  [c=>hull(c,'hunter-0').price.wood++,/invalid hunter/],
+  [c=>hull(c,'hunter-2').upgrade.ticks++,/invalid hunter/],
+  [c=>{delete hull(c,'hunter-2').previous;delete hull(c,'hunter-2').upgrade},/invalid hunter/],
   [c=>c.version=4,/unsupported/],
   [c=>c.buildings=c.buildings.filter(b=>b.id!=='navalYard'),/invalid naval yard/],
   [c=>yard(c).price.wood++,/invalid naval yard/],

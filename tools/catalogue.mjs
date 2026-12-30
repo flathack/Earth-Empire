@@ -9,6 +9,8 @@ import {structureID,targetFamily} from '../src/damage.js'
 import {costs,duration} from '../src/sim.js'
 import {ferryLabels} from '../web/ferry-labels.js'
 import {kernel} from '../web/kernel.js'
+import {hunters,hunterOrder} from '../web/submarine.js'
+import {hunterLabels} from '../web/portraits.js'
 import {frigates} from '../web/navy.js'
 import {frigateLabels} from '../web/frigate-labels.js'
 import {epochs,advancement} from '../web/epochs.js'
@@ -41,7 +43,7 @@ export function catalogue(profile){
   })
   const buildings=[...Object.keys(buildingCosts),'town','capital'].map(id=>{
     const object=structureID(profile,id)
-    const from=id==='navalYard'?ages.find(({epoch})=>kernel.yard_available(1,epoch,expansion))?.epoch:undefined
+    const from=id==='navalYard'?ages.find(({epoch})=>kernel.yard_available(2,epoch,expansion))?.epoch:undefined
     return {id,object,from,family:targetFamily(object),price:buildingCosts[id],next:civic[id]?.next}
   })
   const {list,range,siege,cavalry}=army(profile)
@@ -52,6 +54,12 @@ export function catalogue(profile){
     id:frigateLabels[level].id,object,from:epoch,to:endEpoch,price,ticks,
     previous:frigateLabels[level-1]?.id,upgrade:upgrade??undefined,
   }))
+  const subs=hunters.map(({epoch},level)=>{
+    const training=hunterOrder(profile,epoch,level)
+    const refit=level&&hunterOrder(profile,epoch,level-1,true)
+    return unit('navalYard')({...training,id:hunterLabels[level].id,from:epoch,to:endEpoch,
+      previous:hunterLabels[level-1]?.id,upgrade:refit?{price:refit.price,ticks:refit.ticks}:undefined})
+  })
   const ferryId=level=>ferryLabels[level].id
   const ferries=Array.from({length:kernel.ferry_count()},(_,level)=>{
     const from=kernel.ferry_epoch(level)
@@ -63,16 +71,16 @@ export function catalogue(profile){
       upgrade:level?{price:{wood:kernel.ferry_upgrade(from,expansion,level-1)},ticks:kernel.ferry_upgrade_ticks()}:undefined,
     }
   })
-  validateTiers([...fleet,...ferries],endEpoch)
+  validateTiers([...fleet,...ferries,...subs],endEpoch)
   const villager=structureID(profile,'villager')
   return {
-    version:5,profile,buildings,ages,refits,
+    version:6,profile,buildings,ages,refits,
     units:[...list.map(unit('barracks')),...range.map(unit('archery')),...cavalry.map(unit('stable')),...siege.map(unit('siege')),
       ...['priest','prophet'].map(id=>unit('temple')({id,object:structureID(profile,id),
         from:1,to:endEpoch,price:costs[id],ticks:duration[id]})),
       unit('dock')({id:'boat',object:structureID(profile,'boat'),from:2,to:profile==='EE'?14:15,
         price:costs.boat,ticks:duration.boat}),
-      ...fleet,...ferries,
+      ...fleet,...ferries,...subs,
       {id:'villager',object:villager,family:targetFamily(villager),site:'town',
         from:1,to:profile==='EE'?14:15,price:costs.villager,ticks:duration.villager}],
     research:technologies.filter(t=>t.epoch<=endEpoch).map(tech=>({

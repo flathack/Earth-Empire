@@ -6,6 +6,7 @@ import {kernel} from '../../web/kernel.js'
 import {wonders} from '../../web/wonders.js'
 import {presets} from '../../web/civilizations.js'
 import {epochStyle} from '../../web/epoch-style.js'
+import {hunterLabels} from '../../web/portraits.js'
 import {frigateLabels} from '../../web/frigate-labels.js'
 import {ferryLabels} from '../../web/ferry-labels.js'
 import {isMounted} from '../../web/mounts.js'
@@ -15,7 +16,7 @@ const labels={
   stable:'Stall',siege:'Belagerungswerkstatt',barracks:'Kaserne',archery:'Bogenschießplatz',
   farm:'Feld',granary:'Kornspeicher',temple:'Tempel',hospital:'Hospital',university:'Universität',
   town:'Stadtzentrum',capital:'Hauptstadt',villager:'Bürger',priest:'Priester',prophet:'Prophet',
-  boat:'Fischerboot',...Object.fromEntries([...frigateLabels,...ferryLabels].map(o=>[o.id,o.de]))
+  boat:'Fischerboot',...Object.fromEntries([...frigateLabels,...ferryLabels,...hunterLabels].map(o=>[o.id,o.de]))
 }
 const numbers='– I II III IV V VI VII VIII IX X XI XII XIII XIV XV'.split(' ')
 const span=list=>numbers[list[0]]+(list.length===1?'':'–'+numbers[list.at(-1)])
@@ -27,10 +28,10 @@ export function liveModels(){
   for(const entry of aoc.objects){
     const {id,family,epochs,kind,object,animations,states}=entry
     const unit=roster.get(id),mount=isMounted(id)
-    const level=entry.frigateLevel??entry.ferryLevel??Number(id.split('refit-')[1]??0)
+    const level=entry.frigateLevel??entry.ferryLevel??entry.hunterLevel??Number(id.split('refit-')[1]??0)
     const de=labels[id]??wonders[id]?.[2]??unit?.de??(id.startsWith('boat-refit-')?'Fischerboot · Ausbau '+level:null)
     assert.ok(de,id)
-    const ship=entry.site==='dock'
+    const ship=entry.site==='dock'||entry.site==='navalYard'
     const group=family==='wonder'?'Weltwunder':family==='fort'?'Befestigungen':kind==='building'?'Gebäude':
       ship?'Schiffe':mount?'Reiter und Gespanne':family!=='person'?'Geschütze und Belagerung':
       !unit?'Siedler und Religion':entry.site==='archery'?'Fernkämpfer':'Infanterie'

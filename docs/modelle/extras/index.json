@@ -1495,6 +1495,45 @@
     "triangles": 2624
   },
   {
+    "id": "wreck-hunter-0",
+    "de": "Wrack · Küsten-U-Boot",
+    "group": "Wracks",
+    "epoch": "X–XV",
+    "source": "web/hunter-model.js",
+    "dimensions": [
+      0.878,
+      0.993,
+      2.935
+    ],
+    "triangles": 808
+  },
+  {
+    "id": "wreck-hunter-1",
+    "de": "Wrack · Jagd-U-Boot",
+    "group": "Wracks",
+    "epoch": "XII–XV",
+    "source": "web/hunter-model.js",
+    "dimensions": [
+      0.954,
+      1.133,
+      3.26
+    ],
+    "triangles": 1264
+  },
+  {
+    "id": "wreck-hunter-2",
+    "de": "Wrack · Tiefsee-Jagd-U-Boot",
+    "group": "Wracks",
+    "epoch": "XIV–XV",
+    "source": "web/hunter-model.js",
+    "dimensions": [
+      0.954,
+      0.94,
+      3.578
+    ],
+    "triangles": 1312
+  },
+  {
     "id": "wreck-ram",
     "de": "Trümmer · Rammbock",
     "group": "Wracks",

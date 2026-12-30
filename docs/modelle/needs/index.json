@@ -1679,34 +1679,6 @@
     "triangles": 4916
   },
   {
-    "id": "coastal-sub",
-    "de": "Küsten-U-Boot",
-    "group": "Seefahrt",
-    "epoch": "X",
-    "brief": "Schmaler Überwasserrumpf mit offenem Turm und Deckgeschütz.",
-    "shape": "sub",
-    "dimensions": [
-      2.14,
-      2.455,
-      8.5
-    ],
-    "triangles": 2572
-  },
-  {
-    "id": "hunter-sub",
-    "de": "Jagd-U-Boot",
-    "group": "Seefahrt",
-    "epoch": "XII",
-    "brief": "Tropfenförmiger Druckkörper mit Tiefenrudern und Heckschraube.",
-    "shape": "sub",
-    "dimensions": [
-      2.14,
-      2.595,
-      8.5
-    ],
-    "triangles": 2380
-  },
-  {
     "id": "missile-sub",
     "de": "Raketen-U-Boot",
     "group": "Seefahrt",
@@ -1719,20 +1691,6 @@
       8.5
     ],
     "triangles": 3800
-  },
-  {
-    "id": "silent-sub",
-    "de": "Nano-Jagdboot",
-    "group": "Seefahrt",
-    "epoch": "XIV",
-    "brief": "Kurzer stromlinienförmiger Rumpf mit Ringantrieb und X-Ruder.",
-    "shape": "sub",
-    "dimensions": [
-      2.14,
-      2.385,
-      8.5
-    ],
-    "triangles": 3148
   },
   {
     "id": "silent-missile-sub",

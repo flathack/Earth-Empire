@@ -14,10 +14,10 @@ node --test tests/model-inventory.test.js
 
 | Profil | Objekte | Gebäude | Einheiten inkl. Bootsrefits | Epochenzeilen |
 | --- | ---: | ---: | ---: | ---: |
-| EE | 121 | 24 | 97 | 713 |
-| AoC | 122 | 24 | 98 | 783 |
+| EE | 124 | 24 | 100 | 722 |
+| AoC | 125 | 24 | 101 | 795 |
 
-Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Marinewerft (`navalYard`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Inventarversion 2 ordnet jeder Stufe einen [Rumpf und ein Wrack](#transportstufen) zu. Die Felder `sharedModel` und `sharedWreck` entfallen. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
+Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Marinewerft (`navalYard`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`), [Jagd-U-Boote](modelle/README.md#jagd-u-boote) (`hunter`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Inventarversion 2 ordnet jeder Stufe einen [Rumpf und ein Wrack](#transportstufen) zu. Die Felder `sharedModel` und `sharedWreck` entfallen. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 
 Für jedes der elf Kriegsschiffe enthält die JSON-Ausgabe die Flottenstufe sowie Modul und Funktion für das fahrende Schiff und sein [Wrack](#wracks-der-kriegsschiffe). Die Tests laden diese Module, erzeugen beide Modelle und prüfen die Zuordnung von Schleuderer, Rudern, Flagge oder Buggeschütz. Die Epochenzeilen zählen mögliche Modelle ab der jeweiligen Freischaltung. Ein vollständiger Eintrag sagt noch nichts über die Qualität der Nahansicht aus.
 

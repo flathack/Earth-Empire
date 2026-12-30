@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url'
 import {catalogue} from './catalogue.mjs'
 import {kernel} from '../web/kernel.js'
 import {frigateLabels} from '../web/frigate-labels.js'
+import {hunterLabels} from '../web/portraits.js'
 import {siegeById} from '../web/siege.js'
 import {hasDamageSmoke} from '../web/damage-fx.js'
 import {wonderTypes} from '../web/wonders.js'
@@ -127,6 +128,13 @@ const families={
     states:['complete','damaged','destroyed'],
     variants:['fishing','refit-levels-0-4'],
   },
+  hunter:{
+    builder:'hunterModel',module:'web/hunter-model.js',epochAware:true,refitAware:true,
+    wreckBuilder:'hunterWreck',wreckModule:'web/hunter-model.js',
+    materials:['vertex-coloured steel, bronze, team paint and foam','castShadow/receiveShadow'],
+    animations:['bob','periscope','propeller','wake','sink'],states:['complete','damaged','destroyed'],
+    variants:['near','far'],
+  },
   transport:{
     builder:'fishingModel',module:'web/fishing.js',epochAware:true,refitAware:true,
     wreckBuilder:'wreckModel',wreckModule:'web/wrecks.js',
@@ -151,6 +159,7 @@ const buildingFamilies={
   temple:'temple',hospital:'hospital',university:'university',
 }
 
+const hunterLevels=new Map(hunterLabels.map(({id},level)=>[id,level]))
 const ferryLevels=new Map(Array.from({length:kernel.ferry_count()},(_,level)=>[kernel.ferry_object(level),level]))
 const mounted=new Set([...cavalry.map(u=>u.id),'elephant-archer','chariot-archer','cavalry-archer'])
 
@@ -184,6 +193,7 @@ function warship(level){
 
 function unitFamily(unit){
   if(unit.id==='boat')return 'vessel'
+  if(unit.site==='navalYard')return hunterLevels.has(unit.id)?'hunter':undefined
   if(unit.site==='dock')return unit.cargo&&ferryLevels.has(unit.object)?'transport':undefined
   if(unit.site==='siege')return siegeById.get(unit.id)?.gear
   return 'person'
@@ -210,7 +220,7 @@ function entries(profile){
     if(entry.kind==='building'){
       if(!hasDamageSmoke(entry.id))missing.push('damage-smoke')
       if(!hasRuin(entry.id))missing.push('ruin-model')
-    }else if(entry.family==='transport'||entry.family==='vessel'||entry.frigateLevel!==undefined){
+    }else if(entry.family==='transport'||entry.family==='vessel'||entry.family==='hunter'||entry.frigateLevel!==undefined){
       if(!meta.wreckAware&&!(meta.wreckBuilder&&meta.wreckModule))missing.push('wreck-model')
       if(!meta.refitAware)missing.push('upgrade-variants')
     }else{
@@ -236,6 +246,7 @@ function entries(profile){
     const ferryLevel=family==='transport'?ferryLevels.get(u.object):undefined
     add({kind:'unit',id:u.id,object:u.object,family,site:u.site,from:u.from,to:u.to,
       ...(ferryLevel===undefined?{}:{ferryLevel}),
+      ...(family==='hunter'?{hunterLevel:hunterLevels.get(u.id)}:{}),
       ...(level<0?{}:{frigateLevel:level}),
       epochs:Array.from({length:u.to-u.from+1},(_,i)=>u.from+i)})
   }

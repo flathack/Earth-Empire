@@ -8,7 +8,7 @@
 [Spurwahl und Gegenverkehr](docs/bewegung.md#gegenverkehr-auf-der-flussbrücke) laufen auch für angehängte Wegpunkte und Patrouillen über den Rust-Kern (#370). Rust koordiniert [Umwege, Spuren und Folgebefehle](docs/bewegung.md#marschsteuerung-und-folgebefehle) (#390). Der Kern prüft und plant [Gruppenbefehle](docs/umwege.md#gruppenbefehle) vor der ersten Änderung (#393). Rust bestimmt Hindernisse und Torzugang pro Spieler (#386), entscheidet über [Wegwahl und Suchfreigabe](docs/umwege.md#wegwahl-pro-takt) (#388) und prüft [freie Wegsegmente](docs/umwege.md#freie-wegsegmente) für direkte Wege und Umwege (#376). Auch die [A*-Suche auf Ebene und Flusskarte](docs/umwege.md#a-auf-ebene-und-flusskarte) läuft in Rust (#377), einschließlich der [Stützpunkte an Gebäuden und Ufern](docs/umwege.md#stützpunkte-an-gebäuden-und-ufern) (#380). Der Kern prüft die [Zielannäherung](docs/umwege.md#zielannäherung-und-zwischenpunkte) und berechnet jeden Schritt der Landeinheiten (#382). Dabei berücksichtigt das [Marschtempo](docs/umwege.md#marschtempo) die Forschung, Attribute und Zivilisationsboni der Partie (#384).
 
 
-[Modellkatalog #366](docs/modelle/README.md) erfasst Bestand und offene Motive. Externe Modelle werden unter [#85](https://github.com/flathack/Earth-Empire/issues/85) einzeln geprüft und integriert.
+[Modellkatalog #366](docs/modelle/README.md) erfasst Bestand und offene Motive, darunter [drei Jagd-U-Boote mit Wracks](docs/modelle/README.md#jagd-u-boote). Externe Modelle werden unter [#85](https://github.com/flathack/Earth-Empire/issues/85) einzeln geprüft und integriert.
 
 In freien AoC-Partien schützen die Slawen mit [Palisaden](docs/voelker.md#palisaden) ein Zentrum oder einen Wachturm in Epoche I bis VI für 120 Takte (#83).
 

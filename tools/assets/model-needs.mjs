@@ -137,10 +137,7 @@ series('Seefahrt','carrier',[
   ['angle-carrier','Moderner Flugzeugträger','XIII','Abgewinkeltes Landedeck, Katapultschienen und Radarinsel.'],
 ])
 series('Seefahrt','sub',[
-  ['coastal-sub','Küsten-U-Boot','X','Schmaler Überwasserrumpf mit offenem Turm und Deckgeschütz.'],
-  ['hunter-sub','Jagd-U-Boot','XII','Tropfenförmiger Druckkörper mit Tiefenrudern und Heckschraube.'],
   ['missile-sub','Raketen-U-Boot','XII','Langer erhöhter Rücken mit zwei Reihen Schachtdeckeln.'],
-  ['silent-sub','Nano-Jagdboot','XIV','Kurzer stromlinienförmiger Rumpf mit Ringantrieb und X-Ruder.'],
   ['silent-missile-sub','Nano-Raketenboot','XIV','Breite Rumpfschale, flacher Sensorturm und verdeckte Schachtgruppen.'],
 ])
 series('Infrastruktur','building',[

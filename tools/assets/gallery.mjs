@@ -17,6 +17,12 @@ const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwur
   r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
 const purpose=r=>{
   if(r.glb)return ''
+  if(r.family==='hunter')return [
+    'Schmaler Küstenrumpf, offener Turm und Deckgeschütz.',
+    'Gerundeter Druckkörper mit Tiefenrudern, schlankem Turm und Heckschraube.',
+    'Stromlinienförmiger Tiefseerumpf mit gekapseltem Antrieb.',
+  ][r.level]+' Bug und Wasserlinie markieren. Periskop, Ruder und Propeller getrennt liefern.'
+  if(r.id.startsWith('wreck-hunter-'))return 'Beschädigte Variante von '+r.id.slice(6)+'. Rumpfmaße, Drehpunkt und Wasserlinie beibehalten. Bruchkanten und sichtbare Innenflächen ausarbeiten.'
   if(r.shield||r.group==='Handwaffen')return 'Griffpunkt und Handabstand beibehalten. Ausrüstung abnehmbar liefern.'
   if(r.mount||r.group==='Reiter und Gespanne')return 'Sitz, Zügel und Sattel separat. Kontaktpunkte für Reiter und Boden markieren.'
   if(r.family==='person'||r.shape==='person')return 'Natürliche Anatomie. Neutralpose und bewegliche Hände, Kopf, Beine und Arme. Ausrüstung separat.'

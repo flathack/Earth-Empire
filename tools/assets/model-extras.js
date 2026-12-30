@@ -18,6 +18,8 @@ import {wonders} from '../../web/wonders.js'
 import {ruinModel} from '../../web/ruins.js'
 import {wreckModel} from '../../web/wrecks.js'
 import {ferryLabels} from '../../web/ferry-labels.js'
+import {hunterLabels} from '../../web/portraits.js'
+import {hunters} from '../../web/submarine.js'
 import {frigateLabels} from '../../web/frigate-labels.js'
 import {bodies,FALL_MS} from '../../web/bodies.js'
 import {ramModel} from '../../web/ram-model.js'
@@ -168,6 +170,8 @@ export function extras(){
     add('Wracks','wreck-ferry-'+i,'Wrack · '+de,i?'ferry-wreck':'wrecks',()=>wreckModel(true,i),span(kernel.ferry_epoch(i)))
   for(const [i,{de}] of frigateLabels.entries())
     add('Wracks','wreck-naval-'+i,'Wrack · '+de,i<2?'raft-wreck':'frigate-wreck',()=>wreckModel(false,i,true),span(kernel.frigate_epoch(i)))
+  for(const [i,{id,de}] of hunterLabels.entries())
+    add('Wracks','wreck-'+id,'Wrack · '+de,'hunter-model',()=>wreckModel(false,i,false,true),span(hunters[i].epoch))
   add('Wracks','wreck-ram','Trümmer · Rammbock','ram-wreck',()=>fallen('ram'),span(4,6))
   add('Wracks','wreck-heavy-ram','Trümmer · Schwerer Rammbock','ram-wreck',()=>fallen('heavy-ram'),'VI')
   add('Fallpose','fallen-soldier','Gefallener Soldat · vorhandenes Figurenmodell','bodies',()=>fallen())

@@ -1,7 +1,7 @@
 //! Native audit of project-owned data. No input from local research is bundled.
 use earth_sim::{
     abilities, faith, fishing, forts, harvest, medicine, navy, orbit, progression, shipyard, siege,
-    transport,
+    submarine, transport,
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -273,6 +273,54 @@ impl Catalogue {
         Ok(())
     }
 
+    fn check_hunters(&self, max: u8) -> Result<(), String> {
+        let yard: BTreeMap<_, _> = self
+            .units
+            .iter()
+            .filter(|u| u.site.0 == "navalYard")
+            .map(|u| (u.id.0.as_str(), u))
+            .collect();
+        let price = |each| Cost {
+            wood: each,
+            iron: each,
+            ..Default::default()
+        };
+        let mut previous = None;
+        let mut level = 0;
+        while let Some(order) = submarine::order(max.into(), max == 15, level, false, 0) {
+            let id = format!("hunter-{level}");
+            let ship = yard
+                .get(id.as_str())
+                .ok_or_else(|| format!("missing hunter {id}"))?;
+            let upgrade = level
+                .checked_sub(1)
+                .and_then(|base| submarine::order(order.hull.epoch, max == 15, base, true, 0));
+            let matches = match (&ship.upgrade, upgrade) {
+                (None, None) => level == 0,
+                (Some(step), Some(job)) => step.price == price(job.each) && step.ticks == job.ticks,
+                _ => false,
+            };
+            if u32::from(ship.object.0) != order.hull.object
+                || ship.family.0 != 7
+                || u32::from(ship.from) != order.hull.epoch
+                || ship.to != max
+                || ship.price != price(order.each)
+                || ship.ticks != order.ticks
+                || ship.cargo.is_some()
+                || ship.previous.as_ref() != previous
+                || !matches
+            {
+                return Err(format!("invalid hunter {id}"));
+            }
+            previous = Some(&ship.id);
+            level += 1;
+        }
+        if level == 0 || yard.len() != level as usize {
+            return Err("invalid hunter count".into());
+        }
+        Ok(())
+    }
+
     fn check_frigates(&self, max: u8) -> Result<(), String> {
         let fleet: BTreeMap<_, _> = self
             .units
@@ -333,7 +381,7 @@ impl Catalogue {
             Profile::EE => (14, 55),
             Profile::AoC => (15, 60),
         };
-        if self.version != 5
+        if self.version != 6
             || self.ages.len() != max as usize
             || self.units.is_empty()
             || self.research.is_empty()
@@ -882,6 +930,7 @@ impl Catalogue {
         }
         self.check_ferries(max)?;
         self.check_frigates(max)?;
+        self.check_hunters(max)?;
         let boat = self
             .units
             .iter()

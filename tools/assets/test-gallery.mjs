@@ -21,6 +21,21 @@ try{
     await page.setViewportSize({width,height:800})
     await page.click('#reset')
     assert.equal(await page.locator('main button').count(),count)
+    for(const [mode,group,base] of [['live','Schiffe','hunter-'],['extras','Wracks','wreck-hunter-']]){
+      await page.selectOption('#mode',mode)
+      await page.selectOption('#group',group)
+      await page.fill('input',base)
+      assert.equal(await page.locator('main button').count(),3)
+      for(let level=0;level<3;level++){
+        const id=base+level
+        await page.locator('main button').filter({hasText:id}).click()
+        assert.equal(await page.getAttribute('#download','download'),id+'.webp')
+        assert.match(await page.inputValue('textarea'),/Wasserlinie/)
+        assert.ok(await page.evaluate(()=>document.querySelector('dialog').clientWidth>=document.querySelector('dialog').scrollWidth))
+        await page.keyboard.press('Escape')
+      }
+      await page.click('#reset')
+    }
     await page.selectOption('#mode','needs')
     await page.selectOption('#group','Flugzeuge')
     await page.fill('input','jet-pioneer')
