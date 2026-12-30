@@ -1,5 +1,6 @@
 // Optional private CSV exports. Report aggregate checks only.
 import {archery} from '../web/archery.js'
+import {frigates,frigateStatsFor} from '../web/navy.js'
 import {siege} from '../web/siege.js'
 import {roster} from '../web/infantry.js'
 import assert from 'node:assert/strict'
@@ -61,7 +62,7 @@ for(const profile of ['EE','AoC']){
       const [row]=rowsForSlot
       const mask=1<<bonus.id
       assert.equal(Number(row.WertA)*100,bonus.percent)
-      assert.equal(Number(row.WertB)*100,points(mask))
+      assert.equal(Number(row.WertB),points(mask)/100)
       const presets=selections.filter(r=>r.Gruppe===group&&r.Slot===slot)
       const count=id==='17'?foot:mounted
       assert.equal(presets.length,count)
@@ -163,6 +164,33 @@ for(const profile of ['EE','AoC']){
     }
     console.log(profile,count,key,'bonuses checked')
   }
+  const navalGroup='Ships - Frigates, Cruisers'
+  const first=groups.get('24'),second=groups.get('25')
+  assert.equal(first.F172,'25')
+  assert.equal(second.F172,'-1')
+  const ships=new Set([...objects(first),...objects(second)])
+  assert.equal(frigates.length,11)
+  assert.ok(frigates.every(ship=>ships.has(ship.object)))
+  const navalFields=allFields.filter(r=>r.Gruppe===navalGroup)
+  assert.equal(navalFields.length,6)
+  for(const [slot,suffix,,label] of fieldsBySlot){
+    if(slot==='4')continue
+    const row=navalFields.find(r=>r.Slot===slot)
+    const bonus=bonuses.find(b=>b.key==='frigate'+suffix)
+    const mask=toggleBonus(0,bonus.id)
+    assert.equal(Number(row.WertA)*100,bonus.percent)
+    assert.equal(Number(row.WertB),points(mask)/100)
+    for(const preset of selections.filter(r=>r.Gruppe===navalGroup&&r.Slot===slot))assert.equal(preset.Merkmal,label)
+    for(const [level,ship] of frigates.entries()){
+      const changed=frigateStatsFor({civilization:{version:14,mask}},level)
+      const key={Time:'ticks',Cost:'price',Speed:'speed',Health:'hp',Attack:'attack',Range:'range'}[suffix]
+      const adjust=n=>Math.round(n*(100+(bonus.discount?-1:1)*bonus.percent)/100)
+      const value=key==='range'?ship.range*(100+bonus.percent)/100:key==='price'?
+        {wood:adjust(ship.price.wood),iron:adjust(ship.price.iron)}:adjust(ship[key])
+      assert.deepEqual(changed,{...ship,[key]:value})
+    }
+  }
+  console.log(profile,frigates.length,'frigate hulls checked')
   const fishing=bonuses.find(b=>b.key==='fishing')
   const fishSlot=r=>r.Gruppe==='Civ - Economy'&&r.Slot==='17'
   const fishFields=allFields.filter(fishSlot)

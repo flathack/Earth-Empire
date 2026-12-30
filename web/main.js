@@ -1,6 +1,6 @@
 import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
-import {frigates} from './navy.js'
+import {frigates,frigateStatsFor} from './navy.js'
 import {ferryLabels,ferryQueue} from './ferry-labels.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
 import {gateStatus} from './construction.js'
@@ -441,7 +441,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       $('info').textContent+=' · '+label+' ('+e.order.x.toFixed(1)+', '+e.order.z.toFixed(1)+')'
     }else $('info').textContent+=' · '+t(e.passengers.length?'Rechtsklick auf freies Ufer zum Anlanden':'Einheiten am Ufer auswählen und Boot rechts anklicken')
   }else if(e?.warRaft){
-    $('info').textContent+=' · '+frigateStats(frigates[e.frigateLevel??0])
+    const ship=frigateStatsFor(game.players[e.owner],e.frigateLevel??0)
+    $('info').textContent+=' · '+frigateStats(ship)+' · '+(ship.speed/20).toLocaleString(lang)+' m/s'
     if(e.owner===player)$('info').textContent+=' · '+t('Rechtsklick auf ein feindliches Boot zum Angriff')
   }else if(e?.type==='boat'&&e.owner===player){
     $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
@@ -862,7 +863,7 @@ function refresh(){
     if(game.navy&&p.epoch>=frigates[0].epoch){
       const current=frigates[fleetRank],next=frigates[fleetRank+1]
       const order=(rank,upgrade)=>{
-        const id=frigateLabels[rank].id,ship=frigates[rank]
+        const id=frigateLabels[rank].id,ship=frigateStatsFor(p,rank)
         const {price,ticks}=upgrade?ship.upgrade:ship
         const title=(upgrade?t('Aufwerten')+' · ':'')+names[id]
         const cost=price.wood+' '+names.wood+' + '+price.iron+' '+names.iron

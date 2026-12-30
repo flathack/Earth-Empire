@@ -173,6 +173,8 @@ Offen bleiben der Vergleich im laufenden Original, der vorläufige Verbrauch von
 
 ### Fregatten
 
+Die [sechs Zivilisationsboni](zivilisationen.md#fregatten) gelten für die gesamte Reihe ab dem Kriegsfloß. Der Hafen zeigt Baukosten und Werte mit Boni an. Die Tabelle enthält die Grundwerte.
+
 In freien Partien mit `navy: 2` bietet der Hafen ab Epoche III **Aufwerten** an. Je Spieler kann nur ein solcher Auftrag gleichzeitig laufen, auch bei mehreren Häfen. Die Aufwertung belegt keinen Bevölkerungsplatz. Nach 180 Simulationsschritten wechseln alle eigenen Kriegsflöße und Fregatten zur nächsten Stufe. Der Anteil der verbleibenden Lebenspunkte, der Fahr- oder Angriffsbefehl und die restliche Nachladezeit bleiben erhalten. Ab dem nächsten Schuss dauert das Nachladen vier Schritte. Ein neuer Rumpf kostet weiterhin 125 Holz und 125 Eisen und braucht 144 Schritte. Für laufende Bauaufträge zählt die Stufe beim Stapellauf. Der Hafenausgang muss frei sein.
 
 [Auftrag im englischen Hafen](bilder/marine/refit-en.jpg) · [Gefecht nach der Aufwertung](bilder/marine/refit-battle.jpg)

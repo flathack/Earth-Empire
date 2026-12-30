@@ -1,4 +1,4 @@
-import {warRaft,frigates,frigateUpgrade} from '../web/navy.js'
+import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {navalOrder,navalStep,refitFleet} from './navy.js'
 import {isTower} from '../web/tower-cargo.js'
 import {operationalDock} from '../web/shipyard.js'
@@ -364,7 +364,7 @@ export function command(game,owner,cmd,chainStart) {
     if (job==='research' && p.researched) return 'researched'
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
     const ferry=job==='transport'?ferryStats(game,owner):null
-    const civilian=job==='warRaft'?warRaft:ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
+    const civilian=job==='warRaft'?frigateStatsFor(p,p.frigateLevel??0):ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
     const clergy=specialist(job)&&p.civilization?.version>=11?templeTraining(p,job):null
     const training=clergy??(troop&&!troop.hero?troopTraining(p,troop):troop)
     if (!pay(p,job,civilian?.price??training?.price??next?.price??tech?.price)) return 'resources'
@@ -1121,7 +1121,7 @@ export function step(game) {
     else {
       const recruit=spawn(game,ship?'boat':job.kind,e.owner,exit.x,exit.z)
       if(job.kind==='warRaft'){
-        const {hp}=frigates[p.frigateLevel??0]
+        const {hp}=frigateStatsFor(p,p.frigateLevel??0)
         Object.assign(recruit,{warRaft:true,cooldown:0,hp,maxHp:hp})
         if(p.frigateLevel)recruit.frigateLevel=p.frigateLevel
       }

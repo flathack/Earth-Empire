@@ -136,7 +136,19 @@ pub extern "C" fn frigate_action(
     hostile: bool,
     cooldown: u32,
 ) -> u32 {
-    let range = frigate_range(level);
+    frigate_civ_action(level, dx, dz, hostile, cooldown, 0)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn frigate_civ_action(
+    level: u32,
+    dx: f64,
+    dz: f64,
+    hostile: bool,
+    cooldown: u32,
+    third: u32,
+) -> u32 {
+    let range = crate::civilization::civ_frigate(third, 4, frigate_range(level) as u32);
     if !hostile || range == 0. || !dx.is_finite() || !dz.is_finite() {
         0
     } else if dx * dx + dz * dz > range.powi(2) {
@@ -266,5 +278,19 @@ mod tests {
         assert!(!raft_in_range(0., 3_f64.next_up()));
         assert!(!raft_in_range(f64::NAN, 1.));
         assert!(!raft_in_range(0., f64::INFINITY));
+    }
+
+    #[test]
+    fn range_bonus_preserves_fractional_boundary_on_every_hull() {
+        for level in 0..frigate_count() {
+            let reach = frigate_range(level) * 120. / 100.;
+            assert_eq!(frigate_civ_action(level, reach, 0., true, 0, 1 << 12), 3);
+            assert_eq!(frigate_civ_action(level, reach, 0., true, 1, 1 << 12), 2);
+            assert_eq!(
+                frigate_civ_action(level, reach + 0.001, 0., true, 0, 1 << 12),
+                1
+            );
+            assert_eq!(frigate_action(level, reach, 0., true, 0), 1);
+        }
     }
 }

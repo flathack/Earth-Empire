@@ -1,5 +1,6 @@
+import {thirdWord} from '../web/civilizations.js'
 import {damage} from './damage.js'
-import {warRaft,frigates,frigateUpgrade} from '../web/navy.js'
+import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {kernel} from '../web/kernel.js'
 import {boatPoint,hasWater} from '../web/terrain-rules.js'
 import {sail,sameReach} from './fishing.js'
@@ -15,7 +16,7 @@ export function navalOrder(game,boats,target,hostile){
 export function refitFleet(game,owner){
   const p=game.players[owner]
   p.frigateLevel=(p.frigateLevel??0)+1
-  const {hp}=frigates[p.frigateLevel]
+  const {hp}=frigateStatsFor(p,p.frigateLevel)
   for(const ship of game.entities){
     if(!ship.warRaft||ship.owner!==owner||!ship.hp)continue
     ship.hp=kernel.civic_health(ship.hp,ship.maxHp,hp)
@@ -35,8 +36,8 @@ export function navalStep(game,boat,byId,hostile){
   const target=byId.get(order.target)
   const valid=order.type==='attack'&&target?.type==='boat'&&target.hp>0&&hostile(game,boat.owner,target.owner)
   const dx=target?.x-boat.x,dz=target?.z-boat.z
-  const level=boat.frigateLevel??0,stats=frigates[level]
-  const action=kernel.frigate_action(level,dx,dz,valid,boat.cooldown)
+  const p=game.players[boat.owner],level=boat.frigateLevel??0,stats=frigateStatsFor(p,level)
+  const action=kernel.frigate_civ_action(level,dx,dz,valid,boat.cooldown,thirdWord(p.civilization?.mask))
   if(!action){boat.order=null;return}
   if(action===1){
     // Leave room for rounding on diagonal approaches. Firing still
@@ -50,7 +51,7 @@ export function navalStep(game,boat,byId,hostile){
     boat.cooldown=stats.reload
     const victim=target.warRaft?frigates[target.frigateLevel??0].object:108
     target.hp=game.navy===1?kernel.raft_remaining(target.hp):
-      Math.max(0,target.hp-damage(game.settings.profile,stats.object,victim))
+      Math.max(0,target.hp-damage(game.settings.profile,stats.object,victim,{attack:stats.attack}))
     if(!target.hp)boat.order=null
   }
 }
@@ -69,7 +70,7 @@ export function validNavy(game){
     const enabled=game.navy&&p?.epoch>=warRaft.epoch
     if(!e.warRaft&&e.frigateLevel!==undefined)return false
     if(e.warRaft!==undefined){
-      const stats=frigates[p?.frigateLevel??0]
+      const stats=frigateStatsFor(p,p?.frigateLevel??0)
       if(!enabled||e.frigateLevel!==p.frigateLevel||e.type!=='boat'||e.warRaft!==true||e.transport!==undefined||
         e.level!==undefined||e.passengers!==undefined||e.load||e.maxHp!==stats.hp||
         !(e.hp>0&&e.hp<=stats.hp)||!Number.isInteger(e.cooldown)||e.cooldown<0||
@@ -83,7 +84,7 @@ export function validNavy(game){
     for(const job of e.queue??[]){
       if(job.kind!=='warRaft'&&job.kind!=='frigateRefit')continue
       const refit=job.kind==='frigateRefit'
-      const order=refit?frigateUpgrade(game,e.owner):warRaft
+      const order=refit?frigateUpgrade(game,e.owner):frigateStatsFor(p,p?.frigateLevel??0)
       if(!order||refit&&pending.has(e.owner))return false
       if(refit)pending.add(e.owner)
       if(!enabled||!hasWater(game.settings)||e.type!=='dock'||e.buildLeft||job.unit!==undefined||

@@ -736,7 +736,7 @@ for(const profile of ['EE','AoC'])test(profile+' mixed v7/v8 lobby preserves bot
 
 for(const fishing of [false,true])test('independent groups combine under the same 100 point budget, fishing = '+fishing,()=>{
   let counts=[1n]
-  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n]]){
+  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n],[72,6,92341131451484924n]]){
     const next=[]
     for(let selection=0;selection<2**width;selection++){
       let mask=fishing&&start===0?[0,0,32]:0
@@ -751,7 +751,7 @@ for(const fishing of [false,true])test('independent groups combine under the sam
     counts=next
     if(!fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n)-1n,BigInt(total))
   }
-  if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),1660688723076047n)
+  if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),14820312814602921n)
 })
 
 test('melee choices keep independent group prices and fall back to earlier encodings',()=>{
@@ -875,4 +875,19 @@ for(const profile of ['EE','AoC'])test(profile+' general bonuses never add a pai
   }
   for(const third of [32,63,256,2**32+128,-1,64.5])
     assert.ok(!validChoice(settings,{...custom(profile,[0,0,third]),version:13}))
+})
+
+for(const profile of ['EE','AoC'])test(profile+' frigate price includes only pairs from the same fleet',()=>{
+  const settings={profile,civilizations:'custom'}
+  for(let subset=1;subset<64;subset++){
+    const prices=[2,7,3,3,4,3].filter((_,i)=>subset&(1<<i))
+    const total=prices.reduce((sum,n,i)=>sum+n+i*3,0)
+    const mask=[1,0,subset*256+32]
+    assert.equal(choiceVersion(mask),14)
+    assert.equal(points(mask),total+26)
+    assert.ok(validChoice(settings,{...custom(profile,mask),version:14}))
+    assert.ok(!validChoice(settings,{...custom(profile,mask),version:13}))
+  }
+  for(const third of [255,16384,2**32+256,-1,256.5])
+    assert.ok(!validChoice(settings,{...custom(profile,[0,0,third]),version:14}))
 })
