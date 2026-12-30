@@ -1139,7 +1139,8 @@ function refresh(){
     }
     if(next){
       const button=action('advance',names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
-      const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
+      button.id='advanceAge'
+      const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s · '+shortcut('advanceAge',t)
       productionDeck.advance(button,next,civilQueue.includes('advance'),hint,p,e.queue.length,built)
     }
     if(!p.tech&&!p.researched)action('research','Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
@@ -1173,7 +1174,7 @@ function refresh(){
       cancel.focus()
     })
   }
-  if(job)action('cancel',t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
+  if(editable)action('cancel',t('Abbrechen')+' · '+jobName+' · '+shortcut('cancelJob',t),()=>send('cancel',{kind:job.kind})).id='cancelJob'
 }
 const mission=playMission(params,room,scene,journal)
 function connect(){
@@ -1675,7 +1676,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault()
     send('abandon')
   }
-  for(const action of ['guard','stop','patrol','cry','formation','behaviour','trainVillager']){
+  for(const action of ['guard','stop','patrol','cry','formation','behaviour','trainVillager','advanceAge','cancelJob']){
     if(code!==bindings[action]||!$(action))continue
     e.preventDefault()
     endGesture()

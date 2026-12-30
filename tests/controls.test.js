@@ -46,7 +46,7 @@ test('existing layouts with a custom B shortcut survive the addition of behaviou
   const {bindings}=preferences(old)
   assert.equal(bindings.patrol,'KeyB')
   assert.notEqual(bindings.behaviour,'KeyB')
-  assert.equal(new Set(Object.values(bindings)).size,15)
+  assert.equal(new Set(Object.values(bindings)).size,17)
   assert.equal(preferences().bindings.behaviour,'KeyB')
 })
 
@@ -57,7 +57,7 @@ test('older bindings keep custom C when the battle cry is added',()=>{
   const {bindings}=preferences(old)
   assert.equal(bindings.guard,'KeyC')
   assert.notEqual(bindings.cry,'KeyC')
-  assert.equal(new Set(Object.values(bindings)).size,15)
+  assert.equal(new Set(Object.values(bindings)).size,17)
   assert.equal(preferences().bindings.cry,'KeyC')
 })
 
@@ -69,5 +69,18 @@ test('citizen training defaults to V without overwriting existing custom layouts
   const {bindings}=preferences(old)
   assert.equal(bindings.stop,'KeyV')
   assert.notEqual(bindings.trainVillager,'KeyV')
-  assert.equal(new Set(Object.values(bindings)).size,15)
+  assert.equal(new Set(Object.values(bindings)).size,17)
+})
+
+test('age and cancellation shortcuts migrate without stealing N or K',()=>{
+  const old=preferences()
+  assert.equal(old.bindings.advanceAge,'KeyN')
+  assert.equal(old.bindings.cancelJob,'KeyK')
+  delete old.bindings.advanceAge
+  delete old.bindings.cancelJob
+  old.bindings.up='KeyN'
+  old.bindings.down='KeyK'
+  const {bindings}=preferences(old)
+  for(const [action,key] of Object.entries(old.bindings))assert.equal(bindings[action],key)
+  assert.equal(new Set(Object.values(bindings)).size,17)
 })

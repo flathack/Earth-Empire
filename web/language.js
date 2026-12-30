@@ -114,6 +114,7 @@ const english={
   'Raum':'Room','Plätze':'Seats','Beitreten':'Join','Zurück':'Back','Partie':'Match',
   'Linksklick · Auswählen   Rechtsklick · Auftrag':'Left click · Select   Right click · Order',
   'WASD · Kamera   Rad · Zoom   Q/E · Drehen':'WASD · Pan   Wheel · Zoom   Q/E · Rotate',
+  'Nächste Epoche':'Next age','Auftrag abbrechen':'Cancel current job',
   'Bürger ausbilden':'Train citizen','Bürger':'Citizen','Speerträger':'Spearman','Stadtzentrum':'Town centre','Kaserne':'Barracks',
   'Baum':'Tree','Beeren':'Berries','Eisen':'Iron','Stein':'Stone','Nahrung':'Food','Holz':'Wood',
   'Kupferzeit':'Copper Age','Bronzezeit':'Bronze Age','Handaxt':'Hand axe',
