@@ -6,7 +6,7 @@ const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const dir='build/sound'
 await mkdir(dir,{recursive:true})
 const lite=process.env.LITE==='1'
-const graphics=lite?['--enable-unsafe-swiftshader']:
+const graphics=lite?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface']
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
   args:[...graphics,'--disable-gpu-compositing',
@@ -76,6 +76,17 @@ async function run(lang){
   await page.waitForFunction(count=>window.starts.length>=count+2,withoutVoice)
   const voiceDuration=await page.evaluate(()=>window.starts.at(-1))
   assert.ok(voiceDuration>1&&voiceDuration<2,lang+' recorded voice '+voiceDuration)
+  // Two auditions in one task reproduce the lost click without depending
+  // on the runner's render speed. Expect both UI and voice each time.
+  const repeats=await page.locator('#sound-test').evaluate(button=>{
+    const start=window.starts.length
+    button.click()
+    button.click()
+    return window.starts.slice(start)
+  })
+  assert.equal(repeats.length,4)
+  assert.deepEqual(repeats.slice(0,2),repeats.slice(2))
+  assert.equal(repeats[3],voiceDuration)
   const paths=assets.map(([path,status])=>status===200&&path)
   assert.ok(paths.includes('/audio/voice-'+lang+'-complete.ogg'),JSON.stringify(assets))
   assert.ok(paths.includes('/audio/voice-'+lang+'-alarm.ogg'),JSON.stringify(assets))

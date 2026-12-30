@@ -209,6 +209,10 @@ export function gameAudio(t,listener){
   }
   const confirm=()=>play({kind:'ui',rank:6,gain:.65,pan:0})
   $('sound-test').onclick=()=>{
+    // Each explicit audition should reflect the current sliders, even
+    // inside the normal UI debounce or during the previous sample.
+    recent.delete('ui')
+    stopVoice()
     confirm()
     reportAt=-Infinity
     report('complete')
