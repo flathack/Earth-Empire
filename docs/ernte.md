@@ -151,7 +151,25 @@ Spielstände speichern das Uferziel, den Haltepunkt und die noch ausstehenden We
 
 - `npm test` prüft mit [EE und AoC](../tests/transport.test.js) das Speichern während der Fahrt, Landung und Replay, außerdem Eigentümerwechsel in manipulierten Daten, Sichtschutz, Überladung und das freie Gelände auf einer erzeugten Karte. Beim Beschuss durch einen Handkanonier sinkt die Gesundheit des letzten beladenen Schiffs von 120 über 55 auf 0. Erst dann gewinnt die Gegenseite.
 - Nach dem Start in Docker prüfen `node tests/transport.mjs` und `node tests/fishing.mjs` die Bedienung und den Fischfang. In Chromium 161 mit Vulkan auf einer RTX 4090, Ryzen 9 9900X3D, 1280 × 800 erreichten beide Versuche 60 Bilder/s. Nach Wiederverbindung während der Fahrt kam Bürger 3 in AoC am Nordufer bei ungefähr (−21,395 / −4,718) an. Die Aufnahmen von Hafen, Stapellauf, beladenem Boot und Landung liegen in `build/transport/`.
-- U-Boote und ihre Entdeckung, Flugzeuge, Träger, Luftabwehr und strategische Angriffe bleiben offen.
+- U-Boote in freien Partien, Flugzeuge, Träger, Luftabwehr und strategische Angriffe bleiben offen.
+
+## Jagd-U-Boote
+
+Der [Rust-Kern](../crates/earth-sim/src/submarine.rs) und der [WASM-Adapter](../web/submarine.js) unterstützen drei Jagd-U-Boote. Die freie Partie hat noch keine Marinewerft und bietet diese Aufträge daher noch nicht an.
+
+| Epoche | Trefferpunkte | Angriff | Reichweite | Sicht | Aufrüstung je Holz und Eisen |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| X | 1.000 | 130 | 7 | 8 | – |
+| XII | 1.350 | 200 | 8 | 9 | 75 |
+| XIV | 1.900 | 250 | 8 | 9 | 80 |
+
+Die Ausbildung kostet vor Boni je 190 Holz und Eisen und dauert 160 Simulationstakte. Aufrüstungen dauern 180 Takte und überspringen keine Stufe. Die vier vorhandenen Gruppenboni für Ausbildung, Kosten, Tempo und Trefferpunkte gelten im Kern auch hier. Die Wiederaufladezeit beträgt zwölf Takte.
+
+Das lokale Handbuch `Manual.pdf`, Seiten 111–112, unterscheidet Jagd- und Raketenboote. Es nennt Fregatten, Wachtürme und Jagdhubschrauber als Gegenmittel. Für den Test auf der Flusskarte erkennen diese Beobachter und andere Jagd-U-Boote ein getauchtes Ziel innerhalb ihrer eigenen Sichtweite. Die genaue Ortungsdistanz, die Flugzeit der Torpedos und die gleichzeitige Trefferauflösung sind noch nicht im Referenzspiel vermessen. Der Test rechnet mit direkten Treffern. Der Angreifer bricht bei Kontaktverlust ab. Die Furt bleibt für beide Seiten gesperrt.
+
+Nach dem WASM-Build vergleicht `node tools/check-submarine.mjs` die privaten Tabellen beider Profile unter `local/recherche`. Der Abgleich umfasst die drei Kampf- und Ausbildungseinträge, zwei Typwechsel samt Kosten, alle 68 eingehenden Angriffsklassen und 55 beziehungsweise 60 Zielfamilien. Klasse 64 trifft U-Boote nur in AoC.
+
+`node tests/submarine.mjs` lädt nach dem Docker-Start den ausgelieferten Kern in Chromium. Bei acht Metern Startabstand besiegt eine Fregatte aus Epoche X die erste Stufe nach 19 Schüssen. Gegen Stufe XII und XIV sinkt sie nach sieben beziehungsweise sechs Torpedotreffern. Der Test prüft die isolierten Kampfschritte in beiden Profilen. Für #410 fehlen noch die Einbindung in Raumzustand, Befehle, Kriegsnebel, Wegfindung auf generierten Karten, Speicherstände, Darstellung und Bedienung.
 
 ## Kriegsfloß
 

@@ -60,6 +60,7 @@ jobs:
       - run: node tests/kernel.mjs
       - run: node tests/atlas.mjs
       - run: node tests/refits.mjs
+      - run: node tests/submarine.mjs
       - run: node tests/live-refits.mjs
       - run: node tests/ruins.mjs
       - run: node tests/wrecks.mjs

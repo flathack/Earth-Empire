@@ -58,6 +58,7 @@ pub mod shipyard;
 pub mod siege;
 pub mod simulation;
 pub mod stable;
+pub mod submarine;
 mod surface;
 pub mod terrain;
 pub mod traffic;

@@ -1,3 +1,4 @@
+import {hunters} from '../web/submarine.js'
 import {cavalry} from '../web/stable.js'
 import {isGenerated,terrainHeight} from '../web/terrain-rules.js'
 import {thirdWord,hasBonus,troopStat} from '../web/civilizations.js'
@@ -53,6 +54,10 @@ register([32], 38, 36, missile)
 register([1], null, 6, missile)
 register([216], null, 23, missile)
 register([108], null, 9, missile)
+for(const sub of hunters){
+  power.set(sub.object,sub.attack)
+  register([sub.object],18,7,missile,{1:sub.armor,2:sub.armor})
+}
 for(const [level,ship] of frigates.entries()){
   const armor=Array.from({length:6},(_,weapon)=>kernel.frigate_armour(level,weapon))
   register([ship.object],kernel.frigate_class(level),kernel.frigate_family(level),kernel.frigate_weapon(level),armor)
@@ -117,7 +122,7 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   if (!attacker || !target || attacker.attackClass === null) return 0
   const { attack = attacker.power, armor = target.armor[attacker.weapon] ?? 0,
     rounding = 'nearest', morale = 0, moraleLimit = 10 } = options
-  const percent=kernel.damage_percent(attacker.attackClass,target.family,targetObjectID,!!attacker.fieldGun)
+  const percent=kernel.damage_percent(attacker.attackClass,target.family,targetObjectID,!!attacker.fieldGun,profile==='AoC')
   if (!percent || attack <= 0 || ![attack, armor, morale, moraleLimit].every(Number.isFinite)) return 0
   // The host chooses the profile. Status and height are explicit probes,
   // never taken from a player's order or inferred from the terrain.

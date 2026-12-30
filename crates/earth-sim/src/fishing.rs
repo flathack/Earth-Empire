@@ -162,7 +162,7 @@ fn vessel_speed(level: u32, ferry: bool) -> u32 {
     }
 }
 
-fn river_step(x: f64, z: f64, tx: f64, tz: f64, reach: f64, speed: u32) -> [f64; 3] {
+pub(crate) fn river_step(x: f64, z: f64, tx: f64, tz: f64, reach: f64, speed: u32) -> [f64; 3] {
     let idle = [x, z, 0.];
     if !boat_water(x, z)
         || !boat_water(tx, tz)

@@ -201,7 +201,7 @@ pub extern "C" fn naval_remaining(
         armor: armor.into(),
         weapon: weapon as u8,
         target_weapon: target_weapon as u8,
-        family_percent: damage_percent(frigate_class(level), family, object, false),
+        family_percent: damage_percent(frigate_class(level), family, object, false, false),
         morale: 0.,
         morale_limit: 10.,
         rounding: Rounding::Nearest,

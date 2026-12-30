@@ -5,7 +5,16 @@
 /// artillery profiles have their own rules, including target-specific overrides.
 /// A field gun and an infantry unit may share the same attack class.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn damage_percent(class: u32, family: u32, target: u32, field_gun: bool) -> u32 {
+pub extern "C" fn damage_percent(
+    class: u32,
+    family: u32,
+    target: u32,
+    field_gun: bool,
+    expansion: bool,
+) -> u32 {
+    if family == 7 || class == 18 {
+        return crate::submarine::percent(class, family, expansion);
+    }
     if matches!(family, 41 | 48 | 14 | 19) || (matches!(class, 13 | 16 | 42) && family != 5) {
         return crate::stable::stable_percent(class, family);
     }
@@ -385,13 +394,13 @@ mod matrix_tests {
     use super::*;
     #[test]
     fn exclusions_and_special_profiles_take_precedence() {
-        assert_eq!(damage_percent(7, 5, 5, false), 100);
-        assert_eq!(damage_percent(7, 3, 34, false), 0);
-        assert_eq!(damage_percent(19, 3, 34, false), 100);
-        assert_eq!(damage_percent(19, 9, 108, false), 0);
-        assert_eq!(damage_percent(2, 14, 0, false), 350);
-        assert_eq!(damage_percent(45, 4, 0, true), 50);
-        assert_eq!(damage_percent(39, 12, 28, false), 1200);
-        assert_eq!(damage_percent(1, 9, 108, false), 100);
+        assert_eq!(damage_percent(7, 5, 5, false, false), 100);
+        assert_eq!(damage_percent(7, 3, 34, false, false), 0);
+        assert_eq!(damage_percent(19, 3, 34, false, false), 100);
+        assert_eq!(damage_percent(19, 9, 108, false, false), 0);
+        assert_eq!(damage_percent(2, 14, 0, false, false), 350);
+        assert_eq!(damage_percent(45, 4, 0, true, false), 50);
+        assert_eq!(damage_percent(39, 12, 28, false, false), 1200);
+        assert_eq!(damage_percent(1, 9, 108, false, false), 100);
     }
 }
