@@ -29,9 +29,31 @@ Das Handbuch S. 132–134 beschreibt Gelände, Feuerbälle, Schaden für beide S
 
 `node tests/temple.mjs --volcano` prüfte am 30.12.2026 auf dem Docker-Server die deutsche und englische Steuerung. Die Replay-Prüfsummen stimmten bei EE nach 496 und bei AoC nach 495 Takten mit dem jeweiligen Spielstand überein. Beide Browser zeigten bei der Aufnahme 60 FPS (1280 × 800, Chromium 151, Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D). Das sind Momentaufnahmen. [Der 3D-Test](../tests/volcano.test.js) prüft alle acht Aufprallpositionen beim Zurückspringen am Kartenrand.
 
+## Malaria und Pest
+
+Für **Malaria** klickst du auf einen Landpunkt. Betroffene Truppen tragen einen gelben Ring. Sie verlieren Lebenspunkte, behalten aber mindestens einen. Für **Pest** klickst du direkt auf eine sichtbare Landtruppe. Verschwindet sie während der Auslösung aus der Sicht oder verlässt sie die Reichweite, endet der Auftrag. Die reservierte Energie bleibt verbraucht. Ein violetter Ring kennzeichnet die Pest. Sie kann auf benachbarte Truppen übergehen und tödlich enden.
+
+Beide Effekte folgen ihren Trägern. Die Auswahl zeigt den Namen und die verbleibende Zeit. Eigene und verbündete Truppen können ebenfalls betroffen sein. Einheiten mit einem der beiden Effekte können kein Transportboot betreten. Tempel schützen vor der Wirkung und der Weitergabe. Im Schutzkreis läuft die Restzeit weiter. Ein Hospital heilt nach dem Schadensimpuls, entfernt den Effekt aber nicht.
+
+| Vorläufige Spielwerte | Malaria | Pest |
+| --- | --- | --- |
+| Energie | 50 | 75 |
+| Ziel | Gruppe im Umkreis von 4 m | Eine sichtbare Landtruppe |
+| Dauer | 8 s | bis zu 20 s |
+| Schaden pro Sekunde | 6 TP | 5 % der maximalen TP, aufgerundet |
+| Weitergabe | keine | einmal je Träger nach 2 s im Umkreis von 2 m |
+
+Die Pest ersetzt Malaria. Eine laufende Pest lässt sich nicht durch erneutes Auslösen verlängern. Das Handbuch beschreibt die Zielarten, den Ausschluss von Cybers, die unterschiedliche tödliche Wirkung, Tempelschutz und das Transportverbot. Die Zahlenwerte, der Umgang mit mehreren Effekten und die Heilungsreihenfolge sind eigene Testregeln bis zum Vergleich unter [#241](https://github.com/flathack/Earth-Empire/issues/241). Die Cyber-Ausnahme ist mit einer markierten Testeinheit geprüft. Die vollständige Einbindung der Cyber-Einheiten und die Besetzung von Festungen stehen aus.
+
+| Malaria in EE | Pest in AoC |
+| --- | --- |
+| ![Gruppeneffekt mit Restzeit](bilder/steuerung/malaria.jpg) | ![Weitergabe der Pest an eine Nachbareinheit](bilder/steuerung/plague.jpg) |
+
+Am 30.12.2026 bestätigte `node tests/temple.mjs --status` im Docker-Browser drei markierte Einheiten bei Malaria in EE und den Übergang der Pest von einer auf zwei Einheiten in AoC. Die Prüfsummen von Spielstand und Replay stimmten in zwei Durchläufen überein (EE nach 517 und 524, AoC nach 657 und 663 Takten). Bei den zweiten Aufnahmen zeigten beide Browser kurzzeitig 60 FPS bei 1280 × 800 mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D.
+
 ## Ziele und Wartezeit
 
-Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Feuersturm**, **Erdbeben**, **Hurrikan** oder **Vulkan**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt Entfernung, Kartengrenze und je nach Fähigkeit die Land- oder Wasserfläche. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
+Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Feuersturm**, **Erdbeben**, **Hurrikan**, **Vulkan**, **Malaria** oder **Pest**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt Entfernung, Kartengrenze und je nach Fähigkeit die Land- oder Wasserfläche. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
 
 Die Befehlshilfe nennt fehlende Energie und die Zeit bis zur nächsten möglichen Aktivierung in Spielsekunden. Erholung und Regeneration laufen gleichzeitig. Der Rust-Kern berücksichtigt den nächsten vollen Sekundenwechsel der Partie sowie die aktuelle Forschungsstufe. Bei einer neuen Forschung oder einem anderen Auftrag aktualisiert sich die Prognose. Der Server prüft beim Auslösen Reichweite, Erholung und Energie erneut.
 
@@ -64,7 +86,7 @@ Die lokalen Tabellen beider Profile bestätigen die Bauwerte und die Ausbildung 
 
 Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Einheiten verwenden die gleichen Verbesserungen. Bei geänderten maximalen TP bleibt die Lebensfraktion aufgerundet erhalten. Propheten regenerieren alle zehn Takte zwei Energie bis 100. Mit Standhaftigkeit 4 steigt die Rate auf drei. Eine Universität der Zielseite schützt vor Bekehrung. Die Gebäudefreigabe gilt im Szenario für fertige Kasernen, Bogenschießplätze, Wohnhäuser, Universitäten, Hospitäler und Tempel. Laufende Aufträge und Sammelpunkte des alten Besitzers werden entfernt. Zentren, Baustellen, Wirtschaftsgebäude und Schiffe bleiben ausgenommen. Priester und Propheten können derzeit keine Transportboote nutzen.
 
-[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 5`. Version 4 behält den Hurrikan ohne Vulkan. Version 3 behält Feuersturm und Erdbeben ohne Hurrikan. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
+[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 6`. Version 5 behält die vier bisherigen Fähigkeiten ohne Malaria und Pest. Version 4 behält den Hurrikan ohne Vulkan. Version 3 behält Feuersturm und Erdbeben ohne Hurrikan. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
 
 ## Katastrophen im Gefecht
 
@@ -104,7 +126,7 @@ Am 30.12.2026 bestätigte `node tests/temple.mjs` in Docker die deutsche und eng
 - `npm run build:kernel` und `node --test tests/faith.test.js` prüfen alle 58 Käufe über beide Profile jeweils mit Laden kurz vor Abschluss und Replay. Weitere Fälle decken beide unabhängigen Freigaben, laufende Aufträge, Unterbrechungen, Schutz und Spätstarts ab.
 - `cargo build --locked -p earth-server --bin earth-web` und `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/ward-restart.mjs` prüfen das Speichern und Wiederaufnehmen einer laufenden Forschung samt Replay nach einem Prozessneustart.
 - Nach `docker compose up --wait --build -d` prüft `GPU=1 node tests/temple.mjs` die Bedienung auf Deutsch und Englisch. Am 29.12.2026 bestätigten beide Profile die Ausbildung, den Anstieg von 150 auf 165 TP, die erneute Verbindung, das Abweisen eines zu weit entfernten Ziels, Esc, Sturm und das anschließende Erdbeben. Auf Linux mit Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151 und Vulkan zeigte der Spielzähler bei 1280 × 800 während des Erdbebens 27 FPS in EE und 54 FPS in AoC. Das sind Momentaufnahmen. Die zusätzlich protokollierten Browser-Bildcallbacks messen die Taktung des Browsers.
-- Der Rust-Test `invocation_wait_matches_tick_by_tick_regeneration` vergleicht 24.240 Kombinationen aus Energie, Regeneration, Zeitpunkt, Erholungsdauer und Fähigkeit mit der schrittweisen Simulation. In beiden Profilen prüft `tests/faith.test.js` zusätzlich den tatsächlichen Serverbefehl in jedem Takt bis zur Freigabe.
+- Der Rust-Test `invocation_wait_matches_tick_by_tick_regeneration` vergleicht 36.360 Kombinationen aus Energie, Regeneration, Zeitpunkt, Erholungsdauer und Fähigkeit mit der schrittweisen Simulation. In beiden Profilen prüft `tests/faith.test.js` zusätzlich den tatsächlichen Serverbefehl in jedem Takt bis zur Freigabe.
 - `GPU=1 node tests/conversion.mjs` führt pro Profil zwei getrennte Browserplätze über den Docker-Server zusammen. Ein Späher hält die Sicht nach der Bekehrung. Beide Clients meldeten den Besitzerwechsel in EE in Takt 336 und in AoC in Takt 337. Der Soldat behielt seine 85 TP. Die Prüfung vergleicht den Wechsel auf beiden Clients mit dem erwarteten Abschlusstakt und kontrolliert Kennung, Besitzer, Lebenspunkte und private Befehle.
 - `node tools/check-progression.mjs --local` und `node tools/check-research.mjs` prüfen mit privaten Exporten 28 gemeinsame Stufen, 18 direkte Freischaltungen, vier Schutzradien, Preise, Zeiten, Bau und Ausbildung. Die Freigaben zur Bekehrung von Priestern und Gebäuden sind voneinander unabhängig.
 

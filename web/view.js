@@ -223,6 +223,7 @@ export async function view(canvas,map,onRecovered,measure){
     node.getObjectByName('ground-support').place(generated,node,point)
   }
   // Shared geometry for spell range and visible disaster centres.
+  const statusGeometry=new T.RingGeometry(.84,1,32).rotateX(-Math.PI/2)
   const circles=[],circleGeometry=new T.RingGeometry(.985,1,96).rotateX(-Math.PI/2)
   // Salt spray in three spiral bands, one shared geometry for all storms.
   const vortices=[]
@@ -252,7 +253,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     for(;active<vortices.length;active++)vortices[active].visible=false
     let count=0
-    function show(e,radius,color){
+    function show(e,radius,color,geometry=circleGeometry){
       if(!circles[count]){
         const mesh=new T.Mesh(circleGeometry,new T.MeshBasicMaterial({transparent:true,opacity:.66,depthWrite:false,side:T.DoubleSide}))
         scene.add(mesh)
@@ -260,6 +261,7 @@ export async function view(canvas,map,onRecovered,measure){
         circles.push(mesh)
       }
       const mesh=circles[count++]
+      mesh.geometry=geometry
       mesh.visible=true
       mesh.material.color.setHex(color)
       mesh.position.set(e.x,height(e.x,e.z)+.065,e.z)
@@ -270,6 +272,9 @@ export async function view(canvas,map,onRecovered,measure){
       if(state.shipyard&&operationalDock(focus))show(focus,kernel.shipyard_radius(),0x75edda)
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)
       if(specialist(focus.type))show(focus,faithRange(p,focus.type),0xf3da9c)
+    }
+    if(state.faith===6)for(const e of state.entities){
+      if(e.affliction)show(e,.61,e.affliction.kind==='plague'?0xf193ff:0xffe249,statusGeometry)
     }
     const goal=state.mission?.camera
     if(goal)show(goal,goal.r,0xffd66c)
@@ -604,10 +609,16 @@ export async function view(canvas,map,onRecovered,measure){
       ray.setFromCamera(cursor,camera)
       if(!terrainHit(sitePoint))return
       const caster=game.entities.find(e=>e.id===selected[0]&&e.owner===owner)
+      let point=sitePoint
+      if(kind==='plague'){
+        const hit=pick((cursor.x+1)*innerWidth/2,(1-cursor.y)*innerHeight/2)
+        point=game.entities.find(e=>e.id===hit.id)
+        if(point)sitePoint.set(point.x,height(point.x,point.z),point.z)
+      }
       targetRing.visible=true
       targetRing.position.copy(sitePoint)
       targetRing.scale.setScalar(patterns[kind].radius)
-      targetRing.material.color.setHex(invocationTarget(game,caster,sitePoint,kind)?0x80e4c4:0xff744e)
+      targetRing.material.color.setHex(invocationTarget(game,caster,point,kind)?0x80e4c4:0xff744e)
       return
     }
     if(!ghost)return

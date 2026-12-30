@@ -140,7 +140,7 @@ mod wasm {
 /// selected entity ID are checked by the host before removal. No refund.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn can_demolish(faith: u32, object: u32, finished: bool, idle: bool) -> bool {
-    matches!(faith, 1..=5) && matches!(object, 39 | 60 | 62) && finished && idle
+    matches!(faith, 1..=6) && matches!(object, 39 | 60 | 62) && finished && idle
 }
 
 #[cfg(test)]

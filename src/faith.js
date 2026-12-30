@@ -1,7 +1,7 @@
 import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
-import {volcanoImpact,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
+import {statusSpell,susceptible,volcanoImpact,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {isFort} from '../web/forts.js'
 import {buildingHealth,scaledHealth,isBuilding} from '../web/building-stats.js'
 export {validCentre} from '../web/faith.js'
@@ -53,11 +53,11 @@ export function cast(game,units,cmd,target,hostile){
   const left=kernel.faith_delay(prophet)
   if(prophet){
     const {x,z,kind}=cmd
-    if(!disasters.includes(kind)||!invocationTarget(game,e,cmd))return 'target'
+    if(!disasters.includes(kind)||!invocationTarget(game,e,kind==='plague'?target:cmd,kind))return 'target'
     const power=kernel.faith_spend(e.power,disasters.indexOf(kind))
     if(power<0)return 'power'
     e.power=power
-    e.order={type:'invoke',kind,x,z,left}
+    e.order=kind==='plague'?{type:'invoke',kind,target:target.id,left}:{type:'invoke',kind,x,z,left}
   }else{
     if(!eligible(game,e,target,hostile))return 'conversion'
     e.order={type:'convert',target:target.id,left}
@@ -95,13 +95,20 @@ function convert(game,owner,target){
 // Resolve in stable entity order after movement. Every conversion rechecks
 // the target and current capacity, including earlier completions this tick.
 export function faithStep(game,byId,hostile){
+  let wards
+  function protectedUnit(e){
+    wards??=game.entities.filter(w=>w.type==='temple'&&w.hp&&!w.buildLeft&&!w.planned)
+    return wards.some(w=>(game.faith>=3||w.owner===e.owner)&&near(e,w,templeRadius(game.players[w.owner])))
+  }
+  if(game.faith===6)advanceStatuses(game,protectedUnit)
   for(const e of game.entities){
     if(!specialist(e.type)||!e.hp)continue
     if(e.type==='prophet'&&game.tick%10===0)e.power=kernel.faith_regenerate(e.power,faithRank(game.players[e.owner],'prophetHp'))
     const a=e.order
     if(a?.type!=='convert'&&a?.type!=='invoke')continue
     const target=byId.get(a.target)
-    a.left=kernel.faith_progress(a.left,a.type==='invoke'||eligible(game,e,target,hostile))
+    const allowed=a.type==='invoke'?a.kind!=='plague'||invocationTarget(game,e,target,'plague'):eligible(game,e,target,hostile)
+    a.left=kernel.faith_progress(a.left,allowed)
     if(a.left>0)continue
     e.order=null
     if(a.left<0)continue
@@ -117,12 +124,18 @@ export function faithStep(game,byId,hostile){
       }
     }else{
       const {x,z,kind}=a
+      if(statusSpell(kind)){
+        if(kind==='plague')afflict(target,kind,protectedUnit)
+        else for(const unit of game.entities){
+          if(susceptible(unit)&&near(unit,a,patterns[kind].radius))afflict(unit,kind,protectedUnit)
+        }
+        continue
+      }
       game.disasters??=[]
       game.disasters.push({x,z,kind,...(kind==='hurricane'?{caster:e.id}:{}),owner:e.owner,next:game.tick+(kind==='volcano'?10:0),left:patterns[kind].pulses})
     }
   }
   if(!game.disasters)return
-  const wards=game.entities.filter(e=>e.type==='temple'&&e.hp&&!e.buildLeft&&!e.planned)
   for(const field of game.disasters){
     if(field.kind==='hurricane'&&field.destination){
       const {x,z}=field.destination,dx=x-field.x,dz=z-field.z
@@ -141,7 +154,7 @@ export function faithStep(game,byId,hostile){
         const category=e.type==='boat'?3:isFort(e.type)?2:isBuilding(e.type)?1:0
         if(e.owner<0||!kernel.calamity_target(kind,category))continue
       }else if(!hostile(game,field.owner,e.owner))continue
-      const ward=wards.some(w=>(game.faith>=3||w.owner===e.owner)&&near(e,w,templeRadius(game.players[w.owner])))
+      const ward=protectedUnit(e)
       e.hp=kernel.disaster_hit(e.hp,kind,e.x-impact.x,e.z-impact.z,ward)
     }
     field.next+=10
@@ -149,6 +162,31 @@ export function faithStep(game,byId,hostile){
   }
   game.disasters=game.disasters.filter(f=>f.left)
   if(!game.disasters.length)delete game.disasters
+}
+
+function afflict(unit,kind,protectedUnit){
+  if(!susceptible(unit)||unit.affliction?.kind==='plague'||protectedUnit(unit))return
+  unit.affliction={kind,left:kernel.affliction_ticks(disasters.indexOf(kind))}
+}
+
+function advanceStatuses(game,protectedUnit){
+  let sources
+  for(const unit of game.entities){
+    const status=unit.affliction
+    if(!status||!unit.hp)continue
+    const {left,kind}=status
+    if(left%10===1){
+      const ward=protectedUnit(unit)
+      unit.hp=kernel.affliction_hit(disasters.indexOf(kind),left,unit.hp,unit.maxHp,ward)
+      if(kind==='plague'&&unit.hp&&kernel.plague_wave(left,ward))(sources??=[]).push(unit)
+    }
+    if(!--status.left)delete unit.affliction
+  }
+  // Apply contacts together so iteration order cannot produce an instant chain.
+  if(sources)for(const unit of game.entities){
+    if(susceptible(unit)&&unit.affliction?.kind!=='plague'&&sources.some(source=>near(source,unit,patterns.plague.radius)))
+      afflict(unit,'plague',protectedUnit)
+  }
 }
 
 export function validFaith(game){
@@ -164,11 +202,14 @@ export function validFaith(game){
     return f.destination===undefined||!!f.destination&&waterCourse(game,f,f.destination)
   }
   if(game.disasters!==undefined&&(!game.faith||!Array.isArray(game.disasters)||
-    !game.disasters.every(f=>f&&disasters.includes(f.kind)&&validCentre(game,f)&&validCourse(f)&&
+    !game.disasters.every(f=>f&&!statusSpell(f.kind)&&disasters.includes(f.kind)&&validCentre(game,f)&&validCourse(f)&&
       Number.isInteger(f.owner)&&game.players[f.owner]&&validTime(f.next-game.tick,10)&&
       validTime(f.left,patterns[f.kind].pulses-(f.kind==='volcano'?0:1)))))return false
   for(const e of game.entities){
     if(!e)return false
+    if(Array.isArray(e.passengers)&&e.passengers.some(u=>u?.affliction!==undefined))return false
+    if(e.affliction!==undefined&&(game.faith!==6||!susceptible(e)||!statusSpell(e.affliction?.kind)||
+      !validTime(e.affliction.left,kernel.affliction_ticks(disasters.indexOf(e.affliction.kind)))))return false
     const a=e.order,player=game.players[e.owner]
     if(e.type==='temple'&&(!game.faith||!player?.tech||!Array.isArray(e.queue)))return false
     if(specialist(e.type)){
@@ -177,8 +218,12 @@ export function validFaith(game){
       if(e.type==='prophet'&&!validTime(e.power+1,101))return false
       if(a&&!['move','convert','invoke'].includes(a.type))return false
     }
-    if(a?.type==='invoke'&&(e.type!=='prophet'||!validCentre(game,a)||!disasters.includes(a.kind)||
-      !validTime(a.left,10)||a.left>e.cooldown||!near(e,a,faithRange(player,'prophet'))))return false
+    if(a?.type==='invoke'){
+      if(e.type!=='prophet'||!disasters.includes(a.kind)||!validTime(a.left,10)||a.left>e.cooldown)return false
+      if(a.kind==='plague'){
+        if(game.faith!==6||!Number.isSafeInteger(a.target)||a.target<1||a.target>=game.nextId)return false
+      }else if(!validCentre(game,a)||!near(e,a,faithRange(player,'prophet')))return false
+    }
     if(a?.type==='convert'&&(e.type!=='priest'||!validTime(a.left,30)||a.left>e.cooldown||
       !Number.isInteger(a.target)||a.target===e.id))return false
   }

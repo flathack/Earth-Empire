@@ -7,6 +7,7 @@ import {catalogue} from '../web/army.js'
 export {near}
 
 export function board(game,units,ship){
+  if(units.some(unit=>unit.affliction))return 'afflicted'
   if(!game.transport||!ship?.transport||!ship.hp||ship.owner!==units[0].owner)return 'target'
   const aboard=cargoSlots(game,ship.passengers),boarding=cargoSlots(game,units)
   if(ship.order||!(hasRefits(game.transport)?kernel.ferry_room(game.players[ship.owner].ferryLevel??0,aboard,boarding):

@@ -30,7 +30,7 @@ pub extern "C" fn faith_enabled(revision: u32, expansion: bool, epoch: u32) -> b
     match revision {
         1 => (1..=14).contains(&epoch),
         2 => expansion && (1..=15).contains(&epoch),
-        3..=5 => (1..=14).contains(&epoch) || expansion && epoch == 15,
+        3..=6 => (1..=14).contains(&epoch) || expansion && epoch == 15,
         _ => false,
     }
 }
@@ -142,6 +142,15 @@ pub extern "C" fn faith_permit(
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn disaster_stat(kind: u32, index: u32) -> u32 {
+    // Revision 6 playtest values. Plague damage is a percentage of maximum HP.
+    if kind == 4 || kind == 5 {
+        let pattern = if kind == 4 {
+            [50, 4, 8, 6]
+        } else {
+            [75, 2, 20, 5]
+        };
+        return pattern.get(index as usize).copied().unwrap_or(0);
+    }
     // Revision 5: preview covers all impacts, not just one blast.
     if kind == 3 {
         return [100, 7, EJECTA.len() as u32, 24, BLAST]
@@ -215,6 +224,33 @@ pub extern "C" fn disaster_hit(hp: f64, kind: u32, dx: f64, dz: f64, protected: 
     (hp - f64::from(disaster_stat(kind, 3))).max(0.)
 }
 
+/// Revision 6 status clocks follow a land unit, independently of its orders.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn affliction_ticks(kind: u32) -> u32 {
+    if matches!(kind, 4 | 5) {
+        10 * disaster_stat(kind, 2)
+    } else {
+        0
+    }
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn affliction_hit(kind: u32, left: u32, hp: f64, max_hp: f64, ward: bool) -> f64 {
+    if ward || hp <= 0. || left == 0 || left > affliction_ticks(kind) || left % 10 != 1 {
+        return hp;
+    }
+    let amount = f64::from(disaster_stat(kind, 3));
+    if kind == 4 {
+        (hp - amount).max(1.).min(hp)
+    } else {
+        (hp - (amount * max_hp / 100.).ceil()).max(0.)
+    }
+}
+/// A single contact wave after two seconds. New recipients start next tick.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn plague_wave(left: u32, ward: bool) -> bool {
+    !ward && left == affliction_ticks(5) - 19
+}
+
 // Absolute offsets in metres, independent of terrain and the room's RNG.
 // The browser seeks directly to the same shot after reconnect or replay.
 const BLAST: u32 = 2;
@@ -265,6 +301,24 @@ pub extern "C" fn hurricane_step(dx: f64, dz: f64) -> f64 {
 mod tests {
     use super::*;
     #[test]
+    fn status_clocks_keep_malaria_nonlethal_and_plague_lethal() {
+        assert!(faith_enabled(6, true, 15));
+        let mut hp = 35.;
+        for left in (1..=affliction_ticks(4)).rev() {
+            hp = affliction_hit(4, left, hp, 65., false);
+        }
+        assert_eq!(hp, 1.);
+        assert_eq!(affliction_hit(4, 1, 0., 65., false), 0.);
+        let mut hp = 200.;
+        for left in (1..=affliction_ticks(5)).rev() {
+            assert_eq!(affliction_hit(5, left, hp, 200., true), hp);
+            assert_eq!(plague_wave(left, false), left == 181);
+            assert!(!plague_wave(left, true));
+            hp = affliction_hit(5, left, hp, 200., false);
+            assert_eq!(hp, 200. - 10. * f64::from((201 - left) / 10));
+        }
+    }
+    #[test]
     fn volcano_bounds_and_damage() {
         assert!(faith_enabled(5, true, 15));
         assert!(volcano_impact(0, 0, 0., 50.).is_nan());
@@ -280,7 +334,7 @@ mod tests {
     }
     #[test]
     fn invocation_wait_matches_tick_by_tick_regeneration() {
-        for kind in 0..=3 {
+        for kind in 0..=5 {
             for rank in [0, 4] {
                 for tick in 0..10 {
                     for power in 0..=100 {

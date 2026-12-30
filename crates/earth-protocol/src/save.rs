@@ -34,7 +34,8 @@ impl Component {
         let latest = match self {
             Self::Movement => 8,
             Self::Scenario => 3,
-            Self::Transport | Self::Faith => 5,
+            Self::Transport => 5,
+            Self::Faith => 6,
             Self::Construction => 2,
             Self::Forts | Self::Heroes => 4,
             _ => 1,
@@ -110,7 +111,9 @@ mod tests {
         assert!(!Component::Faith.compatible(Some(4), Some(3)));
         assert!(Component::Faith.compatible(Some(5), Some(5)));
         assert!(!Component::Faith.compatible(Some(5), Some(4)));
-        assert!(!Component::Faith.compatible(Some(6), Some(6)));
+        assert!(Component::Faith.compatible(Some(6), Some(6)));
+        assert!(!Component::Faith.compatible(Some(6), Some(5)));
+        assert!(!Component::Faith.compatible(Some(7), Some(7)));
         assert!(Component::Construction.compatible(Some(2), Some(2)));
         assert!(!Component::Construction.compatible(Some(3), Some(3)));
         assert!(Component::Scenario.compatible(Some(3), Some(3)));

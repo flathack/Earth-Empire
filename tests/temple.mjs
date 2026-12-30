@@ -73,6 +73,38 @@ async function run(profile,epoch,lang){
     await page.mouse.move(652,399,{steps:5})
     await page.mouse.up()
     await snap('select')
+    if(process.argv.includes('--status')){
+      const kind=profile==='EE'?'malaria':'plague'
+      await page.mouse.click(815,365,{button:'right'})
+      await wait(()=>unit('prophet').x!==x)
+      await wait(()=>!unit('prophet').order)
+      const button=page.locator('[data-command='+kind+']')
+      await button.click({timeout:4000})
+      await page.mouse.click(555,300)
+      await page.locator('#notice').getByText(/Land|land/).waitFor()
+      assert.equal(unit('prophet').power,100)
+      await page.mouse.move(1057,409)
+      await page.waitForTimeout(300)
+      await snap('status-target')
+      await page.mouse.click(1057,409)
+      const affected=()=>state.entities.filter(e=>e.affliction?.kind===kind)
+      await wait(()=>affected().length)
+      const first=affected()[0]
+      await page.mouse.click(1057,409)
+      await page.locator('#info').getByText(/Malaria|Plague|Pest/).waitFor()
+      await page.click('#game-time')
+      await page.locator('#game-time').getByText(/^\d+(\.\d+)? FPS$/).waitFor()
+      await wait(()=>affected().some(e=>e.id===first.id&&e.hp<first.hp))
+      await wait(()=>affected().length>=2)
+      await snap('status')
+      console.log(profile,kind,affected().length,'affected',await page.textContent('#game-time'))
+      await wait(()=>!affected().length)
+      assert.equal(state.entities.some(e=>e.id===first.id),kind==='malaria')
+      assert.deepEqual(errors,[])
+      console.log(profile,lang,kind,'status expired')
+      await page.close()
+      return
+    }
     if(process.argv.includes('--volcano')){
       const button=page.getByRole('button',{name:lang==='de'?/^Vulkan ·/:/^Volcano ·/})
       await button.click({timeout:4000})

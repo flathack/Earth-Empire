@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,step,createGame,hostile} from '../src/sim.js'
 import {faithStep} from '../src/faith.js'
-import {updateVision,playerView} from '../src/visibility.js'
+import {updateVision,playerView,canTarget} from '../src/visibility.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
 import {checksum,recordFrom,recordOrder,replay} from '../src/replay.js'
 import {invocationTarget,waterCourse} from '../web/faith.js'
@@ -211,3 +211,102 @@ for(const profile of ['EE','AoC']){
     assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
   })
 }
+
+for(const profile of ['EE','AoC'])for(const kind of ['malaria','plague']){
+  test(profile+' '+kind+' follows units, respects wards, fog, boarding, saves and replay',()=>{
+    const {game,prophet,temple}=prepare(profile,1)
+    const plague=kind==='plague'
+    const [target,second,third]=game.entities.filter(e=>e.type==='villager'&&e.owner===0)
+    const x=-25,z=24
+    Object.assign(prophet,{x,z:z+6})
+    Object.assign(target,{x,z,hp:plague?target.maxHp:12})
+    Object.assign(second,{x:x+2,z})
+    Object.assign(third,{x:x+4,z})
+    const cast={type:'invoke',ids:[prophet.id],kind,...(plague?{target:target.id}:{x,z})}
+    game.faith=5
+    assert.equal(command(game,0,cast),'target')
+    game.faith=6
+    assert.equal(command(game,0,{...cast,target:temple.id,z:0}),'target')
+    assert.equal(canTarget(game,{vision:'0'.repeat(10000)},cast,0),!plague)
+    assert.equal(prophet.power,100)
+    const fog=updateVision(game),data={game,version:1,seats:['a','b'],fog,replay:recordFrom(game,fog)}
+    assert.equal(command(game,0,cast),null)
+    recordOrder(data,0,1,cast)
+    run(game,5)
+    checkSave(structuredClone(data))
+    const moved=structuredClone(game)
+    moved.entities.find(e=>e.id===target.id).x=40
+    run(moved,5)
+    assert.ok(!moved.entities.find(e=>e.id===target.id).affliction)
+    const shielded=structuredClone(game)
+    Object.assign(shielded.entities.find(e=>e.id===temple.id),{x,z,owner:1})
+    run(shielded,5)
+    assert.ok(!shielded.entities.find(e=>e.id===target.id).affliction)
+    run(game,5)
+    assert.deepEqual(target.affliction,{kind,left:plague?200:80})
+    assert.equal(!!second.affliction,!plague)
+    assert.equal(!!third.affliction,!plague)
+    const boarding=structuredClone(game)
+    const ship={id:boarding.nextId++,type:'boat',owner:0,x:-25,z:2,transport:true,passengers:[],hp:100}
+    boarding.entities.push(ship)
+    boarding.entities.find(e=>e.id===target.id).z=5
+    assert.equal(command(boarding,0,{type:'board',ids:[target.id],target:ship.id}),'afflicted')
+    const visible=playerView(game,1,{vision:'2'.repeat(10000),known:[]})
+    assert.deepEqual(visible.entities.find(e=>e.id===target.id).affliction,target.affliction)
+    const bad=structuredClone(data)
+    bad.game.entities.find(e=>e.id===target.id).affliction.left++
+    assert.throws(()=>checkSave(bad),IncompatibleSave)
+    const copy=JSON.parse(JSON.stringify(data))
+    checkSave(copy)
+    run(game,20)
+    if(plague){
+      assert.equal(second.affliction.left,200)
+      assert.ok(!third.affliction)
+    }
+    run(game,plague?220:60)
+    run(copy.game,plague?240:80)
+    if(plague)assert.ok(!game.entities.some(e=>[target,second,third].includes(e)))
+    else assert.equal(target.hp,1)
+    assert.ok(!game.entities.some(e=>e.affliction))
+    assert.equal(checksum(game),checksum(copy.game))
+    assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+  })
+}
+
+test('plague loses a hidden target mid-cast and excludes cyber units',()=>{
+  const {game,prophet}=prepare('EE',1)
+  const target=game.entities.find(e=>e.owner===1&&e.type==='villager')
+  Object.assign(prophet,{x:-25,z:25})
+  Object.assign(target,{x:-27,z:25,cyber:true})
+  const cast={type:'invoke',ids:[prophet.id],kind:'plague',target:target.id}
+  assert.equal(command(game,0,cast),'target')
+  assert.equal(prophet.power,100)
+  delete target.cyber
+  const fog=updateVision(game)
+  assert.ok(canTarget(game,fog[0],cast,0))
+  assert.equal(command(game,0,cast),null)
+  run(game,5)
+  target.x=45
+  const next=updateVision(game,fog)
+  assert.equal(canTarget(game,next[0],cast,0),false)
+  assert.equal(prophet.order,null)
+  run(game,5)
+  assert.ok(!target.affliction)
+  assert.equal(prophet.power,27)
+})
+
+test('hospital heals after the status pulse, temple prevents damage and spread while clocks run',()=>{
+  const {game,temple}=prepare('AoC',1)
+  const [patient,other]=game.entities.filter(e=>e.type==='villager'&&e.owner===0)
+  Object.assign(patient,{x:-25,z:25,hp:35,affliction:{kind:'plague',left:200}})
+  Object.assign(other,{x:-24,z:25})
+  game.entities.push({id:game.nextId++,type:'hospital',x:-26,z:25,owner:0,hp:500,maxHp:500,queue:[]})
+  run(game,10)
+  assert.equal(patient.hp,35-Math.ceil(patient.maxHp*.05)+2)
+  const hp=patient.hp
+  Object.assign(temple,{x:-25,z:25,owner:1})
+  run(game,10)
+  assert.equal(patient.hp,hp+2)
+  assert.equal(patient.affliction.left,180)
+  assert.ok(!other.affliction)
+})
