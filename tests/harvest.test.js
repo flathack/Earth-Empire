@@ -188,7 +188,7 @@ test('saved harvest rules must match the replay and be supported',()=>{
   checkSave(data)
   delete data.replay.initial.game.harvest
   assert.throws(()=>checkSave(data),/Simulationsversion/)
-  data.replay.initial.game.harvest=game.harvest=2
+  data.replay.initial.game.harvest=game.harvest=3
   assert.throws(()=>checkSave(data),/Simulationsversion/)
 })
 

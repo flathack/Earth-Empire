@@ -1,3 +1,4 @@
+import {siteLimit,miningHint} from './mining.js'
 import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
 import {frigates,frigateStatsFor} from './navy.js'
@@ -219,6 +220,9 @@ heritage.onclick=()=>{
   const metallurgy=$('heritage-metallurgy')
   metallurgy.hidden=game.players[player].metallurgy!==1
   metallurgy.textContent=metallurgy.hidden?'':metallurgyHint(lang)
+  const mining=$('heritage-mining')
+  mining.hidden=siteLimit(game,player,false)!==7
+  mining.textContent=mining.hidden?'':miningHint(lang)
   const rows=$('heritage-bonuses')
   rows.replaceChildren()
   for(const bonus of bonuses){
@@ -611,8 +615,10 @@ function refresh(){
   names.advance=epochs[p.epoch+1]?.[lang]??''
   const {active,reserved,capacity,free}=population(game,player)
   $('stock').hidden=observer()
+  const miningBonus=!observer()&&siteLimit(game,player,false)===7
   const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>{
-    const power=p.metallurgy===1&&(k==='gold'||k==='iron')?' · '+metallurgyHint(lang):''
+    const power=p.metallurgy===1&&(k==='gold'||k==='iron')?' · '+metallurgyHint(lang):
+      miningBonus&&k!=='wood'?' · '+miningHint(lang):''
     return '<span title="'+names[k]+power+'"><small>'+names[k]+'</small>'+p[k]+'</span>'
   }).join('')
     +'<span id="population" title="'+t('Bevölkerung')+'"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
@@ -1184,6 +1190,10 @@ function party(){
   return game.entities.filter(u=>u.owner===player&&ids.includes(u.id)&&['villager','soldier','priest','prophet','boat'].includes(u.type))
 }
 function orderError(code){
+  if(code==='gatherFull'){
+    const limit=siteLimit(game,player,false)
+    return lang==='de'?'Höchstens '+limit+' Bürger je Mine oder Beerenstelle':'Up to '+limit+' citizens per mine or forage patch'
+  }
   if(code==='afflicted')return lang==='de'?'Erkrankte Einheiten können nicht einsteigen':'Affected units cannot board'
   if(code==='beach'&&automaticLanding(game?.transport))return lang==='de'?
     'Freies, erreichbares Ufer wählen':'Choose open, reachable ground on the shore'

@@ -54,8 +54,21 @@ pub extern "C" fn harvest_return(
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn mine_open(assigned: u32, requested: u32) -> bool {
-    requested <= 6 && assigned <= 6 - requested
+pub extern "C" fn harvest_limit(revision: u32, expansion: bool, preset: u32, berries: bool) -> u32 {
+    use crate::orbit::powers::Power;
+    // In free play the bonus is passive from epoch I. Orbit has its own timer.
+    if revision < 2 && berries {
+        u32::MAX
+    } else if revision >= 2 && Power::for_preset(expansion, preset) == Some(Power::DeepMining) {
+        7
+    } else {
+        6
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn mine_open(assigned: u32, requested: u32, limit: u32) -> bool {
+    requested <= limit && assigned <= limit - requested
 }
 
 #[derive(Debug, PartialEq)]
@@ -129,8 +142,8 @@ mod tests {
         assert!(!harvest_return(0, 10, false, true));
         assert!(harvest_return(0, 3, false, false));
         assert!(!harvest_return(1, 3, false, true));
-        assert!(mine_open(5, 1));
-        assert!(!mine_open(5, 2));
+        assert!(mine_open(5, 1, 6));
+        assert!(!mine_open(5, 2, 6));
     }
     #[test]
     fn last_unit_and_farm() {
@@ -158,4 +171,24 @@ mod tests {
         assert_eq!(gather(1000., 0, 500., axe, false, false).effort, 300.);
         assert_eq!(gather(10., 0, 500., axe, false, true).effort, 3.);
     }
+}
+
+#[test]
+fn advanced_mining_only_for_the_expansion_preset_in_new_games() {
+    for preset in 0..=24 {
+        for berries in [false, true] {
+            assert_eq!(harvest_limit(2, false, preset, berries), 6);
+            assert_eq!(
+                harvest_limit(2, true, preset, berries),
+                if preset == 21 { 7 } else { 6 }
+            );
+            assert_eq!(
+                harvest_limit(1, true, preset, berries),
+                if berries { u32::MAX } else { 6 }
+            );
+        }
+    }
+    assert!(mine_open(6, 1, 7));
+    assert!(!mine_open(6, 2, 7));
+    assert!(!mine_open(u32::MAX, 1, 7));
 }

@@ -90,7 +90,7 @@ export function createGame(count=2,input,scenario) {
   }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:8,construction:2,harvest:scenario?1:2,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.volley=1
     game.heroes=5
@@ -468,7 +468,7 @@ export function command(game,owner,cmd,chainStart) {
           !game.entities.some(e=>e.id===target.granary&&e.hp>0))return 'target'
         if(game.entities.some(e=>e.order?.type==='gather'&&e.order.target===target.id&&!ids.has(e.id)))return 'occupied'
       }else if(target.owner!==-1||!Object.hasOwn(yields,target.type))return 'target'
-      if(game.settings&&!mineOpen(game.entities,target,ids))return 'miners'
+      if(game.settings&&!mineOpen(game,target,ids,owner))return game.harvest>=2?'gatherFull':'miners'
       order = {type,target:target.id}
     } else if (cmd.target!==undefined) {
       if(!target?.buildLeft||target.owner!==owner)return 'site'

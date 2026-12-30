@@ -1,3 +1,4 @@
+import {siteLimit} from '../web/mining.js'
 import {haulSites} from './haul.js'
 import {kernel} from '../web/kernel.js'
 import {harvestCost} from '../web/research.js'
@@ -5,13 +6,14 @@ import {seesContact} from './visibility.js'
 
 export const yields={deer:'food',carcass:'food',farm:'food',tree:'wood',berries:'food',stone:'stone',gold:'gold',iron:'iron'}
 
-export function mineOpen(entities,site,ids){
-  if(!['stone','iron','gold'].includes(site.type))return true
+export function mineOpen(game,site,ids,owner){
+  if(!['stone','iron','gold','berries'].includes(site.type))return true
+  const limit=siteLimit(game,owner,site.type==='berries')
   let assigned=0
-  for(const other of entities){
+  for(const other of game.entities){
     if(other.order?.type==='gather'&&other.order.target===site.id&&!ids.has(other.id))assigned++
   }
-  return kernel.mine_open(assigned,ids.size)
+  return kernel.mine_open(assigned,ids.size,limit)
 }
 
 export function gather(game,worker,target,player){
@@ -46,7 +48,7 @@ export function replaceDepleted(game,byId,reachable){
     const count=kernel.haul_sources(old.x,old.z)
     // Route searches may grow WASM memory. Resolve IDs before the first search.
     const next=Array.from({length:count},(_,i)=>byId.get(data[3*i+2]))
-      .find(e=>mineOpen(game.entities,e,ids)&&reachable(worker,e))
+      .find(e=>mineOpen(game,e,ids,worker.owner)&&reachable(worker,e))
     if(next){
       worker.order={type:'gather',target:next.id}
       if(worker.load)worker.order.returning=true

@@ -256,7 +256,12 @@ pub extern "C" fn worker_switch(score: f64, current: f64, assigned: u32) -> bool
 /// staffed farm, counted as food but never vacated for another source.
 /// Worker rows are [one-based current site or zero, available, new site].
 /// The caller supplies sources in distance and entity-ID order.
-pub fn allocate_workers(weights: Stock, sites: &mut [[u32; 3]], workers: &mut [[u32; 3]]) {
+pub fn allocate_workers(
+    weights: Stock,
+    sites: &mut [[u32; 3]],
+    workers: &mut [[u32; 3]],
+    limits: [u32; 2],
+) {
     const FARM: u32 = 5;
     let resource = |code: u32| if code == FARM { FOOD } else { code as usize };
     let mut assigned = [0_u32; 5];
@@ -284,7 +289,12 @@ pub fn allocate_workers(weights: Stock, sites: &mut [[u32; 3]], workers: &mut [[
         let mut best = None;
         let mut score = 0.;
         for (index, &[code, open, count]) in sites.iter().enumerate() {
-            if open == 0 || code > FARM || (2..=4).contains(&code) && count >= 6 {
+            let limit = match code {
+                0 => limits[0], // forage patch
+                2..=4 => limits[1],
+                _ => u32::MAX,
+            };
+            if open == 0 || code > FARM || count >= limit {
                 continue;
             }
             let key = resource(code);
@@ -330,7 +340,7 @@ mod wasm {
 
     // Consume the weights of the immediately preceding workforce_plan call.
     #[unsafe(no_mangle)]
-    pub extern "C" fn allocate_work(site_count: u32, metallurgy: bool) {
+    pub extern "C" fn allocate_work(site_count: u32, metallurgy: bool, berries: u32, mines: u32) {
         JOBS.with_borrow_mut(|jobs| {
             let (sites, workers) = jobs.split_at_mut(site_count as usize);
             if metallurgy {
@@ -342,7 +352,7 @@ mod wasm {
                     }
                 }
             }
-            allocate_workers(DATA.with(Cell::get)[2], sites, workers);
+            allocate_workers(DATA.with(Cell::get)[2], sites, workers, [berries, mines]);
         });
     }
     // Six price rows, stock and cargo in. Military, growth and weights out.
@@ -414,11 +424,21 @@ mod tests {
         let mut workers = [[1, 0, 0]; 8];
         workers[6] = [0, 1, 0];
         workers[7] = [0, 1, 0];
-        allocate_workers([0., 0., 0., 0., 1.], &mut sites, &mut workers);
+        allocate_workers(
+            [0., 0., 0., 0., 1.],
+            &mut sites,
+            &mut workers,
+            [u32::MAX, 6],
+        );
         assert_eq!(workers[6][2], 2);
         assert_eq!(workers[7][2], 2);
         workers[0][1] = 1;
-        allocate_workers([1., 0., 0., 0., 3.6], &mut sites, &mut workers);
+        allocate_workers(
+            [1., 0., 0., 0., 3.6],
+            &mut sites,
+            &mut workers,
+            [u32::MAX, 6],
+        );
         assert_eq!(workers[0][2], 3);
         assert_eq!(workers[6][2], 1);
         assert_eq!(workers[7][2], 2);
@@ -428,7 +448,12 @@ mod tests {
     fn farms_and_busy_workers_count_without_switching() {
         let mut sites = [[5, 0, 0], [0, 1, 0], [1, 1, 0], [3, 0, 0]];
         let mut workers = [[1, 1, 0], [2, 0, 0], [0, 1, 0], [0, 1, 0]];
-        allocate_workers([3., 1.5, 0., 99., 0.], &mut sites, &mut workers);
+        allocate_workers(
+            [3., 1.5, 0., 99., 0.],
+            &mut sites,
+            &mut workers,
+            [u32::MAX, 6],
+        );
         assert_eq!(workers.map(|w| w[2]), [0, 0, 3, 2]);
     }
 
@@ -566,5 +591,19 @@ mod tests {
         assert!(worker_available(false, false, true));
         assert!(!worker_switch(1.6, 2., 2));
         assert!(worker_switch(1.61, 2., 2));
+    }
+}
+
+#[test]
+fn seventh_worker_uses_the_matching_site_limit() {
+    for code in [0, 1, 2, 3, 4] {
+        for limit in [6, 7] {
+            let mut workers = [[0, 1, 0]; 8];
+            let mut sites = [[code, 1, 0], [code, 1, 0]];
+            allocate_workers([1.; 5], &mut sites, &mut workers, [limit, limit]);
+            let first = if code == 1 { 8 } else { limit };
+            assert_eq!(sites[0][2], first);
+            assert_eq!(sites[1][2], 8 - first);
+        }
     }
 }

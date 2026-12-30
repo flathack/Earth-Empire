@@ -44,3 +44,13 @@ Die Warteschlange merkt sich die Aufteilung für den Abbruch. Beim Abriss einer 
 Die lokale Gold-Edition beschreibt den automatischen Ersatz in `readme_aoc.txt` (Zeilen 324–326) für das Königreich Italien. Die Zuordnung zur AoC-Vorlage 16 folgt unserer Projekttabelle. Der Kurs 1:1 ist eine eigene Entscheidung bis zum Vergleich im laufenden Original. Das Feld F108 der lokalen Spezialkräftetabelle belegt keinen Wechselkurs.
 
 Nach dem Kernel-Build prüft `node --test tests/metallurgy.test.js` beide Richtungen, Profilgrenzen, Abbruch, Speicherstände und Replay. Mit laufendem Server prüft `EARTH_URL=http://127.0.0.1:8081 node tests/metallurgy.mjs` die Völkerwahl und Zahlung in Chromium auf Deutsch und Englisch einschließlich Neuladen.
+
+## Fortgeschrittener Bergbau
+
+Wähle unter **The Art of Conquest** die Vorlage **Steilküste · Portugiesen**. Ab Epoche I passen sieben Bürger an dieselbe Gold-, Eisen- oder Steinmine und an jede Beerenstelle. Für die anderen Völker gilt in neuen freien Partien die Grenze von sechs. [Völkerwahl mit Hinweis](bilder/figuren/bergbau.jpg). Während der Partie erklären das Zivilisationsfenster und die Hinweise an den Rohstoffen die Kraft.
+
+Jeder Auftrag reserviert den Platz auch für den Weg zum Lager. Überschreitet eine Gruppe die Grenze, bleibt ihr bisheriger Auftrag erhalten. Bei einer erneuten Zuweisung zählen die ausgewählten Bürger nur einmal. Die Suche nach der nächsten Quelle und die KI beachten die Grenze. An gemeinsam genutzten Stellen zählen alle bereits zugewiesenen Bürger. Ob noch ein Platz frei ist, bestimmt die Kraft des auftraggebenden Spielers. Diese Regel für gemischte Gruppen muss noch im Original verglichen werden.
+
+Das lokale Grundspielhandbuch nennt auf den PDF-Seiten 71 und 81 die Grenze von sechs. Das Erweiterungshandbuch auf S. 21 und `readme_aoc.txt` in den Zeilen 352–354 nennen Russland und alle Epochen. Die lokale Tabelle der Spezialkräfte bestätigt sieben Plätze. Die Zuordnung zu den Portugiesen folgt der bereits vorhandenen Projekttabelle für Vorlage 21. Das separate [Orbit-Szenario](weltraum.md) behält seine zeitlich begrenzte Variante.
+
+Neue freie Partien speichern `harvest: 2`. Bei alten Ständen und Szenarien bleiben sechs Plätze an Minen und die bisher unbegrenzte Zuweisung an Beeren erhalten. Die Revision muss mit dem Beginn der Wiederholung übereinstimmen. `node --test tests/mining.test.js` prüft Gruppen, KI, Sicht, erschöpfte Quellen, Spielstände und Replay. `node tests/mining.mjs` prüft mit Docker und Chromium die Wahl, acht Bürger, den abgewiesenen Zusatzauftrag und den Wiederbeitritt.

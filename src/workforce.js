@@ -1,3 +1,4 @@
+import {siteLimit} from '../web/mining.js'
 import {kernel} from '../web/kernel.js'
 import {civilianTraining} from '../web/civilizations.js'
 import {population,populationCost} from '../web/population.js'
@@ -96,7 +97,8 @@ export function assignWork(plan,funds,resources){
     jobs[3*i]=w.order?.type==='gather'?slots.get(w.order.target)??0:0
     jobs[3*i+1]=availableWorker(w)
   })
-  kernel.allocate_work(sources.length,view.players[plan.player].metallurgy===1)
+  kernel.allocate_work(sources.length,view.players[plan.player].metallurgy===1,
+    siteLimit(view,plan.player,true),siteLimit(view,plan.player,false))
   crew.forEach((w,i)=>{
     const slot=jobs[3*i+2]
     if(slot)orders.push({type:'gather',ids:[w.id],target:sources[slot-1].id})
