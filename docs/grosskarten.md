@@ -95,4 +95,16 @@ Mit derselben NVIDIA-Umgebung wie oben auf einem laufenden Docker-Server ausfüh
 FOREST_PROFILE=1 FOREST_PAN=1 FOREST_CHECK=1 FOREST_SIZE=7 FOREST_SEED=7 FOREST_RUN=titan node tests/forest-large-live.mjs
 ```
 
-Der Hain auf Titanisch mit Startwert 42 blieb unter dem Ziel. Ein separater Funktionstest bei parallel laufenden Node-Tests erreichte im Hain mit Startwert 7 nur 49,4 FPS. #338 bleibt für die Nahansicht offen. #339 untersucht, ob sich bei reinen Landansichten der Spiegelpass einsparen lässt.
+Der Hain auf Titanisch mit Startwert 42 blieb zunächst unter dem Ziel mit 56,7 FPS.
+
+## Wasserspiegelung im Inland
+
+Auf generierten Karten prüft der Client einmalig je 8 × 8 Zellen des gerenderten Geländes. Liegen alle Eckpunkte mehr als fünf Zentimeter über Wasser, bleibt auch das Innere der Dreiecke trocken. Gemeinsam genutzte Randpunkte zählen für beide Nachbarfelder. Den äußeren Saum prüft der Renderer immer. Nur wenn kein möglicher Wasserbereich im Sichtfeld liegt, entfällt die zweite Kamerafahrt für das Spiegelbild. Die Flusssiedlung behält ihre eigene Prüfung.
+
+Die [32 Messungen](bench/water339.jsonl) vergleichen 84af7a3 mit #339 auf Kolossal und Titanisch bei Startwert 7 und 42. Die vier Haine benötigten keinen Spiegelpass mehr. Der Median der Geländezeit sank von 1,5–2,1 auf 0–0,1 ms. An Küste und Rand blieb die Spiegelung in jedem Bild aktiv, beim Überqueren der Küste in 90–123 von 180 Bildern. Alle zwölf statischen Full-HD-Bilder waren bytegleich. Die neuen Kurzläufe erreichten 59,6–60,0 FPS auf der RTX 5070 Ti. Die Kosten sanken nicht überall. An der Küste von Titanisch mit Startwert 42 stieg der Geländezeit-Median von 1,7 auf 2,2 ms.
+
+Mit obiger Umgebung wiederholen, für den alten Server zusätzlich FOREST_BASELINE=1 setzen.
+
+```sh
+FOREST_WATER=1 FOREST_PROFILE=1 FOREST_SIZE=7 FOREST_SEED=7 FOREST_RUN=water node tests/forest-large-live.mjs
+```

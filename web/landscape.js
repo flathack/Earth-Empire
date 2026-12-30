@@ -3,7 +3,7 @@ import {gridHeight} from './mount-ground.js'
 import {terrainHeight,worldSize,isGenerated,terrainSegments} from './terrain-rules.js'
 import {kernel} from './kernel.js'
 import {skiff} from './skiff.js'
-import {river} from './river.js'
+import {river,waterVisibility} from './river.js'
 import {prepareGround} from './ground.js'
 import {riparian} from './riparian.js'
 import * as THREE from 'three'
@@ -118,7 +118,7 @@ function generatedLandscape(settings){
     road:(x,z)=>climate===2?1.1:(field(x*.12,z*.12)-.78)*3}
 }
 
-function surface(scene,ground,terrain) {
+function surface(scene,ground,terrain,lite) {
   const {elevation,shore,road,noise,dry}=terrain
   const {width,climate}=terrain
   const n=width?terrainSegments(width)+32:288
@@ -160,7 +160,8 @@ function surface(scene,ground,terrain) {
   const land=new THREE.Mesh(geo,ground)
   land.receiveShadow=true
   scene.add(land)
-  return gridHeight(position,n)
+  return {groundAt:gridHeight(position,n),
+    waterVisible:width&&!dry&&!lite?waterVisibility(position,n,width):null}
 }
 
 // Fetch the shared scans before joining the match. Build geometry only
@@ -184,7 +185,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const range=(a,b)=>mix(a,b,random())
   const clock={value:0}
-  const groundAt=surface(scene,ground,terrain)
+  const {groundAt,waterVisible}=surface(scene,ground,terrain,lite)
   const {width,climate}=terrain
   const reeds=dry||width?null:riparian(scene,{shore,elevation,noise,lite})
   const sway=dry||width?null:skiff(scene)
@@ -295,7 +296,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
 
   if(width){
     for(const flush of batches)flush()
-    const reflect=dry?null:river(scene,grain,clock,lite,terrain)
+    const reflect=dry?null:river(scene,grain,clock,lite,terrain,waterVisible)
     return Object.assign((seconds,renderer,camera)=>{
       clock.value=seconds
       if(renderer)reflect?.(renderer,camera)

@@ -22,7 +22,31 @@ export function reflectCamera(camera,mirror,project,level=-.32){
   mirror.projectionMatrixInverse.copy(p).invert()
 }
 
-export function river(scene,grain,clock,lite,terrain){
+// Ground is piecewise linear. A patch whose vertices all clear sea level
+// cannot expose the plane through a triangle interior. Neighbouring patches
+// share their boundary samples. Include the stretched outer apron regardless
+// of its height, and leave a small tolerance for depth-buffer precision.
+export function waterVisibility(position,n,width){
+  const patches=[],stride=n+1,half=width/2
+  for(let z=0;z<n;z+=8)for(let x=0;x<n;x+=8){
+    const endX=Math.min(x+8,n),endZ=Math.min(z+8,n)
+    const left=position.getX(x),right=position.getX(endX)
+    const top=position.getZ(z*stride),bottom=position.getZ(endZ*stride)
+    let wet=left<=-half||right>=half||top<=-half||bottom>=half
+    for(let j=z;j<=endZ&&!wet;j++)for(let i=x;i<=endX;i++){
+      if(position.getY(j*stride+i)<=.05){wet=true;break}
+    }
+    if(wet)patches.push(new T.Box3(
+      new T.Vector3(left,0,top),new T.Vector3(right,0,bottom)
+    ).expandByScalar(.05))
+  }
+  return frustum=>{
+    for(const patch of patches)if(frustum.intersectsBox(patch))return true
+    return false
+  }
+}
+
+export function river(scene,grain,clock,lite,terrain,waterVisible){
   const level=terrain?0:-.32
   const width=terrain?.width
   const mirror=new T.PerspectiveCamera()
@@ -100,13 +124,15 @@ export function river(scene,grain,clock,lite,terrain){
   const frustum=new T.Frustum(),vp=new T.Matrix4()
   const a=width?width/2:65,b=width?width/2:5
   const bounds=new T.Box3(new T.Vector3(-a,level,-b),new T.Vector3(a,level,b))
+  const canReflect=waterVisible??(view=>view.intersectsBox(bounds))
   return (renderer,camera)=>{
     if(!target)return
     strength.value=1-T.MathUtils.smoothstep(camera.position.y,28,44)
     if(!strength.value)return
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    if(!frustum.setFromProjectionMatrix(vp).intersectsBox(bounds))return
+    frustum.setFromProjectionMatrix(vp)
+    if(!canReflect(frustum))return
     reflectCamera(camera,mirror,matrix,level)
     const previous=renderer.getRenderTarget(),update=renderer.shadowMap.autoUpdate
     try{

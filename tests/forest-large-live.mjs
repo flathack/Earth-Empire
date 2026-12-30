@@ -4,7 +4,7 @@ import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {createGame} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
-import {worldSize} from '../web/terrain-rules.js'
+import {terrainHeight,worldSize} from '../web/terrain-rules.js'
 
 // Use the same public observer snapshot for every renderer. Starting a match
 // as an active player would restrict the test to the first twelve trees.
@@ -23,6 +23,8 @@ const dir='build/forest-'+(process.env.FOREST_RUN||'current')
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const profile=process.env.FOREST_PROFILE==='1'
+const water=process.env.FOREST_WATER==='1'
+const baseline=process.env.FOREST_BASELINE==='1'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing',...(profile?['--enable-webgl-developer-extensions']:[])]:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -82,9 +84,10 @@ try{
     }
     const client=await view(canvas,document.querySelector('#map'),undefined,profile?measure:undefined)
     const after=Scene.prototype.onAfterRender
-    let scene,eye
+    let scene,eye,reflections=0
     Scene.prototype.onAfterRender=function(renderer,s,camera){
       after.call(this,renderer,s,camera)
+      if(renderer.getRenderTarget()&&camera.isPerspectiveCamera&&camera.layers.mask===2)reflections++
       if(!renderer.getRenderTarget()&&camera.isPerspectiveCamera){scene=this;eye=camera}
     }
     client.playbackTime(state.tick,0)
@@ -113,7 +116,7 @@ try{
       await next()
       return {selected,gone,restored:pick()===id}
     }
-    window.measure=async(x,z,distance,pan)=>{
+    window.measure=async(x,z,distance,travel)=>{
       client.center.set(x,0,z)
       canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(distance/client.listener().distance)}))
       await next()
@@ -170,6 +173,7 @@ try{
       for(const reset of restore)reset()
       if(ids.has(undefined)||minerals.has(undefined))throw Error('Resource instance without a matching entity')
       if(submitted.size!==expected.size||[...expected].some(k=>!submitted.has(k)))throw Error('Resource parts changed after batching')
+      reflections=0
       active=profile
       let frames=0
       let last,minX=x,maxX=x
@@ -178,10 +182,10 @@ try{
         if(last!==undefined)intervals.push(now-last)
         last=now
         frames++
-        if(pan){
+        if(travel){
           minX=Math.min(minX,client.center.x)
           maxX=Math.max(maxX,client.center.x)
-          client.center.x=x+distance*.3*Math.sin((now-start)*Math.PI/1500)
+          client.center.x=x+travel*Math.sin((now-start)*Math.PI/1500)
         }
       }
       const start=performance.now()
@@ -195,8 +199,8 @@ try{
         values.sort((a,b)=>a-b)
         return [.5,.95].map(q=>Number(values[Math.floor(q*values.length)].toFixed(2)))
       }
-      const stats={intervalMs:summary(intervals),slow:intervals.filter(t=>t>25).length}
-      if(pan)stats.travel=Number((maxX-minX).toFixed(1))
+      const stats={reflections,frames,intervalMs:summary(intervals),slow:intervals.filter(t=>t>25).length}
+      if(travel)stats.travel=Number((maxX-minX).toFixed(1))
       intervals.length=0
       if(profile){
         for(let i=0;i<8;i++)await next()
@@ -225,16 +229,28 @@ try{
   const views=soil?[['detail',-150,156,12],['field',-150,156,96],['overview',0,0,width]]:
     [['grove',...xy,24],['overview',0,0,width]]
   if(process.env.FOREST_PAN)views.push(['pan',0,0,width*.7])
+  if(water){
+    let shore=0
+    while(shore<width/2&&terrainHeight(game.settings,shore,0)<0)shore++
+    assert.ok(shore>0&&shore<width/2)
+    views.splice(1,views.length-1,['coast',shore,0,24],['edge',width/2,0,24],['crossing',shore+30,0,24])
+  }
   for(const [name,x,z,distance] of views){
-    const sample=await page.evaluate(args=>window.measure(...args),[x,z,distance,name==='pan'])
+    const travel=name==='pan'?distance*.3:name==='crossing'?100:0
+    const sample=await page.evaluate(args=>window.measure(...args),[x,z,distance,travel])
     console.log(JSON.stringify({browser:browser.version(),name,seed,width,trees,...sample}))
     assert.equal(sample.loaded,trees)
     assert.ok(sample.fps>0)
-    if(name==='pan'){
-      assert.ok(sample.travel>width*.4)
+    if(water){
+      if(baseline||name==='edge'||name==='coast')assert.equal(sample.reflections,sample.frames)
+      else if(name==='grove')assert.equal(sample.reflections,0)
+      else assert.ok(sample.reflections>0&&sample.reflections<sample.frames)
+    }
+    if(travel){
+      assert.ok(sample.travel>travel*1.95)
       continue
     }
-    if(!soil||name==='overview')assert.ok(sample.drawn>=(name==='grove'?10:200))
+    if(name==='grove'||name==='overview')assert.ok(sample.drawn>=(name==='grove'?10:200))
     if(name==='overview'){
       assert.ok(sample.instances>=sample.drawn)
       assert.ok(sample.draws<=40)
