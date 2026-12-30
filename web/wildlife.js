@@ -1,7 +1,9 @@
 import * as THREE from 'three'
+import {kernel} from './kernel.js'
 
 const {sin, cos, PI, atan2} = Math
 const riverY = -.32
+const scale = kernel.mallard_scale()
 
 // Loft elliptical cross sections along the local forward axis, with separate
 // profiles for the breast, folded flight feathers, neck and bill.
@@ -81,6 +83,8 @@ function mallard(drake) {
   }
   const root=b.mesh(), head=h.mesh()
   head.position.set(0,.088,.115)
+  root.name=drake?'mallard-drake':'mallard-hen'
+  root.scale.setScalar(scale)
   root.add(head)
   return root
 }
@@ -110,14 +114,15 @@ function wake(count) {
   const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
     transparent:true,vertexColors:true,side:THREE.DoubleSide,depthWrite:false
   }))
+  mesh.name='mallard-wake'
   mesh.frustumCulled=false
   function update(t) {
     for(let i=0;i<count;i++) for(let j=0;j<=n;j++){
-      const u=j/n, {x,z,yaw}=course(t-u*1.9,i)
+      const u=j/n, {x,z,yaw}=course(t-u*1.9*scale,i)
       for(let side=0;side<2;side++) for(let k=0;k<3;k++){
-        const w=(side*2-1)*(.106+u*.318+(k-1)*(.017+u*.042)+.01*sin(t*5-u*16))
+        const w=scale*(side*2-1)*(.106+u*.318+(k-1)*(.017+u*.042)+.01*sin(t*5-u*16))
         pos.setXYZ(((2*i+side)*(n+1)+j)*3+k,
-          x+w*cos(yaw),riverY+.009,z-w*sin(yaw))
+          x+w*cos(yaw),riverY+.009*scale,z-w*sin(yaw))
       }
     }
     pos.needsUpdate=true
@@ -155,11 +160,13 @@ function kite() {
 export function wildlife(scene) {
   const ducks=[mallard(true),mallard(false)]
   const bird=kite(), ripples=wake(ducks.length)
+  bird.name='red-kite'
+  const plumageParts=[bird,...bird.children]
   scene.add(...ducks,bird,ripples.mesh)
-  function update(t) {
+  function update(t,camera) {
     ducks.forEach((duck,i)=>{
       const {x,z,yaw}=course(t,i), beat=t*4.8+i*2
-      duck.position.set(x,riverY+.005*sin(beat),z)
+      duck.position.set(x,riverY+scale*.005*sin(beat),z)
       duck.rotation.set(.024*cos(beat),yaw,.043*sin(beat*.5),'YXZ')
       const head=duck.children[0]
       head.rotation.y=.27*sin(t*1.32+i)
@@ -168,6 +175,23 @@ export function wildlife(scene) {
     ripples.update(t)
     const a=t*.164, flap=Math.max(0,sin(t*.96))**4
     bird.position.set(-5+20*sin(a),7.4+sin(a*3)*1.3,1+14*cos(a))
+    // Radial distance keeps the fade stable through camera rotations.
+    // Use the main camera once, before both the reflection and colour passes.
+    const opacity=camera?kernel.kite_opacity(
+      2*bird.position.distanceTo(camera.position)/camera.projectionMatrix.elements[5]):1
+    bird.visible=opacity>0
+    if(bird.material.opacity!==opacity){
+      for(const part of plumageParts){
+        const mat=part.material,blend=opacity<1
+        if(mat.transparent!==blend){
+          mat.transparent=blend
+          mat.depthWrite=!blend
+          mat.needsUpdate=true
+        }
+        mat.opacity=opacity
+        part.castShadow=!blend
+      }
+    }
     bird.rotation.set(-.087*cos(3*a),atan2(20*cos(a),-14*sin(a)),-.26,'YXZ')
     const angle=.109+flap*.48*sin(13*t)
     bird.children[0].rotation.z=-angle

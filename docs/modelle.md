@@ -76,7 +76,7 @@ Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161
 
 ### Deckausrüstung
 
-Auf den drei [Segelfregatten](bilder/marine/hull-7.jpg) ergänzen Wanten, Webleinen, Blöcke, Anker und Hecklaternen die Decks. Die [Dampfschiffe](bilder/marine/hull-9.jpg) tragen unter anderem Davits, Rettungsringe und Signalleinen. Die [Juggernaut](bilder/marine/hull-10.jpg) hat Rettungskapseln und zusätzliche Antennen. Drei Seeleute teilen sich pro Schiff ein Mesh. Sie bewegen sich mit dem Rumpf. Eigene Arbeitsbewegungen (#274) und der Maßstab der Wasservögel (#273) bleiben offen.
+Auf den drei [Segelfregatten](bilder/marine/hull-7.jpg) ergänzen Wanten, Webleinen, Blöcke, Anker und Hecklaternen die Decks. Die [Dampfschiffe](bilder/marine/hull-9.jpg) tragen unter anderem Davits, Rettungsringe und Signalleinen. Die [Juggernaut](bilder/marine/hull-10.jpg) hat Rettungskapseln und zusätzliche Antennen. Drei Seeleute teilen sich pro Schiff ein Mesh. Sie bewegen sich mit dem Rumpf. Der [Maßstab der Wasservögel](flussufer.md#vögel-im-flusstal) wurde angepasst (#273). Eigene Arbeitsbewegungen (#274) bleiben offen.
 
 [Rust](../crates/earth-sim/src/navy.rs) schaltet die Ausrüstung bei 32 m Kameradistanz zum jeweiligen Schiff ein und die Deckwache bei 18 m. Beim Herauszoomen gelten 34 bzw. 20 m, damit die Details an der Grenze stabil bleiben. Reduzierte Grafik lässt beide Gruppen aus. In der Nähe kommen je Modell 2–3 Zeichenaufrufe und 3.086–4.318 Dreiecke hinzu.
 

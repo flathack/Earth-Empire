@@ -956,7 +956,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     nextRender=ms+frameMs
     measure?.('terrain')
-    animals?.(world*.001);terrain?.(world*.001,renderer,camera)
+    animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera)
     measure?.('scene')
     sightMode.update(camera,nodes,renderer)
     try{renderer.render(scene,camera)}finally{mounted.restore()}

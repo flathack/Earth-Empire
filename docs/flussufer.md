@@ -8,6 +8,22 @@ Die Aufnahmen zeigen die laufende Browserpartie in Chromium bei 1600 × 900. Kam
 
 Der [frühere Stand](bilder/flussufer/before.jpg) zeigte verstreute Grasbüschel und gleichmäßig helle Wasserflächen. Die [neue Uferansicht](bilder/flussufer/shore.jpg) enthält ein vertäutes Holzboot mit überlappenden Planken, Spanten, Riemen und Seil. Es reagiert mit leichter Rollbewegung auf die Wellen. Es ist Kulisse und hat keine Transportfunktion. Die Enten nehmen einen Bogen um den Rumpf. Fünf instanzierte Pflanzengruppen bilden unter anderem Rohrkolben, Seggen, Blüten und freiliegende Wurzeln. Am [Dorfweg](bilder/flussufer/path.jpg) hebt die Kamera bei knapper Sicht den Blickpunkt über naheliegende Dächer. Die Hindernisprüfung verwendet geschätzte Abmessungen der sichtbaren Gebäude und Bäume.
 
+## Vögel im Flusstal
+
+Die Full-HD-Bilder vergleichen eine kontrollierte Flussszene mit derselben Kameraführung und pausierter Spielzeit vor und nach #265 und #273. Die alten Bilder stammen aus e2c738e.
+
+| Ansicht | Vorher | Jetzt |
+| --- | --- | --- |
+| Milan vor der Kamera | [Vorbeiflug](bilder/flussufer/voegel/east-alt.jpg) | [Freie Sicht](bilder/flussufer/voegel/east.jpg) |
+| Enten am Ruderboot | [Ufer](bilder/flussufer/voegel/bank-alt.jpg) | [Ufer](bilder/flussufer/voegel/bank.jpg) |
+| Enten neben der Königsfregatte | [Nahansicht](bilder/flussufer/voegel/deck-alt.jpg) | [Nahansicht](bilder/flussufer/voegel/deck.jpg) und [Flussabschnitt](bilder/flussufer/voegel/river.jpg) |
+
+Der [Rust-Kern](../crates/earth-sim/src/wildlife.rs) berechnet die Deckkraft des Milans aus der Bildhöhe in Weltkoordinaten auf Höhe des Vogels. Bei 42° vertikalem Sichtfeld ist er bis rund 6,5 m Kameraabstand ausgeblendet und ab 13 m vollständig sichtbar. Körper und Flügel folgen derselben Kurve. Der Schatten entfällt während der Blende. Die Flugbahn bleibt erhalten. Der Browser prüft drei Blickrichtungen, darunter eine [Wende über der Fregatte](bilder/flussufer/voegel/turn.jpg), den [Übergang](bilder/flussufer/voegel/fade.jpg) bei 8,67 m und die [Übersicht](bilder/flussufer/voegel/overview.jpg) bei 21,05 m.
+
+Die Enten messen jetzt rund 0,15 statt 0,60 Welteinheiten vom Schwanz bis zur Schnabelspitze. Der Faktor 0,25 ist eine gestalterische Wahl für den komprimierten Schiffsmaßstab. Wellenbreite, Nachlaufzeit und vertikale Bewegung verwenden denselben Faktor. Die Wasserfläche bleibt bei −0,32 m. Der [Geometrietest](../tests/river-birds.test.js) prüft 720 Zeitpunkte über einen vollständigen Umlauf.
+
+Mit laufendem Docker-Server erzeugt `node tests/river-birds.mjs` acht Bilder, mit `LITE=1` zusätzlich eine eigene Serie bei reduzierter Grafik. Die Vergleichsmessung lief mit Chromium 151.0.7922.34, ANGLE/Vulkan, Ryzen 7 7800X3D und RTX 5070 Ti bei 1920 × 1080. Bei voller Grafik ergaben je drei Sekunden vor und nach der Änderung rund 60 FPS. Beim nahen Vorbeiflug änderte sich das 95. Perzentil des Bildabstands von 17,0 auf 17,1 ms, in der Übersicht blieb es bei 17,0 ms. Die kurzen Messungen umfassen keine Gefechtslast.
+
 ## Material und Herkunft
 
 Die [CC0-Lizenz von Poly Haven](https://polyhaven.com/license) gilt für die verwendeten Scans. Alle Original-JPEGs liegen unter `web/terrain/`. Der [Katalog](../assets/catalog.csv) nennt die Urheber. Das [Dateiverzeichnis](../assets/terrain.json) enthält für jede Karte Herkunft, Größe und SHA-256. Der Browser lädt sie vom Spielserver. Es entstehen keine externen Anfragen an Poly Haven.
