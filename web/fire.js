@@ -69,6 +69,22 @@ export function fireEffects(scene,height){
     for(const node of nodes.values()){
       const shot=node.userData.shot
       if(!shot)continue
+      // Direct naval hits only carry a target ID. Draw a brief surface wake
+      // between visible contacts, without keeping hidden positions on loss.
+      if(node.userData.hunter){
+        const target=nodes.get(shot.target),phase=(tick-shot.tick)/4
+        if(!target||phase<0||phase>=1)continue
+        start.copy(node.position)
+        start.y-=.26
+        end.copy(target.position)
+        end.y=start.y
+        for(let i=0;i<9;i++){
+          const t=phase-.032*i
+          if(t<0)break
+          puff(start,.44-.026*i,0xc3eeec,(1-phase*phase)*(.95-.076*i)).lerp(end,t)
+        }
+        continue
+      }
       const f=shot.flight?(tick-shot.tick)/shot.flight:(now-shot.time)/135
       const round=node.userData.round,age=tick-shot.tick
       if(f<0||f>=1&&(!round||age>=5))continue

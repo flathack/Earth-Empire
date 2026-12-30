@@ -1,3 +1,4 @@
+import {quoteHunter} from './hunters.js'
 import {kernel} from '../web/kernel.js'
 import {buildPrice} from '../web/construction.js'
 import {isBuilding} from '../web/building-stats.js'
@@ -25,6 +26,7 @@ export function insuredPrice(game,e){
   }
   if(e.type==='boat'){
     if(e.transport)return kind==='transport'?{wood:ferryStats(game,e.owner).wood}:undefined
+    if(e.hunter)return kind==='hunter'?quoteHunter(game,p)?.price:undefined
     if(e.warRaft)return kind==='warRaft'?frigateStatsFor(p,0).price:undefined
   }
   if(e.type==='gate'&&kind==='wall'&&e.buildTotal!==undefined)return buildPrice(kind,p,game.forts)

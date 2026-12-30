@@ -30,7 +30,7 @@ export function selectCommand(entities,owner,cmd){
     units.push(e)
     mask|=classes.get(e.type)??128
     if(e.transport)mask|=32
-    if(e.warRaft)mask|=64
+    if(e.warRaft||e.hunter)mask|=64
   }
   const roles=kernel.selection_roles(mask)
   return {units,candidate,land:!!(roles&1),board:!!(roles&2),citizens:!!(roles&4),

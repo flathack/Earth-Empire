@@ -1,5 +1,8 @@
 import {language,toggleLanguage,localized} from './locale.js'
 const english={
+  'U-Boote bauen und aufwerten':'Build and upgrade submarines',
+  'U-Boote noch nicht verfügbar':'Submarines not yet available',
+  'Am Ufer mit freier Ausfahrt bauen':'Build on the shore with a clear launch lane',
   'Ton und Untertitel':'Sound and captions','Stummschalten':'Mute','Untertitel':'Captions',
   'Musik':'Music','Umgebung':'Ambience','Effekte':'Effects','Bedienung':'Interface sounds',
   'Sprache':'Voice','Probehören':'Test sound','Sprachmeldungen sind eigene Aufnahmen auf Deutsch und Englisch.':'Voice alerts are original recordings in German and English.',

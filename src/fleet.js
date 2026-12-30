@@ -40,7 +40,7 @@ export function refitFleet(game,owner,tag=finish.fleet){
   p[key]=level
   const max=hullHealth(game,p,tag,level)
   for(const ship of game.entities){
-    if(ship.type!=='boat')continue
+    if(ship.type!=='boat'||ship.hunter)continue
     const type=ship.warRaft?finish.fleet:ship.transport?finish.ferry:finish.fishing
     const hp=kernel.fleet_refit(owner,tag,max,ship.owner,type,ship.hp,ship.maxHp)
     if(!hp)continue

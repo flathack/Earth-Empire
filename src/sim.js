@@ -1,3 +1,5 @@
+import {orderHunter,launchHunter,refitHunters} from './hunters.js'
+import {hunters} from '../web/submarine.js'
 import {palisadesAvailable,palisadesReady,nextCasts,validPalisadesOrder,palisadesArmor} from '../web/palisades.js'
 import {siegeById} from '../web/siege.js'
 import {flamingBow} from '../web/flaming.js'
@@ -111,7 +113,7 @@ export function createGame(count=2,input,scenario) {
     game.stable=3
     game.siege=5
     game.navy=2
-    if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=1
+    if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=2
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -320,6 +322,7 @@ export function command(game,owner,cmd,chainStart) {
     if(units.length!==1||!job||job.kind!==kind)return 'site'
     return refund(p,site.queue,index,cmd,queuePrice(game,owner,job))
   }
+  if(kind==='hunter'&&(type==='train'||type==='upgrade'))return orderHunter(game,owner,units,type==='upgrade',batch)
   if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&hasRefits(game.transport)||kind==='warRaft'&&game.navy===2)){
     const [dock]=units
     if(!game.fishing||units.length!==1||dock.type!=='dock'||dock.buildLeft)return 'site'
@@ -596,7 +599,7 @@ function hit(game,attacker,target,zones=[]){
   if(!game.players[attacker.owner].upgrades)return attacker.type==='soldier'?15:5
   const profile=game.settings.profile
   const {byId}=catalogue(profile)
-  const object=e=>e.warRaft?frigates[e.frigateLevel??0].object:e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
+  const object=e=>e.hunter?hunters[e.hunterLevel].object:e.warRaft?frigates[e.frigateLevel??0].object:e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
   const points=damage(profile,object(attacker),object(target),{
     attack:game.medicine&&attacker.type==='villager'?
       modified(game.players[attacker.owner],'attack',kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat'))):undefined,
@@ -1039,7 +1042,7 @@ export function step(game) {
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
     if(e.type==='boat'){
-      if(e.warRaft)navalStep(game,e,byId,hostile)
+      if(e.warRaft||e.hunter)navalStep(game,e,byId,hostile)
       else if(e.order?.type==='land')approachShore(game,e)
       else if(e.order)fish(game,e,byId)
       contacts.moved(e)
@@ -1088,6 +1091,7 @@ export function step(game) {
       if(job.kind==='research')p.researched=true
     }
     else if(result===finish.age) p.epoch++
+    else if(result===finish.hunter)refitHunters(game,e.owner)
     else if(result===finish.fleet||result===finish.ferry||result===finish.fishing){
       refitFleet(game,e.owner,result)
     }
@@ -1099,7 +1103,8 @@ export function step(game) {
       const exit=exitPoint()
       const recruit=spawn(game,result===finish.ship?'boat':job.kind,e.owner,exit.x,exit.z)
       if(p.insurance===1)recruit.insured=job.trainedAs??job.unit??job.kind
-      if(result===finish.ship)launch(game,p,recruit,job.kind)
+      if(job.kind==='hunter')launchHunter(game,p,recruit)
+      else if(result===finish.ship)launch(game,p,recruit,job.kind)
       if(job.unit){
         const type=catalogue(game.settings.profile).byId.get(job.unit)
         equip(recruit,type,levels(game.settings.profile,p,type),p)

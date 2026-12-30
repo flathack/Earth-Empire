@@ -1,12 +1,21 @@
+import {hunters} from '../web/submarine.js'
+import {damage,targetFamily} from './damage.js'
+import {concealed} from './emissaries.js'
+
 import {thirdWord} from '../web/civilizations.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {kernel} from '../web/kernel.js'
 import {boatPoint,hasWater} from '../web/terrain-rules.js'
 import {sail,sameReach} from './fishing.js'
 
+function hullId(ship){
+  if(ship.hunter)return hunters[ship.hunterLevel].object
+  return ship.warRaft?frigates[ship.frigateLevel??0].object:108
+}
+
 export function navalOrder(game,boats,target,hostile){
-  if(!game.navy||boats.some(e=>!e.warRaft))return 'unit'
-  if(target?.type!=='boat'||!target.hp||!hostile(game,boats[0].owner,target.owner))return 'target'
+  if(!game.navy||boats.some(e=>!e.warRaft&&!e.hunter))return 'unit'
+  if(target?.type!=='boat'||!target.hp||target.hunter&&concealed(game,boats[0].owner,target)||!hostile(game,boats[0].owner,target.owner))return 'target'
   if(!boats.every(e=>sameReach(e,target,game.settings)))return 'water'
   for(const boat of boats)boat.order={type:'attack',target:target.id}
   return null
@@ -23,10 +32,12 @@ export function navalStep(game,boat,byId,hostile){
     return
   }
   const target=byId.get(order.target)
-  const valid=order.type==='attack'&&target?.type==='boat'&&target.hp>0&&hostile(game,boat.owner,target.owner)
+  const valid=order.type==='attack'&&target?.type==='boat'&&target.hp>0&&(!target.hunter||!concealed(game,boat.owner,target))&&hostile(game,boat.owner,target.owner)
   const dx=target?.x-boat.x,dz=target?.z-boat.z
-  const p=game.players[boat.owner],level=boat.frigateLevel??0,stats=frigateStatsFor(p,level)
-  const action=kernel.frigate_civ_action(level,dx,dz,valid,boat.cooldown,thirdWord(p.civilization?.mask))
+  const p=game.players[boat.owner],level=boat.frigateLevel??0,stats=boat.hunter?hunters[boat.hunterLevel]:frigateStatsFor(p,level)
+  const action=boat.hunter?
+    kernel.hunter_action(boat.hunterLevel,dx,dz,valid,boat.cooldown,valid?targetFamily(hullId(target)):0):
+    kernel.frigate_civ_action(level,dx,dz,valid,boat.cooldown,thirdWord(p.civilization?.mask))
   if(!action){boat.order=null;return}
   if(action===1){
     // Leave room for rounding on diagonal approaches. Firing still
@@ -38,7 +49,10 @@ export function navalStep(game,boat,byId,hostile){
   if(action===3){
     boat.shot={tick:game.tick,target:target.id}
     boat.cooldown=stats.reload
-    target.hp=kernel.naval_remaining(game.navy,level,thirdWord(p.civilization?.mask),
+    if(boat.hunter||target.hunter){
+      const points=damage(game.settings.profile,stats.object,hullId(target),{attack:stats.attack})
+      target.hp=Math.max(0,target.hp-points)
+    }else target.hp=kernel.naval_remaining(game.navy,level,thirdWord(p.civilization?.mask),
       !!target.warRaft,target.frigateLevel??0,target.hp)
     if(!target.hp)boat.order=null
   }
@@ -65,7 +79,7 @@ export function validNavy(game){
         e.cooldown>warRaft.reload||!boatPoint(game.settings,e.x,e.z))return false
       if(e.order&&!(e.order.type==='move'&&boatPoint(game.settings,e.order.x,e.order.z)||
         e.order.type==='attack'&&Number.isSafeInteger(e.order.target)&&e.order.target>0&&e.order.target!==e.id))return false
-    }else if(e.type==='boat'&&e.order?.type==='attack')return false
+    }else if(!e.hunter&&e.type==='boat'&&e.order?.type==='attack')return false
     if(e.passengers!==undefined&&!Array.isArray(e.passengers))return false
     if(e.queue!==undefined&&!Array.isArray(e.queue))return false
     if(e.passengers?.some(u=>u?.warRaft!==undefined||u?.frigateLevel!==undefined))return false

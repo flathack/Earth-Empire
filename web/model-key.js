@@ -6,6 +6,7 @@ export function boatTier(level){
 
 // Scene node identity for entities whose model depends on a boat refit level.
 export function modelLevel(entity){
+  if(entity?.type==='boat'&&entity.hunter)return entity.hunterLevel??0
   if(entity?.type==='boat'&&entity.transport)return entity.ferryLevel??0
   if(entity?.warRaft)return entity.frigateLevel??0
   return entity?.type==='boat'?boatTier(entity.level):0
@@ -15,7 +16,7 @@ export function needsModelRebuild(old,entity,level=modelLevel(entity)){
   if(!old)return true
   const data=old.userData??{}
   return data.owner!==entity.owner||data.unit!==entity.unit||data.type!==entity.type||
-    data.level!==level||(entity.type==='boat'&&(!!data.transport!==!!entity.transport||!!data.warRaft!==!!entity.warRaft))
+    data.level!==level||(entity.type==='boat'&&(!!data.hunter!==!!entity.hunter||!!data.transport!==!!entity.transport||!!data.warRaft!==!!entity.warRaft))
 }
 
 // A vanished visible boat can only be a wreck when its whole one-cell

@@ -48,9 +48,9 @@ export function refund(player,queue,index,cmd,price){
 // Input tags and completion codes from production::completion. Keep string
 // names in saves. A missing catalogue entry must never create a free unit.
 const jobs=new Map([['villager',1],['soldier',1],['priest',1],['prophet',1],
-  ['boat',2],['transport',3],['warRaft',4],['advance',6],['refit',7],
+  ['boat',2],['transport',3],['warRaft',4],['hunter',4],['hunterRefit',11],['advance',6],['refit',7],
   ['ferryRefit',8],['frigateRefit',9],['upgrade',10]])
-export const finish={land:1,ship:2,research:3,age:4,fishing:5,ferry:6,fleet:7,upgrade:8}
+export const finish={land:1,ship:2,research:3,age:4,fishing:5,ferry:6,fleet:7,upgrade:8,hunter:9}
 
 function resolve(game,site,tag,moves,worker){
   const generated=isGenerated(game.settings)

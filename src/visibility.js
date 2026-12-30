@@ -1,4 +1,4 @@
-import {concealed,detectors} from './emissaries.js'
+import {concealed,detectors,detectsHunter} from './emissaries.js'
 import {foundation} from '../web/civic.js'
 import {hasRefits} from '../web/cargo.js'
 import {wardAt,disasters} from '../web/faith.js'
@@ -6,7 +6,7 @@ import {wonderObserver,populationDelta,pharosTerrain} from '../web/wonder-effect
 import {mutual} from '../web/diplomacy.js'
 import {objective} from './scenarios.js'
 import {kernel} from '../web/kernel.js'
-import {isBuilding,sightBonus,sightRadius} from '../web/building-stats.js'
+import {isBuilding,sightBonus,entitySight} from '../web/building-stats.js'
 import {worldSize} from '../web/terrain-rules.js'
 import {isPlayerRole} from '../web/population.js'
 
@@ -32,7 +32,9 @@ const visible = (vision,entity,width,exact) => access(vision,entity,width,false,
 
 export function seesContact(observer,target,extra=0,settings,forts,revision){
   const covers=revision===1?kernel.vision_distance:kernel.vision_covers
-  return !target.planned&&!!covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.warRaft?"warRaft":observer.type,extra,forts,undefined,observer.frigateLevel),worldSize(settings))
+  const sight=entitySight(observer,extra,forts)
+  return !target.planned&&(!target.hunter||detectsHunter(observer,target,sight))&&
+    !!covers(observer.x,observer.z,target.x,target.z,sight,worldSize(settings))
 }
 
 // Copy a whole seat before a synchronous kernel query. Short masks must
@@ -53,7 +55,7 @@ function sources(game,player,entities,sight,add){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
     if(mutual(game,player,e.owner))
-      add(e.x,e.z,sightRadius(e.warRaft?'warRaft':e.type,sight[e.owner],game.forts,game.players[e.owner],e.frigateLevel))
+      add(e.x,e.z,entitySight(e,sight[e.owner],game.forts,game.players[e.owner]))
   }
 }
 function select(game,player,fog,width){
@@ -97,7 +99,7 @@ function mask(game,player,entities,old,revealMap,sight,width,fog){
   return Buffer.from(kernel.memory.buffer,ptr,size*size).toString('ascii')
 }
 
-function sighting({ burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
+function sighting({ burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, hunter, hunterLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
@@ -106,6 +108,7 @@ function sighting({ burning, affliction, shaken, id, type, transport, warRaft, f
   if(shaken)publicState.shaken=shaken
   if(warRaft)publicState.warRaft=true
   if(warRaft&&frigateLevel)publicState.frigateLevel=frigateLevel
+  if(hunter){publicState.hunter=true;publicState.hunterLevel=hunterLevel}
   if(transport)publicState.transport=true
   if(buildLeft!==undefined)publicState.buildLeft=buildLeft
   if(buildTotal!==undefined)publicState.buildTotal=buildTotal
@@ -207,7 +210,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
   for (let i=0;i<source.length;i++) {
     const e=source[i]
     const own=e.owner===player&&!spectator
-    const contact=batch&&!exact?kernel.vision_access(vision.charCodeAt(batch.offsets[i]),own,!!e.planned,false)
+    const contact=batch?.offsets&&!exact?kernel.vision_access(vision.charCodeAt(batch.offsets[i]),own,!!e.planned,false)
       :access(vision,e,width,own,false,exact)
     if(contact!==OWNER&&contact!==PUBLIC){
       if(!extra(e))continue
@@ -225,7 +228,8 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     if(contact===OWNER){
       // Keep transient aim data out of the packet until both endpoints
       // are known to be visible. Never edit the simulation or replay.
-      const aiming = e.order?.engage && e.order.target !== undefined
+      // A detector can disappear between fog updates and a broadcast.
+      const aiming = e.order?.target!==undefined&&(e.order.engage||game.submarines===2&&e.order.type==='attack')
       // Clients need the destination and queued commands, not the server's
       // reverse path stack. Keep ship landings and older small maps intact.
       const march=game.marchRouting&&e.order?.type==='move'&&(e.order.path||e.order.detour||e.order.routeSlices)
@@ -254,6 +258,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     const publicIDs = new Set(entities.map(e => e.id))
     for (const item of engagements) {
       if (publicIDs.has(item.order.target)) continue
+      if(item.order.type==='attack'){item.order=null;continue}
       item.order = {...item.order}
       delete item.order.target
     }

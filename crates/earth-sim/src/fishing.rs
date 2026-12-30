@@ -250,11 +250,14 @@ pub extern "C" fn boat_step(
     war_raft: bool,
     civilian_mask: u32,
     third: u32,
+    hunter: bool,
 ) -> *const f64 {
     use std::cell::Cell;
     thread_local! {static OUTPUT: Cell<[f64;3]>=const {Cell::new([0.;3])};}
     OUTPUT.with(|buf| {
-        let speed = if war_raft {
+        let speed = if hunter {
+            crate::civilization::civ_ferry(third, 2, crate::submarine::SPEED)
+        } else if war_raft {
             crate::civilization::civ_frigate(third, 2, crate::navy::frigate_speed(level)) as u32
         } else {
             let base = vessel_speed(level, ferry);

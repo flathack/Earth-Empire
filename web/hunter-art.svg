@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 96">
+  <defs>
+    <linearGradient id="depth" x2=".2" y2="1">
+      <stop stop-color="#93d4cc"/><stop offset=".38" stop-color="#21556a"/><stop offset="1" stop-color="#061421"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#e4f2dc"/><stop offset=".28" stop-color="#8badb1"/><stop offset=".5" stop-color="#405766"/>
+      <stop offset=".82" stop-color="#101e2d"/><stop offset="1" stop-color="#517388"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".25" y2="1">
+      <stop stop-color="#fff5c3"/><stop offset=".57" stop-color="#a67235"/><stop offset="1" stop-color="#f8d68e"/>
+    </linearGradient>
+    <g id="sea">
+      <circle cx="48" cy="48" r="45" fill="url(#depth)" stroke="url(#brass)" stroke-width="3"/>
+      <path d="M25 14L11 56 48 10 24 61 63 12 35 47 71 15 23 84 11 67Z" fill="#c8ffff" opacity=".11"/>
+      <g fill="none" stroke="#a9e3e3" opacity=".8"><circle cx="20" cy="41" r="2"/><circle cx="25" cy="35" r="3"/>
+        <circle cx="67" cy="65" r="1"/><circle cx="77" cy="59" r="2"/><circle cx="61" cy="73" r="2"/></g>
+    </g>
+    <g id="screw">
+      <path d="M18 45L9 36V58L18 51Z" fill="url(#brass)"/>
+      <path d="M23 45L14 33H10L14 48 10 61H14L23 51Z" fill="#324c56" stroke="#8eb1bb"/>
+    </g>
+  </defs>
+  <use href="#sea"/>
+  <g transform="rotate(-20 48 48)">
+    <use href="#screw"/>
+    <path d="M45 37V22H52" fill="none" stroke="#e8d29a" stroke-width="3"/>
+    <path d="M36 42V32H54V42M57 39V33H71" stroke="#1b2f3c" stroke-width="3" fill="#718993"/>
+    <path d="M13 46L34 38H80Q87 39 85 44L79 54Q46 66 13 50Z" fill="url(#steel)" stroke="#182d37"/>
+    <path d="M31 43H78" stroke="#ffda94" stroke-dasharray="3 4" stroke-width="2"/>
+  </g>
+  <g transform="translate(96)">
+    <use href="#sea"/>
+    <g transform="rotate(-23 48 48)">
+      <use href="#screw"/>
+      <path d="M43 32V18M49 32V16H54" stroke="#dab773" fill="none" stroke-width="2"/>
+      <path d="M32 40L38 26H52L56 40Z" fill="#374c54" stroke="#a0b7bc"/>
+      <path d="M14 46Q43 30 77 37Q87 39 87 48T77 59Q43 66 14 50Z" fill="url(#steel)" stroke="#102435"/>
+      <path d="M36 40Q54 36 73 39M41 30H52" fill="none" stroke="#ffdb8a" stroke-width="2"/>
+      <path d="M55 48L42 63H49L66 48Z" fill="#263d4b" stroke="#93a6a6"/>
+    </g>
+  </g>
+  <g transform="translate(192)">
+    <use href="#sea"/>
+    <g transform="rotate(-31 48 48)">
+      <use href="#screw"/>
+      <path d="M41 37L49 16H57V37Z" fill="#263e4d" stroke="#abcacb"/>
+      <path d="M14 46L34 36Q43 32 71 33C94 34 94 62 71 63Q44 64 34 60L14 50Z" fill="url(#steel)" stroke="#102435"/>
+      <path d="M25 44L46 37H74M47 25H66M46 28H60" fill="none" stroke="#fbd488" stroke-width="2"/>
+      <path d="M72 34Q77 48 72 62" fill="none" stroke="#223544" stroke-width="3"/>
+      <path d="M55 47L33 71H45L66 47Z" fill="#233750" stroke="#92bbbf"/>
+    </g>
+  </g>
+</svg>

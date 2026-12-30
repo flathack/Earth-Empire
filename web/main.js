@@ -4,6 +4,7 @@ import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
 import {frigates,frigateStatsFor} from './navy.js'
 import {ferryLabels,ferryQueue} from './ferry-labels.js'
+import {hunterOrder,hunters} from './submarine.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
 import {gateStatus} from './construction.js'
 import {metalPrice,shiftPrice} from './metallurgy.js'
@@ -32,7 +33,7 @@ import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
 import {forts,fortLatest,fortAvailable,fortSupported,fortEffect,fortRank,towerRange,towerAttack} from './forts.js'
 import {wonders,wonderTypes} from './wonders.js'
-import {portrait as wonderPortrait,portraitId} from './portraits.js'
+import {portrait as wonderPortrait,portraitId,hunterLabels,hunterQueue} from './portraits.js'
 import {buildPrice,buildTicks,refund,repairEstimate} from './construction.js'
 import {flamingBow,flamingHint} from './flaming.js'
 import {camouflageHint,camouflageUnit,camouflageStatus} from './camouflage.js'
@@ -46,7 +47,7 @@ import {catalogue,productionOptions,canBuildRange,canBuildStable} from './army.j
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {fireClass,wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,rangeLabel,templeTraining,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
-import {citizenRange,hasBonus,modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
+import {thirdWord,citizenRange,hasBonus,modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
@@ -149,13 +150,13 @@ const wardInfo=radius=>wardLabel+' · '+radius+' m'
 const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
 const names={ferryRefit:'Transportboot aufwerten',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
-for(const hull of [...frigateLabels,...ferryLabels])names[hull.id]=hull[lang]
+for(const hull of [...frigateLabels,...ferryLabels,...hunterLabels])names[hull.id]=hull[lang]
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
 Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall:'Wall',gate:'Gate',tower:'Watchtower'})
 names.navalYard=lang==='de'?'Marinewerft':'Naval yard'
-const yardStatus=lang==='de'?'U-Boote noch nicht verfügbar':'Submarines not yet available'
-const yardHint=(lang==='de'?'Am Ufer mit freier Ausfahrt bauen':'Build on the shore with a clear launch lane')+' · '+yardStatus
+const yardStatus=revision=>revision===2?t('U-Boote bauen und aufwerten'):t('U-Boote noch nicht verfügbar')
+const yardHint=revision=>t('Am Ufer mit freier Ausfahrt bauen')+' · '+yardStatus(revision)
 names.stable=lang==='de'?'Stall':'Stable'
 names.siege=lang==='de'?'Belagerungswerkstatt':'Siege Workshop'
 names.temple=lang==='de'?'Tempel':'Temple'
@@ -322,7 +323,7 @@ function send(type,extra={}){
   ws.send(JSON.stringify(orderPacket(player,game.tick,++seq,{type,ids,...extra})))
   sound.confirm()
 }
-const fishingBoat=u=>u.type==='boat'&&!u.transport&&!u.warRaft
+const fishingBoat=u=>u.type==='boat'&&!u.transport&&!u.warRaft&&!u.hunter
 function showFish(){
   // Resolve the current positions and visibility at click time.
   const source=game.entities.find(u=>u.owner===player&&ids.includes(u.id)&&(u.type==='dock'||fishingBoat(u)))
@@ -448,11 +449,15 @@ function allied(owner){
 const attrLabels=lang==='de'?
   ['Angriff','Lebenspunkte','Tempo','Reichweite','Schlagschutz','Pfeilschutz','Stichschutz']:
   ['Attack','Hit points','Speed','Range','Shock armour','Arrow armour','Pierce armour']
-function frigateStats(ship){
+function hunterStatsFor(player,level){
+  const hull=hunters[level]
+  return {...hull,speed:kernel.civ_ferry(thirdWord(player?.civilization?.mask),2,hull.speed)}
+}
+function shipStats(ship){
   return t('Angriff')+' '+ship.attack+' · '+t('Reichweite')+' '+ship.range.toLocaleString(lang)+' m'
 }
-function frigateHelp(ship,ticks){
-  return '♥ '+ship.hp+' · '+frigateStats(ship)+' · '+t('Sichtweite')+' '+ship.sight.toLocaleString(lang)+
+function shipHelp(ship,ticks){
+  return '♥ '+ship.hp+' · '+shipStats(ship)+' · '+t('Sichtweite')+' '+ship.sight.toLocaleString(lang)+
     ' m · '+(ship.speed/20).toLocaleString(lang)+' m/s · '+t('Nachladen')+' '+
     (ship.reload/10).toLocaleString(lang)+' s · '+t('Dauer')+' '+(ticks/10).toLocaleString(lang)+' s'
 }
@@ -499,7 +504,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     if(bonus)$('info').textContent+=' · '+palisadesLabel(lang,bonus)
   }
   if(e?.type==='navalYard'&&e.owner===player&&!e.buildLeft)
-    $('info').textContent+=' · '+yardStatus
+    $('info').textContent+=' · '+yardStatus(game.submarines)
   if(game.shipyard&&e?.owner===player&&operationalDock(e))
     $('info').textContent+=' · '+dockInfo(kernel.shipyard_rate(dockLevel(p)))
   if(e?.owner===player&&repairCoverage(game,e)){
@@ -522,9 +527,9 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       const label=lang==='de'?'Uferanfahrt':'Approaching shore'
       $('info').textContent+=' · '+label+' ('+e.order.x.toFixed(1)+', '+e.order.z.toFixed(1)+')'
     }else $('info').textContent+=' · '+t(e.passengers.length?'Rechtsklick auf freies Ufer zum Anlanden':'Einheiten am Ufer auswählen und Boot rechts anklicken')
-  }else if(e?.warRaft){
-    const ship=frigateStatsFor(game.players[e.owner],e.frigateLevel??0)
-    $('info').textContent+=' · '+frigateStats(ship)+' · '+(ship.speed/20).toLocaleString(lang)+' m/s'
+  }else if(e?.warRaft||e?.hunter){
+    const ship=e.hunter?hunterStatsFor(game.players[e.owner],e.hunterLevel??0):frigateStatsFor(game.players[e.owner],e.frigateLevel??0)
+    $('info').textContent+=' · '+shipStats(ship)+' · '+(ship.speed/20).toLocaleString(lang)+' m/s'
     if(e.owner===player)$('info').textContent+=' · '+t('Rechtsklick auf ein feindliches Boot zum Angriff')
   }else if(e?.type==='boat'&&e.owner===player){
     $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
@@ -643,12 +648,16 @@ function refresh(){
   const loaded=units.length===1&&e.owner===player&&(tower||e.transport)&&e.passengers?.length>0
   const canLand=loaded&&kernel.transport_can_land(e.passengers.length,!!e.order)
   if(landingShip!==null&&(!canLand||e.id!==landingShip||replay.active()||observer()||game.winner!=null))cancelLanding()
+  const hunterRank=p.hunterLevel??0
+  const queueHunterRank=game.players[e?.owner]?.hunterLevel??0
   const fleetRank=game.navy===2?p.frigateLevel??0:0
   const queueRank=game.navy===2?game.players[e?.owner]?.frigateLevel??0:0
   const ferryRank=p.ferryLevel??0
   const labelJob=item=>{
     if(item?.kind==='transport')return names[item.unit??ferryLabels[ferryRank].id]
     if(item?.kind==='ferryRefit')return t('Aufwerten')+' · '+names[item.unit??ferryLabels[ferryRank+1].id]
+    if(item?.kind==='hunter')return names[item.unit??hunterLabels[queueHunterRank].id]
+    if(item?.kind==='hunterRefit')return t('Aufwerten')+' · '+names[item.unit??hunterLabels[queueHunterRank+1].id]
     if(item?.kind==='warRaft')return names[item.unit??frigateLabels[queueRank].id]
     if(item?.kind==='frigateRefit')return t('Aufwerten')+' · '+names[item.unit??frigateLabels[queueRank+1].id]
     const unit=byId.get(item?.unit)
@@ -662,7 +671,8 @@ function refresh(){
     const row=site?.queue?.[index]
     if(row&&site.owner===player)send('dequeue',{version:1,index,length:site.queue.length,kind:row.kind,unit:row.unit??null})
   }
-  showQueue(ferryQueue(frigateQueue(queue,fleetRank),ferryRank),labelJob,editable?removeQueued:null)
+  const jobs=e?.type==='navalYard'?hunterQueue(queue,hunterRank):ferryQueue(frigateQueue(queue,fleetRank),ferryRank)
+  showQueue(jobs,labelJob,editable?removeQueued:null)
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
   showWonderClocks()
   $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
@@ -723,6 +733,7 @@ function refresh(){
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier','priest','prophet'].includes(e.type))
   const choice=selectedFormation(units)
   const behaviour=game.movement>=8&&mobile?selectedBehaviour(units):null
+  const upgradingHunters=game.submarines===2&&e?.type==='navalYard'&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='hunterRefit'))
   const upgradingFleet=game.navy===2&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='frigateRefit'))
   const upgradingFerry=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='ferryRefit'))
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
@@ -740,7 +751,7 @@ function refresh(){
   }):[]
   const palisades=e?.owner===player&&ids.length===1&&!e.buildLeft&&palisadesAvailable(game,e)
   const readyPalisades=palisades&&palisadesReady(p.palisadeCasts,game.tick)
-  const signature=[readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
@@ -769,7 +780,7 @@ function refresh(){
     const text=document.createElement('span')
     text.textContent=label.split(' ').map(t).join(' ')
     button.append(text)
-    if(['villager','boat','transport','warRaft','soldier','priest','prophet'].includes(kind)){
+    if(['villager','boat','transport','warRaft','hunter','soldier','priest','prophet'].includes(kind)){
       const unit=kind==='soldier'&&p.upgrades?unitId:null
       queueShortcut(button,kind,unit)
       button.onclick=event=>event.shiftKey?send('trainFive',{version:1,kind:unit??kind}):fn()
@@ -957,7 +968,7 @@ function refresh(){
       action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
     if(game.fishing===1&&hasWater(game.settings)&&units.every(u=>u.type==='villager')){
       if(p.epoch>=2)build('dock')
-      if(kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC'))build('navalYard',yardHint)
+      if(kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC'))build('navalYard',yardHint(game.submarines))
     }
   }
   function offerOrder(button,price,hint,places=1,queued=false){
@@ -988,6 +999,21 @@ function refresh(){
       invocationButtons.set(kind,spell)
     }
     refreshInvocations(p,e)
+  }
+  if(e.type==='navalYard'&&game.submarines===2){
+    for(const upgrade of [false,true]){
+      const quote=hunterOrder(game.settings.profile,p.epoch,hunterRank,upgrade,thirdWord(p.civilization?.mask))
+      if(!quote)continue
+      const rank=hunterRank+Number(upgrade),id=hunterLabels[rank].id
+      const {price,ticks,hp}=quote
+      const title=(upgrade?t('Aufwerten')+' · ':'')+names[id]
+      const cost=price.wood+' '+names.wood+' + '+price.iron+' '+names.iron
+      const button=action(upgrade?'improve':'hunter',title+' · '+cost,
+        ()=>send(upgrade?'upgrade':'train',{kind:'hunter'}),id)
+      button.dataset.unit=upgrade?'hunterRefit':'hunter'
+      button.dataset.hunterLevel=rank
+      offerOrder(button,price,shipHelp({...hunterStatsFor(p,rank),hp},ticks),upgrade?0:1,upgrade&&upgradingHunters)
+    }
   }
   if(e.type==='dock'){
     const civil=civilianTraining(p,'boat')
@@ -1021,7 +1047,7 @@ function refresh(){
           ()=>send(upgrade?'upgrade':'train',{kind:'warRaft'}),id)
         button.dataset.unit=upgrade?'frigateRefit':'warRaft'
         button.dataset.frigateLevel=rank
-        offerOrder(button,price,frigateHelp(ship,ticks),upgrade?0:1,upgrade&&upgradingFleet)
+        offerOrder(button,price,shipHelp(ship,ticks),upgrade?0:1,upgrade&&upgradingFleet)
       }
       if(current)order(fleetRank,false)
       if(game.navy===2&&next?.upgrade&&p.epoch>=next.epoch)order(fleetRank+1,true)
@@ -1320,7 +1346,7 @@ function sail(units,hit,target){
     return true
   }
   if(target?.type==='boat'&&!target.remembered&&target.owner>=0&&target.owner!==player&&!allied(target.owner)){
-    const rafts=fleet.filter(u=>u.warRaft&&sameArm(u.x,target.x))
+    const rafts=fleet.filter(u=>(u.warRaft||u.hunter)&&sameArm(u.x,target.x))
     if(rafts.length){
       scene.confirm(hit,'attack')
       send('attack',{ids:rafts.map(u=>u.id),target:target.id})
@@ -1563,7 +1589,7 @@ canvas.ondblclick=e=>{
   const target=game.entities.find(unit=>unit.id===hit.id&&unit.owner===player&&'order'in unit)
   if(!target)return
   const visible=new Set(scene.rectangle(0,0,innerWidth,innerHeight,player))
-  ids=game.entities.filter(unit=>visible.has(unit.id)&&unit.type===target.type&&unit.transport===target.transport&&unit.warRaft===target.warRaft&&unit.unit===target.unit).map(unit=>unit.id)
+  ids=game.entities.filter(unit=>visible.has(unit.id)&&unit.type===target.type&&unit.transport===target.transport&&unit.warRaft===target.warRaft&&unit.hunter===target.hunter&&unit.unit===target.unit).map(unit=>unit.id)
   refresh()
 }
 let lastGroup

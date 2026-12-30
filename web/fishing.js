@@ -17,7 +17,7 @@ const stripe=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,rou
 const dockTints=[null,[.88,.86,.80],[1.0,.80,.68],[.78,.86,.90]]
 
 // Batch by material, preserving the local fibres on every pile and board.
-function workshop(style=0){
+export function workshop(style=0){
   const parts=new Map(),ratio=dockTints[style]??null
   function add(g,tint,material=finish('wood')){
     const batch=parts.get(material)??[]

@@ -1,3 +1,4 @@
+import {validHunters} from './hunters.js'
 import {palisadesPreset,palisadesReady,nextCasts,validPalisadesOrder} from '../web/palisades.js'
 import {flamingPreset} from '../web/flaming.js'
 import {validCover} from './camouflage.js'
@@ -159,14 +160,14 @@ function validLevels(unit,n){
 }
 
 function validYards(game){
-  if(game.submarines!==undefined&&(game.scenario||game.submarines!==1||
+  if(game.submarines!==undefined&&(game.scenario||![1,2].includes(game.submarines)||
     !game.settings||game.settings.endEpoch<10||!hasWater(game.settings)))return false
   for(const site of game.entities??[]){
     if(site?.type!=='navalYard')continue
     const p=game.players[site.owner]
     if(!game.fishing||!p||!Number.isInteger(site.owner)||
       !kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC')||
-      !Array.isArray(site.queue)||site.queue.length||site.rally!==undefined||
+      !Array.isArray(site.queue)||site.queue.length>8||site.rally!==undefined||
       site.buildTotal!==buildTicks(site.type,p)||!Number.isInteger(site.buildLeft)||
       site.buildLeft<0||site.buildLeft>site.buildTotal||site.planned&&!site.buildLeft||
       site.maxHp!==buildingHealth(site.type,p)||!Number.isFinite(site.hp)||site.hp<=0||
@@ -622,7 +623,7 @@ export function checkSave(data){
         if(map?.version!==generator.version||map.state!==generator.state)throw Error()
       }else if(map!==undefined)throw Error()
     }catch{throw new IncompatibleSave('Karte passt nicht zum Spielstand')}
-    if(!validYards(snapshot))throw new IncompatibleSave('Ungültige Marinewerft')
+    if(!validYards(snapshot)||!validHunters(snapshot))throw new IncompatibleSave('Ungültige Marinewerft')
   }
   if(!validCivilizations(data))throw new IncompatibleSave('Ungültige Zivilisation')
   if(settings!==undefined||initial!==undefined)try{

@@ -1,6 +1,21 @@
 import {ferryLabels} from './ferry-labels.js'
 import {frigateLabels} from './frigate-labels.js'
 import {heroes} from './warriors.js'
+export const hunterLabels=[
+  ['Küsten-U-Boot','Coastal Submarine'],
+  ['Jagd-U-Boot','Attack Submarine'],
+  ['Tiefsee-Jagd-U-Boot','Deep-Sea Attack Submarine']
+].map(([de,en],level)=>({id:'hunter-'+level,de,en}))
+
+// Project the hull at completion without changing the order used for cancellation.
+export function hunterQueue(queue,level){
+  return queue?.map(job=>{
+    if(job.kind==='hunterRefit')level++
+    else if(job.kind!=='hunter')return job
+    return {...job,unit:hunterLabels[level].id}
+  })
+}
+
 const cavalryTiles=['horseman','spear-cavalry','war-elephant','cataphract','knight','royal-cuirassier','imperial-cuirassier','persian-cavalry','carabineer','dragoon']
 const siegeTiles=['siege','ram','heavy-ram','siege-tower','heavy-siege-tower']
 const gunTiles=['basilisk','serpentine','howitzer','paladin','culverin','bronze-cannon','bombard','artillery','colossus','at-57','at-120','thor','hercules']
@@ -18,7 +33,7 @@ export const portraits=[
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
   'bowman','javelin','composite-bow','pilum','crossbow','longbow',
   'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,
-  'stable',...cavalryTiles,...launcherTiles,...gunTiles,...frigateLabels.map(hull=>hull.id),...ferryLabels.slice(1).map(hull=>hull.id),'navalYard'
+  'stable',...cavalryTiles,...launcherTiles,...gunTiles,...frigateLabels.map(hull=>hull.id),...ferryLabels.slice(1).map(hull=>hull.id),'navalYard',...hunterLabels.map(hull=>hull.id)
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){
@@ -29,6 +44,8 @@ export function portrait(id){
   if(rider>=0)return `url('/stable-art.svg') ${100*rider/(cavalryTiles.length-1)}% center / ${cavalryTiles.length*100}% 100% no-repeat`
   if(id==='navalYard')return "url('/naval-yard.svg') center / contain no-repeat"
   if(id==='warRaft')return "url('/war-raft.svg') center / contain no-repeat"
+  const hunter=hunterLabels.findIndex(hull=>hull.id===id)
+  if(hunter>=0)return `url('/hunter-art.svg') ${hunter*50}% center / 300% 100% no-repeat`
   const ferry=ferryLabels.findIndex(hull=>hull.id===id)-1
   if(ferry>=0)return `url('/ferry-art.svg') ${ferry*25}% center / 500% 100% no-repeat`
   const frigate=frigateLabels.findIndex(hull=>hull.id===id)-1
@@ -52,6 +69,7 @@ export function portrait(id){
 
 export function portraitId(entity){
   if(entity?.type==='soldier')return entity.unit??'spearman'
+  if(entity?.type==='boat'&&entity.hunter)return hunterLabels[entity.hunterLevel??0].id
   if(entity?.type==='boat'&&entity.warRaft)return frigateLabels[entity.frigateLevel??0].id
   if(entity?.type==='boat'&&entity.transport)return ferryLabels[entity.ferryLevel??0].id
   return entity?.type

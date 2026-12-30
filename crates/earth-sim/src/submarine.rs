@@ -1,5 +1,5 @@
 //! Attack submarines only. Ballistic missile boats use a separate weapon and tech line.
-const SPEED: u32 = 65;
+pub(crate) const SPEED: u32 = 65;
 const RELOAD_SECONDS: f64 = 6.;
 use crate::{
     ballistics,
@@ -12,7 +12,7 @@ use crate::{
 /// and navigable water exit as a fishing dock.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn yard_available(revision: u32, epoch: u32, expansion: bool) -> bool {
-    revision == 1 && (10..=14 + u32::from(expansion)).contains(&epoch)
+    matches!(revision, 1 | 2) && (10..=14 + u32::from(expansion)).contains(&epoch)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -314,6 +314,28 @@ pub extern "C" fn hunter_step(
     })
 }
 
+/// Same action tags as surface ships. Route planning uses the active map,
+/// hit resolution uses the common damage table including target armour.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn hunter_action(
+    level: u32,
+    dx: f64,
+    dz: f64,
+    visible: bool,
+    cooldown: u32,
+    family: u32,
+) -> u32 {
+    let Some(hull) = HULLS.get(level as usize) else {
+        return 0;
+    };
+    match hull.action(visible, family, (dx * dx + dz * dz).sqrt(), cooldown, 0.) {
+        Action::Drop => 0,
+        Action::Approach => 1,
+        Action::Reload => 2,
+        Action::Fire(_) => 3,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -326,7 +348,7 @@ mod tests {
                     (10..=14).contains(&epoch) || epoch == 15 && expansion
                 );
                 assert!(!yard_available(0, epoch, expansion));
-                assert!(!yard_available(2, epoch, expansion));
+                assert!(!yard_available(3, epoch, expansion));
             }
         }
         assert!(!crate::victory::sustains_side(65, false));

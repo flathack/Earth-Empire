@@ -26,9 +26,13 @@ function bonus(player,key){
 export const sightBonus=player=>bonus(player,'buildingSight')
 export function sightRadius(type,extra=0,revision=fortLatest,player,level=0){
   if(type==='navalYard')return kernel.yard_sight()
+  if(type==='hunter')return kernel.sub_field(level,5)
   if(type==='warRaft')return kernel.frigate_sight(level)
   if(isFort(type))return fortSight(type,extra,revision)+(type==='tower'?kernel.tower_bonus(revision,fortRank(player)):0)
   return kernel.vision_radius(isBuilding(type),isTown(type),isWonder(type)?0:extra)
+}
+export function entitySight(e,extra,revision,player){
+  return sightRadius(e.hunter?'hunter':e.warRaft?'warRaft':e.type,extra,revision,player,e.hunterLevel??e.frigateLevel)
 }
 export function buildingHealth(type,player,revision=fortLatest){
   if(isFort(type))return rankedHealth(type,fortRank(player),revision,player)

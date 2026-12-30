@@ -41,7 +41,7 @@ for(const profile of ['EE','AoC']){
     const game=createGame(2,{profile,startEpoch:10,...generated?coast:{}})
     const fog=updateVision(game),data={version:1,game,fog,seats:['a','b'],replay:recordFrom(game,fog)}
     const cmd=generated?{...build,x:-52.65,z:4.78}:build
-    assert.equal(playerView(game,0,fog[0]).submarines,1)
+    assert.equal(playerView(game,0,fog[0]).submarines,2)
     assert.equal(checkSite(game.entities,0,cmd.kind,cmd,game.settings).error,undefined)
     assert.equal(command(game,0,cmd),null)
     recordOrder(data,0,1,cmd)
@@ -58,10 +58,10 @@ for(const profile of ['EE','AoC']){
     assert.equal(!!operationalDock(site),false)
     assert.equal(command(game,0,{type:'train',kind:'boat',ids:[site.id]}),'site')
     const {payload,format}=encodeMatch(data)
-    assert.equal(format.components.submarines,1)
+    assert.equal(format.components.submarines,2)
     checkSave(JSON.parse(JSON.stringify({...payload,format})))
     assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
-    for(const change of [s=>delete s.game.submarines,s=>s.game.submarines=2,s=>s.game.entities.at(-1).x=0,
+    for(const change of [s=>delete s.game.submarines,s=>s.game.submarines=3,s=>s.game.entities.at(-1).x=0,
       s=>s.game.entities.at(-1).maxHp++,s=>s.game.entities.at(-1).queue.push({kind:'boat'})]){
       const saved=structuredClone(data)
       change(saved)

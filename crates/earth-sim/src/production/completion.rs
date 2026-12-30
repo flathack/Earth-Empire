@@ -19,6 +19,7 @@ pub enum Job {
     FishingRefit,
     FerryRefit,
     FleetRefit,
+    HunterRefit,
     Upgrade,
 }
 #[derive(Debug, PartialEq)]
@@ -31,6 +32,7 @@ pub enum Completion {
     FishingRefit,
     FerryRefit,
     FleetRefit,
+    HunterRefit,
     Upgrade,
 }
 
@@ -99,6 +101,7 @@ impl Site<'_> {
             Job::FishingRefit => C::FishingRefit,
             Job::FerryRefit => C::FerryRefit,
             Job::FleetRefit => C::FleetRefit,
+            Job::HunterRefit => C::HunterRefit,
             Job::Upgrade => C::Upgrade,
         }
     }
@@ -201,6 +204,7 @@ mod wasm {
                     8 => Job::FerryRefit,
                     9 => Job::FleetRefit,
                     10 => Job::Upgrade,
+                    11 => Job::HunterRefit,
                     _ => return -1,
                 };
                 match site.tick(job, left) {
@@ -218,6 +222,7 @@ mod wasm {
                     Completion::FishingRefit => 5,
                     Completion::FerryRefit => 6,
                     Completion::FleetRefit => 7,
+                    Completion::HunterRefit => 9,
                     Completion::Upgrade => 8,
                 }
             };

@@ -1,3 +1,4 @@
+import {hunterWreck} from './hunter-model.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {raftWreck} from './raft-wreck.js'
@@ -136,7 +137,8 @@ function navalWreck(transport,level){
   return root
 }
 
-export function wreckModel(transport=false,level=0,warRaft=false){
+export function wreckModel(transport=false,level=0,warRaft=false,hunter=false){
+  if(hunter&&!warRaft&&!transport)return hunterWreck(level)
   const armed=warRaft&&!transport
   const count=transport?kernel.ferry_count():armed?kernel.frigate_count():0
   const tier=!count?boatTier(level):Number.isInteger(level)&&level>=0&&level<count?level:0
@@ -154,9 +156,9 @@ export function wreckModel(transport=false,level=0,warRaft=false){
 
 export function wrecks(scene,limit=32,mask){
   const active=[]
-  function add({id,x,z,y=0,facing=0,transport=false,level=0,warRaft=false}){
+  function add({id,x,z,y=0,facing=0,transport=false,level=0,warRaft=false,hunter=false}){
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(y)||!Number.isFinite(facing))return
-    const node=wreckModel(transport,level,warRaft)
+    const node=wreckModel(transport,level,warRaft,hunter)
     mask?.apply(node)
     node.userData.wreck=id
     node.position.set(x,y,z)

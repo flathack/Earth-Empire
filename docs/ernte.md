@@ -151,7 +151,7 @@ Spielstände speichern das Uferziel, den Haltepunkt und die noch ausstehenden We
 
 - `npm test` prüft mit [EE und AoC](../tests/transport.test.js) das Speichern während der Fahrt, Landung und Replay, außerdem Eigentümerwechsel in manipulierten Daten, Sichtschutz, Überladung und das freie Gelände auf einer erzeugten Karte. Beim Beschuss durch einen Handkanonier sinkt die Gesundheit des letzten beladenen Schiffs von 120 über 55 auf 0. Erst dann gewinnt die Gegenseite.
 - Nach dem Start in Docker prüfen `node tests/transport.mjs` und `node tests/fishing.mjs` die Bedienung und den Fischfang. In Chromium 161 mit Vulkan auf einer RTX 4090, Ryzen 9 9900X3D, 1280 × 800 erreichten beide Versuche 60 Bilder/s. Nach Wiederverbindung während der Fahrt kam Bürger 3 in AoC am Nordufer bei ungefähr (−21,395 / −4,718) an. Die Aufnahmen von Hafen, Stapellauf, beladenem Boot und Landung liegen in `build/transport/`.
-- U-Boote in freien Partien, Flugzeuge, Träger, Luftabwehr und strategische Angriffe bleiben offen.
+- Raketen-U-Boote, Flugzeuge, Träger, Luftabwehr und strategische Angriffe bleiben offen.
 
 ## Marinewerft
 
@@ -159,13 +159,13 @@ Wähle in einer neuen freien Partie auf einer Wasserkarte ab Epoche X einen Bür
 
 Die Werft hat 10.000 Trefferpunkte und Sichtweite 3. In beiden privaten Gebäudetabellen gehört Objekt 65 zur Forschungskette 50, aber nicht zur Gruppe 8. Nur die Bauvorschriften erhöhen ihre Trefferpunkte auf 15.000. Die früheren Sicht- und Gebäudeverbesserungen wirken hier nicht. `node tools/check-research.mjs` prüft die Tabellenzuordnung. Eine Laufzeitmessung im Referenzspiel fehlt.
 
-Die [Industrieausführung](modelle/live/navalYard-s2.webp) wechselt in Epoche XII zur [modernen Werft](modelle/live/navalYard-s3.webp). Beide haben eine Slipanlage, einen Gittermastkran und Normalmaps. Diese Modelle sind ein Zwischenstand. Die Werft kann noch keine U-Boote ausbilden und übernimmt weder Fischlieferungen noch Hafenreparaturen.
+Die [Industrieausführung](modelle/live/navalYard-s2.webp) wechselt in Epoche XII zur [modernen Werft](modelle/live/navalYard-s3.webp). Beide haben eine Slipanlage, einen Gittermastkran und Normalmaps. Diese Modelle sind ein Zwischenstand. Die Werft übernimmt weder Fischlieferungen noch Hafenreparaturen.
 
-Neue freie Wasserkarten mit Endepoche X oder später speichern `submarines: 1`. Bestehende Partien bleiben ohne diese Freigabe. `node --test tests/naval-yard.test.js` prüft Bau, Abbruch, Speicherstand und Replay am Fluss und auf einer erzeugten Mittelmeerkarte. `node tests/naval-yard.mjs` prüft mit Docker und Chromium beide Sprachen, Auswahl und Wiederanmeldung. Im Test mit Chromium 151, Vulkan und RTX 5070 Ti bei 1280 × 800 erreichten beide Varianten über jeweils 60 Renderintervalle rund 60 Bilder/s. Die Messung gilt für die einzelne Werft im Flussszenario.
+Neue freie Wasserkarten mit Endepoche X oder später speichern `submarines: 2`. Version 1 bleibt beim reinen Werftbau. Ältere Spielstände ohne diese Komponente behalten ihre bisherigen Regeln. `node --test tests/naval-yard.test.js` prüft Bau, Abbruch, Speicherstand und Replay am Fluss und auf einer erzeugten Mittelmeerkarte. `node tests/naval-yard.mjs` prüft mit Docker und Chromium beide Sprachen, Auswahl und Wiederanmeldung. Im Test mit Chromium 151, Vulkan und RTX 5070 Ti bei 1280 × 800 erreichten beide Varianten über jeweils 60 Renderintervalle rund 60 Bilder/s. Die Messung gilt für die einzelne Werft im Flussszenario.
 
 ## Jagd-U-Boote
 
-Der [Rust-Kern](../crates/earth-sim/src/submarine.rs) und der [WASM-Adapter](../web/submarine.js) unterstützen drei Jagd-U-Boote. Die Anbindung der Aufträge an die Werftwarteschlange steht aus.
+Der [Rust-Kern](../crates/earth-sim/src/submarine.rs) und der [WASM-Adapter](../web/submarine.js) unterstützen drei Jagd-U-Boote. Wähle die fertige Werft und bestelle ein Küsten-U-Boot. Umschalt + Klick bestellt bis zu fünf Boote. Jeder Auftrag reserviert einen Bevölkerungsplatz. Über das Kreuz am Auftrag erhältst du beim Abbruch die bezahlten Rohstoffe zurück. Ab Epoche XII und XIV kannst du die gesamte eigene U-Boot-Flotte aufwerten. Beschädigte Boote behalten ihren relativen Schaden. Die nächste Auslieferung erhält die beim Stapellauf aktuelle Stufe.
 
 | Epoche | Trefferpunkte | Angriff | Reichweite | Sicht | Aufrüstung je Holz und Eisen |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -175,11 +175,13 @@ Der [Rust-Kern](../crates/earth-sim/src/submarine.rs) und der [WASM-Adapter](../
 
 Die Ausbildung kostet vor Boni je 190 Holz und Eisen und dauert 160 Simulationstakte. Aufrüstungen dauern 180 Takte und überspringen keine Stufe. Die vier vorhandenen Gruppenboni für Ausbildung, Kosten, Tempo und Trefferpunkte gelten im Kern auch hier. Die Wiederaufladezeit beträgt zwölf Takte.
 
-Das lokale Handbuch `Manual.pdf`, Seiten 111–112, unterscheidet Jagd- und Raketenboote. Es nennt Fregatten, Wachtürme und Jagdhubschrauber als Gegenmittel. Für den Test auf der Flusskarte erkennen diese Beobachter und andere Jagd-U-Boote ein getauchtes Ziel innerhalb ihrer eigenen Sichtweite. Die genaue Ortungsdistanz, die Flugzeit der Torpedos und die gleichzeitige Trefferauflösung sind noch nicht im Referenzspiel vermessen. Der Test rechnet mit direkten Treffern. Der Angreifer bricht bei Kontaktverlust ab. Die Furt bleibt für beide Seiten gesperrt.
+Das lokale Handbuch `Manual.pdf`, Seiten 111–112, unterscheidet Jagd- und Raketenboote. Es nennt Fregatten, Wachtürme und Jagdhubschrauber als Gegenmittel. In der freien Partie orten eigene und verbündete Jagd-U-Boote, geeignete Fregatten und fertige Wachtürme getauchte Gegner innerhalb ihrer Sichtweite. Die genaue Ortungsdistanz, die Flugzeit der Torpedos und die gleichzeitige Trefferauflösung sind noch nicht im Referenzspiel vermessen. Die Simulation rechnet vorläufig mit direkten Treffern. Der Angreifer bricht bei Kontaktverlust ab. Die Furt bleibt für beide Seiten gesperrt.
 
 Nach dem WASM-Build vergleicht `node tools/check-submarine.mjs` die privaten Tabellen beider Profile unter `local/recherche`. Der Abgleich umfasst die drei Kampf- und Ausbildungseinträge, zwei Typwechsel samt Kosten, alle 68 eingehenden Angriffsklassen und 55 beziehungsweise 60 Zielfamilien. Klasse 64 trifft U-Boote nur in AoC.
 
-`node tests/submarine.mjs` lädt nach dem Docker-Start den ausgelieferten Kern in Chromium. Bei acht Metern Startabstand besiegt eine Fregatte aus Epoche X die erste Stufe nach 19 Schüssen. Gegen Stufe XII und XIV sinkt sie nach sieben beziehungsweise sechs Torpedotreffern. Der Test prüft die isolierten Kampfschritte in beiden Profilen. Für #410 fehlen noch die Einbindung in Raumzustand, Befehle, Kriegsnebel, Wegfindung auf generierten Karten, Speicherstände, Darstellung und Bedienung.
+`node tests/submarine.mjs` lädt nach dem Docker-Start den ausgelieferten Kern in Chromium. Bei acht Metern Startabstand besiegt eine Fregatte aus Epoche X die erste Stufe nach 19 Schüssen. Gegen Stufe XII und XIV sinkt sie nach sieben beziehungsweise sechs Torpedotreffern. Der Test prüft die isolierten Kampfschritte in beiden Profilen. `node --test tests/hunter*.test.js` prüft die Anbindung an die freie Partie, die Modelle und den Sichtverlust. Mit laufendem Server prüft `node tests/hunter-hud.mjs` die Werftsteuerung und `node tests/hunter-live.mjs` ein Duell in zwei Browserfenstern. Setze dafür `EARTH_URL` auf die Adresse des Testservers.
+
+Im [Duell mit zwei Browserplätzen](bilder/marine/hunter-duel.jpg) bei 1920 × 1080 wurde der isolierte Docker-Server während der Ausbildung beider Boote neu gestartet. Beide Plätze verbanden sich erneut. Nach Kontaktverlust in Takt 298, erneuter Ortung und Gegenfeuer sank ein Boot in Takt 398. Die Wiederholung der acht Befehle ergab denselben Endzustand. Beim separaten Werfttest mit Aufrüstung bei 1280 × 800 erreichten EE und AoC in Chromium 151 über Vulkan auf einer RTX 5070 Ti je 60 Bilder/s über 60 Renderintervalle. Das ist keine Messung einer großen Schlacht.
 
 ## Kriegsfloß
 

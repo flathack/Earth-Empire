@@ -112,7 +112,7 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
         }
         if(e.maxHp!==buildingHealth(e.type,p,snapshot.forts)||!(e.hp>0&&e.hp<=e.maxHp))return false
       }
-      if(e.type==='boat'&&!e.transport&&!e.warRaft){
+      if(e.type==='boat'&&!e.transport&&!e.warRaft&&!e.hunter){
         if(e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
         const effort=e.order?.effort
         if(effort!==undefined&&(e.order.type!=='gather'||!Number.isInteger(effort)||effort<0||

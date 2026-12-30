@@ -42,6 +42,7 @@ import {roofDetail} from './lodge.js'
 import {pose,detail,nearQueue} from './people.js'
 import {releaseRig} from './rig.js'
 import {navalYardModel} from './naval-yard.js'
+import {hunterModel,hunterPose} from './hunter-model.js'
 import {fishingModel,dockPose,fishingPose} from './fishing.js'
 import {deer,deerPose} from './deer.js'
 import {wildlife} from './wildlife.js'
@@ -51,7 +52,9 @@ import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
 import {fullyVisible,modelLevel,nearWater,needsModelRebuild} from './model-key.js'
 
-function waterModel(type,team,transport,level,epoch,warRaft,frigateLevel,ferryLevel){
+function waterModel(e,team,epoch){
+  const {type,transport,level,warRaft,frigateLevel,ferryLevel}=e
+  if(type==='boat'&&e.hunter)return hunterModel(e.hunterLevel,team)
   return type==='navalYard'?navalYardModel(team,epoch):
     fishingModel(type,team,transport,level,epoch,warRaft,frigateLevel,ferryLevel)
 }
@@ -338,7 +341,7 @@ export async function view(canvas,map,onRecovered,measure){
       const target=e.type==='siege'?kernel.workshop_next(epoch):standard
       if(!target)continue
       const heritage=wardrobe(state.players[viewer]?.civilization)
-      const key=[heritage,e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,target].join(':')
+      const key=[heritage,e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,e.hunter?e.hunterLevel??0:-1,target].join(':')
       if(preloadSeen.has(key))continue
       preloadSeen.add(key)
       preloadQueue.push({heritage,e:{...e},gear:byId.get(e.unit)?.gear,epoch:target})
@@ -352,7 +355,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=waterModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch,job.e.warRaft,job.e.frigateLevel,job.e.ferryLevel)??model(job.e,job.gear,job.epoch,job.heritage)
+        const node=waterModel(job.e,colors[job.e.owner],job.epoch)??model(job.e,job.gear,job.epoch,job.heritage)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -440,7 +443,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(needsModelRebuild(old,e,level)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          waterModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel,e.ferryLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
+          waterModel(e,colors[e.owner],epoch??3)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.heritage=heritage
@@ -470,7 +473,7 @@ export async function view(canvas,map,onRecovered,measure){
         const mark=ring.clone()
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
-        mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
+        mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(e.type==='tree'||minerals.has(e.type)){
           fixResourcePose(node)
@@ -485,6 +488,10 @@ export async function view(canvas,map,onRecovered,measure){
       if(e.type==='boat'){
         if(e.frigateLevel>=5)syncWatch(node.children[0],e,state.tick,
           continuous&&viewer===previous.players?.findIndex(Boolean))
+        if(e.hunter){
+          const {boatX,boatZ}=node.userData
+          node.userData.underway=continuous&&boatX!==undefined&&(boatX!==e.x||boatZ!==e.z)
+        }
         node.userData.boatX=e.x
         node.userData.boatZ=e.z
         node.userData.boatFacing=e.facing??node.rotation.y
@@ -513,7 +520,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       const weapon=e.unit&&byId.get(e.unit)
       const shotPose=weapon?.gear==='bow'||e.unit==='persian-cavalry'||e.unit==='carabineer'||e.unit==='dragoon'
-      if(recording&&!continuous&&(shotPose||node.userData.poseRam||node.userData.poseLauncher||node.userData.poseGun)){
+      if(recording&&!continuous&&(shotPose||e.hunter||node.userData.poseRam||node.userData.poseLauncher||node.userData.poseGun)){
         delete node.userData.shot
         delete node.userData.shotCycle
       }
@@ -615,9 +622,10 @@ export async function view(canvas,map,onRecovered,measure){
         const x=n.userData.boatX,z=n.userData.boatZ
         // With more than two seats a resignation need not end the game.
         // Foreign player data is private. Require a remaining live contact.
-        const known=owner===viewer||fullyVisible(state.vision,x,z,worldSize(state.settings))&&
+        // Losing sonar contact is possible even in fully visible water.
+        const known=owner===viewer||!n.userData.hunter&&fullyVisible(state.vision,x,z,worldSize(state.settings))&&
           (state.players.length===2||state.entities.some(e=>e.owner===owner&&!e.remembered&&e.hp>0))
-        if(known)siteWrecks.add({id,transport:n.userData.transport,warRaft:n.userData.warRaft,level:n.userData.level,
+        if(known)siteWrecks.add({id,transport:n.userData.transport,warRaft:n.userData.warRaft,hunter:n.userData.hunter,level:n.userData.level,
           x,z,y:n.position.y,facing:n.userData.boatFacing})
       }
       removeNode(n);nodes.delete(id)
@@ -658,7 +666,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const key=style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=waterModel(kind,colors[player],false,0,epoch??3)??model({type:kind,owner:player,id:0},undefined,epoch??3)
+      const sample=waterModel({type:kind,level:0},colors[player],epoch??3)??model({type:kind,owner:player,id:0},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
@@ -963,7 +971,9 @@ export async function view(canvas,map,onRecovered,measure){
         node.position.x+=dx*f;node.position.z+=dz*f
         node.position.y=displayHeight(e,node.position.x,node.position.z)
         if(e.type==='boat'){
-          fishingPose(node,e,world*.001,camera.position.distanceTo(node.position),lite,visualTick)
+          const distance=camera.position.distanceTo(node.position)
+          if(e.hunter)hunterPose(node,e,world*.001,distance,lite,node.userData.underway)
+          else fishingPose(node,e,world*.001,distance,lite,visualTick)
           continue
         }
         if(e.type==='deer'){

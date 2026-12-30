@@ -6,11 +6,11 @@ import {catalogue} from '../web/army.js'
 import {buildings} from '../web/construction.js'
 import {civic} from '../web/civic.js'
 import {specialists} from '../web/faith.js'
-import {portrait,portraits,portraitId,columns,rows} from '../web/portraits.js'
+import {portrait,portraits,portraitId,hunterLabels,hunterQueue,columns,rows} from '../web/portraits.js'
 
 test('both editions resolve all playable land troops, specialists, buildings and boats to distinct tiles',()=>{
   const keys=new Set([...Object.keys(buildings),...Object.keys(civic),...Object.keys(specialists),
-    'villager','boat',...ferryLabels.map(hull=>hull.id),...frigateLabels.map(hull=>hull.id),...catalogue('EE').byId.keys(),...catalogue('AoC').byId.keys()])
+    'villager','boat',...hunterLabels.map(hull=>hull.id),...ferryLabels.map(hull=>hull.id),...frigateLabels.map(hull=>hull.id),...catalogue('EE').byId.keys(),...catalogue('AoC').byId.keys()])
   assert.deepEqual(new Set(portraits),keys)
   assert.equal(portraits.length,keys.size)
   assert.equal(new Set([...keys].map(portrait)).size,keys.size)
@@ -87,4 +87,15 @@ test('stable portraits distinguish javelins, carbines and the promoted dragoon',
     const id=portraitId({type:'soldier',unit})
     assert.equal(portrait(id),"url('/stable-art.svg') "+100*index/9+"% center / 1000% 100% no-repeat")
   }
+})
+
+test('submarine portraits track refits while cancellation keeps the original queue',()=>{
+  const queue=['hunter','hunterRefit','hunter'].map(kind=>Object.freeze({kind}))
+  for(const [hunterLevel,{id}] of hunterLabels.entries()){
+    assert.equal(portraitId({type:'boat',hunter:true,hunterLevel}),id)
+    assert.match(portrait(id),/hunter-art\.svg/)
+    if(hunterLevel<2)assert.deepEqual(hunterQueue(queue,hunterLevel).map(job=>job.unit),
+      [id,hunterLabels[hunterLevel+1].id,hunterLabels[hunterLevel+1].id])
+  }
+  assert.equal(hunterQueue(undefined,0),undefined)
 })
