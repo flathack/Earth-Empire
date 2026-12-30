@@ -54,4 +54,14 @@ node --test tests/wonder*.test.js
 | Ein bis sechs Wunder, jeweils 1, 3, 5 und 10 Minuten | Alle 48 Profil- und Einstellungskombinationen endeten nach 600, 1.800, 3.000 oder 6.000 Schritten. Der Test ruft zwischen den Grenzschritten nur die Uhr auf. |
 | Einseitige Auflösung nach 599 von 600 Schritten, Ziel zwei Wunder | Bei je einem Wunder erlischt die gemeinsame Uhr. Besitzt ein Spieler beide, steht seine eigene Uhr im nächsten Schritt bei 1. |
 
-Die konstante Preisregel weicht vom Hinweis auf steigende Kosten im Handbuch ab. Für Vergleichspartien in jeder Edition den Vorrat vor und nach dem Auftrag, den Fertigstellungsgrad beim Abbruch und die tatsächlich erstatteten Mengen getrennt festhalten. Die Messung von zwei Kopien belegt keine allgemeine Baugrenze. Preisstaffel, Originaldauer und die Grenzen der sechs Wirkungen bleiben offen.
+Die konstante Preisregel weicht vom Hinweis auf steigende Kosten im Handbuch ab. Für Vergleichspartien in jeder Edition den Vorrat vor und nach dem Auftrag, den Fertigstellungsgrad beim Abbruch und die tatsächlich erstatteten Mengen getrennt festhalten. Preisstaffel, Originaldauer und die Grenzen der sechs Wirkungen bleiben offen.
+
+## Mehrfachbau mit und ohne Wundersieg
+
+[Wundertests](../tests/wonders.test.js) mit `node --test tests/wonders.test.js` ausführen. Für EE und AoC starten zwei Spieler in Epoche XIV mit Deathmatch-Vorräten und einem Bevölkerungslimit von 200.
+
+- Für jeden der sechs Typen lassen sich bei einem Siegziel von sechs sieben Baustellen gleichzeitig anlegen. Ein zweiter Auftrag an derselben Stelle scheitert jeweils an der Belegung. Das belegt eine Untergrenze von sieben Baustellen pro Typ auf dieser Karte.
+- In 24 Partien bauen vier Bürger nacheinander zwei Exemplare desselben Typs. Bei Ziel zwei startet die Uhr erst mit dem zweiten fertigen Wunder. Schritt 599 bleibt ohne Sieger, Schritt 600 bringt den Sieg. Ohne Wundersieg bleibt die Uhr im selben Zeitraum aus. Der Spielstand besteht die Validierung und die Wiederholung erreicht dieselbe Prüfsumme.
+- Kopien der Spielzustände dienen zur Wirkungsprüfung. Ein zusätzliches Bekehrungsziel, ein Turm mit 150 statt 100 maximalen Trefferpunkten, ein geheilter Trefferpunkt, Sicht auf einen feindlichen Turm oder ein Boot im gemeinsamen Leuchtradius und fünf übertragene Bevölkerungsplätze bleiben auch bei ausgeschaltetem Wundersieg erhalten. Setzt man die Trefferpunkte eines Wunders auf null, bleibt die zweite Kopie wirksam. Erst beim Ausfall beider Exemplare entfällt die Wirkung.
+
+Die Messungen betreffen die freie Partie im Projekt. Der Vergleich mit den Gold-Editionen bleibt in [#172](https://github.com/flathack/Earth-Empire/issues/172) offen.
