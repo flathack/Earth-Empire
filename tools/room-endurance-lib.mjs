@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict'
 import {createServer,connect} from 'node:net'
 import {readdir,readFile} from 'node:fs/promises'
+import {checkSave,slots,interval} from '../src/saves.js'
+import {checksum} from '../src/replay.js'
+import {kernel} from '../web/kernel.js'
 import {formation} from '../src/traffic.js'
 import {landPoint} from '../web/terrain-rules.js'
 
@@ -184,4 +187,32 @@ export function splitTicks(ticks,interval=100){
     checkpointOver100ms:checkpoint.filter(t=>t.totalMs>100).length,
     regularOver100ms:regular.filter(t=>t.totalMs>100).length,
   }
+}
+
+// Benchmark rooms start at zero in a fresh directory. Only the most recent
+// checkpoint in each slot survives rotation. Never count unrelated files.
+export async function verifyAutosaves(primaryPath,data){
+  const checks=new Map(data.replay.checks.map(c=>[c.tick,c.hash]))
+  const expected=new Map(),verified=[]
+  for(let tick=interval;tick<=data.game.tick;tick+=interval){
+    assert.ok(checks.has(tick),'missing checkpoint '+tick)
+    expected.set(kernel.save_slot(tick),tick)
+  }
+  for(let slot=1;slot<=slots;slot++){
+    const tick=expected.get(slot)
+    let raw
+    try{
+      raw=await readFile(primaryPath+'.auto-'+slot,'utf8')
+    }catch(error){
+      if(error.code==='ENOENT'&&tick===undefined)continue
+      throw error
+    }
+    assert.ok(tick,'unexpected autosave '+slot)
+    const snapshot=JSON.parse(raw)
+    checkSave(snapshot)
+    assert.equal(snapshot.game.tick,tick,'wrong autosave tick for slot '+slot)
+    assert.equal(checksum(snapshot.game),checks.get(tick),'autosave differs from checkpoint '+tick)
+    verified.push({slot,tick,bytes:Buffer.byteLength(raw)})
+  }
+  return verified
 }

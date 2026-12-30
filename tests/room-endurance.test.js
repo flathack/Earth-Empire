@@ -1,4 +1,9 @@
 import test from 'node:test'
+import {mkdtemp,rm,writeFile,readFile,unlink} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {checkpoint,recordFrom} from '../src/replay.js'
+import {saveMatch} from '../src/saves.js'
 import assert from 'node:assert/strict'
 import {createServer,connect} from 'node:net'
 import {readFileSync} from 'node:fs'
@@ -6,6 +11,7 @@ import {createGame} from '../src/sim.js'
 import {formation} from '../src/traffic.js'
 import {landPoint} from '../web/terrain-rules.js'
 import {
+  verifyAutosaves,
   createLatencyProxy,
   divergingTargets,
   parseProcStatusMemory,
@@ -126,4 +132,31 @@ test('recorded #329 endurance benchmark covers all four scenarios, checkpoints, 
       assert.ok(save.finalTick>=220)
     }
   }
+})
+
+test('endurance checks each rotated game against the final checkpoint list',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'earth-slots-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const path=join(dir,'match.json'),game=createGame(2)
+  const data={version:1,seats:[null,null],game,replay:recordFrom(game,[])}
+  for(const tick of [100,200,300,400]){
+    game.tick=tick
+    checkpoint(data)
+    saveMatch(path,data,true)
+    const verified=await verifyAutosaves(path,data)
+    assert.equal(verified.length,Math.min(3,tick/100))
+    assert.ok(verified.some(v=>v.tick===tick&&v.bytes>0))
+  }
+  const slot=path+'.auto-1',original=await readFile(slot,'utf8')
+  const altered=JSON.parse(original)
+  altered.game.players[0].food++
+  await writeFile(slot,JSON.stringify(altered))
+  await assert.rejects(verifyAutosaves(path,data),/Prüfsumme/)
+  await writeFile(slot,original)
+  data.replay.checks.at(-1).hash='0'.repeat(64)
+  await assert.rejects(verifyAutosaves(path,data),/differs from checkpoint/)
+  await writeFile(slot,'{}')
+  await assert.rejects(verifyAutosaves(path,data))
+  await unlink(slot)
+  await assert.rejects(verifyAutosaves(path,data),{code:'ENOENT'})
 })

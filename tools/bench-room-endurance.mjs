@@ -5,7 +5,7 @@
 // and optional background CPU contention.
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
-import {access,mkdtemp,readFile,rm,stat,writeFile} from 'node:fs/promises'
+import {access,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
 import {availableParallelism,cpus,tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
@@ -20,6 +20,7 @@ import {updateVision} from '../src/visibility.js'
 import {orderPacket} from '../web/protocol.js'
 import {landPoint} from '../web/terrain-rules.js'
 import {
+  verifyAutosaves,
   createLatencyProxy,
   divergingTargets,
   readProcessMetrics,
@@ -390,20 +391,14 @@ async function measure(scenario,independent){
         const raw=await readFile(primaryPath,'utf8')
         const data=JSON.parse(raw)
         checkSave(data)
-        const autoSlots=[]
-        for(const slot of [1,2,3]){
-          const p=join(host.dir,`${room}.json.auto-${slot}`)
-          try{
-            const info=await stat(p)
-            autoSlots.push({slot,bytes:info.size})
-          }catch{}
-        }
+        const autoSlots=await verifyAutosaves(primaryPath,data)
         saves.push({
           room,
           finalTick:data.game.tick,
           bytes:Buffer.byteLength(raw,'utf8'),
           checkpoints:data.replay.checks.map(ch=>ch.tick),
           autosaves:autoSlots.length,
+          verifiedSlots:autoSlots,
         })
       }
     }
