@@ -23,6 +23,18 @@ export function segmentSet(buildings){
       return sites.length===buildings.length&&sites.every((site,i)=>
         site===buildings[i]&&site.x===rows[3*i]&&site.z===rows[3*i+1]&&footprint(site)===rows[3*i+2])
     },
+    approach(unit,requested,reach,river){
+      activate()
+      const index=requested===unit.order?kernel.navigation_slot(requested.x,requested.z):-1
+      const site=index<0?requested:buildings[index]
+      const ptr=kernel.navigation_target(unit.x,unit.z,requested.x,requested.z,reach,index,
+        river&&site.type==='dock')
+      if(!ptr)return null
+      const [x,z,radius]=new Float64Array(kernel.memory.buffer,ptr,3)
+      // Preserve object identity for the route's destination exemption.
+      const target=z===site.z?site:{x,z,dock:site}
+      return {target,reach:radius}
+    },
     route(start,end,river,local=false){
       activate()
       const length=kernel.route_path(start.x,start.z,end.x,end.z,river,
@@ -37,4 +49,12 @@ export function segmentSet(buildings){
       return !!kernel.navigation_clear(a.x,a.z,b.x,b.z,river,indices.get(b)??-1,indices.get(b.dock)??-1)
     }
   }
+}
+
+export function advance(unit,dest,reach,speed,waypoint){
+  const ptr=kernel.navigation_step(unit.x,unit.z,dest.x,dest.z,reach,speed,waypoint)
+  const [x,z,pop]=new Float64Array(kernel.memory.buffer,ptr,3)
+  unit.x=x
+  unit.z=z
+  if(pop)unit.order.path.pop()
 }

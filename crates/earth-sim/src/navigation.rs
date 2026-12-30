@@ -1,5 +1,6 @@
 //! Segment clearance and local replanning around stationary units.
 //! Fixed-map waypoint generation and replay-compatible path selection.
+pub mod approach;
 pub type Point = [f64; 2];
 /// Centre x, z and footprint radius before adding the walker's body.
 pub type Obstacle = [f64; 3];
@@ -268,6 +269,7 @@ mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
+        static MOTION: RefCell<[f64;3]> = const {RefCell::new([0.;3])};
         static GRAPH: RefCell<Planner> = RefCell::new(Planner::default());
         static BLOCKS: RefCell<Vec<Obstacle>> = const {RefCell::new(Vec::new())};
         static DATA: RefCell<Vec<Point>> = const {RefCell::new(Vec::new())};
@@ -279,6 +281,55 @@ mod wasm {
             rows.resize(count, [0.; 3]);
             rows.as_mut_ptr().cast()
         })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn navigation_slot(x: f64, z: f64) -> i32 {
+        BLOCKS.with_borrow(|rows| approach::occupied([x, z], rows).map_or(-1, |i| i as i32))
+    }
+
+    // Results are consumed synchronously, before the next motion call.
+    fn motion(result: [f64; 3]) -> *const f64 {
+        MOTION.with_borrow_mut(|out| {
+            *out = result;
+            out.as_ptr()
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn navigation_target(
+        x: f64,
+        z: f64,
+        u: f64,
+        v: f64,
+        reach: f64,
+        site: usize,
+        river_dock: bool,
+    ) -> *const f64 {
+        let obstacle = BLOCKS.with_borrow(|rows| rows.get(site).copied());
+        let target = approach::Target::resolve([u, v], reach, obstacle, river_dock);
+        if target.reached([x, z]) {
+            return std::ptr::null();
+        }
+        motion([target.point[0], target.point[1], target.reach])
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn navigation_step(
+        x: f64,
+        z: f64,
+        u: f64,
+        v: f64,
+        reach: f64,
+        speed: f64,
+        waypoint: bool,
+    ) -> *const f64 {
+        let target = approach::Target {
+            point: [u, v],
+            reach,
+        };
+        let ([x, z], pop) = target.advance([x, z], speed, waypoint);
+        motion([x, z, f64::from(pop)])
     }
 
     #[unsafe(no_mangle)]

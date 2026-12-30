@@ -21,7 +21,7 @@ import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {citizenRange,modified,troopTraining,civilianTraining} from '../web/civilizations.js'
-import {segmentSet} from './segments.js'
+import {advance,segmentSet} from './segments.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -620,22 +620,14 @@ function detour(nav,start,end){
   return nav.segments.route(start,end,nav.river,true)
 }
 
-function approach(nav,unit,target,reach,permits) {
+function approach(nav,unit,requested,range,permits) {
   const order=unit.order
-  if (target===order) {
-    // A formation slot can fall inside a building. Stop at its perimeter.
-    const occupied=nav.buildings.find(b=>distance(b,target)<radius(b)+0.35)
-    if (occupied) { target=occupied; reach=radius(occupied)+0.4 }
-  }
-  // Aim for the dry edge when a dock origin lies just inside the river.
-  // Keep the actual foundation position and the existing collision radius.
-  if(nav.river&&target.type==='dock'&&Math.abs(target.z)<4)
-    target={x:target.x,z:Math.sign(target.z)*4,dock:target}
-  const d=distance(unit,target)
-  if (d<=reach+1e-8) {
+  const goal=nav.segments.approach(unit,requested,range,nav.river)
+  if(!goal){
     delete order.path
     return true
   }
+  const {target,reach}=goal
   let dest=target
   if (clear(nav,unit,target)) {delete order.path;delete order.routeSlices}
   else {
@@ -654,7 +646,6 @@ function approach(nav,unit,target,reach,permits) {
     }
     dest=waypoint
   }
-  const len=distance(unit,dest)
   let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?citizenSpeed(nav.player):0.36
   // Earlier replays first applied the machine speed after any attribute purchase.
   const archerTempo=nav.player?.civilization?.version>=4
@@ -662,16 +653,7 @@ function approach(nav,unit,target,reach,permits) {
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)
     speed=combatValue(nav.player,type,levels(nav.settings.profile,nav.player,type),2,type?.speed??speed)
   }
-  const remaining=dest===target ? len-reach : len
-  if (dest!==target && remaining<=speed) {
-    unit.x=dest.x
-    unit.z=dest.z
-    order.path.pop()
-  } else {
-    const k=Math.min(speed,remaining)/len
-    unit.x+=(dest.x-unit.x)*k
-    unit.z+=(dest.z-unit.z)*k
-  }
+  advance(unit,dest,reach,speed,dest!==target)
   return false
 }
 

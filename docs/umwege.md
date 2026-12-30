@@ -223,3 +223,13 @@ Der Vergleich mit b98f19d ergab bei 4.000 Aufträgen auf 200 Graphen identische 
 Der [Rust-Planer](../crates/earth-sim/src/navigation.rs) setzt auf der 100-m-Flusskarte zuerst sechs Punkte an beiden Brückenrampen. Für jedes Hindernis folgen zwölf Punkte in Schritten von 30 Grad. Der Kreisradius beträgt (Gebäuderadius + 0,36 m) / cos(15°). So bleibt auch die gerade Verbindung benachbarter Punkte außerhalb des benötigten Mindestabstands. Punkte außerhalb der Karte oder im Wasser abseits der Brücke entfallen. Frei gesetzte Gebäude behalten ihre Koordinaten.
 
 Die zwölf Richtungen entsprechen den bisherigen Werten von `Math.cos(Math.PI*i/6)` und `Math.sin(Math.PI*i/6)` einschließlich kleiner Restwerte an den Achsen. Der [Vergleich gegen a88f4ca](../tests/segments.test.js) prüft 6.000 Aufträge auf 300 Kartenkonfigurationen, darunter 1.214 Umwege und 1.615 unerreichbare Ziele. Nur die tatsächlich gewählten Wegpunkte gehen zurück an den Server. Erzeugte Karten nutzen ihre eigene Geländesuche und berechnen keine ungenutzten Gebäuderinge mehr.
+
+## Zielannäherung und Zwischenpunkte
+
+Wenn ein Formationsplatz weniger als 0,35 m vom Gebäuderand entfernt oder im Gebäude liegt, steuert die Einheit auf dessen Mitte zu und hält 0,40 m vor dem Rand. Bei mehreren Treffern gilt das erste Gebäude in der Hindernisliste. Diese Ersetzung betrifft den eigenen Marschauftrag. Bei einem ausdrücklich gewählten Arbeits- oder Angriffsziel gilt dessen jeweilige Reichweite.
+
+Auf der Flusskarte laufen Einheiten einen Hafen im Wasser am Ufer derselben Seite an. Dabei verschiebt sich nur der Anlaufpunkt auf z = ±4. Die frei gesetzten Koordinaten des Hafens bleiben erhalten. Die Wegprüfung darf den Hafen selbst ausnehmen, weitere Hindernisse bleiben wirksam.
+
+Der [Rust-Kern](../crates/earth-sim/src/navigation/approach.rs) begrenzt einen Schritt auf die verbleibende Strecke bis zur Reichweite. Ein erreichter Zwischenpunkt wird sofort entfernt, auch bei zwei identischen Punkten nacheinander höchstens einer pro Schritt. Am endgültigen Ziel wird die Ankunft zu Beginn des nächsten Aufrufs erkannt. Die Toleranz beträgt wie in 6992838 10⁻⁸ m. Die Simulation übergibt die Geschwindigkeit aus dem zur Partie gehörenden Regelstand und verwaltet weiter Weganforderungen und Folgeaufträge.
+
+Nach `npm run build:kernel` prüfen `node --test tests/segments.test.js tests/plains-movement.test.js tests/fishing.test.js tests/patrol.test.js` Gebäude, Häfen, Zwischenpunkte und Angriffsreichweiten. `cargo test -p earth-sim --lib navigation::approach` prüft die Grenzen direkt im Kern.

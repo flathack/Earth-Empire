@@ -1,7 +1,7 @@
 import test from 'node:test'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {segmentSet} from '../src/segments.js'
+import {advance,segmentSet} from '../src/segments.js'
 
 test('only the actual target or its dock is exempt, even across room switches',()=>{
   const a={x:1.75,z:10},dock={type:'dock',x:1.75,z:3}
@@ -83,4 +83,35 @@ test('6000 fixed-map routes match the old waypoint coordinates and order',()=>{
   assert.equal(paths.filter(path=>path?.length).length,1214)
   assert.equal(createHash('sha256').update(JSON.stringify(paths)).digest('hex'),
     '63d73217ab491f77d5f06a2eea40d7c6962d8644dab35a9b0771a1ec57ee39fd')
+})
+
+test('a formation slot in a dock uses its own bank, identity and footprint',()=>{
+  const dock={type:'dock',x:10.123,z:-3.75},slot={x:10,z:-4.1}
+  const wall={type:'wall',...slot}
+  const unit={x:10.123,z:-9,order:slot}
+  const graph=segmentSet([dock,wall])
+  const goal=graph.approach(unit,slot,.01,true)
+  assert.equal(goal.target.dock,dock)
+  assert.deepEqual([goal.target.x,goal.target.z,goal.reach],[10.123,-4,2.4])
+  assert.equal(graph.clear(unit,goal.target,true),false)
+  const open=segmentSet([dock])
+  assert.equal(open.clear(unit,goal.target,true),true)
+  assert.equal(open.approach(unit,slot,.01,false).target,dock)
+  assert.equal(open.approach(unit,{...slot},.01,true).target.dock,undefined)
+  unit.z=-6.4
+  assert.equal(open.approach(unit,slot,.01,true),null)
+})
+
+test('intermediate steps pop one waypoint while final reach is checked next tick',()=>{
+  const next={x:0,z:.25},order={x:0,z:1,path:[next,next]}
+  const unit={x:0,z:0,order},map=segmentSet([])
+  advance(unit,next,.7,.36,true)
+  assert.equal(unit.z,.25)
+  assert.equal(order.path.length,1)
+  advance(unit,next,.7,.36,true)
+  assert.equal(order.path.length,0)
+  assert.equal(map.approach(unit,order,.5,false).target,order)
+  advance(unit,order,.5,.36,false)
+  assert.equal(unit.z,.5)
+  assert.equal(map.approach(unit,order,.5,false),null)
 })
