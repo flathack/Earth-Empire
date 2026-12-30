@@ -18,7 +18,7 @@ const maps=[
 
 function roundTrip(data){
   const {payload,format}=encodeMatch(data)
-  assert.equal(format.components.aviation,2)
+  assert.equal(format.components.aviation,3)
   const restored=JSON.parse(JSON.stringify({...payload,format}))
   checkSave(restored)
   return restored
@@ -39,7 +39,7 @@ for(const profile of ['EE','AoC']){
     const old=createGame(2,{profile,startEpoch:10})
     delete old.aviation
     const script=createGame(2,{},{...template(),profile,age:10})
-    assert.equal(early.aviation,2)
+    assert.equal(early.aviation,3)
     assert.equal(capped.aviation,undefined)
     assert.equal(script.aviation,undefined)
     checkSave({version:1,game:old,seats:['a','b']})
@@ -77,7 +77,7 @@ for(const profile of ['EE','AoC']){
     const game=createGame(2,{profile,startEpoch:10,...settings})
     const fog=updateVision(game)
     const data={version:1,game,fog,seats:['a','b'],replay:recordFrom(game,fog)}
-    assert.equal(playerView(game,0,fog[0]).aviation,2)
+    assert.equal(playerView(game,0,fog[0]).aviation,3)
     assert.equal(checkSite(game.entities,0,cmd.kind,cmd,game.settings).error,undefined)
     assert.equal(command(game,0,cmd),null)
     recordOrder(data,0,1,cmd)

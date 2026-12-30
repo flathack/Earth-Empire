@@ -9,7 +9,7 @@ const phases={
 // IDs are wing-wide. Always resolve the actual home from the current private
 // snapshot, including after a diversion. Never use a row index as an order ID.
 export function flightPanel(game,base){
-  const wing=game.aviation===2&&game.flight
+  const wing=game.aviation>=2&&game.flight
   if(!wing||base?.type!=='airfield'||base.buildLeft)return null
   const model=fighter(wing.level),next=fighter(wing.level+1)
   const planes=wing.planes.filter(p=>p.home===base.id&&p.hp>0)
