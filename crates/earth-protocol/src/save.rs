@@ -38,7 +38,7 @@ impl Component {
             Self::Scenario | Self::Forts => 4,
             Self::Transport | Self::Heroes | Self::Siege => 5,
             Self::Faith => 8,
-            Self::Construction | Self::Attributes | Self::Navy => 2,
+            Self::Construction | Self::Attributes | Self::Navy | Self::Ballistics => 2,
             _ => 1,
         };
         current == initial && current.is_none_or(|v| (1..=latest).contains(&v))
@@ -101,6 +101,9 @@ mod tests {
         assert!(Component::Movement.compatible(Some(8), Some(8)));
         assert!(!Component::Movement.compatible(Some(9), Some(9)));
         assert!(!Component::Movement.compatible(Some(6), Some(5)));
+        assert!(Component::Ballistics.compatible(Some(2), Some(2)));
+        assert!(!Component::Ballistics.compatible(Some(2), Some(1)));
+        assert!(!Component::Ballistics.compatible(Some(3), Some(3)));
         assert!(Component::Transport.compatible(Some(2), Some(2)));
         assert!(!Component::Transport.compatible(Some(1), Some(2)));
         assert!(Component::Transport.compatible(Some(3), Some(3)));

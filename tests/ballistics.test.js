@@ -96,7 +96,7 @@ test('mid-flight save resumes with identical replay and strict component validat
     saveMatch(file,data)
     const restored=JSON.parse(readFileSync(file,'utf8'))
     checkSave(restored)
-    assert.equal(restored.format.components.ballistics,direct?undefined:1)
+    assert.equal(restored.format.components.ballistics,direct?undefined:2)
     if(!direct){
       for(const change of [{due:0},{due:7},{unit:'spearman'},{x:null},{owner:2}]){
         const copy=structuredClone(data)

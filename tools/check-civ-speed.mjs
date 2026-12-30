@@ -287,6 +287,21 @@ for(const profile of ['EE','AoC']){
   }
   assert.ok(fishPicks.every(row=>row.Code==='1553'))
   console.log(profile,fishPicks.length,'fishing bonuses checked')
+  const rangeBonus=bonuses.find(b=>b.key==='citizenRange')
+  const citizenField=allFields.find(r=>r.Gruppe==='Civ - Citizens'&&r.Slot==='5')
+  const rangeMask=toggleBonus(0,rangeBonus.id)
+  assert.equal(Number(citizenField.WertA)*100,rangeBonus.percent)
+  assert.equal(Number(citizenField.WertB),points(rangeMask)/100)
+  const rangePicks=selections.filter(r=>r.Gruppe===citizenField.Gruppe&&r.Slot==='5')
+  assert.equal(rangePicks.length,3)
+  assert.ok(rangePicks.every(r=>r.Merkmal==='Reichweite'&&r.WertA===citizenField.WertA&&r.WertB===citizenField.WertB))
+  for(const id of [32,480]){
+    const citizen=rows('Kampf').find(row=>Number(row.ObjektID)===id)
+    assert.equal(Number(citizen.Intervall_roh),kernel.citizen_interval())
+    assert.equal(Number(citizen.Reichweite),kernel.civ_citizen_range(0))
+    assert.equal(Number(citizen.Reichweite)*(1+Number(citizenField.WertA)),kernel.civ_citizen_range(rangeMask[2]))
+  }
+  console.log(profile,rangePicks.length,'range presets and two citizen weapons checked')
   const citizens=groups.get('39')
   assert.ok([32,480].every(id=>objects(citizens).includes(id)))
   const boats=objects(groups.get(citizens.F172))

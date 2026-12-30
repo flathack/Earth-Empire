@@ -201,6 +201,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
     ...(game.faith?{faith:game.faith}:{}),
     ...(game.disasters?{disasters:game.disasters.filter(f=>f.caster&&f.owner===player||visible(vision,f,width))
       .map(({x,z,kind,owner,caster,next,left})=>({x,z,kind,...(kind==='volcano'?{next,left}:{}),...(caster&&owner===player?{caster}:{})}))}:{}),
+    ...(game.ballistics===2?{ballistics:2}:{}),
     ...(game.medicine?{medicine:game.medicine}:{}),
     ...(game.ward?{ward:game.ward}:{}),
     ...(game.shipyard?{shipyard:game.shipyard}:{}),

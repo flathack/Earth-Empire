@@ -39,7 +39,7 @@ import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,rangeLabel,templeTraining,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
-import {hasBonus,modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
+import {citizenRange,hasBonus,modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
@@ -426,6 +426,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     progress.max=job?.total??e.buildTotal
     progress.value=progress.max-(job?.left??e.buildLeft)
   }
+  if(e?.type==='villager'&&e.owner===player&&game.ballistics===2)
+    $('info').textContent+=' · '+t('Reichweite')+' '+citizenRange(p).toLocaleString(lang)+' m'
   if(e?.type==='tower'&&e.owner===player&&fortSupported(game.forts))
     $('info').textContent+=' · '+towerStats(p)
   if(game.shipyard&&e?.owner===player&&operationalDock(e))

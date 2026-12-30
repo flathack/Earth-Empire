@@ -13,7 +13,7 @@ import {checkScenario,scenarioSettings} from '../web/scenarios.js'
 import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
-import {modified,troopTraining,civilianTraining} from '../web/civilizations.js'
+import {citizenRange,modified,troopTraining,civilianTraining} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -87,7 +87,7 @@ export function createGame(count=2,input,scenario) {
   }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.heroes=5
     game.siege=5
@@ -794,7 +794,13 @@ function strike(game,e,target,weapon,zones){
   retaliate(game,target,e)
 }
 
+function landWeapon(game,e){
+  if(e.type==='villager'&&game.ballistics===2)return {object:32,range:citizenRange(game.players[e.owner]),interval:kernel.citizen_interval()}
+  return e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
+}
+
 export function effectiveRange(game,e,weapon){
+  if(e.type==='villager'&&game.ballistics===2)return citizenRange(game.players[e.owner])
   return kernel.weapon_range(weapon?combatValue(game.players[e.owner],weapon,levels(game.settings.profile,game.players[e.owner],weapon),3,weapon.range):0)
 }
 
@@ -803,7 +809,7 @@ export function effectiveRange(game,e,weapon){
 // beyond the unit's own vision, even with a long-range weapon.
 function engage(game,e,zones,nav,grid,contacts){
   if(isTower(e))return false
-  const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
+  const weapon=landWeapon(game,e)
   const range=effectiveRange(game,e,weapon)
   const choice=chooseContact(game,e,range,hostile,other=>hit(game,e,other),contacts)
   const target=choice?.target
@@ -948,7 +954,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts) {
   if (!target?.hp || a.type==='build' && !target.buildLeft || a.type==='repair'&&target.hp===target.maxHp) {e.order=null;return}
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
   if(a.type==='attack'&&target.type!=='deer'&&!hostile(game,e.owner,target.owner)){e.order=null;return}
-  const weapon=a.type==='attack'&&e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
+  const weapon=a.type==='attack'||(a.type==='gather'&&target.type==='deer')?landWeapon(game,e):null
   const reach=weapon?kernel.weapon_reach(effectiveRange(game,e,weapon),radius(target)):
     target.type==='farm'?.5:radius(target)+.7
   const {x,z}=e

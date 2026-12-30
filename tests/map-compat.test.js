@@ -29,7 +29,7 @@ for(const [profile,mapType,expected] of starts){
         assert.equal(harvest,1)
         assert.equal(hunting,1)
         assert.equal(fishing,1)
-        assert.equal(ballistics,1)
+        assert.equal(ballistics,2)
         assert.equal(transport,5)
         assert.equal(foraging,1)
         assert.equal(shipyard,1)

@@ -1,15 +1,15 @@
-//! Civilizations v1 through v18. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v19. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 87] = [
+const COST: [u32; 88] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
     6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2, 2, 4, 2,
-    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3, 3, 4, 11, 4, 11,
+    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3, 3, 4, 11, 4, 11, 2,
 ];
-const PERCENT: [u32; 87] = [
+const PERCENT: [u32; 88] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
     25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
     25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20, 20, 50, 20,
-    30, 20, 20, 20, 20, 25, 30, 20, 20, 25, 20, 20, 50, 30, 15,
+    30, 20, 20, 20, 20, 25, 30, 20, 20, 25, 20, 20, 50, 30, 15, 35,
 ];
 const BUDGET: u32 = 100;
 
@@ -135,7 +135,7 @@ pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
                 spent += 6 * economy;
                 economy += 1;
             }
-            6..=9 | 11 => {
+            6..=9 | 11 | 87 => {
                 spent += 2 * civilian;
                 civilian += 1;
             }
@@ -505,6 +505,22 @@ pub extern "C" fn civ_build_cost(third: u32, base: u32) -> u32 {
     apply_value(u128::from(third) << 64, 86, base)
 }
 
+/// Citizen objects 32 and 480 share a weapon in both profiles.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_citizen_range(third: u32) -> f64 {
+    let extra = if third & (1 << (87 - 64)) != 0 {
+        civ_percent(87)
+    } else {
+        0
+    };
+    2. * f64::from(100 + extra) / 100.
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn citizen_interval() -> f64 {
+    2.
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -767,7 +783,7 @@ mod tests {
         assert_eq!(civ_points_extended(0, 0, 31), 32);
         assert_eq!(civ_points_extended(0, priest, 31), 66);
         assert!(civ_valid_extended(2, 0, 0, priest, 31));
-        assert!(!civ_valid_extended(2, 0, 0, priest, 1 << 23));
+        assert!(!civ_valid_extended(2, 0, 0, priest, 1 << 24));
         assert!(!civ_valid_extended(2, 0, 1, 0, 0));
         assert_eq!(civ_faith(priest, 0, false, 3, 8.), 9.6);
         assert_eq!(civ_faith(priest, 0, true, 3, 8.), 8.);
@@ -872,5 +888,16 @@ mod tests {
         assert_eq!(civ_build_cost(time, 50), 50);
         assert_eq!(civ_build_cost(cost, 0), 0);
         assert_eq!(civ_build_cost(cost, 225), 191);
+    }
+
+    #[test]
+    fn citizen_range_shares_only_the_civilian_surcharge() {
+        let range = 1 << 23;
+        assert_eq!(civ_points_extended(0, 0, range), 2);
+        assert_eq!(civ_points_extended(1 << 6, 0, range), 5);
+        assert_eq!(civ_points_extended(1 << 10, 0, range), 11);
+        assert_eq!(civ_citizen_range(range - 1), 2.);
+        assert_eq!(civ_citizen_range(range), 2.7);
+        assert_eq!(crate::ballistics::reload_ticks(citizen_interval()), 4);
     }
 }

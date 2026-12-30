@@ -10,14 +10,18 @@ Das Grundspielhandbuch beschreibt auf S. 70 und 82 Jagd, Zerlegen, Verderb und F
 
 Die [Rust-Regeln](../crates/earth-sim/src/hunting.rs) interpretieren den Wert versuchsweise als 0,6 m/s. Die kurze Weidestrecke, zwölf Meter Abstand zum Zentrum, 120 Spielsekunden Haltbarkeit und 24 verbleibende Nahrung nach mindestens einem militärischen Treffer sind vorläufige Szenariowerte. Kontrollierte Vergleichspartien in der Gold Edition stehen aus. Das eigene Modell ist auf die Strategieansicht ausgelegt. In der Nahansicht fehlt feine Fellstruktur.
 
+## Waffenreichweite
+
+In neuen Partien schießen Bürger aus 2 Metern Entfernung zum Zielrand. Mit [Bürgerreichweite](zivilisationen.md#bürgerreichweite) sind es 2,7 Meter. Das Zerlegen beginnt erst in Arbeitsdistanz von 0,7 Metern. Bei alten Spielständen mit Geschossversion 1 oder ohne Geschossversion gelten weiterhin 0,7 Meter für die Jagd.
+
 ## Messung
 
-Ein Bürger (ID 3) erhält bei Tick 0 den Jagdauftrag. Beide Profile ergeben bei 10 Hz dieselben Werte. Die Ebene verwendet Seed 42. Geliefert ist der Zuwachs im Lager ohne Startbestand.
+Ein Bürger (ID 3) erhält bei Tick 0 den Jagdauftrag ohne Zivilisationsboni mit Geschossversion 2. Beide Profile ergeben bei 10 Hz dieselben Werte. Die Ebene verwendet Seed 42. Geliefert ist der Zuwachs im Lager ohne Startbestand.
 
 | Karte | Erlegt bei Tick | Lager nach 60 s | Getragen | Am Tier | Lager nach 300 s |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Fluss | 55 | 90 | 10 | 20 | 120 |
-| Ebene | 34 | 90 | 8 | 22 | 120 |
+| Fluss | 39 | 90 | 3 | 27 | 120 |
+| Ebene | 19 | 90 | 10 | 20 | 120 |
 
 Bei 300 Sekunden sind die Restmengen null. Der Test vergleicht durchgehende Simulation, Laden mit Fleisch im Gepäck und Replay per Prüfsumme. Neue Partien setzen `hunting: 1`. Frühere Spielstände behalten ihre ursprünglichen Objekte und erhalten kein Wild nachträglich. Tiere und Kadaver verschwinden außerhalb der Sicht. Ihre negativen IDs lassen die Reihenfolge der bestehenden Gebäude und Rekruten unverändert.
 

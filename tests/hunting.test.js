@@ -32,7 +32,8 @@ for(const profile of ['EE','AoC'])for(const map of ['river','plains']){
     assert.equal(game.players[0].food,1200)
     assert.equal(playerView(game,0,fog[0]).entities.find(e=>e.id===deer.id).born,game.tick)
     until(game,game.tick+20)
-    assert.equal(worker.load,10)
+    // The ranged shot leaves a short walk to the carcass.
+    assert.equal(worker.load,8)
     const saved=JSON.parse(JSON.stringify({version:1,seats:['a','b'],game,fog:updateVision(game,fog),replay:log}))
     checkSave(saved)
     for(const tick of [600,3000]){

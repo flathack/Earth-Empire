@@ -30,7 +30,7 @@ try{
   await page.waitForTimeout(900)
   await page.screenshot({path:dir+'/near.png'})
   // The grazing route has a stationary interval before the first walk.
-  await page.mouse.click(649,339,{button:'right'})
+  await page.mouse.click(675,355,{button:'right'})
   await page.locator('#stock').getByText(/12[1-9]0$/).first().waitFor({timeout:20000})
   assert.equal(animal()?.type,'carcass')
   assert.ok(view.players[0].food>1200)

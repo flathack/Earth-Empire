@@ -22,6 +22,8 @@ export function completeChoices(settings,roles,choices){
 // Apply once to the cloned starting state, before recording the replay.
 // A failed save must leave both the preview and the previous votes intact.
 export function applyChoices(game,choices){
+  // A lobby restored from an older server may receive a new range choice.
+  if(choices.some(c=>c?.version>=19))game.ballistics=2
   for(const [seat,choice] of choices.entries()){
     if(choice)game.players[seat].civilization=choice
   }
@@ -80,6 +82,7 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
   const {byId,list,range}=catalogue(settings.profile)
   for(const snapshot of [game,initial]){
     if(!snapshot)continue
+    if(snapshot.ballistics!==2&&picks.some(c=>c?.version>=19))return false
     for(const e of snapshot.entities){
       const p=snapshot.players[e.owner]
       if(p?.civilization?.version>=17&&isBuilding(e.type)&&!isFort(e.type)){
