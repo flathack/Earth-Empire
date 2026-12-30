@@ -9,6 +9,7 @@ pub mod care;
 pub mod civic;
 pub mod civilization;
 pub mod construction;
+pub mod cutaway;
 pub mod damage;
 pub mod defence;
 pub mod diplomacy;

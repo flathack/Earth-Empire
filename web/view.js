@@ -856,7 +856,7 @@ export async function view(canvas,map,onRecovered,measure){
     measure?.('terrain')
     animals?.(world*.001);terrain?.(world*.001,renderer,camera)
     measure?.('scene')
-    sightMode.update(camera,nodes)
+    sightMode.update(camera,nodes,renderer)
     try{renderer.render(scene,camera)}finally{mounted.restore()}
     if(probe&&!document.hidden&&!contextLost())canvas.dispatchEvent(new Event('earth-render'))
     if(reportRate){
