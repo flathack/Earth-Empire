@@ -1,5 +1,7 @@
 # Bürger und Soldaten der Flusssiedlung
 
+[Zwölf weitere Gewänder mit Webmustern und Falten](gewaender.md) ergänzen die nachfolgenden neun Vorlagen.
+
 ## Sechs weitere Gewänder (#323)
 
 [Stand](bilder/figuren/stoffe323.jpg) · [Schritt am Hang](bilder/figuren/stoffe323hang.jpg) · [Japaner in der Spielkamera](bilder/figuren/stoffe323spiel.jpg)

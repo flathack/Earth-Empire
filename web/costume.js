@@ -75,10 +75,11 @@ export function dress(shape,pattern,id,team,linen,level,add){
 function wovenCoat(add,pattern,linen,team,level,female){
   const roman=pattern===4,norse=pattern===5,mongol=pattern===6
   const japan=pattern===7,korea=pattern===8,ming=pattern===9
-  const hem=roman?.522:norse&&!female?.579:korea?.45:.49
+  const cut=cuts[pattern]
+  const hem=cut?.hem??(roman?.522:norse&&!female?.579:korea?.45:.49)
   const waist=korea?1.12:japan?1.027:.982
   const width=roman?.025:mongol?.128:japan?.154:korea?.042:.06
-  const flare=korea?.268:japan?.226:.245
+  const flare=cut?.flare??(korea?.268:japan?.226:.245)
   const rings=[
     [hem,flare,.181],[.708,.231,.173],[.822,.218,.16],[.904,.206,.155],
     [waist,.18,.137],[waist+width,.186,.142],[1.215,.201,.153],
@@ -98,9 +99,11 @@ function wovenCoat(add,pattern,linen,team,level,female){
         const angle=MathUtils.lerp(left(y),right(y),i/n)
         const folds=Math.sin(angle*14+2*y+.44*Math.sin(8*y+angle*3))+.44*Math.sin(angle*23-4*y)
         const pinch=Math.exp(-((y-waist)**2)/.012)
-        const pleat=(mongol?.007:.004)*folds*(1.15-pinch)+.004*pinch*Math.sin(y*121+folds)
+        const pleat=(cut?.pleat??(mongol?.007:.004))*folds*(1.15-pinch)+.004*pinch*Math.sin(y*121+folds)
           +.003*Math.sin(57*y+3*Math.sin(angle*3)+folds*.4)*Math.exp(-((y-waist-width-.06)**2)/.022)
-        const extra=pleat+lift
+        // Distant panels use fewer segments and need more clearance.
+        const clearance=cut&&lift<=.009&&n>4?lift*(level===0?.54:.86):lift
+        const extra=pleat+clearance+(cut?.drape?.(y,angle)??0)
         xyz.push((r+extra)*Math.sin(angle),y,(d+extra)*Math.cos(angle))
         const tint=dye(y,angle)
         if(!colors.has(tint))colors.set(tint,new Color(tint))
@@ -117,9 +120,18 @@ function wovenCoat(add,pattern,linen,team,level,female){
   const band=(y,h,color,lift=.009)=>panel(y,y+h,()=>-Math.PI,()=>Math.PI,()=>color,n,3,lift)
   const strip=(y,end,angle,w,color,lift=.009)=>panel(y,end,t=>angle(t)-w,t=>angle(t)+w,()=>color,4,Math.ceil(m*(end-y)),lift)
   const dark=0x43332a,cream=0xe0d4b8,gold=0xc39c56
-  panel(hem,1.448,()=>-Math.PI,()=>Math.PI,y=>korea&&y<waist?0x464559:linen,n,m)
-  band(hem+.012,.018,team)
-  if(roman){
+  const base=(y,a)=>cut?.color?.(y,a,linen)??(korea&&y<waist?0x464559:linen)
+  // Weave the team stripe into the bottom edge without an extra shell.
+  if(cut){
+    panel(hem,hem+.019,()=>-Math.PI,()=>Math.PI,()=>team,n,1)
+    panel(hem+.019,1.448,()=>-Math.PI,()=>Math.PI,base,n,m)
+  }else{
+    panel(hem,1.448,()=>-Math.PI,()=>Math.PI,base,n,m)
+    band(hem+.012,.018,team)
+  }
+  if(cut){
+    cut.trim({band,strip,hem,waist,team,cream,gold,dark,level})
+  }else if(roman){
     for(const s of [-1,1])strip(hem+.036,1.425,()=>s*.53,.069,0x853541)
     band(waist,width,dark,.016)
   }else if(norse){
@@ -151,4 +163,127 @@ function wovenCoat(add,pattern,linen,team,level,female){
   geo.setIndex(indices)
   geo.computeVertexNormals()
   add(geo,finishes.cloth)
+}
+
+// The model is shared across ages. Each cut controls the hem, flare and
+// pleating as well as the woven colours. References in docs/gewaender.md.
+const red=0x9b3630,blue=0x294965,green=0x32594d,purple=0x653458
+const checks=(y,a)=>Math.floor(12*y)+Math.floor(12*a/Math.PI)
+const cuts={
+  10:{ // Maya
+    hem:.452,flare:.262,
+    color:(y,a,c)=>y<.981?blue:y>1.18&&y<1.38&&checks(y,a)%2===0?0xc88243:c,
+    trim({band,waist,cream}){
+      band(waist,.065,red)
+      for(const y of [.612,1.133,1.392])band(y,.021,cream)
+    }
+  },
+  11:{ // Aztec shoulder wrap
+    hem:.557,flare:.239,
+    drape:(y,a)=>.012*Math.sin(16*y+4*Math.sin(a))**2*Math.max(0,y-.9),
+    color:(y,a,c)=>y>1.025+.29*Math.sin(a)?0x477470:c,
+    trim({strip,band,cream}){
+      strip(.81,1.431,y=>2.79*(y-1.026),.089,cream,.014)
+      band(.644,.041,green)
+    }
+  },
+  12:{ // Zapotec
+    hem:.482,flare:.256,
+    color:(y,a,c)=>y<.899?0x60303a:c,
+    trim({band,strip,cream,gold}){
+      for(const s of [-1,1]){
+        strip(.943,1.415,()=>s*.48,.064,gold)
+        strip(.943,1.415,()=>s*.65,.024,cream)
+      }
+      band(.913,.042,cream)
+      band(1.379,.023,gold,.013)
+    }
+  },
+  13:{ // Asante-Akan strip weave
+    hem:.437,flare:.25,
+    color:(y,a,c)=>{
+      const section=Math.floor(9*a/Math.PI)
+      if(section%3===0)return green
+      if(Math.floor(16*y+section/2)%3===0)return section%2?red:blue
+      return c
+    },
+    trim({band,strip,dark,gold}){
+      for(const y of [.527,.785,1.04,1.302])band(y,.017,dark)
+      strip(.979,1.426,y=>2.9*(y-1.215),.081,gold,.014)
+    }
+  },
+  14:{ // Ethiopian wrap
+    hem:.428,flare:.258,pleat:.006,
+    trim({strip,band,cream}){
+      for(const y of [.507,1.371]){
+        band(y,.035,green)
+        band(y+.034,.011,red)
+      }
+      const edge=y=>2.15*(1.106-y)
+      strip(.605,1.423,edge,.205,cream,.015)
+      strip(.606,1.423,edge,.058,green,.02)
+    }
+  },
+  15:{ // Meroitic cotton
+    hem:.516,flare:.244,
+    trim({band,strip,waist}){
+      for(const y of [.578,.625,1.396])band(y,.023,blue)
+      band(waist,.061,blue)
+      strip(waist+.061,1.402,()=>0,.063,blue)
+    }
+  },
+  16:{ // Achaemenid pleats
+    hem:.468,flare:.269,pleat:.008,
+    drape:(y,a)=>y<.98?.012*(.98-y)*Math.cos(22*a):0,
+    trim({band,waist,gold,dark}){
+      band(waist,.115,dark)
+      for(const y of [.539,waist+.008,waist+.089,1.394])band(y,.014,gold,.016)
+    }
+  },
+  17:{ // Scythian coat
+    hem:.63,flare:.241,
+    color:(y,a,c)=>y>1.05&&checks(y,a)%3===0?0x845d43:c,
+    trim({band,strip,waist,dark,gold}){
+      for(const side of [-1,1])strip(.668,1.431,y=>side*(.064+Math.max(0,y-1.24)*2.1),.039,gold)
+      band(waist,.057,dark,.018)
+    }
+  },
+  18:{ // Sumerian fleece
+    hem:.454,flare:.271,
+    drape:(y,a)=>y<.983?.015*Math.abs(Math.sin(16*a+3*y))*Math.sin(24*(y-.456))**2:0,
+    color:(y,a,c)=>y<.975?0xdfd1ac:c,
+    trim({band,waist,dark,level}){
+      band(waist,.043,dark)
+      if(level<2)for(let i=0;i<4;i++)band(.54+i*.13,.023,0xb19875)
+    }
+  },
+  19:{ // Minoan waist panel
+    hem:.586,flare:.244,
+    color:(y,a,c)=>y<.978?blue:c,
+    trim({band,strip,waist,gold,cream}){
+      strip(.623,waist,()=>0,.34,cream)
+      for(const side of [-1,1])strip(.623,waist,()=>side*.26,.044,red,.015)
+      band(waist,.082,gold)
+      band(waist+.028,.025,red,.014)
+    }
+  },
+  20:{ // Phoenician dye borders
+    hem:.507,flare:.241,
+    trim({band,strip,waist,cream}){
+      band(.565,.08,purple)
+      band(.592,.013,cream,.015)
+      strip(.645,1.42,()=>-.58,.12,purple)
+      band(waist,.043,purple,.018)
+    }
+  },
+  21:{ // Babylonian drape over the working tunic
+    hem:.446,flare:.253,pleat:.006,
+    color:(y,a,c)=>y>1.13-.27*Math.sin(a)?0xbe9d6d:c,
+    trim({band,strip,gold,dark}){
+      const edge=y=>3.16*(1.135-y)
+      strip(.813,1.428,edge,.124,dark)
+      strip(.814,1.428,edge,.052,gold,.016)
+      for(const y of [.532,.592])band(y,.022,gold)
+    }
+  }
 }

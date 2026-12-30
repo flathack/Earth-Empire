@@ -1,3 +1,4 @@
+import {kernel} from './kernel.js'
 import {epochs} from './epochs.js'
 import {hasBonus,toggleBonus,bonuses,budget,choiceVersion,points,presetChoice,presets,soloMode,validChoice} from './civilizations.js'
 
@@ -24,6 +25,11 @@ export function civilizationEditor(emit,previewCitizens){
   function draw(){
     cancelAnimationFrame(frame)
     if(preview.hidden)return
+    const heritage=kernel.civ_wardrobe(choice.profile==='AoC',choice.preset)
+    for(const option of age.options){
+      const specific=kernel.figure_textile(heritage,Number(option.value))
+      option.text=option.dataset.label+(specific?say(' · Gewand',' · Costume'):'')
+    }
     frame=requestAnimationFrame(()=>{
       if(!dialog.open)return
       const epoch=Number(age.value)
@@ -98,7 +104,9 @@ export function civilizationEditor(emit,previewCitizens){
       age.replaceChildren()
       for(let n=1;n<=(settings.profile==='AoC'?15:14);n++){
         const label=epochs[n][english?'en':'de']+(n===start?' · Start':'')
-        age.add(new Option(label,n,false,n===start))
+        const option=new Option(label,n,false,n===start)
+        option.dataset.label=label
+        age.add(option)
       }
     }
     presetsMenu.setAttribute('aria-label',say('Volk','Civilization'))

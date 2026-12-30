@@ -103,8 +103,10 @@ try {
         const e={id,type:soldier?'soldier':'villager',unit:soldier?'spearman':'',
           order:{type:moving?'move':soldier?'attack':'gather'}}
         const pair=Math.floor(i/2)
-        const [nation,age]=[[3,4],[18,5],[16,6],[17,7],[23,8],[28,7]][pair%6]
-        const node=woven?people.person(soldier,0x4398cc,Math.floor(pair/6),'spear',e.unit,age,nation):hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
+        const textiles=[[3,4],[18,5],[16,6],[17,7],[23,8],[28,7],
+          [7,6],[30,7],[29,5],[19,8],[22,7],[20,4],[9,4],[37,4],[21,3],[31,4],[24,4],[36,4]]
+        const [nation,age]=textiles[pair%textiles.length]
+        const node=woven?people.person(soldier,0x4398cc,Math.floor(pair/textiles.length),'spear',e.unit,age,nation):hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
           people.person(soldier,0x4398cc,id,'spear',e.unit)
         people.detail?.(node,distance,lite)
         // Submit all meshes even at near zoom where the outer ranks get clipped.

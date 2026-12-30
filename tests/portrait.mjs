@@ -65,14 +65,19 @@ try{
     }
     const line=[1,1,6,6,2,2].map((h,i)=>person(false,0x4398cc,[1,3,2,4,0,5][i],'spear','villager',h===2?7:4,h))
     const coats=[3,18,16,17,23,28].map((h,i)=>person(false,0x4398cc,[1,3,2,4,0,5][i],'spear','villager',[4,5,6,7,8,7][i],h))
+    const groups={lineup:line,coats}
+    for(const [name,rows] of Object.entries({
+      wraps:[[7,6],[30,7],[29,5],[19,8],[22,7],[20,4]],
+      folds:[[9,4],[37,4],[21,3],[31,4],[24,4],[36,4]]
+    }))groups[name]=rows.map(([h,age],i)=>person(false,0x4398cc,[4,1,3,2,0,5][i],'spear','villager',age,h))
     const slope=x=>x*.18
     window.lineup=({hill,woven})=>{
       renderer.setSize(innerWidth,innerHeight)
       camera.aspect=innerWidth/innerHeight
       camera.updateProjectionMatrix()
       scene.remove(...actors)
-      const models=woven?coats:line
-      scene.remove(...line,...coats)
+      const models=groups[woven]
+      scene.remove(...Object.values(groups).flat())
       scene.add(...models)
       ground.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(hill?-.18:0,1,0).normalize())
       models.forEach((root,i)=>{
@@ -98,9 +103,9 @@ try{
     assert.deepEqual(errors,[])
   }
   await page.setViewportSize({width:1920,height:1080})
-  for(const woven of [false,true])for(const hill of [false,true]){
+  for(const woven of ['lineup','coats','wraps','folds'])for(const hill of [false,true]){
     await page.evaluate(options=>window.lineup(options),{hill,woven})
-    await page.screenshot({path:dir+(woven?hill?'/coats-hill.png':'/coats.png':hill?'/hill.png':'/lineup.png')})
+    await page.screenshot({path:dir+'/'+(hill?(woven==='lineup'?'hill':woven+'-hill'):woven)+'.png'})
     assert.deepEqual(errors,[])
   }
 }finally{await browser.close()}

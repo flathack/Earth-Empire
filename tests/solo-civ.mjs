@@ -58,6 +58,18 @@ try{
       assert.ok(label.startsWith(preset),label)
       assert.ok(total>3000&&total<70000,preset)
     }
+    const samples=profile==='EE'?[[7,5],[19,8],[20,4],[9,4],[21,3]]:[[9,6],[8,5],[1,7],[16,4],[10,4],[3,4],[15,4]]
+    for(const [preset,epoch] of samples){
+      await p.selectOption('#civ-presets',String(preset))
+      const marker=lang==='de'?'Gewand':'Costume'
+      assert.ok((await age.locator('option[value="'+epoch+'"]').innerText()).includes(marker))
+      assert.ok(!(await age.locator('option[value="1"]').innerText()).includes(marker))
+      await age.selectOption(String(epoch))
+      const wearing=await frame()
+      assert.ok(wearing.tones.every(n=>n>40),wearing.label)
+      if(preset===19||preset===9)await p.screenshot({path:dir+'/fabric-'+profile+'-'+preset+'.png'})
+    }
+    await age.selectOption('7')
     await p.selectOption('#civ-presets',profile==='EE'?'17':'2')
     for(const width of [390,960,1280]){
       await p.setViewportSize({width,height:width===960?660:800})

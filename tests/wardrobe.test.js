@@ -77,7 +77,19 @@ test('woven garments follow the selected EE and AoC presets in every detail leve
   const {kernel}=await import('../web/kernel.js')
   const rows=[
     ['Romans',4,5],['Norse',5,6],['Mongols',6,6],
-    ['Japanese',7,8],['Koreans',7,8],['Chinese',7,8]
+    ['Japanese',7,8],['Koreans',7,8],['Chinese',7,8],
+    ['Maya',5,7],
+    ['Aztecs',6,7],
+    ['Zapotecs',5,7],
+    ['Akan',8,8],
+    ['Ethiopians',7,8],
+    ['Kushites',4,5],
+    ['Persians',4,4],
+    ['Scythians',4,4],
+    ['Sumerians',3,4],
+    ['Minoans',4,4],
+    ['Phoenicians',4,4],
+    ['Babylonians',4,4]
   ]
   const all=[...presets.EE,...presets.AoC]
   for(const [i,[nation,first,last]] of rows.entries()){
