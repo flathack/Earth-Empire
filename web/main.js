@@ -115,6 +115,8 @@ canvas.addEventListener('webglcontextlost',event=>{
   $('lost').querySelector('p').textContent=t('Grafikverbindung verloren. Die Partie läuft weiter.')
   $('lost').hidden=false
   $('actions').inert=true
+  $('production-queue').inert=true
+  $('navigation').inert=true
   $('box').hidden=true
 })
 canvas.addEventListener('webglcontextrestored',()=>{
@@ -124,6 +126,8 @@ function resumeInput(){
   graphicsLost=false
   $('lost').hidden=true
   $('actions').inert=false
+  $('production-queue').inert=false
+  $('navigation').inert=false
 }
 $('reload').onclick=()=>{
   const url=new URL(location.href)
@@ -206,7 +210,7 @@ const signals=teamSignals({lang,scene,sound,notice,
     scene.preview(null)
   },
   send(packet){
-    if(ws?.readyState===WebSocket.OPEN&&!replay.active()&&!graphicsLost)ws.send(JSON.stringify(packet))
+    if(ws?.readyState===WebSocket.OPEN&&!replay.active()&&!graphicsLost&&!scene.contextLost())ws.send(JSON.stringify(packet))
   },
 })
 const heritage=$('heritage-open')
@@ -1340,6 +1344,7 @@ function endGesture(){
 // Install only after the scene and gesture state have been initialized.
 canvas.addEventListener('webglcontextlost',()=>{
   cancelLanding()
+  signals.cancel()
   endGesture()
   if(building||rallySite)notice('')
   building=false
@@ -1357,7 +1362,7 @@ function dragMarch(e){
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
-  if(!game||graphicsLost||e.button===2&&replay.active())return
+  if(!game||graphicsLost||scene.contextLost()||e.button===2&&replay.active())return
   if(landingShip!==null){
     if(e.button===0||e.button===2)landAt(scene.ground(e.clientX,e.clientY))
     return
@@ -1381,7 +1386,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointercancel=endGesture
 canvas.onpointerup=e=>{
-  if(!start||graphicsLost)return
+  if(!start||graphicsLost||scene.contextLost())return
   const [u,v]=start,x=e.clientX,y=e.clientY
   if(e.button===2)dragMarch(e)
   if(e.button===2&&anchor&&direction!==null){

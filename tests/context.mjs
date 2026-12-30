@@ -9,6 +9,8 @@ const modes={
 const mode=process.argv[2]??'software'
 if(!Object.hasOwn(modes,mode))throw Error('Choose software, default or vulkan')
 const args=modes[mode],lite=mode==='software'||!!process.env.LITE
+const large=process.env.LARGE==='1'
+const views=large?[['normal',0],['detail',-1150],['overview',700]]:[['normal',0],['normal',0]]
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args,headless:!process.env.PROFILE_HEADED})
 try{
   const page=await browser.newPage({viewport:{width:800,height:600}})
@@ -17,21 +19,29 @@ try{
   page.on('websocket',socket=>connections.push(socket))
   page.on('websocket',socket=>socket.on('framesent',({payload})=>{
     const packet=JSON.parse(payload)
-    if(packet.type==='command')orders.push([packet.seq,packet.cmd.type])
+    if(packet.type==='command'||packet.type==='flare')orders.push([packet.seq??0,packet.cmd?.type??packet.type])
   }))
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?'+(lite?'lite&':'')+'fps=0.1&room=context-'+Date.now())
+  const mapQuery=large?'mapType=generated&terrainKind=1&mapSize=7&seed=42&':''
+  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?'+mapQuery+(lite?'lite&':'')+'fps=0.1&room=context-'+Date.now())
   await page.locator('#status').getByText(/online/).waitFor({state:'attached'})
   const renderer=await page.evaluate(()=>{
     const canvas=document.getElementById('world'),gl=canvas.getContext('webgl2')
     const info=gl.getExtension('WEBGL_debug_renderer_info')
     return gl.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)
   })
-  console.log({renderer,lite,version:browser.version(),args})
+  console.log({renderer,lite,large,version:browser.version(),args})
   if(mode==='vulkan'&&process.env.REQUIRE_NVIDIA)assert.match(renderer,/NVIDIA/)
   if(mode==='software')assert.match(renderer,/swiftshader/i)
   const citizen=page.locator('#actions button').filter({hasText:/Bürger/})
-  for(let i=0;i<2;i++){
+  let previousWheel=0
+  for(let i=0;i<views.length;i++){
+    const [viewName,wheel]=views[i]
+    if(wheel!==previousWheel){
+      await page.mouse.move(400,300)
+      await page.locator('#world').dispatchEvent('wheel',{deltaY:wheel-previousWheel,deltaMode:0})
+      previousWheel=wheel
+    }
     // Start a real rally gesture, then keep the pointer down until recovery.
     await page.mouse.move(350,255)
     await page.mouse.down({button:'right'})
@@ -40,7 +50,9 @@ try{
       const lost=document.getElementById('lost')
       window.recovery={}
       canvas.addEventListener('webglcontextrestored',()=>{
-        recovery.blocked=!lost.hidden&&document.getElementById('actions').inert
+        recovery.blocked=!lost.hidden&&document.getElementById('actions').inert&&
+          document.getElementById('production-queue').inert&&
+          document.getElementById('navigation').inert
         button.dispatchEvent(new MouseEvent('click'))
         const observer=new MutationObserver(()=>{
           if(!lost.hidden)return
@@ -59,6 +71,8 @@ try{
     })
     await page.locator('#lost').waitFor()
     assert.equal(await page.locator('#actions').evaluate(el=>el.inert),true)
+    assert.equal(await page.locator('#production-queue').evaluate(el=>el.inert),true)
+    assert.equal(await page.locator('#navigation').evaluate(el=>el.inert),true)
     await citizen.dispatchEvent('click')
     await page.locator('#map').dispatchEvent('contextmenu',{clientX:80,clientY:80})
     assert.deepEqual(orders,[])
@@ -66,8 +80,8 @@ try{
     await page.locator('#lost').waitFor({state:'hidden'})
     await page.mouse.up({button:'right'})
     const recovery=await page.evaluate(()=>window.recovery)
-    assert.ok(recovery.blocked&&recovery.shades>32,JSON.stringify(recovery))
-    console.log('Restored',i+1,recovery)
+    assert.ok(recovery.blocked&&recovery.shades>32,JSON.stringify({viewName,recovery}))
+    console.log('Restored',i+1,viewName,recovery)
     assert.deepEqual(orders,[])
   }
   await page.getByRole('button',{name:/Bürger/}).click()
@@ -76,7 +90,7 @@ try{
   assert.equal(connections.length,1)
   assert.deepEqual(errors,[])
   // Recovery is a success for the game, but invalidates a GPU measurement.
-  assert.deepEqual(probe.report.events,Array(2).fill(['webglcontextlost','webglcontextrestored']).flat())
+  assert.deepEqual(probe.report.events,Array(views.length).fill(['webglcontextlost','webglcontextrestored']).flat())
   await assert.rejects(probe.check('#world'),/WebGL failure/)
   await page.close()
   const fresh=await browser.newPage({viewport:{width:980,height:700}})

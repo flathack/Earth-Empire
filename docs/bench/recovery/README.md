@@ -59,6 +59,28 @@ done
 
 Den getrennten Softwaretest mit `env -u VK_DRIVER_FILES node tests/device-loss.mjs software` ausführen. Für die wiederholte Messung mit einer anderen Chromium-Version den Pfad zur ausführbaren Datei über `CHROMIUM` setzen.
 
+## Großkarte (1024 m) über drei Kamerahöhen und erweiterte Eingabesperre
+
+Am 30.12.2026 auf Basis von `f636961` gegen das native Release-Gateway `target/release/earth-web` in Chromium 161.0.8219.4 (Linux, Ryzen 9 9900X3D, RTX 4090, Treiber 620.85.02) nachgeprüft. Bei `webglcontextlost` sperrt [main.js](../../../web/main.js) jetzt zusätzlich `#production-queue` und `#navigation` per `inert`, bricht eine aktive Teamsignal-Zielwahl (`signals.cancel()`) ab und blockiert `signals.send()`, `canvas.onpointerdown` und `canvas.onpointerup` bereits bei synchronem `scene.contextLost()`. [tests/context.mjs](../../../tests/context.mjs) prüft zusätzlich mit `LARGE=1` die 1024 m breite Binnenmeerkarte (`mapType=generated&terrainKind=1&mapSize=7&seed=42`) über alle drei Kamerahöhen (`normal`, `detail`, `overview`, jeweils 800 × 600, in Lite intern 520 × 390) einschließlich fehlender `command`- und `flare`-Pakete während der Sperre.
+
+| Karte und Pfad | Wiederhergestellt | Kanalwerte (normal / detail / overview) | Befehle / Signale während Sperre | Bürgeraufträge danach |
+| --- | ---: | --- | ---: | ---: |
+| Fluss · SwiftShader, Lite | 2/2 | 197 und 197 | 0 | 1 |
+| Fluss · NVIDIA Vulkan 1.4.357 | 2/2 | 197 und 196 | 0 | 1 |
+| Fluss · NVIDIA Vulkan 1.4.357, Lite | 2/2 | 196 und 196 | 0 | 1 |
+| Binnenmeer 1024 m · SwiftShader, Lite | 3/3 | 194 / 217 / 185 | 0 | 1 |
+| Binnenmeer 1024 m · NVIDIA Vulkan 1.4.357 | 3/3 | 197 / 214 / 187 | 0 | 1 |
+| Binnenmeer 1024 m · NVIDIA Vulkan 1.4.357, Lite | 3/3 | 196 / 217 / 189 | 0 | 1 |
+
+Im selben Lauf bestanden die getrennten WebGPU-Wechsel (`tests/device-loss.mjs`): RTX 4090 (`nvidia / lovelace`, Hardware-Adapter) mit 200 Einheiten, 229 Kanalwerten, 0 abweichenden Bytes und 0 WebGL-Verlusten sowie SwiftShader (`google / swiftshader`, Fallback-Adapter) mit 228 Kanalwerten, 0 abweichenden Bytes und 0 WebGL-Verlusten.
+
+```bash
+icd=/usr/share/vulkan/icd.d/nvidia_icd.json
+env -u VK_DRIVER_FILES LARGE=1 node tests/context.mjs software
+VK_DRIVER_FILES="$icd" REQUIRE_NVIDIA=1 LARGE=1 node tests/context.mjs vulkan
+VK_DRIVER_FILES="$icd" REQUIRE_NVIDIA=1 LITE=1 LARGE=1 node tests/context.mjs vulkan
+```
+
 ## Wiederholte Starts auf RTX 5070 Ti
 
 Mit Linux-Treiber 620.85.02 und dem Spiel aus de69bd8 wurden nach einzelnen erfolgreichen Starts zwei Reihen zu jeweils sechs Versuchen durchgeführt. Die Reihen liefen nacheinander. Innerhalb jeder Reihe wechselten sich Chromium 151.0.7922.34 und 161.0.8219.4 ab. Beide verwendeten ANGLE mit Vulkan und denselben Docker-Endpunkt. Ein früher WebGL-Verlust macht den gesamten Test ungültig, auch wenn beide WebGPU-Bilder übereinstimmen.
