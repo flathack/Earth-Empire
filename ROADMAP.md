@@ -10,6 +10,8 @@
 
 [Modellkatalog #366](docs/modelle/README.md) erfasst Bestand und offene Motive. Externe Modelle werden unter [#85](https://github.com/flathack/Earth-Empire/issues/85) einzeln geprüft und integriert.
 
+In freien AoC-Partien schützen die Slawen mit [Palisaden](docs/voelker.md#palisaden) ein Zentrum oder einen Wachturm in Epoche I bis VI für 120 Takte (#83).
+
 Die Azteken [tarnen 37 Truppentypen](docs/voelker.md#tarnung) nach zehn Sekunden Ruhe (#354). Die [Zielsuche](docs/bench/README.md#zielwahl-bei-tarnung) prüft verdeckte Kontakte je Spieler (#355). Die genaue Verzögerung ist offen (#356).
 
 Die Babylonier setzen in freien AoC-Partien [getarnte Priester](docs/voelker.md#gesandte) ein (#351). Die Naherkennung ist vorläufig (#353). Der [Gebäudeabgleich](docs/gebaeudeforschung.md) prüft 420 Messwerte und nennt Lücken (#352).

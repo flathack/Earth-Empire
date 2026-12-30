@@ -38,6 +38,7 @@ pub mod navigation;
 pub mod navy;
 pub mod orbit;
 pub mod palette;
+pub mod palisades;
 pub mod placement;
 pub mod plains;
 #[cfg(target_arch = "wasm32")]

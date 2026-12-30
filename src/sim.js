@@ -1,3 +1,5 @@
+import {palisadesAvailable,palisadesReady,nextCasts,validPalisadesOrder,palisadesArmor} from '../web/palisades.js'
+import {siegeById} from '../web/siege.js'
 import {flamingBow} from '../web/flaming.js'
 import {updateCover} from './camouflage.js'
 import {concealed} from './emissaries.js'
@@ -238,6 +240,12 @@ export function command(game,owner,cmd,chainStart) {
   const p = game.players[owner]
   const candidate = game.entities.find(e=>e.id===cmd.target)
   const target=concealed(game,owner,candidate)?undefined:candidate
+  if(type==='palisades'){
+    if(!validPalisadesOrder(cmd)||units[0].buildLeft||!palisadesAvailable(game,units[0])||
+      !palisadesReady(p.palisadeCasts,game.tick))return 'invalid'
+    p.palisadeCasts=nextCasts(p.palisadeCasts,game.tick,units[0].id)
+    return null
+  }
   if(type==='openGate'){
     if(![3,4].includes(game.forts)||cmd.ids.length!==1||cmd.target!==undefined||kind!=='gate')return 'invalid'
     return openGate(game,units[0])
@@ -655,6 +663,7 @@ function hit(game,attacker,target,zones=[]){
     attackLevels:attacker.due?attacker.levels??0:levels(profile,game.players[attacker.owner],byId.get(attacker.unit)),
     defenseMask:game.players[target.owner]?.civilization?.mask,
     defenseLevels:levels(profile,game.players[target.owner],byId.get(target.unit)),
+    extraArmor:palisadesArmor(game,target,siegeById.has(attacker.unit)),
     morale:target.shaken?0:Math.max(target.morale??0,moraleFor(zones,target)),
     computerDifficulty:game.roles?.[attacker.owner]==='computer'?game.settings.difficulty:undefined
   })

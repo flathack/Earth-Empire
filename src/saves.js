@@ -1,3 +1,4 @@
+import {palisadesPreset,palisadesReady,nextCasts,validPalisadesOrder} from '../web/palisades.js'
 import {flamingPreset} from '../web/flaming.js'
 import {validCover} from './camouflage.js'
 import {camouflageWait} from '../web/camouflage.js'
@@ -93,7 +94,11 @@ function validateTimeline(game,replay){
   const start=replay?replay.initial?.game?.tick:game.tick
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(game.tick)||
     !kernel.save_tick(start,start,game.tick,false))throw new IncompatibleSave('Ungültiger Spielzeitpunkt')
-  if(!replay)return
+  if(!replay){
+    if(game.players.some(p=>p?.palisadeCasts!==undefined))throw new IncompatibleSave('Palisaden ohne Verlauf')
+    return
+  }
+  const casts=new Map()
   for(const name of ['orders','checks']){
     const entries=replay[name]
     if(!Array.isArray(entries))throw new IncompatibleSave('Unvollständige Wiederholung')
@@ -113,6 +118,12 @@ function validateTimeline(game,replay){
         if(!allowed||!Array.isArray(ids)||ids.length!==1||!Number.isSafeInteger(ids[0])||
           !Number.isSafeInteger(target)||target<=0||target===ids[0])
           throw new IncompatibleSave('Ungültiger Heldenbefehl')
+      }
+      if(name==='orders'&&entry.cmd.type==='palisades'){
+        const {player,tick,cmd}=entry
+        if(game.players[player]?.palisades!==1||!validPalisadesOrder(cmd)||!palisadesReady(casts.get(player),tick))
+          throw new IncompatibleSave('Ungültiger Palisadenbefehl')
+        casts.set(player,nextCasts(casts.get(player),tick,cmd.ids[0]))
       }
       if(name==='orders'&&entry.cmd.type==='openGate'){
         const cmd=entry.cmd
@@ -135,6 +146,11 @@ function validateTimeline(game,replay){
       previous=entry.tick
     }
   }
+  game.players.forEach((p,seat)=>{
+    if(replay.initial.game.players?.[seat]?.palisadeCasts!==undefined||
+      JSON.stringify(p?.palisadeCasts)!==JSON.stringify(casts.get(seat)))
+      throw new IncompatibleSave('Ungültiger Palisadenverlauf')
+  })
 }
 
 function validLevels(unit,n){
@@ -537,6 +553,9 @@ export function checkSave(data){
       if(p?.exploration!==game.players[seat]?.exploration||p?.exploration!==undefined&&
         (p.exploration!==1||!explorationPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Erkundung')
+      if(p?.palisades!==game.players[seat]?.palisades||p?.palisades!==undefined&&
+        (p.palisades!==1||!palisadesPreset(snapshot.settings?.profile,p.civilization?.preset)))
+        throw new IncompatibleSave('Ungültige Palisaden')
     }
     if(snapshot.surveys!==undefined&&(!snapshot.tick||!Array.isArray(snapshot.surveys)||snapshot.surveys.some(s=>{
       const p=snapshot.players[s?.owner]

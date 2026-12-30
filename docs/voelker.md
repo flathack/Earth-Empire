@@ -135,3 +135,13 @@ Das lokale AoC-Handbuch (S. 17) nennt Griechenland und III–VI. Die Readme (Zei
 - Nach dem WASM-Build vergleicht `node tools/check-flaming.mjs` die drei Typwechsel mit den privaten Kampftabellen und liest den möglichen Wahrscheinlichkeitswert.
 - `node --test tests/flaming.test.js` prüft unter anderem Flugzeit, Tempelschutz, Folgeschäden, beschädigte Spielstände und Replay. Bestehende Partien ohne das Spielermerkmal `flaming` behalten das bisherige Verhalten.
 - `node tests/flaming.mjs` prüft im Docker-Spiel mit zwei Browsern die Auswahl, Ausbildung, Wiederverbindung, den Angriff und den Brand.
+
+## Palisaden
+
+In neuen freien AoC-Partien mit **Hochwald · Slawen** (Vorlage 12) eine fertige Siedlung, ein Stadtzentrum, eine Hauptstadt oder einen Wachturm auswählen und **Palisaden** drücken. Das einzelne Gebäude erhält in Epoche I bis VI für 120 Takte +4 Rüstung. Bei normalem Tempo sind das zwölf Sekunden. Belagerungswaffen und laufender Brandschaden umgehen den Schutz. Ab Epoche VII entfällt der Bonus.
+
+Nach 100 Takten kann der Spieler erneut ein Gebäude schützen. Zwei Gebäude können daher 20 Takte gleichzeitig geschützt sein. Erneutes Aktivieren am selben Gebäude verlängert den Schutz ohne zusätzlichen Rüstungsbonus. Die Auswahl zeigt den aktiven Bonus. Gegner sehen weder die Vorlage noch die Aktivierungszeiten.
+
+[Dauer und Abklingzeit](../crates/earth-sim/src/orbit/powers.rs) und [Rüstungswirkung](../crates/earth-sim/src/orbit.rs) stammen aus dem eigenen [AoC-Szenario](weltraum.md). Die Zuordnung zu den Slawen, die Einbeziehung der Siedlung und die Zahlenwerte sind vorläufig. Der Vergleich mit der Gold Edition steht aus. Die Fähigkeit errichtet keine Mauer.
+
+Der Befehl `palisades` in Version 1 setzt die Spielerrevision `palisades: 1` voraus. Alte Partien bleiben ohne diese Fähigkeit. Beim Laden prüft der Server die letzten beiden Aktivierungen gegen die aufgezeichneten Befehle. [Simulationstests](../tests/palisades.test.js) vergleichen direkte Treffer, Rammbock, Katapult und Brand sowie Spielstand und Replay. [Chromium](../tests/palisades.mjs) prüft Auswahl, Aktivierung und Neuladen auf Deutsch und Englisch sowie das Grundspiel als Gegenprobe.

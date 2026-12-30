@@ -1,3 +1,4 @@
+import {palisadesAvailable,palisadesReady,palisadesArmor,palisadesHint,palisadesLabel} from './palisades.js'
 import {siteLimit,miningHint} from './mining.js'
 import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
@@ -246,6 +247,9 @@ heritage.onclick=()=>{
   const exploration=$('heritage-exploration')
   exploration.hidden=game.players[player].exploration!==1
   exploration.textContent=exploration.hidden?'':explorationHint(lang)
+  const palisades=$('heritage-palisades')
+  palisades.hidden=game.players[player].palisades!==1
+  palisades.textContent=palisades.hidden?'':palisadesHint(lang)
   const expansion=$('heritage-expansion')
   expansion.hidden=foundation(game,player)!=='town'
   expansion.textContent=expansion.hidden?'':expansionHint(lang)
@@ -487,6 +491,10 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     $('info').textContent+=' · '+t('Reichweite')+' '+citizenRange(p).toLocaleString(lang)+' m'
   if(e?.type==='tower'&&e.owner===player&&fortSupported(game.forts))
     $('info').textContent+=' · '+towerStats(p)
+  if(e?.owner===player){
+    const bonus=palisadesArmor(game,e)
+    if(bonus)$('info').textContent+=' · '+palisadesLabel(lang,bonus)
+  }
   if(game.shipyard&&e?.owner===player&&operationalDock(e))
     $('info').textContent+=' · '+dockInfo(kernel.shipyard_rate(dockLevel(p)))
   if(e?.owner===player&&repairCoverage(game,e)){
@@ -725,7 +733,9 @@ function refresh(){
     return {role:line===warriors?'warrior':'strategist',successor:promoting?null:successor,
       recruit:heroReady&&line[warriorRank(game,player,line)-3]}
   }):[]
-  const signature=[queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const palisades=e?.owner===player&&ids.length===1&&!e.buildLeft&&palisadesAvailable(game,e)
+  const readyPalisades=palisades&&palisadesReady(p.palisadeCasts,game.tick)
+  const signature=[readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
@@ -894,6 +904,12 @@ function refresh(){
   if(e.buildLeft){
     action('cancel',t('Bau abbrechen')+' · '+shortcut('abandon',t),()=>send('abandon'))
     return
+  }
+  if(palisades){
+    const button=action('palisades',lang==='de'?'Palisaden · 12 s':'Palisades · 12 s',
+      ()=>send('palisades',{version:1}),'wall')
+    button.disabled=!readyPalisades
+    button.title=palisadesHint(lang)
   }
   if(wall){
     const de=lang==='de'

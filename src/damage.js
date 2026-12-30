@@ -168,8 +168,8 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
     kernel.attribute_value(targetObjectID,options.defenseLevels,4+attacker.weapon,armor):armor
   // Only the first three weapons have purchased ranks. The civilization
   // armor multiplier also applies to an existing gun, laser or missile shield.
-  const shield=options.defenseMask?
-    troopStat(options.defenseMask,targetObjectID,4,protection):protection
+  const shield=(options.defenseMask?
+    troopStat(options.defenseMask,targetObjectID,4,protection):protection)+(options.extraArmor??0)
   return kernel.direct_damage(strength,shield,attacker.weapon,target.weapon,percent,
     morale,moraleLimit,roundingMode(rounding),
     options.objectClass===5?options.heightDifference:NaN,
