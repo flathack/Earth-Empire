@@ -113,6 +113,16 @@ In Chromium liefen die Flugdeckprüfung, die Epochenwechsel von Tempel, Hospital
 | Regeln und KI | [Gegenklassen je Epoche](https://github.com/flathack/Earth-Empire/pull/438), [Ersatzarbeiter auf Karte 211](https://github.com/flathack/Earth-Empire/pull/439), [Jägerstufen in XI](https://github.com/flathack/Earth-Empire/pull/440) | Typwechsel mit privaten Tabellen prüfen. Einzelkarten liefern keine allgemeine Regel für Startplatzvorteile. |
 | Leistung | [Gemischtes Gefecht mit zwei Clients und sechs KI-Spielern](https://github.com/flathack/Earth-Empire/pull/442) | Längere Partien mit größeren Flotten, weitere Browser und Versionswechsel |
 
+### Gemeinsamer Lauf mit den Folgeänderungen
+
+Auf `6ac9cae` wurden #431 bis #456 in aufsteigender Reihenfolge in einer separaten Arbeitskopie zusammengeführt. [#456](https://github.com/flathack/Earth-Empire/pull/456) ordnet die Anleitung zum Serverwechsel vor den Browserfällen ein. Dadurch bleiben beide Anleitungen aus #442 und #456 beim automatischen Zusammenführen erhalten.
+
+Nach `npm ci` bestanden 1.954 JavaScript- und 458 Rust-Tests, Formatierung sowie Clippy für Workspace und WASM. Geprüft wurden dabei auch die [Bonuspaare](https://github.com/flathack/Earth-Empire/pull/448), [Hospitalstufen](https://github.com/flathack/Earth-Empire/pull/452), [Wundersiege](https://github.com/flathack/Earth-Empire/pull/454) und [älteren Speicherformate](https://github.com/flathack/Earth-Empire/pull/455).
+
+Der Serverwechsel von `7269ce4` gelang auch mit allen Änderungen zusammen. In EE XIV und AoC XV erreichten die Jäger die Patrouille, alle sechs Speicherstände stimmten mit ihren Replays überein. Chromium prüfte die [Tastenbelegung](https://github.com/flathack/Earth-Empire/pull/444) auf Deutsch und Englisch bei vier Fensterbreiten von 640 bis 1.280 Pixeln. Kein geprüftes Bedienelement lief über den Rand.
+
+Die Browsertests `age-hud.mjs` und `sound.mjs` bestanden am nativen Server mit Chromium 161.0.8219.4. Nach Bau, Abbruch und erneutem Auftrag erreichten beide Partien die nächste Epoche (EE IV und AoC XV). In beiden Sprachen meldete der [Tontest](https://github.com/flathack/Earth-Empire/pull/447) jeweils neun Audiostarts.
+
 ### Voraussetzungen für die übrigen Vergleiche
 
 - Für die [Referenzmessungen](docs/recherche/README.md) werden spielbare Gold-Installationen beider Profile benötigt. Die Projektläufe liefern eigene Messwerte. Für Forschung, Ressourcenerträge, Gebäudesicht, KI-Ausgaben und Kampfregeln bleiben die jeweiligen Originalwerte offen.
