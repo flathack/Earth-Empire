@@ -5,7 +5,7 @@ import {kernel} from './kernel.js'
 const thigh=.435,calf=.38,sole=.075,heel=-.085,toe=.185
 const stride=1.36,stance=.56,tau=2*Math.PI
 const xAxis=new Vector3(1,0,0),zAxis=new Vector3(0,0,1)
-const rotation=new Quaternion()
+const rotation=new Quaternion(),soleRotation=new Quaternion()
 const motion=new WeakMap()
 const smooth=t=>t*t*(3-2*t)
 
@@ -110,10 +110,13 @@ function solve(leg,point,hipX,hipY,hipZ){
   shin.rotation.x=knee
   // Cancel both joints before applying the world-relative boot pitch.
   if(boot){
-    boot.quaternion.setFromAxisAngle(xAxis,-hip-knee)
+    // Object3D synchronizes Euler angles on every quaternion mutation.
+    // Compose in the same order and publish just the final orientation.
+    soleRotation.setFromAxisAngle(xAxis,-hip-knee)
       .multiply(rotation.setFromAxisAngle(zAxis,-roll))
-    if(point.tilt)boot.quaternion.multiply(point.tilt)
-    boot.quaternion.multiply(rotation.setFromAxisAngle(xAxis,point.pitch))
+    if(point.tilt)soleRotation.multiply(point.tilt)
+    soleRotation.multiply(rotation.setFromAxisAngle(xAxis,point.pitch))
+    boot.quaternion.copy(soleRotation)
   }
 }
 
@@ -177,7 +180,8 @@ export function gait(node,e,ms,moving,pose,ground){
   }
   for(let i=0;i<2;i++)solve(node.children[i],feet[i],(i?1:-1)*.098+shift,height,feet[i].hipZ)
   body.position.set(shift,height+.07,forward)
-  body.rotation.y=moving ? -.09*Math.sin(phase) : fight ? -.13+.12*effort : work ? .066*effort : rest ? .048*sway+.077*look : .018*breath
-  body.rotation.z=moving?-.033*sway:rest?.029*sway:-.016*sway
+  const yaw=moving ? -.09*Math.sin(phase) : fight ? -.13+.12*effort : work ? .066*effort : rest ? .048*sway+.077*look : .018*breath
+  const roll=moving?-.033*sway:rest?.029*sway:-.016*sway
+  body.rotation.set(body.rotation.x,yaw,roll)
   return phase
 }

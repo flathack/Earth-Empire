@@ -192,3 +192,23 @@ test('support follows rendered triangles across a highland map with a separate r
   }
   mesh.dispose()
 })
+
+test('each boot and torso synchronize one final orientation per gait sample',()=>{
+  const actor=rig(),ground=(x,z)=>.08*x-.12*z
+  const calls=[]
+  function count(object,method){
+    const original=object[method],index=calls.length
+    calls.push(0)
+    object[method]=function(...args){
+      calls[index]++
+      return original.apply(this,args)
+    }
+  }
+  for(const leg of actor.children.slice(0,2))count(leg.children[0].children[0].rotation,'setFromQuaternion')
+  count(actor.children[2].quaternion,'setFromEuler')
+  for(let i=1;i<=12;i++){
+    actor.position.z+=.05
+    gait(actor,{id:5},16*i,true,null,ground)
+    assert.deepEqual(calls,[i,i,i])
+  }
+})

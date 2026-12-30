@@ -178,3 +178,18 @@ Die [Kamerafahrten](army-palette-wasm.jsonl) mit Chromium 151 und RTX 5070 Ti er
 Zuvor lehnte jeder Angreifer dieselben versteckten Ziele einzeln ab. Rust merkt sich jetzt pro Spieler und Takt, welche Kontakte bei der Zielsuche verdeckt waren. Positionsänderungen und neue Aufklärer lösen in der Nähe eine erneute Prüfung aus. Tod, individuelle Waffenwirkung und Reichweite bleiben getrennt. Für Naherkennung in der Spielersicht wird bei Bedarf ein eigener räumlicher Index aufgebaut. Dieser verändert den Kriegsnebel nicht.
 
 Der Versuch misst ausschließlich diesen künstlichen Engpass. In Bewegung ändern sich die Erkennung und die Anzahl möglicher Ziele laufend. Die Werte erlauben keine Aussage über Browser-FPS oder eine vollständige Partie mit acht Spielern.
+
+## Gelenkdrehungen beim Gehen
+
+Bei jedem Schreiben auf ein Gelenk gleicht Three.js die Darstellungen als Eulerwinkel und Quaternion ab. Für jeden Stiefel entsteht die vollständige Drehung vor der Übergabe an Three.js. Auch die beiden Winkel des Oberkörpers werden gemeinsam gesetzt. Die Reihenfolge der Drehungen bleibt erhalten (#362).
+
+```sh
+mkdir -p build
+git show f636961:web/gait.js | sed "s|'./kernel.js'|'../web/kernel.js'|" >build/gait-before.mjs
+node tools/bench-gait.mjs
+ARMY_PROFILE=EE ARMY_RESOLUTION=1920x1080 ARMY_RUNS=1 node tests/army-camera.mjs
+```
+
+Der [isolierte Vergleich](gait-pairs.jsonl) auf dem Ryzen 7 7800X3D mit Node 26.8.1 prüft für zwölf Figuren je 32 Posen in Ruhe, im Gehen, beim Bauen und beim Angriff auf geneigtem Boden. Alle 1.536 Stichproben stimmen bei den Weltmatrizen und Animationsparametern exakt überein. Je Messreihe folgen 40 Aufwärmrunden und 200 Messpaare mit wechselnder Reihenfolge für 2.048 Gewehrschützen. Die Arrays enthalten Median, P95 und P99 in Millisekunden. Im Stand beim Angriff sank der Median in drei Messreihen von 2,23–2,50 auf 1,90–2,13 ms, in Bewegung von 3,39–3,64 auf 2,97–3,29 ms.
+
+Die Kamerafahrt [vorher](gait-before.jsonl) und [nachher](gait-after.jsonl) verwendete Chromium 151 mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080. Die drei Vergleichsbilder waren bytegleich. Auswahl, Zeigertreffer und Schatten blieben erhalten. Ein einzelner Durchlauf ergab beim Schwenk 46,36 bzw. 48,20 FPS, in der Nähe 48,78 bzw. 48,56 FPS und bei der Rückkehr 58,76 bzw. 58,55 FPS. Beim Zoom blieb die Animationszeit im P95 mit 23,6 ms über dem Budget für 60 FPS. Eine dauerhafte Verbesserung der gesamten Bildrate ist damit nicht belegt.
