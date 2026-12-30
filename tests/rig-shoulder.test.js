@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {person} from '../web/people.js'
+import {detail,person} from '../web/people.js'
 import {releaseRig} from '../web/rig.js'
 
 const cases=[[false,'','villager','villager'],[true,'spear','spearman','soldier'],[true,'rifle','marine','soldier'],[false,'','priest','priest']]
@@ -54,6 +54,40 @@ test('shoulder vertices blend between torso and upper arms without moving headge
     skin.getVertexPosition(plain,after)
     assert.ok(after.distanceTo(chest)<1e-6,unit+' chest stays still')
     assert.equal(skin.visible,true)
+    releaseRig(root)
+  }
+})
+
+test('both fitted elbow rings stay closed through flexion at every detail level',()=>{
+  for(let id=0;id<6;id++){
+    const root=person(false,0x4398cc,id)
+    const skin=root.getObjectByName('figure')
+    for(const [distance,count] of [[7,24],[38,12],[72,6]]){
+      detail(root,distance)
+      const {skinIndex,skinWeight}=skin.geometry.attributes
+      for(const upper of root.children[2].children.slice(0,2)){
+        const fore=upper.children[0]
+        const a=skin.skeleton.bones.indexOf(upper),b=skin.skeleton.bones.indexOf(fore)
+        const above=[],below=[]
+        for(let i=0;i<skinIndex.count;i++){
+          if(Math.abs(skinWeight.getY(i)-.5)>1e-6)continue
+          if(skinIndex.getX(i)===a&&skinIndex.getY(i)===b)above.push(i)
+          if(skinIndex.getX(i)===b&&skinIndex.getY(i)===a)below.push(i)
+        }
+        assert.equal(above.length,count)
+        assert.equal(below.length,count)
+        for(const angle of [0,-.8,-1.5,-2.1]){
+          fore.rotation.x=angle
+          root.updateMatrixWorld(true)
+          const u=new T.Vector3(),v=new T.Vector3()
+          for(let j=0;j<count;j++){
+            skin.getVertexPosition(above[j],u)
+            skin.getVertexPosition(below[j],v)
+            assert.ok(u.distanceTo(v)<1e-6,[id,distance,angle,j])
+          }
+        }
+      }
+    }
     releaseRig(root)
   }
 })
