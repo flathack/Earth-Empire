@@ -2,6 +2,7 @@
 //! their original generators. Horizontal coordinates and heights are metres.
 pub mod expedition;
 pub mod fields;
+pub mod fleet;
 mod harbor;
 mod resources;
 pub mod scouting;
@@ -261,6 +262,13 @@ mod wasm {
     }
     thread_local! {
         static GOAL:RefCell<[f64;2]>=const{RefCell::new([0.;2])};
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn fleet_plan() -> u32 {
+        crate::planning::decide(|fleet: &fleet::Fleet| {
+            ACTIVE.with_borrow(|terrain| terrain.as_ref().map(|t| fleet.plan(t)))
+        })
     }
 
     #[unsafe(no_mangle)]

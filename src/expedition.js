@@ -1,10 +1,11 @@
+import {decide} from './planning.js'
 import {kernel} from '../web/kernel.js'
 import {catalogue} from '../web/army.js'
 import {worldSize,isGenerated,terrainPath} from '../web/terrain-rules.js'
 import {effectiveRange,hostile} from './sim.js'
 import {checkSite,footprint} from '../web/construction.js'
 import {damage,structureID} from './damage.js'
-import {disembark,near as withinReach} from './transport.js'
+import {disembark} from './transport.js'
 
 // Cache only static terrain probes, never decisions, contacts or unit IDs.
 // Own entities retain identity between rounds, but not after a save reload.
@@ -129,42 +130,25 @@ function tryLanding(result,landing,ship,point,goals=[]){
   return true
 }
 
-// Boarding preserves a passenger's previous land position in saves.
-// Use that point to recover the far shore without storing an AI waypoint.
+const point=e=>[e.x,e.z]
+function fleetOrders(view,ships,crossing,survivor){
+  worldSize(view.settings)
+  return decide(kernel.fleet_plan,{
+    tick:view.tick,crossing,survivor,
+    ships:ships.map(s=>({id:s.id,at:point(s),busy:!!s.order,passengers:s.passengers.length}))
+  })
+}
+
 function rescue(result,view,ships,army,visible){
-  const cargo=ships.flatMap(s=>s.passengers)
-  if(army.length+cargo.length!==1)return false
-  const unit=army[0]??cargo[0]
-  if(unit.type!=='soldier'||!ships.length)return false
-  const home=e=>kernel.expedition_home(e.x,e.z,unit.x,unit.z)
-  const ship=cargo.length?ships.find(s=>s.passengers.length):
-    ships.reduce((a,b)=>distance(a,unit)<=distance(b,unit)?a:b)
-  if(cargo.length){
-    if(ship.order||!home(ship))return false
-  }else{
-    const contact=visible.some(e=>e.type!=='boat'&&home(e))
-    if(!kernel.expedition_rescue(unit.owner,view.tick,!unit.order&&!ship.order,contact))return false
-  }
-  if(cargo.length||withinReach(view.settings,ship,unit)){
-    worldSize(view.settings)
-    const ptr=kernel.terrain_rescue(ship.x,ship.z,unit.x,unit.z)
-    if(!ptr)return false
-    if(!cargo.length){
-      result.push({type:'board',ids:[unit.id],target:ship.id})
-      return true
-    }
-    const [x,z]=new Float64Array(kernel.memory.buffer,ptr,2)
-    result.push({type:'move',ids:[ship.id],x,z})
-    return true
-  }
-  for(let i=0;i<8;i++){
-    const path=route(unit,view.settings,i)
-    if(!path)continue
-    result.push({type:'move',ids:[ship.id],...path.port})
-    result.push({type:'move',ids:[unit.id],...path.rally})
-    return true
-  }
-  return false
+  if(!ships.length||army.length+ships.reduce((n,s)=>n+s.passengers.length,0)!==1)return false
+  const unit=army[0]??ships.find(s=>s.passengers.length).passengers[0]
+  if(unit.type!=='soldier')return false
+  const orders=fleetOrders(view,ships,null,{
+    id:unit.id,at:point(unit),owner:unit.owner,busy:!!unit.order,
+    contacts:visible.filter(e=>e.type!=='boat').map(point)
+  })
+  result.push(...orders)
+  return orders.length>0
 }
 
 function stranded(result,view,ships,army,visible,focus,scout){
@@ -253,36 +237,22 @@ export function islandOrders(result,view,plan,troops,visible,launch,focus,scout)
     }
   }
   if(!ships.length)return
-  const pool=defenders.slice().sort((a,b)=>Number(a===plan.guard)-Number(b===plan.guard)||
-    distance(a,rally)-distance(b,rally))
+  const orders=fleetOrders(view,ships,{
+    port:point(port),sea:point(sea),rally:point(rally),beach:point(beach),
+    launch,epoch:view.players[ships[0].owner].epoch,guard:plan.guard?.id,raid:raid.length>0,
+    defenders:defenders.map(e=>({id:e.id,at:point(e),
+      moving_to:e.order?.type==='move'?point(e.order):null}))
+  },null)
   let landing
-  for(const ship of ships){
-    const phase=kernel.expedition_ferry(!!ship.order,ship.passengers.length>0,
-      distance(ship,sea),distance(ship,port),view.tick>=launch)
-    // Discriminants of terrain::expedition::Ferry.
-    if(phase===1){
-      const wait=ships.some(other=>!other.passengers.length)&&!raid.length&&
-        kernel.expedition_convoy(view.settings.terrainKind===5,view.players[ship.owner].epoch,
-          defenders.length,distance(ship,port),view.tick)
-      if(!wait)move([ship],sea)
+  for(const order of orders){
+    if(order.type!=='land'){
+      result.push(order)
+      continue
     }
-    if(phase===3)move([ship],port)
-    if(phase===2){
-      // Probe only the filtered view. Never mutate the shared passengers.
-      landing??={...view,entities:view.entities.slice()}
-      const dx=beach.x-ship.x,dz=beach.z-ship.z
-      for(let i=0;i<13;i++){
-        const offset=kernel.shore_offset(i)/Math.hypot(dx,dz)
-        const point={x:beach.x+dz*offset,z:beach.z-dx*offset}
-        if(tryLanding(result,landing,ship,point))break
-      }
+    // Reserve successful exits in command order, only in the filtered copy.
+    landing??={...view,entities:view.entities.slice()}
+    for(const [x,z] of order.points){
+      if(tryLanding(result,landing,ships[order.ship],{x,z}))break
     }
-    if(phase!==4)continue
-    const count=kernel.expedition_size(pool.length,raid.length>0)
-    const group=pool.splice(0,count)
-    const ready=group.filter(e=>withinReach(view.settings,ship,e))
-    if(kernel.expedition_depart(ready.length,count,view.tick-launch))
-      result.push({type:'board',ids:ready.map(e=>e.id),target:ship.id})
-    else move(group.filter(e=>!ready.includes(e)),rally)
   }
 }

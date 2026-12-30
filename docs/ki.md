@@ -228,6 +228,10 @@ ISLAND_TICKS=18000 ISLAND_SEED=73 node tools/island-duels.mjs
 
 ## Sammelpunkte und gemeinsame Abfahrt
 
+Seit #315 verteilt der [Rust-Kern](../crates/earth-sim/src/terrain/fleet.rs) verfügbare Einheiten auf die Fähren. Er hält die Wache zurück und koordiniert Sammelbefehle, Einschiffung, Konvois, Rückfahrten und die Abholung des letzten Soldaten. Die Landung prüft der Server in Befehlsreihenfolge auf einer Kopie der gefilterten Sicht. So reservieren zwei Fähren getrennte Plätze am selben Strand.
+
+Im Vergleich mit `3f667f2` stimmten 9.672 Situationen beider Profile auf kleinen und großen Inseln überein, darunter 3.672 mit mehreren Fähren. Die [Inseltests](../tests/island-ai.test.js) prüfen auch den Verlust des letzten Außenpostens und das Laden während der Überfahrt.
+
 Nach dem Verlust von Stadt, Siedlung und Kaserne kann ein ruhender Soldat zum Sammelpunkt werden (#196). Die KI wählt die niedrigste eigene Soldaten-ID. Rust prüft, ob mindestens ein zweiter Soldat auf derselben Kartenseite steht oder noch eine Ladung unterwegs ist. Der Posten bleibt beim Einschiffen zurück. Bewegt er sich, berechnet der Rust-Kern die Küstenroute neu. Die Entscheidung verwendet ausschließlich die gefilterte Sicht und benötigt keinen neuen Spielstandseintrag.
 
 Auf kleinen Inseln bestellt die KI ab zwölf Soldaten das zweite Boot. Damit reicht die Truppenstärke rechnerisch für zwei volle Ladungen und vier Verteidiger. Ab Epoche 5 genügen sechs Soldaten, sofern nach dem Kauf genug Holz für den Wiederaufbau des Hafens und beider Boote übrig bleibt. Aktuell müssen vor dem Kauf mindestens 475 Holz verfügbar sein. Ab Epoche 5 wartet ein beladenes Boot am Hafen bei ausreichender Reserve auf ein zweites leeres Boot. Beim nächsten durch 300 teilbaren Takt oder bei einem erkannten Landangriff entfällt die Wartezeit (#197).
