@@ -41,7 +41,7 @@ import {assignLane,shareBridge} from './bridge.js'
 import {traffic,reserve} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
-import {buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
+import {isShoreBuilding,buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
 import {civic,isTown,staffCount,foundation,surveyRadius} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
@@ -111,6 +111,7 @@ export function createGame(count=2,input,scenario) {
     game.stable=3
     game.siege=5
     game.navy=2
+    if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=1
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -471,6 +472,8 @@ export function command(game,owner,cmd,chainStart) {
       if(isWonder(structure)&&(!game.wonders||!kernel.wonder_unlocked(game.settings.startEpoch,p.epoch)))return 'epoch'
       if(structure==='temple'&&!game.faith)return 'invalid'
       if(structure==='hospital'&&game.medicine!==1)return 'invalid'
+      if(structure==='navalYard'&&(!game.fishing||!hasWater(game.settings)||
+        !kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC')))return 'epoch'
       if(structure==='dock'&&(!game.fishing||p.epoch<2))return 'epoch'
       if(structure==='stable'&&!kernel.stable_available(game.stable??0,p.epoch))return 'epoch'
       if(structure==='siege'&&!kernel.siege_available(game.siege,p.epoch))return 'epoch'
@@ -478,7 +481,7 @@ export function command(game,owner,cmd,chainStart) {
       const r=radius({type:structure,owner})
       const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart)
       if(error)return error
-      if(structure==='dock'||isGenerated(game.settings)){
+      if(isShoreBuilding(structure)||isGenerated(game.settings)){
         // Verify a clear land approach before relocating units or taking wood.
         const nav=navigation(game,owner)
         const bank=isGenerated(game.settings)?{x,z}:{x,z:z+Math.sign(z)*(r+.7)}
@@ -970,7 +973,7 @@ function reinforce(game,owner,defence=false){
       site.ishtarBase=next
       next=fortIshtar(next,game.settings.moraleMode==='tournament',game.forts)
     }
-    if(defence&&next===site.maxHp)continue
+    if((defence||site.type==='navalYard')&&next===site.maxHp)continue
     const scale=hp=>defence?fortScale(hp,site.maxHp,next,game.forts):scaledHealth(hp,site.maxHp,next)
     if(site.buildLeft){
       changed.add(site.id)

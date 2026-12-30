@@ -148,7 +148,6 @@ series('Infrastruktur','building',[
   ['palisade','Palisadenmodul','III','Gespitzte unregelmäßige Hölzer mit Querbalken und separatem Tor.'],
   ['market','Handelsmarkt','VIII','Gedeckte Handelsstände, Güterwaage und Warenballen um einen offenen Hof.'],
   ['airfield','Flugplatz','X','Modularer Hangar mit beweglichen Toren, Kontrollturm und Rollfeld.'],
-  ['naval-yard','Marinewerft','X','Trockenbecken mit Portalbrücke, Laufkatze und seitlichen Werkhallen.'],
   ['tank-works','Panzerfabrik','X','Mehrschiffige Montagehalle mit Oberlichtern, Kränen und Schornsteinen.'],
   ['missile-base','Raketenbasis','XII','Befestigtes Silo mit geteiltem Deckel, Kontrollgebäude und Startmast.'],
   ['robot-works','Roboterfabrik','XIII','Hohe Montagezelle mit Greifarmen und vertikalen Wartungsstegen.'],

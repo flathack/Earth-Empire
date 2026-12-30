@@ -12,6 +12,7 @@ export const buildings={
   ...forts,
   ...Object.fromEntries(Object.entries(wonders).map(([kind,[,metal]])=>
     [kind,{wood:500,stone:500,[metal]:500,ticks:1800,hp:3500}])),
+  navalYard:{wood:kernel.yard_wood(),ticks:kernel.yard_ticks(),hp:kernel.yard_hp(false)},
   dock:{wood:kernel.dock_wood(),ticks:kernel.dock_ticks(),hp:kernel.dock_hp()},
   house:{wood:50,stone:40,ticks:70,hp:500},
   settlement:{wood:100,ticks:90},
@@ -70,12 +71,14 @@ export function refund(site,resource='wood',revision=fortLatest,player){
   return kernel.building_refund(cost,site.buildLeft,site.buildTotal)
 }
 
+export const isShoreBuilding=type=>type==='dock'||type==='navalYard'
+
 export function footprint(e){
   if(e.type==='wall')return .7
   if(e.type==='gate'||e.type==='tower')return 1.25
   if(isWonder(e.type))return 4
   if(['town','capital','settlement'].includes(e.type))return 3
-  if(e.type==='dock'||e.type==='barracks'||e.type==='stable'||e.type==='archery'||e.type==='siege'||e.type==='temple'||e.type==='hospital'||e.type==='university')return 2
+  if(isShoreBuilding(e.type)||e.type==='barracks'||e.type==='stable'||e.type==='archery'||e.type==='siege'||e.type==='temple'||e.type==='hospital'||e.type==='university')return 2
   if(e.type==='house'||e.type==='farm'||e.type==='granary')return 1.65
   return e.owner===-1?.8:.35
 }
@@ -90,10 +93,10 @@ export const hasFieldSpace=(entities,e,owner)=>e.type==='granary'&&e.owner===own
 export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity){
   if(!Number.isFinite(x)||!Number.isFinite(z))return {error:'position'}
   if(isGenerated(settings)){
-    if(type==='dock'){
+    if(isShoreBuilding(type)){
       if(!landing(settings,x,z))return {error:'shore'}
     }else if(!terrainSite(settings,x,z,footprint({type,owner})))return {error:'position'}
-  }else if(type==='dock'){
+  }else if(isShoreBuilding(type)){
     if(!kernel.dock_site(x,z,hasRiver(settings)))return {error:'shore'}
   }else if(!kernel.site_allowed(x,z,hasRiver(settings)))return {error:'position'}
   if(isWonder(type)&&!isGenerated(settings)&&(Math.abs(x)>46||Math.abs(z)>46||hasRiver(settings)&&Math.abs(z)<8))return {error:'position'}

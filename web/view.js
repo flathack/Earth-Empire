@@ -28,7 +28,7 @@ import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder} from './wonders.js'
-import {checkSite,footprint,buildings,buildPrice} from './construction.js'
+import {checkSite,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
 import {hasRuin,ruins} from './ruins.js'
@@ -41,6 +41,7 @@ import {workshopDetail} from './siege-workshop.js'
 import {roofDetail} from './lodge.js'
 import {pose,detail,nearQueue} from './people.js'
 import {releaseRig} from './rig.js'
+import {navalYardModel} from './naval-yard.js'
 import {fishingModel,dockPose,fishingPose} from './fishing.js'
 import {deer,deerPose} from './deer.js'
 import {wildlife} from './wildlife.js'
@@ -49,6 +50,11 @@ import * as T from 'three'
 import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
 import {fullyVisible,modelLevel,nearWater,needsModelRebuild} from './model-key.js'
+
+function waterModel(type,team,transport,level,epoch,warRaft,frigateLevel,ferryLevel){
+  return type==='navalYard'?navalYardModel(team,epoch):
+    fishingModel(type,team,transport,level,epoch,warRaft,frigateLevel,ferryLevel)
+}
 
 const figureTypes=new Set(['villager','soldier','priest','prophet'])
 
@@ -171,7 +177,7 @@ export async function view(canvas,map,onRecovered,measure){
   health.frustumCulled=false;health.renderOrder=8
   scene.add(health)
   const bar=new T.Object3D(),tint=new T.Color()
-  const largeHall=type=>isWonder(type)||type==='dock'||type==='barracks'||type==='archery'||type==='stable'||type==='siege'||type==='university'||type==='hospital'||type==='temple'
+  const largeHall=type=>isWonder(type)||isShoreBuilding(type)||type==='barracks'||type==='archery'||type==='stable'||type==='siege'||type==='university'||type==='hospital'||type==='temple'
   function bars(){
     let i=0
     bar.quaternion.copy(camera.quaternion)
@@ -346,7 +352,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=fishingModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch,job.e.warRaft,job.e.frigateLevel,job.e.ferryLevel)??model(job.e,job.gear,job.epoch,job.heritage)
+        const node=waterModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch,job.e.warRaft,job.e.frigateLevel,job.e.ferryLevel)??model(job.e,job.gear,job.epoch,job.heritage)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -421,7 +427,7 @@ export async function view(canvas,map,onRecovered,measure){
     mask.update(illuminated?.join('')??game.vision)
     if(moored){
       const occupied=state.entities.some(e=>
-        (e.type==='dock'||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
+        (isShoreBuilding(e.type)||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
       for(const prop of moored)prop.visible=!occupied
     }
     const live=new Set()
@@ -434,7 +440,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(needsModelRebuild(old,e,level)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel,e.ferryLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
+          waterModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel,e.ferryLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.heritage=heritage
@@ -464,7 +470,7 @@ export async function view(canvas,map,onRecovered,measure){
         const mark=ring.clone()
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
-        mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
+        mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(e.type==='tree'||minerals.has(e.type)){
           fixResourcePose(node)
@@ -533,7 +539,7 @@ export async function view(canvas,map,onRecovered,measure){
         frame.visible=!!e.buildLeft
         frame.children[1].visible=!e.planned&&e.type!=='farm'&&e.buildLeft>e.buildTotal*.12
       }
-      if(e.type==='dock'){
+      if(isShoreBuilding(e.type)){
         alignDock(node,e,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='stable'){
         stableProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
@@ -652,7 +658,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const key=style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=fishingModel(kind,colors[player],false,0,epoch??3)??model({type:kind,owner:player,id:0},undefined,epoch??3)
+      const sample=waterModel(kind,colors[player],false,0,epoch??3)??model({type:kind,owner:player,id:0},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
@@ -727,7 +733,7 @@ export async function view(canvas,map,onRecovered,measure){
     ghost.visible=overMap&&!!terrainHit(sitePoint)
     if(!ghost.visible)return
     ghost.position.copy(sitePoint)
-    if(kind==='dock')alignDock(ghost,sitePoint)
+    if(isShoreBuilding(kind))alignDock(ghost,sitePoint)
     else if(generated)ghost.getObjectByName('ground-support').place(generated,ghost,sitePoint)
     const points=wallStart?wallLine(wallStart,sitePoint):[sitePoint]
     const facing=wallStart?lineFacing(wallStart,sitePoint):0

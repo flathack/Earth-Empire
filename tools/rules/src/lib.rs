@@ -35,6 +35,7 @@ pub struct Building {
     object: u32,
     family: Family,
     price: Option<Cost>,
+    from: Option<u8>,
     next: Option<Id>,
 }
 
@@ -332,7 +333,7 @@ impl Catalogue {
             Profile::EE => (14, 55),
             Profile::AoC => (15, 60),
         };
-        if self.version != 4
+        if self.version != 5
             || self.ages.len() != max as usize
             || self.units.is_empty()
             || self.research.is_empty()
@@ -381,6 +382,9 @@ impl Catalogue {
                 .collect(),
         )?;
         for b in &self.buildings {
+            if b.id.0 != "navalYard" && b.from.is_some() {
+                return Err(format!("unexpected building epoch {}", b.id.0));
+            }
             let internal = match b.id.0.as_str() {
                 "wall" => Some(forts::WALL_OBJECT),
                 "tower" => Some(forts::TOWER_OBJECT),
@@ -400,6 +404,20 @@ impl Catalogue {
             if b.price.is_none() != promoted || b.price.as_ref().is_some_and(Cost::free) {
                 return Err(format!("bad construction price {}", b.id.0));
             }
+        }
+        let yard_price = Cost {
+            wood: earth_sim::submarine::yard_wood(),
+            ..Default::default()
+        };
+        if !self.buildings.iter().any(|b| {
+            b.id.0 == "navalYard"
+                && b.object == 65
+                && b.family.0 == 3
+                && b.price.as_ref() == Some(&yard_price)
+                && b.from == Some(10)
+                && b.next.is_none()
+        }) {
+            return Err("invalid naval yard".into());
         }
         let mut predecessors = BTreeSet::new();
         for u in &self.units {

@@ -58,8 +58,8 @@ export function productionButtons(reasonLabel,names,lang='en'){
   }
   return {
     clear(){buttons.length=0},
-    build(button,price,player){
-      const entry={button,tech:{price},hint:'',build:true}
+    build(button,price,player,hint=''){
+      const entry={button,tech:{price},hint,build:true}
       buttons.push(entry)
       refresh(player,0,entry)
     },

@@ -153,6 +153,9 @@ for(const hull of [...frigateLabels,...ferryLabels])names[hull.id]=hull[lang]
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
 Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall:'Wall',gate:'Gate',tower:'Watchtower'})
+names.navalYard=lang==='de'?'Marinewerft':'Naval yard'
+const yardStatus=lang==='de'?'U-Boote noch nicht verfügbar':'Submarines not yet available'
+const yardHint=(lang==='de'?'Am Ufer mit freier Ausfahrt bauen':'Build on the shore with a clear launch lane')+' · '+yardStatus
 names.stable=lang==='de'?'Stall':'Stable'
 names.siege=lang==='de'?'Belagerungswerkstatt':'Siege Workshop'
 names.temple=lang==='de'?'Tempel':'Temple'
@@ -176,7 +179,7 @@ const errors={
   hold:lang==='de'?'Transport anhalten und freie Plätze prüfen':'Stop the transport and check available slots',
   towerReach:lang==='de'?'Freie Fläche bis 4 m vom Turm wählen':'Choose clear ground within 4 m of the tower',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
-  shore:'Hafen am Flussufer mit freier Ausfahrt platzieren',
+  shore:'Gebäude am Flussufer mit freier Ausfahrt platzieren',
   water:'Schiffbares Wasser auf derselben Seite der Brücke wählen',
   diplomacy:lang==='de'?'Bündnisänderung abgelehnt.':'Diplomacy change rejected.',
   tribute:'Tribut abgelehnt.',
@@ -363,7 +366,7 @@ function beginBuild(kind){
   scene.preview(kind==='settlement'?foundation(game,player):kind,player)
   if(kind==='wall')return notice(lang==='de'?'Mauer ziehen oder Einzelstück setzen · Esc zum Abbrechen':'Drag a wall or click for one section · Esc to cancel',0)
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
-  notice(kind==='dock'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
+  notice(kind==='dock'||kind==='navalYard'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
 }
 function priceLabel(kind,site){
   const revision=game?.forts??fortLatest
@@ -495,6 +498,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     const bonus=palisadesArmor(game,e)
     if(bonus)$('info').textContent+=' · '+palisadesLabel(lang,bonus)
   }
+  if(e?.type==='navalYard'&&e.owner===player&&!e.buildLeft)
+    $('info').textContent+=' · '+yardStatus
   if(game.shipyard&&e?.owner===player&&operationalDock(e))
     $('info').textContent+=' · '+dockInfo(kernel.shipyard_rate(dockLevel(p)))
   if(e?.owner===player&&repairCoverage(game,e)){
@@ -927,11 +932,11 @@ function refresh(){
     button.title=(hint[gate]??hint.line)[de?0:1]
   }
   if(e.type==='villager'){
-    const build=kind=>{
+    const build=(kind,hint)=>{
       const stage=kind==='settlement'?foundation(game,player):kind
       const label=()=>names[stage]+' · '+priceLabel(stage)
       const button=action(stage,label(),()=>beginBuild(kind))
-      productionDeck.build(button,buildPrice(stage,p,game.forts??fortLatest),p)
+      productionDeck.build(button,buildPrice(stage,p,game.forts??fortLatest),p,hint)
       if(p.metallurgy===1)metalLabels.push(()=>{button.firstElementChild.textContent=label()})
     }
     build('settlement')
@@ -950,7 +955,10 @@ function refresh(){
     if(game.forts&&fortSupported(game.forts))action('forts',lang==='de'?'Befestigungen':'Fortifications',()=>chooseStructure(true),'tower')
     if(game.wonders&&kernel.wonder_unlocked(game.settings.startEpoch,p.epoch))
       action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
-    if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
+    if(game.fishing===1&&hasWater(game.settings)&&units.every(u=>u.type==='villager')){
+      if(p.epoch>=2)build('dock')
+      if(kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC'))build('navalYard',yardHint)
+    }
   }
   function offerOrder(button,price,hint,places=1,queued=false){
     productionDeck.order(button,price,queued,hint,p,e.queue.length,places,free)
@@ -1268,7 +1276,7 @@ function orderError(code){
   if(code==='beach'&&automaticLanding(game?.transport))return lang==='de'?
     'Freies, erreichbares Ufer wählen':'Choose open, reachable ground on the shore'
   if(isGenerated(game?.settings)){
-    if(code==='shore')return 'Hafen an Land bis 3,5 m vom Wasser platzieren'
+    if(code==='shore')return 'Gebäude an Land bis 3,5 m vom Wasser platzieren'
     if(code==='water')return 'Schiffbares Wasser wählen'
   }
   return errors[code]||code

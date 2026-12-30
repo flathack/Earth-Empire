@@ -4,6 +4,8 @@ import {kernel} from '../web/kernel.js'
 const types=['archery','barracks','boat','capital','dock','farm','granary','hospital','house',
   'priest','prophet','settlement','siege','soldier','stable','temple','town','university','villager']
 const kinds=new Map(types.map((name,i)=>[name,i+1]))
+// Both exposed shoreline buildings have the same attack priority.
+kinds.set('navalYard',kinds.get('dock'))
 const missions=['hold','scout','advance','attack','defend','split']
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const knownTarget=e=>kinds.has(e.type)

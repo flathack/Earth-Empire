@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {finish} from './house.js'
-import {footprint} from './construction.js'
+import {footprint,isShoreBuilding} from './construction.js'
 import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.js'
 
 // Visual supports only. Keep the simulation's continuous hit and collision
 // footprint intact. Local -Z points towards the launch on a generated shore.
 export function foundationPlan(settings,type,x,z){
-  const dock=type==='dock',exit=dock&&landing(settings,x,z)
+  const dock=isShoreBuilding(type),exit=dock&&landing(settings,x,z)
   const angle=exit?Math.atan2(x-exit.x,z-exit.z):0
   const s=Math.sin(angle),c=Math.cos(angle)
   const ground=(u,v)=>terrainHeight(settings,x+c*u+s*v,z-s*u+c*v)
@@ -38,7 +38,7 @@ const block=new T.BoxGeometry()
 block.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(block.attributes.position.count*3).fill(1),3))
 const transform=new T.Object3D(),tint=new T.Color()
 export function supports(type,preview){
-  const dock=type==='dock'
+  const dock=isShoreBuilding(type)
   const mesh=new T.InstancedMesh(block,preview??finish(dock?'wood':'clay'),dock?36:96)
   mesh.name='ground-support'
   mesh.count=0

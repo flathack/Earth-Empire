@@ -11,7 +11,7 @@ import {ferryLabels} from '../../web/ferry-labels.js'
 import {isMounted} from '../../web/mounts.js'
 
 const labels={
-  wall:'Mauer',gate:'Tor',tower:'Wachturm',dock:'Hafen',house:'Wohnhaus',settlement:'Siedlung',
+  wall:'Mauer',gate:'Tor',tower:'Wachturm',dock:'Hafen',navalYard:'Marinewerft',house:'Wohnhaus',settlement:'Siedlung',
   stable:'Stall',siege:'Belagerungswerkstatt',barracks:'Kaserne',archery:'Bogenschießplatz',
   farm:'Feld',granary:'Kornspeicher',temple:'Tempel',hospital:'Hospital',university:'Universität',
   town:'Stadtzentrum',capital:'Hauptstadt',villager:'Bürger',priest:'Priester',prophet:'Prophet',

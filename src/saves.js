@@ -8,9 +8,10 @@ import {insuredPrice} from './insurance.js'
 import {explorationPreset,surveyRadius} from '../web/civic.js'
 import {metallurgyPreset,validShift} from '../web/metallurgy.js'
 import {validQueueEdit} from '../web/production.js'
+import {hasWater} from '../web/terrain-rules.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
-import {buildTicks,buildPrice} from '../web/construction.js'
+import {buildTicks,buildPrice,checkSite} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
@@ -69,8 +70,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion','Sichtversion','Marschversion','Trefferversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion','Sichtversion','Marschversion','Trefferversion','Werftversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -79,7 +80,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -155,6 +156,23 @@ function validateTimeline(game,replay){
 
 function validLevels(unit,n){
   return Number.isInteger(n)&&n>=0&&n<=0xffffffff&&kernel.attribute_steps(unit.object,n)>=0
+}
+
+function validYards(game){
+  if(game.submarines!==undefined&&(game.scenario||game.submarines!==1||
+    !game.settings||game.settings.endEpoch<10||!hasWater(game.settings)))return false
+  for(const site of game.entities??[]){
+    if(site?.type!=='navalYard')continue
+    const p=game.players[site.owner]
+    if(!game.fishing||!p||!Number.isInteger(site.owner)||
+      !kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC')||
+      !Array.isArray(site.queue)||site.queue.length||site.rally!==undefined||
+      site.buildTotal!==buildTicks(site.type,p)||!Number.isInteger(site.buildLeft)||
+      site.buildLeft<0||site.buildLeft>site.buildTotal||site.planned&&!site.buildLeft||
+      site.maxHp!==buildingHealth(site.type,p)||!Number.isFinite(site.hp)||site.hp<=0||
+      site.hp>site.maxHp||checkSite([],site.owner,site.type,site,game.settings).error)return false
+  }
+  return true
 }
 
 function validStable(game){
@@ -604,6 +622,7 @@ export function checkSave(data){
         if(map?.version!==generator.version||map.state!==generator.state)throw Error()
       }else if(map!==undefined)throw Error()
     }catch{throw new IncompatibleSave('Karte passt nicht zum Spielstand')}
+    if(!validYards(snapshot))throw new IncompatibleSave('Ungültige Marinewerft')
   }
   if(!validCivilizations(data))throw new IncompatibleSave('Ungültige Zivilisation')
   if(settings!==undefined||initial!==undefined)try{

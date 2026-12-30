@@ -1116,6 +1116,68 @@
     "triangles": 11916
   },
   {
+    "id": "navalYard-s2",
+    "base": "navalYard",
+    "de": "Marinewerft",
+    "object": 65,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "X–XI",
+    "age": 10,
+    "variant": 0,
+    "type": "navalYard",
+    "level": 0,
+    "family": "navalYard",
+    "source": "web/naval-yard.js",
+    "animations": [
+      "dock-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.85,
+      4.33,
+      4.647
+    ],
+    "triangles": 4388
+  },
+  {
+    "id": "navalYard-s3",
+    "base": "navalYard",
+    "de": "Marinewerft",
+    "object": 65,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "navalYard",
+    "level": 0,
+    "family": "navalYard",
+    "source": "web/naval-yard.js",
+    "animations": [
+      "dock-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.85,
+      4.33,
+      4.647
+    ],
+    "triangles": 4424
+  },
+  {
     "id": "dock-s0",
     "base": "dock",
     "de": "Hafen",

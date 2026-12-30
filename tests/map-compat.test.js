@@ -20,8 +20,9 @@ for(const [profile,mapType,expected] of starts){
     for(let n=1;n<=8;n++){
       for(const seed of seeds){
         // a41feea predates harvesting and wildlife. Compare all original fields.
-        const {harvest,hunting,fishing,ballistics,transport,foraging,shipyard,ward,medicine,faith,attributes,wonders,forts,heroes,siege,navy,stable,volley,...initial}=createGame(n,{profile,mapType,seed})
+        const {harvest,hunting,fishing,ballistics,transport,foraging,shipyard,ward,medicine,faith,attributes,wonders,forts,heroes,siege,navy,stable,volley,submarines,...initial}=createGame(n,{profile,mapType,seed})
         assert.equal(wonders,1)
+        assert.equal(submarines,mapType==='river'?1:undefined)
         assert.equal(volley,1)
         assert.equal(heroes,5)
         assert.equal(siege,5)

@@ -1,4 +1,4 @@
-export const epochModelTypes=new Set(['wall','gate','tower','house','temple','hospital','university','farm','granary','town','barracks','archery','stable','siege','settlement','capital','dock','boat','babel','ishtar','zeus','alexandria','pharos','colosseum','villager','soldier','priest','prophet'])
+export const epochModelTypes=new Set(['wall','gate','tower','house','temple','hospital','university','farm','granary','town','barracks','archery','stable','siege','settlement','capital','dock','navalYard','boat','babel','ishtar','zeus','alexandria','pharos','colosseum','villager','soldier','priest','prophet'])
 export const EPOCH_STYLES=4
 
 export function epochStyle(epoch){

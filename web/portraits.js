@@ -18,7 +18,7 @@ export const portraits=[
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
   'bowman','javelin','composite-bow','pilum','crossbow','longbow',
   'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,
-  'stable',...cavalryTiles,...launcherTiles,...gunTiles,...frigateLabels.map(hull=>hull.id),...ferryLabels.slice(1).map(hull=>hull.id)
+  'stable',...cavalryTiles,...launcherTiles,...gunTiles,...frigateLabels.map(hull=>hull.id),...ferryLabels.slice(1).map(hull=>hull.id),'navalYard'
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){
@@ -27,6 +27,7 @@ export function portrait(id){
   if(id==='stable')return "url('/build-art.svg') 100% center / 1200% 100% no-repeat"
   const rider=cavalryTiles.indexOf(id)
   if(rider>=0)return `url('/stable-art.svg') ${100*rider/(cavalryTiles.length-1)}% center / ${cavalryTiles.length*100}% 100% no-repeat`
+  if(id==='navalYard')return "url('/naval-yard.svg') center / contain no-repeat"
   if(id==='warRaft')return "url('/war-raft.svg') center / contain no-repeat"
   const ferry=ferryLabels.findIndex(hull=>hull.id===id)-1
   if(ferry>=0)return `url('/ferry-art.svg') ${ferry*25}% center / 500% 100% no-repeat`

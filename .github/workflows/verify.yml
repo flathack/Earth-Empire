@@ -142,6 +142,7 @@ jobs:
       - run: LITE=1 node tests/stable.mjs
       - run: LITE=1 node tests/military-hud.mjs
       - run: LITE=1 node tests/dock-hud.mjs
+      - run: LITE=1 node tests/naval-yard.mjs
       - run: LITE=1 node tests/town-production.mjs
       - run: LITE=1 node tests/queue-edit.mjs
       - run: LITE=1 node tests/ui-commands.mjs

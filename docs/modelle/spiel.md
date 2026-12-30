@@ -54,6 +54,8 @@ Die Bilder zeigen Projektmodelle in neutralem Licht. Maße gelten für die gezei
 
 | Bild | Modell und Status | Geometrie | Hinweise |
 |---|---|---|---|
+| [<img alt="Marinewerft" width="188" src="live/navalYard-s2.webp">](live/navalYard-s2.webp) | **Marinewerft**<br>`navalYard-s2`<br>Vorhanden · X–XI<br>[Quelle](../../web/naval-yard.js) | 2.85 × 4.33 × 4.647<br>4388 Dreiecke | Sockel frei platzierbar. Bauphasen und beschädigte Teile getrennt liefern. |
+| [<img alt="Marinewerft" width="188" src="live/navalYard-s3.webp">](live/navalYard-s3.webp) | **Marinewerft**<br>`navalYard-s3`<br>Vorhanden · XII–XV<br>[Quelle](../../web/naval-yard.js) | 2.85 × 4.33 × 4.647<br>4424 Dreiecke | Sockel frei platzierbar. Bauphasen und beschädigte Teile getrennt liefern. |
 | [<img alt="Hafen" width="188" src="live/dock-s0.webp">](live/dock-s0.webp) | **Hafen**<br>`dock-s0`<br>Vorhanden · II–V<br>[Quelle](../../web/fishing.js) | 2.798 × 3.718 × 4.685<br>12260 Dreiecke | Sockel frei platzierbar. Bauphasen und beschädigte Teile getrennt liefern. |
 | [<img alt="Hafen" width="188" src="live/dock-s1.webp">](live/dock-s1.webp) | **Hafen**<br>`dock-s1`<br>Vorhanden · VI–VIII<br>[Quelle](../../web/fishing.js) | 3.023 × 4.62 × 4.685<br>12424 Dreiecke | Sockel frei platzierbar. Bauphasen und beschädigte Teile getrennt liefern. |
 | [<img alt="Hafen" width="188" src="live/dock-s2.webp">](live/dock-s2.webp) | **Hafen**<br>`dock-s2`<br>Vorhanden · IX–XI<br>[Quelle](../../web/fishing.js) | 3.308 × 4.88 × 4.685<br>12972 Dreiecke | Sockel frei platzierbar. Bauphasen und beschädigte Teile getrennt liefern. |

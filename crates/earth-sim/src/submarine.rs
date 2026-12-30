@@ -8,6 +8,32 @@ use crate::{
     fishing, forts, navy,
 };
 
+/// Free matches only. Terrain checks use the same unrounded bank point
+/// and navigable water exit as a fishing dock.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn yard_available(revision: u32, epoch: u32, expansion: bool) -> bool {
+    revision == 1 && (10..=14 + u32::from(expansion)).contains(&epoch)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn yard_wood() -> u32 {
+    225
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn yard_ticks() -> u32 {
+    45_000 / 500
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn yard_hp(building_codes: bool) -> u32 {
+    // Group 50 only. The earlier group 8 upgrades never affect object 65.
+    if building_codes { 15_000 } else { 10_000 }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn yard_sight() -> u32 {
+    3
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hull {
     pub object: u32,
@@ -291,6 +317,21 @@ pub extern "C" fn hunter_step(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn yard_needs_a_supported_age_and_cannot_hold_a_defeated_seat() {
+        for expansion in [false, true] {
+            for epoch in 0..=16 {
+                assert_eq!(
+                    yard_available(1, epoch, expansion),
+                    (10..=14).contains(&epoch) || epoch == 15 && expansion
+                );
+                assert!(!yard_available(0, epoch, expansion));
+                assert!(!yard_available(2, epoch, expansion));
+            }
+        }
+        assert!(!crate::victory::sustains_side(65, false));
+    }
+
     #[test]
     fn yard_orders_require_consecutive_research() {
         for expansion in [false, true] {

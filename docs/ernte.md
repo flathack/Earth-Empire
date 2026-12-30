@@ -153,9 +153,19 @@ Spielstände speichern das Uferziel, den Haltepunkt und die noch ausstehenden We
 - Nach dem Start in Docker prüfen `node tests/transport.mjs` und `node tests/fishing.mjs` die Bedienung und den Fischfang. In Chromium 161 mit Vulkan auf einer RTX 4090, Ryzen 9 9900X3D, 1280 × 800 erreichten beide Versuche 60 Bilder/s. Nach Wiederverbindung während der Fahrt kam Bürger 3 in AoC am Nordufer bei ungefähr (−21,395 / −4,718) an. Die Aufnahmen von Hafen, Stapellauf, beladenem Boot und Landung liegen in `build/transport/`.
 - U-Boote in freien Partien, Flugzeuge, Träger, Luftabwehr und strategische Angriffe bleiben offen.
 
+## Marinewerft
+
+Wähle in einer neuen freien Partie auf einer Wasserkarte ab Epoche X einen Bürger und **Marinewerft**. Klicke einen freien Uferpunkt mit Zugang zu Land und schiffbarem Wasser an. Vorschau, Auftrag und Wiederholung verwenden den exakten Punkt. Die Werft kostet vor Boni 225 Holz und benötigt 90 Arbeitstakte. Wie der Hafen entscheidet sie allein keine Partie.
+
+Die Werft hat 10.000 Trefferpunkte und Sichtweite 3. In beiden privaten Gebäudetabellen gehört Objekt 65 zur Forschungskette 50, aber nicht zur Gruppe 8. Nur die Bauvorschriften erhöhen ihre Trefferpunkte auf 15.000. Die früheren Sicht- und Gebäudeverbesserungen wirken hier nicht. `node tools/check-research.mjs` prüft die Tabellenzuordnung. Eine Laufzeitmessung im Referenzspiel fehlt.
+
+Die [Industrieausführung](modelle/live/navalYard-s2.webp) wechselt in Epoche XII zur [modernen Werft](modelle/live/navalYard-s3.webp). Beide haben eine Slipanlage, einen Gittermastkran und Normalmaps. Diese Modelle sind ein Zwischenstand. Die Werft kann noch keine U-Boote ausbilden und übernimmt weder Fischlieferungen noch Hafenreparaturen.
+
+Neue freie Wasserkarten mit Endepoche X oder später speichern `submarines: 1`. Bestehende Partien bleiben ohne diese Freigabe. `node --test tests/naval-yard.test.js` prüft Bau, Abbruch, Speicherstand und Replay am Fluss und auf einer erzeugten Mittelmeerkarte. `node tests/naval-yard.mjs` prüft mit Docker und Chromium beide Sprachen, Auswahl und Wiederanmeldung. Im Test mit Chromium 151, Vulkan und RTX 5070 Ti bei 1280 × 800 erreichten beide Varianten über jeweils 60 Renderintervalle rund 60 Bilder/s. Die Messung gilt für die einzelne Werft im Flussszenario.
+
 ## Jagd-U-Boote
 
-Der [Rust-Kern](../crates/earth-sim/src/submarine.rs) und der [WASM-Adapter](../web/submarine.js) unterstützen drei Jagd-U-Boote. Die freie Partie hat noch keine Marinewerft und bietet diese Aufträge daher noch nicht an.
+Der [Rust-Kern](../crates/earth-sim/src/submarine.rs) und der [WASM-Adapter](../web/submarine.js) unterstützen drei Jagd-U-Boote. Die Anbindung der Aufträge an die Werftwarteschlange steht aus.
 
 | Epoche | Trefferpunkte | Angriff | Reichweite | Sicht | Aufrüstung je Holz und Eisen |
 | --- | ---: | ---: | ---: | ---: | ---: |

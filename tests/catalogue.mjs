@@ -11,11 +11,16 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 23 buildings, 93 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 23 buildings, 94 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 24 buildings, 93 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 24 buildings, 94 units, 98 technologies, 15 ages/)
 // These independent fixtures catch accidental changes shared by the Rust
 // auditor and the WASM-backed projection, in particular the AT currency swap.
 for(const cat of source){
+  const yard=cat.buildings.find(b=>b.id==='navalYard')
+  assert.equal(yard.object,65)
+  assert.equal(yard.family,3)
+  assert.equal(yard.from,10)
+  assert.deepEqual(yard.price,{wood:225})
   const ferries=cat.units.filter(u=>u.cargo)
   assert.equal(ferries.length,6)
   for(const [level,[object,from,hp,capacity,speed,wood]] of [
@@ -80,7 +85,17 @@ const ram=c=>c.units.find(u=>u.id==='ram')
 const heavy=c=>c.units.find(u=>u.id==='heavy-ram')
 const hull=(cat,id='frigate-10')=>cat.units.find(u=>u.id===id)
 const ferry=(cat,level=5)=>cat.units.find(u=>u.id===(level?'transport-'+level:'transport'))
+const yard=c=>c.buildings.find(b=>b.id==='navalYard')
 const cases=[
+  [c=>c.version=4,/unsupported/],
+  [c=>c.buildings=c.buildings.filter(b=>b.id!=='navalYard'),/invalid naval yard/],
+  [c=>yard(c).price.wood++,/invalid naval yard/],
+  [c=>yard(c).price.gold=1,/invalid naval yard/],
+  [c=>yard(c).object=65000,/invalid naval yard/],
+  [c=>yard(c).family=9,/invalid naval yard/],
+  [c=>yard(c).from=9,/invalid naval yard/],
+  [c=>delete yard(c).from,/invalid naval yard/],
+  [c=>c.buildings.find(b=>b.id==='dock').from=10,/unexpected building epoch/],
   [c=>c.version=2,/unsupported/],
   [c=>c.units=c.units.filter(u=>u.id!=='frigate-10'),/invalid frigate count/],
   [c=>hull(c).id='frigate-11',/missing frigate/],

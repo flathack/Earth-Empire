@@ -1,6 +1,6 @@
 import {isGenerated,worldSize,readTerrainPath} from '../web/terrain-rules.js'
 import {kernel} from '../web/kernel.js'
-import {footprint} from '../web/construction.js'
+import {isShoreBuilding,footprint} from '../web/construction.js'
 
 // One WASM scratch buffer shared by rooms, players and temporary detours.
 // Keep only a token globally so a finished game can be collected.
@@ -31,7 +31,7 @@ export function segmentSet(buildings){
       const index=requested===unit.order?kernel.navigation_slot(requested.x,requested.z):-1
       const site=index<0?requested:buildings[index]
       const ptr=kernel.navigation_target(unit.x,unit.z,requested.x,requested.z,reach,index,
-        river&&site.type==='dock')
+        river&&isShoreBuilding(site.type))
       if(!ptr)return null
       const [x,z,radius]=new Float64Array(kernel.memory.buffer,ptr,3)
       // Preserve object identity for the route's destination exemption.

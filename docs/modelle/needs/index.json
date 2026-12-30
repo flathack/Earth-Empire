@@ -1805,20 +1805,6 @@
     "triangles": 1332
   },
   {
-    "id": "naval-yard",
-    "de": "Marinewerft",
-    "group": "Infrastruktur",
-    "epoch": "X",
-    "brief": "Trockenbecken mit Portalbrücke, Laufkatze und seitlichen Werkhallen.",
-    "shape": "building",
-    "dimensions": [
-      4.47,
-      2.645,
-      5.29
-    ],
-    "triangles": 1488
-  },
-  {
     "id": "tank-works",
     "de": "Panzerfabrik",
     "group": "Infrastruktur",

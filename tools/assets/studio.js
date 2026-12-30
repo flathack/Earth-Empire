@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {finishesReady} from '/mount-finishes.js'
+import {navalYardModel} from '/naval-yard.js'
 import {models,colors} from '/models.js'
 import {fishingModel,dockPose,fishingPose} from '/fishing.js'
 import {detail,pose} from '/people.js'
@@ -43,6 +44,11 @@ export async function studio(mode){
     }
     const {type,base,age,gear,heritage,level,family,variant=0}=r
     const e={id:variant,owner:0,type,unit:type==='soldier'?base:undefined,x:0,z:0}
+    if(type==='navalYard'){
+      const yard=navalYardModel(colors[0],age)
+      dockPose(yard,5)
+      return yard
+    }
     if(type==='boat'||type==='dock'){
       const armed=family==='frigate'||family==='war-raft'
       const node=fishingModel(type,colors[0],family==='transport',family==='vessel'?level:0,age,armed,armed?level:0,family==='transport'?level:0)

@@ -12,14 +12,16 @@ Für die Suche den Ordner vollständig herunterladen und **index.html** lokal ö
 
 | Bereich | Bilder | Inhalt |
 |---|---:|---|
-| [Spiel](spiel.md) | 332 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
+| [Spiel](spiel.md) | 334 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
 | [Umwelt](umwelt.md) | 125 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
 | [Teile](teile.md) | 46 | Waffen, Schilde, Reittiere und drei vorhandene GLB-Dateien |
-| [Bedarf](bedarf.md) | 142 | 131 offene Motive und 11 optionale Szenariorequisiten |
+| [Bedarf](bedarf.md) | 141 | 130 offene Motive und 11 optionale Szenariorequisiten |
 
-Die 503 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände. Neun Einträge verwenden bildgleiche Ansichten. Viele Modelle entstehen zur Laufzeit. „Vorhanden“ beschreibt den Bestand und sagt nichts über die Freigabe für die endgültige Grafik aus.
+Die 505 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände. Neun Einträge verwenden bildgleiche Ansichten. Viele Modelle entstehen zur Laufzeit. „Vorhanden“ beschreibt den Bestand und sagt nichts über die Freigabe für die endgültige Grafik aus.
 
-Das [Inventar](../modelle.md) erfasst die derzeit implementierten 120 Grundspiel- und 121 Erweiterungsobjekte mit Überschneidungen. Die Bedarfsliste ergänzt Entwürfe für die weitere Produktion. Sie ist offen für neue Rechercheergebnisse, etwa zu zusätzlichen Kulturen, Einheitenstufen und Kampagnen. Die Bilder sind eigene 3D-Renderings. Die Formstudien zeigen ungefähre Silhouetten und Ausrüstung, keine verbindliche Detailqualität.
+Das [Inventar](../modelle.md) erfasst die derzeit implementierten 121 Grundspiel- und 122 Erweiterungsobjekte mit Überschneidungen. Die Bedarfsliste ergänzt Entwürfe für die weitere Produktion. Sie ist offen für neue Rechercheergebnisse, etwa zu zusätzlichen Kulturen, Einheitenstufen und Kampagnen. Die Bilder sind eigene 3D-Renderings. Die Formstudien zeigen ungefähre Silhouetten und Ausrüstung, keine verbindliche Detailqualität.
+
+Die Marinewerft liegt in zwei Ausführungen vor. [Industrie](live/navalYard-s2.webp) deckt die Epochen X und XI ab, [Moderne](live/navalYard-s3.webp) die Epochen XII bis XV. Der [frühere Entwurf](archive/naval-yard.webp) bleibt als Vergleich erhalten.
 
 ## Neu erzeugen
 
@@ -39,5 +41,7 @@ node tools/assets/gallery.mjs
 node tools/assets/test-gallery.mjs
 EARTH_PORT=18974 docker compose -p ee-gallery down
 ```
+
+Für eine einzelne Modellreihe nach dem Start des Servers etwa `node tools/assets/render-models.mjs live navalYard` und anschließend `node tools/assets/gallery.mjs` ausführen. Die übrigen Einträge müssen bereits aktuell sein.
 
 Die vier index.json enthalten die Metadaten der jeweiligen Aufnahme. Beim Entfernen einer ID auch das alte Bild löschen. Der Generator prüft Objektlisten und IDs, erzeugt CSV, HTML und Markdown und legt die Kommentartexte für #366 in build/issue366 ab. Beim Aktualisieren bestehende Kommentare bearbeiten, damit die Links stabil bleiben.
