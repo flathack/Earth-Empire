@@ -253,3 +253,16 @@ test('depot ties keep world order while source ties use IDs and retry blocked ro
   assert.deepEqual(attempts,[first.id,other.id])
   assert.equal(worker.order.target,other.id)
 })
+
+for(const [type,resource] of [['tree','wood'],['berries','food']]){
+  test(type+' disappears after the last harvest and delivers exactly the remaining stock',()=>{
+    const {game,worker,tree}=field()
+    Object.assign(tree,{type,hp:3})
+    const before=game.players[0][resource]
+    gather(start(game),tree,worker)
+    run(game,120)
+    assert.ok(!game.entities.some(e=>e.id===tree.id))
+    assert.equal(game.players[0][resource],before+3)
+    assert.ok(!worker.order&&!worker.load)
+  })
+}

@@ -6,6 +6,8 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Ep
 
 Ein fertiger gerader Mauerabschnitt lässt sich [kostenlos in ein Tor umwandeln](docs/bauen.md#mauer-in-ein-tor-umwandeln). Die [Maueranschlüsse](docs/bauen.md#freie-maueranschlüsse) folgen der frei gewählten Richtung ohne Raster. [Turmbau und Befestigungen](docs/bauen.md#befestigungen-modernisieren) lassen sich am Stadtzentrum und an der Hauptstadt erforschen. Beim Torumbau prüft Rust die Mauerreihe und den Durchgang. Die Schaltfläche erklärt, was den Umbau verhindert.
 
+[Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). Die Baumkronen bleiben unter #262 offen.
+
 Stadtzentrum und Kaserne zeigen in den Epochen VI bis VIII [Sandsteintürme mit Schießscharten und Teamwappen](docs/modelle.md#mittelalterliche-gebäudetürme).
 
 Ab Epoche IV bauen Bürger die [Belagerungswerkstatt](docs/belagerung.md). [Belagerungstürme](docs/belagerung.md#bedienung-der-belagerungstürme) bringen acht oder zwölf Bürger und Fußsoldaten über Mauern. Rammböcke greifen Gebäude an. Die [Bedienmannschaft](docs/belagerung.md#bedienmannschaft) geht am Balken mit und stemmt sich beim Stoß gegen die Griffe. Katapulte und Steinwerfer beschießen auch Truppen. Ab VI gibt es schwere Rammböcke, Triboke und Ballisten. Ab VII wechseln die Gebäude von der [Gießerei zur Montagehalle](docs/belagerung.md#werkstattmodelle). Es folgen vier [Geschützlinien](docs/belagerung.md#geschützlinien-ab-vii) mit 13 Modellen bis zur letzten Epoche. [Typverbesserungen](docs/attribute.md#berittene-bogenschützen-und-rammböcke) gelten auch für die berittenen Bogenschützen.

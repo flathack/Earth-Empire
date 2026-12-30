@@ -374,3 +374,25 @@ Alle 21 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und 
 ## Abgrenzung
 
 Das Inventar beschreibt den aktuellen Projektstand und ist keine Messung der Gold Edition. Der Szenenvergleich, die Lastmessung und das Vorladen beim Epochenwechsel sind als reproduzierbare Nachweise dokumentiert; die menschliche Qualitätsabnahme der Szenen und weiterer Hardware-/Referenzvergleich bleiben offen. Die Modelle und Texturen sind eigene prozedurale Assets; Originaldateien werden nicht verwendet.
+
+## Bäume und Beerensträucher
+
+Sieben Stammformen teilen sich ein in Rust erzeugtes, kachelbares Rindenmaterial. Drei Texturen mit je 256 × 256 Pixeln liefern Farbe, Normalen sowie Verdeckung und Rauheit. Beim Heranzoomen unter 21 m erscheinen Wurzeln, feinere Stammkonturen und zusätzliche Äste. Beim Herauszoomen bleiben sie bis 23 m sichtbar. In der reduzierten Grafikstufe gelten 11 und 13 m.
+
+Vier Strauchformen tragen jeweils 520 Blätter und 22 Fruchtgruppen. Ein Netz pro Strauch enthält alle Zweige, Früchte und Blätter. Die Nahansicht schaltet bei 20 m ein und bei 23 m aus. Die reduzierte Grafikstufe behält das einfache Netz. Die Umstellung betrifft nur das Rendering. Erntemengen und freie Platzierung bleiben unverändert.
+
+### Bildvergleich zu #261
+
+[Stämme vorher](bilder/modelle/wald/tree-alt.jpg) · [Stämme danach](bilder/modelle/wald/tree.jpg) · [Schnittansicht](bilder/modelle/wald/clear.jpg) · [Strauch vorher](bilder/modelle/wald/berries-alt.jpg) · [Strauch danach](bilder/modelle/wald/berries.jpg) · [Auswahl](bilder/modelle/wald/fruit.jpg) · [Strategiehöhe](bilder/modelle/wald/strategy.jpg)
+
+Chromium 151 mit ANGLE/Vulkan auf RTX 5070 Ti und Ryzen 7 7800X3D, 1920 × 1080, Flusskarte in Epoche VI mit AoC-Regeln. Zwei lokale Docker-Server mit eingebundenem Webverzeichnis, Ausgangsstand 9278c91. Je Ansicht drei Sekunden gerenderte Bilder gezählt. Dreiecke pro Objekt ohne Auswahlring und zusätzliche Schattenpässe.
+
+| Ansicht | Dreiecke vorher | Dreiecke nachher | FPS vorher | FPS nachher |
+|---|---:|---:|---:|---:|
+| Strategiehöhe, Baum / Strauch | 992 / 3.072 | 448 / 2.598 | 60,0 | 59,3 |
+| Baum nah | 992 | 1.670 | 59,3 | 60,0 |
+| Strauch nah | 3.072 | 14.630 | 60,0 | 57,8 |
+
+Die kurzen Einzelmessungen nahe 60 Hz belegen keine allgemeine Leistungsänderung. Die Kronen zeigen noch gekreuzte Blattflächen (#262). Mittelklasse-GPUs und große Waldkarten sind hier nicht vermessen.
+
+Mit laufendem Server erzeugt `EARTH_URL=http://127.0.0.1:8080 FOREST_RUN=current node tests/forest-live.mjs` die Aufnahmen unter `build/forest-current`. Standard ist Software-Rendering. Für den angegebenen Rechner zusätzlich `GPU=1`, `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json` und `CHROMIUM_PATH` auf das Chromium-Programm setzen. Der Test prüft Auswahl und Vorräte per Klick, Detailwechsel, Schattenflags und Schnittmodus. Die letzten drei Einheiten Holz und Nahrung prüft `tests/harvest.test.js` in der Simulation.

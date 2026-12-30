@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+[Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). Die Baumkronen bleiben unter #262 offen.
+
 Stadtzentrum und Kaserne zeigen in den Epochen VI bis VIII [Sandsteintürme mit Schießscharten und Teamwappen](docs/modelle.md#mittelalterliche-gebäudetürme) (#260).
 
 Die [Belagerungswerkstatt](docs/belagerung.md) bildet in IV bis VI Rammböcke aus (#251). [Verbesserungsprofil 45](docs/attribute.md#berittene-bogenschützen-und-rammböcke) gilt für die drei berittenen Bogenschützen (#252). Katapult, Tribok, Steinwerfer und Balliste sind in IV bis VI spielbar. Ab VII folgen 13 Geschütze (#253). Beide Rammböcke zeigen [Mannschaften und Trümmer](docs/belagerung.md#bedienmannschaft) (#254). Ab Spielregelversion `siege: 4` fahren alle Werkstattgeräte vom ersten Auftrag an mit ihrem Grundtempo (#259). Vier [Werkstattmodelle ab VII](docs/belagerung.md#werkstattmodelle) mit zwei Detailstufen sind integriert (#258). Der Laufzeitvergleich für Freischaltungen und Geschossflug steht unter #257. Der [Archivabgleich](docs/belagerung.md#skorpion-und-belagerungstürme) belegt den AoC-Skorpion in der römischen Kampagne (#255) und die Aufwertung der Belagerungstürme (#256). Ab `siege: 5` sind [beide Türme](docs/belagerung.md#bedienung-der-belagerungstürme) samt Besatzung und Ausladevorschau im Browser spielbar. Die Gegenprobe im Original steht aus.

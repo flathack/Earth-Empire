@@ -1,4 +1,4 @@
-//! Periodic texture fields and tangent-space normals shared by building finishes.
+//! Periodic texture fields and tangent-space normals shared by surface materials.
 pub(crate) const SIDE: usize = 256;
 pub(crate) const AREA: usize = SIDE * SIDE;
 
@@ -40,5 +40,7 @@ pub(crate) fn normals(layers: &mut [u8], heights: &[f32]) {
     }
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod bark;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod keep;

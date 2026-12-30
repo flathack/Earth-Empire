@@ -1,3 +1,5 @@
+import {treeDetail} from './tree-model.js'
+import {berryDetail} from './berry-model.js'
 import {volcanoes} from './volcano.js'
 import {landingView} from './landing-view.js'
 import {fitWall,fortProgress} from './fort-model.js'
@@ -848,6 +850,8 @@ export async function view(canvas,map,onRecovered,measure){
       for(const e of game.entities){
         const node=nodes.get(e.id)
         if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
+        else if(e.type==='tree')treeDetail(node,camera.position.distanceTo(node.position),lite)
+        else if(e.type==='berries')berryDetail(node,camera.position.distanceTo(node.position),lite)
         else if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
         if(e.type==='fish'){
           fishingPose(node,e,world*.001)

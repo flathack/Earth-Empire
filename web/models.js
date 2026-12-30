@@ -1,3 +1,5 @@
+import {treeWood} from './tree-model.js'
+import {berryModel} from './berry-model.js'
 import {fortModel} from './fort-model.js'
 export {fortModel}
 import {isFort} from './forts.js'
@@ -79,7 +81,7 @@ export async function models(benchmark=false){
         return mountedFigure(e.unit,colors[e.owner],e.id,epoch)
       return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit,epoch)
     }
-    const key=e.type+':'+e.owner+':'+(e.owner<0?e.id%4:0)
+    const key=e.type+':'+e.owner+':'+(e.type==='tree'?e.id%7:e.owner<0?e.id%4:0)
     if(cache.has(key))return cache.get(key).clone()
     const root=new T.Group(), p=[],team=colors[e.owner],skin=0xb47d59
     const soldier=e.type==='soldier'
@@ -103,34 +105,29 @@ export async function models(benchmark=false){
         part(p,ball,team,-.3,1,.24,.31,.36,.065)
         part(p,ball,0xbd9861,-.3,1,.3,.095,.095,.052)
       }
-    }else if(e.type==='tree'||e.type==='berries'){
-      const tree=e.type==='tree', clusters=[]
-      let seed=127+e.id%4
+    }else if(e.type==='berries'){
+      root.add(berryModel(e.id))
+    }else if(e.type==='tree'){
+      const clusters=[],tips=[]
+      let seed=127+e.id%7
       function rand(){seed=seed*16807%2147483647;return seed/2147483647}
-      if(tree)part(p,rod,0x624a32,0,2,0,.24,4,.24)
       for(let i=0;i<24;i++){
-        const a=i*2.4,r=rand()*(tree?1.9:.86),x=Math.sin(a)*r,z=Math.cos(a)*r
-        const y=tree?3.5+rand()*1.7-r*.36:.37+rand()*.38
-        if(tree){
-          const branch=rod.clone(), direction=new T.Vector3(x,y-1.6,z)
-          branch.scale(.072,direction.length(),.072)
-          branch.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),direction.normalize()))
-          part(p,branch,0x58442e,x/2,(y+1.6)/2,z/2,1,1,1)
-        }
-        const size=(.6+rand()*.57)*(tree?1:.47)
-        part(clusters,leaves,new T.Color(tree?0x687d39:0x596933).multiplyScalar(rand()*.72+.47),x,y,z,size,size*.89,size,rand()*.8)
-        if(!tree)part(p,ball,0xb12929,x,y+.31,z,.105,.1,.1)
+        const a=i*2.4,r=rand()*1.9,x=Math.sin(a)*r,z=Math.cos(a)*r
+        const y=3.5+rand()*1.7-r*.36
+        tips.push(new T.Vector3(x,y,z))
+        const size=.6+rand()*.57
+        part(clusters,leaves,new T.Color(0x687d39).multiplyScalar(rand()*.72+.47),x,y,z,size,size*.89,size,rand()*.8)
       }
       const canopy=batch(clusters)
       canopy.material=leafPaint
-      root.add(canopy)
+      root.add(canopy,treeWood(e.id,tips))
     }else{
       for(let i=0;i<11;i++){
         const r=.55+(i%4)*.16
         part(p,stone,i%3?0x807d72:({gold:0xd9a442,iron:0x864526,stone:0xbab4a5}[e.type]??0x72695f),Math.sin(i*2.4),.15+i%3*.22,Math.cos(i*2.4),r*.87,r*.68,r*.97,i)
       }
     }
-    root.add(batch(p))
+    if(p.length)root.add(batch(p))
     cache.set(key,root)
     return root.clone()
   }
