@@ -76,13 +76,28 @@ Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161
 
 ### Deckausrüstung
 
-Auf den drei [Segelfregatten](bilder/marine/hull-7.jpg) ergänzen Wanten, Webleinen, Blöcke, Anker und Hecklaternen die Decks. Die [Dampfschiffe](bilder/marine/hull-9.jpg) tragen unter anderem Davits, Rettungsringe und Signalleinen. Die [Juggernaut](bilder/marine/hull-10.jpg) hat Rettungskapseln und zusätzliche Antennen. Drei Seeleute teilen sich pro Schiff ein Mesh. Sie bewegen sich mit dem Rumpf. Der [Maßstab der Wasservögel](flussufer.md#vögel-im-flusstal) wurde angepasst (#273). Eigene Arbeitsbewegungen (#274) bleiben offen.
+Auf den drei [Segelfregatten](bilder/marine/hull-7.jpg) ergänzen Wanten, Webleinen, Blöcke, Anker und Hecklaternen die Decks. Die [Dampfschiffe](bilder/marine/hull-9.jpg) tragen unter anderem Davits, Rettungsringe und Signalleinen. Die [Juggernaut](bilder/marine/hull-10.jpg) hat Rettungskapseln und zusätzliche Antennen. Drei Seeleute teilen sich pro Schiff ein Mesh. Sie bewegen sich mit dem Rumpf. Der [Maßstab der Wasservögel](flussufer.md#vögel-im-flusstal) wurde angepasst (#273). Die [Arbeitsbewegungen](#bewegungen-an-deck) unterscheiden sich nach Schiffstyp (#274).
 
 [Rust](../crates/earth-sim/src/navy.rs) schaltet die Ausrüstung bei 32 m Kameradistanz zum jeweiligen Schiff ein und die Deckwache bei 18 m. Beim Herauszoomen gelten 34 bzw. 20 m, damit die Details an der Grenze stabil bleiben. Reduzierte Grafik lässt beide Gruppen aus. In der Nähe kommen je Modell 2–3 Zeichenaufrufe und 3.086–4.318 Dreiecke hinzu.
 
 [Zwölf Schiffe am Fluss](bilder/marine/fleet.jpg) zeigt eine kontrollierte Aufstellung mit je zwei Exemplaren der Stufen 5–10. Im Spiel werden alle Schiffe eines Spielers zusammen aufgewertet. Der Test animiert die Modelle ohne Netzwerkverkehr oder Gefechtsberechnung. Nach dem Durchlauf aller elf Einzelmodelle misst er an jeder Zoomstufe drei Sekunden lang die Abstände zwischen gerenderten Bildern.
 
 `FLEET=1 node tests/frigate-gallery.mjs` prüft die volle Darstellung. Mit `LITE=1` wird die reduzierte Grafik geprüft. Die Messung lief mit Docker, Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151.0.7922.34 und ANGLE/Vulkan bei 1920 × 1080. Vor der Änderung, danach und in reduzierter Grafik erreichte die Szene bei 16, 26 und 48 m jeweils 60 FPS. Im letzten Durchlauf mit voller Grafik lag das 95. Perzentil der Bildabstände bei 17,2, 18,0 und 19,1 ms. Bei 16 m trugen alle zwölf Schiffe Ausrüstung und neun eine sichtbare Deckwache. Bei 26 m blieb die Ausrüstung auf allen zwölf Schiffen sichtbar, bei 48 m entfielen beide Gruppen vollständig.
+
+### Bewegungen an Deck
+
+Die Seeleute der Segelfregatten holen Leinen ein. Auf den Dampfschiffen hebt der Ausguck die Hand an die Stirn. Bei Kurswechseln lehnen sich die Figuren zur Seite. Beim Schuss gehen sie in die Knie und richten sich wieder auf.
+
+| Schiff | Arbeit | Kurswechsel | Schuss |
+| --- | --- | --- | --- |
+| Königsfregatte | [Leine einholen](bilder/marine/watch-7-work.jpg) | [Backbord](bilder/marine/watch-7-turn.jpg) | [Abstützen](bilder/marine/watch-7-brace.jpg) |
+| Warrington | [Ausguck](bilder/marine/watch-9-work.jpg) | [Backbord](bilder/marine/watch-9-turn.jpg) | [Abstützen](bilder/marine/watch-9-brace.jpg) |
+
+[Rust](../crates/earth-sim/src/deck.rs) bestimmt Rhythmus, kürzesten Drehwinkel und Dauer der Reaktion. Der [Client](../web/deck-motion.js) verwendet die sichtbare Ausrichtung und das vom Server freigegebene Schussereignis. Ist das Ziel verdeckt, entfällt die Schussreaktion. Ein Sprung in der Wiederholung verwirft vorherige Ereignisse. Eine Pause hält die Pose. Beim Einstieg mitten in eine Reaktion wird diese erst ab einem neu sichtbaren Ereignis gezeigt.
+
+Die drei Figuren bleiben ein gemeinsames Mesh je Schiff. Vier zusätzliche Posen mit Positionen und Normalen belegen zusammen 471.744 Byte Rohdaten je Rumpfmodell. Die Schiffe einer Stufe teilen sich diese Geometrie und besitzen getrennte Animationsgewichte. Außerhalb der Nahansicht werden die Posen weder aktualisiert noch gezeichnet.
+
+`WATCH=1 FLEET=1 node tests/frigate-gallery.mjs` erzeugt die sechs Aufnahmen aus kontrollierten Sichtbildern und prüft anschließend die Zwölf-Schiffe-Szene. Auf der oben genannten Hardware blieben bei 16, 26 und 48 m jeweils 60 FPS erhalten. Das 95. Perzentil der Bildabstände betrug im letzten Lauf 17,5, 17,3 und 17,1 ms. Die Messung erfasst die laufenden Arbeitsbewegungen. Kurswechsel und Feuer wurden separat in der Galerie und mit [Simulationstests](../tests/deck-motion.test.js) geprüft.
 
 ## Wracks der Kriegsschiffe
 

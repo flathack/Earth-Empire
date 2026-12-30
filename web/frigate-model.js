@@ -1,3 +1,4 @@
+import {poseWatch} from './deck-motion.js'
 import {kernel} from './kernel.js'
 import {deckWatch} from './deck-watch.js'
 import {sailFittings} from './sail-fittings.js'
@@ -245,7 +246,7 @@ export function frigate(level,team,workshop,cloth){
   return root
 }
 
-export function frigatePose(rig,e,t,distance,lite){
+export function frigatePose(rig,e,t,distance,lite,visualTick){
   const level=rig.userData.frigateLevel
   if(level>=5){
     const tier=kernel.frigate_detail(distance,lite,rig.userData.deckTier??0)
@@ -254,6 +255,7 @@ export function frigatePose(rig,e,t,distance,lite){
       rig.getObjectByName('deck-fittings').visible=tier>0
       rig.getObjectByName('deck-watch').visible=tier===2
     }
+    if(tier===2)poseWatch(rig,t,visualTick)
   }
   if(level<=4){
     const oars=rig.getObjectByName('oars')

@@ -12,6 +12,7 @@ pub mod conscription;
 pub mod construction;
 pub mod cutaway;
 pub mod damage;
+pub mod deck;
 pub mod defence;
 pub mod diplomacy;
 pub mod faith;

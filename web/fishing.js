@@ -449,7 +449,7 @@ export function dockPose(node,z,progress=1){
   shelter.scale.y=Math.max(.001,T.MathUtils.smoothstep(progress,.26,1))
 }
 
-export function fishingPose(node,e,seconds,distance=32,lite=false){
+export function fishingPose(node,e,seconds,distance=32,lite=false,visualTick=seconds*10){
   const t=seconds+e.id*.87
   if(e.type==='boat'){
     const rig=node.children[0]
@@ -457,7 +457,7 @@ export function fishingPose(node,e,seconds,distance=32,lite=false){
     rig.rotation.x=.018*cos(1.36*t)
     rig.rotation.z=.031*sin(1.81*t)
     if(rig.userData.ferryLevel>0)ferryPose(rig,e,t,distance,lite)
-    if(rig.userData.frigateLevel>=2)frigatePose(rig,e,t,distance,lite)
+    if(rig.userData.frigateLevel>=2)frigatePose(rig,e,t,distance,lite,visualTick)
     if(e.warRaft&&node.userData.rider)raftPose(node,e,seconds,distance,lite)
     return
   }

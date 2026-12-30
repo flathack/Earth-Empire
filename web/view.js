@@ -1,3 +1,4 @@
+import {syncWatch} from './deck-motion.js'
 import {treeDetail} from './tree-model.js'
 import {berryDetail} from './berry-model.js'
 import {volcanoes} from './volcano.js'
@@ -428,6 +429,8 @@ export async function view(canvas,map,onRecovered,measure){
       node.userData.buildLeft=e.buildLeft
       node.userData.hp=e.hp
       if(e.type==='boat'){
+        if(e.frigateLevel>=5)syncWatch(node.children[0],e,state.tick,
+          continuous&&viewer===previous.players?.findIndex(Boolean))
         node.userData.boatX=e.x
         node.userData.boatZ=e.z
         node.userData.boatFacing=e.facing??node.rotation.y
@@ -873,7 +876,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.position.x+=dx*f;node.position.z+=dz*f
         node.position.y=displayHeight(e,node.position.x,node.position.z)
         if(e.type==='boat'){
-          fishingPose(node,e,world*.001,camera.position.distanceTo(node.position),lite)
+          fishingPose(node,e,world*.001,camera.position.distanceTo(node.position),lite,visualTick)
           continue
         }
         if(e.type==='deer'){

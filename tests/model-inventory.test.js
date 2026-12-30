@@ -178,7 +178,7 @@ for(const profile of ['EE','AoC']){
       assert.equal(wreck.name,level?'frigate-wreck-'+level:'war-raft-wreck')
       assert.equal(wreck.userData.frigateLevel,level)
       assert.equal(ship.animations.includes('slinger'),!!node.userData.rider)
-      for(const gear of ['oars','ensign','fore-gun']){
+      for(const gear of ['oars','ensign','fore-gun','deck-watch']){
         assert.equal(ship.animations.includes(gear),!!node.getObjectByName(gear),ship.id+' '+gear)
       }
       releaseRig(node)

@@ -100,6 +100,36 @@ try{
       await zoom(16)
       return result
     }
+    // Send consecutive visible snapshots through the normal replay path.
+    // Keep the final heading identical in all poses for pixel comparisons.
+    window.watch=async({id,level,hp,pose})=>{
+      const ship={...state.entities.find(e=>e.id===id),frigateLevel:level,hp,maxHp:hp,facing:-1.5}
+      const target={...ship,owner:1,x:ship.x-6,id:id+1}
+      const sync=(tick,facing,firing=false)=>{
+        const subject={...ship,facing}
+        if(firing)subject.shot={tick,target:target.id}
+        const frame={...state,tick,entities:[subject,target]}
+        client.playbackTime(tick,0)
+        client.sync(frame,[],moraleZones(frame.entities,state.settings.moraleMode))
+      }
+      const steam=level>=8
+      const start=100
+      sync(start,pose==='turn'?ship.facing-Math.PI/2:ship.facing)
+      sync(start+1,ship.facing,pose==='brace')
+      const cycle=steam?4.8:2.6
+      const phase=((start+1)*.1+id*.87)%cycle
+      const workDelay=((steam?2:.85)-phase+cycle)%cycle*10
+      const delay=pose==='turn'?(steam?2:3):pose==='brace'?(steam?1:1.5):workDelay
+      const at=start+1+delay
+      client.playbackTime(at,0)
+      client.center.set(ship.x,0,ship.z)
+      await zoom(7)
+      const mesh=scene.children.find(n=>n.userData.id===id).getObjectByName('deck-watch').children[0]
+      const values=mesh.morphTargetInfluences.slice()
+      await next()
+      if(!values.every((v,i)=>v===mesh.morphTargetInfluences[i]))throw Error('watch moved during pause')
+      return values
+    }
     window.hull=async({id,level,hp,wreck,ferry})=>{
       const ship=state.entities.find(e=>e.id===id)
       const key=ferry?'ferryLevel':'frigateLevel'
@@ -133,6 +163,14 @@ try{
         const visible=await page.evaluate(args=>window.ferryDetail(args),{id,distance})
         assert.equal(visible,!process.env.LITE&&distance===9)
       }
+    }
+  }
+  if(process.env.WATCH&&!process.env.LITE&&!ferry&&!wreck){
+    for(const level of [7,9])for(const [pose,index] of [['work',0],['turn',1],['brace',3]]){
+      const weights=await page.evaluate(opts=>window.watch(opts),{id,level,hp:hulls[level].hp,pose})
+      console.log(level,pose,weights)
+      assert.ok(weights[index]>.99)
+      await page.screenshot({path:dir+'/watch-'+level+'-'+pose+'.jpg',quality:94})
     }
   }
   if(process.env.FLEET&&!ferry&&!wreck){

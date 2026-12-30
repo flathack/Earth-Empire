@@ -159,6 +159,7 @@ function warship(level){
   const raft=level<=1
   const animations=['bob','sink']
   if(level<=4)animations.push('slinger')
+  else animations.push('deck-watch')
   if(!raft)animations.push(level<=4?'oars':level<=7?'ensign':'fore-gun')
   return {
     builder:raft?'warRaft':'frigate',module:raft?'web/war-raft.js':'web/frigate-model.js',
