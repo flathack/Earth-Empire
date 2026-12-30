@@ -59,7 +59,7 @@ Feldschlange, Bronzekanone, Bombarde und Artillerie haben Flächenschaden. Die b
 
 Die [statischen Daten](regelkatalog.md) enthalten widersprüchliche Epochenangaben. Feldschlange und Bronzekanone bleiben vorläufig bis einschließlich IX verfügbar, der Paladin beginnt in XIII. #257 verfolgt die Gegenprobe im Original einschließlich Flugtempo und Flächenwirkung. Die Modelle verwenden drei Detailstufen und animierten Rückstoß. Der Mündungsversatz am Hang ist angenähert.
 
-Für den AoC-Skorpion (#255) und Belagerungstürme in IV und VI (#256) ist noch offen, ob die Einträge im regulären Spiel verfügbar sind.
+[Skorpion und Belagerungstürme](#skorpion-und-belagerungstürme) sind im freien Spiel noch nicht freigeschaltet.
 
 ## Docker-Prüfung der Geschütze
 
@@ -103,3 +103,26 @@ Zwei Bediener bewegen sich mit jedem Rammbock. Sie gehören zum Modell und benö
 | [EE](bilder/belagerung/crew/EE-march.jpg) | [AoC](bilder/belagerung/crew/AoC-strike.jpg) | [EE](bilder/belagerung/crew/EE-collapse.jpg) | [AoC](bilder/belagerung/crew/AoC-wreck.jpg) |
 
 Der Browser-Test `node tests/ram-crew-live.mjs` erzeugt diese Nahaufnahmen bei 1920 × 1080 ohne HUD unter `build/crew/`. Er spielt eine vorbereitete Kampfsituation mit einem beschädigten Rammbock ab, prüft die Prüfsumme nach dem Gegenangriff und kontrolliert die Trümmer beim Abspielen und beim Zeitsprung. `node tests/bodies-live.mjs` prüft zusätzlich die Sichtregeln. Für beide Tests kann `EARTH_URL` auf den laufenden Docker-Server zeigen.
+
+## Skorpion und Belagerungstürme
+
+Der [Rust-Prüfer](../tools/rules/src/gold/workshop.rs) liest über den [lokalen Archivabgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) die Technikbäume und Ereignisse beider Profile. Er unterscheidet Tabellenpositionen von Ereigniscodes. Die Zahl der Werkstatteinträge umfasst auch derzeit nicht spielbare Einheiten.
+
+### Skorpion (#255)
+
+In der mitgelieferten englischen Gold-Installation ordnet `readme_aoc.txt` den Skorpion in Abschnitt H dem Einzelspieler zu. Unter den 22 AoC-Ausbildungseinträgen der Werkstatt ist nur bei Technik 4094 das Byte an Offset 245 gesetzt. Die 21 EE-Einträge haben dort eine Null. Die Bedeutung dieses Bytes ist nicht abschließend geklärt. Objekt 738 hat 180 LP und Angriff 75. In EE fehlt es.
+
+Die römische AoC-Kampagne liefert konkrete Einsatzorte. In `AOCRoman.ssa` nennt der Szenariohinweis von *Restoring the Republic* die Werkstatt in Etrurien. Der Ereignisblock von *The Gallic Wars* enthält einen Bauhinweis. In *Rome’s Pharaoh* beschreiben zwei Ereignismeldungen die Umrüstung vorhandener Werkstätten. Das belegt einen vorgesehenen Szenarioeinsatz. Welche Auslöser in einer konkreten Partie feuern, ist noch offen.
+
+Es gibt keine direkte Freischaltung oder Sperre für 4094 in den ausgewerteten Effektketten und keinen direkten Typwechsel von oder zu 738. Technik 6088 führt in beiden Profilen über Ereignisposition 409 (Code 477) von Steinwerfer 14 zu Balliste 144. Eine allgemeine Ersetzung durch den Skorpion ist damit nicht belegt. Der [Regressionstest](../tests/launchers.test.js) prüft in IV, V und VI über alle vier Werkstattversionen Angebot, abgelehnte Aufträge, unveränderte Spielzustände, manipulierte Replays und Warteschlangen. Für den Originalvergleich sind freie Partien mit römischer und anderer Zivilisation sowie ein Vergleich vor und nach der Umrüstung in der Kampagne vorgesehen.
+
+### Belagerungstürme (#256)
+
+Das EE-Handbuch nennt auf PDF-Seite 60 den Transport und auf Seite 226 die Produktion über T in der Werkstatt. Der EE-Technikbaum beschreibt auf PDF-Seite 2 beide Stufen als Transport über Mauern. Die folgenden statischen Werte stimmen in EE und AoC überein.
+
+| Stufe | Technik | Objekt | LP | Holz | Gold | Kapazitätsfeld |
+| --- | --- | --- | --- | --- | --- | --- |
+| IV | 4022 | 103 | 675 | 80 | 25 | 8 |
+| VI | 6091 | 308 | 720 | 80 | 25 | 12 |
+
+Technik 6092 ist die Voraussetzung für 6091. Ereignisposition 419 (Code 487) schaltet 6091 frei, sperrt 4022 und wandelt 103 in 308 um. Im Original sind noch die erreichbaren Ladeplätze, zulässige Passagiere, das Aussteigen an beiden Mauerseiten und eine Aufwertung mit Besatzung zu testen.

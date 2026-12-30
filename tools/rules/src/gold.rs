@@ -1,5 +1,6 @@
 //! Native, read-only audit. No strings, tables or logs are written or bundled.
 //! External codes and array positions occupy different namespaces.
+mod workshop;
 use earth_rules::Profile;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
@@ -14,6 +15,7 @@ type Chains = BTreeMap<Event, Vec<Effect>>;
 type Result<T> = std::result::Result<T, &'static str>;
 
 struct Database {
+    event_slots: BTreeMap<u32, Event>,
     slots: BTreeMap<Effect, Slot>,
     chains: Chains,
 }
@@ -41,7 +43,8 @@ fn database(events: &[u8], effects: &[u8], width: usize) -> Result<Database> {
     }
     let mut chains = Chains::new();
     let mut tail = events;
-    for _ in 0..1500 {
+    let mut event_slots = BTreeMap::new();
+    for index in 0..1500 {
         let header = tail.get(..108).ok_or("short event header")?;
         let code = Event(number(&header[100..]));
         let count = number(&header[104..]) as usize;
@@ -56,6 +59,7 @@ fn database(events: &[u8], effects: &[u8], width: usize) -> Result<Database> {
             }
             continue;
         }
+        event_slots.insert(index, code);
         let mut chain = Vec::with_capacity(count);
         for id in row.as_chunks::<4>().0 {
             let slot = number(id) as usize;
@@ -75,7 +79,11 @@ fn database(events: &[u8], effects: &[u8], width: usize) -> Result<Database> {
     if !tail.is_empty() {
         return Err("trailing event bytes");
     }
-    Ok(Database { slots, chains })
+    Ok(Database {
+        slots,
+        chains,
+        event_slots,
+    })
 }
 
 fn log_chains(log: &[u8]) -> Result<Chains> {
@@ -271,17 +279,14 @@ pub fn audit() -> Result<()> {
             return Err("unexpected effect table size");
         }
         let db = database(&events, &effects, width)?;
+        let objects = part(&mut reader)?;
+        let groups = part(&mut reader)?;
+        workshop::check(profile, &part(&mut reader)?, &objects, &db, &effects)?;
         let catalogue = catalogues
             .iter()
             .find(|c| c.profile == profile)
             .ok_or("missing profile")?;
-        check_objects(
-            catalogue,
-            &db,
-            &effects,
-            &part(&mut reader)?,
-            &part(&mut reader)?,
-        )?;
+        check_objects(catalogue, &db, &effects, &objects, &groups)?;
         let totals = counts(&db);
         if totals != expected {
             return Err("unexpected Gold database counts");

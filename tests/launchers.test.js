@@ -169,3 +169,30 @@ for(const profile of ['EE','AoC']){
     assert.throws(()=>checkSave(save),IncompatibleSave)
   })
 }
+
+for(const profile of ['EE','AoC'])test(profile+' free matches reject the scenario Scorpion across workshop revisions',()=>{
+  for(const revision of [1,2,3,4]){
+    for(const epoch of [4,5,6]){
+      const game=make(profile,epoch)
+      game.siege=revision
+      assert.equal(command(game,0,build),null)
+      const site=game.entities.at(-1)
+      advance(game,160)
+      const options=productionOptions(game.settings,game.players[0],'siege',revision)
+      assert.ok([...options.train,...options.upgrade].every(u=>u.object!==738&&u.id!=='scorpion'))
+      const before=checksum(game)
+      const data={game,replay:recordFrom(game,updateVision(game))}
+      const cmd={type:'train',kind:'scorpion',ids:[site.id]}
+      assert.equal(command(game,0,cmd),'invalid')
+      assert.equal(checksum(game),before)
+      recordOrder(data,0,1,cmd)
+      assert.throws(()=>replay(data.replay,game.tick),/Invalid order/)
+      const unit=revision===1?(epoch===6?'heavy-ram':'ram'):(epoch===6?'ballista':'stone-thrower')
+      assert.equal(command(game,0,{...cmd,kind:unit}),null)
+      const save={game,seats:['a','b'],version:1}
+      checkSave(save)
+      site.queue[0].unit='scorpion'
+      assert.throws(()=>checkSave(save),IncompatibleSave)
+    }
+  }
+})

@@ -56,7 +56,7 @@ Nach dem WASM-Build benötigt der optionale [Archivleser](../tools/audit-gold.py
 python3 tools/audit-gold.py "/Pfad/zu/Empire Earth Gold"
 ```
 
-Der Leser gibt Ereignisse, Effekte, Objekte und Gruppen beider Profile sowie das EE-Konvertierungsprotokoll über eine anonyme Pipe an den [nativen Prüfer](../tools/rules/src/gold.rs). Er schreibt keine entpackten Dateien. Die CI verwendet ausschließlich synthetische Daten und bereits veröffentlichte Spielwerte. Der private Abgleich gilt für den untersuchten Gold-Stand. Bei abweichenden Anzahlen, Referenzen oder Protokolldifferenzen schlägt der Test fehl.
+Der Leser gibt Ereignisse, Effekte, Objekte, Technikbäume und Gruppen beider Profile sowie das EE-Konvertierungsprotokoll über eine anonyme Pipe an den [nativen Prüfer](../tools/rules/src/gold.rs). Er schreibt keine entpackten Dateien. Die CI verwendet ausschließlich synthetische Daten und bereits veröffentlichte Spielwerte. Der private Abgleich gilt für den untersuchten Gold-Stand. Bei abweichenden Anzahlen, Referenzen oder Protokolldifferenzen schlägt der Test fehl.
 
 | Messung am 30.12.2026 | EE | AoC |
 | --- | ---: | ---: |

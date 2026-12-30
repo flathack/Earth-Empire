@@ -42,7 +42,7 @@ def main():
     parser.add_argument('installation', type=Path)
     root = parser.parse_args().installation
     tables = [br'db\dbevents.dat', br'db\dbeffects.dat',
-              br'db\dbobjects.dat', br'db\dbunitset.dat']
+              br'db\dbobjects.dat', br'db\dbunitset.dat', br'db\dbtechtree.dat']
     parts = records(root / 'Empire Earth/Data/data.ssa', tables + [br'db\converteroutput.log'])
     parts += records(root / 'Empire Earth - The Art of Conquest/Data/data.ssa', tables)
     manifest = Path(__file__).resolve().parent / 'rules/Cargo.toml'
