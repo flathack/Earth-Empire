@@ -137,6 +137,83 @@ mod adapter {
     }
 }
 
+/// The queue uses safe JS integer ticks, including saves beyond u32::MAX.
+/// Queue order is launch order, not necessarily arrival order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Flight {
+    Discard,
+    Pending,
+    Impact,
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn shell_phase(now: f64, due: f64, resigned: bool) -> Flight {
+    if resigned || !now.is_finite() || !due.is_finite() {
+        Flight::Discard
+    } else if due > now {
+        Flight::Pending
+    } else {
+        Flight::Impact
+    }
+}
+
+const SPLASH: f64 = 1.5;
+
+/// Conservative square test. Preserve entity order and the existing exact
+/// radial check, including Math.hypot rounding at the edge of a footprint.
+/// Each row is [x, z, radius]. Negative radii exclude non-combat objects.
+pub fn blast_candidates(rows: &[[f64; 3]], x: f64, z: f64) -> impl Iterator<Item = usize> + '_ {
+    rows.iter()
+        .enumerate()
+        .filter_map(move |(i, &[tx, tz, r])| {
+            let reach = r + SPLASH;
+            (r >= 0.0 && (tx - x).abs() <= reach && (tz - z).abs() <= reach).then_some(i)
+        })
+}
+
+#[cfg(target_arch = "wasm32")]
+mod salvo {
+    use super::*;
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    struct Snapshot {
+        rows: Vec<[f64; 3]>,
+        indices: Vec<u32>,
+    }
+    thread_local! {
+        static DATA: RefCell<Snapshot> = RefCell::default();
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn blast_buffer(count: usize) -> *mut f64 {
+        DATA.with_borrow_mut(|data| {
+            data.rows.resize(count, [0.; 3]);
+            data.indices.resize(count + 1, 0);
+            data.rows.as_mut_ptr().cast()
+        })
+    }
+
+    // One header word followed by indices into the unchanged entity array.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn blast_query(x: f64, z: f64) -> *const u32 {
+        DATA.with_borrow_mut(|data| {
+            let Snapshot { rows, indices } = data;
+            if indices.is_empty() {
+                return std::ptr::null();
+            }
+            let mut n = 0;
+            for index in blast_candidates(rows, x, z) {
+                n += 1;
+                indices[n] = index as u32;
+            }
+            indices[0] = n as u32;
+            indices.as_ptr()
+        })
+    }
+}
+
 /// Zero skips the damage calculation. The original victim can leave the
 /// impact point, and new contacts can enter the blast while the shell flies.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -152,7 +229,7 @@ pub extern "C" fn blast_divisor(
     }
     if primary && distance <= radius {
         1
-    } else if distance <= radius + 1.5 {
+    } else if distance <= radius + SPLASH {
         2
     } else {
         0
@@ -224,6 +301,38 @@ mod tests {
         assert_eq!(weapon_reach(0.0, 1.0), 1.7);
         assert_eq!(weapon_reach(f64::INFINITY, 0.35), 0.0);
         assert_eq!(weapon_reach(4.0, -0.5), 0.0);
+    }
+
+    #[test]
+    fn resignation_precedes_arrival_even_for_long_running_matches() {
+        let now = 4294967295.;
+        assert_eq!(shell_phase(now, now + 1., false), Flight::Pending);
+        for due in [now - 1., now, now + 1.] {
+            assert_eq!(shell_phase(now, due, true), Flight::Discard);
+        }
+        assert_eq!(shell_phase(now + 1., now + 1., false), Flight::Impact);
+        assert_eq!(shell_phase(now, f64::NAN, false), Flight::Discard);
+    }
+
+    #[test]
+    fn square_filter_keeps_boundary_contacts_and_exact_test_rejects_corners() {
+        let rows = [
+            [5.5, 0., 4.],
+            [0., 0., -1.],
+            [0., -2.2, 0.7],
+            [1.85, 1.85, 0.35],
+            [0., 1.85001, 0.35],
+        ];
+        let candidates: Vec<_> = blast_candidates(&rows, 0., 0.).collect();
+        assert_eq!(candidates, [0, 2, 3]);
+        let hits: Vec<_> = candidates
+            .into_iter()
+            .filter(|&i| {
+                let [x, z, r] = rows[i];
+                blast_divisor(152, true, false, x.hypot(z), r) != 0
+            })
+            .collect();
+        assert_eq!(hits, [0, 2]);
     }
 
     #[test]

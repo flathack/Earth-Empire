@@ -51,6 +51,25 @@ Neue Partien verwenden `ballistics:1`. Für Handkanonier, Grabenmörser, schwere
 
 Die Geschwindigkeit von 2 m je Tick und der Streuradius von 1,5 m sind **vorläufige Szenariowerte**. Die Flugzeit wird auf ganze Ticks aufgerundet und beträgt mindestens einen Tick. Am Einschlagpunkt gilt für das ursprüngliche Ziel innerhalb seiner Grundfläche der volle Treffer. Andere Gegner und ausgewichene Ziele innerhalb des Streuradius ab dem Rand ihrer Grundfläche erhalten nach Rüstung und Moral den halben Schaden, aufgerundet. Verbündete, eigene Truppen und noch unbegonnene Baupläne bleiben verschont. Gleichzeitige Einschläge werden in Abschussreihenfolge vor Bewegung und Reparatur verarbeitet. Stirbt der Schütze, fliegt das Geschoss weiter. Bei Aufgabe werden seine Geschosse verworfen.
 
+### Gleichzeitige Einschläge
+
+Der [Rust-Kern](../crates/earth-sim/src/ballistics.rs) entscheidet in Abschussreihenfolge, ob ein Geschoss nach Aufgabe entfällt, weiterfliegt oder jetzt einschlägt. Eine spätere Salve darf eine frühere überholen. Beim ersten Einschlag des Takts überträgt der [Server](../src/sim.js) die Positionen und Radien einmal an WebAssembly. Während der Einschläge bewegen sich die Einheiten nicht.
+
+Rust prüft je Geschoss zuerst die Abstände auf beiden Achsen gegen den Zielradius plus 1,5 m. Nur für diese Kandidaten prüft die Simulation die aktuellen Trefferpunkte, die Haltung des Schützen gegenüber dem Besitzer und die exakte Entfernung. Das bisherige `Math.hypot` bleibt für die Kreisgrenze erhalten. Der Speicher für die Vorauswahl wird wiederverwendet und gehört nicht zum Spielstand. Die Kosten der Vorauswahl wachsen weiter mit dem Produkt aus Geschoss- und Objektzahl.
+
+Der [Lasttest](../tools/bench-salvo.mjs) nutzt die Formation mit 2.048 Soldaten und acht Plätzen. Die Mörser schießen auf das jeweils gegenüberstehende Paarmitglied in 1,1 m Entfernung. Gemessen wird ein vollständiger Simulationstakt mit allen Einschlägen, ohne Netzwerk, Darstellung oder Prüfsummenberechnung. Nach `npm run build:kernel` mit `node tools/bench-salvo.mjs` starten. Ryzen 7 7800X3D, Node 26.8.1, fünf Aufwärmrunden und 20 Messungen pro Fall. Zeiten in Millisekunden. Für den Vergleich auf `15d077d` dasselbe Testskript verwenden.
+
+| Profil | Einschläge | Vorher p50 / p95 | Nachher p50 / p95 |
+| --- | ---: | ---: | ---: |
+| EE | 1 | 1,21 / 2,01 | 1,13 / 1,91 |
+| EE | 32 | 8,49 / 9,32 | 1,88 / 2,74 |
+| EE | 256 | 62,71 / 64,17 | 3,52 / 5,38 |
+| AoC | 1 | 0,96 / 1,09 | 1,06 / 2,72 |
+| AoC | 32 | 8,38 / 8,79 | 1,34 / 1,95 |
+| AoC | 256 | 62,03 / 67,93 | 3,07 / 3,64 |
+
+In allen sechs Fällen blieben die Prüfsummen des vollständigen Spielzustands identisch. Bei einzelnen Geschossen zeigte sich kein einheitlicher Vorteil. Die [Tests](../tests/ballistics.test.js) vergleichen die Vorauswahl mit einer vollständigen Suche und prüfen auch Friedensschluss zwischen Abschuss und Treffer, Aufgabe im Einschlagstakt und unterschiedliche Ankunftszeiten.
+
 ### Vergleich im Projekt
 
 `npm test` führt [die Versuche](../tests/ballistics.test.js) auf beiden Profilen aus. Ein Grabenmörser steht 10 m von der Mitte einer Kaserne mit noch 90 Lebenspunkten entfernt. Abschüsse erfolgen bei Tick 1 und 17. Mit der alten Regel wird die Kaserne bei Tick 17 zerstört. Mit Geschossflug treffen jeweils 45 Schaden bei Tick 6 und 22. Ein einzelner Bürger in Reparaturreichweite hält die Kaserne bis Tick 22 bei 330 Lebenspunkten. Ein gespeicherter Flug setzt sich nach dem Laden mit derselben Prüfsumme fort wie im Replay.

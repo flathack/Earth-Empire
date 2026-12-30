@@ -674,12 +674,30 @@ function retaliate(game,target,source){
 // The firing unit can die or upgrade without changing a shell in flight.
 function impacts(game,byId,zones){
   const pending=[]
+  let indexed=false
   for(const shot of game.projectiles){
-    if(game.players[shot.owner].resigned)continue
-    if(shot.due>game.tick){pending.push(shot);continue}
+    const phase=kernel.shell_phase(game.tick,shot.due,!!game.players[shot.owner].resigned)
+    if(phase===0)continue
+    if(phase===1){pending.push(shot);continue}
+    // No unit moves between impacts. Health can change after each hit.
+    if(!indexed){
+      const size=game.entities.length,ptr=kernel.blast_buffer(size)
+      const rows=new Float64Array(kernel.memory.buffer,ptr,size*3)
+      let i=0
+      for(const e of game.entities){
+        rows[i++]=e.x
+        rows[i++]=e.z
+        rows[i++]=e.hp&&!e.planned&&e.owner>=0?radius(e):-1
+      }
+      indexed=true
+    }
     const object=catalogue(game.settings.profile).byId.get(shot.unit).object
-    for(const target of game.entities){
-      if(!target.hp||target.planned||target.owner<0)continue
+    const ptr=kernel.blast_query(shot.x,shot.z)
+    const result=new Uint32Array(kernel.memory.buffer,ptr,game.entities.length+1)
+    // Retaliation may grow WASM memory while iterating a volley.
+    for(const index of result.slice(1,1+result[0])){
+      const target=game.entities[index]
+      if(!target.hp)continue
       const divisor=kernel.blast_divisor(object,hostile(game,shot.owner,target.owner),
         target.id===shot.target,distance(shot,target),radius(target))
       if(!divisor)continue

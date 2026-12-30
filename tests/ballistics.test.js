@@ -1,3 +1,4 @@
+import {kernel} from '../web/kernel.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
@@ -196,5 +197,77 @@ test('mounted arrows leave the posed bow and follow the arc toward the opposing 
     assert.equal(scene.children[0].visible,false)
     releaseRig(source)
     releaseRig(target)
+  }
+})
+
+for(const profile of ['EE','AoC']){
+  test(profile+' resignation cancels even a shell due on this tick',()=>{
+    for(const tick of [1,5]){
+      const {game,site,worker}=siege(profile)
+      worker.x=site.x+1
+      until(game,tick)
+      assert.equal(game.projectiles[0].due,6)
+      assert.equal(command(game,0,{type:'resign'}),null)
+      step(game)
+      assert.equal(game.projectiles,undefined)
+      assert.equal(site.hp,90)
+      assert.equal(worker.hp,worker.maxHp)
+    }
+  })
+
+  test(profile+' current diplomacy and positions decide splash after launch',()=>{
+    for(const peace of [true,false]){
+      const {game,site,worker}=siege(profile)
+      Object.assign(game,{diplomacy:1,stances:[0,0]})
+      until(game,5)
+      if(peace)assert.equal(command(game,0,{type:'diplomacy',version:1,mask:2,gifts:[]}),null)
+      // A new contact enters the blast. Another enters the bounding square
+      // but remains outside the circular blast.
+      const corner=game.entities.find(e=>e.owner===1&&e.type==='villager'&&e!==worker)
+      Object.assign(worker,{x:site.x+1.8,z:site.z})
+      Object.assign(corner,{x:site.x+1.8,z:site.z+1.8})
+      step(game)
+      assert.equal(game.projectiles,undefined)
+      assert.equal(site.hp,peace?90:45)
+      assert.equal(worker.hp,worker.maxHp-(peace?0:45))
+      assert.equal(corner.hp,corner.maxHp)
+    }
+  })
+
+  test(profile+' earlier arrival does not reorder remaining shells',()=>{
+    const {game,gun,site}=siege(profile)
+    const guns=[]
+    for(const [i,span] of [2,8].entries()){
+      const extra={...gun,id:game.nextId++,x:site.x-span,order:{...gun.order}}
+      game.entities.push(extra)
+      guns[i]=extra
+    }
+    step(game)
+    assert.deepEqual(game.projectiles.map(p=>p.due),[6,2,5])
+    step(game)
+    assert.equal(site.hp,45)
+    assert.deepEqual(game.projectiles.map(p=>p.id),[gun.id,guns[1].id])
+    until(game,5)
+    assert.equal(site.hp,0)
+    assert.deepEqual(game.projectiles.map(p=>p.id),[gun.id])
+    step(game)
+    assert.equal(game.projectiles,undefined)
+  })
+}
+
+test('salvo buffer preserves exact radial hits and entity order after growth and shrinkage',()=>{
+  const radii=[.35,.7,1.25,1.65,2,3,4,-1]
+  for(const count of [1,2048,0,127]){
+    const ptr=kernel.blast_buffer(count)
+    const rows=new Float64Array(kernel.memory.buffer,ptr,3*count)
+    for(let i=0;i<count;i++)rows.set([(i%83-41)*.37,(i%31-15)*.27,radii[i%8]],i*3)
+    for(let n=0;n<40;n++){
+      const x=n*.71-14,z=n*.13-3
+      const hit=i=>kernel.blast_divisor(152,true,false,Math.hypot(x-rows[i*3],z-rows[i*3+1]),rows[i*3+2])
+      const all=Array.from({length:count},(_,i)=>i).filter(hit)
+      const result=kernel.blast_query(x,z)
+      const words=new Uint32Array(kernel.memory.buffer,result,count+1)
+      assert.deepEqual([...words.subarray(1,1+words[0])].filter(hit),all)
+    }
   }
 })
