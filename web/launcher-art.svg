@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">
+ <defs>
+  <linearGradient id="oak" x2=".12" y2="1">
+   <stop stop-color="#ffe2a0"/><stop offset=".38" stop-color="#d49249"/><stop offset=".83" stop-color="#864322"/><stop offset="1" stop-color="#b6773d"/>
+  </linearGradient>
+  <linearGradient id="iron" x2=".25" y2="1">
+   <stop stop-color="#fff5ce"/><stop offset=".37" stop-color="#b3b4af"/><stop offset=".58" stop-color="#52616d"/><stop offset="1" stop-color="#a49784"/>
+  </linearGradient>
+  <radialGradient id="flint" cx=".28" cy=".2" r=".78">
+   <stop stop-color="#fff7d8"/><stop offset=".52" stop-color="#a59d8f"/><stop offset="1" stop-color="#4f5358"/>
+  </radialGradient>
+  <g id="wheel">
+   <circle r="12" fill="url(#iron)"/>
+   <circle r="9" fill="#4a3326"/>
+   <path d="M-9 0H9M0-9V9M-6-6 6 6M-6 6 6-6" stroke="#cc8a49"/>
+   <circle r="3.5" fill="#f3d9a8"/>
+  </g>
+  <g id="truck">
+   <path d="M9 65H91V76H9Z" fill="url(#oak)"/>
+   <path d="M12 67H88" stroke="#ffe0a2" stroke-width="1.5"/>
+   <use href="#wheel" x="24" y="77"/>
+   <use href="#wheel" x="76" y="77"/>
+  </g>
+  <circle id="rock" r="10" fill="url(#flint)"/>
+ </defs>
+ <g fill="url(#oak)" stroke="#2b1d18" stroke-linejoin="round" stroke-width="2.5">
+  <!-- Catapult with a banded spoon and a torsion bundle -->
+  <path d="M18 66 64 29H74L31 66Z"/>
+  <path d="M35 21 70 60 62 66 27 28Z"/>
+  <use href="#rock" x="26" y="20"/>
+  <path d="M11 21Q26 34 36 15L42 22Q29 43 12 30Z" fill="url(#iron)"/>
+  <path d="M58 67V26H69L88 67H79L67 41V67Z"/>
+  <path d="M51 25H75V35H51Z" fill="url(#iron)"/>
+  <use href="#truck"/>
+  <circle cx="53" cy="63" r="11" fill="url(#iron)"/>
+  <path d="M44 60 62 56M43 65 64 61M45 70 63 66" stroke="#533628"/>
+  <!-- Trebuchet with a suspended counterweight -->
+  <g transform="translate(100)">
+   <path d="M11 40 22 5 38 39" stroke="#f6db9d" fill="none"/>
+   <use href="#rock" x="23" y="40"/>
+   <path d="M10 38Q21 50 36 36Q30 62 10 46Z" fill="#974228"/>
+   <path d="M76 22 71 47H84L81 23Z" fill="url(#iron)"/>
+   <path d="M63 40H93L89 62H67Z"/>
+   <path d="M66 46H92M68 55H90" stroke="#5d3925"/>
+   <path d="M29 70 48 10H57L72 70H63L52 28 39 70Z"/>
+   <path d="M21 5 88 21 85 32 19 11Z"/>
+   <circle cx="52" cy="17" r="6" fill="url(#iron)"/>
+   <use href="#truck"/>
+  </g>
+  <!-- Forked upright stone thrower -->
+  <g transform="translate(200)">
+   <path d="M20 70 31 16 40 18 30 70ZM80 70 69 16 60 18 70 70Z"/>
+   <path d="M26 50H74V59H26Z"/>
+   <path d="M44 68 42 21H58L56 68Z"/>
+   <use href="#rock" transform="translate(50 23) scale(1.45)"/>
+   <path d="M27 21Q49 40 73 21L66 38Q50 46 34 38Z" fill="url(#iron)"/>
+   <path d="M24 33 37 36M22 39 36 42M76 33 63 36M78 39 64 42" stroke="#f4d498" stroke-width="3"/>
+   <use href="#truck"/>
+   <path d="M37 57H63V71H37Z" fill="url(#iron)"/>
+   <circle cx="50" cy="64" r="4" fill="#69402c"/>
+  </g>
+  <!-- Ballista with recurved limbs and a stone cradle -->
+  <g transform="translate(300)">
+   <path d="M8 16 50 51 92 16" stroke="#f8dfa3" fill="none"/>
+   <path d="M19 69 41 39H59L81 69H68L50 48 32 69Z"/>
+   <use href="#truck"/>
+   <path d="M45 13H55L59 73H41Z"/>
+   <path d="M6 12Q20 38 46 30V42Q10 46 6 12ZM94 12Q80 38 54 30V42Q90 46 94 12Z"/>
+   <path d="M25 25H36V48H25ZM64 25H75V48H64Z" fill="url(#iron)"/>
+   <use href="#rock" x="50" y="31"/>
+   <path d="M39 34Q50 42 61 34L59 46H41ZM40 58H60V65H40Z" fill="url(#iron)"/>
+  </g>
+ </g>
+</svg>

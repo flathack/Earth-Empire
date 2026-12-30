@@ -10,19 +10,25 @@ node tests/catalogue.mjs
 cargo test --locked --manifest-path tools/rules/Cargo.toml
 ```
 
-Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Für das [Szenarioformat](szenarien.md) nutzt auch `earth-sim` die Bibliotheken `serde` und `serde_json`. Der Docker-Build lädt die Abhängigkeiten vor dem Offline-Build mit `cargo fetch --locked`. Mit der Belagerungswerkstatt umfasst die Prüfung 22 Gebäude je Profil, 94 Technologien, 47 Einheiten und 14 Epochen im Grundspiel sowie 98 Technologien, 48 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Alle zehn Typen des Bogenschießplatzes sind ausbildbar, einschließlich der drei Typen auf Streitwagen, Pferd und Elefant. Der Prüfer schaltet keine Einheiten frei.
+Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Für das [Szenarioformat](szenarien.md) nutzt auch `earth-sim` die Bibliotheken `serde` und `serde_json`. Der Docker-Build lädt die Abhängigkeiten vor dem Offline-Build mit `cargo fetch --locked`. Mit der Belagerungswerkstatt umfasst die Prüfung 22 Gebäude je Profil, 94 Technologien, 51 Einheiten und 14 Epochen im Grundspiel sowie 98 Technologien, 52 Einheiten und 15 Epochen in AoC. Katalogversion 2 prüft zusätzlich die vier [Bootsverbesserungen](ernte.md#fischfang) und das Transportboot als Variante des Bootstyps. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Alle zehn Typen des Bogenschießplatzes sind ausbildbar, einschließlich der drei Typen auf Streitwagen, Pferd und Elefant. Der Prüfer schaltet keine Einheiten frei.
 
 Der lokale Abgleich bestätigt für Tempel, Priester und Prophet die Objekte 39, 1 und 216 mit den Zielfamilien 3, 6 und 23 in beiden Profilen. Der öffentliche Prüfer prüft die Ausbildung, 28 gemeinsame und zwei zusätzliche AoC-Stufen und die beiden unabhängigen Freigaben zur Bekehrung.
 
 Beide lokalen Archive bestätigen Objekt 62 für das Hospital. Der öffentliche Prüfer verlangt Familie 3 und prüft die vier Reihen mit allen 18 Preisen und Voraussetzungen.
 
-Die [Werkstatt und ihre Rammböcke](../crates/earth-sim/src/siege.rs) gehören zu den Zielfamilien 3 und 30. Der lokale Abgleich bestätigt den Typwechsel von Objekt 102 auf 287 und in beiden Profilen je einen Transportplatz pro Rammbock im untersuchten Datenfeld. Der native Prüfer kontrolliert den Baupreis, die Ausbildungsorte, die Epochen IV bis VI sowie Preise und Zeiten für Ausbildung und Aufwertung. In Revision 1 endet das Bauangebot nach Epoche VI, weil die späteren Geschützlinien fehlen.
+Die [Belagerungswerkstatt](../crates/earth-sim/src/siege.rs) gehört zur Zielfamilie 3. Der native Prüfer kontrolliert den Baupreis, die Ausbildungsorte, die Epochen IV bis VI sowie Preise und Zeiten für Ausbildung und Aufwertung. In Revision 2 kommen zwei Linien von Wurfmaschinen hinzu. Das Bauangebot endet weiterhin nach Epoche VI. Der lokale Abgleich prüft in beiden Profilen die folgenden Typwechsel und den Platzbedarf im Transportboot anhand der statischen Daten. Ein Test der Einschiffung im laufenden Referenzspiel steht noch aus.
+
+| Grundtyp ab IV | Aufwertung in VI | Zielfamilie | Transportplätze je Gerät | Ab Werkstattrevision |
+| --- | --- | ---: | ---: | ---: |
+| Rammbock (102) | Schwerer Rammbock (287) | 30 | 1 | 1 |
+| Katapult (104) | Tribok (105) | 31 | 2 | 2 |
+| Steinwerfer (14) | Balliste (144) | 39 | 2 | 2 |
 
 ## Herkunft und Veröffentlichung
 
 | Datenfelder | Quelle im Projekt | Verwendung |
 | --- | --- | --- |
-| Einheiten-ID, Objekt-ID, Epochen, Preis, Dauer, Vorgänger und Aufwertung | [Infanterie](../web/infantry.js), [Bogenschützen](../web/archery.js), [Rammböcke](../web/siege.js) | Bereits veröffentlichte Spielwerte. Ausbildungsort nach Liste. |
+| Einheiten-ID, Objekt-ID, Epochen, Preis, Dauer, Vorgänger und Aufwertung | [Infanterie](../web/infantry.js), [Bogenschützen](../web/archery.js), [Belagerungsgeräte](../web/siege.js) | Bereits veröffentlichte Spielwerte. Ausbildungsort nach Liste. |
 | Bürgerpreis und Dauer | [Simulation](../src/sim.js) | Server und lokale Prüfung. Ausbildung im Zentrum ab Epoche 1 ist eine Szenarioregel. |
 | Gebäude-ID, Preis und Aufstieg | [Bau](../web/construction.js), [Siedlungsstufen](../web/civic.js) | Bereits veröffentlichte Spielwerte. Zentrum und Hauptstadt entstehen durch Aufstieg. |
 | Objekt-ID der Gebäude und Bürger, Zielfamilie aller Objekte | [Kampftabelle](../src/damage.js) | Server und lokale Prüfung. Getrennt von Ausbildungs-IDs. |
@@ -34,7 +40,7 @@ Die [Werkstatt und ihre Rammböcke](../crates/earth-sim/src/siege.rs) gehören z
 
 Die Projektion liest ausschließlich die benannten Module. Weder der native Prüfer noch seine Eingaben liegen in `web/`. Der Abgleich erzeugt keine Browserdateien. Das Modell lehnt unbekannte Felder, doppelte IDs und Objektbelegungen, ungültige Kosten, fehlende Ziele und Zyklen ab. Numerische Objekt-IDs und fachliche Kürzel sind je Profil getrennt. Das gleiche Kürzel in EE und AoC ist zulässig.
 
-Der native Prüfer vergleicht die Kosten, Grunddauer und erforderliche Kasernenzahl je möglicher Startepoche mit den Werten des WASM-Moduls. Das sind 91 Kombinationen in EE und 105 in AoC. Die CI prüft beide Profile, 156 absichtlich fehlerhafte Kataloge und vier synthetische Rust-Tests. Für den eigenständigen Prüfer gilt die Lockdatei unter `tools/rules`.
+Der native Prüfer vergleicht die Kosten, Grunddauer und erforderliche Kasernenzahl je möglicher Startepoche mit den Werten des WASM-Moduls. Das sind 91 Kombinationen in EE und 105 in AoC. Die CI prüft beide Profile, 166 absichtlich fehlerhafte Kataloge und vier synthetische Rust-Tests. Für den eigenständigen Prüfer gilt die Lockdatei unter `tools/rules`.
 
 ## Abgleich mit der lokalen Gold Edition
 
@@ -52,11 +58,11 @@ Der Leser gibt Ereignisse, Effekte, Objekte und Gruppen beider Profile sowie das
 | Belegte Effekte | 1.042 | 1.193 |
 | Gültige Effektverweise | 976 | 1.170 |
 | Unterschiedliche Effektziele | 940 | 1.091 |
-| Geprüfte Objekt-IDs samt Zielfamilie des Projektkatalogs | 70 | 71 |
+| Geprüfte Objekt-IDs samt Zielfamilie des Projektkatalogs | 74 | 75 |
 | Geprüfte Typwechsel mit gültiger Quelle und gültigem Ziel | 157 | 181 |
 | Davon mit einer Gruppe als Quelle | 0 | 2 |
-| Unterschiedliche Aufwertungspaare im Projektkatalog einschließlich Fischerboote | 26 | 27 |
-| Zugehörige Verweise in den Originaltabellen | 27 | 28 |
+| Unterschiedliche Aufwertungspaare im Projektkatalog einschließlich Fischerboote | 28 | 29 |
+| Zugehörige Verweise in den Originaltabellen | 29 | 30 |
 
 Eine belegte Zeile und eine durch das Spiel ausgelöste Wirkung sind getrennt zu prüfen. Die Tabelle zeigt Datenverweise. Für die vollständige Spiellogik der noch fehlenden Einheiten und Forschungen gelten die jeweiligen Fachissues.
 

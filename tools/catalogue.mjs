@@ -1,6 +1,7 @@
 import {pathToFileURL} from 'node:url'
 // Project data only. Do not copy entire rows, display strings or local exports.
 import {catalogue as army} from '../web/army.js'
+import {validateTiers} from '../web/progression.js'
 import {technologies} from '../web/research.js'
 import {buildingCosts} from '../web/construction.js'
 import {civic} from '../web/civic.js'
@@ -40,6 +41,7 @@ export function catalogue(profile){
     return {id,object,family:targetFamily(object),price:buildingCosts[id],next:civic[id]?.next}
   })
   const {list,range,siege}=army(profile)
+  validateTiers(siege,endEpoch)
   const villager=structureID(profile,'villager')
   return {
     version:2,profile,buildings,ages,refits,

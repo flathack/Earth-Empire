@@ -1,7 +1,7 @@
 //! Scenario revision 1. Catalogue object IDs, metres and 10 Hz ticks.
 //! Shell velocity and falloff are provisional pending full-match measurements.
 fn explosive(object: u32) -> bool {
-    matches!(object, 676 | 152 | 219 | 657 | 92)
+    matches!(object, 676 | 152 | 219 | 657 | 92 | 14 | 104 | 105 | 144)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -337,7 +337,7 @@ mod tests {
 
     #[test]
     fn launch_and_reload_are_independent() {
-        for object in [676, 152, 219, 657, 92] {
+        for object in [676, 152, 219, 657, 92, 14, 104, 105, 144] {
             assert_eq!(flight_ticks(object, 0.0), 1);
             assert_eq!(flight_ticks(object, 10.0), 5);
             assert_eq!(flight_ticks(object, 10.01), 6);

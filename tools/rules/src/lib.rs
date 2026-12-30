@@ -336,7 +336,14 @@ impl Catalogue {
         }) {
             return Err("invalid siege workshop".into());
         }
-        for (id, object, from) in [("ram", 102, 4), ("heavy-ram", 287, 6)] {
+        for (id, object, family, from, previous) in [
+            ("ram", 102, 30, 4, None),
+            ("heavy-ram", 287, 30, 6, Some("ram")),
+            ("catapult", 104, 31, 4, None),
+            ("trebuchet", 105, 31, 6, Some("catapult")),
+            ("stone-thrower", 14, 39, 4, None),
+            ("ballista", 144, 39, 6, Some("stone-thrower")),
+        ] {
             let price = |upgrade| {
                 let cost = siege::siege_cost(object, upgrade);
                 Cost {
@@ -349,23 +356,22 @@ impl Catalogue {
                 u.id.0 == id
                     && u32::from(u.object.0) == object
                     && u.site.0 == "siege"
-                    && u.family.0 == 30
+                    && u.family.0 == family
                     && u.price == price(false)
                     && u.from == from
                     && u.to == 6
                     && u.ticks == siege::siege_ticks(object, false)
                     && match (&u.previous, &u.upgrade) {
-                        (None, None) => id == "ram",
+                        (None, None) => previous.is_none(),
                         (Some(base), Some(step)) => {
-                            id == "heavy-ram"
-                                && base.0 == "ram"
+                            previous == Some(base.0.as_str())
                                 && step.ticks == siege::siege_ticks(object, true)
                                 && step.price == price(true)
                         }
                         _ => false,
                     }
             }) {
-                return Err(format!("invalid ram {id}"));
+                return Err(format!("invalid siege unit {id}"));
             }
         }
         let hospital = self

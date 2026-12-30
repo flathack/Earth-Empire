@@ -50,6 +50,14 @@ for(const profile of ['EE','AoC']){
     const workshop=first.objects.find(o=>o.id==='siege')
     assert.deepEqual(workshop.epochs,[4,5,6])
     assert.equal(workshop.builder,'siegeWorkshopModel')
+    const launchers=first.objects.filter(o=>o.family==='stone-launcher')
+    assert.deepEqual(Object.fromEntries(launchers.map(o=>[o.id,o.epochs])),{
+      catapult:[4,5,6],trebuchet:[6],'stone-thrower':[4,5,6],ballista:[6],
+    })
+    for(const launcher of launchers){
+      assert.equal(launcher.builder,'launcherModel')
+      assert.deepEqual(launcher.animations,['roll','fire','reload','death'])
+    }
     const rams=first.objects.filter(o=>o.family==='ram')
     assert.deepEqual(rams.map(o=>[o.id,o.epochs]),[['ram',[4,5,6]],['heavy-ram',[6]]])
     assert.ok(rams.every(o=>o.builder==='ramModel'&&o.animations.includes('strike')&&o.animations.includes('roll')))
@@ -89,8 +97,8 @@ for(const profile of ['EE','AoC']){
 
 test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
-  assert.match(text,/EE: 73 objects, 22 buildings, 51 units, 468 epoch rows/)
-  assert.match(text,/AoC: 74 objects, 22 buildings, 52 units, 508 epoch rows/)
+  assert.match(text,/EE: 77 objects, 22 buildings, 55 units, 476 epoch rows/)
+  assert.match(text,/AoC: 78 objects, 22 buildings, 56 units, 516 epoch rows/)
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])

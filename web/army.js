@@ -1,4 +1,4 @@
-import {siege} from './siege.js'
+import {siege,siegeFor} from './siege.js'
 import {warriors,strategists} from './warriors.js'
 import {kernel} from './kernel.js'
 import {validateTiers} from './progression.js'
@@ -35,9 +35,9 @@ export function barracksOptions(profile,p){
   return productionOptions({profile},p,'barracks')
 }
 
-export function productionOptions({profile,startEpoch},p,site){
+export function productionOptions({profile,startEpoch},p,site,revision=2){
   const {list,range,byId,successor}=catalogue(profile)
-  const units=site==='siege'?siege:site==='archery'?range:list
+  const units=site==='siege'?siegeFor(revision):site==='archery'?range:list
   const unlocked=new Set(p.upgrades)
   const train=[],upgrade=[]
   // Derive starting archery upgrades without modifying existing replay snapshots.

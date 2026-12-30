@@ -22,7 +22,7 @@ export function completeUpgrade(game,owner,id){
     if(e.type==='barracks'||e.type==='archery'||e.type==='siege'||unit.hero&&(e.type==='town'||e.type==='capital')){
       for(const entry of e.queue){
         if(entry.kind==='soldier'&&entry.unit===unit.previous){
-          if(unit.hero)entry.trainedAs??=entry.unit
+          if(unit.hero||unit.gear==='stone-launcher')entry.trainedAs??=entry.unit
           entry.unit=id
         }
       }

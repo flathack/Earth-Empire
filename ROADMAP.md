@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Die [Belagerungswerkstatt](docs/belagerung.md) bildet in IV bis VI Rammböcke aus (#251). [Verbesserungsprofil 45](docs/attribute.md#berittene-bogenschützen-und-rammböcke) gilt für die drei berittenen Bogenschützen (#252). Katapulte, Triboke und spätere Geschütze folgen unter #253, Mannschaften und Zerstörungsanimationen unter #254.
+Die [Belagerungswerkstatt](docs/belagerung.md) bildet in IV bis VI Rammböcke aus (#251). [Verbesserungsprofil 45](docs/attribute.md#berittene-bogenschützen-und-rammböcke) gilt für die drei berittenen Bogenschützen (#252). Katapult, Tribok, Steinwerfer und Balliste sind in IV bis VI spielbar. Geschütze ab VII bleiben in #253 offen, Mannschaften und Zerstörungsanimationen in #254. Die Freischaltung des AoC-Skorpions (#255) und der Belagerungstürme (#256) ist noch zu prüfen.
 
 Die [Reittiere und Wagen](docs/modelle.md#detailstufen-und-instancing) verwenden drei Detailstufen und Instancing. Im [isolierten Vergleich mit 600 Reitern](docs/modelle.md#bildzeiten-mit-600-reitern) steigt der Median von 42 auf 52 FPS. Stabile 60 FPS bleiben offen (#147). Die Gangbewegung folgt der zurückgelegten Strecke. Die [Standbeine und Wagenräder](docs/modelle.md#bodenkontakt-am-hang) passen sich dem Gelände an. [Rust erzeugt Karten für Fell, Haut, Holz und Leder](docs/modelle.md#materialien-der-reitermodelle). Gelenkübergänge und Fellrichtung bleiben in Nahansichten offen (#228).
 

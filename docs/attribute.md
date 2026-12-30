@@ -16,13 +16,13 @@ Ein Beispiel aus der Flusssiedlung in Epoche III. Die erste Lebenspunkte-Stufe f
 
 Ab Version 2 verwenden Bogenreiter, Streitwagen und Elefanten das Verbesserungsprofil 45 (#252). Ein Streitwagen vererbt erworbene Ränge beim Wechsel zum Bogenreiter. Der Elefant hat ein eigenes Budget. Seine erste Gesundheitsstufe kostet 120 Nahrung und 80 Gold und erhöht die maximalen Lebenspunkte von 600 auf 690. `node tests/attributes.mjs --mounted` prüft Kauf und Neuladen in beiden Editionen.
 
-Die beiden [Rammböcke](belagerung.md) teilen sich Profil 12 und ein Budget. Angriff, Lebenspunkte, Tempo, Pfeil- und Stichschutz lassen sich verbessern. Die Reichweite ist fest.
+Die beiden [Rammböcke](belagerung.md) teilen sich Profil 12 und ein Budget. Angriff, Lebenspunkte, Tempo, Pfeil- und Stichschutz lassen sich verbessern. Die Reichweite ist fest. Katapult und Tribok teilen Profil 33, Steinwerfer und Balliste Profil 35. Beide Linien können auch ihre Reichweite verbessern.
 
 ## Quellen und offene Fragen
 
 Das Grundspielhandbuch beschreibt auf S. 46, 73 und 103–105 die Wirkung auf bestehende und neue Einheiten, die Übernahme beim Aufwerten und die Gewichtung der Schritte. Ein Rüstungsrang zählt als ein Schritt, ein anderer Rang als zwei. Das Beispiel des Keulenkämpfers ergibt bei der ersten Verbesserung einen zusätzlichen Angriffspunkt.
 
-`node tools/check-attributes.mjs` verknüpft die lokalen Tabellen Kampf und Verbesserungen nach Objekt und Profil. Der Abgleich umfasst 67 Typen im Grundspiel und 70 in der Erweiterung. Die 14 Profilkennungen schließen den Wert null für Helden ohne Verbesserungsmöglichkeit ein. Je Typ stimmen sieben Werte aus F100–F124 und sieben aus F156–F180 mit der [Rust-Implementierung](../crates/earth-sim/src/attributes.rs) überein. Das sind 938 bzw. 980 Vergleiche. Der Zuordnungstest belegt die Zahlen, die genaue Berechnung im Original bleibt offen.
+`node tools/check-attributes.mjs` verknüpft die lokalen Tabellen Kampf und Verbesserungen nach Objekt und Profil. Der Abgleich umfasst 71 Typen im Grundspiel und 74 in der Erweiterung. Die 16 Profilkennungen schließen den Wert null für Helden ohne Verbesserungsmöglichkeit ein. Je Typ stimmen sieben Werte aus F100–F124 und sieben aus F156–F180 mit der [Rust-Implementierung](../crates/earth-sim/src/attributes.rs) überein. Das sind 994 bzw. 1.036 Vergleiche. Der Zuordnungstest belegt die Zahlen, die genaue Berechnung im Original bleibt offen.
 
 **Vorläufige Szenarioregeln** gelten für die folgenden Berechnungen.
 

@@ -32,6 +32,10 @@ function register(ids, attackClass, family, weapon, armor = {}) {
 for(const w of strategists)register([w.object],55,8,missile,{0:w.shock,2:w.pierce})
 for(const w of warriors)register([w.object],55,8,missile,{0:kernel.warrior_shock(w.from),2:kernel.warrior_pierce(w.from)})
 register([102,287],19,30,shock)
+register([14],10,39,missile,{1:5,2:4})
+register([144],10,39,missile,{1:5,2:4,3:12})
+register([104],6,31,gun,{1:8,2:6,5:4})
+register([105],6,31,gun,{1:13,2:4,3:17,5:4})
 register([32], 38, 36, missile)
 register([1], null, 6, missile)
 register([216], null, 23, missile)
@@ -92,7 +96,8 @@ const percentage = {
   17: {1:0, 9:0, 11:0, 12:0, 18:0, 23:150, 27:44, 36:0, 37:0, 40:0, 41:0, 47:0},
   23: {2:300, 25:175, 39:1200, 49:200},
   29: {39:1200, 43:250, 46:400},
-  31: {2:150, 49:125},
+  31: {1:30,2:150,4:33,5:150,10:70,33:33,34:30,35:75,44:12,49:125},
+  39: {3:200,6:135,14:33,16:150,21:20,22:20,23:200,26:200,28:200,29:200,39:20,44:20,54:20},
   32: {2:200},
   36: {17:200, 25:50, 38:300, 39:300, 46:200, 48:200, 49:125},
   38: {2:210, 14:50, 32:50, 39:1200, 52:50, 57:150},
@@ -126,7 +131,9 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   if (!attacker || !target || attacker.attackClass === null) return 0
   const { attack = attacker.power, armor = target.armor[attacker.weapon] ?? 0,
     rounding = 'nearest', morale = 0, moraleLimit = 10 } = options
-  const percent = familyPercent(target.family, attacker.attackClass)
+  const percent = attacker.attackClass===6||attacker.attackClass===10
+    ? kernel.launcher_percent(attacker.attackClass,target.family,targetObjectID)
+    : familyPercent(target.family, attacker.attackClass)
   if (!percent || attack <= 0 || ![attack, armor, morale, moraleLimit].every(Number.isFinite)) return 0
   // The host chooses the profile. Status and height are explicit probes,
   // never taken from a player's order or inferred from the terrain.

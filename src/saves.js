@@ -5,7 +5,7 @@ import {validForts} from './forts.js'
 import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
 import {contenders} from './sim.js'
-import {isRam,siege,workshop} from '../web/siege.js'
+import {siegeById,siegeFor,workshop} from '../web/siege.js'
 import {validScenario} from './scenarios.js'
 import {specialist,specialists} from '../web/faith.js'
 import {validFaith} from './faith.js'
@@ -126,24 +126,32 @@ function validLevels(unit,n){
 }
 
 function validSiege(game){
-  const enabled=game.siege===1&&!game.scenario
+  const allowed=siegeFor(game.siege),enabled=allowed.length>0&&!game.scenario
   if(game.siege!==undefined&&!enabled)return false
   for(const p of game.players??[]){
-    if(p?.upgrades?.includes('ram')||p?.upgrades?.includes('heavy-ram')&&(!enabled||p.epoch<6)||
-      !enabled&&p?.improvements?.ram!==undefined)return false
+    if(!Array.isArray(p?.upgrades??[]))return false
+    for(const u of siegeById.values()){
+      if(p?.upgrades?.includes(u.id)&&(!allowed.includes(u)||!u.previous||p.epoch<u.from))return false
+      if(!allowed.includes(u)&&p?.improvements?.[u.id]!==undefined)return false
+    }
   }
   for(const e of game.entities??[]){
     if(e?.type==='siege'&&(!enabled||!game.players[e.owner]||!Array.isArray(e.queue)||
       e.buildTotal!==workshop.ticks||!Number.isFinite(e.hp)||e.hp<=0||e.hp>e.maxHp))return false
     for(const unit of [e,...(Array.isArray(e?.passengers)?e.passengers:[])]){
-      if(!isRam(unit?.unit))continue
-      if(!enabled||unit.type!=='soldier'||!game.players[unit.owner]||
+      const type=siegeById.get(unit?.unit)
+      if(!type)continue
+      if(!allowed.includes(type)||unit.type!=='soldier'||!game.players[unit.owner]||
         !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false
     }
     for(const job of Array.isArray(e?.queue)?e.queue:[]){
-      if(e.type!=='siege'&&!isRam(job?.unit))continue
-      const u=siege.find(t=>t.id===job?.unit)
-      const offer=job?.kind==='upgrade'?u?.upgrade:job?.kind==='soldier'?u:null
+      if(e.type!=='siege'&&!siegeById.has(job?.unit))continue
+      const u=allowed.find(t=>t.id===job?.unit)
+      const previous=job?.trainedAs
+      if(previous!==undefined&&(job.kind!=='soldier'||u?.gear!=='stone-launcher'||previous!==u.previous||
+         game.settings?.startEpoch>=u.from||!game.players[e.owner].upgrades?.includes(u.id)))return false
+      const paid=previous===undefined?u:siegeById.get(previous)
+      const offer=job?.kind==='upgrade'?u?.upgrade:job?.kind==='soldier'?paid:null
       if(!enabled||e.type!=='siege'||!offer||job.total!==offer.ticks||!Number.isInteger(job.left)||
         job.left<1||job.left>job.total||job.paid?.gold!==offer.price.gold||
         job.paid?.wood!==offer.price.wood||Object.keys(job.paid).length!==2)return false
@@ -190,7 +198,7 @@ function validHeroes(game){
     for(const q of Array.isArray(e.queue)?e.queue:[]){
       if(!q)return false
       if(!isHero(q.unit)){
-        if(q.trainedAs!==undefined)return false
+        if(q.trainedAs!==undefined&&e.type!=='siege')return false
         continue
       }
       if(!['town','capital'].includes(e.type)||!Number.isInteger(e.owner)||game.scenario||
@@ -261,7 +269,7 @@ function validProjectiles(game){
     const unit=catalogue(game.settings.profile).byId.get(shot.unit)
     const span=Math.hypot(shot.x-shot.sx,shot.z-shot.sz)
     // A dock can be targeted at the shore, up to 4 m from its 2 m footprint.
-    if(!unit)return false
+    if(!unit||unit.gear==='stone-launcher'&&game.siege!==2)return false
     if(shot.levels!==undefined){
       if(!game.attributes||!validLevels(unit,shot.levels))return false
       const now=levels(game.settings.profile,game.players[shot.owner],unit)

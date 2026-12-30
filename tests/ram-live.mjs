@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-const dir='build/ram'
+const launchers=process.argv.includes('--launchers')
+const dir=launchers?'build/launchers':'build/ram'
 await mkdir(dir,{recursive:true})
 async function run(profile,startEpoch,unit){
   const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
@@ -24,14 +25,14 @@ async function run(profile,startEpoch,unit){
       if(packet.type==='state'){
         games[seat]=packet.game
         const shot=packet.game.entities.find(e=>e.unit===unit)?.shot
-        if(!seat&&shot)impacts.push(shot.tick)
+        if(!seat&&shot&&impacts.at(-1)!==shot.tick)impacts.push(shot.tick)
       }
     }))
     await page.goto(url)
     await page.waitForFunction(()=>window.pilotReady,null,{timeout:30000})
   }
   const [a,b]=pages
-  const shot=name=>a.screenshot({path:dir+'/'+profile+'-'+name+'.jpg',quality:92})
+  const shot=name=>a.screenshot({path:dir+'/'+(launchers?unit:profile)+'-'+name+'.jpg',quality:92})
   const site=()=>games[0]?.entities.find(e=>e.type==='siege')
   const ram=()=>games[0]?.entities.find(e=>e.unit===unit)
   const wall=i=>games[i]?.entities.find(e=>e.type==='wall')
@@ -61,15 +62,21 @@ async function run(profile,startEpoch,unit){
     await a.reload()
     await wait(()=>ram()&&wall(0)&&!wall(0).buildLeft)
     await shot('workshop')
+    if(launchers){
+      await a.evaluate(cmd=>window.play([cmd]),{type:'move',ids:[ram().id],x:-16,z:10})
+      await wait(()=>Math.hypot(ram().x+16,ram().z-10)<.4)
+    }
     const hp=wall(0).hp
     await a.evaluate(cmd=>window.play([cmd]),{type:'attack',ids:[ram().id],target:wall(0).id})
-    await wait(()=>wall(0)?.hp<hp)
+    await wait(()=>impacts.length>0)
     await shot('strike')
     await wait(()=>!wall(1)&&!wall(0))
-    assert.ok(impacts.length>=2)
-    assert.ok(impacts.slice(1).every((v,i)=>v-impacts[i]===8))
+    const [damage,interval]=({catapult:[298,16],trebuchet:[525,16],'stone-thrower':[65,20],ballista:[75,20],ram:[125,8],'heavy-ram':[200,8]})[unit]
+    assert.equal(impacts.length,Math.ceil(hp/damage))
+    assert.ok(impacts.slice(1).every((v,i)=>v-impacts[i]===interval))
     const map=a.locator('#map'),box=await map.boundingBox()
-    await map.click({position:{x:box.width*(.5+(ram().x+site().x)/200),y:box.height*(.5+(ram().z+site().z)/200)}})
+    const focus=launchers?ram():site()
+    await map.click({position:{x:box.width*(.5+(ram().x+focus.x)/200),y:box.height*(.5+(ram().z+focus.z)/200)}})
     await a.mouse.move(960,540)
     await a.mouse.wheel(0,-1100)
     await a.waitForTimeout(1000)
@@ -92,6 +99,12 @@ async function run(profile,startEpoch,unit){
   }finally{for(const p of pages)await p.close()}
 }
 try{
-  await run('EE',4,'ram')
-  await run('AoC',6,'heavy-ram')
+  if(launchers){
+    for(const [profile,epoch,unit] of [['EE',4,'catapult'],['AoC',6,'trebuchet'],['EE',4,'stone-thrower'],['AoC',6,'ballista']]){
+      if(!process.env.PROFILE||process.env.PROFILE===profile)await run(profile,epoch,unit)
+    }
+  }else{
+    await run('EE',4,'ram')
+    await run('AoC',6,'heavy-ram')
+  }
 }finally{await browser.close()}

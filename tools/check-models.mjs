@@ -3,6 +3,7 @@
 // and reports gaps against the complete per-epoch state set.
 import {pathToFileURL} from 'node:url'
 import {catalogue} from './catalogue.mjs'
+import {siegeById} from '../web/siege.js'
 import {hasDamageSmoke} from '../web/damage-fx.js'
 import {wonderTypes} from '../web/wonders.js'
 import {hasRuin} from '../web/ruins.js'
@@ -65,6 +66,13 @@ const families={
     states:['complete','damaged','destroyed'],
     variants:['ram','heavy-ram'],
   },
+  'stone-launcher':{
+    builder:'launcherModel',module:'web/launcher-model.js',epochAware:true,deathAware:true,
+    materials:['wood and leather surface maps, bronze, iron, stone and team paint','castShadow/receiveShadow'],
+    animations:['roll','fire','reload','death'],
+    states:['complete','damaged','destroyed'],
+    variants:['catapult','trebuchet','stone-thrower','ballista'],
+  },
   lodge:{
     builder:'lodgeModel',module:'web/lodges.js',epochAware:true,
     materials:['lodge PBR material with vertex-coloured additions and team banner','castShadow/receiveShadow'],
@@ -122,7 +130,7 @@ function buildingEpochs(profile){
 
 function unitFamily(unit){
   if(unit.id==='boat')return 'vessel'
-  if(unit.id==='ram'||unit.id==='heavy-ram')return 'ram'
+  if(unit.site==='siege')return siegeById.get(unit.id)?.gear
   return 'person'
 }
 

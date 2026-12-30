@@ -8,6 +8,8 @@ export function fireEffects(scene,height){
   const geometry=new T.CylinderGeometry(.015,.031,1,6)
   const arrow=arrowGeometry().translate(0,-.3615,0)
   const arrowMaterial=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
+  const stone=new T.IcosahedronGeometry(.16,1)
+  const stoneMaterial=new T.MeshStandardMaterial({color:0x958779,roughness:.96,flatShading:true})
   const materials=new Map(),releases=new WeakMap()
   function material(color){
     if(!materials.has(color))materials.set(color,new T.MeshBasicMaterial({color,toneMapped:false}))
@@ -24,8 +26,13 @@ export function fireEffects(scene,height){
       if(!victim)continue
       const figure=node.userData.rider??node,gear=figure.userData.gear
       if(node.userData.poseRam)continue
+      const release=shot.flight&&node.userData.releasePoint
       if(shot.flight){
-        start.set(shot.sx,height(shot.sx,shot.sz)+1.36,shot.sz)
+        // Reconstruct the muzzle from the fixed launch bearing. The engine
+        // may have moved or turned since releasing the stone.
+        const dx=shot.x-shot.sx,dz=shot.z-shot.sz
+        const offset=release?Math.min(.9,release.z/(Math.hypot(dx,dz)||1)):0
+        start.set(shot.sx+dx*offset,height(shot.sx,shot.sz)+(release?.y??1.36),shot.sz+dz*offset)
         end.set(shot.x,height(shot.x,shot.z)+.1,shot.z)
       }else{
         // The bow grip is the tool joint on the right forearm. Keep the
@@ -51,10 +58,11 @@ export function fireEffects(scene,height){
       const trace=pool[n++]
       const shaft=gear==='bow'&&!shot.flight
       trace.visible=true
-      trace.geometry=shaft?arrow:geometry
-      trace.material=shaft?arrowMaterial:mat
+      trace.geometry=release?stone:shaft?arrow:geometry
+      trace.material=release?stoneMaterial:shaft?arrowMaterial:mat
       const beam=gear==='laser'
-      if(shaft)trace.scale.setScalar(Math.min(figure.scale.y,len*.5/.723))
+      if(release)trace.scale.setScalar(1)
+      else if(shaft)trace.scale.setScalar(Math.min(figure.scale.y,len*.5/.723))
       else trace.scale.set(1,beam?len:Math.min(.6,len*.2),1)
       trace.position.copy(start).addScaledVector(delta,beam?.5:f)
       if(shot.flight||['stone','mortar','bow','sling','javelin'].includes(gear))trace.position.y+=f*(1-f)*len

@@ -820,7 +820,7 @@ function refresh(){
   if(militarySite(e.type)){
     if(!p.upgrades)action('soldier','Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}),'spearman')
     else{
-      const {train,upgrade}=productionOptions(game.settings,p,e.type)
+      const {train,upgrade}=productionOptions(game.settings,p,e.type,game.siege)
       const offer=(u,modernize)=>{
         const {price,ticks}=modernize?u.upgrade:u
         const cost=Object.entries(price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' + ')

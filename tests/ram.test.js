@@ -99,7 +99,7 @@ for(const profile of ['EE','AoC']){
             const {payload,format}=encodeMatch(data)
             const copy=JSON.parse(JSON.stringify({...payload,format}))
             checkSave(copy)
-            assert.equal(copy.format.components.siege,1)
+            assert.equal(copy.format.components.siege,2)
             assert.equal(checksum(replay(copy.replay,game.tick)),checksum(copy.game))
           }
         }
