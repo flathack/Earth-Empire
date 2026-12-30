@@ -1,29 +1,30 @@
 import {kernel} from '../web/kernel.js'
-import {isGenerated,landSegment} from '../web/terrain-rules.js'
-import {visionAt} from './visibility.js'
+import {isGenerated,hasRiver,worldSize} from '../web/terrain-rules.js'
+import {loadVision} from './visibility.js'
 import {decide} from './planning.js'
-import {checkSite,buildPrice} from '../web/construction.js'
+import {footprint,isWalker,hasFieldSpace,buildPrice} from '../web/construction.js'
 
-// Plan enough room for at least two fields before committing the granary.
-// A field must be in the depot's six-metre service area, on visible land.
-function* plots(view,center,kind,entities){
-  const field=kind==='farm',radius=field?4.5:8
-  const count=!field&&isGenerated(view.settings)?12+160:12
-  for(let i=0;i<count;i++){
-    const angle=i*Math.PI/6
-    const x=center.x+(i<12?radius*Math.cos(angle):kernel.granary_offset(i-12,0))
-    const z=center.z+(i<12?radius*Math.sin(angle):kernel.granary_offset(i-12,1))
-    if(visionAt(view,x,z)!=='2')continue
-    if(checkSite(entities,center.owner,kind,{x,z},view.settings).error)continue
-    if(i>=12&&!landSegment(view.settings,center,{x,z}))continue
-    yield {x,z,i}
+const point=e=>[e.x,e.z]
+
+// Copy only the player's visible obstacles. Select the room before loading
+// its fog because opening a generated terrain can grow the WASM memory.
+function fieldSite(view,center,field,visible){
+  const {entities,settings}=view,owner=center.owner
+  const obstacles=[]
+  for(const e of entities){
+    if(!e.hp||e.planned&&e.owner!==owner)continue
+    const walker=isWalker(e)
+    if(walker&&e.owner===owner)continue
+    obstacles.push([point(e),footprint(e),walker])
   }
-}
-
-function layout(view,center,entities){
-  const sites=[...plots(view,center,'farm',entities)]
-  const slots=kernel.farm_layout(sites.reduce((mask,p)=>mask|(1<<p.i),0))
-  return sites.filter(p=>slots&(1<<p.i))
+  worldSize(settings)
+  loadVision(view.vision)
+  return decide(kernel.field_site,{
+    center:point(center),field,generated:isGenerated(settings),river:hasRiver(settings),
+    field_radius:footprint({type:'farm',owner}),granary_radius:footprint({type:'granary',owner}),
+    obstacles,stores:field?entities.filter(e=>hasFieldSpace(entities,e,owner)).map(point):[],
+    soldiers:visible.filter(e=>e.type==='soldier').map(point)
+  })
 }
 
 export const farmPairWood=p=>buildPrice('granary',p).wood+buildPrice('farm',p).wood
@@ -45,16 +46,6 @@ export function farmOrder(view,town,own,workers,resources,visible=[]){
   if(!job)return
   const ids=[job.worker]
   if(job.kind==='gather')return {type:'gather',ids,target:job.target}
-  if(job.kind==='farm'){
-    const plot=layout(view,granary,view.entities)[0]
-    if(plot)return {type:'build',ids,kind:'farm',x:plot.x,z:plot.z}
-  }else if(job.kind==='granary'){
-    for(const site of plots(view,town,'granary',view.entities)){
-      if(site.i>=12&&visible.some(e=>e.type==='soldier'&&Math.hypot(site.x-e.x,site.z-e.z)<12))continue
-      const future={...site,type:'granary',owner:town.owner,id:-1,hp:1}
-      const space=layout(view,future,[...view.entities,future])
-      if(space.length>=2)
-        return {type:'build',ids,kind:'granary',x:site.x,z:site.z}
-    }
-  }
+  const site=fieldSite(view,granary??town,job.kind==='farm',visible)
+  if(site)return {type:'build',ids,kind:job.kind,x:site[0],z:site[1]}
 }

@@ -40,7 +40,11 @@ Für #313 ergaben 4.032 Abfragen für Militärgebäude und 17.756 für Minenlage
 
 ## Feldwirtschaft
 
-Der [Rust-Kern](../crates/earth-sim/src/farming.rs) wartet mit dem Kornspeicher, solange ein sichtbarer Beerenstrauch im Umkreis von 15 Metern um das Stadtzentrum noch mehr als 500 Nahrung trägt. Die KI reserviert Holz für Speicher und erstes Feld. Beide Preise enthalten den jeweils separat gerundeten Zivilisationsbonus. Die Standortsuche prüft weiterhin freie Weltkoordinaten, Sicht und Platz für zwei Felder.
+Der [Rust-Kern](../crates/earth-sim/src/farming.rs) wartet mit dem Kornspeicher, solange ein sichtbarer Beerenstrauch im Umkreis von 15 Metern um das Stadtzentrum noch mehr als 500 Nahrung trägt. Die KI reserviert Holz für Speicher und erstes Feld. Beide Preise enthalten den jeweils separat gerundeten Zivilisationsbonus. Die [Standortsuche](../crates/earth-sim/src/terrain/fields.rs) prüft in zwölf Richtungen jeweils acht Meter vom Stadtzentrum entfernt, ob ein Speicher und mindestens zwei getrennte Felder auf sichtbarem Gelände Platz haben. Die Felder liegen 4,5 Meter vom Speicher entfernt. Diese Abstände dienen der Planung des Computers. Spieler können Gebäude weiterhin frei platzieren.
+
+Auf generierten Karten prüft die KI bei Bedarf bis zu 160 weitere Standorte. Nur bei diesen Alternativen verlangt sie zusätzlich einen durchgehenden Landweg vom Stadtzentrum und mindestens zwölf Meter Abstand zu sichtbaren feindlichen Soldaten. Für weitere Felder muss ein fertiger eigener Speicher mit freier Kapazität innerhalb von sechs Metern liegen. Die normale Serverprüfung gilt für alle Aufträge.
+
+Nach dem Kernel-Build prüft `node tools/verify-fields.mjs` für #314 insgesamt 4.068 Entscheidungen beider Profile gegen `d5e9cf5`. Der Test vergleicht auch die Koordinaten und prüft jeden vorgeschlagenen Bau unabhängig mit den Platzierungsregeln für Spieler. Er deckt unter anderem volle und unfertige Speicher, blockierte Flächen, eigene und fremde Fußgänger sowie sichtbare und erinnerte Gegner ab.
 
 Die KI besetzt zuerst ein vorhandenes freies Feld. Sie plant dafür die halbe Arbeiterschaft ein, abgerundet auf mindestens einen und höchstens drei Bürger. Bürger auf dem Rückweg belegen ihr Feld weiterhin. Bei der Auswahl haben freie Bürger Vorrang, dann Beerensammler aus der Umgebung und zuletzt andere Sammler. Die KI wartet bei einem neuen Sammelauftrag bis zur ersten Lieferung und teilt beladene Bürger nicht um.
 

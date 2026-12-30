@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 type Point = [f64; 2];
 
-fn distance(a: Point, b: Point) -> f64 {
+pub(super) fn distance(a: Point, b: Point) -> f64 {
     // Match the two-argument host Math.hypot at inclusive thresholds.
     // The unscaled distance can fall one ULP below the mine boundary.
     let x = (a[0] - b[0]).abs();

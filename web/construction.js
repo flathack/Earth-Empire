@@ -71,7 +71,10 @@ export function footprint(e){
   return e.owner===-1?.8:.35
 }
 
-const isWalker=e=>['priest','prophet','villager','soldier'].includes(e.type)
+export const isWalker=e=>['priest','prophet','villager','soldier'].includes(e.type)
+
+export const hasFieldSpace=(entities,e,owner)=>e.type==='granary'&&e.owner===owner&&!e.buildLeft&&
+  entities.filter(plot=>plot.granary===e.id).length<8
 
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
@@ -89,8 +92,7 @@ export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity
   const distance=e=>Math.hypot(e.x-x,e.z-z)
   let granary
   if(type==='farm'){
-    granary=entities.find(e=>e.type==='granary'&&e.owner===owner&&!e.buildLeft&&
-      distance(e)<=6&&entities.filter(plot=>plot.granary===e.id).length<8)
+    granary=entities.find(e=>hasFieldSpace(entities,e,owner)&&distance(e)<=6)
     if(!granary)return {error:'granary'}
   }
   for(const e of entities){

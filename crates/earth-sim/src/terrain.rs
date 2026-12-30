@@ -1,6 +1,7 @@
 //! Continuous terrain for new scenarios. Existing river and plains saves keep
 //! their original generators. Horizontal coordinates and heights are metres.
 pub mod expedition;
+pub mod fields;
 mod harbor;
 mod resources;
 pub mod scouting;
@@ -260,6 +261,15 @@ mod wasm {
     }
     thread_local! {
         static GOAL:RefCell<[f64;2]>=const{RefCell::new([0.;2])};
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn field_site() -> u32 {
+        crate::planning::decide(|plan: &fields::Plots| {
+            crate::vision::with_mask(|mask| {
+                ACTIVE.with_borrow(|terrain| plan.choose(mask, terrain.as_ref()))
+            })
+        })
     }
 
     // The host supplies only the lead unit, base and optional patrol clock.

@@ -18,7 +18,7 @@ pub extern "C" fn purchase_buffer(size: u32) -> *mut u8 {
     })
 }
 
-fn decide<T: DeserializeOwned, P: Serialize>(plan: fn(&T) -> P) -> u32 {
+pub(crate) fn decide<T: DeserializeOwned, P: Serialize>(plan: fn(&T) -> P) -> u32 {
     DATA.with_borrow_mut(|bytes| {
         let Ok(input) = serde_json::from_slice::<T>(bytes) else {
             return 0;

@@ -33,6 +33,7 @@ jobs:
       - run: cargo test --locked --workspace
       - run: npm ci
       - run: npm test
+      - run: node tools/verify-fields.mjs
       - run: cargo build --locked -p earth-server --bin earth-web
       - run: EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/diplomacy.test.js tests/lobby.test.js tests/slots.test.js tests/civilizations.test.js tests/scenarios.test.js tests/expansion-campaigns.test.js tests/ward-restart.mjs tests/gun-restart.mjs
       - run: node tests/host-lifecycle.mjs
