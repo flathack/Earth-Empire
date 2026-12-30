@@ -1,3 +1,5 @@
+import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
+import {isFort} from '../web/forts.js'
 import {kernel} from '../web/kernel.js'
 import {isPlayerRole} from '../web/population.js'
 import {catalogue} from '../web/army.js'
@@ -23,6 +25,11 @@ export function applyChoices(game,choices){
   }
   for(const e of game.entities){
     const player=game.players[e.owner]
+    if(player?.civilization?.version>=17&&isBuilding(e.type)){
+      const max=buildingHealth(e.type,player,game.forts)
+      e.hp=scaledHealth(e.hp,e.maxHp,max)
+      e.maxHp=max
+    }
     if(e.type==='villager')e.hp=e.maxHp=citizenHealth(player)
     if(e.type==='soldier'&&player?.civilization?.version>=8){
       const unit=catalogue(game.settings.profile).byId.get(e.unit)
@@ -73,6 +80,9 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
     if(!snapshot)continue
     for(const e of snapshot.entities){
       const p=snapshot.players[e.owner]
+      if(p?.civilization?.version>=17&&isBuilding(e.type)&&!isFort(e.type)){
+        if(e.maxHp!==buildingHealth(e.type,p,snapshot.forts)||!(e.hp>0&&e.hp<=e.maxHp))return false
+      }
       if(e.type==='boat'&&!e.transport&&!e.warRaft){
         if(e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
         const effort=e.order?.effort

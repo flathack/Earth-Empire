@@ -248,7 +248,7 @@ pub struct FortState {
 
 /// Keep the live game's initial HP and weapon balance. Scale by each
 /// family's relative improvement, rounding once from the original base.
-fn ranked(revision: u32, kind: u32, rank: u32) -> Option<Fort> {
+fn ranked(revision: u32, kind: u32, rank: u32, third: u32) -> Option<Fort> {
     let mut spec = fort(revision, kind)?;
     if rank != 0 {
         if revision != 4 {
@@ -258,12 +258,13 @@ fn ranked(revision: u32, kind: u32, rank: u32) -> Option<Fort> {
         let current = modernization::level(true, rank)?.health(kind)?;
         spec.hp = (spec.hp * current).div_ceil(base);
     }
+    spec.hp = crate::civilization::civ_building_health(third, spec.hp);
     Some(spec)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn fort_rank_hp(revision: u32, kind: u32, rank: u32) -> u32 {
-    ranked(revision, kind, rank).map_or(0, |f| f.hp)
+    ranked(revision, kind, rank, 0).map_or(0, |f| f.hp)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -291,7 +292,18 @@ pub extern "C" fn tower_rank_damage(revision: u32, rank: u32, distance: f64, hos
 
 impl FortState {
     pub fn valid(self, revision: u32, epoch: u32, tournament: bool, rank: u32) -> bool {
-        let Some(spec) = ranked(revision, self.kind, rank) else {
+        self.valid_with_bonus(revision, epoch, tournament, rank, 0)
+    }
+
+    pub fn valid_with_bonus(
+        self,
+        revision: u32,
+        epoch: u32,
+        tournament: bool,
+        rank: u32,
+        third: u32,
+    ) -> bool {
+        let Some(spec) = ranked(revision, self.kind, rank, third) else {
             return false;
         };
         fort_available(revision, self.kind, epoch)
@@ -309,15 +321,26 @@ impl FortState {
     }
 
     pub fn convert(self, revision: u32, epoch: u32, tournament: bool, rank: u32) -> Option<Self> {
+        self.convert_with_bonus(revision, epoch, tournament, rank, 0)
+    }
+
+    pub fn convert_with_bonus(
+        self,
+        revision: u32,
+        epoch: u32,
+        tournament: bool,
+        rank: u32,
+        third: u32,
+    ) -> Option<Self> {
         if !(3..=LATEST).contains(&revision)
             || self.kind != KIND_WALL
             || self.left != 0
-            || !self.valid(revision, epoch, tournament, rank)
+            || !self.valid_with_bonus(revision, epoch, tournament, rank, third)
             || !fort_available(revision, KIND_GATE, epoch)
         {
             return None;
         }
-        let gate = ranked(revision, KIND_GATE, rank)?;
+        let gate = ranked(revision, KIND_GATE, rank, third)?;
         let ishtar_base = self.ishtar_base.map(|_| gate.hp);
         let maximum = ishtar_base.map_or(gate.hp, |base| fort_ishtar(revision, base, tournament));
         Some(Self {
@@ -354,6 +377,7 @@ mod state_adapter {
         base: u32,
         convert: bool,
         rank: u32,
+        third: u32,
     ) -> *const u32 {
         let state = FortState {
             kind,
@@ -364,10 +388,10 @@ mod state_adapter {
             ishtar_base: (base != 0).then_some(base),
         };
         let next = if convert {
-            state.convert(revision, epoch, tournament, rank)
+            state.convert_with_bonus(revision, epoch, tournament, rank, third)
         } else {
             state
-                .valid(revision, epoch, tournament, rank)
+                .valid_with_bonus(revision, epoch, tournament, rank, third)
                 .then_some(state)
         };
         let Some(next) = next else {
@@ -413,6 +437,64 @@ mod tests {
                         assert!(wall.valid(rev, 3, tournament, 0));
                         assert!(wall.convert(rev, 3, tournament, 0).is_none());
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn civilization_health_stacks_after_ranks_before_ishtar_and_survives_conversion() {
+        let third = 1 << 20;
+        for rank in 0..=7 {
+            let boosted = |kind| (fort_rank_hp(4, kind, rank) * 3).div_ceil(2);
+            for (kind, total) in [(KIND_WALL, 35), (KIND_TOWER, 140), (KIND_GATE, 90)] {
+                let unfinished = FortState {
+                    kind,
+                    total,
+                    left: total,
+                    hp: 1,
+                    maximum: boosted(kind),
+                    ishtar_base: None,
+                };
+                assert!(unfinished.valid_with_bonus(4, 15, false, rank, third));
+                assert!(!unfinished.valid(4, 15, false, rank));
+                assert!(
+                    unfinished
+                        .convert_with_bonus(4, 15, false, rank, third)
+                        .is_none()
+                );
+            }
+            for tournament in [false, true] {
+                for active in [false, true] {
+                    let maximum = |kind| {
+                        if active {
+                            fort_ishtar(4, boosted(kind), tournament)
+                        } else {
+                            boosted(kind)
+                        }
+                    };
+                    let wall = FortState {
+                        kind: KIND_WALL,
+                        total: 35,
+                        left: 0,
+                        hp: 307,
+                        maximum: maximum(KIND_WALL),
+                        ishtar_base: active.then(|| boosted(KIND_WALL)),
+                    };
+                    assert!(wall.convert(4, 15, tournament, rank).is_none());
+                    let gate = wall
+                        .convert_with_bonus(4, 15, tournament, rank, third)
+                        .unwrap();
+                    assert_eq!(gate.maximum, maximum(KIND_GATE));
+                    assert_eq!(gate.ishtar_base, active.then(|| boosted(KIND_GATE)));
+                    assert_eq!(gate.hp, (wall.hp * gate.maximum).div_ceil(wall.maximum));
+                    assert!(gate.valid_with_bonus(4, 15, tournament, rank, third));
+                    assert!(!gate.valid(4, 15, tournament, rank));
+                    let forged = FortState {
+                        maximum: gate.maximum + 1,
+                        ..gate
+                    };
+                    assert!(!forged.valid_with_bonus(4, 15, tournament, rank, third));
                 }
             }
         }

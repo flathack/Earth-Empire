@@ -64,13 +64,14 @@ export function defend(game,tower,hostile,retaliate){
 // Reject invalid wire values before the WebAssembly ABI can truncate them.
 const uint=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff
 function state(game,e,convert){
-  const epoch=game.players?.[e.owner]?.epoch
+  const player=game.players?.[e.owner],epoch=player?.epoch
   if(!uint(e.owner)||!uint(epoch)||!fortSupported(game.forts)||
     !Number.isFinite(e.x)||!Number.isFinite(e.z)||
     ![e.buildTotal,e.buildLeft,e.hp,e.maxHp].every(uint)||
     (e.ishtarBase!==undefined&&(!uint(e.ishtarBase)||!e.ishtarBase)))return 0
   return kernel.fort_state(game.forts,epoch,game.settings.moraleMode==='tournament',
-    kindId(e.type),e.buildTotal,e.buildLeft,e.hp,e.maxHp,e.ishtarBase??0,convert,fortRank(game.players[e.owner]))
+    kindId(e.type),e.buildTotal,e.buildLeft,e.hp,e.maxHp,e.ishtarBase??0,convert,fortRank(player),
+    thirdWord(player.civilization?.mask))
 }
 
 export function validForts(game){

@@ -1,3 +1,4 @@
+import {thirdWord} from './civilizations.js'
 import {kernel} from './kernel.js'
 import {techById} from './research.js'
 import {buildings} from './construction.js'
@@ -29,9 +30,9 @@ export function sightRadius(type,extra=0,revision=fortLatest,player,level=0){
   return kernel.vision_radius(isBuilding(type),isTown(type),isWonder(type)?0:extra)
 }
 export function buildingHealth(type,player,revision=fortLatest){
-  if(isWonder(type))return base[type]
-  if(isFort(type))return rankedHealth(type,fortRank(player),revision)
-  return base[type]+Math.trunc(base[type]*bonus(player,'buildingHp')/100)
+  if(isFort(type))return rankedHealth(type,fortRank(player),revision,player)
+  const researched=isWonder(type)?base[type]:base[type]+Math.trunc(base[type]*bonus(player,'buildingHp')/100)
+  return kernel.civ_building_health(thirdWord(player?.civilization?.mask),researched)
 }
 
 // Both Gold builds round the surviving fraction upward on an HP upgrade.

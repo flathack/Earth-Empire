@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 through v16. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v17. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -86,6 +86,7 @@ export const bonuses=[
   ['ferryHealth','Transporter · Lebenspunkte','Transport hit points'],
   ['towerAttack','Turmangriff','Tower attack'],
   ['towerRange','Turmreichweite','Tower range'],
+  ['buildingHealth','Gebäude · Lebenspunkte','Building hit points'],
 ].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40,45,46,52,53,59,60,64,65,72,73,78,79].includes(id)}))
 
 export const presets={
@@ -161,7 +162,7 @@ function validMask(mask){
 export function choiceVersion(mask){
   if(!validMask(mask))return 0
   if(!Array.isArray(mask))return kernel.civ_choice_version(mask)
-  if(mask.length===3)return mask[2]>=262144?16:mask[2]>=16384?15:mask[2]>=256?14:mask[2]>=64?13:mask[2]>=32?12:11
+  if(mask.length===3)return mask[2]>=1048576?17:mask[2]>=262144?16:mask[2]>=16384?15:mask[2]>=256?14:mask[2]>=64?13:mask[2]>=32?12:11
   return mask[1]>=8192?10:mask[1]>=2?9:8
 }
 export const points=mask=>validMask(mask)?kernel.civ_points_extended(lowWord(mask),highWord(mask),thirdWord(mask)):-1

@@ -1,3 +1,5 @@
+import {wonders} from '../web/wonders.js'
+import {buildingHealth} from '../web/building-stats.js'
 // Optional private CSV exports. Report aggregate checks only.
 import {archery} from '../web/archery.js'
 import {ferryStats} from '../web/cargo.js'
@@ -196,6 +198,21 @@ for(const profile of ['EE','AoC']){
   assert.ok(buildingFamilies.includes(families.get(47)))
   assert.ok(!buildingFamilies.includes(families.get(103)))
   const buildingFields=allFields.filter(r=>r.Gruppe==='Civ - Bldgs, Walls, Towers')
+  assert.deepEqual(buildingFamilies,expansion?[3,37,44,46,59]:[3,37,44,46])
+  const hpField=buildingFields.find(r=>r.Slot==='2')
+  const hpBonus=bonuses.find(b=>b.key==='buildingHealth')
+  const hpMask=toggleBonus(0,hpBonus.id)
+  assert.equal(Number(hpField.WertA)*100,hpBonus.percent)
+  assert.equal(Number(hpField.WertB),points(hpMask)/100)
+  const sites={barracks:34,town:35,dock:36,house:37,temple:39,capital:41,farm:42,settlement:43,
+    tower:47,granary:52,archery:54,university:60,hospital:62,siege:63,wall:467,gate:473,
+    ...Object.fromEntries(Object.entries(wonders).map(([key,[id]])=>[key,id]))}
+  for(const [kind,id] of Object.entries(sites)){
+    assert.ok(buildingFamilies.includes(families.get(id)),kind)
+    const boosted=buildingHealth(kind,{civilization:{version:17,mask:hpMask}})
+    assert.equal(boosted,Math.round(buildingHealth(kind)*(1+Number(hpField.WertA))),kind)
+  }
+  console.log(profile,Object.keys(sites).length,'building families and health checked')
   for(const [slot,suffix,,label] of fieldsBySlot){
     if(!['1','5'].includes(slot))continue
     const row=buildingFields.find(r=>r.Slot===slot)

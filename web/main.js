@@ -22,7 +22,7 @@ import {hasRiver,hasWater,isGenerated,worldSize,boatPoint} from './terrain-rules
 import {landscapes} from './map-labels.js'
 import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
-import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
+import {buildingHealth,isBuilding,sightBonus,sightRadius} from './building-stats.js'
 import {formations} from './formations.js'
 import {selectedBehaviour,behaviourPicker,tacticalPicker,automaticLabel} from './behaviour-ui.js'
 import {selectedFormation,marchSlots} from './march.js'
@@ -327,8 +327,10 @@ function beginBuild(kind){
 function priceLabel(kind,site){
   const revision=game?.forts??fortLatest
   const table=isFort(kind)?fortCosts(kind,revision):buildingCosts[kind]
+  const p=game?.players[player]
+  const hp=!site&&hasBonus(p?.civilization?.mask,84)?' · '+buildingHealth(kind,p,revision)+(lang==='de'?' TP':' HP'):''
   return Object.entries(table).map(([key,n])=>
-    (site?refund(site,key,revision):n)+' '+names[key]).join(' + ')
+    (site?refund(site,key,revision):n)+' '+names[key]).join(' + ')+hp
 }
 function towerStats(p){
   const rank=fortRank(p),revision=game.forts??fortLatest

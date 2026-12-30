@@ -1,15 +1,15 @@
-//! Civilizations v1 through v16. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v17. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 84] = [
+const COST: [u32; 85] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
     6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2, 2, 4, 2,
-    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3, 3, 4,
+    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3, 3, 4, 11,
 ];
-const PERCENT: [u32; 84] = [
+const PERCENT: [u32; 85] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
     25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
     25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20, 20, 50, 20,
-    30, 20, 20, 20, 20, 25, 30, 20, 20, 25, 20, 20,
+    30, 20, 20, 20, 20, 25, 30, 20, 20, 25, 20, 20, 50,
 ];
 const BUDGET: u32 = 100;
 
@@ -164,7 +164,7 @@ pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
                 spent += 3 * *peers;
                 *peers += 1;
             }
-            82..=83 => {
+            82..=84 => {
                 spent += 3 * buildings;
                 buildings += 1;
             }
@@ -488,6 +488,12 @@ pub extern "C" fn civ_tower_range(third: u32, revision: u32, rank: u32) -> f64 {
     }
 }
 
+/// Group 15 applies after rank or university research, before Ishtar.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_building_health(third: u32, base: u32) -> u32 {
+    apply_value(u128::from(third) << 64, 84, base)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -750,7 +756,7 @@ mod tests {
         assert_eq!(civ_points_extended(0, 0, 31), 32);
         assert_eq!(civ_points_extended(0, priest, 31), 66);
         assert!(civ_valid_extended(2, 0, 0, priest, 31));
-        assert!(!civ_valid_extended(2, 0, 0, priest, 1 << 20));
+        assert!(!civ_valid_extended(2, 0, 0, priest, 1 << 21));
         assert!(!civ_valid_extended(2, 0, 1, 0, 0));
         assert_eq!(civ_faith(priest, 0, false, 3, 8.), 9.6);
         assert_eq!(civ_faith(priest, 0, true, 3, 8.), 8.);
@@ -830,5 +836,16 @@ mod tests {
             assert_eq!(civ_ferry(63 << 8, slot, 100), 100);
             assert_eq!(civ_frigate(all, slot, 100), 100.);
         }
+    }
+
+    #[test]
+    fn building_health_shares_tower_surcharge() {
+        let health = 1 << 20;
+        assert_eq!(civ_points_extended(0, 0, health), 11);
+        assert_eq!(civ_points_extended(0, 0, 7 << 18), 27);
+        assert_eq!(civ_building_health(health, 4000), 6000);
+        assert_eq!(civ_building_health(health, 101), 152);
+        assert_eq!(civ_building_health(health, 0), 0);
+        assert_eq!(civ_building_health(3 << 18, 500), 500);
     }
 }
