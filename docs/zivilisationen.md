@@ -2,7 +2,7 @@
 
 ## Einzelspieler
 
-Im Spielmenü unter „Zivilisationen im Einzelspieler“ entweder „Vorgaben“ oder „Eigene Entwürfe“ wählen. „Ich“ und „Computer“ öffnen denselben Editor mit getrennten Auswahlen. Erst nach beiden Bestätigungen ist der Start möglich. Ein Wechsel des Regelwerks oder Modus setzt beide zurück. Gespeicherte Entwürfe bleiben verfügbar. „Ohne Boni“ ist die Voreinstellung.
+Über [Mein Volk wählen](voelker.md) direkt die Vorschau öffnen oder im Einzelspielermenü unter „Völkerwahl“ zwischen Völkern und eigenen Entwürfen wählen. „Ich“ und „Computer“ öffnen denselben Editor mit getrennten Auswahlen. Sobald beide Plätze belegt sind, ist der Start möglich. Bei festen Vorlagen kannst du den Computergegner auch auslosen. Ein Wechsel des Regelwerks oder Modus setzt beide zurück. Gespeicherte Entwürfe bleiben verfügbar. „Ohne Boni“ ist die Voreinstellung.
 
 Der Browser übergibt die beiden Auswahlen beim ersten Beitritt als `soloChoices` in der Reihenfolge Mensch, Computer. Bis zur Bestätigung durch den Server liegen sie im Sitzungsspeicher des Tabs. Der Rust-Kern prüft beide Plätze mit `civ_duel_words` oder ab Version 11 über die Einzelprüfung beider Entwürfe im gemeinsamen Modus. Der Server wendet die Boni vor der ersten Replay-Aufzeichnung an. Beim Wiederbeitritt gelten die ursprünglichen Werte. Szenarien und Mehrspielerräume akzeptieren dieses Feld nicht.
 

@@ -17,10 +17,10 @@ test('all 44 named peoples keep their Rust bonus masks and localized names',()=>
   }
 })
 
-test('wardrobes survive tool and detail changes and reuse six individual patterns',()=>{
+test('wardrobes survive tool and detail changes and reuse twelve individual patterns',()=>{
   const make=(id,nation)=>person(false,0x337daa,id,'spear','villager',3,nation)
-  const people=Array.from({length:6},(_,id)=>make(id,1))
-  const a=people[0],b=make(6,1),c=make(0,2),d=make(0,9)
+  const people=Array.from({length:12},(_,id)=>make(id,1))
+  const a=people[0],b=make(12,1),c=make(0,2),d=make(0,9)
   const geo=p=>p.getObjectByName('figure').geometry
   for(const distance of [4,35,80,4]){
     for(const p of [...people,b,c,d]){

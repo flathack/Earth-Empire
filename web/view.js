@@ -1026,7 +1026,7 @@ export async function view(canvas,map,onRecovered,measure){
       onRecovered?.()
     }
   })
-  return {previewCitizens(canvas,choice,seat,epoch,alternate){
-    if(!contextLost())civicPortrait(renderer,canvas,choice,colors[seat],epoch,alternate)
+  return {previewCitizens(canvas,choice,seat,epoch,portraitGroup){
+    if(!contextLost())civicPortrait(renderer,canvas,choice,colors[seat],epoch,portraitGroup)
   },onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
 }

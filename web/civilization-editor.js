@@ -23,13 +23,13 @@ export function civilizationEditor(emit,previewCitizens){
   const dialog=$('civilization'),list=$('civ-list'),summary=$('civ-summary')
   const apply=$('civ-apply'),slots=$('civ-slots'),presetsMenu=$('civ-presets')
   const storage=$('civ-storage'),note=$('civ-note'),choices=$('civ-choices')
-  let settings,seat,choice,accept,frame,alternate
+  let settings,seat,choice,accept,frame,portraitGroup
   const preview=$('civ-preview'),canvas=$('civ-figures'),age=$('civ-age')
   $('civ-age-label').textContent=say('Vorschauepoche','Preview age')
-  $('civ-variants').textContent=say('Andere Bürger zeigen','Show other citizens')
   function draw(){
     cancelAnimationFrame(frame)
     if(preview.hidden)return
+    $('civ-variants').textContent=say('Andere Bürger','Other citizens')+' · '+(portraitGroup+1)+'/4'
     const heritage=kernel.civ_wardrobe(choice.profile==='AoC',choice.preset)
     for(const option of age.options){
       const specific=kernel.figure_textile(heritage,Number(option.value))
@@ -39,11 +39,25 @@ export function civilizationEditor(emit,previewCitizens){
       if(!dialog.open)return
       const epoch=Number(age.value)
       canvas.setAttribute('aria-label',title(settings.profile,choice.preset)+' · '+epochs[epoch][english?'en':'de'])
-      previewCitizens(canvas,choice,seat,epoch,alternate)
+      previewCitizens(canvas,choice,seat,epoch,portraitGroup)
     })
   }
+  for(const [id,step,label] of [
+    ['civ-prev',-1,say('Vorheriges Volk','Previous civilization')],
+    ['civ-next',1,say('Nächstes Volk','Next civilization')]
+  ]){
+    const arrow=$(id)
+    arrow.setAttribute('aria-label',label)
+    arrow.title=label
+    arrow.onclick=()=>{
+      const count=presetsMenu.length
+      presetsMenu.selectedIndex=(presetsMenu.selectedIndex+step+count)%count
+      presetsMenu.onchange()
+      list.scrollTop=0
+    }
+  }
   age.onchange=draw
-  $('civ-variants').onclick=()=>{alternate=!alternate;draw()}
+  $('civ-variants').onclick=()=>{portraitGroup=(portraitGroup+1)%4;draw()}
   dialog.addEventListener('close',()=>cancelAnimationFrame(frame))
   $('civ-points').max=budget
   const slotKey=()=>'earth:civ:1:'+settings.profile+':'+slots.value
@@ -106,9 +120,10 @@ export function civilizationEditor(emit,previewCitizens){
     choice=current??presetChoice(settings.profile,custom?0:1)
     $('civ-title').textContent=(custom?say('Entwurf','Custom design'):say('Volk wählen','Choose civilization'))+say(' · Platz ',' · Seat ')+(i+1)+' · '+settings.profile
     storage.hidden=!custom
+    $('civ-browse').hidden=custom
     presetsMenu.hidden=custom
     preview.hidden=custom
-    alternate=false
+    portraitGroup=0
     if(!custom){
       const start=settings.startEpoch||Number($('lobby').querySelector('[name=startEpoch]').value)||3
       age.replaceChildren()
@@ -217,12 +232,22 @@ export function civilizationEditor(emit,previewCitizens){
       seats.append(choose)
       return
     }
+    const roll=button(say('Anderes Volk für den Computer auslosen','Draw a different civilization for the computer'),()=>{
+      const available=presets[rules.profile].map((_,i)=>i+1).filter(id=>!picks.some(p=>p?.preset===id))
+      const id=available[Math.floor(Math.random()*available.length)]
+      picks[1]=presetChoice(rules.profile,id)
+      seats.querySelector('[data-seat="1"]').textContent='Computer · '+title(rules.profile,id)
+      start.disabled=soloMode(rules.profile,picks)!==rules.civilizations
+    })
+    roll.id='solo-roll'
+    roll.disabled=!first
     for(const [i,name] of [say('Ich','Me'), 'Computer'].entries()){
       const label=value=>name+' · '+(value?(value.preset?title(rules.profile,value.preset):points(value.mask)+' / '+budget):
         mode.value==='custom'?say('Entwerfen','Design'):say('Volk wählen','Choose civilization'))
       const edit=button(label(picks[i]),()=>{
         open(i,picks[i],rules,value=>{
           picks[i]=value
+          roll.disabled=!picks[0]
           edit.textContent=label(value)
           start.disabled=soloMode(rules.profile,picks)!==rules.civilizations
         })
@@ -230,6 +255,7 @@ export function civilizationEditor(emit,previewCitizens){
       edit.dataset.seat=i
       seats.append(edit)
     }
+    if(mode.value==='preset')seats.append(roll)
   }
   profile.addEventListener('change',()=>reset())
   mode.onchange=()=>reset()

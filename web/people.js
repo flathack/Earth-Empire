@@ -79,8 +79,9 @@ function implement(parts,kind,makeParts){
 // Six variants per selected people. Pigmentation is individual, independent
 // of the chosen people. Dye and cut identify the community across distances.
 const dyes=[0x476879,0xad6d41,0x924337,0x52654d,0x665473,0x317574,0x8b6935,0x525876]
-function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen},level){
-  const key=[soldier,team,id,heritage,gear,unit,tool,level,era,textile].join('-')
+function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citizen},level){
+  const id=face%6
+  const key=[soldier,team,face,heritage,gear,unit,tool,level,era,textile].join('-')
   if(people.has(key))return people.get(key)
   const root=new T.Group()
   const style=outfit(gear,unit,team)
@@ -107,8 +108,8 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
   ]
   const linen=clergy?(prophet?0x493c6b:0xeee1c4):
     !textile&&heritage&&id%3===0?dye:(cuts[textile]?.palette??fabric[textile])[id%3]
-  const skin=[0xad7754,0xc58a63,0x935e40,0x70442f,0xdbab85,0xa46e46][id], leather=0x503321
-  const hair=[0x30231c,0x472e1c,0x251d18,0x1e1713,0x876140,0x51453f][id]
+  const skin=[0xad7754,0xc58a63,0x935e40,0x70442f,0xdbab85,0xa46e46,0x603825,0xe3b48e,0xb47c55,0x865136,0xce946c,0x955d3f][face], leather=0x503321
+  const hair=[0x30231c,0x472e1c,0x251d18,0x1e1713,0x876140,0x51453f,0x211916,0x794329,0x382519,0x241815,0x533529,0x655b51][face]
   const bronze=0x8e613b
   const makeParts=()=>sectionBuilder(level,skin,hair)
   const torso=makeParts(),shape=torso.profile
@@ -144,7 +145,7 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
   shape(skin,[[1.395,.085,.075],[1.443,.063,.063,0,-.013],[1.475,.054,.056,0,-.009],
     [1.503,.052,.054,0,-.005],[1.545,.061,.064]],18)
   if(level===0){
-    torso.add(head(skin,hair,id,covered),finishes.skin)
+    torso.add(head(skin,hair,face,covered),finishes.skin)
     if(!textile)decorate(shape,soldier?style:{ranged:false},soldier?style.coat:linen,id%2?1:-1)
   }else{
     shape(skin,[
@@ -319,10 +320,10 @@ const settings=new WeakMap()
 export function person(soldier,team,id,gear='spear',unit='',epoch=3,heritage=0){
   const citizen=!soldier&&unit!=='priest'&&unit!=='prophet'
   const textile=citizen?kernel.figure_textile(heritage,epoch):0
-  const spec={soldier,team,id:id%(citizen||heritage?6:3),heritage,gear,unit,era:epochStyle(epoch),citizen,textile}
+  const spec={soldier,team,face:id%(citizen?12:heritage?6:3),heritage,gear,unit,era:epochStyle(epoch),citizen,textile}
   const source=template(spec,1)
   const root=source.clone()
-  if(citizen)root.scale.setScalar(fits[spec.id][0])
+  if(citizen)root.scale.setScalar(fits[spec.face%6][0])
   settings.set(root,{spec,level:1})
   renderRig(root,source,1,surface)
   return root

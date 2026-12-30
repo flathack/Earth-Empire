@@ -45,7 +45,7 @@ const sections=[
   [57,83,99,-114],[79,81,92,-114],[100,75,78,-108],[120,59,55,-94],
   [135,39,26,-72],[143,17,-4,-45],[145,.5,-23,-24]
 ]
-// Six adult faces share the neck socket and eye plane. Jaw breadth, brow
+// Twelve adult faces share the neck socket and eye plane. Jaw breadth, brow
 // relief and feature spacing stay independent of pigmentation and wardrobe.
 const profiles=[
   {jaw:-.056,chin:0,brow:6.1,cheek:7.7,eye:32,tilt:.95,bridge:11,nose:17.5,mouth:51,iris:0x4a3926},
@@ -53,7 +53,13 @@ const profiles=[
   {jaw:.056,chin:2,brow:6.4,cheek:7.9,eye:33,tilt:.6,bridge:12,nose:17.5,mouth:52,iris:0x32271f},
   {jaw:-.084,chin:-3,brow:4.3,cheek:9.1,eye:32,tilt:1.9,bridge:12,nose:14.5,mouth:53,iris:0x39251a},
   {jaw:-.028,chin:-2,brow:4.5,cheek:8.4,eye:30,tilt:1.3,bridge:9,nose:15,mouth:46,iris:0x596157},
-  {jaw:.024,chin:3,brow:6.8,cheek:6.6,eye:31,tilt:.25,bridge:11,nose:19,mouth:50,iris:0x554634}
+  {jaw:.024,chin:3,brow:6.8,cheek:6.6,eye:31,tilt:.25,bridge:11,nose:19,mouth:50,iris:0x554634},
+  {jaw:.038,chin:1,brow:5.2,cheek:8.7,eye:30,tilt:1.75,bridge:10,nose:15,mouth:49,iris:0x3c291e},
+  {jaw:-.07,chin:2,brow:6.5,cheek:7.8,eye:32,tilt:.5,bridge:12,nose:18,mouth:52,iris:0x536060},
+  {jaw:-.012,chin:-2,brow:4.7,cheek:9.4,eye:33,tilt:1.2,bridge:9,nose:16,mouth:54,iris:0x654425},
+  {jaw:.012,chin:0,brow:5.4,cheek:7.5,eye:31,tilt:.75,bridge:11,nose:17,mouth:47,iris:0x36211c},
+  {jaw:-.042,chin:-1,brow:4.9,cheek:8,eye:32,tilt:2,bridge:10,nose:15.5,mouth:50,iris:0x585233},
+  {jaw:.07,chin:2,brow:6.3,cheek:7.2,eye:33,tilt:.8,bridge:11,nose:17,mouth:51,iris:0x482d1c}
 ]
 function skull(h,profile){
   let i=1
@@ -70,7 +76,7 @@ function skull(h,profile){
 
 export function head(skin,hair,id=0,helmet=false){
   const {patch,finish}=surface()
-  const variant=Math.abs(id)%profiles.length,profile=profiles[variant]
+  const index=Math.abs(id)%profiles.length,profile=profiles[index],variant=index%6
   const skinTone=color(skin),hairTone=color(hair)
   const {eye:eyeX,bridge}=profile
   const iris=color(profile.iris)

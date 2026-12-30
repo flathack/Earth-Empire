@@ -13,7 +13,7 @@ export const wardrobe=choice=>choice?.preset?kernel.civ_wardrobe(choice.profile=
 
 // A still frame on the shared renderer. Never replace the game canvas or
 // keep extra WebGL contexts, render loops or skeletons for the dialog.
-export function portrait(renderer,canvas,choice,team,epoch,alternate){
+export function portrait(renderer,canvas,choice,team,epoch,group=0){
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(29,canvas.width/canvas.height,.1,12)
   camera.position.set(0,1.26,4.52)
@@ -28,7 +28,7 @@ export function portrait(renderer,canvas,choice,team,epoch,alternate){
   const previous=renderer.getRenderTarget(),alpha=renderer.getClearAlpha()
   const actors=[]
   try{
-    const ids=alternate?[4,0,2]:[1,3,5]
+    const ids=[[1,3,5],[4,0,2],[7,9,11],[10,6,8]][group]
     for(const [i,id] of ids.entries()){
       const actor=person(false,team,id,'spear','villager',epoch,wardrobe(choice))
       actors.push(actor)

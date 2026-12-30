@@ -110,7 +110,7 @@ try {
           order:{type:moving?'move':soldier?'attack':'gather'}}
         const pair=Math.floor(i/2)
         const [nation,age]=textiles[pair%textiles.length]
-        const node=woven?people.person(soldier,0x4398cc,(pair+Math.floor(pair/textiles.length))%6,'spear',e.unit,age,nation):hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
+        const node=woven?people.person(soldier,0x4398cc,(pair+Math.floor(pair/textiles.length))%12,'spear',e.unit,age,nation):hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
           people.person(soldier,0x4398cc,id,'spear',e.unit)
         people.detail?.(node,distance,lite)
         // Submit all meshes even at near zoom where the outer ranks get clipped.

@@ -1,8 +1,8 @@
 # Ein Volk wählen
 
 1. Im Spiel oben links den Raumnamen anklicken. Unter **Regelwerk** bietet das Grundspiel 21 Völker und The Art of Conquest weitere 23.
-2. **Mein Volk wählen** öffnen, eine Vorlage und ihre Boni prüfen und **Übernehmen** drücken.
-3. Das Volk für **Computer** wählen. Für eine große Welt **Zufallskarte** und **Titanisch (1024 m)** einstellen. **Neue Partie gegen Computer** starten.
+2. **Mein Volk wählen** öffnen, mit den Pfeilen Figuren und Boni vergleichen und **Übernehmen** drücken.
+3. Das Volk für **Computer** wählen oder **Anderes Volk für den Computer auslosen** drücken. Die Auslosung lässt das eigene und das zuletzt gewählte Computervolk aus. Die Auswahl ist vor dem Start sichtbar und kann geändert werden. Für eine große Welt **Zufallskarte** und **Titanisch (1024 m)** einstellen. **Neue Partie gegen Computer** starten.
 4. Im Mehrspielerbereich die Völkerwahl für die Lobby aktivieren. Jede Person wählt ihr Volk vor dem Start. Der Gastgeber verwaltet auch die Computerplätze.
 
 [Auswahl mit aktiven Boni](bilder/figuren/auswahl.jpg) · [Spielstart auf Titanisch](bilder/figuren/titanisch.jpg) · [Sechs Varianten der Bürger im Modellvergleich](bilder/figuren/voelker.jpg)
@@ -11,15 +11,15 @@ Die historischen Namen ergänzen die bisherigen Spielvorlagen, etwa Auenbund · 
 
 ## Bürger vor dem Start ansehen
 
-Im Dialog **Volk wählen** zeigt die Vorschau drei Bürger in den Farben des gewählten Platzes. **Andere Bürger zeigen** wechselt zwischen zwei Gruppen. Die **Vorschauepoche** startet mit der eingestellten Startepoche und lässt sich zum Vergleich wechseln. Das ändert weder die Startepoche noch die Boni. Die Vorschau ist auch in der Lobby für die selbst verwalteten Plätze verfügbar. Freie Entwürfe ohne feste Vorlage behalten den Bonus-Editor.
+Im Dialog **Volk wählen** zeigt die Vorschau drei Bürger in den Farben des gewählten Platzes. **Andere Bürger** wechselt zwischen vier Dreiergruppen. Beim Blättern bleiben Gruppe und Epoche zum Vergleich erhalten. Die **Vorschauepoche** startet mit der eingestellten Startepoche und lässt sich zum Vergleich wechseln. Das ändert weder die Startepoche noch die Boni. Die Vorschau ist auch in der Lobby für die selbst verwalteten Plätze verfügbar. Freie Entwürfe ohne feste Vorlage behalten den Bonus-Editor.
 
-[Deutsche Ansicht](bilder/figuren/vorschau324.jpg) · [Englische Ansicht auf schmalem Bildschirm](bilder/figuren/vorschau324mobil.jpg)
+[Deutsche Ansicht](bilder/figuren/auswahl350.jpg) · [Englische Ansicht auf schmalem Bildschirm](bilder/figuren/mobil350.jpg)
 
 Die Standbilder entstehen lokal bei einem Wechsel der Auswahl. Der Browser nutzt die Spielmodelle und den vorhandenen WebGL-Kontext. Eine eigene Kopie des Stoffmaterials hält die Vorschau vom Kriegsnebel der laufenden Partie unabhängig. Rust ordnet beiden Ansichten dieselben Vorlagen zu. Es werden keine neuen Daten zwischen den Spielern ausgetauscht.
 
 ## Darstellung und Grenzen
 
-Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Jede Vorlage nutzt dieselben sechs individuellen Varianten für Haut, Haare und Gesicht. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für alle 44 Vorlagen gibt es [eigene Gewänder](gewaender.md) in ausgewählten Epochen. Diese sind in der Vorschauepoche mit **Gewand** markiert. Außerhalb dieser Epochen teilen sich die Vorlagen allgemeine Schnitte.
+Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Jede Vorlage nutzt dieselben zwölf Kombinationen aus Gesichtsform, Haut- und Haarfarbe für Bürger. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für alle 44 Vorlagen gibt es [eigene Gewänder](gewaender.md) in ausgewählten Epochen. Diese sind in der Vorschauepoche mit **Gewand** markiert. Außerhalb dieser Epochen teilen sich die Vorlagen allgemeine Schnitte.
 
 Die Spielansicht bekommt nur die eigene vollständige Vorlage. Gegnerische Kontakte behalten die neutralen Figuren mit Teamfarben. So bleiben die gegnerischen Boni verborgen. Auch eigene Entwürfe und Partien ohne Vorlage verwenden die Standardmodelle.
 

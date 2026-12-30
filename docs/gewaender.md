@@ -54,3 +54,9 @@ Die Bilder zeigen eigene Modelle in der Reihenfolge der Tabellen. Die Vorlagen l
 Die Rust-Tests prüfen die Zuordnung zu den Spielepochen. Der Geometrietest in `tests/wardrobe.test.js` durchläuft alle 44 Schnitte auf sechs Körperformen in drei Detailstufen und wechselt zurück in die Nahansicht. Er prüft die Geometriedaten während einer Holzfällbewegung. Die Browserprüfung in `tests/solo-civ.mjs` rendert jede Vorlage in einer passenden Epoche. Die Aufnahmen zeigen ausgewählte Körperformen und Posen. Durchdringungen bei anderen Werkzeugen oder Gelenkwinkeln sind weiterhin möglich.
 
 Auf der RTX 5070 Ti erreichten im isolierten Gruppentest mit allen 44 Schnitten 100 Bürger und 100 Speerträger bei 1600 × 900 in Chromium 60,01 FPS bei 12 und 38 Metern sowie 60,00 FPS bei 78 Metern. Das 95. Perzentil der Bildintervalle betrug höchstens 16,8 ms. Eine separate kurze Messung in der [Spielansicht mit Finnen](bilder/figuren/finnen44.jpg) auf Titanisch in Epoche VI mit sechs eigenen Einheiten ergab 60 FPS bei 1920 × 1080.
+
+## Zwölf Bürgergesichter
+
+Zwölf Gesichtsprofile teilen sich sechs Körperformen und die bestehenden Gewandschnitte. Pro Vorlage bleiben die Modelle über alle drei Detailstufen erkennbar. Nahmodelle besitzen eigene Kiefer-, Augen-, Nasen- und Mundmaße. Die beiden gröberen Stufen verwenden vereinfachte Köpfe.
+
+Bei der Prüfung von #350 verlor Chromium 151 mit GPU-Compositing beim Aufbau des isolierten Tests den WebGL-Kontext auf der RTX 5070 Ti. Mit Vulkan und deaktiviertem GPU-Compositing lief `NO_COMPOSITOR=1 PEOPLE_WOVEN=1 node tools/bench-people.mjs faces350b` durch. 100 Bürger und 100 Soldaten bei 1600 × 900 erreichten auf 12, 38 und 78 Metern jeweils 60 FPS (P95 16,8 / 16,7 / 16,7 ms). Das misst nur die Figurengruppe ohne Spielwelt und Oberfläche.
