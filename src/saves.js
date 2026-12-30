@@ -89,9 +89,11 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
-      if(name==='orders'&&['heal','cry'].includes(entry.cmd.type)){
+      if(name==='orders'&&['heal','cry','conscript'].includes(entry.cmd.type)){
         const {ids,target}=entry.cmd
-        if(![4,5].includes(game.heroes)||entry.cmd.type==='heal'&&game.heroes!==5||!Array.isArray(ids)||ids.length!==1||!Number.isSafeInteger(ids[0])||
+        const allowed=entry.cmd.type==='conscript'?game.scenario===4&&entry.player===0&&ids?.[0]===game.mission?.consul:
+          game.heroes===5||game.heroes===4&&entry.cmd.type==='cry'
+        if(!allowed||!Array.isArray(ids)||ids.length!==1||!Number.isSafeInteger(ids[0])||
           !Number.isSafeInteger(target)||target<=0||target===ids[0])
           throw new IncompatibleSave('Ungültiger Heldenbefehl')
       }
@@ -144,6 +146,15 @@ function validHeroes(game){
       if(!unit||!validCry(game,unit,unit!==e))return false
       if(unit.order?.type==='heal'&&(game.heroes!==5||unit!==e||!isStrategist(unit.unit)||
         !Number.isSafeInteger(unit.order.target)||unit.order.target<=0||unit.order.target===unit.id))return false
+      const consul=game.scenario===4&&unit.id===game.mission?.consul
+      if(unit.order?.type==='conscript'&&(!consul||unit!==e||!Number.isSafeInteger(unit.order.target)||
+        unit.order.target<=0||unit.order.target===unit.id||!Number.isInteger(unit.order.left)||
+        unit.order.left<1||unit.order.left>kernel.conscription_ticks()))return false
+      if(consul){
+        if(unit.type!=='soldier'||unit.owner!==0||unit.unit!=='caesar'||unit.maxHp!==kernel.warrior_hp(5)||
+          !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false
+        continue
+      }
       if(!isHero(unit.unit))continue
       if(unit.type!=='soldier'||!reserve(unit.owner,unit.unit)||unit.maxHp!==current.get(unit.owner+':'+unit.unit).hp||
          !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false

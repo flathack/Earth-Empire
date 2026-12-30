@@ -13,6 +13,7 @@ for(const [file,keys] of Object.entries(strips)){
   keys.forEach((key,i)=>tiles.set(key,`url('/${file}.svg') ${100*i/(keys.length-1)}% center / ${keys.length*100}% 100% no-repeat`))
 }
 for(const [kind,color,path] of [
+  ['conscript','#ecd39a','M17 3L35 9V20Q32 31 17 38Q4 31 3 19V9ZM19 7L14 17H17V31H21V17H24Z'],
   ['heal','#8bdfa6','M14 3H26V14H37V26H26V37H14V26H3V14H14Z'],
   ['malaria','#e7c552','M18 18Q0 0 4 17Q6 24 18 20L9 34L20 23L28 35L23 20Q39 23 37 10Q33 5 21 17L18 3Z'],
   ['plague','#d69ee3','M10 26Q-1 6 20 4Q41 6 30 26L26 27L25 35H15L14 27ZM10 15V22H17V15ZM23 15V22H30V15ZM20 22L17 27H23Z']

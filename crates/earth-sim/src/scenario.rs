@@ -76,7 +76,11 @@ impl Scenario {
         self.areas.iter().find(|a| a.id == id)
     }
     pub fn check(&self) -> Result<(), u32> {
-        if !matches!(self.version, 1..=3)
+        if !matches!(self.version, 1..=4)
+            || (self.version == 4
+                && (self.profile != "AoC"
+                    || self.age != 5
+                    || self.objects.iter().filter(|o| o.kind == "consul").count() != 1))
             || !label(&self.title, 60)
             || !label(&self.objective, 180)
             || !matches!(self.profile.as_str(), "EE" | "AoC")
@@ -140,6 +144,7 @@ impl Scenario {
         for (i, o) in self.objects.iter().enumerate() {
             let valid = match o.kind.as_str() {
                 "soldier" | "villager" => matches!(o.side, 0 | 1),
+                "consul" => self.version == 4 && o.side == 0,
                 "tree" | "berries" | "stone" | "gold" | "iron" => o.side == -1,
                 _ => false,
             };

@@ -43,7 +43,13 @@ Vier Spielstände aus einem separaten Build von `b27f250` ließen sich mit der n
 
 Der [lokale Abgleich](../tools/check-conscription.mjs) für #249 trennt zwei Varianten mit gleichen Kampfwerten. Hannibals Aufwertung und die regulären Ausbildungsorte führen zum normalen Cäsar (171). Nur der gesonderte Cäsar (772) ist zusammen mit zwei weiteren Figuren als Anwender der Einberufung eingetragen. Sein Ausbildungsort ist eine besondere Einzelspielersiedlung. Die gemeinsame Aufwertung ist kein Beleg für eine Freischaltung im freien Spiel.
 
-Der Effekt verweist auf die Bürgergruppe 92 und als Ergebnis auf den Pilumwerfer 96. Die Tabelle allein belegt weder die konkrete Mission noch den Wirkungsbereich, die Kosten, die Dauer oder den Umgang mit Bevölkerung und laufenden Arbeitsaufträgen. Die Fähigkeit bleibt bis zur Überprüfung in einer passenden Mission deaktiviert. Zur Prüfung nach der lokalen Auswertung und dem Kernel-Build `node tools/check-conscription.mjs` ausführen.
+Im lokalen Technikbaum kostet die Fähigkeit 1920 im Goldfeld 25. Die Anwender sind Senator, Marius und der gesonderte Cäsar. Der Effekt 1474 verbindet Bürgergruppe 92 und Pilumwerfer 96. Die lokale AoC-Liesmichdatei ordnet die Fähigkeit dem Einzelspieler zu. In drei von sechs römischen Szenarien sprechen Missionshinweise die Einberufung an. Der erste Auftrag mit Marius bestätigt den Zieltyp. Diese Hinweise belegen keine allgemeine Verfügbarkeit für Cäsar.
+
+Im eigenen [Szenario](szenarien/aufgebot.json) einen [Konsul auswählen](bilder/helden/aufgebot.jpg), **Einberufen** drücken und einen eigenen Bürger ohne Ladung anklicken. Ein erfolgreicher Auftrag kostet 25 Gold. Der Bürger bleibt am selben Ort, behält Identität und proportional seine Lebenspunkte, beendet seine Arbeit und wird zum Pilumwerfer. Der Platzbedarf bleibt gleich. **Esc** beendet die Zielwahl, **Anhalten** unterbricht einen laufenden Auftrag. Nach Bewegung und Bekehrung prüft der Server Zugehörigkeit, Leben, Ladung, Entfernung und Guthaben erneut.
+
+Vorläufig gelten für ein einzelnes Ziel sieben Meter aus dem Feld F120 und zwei Takte aus dem Zeitwert 1000 bei der beschleunigten Szenariouhr. Die [Rust-Regel](../crates/earth-sim/src/conscription.rs) und der Umgang mit Aufträgen sind Spielentscheidungen. Die Laufzeitmessung, weitere Anwender und ein möglicher Flächeneffekt bleiben unter #250 offen. Die Taste D bewegt die Kamera.
+
+Nach dem Kernel-Build prüft `node tools/check-conscription.mjs` die lokalen Verknüpfungen. `node --test tests/conscription.test.js` prüft unter anderem Abbruch, Speicherstand und Replay. `node tests/conscription.mjs` importiert den Entwurf gegen Docker und gewinnt mit zwei Aufträgen und Neuladen dazwischen. In Chromium 151 bei 1920 × 1080 stimmten beide Endstände bei Takt 47 und 48 mit ihren jeweiligen Replays überein.
 
 ## Strategen und Feldheilung
 

@@ -12,9 +12,15 @@ Im Raumdialog führt „Szenarioeditor und Kampagnen“ zu [/editor.html](http:/
 4. Über „+ Kapitel“ einen Nachfolger anfügen. Alle Kapitel sind bearbeitbar. Ein Sieg öffnet das jeweils nächste zum Spielen. „Neustart“ beginnt mit einem neuen Raum und leeren Zählern. „Fortsetzen“ führt in den zuletzt gestarteten Raum zurück.
 5. „Speichern“ behält eine Kampagne in diesem Browser. Änderungen am Inhalt setzen die Freischaltung auf Kapitel 1 zurück. Vor einem Wechsel über „Exportieren“ eine JSON-Datei sichern. Der Import prüft alle Kapitel, bevor er den geöffneten Entwurf ersetzt. Raumzugang und Fortschritt gehören nicht zur Exportdatei.
 
+## Aufgebot am Fluss
+
+[Den Entwurf herunterladen](szenarien/aufgebot.json) und in `/editor.html` über **Importieren** öffnen. **Spielen** startet eine eigene kurze Einzelspielermission. Fünf Soldaten sichern den Sieg. Wähle Cäsar am Fluss und nutze zweimal [Einberufen](faehigkeiten.md#einberufung-in-aoc) mit unterschiedlichen Bürgern.
+
+Kapitelversion 4 erfordert AoC, Epoche V und genau ein Objekt `consul` auf Seite 0. Die Kampagnenhülle bleibt bei Version 1. Im Editor lassen sich die Koordinaten des Konsuls und der Goldvorrat ändern. Kapitelversionen 1 bis 3 und freie Partien erhalten diese Fähigkeit nicht.
+
 ## Ablauf und Grenzen
 
-Der [Rust-Kern](../crates/earth-sim/src/scenario.rs) prüft dieselbe Kapitelstruktur im Editor, am WebSocket-Eingang und im Spielprozess. Die Kampagne in Version 1 enthält ein bis zwölf Kapitel in fester Reihenfolge. Zum Server geht nur das gespielte Kapitel in `join.scenario` mit eigener Versionsnummer 1. Es darf kompakt höchstens 6144 UTF-8-Bytes mit 16 Gebieten, 32 zusätzlichen Objekten und 24 Regeln umfassen. Andere Spielmodi lehnen Szenarien ab. Der Server übernimmt Spieler, Vorräte und Kartenwahl aus dem geprüften Kapitel. Zum Spielclient gelangen der Auftrag, die Namen und die letzte Nachricht und Kameraposition. Das Skript bleibt im Spielstand und im Replay.
+Der [Rust-Kern](../crates/earth-sim/src/scenario.rs) prüft dieselbe Kapitelstruktur im Editor, am WebSocket-Eingang und im Spielprozess. Die Kampagne in Version 1 enthält ein bis zwölf Kapitel in fester Reihenfolge. Zum Server geht nur das gespielte Kapitel in `join.scenario` mit eigener Versionsnummer von 1 bis 4. Es darf kompakt höchstens 6144 UTF-8-Bytes mit 16 Gebieten, 32 zusätzlichen Objekten und 24 Regeln umfassen. Andere Spielmodi lehnen Szenarien ab. Der Server übernimmt Spieler, Vorräte und Kartenwahl aus dem geprüften Kapitel. Zum Spielclient gelangen der Auftrag, die Namen und die letzte Nachricht und Kameraposition. Das Skript bleibt im Spielstand und im Replay.
 
 Zehn Takte entsprechen einer Spielsekunde. Alle Bedingungen eines Takts sehen denselben Zustand nach Bewegung und Produktion. Sie prüfen Uhrzeit, Eintritt eigener Einheiten, Abwesenheit gegnerischer Einheiten, Holz, Nahrung, Bürger oder fertige Wohnhäuser. Verstärkungen, Angriffe durch neue gegnerische Soldaten, Vorräte, Nachrichten, Kamerafahrten, Sieg und Niederlage werden der Reihe nach ausgelöst. Eine gesperrte Position oder fehlende Bevölkerung verzögert das Erscheinen von Soldaten. Die Regel zählt erst bei Erfolg. Wiederholungen warten mindestens zehn Takte seit der letzten erfolgreichen Auslösung. Der erste abschließende Effekt beendet die Partie. Ansonsten bleibt der normale Eroberungssieg möglich.
 

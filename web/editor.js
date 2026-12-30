@@ -124,6 +124,7 @@ function render(){
     const age=row(form)
     field(age,'Profil',s,'profile',{EE:'EE',AoC:'AoC'},()=>{if(s.profile==='EE')s.age=Math.min(s.age,14)})
     field(age,'Startepoche',s,'age',Object.fromEntries(epochs.flatMap((e,i)=>e&&(s.profile==='AoC'||i<=14)?[[i,i+' · '+e[language]]]:[])))
+    if(s.version===4)for(const control of age.querySelectorAll('select'))control.disabled=true
     const terrain=row(form)
     field(terrain,'Landschaft',s,'terrain',{'-1':'Flusswacht',...indexed(landscapes[language])},()=>{
       if(s.terrain===-1)s.size=s.seed=0
@@ -138,6 +139,10 @@ function render(){
       field(line,i?'Computer':'Eigener Platz',p,'name')
       field(line,'Nahrung',p,'food')
       field(line,'Holz',p,'wood')
+      if(s.version===4){
+        p.gold??=0
+        field(line,'Gold',p,'gold')
+      }
     }
     node('p',form,'Für weitere Gebiete und Objekte oben ein Werkzeug wählen und auf die Karte klicken. Die Startlager folgen der Landschaft.')
   }else{
@@ -149,7 +154,7 @@ function render(){
     for(const [i,item] of list.entries()){
       const card=node('article',form),line=row(card)
       node('b',line,ui(['','Gebiet','Objekt','Regel'][tab])+' '+(i+1))
-      button(line,'Entfernen',()=>{list.splice(i,1);edit();render()})
+      if(item.kind!=='consul')button(line,'Entfernen',()=>{list.splice(i,1);edit();render()})
       if(tab===3){ruleFields(card,s,item);continue}
       const top=row(card)
       if(tab===1){
@@ -159,8 +164,9 @@ function render(){
         field(top,'Radius in m',item,'r')
       }else{
         const {area,...objects}=kinds
-        field(top,'Typ',item,'kind',objects,()=>{item.side=['villager','soldier'].includes(item.kind)?Math.max(item.side,0):-1})
-        if(item.side!==-1)field(top,'Spieler',item,'side',indexed(presentation.players.map(p=>p.name)))
+        if(item.kind==='consul')node('b',top,'Julius Caesar')
+        else field(top,'Typ',item,'kind',objects,()=>{item.side=['villager','soldier'].includes(item.kind)?Math.max(item.side,0):-1})
+        if(item.kind!=='consul'&&item.side!==-1)field(top,'Spieler',item,'side',indexed(presentation.players.map(p=>p.name)))
       }
       const coordinates=row(card)
       field(coordinates,'X',item,'x')
@@ -178,11 +184,11 @@ function ruleFields(card,s,r){
   const areas=Object.fromEntries([['',ui('Gebiet wählen')],...s.areas.map((a,i)=>[a.id,presentation.areas[i].id])])
   const extra={goals:'Erreichte Teilziele',research:'Neue Forschungen',barracks:'Kasernen',temples:'Tempel',
     soldiers:'Soldaten',hospitals:'Hospitäler',granaries:'Kornspeicher',defeated:'Ausgeschaltete Gegner aus der Startliste'}
-  field(condition,'Bedingung',r,'when',s.version===2?{...conditions,...extra}:conditions,()=>{r.area='';r.need=1})
+  field(condition,'Bedingung',r,'when',s.version===2||s.version===4?{...conditions,...extra}:conditions,()=>{r.area='';r.need=1})
   if(['enter','clear'].includes(r.when))field(condition,'Gebiet',r,'area',areas)
   if(!['time','clear'].includes(r.when))field(condition,'Mindestens',r,'need')
   const action=row(card)
-  field(action,'Effekt',r,'then',s.version===2?{...effects,goal:'Teilziel'}:effects,()=>{r.target='';r.text=r.then==='goal'?ui('Teilziel'):r.then==='message'?ui('Nachricht'):''})
+  field(action,'Effekt',r,'then',s.version===2||s.version===4?{...effects,goal:'Teilziel'}:effects,()=>{r.target='';r.text=r.then==='goal'?ui('Teilziel'):r.then==='message'?ui('Nachricht'):''})
   if(r.then==='message'||r.then==='goal')field(card,'Text',r,'text')
   if(['camera','reinforce','raid'].includes(r.then))field(action,'Ziel',r,'target',areas)
   if(['wood','food'].includes(r.then))field(action,'Menge',r,'value')

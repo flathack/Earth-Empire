@@ -1,13 +1,19 @@
 import {checkScenario,scenarioSettings,scenarioEvents} from '../web/scenarios.js'
 import {footprint} from '../web/construction.js'
 import {landPoint} from '../web/terrain-rules.js'
-import {defaultTroop} from '../web/army.js'
+import {catalogue,defaultTroop} from '../web/army.js'
 import {technologies} from '../web/research.js'
 import {levels} from '../web/attributes.js'
 import {equip} from './army.js'
 import {population} from '../web/population.js'
 
 function add(game,spawn,kind,side,x,z){
+  if(kind==='consul'){
+    const hero=spawn(game,'soldier',side,x,z)
+    equip(hero,catalogue('AoC').byId.get('caesar'))
+    game.mission.consul=hero.id
+    return
+  }
   const unit=spawn(game,kind,side,x,z)
   if(kind==='soldier'){
     const p=game.players[side],profile=game.settings.profile
@@ -47,7 +53,13 @@ export function validScenario({game,solo,replay}){
     }
     if(!same(script,start.mission.script)||!same(scenarioSettings(script),game.settings))return false
     for(const state of [start,game]){
-      const {history,message,camera}=state.mission
+      const {history,message,camera,consul}=state.mission
+      if(script.version===4){
+        const id=start.nextId-script.objects.length+script.objects.findIndex(o=>o.kind==='consul')
+        if(consul!==id||state.heroes!==undefined)return false
+        const units=state.entities.flatMap(e=>[e,...(e.passengers??[])]).filter(e=>e.id===id)
+        if(units.length>1||state===start&&!units.length||units.some(e=>e.unit!=='caesar'))return false
+      }else if(consul!==undefined)return false
       if(!Array.isArray(history)||history.length!==script.rules.length)return false
       for(const [i,pair] of history.entries()){
         if(!Array.isArray(pair)||pair.length!==2||!pair.every(Number.isSafeInteger))return false
@@ -124,10 +136,10 @@ export function advanceScenario(game,spawn){
   }
 }
 
-export function objective({script,message,camera,history}){
+export function objective({script,message,camera,history,consul}){
   const {title,objective,players,areas,rules}=script
   const point=camera&&areas.find(a=>a.id===rules[camera.id].target)
-  return {title,objective,players:players.map(p=>p.name),
+  return {title,objective,...(consul?{consul,version:script.version}:{}),players:players.map(p=>p.name),
     ...(script.version>=2?{goals:rules.flatMap((r,i)=>r.then==='goal'?[{text:r.text,done:!!history[i][0]}]:[]),
       deadline:rules.find(r=>r.when==='time'&&r.then==='defeat')?.at}:{}),
     ...(message?{message:{tick:message.tick,text:rules[message.id].text}}:{}),

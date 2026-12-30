@@ -31,9 +31,9 @@ import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {quote,levels,value} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
 import {battleCry,cryStep} from './battle-cry.js'
-import {healingState} from '../web/warriors.js'
+import {canConscript} from '../web/conscription.js'
 import {fieldCare} from './field-care.js'
-import {warriors,strategists,isStrategist,warriorRank,canTrainWarrior,isHero,nextWarrior} from '../web/warriors.js'
+import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarrior,isHero,nextWarrior} from '../web/warriors.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
 import {specialist,specialists,faithHealth,faithSpeed} from '../web/faith.js'
@@ -212,6 +212,12 @@ export function command(game,owner,cmd,chainStart) {
     return openGate(game,units[0])
   }
   if(type==='wallLine')return planWall(game,owner,cmd,command)
+  if(type==='conscript'){
+    if(game.scenario!==4||cmd.ids.length!==1||!canConscript(game,units[0],target))return 'conscriptTarget'
+    if(p.gold<kernel.conscription_gold())return 'resources'
+    units[0].order={type,target:target.id,left:kernel.conscription_ticks()}
+    return null
+  }
   if(type==='heal'){
     if(cmd.ids.length!==1||!healingState(game,units[0],target))return 'healTarget'
     units[0].order={type,target:target.id}
@@ -1036,7 +1042,7 @@ export function step(game) {
     }
     if (e.cooldown) e.cooldown--
     if(game.forts&&e.type==='tower')defend(game,e,hostile,retaliate)
-    if(e.order&&e.order.type!=='cry'&&e.order.type!=='convert'&&e.order.type!=='invoke'){
+    if(e.order&&e.order.type!=='conscript'&&e.order.type!=='cry'&&e.order.type!=='convert'&&e.order.type!=='invoke'){
       if(!paths.has(e.owner))paths.set(e.owner,navigation(game,e.owner))
       const previous=e.order
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
@@ -1109,6 +1115,25 @@ export function step(game) {
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
   if(game.faith)faithStep(game,byId,hostile)
+  // Resolve after movement and conversions. Charge only for a valid change.
+  if(game.scenario===4){
+    const hero=byId.get(game.mission.consul)
+    if(hero?.order?.type==='conscript'){
+      const order=hero.order,worker=byId.get(order.target),p=game.players[0]
+      if(!canConscript(game,hero,worker))hero.order=null
+      else if(!--order.left){
+        hero.order=null
+        if(pay(p,'conscript',{gold:kernel.conscription_gold()})){
+          const troop=catalogue('AoC').byId.get('pilum')
+          worker.type='soldier'
+          worker.order=null
+          delete worker.load
+          delete worker.resource
+          equip(worker,troop,levels('AoC',p,troop))
+        }
+      }
+    }
+  }
   if(game.heroes>=4)cryStep(game,byId,hostile)
   const care=game.heroes>=3&&kernel.strategist_pulse(game.tick)?fieldCare(game,byId):null
   if(game.medicine&&kernel.medical_pulse(game.tick))heal(game,care)

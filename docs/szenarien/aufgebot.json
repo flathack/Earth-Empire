@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "chapters": [
+    {
+      "version": 4,
+      "title": "Aufgebot am Fluss",
+      "objective": "Stelle fünf Soldaten auf. Wähle Cäsar am Fluss und berufe zwei Bürger für je 25 Gold ein.",
+      "profile": "AoC",
+      "age": 5,
+      "terrain": -1,
+      "size": 0,
+      "seed": 0,
+      "players": [
+        {
+          "name": "Uferwache",
+          "food": 0,
+          "wood": 0,
+          "iron": 0,
+          "gold": 50
+        },
+        {
+          "name": "Nordbund",
+          "food": 0,
+          "wood": 0,
+          "iron": 0,
+          "gold": 0
+        }
+      ],
+      "areas": [
+        {
+          "id": "Furt",
+          "x": 0,
+          "z": 7,
+          "r": 2.5
+        }
+      ],
+      "objects": [
+        {
+          "kind": "consul",
+          "side": 0,
+          "x": -6.4,
+          "z": 11
+        }
+      ],
+      "rules": [
+        {
+          "at": 1,
+          "period": 0,
+          "count": 1,
+          "when": "soldiers",
+          "area": "",
+          "need": 5,
+          "then": "victory",
+          "target": "",
+          "value": 1,
+          "text": ""
+        },
+        {
+          "at": 1800,
+          "period": 0,
+          "count": 1,
+          "when": "time",
+          "area": "",
+          "need": 1,
+          "then": "defeat",
+          "target": "",
+          "value": 1,
+          "text": ""
+        }
+      ]
+    }
+  ]
+}

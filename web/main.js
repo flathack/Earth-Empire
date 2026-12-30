@@ -29,6 +29,7 @@ import {portrait as wonderPortrait} from './portraits.js'
 import {buildingCosts,refund,repairEstimate} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
+import {canConscript} from './conscription.js'
 import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarrior,nextWarrior} from './warriors.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
@@ -147,6 +148,7 @@ const marchLabels={
 const errors={
   flare:lang==='de'?'Signal momentan nicht möglich':'Signal unavailable right now',
   power:lang==='de'?'Zu wenig Energie':'Insufficient energy',
+  conscriptTarget:lang==='de'?'Eigenen Bürger ohne Ladung in Reichweite wählen':'Choose your own citizen in range without cargo',
   healTarget:lang==='de'?'Verwundete eigene oder verbündete Landeinheit wählen':'Choose a wounded friendly land unit',
   cryTarget:lang==='de'?'Feindliche Landeinheit in Reichweite wählen':'Choose an enemy land unit in range',
   recovering:lang==='de'?'Erholung läuft':'Still recovering',
@@ -295,7 +297,7 @@ function landAt(point){
 }
 function stopSelection(){
   cancelLanding()
-  if((building==='cry'||building==='heal')||building==='patrol'||disasters.includes(building)){building=false;scene.preview(null);notice('')}
+  if(['cry','heal','conscript','patrol'].includes(building)||disasters.includes(building)){building=false;scene.preview(null);notice('')}
   const units=party()
   for(const boats of [false,true]){
     const group=units.filter(e=>(e.type==='boat')===boats)
@@ -506,7 +508,7 @@ function refresh(){
   const selectedIds=new Set(ids)
   const units=game.entities.filter(e=>selectedIds.has(e.id))
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
-  if(building&&(!units.length||units.some(e=>e.owner!==player||((building==='cry'||building==='heal')?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
+  if(building&&(!units.length||units.some(e=>e.owner!==player||(building==='conscript'?units.length!==1||game.mission?.consul!==e.id:(building==='cry'||building==='heal')?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
     units.length!==1||e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
     building=false;scene.preview(null);notice('')
   }
@@ -630,6 +632,16 @@ function refresh(){
         building=false;scene.preview(null);notice('');send('guard')
       }).id='guard'
     }
+  }
+  if(units.length===1&&game.mission?.consul===e.id){
+    const button=action('conscript',(lang==='de'?'Einberufen':'Conscript')+' · '+kernel.conscription_gold()+' Gold',()=>{
+      signals.cancel()
+      building='conscript'
+      scene.preview(null)
+      notice(orderError('conscriptTarget')+' · Esc',0)
+    })
+    button.id='conscript'
+    button.title=orderError('conscriptTarget')+' · '+kernel.conscription_range()+' m'
   }
   if(game.heroes>=4&&units.length===1&&isStrategist(e.unit)){
     if(game.heroes===5){
@@ -1172,7 +1184,15 @@ canvas.onpointerup=e=>{
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;scene.preview(null);notice('')
-    if(kind==='heal'){
+    if(kind==='conscript'){
+      if(!canConscript(game,party()[0],target)){
+        building='conscript'
+        notice(orderError('conscriptTarget')+' · Esc',0)
+        return
+      }
+      send('conscript',{target:target.id})
+      scene.confirm(hit,'move')
+    }else if(kind==='heal'){
       if(!healingState(game,party()[0],target)){
         building='heal'
         notice(orderError('healTarget')+' · Esc',0)

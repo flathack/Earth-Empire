@@ -78,7 +78,8 @@ mod tests {
         assert!(save_revision(14, 3, 3));
         assert!(!save_revision(14, 2, 1));
         assert!(!save_revision(14, 3, 2));
-        assert!(!save_revision(14, 4, 4));
+        assert!(save_revision(14, 4, 4));
+        assert!(!save_revision(14, 5, 5));
         assert!(save_revision(15, 1, 1));
         assert!(save_revision(16, 1, 1));
         assert!(save_revision(17, 1, 1));
