@@ -193,3 +193,53 @@ ARMY_PROFILE=EE ARMY_RESOLUTION=1920x1080 ARMY_RUNS=1 node tests/army-camera.mjs
 Der [isolierte Vergleich](gait-pairs.jsonl) auf dem Ryzen 7 7800X3D mit Node 26.8.1 prüft für zwölf Figuren je 32 Posen in Ruhe, im Gehen, beim Bauen und beim Angriff auf geneigtem Boden. Alle 1.536 Stichproben stimmen bei den Weltmatrizen und Animationsparametern exakt überein. Je Messreihe folgen 40 Aufwärmrunden und 200 Messpaare mit wechselnder Reihenfolge für 2.048 Gewehrschützen. Die Arrays enthalten Median, P95 und P99 in Millisekunden. Im Stand beim Angriff sank der Median in drei Messreihen von 2,23–2,50 auf 1,90–2,13 ms, in Bewegung von 3,39–3,64 auf 2,97–3,29 ms.
 
 Die Kamerafahrt [vorher](gait-before.jsonl) und [nachher](gait-after.jsonl) verwendete Chromium 151 mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080. Die drei Vergleichsbilder waren bytegleich. Auswahl, Zeigertreffer und Schatten blieben erhalten. Ein einzelner Durchlauf ergab beim Schwenk 46,36 bzw. 48,20 FPS, in der Nähe 48,78 bzw. 48,56 FPS und bei der Rückkehr 58,76 bzw. 58,55 FPS. Beim Zoom blieb die Animationszeit im P95 mit 23,6 ms über dem Budget für 60 FPS. Eine dauerhafte Verbesserung der gesamten Bildrate ist damit nicht belegt.
+
+## Skeletthierarchie in Rust, verschachtelte Sicht-BVH und LOD-Residenz
+
+Für #147 wurden drei CPU-Engpässe der 2.048-Soldaten-Szene gezielt beseitigt, ohne das gerenderte Bild zu verändern:
+
+1. **Skeletthierarchie in Rust/WASM** ([palette.rs](../../crates/earth-sim/src/palette.rs), [crowd.js](../../web/crowd.js), [view.js](../../web/view.js)): Im Gruppenmodus setzt der Client `updateMatrixWorld` auf den drei Gelenkästen der instanzierten Figuren aus und übergibt Elternindizes, Wurzelmatrix und lokale Gelenkposen direkt an `palette_parents` / `palette_pose_input` / `palette_pose_rows`. Rust rechnet die Weltmatrizen in `f64` durch die Hierarchie und packt die drei affinen Shaderzeilen in `f32`. Nicht gruppierte Figuren (< 4 Exemplare), Zeigertreffer (`pick`) und Todesanimationen synchronisieren ihre Gelenkmatrizen bei Bedarf nach.
+2. **Verschachtelte Puffer in der Sicht-BVH** ([obstruction.js](../../web/obstruction.js)): `InterleavedBufferAttribute` (u. a. `Timber` mit 10.068 und `Reed` mit 8.160 Indizes auf Stadtzentren, Kasernen und Bogenschießplätzen) nutzt jetzt die lokale Dreieckshierarchie statt auf Three.js-`mesh.raycast` zurückzufallen; Änderungen über `data.needsUpdate` invalidieren den Cache.
+3. **Kopf-/Hand-Cache und Live-LOD-Residenz** ([people.js](../../web/people.js), [rig.js](../../web/rig.js)): Prozedurale Köpfe und Hände werden teamunabhängig wiederverwendet. Solange Einheiten einer Variante aktiv im Spiel sind, bleiben ihre erzeugten Detailstufen beim Heraus- und Hereinzoomen resident und werden erst nach `releaseRig` der letzten Figur über das bisherige Limit von 12 ungenutzten Varianten verdrängt.
+
+```sh
+mkdir -p build
+git show c8ead46:web/crowd.js | sed "s|'./kernel.js'|'../web/kernel.js'|" > build/crowd-prev.mjs
+node tools/bench-crowd-hierarchy.mjs
+ARMY_RESOLUTION=1920x1080 ARMY_RUNS=1 ARMY_COMPARE_SIGHT=1 node tests/army-camera.mjs
+ARMY_RUNS=2 node tests/army-camera.mjs
+```
+
+Gemessen am 30.12.2026 unter Linux auf einem AMD Ryzen 9 9900X3D (24 Threads, Node v24.22.3) mit Chromium 161.0.8219.4 (ANGLE über Vulkan) gegen das lokale Release-Gateway `earth-web` (kein Docker-Daemon auf dem Testrechner). Auf dem Rechner lief während der Messungen starke fremde Hintergrundlast (u. a. mehrere `UnrealEditor`-Prozesse, Lastdurchschnitt ~27–30); belastbare Aussagen betreffen daher vor allem die paarweisen Vergleiche und die Trennung von CPU- und GPU-Anteil.
+
+### Isolierte Skeletthierarchie (2.048 Gewehrschützen)
+
+Drei [Messreihen](crowd-hierarchy-pairs.jsonl) mit je 40 Aufwärmrunden und 200 Messpaaren in wechselnder Reihenfolge (`tools/bench-crowd-hierarchy.mjs`). Die erzeugten Gelenktexturen (2.211.840 Bytes) sind in allen Läufen bytegleich mit Three.js.
+
+| Messreihe | Vorher p50 / p95 / p99 (ms) | Nachher p50 / p95 / p99 (ms) |
+|---|---:|---:|
+| 1 | 21,381 / 28,152 / 37,254 | 8,717 / 12,748 / 14,661 |
+| 2 | 24,597 / 45,056 / 57,713 | 10,007 / 17,925 / 23,815 |
+| 3 | 19,971 / 27,146 / 29,331 | 8,055 / 13,032 / 14,011 |
+
+### Gepaarter Sichtvergleich (720 Bilder, 1920 × 1080)
+
+Im [Paarvergleich](sicht-interleaved-paar.jsonl) (`ARMY_COMPARE_SIGHT=1`) über EE und AoC lieferten alle 720 gemessenen Bildpaare exakt dieselben verdeckenden Objekte (0 Abweichungen).
+
+| Profil | Abschnitt | Vorher p50 / p95 / p99 (ms) | Nachher p50 / p95 / p99 (ms) |
+|---|---|---:|---:|
+| EE | Schwenk | 7,7 / 12,9 / 13,8 | 1,3 / 1,8 / 2,0 |
+| EE | Zoom | 0,3 / 12,4 / 15,7 | 0,2 / 1,2 / 1,5 |
+| EE | Rückkehr | 0,2 / 19,3 / 25,6 | 0,1 / 1,3 / 1,7 |
+| AoC | Schwenk | 7,4 / 10,8 / 12,0 | 1,2 / 1,5 / 1,7 |
+| AoC | Zoom | 0,4 / 9,9 / 12,8 | 0,3 / 1,0 / 1,3 |
+| AoC | Rückkehr | 0,3 / 16,8 / 30,7 | 0,1 / 1,1 / 1,6 |
+
+### Kamerafahrten auf RTX 4090 und integrierter Radeon-iGPU
+
+Alle drei Full-HD-Vergleichsbilder (`EE-1920-pan.jpg`, `EE-1920-near.jpg`, `EE-1920-return.jpg`) der RTX-4090-Fahrt sind bytegleich mit Stand `c8ead46`. Auswahl, Zeigertreffer, Rahmenauswahl und Schatten bestanden in allen Durchläufen.
+
+- **NVIDIA GeForce RTX 4090** (Treiber `620.85.02`, Vulkan `1.4.357`, [Messdaten](army-147-rtx4090.jsonl), 2 Durchläufe je Profil und Auflösung unter unkontrollierter Hintergrundlast): Beim ersten Zoom (`run 1`) entstehen die 24 LOD-0-Varianten noch kalt (`animation` P99 34,4–46,3 ms); im zweiten Zoom (`run 2`) bleiben sie resident, sodass `animation` bei 1920 × 1080 auf **6,2 / 6,5 ms** (EE, p95 / p99) bzw. **6,7 / 7,0 ms** (AoC) und `scene` auf **4,8 / 5,0 ms** bzw. **5,1 / 5,5 ms** sinken (`return` 60,00 / 60,13 FPS; `near` 55,81 / 55,27 FPS; `pan` 48,08 / 46,15 FPS; `colorGPU` 2,5–6,5 ms, `shadowGPU` 0,6–2,7 ms).
+- **AMD Ryzen 9 9900X3D iGPU** (`RADV RAPHAEL_MENDOCINO`, Mesa `26.3.3-arch3.1`, Vulkan `1.4.363`, [Messdaten](army-147-radeon610m.jsonl), 1 Durchlauf je Profil und Auflösung): Bei 1280 × 800 liegen EE/AoC bei 19,35 / 19,46 FPS (`pan`), 20,13 / 20,21 FPS (`near`) und 28,94 / 28,89 FPS (`return`), bei 1920 × 1080 bei 13,15 / 13,11 FPS (`pan`), 13,76 / 13,83 FPS (`near`) und 19,07 / 18,76 FPS (`return`). CPU-`animation` (1,4–6,4 ms p50) und `scene` (1,4–5,0 ms p50) bleiben klein; limitierend ist auf der integrierten 2-CU-GPU klar der GPU-Farbpass (`colorGPU` 31,0–71,8 ms, davon `groundGPU` 11,5–19,8 ms, plus `shadowGPU` 5,2–8,6 ms).
+
+Stabile 60 FPS unter ruhiger Last über alle Phasen, eine Mittelklasse-GPU mit ≥ 30 FPS bei 1920 × 1080, das Vermeiden des kalten Erst-Zoom-Aufbaus sowie der Vergleich mit dem Rust-Renderer bleiben in #147 offen.

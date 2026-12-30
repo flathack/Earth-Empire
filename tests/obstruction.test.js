@@ -69,3 +69,47 @@ test('static cutaway matches Three.js for indexed and plain geometry, transforms
     }
   }
 })
+
+test('static cutaway handles interleaved position attributes and invalidates on buffer updates',()=>{
+  for(const indexed of [true,false]){
+    const source=new T.TorusGeometry(2,.7,12,32)
+    const base=indexed?source:source.toNonIndexed()
+    const pos=base.attributes.position
+    const stride=6
+    const interleaved=new T.InterleavedBuffer(new Float32Array(pos.count*stride),stride)
+    for(let i=0;i<pos.count;i++){
+      interleaved.array[i*stride]=pos.getX(i)
+      interleaved.array[i*stride+1]=pos.getY(i)
+      interleaved.array[i*stride+2]=pos.getZ(i)
+    }
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.InterleavedBufferAttribute(interleaved,3,0))
+    if(indexed)geometry.setIndex(base.index.clone())
+    geometry.computeBoundingBox()
+    const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial())
+    const probe=new T.Raycaster()
+    for(let phase=0;phase<2;phase++){
+      if(phase===1){
+        for(let i=0;i<pos.count;i++)interleaved.array[i*stride+1]+=1.5
+        interleaved.needsUpdate=true
+        geometry.computeBoundingBox()
+        geometry.computeBoundingSphere()
+      }
+      mesh.position.set(-.4,phase*.5,.2)
+      mesh.rotation.set(.15,.4*phase,-.2)
+      mesh.updateMatrixWorld()
+      for(const side of [T.FrontSide,T.BackSide,T.DoubleSide]){
+        mesh.material.side=side
+        for(let i=0;i<80;i++){
+          probe.near=i%3
+          probe.far=5+i%8
+          probe.ray.origin.set(0,0,8)
+          probe.ray.direction.set(Math.sin(i)*3-.4,Math.cos(i*.72)*3+phase*1.5,-8).normalize()
+          const hits=[]
+          mesh.raycast(probe,hits)
+          assert.equal(obstructs(mesh,probe),hits.length>0)
+        }
+      }
+    }
+  }
+})

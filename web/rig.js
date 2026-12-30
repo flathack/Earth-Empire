@@ -71,24 +71,50 @@ function joints(root){
   return result
 }
 
-// Keep active variants and at most twelve unused ones across all teams.
+// Keep active variants (including their other LOD tiers) and at most twelve
+// unused ones across all teams.
 const idle=new Map(),users=new WeakMap()
+const groupUsers=new Map(),resident=new Map()
 const rigs=new WeakMap()
 // All copies of one template share the bind pose. Only world transforms
 // and animated joints are per figure. Always bind with an explicit matrix
 // so Three.js does not recalculate these shared inverses on a live pose.
 const bindPoses=new WeakMap()
+function retire(source,geometry){
+  idle.delete(source)
+  idle.set(source,geometry)
+  while(idle.size>12){
+    const [old,stale]=idle.entries().next().value
+    idle.delete(old)
+    stale.dispose()
+    old.evict?.()
+  }
+}
 function drop(rig){
   const source=rig.source
   const remaining=users.get(source)-1
   users.set(source,remaining)
   if(remaining)return
-  idle.set(source,rig.skin.geometry)
-  if(idle.size>12){
-    const [old,geometry]=idle.entries().next().value
-    idle.delete(old)
-    geometry.dispose()
-    old.evict()
+  const geometry=rig.skin.geometry
+  if((groupUsers.get(rig.key)||0)>0){
+    let parked=resident.get(rig.key)
+    if(!parked)resident.set(rig.key,parked=new Map())
+    parked.set(source,geometry)
+    return
+  }
+  retire(source,geometry)
+}
+function releaseGroup(key){
+  const remaining=(groupUsers.get(key)||0)-1
+  if(remaining>0){
+    groupUsers.set(key,remaining)
+    return
+  }
+  groupUsers.delete(key)
+  const parked=resident.get(key)
+  if(parked){
+    resident.delete(key)
+    for(const [source,geometry] of parked)retire(source,geometry)
   }
 }
 export function renderRig(root,source,level,material){
@@ -101,10 +127,19 @@ export function renderRig(root,source,level,material){
     bindPoses.set(source,bind)
   }
   const {geometry}=bind
+  const key=source.userData?.variantKey??source
   idle.delete(source)
+  resident.get(key)?.delete(source)
   users.set(source,(users.get(source)||0)+1)
-  if(rig)drop(rig)
-  else{
+  if(rig){
+    if(rig.key!==key){
+      groupUsers.set(key,(groupUsers.get(key)||0)+1)
+      drop(rig)
+      releaseGroup(rig.key)
+      rig.key=key
+    }else drop(rig)
+  }else{
+    groupUsers.set(key,(groupUsers.get(key)||0)+1)
     const bones=joints(root)
     const skeleton=new T.Skeleton(bones,bind.inverses)
     const skin=new T.SkinnedMesh(geometry,material)
@@ -116,7 +151,7 @@ export function renderRig(root,source,level,material){
     skin.boundingSphere=new T.Sphere(new T.Vector3(0,1.12,0),2.75)
     for(const bone of bones)bone.visible=false
     root.add(skin)
-    rig={skin}
+    rig={skin,key}
     rigs.set(root,rig)
   }
   rig.source=source
@@ -129,6 +164,7 @@ export function releaseRig(root){
   const rig=rigs.get(root)
   if(!rig)return
   drop(rig)
+  releaseGroup(rig.key)
   rig.skin.skeleton.dispose()
   root.remove(rig.skin)
   rigs.delete(root)

@@ -6,8 +6,9 @@ const blocks=new WeakMap()
 const blockSize=3*16
 const vertex=new T.Vector3()
 function bounds(geometry,position,index,count){
+  const version=position.isInterleavedBufferAttribute?position.data.version:position.version
   const cached=blocks.get(geometry)
-  if(cached&&cached.position===position&&cached.version===position.version&&
+  if(cached&&cached.position===position&&cached.version===version&&
     cached.index===index&&cached.revision===index?.version)return cached.boxes
   // Store the hierarchy in traversal order. A missed box skips its entire
   // subtree without allocating a stack for each camera ray.
@@ -27,7 +28,7 @@ function bounds(geometry,position,index,count){
     return box
   }
   add(0,count)
-  blocks.set(geometry,{position,version:position.version,index,revision:index?.version,boxes})
+  blocks.set(geometry,{position,version,index,revision:index?.version,boxes})
   return boxes
 }
 
@@ -42,7 +43,7 @@ export function obstructs(mesh,probe){
   const count=index?.count??position?.count
   if(count<blockSize||!position||geometry.drawRange.start!==0||geometry.drawRange.count<count||
     mesh.raycast!==T.Mesh.prototype.raycast||mesh.getVertexPosition!==T.Mesh.prototype.getVertexPosition||
-    geometry.morphAttributes.position||Array.isArray(material)||!material||position.isInterleavedBufferAttribute){
+    geometry.morphAttributes.position||Array.isArray(material)||!material||index?.isInterleavedBufferAttribute){
     hits.length=0
     mesh.raycast(probe,hits)
     return hits.length>0

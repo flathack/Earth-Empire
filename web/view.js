@@ -74,7 +74,20 @@ export async function view(canvas,map,onRecovered,measure){
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.15
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,360)
+  scene.matrixAutoUpdate=false
+  scene.updateMatrix()
   const drawCrowd=crowd(scene),figures=[]
+  const skipMatrix=()=>{}
+  function setBoneAutoUpdate(node,enabled){
+    const target=node.userData.rider??node
+    if(target.userData.bonesAuto===enabled)return
+    target.userData.bonesAuto=enabled
+    for(let i=0;i<3&&i<target.children.length;i++){
+      const branch=target.children[i]
+      if(enabled)delete branch.updateMatrixWorld
+      else branch.updateMatrixWorld=skipMatrix
+    }
+  }
   const mounted=mountCrowd(scene),mounts=[]
   const forest=forestCrowd(scene),trees=[],cells=resourceCells(scene)
   const minerals=new Set(['stone','iron','gold'])
@@ -362,7 +375,9 @@ export async function view(canvas,map,onRecovered,measure){
     chartDirty=true
     // Hysteresis prevents whole armies switching detail on a single loss.
     const figures=state.entities.reduce((n,e)=>n+Number(specialist(e.type)||e.type==='soldier'||e.type==='villager'),0)
+    const wasCrowded=crowded
     crowded=figures>(crowded?400:500)
+    if(wasCrowded&&!crowded)for(const node of nodes.values())setBoneAutoUpdate(node,true)
     const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
     const rally=focus?.rally
     // Draw the selected building's own range, excluding shared team vision.
@@ -573,6 +588,9 @@ export async function view(canvas,map,onRecovered,measure){
           Math.hypot(e.x-x,e.z-z)<=footprint(e)+.35+stride)
         if(known&&!staffed&&!displaced&&!boarded&&!nearBoat&&!nearWater(state.settings,x,z)){
           sightMode.remove(n)
+          setBoneAutoUpdate(n,true)
+          const skin=(n.userData.rider??n).children.find(part=>part.isSkinnedMesh)
+          if(skin)skin.visible=true
           const mark=n.children.at(-1)
           if(mark)mark.visible=false
           siteBodies.add(n)
@@ -738,10 +756,24 @@ export async function view(canvas,map,onRecovered,measure){
     ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
     return terrainHit(new T.Vector3())
   }
+  const pickSphere=new T.Sphere(new T.Vector3(),2.75)
   function pick(x,y){
     const point=ground(x,y)
     // A ridge in front of a unit must also occlude its selection target.
     const limit=generated&&point?ray.ray.origin.distanceTo(point)+.08:Infinity
+    for(const n of nodes.values()){
+      if(!n.parent)continue
+      const target=n.userData.rider??n
+      if(target.userData.bonesAuto===false){
+        pickSphere.center.copy(n.position);pickSphere.center.y+=1.12
+        if(ray.ray.intersectsSphere(pickSphere)){
+          setBoneAutoUpdate(n,true)
+          target.updateWorldMatrix(true,false)
+          target.updateMatrixWorld(true)
+          setBoneAutoUpdate(n,false)
+        }
+      }
+    }
     const hit=sightMode.pick(ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true),limit)
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
@@ -962,9 +994,10 @@ export async function view(canvas,map,onRecovered,measure){
         detail(node,crowded&&range>21?range*1.65:range,lite)
         pose(node,e,world,moving,terrain?.groundAt)
         if(node.userData.mount&&node.visible)mounts.push(node.userData.mount)
-        const skin=(node.userData.rider??node).children.find(part=>part.isSkinnedMesh)
+        const skin=node.userData.skin??=(node.userData.rider??node).children.find(part=>part.isSkinnedMesh)
         if(skin){
           skin.visible=true
+          setBoneAutoUpdate(node,!crowded)
           if(crowded)figures.push(skin)
         }
       }
