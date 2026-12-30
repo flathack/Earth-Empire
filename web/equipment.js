@@ -11,7 +11,7 @@ export function outfit(gear,unit,team){
     period?(unit==='arquebus'?0x865435:0x4b4d57):
     unit==='doughboy'?0x817455:unit==='marine'?0x58664e:0x5c5a41
   return {ranged,period,early,plated,futuristic,
-    coat:ranged?suit:early?0x997552:plated?0x454246:0x704d33,
+    coat:unit==='gilgamesh'?0x912f23:ranged?suit:early?0x997552:plated?0x454246:0x704d33,
     pants:period?0xc2b7a3:ranged?suit:0x604733,
     sleeve:ranged?suit:early?0x9b7856:plated?iron:team,
     boots:futuristic?dark:leather}
@@ -19,6 +19,25 @@ export function outfit(gear,unit,team){
 
 export function uniform(shape,style,gear,unit,team){
   const {early,ranged,period,plated,futuristic,coat}=style
+  if(unit==='gilgamesh'){
+    // Pleated lapis mantle, bronze bands and a bound beard. All dimensions in metres.
+    shape(0x244155,[[.68,.254,.187,0,-.045],[1.02,.198,.144,0,-.032],
+      [1.32,.236,.154],[1.376,.267,.146],[1.433,.174,.104],[1.45,.089,.092]],28,.085)
+    for(const [y,w,d,z] of [[.69,.258,.191,-.045],[1.03,.203,.15,-.032],[1.33,.25,.159,0]]){
+      shape(brass,[[y,w,d,0,z],[y+.021,w,d,0,z]],28,.06)
+    }
+    shape(team,[[1.353,.264,.157],[1.393,.258,.146],[1.433,.182,.113]],28,.06)
+    shape(0x30231c,[[1.63,.117,.138],[1.72,.109,.123],[1.767,.076,.084],[1.786,0,0]],28,.08)
+    shape(brass,[[1.626,.127,.148],[1.677,.123,.142],[1.69,.113,.132]],24)
+    shape(0x244155,[[1.644,.128,.15],[1.658,.128,.148]],24)
+    for(let i=-2;i<=2;i++){
+      const x=i*.025,z=.134-.008*Math.abs(i)
+      shape(0x30231c,[[1.383+.012*Math.abs(i),.006,.009,x,z],[1.427,.016,.018,x,z],
+        [1.495,.019,.024,x,z-.029],[1.54,.014,.014,x*1.25,z-.043]],10,.1)
+      shape(brass,[[1.425,.017,.019,x,z],[1.436,.017,.019,x,z]],8)
+    }
+    return
+  }
   if(early){
     shape(leather,[[1.04,.023,.012,-.11,.099],[1.24,.026,.015,.021,.141],[1.41,.03,.021,.14,.08]],8)
     shape(team,[[1.622,.112,.128],[1.646,.114,.13]],20)

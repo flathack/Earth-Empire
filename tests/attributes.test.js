@@ -89,7 +89,7 @@ for(const profile of ['EE','AoC']){
   test(profile+' each playable type has a valid profile and purchased ranks survive successor changes',()=>{
     const {byId,range}=catalogue(profile)
     for(const unit of byId.values()){
-      if(range.includes(unit)&&unit.population===2){
+      if(unit.hero||range.includes(unit)&&unit.population===2){
         assert.equal(kernel.attribute_profile(unit.object),0,unit.id)
         continue
       }

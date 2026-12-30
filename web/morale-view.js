@@ -14,14 +14,16 @@ export function moraleView(scene,height=()=>0){
   const matrix=new T.Matrix4(),spots=[]
   const edge=new T.MeshBasicMaterial({color:0xffdf8d,transparent:true,opacity:.8,depthWrite:false})
   const square=new T.RingGeometry(.992,1,4,1,Math.PI/4).rotateX(-Math.PI/2)
+  const circle=new T.RingGeometry(.992,1,64).rotateX(-Math.PI/2)
   const borders=[]
   let zones=[],selected=[],planned=false
   function redraw(){
     let i=0
     for(const z of zones){
-      if(!planned&&!selected.includes(z.id))continue
+      if(planned?z.warrior:!selected.includes(z.id))continue
       if(!borders[i]){borders[i]=new T.Mesh(square,edge);scene.add(borders[i])}
       const border=borders[i++]
+      border.geometry=z.warrior?circle:square
       border.visible=true
       if(planned){
         const {x,z:row,width}=houseBounds(z)
@@ -29,7 +31,7 @@ export function moraleView(scene,height=()=>0){
         border.scale.setScalar(width/Math.sqrt(2))
       }else{
         border.position.set(z.x,.12+height(z.x,z.z),z.z)
-        border.scale.setScalar(z.radius*Math.SQRT2)
+        border.scale.setScalar(z.warrior?z.radius:z.radius*Math.SQRT2)
       }
     }
     for(;i<borders.length;i++)borders[i].visible=false

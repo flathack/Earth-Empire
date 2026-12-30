@@ -1,6 +1,24 @@
-# Kontrolliertes Gefecht mit Helden, Priestern und Propheten
+# Helden, Priester und Propheten
 
-Das [Rust-Modell](../crates/earth-sim/src/abilities.rs) in Version 2 simuliert zwei Seiten mit zehn Schritten pro Sekunde. Es ist ein eigenständiger Versuch zu #76. Die [Live-Partie](tempel.md) ergänzt Priester, Propheten und Tempelforschung. Helden bleiben auf diesen Versuch beschränkt. Das Browserbeispiel verwendet ein separat gebautes WASM-Modul.
+## Gilgamesch in der Kupferzeit
+
+In neuen regulären Partien beider Profile kann ein Stadtzentrum oder eine Hauptstadt in Epoche III **Gilgamesch** ausbilden (#234). Der Auftrag kostet 530 Nahrung und 450 Eisen. Die Ausbildung dauert bei einfacher Geschwindigkeit 32 Sekunden. Der Held belegt einen Bevölkerungsplatz. Ein Abbruch erstattet die Kosten. Wer ihn auswählt, sieht den Führungskreis und die aktuelle Moral im Einheitenfenster.
+
+![Gilgamesch mit Führungskreis im deutschen Spiel](bilder/helden/gilgamesch.jpg)
+
+Die lokalen Objektkataloge beider Ausgaben führen den Auftrag 357 und das Kampfobjekt 160. Die Zeit von 160.000 Rohwerten ergibt auf der beschleunigten Produktionsuhr 320 Schritte. Der Held hat 1.275 LP und Angriff 41. Die Schadensrechnung berücksichtigt Familie 8, Angriffsklasse 55, Waffenklasse 5 und je zwei Punkte Schutz gegen Schlag und Stich. Die reguläre Infanteriebewegung und Sicht bleiben vorläufig. Das lokale Handbuch beschreibt auf S. 139–141 Rolle, Zuordnung und Ausbildung. Die lokale Patchbeschreibung (`readme.txt`, Abschnitt F) erlaubt insgesamt einen Helden pro Spieler, unabhängig von seiner Rolle. Sie schließt individuelle Attributverbesserungen aus und erlaubt Typwechsel. Diese neueren Angaben haben Vorrang vor dem Handbuch.
+
+Die Moral von Zentrum und Krieger wird laut Handbuch nicht addiert. Das Spiel wählt die stärkere Quelle. Zwei Stufen im geschlossenen Kreis von acht Metern, die Wirkung auf eigene Bürger und Soldaten einschließlich des Helden und der Schutz vor Bekehrung sind vorläufige Regeln. Der [Empfängertest](recherche/laufzeit.md) bestätigt den Abzug pro Stufe und das Ende der Wirkung bei Tod. Ein eingeschiffter Held bleibt reserviert und beeinflusst keine Einheiten an Land.
+
+Die optionale Regelversion `heroes: 1` gehört zum Spielstand und zum Anfangszustand des Replays. Alte Partien ohne diese Version und vorgegebene Szenarien behalten ihr bisheriges Angebot. Die Warteschlange reserviert die Rolle in allen eigenen Zentren. Nach einem Epochenwechsel bleiben der Held oder ein bezahlter Auftrag bestehen. Nachfolger, Strategen und die Rekrutierung durch die KI sind noch offen (#69, #76).
+
+[Simulation und Spielstand](../tests/warrior.test.js) mit `node --test tests/warrior.test.js` nach `npm run build:kernel` prüfen. Der [Browsertest](../tests/warrior.mjs) läuft nach `docker compose up -d --build --wait` mit `node tests/warrior.mjs`. Er lädt während der Ausbildung neu, prüft die einmalige Zahlung, wählt den Helden aus und misst fünf Sekunden lang die WebGL-Renderaufrufe.
+
+Am 30.12.2026 erreichten EE mit deutscher und AoC mit englischer Oberfläche jeweils 60,0 Renderaufrufe/s in dieser kleinen Siedlung (Linux, Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151.0.7922.34, Vulkan, 1920 × 1080). Der [Lasttest mit 2.048 Soldaten](grossgefecht.md) bleibt gesondert zu bewerten.
+
+## Kontrolliertes Gefecht
+
+Das [Rust-Modell](../crates/earth-sim/src/abilities.rs) in Version 3 simuliert zwei Seiten mit zehn Schritten pro Sekunde. Es ist ein eigenständiger Versuch zu #76. Die [Live-Partie](tempel.md) ergänzt Priester, Propheten und Tempelforschung. Schlachtruf und Strategenheilung bleiben auf diesen Versuch beschränkt. Das Browserbeispiel verwendet ein separat gebautes WASM-Modul.
 
 Die [Einheitenübersicht](recherche/einheiten.md) nennt die beiden Heldenrollen ab Epoche 3, Priester und Propheten ab Epoche 1 sowie den Schutz der Universität ab Epoche 3. Die [Forschungsübersicht](recherche/forschung.md) belegt die Stufen der Universität in 4, 6, 8, 10 und 13. Die Radien von 8 bis 13 m sind im [Universitätsabgleich](epochen.md#bekehrungsschutz) belegt. Alle weiteren numerischen Wirkungen, Zeitpunkte, Einschränkungen und die konkrete Auswahl der Katastrophen sind vorläufige Szenariowerte. Messungen aus Originalpartien fehlen.
 
@@ -14,14 +32,14 @@ Die [Einheitenübersicht](recherche/einheiten.md) nennt die beiden Heldenrollen 
 
 ## Ergebnisse auf nativem Rust und in Chromium
 
-Am 29.12.2026 mit Chromium 161.0.8219.4 verglich der [Test](../tools/check-abilities.mjs) für EE in Epoche 14 und AoC in Epoche 15 jeweils Sturm und Beben. Alle 484 Zeilen des [Beispiels](../crates/earth-sim/examples/abilities.rs) mit Schritt, Lebenspunkten, Moral, Besitzer, Energie und Katastrophenschaden stimmten zwischen beiden Ausführungen überein. Beide Profile verwenden dieselben Versuchswerte.
+Am 30.12.2026 mit Chromium 151.0.7922.34 verglich der [Test](../tools/check-abilities.mjs) für EE in Epoche 14 und AoC in Epoche 15 jeweils Sturm und Beben. Alle 484 Zeilen des [Beispiels](../crates/earth-sim/examples/abilities.rs) mit Schritt, Lebenspunkten, Moral, Besitzer, Energie und Katastrophenschaden stimmten zwischen beiden Ausführungen überein. Beide Profile verwenden dieselben Versuchswerte.
 
 | Katastrophe | Energiepreis | Radius | Impulse | Schaden je Impuls | Energie nach 120 Schritten | Rest-LP mit Schutz nur beim ersten Impuls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Sturm | 40 | 5 m | 4 | 6 | 84 | 82 von 100 |
 | Beben | 70 | 7 m | 3 | 12 | 54 | 76 von 100 |
 
-Ein Treffer mit Grundschaden 20 zog bei einer Grundstufe und zwei Stufen Kriegermoral 14 LP ab. Unter dem Schlachtruf waren es 20. Die Heilung erhöhte 66 auf 91 LP. Die Universität verhinderte durch die erste Radiusstufe in Schritt 29 die für Schritt 30 vorgesehene Bekehrung. Nach ihrer Zerstörung und einem neuen Auftrag in Schritt 90 wechselte das Ziel in Schritt 120 die Seite.
+Ein Treffer mit Grundschaden 20 zog bei einer Grundstufe und zwei Stufen Kriegermoral 16 LP ab. Unter dem Schlachtruf waren es 20. Die Heilung erhöhte 64 auf 89 LP. Die Universität verhinderte durch die erste Radiusstufe in Schritt 29 die für Schritt 30 vorgesehene Bekehrung. Nach ihrer Zerstörung und einem neuen Auftrag in Schritt 90 wechselte das Ziel in Schritt 120 die Seite.
 
 ```sh
 cargo test --locked -p earth-sim --test abilities

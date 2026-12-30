@@ -14,6 +14,7 @@ export function houseBounds(zone){
   return {x:x-zone.radius,z:z-zone.radius,width:2*zone.radius+extra}
 }
 export function within(zone,point){
+  if(zone.warrior)return false
   const {x,z,width}=houseBounds(zone)
   return point.x>=x&&point.x<x+width&&point.z>=z&&point.z<z+width
 }
@@ -22,12 +23,17 @@ export function moraleZones(entities,mode='scenario'){
   const zones=[],houses=[]
   for(const e of entities){
     if(!e.hp||e.buildLeft||e.remembered)continue
+    if(e.type==='soldier'&&e.unit==='gilgamesh'){
+      zones.push({id:e.id,owner:e.owner,x:e.x,z:e.z,warrior:e,radius:kernel.warrior_radius()})
+      continue
+    }
     if(e.type==='house')houses.push(e)
     const rule=moraleRules[e.type]
     if(rule)zones.push({id:e.id,owner:e.owner,x:e.x,z:e.z,radius:rule.radius,
       limit:kernel.morale_cap(rule.max,modes.indexOf(mode)),houses:0,level:0})
   }
   for(const zone of zones){
+    if(zone.warrior)continue
     for(const house of houses){
       if(house.owner===zone.owner&&within(zone,house))zone.houses++
     }
@@ -39,7 +45,11 @@ export function moraleZones(entities,mode='scenario'){
 export function moraleFor(zones,unit){
   if(unit.type!=='villager'&&unit.type!=='soldier')return 0
   let level=0
-  for(const {owner,x,z,radius,level:bonus} of zones){
+  for(const {owner,x,z,radius,level:bonus,warrior} of zones){
+    if(warrior){
+      if(warrior.hp&&owner===unit.owner)level=kernel.warrior_morale(level,unit.x-x,unit.z-z)
+      continue
+    }
     if(owner!==unit.owner||bonus<=level)continue
     if(unit.x>=x-radius&&unit.x<=x+radius&&unit.z>=z-radius&&unit.z<=z+radius)level=bonus
   }

@@ -7,6 +7,17 @@ export function canBuildRange(p){
   return !!p.upgrades && p.epoch>=archeryRange.from && p.epoch<=archeryRange.to
 }
 
+export const warrior={id:'gilgamesh',object:160,de:'Gilgamesch',en:'Gilgamesh',gear:'mace',hero:true,
+  from:3,to:3,price:{food:kernel.warrior_food(),iron:kernel.warrior_iron()},ticks:kernel.warrior_ticks(),
+  hp:1275,attack:41,range:0.6,interval:2}
+
+export function canTrainWarrior(game,owner){
+  if(game.heroes!==1||game.players[owner]?.epoch!==warrior.from)return false
+  const taken=game.entities.some(e=>e.owner===owner&&e.hp&&(e.unit===warrior.id||
+    e.queue?.some(job=>job.unit===warrior.id)||e.passengers?.some(u=>u.unit===warrior.id)))
+  return !!kernel.warrior_available(game.heroes,game.players[owner].epoch,taken)
+}
+
 const catalogues=new Map()
 export function catalogue(profile){
   if(!catalogues.has(profile)){
@@ -15,7 +26,7 @@ export function catalogue(profile){
     const last=profile==='AoC'?15:14
     validateTiers(list,last)
     validateTiers(range,last)
-    const all=[...list,...range]
+    const all=[...list,...range,warrior]
     const byId=new Map(all.map(unit=>[unit.id,unit]))
     const successor=new Map(all.filter(u=>u.previous).map(u=>[u.previous,u]))
     catalogues.set(profile,{list,range,byId,successor})

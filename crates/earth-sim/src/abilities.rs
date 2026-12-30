@@ -1,9 +1,41 @@
-//! Controlled two-side ability encounters at 10 Hz. Scenario values are
-//! provisional. These orders have no live wire or save representation yet.
+//! Live warrior and university rules plus controlled two-side encounters at 10 Hz.
+//! The standalone encounter orders are separate from live game messages.
 use crate::damage::Hit;
 use crate::navigation::Point;
 
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
+
+// Live revision 1. The radius and level remain scenario values until measured.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn warrior_available(revision: u32, epoch: u32, reserved: bool) -> bool {
+    revision == 1 && epoch == 3 && !reserved
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn warrior_food() -> u32 {
+    530
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn warrior_iron() -> u32 {
+    450
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn warrior_ticks() -> u32 {
+    320
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn warrior_radius() -> u32 {
+    8
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn warrior_morale(base: u32, dx: f64, dz: f64) -> u32 {
+    let level = if near([dx, dz], [0., 0.], warrior_radius()) {
+        2
+    } else {
+        0
+    };
+    base.max(level).min(10)
+}
+
 pub const WARD_EPOCHS: [u8; 5] = [4, 6, 8, 10, 13];
 pub const WARD_IDS: [&str; 5] = [
     "philosophy",
@@ -278,9 +310,13 @@ impl Encounter {
             u.hp > 0
                 && u.owner == unit.owner
                 && u.role == Role::Warrior
-                && near(u.point, unit.point, 8)
+                && near(u.point, unit.point, warrior_radius())
         });
-        Ok(base.saturating_add(if boost { 2 } else { 0 }).min(10))
+        Ok(if boost {
+            warrior_morale(base, 0., 0.)
+        } else {
+            base.min(10)
+        })
     }
     pub fn strike(&mut self, target: Id, mut hit: Hit, base: u32) -> Result<u32, Error> {
         hit.morale = f64::from(self.morale(target, base)?);

@@ -30,7 +30,7 @@ import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {quote,levels,value} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
-import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
+import {warrior,canTrainWarrior,catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
 import {specialist,specialists,faithHealth,faithSpeed} from '../web/faith.js'
 import {cast,faithStep,updateClergy} from './faith.js'
@@ -81,6 +81,7 @@ export function createGame(count=2,input,scenario) {
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
+    game.heroes=1
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -292,7 +293,11 @@ export function command(game,owner,cmd,chainStart) {
   if (['research','advance','train'].includes(type)) {
     const site = units[0]
     let troop
-    if(type==='train'&&specialist(kind)){
+    if(type==='train'&&kind===warrior.id){
+      if(!game.heroes)return 'invalid'
+      if(!canTrainWarrior(game,owner))return p.epoch===warrior.from?'queued':'epoch'
+      troop=warrior
+    }else if(type==='train'&&specialist(kind)){
       if(!game.faith)return 'invalid'
     }else if(type==='train'&&(kind==='boat'||kind==='transport')){
       if(kind==='transport'&&!game.transport)return 'invalid'
@@ -306,7 +311,7 @@ export function command(game,owner,cmd,chainStart) {
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||!enabled(game,tech)||(!p.tech&&job!=='research')))return 'invalid'
     if (type==='train' && !specialist(job) && !['villager','soldier','boat','transport'].includes(job)) return 'invalid'
-    const militarySite=troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
+    const militarySite=troop?.hero?'town':troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     const next=job==='advance'?advancement(p,game.settings):null

@@ -13,7 +13,7 @@ import {citizenHealth} from './medicine.js'
 import {available,enabled,techById} from '../web/research.js'
 import {validHolds} from './transport.js'
 import {attributes,levels,line,value} from '../web/attributes.js'
-import {catalogue} from '../web/army.js'
+import {catalogue,warrior} from '../web/army.js'
 import {plainsLayout,generatedMap} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
@@ -51,8 +51,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -61,7 +61,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -112,6 +112,32 @@ function validateTimeline(game,replay){
 
 function validLevels(unit,n){
   return Number.isInteger(n)&&n>=0&&n<=0xffffffff&&kernel.attribute_steps(unit.object,n)>=0
+}
+
+function validHeroes(game){
+  const owners=new Set()
+  function reserve(owner){
+    if(game.heroes!==1||game.scenario||!Number.isInteger(owner)||!(game.players?.[owner]?.epoch>=warrior.from)||owners.has(owner))return false
+    owners.add(owner)
+    return true
+  }
+  for(const e of game.entities??[]){
+    if(!e)return false
+    for(const unit of [e,...(Array.isArray(e.passengers)?e.passengers:[])]){
+      if(!unit)return false
+      if(unit.unit!==warrior.id)continue
+      if(unit.type!=='soldier'||!reserve(unit.owner)||unit.maxHp!==warrior.hp||
+         !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false
+    }
+    for(const q of Array.isArray(e.queue)?e.queue:[]){
+      if(!q)return false
+      if(q.unit!==warrior.id)continue
+      if(!['town','capital'].includes(e.type)||!reserve(e.owner)||q.kind!=='soldier'||
+        q.total!==warrior.ticks||!Number.isInteger(q.left)||q.left<1||q.left>q.total||
+        !q.paid||Object.keys(q.paid).length!==2||q.paid.food!==warrior.price.food||q.paid.iron!==warrior.price.iron)return false
+    }
+  }
+  return true
 }
 
 function validImprovements(game){
@@ -303,6 +329,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validHeroes(snapshot))throw new IncompatibleSave('Ungültiger Kriegerheld')
     if(!validForts(snapshot))throw new IncompatibleSave('Ungültige Befestigung')
     if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')
     if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')

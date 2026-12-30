@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+ <defs>
+  <linearGradient id="gold" x2=".28" y2="1">
+   <stop stop-color="#fff5c3"/><stop offset=".44" stop-color="#d8a056"/>
+   <stop offset=".68" stop-color="#fae2a2"/><stop offset="1" stop-color="#a26533"/>
+  </linearGradient>
+  <radialGradient id="lapis"><stop stop-color="#426878"/><stop offset="1" stop-color="#14252e"/></radialGradient>
+  <path id="ray" d="M48 9 54 38 48 48 42 38Z" fill="url(#gold)" stroke="#452b1a" stroke-width="2"/>
+ </defs>
+ <circle cx="48" cy="48" r="44" stroke="url(#gold)" stroke-width="4" fill="url(#lapis)"/>
+ <circle cx="48" cy="48" r="38" stroke="#e4b976" stroke-dasharray="2 6" stroke-width="3" fill="none"/>
+ <g>
+  <use href="#ray"/><use href="#ray" transform="rotate(45 48 48)"/>
+  <use href="#ray" transform="rotate(90 48 48)"/><use href="#ray" transform="rotate(135 48 48)"/>
+  <use href="#ray" transform="rotate(180 48 48)"/><use href="#ray" transform="rotate(225 48 48)"/>
+  <use href="#ray" transform="rotate(270 48 48)"/><use href="#ray" transform="rotate(315 48 48)"/>
+ </g>
+ <g fill="url(#gold)" stroke="#39291d" stroke-width="3" stroke-linejoin="round">
+  <path d="M28 34 39 40 48 31 57 40 68 34 63 48H33Z"/>
+  <path d="M34 48H62L59 63 48 72 37 63Z"/>
+  <path d="M37 53 44 55M59 53 52 55M44 62H52" fill="none"/>
+ </g>
+</svg>

@@ -12,7 +12,7 @@ const native=execFileSync('cargo',['run',...args],{encoding:'utf8'}).trim().spli
 execFileSync('cargo',['build',...args,'--target',target])
 const root=JSON.parse(execFileSync('cargo',['metadata','--locked','--no-deps','--format-version','1'])).target_directory
 const wasm=readFileSync(join(root,target,'release','examples','abilities.wasm'),'base64')
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu']})
 try{
   const page=await browser.newPage()
   if(process.env.EARTH_URL)await page.goto(process.env.EARTH_URL+'/health')
@@ -26,10 +26,10 @@ try{
   },wasm)
   assert.deepEqual(result,native)
   for(const [i,trace] of result.entries()){
-    assert.deepEqual(trace[0],[0,86,3,1,i%2?30:60,100])
+    assert.deepEqual(trace[0],[0,84,2,1,i%2?30:60,100])
     // At 9 m the first upgrade interrupts the cast just before it lands.
     assert.ok(trace.slice(0,120).every(row=>row[3]===1))
-    assert.deepEqual(trace[120],[120,91,3,0,i%2?54:84,i%2?76:82])
+    assert.deepEqual(trace[120],[120,89,2,0,i%2?54:84,i%2?76:82])
     console.log(i<2?'EE':'AoC',i%2?'quake':'storm',trace.length,'matching ticks',browser.version())
   }
 }finally{await browser.close()}

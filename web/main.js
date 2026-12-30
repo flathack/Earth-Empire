@@ -29,7 +29,7 @@ import {portrait as wonderPortrait} from './portraits.js'
 import {buildingCosts,refund,repairEstimate} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
-import {catalogue,productionOptions,canBuildRange} from './army.js'
+import {warrior,canTrainWarrior,catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
@@ -455,7 +455,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     if(game.ward&&e.type==='university')$('info').textContent+=' · '+wardInfo(kernel.ward_radius(wardLevel(p)))
     if(e.type==='soldier'&&protectedByUniversity(game,e))$('info').textContent+=' · '+wardLabel
     const zone=zones.find(z=>z.id===e.id)
-    if(zone)$('info').textContent+=' · '+t('Moral')+' '+zone.level+'/'+zone.limit+' · '+t('Häuser')+' '+zone.houses
+    if(zone?.warrior)$('info').textContent+=' · '+(lang==='de'?'Führungsradius':'Leadership radius')+' '+zone.radius+' m'
+    else if(zone)$('info').textContent+=' · '+t('Moral')+' '+zone.level+'/'+zone.limit+' · '+t('Häuser')+' '+zone.houses
     if(e.type==='house')$('info').textContent+=' · '+t('Zentren in Reichweite')+' '+zones.filter(z=>within(z,e)).length
     if(e.type==='soldier'||e.type==='villager')$('info').textContent+=' · '+t('Moral')+' '+moraleFor(zones,e)
   }
@@ -523,7 +524,7 @@ function refresh(){
   estimate.classList.toggle('short',!!summary?.missing)
   if(estimate.textContent!==(summary?.text??''))estimate.textContent=summary?.text??''
   const mine=game.attributes&&unit&&e.owner===player
-  const improving=mine&&units.length===1
+  const improving=mine&&units.length===1&&!!kernel.attribute_profile(unit.object)
   const root=mine?line(game.settings.profile,unit):null
   const entry=root&&p.improvements?.[root]
   const packed=entry?.levels??0
@@ -550,7 +551,8 @@ function refresh(){
     Object.values(p.improvements).map(r=>r.levels).join(','):''
   const wall=e?.type==='wall'&&e.owner===player&&ids.length===1&&[3,4].includes(game.forts)
   const gate=wall&&gateStatus(game,e)
-  const signature=[gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const heroReady=e&&isTown(e.type)&&canTrainWarrior(game,player)
+  const signature=[heroReady,gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
@@ -757,6 +759,13 @@ function refresh(){
     const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}),'villager')
     train.disabled=free<1
     train.title=civil.ticks/10+' s'
+    if(heroReady){
+      const label=warrior[lang]+' · '+warrior.price.food+' '+names.food+' + '+warrior.price.iron+' '+names.iron
+      const hero=action('soldier',label,()=>send('train',{kind:warrior.id}),warrior.id)
+      hero.id='train-warrior'
+      hero.disabled=free<1
+      hero.title=(lang==='de'?'Krieger · Moral':'Warrior · Morale')+' '+kernel.warrior_morale(0,0,0)+' · '+kernel.warrior_radius()+' m · '+warrior.ticks/10+' s'
+    }
     if(next){
       const button=action('advance',names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
       const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
