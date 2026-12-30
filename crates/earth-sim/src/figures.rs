@@ -55,3 +55,52 @@ mod tests {
         assert_eq!(figure_textile(0, 4), 0);
     }
 }
+
+// Visual clock only. Keep the entire animation independent of simulation ticks.
+fn ease(t: f64) -> f64 {
+    let v = t.clamp(0., 1.);
+    v * v * (3. - 2. * v)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn figure_blink(id: u32, ms: f64) -> f64 {
+    let seed = id.wrapping_mul(2654435761);
+    let period = 3100. + (seed % 1831) as f64;
+    let t = (ms + (seed >> 16) as f64).rem_euclid(period);
+    ease(t / 68.) * (1. - ease((t - 92.) / 123.))
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn figure_gaze(id: u32, ms: f64) -> f64 {
+    // Short, smooth shifts between fixations, in metres.
+    let seed = id.wrapping_mul(2246822519);
+    let t = (ms + (seed >> 16) as f64).rem_euclid(6400.);
+    let mut gaze = 0.;
+    for (begin, end, x) in [
+        (0., 1140., 0.0021),
+        (1260., 2210., 0.0007),
+        (3180., 5100., -0.0024),
+    ] {
+        gaze += x * ease((t - begin) / 96.) * (1. - ease((t - end) / 104.));
+    }
+    if seed & 1 == 0 { gaze } else { -gaze }
+}
+
+#[test]
+fn eyelids_close_and_reopen_between_fixations() {
+    assert_eq!(figure_blink(0, 0.), 0.);
+    assert_eq!(figure_blink(0, 80.), 1.);
+    assert_eq!(figure_blink(0, 215.), 0.);
+    assert_eq!(figure_blink(0, 3180.), 1.);
+    for id in [0, 1, 2, 3, 4, 5, u32::MAX] {
+        let mut closed = 0;
+        for t in (0..10000).step_by(10) {
+            let blink = figure_blink(id, t as f64);
+            assert!((0.0..=1.).contains(&blink));
+            if blink == 1. {
+                closed += 1;
+            }
+            assert!(figure_gaze(id, t as f64).abs() <= 0.0024);
+        }
+        assert!((4..=12).contains(&closed));
+    }
+}

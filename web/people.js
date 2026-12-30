@@ -47,6 +47,11 @@ function sectionBuilder(level,skin,hair){
   }
   function finish(){
     const node=new T.Mesh(mergeGeometries(parts),surface)
+    const headIndex=parts.findIndex(p=>p.userData.expression)
+    if(headIndex>=0){
+      const offset=parts.slice(0,headIndex).reduce((n,p)=>n+p.attributes.position.count,0)
+      node.geometry.userData.expression=parts[headIndex].userData.expression.map(([i,w])=>[i+offset,w])
+    }
     node.castShadow=node.receiveShadow=true
     return node
   }
@@ -273,6 +278,11 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
     neck.name='archer-neck'
     neck.position.y=.49
     body.add(neck)
+    for(const name of ['eyelids','gaze']){
+      const bone=new T.Bone()
+      bone.name=name
+      neck.add(bone)
+    }
   }
   root.updateMatrixWorld(true)
   root.evict=()=>people.delete(key)
@@ -451,6 +461,13 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
   const {gear,ranged}=node.userData
   const strike=firing?Math.max(0,Math.sin(ms*.00628))**5:0
   const labor=!moving&&!e.order?.returning&&['gather','build','repair'].includes(e.order?.type)
+  if(state.level===0){
+    const [lids,eyes]=body.children[2].children
+    const blink=kernel.figure_blink(e.id,ms)
+    lids.position.set(0,-.0092*blink,.0013*blink)
+    const gaze=firing||labor?0:kernel.figure_gaze(e.id,ms)*(moving?.35:1)
+    eyes.position.set(gaze*(1-blink),0,-.005*blink**6)
+  }
   if(node.userData.mountedShooter){
     mountedShot(body,state.spec.unit,shot,ms,firing)
     return

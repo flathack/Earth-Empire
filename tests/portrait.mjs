@@ -53,6 +53,16 @@ try{
       camera.lookAt(0,close?1.42:1.08,0)
       renderer.render(scene,camera)
     }
+    window.expression=ms=>{
+      const actor=actors[1]
+      scene.remove(actors[0],actors[2])
+      actor.position.set(0,0,0)
+      detail(actor,1)
+      pose(actor,{id:0,type:'villager'},ms,false)
+      camera.position.set(0,1.56,.54)
+      camera.lookAt(0,1.55,0)
+      renderer.render(scene,camera)
+    }
     const line=[1,1,6,6,2,2].map((h,i)=>person(false,0x4398cc,[1,3,2,4,0,5][i],'spear','villager',h===2?7:4,h))
     const slope=x=>x*.18
     window.lineup=hill=>{
@@ -77,6 +87,11 @@ try{
   for(const name of ['faces','standing','work','walk']){
     await page.evaluate(tag=>window.inspectPose(tag),name)
     await page.screenshot({path:dir+'/'+name+'.png'})
+    assert.deepEqual(errors,[])
+  }
+  for(const ms of [0,36,80,400]){
+    await page.evaluate(t=>window.expression(t),ms)
+    await page.screenshot({path:dir+'/eye-'+ms+'.png'})
     assert.deepEqual(errors,[])
   }
   await page.setViewportSize({width:1920,height:1080})

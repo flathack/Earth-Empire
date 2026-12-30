@@ -16,6 +16,7 @@ function pack(parts){
   let offset=0
   for(const [index,part] of parts.entries()){
     if(!part.isMesh)continue
+    const start=offset
     const end=offset+part.geometry.attributes.position.count*4
     const positions=geometry.attributes.position
     for(;offset<end;offset+=4){
@@ -46,6 +47,19 @@ function pack(parts){
             weights[offset+1]=shoulder
           }
         }
+      }
+    }
+    // Signed influences on the detailed head only. Both control bones
+    // inherit the neck, so equipment and mounted aiming keep their pose.
+    if(part.geometry.userData.expression){
+      const lids=parts.findIndex(p=>p.name==='eyelids')
+      const gaze=parts.findIndex(p=>p.name==='gaze')
+      for(const [vertex,w] of part.geometry.userData.expression){
+        const i=start+vertex*4
+        indices[i]=neck
+        indices[i+1]=w>0?lids:gaze
+        weights[i]=1-Math.abs(w)
+        weights[i+1]=Math.abs(w)
       }
     }
   }

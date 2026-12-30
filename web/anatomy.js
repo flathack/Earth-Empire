@@ -10,11 +10,12 @@ const color=value=>new T.Color(value)
 // All landmarks are in millimetres. A periodic grid wraps without duplicating
 // the seam. Adjacent patches retain their own normals at anatomical creases.
 function surface(){
-  const xyz=[],rgb=[],indices=[]
+  const xyz=[],rgb=[],indices=[],expression=[]
   function patch(columns,rows,point,wrap=false,flip=false){
     const first=xyz.length/3, stride=columns+(wrap?0:1)
     for(let j=0;j<=rows;j++)for(let i=0;i<stride;i++){
-      const [x,y,z,c]=point(i/columns,j/rows,i,j)
+      const [x,y,z,c,weight]=point(i/columns,j/rows,i,j)
+      if(weight)expression.push([xyz.length/3,weight])
       xyz.push(x*.001,y*.001,z*.001)
       rgb.push(c.r,c.g,c.b)
       if(!j||(!wrap&&i===columns))continue
@@ -28,6 +29,7 @@ function surface(){
     geo.setIndex(indices)
     geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+    if(expression.length)geo.userData.expression=expression
     geo.computeVertexNormals()
     return geo
   }
@@ -139,14 +141,16 @@ export function head(skin,hair,id=0,helmet=false){
       tint.lerp(sclera,ramp(d,5.41,6.05))
       tint.lerp(color(0x140e0b),1-ramp(d,2.06,2.89))
       tint.lerp(color(0xe4ddca),.76*bell(x-s*eyeX+1.57,.79)*bell(h-1.65,.85))
-      return [x,1590+h,z,tint]
+      return [x,1590+h,z,tint,-(1-ramp(abs(2*u-1),.55,1))]
     },false,s<0)
     for(const upper of [0,1]){
       patch(20,4,(u,v)=>{
         const t=u*2-1,[x,y,z]=eye(t,upper),h=y+(upper?7:-6)*v
         const c=complexion(x,h)
         c.multiplyScalar(upper ? (v===0 ? .29 : .99-.15*bell(v-.75,.12)):1-.17*bell(v-.87,.16))
-        return [x,1590+h,blend(z+.13,face(x,h)-.65,v)+1.52*sin(v*PI),c]
+        // Close over the full aperture, anchoring the corners and brow.
+        const drop=upper?(y-eye(t,0)[1])*(1-v)/9.2:0
+        return [x,1590+h,blend(z+.13,face(x,h)-.65,v)+1.52*sin(v*PI),c,drop]
       },false,upper?s<0:s>0)
     }
     patch(16,3,(u,v)=>{

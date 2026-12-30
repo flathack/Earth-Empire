@@ -1,5 +1,13 @@
 # Bürger und Soldaten der Flusssiedlung
 
+## Blick und Lidschlag (#323)
+
+[Vier Nahaufnahmen](bilder/figuren/blick323.jpg) zeigen die Augen nach 0, 36, 80 und 400 ms. Zum Nachstellen bei laufendem Server `node tests/portrait.mjs blick` ausführen. Die Bilder liegen unter `build/people/blick/eye-*.png`.
+
+Rust berechnet den Lidschlag und kurze seitliche Blickwechsel aus der individuellen Kennung und der Animationszeit. Beim Zielen und Arbeiten bleibt der Blick geradeaus. Zwei Gelenke unter dem Hals bewegen Lider und Augen nur am detailreichen Kopf. Das Skelett behält beide Gelenke auch in den gröberen Stufen für den Modellwechsel. Die Darstellung benötigt keine neuen Nachrichten oder Speicherfelder.
+
+In zwei isolierten Messungen mit 200 Figuren bei 1600 × 900 auf der RTX 5070 Ti erreichte Chromium bei 12 m 58,06 und 60,00 FPS. Bei 38 und 78 m waren es jeweils 60,00 und 60,01 FPS. Das 95. Perzentil lag bei höchstens 16,8 ms. Ein kurzer Lauf im Spiel auf Titanisch bei 1920 × 1080 erreichte 60 FPS. Eine volle Schlacht unter Last bleibt separat zu prüfen. Aus nächster Nähe sind insbesondere Brauen und Lider noch kantig.
+
 ## Bürger und Völkerwahl (#319)
 
 [Spielkamera](bilder/figuren/kamera319.jpg) · [Sechs Körperformen](bilder/figuren/koerper319.jpg) · [Bodenkontakt](bilder/figuren/hang319.jpg) · [Gruppe](bilder/figuren/gruppe319.jpg)
