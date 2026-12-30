@@ -279,6 +279,19 @@ Alle 72 Partien endeten mit einem Sieger. 64 statt 60 endeten vor Ablauf von 30 
 
 ## Minenlager auf kleinen Inseln
 
+Ab Transportrevision 4 kostet das erste Boot 250 Holz. Wenn deshalb alle Bergarbeiter vorübergehend Holz schlagen, hält die KI beim Platzieren der zweiten Kaserne trotzdem den Platz für ein Minenlager frei. Den Bauauftrag erhält erst ein verfügbarer Bergarbeiter. Der [Wirtschaftstest](../tests/bot-economy.test.js) prüft in beiden Profilen die Eisenlieferung nach dem Laden.
+
+Vier [Inselduelle](../tests/island-ai.test.js) mit dieser Wirtschaft endeten mit übereinstimmenden Replay-Prüfsummen. Alle starteten in Epoche III auf Kartengröße 0 mit Flussvorräten. Die Stichprobe reicht nicht zur Bewertung des Startplatzvorteils (#218).
+
+| Profil | Kartentyp | Startwert | Schwierigkeit | Siegerplatz | Endtakt |
+| --- | ---: | ---: | --- | ---: | ---: |
+| AoC | 4 | 42 | leicht | 1 | 8660 |
+| EE | 5 | 42 | mittel | 2 | 7949 |
+| EE | 5 | 42 | leicht | 1 | 10615 |
+| EE | 4 | 17 | mittel | 2 | 6237 |
+
+### Frühere Messungen
+
 Beim Start mit 42 blieben nach dem Hafenbau zwei mögliche Lagerplätze an der Eisenmine. Die zweite Kaserne belegte beide. Die KI sucht jetzt auf kleinen Inseln für eine bereits bearbeitete Mine zuerst nach einem sichtbaren, sicheren Lagerplatz mit Landverbindung. Rust liefert 32 freie Positionen auf einem Kreis mit 4,25 m Radius. Nahe einem Hafen bevorzugt die KI die Außenseite und lässt zwischen Hafen und Lager mindestens 1,4 m frei. Diese Abstände sind Heuristiken der KI. Die freie Platzierung für Spieler bleibt unverändert.
 
 Für die zweite Kaserne prüft die KI bei Bedarf 32 weitere Standorte in 10 m Entfernung zur Stadt. Findet sie keine Alternative, hat die Kaserne Vorrang. Der Bergarbeiter übernimmt den Lagerbau erst mit leeren Händen. Dafür müssen mindestens vier Arbeiter und zwei Kasernen vorhanden sein. Das Holz für die nächste erforderliche Kaserne bleibt reserviert. Sichtbare Gegner im Umkreis von 12 m um Mine oder Bauplatz verhindern das Vorhaben. Ein Kornspeicher kann beim Bau einen Soldaten aus der Reichweite der Fähre verdrängen. Daher prüft die KI die gesamte Gruppe unmittelbar vor dem Einschiffen erneut.

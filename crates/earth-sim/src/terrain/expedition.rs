@@ -139,9 +139,15 @@ pub extern "C" fn expedition_fleet(
     wood: u32,
     epoch: u32,
     tick: u32,
+    modern: bool,
 ) -> u32 {
+    let price = if modern {
+        crate::transport::ferry_wood()
+    } else {
+        transport_wood()
+    };
     let capacity = DETACHMENT;
-    let surplus = reinforcement_window(epoch, tick) && wood >= DOCK_WOOD + 3 * transport_wood();
+    let surplus = reinforcement_window(epoch, tick) && wood >= DOCK_WOOD + 3 * price;
     let required = if short_crossing || surplus {
         capacity + 2
     } else {
@@ -152,7 +158,7 @@ pub extern "C" fn expedition_fleet(
     if !short_crossing
         && tick >= 4 * OPENING_TICKS
         && troops >= 3 * capacity + 2
-        && wood >= DOCK_WOOD + 4 * transport_wood()
+        && wood >= DOCK_WOOD + 4 * price
     {
         return 3;
     }
@@ -357,11 +363,11 @@ mod tests {
     #[test]
     fn third_ferry_requires_reserves_and_a_long_crossing() {
         let wood = DOCK_WOOD + 4 * transport_wood();
-        assert_eq!(expedition_fleet(false, 14, wood, 5, 12000), 3);
-        assert_eq!(expedition_fleet(false, 14, wood - 1, 5, 12000), 2);
-        assert_eq!(expedition_fleet(false, 13, wood, 5, 12000), 2);
-        assert_eq!(expedition_fleet(true, 14, wood, 5, 12000), 2);
-        assert_eq!(expedition_fleet(false, 14, wood, 5, 11999), 2);
+        assert_eq!(expedition_fleet(false, 14, wood, 5, 12000, false), 3);
+        assert_eq!(expedition_fleet(false, 14, wood - 1, 5, 12000, false), 2);
+        assert_eq!(expedition_fleet(false, 13, wood, 5, 12000, false), 2);
+        assert_eq!(expedition_fleet(true, 14, wood, 5, 12000, false), 2);
+        assert_eq!(expedition_fleet(false, 14, wood, 5, 11999, false), 2);
     }
 
     #[test]
@@ -389,18 +395,18 @@ mod tests {
     }
     #[test]
     fn second_ferry_needs_a_spare_detachment() {
-        assert_eq!(expedition_fleet(true, 5, 0, 5, 0), 1);
-        assert_eq!(expedition_fleet(true, 6, 0, 5, 0), 2);
-        assert_eq!(expedition_fleet(false, 11, 0, 5, 0), 1);
-        assert_eq!(expedition_fleet(false, 12, 0, 5, 0), 2);
+        assert_eq!(expedition_fleet(true, 5, 0, 5, 0, false), 1);
+        assert_eq!(expedition_fleet(true, 6, 0, 5, 0, false), 2);
+        assert_eq!(expedition_fleet(false, 11, 0, 5, 0, false), 1);
+        assert_eq!(expedition_fleet(false, 12, 0, 5, 0, false), 2);
         let surplus = DOCK_WOOD + 3 * transport_wood();
-        assert_eq!(expedition_fleet(false, 8, surplus - 1, 5, 0), 1);
-        assert_eq!(expedition_fleet(false, 8, surplus, 4, 0), 1);
-        assert_eq!(expedition_fleet(false, 8, surplus - 1, 4, 3000), 1);
-        assert_eq!(expedition_fleet(false, 8, surplus, 4, 2999), 1);
-        assert_eq!(expedition_fleet(false, 8, surplus, 4, 3000), 2);
-        assert_eq!(expedition_fleet(false, 8, surplus, 5, 0), 2);
-        assert_eq!(expedition_fleet(false, 5, surplus, 5, 0), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus - 1, 5, 0, false), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus, 4, 0, false), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus - 1, 4, 3000, false), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus, 4, 2999, false), 1);
+        assert_eq!(expedition_fleet(false, 8, surplus, 4, 3000, false), 2);
+        assert_eq!(expedition_fleet(false, 8, surplus, 5, 0, false), 2);
+        assert_eq!(expedition_fleet(false, 5, surplus, 5, 0, false), 1);
         assert!(!expedition_relay(false, 3, 0));
         assert!(!expedition_relay(true, 1, 0));
         assert!(expedition_relay(true, 2, 0));

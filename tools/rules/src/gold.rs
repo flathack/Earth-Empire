@@ -199,9 +199,11 @@ fn check_objects(
             return Err("passenger slot mismatch");
         }
     }
-    let ferry = indexed(objects, width, 116, 313)?;
-    if number(&ferry[432..]) != earth_sim::transport::transport_limit(3) {
-        return Err("early transport capacity mismatch");
+    for hull in earth_sim::transport::HULLS {
+        let ferry = indexed(objects, width, 116, hull.object)?;
+        if number(&ferry[432..]) != hull.slots {
+            return Err("transport capacity mismatch");
+        }
     }
     let families = catalogue.object_families();
     for (&id, &family) in &families {

@@ -73,7 +73,9 @@ function miningSite(view,town,workers,resources,own,visible,planning=false){
     !visible.some(enemy=>distance(enemy,e)<12))
   for(const mine of mines){
     const miner=workers.find(w=>w.order?.type==='gather'&&w.order.target===mine.id&&(planning||availableWorker(w)))
-    if(!miner)continue
+    // The first ferry can redirect the entire workforce to timber. Keep
+    // room for the depot even before a miner resumes work.
+    if(!miner&&!(planning&&view.transport===4))continue
     if(smallIslands(view.settings)){
       const docks=own.filter(e=>e.type==='dock')
       const harbourDistance=point=>Math.min(...docks.map(d=>distance(d,point)))
@@ -86,7 +88,7 @@ function miningSite(view,town,workers,resources,own,visible,planning=false){
         const gap=harbourDistance({x,z})-depotRadius-footprint({type:'dock',owner:town.owner})
         const value=kernel.mining_score(gap,near,distance(town,{x,z}))
         if(value>score){
-          best={type:'build',ids:[miner.id],kind:'settlement',x,z}
+          best=planning?{x,z}:{type:'build',ids:[miner.id],kind:'settlement',x,z}
           score=value
           if(!value)break
         }
@@ -217,11 +219,11 @@ export function botCommands(view,player) {
   const building=own.find(e=>e.buildLeft)
   if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
     const {dock,site,ships,aboard}=crossing
-    const fleet=kernel.expedition_fleet(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick)
+    const fleet=kernel.expedition_fleet(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,view.transport===4)
     if(!dock&&!building){
       const worker=nearest(site,workers.filter(availableWorker))
       if(worker&&pay('dock'))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
-    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport')){
+    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport',{wood:view.transport===4?kernel.ferry_wood():kernel.transport_wood()})){
       result.push({type:'train',ids:[dock.id],kind:'transport'})
     }
   }

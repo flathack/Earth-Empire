@@ -44,7 +44,7 @@ export function catalogue(profile){
   return {
     version:2,profile,buildings,ages,refits,
     transport:{id:'transport',base:'boat',site:'dock',price:costs.transport,ticks:duration.transport,
-      capacity:kernel.transport_capacity(),hp:kernel.transport_hp()},
+      capacity:kernel.ferry_slots(0),hp:kernel.ferry_hp(0)},
     units:[...roster(profile).map(unit('barracks')),...archers(profile).map(unit('archery')),
       ...['priest','prophet'].map(id=>unit('temple')({id,object:structureID(profile,id),
         from:1,to:endEpoch,price:costs[id],ticks:duration[id]})),

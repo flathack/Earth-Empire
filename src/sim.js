@@ -7,6 +7,7 @@ import {wonderStep} from '../web/wonder-effects.js'
 import {advanceWonders} from './wonders.js'
 import {startScenario,advanceScenario} from './scenarios.js'
 import {checkScenario,scenarioSettings} from '../web/scenarios.js'
+import {ferryUpgrade,ferryStats} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {modified,civilianTraining} from '../web/civilizations.js'
@@ -46,12 +47,12 @@ export const costs = {
   ...buildingCosts,
   priest:specialists.priest.price,prophet:specialists.prophet.price,
   boat:{wood:kernel.boat_wood()},
-  transport:{wood:kernel.transport_wood()},
+  transport:{wood:kernel.ferry_wood()},
   villager: { food: 50 },
   soldier: { food: 30, iron: 30 },
   research: { food: 100, wood: 100 },
 }
-export const duration = {priest:specialists.priest.ticks,prophet:specialists.prophet.ticks,transport:kernel.transport_ticks(),boat:kernel.boat_ticks(),villager:56,soldier:64,research:80}
+export const duration = {priest:specialists.priest.ticks,prophet:specialists.prophet.ticks,transport:kernel.ferry_ticks(),boat:kernel.boat_ticks(),villager:56,soldier:64,research:80}
 const health = { boat:kernel.boat_hp(0), villager:65, soldier:85 }
 const mobile = e => specialist(e.type) || e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
@@ -78,7 +79,7 @@ export function createGame(count=2,input,scenario) {
   }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:3,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:4,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.wonders=1
     game.forts=fortLatest
@@ -255,23 +256,25 @@ export function command(game,owner,cmd,chainStart) {
     const [site]=units
     const job=site.queue?.[0]
     if(units.length!==1||!job||job.kind!==kind)return 'site'
-    const price=job.paid??(kind==='advance'?advancement(p,game.settings)?.price:techById.get(kind)?.price??costs[kind])
+    const price=job.paid??(kind==='transport'?{wood:ferryStats(game,owner).wood}:kind==='advance'?advancement(p,game.settings)?.price:techById.get(kind)?.price??costs[kind])
     if(!price)return 'invalid'
     // Scenario policy until the exact refund is measured in a running match.
     for(const [key,value] of Object.entries(price))p[key]+=value
     site.queue.shift()
     return null
   }
-  if(type==='upgrade'&&kind==='boat'){
+  if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&game.transport===4)){
     const [dock]=units
     if(!game.fishing||units.length!==1||dock.type!=='dock'||dock.buildLeft)return 'site'
-    const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',p.boatLevel??0)
+    const ferry=kind==='transport',next=ferry?ferryUpgrade(game,owner):null
+    const action=ferry?'ferryRefit':'refit'
+    const cost=ferry?next?.wood:kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',p.boatLevel??0)
     if(!cost)return 'epoch'
     if(kernel.queue_slot(dock.queue.length,false)<0)return 'queue'
-    if(game.entities.some(e=>e.owner===owner&&e.queue?.some(job=>job.kind==='refit')))return 'queued'
-    const paid={wood:cost,food:cost},ticks=kernel.boat_upgrade_ticks()
+    if(game.entities.some(e=>e.owner===owner&&e.queue?.some(job=>job.kind===action)))return 'queued'
+    const paid=ferry?{wood:cost}:{wood:cost,food:cost},ticks=next?.ticks??kernel.boat_upgrade_ticks()
     if(!pay(p,kind,paid))return 'resources'
-    dock.queue.push({kind:'refit',paid,left:ticks,total:ticks})
+    dock.queue.push({kind:action,paid,left:ticks,total:ticks})
     return null
   }
   if(type==='upgrade'){
@@ -323,11 +326,12 @@ export function command(game,owner,cmd,chainStart) {
     }
     if (job==='research' && p.researched) return 'researched'
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
-    const civilian=p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
+    const ferry=job==='transport'?ferryStats(game,owner):null
+    const civilian=ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
     if (!pay(p,job,civilian?.price??troop?.price??next?.price??tech?.price)) return 'resources'
     const ticks=civilian?.ticks??troop?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
-    if(civilian)entry.paid=civilian.price
+    if(civilian&&(!ferry||game.transport===4))entry.paid=civilian.price
     if(troop)Object.assign(entry,{unit:troop.id,paid:troop.price})
     site.queue.splice(slot,0,entry)
     return null
@@ -1042,6 +1046,15 @@ export function step(game) {
       if(job.kind==='research')p.researched=true
     }
     else if (job.kind==='advance') p.epoch++
+    else if(job.kind==='ferryRefit'){
+      p.ferryLevel=(p.ferryLevel??0)+1
+      const {hp}=ferryStats(game,e.owner)
+      for(const boat of game.entities){
+        if(!boat.transport||boat.owner!==e.owner||!boat.hp)continue
+        boat.hp=kernel.civic_health(boat.hp,boat.maxHp,hp)
+        boat.maxHp=hp
+      }
+    }
     else if(job.kind==='refit'){
       p.boatLevel=(p.boatLevel??0)+1
       for(const boat of game.entities){
@@ -1052,7 +1065,7 @@ export function step(game) {
     else {
       const recruit=spawn(game,ship?'boat':job.kind,e.owner,exit.x,exit.z)
       if(job.kind==='transport'){
-        const hp=kernel.transport_hp()
+        const {hp}=ferryStats(game,e.owner)
         Object.assign(recruit,{transport:true,passengers:[],hp,maxHp:hp})
       }
       if(job.kind==='boat'&&(p.boatLevel||p.civilization))refit(recruit,p.boatLevel??0,p)

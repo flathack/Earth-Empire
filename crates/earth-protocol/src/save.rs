@@ -32,7 +32,8 @@ impl Component {
     pub fn compatible(self, current: Option<u32>, initial: Option<u32>) -> bool {
         let latest = match self {
             Self::Movement => 8,
-            Self::Scenario | Self::Transport => 3,
+            Self::Scenario => 3,
+            Self::Transport => 4,
             Self::Construction | Self::Faith => 2,
             Self::Forts => 4,
             _ => 1,
@@ -95,7 +96,8 @@ mod tests {
         assert!(!Component::Transport.compatible(Some(1), Some(2)));
         assert!(Component::Transport.compatible(Some(3), Some(3)));
         assert!(!Component::Transport.compatible(Some(3), Some(2)));
-        assert!(!Component::Transport.compatible(Some(4), Some(4)));
+        assert!(Component::Transport.compatible(Some(4), Some(4)));
+        assert!(!Component::Transport.compatible(Some(5), Some(5)));
         assert!(Component::Faith.compatible(Some(2), Some(2)));
         assert!(!Component::Faith.compatible(Some(1), Some(2)));
         assert!(!Component::Faith.compatible(Some(3), Some(3)));

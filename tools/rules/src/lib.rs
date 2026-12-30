@@ -725,10 +725,10 @@ impl Catalogue {
         if ferry.id.0 != "transport"
             || ferry.base != boat.id
             || ferry.site != boat.site
-            || ferry.price != wood(transport::transport_wood())
-            || ferry.ticks != transport::transport_ticks()
-            || ferry.hp != transport::transport_hp()
-            || ferry.capacity != transport::transport_capacity()
+            || ferry.price != wood(transport::ferry_wood())
+            || ferry.ticks != transport::ferry_ticks()
+            || ferry.hp != transport::ferry_hp(0)
+            || ferry.capacity != transport::ferry_slots(0)
         {
             return Err("invalid transport variant".into());
         }

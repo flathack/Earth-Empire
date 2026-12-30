@@ -69,7 +69,7 @@ export function productionQueue(panel,lang){
     queue.forEach((job,index)=>{
       const item=document.createElement('li')
       const name=label(job)
-      const kind=job.kind==='refit'?'boat':job.kind
+      const kind=job.kind==='refit'?'boat':job.kind==='ferryRefit'?'transport':job.kind
       const art=researchArt(kind)??commandArt(kind,job.unit??kind)
       if(art)item.style.setProperty('--art',art)
       const state=index===0?(lang==='de'?'In Arbeit':'In progress'):String(index+1)

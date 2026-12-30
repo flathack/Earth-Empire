@@ -21,7 +21,7 @@ function yard(profile,startEpoch,kind){
   const university=build('university',-17,9)
   const dock=build('dock',-12.12345,4.23891)
   assert.equal(command(game,0,{type:'train',kind,ids:[dock.id]}),null)
-  run(game,80)
+  run(game,kind==='transport'?100:80)
   const boat=game.entities.at(-1)
   assert.equal(boat.type,'boat')
   assert.equal(!!boat.transport,kind==='transport')

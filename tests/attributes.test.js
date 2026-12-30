@@ -141,7 +141,7 @@ test('soldiers in a transport receive the same health adjustment without being u
   assert.equal(command(g,0,{type:'build',ids:[3],kind:'dock',x:-12.12345,z:4.23891}),null)
   tick(g,120)
   assert.equal(order(g,own(g,'dock'),'transport','train'),null)
-  tick(g,60)
+  tick(g,100)
   const boat=own(g,'boat')
   Object.assign(s,{x:boat.x,z:5,hp:50})
   assert.equal(order(g,s,'health'),null)

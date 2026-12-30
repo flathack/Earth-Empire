@@ -1,4 +1,4 @@
-import {automaticLanding,cargoSlots} from './cargo.js'
+import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
 import {gateStatus} from './construction.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {productionQueue,researchButtons} from './production-hud.js'
@@ -129,7 +129,7 @@ const sound=gameAudio(t,scene.listener)
 const wardLabel=lang==='de'?'Bekehrungsschutz':'Conversion protection'
 const wardInfo=radius=>wardLabel+' · '+radius+' m'
 const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
-const names={transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={ferryRefit:'Transportboot aufwerten',transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
@@ -399,8 +399,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
   }
   if(e?.transport&&e.owner===player){
     const slots=cargoSlots(game,e.passengers)
-    const label=game.transport===3?(lang==='de'?'Plätze':'Slots'):t('Passagiere')
-    $('info').textContent+=' · '+label+' '+slots+'/'+kernel.transport_limit(game.transport)
+    const label=game.transport>=3?(lang==='de'?'Plätze':'Slots'):t('Passagiere')
+    $('info').textContent+=' · '+label+' '+slots+'/'+ferryStats(game,player).slots
     if(slots!==e.passengers.length)$('info').textContent+=' · '+t('Passagiere')+' '+e.passengers.length
     if(e.order?.type==='land'){
       const label=lang==='de'?'Uferanfahrt':'Approaching shore'
@@ -544,12 +544,13 @@ function refresh(){
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier','priest','prophet'].includes(e.type))
   const choice=selectedFormation(units)
   const behaviour=game.movement>=8&&mobile?selectedBehaviour(units):null
+  const upgradingFerry=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='ferryRefit'))
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
   const wall=e?.type==='wall'&&e.owner===player&&ids.length===1&&[3,4].includes(game.forts)
   const gate=wall&&gateStatus(game,e)
-  const signature=[gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
@@ -711,9 +712,16 @@ function refresh(){
     const train=action('boat',names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}),'boat')
     train.disabled=free<1
     if(game.transport){
-      const ferry=action('transport',names.transport+' · '+kernel.transport_wood()+' '+names.wood,()=>send('train',{kind:'transport'}),'transport')
+      const stats=ferryStats(game,player),next=ferryUpgrade(game,player)
+      const details=boat=>'♥ '+boat.hp+' · '+boat.slots+' '+(lang==='de'?'Plätze':'slots')+' · '+boat.ticks/10+' s'
+      const ferry=action('transport',names.transport+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),'transport')
       ferry.disabled=free<1
-      ferry.title='♥ '+kernel.transport_hp()+' · '+kernel.transport_limit(game.transport)+' '+(lang==='de'?'Plätze':'slots')+' · '+kernel.transport_ticks()/10+' s'
+      ferry.title=details(stats)
+      if(next){
+        const upgrade=action('improve',names.ferryRefit+' · '+next.wood+' '+names.wood,()=>send('upgrade',{kind:'transport'}))
+        upgrade.title=details(next)
+        upgrade.disabled=upgradingFerry
+      }
     }
     const level=p.boatLevel??0
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
@@ -952,8 +960,8 @@ function sail(units,hit,target){
   const fleet=units.filter(u=>u.type==='boat')
   if(!fleet.length){
     if(target?.transport&&target.owner===player&&units.length){
-      if(game.transport===3&&target.passengers){
-        const free=kernel.transport_limit(game.transport)-cargoSlots(game,target.passengers)
+      if(game.transport>=3&&target.passengers){
+        const free=ferryStats(game,player).slots-cargoSlots(game,target.passengers)
         const needed=cargoSlots(game,units)
         if(needed>free){
           notice(lang==='de'?'Benötigte Plätze: '+needed+' · Frei: '+free:'Slots needed: '+needed+' · Free: '+free)

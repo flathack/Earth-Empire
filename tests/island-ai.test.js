@@ -188,6 +188,7 @@ test('two ferries split a muster, leave a guard and reserve non-overlapping land
 test('AoC ferry unloads after the last outpost falls and the duel replays to victory',()=>{
   const game=withRoles(createGame(2,{profile:'AoC',terrainKind:4,mapType:'generated',
     difficulty:'easy',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
+  game.transport=3 // Reproduce the original economy and event sequence at this tick.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,6000)
   assert.notEqual(game.winner,null)
@@ -284,6 +285,7 @@ test('late reinforcements wait for the other boat in either entity order, with a
 test('a granary can move one passenger beyond reach before boarding in the same tick',()=>{
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
+  game.transport=3 // Reproduce the original economy and event sequence at this tick.
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
   advance(data,2320)
@@ -297,6 +299,7 @@ test('a granary can move one passenger beyond reach before boarding in the same 
 test('crowded small islands sustain two working fields after berries run low',()=>{
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'easy',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
+  game.transport=3 // Reproduce the original economy and event sequence at this tick.
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
   advance(data,2120)
@@ -355,6 +358,7 @@ test('the landing group focuses a nearby wounded defender after the opening',()=
 test('the last two soldiers meet after their towns fall and the pickup replays',()=>{
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:4,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:17,startEpoch:3,stock:'river'}),['computer','computer'])
+  game.transport=3 // Reproduce the original economy and event sequence at this tick.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,2910)
   assert.equal(game.winner,null)
@@ -394,6 +398,7 @@ test('only visible workers draw an established landing group away from the guard
 test('funded small-island expansion protects cargo, the harbour reserve and the town',()=>{
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
+  game.transport=3 // Reproduce the original economy and event sequence at this tick.
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
   advance(data,3060)
@@ -478,4 +483,20 @@ test('a stranded ferry diverts to a visible land contact, ignoring remembered ta
   assert.equal(command(view,1,unload),null)
   assert.equal(ship.passengers.length,0)
   for(const unit of passengers)assert.ok(terrainPath(view.settings,unit,target))
+})
+
+for(const [profile,terrainKind,difficulty,seed] of [
+  ['AoC',4,'easy',42],['EE',5,'medium',42],['EE',5,'easy',42],['EE',4,'medium',17]
+])test(profile+' fleet economy '+terrainKind+' '+difficulty+' finishes with replay',()=>{
+  const game=withRoles(createGame(2,{profile,terrainKind,mapType:'generated',difficulty,
+    mapSize:0,seed,startEpoch:3,stock:'river'}),['computer','computer'])
+  const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,18000)
+  assert.notEqual(game.winner,null)
+  for(const seat of [0,1]){
+    const orders=data.replay.orders.filter(o=>o.player===seat)
+    assert.ok(orders.some(o=>o.cmd.type==='disembark'))
+    assert.ok(orders.some(o=>o.cmd.type==='attack'))
+  }
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
 })

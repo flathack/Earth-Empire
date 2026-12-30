@@ -8,8 +8,9 @@ import {population} from '../web/population.js'
 import {completeUpgrade,equip} from '../src/army.js'
 import {catalogue} from '../web/army.js'
 
-function crossing(profile='EE'){
+function crossing(profile='EE',revision=4){
   const game=createGame(2,{profile})
+  game.transport=revision
   const data={game,seats:['a','b'],version:1,fog:updateVision(game)}
   data.replay=recordFrom(game,data.fog)
   function send(cmd){
@@ -28,14 +29,14 @@ function crossing(profile='EE'){
   const dock=game.entities.at(-1),order={type:'train',kind:'transport',ids:[dock.id]}
   send(order)
   assert.equal(population(game,0).reserved,1)
-  assert.equal(game.players[0].wood,275)
+  assert.equal(game.players[0].wood,revision===4?125:275)
   send({...order,type:'cancel'})
   assert.equal(game.players[0].wood,375)
   send(order)
-  advance(60)
+  advance(revision===4?100:60)
   const boat=game.entities.at(-1)
   assert(boat.transport)
-  assert.equal(boat.hp,240)
+  assert.equal(boat.hp,revision===4?120:240)
   return {game,data,send,advance,boat,dock}
 }
 
@@ -55,7 +56,7 @@ for(const profile of ['EE','AoC']){
     const {payload,format}=encodeMatch(data)
     const restored=JSON.parse(JSON.stringify({...payload,format}))
     checkSave(restored)
-    assert.equal(restored.format.components.transport,3)
+    assert.equal(restored.format.components.transport,4)
     assert.equal(restored.game.entities.find(e=>e.id===boat.id).passengers[0].id,3)
     const all={vision:'2'.repeat(10000),known:[]}
     for(const seat of [0,1]){
@@ -126,7 +127,7 @@ test('a loaded last vessel sustains its side until sunk, with no passenger resur
     step(game)
     if(boat.hp!==hp)hits.push(boat.hp)
   }
-  assert.deepEqual(hits,[175,110,45,0])
+  assert.deepEqual(hits,[55,0])
   assert.equal(game.winner,1)
   assert.equal(population(game,0).active,0)
   assert(!game.entities.some(e=>e.id===3||e.id===boat.id))
@@ -152,7 +153,7 @@ test('generated coast keeps the original unrounded landing point and rejects ope
   const dock=game.entities.at(-1)
   for(let i=0;i<200;i++)step(game)
   assert.equal(command(game,0,{type:'train',kind:'transport',ids:[dock.id]}),null)
-  for(let i=0;i<60;i++)step(game)
+  for(let i=0;i<100;i++)step(game)
   const ship=game.entities.at(-1)
   const worker=game.entities.find(e=>e.id===3)
   const {x,z}=worker
@@ -210,9 +211,7 @@ test('stop, diversion and sinking cancel pending landings',()=>{
 })
 
 test('legacy transport revision keeps immediate orders and rejects new landing commands',()=>{
-  const {game,data,boat,send,advance}=crossing()
-  data.replay.initial.game.transport=game.transport=1
-  data.replay.checks=[]
+  const {game,data,boat,send,advance}=crossing('EE',1)
   send({type:'board',ids:[3],target:boat.id})
   assert.equal(command(game,0,{type:'land',ids:[boat.id],x:-31,z:-5}),'invalid')
   send({type:'move',ids:[boat.id],x:-31,z:-2})
@@ -259,7 +258,7 @@ for(const profile of ['EE','AoC']){
     const dock=game.entities.at(-1)
     advance(200)
     send({type:'train',kind:'transport',ids:[dock.id]})
-    advance(60)
+    advance(100)
     const ship=game.entities.at(-1)
     send({type:'board',ids:[3],target:ship.id})
     const land={type:'land',ids:[ship.id],x:-30.724,z:40.019}
@@ -286,3 +285,10 @@ for(const profile of ['EE','AoC']){
     assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
   })
 }
+
+for(const revision of [2,3])test('transport revision '+revision+' retains its original price, health and training time',()=>{
+  const {game,data,dock}=crossing('EE',revision)
+  assert.equal(command(game,0,{type:'upgrade',kind:'transport',ids:[dock.id]}),'site')
+  checkSave(data)
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+})

@@ -1,7 +1,96 @@
-//! Transport revisions 1–3. Revision 3 counts cargo slots separately from passengers.
+//! Transport revisions 1–4. Revision 3 counts cargo slots separately from passengers.
 //! Fishing and troop cargo never share a hold.
 use crate::fishing::{BOAT_MS, BOAT_WOOD, BOATS, boat_water};
 use crate::navigation::Point;
+
+pub struct Hull {
+    pub object: u32,
+    pub epoch: u32,
+    pub hp: u32,
+    pub slots: u32,
+    pub upgrade_wood: u32,
+}
+
+pub const HULLS: [Hull; 6] = [
+    Hull {
+        object: 313,
+        epoch: 2,
+        hp: 120,
+        slots: 10,
+        upgrade_wood: 0,
+    },
+    Hull {
+        object: 110,
+        epoch: 3,
+        hp: 200,
+        slots: 10,
+        upgrade_wood: 30,
+    },
+    Hull {
+        object: 111,
+        epoch: 4,
+        hp: 360,
+        slots: 12,
+        upgrade_wood: 45,
+    },
+    Hull {
+        object: 112,
+        epoch: 8,
+        hp: 530,
+        slots: 14,
+        upgrade_wood: 90,
+    },
+    Hull {
+        object: 113,
+        epoch: 10,
+        hp: 750,
+        slots: 14,
+        upgrade_wood: 110,
+    },
+    Hull {
+        object: 114,
+        epoch: 13,
+        hp: 920,
+        slots: 14,
+        upgrade_wood: 155,
+    },
+];
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_upgrade(epoch: u32, expansion: bool, level: u32) -> u32 {
+    HULLS
+        .get(level.saturating_add(1) as usize)
+        .filter(|h| (h.epoch..=if expansion { 15 } else { 14 }).contains(&epoch))
+        .map_or(0, |h| h.upgrade_wood)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_upgrade_ticks() -> u32 {
+    75000 / 500
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_ticks() -> u32 {
+    50000 / 500
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_wood() -> u32 {
+    250
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_hp(level: u32) -> u32 {
+    HULLS.get(level as usize).map_or(0, |h| h.hp)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_slots(level: u32) -> u32 {
+    HULLS.get(level as usize).map_or(0, |h| h.slots)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_room(level: u32, aboard: u32, boarding: u32) -> bool {
+    boarding > 0 && aboard.saturating_add(boarding) <= ferry_slots(level)
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_max() -> u32 {
+    HULLS.last().unwrap().slots
+}
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn transport_wood() -> u32 {
@@ -34,8 +123,8 @@ pub extern "C" fn transport_limit(revision: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn transport_slots(revision: u32, object: u32) -> u32 {
     match (revision, object) {
-        (3, 11 | 12 | 277) => 2,
-        (1..=3, _) => 1,
+        (3 | 4, 11 | 12 | 277) => 2,
+        (1..=4, _) => 1,
         _ => 0,
     }
 }
@@ -48,7 +137,7 @@ pub extern "C" fn transport_room(revision: u32, aboard: u32, boarding: u32) -> b
 /// Only a stationary transport can empty its entire hold at the chosen shore.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn transport_can_land(aboard: u32, has_order: bool) -> bool {
-    !has_order && (1..=transport_capacity()).contains(&aboard)
+    !has_order && (1..=ferry_max()).contains(&aboard)
 }
 
 /// In the river scenario the bridge and opposite bank cannot be used as
@@ -116,22 +205,32 @@ pub fn landing(
         return None;
     }
     let mut places = Vec::with_capacity(aboard as usize);
-    for attempt in 0..13 {
-        let offset = shore_offset(attempt) / distance;
-        let p = [x + (z - sz) * offset, z - (x - sx) * offset];
-        if !valid(p)
-            || blocks.iter().any(|&[a, b, r]| {
-                let dx = a - p[0];
-                let dz = b - p[1];
-                let limit = r + 0.36;
-                dx.abs() < limit && dz.abs() < limit && length(dx, dz) < limit
-            })
-        {
-            continue;
-        }
-        places.push(p);
-        if places.len() == aboard as usize {
-            return Some(places);
+    // Keep the first line bit-identical. Only larger loads can require
+    // additional ranks, which are impossible in revisions 1–3.
+    let rows = if aboard > transport_capacity() { 6 } else { 1 };
+    for row in 0..rows {
+        for attempt in 0..13 {
+            let offset = shore_offset(attempt) / distance;
+            let mut p = [x + (z - sz) * offset, z - (x - sx) * offset];
+            if row > 0 {
+                let depth = shore_offset(row) / distance;
+                p[0] += (x - sx) * depth;
+                p[1] += (z - sz) * depth;
+            }
+            if !valid(p)
+                || blocks.iter().any(|&[a, b, r]| {
+                    let dx = a - p[0];
+                    let dz = b - p[1];
+                    let limit = r + 0.36;
+                    dx.abs() < limit && dz.abs() < limit && length(dx, dz) < limit
+                })
+            {
+                continue;
+            }
+            places.push(p);
+            if places.len() == aboard as usize {
+                return Some(places);
+            }
         }
     }
     None
@@ -153,7 +252,8 @@ mod tests {
         );
         assert_eq!(plan(2, 7.), None);
         assert_eq!(plan(1, 7.).unwrap(), vec![[-10., 7.]]);
-        assert_eq!(plan(11, 5.), None);
+        assert_eq!(plan(15, 5.), None);
+        assert_eq!(plan(14, 5.).unwrap().len(), 14);
     }
 
     #[test]
@@ -178,9 +278,9 @@ mod tests {
 
     #[test]
     fn landing_requires_an_idle_ship_with_a_valid_load() {
-        for count in 0..=transport_capacity() + 1 {
+        for count in 0..=ferry_max() + 1 {
             assert!(!transport_can_land(count, true));
-            assert_eq!(transport_can_land(count, false), (1..=10).contains(&count));
+            assert_eq!(transport_can_land(count, false), (1..=14).contains(&count));
         }
     }
 

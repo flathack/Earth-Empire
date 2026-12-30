@@ -6,7 +6,7 @@ const english={
   'Wir werden angegriffen!':'We are under attack!','Gebäude fertig.':'Building complete.',
   'Geschützfeuer':'Artillery fire','Kampf':'Combat','Arbeit':'Work','Ruderschlag':'Oars',
   'Ruderschlag des Transportboots':'Transport boat oars',
-  'Transportboot':'Transport boat','Passagiere':'Passengers',
+  'Transportboot aufwerten':'Upgrade transport boat','Transportboot':'Transport boat','Passagiere':'Passengers',
   'Ein angehaltenes Transportboot mit passenden Plätzen wählen':'Select one stopped transport with suitable capacity',
   'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen':'Choose open ground on the same bank within 6 m',
   'Rechtsklick auf freies Ufer zum Anlanden':'Right-click an open bank to land',

@@ -17,7 +17,7 @@ export function landingView(scene,height){
     return mesh
   }
   const ring=new T.RingGeometry(.27,.37,40).rotateX(-Math.PI/2)
-  const places=Array.from({length:kernel.transport_capacity()},()=>marker(ring))
+  const places=Array.from({length:kernel.ferry_max()},()=>marker(ring))
   const cross=[-1,1].map(sign=>marker(new T.PlaneGeometry(1,.13).rotateZ(sign*Math.PI/4).rotateX(-Math.PI/2)))
   let last,report,status
   function reset(callback){

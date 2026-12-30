@@ -78,3 +78,16 @@ test('tangent contacts retain the original server rounding and passenger order',
     assert.equal(plan[0].x===p.x,free)
   }
 })
+
+test('all fourteen markers agree with the server across multiple ranks',()=>{
+  const {ship,game,draw,visible}=setup()
+  game.transport=4
+  game.players=[{ferryLevel:5}]
+  ship.passengers=Array.from({length:14},(_,i)=>({...ship.passengers[0],id:i+2}))
+  const p={x:-18.125,z:5.25,y:0}
+  draw(p)
+  const predicted=visible().map(({position:{x,z}})=>({x,z}))
+  assert.equal(predicted.length,14)
+  assert.equal(disembark(game,[ship],p),null)
+  assert.deepEqual(game.entities.slice(-14).map(({x,z})=>({x,z})),predicted)
+})

@@ -80,19 +80,37 @@ In neuen Partien ab Epoche II einen Hafen errichten und **Transportboot** wähle
 
 ![Ausgewählter Transporter mit einem Passagier nach der Wiederverbindung](bilder/transport/an-bord.jpg)
 
-Der [Rust-Kern](../crates/earth-sim/src/transport.rs) legt vorläufig 100 Holz, 60 Ticks Bauzeit, 240 Lebenspunkte und die Übergangsdistanz fest. Das Boot nutzt die Bewegung und Zielklasse des ersten Fischerboots. Fischfang und dessen Aufwertungen bleiben den Fischerbooten vorbehalten. Die [Recherche](recherche/einheiten.md) belegt den Hafen als Produktionsstätte. Für die genannten Transportwerte fehlt der Abgleich mit der Gold Edition.
+### Transportboote aufwerten
+
+Ab Epoche II kostet das Boot in neuen Partien 250 Holz und braucht 100 Takte. Im [Hafen](bilder/transport/aufwertung.jpg) schaltet **Transportboot aufwerten** die jeweils nächste Stufe für alle eigenen Boote frei. Jede Stufe dauert 150 Takte. Auch bei einem späten Start beginnt die Reihe mit dem ersten Rumpf. Laufende Fahrt, Passagiere und der relative Gesundheitszustand bleiben erhalten. Die nächste Bestellung nutzt die bei Stapellauf erreichte Stufe.
+
+| Ab Epoche | Holz für die Aufwertung | Trefferpunkte | Plätze |
+| --- | ---: | ---: | ---: |
+| II | Grundmodell | 120 | 10 |
+| III | 30 | 200 | 10 |
+| IV | 45 | 360 | 12 |
+| VIII | 90 | 530 | 14 |
+| X | 110 | 750 | 14 |
+| XIII | 155 | 920 | 14 |
+
+Die [Rust-Regeln](../crates/earth-sim/src/transport.rs) folgen den lokalen Objekt- und Aufwertungstabellen beider Profile. Die Zeitskala von 500 Tabelleneinheiten pro Takt entspricht der Annahme für Fischerboote. Der Abgleich in einer laufenden Originalpartie steht aus. Das separate AoC-Landungsboot LST ab XI ist in dieser Reihe nicht enthalten. Verfügbarkeit und Zuordnung sind offen. Bewegung, Modell und Zielklasse ändern sich bei der Aufwertung noch nicht.
+
+Die [Tests](../tests/ferry-refit.test.js) prüfen Kosten, Epochengrenzen, Abbruch, Doppeltaufträge, Spielstände und Replay. Im Docker-Browser wurde während der ersten Aufwertung mit einem Bürger an Bord neu verbunden. Der Test mit `FULL_HULL=1` in [cargo.mjs](../tests/cargo.mjs) lädt ein vorbereitetes Boot aus Epoche VIII, blättert über vier Seiten und entlädt alle 14 Personen. Beide Profile liefen in Chromium 151 bei 1280 × 800 auf einer RTX 5070 Ti.
+
+![Vierzehn Positionen am Zielufer](bilder/transport/voll.jpg)
+
 
 Das [Einschiffen](../src/transport.js) löscht den laufenden Befehl. Gesundheit, laufende Abklingzeit, bereits getragene Rohstoffe und Kennung bleiben erhalten. Nur der Eigentümer sieht die Ladung. Passagiere zählen zur Bevölkerung und erhalten abgeschlossene Typwechsel. Sie können weder sehen noch kämpfen. Beim Untergang gehen sie verloren. Spielstände ohne Transportkomponente behalten den reinen Fischerhafen.
 
 ### Frachtplätze
 
-Neue Partien verwenden `transport:3`. Ein Boot hat zehn Plätze. Bürger und Fußsoldaten benötigen je einen, Bogenschützen auf Pferd, Streitwagen und Elefant je zwei. Die Porträts lassen sich zu viert durchblättern. Bei Überladung bleibt die gesamte Gruppe an Land. Beim Ausladen benötigt jede Einheit genau eine freie Position. Die Insel-KI schickt weiterhin Gruppen von bis zu vier Soldaten pro Fahrt.
+Neue Partien verwenden `transport:4`. Ein Boot hat je nach Stufe zehn bis vierzehn Plätze. Bürger und Fußsoldaten benötigen je einen, Bogenschützen auf Pferd, Streitwagen und Elefant je zwei. Die Porträts lassen sich zu viert durchblättern. Bei Überladung bleibt die gesamte Gruppe an Land. Beim Ausladen benötigt jede Einheit genau eine freie Position. Die Insel-KI schickt weiterhin Gruppen von bis zu vier Soldaten pro Fahrt.
 
 [Sieben Passagiere auf zehn Plätzen](bilder/transport/fracht.jpg) · [Sieben Landepositionen](bilder/transport/gruppe.jpg)
 
-Das lokale Grundspielhandbuch beschreibt auf S. 111 den erhöhten Platzbedarf der Kavallerie. Der [lokale Prüfer](../tools/rules/src/gold.rs) vergleicht Feld 428 der Objektdatensätze für Bürger sowie alle im Projekt spielbaren Kasernen- und Bogenschießplatztypen mit der Rust-Regel. In EE sind das 42 Typen, in AoC 43. Feld 432 des Steinzeittransporters ergibt in beiden Profilen zehn. Die Zuordnung ist aus den Tabellen abgeleitet. Die Bestätigung im laufenden Original und die späteren Schiffsstufen stehen aus.
+Das lokale Grundspielhandbuch beschreibt auf S. 111 den erhöhten Platzbedarf der Kavallerie. Der [lokale Prüfer](../tools/rules/src/gold.rs) vergleicht Feld 428 der Objektdatensätze für Bürger sowie alle im Projekt spielbaren Kasernen- und Bogenschießplatztypen mit der Rust-Regel. In EE sind das 42 Typen, in AoC 43. Feld 432 stimmt in beiden Profilen für alle sechs Rümpfe mit der Tabelle überein.
 
-Revisionen 1 und 2 zählen weiter vier einzelne Personen unabhängig vom Typ. [Speichertests](../tests/cargo.test.js) prüfen beide alten Regeln, Überladung, Sichtschutz und Replay. Der [Browsertest](../tests/cargo.mjs) lädt eine vorbereitete gemischte Gruppe aus einem Wegwerfvolume, blättert zur zweiten Seite und setzt alle sieben Personen gemeinsam an Land. Geprüft mit Docker, Chromium 151 und RTX 5070 Ti bei 1280 × 800. Beim separaten EE-Einzeltransport wurden nach dem Ausladen 60 FPS über 30 Bildintervalle gemessen.
+Bis Revision 3 bleiben 100 Holz, 60 Takte und 240 Trefferpunkte erhalten. Revision 3 hat zehn Plätze. Revisionen 1 und 2 zählen weiter vier einzelne Personen unabhängig vom Typ. [Speichertests](../tests/cargo.test.js) prüfen beide alten Regeln, Überladung, Sichtschutz und Replay. Der [Browsertest](../tests/cargo.mjs) lädt eine vorbereitete gemischte Gruppe aus einem Wegwerfvolume, blättert zur zweiten Seite und setzt alle sieben Personen gemeinsam an Land. Geprüft mit Docker, Chromium 151 und RTX 5070 Ti bei 1280 × 800. Beim separaten EE-Einzeltransport wurden nach dem Ausladen 60 FPS über 30 Bildintervalle gemessen.
 
 ### Vorschau der Landeplätze
 
@@ -104,7 +122,7 @@ Wähle **Ausladen** und bewege den Zeiger über die Spielwelt. Pro Passagier ers
 | [Goldene Ringe](bilder/transport/zielufer.jpg) | Das Boot muss erst zum Ufer fahren. Die Positionen sind vorläufig. |
 | [Rotes Kreuz](bilder/transport/kein-ufer.jpg) | Die Meldung unterscheidet ein unerreichbares Ufer von fehlendem Platz für die Gruppe. |
 
-Der [Rust-Kern](../crates/earth-sim/src/transport.rs) prüft zuerst den Klickpunkt und dann abwechselnd beide Seiten in 0,85-m-Schritten quer zur Anfahrt. Die Suche endet nach 13 Positionen. Nur eine vollständige Gruppe geht von Bord. Der Client verwendet das gefilterte Sichtbild. Bei der Ankunft bewertet der Server alle aktuellen Hindernisse erneut. Die Anzeige allein löst keinen Befehl aus.
+Der [Rust-Kern](../crates/earth-sim/src/transport.rs) prüft zuerst den Klickpunkt und dann abwechselnd beide Seiten in 0,85-m-Schritten quer zur Anfahrt. Die erste Reihe hat 13 mögliche Positionen. Bei mehr als zehn Passagieren folgen bei Bedarf fünf weitere Reihen im selben Abstand, abwechselnd vor und hinter dem Zielpunkt. Nur eine vollständige Gruppe geht von Bord. Der Client verwendet das gefilterte Sichtbild. Bei der Ankunft bewertet der Server alle aktuellen Hindernisse erneut. Die Anzeige allein löst keinen Befehl aus.
 
 Die [Tests](../tests/landing-preview.test.js) vergleichen die vier Ringe mit der tatsächlichen Landung um ein besetztes Zentrum, prüfen Änderungen ohne Mausbewegung sowie 10.000 Berührungen genau am Kollisionsrand. Bei 14.000 lokalen Vergleichen mit `04241ef` auf dem Fluss und sechs generierten Karten stimmten die 4.783 erfolgreichen Landungen einschließlich der Koordinaten und alle Ablehnungen überein.
 
@@ -127,6 +145,6 @@ Spielstände speichern das Uferziel, den Haltepunkt und die noch ausstehenden We
 
 - `node tests/transport.mjs` prüft Passagierporträt, Esc und Ausladen per Linksklick. `MAP_LANDING=1 node tests/transport.mjs` verwendet den Rechtsklick auf die Minikarte. `DIRECT_LANDING=1 node tests/transport.mjs` prüft den direkten Rechtsklick. Nach Wiederverbindung erreichte Bürger 3 in allen drei Durchläufen das Nordufer. Chromium 151 mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D erreichte bei 1280 × 800 jeweils rund 60 Bilder/s über 30 Bildintervalle.
 
-- `npm test` prüft mit [EE und AoC](../tests/transport.test.js) das Speichern während der Fahrt, Landung und Replay, außerdem Eigentümerwechsel in manipulierten Daten, Sichtschutz, Überladung und das freie Gelände auf einer erzeugten Karte. Beim Beschuss durch einen Handkanonier sinkt die Gesundheit des letzten beladenen Schiffs von 240 über 175, 110 und 45 auf 0. Erst dann gewinnt die Gegenseite.
+- `npm test` prüft mit [EE und AoC](../tests/transport.test.js) das Speichern während der Fahrt, Landung und Replay, außerdem Eigentümerwechsel in manipulierten Daten, Sichtschutz, Überladung und das freie Gelände auf einer erzeugten Karte. Beim Beschuss durch einen Handkanonier sinkt die Gesundheit des letzten beladenen Schiffs von 120 über 55 auf 0. Erst dann gewinnt die Gegenseite.
 - Nach dem Start in Docker prüfen `node tests/transport.mjs` und `node tests/fishing.mjs` die Bedienung und den Fischfang. In Chromium 161 mit Vulkan auf einer RTX 4090, Ryzen 9 9900X3D, 1280 × 800 erreichten beide Versuche 60 Bilder/s. Nach Wiederverbindung während der Fahrt kam Bürger 3 in AoC am Nordufer bei ungefähr (−21,395 / −4,718) an. Die Aufnahmen von Hafen, Stapellauf, beladenem Boot und Landung liegen in `build/transport/`.
 - U-Boote und ihre Entdeckung, Flugzeuge, Träger, Luftabwehr und strategische Angriffe bleiben offen.

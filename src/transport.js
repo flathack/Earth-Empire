@@ -1,4 +1,4 @@
-import {automaticLanding,cargoSlots} from '../web/cargo.js'
+import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from '../web/cargo.js'
 import {kernel} from '../web/kernel.js'
 import {near,landingPlaces,shoreStop} from '../web/landing.js'
 import {sail} from './fishing.js'
@@ -8,7 +8,9 @@ export {near}
 
 export function board(game,units,ship){
   if(!game.transport||!ship?.transport||!ship.hp||ship.owner!==units[0].owner)return 'target'
-  if(ship.order||!kernel.transport_room(game.transport,cargoSlots(game,ship.passengers),cargoSlots(game,units)))return 'hold'
+  const aboard=cargoSlots(game,ship.passengers),boarding=cargoSlots(game,units)
+  if(ship.order||!(game.transport===4?kernel.ferry_room(game.players[ship.owner].ferryLevel??0,aboard,boarding):
+    kernel.transport_room(game.transport,aboard,boarding)))return 'hold'
   if(!units.every(unit=>unit.hp&&near(game.settings,ship,unit)))return 'beach'
   // Preserve identity, health, cooldown and any resources already carried.
   for(const unit of units){
@@ -75,16 +77,30 @@ function validLanding(game,ship){
 }
 
 export function validHolds(game){
+  for(const p of game.players??[]){
+    if(p.ferryLevel!==undefined&&(game.transport!==4||!Number.isInteger(p.ferryLevel)||p.ferryLevel<1||
+      p.ferryLevel>5||!kernel.ferry_upgrade(p.epoch,game.settings.profile==='AoC',p.ferryLevel-1)))return false
+  }
+  const upgrades=new Set()
   const ids=new Set((game.entities??[]).map(e=>e.id))
   for(const ship of game.entities??[]){
+    for(const job of ship.queue??[]){
+      if(job.kind!=='ferryRefit')continue
+      if(ship.type!=='dock'||ship.buildLeft||!game.players[ship.owner]||upgrades.has(ship.owner))return false
+      const next=ferryUpgrade(game,ship.owner)
+      if(!next||job.total!==next.ticks||job.paid?.wood!==next.wood||Object.keys(job.paid).length!==1||
+         !Number.isInteger(job.left)||job.left<1||job.left>job.total)return false
+      upgrades.add(ship.owner)
+    }
     if(!game.transport&&ship.queue?.some(job=>job.kind==='transport'))return false
     if(ship.order?.type==='land'&&!ship.transport)return false
     if(ship.transport===undefined&&ship.passengers===undefined)continue
     if(!game.transport||!game.fishing||ship.type!=='boat'||ship.transport!==true||
        !game.players[ship.owner]||!boatPoint(game.settings,ship.x,ship.z)||
-       !Array.isArray(ship.passengers)||ship.passengers.length>kernel.transport_limit(game.transport)||
+       !Array.isArray(ship.passengers)||ship.passengers.length>ferryStats(game,ship.owner).slots||
        ship.load||ship.order&&ship.order.type!=='move'&&
        (ship.order.type!=='land'||!validLanding(game,ship)))return false
+    if(game.transport===4&&(ship.maxHp!==ferryStats(game,ship.owner).hp||!(ship.hp>0&&ship.hp<=ship.maxHp)))return false
     for(const unit of ship.passengers){
       if(!unit||unit.owner!==ship.owner||unit.order!==null||unit.passengers||unit.transport||
          !Number.isSafeInteger(unit.id)||unit.id<=0||unit.id>=game.nextId||ids.has(unit.id)||
@@ -92,7 +108,7 @@ export function validHolds(game){
          unit.type==='soldier'&&!catalogue(game.settings.profile).byId.has(unit.unit))return false
       ids.add(unit.id)
     }
-    if(cargoSlots(game,ship.passengers)>kernel.transport_limit(game.transport))return false
+    if(cargoSlots(game,ship.passengers)>ferryStats(game,ship.owner).slots)return false
   }
   return true
 }
