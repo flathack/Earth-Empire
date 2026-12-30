@@ -1,4 +1,5 @@
-import {troopStat} from '../web/civilizations.js'
+import {isGenerated,terrainHeight} from '../web/terrain-rules.js'
+import {thirdWord,hasBonus,troopStat} from '../web/civilizations.js'
 import {warriors,strategists,heroes} from '../web/warriors.js'
 import { kernel } from '../web/kernel.js'
 import {frigates} from '../web/navy.js'
@@ -172,4 +173,14 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
 // Expose only the classification of an existing project object to rule audits.
 export function targetFamily(object){
   return combat.get(object)?.family
+}
+
+// Shots store the launch point even after the attacker has moved or died.
+// Only generated maps have authoritative terrain relief.
+export function downhillDamage(game,source,target,points){
+  const mask=game.players[source.owner]?.civilization?.mask
+  if(!points||!mask||!hasBonus(mask,71)||!isGenerated(game.settings)||target.owner<0)return points
+  const origin=terrainHeight(game.settings,source.sx??source.x,source.sz??source.z)
+  const destination=terrainHeight(game.settings,target.x,target.z)
+  return kernel.civ_downhill(thirdWord(mask),origin,destination,points)
 }

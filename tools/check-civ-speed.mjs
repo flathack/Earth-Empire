@@ -150,6 +150,19 @@ for(const profile of ['EE','AoC']){
     }
     console.log(profile,type,'five temple bonuses verified')
   }
+  for(const [slot,key,count] of [['16','resistance',4],['20','mountain',4+expansion],['21','population',6+2*expansion]]){
+    const general=r=>r.Gruppe==='Civ - General'&&r.Slot===slot
+    const entries=selections.filter(general)
+    assert.equal(entries.length,count)
+    const bonus=bonuses.find(b=>b.key===key)
+    const fields=allFields.filter(general)
+    assert.equal(fields.length,1)
+    for(const row of [...fields,...entries]){
+      assert.equal(Number(row.WertA)*100,bonus.percent)
+      assert.equal(Number(row.WertB)*100,points(toggleBonus(0,bonus.id)))
+    }
+    console.log(profile,count,key,'bonuses checked')
+  }
   const fishing=bonuses.find(b=>b.key==='fishing')
   const fishSlot=r=>r.Gruppe==='Civ - Economy'&&r.Slot==='17'
   const fishFields=allFields.filter(fishSlot)

@@ -1,6 +1,7 @@
 import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
+import {conversionDelay} from '../web/civilizations.js'
 import {wardAt,targetedSpell,fireClass,statusSpell,susceptible,volcanoImpact,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {isFort} from '../web/forts.js'
 import {buildingHealth,scaledHealth,isBuilding} from '../web/building-stats.js'
@@ -50,8 +51,9 @@ export function cast(game,units,cmd,target,hostile){
   }
   if(field&&cmd.kind==='hurricane')return 'recovering'
   if(e.cooldown)return 'recovering'
-  const left=kernel.faith_delay(prophet)
+  let left
   if(prophet){
+    left=kernel.faith_delay(true)
     const {x,z,kind}=cmd
     if(!disasters.includes(kind)||!invocationTarget(game,e,targetedSpell(game,kind)?target:cmd,kind))return 'target'
     const power=kernel.faith_spend(e.power,disasters.indexOf(kind))
@@ -60,7 +62,10 @@ export function cast(game,units,cmd,target,hostile){
     e.order=targetedSpell(game,kind)?{type:'invoke',kind,target:target.id,left}:{type:'invoke',kind,x,z,left}
   }else{
     if(!eligible(game,e,target,hostile))return 'conversion'
+    left=conversionDelay(game.players[target.owner])
     e.order={type:'convert',target:target.id,left}
+    // Another priest may take the target before this order resolves.
+    if(left>kernel.faith_delay(false))e.order.defender=target.owner
   }
   e.cooldown=left+kernel.faith_recovery(prophet,p.tech.includes('conversionCooldown1'))
   return null
@@ -228,6 +233,9 @@ function advanceStatuses(game,protectedUnit){
 
 export function validFaith(game){
   const validTime=(n,max)=>Number.isInteger(n)&&n>=1&&n<=max
+  // An interrupted order loses its target, but keeps its original cooldown.
+  const longest=game.players.reduce((n,p)=>Math.max(n,conversionDelay(p)),kernel.faith_delay(false))
+  const priestCooldown=longest+kernel.faith_recovery(false,false)
   const casters=new Set()
   function validCourse(f){
     if(f.kind!=='hurricane')return f.destination===undefined&&f.caster===undefined
@@ -252,7 +260,7 @@ export function validFaith(game){
     if(e.type==='temple'&&(!game.faith||!player?.tech||!Array.isArray(e.queue)))return false
     if(specialist(e.type)){
       if(!game.faith||!player?.tech||!Number.isInteger(e.owner)||!(e.hp>0&&e.hp<=e.maxHp)||
-        e.maxHp!==faithHealth(player,e.type)||!validTime(e.cooldown+1,e.type==='prophet'?41:91))return false
+        e.maxHp!==faithHealth(player,e.type)||!validTime(e.cooldown+1,e.type==='prophet'?41:priestCooldown+1))return false
       if(e.type==='prophet'&&!validTime(e.power+1,101))return false
       if(a&&!['move','convert','invoke'].includes(a.type))return false
     }
@@ -262,8 +270,16 @@ export function validFaith(game){
         if(!(game.faith>=6)||!Number.isSafeInteger(a.target)||a.target<1||a.target>=game.nextId)return false
       }else if(!validCentre(game,a)||!near(e,a,faithRange(player,'prophet')))return false
     }
-    if(a?.type==='convert'&&(e.type!=='priest'||!validTime(a.left,30)||a.left>e.cooldown||
-      !Number.isInteger(a.target)||a.target===e.id))return false
+    if(a?.type==='convert'){
+      let delay=kernel.faith_delay(false)
+      if(a.defender!==undefined){
+        if(!Number.isInteger(a.defender)||a.defender===e.owner||!game.players[a.defender])return false
+        delay=conversionDelay(game.players[a.defender])
+        if(delay<=kernel.faith_delay(false))return false
+      }
+      if(e.type!=='priest'||!validTime(a.left,delay)||a.left>e.cooldown||e.cooldown>a.left+kernel.faith_recovery(false,false)||
+        !Number.isInteger(a.target)||a.target===e.id)return false
+    }
   }
   return true
 }

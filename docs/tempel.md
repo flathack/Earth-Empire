@@ -4,7 +4,7 @@ Ab der Vorzeit können Bürger in beiden Profilen einen Tempel frei bauen. Das a
 
 ![Tempel mit Schutzkreis und den ersten beiden Forschungen](bilder/tempel.jpg)
 
-- **Priester** auswählen und einen sichtbaren Gegner in Reichweite rechts anklicken. Nach drei Sekunden wechselt ein geeigneter Soldat die Seite. Verlust von Sicht oder Reichweite, Universitätsschutz, Tod, Bewegung, Stopp oder fehlende freie Plätze unterbrechen die Bekehrung. Der neue Besitzer braucht Platz einschließlich aller reservierten Einheiten.
+- **Priester** auswählen und einen sichtbaren Gegner in Reichweite rechts anklicken. Ein geeigneter Soldat wechselt nach drei Sekunden die Seite. Hat der Verteidiger [Bekehrungswiderstand](zivilisationen.md#allgemeine-boni) gewählt, dauert es 4,5 Sekunden. Verlust von Sicht oder Reichweite, Universitätsschutz, Tod, Bewegung, Stopp oder fehlende freie Plätze unterbrechen die Bekehrung. Der neue Besitzer braucht Platz einschließlich aller reservierten Einheiten.
 - **Propheten** auswählen und ein sichtbares Gebäude oder Schiff für den Feuersturm oder einen Landpunkt für das Erdbeben anklicken. Der Feuersturm trifft Gebäude und Schiffe. Mauern, Tore und Türme bleiben verschont. Das Erdbeben trifft Gebäude und Befestigungen. **Beide Fähigkeiten können eigene und verbündete Ziele beschädigen.** Jeder fertige Tempel schützt die Umgebung unabhängig vom Besitzer. Der erste Impuls folgt nach einer Sekunde. Eine Unterbrechung davor verbraucht die reservierte Energie. Ein ausgelöstes Gebiet bleibt nach dem Tod des Propheten bestehen.
 
 ![Prophet nach dem ersten Impuls mit Reichweite, Energievorrat und Erholung](bilder/sturm.jpg)

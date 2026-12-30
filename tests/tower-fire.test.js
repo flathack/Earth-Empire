@@ -58,3 +58,15 @@ for(const profile of ['EE','AoC']){
     }
   })
 }
+
+for(const profile of ['EE','AoC'])test(profile+' a tower uses ground relief for mountain combat, regardless of tower height',()=>{
+  const game=createGame(2,{profile,startEpoch:3,mapType:'generated',terrainKind:3,mapSize:0,seed:42})
+  game.players[0].civilization={profile,preset:0,version:13,mask:[0,0,128]}
+  for(const [from,to,loss] of [[18,24,14],[24,18,12],[15,21,12]]){
+    const tower={owner:0,x:from,z:-11,type:'tower'}
+    const target={type:'soldier',owner:1,id:2,x:to,z:-11,hp:90}
+    game.entities=[target]
+    defend(game,tower,hostile,()=>{})
+    assert.equal(90-target.hp,loss)
+  }
+})

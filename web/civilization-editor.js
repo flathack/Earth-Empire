@@ -52,7 +52,7 @@ export function civilizationEditor(emit){
     summary.textContent=spent+' / '+budget+say(' Punkte',' points')
     $('civ-points').value=spent
     apply.disabled=$('civ-save').disabled=!validChoice(settings,choice)
-    note.textContent=custom?say('Weitere Auswahl in derselben Gruppe erhöht den Preis.','Further choices in the same group cost more.'):
+    note.textContent=custom?say('Gruppenaufschlag ab dem zweiten Bonus, außer bei „Allgemein“.','Each additional bonus in a group costs extra, except in General.'):
       say('Die Boni dieser Vorgabe sind fest.','These preset bonuses are fixed.')
     if(!custom)presetsMenu.value=String(choice.preset)
     for(const row of list.querySelectorAll('button')){
@@ -91,7 +91,7 @@ export function civilizationEditor(emit){
       [[12,13,14,15,16,17,18],say('Fußschützen','Foot archers')],
       [[19,20,21,22,23,24,25],say('Berittene Fernkämpfer','Ranged cavalry')],
       [[26,27,28,29,30,31,32],say('Fernkampfinfanterie','Ranged infantry')],
-      [[10],say('Allgemein','General')],
+      [[10,70,71],say('Allgemein','General')],
       [[33,34,35,36,37,38],say('Schwertinfanterie','Sword infantry')],
       [[39,40,41,42,43,44],say('Speerinfanterie','Spear infantry')],
       [[45,46,47,48,49,50,51],say('Belagerung und Flugabwehr','Siege and air defense')],

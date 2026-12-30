@@ -735,8 +735,8 @@ for(const profile of ['EE','AoC'])test(profile+' mixed v7/v8 lobby preserves bot
 })
 
 for(const fishing of [false,true])test('independent groups combine under the same 100 point budget, fishing = '+fishing,()=>{
-  let counts=[1]
-  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481]]){
+  let counts=[1n]
+  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n]]){
     const next=[]
     for(let selection=0;selection<2**width;selection++){
       let mask=fishing&&start===0?[0,0,32]:0
@@ -745,13 +745,13 @@ for(const fishing of [false,true])test('independent groups combine under the sam
       assert.ok(cost>=0)
       counts.forEach((count,prior)=>{
         const sum=prior+cost
-        if(sum<=100)next[sum]=(next[sum]??0)+count
+        if(sum<=100)next[sum]=(next[sum]??0n)+count
       })
     }
     counts=next
-    if(!fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0)-1,total)
+    if(!fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n)-1n,BigInt(total))
   }
-  if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0),855678718177574)
+  if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),1660688723076047n)
 })
 
 test('melee choices keep independent group prices and fall back to earlier encodings',()=>{
@@ -862,4 +862,17 @@ for(const profile of ['EE','AoC'])test(profile+' fishing uses v12 and shares onl
   }
   for(const mask of [[0,0,31],[0,0,64],[0,0,2**32+32],[1,0,32,0],[0,0,32.5]])
     assert.ok(!validChoice(settings,{...custom(profile,mask),version:12}))
+})
+
+for(const profile of ['EE','AoC'])test(profile+' general bonuses never add a pair surcharge, even alongside population',()=>{
+  const settings={profile,civilizations:'custom'}
+  for(const [third,cost] of [[64,10],[128,4],[192,14]]){
+    const mask=[1024,0,third]
+    assert.equal(choiceVersion(mask),13)
+    assert.equal(points(mask),9+cost)
+    assert.ok(validChoice(settings,{...custom(profile,mask),version:13}))
+    assert.ok(!validChoice(settings,{...custom(profile,mask),version:12}))
+  }
+  for(const third of [32,63,256,2**32+128,-1,64.5])
+    assert.ok(!validChoice(settings,{...custom(profile,[0,0,third]),version:13}))
 })

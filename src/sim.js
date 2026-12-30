@@ -32,7 +32,7 @@ import {civic,isTown,staffCount} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {quote,levels,combatValue} from '../web/attributes.js'
-import {damage,structureID} from './damage.js'
+import {damage,downhillDamage,structureID} from './damage.js'
 import {battleCry,cryStep} from './battle-cry.js'
 import {canConscript} from '../web/conscription.js'
 import {fieldCare} from './field-care.js'
@@ -694,7 +694,7 @@ function hit(game,attacker,target,zones=[]){
   const profile=game.settings.profile
   const {byId}=catalogue(profile)
   const object=e=>e.warRaft?frigates[e.frigateLevel??0].object:e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
-  return damage(profile,object(attacker),object(target),{
+  const points=damage(profile,object(attacker),object(target),{
     attack:game.medicine&&attacker.type==='villager'?
       modified(game.players[attacker.owner],'attack',kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat'))):undefined,
     attackMask:game.players[attacker.owner].civilization?.mask,
@@ -704,6 +704,7 @@ function hit(game,attacker,target,zones=[]){
     morale:target.shaken?0:Math.max(target.morale??0,moraleFor(zones,target)),
     computerDifficulty:game.roles?.[attacker.owner]==='computer'?game.settings.difficulty:undefined
   })
+  return downhillDamage(game,attacker,target,points)
 }
 
 function retaliate(game,target,source){

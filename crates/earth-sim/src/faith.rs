@@ -180,7 +180,7 @@ pub extern "C" fn disaster_stat(kind: u32, index: u32) -> u32 {
 /// A negative value cancels the order. Revalidate on the final tick, too.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_progress(left: u32, eligible: bool) -> i32 {
-    if !eligible || !(1..=30).contains(&left) {
+    if !eligible || !(1..=45).contains(&left) {
         -1
     } else {
         left as i32 - 1
@@ -495,6 +495,8 @@ mod tests {
         assert_eq!(faith_progress(1, false), -1);
         assert_eq!(faith_progress(1, true), 0);
         assert_eq!(faith_progress(10, true), 9);
+        assert_eq!(faith_progress(45, true), 44);
+        assert_eq!(faith_progress(46, true), -1);
         assert_eq!(faith_spend(69, 1), -1);
         assert_eq!(faith_spend(70, 1), 0);
         assert_eq!(disaster_hit(8., 1, 0., 7., false), 0.);

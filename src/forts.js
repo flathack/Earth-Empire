@@ -1,3 +1,4 @@
+import {downhillDamage} from './damage.js'
 import {gateSite} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
 import {fortRank,kindId,isFort,fortSupported,towerRange,wallLine} from '../web/forts.js'
@@ -51,7 +52,10 @@ export function defend(game,tower,hostile,retaliate){
   const target=contacts[index]
   tower.cooldown=rows[index*4+1]
   tower.shot={tick:game.tick,target:target.id}
-  target.hp=rows[index*4]
+  const remaining=rows[index*4]
+  const points=target.hp-remaining
+  const adjusted=downhillDamage(game,tower,target,points)
+  target.hp=adjusted>points?Math.max(0,target.hp-adjusted):remaining
   retaliate(game,target,tower)
 }
 

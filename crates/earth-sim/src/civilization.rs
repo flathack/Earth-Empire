@@ -1,14 +1,14 @@
-//! Civilizations v1 through v12. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v13. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 70] = [
+const COST: [u32; 72] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
     6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2, 2, 4, 2,
-    4, 2, 1, 3, 2, 4, 2, 9,
+    4, 2, 1, 3, 2, 4, 2, 9, 10, 4,
 ];
-const PERCENT: [u32; 70] = [
+const PERCENT: [u32; 72] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
     25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
-    25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20, 20,
+    25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20, 20, 50, 20,
 ];
 const BUDGET: u32 = 100;
 
@@ -311,6 +311,26 @@ pub extern "C" fn civ_valid_extended(mode: u32, id: u32, low: u32, high: u32, th
         && id == 0
         && (high >> 27 != 0 || third != 0)
         && (1..=BUDGET as i32).contains(&civ_points_extended(low, high, third))
+}
+
+/// General bonuses have no pair surcharge. Resistance belongs to the target.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_conversion_delay(third: u32) -> u32 {
+    apply_value(
+        u128::from(third) << 64,
+        70,
+        crate::faith::faith_delay(false),
+    )
+}
+
+/// Project rule for generated maps. Only the server samples ground heights.
+/// Apply after armor and morale, before the splash divisor.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_downhill(third: u32, source: f64, target: f64, damage: u32) -> u32 {
+    if !source.is_finite() || !target.is_finite() || source.max(0.) - target.max(0.) < 1. {
+        return damage;
+    }
+    apply_value(u128::from(third) << 64, 71, damage)
 }
 
 pub fn fishing_bonus(third: u32) -> u32 {
@@ -673,7 +693,7 @@ mod tests {
         assert_eq!(civ_points_extended(0, 0, 31), 32);
         assert_eq!(civ_points_extended(0, priest, 31), 66);
         assert!(civ_valid_extended(2, 0, 0, priest, 31));
-        assert!(!civ_valid_extended(2, 0, 0, priest, 64));
+        assert!(!civ_valid_extended(2, 0, 0, priest, 256));
         assert!(!civ_valid_extended(2, 0, 1, 0, 0));
         assert_eq!(civ_faith(priest, 0, false, 3, 8.), 9.6);
         assert_eq!(civ_faith(priest, 0, true, 3, 8.), 8.);
@@ -693,5 +713,25 @@ mod tests {
         assert_eq!(civ_points_extended(0, 0, 63), 41);
         assert_eq!(fishing_bonus(31), 0);
         assert_eq!(fishing_bonus(32), 20);
+    }
+
+    #[test]
+    fn general_bonuses_are_independent_and_require_real_height() {
+        assert_eq!(civ_points_extended(1 << 10, 0, 192), 23);
+        assert_eq!(civ_conversion_delay(128), 30);
+        assert_eq!(civ_conversion_delay(64), 45);
+        for (src, dst) in [
+            (0., 1.),
+            (1., 1.),
+            (1.999, 1.),
+            (0., -2.),
+            (f64::NAN, 0.),
+            (f64::INFINITY, 1.),
+        ] {
+            assert_eq!(civ_downhill(192, src, dst, 25), 25);
+        }
+        assert_eq!(civ_downhill(128, 2., 1., 25), 30);
+        assert_eq!(civ_downhill(128, 2., 1., 0), 0);
+        assert_eq!(civ_downhill(64, 2., 1., 25), 25);
     }
 }
