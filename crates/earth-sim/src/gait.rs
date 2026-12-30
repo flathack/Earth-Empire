@@ -45,6 +45,35 @@ pub extern "C" fn trunk_angle(phase: f64, joint: u32) -> f64 {
     }
 }
 
+/// Render-only organic trunk crease factor around 1.0. Breaks up periodic rings
+/// with warped longitudinal spacing, irregular fold depth and stronger anterior
+/// ridges that fade cleanly at segment ends.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn trunk_crease(t: f64, angle: f64, folds: u32, seed: u32) -> f64 {
+    if !t.is_finite() || !angle.is_finite() || folds == 0 {
+        return 1.;
+    }
+    let u = t.clamp(0., 1.);
+    let end_fade = (u * 7.).min(1.) * ((1. - u) * 7.).min(1.);
+    let s = f64::from(seed) * 1.37;
+    let tau = std::f64::consts::TAU;
+    let warp = u
+        + 0.032 * (tau * (1.37 * u + s * 0.31)).sin()
+        + 0.017 * (tau * (2.83 * u + s * 0.73)).cos();
+    let f = f64::from(folds);
+    let primary = (tau * f * warp + 0.35 * angle.sin()).cos();
+    let secondary = (tau * (f * 0.53) * warp + 1.1 + s).sin();
+    let depth = 0.026 + 0.014 * (0.5 + 0.5 * secondary);
+    // Anterior/dorsal trunk skin bunches more deeply than the softer underside.
+    let side = 0.34 + 0.66 * (0.5 + 0.5 * angle.cos()).powf(1.35);
+    let pinch = if primary > 0. {
+        primary.powf(1.4)
+    } else {
+        -(-primary).powf(0.85)
+    };
+    1. - end_fade * side * depth * pinch
+}
+
 /// Keep the current mesh through a small zoom reversal. Reduced graphics
 /// skips the closest tier, including small buckles and other fittings.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -176,6 +205,31 @@ mod tests {
         assert!(trunk_angle(0., 2) < 0.);
         assert_eq!(trunk_angle(f64::NAN, 1), 0.);
         assert_eq!(trunk_angle(0., 3), 0.);
+    }
+
+    #[test]
+    fn trunk_creases_are_organic_asymmetric_and_tapered() {
+        assert_eq!(trunk_crease(0., 0., 14, 1), 1.);
+        assert_eq!(trunk_crease(1., 0., 14, 1), 1.);
+        assert_eq!(trunk_crease(f64::NAN, 0., 14, 1), 1.);
+        assert_eq!(trunk_crease(0.5, 0., 0, 1), 1.);
+        let mut front_span = 0.0_f64;
+        let mut back_span = 0.0_f64;
+        let mut samples = Vec::new();
+        for i in 1..100 {
+            let t = f64::from(i) / 100.;
+            let f = trunk_crease(t, 0., 14, 1);
+            let b = trunk_crease(t, std::f64::consts::PI, 14, 1);
+            assert!((0.94..=1.06).contains(&f));
+            assert!((0.94..=1.06).contains(&b));
+            front_span = front_span.max((f - 1.).abs());
+            back_span = back_span.max((b - 1.).abs());
+            samples.push(f);
+        }
+        assert!(front_span > back_span * 1.8);
+        // Non-periodic spacing: shifting by 1/folds does not repeat identically.
+        let diffs: f64 = (20..70).map(|i| (samples[i] - samples[i + 7]).abs()).sum();
+        assert!(diffs > 0.05);
     }
 
     #[test]

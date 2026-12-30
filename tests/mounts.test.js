@@ -265,3 +265,33 @@ for(const unit of ['elephant-archer','war-elephant']){
     releaseRig(b)
   })
 }
+
+test('equine forelegs and hindlegs differ anatomically while elephant trunk creases stay irregular',async()=>{
+  const {kernel}=await import('../web/kernel.js')
+  const horse=mountedFigure('cavalry-archer',0x4398cc,1)
+  const legs=horse.userData.mount.userData.legs
+  const fore=legs.find(l=>l.front>0),hind=legs.find(l=>l.front<0)
+  const boxOf=group=>new T.Box3().setFromObject(group,true)
+  const foreShin=boxOf(fore.shin.children.find(c=>c.isMesh))
+  const hindShin=boxOf(hind.shin.children.find(c=>c.isMesh))
+  // Hindleg hock projects clearly further back than the foreleg carpus.
+  assert.ok(hindShin.min.z<foreShin.min.z-.05)
+  const foreHoof=boxOf(fore.foot.children.find(c=>c.isMesh))
+  const hindHoof=boxOf(hind.foot.children.find(c=>c.isMesh))
+  // Front hoof is slightly wider than the hind hoof; both sit flush at -ankle.
+  assert.ok((foreHoof.max.x-foreHoof.min.x)>(hindHoof.max.x-hindHoof.min.x))
+  assert.ok(Math.abs(foreHoof.min.y+fore.ankle)<1e-6)
+  assert.ok(Math.abs(hindHoof.min.y+hind.ankle)<1e-6)
+  releaseRig(horse)
+
+  // Organic trunk creases: anterior > ventral, tapered to 1 at ends, non-periodic.
+  assert.equal(kernel.trunk_crease(0,0,14,1),1)
+  assert.equal(kernel.trunk_crease(1,0,14,1),1)
+  let frontMax=0,backMax=0
+  for(let i=1;i<100;i++){
+    const t=i/100
+    frontMax=Math.max(frontMax,Math.abs(kernel.trunk_crease(t,0,14,1)-1))
+    backMax=Math.max(backMax,Math.abs(kernel.trunk_crease(t,Math.PI,14,1)-1))
+  }
+  assert.ok(frontMax>backMax*1.8)
+})

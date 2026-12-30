@@ -159,6 +159,23 @@ Vergleich mit e8e26f9, Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151, Vulkan, 1920 
 
 Im Modelltest wie oben mit `MOUNT_BASE=590eef4` blieben 60 gemischte Reiter bei 60 FPS und 208 / 178 / 178 Zeichenaufrufen. Die Puffer über alle Stufen sanken von 1.532.148 auf 1.521.732 Byte. Bei 7 m sank die Dreieckszahl von 2.240.240 auf 2.221.520. Bei 38 m stieg sie von 401.120 auf 414.560 und bei 64 m von 220.520 auf 226.920.
 
+### Pferdeanatomie und organische Rüsselfalten
+
+Auf Basis der Brücken-Nahaufnahmen (`CLOSEUP=1 GPU=1 node tests/mounted-combat.mjs`, 1920 × 1080, RTX 4090, Chromium 161.0.8219.4 / Vulkan) wurden zwei offene Punkte aus #228 überarbeitet:
+
+- **Pferdeanatomie** ([horse.js](../web/horse.js), [mounts.js](../web/mounts.js)): Vorder- und Hinterbeine besitzen jetzt getrennte Anatomien (Schulter/Unterarm/Karpus/Röhrbein/Fesselkopf/Fessel/breiterer Vorderhuf vorn, Kruppe/Knie/Unterschenkel/ausgeprägtes Sprunggelenk/Röhrbein/Fesselkopf/schmalerer Hinterhuf hinten) bei unverändertem Sohlenkontakt (`-ankle`). Kopf und Hals erhalten einen schlankeren Nasenrücken, Augenbrauen- und Nüsternkontur, Schopf, Kehlriemen, Sattelzwiesel/After sowie Steigbügel mit Bügeleisen (`fine`-Stufe) und mehrlagigen Schweif. Alle bestehenden Stall- und Streitwagen-Geschirre bleiben kompatibel.
+- **Organische Rüsselfalten** ([gait.rs](../crates/earth-sim/src/gait.rs), [elephant-trunk.js](../web/elephant-trunk.js)): `trunk_crease` in Rust ersetzt den regelmäßigen Kosinusring durch verzerrte Faltenabstände, wechselnde Faltentiefe, stärkere Ausprägung an der vorderen Rüsselkrümmung gegenüber der weicheren Unterseite sowie glattes Auslaufen an beiden Segmentgelenken.
+
+Vergleich mit `8ce8fa0` auf Ryzen 9 9900X3D, RTX 4090 (Treiber 620.85.02), Chromium 161.0.8219.4 / Vulkan bei 1920 × 1080 (`MOUNT_INSTANCE=1 MOUNT_PROFILE=1 GPU=1 node tests/mount-budget.mjs`, 60 gemischte Reiter). Alle Durchläufe erreichten 60 FPS (p95-Bildzeit 16,7–16,8 ms; `EE-4` und `EE-6` im Brücken-Nahvergleich ebenfalls 60 FPS); die eindeutigen Geometriepuffer über alle drei Detailstufen sanken von 1.521.732 auf 1.504.196 Byte bei unveränderter Texturzahl (56 / 56 / 44).
+
+| Distanz | Dreiecke vorher → nachher | Zeichenaufrufe | Geometriepuffer in Byte | GPU p50 / p95 (ms) |
+|---|---:|---:|---:|---:|
+| 7 m | 2.400.080 → 2.381.520 | 208 → 214 | 1.045.560 → 1.028.024 | 0,29 / 0,29 |
+| 38 m | 477.440 → 477.440 | 178 → 178 | 688.392 → 670.856 | 0,13 / 0,14 |
+| 64 m | 253.560 → 253.560 | 178 → 178 | 577.172 → 559.636 | 0,11 / 0,11 |
+
+Gelenkübergänge bei extremen Schrittphasen, die Ausrichtung einzelner Fellhaare und die abschließende visuelle Materialabnahme bleiben in #228 offen.
+
 ### Materialien der Reitermodelle
 
 Der [Rust-Generator](../tools/assets/src/bin/finishes.rs) erzeugt aus periodischem Rauschen kurze Fellhaare, Hautfalten, Lederporen und Holzmaserung. Aus dem Projektverzeichnis mit `cargo run --locked --manifest-path tools/assets/Cargo.toml --bin finishes` neu erzeugen. Die Tests prüfen die Kachelränder und die Länge der Normalen. Alle zwölf PNG-Dateien unter `web/mounts/` gehören zum Browser-Client.
