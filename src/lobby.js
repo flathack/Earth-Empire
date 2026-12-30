@@ -1,7 +1,7 @@
 import {mutual,initialStances} from '../web/diplomacy.js'
 import {worldSize} from '../web/terrain-rules.js'
 import {canChoose,completeChoices,applyChoices} from './civilizations.js'
-import {lowWord,highWord,validChoice} from '../web/civilizations.js'
+import {lowWord,highWord,thirdWord,validChoice} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 import {isPlayerRole} from '../web/population.js'
 import {withRoles} from './sim.js'
@@ -54,7 +54,7 @@ export function configure(room,player,msg,save){
     const {seat=player,choice}=msg
     if(!data.choices||!canChoose(roles,player,seat,ready[player])||!validChoice(data.game.settings,choice))return 'civilization'
     const old=data.choices[seat]
-    if(old&&old.preset===choice.preset&&lowWord(old.mask)===lowWord(choice.mask)&&highWord(old.mask)===highWord(choice.mask))return
+    if(old&&old.preset===choice.preset&&lowWord(old.mask)===lowWord(choice.mask)&&highWord(old.mask)===highWord(choice.mask)&&thirdWord(old.mask)===thirdWord(choice.mask))return
     return change({choices:data.choices.with(seat,choice)})
   }
   if(msg.type==='slot'){

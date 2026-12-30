@@ -7,7 +7,7 @@ import {initialStances,coalitionWinner} from '../web/diplomacy.js'
 import {contenders} from './sim.js'
 import {siegeById,siegeFor,workshop} from '../web/siege.js'
 import {validScenario} from './scenarios.js'
-import {specialist,specialists} from '../web/faith.js'
+import {specialist,templeTraining} from '../web/faith.js'
 import {validFaith} from './faith.js'
 import {validCivilizations} from './civilizations.js'
 import {troopTraining} from '../web/civilizations.js'
@@ -326,9 +326,15 @@ function validResearch(game){
     for(const job of site.queue){
       const tech=techById.get(job?.kind)
       if(specialist(job?.kind)||site.type==='temple'){
-        const ticks=specialist(job?.kind)?specialists[job.kind].ticks:tech?.ticks
+        const p=game.players[site.owner]
+        const offer=specialist(job?.kind)?templeTraining(p,job.kind):null
+        const ticks=offer?.ticks??tech?.ticks
         if(!ticks||site.type!=='temple'||site.buildLeft||site.planned||job.total!==ticks||job.unit!==undefined||
-          job.paid!==undefined||!Number.isInteger(job.left)||job.left<1||job.left>ticks)return false
+          !Number.isInteger(job.left)||job.left<1||job.left>ticks)return false
+        if(offer&&p?.civilization?.version>=11){
+          if(!job.paid||Object.keys(job.paid).length!==Object.keys(offer.price).length||
+            Object.entries(offer.price).some(([resource,n])=>job.paid[resource]!==n))return false
+        }else if(job.paid!==undefined)return false
       }
       if(site.type==='hospital'&&(!tech||site.buildLeft||site.planned||job.total!==tech.ticks||
         !Number.isInteger(job.left)||job.left<1||job.left>tech.ticks))return false

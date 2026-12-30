@@ -2,6 +2,7 @@ import {buildings} from './construction.js'
 import {isFort} from './forts.js'
 import {isTown} from './civic.js'
 import {worldSize,landPoint,boatPoint,isGenerated} from './terrain-rules.js'
+import {faithStat,faithTraining} from './civilizations.js'
 import {kernel} from './kernel.js'
 
 const lines=[
@@ -20,6 +21,7 @@ export const specialists={
   prophet:{de:'Prophet',en:'Prophet',price:{food:200,gold:200},ticks:100},
 }
 export const specialist=type=>type==='priest'||type==='prophet'
+export const templeTraining=(p,type)=>faithTraining(p,type,specialists[type])
 export const templeResearch=[]
 const chains=new Map()
 for(const [line,[effect,de,en]] of lines.entries()){
@@ -42,9 +44,11 @@ for(const [line,[effect,de,en]] of lines.entries()){
   chains.set(effect,ids)
 }
 export const faithRank=(p,line)=>1+chains.get(line).findLastIndex(id=>p?.tech?.includes(id))
-export const faithHealth=(p,type)=>kernel.faith_hp(type==='prophet',faithRank(p,type+'Hp'))
-export const faithSpeed=(p,type)=>kernel.faith_speed(type==='prophet',faithRank(p,type+'Speed'))
-export const faithRange=(p,type)=>kernel.faith_range(type==='prophet',faithRank(p,type==='prophet'?'prophetRange':'conversionRange'))
+export const faithHealth=(p,type,rank=faithRank(p,type+'Hp'))=>faithStat(p,type,1,kernel.faith_hp(type==='prophet',rank))
+export const faithSpeed=(p,type,rank=faithRank(p,type+'Speed'))=>faithStat(p,type,2,kernel.faith_speed(type==='prophet',rank))
+export const faithRange=(p,type,rank=faithRank(p,type==='prophet'?'prophetRange':'conversionRange'))=>
+  faithStat(p,type,3,kernel.faith_range(type==='prophet',rank))
+export const rangeLabel=(p,type,rank)=>Number(faithRange(p,type,rank).toFixed(1))+' m'
 export const templeRadius=p=>kernel.temple_radius(faithRank(p,'templeWard'))
 export const near=(a,b,r)=>!!kernel.faith_near(a.x-b.x,a.z-b.z,r)
 export const disasters=['storm','quake','hurricane','volcano','malaria','plague']
@@ -56,16 +60,17 @@ export function volcanoImpact(settings,field){
   const half=worldSize(settings)/2
   return {x:kernel.volcano_impact(field.left,0,field.x,half),z:kernel.volcano_impact(field.left,1,field.z,half)}
 }
-export function faithLabel(t,lang){
+export function faithLabel(t,lang,p){
   if(t.templeWard)return (lang==='de'?'Schutzradius ':'Protection radius ')+kernel.temple_radius(t.templeWard)+' m'
   if(t.conversionTarget)return t[lang]
   if(t.conversionCooldown)return (lang==='de'?'Erholung ':'Recovery ')+kernel.faith_recovery(false,true)/10+' s'
   const prophet=!!(t.prophetHp||t.prophetSpeed||t.prophetRange)
-  const name=specialists[prophet?'prophet':'priest'][lang]+' · '
-  if(t.prophetHp===4)return name+kernel.faith_hp(true,4)+(lang==='de'?' TP · +3 Energie/s':' HP · +3 energy/s')
-  if(t.prophetHp||t.priestHp)return name+kernel.faith_hp(prophet,t.prophetHp||t.priestHp)+(lang==='de'?' TP':' HP')
-  if(t.prophetSpeed||t.priestSpeed)return name+(10*kernel.faith_speed(prophet,t.prophetSpeed||t.priestSpeed)).toFixed(1)+' m/s'
-  return name+kernel.faith_range(prophet,t.prophetRange||t.conversionRange)+' m'
+  const type=prophet?'prophet':'priest'
+  const name=specialists[type][lang]+' · '
+  if(t.prophetHp===4)return name+faithHealth(p,type,4)+(lang==='de'?' TP · +3 Energie/s':' HP · +3 energy/s')
+  if(t.prophetHp||t.priestHp)return name+faithHealth(p,type,t.prophetHp||t.priestHp)+(lang==='de'?' TP':' HP')
+  if(t.prophetSpeed||t.priestSpeed)return name+(10*faithSpeed(p,type,t.prophetSpeed||t.priestSpeed)).toFixed(1)+' m/s'
+  return name+rangeLabel(p,type,t.prophetRange||t.conversionRange)
 }
 
 export const hurricaneOf=(game,unit)=>unit?.type==='prophet'&&game.disasters?.find(
@@ -115,7 +120,7 @@ export function invocationStatus(player,unit,kind,tick,lang){
     missing?(de?'Fehlende Energie ':'Missing energy ')+missing:'',
     wait?(de?'Bereit in ':'Ready in ')+Math.ceil(wait/10)+' s':''
   ].filter(Boolean).join(' · ')
-  const title=[reason,(de?'Reichweite ':'Range ')+faithRange(player,'prophet')+' m',
+  const title=[reason,(de?'Reichweite ':'Range ')+rangeLabel(player,'prophet'),
     'Radius '+f.radius+' m',kind==='volcano'?(de?'Einschlag ':'Impact ')+kernel.disaster_stat(3,4)+' m':'',f.pulses+' × '+f.damage+(kind==='plague'?'%':'')+(de?' Schaden':' damage')].filter(Boolean).join(' · ')
   return {wait,reason,title}
 }

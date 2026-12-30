@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 through v10. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v11. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -61,7 +61,17 @@ export const bonuses=[
   ['fieldRange','Feldgeschütze · Reichweite','Field guns · range'],
   ['fieldHealth','Feldgeschütze · Lebenspunkte','Field guns · hit points'],
   ['fieldArmor','Feldgeschütze · Rüstung','Field guns · armor'],
-].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40,45,46,52,53].includes(id)}))
+  ['priestTime','Priester · Ausbildungszeit','Priest · training time'],
+  ['priestCost','Priester · Ausbildungskosten','Priest · training costs'],
+  ['priestSpeed','Priester · Tempo','Priest · movement speed'],
+  ['priestRange','Priester · Reichweite','Priest · range'],
+  ['priestHealth','Priester · Lebenspunkte','Priest · hit points'],
+  ['prophetTime','Prophet · Ausbildungszeit','Prophet · training time'],
+  ['prophetCost','Prophet · Ausbildungskosten','Prophet · training costs'],
+  ['prophetSpeed','Prophet · Tempo','Prophet · movement speed'],
+  ['prophetRange','Prophet · Reichweite','Prophet · range'],
+  ['prophetHealth','Prophet · Lebenspunkte','Prophet · hit points'],
+].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40,45,46,52,53,59,60,64,65].includes(id)}))
 
 export const presets={
   EE:[
@@ -113,25 +123,32 @@ export const presets={
     ['Flussdelta','River Delta'],
   ],
 }
-// v1–7 use one number. v8 and later store two unsigned words in low-first order.
+// v1–7 use one number. v8–10 store two and v11 stores three unsigned words in low-first order.
 // Normalize only editor changes, never untrusted network or saved choices.
 export const lowWord=mask=>Array.isArray(mask)?mask[0]:mask
 export const highWord=mask=>Array.isArray(mask)?mask[1]:0
-export const hasBonus=(mask,id)=>!!((id<32?lowWord(mask):highWord(mask))&(1<<(id%32)))
+export const thirdWord=mask=>Array.isArray(mask)?mask[2]??0:0
+export const hasBonus=(mask,id)=>!!((id<32?lowWord(mask):id<64?highWord(mask):thirdWord(mask))&(1<<(id%32)))
 export function toggleBonus(mask,id){
-  const words=[lowWord(mask),highWord(mask)]
+  const words=[lowWord(mask),highWord(mask),thirdWord(mask)]
   const index=Math.floor(id/32)
   words[index]=(words[index]^(1<<(id%32)))>>>0
-  return words[1]||words[0]>=2**26?words:words[0]
+  if(words[2]||words[1]>=2**27)return words
+  return words[1]||words[0]>=2**26?words.slice(0,2):words[0]
 }
+const unsigned=n=>Number.isInteger(n)&&n>=0&&n<2**32
 function validMask(mask){
-  if(!Array.isArray(mask))return Number.isInteger(mask)&&mask>=0&&mask<2**26
-  return mask.length===2&&Number.isInteger(mask[0])&&mask[0]>=0&&mask[0]<2**32&&
-    Number.isInteger(mask[1])&&mask[1]>=0&&mask[1]<2**(bonuses.length-32)&&
-    (mask[1]!==0||mask[0]>=2**26)
+  if(!Array.isArray(mask))return unsigned(mask)&&mask<2**26
+  if(!unsigned(mask[0])||!unsigned(mask[1]))return false
+  if(mask.length===3)return unsigned(mask[2])&&mask[2]<2**(bonuses.length-64)&&(mask[2]!==0||mask[1]>=2**27)
+  return mask.length===2&&mask[1]<2**27&&(mask[1]!==0||mask[0]>=2**26)
 }
-export const choiceVersion=mask=>!validMask(mask)?0:Array.isArray(mask)?(mask[1]>=8192?10:mask[1]>=2?9:8):kernel.civ_choice_version(mask)
-export const points=mask=>validMask(mask)?kernel.civ_points_words(lowWord(mask),highWord(mask)):-1
+export function choiceVersion(mask){
+  if(!validMask(mask))return 0
+  if(!Array.isArray(mask))return kernel.civ_choice_version(mask)
+  return mask.length===3?11:mask[1]>=8192?10:mask[1]>=2?9:8
+}
+export const points=mask=>validMask(mask)?kernel.civ_points_extended(lowWord(mask),highWord(mask),thirdWord(mask)):-1
 export const troopStat=(mask,object,stat,base)=>kernel.civ_troop_stat(lowWord(mask),highWord(mask),object,stat,base)
 export const budget=kernel.civ_budget()
 export const presetChoice=(profile,preset)=>({version:1,profile,preset,mask:kernel.civ_preset(profile==='AoC',preset)})
@@ -146,11 +163,17 @@ export function soloMode(profile,picks){
   if(!Array.isArray(picks)||picks.length!==2)return null
   const [a,b]=picks
   if(!wellFormed(profile,a)||!wellFormed(profile,b))return null
+  if(a.version>=11||b.version>=11){
+    const settings={profile,civilizations:'custom'}
+    return validChoice(settings,a)&&validChoice(settings,b)?'custom':null
+  }
   return [null,'preset','custom'][kernel.civ_duel_words(profile==='AoC',a.preset,lowWord(a.mask),highWord(a.mask),b.preset,lowWord(b.mask),highWord(b.mask))]
 }
 export function validChoice(settings,choice){
   const mode=['','preset','custom'].indexOf(settings?.civilizations)
-  return mode>0&&wellFormed(settings.profile,choice)&&!!kernel.civ_valid_words(mode,choice.profile==='AoC',choice.preset,lowWord(choice.mask),highWord(choice.mask))
+  if(mode<=0||!wellFormed(settings.profile,choice))return false
+  if(choice.version===11)return !!kernel.civ_valid_extended(mode,choice.preset,...choice.mask)
+  return !!kernel.civ_valid_words(mode,choice.profile==='AoC',choice.preset,lowWord(choice.mask),highWord(choice.mask))
 }
 const ids=new Map(bonuses.map(b=>[b.key,b.id]))
 export function modified(player,key,value){
@@ -171,4 +194,18 @@ export function troopTraining(p,unit){
   const quote=(n,time)=>kernel.civ_troop_training(lowWord(p.civilization.mask),highWord(p.civilization.mask),unit.object,time,n)
   return {ticks:quote(unit.ticks,true),
     price:Object.fromEntries(Object.entries(unit.price).map(([k,n])=>[k,quote(n,false)]))}
+}
+
+function templeValue(p,type,slot,base){
+  const mask=p?.civilization?.mask
+  return kernel.civ_faith(highWord(mask),thirdWord(mask),type==='prophet',slot,base)
+}
+export function faithStat(p,type,stat,base){
+  return templeValue(p,type,stat===1?4:stat,base)
+}
+export function faithTraining(p,type,unit){
+  if(!(p?.civilization?.version>=11))return unit
+  const ticks=templeValue(p,type,0,unit.ticks)
+  const price=Object.fromEntries(Object.entries(unit.price).map(([k,n])=>[k,templeValue(p,type,1,n)]))
+  return {ticks,price}
 }

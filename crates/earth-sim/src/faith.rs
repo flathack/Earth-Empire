@@ -103,8 +103,8 @@ pub extern "C" fn temple_radius(rank: u32) -> u32 {
     8 + rank.min(4)
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn faith_near(dx: f64, dz: f64, radius: u32) -> bool {
-    dx * dx + dz * dz <= f64::from(radius).powi(2)
+pub extern "C" fn faith_near(dx: f64, dz: f64, radius: f64) -> bool {
+    radius.is_finite() && radius >= 0. && dx * dx + dz * dz <= radius.powi(2)
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn faith_delay(prophet: bool) -> u32 {
@@ -218,7 +218,7 @@ pub extern "C" fn disaster_hit(hp: f64, kind: u32, dx: f64, dz: f64, protected: 
     } else {
         disaster_stat(kind, 1)
     };
-    if protected || hp <= 0. || !faith_near(dx, dz, radius) {
+    if protected || hp <= 0. || !faith_near(dx, dz, radius.into()) {
         return hp;
     }
     (hp - f64::from(disaster_stat(kind, 3))).max(0.)
@@ -306,7 +306,7 @@ pub extern "C" fn temple_blocks(
         && faith_near(
             dx,
             dz,
-            temple_radius(if own || resolving { rank } else { 0 }),
+            temple_radius(if own || resolving { rank } else { 0 }).into(),
         )
 }
 
@@ -327,7 +327,7 @@ pub extern "C" fn fire_contact(left: u32, dx: f64, dz: f64, category: u32) -> u3
     if category == 1
         && left < fire_clock()
         && fire_pulse(left)
-        && faith_near(dx, dz, disaster_stat(0, 1))
+        && faith_near(dx, dz, disaster_stat(0, 1).into())
     {
         left
     } else {
@@ -504,9 +504,11 @@ mod tests {
     }
     #[test]
     fn range_and_recovery_boundaries() {
-        assert!(faith_near(0., 12., faith_range(false, 4)));
-        assert!(!faith_near(0., 12.001, temple_radius(4)));
-        assert!(!faith_near(f64::NAN, 0., 12));
+        assert!(faith_near(0., 12., faith_range(false, 4).into()));
+        assert!(!faith_near(0., 12.001, temple_radius(4).into()));
+        assert!(!faith_near(f64::NAN, 0., 12.));
+        assert!(faith_near(0., 9.6, 9.6));
+        assert!(!faith_near(0., 9.601, 9.6));
         assert_eq!(faith_regenerate(99, 0), 100);
         assert_eq!(faith_recovery(false, true), 40);
         assert_eq!(disaster_stat(0, 3), 6);

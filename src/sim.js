@@ -40,7 +40,7 @@ import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarri
 import {siegeById} from '../web/siege.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
-import {specialist,specialists,faithHealth,faithSpeed} from '../web/faith.js'
+import {specialist,specialists,templeTraining,faithHealth,faithSpeed} from '../web/faith.js'
 import {cast,faithStep,updateClergy} from './faith.js'
 import {medicalRank,citizenSpeed} from '../web/medicine.js'
 import {citizenHealth,strengthen,heal} from './medicine.js'
@@ -365,11 +365,13 @@ export function command(game,owner,cmd,chainStart) {
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
     const ferry=job==='transport'?ferryStats(game,owner):null
     const civilian=job==='warRaft'?warRaft:ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
-    const training=troop&&!troop.hero?troopTraining(p,troop):troop
+    const clergy=specialist(job)&&p.civilization?.version>=11?templeTraining(p,job):null
+    const training=clergy??(troop&&!troop.hero?troopTraining(p,troop):troop)
     if (!pay(p,job,civilian?.price??training?.price??next?.price??tech?.price)) return 'resources'
     const ticks=civilian?.ticks??training?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
     if(civilian&&(!ferry||hasRefits(game.transport)))entry.paid=civilian.price
+    if(clergy)entry.paid=clergy.price
     if(troop)Object.assign(entry,{unit:troop.id,paid:training.price})
     site.queue.splice(slot,0,entry)
     return null

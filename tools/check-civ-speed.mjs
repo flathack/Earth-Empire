@@ -4,7 +4,7 @@ import {siege} from '../web/siege.js'
 import {roster} from '../web/infantry.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {bonuses,points} from '../web/civilizations.js'
+import {bonuses,points,toggleBonus,faithStat,faithTraining} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 
 for(const profile of ['EE','AoC']){
@@ -123,6 +123,32 @@ for(const profile of ['EE','AoC']){
       }
     }
     console.log(profile,count,group,'checked against',recruits.length,'recruits')
+  }
+  for(const [id,object,type,group] of [
+    ['41',1,'priest','Religion - Priests'],['38',216,'prophet','Religion - Prophets']
+  ]){
+    const members=objects(groups.get(id))
+    assert.ok([...members].includes(object))
+    const fields=allFields.filter(r=>r.Gruppe===group)
+    assert.equal(fields.length,5)
+    for(const [slot,suffix,stat,label] of fieldsBySlot){
+      if(stat===0||stat===6)continue
+      const row=fields.find(r=>r.Slot===slot)
+      const bonus=bonuses.find(b=>b.key===type+suffix)
+      const mask=toggleBonus(0,bonus.id)
+      assert.equal(points(mask)/100,Number(row.WertB))
+      assert.equal(bonus.percent,Number(row.WertA)*100)
+      for(const preset of selections.filter(r=>r.Gruppe===group&&r.Slot===slot))assert.equal(preset.Merkmal,label)
+      const player={civilization:{version:11,mask}}
+      for(const role of ['priest','prophet']){
+        const delta=role===type?bonus.percent:0
+        if(stat===null){
+          const offer=faithTraining(player,role,{price:{gold:100},ticks:100})
+          assert.equal(slot==='15'?offer.ticks:offer.price.gold,100-delta)
+        }else assert.equal(faithStat(player,role,stat,100),100+delta)
+      }
+    }
+    console.log(profile,type,'five temple bonuses verified')
   }
   const citizens=groups.get('39')
   assert.ok([32,480].every(id=>objects(citizens).includes(id)))

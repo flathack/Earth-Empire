@@ -35,7 +35,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),59)
+    assert.equal(await page.locator('#civ-list button').count(),69)
     assert.equal(await speed.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.ok((await speed.textContent()).includes(label))
     assert.equal(await speed.locator('span').textContent(),'+20 %')
@@ -314,6 +314,51 @@ try{
         [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
       await page.screenshot({path:dir+'/siege-'+lang+'-'+width+'.jpg',quality:92})
     }
+    for(const [start,prices] of [[59,[2,4,2,4,2]],[64,[1,3,2,4,2]]]){
+      const heading=await bonus(start).locator('xpath=../h3').textContent()
+      assert.match(heading,start===59?(lang==='de'?/Priester/:/Priest/):/Prophet/)
+      for(const [index,price] of prices.entries()){
+        const row=bonus(start+index)
+        assert.equal(await row.locator('xpath=../h3').textContent(),heading)
+        assert.equal(await row.locator('span').textContent(),['−30 %','−20 %','+20 %','+20 %','+20 %'][index])
+        assert.equal(await row.locator('small').textContent(),'+'+price)
+      }
+    }
+    const priestTime=bonus(59),priestHealth=bonus(63),prophetTime=bonus(64),prophetHealth=bonus(68)
+    const faithRows=[priestTime,priestHealth,prophetTime,prophetHealth]
+    const faithLabels=await Promise.all(faithRows.map(row=>row.evaluate(b=>b.firstChild.textContent)))
+    await priestTime.click()
+    assert.equal(await priestHealth.locator('small').textContent(),'+4')
+    await priestHealth.click()
+    assert.equal(await priestTime.locator('small').textContent(),'−4')
+    assert.equal(await prophetTime.locator('small').textContent(),'+1')
+    const priest={...siege,version:11,mask:[siege.mask[0],siege.mask[1]+2**27+2**31,0]}
+    await page.selectOption('#civ-slots','1')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(1),priest)
+    await prophetTime.click()
+    assert.equal(await prophetHealth.locator('small').textContent(),'+4')
+    await prophetHealth.click()
+    assert.equal(await prophetTime.locator('small').textContent(),'−3')
+    assert.match(await page.textContent('#civ-summary'),/^68 \/ 100/)
+    const faith={...priest,mask:[priest.mask[0],priest.mask[1],17]}
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(1),faith)
+    for(const row of faithRows)await row.click()
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(2),siege)
+    await page.selectOption('#civ-slots','1')
+    await page.click('#civ-load')
+    assert.deepEqual(await slot(3),mixed)
+    for(const row of faithRows)assert.equal(await row.getAttribute('aria-pressed'),'true')
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await prophetHealth.scrollIntoViewIfNeeded()
+      assert.ok(await page.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth&&
+        [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
+      await page.screenshot({path:dir+'/faith-'+lang+'-'+width+'.jpg',quality:92})
+    }
     await page.click('#civ-apply')
     await page.click('#solo')
     await page.waitForURL(/solo=1/)
@@ -323,19 +368,19 @@ try{
         await page.reload()
       }
       await page.click('#heritage-open')
-      assert.deepEqual(submitted,[siege,mixed])
-      assert.deepEqual(choice,siege)
-      assert.match(await page.textContent('#heritage-summary'),/^57 \/ 100/)
+      assert.deepEqual(submitted,[faith,mixed])
+      assert.deepEqual(choice,faith)
+      assert.match(await page.textContent('#heritage-summary'),/^68 \/ 100/)
       const heritage=page.locator('#heritage-bonuses')
-      assert.equal(await heritage.locator('dt').count(),12)
-      for(const name of [label,healthLabel,armorLabel,swordLabel,spearLabel,...siegeLabels]){
+      assert.equal(await heritage.locator('dt').count(),16)
+      for(const name of [label,healthLabel,armorLabel,swordLabel,spearLabel,...siegeLabels,...faithLabels]){
         assert.ok(await heritage.getByText(name,{exact:true}).isVisible())
       }
       assert.equal(await heritage.getByText(lang==='de'?'Jagen und Sammeln':'Hunting and gathering',{exact:true}).count(),0)
       await page.click('#heritage-close')
     }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege and field guns, v1–v10 slots, solo start and reload passed')
+    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests and prophets, v1–v11 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

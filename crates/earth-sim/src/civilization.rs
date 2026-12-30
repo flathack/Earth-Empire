@@ -1,13 +1,14 @@
-//! Civilizations v1 through v10. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v11. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 59] = [
+const COST: [u32; 69] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
-    6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2,
+    6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2, 2, 4, 2,
+    4, 2, 1, 3, 2, 4, 2,
 ];
-const PERCENT: [u32; 59] = [
+const PERCENT: [u32; 69] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
     25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
-    25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20,
+    25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20,
 ];
 const BUDGET: u32 = 100;
 
@@ -96,13 +97,21 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
     civ_points_words(mask, 0)
 }
 
-fn join_words(low: u32, high: u32) -> u64 {
-    u64::from(low) | (u64::from(high) << 32)
+fn join_words(low: u32, high: u32) -> u128 {
+    u128::from(low) | (u128::from(high) << 32)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_points_words(low: u32, high: u32) -> i32 {
-    let mask = join_words(low, high);
+    if high >> 27 != 0 {
+        return -1;
+    }
+    civ_points_extended(low, high, 0)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
+    let mask = join_words(low, high) | (u128::from(third) << 64);
     if mask >> COST.len() != 0 {
         return -1;
     }
@@ -110,6 +119,7 @@ pub extern "C" fn civ_points_words(low: u32, high: u32) -> i32 {
     let mut economy = 0;
     let mut civilian = 0;
     let mut ranged_counts = [0; 3];
+    let mut faith_counts = [0; 2];
     let mut siege_counts = [0; 2];
     let mut melee_counts = [0; 2];
     for (id, price) in COST.iter().enumerate() {
@@ -140,6 +150,11 @@ pub extern "C" fn civ_points_words(low: u32, high: u32) -> i32 {
                 let group = (id - 45) / 7;
                 spent += [2, 4][group] * siege_counts[group];
                 siege_counts[group] += 1;
+            }
+            59..=68 => {
+                let peers = &mut faith_counts[(id - 59) / 5];
+                spent += 2 * *peers;
+                *peers += 1;
             }
             _ => {}
         }
@@ -289,6 +304,33 @@ pub extern "C" fn civ_valid_words(
     mode == 2 && id == 0 && (1..=BUDGET as i32).contains(&civ_points_words(low, high))
 }
 
+/// Version 11 requires at least one temple bonus, including priest-only picks.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_valid_extended(mode: u32, id: u32, low: u32, high: u32, third: u32) -> bool {
+    mode == 2
+        && id == 0
+        && (high >> 27 != 0 || third != 0)
+        && (1..=BUDGET as i32).contains(&civ_points_extended(low, high, third))
+}
+
+/// Local slots are time, cost, speed, reach and health. Research is applied first.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_faith(high: u32, third: u32, prophet: bool, slot: u32, base: f64) -> f64 {
+    if slot >= 5 {
+        return base;
+    }
+    let id = if prophet { 64 } else { 59 } + slot;
+    let mask = join_words(0, high) | (u128::from(third) << 64);
+    if mask & (1 << id) == 0 {
+        return base;
+    }
+    if matches!(slot, 2 | 3) {
+        base * (1. + f64::from(civ_percent(id)) / 100.)
+    } else {
+        f64::from(apply_value(mask, id, base as u32))
+    }
+}
+
 /// Solo games use one ruleset for both seats. Infer it from the picks so a
 /// client cannot request a mode without supplying two complete choices.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -342,10 +384,10 @@ pub extern "C" fn civ_can_edit(
 /// applied after research and to the seat quota respectively.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
-    apply_value(u64::from(mask), id, base)
+    apply_value(u128::from(mask), id, base)
 }
 
-fn apply_value(mask: u64, id: u32, base: u32) -> u32 {
+fn apply_value(mask: u128, id: u32, base: u32) -> u32 {
     if id >= COST.len() as u32 || mask & (1 << id) == 0 || base == 0 {
         return base;
     }
@@ -353,9 +395,8 @@ fn apply_value(mask: u64, id: u32, base: u32) -> u32 {
     let n = u64::from(base);
     let value = match id {
         0..=5 => (n * 100 + (100 + p) / 2) / (100 + p),
-        7 | 8 | 12 | 13 | 19 | 20 | 26 | 27 | 33 | 34 | 39 | 40 | 45 | 46 | 52 | 53 => {
-            (n * (100 - p) + 50) / 100
-        }
+        7 | 8 | 12 | 13 | 19 | 20 | 26 | 27 | 33 | 34 | 39 | 40 | 45 | 46 | 52 | 53 | 59 | 60
+        | 64 | 65 => (n * (100 - p) + 50) / 100,
         10 => n * (100 + p) / 100,
         _ => (n * (100 + p) + 50) / 100,
     };
@@ -615,5 +656,21 @@ mod tests {
                 assert_eq!(civ_troop_stat(0, other, object, stat, 100.), 100.);
             }
         }
+    }
+
+    #[test]
+    fn faith_groups_cross_the_word_boundary() {
+        let priest = 31 << 27;
+        assert_eq!(civ_points_extended(0, priest, 0), 34);
+        assert_eq!(civ_points_extended(0, 0, 31), 32);
+        assert_eq!(civ_points_extended(0, priest, 31), 66);
+        assert!(civ_valid_extended(2, 0, 0, priest, 31));
+        assert!(!civ_valid_extended(2, 0, 0, priest, 32));
+        assert!(!civ_valid_extended(2, 0, 1, 0, 0));
+        assert_eq!(civ_faith(priest, 0, false, 3, 8.), 9.6);
+        assert_eq!(civ_faith(priest, 0, true, 3, 8.), 8.);
+        assert_eq!(civ_faith(0, 31, true, 0, 100.), 70.);
+        assert_eq!(civ_faith(0, 31, true, 1, 200.), 160.);
+        assert_eq!(civ_faith(priest, 0, false, 4, 100.), 120.);
     }
 }

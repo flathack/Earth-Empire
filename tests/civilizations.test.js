@@ -736,10 +736,11 @@ for(const profile of ['EE','AoC'])test(profile+' mixed v7/v8 lobby preserves bot
 
 test('independent groups combine under the same 100 point budget',()=>{
   let counts=[1]
-  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044]]){
+  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481]]){
     const next=[]
     for(let selection=0;selection<2**width;selection++){
-      const mask=start>=32&&selection?[0,selection*2**(start-32)]:start===26&&selection?[selection%64*2**26,selection>>6]:selection*2**start
+      let mask=0
+      for(let i=0;i<width;i++)if(selection&(1<<i))mask=toggleBonus(mask,start+i)
       const cost=points(mask)
       assert.ok(cost>=0)
       counts.forEach((count,prior)=>{
@@ -809,4 +810,39 @@ for(const profile of ['EE','AoC'])test(profile+' workshop choices validate both 
   await back.join({token,solo:true})
   assert.deepEqual((await back.state()).game.players[0].civilization,draft)
   await back.close()
+})
+
+for(const profile of ['EE','AoC'])test(profile+' third word changes invalidate ready votes and persist across restart',async t=>{
+  const host=await setup(t),a=await host.connect(),b=await host.connect()
+  const settings={profile,startEpoch:4,civilizations:'custom'}
+  const {token}=await a.join({lobby:true,settings})
+  await b.join()
+  const draft={...custom(profile,[1,2**31,1]),version:11}
+  const changed={...draft,mask:[1,2**31,17]}
+  for(const mask of [[0,0,0],[0,2**31],[0,0,32],[1,1,1,1],[0,2**32,1],[0,0,-1],[1,0,0.5],[1,0,null],[0,31*2**27,32],[0,127*2**20,1]])
+    await a.reject(pick({...draft,mask}))
+  a.send(pick(draft))
+  b.send(pick(custom(profile,1)))
+  await b.state(s=>s.lobby?.chosen.every(Boolean))
+  b.send(ready)
+  await a.state(s=>s.lobby?.ready[1])
+  a.send(pick(changed))
+  await a.state(s=>s.lobby?.choices[0]?.mask[2]===17&&!s.lobby.ready[1])
+  b.send(ready)
+  await a.state(s=>s.lobby?.ready[1])
+  a.send(ready)
+  await a.state(s=>s.lobby?.ready.every(Boolean))
+  a.send(begin)
+  const {game}=await a.state(s=>!s.lobby)
+  assert.deepEqual(game.players[0].civilization,changed)
+  await a.close()
+  await b.close()
+  await host.stop()
+  const saved=JSON.parse(await host.snapshot())
+  checkSave(saved)
+  assert.equal(checksum(replay(saved.replay,saved.game.tick)),checksum(saved.game))
+  await host.start()
+  const back=await host.connect()
+  await back.join({token})
+  assert.deepEqual((await back.state()).game.players[0].civilization,changed)
 })

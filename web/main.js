@@ -38,7 +38,7 @@ import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarri
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
+import {wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,rangeLabel,templeTraining,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {hasBonus,modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
@@ -480,7 +480,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p),game.forts,p)
     if(e.type==='temple')$('info').textContent+=(lang==='de'?' · Schutzradius ':' · Protection radius ')+templeRadius(p)+' m'
     if(specialist(e.type)){
-      $('info').textContent+=' · '+t('Reichweite')+' '+faithRange(p,e.type)+' m'
+      $('info').textContent+=' · '+t('Reichweite')+' '+rangeLabel(p,e.type)
       if(e.type==='prophet')$('info').textContent+=(lang==='de'?' · Energie ':' · Energy ')+e.power+'/100'
       if(e.order?.type==='invoke'||e.order?.type==='convert')
         $('info').textContent+=(lang==='de'?' · Wirkt in ':' · Casting ')+(e.order.left/10).toFixed(1)+' s'
@@ -809,7 +809,8 @@ function refresh(){
     if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
   }
   if(e.type==='temple'){
-    for(const [kind,spec] of Object.entries(specialists)){
+    for(const kind of Object.keys(specialists)){
+      const spec=templeTraining(p,kind)
       const train=action(kind,names[kind]+' · '+spec.price.food+' '+names.food+' + '+spec.price.gold+' '+names.gold,
         ()=>send('train',{kind}),kind)
       train.title='♥ '+faithHealth(p,kind)+' · '+spec.ticks/10+' s'
@@ -937,7 +938,7 @@ function refresh(){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action('research',tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.fortRank?fortEffect(tech.fortRank,lang):tech.site==='temple'?faithLabel(tech,lang):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.fortRank?fortEffect(tech.fortRank,lang):tech.site==='temple'?faithLabel(tech,lang,p):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')
