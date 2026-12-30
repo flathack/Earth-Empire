@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {command,createGame,step,withRoles} from '../src/sim.js'
+import {command,createGame,step,hostile,withRoles} from '../src/sim.js'
 import {checkpoint,checksum,recordFrom,recordOrder,replay} from '../src/replay.js'
 import {updateVision,playerView} from '../src/visibility.js'
 import {checkSave,encodeMatch} from '../src/saves.js'
 import {initialStances} from '../web/diplomacy.js'
 import {advanceWonders} from '../src/wonders.js'
 import {wonderTypes,wonders} from '../web/wonders.js'
+import {babelTargets,populationDelta,wonderSight,wonderStep} from '../web/wonder-effects.js'
 import {settingsFor} from '../web/epochs.js'
 import {structureID,targetFamily} from '../src/damage.js'
 
@@ -138,5 +139,95 @@ for(const profile of ['EE','AoC']){
       assert.equal(game.wonderVictory,true)
       assert.deepEqual(game.wonderClocks,[{members:1,elapsed:end}])
     }
+  })
+}
+
+// Probe effects on a copy so the replay contains only real construction orders.
+function checkEffect(original,kind,active){
+  const game=structuredClone(original)
+  const add=(type,owner=0)=>{
+    const entity={id:game.nextId++,type,owner,x:0,z:0,hp:50,maxHp:100}
+    game.entities.push(entity)
+    return entity
+  }
+  switch(kind){
+    case 'babel': {
+      const priest=add('priest'),target=add('soldier',1),extra=add('soldier',1)
+      assert.deepEqual(babelTargets(game,priest,target,hostile),active?[extra]:[])
+      break
+    }
+    case 'ishtar': {
+      const tower=add('tower')
+      wonderStep(game)
+      assert.equal(tower.maxHp,active?150:100)
+      break
+    }
+    case 'zeus': {
+      const worker=add('villager')
+      game.tick+=10-game.tick%10
+      wonderStep(game)
+      assert.equal(worker.hp,active?51:50)
+      break
+    }
+    case 'alexandria':
+      assert.equal(wonderSight(game,0,add('tower',1)),active)
+      break
+    case 'pharos':
+      assert.equal(wonderSight(game,0,add('boat',1)),active)
+      break
+    case 'colosseum':
+      assert.deepEqual([populationDelta(game,0),populationDelta(game,1)],active?[5,-5]:[0,0])
+      break
+    default: assert.fail(kind)
+  }
+}
+
+for(const profile of ['EE','AoC'])for(const kind of wonderTypes){
+  test(profile+' '+kind+' duplicate completion and effects with and without wonder victory',()=>{
+    for(const enabled of [false,true]){
+      const game=createGame(2,{profile,startEpoch:14,stock:'deathmatch',worldLimit:200,
+        ...(enabled?{wonderTarget:2,wonderSeconds:60}:{})})
+      const data={version:1,seats:['a','b'],game,fog:updateVision(game)}
+      data.replay=recordFrom(game,data.fog)
+      const sites=[]
+      for(const order of [build(kind),{...build(kind),x:-3.125}]){
+        assert.equal(command(game,0,order),null)
+        const site=game.entities.at(-1)
+        assert.deepEqual([site.x,site.z],[order.x,order.z])
+        sites.push(site)
+        recordOrder(data,0,sites.length,order)
+        checkEffect(game,kind,sites.length===2)
+        for(let i=0;i<2000&&site.buildLeft;i++){
+          assert.deepEqual(game.wonderClocks??[],[])
+          step(game)
+        }
+        assert.equal(site.buildLeft,0)
+        checkEffect(game,kind,true)
+      }
+      assert.deepEqual(game.wonderClocks??[],enabled?[{members:1,elapsed:1}]:[])
+      advance(game,598)
+      assert.equal(game.winner,null)
+      step(game)
+      assert.equal(game.winner,enabled?0:null)
+      assert.deepEqual(game.wonderClocks??[],enabled?[{members:1,elapsed:600}]:[])
+      data.fog=updateVision(game,data.fog)
+      checkSave(data)
+      assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+      sites[0].hp=0
+      checkEffect(game,kind,true)
+      sites[1].hp=0
+      checkEffect(game,kind,false)
+    }
+  })
+
+  test(profile+' '+kind+' six is a victory setting, a seventh foundation is accepted',()=>{
+    const game=createGame(2,{profile,...options,wonderTarget:6})
+    for(const [x,z] of [[-23.837,9.883],[-3.125,9.883],[-34.8,11.38],[-34.64,23.91],
+      [-34.34,35.6],[-20.8,34.9],[-6.85,36.16]]){
+      const order={...build(kind),x,z}
+      assert.equal(command(game,0,order),null)
+      assert.equal(command(game,0,order),'occupied')
+    }
+    assert.equal(game.entities.filter(e=>e.type===kind&&e.buildLeft).length,7)
   })
 }
