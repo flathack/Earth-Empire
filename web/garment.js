@@ -6,46 +6,130 @@ export const finishes={
   cloth:[.94,0,1],leather:[.65,0,.26],metal:[.37,.78,.08],
   skin:[.59,0,.08],hair:[.84,0,.36],wood:[.73,0,.45]
 }
+// Two tileable normal maps in one linear texture. Store slopes so mip levels
+// average towards a flat surface. RG = plain weave, BA = pebbled hide / pores.
+function grainMap(){
+  const n=128,linen=new Float32Array(n*n),hide=new Float32Array(n*n)
+  let seed=317
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const index=(x,y)=>(x&(n-1))+n*(y&(n-1))
+  const tau=Math.PI*2
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const u=tau*x/n,v=tau*y/n
+    const warp=8*u+.21*Math.sin(3*v)+.14*Math.sin(v+u*4)
+    const weft=8*v+.23*Math.sin(2*u)+.12*Math.cos(3*u-v)
+    const over=.5+.46*Math.cos(warp)*Math.cos(weft)
+    linen[index(x,y)]=over*Math.cos(2*warp)+(1-over)*Math.cos(2*weft)+.21*random()
+    hide[index(x,y)]=random()
+  }
+  // Randomly spaced, rounded high spots with narrow creases in between.
+  for(let i=0;i<740;i++){
+    const cx=n*random(),cy=n*random(),radius=2+random()*5
+    for(let y=Math.floor(cy-radius);y<=cy+radius;y++)for(let x=Math.floor(cx-radius);x<=cx+radius;x++){
+      const cap=1-((x-cx)**2+(y-cy)**2)/(radius*radius)
+      const j=index(x,y)
+      hide[j]=Math.max(hide[j],cap*2)
+    }
+  }
+  const channels=[[linen,0],[hide,2]]
+  const bytes=new Uint8ClampedArray(n*n*4)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const offset=4*index(x,y)
+    for(const [field,k] of channels){
+      bytes[offset+k]=128+56*(field[index(x+1,y)]-field[index(x-1,y)])
+      bytes[offset+k+1]=128+56*(field[index(x,y+1)]-field[index(x,y-1)])
+    }
+  }
+  const map=new T.DataTexture(new Uint8Array(bytes.buffer),n,n)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}
+let grain
 export const surface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
 surface.onBeforeCompile=shader=>{
-  const common='varying vec3 finishParams; varying vec3 localPoint;\n'
+  shader.uniforms??={}
+  shader.uniforms.garmentGrain={value:grain??=grainMap()}
+  const common='varying vec3 finishParams; varying vec3 localPoint; varying vec3 restNormal;\n'
   shader.vertexShader=common+'attribute vec3 finish;\n'+shader.vertexShader.replace(
-    '#include <begin_vertex>','#include <begin_vertex>\nfinishParams=finish;localPoint=position;')
-  shader.fragmentShader=common+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-    vec2 weaveUV=vec2(localPoint.x+localPoint.z*.71,localPoint.y)*680.;
-    vec2 fade=1.-smoothstep(vec2(.6),vec2(3.14),fwidth(weaveUV));
-    float thread=dot(fade,sin(weaveUV))*.064;
-    float yarn=sin(38.*localPoint.y+sin(21.*localPoint.x))*sin(43.*(localPoint.x-localPoint.z));
-    float wear=sin(201.*localPoint.y+14.*sin(18.*localPoint.z))*cos(131.*localPoint.x);
+    '#include <begin_vertex>','#include <begin_vertex>\nfinishParams=finish;localPoint=position;restNormal=normal;')
+  shader.fragmentShader=common+'uniform sampler2D garmentGrain;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    vec3 footprint=fwidth(localPoint);
+    float pixel=max(footprint.x,max(footprint.y,footprint.z));
+    float fineFade=1.-smoothstep(.0008,.0018,pixel);
+    float grainFade=1.-smoothstep(.0012,.0045,pixel);
+    float foldFade=1.-smoothstep(.012,.036,pixel);
+    float clothMask=step(.8,finishParams.z);
+    // Long gathers fan out below the belt. Shorter diagonal creases
+    // bunch up where the tunic is cinched. Heights are in metres.
+    vec3 p=localPoint;
+    float waist=1.-smoothstep(.04,.26,abs(p.y-1.01));
+    float gather=sin(61.*p.x+34.*p.z+1.6*sin(9.*p.y+12.*p.z))
+                +.63*sin(53.*p.z-36.*p.x+1.1*cos(13.*p.y+9.*p.x));
+    float crease=sin(74.*p.y+4.*sin(9.*p.x+3.*p.z)+.68*gather);
+    float drape=.0034*gather+.0038*waist*crease;
+    float yarn=sin(38.*p.y+sin(21.*p.x))*sin(43.*(p.x-p.z))*foldFade;
+    float wear=sin(201.*p.y+14.*sin(18.*p.z))*cos(131.*p.x)*(1.-smoothstep(.003,.009,pixel));
     // Material classes are separated by their existing finish parameters:
     // skin (.59,0,.08), hair (.84,0,.36), leather (.65,0,.26), metal (.37,.78,.08).
     float skinMask=(1.-step(.1,finishParams.y))*smoothstep(.54,.58,finishParams.x)*(1.-smoothstep(.61,.64,finishParams.x));
     float hairMask=(1.-step(.1,finishParams.y))*smoothstep(.80,.82,finishParams.x)*(1.-smoothstep(.86,.89,finishParams.x));
     float leatherMask=(1.-step(.1,finishParams.y))*smoothstep(.63,.64,finishParams.x)*(1.-smoothstep(.66,.68,finishParams.x));
     float metalMask=step(.5,finishParams.y);
-    vec3 footprint=fwidth(localPoint);
-    float fineFade=1.-smoothstep(.0012,.004,max(footprint.x,max(footprint.y,footprint.z)));
+
     float skinPore=sin(localPoint.x*920.+localPoint.z*640.+sin(localPoint.y*780.))
       *sin(localPoint.y*1010.+localPoint.x*530.+cos(localPoint.z*870.));
-    float skinMottle=sin(localPoint.x*47.+localPoint.z*33.+sin(localPoint.y*53.));
+    float skinMottle=sin(localPoint.x*47.+localPoint.z*33.+sin(localPoint.y*53.))*foldFade;
     float hairStrand=sin((localPoint.x*1.4+localPoint.z)*1280.+sin(localPoint.y*190.)*2.1)
       *sin(localPoint.y*410.+localPoint.x*330.);
     float leatherGrain=sin(localPoint.x*520.+sin(localPoint.y*430.))
       *sin(localPoint.y*610.+localPoint.z*370.);
     float metalBrush=sin(localPoint.y*940.+sin(localPoint.x*310.)*2.3)
       *sin(localPoint.x*220.+localPoint.z*180.);
+    float grainHeight=.00009*hairMask*hairStrand+.00004*metalMask*metalBrush;
     diffuseColor.rgb*=1.+wear*.06*(finishParams.z+finishParams.y);
-    diffuseColor.rgb*=1.+finishParams.z*(thread+.056*yarn);
+    diffuseColor.rgb*=1.+clothMask*(.056*yarn+25.*drape*foldFade);
     diffuseColor.rgb*=1.+skinMask*(skinPore*fineFade*.13+skinMottle*.045);
-    diffuseColor.rgb*=1.+hairMask*(hairStrand*fineFade*.16+.035*sin(localPoint.y*670.));
+    diffuseColor.rgb*=1.+hairMask*(fineFade*(hairStrand*.16+.035*sin(localPoint.y*670.)));
     diffuseColor.rgb*=1.+leatherMask*leatherGrain*fineFade*.08;
     diffuseColor.rgb*=1.+metalMask*metalBrush*fineFade*.055;
     float roughnessFactor=clamp(finishParams.x+.025*yarn
-      +skinMask*(skinPore*fineFade*.16+skinMottle*.04)
+      +skinMask*(.08+skinPore*fineFade*.09+skinMottle*.04)
       +hairMask*hairStrand*fineFade*.1
       +leatherMask*leatherGrain*fineFade*.09
       +metalMask*metalBrush*fineFade*.08,.23,1.);
-  `).replace('#include <metalnessmap_fragment>','float metalnessFactor=finishParams.y;')
+  `).replace('#include <metalnessmap_fragment>','float metalnessFactor=finishParams.y;').replace('#include <normal_fragment_maps>',`
+    #include <normal_fragment_maps>
+    // The projected height gradient follows both the skinned and instanced
+    // pose. Take derivatives before applying any screen-space LOD weights.
+    vec3 dpdx=dFdx(localPoint),dpdy=dFdy(localPoint);
+    vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+    vec3 rx=cross(dy,normal),ry=cross(normal,dx);
+    float det=dot(dx,rx);
+    vec2 slope=vec2(dFdx(drape),dFdy(drape))*foldFade*clothMask;
+    slope+=vec2(dFdx(grainHeight),dFdy(grainHeight))*fineFade;
+    // Blend all three projections in rest space to avoid stretched threads
+    // at the sides of limbs. Texture gradients are per metre of rest pose.
+    if(grainFade>0. && clothMask+leatherMask+skinMask>0.){
+      vec3 weight=restNormal*restNormal;
+      weight/=max(dot(weight,vec3(1.)),.0001);
+      float scale=16.+skinMask*25.;
+      vec3 tile=localPoint*scale,tx=dpdx*scale,ty=dpdy*scale;
+      vec4 gx=(textureGrad(garmentGrain,tile.zy,tx.zy,ty.zy)-128./255.)*weight.x;
+      vec4 gy=(textureGrad(garmentGrain,tile.xz,tx.xz,ty.xz)-128./255.)*weight.y;
+      vec4 gz=(textureGrad(garmentGrain,tile.xy,tx.xy,ty.xy)-128./255.)*weight.z;
+      vec3 weave=vec3(gz.r+gy.r,gz.g+gx.g,gx.r+gy.g);
+      vec3 pebble=vec3(gz.b+gy.b,gz.a+gx.a,gx.b+gy.a);
+      vec3 grainSlope=(weave*(.37*clothMask)+pebble*(.42*leatherMask+.14*skinMask))*grainFade;
+      slope+=vec2(dot(grainSlope,dpdx),dot(grainSlope,dpdy));
+    }
+    // Suppress singularities on edge-on triangles and collapsed joints.
+    vec3 gradient=sign(det)*(rx*slope.x+ry*slope.y)/max(abs(det),1.e-12);
+    normal=normalize(normal-gradient*inversesqrt(1.+3.*dot(gradient,gradient)));
+  `)
 }
 
 const alloys=new Set([0x8e613b,0x64666a,0x66696c,0x7d7e76,0xc19653,0xb48b49,0x586069,0xb3b6ae,0x9c6d3c,0x87623c])

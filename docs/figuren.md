@@ -1,5 +1,18 @@
 # Bürger und Soldaten der Flusssiedlung
 
+## Figuren in der Spielansicht
+
+[Vorher links und überarbeitet rechts](bilder/figuren/vergleich317.jpg) zeigt dieselben drei Spielmodelle in einer Testszene, mit unverändertem Licht und Blickwinkel. Die Bilder stammen aus Chromium mit WebGL 2 bei 1500 × 950 Pixeln. Für den Vergleich bei laufendem Server `node tests/portrait.mjs detail` ausführen. Die Aufnahmen liegen in `build/people/detail`.
+
+- Schulter, Taille, Arm, Knie, Wade und Schuh haben schmalere Querschnitte. Augen, Wangen, Kinn und Haaransatz sind am deutlichsten in der Nahansicht zu sehen.
+- Im Stand verschiebt die Figur ihr Gewicht, atmet und schaut sich mit Pausen um. Die Einheitennummer versetzt die Bewegungen zeitlich. Hände folgen weiter dem Werkzeug. Beim Gehen überbrückt der Gang kurze Pausen der Positionsinterpolation.
+- Eine gemeinsame Textur von 128 × 128 Pixeln enthält zwei Normalmaps. Rot und Grün beschreiben die Neigung der Webstruktur, Blau und Alpha die Struktur von Leder und Haut. Die Projektion im unverbogenen Modell folgt der Bewegung. Mipmaps reduzieren Flimmern in der Ferne.
+- Die Füße sind auf ebenem Boden geprüft. Eine individuelle Ausrichtung am Hang und feinere Gesichtsanimationen fehlen. Die Modelle erreichen noch keinen Fotorealismus.
+
+Die Tests in `tests/person-motion.test.js`, `tests/rig-shoulder.test.js` und `tests/garment.test.js` prüfen Bewegungsablauf, Gelenke und Material. `tests/person-epochs-live.mjs` prüft die Epochenwechsel im Browser.
+
+## Frühere Vergleichsaufnahmen
+
 Die Aufnahmen zeigen den Browser-Renderer. In der Siedlung bleiben Kamera, Kriegsnebel und Spieloberfläche aktiv. Die drei Zoomstufen verwenden denselben Blickpunkt am Ufer und eine ACES-Belichtung von 1,15.
 
 | Abstand zum Kameraziel | Vorher | Mit Gelenkmodell |

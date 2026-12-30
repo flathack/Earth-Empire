@@ -77,35 +77,40 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
   const ranged=soldier&&style.ranged
   root.userData={gear:soldier?gear:null,ranged}
   const prophet=unit==='prophet',clergy=prophet||unit==='priest'
-  const linen=clergy?(prophet?0x493c6b:0xeee1c4):[0xa58c67,0x887152,0xc0ad8e][id%3]
+  const linen=clergy?(prophet?0x493c6b:0xeee1c4):[0x947451,0x806344,0xb6a687][id%3]
   const skin=[0xad7754,0xc58a63,0x935e40][id%3], leather=0x503321
   const hair=[0x30231c,0x472e1c,0x251d18][id%3]
   const bronze=0x8e613b
   const makeParts=()=>sectionBuilder(level,skin,hair)
   const torso=makeParts(),shape=torso.profile
-  shape(soldier?style.coat:linen,[
-    [ranged?.817:.65,.222,.17],[ranged?.846:.68,.218,.167],[.86,.21,.162],[.923,.196,.146],[.978,.166,.119],[1.04,.158,.113],
-    [1.055,.186,.139],[1.088,.18,.13],[1.19,.196,.137],[1.32,.206,.132],[1.385,.24,.124],[1.41,.198,.104],[1.44,.125,.088],[1.45,.063,.071]
-  ],28,.042)
-  if(!ranged)shape(team,[[.655,.226,.173],[.687,.222,.171]],28,.042)
+  // Ease the tunic over the rib cage and let it bunch just above the belt.
+  // Keep the neckline, belt hardware and weapon grips in their rest frames.
+  const cloth=soldier?style.coat:linen
+  shape(cloth,[
+    [ranged?.817:.65,.222,.17],[ranged?.846:.68,.218,.167],[.86,.199,.151],[.923,.18,.135],[.978,.166,.119],[1.04,.158,.113],
+    [1.052,.177,.133],[1.067,.18,.134],[1.091,.167,.123],[1.14,.167,.13],[1.19,.176,.134],[1.27,.19,.139],
+    [1.32,.196,.137],[1.353,.203,.13],[1.38,.194,.118],[1.411,.162,.106],[1.44,.125,.088],[1.45,.063,.071]
+  ],28,.047)
+  if(!ranged)shape(team,[[.66,.226,.173],[.679,.222,.171]],28,.042)
   shape(leather,[[.974,.178,.134],[1.04,.169,.128]])
   if(level!==0)shape(bronze,[[.981,.035,.01,0,.136],[1.029,.035,.01,0,.133]],8)
-  shape(skin,[[1.395,.073,.075],[1.535,.064,.071]])
+  shape(skin,[[1.395,.085,.075],[1.443,.063,.063,0,-.013],[1.475,.054,.056,0,-.009],
+    [1.503,.052,.054,0,-.005],[1.545,.061,.064]],18)
   if(level===0){
     torso.add(head(skin,hair,id,soldier&&!style.early),finishes.skin)
     decorate(shape,soldier?style:{ranged:false},soldier?style.coat:linen,id%2?1:-1)
   }else{
     shape(skin,[
-      [1.485,.036,.059,0,.043],[1.516,.074,.094,0,.016],[1.578,.092,.104],
-      [1.637,.095,.105,0,-.006],[1.707,.081,.095,0,-.012],[1.743,.01,.004]
+      [1.485,.036,.059,0,.043],[1.516,.063,.094,0,.016],[1.578,.078,.099],
+      [1.637,.081,.105,0,-.006],[1.707,.069,.095,0,-.012],[1.743,.01,.004]
     ],16)
     shape(skin,[[1.565,.018,.016,0,.105],[1.581,.017,.024,0,.108],[1.622,.01,.007,0,.098]],8)
     for(const s of [-1,1]){
-      shape(hair,[[1.597,.015,.006,s*.041,.091],[1.607,.021,.005,s*.041,.092]],8)
-      shape(skin,[[1.541,.008,.013,s*.095],[1.59,.015,.024,s*.094],[1.61,.004,.014,s*.09]],8)
+      shape(hair,[[1.586,.012,.005,s*.031,.091],[1.594,.016,.005,s*.031,.092]],8)
+      shape(skin,[[1.541,.008,.013,s*.078],[1.59,.015,.024,s*.079],[1.61,.004,.014,s*.077]],8)
     }
-    shape(hair,[[1.535,.084,.063,0,-.05],[1.63,.105,.094,0,-.025],[1.682,.098,.124,0,-.008],[1.739,.066,.076],[1.76,0,0]],20,.052)
-    if(id%3!==1)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.074,.066,0,.04],[1.55,.085,.064,0,.032]],12)
+    shape(hair,[[1.535,.071,.063,0,-.05],[1.63,.089,.094,0,-.025],[1.682,.087,.119,0,-.008],[1.739,.066,.076],[1.76,0,0]],20,.052)
+    if(id%3!==1)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.062,.066,0,.04],[1.55,.071,.064,0,.032]],12)
   }
   if(clergy){
     shape(team,[[1.305,.236,.146],[1.365,.264,.141],[1.414,.222,.12],[1.465,.074,.082]],24,.043)
@@ -157,30 +162,30 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
   }
   for(const s of [-1,1]){
     const thigh=makeParts(),calf=makeParts()
-    thigh.profile(soldier?style.pants:0x604733,[[-.478,.055,.061],[-.452,.068,.078],[-.41,.071,.079],[-.35,.064,.074],[-.22,.072,.077],[-.08,.078,.086],[0,.071,.084]])
-    calf.profile(ranged?style.pants:skin,[[-.39,.04,.05],[-.26,.051,.056,0,-.012],[-.14,.067,.074,0,-.018],[.023,.052,.059],[.05,.036,.039]])
-    calf.profile(soldier?style.boots:leather,[[-.4,.051,.056],[-.255,.059,.069,0,-.01]])
+    thigh.profile(soldier?style.pants:0x56402e,[[-.478,.046,.054],[-.452,.055,.063],[-.41,.057,.068],[-.35,.053,.064],[-.24,.063,.076],[-.15,.077,.085],[-.08,.081,.094],[0,.076,.089]],14,.035)
+    calf.profile(ranged?style.pants:skin,[[-.39,.034,.044],[-.29,.038,.045,0,-.008],[-.23,.047,.055,-s*.004,-.016],[-.16,.056,.064,-s*.005,-.019],[-.11,.055,.063,0,-.018],[-.064,.047,.054,0,-.008],[.023,.045,.053],[.05,.036,.039]])
+    calf.profile(soldier?style.boots:leather,[[-.4,.046,.054],[-.35,.044,.052],[-.29,.047,.056,0,-.01],[-.255,.051,.06,0,-.01]])
     if(soldier&&(ranged||style.plated)){
       calf.profile(style.plated?0x64666a:style.boots,[[-.298,.062,.071,0,-.01],[-.119,.077,.081,0,-.012]])
     }
     if(level===0){
-      for(const y of [-.34,-.31,-.27])calf.profile(0x604733,[[y,.062,.07,0,-.008],[y+.011,.062,.07,0,-.008]])
+      for(const y of [-.34,-.31,-.27])calf.profile(0x604733,[[y,.053,.062,0,-.008],[y+.009,.054,.063,0,-.008]])
     }
     if(era===3)
       calf.profile(0x2d3535,[[-.335,.064,.073,0,-.012],[-.3,.078,.084,0,-.014],[-.19,.079,.085,0,-.018],[-.155,.062,.07,0,-.018]],14,0,finishes.cloth)
     if(level!==2){
       const pants=soldier?style.pants:0x604733
-      thigh.profile(pants,[[-.492,.022,.028],[-.474,.062,.07],[-.449,.072,.082],[-.434,.071,.078]])
-      thigh.profile(leather,[[-.468,.068,.077],[-.455,.073,.082]],16)
+      thigh.profile(pants,[[-.488,.022,.028],[-.471,.053,.062],[-.449,.059,.069],[-.434,.058,.068]])
+      thigh.profile(leather,[[-.468,.056,.066],[-.459,.06,.069]],16)
     }
     const foot=makeParts()
-    foot.profile(0x35261b,[[-.455,.066,.135,0,.05],[-.418,.07,.137,0,.05],[-.38,.054,.084,0,.018],[-.347,.045,.045]])
-    if(level===0)foot.profile(0x251e19,[[-.455,.066,.135,0,.05],[-.44,.069,.136,0,.05]])
+    foot.profile(0x35261b,[[-.455,.054,.135,0,.05],[-.434,.056,.135,0,.05],[-.419,.055,.128,-s*.002,.046],[-.404,.05,.106,-s*.004,.032],[-.383,.046,.078,0,.013],[-.347,.041,.048]],16)
+    if(level===0)foot.profile(0x251e19,[[-.455,.055,.135,0,.05],[-.441,.058,.136,0,.05]],16)
     const boot=foot.finish()
     boot.geometry.translate(0,.38,0)
     boot.position.y=-.38
     const leg=thigh.finish(),shin=calf.finish()
-    leg.position.set(s*.098,.89,0);shin.position.y=-.435;shin.add(boot);leg.add(shin);root.add(leg)
+    leg.position.set(s*.087,.89,0);shin.position.y=-.435;shin.add(boot);leg.add(shin);root.add(leg)
   }
   const body=torso.finish()
   body.geometry.translate(0,-.96,0)
@@ -188,26 +193,26 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
   root.add(body)
   for(const s of [-1,1]){
     const arm=makeParts(),forearm=makeParts()
-    arm.profile(ranged?style.sleeve:skin,[[-.326,.048,.048],[-.18,.06,.065],[0,.061,.064]])
-    arm.profile(soldier?style.sleeve:linen,[[-.199,.073,.08],[-.063,.084,.088],[.01,.082,.084],[.034,.065,.067],[.052,.036,.034],[.057,0,0]],16,.055)
-    arm.profile(team,[[-.202,.074,.085],[-.17,.08,.086]],16,.045)
+    arm.profile(ranged?style.sleeve:skin,[[-.326,.037,.039],[-.293,.038,.042],[-.25,.04,.043],[-.199,.049,.054,0,.003],[-.15,.052,.054],[0,.053,.057]])
+    arm.profile(soldier?style.sleeve:linen,[[-.199,.061,.067],[-.158,.058,.063],[-.108,.061,.068],[-.066,.067,.073],[-.027,.069,.074],[.004,.064,.07,-s*.005],[.023,.055,.061,-s*.013],[.041,.046,.049,-s*.026],[.057,.026,.034,-s*.049],[.062,0,0,-s*.069]],16,.047)
+    arm.profile(team,[[-.201,.063,.069],[-.182,.062,.068]],16,.045)
     if(level===0){
-      forearm.profile(skin,[[-.265,.032,.038],[-.17,.045,.051],[-.092,.056,.055],[.03,.047,.05]])
+      forearm.profile(skin,[[-.265,.029,.035],[-.182,.034,.038],[-.112,.043,.045,0,.004],[-.069,.046,.047,0,.004],[-.016,.039,.043],[.029,.037,.039]])
       forearm.add(palm(skin,s,soldier||s>0&&!!tool),finishes.skin)
-      arm.profile(0x604733,[[-.204,.075,.087],[-.195,.076,.087]],16,.034)
-    }else forearm.profile(skin,[[-.388,.027,.035],[-.323,.042,.054],[-.26,.032,.038],[-.092,.056,.055],[.03,.047,.05]])
-    forearm.profile(leather,[[-.265,.037,.043],[-.22,.044,.052]])
+      arm.profile(0x604733,[[-.204,.064,.07],[-.196,.064,.07]],16,.034)
+    }else forearm.profile(skin,[[-.388,.027,.035],[-.323,.042,.054],[-.26,.032,.038],[-.092,.046,.048],[.03,.037,.041]])
+    forearm.profile(leather,[[-.265,.033,.039],[-.22,.036,.041]])
     if(ranged||soldier&&style.plated){
       forearm.profile(ranged?style.sleeve:0x66696c,[[-.27,.048,.052],[-.11,.064,.065],[.035,.051,.053]])
       if(style.futuristic||style.plated)arm.profile(style.futuristic?style.coat:0x7d7e76,
         [[-.109,.091,.096],[-.035,.096,.103],[.049,.077,.082],[.081,.013,.018]],16)
     }
     if(level===0&&!ranged&&!style.plated){
-      for(const y of [-.26,-.228])forearm.profile(0x76604a,[[y,.043,.049],[y+.005,.044,.05]])
+      for(const y of [-.26,-.228])forearm.profile(0x76604a,[[y,.037,.042],[y+.004,.038,.043]])
     }
     if(tool&&s>0)implement(forearm,tool,makeParts)
     const upper=arm.finish(),lower=forearm.finish()
-    upper.position.set(s*.208,.392,0);upper.rotation.z=s*.12
+    upper.position.set(s*(soldier?.189:.178),.392,0);upper.rotation.z=s*.12
     lower.position.y=-.296;upper.add(lower);body.add(upper)
     if(soldier){
       const kit=makeParts()
@@ -219,7 +224,7 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
       if(s>0&&gear==='bow')bowParts(tool,unit,makeParts)
     }
   }
-  if(gear==='bow'){
+  {
     const neck=new T.Bone()
     neck.name='archer-neck'
     neck.position.y=.49
@@ -387,19 +392,32 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
     return
   }
   const body=node.children[2]
-  const phase=gait(node,e,ms,moving)
+  const state=settings.get(node)
+  // The interpolator can be within its 2 cm stop tolerance for part of a
+  // server tick. Keep the planted foot until the next movement sample.
+  if(moving&&e.order?.type==='move')state.walkTime=ms
+  else if(!moving&&e.order?.type==='move'&&!e.order.target&&
+    ms>=state.walkTime&&ms-state.walkTime<=120)moving=true
+  else state.walkTime=undefined
+  const phase=gait(node,e,ms,moving,state)
   const firing=(e.order?.type==='attack'||e.order?.engage&&e.order.target)&&!moving
   const {gear,ranged}=node.userData
   const strike=firing?Math.max(0,Math.sin(ms*.00628))**5:0
   const labor=!moving&&!e.order?.returning&&['gather','build','repair'].includes(e.order?.type)
-  const state=settings.get(node)
   if(node.userData.mountedShooter){
     mountedShot(body,state.spec.unit,shot,ms,firing)
     return
   }
+  const neck=body.children[2]
   if(gear==='bow'){
     const phase=shot?Math.max(0,ms-shot.time)/(shot.cycle??400):1
     drawBow(body,state,phase,!!firing,node.userData.shootAngle??0)
+    // Keep the eye on target throughout the draw, even when drawBow
+    // reuses the previous arm pose during a hold.
+    if(node.userData.shootAngle===undefined){
+      if(!firing&&phase>=1)body.rotation.x=state.lean
+      neck.rotation.set(firing||phase<1?0:state.nod,firing||phase<1?-body.rotation.y:state.look,0)
+    }
     return
   }
   const tool=labor&&!gear?(e.order.type!=='gather'?'hammer':e.resource==='wood'?'axe':
@@ -409,7 +427,9 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
     renderRig(node,template(state.spec,state.level),state.level,surface)
   }
   const bend=labor?.23+.21*Math.cos(ms*.007):strike*.17
-  body.rotation.x=ranged?-.035*strike:bend
+  body.rotation.x=(ranged?-.035*strike:bend)+state.lean
+  if(neck)neck.rotation.set(state.nod-state.lean*.72,
+    moving?-.72*body.rotation.y:state.look,-.62*body.rotation.z)
   // The grip is solved in torso space. Breathing, facing, and detail
   // changes move the rig but leave these local joint rotations intact.
   if(ranged){
@@ -425,8 +445,9 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
   for(let i=0;i<2;i++){
     const s=i?1:-1,step=moving?s*Math.sin(phase):0
     const arm=body.children[i],fore=arm.children[0]
-    arm.rotation.x=-step*.27-(labor?bend*1.6:.08)-strike*.48
-    fore.rotation.x=gear?-1.5:-.16-bend
+    arm.rotation.x=-step*(gear?.27:.34)-(labor?bend*1.6:.08)-strike*.48+s*state.relax*.56
+    // Flex the elbow a little after the upper arm starts its forward swing.
+    fore.rotation.x=gear?-1.5:moving?-.32-.14*s*Math.sin(phase-.42):-.16-bend-s*state.relax
     if(tool&&i){
       const swing=(1+Math.cos(ms*.007))*.5
       arm.rotation.x=-1.05+.95*swing

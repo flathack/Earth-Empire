@@ -53,7 +53,7 @@ function skull(h,variant){
     const n=(next[k]-a[k])/(next[0]-a[0])*(b[0]-a[0])
     return blend(a[k],b[k],t*t*(3-2*t))+t*(1-t)*((1-t)*m-t*n)
   }
-  return [coord(1)*(1+(variant-1)*.056*bell(h+57,65)),coord(2),coord(3)]
+  return [coord(1)*(.956+(variant-1)*.056*bell(h+57,65)),coord(2),coord(3)]
 }
 
 export function head(skin,hair,id=0,helmet=false){
@@ -92,7 +92,7 @@ export function head(skin,hair,id=0,helmet=false){
       const edge=-79+.63*a+2*sin(.122*a)+21*ramp(a,54,71)
       const stubble=(1-ramp(h,edge-5,edge+7))*ramp(a,13,28)
       const chin=1-ramp(h,-91,-73)
-      const tint=variant===0 ? .9 : .79
+      const tint=variant===0 ? .86 : .52
       pigment.lerp(hairTone,max(stubble,chin)*tint)
     }
     return pigment
@@ -153,7 +153,7 @@ export function head(skin,hair,id=0,helmet=false){
     // rises towards the upper rim. The lobule is slightly inset.
     patch(18,7,(u,v,i,j)=>{
       const a=u*TAU,r=[.04,.28,.49,.62,.75,.88,1,.89][j]
-      const x=s*(79+r*11.8*sin(a)+7*r*cos(a)+[1,3,5,4,7,9,8,2][j])
+      const x=s*(76+r*11.8*sin(a)+7*r*cos(a)+[1,3,5,4,7,9,8,2][j])
       const y=1571+r*31.5*cos(a),z=-4+r*14.5*sin(a)-6.5*r*cos(a)
       const c=pink.clone().multiplyScalar([.38,.49,1,.68,.94,1.08,.88,.64][j])
       return [x,y,z,c]
@@ -163,7 +163,7 @@ export function head(skin,hair,id=0,helmet=false){
   for(const upper of [false,true]){
     patch(26,4,(u,v)=>{
       const x=(u-.5)*51,t=x/25.5,a=max(.016,1-t*t)
-      const split=-60-1.6*t*t-.68*bell(x,4.1)
+      const split=-60+1.4*t*t+.75*t-.68*bell(x,4.1)
       const h=split+v*a*(upper?4.7+1.85*bell(abs(x)-5,3):-6.82)
       const c=lip.clone().multiplyScalar(v===0 ? .38 : upper ? .82 : 1.04).lerp(skinTone,v**4)
       return [x,1590+h,face(x,h)+a*(1.9+2.89*sin(v*PI)-2.4*v),c]
@@ -174,10 +174,10 @@ export function head(skin,hair,id=0,helmet=false){
   const lift=helmet?2.3:variant===1?10:6
   patch(54,12,(u,v)=>{
     const a=TAU*u,t=cos(a)
-    const line=blend(-63,67,ramp(t,-.69,.75))-28*bell(t-.49,.17)+5*sin(3*a)+3*sin(7*a)+1.1*cos(28*a)
+    const line=blend(-63,53+7*variant,ramp(t,-.69,.75))-28*bell(t-.49,.17)+5*sin(3*a)+3*sin(7*a)+1.1*cos(28*a)
     const h=blend(line,144.98,1-(1-v)**1.39)
     const [width,front,back]=skull(h,variant)
-    const lock=.46*sin(29*a+5*v)+.26*cos(17*a+2*v)
+    const lock=.59*sin(29*a+8*v)+.26*cos(17*a+2*v)
     const pad=(3.7+lift*(.84+lock*.52))*(.27+.73*ramp(v,0,.24))*(1-v**4)
     const x=(width+pad)*sin(a)+lift*1.1*v*v
     const z=(front+back)*.5+((front-back)*.5+pad)*cos(a)

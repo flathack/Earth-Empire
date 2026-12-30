@@ -13,6 +13,8 @@ test('shoulder vertices blend between torso and upper arms without moving headge
     root.traverseVisible(node=>{if(node.isSkinnedMesh)skin=node})
     assert.ok(skin,unit)
     const idx=skin.geometry.attributes.skinIndex,w=skin.geometry.attributes.skinWeight,p=skin.geometry.attributes.position
+    const neck=skin.skeleton.bones.findIndex(b=>b.name==='archer-neck')
+    assert.ok(neck>=7,unit+' neck bone')
     const armWeights=new Map()
     let blended=0,first=-1,arm=-1,plain=-1
     for(let i=0;i<idx.count;i++){
@@ -21,16 +23,17 @@ test('shoulder vertices blend between torso and upper arms without moving headge
       if(bs[0]!==6)continue
       const y=p.getY(i),x=Math.abs(p.getX(i))
       if(y>1.5){
-        for(let j=1;j<4;j++)assert.ok(bs[j]<7||bs[j]===6,unit+' head bound to arm')
+        for(let j=1;j<4;j++)assert.ok(bs[j]<7||bs[j]===neck,unit+' head bound to arm')
+        assert.ok(ws[bs.indexOf(neck)]>=.95,unit+' head follows neck')
         continue
       }
-      const slot=bs.findIndex((bone,j)=>j>0&&bone>=7&&ws[j]>0)
+      const slot=bs.findIndex((bone,j)=>j>0&&bone>=7&&bone!==neck&&ws[j]>0)
       if(slot>0){
         blended++
         armWeights.set(bs[slot],Math.max(armWeights.get(bs[slot])??0,ws[slot]))
         assert.ok(ws[slot]>0&&ws[slot]<=.381,unit+' shoulder weight')
         assert.ok(y>=1.1&&y<=1.47&&x>=.1,unit+' shoulder location')
-        if(first<0){first=i;arm=bs[slot]}
+        if(first<0||ws[slot]>w.getY(first)){first=i;arm=bs[slot]}
       }else if(plain<0&&y>1.0&&y<1.3&&x<.08)plain=i
     }
     assert.ok(blended>0,unit+' has blended shoulders')
