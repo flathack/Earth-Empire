@@ -13,7 +13,7 @@ const UNIT: f64 = 0.35;
 // Up to 512² nodes use 18 bits for the index, a 1024 m diagonal at
 // 50 points/m uses 17 for the estimate, leaving 29 for the total.
 // Even a simple path visiting every node at 141 per edge fits in 26.
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Rank(u64);
 
 impl Rank {
@@ -48,28 +48,50 @@ fn estimate_cost(a: Point, b: Point) -> u32 {
     }
 }
 
+// A saved order only needs its number of completed slices. A cache miss
+// reconstructs the exact frontier before continuing. Never budget by time.
+const SLICE: usize = 8192;
+// Any simple path costs < 2^26. Store the incoming direction in the top
+// three bits instead of keeping a second 512² array per suspended search.
+const COST: u32 = (1 << 29) - 1;
+#[derive(Debug)]
+struct Frontier {
+    start: Point,
+    end: Point,
+    blocks: Vec<Obstacle>,
+    expanded: usize,
+    cost: Vec<u32>,
+    open: BinaryHeap<Reverse<Rank>>,
+}
+
+struct Slice {
+    completed: usize,
+    waiting: bool,
+}
+
 // Keep the two eight-bit direction masks separate for land and water.
 // Cache only the static terrain, never occupancy, targets or building data.
 #[derive(Debug, Default)]
 pub(super) struct Edges {
     key: Option<(Kind, f64, Vec<Point>)>,
     layers: [Vec<(u8, u8)>; 2],
+    pending: Vec<Frontier>,
 }
 
 impl Edges {
-    fn layer(&mut self, map: &Terrain, water: bool, n: usize) -> &mut [(u8, u8)] {
+    fn prepare_layer(&mut self, map: &Terrain, water: bool, n: usize) {
         // The seed is immutable. Native callers can edit other public fields.
         if !self.key.as_ref().is_some_and(|(kind, width, starts)| {
             *kind == map.kind && *width == map.width && *starts == map.starts
         }) {
             self.layers = Default::default();
+            self.pending.clear();
             self.key = Some((map.kind, map.width, map.starts.clone()));
         }
         let edges = &mut self.layers[water as usize];
         if edges.is_empty() {
             edges.resize(n * n, (0, 0));
         }
-        edges
     }
 }
 
@@ -196,7 +218,7 @@ impl Terrain {
                 }
             }
         }
-        self.route(start, land, true, &[], &stops)
+        self.route(start, land, true, &[], &stops, None)
             .map(|(_, stop)| stop)
     }
 
@@ -208,8 +230,27 @@ impl Terrain {
         water: bool,
         blocks: &[Obstacle],
     ) -> Option<Vec<Point>> {
-        self.route(start, end, water, blocks, &[end])
+        self.route(start, end, water, blocks, &[end], None)
             .map(|(path, _)| path)
+    }
+
+    /// Revision 3 land marches. None means another slice is needed.
+    /// Some(None) means the complete search failed to find a route.
+    pub fn march_slice(
+        &self,
+        start: Point,
+        end: Point,
+        blocks: &[Obstacle],
+        completed: u32,
+    ) -> Option<Option<Vec<Point>>> {
+        let mut slice = Slice {
+            completed: completed.min(31) as usize,
+            waiting: false,
+        };
+        let path = self
+            .route(start, end, false, blocks, &[end], Some(&mut slice))
+            .map(|(p, _)| p);
+        (!slice.waiting).then_some(path)
     }
 
     /// Join a just-computed land path in reverse stack order. The caller
@@ -262,6 +303,7 @@ impl Terrain {
         water: bool,
         blocks: &[Obstacle],
         stops: &[Point],
+        slice: Option<&mut Slice>,
     ) -> Option<(Vec<Point>, Point)> {
         stops.first()?;
         let legal = |a, b| clear(a, b, blocks, false) && self.segment(a, b, water);
@@ -284,16 +326,38 @@ impl Terrain {
         let root = axis(start[0]) + n * axis(start[1]);
         let index = blocks::Blocks::build(n, blocks);
         let mut cache = self.travel.lock().unwrap();
-        let edges = cache.layer(self, water, n);
-        let mut cost = vec![u32::MAX; n * n];
-        let mut prev = vec![root; n * n];
-        let mut open = BinaryHeap::new();
-        cost[root] = 0;
-        open.push(Reverse(Rank::new(root, 0, 0)));
+        cache.prepare_layer(self, water, n);
+        let weighted = slice.is_some();
+        let completed = slice.as_ref().map_or(0, |s| s.completed * SLICE);
+        let resume = if completed == 0 {
+            None
+        } else {
+            cache.pending.iter().position(|f| {
+                f.start == start && f.end == end && f.expanded == completed && f.blocks == blocks
+            })
+        };
+        let (mut cost, mut open, mut expanded) = if let Some(slot) = resume {
+            let f = cache.pending.remove(slot);
+            (f.cost, f.open, f.expanded)
+        } else {
+            let mut cost = vec![u32::MAX; n * n];
+            cost[root] = 0;
+            let mut open = BinaryHeap::new();
+            open.push(Reverse(Rank::new(root, 0, 0)));
+            (cost, open, 0)
+        };
+        let edges = &mut cache.layers[water as usize];
         while let Some(Reverse(rank)) = open.pop() {
             let (g, i) = rank.unpack();
-            if cost[i] != g {
+            if cost[i] & COST != g {
                 continue;
+            }
+            if weighted {
+                // All edge weights are positive. Mark settled nodes zero to
+                // prevent reopening and bound the whole search to n² pops
+                // of live entries, even for an unreachable island.
+                cost[i] &= !COST;
+                expanded += 1;
             }
             let a = if i == root { start } else { pos(i) };
             // The final segment is at most 5 m and each candidate is
@@ -308,7 +372,8 @@ impl Terrain {
                 let mut j = i;
                 while j != root {
                     path.push(pos(j));
-                    j = prev[j];
+                    let [dx, dz] = RING[(cost[j] >> 29) as usize];
+                    j = j.wrapping_add_signed(-(dx as isize + n as isize * dz as isize));
                 }
                 return Some((path, stop));
             }
@@ -329,7 +394,7 @@ impl Terrain {
                 }
                 let j = z * n + x;
                 let next = g + if dx * dz == 0. { 100 } else { 141 };
-                if cost[j] <= next {
+                if cost[j] & COST <= next {
                     continue;
                 }
                 let b = at(x, z);
@@ -355,10 +420,33 @@ impl Terrain {
                         continue;
                     }
                 }
-                cost[j] = next;
-                prev[j] = i;
+                debug_assert!(next < COST);
+                cost[j] = next | ((direction as u32) << 29);
                 let estimate = estimate_cost(b, end);
-                open.push(Reverse(Rank::new(j, next, estimate)));
+                // Weight 3/2 keeps the maximum diagonal below 2^17.
+                let priority = if weighted {
+                    estimate + estimate / 2
+                } else {
+                    estimate
+                };
+                open.push(Reverse(Rank::new(j, next, priority)));
+            }
+            if weighted && expanded == completed + SLICE && expanded < n * n && !open.is_empty() {
+                slice.unwrap().waiting = true;
+                if blocks.len() <= 4096 && open.capacity() <= 32768 {
+                    if cache.pending.len() >= 8 {
+                        cache.pending.remove(0);
+                    }
+                    cache.pending.push(Frontier {
+                        start,
+                        end,
+                        blocks: blocks.to_vec(),
+                        expanded,
+                        cost,
+                        open,
+                    });
+                }
+                return None;
             }
         }
         None
@@ -421,6 +509,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn suspended_march_rebuilds_after_eviction_and_obstacle_changes() {
+        let map = Terrain::new(1, 7, 8, 42).unwrap();
+        let start = [-365., -12.];
+        let goal = [365.375, -12.375];
+        assert_eq!(map.march_slice(start, goal, &[], 0), None);
+        let resumed = map.march_slice(start, goal, &[], 1).unwrap().unwrap();
+        assert_eq!(
+            map.march_slice(start, goal, &[], 1).unwrap().unwrap(),
+            resumed
+        );
+        let [x, z] = resumed[resumed.len() - 3];
+        let blocks = [[x, z, 1.5]];
+        assert_eq!(map.march_slice(start, goal, &[], 0), None);
+        let fresh = Terrain::new(1, 7, 8, 42).unwrap();
+        let changed = map.march_slice(start, goal, &blocks, 1);
+        assert_eq!(changed, fresh.march_slice(start, goal, &blocks, 1));
+        assert_ne!(changed, Some(Some(resumed)));
+        assert_eq!(map.march_slice(start, [0., 0.], &[], 0), Some(None));
     }
 
     #[test]

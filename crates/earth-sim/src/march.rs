@@ -155,6 +155,29 @@ pub extern "C" fn march_route_seat(
         32..=127 => 2,
         _ => 1,
     };
+    next_seat(tick, mask, issued, previous, limit)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn march_slice_seat(
+    tick: u32,
+    mask: u32,
+    issued: u32,
+    previous: u32,
+    marches: u32,
+) -> u32 {
+    // At most 24,576 live expansions per large wave, regardless of how
+    // many of the requested destinations can share a path.
+    next_seat(
+        tick,
+        mask,
+        issued,
+        previous,
+        if marches >= 32 { 3 } else { 4 },
+    )
+}
+
+fn next_seat(tick: u32, mask: u32, issued: u32, previous: u32, limit: u32) -> u32 {
     if issued >= limit || mask & 255 == 0 {
         return 8;
     }
@@ -186,5 +209,21 @@ fn march_route_slots_alternate_full_tables_and_reuse_spare_capacity() {
         }
         assert_eq!(march_route_seat(turn, 255, 4, previous, 0), 8);
         assert_eq!(march_route_seat(turn, 0, 0, 8, 0), 8);
+    }
+}
+
+#[test]
+fn three_slices_rotate_across_all_eight_seats() {
+    for mask in 1u32..256 {
+        let mut seen = 0;
+        for tick in 1..=3 {
+            let mut last = 8;
+            for issued in 0..3 {
+                last = march_slice_seat(tick, mask, issued, last, 256);
+                seen |= 1 << last;
+            }
+            assert_eq!(march_slice_seat(tick, mask, 3, last, 256), 8);
+        }
+        assert_eq!(seen, mask);
     }
 }

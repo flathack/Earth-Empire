@@ -537,6 +537,27 @@ mod wasm {
             }
         })
     }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_march(x: f64, z: f64, u: f64, v: f64, completed: u32) -> i32 {
+        let result = ACTIVE.with_borrow(|t| {
+            let Some(map) = t.as_ref() else {
+                return Some(None);
+            };
+            BLOCKS.with_borrow(|blocks| map.march_slice([x, z], [u, v], blocks, completed))
+        });
+        PATH.with_borrow_mut(|path| {
+            path.clear();
+            match result {
+                None => -2,
+                Some(None) => -1,
+                Some(Some(points)) => {
+                    *path = points;
+                    path.len() as i32
+                }
+            }
+        })
+    }
+
     // Synchronous batch only, before another operation replaces PATH or BLOCKS.
     thread_local! { static EXIT:RefCell<[f64;2]>=const{RefCell::new([0.;2])}; }
     #[unsafe(no_mangle)]

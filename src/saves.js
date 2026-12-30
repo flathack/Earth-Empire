@@ -501,6 +501,11 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    for(const entity of snapshot.entities??[]){
+      const a=entity.order,n=a?.routeSlices
+      if(n!==undefined&&(snapshot.marchRouting!==3||a.type!=='move'||!Number.isInteger(n)||n<1||n>31))
+        throw new IncompatibleSave('Ungültiger Marschfortschritt')
+    }
     if(!validStable(snapshot))throw new IncompatibleSave('Ungültiger Stall oder Reiter')
     if(!validSiege(snapshot))throw new IncompatibleSave('Ungültige Belagerungswerkstatt')
     if(!validHeroes(snapshot))throw new IncompatibleSave('Ungültiger Held')

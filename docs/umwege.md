@@ -69,7 +69,7 @@ Der kleine Vergleich mit 16 Soldaten misst jetzt den jeweils längsten der vier 
 
 ## Gemeinsame Teilwege (#325)
 
-Neue Großkarten verwenden `marchRouting: 2`. Bei einem gewöhnlichen Landmarsch darf eine Einheit bis zu 15 weitere desselben Spielers mitnehmen, wenn ihre Startpositionen und Ziele jeweils höchstens 12 m von denen der ersten Einheit entfernt liegen. Die ersten und letzten Meter prüft Rust für jeden Soldaten einzeln gegen das Gelände und dieselben Gebäude. Ein Anschluss ist erst ab 32 Zwischenpunkten möglich. Bei blockierten Anschlüssen bleibt der Marsch zur individuellen Planung offen. Jede Einheit behält einen eigenen Wegpunktstapel und ihr freies Formationsziel. Bei nachträglich gebauten Hindernissen wird der nächste Abschnitt neu geprüft.
+Die zweite Fassung verwendet `marchRouting: 2`. Bei einem gewöhnlichen Landmarsch darf eine Einheit bis zu 15 weitere desselben Spielers mitnehmen, wenn ihre Startpositionen und Ziele jeweils höchstens 12 m von denen der ersten Einheit entfernt liegen. Die ersten und letzten Meter prüft Rust für jeden Soldaten einzeln gegen das Gelände und dieselben Gebäude. Ein Anschluss ist erst ab 32 Zwischenpunkten möglich. Bei blockierten Anschlüssen bleibt der Marsch zur individuellen Planung offen. Jede Einheit behält einen eigenen Wegpunktstapel und ihr freies Formationsziel. Bei nachträglich gebauten Hindernissen wird der nächste Abschnitt neu geprüft.
 
 Bis 31 laufende Marschbefehle sind vier Suchen je Takt möglich, ab 32 zwei und ab 128 eine. Die Reihenfolge folgt der Taktnummer. Die Regel berücksichtigt alle laufenden Landmärsche, auch freie Direktwege. Sehr verstreute Gruppen können dadurch länger als bisher auf ihren Weg warten. Für ältere Spielstände bleiben die bisherigen Regeln erhalten. Eine abweichende Revision zwischen Spiel und Replay wird abgewiesen.
 
@@ -103,3 +103,34 @@ wait
 Zwei Prozesse auf derselben logischen CPU während eines parallelen Builds und weiterer Systemlast ergaben dieselben Wege und Starttakte. Die Mediane lagen bei 103,87 und 124,27 ms. Die Spitzen von 1607,32 und 1150,61 ms enthalten auch die Wartezeit des Prozesses. Die höchste Prozess-CPU-Zeit betrug 179,21 bzw. 196,67 ms pro Doppeltakt. Das 100-ms-Ziel ist unter dieser Last offen (#327).
 
 Eine weitere Messreihe auf demselben Rechner ergab bei 64, 128 und 256 Soldaten pro Raum 4, 8 und 16 Takte bis zum letzten Start. Die gemeinsamen Maxima waren 110,78 ms, 88,92 ms und 85,21 ms. Der kleinere Fall überschritt in einem Takt die 100 ms. Bei 256 Soldaten ergab der Vergleich mit Revision 1 im selben Durchlauf 155,83 ms Spitze und 67,89 ms Median gegenüber 32,36 ms Median bei Revision 2. Die Zahl der Takte ist reproduzierbar, die Laufzeit hängt von der verfügbaren CPU-Zeit ab.
+
+## Verstreute Ziele und Angriffsbewegungen (#327)
+
+Neue Großkarten verwenden `marchRouting: 3`. Für lange Landmärsche expandiert der Rust-Kern pro Suchschritt bis zu 8192 Punkte. Bei 32 oder mehr laufenden Märschen gibt es drei Suchschritte pro Takt, sonst vier. Der erste Platz wechselt mit der Taktnummer. Direkte Wege bleiben frei. Die Regel gilt auch für das Marschziel bei einer Angriffsbewegung. Die unmittelbare Verfolgung eines entdeckten Gegners, Schiffe und Arbeitsaufträge behalten ihre bisherige Suche.
+
+Das gewichtete A* multipliziert die Distanzschätzung mit 1,5 und öffnet abgeschlossene Punkte nicht erneut. Ein Weg kann dadurch länger ausfallen als zuvor. Die alten Revisionen behalten die ursprüngliche Priorität. Ein 32-Bit-Wort speichert Kosten und Herkunftsrichtung. Der Vergleich mit dem Vorgänger prüft 288 Land- und Wasserwege inklusive unerreichbarer Ziele.
+
+Ein laufender Auftrag speichert nur die Zahl abgeschlossener Suchschritte in `routeSlices` (1 bis 31). Die letzten zwei Karten halten je bis zu acht angefangene Suchen im Speicher. Der Wiedereinstieg prüft Start, Ziel, Fortschritt und sämtliche Hindernisse. Fehlt der passende Eintrag, berechnet der Kern den bisherigen Stand erneut. Nach einem Neustart, Hinderniswechsel oder einer Verdrängung kann die tatsächliche Arbeit daher das normale Schrittbudget überschreiten. Mehr als 4096 Hindernisse oder eine Heap-Kapazität über 32768 Einträgen verhindern das Zwischenspeichern. Der größte gemessene lineare WASM-Speicher der vier folgenden Läufe betrug 20,25 MiB.
+
+### Vergleich mit je 256 Soldaten in zwei Räumen
+
+```sh
+for mode in formation scatter engage retarget
+do
+  MARCH_REVISION=2 MARCH_MODE="$mode" node tools/bench-march-load.mjs 32
+  MARCH_MODE="$mode" node tools/bench-march-load.mjs 32
+done
+```
+
+Der Test endet, sobald jede Einheit einen geprüften Weg hat und ihre Position tatsächlich geändert hat. Für getrennte Ziele beträgt der Abstand 25 oder 32 m. Im Wechseltest werden die noch wartenden Soldaten 16 Takte lang pro Takt um 16 m umgelenkt. Die nachfolgenden Zeiten messen Befehle, Simulation und Sicht beider Räume zusammen auf dem Ryzen 7 7800X3D mit Node 26.8.1. Die [Netzwerkmessung](raumlast.md) läuft getrennt.
+
+| Fall | Letzter Start alt / neu in Takten | Median neu in ms | Maximum neu in ms | Prozess-CPU gesamt neu in ms | Linux-Wartezeit Hauptthread gesamt in ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Formationen | 16 / 9 | 26,16 | 77,16 | 494,39 | 0,35 |
+| Einzelziele | 257 / 101 | 18,66 | 91,60 | 2240,12 | 26,28 |
+| Angriffsbewegung | 257 / 101 | 20,34 | 97,26 | 2476,91 | 53,50 |
+| Zielwechsel | 257 / 107 | 19,50 | 89,38 | 2950,98 | 41,77 |
+
+Bei Zielwechseln hängt die Zahl der neu erteilten Befehle von der verbleibenden Warteschlange ab. Revision 2 erhielt 8432, Revision 3 noch 8097 Befehle. Die Wartezeit aus `/proc/thread-self/schedstat` erfasst die Zeit, in der der Hauptthread rechenbereit war und auf eine CPU wartete. Die Prozess-CPU erfasst auch Hilfsthreads.
+
+Zwei gleichzeitige Durchläufe mit `MARCH_MODE=scatter taskset -c 6 node tools/bench-march-load.mjs 32` während des Builds ergaben dieselben Wegprüfsummen und 101 Takte. Die Hauptthreads warteten 3088 und 3187 ms auf CPU-Zeit. 5 bzw. 6 Doppeltakte überschritten 100 ms mit Spitzen von 298 und 355 ms. Die Messung liefert keine Taktgarantie. Ein längerer Vergleich mit Speicherpunkten und konkurrierenden Räumen ist in #329 vorgesehen.

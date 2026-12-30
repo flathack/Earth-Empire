@@ -130,7 +130,9 @@ mod tests {
         assert!(!save_revision(23, 1, 0));
         assert!(save_revision(23, 2, 2));
         assert!(!save_revision(23, 2, 1));
-        assert!(!save_revision(23, 3, 3));
+        assert!(save_revision(23, 3, 3));
+        assert!(!save_revision(23, 3, 2));
+        assert!(!save_revision(23, 4, 4));
         assert!(!save_revision(24, 1, 1));
     }
 }

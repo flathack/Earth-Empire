@@ -48,12 +48,14 @@ export function landing(s,x,z){
   const [a,b]=new Float64Array(kernel.memory.buffer,ptr,2)
   return {x:a,z:b}
 }
-export function terrainPath(s,a,b,water=false,blocks=[],followers=[]){
+export function terrainPath(s,a,b,water=false,blocks=[],followers=[],completed){
   worldSize(s)
   const ptr=kernel.terrain_blocks(blocks.length)
   const data=new Float64Array(kernel.memory.buffer,ptr,3*blocks.length)
   for(const [i,block] of blocks.entries())data.set(block,3*i)
-  const count=kernel.terrain_path(a.x,a.z,b.x,b.z,water)
+  const count=completed===undefined?kernel.terrain_path(a.x,a.z,b.x,b.z,water):
+    kernel.terrain_march(a.x,a.z,b.x,b.z,completed)
+  if(count===-2)return undefined
   if(count<0)return null
   const path=new Float64Array(kernel.memory.buffer,kernel.terrain_waypoints(),2*count)
   const points=Array.from({length:count},(_,i)=>({x:path[i*2],z:path[i*2+1]}))
@@ -65,6 +67,7 @@ export function terrainPath(s,a,b,water=false,blocks=[],followers=[]){
     const n=kernel.terrain_join(unit.x,unit.z,goal.x,goal.z)
     if(!n)continue
     const [x,z]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
+    delete goal.routeSlices
     goal.path=points.slice(0,n)
     if(x!==points[0].x||z!==points[0].z)goal.path.unshift({x,z})
   }

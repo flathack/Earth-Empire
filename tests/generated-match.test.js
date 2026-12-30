@@ -6,7 +6,7 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createGame,step,command} from '../src/sim.js'
-import {updateVision,canTarget} from '../src/visibility.js'
+import {updateVision,canTarget,playerView} from '../src/visibility.js'
 import {checkSave,saveMatch} from '../src/saves.js'
 import {recordFrom,recordOrder,replay,checkpoint} from '../src/replay.js'
 import {terrainHeight,landPoint,boatPoint,landing,worldSize} from '../web/terrain-rules.js'
@@ -193,9 +193,9 @@ test('saved precision rules preserve diagonal attacks, old rooms retain cell sig
 })
 
 test('eight seats resume staggered long marches with waypoints and replay older matches',t=>{
-  for(const paced of [2,1,0]){
+  for(const paced of [3,2,1,0]){
     const game=createGame(8,{...options,mapSize:7})
-    assert.equal(game.marchRouting,2)
+    assert.equal(game.marchRouting,3)
     if(paced)game.marchRouting=paced
     if(!paced)delete game.marchRouting
     const soldiers=game.players.map((_,owner)=>{
@@ -214,7 +214,11 @@ test('eight seats resume staggered long marches with waypoints and replay older 
     tick(data)
     for(const u of soldiers){
       assert.equal(u.order.waypoints.length,1)
-      if(!paced||u.owner<4)assert.ok(u.order.path.length>300)
+      if(paced===3&&u.owner<4&&u.order.routeSlices){
+        assert.equal(u.order.routeSlices,1)
+        assert.equal(u.x,-365)
+        assert.equal(u.order.path,undefined)
+      }else if(!paced||u.owner<4)assert.ok(u.order.path.length>300)
       else {
         assert.equal(u.x,-365)
         assert.equal(u.order.path,undefined)
@@ -223,11 +227,29 @@ test('eight seats resume staggered long marches with waypoints and replay older 
     }
     const loaded=restore(t,data)
     const broken=structuredClone(loaded)
-    broken.game.marchRouting=paced?3:1
+    broken.game.marchRouting=paced?4:1
     assert.throws(()=>checkSave(broken),/Marschversion/)
-    tick(data)
-    tick(loaded)
-    assert.deepEqual(loaded.game,game)
+    if(paced===3){
+      assert.ok(soldiers.some(u=>u.order.routeSlices===1))
+      const corrupt=structuredClone(loaded)
+      corrupt.game.entities.find(e=>e.order?.routeSlices).order.routeSlices=32
+      assert.throws(()=>checkSave(corrupt),/Marschfortschritt/)
+      for(const u of soldiers){
+        const view=playerView(game,u.owner,data.fog[u.owner])
+        const cmd=view.entities.find(e=>e.id===u.id).order
+        assert.equal(cmd.path,undefined)
+        assert.equal(cmd.routeSlices,undefined)
+        assert.equal(cmd.x,365.375)
+        assert.equal(cmd.waypoints.length,1)
+      }
+      // Drop both terrain caches before continuing from the saved cursor.
+      for(const seed of [99,100])worldSize({...game.settings,seed})
+    }
+    for(let i=0;i<(paced===3?3:1);i++){
+      tick(loaded)
+      tick(data)
+      assert.deepEqual(loaded.game,game)
+    }
     assert.deepEqual(replay(loaded.replay,game.tick),game)
     assert.ok(soldiers.every(u=>u.order.path.length>300&&u.order.waypoints.length===1))
   }
@@ -240,7 +262,7 @@ test('shared march stacks survive reload, cancellation and individual retargetin
   game.entities.push(...units)
   const data=room(game)
   order(data,{type:'move',ids:units.map(e=>e.id),x:365.375,z:-.375})
-  tick(data)
+  for(let i=0;i<3&&!units[0].order.path;i++)tick(data)
   assert.ok(units.every(e=>e.order.path.length>300))
   const [leader,other,stopped,redirected]=units
   assert.notEqual(other.order.path,leader.order.path)
@@ -265,7 +287,11 @@ test('shared march stacks survive reload, cancellation and individual retargetin
   assert.ok(Math.hypot(unit.x-house.x,unit.z-house.z)>3)
   game.entities.push(house)
   const previous=goal.path
-  for(let i=0;i<3&&goal.path===previous;i++)tick(data)
+  const before=[unit.x,unit.z]
+  for(let i=0;i<6&&goal.path===previous;i++){
+    tick(data)
+    if(goal.path===previous)assert.deepEqual([unit.x,unit.z],before)
+  }
   assert.equal(unit.order,goal)
   assert.notEqual(goal.path,previous)
   assert.ok(goal.path.length>300)

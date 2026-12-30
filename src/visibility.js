@@ -201,9 +201,18 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
       // Keep transient aim data out of the packet until both endpoints
       // are known to be visible. Never edit the simulation or replay.
       const aiming = e.order?.engage && e.order.target !== undefined
-      if (e.shot || aiming) {
+      // Clients need the destination and queued commands, not the server's
+      // reverse path stack. Keep ship landings and older small maps intact.
+      const march=game.marchRouting&&e.order?.type==='move'&&(e.order.path||e.order.detour||e.order.routeSlices)
+      if (e.shot || aiming || march) {
         item = {...e}
         delete item.shot
+        if(march){
+          item.order={...e.order}
+          delete item.order.path
+          delete item.order.detour
+          delete item.order.routeSlices
+        }
         if (aiming) engagements.push(item)
       }
     }

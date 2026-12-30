@@ -117,7 +117,7 @@ export function createGame(count=2,input,scenario) {
   if(layout.generator)game.mapGenerator=layout.generator
   if(isGenerated(settings)&&settings.mapSize>=6){
     game.contactVision=1
-    game.marchRouting=2
+    game.marchRouting=3
   }
   // Keep the original allocation sequence for camps and recruited units.
   let wildlife=-2
@@ -610,10 +610,10 @@ function clear(nav,a,b) {
 
 // A* with lazy adjacency. Open nodes are iterated in insertion order, giving
 // stable tie breaks even when rebuilding the cache after a save/load.
-function route(nav,start,end,followers) {
+function route(nav,start,end,permit) {
   if(isGenerated(nav.settings)){
     const blocks=nav.buildings.filter(b=>b!==end&&b!==end.dock).map(b=>[b.x,b.z,radius(b)])
-    return terrainPath(nav.settings,start,end,false,blocks,followers)
+    return terrainPath(nav.settings,start,end,false,blocks,permit?.followers,permit?.completed)
   }
   const open=new Set([start]), cost=new Map([[start,0]]), previous=new Map()
   while (open.size) {
@@ -685,12 +685,18 @@ function approach(nav,unit,target,reach,permits) {
     return true
   }
   let dest=target
-  if (clear(nav,unit,target)) delete order.path
+  if (clear(nav,unit,target)) {delete order.path;delete order.routeSlices}
   else {
     let waypoint=order.path?.at(-1)
     if (!waypoint || !clear(nav,unit,waypoint)) {
       if(permits&&!permits.has(unit))return null
-      order.path=route(nav,unit,target,target===order?permits?.get(unit):undefined)
+      const path=route(nav,unit,target,target===order?permits?.get(unit):undefined)
+      if(path===undefined){
+        order.routeSlices=(order.routeSlices??0)+1
+        return null
+      }
+      delete order.routeSlices
+      order.path=path
       waypoint=order.path?.at(-1)
       if (!waypoint) {unit.order=null;return false}
     }
@@ -918,10 +924,11 @@ function routePermits(game){
     mask|=1<<unit.owner
   }
   const permits=new Map(),claimed=new Set()
-  const capacity=game.marchRouting===2?kernel.march_group_size():1
+  const capacity=game.marchRouting>=2?kernel.march_group_size():1
+  const seat=game.marchRouting===3?kernel.march_slice_seat:kernel.march_route_seat
   let previous=8
   while(mask){
-    const owner=kernel.march_route_seat(game.tick,mask,permits.size,previous,game.marchRouting===2?marches:0)
+    const owner=seat(game.tick,mask,permits.size,previous,game.marchRouting>=2?marches:0)
     if(owner===8)break
     const queue=queues[owner],nav=navigation(game,owner)
     let i=0
@@ -931,7 +938,7 @@ function routePermits(game){
       const next=a.detour?.at(-1)??a.path?.at(-1)
       if(!(a.blocked>=3)&&(next&&clear(nav,e,next)||clear(nav,e,a)))continue
       const followers=[]
-      if(game.marchRouting===2&&!a.engage&&!a.path&&!a.detour&&!a.blocked){
+      if(game.marchRouting>=2&&!a.engage&&!a.path&&!a.detour&&!a.blocked){
         for(let j=i+1;j<queue.length&&followers.length+1<capacity;j++){
           const other=queue[j],goal=other.order
           if(!goal.engage&&!goal.path&&!goal.detour&&!goal.blocked&&
@@ -941,7 +948,7 @@ function routePermits(game){
           }
         }
       }
-      permits.set(e,followers)
+      permits.set(e,{followers,completed:game.marchRouting===3?a.routeSlices??0:undefined})
       previous=owner
       i++
       break
