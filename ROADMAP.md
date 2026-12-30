@@ -94,6 +94,31 @@ Die [Gangberechnung](docs/bench/README.md#gelenkdrehungen-beim-gehen) fasst Zwis
 
 Die [Vorbereitung der Nahmodelle](docs/bench/README.md#erster-zoom-im-großgefecht) läuft für große Armeen in einem Web Worker (#375). Der [Docker-Vergleich mit 2.048 Soldaten](docs/bench/README.md#docker-vergleich-auf-der-rtx-5070-ti) erreicht in Full HD je nach Kamerafahrt 48,44 bis 60,27 FPS auf der RTX 5070 Ti (#147). Die [Gelenktextur](docs/bench/README.md#gelenkdaten-der-formationen) für große Formationen benötigt bei gleicher Kapazität 25 Prozent weniger Platz (#147). Für #88 wertet [earth-load](docs/grossgefecht.md#messmatrix-für-die-freigabe) acht Lastfälle mit 2.048 Soldaten aus. Die CI erfasst die vier Serverläufe. Die vier Chromium-Läufe lagen unter 60 FPS. Bei 1920 × 1080 erreichten EE und AoC auf der RTX 5070 Ti 45,76 und 43,80 Renderaufrufe pro Sekunde. Bei der [Folgemessung zum Zustandsversand](docs/grossgefecht.md#zustandsversand-unter-last) sank der Median der Sichtzeit in allen acht Fällen. Über 100 ms lagen vorher vier von 800 Schritten und nachher keiner (#233).
 
+## Abnahmestand am 30. Dezember 2026
+
+Auf `6ac9cae` erfasst die [Freigabeprüfung](docs/freigabe.md) sechs Chromium-Fälle. Dazu gehören die drei lokalen [Zivilisationsentwürfe](docs/zivilisationen.md) je Profil. Für die [Weltwunder](docs/wunder-effekte.md) gibt es Vergleichsläufe mit Mehrfachbauten und abgeschaltetem Wundersieg. Die [Inselduelle](docs/ki.md) trennen belegte Ziele von fehlenden Wegen zum Bauplatz. Bei einem Verlust des WebGL-Kontexts bleiben Eingaben bis zum ersten neuen Bild gesperrt.
+
+### Gemeinsame Prüfung vor der Übernahme
+
+Die folgenden zwölf Änderungen wurden auf einem separaten lokalen Stand zusammengeführt. Im gemeinsamen Lauf bestanden 1.930 JavaScript- und 451 Rust-Tests sowie Formatierung und Clippy einschließlich WASM. Die Modellprüfung meldete für beide Profile keine fehlenden Einträge. Der native Katalogtest wies 320 ungültige Kataloge ab.
+
+In Chromium liefen die Flugdeckprüfung, die Epochenwechsel von Tempel, Hospital und Universität sowie je ein gemischtes Gefecht pro Profil mit geprüftem Replay. Die Prüfung erfolgte lokal ohne Docker. Für eine Freigabe bleiben die CI-Läufe der einzelnen Änderungen und die fachliche Abnahme maßgeblich.
+
+| Bereich | Geprüfte Änderung | Noch zu klären |
+|---|---|---|
+| Modelle | [Bestandsprüfung je Epoche](https://github.com/flathack/Earth-Empire/pull/431), [Bogengriff und Sitz](https://github.com/flathack/Earth-Empire/pull/432), [Ellenbogen bei Bewegung](https://github.com/flathack/Earth-Empire/pull/435) | Externe Modelllieferungen und visuelle Abnahme |
+| Gebäude | [Universität in 25 Profil- und Epochenkombinationen](https://github.com/flathack/Earth-Empire/pull/433), [Torumbau in zwei Zoomstufen](https://github.com/flathack/Earth-Empire/pull/441) | Aktueller Docker-Vergleich und Materialabnahme |
+| See und Luft | [Uferanfahrt in Rust](https://github.com/flathack/Earth-Empire/pull/434), [bewegliches Flugdeck](https://github.com/flathack/Earth-Empire/pull/437) | Flugdeck im Freispiel, echte Vergleichspartien für Jäger und Jagd-U-Boote |
+| Flussgrafik | [Bewegte Figuren im Rust-Renderer](https://github.com/flathack/Earth-Empire/pull/436) | Alle 16 historischen Bildvergleiche weichen bereits im Kontrolllauf ab. Ursachen vor einer Änderung der Vergleichsbilder klären. |
+| Regeln und KI | [Gegenklassen je Epoche](https://github.com/flathack/Earth-Empire/pull/438), [Ersatzarbeiter auf Karte 211](https://github.com/flathack/Earth-Empire/pull/439), [Jägerstufen in XI](https://github.com/flathack/Earth-Empire/pull/440) | Typwechsel mit privaten Tabellen prüfen. Einzelkarten liefern keine allgemeine Regel für Startplatzvorteile. |
+| Leistung | [Gemischtes Gefecht mit zwei Clients und sechs KI-Spielern](https://github.com/flathack/Earth-Empire/pull/442) | Längere Partien mit größeren Flotten, weitere Browser und Versionswechsel |
+
+### Voraussetzungen für die übrigen Vergleiche
+
+- Für die [Referenzmessungen](docs/recherche/README.md) werden spielbare Gold-Installationen beider Profile benötigt. Die Projektläufe liefern eigene Messwerte. Für Forschung, Ressourcenerträge, Gebäudesicht, KI-Ausgaben und Kampfregeln bleiben die jeweiligen Originalwerte offen.
+- [Geräteverlust](https://github.com/flathack/Earth-Empire/issues/159) und [Bildrate im Dorf](https://github.com/flathack/Earth-Empire/issues/156) auf der integrierten Radeon des Ryzen 7 7800X3D benötigen Messungen auf diesem System.
+- Zur [Modellabnahme](docs/modelle/README.md) gehören die gelieferten Dateien je Motiv und die Prüfung im Spiel. Die Bestandsbilder allein reichen dafür nicht aus.
+
 ## Zielarchitektur
 
 | Geplantes Cargo-Paket | Verantwortung |
