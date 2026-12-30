@@ -1,5 +1,7 @@
 # Earth Empire · 2027 Edition
 
+[Modellkatalog mit Einzelbildern und Produktionsbriefings](docs/modelle/README.md) · [Externe Modelle einreichen](docs/modelle/lieferung.md)
+
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Epochen, große Schlachten und eine möglichst fotorealistische Welt mit eigenen Modellen, Texturen und Kampagnen.
 
 [Gleichzeitige Landtreffer](docs/treffer.md#gleichzeitige-landtreffer) können in neuen Partien zu einem Unentschieden führen. Alte Spielstände behalten ihre Trefferfolge. Der [KI-Vergleich](docs/ki.md#abnahme-der-strategischen-ki) zeigt, wie schnell die drei Schwierigkeitsstufen angreifen.

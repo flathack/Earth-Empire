@@ -1,5 +1,7 @@
 # Vom Projektmodell über Blender nach Rust und WASM
 
+[Bildkatalog und CSV](modelle/README.md) · [Externe Modelle einreichen](modelle/lieferung.md)
+
 Der [Test](../tools/assets/run.sh) baut 16 GLB-Dateien aus den eigenen Modellen für Bürger, Speerträger, Wohnhaus und Ruderboot. Die Dateien bleiben unter `build/assets/`. Als Fahrzeug dient das Boot mit dem Drehpunkt auf der Wasserlinie. Die Ansicht zeigt die Modelle zur Prüfung auf einer ebenen Fläche.
 
 | [Axt in der Hand](bilder/import60/near.jpg) | [Speerstoß](bilder/import60/attack.jpg) | [Entfernte Instanzen](bilder/import60/far.jpg) |

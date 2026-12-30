@@ -405,3 +405,12 @@ function seedHeads(){
   geo.computeVertexNormals()
   return geo
 }
+
+// Synchronous studio source for the asset catalogue. Reuse the production
+// batches, including their random stream, without loading the ground scans.
+export function landscapeProps(dry=false){
+  const scene=new THREE.Group(),seed=18027
+  const terrain=dry?plains(seed):{elevation,shore,road,noise,dry}
+  buildLandscape(scene,false,grainMap(),new THREE.MeshBasicMaterial(),terrain,seed)
+  return scene.children.filter(mesh=>mesh.isInstancedMesh)
+}

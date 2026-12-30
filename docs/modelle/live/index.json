@@ -1,0 +1,9698 @@
+[
+  {
+    "id": "wall-s0",
+    "base": "wall",
+    "de": "Mauer",
+    "object": 65537,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "wall",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.82,
+      1.6,
+      1.11
+    ],
+    "triangles": 788
+  },
+  {
+    "id": "wall-s1",
+    "base": "wall",
+    "de": "Mauer",
+    "object": 65537,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "wall",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.82,
+      1.6,
+      1.11
+    ],
+    "triangles": 844
+  },
+  {
+    "id": "wall-s2",
+    "base": "wall",
+    "de": "Mauer",
+    "object": 65537,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "wall",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.84,
+      1.6,
+      1.11
+    ],
+    "triangles": 844
+  },
+  {
+    "id": "wall-s3",
+    "base": "wall",
+    "de": "Mauer",
+    "object": 65537,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "wall",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.87,
+      1.6,
+      1.11
+    ],
+    "triangles": 844
+  },
+  {
+    "id": "gate-s0",
+    "base": "gate",
+    "de": "Tor",
+    "object": 65539,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "gate",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.89,
+      2.885,
+      1.174
+    ],
+    "triangles": 1532
+  },
+  {
+    "id": "gate-s1",
+    "base": "gate",
+    "de": "Tor",
+    "object": 65539,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "gate",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.94,
+      2.885,
+      1.174
+    ],
+    "triangles": 1616
+  },
+  {
+    "id": "gate-s2",
+    "base": "gate",
+    "de": "Tor",
+    "object": 65539,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "gate",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.93,
+      2.885,
+      1.174
+    ],
+    "triangles": 1728
+  },
+  {
+    "id": "gate-s3",
+    "base": "gate",
+    "de": "Tor",
+    "object": 65539,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "gate",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.94,
+      2.885,
+      1.174
+    ],
+    "triangles": 1588
+  },
+  {
+    "id": "tower-s0",
+    "base": "tower",
+    "de": "Wachturm",
+    "object": 65538,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "tower",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.15,
+      4.89,
+      2.15
+    ],
+    "triangles": 4936
+  },
+  {
+    "id": "tower-s1",
+    "base": "tower",
+    "de": "Wachturm",
+    "object": 65538,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "tower",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.15,
+      4.89,
+      2.15
+    ],
+    "triangles": 4964
+  },
+  {
+    "id": "tower-s2",
+    "base": "tower",
+    "de": "Wachturm",
+    "object": 65538,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "tower",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.15,
+      4.89,
+      2.15
+    ],
+    "triangles": 5048
+  },
+  {
+    "id": "tower-s3",
+    "base": "tower",
+    "de": "Wachturm",
+    "object": 65538,
+    "group": "Befestigungen",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "tower",
+    "level": 0,
+    "family": "fort",
+    "source": "web/fort-model.js",
+    "animations": [
+      "build-rise"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.15,
+      5.45,
+      2.15
+    ],
+    "triangles": 5004
+  },
+  {
+    "id": "babel-s0",
+    "base": "babel",
+    "de": "Turm zu Babel",
+    "object": 275,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "babel",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.52,
+      5.89,
+      6.4
+    ],
+    "triangles": 3012
+  },
+  {
+    "id": "babel-s1",
+    "base": "babel",
+    "de": "Turm zu Babel",
+    "object": 275,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "babel",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.52,
+      7.72,
+      6.4
+    ],
+    "triangles": 3900
+  },
+  {
+    "id": "babel-s2",
+    "base": "babel",
+    "de": "Turm zu Babel",
+    "object": 275,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "babel",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.52,
+      7.36,
+      6.4
+    ],
+    "triangles": 3348
+  },
+  {
+    "id": "babel-s3",
+    "base": "babel",
+    "de": "Turm zu Babel",
+    "object": 275,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "babel",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.52,
+      8.02,
+      6.4
+    ],
+    "triangles": 3144
+  },
+  {
+    "id": "ishtar-s0",
+    "base": "ishtar",
+    "de": "Ischtar-Tor",
+    "object": 266,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "ishtar",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.6,
+      4.8,
+      3.5
+    ],
+    "triangles": 2436
+  },
+  {
+    "id": "ishtar-s1",
+    "base": "ishtar",
+    "de": "Ischtar-Tor",
+    "object": 266,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "ishtar",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.6,
+      6.255,
+      3.5
+    ],
+    "triangles": 2820
+  },
+  {
+    "id": "ishtar-s2",
+    "base": "ishtar",
+    "de": "Ischtar-Tor",
+    "object": 266,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "ishtar",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.6,
+      6.52,
+      3.5
+    ],
+    "triangles": 2556
+  },
+  {
+    "id": "ishtar-s3",
+    "base": "ishtar",
+    "de": "Ischtar-Tor",
+    "object": 266,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "ishtar",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.6,
+      6.82,
+      3.5
+    ],
+    "triangles": 2604
+  },
+  {
+    "id": "zeus-s0",
+    "base": "zeus",
+    "de": "Zeustempel",
+    "object": 245,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "zeus",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.42,
+      4.32,
+      6.53
+    ],
+    "triangles": 4572
+  },
+  {
+    "id": "zeus-s1",
+    "base": "zeus",
+    "de": "Zeustempel",
+    "object": 245,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "zeus",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.42,
+      6.475,
+      6.53
+    ],
+    "triangles": 4852
+  },
+  {
+    "id": "zeus-s2",
+    "base": "zeus",
+    "de": "Zeustempel",
+    "object": 245,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "zeus",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.42,
+      6.48,
+      6.53
+    ],
+    "triangles": 4728
+  },
+  {
+    "id": "zeus-s3",
+    "base": "zeus",
+    "de": "Zeustempel",
+    "object": 245,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "zeus",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.42,
+      6.33,
+      6.53
+    ],
+    "triangles": 4680
+  },
+  {
+    "id": "alexandria-s0",
+    "base": "alexandria",
+    "de": "Bibliothek von Alexandria",
+    "object": 658,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "alexandria",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.72,
+      4.42,
+      5.51
+    ],
+    "triangles": 7656
+  },
+  {
+    "id": "alexandria-s1",
+    "base": "alexandria",
+    "de": "Bibliothek von Alexandria",
+    "object": 658,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "alexandria",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.72,
+      6.05,
+      5.51
+    ],
+    "triangles": 8144
+  },
+  {
+    "id": "alexandria-s2",
+    "base": "alexandria",
+    "de": "Bibliothek von Alexandria",
+    "object": 658,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "alexandria",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.72,
+      5.49,
+      5.51
+    ],
+    "triangles": 7824
+  },
+  {
+    "id": "alexandria-s3",
+    "base": "alexandria",
+    "de": "Bibliothek von Alexandria",
+    "object": 658,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "alexandria",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.72,
+      6.36,
+      5.51
+    ],
+    "triangles": 7848
+  },
+  {
+    "id": "pharos-s0",
+    "base": "pharos",
+    "de": "Leuchtturm von Pharos",
+    "object": 59,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "pharos",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      7.495,
+      8.73,
+      7.495
+    ],
+    "triangles": 1544
+  },
+  {
+    "id": "pharos-s1",
+    "base": "pharos",
+    "de": "Leuchtturm von Pharos",
+    "object": 59,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "pharos",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      7.495,
+      9.61,
+      7.495
+    ],
+    "triangles": 2328
+  },
+  {
+    "id": "pharos-s2",
+    "base": "pharos",
+    "de": "Leuchtturm von Pharos",
+    "object": 59,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "pharos",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      7.495,
+      8.73,
+      7.495
+    ],
+    "triangles": 2204
+  },
+  {
+    "id": "pharos-s3",
+    "base": "pharos",
+    "de": "Leuchtturm von Pharos",
+    "object": 59,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "pharos",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      7.495,
+      10.145,
+      7.495
+    ],
+    "triangles": 1760
+  },
+  {
+    "id": "colosseum-s0",
+    "base": "colosseum",
+    "de": "Kolosseum",
+    "object": 58,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "colosseum",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      7.903,
+      2.98,
+      6.401
+    ],
+    "triangles": 11388
+  },
+  {
+    "id": "colosseum-s1",
+    "base": "colosseum",
+    "de": "Kolosseum",
+    "object": 58,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "colosseum",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      7.903,
+      4.95,
+      6.401
+    ],
+    "triangles": 11548
+  },
+  {
+    "id": "colosseum-s2",
+    "base": "colosseum",
+    "de": "Kolosseum",
+    "object": 58,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "colosseum",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      7.903,
+      4.56,
+      6.401
+    ],
+    "triangles": 11724
+  },
+  {
+    "id": "colosseum-s3",
+    "base": "colosseum",
+    "de": "Kolosseum",
+    "object": 58,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "colosseum",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      7.903,
+      4.33,
+      6.401
+    ],
+    "triangles": 11916
+  },
+  {
+    "id": "dock-s0",
+    "base": "dock",
+    "de": "Hafen",
+    "object": 36,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "II–V",
+    "age": 2,
+    "variant": 0,
+    "type": "dock",
+    "level": 0,
+    "family": "dock",
+    "source": "web/fishing.js",
+    "animations": [
+      "dock-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.798,
+      3.718,
+      4.685
+    ],
+    "triangles": 12260
+  },
+  {
+    "id": "dock-s1",
+    "base": "dock",
+    "de": "Hafen",
+    "object": 36,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "dock",
+    "level": 0,
+    "family": "dock",
+    "source": "web/fishing.js",
+    "animations": [
+      "dock-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.023,
+      4.62,
+      4.685
+    ],
+    "triangles": 12424
+  },
+  {
+    "id": "dock-s2",
+    "base": "dock",
+    "de": "Hafen",
+    "object": 36,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "dock",
+    "level": 0,
+    "family": "dock",
+    "source": "web/fishing.js",
+    "animations": [
+      "dock-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.308,
+      4.88,
+      4.685
+    ],
+    "triangles": 12972
+  },
+  {
+    "id": "dock-s3",
+    "base": "dock",
+    "de": "Hafen",
+    "object": 36,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "dock",
+    "level": 0,
+    "family": "dock",
+    "source": "web/fishing.js",
+    "animations": [
+      "dock-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.815,
+      4.17,
+      4.685
+    ],
+    "triangles": 12692
+  },
+  {
+    "id": "house-s0-v1",
+    "base": "house",
+    "de": "Wohnhaus · Variante 1",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.693,
+      3.181,
+      2.433
+    ],
+    "triangles": 14620
+  },
+  {
+    "id": "house-s0-v2",
+    "base": "house",
+    "de": "Wohnhaus · Variante 2",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 1,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.697,
+      3.179,
+      2.433
+    ],
+    "triangles": 14620
+  },
+  {
+    "id": "house-s0-v3",
+    "base": "house",
+    "de": "Wohnhaus · Variante 3",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 2,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.697,
+      3.177,
+      2.433
+    ],
+    "triangles": 14620
+  },
+  {
+    "id": "house-s1-v1",
+    "base": "house",
+    "de": "Wohnhaus · Variante 1",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.693,
+      3.552,
+      2.433
+    ],
+    "triangles": 14848
+  },
+  {
+    "id": "house-s1-v2",
+    "base": "house",
+    "de": "Wohnhaus · Variante 2",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 1,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.697,
+      3.549,
+      2.433
+    ],
+    "triangles": 14848
+  },
+  {
+    "id": "house-s1-v3",
+    "base": "house",
+    "de": "Wohnhaus · Variante 3",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 2,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.697,
+      3.548,
+      2.433
+    ],
+    "triangles": 14848
+  },
+  {
+    "id": "house-s2-v1",
+    "base": "house",
+    "de": "Wohnhaus · Variante 1",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.693,
+      3.762,
+      2.433
+    ],
+    "triangles": 14740
+  },
+  {
+    "id": "house-s2-v2",
+    "base": "house",
+    "de": "Wohnhaus · Variante 2",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 1,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.697,
+      3.759,
+      2.433
+    ],
+    "triangles": 14740
+  },
+  {
+    "id": "house-s2-v3",
+    "base": "house",
+    "de": "Wohnhaus · Variante 3",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 2,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.697,
+      3.758,
+      2.433
+    ],
+    "triangles": 14740
+  },
+  {
+    "id": "house-s3-v1",
+    "base": "house",
+    "de": "Wohnhaus · Variante 1",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.588,
+      3.112,
+      2.433
+    ],
+    "triangles": 5944
+  },
+  {
+    "id": "house-s3-v2",
+    "base": "house",
+    "de": "Wohnhaus · Variante 2",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 1,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.588,
+      3.111,
+      2.433
+    ],
+    "triangles": 5944
+  },
+  {
+    "id": "house-s3-v3",
+    "base": "house",
+    "de": "Wohnhaus · Variante 3",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 2,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.589,
+      3.106,
+      2.433
+    ],
+    "triangles": 5944
+  },
+  {
+    "id": "settlement-s0",
+    "base": "settlement",
+    "de": "Siedlung",
+    "object": 43,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "settlement",
+    "level": 0,
+    "family": "civic",
+    "source": "web/civic-models.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.926,
+      3.269,
+      4.344
+    ],
+    "triangles": 11704
+  },
+  {
+    "id": "settlement-s1",
+    "base": "settlement",
+    "de": "Siedlung",
+    "object": 43,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "settlement",
+    "level": 0,
+    "family": "civic",
+    "source": "web/civic-models.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.926,
+      3.895,
+      4.675
+    ],
+    "triangles": 12364
+  },
+  {
+    "id": "settlement-s2",
+    "base": "settlement",
+    "de": "Siedlung",
+    "object": 43,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "settlement",
+    "level": 0,
+    "family": "civic",
+    "source": "web/civic-models.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.926,
+      4.885,
+      4.426
+    ],
+    "triangles": 12220
+  },
+  {
+    "id": "settlement-s3",
+    "base": "settlement",
+    "de": "Siedlung",
+    "object": 43,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "settlement",
+    "level": 0,
+    "family": "civic",
+    "source": "web/civic-models.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.926,
+      4.285,
+      4.721
+    ],
+    "triangles": 11976
+  },
+  {
+    "id": "stable-s0",
+    "base": "stable",
+    "de": "Stall",
+    "object": 64,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "stable",
+    "level": 0,
+    "family": "stable",
+    "source": "web/stable-model.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.81,
+      3.519,
+      3.126
+    ],
+    "triangles": 13548
+  },
+  {
+    "id": "stable-s1",
+    "base": "stable",
+    "de": "Stall",
+    "object": 64,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "stable",
+    "level": 0,
+    "family": "stable",
+    "source": "web/stable-model.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.81,
+      3.739,
+      3.131
+    ],
+    "triangles": 12612
+  },
+  {
+    "id": "stable-s2",
+    "base": "stable",
+    "de": "Stall",
+    "object": 64,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "stable",
+    "level": 0,
+    "family": "stable",
+    "source": "web/stable-model.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.81,
+      3.449,
+      3.124
+    ],
+    "triangles": 12612
+  },
+  {
+    "id": "siege-s0",
+    "base": "siege",
+    "de": "Belagerungswerkstatt",
+    "object": 63,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IV–V",
+    "age": 4,
+    "variant": 0,
+    "type": "siege",
+    "level": 0,
+    "family": "workshop",
+    "source": "web/siege-workshop.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.939,
+      3.583,
+      2.819
+    ],
+    "triangles": 5864
+  },
+  {
+    "id": "siege-s1",
+    "base": "siege",
+    "de": "Belagerungswerkstatt",
+    "object": 63,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "siege",
+    "level": 0,
+    "family": "workshop",
+    "source": "web/siege-workshop.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.939,
+      3.955,
+      2.819
+    ],
+    "triangles": 5944
+  },
+  {
+    "id": "siege-s2",
+    "base": "siege",
+    "de": "Belagerungswerkstatt",
+    "object": 63,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "variant": 0,
+    "type": "siege",
+    "level": 0,
+    "family": "workshop",
+    "source": "web/siege-workshop.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.947,
+      3.881,
+      2.984
+    ],
+    "triangles": 5200
+  },
+  {
+    "id": "siege-s3",
+    "base": "siege",
+    "de": "Belagerungswerkstatt",
+    "object": 63,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "siege",
+    "level": 0,
+    "family": "workshop",
+    "source": "web/siege-workshop.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.175,
+      3.903,
+      2.738
+    ],
+    "triangles": 4384
+  },
+  {
+    "id": "siege-s4",
+    "base": "siege",
+    "de": "Belagerungswerkstatt",
+    "object": 63,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XIII",
+    "age": 12,
+    "variant": 0,
+    "type": "siege",
+    "level": 0,
+    "family": "workshop",
+    "source": "web/siege-workshop.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.66,
+      3.62,
+      3.044
+    ],
+    "triangles": 4892
+  },
+  {
+    "id": "siege-s5",
+    "base": "siege",
+    "de": "Belagerungswerkstatt",
+    "object": 63,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XIV–XV",
+    "age": 14,
+    "variant": 0,
+    "type": "siege",
+    "level": 0,
+    "family": "workshop",
+    "source": "web/siege-workshop.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.848,
+      3.734,
+      3.03
+    ],
+    "triangles": 3224
+  },
+  {
+    "id": "barracks-s0",
+    "base": "barracks",
+    "de": "Kaserne",
+    "object": 34,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "barracks",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.135,
+      5.105,
+      4.611
+    ],
+    "triangles": 6120
+  },
+  {
+    "id": "barracks-s1",
+    "base": "barracks",
+    "de": "Kaserne",
+    "object": 34,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "barracks",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.355,
+      5.942,
+      5.86
+    ],
+    "triangles": 8524
+  },
+  {
+    "id": "barracks-s2",
+    "base": "barracks",
+    "de": "Kaserne",
+    "object": 34,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "barracks",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.135,
+      6.055,
+      4.611
+    ],
+    "triangles": 6288
+  },
+  {
+    "id": "barracks-s3",
+    "base": "barracks",
+    "de": "Kaserne",
+    "object": 34,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "barracks",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.135,
+      5.725,
+      4.611
+    ],
+    "triangles": 6380
+  },
+  {
+    "id": "archery-s0",
+    "base": "archery",
+    "de": "Bogenschießplatz",
+    "object": 54,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "II–V",
+    "age": 2,
+    "variant": 0,
+    "type": "archery",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.812,
+      3.301,
+      4.023
+    ],
+    "triangles": 8956
+  },
+  {
+    "id": "archery-s1",
+    "base": "archery",
+    "de": "Bogenschießplatz",
+    "object": 54,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "archery",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.876,
+      3.896,
+      4.023
+    ],
+    "triangles": 9284
+  },
+  {
+    "id": "farm-s0",
+    "base": "farm",
+    "de": "Feld",
+    "object": 42,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "farm",
+    "level": 0,
+    "family": "farm",
+    "source": "web/farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.2,
+      1.023,
+      3.2
+    ],
+    "triangles": 22240
+  },
+  {
+    "id": "farm-s1",
+    "base": "farm",
+    "de": "Feld",
+    "object": 42,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "farm",
+    "level": 0,
+    "family": "farm",
+    "source": "web/farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.2,
+      1.602,
+      3.2
+    ],
+    "triangles": 22868
+  },
+  {
+    "id": "farm-s2",
+    "base": "farm",
+    "de": "Feld",
+    "object": 42,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "farm",
+    "level": 0,
+    "family": "farm",
+    "source": "web/farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.2,
+      2.302,
+      3.2
+    ],
+    "triangles": 22952
+  },
+  {
+    "id": "farm-s3",
+    "base": "farm",
+    "de": "Feld",
+    "object": 42,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "farm",
+    "level": 0,
+    "family": "farm",
+    "source": "web/farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.2,
+      1.89,
+      3.2
+    ],
+    "triangles": 22764
+  },
+  {
+    "id": "temple-s0",
+    "base": "temple",
+    "de": "Tempel",
+    "object": 39,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "temple",
+    "level": 0,
+    "family": "temple",
+    "source": "web/temple.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.511,
+      3.82,
+      3.511
+    ],
+    "triangles": 1692
+  },
+  {
+    "id": "temple-s1",
+    "base": "temple",
+    "de": "Tempel",
+    "object": 39,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "temple",
+    "level": 0,
+    "family": "temple",
+    "source": "web/temple.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.64,
+      4.62,
+      3.64
+    ],
+    "triangles": 2036
+  },
+  {
+    "id": "temple-s2",
+    "base": "temple",
+    "de": "Tempel",
+    "object": 39,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "temple",
+    "level": 0,
+    "family": "temple",
+    "source": "web/temple.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.511,
+      4.79,
+      3.665
+    ],
+    "triangles": 1872
+  },
+  {
+    "id": "temple-s3",
+    "base": "temple",
+    "de": "Tempel",
+    "object": 39,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "temple",
+    "level": 0,
+    "family": "temple",
+    "source": "web/temple.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.511,
+      4.505,
+      3.511
+    ],
+    "triangles": 1996
+  },
+  {
+    "id": "hospital-s0",
+    "base": "hospital",
+    "de": "Hospital",
+    "object": 62,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "hospital",
+    "level": 0,
+    "family": "hospital",
+    "source": "web/hospital.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.332,
+      2.865,
+      2.718
+    ],
+    "triangles": 2876
+  },
+  {
+    "id": "hospital-s1",
+    "base": "hospital",
+    "de": "Hospital",
+    "object": 62,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "hospital",
+    "level": 0,
+    "family": "hospital",
+    "source": "web/hospital.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.332,
+      3.25,
+      2.718
+    ],
+    "triangles": 3056
+  },
+  {
+    "id": "hospital-s2",
+    "base": "hospital",
+    "de": "Hospital",
+    "object": 62,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "hospital",
+    "level": 0,
+    "family": "hospital",
+    "source": "web/hospital.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.332,
+      3.955,
+      2.718
+    ],
+    "triangles": 2996
+  },
+  {
+    "id": "hospital-s3",
+    "base": "hospital",
+    "de": "Hospital",
+    "object": 62,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "hospital",
+    "level": 0,
+    "family": "hospital",
+    "source": "web/hospital.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.332,
+      2.533,
+      2.615
+    ],
+    "triangles": 2768
+  },
+  {
+    "id": "university-s0",
+    "base": "university",
+    "de": "Universität",
+    "object": 60,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "university",
+    "level": 0,
+    "family": "university",
+    "source": "web/university.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.715,
+      3.711,
+      3.737
+    ],
+    "triangles": 14436
+  },
+  {
+    "id": "university-s1",
+    "base": "university",
+    "de": "Universität",
+    "object": 60,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "university",
+    "level": 0,
+    "family": "university",
+    "source": "web/university.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.715,
+      5.505,
+      3.737
+    ],
+    "triangles": 14788
+  },
+  {
+    "id": "university-s2",
+    "base": "university",
+    "de": "Universität",
+    "object": 60,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "university",
+    "level": 0,
+    "family": "university",
+    "source": "web/university.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.715,
+      4.555,
+      3.737
+    ],
+    "triangles": 14628
+  },
+  {
+    "id": "university-s3",
+    "base": "university",
+    "de": "Universität",
+    "object": 60,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "university",
+    "level": 0,
+    "family": "university",
+    "source": "web/university.js",
+    "animations": [
+      "build-phases"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.64,
+      4.295,
+      3.652
+    ],
+    "triangles": 7972
+  },
+  {
+    "id": "granary-s0",
+    "base": "granary",
+    "de": "Kornspeicher",
+    "object": 52,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "granary",
+    "level": 0,
+    "family": "farm",
+    "source": "web/farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.215,
+      3.158,
+      3.204
+    ],
+    "triangles": 6712
+  },
+  {
+    "id": "granary-s1",
+    "base": "granary",
+    "de": "Kornspeicher",
+    "object": 52,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "granary",
+    "level": 0,
+    "family": "farm",
+    "source": "web/farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.215,
+      3.633,
+      3.204
+    ],
+    "triangles": 7016
+  },
+  {
+    "id": "granary-s2",
+    "base": "granary",
+    "de": "Kornspeicher",
+    "object": 52,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "granary",
+    "level": 0,
+    "family": "farm",
+    "source": "web/farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.215,
+      3.823,
+      3.204
+    ],
+    "triangles": 7140
+  },
+  {
+    "id": "granary-s3",
+    "base": "granary",
+    "de": "Kornspeicher",
+    "object": 52,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "granary",
+    "level": 0,
+    "family": "farm",
+    "source": "web/farm.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      3.04,
+      3.538,
+      3.108
+    ],
+    "triangles": 2580
+  },
+  {
+    "id": "town-s0",
+    "base": "town",
+    "de": "Stadtzentrum",
+    "object": 35,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "town",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.573,
+      5.459,
+      6.837
+    ],
+    "triangles": 6120
+  },
+  {
+    "id": "town-s1",
+    "base": "town",
+    "de": "Stadtzentrum",
+    "object": 35,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "town",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.855,
+      6.412,
+      7.015
+    ],
+    "triangles": 8548
+  },
+  {
+    "id": "town-s2",
+    "base": "town",
+    "de": "Stadtzentrum",
+    "object": 35,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "town",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.633,
+      6.815,
+      6.837
+    ],
+    "triangles": 6312
+  },
+  {
+    "id": "town-s3",
+    "base": "town",
+    "de": "Stadtzentrum",
+    "object": 35,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "town",
+    "level": 0,
+    "family": "lodge",
+    "source": "web/lodges.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      6.573,
+      7.585,
+      7.51
+    ],
+    "triangles": 6464
+  },
+  {
+    "id": "capital-s0",
+    "base": "capital",
+    "de": "Hauptstadt",
+    "object": 41,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "capital",
+    "level": 0,
+    "family": "civic",
+    "source": "web/civic-models.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.514,
+      5.261,
+      4.908
+    ],
+    "triangles": 13760
+  },
+  {
+    "id": "capital-s1",
+    "base": "capital",
+    "de": "Hauptstadt",
+    "object": 41,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "capital",
+    "level": 0,
+    "family": "civic",
+    "source": "web/civic-models.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.514,
+      7.633,
+      5.066
+    ],
+    "triangles": 14160
+  },
+  {
+    "id": "capital-s2",
+    "base": "capital",
+    "de": "Hauptstadt",
+    "object": 41,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "capital",
+    "level": 0,
+    "family": "civic",
+    "source": "web/civic-models.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      4.514,
+      7.153,
+      4.908
+    ],
+    "triangles": 14256
+  },
+  {
+    "id": "capital-s3",
+    "base": "capital",
+    "de": "Hauptstadt",
+    "object": 41,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "capital",
+    "level": 0,
+    "family": "civic",
+    "source": "web/civic-models.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.137,
+      7.263,
+      4.908
+    ],
+    "triangles": 14080
+  },
+  {
+    "id": "rock-thrower",
+    "base": "rock-thrower",
+    "de": "Steinwerfer",
+    "object": 170,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "I",
+    "age": 1,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "stone",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.572,
+      1.731,
+      0.584
+    ],
+    "triangles": 26282
+  },
+  {
+    "id": "clubman-s0",
+    "base": "clubman",
+    "de": "Keulenkämpfer",
+    "object": 20,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "club",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.56,
+      1.731,
+      0.598
+    ],
+    "triangles": 26348
+  },
+  {
+    "id": "clubman-s1",
+    "base": "clubman",
+    "de": "Keulenkämpfer",
+    "object": 20,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "club",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.56,
+      1.727,
+      0.626
+    ],
+    "triangles": 27188
+  },
+  {
+    "id": "sampson",
+    "base": "sampson",
+    "de": "Sampson",
+    "object": 262,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "II",
+    "age": 2,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "log",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.56,
+      1.843,
+      0.598
+    ],
+    "triangles": 26294
+  },
+  {
+    "id": "spearman-s0",
+    "base": "spearman",
+    "de": "Speerträger",
+    "object": 24,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "II–V",
+    "age": 2,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.949,
+      2.449,
+      0.626
+    ],
+    "triangles": 32744
+  },
+  {
+    "id": "spearman-s1",
+    "base": "spearman",
+    "de": "Speerträger",
+    "object": 24,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.949,
+      2.449,
+      0.654
+    ],
+    "triangles": 33584
+  },
+  {
+    "id": "maceman-s0",
+    "base": "maceman",
+    "de": "Streitkolbenkämpfer",
+    "object": 21,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "mace",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.841,
+      1.784,
+      0.626
+    ],
+    "triangles": 32798
+  },
+  {
+    "id": "maceman-s1",
+    "base": "maceman",
+    "de": "Streitkolbenkämpfer",
+    "object": 21,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "mace",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.841,
+      1.784,
+      0.654
+    ],
+    "triangles": 33638
+  },
+  {
+    "id": "shortsword-s0",
+    "base": "shortsword",
+    "de": "Kurzschwertkämpfer",
+    "object": 22,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "IV–V",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.855,
+      1.879,
+      0.628
+    ],
+    "triangles": 33524
+  },
+  {
+    "id": "shortsword-s1",
+    "base": "shortsword",
+    "de": "Kurzschwertkämpfer",
+    "object": 22,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.855,
+      1.879,
+      0.654
+    ],
+    "triangles": 34364
+  },
+  {
+    "id": "phalanx-s0",
+    "base": "phalanx",
+    "de": "Phalanx",
+    "object": 25,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "IV–V",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.949,
+      2.449,
+      0.626
+    ],
+    "triangles": 32840
+  },
+  {
+    "id": "phalanx-s1",
+    "base": "phalanx",
+    "de": "Phalanx",
+    "object": 25,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.949,
+      2.449,
+      0.654
+    ],
+    "triangles": 33680
+  },
+  {
+    "id": "viking",
+    "base": "viking",
+    "de": "Wikinger",
+    "object": 677,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "V",
+    "age": 5,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "axe",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.855,
+      1.784,
+      0.628
+    ],
+    "triangles": 33462
+  },
+  {
+    "id": "barbarian",
+    "base": "barbarian",
+    "de": "Barbar",
+    "object": 678,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "V",
+    "age": 5,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "axe",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.855,
+      1.731,
+      0.626
+    ],
+    "triangles": 32534
+  },
+  {
+    "id": "longsword",
+    "base": "longsword",
+    "de": "Langschwertkämpfer",
+    "object": 23,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.855,
+      1.854,
+      0.654
+    ],
+    "triangles": 34268
+  },
+  {
+    "id": "pikeman",
+    "base": "pikeman",
+    "de": "Pikenier",
+    "object": 26,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "pike",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.854,
+      3.032,
+      0.654
+    ],
+    "triangles": 34248
+  },
+  {
+    "id": "arquebus-s1",
+    "base": "arquebus",
+    "de": "Arkebusier",
+    "object": 28,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.559,
+      1.814,
+      1.44
+    ],
+    "triangles": 26760
+  },
+  {
+    "id": "arquebus-s2",
+    "base": "arquebus",
+    "de": "Arkebusier",
+    "object": 28,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.814,
+      1.418
+    ],
+    "triangles": 27100
+  },
+  {
+    "id": "arquebus-s3",
+    "base": "arquebus",
+    "de": "Arkebusier",
+    "object": 28,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.814,
+      1.574
+    ],
+    "triangles": 27404
+  },
+  {
+    "id": "musketeer-s1",
+    "base": "musketeer",
+    "de": "Musketier",
+    "object": 29,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VIII",
+    "age": 8,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.559,
+      1.798,
+      1.44
+    ],
+    "triangles": 26760
+  },
+  {
+    "id": "musketeer-s2",
+    "base": "musketeer",
+    "de": "Musketier",
+    "object": 29,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.798,
+      1.418
+    ],
+    "triangles": 27100
+  },
+  {
+    "id": "musketeer-s3",
+    "base": "musketeer",
+    "de": "Musketier",
+    "object": 29,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.798,
+      1.574
+    ],
+    "triangles": 27404
+  },
+  {
+    "id": "halberdier",
+    "base": "halberdier",
+    "de": "Hellebardier",
+    "object": 368,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VIII",
+    "age": 8,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "halberd",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.854,
+      2.449,
+      0.654
+    ],
+    "triangles": 34296
+  },
+  {
+    "id": "hand-cannon-s1",
+    "base": "hand-cannon",
+    "de": "Handkanonier",
+    "object": 676,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VIII",
+    "age": 8,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "cannon",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.559,
+      1.814,
+      1.137
+    ],
+    "triangles": 26856
+  },
+  {
+    "id": "hand-cannon-s2",
+    "base": "hand-cannon",
+    "de": "Handkanonier",
+    "object": 676,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "cannon",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.814,
+      1.115
+    ],
+    "triangles": 27196
+  },
+  {
+    "id": "hand-cannon-s3",
+    "base": "hand-cannon",
+    "de": "Handkanonier",
+    "object": 676,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "cannon",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.814,
+      1.272
+    ],
+    "triangles": 27500
+  },
+  {
+    "id": "sharpshooter-s1",
+    "base": "sharpshooter",
+    "de": "Präzisionsschütze",
+    "object": 673,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VIII",
+    "age": 8,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.559,
+      1.798,
+      1.44
+    ],
+    "triangles": 26760
+  },
+  {
+    "id": "sharpshooter-s2",
+    "base": "sharpshooter",
+    "de": "Präzisionsschütze",
+    "object": 673,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.798,
+      1.418
+    ],
+    "triangles": 27100
+  },
+  {
+    "id": "elite-guard",
+    "base": "elite-guard",
+    "de": "Elitegarde",
+    "object": 512,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "VIII",
+    "age": 8,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.559,
+      1.929,
+      1.44
+    ],
+    "triangles": 26760
+  },
+  {
+    "id": "grenadier-s2",
+    "base": "grenadier",
+    "de": "Grenadier",
+    "object": 30,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.929,
+      1.418
+    ],
+    "triangles": 27100
+  },
+  {
+    "id": "grenadier-s3",
+    "base": "grenadier",
+    "de": "Grenadier",
+    "object": 30,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.929,
+      1.574
+    ],
+    "triangles": 27404
+  },
+  {
+    "id": "partisan",
+    "base": "partisan",
+    "de": "Partisan",
+    "object": 679,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "rifle",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.798,
+      1.001
+    ],
+    "triangles": 27100
+  },
+  {
+    "id": "trench-mortar-s2",
+    "base": "trench-mortar",
+    "de": "Grabenmörser",
+    "object": 152,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "X–XI",
+    "age": 10,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "mortar",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.789,
+      1.229
+    ],
+    "triangles": 27620
+  },
+  {
+    "id": "trench-mortar-s3",
+    "base": "trench-mortar",
+    "de": "Grabenmörser",
+    "object": 152,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "mortar",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.789,
+      1.272
+    ],
+    "triangles": 27924
+  },
+  {
+    "id": "grenade-launcher-s2",
+    "base": "grenade-launcher",
+    "de": "Granatwerfer",
+    "object": 657,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "X–XI",
+    "age": 10,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "launcher",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.789,
+      1.019
+    ],
+    "triangles": 27500
+  },
+  {
+    "id": "grenade-launcher-s3",
+    "base": "grenade-launcher",
+    "de": "Granatwerfer",
+    "object": 657,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "launcher",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.789,
+      1.066
+    ],
+    "triangles": 27804
+  },
+  {
+    "id": "machine-gun",
+    "base": "machine-gun",
+    "de": "MG-Schütze",
+    "object": 121,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "X–XI",
+    "age": 10,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "machinegun",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.789,
+      1.111
+    ],
+    "triangles": 27540
+  },
+  {
+    "id": "doughboy-s2",
+    "base": "doughboy",
+    "de": "Frontsoldat",
+    "object": 204,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "X–XI",
+    "age": 10,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "rifle",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.789,
+      1.111
+    ],
+    "triangles": 27484
+  },
+  {
+    "id": "doughboy-s3",
+    "base": "doughboy",
+    "de": "Frontsoldat",
+    "object": 204,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "rifle",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.789,
+      1.158
+    ],
+    "triangles": 27788
+  },
+  {
+    "id": "sniper",
+    "base": "sniper",
+    "de": "Scharfschütze",
+    "object": 674,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "X–XI",
+    "age": 10,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "rifle",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.789,
+      1.527
+    ],
+    "triangles": 27500
+  },
+  {
+    "id": "marine-s2",
+    "base": "marine",
+    "de": "Marineinfanterist",
+    "object": 31,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XI",
+    "age": 11,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "rifle",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.789,
+      1.111
+    ],
+    "triangles": 27404
+  },
+  {
+    "id": "marine-s3",
+    "base": "marine",
+    "de": "Marineinfanterist",
+    "object": 31,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "rifle",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.789,
+      1.158
+    ],
+    "triangles": 27708
+  },
+  {
+    "id": "flamethrower",
+    "base": "flamethrower",
+    "de": "Flammenwerfer",
+    "object": 149,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XI",
+    "age": 11,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "flame",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.789,
+      1.115
+    ],
+    "triangles": 27492
+  },
+  {
+    "id": "bazooka",
+    "base": "bazooka",
+    "de": "Bazookaschütze",
+    "object": 92,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XI",
+    "age": 11,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "launcher",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.615,
+      1.789,
+      1.225
+    ],
+    "triangles": 27500
+  },
+  {
+    "id": "heavy-mortar",
+    "base": "heavy-mortar",
+    "de": "Schwerer Mörser",
+    "object": 219,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "mortar",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.789,
+      1.408
+    ],
+    "triangles": 27924
+  },
+  {
+    "id": "stinger",
+    "base": "stinger",
+    "de": "Stinger-Schütze",
+    "object": 19,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "launcher",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.558,
+      1.789,
+      1.516
+    ],
+    "triangles": 27820
+  },
+  {
+    "id": "sentinel",
+    "base": "sentinel",
+    "de": "Wachposten",
+    "object": 150,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XIII–XV",
+    "age": 13,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "laser",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28412
+  },
+  {
+    "id": "guardian",
+    "base": "guardian",
+    "de": "Wächter",
+    "object": 151,
+    "group": "Infanterie",
+    "profile": "EE + AoC",
+    "epoch": "XIV–XV",
+    "age": 14,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "laser",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28412
+  },
+  {
+    "id": "watchman",
+    "base": "watchman",
+    "de": "Wachmann",
+    "object": 788,
+    "group": "Infanterie",
+    "profile": "AoC",
+    "epoch": "XV",
+    "age": 15,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "laser",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28412
+  },
+  {
+    "id": "slinger-s0",
+    "base": "slinger",
+    "de": "Schleuderer",
+    "object": 207,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "II–V",
+    "age": 2,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sling",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.56,
+      1.784,
+      0.558
+    ],
+    "triangles": 27040
+  },
+  {
+    "id": "slinger-s1",
+    "base": "slinger",
+    "de": "Schleuderer",
+    "object": 207,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sling",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.56,
+      1.784,
+      0.587
+    ],
+    "triangles": 27880
+  },
+  {
+    "id": "bowman-s0",
+    "base": "bowman",
+    "de": "Bogenschütze",
+    "object": 10,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.636,
+      1.878,
+      0.629
+    ],
+    "triangles": 27488
+  },
+  {
+    "id": "bowman-s1",
+    "base": "bowman",
+    "de": "Bogenschütze",
+    "object": 10,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.636,
+      1.878,
+      0.657
+    ],
+    "triangles": 28328
+  },
+  {
+    "id": "javelin",
+    "base": "javelin",
+    "de": "Speerwerfer",
+    "object": 296,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "IV–V",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "javelin",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.668,
+      2.449,
+      0.558
+    ],
+    "triangles": 27032
+  },
+  {
+    "id": "elephant-archer",
+    "base": "elephant-archer",
+    "de": "Elefantenbogenschütze",
+    "object": 277,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IV",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.478,
+      3.947,
+      3.591
+    ],
+    "triangles": 44816
+  },
+  {
+    "id": "chariot-archer-s0",
+    "base": "chariot-archer",
+    "de": "Streitwagenbogenschütze",
+    "object": 12,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IV–V",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.39,
+      2.319,
+      3.139
+    ],
+    "triangles": 39972
+  },
+  {
+    "id": "chariot-archer-s1",
+    "base": "chariot-archer",
+    "de": "Streitwagenbogenschütze",
+    "object": 12,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.39,
+      2.319,
+      3.139
+    ],
+    "triangles": 40812
+  },
+  {
+    "id": "composite-bow-s0",
+    "base": "composite-bow",
+    "de": "Kompositbogenschütze",
+    "object": 15,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "V",
+    "age": 5,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.636,
+      1.784,
+      0.629
+    ],
+    "triangles": 27488
+  },
+  {
+    "id": "composite-bow-s1",
+    "base": "composite-bow",
+    "de": "Kompositbogenschütze",
+    "object": 15,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.636,
+      1.784,
+      0.657
+    ],
+    "triangles": 28328
+  },
+  {
+    "id": "pilum",
+    "base": "pilum",
+    "de": "Pilumwerfer",
+    "object": 96,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "V",
+    "age": 5,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "javelin",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.668,
+      2.449,
+      0.558
+    ],
+    "triangles": 27032
+  },
+  {
+    "id": "crossbow-s0",
+    "base": "crossbow",
+    "de": "Armbrustschütze",
+    "object": 16,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "V",
+    "age": 5,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "crossbow",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.797,
+      1.789,
+      1.095
+    ],
+    "triangles": 26132
+  },
+  {
+    "id": "crossbow-s1",
+    "base": "crossbow",
+    "de": "Armbrustschütze",
+    "object": 16,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "crossbow",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.797,
+      1.789,
+      1.095
+    ],
+    "triangles": 26972
+  },
+  {
+    "id": "longbow",
+    "base": "longbow",
+    "de": "Langbogenschütze",
+    "object": 17,
+    "group": "Fernkämpfer",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.636,
+      2.058,
+      0.657
+    ],
+    "triangles": 28328
+  },
+  {
+    "id": "cavalry-archer",
+    "base": "cavalry-archer",
+    "de": "Berittener Bogenschütze",
+    "object": 11,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "bow",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.285,
+      2.461,
+      2.419
+    ],
+    "triangles": 36888
+  },
+  {
+    "id": "horseman-s0",
+    "base": "horseman",
+    "de": "Reiter",
+    "object": 136,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.354,
+      2.434,
+      2.419
+    ],
+    "triangles": 43568
+  },
+  {
+    "id": "horseman-s1",
+    "base": "horseman",
+    "de": "Reiter",
+    "object": 136,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.354,
+      2.434,
+      2.419
+    ],
+    "triangles": 44408
+  },
+  {
+    "id": "horseman-s2",
+    "base": "horseman",
+    "de": "Reiter",
+    "object": 136,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.354,
+      2.434,
+      2.419
+    ],
+    "triangles": 44748
+  },
+  {
+    "id": "spear-cavalry-s0",
+    "base": "spear-cavalry",
+    "de": "Speerreiter",
+    "object": 137,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IV–V",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.285,
+      3.478,
+      2.419
+    ],
+    "triangles": 43236
+  },
+  {
+    "id": "spear-cavalry-s1",
+    "base": "spear-cavalry",
+    "de": "Speerreiter",
+    "object": 137,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.285,
+      3.478,
+      2.419
+    ],
+    "triangles": 44076
+  },
+  {
+    "id": "war-elephant",
+    "base": "war-elephant",
+    "de": "Kriegselefant",
+    "object": 13,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IV",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.478,
+      5.439,
+      3.591
+    ],
+    "triangles": 56348
+  },
+  {
+    "id": "cataphract-s0",
+    "base": "cataphract",
+    "de": "Kataphrakt",
+    "object": 138,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "V",
+    "age": 5,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.387,
+      2.561,
+      2.419
+    ],
+    "triangles": 46884
+  },
+  {
+    "id": "cataphract-s1",
+    "base": "cataphract",
+    "de": "Kataphrakt",
+    "object": 138,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.387,
+      2.561,
+      2.419
+    ],
+    "triangles": 47724
+  },
+  {
+    "id": "cataphract-s2",
+    "base": "cataphract",
+    "de": "Kataphrakt",
+    "object": 138,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.387,
+      2.561,
+      2.419
+    ],
+    "triangles": 48064
+  },
+  {
+    "id": "knight",
+    "base": "knight",
+    "de": "Ritter",
+    "object": 139,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.285,
+      3.828,
+      2.419
+    ],
+    "triangles": 45876
+  },
+  {
+    "id": "royal-cuirassier-s1",
+    "base": "royal-cuirassier",
+    "de": "Königlicher Kürassier",
+    "object": 236,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.42,
+      2.683,
+      2.419
+    ],
+    "triangles": 39464
+  },
+  {
+    "id": "royal-cuirassier-s2",
+    "base": "royal-cuirassier",
+    "de": "Königlicher Kürassier",
+    "object": 236,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.42,
+      2.683,
+      2.419
+    ],
+    "triangles": 39804
+  },
+  {
+    "id": "imperial-cuirassier",
+    "base": "imperial-cuirassier",
+    "de": "Kaiserlicher Kürassier",
+    "object": 312,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "sword",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.42,
+      2.683,
+      2.419
+    ],
+    "triangles": 39972
+  },
+  {
+    "id": "persian-cavalry",
+    "base": "persian-cavalry",
+    "de": "Persische Kavallerie",
+    "object": 513,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "V",
+    "age": 5,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "spear",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.285,
+      2.547,
+      2.419
+    ],
+    "triangles": 45558
+  },
+  {
+    "id": "carabineer-s1",
+    "base": "carabineer",
+    "de": "Karabinier",
+    "object": 311,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.285,
+      2.476,
+      2.419
+    ],
+    "triangles": 39008
+  },
+  {
+    "id": "carabineer-s2",
+    "base": "carabineer",
+    "de": "Karabinier",
+    "object": 311,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.285,
+      2.476,
+      2.419
+    ],
+    "triangles": 39348
+  },
+  {
+    "id": "dragoon",
+    "base": "dragoon",
+    "de": "Dragoner",
+    "object": 2,
+    "group": "Reiter und Gespanne",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "person",
+    "gear": "musket",
+    "source": "web/mounts.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.285,
+      2.51,
+      2.419
+    ],
+    "triangles": 39396
+  },
+  {
+    "id": "ram",
+    "base": "ram",
+    "de": "Rammbock",
+    "object": 102,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "IV–VI",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "ram",
+    "gear": "ram",
+    "source": "web/ram-model.js",
+    "animations": [
+      "roll",
+      "walk",
+      "grip",
+      "strike",
+      "splinters",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.71,
+      1.76,
+      2.977
+    ],
+    "triangles": 12736
+  },
+  {
+    "id": "heavy-ram",
+    "base": "heavy-ram",
+    "de": "Schwerer Rammbock",
+    "object": 287,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "ram",
+    "gear": "ram",
+    "source": "web/ram-model.js",
+    "animations": [
+      "roll",
+      "walk",
+      "grip",
+      "strike",
+      "splinters",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.71,
+      2.217,
+      2.977
+    ],
+    "triangles": 16556
+  },
+  {
+    "id": "catapult",
+    "base": "catapult",
+    "de": "Katapult",
+    "object": 104,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "IV–VI",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "stone-launcher",
+    "gear": "stone-launcher",
+    "source": "web/launcher-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.624,
+      1.85,
+      2.528
+    ],
+    "triangles": 7812
+  },
+  {
+    "id": "trebuchet",
+    "base": "trebuchet",
+    "de": "Tribok",
+    "object": 105,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "stone-launcher",
+    "gear": "stone-launcher",
+    "source": "web/launcher-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.624,
+      2.594,
+      3.335
+    ],
+    "triangles": 6980
+  },
+  {
+    "id": "stone-thrower",
+    "base": "stone-thrower",
+    "de": "Steinwerfer",
+    "object": 14,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "IV–VI",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "stone-launcher",
+    "gear": "stone-launcher",
+    "source": "web/launcher-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.624,
+      1.471,
+      2.24
+    ],
+    "triangles": 7412
+  },
+  {
+    "id": "ballista",
+    "base": "ballista",
+    "de": "Balliste",
+    "object": 144,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "stone-launcher",
+    "gear": "stone-launcher",
+    "source": "web/launcher-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.871,
+      1.519,
+      2.29
+    ],
+    "triangles": 6972
+  },
+  {
+    "id": "basilisk",
+    "base": "basilisk",
+    "de": "Basilisk",
+    "object": 141,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "VII–XV",
+    "age": 7,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.773,
+      1.445,
+      3.742
+    ],
+    "triangles": 4288
+  },
+  {
+    "id": "serpentine",
+    "base": "serpentine",
+    "de": "Serpentine",
+    "object": 107,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "IX–XV",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.815,
+      1.411,
+      4.043
+    ],
+    "triangles": 4288
+  },
+  {
+    "id": "howitzer",
+    "base": "howitzer",
+    "de": "Haubitze",
+    "object": 602,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "X–XV",
+    "age": 10,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.796,
+      1.649,
+      3.428
+    ],
+    "triangles": 4016
+  },
+  {
+    "id": "paladin",
+    "base": "paladin",
+    "de": "Paladin",
+    "object": 603,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "XIII–XV",
+    "age": 13,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.647,
+      1.96,
+      2.981
+    ],
+    "triangles": 8304
+  },
+  {
+    "id": "culverin",
+    "base": "culverin",
+    "de": "Feldschlange",
+    "object": 106,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "VII–IX",
+    "age": 7,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.738,
+      1.178,
+      3.84
+    ],
+    "triangles": 4288
+  },
+  {
+    "id": "bronze-cannon",
+    "base": "bronze-cannon",
+    "de": "Bronzekanone",
+    "object": 142,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "IX",
+    "age": 9,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.759,
+      1.252,
+      3.405
+    ],
+    "triangles": 4288
+  },
+  {
+    "id": "bombard",
+    "base": "bombard",
+    "de": "Bombarde",
+    "object": 187,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "VIII–XV",
+    "age": 8,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.866,
+      1.805,
+      3.169
+    ],
+    "triangles": 6904
+  },
+  {
+    "id": "artillery",
+    "base": "artillery",
+    "de": "Artillerie",
+    "object": 143,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "X–XV",
+    "age": 10,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.788,
+      1.838,
+      3.826
+    ],
+    "triangles": 4016
+  },
+  {
+    "id": "colossus",
+    "base": "colossus",
+    "de": "Koloss",
+    "object": 101,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "XIII–XV",
+    "age": 13,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.677,
+      2.496,
+      2.797
+    ],
+    "triangles": 8392
+  },
+  {
+    "id": "at-57",
+    "base": "at-57",
+    "de": "57-mm-Pak",
+    "object": 91,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "X–XV",
+    "age": 10,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.698,
+      1.126,
+      3.667
+    ],
+    "triangles": 3824
+  },
+  {
+    "id": "at-120",
+    "base": "at-120",
+    "de": "120-mm-Pak",
+    "object": 18,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.743,
+      1.184,
+      4.099
+    ],
+    "triangles": 4016
+  },
+  {
+    "id": "thor",
+    "base": "thor",
+    "de": "Thor",
+    "object": 248,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "XIII–XV",
+    "age": 13,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.617,
+      1.984,
+      2.421
+    ],
+    "triangles": 8056
+  },
+  {
+    "id": "hercules",
+    "base": "hercules",
+    "de": "Herkules",
+    "object": 174,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "XIV–XV",
+    "age": 14,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "field-gun",
+    "gear": "field-gun",
+    "source": "web/gun-model.js",
+    "animations": [
+      "roll",
+      "fire",
+      "reload",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.635,
+      2.121,
+      2.523
+    ],
+    "triangles": 8696
+  },
+  {
+    "id": "siege-tower",
+    "base": "siege-tower",
+    "de": "Belagerungsturm",
+    "object": 103,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "IV–VI",
+    "age": 4,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "siege-tower",
+    "gear": "siege-tower",
+    "source": "web/siege-tower-model.js",
+    "animations": [
+      "roll",
+      "bridge",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.624,
+      3.728,
+      2.15
+    ],
+    "triangles": 9432
+  },
+  {
+    "id": "heavy-siege-tower",
+    "base": "heavy-siege-tower",
+    "de": "Schwerer Belagerungsturm",
+    "object": 308,
+    "group": "Geschütze und Belagerung",
+    "profile": "EE + AoC",
+    "epoch": "VI",
+    "age": 6,
+    "variant": 0,
+    "type": "soldier",
+    "level": 0,
+    "family": "siege-tower",
+    "gear": "siege-tower",
+    "source": "web/siege-tower-model.js",
+    "animations": [
+      "roll",
+      "bridge",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.624,
+      4.15,
+      2.15
+    ],
+    "triangles": 11900
+  },
+  {
+    "id": "priest-s0",
+    "base": "priest",
+    "de": "Priester",
+    "object": 1,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "priest",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.565,
+      1.802,
+      0.388
+    ],
+    "triangles": 26704
+  },
+  {
+    "id": "priest-s1",
+    "base": "priest",
+    "de": "Priester",
+    "object": 1,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "priest",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.565,
+      1.802,
+      0.416
+    ],
+    "triangles": 27544
+  },
+  {
+    "id": "priest-s2",
+    "base": "priest",
+    "de": "Priester",
+    "object": 1,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "priest",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.599,
+      1.802,
+      0.388
+    ],
+    "triangles": 28284
+  },
+  {
+    "id": "priest-s3",
+    "base": "priest",
+    "de": "Priester",
+    "object": 1,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "priest",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.565,
+      1.802,
+      0.551
+    ],
+    "triangles": 28188
+  },
+  {
+    "id": "prophet-s0",
+    "base": "prophet",
+    "de": "Prophet",
+    "object": 216,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "prophet",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.565,
+      1.926,
+      0.388
+    ],
+    "triangles": 26704
+  },
+  {
+    "id": "prophet-s1",
+    "base": "prophet",
+    "de": "Prophet",
+    "object": 216,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "prophet",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.565,
+      1.926,
+      0.416
+    ],
+    "triangles": 27544
+  },
+  {
+    "id": "prophet-s2",
+    "base": "prophet",
+    "de": "Prophet",
+    "object": 216,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "prophet",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.599,
+      1.926,
+      0.388
+    ],
+    "triangles": 28284
+  },
+  {
+    "id": "prophet-s3",
+    "base": "prophet",
+    "de": "Prophet",
+    "object": 216,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "prophet",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.565,
+      1.926,
+      0.551
+    ],
+    "triangles": 28188
+  },
+  {
+    "id": "boat-s0",
+    "base": "boat",
+    "de": "Fischerboot",
+    "object": 108,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "II–V",
+    "age": 2,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.169,
+      1.903,
+      2.889
+    ],
+    "triangles": 11004
+  },
+  {
+    "id": "boat-s1",
+    "base": "boat",
+    "de": "Fischerboot",
+    "object": 108,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.169,
+      1.903,
+      2.889
+    ],
+    "triangles": 12973
+  },
+  {
+    "id": "boat-s2",
+    "base": "boat",
+    "de": "Fischerboot",
+    "object": 108,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.169,
+      1.903,
+      2.985
+    ],
+    "triangles": 11736
+  },
+  {
+    "id": "boat-s3",
+    "base": "boat",
+    "de": "Fischerboot",
+    "object": 108,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.55,
+      1.903,
+      2.889
+    ],
+    "triangles": 11380
+  },
+  {
+    "id": "warRaft",
+    "base": "warRaft",
+    "de": "Kriegsfloß",
+    "object": 242,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "II–XV",
+    "age": 2,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "war-raft",
+    "source": "web/war-raft.js",
+    "animations": [
+      "bob",
+      "sink",
+      "slinger"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.934,
+      2.496,
+      3.532
+    ],
+    "triangles": 12058
+  },
+  {
+    "id": "frigate-1",
+    "base": "frigate-1",
+    "de": "Verstärktes Kriegsfloß",
+    "object": 253,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "III–XV",
+    "age": 3,
+    "variant": 0,
+    "type": "boat",
+    "level": 1,
+    "family": "war-raft",
+    "source": "web/war-raft.js",
+    "animations": [
+      "bob",
+      "sink",
+      "slinger"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.063,
+      2.496,
+      3.532
+    ],
+    "triangles": 13642
+  },
+  {
+    "id": "frigate-2",
+    "base": "frigate-2",
+    "de": "Pentekontere",
+    "object": 252,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "IV–XV",
+    "age": 4,
+    "variant": 0,
+    "type": "boat",
+    "level": 2,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "slinger",
+      "oars"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.48,
+      2.516,
+      4.033
+    ],
+    "triangles": 8814
+  },
+  {
+    "id": "frigate-3",
+    "base": "frigate-3",
+    "de": "Schwere Pentekontere",
+    "object": 324,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "V–XV",
+    "age": 5,
+    "variant": 0,
+    "type": "boat",
+    "level": 3,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "slinger",
+      "oars"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.48,
+      2.52,
+      4.232
+    ],
+    "triangles": 9900
+  },
+  {
+    "id": "frigate-4",
+    "base": "frigate-4",
+    "de": "Dekere",
+    "object": 255,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "VI–XV",
+    "age": 6,
+    "variant": 0,
+    "type": "boat",
+    "level": 4,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "slinger",
+      "oars"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.48,
+      2.894,
+      4.472
+    ],
+    "triangles": 11468
+  },
+  {
+    "id": "frigate-5",
+    "base": "frigate-5",
+    "de": "Galeone",
+    "object": 205,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "VII–XV",
+    "age": 7,
+    "variant": 0,
+    "type": "boat",
+    "level": 5,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "deck-watch",
+      "ensign"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.97,
+      3.281,
+      4.841
+    ],
+    "triangles": 11188
+  },
+  {
+    "id": "frigate-6",
+    "base": "frigate-6",
+    "de": "Henri-Fregatte",
+    "object": 249,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "VIII–XV",
+    "age": 8,
+    "variant": 0,
+    "type": "boat",
+    "level": 6,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "deck-watch",
+      "ensign"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.97,
+      3.285,
+      4.953
+    ],
+    "triangles": 11732
+  },
+  {
+    "id": "frigate-7",
+    "base": "frigate-7",
+    "de": "Königsfregatte",
+    "object": 258,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "IX–XV",
+    "age": 9,
+    "variant": 0,
+    "type": "boat",
+    "level": 7,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "deck-watch",
+      "ensign"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.97,
+      3.568,
+      5.04
+    ],
+    "triangles": 12044
+  },
+  {
+    "id": "frigate-8",
+    "base": "frigate-8",
+    "de": "Good Hope",
+    "object": 193,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "X–XV",
+    "age": 10,
+    "variant": 0,
+    "type": "boat",
+    "level": 8,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "deck-watch",
+      "fore-gun"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.946,
+      2.188,
+      4.52
+    ],
+    "triangles": 8514
+  },
+  {
+    "id": "frigate-9",
+    "base": "frigate-9",
+    "de": "Warrington",
+    "object": 246,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XI–XV",
+    "age": 11,
+    "variant": 0,
+    "type": "boat",
+    "level": 9,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "deck-watch",
+      "fore-gun"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.946,
+      2.192,
+      4.779
+    ],
+    "triangles": 8562
+  },
+  {
+    "id": "frigate-10",
+    "base": "frigate-10",
+    "de": "Juggernaut",
+    "object": 234,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XIII–XV",
+    "age": 13,
+    "variant": 0,
+    "type": "boat",
+    "level": 10,
+    "family": "frigate",
+    "source": "web/frigate-model.js",
+    "animations": [
+      "bob",
+      "sink",
+      "deck-watch",
+      "fore-gun"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.946,
+      2.311,
+      5.001
+    ],
+    "triangles": 8398
+  },
+  {
+    "id": "transport-s0",
+    "base": "transport",
+    "de": "Transportboot",
+    "object": 313,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "II–V",
+    "age": 2,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "transport",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.427,
+      2.323,
+      3.526
+    ],
+    "triangles": 9324
+  },
+  {
+    "id": "transport-s1",
+    "base": "transport",
+    "de": "Transportboot",
+    "object": 313,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "transport",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.427,
+      2.323,
+      3.526
+    ],
+    "triangles": 11293
+  },
+  {
+    "id": "transport-s2",
+    "base": "transport",
+    "de": "Transportboot",
+    "object": 313,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "transport",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.427,
+      2.323,
+      3.643
+    ],
+    "triangles": 10056
+  },
+  {
+    "id": "transport-s3",
+    "base": "transport",
+    "de": "Transportboot",
+    "object": 313,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "boat",
+    "level": 0,
+    "family": "transport",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.892,
+      2.323,
+      3.526
+    ],
+    "triangles": 9700
+  },
+  {
+    "id": "transport-1",
+    "base": "transport-1",
+    "de": "Kupfertransporter",
+    "object": 110,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "III–XV",
+    "age": 3,
+    "variant": 0,
+    "type": "boat",
+    "level": 1,
+    "family": "transport",
+    "source": "web/ferry-model.js",
+    "animations": [
+      "bob",
+      "port-oars",
+      "sink"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.285,
+      2.378,
+      3.872
+    ],
+    "triangles": 5624
+  },
+  {
+    "id": "transport-2",
+    "base": "transport-2",
+    "de": "Bronzetransporter",
+    "object": 111,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "IV–XV",
+    "age": 4,
+    "variant": 0,
+    "type": "boat",
+    "level": 2,
+    "family": "transport",
+    "source": "web/ferry-model.js",
+    "animations": [
+      "bob",
+      "port-oars",
+      "sink"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.385,
+      2.664,
+      4.196
+    ],
+    "triangles": 6432
+  },
+  {
+    "id": "transport-3",
+    "base": "transport-3",
+    "de": "Kaiserlicher Transporter",
+    "object": 112,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "VIII–XV",
+    "age": 8,
+    "variant": 0,
+    "type": "boat",
+    "level": 3,
+    "family": "transport",
+    "source": "web/ferry-model.js",
+    "animations": [
+      "bob",
+      "ensign",
+      "sink"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      2.087,
+      3.346,
+      4.936
+    ],
+    "triangles": 7780
+  },
+  {
+    "id": "transport-4",
+    "base": "transport-4",
+    "de": "Dampftransporter",
+    "object": 113,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "X–XV",
+    "age": 10,
+    "variant": 0,
+    "type": "boat",
+    "level": 4,
+    "family": "transport",
+    "source": "web/ferry-model.js",
+    "animations": [
+      "bob",
+      "cargo-hook",
+      "sink"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.202,
+      2.084,
+      4.72
+    ],
+    "triangles": 7076
+  },
+  {
+    "id": "transport-5",
+    "base": "transport-5",
+    "de": "Gargantua-Transporter",
+    "object": 114,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XIII–XV",
+    "age": 13,
+    "variant": 0,
+    "type": "boat",
+    "level": 5,
+    "family": "transport",
+    "source": "web/ferry-model.js",
+    "animations": [
+      "bob",
+      "radar",
+      "sink"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.322,
+      2.038,
+      4.916
+    ],
+    "triangles": 7040
+  },
+  {
+    "id": "villager-s0",
+    "base": "villager",
+    "de": "Bürger",
+    "object": 32,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "villager",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.577,
+      1.792,
+      0.407
+    ],
+    "triangles": 26128
+  },
+  {
+    "id": "villager-s1",
+    "base": "villager",
+    "de": "Bürger",
+    "object": 32,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "villager",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.577,
+      1.788,
+      0.432
+    ],
+    "triangles": 26968
+  },
+  {
+    "id": "villager-s2",
+    "base": "villager",
+    "de": "Bürger",
+    "object": 32,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "villager",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.643,
+      1.842,
+      0.412
+    ],
+    "triangles": 27708
+  },
+  {
+    "id": "villager-s3",
+    "base": "villager",
+    "de": "Bürger",
+    "object": 32,
+    "group": "Siedler und Religion",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "villager",
+    "level": 0,
+    "family": "person",
+    "source": "web/people.js",
+    "animations": [
+      "idle",
+      "walk",
+      "work",
+      "attack",
+      "death"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.577,
+      1.788,
+      0.58
+    ],
+    "triangles": 27612
+  },
+  {
+    "id": "boat-refit-1-s0",
+    "base": "boat-refit-1",
+    "de": "Fischerboot · Ausbau 1",
+    "object": 109,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "IV–V",
+    "age": 4,
+    "variant": 0,
+    "type": "boat",
+    "level": 1,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.169,
+      1.905,
+      2.936
+    ],
+    "triangles": 11925
+  },
+  {
+    "id": "boat-refit-1-s1",
+    "base": "boat-refit-1",
+    "de": "Fischerboot · Ausbau 1",
+    "object": 109,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "boat",
+    "level": 1,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.169,
+      1.924,
+      2.936
+    ],
+    "triangles": 13894
+  },
+  {
+    "id": "boat-refit-1-s2",
+    "base": "boat-refit-1",
+    "de": "Fischerboot · Ausbau 1",
+    "object": 109,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "boat",
+    "level": 1,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.169,
+      1.917,
+      2.988
+    ],
+    "triangles": 12657
+  },
+  {
+    "id": "boat-refit-1-s3",
+    "base": "boat-refit-1",
+    "de": "Fischerboot · Ausbau 1",
+    "object": 109,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "boat",
+    "level": 1,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.55,
+      1.914,
+      2.936
+    ],
+    "triangles": 12301
+  },
+  {
+    "id": "boat-refit-2-s1",
+    "base": "boat-refit-2",
+    "de": "Fischerboot · Ausbau 2",
+    "object": 365,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "VIII",
+    "age": 8,
+    "variant": 0,
+    "type": "boat",
+    "level": 2,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.169,
+      2.305,
+      2.943
+    ],
+    "triangles": 14734
+  },
+  {
+    "id": "boat-refit-2-s2",
+    "base": "boat-refit-2",
+    "de": "Fischerboot · Ausbau 2",
+    "object": 365,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "boat",
+    "level": 2,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.169,
+      2.305,
+      2.993
+    ],
+    "triangles": 13497
+  },
+  {
+    "id": "boat-refit-2-s3",
+    "base": "boat-refit-2",
+    "de": "Fischerboot · Ausbau 2",
+    "object": 365,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "boat",
+    "level": 2,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.55,
+      2.305,
+      2.943
+    ],
+    "triangles": 13141
+  },
+  {
+    "id": "boat-refit-3-s2",
+    "base": "boat-refit-3",
+    "de": "Fischerboot · Ausbau 3",
+    "object": 211,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XI",
+    "age": 11,
+    "variant": 0,
+    "type": "boat",
+    "level": 3,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      0.865,
+      1.188,
+      2.975
+    ],
+    "triangles": 9429
+  },
+  {
+    "id": "boat-refit-3-s3",
+    "base": "boat-refit-3",
+    "de": "Fischerboot · Ausbau 3",
+    "object": 211,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "boat",
+    "level": 3,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.55,
+      1.256,
+      2.889
+    ],
+    "triangles": 9073
+  },
+  {
+    "id": "boat-refit-4",
+    "base": "boat-refit-4",
+    "de": "Fischerboot · Ausbau 4",
+    "object": 332,
+    "group": "Schiffe",
+    "profile": "EE + AoC",
+    "epoch": "XIII–XV",
+    "age": 13,
+    "variant": 0,
+    "type": "boat",
+    "level": 4,
+    "family": "vessel",
+    "source": "web/fishing.js",
+    "animations": [
+      "bob"
+    ],
+    "states": [
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      1.55,
+      1.495,
+      2.889
+    ],
+    "triangles": 9277
+  },
+  {
+    "id": "hero-gilgamesh",
+    "base": "gilgamesh",
+    "de": "Gilgamesch",
+    "object": 160,
+    "group": "Kriegerhelden",
+    "epoch": "III",
+    "age": 3,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "mace",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.841,
+      1.773,
+      0.69
+    ],
+    "triangles": 34066
+  },
+  {
+    "id": "hero-hannibal",
+    "base": "hannibal",
+    "de": "Hannibal",
+    "object": 165,
+    "group": "Kriegerhelden",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "sword",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.855,
+      1.86,
+      0.64
+    ],
+    "triangles": 34100
+  },
+  {
+    "id": "hero-caesar",
+    "base": "caesar",
+    "de": "Julius Cäsar",
+    "object": 171,
+    "group": "Kriegerhelden",
+    "epoch": "V",
+    "age": 5,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "sword",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.855,
+      1.86,
+      0.64
+    ],
+    "triangles": 34100
+  },
+  {
+    "id": "hero-lionheart",
+    "base": "lionheart",
+    "de": "Richard Löwenherz",
+    "object": 179,
+    "group": "Kriegerhelden",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "sword",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.855,
+      1.86,
+      0.654
+    ],
+    "triangles": 34940
+  },
+  {
+    "id": "hero-henry-v",
+    "base": "henry-v",
+    "de": "Heinrich V.",
+    "object": 183,
+    "group": "Kriegerhelden",
+    "epoch": "VII",
+    "age": 7,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "halberd",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.854,
+      2.449,
+      0.654
+    ],
+    "triangles": 34968
+  },
+  {
+    "id": "hero-cromwell",
+    "base": "cromwell",
+    "de": "Oliver Cromwell",
+    "object": 191,
+    "group": "Kriegerhelden",
+    "epoch": "VIII",
+    "age": 8,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "sword",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.855,
+      1.86,
+      0.654
+    ],
+    "triangles": 34940
+  },
+  {
+    "id": "hero-napoleon",
+    "base": "napoleon",
+    "de": "Napoleon",
+    "object": 195,
+    "group": "Kriegerhelden",
+    "epoch": "IX",
+    "age": 9,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "musket",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.615,
+      1.798,
+      1.425
+    ],
+    "triangles": 27676
+  },
+  {
+    "id": "hero-richthofen",
+    "base": "richthofen",
+    "de": "Manfred von Richthofen",
+    "object": 682,
+    "group": "Kriegerhelden",
+    "epoch": "X",
+    "age": 10,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "rifle",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.615,
+      1.789,
+      1.111
+    ],
+    "triangles": 27980
+  },
+  {
+    "id": "hero-voss",
+    "base": "voss",
+    "de": "Mara Voss",
+    "object": 685,
+    "group": "Kriegerhelden",
+    "epoch": "XI",
+    "age": 11,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "rifle",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.615,
+      1.789,
+      1.111
+    ],
+    "triangles": 27980
+  },
+  {
+    "id": "hero-okafor",
+    "base": "okafor",
+    "de": "Emeka Okafor",
+    "object": 683,
+    "group": "Kriegerhelden",
+    "epoch": "XII",
+    "age": 12,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "rifle",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.59,
+      1.789,
+      1.158
+    ],
+    "triangles": 28284
+  },
+  {
+    "id": "hero-arai",
+    "base": "arai",
+    "de": "Jun Arai",
+    "object": 233,
+    "group": "Kriegerhelden",
+    "epoch": "XIII",
+    "age": 13,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "laser",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28988
+  },
+  {
+    "id": "hero-arai-augmented",
+    "base": "arai-augmented",
+    "de": "Jun Arai II",
+    "object": 220,
+    "group": "Kriegerhelden",
+    "epoch": "XIV",
+    "age": 14,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "laser",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28988
+  },
+  {
+    "id": "hero-sato",
+    "base": "sato",
+    "de": "Kei Sato",
+    "object": 818,
+    "group": "Kriegerhelden",
+    "epoch": "XV",
+    "age": 15,
+    "profile": "AoC",
+    "type": "soldier",
+    "gear": "laser",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28988
+  },
+  {
+    "id": "hero-sargon",
+    "base": "sargon",
+    "de": "Sargon von Akkad",
+    "object": 159,
+    "group": "Strategen",
+    "epoch": "III",
+    "age": 3,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "mace",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.841,
+      1.86,
+      0.64
+    ],
+    "triangles": 33470
+  },
+  {
+    "id": "hero-alexander",
+    "base": "alexander",
+    "de": "Alexander der Große",
+    "object": 173,
+    "group": "Strategen",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "sword",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.855,
+      1.86,
+      0.64
+    ],
+    "triangles": 34100
+  },
+  {
+    "id": "hero-charlemagne",
+    "base": "charlemagne",
+    "de": "Karl der Große",
+    "object": 167,
+    "group": "Strategen",
+    "epoch": "V",
+    "age": 5,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "sword",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.855,
+      1.86,
+      0.64
+    ],
+    "triangles": 34100
+  },
+  {
+    "id": "hero-william",
+    "base": "william",
+    "de": "Wilhelm der Eroberer",
+    "object": 177,
+    "group": "Strategen",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "sword",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.855,
+      1.86,
+      0.654
+    ],
+    "triangles": 34940
+  },
+  {
+    "id": "hero-isabella",
+    "base": "isabella",
+    "de": "Isabella I.",
+    "object": 186,
+    "group": "Strategen",
+    "epoch": "VII",
+    "age": 7,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "halberd",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.854,
+      2.449,
+      0.654
+    ],
+    "triangles": 34968
+  },
+  {
+    "id": "hero-elizabeth",
+    "base": "elizabeth",
+    "de": "Elisabeth I.",
+    "object": 192,
+    "group": "Strategen",
+    "epoch": "VIII",
+    "age": 8,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "sword",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.855,
+      1.86,
+      0.654
+    ],
+    "triangles": 34940
+  },
+  {
+    "id": "hero-bismarck",
+    "base": "bismarck",
+    "de": "Otto von Bismarck",
+    "object": 197,
+    "group": "Strategen",
+    "epoch": "IX",
+    "age": 9,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "musket",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.615,
+      1.798,
+      1.425
+    ],
+    "triangles": 27676
+  },
+  {
+    "id": "hero-brandt",
+    "base": "brandt",
+    "de": "Clara Brandt",
+    "object": 201,
+    "group": "Strategen",
+    "epoch": "X",
+    "age": 10,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "rifle",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.615,
+      1.789,
+      1.111
+    ],
+    "triangles": 27980
+  },
+  {
+    "id": "hero-moreau",
+    "base": "moreau",
+    "de": "Léon Moreau",
+    "object": 203,
+    "group": "Strategen",
+    "epoch": "XI",
+    "age": 11,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "rifle",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.615,
+      1.789,
+      1.111
+    ],
+    "triangles": 27980
+  },
+  {
+    "id": "hero-keller",
+    "base": "keller",
+    "de": "Sofia Keller",
+    "object": 684,
+    "group": "Strategen",
+    "epoch": "XII",
+    "age": 12,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "rifle",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.59,
+      1.789,
+      1.158
+    ],
+    "triangles": 28284
+  },
+  {
+    "id": "hero-nasir",
+    "base": "nasir",
+    "de": "Amir Nasir",
+    "object": 218,
+    "group": "Strategen",
+    "epoch": "XIII",
+    "age": 13,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "laser",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28988
+  },
+  {
+    "id": "hero-ito",
+    "base": "ito",
+    "de": "Hana Ito",
+    "object": 232,
+    "group": "Strategen",
+    "epoch": "XIV",
+    "age": 14,
+    "profile": "EE + AoC",
+    "type": "soldier",
+    "gear": "laser",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28988
+  },
+  {
+    "id": "hero-vela",
+    "base": "vela",
+    "de": "Inés Vela",
+    "object": 817,
+    "group": "Strategen",
+    "epoch": "XV",
+    "age": 15,
+    "profile": "AoC",
+    "type": "soldier",
+    "gear": "laser",
+    "family": "person",
+    "source": "web/people.js",
+    "brief": "Geteiltes Truppenmodell. Eigene Silhouette und Rangabzeichen für die Heldenrolle gestalten.",
+    "dimensions": [
+      0.59,
+      1.789,
+      1.167
+    ],
+    "triangles": 28988
+  },
+  {
+    "id": "costume-1",
+    "base": "villager",
+    "de": "Auenbund · Ägypter",
+    "group": "Gewänder",
+    "epoch": "III–IV",
+    "age": 3,
+    "profile": "EE",
+    "heritage": 1,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.503,
+      1.631,
+      0.38
+    ],
+    "triangles": 24504
+  },
+  {
+    "id": "costume-2",
+    "base": "villager",
+    "de": "Bergstädte · Inka",
+    "group": "Gewänder",
+    "epoch": "VI–VII",
+    "age": 6,
+    "profile": "EE",
+    "heritage": 2,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.5,
+      1.629,
+      0.363
+    ],
+    "triangles": 23556
+  },
+  {
+    "id": "costume-3",
+    "base": "villager",
+    "de": "Uferwache · Römer",
+    "group": "Gewänder",
+    "epoch": "IV–V",
+    "age": 4,
+    "profile": "EE",
+    "heritage": 3,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.511,
+      1.631,
+      0.378
+    ],
+    "triangles": 29720
+  },
+  {
+    "id": "costume-4",
+    "base": "villager",
+    "de": "Waldtäler · Kelten",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "EE",
+    "heritage": 4,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.517,
+      1.627,
+      0.362
+    ],
+    "triangles": 32808
+  },
+  {
+    "id": "costume-5",
+    "base": "villager",
+    "de": "Erzgebirge · Hethiter",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "EE",
+    "heritage": 5,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.502,
+      1.626,
+      0.355
+    ],
+    "triangles": 30264
+  },
+  {
+    "id": "costume-6",
+    "base": "villager",
+    "de": "Kalkhügel · Griechen",
+    "group": "Gewänder",
+    "epoch": "IV–V",
+    "age": 4,
+    "profile": "EE",
+    "heritage": 6,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.508,
+      1.628,
+      0.39
+    ],
+    "triangles": 23480
+  },
+  {
+    "id": "costume-7",
+    "base": "villager",
+    "de": "Seentäler · Maya",
+    "group": "Gewänder",
+    "epoch": "V–VII",
+    "age": 5,
+    "profile": "EE",
+    "heritage": 7,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.528,
+      1.631,
+      0.39
+    ],
+    "triangles": 31256
+  },
+  {
+    "id": "costume-8",
+    "base": "villager",
+    "de": "Nadelwälder · Finnen",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "EE",
+    "heritage": 8,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.546,
+      1.629,
+      0.391
+    ],
+    "triangles": 33464
+  },
+  {
+    "id": "costume-9",
+    "base": "villager",
+    "de": "Goldene Ebene · Perser",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "EE",
+    "heritage": 9,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.571,
+      1.631,
+      0.39
+    ],
+    "triangles": 32600
+  },
+  {
+    "id": "costume-10",
+    "base": "villager",
+    "de": "Flussinseln · Khmer",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "EE",
+    "heritage": 10,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.49,
+      1.627,
+      0.374
+    ],
+    "triangles": 30168
+  },
+  {
+    "id": "costume-11",
+    "base": "villager",
+    "de": "Bernsteinküste · Prußen",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "EE",
+    "heritage": 11,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.511,
+      1.626,
+      0.358
+    ],
+    "triangles": 32560
+  },
+  {
+    "id": "costume-12",
+    "base": "villager",
+    "de": "Steintal · Nabatäer",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "EE",
+    "heritage": 12,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.521,
+      1.628,
+      0.385
+    ],
+    "triangles": 31744
+  },
+  {
+    "id": "costume-13",
+    "base": "villager",
+    "de": "Felsenland · Armenier",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "EE",
+    "heritage": 13,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.514,
+      1.628,
+      0.369
+    ],
+    "triangles": 33160
+  },
+  {
+    "id": "costume-14",
+    "base": "villager",
+    "de": "Waldsiedlungen · Haudenosaunee",
+    "group": "Gewänder",
+    "epoch": "VIII",
+    "age": 8,
+    "profile": "EE",
+    "heritage": 14,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.511,
+      1.631,
+      0.355
+    ],
+    "triangles": 33776
+  },
+  {
+    "id": "costume-15",
+    "base": "villager",
+    "de": "Weinberge · Etrusker",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "EE",
+    "heritage": 15,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.502,
+      1.629,
+      0.38
+    ],
+    "triangles": 30608
+  },
+  {
+    "id": "costume-16",
+    "base": "villager",
+    "de": "Weideland · Mongolen",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "EE",
+    "heritage": 16,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.534,
+      1.631,
+      0.387
+    ],
+    "triangles": 32448
+  },
+  {
+    "id": "costume-17",
+    "base": "villager",
+    "de": "Tannenhain · Japaner",
+    "group": "Gewänder",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "profile": "EE",
+    "heritage": 17,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.557,
+      1.627,
+      0.386
+    ],
+    "triangles": 32480
+  },
+  {
+    "id": "costume-18",
+    "base": "villager",
+    "de": "Nordwald · Nordleute",
+    "group": "Gewänder",
+    "epoch": "V–VI",
+    "age": 5,
+    "profile": "EE",
+    "heritage": 18,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.529,
+      1.626,
+      0.384
+    ],
+    "triangles": 33112
+  },
+  {
+    "id": "costume-19",
+    "base": "villager",
+    "de": "Goldküste · Akan",
+    "group": "Gewänder",
+    "epoch": "VIII",
+    "age": 8,
+    "profile": "EE",
+    "heritage": 19,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.506,
+      1.628,
+      0.392
+    ],
+    "triangles": 31656
+  },
+  {
+    "id": "costume-20",
+    "base": "villager",
+    "de": "Eisenhügel · Kuschiten",
+    "group": "Gewänder",
+    "epoch": "IV–V",
+    "age": 4,
+    "profile": "EE",
+    "heritage": 20,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.496,
+      1.631,
+      0.374
+    ],
+    "triangles": 31408
+  },
+  {
+    "id": "costume-21",
+    "base": "villager",
+    "de": "Kornkammer · Sumerer",
+    "group": "Gewänder",
+    "epoch": "III–IV",
+    "age": 3,
+    "profile": "EE",
+    "heritage": 21,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.551,
+      1.629,
+      0.399
+    ],
+    "triangles": 31368
+  },
+  {
+    "id": "costume-22",
+    "base": "villager",
+    "de": "Hochland · Äthiopier",
+    "group": "Gewänder",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "profile": "AoC",
+    "heritage": 22,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.523,
+      1.631,
+      0.394
+    ],
+    "triangles": 30824
+  },
+  {
+    "id": "costume-23",
+    "base": "villager",
+    "de": "Eisenhafen · Koreaner",
+    "group": "Gewänder",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "profile": "AoC",
+    "heritage": 23,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.553,
+      1.627,
+      0.394
+    ],
+    "triangles": 32120
+  },
+  {
+    "id": "costume-24",
+    "base": "villager",
+    "de": "Küstenbund · Phönizier",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "AoC",
+    "heritage": 24,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.508,
+      1.626,
+      0.376
+    ],
+    "triangles": 30704
+  },
+  {
+    "id": "costume-25",
+    "base": "villager",
+    "de": "Nördliche Seen · Schweden",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "AoC",
+    "heritage": 25,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.538,
+      1.626,
+      0.383
+    ],
+    "triangles": 32648
+  },
+  {
+    "id": "costume-26",
+    "base": "villager",
+    "de": "Südhang · Georgier",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "AoC",
+    "heritage": 26,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.548,
+      1.628,
+      0.388
+    ],
+    "triangles": 33880
+  },
+  {
+    "id": "costume-27",
+    "base": "villager",
+    "de": "Buchenland · Franken",
+    "group": "Gewänder",
+    "epoch": "V",
+    "age": 5,
+    "profile": "AoC",
+    "heritage": 27,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.529,
+      1.631,
+      0.374
+    ],
+    "triangles": 33344
+  },
+  {
+    "id": "costume-28",
+    "base": "villager",
+    "de": "Sonnental · Chinesen",
+    "group": "Gewänder",
+    "epoch": "VII–VIII",
+    "age": 7,
+    "profile": "AoC",
+    "heritage": 28,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.542,
+      1.629,
+      0.384
+    ],
+    "triangles": 32792
+  },
+  {
+    "id": "costume-29",
+    "base": "villager",
+    "de": "Hügelland · Zapoteken",
+    "group": "Gewänder",
+    "epoch": "V–VII",
+    "age": 5,
+    "profile": "AoC",
+    "heritage": 29,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.516,
+      1.631,
+      0.382
+    ],
+    "triangles": 30072
+  },
+  {
+    "id": "costume-30",
+    "base": "villager",
+    "de": "Basaltplateau · Azteken",
+    "group": "Gewänder",
+    "epoch": "VI–VII",
+    "age": 6,
+    "profile": "AoC",
+    "heritage": 30,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.49,
+      1.627,
+      0.366
+    ],
+    "triangles": 29784
+  },
+  {
+    "id": "costume-31",
+    "base": "villager",
+    "de": "Kupferküste · Minoer",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "AoC",
+    "heritage": 31,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.494,
+      1.626,
+      0.36
+    ],
+    "triangles": 30528
+  },
+  {
+    "id": "costume-32",
+    "base": "villager",
+    "de": "Westufer · Karthager",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "AoC",
+    "heritage": 32,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.522,
+      1.628,
+      0.392
+    ],
+    "triangles": 31024
+  },
+  {
+    "id": "costume-33",
+    "base": "villager",
+    "de": "Hochwald · Slawen",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "AoC",
+    "heritage": 33,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.53,
+      1.631,
+      0.365
+    ],
+    "triangles": 35080
+  },
+  {
+    "id": "costume-34",
+    "base": "villager",
+    "de": "Grüne Hügel · Britonen",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "AoC",
+    "heritage": 34,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.515,
+      1.629,
+      0.355
+    ],
+    "triangles": 32744
+  },
+  {
+    "id": "costume-35",
+    "base": "villager",
+    "de": "Eichental · Sachsen",
+    "group": "Gewänder",
+    "epoch": "V",
+    "age": 5,
+    "profile": "AoC",
+    "heritage": 35,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.521,
+      1.631,
+      0.369
+    ],
+    "triangles": 31832
+  },
+  {
+    "id": "costume-36",
+    "base": "villager",
+    "de": "Mühlental · Babylonier",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "AoC",
+    "heritage": 36,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.514,
+      1.627,
+      0.392
+    ],
+    "triangles": 30504
+  },
+  {
+    "id": "costume-37",
+    "base": "villager",
+    "de": "Grenzmark · Skythen",
+    "group": "Gewänder",
+    "epoch": "IV",
+    "age": 4,
+    "profile": "AoC",
+    "heritage": 37,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.513,
+      1.627,
+      0.355
+    ],
+    "triangles": 32248
+  },
+  {
+    "id": "costume-38",
+    "base": "villager",
+    "de": "Seenbund · Muisca",
+    "group": "Gewänder",
+    "epoch": "VII",
+    "age": 7,
+    "profile": "AoC",
+    "heritage": 38,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.518,
+      1.626,
+      0.399
+    ],
+    "triangles": 31552
+  },
+  {
+    "id": "costume-39",
+    "base": "villager",
+    "de": "Inselstädte · Polynesier",
+    "group": "Gewänder",
+    "epoch": "VII",
+    "age": 7,
+    "profile": "AoC",
+    "heritage": 39,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.509,
+      1.628,
+      0.363
+    ],
+    "triangles": 31096
+  },
+  {
+    "id": "costume-40",
+    "base": "villager",
+    "de": "Freihäfen · Suaheli",
+    "group": "Gewänder",
+    "epoch": "VIII",
+    "age": 8,
+    "profile": "AoC",
+    "heritage": 40,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.494,
+      1.631,
+      0.385
+    ],
+    "triangles": 31264
+  },
+  {
+    "id": "costume-41",
+    "base": "villager",
+    "de": "Handelsbund · Malier",
+    "group": "Gewänder",
+    "epoch": "VI",
+    "age": 6,
+    "profile": "AoC",
+    "heritage": 41,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.56,
+      1.629,
+      0.398
+    ],
+    "triangles": 30584
+  },
+  {
+    "id": "costume-42",
+    "base": "villager",
+    "de": "Steilküste · Portugiesen",
+    "group": "Gewänder",
+    "epoch": "VII",
+    "age": 7,
+    "profile": "AoC",
+    "heritage": 42,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.511,
+      1.631,
+      0.355
+    ],
+    "triangles": 31880
+  },
+  {
+    "id": "costume-43",
+    "base": "villager",
+    "de": "Bergpässe · Tibeter",
+    "group": "Gewänder",
+    "epoch": "VIII",
+    "age": 8,
+    "profile": "AoC",
+    "heritage": 43,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.529,
+      1.627,
+      0.394
+    ],
+    "triangles": 32536
+  },
+  {
+    "id": "costume-44",
+    "base": "villager",
+    "de": "Flussdelta · Bengalen",
+    "group": "Gewänder",
+    "epoch": "VIII",
+    "age": 8,
+    "profile": "AoC",
+    "heritage": 44,
+    "type": "villager",
+    "variant": 3,
+    "family": "person",
+    "source": "web/costume.js",
+    "brief": "Schnitt als wechselbare Kleidung auf dem Bürger-Rig. Alle Körperformen berücksichtigen.",
+    "dimensions": [
+      0.518,
+      1.626,
+      0.398
+    ],
+    "triangles": 30912
+  },
+  {
+    "id": "citizen-1",
+    "base": "villager",
+    "de": "Bürger · Körper 1 · Gesicht 1",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 0,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.577,
+      1.792,
+      0.407
+    ],
+    "triangles": 26128
+  },
+  {
+    "id": "citizen-2",
+    "base": "villager",
+    "de": "Bürger · Körper 2 · Gesicht 2",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 1,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.51,
+      1.742,
+      0.368
+    ],
+    "triangles": 25296
+  },
+  {
+    "id": "citizen-3",
+    "base": "villager",
+    "de": "Bürger · Körper 3 · Gesicht 3",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 2,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.544,
+      1.684,
+      0.404
+    ],
+    "triangles": 26128
+  },
+  {
+    "id": "citizen-4",
+    "base": "villager",
+    "de": "Bürger · Körper 4 · Gesicht 4",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 3,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.487,
+      1.631,
+      0.347
+    ],
+    "triangles": 26448
+  },
+  {
+    "id": "citizen-5",
+    "base": "villager",
+    "de": "Bürger · Körper 5 · Gesicht 5",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 4,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.506,
+      1.702,
+      0.42
+    ],
+    "triangles": 26640
+  },
+  {
+    "id": "citizen-6",
+    "base": "villager",
+    "de": "Bürger · Körper 6 · Gesicht 6",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 5,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.556,
+      1.83,
+      0.394
+    ],
+    "triangles": 26128
+  },
+  {
+    "id": "citizen-7",
+    "base": "villager",
+    "de": "Bürger · Körper 1 · Gesicht 7",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 6,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.578,
+      1.788,
+      0.417
+    ],
+    "triangles": 26128
+  },
+  {
+    "id": "citizen-8",
+    "base": "villager",
+    "de": "Bürger · Körper 2 · Gesicht 8",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 7,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.509,
+      1.747,
+      0.371
+    ],
+    "triangles": 25296
+  },
+  {
+    "id": "citizen-9",
+    "base": "villager",
+    "de": "Bürger · Körper 3 · Gesicht 9",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 8,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.546,
+      1.688,
+      0.387
+    ],
+    "triangles": 26128
+  },
+  {
+    "id": "citizen-10",
+    "base": "villager",
+    "de": "Bürger · Körper 4 · Gesicht 10",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 9,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.476,
+      1.628,
+      0.359
+    ],
+    "triangles": 26448
+  },
+  {
+    "id": "citizen-11",
+    "base": "villager",
+    "de": "Bürger · Körper 5 · Gesicht 11",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 10,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.49,
+      1.695,
+      0.365
+    ],
+    "triangles": 26640
+  },
+  {
+    "id": "citizen-12",
+    "base": "villager",
+    "de": "Bürger · Körper 6 · Gesicht 12",
+    "group": "Körper und Gesichter",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "variant": 11,
+    "type": "villager",
+    "family": "person",
+    "source": "web/anatomy.js",
+    "dimensions": [
+      0.57,
+      1.832,
+      0.413
+    ],
+    "triangles": 26128
+  },
+  {
+    "id": "worker-axe",
+    "base": "villager",
+    "de": "Holzfäller",
+    "group": "Werkzeuge",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "tool": "axe",
+    "type": "villager",
+    "family": "person",
+    "source": "web/people.js",
+    "dimensions": [
+      0.58,
+      1.952,
+      0.815
+    ],
+    "triangles": 26616
+  },
+  {
+    "id": "worker-pick",
+    "base": "villager",
+    "de": "Bergarbeiter",
+    "group": "Werkzeuge",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "tool": "pick",
+    "type": "villager",
+    "family": "person",
+    "source": "web/people.js",
+    "dimensions": [
+      0.58,
+      1.965,
+      0.815
+    ],
+    "triangles": 26636
+  },
+  {
+    "id": "worker-hammer",
+    "base": "villager",
+    "de": "Bauarbeiter",
+    "group": "Werkzeuge",
+    "epoch": "I–XV",
+    "age": 3,
+    "profile": "EE + AoC",
+    "tool": "hammer",
+    "type": "villager",
+    "family": "person",
+    "source": "web/people.js",
+    "dimensions": [
+      0.58,
+      1.758,
+      0.815
+    ],
+    "triangles": 26636
+  }
+]

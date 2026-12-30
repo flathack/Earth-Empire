@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earth Empire · Modellarchiv</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1600px;padding:3vw;background:#142022;color:#f5f0df;font:16px/1.5 system-ui}
+small,a,output{color:#eac484}
+h1,h2{font:normal clamp(2rem,4vw,4rem) Georgia;margin:.2em 0}
+h2{font-size:2rem}
+header small{letter-spacing:.18em}
+nav,section{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0}
+input,select,button,.action,textarea{font:inherit;background:#203135;border:1px solid #495959;border-radius:6px;color:inherit;padding:10px;max-width:100%}
+input{flex:1;min-width:12rem}
+button,select{cursor:pointer}
+button:hover,.action:hover{border-color:#eac484;background:#304346}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:16px}
+main button{padding:0 0 12px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+b,main small,code{padding:0 12px;overflow-wrap:anywhere}
+code{font-size:13px;color:#b8c6c6}
+img{width:100%;aspect-ratio:1;display:block;margin-bottom:10px}
+dialog{background:#142022;border:1px solid #495959;width:min(960px,96vw);color:inherit;border-radius:10px}
+dialog::backdrop{background:#050a0cc9}
+article{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+textarea{width:100%;height:10em;font-size:14px}
+form{text-align:right;margin-bottom:10px}
+@media(max-width:700px){article{display:block}main{grid-template-columns:1fr 1fr;gap:8px}main button{font-size:14px}nav>*{width:100%}}
+</style>
+<header><small>EARTH EMPIRE / 2027</small>
+<h1>Modellarchiv</h1>
+Spielmodelle und Formstudien für die externe Produktion · <a href="modelle.csv" download>CSV herunterladen</a></header>
+<nav>
+<input type="search" aria-label="Suche" placeholder="Name, ID, Epoche …">
+<select aria-label="Bestand" id="mode"><option value="">Gesamter Bestand</option><option value="live">Gebäude und Einheiten</option><option value="extras">Umwelt und Zustände</option><option value="parts">Teile und GLB</option><option value="needs">Fehlende Modelle und Ideen</option></select>
+<select aria-label="Kategorie" id="group"></select>
+<button id="reset">Zurücksetzen</button><output></output>
+</nav>
+<main></main>
+<dialog aria-labelledby="name">
+<form method="dialog"><button>Schließen ×</button></form>
+<article><div><img id="photo"><a id="download">Bild speichern · 1024 × 1024</a></div>
+<div><small id="status"></small><h2 id="name"></h2>
+<p id="info"></p><p id="geo"></p>
+<textarea aria-label="Produktionsbriefing" readonly></textarea>
+<section><button id="copy">Briefing kopieren</button><a id="source" target="_blank" rel="noopener">Quelle ↗</a></section>
+</div></article></dialog>
+<script>
+const rows=/*MODELS*/
+const $=s=>document.querySelector(s)
+const mode=$('#mode'),group=$('#group'),query=$('input'),grid=$('main'),modal=$('dialog'),promptBox=$('textarea')
+function details(r){
+  $('#photo').src=r.image
+  $('#photo').alt=r.de
+  $('#download').href=r.image
+  $('#download').download=r.id+'.webp'
+  $('#name').textContent=r.de
+  $('#status').textContent=[r.status,r.group,r.epoch,r.profile].filter(Boolean).join(' · ')
+  $('#info').textContent=r.id+'.glb'+(r.same?' · Bildgleich mit '+r.same:'')
+  $('#geo').textContent=(r.mode==='needs'?'Formstudie ohne Maßvorgabe':'Gezeigte Pose')+' · XYZ '+r.dimensions.join(' × ')+' · '+r.triangles+' Dreiecke'
+  promptBox.value=r.prompt
+  $('#source').href='https://github.com/flathack/Earth-Empire/blob/main/'+(r.source||'tools/assets/concepts.js')
+  $('#copy').textContent='Briefing kopieren'
+  modal.showModal()
+  modal.scrollTop=0
+}
+$('#copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(promptBox.value);$('#copy').textContent='Kopiert'}
+  catch{promptBox.select();$('#copy').textContent='Markiert · Strg/Cmd + C'}
+}
+function refresh(){
+  const terms=query.value.toLowerCase().trim().split(/\s+/)
+  const list=rows.filter(r=>(!mode.value||r.mode===mode.value)&&(!group.value||r.group===group.value)
+    &&terms.every(t=>[r.de,r.id,r.group,r.epoch,r.profile,r.status].join(' ').toLowerCase().includes(t)))
+  $('output').textContent=list.length+' von '+rows.length
+  grid.replaceChildren(...list.map(r=>{
+    const button=document.createElement('button')
+    const pic=new Image()
+    pic.alt='';pic.loading='lazy';pic.src=r.image
+    button.append(pic)
+    for(const [tag,value] of [['small',r.status+' · '+r.epoch],['b',r.de],['code',r.id]]){
+      const el=document.createElement(tag);el.textContent=value;button.append(el)
+    }
+    button.onclick=()=>details(r)
+    return button
+  }))
+}
+function categories(){
+  group.replaceChildren(new Option('Alle Kategorien',''))
+  for(const name of [...new Set(rows.filter(r=>!mode.value||mode.value===r.mode).map(r=>r.group))].sort((a,b)=>a.localeCompare(b,'de')))group.add(new Option(name,name))
+  refresh()
+}
+mode.onchange=categories
+group.onchange=query.oninput=refresh
+$('#reset').onclick=()=>{query.value=mode.value='';categories()}
+categories()
+</script>
+</html>

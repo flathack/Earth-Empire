@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {liveModels} from './model-list.mjs'
+import {parts} from './model-parts.mjs'
+import {extras} from './model-extras.js'
+import {needs} from './model-needs.mjs'
+
+const dir='docs/modelle/',repo='https://github.com/flathack/Earth-Empire'
+const raw='https://raw.githubusercontent.com/flathack/Earth-Empire/main/'+dir
+const seen=new Set(),pictures=new Map(),rows=[]
+const titles={live:'Spielfiguren und Gebäude',extras:'Umwelt und Zustände',parts:'Einzelteile und GLB',needs:'Noch zu produzieren'}
+const files={live:'spiel',extras:'umwelt',parts:'teile',needs:'bedarf'}
+const expected={live:liveModels(),extras:extras().map(({make,...r})=>r),parts:parts(),needs}
+const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwurf':'Fehlt · Entwurf'):
+  r.glb?r.id==='glb-lodge'?'GLB · Grundlage':'GLB · Archiv':mode==='parts'?'Vorhanden · Teil':
+  r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
+const purpose=r=>{
+  if(r.glb)return ''
+  if(r.shield||r.group==='Handwaffen')return 'Griffpunkt und Handabstand beibehalten. Ausrüstung abnehmbar liefern.'
+  if(r.mount||r.group==='Reiter und Gespanne')return 'Sitz, Zügel und Sattel separat. Kontaktpunkte für Reiter und Boden markieren.'
+  if(r.family==='person'||r.shape==='person')return 'Natürliche Anatomie. Neutralpose und bewegliche Hände, Kopf, Beine und Arme. Ausrüstung separat.'
+  if(r.type==='boat'||r.group==='Seefahrt')return 'Wasserlinie und Bug markieren. Antrieb, Ruder und Bewaffnung separat.'
+  if(['Flugzeuge','Hubschrauber'].includes(r.group))return 'Schwerpunkt und Schubrichtung markieren. Bewegliche Teile getrennt liefern.'
+  if(['Gebäude','Befestigungen','Weltwunder','Infrastruktur'].includes(r.group))return 'Sockel frei platzierbar. Bauphasen und beschädigte Teile getrennt liefern.'
+  if(['Fahrzeuge','Geschütze und Belagerung','Robotik'].includes(r.group))return 'Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern.'
+  if(['Bäume','Landschaft','Rohstoffe'].includes(r.group))return 'Natürliche Wuchsformen und Materialvariation. Drehpunkt am Boden.'
+  if(['Tiere','Landtruppen'].includes(r.group))return 'Glaubwürdige Anatomie und Gelenke für Ruhe und Fortbewegung.'
+  return 'Silhouette und Maßstab aus der Spielkamera prüfen.'
+}
+for(const mode of Object.keys(titles)){
+  const input=JSON.parse(readFileSync(dir+mode+'/index.json'))
+  assert.deepEqual(input.map(({dimensions,triangles,...row})=>row),JSON.parse(JSON.stringify(expected[mode])),mode+' list out of date')
+  assert.equal(readdirSync(dir+mode).filter(f=>f.endsWith('.webp')).length,input.length)
+  for(const r of input){
+    assert.ok(!seen.has(r.id)&&/^[A-Za-z0-9_-]+$/.test(r.id),r.id)
+    seen.add(r.id)
+    assert.ok(r.de&&r.group&&r.epoch&&r.triangles>0&&r.dimensions.every(n=>n>0&&Number.isFinite(n)),r.id)
+    if(r.source)assert.ok(existsSync(r.source),r.source)
+    const image=mode+'/'+r.id+'.webp',bytes=readFileSync(dir+image)
+    assert.equal(bytes.toString('ascii',8,12),'WEBP')
+    const hash=createHash('sha256').update(bytes).digest('hex')
+    const same=pictures.get(hash)??''
+    if(!same)pictures.set(hash,r.id)
+    const brief=[r.brief,purpose(r)].filter(Boolean).join(' ')
+    const prompt=[r.de+' · '+r.epoch+'.',brief,'Eigenständiges, realistisch proportioniertes 3D-Modell für ein historisches bis futuristisches Echtzeitstrategiespiel. Natürliche Materialien, dezente Gebrauchsspuren, klare Silhouette aus schräger Aufsicht. Freigestellt ohne Bodenplatte, Schrift oder Logos. PBR, saubere UVs, metrischer Maßstab.'].join(' ')
+    rows.push({...r,image,mode,status:status(mode,r),same,brief,prompt})
+  }
+}
+const csv=row=>row.map(field=>'"'+String(field??'').replaceAll('"','""')+'"').join(';')
+const headers=['ID','Bezeichnung','Status','Gruppe','Epoche','Profil','Basis','Objekt','Bild','Bildgleich mit','Quelle / Kontext','Breite X','Höhe Y','Tiefe Z','Dreiecke','Briefing','Zieldatei']
+const lines=rows.map(r=>csv([r.id,r.de,r.status,r.group,r.epoch,r.profile,r.base,r.object,raw+r.image,r.same,r.source,
+  ...r.dimensions,r.triangles,r.prompt,r.glb?'':r.id+'.glb']))
+writeFileSync(dir+'modelle.csv','\ufeff'+[csv(headers),...lines].join('\n')+'\n')
+const byMode=Object.groupBy(rows,r=>r.mode)
+const groups=list=>Object.entries(Object.groupBy(list,r=>r.group))
+const summaries=[]
+const shot=(r,w,prefix='')=>'<img alt="'+r.de+'" width="'+w+'" src="'+prefix+r.image+'">'
+mkdirSync('build/issue366',{recursive:true})
+let part=0
+for(const [mode,list] of Object.entries(byMode)){
+  let text='# '+titles[mode]+'\n\n[Übersicht](README.md) · [CSV](modelle.csv) · [Produktionsvorgaben](lieferung.md)\n\n'
+  text+=mode==='needs'?'Die Bilder sind Formstudien. Die Epochen sind Vorschläge für die Gestaltung. Die Maße der Studien sind keine Bauvorgaben.\n\n':'Die Bilder zeigen Projektmodelle in neutralem Licht. Maße gelten für die gezeigte Pose.\n\n'
+  let comment='',count=0,first
+  function flush(){
+    if(!count)return
+    part++
+    const head='## '+part+' · '+titles[mode]+' · '+count+' Bilder\n\n'
+    const note=mode==='needs'?'**Entwürfe** für fehlende Spielmodelle. Die letzte Gruppe enthält optionale Kampagnenmotive.':'Bilder aus dem Projekt. Gleiche Bilder und technische Details stehen im Katalog.'
+    const body=head+note+' [Einzelheiten und Quellen]('+repo+'/blob/main/'+dir+files[mode]+'.md)\n'+comment
+    assert.ok(Buffer.byteLength(body)<64000)
+    writeFileSync('build/issue366/'+part+'.md',body)
+    summaries.push({part,mode,count,first,groups:comment.split('\n### ').slice(1).map(s=>s.split('\n')[0])})
+    count=0;comment=''
+  }
+  for(const [group,items] of groups(list)){
+    if(count+items.length>145)flush()
+    if(!count)first=items[0].image
+    count+=items.length
+    comment+='\n### '+group+'\n\n| Ansicht | Modell | Epoche | Status |\n|---|---|---|---|\n'
+    text+='## '+group+'\n\n| Bild | Modell und Status | Geometrie | Hinweise |\n|---|---|---|---|\n'
+    for(const r of items){
+      const label='**'+r.de+'**<br>`'+r.id+'`'
+      const ref=r.source?'[Quelle](../../'+r.source+')':'[Entwurf](../../tools/assets/concepts.js)'
+      const note=r.same?'<br>Bildgleich mit `'+r.same+'`':''
+      const data=r.dimensions.join(' × ')+'<br>'+r.triangles+' Dreiecke'
+      text+='| ['+shot(r,188)+']('+r.image+') | '+label+'<br>'+r.status+' · '+r.epoch+'<br>'+ref+note+' | '+data+' | '+r.brief+' |\n'
+      comment+='| '+shot(r,146,raw)+' | '+label+' | '+r.epoch+' | '+r.status+' |\n'
+    }
+    text+='\n'
+  }
+  flush()
+  writeFileSync(dir+files[mode]+'.md',text.trimEnd()+'\n')
+}
+writeFileSync('build/issue366/sections.json',JSON.stringify(summaries,null,2))
+const data=rows.map(({id,de,group,epoch,profile,status,image,brief,prompt,source,mode,same,dimensions,triangles})=>
+  ({id,de,group,epoch,profile,status,image,brief,prompt,source,mode,same,dimensions,triangles}))
+writeFileSync(dir+'index.html',readFileSync('tools/assets/gallery.html','utf8').replace('/*MODELS*/',()=>JSON.stringify(data).replaceAll('<','\\u003c')))
+console.log(rows.length,'entries,',pictures.size,'unique pictures,',part,'issue sections')

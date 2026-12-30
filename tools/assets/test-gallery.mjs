@@ -1,0 +1,39 @@
+import {chromium} from 'playwright'
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu']})
+try{
+  const page=await browser.newPage()
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto(pathToFileURL('docs/modelle/index.html').href)
+  const count=await page.locator('main img').count()
+  assert.ok(count>0)
+  await page.evaluate(async()=>{
+    for(const pic of document.querySelectorAll('main img')){
+      const img=new Image()
+      img.src=pic.src
+      await img.decode()
+      if(img.naturalWidth!==1024||img.naturalHeight!==1024)throw Error(img.src)
+    }
+  })
+  for(const width of [1440,375]){
+    await page.setViewportSize({width,height:800})
+    await page.click('#reset')
+    assert.equal(await page.locator('main button').count(),count)
+    await page.selectOption('#mode','needs')
+    await page.selectOption('#group','Flugzeuge')
+    await page.fill('input','jet-pioneer')
+    assert.equal(await page.locator('main button').count(),1)
+    await page.click('main button')
+    assert.equal(await page.getAttribute('#download','download'),'jet-pioneer.webp')
+    assert.ok((await page.inputValue('textarea')).length>120)
+    assert.ok(await page.evaluate(()=>[document.documentElement,document.querySelector('dialog')].every(e=>e.clientWidth>=e.scrollWidth)))
+    await page.keyboard.press('Escape')
+    await page.click('#reset')
+    await page.locator('main img').first().evaluate(i=>i.decode())
+    await page.screenshot({path:'build/gallery-'+width+'.png'})
+  }
+  assert.deepEqual(errors,[])
+  console.log(count,'images decoded, desktop and mobile filters passed')
+}finally{await browser.close()}

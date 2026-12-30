@@ -1,0 +1,738 @@
+[
+  {
+    "id": "gear-rock-thrower",
+    "base": "rock-thrower",
+    "de": "Wurfstein",
+    "age": 1,
+    "epoch": "ab I",
+    "gear": "stone",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.183,
+      0.183,
+      0.14
+    ],
+    "triangles": 42
+  },
+  {
+    "id": "gear-clubman",
+    "base": "clubman",
+    "de": "Holzkeule",
+    "age": 1,
+    "epoch": "ab I",
+    "gear": "club",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.507,
+      0.684,
+      0.14
+    ],
+    "triangles": 108
+  },
+  {
+    "id": "gear-sampson",
+    "base": "sampson",
+    "de": "Baumstamm",
+    "age": 2,
+    "epoch": "ab II",
+    "gear": "log",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.686,
+      0.93,
+      0.16
+    ],
+    "triangles": 54
+  },
+  {
+    "id": "gear-spearman",
+    "base": "spearman",
+    "de": "Speer",
+    "age": 2,
+    "epoch": "ab II",
+    "gear": "spear",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      1.422,
+      2.106,
+      0.042
+    ],
+    "triangles": 48
+  },
+  {
+    "id": "gear-maceman",
+    "base": "maceman",
+    "de": "Streitkolben",
+    "age": 3,
+    "epoch": "ab III",
+    "gear": "mace",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.55,
+      0.703,
+      0.184
+    ],
+    "triangles": 102
+  },
+  {
+    "id": "gear-shortsword",
+    "base": "shortsword",
+    "de": "Kurzschwert",
+    "age": 4,
+    "epoch": "ab IV",
+    "gear": "sword",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.488,
+      0.694,
+      0.234
+    ],
+    "triangles": 68
+  },
+  {
+    "id": "gear-longsword",
+    "base": "longsword",
+    "de": "Langschwert",
+    "age": 6,
+    "epoch": "ab VI",
+    "gear": "sword",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.652,
+      0.944,
+      0.234
+    ],
+    "triangles": 68
+  },
+  {
+    "id": "gear-horseman",
+    "base": "horseman",
+    "de": "Reiterschwert",
+    "age": 3,
+    "epoch": "ab III",
+    "gear": "sword",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.576,
+      0.827,
+      0.234
+    ],
+    "triangles": 68
+  },
+  {
+    "id": "gear-royal-cuirassier",
+    "base": "royal-cuirassier",
+    "de": "Kürassiersäbel",
+    "age": 7,
+    "epoch": "ab VII",
+    "gear": "sword",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.726,
+      1.057,
+      0.234
+    ],
+    "triangles": 116
+  },
+  {
+    "id": "gear-war-elephant",
+    "base": "war-elephant",
+    "de": "Elefantenlanze",
+    "age": 4,
+    "epoch": "ab IV",
+    "gear": "spear",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      2.101,
+      3.143,
+      0.042
+    ],
+    "triangles": 48
+  },
+  {
+    "id": "gear-knight",
+    "base": "knight",
+    "de": "Ritterlanze",
+    "age": 6,
+    "epoch": "ab VI",
+    "gear": "spear",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      1.981,
+      2.907,
+      0.434
+    ],
+    "triangles": 120
+  },
+  {
+    "id": "gear-spear-cavalry",
+    "base": "spear-cavalry",
+    "de": "Reiterlanze",
+    "age": 4,
+    "epoch": "ab IV",
+    "gear": "spear",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      1.707,
+      2.541,
+      0.042
+    ],
+    "triangles": 48
+  },
+  {
+    "id": "gear-persian-cavalry",
+    "base": "persian-cavalry",
+    "de": "Reiterwurfspeer",
+    "age": 5,
+    "epoch": "ab V",
+    "gear": "spear",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.984,
+      1.457,
+      0.039
+    ],
+    "triangles": 90
+  },
+  {
+    "id": "gear-viking",
+    "base": "viking",
+    "de": "Streitaxt",
+    "age": 5,
+    "epoch": "ab V",
+    "gear": "axe",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.46,
+      0.637,
+      0.261
+    ],
+    "triangles": 102
+  },
+  {
+    "id": "gear-pikeman",
+    "base": "pikeman",
+    "de": "Pike",
+    "age": 6,
+    "epoch": "ab VI",
+    "gear": "pike",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      1.745,
+      2.599,
+      0.042
+    ],
+    "triangles": 48
+  },
+  {
+    "id": "gear-halberdier",
+    "base": "halberdier",
+    "de": "Hellebarde",
+    "age": 8,
+    "epoch": "ab VIII",
+    "gear": "halberd",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      1.422,
+      2.106,
+      0.316
+    ],
+    "triangles": 96
+  },
+  {
+    "id": "gear-slinger",
+    "base": "slinger",
+    "de": "Schleuder",
+    "age": 2,
+    "epoch": "ab II",
+    "gear": "sling",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.361,
+      0.475,
+      0.088
+    ],
+    "triangles": 56
+  },
+  {
+    "id": "gear-bowman",
+    "base": "bowman",
+    "de": "Einfacher Bogen",
+    "age": 3,
+    "epoch": "ab III",
+    "gear": "bow",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.794,
+      1.179,
+      0.731
+    ],
+    "triangles": 480
+  },
+  {
+    "id": "gear-composite-bow",
+    "base": "composite-bow",
+    "de": "Kompositbogen",
+    "age": 5,
+    "epoch": "ab V",
+    "gear": "bow",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.652,
+      0.962,
+      0.731
+    ],
+    "triangles": 480
+  },
+  {
+    "id": "gear-longbow",
+    "base": "longbow",
+    "de": "Langbogen",
+    "age": 6,
+    "epoch": "ab VI",
+    "gear": "bow",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.991,
+      1.48,
+      0.731
+    ],
+    "triangles": 480
+  },
+  {
+    "id": "gear-javelin",
+    "base": "javelin",
+    "de": "Wurfspeer",
+    "age": 4,
+    "epoch": "ab IV",
+    "gear": "javelin",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      1.422,
+      2.106,
+      0.042
+    ],
+    "triangles": 48
+  },
+  {
+    "id": "gear-crossbow",
+    "base": "crossbow",
+    "de": "Armbrust",
+    "age": 5,
+    "epoch": "ab V",
+    "gear": "crossbow",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      1.111,
+      1.115,
+      0.108
+    ],
+    "triangles": 148
+  },
+  {
+    "id": "gear-arquebus",
+    "base": "arquebus",
+    "de": "Arkebuse",
+    "age": 7,
+    "epoch": "ab VII",
+    "gear": "musket",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.76,
+      1.107,
+      0.163
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "gear-musketeer",
+    "base": "musketeer",
+    "de": "Muskete",
+    "age": 8,
+    "epoch": "ab VIII",
+    "gear": "musket",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.76,
+      1.107,
+      0.163
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "gear-hand-cannon",
+    "base": "hand-cannon",
+    "de": "Handkanone",
+    "age": 8,
+    "epoch": "ab VIII",
+    "gear": "cannon",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.703,
+      0.957,
+      0.158
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "gear-carabineer",
+    "base": "carabineer",
+    "de": "Karabiner",
+    "age": 7,
+    "epoch": "ab VII",
+    "gear": "musket",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.6,
+      0.855,
+      0.19
+    ],
+    "triangles": 276
+  },
+  {
+    "id": "gear-dragoon",
+    "base": "dragoon",
+    "de": "Dragonergewehr",
+    "age": 9,
+    "epoch": "ab IX",
+    "gear": "musket",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.667,
+      0.958,
+      0.19
+    ],
+    "triangles": 276
+  },
+  {
+    "id": "gear-trench-mortar",
+    "base": "trench-mortar",
+    "de": "Grabenmörser",
+    "age": 10,
+    "epoch": "ab X",
+    "gear": "mortar",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.703,
+      0.957,
+      0.158
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "gear-grenade-launcher",
+    "base": "grenade-launcher",
+    "de": "Granatwerfer",
+    "age": 10,
+    "epoch": "ab X",
+    "gear": "launcher",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.553,
+      0.758,
+      0.118
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "gear-machine-gun",
+    "base": "machine-gun",
+    "de": "Maschinengewehr",
+    "age": 10,
+    "epoch": "ab X",
+    "gear": "machinegun",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.57,
+      0.77,
+      0.216
+    ],
+    "triangles": 304
+  },
+  {
+    "id": "gear-doughboy",
+    "base": "doughboy",
+    "de": "Gewehr",
+    "age": 10,
+    "epoch": "ab X",
+    "gear": "rifle",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.516,
+      0.735,
+      0.163
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "gear-sniper",
+    "base": "sniper",
+    "de": "Scharfschützengewehr",
+    "age": 10,
+    "epoch": "ab X",
+    "gear": "rifle",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.76,
+      1.107,
+      0.207
+    ],
+    "triangles": 216
+  },
+  {
+    "id": "gear-flamethrower",
+    "base": "flamethrower",
+    "de": "Flammenwerfer",
+    "age": 11,
+    "epoch": "ab XI",
+    "gear": "flame",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.533,
+      0.746,
+      0.187
+    ],
+    "triangles": 192
+  },
+  {
+    "id": "gear-bazooka",
+    "base": "bazooka",
+    "de": "Panzerabwehrrohr",
+    "age": 11,
+    "epoch": "ab XI",
+    "gear": "launcher",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.703,
+      0.957,
+      0.158
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "gear-heavy-mortar",
+    "base": "heavy-mortar",
+    "de": "Schwerer Mörser",
+    "age": 12,
+    "epoch": "ab XII",
+    "gear": "mortar",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.804,
+      1.09,
+      0.188
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "gear-stinger",
+    "base": "stinger",
+    "de": "Flugabwehrrakete",
+    "age": 12,
+    "epoch": "ab XII",
+    "gear": "launcher",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.845,
+      1.175,
+      0.208
+    ],
+    "triangles": 184
+  },
+  {
+    "id": "gear-sentinel",
+    "base": "sentinel",
+    "de": "Laserwaffe",
+    "age": 13,
+    "epoch": "ab XIII",
+    "gear": "laser",
+    "group": "Handwaffen",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.545,
+      0.757,
+      0.191
+    ],
+    "triangles": 208
+  },
+  {
+    "id": "shield-spearman",
+    "base": "spearman",
+    "de": "Rundschild · Messing",
+    "shield": true,
+    "age": 2,
+    "epoch": "ab II",
+    "gear": "spear",
+    "group": "Schilde",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.636,
+      0.652,
+      0.146
+    ],
+    "triangles": 380
+  },
+  {
+    "id": "shield-longsword",
+    "base": "longsword",
+    "de": "Rundschild · Eisen",
+    "shield": true,
+    "age": 6,
+    "epoch": "ab VI",
+    "gear": "sword",
+    "group": "Schilde",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.636,
+      0.652,
+      0.146
+    ],
+    "triangles": 380
+  },
+  {
+    "id": "shield-pikeman",
+    "base": "pikeman",
+    "de": "Kleiner Schild",
+    "shield": true,
+    "age": 6,
+    "epoch": "ab VI",
+    "gear": "pike",
+    "group": "Schilde",
+    "source": "web/equipment.js",
+    "dimensions": [
+      0.45,
+      0.462,
+      0.146
+    ],
+    "triangles": 380
+  },
+  {
+    "id": "mount-horseman",
+    "base": "horseman",
+    "de": "Reitpferd",
+    "age": 3,
+    "epoch": "ab III",
+    "mount": true,
+    "group": "Reittiere",
+    "source": "web/mounts.js",
+    "dimensions": [
+      0.812,
+      2.199,
+      2.419
+    ],
+    "triangles": 9604
+  },
+  {
+    "id": "mount-war-elephant",
+    "base": "war-elephant",
+    "de": "Kriegselefant mit Ausrüstung",
+    "age": 4,
+    "epoch": "ab IV",
+    "mount": true,
+    "group": "Reittiere",
+    "source": "web/mounts.js",
+    "dimensions": [
+      1.478,
+      2.892,
+      3.591
+    ],
+    "triangles": 22884
+  },
+  {
+    "id": "mount-chariot-archer",
+    "base": "chariot-archer",
+    "de": "Gespann mit Streitwagen",
+    "age": 4,
+    "epoch": "ab IV",
+    "mount": true,
+    "group": "Reittiere",
+    "source": "web/mounts.js",
+    "dimensions": [
+      1.39,
+      1.682,
+      3.139
+    ],
+    "triangles": 12484
+  },
+  {
+    "id": "glb-lodge",
+    "de": "Langhaus · Grundgeometrie",
+    "group": "GLB-Quellen",
+    "epoch": "–",
+    "source": "web/lodge.glb",
+    "glb": true,
+    "brief": "Grundform für mehrere Gebäude.",
+    "dimensions": [
+      6.705,
+      6.348,
+      7.95
+    ],
+    "triangles": 6076
+  },
+  {
+    "id": "glb-soldier",
+    "de": "Soldat · Leistungstest",
+    "group": "GLB-Quellen",
+    "epoch": "–",
+    "source": "tools/bench/soldier.glb",
+    "glb": true,
+    "brief": "Archiv und Leistungstest. Kein Produktionsauftrag.",
+    "dimensions": [
+      1.034,
+      2.688,
+      0.534
+    ],
+    "triangles": 1336
+  },
+  {
+    "id": "glb-village",
+    "de": "Flusssiedlung · Godot-Szene",
+    "group": "GLB-Quellen",
+    "epoch": "–",
+    "source": "settlement/village.glb",
+    "glb": true,
+    "brief": "Archiv und Leistungstest. Kein Produktionsauftrag.",
+    "dimensions": [
+      80,
+      22.998,
+      80
+    ],
+    "triangles": 386282
+  }
+]

@@ -1,0 +1,2266 @@
+[
+  {
+    "id": "scout-hound",
+    "de": "Spürhund",
+    "group": "Landtruppen",
+    "epoch": "I",
+    "brief": "Schlanker, wolfsähnlicher Hund mit Stehohren, dichtem Nackenfell und Lederhalsband.",
+    "shape": "dog",
+    "dimensions": [
+      0.504,
+      1.436,
+      2.143
+    ],
+    "triangles": 7832
+  },
+  {
+    "id": "healer-imperial",
+    "de": "Feldscher",
+    "group": "Landtruppen",
+    "epoch": "VIII",
+    "brief": "Wollrock, zweireihige Knöpfe, braune Arzttasche und Stoffbinden.",
+    "shape": "person",
+    "dimensions": [
+      0.574,
+      1.794,
+      0.529
+    ],
+    "triangles": 28360
+  },
+  {
+    "id": "healer-trench",
+    "de": "Sanitäter im Stellungskrieg",
+    "group": "Landtruppen",
+    "epoch": "X",
+    "brief": "Grauer Mantel, breiter Stahlhelm, Gamaschen und Verbandtasche.",
+    "shape": "person",
+    "dimensions": [
+      0.598,
+      1.794,
+      0.529
+    ],
+    "triangles": 29100
+  },
+  {
+    "id": "healer-field",
+    "de": "Feldsanitäter",
+    "group": "Landtruppen",
+    "epoch": "XI",
+    "brief": "Olivfarbene Uniform mit Koppel, Helm, Feldflasche und Sanitätsrucksack.",
+    "shape": "person",
+    "dimensions": [
+      0.598,
+      1.794,
+      0.538
+    ],
+    "triangles": 29100
+  },
+  {
+    "id": "healer-digital",
+    "de": "Mobiler Rettungsdienst",
+    "group": "Landtruppen",
+    "epoch": "XIII",
+    "brief": "Schutzweste mit türkisfarbenen Einsätzen, Diagnosegerät und kleinem Einsatzkoffer.",
+    "shape": "person",
+    "dimensions": [
+      0.532,
+      1.794,
+      0.595
+    ],
+    "triangles": 28172
+  },
+  {
+    "id": "air-drop",
+    "de": "Fallschirmjäger",
+    "group": "Landtruppen",
+    "epoch": "X",
+    "brief": "Sprungkombi, Brustreserve, Rucksack und separat montierte Schirmkappe mit Leinen.",
+    "shape": "person",
+    "dimensions": [
+      3.451,
+      3.754,
+      3.452
+    ],
+    "triangles": 29364
+  },
+  {
+    "id": "citizen-militia",
+    "de": "Bürgermiliz",
+    "group": "Landtruppen",
+    "epoch": "IX",
+    "brief": "Arbeitskleidung, Schulterriemen und Gewehr als austauschbare Ausrüstung.",
+    "shape": "person",
+    "dimensions": [
+      0.602,
+      1.788,
+      1.415
+    ],
+    "triangles": 27100
+  },
+  {
+    "id": "stealth-agent",
+    "de": "Cyberinfiltrator",
+    "group": "Landtruppen",
+    "epoch": "XIII",
+    "brief": "Dunkler segmentierter Schutzanzug, schmaler Sichtschlitz und Rechner am Unterarm.",
+    "shape": "person",
+    "dimensions": [
+      0.575,
+      1.779,
+      1.169
+    ],
+    "triangles": 29132
+  },
+  {
+    "id": "box-armor",
+    "de": "Kastenpanzer",
+    "group": "Fahrzeuge",
+    "epoch": "X",
+    "brief": "Hohe genietete Stahlkabine über kurzen Ketten, breite Frontblende und Dachluke.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.495,
+      5.435
+    ],
+    "triangles": 64644
+  },
+  {
+    "id": "lozenge-armor",
+    "de": "Rautenpanzer",
+    "group": "Fahrzeuge",
+    "epoch": "X",
+    "brief": "Hohe umlaufende Ketten flankieren niedrigen Rumpf mit seitlichen Erkern.",
+    "shape": "tank",
+    "dimensions": [
+      3.409,
+      2.165,
+      5.392
+    ],
+    "triangles": 65376
+  },
+  {
+    "id": "track-flak",
+    "de": "Flak auf Ketten",
+    "group": "Fahrzeuge",
+    "epoch": "X",
+    "brief": "Offene Plattform und hoher Richtstand mit nach oben geschwenktem Rohr.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.503,
+      4.828
+    ],
+    "triangles": 65240
+  },
+  {
+    "id": "medium-armor",
+    "de": "Mittlerer Kampfpanzer",
+    "group": "Fahrzeuge",
+    "epoch": "XI",
+    "brief": "Kantiger Turm, geschraubte Seitenplatten, schmales Fahrwerk.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.183,
+      5.095
+    ],
+    "triangles": 64884
+  },
+  {
+    "id": "cast-armor",
+    "de": "Gusspanzer",
+    "group": "Fahrzeuge",
+    "epoch": "XI",
+    "brief": "Runder Gussturm, geneigte Front und hohe Wanne, außen verstaute Ausrüstung.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.183,
+      5.095
+    ],
+    "triangles": 65304
+  },
+  {
+    "id": "flame-armor",
+    "de": "Flammpanzer",
+    "group": "Fahrzeuge",
+    "epoch": "XI",
+    "brief": "Kurze Frontdüse, außenliegende Leitungen und gepanzerte Heckbehälter.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.183,
+      4.828
+    ],
+    "triangles": 64980
+  },
+  {
+    "id": "wedge-armor",
+    "de": "Keilpanzer",
+    "group": "Fahrzeuge",
+    "epoch": "XII",
+    "brief": "Flacher breiter Turm mit Keilfront und durchgehenden Kettenschürzen.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.183,
+      6.165
+    ],
+    "triangles": 65484
+  },
+  {
+    "id": "composite-armor",
+    "de": "Verbundpanzer",
+    "group": "Fahrzeuge",
+    "epoch": "XII",
+    "brief": "Blockpanzerung, lange Turmrückseite und drehbare Optiken.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.183,
+      6.165
+    ],
+    "triangles": 65484
+  },
+  {
+    "id": "network-armor",
+    "de": "Digitaler Kampfpanzer",
+    "group": "Fahrzeuge",
+    "epoch": "XIII",
+    "brief": "Flacher Fernbedienturm, verteilte Sensoren und mehrteilige Seitenpanzerung.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.183,
+      6.165
+    ],
+    "triangles": 65484
+  },
+  {
+    "id": "sensor-flak",
+    "de": "Mobile Flugabwehr",
+    "group": "Fahrzeuge",
+    "epoch": "XIII",
+    "brief": "Ortungsschüssel und beidseitige schwenkbare Startbehälter auf Ketten.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.573,
+      4.828
+    ],
+    "triangles": 66700
+  },
+  {
+    "id": "nano-armor",
+    "de": "Nanopanzer",
+    "group": "Fahrzeuge",
+    "epoch": "XIV",
+    "brief": "Geteiltes Fahrwerk, kompakte Geschützeinheit und helle Keramikplatten.",
+    "shape": "tank",
+    "dimensions": [
+      3.06,
+      3.183,
+      6.165
+    ],
+    "triangles": 65508
+  },
+  {
+    "id": "hover-armor",
+    "de": "Schwebepanzer",
+    "group": "Fahrzeuge",
+    "epoch": "XIV",
+    "brief": "Freiliegende Schubgondeln anstelle von Ketten, flacher Rumpf und Steuerlamellen.",
+    "shape": "tank",
+    "dimensions": [
+      3.36,
+      3.078,
+      6.085
+    ],
+    "triangles": 10652
+  },
+  {
+    "id": "haul-truck",
+    "de": "Nachschubwagen",
+    "group": "Fahrzeuge",
+    "epoch": "X",
+    "brief": "Lastwagen mit schmaler Haube, offener Pritsche, Spriegeln und Ersatzrad.",
+    "shape": "truck",
+    "dimensions": [
+      2.6,
+      3.179,
+      5.01
+    ],
+    "triangles": 33780
+  },
+  {
+    "id": "mobile-interceptor",
+    "de": "Mobile Raketenabwehr",
+    "group": "Fahrzeuge",
+    "epoch": "XIII",
+    "brief": "Vierachsiger Lastwagen mit neigbarem Röhrenpaket und ausfahrbaren Stützen.",
+    "shape": "truck",
+    "dimensions": [
+      2.6,
+      3.496,
+      6.613
+    ],
+    "triangles": 40944
+  },
+  {
+    "id": "ore-rover",
+    "de": "Erzsammler",
+    "group": "Fahrzeuge",
+    "epoch": "XV",
+    "brief": "Geländegängiger Rover mit kleinem Sammelbehälter und Greifarm.",
+    "shape": "truck",
+    "dimensions": [
+      2.6,
+      3.118,
+      5.89
+    ],
+    "triangles": 31872
+  },
+  {
+    "id": "ore-hauler",
+    "de": "Schwerer Erztransporter",
+    "group": "Fahrzeuge",
+    "epoch": "XV",
+    "brief": "Großräder, erhöhte Fahrerkabine und breite Kippmulde.",
+    "shape": "truck",
+    "dimensions": [
+      2.6,
+      2.553,
+      5.01
+    ],
+    "triangles": 31476
+  },
+  {
+    "id": "dune-rover",
+    "de": "Dünenpatrouille",
+    "group": "Fahrzeuge",
+    "epoch": "XV",
+    "brief": "Kurzer Geländewagen mit Ballonreifen, geschlossener Kabine und Sensormast.",
+    "shape": "truck",
+    "dimensions": [
+      2.6,
+      2.735,
+      3.54
+    ],
+    "triangles": 23292
+  },
+  {
+    "id": "breacher",
+    "de": "Durchbruchroboter",
+    "group": "Robotik",
+    "epoch": "XIII",
+    "brief": "Massiger Brustpanzer und zwei tief geführte Stoßarme.",
+    "shape": "mech",
+    "dimensions": [
+      2.933,
+      2.71,
+      1.31
+    ],
+    "triangles": 6392
+  },
+  {
+    "id": "beam-walker",
+    "de": "Strahlenläufer",
+    "group": "Robotik",
+    "epoch": "XIII",
+    "brief": "Schmaler hochbeiniger Träger mit rechteckigen Projektoren an den Armen.",
+    "shape": "mech",
+    "dimensions": [
+      2.32,
+      3.24,
+      1.995
+    ],
+    "triangles": 6176
+  },
+  {
+    "id": "optic-walker",
+    "de": "Zielroboter",
+    "group": "Robotik",
+    "epoch": "XIII",
+    "brief": "Zentrale große Optik im Rumpf und kurze Gelenkarme.",
+    "shape": "mech",
+    "dimensions": [
+      2.423,
+      2.775,
+      1.31
+    ],
+    "triangles": 5984
+  },
+  {
+    "id": "assault-walker",
+    "de": "Angriffsläufer",
+    "group": "Robotik",
+    "epoch": "XIII",
+    "brief": "Niedrige Schulterpartie mit zwei Mehrfachwerfern, breite Standflächen.",
+    "shape": "mech",
+    "dimensions": [
+      3.123,
+      2.75,
+      1.35
+    ],
+    "triangles": 6968
+  },
+  {
+    "id": "breacher-ii",
+    "de": "Durchbruchroboter II",
+    "group": "Robotik",
+    "epoch": "XIV",
+    "brief": "Verstärkte Unterarme, schwere Schulterbügel und Beinschilde.",
+    "shape": "mech",
+    "dimensions": [
+      3.103,
+      3.005,
+      1.31
+    ],
+    "triangles": 6464
+  },
+  {
+    "id": "beam-walker-ii",
+    "de": "Strahlenläufer II",
+    "group": "Robotik",
+    "epoch": "XIV",
+    "brief": "Doppelte Projektoren, erhöhte Sensoren und schmale Kühlfinnen.",
+    "shape": "mech",
+    "dimensions": [
+      2.783,
+      3.535,
+      1.995
+    ],
+    "triangles": 6632
+  },
+  {
+    "id": "optic-walker-ii",
+    "de": "Zielroboter II",
+    "group": "Robotik",
+    "epoch": "XIV",
+    "brief": "Mehrteilige Linsenfassung, Zusatzsensoren und geschlossener Hüftpanzer.",
+    "shape": "mech",
+    "dimensions": [
+      2.906,
+      3.005,
+      1.31
+    ],
+    "triangles": 6056
+  },
+  {
+    "id": "assault-walker-ii",
+    "de": "Angriffsläufer II",
+    "group": "Robotik",
+    "epoch": "XIV",
+    "brief": "Abgesetzte Werfer an breiten Schulterträgern, gekapselte Beine.",
+    "shape": "mech",
+    "dimensions": [
+      3.123,
+      2.75,
+      1.35
+    ],
+    "triangles": 7040
+  },
+  {
+    "id": "siege-mech",
+    "de": "Schwerer Belagerungsläufer",
+    "group": "Robotik",
+    "epoch": "XIV",
+    "brief": "Breite Rumpfwiege, überhöhte Rückenlafette und große Stützfüße.",
+    "shape": "mech",
+    "dimensions": [
+      2.423,
+      4.081,
+      2.388
+    ],
+    "triangles": 6176
+  },
+  {
+    "id": "repair-mech",
+    "de": "Reparaturroboter",
+    "group": "Robotik",
+    "epoch": "XIII",
+    "brief": "Helle Verkleidung, Werkzeugarm, feine Greifer und Wartungspaneele.",
+    "shape": "mech",
+    "dimensions": [
+      2.423,
+      2.71,
+      1.31
+    ],
+    "triangles": 5984
+  },
+  {
+    "id": "field-mech",
+    "de": "Feldgenerator",
+    "group": "Robotik",
+    "epoch": "XIII",
+    "brief": "Ringantenne über einem gedrungenen Träger, gerippte Kühler.",
+    "shape": "mech",
+    "dimensions": [
+      2.423,
+      3.83,
+      1.31
+    ],
+    "triangles": 6752
+  },
+  {
+    "id": "drone-mech",
+    "de": "Drohnenträger",
+    "group": "Robotik",
+    "epoch": "XIII",
+    "brief": "Seitlich offene Buchten mit herausnehmbaren Kleindrohnen.",
+    "shape": "mech",
+    "dimensions": [
+      2.64,
+      3.1,
+      1.35
+    ],
+    "triangles": 6968
+  },
+  {
+    "id": "disruptor-mech",
+    "de": "Störroboter",
+    "group": "Robotik",
+    "epoch": "XIV",
+    "brief": "Dunkle Panzersegmente und gestaffelte Sendeelemente am Rücken.",
+    "shape": "mech",
+    "dimensions": [
+      2.423,
+      3.005,
+      1.31
+    ],
+    "triangles": 6056
+  },
+  {
+    "id": "relay-mech",
+    "de": "Steuerroboter",
+    "group": "Robotik",
+    "epoch": "XIV",
+    "brief": "Drei helle Antennen über einem gepanzerten Leitstand mit Sensorband.",
+    "shape": "mech",
+    "dimensions": [
+      2.423,
+      3.646,
+      1.31
+    ],
+    "triangles": 6128
+  },
+  {
+    "id": "scout-balloon",
+    "de": "Aufklärungsballon",
+    "group": "Flugzeuge",
+    "epoch": "IX",
+    "brief": "Segmentierte Stoffhülle mit Lastnetz und geflochtenem Korb.",
+    "shape": "balloon",
+    "dimensions": [
+      2,
+      3.395,
+      2
+    ],
+    "triangles": 5392
+  },
+  {
+    "id": "observation-balloon",
+    "de": "Fesselballon",
+    "group": "Flugzeuge",
+    "epoch": "X",
+    "brief": "Längliche Hülle, Leitflächen am Heck und aufgehängte Beobachtungsgondel.",
+    "shape": "balloon",
+    "dimensions": [
+      2.41,
+      3.3,
+      4.54
+    ],
+    "triangles": 5992
+  },
+  {
+    "id": "patrol-boat-plane",
+    "de": "Patrouillenflugboot",
+    "group": "Flugzeuge",
+    "epoch": "X",
+    "brief": "Hochdecker mit zwei Motorgondeln, Bootsrumpf und Stützschwimmern.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.03,
+      1,
+      "float"
+    ],
+    "dimensions": [
+      9.4,
+      1.926,
+      7.4
+    ],
+    "triangles": 7864
+  },
+  {
+    "id": "canvas-fighter",
+    "de": "Doppeldecker",
+    "group": "Flugzeuge",
+    "epoch": "X",
+    "brief": "Kompakte verspannt gebaute Tragflächen und offenes Cockpit hinter dem Sternmotor.",
+    "shape": "plane",
+    "design": [
+      1,
+      0.02,
+      2
+    ],
+    "dimensions": [
+      5.08,
+      1.775,
+      4.219
+    ],
+    "triangles": 6728
+  },
+  {
+    "id": "canvas-triplane",
+    "de": "Dreidecker",
+    "group": "Flugzeuge",
+    "epoch": "X",
+    "brief": "Drei kurze Flächen, Streben und festes Fahrwerk mit großen Rädern.",
+    "shape": "plane",
+    "design": [
+      1,
+      0,
+      3
+    ],
+    "dimensions": [
+      5.08,
+      2.032,
+      4.219
+    ],
+    "triangles": 7176
+  },
+  {
+    "id": "canvas-bomber",
+    "de": "Früher Bomber",
+    "group": "Flugzeuge",
+    "epoch": "X",
+    "brief": "Zwei Tragflächenebenen mit großer Spannweite, langer Rumpf und zwei Motoren.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.05,
+      2,
+      "heavy"
+    ],
+    "dimensions": [
+      9.4,
+      1.775,
+      7.4
+    ],
+    "triangles": 7832
+  },
+  {
+    "id": "prop-interceptor",
+    "de": "Propellerabfangjäger",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Kurze elliptische Flächen, enger Motorvorbau, flacher Kühler und gerahmte Haube.",
+    "shape": "plane",
+    "design": [
+      1,
+      0.1,
+      1
+    ],
+    "dimensions": [
+      5.62,
+      1.506,
+      5.62
+    ],
+    "triangles": 4840
+  },
+  {
+    "id": "prop-escort",
+    "de": "Begleitjäger",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Langgestreckte Motorhaube und zwei abwerfbare Flügeltanks.",
+    "shape": "plane",
+    "design": [
+      1,
+      0.04,
+      1,
+      "pods"
+    ],
+    "dimensions": [
+      5.62,
+      1.506,
+      5.62
+    ],
+    "triangles": 6304
+  },
+  {
+    "id": "prop-strike",
+    "de": "Schlachtflugzeug",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Breite Flügel mit vier Außenlasten, niedrige gepanzerte Kabine.",
+    "shape": "plane",
+    "design": [
+      1,
+      0.18,
+      1,
+      "strike"
+    ],
+    "dimensions": [
+      5.62,
+      1.506,
+      5.62
+    ],
+    "triangles": 7768
+  },
+  {
+    "id": "twin-fighter",
+    "de": "Zweimotoriger Jäger",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Zwei schlanke Motorgondeln flankieren ein langes Glascockpit.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.12,
+      1
+    ],
+    "dimensions": [
+      5.62,
+      1.664,
+      5.6
+    ],
+    "triangles": 6136
+  },
+  {
+    "id": "twin-boom",
+    "de": "Doppelrumpfjäger",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Mittlere Cockpitkanzel, zwei Leitwerksträger und verbindendes Höhenleitwerk.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.03,
+      1,
+      "boom"
+    ],
+    "dimensions": [
+      5.62,
+      1.608,
+      5.6
+    ],
+    "triangles": 6532
+  },
+  {
+    "id": "prop-medium-bomber",
+    "de": "Mittlerer Bomber",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Zwei Kolbenmotoren, verglaste Bugkanzel und gestuftes Leitwerk.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.1,
+      1,
+      "heavy"
+    ],
+    "dimensions": [
+      9.4,
+      1.664,
+      7.4
+    ],
+    "triangles": 6136
+  },
+  {
+    "id": "prop-heavy-bomber",
+    "de": "Fernbomber",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Vier Propellermotoren und mehrteiliger Rumpf mit Beobachtungskuppeln.",
+    "shape": "plane",
+    "design": [
+      4,
+      0.06,
+      1,
+      "heavy"
+    ],
+    "dimensions": [
+      9.4,
+      1.664,
+      7.4
+    ],
+    "triangles": 8728
+  },
+  {
+    "id": "prop-strategic-bomber",
+    "de": "Strategischer Propellerbomber",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Glatter Druckrumpf, verglaste Nase, vier große Propeller und hohe Seitenflosse.",
+    "shape": "plane",
+    "design": [
+      4,
+      0.15,
+      1,
+      "glass"
+    ],
+    "dimensions": [
+      9.4,
+      1.664,
+      7.4
+    ],
+    "triangles": 8728
+  },
+  {
+    "id": "airborne-transport",
+    "de": "Absetzflugzeug",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Hoch sitzender Frachtraum, seitliche Sprungtür und zwei Sternmotoren.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.03,
+      1,
+      "cargo"
+    ],
+    "dimensions": [
+      9.4,
+      1.664,
+      7.4
+    ],
+    "triangles": 6136
+  },
+  {
+    "id": "deck-prop",
+    "de": "Trägerjäger",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Kompakter Sternmotor, klappbare Flügel und Fanghaken.",
+    "shape": "plane",
+    "design": [
+      1,
+      0.03,
+      1,
+      "navy"
+    ],
+    "dimensions": [
+      5.62,
+      1.506,
+      5.62
+    ],
+    "triangles": 4840
+  },
+  {
+    "id": "deck-dive",
+    "de": "Sturzkampfflugzeug",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Lange Tandemhaube, Bremsklappen und Fanghaken am Heck.",
+    "shape": "plane",
+    "design": [
+      1,
+      0.19,
+      1,
+      "navy"
+    ],
+    "dimensions": [
+      5.62,
+      1.506,
+      5.62
+    ],
+    "triangles": 4840
+  },
+  {
+    "id": "jet-pioneer",
+    "de": "Frühes Strahlflugzeug",
+    "group": "Flugzeuge",
+    "epoch": "XI",
+    "brief": "Zwei einzeln aufgehängte Strahltriebwerke und leicht gepfeilte Flügel.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.23,
+      1,
+      "jet"
+    ],
+    "dimensions": [
+      5.62,
+      1.352,
+      5.6
+    ],
+    "triangles": 4324
+  },
+  {
+    "id": "jet-intercept",
+    "de": "Überschalljäger",
+    "group": "Flugzeuge",
+    "epoch": "XII",
+    "brief": "Zwei Triebwerke, gepfeilte Flächen und doppelte Seitenflosse.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.6,
+      1,
+      "jet"
+    ],
+    "dimensions": [
+      5.62,
+      1.352,
+      5.6
+    ],
+    "triangles": 4324
+  },
+  {
+    "id": "jet-support",
+    "de": "Erdkampfflugzeug",
+    "group": "Flugzeuge",
+    "epoch": "XII",
+    "brief": "Gerade tiefe Flügel, hoch sitzende Hecktriebwerke und Außenlasten.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.05,
+      1,
+      "support"
+    ],
+    "dimensions": [
+      5.62,
+      1.359,
+      5.6
+    ],
+    "triangles": 7252
+  },
+  {
+    "id": "jet-deck",
+    "de": "Trägerjet",
+    "group": "Flugzeuge",
+    "epoch": "XII",
+    "brief": "Breiter Mittelrumpf, Schwenkflügel und Fanghaken.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.45,
+      1,
+      "deck"
+    ],
+    "dimensions": [
+      5.746,
+      1.862,
+      5.6
+    ],
+    "triangles": 5980
+  },
+  {
+    "id": "jet-range",
+    "de": "Strategischer Strahlbomber",
+    "group": "Flugzeuge",
+    "epoch": "XII",
+    "brief": "Langer schlanker Rumpf und vier Doppelgondeln unter stark gepfeilten Flügeln.",
+    "shape": "plane",
+    "design": [
+      8,
+      0.57,
+      1,
+      "range"
+    ],
+    "dimensions": [
+      9.4,
+      1.482,
+      7.4
+    ],
+    "triangles": 5764
+  },
+  {
+    "id": "jet-stealth",
+    "de": "Tarnkappenjäger",
+    "group": "Flugzeuge",
+    "epoch": "XII",
+    "brief": "Dunkle geknickte Tragflächen, flache Nase und geneigtes Doppelleitwerk.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.78,
+      1,
+      "stealth"
+    ],
+    "dimensions": [
+      5.62,
+      1.352,
+      5.6
+    ],
+    "triangles": 4324
+  },
+  {
+    "id": "jet-wing",
+    "de": "Nurflügelbomber",
+    "group": "Flugzeuge",
+    "epoch": "XII",
+    "brief": "Breiter flacher Nurflügel mit gezackter Hinterkante und bündigen Einlässen.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.68,
+      1,
+      "wing"
+    ],
+    "dimensions": [
+      8.12,
+      0.736,
+      4.479
+    ],
+    "triangles": 3424
+  },
+  {
+    "id": "delta-air",
+    "de": "Digitaler Abfangjäger",
+    "group": "Flugzeuge",
+    "epoch": "XIII",
+    "brief": "Kleiner Deltaflügel und kurze Vorflügel, ein Haupttriebwerk.",
+    "shape": "plane",
+    "design": [
+      1,
+      0.85,
+      1,
+      "delta"
+    ],
+    "dimensions": [
+      5.62,
+      1.352,
+      5.6
+    ],
+    "triangles": 4108
+  },
+  {
+    "id": "delta-strike",
+    "de": "Digitaler Jagdbomber",
+    "group": "Flugzeuge",
+    "epoch": "XIII",
+    "brief": "Doppeltriebwerk mit breitem Flügelansatz und geschlossenen Außenbehältern.",
+    "shape": "plane",
+    "design": [
+      2,
+      0.49,
+      1,
+      "delta"
+    ],
+    "dimensions": [
+      5.62,
+      1.352,
+      5.6
+    ],
+    "triangles": 4348
+  },
+  {
+    "id": "delta-deck",
+    "de": "Digitales Trägerflugzeug",
+    "group": "Flugzeuge",
+    "epoch": "XIII",
+    "brief": "Verstärktes Bugrad, tiefe Flügelwurzeln und hochklappbare Flügelspitzen.",
+    "shape": "plane",
+    "design": [
+      1,
+      0.54,
+      1,
+      "deck"
+    ],
+    "dimensions": [
+      5.746,
+      1.862,
+      5.6
+    ],
+    "triangles": 5740
+  },
+  {
+    "id": "delta-bomber",
+    "de": "Digitaler Schnellbomber",
+    "group": "Flugzeuge",
+    "epoch": "XIII",
+    "brief": "Langgezogener flacher Rumpf mit je zwei seitlichen Motoreinlässen.",
+    "shape": "plane",
+    "design": [
+      4,
+      0.91,
+      1,
+      "delta"
+    ],
+    "dimensions": [
+      5.62,
+      1.352,
+      5.6
+    ],
+    "triangles": 4828
+  },
+  {
+    "id": "delta-heavy",
+    "de": "Digitaler Großbomber",
+    "group": "Flugzeuge",
+    "epoch": "XIII",
+    "brief": "Breiter Nurflügel mit vier eingebetteten Antrieben und zentralem Frachtraum.",
+    "shape": "plane",
+    "design": [
+      4,
+      0.43,
+      1,
+      "wing"
+    ],
+    "dimensions": [
+      8.12,
+      0.736,
+      3.464
+    ],
+    "triangles": 3904
+  },
+  {
+    "id": "nano-air",
+    "de": "Nanojäger",
+    "group": "Flugzeuge",
+    "epoch": "XIV",
+    "brief": "Zugespitzte helle Schale mit schmaler Kabine und zwei flachen Düsen.",
+    "shape": "plane",
+    "design": [
+      2,
+      1.08,
+      1,
+      "nano"
+    ],
+    "dimensions": [
+      5.746,
+      1.352,
+      5.803
+    ],
+    "triangles": 4348
+  },
+  {
+    "id": "nano-strike",
+    "de": "Nanojagdbomber",
+    "group": "Flugzeuge",
+    "epoch": "XIV",
+    "brief": "Breite geknickte Flächen und kleine außenliegende Triebwerksmodule.",
+    "shape": "plane",
+    "design": [
+      4,
+      0.64,
+      1,
+      "nano"
+    ],
+    "dimensions": [
+      5.746,
+      1.352,
+      5.6
+    ],
+    "triangles": 4828
+  },
+  {
+    "id": "planetary-air",
+    "de": "Atmosphärenjäger",
+    "group": "Flugzeuge",
+    "epoch": "XV",
+    "brief": "Hitzeverkleidung, hochgezogene Flügelenden und drei Schubgondeln.",
+    "shape": "plane",
+    "design": [
+      3,
+      0.83,
+      1,
+      "nano"
+    ],
+    "dimensions": [
+      5.746,
+      1.352,
+      5.6
+    ],
+    "triangles": 4588
+  },
+  {
+    "id": "rotor-assault",
+    "de": "Kampfhubschrauber",
+    "group": "Hubschrauber",
+    "epoch": "XII",
+    "brief": "Gestufte Tandemkanzel, Stummelflügel und schwenkbare Bugoptik.",
+    "shape": "heli",
+    "dimensions": [
+      4.53,
+      2.069,
+      5.927
+    ],
+    "triangles": 5728
+  },
+  {
+    "id": "rotor-support",
+    "de": "Unterstützungshubschrauber",
+    "group": "Hubschrauber",
+    "epoch": "XII",
+    "brief": "Seitliche Türen, Waffenträger und breiter Kabinenboden.",
+    "shape": "heli",
+    "dimensions": [
+      4.53,
+      2.069,
+      5.927
+    ],
+    "triangles": 5008
+  },
+  {
+    "id": "rotor-lift",
+    "de": "Schwerer Transporthubschrauber",
+    "group": "Hubschrauber",
+    "epoch": "XII",
+    "brief": "Zwei Tandemrotoren über einem tonnenförmigen Frachtraum mit Heckrampe.",
+    "shape": "heli",
+    "dimensions": [
+      4.559,
+      2.327,
+      6.954
+    ],
+    "triangles": 5984
+  },
+  {
+    "id": "rotor-sea",
+    "de": "U-Boot-Jagdhubschrauber",
+    "group": "Hubschrauber",
+    "epoch": "XII",
+    "brief": "Schiffstauglicher Klapprotor, seitliche Schwimmer und Sensor unter dem Rumpf.",
+    "shape": "heli",
+    "dimensions": [
+      4.53,
+      2.158,
+      6.002
+    ],
+    "triangles": 7312
+  },
+  {
+    "id": "rotor-scout",
+    "de": "Digitaler Spähhubschrauber",
+    "group": "Hubschrauber",
+    "epoch": "XIII",
+    "brief": "Schmale Nase, Mastvisier und ummantelter Heckrotor.",
+    "shape": "heli",
+    "dimensions": [
+      4.53,
+      2.307,
+      5.927
+    ],
+    "triangles": 5512
+  },
+  {
+    "id": "rotor-strike",
+    "de": "Digitaler Kampfhubschrauber",
+    "group": "Hubschrauber",
+    "epoch": "XIII",
+    "brief": "Flacher gepanzerter Rumpf, seitliche Startbehälter und Sensorleiste.",
+    "shape": "heli",
+    "dimensions": [
+      4.53,
+      2.069,
+      5.927
+    ],
+    "triangles": 5728
+  },
+  {
+    "id": "rotor-cargo",
+    "de": "Digitaler Lufttransporter",
+    "group": "Hubschrauber",
+    "epoch": "XIII",
+    "brief": "Geräumige Transportzelle mit zwei schwenkbaren Rotoren an den Flügelenden.",
+    "shape": "heli",
+    "dimensions": [
+      6.354,
+      2.069,
+      6.002
+    ],
+    "triangles": 6860
+  },
+  {
+    "id": "rotor-escort",
+    "de": "Maritime Flugdrohne",
+    "group": "Hubschrauber",
+    "epoch": "XIV",
+    "brief": "Koaxialrotor und ausklappbarer Unterwassersensor am kabinenlosen Rumpf.",
+    "shape": "heli",
+    "dimensions": [
+      6.051,
+      2.297,
+      6.687
+    ],
+    "triangles": 5048
+  },
+  {
+    "id": "copper-rammer",
+    "de": "Rammgaleere",
+    "group": "Seefahrt",
+    "epoch": "III",
+    "brief": "Ein Riemendeck, breites Rahsegel und niedriger bronzener Rammsporn.",
+    "shape": "galley",
+    "design": [
+      1,
+      1
+    ],
+    "dimensions": [
+      2.834,
+      3.076,
+      8.738
+    ],
+    "triangles": 21340
+  },
+  {
+    "id": "copper-fire",
+    "de": "Feuergaleere",
+    "group": "Seefahrt",
+    "epoch": "III",
+    "brief": "Flacher Rumpf mit Brandschale am Bug und Lederblenden.",
+    "shape": "galley",
+    "design": [
+      1,
+      1,
+      "fire"
+    ],
+    "dimensions": [
+      2.834,
+      3.076,
+      8.738
+    ],
+    "triangles": 24860
+  },
+  {
+    "id": "bronze-catapult",
+    "de": "Wurfgaleere",
+    "group": "Seefahrt",
+    "epoch": "IV",
+    "brief": "Hohe Bugplattform mit kleiner Wurfmaschine über zwei Ruderbänken.",
+    "shape": "galley",
+    "design": [
+      2,
+      1,
+      "cat"
+    ],
+    "dimensions": [
+      3.167,
+      3.226,
+      8.738
+    ],
+    "triangles": 22744
+  },
+  {
+    "id": "bronze-galley",
+    "de": "Große Feuergaleere",
+    "group": "Seefahrt",
+    "epoch": "IV",
+    "brief": "Erhöhter Bug mit zwei Feuerschalen, Bronzezier und Schildreihe.",
+    "shape": "galley",
+    "design": [
+      2,
+      1,
+      "fire"
+    ],
+    "dimensions": [
+      3.167,
+      3.226,
+      8.738
+    ],
+    "triangles": 25484
+  },
+  {
+    "id": "dark-trireme",
+    "de": "Dreireiher",
+    "group": "Seefahrt",
+    "epoch": "V",
+    "brief": "Drei gestaffelte Ruderbänke und zwei Masten über schmalem Deck.",
+    "shape": "galley",
+    "design": [
+      3,
+      2
+    ],
+    "dimensions": [
+      3.87,
+      3.376,
+      8.738
+    ],
+    "triangles": 23192
+  },
+  {
+    "id": "dark-fire",
+    "de": "Branddreireiher",
+    "group": "Seefahrt",
+    "epoch": "V",
+    "brief": "Gedeckter Dreireiher mit abgesetzter Feuerplattform und hohem Heck.",
+    "shape": "galley",
+    "design": [
+      3,
+      1,
+      "fire"
+    ],
+    "dimensions": [
+      3.87,
+      3.376,
+      8.738
+    ],
+    "triangles": 26108
+  },
+  {
+    "id": "medieval-fire",
+    "de": "Schwere Brandgaleere",
+    "group": "Seefahrt",
+    "epoch": "VI",
+    "brief": "Mehrere Riemendecks, zwei Segel und abgeschirmter Feuerkorb.",
+    "shape": "galley",
+    "design": [
+      3,
+      2,
+      "fire"
+    ],
+    "dimensions": [
+      3.87,
+      3.376,
+      8.738
+    ],
+    "triangles": 26712
+  },
+  {
+    "id": "medieval-catapult",
+    "de": "Schwere Wurfgaleere",
+    "group": "Seefahrt",
+    "epoch": "VI",
+    "brief": "Große Lafette am Bug, erhöhtes Heckkastell und drei Riemendecks.",
+    "shape": "galley",
+    "design": [
+      3,
+      2,
+      "cat"
+    ],
+    "dimensions": [
+      3.87,
+      3.376,
+      8.738
+    ],
+    "triangles": 23972
+  },
+  {
+    "id": "ocean-galleon",
+    "de": "Schwere Galeone",
+    "group": "Seefahrt",
+    "epoch": "VII",
+    "brief": "Hohes Heckkastell mit Galerie, zwei Batteriedecks und drei Masten.",
+    "shape": "sail",
+    "design": [
+      3,
+      2
+    ],
+    "dimensions": [
+      3.203,
+      5.555,
+      9.041
+    ],
+    "triangles": 4300
+  },
+  {
+    "id": "ocean-fire",
+    "de": "Brandgaleone",
+    "group": "Seefahrt",
+    "epoch": "VII",
+    "brief": "Leichte zweimastige Galeone mit dicht gestauten Brandfässern.",
+    "shape": "sail",
+    "design": [
+      2,
+      1,
+      "fire"
+    ],
+    "dimensions": [
+      3.203,
+      5.325,
+      9.041
+    ],
+    "triangles": 6504
+  },
+  {
+    "id": "line-ship",
+    "de": "Linienschiff",
+    "group": "Seefahrt",
+    "epoch": "VIII",
+    "brief": "Dreimastiger Breitseitensegler mit drei Reihen Stückpforten.",
+    "shape": "sail",
+    "design": [
+      3,
+      3
+    ],
+    "dimensions": [
+      3.203,
+      5.785,
+      9.041
+    ],
+    "triangles": 4564
+  },
+  {
+    "id": "line-fire",
+    "de": "Sprengsegler",
+    "group": "Seefahrt",
+    "epoch": "VIII",
+    "brief": "Schlanker Rumpf mit Fassgestellen und reduziertem Rigg.",
+    "shape": "sail",
+    "design": [
+      3,
+      1,
+      "fire"
+    ],
+    "dimensions": [
+      3.203,
+      5.325,
+      9.041
+    ],
+    "triangles": 7556
+  },
+  {
+    "id": "capital-sail",
+    "de": "Großes Linienschiff",
+    "group": "Seefahrt",
+    "epoch": "IX",
+    "brief": "Breites Mehrdeckschiff, umlaufende Heckgalerie und großes Segelpaket.",
+    "shape": "sail",
+    "design": [
+      3,
+      4
+    ],
+    "dimensions": [
+      3.203,
+      6.015,
+      9.041
+    ],
+    "triangles": 4828
+  },
+  {
+    "id": "capital-fire",
+    "de": "Schwerer Sprengsegler",
+    "group": "Seefahrt",
+    "epoch": "IX",
+    "brief": "Dunkler Zweidecker mit niedrigen Ladeluken und Brandfässern.",
+    "shape": "sail",
+    "design": [
+      3,
+      2,
+      "fire"
+    ],
+    "dimensions": [
+      3.203,
+      5.555,
+      9.041
+    ],
+    "triangles": 7820
+  },
+  {
+    "id": "steam-cruiser",
+    "de": "Früher Kreuzer",
+    "group": "Seefahrt",
+    "epoch": "VIII",
+    "brief": "Übergangsform mit schlankem Rumpf, niedrigem Brückenhaus und zwei Geschütztürmen.",
+    "shape": "ship",
+    "design": [
+      2,
+      1
+    ],
+    "dimensions": [
+      1.73,
+      2.8,
+      8.143
+    ],
+    "triangles": 1924
+  },
+  {
+    "id": "heavy-cruiser",
+    "de": "Flugabwehrkreuzer",
+    "group": "Seefahrt",
+    "epoch": "X",
+    "brief": "Hoch aufragende Masten und gestaffelte Flakplattformen.",
+    "shape": "ship",
+    "design": [
+      3,
+      2
+    ],
+    "dimensions": [
+      1.73,
+      2.8,
+      8.143
+    ],
+    "triangles": 2560
+  },
+  {
+    "id": "steam-dreadnought",
+    "de": "Dampfschlachtschiff",
+    "group": "Seefahrt",
+    "epoch": "X",
+    "brief": "Fünf schwere Turmgruppen und hohe Schornsteine über dem Mitteldeck.",
+    "shape": "ship",
+    "design": [
+      5,
+      3
+    ],
+    "dimensions": [
+      1.73,
+      2.8,
+      8.156
+    ],
+    "triangles": 3672
+  },
+  {
+    "id": "fast-battleship",
+    "de": "Schnelles Schlachtschiff",
+    "group": "Seefahrt",
+    "epoch": "XI",
+    "brief": "Vier Zwillingstürme, breiter Aufbauturm und Bordkran.",
+    "shape": "ship",
+    "design": [
+      4,
+      1
+    ],
+    "dimensions": [
+      1.73,
+      2.8,
+      8.143
+    ],
+    "triangles": 2876
+  },
+  {
+    "id": "guided-cruiser",
+    "de": "Lenkwaffenkreuzer",
+    "group": "Seefahrt",
+    "epoch": "XIII",
+    "brief": "Geschlossene Aufbauten, Flächenradar und eingelassene Startzellen.",
+    "shape": "ship",
+    "design": [
+      1,
+      0
+    ],
+    "dimensions": [
+      1.73,
+      2.8,
+      8.11
+    ],
+    "triangles": 1384
+  },
+  {
+    "id": "guided-battleship",
+    "de": "Digitales Großkampfschiff",
+    "group": "Seefahrt",
+    "epoch": "XIII",
+    "brief": "Breiter Tarnrumpf, zwei flache Haupttürme und seitliche Sensorfelder.",
+    "shape": "ship",
+    "design": [
+      2,
+      0
+    ],
+    "dimensions": [
+      1.73,
+      2.8,
+      8.143
+    ],
+    "triangles": 1860
+  },
+  {
+    "id": "fleet-carrier",
+    "de": "Flugzeugträger",
+    "group": "Seefahrt",
+    "epoch": "XI",
+    "brief": "Holzbeplanktes gerades Flugdeck, Insel an Steuerbord und Flugzeugaufzüge.",
+    "shape": "carrier",
+    "dimensions": [
+      3.31,
+      3.29,
+      8.525
+    ],
+    "triangles": 4916
+  },
+  {
+    "id": "angle-carrier",
+    "de": "Moderner Flugzeugträger",
+    "group": "Seefahrt",
+    "epoch": "XIII",
+    "brief": "Abgewinkeltes Landedeck, Katapultschienen und Radarinsel.",
+    "shape": "carrier",
+    "dimensions": [
+      3.31,
+      3.29,
+      8.525
+    ],
+    "triangles": 4916
+  },
+  {
+    "id": "coastal-sub",
+    "de": "Küsten-U-Boot",
+    "group": "Seefahrt",
+    "epoch": "X",
+    "brief": "Schmaler Überwasserrumpf mit offenem Turm und Deckgeschütz.",
+    "shape": "sub",
+    "dimensions": [
+      2.14,
+      2.455,
+      8.5
+    ],
+    "triangles": 2572
+  },
+  {
+    "id": "hunter-sub",
+    "de": "Jagd-U-Boot",
+    "group": "Seefahrt",
+    "epoch": "XII",
+    "brief": "Tropfenförmiger Druckkörper mit Tiefenrudern und Heckschraube.",
+    "shape": "sub",
+    "dimensions": [
+      2.14,
+      2.595,
+      8.5
+    ],
+    "triangles": 2380
+  },
+  {
+    "id": "missile-sub",
+    "de": "Raketen-U-Boot",
+    "group": "Seefahrt",
+    "epoch": "XII",
+    "brief": "Langer erhöhter Rücken mit zwei Reihen Schachtdeckeln.",
+    "shape": "sub",
+    "dimensions": [
+      2.14,
+      2.785,
+      8.5
+    ],
+    "triangles": 3800
+  },
+  {
+    "id": "silent-sub",
+    "de": "Nano-Jagdboot",
+    "group": "Seefahrt",
+    "epoch": "XIV",
+    "brief": "Kurzer stromlinienförmiger Rumpf mit Ringantrieb und X-Ruder.",
+    "shape": "sub",
+    "dimensions": [
+      2.14,
+      2.385,
+      8.5
+    ],
+    "triangles": 3148
+  },
+  {
+    "id": "silent-missile-sub",
+    "de": "Nano-Raketenboot",
+    "group": "Seefahrt",
+    "epoch": "XIV",
+    "brief": "Breite Rumpfschale, flacher Sensorturm und verdeckte Schachtgruppen.",
+    "shape": "sub",
+    "dimensions": [
+      2.14,
+      2.662,
+      8.5
+    ],
+    "triangles": 4568
+  },
+  {
+    "id": "garrison",
+    "de": "Festung",
+    "group": "Infrastruktur",
+    "epoch": "II",
+    "brief": "Geschlossener Wehrhof mit erhöhtem Tor, vier Ecktürmen und Innenhof.",
+    "shape": "building",
+    "dimensions": [
+      6.8,
+      2.705,
+      6.8
+    ],
+    "triangles": 212
+  },
+  {
+    "id": "palisade",
+    "de": "Palisadenmodul",
+    "group": "Infrastruktur",
+    "epoch": "III",
+    "brief": "Gespitzte unregelmäßige Hölzer mit Querbalken und separatem Tor.",
+    "shape": "building",
+    "dimensions": [
+      4.58,
+      2.248,
+      0.335
+    ],
+    "triangles": 936
+  },
+  {
+    "id": "market",
+    "de": "Handelsmarkt",
+    "group": "Infrastruktur",
+    "epoch": "VIII",
+    "brief": "Gedeckte Handelsstände, Güterwaage und Warenballen um einen offenen Hof.",
+    "shape": "building",
+    "dimensions": [
+      4.1,
+      1.423,
+      3.61
+    ],
+    "triangles": 14892
+  },
+  {
+    "id": "airfield",
+    "de": "Flugplatz",
+    "group": "Infrastruktur",
+    "epoch": "X",
+    "brief": "Modularer Hangar mit beweglichen Toren, Kontrollturm und Rollfeld.",
+    "shape": "building",
+    "dimensions": [
+      6,
+      2.809,
+      4.42
+    ],
+    "triangles": 1332
+  },
+  {
+    "id": "naval-yard",
+    "de": "Marinewerft",
+    "group": "Infrastruktur",
+    "epoch": "X",
+    "brief": "Trockenbecken mit Portalbrücke, Laufkatze und seitlichen Werkhallen.",
+    "shape": "building",
+    "dimensions": [
+      4.47,
+      2.645,
+      5.29
+    ],
+    "triangles": 1488
+  },
+  {
+    "id": "tank-works",
+    "de": "Panzerfabrik",
+    "group": "Infrastruktur",
+    "epoch": "X",
+    "brief": "Mehrschiffige Montagehalle mit Oberlichtern, Kränen und Schornsteinen.",
+    "shape": "building",
+    "dimensions": [
+      4.51,
+      2.82,
+      3.35
+    ],
+    "triangles": 2552
+  },
+  {
+    "id": "missile-base",
+    "de": "Raketenbasis",
+    "group": "Infrastruktur",
+    "epoch": "XII",
+    "brief": "Befestigtes Silo mit geteiltem Deckel, Kontrollgebäude und Startmast.",
+    "shape": "building",
+    "dimensions": [
+      4,
+      3.435,
+      4
+    ],
+    "triangles": 1532
+  },
+  {
+    "id": "robot-works",
+    "de": "Roboterfabrik",
+    "group": "Infrastruktur",
+    "epoch": "XIII",
+    "brief": "Hohe Montagezelle mit Greifarmen und vertikalen Wartungsstegen.",
+    "shape": "building",
+    "dimensions": [
+      4.51,
+      3.585,
+      3.845
+    ],
+    "triangles": 3108
+  },
+  {
+    "id": "robot-lab",
+    "de": "Robotiklabor",
+    "group": "Infrastruktur",
+    "epoch": "XIII",
+    "brief": "Flaches Labor mit gläserner Versuchshalle, Rundkuppel und Leitungen.",
+    "shape": "building",
+    "dimensions": [
+      4.14,
+      2.622,
+      3.14
+    ],
+    "triangles": 5852
+  },
+  {
+    "id": "automated-farm",
+    "de": "Roboterfarm",
+    "group": "Infrastruktur",
+    "epoch": "XV",
+    "brief": "Reihen verglaster Pflanzkammern, Schienen und fahrbare Erntebrücke.",
+    "shape": "building",
+    "dimensions": [
+      4.84,
+      1.635,
+      4.15
+    ],
+    "triangles": 60228
+  },
+  {
+    "id": "fixed-flak",
+    "de": "Flugabwehrstellung",
+    "group": "Infrastruktur",
+    "epoch": "X",
+    "brief": "Sockel auf Betonbett, frei schwenkbare Rohrlafette und Sandsackring.",
+    "shape": "turret",
+    "dimensions": [
+      3.24,
+      2.884,
+      3.746
+    ],
+    "triangles": 11420
+  },
+  {
+    "id": "radar-flak",
+    "de": "Radarflugabwehr",
+    "group": "Infrastruktur",
+    "epoch": "XIII",
+    "brief": "Getrennte Ortungsschüssel und Startbehälter auf erhöhtem Drehring.",
+    "shape": "turret",
+    "dimensions": [
+      3.24,
+      2.324,
+      3.24
+    ],
+    "triangles": 2656
+  },
+  {
+    "id": "orbital-flak",
+    "de": "Planetare Raketenabwehr",
+    "group": "Infrastruktur",
+    "epoch": "XV",
+    "brief": "Mehrere Röhrengruppen und Zielerfassung über einem gepanzerten Sockel.",
+    "shape": "turret",
+    "dimensions": [
+      3.24,
+      2.946,
+      3.24
+    ],
+    "triangles": 3424
+  },
+  {
+    "id": "orbital-cannon",
+    "de": "Raumgeschütz",
+    "group": "Infrastruktur",
+    "epoch": "XV",
+    "brief": "Drehbare beschichtete Doppelläufe mit Radiatorrippen auf schwerer Basis.",
+    "shape": "turret",
+    "dimensions": [
+      3.24,
+      2.966,
+      4.238
+    ],
+    "triangles": 956
+  },
+  {
+    "id": "strategic-missile",
+    "de": "Strategische Rakete",
+    "group": "Raumfahrt",
+    "epoch": "XII",
+    "brief": "Geschlossene mehrteilige Außenhülle mit konischem Bug und abgesetztem Heck.",
+    "shape": "missile",
+    "dimensions": [
+      1.14,
+      5.614,
+      1.14
+    ],
+    "triangles": 440
+  },
+  {
+    "id": "interceptor-missile",
+    "de": "Abfangrakete",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Schlanke Außenhülle mit kontrastreichen Leitflächen und Sensorspitze.",
+    "shape": "missile",
+    "dimensions": [
+      1.66,
+      5.614,
+      1.66
+    ],
+    "triangles": 488
+  },
+  {
+    "id": "orbital-scout",
+    "de": "Aufklärungssatellit",
+    "group": "Raumfahrt",
+    "epoch": "XIII",
+    "brief": "Goldfolienrumpf, zwei faltbare Solarflügel und große Beobachtungsoptik.",
+    "shape": "satellite",
+    "dimensions": [
+      6.07,
+      2.788,
+      1.809
+    ],
+    "triangles": 2804
+  },
+  {
+    "id": "space-dock",
+    "de": "Weltraumhafen",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Landseitige Halle mit weit auskragenden Dockarmen und Wartungstürmen.",
+    "shape": "building",
+    "dimensions": [
+      4.54,
+      3.225,
+      5.29
+    ],
+    "triangles": 2376
+  },
+  {
+    "id": "space-corvette",
+    "de": "Raumkorvette",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Schlanker Spindelrumpf, zwei Antriebsausleger und ein flacher Geschützturm.",
+    "shape": "spacecraft",
+    "dimensions": [
+      2.98,
+      1.385,
+      5.262
+    ],
+    "triangles": 5056
+  },
+  {
+    "id": "space-capital",
+    "de": "Großkampfraumschiff",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Gepanzerter Rumpf mit gestaffelten Batterien und schwerer Hecksektion.",
+    "shape": "spacecraft",
+    "dimensions": [
+      2.98,
+      1.416,
+      7.47
+    ],
+    "triangles": 6180
+  },
+  {
+    "id": "space-carrier",
+    "de": "Raumträger",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Langer offener Hangarkanal und seitliche Andockplätze für sechs Jäger.",
+    "shape": "spacecraft",
+    "dimensions": [
+      3.56,
+      1.246,
+      8.16
+    ],
+    "triangles": 6108
+  },
+  {
+    "id": "space-fighter",
+    "de": "Raumjäger",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Kompakte Cockpitkapsel mit auskragenden Steuerdüsen für Trägerbetrieb.",
+    "shape": "spacecraft",
+    "dimensions": [
+      4.66,
+      1.221,
+      3.254
+    ],
+    "triangles": 4560
+  },
+  {
+    "id": "space-transport",
+    "de": "Raumtransporter",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Druckkabine, ausfahrbare Rampe und zwei Reihen seitlicher Frachtmodule.",
+    "shape": "spacecraft",
+    "dimensions": [
+      3.64,
+      1.696,
+      5.262
+    ],
+    "triangles": 6312
+  },
+  {
+    "id": "orbital-station",
+    "de": "Orbitalstation",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Segmentierter Ring mit Speichen, Andockknoten und drehbarem Wohnbereich.",
+    "shape": "station",
+    "dimensions": [
+      5.533,
+      2.205,
+      5.47
+    ],
+    "triangles": 4376
+  },
+  {
+    "id": "meteor-rock",
+    "de": "Meteorit",
+    "group": "Raumfahrt",
+    "epoch": "XV",
+    "brief": "Unregelmäßiger Eisenstein mit Bruchflächen und dunkler Schmelzkruste.",
+    "shape": "meteor",
+    "dimensions": [
+      2.291,
+      1.89,
+      1.85
+    ],
+    "triangles": 1280
+  },
+  {
+    "id": "aegean-tablet",
+    "de": "Ägäis · Schrifttafel",
+    "group": "Szenarien",
+    "epoch": "III",
+    "brief": "Tonplatte mit eingedrückten Zählmarken, Siegel und Griffel.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      1.826,
+      0.336,
+      2.09
+    ],
+    "triangles": 1004
+  },
+  {
+    "id": "aegean-brazier",
+    "de": "Ägäis · Signalfeuer",
+    "group": "Szenarien",
+    "epoch": "IV",
+    "brief": "Bronzene Feuerschale auf einem gemauerten Stufenpodest.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      2.44,
+      2.013,
+      2.44
+    ],
+    "triangles": 456
+  },
+  {
+    "id": "weavers-loom",
+    "de": "Marktflecken · Webstuhl",
+    "group": "Szenarien",
+    "epoch": "V",
+    "brief": "Holzrahmen mit Kettfäden, Tuchrolle und blauem Gewebe.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      2.42,
+      2,
+      1.34
+    ],
+    "triangles": 552
+  },
+  {
+    "id": "weavers-cart",
+    "de": "Marktflecken · Tuchwagen",
+    "group": "Szenarien",
+    "epoch": "V",
+    "brief": "Hölzerner Wagen mit Speichenrädern, Deichsel und verschnürten Tuchballen.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      2.09,
+      1.225,
+      4.136
+    ],
+    "triangles": 3828
+  },
+  {
+    "id": "salt-barrels",
+    "de": "Ostsee · Salzlager",
+    "group": "Szenarien",
+    "epoch": "VI",
+    "brief": "Gruppierte Daubenfässer mit Eisenreifen und Salzsäcken.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      2.18,
+      1.215,
+      2.11
+    ],
+    "triangles": 2544
+  },
+  {
+    "id": "salt-barrier",
+    "de": "Ostsee · Zollschranke",
+    "group": "Szenarien",
+    "epoch": "VI",
+    "brief": "Drehbarer farbig gebänderter Schlagbaum mit Gegengewicht.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      4.16,
+      1.24,
+      0.435
+    ],
+    "triangles": 192
+  },
+  {
+    "id": "andes-bridge",
+    "de": "Anden · Seilbrücke",
+    "group": "Szenarien",
+    "epoch": "V",
+    "brief": "Holzbohlen an durchhängenden Tragseilen zwischen Steinpfeilern.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      6.57,
+      2.175,
+      1.85
+    ],
+    "triangles": 1788
+  },
+  {
+    "id": "road-mile",
+    "de": "Tiber · Meilenstein",
+    "group": "Szenarien",
+    "epoch": "III",
+    "brief": "Runder Steinpfeiler mit verwitterten Kerben auf rechteckigem Fuß.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      1.07,
+      2.16,
+      1.07
+    ],
+    "triangles": 416
+  },
+  {
+    "id": "road-bridge",
+    "de": "Tiber · Bogenbrücke",
+    "group": "Szenarien",
+    "epoch": "IV",
+    "brief": "Niedrige Steinbrücke mit zwei Bögen und seitlicher Brüstung.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      6.57,
+      2.118,
+      1.85
+    ],
+    "triangles": 4092
+  },
+  {
+    "id": "atoll-beacon",
+    "de": "Lagune · Leuchtfeuer",
+    "group": "Szenarien",
+    "epoch": "X",
+    "brief": "Vernieteter Signalturm mit verglastem Laternenhaus und Wartungssteg.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      1.833,
+      5.125,
+      1.88
+    ],
+    "triangles": 1240
+  },
+  {
+    "id": "dawn-relay",
+    "de": "Morgenröte · Funkrelais",
+    "group": "Szenarien",
+    "epoch": "XIII",
+    "brief": "Parabolspiegel auf drehbarer Gabel, mit Bodenstation und Kabelbrücke.",
+    "shape": "prop",
+    "source": "web/stories.js",
+    "dimensions": [
+      3.351,
+      2.96,
+      3.218
+    ],
+    "triangles": 1904
+  }
+]

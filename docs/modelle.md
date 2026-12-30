@@ -1,5 +1,7 @@
 # Modell- und Zustandsinventar
 
+[Bildkatalog und CSV](modelle/README.md) · [Externe Modelle einreichen](modelle/lieferung.md)
+
 `node tools/check-models.mjs` inventarisiert jedes katalogisierte Gebäude- und Einheitsobjekt beider Profile je Epoche. Der Bericht nennt Modellfamilie, Bauquelle, Materialien, Animationen, Bau-, Schadens- und Zerstörungszustände sowie fehlende Varianten. Mit `--json` wird der vollständige Datensatz ausgegeben. Die Prüfung in [tests/model-inventory.test.js](../tests/model-inventory.test.js) stellt sicher, dass jedes Objekt mindestens einmal einer bekannten Familie zugeordnet ist und die Epochenzeilen vollständig sind.
 
 ```sh
@@ -12,8 +14,8 @@ node --test tests/model-inventory.test.js
 
 | Profil | Objekte | Gebäude | Einheiten inkl. Bootsrefits | Epochenzeilen |
 | --- | ---: | ---: | ---: | ---: |
-| EE | 109 | 22 | 87 | 675 |
-| AoC | 110 | 22 | 88 | 744 |
+| EE | 120 | 23 | 97 | 708 |
+| AoC | 121 | 23 | 98 | 777 |
 
 Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Inventarversion 2 ordnet jeder Stufe einen [Rumpf und ein Wrack](#transportstufen) zu. Die Felder `sharedModel` und `sharedWreck` entfallen. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 

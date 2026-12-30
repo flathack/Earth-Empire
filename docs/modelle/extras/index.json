@@ -1,0 +1,1627 @@
+[
+  {
+    "id": "tree-0-0",
+    "de": "Laubbaum · Form 1",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      5.234,
+      6.354,
+      5.208
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-0-1",
+    "de": "Laubbaum · Form 2",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      5.321,
+      6.218,
+      5.32
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-0-2",
+    "de": "Laubbaum · Form 3",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      5.181,
+      6.112,
+      5.112
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-0-3",
+    "de": "Laubbaum · Form 4",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      5.737,
+      6.54,
+      5.758
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-0-4",
+    "de": "Laubbaum · Form 5",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      5.353,
+      6.927,
+      5.423
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-0-5",
+    "de": "Laubbaum · Form 6",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      5.098,
+      6.758,
+      5.366
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-0-6",
+    "de": "Laubbaum · Form 7",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      5.041,
+      6.058,
+      5.714
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-1-0",
+    "de": "Nadelbaum · Form 1",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.045,
+      6.3,
+      4.091
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-1-1",
+    "de": "Nadelbaum · Form 2",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.157,
+      6.314,
+      4.116
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-1-2",
+    "de": "Nadelbaum · Form 3",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.496,
+      6.456,
+      4.216
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-1-3",
+    "de": "Nadelbaum · Form 4",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.28,
+      6.471,
+      4.326
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-1-4",
+    "de": "Nadelbaum · Form 5",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.242,
+      6.559,
+      3.873
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-1-5",
+    "de": "Nadelbaum · Form 6",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.298,
+      6.866,
+      3.799
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-1-6",
+    "de": "Nadelbaum · Form 7",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.167,
+      6.154,
+      4.639
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-2-0",
+    "de": "Schirmbaum · Form 1",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.699,
+      5.415,
+      4.7
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-2-1",
+    "de": "Schirmbaum · Form 2",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.712,
+      5.592,
+      4.713
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-2-2",
+    "de": "Schirmbaum · Form 3",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      5.003,
+      5.711,
+      4.531
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-2-3",
+    "de": "Schirmbaum · Form 4",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.682,
+      5.803,
+      4.499
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-2-4",
+    "de": "Schirmbaum · Form 5",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.579,
+      5.976,
+      4.371
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-2-5",
+    "de": "Schirmbaum · Form 6",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.866,
+      6.1,
+      4.177
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "tree-2-6",
+    "de": "Schirmbaum · Form 7",
+    "group": "Bäume",
+    "epoch": "I–XV",
+    "source": "web/crown.js",
+    "dimensions": [
+      4.655,
+      5.423,
+      4.969
+    ],
+    "triangles": 2246
+  },
+  {
+    "id": "gold-0",
+    "de": "Goldader · Form 1",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.634,
+      1.69,
+      3.579
+    ],
+    "triangles": 2120
+  },
+  {
+    "id": "iron-0",
+    "de": "Eisenerz · Form 1",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.634,
+      1.69,
+      3.579
+    ],
+    "triangles": 2120
+  },
+  {
+    "id": "stone-0",
+    "de": "Steinvorkommen · Form 1",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.634,
+      1.69,
+      3.579
+    ],
+    "triangles": 2120
+  },
+  {
+    "id": "berries-0",
+    "de": "Beerenstrauch · Form 1",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/berry-model.js",
+    "dimensions": [
+      1.825,
+      1.578,
+      1.754
+    ],
+    "triangles": 14630
+  },
+  {
+    "id": "gold-1",
+    "de": "Goldader · Form 2",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.522,
+      1.619,
+      3.527
+    ],
+    "triangles": 2123
+  },
+  {
+    "id": "iron-1",
+    "de": "Eisenerz · Form 2",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.522,
+      1.619,
+      3.527
+    ],
+    "triangles": 2123
+  },
+  {
+    "id": "stone-1",
+    "de": "Steinvorkommen · Form 2",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.522,
+      1.619,
+      3.527
+    ],
+    "triangles": 2123
+  },
+  {
+    "id": "berries-1",
+    "de": "Beerenstrauch · Form 2",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/berry-model.js",
+    "dimensions": [
+      1.701,
+      1.352,
+      1.856
+    ],
+    "triangles": 14630
+  },
+  {
+    "id": "gold-2",
+    "de": "Goldader · Form 3",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.911,
+      1.722,
+      3.648
+    ],
+    "triangles": 2112
+  },
+  {
+    "id": "iron-2",
+    "de": "Eisenerz · Form 3",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.911,
+      1.722,
+      3.648
+    ],
+    "triangles": 2112
+  },
+  {
+    "id": "stone-2",
+    "de": "Steinvorkommen · Form 3",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.911,
+      1.722,
+      3.648
+    ],
+    "triangles": 2112
+  },
+  {
+    "id": "berries-2",
+    "de": "Beerenstrauch · Form 3",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/berry-model.js",
+    "dimensions": [
+      1.825,
+      1.41,
+      1.925
+    ],
+    "triangles": 14630
+  },
+  {
+    "id": "gold-3",
+    "de": "Goldader · Form 4",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.695,
+      1.58,
+      3.601
+    ],
+    "triangles": 2095
+  },
+  {
+    "id": "iron-3",
+    "de": "Eisenerz · Form 4",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.695,
+      1.58,
+      3.601
+    ],
+    "triangles": 2095
+  },
+  {
+    "id": "stone-3",
+    "de": "Steinvorkommen · Form 4",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/outcrops.js",
+    "dimensions": [
+      3.695,
+      1.58,
+      3.601
+    ],
+    "triangles": 2095
+  },
+  {
+    "id": "berries-3",
+    "de": "Beerenstrauch · Form 4",
+    "group": "Rohstoffe",
+    "epoch": "I–XV",
+    "source": "web/berry-model.js",
+    "dimensions": [
+      1.804,
+      1.483,
+      1.77
+    ],
+    "triangles": 14630
+  },
+  {
+    "id": "deer",
+    "de": "Hirsch",
+    "group": "Tiere",
+    "epoch": "I–XV",
+    "source": "web/deer.js",
+    "dimensions": [
+      0.682,
+      2.07,
+      2.012
+    ],
+    "triangles": 4548
+  },
+  {
+    "id": "carcass",
+    "de": "Erlegter Hirsch",
+    "group": "Tiere",
+    "epoch": "I–XV",
+    "source": "web/deer.js",
+    "dimensions": [
+      1.922,
+      1.145,
+      2.614
+    ],
+    "triangles": 4548
+  },
+  {
+    "id": "fish",
+    "de": "Fisch aus dem Schwarm",
+    "group": "Tiere",
+    "epoch": "I–XV",
+    "source": "web/fishing.js",
+    "dimensions": [
+      0.114,
+      0.171,
+      0.545
+    ],
+    "triangles": 568
+  },
+  {
+    "id": "mallard-drake",
+    "de": "Stockente · Erpel",
+    "group": "Tiere",
+    "epoch": "I–XV",
+    "source": "web/wildlife.js",
+    "dimensions": [
+      0.156,
+      0.062,
+      0.064
+    ],
+    "triangles": 1596
+  },
+  {
+    "id": "mallard-hen",
+    "de": "Stockente · Weibchen",
+    "group": "Tiere",
+    "epoch": "I–XV",
+    "source": "web/wildlife.js",
+    "dimensions": [
+      0.158,
+      0.084,
+      0.078
+    ],
+    "triangles": 3396
+  },
+  {
+    "id": "red-kite",
+    "de": "Rotmilan",
+    "group": "Tiere",
+    "epoch": "I–XV",
+    "source": "web/wildlife.js",
+    "dimensions": [
+      0.769,
+      0.647,
+      1.961
+    ],
+    "triangles": 3108
+  },
+  {
+    "id": "river-reed",
+    "de": "Schilf",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/riparian.js",
+    "dimensions": [
+      0.636,
+      1.376,
+      0.541
+    ],
+    "triangles": 122
+  },
+  {
+    "id": "river-cattail",
+    "de": "Rohrkolben",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/riparian.js",
+    "dimensions": [
+      0.593,
+      1.045,
+      0.582
+    ],
+    "triangles": 112
+  },
+  {
+    "id": "river-sedge",
+    "de": "Segge",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/riparian.js",
+    "dimensions": [
+      0.968,
+      0.285,
+      0.963
+    ],
+    "triangles": 96
+  },
+  {
+    "id": "river-flowers",
+    "de": "Uferblumen",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/riparian.js",
+    "dimensions": [
+      0.371,
+      0.518,
+      0.39
+    ],
+    "triangles": 112
+  },
+  {
+    "id": "river-roots",
+    "de": "Wurzelwerk",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/riparian.js",
+    "dimensions": [
+      0.494,
+      0.386,
+      0.566
+    ],
+    "triangles": 120
+  },
+  {
+    "id": "pebble",
+    "de": "Uferstein",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/landscape.js",
+    "dimensions": [
+      0.081,
+      0.041,
+      0.081
+    ],
+    "triangles": 80
+  },
+  {
+    "id": "grass",
+    "de": "Grasbüschel",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/landscape.js",
+    "dimensions": [
+      0.79,
+      0.116,
+      0.786
+    ],
+    "triangles": 12
+  },
+  {
+    "id": "seed-heads",
+    "de": "Gräser mit Ähren",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/landscape.js",
+    "dimensions": [
+      0.442,
+      0.33,
+      0.407
+    ],
+    "triangles": 64
+  },
+  {
+    "id": "distant-tree",
+    "de": "Baum am Kartenrand",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/landscape.js",
+    "dimensions": [
+      7.164,
+      8.608,
+      7.463
+    ],
+    "triangles": 368
+  },
+  {
+    "id": "river-bridge",
+    "de": "Holzbrücke",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/landscape.js",
+    "dimensions": [
+      10.226,
+      2.705,
+      10.3
+    ],
+    "triangles": 6712
+  },
+  {
+    "id": "moored-skiff",
+    "de": "Festgemachter Kahn mit Poller",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/skiff.js",
+    "dimensions": [
+      4.453,
+      1.72,
+      1.454
+    ],
+    "triangles": 9220
+  },
+  {
+    "id": "volcano",
+    "de": "Ausbrechender Vulkan",
+    "group": "Landschaft",
+    "epoch": "I–XV",
+    "source": "web/volcano.js",
+    "dimensions": [
+      5.859,
+      8.108,
+      5.915
+    ],
+    "triangles": 7888
+  },
+  {
+    "id": "scaffold-wall-low",
+    "de": "Absteckung · Mauer",
+    "group": "Baustellen",
+    "epoch": "III–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      1.307,
+      0.653,
+      1.575
+    ],
+    "triangles": 544
+  },
+  {
+    "id": "scaffold-wall-high",
+    "de": "Baugerüst · Mauer",
+    "group": "Baustellen",
+    "epoch": "III–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      1.307,
+      2.194,
+      1.596
+    ],
+    "triangles": 1048
+  },
+  {
+    "id": "scaffold-tower-low",
+    "de": "Absteckung · Turm und Tor",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      2.175,
+      0.675,
+      2.123
+    ],
+    "triangles": 544
+  },
+  {
+    "id": "scaffold-tower-high",
+    "de": "Baugerüst · Turm und Tor",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      2.175,
+      2.218,
+      2.162
+    ],
+    "triangles": 1048
+  },
+  {
+    "id": "scaffold-house-low",
+    "de": "Absteckung · Haus und Wirtschaftsgebäude",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      2.807,
+      0.691,
+      2.755
+    ],
+    "triangles": 544
+  },
+  {
+    "id": "scaffold-house-high",
+    "de": "Baugerüst · Haus und Wirtschaftsgebäude",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      2.807,
+      2.236,
+      2.794
+    ],
+    "triangles": 1048
+  },
+  {
+    "id": "scaffold-settlement-low",
+    "de": "Absteckung · Siedlung",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      4.782,
+      0.74,
+      4.73
+    ],
+    "triangles": 544
+  },
+  {
+    "id": "scaffold-settlement-high",
+    "de": "Baugerüst · Siedlung",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      4.782,
+      2.29,
+      4.769
+    ],
+    "triangles": 1048
+  },
+  {
+    "id": "scaffold-babel-low",
+    "de": "Absteckung · Weltwunder",
+    "group": "Baustellen",
+    "epoch": "III–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      6.52,
+      0.784,
+      6.468
+    ],
+    "triangles": 544
+  },
+  {
+    "id": "scaffold-babel-high",
+    "de": "Baugerüst · Weltwunder",
+    "group": "Baustellen",
+    "epoch": "III–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      6.52,
+      2.339,
+      6.507
+    ],
+    "triangles": 1048
+  },
+  {
+    "id": "scaffold-barracks-low",
+    "de": "Absteckung · Standard",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      3.36,
+      0.705,
+      3.308
+    ],
+    "triangles": 544
+  },
+  {
+    "id": "scaffold-barracks-high",
+    "de": "Baugerüst · Standard",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/scaffold.js",
+    "dimensions": [
+      3.36,
+      2.251,
+      3.347
+    ],
+    "triangles": 1048
+  },
+  {
+    "id": "support-town",
+    "de": "Mauersockel",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/foundation.js",
+    "dimensions": [
+      6.04,
+      3.576,
+      6.04
+    ],
+    "triangles": 984
+  },
+  {
+    "id": "support-house",
+    "de": "Haussockel mit Treppe",
+    "group": "Baustellen",
+    "epoch": "I–XV",
+    "source": "web/foundation.js",
+    "dimensions": [
+      2.62,
+      1.911,
+      3.502
+    ],
+    "triangles": 756
+  },
+  {
+    "id": "support-dock",
+    "de": "Pfahlgründung mit Landgang",
+    "group": "Baustellen",
+    "epoch": "II–XV",
+    "source": "web/foundation.js",
+    "dimensions": [
+      5.672,
+      4.7,
+      2.71
+    ],
+    "triangles": 408
+  },
+  {
+    "id": "ruin-wall",
+    "de": "Ruine · Mauer",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      0.909,
+      0.246,
+      0.859
+    ],
+    "triangles": 328
+  },
+  {
+    "id": "ruin-gate",
+    "de": "Ruine · Tor",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      1.811,
+      0.589,
+      1.799
+    ],
+    "triangles": 432
+  },
+  {
+    "id": "ruin-tower",
+    "de": "Ruine · Wachturm",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      1.915,
+      0.782,
+      1.783
+    ],
+    "triangles": 432
+  },
+  {
+    "id": "ruin-dock",
+    "de": "Ruine · Hafen",
+    "group": "Ruinen",
+    "epoch": "II–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.808,
+      1.402,
+      2.353
+    ],
+    "triangles": 400
+  },
+  {
+    "id": "ruin-house",
+    "de": "Ruine · Haus",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.658,
+      0.845,
+      2.164
+    ],
+    "triangles": 432
+  },
+  {
+    "id": "ruin-settlement",
+    "de": "Ruine · Siedlung",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      4.109,
+      1.813,
+      3.831
+    ],
+    "triangles": 432
+  },
+  {
+    "id": "ruin-capital",
+    "de": "Ruine · Hauptstadt",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      4.377,
+      1.875,
+      4.232
+    ],
+    "triangles": 432
+  },
+  {
+    "id": "ruin-barracks",
+    "de": "Ruine · Kaserne",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      3.172,
+      1.298,
+      2.43
+    ],
+    "triangles": 420
+  },
+  {
+    "id": "ruin-archery",
+    "de": "Ruine · Bogenschießplatz",
+    "group": "Ruinen",
+    "epoch": "II–VI",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.816,
+      1.266,
+      2.41
+    ],
+    "triangles": 420
+  },
+  {
+    "id": "ruin-stable",
+    "de": "Ruine · Stall",
+    "group": "Ruinen",
+    "epoch": "III–IX",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.676,
+      1.124,
+      2.723
+    ],
+    "triangles": 420
+  },
+  {
+    "id": "ruin-siege",
+    "de": "Ruine · Belagerungswerkstatt",
+    "group": "Ruinen",
+    "epoch": "IV–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      3.292,
+      1.173,
+      2.418
+    ],
+    "triangles": 420
+  },
+  {
+    "id": "ruin-town",
+    "de": "Ruine · Stadtzentrum",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      3.87,
+      1.899,
+      3.99
+    ],
+    "triangles": 432
+  },
+  {
+    "id": "ruin-farm",
+    "de": "Ruine · Feld",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.062,
+      0.889,
+      2.053
+    ],
+    "triangles": 466
+  },
+  {
+    "id": "ruin-granary",
+    "de": "Ruine · Kornspeicher",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.511,
+      0.843,
+      2.36
+    ],
+    "triangles": 420
+  },
+  {
+    "id": "ruin-temple",
+    "de": "Ruine · Tempel",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.749,
+      1.309,
+      3.157
+    ],
+    "triangles": 420
+  },
+  {
+    "id": "ruin-hospital",
+    "de": "Ruine · Hospital",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.51,
+      1,
+      2.689
+    ],
+    "triangles": 420
+  },
+  {
+    "id": "ruin-university",
+    "de": "Ruine · Universität",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      2.885,
+      1.212,
+      3.175
+    ],
+    "triangles": 420
+  },
+  {
+    "id": "ruin-babel",
+    "de": "Ruine · Turm zu Babel",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      6.999,
+      1.411,
+      5.028
+    ],
+    "triangles": 716
+  },
+  {
+    "id": "ruin-ishtar",
+    "de": "Ruine · Ischtar-Tor",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      6.462,
+      1.376,
+      6.436
+    ],
+    "triangles": 716
+  },
+  {
+    "id": "ruin-zeus",
+    "de": "Ruine · Zeustempel",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      6.325,
+      1.226,
+      5.233
+    ],
+    "triangles": 716
+  },
+  {
+    "id": "ruin-alexandria",
+    "de": "Ruine · Bibliothek von Alexandria",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      6.977,
+      1.277,
+      6.657
+    ],
+    "triangles": 716
+  },
+  {
+    "id": "ruin-pharos",
+    "de": "Ruine · Leuchtturm von Pharos",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      6.284,
+      1.344,
+      7.23
+    ],
+    "triangles": 716
+  },
+  {
+    "id": "ruin-colosseum",
+    "de": "Ruine · Kolosseum",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      7.085,
+      1.295,
+      5.679
+    ],
+    "triangles": 716
+  },
+  {
+    "id": "wreck-fishing-0",
+    "de": "Wrack · Fischerboot 0",
+    "group": "Wracks",
+    "epoch": "II–XV",
+    "source": "web/wrecks.js",
+    "dimensions": [
+      1.363,
+      1.324,
+      2.95
+    ],
+    "triangles": 8384
+  },
+  {
+    "id": "wreck-fishing-1",
+    "de": "Wrack · Fischerboot 1",
+    "group": "Wracks",
+    "epoch": "IV–XV",
+    "source": "web/wrecks.js",
+    "dimensions": [
+      1.371,
+      1.407,
+      2.966
+    ],
+    "triangles": 8396
+  },
+  {
+    "id": "wreck-fishing-2",
+    "de": "Wrack · Fischerboot 2",
+    "group": "Wracks",
+    "epoch": "VIII–XV",
+    "source": "web/wrecks.js",
+    "dimensions": [
+      1.377,
+      1.377,
+      2.954
+    ],
+    "triangles": 8424
+  },
+  {
+    "id": "wreck-fishing-3",
+    "de": "Wrack · Fischerboot 3",
+    "group": "Wracks",
+    "epoch": "XI–XV",
+    "source": "web/wrecks.js",
+    "dimensions": [
+      1.369,
+      1.411,
+      2.971
+    ],
+    "triangles": 8380
+  },
+  {
+    "id": "wreck-fishing-4",
+    "de": "Wrack · Fischerboot 4",
+    "group": "Wracks",
+    "epoch": "XIII–XV",
+    "source": "web/wrecks.js",
+    "dimensions": [
+      1.372,
+      1.383,
+      2.958
+    ],
+    "triangles": 8392
+  },
+  {
+    "id": "wreck-ferry-0",
+    "de": "Wrack · Transportboot",
+    "group": "Wracks",
+    "epoch": "II–XV",
+    "source": "web/wrecks.js",
+    "dimensions": [
+      1.667,
+      1.613,
+      3.6
+    ],
+    "triangles": 8380
+  },
+  {
+    "id": "wreck-ferry-1",
+    "de": "Wrack · Kupfertransporter",
+    "group": "Wracks",
+    "epoch": "III–XV",
+    "source": "web/ferry-wreck.js",
+    "dimensions": [
+      2.361,
+      1.234,
+      3.973
+    ],
+    "triangles": 2448
+  },
+  {
+    "id": "wreck-ferry-2",
+    "de": "Wrack · Bronzetransporter",
+    "group": "Wracks",
+    "epoch": "IV–XV",
+    "source": "web/ferry-wreck.js",
+    "dimensions": [
+      2.361,
+      1.386,
+      4.291
+    ],
+    "triangles": 2544
+  },
+  {
+    "id": "wreck-ferry-3",
+    "de": "Wrack · Kaiserlicher Transporter",
+    "group": "Wracks",
+    "epoch": "VIII–XV",
+    "source": "web/ferry-wreck.js",
+    "dimensions": [
+      2.608,
+      1.737,
+      4.788
+    ],
+    "triangles": 2152
+  },
+  {
+    "id": "wreck-ferry-4",
+    "de": "Wrack · Dampftransporter",
+    "group": "Wracks",
+    "epoch": "X–XV",
+    "source": "web/ferry-wreck.js",
+    "dimensions": [
+      1.66,
+      1.668,
+      4.715
+    ],
+    "triangles": 2484
+  },
+  {
+    "id": "wreck-ferry-5",
+    "de": "Wrack · Gargantua-Transporter",
+    "group": "Wracks",
+    "epoch": "XIII–XV",
+    "source": "web/ferry-wreck.js",
+    "dimensions": [
+      1.616,
+      1.683,
+      5.383
+    ],
+    "triangles": 2456
+  },
+  {
+    "id": "wreck-naval-0",
+    "de": "Wrack · Kriegsfloß",
+    "group": "Wracks",
+    "epoch": "II–XV",
+    "source": "web/raft-wreck.js",
+    "dimensions": [
+      2.213,
+      1.234,
+      3.23
+    ],
+    "triangles": 4634
+  },
+  {
+    "id": "wreck-naval-1",
+    "de": "Wrack · Verstärktes Kriegsfloß",
+    "group": "Wracks",
+    "epoch": "III–XV",
+    "source": "web/raft-wreck.js",
+    "dimensions": [
+      2.315,
+      1.247,
+      3.23
+    ],
+    "triangles": 5642
+  },
+  {
+    "id": "wreck-naval-2",
+    "de": "Wrack · Pentekontere",
+    "group": "Wracks",
+    "epoch": "IV–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      2.76,
+      1.253,
+      3.964
+    ],
+    "triangles": 2532
+  },
+  {
+    "id": "wreck-naval-3",
+    "de": "Wrack · Schwere Pentekontere",
+    "group": "Wracks",
+    "epoch": "V–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      2.76,
+      1.253,
+      4.164
+    ],
+    "triangles": 2668
+  },
+  {
+    "id": "wreck-naval-4",
+    "de": "Wrack · Dekere",
+    "group": "Wracks",
+    "epoch": "VI–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      2.76,
+      1.253,
+      4.404
+    ],
+    "triangles": 3296
+  },
+  {
+    "id": "wreck-naval-5",
+    "de": "Wrack · Galeone",
+    "group": "Wracks",
+    "epoch": "VII–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      2.455,
+      1.586,
+      4.421
+    ],
+    "triangles": 2396
+  },
+  {
+    "id": "wreck-naval-6",
+    "de": "Wrack · Henri-Fregatte",
+    "group": "Wracks",
+    "epoch": "VIII–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      2.455,
+      1.696,
+      4.64
+    ],
+    "triangles": 2396
+  },
+  {
+    "id": "wreck-naval-7",
+    "de": "Wrack · Königsfregatte",
+    "group": "Wracks",
+    "epoch": "IX–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      2.455,
+      1.806,
+      4.8
+    ],
+    "triangles": 2396
+  },
+  {
+    "id": "wreck-naval-8",
+    "de": "Wrack · Good Hope",
+    "group": "Wracks",
+    "epoch": "X–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      1.36,
+      1.339,
+      4.526
+    ],
+    "triangles": 2664
+  },
+  {
+    "id": "wreck-naval-9",
+    "de": "Wrack · Warrington",
+    "group": "Wracks",
+    "epoch": "XI–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      1.36,
+      1.341,
+      4.785
+    ],
+    "triangles": 2676
+  },
+  {
+    "id": "wreck-naval-10",
+    "de": "Wrack · Juggernaut",
+    "group": "Wracks",
+    "epoch": "XIII–XV",
+    "source": "web/frigate-wreck.js",
+    "dimensions": [
+      1.468,
+      1.157,
+      5.005
+    ],
+    "triangles": 2624
+  },
+  {
+    "id": "wreck-ram",
+    "de": "Trümmer · Rammbock",
+    "group": "Wracks",
+    "epoch": "IV–VI",
+    "source": "web/ram-wreck.js",
+    "dimensions": [
+      3.85,
+      0.542,
+      3.873
+    ],
+    "triangles": 3728
+  },
+  {
+    "id": "wreck-heavy-ram",
+    "de": "Trümmer · Schwerer Rammbock",
+    "group": "Wracks",
+    "epoch": "VI",
+    "source": "web/ram-wreck.js",
+    "dimensions": [
+      3.85,
+      0.678,
+      3.888
+    ],
+    "triangles": 3968
+  },
+  {
+    "id": "fallen-soldier",
+    "de": "Gefallener Soldat · vorhandenes Figurenmodell",
+    "group": "Fallpose",
+    "epoch": "I–XV",
+    "source": "web/bodies.js",
+    "dimensions": [
+      2.451,
+      0.929,
+      0.626
+    ],
+    "triangles": 31912
+  },
+  {
+    "id": "projectile-arrow",
+    "de": "Pfeil",
+    "group": "Geschosse",
+    "epoch": "III–VI",
+    "source": "web/fire.js",
+    "dimensions": [
+      0.724,
+      0.079,
+      0.04
+    ],
+    "triangles": 76
+  },
+  {
+    "id": "projectile-spear",
+    "de": "Wurfspeer der persischen Kavallerie",
+    "group": "Geschosse",
+    "epoch": "V",
+    "source": "web/fire.js",
+    "dimensions": [
+      1.554,
+      0.576,
+      0.129
+    ],
+    "triangles": 144
+  },
+  {
+    "id": "projectile-stone",
+    "de": "Wurfstein",
+    "group": "Geschosse",
+    "epoch": "IV–VI",
+    "source": "web/fire.js",
+    "dimensions": [
+      0.413,
+      0.413,
+      0.32
+    ],
+    "triangles": 80
+  },
+  {
+    "id": "projectile-ball",
+    "de": "Kanonenkugel",
+    "group": "Geschosse",
+    "epoch": "VII–XV",
+    "source": "web/fire.js",
+    "dimensions": [
+      0.215,
+      0.215,
+      0.19
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "projectile-shell",
+    "de": "Granate",
+    "group": "Geschosse",
+    "epoch": "X–XV",
+    "source": "web/fire.js",
+    "dimensions": [
+      0.325,
+      0.174,
+      0.132
+    ],
+    "triangles": 32
+  },
+  {
+    "id": "projectile-pulse",
+    "de": "Energiegeschoss",
+    "group": "Geschosse",
+    "epoch": "XIII–XV",
+    "source": "web/fire.js",
+    "dimensions": [
+      0.231,
+      0.231,
+      0.19
+    ],
+    "triangles": 168
+  },
+  {
+    "id": "projectile-missile",
+    "de": "Rakete",
+    "group": "Geschosse",
+    "epoch": "XIII–XV",
+    "source": "web/fire.js",
+    "dimensions": [
+      0.492,
+      0.258,
+      0.148
+    ],
+    "triangles": 32
+  }
+]
