@@ -130,7 +130,7 @@ docker compose up -d --build --wait
 node tests/difficulty.mjs
 ```
 
-Der [Messbericht](bench/ki-stufen.json) enthält Baufolgen, Arbeitsaufträge, Epochen, Vorräte und Prüfsummen. Platznummern im JSON beginnen bei null. Der Browsertest prüft getrennte lokale Einstellungen, Sprachwechsel, Wiederverbindung und die tatsächliche Stufe im Teamraum. Offene Aufgaben aus [#23](https://github.com/flathack/Earth-Empire/issues/23) sind unter anderem Konterwahl, Rückzug, Transport auf Inselkarten und der Vergleich mit dem ursprünglichen Spiel.
+Der [Messbericht](bench/ki-stufen.json) enthält Baufolgen, Arbeitsaufträge, Epochen, Vorräte und Prüfsummen. Platznummern im JSON beginnen bei null. Der Browsertest prüft getrennte lokale Einstellungen, Sprachwechsel, Wiederverbindung und die tatsächliche Stufe im Teamraum. Den aktuellen Stand beschreibt die [Abnahme der strategischen KI](#abnahme-der-strategischen-ki).
 
 ## Bauplanung mit Zivilisationsboni
 
@@ -622,7 +622,7 @@ Die KI zählt Gold und Eisen aus Lagern und laufenden Lieferungen gemeinsam. Sie
 
 Bei gleicher Zugfolge der Lager änderte die Sitznummer allein keinen Sieger. Beide Sitznummern gewannen je 18 von 36 Partien pro Regel. Bei vertauschter Zugfolge wechselte der Sieger früher in zwei von neun Paarungen, beide auf der Ebene. Mit [gemeinsamen Treffern](treffer.md#gleichzeitige-landtreffer) blieb der Sieger in allen neun Paarungen gleich. Die Dauer änderte sich in sieben davon. Diese Konfigurationen sind keine unabhängigen Zufallsstichproben.
 
-Bei identischen Vorlagen auf Flusswacht stehen beide Wachen westlich ihrer Zentren. Nur bei A ist das die Richtung zum Gegner. Beide Lager greifen in Schritt 320 an. Bei umgekehrter Befehlsfolge weicht die Position eines Speerträgers bereits in Schritt 321 um rund 0,11 mm ab. A erleidet zuerst 22 Schaden in Schritt 331, B erstmals 66 in Schritt 341. Die erste unterschiedliche Vorratsmenge tritt mit der neuen Regel in Schritt 550 auf. Die Ursache des verbleibenden Positionsunterschieds untersucht #333.
+Bei identischen Vorlagen auf Flusswacht stehen beide Wachen westlich ihrer Zentren. Nur bei A ist das die Richtung zum Gegner. Beide Lager greifen in Schritt 320 an. Bei umgekehrter Befehlsfolge weicht die Position eines Speerträgers bereits in Schritt 321 um rund 0,11 mm ab. A erleidet zuerst 22 Schaden in Schritt 331, B erstmals 66 in Schritt 341. Die erste unterschiedliche Vorratsmenge tritt mit der neuen Regel in Schritt 550 auf. Die [Gegenproben zu #333](#startlager-und-marschwege) vergleichen weitere Karten und Aufstellungen.
 
 Im isolierten Spiegeltest entschied vorher die interne Reihenfolge der Einheiten, wer den letzten Schlag ausführen konnte. Jetzt fallen beide gleichzeitig. Damit ist dieser Fehler unabhängig von der Kartenposition nachgewiesen und behoben.
 
@@ -630,3 +630,54 @@ Im isolierten Spiegeltest entschied vorher die interne Reihenfolge der Einheiten
 node tools/duel-seats.mjs > build/alt.jsonl
 EARTH_VOLLEY=1 node tools/duel-seats.mjs > build/neu.jsonl
 ```
+
+## Startlager und Marschwege
+
+Der [Rust-Test](../crates/earth-sim/tests/start_balance.rs) untersucht für #333 zwei bis acht Plätze auf Flusswacht, der Ebene und sieben generierten Landschaften mit 128 m Seitenlänge. Die Startwerte sind 0, 17, 42, 73, 211 und 4294967295. Auf den 343 Karten mit 1.715 Lagern gab es keine überlappenden Startobjekte und keinen anfänglichen Sichtkontakt zwischen Gegnern ohne Boni. Die Abstände innerhalb der Lager unterscheiden sich um weniger als drei Millimeter. Auf den 294 generierten Karten waren alle 23.520 Wege vom jeweils nächstgelegenen Startbürger zu den 16 lokalen Rohstoffobjekten erreichbar. Gebäude blockieren den Weg in diesem Test.
+
+Auf Flusswacht stehen die Wachen beider Nordlager westlich des Zentrums. In Richtung des Gegners hat der Mittelpunkt der ersten Wache gegenüber der zweiten 10,002 m Vorsprung. Bei den gegenüberliegenden Lagern an der Brücke ist diese Differenz null. Diese Projektion erfasst weder Umwege noch die Bewegung späterer Rekruten.
+
+### Gegenproben mit identischen Völkern
+
+Für die [64 Partien](bench/starts333.jsonl) nutzten beide Computer AoC-Vorlage 2 auf Schwer. A und B stehen für die physischen Lager der Sitzindizes 1 und 3. Im Brückentest liegt B stattdessen gegenüber bei (−10, 16). Jedes Kartenpaar lief mit normaler und umgekehrter Befehlsfolge. Nur die beiden Anfangswachen je Seite wurden in den Varianten versetzt. Der [Versuchsaufbau](../tools/duel-starts.mjs) sucht eine gemeinsame freie Aufstellung ohne Überschneidungen. Bei „gegenüber“ sind die Versätze um 180° zueinander gedreht. Bei „parallel A“ und „parallel B“ verwenden beide Seiten jeweils dieselbe Ausrichtung.
+
+| Aufstellung | Siege A | Siege B | Median der Spielzeit |
+| --- | ---: | ---: | ---: |
+| Unverändert | 7 | 9 | 158,35 s |
+| Gegenüber | 10 | 6 | 321,5 s |
+| Parallel A | 11 | 5 | 368 s |
+| Parallel B | 11 | 5 | 190,5 s |
+
+Bei 9 von 16 Paaren wechselte der Sieger zwischen unveränderter und gegenüberliegender Aufstellung. Allein eine umgekehrte Befehlsfolge änderte in 9 von 32 Paaren den Sieger. Der engere Vergleich aus #332 deckte nur eine Teilmenge dieser Startlagen ab. Alle 64 Spiele endeten mit einem Sieger und bestanden die Speicher- und Wiederholungsprüfung.
+
+- Auf dem Nordufer liegt der nächste Zugang zur Brücke 13 bzw. 27,586 m vom Zentrum entfernt. In beiden ursprünglichen Läufen betrat kein Soldat die Brücke. Beide Seiten sahen einander ab Schritt 316, nach jeweils 7,2 m Marsch ihrer Anfangswachen. Die gegenüberliegende Aufstellung änderte den Sieger bei gleicher Kontaktzeit.
+- Bei gegenüberliegenden Ufern erreichten die ersten Soldaten beider Seiten die Brücke in Schritt 321. Mit den neu ausgerichteten Wachen erreichten sie sie in Schritt 320. Parallel ausgerichtet lag der Unterschied zwischen den Seiten bei vier bzw. fünf Schritten.
+- Auf der Mittelmeerkarte mit Startwert 42 gewann A alle acht Spiele, obwohl der erste Kontakt mit gegenüberliegenden Wachen von Schritt 553 auf 489 vorrückte. Bei Startwert 73 gewann B beide unveränderten Partien und sah A drei Schritte früher. In 62 von 64 Partien war der erste Sichtkontakt gleichzeitig.
+
+Die Formation beeinflusst einzelne Kämpfe. Ein allgemeiner Vorteil durch nähere Rohstoffe oder die Ausrichtung einer Wache ist aus diesen festen Paarungen nicht ableitbar. Deshalb bleiben Generator, gespeicherte Karten und Startplätze unverändert. Der separate Vergleich auf kleinen Inseln läuft unter #218.
+
+Im Bericht sind `seen` der erste aktuelle Feindkontakt in der Spielersicht, `attack` der erste angenommene Angriffsbefehl und `hit` der erste beobachtete Verlust von Soldaten-TP des jeweiligen Lagers. `walked` misst die Marschstrecke beider Anfangswachen bis zum Kontakt. `resources` nennt die Luftlinie vom Zentrum und vom nächstgelegenen Bürger zum jeweils nächsten Vorkommen. `bridge` misst die Entfernung zum nächsten Brückenrand. Zeitangaben im Bericht sind Schritte zu 100 ms.
+
+```sh
+cargo test -p earth-sim --test start_balance -- --nocapture
+npm run build:kernel
+node tools/duel-starts.mjs > build/starts333.jsonl
+node --test tests/duel-starts.test.js
+```
+
+## Abnahme der strategischen KI
+
+Die [neue Messreihe](bench/ki-stufen-volley.json) zu #78 verwendet die gemeinsamen Landtreffer von d7a7fdf und dieselbe feste Flusskarte wie der historische Stufenvergleich. Die sechs Anfangszustände wurden auf identische Karten und je Profil auf identische Ausgangsbedingungen geprüft. Die Befehle entstehen aus der gefilterten Sicht des Computerplatzes. Der Server prüft Ziele und führt jeden angenommenen Befehl über die reguläre Simulation aus. Rust entscheidet unter anderem über Budgets, Bauprioritäten, Arbeit, Erkundung, Gefechte und Überfahrten. Der JavaScript-Host stellt die sichtbaren Daten zusammen, koordiniert Aufträge und schreibt das Befehlsprotokoll.
+
+| Profil und Stufe | Erster Angriff | Erster Treffer | Sieger, Sitzindex | Ende |
+| --- | ---: | ---: | ---: | ---: |
+| EE leicht | 93 s | 93,7 s | 1 | 553,2 s |
+| EE mittel | 62 s | 63,1 s | 1 | 209,7 s |
+| EE schwer | 32 s | 33,1 s | 3 | 180,2 s |
+| AoC leicht | 93 s | 93,7 s | 1 | 696,2 s |
+| AoC mittel | 62 s | 63,1 s | 1 | 209,7 s |
+| AoC schwer | 32 s | 33,1 s | 3 | 143,2 s |
+
+In allen sechs Partien standen die zweite Kaserne nach 9,7 s und die erste zusätzliche Siedlung nach 21,6 s. Beide Seiten erreichten nach 37 s Epoche IV. Die längste gemeinsame Pause ohne Fortschritt betrug 4,3 s. Ein einzelner Verlierer blieb bis zu 309 s ohne Fortschritt. Bei AoC leicht behielt der Sieger 3.465 Holz, 1.125 Nahrung und 905 Eisen. Alle sechs Endstände wurden aus den aufgezeichneten Befehlen reproduziert.
+
+Die [Sichttests](../tests/bot.test.js) prüfen verborgene Änderungen. [Inseltests](../tests/island-ai.test.js) decken Konterwahl, Verteidigung, Rückzug, Transport und Wiederaufnahme ab. Der direkte Vergleich mit der Gold Edition zur Budgetplanung bleibt unter #127 offen. Für die Flottenplanung fehlen ebenfalls Vergleichsdaten. Die Messreihe lässt sich mit den Befehlen unter [Nachvollziehen](#nachvollziehen) wiederholen.

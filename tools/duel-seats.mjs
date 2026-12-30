@@ -1,6 +1,7 @@
 // Run from the repository root with node tools/duel-seats.mjs.
 // Output is JSON Lines. A and B refer to physical camps, not players.
 import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
 import {configure} from '../src/lobby.js'
 import {runComputers} from '../src/computers.js'
 import {command,createGame,step} from '../src/sim.js'
@@ -20,13 +21,14 @@ const keys=['food','wood','stone','gold','iron']
 const position=e=>[e.x,e.z].map(n=>Number(n.toFixed(3)))
 const camps=[1,3]
 
-function launch(map,seats,presets){
+export function launch(map,seats,presets,experiment){
   const game=createGame(4,{profile:'AoC',difficulty:'hard',stock:'river',startEpoch:3,
-    civilizations:'preset',...maps[map]})
-  if(volley)assert.equal(game.volley,1,'Build with the new combat revision first')
+    civilizations:'preset',...(experiment?.settings??maps[map])})
+  if(volley||experiment)assert.equal(game.volley,1,'Build with the new combat revision first')
   else delete game.volley
   // Before the lobby applies choices and visibility, transfer each whole
   // camp to its assigned seat. Spawn order, IDs and neutral objects stay put.
+  experiment?.prepare(game)
   const layout=checksum(game.entities.map(e=>[e.id,e.type,e.x,e.z]))
   for(const e of game.entities){
     const camp=camps.indexOf(e.owner)
@@ -47,7 +49,7 @@ function launch(map,seats,presets){
 
 // runComputers iterates players.keys(). Override only this local iteration,
 // keeping indexes, player state, command validation and recording untouched.
-function decisions(data,reverse){
+export function decisions(data,reverse){
   if(data.game.tick%10)return
   if(!reverse)return runComputers(data,command)
   const {players}=data.game
@@ -143,7 +145,7 @@ function duel(map,seats,presets,reverse,trace){
     tick:game.tick,winner:game.winner,camp:game.winner===null?null:game.winner===-1?'draw':seats[0]===game.winner?'A':'B'}
 }
 
-for(const map of Object.keys(maps)){
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)for(const map of Object.keys(maps)){
   let layout
   for(const presets of [[2,2],[16,2],[2,16]]){
     for(const seats of [camps,[3,1]]){
