@@ -32,13 +32,13 @@ export async function prepareGround(grain,lite){
     uniforms[layers[i]+'_'+k]={value:texture}
   })))
   // Share the scan textures while keeping material state scene-local.
-  return (dry,climate=0)=>materialFor(uniforms,lite,dry,climate)
+  return (dry,climate)=>materialFor(uniforms,lite,dry,climate??0,!dry&&climate!==undefined)
 }
 
-function materialFor(uniforms,lite,dry,climate){
+function materialFor(uniforms,lite,dry,climate,coast){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
   material.userData.opaqueGround=true
-  material.customProgramCacheKey=()=>(dry?'meadow':'bank')+(lite?'-lite':'-pbr')+climate
+  material.customProgramCacheKey=()=>(dry?'meadow':'bank')+(lite?'-lite':'-pbr')+climate+(coast?'-coast':'')
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
     // The dry map has no gravel shore. Reuse that third sample budget
@@ -62,6 +62,12 @@ function materialFor(uniforms,lite,dry,climate){
         float wet=1.-smoothstep(-.27,.52,blendZone.y+scatter*.27);
         vec3 weights=vec3((1.-track)*(1.-river),track*(1.-river),river);
         `}
+        ${coast?`
+        // Keep the damp band attached to terrain height. The irregular
+        // upper edge affects only surface colour and roughness.
+        float tide=blendZone.y+.125*scatter+.05*breakup.g;
+        wet=max(wet,1.-smoothstep(.045,.29,tide));
+        `:''}
         vec2 fieldUV=st/3.5+breakup.r*.04;
         vec2 roadUV=st/2.1;
         ${climate===2?`

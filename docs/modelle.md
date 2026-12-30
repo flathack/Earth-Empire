@@ -553,7 +553,7 @@ Die Wüste nutzt zwei versetzte Abfragen der von Rust erzeugten Bodentextur. Sie
 | Kartenrand | [Bild](bilder/boden/vorher/large-edge.jpg) | [Bild](bilder/boden/nachher/large-edge.jpg) | 6,383 → 1,591 |
 | Küste | [Bild](bilder/boden/vorher/large-coast.jpg) | [Bild](bilder/boden/nachher/large-coast.jpg) | 4,453 → 1,989 |
 
-Die [Messwerte](bench/sand340.jsonl) gelten für die zwei Ausschnitte bei 24 m Kameradistanz. Chromium 151 erreichte im neuen Docker-Build auf der RTX 5070 Ti 59,9 FPS am Rand und 58,3 FPS an der Küste. Die drei Standbilder mit Startwert 42 blieben bytegleich. Die scharfe Uferlinie bleibt offen (#341).
+Die [Messwerte](bench/sand340.jsonl) gelten für die zwei Ausschnitte bei 24 m Kameradistanz. Chromium 151 erreichte im neuen Docker-Build auf der RTX 5070 Ti 59,9 FPS am Rand und 58,3 FPS an der Küste. Die drei Standbilder mit Startwert 42 blieben bytegleich. Die damalige Uferlinie dient als Vergleich für die [Brandung](#brandung).
 
 Mit NumPy und Pillow vergleicht der Test die beiden stärksten Richtungen der Texturwiederholung. Beide Amplituden müssen um mindestens 40 % sinken. Die mittlere Helligkeit darf um 10 %, der Kontrast benachbarter Pixel um 20 % abweichen.
 
@@ -561,3 +561,26 @@ Mit NumPy und Pillow vergleicht der Test die beiden stärksten Richtungen der Te
 python3 tools/sand-contrast.py --check docs/bilder/boden/vorher docs/bilder/boden/nachher
 FOREST_SAND=1 FOREST_SIZE=7 FOREST_SEED=7 FOREST_RUN=sand node tests/forest-large-live.mjs
 ```
+
+## Brandung
+
+Die Rust-Simulation legt die Küste auf die Höhenlinie null. Der Client interpoliert zwischen den abgetasteten Höhen. Wasser und Gelände verwenden nun dieselben Dreiecke bis zum äußeren Rand. Damit endet das Flachwasser genau an der gerenderten Küste. Die kontinuierliche Rust-Höhe zwischen den Stützpunkten kann geringfügig von der gerenderten Fläche abweichen. Schiffe, Bauaufträge und die freie Platzierung verwenden weiter die Rust-Regeln.
+
+In den letzten 11,5 cm Wassertiefe scheint der nasse Kies durch. Zwei bewegte Rauschfelder brechen die Wellenkämme auf. Die Spieluhr steuert die Schaumlinien, die mit wachsender Entfernung ausblenden. Die Wellen ändern weder den Pegel noch die Schifffahrt. Die feste Flusskarte behält ihren eigenen Wasserlauf.
+
+| Klima | 24 m | 12 m |
+|---|---|---|
+| Gemäßigt | [Küste](bilder/brandung/42-coast.jpg) | [Ufer](bilder/brandung/42-surf.jpg) |
+| Kalt | [Küste](bilder/brandung/2-coast.jpg) | [Ufer](bilder/brandung/2-surf.jpg) |
+| Wüste | [Küste](bilder/brandung/7-coast.jpg) | [Ufer](bilder/brandung/7-surf.jpg) |
+
+[Dieselbe Wüstenküste vor der Änderung](bilder/boden/nachher/large-coast.jpg). Der Test prüft die beiden Hafenaufträge je Klima auf Titanisch und die Schiffbarkeit der Ausfahrten. Die [Aufnahmen und Kamerafahrten](bench/brandung341.jsonl) verwenden die NVIDIA-Umgebung aus dem [Großkartentest](grosskarten.md).
+
+```sh
+node --test tests/harbor.test.js tests/water-visibility.test.js
+FOREST_WATER=1 FOREST_SURF=1 FOREST_TIDE=1 FOREST_SIZE=7 FOREST_SEED=7 FOREST_PROFILE=1 FOREST_RUN=brandung node tests/forest-large-live.mjs
+```
+
+Chromium 151 auf RTX 5070 Ti bei 1920 × 1080 erreichte mit Startwert 42 und 7 jeweils 59,9 FPS am Strand und während der 200-m-Fahrt. Mit Startwert 2 schwankte die Bildrate bei gleichzeitig hoher CPU-Last. Die Küste bei 24 m erreichte 42,0 und im zweiten Durchlauf 54,6 FPS. Die GPU-Zeit lag dort in beiden Fällen bei 0,59 ms im Median. Die Messdatei enthält beide Durchläufe. Die Stabilität auf Titanisch bleibt Gegenstand von #338.
+
+Mit FOREST_TIDE=1 hält der Test die Nahansicht an, springt zehn Takte weiter und zurück. Die PNG-Aufnahme muss sich beim Sprung ändern und nach dem Rücksprung bytegleich sein. Für den reduzierten Grafikmodus zusätzlich LITE=1 setzen.

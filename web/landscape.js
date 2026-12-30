@@ -160,7 +160,7 @@ function surface(scene,ground,terrain,lite) {
   const land=new THREE.Mesh(geo,ground)
   land.receiveShadow=true
   scene.add(land)
-  return {groundAt:gridHeight(position,n),
+  return {groundAt:gridHeight(position,n),bed:geo,
     waterVisible:width&&!dry&&!lite?waterVisibility(position,n,width):null}
 }
 
@@ -185,7 +185,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const range=(a,b)=>mix(a,b,random())
   const clock={value:0}
-  const {groundAt,waterVisible}=surface(scene,ground,terrain,lite)
+  const {groundAt,waterVisible,bed}=surface(scene,ground,terrain,lite)
   const {width,climate}=terrain
   const reeds=dry||width?null:riparian(scene,{shore,elevation,noise,lite})
   const sway=dry||width?null:skiff(scene)
@@ -296,7 +296,7 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
 
   if(width){
     for(const flush of batches)flush()
-    const reflect=dry?null:river(scene,grain,clock,lite,terrain,waterVisible)
+    const reflect=dry?null:river(scene,grain,clock,lite,bed,waterVisible)
     return Object.assign((seconds,renderer,camera)=>{
       clock.value=seconds
       if(renderer)reflect?.(renderer,camera)

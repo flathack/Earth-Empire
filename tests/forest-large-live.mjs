@@ -93,6 +93,11 @@ try{
     client.playbackTime(state.tick,0)
     client.sync(state,[],moraleZones(state.entities,state.settings.moraleMode))
     const next=()=>new Promise(resolve=>canvas.addEventListener('earth-render',resolve,{once:true}))
+    window.surfTick=async offset=>{
+      client.playbackTime(state.tick+offset,0)
+      await next()
+      await next()
+    }
     window.checkResource=async()=>{
       const rock=scene.children.find(n=>n.userData.type==='gold')
       const id=rock.userData.id
@@ -235,6 +240,7 @@ try{
     while(shore<width/2&&terrainHeight(game.settings,shore,0)<0)shore++
     assert.ok(shore>0&&shore<width/2)
     views.splice(1,views.length-1,['coast',shore,0,24],['edge',width/2,0,24],['crossing',shore+30,0,24])
+    if(process.env.FOREST_SURF)views.splice(2,0,['surf',shore,0,12])
   }
   for(const [name,x,z,distance] of views){
     const travel=name==='pan'?distance*.3:name==='crossing'?100:0
@@ -243,7 +249,8 @@ try{
     assert.equal(sample.loaded,trees)
     assert.ok(sample.fps>0)
     if(water){
-      if(baseline||name==='edge'||name==='coast')assert.equal(sample.reflections,sample.frames)
+      if(process.env.LITE)assert.equal(sample.reflections,0)
+      else if(baseline||name==='surf'||name==='edge'||name==='coast')assert.equal(sample.reflections,sample.frames)
       else if(name==='grove')assert.equal(sample.reflections,0)
       else assert.ok(sample.reflections>0&&sample.reflections<sample.frames)
     }
@@ -256,6 +263,15 @@ try{
       assert.ok(sample.instances>=sample.drawn)
       assert.ok(sample.draws<=40)
       assert.ok(sample.minerals>60&&sample.mineralDraws<=24)
+    }
+    if(name==='surf'&&process.env.FOREST_TIDE){
+      const shot=async tick=>{
+        await page.evaluate(t=>window.surfTick(t),tick)
+        return page.screenshot({path:dir+'/surf-'+tick+'.png'})
+      }
+      const initial=await shot(0)
+      assert.ok(!initial.equals(await shot(10)),'surf must animate')
+      assert.ok(initial.equals(await shot(0)),'returning to the same tick must restore the view')
     }
     if(soil){
       const png=await page.screenshot({path:dir+'/'+name+'.png'})

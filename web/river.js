@@ -46,25 +46,40 @@ export function waterVisibility(position,n,width){
   }
 }
 
-export function river(scene,grain,clock,lite,terrain,waterVisible){
-  const level=terrain?0:-.32
-  const width=terrain?.width
+// Use exactly the triangles of the rendered terrain, including the stretched
+// apron. Interpolated depth then vanishes at the visible waterline on every
+// map size. No second elevation grid or extra WASM calls are needed.
+export function coastalPlane(bed){
+  const source=bed.attributes.position
+  const cells=bed.parameters.widthSegments
+  const plane=new T.PlaneGeometry(1,1,cells,cells).rotateX(-Math.PI/2)
+  const depth=new T.BufferAttribute(new Float32Array(source.count),1)
+  for(let i=0;i<source.count;i++){
+    plane.attributes.position.setXYZ(i,source.getX(i),0,source.getZ(i))
+    depth.setX(i,-source.getY(i))
+  }
+  plane.setAttribute('bedDepth',depth)
+  return plane
+}
+
+export function river(scene,grain,clock,lite,bed,waterVisible){
+  const level=bed?0:-.32
   const mirror=new T.PerspectiveCamera()
   mirror.layers.set(1)
   const matrix=new T.Matrix4(),strength={value:0}
   const target=lite?null:new T.WebGLRenderTarget(640,360)
-  const material=new T.MeshStandardMaterial({roughness:.36})
-  material.customProgramCacheKey=()=>(lite?'river-sky':'river-planar')+(width?'-coast':'')
+  const material=new T.MeshStandardMaterial({roughness:.36,transparent:!!bed})
+  material.customProgramCacheKey=()=>(lite?'river-sky':'river-planar')+(bed?'-coast':'')
   material.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:grain}
     shader.uniforms.elapsed=clock
     shader.uniforms.mirrorStrength=strength
     shader.uniforms.mirrorVP={value:matrix}
     shader.uniforms.reflection={value:target?.texture??null}
-    const varying=width?'varying float waterDepth;':''
-    const attribute=width?'attribute float bedDepth;':''
+    const varying=bed?'varying float waterDepth;':''
+    const attribute=bed?'attribute float bedDepth;':''
     shader.vertexShader=varying+attribute+'varying vec3 riverPoint;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nriverPoint=(modelMatrix*vec4(position,1.)).xyz;'+(width?'waterDepth=bedDepth;':''))
+      '#include <begin_vertex>','#include <begin_vertex>\nriverPoint=(modelMatrix*vec4(position,1.)).xyz;'+(bed?'waterDepth=bedDepth;':''))
     shader.fragmentShader=varying+`
       varying vec3 riverPoint;
       uniform sampler2D grain,reflection;
@@ -78,8 +93,17 @@ export function river(scene,grain,clock,lite,terrain,waterVisible){
       vec2 slopes=(a.rg+b.gr-1.)*vec2(.105,.18);
       slopes.y+=.035*sin(p.y*14.+a.r*8.+p.x*1.4-elapsed*1.9);
       normal=normalize(mat3(viewMatrix)*vec3(slopes.x,1.,slopes.y));
-      ${width?`
+      ${bed?`
       float shore=1.-smoothstep(.0,1.8,waterDepth+.28*(a.r-.5));
+      // Crests move from greater depth towards zero. Fade out at distance
+      // before the narrow ribbons of foam become subpixel highlights.
+      float shallow=(1.-smoothstep(.06,.48,waterDepth))*(1.-smoothstep(42.,105.,length(vViewPosition)));
+      float runup=waterDepth+.045*(a.r+b.r-1.)+.017*(a.g-.5);
+      float phase=runup*33.+elapsed*1.86+1.6*(b.r-.5);
+      float crest=smoothstep(.57,.99,cos(phase));
+      float wash=1.-smoothstep(.002,.047,runup+.013*sin(phase));
+      float bubbles=smoothstep(.24,.74,.56*a.g+.44*b.g);
+      float foam=shallow*(.53*wash+.39*crest)*bubbles;
       float shade=1.;
       vec3 riverBed=mix(vec3(.006,.045,.072),vec3(.11,.18,.124),shore);
       `:`
@@ -88,6 +112,14 @@ export function river(scene,grain,clock,lite,terrain,waterVisible){
       vec3 riverBed=mix(vec3(.006,.039,.043),vec3(.105,.112,.062),shore);
       `}
       diffuseColor.rgb=riverBed*shade*(.80+.20*(a.r+b.r));
+      ${bed?`
+      vec3 silt=vec3(.139,.121,.082)*(.68+.62*b.g);
+      diffuseColor.rgb=mix(diffuseColor.rgb,silt,1.-smoothstep(.0,.155,runup));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.82,.77),foam);
+      roughnessFactor=mix(roughnessFactor,.77,foam);
+      // Reveal the actual wet gravel between breaking crests.
+      diffuseColor.a=mix(smoothstep(0.,.115,max(0.,runup)),1.,min(1.,foam*2.));
+      `:''}
       float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
       float reflectance=.075+.69*pow(grazing,3.);
       vec3 reflected=vec3(.34,.51,.63);
@@ -101,28 +133,15 @@ export function river(scene,grain,clock,lite,terrain,waterVisible){
       #include <opaque_fragment>
     `)
   }
-  const cells=width?Math.ceil(width)+32:1
-  const geometry=new T.PlaneGeometry(width??470,width??12,cells,cells).rotateX(-Math.PI/2)
-  if(width){
-    const p=geometry.attributes.position,depth=new T.BufferAttribute(new Float32Array(p.count),1)
-    const axis=i=>{
-      const outside=Math.abs(i)-width/2
-      return outside<=0?i:Math.sign(i)*(width/2+outside**2*Math.max(1,width/128))
-    }
-    for(let i=0;i<p.count;i++){
-      const x=axis(i%(cells+1)-cells/2),z=axis(Math.floor(i/(cells+1))-cells/2)
-      p.setXYZ(i,x,0,z)
-      depth.setX(i,-terrain.elevation(x,z))
-    }
-    geometry.setAttribute('bedDepth',depth)
-  }
+  const geometry=bed?coastalPlane(bed):new T.PlaneGeometry(470,12).rotateX(-Math.PI/2)
   const water=new T.Mesh(geometry,material)
   water.name='river-surface'
+  if(bed)water.renderOrder=-1 // after opaque ground, before translucent overlays
   water.position.y=level
   water.receiveShadow=true
   scene.add(water)
   const frustum=new T.Frustum(),vp=new T.Matrix4()
-  const a=width?width/2:65,b=width?width/2:5
+  const a=bed?bed.attributes.position.getX(bed.parameters.widthSegments):65,b=bed?a:5
   const bounds=new T.Box3(new T.Vector3(-a,level,-b),new T.Vector3(a,level,b))
   const canReflect=waterVisible??(view=>view.intersectsBox(bounds))
   return (renderer,camera)=>{

@@ -59,3 +59,18 @@ test('atlas suggestions pass authoritative build orders at 600 coastal starts',(
   }
   assert.equal(checked,600)
 })
+
+for(const [climate,seed] of [42,2,7].entries())test('Titan coastal dock and launch follow Rust surface in climate '+climate,()=>{
+  const game=createGame(2,{profile:'AoC',startEpoch:6,mapType:'generated',terrainKind:1,mapSize:7,stock:'deathmatch',seed})
+  for(const seat of [0,1]){
+    const [x,z,u,v]=harbor(game,seat)
+    assert.equal(kernel.terrain_climate(),climate)
+    assert.ok(kernel.terrain_height(x,z)>0)
+    assert.ok(kernel.terrain_height(u,v)<0)
+    assert.ok(kernel.terrain_surface(u,v,.4,true))
+    assert.deepEqual(landing(game.settings,x,z),{x:u,z:v})
+    const worker=game.entities.find(e=>e.owner===seat&&e.type==='villager')
+    assert.equal(command(game,seat,{type:'build',kind:'dock',ids:[worker.id],x,z}),null)
+    assert.deepEqual([game.entities.at(-1).x,game.entities.at(-1).z],[x,z])
+  }
+})

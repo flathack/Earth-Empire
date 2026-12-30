@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Frustum,Matrix4,OrthographicCamera,PerspectiveCamera,PlaneGeometry,Vector3} from 'three'
-import {waterVisibility} from '../web/river.js'
+import {coastalPlane,waterVisibility} from '../web/river.js'
 import {terrainSegments} from '../web/terrain-rules.js'
 
 // Use the same nonuniform outer 16 cells on each side as the rendered ground.
@@ -14,7 +14,7 @@ function terrain(width){
     return outside<=0?d*width/cells:Math.sign(d)*(width/2+outside**2*Math.max(1,width/128))
   }
   for(let z=0;z<=n;z++)for(let x=0;x<=n;x++)p.setXYZ(z*(n+1)+x,axis(x),1,axis(z))
-  return {p,n,index:mesh.index.array,build:()=>waterVisibility(p,n,width)}
+  return {mesh,p,n,index:mesh.index.array,build:()=>waterVisibility(p,n,width)}
 }
 
 // A small footprint isolates a triangle interior without seeing any of its vertices.
@@ -84,5 +84,21 @@ test('panning an oblique camera past water does not reuse a stale visibility res
     view.setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
     assert.equal(view.containsPoint(new Vector3()),Math.abs(x)===8)
     assert.equal(visible(view),Math.abs(x)===8)
+  }
+})
+
+test('coastal depth follows both triangles of every ground cell including the apron',()=>{
+  for(const width of [100,448,768,1024]){
+    const {mesh,p}=terrain(width)
+    for(let i=0;i<p.count;i++)p.setY(i,Math.sin(p.getX(i))+.03*p.getZ(i))
+    const water=coastalPlane(mesh)
+    assert.deepEqual(water.index.array,mesh.index.array)
+    const {position,bedDepth}=water.attributes
+    for(let i=0;i<p.count;i++){
+      assert.equal(position.getX(i),p.getX(i))
+      assert.equal(position.getZ(i),p.getZ(i))
+      assert.equal(position.getY(i),0)
+      assert.equal(bedDepth.getX(i),-p.getY(i))
+    }
   }
 })
