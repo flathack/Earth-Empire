@@ -1,13 +1,104 @@
 //! Navigation samples the continuous surface. Only intermediate waypoints
 //! use a search lattice. Orders, buildings and shoreline exits never snap.
-use super::{RING, Terrain};
+use super::{Kind, RING, Terrain};
 use crate::navigation::{Obstacle, Point, clear};
 use crate::transport::shore_transfer;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 const UNIT: f64 = 0.35;
 
+// Exact lexicographic priority (cost + estimate, cost, index) in one
+// heap word. At equal totals a larger estimate means a smaller cost.
+// Up to 512² nodes use 18 bits for the index, a 1024 m diagonal at
+// 50 points/m uses 17 for the estimate, leaving 29 for the total.
+// Even a simple path visiting every node at 141 per edge fits in 26.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Rank(u64);
+
+impl Rank {
+    const LAST: u64 = (1 << 18) - 1;
+    const MAX_EST: u64 = (1 << 17) - 1;
+
+    fn new(index: usize, cost: u32, estimate: u32) -> Self {
+        debug_assert!((index as u64) <= Self::LAST && u64::from(estimate) <= Self::MAX_EST);
+        let total = u64::from(cost + estimate);
+        Self((total << 35) | ((Self::MAX_EST - u64::from(estimate)) << 18) | index as u64)
+    }
+
+    fn unpack(self) -> (u32, usize) {
+        let estimate = Self::MAX_EST - ((self.0 >> 18) & Self::MAX_EST);
+        (
+            ((self.0 >> 35) - estimate) as u32,
+            (self.0 & Self::LAST) as usize,
+        )
+    }
+}
+
+fn estimate_cost(a: Point, b: Point) -> u32 {
+    let (dx, dz) = (a[0] - b[0], a[1] - b[1]);
+    // Distances are below 1450 m. The direct norm costs less on WASM.
+    // Roundoff is far below 1e-8 cost units here. Keep the original
+    // hypot on both sides of any possible integer boundary.
+    let fast = (dx * dx + dz * dz).sqrt() * 50.;
+    if (fast - fast.round_ties_even()).abs() < 1e-8 {
+        (dx.hypot(dz) * 50.) as u32
+    } else {
+        fast as u32
+    }
+}
+
+// Keep the two eight-bit direction masks separate for land and water.
+// Cache only the static terrain, never occupancy, targets or building data.
+#[derive(Debug, Default)]
+pub(super) struct Edges {
+    key: Option<(Kind, f64, Vec<Point>)>,
+    layers: [Vec<(u8, u8)>; 2],
+}
+
+impl Edges {
+    fn layer(&mut self, map: &Terrain, water: bool, n: usize) -> &mut [(u8, u8)] {
+        // The seed is immutable. Native callers can edit other public fields.
+        if !self.key.as_ref().is_some_and(|(kind, width, starts)| {
+            *kind == map.kind && *width == map.width && *starts == map.starts
+        }) {
+            self.layers = Default::default();
+            self.key = Some((map.kind, map.width, map.starts.clone()));
+        }
+        let edges = &mut self.layers[water as usize];
+        if edges.is_empty() {
+            edges.resize(n * n, (0, 0));
+        }
+        edges
+    }
+}
+
 impl Terrain {
+    /// Prove all eight outgoing edges clear of the shoreline. A segment
+    /// spans at most sqrt(8) m plus a 0.4 m radius. The lattice centres
+    /// have a 1 m margin, so segments between neighbours stay on the map.
+    fn uniform_surface(&self, [x, z]: Point, water: bool) -> bool {
+        use Kind::*;
+        let scale = match self.kind {
+            Plains | Highlands => return !water,
+            Mediterranean => 21.,
+            _ => 28.,
+        };
+        // In coordinates normalised by half-width, cubic noise of frequency
+        // f has each partial bounded by 3f. The rough blend gives 24 per
+        // axis. Add the unit distance slope and 0.1 * sqrt(2) * 24 for
+        // the inland sea. Even the shifted central islet is bounded by
+        // 1 + sqrt(2) * (0.07 * 15 + 0.025 * 51). Both are below 4.5.
+        let (raw, distance, _) = self.relief(x, z);
+        let margin = 4.5 * 3.25 * scale / (self.width * 0.5);
+        if water {
+            // Negative raw heights blend towards a plateau up to 14.5 m.
+            raw < -margin && distance > 14.5 + 3.25
+        } else {
+            // All generated starting plateaus are dry.
+            raw > margin
+        }
+    }
+
     pub fn surface(&self, [x, z]: Point, r: f64, water: bool) -> bool {
         if !(0. ..=10.).contains(&r) {
             return false;
@@ -54,6 +145,10 @@ impl Terrain {
         if !self.surface(a, r, water) || !self.surface(b, r, water) {
             return false;
         }
+        self.interior(a, b, r, water)
+    }
+
+    fn interior(&self, a: Point, b: Point, r: f64, water: bool) -> bool {
         let dx = b[0] - a[0];
         let dz = b[1] - a[1];
         let length = dx.hypot(dz);
@@ -137,20 +232,20 @@ impl Terrain {
         let half = self.width / 2.;
         let stride = 2.;
         let n = self.width as usize / 2;
-        let pos = |i: usize| {
-            [
-                (i % n) as f64 * stride + 1. - half,
-                (i / n) as f64 * stride + 1. - half,
-            ]
-        };
+        let at =
+            |x: usize, z: usize| [x as f64 * stride + 1. - half, z as f64 * stride + 1. - half];
+        let pos = |i: usize| at(i % n, i / n);
         let axis = |v: f64| (((v + half) / stride) as usize).min(n - 1);
         let root = axis(start[0]) + n * axis(start[1]);
+        let mut cache = self.travel.lock().unwrap();
+        let edges = cache.layer(self, water, n);
         let mut cost = vec![u32::MAX; n * n];
         let mut prev = vec![root; n * n];
         let mut open = BinaryHeap::new();
         cost[root] = 0;
-        open.push(Reverse((0, 0, root)));
-        while let Some(Reverse((_, g, i))) = open.pop() {
+        open.push(Reverse(Rank::new(root, 0, 0)));
+        while let Some(Reverse(rank)) = open.pop() {
+            let (g, i) = rank.unpack();
             if cost[i] != g {
                 continue;
             }
@@ -171,7 +266,11 @@ impl Terrain {
                 }
                 return Some((path, stop));
             }
-            for [dx, dz] in RING {
+            let edge = &mut edges[i];
+            if i != root && edge.0 == 0 && self.uniform_surface(a, water) {
+                *edge = (u8::MAX, u8::MAX);
+            }
+            for (direction, [dx, dz]) in RING.into_iter().enumerate() {
                 let x = (i % n).wrapping_add_signed(dx as isize);
                 let z = (i / n).wrapping_add_signed(dz as isize);
                 if x >= n || z >= n {
@@ -182,14 +281,33 @@ impl Terrain {
                 if cost[j] <= next {
                     continue;
                 }
-                let b = pos(j);
-                if !legal(a, b) {
+                let b = at(x, z);
+                if !clear(a, b, blocks, false) {
                     continue;
+                }
+                // The root may be anywhere inside its cell. Neither its
+                // segments nor the fractional final hops enter the cache.
+                if i == root {
+                    if !self.segment(a, b, water) {
+                        continue;
+                    }
+                } else {
+                    let bit = 1 << direction;
+                    if edge.0 & bit == 0 {
+                        edge.0 |= bit;
+                        // Every queued point has passed its full surface check.
+                        if self.surface(b, r, water) && self.interior(a, b, r, water) {
+                            edge.1 |= bit;
+                        }
+                    }
+                    if edge.1 & bit == 0 {
+                        continue;
+                    }
                 }
                 cost[j] = next;
                 prev[j] = i;
-                let estimate = ((b[0] - end[0]).hypot(b[1] - end[1]) * 50.) as u32;
-                open.push(Reverse((next + estimate, next, j)));
+                let estimate = estimate_cost(b, end);
+                open.push(Reverse(Rank::new(j, next, estimate)));
             }
         }
         None
@@ -199,6 +317,81 @@ impl Terrain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cost_estimates_and_queue_order_match_unpacked_priorities() {
+        let n = super::super::WIDTH.last().copied().unwrap() as usize / 2;
+        assert!(n * n - 1 <= Rank::LAST as usize);
+        let mut pending = BinaryHeap::new();
+        let mut reference = BinaryHeap::new();
+        for index in 0..n * n {
+            let target = [(index % n) as f64 * 2. + 1., (index / n) as f64 * 2. + 1.];
+            let cost = (index as u32) * 141;
+            for origin in [[0., 0.], [0.375, 0.625]] {
+                let [x, z] = target;
+                let h = ((x - origin[0]).hypot(z - origin[1]) * 50.) as u32;
+                assert_eq!(estimate_cost(origin, target), h);
+                if index % 101 == 0 || index == n * n - 1 {
+                    for (g, est) in [(cost, h), (cost + 1, h - 1), (cost, h + 1)] {
+                        pending.push(Reverse(Rank::new(index, g, est)));
+                        reference.push(Reverse((g + est, g, index)));
+                    }
+                }
+            }
+        }
+        while let Some(Reverse((_, cost, i))) = reference.pop() {
+            assert_eq!(pending.pop().unwrap().0.unpack(), (cost, i));
+        }
+    }
+
+    #[test]
+    fn certified_lattice_edges_agree_with_full_sampling() {
+        for kind in 0..7 {
+            for size in [0, 2, 6, 7] {
+                for seats in [2, 8] {
+                    let map = Terrain::new(kind, size, seats, 42).unwrap();
+                    let n = (map.width / 2.) as usize;
+                    for i in (0..n * n).step_by((n * n / 64) + 1) {
+                        let a = [i % n, i / n].map(|v| 2. * v as f64 + 1. - map.width / 2.);
+                        for water in [false, true] {
+                            if !map.uniform_surface(a, water) {
+                                continue;
+                            }
+                            for [dx, dz] in RING {
+                                let b = [a[0] + 2. * dx, a[1] + 2. * dz];
+                                if b.iter().all(|v| v.abs() < map.width / 2.) {
+                                    assert!(
+                                        map.segment(a, b, water),
+                                        "{kind} {size} {seats} {a:?} {b:?}"
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cached_edges_do_not_bypass_new_obstacles_or_free_start_positions() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let start = [-68.64, 0.];
+        let goal = [68.64, 0.];
+        let route = map.path(start, goal, false, &[]).unwrap();
+        let [x, z] = route[route.len() / 2];
+        let obstacle = [[x, z, 2.4]];
+        let changed = map.path(start, goal, false, &obstacle).unwrap();
+        assert_ne!(route, changed);
+        assert_eq!(map.path(start, goal, false, &[]).unwrap(), route);
+        for from in [start, [-68.013, 0.87]] {
+            let fresh = Terrain::new(1, 2, 2, 42).unwrap();
+            assert_eq!(
+                map.path(from, goal, false, &obstacle),
+                fresh.path(from, goal, false, &obstacle)
+            );
+        }
+    }
+
     #[test]
     fn transport_approach_preserves_fractional_beaches_on_generated_coasts() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();

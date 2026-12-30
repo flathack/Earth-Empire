@@ -57,6 +57,7 @@ pub struct Terrain {
     pub starts: Vec<[f64; 2]>,
     pub climate: u32,
     seed: u32,
+    travel: std::sync::Mutex<travel::Edges>,
 }
 
 // Separate coordinate hashes keep terrain independent of evaluation order.
@@ -115,16 +116,33 @@ impl Terrain {
             starts,
             climate,
             seed,
+            travel: Default::default(),
         })
     }
 
     /// The shoreline is the zero contour. Negative heights are submerged.
     pub fn height(&self, x: f64, z: f64) -> Option<f64> {
-        use Kind::*;
         let half = self.width / 2.;
         if !x.is_finite() || !z.is_finite() || x.abs() > half || z.abs() > half {
             return None;
         }
+        let (raw, distance, plateau) = self.relief(x, z);
+        // A flat starting area with a smooth transition to natural terrain.
+        // Blend high ground over a longer distance than the narrow beaches.
+        // Fade before the midpoint between towns, where the nearest seat changes.
+        let span = 3. + ((self.width * 0.15 - 11.5).clamp(5., 24.) - 3.) * (raw / 4.).clamp(0., 1.);
+        let t = ((distance - 11.5) / span).clamp(0., 1.);
+        if t == 1. {
+            return Some(raw.clamp(-6., 20.));
+        }
+        Some(plateau + (raw.clamp(-6., 20.) - plateau) * (t * t * (3. - 2. * t)))
+    }
+
+    /// Raw elevation, distance to the nearest start and its plateau height.
+    /// The caller checks map bounds before sampling.
+    fn relief(&self, x: f64, z: f64) -> (f64, f64, f64) {
+        use Kind::*;
+        let half = self.width / 2.;
         let (u, v) = (x / half, z / half);
         let hill = noise(self.seed, u * 5., v * 5.);
         let detail = noise(self.seed ^ 0x46494e45, u * 17., v * 17.);
@@ -172,15 +190,7 @@ impl Terrain {
                 coast * 28.
             }
         };
-        // A flat starting area with a smooth transition to natural terrain.
-        // Blend high ground over a longer distance than the narrow beaches.
-        // Fade before the midpoint between towns, where the nearest seat changes.
-        let span = 3. + ((self.width * 0.15 - 11.5).clamp(5., 24.) - 3.) * (raw / 4.).clamp(0., 1.);
-        let t = ((distance - 11.5) / span).clamp(0., 1.);
-        if t == 1. {
-            return Some(raw.clamp(-6., 20.));
-        }
-        Some(plateau + (raw.clamp(-6., 20.) - plateau) * (t * t * (3. - 2. * t)))
+        (raw, distance, plateau)
     }
 }
 
