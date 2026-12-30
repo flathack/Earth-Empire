@@ -1,3 +1,4 @@
+import {cavalryGear} from './cavalry-tack.js'
 import {heroes} from './warriors.js'
 import {arrowGeometry} from './arrow.js'
 // Wearable and hand-held profiles in metres. Weapon shafts point towards
@@ -20,6 +21,10 @@ export function outfit(gear,unit,team){
 
 export function uniform(shape,style,gear,unit,team){
   const {early,ranged,period,plated,futuristic,coat}=style
+  if(Object.hasOwn(cavalryGear,unit)){
+    riderArmour(shape,unit,team)
+    return
+  }
   if(unit==='gilgamesh'){
     // Pleated lapis mantle, bronze bands and a bound beard. All dimensions in metres.
     shape(0x244155,[[.68,.254,.187,0,-.045],[1.02,.198,.144,0,-.032],
@@ -117,6 +122,51 @@ export function uniform(shape,style,gear,unit,team){
   }
 }
 
+// Forward is +Z. The two open cheek guards frame the face and the
+// chamfered lip of the helmet clears the nose on every detail level.
+function riderArmour(shape,unit,team){
+  const ancient=['horseman','spear-cavalry','war-elephant'].includes(unit)
+  const knight=unit==='knight',late=unit?.endsWith('cuirassier')
+  const imperial=unit==='imperial-cuirassier'
+  const metal=ancient?0xa47642:late?0x757b80:iron
+  const rim=ancient||late?brass:edge
+  const high=unit==='cataphract'||unit==='horseman'
+  shape(metal,[[1.624,.122,.14],[1.703,.115,.132],[1.764,.089,.092],
+    [high?1.86:1.805,.009,.014]],22)
+  shape(rim,[[1.612,.125,.15],[1.633,.124,.147]],22)
+  if(knight){
+    // Slotted visor, bevor and a short crest on the crown.
+    shape(iron,[[1.482,.111,.117,0,.017],[1.541,.137,.159,0,.02],
+      [1.587,.133,.145,0,.01]],18)
+    shape(dark,[[1.586,.124,.153,0,.011],[1.615,.123,.149,0,.011]],18)
+    shape(edge,[[1.61,.14,.164],[1.631,.131,.156]],20)
+    for(const x of [-.045,-.022,0,.022,.045])
+      shape(dark,[[1.525,.005,.006,x,.171-x*x*5],[1.57,.005,.006,x,.166-x*x*5]],6)
+  }else if(!late){
+    for(const s of [-1,1])shape(metal,[[1.484,.012,.021,s*.085,.084],
+      [1.537,.019,.04,s*.099,.057],[1.633,.022,.065,s*.102,.036]],8)
+  }else{
+    shape(metal,[[1.616,.121,.11,0,.074],[1.633,.117,.091,0,.071]],18)
+    shape(rim,[[1.632,.016,.143],[1.782,.021,.118,0,-.013],[1.829,.017,.089,0,-.041]],12)
+    shape(imperial?0x272221:0x8e3932,[[1.459,.034,.033,0,-.18],[1.673,.044,.061,0,-.165],
+      [1.798,.046,.128,0,-.105],[1.855,.032,.109,0,-.072]],14)
+  }
+  if(knight||unit==='spear-cavalry'||imperial)
+    shape(team,[[1.759,.021,.064],[1.852,.037,.092,0,-.025],[1.961,.018,.062,0,-.092],[1.974,0,0,0,-.136]],14)
+  if(ancient||unit==='cataphract'){
+    for(let i=0;i<6;i++){
+      const y=1.032+i*.059,w=.185+i*.009
+      shape(unit==='horseman'?leather:metal,[[y,w+.01,.166],[y+.062,w,.152]],20)
+      shape(rim,[[y,w+.011,.167],[y+.009,w+.009,.165]],20)
+    }
+  }else{
+    shape(metal,[[1.026,.191,.144],[1.151,.194,.154],[1.298,.228,.178],[1.369,.221,.151],[1.43,.148,.106]],24)
+    shape(rim,[[1.034,.2,.153],[1.056,.196,.152]],20)
+  }
+  shape(team,[[1.392,.216,.139],[1.428,.157,.117],[1.457,.114,.09]],20)
+  for(const s of [-1,1])shape(rim,[[1.371,.025,.02,s*.156,.11],[1.417,.031,.023,s*.151,.105]],10)
+}
+
 export function shield(shape,gear,team,detailed=false) {
   if(!['mace','spear','sword','axe','pike','halberd'].includes(gear))return false
   const r=gear==='pike'||gear==='halberd'?.225:.32
@@ -194,13 +244,19 @@ export function weapon(shape,gear,unit,team){
   }else if(gear==='sword'){
     shape(leather,[[-.142,.022,.021],[.079,.018,.019]],8)
     shape(brass,[[.067,.037,.117],[.096,.036,.106]],10)
-    const blade=unit==='shortsword'?.61:.91
+    const blade=unit==='shortsword'?.61:unit==='horseman'?.77:unit?.endsWith('cuirassier')?1.045:.91
+    if(unit?.endsWith('cuirassier'))shape(brass,[[-.143,.015,.013,0,.013],[-.111,.014,.013,0,.074],
+      [.024,.014,.013,0,.091],[.083,.015,.014,0,.083]],8)
     shape(unit==='shortsword'?brass:edge,[[.094,.013,.043],[blade-.116,.009,.029],[blade,0,0]],4)
     shape(brass,[[-.173,.029,.03],[-.13,.027,.033]],8)
   }else if(!firearms.has(gear)){
-    const length=gear==='pike'?1.76:1.17
+    const length=unit==='war-elephant'?2.41:unit==='knight'?2.08:unit==='spear-cavalry'?1.69:gear==='pike'?1.76:1.17
     shape(leather,[[-1.035,.019,.019],[length,.016,.016]],8)
     shape(gear==='spear'?brass:edge,[[length-.02,.022,.021],[length+.055,.044,.016],[length+.255,0,0]],8)
+    if(unit==='knight'){
+      shape(iron,[[.068,.082,.084],[.162,.041,.039],[.219,.018,.019]],14)
+      shape(team,[[1.707,.008,.181,0,-.169],[1.936,.009,.144,0,-.134]],8)
+    }
     if(gear==='halberd')shape(iron,[[.926,.004,.021,0,-.165],[1.03,.017,.127,0,-.088],
       [1.157,.022,.156,0,-.055],[1.213,.004,.016,0,-.169]],8)
   }else{

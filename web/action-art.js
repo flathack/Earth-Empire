@@ -5,7 +5,7 @@ const strips={
   'action-art':['patrol','guard','stop','populate','improve','rally','cancel','demolish',
     'research','advance','storm','quake','fish','transport','priest','prophet'],
   'build-art':['house','settlement','granary','farm','barracks','archery','dock',
-    'university','hospital','temple','town'],
+    'university','hospital','temple','town','stable'],
   'hud-relief':['capital','villager','soldier','boat']
 }
 const tiles=new Map()

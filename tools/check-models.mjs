@@ -1,3 +1,4 @@
+import {cavalry} from '../web/stable.js'
 // Static model and state inventory for every catalogue object ID. The
 // inventory describes the project assets currently shipped with the client
 // and reports gaps against the complete per-epoch state set.
@@ -54,6 +55,11 @@ const families={
     materials:['lodge PBR material','PBR clay/wood/reed batches with team banners and bronze','castShadow/receiveShadow'],
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],
+  },
+  stable:{
+    builder:'stableModel',module:'web/stable-model.js',epochAware:true,
+    materials:['timber, clay, team cloth and tack','castShadow/receiveShadow'],
+    animations:['build-phases'],states:['planned','building','complete','damaged','destroyed'],
   },
   workshop:{
     builder:'siegeWorkshopModel',module:'web/siege-workshop.js',epochAware:true,
@@ -134,13 +140,13 @@ const buildingFamilies={
   wall:'fort',gate:'fort',tower:'fort',
   babel:'wonder',ishtar:'wonder',zeus:'wonder',alexandria:'wonder',pharos:'wonder',colosseum:'wonder',
   dock:'dock',house:'house',settlement:'civic',capital:'civic',
-  barracks:'lodge',archery:'lodge',siege:'workshop',town:'lodge',
+  barracks:'lodge',archery:'lodge',stable:'stable',siege:'workshop',town:'lodge',
   farm:'farm',granary:'farm',
   temple:'temple',hospital:'hospital',university:'university',
 }
 
 const ferryLevels=new Map(Array.from({length:kernel.ferry_count()},(_,level)=>[kernel.ferry_object(level),level]))
-const mounted=new Set(['elephant-archer','chariot-archer','cavalry-archer'])
+const mounted=new Set([...cavalry.map(u=>u.id),'elephant-archer','chariot-archer','cavalry-archer'])
 
 function buildingEpochs(profile){
   const max=profile==='AoC'?15:14
@@ -148,7 +154,7 @@ function buildingEpochs(profile){
     wall:[3,max],gate:[3,max],tower:[1,max],
     ...Object.fromEntries(wonderTypes.map(type=>[type,[3,max]])),
     dock:[2,max],house:[1,max],settlement:[1,max],capital:[1,max],
-    barracks:[1,max],archery:[2,6],siege:[4,max],town:[1,max],
+    barracks:[1,max],archery:[2,6],stable:[3,9],siege:[4,max],town:[1,max],
     farm:[3,max],granary:[3,max],temple:[1,max],hospital:[3,max],university:[3,max],
   }
 }

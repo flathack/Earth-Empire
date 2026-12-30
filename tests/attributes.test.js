@@ -229,13 +229,13 @@ test('a shared line budget counts armour once and blocks a third rank before pay
 })
 
 for(const profile of ['EE','AoC'])test(profile+' all paid land successors transfer ranks, damage and pending recruitment once',()=>{
-  const {byId,range}=catalogue(profile)
+  const {byId,range,cavalry}=catalogue(profile)
   let checked=0
   for(const next of byId.values()){
     const base=byId.get(next.previous)
     if(!base||!kernel.attribute_profile(base.object)||!kernel.attribute_profile(next.object))continue
     const game=createGame(2,{profile,startEpoch:base.from,stock:'deathmatch'})
-    const kind=['ram','stone-launcher','field-gun','siege-tower'].includes(next.gear)?'siege':range.includes(next)?'archery':'barracks'
+    const kind=cavalry.includes(next)?'stable':['ram','stone-launcher','field-gun','siege-tower'].includes(next.gear)?'siege':range.includes(next)?'archery':'barracks'
     const build=(x,z)=>{
       assert.equal(command(game,0,{type:'build',ids:[3],kind,x,z}),null,next.id)
       const site=game.entities.at(-1)
@@ -283,7 +283,7 @@ for(const profile of ['EE','AoC'])test(profile+' all paid land successors transf
     assert.ok(trained.every(e=>e.hp===max&&e.maxHp===max))
     checked++
   }
-  assert.equal(checked,profile==='EE'?34:35)
+  assert.equal(checked,profile==='EE'?38:39)
 })
 
 for(const profile of ['EE','AoC'])test(profile+' mounted v2 health, costs, independent lines and legacy rejection',()=>{

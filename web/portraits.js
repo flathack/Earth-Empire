@@ -1,6 +1,7 @@
 import {ferryLabels} from './ferry-labels.js'
 import {frigateLabels} from './frigate-labels.js'
 import {heroes} from './warriors.js'
+const cavalryTiles=['horseman','spear-cavalry','war-elephant','cataphract','knight','royal-cuirassier','imperial-cuirassier']
 const siegeTiles=['siege','ram','heavy-ram','siege-tower','heavy-siege-tower']
 const gunTiles=['basilisk','serpentine','howitzer','paladin','culverin','bronze-cannon','bombard','artillery','colossus','at-57','at-120','thor','hercules']
 const launcherTiles=['catapult','trebuchet','stone-thrower','ballista']
@@ -16,12 +17,16 @@ export const portraits=[
   'machine-gun','doughboy','sniper','marine','flamethrower','bazooka',
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
   'bowman','javelin','composite-bow','pilum','crossbow','longbow',
-  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,...launcherTiles,...gunTiles,...frigateLabels.map(hull=>hull.id),...ferryLabels.slice(1).map(hull=>hull.id)
+  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,
+  'stable',...cavalryTiles,...launcherTiles,...gunTiles,...frigateLabels.map(hull=>hull.id),...ferryLabels.slice(1).map(hull=>hull.id)
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){
   const i=portraits.indexOf(id)
   if(i<0)return null
+  if(id==='stable')return "url('/build-art.svg') 100% center / 1200% 100% no-repeat"
+  const rider=cavalryTiles.indexOf(id)
+  if(rider>=0)return `url('/stable-art.svg') ${100*rider/(cavalryTiles.length-1)}% center / ${cavalryTiles.length*100}% 100% no-repeat`
   if(id==='warRaft')return "url('/war-raft.svg') center / contain no-repeat"
   const ferry=ferryLabels.findIndex(hull=>hull.id===id)-1
   if(ferry>=0)return `url('/ferry-art.svg') ${ferry*25}% center / 500% 100% no-repeat`

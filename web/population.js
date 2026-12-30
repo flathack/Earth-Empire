@@ -1,3 +1,4 @@
+import {cavalry} from './stable.js'
 import {populationDelta} from './wonder-effects.js'
 import {specialist} from './faith.js'
 import {medicalRank} from './medicine.js'
@@ -5,7 +6,7 @@ import {modified} from './civilizations.js'
 import {kernel} from './kernel.js'
 import {archery} from './archery.js'
 
-const places=new Map(archery.map(unit=>[unit.id,unit.population]))
+const places=new Map([...archery,...cavalry].map(unit=>[unit.id,unit.population]))
 export const populationCost=unit=>places.get(unit)??1
 export const isPlayerRole=role=>role==='human'||role==='computer'
 

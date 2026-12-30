@@ -212,7 +212,7 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
     if(soldier){
       const kit=makeParts()
       if(s>0)weapon(kit.profile,gear,unit,team)
-      else if(!shield(kit.profile,gear,team,level===0))continue
+      else if((unit==='royal-cuirassier'||unit==='imperial-cuirassier')||!shield(kit.profile,gear,team,level===0))continue
       else if(level===0)kit.add(shieldFace(gear,team),finishes.wood)
       const tool=kit.finish()
       tool.position.set(0,-.329,0);lower.add(tool)

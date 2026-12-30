@@ -1,3 +1,4 @@
+import {stableModel} from './stable-model.js'
 import {treeWood} from './tree-model.js'
 import {berryModel} from './berry-model.js'
 import {fortModel} from './fort-model.js'
@@ -21,7 +22,7 @@ import {siegeWorkshopModel} from './siege-workshop.js'
 import {lodgeModel} from './lodges.js'
 import {epochStyle} from './epoch-style.js'
 import {person} from './people.js'
-import {mountedFigure,mountedUnits} from './mounts.js'
+import {mountedFigure,isMounted} from './mounts.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -58,6 +59,7 @@ export async function models(benchmark=false){
     if(e.type==='temple')return templeModel(colors[e.owner],epoch)
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch)
     if(e.type==='hospital')return hospitalModel(colors[e.owner],epoch)
+    if(e.type==='stable')return stableModel(colors[e.owner],epoch)
     if(e.type==='siege')return siegeWorkshopModel(colors[e.owner],epoch)
     if(e.type==='soldier'&&gear==='field-gun')return gunModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='stone-launcher')return launcherModel(e.unit,colors[e.owner])
@@ -75,7 +77,7 @@ export async function models(benchmark=false){
       return node.clone()
     }
     if(!benchmark && (e.type==='villager'||e.type==='soldier')){
-      if(e.type==='soldier'&&mountedUnits.has(e.unit))
+      if(e.type==='soldier'&&isMounted(e.unit))
         return mountedFigure(e.unit,colors[e.owner],e.id,epoch)
       return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit,epoch)
     }

@@ -3,11 +3,13 @@ import {mountSupport} from './mount-ground.js'
 import {kernel} from './kernel.js'
 import {batch,sections,variants,levelsFor} from './mount-shapes.js'
 import {horseBody} from './horse.js'
+import {cavalryGear,tack,ride} from './cavalry-tack.js'
 import {chariotBody} from './chariot.js'
 import * as T from 'three'
 import {person} from './people.js'
 
 export const mountedUnits=new Set(['chariot-archer','cavalry-archer','elephant-archer'])
+export const isMounted=unit=>mountedUnits.has(unit)||Object.hasOwn(cavalryGear,unit)
 const materials=new Map()
 
 function material(color,roughness=.86,metalness=0){
@@ -93,6 +95,10 @@ function horse(team,scale=1){
   horseBody(root,team,coat,0x2f241e,kit)
   legs(root,coat,false)
   return root
+}
+
+export function stableHorse(team){
+  return horse(team)
 }
 
 function chariot(team){
@@ -190,6 +196,12 @@ const builders={
   'elephant-archer':elephant,
 }
 
+for(const unit of Object.keys(cavalryGear))builders[unit]=team=>{
+  const root=unit==='war-elephant'?elephant(team):builders['cavalry-archer'](team)
+  tack(root,unit,team,kit)
+  return root
+}
+
 const identity=new T.Matrix4()
 const templates=new Map()
 function instance(unit,team,id){
@@ -259,28 +271,31 @@ function stride(leg,phase,moving,bob,span,support){
 }
 
 export function mountedFigure(unit,team,id=0,epoch=3){
-  if(!mountedUnits.has(unit))return null
+  if(!isMounted(unit))return null
+  const heavy=unit==='elephant-archer'||unit==='war-elephant'
+  const gear=cavalryGear[unit]
   if(typeof document!=='undefined'){
     loadFinish('leather')
-    loadFinish(unit==='elephant-archer'?'hide':'coat')
+    loadFinish(heavy?'hide':'coat')
     if(unit==='chariot-archer')loadFinish('wood')
   }
   const wrapper=new T.Group()
   const mount=instance(unit,team,id)
   const seat=mount.userData.riderSeat
-  const rider=person(true,team,id,'bow',unit,epoch)
+  const rider=person(true,team,id,gear??'bow',unit,epoch)
   rider.userData.shootAngle=seat.shootAngle??0
   rider.position.set(0,seat.y,seat.z)
   rider.scale.setScalar(seat.scale)
   wrapper.userData.rider=rider
   wrapper.userData.mount=mount
-  wrapper.userData.mountRadius=unit==='elephant-archer'?1.75:1.15
+  wrapper.userData.mountRadius=heavy?1.75:1.15
   wrapper.userData.seat=seat
   const scale=mount.userData.legs[0].group.parent.scale.y
   let phase=(id*.097)%1,lastX,lastZ,lastTime,travelled=false,roll=0
   const footing=mountSupport(mount)
   let settled=false,lastY,lastYaw,lastGround
   wrapper.userData.poseMount=(node,e,ms,moving,ground)=>{
+    if(gear)ride(rider,e,ms,moving,gear,heavy)
     const motion=node.userData.mount
     const {x,y,z}=node.position
     if(!moving&&settled&&x===lastX&&y===lastY&&z===lastZ&&node.rotation.y===lastYaw&&ground===lastGround){

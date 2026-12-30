@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="700" height="100" viewBox="0 0 700 100" stroke="#291d18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="bay" x2=".95" y2=".6">
+      <stop stop-color="#ffe2a0"/><stop offset=".36" stop-color="#d99454"/><stop offset=".7" stop-color="#90401d"/><stop offset="1" stop-color="#4f241d"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0" x2=".82" y2=".32">
+      <stop stop-color="#a1b6bb"/><stop offset=".29" stop-color="#f8f2d5"/><stop offset=".62" stop-color="#96b9bf"/><stop offset=".86" stop-color="#53637a"/><stop offset="1" stop-color="#afbec1"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".65" y2=".9">
+      <stop stop-color="#ffe9a4"/><stop offset=".42" stop-color="#efc057"/><stop offset=".83" stop-color="#96502b"/><stop offset="1" stop-color="#f8c071"/>
+    </linearGradient>
+    <linearGradient id="blue" x2="0" y2="1">
+      <stop stop-color="#6eb7c6"/><stop offset="1" stop-color="#1b364c"/>
+    </linearGradient>
+    <linearGradient id="red" x2=".3" y2="1">
+      <stop stop-color="#ff9957"/><stop offset=".4" stop-color="#c43f30"/><stop offset="1" stop-color="#591526"/>
+    </linearGradient>
+    <g id="horse">
+      <path d="M37 33Q26 26 24 11L39 23L45 8L49 25Q73 25 85 57L91 82L73 93L29 90Q50 68 42 54L24 72Q7 74 7 59L26 40L28 31Z"/>
+      <path d="M47 24Q74 17 89 47L79 42Q90 50 95 69L83 62L91 82L84 86Q75 41 47 24Z" fill="#432a26"/>
+      <path d="M29 90Q58 60 41 53Q51 49 53 43Q64 62 37 89" fill="#5c3326" opacity=".57" stroke="none"/>
+      <path d="M30 33L43 52Q64 66 84 54M14 54L26 67M24 64L43 52M40 48L52 26" fill="none" stroke="#502f23" stroke-width="5"/>
+      <path d="M30 33L43 52Q64 66 84 54M14 54L26 67M24 64L43 52M40 48L52 26" fill="none" stroke="#edba61" stroke-width="2"/>
+      <path d="M28 42L35 39L32 44Z" fill="#151414"/>
+      <circle cx="43" cy="52" r="4" fill="url(#gold)"/>
+      <path d="M12 61L16 60M10 67L20 65" fill="none" stroke-width="2.7"/>
+    </g>
+    <g id="lance">
+      <path d="M38 93L83 21" stroke="#65331d" stroke-width="8"/>
+      <path d="M37 93L82 21" stroke="url(#gold)" stroke-width="4"/>
+      <path d="M93 4L73 19L74 28L82 30Z" fill="url(#silver)"/>
+    </g>
+    <g id="sword">
+      <path d="M76 40L86 29L95 4L76 23L52 68L61 73Z" fill="url(#silver)"/>
+      <path d="M87 18L56 70" stroke="#818693" fill="none"/>
+      <path d="M46 63L71 77M55 75L45 91" stroke="#47251b" stroke-width="10"/>
+      <path d="M46 63L71 77M55 75L45 91" stroke="url(#gold)" stroke-width="6"/>
+      <circle cx="58" cy="70" r="5" fill="#be3924"/>
+    </g>
+    <g id="barding">
+      <path d="M49 25Q73 27 81 53L64 58Z" fill="url(#silver)"/>
+      <path d="M46 38L58 29L68 36L55 52Z" fill="url(#gold)"/>
+      <path d="M23 41L30 27L45 25L45 41L35 38L28 42L30 48L24 53Z" fill="url(#silver)"/>
+      <path d="M62 58L82 51L89 67L69 74L51 62ZM69 74L89 67L92 83L75 94L37 89L51 66Z" fill="url(#silver)"/>
+    </g>
+  </defs>
+
+  <g id="horseman">
+    <use xlink:href="#horse" fill="url(#bay)"/>
+    <use xlink:href="#sword"/>
+  </g>
+  <g id="spear-cavalry" transform="translate(100)">
+    <use xlink:href="#horse" fill="url(#gold)"/>
+    <use xlink:href="#lance"/>
+    <circle cx="67" cy="71" r="23" fill="url(#gold)"/>
+    <circle cx="67" cy="71" r="17" fill="url(#blue)"/>
+    <circle cx="67" cy="71" r="8" fill="url(#gold)"/>
+  </g>
+  <g id="war-elephant" transform="translate(200)">
+    <path d="M26 23Q44 10 69 30L91 41V89H55L47 63L34 55L29 82Q25 99 10 94Q1 90 5 78Q11 87 15 79L14 56Q9 37 26 23Z" fill="url(#silver)"/>
+    <path d="M44 34Q70 8 79 42Q79 56 63 68L49 60Q57 43 44 34Z" fill="url(#blue)"/>
+    <path d="M20 20L47 8L65 15L74 25L50 22L37 36L32 49L22 44L12 34Z" fill="url(#red)" stroke="#d7a346" stroke-width="3"/>
+    <path d="M26 16L26 8L29 4L34 12L33 18L21 28L16 24Z" fill="url(#gold)"/>
+    <circle cx="35" cy="46" r="2.5" fill="#151414"/>
+    <path d="M43 58Q16 69 4 46Q10 77 42 68Z" fill="#fff1cd"/>
+    <path d="M51 61Q60 76 74 69L78 78L68 90L59 83Z" fill="url(#gold)"/>
+  </g>
+  <g id="cataphract" transform="translate(300)">
+    <use xlink:href="#horse" fill="url(#bay)"/>
+    <use xlink:href="#barding"/>
+    <path d="M52 32L65 20L63 9L46 11L37 18L25 8L27 27L41 19Z" fill="url(#red)"/>
+    <use xlink:href="#sword"/>
+  </g>
+  <g id="knight" transform="translate(400)">
+    <use xlink:href="#horse" fill="url(#silver)"/>
+    <use xlink:href="#barding"/>
+    <use xlink:href="#lance"/>
+    <path d="M74 24Q58 12 38 18L52 23L44 36L68 34Z" fill="url(#red)"/>
+    <path d="M47 55L66 48L87 55Q89 82 66 94Q44 82 47 55Z" fill="url(#blue)" stroke="#ffd681" stroke-width="3"/>
+    <path d="M56 59L66 66L77 59L77 70L66 80L56 70Z" fill="url(#gold)" stroke="none"/>
+  </g>
+  <g id="royal-cuirassier" transform="translate(500)">
+    <use xlink:href="#horse" fill="url(#silver)"/>
+    <path d="M49 23Q66 9 80 46L56 37L43 67L66 81L87 60L90 88L58 93L37 85L49 62L55 33Z" fill="url(#red)"/>
+    <path d="M24 30L27 18L37 24L44 14L51 24L57 20L48 35Z" fill="url(#gold)"/>
+    <use xlink:href="#sword"/>
+  </g>
+  <g id="imperial-cuirassier" transform="translate(600)">
+    <use xlink:href="#horse" fill="url(#blue)"/>
+    <use xlink:href="#barding"/>
+    <path d="M36 29Q39 1 61 6L79 17Q58 12 43 34Z" fill="url(#red)"/>
+    <path d="M23 37L35 19L55 23L54 33L46 31L37 39Z" fill="url(#gold)"/>
+    <path d="M31 91Q78 59 91 5Q94 54 44 95Z" fill="url(#gold)"/>
+    <path d="M37 89Q83 53 90 17" stroke="#fff2b0" stroke-width="3" fill="none"/>
+    <path d="M28 71Q44 62 61 89" stroke="url(#silver)" stroke-width="7" fill="none"/>
+  </g>
+</svg>

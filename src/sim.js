@@ -1,3 +1,4 @@
+import {cavalryById} from '../web/stable.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {navalOrder,navalStep,refitFleet} from './navy.js'
 import {isTower} from '../web/tower-cargo.js'
@@ -90,6 +91,7 @@ export function createGame(count=2,input,scenario) {
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.heroes=5
+    game.stable=1
     game.siege=5
     game.navy=2
     game.wonders=1
@@ -265,7 +267,7 @@ export function command(game,owner,cmd,chainStart) {
   }
   if(type==='rally'){
     const [site]=units
-    if(units.length!==1||!['town','capital','barracks','archery','siege'].includes(site.type)||site.buildLeft)return 'site'
+    if(units.length!==1||!['town','capital','barracks','archery','stable','siege'].includes(site.type)||site.buildLeft)return 'site'
     if(kind==='clear'){delete site.rally;return null}
     if(cmd.target!==undefined){
       if(!isTown(site.type)||target?.type==='deer'||!target?.hp||!Object.hasOwn(yields,target.type))return 'target'
@@ -303,11 +305,12 @@ export function command(game,owner,cmd,chainStart) {
     dock.queue.push({kind:action,paid,left:ticks,total:ticks})
     return null
   }
+  if(units[0]?.type==='stable'&&game.stable!==1)return 'site'
   if(type==='upgrade'){
     const [site]=units
     const hero=isHero(kind)
     if(!p.upgrades||units.length!==1||site.buildLeft||
-      (hero?!isTown(site.type):!['barracks','archery','siege'].includes(site.type)))return 'site'
+      (hero?!isTown(site.type):!['barracks','archery','stable','siege'].includes(site.type)))return 'site'
     if(kernel.queue_slot(site.queue.length,false)<0)return 'queue'
     const unit=hero?nextWarrior(game,owner,isStrategist(kind)?strategists:warriors):productionOptions(game.settings,p,site.type,game.siege??0).upgrade.find(u=>u.id===kind)
     if(!unit||unit.id!==kind)return 'epoch'
@@ -343,7 +346,7 @@ export function command(game,owner,cmd,chainStart) {
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||!enabled(game,tech)||(!p.tech&&job!=='research')))return 'invalid'
     if (type==='train' && !specialist(job) && !['villager','soldier','boat','transport','warRaft'].includes(job)) return 'invalid'
-    const militarySite=troop?.hero?'town':troop&&catalogue(game.settings.profile).siege.includes(troop)?'siege':troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
+    const militarySite=troop?.hero?'town':cavalryById.has(troop?.id)?'stable':troop&&catalogue(game.settings.profile).siege.includes(troop)?'siege':troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'||job==='warRaft'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     const next=job==='advance'?advancement(p,game.settings):null
@@ -439,6 +442,7 @@ export function command(game,owner,cmd,chainStart) {
       if(structure==='temple'&&!game.faith)return 'invalid'
       if(structure==='hospital'&&game.medicine!==1)return 'invalid'
       if(structure==='dock'&&(!game.fishing||p.epoch<2))return 'epoch'
+      if(structure==='stable'&&!kernel.stable_available(game.stable??0,p.epoch))return 'epoch'
       if(structure==='siege'&&!kernel.siege_available(game.siege,p.epoch))return 'epoch'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university','hospital'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
@@ -670,7 +674,7 @@ function approach(nav,unit,target,reach) {
   let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?citizenSpeed(nav.player):0.36
   // Earlier replays first applied the machine speed after any attribute purchase.
   const archerTempo=nav.player?.civilization?.version>=4
-  if(unit.unit&&(archerTempo||nav.player.improvements||nav.siege>=4&&siegeById.has(unit.unit))){
+  if(unit.unit&&(cavalryById.has(unit.unit)||archerTempo||nav.player.improvements||nav.siege>=4&&siegeById.has(unit.unit))){
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)
     speed=combatValue(nav.player,type,levels(nav.settings.profile,nav.player,type),2,type?.speed??speed)
   }

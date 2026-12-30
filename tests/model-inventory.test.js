@@ -84,7 +84,7 @@ for(const profile of ['EE','AoC']){
       assert.equal(building.missing.includes('ruin-model'),false,building.id)
       assert.equal(hasDamageSmoke(building.id),true,building.id)
       assert.equal(building.missing.includes('damage-smoke'),false,building.id)
-      assert.equal(building.missing.includes('epoch-variants'),!['wall','gate','tower','house','temple','hospital','university','farm','granary','town','barracks','archery','siege','settlement','capital','dock','babel','ishtar','zeus','alexandria','pharos','colosseum'].includes(building.id)&&building.epochs.length>1,building.id)
+      assert.equal(building.missing.includes('epoch-variants'),!['wall','gate','tower','house','temple','hospital','university','farm','granary','town','barracks','archery','stable','siege','settlement','capital','dock','babel','ishtar','zeus','alexandria','pharos','colosseum'].includes(building.id)&&building.epochs.length>1,building.id)
     }
     assert.equal(first.missing['ruin-model'],undefined)
     assert.equal(first.missing['damage-smoke'],undefined)
@@ -188,8 +188,8 @@ for(const profile of ['EE','AoC']){
 
 test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
-  assert.match(text,/EE: 109 objects, 22 buildings, 87 units, 675 epoch rows/)
-  assert.match(text,/AoC: 110 objects, 22 buildings, 88 units, 744 epoch rows/)
+  assert.match(text,/EE: 117 objects, 23 buildings, 94 units, 703 epoch rows/)
+  assert.match(text,/AoC: 118 objects, 23 buildings, 95 units, 772 epoch rows/)
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])

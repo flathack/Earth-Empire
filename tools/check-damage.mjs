@@ -1,3 +1,4 @@
+import {cavalry} from '../web/stable.js'
 import {siege} from '../web/siege.js'
 // Optional local consistency check. Needs the private research tables.
 // Only counts are printed. No source rows are copied to the repository.
@@ -23,9 +24,9 @@ for (const profile of ['EE', 'AoC']) {
   const byName = new Map(units.map(u => [u.Objekt, +u.ObjektID]))
   const weapon = rows(profile + '/Waffenmatrix')
   const family = rows(profile + '/Familienmatrix')
-  const troops = [...roster(profile), ...archers(profile),...siege]
-  const attackers = [...troops.filter(t => t.attack > 0).map(t => t.object), structureID(profile,'villager'), 136]
-  const targets = [...attackers, ...troops.filter(t => t.attack === 0).map(t => t.object), 5, ...['settlement','town','capital','house','barracks','farm','granary','archery','siege','university'].map(t => structureID(profile,t))]
+  const troops = [...roster(profile), ...archers(profile),...siege,...cavalry]
+  const attackers = [...troops.filter(t => t.attack > 0).map(t => t.object), structureID(profile,'villager')]
+  const targets = [...attackers, ...troops.filter(t => t.attack === 0).map(t => t.object), 5, ...['settlement','town','capital','house','barracks','farm','granary','archery','stable','siege','university'].map(t => structureID(profile,t))]
   // Compare integer hundredths against the private matrices independently
   // from the abbreviated runtime rules and their floating point rounding.
   for (const a of attackers) for (const b of targets) {

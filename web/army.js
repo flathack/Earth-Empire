@@ -1,9 +1,14 @@
+import {cavalry} from './stable.js'
 import {siegeFor} from './siege.js'
 import {warriors,strategists} from './warriors.js'
 import {kernel} from './kernel.js'
 import {validateTiers} from './progression.js'
 import {roster} from './infantry.js'
 import {roster as archers,archeryRange} from './archery.js'
+
+export function canBuildStable(p){
+  return !!p.upgrades&&!!kernel.stable_available(1,p.epoch)
+}
 
 export function canBuildRange(p){
   return !!p.upgrades && p.epoch>=archeryRange.from && p.epoch<=archeryRange.to
@@ -18,10 +23,11 @@ export function catalogue(profile){
     validateTiers(list,last)
     validateTiers(range,last)
     const siege=siegeFor(5,profile)
-    const all=[...list,...range,...siege,...warriors.slice(0,last-2),...strategists.slice(0,last-2)]
+    validateTiers(cavalry,last)
+    const all=[...cavalry,...list,...range,...siege,...warriors.slice(0,last-2),...strategists.slice(0,last-2)]
     const byId=new Map(all.map(unit=>[unit.id,unit]))
     const successor=new Map(all.filter(u=>u.previous).map(u=>[u.previous,u]))
-    catalogues.set(profile,{list,range,siege,byId,successor})
+    catalogues.set(profile,{list,range,siege,cavalry,byId,successor})
   }
   return catalogues.get(profile)
 }
@@ -38,11 +44,11 @@ export function barracksOptions(profile,p){
 
 export function productionOptions({profile,startEpoch},p,site,revision=5){
   const {list,range,byId,successor}=catalogue(profile)
-  const units=site==='siege'?siegeFor(revision,profile):site==='archery'?range:list
+  const units=site==='stable'?cavalry:site==='siege'?siegeFor(revision,profile):site==='archery'?range:list
   const unlocked=new Set(p.upgrades)
   const train=[],upgrade=[]
   // Derive starting archery upgrades without modifying existing replay snapshots.
-  if(site==='archery'||site==='siege')for(const u of units)if(u.previous&&u.from<=startEpoch)unlocked.add(u.id)
+  if(site==='stable'||site==='archery'||site==='siege')for(const u of units)if(u.previous&&u.from<=startEpoch)unlocked.add(u.id)
   for(const u of units){
     const base=byId.get(u.previous)
     const action=kernel.troop_option(p.epoch,u.from,u.to,!u.previous||unlocked.has(u.id),

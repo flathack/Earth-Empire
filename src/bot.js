@@ -10,7 +10,7 @@ import {hasRiver,isGenerated,landSegment,worldSize} from '../web/terrain-rules.j
 import {visionAt} from './visibility.js'
 import {checkSite,footprint,buildPrice} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
-import {barracksOptions,defaultTroop} from '../web/army.js'
+import {barracksOptions,defaultTroop,canBuildStable,productionOptions} from '../web/army.js'
 import {advancement} from '../web/epochs.js'
 import { costs, hostile } from './sim.js'
 
@@ -20,7 +20,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
 const defenceRadius=kernel.defence_radius()
-const threat = { soldier:0, priest:0, prophet:0, villager:1, barracks:2, archery:2, siege:2, temple:2, boat:2, house:3, town:3, capital:3, hospital:3, dock:3, settlement:4, granary:4, university:4, farm:5 }
+const threat = { soldier:0, priest:0, prophet:0, villager:1, barracks:2, stable:2, archery:2, siege:2, temple:2, boat:2, house:3, town:3, capital:3, hospital:3, dock:3, settlement:4, granary:4, university:4, farm:5 }
 
 // Manual p. 30 describes Medium as the default. AoC readme_aoc.txt
 // (Difficulty Settings) specifies relative aggression and frequency. Neither
@@ -57,7 +57,7 @@ function siteFor(town,view,reserved,dock) {
       if(visionAt(view,x,z)!=='2'||checkSite(entities,town.owner,'barracks',site,settings).error)continue
     }else if(Math.abs(x)>48 || Math.abs(z)>48 || (hasRiver(settings)&&Math.abs(z)<6))continue
     if (entities.every(e=>distance(e,site)>=(isDepot(e.type)?5.25:
-        e.type==='barracks'||e.type==='archery'||e.type==='siege'||e.type==='university'?4.25:e.owner<0?3.05:2.35))){
+        e.type==='barracks'||e.type==='archery'||e.type==='stable'||e.type==='siege'||e.type==='university'?4.25:e.owner<0?3.05:2.35))){
       if(!reserved||!kernel.site_overlaps(x-reserved.x,z-reserved.z,barracksRadius,depotRadius,false))return site
       fallback??=site
     }
@@ -273,6 +273,13 @@ export function botCommands(view,player) {
 
   // The town pays first in peacetime. Under direct attack spend on
   // immediately available defenders before starting long civic projects.
+  const stable=own.find(e=>e.type==='stable')
+  // Establish a second production line after securing the age prerequisites.
+  if(view.stable===1&&town&&!stable&&!building&&!result.length&&!raid&&!crossing&&
+    canBuildStable(p)&&barracks.length>=Math.max(2,required)&&funds.wood>=buildPrice('stable',p).wood+buildPrice('settlement',p).wood&&builders.length&&workers.length>=4&&troops.length>=3){
+    const place=siteFor(town,view)
+    if(place&&pay('stable',buildPrice('stable',p)))result.push({type:'build',ids:[builders[0].id],kind:'stable',...place})
+  }
   const ready=barracks.filter(b=>!b.buildLeft)
   let strength=troops.length+(crossing?.aboard??0)+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
   const defend=kernel.defend_first(!!raid,strength,level.limit,ready.some(b=>!b.queue.length))
@@ -316,6 +323,17 @@ export function botCommands(view,player) {
   const troop=fallback?counter(profile,p,enemySoldier,fallback,funds):fallback
   const offers=p.upgrades?barracksOptions(profile,p).upgrade:[]
   const busy=new Set(barracks.flatMap(b=>b.queue.filter(j=>j.kind==='upgrade').map(j=>j.unit)))
+  if(view.stable===1&&stable&&!stable.buildLeft&&!stable.queue.length&&canBuildStable(p)){
+    const options=productionOptions(view.settings,p,'stable')
+    const upgrade=options.upgrade.find(u=>troops.some(t=>t.unit===u.previous))
+    const rider=options.train.find(u=>u.gear==='spear'&&enemySoldier)??options.train[0]
+    if(upgrade&&militaryPurchase('upgrade',upgrade.upgrade.price))
+      result.push({type:'upgrade',ids:[stable.id],kind:upgrade.id})
+    else if(rider&&strength<level.limit&&population(view,player).free>=2&&militaryPurchase('soldier',rider.price)){
+      result.push({type:'train',ids:[stable.id],kind:rider.id})
+      strength++
+    }
+  }
   for (const b of barracks) {
     if (b.buildLeft || b.queue.length || strength>=level.limit) continue
     if (next && p.epoch<=3 && !town?.queue.some(j=>j.kind==='advance') && strength>=5 &&

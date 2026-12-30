@@ -13,7 +13,7 @@ import {catalogue} from '../web/army.js'
 import {levels} from '../web/attributes.js'
 import {equip} from './army.js'
 
-const convertible=new Set(['barracks','archery','siege','house','university','temple','hospital'])
+const convertible=new Set(['stable','barracks','archery','siege','house','university','temple','hospital'])
 export function updateClergy(game,owner,tech){
   const type=tech.priestHp?'priest':tech.prophetHp?'prophet':null
   if(!type&&!tech.conversionCooldown)return

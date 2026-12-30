@@ -1,3 +1,4 @@
+import {cavalry} from '../web/stable.js'
 import {isGenerated,terrainHeight} from '../web/terrain-rules.js'
 import {thirdWord,hasBonus,troopStat} from '../web/civilizations.js'
 import {warriors,strategists,heroes} from '../web/warriors.js'
@@ -15,7 +16,7 @@ const structures = new Map([
   ['wall',kernel.fort_object(1)],['tower',kernel.fort_object(3)],['gate',kernel.fort_object(2)],
   ...Object.entries(wonders).map(([kind,[id]])=>[kind,id]),
   ['temple',39], ['priest',1], ['prophet',216],
-  ['hospital', 62], ['siege',63],
+  ['stable',64], ['hospital', 62], ['siege',63],
   ['dock', 36], ['boat', 108], ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
   ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54], ['university', 60],
 ])
@@ -27,7 +28,7 @@ const power = new Map([...roster('AoC'), ...archers('AoC'),...siege].map(troop =
 for(const w of heroes)power.set(w.object,w.attack)
 for(const ship of frigates)power.set(ship.object,ship.attack)
 power.set(32, 5)
-power.set(136, 17)
+for(const u of cavalry)power.set(u.object,u.attack)
 const combat = new Map()
 const shock = 0, arrow = 1, pierce = 2, gun = 3, laser = 4, missile = 5
 function register(ids, attackClass, family, weapon, armor = {}) {
@@ -56,7 +57,7 @@ for(const [level,ship] of frigates.entries()){
   const armor=Array.from({length:6},(_,weapon)=>kernel.frigate_armour(level,weapon))
   register([ship.object],kernel.frigate_class(level),kernel.frigate_family(level),kernel.frigate_weapon(level),armor)
 }
-register([0x10001,0x10002,0x10003,275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,63,39], null, 3, gun)
+register([0x10001,0x10002,0x10003,275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,63,64,39], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})
 register([21], 48, 13, shock, {1:4})
@@ -94,7 +95,10 @@ register([11], 54, 54, arrow, {0:6, 2:4})
 register([277], 21, 49, arrow, {1:3, 2:5})
 register([16], 39, 29, arrow)
 // Additional targets and attackers in the isolated runtime measurements.
-register([136], 49, 15, shock, {1:6})
+for(const {object} of cavalry){
+  const field=i=>kernel.stable_field(object,i)
+  register([object],field(13),field(14),field(15),Array.from({length:6},(_,w)=>kernel.stable_armour(object,w)))
+}
 register([261], null, 17, shock)
 register([5], null, 5, missile) // aircraft target only
 
@@ -147,7 +151,8 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   if (!attacker || !target || attacker.attackClass === null) return 0
   const { attack = attacker.power, armor = target.armor[attacker.weapon] ?? 0,
     rounding = 'nearest', morale = 0, moraleLimit = 10 } = options
-  const percent = attacker.fieldGun||attacker.attackClass===6||attacker.attackClass===10||
+  const percent = target.family===41||target.family===48||attacker.attackClass===13&&target.family!==5?
+    kernel.stable_percent(attacker.attackClass,target.family):attacker.fieldGun||attacker.attackClass===6||attacker.attackClass===10||
     target.family===4||target.family===11||target.family===53
     ? kernel.gun_percent(attacker.attackClass,target.family,targetObjectID)
     : familyPercent(target.family, attacker.attackClass)

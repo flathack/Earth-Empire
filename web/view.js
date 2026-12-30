@@ -1,3 +1,4 @@
+import {stableDetail,stableProgress} from './stable-model.js'
 import {syncWatch} from './deck-motion.js'
 import {treeDetail} from './tree-model.js'
 import {berryDetail} from './berry-model.js'
@@ -148,7 +149,7 @@ export async function view(canvas,map,onRecovered,measure){
   health.frustumCulled=false;health.renderOrder=8
   scene.add(health)
   const bar=new T.Object3D(),tint=new T.Color()
-  const largeHall=type=>isWonder(type)||type==='dock'||type==='barracks'||type==='archery'||type==='siege'||type==='university'||type==='hospital'||type==='temple'
+  const largeHall=type=>isWonder(type)||type==='dock'||type==='barracks'||type==='archery'||type==='stable'||type==='siege'||type==='university'||type==='hospital'||type==='temple'
   function bars(){
     let i=0
     bar.quaternion.copy(camera.quaternion)
@@ -488,6 +489,8 @@ export async function view(canvas,map,onRecovered,measure){
       }
       if(e.type==='dock'){
         alignDock(node,e,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
+      }else if(e.type==='stable'){
+        stableProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='university'||e.type==='siege'){
         const progress=e.buildLeft?1-e.buildLeft/e.buildTotal:1
         for(const child of node.children){
@@ -715,7 +718,7 @@ export async function view(canvas,map,onRecovered,measure){
     const hit=sightMode.pick(ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true),limit)
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
-      (e.buildLeft||e.type==='archery'||e.type==='siege'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
+      (e.buildLeft||e.type==='archery'||e.type==='stable'||e.type==='siege'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
     // The individual fish surface between ripples. Use the complete
     // shoal footprint on the actual water plane for reliable targeting.
     let shoal
@@ -862,7 +865,8 @@ export async function view(canvas,map,onRecovered,measure){
       }
       for(const e of game.entities){
         const node=nodes.get(e.id)
-        if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
+        if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
+        else if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='tree')treeDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='berries')berryDetail(node,camera.position.distanceTo(node.position),lite)
         else if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)

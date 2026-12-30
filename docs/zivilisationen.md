@@ -269,7 +269,7 @@ Im [Editor](bilder/zivilisation-gebaeude.jpg) erhöht „Gebäude · Lebenspunkt
 
 Der Rust-Kern wendet den Bonus nach der Forschung an und rundet halbe Punkte auf. Ischtar verstärkt anschließend die fertigen Befestigungen. Bei einem Torumbau oder Besitzerwechsel bleibt der Anteil der verbliebenen Lebenspunkte bis auf Rundung erhalten. Die sechs Weltwunder erhalten den Zivilisationsbonus und bleiben von der Gebäudeforschung an der Universität ausgenommen.
 
-In beiden lokalen Gold-Archiven nennt Eintrag 4 für Feld 2 den Faktor 0,5 und den Preis 0,11. Gruppe 15 umfasst die Familien 3, 37, 44 und 46, in AoC zusätzlich 59. `node tools/check-civ-speed.mjs` prüft die Zuordnung aller 22 spielbaren Gebäudetypen je Profil. Die Kombination mit Forschung und Ischtar sowie die Rundung sind Projektregeln bis zur Messung in einer Vergleichspartie. `node --test tests/building-civ.test.js` prüft Bau, Reparatur, Forschung, Ischtar, Torumbau, Bekehrung und gespeicherte Partien.
+In beiden lokalen Gold-Archiven nennt Eintrag 4 für Feld 2 den Faktor 0,5 und den Preis 0,11. Gruppe 15 umfasst die Familien 3, 37, 44 und 46, in AoC zusätzlich 59. `node tools/check-civ-speed.mjs` prüft die Zuordnung aller 23 spielbaren Gebäudetypen je Profil. Die Kombination mit Forschung und Ischtar sowie die Rundung sind Projektregeln bis zur Messung in einer Vergleichspartie. `node --test tests/building-civ.test.js` prüft Bau, Reparatur, Forschung, Ischtar, Torumbau, Bekehrung und gespeicherte Partien.
 
 ## Bauzeit und Baukosten
 
@@ -277,7 +277,7 @@ Im [Editor](bilder/zivilisation-baukosten.jpg) kostet die um 30 % kürzere Bauze
 
 Ein Haus kostet mit Rabatt 43 Holz und 34 Stein. Die Grundbauzeit sinkt von 70 auf 49 Takte. Der Rust-Kern rundet die Zeit und die Menge jedes Rohstoffs einzeln auf die nächste ganze Zahl, bei halben Werten aufwärts. Die tatsächliche Fertigstellung hängt vom Anmarsch, der Arbeiterzahl und den Bauintervallen ab. Für Mauerzüge wird jedes Segment einzeln berechnet. Der Torumbau bleibt kostenlos. Nach einer Bekehrung gilt für Reparaturen der Preis des neuen Besitzers.
 
-In beiden Gold-Archiven nennt Eintrag 4 für Bauzeit und Kosten die Felder 15 und 23. `node tools/check-civ-speed.mjs` vergleicht die Werte und Preise für alle 20 direkt baubaren Typen. Die Rundung, Reparaturkosten und Rückzahlungen sind bis zum Vergleich mit Originalpartien Projektregeln. `node --test tests/{build-cost-civ,bot-building-civ,repair-estimate}.test.js` prüft unter anderem die Preisgrenzen, freie Platzierung, Auftragsketten, Teilrückzahlung, Bekehrung und Replay.
+In beiden Gold-Archiven nennt Eintrag 4 für Bauzeit und Kosten die Felder 15 und 23. `node tools/check-civ-speed.mjs` vergleicht die Werte und Preise für alle 21 direkt baubaren Typen. Die Rundung, Reparaturkosten und Rückzahlungen sind bis zum Vergleich mit Originalpartien Projektregeln. `node --test tests/{build-cost-civ,bot-building-civ,repair-estimate}.test.js` prüft unter anderem die Preisgrenzen, freie Platzierung, Auftragsketten, Teilrückzahlung, Bekehrung und Replay.
 
 ## Bürgerreichweite
 

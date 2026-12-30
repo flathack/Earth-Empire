@@ -43,7 +43,7 @@ export function catalogue(profile){
     const object=structureID(profile,id)
     return {id,object,family:targetFamily(object),price:buildingCosts[id],next:civic[id]?.next}
   })
-  const {list,range,siege}=army(profile)
+  const {list,range,siege,cavalry}=army(profile)
   validateTiers(siege,endEpoch)
   // Each refit is optional. The previous hull remains available until
   // its successor is actually researched, even after an epoch change.
@@ -66,7 +66,7 @@ export function catalogue(profile){
   const villager=structureID(profile,'villager')
   return {
     version:4,profile,buildings,ages,refits,
-    units:[...list.map(unit('barracks')),...range.map(unit('archery')),...siege.map(unit('siege')),
+    units:[...list.map(unit('barracks')),...range.map(unit('archery')),...cavalry.map(unit('stable')),...siege.map(unit('siege')),
       ...['priest','prophet'].map(id=>unit('temple')({id,object:structureID(profile,id),
         from:1,to:endEpoch,price:costs[id],ticks:duration[id]})),
       unit('dock')({id:'boat',object:structureID(profile,'boat'),from:2,to:profile==='EE'?14:15,

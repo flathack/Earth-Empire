@@ -35,7 +35,7 @@ import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
 import {canConscript} from './conscription.js'
 import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarrior,nextWarrior} from './warriors.js'
-import {catalogue,productionOptions,canBuildRange} from './army.js'
+import {catalogue,productionOptions,canBuildRange,canBuildStable} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,rangeLabel,templeTraining,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
@@ -141,6 +141,7 @@ for(const hull of [...frigateLabels,...ferryLabels])names[hull.id]=hull[lang]
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
 Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall:'Wall',gate:'Gate',tower:'Watchtower'})
+names.stable=lang==='de'?'Stall':'Stable'
 names.siege=lang==='de'?'Belagerungswerkstatt':'Siege Workshop'
 names.temple=lang==='de'?'Tempel':'Temple'
 for(const [kind,unit] of Object.entries(specialists))names[kind]=unit[lang]
@@ -314,7 +315,7 @@ function stopSelection(){
     if(group.length)send('stop',{ids:group.map(e=>e.id)})
   }
 }
-const militarySite=type=>type==='barracks'||type==='archery'||type==='siege'
+const militarySite=type=>type==='barracks'||type==='archery'||type==='stable'||type==='siege'
 const rallySource=type=>isTown(type)||militarySite(type)
 function beginBuild(kind){
   signals.cancel()
@@ -812,6 +813,7 @@ function refresh(){
     })
     build('barracks')
     if(canBuildRange(p))build('archery')
+    if(game.stable===1&&canBuildStable(p))build('stable')
     if(kernel.siege_available(game.siege,p.epoch))build('siege')
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
     if(game.medicine&&p.epoch>=3)build('hospital')
@@ -902,7 +904,7 @@ function refresh(){
   if(militarySite(e.type)){
     if(!p.upgrades)action('soldier','Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}),'spearman')
     else{
-      const {train,upgrade}=productionOptions(game.settings,p,e.type,game.siege)
+      const {train,upgrade}=productionOptions(game.settings,p,e.type,e.type==='stable'?game.stable:game.siege)
       const offer=(u,modernize)=>{
         const {price,ticks}=modernize?u.upgrade:troopTraining(p,u)
         const cost=Object.entries(price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' + ')
@@ -910,6 +912,7 @@ function refresh(){
         const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}),u.id)
         const ranks=levels(game.settings.profile,p,u)
         button.title='♥ '+combatValue(p,u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+ticks/10+' s'
+        if(e.type==='stable'&&!modernize)button.title+=' · '+t('Bevölkerung')+' '+u.population
         if(!modernize)button.disabled=free<(u.population??1)
         if(modernize){button.className='upgrade';button.disabled=pending.includes(u.id)}
       }

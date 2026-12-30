@@ -1,3 +1,5 @@
+import {buildingHealth} from '../web/building-stats.js'
+import {cavalryById} from '../web/stable.js'
 import {buildTicks} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
@@ -57,8 +59,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -67,7 +69,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -126,6 +128,68 @@ function validateTimeline(game,replay){
 
 function validLevels(unit,n){
   return Number.isInteger(n)&&n>=0&&n<=0xffffffff&&kernel.attribute_steps(unit.object,n)>=0
+}
+
+function validStable(game){
+  if(game.entities===undefined)return game.stable===undefined
+  const enabled=game.stable===1&&!game.scenario
+  if(game.stable!==undefined&&!enabled)return false
+  const pending=new Set()
+  for(const p of game.players){
+    if(!Array.isArray(p?.upgrades??[]))return false
+    const unlocked=new Set()
+    for(const id of p?.upgrades??[]){
+      const u=cavalryById.get(id)
+      if(!u)continue
+      const base=cavalryById.get(u.previous)
+      if(!enabled||!base||unlocked.has(id)||p.epoch<u.from||game.settings.startEpoch>=u.from||
+        base.previous&&game.settings.startEpoch<base.from&&!unlocked.has(base.id))return false
+      unlocked.add(id)
+    }
+    if(!enabled&&Object.keys(p?.improvements??{}).some(id=>cavalryById.has(id)))return false
+  }
+  for(const site of game.entities){
+    const p=game.players[site?.owner]
+    const stable=site?.type==='stable'
+    if(stable&&(!enabled||!p||p.epoch<3||!Array.isArray(site.queue)||
+      site.buildTotal!==buildTicks('stable',p)||!Number.isInteger(site.buildLeft)||site.buildLeft<0||
+      site.buildLeft>site.buildTotal||site.maxHp!==buildingHealth('stable',p)||
+      !Number.isFinite(site.hp)||site.hp<=0||site.hp>site.maxHp))return false
+    for(const e of [site,...(Array.isArray(site?.passengers)?site.passengers:[])]){
+      const u=cavalryById.get(e?.unit)
+      if(!u)continue
+      const owner=game.players[e.owner]
+      if(!enabled||!owner||e.type!=='soldier'||!Number.isFinite(e.hp)||e.hp<=0||e.hp>e.maxHp||
+        e.maxHp!==combatValue(owner,u,levels(game.settings.profile,owner,u),1,u.hp))return false
+    }
+    for(const job of Array.isArray(site?.queue)?site.queue:[]){
+      const u=cavalryById.get(job?.unit)
+      if(!stable&&!u)continue
+      if(!stable||!u||site.buildLeft||site.planned||p.epoch<u.from)return false
+      const known=t=>!t.previous||t.from<=game.settings.startEpoch||p.upgrades?.includes(t.id)
+      let offer
+      if(job.kind==='upgrade'){
+        const key=site.owner+'/'+u.id
+        if(!u.previous||known(u)||!known(cavalryById.get(u.previous))||pending.has(key)||job.trainedAs!==undefined)return false
+        pending.add(key)
+        offer=u.upgrade
+      }else if(job.kind==='soldier'&&known(u)){
+        let paid=u
+        if(job.trainedAs!==undefined){
+          if(job.trainedAs===u.id)return false
+          while(paid.id!==job.trainedAs){
+            if(!paid.previous||!p.upgrades?.includes(paid.id))return false
+            paid=cavalryById.get(paid.previous)
+          }
+        }
+        offer=troopTraining(p,paid)
+      }
+      if(!offer||job.total!==offer.ticks||!Number.isInteger(job.left)||job.left<1||job.left>job.total||
+        !job.paid||Object.keys(job.paid).length!==Object.keys(offer.price).length||
+        Object.entries(offer.price).some(([k,n])=>job.paid[k]!==n))return false
+    }
+  }
+  return true
 }
 
 function validSiege(game){
@@ -209,7 +273,7 @@ function validHeroes(game){
       if(!q)return false
       if(!isHero(q.unit)){
         const version=game.players[e.owner]?.civilization?.version
-        if(q.trainedAs!==undefined&&e.type!=='siege'&&
+        if(q.trainedAs!==undefined&&e.type!=='siege'&&e.type!=='stable'&&
           !(e.type==='archery'&&version>=3)&&!(e.type==='barracks'&&version>=8))return false
         continue
       }
@@ -432,6 +496,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validStable(snapshot))throw new IncompatibleSave('Ungültiger Stall oder Reiter')
     if(!validSiege(snapshot))throw new IncompatibleSave('Ungültige Belagerungswerkstatt')
     if(!validHeroes(snapshot))throw new IncompatibleSave('Ungültiger Held')
     if(!validForts(snapshot))throw new IncompatibleSave('Ungültige Befestigung')

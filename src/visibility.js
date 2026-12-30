@@ -190,6 +190,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   return {
     ...(game.settings&&game.heroes?{heroes:game.heroes}:{}),
     ...(game.navy?{navy:game.navy}:{}),
+    ...(game.stable?{stable:game.stable}:{}),
     ...(game.siege?{siege:game.siege}:{}),
     ...(game.forts?{forts:game.forts}:{}),
     ...(game.wonders?{wonders:1,populationShift:populationDelta(game,player),

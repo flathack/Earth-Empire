@@ -7,10 +7,11 @@ import {releaseRig} from '../web/rig.js'
 import {inventory} from '../tools/check-models.mjs'
 import {roster} from '../web/infantry.js'
 import {archery} from '../web/archery.js'
+import {cavalry} from '../web/stable.js'
 
 const gear=new Map()
 for(const profile of ['EE','AoC'])for(const unit of roster(profile))gear.set(unit.id,unit.gear)
-for(const unit of archery)gear.set(unit.id,unit.gear)
+for(const unit of [...archery,...cavalry])gear.set(unit.id,unit.gear)
 for(const id of ['priest','prophet','villager'])gear.set(id,'spear')
 const civilian=new Set(['priest','prophet','villager'])
 
@@ -54,7 +55,7 @@ test('every person object has four distinct epoch styles with finite posed geome
       root.updateMatrixWorld(true)
       const box=new T.Box3().setFromObject(root,true)
       assert.ok(box.min.y>-.02&&box.min.y<.02,object.id+' grounded '+epoch)
-      assert.ok(box.max.y>1.6&&box.max.y<3.3,object.id+' height '+epoch)
+      assert.ok(box.max.y>1.6&&box.max.y<(object.id==='war-elephant'?3.85:object.id==='knight'?3.55:3.3),object.id+' height '+epoch+' '+box.max.y)
       signatures.push(digest(root))
       for(const moving of [false,true]){
         pose(root,{id:1,type:types,order:{type:'attack'}},250,moving)

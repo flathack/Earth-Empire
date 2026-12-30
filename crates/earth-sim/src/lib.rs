@@ -40,6 +40,7 @@ pub mod settings;
 pub mod shipyard;
 pub mod siege;
 pub mod simulation;
+pub mod stable;
 mod surface;
 pub mod terrain;
 pub mod traffic;

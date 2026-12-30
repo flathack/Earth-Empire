@@ -6,7 +6,7 @@ import {catalogue} from '../tools/catalogue.mjs'
 
 const expected=[
   'wall','gate','tower','babel','ishtar','zeus','alexandria','pharos','colosseum',
-  'dock','house','settlement','capital','barracks','archery','siege','town','farm','granary',
+  'dock','house','settlement','capital','barracks','archery','stable','siege','town','farm','granary',
   'temple','hospital','university',
 ]
 
