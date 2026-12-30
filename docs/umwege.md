@@ -39,7 +39,7 @@ Die Zusatzprüfung vergleicht jeden Zwischenpunkt auf allen sieben Landschaften 
 
 ## Acht Plätze und zwei wechselnde Räume (#322)
 
-Neue Zufallskarten mit 768 oder 1024 m Seitenlänge haben `marchRouting: 1`. Für blockierte Landmärsche vergibt Rust pro Takt bis zu vier Suchaufträge. Die erste Runde beginnt abwechselnd bei Platz 1 und 5. Freie Plätze werden übersprungen. Innerhalb eines Platzes gilt die Reihenfolge der Einheiten. Freie Direktwege bleiben sofort nutzbar. Andere Aufträge wie Angriffe und Schiffsrouten haben kein solches Limit.
+Die erste Begrenzung auf Zufallskarten mit 768 oder 1024 m Seitenlänge verwendete `marchRouting: 1`. Für blockierte Landmärsche vergibt Rust pro Takt bis zu vier Suchaufträge. Die erste Runde beginnt abwechselnd bei Platz 1 und 5. Freie Plätze werden übersprungen. Innerhalb eines Platzes gilt die Reihenfolge der Einheiten. Freie Direktwege bleiben sofort nutzbar. Andere Aufträge wie Angriffe und Schiffsrouten haben kein solches Limit.
 
 Der Bewegungsbefehl selbst bleibt bis zur Suche erhalten. Abbruch, neue Ziele und angehängte Wegpunkte benötigen keine zweite Warteschlange. Der Test in `tests/generated-match.test.js` speichert nach dem ersten Takt, lädt erneut und vergleicht den nächsten Takt mit dem durchlaufenden Spiel und der Wiederholung. Ältere Spielstände ohne diese Revision planen weiterhin alle Wege sofort.
 
@@ -63,6 +63,41 @@ Je Zeile stehen die Ergebnisse für die Startwerte 42 und 43 in dieser Reihenfol
 | 128 | 2270 / 2205 | 32,41 / 32,51 | 80,70 / 68,74 | 32 / 32 |
 | 256 | 4472 / 4429 | 33,05 / 32,36 | 81,69 / 70,06 | 69 / 66 |
 
-Der lineare Speicher blieb unter 5,44 MiB. Bei 64 Soldaten waren die Prüfsummen aller ersten Wege je Raum identisch zum Vorgänger. Bei 256 Soldaten erfordern einzelne Blockaden weitere Suchen. Unter hoher konkurrierender Last mit parallelen Compilern stieg das Maximum im 256er-Lauf auf 822,96 / 537,97 ms. Die Werte pro Raum garantieren keinen gemeinsamen 100-ms-Takt. Die Wartezeit von bis zu 6,9 Sekunden bei normalem Spieltempo und die gemeinsame Last bleiben in #325 offen.
+Der lineare Speicher blieb unter 5,44 MiB. Bei 64 Soldaten waren die Prüfsummen aller ersten Wege je Raum identisch zum Vorgänger. Bei 256 Soldaten erfordern einzelne Blockaden weitere Suchen. Unter hoher konkurrierender Last mit parallelen Compilern stieg das Maximum im 256er-Lauf auf 822,96 / 537,97 ms. Die Werte pro Raum garantieren keinen gemeinsamen 100-ms-Takt. Die Wartezeit von bis zu 6,9 Sekunden bei normalem Spieltempo und die gemeinsame Last waren der Anlass für #325.
 
 Der kleine Vergleich mit 16 Soldaten misst jetzt den jeweils längsten der vier Takte. Der Median beträgt nach vollständigem Kartenwechsel 39,47 ms und bei gleicher Karte 13,75 ms. Alle 16 ursprünglichen Wegpunktlisten stimmen exakt überein.
+
+## Gemeinsame Teilwege (#325)
+
+Neue Großkarten verwenden `marchRouting: 2`. Bei einem gewöhnlichen Landmarsch darf eine Einheit bis zu 15 weitere desselben Spielers mitnehmen, wenn ihre Startpositionen und Ziele jeweils höchstens 12 m von denen der ersten Einheit entfernt liegen. Die ersten und letzten Meter prüft Rust für jeden Soldaten einzeln gegen das Gelände und dieselben Gebäude. Ein Anschluss ist erst ab 32 Zwischenpunkten möglich. Bei blockierten Anschlüssen bleibt der Marsch zur individuellen Planung offen. Jede Einheit behält einen eigenen Wegpunktstapel und ihr freies Formationsziel. Bei nachträglich gebauten Hindernissen wird der nächste Abschnitt neu geprüft.
+
+Bis 31 laufende Marschbefehle sind vier Suchen je Takt möglich, ab 32 zwei und ab 128 eine. Die Reihenfolge folgt der Taktnummer. Die Regel berücksichtigt alle laufenden Landmärsche, auch freie Direktwege. Sehr verstreute Gruppen können dadurch länger als bisher auf ihren Weg warten. Für ältere Spielstände bleiben die bisherigen Regeln erhalten. Eine abweichende Revision zwischen Spiel und Replay wird abgewiesen.
+
+### Laufzeit und tatsächlich zurückgelegte Wege
+
+```sh
+MARCH_REVISION=1 node tools/bench-march-load.mjs 32
+node tools/bench-march-load.mjs 32
+node --test tests/generated-match.test.js
+```
+
+Der Lasttest ermittelt die erste Positionsänderung je Soldat und summiert beide Raumzeiten pro Takt. Die nachgelagerte Wegprüfung zählt nicht zur gemessenen Zeit. Bei 256 Soldaten pro Raum auf dem Ryzen 7 7800X3D mit Node 26.8.1 ergab sich folgender Vergleich in einzelnen Läufen ohne zusätzlichen Lastprozess.
+
+| Regel | Letzter Start in Raum 42 / 43 | Median beider Räume | Maximalzeit beider Räume |
+| --- | ---: | ---: | ---: |
+| Revision 1 | Takt 69 / 66 | 59,41 ms | 147,44 ms |
+| Revision 2 | Takt 16 / 16 | 32,69 ms | 69,70 ms |
+
+In beiden Räumen bewegten sich die ersten 16 Soldaten eines Platzes in den Takten 1 bis 8 und die übrigen in den Takten 9 bis 16. Die letzte Gruppe lief damit nach 1,6 Sekunden Simulationszeit. Der lineare WASM-Speicher erreichte 5,375 MiB. Der Test prüft jede Verbindung bis zum genauen Ziel auf Wasser und Gebäude.
+
+Ein getrennter Test schickt 32 Soldaten um das Binnenmeer bis an ihre endgültigen Plätze. Bei Revision 1 erreichte der letzte Soldat sein Ziel im Takt 2979. Eine Vorversion mit 32 Soldaten auf derselben Route kam erst nach 3746 Takten an. Mit zwei Gruppen zu je 16 Soldaten dauerte es 2376 Takte. Das ist der Grund für die Begrenzung. Der Test prüft jeden Zielabstand mit 1 cm Toleranz. Andere Tests decken Stopp, neues Ziel, nachträglich blockierte Wege, Speichern und Replay ab.
+
+### Gleichzeitige CPU-Last
+
+```sh
+taskset -c 6 node tools/bench-march-load.mjs 32 > /tmp/march-a.log &
+taskset -c 6 node tools/bench-march-load.mjs 32 > /tmp/march-b.log
+wait
+```
+
+Zwei Prozesse auf derselben logischen CPU während eines parallelen Builds und weiterer Systemlast ergaben dieselben Wege und Starttakte. Die Mediane lagen bei 103,87 und 124,27 ms. Die Spitzen von 1607,32 und 1150,61 ms enthalten auch die Wartezeit des Prozesses. Die höchste Prozess-CPU-Zeit betrug 179,21 bzw. 196,67 ms pro Doppeltakt. Das 100-ms-Ziel ist unter dieser Last offen (#327).

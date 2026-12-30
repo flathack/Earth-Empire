@@ -48,7 +48,7 @@ export function landing(s,x,z){
   const [a,b]=new Float64Array(kernel.memory.buffer,ptr,2)
   return {x:a,z:b}
 }
-export function terrainPath(s,a,b,water=false,blocks=[]){
+export function terrainPath(s,a,b,water=false,blocks=[],followers=[]){
   worldSize(s)
   const ptr=kernel.terrain_blocks(blocks.length)
   const data=new Float64Array(kernel.memory.buffer,ptr,3*blocks.length)
@@ -56,5 +56,17 @@ export function terrainPath(s,a,b,water=false,blocks=[]){
   const count=kernel.terrain_path(a.x,a.z,b.x,b.z,water)
   if(count<0)return null
   const path=new Float64Array(kernel.memory.buffer,kernel.terrain_waypoints(),2*count)
-  return Array.from({length:count},(_,i)=>({x:path[i*2],z:path[i*2+1]}))
+  const points=Array.from({length:count},(_,i)=>({x:path[i*2],z:path[i*2+1]}))
+  // Join against the same Rust PATH and BLOCKS before another routing call.
+  // Each follower consumes its own stack. Waypoint coordinates are immutable.
+  for(const unit of followers){
+    const goal=unit.order
+    if(goal?.type!=='move'||goal.path)continue
+    const n=kernel.terrain_join(unit.x,unit.z,goal.x,goal.z)
+    if(!n)continue
+    const [x,z]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
+    goal.path=points.slice(0,n)
+    if(x!==points[0].x||z!==points[0].z)goal.path.unshift({x,z})
+  }
+  return points
 }

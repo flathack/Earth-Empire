@@ -212,6 +212,47 @@ impl Terrain {
             .map(|(path, _)| path)
     }
 
+    /// Join a just-computed land path in reverse stack order. The caller
+    /// keeps the original map and obstacle list for this entire batch.
+    /// Return the prefix length and one extra final approach point.
+    pub fn join_march(
+        &self,
+        path: &[Point],
+        start: Point,
+        goal: Point,
+        blocks: &[Obstacle],
+    ) -> Option<(usize, Point)> {
+        if path.len() < 32 {
+            return None;
+        }
+        let distance = |a: Point, b: Point| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let first = *path.last()?;
+        let last = path[0];
+        let tail = distance(last, goal);
+        if distance(start, first) > 16. || tail > 18. {
+            return None;
+        }
+        let legal = |a, b| clear(a, b, blocks, false) && self.segment(a, b, false);
+        // Keep the final approach within 5 m without rounding a free goal.
+        let fraction = if tail > 5. { 4. / tail } else { 1. };
+        let exit = if fraction == 1. {
+            last
+        } else {
+            [
+                goal[0] + (last[0] - goal[0]) * fraction,
+                goal[1] + (last[1] - goal[1]) * fraction,
+            ]
+        };
+        if !legal(exit, goal) || (exit != last && !legal(last, exit)) {
+            return None;
+        }
+        // Join ahead of the leader's first step where possible, to avoid
+        // sending the entire formation back to the leader's starting point.
+        let i = (path.len() - 8..path.len())
+            .find(|&i| distance(start, path[i]) > 0.7 && legal(start, path[i]))?;
+        Some((i + 1, exit))
+    }
+
     /// Check all possible final connections in one search. A disconnected
     /// stretch of water should not cause a full A* pass for each candidate.
     fn route(
@@ -492,6 +533,38 @@ mod tests {
             map.path(end, start, false, &buildings),
             map.path(end, start, false, &buildings[..buildings.len() - 1])
         );
+    }
+
+    #[test]
+    fn formation_connectors_check_both_ends_of_the_shared_route() {
+        let map = Terrain::new(3, 7, 2, 42).unwrap();
+        let start = [-365., -1.];
+        let goal = [365., -1.];
+        let mut blocks = vec![[0., 0., 6.]];
+        let path = map.path(start, goal, false, &blocks).unwrap();
+        let follower = [-365.125, 4.];
+        let end = [365.375, 4.];
+        let (n, exit) = map.join_march(&path, follower, end, &blocks).unwrap();
+        assert!(n > 300 && n <= path.len());
+        let mut a = follower;
+        for b in path[..n].iter().rev().copied().chain([exit, end]) {
+            assert!(map.segment(a, b, false) && clear(a, b, &blocks, false));
+            a = b;
+        }
+        assert!(map.join_march(&path, [0., 100.], end, &blocks).is_none());
+        assert!(
+            map.join_march(&path, follower, [400., 4.], &blocks)
+                .is_none()
+        );
+        assert!(
+            map.join_march(&path[..15], follower, end, &blocks)
+                .is_none()
+        );
+        blocks.push([follower[0], follower[1], 1.]);
+        assert!(map.join_march(&path, follower, end, &blocks).is_none());
+        blocks.pop();
+        blocks.push([(exit[0] + end[0]) / 2., (exit[1] + end[1]) / 2., 0.6]);
+        assert!(map.join_march(&path, follower, end, &blocks).is_none());
     }
 
     #[test]

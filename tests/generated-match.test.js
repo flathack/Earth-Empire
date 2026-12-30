@@ -193,9 +193,10 @@ test('saved precision rules preserve diagonal attacks, old rooms retain cell sig
 })
 
 test('eight seats resume staggered long marches with waypoints and replay older matches',t=>{
-  for(const paced of [true,false]){
+  for(const paced of [2,1,0]){
     const game=createGame(8,{...options,mapSize:7})
-    assert.equal(game.marchRouting,1)
+    assert.equal(game.marchRouting,2)
+    if(paced)game.marchRouting=paced
     if(!paced)delete game.marchRouting
     const soldiers=game.players.map((_,owner)=>{
       const unit=game.entities.find(e=>e.owner===owner&&e.type==='soldier')
@@ -222,12 +223,64 @@ test('eight seats resume staggered long marches with waypoints and replay older 
     }
     const loaded=restore(t,data)
     const broken=structuredClone(loaded)
-    broken.game.marchRouting=paced?2:1
+    broken.game.marchRouting=paced?3:1
     assert.throws(()=>checkSave(broken),/Marschversion/)
     tick(data)
     tick(loaded)
     assert.deepEqual(loaded.game,game)
     assert.deepEqual(replay(loaded.replay,game.tick),game)
     assert.ok(soldiers.every(u=>u.order.path.length>300&&u.order.waypoints.length===1))
+  }
+})
+
+test('shared march stacks survive reload, cancellation and individual retargeting',t=>{
+  const game=createGame(2,{...options,mapSize:7})
+  const base=game.entities.find(e=>e.type==='soldier'&&e.owner===0)
+  const units=Array.from({length:8},(_,i)=>({...base,id:game.nextId++,x:-365+i%4*1.65,z:Math.floor(i/4)*1.65}))
+  game.entities.push(...units)
+  const data=room(game)
+  order(data,{type:'move',ids:units.map(e=>e.id),x:365.375,z:-.375})
+  tick(data)
+  assert.ok(units.every(e=>e.order.path.length>300))
+  const [leader,other,stopped,redirected]=units
+  assert.notEqual(other.order.path,leader.order.path)
+  assert.ok(other.order.path.includes(leader.order.path[100]))
+  const loaded=restore(t,data)
+  for(const entry of [data,loaded]){
+    order(entry,{type:'stop',ids:[stopped.id]})
+    order(entry,{type:'move',ids:[redirected.id],x:-380.25,z:15.125})
+    for(let i=0;i<5;i++)tick(entry)
+  }
+  assert.equal(stopped.order,null)
+  assert.equal(redirected.order.x,-380.25)
+  assert.equal(redirected.order.path,undefined)
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+
+  // A new building midway through a follower's connector invalidates that
+  // leg without changing another order or losing a fractional target.
+  const goal=units[7].order,unit=units[7],next=goal.path.at(-1)
+  const house={id:game.nextId++,owner:0,type:'house',hp:100,maxHp:100,queue:[],buildLeft:0,
+    x:(unit.x+next.x)/2,z:(unit.z+next.z)/2}
+  assert.ok(Math.hypot(unit.x-house.x,unit.z-house.z)>3)
+  game.entities.push(house)
+  const previous=goal.path
+  for(let i=0;i<3&&goal.path===previous;i++)tick(data)
+  assert.equal(unit.order,goal)
+  assert.notEqual(goal.path,previous)
+  assert.ok(goal.path.length>300)
+})
+
+test('two squads reach all 32 free formation slots around the inland sea',()=>{
+  const game=createGame(2,{...options,mapSize:7})
+  const base=game.entities.find(e=>e.type==='soldier'&&e.owner===0)
+  const units=Array.from({length:32},(_,i)=>({...base,id:game.nextId++,x:-365+i%6*1.65,z:Math.floor(i/6)*1.65}))
+  game.entities=game.entities.filter(e=>e.type==='town').concat(units)
+  assert.equal(command(game,0,{type:'move',ids:units.map(u=>u.id),x:365.375,z:-.375}),null)
+  const goals=units.map(u=>({...u.order}))
+  for(let i=0;i<3000&&units.some(u=>u.order);i++)step(game)
+  for(const [i,unit] of units.entries()){
+    assert.equal(unit.order,null)
+    assert.ok(Math.hypot(unit.x-goals[i].x,unit.z-goals[i].z)<.010001)
   }
 })

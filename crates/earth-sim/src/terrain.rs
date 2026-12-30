@@ -537,6 +537,27 @@ mod wasm {
             }
         })
     }
+    // Synchronous batch only, before another operation replaces PATH or BLOCKS.
+    thread_local! { static EXIT:RefCell<[f64;2]>=const{RefCell::new([0.;2])}; }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_join(x: f64, z: f64, u: f64, v: f64) -> usize {
+        let result = ACTIVE.with_borrow(|t| {
+            let map = t.as_ref()?;
+            PATH.with_borrow(|p| {
+                BLOCKS.with_borrow(|blocks| map.join_march(p, [x, z], [u, v], blocks))
+            })
+        });
+        if let Some((count, exit)) = result {
+            EXIT.set(exit);
+            count
+        } else {
+            0
+        }
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_exit() -> *const f64 {
+        EXIT.with_borrow(|p| p.as_ptr())
+    }
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_waypoints() -> *const f64 {
         PATH.with_borrow(|p| p.as_ptr().cast())

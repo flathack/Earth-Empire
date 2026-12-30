@@ -13,11 +13,15 @@ import {formation} from '../src/traffic.js'
 // The two seeds share one WASM instance. Alternate rooms at every tick.
 const groupSize=Number(process.argv[2]??8)
 assert.ok(Number.isInteger(groupSize)&&groupSize>=8&&groupSize<=32,'expected 8–32 soldiers per seat')
+const revision=process.env.MARCH_REVISION??'2'
+assert.ok(['1','2'].includes(revision),'expected MARCH_REVISION=1 or 2')
 const memory=()=>kernel.memory.buffer.byteLength/1048576
 const before=memory()
 
 function room(seed){
   const game=createGame(8,{mapType:'generated',terrainKind:1,mapSize:7,seed})
+  if(revision==='1')game.marchRouting=1
+  assert.equal(game.marchRouting,Number(revision),'unexpected routing revision')
   const armies=game.players.map((_,owner)=>{
     const home=game.entities.find(e=>e.owner===owner&&e.type==='town')
     const template=game.entities.find(e=>e.owner===owner&&e.type==='soldier')
@@ -44,20 +48,30 @@ function room(seed){
     return {owner,orders,cmd}
   })
   const orders=armies.flatMap(a=>a.orders)
-  return {game,armies,orders,fog:updateVision(game),pending:orders.length,ticks:[]}
+  return {game,armies,orders,fog:updateVision(game),pending:orders.length,stationary:orders.length,ticks:[]}
 }
 
 function advance(room){
-  const {game,armies,orders,ticks}=room
+  const {game,armies,ticks}=room
   const start=process.cpuUsage()
   const t=performance.now()
-  if(!ticks.length)for(const {owner,cmd} of armies)assert.equal(command(game,owner,cmd),null)
+  if(!ticks.length)for(const army of armies)army.result=command(game,army.owner,army.cmd)
   step(game)
   room.fog=updateVision(game,room.fog)
   const ms=performance.now()-t
   const {user,system}=process.cpuUsage(start)
+  ticks.push({ms,cpuMs:(user+system)/1000,MiB:memory()})
+}
+
+function inspect(room){
+  const {game,armies,orders,ticks}=room
+  if(ticks.length===1)for(const army of armies)assert.equal(army.result,null)
   for(const entry of orders){
-    const {unit,goal}=entry
+    const {unit,goal,origin}=entry
+    if(!entry.movedAt&&(unit.x!==origin.x||unit.z!==origin.z)){
+      entry.movedAt=game.tick
+      room.stationary--
+    }
     const order=unit.order
     assert.equal(order?.type,'move')
     assert.equal(order.x,goal.x)
@@ -70,8 +84,9 @@ function advance(room){
     entry.path=order.path.slice()
     room.pending--
   }
-  ticks.push({ms,cpuMs:(user+system)/1000,pending:room.pending,MiB:memory()})
-  assert.ok(ticks.length<=orders.length*2,'route queue did not drain')
+  ticks.at(-1).pending=room.pending
+  if(!room.pending)room.routedAt??=game.tick
+  assert.ok(ticks.length<=orders.length*2,'route queue did not drain or units did not start moving')
 }
 
 // Independently check every leg after timing, including the final approach
@@ -95,17 +110,32 @@ function verify(game,orders){
   }
 }
 
-const rooms=[room(42),room(43)]
-while(rooms.some(r=>r.pending))for(const r of rooms)if(r.pending)advance(r)
-console.log(cpus()[0].model,process.version,{groupSize,rooms:rooms.length,initialMiB:before})
-for(const {game,orders,ticks} of rooms){
-  verify(game,orders)
+function timing(ticks){
   const sorted=ticks.map(t=>t.ms).sort((a,b)=>a-b)
   const percentile=q=>Number(sorted[Math.ceil(sorted.length*q)-1].toFixed(2))
+  return {ticks:ticks.length,medianMs:percentile(.5),p95Ms:percentile(.95),maxMs:percentile(1),
+    over100ms:sorted.filter(ms=>ms>100).length,maxCpuMs:Math.max(...ticks.map(t=>t.cpuMs))}
+}
+
+const rooms=[room(42),room(43)],combined=[]
+// Keep both rooms running even when one formation finishes planning earlier.
+// Inspect paths and positions only after both rooms have completed the tick.
+while(rooms.some(r=>r.pending||r.stationary)){
+  for(const r of rooms)advance(r)
+  const [a,b]=rooms.map(r=>r.ticks.at(-1))
+  combined.push({ms:a.ms+b.ms,cpuMs:a.cpuMs+b.cpuMs})
+  for(const r of rooms)inspect(r)
+}
+console.log(cpus()[0].model,process.version,{groupSize,rooms:rooms.length,initialMiB:before})
+console.log({combined:timing(combined)})
+for(const {game,orders,armies,ticks,routedAt} of rooms){
+  verify(game,orders)
   const paths=orders.map(({origin,goal,path})=>[origin,goal,path])
-  console.log({seed:game.settings.seed,routing:game.marchRouting??0,paths:paths.length,
-    digest:checksum(paths),ticks:ticks.length,pending:ticks.map(t=>t.pending),
-    medianMs:percentile(.5),p95Ms:percentile(.95),maxMs:percentile(1),
-    maxCpuMs:Math.max(...ticks.map(t=>t.cpuMs)),
-    peakMiB:Math.max(...ticks.map(t=>t.MiB))})
+  const movedBySeat=armies.map(({owner,orders})=>{
+    const moved=orders.map(e=>e.movedAt).sort((a,b)=>a-b)
+    return {seat:owner+1,firstTick:moved[0],medianTick:(moved[Math.floor((moved.length-1)/2)]+moved[Math.floor(moved.length/2)])/2,lastTick:moved.at(-1)}
+  })
+  console.log({seed:game.settings.seed,routing:game.marchRouting,paths:paths.length,
+    digest:checksum(paths),...timing(ticks),routedAt,pending:ticks.map(t=>t.pending),
+    movedBySeat,peakMiB:Math.max(...ticks.map(t=>t.MiB))})
 }

@@ -128,16 +128,38 @@ fn behaviour_respects_sight_range_and_post() {
     assert!(scout_offset(STAND, 1., 1., 0, false).is_nan());
 }
 
-/// Large map routing v1. Round robin across seats, stable entity order within
+/// Keep each convoy small enough to limit congestion at shared turns.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn march_follower(start_distance: f64, goal_distance: f64) -> bool {
+    (0.0..=12.0).contains(&start_distance) && (0.0..=12.0).contains(&goal_distance)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn march_group_size() -> u32 {
+    16
+}
+
+/// Large map routing. Round robin across seats, stable entity order within
 /// each seat. The clock is the match tick, never elapsed host time.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn march_route_seat(tick: u32, mask: u32, issued: u32, previous: u32) -> u32 {
-    const LIMIT: u32 = 4;
-    if issued >= LIMIT || mask & 255 == 0 {
+pub extern "C" fn march_route_seat(
+    tick: u32,
+    mask: u32,
+    issued: u32,
+    previous: u32,
+    marches: u32,
+) -> u32 {
+    // A group permit can start up to 16 units, including their join checks.
+    let limit = match marches {
+        0..=31 => 4,
+        32..=127 => 2,
+        _ => 1,
+    };
+    if issued >= limit || mask & 255 == 0 {
         return 8;
     }
     let start = if issued == 0 {
-        tick.wrapping_sub(1).wrapping_mul(LIMIT)
+        tick.wrapping_sub(1).wrapping_mul(limit)
     } else {
         previous.wrapping_add(1)
     };
@@ -150,13 +172,19 @@ pub extern "C" fn march_route_seat(tick: u32, mask: u32, issued: u32, previous: 
 #[test]
 fn march_route_slots_alternate_full_tables_and_reuse_spare_capacity() {
     for turn in 1..=4 {
+        assert_eq!(march_route_seat(turn, 255, 0, 8, 128), turn - 1);
+        assert_eq!(march_route_seat(turn, 255, 1, turn - 1, 128), 8);
+        let first = march_route_seat(turn, 255, 0, 8, 32);
+        assert_eq!(first, (turn - 1) * 2);
+        assert_eq!(march_route_seat(turn, 255, 1, first, 32), first + 1);
+        assert_eq!(march_route_seat(turn, 255, 2, first + 1, 32), 8);
         let mut previous = 8;
         for i in 0..4 {
-            previous = march_route_seat(turn, 255, i, previous);
+            previous = march_route_seat(turn, 255, i, previous, 0);
             assert_eq!(previous, ((turn - 1) * 4 + i) % 8);
-            assert_eq!(march_route_seat(turn, 4, i, 2), 2);
+            assert_eq!(march_route_seat(turn, 4, i, 2, 0), 2);
         }
-        assert_eq!(march_route_seat(turn, 255, 4, previous), 8);
-        assert_eq!(march_route_seat(turn, 0, 0, 8), 8);
+        assert_eq!(march_route_seat(turn, 255, 4, previous, 0), 8);
+        assert_eq!(march_route_seat(turn, 0, 0, 8, 0), 8);
     }
 }

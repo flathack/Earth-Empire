@@ -12,7 +12,8 @@ function march(cold,paced=true){
   if(cold)worldSize({...settings,mapPlayers:4,seed:44})
   if(cold)worldSize({...settings,mapPlayers:4,seed:43})
   const game=createGame(4,settings)
-  if(!paced)delete game.marchRouting
+  if(paced)game.marchRouting=1 // historical digest before shared routes
+  else delete game.marchRouting
   const armies=game.players.map((_,owner)=>{
     const x=[-365,365,0,0][owner],z=[0,0,-365,365][owner]
     const units=Array.from({length:4},(_,i)=>({
