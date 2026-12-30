@@ -4,6 +4,7 @@ import {catalogue} from './army.js'
 const defaults={music:18,ambient:28,effects:55,ui:35,voice:0}
 const moveKinds=[null,'oar','transport','warship','siege','hooves','elephant']
 const shotKinds=[null,'strike','cannon','ram']
+const disasterKinds=new Map([['firestorm',1],['earthquake',2],['hurricane',3],['volcano',4],['malaria',5],['plague',6]])
 const unitObjects=new Map([...catalogue('AoC').byId].map(([id,u])=>[id,u.object]))
 export function audioSettings(value){
   const settings={mute:value?.mute===true,captions:value?.captions===true}
@@ -29,15 +30,19 @@ export function sounds(before,state,player,listener){
   const old=contacts(before.entities),now=contacts(state.entities)
   const {x,z,distance,yaw}=listener
   const best=new Map()
+  function keep(kind,gain,pan,priority){
+    const tier=kernel.sound_event_priority(priority)
+    if(!tier||!gain)return
+    const rank=tier+gain
+    // Cooldowns are shared by category. Keep the loudest representative
+    // so three alerts cannot displace every other type of event.
+    if(!best.has(kind)||rank>best.get(kind).rank)best.set(kind,{kind,gain,pan,rank})
+  }
   function emit(e,kind,priority){
     const dx=e.x-x,dz=e.z-z
     const gain=kernel.sound_gain(dx,dz,distance)
     if(!gain)return
-    const pan=kernel.sound_pan(dx,dz,yaw,distance)
-    const rank=priority+gain
-    // Cooldowns are shared by category. Keep the loudest representative
-    // so three alerts cannot displace every other type of event.
-    if(!best.has(kind)||rank>best.get(kind).rank)best.set(kind,{kind,gain,pan,rank})
+    keep(kind,gain,kernel.sound_pan(dx,dz,yaw,distance),priority)
   }
   for(const e of now.values()){
     const last=old.get(e.id)
@@ -46,8 +51,13 @@ export function sounds(before,state,player,listener){
       const shotKind=shotKinds[kernel.sound_shot_kind(!!e.warRaft,e.frigateLevel??0,object,!!e.shot.flight)]
       if(shotKind)emit(e,shotKind,4)
     }
-    if(!last||last.owner!==e.owner)continue
+    if(!last)continue
+    if(last.owner!==e.owner){
+      emit(e,'convert',4)
+      continue
+    }
     if(e.owner===player&&e.hp<last.hp)emit(e,'alarm',5)
+    if((e.shaken??0)>(last.shaken??0))emit(e,'cry',4)
     if(e.owner===player&&last.buildLeft&&!e.buildLeft)emit(e,'complete',3)
     else if(e.buildLeft<last.buildLeft&&(state.tick+e.id)%6===0)emit(e,'work',1)
     if(e.type==='villager'&&e.owner===player&&e.load>(last.load??0))emit(e,'work',1)
@@ -56,6 +66,24 @@ export function sounds(before,state,player,listener){
       const cadence=move?kernel.sound_move_cadence(move):0
       if(cadence&&(state.tick+e.id)%cadence===0)emit(e,moveKinds[move],2)
     }
+  }
+  const priorDisasters=before.disasters??[]
+  for(const [i,d] of (state.disasters??[]).entries()){
+    const code=disasterKinds.get(d.kind)??0
+    const cadence=kernel.sound_disaster_cadence(code)
+    if(!cadence)continue
+    const fresh=!priorDisasters.some(p=>p.kind===d.kind&&Math.hypot(p.x-d.x,p.z-d.z)<.5)
+    if(fresh||(state.tick+i)%cadence===0)emit(d,'disaster',4)
+  }
+  const oldPlayer=before.players?.[player],nowPlayer=state.players?.[player]
+  if(oldPlayer&&nowPlayer){
+    const milestone=kernel.sound_player_milestone(
+      oldPlayer.epoch??0,nowPlayer.epoch??0,
+      oldPlayer.tech?.length??0,nowPlayer.tech?.length??0,
+      oldPlayer.upgrades?.length??0,nowPlayer.upgrades?.length??0
+    )
+    if(milestone===2)keep('epoch',.85,0,5)
+    else if(milestone===1)keep('research',.7,0,3)
   }
   return [...best.values()].sort((a,b)=>b.rank-a.rank).slice(0,3)
 }

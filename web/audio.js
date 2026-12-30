@@ -2,10 +2,13 @@ import {audioSettings,availableSlot,sounds} from './sound-events.js'
 import {instruments} from './instruments.js'
 
 const labels={music:'Musik',ambient:'Umgebung',effects:'Effekte',ui:'Bedienung',voice:'Sprache'}
-const captions={alarm:'Wir werden angegriffen!',complete:'Gebäude fertig.',strike:'Kampf',
-  cannon:'Geschützfeuer',ram:'Rammbockstoß',work:'Arbeit',oar:'Ruderschlag',
+const captions={alarm:'Wir werden angegriffen!',complete:'Gebäude fertig.',
+  epoch:'Neue Epoche erreicht.',research:'Forschung abgeschlossen.',
+  disaster:'Naturkatastrophe',cry:'Schlachtruf',convert:'Bekehrung',
+  strike:'Kampf',cannon:'Geschützfeuer',ram:'Rammbockstoß',work:'Arbeit',oar:'Ruderschlag',
   transport:'Ruderschlag des Transportboots',warship:'Kriegsschiff auf Fahrt',
   siege:'Rollendes Belagerungsgerät',hooves:'Hufschlag',elephant:'Elefantenschritt'}
+const cooldowns={alarm:2,epoch:2,disaster:1.1,research:.45,convert:.45,cry:.45,ui:.08}
 const key='earth.audio.v1'
 const $=id=>document.getElementById(id)
 
@@ -68,7 +71,7 @@ export function gameAudio(t,listener){
     if(voicePending){const kind=voicePending;voicePending=null;playVoice(kind)}
   }
   async function loadRecorded(context){
-    const names=['alarm','ambient','cannon','complete','elephant','hooves','music','oar','ram','siege','strike','transport','ui','warship','work']
+    const names=['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','transport','ui','warship','work']
     const entries=await Promise.all(names.map(async name=>{
       const response=await fetch('/audio/'+name+'.ogg')
       if(!response.ok)throw Error('audio '+name)
@@ -144,7 +147,7 @@ export function gameAudio(t,listener){
     if(!current[bus]||ctx.currentTime<(recent.get(kind)??0))return
     const slot=availableSlot(active,rank)
     if(slot<0)return
-    recent.set(kind,ctx.currentTime+(kind==='alarm'?2:kind==='ui'?.08:.14))
+    recent.set(kind,ctx.currentTime+(cooldowns[kind]??.14))
     const source=sourceFor(kind)
     const level=ctx.createGain(),stereo=ctx.createStereoPanner()
     level.gain.value=gain

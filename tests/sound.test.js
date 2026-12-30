@@ -100,6 +100,55 @@ test('work, launch, boat, vehicles, mounts and completion use only current obser
   assert.deepEqual(sounds(before,next(unit,{...foe,hp:80}),0,eye),[])
 })
 
+test('abilities, visible disasters, conversions and private player milestones respect visibility',()=>{
+  // Visible conversion on an existing contact emits convert; newly appearing foreign units do not.
+  assert.equal(sounds({tick:10,entities:[unit,foe]},next(unit,{...foe,owner:0}),0,eye)[0]?.kind,'convert')
+  assert.deepEqual(sounds({tick:10,entities:[unit]},next(unit,{...foe,owner:0}),0,eye),[])
+  // Battle cry emits when a visible unit newly becomes shaken, not while staying shaken or decaying.
+  assert.equal(sounds({tick:10,entities:[unit,foe]},next(unit,{...foe,shaken:15}),0,eye)[0]?.kind,'cry')
+  assert.deepEqual(sounds({tick:10,entities:[unit,{...foe,shaken:15}]},next(unit,{...foe,shaken:14}),0,eye),[])
+  // Visible disasters emit immediately on spawn and every 12 ticks thereafter, respecting stereo/range.
+  for(const kind of ['firestorm','earthquake','hurricane','volcano','malaria','plague']){
+    const fresh=sounds({tick:10,entities:[unit],disasters:[]},{tick:11,entities:[unit],disasters:[{x:8,z:0,kind}]},0,eye)
+    assert.equal(fresh[0]?.kind,'disaster',kind)
+    assert.ok(fresh[0].pan>0)
+    const ongoingSilent=sounds({tick:10,entities:[unit],disasters:[{x:8,z:0,kind}]},{tick:11,entities:[unit],disasters:[{x:8,z:0,kind}]},0,eye)
+    assert.deepEqual(ongoingSilent,[])
+    const ongoingCadence=sounds({tick:11,entities:[unit],disasters:[{x:8,z:0,kind}]},{tick:12,entities:[unit],disasters:[{x:8,z:0,kind}]},0,eye)
+    assert.equal(ongoingCadence[0]?.kind,'disaster',kind+' cadence')
+    const outOfRange=sounds({tick:10,entities:[unit],disasters:[]},{tick:11,entities:[unit],disasters:[{x:120,z:0,kind}]},0,eye)
+    assert.deepEqual(outOfRange,[])
+  }
+  // Private milestones emit centered audio only for own player progress.
+  const basePlayer={epoch:3,tech:[],upgrades:[]}
+  const epochUp=sounds(
+    {tick:10,entities:[unit],players:[basePlayer,null]},
+    {tick:11,entities:[unit],players:[{...basePlayer,epoch:4,tech:['t1']},null]},
+    0,eye
+  )
+  assert.equal(epochUp[0]?.kind,'epoch')
+  assert.equal(epochUp[0]?.pan,0)
+  const techUp=sounds(
+    {tick:10,entities:[unit],players:[basePlayer,null]},
+    {tick:11,entities:[unit],players:[{...basePlayer,tech:['t1']},null]},
+    0,eye
+  )
+  assert.equal(techUp[0]?.kind,'research')
+  assert.equal(techUp[0]?.pan,0)
+  const upgradeUp=sounds(
+    {tick:10,entities:[unit],players:[basePlayer,null]},
+    {tick:11,entities:[unit],players:[{...basePlayer,upgrades:['bowman']},null]},
+    0,eye
+  )
+  assert.equal(upgradeUp[0]?.kind,'research')
+  // Foreign or non-consecutive player state never leaks milestones.
+  assert.deepEqual(sounds(
+    {tick:10,entities:[unit],players:[basePlayer,{epoch:3,tech:[],upgrades:[]}]},
+    {tick:11,entities:[unit],players:[basePlayer,{epoch:4,tech:['t1'],upgrades:['bowman']}]},
+    0,eye
+  ),[])
+})
+
 for(const profile of ['EE','AoC'])test(profile+' limits simultaneous volleys from the 2,048-soldier fixture',()=>{
   const {game,fog,lobby}=fixture(profile)
   game.teams=lobby
@@ -142,7 +191,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
   const manifest=JSON.parse(readFileSync(new URL('../web/audio/manifest.json',import.meta.url),'utf8'))
   assert.equal(manifest.version,1)
   assert.equal(manifest.voices.length,4)
-  assert.equal(manifest.recordings.length,15)
+  assert.equal(manifest.recordings.length,20)
   assert.match(manifest.generator.name,/Piper/)
   const check=entries=>{
     for(const entry of entries){
@@ -161,7 +210,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
     assert.match(voice.modelSource,/huggingface\.co\/rhasspy\/piper-voices/)
   }
   assert.deepEqual(manifest.recordings.map(entry=>entry.kind).sort(),
-    ['alarm','ambient','cannon','complete','elephant','hooves','music','oar','ram','siege','strike','transport','ui','warship','work'])
+    ['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','transport','ui','warship','work'])
   for(const recording of manifest.recordings)assert.match(recording.source,/instrument/i)
   check(manifest.voices)
   check(manifest.recordings)

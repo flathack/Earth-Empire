@@ -18,7 +18,7 @@ export function instruments(context){
   function bell(f){
     return buffer(.48,t=>(.38*tone(f,t)+.12*tone(2.01*f,t)+.06*tone(3.08*f,t))*Math.exp(-10*t))
   }
-  let wind=0,wash=0,boom=0,hull=0,wake=0,splash=0,rumble=0,wood=0,step=0
+  let wind=0,wash=0,boom=0,hull=0,wake=0,splash=0,rumble=0,wood=0,step=0,storm=0,crackle=0
   const ambient=buffer(7,(t,n)=>{
     wind=.982*wind+.018*n
     return wind*(.6+.24*tone(2/7,t)+.12*tone(5/7,t))
@@ -84,6 +84,40 @@ export function instruments(context){
         const u=t-at
         if(u<0)continue
         out+=gain*(.48*tone(58-18*u,u)*Math.exp(-11*u)+.28*step*Math.exp(-18*u))
+      }
+      return out
+    }),
+    disaster:buffer(.96,(t,n)=>{
+      const env=Math.sin(Math.PI*t/.96)
+      storm=.94*storm+.06*n
+      crackle=.62*crackle+.38*n
+      return env*(.66*storm+.18*tone(46+8*Math.sin(tau*1.5*t),t)+.09*crackle*Math.sin(tau*9*t))
+    }),
+    cry:buffer(.68,(t,n)=>{
+      const attack=Math.min(1,t*28),decay=Math.exp(-2.8*Math.max(0,t-.12))
+      const f=220*(1+.03*Math.sin(tau*5*t)-.04*Math.exp(-18*t))
+      return attack*decay*(.28*tone(f,t)+.2*tone(1.5*f,t)+.12*tone(2*f,t)+.05*tone(3*f,t)+.03*n*Math.exp(-10*t))
+    }),
+    convert:buffer(.78,(t)=>{
+      const env=Math.min(1,t*14)*Math.exp(-3.4*t)
+      const shimmer=.82+.18*Math.sin(tau*6.5*t)
+      return env*shimmer*(.24*tone(392,t)+.18*tone(587.33,t)+.14*tone(784,t)+.08*tone(1174.66,t))
+    }),
+    research:buffer(.64,(t)=>{
+      let out=0
+      for(const [at,f,g] of [[0,659.25,.32],[.14,880,.36]]){
+        const u=t-at
+        if(u<0)continue
+        out+=g*Math.min(1,u*60)*Math.exp(-6.5*u)*(tone(f,u)+.3*tone(2.005*f,u)+.12*tone(3.01*f,u))
+      }
+      return out
+    }),
+    epoch:buffer(1.15,(t)=>{
+      let out=0
+      for(const [at,f,g] of [[0,293.66,.26],[.18,440,.28],[.38,587.33,.34]]){
+        const u=t-at
+        if(u<0)continue
+        out+=g*Math.min(1,u*45)*Math.exp(-3.2*u)*(tone(f,u)+.36*tone(2*f,u)+.18*tone(3.003*f,u))
       }
       return out
     })}
