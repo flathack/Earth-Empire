@@ -115,7 +115,10 @@ export function createGame(count=2,input,scenario) {
     }
   }
   if(layout.generator)game.mapGenerator=layout.generator
-  if(isGenerated(settings)&&settings.mapSize>=6)game.contactVision=1
+  if(isGenerated(settings)&&settings.mapSize>=6){
+    game.contactVision=1
+    game.marchRouting=1
+  }
   // Keep the original allocation sequence for camps and recruited units.
   let wildlife=-2
   for(const [type,x,z] of layout.resources){
@@ -665,7 +668,7 @@ function detour(nav,start,end){
   return Array.from(path,index=>({...nav.nodes[index]}))
 }
 
-function approach(nav,unit,target,reach) {
+function approach(nav,unit,target,reach,permits) {
   const order=unit.order
   if (target===order) {
     // A formation slot can fall inside a building. Stop at its perimeter.
@@ -686,6 +689,7 @@ function approach(nav,unit,target,reach) {
   else {
     let waypoint=order.path?.at(-1)
     if (!waypoint || !clear(nav,unit,waypoint)) {
+      if(permits&&!permits.has(unit))return null
       order.path=route(nav,unit,target)
       waypoint=order.path?.at(-1)
       if (!waypoint) {unit.order=null;return false}
@@ -899,7 +903,42 @@ function joinCrew(game,nav,teams,site,worker){
   crew.push(worker)
 }
 
-function work(game,e,byId,nav,repairs,sites,zones,grid,contacts) {
+// Select only obstructed marches. The unmodified order is the queue entry,
+// so cancelling, replacing, saving or resuming needs no extra stored state.
+// Each seat offers its first waiting unit before any seat takes a second.
+function routePermits(game){
+  if(game.marchRouting!==1)return null
+  const queues=game.players.map(()=>[])
+  let mask=0
+  for(const unit of game.entities){
+    const a=unit.order
+    if(!unit.hp||a?.type!=='move'||!queues[unit.owner]||!mobile(unit))continue
+    queues[unit.owner].push(unit)
+    mask|=1<<unit.owner
+  }
+  const permits=new Set()
+  let previous=8
+  while(mask){
+    const owner=kernel.march_route_seat(game.tick,mask,permits.size,previous)
+    if(owner===8)break
+    const queue=queues[owner],nav=navigation(game,owner)
+    let i=0
+    for(;i<queue.length;i++){
+      const e=queue[i],a=e.order
+      const next=a.detour?.at(-1)??a.path?.at(-1)
+      if(!(a.blocked>=3)&&(next&&clear(nav,e,next)||clear(nav,e,a)))continue
+      permits.add(e)
+      previous=owner
+      i++
+      break
+    }
+    if(i===queue.length)mask&=~(1<<owner)
+    else queues[owner]=queue.slice(i)
+  }
+  return permits
+}
+
+function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
   if(a.type==='heal'){
@@ -913,6 +952,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts) {
     if(a.automatic&&a.engage&&!a.guard){e.order=null;return}
     const {x,z}=e
     if(grid&&a.blocked>=3){
+      if(permits&&!permits.has(e))return
       delete a.blocked
       delete a.lane
       delete a.wideLane
@@ -927,9 +967,13 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts) {
         // route around both to the actual destination, skipping the blocked node.
         const occupied=obstacles.some(b=>distance(goal,b)<.7)
         if(game.movement>=5&&goal!==a&&occupied){
+          permits?.delete(e)
           a.detour=detour(local,e,a)
           if(a.detour)delete a.path
-        }else if(!occupied&&!clear(local,e,goal))a.detour=route(local,e,goal)
+        }else if(!occupied&&!clear(local,e,goal)){
+          permits?.delete(e)
+          a.detour=route(local,e,goal)
+        }
       }
     }
     let crossing
@@ -948,17 +992,21 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts) {
     if(a.detour?.length){
       if(approach(nav,e,via,.01))a.detour.pop()
     }else if(crossing)approach(nav,e,crossing,.01)
-    else if(approach(nav,e,a,0.01)){
-      const mode=kernel.march_arrival(!!a.waypoints?.length,!!a.guard,!!a.patrol)
-      if(mode===1)return
-      if(mode===2){
-        const {x,z,index,count}=a.patrol
-        e.order={type:'move',x,z,engage:true,patrol:{x:a.x,z:a.z,index,count}}
-        if(count>1&&hasRiver(game.settings)&&Math.abs(e.z)>4&&Math.abs(z)>=7&&e.z*z<0)
-          assignLane(e.order,index,game.movement,count)
-        return
+    else {
+      const arrived=approach(nav,e,a,0.01,permits)
+      if(arrived===null)return
+      if(arrived){
+        const mode=kernel.march_arrival(!!a.waypoints?.length,!!a.guard,!!a.patrol)
+        if(mode===1)return
+        if(mode===2){
+          const {x,z,index,count}=a.patrol
+          e.order={type:'move',x,z,engage:true,patrol:{x:a.x,z:a.z,index,count}}
+          if(count>1&&hasRiver(game.settings)&&Math.abs(e.z)>4&&Math.abs(z)>=7&&e.z*z<0)
+            assignLane(e.order,index,game.movement,count)
+          return
+        }
+        e.order=null
       }
-      e.order=null
     }
     if(grid&&e.order)reserve(grid,e,x,z,(from,to)=>onMap(to,game.settings)&&clear(nav,from,to))
     return
@@ -1104,6 +1152,7 @@ export function step(game) {
   if(game.projectiles)impacts(game,byId,zones)
   if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour&&!isTower(e))automaticPost(e)
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
+  const permits=routePermits(game)
   const paths=new Map(),repairs=new Map(),sites=new Map(),contacts=contactIndex()
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
@@ -1121,7 +1170,7 @@ export function step(game) {
       const previous=e.order
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
       const {x,z}=e
-      work(game,e,byId,paths.get(e.owner),repairs,sites,zones,grid,contacts)
+      work(game,e,byId,paths.get(e.owner),repairs,sites,zones,grid,contacts,permits)
       if(e.x!==x||e.z!==z)contacts.moved(e)
       if(previous.type==='move'&&!e.order){
         if(previous.waypoints?.length){

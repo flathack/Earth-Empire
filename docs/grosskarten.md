@@ -29,7 +29,7 @@ Ryzen 7 7800X3D, Node.js 26.8.1, Release-WASM, Ebene mit acht Plätzen, Startwer
 | 768 m | 1844 | 3,03 ms | 1,26 ms |
 | 1024 m | 3121 | 4,79 ms | 1,92 ms |
 
-Der [Vergleich von vier gleichzeitigen Marschgruppen](umwege.md) dokumentiert die Laufzeit der Wegsuche sowie den Abgleich von 288 Land- und Wasserrouten. Der Geländecache benötigt bei 1024 m bis zu 1 MiB zusätzlich.
+Der [Vergleich von vier gleichzeitigen Marschgruppen](umwege.md) dokumentiert die Laufzeit der Wegsuche sowie den Abgleich von 288 Land- und Wasserrouten. Der Geländecache benötigt pro Karte bis zu 1 MiB zusätzlich und hält höchstens zwei Karten. Neue Großkarten verteilen lange Marschumwege auf mehrere Takte.
 
 Bei 1920 × 1080 Pixeln erreichte die Startansicht von Mittelmeer mit zwei Plätzen, Titanisch und Startwert 42 auf einer RTX 5070 Ti in Chromium mit Vulkan 60 Bilder pro Sekunde über 120 Bildintervalle. Die Messung umfasst keine Massenschlacht.
 

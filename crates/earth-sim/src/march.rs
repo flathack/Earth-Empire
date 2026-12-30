@@ -127,3 +127,36 @@ fn behaviour_respects_sight_range_and_post() {
     }
     assert!(scout_offset(STAND, 1., 1., 0, false).is_nan());
 }
+
+/// Large map routing v1. Round robin across seats, stable entity order within
+/// each seat. The clock is the match tick, never elapsed host time.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn march_route_seat(tick: u32, mask: u32, issued: u32, previous: u32) -> u32 {
+    const LIMIT: u32 = 4;
+    if issued >= LIMIT || mask & 255 == 0 {
+        return 8;
+    }
+    let start = if issued == 0 {
+        tick.wrapping_sub(1).wrapping_mul(LIMIT)
+    } else {
+        previous.wrapping_add(1)
+    };
+    (0..8)
+        .map(|offset| start.wrapping_add(offset) & 7)
+        .find(|seat| mask & (1 << seat) != 0)
+        .unwrap_or(8)
+}
+
+#[test]
+fn march_route_slots_alternate_full_tables_and_reuse_spare_capacity() {
+    for turn in 1..=4 {
+        let mut previous = 8;
+        for i in 0..4 {
+            previous = march_route_seat(turn, 255, i, previous);
+            assert_eq!(previous, ((turn - 1) * 4 + i) % 8);
+            assert_eq!(march_route_seat(turn, 4, i, 2), 2);
+        }
+        assert_eq!(march_route_seat(turn, 255, 4, previous), 8);
+        assert_eq!(march_route_seat(turn, 0, 0, 8), 8);
+    }
+}

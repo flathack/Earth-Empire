@@ -8,9 +8,11 @@ import assert from 'node:assert/strict'
 // The armies start on opposing shores, outside melee and sight range.
 const settings={mapType:'generated',terrainKind:1,mapSize:7,seed:42}
 const median=values=>values.toSorted((a,b)=>a-b)[Math.floor(values.length/2)].toFixed(2)
-function march(cold){
+function march(cold,paced=true){
+  if(cold)worldSize({...settings,mapPlayers:4,seed:44})
   if(cold)worldSize({...settings,mapPlayers:4,seed:43})
   const game=createGame(4,settings)
+  if(!paced)delete game.marchRouting
   const armies=game.players.map((_,owner)=>{
     const x=[-365,365,0,0][owner],z=[0,0,-365,365][owner]
     const units=Array.from({length:4},(_,i)=>({
@@ -22,14 +24,21 @@ function march(cold){
   game.entities=armies.flatMap(a=>a.units)
   const begin=performance.now()
   for(const a of armies)assert.equal(command(game,a.owner,a.cmd),null)
-  step(game)
-  const ms=performance.now()-begin
-  const routes=game.entities.map(e=>e.order?.path)
+  const routes=[],times=[]
+  for(let i=0;i<(paced?4:1);i++){
+    const start=i?performance.now():begin
+    step(game)
+    times.push(performance.now()-start)
+    game.entities.forEach((unit,j)=>{
+      if(unit.order?.path)routes[j]??=unit.order.path.slice()
+    })
+  }
+  const ms=Math.max(...times)
   assert.ok(routes.length===16&&routes.every(r=>r?.length>300))
   return {ms,digest:createHash('sha256').update(JSON.stringify(routes)).digest('hex')}
 }
 console.log(cpus()[0].model,process.version)
-const {digest}=march(true)
+const {digest}=march(true,false)
 // Ordered waypoints for the original A* on d9af28a.
 assert.equal(digest,'8382201290f7eca9d4e07410b5cd1de1911c5047024b875d49166fed4c0bf6d5')
 console.log('16 paths',digest)

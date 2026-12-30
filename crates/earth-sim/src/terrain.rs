@@ -543,6 +543,8 @@ mod wasm {
     }
     use super::*;
     use std::cell::RefCell;
+    // Keep the last two terrain masks for alternating multiplayer rooms.
+    thread_local! {static PREVIOUS:RefCell<Option<Terrain>>=const{RefCell::new(None)};}
     thread_local! {static ACTIVE:RefCell<Option<Terrain>>=const{RefCell::new(None)};}
 
     thread_local! {static SPAWNS:RefCell<Vec<f64>>=const{RefCell::new(Vec::new())};}
@@ -566,8 +568,28 @@ mod wasm {
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_open(kind: u32, size: u32, seats: u32, seed: u32) -> f64 {
         ACTIVE.with_borrow_mut(|current| {
-            *current = Terrain::new(kind, size, seats, seed);
-            current.as_ref().map_or(0., |t| t.width)
+            let Some(next) = Terrain::new(kind, size, seats, seed) else {
+                *current = None;
+                return 0.;
+            };
+            let width = next.width;
+            let matches = |t: &Terrain, next: &Terrain| {
+                t.kind == next.kind
+                    && t.width == width
+                    && t.starts == next.starts
+                    && t.seed == next.seed
+                    && t.climate == next.climate
+            };
+            if !current.as_ref().is_some_and(|t| matches(t, &next)) {
+                PREVIOUS.with_borrow_mut(|previous| {
+                    if previous.as_ref().is_some_and(|t| matches(t, &next)) {
+                        std::mem::swap(current, previous);
+                    } else {
+                        *previous = current.replace(next);
+                    }
+                });
+            }
+            width
         })
     }
 

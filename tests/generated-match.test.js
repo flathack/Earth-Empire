@@ -191,3 +191,43 @@ test('saved precision rules preserve diagonal attacks, old rooms retain cell sig
     assert.throws(()=>checkSave(broken),/Sichtversion/)
   }
 })
+
+test('eight seats resume staggered long marches with waypoints and replay older matches',t=>{
+  for(const paced of [true,false]){
+    const game=createGame(8,{...options,mapSize:7})
+    assert.equal(game.marchRouting,1)
+    if(!paced)delete game.marchRouting
+    const soldiers=game.players.map((_,owner)=>{
+      const unit=game.entities.find(e=>e.owner===owner&&e.type==='soldier')
+      return Object.assign(unit,{x:-365,z:owner*5-17})
+    })
+    const data=room(game)
+    data.seats=game.players.map(()=>null)
+    for(const {owner,id,z} of soldiers){
+      for(const append of [false,true]){
+        const cmd={type:'move',ids:[id],x:append?380:365.375,z:z-.375,append}
+        assert.equal(command(game,owner,cmd),null)
+        recordOrder(data,owner,data.replay.orders.length+1,cmd)
+      }
+    }
+    tick(data)
+    for(const u of soldiers){
+      assert.equal(u.order.waypoints.length,1)
+      if(!paced||u.owner<4)assert.ok(u.order.path.length>300)
+      else {
+        assert.equal(u.x,-365)
+        assert.equal(u.order.path,undefined)
+        assert.equal(u.order.blocked,undefined)
+      }
+    }
+    const loaded=restore(t,data)
+    const broken=structuredClone(loaded)
+    broken.game.marchRouting=paced?2:1
+    assert.throws(()=>checkSave(broken),/Marschversion/)
+    tick(data)
+    tick(loaded)
+    assert.deepEqual(loaded.game,game)
+    assert.deepEqual(replay(loaded.replay,game.tick),game)
+    assert.ok(soldiers.every(u=>u.order.path.length>300&&u.order.waypoints.length===1))
+  }
+})

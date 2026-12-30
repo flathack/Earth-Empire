@@ -5,6 +5,7 @@ use crate::navigation::{Obstacle, Point, clear};
 use crate::transport::shore_transfer;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+mod blocks;
 const UNIT: f64 = 0.35;
 
 // Exact lexicographic priority (cost + estimate, cost, index) in one
@@ -157,7 +158,9 @@ impl Terrain {
         }
         let steps = (length * 2.).ceil() as usize;
         let (ox, oz) = (-dz * r / length, dx * r / length);
-        (1..steps).all(|i| {
+        // Long marches across a lake fail near the middle. Probe an
+        // existing sample first, keeping the exact positions and footprint.
+        let passable = |i: usize| {
             let t = i as f64 / steps as f64;
             let x = a[0] + t * dx;
             let z = a[1] + t * dz;
@@ -165,7 +168,8 @@ impl Terrain {
                 self.height(x + s * ox, z + s * oz)
                     .is_some_and(|h| if water { h < 0. } else { h > 0. })
             })
-        })
+        };
+        (steps < 64 || passable(steps / 2)) && (1..steps).all(passable)
     }
 
     /// Find a reachable place to stop beside a freely chosen beach. Probe
@@ -237,6 +241,7 @@ impl Terrain {
         let pos = |i: usize| at(i % n, i / n);
         let axis = |v: f64| (((v + half) / stride) as usize).min(n - 1);
         let root = axis(start[0]) + n * axis(start[1]);
+        let index = blocks::Blocks::build(n, blocks);
         let mut cache = self.travel.lock().unwrap();
         let edges = cache.layer(self, water, n);
         let mut cost = vec![u32::MAX; n * n];
@@ -270,6 +275,11 @@ impl Terrain {
             if i != root && edge.0 == 0 && self.uniform_surface(a, water) {
                 *edge = (u8::MAX, u8::MAX);
             }
+            // Only the eight local edges fit the index padding. Direct
+            // paths and arbitrary final hops still use the full list.
+            let nearby = index
+                .as_ref()
+                .map_or(blocks, |grid| grid.nearby(i % n, i / n));
             for (direction, [dx, dz]) in RING.into_iter().enumerate() {
                 let x = (i % n).wrapping_add_signed(dx as isize);
                 let z = (i / n).wrapping_add_signed(dz as isize);
@@ -282,7 +292,7 @@ impl Terrain {
                     continue;
                 }
                 let b = at(x, z);
-                if !clear(a, b, blocks, false) {
+                if !clear(a, b, nearby, false) {
                     continue;
                 }
                 // The root may be anywhere inside its cell. Neither its
@@ -459,6 +469,29 @@ mod tests {
             previous = next;
         }
         assert!(map.path(start, [512.01, 325.], false, &[]).is_none());
+    }
+
+    #[test]
+    fn indexed_routes_match_full_scan_with_fractional_obstacles_and_stops() {
+        let map = Terrain::new(3, 7, 8, 42).unwrap();
+        let start = [-498.8125, -12.0007];
+        let end = [491.13, 16.081];
+        let mut buildings = vec![[0.125, 1.99, 2.45]];
+        for i in -28..=28 {
+            let x = 16. * f64::from(i);
+            buildings.push([x + 0.125, 1. + 0.027 * x, 1.5]);
+            buildings.push([x - 0.498, 12. + 0.027 * x, 4.1]);
+        }
+        let indexed = map.path(start, end, false, &buildings).unwrap();
+        assert!(indexed.len() > 400);
+        // An out-of-bounds sentinel forces the old full scan without
+        // changing any collision test on this map.
+        buildings.push([900., 900., 1.]);
+        assert_eq!(map.path(start, end, false, &buildings).unwrap(), indexed);
+        assert_eq!(
+            map.path(end, start, false, &buildings),
+            map.path(end, start, false, &buildings[..buildings.len() - 1])
+        );
     }
 
     #[test]
