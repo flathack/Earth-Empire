@@ -35,7 +35,7 @@ impl Component {
             Self::Movement => 8,
             Self::Scenario => 3,
             Self::Transport => 5,
-            Self::Construction | Self::Faith => 2,
+            Self::Construction | Self::Faith | Self::Heroes => 2,
             Self::Forts => 4,
             _ => 1,
         };

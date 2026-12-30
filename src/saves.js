@@ -13,7 +13,8 @@ import {citizenHealth} from './medicine.js'
 import {available,enabled,techById} from '../web/research.js'
 import {validHolds} from './transport.js'
 import {attributes,levels,line,value} from '../web/attributes.js'
-import {catalogue,warrior} from '../web/army.js'
+import {catalogue} from '../web/army.js'
+import {warriors,warriorRank,isWarrior,nextWarrior} from '../web/warriors.js'
 import {plainsLayout,generatedMap} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
@@ -115,9 +116,15 @@ function validLevels(unit,n){
 }
 
 function validHeroes(game){
-  const owners=new Set()
-  function reserve(owner){
-    if(game.heroes!==1||game.scenario||!Number.isInteger(owner)||!(game.players?.[owner]?.epoch>=warrior.from)||owners.has(owner))return false
+  const owners=new Set(),pending=new Set()
+  const current=[]
+  for(const [owner,p] of (game.players??[]).entries()){
+    const rank=warriorRank(game,owner)
+    if(Array.isArray(p?.upgrades)&&p.upgrades.some(isWarrior)&&(!rank||game.scenario))return false
+    current.push(warriors[rank-3])
+  }
+  function reserve(owner,id){
+    if(game.scenario||!Number.isInteger(owner)||current[owner]?.id!==id||owners.has(owner))return false
     owners.add(owner)
     return true
   }
@@ -125,16 +132,31 @@ function validHeroes(game){
     if(!e)return false
     for(const unit of [e,...(Array.isArray(e.passengers)?e.passengers:[])]){
       if(!unit)return false
-      if(unit.unit!==warrior.id)continue
-      if(unit.type!=='soldier'||!reserve(unit.owner)||unit.maxHp!==warrior.hp||
+      if(!isWarrior(unit.unit))continue
+      if(unit.type!=='soldier'||!reserve(unit.owner,unit.unit)||unit.maxHp!==current[unit.owner].hp||
          !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false
     }
     for(const q of Array.isArray(e.queue)?e.queue:[]){
       if(!q)return false
-      if(q.unit!==warrior.id)continue
-      if(!['town','capital'].includes(e.type)||!reserve(e.owner)||q.kind!=='soldier'||
-        q.total!==warrior.ticks||!Number.isInteger(q.left)||q.left<1||q.left>q.total||
-        !q.paid||Object.keys(q.paid).length!==2||q.paid.food!==warrior.price.food||q.paid.iron!==warrior.price.iron)return false
+      if(!isWarrior(q.unit)){
+        if(q.trainedAs!==undefined)return false
+        continue
+      }
+      if(!['town','capital'].includes(e.type)||!current[e.owner]||!Number.isInteger(e.owner)||game.scenario||
+         !Number.isInteger(q.left)||q.left<1||q.left>q.total||!q.paid)return false
+      if(q.kind==='upgrade'){
+        const next=nextWarrior(game,e.owner)
+        if(pending.has(e.owner)||next?.id!==q.unit||q.trainedAs!==undefined||
+          q.total!==next.upgrade.ticks||Object.keys(q.paid).length!==1||q.paid.gold!==next.upgrade.price.gold)return false
+        pending.add(e.owner)
+      }else{
+        if(q.kind!=='soldier'||!reserve(e.owner,q.unit))return false
+        const tier=current[e.owner]
+        const paid=q.trainedAs===undefined?tier:warriors.find(w=>w.id===q.trainedAs)
+        if(!paid||paid.from<game.settings.startEpoch||q.trainedAs!==undefined&&paid.from>=tier.from||
+          q.total!==paid.ticks||Object.keys(q.paid).length!==2||
+          q.paid.food!==paid.price.food||q.paid.iron!==paid.price.iron)return false
+      }
     }
   }
   return true

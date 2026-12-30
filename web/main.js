@@ -29,7 +29,8 @@ import {portrait as wonderPortrait} from './portraits.js'
 import {buildingCosts,refund,repairEstimate} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
-import {warrior,canTrainWarrior,catalogue,productionOptions,canBuildRange} from './army.js'
+import {warriors,warriorRank,canTrainWarrior,nextWarrior} from './warriors.js'
+import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
@@ -551,8 +552,11 @@ function refresh(){
     Object.values(p.improvements).map(r=>r.levels).join(','):''
   const wall=e?.type==='wall'&&e.owner===player&&ids.length===1&&[3,4].includes(game.forts)
   const gate=wall&&gateStatus(game,e)
-  const heroReady=e&&isTown(e.type)&&canTrainWarrior(game,player)
-  const signature=[heroReady,gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const heroSite=e&&e.owner===player&&isTown(e.type)
+  const heroReady=heroSite&&canTrainWarrior(game,player)
+  const successor=heroSite&&nextWarrior(game,player)
+  const promoting=successor&&game.entities.some(site=>site.owner===player&&site.queue?.some(q=>q.kind==='upgrade'&&q.unit===successor.id))
+  const signature=[heroReady,successor?.id,promoting,gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
@@ -759,7 +763,15 @@ function refresh(){
     const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}),'villager')
     train.disabled=free<1
     train.title=civil.ticks/10+' s'
+    if(successor&&!promoting){
+      const label=t('Aufwerten')+' · '+successor[lang]+' · '+successor.upgrade.price.gold+' '+names.gold
+      const promote=action('improve',label,()=>send('upgrade',{kind:successor.id}),successor.id)
+      promote.id='upgrade-warrior'
+      promote.className='upgrade'
+      promote.title=successor.upgrade.ticks/10+' s · '+stats(successor,0)
+    }
     if(heroReady){
+      const warrior=warriors[warriorRank(game,player)-3]
       const label=warrior[lang]+' · '+warrior.price.food+' '+names.food+' + '+warrior.price.iron+' '+names.iron
       const hero=action('soldier',label,()=>send('train',{kind:warrior.id}),warrior.id)
       hero.id='train-warrior'

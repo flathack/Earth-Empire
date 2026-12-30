@@ -30,7 +30,8 @@ import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {quote,levels,value} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
-import {warrior,canTrainWarrior,catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
+import {warriors,warriorRank,canTrainWarrior,isWarrior,nextWarrior} from '../web/warriors.js'
+import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
 import {specialist,specialists,faithHealth,faithSpeed} from '../web/faith.js'
 import {cast,faithStep,updateClergy} from './faith.js'
@@ -81,7 +82,7 @@ export function createGame(count=2,input,scenario) {
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
-    game.heroes=1
+    game.heroes=2
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -280,10 +281,12 @@ export function command(game,owner,cmd,chainStart) {
   }
   if(type==='upgrade'){
     const [site]=units
-    if(!p.upgrades||units.length!==1||!['barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
+    const hero=isWarrior(kind)
+    if(!p.upgrades||units.length!==1||site.buildLeft||
+      (hero?!isTown(site.type):!['barracks','archery'].includes(site.type)))return 'site'
     if(kernel.queue_slot(site.queue.length,false)<0)return 'queue'
-    const unit=productionOptions(game.settings,p,site.type).upgrade.find(u=>u.id===kind)
-    if(!unit)return 'epoch'
+    const unit=hero?nextWarrior(game,owner):productionOptions(game.settings,p,site.type).upgrade.find(u=>u.id===kind)
+    if(!unit||unit.id!==kind)return 'epoch'
     if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='upgrade'&&q.unit===kind)))return 'queued'
     const {price,ticks}=unit.upgrade
     if(!pay(p,kind,price))return 'resources'
@@ -293,10 +296,11 @@ export function command(game,owner,cmd,chainStart) {
   if (['research','advance','train'].includes(type)) {
     const site = units[0]
     let troop
-    if(type==='train'&&kind===warrior.id){
+    if(type==='train'&&isWarrior(kind)){
       if(!game.heroes)return 'invalid'
-      if(!canTrainWarrior(game,owner))return p.epoch===warrior.from?'queued':'epoch'
-      troop=warrior
+      troop=warriors[warriorRank(game,owner)-3]
+      if(troop?.id!==kind||game.heroes===1&&p.epoch!==3)return 'epoch'
+      if(!canTrainWarrior(game,owner))return 'queued'
     }else if(type==='train'&&specialist(kind)){
       if(!game.faith)return 'invalid'
     }else if(type==='train'&&(kind==='boat'||kind==='transport')){

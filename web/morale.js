@@ -1,3 +1,4 @@
+import {isWarrior} from './warriors.js'
 import {kernel} from './kernel.js'
 export const moraleRules={
   town:{area:4,radius:10,max:2},
@@ -23,7 +24,7 @@ export function moraleZones(entities,mode='scenario'){
   const zones=[],houses=[]
   for(const e of entities){
     if(!e.hp||e.buildLeft||e.remembered)continue
-    if(e.type==='soldier'&&e.unit==='gilgamesh'){
+    if(e.type==='soldier'&&isWarrior(e.unit)){
       zones.push({id:e.id,owner:e.owner,x:e.x,z:e.z,warrior:e,radius:kernel.warrior_radius()})
       continue
     }

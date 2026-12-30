@@ -1,3 +1,4 @@
+import {warriors} from './warriors.js'
 import {arrowGeometry} from './arrow.js'
 // Wearable and hand-held profiles in metres. Weapon shafts point towards
 // local +Y. The rig rotates them into the hands after solving the elbows.
@@ -37,6 +38,17 @@ export function uniform(shape,style,gear,unit,team){
       shape(brass,[[1.425,.017,.019,x,z],[1.436,.017,.019,x,z]],8)
     }
     return
+  }
+  const officer=warriors.find(w=>w.id===unit)
+  if(officer){
+    // Gilt shoulder clasps and contrasting trim follow the animated torso.
+    const facing=[0x752f37,0x972d26,0x8d3c21,0x173f65,0x344c39,0x1e3045,
+      0x952423,0x404c32,0x265455,0x183a62,0x502e64,0x195352][officer.from-4]
+    shape(facing,[[1.31,.24,.174],[1.381,.267,.155],[1.42,.206,.127],[1.46,.092,.089]],24,.04)
+    shape(brass,[[1.312,.247,.179],[1.337,.252,.175]],24)
+    for(const side of [-1,1])shape(brass,[[1.362,.045,.052,side*.195,.08],
+      [1.404,.049,.048,side*.191,.07],[1.423,.025,.031,side*.181,.06]],12)
+    if(officer.from<=8)shape(facing,[[1.75,.023,.091,0,-.02],[1.828,.027,.12,0,-.047],[1.855,.011,.1,0,-.055]],12)
   }
   if(early){
     shape(leather,[[1.04,.023,.012,-.11,.099],[1.24,.026,.015,.021,.141],[1.41,.03,.021,.14,.08]],8)

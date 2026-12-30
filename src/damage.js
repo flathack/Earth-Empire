@@ -1,3 +1,4 @@
+import {warriors} from '../web/warriors.js'
 import { kernel } from '../web/kernel.js'
 import { roster } from '../web/infantry.js'
 import { roster as archers } from '../web/archery.js'
@@ -19,7 +20,7 @@ export function structureID(profile, type) {
 }
 
 const power = new Map([...roster('AoC'), ...archers('AoC')].map(troop => [troop.object, troop.attack]))
-power.set(160,41)
+for(const w of warriors)power.set(w.object,w.attack)
 power.set(32, 5)
 power.set(136, 17)
 const combat = new Map()
@@ -27,7 +28,7 @@ const shock = 0, arrow = 1, pierce = 2, gun = 3, laser = 4, missile = 5
 function register(ids, attackClass, family, weapon, armor = {}) {
   for (const id of ids) combat.set(id, { power:power.get(id), attackClass, family, weapon, armor })
 }
-register([160],55,8,missile,{0:2,2:2})
+for(const w of warriors)register([w.object],55,8,missile,{0:kernel.warrior_shock(w.from),2:kernel.warrior_pierce(w.from)})
 register([32], 38, 36, missile)
 register([1], null, 6, missile)
 register([216], null, 23, missile)
@@ -116,7 +117,7 @@ export function round(value, mode) {
 
 export function damage(profile, attackerObjectID, targetObjectID, options = {}) {
   if (profile !== 'EE' && profile !== 'AoC') return 0
-  if (profile === 'EE' && (attackerObjectID === 788 || targetObjectID === 788)) return 0
+  if (profile === 'EE' && ([788,818].includes(attackerObjectID) || [788,818].includes(targetObjectID))) return 0
   const attacker = combat.get(attackerObjectID), target = combat.get(targetObjectID)
   if (!attacker || !target || attacker.attackClass === null) return 0
   const { attack = attacker.power, armor = target.armor[attacker.weapon] ?? 0,

@@ -40,6 +40,7 @@ pub mod transport;
 pub mod tribute;
 pub mod victory;
 pub mod vision;
+pub mod warriors;
 pub mod wonder_clock;
 pub mod wonder_effects;
 pub mod workforce;

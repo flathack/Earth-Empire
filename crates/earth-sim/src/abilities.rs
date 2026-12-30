@@ -7,22 +7,6 @@ pub const VERSION: u32 = 3;
 
 // Live revision 1. The radius and level remain scenario values until measured.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn warrior_available(revision: u32, epoch: u32, reserved: bool) -> bool {
-    revision == 1 && epoch == 3 && !reserved
-}
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn warrior_food() -> u32 {
-    530
-}
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn warrior_iron() -> u32 {
-    450
-}
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn warrior_ticks() -> u32 {
-    320
-}
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn warrior_radius() -> u32 {
     8
 }

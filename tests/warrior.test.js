@@ -4,7 +4,8 @@ import {command,step,createGame} from '../src/sim.js'
 import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
 import {updateVision,playerView} from '../src/visibility.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
-import {canTrainWarrior,warrior} from '../web/army.js'
+import {canTrainWarrior,warriors} from '../web/warriors.js'
+const [warrior]=warriors
 import {population} from '../web/population.js'
 import {moraleFor,moraleZones} from '../web/morale.js'
 
@@ -52,7 +53,7 @@ for(const profile of ['EE','AoC']){
     assert.equal(site(game).queue[0].left,1)
     const copy=JSON.parse(JSON.stringify(data))
     checkSave(copy)
-    for(const change of [g=>delete g.heroes,g=>g.heroes=2,g=>site(g).queue[0].paid.food++,
+    for(const change of [g=>delete g.heroes,g=>g.heroes=1,g=>site(g).queue[0].paid.food++,
       g=>site(g).queue.push({...site(g).queue[0]}),g=>site(g).queue[0].left=0]){
       const bad=structuredClone(copy)
       change(bad.game)
@@ -63,7 +64,7 @@ for(const profile of ['EE','AoC']){
     assert.equal(checksum(copy.game),checksum(replay(copy.replay,320)))
     const hero=copy.game.entities.at(-1)
     assert.deepEqual([hero.hp,hero.maxHp,hero.unit],[1275,1275,'gilgamesh'])
-    assert.equal(playerView(copy.game,0,fog[0]).heroes,1)
+    assert.equal(playerView(copy.game,0,fog[0]).heroes,2)
     assert.equal(command(copy.game,0,{type:'attribute',ids:[hero.id],kind:'attack'}),'invalid')
     assert.equal(canTrainWarrior(copy.game,0),false)
     hero.hp++

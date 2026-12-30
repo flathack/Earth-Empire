@@ -10,11 +10,34 @@ Die lokalen Objektkataloge beider Ausgaben führen den Auftrag 357 und das Kampf
 
 Die Moral von Zentrum und Krieger wird laut Handbuch nicht addiert. Das Spiel wählt die stärkere Quelle. Zwei Stufen im geschlossenen Kreis von acht Metern, die Wirkung auf eigene Bürger und Soldaten einschließlich des Helden und der Schutz vor Bekehrung sind vorläufige Regeln. Der [Empfängertest](recherche/laufzeit.md) bestätigt den Abzug pro Stufe und das Ende der Wirkung bei Tod. Ein eingeschiffter Held bleibt reserviert und beeinflusst keine Einheiten an Land.
 
-Die optionale Regelversion `heroes: 1` gehört zum Spielstand und zum Anfangszustand des Replays. Alte Partien ohne diese Version und vorgegebene Szenarien behalten ihr bisheriges Angebot. Die Warteschlange reserviert die Rolle in allen eigenen Zentren. Nach einem Epochenwechsel bleiben der Held oder ein bezahlter Auftrag bestehen. Nachfolger, Strategen und die Rekrutierung durch die KI sind noch offen (#69, #76).
+Die erste Heldenrevision behält ihr Angebot in der Kupferzeit. Alte Partien ohne Heldenversion, Spielstände ohne Einstellungen und vorgegebene Szenarien erhalten keine Heldenaufträge. Die Warteschlange reserviert die Rolle in allen eigenen Zentren.
 
 [Simulation und Spielstand](../tests/warrior.test.js) mit `node --test tests/warrior.test.js` nach `npm run build:kernel` prüfen. Der [Browsertest](../tests/warrior.mjs) läuft nach `docker compose up -d --build --wait` mit `node tests/warrior.mjs`. Er lädt während der Ausbildung neu, prüft die einmalige Zahlung, wählt den Helden aus und misst fünf Sekunden lang die WebGL-Renderaufrufe.
 
 Am 30.12.2026 erreichten EE mit deutscher und AoC mit englischer Oberfläche jeweils 60,0 Renderaufrufe/s in dieser kleinen Siedlung (Linux, Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151.0.7922.34, Vulkan, 1920 × 1080). Der [Lasttest mit 2.048 Soldaten](grossgefecht.md) bleibt gesondert zu bewerten.
+
+## Krieger aufwerten
+
+Neue reguläre Partien verwenden `heroes: 2` (#235). Ein späterer Start gewährt die Stufe der Startepoche. Bei einem Epochenwechsel bleibt der bisherige Krieger verfügbar. Wähle im Stadtzentrum oder der Hauptstadt **Aufwerten**, um die nächste Stufe in sechs Spielsekunden zu erwerben. Das kostet 100 Gold, beim letzten Wechsel in AoC 125 Gold. Die Schritte müssen in Reihenfolge bezahlt werden. Die Forschung ist auch ohne lebenden Krieger möglich.
+
+| Epoche | Krieger | Nahrung | Eisen | Ausbildungszeit |
+|---|---|---:|---:|---:|
+| III–IX | Gilgamesch, Hannibal, Julius Cäsar, Richard Löwenherz, Heinrich V., Oliver Cromwell, Napoleon | 530 | 450 | 32 s |
+| X–XII | Manfred von Richthofen, Mara Voss, Emeka Okafor | 600 | 500 | 36 s |
+| XIII–XIV | Jun Arai, Jun Arai II | 675 | 560 | 36 s |
+| XV (AoC) | Kei Sato | 750 | 600 | 37 s |
+
+Ab Epoche XI verwenden wir eigene Figuren. Alle Stufen nutzen das vorhandene Infanterierigg mit angepasster Kleidung und Ausrüstung. Die Darstellung in der Nahansicht ist noch offen. Die reguläre Kriegerlinie enthält weder den gesonderten AoC-Caesar mit Einberufung noch Strategen.
+
+Der [Rust-Kern](../crates/earth-sim/src/warriors.rs) bestimmt Stufe, nächste Freigabe, Preise, Zeiten und Kampfwerte. Die bezahlten Wechsel stehen einmal je Spieler in `upgrades`. Eine Aufwertung erhält Kennung, Auftrag und prozentuale Gesundheit, auch an Bord. So werden 850 von 1.275 LP zu 1.200 von 1.800 LP. Beim Übergang XII → XIII sinkt das Maximum laut beiden Katalogen von 5.730 auf 5.600 LP. Ein laufender Auftrag erhält den neuen Typ und behält unter `trainedAs` die bezahlte Stufe. Restzeit und Rückzahlung bei Abbruch bleiben unverändert.
+
+Der [lokale Abgleich](../tools/check-warriors.mjs) verglich am 30.12.2026 nach `npm run build:kernel` mit `node tools/check-warriors.mjs` die privaten Tabellen Objekte, Kampf, Upgrades und Typwechsel. EE ergab zwölf Stufen und elf Wechsel, AoC dreizehn Stufen und zwölf Wechsel. Bei der letzten Stufe ist das Ausbildungsangebot des Blocks XV ausschlaggebend. Das Epochenfeld des Kampfobjekts allein nennt XIV. Die Zeitumrechnung folgt dem bisherigen Flussszenario. Freigabe bei spätem Start, parallele Ausbildung, Schadensübernahme und Moralwerte sind noch mit laufenden Referenzpartien zu vergleichen.
+
+Vier Spielstände aus einem separaten Build von `b27f250` ließen sich mit der neuen Version laden. In beiden Profilen ergab das Replay nach 159 und 360 Schritten dieselbe Prüfsumme wie der ältere Stand, einmal während und einmal nach der Ausbildung von Gilgamesch.
+
+`node --test tests/warrior-line.test.js` prüft die ganze Linie, verweigerte Sprünge, Abbruch, konkurrierende Zentren, Passagiere, Speicherung und Replay. `node tests/warrior-line.mjs` prüft gegen Docker die beiden äußeren Wechsel mit Neuladen während der Aufwertung. In Chromium 151.0.7922.34 unter Linux mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D lieferten beide Szenen bei 1920 × 1080 jeweils 59,4 WebGL-Renderaufrufe pro Sekunde über fünf Sekunden. Beide Spielstände entsprachen dem Replay, in EE bis Schritt 712 und AoC bis Schritt 868.
+
+[Hannibal in der Bronzezeit](bilder/helden/hannibal.jpg) · [Kei Sato im Weltraumzeitalter](bilder/helden/sato.jpg)
 
 ## Kontrolliertes Gefecht
 

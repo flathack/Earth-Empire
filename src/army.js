@@ -19,9 +19,12 @@ export function completeUpgrade(game,owner,id){
     if(e.owner!==owner||!e.hp)continue
     if(e.unit===unit.previous)equip(e,unit,packed)
     for(const passenger of e.passengers??[])if(passenger.unit===unit.previous)equip(passenger,unit,packed)
-    if(e.type==='barracks'||e.type==='archery'){
+    if(e.type==='barracks'||e.type==='archery'||unit.hero&&(e.type==='town'||e.type==='capital')){
       for(const entry of e.queue){
-        if(entry.kind==='soldier'&&entry.unit===unit.previous)entry.unit=id
+        if(entry.kind==='soldier'&&entry.unit===unit.previous){
+          if(unit.hero)entry.trainedAs??=entry.unit
+          entry.unit=id
+        }
       }
     }
   }

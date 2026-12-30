@@ -107,6 +107,7 @@ test('legacy save without settings projects the original Copper to Bronze range'
   await writeFile(join(saveDir, 'legacy.json'), JSON.stringify({ version:1, seats:[null,null], game }))
   const match = await enter('legacy', { settings:options })
   assert.deepEqual(match.game.settings, { ...defaults, endEpoch:4 })
+  assert.equal(match.game.heroes,undefined)
 })
 
 test('solo difficulty and AI controller survive restart, conflicting options and replay verification',async t=>{
