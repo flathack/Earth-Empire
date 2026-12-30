@@ -1,6 +1,6 @@
 import {hasRefits} from '../web/cargo.js'
 import {civilianTraining} from '../web/civilizations.js'
-import {expedition,counter,islandOrders} from './expedition.js'
+import {expedition,counter,islandOrders,breachTarget} from './expedition.js'
 import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker} from './workforce.js'
 import {farmOrder} from './bot-farms.js'
@@ -148,10 +148,11 @@ function explore(view,origin,units,patrol) {
   return nearest(units[0],frontier) ?? {x,z}
 }
 
-function focus(result,army,visible) {
+function focus(result,army,visible,island) {
   const rank=e=>threat[e.type]??5
   const priority=Math.min(...visible.map(rank))
-  const target=nearest(army[0],visible.filter(e=>rank(e)===priority))
+  const first=nearest(army[0],visible.filter(e=>rank(e)===priority))
+  const target=first&&island?breachTarget(island,army,first):first
   if (!target) return
   const ids=army.filter(e=>e.order?.type!=='attack' || e.order.target!==target.id).map(e=>e.id)
   if (ids.length) result.push({type:'attack',ids,target:target.id})
@@ -309,7 +310,8 @@ export function botCommands(view,player) {
   if(town)assignWork({view,player,town,barracks,troops,workers,orders:result,
     limit:level.limit,troop,offers,next},funds,resources)
   const army=!town && !troops.length ? workers : troops
-  if(crossing)islandOrders(result,view,crossing,army,visible.filter(e=>e.type in threat),level.launch,focus,
+  if(crossing)islandOrders(result,view,crossing,army,visible.filter(e=>e.type in threat),level.launch,
+    (orders,units,goals)=>focus(orders,units,goals,view),
     (units,local,patrol)=>deploy(result,view,{level,patrol,army:units,barracks:[],visible:[],
       enemies:enemies.filter(e=>e.remembered&&e.type in threat&&local(e))}))
   else deploy(result,view,{level,army,town,barracks,enemies,visible})

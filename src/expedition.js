@@ -1,7 +1,7 @@
 import {kernel} from '../web/kernel.js'
 import {barracksOptions,catalogue} from '../web/army.js'
 import {worldSize,isGenerated,terrainPath} from '../web/terrain-rules.js'
-import {effectiveRange} from './sim.js'
+import {effectiveRange,hostile} from './sim.js'
 import {checkSite,footprint} from '../web/construction.js'
 import {damage,structureID} from './damage.js'
 import {disembark,near as withinReach} from './transport.js'
@@ -73,6 +73,29 @@ export function counter(profile,p,enemy,fallback,funds){
     if(score>best){best=score;choice=u}
   }
   return choice
+}
+
+// Use only current contacts. Other buildings still block movement but
+// never enter the prefix of attackable obstacles passed to Rust.
+export function breachTarget(view,group,target){
+  if(target.type!=='soldier'||group.some(e=>e.order))return target
+  const unit=group.reduce((a,b)=>distance(a,target)<=distance(b,target)?a:b)
+  const {profile}=view.settings,weapon=catalogue(profile).byId.get(unit.unit)
+  if(!weapon)return target
+  const sites=[],other=[]
+  for(const e of view.entities){
+    if(e.owner<0||!e.hp||e.remembered||e.planned||['villager','soldier','priest','prophet','boat','farm'].includes(e.type))continue
+    if(hostile(view,unit.owner,e.owner)&&damage(profile,weapon.object,structureID(profile,e.type)))sites.push(e)
+    else other.push(e)
+  }
+  if(!sites.length)return target
+  worldSize(view.settings)
+  const blocks=sites.concat(other)
+  const ptr=kernel.terrain_blocks(blocks.length)
+  const data=new Float64Array(kernel.memory.buffer,ptr,blocks.length*3)
+  for(const [i,e] of blocks.entries())data.set([e.x,e.z,footprint(e)],3*i)
+  const index=kernel.terrain_breach(unit.x,unit.z,target.x,target.z,effectiveRange(view,unit,weapon),sites.length)
+  return sites[index]??target
 }
 
 // Keep melee units marching when only a ranged ally can reach a ship.

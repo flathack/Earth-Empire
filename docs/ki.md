@@ -376,6 +376,30 @@ Der [Rust-Kern](../crates/earth-sim/src/terrain/expedition.rs) sucht vor dem Ein
 
 Die [72 Gegenproben](bench/island-rescue.jsonl) wiederholen die obige Messreihe für Revision 5 nach der Korrektur. Das betroffene Duell endet bei Takt 10.655 mit vier und zwei Landungen. Die übrigen 71 Endprüfsummen sind identisch. Alle 72 Replays stimmen überein, es gab keine abgelehnten Befehle. Acht Partien erreichten erneut die Zeitgrenze (#232). Die [Tests](../tests/island-ai.test.js) laden den Zustand direkt nach dem Einschiffen und prüfen zusätzlich einen Einzelspielstand mit einem bereits gestrandeten Passagier. Im Docker-Browsertest `tests/island-ai.mjs` wurden Landungen in EE und AoC bei Takt 522 und 552 sichtbar.
 
+## Unerreichbarer Verteidiger
+
+In der [Gegenprobe zu #232](bench/island-breach.jsonl) über 72 Inselduelle änderten sich gegenüber [19907b7](bench/island-rescue.jsonl) vier Endprüfsummen. Drei Partien hatten denselben Gewinner zu einem anderen Zeitpunkt. EE, leicht, Startwert 211 mit vertauschten Besitzern endete erstmals mit einem Sieg des zweiten Spielers bei Takt 9.042. Alle 72 Replays stimmten mit der Simulation überein. Kein Befehl wurde abgewiesen.
+
+### Stillstand und Abhilfe
+
+Vor der Änderung lebte bei Takt 36.000 auf der ersten Seite nur noch ein Soldat hinter einer Kaserne. Der Gegner sah beides. Zwischen den Gebäuden führte kein begehbarer Weg zum Soldaten. Die Stadt hatte 25 Nahrung, keinen Arbeiter und keine laufende Ausbildung. Ein Bürger hätte 50 Nahrung benötigt, die günstigste verfügbare Kaserneneinheit 30. Bis Takt 108.000 erteilten beide Seiten je 7.200 weitere Angriffsbefehle ohne Treffer.
+
+Bei untätigen Inseltrupps prüft [Rust](../crates/earth-sim/src/terrain/expedition.rs) für den nächsten Angreifer Reichweite und Landweg zum gewählten Soldaten. Sind beide unzureichend, sucht die KI ein erreichbares und angreifbares gegnerisches Gebäude im Umkreis von zwei Metern um den Verteidiger, gemessen ab Gebäuderand. Sie berücksichtigt nur aktuelle Sichtkontakte. Eigene Gebäude und neutrale oder verbündete Ziele stehen nicht zur Auswahl. Die [Tests](../tests/island-ai.test.js) prüfen auch den Unterschied zwischen einem Bogen mit vier und einem mit fünf Metern Reichweite.
+
+Bei Fortsetzung des alten Zustands ab Takt 36.000 fiel die Kaserne vor Takt 36.400, der Verteidiger vor 36.500. Die Partie endete bei 38.667. In einer separaten Docker-Kopie mit dem Verteidiger als menschlichem Spieler bestätigte Chromium 151 nach einem Neuladen den laufenden Angriff und bei Takt 36.385 den Verlust der Kaserne.
+
+### Nachschub im Langlauf
+
+Die [acht Langläufe](bench/island-overtime.jsonl) beginnen mit derselben Karte und Belegung wie die acht offenen Fälle aus #231. Bei Startwert 89 endete EE schwer mit getauschten Plätzen bei 37.174. Die übrigen sechs Fälle waren nach 108.000 Takten noch aktiv. Zwischen Takt 72.000 und 108.000 gab es je Partie 169 bis 249 Landungen und 687 bis 1.155 Ausbildungsaufträge. Die sechs Endprüfsummen entsprechen exakt den Gegenproben vor der Änderung. Das Zeitlimit ist eine Messgrenze. Es gibt keine zusätzliche Siegbedingung. Ob diese sechs Gefechte ohne Eingriff enden, bleibt offen.
+
+Reproduktion im Projekt nach `npm run build:kernel`. Der [Prüfer](../tools/island-overtime.mjs) verifiziert jeden Lauf per Replay. Das Feld `cutoff` vergleicht den Zustand bei Takt 36.000 mit der Messung aus #231. Es bleibt bei früherem Sieg leer. Die Zähler gelten jeweils für das vergangene Intervall. Für die 72 Kurzläufe dieselben sechs Startwerte und beide Belegungen wie bei der Tempomessung ohne `ISLAND_BASELINE` verwenden.
+
+```bash
+for i in {0..7}; do
+  node tools/island-overtime.mjs "$i"
+done > build/island-overtime.jsonl
+```
+
 ## Vertauschte Startlager
 
 Für #218 tauscht der Prüfstand vor der ersten Sichtberechnung die Besitzer der Startgebäude und Einheiten. Die Lager behalten Positionen, Objekt-IDs, Reihenfolge und Rohstoffe. Die Anfangsbudgets müssen identisch sein. Ein dritter Lauf in einer separaten Kopie vertauscht ausschließlich die Reihenfolge der KI-Entscheidungen. Der Spielserver verwendet weiterhin die reguläre Reihenfolge. Die [Paare](bench/island-pairs.jsonl) führen für jeden Lauf Spieler-ID (`winner`) und ursprüngliches Lager (`camp`) ab null, Spielerwerte in Sitzreihenfolge, Endtick, Replay-Prüfsumme und zurückgewiesene Befehle auf.

@@ -9,7 +9,7 @@ import {botCommands} from '../src/bot.js'
 import {runComputers} from '../src/computers.js'
 import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
 import {checkSave,encodeMatch} from '../src/saves.js'
-import {counter,expedition} from '../src/expedition.js'
+import {counter,expedition,breachTarget} from '../src/expedition.js'
 import {defaultTroop} from '../web/army.js'
 
 function match(profile,terrainKind){
@@ -550,4 +550,38 @@ test('solo save on the central islet can recover a passenger already stranded ab
   assert.ok(landed)
   assert.equal(terrainPath(game.settings,soldier,landed),null)
   assert.equal(checksum(replay(loaded.replay,loaded.game.tick)),checksum(loaded.game))
+})
+
+test('a landing force can break a visible barricade protecting the last defender',()=>{
+  const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
+    difficulty:'easy',mapSize:0,seed:211,startEpoch:3,stock:'river'}),['computer','computer'])
+  for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
+  const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,36000)
+  assert.equal(game.winner,1)
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+})
+
+test('breaching requires visible enemy cover, an idle party and no open route or shot',()=>{
+  const game=createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',mapSize:0,seed:211,startEpoch:5})
+  const attacker=game.entities.find(e=>e.owner===1&&e.type==='soldier')
+  Object.assign(attacker,{x:7.803122292025696,z:-35.0431222920257,unit:'barbarian',order:null})
+  const defender={id:1001,type:'soldier',owner:0,x:11.557017308206632,z:-37.791999968103056,hp:100}
+  const wall={id:1002,type:'barracks',owner:0,x:9.238795325112868,z:-38.4131656763491,hp:1500}
+  const dock={id:1003,type:'dock',owner:0,x:6,z:-33.24,hp:2000}
+  game.entities=[attacker,defender,wall,dock]
+  const target=()=>breachTarget(game,[attacker],defender)
+  assert.equal(target(),wall)
+  for(const change of [{remembered:true},{planned:true},{owner:1},{hp:0}]){
+    game.entities[2]={...wall,...change}
+    assert.equal(target(),defender)
+  }
+  game.entities[2]=wall
+  attacker.order={type:'attack',target:defender.id}
+  assert.equal(target(),defender)
+  attacker.order=null
+  attacker.unit='bowman'
+  assert.equal(target(),wall)
+  attacker.unit='composite-bow'
+  assert.equal(target(),defender)
 })

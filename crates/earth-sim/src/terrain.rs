@@ -269,6 +269,24 @@ mod wasm {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.segment([x, z], [u, v], water)))
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_breach(
+        x: f64,
+        z: f64,
+        tx: f64,
+        tz: f64,
+        range: f64,
+        hostile: usize,
+    ) -> i32 {
+        ACTIVE
+            .with_borrow(|t| {
+                BLOCKS.with_borrow(|blocks| {
+                    t.as_ref()?
+                        .breach_target([x, z], [tx, tz], range, blocks, hostile)
+                })
+            })
+            .map_or(-1, |i| i as i32)
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn terrain_rescue(sx: f64, sz: f64, x: f64, z: f64) -> *const f64 {
         let Some(stop) = ACTIVE.with_borrow(|t| t.as_ref()?.rescue_stop([sx, sz], [x, z])) else {
             return std::ptr::null();

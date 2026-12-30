@@ -10,6 +10,45 @@ use crate::transport::{shore_transfer, transport_wood};
 const DETACHMENT: u32 = 4;
 
 impl Terrain {
+    /// Idle landing parties can see a defender boxed in by buildings.
+    /// Keep a valid shot or walking route. Otherwise try a reachable
+    /// enemy structure next to the defender, nearest edge first.
+    pub fn breach_target(
+        &self,
+        start: Point,
+        enemy: Point,
+        range: f64,
+        blocks: &[crate::navigation::Obstacle],
+        hostile: usize,
+    ) -> Option<usize> {
+        let candidates = blocks.get(..hostile)?;
+        let distance = |a: Point, b: Point| (a[0] - b[0]).hypot(a[1] - b[1]);
+        if distance(start, enemy) <= crate::ballistics::weapon_reach(range, 0.35) + 1e-8 {
+            return None;
+        }
+        let mut cover: Vec<_> = candidates
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &[x, z, r])| {
+                let gap = distance(enemy, [x, z]) - r;
+                (gap <= 2.).then_some((i, gap))
+            })
+            .collect();
+        if cover.is_empty() || self.path(start, enemy, false, blocks).is_some() {
+            return None;
+        }
+        cover.sort_by(|a, b| a.1.total_cmp(&b.1));
+        cover.into_iter().map(|(i, _)| i).find(|&i| {
+            let [x, z, r] = blocks[i];
+            if distance(start, [x, z]) <= crate::ballistics::weapon_reach(range, r) + 1e-8 {
+                return true;
+            }
+            let mut other = blocks.to_vec();
+            other.remove(i);
+            self.path(start, [x, z], false, &other).is_some()
+        })
+    }
+
     /// A stranded ferry has no fixed destination. Search from a visible
     /// land contact towards the sea, with at most one water path per ray.
     /// No starting coordinates or hidden occupancy are consulted.
@@ -349,6 +388,23 @@ pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn idle_melee_party_breaks_cover_only_if_necessary() {
+        let map = Terrain::new(5, 0, 2, 211).unwrap();
+        let start = [7.803122292025696, -35.0431222920257];
+        let enemy = [11.557017308206632, -37.791999968103056];
+        let walls = [[9.238795325112868, -38.4131656763491, 2.], [6., -33.24, 2.]];
+        assert!(map.path(start, enemy, false, &[]).is_some());
+        assert_eq!(map.breach_target(start, enemy, 0.7, &walls, 1), Some(0));
+        assert_eq!(map.breach_target(start, enemy, 0.7, &walls, 0), None);
+        assert_eq!(map.breach_target(start, enemy, 5., &walls, 1), None);
+        assert_eq!(map.breach_target(start, enemy, 0.7, &walls, 3), None);
+        assert_eq!(
+            map.breach_target(start, [7.6, -36.35], 0.7, &walls, 1),
+            None
+        );
+    }
+
     #[test]
     fn rescue_leaves_the_islet_for_a_reachable_outer_beach() {
         let map = Terrain::new(5, 0, 2, 73).unwrap();
