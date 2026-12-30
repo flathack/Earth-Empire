@@ -90,7 +90,7 @@ const families={
   },
   lodge:{
     builder:'lodgeModel',module:'web/lodges.js',epochAware:true,
-    materials:['lodge PBR material with vertex-coloured additions and team banner','castShadow/receiveShadow'],
+    materials:['lodge PBR material, team banner and Rust sandstone on medieval town and barracks','castShadow/receiveShadow'],
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],
   },

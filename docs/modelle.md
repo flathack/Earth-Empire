@@ -198,7 +198,7 @@ Die Aufnahmen liegen in `build/mounts/before-600-64.png` und `build/mounts/after
 
 ![Vier Epochenstile für Mauer, Tor und Wachturm](bilder/modelle/festungen-epochen.jpg)
 
-Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
 
 ## Epochenvarianten der Wohnhäuser
 
@@ -208,7 +208,7 @@ Eigene Häuser wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder
 
 ![Vier Epochenstile für die drei Hausvarianten](bilder/modelle/haeuser-epochen.jpg)
 
-Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/house-epochs.test.js](../tests/house-epochs.test.js) prüft die vier Stile, Varianten, Teamfärbung, Cache-Trennung, endliche Grenzen, Schatten und die gemeinsame Epochenzuordnung; [tests/house-epochs-live.mjs](../tests/house-epochs-live.mjs) prüft den Epochenwechsel eigener Häuser sowie die Epochenprivatsphäre fremder Häuser in beiden Profilen über die Szene. `node tests/house-epochs.mjs` erzeugt die Aufnahme unter `build/house-epochs/styles.jpg`.
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/house-epochs.test.js](../tests/house-epochs.test.js) prüft die vier Stile, Varianten, Teamfärbung, Cache-Trennung, endliche Grenzen, Schatten und die gemeinsame Epochenzuordnung; [tests/house-epochs-live.mjs](../tests/house-epochs-live.mjs) prüft den Epochenwechsel eigener Häuser sowie die Epochenprivatsphäre fremder Häuser in beiden Profilen über die Szene. `node tests/house-epochs.mjs` erzeugt die Aufnahme unter `build/house-epochs/styles.jpg`.
 
 ## Epochenvarianten der öffentlichen Bauten
 
@@ -218,7 +218,7 @@ Bei einem Epochenwechsel werden eigene Gebäude und die aktive Bauvorschau sofor
 
 ![Vier Epochenstile für Tempel, Hospital und Universität](bilder/modelle/oeffentliche-bauten-epochen.jpg)
 
-Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/public-epochs.test.js](../tests/public-epochs.test.js) prüft die vier Stile, endliche und geerdete Geometrie, Teamfarben, Cache-Trennung und die Bauphasen der Universität; [tests/public-epochs-live.mjs](../tests/public-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/public-epochs.mjs` erzeugt die Aufnahme unter `build/public-epochs/styles.jpg`.
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/public-epochs.test.js](../tests/public-epochs.test.js) prüft die vier Stile, endliche und geerdete Geometrie, Teamfarben, Cache-Trennung und die Bauphasen der Universität; [tests/public-epochs-live.mjs](../tests/public-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/public-epochs.mjs` erzeugt die Aufnahme unter `build/public-epochs/styles.jpg`.
 
 ## Epochenvarianten von Feldern und Kornspeichern
 
@@ -232,7 +232,7 @@ Die Aufnahme zeigt alle acht Kombinationen bei 640 × 1020 Pixeln mit Chromium 1
 
 ## Epochenvarianten von Stadtzentrum, Kaserne und Bogenschießplatz
 
-[web/lodges.js](../web/lodges.js) ergänzt die drei Lodge-Gebäude um vier Baustile und hält die bestehende Hallen- und Zieldarstellung in einer eigenen Quelle zusammen. Die Grundhalle wird je Epoche eingefärbt; die Zusatzbauten liegen im gemeinsamen Detail-Mesh:
+[web/lodges.js](../web/lodges.js) ergänzt die drei Lodge-Gebäude um vier Baustile und hält die bestehende Hallen- und Zieldarstellung in einer eigenen Quelle zusammen. Die Grundhalle erhält je Epoche eine eigene Färbung. Mittelalterliche Steinbauten verwenden ein eigenes Material.
 
 - **Stadtzentrum:** Bronzezeit-Halle, im Mittelalter ein steinerner Keep mit Zinnen und Torposten, im Industriezeitalter zwei Ziegelschornsteine mit Eisenbändern und ein Ziegelanbau, in der Moderne eine Glasvordach-Konstruktion mit Solarfeldern und Antenne.
 - **Kaserne:** gedrehte Grundhalle mit Fahne, im Mittelalter Keep und steinernes Tor, im Industriezeitalter zwei Schornsteine und ein Ziegelanbau, in der Moderne ein flacher Glas-/Solarmodul-Anbau mit Antenne.
@@ -242,7 +242,28 @@ Eigene Gebäude und die aktive Bauvorschau wechseln beim Epochenwechsel sofort, 
 
 ![Vier Epochenstile für Stadtzentrum, Kaserne und Bogenschießplatz](bilder/modelle/staedte-ausbildung-epochen.jpg)
 
-Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/lodge-epochs.test.js](../tests/lodge-epochs.test.js) prüft die vier Stile, finite und geerdete Geometrie, Materialtönung, Teamfarben und Cache-Trennung; [tests/lodge-epochs-live.mjs](../tests/lodge-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/lodge-epochs.mjs` erzeugt die Aufnahme unter `build/lodge-epochs/styles.jpg`.
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/lodge-epochs.test.js](../tests/lodge-epochs.test.js) prüft die vier Stile, finite und geerdete Geometrie, Materialtönung, Teamfarben und Cache-Trennung; [tests/lodge-epochs-live.mjs](../tests/lodge-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/lodge-epochs.mjs` erzeugt die Aufnahme unter `build/lodge-epochs/styles.jpg`.
+
+### Mittelalterliche Gebäudetürme
+
+In VI bis VIII haben Stadtzentrum und Kaserne einen steinernen Bergfried. Die [Geometrie](../web/keep.js) umfasst abgestufte Sockel, vertiefte Schießscharten, Konsolen, Zinnen und das Mauerwerk am Eingang. Zwei Wappen zeigen die Teamfarbe. [Rust](../crates/earth-sim/src/surface/keep.rs) erzeugt eine wiederholbare Sandsteinoberfläche mit vier Steinlagen je Meter. Farbdaten, Normalen, Umgebungsverdeckung und Rauheit liegen in drei gemeinsamen Texturen mit jeweils 256 × 256 Pixeln.
+
+| Full HD | Vorher | Mit Sandstein |
+| --- | --- | --- |
+| Mauerübergang aus #256 | [Ursprüngliche Szene](bilder/belagerung/tuerme/AoC-exit.jpg) | [Turm mit automatischer Schnittansicht](bilder/modelle/bergfried/fluss.jpg) |
+| Kaserne und Stadtzentrum | [Nahansicht](bilder/modelle/bergfried/old-barracks.jpg) | [Nahansicht](bilder/modelle/bergfried/new-barracks.jpg) |
+| Strategiehöhe | [Übersicht](bilder/modelle/bergfried/old-strategy.jpg) | [Übersicht](bilder/modelle/bergfried/new-strategy.jpg) |
+
+Die [Rückseite](bilder/modelle/bergfried/rueckseite.jpg) zeigt Sockel und Wappen nach einer Kameradrehung. Ab 28 m entfallen unter anderem Ecksteine und Konsolen. Unter 25 m kehren sie zurück. Die niedrige Grafikstufe verwendet durchgehend die vereinfachte Geometrie.
+
+| Dreiecke pro fertigem Gebäude | Nah vorher | Nah jetzt | Fern vorher | Fern jetzt |
+| --- | ---: | ---: | ---: | ---: |
+| Stadtzentrum | 22.620 | 24.868 | 6.300 | 6.844 |
+| Kaserne | 22.680 | 24.844 | 6.360 | 6.916 |
+
+Jedes Gebäude verwendet vier statt drei Meshes einschließlich Dach und ohne Auswahlring. Der Sandstein benötigt einen zusätzlichen Zeichenaufruf pro Durchgang. Unter Linux mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D ergaben sich bei 1920 × 1080 in der Nahansicht jeweils 60,0 Renderaufrufe/s und aus Strategiehöhe 58,6 vorher sowie 60,0 danach. Die Messfenster von je drei Sekunden in der kleinen Flussszene erlauben keine Aussage über einen Geschwindigkeitsgewinn.
+
+Nach dem Docker-Start erzeugt `node tests/keep-live.mjs` die Ansichten unter `build/keep-current`. Für den Vergleich mit dem alten Docker-Stand 683bc8d denselben Test mit `EARTH_URL` für dessen Port und `KEEP_RUN=old` starten. `PROFILE=AoC node tests/ram-live.mjs --towers` wiederholt den Mauerübergang mit zwei Clients. Die Schnittansicht öffnet den Gebäudeturm vor einem verdeckten Bürger. Die Teamfarben und Geometriewechsel werden zusätzlich in `tests/lodge-epochs.test.js` geprüft.
 
 ## Epochenvarianten von Siedlung und Hauptstadt
 

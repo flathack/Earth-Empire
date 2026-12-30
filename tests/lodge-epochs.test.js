@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {finishLodge} from '../web/lodge.js'
+import {finishLodge,roofDetail} from '../web/lodge.js'
 import {lodgeModel} from '../web/lodges.js'
 
 const glb=await readFile(new URL('../web/lodge.glb',import.meta.url))
@@ -41,7 +41,7 @@ for(const kind of kinds){
     const models=[3,6,9,12].map(epoch=>lodgeModel(kind,house,0x4398cc,epoch))
     const signatures=models.map(digest)
     assert.equal(new Set(signatures.map(row=>row.hash)).size,4,kind)
-    assert.ok(signatures.every(row=>row.meshes===3&&row.vertices>10000),kind)
+    assert.ok(signatures.every((row,i)=>row.meshes===(i===1&&kind!=='archery'?4:3)&&row.vertices>10000),kind)
     assert.equal(new Set(signatures.map(row=>row.tints)).size,4,kind)
     assert.ok(new Set(signatures.map(row=>row.maxY)).size>=3,kind+' silhouettes')
     const flags=signatures[0]
@@ -84,4 +84,45 @@ test('lodge epoch styles keep team colour, base materials and copies isolated',(
   }
   assert.equal(lodgeModel('town',house,0x4398cc,3).children[0].getObjectByName('Timber').material,timber)
   assert.throws(()=>lodgeModel('farm',house,0x4398cc,3),/Unsupported lodge model/)
+})
+
+for(const kind of ['town','barracks'])test(kind+' shares stone surfaces but switches detail and team colours independently',()=>{
+  const make=(epoch,color=0x4398cc)=>lodgeModel(kind,house,color,epoch)
+  for(const epoch of [3,5,9,12,15])assert.equal(make(epoch).getObjectByName('keep-stone'),undefined)
+  const blue=make(6),red=make(8,0xc54d32)
+  const wall=blue.getObjectByName('keep-stone'),other=red.getObjectByName('keep-stone')
+  assert.equal(wall.parent,blue.children[1])
+  assert.equal(wall.material,other.material)
+  assert.equal(wall.geometry,other.geometry)
+  assert.notDeepEqual(blue.children[1].geometry.attributes.color.array,red.children[1].geometry.attributes.color.array)
+  const {map,normalMap,roughnessMap,aoMap}=wall.material
+  assert.equal(roughnessMap,aoMap)
+  for(const layer of [map,normalMap,aoMap]){
+    assert.equal(layer.image.width,256)
+    assert.equal(layer.image.height,256)
+    assert.equal(layer.wrapT,T.RepeatWrapping)
+    assert.equal(layer.wrapS,T.RepeatWrapping)
+    assert.ok(layer.generateMipmaps)
+  }
+  const clone=blue.clone(),copy=clone.getObjectByName('keep-stone')
+  roofDetail(clone,30)
+  const far=copy.geometry,near=wall.geometry
+  assert.ok(far.index.count<near.index.count/2)
+  assert.ok(near.index.count/3<2400)
+  for(const geo of [near,far]){
+    assert.ok(geo.attributes.uv.array.every(Number.isFinite))
+    assert.ok(geo.attributes.normal.array.every(Number.isFinite))
+    assert.ok(geo.index.array.every(i=>i<geo.attributes.position.count))
+    geo.computeBoundingBox()
+    assert.ok(geo.boundingBox.min.y<=0&&geo.boundingBox.max.y>5.5)
+  }
+  roofDetail(clone,26)
+  assert.equal(copy.geometry,far)
+  roofDetail(clone,24)
+  assert.equal(copy.geometry,near)
+  roofDetail(clone,26)
+  assert.equal(copy.geometry,near)
+  roofDetail(clone,10,true)
+  assert.equal(copy.geometry,far)
+  assert.equal(other.geometry,near)
 })

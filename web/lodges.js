@@ -1,8 +1,10 @@
+import {keep,keeps} from './keep.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {epochStyle} from './epoch-style.js'
 
 const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,side:T.DoubleSide})
+const finial=new T.IcosahedronGeometry(1,0)
 const ball=new T.SphereGeometry(1,10,7)
 const rod=new T.CylinderGeometry(.76,1,1,8)
 const unitBox=new T.BoxGeometry(1,1,1)
@@ -12,7 +14,7 @@ const styleTints=[null,
   {Timber:[1.0,.78,.69],Reed:[.62,.62,.64]},
   {Timber:[.82,.89,.91],Reed:[.60,.75,.80]},
 ]
-const stone=0x8d887c,stoneLight=0xa8a292,brick=0x9e5a44,brickDark=0x7e4536,iron=0x444c50,ironLight=0x69757a
+const brick=0x9e5a44,brickDark=0x7e4536,iron=0x444c50,ironLight=0x69757a
 const concrete=0x9aa4a5,glass=0x1f394b,solar=0x1f394b,slate=0x4b555a,wood=0x5b4432,woodDark=0x3f3025
 
 function part(group,shape,color,x,y,z,w,h,d,angle=0){
@@ -60,22 +62,26 @@ function styledHall(house,style){
   return hall
 }
 
-function medievalKeep(parts,x,z,width,height,team){
-  box(parts,stone,x,height/2,z,width,height,width)
-  box(parts,stoneLight,x,height+.08,z,width+.18,.18,width+.18)
-  for(const dx of [-1,1])for(const dz of [-1,1])
-    box(parts,stoneLight,x+dx*(width/2-.14),height+.32,z+dz*(width/2-.14),.3,.32,.3)
-  box(parts,0x24201b,x,height*.72,z+width/2+.015,.16,.5,.04)
-  box(parts,0x24201b,x,height*.52,z+width/2+.015,.16,.5,.04)
-  box(parts,team,x,height*.42,z+width/2+.035,.36,.95,.03)
+// Two pendants on opposite sides, clear of the upper arrow loops.
+function pennants(parts,{x,z,width,height},team){
+  const brass=0xb08a4d,linen=0xe0d4ab
+  for(const sign of [-1,1]){
+    const face=z+sign*(width/2+.065),top=height-2.85
+    box(parts,woodDark,x,top,face,.62,.042,.062)
+    for(const edge of [-1,1]){
+      part(parts,finial,brass,x+edge*.31,top,face,.047,.047,.047)
+      box(parts,linen,x+edge*.194,top-.415,face,.023,.8,.034)
+    }
+    box(parts,team,x,top-.415,face,.37,.8,.027)
+    box(parts,linen,x,top-.33,face,.145,.145,.036,Math.PI/4)
+    for(const edge of [-1,1])box(parts,brass,x+edge*.08,top-.64,face,.206,.029,.035,edge*.62)
+  }
 }
 
 function townDetails(parts,style,team){
   if(style===1){
-    medievalKeep(parts,-2.25,-2.2,1.45,5.5,team)
+    pennants(parts,keeps.town,team)
     for(const x of [-1.65,1.65]){
-      box(parts,stone,x,.85,3.35,.62,1.7,.62)
-      box(parts,stoneLight,x,1.78,3.35,.76,.16,.76)
       box(parts,team,x,1.15,3.68,.34,.72,.025)
     }
   }else if(style===2){
@@ -106,13 +112,7 @@ function townDetails(parts,style,team){
 
 function barracksDetails(parts,style,team){
   if(style===1){
-    medievalKeep(parts,-1.9,-1.9,1.15,5.1,team)
-    for(const x of [-1.35,1.35]){
-      box(parts,stone,x,.8,2.85,.55,1.6,.55)
-      box(parts,stoneLight,x,1.68,2.85,.67,.15,.67)
-    }
-    box(parts,stone,0,.62,2.88,2.15,1.24,.42)
-    for(const x of [-.72,-.36,0,.36,.72])box(parts,stoneLight,x,1.3,2.88,.28,.12,.48)
+    pennants(parts,keeps.barracks,team)
     box(parts,team,0,1.02,3.11,1.4,.18,.03)
   }else if(style===2){
     for(const [x,z,h,w] of [[-1.85,-1.7,5.7,.48],[1.85,-1.85,4.6,.34]]){
@@ -212,6 +212,8 @@ export function lodgeModel(type,house,team,epoch=3){
     if(type==='town')townDetails(parts,style,team)
     else barracksDetails(parts,style,team)
   }
-  root.add(batch(parts))
+  const detail=batch(parts)
+  if(style===1&&type!=='archery')detail.add(keep(type))
+  root.add(detail)
   return root
 }

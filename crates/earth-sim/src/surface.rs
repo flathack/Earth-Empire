@@ -39,3 +39,6 @@ pub(crate) fn normals(layers: &mut [u8], heights: &[f32]) {
         ]);
     }
 }
+
+#[cfg(any(test, target_arch = "wasm32"))]
+mod keep;
