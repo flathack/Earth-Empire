@@ -19,6 +19,9 @@ run_variant() {
   (
     cd "$work"
     export VARIANT="$name"
+    if [ "$mode" = "check-211" ]; then
+      node "$root/tools/island-211-trace.mjs"
+    fi
     if [[ "$name" =~ ^(site-order|barracks-order|mine-order)$ ]]; then
       node -e '
         const fs = require("fs");
@@ -75,22 +78,33 @@ run_variant() {
         s = s.replace(oldWait, newWait);
         fs.writeFileSync(p, s);
       '
-    else
+    elif [ "$name" != "baseline" ]; then
       echo "Unknown variant: $name" >&2
       exit 1
     fi
     export CARGO_TARGET_DIR="$work/target"
     node tools/build-kernel.mjs
-    node tools/island-bias.mjs --workers "$workers" --limit 36000 --out "$out"
+    if [ "$mode" = "check-211" ]; then
+      node tools/island-bias.mjs --seeds 211 --workers 1 --limit 36000 --out "$out"
+    else
+      node tools/island-bias.mjs --workers "$workers" --limit 36000 --out "$out"
+    fi
   )
 }
 
 case "$mode" in
+  check-211)
+    root="$PWD"
+    revision=b2aa41e046f6c9c773f048efed06d9b9c9a63cd7
+    for variant in baseline barracks-order site-order; do
+      run_variant "$variant" "$root/build/island-211-$variant.jsonl"
+    done
+    ;;
   site-order|pickup-side|wait-order|barracks-order|mine-order) run_variant "$mode" "${2:-$mode.jsonl}" ;;
   all)
     run_variant site-order site-order.jsonl
     run_variant pickup-side pickup-side.jsonl
     for variant in wait-order barracks-order mine-order; do run_variant "$variant" "$variant.jsonl"; done
     ;;
-  *) echo "Usage: $0 [site-order|pickup-side|wait-order|barracks-order|mine-order|all] [out.jsonl]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [site-order|pickup-side|wait-order|barracks-order|mine-order|check-211|all] [out.jsonl]" >&2; exit 1 ;;
 esac
