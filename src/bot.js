@@ -1,3 +1,4 @@
+import {metalPrice} from '../web/metallurgy.js'
 import {explore} from './scouting.js'
 import {decide} from './planning.js'
 import {armyLevel,knownTarget,nearTown,deployment,selectTarget} from './deployment.js'
@@ -48,7 +49,7 @@ function deploy(result,view,{level,patrol,army,town,barracks,enemies,visible}) {
 
 function canExpand(view,player,raid,funds){
   const p=view.players[player]
-  const needs=[!!raid,p.epoch+1,funds.food,funds.wood,Math.min(funds.gold,funds.iron),buildPrice('barracks',p).wood]
+  const needs=[!!raid,p.epoch+1,funds.food,funds.wood,kernel.expansion_minerals(funds.gold,funds.iron,p.metallurgy===1),buildPrice('barracks',p).wood]
   // Earlier replays retain the old reserve based on two legacy transports.
   if(!(p.civilization?.version>=18))return kernel.island_expansion(...needs,farmPairWood(p))
   const reserve=farmPairWood(p)+buildPrice('dock',p).wood+2*ferryStats(view,player).wood
@@ -113,7 +114,7 @@ function constructionOrder({view,player,town,barracks,stable,own,workers,troops,
     if(!order)continue
     if(!order.kind)return order
     const price=order.kind==='transport'?{wood:ferry}:buildPrice(order.kind,p)
-    const entries=Object.entries(price)
+    const entries=Object.entries(metalPrice(funds,price))
     if(!entries.every(([key,n])=>funds[key]>=n))continue
     for(const [key,n] of entries)funds[key]-=n
     return order

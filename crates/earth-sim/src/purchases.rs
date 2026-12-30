@@ -9,6 +9,8 @@ type Price = [Option<f64>; 5];
 
 #[derive(Deserialize, Default)]
 pub struct Market {
+    #[serde(default)]
+    metallurgy: bool,
     funds: Stock,
     free: u32,
     rider_places: u32,
@@ -51,6 +53,8 @@ pub enum Purchase {
 
 #[derive(Serialize, Debug)]
 pub struct Plan {
+    #[serde(skip)]
+    metallurgy: bool,
     funds: Stock,
     #[serde(skip)]
     free: u32,
@@ -62,10 +66,28 @@ pub struct Plan {
     orders: Vec<Purchase>,
 }
 
-fn affordable(stock: Stock, price: Price, reserve: Price) -> bool {
-    price.iter().enumerate().all(|(i, cost)| {
-        cost.is_none_or(|n| n >= 0. && reserve_covers(stock[i], n, reserve[i].unwrap_or_default()))
-    })
+// Use the same split as the server for each order. Only the reserve is
+// fungible: the next order must see the real remaining balances.
+fn balance(stock: Stock, price: Price, reserve: Price, metallurgy: bool) -> Option<Stock> {
+    let mut debit = price.map(Option::unwrap_or_default);
+    let held = reserve.map(Option::unwrap_or_default);
+    if metallurgy {
+        let shift = crate::production::metallurgy_shift(stock[3], stock[4], debit[3], debit[4]);
+        debit[3] += shift;
+        debit[4] -= shift;
+        if debit[3] + debit[4] > 0.
+            && !reserve_covers(stock[3] + stock[4], debit[3] + debit[4], held[3] + held[4])
+        {
+            return None;
+        }
+    }
+    let separate = if metallurgy { 3 } else { 5 };
+    for i in 0..separate {
+        if price[i].is_some() && !reserve_covers(stock[i], debit[i], held[i]) {
+            return None;
+        }
+    }
+    crate::production::pay(stock, debit)
 }
 
 const NONE: Price = [None; 5];
@@ -78,12 +100,13 @@ impl Plan {
             Purchase::Hero if !self.promotion => 1,
             _ => 0,
         };
-        if places > self.free || !affordable(self.funds, price, reserve) {
+        if places > self.free {
             return false;
         }
-        for (stock, cost) in self.funds.iter_mut().zip(price) {
-            *stock -= cost.unwrap_or_default();
-        }
+        let Some(remaining) = balance(self.funds, price, reserve, self.metallurgy) else {
+            return false;
+        };
+        self.funds = remaining;
         self.free -= places;
         self.orders.push(order);
         true
@@ -129,6 +152,7 @@ impl Plan {
 impl Market {
     pub fn plan(&self) -> Plan {
         let mut out = Plan {
+            metallurgy: self.metallurgy,
             funds: self.funds,
             free: self.free,
             rider_places: self.rider_places,
@@ -144,18 +168,26 @@ impl Market {
         let savings = self
             .advance
             .filter(|price| {
+                let gold = price[3].unwrap_or_default();
+                let iron = price[4].unwrap_or_default();
                 self.town
                     && !self.advancing
                     && !out.orders.contains(&Purchase::Advance)
-                    && reserve_epoch(
-                        self.raid,
-                        self.sites,
-                        self.required,
-                        out.funds[3],
-                        out.funds[4],
-                        price[3].unwrap_or_default(),
-                        price[4].unwrap_or_default(),
-                    )
+                    && if self.metallurgy {
+                        !self.raid
+                            && self.sites >= self.required
+                            && out.funds[3] + out.funds[4] >= gold + iron * 0.25
+                    } else {
+                        reserve_epoch(
+                            self.raid,
+                            self.sites,
+                            self.required,
+                            out.funds[3],
+                            out.funds[4],
+                            gold,
+                            iron,
+                        )
+                    }
             })
             .unwrap_or(NONE);
         let protect = |n| {
@@ -171,7 +203,7 @@ impl Market {
         let mut best = 0.;
         let mut troop = self.fallback;
         for (i, &(score, price)) in self.counters.iter().enumerate() {
-            if score > best && affordable(out.funds, price, NONE) {
+            if score > best && balance(out.funds, price, NONE, self.metallurgy).is_some() {
                 out.counter = Some(i);
                 best = score;
                 troop = price;
@@ -243,6 +275,43 @@ mod tests {
             citizen: food(50.),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn mixed_counter_and_stable_cannot_spend_the_same_iron_twice() {
+        let mut m = market();
+        m.research = None;
+        m.metallurgy = true;
+        m.funds = [100., 0., 0., 15., 70.];
+        let gold = [None, None, None, Some(40.), None];
+        m.counters = vec![(2., gold)];
+        m.rider = Some([None, None, None, None, Some(45.)]);
+        let plan = m.plan();
+        assert_eq!(plan.counter, Some(0));
+        assert_eq!(plan.orders, [Purchase::Rider, Purchase::Soldier]);
+        assert_eq!(plan.funds, [100., 0., 0., 0., 0.]);
+        m.metallurgy = false;
+        assert_eq!(m.plan().counter, None);
+    }
+
+    #[test]
+    fn pooled_reserve_protects_the_whole_age_after_the_guard_is_ready() {
+        let mut m = market();
+        m.research = None;
+        m.idle = false;
+        m.strength = 6;
+        m.metallurgy = true;
+        m.advance = Some([None, None, None, Some(100.), Some(100.)]);
+        m.fallback = [None, None, None, Some(25.), None];
+        for (iron, n) in [(124., 2), (125., 0), (224., 0), (225., 1), (250., 2)] {
+            m.funds[4] = iron;
+            let plan = m.plan();
+            assert_eq!(plan.orders.len(), n);
+            assert_eq!(plan.funds[4], iron - 25. * n as f64);
+        }
+        m.funds[4] = 200.;
+        m.idle = true;
+        assert_eq!(m.plan().orders, [Purchase::Advance]);
     }
 
     #[test]

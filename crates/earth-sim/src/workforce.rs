@@ -65,6 +65,29 @@ pub fn priorities(
     weights
 }
 
+// The two age costs are equal. Count each unit of stock only once.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expansion_minerals(gold: f64, iron: f64, metallurgy: bool) -> f64 {
+    if metallurgy {
+        (gold + iron) * 0.5
+    } else {
+        gold.min(iron)
+    }
+}
+
+fn pooled(mut row: Stock) -> Stock {
+    row[IRON] += row[GOLD];
+    row[GOLD] = 0.;
+    row
+}
+
+pub fn metal_priorities(demand: [Stock; 2], funds: Stock, incoming: Stock, depot: bool) -> Stock {
+    // One mineral buffer and one shortage, served by either visible mine.
+    let mut weights = priorities(demand.map(pooled), pooled(funds), pooled(incoming), depot);
+    weights[GOLD] = weights[IRON];
+    weights
+}
+
 /// Only divert a worker to the outer barracks sites when the next
 /// age is funded. Keep enough wood for a pair of barracks, the harbour,
 /// two transports and a replacement granary with its first field.
@@ -307,9 +330,18 @@ mod wasm {
 
     // Consume the weights of the immediately preceding workforce_plan call.
     #[unsafe(no_mangle)]
-    pub extern "C" fn allocate_work(site_count: u32) {
+    pub extern "C" fn allocate_work(site_count: u32, metallurgy: bool) {
         JOBS.with_borrow_mut(|jobs| {
             let (sites, workers) = jobs.split_at_mut(site_count as usize);
+            if metallurgy {
+                // Slots stay distinct for the per-mine cap. Count their
+                // workers together when comparing food, wood and minerals.
+                for site in sites.iter_mut() {
+                    if site[0] == GOLD as u32 {
+                        site[0] = IRON as u32;
+                    }
+                }
+            }
             allocate_workers(DATA.with(Cell::get)[2], sites, workers);
         });
     }
@@ -329,6 +361,7 @@ mod wasm {
         limit: u32,
         missing_sites: u32,
         depot: bool,
+        metallurgy: bool,
     ) {
         DATA.with(|buffer| {
             let mut rows = buffer.get();
@@ -340,7 +373,12 @@ mod wasm {
                 limit,
                 missing_sites,
             );
-            rows[2] = priorities(demand, rows[6], rows[7], depot);
+            let weigh = if metallurgy {
+                super::metal_priorities
+            } else {
+                priorities
+            };
+            rows[2] = weigh(demand, rows[6], rows[7], depot);
             rows[..2].copy_from_slice(&demand);
             buffer.set(rows);
         });
@@ -350,6 +388,26 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pooled_mines_count_cargo_once_and_preserve_both_age_costs() {
+        let mut demand = [[0.; 5]; 2];
+        demand[0][GOLD] = 50.;
+        demand[1][IRON] = 100.;
+        let mut stock = [0.; 5];
+        stock[IRON] = 140.;
+        let mut cargo = [0.; 5];
+        cargo[GOLD] = 99.;
+        let weights = metal_priorities(demand, stock, cargo, true);
+        assert!(weights[IRON] > 0.);
+        assert_eq!(weights[GOLD], weights[IRON]);
+        cargo[GOLD] += 1.;
+        let funded = metal_priorities(demand, stock, cargo, true);
+        assert_eq!(&funded[3..], &[0., 0.]);
+        assert_eq!(expansion_minerals(15., 185., true), 100.);
+        assert_eq!(expansion_minerals(15., 185., false), 15.);
+        assert_eq!(expansion_minerals(199., 0., true), 99.5);
+    }
+
     #[test]
     fn mines_fill_in_stable_order_and_release_slots_immediately() {
         let mut sites = [[4, 1, 0], [4, 1, 0], [0, 1, 0]];

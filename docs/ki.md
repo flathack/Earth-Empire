@@ -597,3 +597,15 @@ Die KI nutzt ab Epoche III die [reguläre Kriegerlinie](faehigkeiten.md#krieger-
 Die KI schaltet zuerst die nächste verfügbare Stufe frei. Für jede dabei oder bei der Ausbildung belastete Ressource muss der Anteil für die nächste Epoche übrig bleiben. Eine Aufwertung kostet keinen Bevölkerungsplatz. Für die Ausbildung braucht die KI einen freien Platz und darf keinen Krieger im Feld, an Bord oder in Ausbildung haben.
 
 Die Kaufschwellen sind eigene Entscheidungen für Flusswacht. Die lokalen Tabellen zu den KI-Profilen und Übergängen beschreiben Verhalten unter Beschuss, belegen aber keine Einkaufsregel. Der [Partietest](../tests/bot-warriors.test.js) prüft EE III–IV und AoC XIV–XV mit hohen Startvorräten gegen einen untätigen Platz, einschließlich Replay. Er misst keine Spielstärke.
+
+## Metallurgie der Skythen
+
+Der Rust-Kaufplan verwendet bei [Metallurgie](voelker.md#metallurgie) dieselbe Aufteilung wie der Server. Jeder Auftrag verringert die echten Restbestände vor dem nächsten Kauf. Bei einer sicheren Stadt mit genug Kasernen beginnt die KI mit dem Sparen, sobald beide Vorräte zusammen den Goldpreis und ein Viertel des Eisenpreises der nächsten Epoche decken. Ist die Wache bereit, müssen nach einer militärischen Metallzahlung beide Epochenkosten zusammen übrig bleiben. Eine Inselerweiterung setzt ebenfalls die volle Summe voraus.
+
+Die KI zählt Gold und Eisen aus Lagern und laufenden Lieferungen gemeinsam. Sie verteilt die Arbeit nach einem gemeinsamen Bedarf mit einmalig 90 Reserve. Jede Mine behält ihre eigene Grenze von sechs Arbeitskräften. Alte Partien ohne Metallurgie behalten getrennte Budgets.
+
+### Prüfung von #331
+
+- `node --test tests/metallurgy-ai.test.js` prüft unter anderem einen Epochenwechsel mit zwei Kasernen. Mit 1310 Gold und ohne Eisen bezahlt die KI alle drei Aufträge. Bei 1309 Gold bleibt eine Kaserne frei.
+- `EARTH_METAL_TEST=1` aktiviert in [workforce-live.mjs](../tests/workforce-live.mjs) eine AoC-Partie auf einem eigenen Docker-Testserver. Setze `EARTH_URL` und `EARTH_FORT_CONTAINER` auf diesen Server. Im Test zahlt die KI ohne Eisen bei Spielstart 30 Gold zusätzlich für einen Speerträger und in Schritt 100 weitere 500 Gold für den Epochenwechsel. Nach 200 Schritten stimmen Speicherstand und Wiederholung überein.
+- `node tools/duel-metallurgy.mjs` spielt auf Flusswacht beide Sitzverteilungen der Vorlagen 16 und 2 auf Schwer bis zum Sieg. Je Verteilung startet Vorlage 16 mit den üblichen Vorräten, nur Gold oder nur Eisen bei gleicher Metallmenge. In den beiden Sonderfällen zahlt die KI für Warteschlangen insgesamt 650 Gold bzw. 500 Eisen als Ersatz. Alle sechs Wiederholungen stimmen mit den Spielständen überein. Sitzindex 1 gewinnt in Schritt 1251 mit Vorlage 16 bzw. 1148 mit Vorlage 2. Die drei Vorratsvarianten liefern pro Sitzverteilung denselben Endzeitpunkt. Der Einfluss der Startposition bleibt offen (#332).

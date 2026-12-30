@@ -39,7 +39,7 @@ Chromium mit Vulkan auf einer RTX 5070 Ti, 1920 × 1080 Pixel, Mittelmeer 1024 m
 
 Wähle unter **The Art of Conquest** die Vorlage **Grenzmark · Skythen**. In neuen Partien deckt Eisen fehlendes Gold beim Bezahlen und umgekehrt. Der Bonus gilt ab der ersten Epoche. Die [Völkerwahl](bilder/figuren/metallurgie.jpg) erklärt die Regel. Im Spiel zeigt der Tooltip die tatsächliche Zahlung. Kostet ein Prophet 200 Gold und du hast 100 Gold, nimmt die Ausbildung zusätzlich zu den Nahrungskosten 100 Gold und 100 Eisen. Fehlt insgesamt Metall, wird nichts abgezogen.
 
-Die Warteschlange merkt sich die Aufteilung für den Abbruch. Beim Abriss einer Baustelle erhältst du den unverbauten Anteil je Rohstoff abgerundet zurück. Tribute bleiben unverändert. Alte Partien ohne das Merkmal `metallurgy: 1` behalten ihre bisherigen Kosten. Die KI nutzt dieselbe Zahlungsprüfung, plant ihre Vorräte aber noch getrennt.
+Die Warteschlange merkt sich die Aufteilung für den Abbruch. Beim Abriss einer Baustelle erhältst du den unverbauten Anteil je Rohstoff abgerundet zurück. Tribute bleiben unverändert. Alte Partien ohne das Merkmal `metallurgy: 1` behalten ihre bisherigen Kosten. Die [KI](ki.md#metallurgie-der-skythen) berücksichtigt den Ersatz auch bei Einkauf, Abbau und Expansion.
 
 Die lokale Gold-Edition beschreibt den automatischen Ersatz in `readme_aoc.txt` (Zeilen 324–326) für das Königreich Italien. Die Zuordnung zur AoC-Vorlage 16 folgt unserer Projekttabelle. Der Kurs 1:1 ist eine eigene Entscheidung bis zum Vergleich im laufenden Original. Das Feld F108 der lokalen Spezialkräftetabelle belegt keinen Wechselkurs.
 

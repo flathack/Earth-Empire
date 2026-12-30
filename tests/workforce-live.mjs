@@ -1,5 +1,8 @@
 // Run only against the specified disposable Docker test server. Inspect its
 // autosave in memory, never expose the other seat's orders to the client.
+import {applyChoices} from '../src/civilizations.js'
+import {presetChoice} from '../web/civilizations.js'
+import {gunzipSync} from 'node:zlib'
 import {chromium} from 'playwright'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -11,12 +14,17 @@ import {checksum,recordFrom,replayCursor} from '../src/replay.js'
 const {EARTH_URL,EARTH_FORT_CONTAINER,CHROMIUM_PATH,GPU}=process.env
 assert.ok(EARTH_URL&&EARTH_FORT_CONTAINER,'Specify the test container and its URL')
 const farming=process.env.EARTH_FARM_TEST==='1'
-const until=(farming?2:4)*interval
+const metals=process.env.EARTH_METAL_TEST==='1'
+assert.ok(!(metals&&farming))
+const until=(farming||metals?2:4)*interval
 
 // Seed only a new, private test room. Never replace an existing save.
-function seedFarm(room,profile){
-  const game=withRoles(createGame(2,{profile,difficulty:'hard',speed:2}),['human','computer'])
-  for(const e of game.entities)if(e.type==='berries')e.hp=1
+function seedRoom(room,profile){
+  const game=withRoles(createGame(2,{profile,difficulty:'hard',speed:2,...(metals?{civilizations:'preset'}:{})}),['human','computer'])
+  if(metals){
+    applyChoices(game,[presetChoice(profile,2),presetChoice(profile,16)])
+    Object.assign(game.players[1],{gold:1150,iron:0})
+  }else for(const e of game.entities)if(e.type==='berries')e.hp=1
   const fog=updateVision(game)
   const {payload,format}=encodeMatch({game,fog,version:1,solo:true,seats:[null,'computer'],replay:recordFrom(game,fog)})
   const saved={...payload,format}
@@ -24,6 +32,21 @@ function seedFarm(room,profile){
   execFileSync('docker',['exec','-i',EARTH_FORT_CONTAINER,'node','-e',
     "const fs=require('node:fs');fs.writeFileSync(process.argv[1],fs.readFileSync(0),{flag:'wx',mode:0o600})",
     '/data/'+room+'.json'],{input:JSON.stringify(saved)})
+}
+
+function verifyMetals(game,replay){
+  const seek=replayCursor(replay)
+  assert.equal(game.players[1].metallurgy,1)
+  const start=seek(0).game
+  const queue=(state,type)=>state.entities.filter(e=>e.owner===1&&e.type===type).flatMap(e=>e.queue)
+  assert.equal(queue(start,'barracks')[0].metalShift,30)
+  assert.deepEqual([start.players[1].gold,start.players[1].iron],[1120,0])
+  const advance=replay.orders.find(o=>o.cmd.type==='advance'&&o.player===1&&o.seq===null)
+  assert.ok(advance)
+  const town=queue(seek(advance.tick).game,'town')
+  assert.equal(town[0].kind,'advance')
+  assert.ok(town[0].metalShift>0)
+  console.log('Metallurgy, advance at',advance.tick,'extra gold',town[0].metalShift)
 }
 
 function verifyFarming(game,replay){
@@ -83,7 +106,8 @@ function verify(saved,profile){
   assert.ok(saved.solo&&game.tick>=until)
   assert.equal(game.settings.profile,profile)
   assert.equal(saved.seats[1],'computer')
-  if(farming)verifyFarming(game,replay)
+  if(metals)verifyMetals(game,replay)
+  else if(farming)verifyFarming(game,replay)
   else verifyDeployment(game,replay)
   const seek=replayCursor(replay)
   const assigned=new Set(),paid=new Set()
@@ -138,12 +162,12 @@ async function run(profile){
   let tick=0
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
-    const packet=JSON.parse(payload)
+    const packet=JSON.parse(typeof payload==='string'?payload:gunzipSync(payload).toString())
     if(packet.type==='error')errors.push(packet.message)
     if(packet.type==='state')tick=packet.game.tick
   }))
   try{
-    if(farming)seedFarm(room,profile)
+    if(farming||metals)seedRoom(room,profile)
     const query=new URLSearchParams({profile,room,solo:1,difficulty:'hard',speed:2,lite:1,fps:2})
     await page.goto(EARTH_URL+'/?'+query)
     const end=Date.now()+65000
@@ -155,4 +179,4 @@ async function run(profile){
     verify(JSON.parse(raw),profile)
   }finally{await page.close()}
 }
-try{await Promise.all(['EE','AoC'].map(run))}finally{await browser.close()}
+try{await Promise.all((metals?['AoC']:['EE','AoC']).map(run))}finally{await browser.close()}

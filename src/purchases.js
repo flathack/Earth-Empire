@@ -51,7 +51,7 @@ export function purchaseOrders({view,player,town,barracks,stable,own,workers,tro
     price(u.price)
   ]):[]
   const plan=decide(kernel.purchase_plan,{
-    free,rider_places:rider?populationCost(rider.id):0,
+    metallurgy:p.metallurgy===1,free,rider_places:rider?populationCost(rider.id):0,
     funds:resources.map(k=>funds[k]??0),epoch:p.epoch,workers:workers.length,strength,limit:level.limit,
     raid:!!raid,visible:!!visible.length,town:!!town,idle:!!town&&!town.queue.length,
     advancing:!!town?.queue.some(j=>j.kind==='advance'),sites:barracks.length,ready:ready.length,

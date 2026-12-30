@@ -54,7 +54,7 @@ function workforcePlan({view,player,town,barracks,troops,workers,orders,limit,tr
   const data=new Float64Array(kernel.memory.buffer,kernel.workforce_buffer(),rows.length*keys.length)
   let i=0
   for(const row of rows)for(const key of keys)data[i++]=row?.[key]??0
-  kernel.workforce_plan(free,citizens,army,limit,Math.max(0,(advance?.required??0)-sites),depot)
+  kernel.workforce_plan(free,citizens,army,limit,Math.max(0,(advance?.required??0)-sites),depot,p.metallurgy===1)
   const read=row=>Object.fromEntries(keys.map((k,i)=>[k,data[row*keys.length+i]]))
   return {military:read(0),growth:read(1),weight:read(2)}
 }
@@ -96,7 +96,7 @@ export function assignWork(plan,funds,resources){
     jobs[3*i]=w.order?.type==='gather'?slots.get(w.order.target)??0:0
     jobs[3*i+1]=availableWorker(w)
   })
-  kernel.allocate_work(sources.length)
+  kernel.allocate_work(sources.length,view.players[plan.player].metallurgy===1)
   crew.forEach((w,i)=>{
     const slot=jobs[3*i+2]
     if(slot)orders.push({type:'gather',ids:[w.id],target:sources[slot-1].id})

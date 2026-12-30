@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Die AoC-Vorlage Grenzmark · Skythen nutzt in neuen Partien [Metallurgie](docs/voelker.md#metallurgie) beim Bezahlen (#330). Die historische Zuordnung und der Wechselkurs bleiben als Abweichungen dokumentiert.
+Die AoC-Vorlage Grenzmark · Skythen nutzt in neuen Partien [Metallurgie](docs/voelker.md#metallurgie) beim Bezahlen (#330). Die historische Zuordnung und der Wechselkurs bleiben als Abweichungen dokumentiert. Die [KI](docs/ki.md#metallurgie-der-skythen) nutzt den Bonus bei Einkauf, Abbau und Inselerweiterung (#331). Den Einfluss der Startposition auf KI-Duelle prüfen wir in #332.
 
 Für [alle 44 Völker](docs/voelker.md) gibt es je einen eigenen [Gewandschnitt](docs/gewaender.md) in ausgewählten Epochen. Die [Vorschau](docs/voelker.md#bürger-vor-dem-start-ansehen) zeigt sechs Körperformen vor dem Start (#318, #324). [Ruhebewegungen, Normalmaps, Bodenkontakt, Blickwechsel und Blinzeln](docs/figuren.md) sind integriert (#317, #319, #323). Die weitere Ausarbeitung realistischer Menschen bleibt Teil von #85.
 
