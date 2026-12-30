@@ -5,6 +5,7 @@
 //! deterministic core. A wall chain leaves less than a pedestrian diameter
 //! between neighbours.
 pub mod modernization;
+pub mod targeting;
 use crate::construction::building_refund;
 use crate::vision::vision_radius;
 use crate::wonder_effects::{wonder_ishtar, wonder_scale};

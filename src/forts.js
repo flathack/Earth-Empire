@@ -1,6 +1,6 @@
 import {gateSite} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
-import {fortRank,kindId,isFort,fortSupported,wallLine} from '../web/forts.js'
+import {fortRank,kindId,isFort,fortSupported,towerRange,wallLine} from '../web/forts.js'
 
 // Validate all segments against the previous reservations. Only commit the
 // debits, unit relocations and build queues when the entire order succeeds.
@@ -25,20 +25,33 @@ export function planWall(game,owner,cmd,build){
 export function defend(game,tower,hostile,retaliate){
   if(!fortSupported(game.forts)||tower.buildLeft||tower.planned||tower.cooldown)return
   const revision=game.forts,rank=fortRank(game.players[tower.owner])
-  let target,nearest=Infinity,damage
+  const reach=towerRange(revision,rank)
+  let enemies=0
+  for(let owner=0;owner<game.players.length;owner++)
+    if(hostile(game,tower.owner,owner))enemies|=1<<owner
+  if(!enemies)return
+  // Each tower sees the live positions at its turn in the entity loop.
+  // Keep the original Math.hypot rounding at the range and tie boundaries.
+  const ptr=kernel.tower_buffer(game.entities.length)
+  const rows=new Float64Array(kernel.memory.buffer,ptr,game.entities.length*4)
+  const contacts=[]
   for(const e of game.entities){
-    if(!e.hp||!['villager','soldier','priest','prophet'].includes(e.type))continue
-    const d=Math.hypot(e.x-tower.x,e.z-tower.z)
-    const points=kernel.tower_rank_damage(revision,rank,d,hostile(game,tower.owner,e.owner))
-    if(!points||!kernel.tower_prefer(revision,d,e.id,nearest,target?.id??0))continue
-    target=e
-    nearest=d
-    damage=points
+    const dx=e.x-tower.x,dz=e.z-tower.z
+    if(Math.abs(dx)>reach||Math.abs(dz)>reach||!e.hp||e.owner<0||
+       !['villager','soldier','priest','prophet'].includes(e.type))continue
+    const i=contacts.length*4
+    rows[i]=e.id>>>0
+    rows[i+1]=e.owner
+    rows[i+2]=Math.hypot(dx,dz)
+    rows[i+3]=e.hp
+    contacts.push(e)
   }
-  if(!target)return
-  tower.cooldown=kernel.tower_reload(revision)
+  const index=kernel.tower_fire(revision,rank,enemies,contacts.length)
+  if(index<0)return
+  const target=contacts[index]
+  tower.cooldown=rows[index*4+1]
   tower.shot={tick:game.tick,target:target.id}
-  target.hp=Math.max(0,target.hp-damage)
+  target.hp=rows[index*4]
   retaliate(game,target,tower)
 }
 

@@ -36,6 +36,27 @@ Ziehe einen geraden Mauerzug von mehr als sechs Metern und warte, bis mindestens
 
 Die vier flankierenden Stücke bleiben erhalten. Nur die Mitte wechselt Typ und maximale Trefferpunkte. Rust berechnet die neuen Trefferpunkte aus dem bisherigen Anteil und rundet auf den nächsten ganzen Punkt auf. Eine Mauer mit 101 von 450 TP ergibt ein Tor mit 169 von 750 TP. Der Ischtar-Bonus wird auf den neuen Grundwert übertragen. Die Torachse folgt dem Mauerzug. Die Mitte behält ihre genaue Position und Kennung, auch bei schrägen Mauern. Der Umbau benötigt keinen Bürger und erfolgt im Projekt sofort. Die Referenzdauer ist noch ungeklärt.
 
+### Automatisches Turmfeuer
+
+Jeder schussbereite Wachturm wertet die aktuellen Positionen der Bürger, Soldaten, Priester und Propheten aus. Dazu gehören auch berittene Soldaten. Die Haltung des Turmbesitzers bestimmt, welche anderen Plätze als Gegner gelten. [Rust](../crates/earth-sim/src/forts/targeting.rs) prüft den kreisförmigen Wirkungsbereich und wählt den nächsten lebenden Gegner. Bei gleicher Entfernung gewinnt die kleinere Kennung. Schaden und Nachladezeit folgen der gespeicherten Befestigungsrevision und der erforschten Stufe.
+
+Der [Server](../src/forts.js) verwirft vorab Kontakte außerhalb des umschließenden Quadrats. Er übergibt die Entfernungen wie bisher mit der Rundung von `Math.hypot` und setzt das Ergebnis sofort um. Ein nachfolgender Turm kann so auf ein anderes Ziel wechseln, wenn der erste Turm den nächsten Gegner bereits ausgeschaltet hat. Bei fehlendem Ziel beginnt keine Nachladezeit.
+
+[Simulationstests](../tests/tower-fire.test.js) prüfen die vier Revisionen, alle Forschungsstufen beider Profile, einseitige Bündnisse, exakte Reichweitengrenzen und die Reihenfolge zweier Türme im Replay. Der [Browserlauf](../tests/tower-fire.mjs) baut in der Kupferzeit einen Turm bei x = −5,125 und z = 6,125. Die zweite Seite sieht ihn zunächst nicht. Sobald ihr Soldat über die Brücke in Reichweite läuft, stimmen die drei Schüsse mit je zwölf verlorenen TP im Abstand von zehn Takten überein.
+
+Der [Lasttest](../tools/bench-towers.mjs) misst einen vollständigen Simulationstakt mit acht Plätzen, 2.048 ruhenden Soldaten und gleichzeitig schussbereiten Türmen. Diese Anordnung dient der Messung und umgeht die regulären Bau- und Bevölkerungslimits. Nach `npm run build:kernel` mit `node tools/bench-towers.mjs` starten. Verglichen wurde mit demselben Skript auf `8c02564` unter Node 26.8.1 auf einem Ryzen 7 7800X3D. Pro Fall fünf Aufwärmrunden und 20 Messungen in Millisekunden, ohne Grafik oder Netzwerk.
+
+| Profil | Türme | Vorher p50 / p95 | Nachher p50 / p95 |
+| --- | ---: | ---: | ---: |
+| EE | 1 | 1,09 / 1,40 | 0,45 / 0,96 |
+| EE | 32 | 4,26 / 6,24 | 1,21 / 2,35 |
+| EE | 128 | 14,77 / 20,95 | 3,85 / 7,27 |
+| AoC | 1 | 0,84 / 1,03 | 0,44 / 0,54 |
+| AoC | 32 | 4,03 / 4,75 | 1,22 / 1,28 |
+| AoC | 128 | 14,48 / 16,13 | 3,88 / 4,09 |
+
+Die vollständigen Spielzustände ergaben in allen sechs Fällen vor und nach dem Port dieselben Prüfsummen. Die Zeitwerte sind Stichproben auf diesem Rechner. Die Suche durchläuft weiterhin einmal je schussbereitem Turm die Objektliste.
+
 ### Befestigungen modernisieren
 
 Wähle ab der Kupferzeit ein fertiges Stadtzentrum oder eine Hauptstadt und kaufe **Turmbau I** für 50 Stein. Nach neun Spielsekunden steigen die Trefferpunkte eines unbeschädigten Turms von 900 auf 1.305 und der Schaden pro Schuss von 12 auf 17. Ab der Bronzezeit kostet **Befestigungen II** 100 Stein. Damit steigen auch die Trefferpunkte von Mauern und Toren. Die Reichweite des Turms wächst von neun auf zehn Meter.
