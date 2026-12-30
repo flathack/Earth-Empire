@@ -135,7 +135,7 @@ Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus
 
 ### Elefanten in Bewegung
 
-[Vorher](https://github.com/flathack/Earth-Empire/blob/e8e26f9/docs/bilder/stall/kriegselefant.jpg) und [nachher](bilder/stall/kriegselefant.jpg) mit identischer Kamera nach Ausbildung, Sammelpunkt und Neuladen. Für die Aufnahmen im Docker-Spiel mit Chromium 151 und NVIDIA Vulkan lief `TRAMPLE=1 GALLERY=1 GPU=1 node tests/stable.mjs`. Der zweite Start erreichte 60 (EE) und 59 (AoC) Bildcallbacks pro Sekunde über drei Sekunden. Der erste Start blieb beim Laden hängen (#300).
+[Vorher](https://github.com/flathack/Earth-Empire/blob/e8e26f9/docs/bilder/stall/kriegselefant.jpg) und [nachher](https://github.com/flathack/Earth-Empire/blob/38640b7/docs/bilder/stall/kriegselefant.jpg) mit identischer Kamera nach Ausbildung, Sammelpunkt und Neuladen. Für die Aufnahmen im Docker-Spiel mit Chromium 151 und NVIDIA Vulkan lief `TRAMPLE=1 GALLERY=1 GPU=1 node tests/stable.mjs`. Der zweite Start erreichte 60 (EE) und 59 (AoC) Bildcallbacks pro Sekunde über drei Sekunden. Der erste Start blieb beim Laden hängen (#300).
 
 Beim Kriegselefanten und beim Elefantenbogenschützen schwingt der [Rüssel](../web/elephant-trunk.js) mit dem Gang. [Rust](../crates/earth-sim/src/gait.rs) steuert die beiden Gelenke über die zurückgelegte Strecke. Die Spitze folgt zeitversetzt. Beim Halt kehrt sie in die gebogene Ruheform zurück. [Ohren, Augenlider und Stoßzähne](../web/elephant-face.js) teilen Geometrie zwischen Tieren derselben Einheit. Halsriemen und Ohr überlagern sich in der Nahansicht noch stellenweise. Die Falten am Rüssel wirken regelmäßig und die Füße brauchen weitere Arbeit (#228).
 
@@ -148,6 +148,14 @@ Vergleich mit e8e26f9, Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151, Vulkan, 1920 
 | 64 m | 222.280 → 220.520 | 173 → 178 | 612.692 → 656.260 |
 
 `MOUNT_INSTANCE=1 MOUNT_PROFILE=1 MOUNT_DISTANCE=7 GPU=1 node tests/mount-budget.mjs` mit und ohne `MOUNT_BASE=e8e26f9` wiederholen, dann mit 38 und 64. Alle Detailstufen gemeinsam benötigen 1.532.148 statt 1.361.812 Byte für eindeutige Geometriepuffer der Reittiere und Wagen. Die Zahlen enthalten weder Texturen noch Treiberspeicher. Eine Landschaft und größere Schlachten sind hier nicht enthalten.
+
+### Belastete Elefantenfüße
+
+[Vorher](https://github.com/flathack/Earth-Empire/blob/590eef4/docs/bilder/stall/kriegselefant.jpg) und [nachher](bilder/stall/kriegselefant.jpg) am selben Sammelpunkt. Der Backenriemen verläuft von der Stirnplatte am Auge vorbei unter den Kiefer. Der [Vorderfuß](../web/elephant-feet.js) ist breiter, der Hinterfuß länglicher. Abgeflachte Hornplatten ersetzen die runden Nägel. [Rust](../crates/earth-sim/src/gait.rs) steuert über die Schrittphase das Einsinken des Polsters. Die maximale Stauchung vorne um 8,5 % und hinten um 7 % ist eine gestalterische Annahme. Der Fuß wird um die Mitte der Auflagefläche breiter, das Volumen bleibt gleich. Die Animation verändert weder Simulation noch Reichweite.
+
+[Tests](../tests/mount-ground.test.js) messen die tatsächlichen Sohlenpunkte auf einer geneigten Ebene mit drei Laufrichtungen und wechselnder Detailstufe. Unebenheiten innerhalb eines einzelnen Fußabdrucks werden nicht separat nachgebildet. Für beide Profile ergaben sich am Stall in 1920 × 1080 jeweils 60 Bildcallbacks pro Sekunde über drei Sekunden.
+
+Im Modelltest wie oben mit `MOUNT_BASE=590eef4` blieben 60 gemischte Reiter bei 60 FPS und 208 / 178 / 178 Zeichenaufrufen. Die Puffer über alle Stufen sanken von 1.532.148 auf 1.521.732 Byte. Bei 7 m sank die Dreieckszahl von 2.240.240 auf 2.221.520. Bei 38 m stieg sie von 401.120 auf 414.560 und bei 64 m von 220.520 auf 226.920.
 
 ### Materialien der Reitermodelle
 

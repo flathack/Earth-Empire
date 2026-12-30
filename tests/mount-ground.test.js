@@ -74,3 +74,47 @@ test('stationary feet reuse the contact pose until the map, position, facing or 
   assert.equal(reads,6*first)
   releaseRig(node)
 })
+
+for(const unit of ['elephant-archer','war-elephant']){
+  test(unit+' deforms the actual sole around its planted centre on slopes at every LOD',()=>{
+    const actor=mountedFigure(unit,0x4398cc,0)
+    const {mount,seat}=actor.userData
+    const ground=(x,z)=>.14*x-.18*z+.38
+    const v=new T.Vector3(),anchor=new T.Vector3()
+    let samples=0
+    for(const yaw of [0,.9,Math.PI]){
+      actor.rotation.y=yaw
+      for(let i=0;i<=48;i++){
+        const d=seat.stride*i/48,x=d*Math.sin(yaw),z=d*Math.cos(yaw)
+        actor.position.set(x,ground(x,z),z)
+        detail(actor,[7,38,64][i%3])
+        pose(actor,{id:0},i*20,i!==0,ground)
+        actor.updateMatrixWorld(true)
+        for(const {pad,phase,front} of mount.userData.legs){
+          const t=(phase+i/48)%1
+          assert.ok(Math.abs(pad.scale.x*pad.scale.y*pad.scale.z-1)<1e-12)
+          if(!i)assert.ok(pad.scale.y<1)
+          else if(t>.5)assert.equal(pad.scale.y,1)
+          else if(t>.14&&t<.36)assert.ok(pad.scale.y<=(front>0?.916:.931))
+          const sole=pad.children.find(p=>!p.userData.fine)
+          const pos=sole.geometry.attributes.position
+          pad.getWorldPosition(anchor)
+          let count=0
+          for(let j=0;j<pos.count;j++){
+            assert.ok(pos.getY(j)>=0)
+            if(pos.getY(j)!==0)continue
+            v.fromBufferAttribute(pos,j).applyMatrix4(sole.matrixWorld)
+            const gap=v.y-ground(v.x,v.z)
+            if(!i||t<=.5)assert.ok(Math.abs(gap)<1e-6)
+            else assert.ok(Math.abs(gap-(anchor.y-ground(anchor.x,anchor.z)))<1e-6)
+            count++
+          }
+          assert.ok(count>=16)
+          samples++
+        }
+      }
+    }
+    assert.equal(samples,588)
+    releaseRig(actor)
+  })
+}

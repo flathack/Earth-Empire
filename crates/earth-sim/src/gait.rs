@@ -13,6 +13,22 @@ pub extern "C" fn hoof_lift(phase: f64) -> f64 {
     (4.0 * s * (1.0 - s)).powi(2)
 }
 
+/// Visual deformation only. Half a stride is planted. Ease pressure
+/// in and out at contact, keeping full weight through mid-stance.
+/// Return the pad's height ratio. The renderer conserves volume by
+/// spreading both horizontal axes equally around the sole centre.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn elephant_pad_height(phase: f64, moving: bool, fore: bool) -> f64 {
+    let load = if moving && phase.is_finite() {
+        let t = phase.rem_euclid(1.);
+        let u = (t.min(0.5 - t) / 0.125).clamp(0., 1.);
+        u * u * (3. - 2. * u)
+    } else {
+        0.6
+    };
+    1. - load * if fore { 0.085 } else { 0.07 }
+}
+
 /// The distal trunk follows the shoulder with a delay. Angles are local
 /// radians. Stance uses the relaxed, sculpted curve without an idle clock.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -125,6 +141,27 @@ pub extern "C" fn ram_effort(previous: f64, travel: f64, dt: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn elephant_pad_unloads_before_swing() {
+        for fore in [false, true] {
+            let at = |t| elephant_pad_height(t, true, fore);
+            let rest = elephant_pad_height(0., false, fore);
+            assert!(at(0.25) < rest && rest < at(0.));
+            assert_eq!(at(f64::NAN), rest);
+            assert_eq!(at(0.125), at(0.375));
+            assert_eq!(at(0.0625), at(0.4375));
+            for i in 0..=100 {
+                let t = f64::from(i) / 100.;
+                assert!((at(t) - at(t - 1.)).abs() < 1e-12);
+                assert!((0.91..=1.).contains(&at(t)));
+                if t >= 0.5 {
+                    assert_eq!(at(t), 1.);
+                }
+            }
+        }
+        assert!(elephant_pad_height(0.25, true, true) < elephant_pad_height(0.25, true, false));
+    }
 
     #[test]
     fn trunk_motion_is_periodic_and_bounded() {

@@ -1,3 +1,4 @@
+import {elephantFoot} from './elephant-feet.js'
 import {elephantTrunk} from './elephant-trunk.js'
 import {elephantFace} from './elephant-face.js'
 import {finish,loadFinish,distantFinish} from './mount-finishes.js'
@@ -63,26 +64,20 @@ function legs(root,color,heavy){
       [-.15,.115,.149,-front*.025],[.1,.145,.2,0],[.31,.1,.15,0],[.39,0,0,0]
     ],color))
     shin.add(loft(heavy?[
-      [-len-.07,.165,.17,0],[-len+.02,.18,.18,0],[-.54,.157,.16,0],
-      [-.34,.174,.18,-.02],[-.14,.18,.19,-.014],[0,.18,.19,0],[.12,0,0,0]
+      [-len-.025,.137,.144,0],[-len+.028,front>0?.171:.152,.177,0],
+      [-.617,front>0?.167:.15,.169,-.003],[-.598,.158,.16,-.006],
+      [-.574,.161,.163,-.009],[-.53,.152,.159,-.012],[-.41,.158,.17,-.021],
+      [-.29,.17,.184,-.028],[-.16,.19,.201,-.019],[-.072,.184,.198,-.006],
+      [0,.18,.19,0],[.12,0,0,0]
     ]:[
       [-len-.04,.042,.05,0],[-len+.02,.057,.063,-.015],[-.35,.043,.05,-.03],
       [-.18,.047,.055,-.02],[-.04,.066,.075,0],[.05,.061,.07,0],[.09,0,0,0]
     ],color))
-    foot.add(loft(heavy?[
-      [-ankle,0,0,.03],[-ankle,.18,.2,.03],[-.12,.207,.223,.03],
-      [-.035,.199,.21,.023],[.055,.165,.177,0],[.09,0,0,0]
-    ]:[
+    if(heavy)elephantFoot(foot,color,ankle,front>0,kit)
+    else foot.add(loft([
       [-ankle,0,0,.03],[-ankle,.074,.09,.03],[-.085,.077,.094,.03],
       [-.015,.057,.066,.012],[.015,.042,.055,0],[.018,0,0,0]
-    ],heavy?color:0x332a24))
-    if(heavy)for(let i=-2;i<=2;i++){
-      const nail=oval(.043,.047,.024,0x948b76)
-      nail.position.set(.185*Math.sin(i*.47),-.117,.03+.215*Math.cos(i*.47))
-      nail.rotation.y=i*.47
-      nail.userData.fine=true
-      foot.add(nail)
-    }
+    ],0x332a24))
   }
 }
 
@@ -215,7 +210,8 @@ function instance(unit,team,id){
     }
     if(group.userData.joint){
       const shin=group.children.find(c=>c.isGroup)
-      legs.push({...group.userData.joint,group,shin,foot:shin.children.find(c=>c.isGroup)})
+      const foot=shin.children.find(c=>c.isGroup)
+      legs.push({...group.userData.joint,group,shin,foot,pad:foot.getObjectByName('elephant-pad')})
     }
     if(group.userData.wheel)wheels.push(group)
     if(group.userData.fine)fine.push(group)
@@ -247,6 +243,11 @@ function instance(unit,team,id){
 function stride(leg,phase,moving,bob,span,support){
   const {group,shin,foot,len,heavy,front}=leg
   const t=phase+leg.phase
+  if(heavy){
+    const height=kernel.elephant_pad_height(t,moving,front>0)
+    const spread=1/Math.sqrt(height)
+    leg.pad.scale.set(spread,height,spread)
+  }
   const lift=moving?kernel.hoof_lift(t):0
   const z=moving?kernel.hoof_offset(t)*span:0
   const drop=2*len+bob-support(leg,z)-lift*(heavy?.102:.142)

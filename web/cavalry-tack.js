@@ -27,8 +27,19 @@ export function tack(root,unit,team,{finish,loft,cord,oval}){
       boss(0,y+.045,z+.019,.019)
     }
     for(const s of [-1,1]){
-      add(cord([[s*.53,2.035,1.26],[s*.55,1.46,1.31],[s*.364,1.11,1.34],[0,1.01,1.28]],.049,hide))
-      for(let i=0;i<4;i++)boss(s*(.19+.108*i),1.03+.048*i*i,1.38,.034)
+      // Carry the cheek strap from the brow plate past the outside of
+      // the eye, forward of the folded ear, then under the jaw.
+      const cheek=[
+        [.215,2.116,1.688],[.304,2.077,1.553],[.404,1.971,1.488],
+        [.456,1.839,1.476],[.467,1.715,1.445],[.443,1.59,1.424],
+        [.406,1.467,1.403],[.335,1.345,1.382],[.235,1.259,1.353],
+        [.124,1.202,1.326],[0,1.18,1.311]
+      ]
+      add(cord(cheek.map(([x,y,z])=>[s*x,y,z]),.034,hide))
+      for(const i of [1,4,6,7,8,9]){
+        const [x,y,z]=cheek[i]
+        boss(s*(x+.013),y,z+.024,.024)
+      }
       const band=add(loft([[0,.081,.082,0],[.09,.075,.076,0]],brass))
       band.rotation.set(1.923,0,-s*.12)
       band.position.set(s*.243,1.411,1.69)
