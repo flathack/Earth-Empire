@@ -88,9 +88,49 @@ jobs:
       - run: node tests/person-epochs.mjs
       - run: node tests/person-epochs-live.mjs
       - run: node tests/epoch-switch-live.mjs
+      - run: node tests/command-stream.mjs
+      - if: always()
+        run: docker compose logs && docker compose down -v
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: river
+          path: |
+            build/load-server.json
+            build/load-report.md
+            build/atlas/*.png
+            build/refits/*.jpg
+            build/ruins/*.jpg
+            build/wrecks/*.jpg
+            build/bodies/*.jpg
+            build/mounts/*.jpg
+            build/fort-epochs/*.jpg
+            build/house-epochs/*.jpg
+            build/public-epochs/*.jpg
+            build/farm-epochs/*.jpg
+            build/lodge-epochs/*.jpg
+            build/civic-epochs/*.jpg
+            build/dock-epochs/*.jpg
+            build/boat-epochs/*.jpg
+            build/wonder-epochs/*.jpg
+            build/person-epochs/*.jpg
+  matches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: docker compose up -d --build --wait
+      # generated-match imports the simulation directly. Use the same
+      # WASM as the running server without a second Rust toolchain.
+      - run: docker compose cp earth:/app/web/earth_sim.wasm web/earth_sim.wasm
       - run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
-      - run: node tests/command-stream.mjs
       - run: LITE=1 node tests/browser.mjs
       - run: LITE=1 node tests/tribute.mjs
       - run: LITE=1 node tests/foraging.mjs
@@ -108,27 +148,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: river
+          name: matches
           path: |
-            build/load-server.json
-            build/load-report.md
             build/river.png
-            build/atlas/*.png
-            build/refits/*.jpg
-            build/ruins/*.jpg
-            build/wrecks/*.jpg
-            build/bodies/*.jpg
-            build/mounts/*.jpg
-            build/fort-epochs/*.jpg
-            build/house-epochs/*.jpg
-            build/public-epochs/*.jpg
-            build/farm-epochs/*.jpg
-            build/lodge-epochs/*.jpg
-            build/civic-epochs/*.jpg
-            build/dock-epochs/*.jpg
-            build/boat-epochs/*.jpg
-            build/wonder-epochs/*.jpg
-            build/person-epochs/*.jpg
+            build/room.png
+            build/stable/*.jpg
+            build/hud/*.jpg
             build/generated/*.png
             build/slots/*.png
             build/tribute/*.png

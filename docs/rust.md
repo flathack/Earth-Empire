@@ -79,3 +79,9 @@ Der Linux-Test prüft beide Profile mit einem im Flug gespeicherten Geschoss, di
 Nach dem Compose-Start prüft `EARTH_IMAGE=$(docker compose images -q earth) node tests/room-restart.mjs` beide Profile in getrennten temporären Verzeichnissen. Der Test belegt acht Plätze, erzwingt einen Schreibfehler und einen Prozessabbruch und prüft Wiederbeitritt, Replay und reguläres Herunterfahren.
 
 Mit `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node tools/audit-saves.mjs VERZEICHNIS` lassen sich vorhandene Spielstände und Sicherungen prüfen. Das Werkzeug schreibt nur in ein temporäres Verzeichnis und vergleicht die v2-Dateien beider Implementierungen byteweise. Die Ausgabe enthält nur Zähler.
+
+## Parallele CI-Prüfungen
+
+Der [Workflow](../.github/workflows/verify.yml) prüft in drei getrennten Jobs. `graphics` baut und prüft die eigenständigen Grafikwerkzeuge. `river` prüft den Rust-Workspace, die Simulation, Spielstände, den Server unter Last, die Modelle und den Vergleich des nativen Befehlsstroms mit WebAssembly. `matches` startet auf einem eigenen Runner einen frischen Docker-Server für die Browserpartien. Die beiden Docker-Jobs haben jeweils 35 Minuten Zeit. Alle drei Ergebnisse prüfen.
+
+Der Kartenvergleich in `matches` importiert auch außerhalb des Containers die Simulation. Damit er denselben Kern wie der Browser verwendet, kopiert `docker compose cp earth:/app/web/earth_sim.wasm web/earth_sim.wasm` das Modul aus dem gestarteten Container in den temporären CI-Checkout. Die Artefakte `river` und `matches` enthalten getrennt die Lastberichte und Modellvergleiche beziehungsweise die Spielszenen und HUD-Aufnahmen.
