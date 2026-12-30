@@ -67,8 +67,8 @@ export function productionButtons(reasonLabel,names){
 export function productionQueue(panel,lang){
   panel.setAttribute('aria-label',lang==='de'?'Warteschlange':'Production queue')
   let previous=''
-  return (queue,label)=>{
-    const key=queue?.map(j=>j.kind+'/'+(j.unit??'')).join(',')??''
+  return (queue,label,remove)=>{
+    const key=queue?.length?Boolean(remove)+':'+queue.map(j=>j.kind+'/'+(j.unit??'')).join(','):''
     if(key===previous)return
     previous=key
     panel.hidden=!key
@@ -84,6 +84,15 @@ export function productionQueue(panel,lang){
       item.title=state+' · '+name
       item.setAttribute('aria-label',item.title)
       item.dataset.job=job.kind
+      if(remove){
+        const button=document.createElement('button')
+        button.type='button'
+        button.title=(lang==='de'?'Abbrechen':'Cancel')+' · '+item.title
+        button.setAttribute('aria-label',button.title)
+        button.onclick=()=>remove(index)
+        button.oncontextmenu=event=>{event.preventDefault();remove(index)}
+        item.append(button)
+      }
       panel.append(item)
     })
   }

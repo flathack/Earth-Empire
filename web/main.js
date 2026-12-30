@@ -592,7 +592,13 @@ function refresh(){
   }
   const jobName=labelJob(job)
   const queue=units.length===1&&e.owner===player&&!observer()?e.queue:null
-  showQueue(ferryQueue(frigateQueue(queue,fleetRank),ferryRank),labelJob)
+  const editable=queue?.length&&!replay.active()&&game.winner==null
+  function removeQueued(index){
+    const site=ids.length===1&&game?.entities.find(x=>x.id===ids[0])
+    const row=site?.queue?.[index]
+    if(row&&site.owner===player)send('dequeue',{version:1,index,length:site.queue.length,kind:row.kind,unit:row.unit??null})
+  }
+  showQueue(ferryQueue(frigateQueue(queue,fleetRank),ferryRank),labelJob,editable?removeQueued:null)
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
   showWonderClocks()
   $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
@@ -605,6 +611,9 @@ function refresh(){
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type==='boat'?portraitId(e):e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
   const progress=$('progress')
+  progress.onclick=editable?()=>removeQueued(0):null
+  progress.oncontextmenu=editable?event=>{event.preventDefault();removeQueued(0)}:null
+  progress.title=editable?t('Abbrechen')+' · '+jobName:''
   if(units.length>1){
     const sum=key=>units.reduce((total,u)=>total+u[key],0)
     $('info').textContent='♥ '+sum('hp')+' / '+sum('maxHp')+(lang==='de'?' gesamt':' total')
@@ -653,7 +662,7 @@ function refresh(){
     return {role:line===warriors?'warrior':'strategist',successor:promoting?null:successor,
       recruit:heroReady&&line[warriorRank(game,player,line)-3]}
   }):[]
-  const signature=[game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     productionDeck.update(p,e?.queue?.length)
@@ -663,13 +672,28 @@ function refresh(){
   productionDeck.clear()
   previous=signature
   const actions=$('actions');actions.replaceChildren()
+  function queueShortcut(button,kind,unit=null){
+    const waiting=[]
+    queue?.forEach((job,index)=>{
+      if(index>0&&job.kind===kind&&(job.unit??null)===unit)waiting.push(index)
+    })
+    if(waiting.length)button.dataset.waiting=waiting.length
+    button.oncontextmenu=event=>{
+      event.preventDefault()
+      if(waiting.length)removeQueued(waiting.at(-1))
+    }
+  }
   function action(kind,label,fn,unitId){
     const button=document.createElement('button')
     actionArt(button,kind,unitId)
     const text=document.createElement('span')
     text.textContent=label.split(' ').map(t).join(' ')
     button.append(text)
-    button.onclick=fn
+    if(['villager','boat','transport','warRaft','soldier','priest','prophet'].includes(kind)){
+      const unit=kind==='soldier'&&p.upgrades?unitId:null
+      queueShortcut(button,kind,unit)
+      button.onclick=event=>event.shiftKey?send('trainFive',{version:1,kind:unit??kind}):fn()
+    }else button.onclick=fn
     actions.append(button)
     return button
   }
@@ -962,6 +986,7 @@ function refresh(){
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')
+    queueShortcut(button,tech.id)
     productionDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+tech.ticks/10+' s',p,e.queue.length)
   }
   if(rallySource(e.type)){

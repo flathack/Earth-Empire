@@ -47,6 +47,39 @@ fn normal_production_reserves_only_new_population() {
     assert_eq!(production_slot(9, false, 0, 1), -1);
 }
 
+/// Shift-click reserves at most five consecutive slots. Each order
+/// still needs the ordinary cost, uniqueness and population checks.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn production_batch(len: u32) -> u32 {
+    QUEUE_LIMIT.saturating_sub(len).min(5)
+}
+
+/// Match the displayed queue length and selected slot before refunding
+/// anything. A moved waiting order must never cancel the active one.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn cancel_slot(len: u32, seen: u32, index: u32, matches: bool) -> i32 {
+    if len == seen && len <= QUEUE_LIMIT && index < len && matches {
+        index as i32
+    } else {
+        -1
+    }
+}
+
+#[test]
+fn batches_and_cancellations_are_bounded_by_the_current_queue() {
+    for len in 0..=8 {
+        assert_eq!(production_batch(len), (8 - len).min(5));
+        for index in 0..=8 {
+            let expected = if index < len { index as i32 } else { -1 };
+            assert_eq!(cancel_slot(len, len, index, true), expected);
+            assert_eq!(cancel_slot(len, len + 1, index, true), -1);
+            assert_eq!(cancel_slot(len, len, index, false), -1);
+        }
+    }
+    assert_eq!(production_batch(u32::MAX), 0);
+    assert_eq!(cancel_slot(9, 9, 0, true), -1);
+}
+
 /// Age orders preserve the legacy FIFO mode. A full queue takes precedence
 /// over an order in another town (-2) or an unavailable transition (-3).
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]

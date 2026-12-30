@@ -177,7 +177,16 @@ Wähle ein eigenes Gebäude aus. Bei der Forschung stehen Kosten neben dem Symbo
 
 ![Stadtzentrum mit Metallverarbeitung, gehärtetem Meißel und Bürger in der Warteschlange](bilder/steuerung/forschung.jpg)
 
-Die Reihe über den Befehlen zeigt bis zu acht Aufträge in ihrer tatsächlichen Reihenfolge. Der goldene Rand markiert den laufenden Auftrag. **Abbrechen** entfernt diesen Auftrag. Die übrigen rücken nach. Auf schmalen Geräten lässt sich die Befehlsliste scrollen.
+Die Reihe über den Befehlen zeigt bis zu acht Aufträge in ihrer tatsächlichen Reihenfolge. Auf schmalen Geräten lässt sich die Befehlsliste scrollen.
+
+### Warteschlange bearbeiten
+
+- **Umschalt + Klick** auf eine Einheit beauftragt bis zu fünf Exemplare. Die Zahl am Symbol zählt nur wartende Einheiten dieses Typs.
+- **Rechtsklick** auf das Angebot entfernt den letzten passenden wartenden Auftrag. Das funktioniert auch bei voller Reihe und bei wartender Forschung.
+- **Klick oder Rechtsklick auf den Fortschrittsbalken** oder **Abbrechen** beendet den laufenden Auftrag mit dem goldenen Rand.
+- **Antippen, Anklicken oder Enter** auf einem Symbol in der Reihe entfernt genau diesen Eintrag. Alle anderen behalten ihre Reihenfolge.
+
+Grundlage sind das englische EE-Handbuch S. 63–64 und das Tutorial. Die Wahl des letzten passenden Eintrags, Teilaufträge bei knappen Mitteln oder Plätzen und die volle Erstattung sind eigene Festlegungen bis zum Laufzeitvergleich. Der Server prüft für `dequeue` Position, Länge, Auftragstyp und Einheit. Beide neuen Befehle `dequeue` und `trainFive` verwenden Version 1. [Simulation und Replay](../tests/queue-edit.test.js) sowie [Browserbedienung](../tests/queue-edit.mjs) prüfen beide Profile.
 
 Wenn ein Auftrag bereits läuft, das Gebäude keinen freien Platz mehr hat oder der Vorrat zu klein ist, ist die Forschung gesperrt. Die Hilfe nennt den Grund und bei knappen Vorräten die fehlende Menge je Rohstoff. Auf Touchgeräten steht der Grund direkt im gesperrten Feld. Neue Lieferungen aktualisieren die Anzeige. Der [Rust-Kern](../crates/earth-sim/src/production.rs) prüft in der Vorschau dieselben fünf Rohstoffe wie bei der Abbuchung.
 

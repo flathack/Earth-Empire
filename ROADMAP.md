@@ -29,6 +29,8 @@ Das [Mauerwerk](docs/bauen.md#material-und-durchgang) verwendet ein gemeinsames 
 
 Die [Gebäudereparatur](docs/steuerung.md#gebäudereparatur) zeigt Mindestvorrat, Verbrauch und Fehlbetrag für einen Bürger und beim Auftrag für die gewählte Gruppe (#181).
 
+[Fünferaufträge und gezielter Abbruch](docs/steuerung.md#warteschlange-bearbeiten) sind in beiden Profilen verfügbar (#304).
+
 Die [Militärproduktion](docs/steuerung.md#ausbildung-und-aufwertungen) zeigt Sperrgründe und Fehlbeträge an vier Gebäudetypen (#301). [Hafen, Tempel und Stadtzentrum](docs/steuerung.md#hafen-tempel-und-stadtzentrum) verwenden dieselbe Rust-Prüfung für freie Auftragsplätze und Bevölkerung (#303). [Getrennte CI-Jobs](docs/rust.md#parallele-ci-prüfungen) prüfen Modelle und Browserpartien parallel (#302).
 
 Der [Browserstart](docs/spielserver.md#unterbrochener-browserstart) fängt unterbrochene Moduldownloads vor dem Raumbeitritt ab (#300).

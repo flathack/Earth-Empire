@@ -1,4 +1,4 @@
-import {productionOrder} from '../web/production.js'
+import {productionOrder,validQueueEdit} from '../web/production.js'
 import {cavalryById} from '../web/stable.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {navalOrder,navalStep,refitFleet} from './navy.js'
@@ -280,15 +280,30 @@ export function command(game,owner,cmd,chainStart) {
     }
     return null
   }
-  if(type==='cancel'){
+  if(type==='trainFive'){
+    if(!validQueueEdit(cmd))return 'invalid'
+    const limit=kernel.production_batch(units[0].queue?.length??0)
+    if(!limit)return 'queue'
+    const single={type:'train',ids:cmd.ids,kind}
+    for(let i=0;i<limit;i++){
+      const error=command(game,owner,single)
+      if(error)return i?null:error
+    }
+    return null
+  }
+  if(type==='cancel'||type==='dequeue'){
     const [site]=units
-    const job=site.queue?.[0]
+    if(type==='dequeue'&&!validQueueEdit(cmd))return 'invalid'
+    const index=type==='cancel'?0:cmd.index
+    const job=site.queue?.[index]
     if(units.length!==1||!job||job.kind!==kind)return 'site'
+    if(type==='dequeue'&&kernel.cancel_slot(site.queue.length,cmd.length,index,
+      (job.unit??null)===cmd.unit)<0)return 'site'
     const price=job.paid??(kind==='transport'?{wood:ferryStats(game,owner).wood}:kind==='advance'?advancement(p,game.settings)?.price:techById.get(kind)?.price??costs[kind])
     if(!price)return 'invalid'
     // Scenario policy until the exact refund is measured in a running match.
     for(const [key,value] of Object.entries(price))p[key]+=value
-    site.queue.shift()
+    site.queue.splice(index,1)
     return null
   }
   if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&hasRefits(game.transport)||kind==='warRaft'&&game.navy===2)){

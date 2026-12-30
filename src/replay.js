@@ -14,7 +14,8 @@ export function recordFrom(game,fog){
 // Persist only accepted simulation inputs. Login keys and socket data are excluded.
 export function recordOrder(data,player,seq,cmd){
   const {type,ids,target,kind,x,z,append,heading,engage}=cmd
-  const order=type==='wallLine'?{type,ids,x,z,append,version:cmd.version,endX:cmd.endX,endZ:cmd.endZ}:
+  const order=type==='trainFive'||type==='dequeue'?cmd:
+    type==='wallLine'?{type,ids,x,z,append,version:cmd.version,endX:cmd.endX,endZ:cmd.endZ}:
     type==='diplomacy'?{type,version:cmd.version,mask:cmd.mask,gifts:cmd.gifts}:
     type==='tribute'?{type,gifts:cmd.gifts}:{type,ids,target,kind,x,z,append,heading,engage}
   data.replay.orders.push({tick:data.game.tick,player,seq,cmd:copy(order)})

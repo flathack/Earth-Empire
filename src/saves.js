@@ -1,3 +1,4 @@
+import {validQueueEdit} from '../web/production.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
 import {buildTicks} from '../web/construction.js'
@@ -95,6 +96,8 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
+      if(name==='orders'&&['dequeue','trainFive'].includes(entry.cmd.type)&&!validQueueEdit(entry.cmd))
+        throw new IncompatibleSave('Ungültiger Warteschlangenbefehl')
       if(name==='orders'&&['heal','cry','conscript'].includes(entry.cmd.type)){
         const {ids,target}=entry.cmd
         const allowed=entry.cmd.type==='conscript'?game.scenario===4&&entry.player===0&&ids?.[0]===game.mission?.consul:
