@@ -7,7 +7,7 @@ import {frigateLabels,frigateQueue} from './frigate-labels.js'
 import {gateStatus} from './construction.js'
 import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
-import {productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
+import {buildBlock,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
 import {memberPanel} from './members.js'
 import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
@@ -376,6 +376,20 @@ function towerStats(p){
   const damage=towerAttack(revision,rank,p)
   return lang==='de'?`Schaden ${damage} · Reichweite ${range} m`:`Damage ${damage} · Range ${range} m`
 }
+function updateStructureCard(button,kind,p){
+  const revision=game.forts??fortLatest
+  const price=metalPrice(p,buildPrice(kind,p,revision))
+  const block=buildBlock(p,buildPrice(kind,p,revision))
+  const missing=block?.missing?.map(key=>Math.ceil(price[key]-p[key])+' '+names[key])
+  const reason=block?[t(errors[block.reason]),missing?.join(' + ')].filter(Boolean).join(' · '):''
+  const small=button.querySelector('small')
+  small.textContent=priceLabel(kind)
+  small.dataset.reason=reason
+  button.disabled=!!block
+  button.dataset.blocked=block?.reason??''
+  button.title=reason
+  button.setAttribute('aria-description',reason)
+}
 function chooseStructure(defence=false){
   const descriptions={
     wall:['Ziehen für mehrere Stücke · Preis pro Stück','Drag for several sections · Price per section'],
@@ -393,16 +407,17 @@ function chooseStructure(defence=false){
     $('wonder-rule').textContent=de?'Mauern und Tore ab der Kupferzeit':'Walls and gates from the Copper Age'
   }
   cards.replaceChildren()
+  const owner=game.players[player]
   for(const kind of defence?Object.keys(forts):wonderTypes){
-    if(defence&&!fortAvailable(kind,game.players[player].epoch,game.forts))continue
+    if(defence&&!fortAvailable(kind,owner.epoch,game.forts))continue
     const button=document.createElement('button')
     button.dataset[defence?'fort':'wonder']=kind
     const name=document.createElement('b'),effect=document.createElement('span'),price=document.createElement('small')
     name.textContent=names[kind]
-    effect.textContent=kind==='tower'?towerStats(game.players[player]):
+    effect.textContent=kind==='tower'?towerStats(owner):
       defence?descriptions[kind][de?0:1]:wonders[kind][de?4:5]
-    price.textContent=priceLabel(kind)
     button.append(name,effect,price)
+    updateStructureCard(button,kind,owner)
     button.style.setProperty('--art',wonderPortrait(kind))
     button.onclick=()=>{$('wonder-picker').close();beginBuild(kind)}
     cards.append(button)
@@ -652,9 +667,9 @@ function refresh(){
   const stockChanged=stock!==$('stock').innerHTML
   if(stockChanged){
     $('stock').innerHTML=stock
-    if(p.metallurgy===1&&$('wonder-picker').open){
+    if($('wonder-picker').open){
       for(const card of $('wonder-cards').children)
-        card.querySelector('small').textContent=priceLabel(card.dataset.fort??card.dataset.wonder)
+        updateStructureCard(card,card.dataset.fort??card.dataset.wonder,p)
     }
   }
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type==='boat'?portraitId(e):e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
@@ -877,7 +892,7 @@ function refresh(){
     return
   }
   if(e.buildLeft){
-    action('cancel',t('Bau abbrechen'),()=>send('abandon'))
+    action('cancel',t('Bau abbrechen')+' · '+shortcut('abandon',t),()=>send('abandon'))
     return
   }
   if(wall){
@@ -900,6 +915,7 @@ function refresh(){
       const stage=kind==='settlement'?foundation(game,player):kind
       const label=()=>names[stage]+' · '+priceLabel(stage)
       const button=action(stage,label(),()=>beginBuild(kind))
+      productionDeck.build(button,buildPrice(stage,p,game.forts??fortLatest),p)
       if(p.metallurgy===1)metalLabels.push(()=>{button.firstElementChild.textContent=label()})
     }
     build('settlement')

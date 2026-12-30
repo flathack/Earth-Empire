@@ -15,6 +15,10 @@ export function productionBlock(player,price,length,queued,places=0,free=0){
   return order.reason?order:resourceBlock(player,metalPrice(player,price))
 }
 
+export function buildBlock(player,price){
+  return resourceBlock(player,metalPrice(player,price))
+}
+
 export function ageBlock(player,next,length,queued,built){
   const order=ageOrder(length,queued,built,next)
   return order.reason?order:resourceBlock(player,metalPrice(player,next.price))
@@ -30,29 +34,35 @@ function resourceBlock(player,price){
 export function productionButtons(reasonLabel,names,lang='en'){
   const buttons=[]
   function refresh(player,length,entry){
-    const {button,tech,queued,hint,places,free}=entry
+    const {button,tech,queued,hint,places,free,build}=entry
     const price=metalPrice(player,tech.price)
-    const order=entry.built===undefined?productionOrder(length,queued,places??0,free??0):
+    const order=build?null:entry.built===undefined?productionOrder(length,queued,places??0,free??0):
       ageOrder(length,queued,entry.built,tech)
-    const block=order.reason?order:resourceBlock(player,price)
+    const block=order?.reason?order:resourceBlock(player,price)
     const costs=block?.missing?.map(key=>Math.ceil(price[key]-player[key])+' '+names[key])
     const reason=block?[reasonLabel(block.reason),costs?.join(' + ')].filter(Boolean).join(' · '):''
     const swapped=!block&&((price.gold??0)!==(tech.price.gold??0)||(price.iron??0)!==(tech.price.iron??0))
     const payment=swapped?resources.filter(key=>price[key]>0).map(key=>price[key].toLocaleString(lang)+' '+names[key]).join(' + '):''
-    const title=payment?(lang==='de'?'Metallurgie · Zahlung ':'Metallurgy · Payment ')+payment+' · '+hint:
-      reason?reason+' · '+hint:hint
-    if(title!==button.title){
+    const prefix=payment?(lang==='de'?'Metallurgie · Zahlung ':'Metallurgy · Payment ')+payment:reason
+    const title=[prefix,hint].filter(Boolean).join(' · ')
+    const blocked=block?.reason??''
+    if(title!==button.title||button.disabled!==!!block||((places!==undefined||build)&&button.dataset.blocked!==blocked)){
       if(payment)button.dataset.metallurgy=payment
       else delete button.dataset.metallurgy
       button.title=title
       button.firstElementChild.dataset.reason=reason
       button.disabled=!!block
-      if(places!==undefined)button.dataset.blocked=block?.reason??''
+      if(places!==undefined||build)button.dataset.blocked=blocked
       button.setAttribute('aria-description',title)
     }
   }
   return {
     clear(){buttons.length=0},
+    build(button,price,player){
+      const entry={button,tech:{price},hint:'',build:true}
+      buttons.push(entry)
+      refresh(player,0,entry)
+    },
     order(button,price,queued,hint,player,length,places,free){
       // Selection, reservations and queued upgrades change the deck signature.
       // Stock changes alone refresh the same buttons without stealing focus.

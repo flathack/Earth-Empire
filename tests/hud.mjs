@@ -25,7 +25,7 @@ async function run(lang){
     }))
     for(const tile of tiles){
       assert.ok(tile.id&&tile.text&&tile.size>=22)
-      assert.match(tile.image,/\/((action-art|build-art|hud-relief|fort-art|research-art)\.svg|portraits\.webp)/)
+      assert.match(tile.image,/\/((action-art|build-art|hud-relief|fort-art|research-art|warrior-line|strategists|siege-art|stable-art)\.svg|portraits\.webp)/)
     }
     const selected=required.map(id=>tiles.find(tile=>tile.id===id))
     assert.ok(selected.every(Boolean),JSON.stringify(tiles))
@@ -72,7 +72,7 @@ async function run(lang){
       await img.decode()
       return [img.naturalWidth,img.naturalHeight]
     })
-    assert.deepEqual(size,[1008,1296])
+    assert.deepEqual(size,[1008,1440])
     await capture('town')
     await inspectSelection(page,lang,'town')
     await page.mouse.move(450,225)
