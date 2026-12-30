@@ -1,3 +1,6 @@
+import {northCuts} from './north-cuts.js'
+import {eastCuts} from './east-cuts.js'
+import {southCuts} from './south-cuts.js'
 import {BufferGeometry,Color,Float32BufferAttribute,MathUtils} from 'three'
 import {finishes} from './garment.js'
 
@@ -27,6 +30,7 @@ export function dress(shape,pattern,id,team,linen,level,add){
   const ochre=0xad733c, madder=0x8c3325, flax=0xdbc699
   if(pattern>=4){
     wovenCoat(add,pattern,linen,team,level,female)
+    cuts[pattern]?.accessories?.({shape,level,team,female,linen,finishes})
     if(pattern===5&&female)for(const side of [-1,1])
       shape(0xb58947,[[1.31,.009,.006,side*.1,.14],[1.339,.02,.012,side*.1,.133],[1.364,.009,.007,side*.1,.126]],12,0,bronze)
     if(pattern===8){
@@ -169,7 +173,8 @@ function wovenCoat(add,pattern,linen,team,level,female){
 // pleating as well as the woven colours. References in docs/gewaender.md.
 const red=0x9b3630,blue=0x294965,green=0x32594d,purple=0x653458
 const checks=(y,a)=>Math.floor(12*y)+Math.floor(12*a/Math.PI)
-const cuts={
+export const cuts={
+  ...northCuts,...eastCuts,...southCuts,
   10:{ // Maya
     hem:.452,flare:.262,
     color:(y,a,c)=>y<.981?blue:y>1.18&&y<1.38&&checks(y,a)%2===0?0xc88243:c,

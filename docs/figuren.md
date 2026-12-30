@@ -1,6 +1,6 @@
 # Bürger und Soldaten der Flusssiedlung
 
-[Zwölf weitere Gewänder mit Webmustern und Falten](gewaender.md) ergänzen die nachfolgenden neun Vorlagen.
+[Alle 44 Gewänder](gewaender.md) sind in der Vorschau markiert. Die [aktuelle Gesichtsansicht](bilder/figuren/kopf44.jpg) zeigt die feineren Brauen, Nasenflügel und Lippen. Die sechs Profile unterscheiden sich auch in Lippenfülle und Brauenbogen. Beim älteren Modell kommen Schattierungen an Augen und Stirn hinzu. Die Mimik bleibt auf Blick und Lidschlag beschränkt.
 
 ## Sechs weitere Gewänder (#323)
 

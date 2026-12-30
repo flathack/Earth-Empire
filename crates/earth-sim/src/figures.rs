@@ -43,6 +43,29 @@ pub extern "C" fn figure_textile(heritage: u32, epoch: u32) -> u32 {
         (31, 4) => 19,     // Minoans
         (24, 4) => 20,     // Phoenicians
         (36, 4) => 21,     // Babylonians
+        (4, 4) => 22,      // Celts
+        (8, 6) => 23,      // Finns
+        (11, 6) => 24,     // Old Prussians
+        (25, 6) => 25,     // Swedes
+        (27, 5) => 26,     // Franks
+        (33, 6) => 27,     // Slavs
+        (34, 4) => 28,     // Britons
+        (35, 5) => 29,     // Saxons
+        (5, 4) => 30,      // Hittites
+        (10, 6) => 31,     // Khmer
+        (12, 4) => 32,     // Nabataeans
+        (15, 4) => 33,     // Etruscans
+        (32, 4) => 34,     // Carthaginians
+        (13, 6) => 35,     // Armenians
+        (26, 6) => 36,     // Georgians
+        (43, 8) => 37,     // Tibetans
+        (14, 8) => 38,     // Haudenosaunee
+        (38, 7) => 39,     // Muisca
+        (39, 7) => 40,     // Polynesians
+        (40, 8) => 41,     // Swahili
+        (41, 6) => 42,     // Malians
+        (44, 8) => 43,     // Bengalis
+        (42, 7) => 44,     // Portuguese
         _ => 0,
     }
 }
@@ -80,6 +103,29 @@ mod tests {
             (31, 4, 4, 19),
             (24, 4, 4, 20),
             (36, 4, 4, 21),
+            (4, 4, 4, 22),
+            (8, 6, 6, 23),
+            (11, 6, 6, 24),
+            (25, 6, 6, 25),
+            (27, 5, 5, 26),
+            (33, 6, 6, 27),
+            (34, 4, 4, 28),
+            (35, 5, 5, 29),
+            (5, 4, 4, 30),
+            (10, 6, 6, 31),
+            (12, 4, 4, 32),
+            (15, 4, 4, 33),
+            (32, 4, 4, 34),
+            (13, 6, 6, 35),
+            (26, 6, 6, 36),
+            (43, 8, 8, 37),
+            (14, 8, 8, 38),
+            (38, 7, 7, 39),
+            (39, 7, 7, 40),
+            (40, 8, 8, 41),
+            (41, 6, 6, 42),
+            (44, 8, 8, 43),
+            (42, 7, 7, 44),
         ] {
             for age in 1..=15 {
                 assert_eq!(
@@ -93,6 +139,16 @@ mod tests {
             }
         }
         assert_eq!(figure_textile(0, 4), 0);
+        let mut catalog = std::collections::BTreeSet::new();
+        for h in 1..=44 {
+            let cuts = (1..=15)
+                .map(|age| figure_textile(h, age))
+                .filter(|&cut| cut != 0)
+                .collect::<std::collections::BTreeSet<_>>();
+            assert_eq!(cuts.len(), 1);
+            catalog.extend(cuts);
+        }
+        assert_eq!(catalog, (1..=44).collect());
     }
 }
 

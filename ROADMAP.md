@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-[Menschen mit Ruhebewegungen und Normalmaps](docs/figuren.md) (#317) und [44 benannte Völker](docs/voelker.md) (#318) sind spielbar. Die [Vorschau](docs/voelker.md#bürger-vor-dem-start-ansehen) zeigt alle sechs Bürger vor dem Start (#324). Sechs Körperformen, drei historische Gewänder und Bodenkontakt am Hang sind geprüft (#319). [Blickwechsel und Blinzeln](docs/figuren.md) sind in der Nahansicht aktiv. Sechs weitere Schnitte mit modellierten Falten sind integriert. [Zwölf weitere Gewänder](docs/gewaender.md) sind in der Vorschau markiert. Weitere Kleidung für 23 Vorlagen und Gesichtsdetails bleiben in #323 offen.
+Für [alle 44 Völker](docs/voelker.md) gibt es je einen eigenen [Gewandschnitt](docs/gewaender.md) in ausgewählten Epochen. Die [Vorschau](docs/voelker.md#bürger-vor-dem-start-ansehen) zeigt sechs Körperformen vor dem Start (#318, #324). [Ruhebewegungen, Normalmaps, Bodenkontakt, Blickwechsel und Blinzeln](docs/figuren.md) sind integriert (#317, #319, #323). Die weitere Ausarbeitung realistischer Menschen bleibt Teil von #85.
 
 [Großkarten](docs/grosskarten.md) mit 768 und 1024 m Seitenlänge ergänzen alle sieben Landschaften (#316). Freie Platzierung bleibt erhalten. Neue Großkarten prüfen Kontakte in Metern. Die [Wegsuche für mehrere Armeen](docs/umwege.md) nutzt gespeicherte Geländeprüfungen (#320).
 

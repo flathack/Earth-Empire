@@ -68,7 +68,11 @@ try{
     const groups={lineup:line,coats}
     for(const [name,rows] of Object.entries({
       wraps:[[7,6],[30,7],[29,5],[19,8],[22,7],[20,4]],
-      folds:[[9,4],[37,4],[21,3],[31,4],[24,4],[36,4]]
+      folds:[[9,4],[37,4],[21,3],[31,4],[24,4],[36,4]],
+      wool:[[4,4],[8,6],[11,6],[25,6],[27,5],[33,6]],
+      tunics:[[34,4],[35,5],[5,4],[10,6],[12,4],[15,4]],
+      belts:[[32,4],[13,6],[26,6],[43,8],[14,8],[38,7]],
+      sashes:[[39,7],[40,8],[41,6],[44,8],[42,7],[8,6]]
     }))groups[name]=rows.map(([h,age],i)=>person(false,0x4398cc,[4,1,3,2,0,5][i],'spear','villager',age,h))
     const slope=x=>x*.18
     window.lineup=({hill,woven})=>{
@@ -103,7 +107,7 @@ try{
     assert.deepEqual(errors,[])
   }
   await page.setViewportSize({width:1920,height:1080})
-  for(const woven of ['lineup','coats','wraps','folds'])for(const hill of [false,true]){
+  for(const woven of ['lineup','coats','wraps','folds','wool','tunics','belts','sashes'])for(const hill of [false,true]){
     await page.evaluate(options=>window.lineup(options),{hill,woven})
     await page.screenshot({path:dir+'/'+(hill?(woven==='lineup'?'hill':woven+'-hill'):woven)+'.png'})
     assert.deepEqual(errors,[])

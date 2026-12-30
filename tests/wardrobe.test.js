@@ -76,6 +76,7 @@ test('historical cuts enter and leave the geometry cache at period boundaries',(
 test('woven garments follow the selected EE and AoC presets in every detail level',async()=>{
   const {kernel}=await import('../web/kernel.js')
   const rows=[
+    ['Egyptians',3,4],['Greeks',4,5],['Inca',6,7],
     ['Romans',4,5],['Norse',5,6],['Mongols',6,6],
     ['Japanese',7,8],['Koreans',7,8],['Chinese',7,8],
     ['Maya',5,7],
@@ -89,15 +90,39 @@ test('woven garments follow the selected EE and AoC presets in every detail leve
     ['Sumerians',3,4],
     ['Minoans',4,4],
     ['Phoenicians',4,4],
-    ['Babylonians',4,4]
+    ['Babylonians',4,4],
+    ['Celts',4,4],
+    ['Finns',6,6],
+    ['Old Prussians',6,6],
+    ['Swedes',6,6],
+    ['Franks',5,5],
+    ['Slavs',6,6],
+    ['Britons',4,4],
+    ['Saxons',5,5],
+    ['Hittites',4,4],
+    ['Khmer',6,6],
+    ['Nabataeans',4,4],
+    ['Etruscans',4,4],
+    ['Carthaginians',4,4],
+    ['Armenians',6,6],
+    ['Georgians',6,6],
+    ['Tibetans',8,8],
+    ['Haudenosaunee',8,8],
+    ['Muisca',7,7],
+    ['Polynesians',7,7],
+    ['Swahili',8,8],
+    ['Malians',6,6],
+    ['Bengalis',8,8],
+    ['Portuguese',7,7]
   ]
   const all=[...presets.EE,...presets.AoC]
+  assert.equal(rows.length,all.length)
   for(const [i,[nation,first,last]] of rows.entries()){
     const h=1+all.findIndex(([,name])=>name.endsWith(' · '+nation))
     assert.ok(h>0)
     for(let age=1;age<=15;age++)
-      assert.equal(kernel.figure_textile(h,age),age>=first&&age<=last?4+i:0,nation)
-    for(const id of [1,3]){
+      assert.equal(kernel.figure_textile(h,age),age>=first&&age<=last?1+i:0,nation)
+    for(const id of [0,1,2,3,4,5]){
       const root=person(false,0x337daa,id,'spear','villager',first,h)
       const sizes=[]
       for(const range of [4,35,80,4]){

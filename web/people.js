@@ -1,4 +1,4 @@
-import {tailor,dress} from './costume.js'
+import {tailor,dress,cuts} from './costume.js'
 import {head,hand as palm} from './anatomy.js'
 import {gait} from './gait.js'
 import {renderRig} from './rig.js'
@@ -89,7 +89,8 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
   const prophet=unit==='prophet',clergy=prophet||unit==='priest'
   const dye=dyes[(heritage-1)%8],cut=Math.floor((heritage-1)/8)
   const fit=citizen?fits[id]:null
-  const shortSleeves=textile<5||(textile>=10&&textile!==16&&textile!==17)
+  const shortSleeves=textile<5||(textile>=10&&textile<=15)||(textile>=18&&textile<=21)||
+    (textile>=30&&textile<=34)||(textile>=39&&textile<=43)
   const covered=clergy||soldier&&!style.early||era>=2||era===1&&!textile
   const fabric=[
     [0x947451,0x806344,0xb6a687],[0xd9c699,0xc3b28e,0xe3d5b6],
@@ -105,7 +106,7 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
     [0xb69b87,0x846179,0xba9c96],[0x98633e,0x6e6258,0x607583]
   ]
   const linen=clergy?(prophet?0x493c6b:0xeee1c4):
-    !textile&&heritage&&id%3===0?dye:fabric[textile][id%3]
+    !textile&&heritage&&id%3===0?dye:(cuts[textile]?.palette??fabric[textile])[id%3]
   const skin=[0xad7754,0xc58a63,0x935e40,0x70442f,0xdbab85,0xa46e46][id], leather=0x503321
   const hair=[0x30231c,0x472e1c,0x251d18,0x1e1713,0x876140,0x51453f][id]
   const bronze=0x8e613b
@@ -211,14 +212,14 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
   for(const s of [-1,1]){
     const thigh=makeParts(),calf=makeParts()
     const sandals=shortSleeves&&textile!==0&&textile!==3
+    const trouser=textile===5?0x544238:shortSleeves?0x56402e:0x393d43
     // Clear the folded fabric above the knee during a high uphill step.
-    if(textile)thigh.profile(sandals?skin:0x56402e,[[-.468,.036,.038],[-.44,.05,.058],[-.407,.053,.061],[-.335,.05,.059],[-.252,.059,.067],[-.19,.051,.056],[-.15,.018,.02]],14)
+    if(textile)thigh.profile(sandals?skin:trouser,[[-.468,.036,.038],[-.44,.05,.058],[-.407,.053,.061],[-.335,.05,.059],[-.252,.059,.067],[-.19,.051,.056],[-.15,.018,.02]],14)
     else thigh.profile(soldier?style.pants:0x56402e,[[-.478,.046,.054],[-.452,.055,.063],[-.41,.057,.068],[-.35,.053,.064],[-.24,.063,.076],[-.15,.077,.085],[-.08,.081,.094],[0,.076,.089]],14,.035)
     calf.profile(ranged?style.pants:skin,[[-.39,.034,.044],[-.29,.038,.045,0,-.008],[-.23,.047,.055,-s*.004,-.016],[-.16,.056,.064,-s*.005,-.019],[-.11,.055,.063,0,-.018],[-.064,.047,.054,0,-.008],[.023,.045,.053],[.05,.036,.039]])
     if(!sandals)calf.profile(soldier?style.boots:leather,[[-.4,.046,.054],[-.35,.044,.052],[-.29,.047,.056,0,-.01],[-.255,.051,.06,0,-.01]])
     if(!shortSleeves){
-      const pants=textile===5?0x544238:0x393d43
-      calf.profile(pants,[[-.32,.055,.06,0,-.013],[-.27,.065,.072,0,-.013],[-.17,.071,.082,0,-.016],[-.06,.062,.066],[.055,.052,.059]],16,.05,finishes.cloth)
+      calf.profile(trouser,[[-.32,.055,.06,0,-.013],[-.27,.065,.072,0,-.013],[-.17,.071,.082,0,-.016],[-.06,.062,.066],[.055,.052,.059]],16,.05,finishes.cloth)
       if(textile===5)for(let k=0;k<4;k++){
         const y=-.34+k*.04
         calf.profile(k%2?0x806344:0x71583e,[[y,.068,.078,0,-.012],[y+.044,.071,.081,0,-.012]],12,0,finishes.cloth)
@@ -233,7 +234,7 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen
     if(era===3)
       calf.profile(0x2d3535,[[-.335,.064,.073,0,-.012],[-.3,.078,.084,0,-.014],[-.19,.079,.085,0,-.018],[-.155,.062,.07,0,-.018]],14,0,finishes.cloth)
     if(level!==2&&!sandals){
-      const pants=soldier?style.pants:0x604733
+      const pants=soldier?style.pants:shortSleeves?0x604733:trouser
       thigh.profile(pants,[[-.488,.022,.028],[-.471,.053,.062],[-.449,.059,.069],[-.434,.058,.068]])
       thigh.profile(leather,[[-.468,.056,.066],[-.459,.06,.069]],16)
     }

@@ -19,7 +19,7 @@ Die Standbilder entstehen lokal bei einem Wechsel der Auswahl. Der Browser nutzt
 
 ## Darstellung und Grenzen
 
-Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Jede Vorlage nutzt dieselben sechs individuellen Varianten für Haut, Haare und Gesicht. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für 21 Vorlagen gibt es [eigene Gewänder](gewaender.md) in ausgewählten Epochen. Diese sind in der Vorschauepoche mit **Gewand** markiert. Die übrigen 23 Vorlagen teilen sich vorerst die allgemeinen Schnitte.
+Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Jede Vorlage nutzt dieselben sechs individuellen Varianten für Haut, Haare und Gesicht. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für alle 44 Vorlagen gibt es [eigene Gewänder](gewaender.md) in ausgewählten Epochen. Diese sind in der Vorschauepoche mit **Gewand** markiert. Außerhalb dieser Epochen teilen sich die Vorlagen allgemeine Schnitte.
 
 Die Spielansicht bekommt nur die eigene vollständige Vorlage. Gegnerische Kontakte behalten die neutralen Figuren mit Teamfarben. So bleiben die gegnerischen Boni verborgen. Auch eigene Entwürfe und Partien ohne Vorlage verwenden die Standardmodelle.
 

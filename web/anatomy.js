@@ -74,7 +74,11 @@ export function head(skin,hair,id=0,helmet=false){
   const skinTone=color(skin),hairTone=color(hair)
   const {eye:eyeX,bridge}=profile
   const iris=color(profile.iris)
-  const lip=skinTone.clone().lerp(color(0x9d4942),.49)
+  // Keep the lip pigment relative to the complexion in linear colour.
+  const lip=skinTone.clone().multiply(color(0xffb5ad)).lerp(color(0x882f2d),.18)
+  const fullness=[.91,.96,1.14,1.24,1.04,.87][variant]
+  const wing=[10.8,9.3,12.4,13.2,9.6,11.3][variant]
+  const archHeight=[5.7,6.1,4.2,7.3,6.7,5.1][variant]
   const pink=skinTone.clone().lerp(color(0xbb6554),.33)
   const beard=variant===0||variant===2||variant===5
   const tied=variant===3,braided=variant===4,grey=variant===5
@@ -89,8 +93,8 @@ export function head(skin,hair,id=0,helmet=false){
     const cheek=profile.cheek*bell(a-44,22)*bell(h+19,19)-2.5*bell(a-53,16)*bell(h+48,20)
     const jaw=4.8*bell(a-24,24)*bell(h+62,22)-1.9*bell(a,5)*bell(h+90,5)
     const muzzle=4.1*bell(a,23)*bell(h+53,18)+1.4*bell(a-4,2.4)*bell(h+46,9)
-    const nose=bell(x,bridge)*(14*bell(h+16,25)+profile.nose*bell(h+28,9))
-      +12.4*bell(a-12,6.6)*bell(h+34,6.5)
+    const nose=bell(x,bridge)*(12*bell(h+16,26)+profile.nose*bell(h+28,11))
+      +10.8*bell(a-wing,6.6)*bell(h+34,6.5)+3.6*bell(a,4)*bell(h+36,5)
     return base+(brow+cheek+jaw+muzzle+nose)*(1-ramp(q,.82,1))
   }
 
@@ -100,7 +104,13 @@ export function head(skin,hair,id=0,helmet=false){
     const crease=bell(a-16+(.34*(h+33)),2.8)*bell(h+49,16)
     const under=bell(a,16)*bell(h+39,3.8)
     const shade=1-.34*eye-.11*crease-.35*under-.24*bell(h+105,9)-.13*bell(a-eyeX,18)*bell(h+8,3.8)
-    const pigment=skinTone.clone().lerp(pink,blush).multiplyScalar(shade)
+    const pigment=skinTone.clone().lerp(pink,blush*.74).multiplyScalar(shade)
+    if(grey){
+      const orbit=bell(a-eyeX,19)*bell(h+12+.006*(a-eyeX)**2,2.4)
+      const temple=bell(a-eyeX-20,9)*bell(h+5-.32*(a-eyeX-18),2.3)
+      const forehead=bell(x,42)*(bell(h-32-2*cos(.1*x),3.7)+bell(h-42-2*cos(.11*x),3.8))
+      pigment.multiplyScalar(1-.17*orbit-.18*temple-.089*forehead-.14*crease)
+    }
     if(beard){
       const edge=-79+.63*a+2*sin(.122*a)+21*ramp(a,54,71)
       const stubble=(1-ramp(h,edge-5,edge+7))*ramp(a,13,28)
@@ -153,17 +163,20 @@ export function head(skin,hair,id=0,helmet=false){
         return [x,1590+h,blend(z+.13,face(x,h)-.65,v)+1.52*sin(v*PI),c,drop]
       },false,upper?s<0:s>0)
     }
-    patch(16,3,(u,v)=>{
-      const x=s*(eyeX-21+48*u)
-      const arch=tied||braided?7.4:5.84,thickness=tied||braided?5.4:6.6
-      const y=10.6+arch*sin(u*PI)-1.7*u+(v-.5)*(thickness-4*u)+.37*sin(61*u)
-      const c=hairTone.clone().lerp(skinTone,.09+.49*u**4+.33*bell(u, .09))
-      return [x,1590+y,face(x,y)+.49+1.31*sin(v*PI),c]
+    patch(26,4,(u,v)=>{
+      const x=s*(eyeX-21+49*u)
+      const taper=(.28+.72*ramp(u,0,.14))*(1-.94*u**3)
+      const thickness=(tied||braided?4.7:6.1)*taper
+      const arch=archHeight*sin(PI*u*(.83+.17*u))
+      const y=10.8+arch-1.6*u+(v-.5)*thickness+.15*sin(51*u)+s*.52*sin(PI*u)
+      const grain=.09*sin(69*u-3*v)+.06*cos(115*u-4*v)
+      const c=hairTone.clone().lerp(complexion(x,y),1-taper*(.92-.32*(2*v-1)**2+grain))
+      return [x,1590+y,face(x,y)+.34+.63*sin(v*PI)*taper,c]
     },false,s<0)
     // Nostrils sit on the sloping underside of the alar wings.
     patch(12,2,(u,v)=>{
-      const a=u*TAU,r=.07+.93*v,x=s*(9.31+r*3.54*sin(a)),h=-36.22+r*1.72*cos(a)+.21*(abs(x)-9.31)
-      return [x,1590+h,face(x,h)+.76,color(0x482519).lerp(pink,.45*v)]
+      const a=u*TAU,r=.07+.93*v,x=s*(wing-.95+r*3.36*sin(a)),h=-36.35+r*1.48*cos(a)+.17*(abs(x)-wing)
+      return [x,1590+h,face(x,h)+.62,color(0x391e18).lerp(pink,.52*v)]
     },true,s<0)
 
     // Ear helix rolls back into the shadowed concha, then the antihelix
@@ -180,10 +193,10 @@ export function head(skin,hair,id=0,helmet=false){
   for(const upper of [false,true]){
     patch(26,4,(u,v)=>{
       const x=(u-.5)*profile.mouth,t=2*u-1,a=max(.016,1-t*t)
-      const split=-60+1.4*t*t+.75*t-.68*bell(x,4.1)
-      const h=split+v*a*(upper?4.7+1.85*bell(abs(x)-5,3):-6.82)
+      const split=-60+1.72*t*t+.42*t-.49*bell(x,4.1)
+      const h=split+v*a*fullness*(upper?4.72+1.46*bell(abs(x)-5,3):-6.6)
       const c=lip.clone().multiplyScalar(v===0 ? .38 : upper ? .82 : 1.04).lerp(skinTone,v**4)
-      return [x,1590+h,face(x,h)+a*(1.9+2.89*sin(v*PI)-2.4*v),c]
+      return [x,1590+h,face(x,h)+a*(1.55+1.72*fullness*sin(v*PI)-1.87*v),c]
     },false,!upper)
   }
 

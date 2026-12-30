@@ -1,6 +1,19 @@
 # Gewänder der Bürger
 
-Im Menü **Mein Volk wählen** kennzeichnet **Gewand** jede Vorschauepoche mit einem eigenen Schnitt. Die Auswahl der Epoche im Dialog gilt nur für die Vorschau. Die Zuordnung in Rust steuert auch das Modell im Spiel. [Die ersten neun Vorlagen](figuren.md) und die folgenden zwölf haben je einen eigenen Entwurf. Die übrigen 23 verwenden gemeinsame Schnitte.
+Im Menü **Mein Volk wählen** kennzeichnet **Gewand** jede Vorschauepoche mit einem eigenen Schnitt. Die Auswahl der Epoche im Dialog gilt nur für die Vorschau. Die Zuordnung in Rust steuert auch das Modell im Spiel. Alle 44 Vorlagen haben mindestens eine Epoche mit einem eigenen Schnitt. In anderen Epochen verwenden die Bürger gemeinsame Grundformen und Farben. Die [ersten neun Gewänder](figuren.md) und die zwölf Entwürfe weiter unten ergänzen die folgenden Gruppen.
+
+## Die übrigen 23 Vorlagen
+
+Die Namen folgen der Reihenfolge von links nach rechts. Die letzte Gruppe zeigt die Finnen ein zweites Mal für den Vergleich der Körperformen.
+
+| Figuren | Stand | Hang |
+|---|---|---|
+| Kelten, Finnen, Prußen, Schweden, Franken, Slawen | [Wolle](bilder/figuren/wool44.jpg) | [Schritt](bilder/figuren/wool44-hang.jpg) |
+| Britonen, Sachsen, Hethiter, Khmer, Nabatäer, Etrusker | [Tuniken](bilder/figuren/tunics44.jpg) | [Schritt](bilder/figuren/tunics44-hang.jpg) |
+| Karthager, Armenier, Georgier, Tibeter, Haudenosaunee, Muisca | [Gürtel](bilder/figuren/belts44.jpg) | [Schritt](bilder/figuren/belts44-hang.jpg) |
+| Polynesier, Suaheli, Malier, Bengalen, Portugiesen, Finnen | [Schärpen](bilder/figuren/sashes44.jpg) | [Schritt](bilder/figuren/sashes44-hang.jpg) |
+
+Die Quellen erläutern die Spielentwürfe für [Nord- und Mitteleuropa](nordgewaender.md), [Mittelmeerraum und Asien](ostgewaender.md) sowie [Amerika, Ozeanien, Afrika, Bengalen und Portugal](suedgewaender.md). Besonders Epoche IV benutzt auch spätere Vorbilder aus der Eisenzeit und Antike. Das Spiel hat keine eigene Epoche für diese Zeiträume.
 
 Die Bilder zeigen eigene Modelle in der Reihenfolge der Tabellen. Die Vorlagen liefern einzelne Merkmale. Farben, Verteilung auf die sechs Personen, gekürzte Säume und Arbeitskleidung sind freie Entscheidungen. Moderne Beispiele und höfische Darstellungen belegen keine allgemeine Alltagstracht für die genannten Spielepochen.
 
@@ -33,5 +46,11 @@ Die Bilder zeigen eigene Modelle in der Reihenfolge der Tabellen. Die Vorlagen l
 ## Prüfung
 
 - `node tests/portrait.mjs stoff` rendert die Gruppen im Stand und am Hang in Full HD. Die Bilder liegen unter `build/people/stoff`.
-- `node tests/solo-civ.mjs` prüft die [Markierung der Gewänder](bilder/figuren/akan-auswahl.jpg) in beiden Sprachen und rendert alle zwölf Modelle in einer passenden Epoche. `node tests/person-epochs-live.mjs` prüft den Epochenwechsel und den Schutz fremder Daten.
-- `PEOPLE_WOVEN=1 node tools/bench-people.mjs stoff` kombiniert die 18 neueren Schnitte. Der isolierte Test mit 100 Bürgern und 100 Soldaten in Chromium auf der RTX 5070 Ti bei 1600 × 900 Pixeln erreichte bei 12, 38 und 78 Metern jeweils 60 FPS. Das 95. Perzentil lag bei höchstens 16,8 ms. Ein kurzer separater Test mit den Akan auf Titanisch in Epoche VIII ergab bei 1920 × 1080 mit sechs eigenen Einheiten 60 FPS. Das ist keine Messung einer vollständigen Schlacht.
+- `node tests/solo-civ.mjs` prüft die [Markierung der Gewänder](bilder/figuren/akan-auswahl.jpg) in beiden Sprachen und rendert alle 44 Vorlagen in einer passenden Epoche. `node tests/person-epochs-live.mjs` prüft den Epochenwechsel und den Schutz fremder Daten.
+- `PEOPLE_WOVEN=1 node tools/bench-people.mjs stoff` kombiniert jetzt alle 44 Schnitte. Der frühere isolierte Test mit 18 Schnitten mit 100 Bürgern und 100 Soldaten in Chromium auf der RTX 5070 Ti bei 1600 × 900 Pixeln erreichte bei 12, 38 und 78 Metern jeweils 60 FPS. Das 95. Perzentil lag bei höchstens 16,8 ms. Ein kurzer separater Test mit den Akan auf Titanisch in Epoche VIII ergab bei 1920 × 1080 mit sechs eigenen Einheiten 60 FPS. Das ist keine Messung einer vollständigen Schlacht.
+
+## Abnahme aller 44 Vorlagen
+
+Die Rust-Tests prüfen die Zuordnung zu den Spielepochen. Der Geometrietest in `tests/wardrobe.test.js` durchläuft alle 44 Schnitte auf sechs Körperformen in drei Detailstufen und wechselt zurück in die Nahansicht. Er prüft die Geometriedaten während einer Holzfällbewegung. Die Browserprüfung in `tests/solo-civ.mjs` rendert jede Vorlage in einer passenden Epoche. Die Aufnahmen zeigen ausgewählte Körperformen und Posen. Durchdringungen bei anderen Werkzeugen oder Gelenkwinkeln sind weiterhin möglich.
+
+Auf der RTX 5070 Ti erreichten im isolierten Gruppentest mit allen 44 Schnitten 100 Bürger und 100 Speerträger bei 1600 × 900 in Chromium 60,01 FPS bei 12 und 38 Metern sowie 60,00 FPS bei 78 Metern. Das 95. Perzentil der Bildintervalle betrug höchstens 16,8 ms. Eine separate kurze Messung in der [Spielansicht mit Finnen](bilder/figuren/finnen44.jpg) auf Titanisch in Epoche VI mit sechs eigenen Einheiten ergab 60 FPS bei 1920 × 1080.

@@ -87,6 +87,12 @@ try {
     if(hill)floor.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(-.18,1,0).normalize())
     floor.receiveShadow=true
     scene.add(floor)
+    const {kernel}=await import('/kernel.js')
+    const textiles=Array.from({length:44},(_,i)=>{
+      const nation=i+1
+      const age=Array.from({length:15},(_,j)=>j+1).find(epoch=>kernel.figure_textile(nation,epoch))
+      return [nation,age]
+    })
     const actors=new T.Group()
     scene.add(actors)
     const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
@@ -103,10 +109,8 @@ try {
         const e={id,type:soldier?'soldier':'villager',unit:soldier?'spearman':'',
           order:{type:moving?'move':soldier?'attack':'gather'}}
         const pair=Math.floor(i/2)
-        const textiles=[[3,4],[18,5],[16,6],[17,7],[23,8],[28,7],
-          [7,6],[30,7],[29,5],[19,8],[22,7],[20,4],[9,4],[37,4],[21,3],[31,4],[24,4],[36,4]]
         const [nation,age]=textiles[pair%textiles.length]
-        const node=woven?people.person(soldier,0x4398cc,Math.floor(pair/textiles.length),'spear',e.unit,age,nation):hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
+        const node=woven?people.person(soldier,0x4398cc,(pair+Math.floor(pair/textiles.length))%6,'spear',e.unit,age,nation):hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
           people.person(soldier,0x4398cc,id,'spear',e.unit)
         people.detail?.(node,distance,lite)
         // Submit all meshes even at near zoom where the outer ranks get clipped.
