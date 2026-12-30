@@ -39,6 +39,12 @@ Vier Spielstände aus einem separaten Build von `b27f250` ließen sich mit der n
 
 [Hannibal in der Bronzezeit](bilder/helden/hannibal.jpg) · [Kei Sato im Weltraumzeitalter](bilder/helden/sato.jpg)
 
+## Einberufung in AoC
+
+Der [lokale Abgleich](../tools/check-conscription.mjs) für #249 trennt zwei Varianten mit gleichen Kampfwerten. Hannibals Aufwertung und die regulären Ausbildungsorte führen zum normalen Cäsar (171). Nur der gesonderte Cäsar (772) ist zusammen mit zwei weiteren Figuren als Anwender der Einberufung eingetragen. Sein Ausbildungsort ist eine besondere Einzelspielersiedlung. Die gemeinsame Aufwertung ist kein Beleg für eine Freischaltung im freien Spiel.
+
+Der Effekt verweist auf die Bürgergruppe 92 und als Ergebnis auf den Pilumwerfer 96. Die Tabelle allein belegt weder die konkrete Mission noch den Wirkungsbereich, die Kosten, die Dauer oder den Umgang mit Bevölkerung und laufenden Arbeitsaufträgen. Die Fähigkeit bleibt bis zur Überprüfung in einer passenden Mission deaktiviert. Zur Prüfung nach der lokalen Auswertung und dem Kernel-Build `node tools/check-conscription.mjs` ausführen.
+
 ## Strategen und Feldheilung
 
 Neue reguläre Partien ab Heldenversion 3 bieten im Stadtzentrum und in der Hauptstadt eine zweite Reihe an (#237). Wer einen Strategen ausbildet, belegt denselben Platz wie ein Krieger, auch in der Warteschlange und an Bord. Beide Reihen lassen sich getrennt für jeweils 100 Gold in sechs Sekunden um eine Stufe verbessern. Der letzte Kriegerwechsel in AoC kostet abweichend 125 Gold. Ältere Spielstände behalten ihr bisheriges Angebot.
