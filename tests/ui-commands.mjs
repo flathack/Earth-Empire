@@ -94,6 +94,17 @@ async function run(profile,lang){
     assert.equal(buildOrders.length,2)
     assert.ok(buildOrders.some(c=>!Number.isInteger(c.x)||!Number.isInteger(c.z)))
 
+    // Freeze progress before slow screenshot capture. A completed first site
+    // must not satisfy the later wait for removal of the second site.
+    await page.click('#stop')
+    await waitFor(()=>commands.at(-1)?.type==='stop'&&
+      game.entities.every(e=>!buildOrders[0].ids.includes(e.id)||!e.order),errors,'builders stopped')
+    const second=sites.find(e=>e.x===buildOrders[1].x&&e.z===buildOrders[1].z)
+    assert.ok(second)
+    const stopped=game.entities.find(e=>e.id===second.id)
+    assert.equal(stopped.buildLeft,stopped.buildTotal)
+    assert.equal(game.players[0].wood,100)
+
     // With 100 wood left, barracks (225 wood) must be disabled with exact shortfall.
     await page.locator('#actions [data-command=barracks][data-blocked=resources]:disabled').waitFor()
     const shortage=await barracksBtn.locator('span').getAttribute('data-reason')
@@ -119,9 +130,10 @@ async function run(profile,lang){
     assert.ok(await page.locator('#progress').isVisible())
     await snap('build-cancel-hotkey')
     await page.keyboard.press('Delete')
-    await waitFor(()=>game.entities.filter(e=>e.owner===0&&e.type==='barracks'&&e.buildLeft).length===1,errors,'abandoned second barracks')
+    await waitFor(()=>!game.entities.some(e=>e.id===second.id),errors,'abandoned second barracks')
     assert.equal(commands.at(-1).type,'abandon')
-    assert.ok(game.players[0].wood>=325)
+    assert.deepEqual(commands.at(-1).ids,[second.id])
+    assert.equal(game.players[0].wood,325)
 
     // Back to citizen: barracks button live-unlocked after refund.
     await page.click('#idle')
