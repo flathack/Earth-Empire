@@ -134,3 +134,58 @@ test('WASM batches retain exact joints across texture pages, reordering and equi
   draw([])
   units.forEach(releaseRig)
 })
+
+test('Rust hierarchy propagation matches Three.js without bone updateMatrixWorld and syncs unbatched figures',()=>{
+  const noop=()=>{}
+  const units=Array.from({length:10},(_,i)=>person(true,0x457289,i*3,i<6?'rifle':'bow'))
+  const scene=new Scene(),draw=crowd(scene)
+  scene.add(...units)
+  const skins=units.map(n=>n.getObjectByName('figure'))
+  // Disable Three.js matrix propagation on bone branches, just like crowded mode in view.js.
+  for(const n of units){
+    n.userData.bonesAuto=false
+    for(let b=0;b<3;b++)n.children[b].updateMatrixWorld=noop
+  }
+  for(let frame=0;frame<3;frame++){
+    for(const [i,n] of units.entries()){
+      detail(n,[11,40,75][frame%3])
+      n.position.set(i*.5-2,1.2-i*.1,frame*3)
+      n.rotation.set(.1*i,.3*frame,.08)
+      n.scale.set(1,.95+.02*i,1)
+      pose(n,{id:i,order:{type:'attack'}},frame*193+i*37,frame%2===0)
+      n.updateMatrixWorld(true)
+    }
+    // Draw 6 rifles (batched) + 3 bows (unbatched < 4).
+    draw([...skins.slice(0,6),...skins.slice(6,9)])
+    const batch=scene.children.find(n=>n.isInstancedMesh)
+    assert.equal(batch.count,6)
+    const shader={uniforms:{},vertexShader:'#include <skinning_pars_vertex>',fragmentShader:''}
+    batch.material.onBeforeCompile(shader)
+    const {width,data}=shader.uniforms.jointRows.value.image
+    // Unbatched bows must have synchronized bone world matrices for direct SkinnedMesh rendering.
+    for(const bow of units.slice(6,9)){
+      assert.equal(bow.getObjectByName('figure').visible,true)
+      const actual=bow.children[2].matrixWorld.elements.slice()
+      for(let b=0;b<3;b++)delete bow.children[b].updateMatrixWorld
+      bow.updateMatrixWorld(true)
+      assert.deepEqual(actual,bow.children[2].matrixWorld.elements.slice())
+      for(let b=0;b<3;b++)bow.children[b].updateMatrixWorld=noop
+    }
+    // Compare Rust hierarchy palette rows bit-for-bit against Three.js bone matrices.
+    const expected=new Float32Array(6*width*4)
+    for(let i=0;i<6;i++){
+      const root=units[i]
+      for(let b=0;b<3;b++)delete root.children[b].updateMatrixWorld
+      root.updateMatrixWorld(true)
+      const skeleton=skins[i].skeleton
+      skeleton.update()
+      for(let j=0;j<skeleton.bones.length;j++)for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+        expected[i*width*4+j*12+row*4+col]=skeleton.boneMatrices[j*16+col*4+row]
+      }
+      for(let b=0;b<3;b++)root.children[b].updateMatrixWorld=noop
+    }
+    assert.deepEqual(data.subarray(0,expected.length),expected)
+  }
+  draw([])
+  units.forEach(releaseRig)
+})

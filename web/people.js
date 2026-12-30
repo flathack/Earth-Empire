@@ -12,8 +12,40 @@ import {epochStyle} from './epoch-style.js'
 // Cross-sections in metres along a local vertical axis. Each mesh pivots at
 // its proximal joint. Limb, tunic and head profiles have separate proportions.
 
-const people=new Map()
+const people=new Map(),heads=new Map(),palms=new Map()
 const fits=Array.from({length:6},(_,id)=>Array.from({length:7},(_,part)=>kernel.figure_fit(id,part)))
+function cachedHead(skin,hair,profile,covered,haircut){
+  const key=`${skin}-${hair}-${profile}-${covered?1:0}-${haircut}`
+  let geo=heads.get(key)
+  if(!geo){
+    geo=head(skin,hair,profile,covered,haircut)
+    const values=new Float32Array(geo.attributes.position.count*3)
+    for(let i=0;i<values.length;i+=3)values.set(finishes.skin,i)
+    geo.setAttribute('finish',new T.Float32BufferAttribute(values,3))
+    if(heads.size>=48){
+      const [old,stale]=heads.entries().next().value
+      heads.delete(old);stale.dispose()
+    }
+    heads.set(key,geo)
+  }
+  return geo
+}
+function cachedPalm(skin,side,grip){
+  const key=`${skin}-${side}-${grip?1:0}`
+  let geo=palms.get(key)
+  if(!geo){
+    geo=palm(skin,side,grip)
+    const values=new Float32Array(geo.attributes.position.count*3)
+    for(let i=0;i<values.length;i+=3)values.set(finishes.skin,i)
+    geo.setAttribute('finish',new T.Float32BufferAttribute(values,3))
+    if(palms.size>=48){
+      const [old,stale]=palms.entries().next().value
+      palms.delete(old);stale.dispose()
+    }
+    palms.set(key,geo)
+  }
+  return geo
+}
 function sectionBuilder(level,skin,hair){
   const parts=[]
   function add(geo,params){
@@ -22,6 +54,7 @@ function sectionBuilder(level,skin,hair){
     geo.setAttribute('finish',new T.Float32BufferAttribute(values,3))
     parts.push(geo)
   }
+  function reuse(geo){parts.push(geo)}
   function profile(color,sections,n=12,folds=0,params=finishFor(color,skin,hair)){
     if(level===2)n=Math.min(n,6)
     if(level===1)n=Math.min(n,14)
@@ -55,7 +88,7 @@ function sectionBuilder(level,skin,hair){
     node.castShadow=node.receiveShadow=true
     return node
   }
-  return {profile,finish,add}
+  return {profile,finish,add,reuse}
 }
 
 // Shaft follows the palm through the fist. The cutting edge points away
@@ -85,7 +118,7 @@ function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citiz
   const root=new T.Group()
   const style=outfit(gear,unit,team)
   const ranged=soldier&&style.ranged
-  root.userData={gear:soldier?gear:null,ranged}
+  root.userData={gear:soldier?gear:null,ranged,variantKey:[soldier,team,face,heritage,gear,unit,era,textile].join('-')}
   const prophet=unit==='prophet',clergy=prophet||unit==='priest'
   const dye=dyes[(heritage-1)%8],cut=Math.floor((heritage-1)/8)
   const fit=citizen?fits[id]:null
@@ -147,7 +180,7 @@ function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citiz
   shape(skin,[[1.395,.085,.075],[1.443,.063,.063,0,-.013],[1.475,.054,.056,0,-.009],
     [1.503,.052,.054,0,-.005],[1.545,.061,.064]],18)
   if(level===0){
-    torso.add(head(skin,hair,profile,covered,haircut),finishes.skin)
+    torso.reuse(cachedHead(skin,hair,profile,covered,haircut))
     if(!textile)decorate(shape,soldier?style:{ranged:false},soldier?style.coat:linen,id%2?1:-1)
   }else{
     shape(skin,[
@@ -268,7 +301,7 @@ function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citiz
     arm.profile(team,[[-.201,.063,.069],[-.182,.062,.068]],16,.045)
     if(level===0){
       forearm.profile(skin,[[-.265,.029,.035],[-.182,.034,.038],[-.112,.043,.045,0,.004],[-.069,.046,.047,0,.004],[-.016,.039,.043],[.029,.037,.039]])
-      forearm.add(palm(skin,s,soldier||s>0&&!!tool),finishes.skin)
+      forearm.reuse(cachedPalm(skin,s,soldier||s>0&&!!tool))
       arm.profile(0x604733,[[-.204,.064,.07],[-.196,.064,.07]],16,.034)
     }else forearm.profile(skin,[[-.388,.027,.035],[-.323,.042,.054],[-.26,.032,.038],[-.092,.046,.048],[.03,.037,.041]])
     forearm.profile(leather,[[-.265,.033,.039],[-.22,.036,.041]])

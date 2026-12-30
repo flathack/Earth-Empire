@@ -58,6 +58,27 @@ test('unused geometry is evicted while active variants remain resident',()=>{
   releaseRig(a)
 })
 
+test('live variant LOD tiers stay resident across camera zooms and retire once released',()=>{
+  const units=Array.from({length:16},(_,i)=>person(true,0x100+i,i%3,'rifle'))
+  const nearGeos=units.map(u=>{
+    detail(u,12)
+    return mesh(u).geometry
+  })
+  let disposedWhileLive=0
+  for(const g of nearGeos)g.addEventListener('dispose',()=>disposedWhileLive++)
+  // Zoom all 16 live variants out to LOD 2 and back to LOD 0: none may be evicted.
+  for(const u of units)detail(u,70)
+  assert.equal(disposedWhileLive,0)
+  for(const [i,u] of units.entries()){
+    detail(u,12)
+    assert.equal(mesh(u).geometry,nearGeos[i])
+  }
+  // Once released, their parked geometries retire through the idle cap.
+  for(const u of units)detail(u,70)
+  for(const u of units)releaseRig(u)
+  assert.ok(disposedWhileLive>0)
+})
+
 test('normalized weights, grounded boots and accurate selection in world space',()=>{
   const v=new Vector3()
   for(const soldier of [false,true]){

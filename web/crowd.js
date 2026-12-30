@@ -3,42 +3,111 @@ import {kernel} from './kernel.js'
 
 const capacity=kernel.palette_capacity()
 const jointWorlds=Symbol('jointWorlds')
+const jointHierarchy=Symbol('jointHierarchy')
 
-// One bind pose followed by all world matrices. Copy the completed rows
+function hierarchy(skin){
+  let cached=skin.skeleton[jointHierarchy]
+  if(cached!==undefined)return cached
+  const root=skin.parent,bones=skin.skeleton.bones
+  if(!root)return skin.skeleton[jointHierarchy]=false
+  const parents=new Int32Array(bones.length)
+  const nodes=new Array(bones.length)
+  for(let j=0;j<bones.length;j++){
+    const b=bones[j]
+    const parent=b.parent===root?-1:bones.indexOf(b.parent)
+    if(parent<-1||parent>=j)return skin.skeleton[jointHierarchy]=false
+    parents[j]=parent
+    nodes[j]=[b.position,b.quaternion,b.scale]
+  }
+  let signature=''
+  for(let j=0;j<parents.length;j++)signature+=(j?',':'')+parents[j]
+  return skin.skeleton[jointHierarchy]={parents,signature,nodes}
+}
+
+const skipMatrix=()=>{}
+function syncUnbatched(skin){
+  const root=skin.parent
+  if(!root||root.userData?.bonesAuto!==false)return
+  for(let i=0;i<3&&i<root.children.length;i++)delete root.children[i].updateMatrixWorld
+  root.updateWorldMatrix(true,false)
+  root.updateMatrixWorld(true)
+  for(let i=0;i<3&&i<root.children.length;i++)root.children[i].updateMatrixWorld=skipMatrix
+}
+
+// One bind pose followed by all figure poses. Copy the completed rows
 // before another batch can reuse the scratch buffer or grow WASM memory.
 function writePoses(skins,matrices,joints){
   let start=0
   while(start<skins.length){
-    const rest=skins[start].skeleton.boneInverses
+    const first=skins[start]
+    const rest=first.skeleton.boneInverses
+    const topo=hierarchy(first)
     let end=start+1
-    while(end<skins.length&&end<start+capacity&&skins[end].skeleton.boneInverses===rest)end++
-    const count=end-start
-    const ptr=kernel.palette_input(joints,count)
-    if(!ptr)throw Error('Unsupported crowd palette size')
-    const data=new Float64Array(kernel.memory.buffer,ptr,(count+1)*joints*16)
-    let offset=0
-    for(const inverse of rest){
-      data.set(inverse.elements,offset)
-      offset+=16
+    while(end<skins.length&&end<start+capacity&&skins[end].skeleton.boneInverses===rest){
+      if(topo){
+        const nextTopo=hierarchy(skins[end])
+        if(!nextTopo||nextTopo.signature!==topo.signature)break
+      }else if(hierarchy(skins[end]))break
+      end++
     }
-    for(let i=start;i<end;i++){
-      const skin=skins[i]
-      // Three updates each matrix in place. Cache references, never poses.
-      const worlds=skin.skeleton[jointWorlds]??=skin.skeleton.bones.map(b=>b.matrixWorld.elements)
-      for(let j=0;j<joints;j++){
-        const w=worlds[j]
-        // The shader consumes three affine rows. Rust ignores the fourth.
-        for(let k=0;k<16;k+=4){
-          data[offset+k]=w[k]
-          data[offset+k+1]=w[k+1]
-          data[offset+k+2]=w[k+2]
-        }
+    const count=end-start
+    if(topo){
+      const pPtr=kernel.palette_parents(joints)
+      if(!pPtr)throw Error('Unsupported crowd palette size')
+      new Int32Array(kernel.memory.buffer,pPtr,joints).set(topo.parents)
+      const ptr=kernel.palette_pose_input(joints,count)
+      if(!ptr)throw Error('Unsupported crowd palette size')
+      const data=new Float64Array(kernel.memory.buffer,ptr,joints*16+count*(16+joints*10))
+      let offset=0
+      for(const inverse of rest){
+        data.set(inverse.elements,offset)
         offset+=16
       }
-      skin.visible=false
+      for(let i=start;i<end;i++){
+        const skin=skins[i]
+        const {nodes}=hierarchy(skin)
+        data.set(skin.parent.matrixWorld.elements,offset)
+        offset+=16
+        for(let j=0;j<joints;j++){
+          const [p,q,s]=nodes[j]
+          data[offset]=p.x;data[offset+1]=p.y;data[offset+2]=p.z
+          data[offset+3]=q._x;data[offset+4]=q._y;data[offset+5]=q._z;data[offset+6]=q._w
+          data[offset+7]=s.x;data[offset+8]=s.y;data[offset+9]=s.z
+          offset+=10
+        }
+        skin.visible=false
+      }
+      const rows=kernel.palette_pose_rows()
+      if(!rows)throw Error('Invalid crowd skeleton topology')
+      matrices.set(new Float32Array(kernel.memory.buffer,rows,count*joints*12),start*joints*12)
+    }else{
+      const ptr=kernel.palette_input(joints,count)
+      if(!ptr)throw Error('Unsupported crowd palette size')
+      const data=new Float64Array(kernel.memory.buffer,ptr,(count+1)*joints*16)
+      let offset=0
+      for(const inverse of rest){
+        data.set(inverse.elements,offset)
+        offset+=16
+      }
+      for(let i=start;i<end;i++){
+        const skin=skins[i]
+        // Three updates each matrix in place. Cache references, never poses.
+        const worlds=skin.skeleton[jointWorlds]??=skin.skeleton.bones.map(b=>b.matrixWorld.elements)
+        for(let j=0;j<joints;j++){
+          const w=worlds[j]
+          // The shader consumes three affine rows. Rust ignores the fourth.
+          for(let k=0;k<16;k+=4){
+            data[offset+k]=w[k]
+            data[offset+k+1]=w[k+1]
+            data[offset+k+2]=w[k+2]
+          }
+          offset+=16
+        }
+        skin.visible=false
+      }
+      const rows=kernel.palette_rows()
+      matrices.set(new Float32Array(kernel.memory.buffer,rows,count*joints*12),start*joints*12)
     }
-    const rows=kernel.palette_rows()
-    matrices.set(new Float32Array(kernel.memory.buffer,rows,count*joints*12),start*joints*12)
     start=end
   }
 }
@@ -105,7 +174,10 @@ export function crowd(scene){
       }
     }
     for(const [geometry,figures] of groups){
-      if(figures.length<4)continue
+      if(figures.length<4){
+        for(const skin of figures)syncUnbatched(skin)
+        continue
+      }
       if(!batches.has(geometry)){
         const group=batch(figures[0],T.MathUtils.ceilPowerOfTwo(figures.length))
         batches.set(geometry,group)
