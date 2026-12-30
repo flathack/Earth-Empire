@@ -50,7 +50,8 @@ try{
       const sync=next=>client.sync(next,ids,moraleZones(next.entities,next.settings.moraleMode))
       const waitPreload=async min=>{
         const start=performance.now()
-        while(performance.now()-start<12000){
+        // SwiftShader on shared CI runners can take over 12 s for the first batch.
+        while(performance.now()-start<30000){
           await wait()
           const status=client.preloadState()
           if(status.queued===0&&status.done>=min)return status
