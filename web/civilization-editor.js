@@ -88,7 +88,8 @@ export function civilizationEditor(emit){
     for(const [ids,label] of [
       [[0,1,2,3,4,5],say('Wirtschaft','Economy')],
       [[6,7,8,9,11],say('Bürger und Fischerboote','Citizens and fishing boats')],
-      [[10],say('Allgemein','General')]
+      [[10],say('Allgemein','General')],
+      [[12,13],say('Fußschützen','Foot archers')]
     ]){
       const section=document.createElement('div')
       const heading=document.createElement('h3')

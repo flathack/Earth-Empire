@@ -210,8 +210,7 @@ footer section{overflow-wrap:anywhere}
 #civ-points{flex:1;min-width:100px;height:12px;accent-color:#ddbb79}
 #civ-presets{width:100%;padding:9px 12px;color:#ffe5ac;background:#263a30;border:1px solid #ab9468}
 #civ-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;margin-top:8px}
-#civ-list>div:first-child{grid-row:span 2}
-#civ-list button{display:grid;width:100%;text-align:left;align-items:center;grid-template-columns:1fr 54px 38px;gap:5px;margin:5px 0;padding:8px 10px;font-size:14px}
+#civ-list button{display:grid;width:100%;text-align:left;align-items:center;grid-template-columns:minmax(0,1fr) 54px 38px;overflow-wrap:anywhere;gap:5px;margin:5px 0;padding:8px 10px;font-size:14px}
 #civ-list :is(small,span){text-align:right;font-variant-numeric:tabular-nums;margin:0}
 #civ-list span{color:#c6ddca}
 #civ-list small{color:#f6d79d}

@@ -13,7 +13,7 @@ import {checkScenario,scenarioSettings} from '../web/scenarios.js'
 import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
-import {modified,civilianTraining} from '../web/civilizations.js'
+import {modified,troopTraining,civilianTraining} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -365,11 +365,12 @@ export function command(game,owner,cmd,chainStart) {
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
     const ferry=job==='transport'?ferryStats(game,owner):null
     const civilian=job==='warRaft'?warRaft:ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
-    if (!pay(p,job,civilian?.price??troop?.price??next?.price??tech?.price)) return 'resources'
-    const ticks=civilian?.ticks??troop?.ticks??next?.ticks??tech?.ticks??duration[job]
+    const training=troop&&site.type==='archery'?troopTraining(p,troop):troop
+    if (!pay(p,job,civilian?.price??training?.price??next?.price??tech?.price)) return 'resources'
+    const ticks=civilian?.ticks??training?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
     if(civilian&&(!ferry||hasRefits(game.transport)))entry.paid=civilian.price
-    if(troop)Object.assign(entry,{unit:troop.id,paid:troop.price})
+    if(troop)Object.assign(entry,{unit:troop.id,paid:training.price})
     site.queue.splice(slot,0,entry)
     return null
   }

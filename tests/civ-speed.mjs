@@ -12,7 +12,12 @@ try{
   for(const [profile,lang,label] of [['EE','de','Bewegungstempo'],['AoC','en','Movement speed']]){
     const page=await browser.newPage({viewport:{width:1280,height:800}})
     const errors=[]
-    let choice
+    let choice,submitted
+    page.on('websocket',socket=>socket.on('framesent',({payload})=>{
+      if(typeof payload!=='string')return
+      const packet=JSON.parse(payload)
+      if(packet.type==='join'&&packet.soloChoices)submitted=packet.soloChoices
+    }))
     page.on('pageerror',err=>errors.push(err.message))
     page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
       const packet=JSON.parse(payload)
@@ -30,7 +35,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),12)
+    assert.equal(await page.locator('#civ-list button').count(),14)
     assert.equal(await speed.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.ok((await speed.textContent()).includes(label))
     assert.equal(await speed.locator('span').textContent(),'+20 %')
@@ -56,6 +61,38 @@ try{
     await page.selectOption('#civ-slots','2')
     await page.click('#civ-load')
     assert.equal(await speed.getAttribute('aria-pressed'),'false')
+    assert.equal(await bonus(9).getAttribute('aria-pressed'),'true')
+    await bonus(9).click()
+    const time=bonus(12),cost=bonus(13)
+    for(const [row,de,en,discount,price] of [
+      [time,'Schützen-Ausbildungszeit','Archer training time','−30 %','+3'],
+      [cost,'Schützen-Ausbildungskosten','Archer training costs','−20 %','+8']
+    ]){
+      assert.equal(await row.locator('xpath=../h3').textContent(),lang==='de'?'Fußschützen':'Foot archers')
+      assert.ok((await row.textContent()).includes(lang==='de'?de:en))
+      assert.equal(await row.locator('span').textContent(),discount)
+      assert.equal(await row.locator('small').textContent(),price)
+    }
+    await time.click()
+    assert.equal(await cost.locator('small').textContent(),'+12')
+    await cost.click()
+    assert.equal(await time.locator('small').textContent(),'−7')
+    assert.match(await page.textContent('#civ-summary'),/^15 \/ 100/)
+    const archers={version:3,profile,preset:0,mask:(1<<12)|(1<<13)}
+    await page.selectOption('#civ-slots','3')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(3),archers)
+    await time.click()
+    await page.click('#civ-load')
+    assert.equal(await time.getAttribute('aria-pressed'),'true')
+    assert.equal(await cost.getAttribute('aria-pressed'),'true')
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await cost.scrollIntoViewIfNeeded()
+      assert.ok(await page.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth&&
+        [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
+      await page.screenshot({path:dir+'/archers-'+lang+'-'+width+'.jpg',quality:92})
+    }
     await page.click('#civ-apply')
     await page.click('#solo')
     await page.waitForURL(/solo=1/)
@@ -65,13 +102,14 @@ try{
         await page.reload()
       }
       await page.click('#heritage-open')
+      assert.deepEqual(submitted,[expected,archers])
       assert.deepEqual(choice,expected)
       assert.match(await page.textContent('#heritage-summary'),/^9 \/ 100/)
       assert.ok(await page.locator('#heritage-bonuses').getByText(label,{exact:true}).isVisible())
       await page.click('#heritage-close')
     }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'custom speed, v1/v2 slots, solo start and reload passed')
+    console.log(profile,lang,'speed and foot archers, v1/v2/v3 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

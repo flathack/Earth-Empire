@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 and v2. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v3. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -14,7 +14,9 @@ export const bonuses=[
   ['health','Lebenspunkte','Hit points'],
   ['population','Bevölkerung','Population limit'],
   ['speed','Bewegungstempo','Movement speed'],
-].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:id===7||id===8}))
+  ['archerTime','Schützen-Ausbildungszeit','Archer training time'],
+  ['archerCost','Schützen-Ausbildungskosten','Archer training costs'],
+].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13].includes(id)}))
 
 export const presets={
   EE:[
@@ -97,4 +99,13 @@ export function civilianTraining(p,kind){
   const ticks=modified(p,'time',boat?kernel.boat_ticks():56)
   const price=boat?{wood:modified(p,'price',kernel.boat_wood())}:{food:modified(p,'price',50)}
   return {price,ticks}
+}
+
+// Keep catalogue entries immutable. Both the HUD and the server request
+// this quote only for recruitment, never for upgrading a line.
+export function troopTraining(p,unit){
+  if(p?.civilization?.version!==3)return unit
+  const quote=(n,time)=>kernel.civ_archer_training(p.civilization.mask,unit.object,time,n)
+  return {ticks:quote(unit.ticks,true),
+    price:Object.fromEntries(Object.entries(unit.price).map(([k,n])=>[k,quote(n,false)]))}
 }

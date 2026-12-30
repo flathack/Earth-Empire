@@ -1,7 +1,7 @@
-//! Civilizations v1 and v2. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v3. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 12] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4];
-const PERCENT: [u32; 12] = [20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20];
+const COST: [u32; 14] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8];
+const PERCENT: [u32; 14] = [20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20];
 const BUDGET: u32 = 100;
 
 const fn picks(ids: &[u32]) -> u32 {
@@ -89,6 +89,7 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
     let mut spent = 0;
     let mut economy = 0;
     let mut civilian = 0;
+    let mut foot_archer = 0;
     for (id, price) in COST.iter().enumerate() {
         if mask & (1 << id) == 0 {
             continue;
@@ -103,6 +104,10 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
                 spent += 2 * civilian;
                 civilian += 1;
             }
+            12 | 13 => {
+                spent += 4 * foot_archer;
+                foot_archer += 1;
+            }
             _ => {}
         }
     }
@@ -111,12 +116,13 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
 
 pub const CIV_SPEED: u32 = 11;
 
-/// The new bit is the only change to the choice format. Keep the
-/// canonical v1 encoding for every already representable combination.
+/// Preserve earlier encodings for every already representable choice.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_choice_version(mask: u32) -> u32 {
     if mask >> COST.len() != 0 {
         0
+    } else if mask >> 12 != 0 {
+        3
     } else if mask & (1 << CIV_SPEED) != 0 {
         2
     } else {
@@ -131,6 +137,17 @@ pub extern "C" fn civ_citizen_speed(mask: u32, rank: u32) -> f64 {
         return base;
     }
     base * (1. + f64::from(civ_percent(CIV_SPEED)) / 100.)
+}
+
+/// Regular foot archers in group 17. Mounted archers, javelins and
+/// upgrade jobs are outside the training discount.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_archer_training(mask: u32, object: u32, time: bool, base: u32) -> u32 {
+    if matches!(object, 207 | 10 | 15 | 16 | 17) {
+        civ_value(mask, if time { 12 } else { 13 }, base)
+    } else {
+        base
+    }
 }
 
 /// Only a preset has a nonzero catalogue number. Zero points is a valid
@@ -191,7 +208,7 @@ pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
     let n = u64::from(base);
     let value = match id {
         0..=5 => (n * 100 + (100 + p) / 2) / (100 + p),
-        7 | 8 => (n * (100 - p) + 50) / 100,
+        7 | 8 | 12 | 13 => (n * (100 - p) + 50) / 100,
         10 => n * (100 + p) / 100,
         _ => (n * (100 + p) + 50) / 100,
     };
@@ -202,11 +219,31 @@ pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
 mod tests {
     use super::*;
     #[test]
+    fn foot_archer_discounts_are_independent() {
+        let both = picks(&[12, 13]);
+        assert_eq!(civ_choice_version(both | 1), 3);
+        assert_eq!(civ_points(both), 15);
+        assert_eq!(civ_points(both | picks(&[6, 10])), 25);
+        for id in [207, 10, 15, 16, 17] {
+            assert_eq!(civ_archer_training(1 << 12, id, true, 76), 53);
+            assert_eq!(civ_archer_training(1 << 12, id, false, 40), 40);
+            assert_eq!(civ_archer_training(1 << 13, id, false, 40), 32);
+            assert_eq!(civ_archer_training(1 << 13, id, true, 76), 76);
+            assert_eq!(civ_archer_training(both, id, false, 30), 24);
+            assert_eq!(civ_archer_training(both, id, true, 200), 140);
+        }
+        for id in [296, 277, 12, 96, 11, 0] {
+            assert_eq!(civ_archer_training(both, id, true, 76), 76);
+            assert_eq!(civ_archer_training(both, id, false, 40), 40);
+        }
+    }
+
+    #[test]
     fn speed_is_a_civilian_pick_after_research() {
         let speed = 1 << CIV_SPEED;
         assert_eq!(civ_choice_version(speed - 1), 1);
         assert_eq!(civ_choice_version(speed), 2);
-        assert_eq!(civ_choice_version(speed << 1), 0);
+        assert_eq!(civ_choice_version(1 << 14), 0);
         assert_eq!(civ_points(speed), 4);
         assert_eq!(civ_points(speed | picks(&[6, 9, 10])), 4 + 1 + 3 + 9 + 6);
         for rank in 0..=4 {
@@ -243,7 +280,7 @@ mod tests {
             }
         }
         assert!(!civ_valid(2, false, 0, 0));
-        assert_eq!(civ_points(1 << 12), -1);
+        assert_eq!(civ_points(1 << 14), -1);
         assert_eq!(civ_points(picks(&[0, 1, 2])), 11 + 13 + 9 + 18);
         assert_eq!(civ_points(picks(&[6, 7, 8])), 1 + 20 + 25 + 6);
     }

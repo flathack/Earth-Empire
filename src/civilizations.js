@@ -1,6 +1,7 @@
 import {kernel} from '../web/kernel.js'
 import {isPlayerRole} from '../web/population.js'
-import {soloMode,validChoice,modified,civilianTraining} from '../web/civilizations.js'
+import {archery} from '../web/archery.js'
+import {troopTraining,soloMode,validChoice,modified,civilianTraining} from '../web/civilizations.js'
 import {citizenHealth} from './medicine.js'
 
 export function canChoose(roles,player,seat,locked){
@@ -24,6 +25,30 @@ export function applyChoices(game,choices){
   }
 }
 
+const archers=new Map(archery.map(unit=>[unit.id,unit]))
+function validRangeJob(job,p,startEpoch){
+  const unit=archers.get(job.unit)
+  if(!unit)return false
+  let offer
+  if(job.kind==='upgrade'&&job.trainedAs===undefined)offer=unit.upgrade
+  else if(job.kind==='soldier'){
+    // A second range can finish an upgrade while the old type is queued.
+    // Check the whole lineage, including consecutive upgrades.
+    let paid=unit
+    if(job.trainedAs!==undefined){
+      if(job.trainedAs===unit.id)return false
+      while(paid.id!==job.trainedAs){
+        if(!paid.previous||paid.from<=startEpoch||!p.upgrades?.includes(paid.id))return false
+        paid=archers.get(paid.previous)
+      }
+    }
+    offer=troopTraining(p,paid)
+  }
+  return !!offer&&job.total===offer.ticks&&Number.isInteger(job.left)&&job.left>0&&job.left<=job.total&&
+    !!job.paid&&Object.keys(job.paid).length===Object.keys(offer.price).length&&
+    Object.entries(offer.price).every(([key,n])=>job.paid[key]===n)
+}
+
 export function validCivilizations({game,replay,solo,lobby,roles,choices}){
   const {settings,players}=game
   const initial=replay?.initial?.game
@@ -44,6 +69,10 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
       const p=snapshot.players[e.owner]
       if(e.type==='boat'&&!e.transport&&!e.warRaft&&e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
       for(const job of e.queue??[]){
+        if(p?.civilization?.version===3&&(e.type==='archery'||archers.has(job.unit))){
+          if(e.type!=='archery'||!validRangeJob(job,p,settings.startEpoch))return false
+          continue
+        }
         if(job.kind!=='villager'&&job.kind!=='boat')continue
         const {price,ticks}=civilianTraining(p,job.kind)
         if(job.total!==ticks||!Number.isInteger(job.left)||job.left<1||job.left>ticks||

@@ -206,7 +206,8 @@ function validHeroes(game){
     for(const q of Array.isArray(e.queue)?e.queue:[]){
       if(!q)return false
       if(!isHero(q.unit)){
-        if(q.trainedAs!==undefined&&e.type!=='siege')return false
+        if(q.trainedAs!==undefined&&e.type!=='siege'&&
+          !(e.type==='archery'&&game.players[e.owner]?.civilization?.version===3))return false
         continue
       }
       if(!['town','capital'].includes(e.type)||!Number.isInteger(e.owner)||game.scenario||

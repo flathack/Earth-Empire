@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {archery} from '../web/archery.js'
 import {setup} from './helpers/lobby.js'
 import {settingsFor} from '../web/epochs.js'
 import {validChoice,points,presetChoice,presets,choiceVersion} from '../web/civilizations.js'
@@ -271,7 +272,7 @@ test('speed belongs to the civilian surcharge group and has a canonical save ver
     }
   }
   assert.equal(accepted,2578)
-  assert.equal(points(4096),-1)
+  assert.equal(points(16384),-1)
 })
 
 for(const profile of ['EE','AoC']){
@@ -353,4 +354,109 @@ for(const profile of ['EE','AoC'])test(profile+' speed choice survives a restart
   const start=find(resumed.game,'villager'),end=find(next.game,'villager')
   const stride=Math.hypot(end.x-start.x,end.z-start.z)/(next.game.tick-resumed.game.tick)
   assert.ok(Math.abs(stride-.432)<1e-8,'resumed stride '+stride)
+})
+
+
+test('foot archer pair adds four points and requires version three',()=>{
+  let accepted=0
+  for(let mask=0;mask<16384;mask++){
+    const cost=points(mask&4095)+[0,3,8,15][mask>>12]
+    assert.equal(points(mask),cost)
+    if(cost>0&&cost<=100)accepted++
+    for(const profile of ['EE','AoC']){
+      const settings={profile,civilizations:'custom'}
+      for(const version of [1,2,3]){
+        const canonical=mask>=4096?3:mask>=2048?2:1
+        assert.equal(validChoice(settings,{...custom(profile,mask),version}),version===canonical&&cost>0&&cost<=100)
+      }
+    }
+  }
+  assert.equal(accepted,9347)
+})
+
+const rangeOrder={type:'build',ids:[3],kind:'archery',x:-16.124,z:9.125}
+for(const profile of ['EE','AoC']){
+  const choice={...custom(profile,12288),version:3}
+  function range(epoch){
+    const data=match(profile,epoch,choice),{game}=data
+    const send=cmd=>{
+      assert.equal(command(game,0,cmd),null)
+      recordOrder(data,0,data.replay.orders.length+1,cmd)
+    }
+    send(rangeOrder)
+    run(game,200)
+    const site=find(game,'archery')
+    return {data,game,site,p:game.players[0],issue:(type,kind)=>send({type,kind,ids:[site.id]})}
+  }
+  test(profile+' archer training discounts only five foot units and checks saved payment',()=>{
+    for(const unit of archery){
+      const {data,game,site,p,issue}=range(unit.from)
+      const before={...p}
+      const foot=['slinger','bowman','composite-bow','crossbow','longbow'].includes(unit.id)
+      const ticks=foot?Math.round(unit.ticks*.7):unit.ticks
+      issue('train',unit.id)
+      const job=site.queue[0]
+      assert.equal(job.total,ticks)
+      for(const [key,n] of Object.entries(unit.price)){
+        const price=foot?n*.8:n
+        assert.equal(job.paid[key],price)
+        assert.equal(p[key],before[key]-price)
+      }
+      checkSave(structuredClone(data))
+      for(const change of [q=>q.paid.gold++,q=>q.total++,q=>q.trainedAs='soldier']){
+        const bad=structuredClone(data)
+        change(find(bad.game,'archery').queue[0])
+        assert.throws(()=>checkSave(bad),IncompatibleSave)
+      }
+      issue('cancel','soldier')
+      for(const key of Object.keys(unit.price))assert.equal(p[key],before[key])
+      issue('train',unit.id)
+      run(game,ticks)
+      assert.equal(game.entities.at(-1).unit,unit.id)
+      assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+    }
+  })
+  test(profile+' upgrade preserves the queued slinger payment',()=>{
+    const {data,game,site,p,issue}=range(2)
+    p.epoch=3
+    issue('upgrade','bowman')
+    assert.deepEqual(site.queue[0].paid,{wood:25,gold:25})
+    issue('train','slinger')
+    run(game,100)
+    const job=site.queue[0]
+    assert.equal(job.trainedAs,'slinger')
+    assert.equal(job.unit,'bowman')
+    assert.equal(job.total,53)
+    checkSave(structuredClone(data))
+    const {wood,gold}=p
+    issue('cancel','soldier')
+    assert.deepEqual([p.wood-wood,p.gold-gold],[24,24])
+  })
+}
+
+test('discounted bowman resumes after server restart',async t=>{
+  const host=await setup(t),a=await host.connect()
+  const profile='AoC',choice={...custom(profile,12288),version:3}
+  const settings={profile,startEpoch:3,stock:'deathmatch',speed:2}
+  const {token}=await a.join({solo:true,settings,soloChoices:[choice,custom(profile,1)]})
+  await a.state()
+  a.send({type:'command',seq:1,cmd:rangeOrder})
+  const site=s=>find(s.game,'archery')
+  let state=await a.state(s=>site(s))
+  while(site(state).buildLeft&&state.game.tick<200)state=await a.state(s=>s.game.tick>state.game.tick)
+  assert.equal(site(state).buildLeft,0)
+  a.send({type:'command',seq:2,cmd:{type:'train',kind:'bowman',ids:[site(state).id]}})
+  const queued=s=>site(s)?.queue?.[0]
+  await a.state(queued)
+  await a.close()
+  await host.stop()
+  const data=JSON.parse(await host.snapshot())
+  checkSave(data)
+  assert.equal(checksum(replay(data.replay,data.game.tick)),checksum(data.game))
+  await host.start()
+  const back=await host.connect()
+  await back.join({solo:true,token})
+  const job=queued(await back.state(queued))
+  assert.equal(job.total,53)
+  assert.deepEqual(job.paid,{wood:32,gold:24})
 })

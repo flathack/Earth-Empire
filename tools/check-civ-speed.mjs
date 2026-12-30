@@ -1,4 +1,5 @@
 // Optional private CSV exports. Report aggregate checks only.
+import {archery} from "../web/archery.js"
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bonuses,points} from '../web/civilizations.js'
@@ -31,6 +32,24 @@ for(const profile of ['EE','AoC']){
   }
   const groups=new Map(rows('Gruppen').map(g=>[g.ID,g]))
   const objects=group=>group.Objektfelder.split('|').map(Number).filter(x=>x>=0)
+  const foot=objects(groups.get('17'))
+  const targets=archery.filter(unit=>foot.includes(unit.object))
+  assert.equal(targets.length,5)
+  if(profile==='AoC')assert.equal(objects(groups.get(groups.get('17').F172)).length,3)
+  for(const [slot,key] of [['15','archerTime'],['23','archerCost']]){
+    const bonus=bonuses.find(b=>b.key===key)
+    const rowsForSlot=rows('Bonusfelder').filter(r=>r.Gruppe==='Archers - Foot'&&r.Slot===slot)
+    assert.equal(rowsForSlot.length,1)
+    const [row]=rowsForSlot
+    const mask=1<<bonus.id
+    assert.equal(Number(row.WertA)*100,bonus.percent)
+    assert.equal(Number(row.WertB)*100,points(mask))
+    for(const unit of archery){
+      const expected=targets.includes(unit)?100-bonus.percent:100
+      assert.equal(kernel.civ_archer_training(mask,unit.object,slot==='15',100),expected)
+    }
+  }
+  console.log(profile,targets.length,'foot archers checked against',archery.length,'range units')
   const citizens=groups.get('39')
   assert.ok([32,480].every(id=>objects(citizens).includes(id)))
   const boats=objects(groups.get(citizens.F172))
