@@ -665,6 +665,20 @@ Die Kasernensuche allein reproduziert 238 abgewiesene Bauaufträge wegen belegte
 
 Alle 972 Replays stimmen mit ihrem jeweiligen Lauf überein. Bei Besitzertausch und umgekehrter Befehlsfolge gewann in allen beidseitig entschiedenen Paaren dasselbe Lager (86/86, 92/92 und 85/85 in Tabellenreihenfolge). Der Endtakt war in 85, 90 und 85 dieser Paare gleich. Keine Paarung endete nur auf einer Seite am Zeitlimit. Die Ergebnisse beziehen sich auf den historischen Stand und die getesteten Karten.
 
+### Gegenprobe auf Karte 211 (#218)
+
+Auf Stand `b2aa41e` konnte der Server in den beiden Versuchsvarianten für mindestens einen beauftragten Bauarbeiter keinen Weg zum Ziel finden. Der Fehlercode `build occupied` umfasst auch diesen Fall. Die Bauplatzprüfung und die Prüfung des Zielpunkts waren bei allen 592 Ablehnungen erfolgreich. Ob eine andere Arbeiterwahl oder ein späterer Versuch einen Weg ergeben hätte, wurde nicht geprüft.
+
+| Suche auf Karte 211 | Spiele | Zeitlimits | Abgewiesene Feldaufträge | Abgewiesene Kasernenaufträge |
+|---|---:|---:|---:|---:|
+| [Regulär](bench/island-211-baseline.jsonl) | 18 | 0 | 0 | 0 |
+| [Nur Kaserne geändert](bench/island-211-barracks-order.jsonl) | 18 | 1 | 149 | 89 |
+| [Kombinierte Bauplatzsuche](bench/island-211-site-order.jsonl) | 18 | 1 | 320 | 34 |
+
+Die Zahlen zählen Befehle einschließlich wiederholter Versuche. In AoC Schwer mit regulärer Sitzfolge entfielen alle 149 abgewiesenen Feldaufträge der Kasernenvariante auf dieselbe Position zwischen Takt 3.270 und 4.750. Der Standort der Kaserne kann somit auch spätere Aufträge für andere Gebäudetypen betreffen. Die reguläre Suche bleibt unverändert.
+
+`bash tools/island-factors.sh check-211` erzeugt die drei Berichte unter `build/`. Die [Diagnose](../tools/island-211-trace.mjs) ergänzt nur die archivierten Versuchskopien und fasst direkt aufeinanderfolgende Ablehnungen desselben Platzes, Gebäudetyps und Ziels im Abstand von zehn Takten zusammen. `route` bedeutet, dass weder direkter Weg noch Wegsuche erfolgreich waren. Alle 54 Replays erreichten die zugehörige Endprüfsumme. Der [Vergleichstest](../tests/island-211.test.js) prüft Sieger, Endtakt, Lieferungen, Meilensteine und Ablehnungen gegen `9fd10ed` für EE und AoC in allen drei Schwierigkeitsstufen und Spielanordnungen.
+
 ## Längere Inselduelle nach dem Kasernenausbau
 
 Die Prüfsummen enthalten die Befestigungs- und Transportrevision. `ISLAND_BASELINE=3cec353` setzt ausschließlich für diese Messung beide damaligen Revisionen auf 2. Ohne die Variable verwendet der Test die aktuellen Spielregeln.
