@@ -32,6 +32,111 @@ pub extern "C" fn flight_ticks(object: u32, distance: f64) -> u32 {
     (distance / 2.0).ceil().max(1.0) as u32
 }
 
+/// The host supplies the unmodified catalogue range for the weapon class.
+/// Upgrades affect approach distance separately through weapon_reach.
+#[derive(Clone, Copy)]
+pub struct Weapon {
+    pub object: u32,
+    pub range: f64,
+    pub interval: f64,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Strike {
+    pub cooldown: u32,
+    pub ranged: bool,
+    pub flight: u32,
+    pub remaining: f64,
+}
+
+/// Resolve a ready attack. A temporary morale zone may absorb a hit without
+/// invalidating the order. The shell's actual damage is computed at impact.
+pub fn strike(
+    weapon: Option<Weapon>,
+    distance: f64,
+    allow_flight: bool,
+    hp: f64,
+    points: f64,
+    can_hit_without_zone: bool,
+) -> Option<Strike> {
+    if !hp.is_finite()
+        || hp <= 0.
+        || !points.is_finite()
+        || points < 0.
+        || (points == 0. && !can_hit_without_zone)
+    {
+        return None;
+    }
+    let mut result = Strike {
+        cooldown: 10,
+        ranged: false,
+        flight: 0,
+        remaining: hp,
+    };
+    if let Some(w) = weapon {
+        if !w.range.is_finite() || !w.interval.is_finite() || !distance.is_finite() || distance < 0.
+        {
+            return None;
+        }
+        result.cooldown = reload_ticks(w.interval);
+        result.ranged = w.range > 1.5;
+        if result.ranged && allow_flight {
+            result.flight = flight_ticks(w.object, distance);
+        }
+    }
+    if result.flight == 0 {
+        result.remaining = (hp - points).max(0.);
+    }
+    Some(result)
+}
+
+#[cfg(target_arch = "wasm32")]
+mod adapter {
+    use super::*;
+    use std::cell::Cell;
+    thread_local! {
+        static RESULT: Cell<[f64;4]>=const {Cell::new([0.;4])};
+    }
+
+    // Object zero denotes a worker or a legacy attack without a catalogue weapon.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn land_strike(
+        object: u32,
+        range: f64,
+        interval: f64,
+        distance: f64,
+        allow_flight: bool,
+        hp: f64,
+        points: f64,
+        can_hit_without_zone: bool,
+    ) -> *const f64 {
+        let weapon = (object != 0).then_some(Weapon {
+            object,
+            range,
+            interval,
+        });
+        let Some(s) = strike(
+            weapon,
+            distance,
+            allow_flight,
+            hp,
+            points,
+            can_hit_without_zone,
+        ) else {
+            return std::ptr::null();
+        };
+        RESULT.with(|out| {
+            out.set([
+                s.cooldown as f64,
+                u8::from(s.ranged) as f64,
+                s.flight as f64,
+                s.remaining,
+            ]);
+            out.as_ptr().cast()
+        })
+    }
+}
+
 /// Zero skips the damage calculation. The original victim can leave the
 /// impact point, and new contacts can enter the blast while the shell flies.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -65,6 +170,50 @@ pub extern "C" fn after_blast(hp: u32, points: u32, divisor: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ready_attacks_separate_flight_from_damage_and_preserve_fractional_hp() {
+        let gun = Weapon {
+            object: 152,
+            range: 10.,
+            interval: 8.,
+        };
+        let fire = |weapon, flight| strike(weapon, 9., flight, 45.25, 45., true).unwrap();
+        assert_eq!(
+            fire(Some(gun), true),
+            Strike {
+                cooldown: 16,
+                ranged: true,
+                flight: 5,
+                remaining: 45.25
+            }
+        );
+        for (weapon, flight) in [(gun, false), (Weapon { object: 20, ..gun }, true)] {
+            assert_eq!(
+                fire(Some(weapon), flight),
+                Strike {
+                    cooldown: 16,
+                    ranged: true,
+                    flight: 0,
+                    remaining: 0.25
+                }
+            );
+        }
+        assert!(!fire(Some(Weapon { range: 1.5, ..gun }), true).ranged);
+        assert_eq!(
+            fire(None, true),
+            Strike {
+                cooldown: 10,
+                ranged: false,
+                flight: 0,
+                remaining: 0.25
+            }
+        );
+        assert_eq!(strike(None, 0., false, 1., 5., true).unwrap().remaining, 0.);
+        assert_eq!(strike(None, 0., false, 1., 0., true).unwrap().remaining, 1.);
+        assert!(strike(None, 0., false, 1., 0., false).is_none());
+        assert!(strike(Some(gun), f64::NAN, true, 1., 1., true).is_none());
+    }
 
     #[test]
     fn reach_includes_the_target_once() {

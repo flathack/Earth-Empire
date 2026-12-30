@@ -39,6 +39,12 @@ node tests/spear.mjs
 
 Der [Chromium-Test](../tests/spear.mjs) öffnet zwei WebSockets pro Profil. Die zweite Seite bildet einen Keulenkämpfer aus, beide Kämpfer marschieren zur Brücke. Erst bei Sichtkontakt greift der Speerträger an. In beiden Durchläufen verlor der Keulenkämpfer bei Tick 92 genau 22 Lebenspunkte. Der Test prüft den Verlust, da der Zeitpunkt der Netzwerkeingaben schwanken kann.
 
+## Angriff im Rust-Kern
+
+Sobald der Angreifer sein Ziel erreicht hat und wieder bereit ist, entscheidet [Rust](../crates/earth-sim/src/ballistics.rs) über Abbruch, Nachladezeit, Fernkampfsignal, Flugzeit und verbleibende Trefferpunkte. Der [Server](../src/sim.js) übergibt die Katalogwaffe und das Ergebnis der Schadensrechnung. Bei null Schaden prüft er zusätzlich den Treffer ohne die örtliche Moralzone. Kann nur diese Zone den Schaden vollständig abfangen, bleibt der Angriff aktiv. Ein unzulässiges Ziel beendet den Auftrag.
+
+Die Grundreichweite über 1,5 m kennzeichnet Fernwaffen. Die verbesserte Reichweite bestimmt separat, bis wohin der Angreifer heranläuft. Für Angriffe ohne Katalogwaffe gelten zehn Takte Nachladezeit. Bei einem Geschoss bleiben die Trefferpunkte bis zum Einschlag unverändert. Flugliste, Sichtfilter, Jagdbeute und Gegenangriff verwaltet weiterhin der Server in JavaScript.
+
 ## Geschossflug
 
 Neue Partien verwenden `ballistics:1`. Für Handkanonier, Grabenmörser, schweren Mörser, Granatwerfer und Bazooka gelten die Objekt-IDs, Reichweiten und Nachladeintervalle aus dem [Infanteriekatalog](../web/infantry.js). Der Server prüft das Ziel und hält den Einschlagpunkt beim Abschuss fest. [Rust](../crates/earth-sim/src/ballistics.rs) berechnet die Flugzeit und den Schaden. Die Darstellung verwendet den vom Server bestätigten Abschuss, solange beide Kontakte sichtbar bleiben. Die Liste fliegender Geschosse bleibt auf dem Server. Ältere Spielstände ohne diese Revision, Wild und andere Waffen behalten die direkten Treffer.
@@ -84,3 +90,18 @@ Ein Bürger repariert nach dem ersten Treffer in Reichweite der Befestigung. Je 
 Die Materialprüfung zeigt eine offene Rundungsabweichung: Mauern und Tore verbuchen im Reparaturintervall 0 verbrauchte Rohstoffe als Bedarf und Abbuchung. Beim Turm verlangt die Verfügbarkeit 1 Stein, abgebucht werden wegen der einfachen Genauigkeit aber 0. Das entspricht der bisherigen `trunc`-Regel aus [Bauen](bauen.md#beiträge-pro-bürger) und ist keine gemessene Originalregel. Eigener Mörserbeschuss im Streuradius lässt eigene Mauern unverändert. Ein gespeicherter Schuss im Flug, der Treffer und die anschließende Replay-Wiederholung ergeben für Mauer und Tor in beiden Profilen dieselbe Prüfsumme.
 
 Für eine Referenzmessung fehlen weiterhin Treffer- und Zerstörungszeiten der Gold Edition, die genaue Reparaturkostenrundung sowie Belagerungseinheiten für Mauer, Tor und Turm. Als explosive Infanteriewaffen sind inzwischen alle fünf Katalogtypen gegen die drei Bauwerke geprüft; berittene Truppen, Fahrzeuge und Roboter fehlen im spielbaren Katalog. Die Sicht- und Schadenswerte der Befestigungen stehen in [Bauen](bauen.md#befestigungen).
+
+
+### Belagerung mit Reparatur und Gegenfeuer
+
+[Zwölf Versuche](../tests/fort-siege.test.js) im Projekt vergleichen EE und AoC in Epoche X. Ein Grabenmörser steht neun Meter vom Mittelpunkt einer fertigen, auf 90 TP beschädigten Befestigung entfernt. Ein Bürger steht 0,4 m außerhalb des Gebäuderands und damit im Streuradius. Er bleibt untätig oder beginnt sofort mit der Reparatur. Die Schüsse beginnen in Takt 1 und folgen alle 16 Takte. Jeder Einschlag zieht dem Bauwerk 45 TP ab.
+
+| Bauwerk | Zerstörung ohne Reparatur | TP mit Reparatur nach Takt 6 / 22 / 38 | Zerstörung mit Reparatur |
+| --- | ---: | ---: | ---: |
+| Mauer | 22 | 60 / 55 / 45 | 54 |
+| Tor | 22 | 69 / 88 / 99 | 86 |
+| Wachturm | 22 | 72 / 99 / 117 | 86 |
+
+Der dritte Einschlag tötet den reparierenden Bürger in Takt 38 vor seiner nächsten Arbeitsleistung. Der Turm schießt ab Takt 1 alle zehn Takte zurück und trifft den Mörser ohne Reparatur dreimal, mit Reparatur neunmal für je 12 TP. In allen Fällen stimmen die Prüfsummen nach dem Laden aus Takt 5 und nach dem Replay mit dem ununterbrochenen Verlauf überein.
+
+Die Werte sind Messungen der Projektregeln mit `forts:4` und `ballistics:1`. Ein Vergleich mit dem Projektstand `9c5f824` vor dem Rust-Port ergab für alle zwölf Varianten identische Zustände in Takt 38. Der Vergleich mit den Originalpartien bleibt offen.

@@ -696,11 +696,14 @@ function impacts(game,byId,zones){
 function strike(game,e,target,weapon,zones){
   if(e.cooldown)return
   const points=hit(game,e,target,zones)
-  if(!points&&!hit(game,e,target)){e.order=null;return}
-  e.cooldown=weapon?kernel.reload_ticks(weapon.interval):10
-  if(weapon&&weapon.range>1.5){
+  const ptr=kernel.land_strike(weapon?.object??0,weapon?.range??0,weapon?.interval??0,
+    weapon?distance(e,target):0,!!game.ballistics&&target.owner>=0,target.hp,points,
+    !!points||!!hit(game,e,target))
+  if(!ptr){e.order=null;return}
+  const [cooldown,ranged,flight,remaining]=new Float64Array(kernel.memory.buffer,ptr,4)
+  e.cooldown=cooldown
+  if(ranged){
     e.shot={tick:game.tick,target:target.id}
-    const flight=game.ballistics&&target.owner>=0&&kernel.flight_ticks(weapon.object,distance(e,target))
     if(flight){
       const {id,owner,unit}=e
       const aim={sx:e.x,sz:e.z,x:target.x,z:target.z}
@@ -711,7 +714,7 @@ function strike(game,e,target,weapon,zones){
       return
     }
   }
-  target.hp=Math.max(0,target.hp-points)
+  target.hp=remaining
   if(target.type==='deer'&&points){
     if(e.type==='soldier')target.military=true
     if(!target.hp){
