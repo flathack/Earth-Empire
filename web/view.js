@@ -2,6 +2,7 @@ import {metalPrice} from './metallurgy.js'
 import {wardrobe,portrait as civicPortrait} from './civilization-portrait.js'
 import {stableDetail,stableProgress} from './stable-model.js'
 import {syncWatch} from './deck-motion.js'
+import {resourceCells} from './resource-cells.js'
 import {treeDetail} from './tree-model.js'
 import {berryDetail} from './berry-model.js'
 import {volcanoes} from './volcano.js'
@@ -75,9 +76,10 @@ export async function view(canvas,map,onRecovered,measure){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,360)
   const drawCrowd=crowd(scene),figures=[]
   const mounted=mountCrowd(scene),mounts=[]
-  const forest=forestCrowd(scene),trees=[]
+  const forest=forestCrowd(scene),trees=[],cells=resourceCells(scene)
   const minerals=new Set(['stone','iron','gold'])
   scene.onBeforeRender=(_,world,eye)=>{
+    cells.prepare(eye,eye===camera?sun:null)
     if(eye!==camera)return
     drawCrowd(figures)
     mounted.prepare(mounts,camera)
@@ -89,6 +91,7 @@ export async function view(canvas,map,onRecovered,measure){
   sun.castShadow=true
   sun.shadow.mapSize.setScalar(lite?512:2048)
   Object.assign(sun.shadow.camera,{left:-37,right:37,top:37,bottom:-37,near:1,far:150})
+  sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=.035
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
@@ -194,7 +197,7 @@ export async function view(canvas,map,onRecovered,measure){
     sightMode.remove(node)
     node.getObjectByName('ground-support')?.dispose()
     releaseRig(node)
-    scene.remove(node)
+    cells.remove(node)
   }
   const preloadSeen=new Set(),preloadQueue=[]
   let preloadHandle=null,preloadDone=0,preloadFailed=0
@@ -444,7 +447,10 @@ export async function view(canvas,map,onRecovered,measure){
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
-        if(e.type==='tree'||minerals.has(e.type))fixResourcePose(node)
+        if(e.type==='tree'||minerals.has(e.type)){
+          fixResourcePose(node)
+          if(width>=448)cells.add(node)
+        }
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
       const node=nodes.get(e.id)
@@ -881,6 +887,7 @@ export async function view(canvas,map,onRecovered,measure){
       figures.length=0
       mounts.length=0
       trees.length=0
+      cells.detail(camera.position,lite)
       if(crowded){
         camera.updateMatrixWorld()
         frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -890,7 +897,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='tree'){
-          treeDetail(node,camera.position.distanceTo(node.position),lite)
+          if(width<448)treeDetail(node,camera.position.distanceTo(node.position),lite)
           if(distance>=80)trees.push(node)
         }
         else if(minerals.has(e.type)){
@@ -997,7 +1004,7 @@ export async function view(canvas,map,onRecovered,measure){
     animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera)
     measure?.('scene')
     sightMode.update(camera,nodes,renderer)
-    try{renderer.render(scene,camera)}finally{forest.restore();mounted.restore()}
+    try{renderer.render(scene,camera)}finally{forest.restore();mounted.restore();cells.restore()}
     if(probe&&!document.hidden&&!contextLost())canvas.dispatchEvent(new Event('earth-render'))
     if(reportRate){
       if(frameStart===undefined||document.hidden){

@@ -30,6 +30,11 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
+  const cpuRate=Number(process.env.FOREST_CPU_RATE??1)
+  if(cpuRate!==1){
+    const cdp=await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpuRate})
+  }
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -98,8 +103,9 @@ try{
       await next()
       await next()
     }
+    const resources=()=>scene.children.flatMap(n=>n.name==='resource-cell'?n.children:[n])
     window.checkResource=async()=>{
-      const rock=scene.children.find(n=>n.userData.type==='gold')
+      const rock=resources().find(n=>n.userData.type==='gold')
       const id=rock.userData.id
       client.center.copy(rock.position)
       canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(28/client.listener().distance)}))
@@ -126,8 +132,8 @@ try{
       canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(distance/client.listener().distance)}))
       await next()
       await new Promise(resolve=>setTimeout(resolve,1500))
-      const roots=scene.children.filter(n=>n.userData.type==='tree')
-      const deposits=scene.children.filter(n=>['gold','iron','stone'].includes(n.userData.type))
+      const roots=resources().filter(n=>n.userData.type==='tree')
+      const deposits=resources().filter(n=>['gold','iron','stone'].includes(n.userData.type))
       const minerals=new Set()
       let mineralDraws=0
       // Instrument just one frame before timing. Count actual colour-pass
@@ -166,6 +172,33 @@ try{
         }
         restore.push(()=>{mesh.onBeforeRender=hook})
       }
+      // Verify the broad phase against the individual visible meshes before
+      // measuring, while cells are still culled for this specific pass.
+      let retained=0,totalCells=0,visibleCells=0,missed
+      const previousAfter=scene.onAfterRender
+      scene.onAfterRender=function(renderer,s,camera){
+        previousAfter.call(this,renderer,s,camera)
+        if(!camera.isPerspectiveCamera)return
+        const main=!renderer.getRenderTarget()
+        const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        const shadow=main?scene.children.find(n=>n.isDirectionalLight).shadow.getFrustum():null
+        for(const cell of scene.children)if(cell.name==='resource-cell'){
+          if(main){
+            totalCells++
+            if(cell.visible){
+              visibleCells++
+              retained+=cell.children.length
+            }
+          }
+          if(!cell.visible)for(const root of cell.children)root.traverse(part=>{
+            if(!part.isMesh)return
+            if(view.intersectsObject(part)||part.castShadow&&shadow?.intersectsObject(part)){
+              missed=root.userData.id
+            }
+          })
+        }
+      }
+      restore.push(()=>{scene.onAfterRender=previousAfter})
       for(const root of [...roots,...deposits]){
         positions.set(key(root.matrixWorld),root.userData.id)
         for(const child of root.children.slice(0,-1))child.traverseVisible(mesh=>{
@@ -176,6 +209,7 @@ try{
       for(const mesh of scene.children)if(mesh.isInstancedMesh&&(mesh.name.startsWith('forest-')||mesh.name==='mineral-outcrop'))watch(mesh)
       await next()
       for(const reset of restore)reset()
+      if(missed!==undefined)throw Error('Culled visible resource or shadow '+missed)
       if(ids.has(undefined)||minerals.has(undefined))throw Error('Resource instance without a matching entity')
       if(submitted.size!==expected.size||[...expected].some(k=>!submitted.has(k)))throw Error('Resource parts changed after batching')
       reflections=0
@@ -224,6 +258,7 @@ try{
         }
         queries.length=timings.length=0
       }
+      if(totalCells)Object.assign(stats,{totalCells,visibleCells,retained})
       return {...stats,minerals:minerals.size,mineralDraws,loaded:roots.length,drawn:ids.size,draws,instances,triangles,fps:Number(fps.toFixed(1))}
     }
   },{state,profile})
@@ -245,7 +280,7 @@ try{
   for(const [name,x,z,distance] of views){
     const travel=name==='pan'?distance*.3:name==='crossing'?100:0
     const sample=await page.evaluate(args=>window.measure(...args),[x,z,distance,travel])
-    console.log(JSON.stringify({browser:browser.version(),name,seed,width,trees,...sample}))
+    console.log(JSON.stringify({browser:browser.version(),name,seed,width,trees,cpuRate,...sample}))
     assert.equal(sample.loaded,trees)
     assert.ok(sample.fps>0)
     if(water){

@@ -37,7 +37,9 @@ function batches(scene,forest){
         if(forest){
           // Retain original offscreen parts for the light's shadow frustum.
           // Rings, hidden trees and detached nodes never enter a batch.
-          if(!mount.visible||mount.parent!==scene)continue
+          if(!mount.visible)continue
+          const parent=mount.parent
+          if(parent!==scene&&!(parent?.name==='resource-cell'&&parent.visible&&parent.parent===scene))continue
           for(const part of mount.children){
             if((part.name==='crown'||part.name==='trunk'||part.name==='outcrop')&&part.visible&&frustum.intersectsObject(part))collect(part)
           }

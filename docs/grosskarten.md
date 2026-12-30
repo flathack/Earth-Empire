@@ -108,3 +108,27 @@ Mit obiger Umgebung wiederholen, für den alten Server zusätzlich FOREST_BASELI
 ```sh
 FOREST_WATER=1 FOREST_PROFILE=1 FOREST_SIZE=7 FOREST_SEED=7 FOREST_RUN=water node tests/forest-large-live.mjs
 ```
+
+## Sichtbare Rohstoffgruppen
+
+Ab 448 m Kartenbreite fasst der Browser unbewegliche Bäume, Gold, Eisen und Stein in 32 × 32 m große Bereiche zusammen. Die Bereiche betreffen ausschließlich die Darstellung. Weltpositionen und Bauaufträge bleiben frei. Die Grenzen umschließen die Kugeln aller Teilmodelle, beide Baumdetailstufen und den Auswahlring. Nach der Ernte kann die Grenze etwas zu groß bleiben. Leere Bereiche werden entfernt.
+
+Die Hauptkamera behält auch Bereiche im Schattenvolumen der Sonne. Die Spiegelkamera prüft ihre eigene Perspektive. Die bereits berechneten Weltmatrizen bleiben unverändert. Ab 64 m Mindestabstand zum gesamten Bereich genügt die ferne Baumstufe. Nähert sich die Kamera, gilt wieder der individuelle Abstand je Baum. Die Auswahl arbeitet mit den einzelnen Objekten.
+
+Der Browsertest prüft vor jeder Zeitmessung, ob ein übersprungener Bereich einzelne sichtbare Teilmodelle oder Schattenwerfer enthalten hätte. Er vergleicht außerdem die eingereichten Modelle mit der Einzelprüfung und testet Auswahl, Entfernung und Wiedererscheinen eines Goldvorkommens. Die Felder `totalCells`, `visibleCells` und `retained` zählen alle Bereiche, die für Kamera oder Schatten benötigten Bereiche und die darin enthaltenen Rohstoffe vor der Feinprüfung.
+
+```sh
+FOREST_PROFILE=1 FOREST_PAN=1 FOREST_CHECK=1 FOREST_SIZE=7 FOREST_SEED=7 FOREST_RUN=gruppen node tests/forest-large-live.mjs
+FOREST_PROFILE=1 FOREST_WATER=1 FOREST_SURF=1 FOREST_SIZE=7 FOREST_SEED=2 FOREST_RUN=spiegel node tests/forest-large-live.mjs
+```
+
+Die [Messreihe](bench/ressourcen338.jsonl) vergleicht den Docker-Stand 1f22060 mit der Gruppierung auf der RTX 5070 Ti in Chromium 151 bei 1920 × 1080. Bei normaler Geschwindigkeit erreichten die zwölf neuen Kurzläufe 59,6–60,0 FPS. Die acht Bildpaare für Hain und Übersicht sind bytegleich. Die CPU-Zeiten umfassen die Arbeit im Spiel pro Frame. Nebenläufige Programme können die Werte beeinflussen.
+
+| Karte und Startwert | Hain vorher, Median / p95 in ms | Hain danach | Bereiche für Kamera und Schatten | Rohstoffe in diesen Bereichen |
+|---|---:|---:|---:|---:|
+| 768 m, 42 | 5,2 / 6,8 | 4,5 / 6,5 | 11 von 390 | 102 |
+| 768 m, 7 | 4,0 / 5,8 | 2,8 / 3,9 | 13 von 391 | 55 |
+| 1024 m, 42 | 8,3 / 11,1 | 4,4 / 6,3 | 8 von 675 | 60 |
+| 1024 m, 7 | 6,0 / 9,1 | 3,0 / 4,0 | 13 von 681 | 105 |
+
+Für die zweite Messung mit Startwert 2 wurde der CPU-Drosselungsfaktor in Chromium mit `FOREST_CPU_RATE=2` auf zwei gesetzt. Im Hain stieg die Bildrate von 50,5 auf 59,8 FPS. Bei der 200-m-Fahrt über die Küste sank die CPU-Zeit im Median von 7,7 auf 2,1 ms bei jeweils 60 FPS. Auch die vier Bildpaare für Hain, Küste, Brandung und Kartenrand waren bytegleich. Die Drosselung simuliert einen langsameren Browser-Thread. Sie bildet weder konkurrierende Anwendungen noch eine komplette Multiplayer-Partie ab.
