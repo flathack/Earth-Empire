@@ -55,43 +55,43 @@ function workforcePlan({view,player,town,barracks,troops,workers,orders,limit,tr
 export function assignWork(plan,funds,resources){
   const {workers,orders,town,view}=plan
   const reserved=new Set(orders.flatMap(o=>o.ids))
-  const candidates=workers.filter(w=>availableWorker(w)&&!reserved.has(w.id))
-  if(!candidates.length)return
-  const assigned=empty(),incoming=empty(),occupancy=new Map()
-  const byId=new Map(view.entities.map(e=>[e.id,e]))
-  for(const w of workers){
-    if(reserved.has(w.id)||w.order?.type!=='gather')continue
-    const id=w.order.target,key=yields[byId.get(id)?.type]
-    if(w.load&&w.resource in incoming)incoming[w.resource]+=w.load
-    if(!key)continue
-    assigned[key]++
-    occupancy.set(id,(occupancy.get(id)??0)+1)
+  const crew=workers.filter(w=>!reserved.has(w.id))
+  if(!crew.some(availableWorker))return
+  const incoming=empty()
+  for(const w of crew){
+    if(w.order?.type==='gather'&&w.load&&w.resource in incoming)incoming[w.resource]+=w.load
   }
   const {weight}=workforcePlan(plan,funds,incoming)
   const sources=resources.filter(e=>e.hp>0&&weight[yields[e.type]]>0)
   const distance=e=>Math.hypot(e.x-town.x,e.z-town.z)
   sources.sort((a,b)=>distance(a)-distance(b)||a.id-b.id)
-  for(const w of candidates){
-    const from=yields[byId.get(w.order?.target)?.type]
-    if(from==='food'&&byId.get(w.order.target).type==='farm')continue
-    let best,score=0
-    for(const site of sources){
-      const key=yields[site.type]
-      if(key===from||(occupancy.get(site.id)??0)>=6&&['iron','gold','stone'].includes(site.type))continue
-      const value=weight[key]/(1+assigned[key])
-      if(value>score){best=site;score=value}
-    }
-    if(!best)continue
-    // Require a material gain to disturb an existing assignment. Count
-    // earlier switches in this decision before routing the next worker.
-    if(from){
-      if(!kernel.worker_switch(score,weight[from],assigned[from]))continue
-      assigned[from]--
-      occupancy.set(w.order.target,occupancy.get(w.order.target)-1)
-    }
-    const key=yields[best.type]
-    orders.push({type:'gather',ids:[w.id],target:best.id})
-    assigned[key]++
-    occupancy.set(best.id,(occupancy.get(best.id)??0)+1)
+
+  // Existing work still counts when a site is no longer offered. Append
+  // those targets as unavailable rows, using only the player's own view.
+  const offered=sources.length
+  const slots=new Map(sources.map((e,i)=>[e.id,i+1]))
+  const byId=new Map(view.entities.map(e=>[e.id,e]))
+  for(const w of crew){
+    if(w.order?.type!=='gather'||slots.has(w.order.target))continue
+    const site=byId.get(w.order.target)
+    if(site&&yields[site.type])slots.set(site.id,sources.push(site))
   }
+  // Allocation may grow WASM memory. Read the buffer only afterwards.
+  const rows=sources.length+crew.length
+  const ptr=kernel.allocation_buffer(rows)
+  const data=new Uint32Array(kernel.memory.buffer,ptr,3*rows)
+  sources.forEach((site,i)=>{
+    data[3*i]=site.type==='farm'?5:keys.indexOf(yields[site.type])
+    data[3*i+1]=i<offered
+  })
+  const jobs=data.subarray(3*sources.length)
+  crew.forEach((w,i)=>{
+    jobs[3*i]=w.order?.type==='gather'?slots.get(w.order.target)??0:0
+    jobs[3*i+1]=availableWorker(w)
+  })
+  kernel.allocate_work(sources.length)
+  crew.forEach((w,i)=>{
+    const slot=jobs[3*i+2]
+    if(slot)orders.push({type:'gather',ids:[w.id],target:sources[slot-1].id})
+  })
 }

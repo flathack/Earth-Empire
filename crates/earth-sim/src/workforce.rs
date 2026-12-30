@@ -229,10 +229,90 @@ pub extern "C" fn worker_switch(score: f64, current: f64, assigned: u32) -> bool
     assigned > 0 && score > 1.6 * current / f64::from(assigned)
 }
 
+/// Rows for sites are [resource, selectable, occupancy]. Resource 5 is a
+/// staffed farm, counted as food but never vacated for another source.
+/// Worker rows are [one-based current site or zero, available, new site].
+/// The caller supplies sources in distance and entity-ID order.
+pub fn allocate_workers(weights: Stock, sites: &mut [[u32; 3]], workers: &mut [[u32; 3]]) {
+    const FARM: u32 = 5;
+    let resource = |code: u32| if code == FARM { FOOD } else { code as usize };
+    let mut assigned = [0_u32; 5];
+    for site in sites.iter_mut() {
+        site[2] = 0;
+    }
+    for [source, _, target] in workers.iter_mut() {
+        *target = 0;
+        if let Some(site) = sites.get_mut(source.wrapping_sub(1) as usize)
+            && site[0] <= FARM
+        {
+            assigned[resource(site[0])] += 1;
+            site[2] += 1;
+        }
+    }
+    for [source, ready, target] in workers {
+        if *ready == 0 {
+            continue;
+        }
+        let current = source.wrapping_sub(1) as usize;
+        let old = sites.get(current).map(|site| site[0]);
+        if old.is_some_and(|kind| kind >= FARM) {
+            continue;
+        }
+        let mut best = None;
+        let mut score = 0.;
+        for (index, &[code, open, count]) in sites.iter().enumerate() {
+            if open == 0 || code > FARM || (2..=4).contains(&code) && count >= 6 {
+                continue;
+            }
+            let key = resource(code);
+            if old == Some(key as u32) {
+                continue;
+            }
+            let value = weights[key] / (1. + f64::from(assigned[key]));
+            if value > score {
+                score = value;
+                best = Some(index);
+            }
+        }
+        let Some(index) = best else { continue };
+        if let Some(code) = old {
+            let key = resource(code);
+            if !worker_switch(score, weights[key], assigned[key]) {
+                continue;
+            }
+            assigned[key] -= 1;
+            sites[current][2] -= 1;
+        }
+        assigned[resource(sites[index][0])] += 1;
+        sites[index][2] += 1;
+        *target = index as u32 + 1;
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod wasm {
     use super::*;
     use std::cell::Cell;
+    thread_local! {
+        static JOBS: std::cell::RefCell<Vec<[u32; 3]>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn allocation_buffer(rows: u32) -> *mut u32 {
+        JOBS.with_borrow_mut(|jobs| {
+            jobs.resize(rows as usize, [0; 3]);
+            jobs.as_mut_ptr().cast()
+        })
+    }
+
+    // Consume the weights of the immediately preceding workforce_plan call.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn allocate_work(site_count: u32) {
+        JOBS.with_borrow_mut(|jobs| {
+            let (sites, workers) = jobs.split_at_mut(site_count as usize);
+            allocate_workers(DATA.with(Cell::get)[2], sites, workers);
+        });
+    }
     // Six price rows, stock and cargo in. Military, growth and weights out.
     thread_local! {
         static DATA: Cell<[Stock;8]> = const { Cell::new([[0.;5];8]) };
@@ -270,6 +350,30 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mines_fill_in_stable_order_and_release_slots_immediately() {
+        let mut sites = [[4, 1, 0], [4, 1, 0], [0, 1, 0]];
+        let mut workers = [[1, 0, 0]; 8];
+        workers[6] = [0, 1, 0];
+        workers[7] = [0, 1, 0];
+        allocate_workers([0., 0., 0., 0., 1.], &mut sites, &mut workers);
+        assert_eq!(workers[6][2], 2);
+        assert_eq!(workers[7][2], 2);
+        workers[0][1] = 1;
+        allocate_workers([1., 0., 0., 0., 3.6], &mut sites, &mut workers);
+        assert_eq!(workers[0][2], 3);
+        assert_eq!(workers[6][2], 1);
+        assert_eq!(workers[7][2], 2);
+    }
+
+    #[test]
+    fn farms_and_busy_workers_count_without_switching() {
+        let mut sites = [[5, 0, 0], [0, 1, 0], [1, 1, 0], [3, 0, 0]];
+        let mut workers = [[1, 1, 0], [2, 0, 0], [0, 1, 0], [0, 1, 0]];
+        allocate_workers([3., 1.5, 0., 99., 0.], &mut sites, &mut workers);
+        assert_eq!(workers.map(|w| w[2]), [0, 0, 3, 2]);
+    }
+
     #[test]
     fn island_growth_preserves_fleet_food_and_advance_funds() {
         let ready =

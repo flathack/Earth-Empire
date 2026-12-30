@@ -140,6 +140,7 @@ jobs:
       - run: LITE=1 node tests/dock-hud.mjs
       - run: LITE=1 node tests/town-production.mjs
       - run: LITE=1 node tests/queue-edit.mjs
+      - run: EARTH_URL=http://127.0.0.1:8080 EARTH_FORT_CONTAINER="$(docker compose ps -q earth)" node tests/workforce-live.mjs
       - run: LITE=1 node tests/sound.mjs
       - run: LITE=1 node tests/space-hospital.mjs
       - run: LITE=1 node tests/fort-research.mjs

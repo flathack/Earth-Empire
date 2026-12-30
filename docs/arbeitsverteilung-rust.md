@@ -1,6 +1,22 @@
 # Arbeitsverteilung im Rust-Kern
 
-`earth-sim` berechnet die fehlenden Rekruten und ihre Kosten, die Rücklagen für Forschung und Aufstiege sowie die Priorität der fünf Rohstoffe. Der Server liefert Preise, eigene Bestände, ankommende Ladungen und bereits bezahlte Aufträge aus der Spielersicht. Er ordnet weiterhin konkrete Quellen nach Entfernung und Kennung und berücksichtigt die belegten Plätze einer Mine. Die Entscheidung über einen Wechsel fällt nach der Ablieferung. Die neue Aufgabe muss pro Arbeiter mehr als das 1,6-Fache der bisherigen Priorität erreichen. Eine Teilladung bleibt geschützt.
+`earth-sim` berechnet die fehlenden Rekruten und ihre Kosten, die Rücklagen für Forschung und Aufstiege sowie die Priorität der fünf Rohstoffe. Der Server liefert Preise, eigene Bestände, ankommende Ladungen und bereits bezahlte Aufträge aus der Spielersicht. Er sortiert sichtbare Quellen nach Entfernung zum Stadtzentrum und bei Gleichstand nach Kennung. Der Rust-Kern wählt die Quelle und verbucht jeden Wechsel vor der nächsten Zuweisung. Die Entscheidung über einen Wechsel fällt nach der Ablieferung. Die neue Aufgabe muss pro Arbeiter mehr als das 1,6-Fache der bisherigen Priorität erreichen. Eine Teilladung bleibt geschützt.
+
+## Quellenwahl und Minenplätze
+
+Jede Stein-, Gold- und Eisenmine bietet der KI sechs Plätze. Ein Wechsel gibt den alten Platz sofort frei. Laufende Sammelaufträge zählen weiter, auch wenn ihre Quelle aktuell kein neues Ziel sein darf. Feldarbeiter zählen zur Nahrungsproduktion und bleiben auf ihrem Feld. Wer in dieser Runde schon einen Bauauftrag erhalten hat, wird bei der Verteilung ausgelassen.
+
+Der Server übergibt dem [Rust-Kern](../crates/earth-sim/src/workforce.rs) die bereits gefilterte Sicht und setzt dessen Auswahl als reguläre Sammelbefehle um. Der neue Puffer ist pro Entscheidung temporär. Die bestehenden Befehle und Speicherformate bleiben gültig. Die Regeln beschreiben das Verhalten der Projekt-KI. Ein Vergleich mit der Gold Edition steht aus.
+
+Nach `npm run build:kernel` prüft `node tools/verify-workforce.mjs` die Befehlsfolgen aus `d1b50c7` für je 2.048 künstliche Ausgangslagen in EE und AoC. Über drei Entscheidungen pro Lage stimmen alle 33.861 Arbeitsbefehle überein. Enthalten sind volle Minen, gleich weit entfernte Quellen, reservierte Bürger, erschöpfte Lagerstätten und Quellen außerhalb der aktuellen Sicht.
+
+Für #305 lief `node tools/bench-workforce.mjs build/ai/current.json` mit der bisherigen und der portierten Zuteilung. Die zwölf Spielberichte waren bytegleich. Elf Partien endeten innerhalb von 9.000 Schritten. Bei AoC auf Leicht ohne Platztausch erreichte im Nachlauf mit 36.000 Schritten als Obergrenze jeweils Platzindex 3 in Schritt 17.227 den Sieg. Befehls- und Replay-Prüfsummen stimmten auch dort überein.
+
+Der [Browsertest](../tests/workforce-live.mjs) benötigt einen eigenen, vorübergehenden Docker-Server. Er liest nur die beiden selbst erstellten Räume direkt im Testcontainer und prüft am Replay, welche Bürger Rohstoffe abgeliefert haben.
+
+```sh
+EARTH_URL=http://127.0.0.1:8080 EARTH_FORT_CONTAINER="$(docker compose ps -q earth)" node tests/workforce-live.mjs
+```
 
 ## Vergleich der Startzustände
 
