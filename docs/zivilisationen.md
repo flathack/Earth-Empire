@@ -43,9 +43,15 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 | | Reichweite | 6 | +20 % |
 | | Lebenspunkte | 5 | +25 % |
 | | Rüstung | 3 | +20 % |
+| Schwert- und Speerinfanterie (je Gruppe) | Ausbildungszeit | 2 | −30 % |
+| | Ausbildungskosten | 7 | −20 % |
+| | Tempo | 3 | +20 % |
+| | Angriff | 3 | +25 % |
+| | Lebenspunkte | 3 | +20 % |
+| | Rüstung | 2 | +20 % |
 | Allgemein | Bevölkerungsanteil | 9 | +15 % |
 
-Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, bei Bürgern und Fischerbooten zwei und innerhalb jeder der beiden Schützengruppen vier. Für die Fernkampfinfanterie kostet jedes Paar fünf Punkte. Zwischen Gruppen entsteht kein Aufschlag. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
+Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, bei Bürgern und Fischerbooten zwei und innerhalb jeder der beiden Schützengruppen vier. Für die Fernkampfinfanterie kostet jedes Paar fünf Punkte, innerhalb der Schwert- oder Speergruppe drei. Zwischen Gruppen entsteht kein Aufschlag. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
 
 ## Bewegungstempo
 
@@ -55,7 +61,7 @@ Im eigenen Entwurf unter **Bürger und Fischerboote** den Bonus **Bewegungstempo
 
 Die [Rust-Regel](../crates/earth-sim/src/civilization.rs) erhöht das Tempo nach der Ausdauerforschung um 20 %. Ohne Forschung steigt die Strecke pro Takt von 0,36 auf 0,432 m, mit Ausdauer III von 0,414 auf 0,4968 m. Beim ersten Fischerboot steigt die Strecke von 0,325 auf 0,39 m. Die letzte Stufe erreicht 0,48 m pro Takt. Das sind Werte der Projektsimulation. Die genaue Kombination mit Ausdauer und Rundung im Original steht noch aus.
 
-Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Die höchste gewählte Bitposition bestimmt das Format. Bis Bit 10 gilt Version 1, für Bit 11 Version 2, für die Ausbildungsboni auf Bit 12 oder 13 Version 3 und für Schützentempo auf Bit 14 Version 4. Schützenangriff auf Bit 15 oder Schützenreichweite auf Bit 16 erfordern Version 5. Mit Schützen-Lebenspunkten auf Bit 17 oder Schützenrüstung auf Bit 18 gilt Version 6. Die Bits 19 bis 25 für berittene Fernkämpfer setzen Version 7 und verwenden dieselbe Reihenfolge wie die Bits 12 bis 18. Die Fernkampfinfanterie belegt die Bits 26 bis 32 in Version 8. Alle acht Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
+Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Die höchste gewählte Bitposition bestimmt das Format. Bis Bit 10 gilt Version 1, für Bit 11 Version 2, für die Ausbildungsboni auf Bit 12 oder 13 Version 3 und für Schützentempo auf Bit 14 Version 4. Schützenangriff auf Bit 15 oder Schützenreichweite auf Bit 16 erfordern Version 5. Mit Schützen-Lebenspunkten auf Bit 17 oder Schützenrüstung auf Bit 18 gilt Version 6. Die Bits 19 bis 25 für berittene Fernkämpfer setzen Version 7 und verwenden dieselbe Reihenfolge wie die Bits 12 bis 18. Die Fernkampfinfanterie belegt die Bits 26 bis 32 in Version 8. Version 9 ergänzt Schwertinfanterie auf Bits 33 bis 38 und Speerinfanterie auf Bits 39 bis 44. Alle neun Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
 
 Das lokale Grundspielhandbuch nennt die gemeinsame Wirkung in Anhang A auf den gedruckten Seiten 198, 208, 209, 212 und 215. Das Erweiterungshandbuch ergänzt auf Seite 29 eine weitere Vorgabe. Mit den privaten Tabellen unter `local/recherche` prüft `node tools/check-civ-speed.mjs` den Grundpreis, die Wirkung, fünf bzw. sechs Vorkommen und die Verknüpfung der Gruppen 39 und 107 mit allen fünf Fischerbootstufen. Die historischen Vorgaben sind noch nicht als vollständige Kombinationen im Editor verfügbar.
 
@@ -115,9 +121,21 @@ Lebenspunkte und Rüstung kosten zusammen 13 Punkte. Bei einem Treffer durch ein
 
 Beide lokalen Gold-Archive verweisen im Zivilisationseintrag 11 auf Gruppe 23 mit dem Aufschlagswert 5. Der private Test folgt den Verknüpfungen 23 → 21 → 22 → 119 und prüft alle sieben Bonusfelder an 41 regulären Ausbildungsoptionen in EE und 42 in AoC. Die genaue Wirkung auf Schutzarten, Rundung und Kombination mit Typverbesserungen bleibt im laufenden Original zu messen.
 
-### Speicherformat ab Version 8
+## Nahkampfinfanterie
 
-Die Versionen 1 bis 7 behalten ihre Zahl als `mask`. Sobald mindestens ein Bonus der Fernkampfinfanterie aktiv ist, speichert der Editor zwei vorzeichenlose 32-Bit-Wörter in der Reihenfolge `[low, high]`. Rust fügt sie intern zu einer 64-Bit-Maske zusammen. Das erste Wort umfasst die Bits 0 bis 31. Aktuell ist im zweiten Wort nur Bit 0 für die Infanterierüstung zulässig. So stehen `[2147483648, 1]` für Lebenspunkte und Rüstung und `[0, 1]` allein für Rüstung. Jede Auswahl hat eine eindeutige Darstellung. Beim Abwählen des letzten neuen Bonus wechselt der Editor wieder zur passenden früheren Version.
+Unter **Schwertinfanterie** fallen Keulenkämpfer, Streitkolbenkämpfer, Kurz- und Langschwertkämpfer, Wikinger und Barbaren. **Speerinfanterie** umfasst Speerträger, Phalanx, Pikeniere und Hellebardiere. Speer- und Pilumwerfer gehören zur Fernkampfinfanterie.
+
+Angriff und Rüstung für eine Gruppe kosten zusammen acht Punkte. Wer beide Gruppen vollständig ausstatten möchte, bräuchte 130 Punkte. Das Budget reicht für alle sechs Boni einer Gruppe (65 Punkte) und weitere 35 Punkte. Mit den Ausbildungsboni kostet ein Speerträger je 24 Nahrung und Eisen und braucht 45 Takte. Wird sein Auftrag zur Phalanx aufgewertet und dann abgebrochen, erhält der Spieler genau diese Beträge zurück.
+
+![Angriff und Rüstung für beide Nahkampfgruppen in einem gemischten Entwurf](bilder/zivilisation-nahkampf.jpg)
+
+Die Boni gelten auch für Starttruppen. Bei der Bekehrung einer verwundeten Phalanx mit 50 von 155 Lebenspunkten bleiben nach dem Wechsel zu einem Besitzer mit Lebenspunktebonus 60 von 186. Tests prüfen auch die Rückbekehrung mit verschiedenen gekauften Rängen und das Laden einen Takt vor dem Übertritt.
+
+Beide lokalen Gold-Archive verweisen bei den Einträgen 10 und 23 auf die Gruppen 34 und 19 mit dem Aufschlagswert 3. Der private Abgleich ermittelt die Schwertgruppe über die Familien 13 und 45 aus der Kampftabelle und die Speergruppe über die Objektliste. Er vergleicht alle sechs Bonusfelder mit den regulären Einheiten beider Spielprofile. Die genaue Rundung und die Übernahme der Werte im laufenden Original bleiben zu prüfen.
+
+## Speicherformat ab Version 8
+
+Die Versionen 1 bis 7 behalten ihre Zahl als `mask`. Sobald mindestens ein Bonus der Fernkampf-, Schwert- oder Speerinfanterie aktiv ist, speichert der Editor zwei vorzeichenlose 32-Bit-Wörter in der Reihenfolge `[low, high]`. Rust fügt sie intern zu einer 64-Bit-Maske zusammen. Das erste Wort umfasst die Bits 0 bis 31. Im zweiten Wort steht Bit 0 für die Rüstung der Fernkampfinfanterie. Version 9 verwendet zusätzlich die Bits 1 bis 12 für die zwei Nahkampfgruppen. So stehen `[2147483648, 1]` für Lebenspunkte und Rüstung und `[0, 1]` allein für Rüstung. Jede Auswahl hat eine eindeutige Darstellung. Beim Abwählen des letzten neuen Bonus wechselt der Editor wieder zur passenden früheren Version.
 
 Der Server weist zusätzliche Wörter, unbekannte Bits, negative oder gebrochene Werte und unpassende Versionsnummern ab. Ein erneutes Senden derselben Auswahl lässt die Bereitschaft der anderen Plätze bestehen. Getestet sind gemischte Räume mit Version 7 und 8, Neustart, erneuter Beitritt und Replay.
 
@@ -130,7 +148,7 @@ npm ci
 npm run build:kernel
 cargo test --locked -p earth-sim --lib civilization
 cargo build --locked -p earth-server --bin earth-web
-EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/civilizations.test.js tests/mounted-civ.test.js tests/ranged-civ.test.js
+EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/civilizations.test.js tests/mounted-civ.test.js tests/ranged-civ.test.js tests/melee-civ.test.js tests/melee-conversion.test.js
 docker compose up --wait --build -d
 GPU=1 node tests/civilizations.mjs
 GPU=1 node tests/solo-civ.mjs
@@ -139,7 +157,7 @@ GPU=1 ARCHER_BONUS=1 node tests/archery.mjs
 GPU=1 MOUNTED_BONUS=1 node tests/archery.mjs
 ```
 
-Die Tests prüfen alle 524.288 Masken der Versionen 1 bis 6 und die 44 Vorgaben. Für die neueren Gruppen zählen sie die Auswahlen pro Punktwert und kombinieren diese Häufigkeiten bis zum Budget von 100 Punkten. Das ergibt 153.976.171 zulässige Kombinationen einschließlich der bisherigen 6.465.505. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
+Die Tests prüfen alle 524.288 Masken der Versionen 1 bis 6 und die 44 Vorgaben. Für die neueren Gruppen zählen sie die Auswahlen pro Punktwert und kombinieren diese Häufigkeiten bis zum Budget von 100 Punkten. Das ergibt 61.560.618.618 zulässige Kombinationen einschließlich der bisherigen 153.976.171. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
 
 Frühere Messung der Vorgaben mit Chromium 161 unter Linux mit Vulkan, RTX 4090 und Ryzen 9 9900X3D, zwei Browserkontexte bei 1280 × 800. Nach dem Neuladen zeigten EE auf Deutsch und AoC auf Englisch je 7/230, 85 TP und 60,0 Bilder/s über 60 Bildintervalle. Der Dialog passte auch bei 390 × 844 in die Breite. Bilder liegen nach dem Lauf in `build/civilizations/`. Ohne GPU-Option läuft der Test mit SwiftShader.
 

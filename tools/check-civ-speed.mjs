@@ -87,29 +87,41 @@ for(const profile of ['EE','AoC']){
   }
   assert.equal(group,'-1')
   const recruits=[...archery,...roster(profile)]
-  const covered=recruits.filter(u=>infantry.has(u.object))
-  assert.equal(covered.length,18+expansion)
-  const rangedFields=allFields.filter(r=>r.Gruppe==='Infantry - Ranged')
-  assert.equal(rangedFields.length,7)
-  for(const [slot,suffix,stat,label] of fieldsBySlot){
-    const row=rangedFields.find(r=>r.Slot===slot)
-    const bonus=bonuses.find(b=>b.key==='infantry'+suffix)
-    const words=[0,0]
-    words[bonus.id>>>5]=2**(bonus.id%32)
-    assert.equal(points(words),Number(row.WertB)*100)
-    assert.equal(bonus.percent,Number(row.WertA)*100)
-    for(const preset of selections.filter(r=>r.Gruppe===row.Gruppe&&r.Slot===slot)){
-      assert.equal(preset.Merkmal,label)
-      assert.equal(preset.WertA,row.WertA)
-      assert.equal(preset.WertB,row.WertB)
+  const families=new Map(rows('Kampf').map(row=>[Number(row.ObjektID),Number(row.FamilieID)]))
+  for(const [id,group,prefix,count] of [
+    ['23','Infantry - Ranged','infantry',18+expansion],
+    ['34','Infantry - Sword','sword',6],
+    ['19','Infantry - Spear (Melee)','spear',4]
+  ]){
+    const entry=groups.get(id)
+    const ranged=id==='23'
+    const members=ranged?infantry:new Set(objects(entry))
+    const familyIDs=entry.Familienfelder.split('|').map(Number).filter(n=>n>0)
+    const applies=object=>members.has(object)||familyIDs.includes(families.get(object))
+    assert.equal(recruits.filter(u=>applies(u.object)).length,count)
+    const fields=allFields.filter(r=>r.Gruppe===group)
+    assert.equal(fields.length,ranged?7:6)
+    for(const [slot,suffix,stat,label] of fieldsBySlot){
+      if(stat===3&&!ranged)continue
+      const row=fields.find(r=>r.Slot===slot)
+      const bonus=bonuses.find(b=>b.key===prefix+suffix)
+      const words=[0,0]
+      words[bonus.id>>>5]=2**(bonus.id%32)
+      assert.equal(points(words)/100,Number(row.WertB))
+      assert.equal(bonus.percent,Number(row.WertA)*100)
+      for(const preset of selections.filter(r=>r.Gruppe===group&&r.Slot===slot)){
+        assert.equal(preset.Merkmal,label)
+        assert.equal(preset.WertA,row.WertA)
+        assert.equal(preset.WertB,row.WertB)
+      }
+      for(const {object} of recruits){
+        const delta=applies(object)?bonus.percent:0
+        if(stat===null)assert.equal(kernel.civ_troop_training(...words,object,slot==='15',100),100-delta)
+        else assert.equal(kernel.civ_troop_stat(...words,object,stat,100),100+delta)
+      }
     }
-    for(const {object} of recruits){
-      const delta=infantry.has(object)?bonus.percent:0
-      if(stat===null)assert.equal(kernel.civ_troop_training(...words,object,slot==='15',100),100-delta)
-      else assert.equal(kernel.civ_troop_stat(...words,object,stat,100),100+delta)
-    }
+    console.log(profile,count,group,'checked against',recruits.length,'recruits')
   }
-  console.log(profile,covered.length,'ranged infantry checked against',recruits.length,'recruits')
   const citizens=groups.get('39')
   assert.ok([32,480].every(id=>objects(citizens).includes(id)))
   const boats=objects(groups.get(citizens.F172))

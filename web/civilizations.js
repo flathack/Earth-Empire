@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 through v8. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v9. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -35,7 +35,19 @@ export const bonuses=[
   ['infantryRange','Infanteriereichweite','Infantry range'],
   ['infantryHealth','Infanterie-Lebenspunkte','Infantry hit points'],
   ['infantryArmor','Infanterierüstung','Infantry armor'],
-].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27].includes(id)}))
+  ['swordTime','Schwert-Ausbildungszeit','Sword training time'],
+  ['swordCost','Schwert-Ausbildungskosten','Sword training costs'],
+  ['swordSpeed','Schwerttempo','Sword movement speed'],
+  ['swordAttack','Schwertangriff','Sword attack'],
+  ['swordHealth','Schwert-Lebenspunkte','Sword hit points'],
+  ['swordArmor','Schwertrüstung','Sword armor'],
+  ['spearTime','Speer-Ausbildungszeit','Spear training time'],
+  ['spearCost','Speer-Ausbildungskosten','Spear training costs'],
+  ['spearSpeed','Speertempo','Spear movement speed'],
+  ['spearAttack','Speerangriff','Spear attack'],
+  ['spearHealth','Speer-Lebenspunkte','Spear hit points'],
+  ['spearArmor','Speerrüstung','Spear armor'],
+].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40].includes(id)}))
 
 export const presets={
   EE:[
@@ -87,7 +99,7 @@ export const presets={
     ['Flussdelta','River Delta'],
   ],
 }
-// v1–7 use one number. v8 stores two unsigned words in low-first order.
+// v1–7 use one number. v8 and later store two unsigned words in low-first order.
 // Normalize only editor changes, never untrusted network or saved choices.
 export const lowWord=mask=>Array.isArray(mask)?mask[0]:mask
 export const highWord=mask=>Array.isArray(mask)?mask[1]:0
@@ -104,7 +116,7 @@ function validMask(mask){
     Number.isInteger(mask[1])&&mask[1]>=0&&mask[1]<2**(bonuses.length-32)&&
     (mask[1]!==0||mask[0]>=2**26)
 }
-export const choiceVersion=mask=>!validMask(mask)?0:Array.isArray(mask)?8:kernel.civ_choice_version(mask)
+export const choiceVersion=mask=>!validMask(mask)?0:Array.isArray(mask)?(mask[1]>=2?9:8):kernel.civ_choice_version(mask)
 export const points=mask=>validMask(mask)?kernel.civ_points_words(lowWord(mask),highWord(mask)):-1
 export const troopStat=(mask,object,stat,base)=>kernel.civ_troop_stat(lowWord(mask),highWord(mask),object,stat,base)
 export const budget=kernel.civ_budget()
