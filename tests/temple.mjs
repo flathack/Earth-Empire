@@ -73,6 +73,31 @@ async function run(profile,epoch,lang){
     await page.mouse.move(652,399,{steps:5})
     await page.mouse.up()
     await snap('select')
+    if(process.argv.includes('--volcano')){
+      const button=page.getByRole('button',{name:lang==='de'?/^Vulkan ·/:/^Volcano ·/})
+      await button.click({timeout:4000})
+      assert.match(await button.getAttribute('title'),/Einschlag 2 m|Impact 2 m/)
+      const [x,z]=profile==='EE'?[805,406]:[560,300]
+      await page.mouse.move(x,z)
+      await page.waitForTimeout(300)
+      await snap('volcano-target')
+      await page.mouse.click(x,z)
+      const field=()=>state.disasters?.find(f=>f.kind==='volcano')
+      await wait(()=>field())
+      assert.equal(field().left,8)
+      assert.equal(Math.abs(field().z)<4,profile==='AoC')
+      assert.ok(await button.isDisabled())
+      await page.click('#game-time')
+      await page.locator('#game-time').getByText(/^\d+(\.\d+)? FPS$/).waitFor()
+      await wait(()=>field()?.left===7&&field().next-state.tick<=6)
+      await snap('volcano')
+      console.log(profile,'volcano active',await page.textContent('#game-time'))
+      await wait(()=>!field())
+      assert.deepEqual(errors,[])
+      console.log(profile,lang,'volcano targeting, flight and expiry passed')
+      await page.close()
+      return
+    }
     if(process.argv.includes('--hurricane')){
       const button=page.locator('[data-command=hurricane]')
       await button.click({timeout:4000})

@@ -12,6 +12,7 @@ const tiles=new Map()
 for(const [file,keys] of Object.entries(strips)){
   keys.forEach((key,i)=>tiles.set(key,`url('/${file}.svg') ${100*i/(keys.length-1)}% center / ${keys.length*100}% 100% no-repeat`))
 }
+tiles.set('volcano',`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="#92776a" d="M1 36L12 23L16 15L25 14L30 26L39 36Z"/><path fill="#fb6835" d="M9 33L17 14H24L31 31L23 22L20 27L18 19Z"/><path fill="#ffe685" d="M16 14L8 4L19 10L23 1L22 11L33 6L24 15Z"/><circle fill="#ffb258" cx="32" cy="15" r="2"/></svg>')}") center / contain no-repeat`)
 tiles.set('hurricane',`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="#769da3" d="M37 9C19 1 4 14 9 23Q12 30 3 35C21 40 37 26 31 16Q28 10 37 9Z"/><path fill="#ede5be" d="M39 12C18 3 3 25 21 29C12 21 25 12 39 12M1 28C22 37 37 15 19 11C28 19 15 28 1 28"/><circle cx="20" cy="20" r="3" fill="#16292c"/></svg>')}") center / contain no-repeat`)
 export const commandArt=(kind,unit)=>portrait(unit)??tiles.get(kind)
 export function actionArt(button,kind,unit){

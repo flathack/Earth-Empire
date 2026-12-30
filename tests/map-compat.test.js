@@ -33,7 +33,7 @@ for(const [profile,mapType,expected] of starts){
         assert.equal(shipyard,1)
         assert.equal(ward,1)
         assert.equal(medicine,1)
-        assert.equal(faith,4)
+        assert.equal(faith,5)
         assert.equal(attributes,1)
         // a41feea selected movement 5. Preserve its field order and checksum.
         assert.equal(initial.movement,8)

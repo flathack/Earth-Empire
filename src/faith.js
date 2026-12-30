@@ -1,7 +1,7 @@
 import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
-import {hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
+import {volcanoImpact,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {isFort} from '../web/forts.js'
 import {buildingHealth,scaledHealth,isBuilding} from '../web/building-stats.js'
 export {validCentre} from '../web/faith.js'
@@ -118,7 +118,7 @@ export function faithStep(game,byId,hostile){
     }else{
       const {x,z,kind}=a
       game.disasters??=[]
-      game.disasters.push({x,z,kind,...(kind==='hurricane'?{caster:e.id}:{}),owner:e.owner,next:game.tick,left:patterns[kind].pulses})
+      game.disasters.push({x,z,kind,...(kind==='hurricane'?{caster:e.id}:{}),owner:e.owner,next:game.tick+(kind==='volcano'?10:0),left:patterns[kind].pulses})
     }
   }
   if(!game.disasters)return
@@ -134,6 +134,7 @@ export function faithStep(game,byId,hostile){
     }
     if(field.next!==game.tick)continue
     const kind=disasters.indexOf(field.kind)
+    const impact=field.kind==='volcano'?volcanoImpact(game.settings,field):field
     for(const e of game.entities){
       if(!e.hp||e.planned)continue
       if(game.faith>=3){
@@ -141,7 +142,7 @@ export function faithStep(game,byId,hostile){
         if(e.owner<0||!kernel.calamity_target(kind,category))continue
       }else if(!hostile(game,field.owner,e.owner))continue
       const ward=wards.some(w=>(game.faith>=3||w.owner===e.owner)&&near(e,w,templeRadius(game.players[w.owner])))
-      e.hp=kernel.disaster_hit(e.hp,kind,e.x-field.x,e.z-field.z,ward)
+      e.hp=kernel.disaster_hit(e.hp,kind,e.x-impact.x,e.z-impact.z,ward)
     }
     field.next+=10
     field.left--
@@ -165,7 +166,7 @@ export function validFaith(game){
   if(game.disasters!==undefined&&(!game.faith||!Array.isArray(game.disasters)||
     !game.disasters.every(f=>f&&disasters.includes(f.kind)&&validCentre(game,f)&&validCourse(f)&&
       Number.isInteger(f.owner)&&game.players[f.owner]&&validTime(f.next-game.tick,10)&&
-      validTime(f.left,patterns[f.kind].pulses-1))))return false
+      validTime(f.left,patterns[f.kind].pulses-(f.kind==='volcano'?0:1)))))return false
   for(const e of game.entities){
     if(!e)return false
     const a=e.order,player=game.players[e.owner]

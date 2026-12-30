@@ -30,7 +30,7 @@ pub extern "C" fn faith_enabled(revision: u32, expansion: bool, epoch: u32) -> b
     match revision {
         1 => (1..=14).contains(&epoch),
         2 => expansion && (1..=15).contains(&epoch),
-        3 | 4 => (1..=14).contains(&epoch) || expansion && epoch == 15,
+        3..=5 => (1..=14).contains(&epoch) || expansion && epoch == 15,
         _ => false,
     }
 }
@@ -142,6 +142,13 @@ pub extern "C" fn faith_permit(
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn disaster_stat(kind: u32, index: u32) -> u32 {
+    // Revision 5: preview covers all impacts, not just one blast.
+    if kind == 3 {
+        return [100, 7, EJECTA.len() as u32, 24, BLAST]
+            .get(index as usize)
+            .copied()
+            .unwrap_or(0);
+    }
     // Revision 4 playtest values pending original timing measurements.
     if kind == 2 {
         return [80, 3, 10, 8].get(index as usize).copied().unwrap_or(0);
@@ -197,18 +204,55 @@ pub extern "C" fn faith_spend(power: u32, kind: u32) -> i32 {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn disaster_hit(hp: f64, kind: u32, dx: f64, dz: f64, protected: bool) -> f64 {
-    if protected || hp <= 0. || !faith_near(dx, dz, disaster_stat(kind, 1)) {
+    let radius = if kind == 3 {
+        BLAST
+    } else {
+        disaster_stat(kind, 1)
+    };
+    if protected || hp <= 0. || !faith_near(dx, dz, radius) {
         return hp;
     }
     (hp - f64::from(disaster_stat(kind, 3))).max(0.)
 }
 
+// Absolute offsets in metres, independent of terrain and the room's RNG.
+// The browser seeks directly to the same shot after reconnect or replay.
+const BLAST: u32 = 2;
+const EJECTA: [[i8; 2]; 8] = [
+    [3, 0],
+    [-4, 3],
+    [0, -4],
+    [2, 3],
+    [-3, -2],
+    [4, -3],
+    [-1, 4],
+    [0, 0],
+];
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn volcano_impact(left: u32, axis: u32, center: f64, half: f64) -> f64 {
+    let Some(offset) = EJECTA
+        .len()
+        .checked_sub(left as usize)
+        .and_then(|i| EJECTA.get(i))
+        .and_then(|p| p.get(axis as usize))
+    else {
+        return f64::NAN;
+    };
+    if !half.is_finite() || half <= 0. {
+        return f64::NAN;
+    }
+    (center + f64::from(*offset)).clamp(-half, half)
+}
+
 /// Temple v3, manual pp. 132–134 and Gold readme section M.
-/// 1 = ordinary structure, 2 = fortification, 3 = vessel. Land units,
-/// resources and unbuilt plans are outside all damage classes.
+/// 1 = ordinary structure, 2 = fortification, 3 = vessel. 0 = land unit.
+/// Exclude resources and unbuilt plans before classification.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn calamity_target(kind: u32, category: u32) -> bool {
-    matches!((kind, category), (0 | 1, 1) | (1, 2) | (0 | 2, 3))
+    matches!(
+        (kind, category),
+        (0 | 1, 1) | (1, 2) | (0 | 2, 3) | (3, 0..=3)
+    )
 }
 
 /// Fraction of the remaining water course covered at 10 Hz.
@@ -221,8 +265,22 @@ pub extern "C" fn hurricane_step(dx: f64, dz: f64) -> f64 {
 mod tests {
     use super::*;
     #[test]
+    fn volcano_bounds_and_damage() {
+        assert!(faith_enabled(5, true, 15));
+        assert!(volcano_impact(0, 0, 0., 50.).is_nan());
+        assert_eq!(volcano_impact(8, 0, 49., 50.), 50.);
+        for left in 1..=disaster_stat(3, 2) {
+            let x = volcano_impact(left, 0, 0., 50.);
+            let z = volcano_impact(left, 1, 0., 50.);
+            assert!(x.hypot(z) + f64::from(BLAST) <= f64::from(disaster_stat(3, 1)));
+        }
+        assert_eq!(disaster_hit(100., 3, 2., 0., false), 76.);
+        assert_eq!(disaster_hit(100., 3, 2.001, 0., false), 100.);
+        assert_eq!(disaster_hit(100., 3, 0., 0., true), 100.);
+    }
+    #[test]
     fn invocation_wait_matches_tick_by_tick_regeneration() {
-        for kind in 0..=2 {
+        for kind in 0..=3 {
             for rank in [0, 4] {
                 for tick in 0..10 {
                     for power in 0..=100 {

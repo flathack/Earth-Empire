@@ -477,8 +477,8 @@ function refreshInvocations(player,unit){
     }
     const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang)
     const title=game.faith>=3?details+' · '+(lang==='de'?
-      (kind==='hurricane'?'Schiffe auf dem Wasser':kind==='quake'?'Bauwerke an Land':'Gebäude und Schiffe')+' · Auch eigene und verbündete Ziele':
-      (kind==='hurricane'?'Ships on water':kind==='quake'?'Structures on land':'Buildings and ships')+' · Includes own and allied targets'):details
+      (kind==='volcano'?'Feuerbälle auf Land und Wasser':kind==='hurricane'?'Schiffe auf dem Wasser':kind==='quake'?'Bauwerke an Land':'Gebäude und Schiffe')+' · Auch eigene und verbündete Ziele':
+      (kind==='volcano'?'Fireballs on land and water':kind==='hurricane'?'Ships on water':kind==='quake'?'Structures on land':'Buildings and ships')+' · Includes own and allied targets'):details
     if(button.title===title)continue
     button.title=title
     button.setAttribute('aria-description',title)
@@ -733,13 +733,14 @@ function refresh(){
   }
   if(units.length===1&&e.type==='prophet'){
     for(const kind of disasters){
-      if(kind==='hurricane'&&(game.faith!==4||!hasWater(game.settings)))continue
+      if(kind==='volcano'&&game.faith!==5)continue
+      if(kind==='hurricane'&&(game.faith<4||!hasWater(game.settings)))continue
       const steering=kind==='hurricane'&&!!hurricaneOf(game,e)
       const f=patterns[kind]
       if(kind==='hurricane'&&building===kind){
         building=false;scene.preview(null);notice('')
       }
-      const name=kind==='hurricane'?(lang==='de'?'Hurrikan':'Hurricane'):game.faith>=3&&kind==='storm'?(lang==='de'?'Feuersturm':'Firestorm'):names[kind]
+      const name=kind==='volcano'?(lang==='de'?'Vulkan':'Volcano'):kind==='hurricane'?(lang==='de'?'Hurrikan':'Hurricane'):game.faith>=3&&kind==='storm'?(lang==='de'?'Feuersturm':'Firestorm'):names[kind]
       const spell=action(kind,steering?(lang==='de'?'Hurrikan lenken':'Steer hurricane'):name+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
         building=kind;scene.preview(kind,player);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
       })

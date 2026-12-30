@@ -90,9 +90,9 @@ for(const profile of ['EE','AoC']){
   test(profile+' damage classes, friendly fire, immunity and unfinished wards',()=>{
     const game=createGame(3,{profile,startEpoch:5,stock:'deathmatch'})
     game.teams=[0,0,1]
-    for(const kind of ['storm','quake','hurricane']){
+    for(const kind of ['storm','quake','hurricane','volcano']){
       const types=['house','wall','gate','tower','boat','soldier','villager','prophet','farm']
-      const hurt=kind==='hurricane'?['boat']:kind==='quake'?['house','wall','gate','tower','farm']:['house','boat','farm']
+      const hurt=kind==='volcano'?types:kind==='hurricane'?['boat']:kind==='quake'?['house','wall','gate','tower','farm']:['house','boat','farm']
       const targets=[0,1,2].flatMap(owner=>types.map(type=>({type,owner,hp:100,x:0,z:10})))
       const temple={type:'temple',owner:1,x:0,z:10,hp:100,buildLeft:1}
       game.entities=[...targets,temple]
@@ -101,7 +101,7 @@ for(const profile of ['EE','AoC']){
         faithStep(game,new Map(),hostile)
       }
       pulse()
-      for(const e of targets)assert.equal(e.hp,hurt.includes(e.type)?kind==='hurricane'?92:kind==='quake'?88:94:100,e.type)
+      for(const e of targets)assert.equal(e.hp,hurt.includes(e.type)?kind==='volcano'?76:kind==='hurricane'?92:kind==='quake'?88:94:100,e.type)
       temple.buildLeft=0
       const hp=game.entities.map(e=>e.hp)
       pulse()
@@ -168,3 +168,46 @@ test('generated coast blocks a hurricane between disconnected water points',()=>
   assert.ok(samples.some(a=>samples.some(b=>!waterCourse(game,a,b))))
   assert.ok(samples.some(a=>samples.some(b=>a!==b&&waterCourse(game,a,b))))
 })
+
+for(const profile of ['EE','AoC']){
+  test(profile+' volcano hits at impact, survives caster loss, resumes in flight and respects vision',()=>{
+    const {game,prophet}=prepare(profile,3)
+    const x=-30,z=profile==='EE'?25:0
+    Object.assign(prophet,{x,z:z+10})
+    const cast={type:'invoke',ids:[prophet.id],kind:'volcano',x,z}
+    game.faith=4
+    assert.equal(command(game,0,cast),'target')
+    game.faith=5
+    assert.equal(command(game,0,{...cast,x:51}),'target')
+    const house={id:game.nextId++,type:'house',hp:500,maxHp:500,queue:[],x:x+3,z,owner:1}
+    game.entities.push(house)
+    const fog=updateVision(game),data={game,version:1,seats:['a','b'],fog,replay:recordFrom(game,fog)}
+    assert.equal(command(game,0,cast),null)
+    recordOrder(data,0,1,cast)
+    assert.equal(prophet.power,0)
+    run(game,15)
+    const view=vision=>playerView(game,1,{vision:vision.repeat(10000),known:[]}).disasters
+    assert.deepEqual(view('0'),[])
+    assert.deepEqual(view('2'),[{kind:'volcano',x,z,left:8,next:game.tick+5}])
+    const copy=JSON.parse(JSON.stringify(data))
+    checkSave(copy)
+    const bad=structuredClone(copy)
+    bad.game.disasters[0].left=9
+    assert.throws(()=>checkSave(bad),IncompatibleSave)
+    const orphan=structuredClone(game)
+    orphan.entities=orphan.entities.filter(e=>e.id!==prophet.id)
+    run(orphan,5)
+    assert.equal(orphan.entities.find(e=>e.id===house.id).hp,476)
+    run(game,4)
+    assert.equal(house.hp,500)
+    step(game)
+    assert.equal(house.hp,476)
+    run(game,69)
+    assert.equal(game.disasters[0].left,1)
+    step(game)
+    assert.equal(game.disasters,undefined)
+    run(copy.game,75)
+    assert.equal(checksum(game),checksum(copy.game))
+    assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+  })
+}

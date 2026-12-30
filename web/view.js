@@ -1,3 +1,4 @@
+import {volcanoes} from './volcano.js'
 import {landingView} from './landing-view.js'
 import {fitWall,fortProgress} from './fort-model.js'
 import {epochModelTypes,epochStyle} from './epoch-style.js'
@@ -86,6 +87,7 @@ export async function view(canvas,map,onRecovered,measure){
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
+  const eruptions=volcanoes(scene,mask,height)
   const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene),siteBodies=bodies(scene)
   function loadTerrain(settings){
     // An invite can omit map settings. Only the server knows which map
@@ -271,7 +273,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const goal=state.mission?.camera
     if(goal)show(goal,goal.r,0xffd66c)
-    for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='hurricane'?0x92eef8:f.kind==='storm'?(state.faith>=3?0xff532e:0x9bd5ff):0xf6965a)
+    for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='volcano'?0xff7834:f.kind==='hurricane'?0x92eef8:f.kind==='storm'?(state.faith>=3?0xff532e:0x9bd5ff):0xf6965a)
     for(;count<circles.length;count++)circles[count].visible=false
   }
   let tickAt=0,crowded=false,chartDirty=true
@@ -862,6 +864,7 @@ export async function view(canvas,map,onRecovered,measure){
       for(const spray of vortices)if(spray.visible)spray.rotation.y=world*.004
       drawPreview()
       const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
+      eruptions(game,recording?world/100:game.tick+fraction)
       traces(nodes,world,recording?world/100:game.tick+fraction)
       damage(game,world)
       siteWrecks.update(world)

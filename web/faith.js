@@ -44,11 +44,15 @@ export const faithSpeed=(p,type)=>kernel.faith_speed(type==='prophet',faithRank(
 export const faithRange=(p,type)=>kernel.faith_range(type==='prophet',faithRank(p,type==='prophet'?'prophetRange':'conversionRange'))
 export const templeRadius=p=>kernel.temple_radius(faithRank(p,'templeWard'))
 export const near=(a,b,r)=>!!kernel.faith_near(a.x-b.x,a.z-b.z,r)
-export const disasters=['storm','quake','hurricane']
+export const disasters=['storm','quake','hurricane','volcano']
 export const patterns=Object.fromEntries(disasters.map(kind=>{
   const [cost,radius,pulses,damage]=[0,1,2,3].map(i=>kernel.disaster_stat(disasters.indexOf(kind),i))
   return [kind,{cost,radius,pulses,damage}]
 }))
+export function volcanoImpact(settings,field){
+  const half=worldSize(settings)/2
+  return {x:kernel.volcano_impact(field.left,0,field.x,half),z:kernel.volcano_impact(field.left,1,field.z,half)}
+}
 export function faithLabel(t,lang){
   if(t.templeWard)return (lang==='de'?'Schutzradius ':'Protection radius ')+kernel.temple_radius(t.templeWard)+' m'
   if(t.conversionTarget)return t[lang]
@@ -87,13 +91,14 @@ export function invocationStatus(player,unit,kind,tick,lang){
     wait?(de?'Bereit in ':'Ready in ')+Math.ceil(wait/10)+' s':''
   ].filter(Boolean).join(' · ')
   const title=[reason,(de?'Reichweite ':'Range ')+faithRange(player,'prophet')+' m',
-    'Radius '+f.radius+' m',f.pulses+' × '+f.damage+(de?' Schaden':' damage')].filter(Boolean).join(' · ')
+    'Radius '+f.radius+' m',kind==='volcano'?(de?'Einschlag ':'Impact ')+kernel.disaster_stat(3,4)+' m':'',f.pulses+' × '+f.damage+(de?' Schaden':' damage')].filter(Boolean).join(' · ')
   return {wait,reason,title}
 }
 
 export function validCentre(game,{x,z,kind},effect=kind){
   const limit=worldSize(game.settings)/2
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=limit&&Math.abs(z)<=limit&&
-    (effect!=='hurricane'||game.faith===4&&boatPoint(game.settings,x,z))&&
+    (effect!=='volcano'||game.faith===5)&&
+    (effect!=='hurricane'||game.faith>=4&&boatPoint(game.settings,x,z))&&
     (game.faith<3||effect!=='quake'||landPoint(game.settings,x,z))
 }
