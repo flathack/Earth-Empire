@@ -57,6 +57,16 @@ Der Host stellt fertig gebaute Flugplätze mit exakten Weltkoordinaten, Gold und
 
 Vorläufig gelten ein Start oder eine Landung je Bahn und Takt, Landungen zuerst, bei gleicher Ankunft die frühere Flugzeug-ID zuerst. Der Kern reserviert den direkten Rückweg beim Treibstoffverbrauch. Die Flugzeit einschließlich Rückweg und Wartezeit sowie die Reparatur- und Tankrate kommen aus dem Szenario. Das Freispiel nutzt vorläufig 240 Takte Flugzeit, 20 LP Reparatur und 10 Treibstoffeinheiten pro Takt. Der isolierte Browsertest nutzt 90 Takte Flugzeit. Diese Werte, Warteschlangenzeiten, Kurvenflug, Bewegungsmaßstab, Zielpriorität, Projektilflug und Rundung müssen noch im Original gemessen werden. Derzeit bleiben Jäger am Patrouillenziel stehen und Treffer wirken unmittelbar. Bodenrollen, Absturzanimationen, KI-Flugbefehle, Trägerflugzeuge, Bomber und Hubschrauber folgen separat in #75.
 
+## Bewegliches Flugdeck im isolierten Kern
+
+Die [Einheitenübersicht](recherche/einheiten.md) nennt die Ausbildung eigener Flugzeuge auf Trägern. Für den Versuch in #75 gibt das Szenario die Positionen und die Zahl der Deckplätze vor. Die isolierte WASM-Schnittstelle nimmt `OpenDeckV1` mit Epoche, Position und einem bis 15 Plätzen sowie `MoveDeckV1` mit Basisindex und neuer Position an. Die Obergrenze entspricht vorläufig dem Flugplatz. Die Versuchsstaffel nutzt dessen Jäger, Preise, Reichweiten und Ausbildungszeiten. Trägertypen, Freischaltung, tatsächliche Kapazität, Seefahrt und Rückflugregeln sind noch am Original zu prüfen.
+
+Bei einer Bewegung folgen Maschinen im Hangar und in der Startreihe dem Deck. Wartende Jäger in der Luft müssen die neue Position anfliegen. Landungen haben Vorrang. Ein Bauauftrag reserviert auch bei der Umleitung nach Verlust eines anderen Trägers einen Platz. Beim Untergang gehen Maschinen an Bord verloren. Flugzeuge in der Luft suchen eine erreichbare freie Basis.
+
+[Chromium](../tests/aviation.mjs) hat in EE und AoC bei Epoche XI mit einem Deckplatz nach 99 Schritten das Deck versetzt. Der erste Jäger wurde bei (−14,125 / 1) fertig. Ein zweiter Auftrag wurde abgelehnt. Nach Start, Rückruf und erneuter Verlegung landete er bei (−16,25 / 1,125). Nach dem nächsten Start und dem Verlust des Decks wich er nach (−10 / 5) aus. [Rust-Tests](../crates/earth-sim/src/aviation.rs) prüfen zusätzlich die Landewarteschlange und die letzte freie Reservierung.
+
+Die Befehle gelten ausschließlich für die isolierte Staffel. Der Host gibt die Deckbewegung vor. Die Freispiel-Schnittstelle akzeptiert keine Deckdaten in gespeicherten Flugplätzen. Versionen, Nachrichten und Replays der laufenden Partie bleiben unverändert.
+
 ## Prüfen
 
 - `node --test tests/flights.test.js tests/wing.test.js` prüft Staffelzustände, Abfanggefechte, Umleitung, Verlust des Heimatplatzes und ungültige Speicherstände.
