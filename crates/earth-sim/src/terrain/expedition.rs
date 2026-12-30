@@ -46,6 +46,51 @@ impl Terrain {
             .find(|&point| self.path(ship, point, true, &[]).is_some())
     }
 
+    /// A pickup next to the last soldier needs a destination before boarding.
+    /// From a central islet the normal dock search can miss both large shores.
+    pub fn rescue_stop(&self, ship: Point, origin: Point) -> Option<Point> {
+        if !matches!(self.kind, Kind::SmallIslands | Kind::LargeIslands)
+            || !self.surface(origin, 0.35, false)
+            || !self.surface(ship, 0.4, true)
+            || !shore_transfer(ship[0], ship[1], origin[0], origin[1], false)
+        {
+            return None;
+        }
+        let opposite = |[x, z]: Point| !expedition_home(x, z, origin[0], origin[1]);
+        let valid = |stop: Point, beach: Point| {
+            opposite(stop)
+                && opposite(beach)
+                && (self.kind != Kind::SmallIslands
+                    || expedition_outer_shore(beach[0], beach[1], self.width))
+                && self.path(ship, stop, true, &[]).is_some()
+                && self.path(origin, beach, false, &[]).is_none()
+        };
+        for attempt in 0..8 {
+            if let Some([_, _, _, sea, beach]) = self.expedition(origin, attempt)
+                && valid(sea, beach)
+            {
+                return Some(sea);
+            }
+        }
+        // Scan public terrain from the centre out. Each accepted stop is
+        // exactly one of the offsets probed by the disembarkation planner.
+        for [dx, dz] in super::RING {
+            if !opposite([dx, dz]) {
+                continue;
+            }
+            for step in 1..=self.width.ceil() as u32 {
+                let d = f64::from(step) / dx.hypot(dz);
+                let beach = [dx * d, dz * d];
+                if let Some(stop) = self.landing(beach)
+                    && valid(stop, beach)
+                {
+                    return Some(stop);
+                }
+            }
+        }
+        None
+    }
+
     pub fn expedition(&self, home: Point, attempt: u32) -> Option<[Point; 5]> {
         if !matches!(self.kind, Kind::SmallIslands | Kind::LargeIslands) || attempt >= 8 {
             return None;
@@ -304,6 +349,35 @@ pub extern "C" fn expedition_depart(ready: u32, wanted: u32, elapsed: u32) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rescue_leaves_the_islet_for_a_reachable_outer_beach() {
+        let map = Terrain::new(5, 0, 2, 73).unwrap();
+        for (ship, origin) in [
+            (
+                [-4.809324201738113, -10.176490482596996],
+                [-4.809324201738113, -6.676490482596996],
+            ),
+            (
+                [6.429776085016734, 10.676767998170678],
+                [6.429776085016734, 7.1767679981706785],
+            ),
+        ] {
+            let stop = map.rescue_stop(ship, origin).unwrap();
+            assert!(map.path(ship, stop, true, &[]).is_some());
+            assert!(!expedition_home(stop[0], stop[1], origin[0], origin[1]));
+            assert!((0..16).any(|i| {
+                let p = [
+                    stop[0] + expedition_beach(i, 0),
+                    stop[1] + expedition_beach(i, 1),
+                ];
+                map.surface(p, 0.35, false)
+                    && expedition_outer_shore(p[0], p[1], map.width)
+                    && map.path(origin, p, false, &[]).is_none()
+            }));
+            assert!(map.rescue_stop(origin, ship).is_none());
+        }
+    }
+
     #[test]
     fn relief_ferry_reaches_a_beach_connected_to_the_contact() {
         for seed in [17, 42, 73, 137] {

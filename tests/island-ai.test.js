@@ -500,3 +500,54 @@ for(const [profile,terrainKind,difficulty,seed] of [
   }
   assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
 })
+
+test('a lone soldier crosses to another island after reloading the pickup instead of boarding in place',()=>{
+  const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
+    difficulty:'hard',mapSize:0,seed:73,startEpoch:3,stock:'river'}),['computer','computer'])
+  const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,10151)
+  assert.equal(game.winner,null)
+  const ferry=game.entities.find(e=>e.owner===0&&e.transport&&e.passengers.length)
+  assert.ok(ferry&&!ferry.order)
+  const [unit]=ferry.passengers
+  const restored=JSON.parse(JSON.stringify(data))
+  advance(data,10161)
+  assert.equal(ferry.order.type,'move')
+  const start={x:ferry.x,z:ferry.z}
+  while(game.tick<10600&&game.winner===null&&ferry.passengers.length)advance(data,game.tick+1)
+  assert.equal(ferry.passengers.length,0)
+  assert.ok(Math.hypot(ferry.x-start.x,ferry.z-start.z)>6)
+  const landed=game.entities.find(e=>e.id===unit.id)
+  assert.ok(landed)
+  const original=restored.game.entities.find(e=>e.id===ferry.id).passengers[0]
+  assert.equal(terrainPath(game.settings,original,landed),null)
+  advance(data,18000)
+  advance(restored,18000)
+  assert.notEqual(game.winner,null)
+  assert.deepEqual(restored.replay.orders,data.replay.orders)
+  assert.equal(checksum(restored.game),checksum(game))
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+})
+
+test('solo save on the central islet can recover a passenger already stranded aboard',()=>{
+  const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
+    difficulty:'hard',mapSize:0,seed:73,startEpoch:3,stock:'river'}),['human','computer'])
+  const soldier=game.entities.find(e=>e.owner===1&&e.type==='soldier')
+  Object.assign(soldier,{x:6.429776085016734,z:7.1767679981706785,order:null})
+  game.entities=game.entities.filter(e=>e.owner!==1)
+  const ship={id:game.nextId++,type:'boat',owner:1,transport:true,passengers:[soldier],
+    x:soldier.x,z:soldier.z+3.5,hp:120,maxHp:120,order:null}
+  game.entities.push(ship)
+  const fog=updateVision(game)
+  const data={game,fog,seats:['seat','computer'],solo:true,version:1,replay:recordFrom(game,fog)}
+  const {payload,format}=encodeMatch(data)
+  const loaded=JSON.parse(JSON.stringify({...payload,format}))
+  checkSave(loaded)
+  advance(loaded,1)
+  assert.equal(loaded.replay.orders[0].cmd.type,'move')
+  advance(loaded,400)
+  const landed=loaded.game.entities.find(e=>e.id===soldier.id)
+  assert.ok(landed)
+  assert.equal(terrainPath(game.settings,soldier,landed),null)
+  assert.equal(checksum(replay(loaded.replay,loaded.game.tick)),checksum(loaded.game))
+})

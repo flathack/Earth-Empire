@@ -352,7 +352,7 @@ Der höhere Nahrungsvorrat geht mit kürzeren Partien und leicht geringeren Lief
 
 54 der 63 beidseitig beendeten Vergleiche ergaben dasselbe Siegerlager, neun ein anderes. Unter Revision 5 gewann bei 23 von 30 vollständigen Besitzerpaaren dasselbe Lager trotz Tausch. Ein allgemeiner Startplatzvorteil lässt sich daraus noch nicht ableiten. Unter den offenen Fällen fällt die wiederholte Landung am selben Ufer auf (#231). Der Median lässt wegen der unterschiedlich vielen offenen Spiele keinen direkten Schluss auf eine Beschleunigung zu.
 
-Reproduktion mit dem Stand der Einführung von Transportrevision 5 nach `npm run build:kernel` in Bash.
+Reproduktion mit Commit `038b469` vor der Korrektur der Abholung nach `npm run build:kernel` in Bash.
 
 ```bash
 for rev in 4 5; do
@@ -367,6 +367,14 @@ for rev in 4 5; do
 done
 node tools/island-speed.mjs build/pairs-{4,5}.jsonl > build/island-speed.jsonl
 ```
+
+## Abholung auf der Mittelinsel
+
+Nach Verlust aller Stützpunkte kann der letzte Soldat auf einer kleinen Insel in der Mitte stranden. Bei Startwert 73, EE, schwer, normaler Belegung wechselten Ein- und Aussteigen im Abstand von zehn Takten. Die Suchrichtung für den Hafen lieferte von dort kein Ziel. Bis Takt 36.000 zählten die beiden Seiten 628 und 638 Landungen.
+
+Der [Rust-Kern](../crates/earth-sim/src/terrain/expedition.rs) sucht vor dem Einschiffen ein anderes Ufer. Er prüft die Wasserverbindung vom tatsächlichen Boot und verwirft Ziele, die der Soldat zu Fuß erreichen kann. Auf kleinen Inseln muss der Zielstrand außerhalb der Kartenmitte liegen. Findet die bisherige Suche kein geeignetes Ufer, prüft Rust acht Richtungen von der Mitte aus. Der Algorithmus verwendet Gelände und eigene Positionen. Nach dem Laden berechnet er das Ziel aus der mitgespeicherten Landposition des Passagiers erneut.
+
+Die [72 Gegenproben](bench/island-rescue.jsonl) wiederholen die obige Messreihe für Revision 5 nach der Korrektur. Das betroffene Duell endet bei Takt 10.655 mit vier und zwei Landungen. Die übrigen 71 Endprüfsummen sind identisch. Alle 72 Replays stimmen überein, es gab keine abgelehnten Befehle. Acht Partien erreichten erneut die Zeitgrenze (#232). Die [Tests](../tests/island-ai.test.js) laden den Zustand direkt nach dem Einschiffen und prüfen zusätzlich einen Einzelspielstand mit einem bereits gestrandeten Passagier. Im Docker-Browsertest `tests/island-ai.mjs` wurden Landungen in EE und AoC bei Takt 522 und 552 sichtbar.
 
 ## Vertauschte Startlager
 

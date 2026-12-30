@@ -135,19 +135,24 @@ function rescue(result,view,ships,army,visible){
   }else{
     const contact=visible.some(e=>e.type!=='boat'&&home(e))
     if(!kernel.expedition_rescue(unit.owner,view.tick,!unit.order&&!ship.order,contact))return false
-    if(withinReach(view.settings,ship,unit)){
+  }
+  if(cargo.length||withinReach(view.settings,ship,unit)){
+    worldSize(view.settings)
+    const ptr=kernel.terrain_rescue(ship.x,ship.z,unit.x,unit.z)
+    if(!ptr)return false
+    if(!cargo.length){
       result.push({type:'board',ids:[unit.id],target:ship.id})
       return true
     }
+    const [x,z]=new Float64Array(kernel.memory.buffer,ptr,2)
+    result.push({type:'move',ids:[ship.id],x,z})
+    return true
   }
   for(let i=0;i<8;i++){
     const path=route(unit,view.settings,i)
     if(!path)continue
-    if(cargo.length)result.push({type:'move',ids:[ship.id],...path.sea})
-    else {
-      result.push({type:'move',ids:[ship.id],...path.port})
-      result.push({type:'move',ids:[unit.id],...path.rally})
-    }
+    result.push({type:'move',ids:[ship.id],...path.port})
+    result.push({type:'move',ids:[unit.id],...path.rally})
     return true
   }
   return false
