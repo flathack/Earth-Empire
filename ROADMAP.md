@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-[Automatische Marschziele](docs/umwege.md#automatische-marschziele) werden für Gruppen bis 200 Einheiten in Rust berechnet (#367).
+[Automatische Marschziele](docs/umwege.md#automatische-marschziele) werden für Gruppen bis 200 Einheiten in Rust berechnet (#367). Vorschau und Server verwenden für die [acht wählbaren Formationen](docs/umwege.md#gewählte-formationen-und-ausrichtung) dieselbe Rust-Funktion (#368).
 
 [Modellkatalog #366](docs/modelle/README.md) erfasst Bestand und offene Motive. Externe Modelle werden unter [#85](https://github.com/flathack/Earth-Empire/issues/85) einzeln geprüft und integriert.
 

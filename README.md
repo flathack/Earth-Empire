@@ -2,7 +2,7 @@
 
 [Modellkatalog mit Einzelbildern und Produktionsbriefings](docs/modelle/README.md) · [Externe Modelle einreichen](docs/modelle/lieferung.md)
 
-Beim Gruppenmarsch bestimmt Rust die [Position jeder Einheit](docs/umwege.md#automatische-marschziele) an Ufern, auf Brücken und an Kartenrändern.
+Beim Gruppenmarsch berechnet Rust die [automatische Aufstellung](docs/umwege.md#automatische-marschziele) und die [acht wählbaren Formationen](docs/umwege.md#gewählte-formationen-und-ausrichtung). Mit gedrückter rechter Maustaste lässt sich die Blickrichtung vor dem Marsch festlegen.
 
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Epochen, große Schlachten und eine möglichst fotorealistische Welt mit eigenen Modellen, Texturen und Kampagnen.
 

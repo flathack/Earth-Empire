@@ -1,6 +1,7 @@
 //! Movement 7. A patrol repeats its two endpoints until another waypoint
 //! is queued. A guard may intercept a visible hostile near its post.
 //! All distances used for target selection are squared world distances.
+pub mod directed;
 pub mod engagement;
 pub mod formation;
 

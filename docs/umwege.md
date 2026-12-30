@@ -137,7 +137,7 @@ Zwei gleichzeitige Durchläufe mit `MARCH_MODE=scatter taskset -c 6 node tools/b
 
 ## Automatische Marschziele
 
-Bei einem Gruppenbefehl ohne gewählte Formation und ohne manuelle Ausrichtung berechnet [earth-sim](../crates/earth-sim/src/march/formation.rs) die Ziele für Marsch und Patrouille in stabiler Einheitenreihenfolge. Der Server übernimmt einen ganzen Satz Koordinaten pro Befehl und prüft jedes Ziel gegen das Gelände. Die Vorschau für die acht bewusst gewählten Formationen hat einen eigenen Rechenweg.
+Bei einem Gruppenbefehl ohne gewählte Formation und ohne manuelle Ausrichtung berechnet [earth-sim](../crates/earth-sim/src/march/formation.rs) die Ziele für Marsch und Patrouille in stabiler Einheitenreihenfolge. Der Server übernimmt einen ganzen Satz Koordinaten pro Befehl und prüft jedes Ziel gegen das Gelände. Für bewusst gewählte Formationen und manuelle Ausrichtung gilt die folgende Berechnung.
 
 Mit Bewegungsregeln beträgt der Abstand 1,65 m. Am Rand verschiebt sich die Gruppe, auf der Brücke gehen höchstens sechs Einheiten nebeneinander. Die letzte Reihe ist mittig ausgerichtet. Alte Partien ohne Bewegungsrevision behalten 1,25 m und ihre frühere Randbehandlung. Diese Projektwerte stammen aus der bisherigen Simulation. Für Bauplätze gilt weiterhin freie Platzierung.
 
@@ -147,4 +147,23 @@ Der [Vergleichstest](../tests/default-formation.test.js) prüft 844.200 Zielpaar
 npm run build:kernel
 node --test tests/default-formation.test.js tests/march.test.js tests/formations.test.js
 EARTH_URL=http://127.0.0.1:8081 node tests/traffic.mjs
+```
+
+## Gewählte Formationen und Ausrichtung
+
+Beim Ziehen mit der rechten Maustaste berechnen Vorschau und Spielserver die acht Aufstellungen mit [derselben Rust-Funktion](../crates/earth-sim/src/march/directed.rs) im WASM-Modul. Der Server erhält die Auswahl, den Zielpunkt und gegebenenfalls den Winkel. Er ermittelt die einzelnen Positionen selbst. Anschließend prüft er das Gelände je Platz. Bei einer Blockade kann das bestätigte Ziel daher von der geometrischen Vorschau abweichen.
+
+Für Reihen und Keile zentriert der Kern die gesamte Gruppe. Auf der Brücke bleiben auch in der letzten Reihe die vorgesehenen Spuren erhalten. Die beiden Kreisvarianten teilen sich Plätze und unterscheiden sich in der Blickrichtung. Oberhalb von 44 Einheiten kommen weitere Ringe hinzu. Die größte einzelne Reihe im Kreis hat 53 Plätze bei 176 Einheiten. Bei 177 öffnet sich der fünfte Ring.
+
+**Kompatibilität.** Die gleichmäßig verteilten Kreiswinkel verwenden die Sinus- und Kosinuswerte des bisherigen JavaScript-Verfahrens aus 6ff9377. Die [Tabelle](../crates/earth-sim/src/march/rings.f64le) enthält 2.912 Little-Endian-Doubles für zwei bis 53 Plätze. Das [Prüfwerkzeug](../tools/formation-angles.mjs) kann sie mit `--write` reproduzieren. Änderungen erfordern einen Vergleich mit alten Wiederholungen. Bei frei gewählten Winkeln liefern Browser und Server weiterhin jeweils lokal Sinus und Kosinus. Ohne vorgegebene Richtung bestimmt [march.js](../web/march.js) den Winkel aus den bisherigen Positionen oder Wegpunkten. Das Befehlsformat bleibt gleich.
+
+Der [Vergleich](../tests/formation-compat.test.js) prüft 1.125.600 Tripel aus X, Z und Blickrichtung. Er enthält alle acht Varianten, jede Gruppengröße bis 200 und sieben Zielkonstellationen einschließlich 1024-m-Karte. Die Werte stimmten unter Node 24 im Container und Node 26 lokal bitgenau mit 6ff9377 überein. Drei früher gespeicherte Flusspartien erreichten bei Takt 139, 155 und 174 wieder ihre ursprünglichen Prüfsummen. Eine allgemeine Gleichheit aller JavaScript-Engines ist damit nicht belegt.
+
+Der [Browsertest](../tests/formation-preview.mjs) beobachtet den Rückgabewert der Vorschau vor dem Loslassen der Maustaste. Er vergleicht ihn bei vier Bürgern und freier Zielfläche mit jeder vom Server bestätigten Position und Blickrichtung. Beide Profile durchlaufen alle acht Varianten.
+
+```sh
+npm run build:kernel
+node tools/formation-angles.mjs
+node --test tests/formation-compat.test.js tests/formations.test.js tests/march.test.js
+EARTH_URL=http://127.0.0.1:8081 LITE=1 node tests/formation-preview.mjs
 ```
