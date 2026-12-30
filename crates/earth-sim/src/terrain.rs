@@ -337,7 +337,23 @@ mod tests {
 }
 
 #[cfg(target_arch = "wasm32")]
-mod wasm {
+pub(crate) mod wasm {
+    pub(crate) fn with_land<T>(f: impl FnOnce(&Terrain) -> T) -> Option<T> {
+        ACTIVE.with_borrow(|t| t.as_ref().map(f))
+    }
+
+    // Retain these obstacles for synchronous joins after the leader's search.
+    pub(crate) fn land_blocks(rows: &[[f64; 3]], skip: [usize; 2]) {
+        BLOCKS.with_borrow_mut(|out| {
+            out.clear();
+            out.extend(
+                rows.iter()
+                    .enumerate()
+                    .filter_map(|(i, row)| (!skip.contains(&i)).then_some(*row)),
+            );
+        });
+    }
+
     thread_local! {
         static BLOCKS:RefCell<Vec<[f64;3]>>=const{RefCell::new(Vec::new())};
         static PATH:RefCell<Vec<[f64;2]>>=const{RefCell::new(Vec::new())};

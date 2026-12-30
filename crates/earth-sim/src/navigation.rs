@@ -2,6 +2,7 @@
 //! Fixed-map waypoint generation and replay-compatible path selection.
 pub mod approach;
 pub mod barriers;
+pub mod march;
 pub mod speed;
 pub type Point = [f64; 2];
 /// Centre x, z and footprint radius before adding the walker's body.
@@ -332,6 +333,77 @@ mod wasm {
         };
         let ([x, z], pop) = target.advance([x, z], speed, waypoint);
         motion([x, z, f64::from(pop)])
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn navigation_choice(
+        x: f64,
+        z: f64,
+        u: f64,
+        v: f64,
+        goal: usize,
+        dock: usize,
+        has_next: bool,
+        nx: f64,
+        nz: f64,
+        next_goal: usize,
+        next_dock: usize,
+        river: bool,
+        generated: bool,
+        budget: bool,
+        stuck: bool,
+        permitted: bool,
+    ) -> u32 {
+        use march::{Choice, Leg, Phase, View};
+        BLOCKS.with_borrow(|obstacles| {
+            let choose = |terrain: Option<&crate::terrain::Terrain>| {
+                View {
+                    obstacles,
+                    river,
+                    terrain,
+                }
+                .choose(
+                    [x, z],
+                    Leg {
+                        end: [u, v],
+                        skip: [goal, dock],
+                    },
+                    has_next.then_some(Leg {
+                        end: [nx, nz],
+                        skip: [next_goal, next_dock],
+                    }),
+                    if budget {
+                        Phase::Budget { stuck }
+                    } else {
+                        Phase::Walk { permitted }
+                    },
+                )
+            };
+            if generated {
+                crate::terrain::wasm::with_land(|t| choose(Some(t))).unwrap_or(Choice::Wait)
+            } else {
+                choose(None)
+            }
+        }) as u32
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn navigation_land_path(
+        x: f64,
+        z: f64,
+        u: f64,
+        v: f64,
+        goal: usize,
+        dock: usize,
+        completed: i32,
+    ) -> i32 {
+        use crate::terrain::wasm as terrain;
+        BLOCKS.with_borrow(|rows| terrain::land_blocks(rows, [goal, dock]));
+        if completed < 0 {
+            terrain::terrain_path(x, z, u, v, false)
+        } else {
+            terrain::terrain_march(x, z, u, v, completed as u32)
+        }
     }
 
     #[unsafe(no_mangle)]

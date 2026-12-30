@@ -1,7 +1,8 @@
 import test from 'node:test'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {advance,segmentSet,landObstacles} from '../src/segments.js'
+import {landSegment,terrainPath} from '../web/terrain-rules.js'
+import {advance,segmentSet,landObstacles,DIRECT,FOLLOW,WAIT,SEARCH} from '../src/segments.js'
 
 test('only the actual target or its dock is exempt, even across room switches',()=>{
   const a={x:1.75,z:10},dock={type:'dock',x:1.75,z:3}
@@ -134,4 +135,43 @@ test('land obstacles match legacy teams and directed diplomacy for all eight sea
       expected.forEach((site,i)=>assert.equal(actual[i],site))
     }
   }
+})
+
+test('budget and walking decisions match both visibility checks across changing rooms',()=>{
+  const dock={type:'dock',x:10,z:3},bank={x:10,z:4,dock}
+  const generated={mapType:'generated',mapPlayers:2,mapSize:0,seed:42,terrainKind:1}
+  const sets=[segmentSet([dock]),segmentSet([{...dock}]),segmentSet([])]
+  const outcomes=new Set()
+  for(const settings of [generated,{mapType:'river'},{...generated,terrainKind:3},{mapType:'plains'},generated]){
+    const river=settings.mapType==='river'
+    for(const graph of sets)for(const blocked of [0,2,3]){
+      const unit={x:10,z:12,order:{blocked}}
+      const clear=p=>(settings.mapType!=='generated'||landSegment(settings,unit,p))&&graph.clear(unit,p,river)
+      for(const end of [bank,dock,{x:10,z:-10},{x:0,z:16}])for(const next of [undefined,bank,{x:8,z:11}]){
+        const nav={settings,river}
+        const probe=graph.choice(nav,unit,end,next,true,false)
+        assert.equal(probe,blocked>=3?SEARCH:next&&clear(next)?FOLLOW:clear(end)?DIRECT:SEARCH)
+        for(const permit of [false,true]){
+          const choice=graph.choice(nav,unit,end,next,false,permit)
+          outcomes.add(choice)
+          assert.equal(choice,clear(end)?DIRECT:next&&clear(next)?FOLLOW:permit?SEARCH:WAIT)
+        }
+      }
+    }
+  }
+  assert.equal(outcomes.size,4)
+})
+
+test('generated marches exclude only the destination and its dock from the obstacle buffer',()=>{
+  const settings={mapType:'generated',mapPlayers:2,mapSize:0,terrainKind:3,seed:42}
+  const start={x:-12,z:0},dock={type:'dock',x:12,z:0},end={x:12,z:0,dock}
+  const wall={type:'wall',x:0,z:0},graph=segmentSet([dock,wall])
+  const path=terrainPath(settings,start,end,false,[[0,0,.7]])
+  assert.ok(path?.length)
+  assert.deepEqual(graph.landPath(settings,start,end),path)
+  assert.deepEqual(graph.landPath(settings,start,dock),path)
+  const copy={...dock}
+  const other=terrainPath(settings,start,copy,false,[[12,0,2],[0,0,.7]])
+  assert.notDeepEqual(other,path)
+  assert.deepEqual(graph.landPath(settings,start,copy),other)
 })

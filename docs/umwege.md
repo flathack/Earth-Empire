@@ -172,7 +172,27 @@ EARTH_URL=http://127.0.0.1:8081 LITE=1 node tests/formation-preview.mjs
 
 Seit #373 hält [earth-sim](../crates/earth-sim/src/march/routing.rs) die acht Warteschlangen für einen Takt. Der Kern überspringt bereits zugeteilte Begleiter und vergibt die bisherigen Suchbudgets der Revisionen 1 bis 3. Ein freier Weg kostet keinen Suchauftrag. Scheitert der Anschluss an eine Gruppe, kann die Einheit selbst eine Gruppe anführen. Mit Beginn jedes Takts werden alle Zuteilungen verworfen, auch bei einem Wechsel zwischen Partien.
 
-[Der Host](../src/sim.js) übergibt die Indizes der gültigen Marschbefehle in Objektfolge. Er prüft für den jeweils angeforderten Kandidaten das Gelände, berechnet beide Entfernungen mit dem bisherigen `Math.hypot` für die 12-m-Grenze und setzt die bestätigte Gruppe am Auftrag ein. Die Weglisten und der Spielfortschritt bleiben im bisherigen Speicherformat. Die vollständige Partie benötigt weiterhin den Simulationsprozess (#141).
+[Der Host](../src/sim.js) übergibt die Indizes der gültigen Marschbefehle in Objektfolge. Er berechnet beide Entfernungen mit dem bisherigen `Math.hypot` für die 12-m-Grenze und setzt die bestätigte Gruppe am Auftrag ein. Die Weglisten und der Spielfortschritt bleiben im bisherigen Speicherformat. Die vollständige Partie benötigt weiterhin den Simulationsprozess (#141).
+
+### Wegwahl pro Takt
+
+Seit #388 prüft der [Rust-Kern](../crates/earth-sim/src/navigation/march.rs) bei der Vergabe von Suchzeit zuerst den nächsten Wegpunkt. Ist er erreichbar, bleibt die Suche für andere frei. Nach drei blockierten Schritten braucht die Einheit auch bei freier Sicht auf das Ziel eine Freigabe für einen lokalen Umweg.
+
+Beim Marsch hat der direkte Weg Vorrang. Ist er versperrt, folgt die Einheit einem erreichbaren Zwischenziel. Nur wenn beides ausscheidet, benötigt sie eine neue Suche. Ohne Freigabe wartet sie und behält den bisherigen Suchfortschritt.
+
+Auf generierten Karten prüft Rust die Landfläche und übernimmt die Hindernisse aus dem aktiven Navigationspuffer. Die Suche lässt Ziel und zugehörigen Hafen anhand ihrer Indizes aus. Die Begleiter verwenden dieselben Hindernisse wie die führende Einheit, bevor die nächste Suche den Puffer ersetzt.
+
+Der Vergleich mit 40a7cca für #388 ergab in allen 24 Räumen dieselben Wegprüfsummen, Wartezahlen und Starttakte. Mit Revision 3 dauerte der längste kombinierte Takt der zwei gleichzeitig simulierten Räume 90,89 ms. Bei Revision 1 dauerte bereits das 95. Perzentil der Formationsläufe 118,79 ms. Parallel liefen zeitweise weitere Tests. Diese Messung prüft die Kompatibilität, die Laufzeiten sind keine garantierten Obergrenzen.
+
+Für eine Wiederholung auf einem Ryzen 7 7800X3D mit Node 26.8.1 alle Kombinationen nacheinander ausführen. Jeder Durchlauf nutzt zwei Räume mit acht Spielern und je 32 Soldaten pro Spieler.
+
+```sh
+for rev in 1 2 3; do
+  for mode in formation scatter engage retarget; do
+    MARCH_REVISION=$rev MARCH_MODE=$mode node tools/bench-march-load.mjs 32
+  done
+done
+```
 
 ### Vergleich mit 40a7cca
 

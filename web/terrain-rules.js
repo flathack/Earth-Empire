@@ -55,6 +55,11 @@ export function terrainPath(s,a,b,water=false,blocks=[],followers=[],completed){
   for(const [i,block] of blocks.entries())data.set(block,3*i)
   const count=completed===undefined?kernel.terrain_path(a.x,a.z,b.x,b.z,water):
     kernel.terrain_march(a.x,a.z,b.x,b.z,completed)
+  return readTerrainPath(count,followers)
+}
+
+// Consume the Rust path and its obstacle buffer before the next search.
+export function readTerrainPath(count,followers=[]){
   if(count===-2)return undefined
   if(count<0)return null
   const path=new Float64Array(kernel.memory.buffer,kernel.terrain_waypoints(),2*count)

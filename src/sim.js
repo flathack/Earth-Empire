@@ -21,7 +21,7 @@ import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {citizenRange,modified,troopTraining,civilianTraining} from '../web/civilizations.js'
-import {advance,segmentSet,landObstacles} from './segments.js'
+import {advance,segmentSet,landObstacles,DIRECT,SEARCH,WAIT} from './segments.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -29,7 +29,7 @@ import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {mutual,coalitionWinner} from '../web/diplomacy.js'
 import {transferTribute,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
-import {hasRiver,hasWater,isGenerated,landPoint,landSegment,terrainPath} from '../web/terrain-rules.js'
+import {hasRiver,hasWater,isGenerated,landPoint,landSegment} from '../web/terrain-rules.js'
 import {marchSlots} from '../web/march.js'
 import {assignLane,shareBridge,crossingPoint} from './bridge.js'
 import {traffic,reserve,formation} from './traffic.js'
@@ -607,10 +607,7 @@ function clear(nav,a,b) {
 }
 
 function route(nav,start,end,permit) {
-  if(isGenerated(nav.settings)){
-    const blocks=nav.buildings.filter(b=>b!==end&&b!==end.dock).map(b=>[b.x,b.z,radius(b)])
-    return terrainPath(nav.settings,start,end,false,blocks,permit?.followers,permit?.completed)
-  }
+  if(isGenerated(nav.settings))return nav.segments.landPath(nav.settings,start,end,permit)
   return nav.segments.route(start,end,nav.river)
 }
 
@@ -628,11 +625,12 @@ function approach(nav,unit,requested,range,permits) {
   }
   const {target,reach}=goal
   let dest=target
-  if (clear(nav,unit,target)) {delete order.path;delete order.routeSlices}
+  let waypoint=order.path?.at(-1)
+  const choice=nav.segments.choice(nav,unit,target,waypoint,false,!permits||permits.has(unit))
+  if(choice===WAIT)return null
+  if(choice===DIRECT){delete order.path;delete order.routeSlices}
   else {
-    let waypoint=order.path?.at(-1)
-    if (!waypoint || !clear(nav,unit,waypoint)) {
-      if(permits&&!permits.has(unit))return null
+    if(choice===SEARCH){
       const path=route(nav,unit,target,target===order?permits?.get(unit):undefined)
       if(path===undefined){
         order.routeSlices=(order.routeSlices??0)+1
@@ -885,7 +883,7 @@ function routePermits(game){
     const e=game.entities[i],a=e.order
     const nav=graphs[e.owner]??=navigation(game,e.owner)
     const next=a.detour?.at(-1)??a.path?.at(-1)
-    if(!(a.blocked>=3)&&(next&&clear(nav,e,next)||clear(nav,e,a)))continue
+    if(nav.segments.choice(nav,e,a,next,true,false)!==SEARCH)continue
     kernel.march_grant()
     const followers=[]
     for(let j;(j=kernel.march_peer())>=0;){

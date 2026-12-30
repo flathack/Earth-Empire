@@ -1,9 +1,12 @@
+import {isGenerated,worldSize,readTerrainPath} from '../web/terrain-rules.js'
 import {kernel} from '../web/kernel.js'
 import {footprint} from '../web/construction.js'
 
 // One WASM scratch buffer shared by rooms, players and temporary detours.
 // Keep only a token globally so a finished game can be collected.
 let active
+// Values of navigation::march::Choice.
+export const DIRECT=0,FOLLOW=1,WAIT=2,SEARCH=3
 export function segmentSet(buildings){
   const token={},indices=new Map(),rows=new Float64Array(3*buildings.length)
   buildings.forEach((site,i)=>{
@@ -34,6 +37,22 @@ export function segmentSet(buildings){
       // Preserve object identity for the route's destination exemption.
       const target=z===site.z?site:{x,z,dock:site}
       return {target,reach:radius}
+    },
+    choice(nav,unit,target,next,budget,permitted){
+      const generated=isGenerated(nav.settings)
+      if(generated)worldSize(nav.settings)
+      activate()
+      return kernel.navigation_choice(unit.x,unit.z,target.x,target.z,
+        indices.get(target)??-1,indices.get(target.dock)??-1,
+        !!next,next?.x??0,next?.z??0,indices.get(next)??-1,indices.get(next?.dock)??-1,
+        nav.river,generated,budget,unit.order.blocked>=3,permitted)
+    },
+    landPath(settings,start,end,permit){
+      worldSize(settings)
+      activate()
+      const count=kernel.navigation_land_path(start.x,start.z,end.x,end.z,
+        indices.get(end)??-1,indices.get(end.dock)??-1,permit?.completed??-1)
+      return readTerrainPath(count,permit?.followers)
     },
     route(start,end,river,local=false){
       activate()
