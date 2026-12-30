@@ -32,26 +32,30 @@ export function marineCommand(boats,cmd,target,s){
 export function sail(boat,to,reach,game){
   const s=game.settings
   const coastal=isGenerated(s)
-  let path
-  if(coastal){
-    const order=boat.order
-    if(order.portX!==to.x||order.portZ!==to.z){
-      path=terrainPath(s,boat,to,true)
-      if(!path)return false
-      Object.assign(order,{portX:to.x,portZ:to.z,path})
-    }else path=order.path
-    if(path.length){to=path.at(-1);reach=0}
-  }
+  if(coastal)worldSize(s)
+  const order=boat.order,next=order?.path?.at(-1)
   const ferry=game.transport===5&&boat.transport===true
   const level=boat.warRaft?boat.frigateLevel??0:ferry?game.players[boat.owner].ferryLevel??0:boat.level??0
   const civilianMask=boat.transport||boat.warRaft?0:lowWord(game.players[boat.owner]?.civilization?.mask??0)
-  const ptr=kernel.boat_step(boat.x,boat.z,to.x,to.z,reach,level,coastal,ferry,!!boat.warRaft,civilianMask,thirdWord(game.players[boat.owner]?.civilization?.mask),!!boat.hunter)
-  const [x,z,arrived]=new Float64Array(kernel.memory.buffer,ptr,3)
+  const ptr=kernel.voyage_tick(boat.x,boat.z,to.x,to.z,reach,level,coastal,ferry,!!boat.warRaft,civilianMask,thirdWord(game.players[boat.owner]?.civilization?.mask),!!boat.hunter,
+    order?.portX,order?.portZ,next?.x,next?.z)
+  if(!ptr)return false
+  const [x,z,arrived,count]=new Float64Array(kernel.memory.buffer,ptr,4)
+  applyVoyage(boat,order,x,z,count,ptr+32)
+  return arrived
+}
+
+function applyVoyage(boat,order,x,z,count,pointsPtr){
+  // -1 keeps the route, -2 removes one point. Write a new route before effort for replay key order.
+  if(count===-2)order.path.pop()
+  if(count>=0){
+    const points=new Float64Array(kernel.memory.buffer,pointsPtr,2+2*count)
+    const path=Array.from({length:count},(_,i)=>({x:points[2*i+2],z:points[2*i+3]}))
+    Object.assign(order,{portX:points[0],portZ:points[1],path})
+  }
   if(x!==boat.x||z!==boat.z)boat.facing=Math.atan2(x-boat.x,z-boat.z)
   boat.x=x
   boat.z=z
-  if(path?.length){if(arrived)path.pop();return false}
-  return arrived
 }
 
 // Pass eligible docks in entity order. Rust chooses the nearest reachable
@@ -85,16 +89,7 @@ export function fish(game,boat,byId){
     order.portX,order.portZ,next?.x,next?.z)
   if(!ptr)throw Error('Missing fishing terrain')
   const [x,z,work,amount,load,stock,flag,count]=new Float64Array(kernel.memory.buffer,ptr,8)
-  // Port and stack must precede the first effort field in a replay.
-  if(count===-2)order.path.pop()
-  if(count>=0){
-    const points=new Float64Array(kernel.memory.buffer,ptr+64,2+2*count)
-    const path=Array.from({length:count},(_,i)=>({x:points[2*i+2],z:points[2*i+3]}))
-    Object.assign(order,{portX:points[0],portZ:points[1],path})
-  }
-  if(x!==boat.x||z!==boat.z)boat.facing=Math.atan2(x-boat.x,z-boat.z)
-  boat.x=x
-  boat.z=z
+  applyVoyage(boat,order,x,z,count,ptr+64)
   if(work===1)boat.order=null
   if(work===2){
     order.effort=amount

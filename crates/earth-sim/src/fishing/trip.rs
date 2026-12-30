@@ -1,6 +1,9 @@
 //! One worker's fishing order. Resolve boats in entity order so the final
 //! fish and the food deposited at a dock are credited exactly once.
-use super::{advance, catch_with_civilization, dock_exit, river_step, vessel_speed};
+use super::{
+    catch_with_civilization, dock_exit, vessel_speed,
+    voyage::{Route, RouteChange, Voyage},
+};
 use crate::{
     civilization::{CIV_SPEED, civ_value},
     navigation::Point,
@@ -12,21 +15,6 @@ pub enum Target {
     School(Point, u32),
     Unload(Point),
     Lost,
-}
-
-/// A saved route is a stack. Only its endpoint and top are needed until a
-/// change of destination, even for long trips along a generated coastline.
-#[derive(Clone, Copy, Debug)]
-pub struct Route {
-    pub destination: Point,
-    pub next: Option<Point>,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum RouteChange {
-    Keep,
-    Pop,
-    Replace(Point, Vec<Point>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -72,29 +60,18 @@ fn landing(map: Option<&Terrain>, dock: Point) -> Option<Point> {
 }
 
 impl Trip {
-    fn route_to(&self, map: Option<&Terrain>, goal: Point) -> Option<RouteChange> {
-        let Some(map) = map else {
-            return (goal[0] * self.position[0] > 0.).then_some(RouteChange::Keep);
-        };
-        if self.route.is_some_and(|r| r.destination == goal) {
-            return Some(RouteChange::Keep);
-        }
-        map.path(self.position, goal, true, &[])
-            .map(|path| RouteChange::Replace(goal, path))
-    }
-
     // Prefer the nearest reachable exit, preserving entity order on ties.
     // Keep the winning route instead of running the same path search again.
-    fn nearest(&self, map: Option<&Terrain>, docks: &[Point]) -> Option<(Point, RouteChange)> {
+    fn nearest(&self, voyage: &Voyage, docks: &[Point]) -> Option<(Point, RouteChange)> {
         let mut best = None;
         let mut distance = f64::INFINITY;
         for &dock in docks {
-            let Some(point) = landing(map, dock) else {
+            let Some(point) = landing(voyage.map, dock) else {
                 continue;
             };
             let d = (self.position[0] - point[0]).powi(2) + (self.position[1] - point[1]).powi(2);
             if d < distance
-                && let Some(route) = self.route_to(map, point)
+                && let Some(route) = voyage.route_to(point)
             {
                 best = Some((point, route));
                 distance = d;
@@ -119,48 +96,29 @@ impl Trip {
             return step;
         }
         let home = self.returning || stock == 0;
-        let direct = |p| self.route_to(map, p).map(|route| (p, route));
+        let voyage = Voyage {
+            map,
+            position: self.position,
+            route: self.route,
+        };
+        let direct = |p| voyage.route_to(p).map(|route| (p, route));
         let travel = match target {
             Target::Unload(dock) => landing(map, dock).and_then(direct),
             Target::School(point, _) if !home => direct(point),
-            _ => self.nearest(map, docks),
+            _ => self.nearest(&voyage, docks),
         };
         let Some((goal, route)) = travel else {
             return step;
         };
         step.route = route;
-        let waypoint = match &step.route {
-            RouteChange::Replace(_, path) => path.last().copied(),
-            _ if map.is_some() => self.route.and_then(|r| r.next),
-            _ => None,
-        };
-        let [x, z] = self.position;
-        let [tx, tz] = waypoint.unwrap_or(goal);
-        let reach = if waypoint.is_some() {
-            0.
-        } else if home {
-            0.4
-        } else {
-            0.8
-        };
         let speed = civ_value(self.civilian, CIV_SPEED, vessel_speed(self.level, false));
-        let [x, z, arrived] = if map.is_some() {
-            advance(x, z, tx, tz, reach, speed)
-        } else {
-            river_step(x, z, tx, tz, reach, speed)
-        };
-        step.position = [x, z];
-        if arrived == 0. {
+        let reach = if home { 0.4 } else { 0.8 };
+        let (position, arrived) = voyage.advance(goal, reach, speed, &mut step.route);
+        step.position = position;
+        if !arrived {
             return step;
         }
-        // A waypoint consumes the tick even when it was the last on the stack.
-        if waypoint.is_some() {
-            if let RouteChange::Replace(_, path) = &mut step.route {
-                path.pop();
-            } else {
-                step.route = RouteChange::Pop;
-            }
-        } else if home {
+        if home {
             step.work = Work::Deliver {
                 food: self.load,
                 resume: stock > 0,
@@ -221,10 +179,7 @@ mod wasm {
             2 => Target::Unload([tx, tz]),
             _ => Target::Lost,
         };
-        let route = port_x.is_finite().then_some(Route {
-            destination: [port_x, port_z],
-            next: next_x.is_finite().then_some([next_x, next_z]),
-        });
+        let route = Route::saved(port_x, port_z, next_x, next_z);
         let trip = Trip {
             position: [x, z],
             level,
@@ -266,15 +221,7 @@ mod wasm {
                 ],
                 Work::Deliver { food, resume } => [3., food.into(), 0., 0., resume.into()],
             });
-            match step.route {
-                RouteChange::Keep => out.push(-1.),
-                RouteChange::Pop => out.push(-2.),
-                RouteChange::Replace(goal, path) => {
-                    out.push(path.len() as f64);
-                    out.extend(goal);
-                    out.extend(path.into_iter().flatten());
-                }
-            }
+            step.route.write(out);
             out.as_ptr()
         })
     }

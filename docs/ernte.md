@@ -57,13 +57,21 @@ Auf der Flusskarte Bürger markieren, **Hafen** wählen und auf ein freies Stüc
 
 Die Brücke trennt zwei Fahrbereiche. Ein Boot fährt zum nächsten fertigen eigenen Hafen im selben Bereich. Bei Verlust aller erreichbaren Häfen wartet es mit seiner Ladung auf einen Ersatz. Die vier Fischgründe liegen bei x ±18 und ±35 in der Flussmitte. Derzeit gelten 20 Nahrung pro Fahrt, ein Fang pro zwei Schritte und eine direkte Fahrt ohne Ausweichmanöver zwischen Booten. Diese Einstellungen sind vorläufig. Die fünf [Bootsstufen](modelle.md#bootsrefits) unterscheiden sich im Aufbau.
 
+### Schiffsnavigation in Rust
+
+Fischerboote, Fähren, Fregatten und Jagd-U-Boote nutzen für ihre Fahrt dieselbe [Navigation](../crates/earth-sim/src/fishing/voyage.rs). Auf dem Fluss bleibt jedes Schiff auf seiner Seite der Brücke. An generierten Küsten übergibt der [Serveradapter](../src/fishing.js) dem Kern das gespeicherte Ziel und den nächsten Wegpunkt. Bei einem Zielwechsel liefert Rust die neue Route. Scheitert die Suche, bleiben Position und bisherige Route unverändert.
+
+Zwischenpunkte müssen exakt erreicht werden. Auch der letzte verbraucht einen eigenen Takt. Erst auf dem letzten Abschnitt zum Ziel berücksichtigt Rust den Abstand zum Fischen, Abladen oder Schießen. Die Blickrichtung wird für bestehende Replays weiterhin mit `Math.atan2` gespeichert.
+
+`node --test tests/voyage.test.js tests/naval-tick.test.js tests/fishing-tick.test.js` prüft Fahrt und Ankunft. Die Referenzfähre aus `33df95e` startet auf der Küstenkarte mit Seed 42 mit 13 Wegpunkten und erreicht nach einem fehlgeschlagenen und einem erfolgreichen Zielwechsel im 39. Takt die neue Anlegestelle.
+
 ### Fang und Rückfahrt in Rust
 
 Der [Fischereitakt](../crates/earth-sim/src/fishing/trip.rs) verarbeitet die Boote in der Reihenfolge der Spielobjekte. Nimmt das erste Boot den letzten Fisch, sieht das nächste bereits den leeren Schwarm. Ein leeres Boot beendet dann den Auftrag. Ein beladenes fährt zurück. Der Fang beginnt bei höchstens 0,8 m Abstand zum Schwarm, die Übergabe bei höchstens 0,4 m Abstand zur Hafenausfahrt.
 
 Beim manuellen Abladen hat der gewählte Hafen Vorrang. Fällt er aus, prüft Rust die Ausfahrten der fertigen eigenen Häfen. Die geringste Luftlinienentfernung unter den erreichbaren Ausfahrten entscheidet. Bei gleichem Abstand gewinnt der erste Hafen in der Objektliste. Gibt es keinen, wartet das Boot. Bei automatischer Rückkehr bleibt bereits geleistete Bonusarbeit für den nächsten Fang erhalten.
 
-Auf generierten Karten stellt der [Serveradapter](../src/fishing.js) die aktive Karte und den nächsten gespeicherten Wegpunkt bereit. Bei geändertem Ziel liefert Rust die neue Route. Ein erreichter Wegpunkt verbraucht einen Takt, auch wenn es der letzte ist. Die Ladung wird erst beim Abladen dem Nahrungsvorrat gutgeschrieben.
+Die Ladung wird erst beim Abladen dem Nahrungsvorrat gutgeschrieben.
 
 `node --test tests/fishing*.test.js` prüft unter anderem die Verläufe aus `7144940` über 350 Küsten- und 34 Flusstakte. Mit `EARTH_URL` auf dem Testserver prüft `node tests/fishing.mjs` die Bedienung am Fluss. `node tests/fishing-coast.mjs` prüft eine Teilladung nach Wiederbeitritt, die manuelle Abgabe und die nächste automatische Lieferung.
 

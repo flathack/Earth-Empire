@@ -2,6 +2,7 @@
 //! Timings are source milliseconds, independent of the host's game speed.
 
 pub mod trip;
+pub mod voyage;
 
 pub const SCHOOL_FOOD: u32 = 450;
 pub const DOCK_HP: u32 = 2000;
@@ -235,47 +236,6 @@ fn catch_with_civilization(effort: u32, load: u32, stock: u32, third: u32) -> [f
         (stock - 1).into(),
         f64::from(load + 1 == CAPACITY || stock == 1),
     ]
-}
-
-// Borrowed WASM results must be read before the next call of the same kind.
-#[cfg(target_arch = "wasm32")]
-#[unsafe(no_mangle)]
-pub extern "C" fn boat_step(
-    x: f64,
-    z: f64,
-    tx: f64,
-    tz: f64,
-    reach: f64,
-    level: u32,
-    coastal: bool,
-    ferry: bool,
-    war_raft: bool,
-    civilian_mask: u32,
-    third: u32,
-    hunter: bool,
-) -> *const f64 {
-    use std::cell::Cell;
-    thread_local! {static OUTPUT: Cell<[f64;3]>=const {Cell::new([0.;3])};}
-    OUTPUT.with(|buf| {
-        let speed = if hunter {
-            crate::civilization::civ_ferry(third, 2, crate::submarine::SPEED)
-        } else if war_raft {
-            crate::civilization::civ_frigate(third, 2, crate::navy::frigate_speed(level)) as u32
-        } else {
-            let base = vessel_speed(level, ferry);
-            if ferry {
-                crate::civilization::civ_ferry(third, 2, base)
-            } else {
-                crate::civilization::civ_value(civilian_mask, crate::civilization::CIV_SPEED, base)
-            }
-        };
-        buf.set(if coastal {
-            advance(x, z, tx, tz, reach, speed)
-        } else {
-            river_step(x, z, tx, tz, reach, speed)
-        });
-        buf.as_ptr().cast()
-    })
 }
 
 #[cfg(target_arch = "wasm32")]
