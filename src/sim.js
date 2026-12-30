@@ -1,3 +1,4 @@
+import {metalShift,shiftPrice} from '../web/metallurgy.js'
 import {productionOrder,validQueueEdit} from '../web/production.js'
 import {cavalryById} from '../web/stable.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
@@ -146,9 +147,19 @@ export function withRoles(game,roles){
   return match
 }
 
-function pay(player,kind,price=costs[kind]) {
+// Keep the catalogue quote unchanged for unit upgrades and save validation.
+export function queuePrice(game,owner,job){
+  const kind=job.kind
+  return job.paid??(kind==='transport'?{wood:ferryStats(game,owner).wood}:kind==='advance'?
+    advancement(game.players[owner],game.settings)?.price:techById.get(kind)?.price??costs[kind])
+}
+
+function pay(player,kind,price=costs[kind],receipt) {
+  const shift=metalShift(player,price)
+  price=shiftPrice(price,shift)
   const ptr=kernel.try_pay(...resources.map(key=>player[key]),...resources.map(key=>price[key]??0))
   if(!ptr)return false
+  if(shift&&receipt)receipt.metalShift=shift
   const balance=new Float64Array(kernel.memory.buffer,ptr,resources.length)
   for(const [i,key] of resources.entries())player[key]=balance[i]
   return true
@@ -303,7 +314,7 @@ export function command(game,owner,cmd,chainStart) {
     if(units.length!==1||!job||job.kind!==kind)return 'site'
     if(type==='dequeue'&&kernel.cancel_slot(site.queue.length,cmd.length,index,
       (job.unit??null)===cmd.unit)<0)return 'site'
-    const price=job.paid??(kind==='transport'?{wood:ferryStats(game,owner).wood}:kind==='advance'?advancement(p,game.settings)?.price:techById.get(kind)?.price??costs[kind])
+    const price=shiftPrice(queuePrice(game,owner,job),job.metalShift)
     if(!price)return 'invalid'
     // Scenario policy until the exact refund is measured in a running match.
     for(const [key,value] of Object.entries(price))p[key]+=value
@@ -322,8 +333,9 @@ export function command(game,owner,cmd,chainStart) {
     const order=productionOrder(dock.queue.length,queued)
     if(order.reason)return order.reason
     const paid=armed?{...next.price}:ferry?{wood:cost}:{wood:cost,food:cost},ticks=next?.ticks??kernel.boat_upgrade_ticks()
-    if(!pay(p,kind,paid))return 'resources'
-    dock.queue.push({kind:action,paid,left:ticks,total:ticks})
+    const entry={kind:action,paid,left:ticks,total:ticks}
+    if(!pay(p,kind,paid,entry))return 'resources'
+    dock.queue.push(entry)
     return null
   }
   if(units[0]?.type==='stable'&&!game.stable)return 'site'
@@ -337,8 +349,9 @@ export function command(game,owner,cmd,chainStart) {
     if(!unit||unit.id!==kind)return 'epoch'
     if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='upgrade'&&q.unit===kind)))return 'queued'
     const {price,ticks}=unit.upgrade
-    if(!pay(p,kind,price))return 'resources'
-    site.queue.push({kind:'upgrade',unit:kind,paid:price,left:ticks,total:ticks})
+    const entry={kind:'upgrade',unit:kind,paid:price,left:ticks,total:ticks}
+    if(!pay(p,kind,price,entry))return 'resources'
+    site.queue.push(entry)
     return null
   }
   if (['research','advance','train'].includes(type)) {
@@ -395,9 +408,9 @@ export function command(game,owner,cmd,chainStart) {
     const civilian=job==='warRaft'?frigateStatsFor(p,p.frigateLevel??0):ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
     const clergy=specialist(job)&&p.civilization?.version>=11?templeTraining(p,job):null
     const training=clergy??(troop&&!troop.hero?troopTraining(p,troop):troop)
-    if (!pay(p,job,civilian?.price??training?.price??next?.price??tech?.price)) return 'resources'
     const ticks=civilian?.ticks??training?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
+    if(!pay(p,job,civilian?.price??training?.price??next?.price??tech?.price,entry))return 'resources'
     if(civilian&&(!ferry||hasRefits(game.transport)))entry.paid=civilian.price
     if(clergy)entry.paid=clergy.price
     if(troop)Object.assign(entry,{unit:troop.id,paid:training.price})
@@ -489,9 +502,11 @@ export function command(game,owner,cmd,chainStart) {
         if (!spot) return 'occupied'
         moves.set(e,spot)
       }
-      if (!pay(p,structure,buildPrice(structure,p,game.forts))) return 'resources'
+      const receipt={}
+      if (!pay(p,structure,buildPrice(structure,p,game.forts),receipt)) return 'resources'
       for (const [e,spot] of moves) Object.assign(e,spot)
       const site = spawn(game,structure,owner,x,z)
+      Object.assign(site,receipt)
       // Before staffed towns (3a881d0) granaries had no staff field.
       // Even an extra zero changes historical checkpoint hashes.
       if(civic[structure]&&(structure!=='granary'||game.construction||

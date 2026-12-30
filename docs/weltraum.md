@@ -2,6 +2,8 @@
 
 Das [Rust-Modell](../crates/earth-sim/src/orbit.rs) in Version 1 (`orbit_version() == 1`) kapselt die Regeln von *The Art of Conquest* (AoC) für Epoche XV, Weltraumgefechte, den Spionagesatelliten ab Epoche XIII sowie alle 23 Zivilisationskräfte in einem deterministischen 10-Hz-Sektor. Wie beim [kontrollierten Gefecht zu #76](faehigkeiten.md) bleibt der Weltraumsektor von den laufenden Spielständen und der Live-WebSocket-Simulation getrennt, bis Weltraumkarten, 3D-Modelle und Referenzmessungen aus der Gold Edition vorliegen. Die [Hospitalforschung zur Weltraumreparatur](hospital.md#weltraumhafen-reparatur-in-aoc) ist dagegen im AoC-Live-Katalog ab Epoche XV als Forschungsauftrag freigeschaltet und wird in Spielständen und Wiederholungen gespeichert; ihre Wirkung auf Live-Raumfahrzeuge wartet auf die Raumhafen-Integration.
 
+Die manuelle Metallurgie in der folgenden Tabelle gilt nur im isolierten Rust-Szenario. In neuen Browserpartien greift [Metallurgie](voelker.md#metallurgie) in allen Epochen automatisch beim Bezahlen (#330).
+
 ## Profilisolation und Profilwechsel
 
 - Im Grundprofil (`expansion = false`, EE) sind Epoche XV, alle 23 Zivilisationskräfte (`civ_power_id(false, 1..=23) == 0`), der Spionagesatellit, der Weltraumhafen, alle Raumschiffe, Roboterfarm, Orbitalstation, Meteorsturm sowie die Hospitalforschung zur Weltraumreparatur gesperrt (`Error::Profile`).

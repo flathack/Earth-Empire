@@ -7,7 +7,7 @@
 
 [Auswahl mit aktiven Boni](bilder/figuren/auswahl.jpg) · [Spielstart auf Titanisch](bilder/figuren/titanisch.jpg) · [Sechs Varianten der Bürger im Modellvergleich](bilder/figuren/voelker.jpg)
 
-Die historischen Namen ergänzen die bisherigen Spielvorlagen, etwa Auenbund · Ägypter und Bergstädte · Inka. Zuordnung, Farben, Schnitte und Boni sind eigene Gestaltungsentscheidungen. Die Rust-Regeln, Kosten, Vorlagen-IDs und Speicherformate bleiben gleich. Eigene Entwürfe und Partien ohne Boni sind weiterhin möglich.
+Die historischen Namen ergänzen die bisherigen Spielvorlagen, etwa Auenbund · Ägypter und Bergstädte · Inka. Zuordnung, Farben, Schnitte und Boni sind eigene Gestaltungsentscheidungen. Die Vorschau verändert die Spielregeln nicht. Eigene Entwürfe und Partien ohne Boni sind weiterhin möglich.
 
 ## Bürger vor dem Start ansehen
 
@@ -34,3 +34,13 @@ Chromium mit Vulkan auf einer RTX 5070 Ti, 1920 × 1080 Pixel, Mittelmeer 1024 m
 `node tests/solo-civ.mjs` prüft alle 44 Vorlagen in der Renaissance, einen Epochenvergleich, beide Dreiergruppen und unveränderte Starteinstellungen. Der Test zählt Farbabstufungen in jedem Bilddrittel. So fällt ein Kriegsnebel auf, der beim ursprünglichen Versuch zwei der drei Bürger als einfarbige Silhouetten darstellte. Die Ansicht wurde in Chromium mit 390 × 800, 960 × 660 und 1280 × 800 Pixeln geprüft.
 
 `node tests/civilizations.mjs` prüft zwei Clients mit Entwurf und Vorlage, den Wechsel der Vorschauepoche und das Neuladen. Bei 1280 × 800 Pixeln meldete der kurze Test nach dem Neuladen auf der RTX 5070 Ti in beiden Partien 60 FPS. Die Vorschau selbst ist ein Standbild. `node tests/person-epochs-live.mjs` prüft fremde und eigene Figuren in beiden Regelwerken.
+
+## Metallurgie
+
+Wähle unter **The Art of Conquest** die Vorlage **Grenzmark · Skythen**. In neuen Partien deckt Eisen fehlendes Gold beim Bezahlen und umgekehrt. Der Bonus gilt ab der ersten Epoche. Die [Völkerwahl](bilder/figuren/metallurgie.jpg) erklärt die Regel. Im Spiel zeigt der Tooltip die tatsächliche Zahlung. Kostet ein Prophet 200 Gold und du hast 100 Gold, nimmt die Ausbildung zusätzlich zu den Nahrungskosten 100 Gold und 100 Eisen. Fehlt insgesamt Metall, wird nichts abgezogen.
+
+Die Warteschlange merkt sich die Aufteilung für den Abbruch. Beim Abriss einer Baustelle erhältst du den unverbauten Anteil je Rohstoff abgerundet zurück. Tribute bleiben unverändert. Alte Partien ohne das Merkmal `metallurgy: 1` behalten ihre bisherigen Kosten. Die KI nutzt dieselbe Zahlungsprüfung, plant ihre Vorräte aber noch getrennt.
+
+Die lokale Gold-Edition beschreibt den automatischen Ersatz in `readme_aoc.txt` (Zeilen 324–326) für das Königreich Italien. Die Zuordnung zur AoC-Vorlage 16 folgt unserer Projekttabelle. Der Kurs 1:1 ist eine eigene Entscheidung bis zum Vergleich im laufenden Original. Das Feld F108 der lokalen Spezialkräftetabelle belegt keinen Wechselkurs.
+
+Nach dem Kernel-Build prüft `node --test tests/metallurgy.test.js` beide Richtungen, Profilgrenzen, Abbruch, Speicherstände und Replay. Mit laufendem Server prüft `EARTH_URL=http://127.0.0.1:8081 node tests/metallurgy.mjs` die Völkerwahl und Zahlung in Chromium auf Deutsch und Englisch einschließlich Neuladen.

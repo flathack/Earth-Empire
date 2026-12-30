@@ -238,3 +238,58 @@ fn payments_are_atomic_and_never_grant_material() {
     assert_eq!(pay(stock, [0., 0., -1., 0., 0.]), None);
     assert_eq!(pay(stock, [f64::NAN, 0., 0., 0., 0.]), None);
 }
+
+/// Live AoC metallurgy is passive in every epoch (Gold readme, lines 324–326).
+/// The standalone orbit scenario retains its versioned manual exchange.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn metallurgy_preset(expansion: bool, preset: u32) -> bool {
+    use crate::orbit::powers::Power;
+    Power::for_preset(expansion, preset) == Some(Power::Metallurgy)
+}
+
+/// Signed extra gold to debit in place of iron. A negative amount represents
+/// iron spent for gold. Reserve each metal's own price before sharing excess.
+/// When both stocks together fall short, leave that deficit on the price so
+/// the normal atomic payment and the HUD agree on the outstanding amount.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn metallurgy_shift(gold: f64, iron: f64, gold_cost: f64, iron_cost: f64) -> f64 {
+    if [gold, iron, gold_cost, iron_cost]
+        .iter()
+        .any(|v| !v.is_finite() || *v < 0.)
+    {
+        return 0.;
+    }
+    let g = gold - gold_cost;
+    let i = iron - iron_cost;
+    if g > 0. && i < 0. {
+        g.min(-i)
+    } else if i > 0. && g < 0. {
+        -i.min(-g)
+    } else {
+        0.
+    }
+}
+
+#[test]
+fn metallurgy_only_spends_surplus_in_the_expansion() {
+    for preset in 0..=24 {
+        assert!(!metallurgy_preset(false, preset));
+        assert_eq!(metallurgy_preset(true, preset), preset == 16);
+    }
+    for (g, i, pg, pi, expected) in [
+        (80., 20., 60., 40., 20.),
+        (80., 20., 60., 20., 0.),
+        (0., 200., 200., 0., -200.),
+        (0., 199., 200., 0., -199.),
+        (1., 1., 2., 2., 0.),
+        (1.25, 8.75, 5., 5., -3.75),
+        (5., 0., 0., 6., 5.),
+        (0., 0., 0., 0., 0.),
+    ] {
+        let shift = metallurgy_shift(g, i, pg, pi);
+        assert_eq!(shift, expected);
+        let price = [0., 0., 0., pg + shift, pi - shift];
+        assert_eq!(pay([0., 0., 0., g, i], price).is_some(), g + i >= pg + pi);
+    }
+    assert_eq!(metallurgy_shift(f64::NAN, 10., 3., 1.), 0.);
+}

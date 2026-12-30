@@ -4,15 +4,20 @@ import {kernel} from './kernel.js'
 import {resources} from './tribute.js'
 import {researchArt} from './research-art.js'
 import {commandArt} from './action-art.js'
+import {metalPrice} from './metallurgy.js'
+
+export const metallurgyHint=lang=>lang==='de'
+  ?'Metallurgie · In allen Epochen ersetzt Eisen fehlendes Gold beim Bezahlen im Verhältnis 1:1 und umgekehrt.'
+  :'Metallurgy · In every age, iron covers missing gold at a 1:1 rate and vice versa.'
 
 export function productionBlock(player,price,length,queued,places=0,free=0){
   const order=productionOrder(length,queued,places,free)
-  return order.reason?order:resourceBlock(player,price)
+  return order.reason?order:resourceBlock(player,metalPrice(player,price))
 }
 
 export function ageBlock(player,next,length,queued,built){
   const order=ageOrder(length,queued,built,next)
-  return order.reason?order:resourceBlock(player,next.price)
+  return order.reason?order:resourceBlock(player,metalPrice(player,next.price))
 }
 
 function resourceBlock(player,price){
@@ -22,16 +27,23 @@ function resourceBlock(player,price){
 }
 
 // Keep keyboard focus while a worker delivers resources or a tribute arrives.
-export function productionButtons(reasonLabel,names){
+export function productionButtons(reasonLabel,names,lang='en'){
   const buttons=[]
   function refresh(player,length,entry){
     const {button,tech,queued,hint,places,free}=entry
-    const block=entry.built===undefined?productionBlock(player,tech.price,length,queued,places,free):
-      ageBlock(player,tech,length,queued,entry.built)
-    const costs=block?.missing?.map(key=>Math.ceil(tech.price[key]-player[key])+' '+names[key])
+    const price=metalPrice(player,tech.price)
+    const order=entry.built===undefined?productionOrder(length,queued,places??0,free??0):
+      ageOrder(length,queued,entry.built,tech)
+    const block=order.reason?order:resourceBlock(player,price)
+    const costs=block?.missing?.map(key=>Math.ceil(price[key]-player[key])+' '+names[key])
     const reason=block?[reasonLabel(block.reason),costs?.join(' + ')].filter(Boolean).join(' · '):''
-    const title=reason?reason+' · '+hint:hint
+    const swapped=!block&&((price.gold??0)!==(tech.price.gold??0)||(price.iron??0)!==(tech.price.iron??0))
+    const payment=swapped?resources.filter(key=>price[key]>0).map(key=>price[key].toLocaleString(lang)+' '+names[key]).join(' + '):''
+    const title=payment?(lang==='de'?'Metallurgie · Zahlung ':'Metallurgy · Payment ')+payment+' · '+hint:
+      reason?reason+' · '+hint:hint
     if(title!==button.title){
+      if(payment)button.dataset.metallurgy=payment
+      else delete button.dataset.metallurgy
       button.title=title
       button.firstElementChild.dataset.reason=reason
       button.disabled=!!block

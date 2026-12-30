@@ -1,3 +1,4 @@
+import {metalPrice,shiftPrice} from './metallurgy.js'
 import {stable} from './stable.js'
 import {thirdWord} from './civilizations.js'
 import {workshop} from './siege.js'
@@ -47,16 +48,24 @@ export function repairCosts(type,revision,player){
 export function repairEstimate(site,workers,player,revision){
   const costs=repairCosts(site.type,revision,player)
   if(!costs||!workers||site.buildLeft||!site.hp||site.hp>=site.maxHp)return []
-  return Object.entries(costs).map(([key,cost])=>{
+  const quotes=Object.entries(costs).map(([key,cost])=>{
     const ptr=kernel.repair_estimate(site.maxHp,site.maxHp-site.hp,workers,cost)
     const [,required,charge]=new Float64Array(kernel.memory.buffer,ptr,3)
-    return {key,required,charge,shortfall:Math.max(0,required-player[key])}
+    return {key,required,charge}
   })
+  return repairPayment(player,quotes)
+}
+
+export function repairPayment(player,quotes){
+  const price=field=>metalPrice(player,Object.fromEntries(quotes.map(q=>[q.key,q[field]])))
+  const required=price('required'),charge=price('charge')
+  return Object.keys(required).map(key=>({key,required:required[key],charge:charge[key]??0,
+    shortfall:Math.max(0,required[key]-player[key])}))
 }
 
 // Until verified in a live match, round down the unused share per resource.
 export function refund(site,resource='wood',revision=fortLatest,player){
-  const cost=buildPrice(site.type,player,revision)?.[resource]??0
+  const cost=shiftPrice(buildPrice(site.type,player,revision),site.metalShift)?.[resource]??0
   if(isFort(site.type))return fortRefund(site.type,cost,site.buildLeft,site.buildTotal,revision)
   return kernel.building_refund(cost,site.buildLeft,site.buildTotal)
 }

@@ -1,5 +1,7 @@
 import {kernel} from './kernel.js'
 import {epochs} from './epochs.js'
+import {metallurgyPreset} from './metallurgy.js'
+import {metallurgyHint} from './production-hud.js'
 import {hasBonus,toggleBonus,bonuses,budget,choiceVersion,points,presetChoice,presets,soloMode,validChoice} from './civilizations.js'
 
 const $=id=>document.getElementById(id)
@@ -76,6 +78,7 @@ export function civilizationEditor(emit,previewCitizens){
     $('civ-points').value=spent
     apply.disabled=$('civ-save').disabled=!validChoice(settings,choice)
     note.textContent=custom?say('Gruppenaufschlag ab dem zweiten Bonus, außer bei „Allgemein“.','Each additional bonus in a group costs extra, except in General.'):
+      metallurgyPreset(choice.profile,choice.preset)?metallurgyHint(english?'en':'de'):
       say('Dieses Volk erhält die angezeigten Boni.','This civilization receives the bonuses shown.')
     list.classList.toggle('preset',!custom)
     if(!custom)presetsMenu.value=String(choice.preset)

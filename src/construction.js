@@ -1,5 +1,6 @@
+import {shiftPrice} from '../web/metallurgy.js'
 import {kernel} from '../web/kernel.js'
-import {buildingCosts,refund} from '../web/construction.js'
+import {buildingCosts,refund,repairPayment} from '../web/construction.js'
 
 export function schedule(worker,site,append){
   const current=worker.order
@@ -23,7 +24,7 @@ export function resume(worker,previous){
 
 export function removeSite(game,site){
   if(site.buildLeft){
-    for(const key of Object.keys(buildingCosts[site.type]))game.players[site.owner][key]+=refund(site,key,game.forts,game.players[site.owner])
+    for(const key of Object.keys(shiftPrice(buildingCosts[site.type],site.metalShift)))game.players[site.owner][key]+=refund(site,key,game.forts,game.players[site.owner])
   }
   site.hp=0
   for(const unit of game.entities){
@@ -59,8 +60,9 @@ export function repair(site,workers,player,cost){
     const quotes=Object.entries(cost).map(([key,price])=>({
       key,...repairQuote(site.maxHp,site.maxHp-site.hp,workers.length,price)
     }))
-    if(quotes.some(q=>player[q.key]<q.required)){worker.order=null;continue}
-    for(const q of quotes)player[q.key]-=q.charge
+    const payment=repairPayment(player,quotes)
+    if(payment.some(q=>q.shortfall>0)){worker.order=null;continue}
+    for(const q of payment)player[q.key]-=q.charge
     site.hp+=quotes[0].hp
   }
   if(site.hp===site.maxHp)for(const worker of workers)worker.order=null
@@ -83,6 +85,7 @@ export function construct(site,crew){
     site.buildLeft=remaining
     if(!site.buildLeft){
       delete site.completedHp
+      delete site.metalShift
       let farmer=site.type==='farm'
       for(const unit of crew){
         const previous=unit.order

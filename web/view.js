@@ -1,3 +1,4 @@
+import {metalPrice} from './metallurgy.js'
 import {wardrobe,portrait as civicPortrait} from './civilization-portrait.js'
 import {stableDetail,stableProgress} from './stable-model.js'
 import {syncWatch} from './deck-motion.js'
@@ -718,7 +719,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(generated)sections[i].getObjectByName('ground-support').place(generated,sections[i],points[i])
     }
     const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings).error)||
-      Object.entries(buildPrice(kind,game.players[owner],game.forts)).some(([key,n])=>game.players[owner][key]<n*points.length)
+      Object.entries(metalPrice(game.players[owner],buildPrice(kind,game.players[owner],game.forts))).some(([key,n])=>game.players[owner][key]<n*points.length)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
   }
   function ground(x,y){

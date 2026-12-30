@@ -4,8 +4,9 @@ import {frigates,frigateStatsFor} from './navy.js'
 import {ferryLabels,ferryQueue} from './ferry-labels.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
 import {gateStatus} from './construction.js'
+import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
-import {productionQueue,productionButtons} from './production-hud.js'
+import {productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
 import {memberPanel} from './members.js'
 import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
@@ -188,7 +189,8 @@ const teams=teamRoom(room,packet=>{
 },()=>send('resign'),solo,journal,scene.previewCitizens)
 actionHelp($('actions'),$('action-help'))
 const showQueue=productionQueue($('production-queue'),lang)
-const productionDeck=productionButtons(reason=>t(errors[reason]),names)
+const productionDeck=productionButtons(reason=>t(errors[reason]),names,lang)
+const metalLabels=[]
 if(scene)sightButton($('sight-mode'),lang,scene.sightMode)
 const signals=teamSignals({lang,scene,sound,notice,
   prepare(){
@@ -214,6 +216,9 @@ heritage.onclick=()=>{
   const label=preset?presets[profile][preset-1][lang==='de'?0:1]:heritageLabel
   $('heritage-title').textContent=label+' · '+profile
   $('heritage-summary').textContent=points(mask)+' / '+budget+(lang==='de'?' Punkte':' points')
+  const metallurgy=$('heritage-metallurgy')
+  metallurgy.hidden=game.players[player].metallurgy!==1
+  metallurgy.textContent=metallurgy.hidden?'':metallurgyHint(lang)
   const rows=$('heritage-bonuses')
   rows.replaceChildren()
   for(const bonus of bonuses){
@@ -332,7 +337,7 @@ function priceLabel(kind,site){
   const table=buildPrice(kind,p,revision)
   const time=!site&&hasBonus(p?.civilization?.mask,85)?' · '+(buildTicks(kind,p,revision)/10).toLocaleString(lang)+' s':''
   const hp=!site&&hasBonus(p?.civilization?.mask,84)?' · '+buildingHealth(kind,p,revision)+(lang==='de'?' TP':' HP'):''
-  return Object.entries(table).map(([key,n])=>
+  return Object.entries(site?shiftPrice(table,site.metalShift):metalPrice(p,table)).filter(([,n])=>n>0).map(([key,n])=>
     (site?refund(site,key,revision,p):n)+' '+names[key]).join(' + ')+hp+time
 }
 function towerStats(p){
@@ -606,9 +611,19 @@ function refresh(){
   names.advance=epochs[p.epoch+1]?.[lang]??''
   const {active,reserved,capacity,free}=population(game,player)
   $('stock').hidden=observer()
-  const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span title="'+names[k]+'"><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
+  const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>{
+    const power=p.metallurgy===1&&(k==='gold'||k==='iron')?' · '+metallurgyHint(lang):''
+    return '<span title="'+names[k]+power+'"><small>'+names[k]+'</small>'+p[k]+'</span>'
+  }).join('')
     +'<span id="population" title="'+t('Bevölkerung')+'"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
-  if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
+  const stockChanged=stock!==$('stock').innerHTML
+  if(stockChanged){
+    $('stock').innerHTML=stock
+    if(p.metallurgy===1&&$('wonder-picker').open){
+      for(const card of $('wonder-cards').children)
+        card.querySelector('small').textContent=priceLabel(card.dataset.fort??card.dataset.wonder)
+    }
+  }
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type==='boat'?portraitId(e):e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
   const progress=$('progress')
   progress.onclick=editable?()=>removeQueued(0):null
@@ -664,12 +679,14 @@ function refresh(){
   }):[]
   const signature=[queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
+    if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
     productionDeck.update(p,e?.queue?.length)
     return
   }
   invocationButtons.clear()
   productionDeck.clear()
+  metalLabels.length=0
   previous=signature
   const actions=$('actions');actions.replaceChildren()
   function queueShortcut(button,kind,unit=null){
@@ -761,12 +778,14 @@ function refresh(){
       const offer=quote(game.settings.profile,p,unit,kind)
       if(!offer)continue
       const rank=kernel.attribute_rank(packed,i)+1
-      const cost=Object.entries(offer.price).map(([k,n])=>n+' '+names[k]).join(' + ')
+      const cost=owner=>Object.entries(metalPrice(owner,offer.price)).filter(([,n])=>n>0).map(([k,n])=>n+' '+names[k]).join(' + ')
       const steps=kernel.attribute_steps(unit.object,offer.next)-kernel.attribute_steps(unit.object,packed)
       const base=[unit.attack,unit.hp,100,unit.range][i]
       const display=n=>Number(combatValue(p,unit,n,i,base).toFixed(3))+(i===2?'%':'')
       const change=base===undefined?'':(' · '+display(packed)+' → '+display(offer.next))
-      const option=new Option(attrLabels[i]+' '+rank+change+' · '+cost,kind)
+      const prefix=attrLabels[i]+' '+rank+change+' · '
+      const option=new Option(prefix+cost(p),kind)
+      if(p.metallurgy===1)metalLabels.push(owner=>{option.text=prefix+cost(owner)})
       option.title=steps+' '+(lang==='de'?(steps===1?'Schritt':'Schritte'):(steps===1?'step':'steps'))
       select.add(option)
     }
@@ -834,7 +853,11 @@ function refresh(){
     button.title=(hint[gate]??hint.line)[de?0:1]
   }
   if(e.type==='villager'){
-    const build=kind=>action(kind,names[kind]+' · '+priceLabel(kind),()=>beginBuild(kind))
+    const build=kind=>{
+      const label=()=>names[kind]+' · '+priceLabel(kind)
+      const button=action(kind,label(),()=>beginBuild(kind))
+      if(p.metallurgy===1)metalLabels.push(()=>{button.firstElementChild.textContent=label()})
+    }
     build('settlement')
     build('house')
     if(units.every(u=>u.type==='villager'))action('populate',t('Besiedeln'),()=>{

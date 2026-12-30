@@ -1,14 +1,15 @@
+import {metallurgyPreset,validShift} from '../web/metallurgy.js'
 import {validQueueEdit} from '../web/production.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
-import {buildTicks} from '../web/construction.js'
+import {buildTicks,buildPrice} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
 import {validForts} from './forts.js'
 import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
-import {contenders} from './sim.js'
+import {contenders,queuePrice} from './sim.js'
 import {siegeById,siegeFor} from '../web/siege.js'
 import {validScenario} from './scenarios.js'
 import {specialist,templeTraining} from '../web/faith.js'
@@ -501,7 +502,20 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    for(const [seat,p] of snapshot.players.entries()){
+      // Old matches of the same preset have no flag in either snapshot.
+      if(p?.metallurgy!==game.players[seat]?.metallurgy||p?.metallurgy!==undefined&&
+        (p.metallurgy!==1||!metallurgyPreset(snapshot.settings?.profile,p.civilization?.preset)))
+        throw new IncompatibleSave('Ungültige Metallurgie')
+    }
     for(const entity of snapshot.entities??[]){
+      const p=snapshot.players[entity.owner]
+      if(entity.metalShift!==undefined&&(!entity.buildLeft||
+        !validShift(p,buildPrice(entity.type,p,snapshot.forts),entity.metalShift)))
+        throw new IncompatibleSave('Ungültige Bauzahlung')
+      for(const job of entity.queue??[])if(job.metalShift!==undefined&&
+        (!p||!validShift(p,queuePrice(snapshot,entity.owner,job),job.metalShift)))
+        throw new IncompatibleSave('Ungültige Metallzahlung')
       const a=entity.order,n=a?.routeSlices
       if(n!==undefined&&(snapshot.marchRouting!==3||a.type!=='move'||!Number.isInteger(n)||n<1||n>31))
         throw new IncompatibleSave('Ungültiger Marschfortschritt')

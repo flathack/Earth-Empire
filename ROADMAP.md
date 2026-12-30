@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Die AoC-Vorlage Grenzmark · Skythen nutzt in neuen Partien [Metallurgie](docs/voelker.md#metallurgie) beim Bezahlen (#330). Die historische Zuordnung und der Wechselkurs bleiben als Abweichungen dokumentiert.
+
 Für [alle 44 Völker](docs/voelker.md) gibt es je einen eigenen [Gewandschnitt](docs/gewaender.md) in ausgewählten Epochen. Die [Vorschau](docs/voelker.md#bürger-vor-dem-start-ansehen) zeigt sechs Körperformen vor dem Start (#318, #324). [Ruhebewegungen, Normalmaps, Bodenkontakt, Blickwechsel und Blinzeln](docs/figuren.md) sind integriert (#317, #319, #323). Die weitere Ausarbeitung realistischer Menschen bleibt Teil von #85.
 
 [Großkarten](docs/grosskarten.md) mit 768 und 1024 m Seitenlänge ergänzen alle sieben Landschaften (#316). Freie Platzierung bleibt erhalten. Neue Großkarten prüfen Kontakte in Metern. Die [Wegsuche für mehrere Armeen](docs/umwege.md) nutzt gespeicherte Geländeprüfungen und verteilt blockierte Märsche auf mehrere Takte (#320, #322). Bis zu 16 Soldaten nutzen gemeinsame Teilwege (#325). Rust verteilt die Suche für Einzelziele auf mehrere Takte (#327). Der [Mehrraumtest](docs/raumlast.md) wird in #329 um längere Partien ergänzt.
