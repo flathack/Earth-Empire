@@ -24,8 +24,8 @@ export function example(){
     objects:[],rules:[rule({when:'citizens',need:5}),rule({then:'defeat',at:1800})]})
   return {version:1,chapters:[template(),second]}
 }
-export function scenarioSettings(s){
-  const map=s.terrain===-1?{}:{mapType:'generated',mapPlayers:2,terrainKind:s.terrain,mapSize:s.size,seed:s.seed}
+export function scenarioSettings(s,terrainVersion=kernel.terrain_version()){
+  const map=s.terrain===-1?{}:{mapType:'generated',mapPlayers:2,terrainVersion,terrainKind:s.terrain,mapSize:s.size,seed:s.seed}
   return settingsFor({...map,profile:s.profile,startEpoch:s.age,difficulty:'medium'},'solo',2)
 }
 function input(data,max=524288){

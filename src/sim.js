@@ -225,6 +225,16 @@ function sides(game){
 }
 
 export function command(game,owner,cmd,chainStart) {
+  return applyCommand(game,owner,cmd,chainStart)
+}
+
+// Replay-only quote. No packet field can select the historical price.
+export function legacyDockCommand(game,owner,cmd){
+  const price={food:kernel.legacy_dock_repair_cost(0),gold:kernel.legacy_dock_repair_cost(1)}
+  return applyCommand(game,owner,cmd,undefined,price)
+}
+
+function applyCommand(game,owner,cmd,chainStart,dockPrice) {
   if (game.winner !== null) return 'finished'
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
   const eligible=commandSeats(game)
@@ -325,7 +335,7 @@ export function command(game,owner,cmd,chainStart) {
     const index=type==='cancel'?0:cmd.index
     const job=site.queue?.[index]
     if(units.length!==1||!job||job.kind!==kind)return 'site'
-    return refund(p,site.queue,index,cmd,queuePrice(game,owner,job))
+    return refund(p,site.queue,index,cmd,kind==='spaceDockRepair'&&dockPrice?dockPrice:queuePrice(game,owner,job))
   }
   if(kind==='hunter'&&(type==='train'||type==='upgrade'))return orderHunter(game,owner,units,type==='upgrade',batch)
   if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&hasRefits(game.transport)||kind==='warRaft'&&game.navy===2)){
@@ -415,7 +425,8 @@ export function command(game,owner,cmd,chainStart) {
     const training=clergy??(troop&&!troop.hero?troopTraining(p,troop):troop)
     const ticks=civilian?.ticks??training?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
-    const price=civilian?.price??training?.price??next?.price??tech?.price??costs[job]
+    const price=job==='spaceDockRepair'&&dockPrice?dockPrice:
+      civilian?.price??training?.price??next?.price??tech?.price??costs[job]
     const details=troop?{unit:troop.id,paid:training.price}:clergy?{paid:clergy.price}:
       civilian&&(!ferry||hasRefits(game.transport))?{paid:civilian.price}:undefined
     return enqueue(p,site.queue,slot,entry,price,{batch,unique:!!troop?.hero,places,free,details})
