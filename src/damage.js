@@ -36,6 +36,13 @@ register([14],10,39,missile,{1:5,2:4})
 register([144],10,39,missile,{1:5,2:4,3:12})
 register([104],6,31,gun,{1:8,2:6,5:4})
 register([105],6,31,gun,{1:13,2:4,3:17,5:4})
+for(const {object,gear,attack} of siege){
+  if(gear!=='field-gun')continue
+  const attackClass=kernel.gun_class(object),family=kernel.gun_family(object)
+  if(!attackClass||!family)throw new Error('Missing gun combat profile '+object)
+  const armor=Array.from({length:6},(_,weapon)=>kernel.gun_armour(object,weapon))
+  combat.set(object,{power:attack,attackClass,family,weapon:gun,armor,fieldGun:true})
+}
 register([32], 38, 36, missile)
 register([1], null, 6, missile)
 register([216], null, 23, missile)
@@ -131,8 +138,9 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   if (!attacker || !target || attacker.attackClass === null) return 0
   const { attack = attacker.power, armor = target.armor[attacker.weapon] ?? 0,
     rounding = 'nearest', morale = 0, moraleLimit = 10 } = options
-  const percent = attacker.attackClass===6||attacker.attackClass===10
-    ? kernel.launcher_percent(attacker.attackClass,target.family,targetObjectID)
+  const percent = attacker.fieldGun||attacker.attackClass===6||attacker.attackClass===10||
+    target.family===4||target.family===11||target.family===53
+    ? kernel.gun_percent(attacker.attackClass,target.family,targetObjectID)
     : familyPercent(target.family, attacker.attackClass)
   if (!percent || attack <= 0 || ![attack, armor, morale, moraleLimit].every(Number.isFinite)) return 0
   // The host chooses the profile. Status and height are explicit probes,

@@ -336,20 +336,44 @@ impl Catalogue {
         }) {
             return Err("invalid siege workshop".into());
         }
-        for (id, object, family, from, previous) in [
-            ("ram", 102, 30, 4, None),
-            ("heavy-ram", 287, 30, 6, Some("ram")),
-            ("catapult", 104, 31, 4, None),
-            ("trebuchet", 105, 31, 6, Some("catapult")),
-            ("stone-thrower", 14, 39, 4, None),
-            ("ballista", 144, 39, 6, Some("stone-thrower")),
+        for (id, object, family, from, to, previous) in [
+            ("ram", 102, 30, 4, 6, None),
+            ("heavy-ram", 287, 30, 6, 6, Some("ram")),
+            ("catapult", 104, 31, 4, 6, None),
+            ("trebuchet", 105, 31, 6, 6, Some("catapult")),
+            ("stone-thrower", 14, 39, 4, 6, None),
+            ("ballista", 144, 39, 6, 6, Some("stone-thrower")),
+            ("basilisk", 141, 31, 7, max, None),
+            ("serpentine", 107, 31, 9, max, Some("basilisk")),
+            ("howitzer", 602, 31, 10, max, Some("serpentine")),
+            ("paladin", 603, 31, 13, max, Some("howitzer")),
+            ("culverin", 106, 11, 7, 9, None),
+            ("bronze-cannon", 142, 11, 9, 9, Some("culverin")),
+            ("bombard", 187, 53, 8, max, None),
+            ("artillery", 143, 53, 10, max, Some("bombard")),
+            ("colossus", 101, 53, 13, max, Some("artillery")),
+            ("at-57", 91, 4, 10, max, None),
+            ("at-120", 18, 4, 12, max, Some("at-57")),
+            ("thor", 248, 4, 13, max, Some("at-120")),
+            ("hercules", 174, 4, 14, max, Some("thor")),
         ] {
             let price = |upgrade| {
-                let cost = siege::siege_cost(object, upgrade);
-                Cost {
-                    gold: cost,
-                    wood: cost,
-                    ..Default::default()
+                if from >= 7 {
+                    let cost = |resource| siege::gun_cost(object, upgrade, resource);
+                    Cost {
+                        food: cost(0),
+                        wood: cost(1),
+                        gold: cost(2),
+                        iron: cost(3),
+                        ..Default::default()
+                    }
+                } else {
+                    let cost = siege::siege_cost(object, upgrade);
+                    Cost {
+                        gold: cost,
+                        wood: cost,
+                        ..Default::default()
+                    }
                 }
             };
             if !self.units.iter().any(|u| {
@@ -359,7 +383,7 @@ impl Catalogue {
                     && u.family.0 == family
                     && u.price == price(false)
                     && u.from == from
-                    && u.to == 6
+                    && u.to == to
                     && u.ticks == siege::siege_ticks(object, false)
                     && match (&u.previous, &u.upgrade) {
                         (None, None) => previous.is_none(),

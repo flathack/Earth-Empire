@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1300" height="100" viewBox="0 0 1300 100">
+ <defs>
+  <linearGradient id="bronze" x2="0" y2="1">
+   <stop stop-color="#f8d898"/><stop offset=".23" stop-color="#fff3cd"/><stop offset=".54" stop-color="#bb773c"/><stop offset=".85" stop-color="#69422a"/><stop offset="1" stop-color="#e4bd7d"/>
+  </linearGradient>
+  <linearGradient id="steel" x2="0" y2="1">
+   <stop stop-color="#90a6ab"/><stop offset=".27" stop-color="#e6eddf"/><stop offset=".48" stop-color="#7a8b8b"/><stop offset=".86" stop-color="#303e47"/><stop offset="1" stop-color="#85989f"/>
+  </linearGradient>
+  <g id="wheel">
+   <circle r="18" fill="#413325" stroke="#ded0ab" stroke-width="3"/>
+   <path d="M-16 0H16M0-16V16M-12-12 12 12M-12 12 12-12" stroke="#c39563" stroke-width="3"/>
+   <circle r="6" fill="url(#bronze)"/>
+  </g>
+  <g id="carriage">
+   <path d="M6 74 28 51 71 43 75 58 10 82Z" fill="url(#bronze)"/>
+   <use xlink:href="#wheel" x="52" y="65"/>
+  </g>
+  <g id="barrel">
+   <path d="M0 0Q0-10 9-10L60-6 69-9V9L60 6 9 10Q0 10 0 0Z"/>
+   <ellipse cx="69" rx="3" ry="9" fill="#302b28" stroke="#dec99a" stroke-width="2"/>
+   <path d="M11-11V11M24-10V10M59-7V7" stroke="#403224" stroke-width="3"/>
+  </g>
+  <g id="track">
+   <path d="M6 60 19 52H79L94 60 82 79H18Z" fill="#26353b" stroke="#bbb693" stroke-width="4"/>
+   <path d="M22 66H79" stroke="url(#steel)" stroke-width="12" stroke-dasharray="10 5"/>
+   <path d="M6 55 18 42H67L92 55Z" fill="#adac82"/>
+  </g>
+  <g id="shield">
+   <path d="M5 74 48 53V26H67L76 60 8 81Z" fill="url(#steel)" stroke="#c7d2ab" stroke-width="2"/>
+   <circle cx="51" cy="67" r="15" fill="#313b40" stroke="#969681" stroke-width="5"/>
+   <circle cx="51" cy="67" r="6" fill="#bec292"/>
+  </g>
+  <g id="rocket"><path d="M0 0H44L58 7 44 14H0L6 7Z" fill="url(#steel)"/><path d="M43 0 58 7 43 14Z" fill="#de6e40"/></g>
+ </defs>
+ <g fill="url(#bronze)">
+  <use xlink:href="#barrel" transform="translate(22 51) rotate(-21) scale(1 1.4)"/><use xlink:href="#carriage"/>
+  <use xlink:href="#barrel" transform="translate(112 52) rotate(-15) scale(1.16 .92)" fill="url(#steel)"/><use xlink:href="#carriage" x="100"/>
+  <use xlink:href="#barrel" transform="translate(236 49) rotate(-35) scale(.9 1.2)" fill="url(#steel)"/><use xlink:href="#shield" x="200"/>
+  <use xlink:href="#track" x="300"/><path d="M317 46V22H356L366 46Z" fill="#859268"/><use xlink:href="#barrel" transform="translate(348 32) rotate(-13) scale(.68 .7)" fill="url(#steel)"/>
+  <use xlink:href="#barrel" transform="translate(411 47) rotate(-6) scale(1.18 .72)"/><use xlink:href="#carriage" x="400"/>
+  <use xlink:href="#barrel" transform="translate(514 43) rotate(-8) scale(1.1 1.1)"/><use xlink:href="#carriage" x="500"/>
+  <use xlink:href="#barrel" transform="translate(624 58) rotate(-32) scale(.85 1.9)"/><path d="M608 78 634 54H677L687 78Z"/><use xlink:href="#wheel" x="627" y="67"/>
+  <use xlink:href="#barrel" transform="translate(728 55) rotate(-41) scale(1.1 .82)" fill="url(#steel)"/><use xlink:href="#carriage" x="700"/>
+  <use xlink:href="#track" x="800"/><path d="M817 46 837 18 864 37 859 46Z" fill="url(#steel)"/><path d="M843 36 888 14M852 43 895 23" stroke="#77e1f3" stroke-width="7"/>
+  <use xlink:href="#shield" x="900"/><use xlink:href="#barrel" transform="translate(929 45) scale(.93 .52)" fill="url(#steel)"/>
+  <use xlink:href="#shield" x="1000"/><use xlink:href="#barrel" transform="translate(1020 43) rotate(-10) scale(1 .9)" fill="url(#steel)"/>
+  <use xlink:href="#shield" x="1100"/><use xlink:href="#rocket" transform="translate(1131 36) rotate(-19)"/>
+  <use xlink:href="#track" x="1200"/><use xlink:href="#rocket" transform="translate(1219 27) rotate(-20)"/><use xlink:href="#rocket" transform="translate(1232 36) rotate(-20)"/>
+ </g>
+</svg>

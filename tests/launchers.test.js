@@ -4,6 +4,7 @@ import {command,step,createGame} from '../src/sim.js'
 import {checkSave,encodeMatch,IncompatibleSave} from '../src/saves.js'
 import {checksum,recordFrom,recordOrder,replay} from '../src/replay.js'
 import {updateVision,playerView} from '../src/visibility.js'
+import {siegeById} from '../web/siege.js'
 import {productionOptions} from '../web/army.js'
 
 const build={type:'build',kind:'siege',ids:[3,4,5,6],x:-19.79166,z:7.61284}
@@ -54,9 +55,15 @@ for(const profile of ['EE','AoC']){
       checkSave({game,seats:['a','b'],version:1})
     })
   }
-  for(const [start,unit,price,ticks,hit] of [[4,'catapult',150,100,298],[6,'trebuchet',150,110,525],
-    [4,'stone-thrower',160,100,65],[6,'ballista',160,100,75]]){
-    test(profile+' '+unit+' saves and replays a stone in flight',()=>{
+  for(const [unit,hit] of Object.entries({
+    catapult:298,trebuchet:525,'stone-thrower':65,ballista:75,
+    basilisk:508,serpentine:718,howitzer:900,paladin:1530,culverin:80,'bronze-cannon':90,
+    bombard:490,artillery:612,colossus:700,'at-57':18,'at-120':22,thor:26,hercules:31
+  })){
+    const {from:start,ticks,price}=siegeById.get(unit)
+    const direct=['at-57','at-120'].includes(unit)
+    const splash=['catapult','trebuchet','stone-thrower','ballista','culverin','bronze-cannon','bombard','artillery'].includes(unit)
+    test(profile+' '+unit+' trains, fires and replays a workshop attack',()=>{
       const game=make(profile,start),fog=updateVision(game)
       const data={game,fog,version:1,seats:['a','b'],replay:recordFrom(game,fog)}
       const send=(owner,cmd)=>{
@@ -70,12 +77,21 @@ for(const profile of ['EE','AoC']){
       const tick=()=>{step(game);data.fog=updateVision(game,data.fog)}
       while((site.buildLeft||wall.buildLeft)&&game.tick<300)tick()
       send(0,{type:'train',ids:[site.id],kind:unit})
-      assert.deepEqual(site.queue[0].paid,{wood:price,gold:price})
+      assert.deepEqual(site.queue[0].paid,price)
+      const forged=structuredClone(game)
+      forged.entities.find(e=>e.id===site.id).queue[0].paid.stone=1
+      assert.throws(()=>checkSave({game:forged,version:1,seats:['a','b']}),IncompatibleSave)
       for(let i=0;i<ticks;i++)tick()
       const gun=game.entities.at(-1),hp=wall.hp
       assert.equal(gun.unit,unit)
       send(0,{type:'attack',ids:[gun.id],target:wall.id})
-      while(!game.projectiles&&game.tick<550)tick()
+      while(!gun.shot&&game.tick<550)tick()
+      if(direct){
+        assert.equal(game.projectiles,undefined)
+        assert.equal(wall.hp,hp-hit)
+        assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+        return
+      }
       const shot=game.projectiles[0]
       assert.equal(wall.hp,hp)
       assert.equal(playerView(game,0,data.fog[0]).entities.find(e=>e.id===gun.id).shot.target,wall.id)
@@ -92,7 +108,7 @@ for(const profile of ['EE','AoC']){
         Object.assign(u,{order:null,x:shot.x+offset,z:shot.z,hp:500,maxHp:500})
       }
       advance(blast,shot.due-blast.tick)
-      assert.ok(enemy.hp<500)
+      assert.equal(enemy.hp<500,splash)
       assert.equal(friend.hp,500)
       assert.equal(far.hp,500)
       while(game.tick<shot.due){tick();step(copy.game)}
@@ -101,4 +117,55 @@ for(const profile of ['EE','AoC']){
       assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
     })
   }
+}
+
+for(const profile of ['EE','AoC']){
+  test(profile+' siege v2 forbids gun production and v3 retains early workshop lines',()=>{
+    for(const start of [7,8,9,10,11,12,13,14,...(profile==='AoC'?[15]:[])]){
+      const game=make(profile,start)
+      game.siege=2
+      assert.equal(command(game,0,build),'epoch')
+      assert.deepEqual(productionOptions(game.settings,game.players[0],'siege',2).train,[])
+      game.siege=3
+      assert.equal(command(game,0,build),null)
+      const options=productionOptions(game.settings,game.players[0],'siege',3)
+      assert.deepEqual(options.upgrade,[])
+      assert.deepEqual(options.train.map(u=>u.id),[
+        start<9?'basilisk':start<10?'serpentine':start<13?'howitzer':'paladin',
+        ...(start<10?[start===9?'bronze-cannon':'culverin']:[]),
+        ...(start>=8?[start<10?'bombard':start<13?'artillery':'colossus']:[]),
+        ...(start>=10?[start<12?'at-57':start<13?'at-120':start<14?'thor':'hercules']:[])
+      ])
+    }
+  })
+
+  test(profile+' a paid queue outlasts two upgrades and still refunds the initial order',()=>{
+    const game=make(profile,7),p=game.players[0]
+    assert.equal(command(game,0,build),null)
+    const a=game.entities.at(-1)
+    advance(game,160)
+    assert.equal(command(game,0,{...build,x:-35,z:32}),null)
+    const b=game.entities.at(-1)
+    advance(game,400)
+    const order=(site,type,kind)=>command(game,0,{type,kind,ids:[site.id]})
+    for(let i=0;i<5;i++)assert.equal(order(a,'train','basilisk'),null)
+    p.epoch=10
+    assert.equal(order(b,'upgrade','howitzer'),'epoch')
+    for(const next of ['serpentine','howitzer']){
+      assert.equal(order(b,'upgrade',next),null)
+      advance(game,160)
+    }
+    const save={game,version:1,seats:['a','b']}
+    assert.equal(a.queue.at(-1).unit,'howitzer')
+    assert.equal(a.queue.at(-1).trainedAs,'basilisk')
+    checkSave(save)
+    const bad=structuredClone(save)
+    bad.game.players[0].upgrades=bad.game.players[0].upgrades.filter(u=>u!=='serpentine')
+    assert.throws(()=>checkSave(bad),IncompatibleSave)
+    const {wood,iron}=p
+    assert.equal(order(a,'cancel','soldier'),null)
+    assert.deepEqual([p.wood,p.iron],[wood+170,iron+170])
+    game.siege=2
+    assert.throws(()=>checkSave(save),IncompatibleSave)
+  })
 }

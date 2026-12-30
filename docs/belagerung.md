@@ -1,8 +1,8 @@
 # Belagerungswerkstatt
 
-In einer neuen freien Partie in Epoche IV, V oder VI Bürger auswählen und die **Belagerungswerkstatt** für 275 Holz auf freiem Land platzieren. Die Vorschau und der Server verwenden die Weltkoordinaten ohne Raster. Die Werkstatt hat 1.250 Grund-LP und benötigt 110 Arbeitstakte. Mehrere Bürger können gleichzeitig bauen.
+In einer neuen freien Partie ab Epoche IV Bürger auswählen und die **Belagerungswerkstatt** für 275 Holz auf freiem Land platzieren. Die Vorschau und der Server verwenden die Weltkoordinaten ohne Raster. Die Werkstatt hat 1.250 Grund-LP und benötigt 110 Arbeitstakte. Mehrere Bürger können gleichzeitig bauen.
 
-In der fertigen Werkstatt einen Rammbock ausbilden, anschließend das Gerät auswählen und ein gegnerisches Gebäude rechts anklicken. Einheiten und andere Rammböcke sind keine gültigen Ziele. Beim Angriff misst die Simulation die Entfernung bis zum Rand des Ziels. Der Balken trifft direkt. Pfeile der einfachen Bogenschützen wirken gegen die Zielfamilie 30 mit zehn Prozent des Grundschadens. Die Waffengattung, Rüstung und Moral fließen zusätzlich in die Berechnung ein.
+Bis einschließlich VI in der fertigen Werkstatt einen Rammbock ausbilden, anschließend das Gerät auswählen und ein gegnerisches Gebäude rechts anklicken. Einheiten und andere Rammböcke sind keine gültigen Ziele. Beim Angriff misst die Simulation die Entfernung bis zum Rand des Ziels. Der Balken trifft direkt. Pfeile der einfachen Bogenschützen wirken gegen die Zielfamilie 30 mit zehn Prozent des Grundschadens. Die Waffengattung, Rüstung und Moral fließen zusätzlich in die Berechnung ein.
 
 | Gerät | Ab Epoche | Holz | Gold | Ausbildung | LP | Angriff | Reichweite |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -27,11 +27,11 @@ Die lokalen Kampfwerte in EE und AoC ordnen die Objekte 104 und 105 der Angriffs
 
 Die lokale Gold Edition liefert in beiden Profilen die Werkstatt 63, Geräte 102 und 287, die Aufwertung 737, Angriffsklasse 19 und Verbesserungsprofil 12. Der [Rust-Kern](../crates/earth-sim/src/siege.rs) verwendet den beschleunigten Spieltakt. Auf eine Mauer mit 450 LP entfallen ohne Reparatur vier beziehungsweise drei Treffer im Abstand von acht Takten. Die Zeitwerte, 0,25 m Fahrt je Takt und die Sicht gemäß Flussregeln sind noch im laufenden Original abzugleichen.
 
-Neue freie Partien nutzen `siege` in Version 2. Version 1 behält das Angebot mit zwei Rammböcken. Ältere Spielstände und Kapitel bleiben unverändert. Ab VII endet die Ausbildung von Rammböcken. Die Werkstatt ist dort vorläufig nicht neu baubar, weil spätere Geschützlinien noch fehlen (#253). Vorhandene Geräte bleiben steuerbar. Bedienmannschaften und eigene Zerstörungseffekte sind offen (#254).
+Neue freie Partien nutzen `siege` in Version 3. Version 2 behält das Angebot mit Wurfmaschinen bis VI, Version 1 die zwei Rammböcke. Ältere Spielstände und Kapitel bleiben unverändert. Ab VII endet die Ausbildung von Rammböcken. Die Werkstatt bleibt bis XIV in EE und bis XV in AoC baubar. Vorhandene Geräte bleiben steuerbar. Bedienmannschaften und eigene Zerstörungseffekte sind offen (#254).
 
 ## Reproduzieren
 
-Nach `npm run build:kernel` prüfen `node --test tests/ram.test.js tests/launchers.test.js tests/launcher-*.test.js tests/ram-model.test.js tests/siege-workshop.test.js` beide Profile. Die Versuche umfassen Mauern, Tore, Türme, Aufwertungen, Erstattungen und Spielstände. Der lokale Abgleich mit `node tools/check-damage.mjs` vergleicht 2.940 beziehungsweise 3.050 Angriffs- und Zielpaare mit den privaten Tabellen. Der [Katalogtest](regelkatalog.md) prüft zusätzlich die Typwechsel.
+Nach `npm run build:kernel` prüfen `node --test tests/ram.test.js tests/launchers.test.js tests/launcher-*.test.js tests/gun*.test.js tests/ram-model.test.js tests/siege-workshop.test.js` beide Profile. Die Versuche umfassen Mauern, Tore, Türme, Aufwertungen, Erstattungen und Spielstände. Der lokale Abgleich mit `node tools/check-damage.mjs` vergleicht 4.526 beziehungsweise 4.662 Angriffs- und Zielpaare mit den privaten Tabellen. Der [Katalogtest](regelkatalog.md) prüft zusätzlich die Typwechsel.
 
 `node tests/ram-live.mjs` startet gegen Docker zwei Chromium-Clients je Partie. Die erste Seite lädt während der Ausbildung neu. Die zweite Seite baut eine Mauer. Nach deren Zerstörung zoomt die erste Seite auf die Werkstatt und zählt drei Sekunden lang die Renderaufrufe. Unter Linux mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D bei 1920 × 1080 ergaben sich 58,7 Aufrufe/s in [EE](bilder/belagerung/EE-strike.jpg) und 60,0 in [AoC](bilder/belagerung/AoC-strike.jpg). Die beiden kleinen Szenen geben keine Auskunft über große Schlachten. Die Spielstände bei Takt 262 und 250 stimmten mit den jeweiligen Replays überein.
 
@@ -39,13 +39,40 @@ Mit `node tests/ram-live.mjs --launchers` fahren die vier Geräte vor dem Schuss
 
 ## Geschützlinien ab VII
 
-Die Techniklinks der Werkstatt und die Typwechsel der beiden lokalen Editionen liefern folgende Kandidaten für #253. Freischaltungen, Endepochen und mögliche Sonderfälle müssen vor der Umsetzung geprüft werden.
+In der Werkstatt eine Linie auswählen. Bei einem späten Spielstart steht die zur Epoche passende Stufe direkt bereit. Wer im laufenden Spiel aufsteigt, kauft die Schritte der Reihe nach. So muss vor der Haubitze erst die Serpentine freigeschaltet werden. Eine zweite Werkstatt kann währenddessen ausbilden. Aufträge behalten ihre ursprüngliche Zahlung und Dauer, auch wenn sie mehrere Aufwertungen überdauern.
 
 | Linie | Erster Eintrag | Spätere Einträge |
 | --- | --- | --- |
 | Belagerung | VII Basilisk | IX Serpentine, X Haubitze, XIII Paladin |
 | Feldgeschütze | VII Feldschlange | IX Bronzekanone |
-| Artillerie | VIII Bombarde | X Artillerie, XIII Colossus |
-| Panzerabwehr | X 57 mm | XII 120 mm, XIII Thor, XIV Hercules |
+| Artillerie | VIII Bombarde | X Artillerie, XIII Koloss |
+| Panzerabwehr | X 57 mm | XII 120 mm, XIII Thor, XIV Herkules |
+
+| Linie | Ausbildung | Dauer | Kosten pro Aufwertung in Reihenfolge | Dauer je Stufe |
+| --- | --- | ---: | --- | ---: |
+| Belagerung | 170 Holz, 170 Eisen | 11 s | je 85, 65, 160 Holz und Eisen | 16 s |
+| Feldgeschütze | 200 Holz, 175 Eisen | 11 s | 105 Holz, 105 Eisen | 16 s |
+| Artillerie | 200 Holz, 200 Eisen | 12 s | je 85, 145 Holz und Eisen | 18 s |
+| Panzerabwehr | 70 Holz, 55 Gold | 8 s | je 160, 115, 120 Nahrung und Gold | 12 s |
+
+Feldschlange, Bronzekanone, Bombarde und Artillerie haben Flächenschaden. Die beiden ersten Panzerabwehrkanonen treffen sofort. Die übrigen Geschütze feuern auf einen festen Punkt und treffen nur das anvisierte Ziel, wenn es bei der Ankunft noch dort steht. Der Koloss verschießt einen Impuls, Thor und Herkules Raketen. Auf dem Transportboot belegen Panzerabwehrgeschütze einen Platz, alle anderen Geschütze zwei.
+
+Die [statischen Daten](regelkatalog.md) enthalten widersprüchliche Epochenangaben. Feldschlange und Bronzekanone bleiben vorläufig bis einschließlich IX verfügbar, der Paladin beginnt in XIII. #257 verfolgt die Gegenprobe im Original einschließlich Flugtempo und Flächenwirkung. Die Modelle verwenden drei Detailstufen und animierten Rückstoß. Der Mündungsversatz am Hang ist angenähert.
 
 Für den AoC-Skorpion (#255) und Belagerungstürme in IV und VI (#256) ist noch offen, ob die Einträge im regulären Spiel verfügbar sind.
+
+## Docker-Prüfung der Geschütze
+
+`node tests/ram-live.mjs --guns` startet je Partie zwei Clients, baut die Werkstatt per Maus und lädt den ersten Client während der Ausbildung neu. Nach einer Fahrt auf freie Fläche beschießt das Geschütz eine gegnerische Mauer mit 450 LP. Beide Clients müssen deren Zerstörung bestätigen. Der Test prüft Anzahl und zeitlichen Abstand der Schüsse. Die gespeicherten Zustände wurden zusätzlich per Replay bis zum angegebenen Takt nachgerechnet.
+
+| Aufnahme | Profil | Epoche | Schüsse | Renderaufrufe/s | Replay-Takt |
+| --- | --- | --- | ---: | ---: | ---: |
+| [Basilisk](bilder/belagerung/basilisk-close.jpg) | EE | VII | 1 | 57,3 | 271 |
+| [Bronzekanone](bilder/belagerung/bronze-cannon-close.jpg) | AoC | IX | 5 | 59,4 | 370 |
+| [Artillerie](bilder/belagerung/artillery-close.jpg) | EE | X | 1 | 57,9 | 285 |
+| [Herkules](bilder/belagerung/hercules-close.jpg) | AoC | XV | 15 | 58,2 | 356 |
+| [Paladin](bilder/belagerung/paladin-close.jpg) | EE | XIII | 1 | 60,0 | 279 |
+
+Linux, Chromium 151 mit Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D, 1920 × 1080. Messdauer je drei Sekunden nach dem Gefecht, zeitweise parallel zu weiteren Tests. Die Werkstatt braucht noch eine zur Epoche passende Architektur (#258).
+
+`EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/gun-restart.mjs` prüft zusätzlich einen vollständigen Rust-Serverneustart während der Ausbildung des Basilisken und des Herkules. Bei beiden blieben Restzeit, Kosten und Replay erhalten.

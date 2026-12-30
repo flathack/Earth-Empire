@@ -73,6 +73,14 @@ const families={
     states:['complete','damaged','destroyed'],
     variants:['catapult','trebuchet','stone-thrower','ballista'],
   },
+  'field-gun':{
+    builder:'gunModel',module:'web/gun-model.js',epochAware:true,deathAware:true,
+    materials:['wood, leather, bronze, iron, steel, rubber, painted steel and team colour','castShadow/receiveShadow'],
+    animations:['roll','fire','reload','death'],
+    states:['complete','damaged','destroyed'],
+    variants:['basilisk','serpentine','howitzer','paladin','culverin','bronze-cannon','bombard',
+      'artillery','colossus','at-57','at-120','thor','hercules'],
+  },
   lodge:{
     builder:'lodgeModel',module:'web/lodges.js',epochAware:true,
     materials:['lodge PBR material with vertex-coloured additions and team banner','castShadow/receiveShadow'],
@@ -123,7 +131,7 @@ function buildingEpochs(profile){
     wall:[3,max],gate:[3,max],tower:[1,max],
     ...Object.fromEntries(wonderTypes.map(type=>[type,[3,max]])),
     dock:[2,max],house:[1,max],settlement:[1,max],capital:[1,max],
-    barracks:[1,max],archery:[2,6],siege:[4,6],town:[1,max],
+    barracks:[1,max],archery:[2,6],siege:[4,max],town:[1,max],
     farm:[3,max],granary:[3,max],temple:[1,max],hospital:[3,max],university:[3,max],
   }
 }

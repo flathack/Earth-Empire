@@ -429,13 +429,13 @@ export async function view(canvas,map,onRecovered,measure){
         prev.step=state.tick;prev.x=e.x;prev.z=e.z
       }
       const weapon=e.unit&&byId.get(e.unit)
-      if(recording&&!continuous&&(weapon?.gear==='bow'||node.userData.poseRam||node.userData.poseLauncher)){
+      if(recording&&!continuous&&(weapon?.gear==='bow'||node.userData.poseRam||node.userData.poseLauncher||node.userData.poseGun)){
         delete node.userData.shot
         delete node.userData.shotCycle
       }
       const launched=e.shot?.tick===state.tick&&node.userData.shot?.tick!==state.tick
       if(launched)node.userData.shot={...e.shot,time:recording?.time??performance.now()}
-      if(node.userData.poseRam||node.userData.poseLauncher){
+      if(node.userData.poseRam||node.userData.poseLauncher||node.userData.poseGun){
         const age=e.cooldown>0?kernel.reload_ticks(weapon.interval)-e.cooldown:
           state.tick-(node.userData.shot?.tick??-Infinity)
         node.userData.impactTick=state.tick-age
@@ -870,7 +870,7 @@ export async function view(canvas,map,onRecovered,measure){
           }
         }
         const range=camera.position.distanceTo(node.position)
-        const poseMachine=node.userData.poseRam??node.userData.poseLauncher
+        const poseMachine=node.userData.poseRam??node.userData.poseLauncher??node.userData.poseGun
         if(poseMachine){
           poseMachine(range,lite,visualTick-node.userData.impactTick,terrain?.groundAt)
           if(node.visible)mounts.push(node.userData.mount)

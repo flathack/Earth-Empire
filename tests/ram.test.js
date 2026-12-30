@@ -12,11 +12,12 @@ const build={type:'build',kind:'siege',ids:[3,4,5,6],x:-19.79166,z:7.61284}
 const make=(profile,startEpoch)=>createGame(2,{profile,startEpoch,stock:'deathmatch'})
 const advance=(game,n)=>{while(n-->0)step(game)}
 
-test('siege is absent from old saves and workshop production ends after VI',()=>{
+test('siege is absent from old saves and v2 workshop production ends after VI',()=>{
   for(const epoch of [1,3,7,14,15]){
     const game=make('AoC',epoch)
+    game.siege=2
     assert.equal(command(game,0,build),'epoch')
-    assert.deepEqual(productionOptions(game.settings,game.players[0],'siege'),{train:[],upgrade:[]})
+    assert.deepEqual(productionOptions(game.settings,game.players[0],'siege',game.siege),{train:[],upgrade:[]})
   }
   const game=make('EE',4)
   delete game.siege
@@ -99,7 +100,7 @@ for(const profile of ['EE','AoC']){
             const {payload,format}=encodeMatch(data)
             const copy=JSON.parse(JSON.stringify({...payload,format}))
             checkSave(copy)
-            assert.equal(copy.format.components.siege,2)
+            assert.equal(copy.format.components.siege,3)
             assert.equal(checksum(replay(copy.replay,game.tick)),checksum(copy.game))
           }
         }

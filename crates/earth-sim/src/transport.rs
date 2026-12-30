@@ -134,7 +134,11 @@ pub extern "C" fn transport_limit(revision: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn transport_slots(revision: u32, object: u32) -> u32 {
     match (revision, object) {
-        (3..=5, 11 | 12 | 14 | 104 | 105 | 144 | 277) => 2,
+        (
+            3..=5,
+            11 | 12 | 14 | 104 | 105 | 144 | 277 | 141 | 107 | 602 | 603 | 106 | 142 | 187 | 143
+            | 101,
+        ) => 2,
         (1..=5, _) => 1,
         _ => 0,
     }
@@ -302,7 +306,9 @@ mod tests {
             assert_eq!(transport_slots(rev, 277), 1);
             assert!(!transport_room(rev, 4, 1));
         }
-        for object in [11, 12, 14, 104, 105, 144, 277] {
+        for object in [
+            11, 12, 14, 104, 105, 144, 277, 141, 107, 602, 603, 106, 142, 187, 143, 101,
+        ] {
             assert_eq!(transport_slots(3, object), 2);
         }
         assert_eq!(transport_slots(3, 32), 1);

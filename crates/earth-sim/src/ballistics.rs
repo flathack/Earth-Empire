@@ -1,7 +1,13 @@
 //! Scenario revision 1. Catalogue object IDs, metres and 10 Hz ticks.
 //! Shell velocity and falloff are provisional pending full-match measurements.
+fn projectile(object: u32) -> bool {
+    explosive(object) || matches!(object, 141 | 107 | 602 | 603 | 101 | 248 | 174)
+}
 fn explosive(object: u32) -> bool {
-    matches!(object, 676 | 152 | 219 | 657 | 92 | 14 | 104 | 105 | 144)
+    matches!(
+        object,
+        676 | 152 | 219 | 657 | 92 | 14 | 104 | 105 | 144 | 106 | 142 | 187 | 143
+    )
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -26,7 +32,7 @@ pub extern "C" fn reload_ticks(interval: f64) -> u32 {
 /// Zero means a direct hit. Even point-blank shells land on a later tick.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn flight_ticks(object: u32, distance: f64) -> u32 {
-    if !explosive(object) || !distance.is_finite() || distance < 0.0 {
+    if !projectile(object) || !distance.is_finite() || distance < 0.0 {
         return 0;
     }
     (distance / 2.0).ceil().max(1.0) as u32
@@ -224,12 +230,12 @@ pub extern "C" fn blast_divisor(
     distance: f64,
     radius: f64,
 ) -> u32 {
-    if !hostile || !explosive(object) || distance < 0.0 || radius < 0.0 {
+    if !hostile || !projectile(object) || distance < 0.0 || radius < 0.0 {
         return 0;
     }
     if primary && distance <= radius {
         1
-    } else if distance <= radius + SPLASH {
+    } else if explosive(object) && distance <= radius + SPLASH {
         2
     } else {
         0
@@ -333,6 +339,23 @@ mod tests {
             })
             .collect();
         assert_eq!(hits, [0, 2]);
+    }
+
+    #[test]
+    fn gun_projectiles_distinguish_direct_hits_shells_and_splash() {
+        for object in [91, 18] {
+            assert_eq!(flight_ticks(object, 6.), 0);
+        }
+        for object in [141, 107, 602, 603, 101, 248, 174, 106, 142, 187, 143] {
+            assert_eq!(flight_ticks(object, 6.), 3);
+            assert_eq!(blast_divisor(object, true, true, 0., 0.4), 1);
+            assert_eq!(blast_divisor(object, false, true, 0., 0.4), 0);
+            let area = matches!(object, 106 | 142 | 187 | 143);
+            assert_eq!(
+                blast_divisor(object, true, false, 1., 0.4),
+                if area { 2 } else { 0 }
+            );
+        }
     }
 
     #[test]

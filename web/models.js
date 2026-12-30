@@ -12,6 +12,7 @@ import {outcrop} from './outcrops.js'
 import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
 import {launcherModel} from './launcher-model.js'
+import {gunModel} from './gun-model.js'
 import {ramModel} from './ram-model.js'
 import {siegeWorkshopModel} from './siege-workshop.js'
 import {lodgeModel} from './lodges.js'
@@ -57,6 +58,7 @@ export async function models(benchmark=false){
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch)
     if(e.type==='hospital')return hospitalModel(colors[e.owner],epoch)
     if(e.type==='siege')return siegeWorkshopModel(colors[e.owner],epoch)
+    if(e.type==='soldier'&&gear==='field-gun')return gunModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='stone-launcher')return launcherModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='ram')return ramModel(e.unit,colors[e.owner])
     if(e.type==='university')return universityModel(colors[e.owner],epoch)

@@ -18,6 +18,7 @@ pub mod faith;
 pub mod fishing;
 pub mod forts;
 pub mod gait;
+pub mod gunnery;
 pub mod harvest;
 pub mod haul;
 pub mod hunting;

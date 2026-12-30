@@ -148,13 +148,20 @@ function validSiege(game){
       if(e.type!=='siege'&&!siegeById.has(job?.unit))continue
       const u=allowed.find(t=>t.id===job?.unit)
       const previous=job?.trainedAs
-      if(previous!==undefined&&(job.kind!=='soldier'||u?.gear!=='stone-launcher'||previous!==u.previous||
-         game.settings?.startEpoch>=u.from||!game.players[e.owner].upgrades?.includes(u.id)))return false
-      const paid=previous===undefined?u:siegeById.get(previous)
+      let paid=u
+      if(previous!==undefined){
+        if(job.kind!=='soldier'||!['stone-launcher','field-gun'].includes(u?.gear)||previous===u.id)return false
+        // A queue in a second workshop can outlast several consecutive upgrades.
+        while(paid.id!==previous){
+          if(!paid.previous||game.settings?.startEpoch>=paid.from||
+             !game.players[e.owner].upgrades?.includes(paid.id))return false
+          paid=siegeById.get(paid.previous)
+        }
+      }
       const offer=job?.kind==='upgrade'?u?.upgrade:job?.kind==='soldier'?paid:null
       if(!enabled||e.type!=='siege'||!offer||job.total!==offer.ticks||!Number.isInteger(job.left)||
-        job.left<1||job.left>job.total||job.paid?.gold!==offer.price.gold||
-        job.paid?.wood!==offer.price.wood||Object.keys(job.paid).length!==2)return false
+        job.left<1||job.left>job.total||!job.paid||Object.keys(job.paid).length!==Object.keys(offer.price).length||
+        Object.entries(offer.price).some(([resource,n])=>job.paid[resource]!==n))return false
     }
   }
   return true
@@ -269,7 +276,7 @@ function validProjectiles(game){
     const unit=catalogue(game.settings.profile).byId.get(shot.unit)
     const span=Math.hypot(shot.x-shot.sx,shot.z-shot.sz)
     // A dock can be targeted at the shore, up to 4 m from its 2 m footprint.
-    if(!unit||unit.gear==='stone-launcher'&&game.siege!==2)return false
+    if(!unit||siegeById.has(unit.id)&&!siegeFor(game.siege,game.settings.profile).includes(unit))return false
     if(shot.levels!==undefined){
       if(!game.attributes||!validLevels(unit,shot.levels))return false
       const now=levels(game.settings.profile,game.players[shot.owner],unit)

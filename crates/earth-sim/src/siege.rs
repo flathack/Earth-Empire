@@ -1,8 +1,8 @@
-//! Siege v1 (rams) and v2 (stone projectiles). The first workshop lines share prices and timings across profiles.
+//! Siege v1 (rams) v2 (stones), v3 (guns). The first workshop lines share prices and timings across profiles.
 //! Prices are per resource for the equal wood and gold amounts. Workshop wood only.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_available(revision: u32, epoch: u32) -> bool {
-    matches!(revision, 1 | 2) && matches!(epoch, 4..=6)
+    matches!((revision, epoch), (1 | 2, 4..=6) | (3, 4..=15))
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_cost(object: u32, upgrade: bool) -> u32 {
@@ -20,6 +20,12 @@ pub extern "C" fn siege_cost(object: u32, upgrade: bool) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_ticks(object: u32, upgrade: bool) -> u32 {
     match (object, upgrade) {
+        (141 | 107 | 602 | 603 | 106 | 142, false) => 110,
+        (187 | 143 | 101, false) => 120,
+        (91 | 18 | 248 | 174, false) => 80,
+        (107 | 602 | 603 | 142, true) => 160,
+        (143 | 101, true) => 180,
+        (18 | 248 | 174, true) => 120,
         (14 | 104 | 144, false) => 100,
         (105, true) => 160,
         (144, true) => 150,
@@ -32,6 +38,19 @@ pub extern "C" fn siege_ticks(object: u32, upgrade: bool) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_hp(object: u32) -> u32 {
     match object {
+        141 => 360,
+        107 => 405,
+        602 => 500,
+        603 => 800,
+        106 => 215,
+        142 => 280,
+        187 => 175,
+        143 => 225,
+        101 => 300,
+        91 => 440,
+        18 => 455,
+        248 => 550,
+        174 => 680,
         104 => 160,
         105 => 215,
         14 => 180,
@@ -45,6 +64,19 @@ pub extern "C" fn siege_hp(object: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_attack(object: u32) -> u32 {
     match object {
+        141 => 145,
+        107 => 205,
+        602 => 250,
+        603 => 425,
+        106 => 80,
+        142 => 90,
+        187 => 140,
+        143 => 175,
+        101 => 200,
+        91 => 35,
+        18 => 44,
+        248 => 52,
+        174 => 62,
         104 => 85,
         105 => 150,
         14 => 65,
@@ -57,6 +89,19 @@ pub extern "C" fn siege_attack(object: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_reach(object: u32) -> f64 {
     match object {
+        141 => 8.0,
+        107 => 9.0,
+        602 => 9.0,
+        603 => 10.0,
+        106 => 7.0,
+        142 => 8.0,
+        187 => 10.0,
+        143 => 12.0,
+        101 => 14.0,
+        91 => 6.0,
+        18 => 6.0,
+        248 => 6.0,
+        174 => 6.0,
         104 => 7.,
         105 => 8.,
         14 => 5.,
@@ -69,9 +114,32 @@ pub extern "C" fn siege_reach(object: u32) -> f64 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_interval(object: u32) -> u32 {
     match object {
-        102 | 287 => 4,
-        104 | 105 => 8,
-        14 | 144 => 10,
+        102 | 287 | 91 | 18 | 248 | 174 => 4,
+        187 | 143 | 101 => 12,
+        104 | 105 | 141 | 107 | 602 | 603 => 8,
+        14 | 144 | 106 | 142 => 10,
+        _ => 0,
+    }
+}
+
+/// Resource index: food, wood, gold, iron. The AT line changes currency on upgrade.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn gun_cost(object: u32, upgrade: bool, resource: u32) -> u32 {
+    match (object, upgrade, resource) {
+        (141 | 107 | 602 | 603, false, 1 | 3) => 170,
+        (106 | 142, false, 1) => 200,
+        (106 | 142, false, 3) => 175,
+        (187 | 143 | 101, false, 1 | 3) => 200,
+        (91 | 18 | 248 | 174, false, 1) => 70,
+        (91 | 18 | 248 | 174, false, 2) => 55,
+        (107 | 143, true, 1 | 3) => 85,
+        (602, true, 1 | 3) => 65,
+        (603, true, 1 | 3) => 160,
+        (142, true, 1 | 3) => 105,
+        (101, true, 1 | 3) => 145,
+        (18, true, 0 | 2) => 160,
+        (248, true, 0 | 2) => 115,
+        (174, true, 0 | 2) => 120,
         _ => 0,
     }
 }
@@ -80,7 +148,9 @@ pub extern "C" fn siege_interval(object: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_speed(object: u32) -> f64 {
     match object {
-        102 | 105 | 287 => 0.25,
+        102 | 105 | 287 | 141 | 107 | 602 | 603 | 106 | 142 | 187 | 143 | 101 => 0.25,
+        91 | 18 => 0.3,
+        248 | 174 => 0.4,
         14 | 104 | 144 => 0.2,
         _ => 0.,
     }
@@ -124,6 +194,7 @@ mod tests {
         for era in 1..=15 {
             assert_eq!(siege_available(1, era), (4..=6).contains(&era));
             assert_eq!(siege_available(2, era), (4..=6).contains(&era));
+            assert_eq!(siege_available(3, era), era >= 4);
         }
         assert_eq!(siege_cost(102, true), 0);
         assert_eq!(siege_ticks(287, true), 120);

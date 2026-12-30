@@ -5,8 +5,9 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-const launchers=process.argv.includes('--launchers')
-const dir=launchers?'build/launchers':'build/ram'
+const guns=process.argv.includes('--guns')
+const launchers=guns||process.argv.includes('--launchers')
+const dir=guns?'build/guns':launchers?'build/launchers':'build/ram'
 await mkdir(dir,{recursive:true})
 async function run(profile,startEpoch,unit){
   const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
@@ -70,8 +71,10 @@ async function run(profile,startEpoch,unit){
     await a.evaluate(cmd=>window.play([cmd]),{type:'attack',ids:[ram().id],target:wall(0).id})
     await wait(()=>impacts.length>0)
     await shot('strike')
-    await wait(()=>!wall(1)&&!wall(0))
-    const [damage,interval]=({catapult:[298,16],trebuchet:[525,16],'stone-thrower':[65,20],ballista:[75,20],ram:[125,8],'heavy-ram':[200,8]})[unit]
+    await wait(()=>!wall(1)&&!wall(0),45000)
+    const [damage,interval]=({
+      basilisk:[508,16],'bronze-cannon':[90,20],artillery:[612,24],hercules:[31,8],paladin:[1530,16],
+      catapult:[298,16],trebuchet:[525,16],'stone-thrower':[65,20],ballista:[75,20],ram:[125,8],'heavy-ram':[200,8]})[unit]
     assert.equal(impacts.length,Math.ceil(hp/damage))
     assert.ok(impacts.slice(1).every((v,i)=>v-impacts[i]===interval))
     const map=a.locator('#map'),box=await map.boundingBox()
@@ -99,7 +102,11 @@ async function run(profile,startEpoch,unit){
   }finally{for(const p of pages)await p.close()}
 }
 try{
-  if(launchers){
+  if(guns){
+    for(const [profile,epoch,unit] of [['EE',7,'basilisk'],['AoC',9,'bronze-cannon'],['EE',10,'artillery'],['AoC',15,'hercules'],['EE',13,'paladin']]){
+      if(!process.env.PROFILE||process.env.PROFILE===profile)await run(profile,epoch,unit)
+    }
+  }else if(launchers){
     for(const [profile,epoch,unit] of [['EE',4,'catapult'],['AoC',6,'trebuchet'],['EE',4,'stone-thrower'],['AoC',6,'ballista']]){
       if(!process.env.PROFILE||process.env.PROFILE===profile)await run(profile,epoch,unit)
     }

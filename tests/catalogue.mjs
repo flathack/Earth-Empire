@@ -11,8 +11,30 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 22 buildings, 51 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 22 buildings, 52 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 22 buildings, 64 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 22 buildings, 65 units, 98 technologies, 15 ages/)
+// These independent fixtures catch accidental changes shared by the Rust
+// auditor and the WASM-backed projection, in particular the AT currency swap.
+for(const cat of source){
+  for(const [ids,price,ticks,upgrades,upgradeTicks] of [
+    [['basilisk','serpentine','howitzer','paladin'],{wood:170,iron:170},110,[85,65,160],160],
+    [['culverin','bronze-cannon'],{wood:200,iron:175},110,[105],160],
+    [['bombard','artillery','colossus'],{wood:200,iron:200},120,[85,145],180],
+    [['at-57','at-120','thor','hercules'],{wood:70,gold:55},80,[160,115,120],120],
+  ]){
+    for(const [i,id] of ids.entries()){
+      const unit=cat.units.find(u=>u.id===id)
+      assert.deepEqual(unit.price,price,id)
+      assert.equal(unit.ticks,ticks,id)
+      if(!i)continue
+      const amount=upgrades[i-1]
+      assert.deepEqual(unit.upgrade,{
+        price:ids[0]==='at-57'?{food:amount,gold:amount}:{wood:amount,iron:amount},
+        ticks:upgradeTicks,
+      },id)
+    }
+  }
+}
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
@@ -22,6 +44,15 @@ const fort=c=>c.research.find(r=>r.id==='fortification6')
 const ram=c=>c.units.find(u=>u.id==='ram')
 const heavy=c=>c.units.find(u=>u.id==='heavy-ram')
 const cases=[
+  [c=>c.units.find(u=>u.id==='basilisk').price.iron++,/invalid siege unit/],
+  [c=>c.units.find(u=>u.id==='culverin').price.wood++,/invalid siege unit/],
+  [c=>c.units.find(u=>u.id==='bronze-cannon').to=10,/invalid siege unit/],
+  [c=>c.units.find(u=>u.id==='artillery').family=31,/invalid siege unit/],
+  [c=>c.units.find(u=>u.id==='colossus').upgrade.ticks++,/invalid siege unit/],
+  [c=>c.units.find(u=>u.id==='paladin').from=12,/invalid siege unit/],
+  [c=>c.units.find(u=>u.id==='at-57').price.gold++,/invalid siege unit/],
+  [c=>c.units.find(u=>u.id==='thor').upgrade.price.food++,/invalid siege unit/],
+  [c=>c.units.find(u=>u.id==='hercules').upgrade.price.iron=1,/invalid siege unit/],
   [c=>c.units.find(u=>u.id==='catapult').family=39,/invalid siege unit/],
   [c=>c.units.find(u=>u.id==='stone-thrower').price.wood++,/invalid siege unit/],
   [c=>c.units.find(u=>u.id==='trebuchet').upgrade.ticks++,/invalid siege unit/],

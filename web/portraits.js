@@ -1,5 +1,6 @@
 import {heroes} from './warriors.js'
 const siegeTiles=['siege','ram','heavy-ram']
+const gunTiles=['basilisk','serpentine','howitzer','paladin','culverin','bronze-cannon','bombard','artillery','colossus','at-57','at-120','thor','hercules']
 const launcherTiles=['catapult','trebuchet','stone-thrower','ballista']
 // Both rule sets share the same atlases. Resolve by ID, never by translated name.
 export const portraits=[
@@ -13,7 +14,7 @@ export const portraits=[
   'machine-gun','doughboy','sniper','marine','flamethrower','bazooka',
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
   'bowman','javelin','composite-bow','pilum','crossbow','longbow',
-  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,...launcherTiles
+  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,...launcherTiles,...gunTiles
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){
@@ -24,6 +25,8 @@ export function portrait(id){
   if(siege>=0)return `url('/siege-art.svg') ${siege*50}% center / 300% 100% no-repeat`
   const launcher=launcherTiles.indexOf(id)
   if(launcher>=0)return `url('/launcher-art.svg') ${100*launcher/3}% center / 400% 100% no-repeat`
+  const gun=gunTiles.indexOf(id)
+  if(gun>=0)return `url('/gun-art.svg') ${100*gun/(gunTiles.length-1)}% center / ${gunTiles.length*100}% 100% no-repeat`
   const leader=i-portraits.indexOf('sargon')
   if(leader>=0)return `url('/strategists.svg') ${100*leader/12}% center / 1300% 100% no-repeat`
   const rank=i-portraits.indexOf('hannibal')

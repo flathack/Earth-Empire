@@ -54,7 +54,7 @@ function wheel(){
 
 export { timber,ash,hide,iron,bronze,livery,axle,track,radius,place,add,box,rod,wheel }
 
-export function chassis(template,team,shift=0){
+export function chassis(template,team,shift=0,wheelRadius=radius){
   if(typeof document!=='undefined'){
     loadFinish('wood')
     loadFinish('leather')
@@ -87,7 +87,7 @@ export function chassis(template,team,shift=0){
     const {x,y,z}=root.position
     if(lastX!==undefined){
       const step=Math.hypot(x-lastX,z-lastZ)
-      if(step<2)roll=(roll+step/radius)%(2*Math.PI)
+      if(step<2)roll=(roll+step/wheelRadius)%(2*Math.PI)
     }
     lastX=x
     lastZ=z
@@ -103,7 +103,7 @@ export function chassis(template,team,shift=0){
       for(const wheel of wheels){
         const p=wheel.position
         at.set(p.x,0,p.z).applyQuaternion(body.quaternion)
-        p.y=radius+sample(at.x,at.z)-body.position.y-at.y
+        p.y=wheelRadius+sample(at.x,at.z)-body.position.y-at.y
       }
     }
   }

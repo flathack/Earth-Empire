@@ -12,16 +12,18 @@ node --test tests/model-inventory.test.js
 
 | Profil | Objekte | Gebäude | Einheiten inkl. Bootsrefits | Epochenzeilen |
 | --- | ---: | ---: | ---: | ---: |
-| EE | 77 | 22 | 55 | 476 |
-| AoC | 78 | 22 | 56 | 516 |
+| EE | 90 | 22 | 68 | 534 |
+| AoC | 91 | 22 | 69 | 586 |
 
-Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Boote inklusive Refits (`vessel`) und Personen (`person`). Die Transportfähre nutzt dasselbe Bootsobjekt mit einer eigenen Transportvariante. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs); die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
+Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Boote inklusive Refits (`vessel`) und Personen (`person`). Die Transportfähre nutzt dasselbe Bootsobjekt mit einer eigenen Transportvariante. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs); die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 
-## Belagerungswerkstatt, Rammböcke und Wurfmaschinen
+## Belagerungswerkstatt, Rammböcke, Wurfmaschinen und Geschütze
 
 Die [Werkstatt](../web/siege-workshop.js) entsteht in drei Phasen vom Fundament über das Tragwerk mit Kran bis zum Dach. Der [Rammbock](../web/ram-model.js) fährt ab Epoche IV mit offenem Rahmen. Die schwere Variante in VI hat eine Abdeckung. Beide Modelle besitzen drehbare Räder und einen schwingenden Balken. Für die Zerstörung dient vorläufig die gemeinsame Kippanimation. Eigene Trümmer und eine animierte Bedienmannschaft stehen noch aus.
 
 Ab Epoche IV stehen Katapult und Steinwerfer zur Verfügung. In Epoche VI kommen Tribok und Balliste als Aufwertungen hinzu. Die vier [Wurfmaschinen](../web/launcher-model.js) teilen sich die Modellfamilie `stone-launcher`. Katapult und Steinwerfer haben unterschiedlich lange Wurfarme. Beim Tribok bewegen sich zusätzlich Gegengewicht und Schleuder. Die Balliste führt den Stein auf einem Schlitten, die Sehne folgt beiden Wurfarmen. Das [gemeinsame Fahrgestell](../web/siege-chassis.js) liefert Räder und Materialien auch für die Rammböcke. Das Inventar erfasst Radbewegung, Abschuss, Nachladen und Zerstörung für jeden Typ.
+
+Die 13 [Geschütze](../web/gun-model.js) der Familie `field-gun` verwenden ab VII vier Fahrgestelle. Die frühen Kanonen tragen ihre Rohre auf Holzlafetten. Die Bombarde steht auf einem niedrigen Bett. Artillerie, Haubitze und die beiden Panzerabwehrkanonen haben Spreizlafetten und Gummireifen. Die späteren Fahrzeuge tragen Geschütze oder Raketenwerfer auf einem gepanzerten Rumpf. Die Varianten unterscheiden sich in Rohrlänge, Kaliber, Neigung und Material. Der sichtbare Rückstoß verändert den simulierten Zielpunkt nicht. Das Inventar zählt alle möglichen Ausbildungsstufen einer Epoche, auch wenn ein Spieler nach einer Aufwertung nur noch die höhere Stufe ausbilden kann.
 
 ## Bootsrefits
 

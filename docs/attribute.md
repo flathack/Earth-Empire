@@ -16,13 +16,13 @@ Ein Beispiel aus der Flusssiedlung in Epoche III. Die erste Lebenspunkte-Stufe f
 
 Ab Version 2 verwenden Bogenreiter, Streitwagen und Elefanten das Verbesserungsprofil 45 (#252). Ein Streitwagen vererbt erworbene Ränge beim Wechsel zum Bogenreiter. Der Elefant hat ein eigenes Budget. Seine erste Gesundheitsstufe kostet 120 Nahrung und 80 Gold und erhöht die maximalen Lebenspunkte von 600 auf 690. `node tests/attributes.mjs --mounted` prüft Kauf und Neuladen in beiden Editionen.
 
-Die beiden [Rammböcke](belagerung.md) teilen sich Profil 12 und ein Budget. Angriff, Lebenspunkte, Tempo, Pfeil- und Stichschutz lassen sich verbessern. Die Reichweite ist fest. Katapult und Tribok teilen Profil 33, Steinwerfer und Balliste Profil 35. Beide Linien können auch ihre Reichweite verbessern.
+Die beiden [Rammböcke](belagerung.md) teilen sich Profil 12 und ein Budget. Angriff, Lebenspunkte, Tempo, Pfeil- und Stichschutz lassen sich verbessern. Die Reichweite ist fest. Katapult und Tribok teilen Profil 33, Steinwerfer und Balliste Profil 35. Beide Linien können auch ihre Reichweite verbessern. Ab VII gilt Profil 36 für Standardgeschütze, 37 für den Koloss und 10 für die Panzerabwehr. Die vier Linien haben getrennte Budgets.
 
 ## Quellen und offene Fragen
 
 Das Grundspielhandbuch beschreibt auf S. 46, 73 und 103–105 die Wirkung auf bestehende und neue Einheiten, die Übernahme beim Aufwerten und die Gewichtung der Schritte. Ein Rüstungsrang zählt als ein Schritt, ein anderer Rang als zwei. Das Beispiel des Keulenkämpfers ergibt bei der ersten Verbesserung einen zusätzlichen Angriffspunkt.
 
-`node tools/check-attributes.mjs` verknüpft die lokalen Tabellen Kampf und Verbesserungen nach Objekt und Profil. Der Abgleich umfasst 71 Typen im Grundspiel und 74 in der Erweiterung. Die 16 Profilkennungen schließen den Wert null für Helden ohne Verbesserungsmöglichkeit ein. Je Typ stimmen sieben Werte aus F100–F124 und sieben aus F156–F180 mit der [Rust-Implementierung](../crates/earth-sim/src/attributes.rs) überein. Das sind 994 bzw. 1.036 Vergleiche. Der Zuordnungstest belegt die Zahlen, die genaue Berechnung im Original bleibt offen.
+`node tools/check-attributes.mjs` verknüpft die lokalen Tabellen Kampf und Verbesserungen nach Objekt und Profil. Der Abgleich umfasst 84 Typen im Grundspiel und 87 in der Erweiterung. Die 19 Profilkennungen schließen den Wert null für Helden ohne Verbesserungsmöglichkeit ein. Je Typ stimmen sieben Werte aus F100–F124 und sieben aus F156–F180 mit der [Rust-Implementierung](../crates/earth-sim/src/attributes.rs) überein. Das sind 1.176 bzw. 1.218 Vergleiche. Der Zuordnungstest belegt die Zahlen, die genaue Berechnung im Original bleibt offen.
 
 **Vorläufige Szenarioregeln** gelten für die folgenden Berechnungen.
 
@@ -33,6 +33,6 @@ Das Grundspielhandbuch beschreibt auf S. 46, 73 und 103–105 die Wirkung auf be
 
 ## Prüfung
 
-Nach `npm run build:kernel` prüft `node --test tests/attributes.test.js tests/progression.test.js` Kauf, Kampf, Bewegung, Warteschlangen, Transport, Projektilflug, Spielstand und Replay. Für alle 20 bzw. 21 bezahlbaren Landaufwertungen wird ein verletzter Veteran mit laufender Nachproduktion einen Tick vor dem Wechsel gespeichert. Der Test vergleicht die Fortsetzungen nach dem Laden einschließlich eines danach bezahlten Rekruten. Die Übergangsmatrix setzt die Epoche gezielt. Der separate Epochenlauf bezahlt die Aufstiege.
+Nach `npm run build:kernel` prüft `node --test tests/attributes.test.js tests/progression.test.js` Kauf, Kampf, Bewegung, Warteschlangen, Transport, Projektilflug, Spielstand und Replay. Für alle 33 bzw. 34 bezahlbaren Landaufwertungen wird ein verletzter Veteran mit laufender Nachproduktion einen Tick vor dem Wechsel gespeichert. Der Test vergleicht die Fortsetzungen nach dem Laden einschließlich eines danach bezahlten Rekruten. Die Übergangsmatrix setzt die Epoche gezielt. Der separate Epochenlauf bezahlt die Aufstiege.
 
 Nach `docker compose up -d --build --wait` prüft `node tests/attributes.mjs` beide Profile in Chromium mit deutscher und englischer Oberfläche. Die Seite wird während des Auftrags neu geladen. Erwartet werden eine Abbuchung und eine einzige Anwendung.
