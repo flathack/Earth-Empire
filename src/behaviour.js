@@ -48,43 +48,51 @@ export function automaticPost(e){
   e.order={type:'move',x:e.x,z:e.z,engage:true,automatic:true,guard:e.behaviour==='guard'}
 }
 
-// Soldiers are the dominant contact type. Their footprint does not depend
-// on the troop catalogue, its rank or the owner's civilization.
-const soldierRadius=footprint({type:'soldier',owner:0})
+// One lazy Rust index per simulation tick. The WASM instance is shared
+// between rooms, so switching contexts invalidates the previous index.
+let active
+export function contactIndex(){
+  const token=Symbol()
+  let entities,slots
+  function sync(game){
+    if(active!==token||entities!==game.entities||slots.size>game.entities.length){
+      kernel.march_reset(worldSize(game.settings))
+      active=token
+      entities=game.entities
+      slots=new Map()
+    }
+    // Production and transport landings append new entities during a tick.
+    for(let i=slots.size;i<entities.length;i++){
+      const e=entities[i]
+      slots.set(e,i)
+      kernel.march_insert(e.x,e.z,footprint(e),e.owner,e.id)
+    }
+  }
+  function moved(e){
+    if(active!==token)return
+    const slot=slots.get(e)
+    if(slot!==undefined)kernel.march_relocate(slot,e.x,e.z)
+  }
+  return {sync,moved}
+}
 
-// The observer uses personal sight. Never use a team's combined map here.
-// Only the rectangular prefilter is on the host. Near the world boundary
-// keep out-of-bounds contacts for the kernel's clamped visibility cells.
-export function chooseContact(game,e,range,hostile,canHit){
-  const width=worldSize(game.settings),half=width/2
-  const sight=sightRadius(e.type,0,game.forts),span=kernel.march_span(sight,width)
-  const {x,z,order}=e
-  const left=x-span<=-half?-Infinity:x-span,right=x+span>=half?Infinity:x+span
-  const top=z-span<=-half?-Infinity:z-span,bottom=z+span>=half?Infinity:z+span
+export function chooseContact(game,e,range,hostile,canHit,index=contactIndex()){
   let enemies=0
   for(let owner=0;owner<game.players.length;owner++)
     if(hostile(game,e.owner,owner))enemies|=1<<owner
   if(!enemies)return null
-  const size=game.entities.length,ptr=kernel.march_contacts(size)
-  const rows=new Float64Array(kernel.memory.buffer,ptr,size*4)
+  index.sync(game)
+  const {x,z,order}=e
   const mode=order.automatic?modes.indexOf(e.behaviour):0
-  const contacts=[]
-  for(const other of game.entities){
-    if(other.z<top||other.z>bottom||other.x<left||other.x>right||
-       !other.hp||other.planned||other.owner<0||!(enemies&(1<<other.owner)))continue
-    const i=contacts.length*4
-    rows[i]=other.x
-    rows[i+1]=other.z
-    rows[i+2]=other.type==='soldier'?soldierRadius:footprint(other)
-    rows[i+3]=other.id===order.target?1:0
-    contacts.push(other)
-  }
-  while(contacts.length){
-    const choice=kernel.march_choose(contacts.length,x,z,order.x,order.z,range,sight,width,!!order.guard,mode)
+  const sight=sightRadius(e.type,0,game.forts)
+  let rejected=0
+  while(true){
+    const choice=kernel.march_choose(rejected,x,z,order.x,order.z,range,sight,
+      !!order.guard,mode,enemies,order.target??NaN)
     if(!choice)return null
-    const i=Math.abs(choice)-1,target=contacts[i]
-    if(canHit(target))return {target,intercept:choice<0}
-    rows[4*i+2]=-1
+    const target=game.entities[Math.abs(choice)-1]
+    // Earlier actors may kill a target or begin building a blueprint.
+    if(target.hp&&!target.planned&&canHit(target))return {target,intercept:choice<0}
+    rejected=Math.abs(choice)
   }
-  return null
 }

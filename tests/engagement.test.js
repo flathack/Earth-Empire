@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chooseContact} from '../src/behaviour.js'
+import {chooseContact,contactIndex} from '../src/behaviour.js'
 import {seesContact} from '../src/visibility.js'
 import {hostile} from '../src/sim.js'
 import {kernel} from '../web/kernel.js'
@@ -68,4 +68,28 @@ test('an immune lock falls back to the first damageable contact at equal distanc
   assert.equal(find(game,e,1).target.id,7)
   for(const other of game.entities)other.immune=true
   assert.equal(find(game,e,1),null)
+})
+
+test('live contacts reflect movement, construction, deaths, spawns and room switches',()=>{
+  const e={type:'soldier',owner:0,x:0,z:0,order:{}}
+  const unit={owner:1,type:'soldier',x:30,z:0,hp:3,id:1}
+  const game={players:[{},{}],entities:[unit]}
+  const index=contactIndex()
+  const pick=()=>chooseContact(game,e,2,hostile,canHit,index)?.target
+  assert.equal(pick(),undefined)
+  unit.x=1
+  index.moved(unit)
+  assert.equal(pick(),unit)
+  unit.hp=0
+  assert.equal(pick(),undefined)
+  const house={...unit,id:2,hp:10,type:'house',planned:true}
+  game.entities.push(house)
+  assert.equal(pick(),undefined)
+  house.planned=false
+  assert.equal(pick(),house)
+  assert.equal(find({...game,entities:[]},e,2),null)
+  assert.equal(pick(),house)
+  house.x=-30
+  index.moved(house)
+  assert.equal(pick(),undefined)
 })

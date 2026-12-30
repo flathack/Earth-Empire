@@ -206,24 +206,24 @@ Der [Rust-Kern](../crates/earth-sim/src/march.rs) prüft Modus, Eingriffsbereich
 
 ### Zielwahl im Gefecht
 
-Der Server schränkt die Suche für jeden Soldaten auf lebende, feindliche Kontakte in einem Rechteck um seinen Standort ein. Die Vorauswahl berücksichtigt die Größe der Sichtzellen und die Begrenzung am Kartenrand. Rust prüft die tatsächliche Sicht in der eigenen Zelle und die genaue Reichweite zum Zielrand. Ein aggressiver Soldat behält sein bisheriges Ziel, solange er es sehen und beschädigen kann. Ist der bevorzugte Gegner immun, sucht Rust in derselben Kontaktliste weiter. Der vorige Stand der Bewegungsregeln und die Speicherformate bleiben gültig.
+Bei der ersten Zielsuche eines Takts gruppiert Rust die Kontakte nach Blöcken aus je 5 × 5 Sichtzellen. Jeder Soldat untersucht die Blöcke in seinem Sichtbereich. Bewegte Einheiten wechseln bei Bedarf sofort den Block. Neue Einheiten kommen vor der nächsten Abfrage hinzu. Der Server prüft Lebenspunkte und Baustatus bei jedem Trefferkandidaten erneut. Die Gruppierung hat keinen Einfluss auf die freie Platzierung. Rust prüft die tatsächliche Sicht in der eigenen Zelle und die genaue Reichweite zum Zielrand. Ein aggressiver Soldat behält sein bisheriges Ziel, solange er es sehen und beschädigen kann. Ist der bevorzugte Gegner immun, sucht Rust in derselben Kontaktliste weiter. Der vorige Stand der Bewegungsregeln und die Speicherformate bleiben gültig.
 
 Die [Vergleichstests](../tests/engagement.test.js) prüfen 2.100 Situationen auf der 100-Meter-Karte und sechs generierten Kartengrößen mit dem bisherigen Auswahlverfahren. Der [Zweiplatztest](../tests/engage-live.mjs) schickt eine Wache an die Brücke. Sie verfolgt einen anrückenden Gegner, verursacht 15 Schaden und kehrt nach dessen Rückzug an ihren Posten zurück. Im Docker-Lauf mit EE und AoC lagen Kontakt, erster Treffer und Rückkehr jeweils in Takt 41, 59 und 91. Diese absoluten Zeiten hängen vom Eingang der Spielerbefehle ab. Der Gegner erhält weder Haltung noch Auftrag.
 
 Für den [Lasttest](../tools/bench-engage.mjs) nach `npm run build:kernel` den Befehl `node tools/bench-engage.mjs` ausführen. Die acht Plätze stellen insgesamt 2.048 Soldaten in Paaren gegenüber. Alle suchen im selben Takt ein Ziel. Die Tabelle zeigt p50 und p95 in Millisekunden für den vollständigen Simulationstakt auf einem Ryzen 7 7800X3D mit Node 26.8.1. Je fünf Aufwärmrunden und 20 Messungen, jeweils aus dem gleichen Ausgangszustand.
 
-| Profil | Befehl oder Haltung | 8233d53 p50 / p95 | Rust-Zielwahl p50 / p95 |
-| --- | --- | ---: | ---: |
-| EE | Angriffsmarsch | 560,00 / 627,79 | 66,91 / 76,02 |
-| EE | Stellung halten | 517,72 / 565,61 | 66,39 / 70,61 |
-| EE | Wache halten | 206,40 / 392,73 | 68,46 / 78,12 |
-| EE | Aggressiv | 185,19 / 193,00 | 70,58 / 84,16 |
-| AoC | Angriffsmarsch | 298,75 / 332,41 | 73,98 / 82,74 |
-| AoC | Stellung halten | 263,24 / 277,79 | 71,06 / 77,46 |
-| AoC | Wache halten | 199,42 / 222,03 | 70,79 / 74,39 |
-| AoC | Aggressiv | 184,74 / 190,09 | 71,13 / 76,14 |
+| Profil | Befehl oder Haltung | 8233d53 p50 / p95 | a1cb4a5 p50 / p95 | Mit räumlichem Index p50 / p95 |
+| --- | --- | ---: | ---: | ---: |
+| EE | Angriffsmarsch | 560,00 / 627,79 | 66,91 / 76,02 | 6,11 / 7,58 |
+| EE | Stellung halten | 517,72 / 565,61 | 66,39 / 70,61 | 7,04 / 11,45 |
+| EE | Wache halten | 206,40 / 392,73 | 68,46 / 78,12 | 6,49 / 6,94 |
+| EE | Aggressiv | 185,19 / 193,00 | 70,58 / 84,16 | 7,13 / 8,32 |
+| AoC | Angriffsmarsch | 298,75 / 332,41 | 73,98 / 82,74 | 5,88 / 6,45 |
+| AoC | Stellung halten | 263,24 / 277,79 | 71,06 / 77,46 | 6,05 / 7,82 |
+| AoC | Wache halten | 199,42 / 222,03 | 70,79 / 74,39 | 6,31 / 8,70 |
+| AoC | Aggressiv | 184,74 / 190,09 | 71,13 / 76,14 | 6,58 / 6,98 |
 
-Alle acht Prüfsummen des vollständigen Spielzustands stimmen mit dem Kontrolllauf auf `8233d53` überein. Das Zeitbudget von 100 ms gilt auch für weitere Serverarbeit. Die Stichprobe enthält weder Netzwerk noch KI oder Rendering. Hintergrundlast und Laufzeitoptimierungen können die Messwerte zwischen Läufen beeinflussen.
+Alle acht Prüfsummen des vollständigen Spielzustands stimmen mit dem Kontrolllauf auf `8233d53` und `a1cb4a5` überein. Das Zeitbudget von 100 ms gilt auch für weitere Serverarbeit. Die Stichprobe enthält weder Netzwerk noch KI oder Rendering. Hintergrundlast und Laufzeitoptimierungen können die Messwerte zwischen Läufen beeinflussen.
 
 ### Offene Abweichungen
 

@@ -15,13 +15,6 @@ pub struct Observer {
     pub automatic: Option<u32>,
 }
 
-/// Conservative bound inside the map. A cell-based sight test can include
-/// targets beyond the nominal radius by one cell along either axis.
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn march_span(sight: u32, width: u32) -> f64 {
-    f64::from(sight) + 2. * f64::from(width) / SIDE as f64
-}
-
 #[derive(Debug, PartialEq)]
 pub struct Choice {
     pub index: usize,
@@ -32,16 +25,24 @@ impl Observer {
     /// Each row contains x, z, footprint radius and prior target flag.
     /// A negative radius marks a contact that the weapon cannot damage.
     pub fn choose(&self, rows: &[[f64; 4]]) -> Option<Choice> {
+        self.choose_from(rows.iter().copied().enumerate())
+    }
+
+    fn choose_from(&self, rows: impl Iterator<Item = (usize, [f64; 4])>) -> Option<Choice> {
         let [x, z] = self.position;
         let mut nearest = f64::INFINITY;
-        let mut winner = None;
-        for (index, &[tx, tz, radius, prior]) in rows.iter().enumerate() {
+        let mut winner: Option<Choice> = None;
+        for (index, [tx, tz, radius, prior]) in rows {
             if radius < 0. || !radius.is_finite() {
                 continue;
             }
             let locked = self.automatic == Some(AGGRESSIVE) && prior == 1.;
             let d = (tx - x).powi(2) + (tz - z).powi(2);
-            if !locked && d >= nearest {
+            // Bucket order can change when a contact moves. Ties still use
+            // the original order in the simulation's entity array.
+            if !locked
+                && (d > nearest || d == nearest && winner.as_ref().is_some_and(|c| c.index < index))
+            {
                 continue;
             }
             let home = if self.guard {
@@ -75,50 +76,182 @@ impl Observer {
     }
 }
 
+/// Group visibility cells for a conservative broad phase. Exact distances
+/// and personal vision are still evaluated on every candidate.
+const BLOCK: usize = 5;
+const SIDE_BLOCKS: usize = SIDE.div_ceil(BLOCK);
+
+struct Contact {
+    position: [f64; 2],
+    radius: f64,
+    owner: u32,
+    id: f64,
+    bucket: usize,
+    ignored: bool,
+}
+
+#[derive(Default)]
+pub struct ContactIndex {
+    width: u32,
+    buckets: Vec<Vec<usize>>,
+    contacts: Vec<Contact>,
+    rejected: Vec<usize>,
+}
+
+impl ContactIndex {
+    pub fn reset(&mut self, width: u32) {
+        self.width = width;
+        self.contacts.clear();
+        self.rejected.clear();
+        self.buckets
+            .resize_with(SIDE_BLOCKS * SIDE_BLOCKS, Vec::new);
+        for bucket in &mut self.buckets {
+            bucket.clear();
+        }
+    }
+
+    fn cell(&self, [x, z]: [f64; 2]) -> [usize; 2] {
+        let i = crate::vision::vision_index(x, z, self.width).min(SIDE * SIDE - 1);
+        [i % SIDE, i / SIDE]
+    }
+
+    fn bucket(&self, point: [f64; 2]) -> usize {
+        let [x, z] = self.cell(point);
+        (z / BLOCK) * SIDE_BLOCKS + x / BLOCK
+    }
+
+    pub fn insert(&mut self, position: [f64; 2], radius: f64, owner: u32, id: f64) {
+        if self.width == 0 {
+            return;
+        }
+        let bucket = self.bucket(position);
+        self.buckets[bucket].push(self.contacts.len());
+        self.contacts.push(Contact {
+            position,
+            radius,
+            owner,
+            id,
+            bucket,
+            ignored: false,
+        });
+    }
+
+    pub fn relocate(&mut self, index: usize, position: [f64; 2]) {
+        if index >= self.contacts.len() {
+            return;
+        }
+        let next = self.bucket(position);
+        let contact = &mut self.contacts[index];
+        contact.position = position;
+        if contact.bucket != next {
+            let old = &mut self.buckets[contact.bucket];
+            let slot = old.iter().position(|&i| i == index).unwrap();
+            old.swap_remove(slot);
+            self.buckets[next].push(index);
+            contact.bucket = next;
+        }
+    }
+
+    /// Reject a dead, planned or immune contact only for this observer.
+    pub fn reject(&mut self, index: usize) {
+        let Some(contact) = self.contacts.get_mut(index) else {
+            return;
+        };
+        contact.ignored = true;
+        self.rejected.push(index);
+    }
+
+    pub fn new_search(&mut self) {
+        for i in self.rejected.drain(..) {
+            self.contacts[i].ignored = false;
+        }
+    }
+
+    pub fn find(&self, observer: &Observer, enemies: u32, prior: f64) -> Option<Choice> {
+        if self.width == 0 || self.width != observer.width {
+            return None;
+        }
+        let [x, z] = self.cell(observer.position);
+        let range = (u64::from(observer.sight) * SIDE as u64 / u64::from(self.width))
+            .min(SIDE as u64) as usize;
+        let blocks =
+            |axis: usize| axis.saturating_sub(range) / BLOCK..=(axis + range).min(SIDE - 1) / BLOCK;
+        let rows = blocks(z)
+            .flat_map(|row| blocks(x).flat_map(move |col| &self.buckets[row * SIDE_BLOCKS + col]))
+            .filter_map(|&i| {
+                let c = &self.contacts[i];
+                if c.ignored || c.owner >= 8 || enemies & (1 << c.owner) == 0 {
+                    return None;
+                }
+                Some((
+                    i,
+                    [
+                        c.position[0],
+                        c.position[1],
+                        c.radius,
+                        if c.id == prior { 1. } else { 0. },
+                    ],
+                ))
+            });
+        observer.choose_from(rows)
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod adapter {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
-        static CONTACTS: RefCell<Vec<[f64; 4]>> = const { RefCell::new(Vec::new()) };
+        static INDEX: RefCell<ContactIndex> = RefCell::default();
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn march_contacts(count: usize) -> *mut f64 {
-        CONTACTS.with_borrow_mut(|rows| {
-            rows.resize(count, [0.; 4]);
-            rows.as_mut_ptr().cast()
-        })
+    pub extern "C" fn march_reset(width: u32) {
+        INDEX.with_borrow_mut(|index| index.reset(width))
     }
-
-    // One-based contact number. Negative means intercept, zero means none.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn march_insert(x: f64, z: f64, radius: f64, owner: u32, id: f64) {
+        INDEX.with_borrow_mut(|index| index.insert([x, z], radius, owner, id))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn march_relocate(slot: usize, x: f64, z: f64) {
+        INDEX.with_borrow_mut(|index| index.relocate(slot, [x, z]))
+    }
+    // Zero starts a fresh search. Otherwise exclude the rejected one-based
+    // slot. Return a negative slot for interception, or zero for no contact.
     #[unsafe(no_mangle)]
     pub extern "C" fn march_choose(
-        count: usize,
+        rejected: usize,
         x: f64,
         z: f64,
         px: f64,
         pz: f64,
         range: f64,
         sight: u32,
-        width: u32,
         guard: bool,
         mode: u32,
+        enemies: u32,
+        prior: f64,
     ) -> i32 {
-        let observer = Observer {
-            position: [x, z],
-            post: [px, pz],
-            range,
-            sight,
-            width,
-            guard,
-            automatic: (mode != 0).then_some(mode),
-        };
-        CONTACTS.with_borrow(|rows| {
-            let Some(chosen) = rows.get(..count).and_then(|input| observer.choose(input)) else {
+        INDEX.with_borrow_mut(|index| {
+            if rejected == 0 {
+                index.new_search()
+            } else {
+                index.reject(rejected - 1)
+            }
+            let observer = Observer {
+                position: [x, z],
+                post: [px, pz],
+                range,
+                sight,
+                width: index.width,
+                guard,
+                automatic: (mode != 0).then_some(mode),
+            };
+            let Some(chosen) = index.find(&observer, enemies, prior) else {
                 return 0;
             };
-            let id = chosen.index as i32 + 1;
-            if chosen.intercept { -id } else { id }
+            let slot = chosen.index as i32 + 1;
+            if chosen.intercept { -slot } else { slot }
         })
     }
 }
@@ -188,8 +321,32 @@ mod tests {
         let mut o = observer();
         o.width = 400;
         o.range = 20.;
-        assert!(march_span(12, 400) > 15.9);
+
         assert_eq!(o.choose(&[[15.9, 0., 0.35, 0.]]).unwrap().index, 0);
         assert_eq!(o.choose(&[[16., 0., 0.35, 0.]]), None);
+    }
+
+    #[test]
+    fn bucket_order_never_breaks_entity_ties_or_leaks_rejections() {
+        let mut o = observer();
+        o.position = [5., 5.];
+        let mut index = ContactIndex::default();
+        index.reset(100);
+        index.insert([6., 5.], 0.35, 1, 7.);
+        index.insert([4., 5.], 0.35, 1, 8.);
+        let pick = |i: &ContactIndex| i.find(&o, 2, f64::NAN).map(|c| c.index);
+        assert_eq!(pick(&index), Some(0));
+        index.reject(0);
+        assert_eq!(pick(&index), Some(1));
+        index.new_search();
+        assert_eq!(pick(&index), Some(0));
+        index.relocate(0, [40., 5.]);
+        assert_eq!(pick(&index), Some(1));
+        index.relocate(0, [4., 5.]);
+        assert_eq!(pick(&index), Some(0));
+        index.reject(1);
+        index.reset(100);
+        index.new_search();
+        assert_eq!(pick(&index), None);
     }
 }

@@ -1,5 +1,5 @@
 import {operationalDock} from '../web/shipyard.js'
-import {setBehaviour,automaticPost,retreat,chooseContact} from './behaviour.js'
+import {setBehaviour,automaticPost,retreat,chooseContact,contactIndex} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
 import {planWall,defend,openGate} from './forts.js'
 import {fortScale,fortIshtar,fortAvailable,fortLatest,fortSpec,fortSupported,isFort} from '../web/forts.js'
@@ -751,10 +751,10 @@ export function effectiveRange(game,e,weapon){
 // Explicit attack-move and patrol retain the movement 7 rules.
 // Ties keep entity order. Never acquire a hidden foundation or a contact
 // beyond the unit's own vision, even with a long-range weapon.
-function engage(game,e,zones,nav,grid){
+function engage(game,e,zones,nav,grid,contacts){
   const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
   const range=effectiveRange(game,e,weapon)
-  const choice=chooseContact(game,e,range,hostile,other=>hit(game,e,other))
+  const choice=chooseContact(game,e,range,hostile,other=>hit(game,e,other),contacts)
   const target=choice?.target
   if((e.order.guard||e.order.automatic)&&target?.id!==e.order.target)delete e.order.path
   if(!target){delete e.order.target;return false}
@@ -797,11 +797,11 @@ function joinCrew(game,nav,teams,site,worker){
   crew.push(worker)
 }
 
-function work(game,e,byId,nav,repairs,sites,zones,grid) {
+function work(game,e,byId,nav,repairs,sites,zones,grid,contacts) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
   if (a.type==='move') {
-    if(a.engage&&engage(game,e,zones,nav,grid))return
+    if(a.engage&&engage(game,e,zones,nav,grid,contacts))return
     if(a.automatic&&a.engage&&!a.guard){e.order=null;return}
     const {x,z}=e
     if(grid&&a.blocked>=3){
@@ -996,12 +996,13 @@ export function step(game) {
   if(game.projectiles)impacts(game,byId,zones)
   if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour)automaticPost(e)
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
-  const paths=new Map(),repairs=new Map(),sites=new Map()
+  const paths=new Map(),repairs=new Map(),sites=new Map(),contacts=contactIndex()
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
     if(e.type==='boat'){
       if(e.order?.type==='land')approachShore(game,e)
       else if(e.order)fish(game,e,byId)
+      contacts.moved(e)
       continue
     }
     if (e.cooldown) e.cooldown--
@@ -1010,7 +1011,9 @@ export function step(game) {
       if(!paths.has(e.owner))paths.set(e.owner,navigation(game,e.owner))
       const previous=e.order
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
-      work(game,e,byId,paths.get(e.owner),repairs,sites,zones,grid)
+      const {x,z}=e
+      work(game,e,byId,paths.get(e.owner),repairs,sites,zones,grid,contacts)
+      if(e.x!==x||e.z!==z)contacts.moved(e)
       if(previous.type==='move'&&!e.order){
         if(previous.waypoints?.length){
           e.order=previous.waypoints.shift()
