@@ -1,5 +1,5 @@
 import {kernel} from './kernel.js'
-import {batch,sections,elephantSkin} from './mount-shapes.js'
+import {batch,sections,elephantSkin,variants,levelsFor} from './mount-shapes.js'
 import {horseBody} from './horse.js'
 import {chariotBody} from './chariot.js'
 import * as T from 'three'
@@ -22,16 +22,20 @@ function oval(rx,ry,rz,color,roughness,metalness){
   return mesh(new T.SphereGeometry(1,14,10).scale(rx,ry,rz),color,roughness,metalness)
 }
 function beam(radius,length,color,top=radius){
-  return mesh(new T.CylinderGeometry(top,radius,length,9),color)
+  const cylinder=n=>new T.CylinderGeometry(top,radius,length,n)
+  return mesh(variants(cylinder(9),cylinder(6),cylinder(4)),color)
 }
 function box(w,h,d,color,roughness,metalness){
   return mesh(new T.BoxGeometry(w,h,d),color,roughness,metalness)
 }
 
-function loft(rows,color){return mesh(sections(rows),color)}
+function loft(rows,color){
+  return mesh(variants(sections(rows),sections(rows,10),sections(rows,6)),color)
+}
 function cord(points,radius,color){
   const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-  return mesh(new T.TubeGeometry(curve,points.length*3,radius,6),color)
+  const tube=(segments,sides)=>new T.TubeGeometry(curve,segments,radius,sides)
+  return mesh(variants(tube(points.length*3,6),tube(points.length+1,4),tube(points.length-1,3)),color)
 }
 const kit={mesh,oval,beam,box,loft,cord}
 function legs(root,color,heavy){
@@ -192,7 +196,7 @@ function instance(unit,team,id){
     batch(source)
     templates.set(unit,source)
   }
-  const mount=templates.get(unit).clone(),legs=[],wheels=[],fine=[]
+  const mount=templates.get(unit).clone(),legs=[],wheels=[],fine=[],variable=[]
   mount.traverse(group=>{
     if(group.material===livery)group.material=material(team)
     else if(group.material===coats[0])group.material=coats[id%3]
@@ -203,8 +207,20 @@ function instance(unit,team,id){
     }
     if(group.userData.wheel)wheels.push(group)
     if(group.userData.fine)fine.push(group)
+    else if(group.isMesh){
+      const levels=levelsFor(group.geometry)
+      if(levels)variable.push({group,levels})
+    }
   })
-  Object.assign(mount.userData,{legs,wheels,fine})
+  let level=0
+  function selectDetail(distance,lite){
+    const next=kernel.mount_detail(distance,level,lite)
+    if(next===level)return
+    for(const part of fine)part.visible=next===0
+    for(const part of variable)part.group.geometry=part.levels[next]
+    level=next
+  }
+  Object.assign(mount.userData,{legs,wheels,fine,selectDetail})
   return mount
 }
 

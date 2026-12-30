@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {variants} from './mount-shapes.js'
 
 // Local axes: the horse pulls towards +Z. Keep the rear open for the archer.
 export function chariotBody(root,team,{box,beam,mesh,cord}){
@@ -29,7 +30,8 @@ export function chariotBody(root,team,{box,beam,mesh,cord}){
     place(root,wheel,s*.565,.39,-.36)
     wheels.push(wheel)
     const ring=(radius,thickness,color,offset,fine=false)=>{
-      const geometry=new T.TorusGeometry(radius,thickness,6,24).rotateY(Math.PI/2)
+      const rim=(sides,n)=>new T.TorusGeometry(radius,thickness,sides,n).rotateY(Math.PI/2)
+      const geometry=fine?rim(6,24):variants(rim(6,24),rim(5,16),rim(4,12))
       place(wheel,mesh(geometry,color),offset,0,0,fine)
     }
     ring(.35,.04,oak,0)

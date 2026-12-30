@@ -4,6 +4,7 @@ import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
 import {invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
+import {mountCrowd} from './mount-crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
 import {worldSize,isGenerated,terrainHeight} from './terrain-rules.js'
@@ -64,7 +65,12 @@ export async function view(canvas,map,onRecovered,measure){
   renderer.toneMappingExposure=1.15
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,360)
   const drawCrowd=crowd(scene),figures=[]
-  scene.onBeforeRender=(_,world,eye)=>{if(eye===camera)drawCrowd(figures)}
+  const mounted=mountCrowd(scene),mounts=[]
+  scene.onBeforeRender=(_,world,eye)=>{
+    if(eye!==camera)return
+    drawCrowd(figures)
+    mounted.prepare(mounts,camera)
+  }
   scene.background=new T.Color(0xdce6e6)
   scene.fog=new T.FogExp2(0xdce6e6,.009)
   const sun=new T.DirectionalLight(0xffe6bd,3.2)
@@ -738,6 +744,7 @@ export async function view(canvas,map,onRecovered,measure){
     if(game){
       measure?.('animation')
       figures.length=0
+      mounts.length=0
       if(crowded){
         camera.updateMatrixWorld()
         frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -783,6 +790,7 @@ export async function view(canvas,map,onRecovered,measure){
         const range=camera.position.distanceTo(node.position)
         detail(node,crowded&&range>21?range*1.65:range,lite)
         pose(node,e,world,moving)
+        if(node.userData.mount&&node.visible)mounts.push(node.userData.mount)
         const skin=(node.userData.rider??node).children.find(part=>part.isSkinnedMesh)
         if(skin){
           skin.visible=true
@@ -824,7 +832,7 @@ export async function view(canvas,map,onRecovered,measure){
     animals?.(world*.001);terrain?.(world*.001,renderer,camera)
     measure?.('scene')
     sightMode.update(camera,nodes)
-    renderer.render(scene,camera)
+    try{renderer.render(scene,camera)}finally{mounted.restore()}
     if(probe&&!document.hidden&&!contextLost())canvas.dispatchEvent(new Event('earth-render'))
     if(reportRate){
       if(frameStart===undefined||document.hidden){

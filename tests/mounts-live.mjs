@@ -39,10 +39,10 @@ try{
       const {moraleZones}=await import('/morale.js')
       const client=await view(document.querySelector('#world'),document.querySelector('#map'))
       const original=Scene.prototype.onAfterRender
-      let scene
+      let scene,eye
       Scene.prototype.onAfterRender=function(renderer,s,camera){
         original.call(this,renderer,s,camera)
-        if(!renderer.getRenderTarget()&&camera.isPerspectiveCamera)scene=this
+        if(!renderer.getRenderTarget()&&camera.isPerspectiveCamera){scene=this;eye=camera}
       }
       const sync=(state,selected)=>client.sync(state,selected,moraleZones(state.entities,state.settings.moraleMode))
       const wait=async()=>{
@@ -62,15 +62,30 @@ try{
       sync(out[1],[]);await wait();await wait()
       const moved=nodes().some(n=>n.userData.mount.userData.legs.some(leg=>Math.abs(leg.group.rotation.x)>.01))
       if(!moved)throw Error('mount legs did not move')
+      const group=structuredClone(out[1])
+      const elephant=group.entities.find(e=>e.id===ids[2])
+      for(let i=0;i<5;i++)group.entities.push({...elephant,id:10000+i,x:-16+i*3,z:8})
+      sync(group,[ids[2]])
+      await wait();await wait()
+      const originalElephant=nodes().find(n=>n.userData.id===ids[2])
+      const shapes=new Set()
+      originalElephant.userData.mount.traverseVisible(p=>{if(p.isMesh)shapes.add(p.geometry)})
+      const batches=()=>scene.children.filter(p=>p.isInstancedMesh&&shapes.has(p.geometry))
+      if(!batches().some(p=>p.count===6))throw Error('missing elephant instances')
+      const aim=originalElephant.position.clone()
+      aim.y+=1.55
+      aim.project(eye)
+      const picked=client.pick((aim.x+1)*innerWidth/2,(1-aim.y)*innerHeight/2)
+      if(picked.id!==ids[2])throw Error('individual selection lost '+JSON.stringify(picked))
       const remaining=structuredClone(out[1])
       remaining.entities=remaining.entities.filter(e=>e.id!==ids[1])
       sync(remaining,[]);await wait()
-      if(nodes().length!==2)throw Error('removal lost')
+      if(nodes().length!==2||batches().length)throw Error('removal lost')
       return {count:nodes().length}
     },frames(profile))
     assert.equal(result.count,2)
     assert.deepEqual(errors,[])
-    console.log(profile,'verified three mounted figures, selection radius, animated legs and removal')
+    console.log(profile,'verified three mounted types, animated legs, individual picking in a group and batch removal')
     await page.close()
   }
 }finally{await browser.close()}

@@ -236,7 +236,7 @@ export function person(soldier,team,id,gear='spear',unit='',epoch=3){
 export function detail(node,distance,lite=false){
   const rider=node.userData?.rider
   if(rider){
-    for(const part of node.userData.mount.userData.fine)part.visible=!lite&&distance<24
+    node.userData.mount.userData.selectDetail(distance,lite)
     detail(rider,distance,lite)
     return
   }

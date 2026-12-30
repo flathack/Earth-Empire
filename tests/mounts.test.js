@@ -1,3 +1,4 @@
+import {mountCrowd} from '../web/mount-crowd.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -106,4 +107,78 @@ test('mounts share geometry but keep gait, detail and wheel travel local',()=>{
     releaseRig(a)
     releaseRig(b)
   }
+})
+
+test('mount detail reduces triangles without losing the pose or changing another instance',()=>{
+  for(const unit of mountedUnits){
+    const a=mountedFigure(unit,0x4398cc,1),b=mountedFigure(unit,0xc54d32,2)
+    pose(a,{id:1},100,true)
+    const mount=a.userData.mount
+    const sample=(node,d,lite=false)=>{
+      detail(node,d,lite)
+      const meshes=[]
+      node.userData.mount.traverseVisible(p=>{
+        if(p.isMesh)meshes.push(p.geometry)
+      })
+      return meshes
+    }
+    const count=meshes=>meshes.reduce((sum,g)=>sum+g.index.count/3,0)
+    const poseState=()=>mount.userData.legs.flatMap(({group,shin,foot})=>
+      [group.rotation.x,shin.rotation.x,foot.rotation.x,foot.position.y])
+    const state=poseState()
+    const near=sample(a,7),mid=sample(a,38),far=sample(a,64)
+    assert.ok(count(mid)<count(near)*.4,unit)
+    assert.ok(count(far)<count(mid)*.75,unit)
+    const same=(actual,expected)=>{
+      assert.equal(actual.length,expected.length)
+      assert.ok(actual.every((g,i)=>g===expected[i]))
+    }
+    same(sample(b,7),near)
+    same(sample(a,53),far)
+    same(sample(a,48),mid)
+    same(sample(a,53),mid)
+    same(sample(a,7,true),mid)
+    same(sample(a,7),near)
+    assert.deepEqual(poseState(),state)
+    releaseRig(a)
+    releaseRig(b)
+  }
+})
+
+test('mount instancing respects materials, camera, pose and removal',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,100)
+  camera.position.z=15
+  camera.updateMatrixWorld()
+  const crowd=mountCrowd(scene)
+  const nodes=Array.from({length:10},(_,i)=>mountedFigure('cavalry-archer',i<5?0x4398cc:0xc54d32,i))
+  const mounts=nodes.map(n=>n.userData.mount)
+  for(const [i,n] of nodes.entries()){
+    n.position.x=i===9?100:i-4
+    detail(n,38)
+    pose(n,{id:i},125,true)
+    scene.add(n)
+  }
+  scene.updateMatrixWorld()
+  const batches=()=>scene.children.filter(n=>n.isInstancedMesh)
+  const visible=()=>mounts.map(m=>{
+    const parts=[]
+    m.traverseVisible(o=>{if(o.isMesh)parts.push(o.id)})
+    return parts
+  })
+  const before=visible()
+  crowd.prepare(mounts,camera)
+  const flags=batches().filter(n=>[0x4398cc,0xc54d32].includes(n.material.color.getHex()))
+  assert.deepEqual(flags.map(n=>n.count).sort(),[4,5])
+  for(const group of batches()){
+    for(let i=0;i<group.count;i++){
+      const matrix=new T.Matrix4()
+      group.getMatrixAt(i,matrix)
+      assert.ok(Math.abs(matrix.elements[12])<6)
+    }
+  }
+  crowd.restore()
+  assert.deepEqual(visible(),before)
+  crowd.prepare(mounts.slice(0,3),camera)
+  assert.equal(batches().length,0)
+  for(const node of nodes)releaseRig(node)
 })

@@ -63,20 +63,48 @@ Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus
 
 ![Drei Reitermodelle im Vergleich](bilder/modelle/reiter.jpg)
 
-[Studioaufnahme](../tests/mounts.mjs) in Chromium 151 mit SwiftShader, 1400 × 650. [Rust](../crates/earth-sim/src/gait.rs) berechnet die Fußbahn in Abhängigkeit von der Schrittphase. Die Darstellung verwendet den zurückgelegten Weg, führt Oberbein, Unterschenkel und Fuß und dreht die Wagenräder passend zur Strecke. Die Standphase gleicht die Bewegung auf ebenem Grund aus. Auf unebenem Gelände folgt die Figur als Ganzes dem Boden. Kleine Beschläge, Nägel und andere Details entfallen ab 24 m oder im reduzierten Modus.
+[Studioaufnahme](../tests/mounts.mjs) in Chromium 151 mit SwiftShader, 1400 × 650. [Rust](../crates/earth-sim/src/gait.rs) berechnet die Fußbahn in Abhängigkeit von der Schrittphase. Die Darstellung verwendet den zurückgelegten Weg, führt Oberbein, Unterschenkel und Fuß und dreht die Wagenräder passend zur Strecke. Die Standphase gleicht die Bewegung auf ebenem Grund aus. Auf unebenem Gelände folgt die Figur als Ganzes dem Boden. Kleine Beschläge, Nägel und andere Details entfallen beim Herauszoomen ab 24 m oder im reduzierten Modus.
 
 [Modelltests](../tests/mounts.test.js) prüfen unabhängige Posen, Teamfarben, geteilte Geometrie und den Bodenkontakt über einen Schritt. [Szenentests](../tests/mounts-live.mjs) prüfen Auswahl, Gang und Entfernen in EE und AoC. [Netztests](treffer.md#berittene-bogenschützen) prüfen die Schüsse. Mit `CLOSEUP=1 node tests/mounted-combat.mjs` entstehen die Brückenansichten.
 
 ### Messung mit 60 Reitern
 
-`node tests/mount-budget.mjs` misst 20 Einheiten jedes Typs mit zwei Teamfarben und drei Farbvarianten auf 38 m Detaildistanz. Mit `MOUNT_BASE=a28ac6a` lädt der Test die beiden damaligen Darstellungsmodule aus Git. Chromium 151, Vulkan über ANGLE mit `GPU=1`, RTX 5070 Ti, 1920 × 1080. Jeweils 60 Bildintervalle nach zehn Aufwärmbildern, im isolierten Modelltest ohne Landschaft und Schatten.
+`node tests/mount-budget.mjs` misst 20 Einheiten jedes Typs mit zwei Teamfarben und drei Farbvarianten auf 38 m Detaildistanz. Mit `MOUNT_BASE=a28ac6a` lädt der Test die damaligen Reitermodelle aus Git. Chromium 151, Vulkan über ANGLE mit `GPU=1`, RTX 5070 Ti, 1920 × 1080. Jeweils 60 Bildintervalle nach zehn Aufwärmbildern, im isolierten Modelltest ohne Landschaft und Schatten.
 
 | Stand | Zeichenaufrufe je Bild | Dreiecke je Bild | Geometriepuffer der Tiere und Wagen | FPS |
 | --- | ---: | ---: | ---: | ---: |
 | a28ac6a | 1.940 | 300.040 | 4.005.120 Byte | 60 |
-| #228 | 1.360 | 579.880 | 945.888 Byte | 60 |
+| 8ad07f6 | 1.360 | 579.880 | 945.888 Byte | 60 |
 
 [Gebündelte Bauteile](../web/mount-shapes.js) teilen Geometrie über Teamfarben und Fellvarianten hinweg. Der Speicherwert zählt eindeutige Attribut- und Indexpuffer im Arbeitsspeicher. Er enthält weder Reiter noch Texturen oder Treiberspeicher. Die Dreieckszahl steigt deutlich. Große Armeen und Mittelklassehardware sind separat zu messen.
+
+### Detailstufen und Instancing
+
+[Rust](../crates/earth-sim/src/gait.rs) wechselt beim Herauszoomen ab 24 m auf die mittlere und über 56 m auf die niedrigste Detailstufe. Beim Hineinzoomen liegen die Grenzen bei 50 und 21 m. Im reduzierten Modus bleiben zwei Stufen mit Schwellen bei 32 und 28 m. Bei sehr vielen Figuren gewichtet die Ansicht die Distanz abseits des Nahbereichs stärker. Der Wechsel tauscht Querschnitte, Geschirr und Felgen am bestehenden Gelenk aus. Pose und Auswahl bleiben erhalten.
+
+[Instancing](../web/mount-crowd.js) fasst mindestens vier sichtbare Bauteile mit gleicher Geometrie und gleichem Material zusammen. Einzelne Teamfarben, Schrittphasen und Raddrehungen bleiben erhalten. Nach dem Zeichnen wird die Sichtbarkeit der einzelnen Bauteile für die Mausauswahl wiederhergestellt. Der Browser-Test `node tests/mounts-live.mjs` wählt einen Elefanten in der Gruppe aus und prüft das Auflösen der Gruppe in EE und AoC.
+
+Vergleich mit 8ad07f6 unter denselben Bedingungen wie oben. Die Kamera bleibt für jede Gruppengröße fest, die angegebene Distanz steuert die Detailstufe. Der Test zeichnet die Reiter einzeln, um den Effekt der Tier- und Wagenmodelle zu isolieren. In der Spielansicht kann zusätzlich die Gruppierung der menschlichen Figuren greifen.
+
+| Figuren | Detaildistanz | Zeichenaufrufe vorher → nachher | Dreiecke vorher → nachher | FPS vorher → nachher |
+| ---: | ---: | ---: | ---: | ---: |
+| 60 | 7 m | 1.860 → 216 | 2.124.120 → 2.124.120 | 60 → 53 |
+| 60 | 38 m | 1.360 → 191 | 579.880 → 386.120 | 60 → 60 |
+| 60 | 64 m | 1.360 → 191 | 480.520 → 217.120 | 52 → 60 |
+| 600 | 64 m | 13.600 → 731 | 4.805.200 → 2.171.200 | 22 → 43 |
+
+Bei 600 Figuren zeigt die Tabelle den Median aus drei Durchläufen. Die Einzelwerte lagen bei 23, 15 und 22 FPS vor der Änderung und 43, 44 und 33 FPS danach. Die Kamera wurde für die größere Gruppe zurückgesetzt, um die vollständige Formation zu erfassen.
+
+Die drei Stufen belegen zusammen 1.361.812 Byte für eindeutige Geometriepuffer der Tiere und Wagen, zuvor 945.888 Byte. Hinzu kommen Instanzmatrizen. Die Messungen mit 60 Figuren sind kurze Stichproben. Bei erzwungener Nahstufe gab es trotz weniger Zeichenaufrufe einen niedrigeren FPS-Wert. Für eine Bewertung kompletter Schlachten fehlen Gelände, Schatten, Simulation und Tests auf Mittelklassehardware.
+
+Vergleich mit einem laufenden Server, bei Bedarf `EARTH_URL` setzen. Die Messwerte oben verwenden `GPU=1` auf der NVIDIA-Karte. Ohne diese Einstellung läuft der Test mit SwiftShader.
+
+```sh
+MOUNT_BASE=8ad07f6 MOUNT_COUNT=600 MOUNT_DISTANCE=64 node tests/mount-budget.mjs
+MOUNT_COUNT=600 MOUNT_DISTANCE=64 node tests/mount-budget.mjs
+```
+
+Die Aufnahmen liegen in `build/mounts/before-600-64.png` und `build/mounts/after-600-64.png`.
 
 ## Epochenvarianten der Befestigungen
 

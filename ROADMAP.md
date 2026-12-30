@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Die [Reittiere und Wagen](docs/modelle.md#messung-mit-60-reitern) teilen Geometrie über Teamfarben hinweg. Die Gangbewegung folgt der zurückgelegten Strecke. Die Materialqualität in Nahansichten bleibt offen (#228).
+Die [Reittiere und Wagen](docs/modelle.md#detailstufen-und-instancing) verwenden drei Detailstufen und Instancing. Der Vergleich mit 600 Reitern ist dokumentiert. Die Gangbewegung folgt der zurückgelegten Strecke. Die Materialqualität in Nahansichten bleibt offen (#228).
 
 Für [berittene Bogenschützen](docs/treffer.md#berittene-bogenschützen) sind Reichweite, Treffer und Nachladen mit zwei Clients und im Replay geprüft (#74). Der Vergleich mit vollständigen Referenzpartien bleibt offen.
 

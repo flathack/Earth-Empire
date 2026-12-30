@@ -28,8 +28,8 @@ export function elephantSkin(color){
 }
 
 // Cross sections run upwards. Normals wrap across the UV seam.
-export function sections(rows){
-  const pos=[],uv=[],idx=[],n=20
+export function sections(rows,n=20){
+  const pos=[],uv=[],idx=[]
   for(const [j,[y,rx,rz,z,x=0]] of rows.entries()){
     for(let i=0;i<=n;i++){
       const a=i*2*Math.PI/n,k=pos.length/3
@@ -53,6 +53,26 @@ export function sections(rows){
   return geo
 }
 
+// Keep alternatives off userData. Object3D.clone copies that as JSON, but
+// shares BufferGeometry references between instances and teams.
+const alternatives=new WeakMap()
+export function variants(near,mid,far){
+  alternatives.set(near,[near,mid,far])
+  return near
+}
+export function levelsFor(geometry){
+  return alternatives.get(geometry)
+}
+
+function combine(parts,level){
+  return mergeGeometries(parts.map(p=>{
+    const geometry=levelsFor(p.geometry)?.[level]??p.geometry
+    const g=geometry.clone().applyMatrix4(p.matrix)
+    if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
+    return g
+  }))
+}
+
 // Each joint retains its own transform. Group stationary fittings by finish.
 export function batch(root){
   for(const part of [...root.children])if(part.isGroup)batch(part)
@@ -66,12 +86,10 @@ export function batch(root){
   }
   for(const parts of groups.values()){
     if(parts.length<2)continue
-    const geometries=parts.map(p=>{
-      const g=p.geometry.clone().applyMatrix4(p.matrix)
-      if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
-      return g
-    })
-    const joined=new T.Mesh(mergeGeometries(geometries),parts[0].material)
+    const geometry=combine(parts,0)
+    if(!parts[0].userData.fine&&parts.some(p=>levelsFor(p.geometry)))
+      variants(geometry,combine(parts,1),combine(parts,2))
+    const joined=new T.Mesh(geometry,parts[0].material)
     joined.castShadow=joined.receiveShadow=true
     joined.userData.fine=parts[0].userData.fine
     root.remove(...parts)
