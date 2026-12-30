@@ -244,12 +244,18 @@ const unique=new Set()
 for(const profile of ['EE','AoC']){
   const links=read(profile+'/Techniklinks')
   const rows=measurements.filter(m=>m.Profil===profile)
-  // This older snapshot predates hospital and temple probes. The object groups above include it.
+  // The original probe explicitly selected these ten IDs in both profiles.
+  // Never infer mandatory coverage from whichever rows survived export.
+  const required=new Set([34,35,36,37,41,42,43,52,54,60])
+  const missing=[]
   for(const type of [...Object.keys(buildings),'town','capital']){
     // Group 132 is audited above. These technologies target only 8 and 50.
     if(isWonder(type)||isFort(type))continue
-    if((type==='hospital'||type==='temple')&&!rows.some(m=>+m.ObjektID===structureID(profile,type)))continue
     const object=structureID(profile,type)
+    if(!required.delete(object)&&!rows.some(m=>+m.ObjektID===object)){
+      missing.push(type)
+      continue
+    }
     const p={tech:[]}
     for(const [id,key] of Object.entries(structureKeys)){
       const name=links.find(r=>+r.Schluessel===key).Name
@@ -274,6 +280,8 @@ for(const profile of ['EE','AoC']){
       }
     }
   }
+  assert.deepEqual([...required],[],profile+' missing mandatory building types')
+  if(missing.length)console.log(profile,'no runtime building probes for',missing.join(', '))
 }
 assert.equal(unique.size,measurements.length)
 console.log(unique.size,'building research probes verified')
