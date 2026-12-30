@@ -1,5 +1,6 @@
 // Optional private CSV exports. Report aggregate checks only.
-import {archery} from "../web/archery.js"
+import {archery} from '../web/archery.js'
+import {roster} from '../web/infantry.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bonuses,points} from '../web/civilizations.js'
@@ -76,6 +77,39 @@ for(const profile of ['EE','AoC']){
     }
     console.log(profile,targets.length,group,'checked against',archery.length,'range units')
   }
+  const infantry=new Set()
+  let group='23'
+  for(const id of ['23','21','22','119']){
+    assert.equal(group,id)
+    const row=groups.get(group)
+    for(const object of objects(row))infantry.add(object)
+    group=row.F172
+  }
+  assert.equal(group,'-1')
+  const recruits=[...archery,...roster(profile)]
+  const covered=recruits.filter(u=>infantry.has(u.object))
+  assert.equal(covered.length,18+expansion)
+  const rangedFields=allFields.filter(r=>r.Gruppe==='Infantry - Ranged')
+  assert.equal(rangedFields.length,7)
+  for(const [slot,suffix,stat,label] of fieldsBySlot){
+    const row=rangedFields.find(r=>r.Slot===slot)
+    const bonus=bonuses.find(b=>b.key==='infantry'+suffix)
+    const words=[0,0]
+    words[bonus.id>>>5]=2**(bonus.id%32)
+    assert.equal(points(words),Number(row.WertB)*100)
+    assert.equal(bonus.percent,Number(row.WertA)*100)
+    for(const preset of selections.filter(r=>r.Gruppe===row.Gruppe&&r.Slot===slot)){
+      assert.equal(preset.Merkmal,label)
+      assert.equal(preset.WertA,row.WertA)
+      assert.equal(preset.WertB,row.WertB)
+    }
+    for(const {object} of recruits){
+      const delta=infantry.has(object)?bonus.percent:0
+      if(stat===null)assert.equal(kernel.civ_troop_training(...words,object,slot==='15',100),100-delta)
+      else assert.equal(kernel.civ_troop_stat(...words,object,stat,100),100+delta)
+    }
+  }
+  console.log(profile,covered.length,'ranged infantry checked against',recruits.length,'recruits')
   const citizens=groups.get('39')
   assert.ok([32,480].every(id=>objects(citizens).includes(id)))
   const boats=objects(groups.get(citizens.F172))

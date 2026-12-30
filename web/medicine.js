@@ -1,4 +1,4 @@
-import {modified} from './civilizations.js'
+import {lowWord,modified} from './civilizations.js'
 import {kernel} from './kernel.js'
 
 // Stable save keys, independent of the language displayed by the client.
@@ -51,7 +51,7 @@ export function careLabel(rank,lang){
 }
 
 export function citizenSpeed(player,rank=medicalRank(player,'citizenSpeed')){
-  return kernel.civ_citizen_speed(player?.civilization?.mask??0,rank)
+  return kernel.civ_citizen_speed(lowWord(player?.civilization?.mask??0),rank)
 }
 
 export function medicalLabel(tech,lang,p){

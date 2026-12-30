@@ -39,7 +39,7 @@ import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
 import {wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
-import {modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
+import {hasBonus,modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
 import {difficultyLabel,t} from './language.js'
@@ -215,7 +215,7 @@ heritage.onclick=()=>{
   const rows=$('heritage-bonuses')
   rows.replaceChildren()
   for(const bonus of bonuses){
-    if(!(mask&(1<<bonus.id)))continue
+    if(!hasBonus(mask,bonus.id))continue
     const name=document.createElement('dt'),effect=document.createElement('dd')
     name.textContent=bonus[lang]
     effect.textContent=(bonus.discount?'−':'+')+bonus.percent+' %'

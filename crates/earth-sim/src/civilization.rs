@@ -1,11 +1,12 @@
-//! Civilizations v1 through v7. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v8. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 26] = [
-    11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2,
+const COST: [u32; 33] = [
+    11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
+    6, 5, 3,
 ];
-const PERCENT: [u32; 26] = [
+const PERCENT: [u32; 33] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
-    25, 20,
+    25, 20, 30, 20, 20, 20, 20, 25, 20,
 ];
 const BUDGET: u32 = 100;
 
@@ -88,13 +89,26 @@ pub extern "C" fn civ_preset(expansion: bool, id: u32) -> u32 {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_points(mask: u32) -> i32 {
+    if mask >> 26 != 0 {
+        return -1;
+    }
+    civ_points_words(mask, 0)
+}
+
+fn join_words(low: u32, high: u32) -> u64 {
+    u64::from(low) | (u64::from(high) << 32)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_points_words(low: u32, high: u32) -> i32 {
+    let mask = join_words(low, high);
     if mask >> COST.len() != 0 {
         return -1;
     }
     let mut spent = 0;
     let mut economy = 0;
     let mut civilian = 0;
-    let mut archer_counts = [0; 2];
+    let mut archer_counts = [0; 3];
     for (id, price) in COST.iter().enumerate() {
         if mask & (1 << id) == 0 {
             continue;
@@ -109,9 +123,9 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
                 spent += 2 * civilian;
                 civilian += 1;
             }
-            12..=25 => {
+            12..=32 => {
                 let peers = &mut archer_counts[(id - 12) / 7];
-                spent += 4 * *peers;
+                spent += if id >= 26 { 5 } else { 4 } * *peers;
                 *peers += 1;
             }
             _ => {}
@@ -125,7 +139,7 @@ pub const CIV_SPEED: u32 = 11;
 /// Preserve earlier encodings for every already representable choice.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_choice_version(mask: u32) -> u32 {
-    if mask >> COST.len() != 0 {
+    if mask >> 26 != 0 {
         0
     } else if mask >> 19 != 0 {
         7
@@ -153,12 +167,15 @@ pub extern "C" fn civ_citizen_speed(mask: u32, rank: u32) -> f64 {
     base * (1. + f64::from(civ_percent(CIV_SPEED)) / 100.)
 }
 
-// Groups 17 and 18 have the same bonus order but independent budgets
-// within the shared point limit. Only regular range recruits are playable.
+// Groups 17, 18 and 23 have the same bonus order and separate surcharges.
+// Group 23 includes the linked sets 21, 22 and 119. The roster controls
+// availability, including the expansion-only Watchman.
 fn archer_start(object: u32) -> Option<u32> {
     match object {
         207 | 10 | 15 | 16 | 17 => Some(12),
         11 | 12 | 277 => Some(19),
+        170 | 296 | 96 | 512 | 204 | 121 | 31 | 152 | 150 | 219 | 151 | 28 | 29 | 30 | 673
+        | 674 | 676 | 788 | 679 => Some(26),
         _ => None,
     }
 }
@@ -171,6 +188,12 @@ pub extern "C" fn civ_archer_speed(mask: u32, object: u32, stride: f64) -> f64 {
 /// Apply bonuses after line improvements. Keep distances fractional.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_archer_stat(mask: u32, object: u32, stat: u32, base: f64) -> f64 {
+    civ_troop_stat(mask, 0, object, stat, base)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_troop_stat(low: u32, high: u32, object: u32, stat: u32, base: f64) -> f64 {
+    let mask = join_words(low, high);
     let Some(start) = archer_start(object) else {
         return base;
     };
@@ -189,15 +212,26 @@ pub extern "C" fn civ_archer_stat(mask: u32, object: u32, stat: u32, base: f64) 
     if matches!(stat, 2 | 3) {
         base * (1. + f64::from(civ_percent(id)) / 100.)
     } else {
-        f64::from(civ_value(mask, id, base as u32))
+        f64::from(apply_value(mask, id, base as u32))
     }
 }
 
 /// Upgrade jobs are outside the training discount.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_archer_training(mask: u32, object: u32, time: bool, base: u32) -> u32 {
+    civ_troop_training(mask, 0, object, time, base)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_troop_training(
+    low: u32,
+    high: u32,
+    object: u32,
+    time: bool,
+    base: u32,
+) -> u32 {
     match archer_start(object) {
-        Some(start) => civ_value(mask, start + u32::from(!time), base),
+        Some(start) => apply_value(join_words(low, high), start + u32::from(!time), base),
         None => base,
     }
 }
@@ -216,6 +250,22 @@ pub extern "C" fn civ_valid(mode: u32, expansion: bool, id: u32, mask: u32) -> b
     }
 }
 
+/// v8 requires at least one newly introduced bit. Older choices keep
+/// their scalar encoding, even in a room with a two-word choice.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_valid_words(
+    mode: u32,
+    expansion: bool,
+    id: u32,
+    low: u32,
+    high: u32,
+) -> bool {
+    if high == 0 && low >> 26 == 0 {
+        return civ_valid(mode, expansion, id, low);
+    }
+    mode == 2 && id == 0 && (1..=BUDGET as i32).contains(&civ_points_words(low, high))
+}
+
 /// Solo games use one ruleset for both seats. Infer it from the picks so a
 /// client cannot request a mode without supplying two complete choices.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -226,9 +276,25 @@ pub extern "C" fn civ_duel_mode(
     computer: u32,
     computer_mask: u32,
 ) -> u32 {
+    if human_mask >> 26 != 0 || computer_mask >> 26 != 0 {
+        return 0;
+    }
+    civ_duel_words(expansion, human, human_mask, 0, computer, computer_mask, 0)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_duel_words(
+    expansion: bool,
+    human: u32,
+    human_mask: u32,
+    human_high: u32,
+    computer: u32,
+    computer_mask: u32,
+    computer_high: u32,
+) -> u32 {
     let mode = if human == 0 { 2 } else { 1 };
-    if civ_valid(mode, expansion, human, human_mask)
-        && civ_valid(mode, expansion, computer, computer_mask)
+    if civ_valid_words(mode, expansion, human, human_mask, human_high)
+        && civ_valid_words(mode, expansion, computer, computer_mask, computer_high)
     {
         mode
     } else {
@@ -253,6 +319,10 @@ pub extern "C" fn civ_can_edit(
 /// applied after research and to the seat quota respectively.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
+    apply_value(u64::from(mask), id, base)
+}
+
+fn apply_value(mask: u64, id: u32, base: u32) -> u32 {
     if id >= COST.len() as u32 || mask & (1 << id) == 0 || base == 0 {
         return base;
     }
@@ -260,7 +330,7 @@ pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
     let n = u64::from(base);
     let value = match id {
         0..=5 => (n * 100 + (100 + p) / 2) / (100 + p),
-        7 | 8 | 12 | 13 | 19 | 20 => (n * (100 - p) + 50) / 100,
+        7 | 8 | 12 | 13 | 19 | 20 | 26 | 27 => (n * (100 - p) + 50) / 100,
         10 => n * (100 + p) / 100,
         _ => (n * (100 + p) + 50) / 100,
     };
@@ -270,6 +340,24 @@ pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn infantry_pairs_cross_the_word_boundary_without_aliases() {
+        let hp = 1 << 31;
+        assert_eq!(civ_points_words(hp, 1), 13);
+        assert_eq!(civ_points_words(1, 1), 14);
+        assert_eq!(civ_points_words(0, 2), -1);
+        assert_eq!(civ_points_words(0, 1), 3);
+        assert_eq!(civ_duel_words(false, 0, hp, 1, 0, 1, 0), 2);
+        assert_eq!(civ_duel_words(false, 0, hp, 2, 0, 1, 0), 0);
+        assert!(!civ_valid_words(2, false, 0, 0xfc00_0000, 1));
+        assert_eq!(civ_troop_stat(hp, 1, 296, 1, 130.), 163.);
+        assert_eq!(civ_troop_stat(hp, 1, 296, 4, 4.), 5.);
+        assert_eq!(civ_troop_stat(1, 0, 296, 4, 4.), 4.);
+        assert_eq!(civ_troop_stat(hp, 1, 10, 1, 95.), 95.);
+        assert_eq!(civ_troop_training(1 << 26, 0, 28, true, 80), 56);
+        assert_eq!(civ_troop_training(1 << 27, 0, 788, false, 50), 40);
+    }
+
     #[test]
     fn ranged_cavalry_uses_an_independent_price_group() {
         for subset in 0..128 {

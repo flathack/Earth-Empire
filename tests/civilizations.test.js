@@ -5,7 +5,7 @@ import {catalogue} from '../web/army.js'
 import {archery} from '../web/archery.js'
 import {setup} from './helpers/lobby.js'
 import {settingsFor} from '../web/epochs.js'
-import {validChoice,points,presetChoice,presets,choiceVersion} from '../web/civilizations.js'
+import {validChoice,hasBonus,toggleBonus,soloMode,points,presetChoice,presets,choiceVersion} from '../web/civilizations.js'
 import {sail} from '../src/fishing.js'
 import {citizenSpeed,medicalLabel} from '../web/medicine.js'
 import {configure} from '../src/lobby.js'
@@ -653,4 +653,101 @@ test('mixed mounted and foot discounts survive server restart during training',a
   const job=queued(resumed)
   assert.equal(job.total,53)
   assert.deepEqual(job.paid,{wood:32,gold:24})
+})
+
+test('two-word choices have one canonical representation and no overflow aliases',()=>{
+  const profile='EE',settings={profile,civilizations:'custom'},old=custom(profile,1)
+  const wide=mask=>({...old,version:8,mask})
+  const sign=2**31
+  assert.deepEqual(toggleBonus(0,32),[0,1])
+  assert.deepEqual(toggleBonus([0,1],31),[sign,1])
+  assert.deepEqual(toggleBonus([sign,1],32),[sign,0])
+  assert.equal(toggleBonus([sign+1,0],31),1)
+  assert.equal(hasBonus([0,1],0),false)
+  assert.equal(hasBonus([0,1],32),true)
+  assert.equal(points([sign,1]),13)
+  assert.equal(points([1,1]),14)
+  assert.equal(points([0,1]),3)
+  assert.equal(soloMode(profile,[wide([0,1]),old]),'custom')
+  assert.equal(soloMode(profile,[old,wide([sign,1])]),'custom')
+  for(const mask of [0,1,2**26,sign,2**32,[],[1],[1,0],[0,0],[0,1,1],[0,2],
+    [-1,1],[sign,-1],[1.5,1],[0,.5],[null,1],['0',1],[0,true],[2**32,1],
+    [0,2**32+1],[0xffffffff,1],{0:0,1:1},null]){
+    assert.equal(validChoice(settings,wide(mask)),false)
+    assert.equal(soloMode(profile,[old,wide(mask)]),null)
+  }
+  for(const mask of [[0,1],[sign,0],[2**26,0],[sign,1]]){
+    assert.ok(validChoice(settings,wide(mask)))
+    for(let version=1;version<=7;version++)assert.ok(!validChoice(settings,{...wide(mask),version}))
+  }
+  for(let subset=1;subset<128;subset++){
+    const prices=[4,9,5,5,6,5,3].filter((_,bit)=>subset&(1<<bit))
+    const extra=prices.reduce((sum,n,i)=>sum+n+i*5,0)
+    for(const legacy of [0,1,2048,1<<25,(3<<19)|12288]){
+      const mask=[legacy+(subset%64)*2**26,subset>>6]
+      assert.equal(points(mask),points(legacy)+extra)
+      assert.equal(validChoice(settings,wide(mask)),points(legacy)+extra<=100)
+    }
+  }
+})
+
+for(const profile of ['EE','AoC'])test(profile+' mixed v7/v8 lobby preserves both words, starting troops and ready votes',async t=>{
+  const host=await setup(t),a=await host.connect(),b=await host.connect()
+  const settings={profile,startEpoch:7,civilizations:'custom'}
+  const {token}=await a.join({lobby:true,settings})
+  const second=await b.join()
+  const wide={...custom(profile,[2**31+2048,1]),version:8}
+  const legacy={...custom(profile,1<<25),version:7}
+  await a.reject(pick({...wide,mask:[0,2]}))
+  await a.reject(pick({...wide,mask:[0,1,1]}))
+  await a.reject(pick({...wide,mask:[1,0]}))
+  await a.reject(pick({...wide,mask:[0xfc000000,1]}))
+  a.send(pick(wide))
+  b.send(pick(legacy))
+  const lobby=await b.state(s=>s.lobby?.chosen.every(Boolean))
+  assert.deepEqual(lobby.lobby.choices,[null,legacy])
+  b.send(ready)
+  await a.state(s=>s.lobby?.ready[1])
+  a.send(pick(structuredClone(wide)))
+  a.send(ready)
+  const agreed=await a.state(s=>s.lobby?.ready[0])
+  assert.ok(agreed.lobby.ready[1])
+  a.send(begin)
+  const {game}=await a.state(s=>!s.lobby)
+  assert.equal(find(game,'soldier').maxHp,338)
+  assert.deepEqual(game.players[0].civilization,wide)
+  assert.equal(game.players[1],null)
+  await a.close()
+  await b.close()
+  await host.stop()
+  const saved=JSON.parse(await host.snapshot())
+  checkSave(saved)
+  assert.equal(checksum(replay(saved.replay,saved.game.tick)),checksum(saved.game))
+  const bad=structuredClone(saved)
+  bad.game.players[0].civilization.mask[1]=0
+  assert.throws(()=>checkSave(bad),IncompatibleSave)
+  await host.start()
+  const back=await host.connect(),other=await host.connect()
+  await back.join({token})
+  await other.join({token:second.token})
+  assert.deepEqual((await back.state()).game.players[0].civilization,wide)
+  assert.deepEqual((await other.state()).game.players[1].civilization,legacy)
+})
+
+test('independent groups combine under the same 100 point budget',()=>{
+  let counts=[1]
+  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171]]){
+    const next=[]
+    for(let selection=0;selection<2**width;selection++){
+      const mask=start===26&&selection?[selection%64*2**26,selection>>6]:selection*2**start
+      const cost=points(mask)
+      assert.ok(cost>=0)
+      counts.forEach((count,prior)=>{
+        const sum=prior+cost
+        if(sum<=100)next[sum]=(next[sum]??0)+count
+      })
+    }
+    counts=next
+    assert.equal(counts.reduce((sum,n)=>sum+n,0)-1,total)
+  }
 })

@@ -1,3 +1,4 @@
+import {troopStat} from '../web/civilizations.js'
 import {warriors,strategists,heroes} from '../web/warriors.js'
 import { kernel } from '../web/kernel.js'
 import {frigates} from '../web/navy.js'
@@ -155,11 +156,13 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   const expansion=profile==='AoC'
   const difficulty=expansion&&options.computerDifficulty
   const improved=options.attackLevels?kernel.attribute_value(attackerObjectID,options.attackLevels,0,attack):attack
-  const strength=options.attackMask?kernel.civ_archer_stat(options.attackMask,attackerObjectID,0,improved):improved
+  const strength=options.attackMask?troopStat(options.attackMask,attackerObjectID,0,improved):improved
   const protection=options.defenseLevels&&attacker.weapon<3?
     kernel.attribute_value(targetObjectID,options.defenseLevels,4+attacker.weapon,armor):armor
-  const shield=options.defenseMask&&attacker.weapon<3?
-    kernel.civ_archer_stat(options.defenseMask,targetObjectID,4+attacker.weapon,protection):protection
+  // Only the first three weapons have purchased ranks. The civilization
+  // armor multiplier also applies to an existing gun, laser or missile shield.
+  const shield=options.defenseMask?
+    troopStat(options.defenseMask,targetObjectID,4,protection):protection
   return kernel.direct_damage(strength,shield,attacker.weapon,target.weapon,percent,
     morale,moraleLimit,roundingMode(rounding),
     options.objectClass===5?options.heightDifference:NaN,

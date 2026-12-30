@@ -1,6 +1,7 @@
 import {kernel} from '../web/kernel.js'
 import {isPlayerRole} from '../web/population.js'
-import {archery} from '../web/archery.js'
+import {catalogue} from '../web/army.js'
+import {equip} from './army.js'
 import {troopTraining,soloMode,validChoice,modified,civilianTraining} from '../web/civilizations.js'
 import {citizenHealth} from './medicine.js'
 
@@ -21,25 +22,28 @@ export function applyChoices(game,choices){
     if(choice)game.players[seat].civilization=choice
   }
   for(const e of game.entities){
-    if(e.type==='villager')e.hp=e.maxHp=citizenHealth(game.players[e.owner])
+    const player=game.players[e.owner]
+    if(e.type==='villager')e.hp=e.maxHp=citizenHealth(player)
+    if(e.type==='soldier'&&player?.civilization?.version>=8){
+      const unit=catalogue(game.settings.profile).byId.get(e.unit)
+      if(unit)equip(e,unit,0,player)
+    }
   }
 }
 
-const archers=new Map(archery.map(unit=>[unit.id,unit]))
-function validRangeJob(job,p,startEpoch){
-  const unit=archers.get(job.unit)
+function validTroopJob(job,p,startEpoch,unit,byId){
   if(!unit)return false
   let offer
   if(job.kind==='upgrade'&&job.trainedAs===undefined)offer=unit.upgrade
   else if(job.kind==='soldier'){
-    // A second range can finish an upgrade while the old type is queued.
+    // A second production site can finish an upgrade while the old type is queued.
     // Check the whole lineage, including consecutive upgrades.
     let paid=unit
     if(job.trainedAs!==undefined){
       if(job.trainedAs===unit.id)return false
       while(paid.id!==job.trainedAs){
         if(!paid.previous||paid.from<=startEpoch||!p.upgrades?.includes(paid.id))return false
-        paid=archers.get(paid.previous)
+        paid=byId.get(paid.previous)
       }
     }
     offer=troopTraining(p,paid)
@@ -63,14 +67,20 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
   const picks=players.map(p=>p?.civilization??null)
   if(solo?soloMode(settings.profile,picks)!==settings.civilizations:!completeChoices(settings,game.roles,picks))return false
   if(initial&&(!initial.medicine||JSON.stringify(initial.players.map(p=>p?.civilization??null))!==JSON.stringify(picks)))return false
+  if(!['EE','AoC'].includes(settings.profile))return false
+  const {byId,list,range}=catalogue(settings.profile)
   for(const snapshot of [game,initial]){
     if(!snapshot)continue
     for(const e of snapshot.entities){
       const p=snapshot.players[e.owner]
       if(e.type==='boat'&&!e.transport&&!e.warRaft&&e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
       for(const job of e.queue??[]){
-        if(p?.civilization?.version>=3&&(e.type==='archery'||archers.has(job.unit))){
-          if(e.type!=='archery'||!validRangeJob(job,p,settings.startEpoch))return false
+        const unit=byId.get(job.unit)
+        const version=p?.civilization?.version
+        const site=range.includes(unit)?'archery':list.includes(unit)?'barracks':null
+        if(version>=3&&(e.type==='archery'||site==='archery')||
+           version>=8&&(e.type==='barracks'||site==='barracks')){
+          if(e.type!==site||!validTroopJob(job,p,settings.startEpoch,unit,byId))return false
           continue
         }
         if(job.kind!=='villager'&&job.kind!=='boat')continue

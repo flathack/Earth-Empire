@@ -14,7 +14,7 @@ import {citizenHealth} from './medicine.js'
 import {available,enabled,techById} from '../web/research.js'
 import {validNavy} from './navy.js'
 import {validHolds} from './transport.js'
-import {attributes,levels,line,value,combatValue} from '../web/attributes.js'
+import {attributes,levels,line,combatValue} from '../web/attributes.js'
 import {catalogue} from '../web/army.js'
 import {validCry} from './battle-cry.js'
 import {warriors,strategists,isStrategist,isHero,warriorRank,nextWarrior} from '../web/warriors.js'
@@ -206,8 +206,9 @@ function validHeroes(game){
     for(const q of Array.isArray(e.queue)?e.queue:[]){
       if(!q)return false
       if(!isHero(q.unit)){
+        const version=game.players[e.owner]?.civilization?.version
         if(q.trainedAs!==undefined&&e.type!=='siege'&&
-          !(e.type==='archery'&&game.players[e.owner]?.civilization?.version>=3))return false
+          !(e.type==='archery'&&version>=3)&&!(e.type==='barracks'&&version>=8))return false
         continue
       }
       if(!['town','capital'].includes(e.type)||!Number.isInteger(e.owner)||game.scenario||
@@ -287,7 +288,7 @@ function validProjectiles(game){
       const now=levels(game.settings.profile,game.players[shot.owner],unit)
       if(attributes.some((_,i)=>kernel.attribute_rank(shot.levels,i)>kernel.attribute_rank(now,i)))return false
     }
-    return span<=value(unit,shot.levels,3,unit.range)+6+1e-8&&kernel.flight_ticks(unit.object,span)===shot.due-shot.tick
+    return span<=combatValue(game.players[shot.owner],unit,shot.levels,3,unit.range)+6+1e-8&&kernel.flight_ticks(unit.object,span)===shot.due-shot.tick
   })
 }
 

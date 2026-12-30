@@ -35,7 +35,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),26)
+    assert.equal(await page.locator('#civ-list button').count(),33)
     assert.equal(await speed.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.ok((await speed.textContent()).includes(label))
     assert.equal(await speed.locator('span').textContent(),'+20 %')
@@ -191,6 +191,45 @@ try{
       await page.screenshot({path:dir+'/mounted-'+lang+'-'+width+'.jpg',quality:92})
     }
     await page.click('#civ-apply')
+    await edit(0)
+    assert.equal(await speed.getAttribute('aria-pressed'),'true')
+    const infantryHealth=bonus(31),infantryArmor=bonus(32)
+    const healthLabel=lang==='de'?'Infanterie-Lebenspunkte':'Infantry hit points'
+    const armorLabel=lang==='de'?'Infanterierüstung':'Infantry armor'
+    for(const [index,price] of [4,9,5,5,6,5,3].entries()){
+      const row=bonus(26+index)
+      assert.equal(await row.locator('xpath=../h3').textContent(),lang==='de'?'Fernkampfinfanterie':'Ranged infantry')
+      assert.equal(await row.locator('span').textContent(),await bonus(12+index).locator('span').textContent())
+      assert.equal(await row.locator('small').textContent(),'+'+price)
+    }
+    await infantryArmor.click()
+    assert.equal(await bonus(0).getAttribute('aria-pressed'),'false')
+    assert.equal(await infantryHealth.locator('small').textContent(),'+10')
+    await infantryHealth.click()
+    assert.equal(await infantryArmor.locator('small').textContent(),'−8')
+    assert.match(await page.textContent('#civ-summary'),/^22 \/ 100/)
+    const ranged={...expected,version:8,mask:[2**31+expected.mask,1]}
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(2),ranged)
+    await infantryArmor.click()
+    await infantryHealth.click()
+    await page.selectOption('#civ-slots','1')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(1),expected)
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-load')
+    assert.deepEqual(await slot(3),mixed)
+    for(const id of [9,11,31,32])assert.equal(await bonus(id).getAttribute('aria-pressed'),'true')
+    assert.equal(await bonus(0).getAttribute('aria-pressed'),'false')
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await infantryArmor.scrollIntoViewIfNeeded()
+      assert.ok(await page.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth&&
+        [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
+      await page.screenshot({path:dir+'/ranged-'+lang+'-'+width+'.jpg',quality:92})
+    }
+    await page.click('#civ-apply')
     await page.click('#solo')
     await page.waitForURL(/solo=1/)
     for(const reload of [false,true]){
@@ -199,14 +238,19 @@ try{
         await page.reload()
       }
       await page.click('#heritage-open')
-      assert.deepEqual(submitted,[expected,mixed])
-      assert.deepEqual(choice,expected)
-      assert.match(await page.textContent('#heritage-summary'),/^9 \/ 100/)
-      assert.ok(await page.locator('#heritage-bonuses').getByText(label,{exact:true}).isVisible())
+      assert.deepEqual(submitted,[ranged,mixed])
+      assert.deepEqual(choice,ranged)
+      assert.match(await page.textContent('#heritage-summary'),/^22 \/ 100/)
+      const heritage=page.locator('#heritage-bonuses')
+      assert.equal(await heritage.locator('dt').count(),4)
+      for(const name of [label,healthLabel,armorLabel]){
+        assert.ok(await heritage.getByText(name,{exact:true}).isVisible())
+      }
+      assert.equal(await heritage.getByText(lang==='de'?'Jagen und Sammeln':'Hunting and gathering',{exact:true}).count(),0)
       await page.click('#heritage-close')
     }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'speed, foot archers and ranged cavalry, v1/v2/v3/v4/v5/v6/v7 slots, solo start and reload passed')
+    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, v1–v8 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

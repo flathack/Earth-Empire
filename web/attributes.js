@@ -1,3 +1,4 @@
+import {troopStat} from './civilizations.js'
 import {kernel} from './kernel.js'
 import {catalogue} from './army.js'
 
@@ -37,5 +38,5 @@ export function value(unit,packed,stat,base){
 export function combatValue(player,unit,packed,stat,base){
   const improved=value(unit,packed,stat,base)
   const choice=player?.civilization
-  return choice?.version>=4&&unit?kernel.civ_archer_stat(choice.mask,unit.object,stat,improved):improved
+  return choice?.version>=4&&unit?troopStat(choice.mask,unit.object,stat,improved):improved
 }

@@ -14,6 +14,7 @@ export function equip(entity,unit,packed=0,player){
 export function completeUpgrade(game,owner,id){
   const unit=catalogue(game.settings.profile).byId.get(id)
   const packed=levels(game.settings.profile,game.players[owner],unit)
+  const version=game.players[owner].civilization?.version
   game.players[owner].upgrades.push(id)
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue
@@ -23,7 +24,7 @@ export function completeUpgrade(game,owner,id){
       for(const entry of e.queue){
         if(entry.kind==='soldier'&&entry.unit===unit.previous){
           if(unit.hero||unit.gear==='stone-launcher'||unit.gear==='field-gun'||
-            e.type==='archery'&&game.players[owner].civilization?.version>=3)entry.trainedAs??=entry.unit
+            e.type==='archery'&&version>=3||e.type==='barracks'&&version>=8)entry.trainedAs??=entry.unit
           entry.unit=id
         }
       }

@@ -1,4 +1,4 @@
-import {bonuses,budget,choiceVersion,points,presetChoice,presets,soloMode,validChoice} from './civilizations.js'
+import {hasBonus,toggleBonus,bonuses,budget,choiceVersion,points,presetChoice,presets,soloMode,validChoice} from './civilizations.js'
 
 const $=id=>document.getElementById(id)
 const english=document.documentElement.lang==='en'
@@ -56,9 +56,9 @@ export function civilizationEditor(emit){
       say('Die Boni dieser Vorgabe sind fest.','These preset bonuses are fixed.')
     if(!custom)presetsMenu.value=String(choice.preset)
     for(const row of list.querySelectorAll('button')){
-      const bit=1<<Number(row.value),picked=!!(choice.mask&bit)
+      const id=Number(row.value),picked=hasBonus(choice.mask,id)
       row.setAttribute('aria-pressed',String(picked))
-      const next=points(choice.mask^bit)
+      const next=points(toggleBonus(choice.mask,id))
       row.disabled=!custom||!picked&&next>budget
       row.lastChild.textContent=custom?(picked?'−':'+')+Math.abs(next-spent):(picked?'✓':'')
       if(custom)row.title=picked?say('Zurückerhaltene Punkte','Refunded points'):say('Kosten in Punkten','Cost in points')
@@ -90,6 +90,7 @@ export function civilizationEditor(emit){
       [[6,7,8,9,11],say('Bürger und Fischerboote','Citizens and fishing boats')],
       [[12,13,14,15,16,17,18],say('Fußschützen','Foot archers')],
       [[19,20,21,22,23,24,25],say('Berittene Fernkämpfer','Ranged cavalry')],
+      [[26,27,28,29,30,31,32],say('Fernkampfinfanterie','Ranged infantry')],
       [[10],say('Allgemein','General')]
     ]){
       const section=document.createElement('div')
@@ -99,7 +100,7 @@ export function civilizationEditor(emit){
       for(const id of ids){
         const b=bonuses[id]
         const row=button(b[english?'en':'de'],()=>{
-          const mask=choice.mask^(1<<b.id)
+          const mask=toggleBonus(choice.mask,b.id)
           choice={...choice,mask,version:choiceVersion(mask)}
           refresh()
         })

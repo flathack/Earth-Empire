@@ -365,7 +365,7 @@ export function command(game,owner,cmd,chainStart) {
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
     const ferry=job==='transport'?ferryStats(game,owner):null
     const civilian=job==='warRaft'?warRaft:ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
-    const training=troop&&site.type==='archery'?troopTraining(p,troop):troop
+    const training=troop&&(site.type==='archery'||site.type==='barracks')?troopTraining(p,troop):troop
     if (!pay(p,job,civilian?.price??training?.price??next?.price??tech?.price)) return 'resources'
     const ticks=civilian?.ticks??training?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
