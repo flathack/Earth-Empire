@@ -1,6 +1,6 @@
 # Erweiterung in `earth-sim`: 15. Epoche, Weltraum und Zivilisationskräfte
 
-Das [Rust-Modell](../crates/earth-sim/src/orbit.rs) in Version 1 (`orbit_version() == 1`) kapselt die Regeln von *The Art of Conquest* (AoC) für Epoche XV, Weltraumgefechte, den Spionagesatelliten ab Epoche XIII sowie alle 23 Zivilisationskräfte in einem deterministischen 10-Hz-Sektor. Wie beim [kontrollierten Gefecht zu #76](faehigkeiten.md) bleibt der Weltraumsektor von den laufenden Spielständen und der Live-WebSocket-Simulation getrennt, bis Weltraumkarten, 3D-Modelle und Referenzmessungen aus der Gold Edition vorliegen. Die [Hospitalforschung zur Weltraumreparatur](hospital.md#weltraumhafen-reparatur-in-aoc) ist dagegen im AoC-Live-Katalog ab Epoche XV als Forschungsauftrag freigeschaltet und wird in Spielständen und Wiederholungen gespeichert; ihre Wirkung auf Live-Raumfahrzeuge wartet auf die Raumhafen-Integration.
+Das [Rust-Modell](../crates/earth-sim/src/orbit.rs) in Version 2 (`orbit_version() == 2`) kapselt die Regeln von *The Art of Conquest* (AoC) für Epoche XV, Weltraumgefechte, den Spionagesatelliten ab Epoche XIII sowie alle 23 Zivilisationskräfte in einem deterministischen 10-Hz-Sektor. Wie beim [kontrollierten Gefecht zu #76](faehigkeiten.md) bleibt der Weltraumsektor von den laufenden Spielständen und der Live-WebSocket-Simulation getrennt, bis Weltraumkarten, 3D-Modelle und Referenzmessungen aus der Gold Edition vorliegen. Die [Hospitalforschung zur Weltraumreparatur](hospital.md#weltraumhafen-reparatur-in-aoc) ist dagegen im AoC-Live-Katalog ab Epoche XV als Forschungsauftrag freigeschaltet und wird in Spielständen und Wiederholungen gespeichert; ihre Wirkung auf Live-Raumfahrzeuge wartet auf die Raumhafen-Integration.
 
 Die manuelle Metallurgie in der folgenden Tabelle gilt nur im isolierten Rust-Szenario. In neuen Browserpartien greift [Metallurgie](voelker.md#metallurgie) in allen Epochen automatisch beim Bezahlen (#330).
 
@@ -9,6 +9,12 @@ Die manuelle Metallurgie in der folgenden Tabelle gilt nur im isolierten Rust-Sz
 - Im Grundprofil (`expansion = false`, EE) sind Epoche XV, alle 23 Zivilisationskräfte (`civ_power_id(false, 1..=23) == 0`), der Spionagesatellit, der Weltraumhafen, alle Raumschiffe, Roboterfarm, Orbitalstation, Meteorsturm sowie die Hospitalforschung zur Weltraumreparatur gesperrt (`Error::Profile`).
 - Solange AoC-exklusive Einheiten oder Gebäude leben, lehnt Rust den Wechsel zu EE vor jeder Änderung ab. So bleiben auch Passagiere und angedockte Jäger erhalten. Beim Einsteigen endet eine laufende Bekehrung für beide Beteiligten. An Bord kann sie nicht neu beginnen.
 - Ein Profilwechsel von AoC zurück auf EE (`switch_profile(false)`) begrenzt die Epoche auf höchstens 14, entfernt alle Zivilisationszuweisungen, laufenden Kräfte, Tarnungen, Brände, Logikbomben, fliegenden Raketen, Fallschirmjäger-Abwürfe, Meteorstürme, Abklingzeiten und die Weltraumreparatur-Forschung. Keine AoC-Kraft wird ins Grundspiel übertragen.
+
+## Befehle während des Transports
+
+Seit Revision 2 kann eine Einheit an Bord eines Raumtransporters, ein angedockter Jäger oder ein Priester im Turm weder selbstständig den Ort wechseln noch einen Angriff oder eine neue Kraft auslösen. Ein abgelehnter Befehl verändert weder Vorräte noch Energie oder Abklingzeit. Eine laufende Turmbekehrung bleibt möglich. Nach Ablauf der 80 Takte oder nach Zerstörung des Turms ist der Priester wieder frei.
+
+Das Einsteigen eines Bürgers beendet seine laufende Stadtgründung sofort. Auch eine Landung im selben Takt nimmt den Auftrag nicht wieder auf. Die Abklingzeit für das Gründen bleibt erhalten. Ein fehlgeschlagener Einstieg lässt den Auftrag bestehen. Diese Regeln gelten im isolierten Sektor. Die Speicherformate und Regeln der freien Partien bleiben unverändert.
 
 ## Alle 23 Zivilisationskräfte
 
@@ -88,3 +94,10 @@ Der [Chromium-Test](../tools/check-orbit.mjs) prüft für alle 23 Vorgaben das g
 - **Vorläufige Zahlenwerte**: Alle Rohstoffpreise, Trefferpunkte, Wirkungsradien, Dauern, Abklingzeiten, Moralboni (`+3`), Schadenswerte und die 1:1-Zuordnung der 23 Kräfte zu den eigenen AoC-Vorgaben sind vorläufige Szenariowerte. Kontrollierte Vergleichspartien mit der lokalen Gold Edition stehen aus.
 - **Hospitalforschung „Space Dock Repair“**: Der lokale Abgleich bestätigt in AoC Epoche XV einen zusätzlichen Hospital-Eintrag mit Zielgebiet `Space Dock Repair`. Im Live-Katalog ist die Stufe mit den Kosten des lokalen Eintrags 1383 freigeschaltet (250 Gold, 250 Eisen, 50 Takte; Wirkung 8 TP/s in 11 m statt 4 TP/s in 8 m). Die tatsächliche Dauer und die Wirkung auf Raumfahrzeuge sind noch gegen die Gold Edition zu messen.
 - **Live-Integration**: 3D-Weltraumkarten, Modelle, Netzwerkprotokoll, Raumhäfen und Raumflotten für Epoche XV bleiben offen. In freien Partien sind [Metallurgie](voelker.md#metallurgie), [Fortgeschrittener Bergbau](voelker.md#fortgeschrittener-bergbau), [Expansionismus](voelker.md#expansionismus), [Erkundung](voelker.md#erkundung) und [Versicherung](voelker.md#versicherung) verfügbar.
+
+
+### Vergleich der Transportbefehle in Revision 2
+
+Am 30.12.2026 bestanden 15 native Sektortests. Der [Chromium-Vergleich](../tools/check-orbit.mjs) prüfte die acht Messwerte je Takt für drei Szenarien mit jeweils 121 Zuständen in nativem Rust und WebAssembly (Chromium 161.0.8219.4). Alle Werte stimmten überein.
+
+Im dritten Szenario steigen Bürger und Prophet in Takt 39 ein. Der Gegner verliert die Sicht auf beide. Trotz eines Befehls zum Meteorsturm bleiben die 100 Energie erhalten. In Takt 40 entsteht kein Stadtzentrum. Nach der Landung in Takt 45 sind beide wieder sichtbar und der Prophet kann für 80 Energie den Sturm auslösen. Die Zielkorvette verliert in den Takten 55, 65, 75 und 85 jeweils 25 TP. Die Abklingzeit endet in Takt 85. Das sind Projektwerte ohne Messung in der Gold Edition.

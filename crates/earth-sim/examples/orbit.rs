@@ -176,6 +176,50 @@ fn trace_space_age() -> Trace {
     })
 }
 
+/// Mode 2: embark one tick before founding, then cast only after landing.
+fn trace_passengers() -> Trace {
+    let mut s = Sector::new(true, 15, 10).unwrap();
+    let ship = s.add(0, SpaceTransport, [-11.5, 0.0], 200).unwrap();
+    let citizen = s.add(0, Citizen, [-17.0, 0.0], 100).unwrap();
+    let prophet = s.add(0, Prophet, [-17.0, 0.0], 100).unwrap();
+    let target = s.add(1, SpaceCorvette, [0.0, 0.0], 220).unwrap();
+    s.add(1, Infantry, [-18.0, 1.0], 100).unwrap();
+    let order = PowerOrder::Expansionism {
+        citizen,
+        site: [-21.0, 0.0],
+    };
+    s.assign_civ(0, order.power().id()).unwrap();
+    s.activate_power(0, order).unwrap();
+    std::array::from_fn(|i| {
+        if i > 0 {
+            s.step();
+        }
+        match i {
+            39 => {
+                s.board_transport(ship, citizen).unwrap();
+                s.board_transport(ship, prophet).unwrap();
+                assert_eq!(s.cast_meteor_storm(prophet, [0.0, 0.0]), Err(Error::Target));
+            }
+            45 => {
+                s.disembark_transport(ship, [-17.0, 0.0]).unwrap();
+                s.cast_meteor_storm(prophet, [0.0, 0.0]).unwrap();
+            }
+            _ => {}
+        }
+        let p = s.get(prophet).unwrap();
+        [
+            s.tick() as u32,
+            s.transport_cargo(ship).len() as u32,
+            s.units().iter().filter(|u| u.role == Town).count() as u32,
+            p.power,
+            u32::from(s.clone().cast_meteor_storm(prophet, [0.0, 0.0]) == Err(Error::Busy)),
+            s.get(target).unwrap().hp,
+            u32::from(s.visible_to(1, citizen)),
+            u32::from(s.visible_to(1, prophet)),
+        ]
+    })
+}
+
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
 pub extern "C" fn orbit_trace(mode: u32) -> *const u32 {
@@ -183,10 +227,11 @@ pub extern "C" fn orbit_trace(mode: u32) -> *const u32 {
         static OUTPUT: std::cell::RefCell<Trace> = const { std::cell::RefCell::new([[0; 8]; STEPS]) };
     }
     OUTPUT.with_borrow_mut(|out| {
-        *out = if mode == 0 {
-            trace_digital_and_isolation()
-        } else {
-            trace_space_age()
+        *out = match mode {
+            0 => trace_digital_and_isolation(),
+            1 => trace_space_age(),
+            2 => trace_passengers(),
+            _ => return std::ptr::null(),
         };
         out.as_ptr().cast()
     })
@@ -195,4 +240,5 @@ pub extern "C" fn orbit_trace(mode: u32) -> *const u32 {
 fn main() {
     println!("{:?}", trace_digital_and_isolation());
     println!("{:?}", trace_space_age());
+    println!("{:?}", trace_passengers());
 }

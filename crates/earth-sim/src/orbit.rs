@@ -1,5 +1,5 @@
 //! Art of Conquest (Epoch XV, Space & Civilization Powers) rules in earth-sim.
-//! Revision 1. Expansion rules are isolated from the base EE profile; switching
+//! Revision 2. Expansion rules are isolated from the base EE profile; switching
 //! back to EE clears all civilization powers, buffs, and expansion state.
 //! Numerical values are provisional scenario values pending Gold Edition measurements.
 pub mod powers;
@@ -11,7 +11,7 @@ use crate::navigation::Point;
 use powers::Power;
 use space::{Board, Domain, SPACE_DOCK_RADIUS, dist_sq, finite, near};
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const CARRIER_CAPACITY: usize = 6;
 pub const TRANSPORT_CAPACITY: usize = 6;
 pub const BASE_SPACE_DOCK_RADIUS: f64 = 8.0;
@@ -647,6 +647,16 @@ impl Sector {
             .ok_or(Error::Missing)
     }
 
+    // Contained units remain alive for damage, transport and ongoing effects.
+    // They cannot independently start a new action.
+    fn deployed(&self, id: Id) -> Result<&Unit, Error> {
+        let u = self.live(id)?;
+        if u.aboard.is_some() || u.docked_in.is_some() || u.garrisoned_in.is_some() {
+            return Err(Error::Target);
+        }
+        Ok(u)
+    }
+
     fn is_disabled(&self, u: &Unit) -> bool {
         self.expansion && self.tick < u.disabled_until
     }
@@ -952,6 +962,7 @@ impl Sector {
         let ship_pt = transport.point;
         self.channels
             .retain(|c| c.actor != unit_id && c.target != unit_id);
+        self.town_builds.retain(|b| b.citizen != unit_id);
         self.units[unit_id].aboard = Some(transport_id);
         self.units[unit_id].point = ship_pt;
         self.units[unit_id].camouflaged_until = 0;
@@ -981,8 +992,8 @@ impl Sector {
     }
 
     pub fn relocate(&mut self, id: Id, point: Point) -> Result<(), Error> {
-        let u = self.live(id)?;
-        if u.role.building() || u.aboard.is_some() || u.docked_in.is_some() || !finite(point) {
+        let u = self.deployed(id)?;
+        if u.role.building() || !finite(point) {
             return Err(Error::Target);
         }
         let allowed = match u.role {
@@ -1159,9 +1170,9 @@ impl Sector {
         base_morale: u32,
         siege_or_fire: bool,
     ) -> Result<u32, Error> {
-        let a = self.live(attacker)?;
+        let a = self.deployed(attacker)?;
         let t = self.live(target)?;
-        if a.owner == t.owner || a.aboard.is_some() || a.docked_in.is_some() {
+        if a.owner == t.owner {
             return Err(Error::Target);
         }
         if !self.visible_to(a.owner, target) {
@@ -1251,7 +1262,7 @@ impl Sector {
         if self.epoch < 15 {
             return Err(Error::Epoch);
         }
-        let p = self.live(prophet_id)?;
+        let p = self.deployed(prophet_id)?;
         if p.role != Role::Prophet {
             return Err(Error::Role);
         }
@@ -1297,7 +1308,7 @@ impl Sector {
         let spec = power.spec();
         match order {
             PowerOrder::FlamingArrows { archer, target } => {
-                let a = self.live(archer)?;
+                let a = self.deployed(archer)?;
                 let t = self.live(target)?;
                 if a.owner != owner || a.role != Role::Archer {
                     return Err(Error::Role);
@@ -1331,7 +1342,7 @@ impl Sector {
                 self.kills[owner] -= 3;
             }
             PowerOrder::Adaptation { priest, enemy_town } => {
-                let p = self.live(priest)?;
+                let p = self.deployed(priest)?;
                 let t = self.live(enemy_town)?;
                 if p.owner != owner || p.role != Role::Priest {
                     return Err(Error::Role);
@@ -1355,7 +1366,7 @@ impl Sector {
                 tower,
                 target,
             } => {
-                let p = self.live(priest)?;
+                let p = self.deployed(priest)?;
                 let tw = self.live(tower)?;
                 let t = self.live(target)?;
                 if p.owner != owner
@@ -1368,11 +1379,7 @@ impl Sector {
                 if self.is_disabled(tw) {
                     return Err(Error::Disabled);
                 }
-                if p.aboard.is_some()
-                    || t.aboard.is_some()
-                    || t.owner == owner
-                    || t.role != Role::Infantry
-                {
+                if t.aboard.is_some() || t.owner == owner || t.role != Role::Infantry {
                     return Err(Error::Target);
                 }
                 if !near(tw.point, t.point, 12.0) {
@@ -1397,7 +1404,7 @@ impl Sector {
                 self.insurance_until[owner] = self.tick + u64::from(spec.duration);
             }
             PowerOrder::Pathfinding { unit } => {
-                let u = self.live(unit)?;
+                let u = self.deployed(unit)?;
                 if u.owner != owner || u.role.building() {
                     return Err(Error::Role);
                 }
@@ -1434,7 +1441,7 @@ impl Sector {
                 self.units[town].exploration_until = self.tick + u64::from(spec.duration);
             }
             PowerOrder::Camouflage { unit } => {
-                let u = self.live(unit)?;
+                let u = self.deployed(unit)?;
                 if u.owner != owner || u.role.building() {
                     return Err(Error::Role);
                 }
@@ -1444,16 +1451,12 @@ impl Sector {
                 self.units[unit].camouflaged_until = self.tick + u64::from(spec.duration);
             }
             PowerOrder::Crusaders { cavalry, target } => {
-                let c = self.live(cavalry)?;
+                let c = self.deployed(cavalry)?;
                 let t = self.live(target)?;
                 if c.owner != owner || c.role != Role::Cavalry {
                     return Err(Error::Role);
                 }
-                if c.aboard.is_some()
-                    || t.aboard.is_some()
-                    || t.owner == owner
-                    || t.role != Role::Infantry
-                {
+                if t.aboard.is_some() || t.owner == owner || t.role != Role::Infantry {
                     return Err(Error::Target);
                 }
                 if !near(c.point, t.point, 6.0) {
@@ -1471,7 +1474,7 @@ impl Sector {
                 });
             }
             PowerOrder::MilitiaCall { citizen } => {
-                let c = self.live(citizen)?;
+                let c = self.deployed(citizen)?;
                 if c.owner != owner || c.role != Role::Citizen {
                     return Err(Error::Role);
                 }
@@ -1512,7 +1515,7 @@ impl Sector {
                 ninja,
                 target_building,
             } => {
-                let n = self.live(ninja)?;
+                let n = self.deployed(ninja)?;
                 let b = self.live(target_building)?;
                 if n.owner != owner || n.role != Role::CyberNinja {
                     return Err(Error::Role);
@@ -1526,16 +1529,12 @@ impl Sector {
                 self.units[target_building].disabled_until = self.tick + u64::from(spec.duration);
             }
             PowerOrder::Emissaries { priest, target } => {
-                let p = self.live(priest)?;
+                let p = self.deployed(priest)?;
                 let t = self.live(target)?;
                 if p.owner != owner || p.role != Role::Priest {
                     return Err(Error::Role);
                 }
-                if p.aboard.is_some()
-                    || t.aboard.is_some()
-                    || t.owner == owner
-                    || t.role != Role::Infantry
-                {
+                if t.aboard.is_some() || t.owner == owner || t.role != Role::Infantry {
                     return Err(Error::Target);
                 }
                 if !near(p.point, t.point, 8.0) {
@@ -1579,7 +1578,7 @@ impl Sector {
                 *self.stocks[owner].get_mut(to) += amount;
             }
             PowerOrder::Fanaticism { unit } => {
-                let u = self.live(unit)?;
+                let u = self.deployed(unit)?;
                 if u.owner != owner || u.role != Role::Infantry {
                     return Err(Error::Role);
                 }
@@ -1608,7 +1607,7 @@ impl Sector {
                 });
             }
             PowerOrder::Expansionism { citizen, site } => {
-                let c = self.live(citizen)?;
+                let c = self.deployed(citizen)?;
                 if c.owner != owner || c.role != Role::Citizen {
                     return Err(Error::Role);
                 }
@@ -1644,7 +1643,7 @@ impl Sector {
                 self.deep_mining_until[owner] = self.tick + u64::from(spec.duration);
             }
             PowerOrder::Conquistadors { cavalry } => {
-                let c = self.live(cavalry)?;
+                let c = self.deployed(cavalry)?;
                 if c.owner != owner || c.role != Role::Cavalry {
                     return Err(Error::Role);
                 }
@@ -2067,7 +2066,7 @@ mod tests {
 
     #[test]
     fn wasm_exports_isolate_ee_from_aoc_powers_and_space_dock() {
-        assert_eq!(orbit_version(), 1);
+        assert_eq!(orbit_version(), 2);
         for id in 1..=23 {
             assert_eq!(civ_power_id(false, id), 0);
             assert_eq!(civ_power_min_epoch(false, id), 0);

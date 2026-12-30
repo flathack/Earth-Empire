@@ -22,7 +22,7 @@ try{
   const {traces,meta}=await page.evaluate(async({exampleData,kernelData})=>{
     const decode=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0))
     const {instance:{exports:ex}}=await WebAssembly.instantiate(decode(exampleData))
-    const traces=[0,1].map(mode=>{
+    const traces=[0,1,2].map(mode=>{
       const ptr=ex.orbit_trace(mode)
       return Array.from({length:121},(_,t)=>Array.from(new Uint32Array(ex.memory.buffer,ptr+32*t,8)))
     })
@@ -78,7 +78,16 @@ try{
   assert.ok(traces[1][120][2]>traces[1][50][2]) // Hospital-upgraded Space Dock repair
   assert.ok(traces[1][20][4]<90) // Space Turret engaged fighter in range
 
-  assert.equal(meta.version,1)
+  // Mode 2: cargo, towns, energy, cooldown active, target HP and enemy visibility.
+  assert.deepEqual(traces[2][38],[38,0,0,100,0,220,1,1])
+  assert.deepEqual(traces[2][39],[39,2,0,100,0,220,0,0])
+  assert.deepEqual(traces[2][40],[40,2,0,100,0,220,0,0])
+  assert.deepEqual(traces[2][45],[45,0,0,20,1,220,1,1])
+  assert.deepEqual([84,85].map(t=>traces[2][t][4]),[1,0])
+  assert.ok(traces[2].every(row=>row[2]===0))
+  assert.deepEqual([54,55,65,75,85].map(t=>traces[2][t][5]),[220,195,170,145,120])
+
+  assert.equal(meta.version,2)
   assert.equal(meta.powers.length,23)
   for(const p of meta.powers){
     assert.deepEqual(p.ee,[0,0,0,0,0],`EE preset ${p.id}`)
@@ -105,4 +114,5 @@ try{
   })
   console.log('orbit digital+isolation',traces[0].length,'matching ticks',browser.version())
   console.log('orbit space-age',traces[1].length,'matching ticks',browser.version())
+  console.log('orbit passengers',traces[2].length,'matching ticks',browser.version())
 }finally{await browser.close()}
