@@ -2,6 +2,7 @@
 //! is queued. A guard may intercept a visible hostile near its post.
 //! All distances used for target selection are squared world distances.
 pub mod engagement;
+pub mod formation;
 
 /// Assign a rank or reject the target. Strict comparison at the caller
 /// keeps the first entity on equal distances. Ordinary attack-move and

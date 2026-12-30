@@ -134,3 +134,17 @@ Der Test endet, sobald jede Einheit einen geprüften Weg hat und ihre Position t
 Bei Zielwechseln hängt die Zahl der neu erteilten Befehle von der verbleibenden Warteschlange ab. Revision 2 erhielt 8432, Revision 3 noch 8097 Befehle. Die Wartezeit aus `/proc/thread-self/schedstat` erfasst die Zeit, in der der Hauptthread rechenbereit war und auf eine CPU wartete. Die Prozess-CPU erfasst auch Hilfsthreads.
 
 Zwei gleichzeitige Durchläufe mit `MARCH_MODE=scatter taskset -c 6 node tools/bench-march-load.mjs 32` während des Builds ergaben dieselben Wegprüfsummen und 101 Takte. Die Hauptthreads warteten 3088 und 3187 ms auf CPU-Zeit. 5 bzw. 6 Doppeltakte überschritten 100 ms mit Spitzen von 298 und 355 ms. Die Messung liefert keine Taktgarantie. Ein längerer Vergleich mit Speicherpunkten und konkurrierenden Räumen ist in #329 vorgesehen.
+
+## Automatische Marschziele
+
+Bei einem Gruppenbefehl ohne gewählte Formation und ohne manuelle Ausrichtung berechnet [earth-sim](../crates/earth-sim/src/march/formation.rs) die Ziele für Marsch und Patrouille in stabiler Einheitenreihenfolge. Der Server übernimmt einen ganzen Satz Koordinaten pro Befehl und prüft jedes Ziel gegen das Gelände. Die Vorschau für die acht bewusst gewählten Formationen hat einen eigenen Rechenweg.
+
+Mit Bewegungsregeln beträgt der Abstand 1,65 m. Am Rand verschiebt sich die Gruppe, auf der Brücke gehen höchstens sechs Einheiten nebeneinander. Die letzte Reihe ist mittig ausgerichtet. Alte Partien ohne Bewegungsrevision behalten 1,25 m und ihre frühere Randbehandlung. Diese Projektwerte stammen aus der bisherigen Simulation. Für Bauplätze gilt weiterhin freie Platzierung.
+
+Der [Vergleichstest](../tests/default-formation.test.js) prüft 844.200 Zielpaare gegen die vor dem Port aufgezeichnete Prüfsumme von c107cb8. Er umfasst jede Gruppengröße von 1 bis 200, sieben Klickpositionen, beide Abstandsregeln sowie Fluss, Ebene und eine 1024-m-Karte. Gespeichert werden die Koordinaten vor der Geländeprüfung als zwei IEEE-754-Werte mit je 64 Bit in Little-Endian-Reihenfolge. Eine weitere Prüfung hält eine alte Formation während eines neuen Befehls vor.
+
+```sh
+npm run build:kernel
+node --test tests/default-formation.test.js tests/march.test.js tests/formations.test.js
+EARTH_URL=http://127.0.0.1:8081 node tests/traffic.mjs
+```
