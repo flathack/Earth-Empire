@@ -34,6 +34,8 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 | | Schützentempo | 4 | +20 % |
 | | Schützenangriff | 4 | +20 % |
 | | Schützenreichweite | 5 | +20 % |
+| | Schützen-Lebenspunkte | 4 | +25 % |
+| | Schützenrüstung | 2 | +20 % |
 | Allgemein | Bevölkerungsanteil | 9 | +15 % |
 
 Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, bei Bürgern und Fischerbooten zwei und bei Fußschützen vier. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
@@ -46,7 +48,7 @@ Im eigenen Entwurf unter **Bürger und Fischerboote** den Bonus **Bewegungstempo
 
 Die [Rust-Regel](../crates/earth-sim/src/civilization.rs) erhöht das Tempo nach der Ausdauerforschung um 20 %. Ohne Forschung steigt die Strecke pro Takt von 0,36 auf 0,432 m, mit Ausdauer III von 0,414 auf 0,4968 m. Beim ersten Fischerboot steigt die Strecke von 0,325 auf 0,39 m. Die letzte Stufe erreicht 0,48 m pro Takt. Das sind Werte der Projektsimulation. Die genaue Kombination mit Ausdauer und Rundung im Original steht noch aus.
 
-Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Die höchste gewählte Bitposition bestimmt das Format. Bis Bit 10 gilt Version 1, für Bit 11 Version 2, für die Ausbildungsboni auf Bit 12 oder 13 Version 3 und für Schützentempo auf Bit 14 Version 4. Schützenangriff auf Bit 15 oder Schützenreichweite auf Bit 16 erfordern Version 5. Alle fünf Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
+Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Die höchste gewählte Bitposition bestimmt das Format. Bis Bit 10 gilt Version 1, für Bit 11 Version 2, für die Ausbildungsboni auf Bit 12 oder 13 Version 3 und für Schützentempo auf Bit 14 Version 4. Schützenangriff auf Bit 15 oder Schützenreichweite auf Bit 16 erfordern Version 5. Mit Schützen-Lebenspunkten auf Bit 17 oder Schützenrüstung auf Bit 18 gilt Version 6. Alle sechs Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
 
 Das lokale Grundspielhandbuch nennt die gemeinsame Wirkung in Anhang A auf den gedruckten Seiten 198, 208, 209, 212 und 215. Das Erweiterungshandbuch ergänzt auf Seite 29 eine weitere Vorgabe. Mit den privaten Tabellen unter `local/recherche` prüft `node tools/check-civ-speed.mjs` den Grundpreis, die Wirkung, fünf bzw. sechs Vorkommen und die Verknüpfung der Gruppen 39 und 107 mit allen fünf Fischerbootstufen. Die historischen Vorgaben sind noch nicht als vollständige Kombinationen im Editor verfügbar.
 
@@ -56,7 +58,7 @@ Für 15 Punkte verkürzt sich die Ausbildung um 30 % und kostet 20 % weniger. Da
 
 **Schützentempo** erhöht die Marschgeschwindigkeit dieser fünf Einheiten um 20 %. Allein kostet der Bonus vier Punkte, zusammen mit beiden Ausbildungsboni kostet er 27 Punkte. Auf freier Strecke steigt der Weg pro Takt von 0,45 auf 0,54 m. Nach einer bezahlten Tempoverbesserung sind es 0,594 m, nach zwei Verbesserungen 0,648 m. Die Simulation multipliziert das verbesserte Tempo einmal mit 1,2. Der Vergleich dieser Kombination mit einer laufenden Originalpartie steht aus.
 
-**Schützenangriff und Schützenreichweite** kosten zusammen 13 Punkte. Alle fünf Boni kosten 64 Punkte einschließlich zehn Paaraufschlägen. Die Vorschau im Bogenschießplatz und die Auswahl einer eigenen Einheit zeigen die kombinierten Werte.
+**Schützenangriff und Schützenreichweite** kosten zusammen 13 Punkte. Zusammen mit beiden Ausbildungsboni und dem Tempo kosten sie 64 Punkte einschließlich zehn Paaraufschlägen. Die Vorschau im Bogenschießplatz und die Auswahl einer eigenen Einheit zeigen die kombinierten Werte.
 
 | Bogenschütze | Angriff | Reichweite |
 | --- | ---: | ---: |
@@ -64,15 +66,21 @@ Für 15 Punkte verkürzt sich die Ausbildung um 30 % und kostet 20 % weniger. Da
 | Beide Zivilisationsboni | 11 | 4,8 m |
 | Beide Boni und je eine Typverbesserung | 12 | 5,52 m |
 
-Der Rust-Kern wendet beide Boni auf die verbesserten Werte an. Er rundet den Angriff auf ganze Punkte und behält die Nachkommastellen der Reichweite. Gegen einen Bürger ohne Schutz trifft der Schütze auf Befehl und beim Stellunghalten bis zur angegebenen Entfernung vom Zielrand. Einen Millimeter weiter feuert er in diesem Takt noch nicht. Diese Grenze und die Schadenswerte sind in beiden Spielprofilen samt Replay getestet. Die Reihenfolge und Rundung im Original sind noch offen.
+Der Rust-Kern wendet beide Boni auf die verbesserten Werte an. Er rundet den Angriff auf ganze Punkte und behält die Nachkommastellen der Reichweite. Gegen einen Bürger ohne Schutz trifft der Schütze auf Befehl und beim Halten der Stellung bis zur angegebenen Entfernung vom Zielrand. Einen Millimeter weiter feuert er in diesem Takt noch nicht. Diese Grenze und die Schadenswerte sind in beiden Spielprofilen samt Replay getestet. Die Reihenfolge und Rundung im Original sind noch offen.
+
+**Lebenspunkte und Rüstung** kosten zusammen zehn Punkte. Ein Bogenschütze erhält 119 statt 95 Lebenspunkte und erreicht mit einer Typverbesserung 136. Der Anteil der verbleibenden Lebenspunkte bleibt bei einer Aufwertung oder Bekehrung bis auf Rundung erhalten. Im Test steigt ein verwundeter Schleuderer an Bord eines Transporters von 44/88 auf 51/101 und nach der Aufwertung zum Bogenschützen auf 69/136. Nach einer Bekehrung zählen die Boni des neuen Besitzers.
+
+Die Rüstung erhöht vorhandenen Schlag-, Pfeil- und Stichschutz nach den gekauften Rängen um 20 %. Der Rust-Kern rundet auf ganze Schutzpunkte. Ein Bogenschütze mit drei Punkten Stichschutz erreicht vier. Ein Speerträger verursacht dann elf statt zwölf Schaden. Ein Schutzwert von null bleibt null. Die Rundung, die Kombination mit Rängen und das Verhalten bei Bekehrung sind im Original noch zu prüfen.
+
+Alle sieben Boni der Gruppe würden 114 Punkte kosten. Der Editor sperrt die letzte Wahl, der Server weist zu teure Entwürfe ab. Ohne Schützentempo kosten die übrigen sechs Boni 86 Punkte.
 
 ![Bogenschütze mit Angriff 11 und 4,8 Metern Reichweite vor der ersten Typverbesserung](bilder/schuetzen-kampfwerte.jpg)
 
-![Alle fünf Fußschützenboni im deutschen Editor](bilder/zivilisation-schuetzen.jpg)
+![Sechs gewählte Fußschützenboni im deutschen Editor und gesperrtes Schützentempo](bilder/zivilisation-schuetzen.jpg)
 
 Ein Bogenschütze kostet damit 32 Holz und 24 Gold und braucht 53 Takte (5,3 Sekunden bei einfachem Tempo). Die Aufwertung vom Schleuderer kostet weiterhin je 25 Holz und Gold. Wird ein bestellter Schleuderer während der Wartezeit aufgewertet, erstattet der Abbruch den ursprünglichen Preis von je 24 Holz und Gold.
 
-Der private Abgleich mit `node tools/check-civ-speed.mjs` prüft in beiden Editionen die Felder 1, 5, 6, 15 und 23 der Kategorie „Archers - Foot“ und die Zugehörigkeit aller zehn regulären Einheiten des Bogenschießplatzes zur Gruppe 17. Je Edition nennt eine historische Vorgabe Feld 1 als Angriff, drei nennen Feld 5 als Reichweite und zwei Feld 6 als Tempo. Die zusätzlichen AoC-Brandpfeile gehören zur Spezialfähigkeit. Der Paaraufschlag von vier Punkten folgt dem Gruppenwert der lokalen Tabelle und der Beschreibung im Handbuch auf Seite 181. Der genaue Aufschlag, die Rundung auf ganze Takte und die Erstattung sind im Original noch im Spiel zu prüfen.
+Der private Abgleich mit `node tools/check-civ-speed.mjs` prüft in beiden Editionen die Felder 1, 2, 4, 5, 6, 15 und 23 der Kategorie „Archers - Foot“ und die Zugehörigkeit aller zehn regulären Einheiten des Bogenschießplatzes zur Gruppe 17. Je Edition nennt eine historische Vorgabe den Angriff, zwei die Lebenspunkte, eine die Rüstung, drei die Reichweite und zwei das Tempo. Die zusätzlichen AoC-Brandpfeile gehören zur Spezialfähigkeit. Der Paaraufschlag von vier Punkten folgt dem Gruppenwert der lokalen Tabelle und der Beschreibung im Handbuch auf Seite 181. Der genaue Aufschlag, die Rundung auf ganze Takte und die Erstattung sind im Original noch im Spiel zu prüfen.
 
 ## Messung und Grenzen
 
@@ -91,7 +99,7 @@ GPU=1 node tests/civ-speed.mjs
 GPU=1 ARCHER_BONUS=1 node tests/archery.mjs
 ```
 
-Der Test prüft alle 131.072 Masken, davon 53.936 zulässige, sowie die 44 Vorgaben. Die bisherigen 17.347 zulässigen Masken bleiben gültig. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
+Der Test prüft alle 524.288 Masken, davon 154.559 zulässige, sowie die 44 Vorgaben. Die bisherigen 53.936 zulässigen Masken bleiben gültig. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
 
 Frühere Messung der Vorgaben mit Chromium 161 unter Linux mit Vulkan, RTX 4090 und Ryzen 9 9900X3D, zwei Browserkontexte bei 1280 × 800. Nach dem Neuladen zeigten EE auf Deutsch und AoC auf Englisch je 7/230, 85 TP und 60,0 Bilder/s über 60 Bildintervalle. Der Dialog passte auch bei 390 × 844 in die Breite. Bilder liegen nach dem Lauf in `build/civilizations/`. Ohne GPU-Option läuft der Test mit SwiftShader.
 

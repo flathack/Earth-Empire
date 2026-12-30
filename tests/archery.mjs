@@ -19,7 +19,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   const room='archers-'+Date.now()
   if(bonus)await page.addInitScript(room=>sessionStorage.setItem('earth:solo:'+room,JSON.stringify([
-    {profile:'AoC',version:5,preset:0,mask:(1<<12)|(1<<13)|(1<<15)|(1<<16)},{profile:'AoC',version:1,preset:0,mask:1}
+    {profile:'AoC',version:6,preset:0,mask:(1<<12)|(1<<13)|(1<<15)|(1<<16)|(1<<17)|(1<<18)},{profile:'AoC',version:1,preset:0,mask:1}
   ])),room)
   await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?profile=AoC&stock=deathmatch&startEpoch=4&room='+room+(bonus?'&solo=1':''))
   await page.locator('#status').getByText(bonus?/Einzelspieler/:/Spieler 1 · 1\/2 online/).waitFor()
@@ -43,7 +43,7 @@ try{
   const train=page.getByRole('button',{name:/^Bogenschütze ·/})
   if(bonus){
     assert.match(await train.textContent(),/32 Holz.*24 Gold/)
-    assert.match(await train.getAttribute('title'),/Angriff 11 · Reichweite 4\.8 m · 5\.3 s$/)
+    assert.match(await train.getAttribute('title'),/^♥ 119 · Angriff 11 · Reichweite 4\.8 m · 5\.3 s$/)
     await page.screenshot({path:dir+'/offer.jpg',quality:92})
   }
   await train.click()
@@ -82,7 +82,8 @@ try{
     }
     await page.locator('#attribute').waitFor({timeout:3000})
     assert.equal(await page.textContent('#name'),'Bogenschütze')
-    assert.match(await page.textContent('#info'),/Angriff 11 · Reichweite 4\.8 m/)
+    assert.match(await page.textContent('#info'),/^♥ 119 \/ 119 .*Angriff 11 · Reichweite 4\.8 m/)
+    assert.match(await page.textContent('#attribute option[value="health"]'),/119 → 136/)
     assert.match(await page.textContent('#attribute option[value="attack"]'),/11 → 12/)
     assert.match(await page.textContent('#attribute option[value="range"]'),/4\.8 → 5\.52/)
     await page.screenshot({path:dir+'/combat.jpg',quality:92})

@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {equip} from '../src/army.js'
+import {catalogue} from '../web/army.js'
 import {archery} from '../web/archery.js'
 import {setup} from './helpers/lobby.js'
 import {settingsFor} from '../web/epochs.js'
@@ -273,7 +275,7 @@ test('speed belongs to the civilian surcharge group and has a canonical save ver
     }
   }
   assert.equal(accepted,2578)
-  assert.equal(points(131072),-1)
+  assert.equal(points(524288),-1)
 })
 
 for(const profile of ['EE','AoC']){
@@ -360,20 +362,20 @@ for(const profile of ['EE','AoC'])test(profile+' speed choice survives a restart
 
 test('foot archer pairs each add four points and use canonical versions',()=>{
   let accepted=0
-  for(let mask=0;mask<131072;mask++){
-    const selected=[3,8,4,4,5].filter((_,i)=>mask&(1<<(12+i)))
+  for(let mask=0;mask<524288;mask++){
+    const selected=[3,8,4,4,5,4,2].filter((_,i)=>mask&(1<<(12+i)))
     const cost=points(mask&4095)+selected.reduce((sum,n,i)=>sum+n+i*4,0)
     assert.equal(points(mask),cost)
     if(cost>0&&cost<=100)accepted++
     for(const profile of ['EE','AoC']){
       const settings={profile,civilizations:'custom'}
-      for(const version of [1,2,3,4,5]){
-        const canonical=mask>=32768?5:mask>=16384?4:mask>=4096?3:mask>=2048?2:1
+      for(const version of [1,2,3,4,5,6]){
+        const canonical=mask>=131072?6:mask>=32768?5:mask>=16384?4:mask>=4096?3:mask>=2048?2:1
         assert.equal(validChoice(settings,{...custom(profile,mask),version}),version===canonical&&cost>0&&cost<=100)
       }
     }
   }
-  assert.equal(accepted,53936)
+  assert.equal(accepted,154559)
 })
 
 const rangeOrder={type:'build',ids:[3],kind:'archery',x:-16.124,z:9.125}
@@ -481,6 +483,101 @@ for(const profile of ['EE','AoC']){
       }
     }
   })
+  const defense={...choice,mask:3<<17,version:6}
+  test(profile+' archer health follows training and ranks, forged health fails on load',()=>{
+    for(const unit of archery){
+      const {game,issue,send,site,data}=range(unit.from,defense)
+      issue('train',unit.id)
+      run(game,site.queue[0].total)
+      const soldier=game.entities.at(-1),ids=[soldier.id]
+      const foot=['slinger','bowman','composite-bow','crossbow','longbow'].includes(unit.id)
+      for(let rank=0;rank<=2;rank++){
+        if(rank){
+          send({type:'attribute',kind:'health',ids})
+          run(game,kernel.attribute_ticks())
+        }
+        const hp=Math.round((unit.hp+Math.round(unit.hp*15*rank/100))*(foot?1.25:1))
+        assert.deepEqual([soldier.hp,soldier.maxHp],[hp,hp],unit.id)
+        checkSave(structuredClone(data))
+        const bad=structuredClone(data)
+        bad.game.entities.find(e=>e.id===soldier.id).maxHp++
+        assert.throws(()=>checkSave(bad),IncompatibleSave)
+      }
+      assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+    }
+  })
+  test(profile+' incoming spears use the defending archer armor after ranks',()=>{
+    for(const armor of [false,true]){
+      const {game,issue,send,site}=range(3,{...defense,mask:armor?3<<17:1<<17})
+      issue('train','bowman')
+      run(game,site.queue[0].total)
+      const bow=game.entities.at(-1)
+      const enemy=find(game,'soldier',1)
+      equip(enemy,catalogue(profile).byId.get('spearman'))
+      Object.assign(bow,{x:-25,z:20})
+      Object.assign(enemy,{x:-24.2,z:20})
+      for(let rank=0;rank<2;rank++){
+        if(rank){
+          send({type:'attribute',kind:'pierce',ids:[bow.id]})
+          run(game,kernel.attribute_ticks())
+        }
+        const duel=structuredClone(game)
+        const target=duel.entities.find(e=>e.id===bow.id)
+        const log={game:duel,replay:recordFrom(duel,updateVision(duel))}
+        const cmd={type:'attack',ids:[enemy.id],target:bow.id}
+        assert.equal(command(duel,1,cmd),null)
+        recordOrder(log,1,1,cmd)
+        step(duel)
+        assert.equal(bow.hp-target.hp,12-rank-Number(armor))
+        assert.equal(checksum(replay(log.replay,duel.tick)),checksum(duel))
+      }
+    }
+  })
+  test(profile+' wounded archer keeps its health ratio during a refit on board',()=>{
+    const {game,issue,send,site,p,data}=range(2,defense)
+    issue('train','slinger')
+    run(game,site.queue[0].total)
+    const unit=game.entities.at(-1)
+    send({type:'build',ids:[3],kind:'dock',x:-12.12345,z:4.23891})
+    run(game,240)
+    send({type:'train',kind:'transport',ids:[find(game,'dock').id]})
+    run(game,100)
+    const boat=find(game,'boat')
+    Object.assign(unit,{x:boat.x,z:5,hp:44})
+    send({type:'attribute',ids:[unit.id],kind:'health'})
+    send({type:'board',ids:[unit.id],target:boat.id})
+    run(game,kernel.attribute_ticks())
+    const passenger=boat.passengers[0]
+    assert.deepEqual([passenger.hp,passenger.maxHp],[51,101])
+    p.epoch=3
+    issue('upgrade','bowman')
+    run(game,100)
+    assert.deepEqual([passenger.unit,passenger.hp,passenger.maxHp],['bowman',69,136])
+    checkSave(structuredClone(data))
+    const bad=structuredClone(data)
+    find(bad.game,'boat').passengers[0].maxHp=109
+    assert.throws(()=>checkSave(bad),IncompatibleSave)
+  })
+  test(profile+' conversion changes archer health to the new owner and preserves injury',()=>{
+    const {game,issue,send,site}=range(3,defense)
+    issue('train','bowman')
+    run(game,site.queue[0].total)
+    const unit=game.entities.at(-1)
+    send({type:'build',ids:[3],kind:'temple',x:-10.125,z:8.25})
+    run(game,300)
+    send({type:'train',kind:'priest',ids:[find(game,'temple').id]})
+    run(game,90)
+    const priest=find(game,'priest')
+    Object.assign(unit,{owner:1,x:-24,z:20,hp:38,maxHp:95})
+    Object.assign(priest,{x:-25,z:20})
+    const log={game,replay:recordFrom(game,updateVision(game))}
+    const cmd={type:'convert',target:unit.id,ids:[priest.id]}
+    assert.equal(command(game,0,cmd),null)
+    recordOrder(log,0,1,cmd)
+    run(game,kernel.faith_delay(false))
+    assert.deepEqual([unit.owner,unit.hp,unit.maxHp],[0,48,119])
+    assert.equal(checksum(replay(log.replay,game.tick)),checksum(game))
+  })
   test(profile+' upgrade preserves the queued slinger payment',()=>{
     const {data,game,site,p,issue}=range(2)
     p.epoch=3
@@ -501,7 +598,7 @@ for(const profile of ['EE','AoC']){
 
 test('discounted bowman resumes after server restart',async t=>{
   const host=await setup(t),a=await host.connect()
-  const profile='AoC',choice={...custom(profile,126976),version:5}
+  const profile='AoC',choice={...custom(profile,12288|(3<<17)),version:6}
   const settings={profile,startEpoch:3,stock:'deathmatch',speed:2}
   const {token}=await a.join({solo:true,settings,soloChoices:[choice,custom(profile,1)]})
   await a.state()

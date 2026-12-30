@@ -156,8 +156,10 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   const difficulty=expansion&&options.computerDifficulty
   const improved=options.attackLevels?kernel.attribute_value(attackerObjectID,options.attackLevels,0,attack):attack
   const strength=options.attackMask?kernel.civ_archer_stat(options.attackMask,attackerObjectID,0,improved):improved
-  const shield=options.defenseLevels&&attacker.weapon<3?
+  const protection=options.defenseLevels&&attacker.weapon<3?
     kernel.attribute_value(targetObjectID,options.defenseLevels,4+attacker.weapon,armor):armor
+  const shield=options.defenseMask&&attacker.weapon<3?
+    kernel.civ_archer_stat(options.defenseMask,targetObjectID,4+attacker.weapon,protection):protection
   return kernel.direct_damage(strength,shield,attacker.weapon,target.weapon,percent,
     morale,moraleLimit,roundingMode(rounding),
     options.objectClass===5?options.heightDifference:NaN,

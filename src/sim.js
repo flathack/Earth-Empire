@@ -697,6 +697,7 @@ function hit(game,attacker,target,zones=[]){
       modified(game.players[attacker.owner],'attack',kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat'))):undefined,
     attackMask:game.players[attacker.owner].civilization?.mask,
     attackLevels:attacker.due?attacker.levels??0:levels(profile,game.players[attacker.owner],byId.get(attacker.unit)),
+    defenseMask:game.players[target.owner]?.civilization?.mask,
     defenseLevels:levels(profile,game.players[target.owner],byId.get(target.unit)),
     morale:target.shaken?0:Math.max(target.morale??0,moraleFor(zones,target)),
     computerDifficulty:game.roles?.[attacker.owner]==='computer'?game.settings.difficulty:undefined
@@ -1128,7 +1129,7 @@ export function step(game) {
       if(job.kind==='boat'&&(p.boatLevel||p.civilization))refit(recruit,p.boatLevel??0,p)
       if(job.unit){
         const type=catalogue(game.settings.profile).byId.get(job.unit)
-        equip(recruit,type,levels(game.settings.profile,p,type))
+        equip(recruit,type,levels(game.settings.profile,p,type),p)
         if(isTower(recruit))recruit.passengers=[]
       }
       // Recheck exhausted sources and worker limits at graduation. On a
@@ -1156,7 +1157,7 @@ export function step(game) {
           worker.order=null
           delete worker.load
           delete worker.resource
-          equip(worker,troop,levels('AoC',p,troop))
+          equip(worker,troop,levels('AoC',p,troop),p)
         }
       }
     }

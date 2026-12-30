@@ -38,6 +38,8 @@ for(const profile of ['EE','AoC']){
   if(profile==='AoC')assert.equal(objects(groups.get(groups.get('17').F172)).length,3)
   for(const [slot,key,stat,label,count] of [
     ['1','archerAttack',0,'Angriff',1],
+    ['2','archerHealth',1,'Lebenspunkte',2],
+    ['4','archerArmor',6,'Rüstung',1],
     ['5','archerRange',3,'Reichweite',3],
     ['6','archerSpeed',2,'Tempo',2],
     ['15','archerTime'],['23','archerCost']

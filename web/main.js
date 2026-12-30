@@ -16,7 +16,7 @@ import {playMission} from './campaign.js'
 import {gameAudio} from './audio.js'
 import {receiveStates,stateCodec} from './state-stream.js'
 import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
-import {attributes,line,levels,quote,value,combatValue} from './attributes.js'
+import {attributes,line,levels,quote,combatValue} from './attributes.js'
 import {kernel} from './kernel.js'
 import {hasRiver,hasWater,isGenerated,worldSize,boatPoint} from './terrain-rules.js'
 import {landscapes} from './map-labels.js'
@@ -895,7 +895,7 @@ function refresh(){
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
         const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}),u.id)
         const ranks=levels(game.settings.profile,p,u)
-        button.title='♥ '+value(u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+ticks/10+' s'
+        button.title='♥ '+combatValue(p,u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+ticks/10+' s'
         if(!modernize)button.disabled=free<(u.population??1)
         if(modernize){button.className='upgrade';button.disabled=pending.includes(u.id)}
       }

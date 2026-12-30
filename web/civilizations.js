@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 through v5. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v6. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -19,6 +19,8 @@ export const bonuses=[
   ['archerSpeed','Schützentempo','Archer movement speed'],
   ['archerAttack','Schützenangriff','Archer attack'],
   ['archerRange','Schützenreichweite','Archer range'],
+  ['archerHealth','Schützen-Lebenspunkte','Archer hit points'],
+  ['archerArmor','Schützenrüstung','Archer armor'],
 ].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13].includes(id)}))
 
 export const presets={

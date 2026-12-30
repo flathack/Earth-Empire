@@ -14,7 +14,7 @@ import {citizenHealth} from './medicine.js'
 import {available,enabled,techById} from '../web/research.js'
 import {validNavy} from './navy.js'
 import {validHolds} from './transport.js'
-import {attributes,levels,line,value} from '../web/attributes.js'
+import {attributes,levels,line,value,combatValue} from '../web/attributes.js'
 import {catalogue} from '../web/army.js'
 import {validCry} from './battle-cry.js'
 import {warriors,strategists,isStrategist,isHero,warriorRank,nextWarrior} from '../web/warriors.js'
@@ -232,7 +232,7 @@ function validHeroes(game){
 }
 
 function validImprovements(game){
-  if(!game.attributes||!game.settings)return game.players?.every(p=>p?.improvements===undefined)
+  if(!game.attributes||!game.settings)return game.players?.every(p=>p?.improvements===undefined&&!(p?.civilization?.version>=6))
   const profile=game.settings?.profile
   if(!['EE','AoC'].includes(profile)||!Array.isArray(game.players))return false
   const {byId}=catalogue(profile)
@@ -257,8 +257,11 @@ function validImprovements(game){
   function validHealth(e){
     if(!e||e.type!=='soldier')return true
     const unit=byId.get(e.unit)
-    const ranks=levels(profile,game.players[e.owner],unit)
-    return !ranks||e.maxHp===value(unit,ranks,1,unit.hp)
+    const player=game.players[e.owner]
+    const ranks=levels(profile,player,unit)
+    if(!ranks&&!(player?.civilization?.version>=6))return true
+    if(!unit||e.maxHp!==combatValue(player,unit,ranks,1,unit.hp))return false
+    return !(player?.civilization?.version>=6)||e.hp>0&&e.hp<=e.maxHp
   }
   return game.entities.every(e=>validHealth(e)&&
     (e?.passengers===undefined||Array.isArray(e.passengers)&&e.passengers.every(validHealth)))

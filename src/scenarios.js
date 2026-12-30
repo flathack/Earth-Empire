@@ -18,7 +18,7 @@ function add(game,spawn,kind,side,x,z){
   if(kind==='soldier'){
     const p=game.players[side],profile=game.settings.profile
     const type=defaultTroop(profile,p)
-    equip(unit,type,levels(profile,p,type))
+    equip(unit,type,levels(profile,p,type),p)
   }
 }
 

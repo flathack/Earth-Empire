@@ -203,6 +203,16 @@ footer section{overflow-wrap:anywhere}
 #sound-preview:not(:empty){border-left:2px solid #e6c892;padding-left:9px;color:#ffe5ac}
 
 #civilization{width:min(760px,calc(100vw - 24px))}
+@media(min-height:560px){
+  #civilization[open]{display:flex;flex-direction:column}
+  #civilization > :not(#civ-list){flex-shrink:0}
+  #civ-list{overflow-y:auto;overscroll-behavior:contain}
+}
+@media(min-width:681px) and (max-height:940px){
+  #civilization #civ-list button{margin:3px 0;padding:5px 10px}
+  #civilization #civ-meter{margin:10px 0}
+  #civilization #civ-note{margin:8px 0}
+}
 #civilization h2{margin:0;font-size:19px}
 #civilization h3{margin:9px 0 6px;font-size:14px;color:#dfc899;font-weight:600}
 #civilization :is(.lobby-title,.lobby-actions),#civ-meter,#civ-choices:not([hidden]),#civ-storage:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap}

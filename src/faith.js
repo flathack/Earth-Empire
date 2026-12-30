@@ -74,7 +74,7 @@ function convert(game,owner,target){
   if(target.type==='soldier'){
     target.order=null
     const unit=catalogue(game.settings.profile).byId.get(target.unit)
-    if(unit)equip(target,unit,levels(game.settings.profile,p,unit))
+    if(unit)equip(target,unit,levels(game.settings.profile,p,unit),p)
   }else{
     let hp
     if(target.type==='priest'){
