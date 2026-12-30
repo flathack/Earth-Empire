@@ -49,11 +49,23 @@ Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 640 Pixeln mit Chromium 161
 
 [web/wrecks.js](../web/wrecks.js) erzeugt für die fünf Fischerbootstufen und das Transportboot jeweils ein dunkles Wrack aus gebrochenem Rumpf, Balken und Planken. Bis zu 32 Wracks schaukeln pro Szene im Wasser. Beim Laden und beim Sprung im Replay wird die Szene zurückgesetzt.
 
-Der Client vergleicht aufeinanderfolgende Zustände während einer laufenden Partie. Bei doppeltem Live-Tempo liegen zwei Takte zwischen den Paketen, beim Replay jeweils einer. Fremde Boote müssen nach dem Verschwinden noch mit ihrer gesamten letzten Zellnachbarschaft in Sicht liegen. Ein Boot legt in zwei Takten höchstens 0,8 Meter zurück. Bei mehr als zwei Plätzen muss ein weiteres Objekt desselben Besitzers aktuell sichtbar sein. Andernfalls könnte der Spieler aufgegeben haben. Dadurch kann das letzte tatsächlich versenkte Boot ohne Wrack bleiben. Der Client erhält keine weiteren privaten Spielerdaten.
+Der Client vergleicht aufeinanderfolgende Zustände während einer laufenden Partie. Bei doppeltem Live-Tempo liegen zwei Takte zwischen den Paketen, beim Replay jeweils einer. Fremde Boote müssen nach dem Verschwinden noch mit ihrer gesamten letzten Zellnachbarschaft in Sicht liegen. Die schnellste Fregatte fährt in zwei Takten 0,85 Meter. Auf der kleinsten Karte ist eine Zelle der Sichtmaske einen Meter breit. Bei mehr als zwei Plätzen muss ein weiteres Objekt desselben Besitzers aktuell sichtbar sein. Andernfalls könnte der Spieler aufgegeben haben. Dadurch kann das letzte tatsächlich versenkte Boot ohne Wrack bleiben. Der Client erhält keine weiteren privaten Spielerdaten.
 
 ![Wracks der Bootsstufen 0 bis 4 und des Transportboots](bilder/modelle/wracks.jpg)
 
-Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/wrecks.test.js](../tests/wrecks.test.js) prüft die sechs Modelle, endliche Grenzen, Schatten, Begrenzung, Schwebeanimation, Zurücksetzen und die Sichtbarkeitsprüfung. [tests/wrecks-live.mjs](../tests/wrecks-live.mjs) prüft in beiden Profilen eigene und sichtbare fremde Boote, einen Kontakt am Sichtrand sowie das Zurücksetzen über die echte Szenenschnittstelle. `node tests/wrecks.mjs` erzeugt die Aufnahme unter `build/wrecks/boats.jpg`. Die visuelle Abnahme im laufenden Gefecht steht weiterhin aus.
+Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/wrecks.test.js](../tests/wrecks.test.js) prüft die sechs Modelle, endliche Grenzen, Schatten, Begrenzung, Schwebeanimation, Zurücksetzen und die Sichtbarkeitsprüfung. [tests/wrecks-live.mjs](../tests/wrecks-live.mjs) prüft in beiden Profilen eigene und sichtbare fremde Boote, einen Kontakt am Sichtrand sowie das Zurücksetzen über die echte Szenenschnittstelle. `node tests/wrecks.mjs` erzeugt die Aufnahme unter `build/wrecks/boats.jpg`. Die folgenden Aufnahmen ergänzen den Studiotest um ein Gefecht.
+
+### Wracks der Kriegsschiffe
+
+Bei einem sichtbaren Untergang wählt der Client anhand des letzten sichtbaren Schiffs die passende Variante. [Kriegsflöße](../web/raft-wreck.js) zerbrechen in zwei gebundene Stammreihen mit Maststumpf, Schildresten und bei der verstärkten Variante Kupferbeschlägen. [Größere Rümpfe](../web/frigate-wreck.js) zeigen gebrochene Spanten sowie je nach Bauart abgerissene Ruder, Segelreste oder beschädigte Aufbauten. Alle Teile eines Wracks teilen sich ein Mesh. [Rust](../crates/earth-sim/src/wreck.rs) berechnet Eintauchen, Neigung und Schaukeln nach der visuellen Uhr. Bei pausiertem Replay ruht das Wrack.
+
+| Kriegsfloß | Königsfregatte | Juggernaut |
+|---|---|---|
+| [Stammreihen und Schilde](bilder/marine/wracks/stufe-0.jpg) | [Gebrochene Masten](bilder/marine/wracks/stufe-7.jpg) | [Gefluteter Stahlrumpf](bilder/marine/wracks/stufe-10.jpg) |
+
+`WRECK=1 node tests/frigate-gallery.mjs` prüft alle elf Stufen in einer kontrollierten Szene. `node tests/wrecks-live.mjs` übergibt die vom Server gefilterten Ansichten einer simulierten Flucht an den Browser. Das rote Floß fährt mit 220 LP in einem Schritt von x = −43,9 m nach −44,275 m. [Vorher](bilder/marine/wracks/EE-0.jpg) ist es am Rand sichtbar. [Danach](bilder/marine/wracks/EE-1.jpg) ist weder Schiff noch Wrack zu sehen. Bei einem Wechsel des betrachteten Spielers werden die bisherigen Wracks verworfen. Die Modelle unterliegen derselben Sichtmaske wie die Schiffe.
+
+Im Docker-Test mit je zwei Browsern prüft `PROFILE=EE node tests/war-raft-live.mjs` das [Kriegsfloß](bilder/marine/victory.jpg), `REFIT=1 PROFILE=AoC node tests/war-raft-live.mjs` das [verstärkte Floß](bilder/marine/wracks/verstaerkt.jpg). Beide Läufe bestätigten das richtige Wrack nach dem letzten Treffer. Im Vordergrundfenster bei 1920 × 1080 erreichte Chromium 151 über ANGLE/Vulkan auf RTX 5070 Ti und Ryzen 7 7800X3D im dreisekündigen Gefechtsausschnitt vor dem Untergang 57,3 FPS in EE und 58,3 FPS in AoC. Die Werte gelten für dieses Duell. Die neun späteren Schiffe wurden in der kontrollierten Szene geprüft.
 
 ## Todesanimationen
 

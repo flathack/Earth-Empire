@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {kernel} from './kernel.js'
+import {raftWreck} from './raft-wreck.js'
+import {frigateWreck} from './frigate-wreck.js'
 import {finish} from './house.js'
 import {hull} from './skiff.js'
 import {boatTier} from './model-key.js'
@@ -113,17 +116,33 @@ function build(transport,tier){
   return root
 }
 
-export function wreckModel(transport=false,level=0){
-  const tier=transport?0:boatTier(level),key=transport?'transport':String(tier)
-  if(!templates.has(key))templates.set(key,build(transport,tier))
+function armedWreck(level){
+  const w=workshop()
+  if(level<2)raftWreck(w,level===1)
+  else frigateWreck(w,level)
+  const root=new T.Group(),tilt=w.finishBatch()
+  root.name=level?'frigate-wreck-'+level:'war-raft-wreck'
+  root.userData.frigateLevel=level
+  tilt.position.y=water
+  root.add(tilt)
+  return root
+}
+
+export function wreckModel(transport=false,level=0,warRaft=false){
+  const armed=warRaft&&!transport
+  const tier=armed?Number.isInteger(level)&&level>=0&&level<kernel.frigate_count()?level:0:
+    transport?0:boatTier(level)
+  const key=armed?'armed-'+tier:transport?'transport':String(tier)
+  if(!templates.has(key))templates.set(key,armed?armedWreck(tier):build(transport,tier))
   return templates.get(key).clone()
 }
 
-export function wrecks(scene,limit=32){
+export function wrecks(scene,limit=32,mask){
   const active=[]
-  function add({id,x,z,y=0,facing=0,transport=false,level=0}){
+  function add({id,x,z,y=0,facing=0,transport=false,level=0,warRaft=false}){
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(y)||!Number.isFinite(facing))return
-    const node=wreckModel(transport,level)
+    const node=wreckModel(transport,level,warRaft)
+    mask?.apply(node)
     node.userData.wreck=id
     node.position.set(x,y,z)
     node.rotation.y=facing
@@ -139,6 +158,14 @@ export function wrecks(scene,limit=32){
     const seconds=ms*.001
     for(const node of active){
       const tilt=node.children[0],seed=(Number(node.userData.wreck)||0)*.37
+      if(node.userData.frigateLevel!==undefined){
+        node.userData.start??=ms
+        const ptr=kernel.wreck_pose(node.userData.frigateLevel,node.userData.wreck,ms-node.userData.start)
+        const pose=new Float64Array(kernel.memory.buffer,ptr,3)
+        tilt.position.y=node.userData.baseY+pose[0]
+        tilt.rotation.set(pose[1],0,pose[2])
+        continue
+      }
       tilt.position.y=node.userData.baseY+.015*Math.sin(seconds*1.15+seed)
       tilt.rotation.x=.1+.035*Math.sin(seconds*.77+seed)
       tilt.rotation.z=.3+.025*Math.cos(seconds*.91+seed)

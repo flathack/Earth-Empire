@@ -54,6 +54,7 @@ try{
       Scene.prototype.onAfterRender=function(renderer,scene,camera){
         after.call(this,renderer,scene,camera)
         if(renderer.getRenderTarget()||!camera.isPerspectiveCamera)return
+        window.wreckName=id=>this.children.find(n=>n.userData.wreck===id)?.name
         window.projectRaft=id=>{
           const root=this.children.find(n=>n.userData.id===id)
           if(!root)throw Error('Missing '+id)
@@ -126,6 +127,8 @@ try{
   await pages[1].locator('#status').getByText(/online/).waitFor()
   await wait(()=>states[1].tick>tick&&(!own(1,'boat')||own(1,'boat').id===enemy.id))
   await wait(()=>!own(1,'boat'))
+  await page.waitForFunction(id=>!!window.wreckName(id),enemy.id,{timeout:5000})
+  assert.equal(await page.evaluate(id=>window.wreckName(id),enemy.id),refit?'frigate-wreck-1':'war-raft-wreck')
   await snap(page,'victory')
   assert.deepEqual(errors,[])
   console.log('Sunk',enemy.id,'at',states[1].tick)

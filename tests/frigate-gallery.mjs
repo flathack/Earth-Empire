@@ -10,7 +10,8 @@ const game=createGame(2,{profile:'AoC',startEpoch:13,revealMap:true})
 const id=game.nextId++
 game.entities.push({type:'boat',id,owner:0,x:-16,z:0,hp:220,maxHp:220,warRaft:true,cooldown:0,facing:1.93})
 const state=playerView(game,0,updateVision(game,[],true)[0])
-const dir='build/frigate-gallery'
+const wreck=!!process.env.WRECK
+const dir=wreck?'build/wreck-gallery':'build/frigate-gallery'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
@@ -41,7 +42,7 @@ try{
     client.playbackTime(state.tick,0)
     client.sync(state,[],moraleZones(state.entities,state.settings.moraleMode))
     const next=()=>new Promise(resolve=>canvas.addEventListener('earth-render',resolve,{once:true}))
-    window.hull=async({id,level,hp})=>{
+    window.hull=async({id,level,hp,wreck})=>{
       const ship=state.entities.find(e=>e.id===id)
       Object.assign(ship,{frigateLevel:level,hp,maxHp:hp})
       state.players[0].frigateLevel=level
@@ -49,13 +50,23 @@ try{
       canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(9/client.listener().distance)}))
       client.sync(state,[],moraleZones(state.entities,state.settings.moraleMode))
       await next()
+      if(wreck){
+        const sunk={...state,tick:state.tick+1,entities:state.entities.filter(e=>e.id!==id)}
+        client.playbackTime(sunk.tick,0)
+        client.sync(sunk,[],moraleZones(sunk.entities,sunk.settings.moraleMode))
+        await next()
+        client.playbackTime(sunk.tick+35,0)
+        await next()
+        await new Promise(resolve=>setTimeout(resolve,300))
+        return scene.children.filter(n=>n.userData.wreck===id).map(n=>n.name)
+      }
       await new Promise(resolve=>setTimeout(resolve,500))
       return scene.children.filter(n=>n.userData.id===id).map(n=>n.children[0].name)
     }
   },state)
   for(const [level,{hp}] of frigates.entries()){
-    const roots=await page.evaluate(args=>window.hull(args),{id,level,hp})
-    assert.deepEqual(roots,[level?'frigate-'+level:'war-raft'])
+    const roots=await page.evaluate(args=>window.hull(args),{id,level,hp,wreck})
+    assert.deepEqual(roots,wreck?[level?'frigate-wreck-'+level:'war-raft-wreck']:[level?'frigate-'+level:'war-raft'])
     await page.screenshot({path:dir+'/hull-'+level+'.jpg',quality:94})
   }
   assert.deepEqual(errors,[])

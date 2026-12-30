@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {command,createGame,step} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
@@ -51,15 +52,38 @@ function voyage(profile){
   return {frames,ownAt,enemyAt}
 }
 
+// The target remains alive and crosses the vision boundary by sailing
+// one legal step. Only the server-filtered states reach the renderer.
+function escape(profile){
+  const game=createGame(2,{profile,startEpoch:2})
+  for(const [owner,x] of [-39,-43.9].entries()){
+    game.entities.push({type:'boat',id:game.nextId++,owner,x,z:0,warRaft:true,cooldown:0,hp:220,maxHp:220,facing:-Math.PI/2})
+  }
+  const enemy=game.entities.at(-1),fog=updateVision(game)
+  const before=structuredClone(playerView(game,0,fog[0]))
+  assert.ok(before.entities.some(e=>e.id===enemy.id))
+  assert.equal(command(game,1,{type:'move',ids:[enemy.id],x:-48,z:0}),null)
+  step(game)
+  const after=playerView(game,0,updateVision(game,fog)[0])
+  assert.equal(enemy.hp,220)
+  assert.ok(game.entities.includes(enemy))
+  assert.ok(!after.entities.some(e=>e.id===enemy.id))
+  return {before,after,id:enemy.id}
+}
+
+await mkdir('build/wreck-fog',{recursive:true})
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
-  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+  args:process.env.GPU?
+    ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
+    ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 try{
   for(const profile of ['EE','AoC']){
-    const page=await browser.newPage({viewport:{width:800,height:500}})
+    const page=await browser.newPage({viewport:{width:1920,height:1080}})
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
     await page.route('**/wreck-voyage',route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+      <style>body{margin:0}#world{display:block;width:100vw;height:100vh}#map{display:none}</style>
       <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
     await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/wreck-voyage')
     const result=await page.evaluate(async({frames,ownAt,enemyAt})=>{
@@ -110,9 +134,26 @@ try{
       sync({...before,players})
       sync({...after,players,entities:[...after.entities,{...before.entities.find(e=>e.owner===1&&e.type==='boat'),id:9999}]})
       if(wrecks().length!==1)throw Error('missing wreck with continuing contact')
+      sync({...before,tick:after.tick+1,players:[null,before.players[0],null]})
+      if(wrecks().length)throw Error('wreck survived viewer change')
+      client.reset()
+      window.departure=async({state,id})=>{
+        sync(state)
+        client.center.set(-42,0,0)
+        const canvas=document.querySelector('#world')
+        canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(13/client.listener().distance)}))
+        await new Promise(resolve=>setTimeout(resolve,700))
+        return {live:scene.children.some(n=>n.userData.id===id),wrecks:wrecks().length}
+      }
       return {count:nodes.length}
     },voyage(profile))
     assert.equal(result.count,2)
+    const {before,after,id}=escape(profile)
+    for(const state of [before,after]){
+      const seen=await page.evaluate(args=>window.departure(args),{state,id})
+      assert.deepEqual(seen,{live:state===before,wrecks:0})
+      await page.screenshot({path:'build/wreck-fog/'+profile+'-'+state.tick+'.jpg',quality:94})
+    }
     assert.deepEqual(errors,[])
     console.log(profile,'verified own and visible enemy wrecks, hidden boundary and reset')
     await page.close()

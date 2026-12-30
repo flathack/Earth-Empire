@@ -169,7 +169,7 @@ Die erste Marineversion `navy: 1` wird im Spielstand und im Replay geprüft. Äl
 
 In beiden Profilen wurde das gegnerische Floß versenkt. Der zusätzliche Wiederbeitritt während des Gefechts wurde im EE-Lauf geprüft. Im Vordergrundfenster bei 1920 × 1080 erreichte Chromium 151 über ANGLE/Vulkan auf RTX 5070 Ti und Ryzen 7 7800X3D über drei Sekunden 59,2 FPS. Das ist eine einzelne Begegnung mit zwei Flößen.
 
-Offen bleiben der Vergleich im laufenden Original, der vorläufige Verbrauch von einem Bevölkerungsplatz, die Zeitskala und der direkte Treffer ohne simulierte Geschossflugzeit. Gegen alle Bootstypen gilt vorläufig derselbe Grundschaden. Das Wrack verwendet noch das allgemeine Bootsmodell (#267). Automatischer Seeangriff, weitere Schiffsklassen und Luftkampf gehören zu #75.
+Offen bleiben der Vergleich im laufenden Original, der vorläufige Verbrauch von einem Bevölkerungsplatz, die Zeitskala und der direkte Treffer ohne simulierte Geschossflugzeit. Gegen alle Bootstypen gilt vorläufig derselbe Grundschaden. Alle elf Schiffsstufen haben [eigene Wracks](modelle.md#wracks-der-kriegsschiffe) (#267). Automatischer Seeangriff, weitere Schiffsklassen und Luftkampf gehören zu #75.
 
 ### Fregatten
 

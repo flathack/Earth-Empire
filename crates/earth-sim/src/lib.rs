@@ -199,3 +199,6 @@ mod tests {
 }
 pub mod strategists;
 pub mod tower_transfer;
+
+#[cfg(any(test, target_arch = "wasm32"))]
+mod wreck;

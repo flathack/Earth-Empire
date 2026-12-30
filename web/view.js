@@ -91,7 +91,7 @@ export async function view(canvas,map,onRecovered,measure){
   let generated,chart,width=100
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
   const eruptions=volcanoes(scene,mask,height)
-  const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene),siteBodies=bodies(scene)
+  const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene,32,mask),siteBodies=bodies(scene)
   function loadTerrain(settings){
     // An invite can omit map settings. Only the server knows which map
     // this room actually uses. Include only landscape objects in reflections.
@@ -337,6 +337,9 @@ export async function view(canvas,map,onRecovered,measure){
     const stride=!recording&&state.settings.speed===2?2:1
     const continuous=!!previous&&state.tick===previous.tick+stride&&previous.winner==null&&state.winner==null
     const viewer=state.players?.findIndex(Boolean)??-1
+    // A seat change can remove ships from the view without sinking them.
+    const sameSeat=viewer>=0&&previous?.players?.findIndex(Boolean)===viewer
+    if(!sameSeat||state.tick<previous.tick)siteWrecks.reset()
     chartDirty=true
     // Hysteresis prevents whole armies switching detail on a single loss.
     const figures=state.entities.reduce((n,e)=>n+Number(specialist(e.type)||e.type==='soldier'||e.type==='villager'),0)
@@ -540,13 +543,13 @@ export async function view(canvas,map,onRecovered,measure){
       if(fallen)continue
       if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
         siteRuins.add({id,type,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
-      if(type==='boat'&&hp>0&&continuous&&!state.players?.[owner]?.resigned){
+      if(type==='boat'&&hp>0&&sameSeat&&continuous&&!state.players?.[owner]?.resigned){
         const x=n.userData.boatX,z=n.userData.boatZ
         // With more than two seats a resignation need not end the game.
         // Foreign player data is private. Require a remaining live contact.
         const known=owner===viewer||fullyVisible(state.vision,x,z,worldSize(state.settings))&&
           (state.players.length===2||state.entities.some(e=>e.owner===owner&&!e.remembered&&e.hp>0))
-        if(known)siteWrecks.add({id,transport:n.userData.transport,level:n.userData.level,
+        if(known)siteWrecks.add({id,transport:n.userData.transport,warRaft:n.userData.warRaft,level:n.userData.level,
           x,z,y:n.position.y,facing:n.userData.boatFacing})
       }
       removeNode(n);nodes.delete(id)

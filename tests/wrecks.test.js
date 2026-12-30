@@ -68,3 +68,50 @@ test('wreck visibility requires the whole neighbourhood to be revealed now',()=>
   assert.equal(fullyVisible(visible,50,0,100),false)
   assert.equal(fullyVisible('1'.repeat(10000),0,0,100),false)
 })
+
+test('eleven naval wrecks keep hull identity, cache geometry and stay separate from civilian boats',()=>{
+  const models=Array.from({length:11},(_,level)=>wreckModel(false,level,true))
+  const hashes=new Set([...models,wreckModel(),wreckModel(true)].map(m=>digest(m).hash))
+  assert.equal(hashes.size,13)
+  for(const [level,model] of models.entries()){
+    const copy=wreckModel(false,level,true)
+    assert.equal(model.userData.frigateLevel,level)
+    assert.equal(digest(model).meshes,1)
+    assert.notEqual(copy.children[0],model.children[0])
+    assert.equal(copy.children[0].children[0].geometry,model.children[0].children[0].geometry)
+    model.traverse(node=>{
+      if(!node.isMesh)return
+      assert.ok(node.castShadow&&node.receiveShadow)
+      for(const attr of Object.values(node.geometry.attributes))assert.ok(attr.array.every(Number.isFinite))
+    })
+    const bounds=new T.Box3().setFromObject(model)
+    assert.ok(bounds.min.z< -1.4&&bounds.max.z>1.5)
+    assert.ok(bounds.min.y< -.32&&bounds.max.y>.45)
+  }
+  assert.equal(wreckModel(true,4,true).userData.frigateLevel,undefined)
+  assert.equal(wreckModel(false,99,true).name,'war-raft-wreck')
+})
+
+test('warship list starts on first render and freezes on a paused replay clock',()=>{
+  const scene=new T.Scene(),applied=[]
+  const layer=wrecks(scene,32,{apply:node=>applied.push(node)})
+  for(const level of [0,1,7,10])layer.add({id:42+level,x:4,z:2,warRaft:true,level})
+  assert.deepEqual(applied,scene.children)
+  const pose=()=>scene.children.map(n=>{
+    const tilt=n.children[0]
+    return [tilt.position.y,tilt.rotation.x,tilt.rotation.z]
+  })
+  layer.update(120000)
+  const start=pose()
+  layer.update(120620)
+  const first=pose()
+  assert.notDeepEqual(first,start)
+  layer.update(120620)
+  assert.deepEqual(pose(),first)
+  layer.update(126000)
+  const rest=pose()
+  assert.ok(rest[0][0]>rest[3][0]+.08)
+  assert.ok(rest[1][2]<0&&rest[0][2]>0)
+  layer.reset()
+  assert.equal(scene.children.length,0)
+})
