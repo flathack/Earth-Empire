@@ -17,6 +17,7 @@ pub mod defence;
 pub mod deployment;
 pub mod diplomacy;
 pub mod faith;
+pub mod farming;
 pub mod fishing;
 pub mod forts;
 pub mod gait;

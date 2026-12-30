@@ -28,6 +28,16 @@ Der [Server](../src/bot.js) sucht in der gefilterten Spielersicht nach einem fre
 
 Beim Port #310 lieferten 30.600 Testansichten auf Fluss, Ebene und zwei Inselkartentypen dieselben Befehle wie `14bc7e7`. Der [Regressionstest](../tests/bot-building-civ.test.js) blockiert in beiden Profilen einen Minenstandort mit einem Baum. Die KI kann dann am genauen Holzlimit den Stall bauen. Bei einem Holz weniger wartet sie.
 
+## Feldwirtschaft
+
+Der [Rust-Kern](../crates/earth-sim/src/farming.rs) wartet mit dem Kornspeicher, solange ein sichtbarer Beerenstrauch im Umkreis von 15 Metern um das Stadtzentrum noch mehr als 500 Nahrung trägt. Die KI reserviert Holz für Speicher und erstes Feld. Beide Preise enthalten den jeweils separat gerundeten Zivilisationsbonus. Die Standortsuche prüft weiterhin freie Weltkoordinaten, Sicht und Platz für zwei Felder.
+
+Die KI besetzt zuerst ein vorhandenes freies Feld. Sie plant dafür die halbe Arbeiterschaft ein, abgerundet auf mindestens einen und höchstens drei Bürger. Bürger auf dem Rückweg belegen ihr Feld weiterhin. Bei der Auswahl haben freie Bürger Vorrang, dann Beerensammler aus der Umgebung und zuletzt andere Sammler. Die KI wartet bei einem neuen Sammelauftrag bis zur ersten Lieferung und teilt beladene Bürger nicht um.
+
+Für #311 stimmten 2.844 Entscheidungen einschließlich Koordinaten mit `06748a1` überein. Verglichen wurden beide Profile auf Fluss, Ebene und zwei Inselkartentypen sowie Grenzwerte für Holz, Beeren, Reichweite und Besetzung.
+
+Mit `EARTH_FARM_TEST=1` legt der [Browsertest](../tests/workforce-live.mjs) auf einem separaten Docker-Testserver pro Profil einen neuen Spielstand mit fast leeren Beerensträuchern an. Bei dieser Startlage beginnt die KI den Speicher in Schritt 0 und das erste Feld in Schritt 70. Dessen Erbauer erntet automatisch. Der Test prüft die tatsächliche Zunahme des Nahrungsvorrats bei Abgabe, die freien Koordinaten und den Replay-Prüfwert nach 200 Schritten.
+
 ## Kaufplanung
 
 Nach Bau- und Flottenaufträgen übergibt der Server dem [Rust-Kern](../crates/earth-sim/src/purchases.rs) das verbleibende Budget, die Angebote der eigenen Gebäude und die Kampfbewertung gegen den nächsten sichtbaren feindlichen Soldaten. Die Reihenfolge gilt für einen Entscheidungsschritt. Im Frieden zahlt zuerst das Stadtzentrum. Bei einem Angriff erhalten Stall und Kasernen Vorrang, wenn eine fertige Kaserne frei ist und die Truppe unter ihrer Zielgröße liegt.
