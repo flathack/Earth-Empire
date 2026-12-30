@@ -12,10 +12,22 @@ pub extern "C" fn damage_percent(
     field_gun: bool,
     expansion: bool,
 ) -> u32 {
+    if class == 12 || family == 5 {
+        return match (class, family) {
+            (12 | 40, 5) => 125,
+            (41, 5) => 45,
+            (50, 5) => 75,
+            (7 | 15 | 58, 5) | (12, 16 | 24) => 100,
+            (62 | 64, 5) | (12, 57) if expansion => 100,
+            (12, 20 | 42) => 140,
+            (12, 33) => 150,
+            _ => 0,
+        };
+    }
     if family == 7 || class == 18 {
         return crate::submarine::percent(class, family, expansion);
     }
-    if matches!(family, 41 | 48 | 14 | 19) || (matches!(class, 13 | 16 | 42) && family != 5) {
+    if matches!(family, 41 | 48 | 14 | 19) || matches!(class, 13 | 16 | 42) {
         return crate::stable::stable_percent(class, family);
     }
     if field_gun || matches!(class, 6 | 10) || matches!(family, 4 | 11 | 53) {
@@ -23,9 +35,7 @@ pub extern "C" fn damage_percent(
     }
     match (family, class) {
         (30, _) => crate::siege::ram_incoming(class),
-        (5, 7) => 100,
-        (5, 50) => 75,
-        (5, _) | (_, 7) => 0,
+        (_, 7) => 0,
         (3, 19) => 100,
         (_, 19) => 0,
         (3, 0 | 50 | 52 | 55 | 56 | 57) => 50,

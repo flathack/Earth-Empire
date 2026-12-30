@@ -61,6 +61,7 @@ jobs:
       - run: node tests/atlas.mjs
       - run: node tests/refits.mjs
       - run: node tests/submarine.mjs
+      - run: EARTH_URL=http://127.0.0.1:8080 node tests/aviation.mjs
       - run: node tests/live-refits.mjs
       - run: node tests/ruins.mjs
       - run: node tests/wrecks.mjs

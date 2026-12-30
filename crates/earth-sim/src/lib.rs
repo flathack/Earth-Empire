@@ -4,6 +4,7 @@ pub mod archer;
 pub mod army;
 pub mod attributes;
 pub mod audio;
+pub mod aviation;
 pub mod ballistics;
 pub mod bridge;
 pub mod camouflage;
