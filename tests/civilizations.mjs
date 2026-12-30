@@ -83,7 +83,7 @@ async function run(profile,mode){
     await a.mouse.click(640,398)
     const train=a.getByRole('button',{name:lang==='de'?/^Bürger · 40 Nahrung/:/^Citizen · 40 Food/})
     await train.waitFor()
-    assert.equal(await train.getAttribute('title'),'5 s')
+    assert.equal(await train.getAttribute('title'),'5 s · V')
     const food=packets[0].game.players[0].food
     await train.click()
     await a.locator('#population').getByText(/7\/230$/).waitFor()

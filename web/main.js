@@ -1091,7 +1091,8 @@ function refresh(){
   if(isTown(e.type)){
     const civil=civilianTraining(p,'villager')
     const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}),'villager')
-    offerOrder(train,civil.price,civil.ticks/10+' s')
+    train.id='trainVillager'
+    offerOrder(train,civil.price,civil.ticks/10+' s · '+shortcut('trainVillager',t))
     for(const {role,successor,recruit} of offers){
       if(successor){
         const label=t('Aufwerten')+' · '+successor[lang]+' · '+successor.upgrade.price.gold+' '+names.gold
@@ -1631,7 +1632,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault()
     send('abandon')
   }
-  for(const action of ['guard','stop','patrol','cry','formation','behaviour']){
+  for(const action of ['guard','stop','patrol','cry','formation','behaviour','trainVillager']){
     if(code!==bindings[action]||!$(action))continue
     e.preventDefault()
     endGesture()

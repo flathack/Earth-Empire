@@ -1,7 +1,7 @@
 // Browser preferences only. Orders and placement coordinates stay unchanged.
 const defaults={
   up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',turnLeft:'KeyQ',turnRight:'KeyE',
-  town:'Space',formation:'KeyM',behaviour:'KeyB',stop:'KeyP',guard:'Alt+KeyG',patrol:'KeyZ',cry:'KeyC',abandon:'Delete'
+  town:'Space',formation:'KeyM',behaviour:'KeyB',stop:'KeyP',guard:'Alt+KeyG',patrol:'KeyZ',cry:'KeyC',abandon:'Delete',trainVillager:'KeyV'
 }
 export const bindings={...defaults}
 const keys=[...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
@@ -11,7 +11,7 @@ const storageKey='earth.controls.v1'
 export function preferences(value){
   const saved={...value?.bindings}
   // Preserve custom keys when adding a command to older layouts.
-  for(const action of ['behaviour','cry']){
+  for(const action of ['behaviour','cry','trainVillager']){
     if(saved[action]!==undefined)continue
     const used=new Set(Object.values(saved)),code=defaults[action]
     saved[action]=used.has(code)?keys.find(key=>!used.has(key)):code
@@ -59,7 +59,7 @@ export function setupControls(t,changed){
   const $=id=>document.getElementById(id)
   const dialog=$('controls'),open=$('controls-open')
   const labels={up:'Vorwärts',left:'Links',down:'Rückwärts',right:'Rechts',turnLeft:'Links drehen',turnRight:'Rechts drehen',
-    town:'Stadtzentrum',formation:'Formation',behaviour:'Einheitenverhalten',stop:'Anhalten',guard:'Bewachen',patrol:'Patrouille',cry:'Schlachtruf',abandon:'Bau abbrechen'}
+    town:'Stadtzentrum',formation:'Formation',behaviour:'Einheitenverhalten',stop:'Anhalten',guard:'Bewachen',patrol:'Patrouille',cry:'Schlachtruf',abandon:'Bau abbrechen',trainVillager:'Bürger ausbilden'}
   open.title=t('Steuerung')
   open.setAttribute('aria-label',open.title)
   let current,draft

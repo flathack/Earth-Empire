@@ -46,7 +46,7 @@ test('existing layouts with a custom B shortcut survive the addition of behaviou
   const {bindings}=preferences(old)
   assert.equal(bindings.patrol,'KeyB')
   assert.notEqual(bindings.behaviour,'KeyB')
-  assert.equal(new Set(Object.values(bindings)).size,14)
+  assert.equal(new Set(Object.values(bindings)).size,15)
   assert.equal(preferences().bindings.behaviour,'KeyB')
 })
 
@@ -57,6 +57,17 @@ test('older bindings keep custom C when the battle cry is added',()=>{
   const {bindings}=preferences(old)
   assert.equal(bindings.guard,'KeyC')
   assert.notEqual(bindings.cry,'KeyC')
-  assert.equal(new Set(Object.values(bindings)).size,14)
+  assert.equal(new Set(Object.values(bindings)).size,15)
   assert.equal(preferences().bindings.cry,'KeyC')
+})
+
+test('citizen training defaults to V without overwriting existing custom layouts',()=>{
+  const old=preferences()
+  assert.equal(old.bindings.trainVillager,'KeyV')
+  delete old.bindings.trainVillager
+  old.bindings.stop='KeyV'
+  const {bindings}=preferences(old)
+  assert.equal(bindings.stop,'KeyV')
+  assert.notEqual(bindings.trainVillager,'KeyV')
+  assert.equal(new Set(Object.values(bindings)).size,15)
 })
