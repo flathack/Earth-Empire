@@ -152,3 +152,21 @@ Spielstände speichern das Uferziel, den Haltepunkt und die noch ausstehenden We
 - `npm test` prüft mit [EE und AoC](../tests/transport.test.js) das Speichern während der Fahrt, Landung und Replay, außerdem Eigentümerwechsel in manipulierten Daten, Sichtschutz, Überladung und das freie Gelände auf einer erzeugten Karte. Beim Beschuss durch einen Handkanonier sinkt die Gesundheit des letzten beladenen Schiffs von 120 über 55 auf 0. Erst dann gewinnt die Gegenseite.
 - Nach dem Start in Docker prüfen `node tests/transport.mjs` und `node tests/fishing.mjs` die Bedienung und den Fischfang. In Chromium 161 mit Vulkan auf einer RTX 4090, Ryzen 9 9900X3D, 1280 × 800 erreichten beide Versuche 60 Bilder/s. Nach Wiederverbindung während der Fahrt kam Bürger 3 in AoC am Nordufer bei ungefähr (−21,395 / −4,718) an. Die Aufnahmen von Hafen, Stapellauf, beladenem Boot und Landung liegen in `build/transport/`.
 - U-Boote und ihre Entdeckung, Flugzeuge, Träger, Luftabwehr und strategische Angriffe bleiben offen.
+
+## Kriegsfloß
+
+In einer neuen freien Partie mit Wasser ab Epoche II den **Hafen** wählen und **Kriegsfloß** beauftragen. Ein Rechtsklick auf Wasser bewegt das Floß. Ein Rechtsklick auf ein sichtbares feindliches Boot im selben Fahrbereich startet die Verfolgung. Beim Verlust des Sichtkontakts oder Wechsel zu einem Bündnis endet der Angriff. Das Floß kann weder fischen noch Truppen befördern. Die Aufwertung für Fischerboote ändert es nicht.
+
+[Englisches Hafenmenü](bilder/marine/training-1.jpg) · [Deutsche Auswahl](bilder/marine/selected.jpg) · [Gefecht](bilder/marine/fight.jpg) · [Nach der Versenkung](bilder/marine/victory.jpg)
+
+### Regeln und Messung
+
+Der [Archivabgleich](../tools/rules/src/gold.rs) prüft in beiden lokal bereitgestellten Profilen den Hafen 36, den Technikschlüssel 2001 und das Kampfobjekt 242. Die Produktionskennung 457 bezeichnet den Bauauftrag. Die [Rust-Regeln](../crates/earth-sim/src/navy.rs) verwenden 125 Holz, 125 Eisen, 220 LP, Angriff 12, Reichweite 3 m, Sicht 5 m und je 4 Rüstung gegen Pfeile und Stichwaffen. Die Zeitumrechnung folgt den Fischerbooten. 72.000 Tabelleneinheiten entsprechen 144 Schritten. Die Fahrt beträgt 0,375 m pro Schritt. Nach sechs Schritten ist der nächste Schuss möglich.
+
+Die neue Komponente `navy: 1` wird im Spielstand und im Replay geprüft. Ältere Spielstände und Szenarien behalten ihren bisherigen Umfang. Der Server prüft Eigentümer und Sicht, Rust entscheidet über Verfolgung, Nachladen und Treffer. Übertragen werden bei Gegnern nur der öffentliche Bootstyp und sichtbare Schüsse. Die eigene Warteschlange und das Angriffsziel bleiben privat.
+
+`node --test tests/war-raft.test.js tests/war-raft-model.test.js` prüft unter anderem Bau, Rückzahlung, Sichtverlust, Bündnis, Untergang eines beladenen Transporters, Laden während des Gefechts und Replay. Bei laufendem Docker-Server nutzt `PROFILE=EE node tests/war-raft-live.mjs` zwei getrennte Browserkontexte mit deutschem und englischem Menü. Für die Erweiterung `PROFILE=AoC` wählen. Der Test baut die Häfen bei (−12,12345 | 4,23891) und (−16,6 | −4,24) und gibt den Angriff per Rechtsklick.
+
+In beiden Profilen wurde das gegnerische Floß versenkt. Der zusätzliche Wiederbeitritt während des Gefechts wurde im EE-Lauf geprüft. Im Vordergrundfenster bei 1920 × 1080 erreichte Chromium 151 über ANGLE/Vulkan auf RTX 5070 Ti und Ryzen 7 7800X3D über drei Sekunden 59,2 FPS. Das ist eine einzelne Begegnung mit zwei Flößen.
+
+Offen bleiben der Vergleich im laufenden Original, der vorläufige Verbrauch von einem Bevölkerungsplatz, die Zeitskala und der direkte Treffer ohne simulierte Geschossflugzeit. Gegen alle Bootstypen gilt vorläufig derselbe Grundschaden. Das Wrack verwendet noch das allgemeine Bootsmodell (#267). Aufwertungen und spätere Fregatten folgen in #266. Automatischer Seeangriff, weitere Schiffsklassen und Luftkampf gehören zu #75.

@@ -52,7 +52,7 @@ test('migrate all legacy movement revisions without changing game or replay hist
 })
 test('unversioned granary stays unstaffed during historical playback',t=>{
   const game=createGame()
-  for(const key of ['movement','construction','harvest','hunting','fishing','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith'])delete game[key]
+  for(const key of ['movement','construction','harvest','hunting','fishing','navy','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith'])delete game[key]
   for(const e of game.entities)delete e.staff
   for(const p of game.players)p.tech=p.tech.filter(id=>techById.get(id).site!=='temple')
   const data=room(game),file=path(t)

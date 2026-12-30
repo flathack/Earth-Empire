@@ -8,7 +8,7 @@ import {portrait,portraits,portraitId,columns,rows} from '../web/portraits.js'
 
 test('both editions resolve all playable land troops, specialists, buildings and boats to distinct tiles',()=>{
   const keys=new Set([...Object.keys(buildings),...Object.keys(civic),...Object.keys(specialists),
-    'villager','boat','transport',...catalogue('EE').byId.keys(),...catalogue('AoC').byId.keys()])
+    'villager','boat','transport','warRaft',...catalogue('EE').byId.keys(),...catalogue('AoC').byId.keys()])
   assert.deepEqual(new Set(portraits),keys)
   assert.equal(portraits.length,keys.size)
   assert.equal(new Set([...keys].map(portrait)).size,keys.size)
@@ -19,6 +19,8 @@ test('promotion, refit and legacy entity IDs follow the selected type',()=>{
   assert.equal(portraitId({type:'soldier',unit:'phalanx'}),'phalanx')
   assert.equal(portraitId({type:'boat',transport:true}),'transport')
   assert.equal(portraitId({type:'boat',transport:false}),'boat')
+  assert.equal(portraitId({type:'boat',warRaft:true}),'warRaft')
+  assert.match(portrait('warRaft'),/war-raft\.svg/)
   assert.equal(portraitId({type:'capital'}),'capital')
   assert.equal(portrait(portraitId(undefined)),null)
 })

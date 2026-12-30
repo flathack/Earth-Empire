@@ -24,6 +24,7 @@ function bonus(player,key){
 }
 export const sightBonus=player=>bonus(player,'buildingSight')
 export function sightRadius(type,extra=0,revision=fortLatest,player){
+  if(type==='warRaft')return kernel.raft_sight()
   if(isFort(type))return fortSight(type,extra,revision)+(type==='tower'?kernel.tower_bonus(revision,fortRank(player)):0)
   return kernel.vision_radius(isBuilding(type),isTown(type),isWonder(type)?0:extra)
 }

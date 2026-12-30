@@ -6,6 +6,8 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Ep
 
 Ein fertiger gerader Mauerabschnitt lässt sich [kostenlos in ein Tor umwandeln](docs/bauen.md#mauer-in-ein-tor-umwandeln). Die [Maueranschlüsse](docs/bauen.md#freie-maueranschlüsse) folgen der frei gewählten Richtung ohne Raster. [Turmbau und Befestigungen](docs/bauen.md#befestigungen-modernisieren) lassen sich am Stadtzentrum und an der Hauptstadt erforschen. Beim Torumbau prüft Rust die Mauerreihe und den Durchgang. Die Schaltfläche erklärt, was den Umbau verhindert.
 
+Ab Epoche II kann der Hafen in freien Partien [Kriegsflöße](docs/ernte.md#kriegsfloß) bauen. Sie greifen auf Befehl sichtbare feindliche Boote an.
+
 [Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). [Gewölbte Baumkronen](docs/modelle.md#baumkronen) verwenden eine eigene Rust-Blatttextur (#262).
 Rust erzeugt [unregelmäßige Bodenfarben für die Fernansicht](docs/modelle.md#bodenfarben-aus-der-distanz) (#263).
 

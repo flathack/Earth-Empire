@@ -42,7 +42,7 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
     if(!snapshot)continue
     for(const e of snapshot.entities){
       const p=snapshot.players[e.owner]
-      if(e.type==='boat'&&!e.transport&&e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
+      if(e.type==='boat'&&!e.transport&&!e.warRaft&&e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
       for(const job of e.queue??[]){
         if(job.kind!=='villager'&&job.kind!=='boat')continue
         const {price,ticks}=civilianTraining(p,job.kind)

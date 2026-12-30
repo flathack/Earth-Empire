@@ -1,5 +1,6 @@
 import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
+import {warRaft} from './navy.js'
 import {gateStatus} from './construction.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {productionQueue,researchButtons} from './production-hud.js'
@@ -26,7 +27,7 @@ import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
 import {forts,fortLatest,fortCosts,fortAvailable,fortSupported,fortEffect,fortRank,towerRange,isFort} from './forts.js'
 import {wonders,wonderTypes} from './wonders.js'
-import {portrait as wonderPortrait} from './portraits.js'
+import {portrait as wonderPortrait,portraitId} from './portraits.js'
 import {buildingCosts,refund,repairEstimate} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
@@ -132,7 +133,7 @@ const sound=gameAudio(t,scene.listener)
 const wardLabel=lang==='de'?'Bekehrungsschutz':'Conversion protection'
 const wardInfo=radius=>wardLabel+' · '+radius+' m'
 const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
-const names={ferryRefit:'Transportboot aufwerten',transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={warRaft:'Kriegsfloß',ferryRefit:'Transportboot aufwerten',transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
@@ -274,9 +275,10 @@ function send(type,extra={}){
   ws.send(JSON.stringify(orderPacket(player,game.tick,++seq,{type,ids,...extra})))
   sound.confirm()
 }
+const fishingBoat=u=>u.type==='boat'&&!u.transport&&!u.warRaft
 function showFish(){
   // Resolve the current positions and visibility at click time.
-  const source=game.entities.find(u=>u.owner===player&&ids.includes(u.id)&&['dock','boat'].includes(u.type))
+  const source=game.entities.find(u=>u.owner===player&&ids.includes(u.id)&&(u.type==='dock'||fishingBoat(u)))
   if(!source)return
   const distance=e=>Math.hypot(source.x-e.x,source.z-e.z)
   const fish=game.entities.filter(e=>e.type==='fish'&&!e.remembered&&sameArm(e.x,source.x))
@@ -376,6 +378,9 @@ function allied(owner){
 const attrLabels=lang==='de'?
   ['Angriff','Lebenspunkte','Tempo','Reichweite','Schlagschutz','Pfeilschutz','Stichschutz']:
   ['Attack','Hit points','Speed','Range','Shock armour','Arrow armour','Pierce armour']
+function raftStats(){
+  return t('Angriff')+' '+warRaft.attack+' · '+t('Reichweite')+' '+warRaft.range.toLocaleString(lang)+' m'
+}
 function stats(u,n){
   if(u.gear==='siege-tower')return kernel.siege_tower_capacity(u.object)+
     (lang==='de'?' Plätze · Infanterie und Bürger über Mauern bringen':' slots · Carry infantry and citizens over walls')
@@ -425,6 +430,9 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       const label=lang==='de'?'Uferanfahrt':'Approaching shore'
       $('info').textContent+=' · '+label+' ('+e.order.x.toFixed(1)+', '+e.order.z.toFixed(1)+')'
     }else $('info').textContent+=' · '+t(e.passengers.length?'Rechtsklick auf freies Ufer zum Anlanden':'Einheiten am Ufer auswählen und Boot rechts anklicken')
+  }else if(e?.warRaft){
+    $('info').textContent+=' · '+raftStats()
+    if(e.owner===player)$('info').textContent+=' · '+t('Rechtsklick auf ein feindliches Boot zum Angriff')
   }else if(e?.type==='boat'&&e.owner===player){
     $('info').textContent+=' · '+t('Ladung')+' '+(e.load??0)+'/'+kernel.boat_capacity()+' '+names.food
     if(e.order?.type==='gather'||e.order?.type==='unload'){
@@ -536,7 +544,7 @@ function refresh(){
   const next=advancement(p,game.settings)
   const {byId}=catalogue(game.settings.profile)
   const unit=byId.get(e?.unit)
-  updateMembers(units,player,u=>byId.get(u.unit)?.[lang]??names[u.transport?'transport':u.type])
+  updateMembers(units,player,u=>byId.get(u.unit)?.[lang]??names[u.type==='boat'?portraitId(u):u.type])
   const tower=e&&isTower(e)
   const loaded=units.length===1&&e.owner===player&&(tower||e.transport)&&e.passengers?.length>0
   const canLand=loaded&&kernel.transport_can_land(e.passengers.length,!!e.order)
@@ -557,7 +565,7 @@ function refresh(){
   const stock=observer()?'':['food','wood','stone','gold','iron'].map(k=>'<span title="'+names[k]+'"><small>'+names[k]+'</small>'+p[k]+'</span>').join('')
     +'<span id="population" title="'+t('Bevölkerung')+'"><small>'+t('Bevölkerung')+'</small>'+active+(reserved?' +'+reserved:'')+'/'+capacity+'</span>'
   if(stock!==$('stock').innerHTML)$('stock').innerHTML=stock
-  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.transport?'transport':e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
+  $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type==='boat'?portraitId(e):e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
   const progress=$('progress')
   if(units.length>1){
     const sum=key=>units.reduce((total,u)=>total+u[key],0)
@@ -605,7 +613,7 @@ function refresh(){
     return {role:line===warriors?'warrior':'strategist',successor:promoting?null:successor,
       recruit:heroReady&&line[warriorRank(game,player,line)-3]}
   }):[]
-  const signature=[!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[game.navy,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
@@ -739,7 +747,7 @@ function refresh(){
         canLand?(lang==='de'?'Alle Passagiere anlanden':'Land all passengers'):
           (lang==='de'?'Boot zuerst anhalten':'Stop the boat first')
     }
-    if(units.some(u=>u.type==='boat'&&!u.transport))action('fish',t('Fischgrund zeigen'),showFish)
+    if(units.some(fishingBoat))action('fish',t('Fischgrund zeigen'),showFish)
     return
   }
   if(e.buildLeft){
@@ -822,6 +830,12 @@ function refresh(){
         upgrade.title=details(next)
         upgrade.disabled=upgradingFerry
       }
+    }
+    if(game.navy===1&&p.epoch>=warRaft.epoch){
+      const cost=warRaft.price.wood+' '+names.wood+' + '+warRaft.price.iron+' '+names.iron
+      const raft=action('warRaft',names.warRaft+' · '+cost,()=>send('train',{kind:'warRaft'}),'warRaft')
+      raft.disabled=free<1
+      raft.title='♥ '+warRaft.hp+' · '+raftStats()+' · '+(warRaft.ticks/10).toLocaleString(lang)+' s'
     }
     const level=p.boatLevel??0
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
@@ -1110,6 +1124,14 @@ function sail(units,hit,target){
     notice('Fischerboot auswählen')
     return true
   }
+  if(target?.type==='boat'&&!target.remembered&&target.owner>=0&&target.owner!==player&&!allied(target.owner)){
+    const rafts=fleet.filter(u=>u.warRaft&&sameArm(u.x,target.x))
+    if(rafts.length){
+      scene.confirm(hit,'attack')
+      send('attack',{ids:rafts.map(u=>u.id),target:target.id})
+      return true
+    }
+  }
   if(fleet.length===1&&fleet[0].transport&&fleet[0].passengers.length&&
     !target&&!boatPoint(game.settings,hit.x,hit.z)){
     send(automaticLanding(game.transport)?'land':'disembark',{ids:[fleet[0].id],x:hit.x,z:hit.z})
@@ -1128,7 +1150,11 @@ function sail(units,hit,target){
     return true
   }
   const x=fish?target.x:hit.x
-  const actors=fleet.filter(u=>(!fish||!u.transport)&&sameArm(u.x,x))
+  if(fish&&!fleet.some(fishingBoat)){
+    notice('Fischerboot auswählen')
+    return true
+  }
+  const actors=fleet.filter(u=>(!fish||fishingBoat(u))&&sameArm(u.x,x))
   if(!actors.length){
     notice(orderError('water'))
     return true
@@ -1332,7 +1358,7 @@ canvas.ondblclick=e=>{
   const target=game.entities.find(unit=>unit.id===hit.id&&unit.owner===player&&'order'in unit)
   if(!target)return
   const visible=new Set(scene.rectangle(0,0,innerWidth,innerHeight,player))
-  ids=game.entities.filter(unit=>visible.has(unit.id)&&unit.type===target.type&&unit.transport===target.transport&&unit.unit===target.unit).map(unit=>unit.id)
+  ids=game.entities.filter(unit=>visible.has(unit.id)&&unit.type===target.type&&unit.transport===target.transport&&unit.warRaft===target.warRaft&&unit.unit===target.unit).map(unit=>unit.id)
   refresh()
 }
 let lastGroup

@@ -14,12 +14,13 @@ export const portraits=[
   'machine-gun','doughboy','sniper','marine','flamethrower','bazooka',
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
   'bowman','javelin','composite-bow','pilum','crossbow','longbow',
-  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,...launcherTiles,...gunTiles
+  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,...launcherTiles,...gunTiles,'warRaft'
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){
   const i=portraits.indexOf(id)
   if(i<0)return null
+  if(id==='warRaft')return "url('/war-raft.svg') center / contain no-repeat"
   if(id==='gilgamesh')return "url('/warrior.svg') center / contain no-repeat"
   const siege=siegeTiles.indexOf(id)
   if(siege>=0)return `url('/siege-art.svg') ${100*siege/(siegeTiles.length-1)}% center / ${siegeTiles.length*100}% 100% no-repeat`
@@ -39,6 +40,7 @@ export function portrait(id){
 
 export function portraitId(entity){
   if(entity?.type==='soldier')return entity.unit??'spearman'
+  if(entity?.type==='boat'&&entity.warRaft)return 'warRaft'
   if(entity?.type==='boat'&&entity.transport)return 'transport'
   return entity?.type
 }

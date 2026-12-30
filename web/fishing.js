@@ -1,3 +1,4 @@
+import {warRaft,raftPose} from './war-raft.js'
 import {boatTier} from './model-key.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -413,8 +414,9 @@ function shoal(){
   return root
 }
 
-export function fishingModel(type,team,transport=false,level=0,epoch=3){
+export function fishingModel(type,team,transport=false,level=0,epoch=3,armed=false){
   if(!['dock','boat','fish'].includes(type))return null
+  if(type==='boat'&&armed)return warRaft(team,workshop,stripe)
   const tier=transport?0:boatTier(level)
   const styled=type==='dock'||type==='boat'
   const style=styled?epochStyle(epoch):0
@@ -435,13 +437,14 @@ export function dockPose(node,z,progress=1){
   shelter.scale.y=Math.max(.001,T.MathUtils.smoothstep(progress,.26,1))
 }
 
-export function fishingPose(node,e,seconds){
+export function fishingPose(node,e,seconds,distance=32,lite=false){
   const t=seconds+e.id*.87
   if(e.type==='boat'){
     const rig=node.children[0]
     rig.position.y=water+.018*sin(1.66*t)
     rig.rotation.x=.018*cos(1.36*t)
     rig.rotation.z=.031*sin(1.81*t)
+    if(e.warRaft)raftPose(node,e,seconds,distance,lite)
     return
   }
   for(let i=0;i<6;i++){

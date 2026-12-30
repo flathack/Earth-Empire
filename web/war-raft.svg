@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#172e39"/><stop offset=".64" stop-color="#548084"/><stop offset=".65" stop-color="#276073"/><stop offset="1" stop-color="#0e2331"/>
+  </linearGradient>
+  <linearGradient id="sail" x2="1" y2=".22">
+   <stop stop-color="#a6703c"/><stop offset=".25" stop-color="#f6ce83"/><stop offset=".85" stop-color="#ffedbf"/><stop offset="1" stop-color="#b2834b"/>
+  </linearGradient>
+  <linearGradient id="log" x2="0" y2="1">
+   <stop stop-color="#ebc079"/><stop offset=".5" stop-color="#a45b2d"/><stop offset="1" stop-color="#482718"/>
+  </linearGradient>
+  <clipPath id="frame"><circle cx="48" cy="48" r="44"/></clipPath>
+  <g id="shield" stroke="#382618" stroke-width="1.5">
+   <circle r="8" fill="#edb65f"/>
+   <circle r="6" fill="#933f26"/>
+   <circle r="2.6" fill="#fff1b1"/>
+  </g>
+ </defs>
+ <g clip-path="url(#frame)">
+  <rect width="96" height="96" fill="url(#sky)"/>
+  <path d="M3 73Q20 78 45 74T93 72M20 82Q40 85 61 80T90 80" fill="none" stroke="#89c5bf" stroke-width="2"/>
+  <path d="M43 13 12 65M44 13 84 59" fill="none" stroke="#492d1e" stroke-width="1.7"/>
+  <path d="M44 9V65M20 22 66 16" stroke="#422412" stroke-width="5"/>
+  <path d="M44 9V65M20 21 66 15" stroke="#e4b265" stroke-width="2"/>
+  <path d="M23 23 62 18Q71 36 62 49L22 54Q31 40 23 23Z" stroke="#452a1e" stroke-width="2" fill="url(#sail)"/>
+  <path d="M39 22 47 21Q54 36 47 50L39 51Q46 38 39 22Z" fill="#993721"/>
+  <g stroke="#402319" stroke-width="2" fill="url(#log)">
+   <path d="M12 61 78 54Q86 55 84 64L15 71Q9 70 12 61Z"/>
+   <path d="M12 67 83 60Q91 62 87 70L14 76Q8 74 12 67Z"/>
+  </g>
+  <path d="M21 63 23 75M26 62 28 75M73 56 75 71M78 56 80 70" stroke="#e0b56d" stroke-width="2"/>
+  <path d="M59 66 79 30M80 25 80 36 72 32Z" stroke="#352016" stroke-width="3" fill="#ffefbc"/>
+  <path d="M59 66 78 31" stroke="#f4d293" stroke-width="1.6"/>
+  <use href="#shield" x="30" y="61"/>
+  <use href="#shield" x="47" y="59"/>
+  <use href="#shield" x="64" y="57"/>
+ </g>
+ <circle cx="48" cy="48" r="44" stroke="url(#sail)" stroke-width="4" fill="none"/>
+</svg>

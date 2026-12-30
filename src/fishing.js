@@ -4,7 +4,7 @@ import {kernel} from '../web/kernel.js'
 
 // The bridge separates the two navigable reaches. A boat can never round it
 // via a land waypoint. Stock and movement arithmetic are shared with WASM.
-const sameReach=(a,b,s)=>isGenerated(s)?!!b&&terrainPath(s,a,b,true)!==null:a.x*b.x>0
+export const sameReach=(a,b,s)=>isGenerated(s)?!!b&&terrainPath(s,a,b,true)!==null:a.x*b.x>0
 const water=({x,z},s)=>Number.isFinite(x)&&Number.isFinite(z)&&boatPoint(s,x,z)
 const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel.dock_exit(dock.z)})
 
@@ -57,7 +57,7 @@ export function sail(boat,to,reach,game){
   }
   const ferry=game.transport===5&&boat.transport===true
   const level=ferry?game.players[boat.owner].ferryLevel??0:boat.level??0
-  const ptr=kernel.boat_step(boat.x,boat.z,to.x,to.z,reach,level,coastal,ferry)
+  const ptr=kernel.boat_step(boat.x,boat.z,to.x,to.z,reach,level,coastal,ferry,!!boat.warRaft)
   const [x,z,arrived]=new Float64Array(kernel.memory.buffer,ptr,3)
   if(x!==boat.x||z!==boat.z)boat.facing=Math.atan2(x-boat.x,z-boat.z)
   boat.x=x

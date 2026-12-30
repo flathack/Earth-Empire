@@ -1,3 +1,5 @@
+import {warRaft} from '../web/navy.js'
+import {navalOrder,navalStep} from './navy.js'
 import {isTower} from '../web/tower-cargo.js'
 import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,chooseContact,contactIndex} from './behaviour.js'
@@ -89,6 +91,7 @@ export function createGame(count=2,input,scenario) {
   if(!scenario){
     game.heroes=5
     game.siege=5
+    game.navy=1
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -243,7 +246,8 @@ export function command(game,owner,cmd,chainStart) {
   }
   if(type==='land')return orderLanding(game,units,cmd)
   if(type==='disembark')return disembark(game,units,cmd)
-  if(units.some(e=>e.transport)&&!['move','stop'].includes(type))return 'unit'
+  if(type==='attack'&&units.some(e=>e.warRaft))return navalOrder(game,units,target,hostile)
+  if(units.some(e=>e.transport||e.warRaft)&&!['move','stop'].includes(type))return 'unit'
   if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target,game.settings)
   if(type==='demolish'){
     const [site]=units
@@ -323,6 +327,9 @@ export function command(game,owner,cmd,chainStart) {
       if(!canTrainWarrior(game,owner))return 'queued'
     }else if(type==='train'&&specialist(kind)){
       if(!game.faith)return 'invalid'
+    }else if(type==='train'&&kind==='warRaft'){
+      if(game.navy!==1)return 'invalid'
+      if(!hasWater(game.settings)||p.epoch<warRaft.epoch)return 'epoch'
     }else if(type==='train'&&(kind==='boat'||kind==='transport')){
       if(kind==='transport'&&!game.transport)return 'invalid'
       if(!game.fishing||!hasWater(game.settings)||!kernel.fishing_boat(p.epoch,game.settings.profile==='AoC',0))return 'epoch'
@@ -334,9 +341,9 @@ export function command(game,owner,cmd,chainStart) {
     const job = troop?'soldier':type==='train' ? kind : type==='research' ? kind??'research' : type
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||!enabled(game,tech)||(!p.tech&&job!=='research')))return 'invalid'
-    if (type==='train' && !specialist(job) && !['villager','soldier','boat','transport'].includes(job)) return 'invalid'
+    if (type==='train' && !specialist(job) && !['villager','soldier','boat','transport','warRaft'].includes(job)) return 'invalid'
     const militarySite=troop?.hero?'town':troop&&catalogue(game.settings.profile).siege.includes(troop)?'siege':troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
-    const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')
+    const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'||job==='warRaft'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     const next=job==='advance'?advancement(p,game.settings):null
     let slot
@@ -356,7 +363,7 @@ export function command(game,owner,cmd,chainStart) {
     if (job==='research' && p.researched) return 'researched'
     if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
     const ferry=job==='transport'?ferryStats(game,owner):null
-    const civilian=ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
+    const civilian=job==='warRaft'?warRaft:ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
     if (!pay(p,job,civilian?.price??troop?.price??next?.price??tech?.price)) return 'resources'
     const ticks=civilian?.ticks??troop?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
@@ -681,7 +688,7 @@ function hit(game,attacker,target,zones=[]){
   if(!game.players[attacker.owner].upgrades)return attacker.type==='soldier'?15:5
   const profile=game.settings.profile
   const {byId}=catalogue(profile)
-  const object=e=>e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
+  const object=e=>e.warRaft?kernel.raft_object():e.unit?byId.get(e.unit)?.object:structureID(profile,e.type)
   return damage(profile,object(attacker),object(target),{
     attack:game.medicine&&attacker.type==='villager'?
       modified(game.players[attacker.owner],'attack',kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat'))):undefined,
@@ -1043,7 +1050,8 @@ export function step(game) {
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
     if(e.type==='boat'){
-      if(e.order?.type==='land')approachShore(game,e)
+      if(e.warRaft)navalStep(game,e,byId,hostile)
+      else if(e.order?.type==='land')approachShore(game,e)
       else if(e.order)fish(game,e,byId)
       contacts.moved(e)
       continue
@@ -1069,7 +1077,7 @@ export function step(game) {
     }
     const job=e.queue?.[0]
     if(!job)continue
-    const ship=job.kind==='boat'||job.kind==='transport'
+    const ship=job.kind==='boat'||job.kind==='transport'||job.kind==='warRaft'
     const graduating=job.left<=1&&(ship||specialist(job.kind)||job.kind==='villager'||job.kind==='soldier')
     const exit=graduating?(ship?launch(game,e):freeExit(game,e)):null
     job.left=kernel.production_left(job.left,graduating&&!exit)
@@ -1097,12 +1105,13 @@ export function step(game) {
     else if(job.kind==='refit'){
       p.boatLevel=(p.boatLevel??0)+1
       for(const boat of game.entities){
-        if(boat.type==='boat'&&!boat.transport&&boat.owner===e.owner&&boat.hp)refit(boat,p.boatLevel,p)
+        if(boat.type==='boat'&&!boat.transport&&!boat.warRaft&&boat.owner===e.owner&&boat.hp)refit(boat,p.boatLevel,p)
       }
     }
     else if(job.kind==='upgrade')completeUpgrade(game,e.owner,job.unit)
     else {
       const recruit=spawn(game,ship?'boat':job.kind,e.owner,exit.x,exit.z)
+      if(job.kind==='warRaft')Object.assign(recruit,{warRaft:true,cooldown:0,hp:warRaft.hp,maxHp:warRaft.hp})
       if(job.kind==='transport'){
         const {hp}=ferryStats(game,e.owner)
         Object.assign(recruit,{transport:true,passengers:[],hp,maxHp:hp})

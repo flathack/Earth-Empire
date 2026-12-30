@@ -2,6 +2,7 @@
 //! External codes and array positions occupy different namespaces.
 mod workshop;
 use earth_rules::Profile;
+use earth_sim::navy;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
 
@@ -188,6 +189,27 @@ fn indexed(data: &[u8], width: usize, offset: usize, id: u32) -> Result<&[u8]> {
     Ok(row)
 }
 
+// Called from the bounded technology reader before the workshop-site filter.
+fn raft_training(row: &[u8], sites: &[u8], age: u32, ages: u32) -> Result<()> {
+    let get = |offset: usize| number(&row[offset..]);
+    if age != navy::raft_epoch()
+        || sites != 36u32.to_le_bytes()
+        || get(100) != 457
+        || get(104) != 2001
+        || get(108) != age - 1
+        || get(112) != ages
+        || get(172) != navy::raft_object()
+        || get(188) != 1
+        || [124, 128, 132, 136, 140, 144, 148].map(get)
+            != [navy::raft_wood(), 0, 0, 0, 0, navy::raft_iron(), 0]
+        || get(152) != navy::raft_ticks() * 500
+        || [156, 160, 164, 168].map(get) != [0; 4]
+    {
+        return Err("unexpected war raft training record");
+    }
+    Ok(())
+}
+
 fn check_objects(
     catalogue: &earth_rules::Catalogue,
     db: &Database,
@@ -199,6 +221,23 @@ fn check_objects(
         Profile::EE => (1948, 68, 157),
         Profile::AoC => (1960, 88, 181),
     };
+    let raft = indexed(objects, width, 116, navy::raft_object())?;
+    let field = |offset: usize| number(&raft[offset..]);
+    if field(120) != navy::raft_hp()
+        || field(192) != navy::raft_attack()
+        || field(132) != (navy::raft_range() as f32).to_bits()
+        || field(136) != (navy::raft_sight() as f32).to_bits()
+        || field(140) != (navy::raft_reload() as f32 / 2.).to_bits()
+        || field(148) != (navy::raft_speed() as f32 / 100.).to_bits()
+        || [104, 188, 220, 224].map(field) != [9, 5, 256, 1]
+        || [196, 200, 204, 208, 212, 216].map(field) != [0, 4, 4, 0, 0, 0]
+    {
+        return Err("war raft object mismatch");
+    }
+    println!(
+        "{:?}: war raft training and combat object verified",
+        catalogue.profile
+    );
     // Candidate cargo fields in both editions. This checks static data,
     // not the outcome of an embarkation in a running Gold match.
     for id in catalogue.passengers() {
@@ -331,6 +370,33 @@ pub fn audit() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn raft_training_checks_dock_requirements_and_all_costs() {
+        let mut row = [0; 268];
+        for (at, value) in [
+            (100, 457u32),
+            (104, 2001),
+            (108, 1),
+            (112, 14),
+            (124, 125),
+            (144, 125),
+            (152, 72000),
+            (172, 242),
+            (188, 1),
+        ] {
+            row[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        let dock = 36u32.to_le_bytes();
+        assert_eq!(raft_training(&row, &dock, 2, 14), Ok(()));
+        assert!(raft_training(&row, &dock, 2, 15).is_err());
+        assert!(raft_training(&row, &63u32.to_le_bytes(), 2, 14).is_err());
+        for at in (124..=172).step_by(4) {
+            let mut changed = row;
+            changed[at] ^= 1;
+            assert!(raft_training(&changed, &dock, 2, 14).is_err());
+        }
+    }
+
     fn event(code: u32, links: &[u32]) -> Vec<u8> {
         let mut row = vec![0; 100];
         row.extend(code.to_le_bytes());

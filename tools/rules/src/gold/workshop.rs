@@ -15,6 +15,7 @@ struct Tech {
 
 fn workshop(mut tree: &[u8], ages: u32, width: usize) -> Result<BTreeMap<u32, Tech>> {
     let mut rows = BTreeMap::new();
+    let mut rafts = 0;
     for age in 1..=ages {
         let last = number(tree.get(..4).ok_or("short technology block")?);
         tree = &tree[4..];
@@ -34,6 +35,10 @@ fn workshop(mut tree: &[u8], ages: u32, width: usize) -> Result<BTreeMap<u32, Te
                 continue;
             }
             let key = number(&row[104..]);
+            if key == 2001 {
+                super::raft_training(row, sites, age, ages)?;
+                rafts += 1;
+            }
             let entry = Tech {
                 age,
                 kind: number(&row[188..]),
@@ -73,6 +78,9 @@ fn workshop(mut tree: &[u8], ages: u32, width: usize) -> Result<BTreeMap<u32, Te
     }
     if !tree.is_empty() {
         return Err("trailing technology data");
+    }
+    if ages >= earth_sim::navy::raft_epoch() && rafts != 1 {
+        return Err("missing or duplicate war raft technology");
     }
     Ok(rows)
 }

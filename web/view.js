@@ -299,7 +299,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
       const target=e.type==='siege'?kernel.workshop_next(epoch):standard
       if(!target)continue
-      const key=[e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,target].join(':')
+      const key=[e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,target].join(':')
       if(preloadSeen.has(key))continue
       preloadSeen.add(key)
       preloadQueue.push({e:{...e},gear:byId.get(e.unit)?.gear,epoch:target})
@@ -313,7 +313,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=fishingModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch)??model(job.e,job.gear,job.epoch)
+        const node=fishingModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch,job.e.warRaft)??model(job.e,job.gear,job.epoch)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -384,7 +384,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(needsModelRebuild(old,e,level)||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3)
+          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.owner=e.owner
@@ -392,7 +392,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.unit=e.unit
         node.userData.level=level
         if(epoch!==undefined)node.userData.epoch=epoch
-        if(e.type==='boat')node.userData.transport=!!e.transport
+        if(e.type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
         node.userData.facing=old?.userData.facing??0
         if(old){removeNode(old);node.rotation.copy(old.rotation)}
         node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
@@ -865,7 +865,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.position.x+=dx*f;node.position.z+=dz*f
         node.position.y=displayHeight(e,node.position.x,node.position.z)
         if(e.type==='boat'){
-          fishingPose(node,e,world*.001)
+          fishingPose(node,e,world*.001,camera.position.distanceTo(node.position),lite)
           continue
         }
         if(e.type==='deer'){
