@@ -919,16 +919,23 @@ export async function view(canvas,map,onRecovered,measure){
     }
     overlay.restore()
   }
+  const inputBlocked=()=>recovering||contextLost()
+  // Capture before the minimap handlers for signals, landing and orders.
+  for(const type of ['click','contextmenu'])map.addEventListener(type,e=>{
+    if(!inputBlocked())return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+  },true)
   map.onclick=e=>{
     const {x,z}=minimapPoint(e,width)
     center.set(x,0,z)
   }
   canvas.onwheel=e=>{
-    if(e.ctrlKey||e.metaKey||e.altKey)return
+    if(inputBlocked()||e.ctrlKey||e.metaKey||e.altKey)return
     distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),7,width)
   }
   window.addEventListener('keydown',e=>{
-    if(recovering||contextLost()||document.querySelector('dialog[open]'))return
+    if(inputBlocked()||document.querySelector('dialog[open]'))return
     const code=gameKey(e)
     if(!code||!['up','down','left','right','turnLeft','turnRight'].some(action=>bindings[action]===code))return
     e.preventDefault()

@@ -22,6 +22,11 @@ try{
     if(packet.type==='command'||packet.type==='flare')orders.push([packet.seq??0,packet.cmd?.type??packet.type])
   }))
   page.on('pageerror',e=>errors.push(e.message))
+  // Read the same camera coordinates as spatial audio without a production test API.
+  await page.route('**/main.js',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,body:await response.text()+'\nwindow.readCamera=scene.listener'})
+  })
   const mapQuery=large?'mapType=generated&terrainKind=1&mapSize=7&seed=42&':''
   await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?'+mapQuery+(lite?'lite&':'')+'fps=0.1&room=context-'+Date.now())
   await page.locator('#status').getByText(/online/).waitFor({state:'attached'})
@@ -49,14 +54,22 @@ try{
       const canvas=document.getElementById('world')
       const lost=document.getElementById('lost')
       window.recovery={captured:[]}
-      window.tryKeys=stage=>{
+      window.tryInput=stage=>{
+        const before=readCamera()
+        canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:250}))
+        const map=document.getElementById('map')
+        const {left,top}=map.getBoundingClientRect()
+        map.dispatchEvent(new MouseEvent('click',{clientX:left+10,clientY:top+10}))
+        const after=readCamera()
+        if(before.distance!==after.distance)recovery.captured.push([stage,'zoom'])
+        if(before.x!==after.x||before.z!==after.z)recovery.captured.push([stage,'map'])
         for(const key of ['w','v']){
           const event=new KeyboardEvent('keydown',{key,code:'Key'+key.toUpperCase(),cancelable:true,bubbles:true})
           if(!document.body.dispatchEvent(event))recovery.captured.push([stage,key])
         }
       }
       canvas.addEventListener('webglcontextrestored',()=>{
-        tryKeys('restoring')
+        tryInput('restoring')
         recovery.blocked=!lost.hidden&&document.getElementById('actions').inert&&
           document.getElementById('production-queue').inert&&
           document.getElementById('navigation').inert
@@ -73,7 +86,7 @@ try{
       },{once:true})
       window.loss=canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
       loss.loseContext()
-      tryKeys('before-event')
+      tryInput('before-event')
       // The WebGL loss event itself is asynchronous.
       button.dispatchEvent(new MouseEvent('click'))
     })
@@ -81,7 +94,7 @@ try{
     assert.equal(await page.locator('#actions').evaluate(el=>el.inert),true)
     assert.equal(await page.locator('#production-queue').evaluate(el=>el.inert),true)
     assert.equal(await page.locator('#navigation').evaluate(el=>el.inert),true)
-    await page.evaluate(()=>tryKeys('lost'))
+    await page.evaluate(()=>tryInput('lost'))
     await citizen.dispatchEvent('click')
     await page.locator('#map').dispatchEvent('contextmenu',{clientX:80,clientY:80})
     assert.deepEqual(orders,[])
@@ -94,6 +107,12 @@ try{
     console.log('Restored',i+1,viewName,recovery)
     assert.deepEqual(orders,[])
   }
+  const before=await page.evaluate(()=>readCamera())
+  await page.locator('#world').dispatchEvent('wheel',{deltaY:-250})
+  await page.locator('#map').click({position:{x:10,y:10}})
+  const after=await page.evaluate(()=>readCamera())
+  assert.ok(after.distance<before.distance)
+  assert.ok(after.x!==before.x||after.z!==before.z)
   await page.keyboard.press('v')
   await page.locator('#stock').getByText('1150').waitFor()
   assert.deepEqual(orders,[[1,'train']])
