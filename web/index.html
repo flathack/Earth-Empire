@@ -269,6 +269,12 @@
   <div class="lobby-title"><h2 id="civ-title"></h2><button id="civ-close"></button></div>
   <div id="civ-meter"><progress id="civ-points" aria-labelledby="civ-summary"></progress><output id="civ-summary"></output></div>
   <select id="civ-presets"></select>
+  <div id="civ-preview" hidden>
+    <canvas id="civ-figures" width="600" height="540" role="img"></canvas>
+    <label for="civ-age" id="civ-age-label"></label>
+    <select id="civ-age"></select>
+    <button id="civ-variants" type="button"></button>
+  </div>
   <div id="civ-list"></div>
   <p id="civ-note" role="status"></p>
   <div class="lobby-actions">

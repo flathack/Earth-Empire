@@ -24,6 +24,47 @@ try{
     assert.ok(await start.isEnabled())
     await quick.click()
     assert.equal(await p.locator('#civ-presets option').count(),profile==='EE'?21:23)
+    const age=p.locator('#civ-age')
+    assert.equal(await age.locator('option').count(),profile==='EE'?14:15)
+    const startAge=await p.inputValue('[name=startEpoch]')
+    assert.equal(await age.inputValue(),startAge)
+    const frame=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+      const canvas=document.querySelector('#civ-figures')
+      const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+      const tones=[new Set(),new Set(),new Set()]
+      let hash=0,total=0
+      for(let j=0;j<pixels.length;j+=16){
+        if(pixels[j+3])total++
+        if(pixels[j+3]===255){
+          const group=Math.floor(((j/4)%canvas.width)*3/canvas.width)
+          tones[group].add((pixels[j]>>3)*1024+(pixels[j+1]>>3)*32+(pixels[j+2]>>3))
+        }
+        hash=Math.imul(hash^pixels[j]^pixels[j+1]<<8^pixels[j+2]<<16,16777619)
+      }
+      resolve({hash,total,tones:tones.map(set=>set.size),label:canvas.getAttribute('aria-label')})
+    })))
+    const first=await frame()
+    assert.ok(first.total>3000&&first.total<70000)
+    await p.click('#civ-variants')
+    assert.notEqual((await frame()).hash,first.hash)
+    await p.click('#civ-variants')
+    assert.equal((await frame()).hash,first.hash)
+    await age.selectOption('7')
+    assert.notEqual((await frame()).hash,first.hash)
+    for(const preset of await p.locator('#civ-presets option').allTextContents()){
+      await p.selectOption('#civ-presets',{label:preset})
+      const {label,total,tones}=await frame()
+      assert.ok(tones.every(n=>n>40),preset+" palette "+tones)
+      assert.ok(label.startsWith(preset),label)
+      assert.ok(total>3000&&total<70000,preset)
+    }
+    await p.selectOption('#civ-presets',profile==='EE'?'17':'2')
+    for(const width of [390,960,1280]){
+      await p.setViewportSize({width,height:width===960?660:800})
+      assert.ok(await p.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth))
+      await p.screenshot({path:dir+'/preview-'+profile+'-'+width+'.png'})
+    }
+    assert.equal(await p.inputValue('[name=startEpoch]'),startAge)
     await p.click('#civ-close')
     assert.ok(await start.isEnabled())
     assert.equal(await p.inputValue('#solo-civ-mode'),'')

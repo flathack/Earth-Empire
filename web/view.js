@@ -1,3 +1,4 @@
+import {wardrobe,portrait as civicPortrait} from './civilization-portrait.js'
 import {stableDetail,stableProgress} from './stable-model.js'
 import {syncWatch} from './deck-motion.js'
 import {treeDetail} from './tree-model.js'
@@ -299,10 +300,6 @@ export async function view(canvas,map,onRecovered,measure){
   }
   let tickAt=0,crowded=false,chartDirty=true
   // Only the local player receives their preset. Never infer hidden enemy bonuses.
-  function wardrobe(player){
-    const c=player?.civilization
-    return c?.preset?c.preset+(c.profile==='AoC'?21:0):0
-  }
   function schedulePreload(state,viewer,byId){
     if(recording||viewer<0)return
     const epoch=state.players?.[viewer]?.epoch,standard=nextEpochStyle(epoch)
@@ -311,7 +308,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
       const target=e.type==='siege'?kernel.workshop_next(epoch):standard
       if(!target)continue
-      const heritage=wardrobe(state.players[viewer])
+      const heritage=wardrobe(state.players[viewer]?.civilization)
       const key=[heritage,e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,target].join(':')
       if(preloadSeen.has(key))continue
       preloadSeen.add(key)
@@ -405,7 +402,7 @@ export async function view(canvas,map,onRecovered,measure){
       live.add(e.id)
       const old=nodes.get(e.id),level=modelLevel(e)
       const epoch=epochModelTypes.has(e.type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
-      const heritage=(e.type==='villager'||e.type==='soldier'||specialist(e.type))?wardrobe(state.players?.[e.owner]):0
+      const heritage=(e.type==='villager'||e.type==='soldier'||specialist(e.type))?wardrobe(state.players?.[e.owner]?.civilization):0
       if(needsModelRebuild(old,e,level)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
@@ -1006,5 +1003,7 @@ export async function view(canvas,map,onRecovered,measure){
       onRecovered?.()
     }
   })
-  return {onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
+  return {previewCitizens(canvas,choice,seat,epoch,alternate){
+    if(!contextLost())civicPortrait(renderer,canvas,choice,colors[seat],epoch,alternate)
+  },onFrameRate(callback){reportRate=callback},sightMode:sightMode.setMode,flare,clearFlares:()=>flares.clear(),listener:()=>({x:center.x,z:center.z,distance,yaw}),contextLost,facePlainsTown(base){yaw=plainsYaw(base)},sync,reset,playbackTime,pick,ground,rectangle,center,confirm,preview,wallAnchor,march:marchView(scene,height),preloadState:()=>({queued:preloadQueue.length,done:preloadDone,failed:preloadFailed})}
 }

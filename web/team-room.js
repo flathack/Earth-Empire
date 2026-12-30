@@ -42,8 +42,8 @@ export function outcome(game,player){
   return t(won?'Sieg':'Niederlage')+' · '+team(teams[winner])
 }
 
-export function teamRoom(room,emit,resign,solo,journal){
-  const editor=civilizationEditor(emit)
+export function teamRoom(room,emit,resign,solo,journal,previewCitizens){
+  const editor=civilizationEditor(emit,previewCitizens)
   const waiting=$('waiting'),ready=$('ready'),select=$('team'),invite=$('invite')
   const observe=$('observe'),confirmSlot=$('confirm-slot')
   const start=$('start-match'),switchRoom=$('switch-room')

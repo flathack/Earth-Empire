@@ -185,7 +185,7 @@ const teams=teamRoom(room,packet=>{
   if(ws.readyState!==WebSocket.OPEN)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify(packet))
   return true
-},()=>send('resign'),solo,journal)
+},()=>send('resign'),solo,journal,scene.previewCitizens)
 actionHelp($('actions'),$('action-help'))
 const showQueue=productionQueue($('production-queue'),lang)
 const productionDeck=productionButtons(reason=>t(errors[reason]),names)

@@ -30,6 +30,11 @@ async function run(profile,mode){
     if(!seat)assert.equal(await page.locator('#lobby [name=civilizations]').inputValue(),mode)
     assert.equal(await page.locator('#ready').isDisabled(),true)
     await page.locator('#civ-choices button').click()
+    assert.equal(await page.locator('#civ-preview').isVisible(),mode==='preset')
+    if(mode==='preset'){
+      await page.selectOption('#civ-age','15')
+      await page.locator('#civ-figures[aria-label*="Space Age"]').waitFor()
+    }
     const label=page.locator('#civ-summary')
     const pick=id=>page.locator('#civ-list button[value="'+id+'"]')
     if(mode==='custom'){

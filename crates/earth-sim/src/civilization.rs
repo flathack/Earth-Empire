@@ -1025,3 +1025,30 @@ mod cavalry_tests {
         }
     }
 }
+
+// Both the lobby portrait and the world use the same wardrobe catalogue.
+// Unselected, custom and invalid presets always get the neutral wardrobe.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_wardrobe(expansion: bool, id: u32) -> u32 {
+    if id == 0 || id as usize > PRESETS[expansion as usize].len() {
+        return 0;
+    }
+    id + if expansion {
+        PRESETS[0].len() as u32
+    } else {
+        0
+    }
+}
+
+#[test]
+fn wardrobe_ids_cover_both_profiles_without_overlap() {
+    for profile in [false, true] {
+        let n = if profile { 23 } else { 21 };
+        for id in 1..=n {
+            assert_eq!(civ_wardrobe(profile, id), id + if profile { 21 } else { 0 });
+        }
+        for id in [0, n + 1, u32::MAX] {
+            assert_eq!(civ_wardrobe(profile, id), 0);
+        }
+    }
+}
