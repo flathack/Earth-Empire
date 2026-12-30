@@ -32,13 +32,13 @@ for(const profile of ['EE','AoC']){
         // Static targets sample both sides of each circle, independent of pathfinding.
         const x=10,z=30
         Object.assign(prophet,{x:x-range,z})
-        Object.assign(temple,{x,z:z+ward})
+        Object.assign(temple,{x,z:z+ward+1})
         function probe(dx,dz,owner=1){
           const e={id:game.nextId++,owner,x:x+dx,z:z+dz,type:'house',hp:500,maxHp:500,queue:[]}
           game.entities.push(e)
           return e
         }
-        const safe=probe(0,0),outside=probe(0,-.001)
+        const safe=probe(0,1),outside=probe(0,.999)
         const edge=probe(-radius,0),far=probe(-radius-.001,0),own=probe(0,-radius,0)
         const cmd={type:'invoke',ids:[prophet.id],kind,x,z}
         assert.equal(command(game,0,{...cmd,x:x+.001}),'target')
@@ -431,3 +431,128 @@ test('firestorm cancels on lost vision during the cast, before any fire starts',
   assert.equal(town.burning,undefined)
   assert.equal(prophet.power,62)
 })
+
+for(const profile of ['EE','AoC']){
+  test(profile+' temple rejects all six invocation centres before payment and keeps the v7 cast rules',()=>{
+    const {game,prophet,temple}=prepare(profile,1)
+    Object.assign(prophet,{x:-25,z:8})
+    Object.assign(temple,{x:-25,z:6})
+    const house={id:game.nextId++,owner:0,x:-25,z:14,type:'house',hp:500,maxHp:500,queue:[]}
+    game.entities.push(house)
+    const fog=updateVision(game)[0]
+    for(const kind of ['quake','storm','volcano','plague','malaria','hurricane']){
+      const unit=kind==='plague'?prophet:kind==='storm'?house:null
+      const cast={type:'invoke',ids:[prophet.id],kind,...(unit?{target:unit.id}:{x:-25,z:kind==='hurricane'?0:14})}
+      assert.equal(invocationTarget(game,prophet,unit??cast,kind),false,kind)
+      assert.equal(canTarget(game,fog,cast,0),false,kind)
+      assert.equal(command(game,0,cast),'target',kind)
+      assert.equal(prophet.power,100)
+      assert.equal(prophet.cooldown,0)
+      const legacy=structuredClone(game)
+      legacy.faith=7
+      assert.equal(canTarget(legacy,fog,cast,0),true,kind)
+      assert.equal(command(legacy,0,cast),null,kind)
+    }
+    const edge={type:'invoke',ids:[prophet.id],kind:'quake',x:-25,z:14.001}
+    assert.equal(invocationTarget(game,prophet,edge),true)
+    game.players[0].tech.push('templeWard1')
+    assert.equal(command(game,0,edge),'target')
+    temple.buildLeft=5
+    assert.equal(command(game,0,edge),null)
+    run(game,5)
+    temple.buildLeft=0 // The building finishes during the cast.
+    run(game,5)
+    assert.equal(game.disasters,undefined)
+    assert.equal(prophet.power,32)
+  })
+
+  test(profile+' concealed wards and foreign research do not leak through preview, payment or replay',()=>{
+    const {game,prophet,temple}=prepare(profile,1)
+    Object.assign(prophet,{x:-14,z:38})
+    Object.assign(temple,{x:8,z:38,owner:1})
+    const cast={type:'invoke',ids:[prophet.id],kind:'quake',x:0,z:38}
+    const full={vision:'2'.repeat(10000),known:[]}
+    const remembered={vision:'1'.repeat(10000),known:[temple]}
+    const preview=fog=>{
+      const view=playerView(game,0,fog)
+      return invocationTarget(view,view.entities.find(e=>e.id===prophet.id),cast)
+    }
+    assert.equal(preview(full),false)
+    assert.equal(canTarget(game,full,cast,0),false)
+    assert.equal(preview(remembered),true)
+    assert.equal(canTarget(game,remembered,cast,0),true)
+    temple.x=8.001
+    game.players[1].tech.push('templeWard1')
+    assert.equal(preview(full),true)
+    assert.equal(canTarget(game,full,cast,0),true)
+    game.players[1].tech.pop()
+    temple.x=8
+    const fog=updateVision(game),data={game,version:1,seats:['a','b'],fog,replay:recordFrom(game,fog)}
+    assert.ok(!playerView(game,0,fog[0]).entities.some(e=>e.id===temple.id))
+    assert.ok(canTarget(game,fog[0],cast,0))
+    assert.equal(command(game,0,cast),null)
+    recordOrder(data,0,1,cast)
+    run(game,9)
+    assert.equal(prophet.order.left,1)
+    const snapshot=structuredClone(data)
+    checkSave(snapshot)
+    step(game)
+    step(snapshot.game)
+    assert.equal(game.disasters,undefined)
+    assert.equal(prophet.power,32)
+    assert.equal(prophet.cooldown,30)
+    assert.equal(checksum(game),checksum(snapshot.game))
+    assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+  })
+}
+
+// Current live rules. The radius is measured at the first contact or impact,
+// including an independent probe one millimetre outside on the opposite side.
+for(const [profile,epoch,regen] of [['EE',1,2],['AoC',1,2],['AoC',15,3]]){
+  for(const [kind,cost,radius,first,last,damage] of [
+    ['storm',40,5,10,40,6],['quake',70,7,10,30,12],['hurricane',80,3,10,100,8],
+    ['volcano',100,2,20,90,24],['malaria',50,4,20,90,6],['plague',75,2,20,210,5]
+  ])test(profile+' '+epoch+' live '+kind+' cost, regeneration, radius, timing and protection',()=>{
+    const {game,prophet,temple}=prepare(profile,epoch)
+    const x=-30,z=kind==='hurricane'?0:30
+    Object.assign(prophet,{x,z:z+9})
+    const plague=kind==='plague',fire=kind==='storm',lava=kind==='volcano'
+    const type=plague||kind==='malaria'?'villager':kind==='hurricane'?'boat':'house'
+    function probe(dx,dz=0){
+      const unit={id:game.nextId++,type,owner:0,x:x+dx,z:z+dz,hp:100,maxHp:100,queue:[],order:null}
+      game.entities.push(unit)
+      return unit
+    }
+    const initialImpact=lava?probe(3):null
+    const primary=probe(0),edge=probe(lava?6:radius,lava?-3:0)
+    const outside=probe(lava?6.001:-radius-.001,lava?-3:0)
+    const cast={type:'invoke',ids:[prophet.id],kind,...(fire||plague?{target:primary.id}:{x,z})}
+    const shielded=structuredClone(game)
+    Object.assign(shielded.entities.find(e=>e.id===temple.id),{x,z:z+8})
+    assert.equal(command(shielded,0,cast),'target')
+    assert.equal(command(game,0,cast),null)
+    assert.equal(prophet.power,100-cost)
+    const hits=[]
+    const refill=10*Math.ceil(cost/regen)
+    for(let tick=1;tick<=Math.max(refill,last+20);tick++){
+      const before=primary.hp
+      step(game)
+      assert.equal(prophet.power,Math.min(100,100-cost+regen*Math.floor(tick/10)))
+      if(primary.hp!==before)hits.push([tick,before-primary.hp])
+      if(lava&&tick<first)assert.equal(initialImpact.hp,100)
+      if(tick===first)assert.equal((initialImpact??primary).hp,100-damage)
+      if(tick===30&&plague)assert.equal(edge.affliction.left,200)
+      if(tick===last)assert.ok(!primary.burning&&!primary.affliction&&!game.disasters)
+    }
+    assert.equal(outside.hp,100)
+    assert.ok(edge.hp<100)
+    if(lava){
+      // First shot is three metres east. Last shot lands at the centre.
+      assert.deepEqual(hits,[[last,damage]])
+      assert.equal(edge.hp,100-damage)
+    }else{
+      assert.deepEqual(hits,Array.from({length:1+(last-first)/10},(_,i)=>[first+10*i,damage]))
+    }
+    console.log('live',profile,epoch,kind,'cost',cost,'regen',regen,'full',refill,'radius',radius,'last',hits.at(-1)[0])
+  })
+}

@@ -1,4 +1,4 @@
-import {targetedSpell} from '../web/faith.js'
+import {wardAt,targetedSpell} from '../web/faith.js'
 import {wonderObserver,wonderSight,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
 import {mutual} from '../web/diplomacy.js'
 import {objective} from './scenarios.js'
@@ -96,9 +96,15 @@ export function updateVision(game, previous = [], revealMap = false) {
 }
 
 export function canTarget(game, fog, cmd, player) {
-  if (!(cmd.type==='invoke'&&targetedSpell(game,cmd.kind))&&cmd.type !== 'attack' && cmd.type!=='cry' && cmd.type!=='convert' && cmd.type !== 'gather' && !(cmd.type==='rally'&&cmd.target!==undefined)) return true
-  const target = game.entities.find(e => e.id === cmd.target)
-  return Boolean(target && (visible(fog.vision,target,worldSize(game.settings))||player!==undefined&&wonderSight(game,player,target)))
+  const invoke=cmd.type==='invoke'
+  const needsTarget=invoke&&targetedSpell(game,cmd.kind)||cmd.type==='attack'||cmd.type==='cry'||
+    cmd.type==='convert'||cmd.type==='gather'||cmd.type==='rally'&&cmd.target!==undefined
+  if(!needsTarget&&!(invoke&&game.faith>=8))return true
+  const width=worldSize(game.settings)
+  const sees=e=>visible(fog.vision,e,width)||player!==undefined&&wonderSight(game,player,e)
+  const point=needsTarget?game.entities.find(e=>e.id===cmd.target):cmd
+  if(needsTarget&&(!point||!sees(point)))return false
+  return !invoke||!wardAt(game,player,point,sees)
 }
 
 // Scoped to one synchronous broadcast. Only immutable public fields and

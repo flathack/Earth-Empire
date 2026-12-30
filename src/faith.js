@@ -1,7 +1,7 @@
 import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
-import {targetedSpell,fireClass,statusSpell,susceptible,volcanoImpact,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
+import {wardAt,targetedSpell,fireClass,statusSpell,susceptible,volcanoImpact,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {isFort} from '../web/forts.js'
 import {buildingHealth,scaledHealth,isBuilding} from '../web/building-stats.js'
 export {validCentre} from '../web/faith.js'
@@ -124,6 +124,9 @@ export function faithStep(game,byId,hostile){
       }
     }else{
       const {x,z,kind}=a
+      // Check the actual centre after the delay, including any new or hidden
+      // wards. Energy was reserved at issue and the cooldown is unchanged.
+      if(wardAt(game,e.owner,targetedSpell(game,kind)?target:a,null,true))continue
       if(kind==='storm'&&game.faith>=7){
         if(!protectedUnit(target))target.burning=kernel.fire_clock()
         continue
@@ -242,7 +245,7 @@ export function validFaith(game){
   for(const e of game.entities){
     if(!e)return false
     if(Array.isArray(e.passengers)&&e.passengers.some(u=>u?.burning!==undefined||u?.affliction!==undefined))return false
-    if(e.burning!==undefined&&(game.faith!==7||!fireClass(e)||!validTime(e.burning,kernel.fire_clock()-1)))return false
+    if(e.burning!==undefined&&(!(game.faith>=7)||!fireClass(e)||!validTime(e.burning,kernel.fire_clock()-1)))return false
     if(e.affliction!==undefined&&(!(game.faith>=6)||!susceptible(e)||!statusSpell(e.affliction?.kind)||
       !validTime(e.affliction.left,kernel.affliction_ticks(disasters.indexOf(e.affliction.kind)))))return false
     const a=e.order,player=game.players[e.owner]

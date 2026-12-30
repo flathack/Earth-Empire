@@ -33,7 +33,7 @@ import {warriors,strategists,isStrategist,warriorRank,canTrainWarrior,nextWarrio
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
+import {wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {modified,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
@@ -1174,10 +1174,12 @@ canvas.onpointerup=e=>{
       scene.confirm(hit,'attack')
     }else if(disasters.includes(kind)){
       if(e.button===0){
-        if(!invocationTarget(game,party()[0],targetedSpell(game,kind)?target:hit,kind)){
+        const aim=targetedSpell(game,kind)?target:hit
+        if(!invocationTarget(game,party()[0],aim,kind)){
           building=kind
-          scene.preview(kind,player)
-          notice(kind==='storm'&&game.faith>=7?
+          scene.preview(kind,player,()=>notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0))
+          notice(wardAt(game,player,aim)&&!(kind==='hurricane'&&hurricaneOf(game,party()[0]))?
+            (lang==='de'?'Tempelschutz · Anderes Ziel wählen · Esc':'Temple protection · Choose another target · Esc'):kind==='storm'&&game.faith>=7?
             (lang==='de'?'Sichtbares Gebäude oder Schiff in Reichweite wählen · Esc':'Choose a visible building or ship in range · Esc'):kind==='plague'?
             (lang==='de'?'Sichtbare Landtruppe wählen · Esc':'Choose a visible land unit · Esc'):kind==='hurricane'?
             (lang==='de'?'Erreichbares Wasser wählen · Esc':'Choose reachable water · Esc'):(kind==='malaria'||kind==='quake'&&game.faith>=3)?

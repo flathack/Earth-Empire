@@ -86,13 +86,24 @@ export function fireClass(e){
 export const statusSpell=kind=>kind==='malaria'||kind==='plague'
 export const susceptible=e=>e?.hp>0&&e.owner>=0&&!e.remembered&&!e.cyber&&
   ['villager','soldier','dog','priest','prophet'].includes(e.type)
+export const activeTemple=e=>e.type==='temple'&&e.hp>0&&!e.buildLeft&&!e.planned&&!e.remembered
+
+// A projected view contains current contacts and remembered buildings. On
+// the full server state only the issuing seat's wards are public by default.
+export function wardAt(game,owner,point,visible,resolving=false){
+  if(!(game.faith>=8)||!Number.isFinite(point?.x)||!Number.isFinite(point.z))return false
+  return game.entities.some(w=>activeTemple(w)&&kernel.temple_blocks(
+    point.x-w.x,point.z-w.z,faithRank(game.players[w.owner],'templeWard'),
+    w.owner===owner,visible?visible(w):!!game.vision,resolving))
+}
+
 export function invocationTarget(game,unit,point,kind=point.kind){
   if(kind==='storm'&&game.faith>=7&&(!fireClass(point)||point.burning))return false
   if(kind==='plague'&&(!susceptible(point)||point.affliction?.kind==='plague'))return false
   const field=kind==='hurricane'&&hurricaneOf(game,unit)
   if(field)return waterCourse(game,field,point)
   return unit?.type==='prophet'&&validCentre(game,point,kind)&&
-    near(unit,point,faithRange(game.players[unit.owner],unit.type))
+    near(unit,point,faithRange(game.players[unit.owner],unit.type))&&!wardAt(game,unit.owner,point)
 }
 
 export function invocationStatus(player,unit,kind,tick,lang){

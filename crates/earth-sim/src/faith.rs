@@ -30,7 +30,7 @@ pub extern "C" fn faith_enabled(revision: u32, expansion: bool, epoch: u32) -> b
     match revision {
         1 => (1..=14).contains(&epoch),
         2 => expansion && (1..=15).contains(&epoch),
-        3..=7 => (1..=14).contains(&epoch) || expansion && epoch == 15,
+        3..=8 => (1..=14).contains(&epoch) || expansion && epoch == 15,
         _ => false,
     }
 }
@@ -291,6 +291,25 @@ pub extern "C" fn calamity_target(kind: u32, category: u32) -> bool {
     )
 }
 
+/// Revision 8: preview and order validation may only use public information.
+/// Resolve with the full rank at the end of the cast.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn temple_blocks(
+    dx: f64,
+    dz: f64,
+    rank: u32,
+    own: bool,
+    visible: bool,
+    resolving: bool,
+) -> bool {
+    (own || visible || resolving)
+        && faith_near(
+            dx,
+            dz,
+            temple_radius(if own || resolving { rank } else { 0 }),
+        )
+}
+
 /// Revision 7. A direct hit starts one finite clock. The next wave
 /// inherits the remaining pulses, so adjacent buildings cannot refuel it.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -341,6 +360,19 @@ mod tests {
             assert!(!plague_wave(left, true));
             hp = affliction_hit(5, left, hp, 200., false);
             assert_eq!(hp, 200. - 10. * f64::from((201 - left) / 10));
+        }
+    }
+    #[test]
+    fn ward_visibility_does_not_disclose_research_or_hidden_buildings() {
+        assert!(faith_enabled(8, true, 15));
+        for rank in 0..=4 {
+            assert!(!temple_blocks(0., 0., rank, false, false, false));
+            assert!(temple_blocks(8., 0., rank, false, true, false));
+            assert!(!temple_blocks(8.001, 0., rank, false, true, false));
+            let edge = f64::from(temple_radius(rank));
+            assert!(temple_blocks(edge, 0., rank, true, false, false));
+            assert!(temple_blocks(edge, 0., rank, false, false, true));
+            assert!(!temple_blocks(edge + 0.001, 0., rank, false, false, true));
         }
     }
     #[test]

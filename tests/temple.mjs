@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 
-const dir='build/temple'
+const dir=process.env.TEMPLE_SHOTS||'build/temple'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
@@ -80,7 +80,7 @@ async function run(profile,epoch,lang){
       await wait(()=>!unit('prophet').order)
       const button=page.locator('[data-command='+kind+']')
       await button.click({timeout:4000})
-      await page.mouse.click(555,300)
+      await page.mouse.click(720,248)
       await page.locator('#notice').getByText(/Land|land/).waitFor()
       assert.equal(unit('prophet').power,100)
       await page.mouse.move(1057,409)
@@ -109,7 +109,7 @@ async function run(profile,epoch,lang){
       const button=page.getByRole('button',{name:lang==='de'?/^Vulkan ·/:/^Volcano ·/})
       await button.click({timeout:4000})
       assert.match(await button.getAttribute('title'),/Einschlag 2 m|Impact 2 m/)
-      const [x,z]=profile==='EE'?[805,406]:[560,300]
+      const [x,z]=profile==='EE'?[880,400]:[720,248]
       await page.mouse.move(x,z)
       await page.waitForTimeout(300)
       await snap('volcano-target')
@@ -133,13 +133,13 @@ async function run(profile,epoch,lang){
     if(process.argv.includes('--hurricane')){
       const button=page.locator('[data-command=hurricane]')
       await button.click({timeout:4000})
-      await page.mouse.click(792,400)
+      await page.mouse.click(880,400)
       await page.locator('#notice').getByText(/Wasser|water/).waitFor()
       assert.equal(unit('prophet').power,100)
-      await page.mouse.move(560,300)
+      await page.mouse.move(720,248)
       await page.waitForTimeout(300)
       await snap('water')
-      await page.mouse.click(560,300)
+      await page.mouse.click(720,248)
       const field=()=>state.disasters?.find(f=>f.caster===unit('prophet').id)
       await wait(()=>field())
       const start=field().x
@@ -202,10 +202,18 @@ async function run(profile,epoch,lang){
     await wait(()=>!burning())
     await page.locator('[data-command=quake]:enabled').waitFor()
     await quake.click()
-    await page.mouse.move(792,400)
+    const before=unit('prophet').power
+    await page.mouse.move(605,433)
     await page.waitForTimeout(300)
+    await page.mouse.click(605,433)
+    await page.locator('#notice').getByText(/Tempelschutz|Temple protection/).waitFor()
+    await snap('ward-blocked')
+    assert.ok(unit('prophet').power>=before)
+    assert.ok(!unit('prophet').order)
+    await page.mouse.move(880,400)
+    await page.locator('#notice').getByText(/Ziel anklicken|Choose target/).waitFor()
     await snap('quake-target')
-    await page.mouse.click(792,400)
+    await page.mouse.click(880,400)
     await wait(()=>state.disasters?.some(f=>f.kind==='quake'))
     assert.ok(await storm.isDisabled())
     await storm.hover()

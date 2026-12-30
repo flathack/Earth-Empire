@@ -63,9 +63,25 @@ Die Pest ersetzt Malaria. Eine laufende Pest lässt sich nicht durch erneutes Au
 
 Am 30.12.2026 bestätigte `node tests/temple.mjs --status` im Docker-Browser drei markierte Einheiten bei Malaria in EE und den Übergang der Pest von einer auf zwei Einheiten in AoC. Die Prüfsummen von Spielstand und Replay stimmten in zwei Durchläufen überein (EE nach 517 und 524, AoC nach 657 und 663 Takten). Bei den zweiten Aufnahmen zeigten beide Browser kurzzeitig 60 FPS bei 1280 × 800 mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D.
 
+## Tempelschutz bei der Zielwahl
+
+Sobald du eine Katastrophe auswählst, markieren dünne grüne Kreise den bekannten Schutz fertiger Tempel. Der Mittelpunkt des Ziels muss außerhalb dieser Kreise liegen. Ein Klick in einen geschützten Bereich lässt die Zielwahl offen. Du behältst die Energie und kannst direkt auf eine freie Stelle wechseln.
+
+| Geschützter Mittelpunkt | Zulässiger Mittelpunkt |
+| --- | --- |
+| ![Abgelehntes Erdbeben unter Tempelschutz](bilder/steuerung/tempelschutz.jpg) | ![Gültiges Ziel nach dem Wechsel](bilder/steuerung/tempelziel.jpg) |
+
+Der eigene Kreis berücksichtigt die Forschung **Zuflucht**. Bei sichtbaren fremden Tempeln gilt in der Vorschau nur der Grundradius von 8 m. Ein früher gesehenes Gebäude im Kriegsnebel verrät keinen aktuellen Schutz. Die Regeln gelten für alle sechs Anrufungen in freien Partien ab Version 8. Das Lenken eines bereits aktiven Hurrikans bleibt möglich.
+
+Nach der Wirkzeit von einer Sekunde prüft der Server den Mittelpunkt erneut mit allen tatsächlich bestehenden Schutzkreisen. Liegt er inzwischen oder wegen eines verdeckten Tempels im Schutzbereich, bleibt die Wirkung aus. Energie und Erholungszeit bleiben verbraucht. Ein gültiger Mittelpunkt kann einen Teil des Schutzkreises überdecken. Jedes Objekt im Kreis ist weiterhin geschützt.
+
+Am 30.12.2026 bestätigte `node tests/temple.mjs` im Docker-Browser die Ablehnung im eigenen Schutzkreis, unveränderte Energie und den Wechsel auf ein gültiges Ziel. Die Aufnahmen zeigen 60 FPS in EE und 59 FPS in AoC beim abgelehnten Ziel, jeweils bei 1280 × 800 auf Ryzen 7 7800X3D, RTX 5070 Ti und Chromium 151 mit Vulkan. Das sind Momentaufnahmen. Die Replays stimmten nach 518 bzw. 520 Takten mit den Spielständen überein. Auch acht weitere Partien einschließlich der Optionen `--hurricane`, `--volcano` und `--status` ergaben identische Prüfsummen.
+
+Das Handbuch beschreibt den Hinweis bei der Zielwahl nahe einem Tempel. Der Umgang mit verdeckten Tempeln, fremder Forschung und Kosten beim Abbruch ist eine eigene Entscheidung bis zum Originalvergleich unter #241.
+
 ## Ziele und Wartezeit
 
-Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Feuersturm**, **Erdbeben**, **Hurrikan**, **Vulkan**, **Malaria** oder **Pest**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt Entfernung, Kartengrenze und je nach Fähigkeit die Land- oder Wasserfläche. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
+Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Feuersturm**, **Erdbeben**, **Hurrikan**, **Vulkan**, **Malaria** oder **Pest**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt Entfernung, Kartengrenze, bekannte Schutzkreise und je nach Fähigkeit die Land- oder Wasserfläche. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
 
 Die Befehlshilfe nennt fehlende Energie und die Zeit bis zur nächsten möglichen Aktivierung in Spielsekunden. Erholung und Regeneration laufen gleichzeitig. Der Rust-Kern berücksichtigt den nächsten vollen Sekundenwechsel der Partie sowie die aktuelle Forschungsstufe. Bei einer neuen Forschung oder einem anderen Auftrag aktualisiert sich die Prognose. Der Server prüft beim Auslösen Reichweite, Erholung und Energie erneut.
 
@@ -98,7 +114,22 @@ Die lokalen Tabellen beider Profile bestätigen die Bauwerte und die Ausbildung 
 
 Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Einheiten verwenden die gleichen Verbesserungen. Bei geänderten maximalen TP bleibt die Lebensfraktion aufgerundet erhalten. Propheten regenerieren alle zehn Takte zwei Energie bis 100. Mit Standhaftigkeit 4 steigt die Rate auf drei. Eine Universität der Zielseite schützt vor Bekehrung. Die Gebäudefreigabe gilt im Szenario für fertige Kasernen, Bogenschießplätze, Wohnhäuser, Universitäten, Hospitäler und Tempel. Laufende Aufträge und Sammelpunkte des alten Besitzers werden entfernt. Zentren, Baustellen, Wirtschaftsgebäude und Schiffe bleiben ausgenommen. Priester und Propheten können derzeit keine Transportboote nutzen.
 
-[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 7`. Version 6 behält die freie Punktwahl für den Feuersturm ohne Ausbreitung. Version 5 behält die vier bisherigen Fähigkeiten ohne Malaria und Pest. Version 4 behält den Hurrikan ohne Vulkan. Version 3 behält Feuersturm und Erdbeben ohne Hurrikan. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
+[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 8`. Version 7 prüft den Tempelschutz erst beim Treffer. Version 6 behält die freie Punktwahl für den Feuersturm ohne Ausbreitung. Version 5 behält die vier bisherigen Fähigkeiten ohne Malaria und Pest. Version 4 behält den Hurrikan ohne Vulkan. Version 3 behält Feuersturm und Erdbeben ohne Hurrikan. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
+
+## Messreihe für sechs Fähigkeiten
+
+Nach `npm run build:kernel` führt `node --test --test-name-pattern="live " tests/calamities.test.js` 18 kontrollierte Versuche aus. Die Messreihe verwendet den Serverbefehl und die laufende Simulation. Sie prüft Energie in jedem Takt, die letzte Wirkung, die Radiusgrenze und einen geschützten Zielpunkt. In Epoche I regenerieren EE und AoC je 2 Energie pro Sekunde, in AoC XV mit Standhaftigkeit IV sind es 3. Die Zeiten gelten bei einfacher Geschwindigkeit für einen Auftrag mit 100 Energie zur vollen Spielsekunde.
+
+| Fähigkeit | Kosten | Geprüfter Radius | Erster bis letzter Schaden | Wieder voll in EE und AoC I | Wieder voll in AoC XV |
+| --- | ---: | --- | --- | ---: | ---: |
+| Feuersturm | 40 | 5 m zum Nachbargebäude | 1–4 s | 20 s | 14 s |
+| Erdbeben | 70 | 7 m | 1–3 s | 35 s | 24 s |
+| Hurrikan | 80 | 3 m | 1–10 s | 40 s | 27 s |
+| Vulkan | 100 | 2 m je Einschlag | 2–9 s | 50 s | 34 s |
+| Malaria | 50 | 4 m | 2–9 s | 25 s | 17 s |
+| Pest | 75 | 2 m zur Weitergabe | 2–21 s | 38 s | 25 s |
+
+Die Pestzeit gilt für das erste Ziel mit 100 TP. Die Zeiten beim Vulkan beziehen sich auf verschiedene Einschlagstellen. Die Werte beschreiben den aktuellen Rust-Stand. Der [Meteorsturm](weltraum.md) gehört zum separaten Weltraummodell (#83).
 
 ## Katastrophen im Gefecht
 
@@ -125,7 +156,7 @@ Die Erholung dauert einschließlich Auslösung vier Sekunden. Die Regeneration l
 
 Die 24 Kombinationen für den früheren Flächenbrand (Version 6) und das Erdbeben prüfen jeweils den exakten Rand und einen Millimeter darüber, sowohl für das Ziel als auch für Treffer und Schutz. Vier weitere Tests prüfen unter anderem Wasser, ältere Regeln, eigene und verbündete Bauwerke sowie unfertige Tempel. Die Reichweite einer Forschungsstufe gilt bei einem Start in ihrer Epoche erst nach dem Kauf.
 
-Das Grundspielhandbuch S. 132–134 beschreibt Ziele, Schaden an beiden Seiten und Schutzgebiete. Die lokale Patchbeschreibung Abschnitt M nimmt Mauern und Türme ausdrücklich vom Feuersturm aus. Tore zählen in Flusswacht zu den Befestigungen. Die Schutzprüfung erfolgt für jedes getroffene Objekt und jeden Impuls. Ein geschützter Zielpunkt sperrt die Auslösung derzeit nicht. Reichweiten, Kosten, Regeneration und Zeiten sind Messwerte der eigenen Simulation und müssen im Original überprüft werden.
+Das Grundspielhandbuch S. 132–134 beschreibt Ziele, Schaden an beiden Seiten und Schutzgebiete. Die lokale Patchbeschreibung Abschnitt M nimmt Mauern und Türme ausdrücklich vom Feuersturm aus. Tore zählen in Flusswacht zu den Befestigungen. Die Schutzprüfung erfolgt für jedes getroffene Objekt und jeden Impuls. Reichweiten, Kosten, Regeneration und Zeiten sind Messwerte der eigenen Simulation und müssen im Original überprüft werden.
 
 `node tools/check-calamities.mjs` vergleicht lokal die privaten Tabellen Katastrophen und Techniklinks. Alle 23 Grunddatensätze stimmen zwischen EE und AoC überein. Sechs Prophetenaktionen sind gemeinsam, die siebte in AoC ist laut Erweiterungshandbuch S. 14 der Meteorsturm gegen Raumschiffe in Epoche XV. Die unbenannten Felder F140 und F220 sind bei den mutmaßlichen Einträgen für Feuer und Erdbeben verschieden. Ihre Einheiten und Bedeutung sind ungeklärt. Weitere Fähigkeiten und der Referenzvergleich stehen in [#241](https://github.com/flathack/Earth-Empire/issues/241).
 

@@ -4,7 +4,7 @@ import {fitWall,fortProgress} from './fort-model.js'
 import {epochModelTypes,epochStyle} from './epoch-style.js'
 import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
-import {targetedSpell,invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
+import {activeTemple,hurricaneOf,targetedSpell,invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
 import {mountCrowd} from './mount-crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
@@ -270,6 +270,11 @@ export async function view(canvas,map,onRecovered,measure){
     if(focus&&!focus.buildLeft&&state.players[focus.owner]){
       const p=state.players[focus.owner]
       if(state.shipyard&&operationalDock(focus))show(focus,kernel.shipyard_radius(),0x75edda)
+      if(state.faith>=8&&focus.type==='prophet'&&Object.hasOwn(patterns,kind)&&
+         !(kind==='hurricane'&&hurricaneOf(state,focus))){
+        for(const ward of state.entities)if(activeTemple(ward))
+          show(ward,templeRadius(ward.owner===focus.owner?p:null),0x69cfaa)
+      }
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)
       if(specialist(focus.type))show(focus,faithRange(p,focus.type),0xf3da9c)
     }
@@ -526,7 +531,7 @@ export async function view(canvas,map,onRecovered,measure){
   const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
   const ghostMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.48,depthWrite:false})
   const ghosts=new Map(),cursor=new T.Vector2()
-  let ghost,kind,owner,overMap=false
+  let ghost,kind,owner,onValidAim,overMap=false
   const sections=[]
   let wallStart
   function wallAnchor(point){
@@ -535,7 +540,8 @@ export async function view(canvas,map,onRecovered,measure){
   }
   const landing=landingView(scene,height)
   function preview(type,player,report){
-    landing.reset(report)
+    landing.reset(type==='landing'?report:undefined)
+    onValidAim=Object.hasOwn(patterns,type)?report:undefined
     wallAnchor(null)
     morale.preview(type)
     if(ghost)ghost.visible=false
@@ -590,8 +596,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     return point
   }
-  // Only the caster and terrain determine the preview. Hidden units and
-  // temple wards must never change its colour.
+  // Draw only from public contacts and the current player’s research.
   const targetRing=new T.Mesh(new T.RingGeometry(.96,1,96).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({transparent:true,opacity:.85,depthTest:false,depthWrite:false,side:T.DoubleSide}))
   targetRing.renderOrder=10
@@ -618,7 +623,12 @@ export async function view(canvas,map,onRecovered,measure){
       targetRing.visible=true
       targetRing.position.copy(sitePoint)
       targetRing.scale.setScalar(patterns[kind].radius)
-      targetRing.material.color.setHex(invocationTarget(game,caster,point,kind)?0x80e4c4:0xff744e)
+      const valid=invocationTarget(game,caster,point,kind)
+      targetRing.material.color.setHex(valid?0x80e4c4:0xff744e)
+      if(valid&&onValidAim){
+        onValidAim()
+        onValidAim=undefined
+      }
       return
     }
     if(!ghost)return
