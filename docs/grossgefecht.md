@@ -4,7 +4,32 @@ Am 29.12.2026 auf einem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 gem
 
 ## Messmatrix für die Freigabe
 
-Der [Rust-Bericht](../crates/earth-server/src/load_report.rs) prüft für #88 pro Profil zwei Serverläufe und zählt fehlende Browserläufe gesondert. Er verwirft doppelte Fälle, gemischte Docker-Images, falsche Szenarien, fehlende KI-Befehle, unvollständige Messreihen und Läufe mit gesetztem Bildlimit. Die CI schreibt die vier Serverergebnisse in die Zusammenfassung und legt `load-server.json` und `load-report.md` im Artefakt `river` ab. Der Browserlauf mit dedizierter GPU ist separat.
+Der [Rust-Bericht](../crates/earth-server/src/load_report.rs) prüft für #88 pro Profil zwei Serverläufe und zählt fehlende Browserläufe gesondert. Er verwirft doppelte Fälle, gemischte Docker-Images, falsche Szenarien, fehlende KI-Befehle, unvollständige Messreihen und Läufe mit gesetztem Bildlimit. Die CI schreibt die vier Serverergebnisse in die Zusammenfassung und legt `load-server.json` und `load-report.md` im Artefakt `river` ab. Chromium läuft separat auf der dedizierten GPU. Für jedes Profil erwartet der Bericht je einen Lauf bei 1280 × 800 und 1920 × 1080. Der Test prüft die tatsächliche Canvas-Größe. Die Perzentile verwenden den aufgerundeten Rang in der sortierten Messreihe. Die letzte Spalte zählt Intervalle über 50 ms und nennt die Gesamtzahl als Bezugsgröße.
+
+### Full HD am 30.12.2026
+
+Auf dem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 liefen acht Fälle aus demselben Image. Chromium 151.0.7922.34 verwendete Vulkan auf der RTX 5070 Ti. Jedes Replay ergab den gespeicherten Zustand.
+
+Ebene, Seed 42, Epoche X, Deathmatch, 100 Schritte. Zeitangaben in ms. Netzvolumen nur für die gemessenen WebSocket-Clients ohne Chromium.
+
+| Profil | Plätze | Sim p95 | Gesamt p95 | >100 ms | Empfang p95 | MB | MiB bei 0/25/50/75/100 | FPS | Bild p50 / p95 / p99 | >50 ms / Intervalle |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|
+| EE | 8 Clients | 10.78 | 26.19 | 0 | 112.12 | 18.63 | 79.0 / 109.7 / 144.8 / 138.3 / 139.6 | — | — | — |
+| EE | 7 Clients + KI | 10.12 | 24.19 | 0 | 111.48 | 16.57 | 87.3 / 134.6 / 140.0 / 143.1 / 146.9 | — | — | — |
+| EE | 7 Clients + Chromium 1280 × 800 | 13.80 | 32.04 | 1 | 117.32 | 16.38 | 89.4 / 135.5 / 150.4 / 158.1 / 165.0 | 46.33 | 17.80 / 39.00 / 64.30 | 11 / 439 |
+| EE | 7 Clients + Chromium 1920 × 1080 | 9.10 | 25.36 | 0 | 111.03 | 16.38 | 97.9 / 139.2 / 136.2 / 141.0 / 151.0 | 45.76 | 18.50 / 35.70 / 43.30 | 0 / 416 |
+| AoC | 8 Clients | 7.64 | 20.80 | 0 | 109.79 | 18.63 | 79.6 / 136.4 / 145.6 / 138.1 / 138.7 | — | — | — |
+| AoC | 7 Clients + KI | 9.80 | 23.14 | 0 | 109.81 | 16.58 | 74.0 / 134.9 / 144.8 / 140.6 / 140.4 | — | — | — |
+| AoC | 7 Clients + Chromium 1280 × 800 | 7.73 | 26.95 | 0 | 113.11 | 16.38 | 95.5 / 140.6 / 154.5 / 159.4 / 167.3 | 50.57 | 17.50 / 30.40 / 49.90 | 4 / 488 |
+| AoC | 7 Clients + Chromium 1920 × 1080 | 7.68 | 27.40 | 0 | 112.37 | 16.38 | 91.9 / 139.2 / 146.9 / 151.9 / 155.6 | 43.80 | 21.10 / 36.00 / 53.50 | 7 / 415 |
+
+Fehlende Browserläufe 0 · Schritte über 100 ms 1 · gemessene Läufe unter 60 FPS 4 · davon unter 30 FPS 0.
+
+EE 7 Clients + Chromium 1280 × 800, längster Schritt 47 mit 101.64 ms gesamt, 38.89 ms Simulation und 62.75 ms Broadcast.
+
+Die Simulation umfasst auch Sicht und gegebenenfalls Speichern. Broadcast misst den synchronen Aufruf im Spielprozess. Die Laufzeit bis zur Ankunft beim Client ist darin nicht enthalten. Bei einer Überschreitung nennt der Bericht den längsten Schritt pro Fall. Aus einem Durchlauf pro Fall lässt sich keine Ursache für den Ausreißer ableiten. Alle vier Browserläufe blieben unter dem Ziel von 60 Renderaufrufen pro Sekunde.
+
+### Vergleich vom 29.12.2026
 
 Am 29.12.2026 liefen alle sechs Fälle nacheinander auf Linux mit Ryzen 7 7800X3D, Docker und cgroup v2. Chromium 151.0.7922.34 verwendete Vulkan auf einer RTX 5070 Ti bei 1280 × 800. Die KI gab neun Befehle in EE und sieben in AoC ab.
 
@@ -64,11 +89,12 @@ docker compose up -d --build --wait
 export EARTH_IMAGE=$(docker compose images -q earth)
 COMPARE=1 node tests/army-load.mjs
 ARMY_BROWSER=1 node tests/army-load.mjs
-cargo run --quiet --locked -p earth-server --bin earth-load -- build/load-server.json build/load-chromium.json
+ARMY_BROWSER=1 ARMY_RESOLUTION=1920x1080 node tests/army-load.mjs
+cargo run --quiet --locked -p earth-server --bin earth-load -- build/load-server.json build/load-chromium.json build/load-chromium-1080p.json
 ARMY_BROWSER=1 ARMY_FPS=10 node tests/army-load.mjs
 ```
 
-Der Grafiklauf setzt Vulkan voraus. Bei einer externen Chromium-Installation `CHROMIUM_PATH` setzen. Die Bilder liegen unter `build/army-EE.jpg` und `build/army-AoC.jpg`. Die Tests verwenden eigene temporäre Verzeichnisse und isolierte Container.
+Der Grafiklauf setzt Vulkan voraus. Bei einer externen Chromium-Installation `CHROMIUM_PATH` setzen. Die Bilder liegen unter `build/army-EE.jpg` und `build/army-AoC.jpg`. Full-HD-Aufnahmen tragen den Zusatz `-1080p`, begrenzte Läufe zusätzlich die Bildrate. Die Tests verwenden eigene temporäre Verzeichnisse und isolierte Container.
 
 ## Kamerafahrt über die Aufstellung
 

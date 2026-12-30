@@ -15,11 +15,15 @@ import {connectTo,room} from './helpers/lobby.js'
 
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:30000}).trim()
 const render=process.env.ARMY_BROWSER==='1'
+const resolution=process.env.ARMY_RESOLUTION??'1280x800'
+assert.ok(['1280x800','1920x1080'].includes(resolution)&&(!process.env.ARMY_RESOLUTION||render))
+const viewport=resolution==='1920x1080'?{width:1920,height:1080}:{width:1280,height:800}
+const suffix=resolution==='1920x1080'?'-1080p':''
 const cap=Number(process.env.ARMY_FPS??0)
 assert.ok(Number.isInteger(cap)&&cap>=0&&cap<=240&&(!cap||render))
 const results=[]
 mkdirSync('build',{recursive:true})
-const report='build/load-'+(render?'chromium'+(cap?'-'+cap:''):'server')+'.json'
+const report='build/load-'+(render?'chromium'+suffix+(cap?'-'+cap:''):'server')+'.json'
 rmSync(report,{force:true})
 const image=docker('image','inspect','--format','{{.Id}}',process.env.EARTH_IMAGE||'earth-empire-earth:latest')
 const user=bindUser(JSON.parse(docker('info','--format','{{json .SecurityOptions}}'))??[],process.getuid(),process.getgid())
@@ -67,7 +71,7 @@ async function run(profile,ai,packed){
       const {chromium}=await import('playwright')
       browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
         args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
-      page=await browser.newPage({viewport:{width:1280,height:800}})
+      page=await browser.newPage({viewport,deviceScaleFactor:1})
       page.on('pageerror',err=>errors.push(err.message))
       page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
       page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
@@ -105,6 +109,7 @@ async function run(profile,ai,packed){
         return {times:window.times,gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',
           width:canvas.width,height:canvas.height}
       })
+      assert.deepEqual({width,height},viewport,'Unexpected canvas resolution')
       assert.ok(times.length>1&&binaryFrames>=100)
       assert.deepEqual(errors,[])
       assert.match(await page.textContent('#status'),/online/)
@@ -113,7 +118,7 @@ async function run(profile,ai,packed){
       if(cap)assert.ok(fps<=cap*1.1,'renderer bypassed cap: '+fps)
       graphics={chromium:browser.version(),gpu,width,height,cap,intervals,binaryFrames}
       console.log({profile,chromium:browser.version(),binaryFrames,cap,fps:+fps.toFixed(1),frameP95:p95(intervals)})
-      await page.screenshot({path:'build/army-'+profile+'.jpg'})
+      await page.screenshot({path:'build/army-'+profile+suffix+(cap?'-'+cap:'')+'.jpg'})
     }
     docker('stop',id)
     const output=spawnSync('docker',['logs',id],{encoding:'utf8',timeout:30000})

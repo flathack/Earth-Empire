@@ -42,10 +42,17 @@ fn positive(v: &[f64]) -> bool {
 }
 
 fn p95(values: &[f64]) -> f64 {
+    percentiles(values, [95])[0]
+}
+
+fn percentiles<const N: usize>(values: &[f64], ranks: [usize; N]) -> [f64; N] {
     let mut sorted = values.to_vec();
     sorted.sort_unstable_by(f64::total_cmp);
-    sorted[(sorted.len() * 95).div_ceil(100) - 1]
+    ranks.map(|rank| sorted[(sorted.len() * rank).div_ceil(100) - 1])
 }
+
+const BROWSER_800: &str = "7 Clients + Chromium 1280 × 800";
+const BROWSER_HD: &str = "7 Clients + Chromium 1920 × 1080";
 
 impl Run {
     fn mode(&self) -> Result<&'static str, String> {
@@ -63,16 +70,18 @@ impl Run {
             (8, false, None) => "8 Clients",
             (7, true, None) if self.ai_orders > 0 => "7 Clients + KI",
             (7, false, Some(g))
-                if g.width == 1280
-                    && g.height == 800
-                    && g.binary_frames >= 100
+                if g.binary_frames >= 100
                     && !g.chromium.is_empty()
                     && !g.gpu.is_empty()
                     && g.cap == 0
                     && positive(&g.intervals)
                     && g.intervals.iter().sum::<f64>() >= 5000. =>
             {
-                "7 Clients + Chromium"
+                match (g.width, g.height) {
+                    (1280, 800) => BROWSER_800,
+                    (1920, 1080) => BROWSER_HD,
+                    _ => return Err(format!("Unbekannte Auflösung {} × {}", g.width, g.height)),
+                }
             }
             _ => {
                 return Err(format!(
@@ -117,22 +126,23 @@ pub fn matrix(runs: &[Run]) -> Result<String, String> {
     let mut report = String::from(
         "## Lasttest mit 2.048 Soldaten\n\nEbene, Seed 42, Epoche X, Deathmatch, 100 Schritte. Zeitangaben in ms. Netzvolumen nur für die gemessenen WebSocket-Clients ohne Chromium.\n\n",
     );
-    report.push_str("| Profil | Plätze | Sim p95 | Gesamt p95 | >100 ms | Empfang p95 | MB | MiB bei 0/25/50/75/100 | FPS | Bild p95 |\n|---|---|---:|---:|---:|---:|---:|---|---:|---:|\n");
+    report.push_str("| Profil | Plätze | Sim p95 | Gesamt p95 | >100 ms | Empfang p95 | MB | MiB bei 0/25/50/75/100 | FPS | Bild p50 / p95 / p99 | >50 ms / Intervalle |\n|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|\n");
     let mut missing = 0;
     let mut overruns = 0;
     let mut below60 = 0;
     let mut below30 = 0;
     let mut devices = Vec::new();
+    let mut peaks = String::new();
     for profile in ["EE", "AoC"] {
-        for mode in ["8 Clients", "7 Clients + KI", "7 Clients + Chromium"] {
+        for mode in ["8 Clients", "7 Clients + KI", BROWSER_800, BROWSER_HD] {
             let Some(r) = cases.get(&(profile, mode)) else {
-                if mode != "7 Clients + Chromium" {
+                if !matches!(mode, BROWSER_800 | BROWSER_HD) {
                     return Err(format!("Fehlender Serverlauf {profile} {mode}"));
                 }
                 missing += 1;
                 writeln!(
                     report,
-                    "| {profile} | {mode} | fehlt | — | — | — | — | — | — | — |"
+                    "| {profile} | {mode} | fehlt | — | — | — | — | — | — | — | — |"
                 )
                 .unwrap();
                 continue;
@@ -145,12 +155,27 @@ pub fn matrix(runs: &[Run]) -> Result<String, String> {
                     "{profile} Chromium {}, {} × {}, {}",
                     g.chromium, g.width, g.height, g.gpu
                 ));
-                format!("{fps:.2} | {:.2}", p95(&g.intervals))
+                let slow = g.intervals.iter().filter(|&&ms| ms > 50.).count();
+                let [median, high, tail] = percentiles(&g.intervals, [50, 95, 99]);
+                format!(
+                    "{fps:.2} | {median:.2} / {high:.2} / {tail:.2} | {slow} / {}",
+                    g.intervals.len()
+                )
             } else {
-                "— | —".to_string()
+                "— | — | —".to_string()
             };
             let late = r.tick_ms.iter().filter(|&&t| t > 100.).count();
             overruns += late;
+            if let Some((i, &total)) = r
+                .tick_ms
+                .iter()
+                .enumerate()
+                .filter(|&(_, &ms)| ms > 100.)
+                .max_by(|a, b| a.1.total_cmp(b.1))
+            {
+                let sim = r.sim_ms[i];
+                writeln!(peaks, "\n{profile} {mode}, längster Schritt {} mit {total:.2} ms gesamt, {sim:.2} ms Simulation und {:.2} ms Broadcast.", i+1, total-sim).unwrap();
+            }
             let mem = r
                 .memory
                 .iter()
@@ -162,6 +187,7 @@ pub fn matrix(runs: &[Run]) -> Result<String, String> {
         }
     }
     writeln!(report,"\nFehlende Browserläufe {missing} · Schritte über 100 ms {overruns} · gemessene Läufe unter 60 FPS {below60} · davon unter 30 FPS {below30}.").unwrap();
+    report.push_str(&peaks);
     for device in devices {
         writeln!(report, "\n{device}").unwrap()
     }
@@ -208,7 +234,17 @@ mod tests {
         let mut data = rows();
         data[0].tick_ms[25] = 100.1;
         let s = matrix(&data).unwrap();
-        assert!(s.contains("Fehlende Browserläufe 2 · Schritte über 100 ms 1"));
+        assert!(s.contains("Fehlende Browserläufe 4 · Schritte über 100 ms 1"));
+        assert!(s.contains(
+            "längster Schritt 26 mit 100.10 ms gesamt, 7.00 ms Simulation und 93.10 ms Broadcast"
+        ));
+        data[0].tick_ms[99] = 110.;
+        data[0].sim_ms[99] = 25.;
+        let s = matrix(&data).unwrap();
+        assert_eq!(s.matches("längster Schritt").count(), 1);
+        assert!(s.contains(
+            "Schritt 100 mit 110.00 ms gesamt, 25.00 ms Simulation und 85.00 ms Broadcast"
+        ));
         let mut browser = rows().remove(1);
         browser.ai = false;
         browser.ai_orders = 0;
@@ -224,9 +260,40 @@ mod tests {
         data.push(browser);
         let s = matrix(&data).unwrap();
         assert!(s.contains("25.00 | 40.00"));
-        assert!(s.contains("Fehlende Browserläufe 1"));
+        assert!(s.contains("Fehlende Browserläufe 3"));
         assert!(s.contains("unter 60 FPS 1 · davon unter 30 FPS 1"));
         data.last_mut().unwrap().graphics.as_mut().unwrap().cap = 25;
+        assert!(matrix(&data).is_err());
+    }
+
+    #[test]
+    fn distinguishes_resolutions_and_counts_slow_frames() {
+        let mut data = rows();
+        for (width, height) in [(1280, 800), (1920, 1080)] {
+            let mut run = rows().remove(1);
+            run.ai = false;
+            run.ai_orders = 0;
+            let mut intervals = vec![16.; 400];
+            intervals[..24].fill(50.);
+            intervals[..5].fill(80.);
+            run.graphics = Some(Graphics {
+                chromium: "151".into(),
+                gpu: "test".into(),
+                width,
+                height,
+                cap: 0,
+                intervals,
+                binary_frames: 100,
+            });
+            data.push(run);
+        }
+        let report = matrix(&data).unwrap();
+        assert_eq!(report.matches("16.00 / 50.00 / 80.00 | 5 / 400").count(), 2);
+        assert!(report.contains("Fehlende Browserläufe 2"));
+        let g = data.last_mut().unwrap().graphics.as_mut().unwrap();
+        g.width = 1280;
+        assert!(matrix(&data).is_err());
+        data.last_mut().unwrap().graphics.as_mut().unwrap().height = 800;
         assert!(matrix(&data).is_err());
     }
 
