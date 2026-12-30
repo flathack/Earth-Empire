@@ -34,7 +34,7 @@ test('every vessel level and the transport have distinct finite wreck models',()
     })
   }
   assert.deepEqual(digest(wreckModel(false,4)),signatures[4])
-  assert.deepEqual(digest(wreckModel(true,5)),signatures[5])
+  assert.deepEqual(digest(wreckModel(true,6)),signatures[5])
   assert.deepEqual(digest(wreckModel(false,-1)),signatures[0])
 })
 
@@ -114,4 +114,47 @@ test('warship list starts on first render and freezes on a paused replay clock',
   assert.ok(rest[1][2]<0&&rest[0][2]>0)
   layer.reset()
   assert.equal(scene.children.length,0)
+})
+
+test('all six transport wrecks match their refit and share only same-tier geometry',()=>{
+  const models=Array.from({length:6},(_,level)=>wreckModel(true,level))
+  const hashes=new Set(models.map(n=>digest(n).hash))
+  assert.equal(hashes.size,6)
+  for(const [level,node] of models.entries()){
+    assert.equal(node.name,'transport-wreck-'+level)
+    assert.equal(node.userData.ferryLevel,level)
+    assert.equal(node.userData.frigateLevel,undefined)
+    assert.ok(!hashes.has(digest(wreckModel(false,level,true)).hash))
+    if(!level)continue
+    const copy=wreckModel(true,level),tilt=node.children[0]
+    assert.equal(digest(node).meshes,1)
+    assert.notEqual(copy.children[0],tilt)
+    const mesh=tilt.children[0]
+    assert.equal(copy.children[0].children[0].geometry,mesh.geometry)
+    assert.ok(mesh.castShadow&&mesh.receiveShadow)
+    for(const attr of Object.values(mesh.geometry.attributes))assert.ok(attr.array.every(Number.isFinite))
+    const bounds=new T.Box3().setFromObject(node)
+    assert.ok(bounds.min.z< -1.8&&bounds.max.z>1.8)
+    assert.ok(bounds.min.y< -.32&&bounds.max.y>.45)
+  }
+  for(const bad of [NaN,-1,1.3,6])assert.equal(wreckModel(true,bad).userData.ferryLevel,0)
+})
+
+test('loaded ferry loss keeps the hull level, heading and draft without passenger models',()=>{
+  const scene=new T.Scene(),layer=wrecks(scene)
+  for(const level of [1,2,3,4,5])layer.add({id:41+level,x:level,z:0,facing:.7,transport:true,level})
+  layer.update(12000)
+  const height=()=>scene.children.map(n=>n.children[0].position.y)
+  const initial=height()
+  layer.update(16500)
+  const settled=height()
+  for(const [i,n] of scene.children.entries()){
+    assert.equal(n.userData.ferryLevel,i+1)
+    assert.equal(n.rotation.y,.7)
+    assert.ok(settled[i]<initial[i])
+    assert.equal(n.children[0].children.length,1)
+  }
+  assert.ok(settled[1]>settled[2]&&settled[2]>settled[3])
+  layer.update(16500)
+  assert.deepEqual(height(),settled)
 })

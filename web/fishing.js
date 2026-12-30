@@ -1,3 +1,4 @@
+import {ferry,ferryPose} from './ferry-model.js'
 import {frigate,frigatePose} from './frigate-model.js'
 import {warRaft,raftPose} from './war-raft.js'
 import {boatTier} from './model-key.js'
@@ -391,6 +392,10 @@ function vessel(team,transport,level=0,style=0){
   }
   const rig=w.finishBatch()
   rig.add(style===0?keel.clone():tintedHull(style))
+  if(transport){
+    rig.name='transport-0'
+    rig.userData.ferryLevel=0
+  }
   rig.scale.setScalar(transport?.83:.68)
   rig.rotation.y=-PI/2
   const root=new T.Group()
@@ -415,13 +420,15 @@ function shoal(){
   return root
 }
 
-export function fishingModel(type,team,transport=false,level=0,epoch=3,armed=false,frigateLevel=0){
+export function fishingModel(type,team,transport=false,level=0,epoch=3,armed=false,frigateLevel=0,ferryLevel=0){
   if(!['dock','boat','fish'].includes(type))return null
   if(type==='boat'&&armed){
     if(Number.isInteger(frigateLevel)&&frigateLevel>=2&&frigateLevel<=10)
       return frigate(frigateLevel,team,workshop,stripe)
     return warRaft(team,workshop,stripe,frigateLevel===1)
   }
+  if(type==='boat'&&transport&&Number.isInteger(ferryLevel)&&ferryLevel>=1&&ferryLevel<=5)
+    return ferry(ferryLevel,team,workshop,stripe)
   const tier=transport?0:boatTier(level)
   const styled=type==='dock'||type==='boat'
   const style=styled?epochStyle(epoch):0
@@ -449,6 +456,7 @@ export function fishingPose(node,e,seconds,distance=32,lite=false){
     rig.position.y=water+.018*sin(1.66*t)
     rig.rotation.x=.018*cos(1.36*t)
     rig.rotation.z=.031*sin(1.81*t)
+    if(rig.userData.ferryLevel>0)ferryPose(rig,e,t,distance,lite)
     if(rig.userData.frigateLevel>=2)frigatePose(rig,e,t)
     if(e.warRaft&&node.userData.rider)raftPose(node,e,seconds,distance,lite)
     return

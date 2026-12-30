@@ -1,6 +1,7 @@
 import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
 import {frigates} from './navy.js'
+import {ferryLabels,ferryQueue} from './ferry-labels.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
 import {gateStatus} from './construction.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
@@ -134,9 +135,9 @@ const sound=gameAudio(t,scene.listener)
 const wardLabel=lang==='de'?'Bekehrungsschutz':'Conversion protection'
 const wardInfo=radius=>wardLabel+' · '+radius+' m'
 const dockInfo=rate=>(lang==='de'?'Schiffsreparatur':'Ship repair')+' · +'+rate+(lang==='de'?' TP/s':' HP/s')+' · '+kernel.shipyard_radius()+' m'
-const names={ferryRefit:'Transportboot aufwerten',transport:'Transportboot',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
+const names={ferryRefit:'Transportboot aufwerten',refit:'Fischerboot aufwerten',dock:'Hafen',boat:'Fischerboot',fish:'Fischgrund',deer:'Rothirsch',carcass:'Hirschkadaver',university:'Universität',hospital:'Hospital',house:'Wohnhaus',settlement:'Siedlung',capital:'Hauptstadt',archery:'Bogenschießplatz',granary:'Kornspeicher',farm:'Feld',villager:'Bürger',soldier:'Speerträger',town:'Stadtzentrum',barracks:'Kaserne',tree:'Baum',berries:'Beeren',gold:'Gold',iron:'Eisen',stone:'Stein',food:'Nahrung',wood:'Holz',advance:'Bronzezeit',research:'Handaxt'}
 for(const key of Object.keys(names))names[key]=t(names[key])
-for(const hull of frigateLabels)names[hull.id]=hull[lang]
+for(const hull of [...frigateLabels,...ferryLabels])names[hull.id]=hull[lang]
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
 Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall:'Wall',gate:'Gate',tower:'Watchtower'})
@@ -558,14 +559,18 @@ function refresh(){
   if(landingShip!==null&&(!canLand||e.id!==landingShip||replay.active()||observer()||game.winner!=null))cancelLanding()
   const fleetRank=game.navy===2?p.frigateLevel??0:0
   const queueRank=game.navy===2?game.players[e?.owner]?.frigateLevel??0:0
+  const ferryRank=p.ferryLevel??0
   const labelJob=item=>{
+    if(item?.kind==='transport')return names[item.unit??ferryLabels[ferryRank].id]
+    if(item?.kind==='ferryRefit')return t('Aufwerten')+' · '+names[item.unit??ferryLabels[ferryRank+1].id]
     if(item?.kind==='warRaft')return names[item.unit??frigateLabels[queueRank].id]
     if(item?.kind==='frigateRefit')return t('Aufwerten')+' · '+names[item.unit??frigateLabels[queueRank+1].id]
     const unit=byId.get(item?.unit)
     return unit?(item.kind==='upgrade'?t('Aufwerten')+' · ':'')+unit[lang]:names[item?.kind]
   }
   const jobName=labelJob(job)
-  showQueue(units.length===1&&e.owner===player&&!observer()?frigateQueue(e.queue,fleetRank):null,labelJob)
+  const queue=units.length===1&&e.owner===player&&!observer()?e.queue:null
+  showQueue(ferryQueue(frigateQueue(queue,fleetRank),ferryRank),labelJob)
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
   showWonderClocks()
   $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
@@ -834,11 +839,18 @@ function refresh(){
       const stats=ferryStats(game,player),next=ferryUpgrade(game,player)
       const details=boat=>'♥ '+boat.hp+' · '+boat.slots+' '+(lang==='de'?'Plätze':'slots')+' · '+boat.ticks/10+' s'+
         (boat.speed?' · '+(boat.speed/20).toLocaleString(lang)+' m/s':'')
-      const ferry=action('transport',names.transport+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),'transport')
+      const id=ferryLabels[ferryRank].id
+      const ferry=action('transport',names[id]+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),id)
+      ferry.dataset.unit='transport'
+      ferry.dataset.ferryLevel=ferryRank
       ferry.disabled=free<1
       ferry.title=details(stats)
       if(next){
-        const upgrade=action('improve',names.ferryRefit+' · '+next.wood+' '+names.wood,()=>send('upgrade',{kind:'transport'}))
+        const target=ferryLabels[ferryRank+1].id
+        const title=names.ferryRefit+' · '+next.wood+' '+names.wood+' → '+names[target]
+        const upgrade=action('improve',title,()=>send('upgrade',{kind:'transport'}),target)
+        upgrade.dataset.unit='ferryRefit'
+        upgrade.dataset.ferryLevel=ferryRank+1
         upgrade.title=details(next)
         upgrade.disabled=upgradingFerry
       }

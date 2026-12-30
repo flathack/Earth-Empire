@@ -97,7 +97,7 @@ for(const profile of ['EE','AoC']){
         assert.ok(wreckModel(false,0)&&wreckModel(true,0))
         assert.deepEqual(unit.variants,['fishing','refit-levels-0-4'])
       }else if(unit.family==='transport'){
-        assert.deepEqual(unit.missing,unit.ferryLevel?['upgrade-variants','wreck-variants']:[])
+        assert.deepEqual(unit.missing,[])
       }else{
         assert.equal(unit.missing.includes('death-animation'),false,unit.id)
         assert.ok(unit.animations.includes('death'),unit.id)
@@ -108,14 +108,14 @@ for(const profile of ['EE','AoC']){
     assert.equal(first.missing['mount-model'],undefined)
     assert.equal(first.missing['death-animation'],undefined)
     assert.equal(first.missing['wreck-model'],undefined)
-    assert.deepEqual(first.missing,{'upgrade-variants':5,'wreck-variants':5})
+    assert.deepEqual(first.missing,{})
     const text=report(profile)
     assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
-    assert.match(text,/missing: upgrade-variants=5, wreck-variants=5/)
+    assert.match(text,/missing: none/)
     assert.ok(!text.includes('ERROR'))
   })
 
-  test(profile+' transport upgrades share the base hull at a fixed epoch and a common wreck',async()=>{
+  test(profile+' transport upgrades use six distinct hulls and wrecks at a fixed epoch',async()=>{
     const {objects,maxEpoch}=inventory(profile)
     const ferries=objects.filter(o=>o.family==='transport')
     assert.equal(ferries.length,6)
@@ -128,26 +128,29 @@ for(const profile of ['EE','AoC']){
     const team=0x4398cc
     const base=geometry(wreckModel(true,0))
     assert.notDeepEqual(base,geometry(wreckModel(false,0)))
-    const styles=new Set()
+    const styles=new Set(),hulls=new Set(),wrecks=new Set()
     for(const [level,from] of [2,3,4,8,10,13].entries()){
       const ship=ferries.find(o=>o.ferryLevel===level)
       assert.equal(ship.id,level?'transport-'+level:'transport')
       assert.equal(ship.site,'dock')
-      assert.equal(ship.sharedModel,'transport')
-      assert.equal(ship.sharedWreck,'transport')
       assert.deepEqual(ship.epochs,Array.from({length:maxEpoch-from+1},(_,i)=>from+i))
       const build=(await import('../'+ship.module))[ship.builder]
       const wreck=(await import('../'+ship.wreckModule))[ship.wreckBuilder]
-      assert.equal(build,fishingModel)
-      assert.equal(wreck,wreckModel)
-      assert.deepEqual(geometry(wreck(true,level)),base)
+      assert.equal(typeof build,'function')
+      assert.equal(typeof wreck,'function')
+      const sunk=wreckModel(true,level)
+      assert.equal(sunk.name,'transport-wreck-'+level)
+      wrecks.add(geometry(sunk).join('/'))
       for(const epoch of ship.epochs){
-        const hull=geometry(build('boat',team,true,level,epoch))
-        assert.deepEqual(hull,geometry(build('boat',team,true,0,epoch)))
-        assert.notDeepEqual(hull,geometry(build('boat',team,false,0,epoch)))
-        styles.add(hull.join('/'))
+        const hull=fishingModel('boat',team,true,0,epoch,false,0,level)
+        assert.equal(hull.children[0].name,'transport-'+level)
+        if(level)assert.ok(hull.getObjectByName(ship.animations[1]))
+        else styles.add(geometry(hull).join('/'))
+        if(epoch===maxEpoch)hulls.add(geometry(hull).join('/'))
       }
     }
+    assert.equal(hulls.size,6)
+    assert.equal(wrecks.size,6)
     assert.equal(styles.size,4)
   })
 

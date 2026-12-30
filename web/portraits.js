@@ -1,3 +1,4 @@
+import {ferryLabels} from './ferry-labels.js'
 import {frigateLabels} from './frigate-labels.js'
 import {heroes} from './warriors.js'
 const siegeTiles=['siege','ram','heavy-ram','siege-tower','heavy-siege-tower']
@@ -15,13 +16,15 @@ export const portraits=[
   'machine-gun','doughboy','sniper','marine','flamethrower','bazooka',
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
   'bowman','javelin','composite-bow','pilum','crossbow','longbow',
-  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,...launcherTiles,...gunTiles,...frigateLabels.map(hull=>hull.id)
+  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id),...siegeTiles,...launcherTiles,...gunTiles,...frigateLabels.map(hull=>hull.id),...ferryLabels.slice(1).map(hull=>hull.id)
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){
   const i=portraits.indexOf(id)
   if(i<0)return null
   if(id==='warRaft')return "url('/war-raft.svg') center / contain no-repeat"
+  const ferry=ferryLabels.findIndex(hull=>hull.id===id)-1
+  if(ferry>=0)return `url('/ferry-art.svg') ${ferry*25}% center / 500% 100% no-repeat`
   const frigate=frigateLabels.findIndex(hull=>hull.id===id)-1
   if(frigate>=0)return `url('/frigate-art.svg') ${100*frigate/9}% center / 1000% 100% no-repeat`
   if(id==='gilgamesh')return "url('/warrior.svg') center / contain no-repeat"
@@ -44,6 +47,6 @@ export function portrait(id){
 export function portraitId(entity){
   if(entity?.type==='soldier')return entity.unit??'spearman'
   if(entity?.type==='boat'&&entity.warRaft)return frigateLabels[entity.frigateLevel??0].id
-  if(entity?.type==='boat'&&entity.transport)return 'transport'
+  if(entity?.type==='boat'&&entity.transport)return ferryLabels[entity.ferryLevel??0].id
   return entity?.type
 }

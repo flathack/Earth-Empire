@@ -299,7 +299,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
       const target=e.type==='siege'?kernel.workshop_next(epoch):standard
       if(!target)continue
-      const key=[e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,target].join(':')
+      const key=[e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,target].join(':')
       if(preloadSeen.has(key))continue
       preloadSeen.add(key)
       preloadQueue.push({e:{...e},gear:byId.get(e.unit)?.gear,epoch:target})
@@ -313,7 +313,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=fishingModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch,job.e.warRaft,job.e.frigateLevel)??model(job.e,job.gear,job.epoch)
+        const node=fishingModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch,job.e.warRaft,job.e.frigateLevel,job.e.ferryLevel)??model(job.e,job.gear,job.epoch)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -387,7 +387,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(needsModelRebuild(old,e,level)||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3)
+          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel,e.ferryLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.owner=e.owner
@@ -398,7 +398,9 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
         node.userData.facing=old?.userData.facing??0
         if(old){removeNode(old);node.rotation.copy(old.rotation)}
-        node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
+        // Keep the interpolated position through a mid-voyage refit.
+        if(old&&continuous&&e.type==='boat'&&old.userData.type==='boat')node.position.copy(old.position)
+        else node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
         node.userData.id=e.id
         if(generated&&isBuilding(e.type)){
           const base=supports(e.type)
@@ -414,7 +416,7 @@ export async function view(canvas,map,onRecovered,measure){
         const mark=ring.clone()
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
-        mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
+        mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }

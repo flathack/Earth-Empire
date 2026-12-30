@@ -1,3 +1,4 @@
+import {ferryLabels,ferryQueue} from '../web/ferry-labels.js'
 import {frigateLabels,frigateQueue} from '../web/frigate-labels.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +10,7 @@ import {portrait,portraits,portraitId,columns,rows} from '../web/portraits.js'
 
 test('both editions resolve all playable land troops, specialists, buildings and boats to distinct tiles',()=>{
   const keys=new Set([...Object.keys(buildings),...Object.keys(civic),...Object.keys(specialists),
-    'villager','boat','transport',...frigateLabels.map(hull=>hull.id),...catalogue('EE').byId.keys(),...catalogue('AoC').byId.keys()])
+    'villager','boat',...ferryLabels.map(hull=>hull.id),...frigateLabels.map(hull=>hull.id),...catalogue('EE').byId.keys(),...catalogue('AoC').byId.keys()])
   assert.deepEqual(new Set(portraits),keys)
   assert.equal(portraits.length,keys.size)
   assert.equal(new Set([...keys].map(portrait)).size,keys.size)
@@ -52,5 +53,29 @@ test('queued frigates use the hull at completion without mutating production ord
   assert.deepEqual(art(0),['warRaft',undefined,'frigate-1','frigate-1'])
   assert.deepEqual(art(9),['frigate-9',undefined,'frigate-10','frigate-10'])
   assert.equal(frigateQueue(undefined,0),undefined)
+  assert.ok(queue.every(job=>!Object.hasOwn(job,'unit')))
+})
+
+test('transport names and portraits follow public ferry levels in both languages',()=>{
+  assert.equal(ferryLabels.length,6)
+  for(const lang of ['de','en']){
+    assert.ok(ferryLabels.every(hull=>hull[lang]))
+    assert.equal(new Set(ferryLabels.map(hull=>hull[lang])).size,6)
+  }
+  for(const [ferryLevel,{id}] of ferryLabels.entries()){
+    assert.equal(id,ferryLevel?'transport-'+ferryLevel:'transport')
+    assert.equal(portraitId({type:'boat',transport:true,ferryLevel}),id)
+    assert.equal(portraitId({type:'boat',ferryLevel}),'boat')
+    if(ferryLevel)assert.equal(portrait(id),"url('/ferry-art.svg') "+(ferryLevel-1)*25+"% center / 500% 100% no-repeat")
+    else assert.match(portrait(id),/portraits\.webp/)
+  }
+})
+
+test('queued transports and frigates retain separate refit order and cancellation IDs',()=>{
+  const queue=['transport','frigateRefit','warRaft','ferryRefit','transport','boat'].map(kind=>Object.freeze({kind}))
+  const art=ferryQueue(frigateQueue(queue,2),4)
+  assert.deepEqual(art.map(job=>job.unit),['transport-4','frigate-3','frigate-3','transport-5','transport-5',undefined])
+  assert.deepEqual(art.map(job=>job.kind),queue.map(job=>job.kind))
+  assert.equal(ferryQueue(undefined,0),undefined)
   assert.ok(queue.every(job=>!Object.hasOwn(job,'unit')))
 })

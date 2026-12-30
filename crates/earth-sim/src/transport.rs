@@ -65,6 +65,12 @@ pub const HULLS: [Hull; 6] = [
 
 pub const FERRY_FAMILY: u32 = 9;
 
+/// Presentation only. Far views and reduced graphics omit the small fittings.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_detail(distance: f64, lite: bool) -> bool {
+    !lite && (0.0..=32.0).contains(&distance)
+}
+
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn ferry_count() -> u32 {
     HULLS.len() as u32
@@ -273,6 +279,16 @@ pub fn landing(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn small_fittings_require_a_near_full_quality_view() {
+        assert!(ferry_detail(0., false));
+        assert!(ferry_detail(32., false));
+        for d in [32_f64.next_up(), -1., f64::NAN, f64::INFINITY] {
+            assert!(!ferry_detail(d, false));
+        }
+        assert!(!ferry_detail(4., true));
+    }
+
     #[test]
     fn ferry_catalogue_uses_combat_ids_and_unlock_epochs() {
         assert_eq!(ferry_count(), 6);

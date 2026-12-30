@@ -7,6 +7,7 @@ import {buildingCosts} from '../web/construction.js'
 import {civic} from '../web/civic.js'
 import {structureID,targetFamily} from '../src/damage.js'
 import {costs,duration} from '../src/sim.js'
+import {ferryLabels} from '../web/ferry-labels.js'
 import {kernel} from '../web/kernel.js'
 import {frigates} from '../web/navy.js'
 import {frigateLabels} from '../web/frigate-labels.js'
@@ -50,7 +51,7 @@ export function catalogue(profile){
     id:frigateLabels[level].id,object,from:epoch,to:endEpoch,price,ticks,
     previous:frigateLabels[level-1]?.id,upgrade:upgrade??undefined,
   }))
-  const ferryId=level=>level?'transport-'+level:'transport'
+  const ferryId=level=>ferryLabels[level].id
   const ferries=Array.from({length:kernel.ferry_count()},(_,level)=>{
     const from=kernel.ferry_epoch(level)
     return {

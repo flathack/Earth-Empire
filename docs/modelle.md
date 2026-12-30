@@ -15,7 +15,7 @@ node --test tests/model-inventory.test.js
 | EE | 109 | 22 | 87 | 675 |
 | AoC | 110 | 22 | 88 | 744 |
 
-Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Bei gleicher Epoche verwenden sie dasselbe Transportmodell. Für alle sechs gibt es vier gemeinsame Epochenstile und ein gemeinsames Wrack. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
+Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Inventarversion 2 ordnet jeder Stufe einen [Rumpf und ein Wrack](#transportstufen) zu. Die Felder `sharedModel` und `sharedWreck` entfallen. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 
 Für jedes der elf Kriegsschiffe enthält die JSON-Ausgabe die Flottenstufe sowie Modul und Funktion für das fahrende Schiff und sein [Wrack](#wracks-der-kriegsschiffe). Die Tests laden diese Module, erzeugen beide Modelle und prüfen die Zuordnung von Schleuderer, Rudern, Flagge oder Buggeschütz. Die Epochenzeilen zählen mögliche Modelle ab der jeweiligen Freischaltung. Ein vollständiger Eintrag sagt noch nichts über die Qualität der Nahansicht aus.
 
@@ -31,7 +31,7 @@ Die [Belagerungstürme](../web/siege-tower-model.js) rollen mit vier Rädern und
 
 ## Bootsrefits
 
-Die vier Refitstufen des Fischerboots erhalten eigene Silhouetten. Stufe 1 ergänzt Bronzebänder, Steven und Wimpel, Stufe 2 ein Achterdeck samt höherem Mast und Toppsegel, Stufe 3 ein Motorboot mit Ruderhaus, Schornstein und Kisten und Stufe 4 einen modernen Kutter mit Radarbogen, Rettungsring und zwei Außenbordern. Die Teamfarbe bleibt an Segeln, Aufbauten und Wimpeln sichtbar. `web/view.js` übergibt `e.level` an `fishingModel` und ersetzt eine vorhandene Bootsinstanz beim Aufwerten sofort durch das neue Modell; bei einem Replay-Rücksprung oder Neuladen entsteht wieder die gespeicherte Stufe. Auswahl, Position und private Spieldaten bleiben unverändert, das Transportboot bleibt auf Stufe 0.
+Die vier Refitstufen des Fischerboots erhalten eigene Silhouetten. Stufe 1 ergänzt Bronzebänder, Steven und Wimpel, Stufe 2 ein Achterdeck samt höherem Mast und Toppsegel, Stufe 3 ein Motorboot mit Ruderhaus, Schornstein und Kisten und Stufe 4 einen modernen Kutter mit Radarbogen, Rettungsring und zwei Außenbordern. Die Teamfarbe bleibt an Segeln, Aufbauten und Wimpeln sichtbar. `web/view.js` übergibt `e.level` an `fishingModel` und ersetzt eine vorhandene Bootsinstanz beim Aufwerten sofort durch das neue Modell; bei einem Replay-Rücksprung oder Neuladen entsteht wieder die gespeicherte Stufe. Auswahl, Position und private Spieldaten bleiben unverändert. Die Fischerbootstufe hat keinen Einfluss auf Transportboote.
 
 ![Fünf Bootsstufen im Modellvergleich](bilder/modelle/boote.jpg)
 
@@ -47,9 +47,26 @@ Zerstörte fertige Gebäude hinterlassen eine typabhängige Ruine. [web/ruins.js
 
 Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 640 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, wiederum ohne Aussage zur Bildrate. [web/ruins.js](../web/ruins.js) wird durch [tests/ruins.test.js](../tests/ruins.test.js) für alle Katalogtypen, endliche Grenzen, Schatteneinstellungen, Geländehöhe, Begrenzung und Zurücksetzen geprüft. `node tests/ruins.mjs` erzeugt die Aufnahme unter `build/ruins/sites.jpg`. Das Verhalten in einer laufenden Partie mit Zerstörung und die visuelle Abnahme am fertigen Spielbild stehen weiterhin aus.
 
+## Transportstufen
+
+Die [Hafenauswahl](bilder/transport/rumpf/auswahl.jpg) zeigt einen beladenen Kupfertransporter in einer laufenden Partie. Die folgenden Aufnahmen vergleichen die Stufen bei gleicher Kamera in einer kontrollierten Szene. Für die Wrackbilder entfernt der Test das Schiff im nächsten sichtbaren Takt.
+
+| Ab Epoche | Schiff | Untergang |
+| --- | --- | --- |
+| II | [Transportboot](bilder/transport/rumpf/hull-0.jpg) | [Wrack](bilder/transport/rumpf/wreck-0.jpg) |
+| III | [Kupfertransporter](bilder/transport/rumpf/hull-1.jpg) | [Wrack](bilder/transport/rumpf/wreck-1.jpg) |
+| IV | [Bronzetransporter](bilder/transport/rumpf/hull-2.jpg) | [Wrack](bilder/transport/rumpf/wreck-2.jpg) |
+| VIII | [Kaiserlicher Transporter](bilder/transport/rumpf/hull-3.jpg) | [Wrack](bilder/transport/rumpf/wreck-3.jpg) |
+| X | [Dampftransporter](bilder/transport/rumpf/hull-4.jpg) | [Wrack](bilder/transport/rumpf/wreck-4.jpg) |
+| XIII | [Gargantua-Transporter](bilder/transport/rumpf/hull-5.jpg) | [Wrack](bilder/transport/rumpf/wreck-5.jpg) |
+
+Bis 32 m Kameradistanz bewegt [der Client](../web/ferry-model.js) je nach Aufwertung Ruder, Flagge, Lasthaken oder Radar. Auf größere Entfernung und in reduzierter Grafik blendet die [Rust-Funktion](../crates/earth-sim/src/transport.rs) die Details aus. Die fünf Aufwertungen benötigen dann je 2–3 statt 4–7 Zeichenaufrufe für das Modell. Die Teamfarbe bleibt sichtbar.
+
+Mit laufendem Docker-Server führen `FERRY=1 node tests/frigate-gallery.mjs` und `FERRY=1 WRECK=1 node tests/frigate-gallery.mjs` den Vergleich aus. Bei 1920 × 1080 erreichte die pausierte Szene mit einem Gargantua-Transporter über drei Sekunden 60 FPS auf Ryzen 7 7800X3D, RTX 5070 Ti und Chromium 151.0.7922.34 mit Vulkan. Die Messung erfasst keine Schlachtlast.
+
 ## Wracks
 
-[web/wrecks.js](../web/wrecks.js) erzeugt für die fünf Fischerbootstufen und das Transportboot jeweils ein dunkles Wrack aus gebrochenem Rumpf, Balken und Planken. Bis zu 32 Wracks schaukeln pro Szene im Wasser. Beim Laden und beim Sprung im Replay wird die Szene zurückgesetzt.
+[web/wrecks.js](../web/wrecks.js) erzeugt für die fünf Fischerbootstufen und die sechs Transportstufen jeweils ein dunkles Wrack aus gebrochenem Rumpf, Balken und Planken. Bis zu 32 Wracks schaukeln pro Szene im Wasser. Beim Laden und beim Sprung im Replay wird die Szene zurückgesetzt.
 
 Der Client vergleicht aufeinanderfolgende Zustände während einer laufenden Partie. Bei doppeltem Live-Tempo liegen zwei Takte zwischen den Paketen, beim Replay jeweils einer. Fremde Boote müssen nach dem Verschwinden noch mit ihrer gesamten letzten Zellnachbarschaft in Sicht liegen. Die schnellste Fregatte fährt in zwei Takten 0,85 Meter. Auf der kleinsten Karte ist eine Zelle der Sichtmaske einen Meter breit. Bei mehr als zwei Plätzen muss ein weiteres Objekt desselben Besitzers aktuell sichtbar sein. Andernfalls könnte der Spieler aufgegeben haben. Dadurch kann das letzte tatsächlich versenkte Boot ohne Wrack bleiben. Der Client erhält keine weiteren privaten Spielerdaten.
 
@@ -309,14 +326,14 @@ Die Aufnahme zeigt alle vier Stile bei 380 × 1020 Pixeln mit Chromium 161.0.821
 
 ## Epochenvarianten der Boote
 
-[web/fishing.js](../web/fishing.js) gestaltet alle fünf Fischerbootstufen und das Transportboot je Besitzer-Epoche in vier Stilen. Die Refitstufen behalten ihre bisherigen Rümpfe, Masten, Aufbauten und Teamfarben; die Holz- und Rumpfmaterialien werden je Epoche getönt und die Epochenmerkmale kommen als zusätzliche Geometrie hinzu:
+[web/fishing.js](../web/fishing.js) gestaltet alle fünf Fischerbootstufen und das Transportgrundmodell je Besitzer-Epoche in vier Stilen. Die Refitstufen behalten ihre bisherigen Rümpfe, Masten, Aufbauten und Teamfarben; die Holz- und Rumpfmaterialien werden je Epoche getönt und die Epochenmerkmale kommen als zusätzliche Geometrie hinzu:
 
 - **Bronzezeit:** unveränderte Grundmodelle aller fünf Refitstufen und des Transportboots.
 - **Mittelalter:** runde Holzschilde mit Teamnabe an beiden Rumpfseiten, erhöhter Vorsteven und Heckstab mit Teampennant.
 - **Industriezeitalter:** Eisenbänder mit Nieten entlang der Rumpfseiten und ein eiserner Bugramm.
 - **Moderne:** zwei Hydrofoil-Ausleger mit Streben und türkiser Rumpflinie sowie ein Bug-Sensormast mit Querbalken und Glaskuppel.
 
-Eigene Boote wechseln beim Epochenwechsel und bei Refitstufen sofort das Modell; Auswahl und Position bleiben erhalten. Fremde Boote oder Kontakte ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt. Das Transportboot folgt derselben Epochenzuordnung.
+Eigene Boote wechseln beim Epochenwechsel und bei Refitstufen sofort das Modell; Auswahl und Position bleiben erhalten. Fremde Boote oder Kontakte ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt. Das Grundmodell des Transportboots folgt derselben Epochenzuordnung. Nach der ersten Aufwertung bestimmt die Rumpfstufe das Modell.
 
 ![Vier Epochenstile über alle fünf Bootsstufen](bilder/modelle/boote-epochen.jpg)
 
@@ -382,10 +399,10 @@ Für den Epochenwechsel lädt [web/view.js](../web/view.js) die Modelle der näc
 | Variante | EE | AoC | Bedeutung |
 | --- | ---: | ---: | --- |
 | `epoch-variants` | 0 | 0 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
-| `upgrade-variants` | 5 | 5 | Den fünf Transportbootaufwertungen fehlt jeweils eine eigene Rumpfform. |
-| `wreck-variants` | 5 | 5 | Die fünf aufgewerteten Transportboote verwenden das Wrack des Grundmodells. |
+| `upgrade-variants` | 0 | 0 | Fehlende Aufwertungsmodelle |
+| `wreck-model` | 0 | 0 | Fehlende Wracks |
 
-Alle 22 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände. Die Positionen stehen in `web/damage-fx.js`. Die noch fehlenden Transportvarianten werden unter [#271](https://github.com/flathack/Earth-Empire/issues/271) verfolgt. Ein unbekanntes oder nicht zugeordnetes Objekt führt zu einem Fehler und Exitcode 1. Die visuelle Schlachtabnahme, der Vergleich im selben Licht und die Speicher- und Texturmessungen bleiben für #85 offen.
+Alle 22 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder und Hafen besitzen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände. Die Positionen stehen in `web/damage-fx.js`. Ein unbekanntes oder nicht zugeordnetes Objekt führt zu einem Fehler und Exitcode 1. Die visuelle Schlachtabnahme, der Vergleich im selben Licht und die Speicher- und Texturmessungen bleiben für #85 offen.
 
 ## Abgrenzung
 

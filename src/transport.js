@@ -104,11 +104,13 @@ function validLanding(game,ship){
 export function validHolds(game){
   for(const p of game.players??[]){
     if(p.ferryLevel!==undefined&&(!hasRefits(game.transport)||!Number.isInteger(p.ferryLevel)||p.ferryLevel<1||
-      p.ferryLevel>5||!kernel.ferry_upgrade(p.epoch,game.settings.profile==='AoC',p.ferryLevel-1)))return false
+      p.ferryLevel>=kernel.ferry_count()||!kernel.ferry_upgrade(p.epoch,game.settings.profile==='AoC',p.ferryLevel-1)))return false
   }
   const upgrades=new Set()
   const ids=new Set((game.entities??[]).map(e=>e.id))
   for(const ship of game.entities??[]){
+    // The per-ship field exists only in filtered views, never in saves.
+    if(ship.ferryLevel!==undefined)return false
     for(const job of ship.queue??[]){
       if(job.kind!=='ferryRefit')continue
       if(ship.type!=='dock'||ship.buildLeft||!game.players[ship.owner]||upgrades.has(ship.owner))return false
@@ -133,7 +135,7 @@ export function validHolds(game){
       if(hasRefits(game.transport)&&(ship.maxHp!==ferryStats(game,ship.owner).hp||!(ship.hp>0&&ship.hp<=ship.maxHp)))return false
     }
     for(const unit of ship.passengers){
-      if(!unit||unit.owner!==ship.owner||unit.order!==null||unit.transport||
+      if(!unit||unit.ferryLevel!==undefined||unit.owner!==ship.owner||unit.order!==null||unit.transport||
          (isTower(unit)?!Array.isArray(unit.passengers)||unit.passengers.length!==0:unit.passengers!==undefined)||
          !Number.isSafeInteger(unit.id)||unit.id<=0||unit.id>=game.nextId||ids.has(unit.id)||
          !(unit.hp>0&&unit.hp<=unit.maxHp)||!['soldier','villager'].includes(unit.type)||

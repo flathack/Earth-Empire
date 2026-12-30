@@ -1,3 +1,4 @@
+import {hasRefits} from '../web/cargo.js'
 import {wardAt,targetedSpell} from '../web/faith.js'
 import {wonderObserver,wonderSight,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
 import {mutual} from '../web/diplomacy.js'
@@ -160,6 +161,12 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
         delete item.shot
         if (aiming) engagements.push(item)
       }
+    }
+    // Publish the hull only for a contact already admitted by this seat's
+    // filter. Never annotate a simulation entity or a shared batch entry.
+    if(e.transport&&hasRefits(game.transport)){
+      const level=game.players[e.owner]?.ferryLevel
+      if(level)item={...item,ferryLevel:level}
     }
     entities.push(item)
     if (firing) shots.push([item,e.shot])

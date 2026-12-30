@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 96">
+ <defs>
+  <linearGradient id="rim" x2=".4" y2="1">
+   <stop stop-color="#ffe4ab"/><stop offset=".46" stop-color="#b0773b"/><stop offset=".8" stop-color="#f8d48c"/><stop offset="1" stop-color="#7b4e29"/>
+  </linearGradient>
+  <linearGradient id="dawn" x2="0" y2="1">
+   <stop stop-color="#193340"/><stop offset=".44" stop-color="#8eafb0"/><stop offset=".61" stop-color="#f3c688"/><stop offset=".62" stop-color="#385762"/><stop offset=".72" stop-color="#27808d"/><stop offset="1" stop-color="#092b3c"/>
+  </linearGradient>
+  <linearGradient id="linen" x2="1" y2=".16">
+   <stop stop-color="#835232"/><stop offset=".25" stop-color="#e2bb77"/><stop offset=".7" stop-color="#fff5c9"/><stop offset="1" stop-color="#c88c48"/>
+  </linearGradient>
+  <linearGradient id="plank" x2="0" y2="1">
+   <stop stop-color="#eaab58"/><stop offset=".5" stop-color="#8e4323"/><stop offset="1" stop-color="#341b12"/>
+  </linearGradient>
+  <linearGradient id="steel" x2=".2" y2="1">
+   <stop stop-color="#dbded2"/><stop offset=".42" stop-color="#96afb1"/><stop offset="1" stop-color="#2b3846"/>
+  </linearGradient>
+  <g id="bay">
+   <circle cx="48" cy="48" r="44" stroke="url(#rim)" stroke-width="4" fill="url(#dawn)"/>
+   <path d="M7 56L17 49 25 51 39 45 64 54 74 50 89 56V60H8Z" fill="#43555b" opacity=".8"/>
+   <path d="M13 68Q22 73 37 71T65 70L82 66M26 80Q36 82 44 80T68 79" fill="none" stroke="#90cfc7" stroke-width="2"/>
+   <path d="M17 74L28 75 54 73 62 75 77 72" fill="none" stroke="#ebdda6" stroke-width="2"/>
+  </g>
+  <g id="canvas">
+   <path d="M0 0V47M-20 8H20" stroke="#352722" stroke-width="4"/>
+   <path d="M0 0V47M-20 8H20" stroke="#d7a665" stroke-width="1.5"/>
+   <path d="M1 0L17 3 1 6Z" fill="#b53a1e"/>
+   <path d="M-17 10H17Q26 26 17 40Q1 37-17 40Q-11 24-17 10Z" fill="url(#linen)" stroke="#654125" stroke-width="1.5"/>
+   <path d="M-5 10H3Q12 24 4 38L-4 38Q3 23-5 10" fill="#97391e"/>
+   <path d="M-15 17H20M-14 32H20" stroke="#824627" opacity=".5" fill="none"/>
+  </g>
+  <g id="crate">
+   <rect width="13" height="10" rx="1" fill="#c9934a" stroke="#462512" stroke-width="1.6"/>
+   <path d="M1 1L12 9M12 1L1 9" stroke="#764224" stroke-width="1.6"/>
+  </g>
+  <g id="cargo"><use href="#crate"/><use href="#crate" x="14"/><use href="#crate" x="28"/></g>
+  <g id="bench">
+   <path d="M0 0L-8 12" stroke="#3b241b" stroke-width="3.6"/>
+   <path d="M0 0L-8 12" stroke="#fac376" stroke-width="1.6"/>
+  </g>
+  <g id="funnel">
+   <path d="M0 0H10V19H0Z" fill="#ac482a" stroke="#232c30" stroke-width="2"/>
+   <path d="M0 3H10M0 14H10" stroke="#303b42" stroke-width="4"/>
+   <path d="M2 5V13" stroke="#ffbb74" stroke-width="2"/>
+  </g>
+  <g id="bridge">
+   <path d="M1 3H20V22H1Z" stroke="#2b3333" stroke-width="1.5" fill="url(#steel)"/>
+   <path d="M-1 3H22V10H-1Z" fill="#162f3d" stroke="#fddaa0" stroke-width="1.4"/>
+   <path d="M6 4V10M14 4V10" stroke="#c1d9d4" stroke-width="2"/>
+   <path d="M5 15H16" stroke="#32424a" stroke-width="3" stroke-dasharray="3 2"/>
+  </g>
+ </defs>
+ <g>
+  <use href="#bay"/>
+  <path d="M20 59L40 17 77 57" fill="none" stroke="#4c3824" stroke-width="1.3"/>
+  <use href="#canvas" transform="translate(40 14) scale(.96)"/>
+  <use href="#cargo" x="26" y="50"/>
+  <path d="M13 49Q30 66 81 49L72 66Q51 76 24 68Z" fill="url(#plank)" stroke="#341f13" stroke-width="2"/>
+  <path d="M18 57Q45 67 78 55M25 67Q46 73 69 66" fill="none" stroke="#ecad65" stroke-width="2.5"/>
+  <use href="#bench" x="37" y="60"/><use href="#bench" x="47" y="61"/><use href="#bench" x="57" y="61"/>
+ </g>
+ <g transform="translate(96)">
+  <use href="#bay"/>
+  <path d="M12 50L50 14 82 55" stroke="#463022" fill="none" stroke-width="1.5"/>
+  <use href="#canvas" transform="translate(51 11) scale(1.09)"/>
+  <path d="M17 51V35H28V55M15 35L23 28 31 35Z" fill="url(#plank)" stroke="#624021" stroke-width="2"/>
+  <use href="#cargo" x="28" y="47"/>
+  <path d="M17 43L25 52 73 53Q79 52 77 40Q88 46 79 58L70 69H27Q16 62 17 43Z" fill="url(#plank)" stroke="#392820" stroke-width="2"/>
+  <path d="M20 51Q41 58 76 54M23 60L75 61" fill="none" stroke="#e9b66a" stroke-width="2"/>
+  <use href="#bench" x="33" y="57"/><use href="#bench" x="42" y="57"/><use href="#bench" x="51" y="57"/><use href="#bench" x="60" y="57"/><use href="#bench" x="69" y="57"/>
+ </g>
+ <g transform="translate(192)">
+  <use href="#bay"/>
+  <path d="M14 55L36 13 61 19 86 43 54 57Z" stroke="#523422" fill="none" stroke-width="1.6"/>
+  <use href="#canvas" transform="translate(35 11) scale(.81 .95)"/>
+  <use href="#canvas" transform="translate(63 18) scale(.64 .79)"/>
+  <use href="#cargo" x="36" y="47"/>
+  <path d="M12 42H30L35 53H65L84 47 75 62 65 70H29L17 61Z" fill="url(#plank)" stroke="#35211b" stroke-width="2"/>
+  <path d="M14 46H28L32 57H77M18 60L30 65H70" fill="none" stroke="#efb25c" stroke-width="2.5"/>
+  <path d="M17 51H28M35 61H72" stroke="#1b2226" stroke-width="4" stroke-dasharray="4 3"/>
+ </g>
+ <g transform="translate(288)">
+  <use href="#bay"/>
+  <path d="M41 24Q22 24 16 34Q30 30 43 34L56 35 65 29Q54 22 41 24" fill="#344045" opacity=".8"/>
+  <use href="#funnel" x="36" y="29"/><use href="#funnel" x="53" y="29"/>
+  <path d="M20 58V27M19 36L31 48M72 55L72 31" fill="none" stroke="#272b2e" stroke-width="2.5"/>
+  <path d="M20 28L32 32 20 34Z" fill="#b43a23"/>
+  <path d="M21 45H70V60H21Z" fill="#e1cf9f" stroke="#243842" stroke-width="2"/>
+  <use href="#bridge" x="48" y="37"/>
+  <path d="M25 51H47" stroke="#20313a" stroke-width="4" stroke-dasharray="4 3"/>
+  <path d="M10 55H68L85 49 76 66 66 71H25L15 64Z" fill="#273037" stroke="#19262c" stroke-width="2"/>
+  <path d="M14 57H70L82 53M18 65H74" fill="none" stroke="#d7bc82" stroke-width="2"/>
+  <path d="M23 68H71" stroke="#bc4329" stroke-width="3"/>
+ </g>
+ <g transform="translate(384)">
+  <use href="#bay"/>
+  <path d="M34 42L30 16M24 24H43M23 20L40 17" stroke="#1b2a34" stroke-width="3"/>
+  <path d="M16 37H49V56H16Z" fill="url(#steel)" stroke="#253440" stroke-width="2"/>
+  <use href="#bridge" x="24" y="27"/>
+  <path d="M62 53V34L79 48M56 34H66" fill="none" stroke="#26353b" stroke-width="2.5"/>
+  <use href="#cargo" transform="translate(47 46) scale(.78)"/>
+  <path d="M10 51L63 53 85 48 73 69 24 71 12 62Z" fill="url(#steel)" stroke="#112533" stroke-width="2"/>
+  <path d="M11 53L64 55 83 50M18 65L74 64" fill="none" stroke="#dfe4cf" stroke-width="2"/>
+  <path d="M28 58H53M56 58H73" stroke="#31444d" stroke-width="4" stroke-dasharray="4 3"/>
+  <path d="M25 69H73" stroke="#97391e" stroke-width="3"/>
+ </g>
+</svg>

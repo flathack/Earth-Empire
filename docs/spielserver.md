@@ -2,6 +2,10 @@
 
 In Docker liefert der native Rust-Prozess `earth-web` mit Axum die Browserdateien unter `/`, den Zustandscheck unter `/health` und Spielnachrichten über `/ws`. Compose bindet nur an die lokale Loopback-Adresse. Für einen öffentlichen Betrieb fehlen vor allem TLS-Terminierung, ein Raumverzeichnis mit Zugriffskontrolle, Quoten für persistente Daten und ein Löschkonzept.
 
+## Sichtbare Transportboote
+
+Für sichtbare, aufgewertete Transportboote ergänzt der Server im jeweiligen Sichtbild das optionale Feld `ferryLevel` von 1 bis 5. Ohne Feld gilt das Grundmodell. Fahrbefehl und Passagierliste bleiben beim Besitzer. Der Spielstand enthält die Stufe weiterhin pro Spieler. Das Sichtfeld am Boot wird beim Laden und im Replay neu abgeleitet.
+
 ## Verbindungen in Docker
 
 `curl -i http://127.0.0.1:8080/health` meldet im Containerbetrieb `x-earth-transport: rust-1`, `x-earth-store: rust-1` und die Prüfsumme des WASM-Moduls. Der Endpunkt bestätigt die Erreichbarkeit von HTTP. Der WebSocket-Test prüft zusätzlich den Weg bis zur Simulation.

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {raftWreck} from './raft-wreck.js'
+import {ferryWreck} from './ferry-wreck.js'
 import {frigateWreck} from './frigate-wreck.js'
 import {finish} from './house.js'
 import {hull} from './skiff.js'
@@ -116,13 +117,20 @@ function build(transport,tier){
   return root
 }
 
-function armedWreck(level){
+function navalWreck(transport,level){
   const w=workshop()
-  if(level<2)raftWreck(w,level===1)
+  if(transport)ferryWreck(w,level)
+  else if(level<2)raftWreck(w,level===1)
   else frigateWreck(w,level)
   const root=new T.Group(),tilt=w.finishBatch()
-  root.name=level?'frigate-wreck-'+level:'war-raft-wreck'
-  root.userData.frigateLevel=level
+  // wreck_pose chooses draft by frigate class. Match transport hulls
+  // to the corresponding oared, sail or steel displacement.
+  if(transport)root.userData.draftClass=level<=2?2:level===3?5:8
+  else{
+    root.name=level?'frigate-wreck-'+level:'war-raft-wreck'
+    root.userData.frigateLevel=level
+    root.userData.draftClass=level
+  }
   tilt.position.y=water
   root.add(tilt)
   return root
@@ -130,10 +138,17 @@ function armedWreck(level){
 
 export function wreckModel(transport=false,level=0,warRaft=false){
   const armed=warRaft&&!transport
-  const tier=armed?Number.isInteger(level)&&level>=0&&level<kernel.frigate_count()?level:0:
-    transport?0:boatTier(level)
-  const key=armed?'armed-'+tier:transport?'transport':String(tier)
-  if(!templates.has(key))templates.set(key,armed?armedWreck(tier):build(transport,tier))
+  const count=transport?kernel.ferry_count():armed?kernel.frigate_count():0
+  const tier=!count?boatTier(level):Number.isInteger(level)&&level>=0&&level<count?level:0
+  const key=armed?'armed-'+tier:transport?'transport-'+tier:String(tier)
+  if(!templates.has(key)){
+    const root=armed||transport&&tier>0?navalWreck(transport,tier):build(transport,tier)
+    if(transport){
+      root.name='transport-wreck-'+tier
+      root.userData.ferryLevel=tier
+    }
+    templates.set(key,root)
+  }
   return templates.get(key).clone()
 }
 
@@ -158,9 +173,9 @@ export function wrecks(scene,limit=32,mask){
     const seconds=ms*.001
     for(const node of active){
       const tilt=node.children[0],seed=(Number(node.userData.wreck)||0)*.37
-      if(node.userData.frigateLevel!==undefined){
+      if(node.userData.draftClass!==undefined){
         node.userData.start??=ms
-        const ptr=kernel.wreck_pose(node.userData.frigateLevel,node.userData.wreck,ms-node.userData.start)
+        const ptr=kernel.wreck_pose(node.userData.draftClass,node.userData.wreck,ms-node.userData.start)
         const pose=new Float64Array(kernel.memory.buffer,ptr,3)
         tilt.position.y=node.userData.baseY+pose[0]
         tilt.rotation.set(pose[1],0,pose[2])

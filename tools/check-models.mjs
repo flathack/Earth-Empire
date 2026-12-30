@@ -10,7 +10,7 @@ import {hasDamageSmoke} from '../web/damage-fx.js'
 import {wonderTypes} from '../web/wonders.js'
 import {hasRuin} from '../web/ruins.js'
 
-export const INVENTORY_VERSION=1
+export const INVENTORY_VERSION=2
 
 const families={
   fort:{
@@ -116,7 +116,7 @@ const families={
     variants:['fishing','refit-levels-0-4'],
   },
   transport:{
-    builder:'fishingModel',module:'web/fishing.js',epochAware:true,
+    builder:'fishingModel',module:'web/fishing.js',epochAware:true,refitAware:true,
     wreckBuilder:'wreckModel',wreckModule:'web/wrecks.js',
     materials:['MeshStandardMaterial timber, cloth, rope, metal and team paint','castShadow/receiveShadow'],
     animations:['bob'],states:['complete','damaged','destroyed'],
@@ -176,22 +176,28 @@ function unitFamily(unit){
   return 'person'
 }
 
+function transportModel(level){
+  const base=families.transport
+  if(!level)return base
+  const motion=[null,'port-oars','port-oars','ensign','cargo-hook','radar'][level]
+  return {...base,builder:'ferry',module:'web/ferry-model.js',
+    wreckBuilder:'ferryWreck',wreckModule:'web/ferry-wreck.js',
+    animations:['bob',motion,'sink'],variants:['near','far']}
+}
+
 function entries(profile){
   const cat=catalogue(profile),max=profile==='AoC'?15:14,errors=[]
   const result=[]
   const add=(entry)=>{
-    const meta=entry.frigateLevel===undefined?families[entry.family]:warship(entry.frigateLevel)
+    const meta=entry.ferryLevel!==undefined?transportModel(entry.ferryLevel):
+      entry.frigateLevel===undefined?families[entry.family]:warship(entry.frigateLevel)
     if(!meta){errors.push(`Unknown model family ${entry.family} for ${entry.kind} ${entry.id}`);return}
     const missing=[]
     if(entry.epochs.length>1&&!meta.epochAware)missing.push('epoch-variants')
     if(entry.kind==='building'){
       if(!hasDamageSmoke(entry.id))missing.push('damage-smoke')
       if(!hasRuin(entry.id))missing.push('ruin-model')
-    }else if(entry.family==='transport'){
-      // One transport template per epoch style and one transport wreck.
-      // No refit currently changes either mesh at a fixed epoch.
-      if(entry.ferryLevel>0)missing.push('upgrade-variants','wreck-variants')
-    }else if(entry.family==='vessel'||entry.frigateLevel!==undefined){
+    }else if(entry.family==='transport'||entry.family==='vessel'||entry.frigateLevel!==undefined){
       if(!meta.wreckAware&&!(meta.wreckBuilder&&meta.wreckModule))missing.push('wreck-model')
       if(!meta.refitAware)missing.push('upgrade-variants')
     }else{
@@ -216,7 +222,7 @@ function entries(profile){
     const family=level<0?unitFamily(u):level<=1?'war-raft':'frigate'
     const ferryLevel=family==='transport'?ferryLevels.get(u.object):undefined
     add({kind:'unit',id:u.id,object:u.object,family,site:u.site,from:u.from,to:u.to,
-      ...(ferryLevel===undefined?{}:{ferryLevel,sharedModel:'transport',sharedWreck:'transport'}),
+      ...(ferryLevel===undefined?{}:{ferryLevel}),
       ...(level<0?{}:{frigateLevel:level}),
       epochs:Array.from({length:u.to-u.from+1},(_,i)=>u.from+i)})
   }
