@@ -297,3 +297,15 @@ Im [Editor](bilder/zivilisation-buergerreichweite.jpg) unter „Bürger und Fisc
 In beiden Gold-Editionen stehen bei den Objekten 32 und 480 Reichweite 2 und Intervall 2. Feld 5 der Bürgergruppe nennt 35 % für zwei Punkte. Je drei Vorgaben verwenden den Bonus. Der lokale Abgleich läuft über `node tools/check-civ-speed.mjs`. Das Spiel verwendet die bestehende Zeitumrechnung für Landwaffen und löst den Treffer direkt aus. Die vier Takte zwischen Schüssen und die Behandlung der Jagd sind noch mit Originalpartien zu vergleichen.
 
 `node --test tests/citizen-range.test.js` prüft die Reichweitengrenzen, Besitzer, Beute, Spielstände und Replays. Partien mit `ballistics:1` oder ohne diese Angabe behalten 0,7 Meter und zehn Takte. Bei Auswahl des neuen Bonus in einem wiederhergestellten Warteraum wechselt die Partie vor der ersten Replay-Aufzeichnung auf Version 2.
+
+## Lokale Entwürfe prüfen
+
+[Der Chromium-Test](../tests/civ-drafts.mjs) verwendet für EE und AoC dieselbe Browser-Sitzung und denselben Server. Er speichert je drei unterschiedliche Entwürfe im Editor und lädt sie nach einem Seitenwechsel erneut. Die Nummern beginnen bei null und bezeichnen die Positionen der Boni im Auswahlformat.
+
+| Platz | Format | Geprüfte Positionen | Punkte EE / AoC |
+|---|---|---|---|
+| 1 | 8 | 31 und 32 sowie ein Wirtschaftsbonus | 24 / 26 |
+| 2 | 11 | 63 und 64 sowie ein Wirtschaftsbonus | 14 / 16 |
+| 3 | 20 | 95, 96 und 99 mit weiteren Boni bis zum Limit | 100 / 100 |
+
+Bei 100 Punkten sperrt der Editor einen weiteren kostenpflichtigen Bonus. Ungültiges JSON, das falsche Profil, eine unpassende Formatversion, eine Überschreitung des Budgets oder ein unbekanntes Bit dürfen die Auswahl beim Laden nicht verändern. Erst nach „Übernehmen“ wird die Bereitschaft in der Lobby freigeschaltet. Die Anleitung zur [Browserprüfung](freigabe.md) beschreibt den Aufruf gegen den laufenden Server.

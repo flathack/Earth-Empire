@@ -2,6 +2,7 @@ import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs'
 
 const cases=[
   ['generated','EE','III','Lobby','Mittelmeer 42','generated-match','Startsichten und Wiederbeitritt'],
+  ['drafts','EE + AoC','III','Lobby','Fluss','civ-drafts','Entwürfe nach Profil und Speicherplatz'],
   ['tribute','AoC','V','Freie Partie','Fluss','tribute','Handelsrecht und Tributgebühr'],
   ['space','AoC','XV','Deathmatch','Fluss','space-hospital','Weltraumhafen-Reparatur DE/EN'],
   ['fortEE','EE','XIV','Deathmatch','Fluss','forts','Kostenloser Torumbau und Wiederbeitritt'],
