@@ -243,3 +243,34 @@ Alle drei Full-HD-Vergleichsbilder (`EE-1920-pan.jpg`, `EE-1920-near.jpg`, `EE-1
 - **AMD Ryzen 9 9900X3D iGPU** (`RADV RAPHAEL_MENDOCINO`, Mesa `26.3.3-arch3.1`, Vulkan `1.4.363`, [Messdaten](army-147-radeon610m.jsonl), 1 Durchlauf je Profil und Auflösung): Bei 1280 × 800 liegen EE/AoC bei 19,35 / 19,46 FPS (`pan`), 20,13 / 20,21 FPS (`near`) und 28,94 / 28,89 FPS (`return`), bei 1920 × 1080 bei 13,15 / 13,11 FPS (`pan`), 13,76 / 13,83 FPS (`near`) und 19,07 / 18,76 FPS (`return`). CPU-`animation` (1,4–6,4 ms p50) und `scene` (1,4–5,0 ms p50) bleiben klein; limitierend ist auf der integrierten 2-CU-GPU klar der GPU-Farbpass (`colorGPU` 31,0–71,8 ms, davon `groundGPU` 11,5–19,8 ms, plus `shadowGPU` 5,2–8,6 ms).
 
 Stabile 60 FPS unter ruhiger Last über alle Phasen, eine Mittelklasse-GPU mit ≥ 30 FPS bei 1920 × 1080, das Vermeiden des kalten Erst-Zoom-Aufbaus sowie der Vergleich mit dem Rust-Renderer bleiben in #147 offen.
+
+## Docker-Vergleich auf der RTX 5070 Ti
+
+Die [Kamerafahrt](../../tests/army-camera.mjs) für #147 verwendet 2.048 Soldaten in der gefilterten Sicht von Platz 8. Sie lädt den Renderer und das WASM-Modul aus Docker. Die Kamera schwenkt über die Armee (`pan`), zoomt heran (`near`) und verlässt den Bereich bis zur Rückkehr (`return`). Pro Abschnitt werden 120 Bildintervalle gemessen. Die Simulation läuft während der Messung mit vorgegebenen Zuständen. Die Werte enthalten weder die vollständige Spieloberfläche noch laufenden Netzwerkverkehr.
+
+Verglichen wurden [6700b81](army-147-5070ti-before.jsonl) und [3f7be25](army-147-5070ti-after.jsonl) mit Chromium 151.0.7922.34, Vulkan über ANGLE, Treiber 620.85.02, Ryzen 7 7800X3D, 1920 × 1080. Zwei Durchläufe pro Profil und Stand, zuerst die neue und danach die bisherige Fassung. Eine frühere Messung während des Builds bleibt aus dem Zeitvergleich heraus. Hintergrundlast war nicht kontrolliert. RSS summiert den Speicher der Browserprozesse einschließlich mehrfach gezählter gemeinsamer Seiten.
+
+| Profil | Lauf | Phase | FPS bisher | FPS neu | Bildzeit neu p50 / p95 / p99 in ms | RSS neu in MiB |
+| --- | ---: | --- | ---: | ---: | --- | ---: |
+| EE | 1 | pan | 38.09 | 59.54 | 16.7 / 18.6 / 19.7 | 1533 |
+| EE | 1 | near | 48.82 | 54.77 | 16.7 / 29.5 / 49.7 | 1828 |
+| EE | 1 | return | 58.77 | 59.51 | 16.7 / 16.8 / 19.5 | 1940 |
+| EE | 2 | pan | 43.31 | 59.98 | 16.7 / 17 / 19.9 | 1958 |
+| EE | 2 | near | 43.61 | 59.19 | 16.7 / 18.2 / 24.3 | 1944 |
+| EE | 2 | return | 52.05 | 60.05 | 16.7 / 16.7 / 16.8 | 1950 |
+| AoC | 1 | pan | 30.21 | 58.61 | 16.7 / 20 / 25.4 | 1555 |
+| AoC | 1 | near | 37.26 | 48.44 | 16.7 / 43.2 / 79.9 | 1771 |
+| AoC | 1 | return | 53.75 | 59.51 | 16.7 / 16.8 / 18.6 | 1882 |
+| AoC | 2 | pan | 30.17 | 52.26 | 18.5 / 24.1 / 25.7 | 1900 |
+| AoC | 2 | near | 38.52 | 60.27 | 16.7 / 16.7 / 16.8 | 1887 |
+| AoC | 2 | return | 54.13 | 60.24 | 16.7 / 16.8 / 16.8 | 1893 |
+
+Alle sechs JPEG-Aufnahmen aus dem ersten Lauf waren zwischen den Fassungen bytegleich. Die Prüfungen für Auswahl, Markierung und Schatten bestanden. Der [isolierte Gelenkvergleich](../../tools/bench-crowd-hierarchy.mjs) erzeugte dieselben 2.211.840 Bytes. In 200 Messpaaren sank die Dauer für Matrixaktualisierung und Schreiben der Gelenktextur im Median von 13,277 auf 6,493 ms. Der erste Zoom bleibt auffällig. Bei AoC brauchten die langsamsten Bilder im ersten Zoom bis zum 99. Perzentil 79,9 ms. #147 bleibt offen.
+
+Bei importierten Modellen können zusätzliche Gruppen zwischen zwei Knochen liegen. [Der Test](../../tests/crowd.test.js) prüft in diesem Fall alle Zeilen der Gelenktextur gegen Three.js. Nur direkt am Figurenursprung befestigte Knochen erhalten den Wurzelindex. Bei anderen Zwischenknoten verwendet der Renderer die vollständigen Weltmatrizen. Die Auswahl berücksichtigt die transformierte Begrenzungskugel des jeweiligen Modells.
+
+```sh
+ARMY_RESOLUTION=1920x1080 ARMY_RUNS=2 node tests/army-camera.mjs
+```
+
+Der Test verwendet `EARTH_URL` für die Docker-Instanz und `CHROMIUM_PATH` für die Browserdatei. Auf dem Testrechner war der Vulkan-Treiber über `VK_DRIVER_FILES` auf NVIDIA beschränkt.
