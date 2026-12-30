@@ -5,25 +5,29 @@ import {mkdir} from 'node:fs/promises'
 const dir='build/forts'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
+const launch=()=>chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-const errors=[],games=[],sockets=[]
+const errors=[],games=[],sockets=[],seats=[],pages=[],browsers=[]
 const connectTimeout=process.env.LITE?90000:30000
 const profile=process.env.PROFILE==='EE'?'EE':'AoC'
 const kind='wall'
 const url=origin+'/?room=forts-'+profile+'-'+Date.now()+'&profile='+profile+'&startEpoch=14&stock=deathmatch'+(process.env.LITE?'&lite=1&fps=2':'')
 async function join(i){
-  const p=await browser.newPage({viewport:{width:1280,height:800}})
+  // Isolate software renderers so a busy GPU process cannot stall both clients.
+  if(!i||process.env.LITE)browsers.push(await launch())
+  const p=pages[i]=await browsers.at(-1).newPage({viewport:{width:1280,height:800}})
   p.setDefaultTimeout(30000)
   await p.addInitScript(lang=>localStorage.setItem('language',lang),i===0?(profile==='EE'?'de':'en'):(profile==='EE'?'en':'de'))
   p.on('pageerror',err=>errors.push(err.message))
   p.on('websocket',s=>{
     sockets[i]=(sockets[i]??0)+1
     const generation=sockets[i]
+    seats[i]=games[i]=null
     s.on('framereceived',({payload})=>{
       if(generation!==sockets[i])return
       const packet=JSON.parse(payload)
+      if(packet.type==='welcome')seats[i]=packet.player
       if(packet.type==='state')games[i]=packet.game
       if(packet.type==='error')errors.push(packet.message)
     })
@@ -31,10 +35,17 @@ async function join(i){
   // The second client checks live visibility via WebSocket. Keep both
   // connections active but leave CPU rendering time for the captured view.
   await p.goto(i&&process.env.LITE?url.replace('fps=2','fps=0.25'):url)
-  await p.locator('#status').getByText(/online/).waitFor({timeout:connectTimeout})
+  const deadline=Date.now()+connectTimeout
+  while(!games[i]){
+    assert.deepEqual(errors,[])
+    if(Date.now()>=deadline)throw Error('Missing first state for client '+i)
+    await p.waitForTimeout(100)
+  }
+  assert.equal(seats[i],i)
+  await p.locator('#status').getByText(i?/2\/2 online/:/online/).waitFor({timeout:Math.max(1,deadline-Date.now())})
   return p
 }
-const a=await join(0)
+let a
 const snap=name=>a.screenshot({path:dir+'/'+profile+'-'+name+'.jpg',quality:92,timeout:connectTimeout})
 const site=()=>games[0]?.entities.find(e=>e.type===kind)
 async function until(test,ms=12000){
@@ -46,6 +57,7 @@ async function until(test,ms=12000){
   }
 }
 try{
+  a=await join(0)
   await join(1)
   await until(()=>games[0]?.forts===4&&games[1]?.forts===4)
   await a.mouse.move(510,330)
@@ -132,7 +144,12 @@ try{
   await snap('complete')
   assert.deepEqual(errors,[])
 } catch(error){
-  console.log(errors)
-  await snap('error').catch(e=>console.error('Diagnostic screenshot failed',e.message))
+  console.error({errors,sockets,seats,ticks:games.map(g=>g?.tick)})
+  await Promise.all(pages.map(async(p,i)=>{
+    const status=await p.locator('#status').textContent({timeout:2000}).catch(()=>null)
+    console.error({client:i,status})
+    await p.screenshot({path:dir+'/'+profile+'-error-'+i+'.jpg',quality:92,timeout:5000})
+      .catch(e=>console.error('Diagnostic screenshot failed',e.message))
+  }))
   throw error
-} finally {await browser.close()}
+} finally {await Promise.all(browsers.map(b=>b.close()))}
