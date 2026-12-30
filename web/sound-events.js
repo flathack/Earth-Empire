@@ -1,10 +1,11 @@
 import {kernel} from './kernel.js'
+import {disasters} from './faith.js'
 import {catalogue} from './army.js'
 
 const defaults={music:18,ambient:28,effects:55,ui:35,voice:0}
 const moveKinds=[null,'oar','transport','warship','siege','hooves','elephant']
 const shotKinds=[null,'strike','cannon','ram']
-const disasterKinds=new Map([['firestorm',1],['earthquake',2],['hurricane',3],['volcano',4],['malaria',5],['plague',6]])
+const disasterKinds=new Map(disasters.map((name,i)=>[name,i+1]))
 const unitObjects=new Map([...catalogue('AoC').byId].map(([id,u])=>[id,u.object]))
 export function audioSettings(value){
   const settings={mute:value?.mute===true,captions:value?.captions===true}
@@ -56,6 +57,9 @@ export function sounds(before,state,player,listener){
       emit(e,'convert',4)
       continue
     }
+    // Current fire and disease spells mark the affected contacts instead
+    // of creating a persistent area. Never infer the caster or its position.
+    if(e.burning&&!last.burning||e.affliction&&e.affliction.kind!==last.affliction?.kind)emit(e,'disaster',4)
     if(e.owner===player&&e.hp<last.hp)emit(e,'alarm',5)
     if((e.shaken??0)>(last.shaken??0))emit(e,'cry',4)
     if(e.owner===player&&last.buildLeft&&!e.buildLeft)emit(e,'complete',3)

@@ -83,7 +83,7 @@ pub extern "C" fn sound_shot_kind(
     }
     if (war_raft && frigate_level >= 5)
         || crate::gunnery::gun_class(unit_object) > 0
-        || (has_flight && unit_object != 513)
+        || (has_flight && !matches!(unit_object, 10 | 15 | 17 | 513))
     {
         return 2;
     }
@@ -191,6 +191,9 @@ mod tests {
         assert_eq!(sound_shot_kind(false, 0, 513, true), 1);
         assert_eq!(sound_shot_kind(false, 0, 0, true), 2);
         assert_eq!(sound_shot_kind(false, 0, 10, false), 1);
+        for bow in [10, 15, 17] {
+            assert_eq!(sound_shot_kind(false, 0, bow, true), 1);
+        }
     }
 
     #[test]

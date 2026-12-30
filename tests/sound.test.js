@@ -7,7 +7,7 @@ import {instruments} from '../web/instruments.js'
 import {siege} from '../web/siege.js'
 import {cavalry} from '../web/stable.js'
 import {fixture} from './helpers/army.js'
-import {step} from '../src/sim.js'
+import {command,createGame,step} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
 
 const eye={x:0,z:0,yaw:0,distance:20}
@@ -108,7 +108,7 @@ test('abilities, visible disasters, conversions and private player milestones re
   assert.equal(sounds({tick:10,entities:[unit,foe]},next(unit,{...foe,shaken:15}),0,eye)[0]?.kind,'cry')
   assert.deepEqual(sounds({tick:10,entities:[unit,{...foe,shaken:15}]},next(unit,{...foe,shaken:14}),0,eye),[])
   // Visible disasters emit immediately on spawn and every 12 ticks thereafter, respecting stereo/range.
-  for(const kind of ['firestorm','earthquake','hurricane','volcano','malaria','plague']){
+  for(const kind of ['storm','quake','hurricane','volcano']){
     const fresh=sounds({tick:10,entities:[unit],disasters:[]},{tick:11,entities:[unit],disasters:[{x:8,z:0,kind}]},0,eye)
     assert.equal(fresh[0]?.kind,'disaster',kind)
     assert.ok(fresh[0].pan>0)
@@ -214,4 +214,35 @@ test('original recordings match their provenance manifest and Ogg container',()=
   for(const recording of manifest.recordings)assert.match(recording.source,/instrument/i)
   check(manifest.voices)
   check(manifest.recordings)
+})
+
+test('all six invocations are audible through real player views only where visible',()=>{
+  for(const kind of ['storm','quake','hurricane','volcano','malaria','plague']){
+    const game=createGame(2,{profile:'AoC',startEpoch:3})
+    const prophet=game.entities.find(e=>e.type==='villager'&&e.owner===0)
+    Object.assign(prophet,{type:'prophet',x:-25,z:7,power:100,cooldown:0})
+    const house={id:game.nextId++,type:'house',x:-25,z:10,owner:0,hp:500,maxHp:500,queue:[]}
+    game.entities.push(house)
+    const target=kind==='storm'?house:kind==='plague'?prophet:null
+    const cmd={ids:[prophet.id],type:'invoke',kind,...(target?{target:target.id}:{x:-25,z:kind==='hurricane'?0:7})}
+    assert.equal(command(game,0,cmd),null,kind)
+    while(prophet.order?.left>1)step(game)
+    const listener={...eye,x:-25,z:7}
+    const view=()=>updateVision(game).map((fog,i)=>structuredClone(playerView(game,i,fog)))
+    const prior=view()
+    step(game)
+    const current=view()
+    const heard=i=>sounds(prior[i],current[i],i,listener).some(s=>s.kind==='disaster')
+    assert.ok(heard(0),kind)
+    assert.equal(heard(1),false,kind+' hidden')
+    step(game)
+    assert.equal(sounds(current[0],view()[0],0,listener).some(s=>s.kind==='disaster'),false,kind+' repeated')
+  }
+})
+
+test('visible flaming arrows retain the bow sound through flight',()=>{
+  for(const id of ['bowman','composite-bow','longbow']){
+    const archer={...shot,unit:id,shot:{...shot.shot,flaming:1,flight:3}}
+    assert.equal(sounds(before,next(archer,foe),0,eye)[0].kind,'strike')
+  }
 })

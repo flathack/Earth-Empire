@@ -4,7 +4,7 @@ import {instruments} from './instruments.js'
 const labels={music:'Musik',ambient:'Umgebung',effects:'Effekte',ui:'Bedienung',voice:'Sprache'}
 const captions={alarm:'Wir werden angegriffen!',complete:'Gebäude fertig.',
   epoch:'Neue Epoche erreicht.',research:'Forschung abgeschlossen.',
-  disaster:'Naturkatastrophe',cry:'Schlachtruf',convert:'Bekehrung',
+  disaster:'Feuer oder Katastrophe',cry:'Schlachtruf',convert:'Bekehrung',
   strike:'Kampf',cannon:'Geschützfeuer',ram:'Rammbockstoß',work:'Arbeit',oar:'Ruderschlag',
   transport:'Ruderschlag des Transportboots',warship:'Kriegsschiff auf Fahrt',
   siege:'Rollendes Belagerungsgerät',hooves:'Hufschlag',elephant:'Elefantenschritt'}

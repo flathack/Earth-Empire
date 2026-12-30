@@ -5,7 +5,7 @@ const english={
   'Sprache':'Voice','Probehören':'Test sound','Sprachmeldungen sind eigene Aufnahmen auf Deutsch und Englisch.':'Voice alerts are original recordings in German and English.',
   'Wir werden angegriffen!':'We are under attack!','Gebäude fertig.':'Building complete.',
   'Neue Epoche erreicht.':'New epoch reached.','Forschung abgeschlossen.':'Research complete.',
-  'Naturkatastrophe':'Disaster','Bekehrung':'Conversion',
+  'Feuer oder Katastrophe':'Fire or disaster','Bekehrung':'Conversion',
   'Geschützfeuer':'Artillery fire','Rammbockstoß':'Battering ram impact','Kampf':'Combat','Arbeit':'Work','Ruderschlag':'Oars',
   'Ruderschlag des Transportboots':'Transport boat oars','Kriegsschiff auf Fahrt':'Warship under way',
   'Rollendes Belagerungsgerät':'Rolling siege engine','Hufschlag':'Hoofbeats','Elefantenschritt':'Elephant footsteps',
