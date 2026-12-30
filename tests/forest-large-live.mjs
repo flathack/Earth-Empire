@@ -1,3 +1,4 @@
+import {checkSoil} from './soil-contrast.mjs'
 import {chromium} from 'playwright'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -14,6 +15,7 @@ const width=worldSize(game.settings)
 assert.equal(width,448)
 const trees=state.entities.filter(e=>e.type==='tree').length
 assert.ok(trees>400)
+const soil=!!process.env.SOIL
 const dir='build/forest-'+(process.env.FOREST_RUN||'current')
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
@@ -25,11 +27,11 @@ try{
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-  await page.route('**/forest.html?frameProbe=1',route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
+  await page.route('**/forest.html?frameProbe=1*',route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
     <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
-    <style>body{margin:0}#map{display:none}</style>
+    <style>body{margin:0}#world{display:block;width:100vw;height:100vh}#map{display:none}</style>
     <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
-  await page.goto(origin+'/forest.html?frameProbe=1')
+  await page.goto(origin+'/forest.html?frameProbe=1'+(process.env.LITE?'&lite':''))
   await page.evaluate(async state=>{
     const {Scene}=await import('three')
     const {view}=await import('/view.js')
@@ -79,12 +81,20 @@ try{
       return {loaded:roots.length,drawn:ids.size,draws,triangles,fps:Number(fps.toFixed(1))}
     }
   },state)
-  for(const [name,x,z,distance] of [['grove',-156,0,24],['overview',0,0,448]]){
+  assert.deepEqual(await page.locator("#world").boundingBox(),{x:0,y:0,width:1920,height:1080})
+  const views=soil?[['detail',-150,156,12],['field',-150,156,96],['overview',0,0,448]]:
+    [['grove',-156,0,24],['overview',0,0,448]]
+  for(const [name,x,z,distance] of views){
     const sample=await page.evaluate(args=>window.measure(...args),[x,z,distance])
     console.log(browser.version(),name,{width,trees,...sample})
     assert.equal(sample.loaded,trees)
-    assert.ok(sample.drawn>=(name==='grove'?10:200)&&sample.fps>0)
-    await page.screenshot({path:dir+'/large-'+name+'.jpg',quality:94})
+    assert.ok(sample.fps>0)
+    if(!soil||name==='overview')assert.ok(sample.drawn>=(name==='grove'?10:200))
+    if(soil){
+      const png=await page.screenshot({path:dir+'/'+name+'.png'})
+      if(name!=='field')await checkSoil(page,png,name)
+    }
+    else await page.screenshot({path:dir+'/large-'+name+'.jpg',quality:94})
   }
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

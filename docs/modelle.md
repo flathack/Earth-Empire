@@ -418,4 +418,26 @@ Vergleich mit b2dcc84 bei 1920 × 1080 in Chromium 151 auf einer RTX 5070 Ti mit
 | Mittelmeer, 12 Bäume bei 24 m | 5.376 | 12.288 | 57,6 | 59,9 |
 | Mittelmeer, 420 Bäume bei 448 m | 188.160 | 188.160 | 55,3 | 59,9 |
 
-Auf der großen Karte blieben es 24 bzw. 840 Zeichenaufrufe der Bäume. Die Tabelle enthält den separaten Lauf dieser Karte. Bei gleichzeitig laufender Node-Testsuite erreichte dieselbe Version im Hain 39,9 und in der Übersicht 28,2 FPS. Die Flussmessung folgte direkt auf den belasteten Lauf. Die Stichproben erlauben keine Aussage über einen Geschwindigkeitsgewinn. In der Übersicht fällt ein wiederkehrendes Bodenmuster auf (#263).
+Auf der großen Karte blieben es 24 bzw. 840 Zeichenaufrufe der Bäume. Die Tabelle enthält den separaten Lauf dieser Karte. Bei gleichzeitig laufender Node-Testsuite erreichte dieselbe Version im Hain 39,9 und in der Übersicht 28,2 FPS. Die Flussmessung folgte direkt auf den belasteten Lauf. Die Stichproben erlauben keine Aussage über einen Geschwindigkeitsgewinn. Das in dieser Aufnahme sichtbare Bodenmuster wurde in [#263](#bodenfarben-aus-der-distanz) korrigiert.
+
+## Bodenfarben aus der Distanz
+
+Der Farbscan des Erdwegs wiederholt sich alle 2,1 m. Selbst in den verkleinerten Texturstufen bleibt ein heller Fleck sichtbar. Zum Gegenversuch wurde nur die Farbtextur der Erde auf ihre kleinste Stufe gesetzt. Die Stärke des Punktrasters sank in der ersten Messrichtung von 3,98 auf 0,19 Helligkeitsstufen. Normalkarten, Schatten und Gelände blieben dabei gleich.
+
+Beim Herauszoomen wechselt der Shader nun schrittweise von den Farbscans zu ihren mittleren Farben. Ausschlaggebend ist die Bodenfläche eines Bildpixels. Für Gras beginnt der Übergang später als für Erde. Rust liefert ein kachelbares Helligkeitsfeld aus sechs überlagerten Größenstufen. Das Feld ist gegenüber den Achsen der Scans gedreht und erstreckt sich über 47 m pro Wiederholung. Die Änderung betrifft die Darstellung. Höhenmodell, Baukoordinaten, Spielstände und Regeln bleiben unverändert.
+
+### Full-HD-Vergleich zu #263
+
+Chromium 151 mit ANGLE/Vulkan auf RTX 5070 Ti und Ryzen 7 7800X3D, 1920 × 1080. Beobachterstand Mittelmeer, 448 × 448 m, Seed 42, wie bei #262. Ausgangsstand 4434586. Pro Ansicht drei Sekunden ohne parallele Tests. Die Bilder sind verlustfreie PNG-Dateien.
+
+| Kameraabstand | Vorher | Nachher | FPS vorher | FPS nachher |
+|---|---|---|---:|---:|
+| 12 m | [Nahaufnahme](bilder/boden/detail-alt.png) | [Nahaufnahme](bilder/boden/detail.png) | 56,6 | 60,0 |
+| 96 m | [Feld](bilder/boden/field-alt.png) | [Feld](bilder/boden/field.png) | 58,8 | 59,9 |
+| 448 m | [Übersicht](bilder/boden/overview-alt.png) | [Übersicht](bilder/boden/overview.png) | 59,5 | 56,9 |
+
+Der Test misst in der Übersicht die Amplitude des ursprünglichen Rasters in zwei Richtungen pro Ausschnitt. Die 40 × 40 Pixel großen Fenster um (380, 465) und (718, 114) werden mit einem Hann-Fenster gewichtet. Auf der Helligkeitsskala von 0 bis 255 sanken die Werte von 3,98 und 3,47 auf 0,14 und 0,27 sowie von 1,82 und 1,59 auf 0,10 und 0,08. In der Nahansicht betrug die mittlere absolute Differenz benachbarter Grünwerte im Messfeld 5,30 vorher und nachher. Diese Stichproben gelten für die festgelegten Kameraansichten. Aus den kurzen Messungen nahe 60 Hz lässt sich kein Leistungsgewinn ableiten.
+
+Bei laufendem Server und den oben beschriebenen Browser-Variablen startet `SOIL=1 FOREST_RUN=boden node tests/forest-large-live.mjs` den Vergleichstest. Mit `LITE=1` wird die reduzierte Grafikstufe geprüft. Die Grenzwerte und Bildausschnitte stehen in `tests/soil-contrast.mjs`.
+
+Die reduzierte Grafikstufe rendert intern mit 1248 × 702 Pixeln und skaliert auf die volle Fenstergröße. Der Test kontrolliert die Größe der Zeichenfläche vor der Messung. In dieser Stufe sank die stärkste der vier Rasteramplituden von 2,46 auf 0,18. Der Nahkontrast blieb mit 0,834 gegenüber 0,838 nahezu gleich. Der Test fordert in beiden Grafikstufen mindestens 80 Prozent des jeweiligen Ausgangskontrasts und weniger als eine Helligkeitsstufe pro Rasteramplitude.

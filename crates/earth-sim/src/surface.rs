@@ -46,3 +46,5 @@ mod bark;
 mod keep;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod leaves;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod soil;

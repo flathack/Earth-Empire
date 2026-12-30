@@ -1,4 +1,17 @@
 import * as T from 'three'
+import {kernel} from './kernel.js'
+
+function soilMap(){
+  const ptr=kernel.soil_surface()
+  const pixels=new Uint8Array(kernel.memory.buffer,ptr,256*256).slice()
+  const map=new T.DataTexture(pixels,256,256,T.RedFormat)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}
 
 const scans=['grass_ground','grass_path_3','river_small_rocks']
 export async function groundMaterial(grain,lite){
@@ -7,7 +20,7 @@ export async function groundMaterial(grain,lite){
 
 export async function prepareGround(grain,lite){
   const loader=new T.TextureLoader()
-  const uniforms={grain:{value:grain}}
+  const uniforms={grain:{value:grain},soil:{value:soilMap()}}
   const layers=['turf','dirt','gravel']
   const maps=lite?['diff']:['diff','nor_gl','arm']
   await Promise.all(scans.flatMap((name,i)=>maps.map(async k=>{
@@ -54,6 +67,19 @@ function materialFor(uniforms,lite,dry,climate){
         vec2 bankUV=${dry?'vec2(-st.y,st.x)/5.23+breakup.xy*.073':'st/2.9'};
         vec3 grass=texture2D(turf_diff,fieldUV).rgb;
         vec3 sand=texture2D(dirt_diff,roadUV).rgb;
+        // The dirt scan has a bright centre that survives mip filtering.
+        // Fade by projected texel footprint, including at grazing angles.
+        vec2 dx=dFdx(roadUV), dy=dFdy(roadUV);
+        float footprint=sqrt(abs(dx.x*dy.y-dx.y*dy.x));
+        float distant=smoothstep(.012,.036,footprint);
+        vec2 soilUV=mat2(.8,.6,-.6,.8)*st/47.;
+        float shade=texture2D(soil,soilUV).r-.5;
+        vec3 meanSoil=textureLod(dirt_diff,roadUV,10.).rgb;
+        sand=mix(sand,meanSoil*(1.+.95*shade),distant);
+        // Keep the larger grass scan detailed longer than the road.
+        float meadow=smoothstep(.022,.056,footprint);
+        vec3 meanGrass=textureLod(turf_diff,fieldUV,11.).rgb;
+        grass=mix(grass,meanGrass*(1.+.58*shade),meadow);
         vec3 detail=texture2D(${third}_diff,bankUV).rgb;
         vec3 colour=grass*weights.x*vec3(.79,1.27,.74)+sand*weights.y*vec3(1.16,.96,.78)+detail*weights.z*${dry?'vec3(.88,1.18,.73)':'.91'};
         // Low frequency colour varies across the entire map, independent of tile UVs.
