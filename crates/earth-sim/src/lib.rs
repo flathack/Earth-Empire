@@ -33,8 +33,11 @@ pub mod navy;
 pub mod orbit;
 pub mod placement;
 pub mod plains;
+#[cfg(target_arch = "wasm32")]
+mod planning;
 pub mod production;
 pub mod progression;
+pub mod projects;
 pub mod purchases;
 pub mod save;
 pub mod scenario;

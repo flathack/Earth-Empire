@@ -1,3 +1,4 @@
+import {decide} from './planning.js'
 import {armyLevel,knownTarget,nearTown,deployment,selectTarget} from './deployment.js'
 import {purchaseOrders} from './purchases.js'
 import {ferryStats,hasRefits} from '../web/cargo.js'
@@ -173,6 +174,71 @@ function canExpand(view,player,raid,funds){
   return kernel.island_expansion_quote(...needs,reserve)
 }
 
+// Probe only the alternatives requested by Rust. Geometry uses the same
+// unsnapped world coordinates and visible obstacles as before.
+function constructionOrder({view,player,town,barracks,stable,own,workers,troops,
+  next,required,raid,crossing,resources,visible},funds){
+  const p=view.players[player]
+  const building=own.find(e=>e.buildLeft)
+  const builders=workers.filter(w=>availableWorker(w)&&
+    !own.some(e=>e.type==='farm'&&w.order?.target===e.id)).sort((a,b)=>Number(!!a.order)-Number(!!b.order))
+  const dock=crossing?.dock
+  const ferry=crossing&&ferryStats(view,player).wood
+  const projects=decide(kernel.construction_plan,{
+    epoch:p.epoch,expansion:view.settings?.profile==='AoC',tick:view.tick,wood:funds.wood,
+    workers:workers.length,troops:troops.length,builder:!!builders.length,building:!!building,
+    staffed:!!building&&workers.some(w=>w.order?.type==='build'&&w.order.target===building.id),
+    barracks:barracks.length,required,raid,stable:!!stable,stable_available:!!view.stable&&canBuildStable(p),
+    depot_price:buildPrice('settlement',p).wood,barracks_price:buildPrice('barracks',p).wood,
+    stable_price:buildPrice('stable',p).wood,
+    crossing:crossing?{short:view.settings.terrainKind===4,aboard:crossing.aboard,ships:crossing.ships.length,
+      dock:!!dock,idle:!!dock&&!dock.buildLeft&&!dock.queue.length,space:remainingPlaces(view,player,[])>0,
+      ferry,port:buildPrice('dock',p).wood}:null
+  })
+  function probe(project){
+    switch(project){
+      case 'Dock': {
+        const worker=nearest(crossing.site,workers.filter(availableWorker))
+        if(worker)return {type:'build',ids:[worker.id],kind:'dock',...crossing.site}
+        return
+      }
+      case 'Transport': return {type:'train',ids:[dock.id],kind:'transport'}
+      case 'Resume': return {type:'build',ids:[builders[0].id],target:building.id}
+      case 'Agriculture': return farmOrder(view,town,own,workers,resources,visible)
+      case 'Depot': return miningSite(view,town,workers,resources,own,visible)
+      case 'Barracks': {
+        const reserved=smallIslands(view.settings)&&barracks.length===1&&
+          miningSite(view,town,workers,resources,own,visible,true)
+        const harbour=smallIslands(view.settings)&&next&&canExpand(view,player,raid,funds)&&own.find(e=>e.type==='dock')
+        const site=siteFor(town,view,reserved,harbour)
+        if(!site)return
+        if(harbour){
+          const rank=w=>kernel.expansion_builder(!w.order,
+            resources.some(e=>e.id===w.order?.target&&e.type==='tree'))
+          builders.sort((a,b)=>rank(a)-rank(b))
+        }
+        return {type:'build',ids:[builders[0].id],kind:'barracks',...site}
+      }
+      case 'Stable': {
+        const site=siteFor(town,view)
+        if(site)return {type:'build',ids:[builders[0].id],kind:'stable',...site}
+        return
+      }
+      default: throw new Error('Unknown construction project '+project)
+    }
+  }
+  for(const project of projects){
+    const order=probe(project)
+    if(!order)continue
+    if(!order.kind)return order
+    const price=order.kind==='transport'?{wood:ferry}:buildPrice(order.kind,p)
+    const entries=Object.entries(price)
+    if(!entries.every(([key,n])=>funds[key]>=n))continue
+    for(const [key,n] of entries)funds[key]-=n
+    return order
+  }
+}
+
 export function botCommands(view,player) {
   const p=view.players[player]
   if (!p || p.resigned || view.winner!==null) return []
@@ -189,62 +255,13 @@ export function botCommands(view,player) {
   const next=advancement(p,view.settings)
   const required=next?.required??2
   const funds={...p}
-  const pay = price => {
-    const entries=Object.entries(price)
-    if (!entries.every(([key,n])=>funds[key]>=n)) return false
-    for (const [key,n] of entries) funds[key]-=n
-    return true
-  }
   const raid=town&&visible.some(e=>e.type==='soldier'&&nearTown(e,town))
   const crossing=expedition(view,town,own)
-  const building=own.find(e=>e.buildLeft)
-  if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
-    const {dock,site,ships,aboard}=crossing
-    const {wood}=ferryStats(view,player)
-    const fleet=kernel.expedition_fleet_quote(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,wood,buildPrice('dock',p).wood)
-    if(!dock&&!building){
-      const worker=nearest(site,workers.filter(availableWorker))
-      if(worker&&pay(buildPrice('dock',p)))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
-    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&remainingPlaces(view,player,result)>0&&pay({wood})){
-      result.push({type:'train',ids:[dock.id],kind:'transport'})
-    }
-  }
-  if(town&&!result.length&&!building&&workers.length){
-    const order=farmOrder(view,town,own,workers,resources,visible)
-    if(order&&(order.type==='gather'||pay(buildPrice(order.kind,p))))result.push(order)
-  }
-  const builders=workers.filter(w=>availableWorker(w)&&
-    !own.some(e=>e.type==='farm'&&w.order?.target===e.id)).sort((a,b)=>Number(!!a.order)-Number(!!b.order))
-  if(town&&!result.length&&!building&&workers.length>=4&&barracks.length>=2&&
-    funds.wood>=buildPrice('settlement',p).wood+(barracks.length<required?buildPrice('barracks',p).wood:0)){
-    const site=miningSite(view,town,workers,resources,own,visible)
-    if(site&&pay(buildPrice('settlement',p)))result.push(site)
-  }
-  if (town && !result.length && builders.length) {
-    if (building && !workers.some(e=>e.order?.type==='build' && e.order.target===building.id)) {
-      result.push({ type:'build',ids:[builders[0].id],target:building.id })
-    } else if (!building&&barracks.length<required) {
-      const reserved=smallIslands(view.settings)&&barracks.length===1&&
-        miningSite(view,town,workers,resources,own,visible,true)
-      const dock=smallIslands(view.settings)&&next&&canExpand(view,player,raid,funds)&&own.find(e=>e.type==='dock')
-      const site=siteFor(town,view,reserved,dock)
-      if(site&&pay(buildPrice('barracks',p))){
-        if(dock){
-          const rank=w=>kernel.expansion_builder(!w.order,
-            resources.some(e=>e.id===w.order?.target&&e.type==='tree'))
-          builders.sort((a,b)=>rank(a)-rank(b))
-        }
-        result.push({type:'build',ids:[builders[0].id],kind:'barracks',...site})
-      }
-    }
-  }
-
   const stable=own.find(e=>e.type==='stable')
-  // Establish a second production line after securing the age prerequisites.
-  if(view.stable&&town&&!stable&&!building&&!result.length&&!raid&&!crossing&&
-    canBuildStable(p)&&barracks.length>=Math.max(2,required)&&funds.wood>=buildPrice('stable',p).wood+buildPrice('settlement',p).wood&&builders.length&&workers.length>=4&&troops.length>=3){
-    const place=siteFor(town,view)
-    if(place&&pay(buildPrice('stable',p)))result.push({type:'build',ids:[builders[0].id],kind:'stable',...place})
+  if(town){
+    const order=constructionOrder({view,player,town,barracks,stable,own,workers,troops,
+      next,required,raid,crossing,resources,visible},funds)
+    if(order)result.push(order)
   }
   const soldiers=visible.filter(e=>e.type==='soldier')
   const enemy=town?nearest(town,soldiers):soldiers[0]

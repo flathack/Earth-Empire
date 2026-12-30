@@ -18,6 +18,16 @@ Das lokale Grundspielhandbuch nennt auf Seite 30 die drei Stufen und Mittel als 
 
 Für reproduzierbare Wiederholungen bleibt die Schwierigkeit eines gespeicherten Raums erhalten. Die AoC-Readme beschreibt bei geladenen Spielständen die Übernahme der aktuellen Einstellung. Ältere Flusswacht-Spielstände ohne Schwierigkeitsfeld verwenden Mittel. Eine Wiederholung spielt die aufgezeichneten Befehle ab. Beim Weiterspielen eines alten Spielstands trifft die aktualisierte KI neue Entscheidungen.
 
+## Bauplanung
+
+Pro Entscheidungsschritt schlägt der [Rust-Kern](../crates/earth-sim/src/projects.rs) der KI eine Reihenfolge vor. Ein benötigtes Transportboot hat bei freiem Hafen und Platz in der Bevölkerung Vorrang. Eine begonnene Baustelle ohne Arbeiter lässt die KI wieder besetzen. Bei einer offenen Baustelle beginnt sie keinen weiteren Bau.
+
+Ohne laufenden Bau prüft die KI zuerst einen nötigen Hafen und dann die Landwirtschaft. Für ein bestehendes freies Feld kann sie auch ohne Holz einen Bürger einteilen. Ab vier Bürgern und zwei Kasernen kommt ein Minenlager infrage. Fehlt für den Epochenwechsel eine weitere Kaserne, bleibt ihr Holz reserviert. Für einen Stall muss die KI zusätzlich das Holz für ein Minenlager übrig haben. Die Preise berücksichtigen Zivilisationsboni.
+
+Der [Server](../src/bot.js) sucht in der gefilterten Spielersicht nach einem freien Standort und einem passenden Arbeiter. Er zieht nur die Kosten des ersten umsetzbaren Auftrags vom Planungsbudget ab. Die normale Befehlsprüfung bleibt zuständig für die tatsächliche Abbuchung. Die freie Platzierung bleibt erhalten.
+
+Beim Port #310 lieferten 30.600 Testansichten auf Fluss, Ebene und zwei Inselkartentypen dieselben Befehle wie `14bc7e7`. Der [Regressionstest](../tests/bot-building-civ.test.js) blockiert in beiden Profilen einen Minenstandort mit einem Baum. Die KI kann dann am genauen Holzlimit den Stall bauen. Bei einem Holz weniger wartet sie.
+
 ## Kaufplanung
 
 Nach Bau- und Flottenaufträgen übergibt der Server dem [Rust-Kern](../crates/earth-sim/src/purchases.rs) das verbleibende Budget, die Angebote der eigenen Gebäude und die Kampfbewertung gegen den nächsten sichtbaren feindlichen Soldaten. Die Reihenfolge gilt für einen Entscheidungsschritt. Im Frieden zahlt zuerst das Stadtzentrum. Bei einem Angriff erhalten Stall und Kasernen Vorrang, wenn eine fertige Kaserne frei ist und die Truppe unter ihrer Zielgröße liegt.

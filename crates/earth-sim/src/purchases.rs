@@ -218,37 +218,6 @@ impl Market {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-mod wasm {
-    use super::*;
-    use std::cell::RefCell;
-    thread_local! {
-        static DATA: RefCell<Vec<u8>> = const {RefCell::new(Vec::new())};
-    }
-    #[unsafe(no_mangle)]
-    pub extern "C" fn purchase_buffer(size: u32) -> *mut u8 {
-        DATA.with_borrow_mut(|bytes| {
-            if size > 0 {
-                bytes.resize(size as usize, 0);
-            }
-            bytes.as_mut_ptr()
-        })
-    }
-    #[unsafe(no_mangle)]
-    pub extern "C" fn purchase_plan() -> u32 {
-        DATA.with_borrow_mut(|bytes| {
-            let Ok(market) = serde_json::from_slice::<Market>(bytes) else {
-                return 0;
-            };
-            bytes.clear();
-            if serde_json::to_writer(&mut *bytes, &market.plan()).is_err() {
-                return 0;
-            }
-            bytes.len() as u32
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

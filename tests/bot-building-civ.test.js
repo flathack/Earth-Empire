@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {command,createGame,withRoles} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
 import {botCommands} from '../src/bot.js'
+import {buildPrice} from '../web/construction.js'
 import {forecast} from '../src/workforce.js'
 import {expedition} from '../src/expedition.js'
 
@@ -24,7 +25,7 @@ function setup(profile,island=false){
     assert.equal(command(game,0,cmd),null)
     assert.equal(p.wood,left)
   }
-  return {game,p,own,purchase}
+  return {game,p,own,purchase,decide}
 }
 
 for(const profile of ['EE','AoC']){
@@ -44,6 +45,27 @@ for(const profile of ['EE','AoC']){
     game.entities.push({...structuredClone(own('barracks')[0]),id:game.nextId++})
     own('villager')[0].order={type:'gather',target:game.entities.find(e=>e.type==='iron').id,returning:false}
     purchase('settlement',85)
+  })
+
+  test(profile+' blocked mining site leaves the whole budget for a stable',()=>{
+    const {game,p,own,purchase,decide}=setup(profile)
+    purchase('barracks',191)
+    const barracks=own('barracks')[1]
+    Object.assign(barracks,{buildLeft:0,hp:barracks.maxHp})
+    own('villager')[0].order={type:'gather',target:game.entities.find(e=>e.type==='iron').id,returning:false}
+    game.entities.push({...own('soldier')[0],id:game.nextId++,x:-6,z:10})
+    const reserve=buildPrice('settlement',p).wood
+    const budget=buildPrice('stable',p).wood+reserve
+    const builds=wood=>decide(wood).filter(o=>o.type==='build')
+    const [site]=builds(budget)
+    assert.equal(site.kind,'settlement')
+    assert.ok(!Number.isInteger(site.x)&&!Number.isInteger(site.z))
+    game.entities.push({...game.entities.find(e=>e.type==='tree'),id:game.nextId++,x:site.x,z:site.z})
+    assert.deepEqual(builds(budget-1),[])
+    const orders=builds(budget)
+    assert.deepEqual(orders.map(o=>o.kind),['stable'])
+    assert.equal(command(game,0,orders[0]),null)
+    assert.equal(p.wood,reserve)
   })
 
   test(profile+' AI reserves a separately rounded field before buying its granary',()=>{

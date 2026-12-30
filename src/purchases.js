@@ -1,3 +1,4 @@
+import {decide} from './planning.js'
 import {kernel} from '../web/kernel.js'
 import {warriors,warriorRank,canTrainWarrior,nextWarrior} from '../web/warriors.js'
 import {populationCost} from '../web/population.js'
@@ -9,17 +10,6 @@ import {costs} from './sim.js'
 
 const resources=['food','wood','stone','gold','iron']
 const price=offer=>offer&&resources.map(k=>offer[k]??null)
-const encoder=new TextEncoder(),decoder=new TextDecoder()
-
-function decide(market){
-  const bytes=encoder.encode(JSON.stringify(market))
-  const ptr=kernel.purchase_buffer(bytes.length)
-  new Uint8Array(kernel.memory.buffer,ptr,bytes.length).set(bytes)
-  const size=kernel.purchase_plan()
-  if(!size)throw new Error('Invalid production market')
-  const result=kernel.purchase_buffer(0)
-  return JSON.parse(decoder.decode(new Uint8Array(kernel.memory.buffer,result,size)))
-}
 
 // Resolve catalogue data from an already filtered player view. Only the Rust
 // planner can spend the remaining funds or change the order of purchases.
@@ -60,7 +50,7 @@ export function purchaseOrders({view,player,town,barracks,stable,own,workers,tro
     kernel.expedition_score(damage(profile,u.object,target.object),damage(profile,target.object,u.object),u.interval,u.hp),
     price(u.price)
   ]):[]
-  const plan=decide({
+  const plan=decide(kernel.purchase_plan,{
     free,rider_places:rider?populationCost(rider.id):0,
     funds:resources.map(k=>funds[k]??0),epoch:p.epoch,workers:workers.length,strength,limit:level.limit,
     raid:!!raid,visible:!!visible.length,town:!!town,idle:!!town&&!town.queue.length,
