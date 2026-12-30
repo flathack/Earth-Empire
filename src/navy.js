@@ -1,5 +1,4 @@
 import {thirdWord} from '../web/civilizations.js'
-import {damage} from './damage.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {kernel} from '../web/kernel.js'
 import {boatPoint,hasWater} from '../web/terrain-rules.js'
@@ -39,9 +38,8 @@ export function navalStep(game,boat,byId,hostile){
   if(action===3){
     boat.shot={tick:game.tick,target:target.id}
     boat.cooldown=stats.reload
-    const victim=target.warRaft?frigates[target.frigateLevel??0].object:108
-    target.hp=game.navy===1?kernel.raft_remaining(target.hp):
-      Math.max(0,target.hp-damage(game.settings.profile,stats.object,victim,{attack:stats.attack}))
+    target.hp=kernel.naval_remaining(game.navy,level,thirdWord(p.civilization?.mask),
+      !!target.warRaft,target.frigateLevel??0,target.hp)
     if(!target.hp)boat.order=null
   }
 }

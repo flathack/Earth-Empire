@@ -1,6 +1,6 @@
 # Direkte Treffer in Rust
 
-Die [Serveranbindung](../src/damage.js) wählt die Einträge beider Objekte für das aktuelle Profil. Sie übergibt die Waffenklassen, den Prozentwert der Zielfamilie, Angriff, Rüstung und Moral an [earth-sim](../crates/earth-sim/src/damage.rs). Die [isolierten Messungen](recherche/laufzeit.md) sind die Grundlage der Rechenfolge.
+Die [Serveranbindung](../src/damage.js) wählt die Einträge beider Objekte für das aktuelle Profil. [earth-sim](../crates/earth-sim/src/damage.rs) bestimmt mit `damage_percent` den Prozentwert aus Angriffsklasse, Zielfamilie, Zielobjekt und der Kennzeichnung als Feldgeschütz. Die Sonderregeln für Reiterei und Geschütze haben Vorrang. Anschließend berechnet Rust den Schaden aus diesem Wert, Waffenklassen, Angriff, Rüstung und Moral. Die [isolierten Messungen](recherche/laufzeit.md) sind die Grundlage der Rechenfolge.
 
 1. Unbekannte oder nicht angreifbare Ziele, unzulässige Kombinationen und fehlender Angriff ergeben null.
 2. Angriff mit Waffenfaktor und Familienprozent multiplizieren. Der ungeklärte AoC-Status ist nur über den lokalen Prüfaufruf zugänglich. Ein Spielbefehl kann ihn nicht setzen.
@@ -9,6 +9,12 @@ Die [Serveranbindung](../src/damage.js) wählt die Einträge beider Objekte für
 5. Die Moral auf die erlaubte Stufe von 0 bis 10 begrenzen und den separat gerundeten Abzug von 10 Prozent je Stufe anwenden. Dadurch kann der Endwert null sein.
 
 Bei Gleichstand wird zur geraden Zahl gerundet. Ein Speerträger trifft den Keulenkämpfer mit 15 × 1,5 × 1 − 0 = 22,5 und zieht 22 Lebenspunkte ab. Die Rundung in einer vollständigen Gold-Edition-Partie bleibt offen.
+
+## Seegefechte
+
+[Der Marinekern](../crates/earth-sim/src/navy.rs) berechnet die verbleibenden Trefferpunkte. In Marineversion 1 gilt weiterhin der feste Schaden des Kriegsfloßes. Version 2 berücksichtigt die Schiffsstufe und den Angriffsbonus des Spielers. Für unbewaffnete Transporter und Fischerboote gilt das gemeinsame Zielprofil 108. Der Server verwaltet weiter den Auftrag und das sichtbare Schusssignal.
+
+Der [Regressionstest](../tests/damage-parity.test.js) prüft 139 × 139 geordnete Objektpaare mit je drei Varianten in beiden Profilen. Die 115.926 Ergebnisse stammen aus dem Projektstand `55af3b5`. Der zusätzliche Schiffstest vergleicht alle elf Angreiferstufen mit jeder bewaffneten Stufe und dem zivilen Profil, jeweils mit drei Bonusmasken und drei Ausgangswerten für Trefferpunkte. Der Vergleich mit vollständigen Referenzpartien steht noch aus.
 
 ## Berittene Bogenschützen
 

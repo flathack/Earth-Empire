@@ -167,6 +167,51 @@ pub extern "C" fn raft_remaining(hp: f64) -> f64 {
     (hp - f64::from(raft_attack())).max(0.)
 }
 
+/// Primary naval hit. A civilian boat uses the common fishing/transport
+/// combat profile (108), regardless of the passenger or fishing upgrade.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn naval_remaining(
+    revision: u32,
+    level: u32,
+    third: u32,
+    armed: bool,
+    target_level: u32,
+    hp: f64,
+) -> f64 {
+    use crate::damage::{Hit, Rounding, damage_percent};
+    if revision == 1 {
+        return raft_remaining(hp);
+    }
+    if revision != 2 || level >= frigate_count() || (armed && target_level >= frigate_count()) {
+        return hp;
+    }
+    let weapon = frigate_weapon(level);
+    let (object, family, target_weapon, armor) = if armed {
+        (
+            frigate_object(target_level),
+            frigate_family(target_level),
+            frigate_weapon(target_level),
+            frigate_armour(target_level, weapon),
+        )
+    } else {
+        (108, 9, 5, 0)
+    };
+    let hit = Hit {
+        attack: crate::civilization::civ_frigate(third, 3, frigate_attack(level)),
+        armor: armor.into(),
+        weapon: weapon as u8,
+        target_weapon: target_weapon as u8,
+        family_percent: damage_percent(frigate_class(level), family, object, false),
+        morale: 0.,
+        morale_limit: 10.,
+        rounding: Rounding::Nearest,
+        height_probe: None,
+        status_probe: false,
+        computer_percent: 100,
+    };
+    (hp - hit.damage()).max(0.)
+}
+
 /// Render tiers for deck equipment and sailors. A two metre exit margin
 /// prevents rapid toggling while a hull pitches near the threshold.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -182,6 +227,15 @@ pub extern "C" fn frigate_detail(distance: f64, lite: bool, previous: u32) -> u3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn primary_hit_respects_revision_and_hull() {
+        assert_eq!(naval_remaining(1, 0, 1 << 11, true, 0, 100.), 88.);
+        assert_eq!(naval_remaining(2, 1, 0, false, 0, 100.), 85.);
+        assert!(naval_remaining(2, 1, 1 << 11, true, 0, 100.) < 85.);
+        assert_eq!(naval_remaining(2, 10, 0, true, 0, 50.), 0.);
+        assert_eq!(naval_remaining(2, 0, 0, true, 11, 100.), 100.);
+    }
 
     #[test]
     fn deck_details_fade_in_two_stages_with_an_exit_margin() {

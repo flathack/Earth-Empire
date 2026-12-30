@@ -46,3 +46,47 @@ for(const profile of ['EE','AoC']){
     assert.equal(checksum(replay(log,1)),checksum(game))
   })
 }
+
+test('naval hits match the combat catalogue for every frigate and civilian hull',async()=>{
+  const {kernel}=await import('../web/kernel.js')
+  const {frigates,frigateStatsFor}=await import('../web/navy.js')
+  for(const profile of ['EE','AoC'])for(const third of [0,1<<11,63<<8]){
+    const player={civilization:{mask:[0,0,third]}}
+    for(const [level,ship] of frigates.entries()){
+      const {attack}=frigateStatsFor(player,level)
+      for(const [target,victim] of [...frigates,null].entries()){
+        const points=damage(profile,ship.object,victim?.object??108,{attack})
+        for(const hp of [1,attack,2100]){
+          assert.equal(kernel.naval_remaining(2,level,third,!!victim,victim?target:0,hp),
+            Math.max(0,hp-points),profile+' '+level+' vs '+target+' mask '+third)
+        }
+      }
+    }
+  }
+})
+
+// Freeze just the 55af3b5 object set. Adding units should not change these comparisons.
+const objects=[
+  1,2,5,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,
+  25,26,28,29,30,31,32,34,35,36,37,39,41,42,43,52,54,58,
+  59,60,62,63,64,91,92,96,101,102,103,104,105,106,107,108,121,136,
+  137,138,139,141,142,143,144,149,150,151,152,159,160,165,167,170,171,173,
+  174,177,179,183,186,187,191,192,193,195,197,201,203,204,205,207,216,218,
+  219,220,232,233,234,236,242,245,246,248,249,252,253,255,258,261,262,266,
+  275,277,287,296,308,311,312,324,368,512,513,602,603,657,658,673,674,676,
+  677,678,679,682,683,684,685,788,817,818,65537,65538,65539,
+]
+const matrix={
+  EE:'d7891ee297c9f7b1b61d0cfdbf8edc1235b1dae264567fa6f2acd9607d19ac64',
+  AoC:'4d8c9b4307c5d1f20a557f6adcabf74064e19923e15fa76969cffed89c8a2c89'
+}
+for(const profile of ['EE','AoC']){
+  test(profile+' damage matrix matches all ordered combat pairs from 55af3b5',()=>{
+    const hash=createHash('sha256')
+    const samples=[{}, {attack:100,armor:0}, {attack:171,armor:7,morale:3,computerDifficulty:'hard'}]
+    for(const a of objects)for(const b of objects){
+      hash.update(JSON.stringify(samples.map(opts=>damage(profile,a,b,opts))))
+    }
+    assert.equal(hash.digest('hex'),matrix[profile])
+  })
+}
