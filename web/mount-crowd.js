@@ -1,5 +1,7 @@
 import * as T from 'three'
 
+const fixed=new WeakSet()
+
 // Prepare after scene matrix propagation. Each articulated part keeps its
 // own pose. Geometry alone cannot identify team colours and hide variants.
 export function mountCrowd(scene){
@@ -21,7 +23,7 @@ function batches(scene,forest){
     if(!key)finishes.set(part.material,key={})
     let group=groups.get(key)
     if(!group){
-      group={parts:[],mesh:null}
+      group={parts:[],mesh:null,previous:forest?[]:null}
       groups.set(key,group)
     }
     group.parts.push(part)
@@ -37,7 +39,7 @@ function batches(scene,forest){
           // Rings, hidden trees and detached nodes never enter a batch.
           if(!mount.visible||mount.parent!==scene)continue
           for(const part of mount.children){
-            if((part.name==='crown'||part.name==='trunk')&&part.visible&&frustum.intersectsObject(part))collect(part)
+            if((part.name==='crown'||part.name==='trunk'||part.name==='outcrop')&&part.visible&&frustum.intersectsObject(part))collect(part)
           }
           continue
         }
@@ -53,6 +55,7 @@ function batches(scene,forest){
         mesh.removeFromParent()
         mesh.dispose()
         mesh=group.mesh=null
+        if(forest)group.previous.length=0
       }
       if(!size){
         groups.delete(key)
@@ -62,20 +65,29 @@ function batches(scene,forest){
         if(!mesh){
           const {geometry,material}=parts[0]
           mesh=group.mesh=new T.InstancedMesh(geometry,material,T.MathUtils.ceilPowerOfTwo(size))
-          if(forest)mesh.name='forest-'+parts[0].name
+          if(forest)mesh.name=parts[0].name==='outcrop'?'mineral-outcrop':'forest-'+parts[0].name
           mesh.castShadow=mesh.receiveShadow=true
           mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
           scene.add(mesh)
         }
         mesh.visible=true
+        // An unchanged sequence of fixed parts also has unchanged world
+        // transforms. A different LOD or cutaway selects a different group.
+        const reuse=forest&&group.previous.length===size&&parts.every((part,i)=>part===group.previous[i])
         mesh.count=size
         for(let i=0;i<size;i++){
-          mesh.setMatrixAt(i,parts[i].matrixWorld)
+          if(!reuse)mesh.setMatrixAt(i,parts[i].matrixWorld)
           parts[i].visible=false
           hidden.push(parts[i])
         }
-        mesh.instanceMatrix.needsUpdate=true
-        mesh.computeBoundingSphere()
+        if(!reuse){
+          mesh.instanceMatrix.needsUpdate=true
+          mesh.computeBoundingSphere()
+          if(forest){
+            group.previous.length=0
+            if(parts.every(part=>fixed.has(part)))for(const part of parts)group.previous.push(part)
+          }
+        }
       }
       parts.length=0
     }
@@ -87,4 +99,16 @@ function batches(scene,forest){
     hidden.length=0
   }
   return {prepare,restore}
+}
+
+// Natural deposits do not move after placement. Geometry, visibility,
+// selection and cutaway materials remain live while transforms stay fixed.
+// The scene is the identity parent, even during the mirror pass.
+export function fixResourcePose(node){
+  node.updateWorldMatrix(true,true)
+  node.traverse(part=>{
+    fixed.add(part)
+    part.matrixAutoUpdate=false
+    part.matrixWorldAutoUpdate=false
+  })
 }

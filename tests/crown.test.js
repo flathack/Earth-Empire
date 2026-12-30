@@ -129,3 +129,16 @@ test('forest draws only visible matching parts and restores picking, shadow cast
   crowd.prepare([],camera)
   assert.equal(batches().length,0)
 })
+
+test('the cutaway broad phase encloses every tree variant at both detail levels',()=>{
+  for(const climate of [0,1,2])for(let id=0;id<7;id++){
+    const {canopy,tips}=treeCrown(id,climate)
+    const tree=new T.Group()
+    tree.add(canopy,treeWood(id,tips,climate))
+    for(const range of [10,100]){
+      treeDetail(tree,range,false)
+      const bounds=new T.Box3().setFromObject(tree)
+      assert.ok(bounds.getBoundingSphere(new T.Sphere()).radius+bounds.getCenter(new T.Vector3()).length()<=10)
+    }
+  }
+})

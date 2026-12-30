@@ -1,6 +1,7 @@
+import {forestCrowd,fixResourcePose} from '../web/mount-crowd.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3, Raycaster, Vector3} from 'three'
+import {Box3, Raycaster, Vector3, Scene, PerspectiveCamera, Group} from 'three'
 import {outcrop} from '../web/outcrops.js'
 
 test('all mineral variants stay grounded, selectable and within the original footprint',()=>{
@@ -46,4 +47,49 @@ test('outcrops share immutable resources, and ore has variable metallic seams',(
   }
   assert.ok(metals[0]===0 && metals[1]>0 && metals[2]>metals[1])
   assert.throws(()=>outcrop('tree'),RangeError)
+})
+
+test('fixed deposits keep picking, selection and separate materials through batching and removal',()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(50,1,.1,300)
+  camera.position.set(0,0,100)
+  camera.updateMatrixWorld()
+  const crowd=forestCrowd(scene)
+  const nodes=Array.from({length:15},(_,i)=>{
+    const node=outcrop(['gold','stone','iron'][i%3],0)
+    node.position.set(3*i-21,.18*i,-2)
+    node.add(new Group())
+    scene.add(node)
+    fixResourcePose(node)
+    return node
+  })
+  const batches=()=>scene.children.filter(n=>n.name==='mineral-outcrop')
+  const [stone]=nodes[1].children
+  const mark=nodes[1].children[1]
+  const ray=new Raycaster(new Vector3(-18,10,-2),new Vector3(0,-1,0))
+  assert.ok(ray.intersectObject(stone).length)
+  scene.updateMatrixWorld(true)
+  crowd.prepare(nodes,camera)
+  assert.equal(new Set(batches().map(n=>n.material)).size,3)
+  assert.ok(batches().every(n=>n.count===5))
+  assert.equal(stone.visible,false)
+  assert.equal(mark.visible,true)
+  crowd.restore()
+  assert.equal(stone.visible,true)
+  assert.ok(ray.intersectObject(stone).length)
+  const versions=batches().map(n=>n.instanceMatrix.version)
+  crowd.prepare(nodes,camera)
+  assert.deepEqual(batches().map(n=>n.instanceMatrix.version),versions)
+  crowd.restore()
+  const reversed=[...nodes].reverse()
+  crowd.prepare(reversed,camera)
+  assert.ok(batches().every((n,i)=>n.instanceMatrix.version===versions[i]+1))
+  crowd.restore()
+  nodes[0].removeFromParent()
+  nodes[3].visible=false
+  mark.visible=false
+  crowd.prepare(nodes,camera)
+  assert.equal(batches().length,2)
+  assert.ok(nodes[6].children[0].visible)
+  crowd.restore()
+  assert.equal(mark.visible,false)
 })

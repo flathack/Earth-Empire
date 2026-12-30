@@ -35,16 +35,35 @@ try{
     <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
     <style>body{margin:0}#world{display:block;width:100vw;height:100vh}#map{display:none}</style>
     <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
+  // Insert timing boundaries in the benchmark tab only, including when
+  // comparing an older Docker image that predates this profiler.
+  if(profile)await page.route('**/view.js',async route=>{
+    const response=await route.fetch()
+    let body=await response.text()
+    for(const [marker,phase] of [['      minimap()','minimap'],['      const elapsed=(ms-flash)','postmap'],
+      ['    try{renderer.render(scene,camera)}','graph'],['    mounted.prepare(mounts,camera)','batches'],
+      ['    forest.prepare(trees,camera)','submit']]){
+      assert.ok(body.includes(marker),marker)
+      const mark="measure?.('"+phase+"');"
+      body=body.replace(marker,phase==='submit'?marker+';'+mark:mark+marker)
+    }
+    await route.fulfill({response,body})
+  })
   await page.goto(origin+'/forest.html?frameProbe=1'+(process.env.LITE?'&lite':''))
   await page.evaluate(async ({state,profile})=>{
     const {Scene,Frustum,Matrix4}=await import('three')
     const {view}=await import('/view.js')
     const {moraleZones}=await import('/morale.js')
     const canvas=document.querySelector('#world')
-    let gl,timer,active=false,start,query
+    let gl,timer,active=false,start,query,phaseStart,previous
+    const phases={},intervals=[]
     const timings=[],queries=[]
     function measure(phase,renderer){
       if(!active)return
+      const now=performance.now()
+      if(phase!=='camera')(phases[previous]??=[]).push(now-phaseStart)
+      previous=phase
+      phaseStart=now
       if(phase==='camera'){
         start=performance.now()
         gl=renderer.getContext()
@@ -71,12 +90,38 @@ try{
     client.playbackTime(state.tick,0)
     client.sync(state,[],moraleZones(state.entities,state.settings.moraleMode))
     const next=()=>new Promise(resolve=>canvas.addEventListener('earth-render',resolve,{once:true}))
-    window.measure=async(x,z,distance)=>{
+    window.checkResource=async()=>{
+      const rock=scene.children.find(n=>n.userData.type==='gold')
+      const id=rock.userData.id
+      client.center.copy(rock.position)
+      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(28/client.listener().distance)}))
+      const sync=(snapshot,ids)=>client.sync(snapshot,ids,moraleZones(snapshot.entities,snapshot.settings.moraleMode))
+      sync(state,[id])
+      await next()
+      // Camera pitch continues to settle for several frames after zoom.
+      const pick=()=>{
+        const aim=rock.position.clone()
+        aim.y+=.8
+        aim.project(eye)
+        return client.pick((1+aim.x)*innerWidth/2,(1-aim.y)*innerHeight/2).id
+      }
+      const selected=rock.children.at(-1).visible&&pick()===id
+      sync({...state,entities:state.entities.filter(e=>e.id!==id)},[])
+      await next()
+      const gone=!rock.parent&&pick()!==id
+      sync(state,[])
+      await next()
+      return {selected,gone,restored:pick()===id}
+    }
+    window.measure=async(x,z,distance,pan)=>{
       client.center.set(x,0,z)
       canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(distance/client.listener().distance)}))
       await next()
       await new Promise(resolve=>setTimeout(resolve,1500))
       const roots=scene.children.filter(n=>n.userData.type==='tree')
+      const deposits=scene.children.filter(n=>['gold','iron','stone'].includes(n.userData.type))
+      const minerals=new Set()
+      let mineralDraws=0
       // Instrument just one frame before timing. Count actual colour-pass
       // submissions, excluding shadows, reflections and selection rings.
       const ids=new Set(),restore=[],positions=new Map()
@@ -84,9 +129,10 @@ try{
       const frustum=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
       function submit(id,part){
         const key=id+':'+part
-        if(submitted.has(key))throw Error('Duplicate tree part '+key)
+        if(submitted.has(key))throw Error('Duplicate resource part '+key)
         submitted.add(key)
-        ids.add(id)
+        if(part==='outcrop')minerals.add(id)
+        else ids.add(id)
       }
       const key=m=>[12,13,14].map(i=>Math.fround(m.elements[i])).join(',')
       let triangles=0,draws=0,instances=0
@@ -96,35 +142,48 @@ try{
         mesh.onBeforeRender=function(renderer,s,camera,geometry,...args){
           hook.call(this,renderer,s,camera,geometry,...args)
           if(renderer.getRenderTarget()||!camera.isPerspectiveCamera)return
+          const rock=mesh.name==='mineral-outcrop'||mesh.name==='outcrop'
           if(root)submit(root.userData.id,mesh.name)
           else{
             const m=mesh.matrixWorld.clone()
             for(let i=0;i<mesh.count;i++){
               mesh.getMatrixAt(i,m)
-              submit(positions.get(key(m)),mesh.name.slice('forest-'.length))
+              submit(positions.get(key(m)),rock?'outcrop':mesh.name.slice('forest-'.length))
             }
-            instances+=mesh.count
+            if(!rock)instances+=mesh.count
           }
+          if(rock){mineralDraws++;return}
           triangles+=(geometry.index??geometry.attributes.position).count/3*(root?1:mesh.count)
           draws++
         }
         restore.push(()=>{mesh.onBeforeRender=hook})
       }
-      for(const root of roots){
+      for(const root of [...roots,...deposits]){
         positions.set(key(root.matrixWorld),root.userData.id)
         for(const child of root.children.slice(0,-1))child.traverseVisible(mesh=>{
           if(mesh.isMesh&&root.visible&&frustum.intersectsObject(mesh))expected.add(root.userData.id+':'+mesh.name)
           watch(mesh,root)
         })
       }
-      for(const mesh of scene.children)if(mesh.isInstancedMesh&&mesh.name.startsWith('forest-'))watch(mesh)
+      for(const mesh of scene.children)if(mesh.isInstancedMesh&&(mesh.name.startsWith('forest-')||mesh.name==='mineral-outcrop'))watch(mesh)
       await next()
       for(const reset of restore)reset()
-      if(ids.has(undefined))throw Error('Tree instance without a matching entity')
-      if(submitted.size!==expected.size||[...expected].some(k=>!submitted.has(k)))throw Error('Tree parts changed after batching')
+      if(ids.has(undefined)||minerals.has(undefined))throw Error('Resource instance without a matching entity')
+      if(submitted.size!==expected.size||[...expected].some(k=>!submitted.has(k)))throw Error('Resource parts changed after batching')
       active=profile
       let frames=0
-      const frame=()=>frames++
+      let last,minX=x,maxX=x
+      const frame=()=>{
+        const now=performance.now()
+        if(last!==undefined)intervals.push(now-last)
+        last=now
+        frames++
+        if(pan){
+          minX=Math.min(minX,client.center.x)
+          maxX=Math.max(maxX,client.center.x)
+          client.center.x=x+distance*.3*Math.sin((now-start)*Math.PI/1500)
+        }
+      }
       const start=performance.now()
       canvas.addEventListener('earth-render',frame)
       await new Promise(resolve=>setTimeout(resolve,3000))
@@ -136,7 +195,9 @@ try{
         values.sort((a,b)=>a-b)
         return [.5,.95].map(q=>Number(values[Math.floor(q*values.length)].toFixed(2)))
       }
-      const stats={}
+      const stats={intervalMs:summary(intervals),slow:intervals.filter(t=>t>25).length}
+      if(pan)stats.travel=Number((maxX-minX).toFixed(1))
+      intervals.length=0
       if(profile){
         for(let i=0;i<8;i++)await next()
         const gpu=[]
@@ -147,9 +208,14 @@ try{
           gl.deleteQuery(q)
         }
         Object.assign(stats,{frames:timings.length,cpuMs:summary(timings),gpuFrames:gpu.length,gpuMs:summary(gpu)})
+        stats.phaseMs={}
+        for(const [key,values] of Object.entries(phases)){
+          stats.phaseMs[key]=summary(values)
+          values.length=0
+        }
         queries.length=timings.length=0
       }
-      return {...stats,loaded:roots.length,drawn:ids.size,draws,instances,triangles,fps:Number(fps.toFixed(1))}
+      return {...stats,minerals:minerals.size,mineralDraws,loaded:roots.length,drawn:ids.size,draws,instances,triangles,fps:Number(fps.toFixed(1))}
     }
   },{state,profile})
   assert.deepEqual(await page.locator("#world").boundingBox(),{x:0,y:0,width:1920,height:1080})
@@ -158,21 +224,31 @@ try{
   const xy=seed===42&&mapSize===5?[-156,0]:[center('x'),center('z')]
   const views=soil?[['detail',-150,156,12],['field',-150,156,96],['overview',0,0,width]]:
     [['grove',...xy,24],['overview',0,0,width]]
+  if(process.env.FOREST_PAN)views.push(['pan',0,0,width*.7])
   for(const [name,x,z,distance] of views){
-    const sample=await page.evaluate(args=>window.measure(...args),[x,z,distance])
-    console.log(browser.version(),name,{seed,width,trees,...sample})
+    const sample=await page.evaluate(args=>window.measure(...args),[x,z,distance,name==='pan'])
+    console.log(JSON.stringify({browser:browser.version(),name,seed,width,trees,...sample}))
     assert.equal(sample.loaded,trees)
     assert.ok(sample.fps>0)
+    if(name==='pan'){
+      assert.ok(sample.travel>width*.4)
+      continue
+    }
     if(!soil||name==='overview')assert.ok(sample.drawn>=(name==='grove'?10:200))
     if(name==='overview'){
       assert.ok(sample.instances>=sample.drawn)
       assert.ok(sample.draws<=40)
+      assert.ok(sample.minerals>60&&sample.mineralDraws<=24)
     }
     if(soil){
       const png=await page.screenshot({path:dir+'/'+name+'.png'})
       if(name!=='field')await checkSoil(page,png,name)
     }
     else await page.screenshot({path:dir+'/large-'+name+'.jpg',quality:94})
+  }
+  if(process.env.FOREST_CHECK){
+    const status=await page.evaluate(()=>window.checkResource())
+    assert.deepEqual(status,{selected:true,gone:true,restored:true})
   }
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

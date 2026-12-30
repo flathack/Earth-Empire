@@ -67,3 +67,32 @@ FOREST_PROFILE=1 FOREST_SEED=7 FOREST_RUN=titan FOREST_SIZE=7 node tests/forest-
 ```
 
 Auf [Titanisch](bilder/modelle/wald337/titan.jpg) mit 2.171 geladenen Bäumen und 1.781 gezeichneten Bäumen waren ebenfalls 14 Aufrufe nötig. Bei 52,5 FPS lag die CPU-Zeit bei 12,3 / 20,7 ms und die GPU-Zeit bei 1,29 / 1,31 ms. Im Hain wurden 56,3 FPS erreicht. Weitere Optimierung und Messungen bei Kamerafahrten sind unter #338 offen.
+
+## Rohstoffe und Kamerafahrten
+
+Für #338 bleiben die Weltmatrizen der Bäume und Mineralvorkommen nach ihrer Platzierung fest. Die Ansicht darf weiterhin Detailstufe, Markierung und Material wechseln. Vor der genauen Schnittprüfung eines Baumes prüft die automatische Sicht, ob überhaupt eine Sichtlinie durch die umschließende Kugel läuft. Alle 21 Baumformen sind in beiden Detailstufen auf diesen Radius geprüft. Die Sichtregeln des Servers und die freie Platzierung bleiben unverändert.
+
+Ab 80 m zeichnet der Browser auch Gold, Eisen und Stein in Gruppen mit gleichem Material und gleicher Geometrie. Bleibt die Reihenfolge der festen Teile gleich, kann er Instanzmatrizen und räumliche Grenzen weiterverwenden. Bei einem Wechsel des Materials, der Geometrie oder der Gruppenmitglieder erfolgt die Zuordnung neu. Der Browsertest vergleicht alle tatsächlich gezeichneten Teile mit der erwarteten Menge im Kameravolumen und prüft die Auswahl eines Goldvorkommens vor und nach Entfernen und Wiederherstellen im Beobachterstand.
+
+### Messungen
+
+[24 Einzelmessungen](bench/resources338.jsonl) auf GPU 0 mit Chromium 151.0.7922.34, RTX 5070 Ti, Ryzen 7 7800X3D, 1920 × 1080, ANGLE/Vulkan. Die Vergleichsfassung 86390ad lief auf demselben Rechner. Pro Stand, Karte und Ansicht lief eine Messung über drei Sekunden. Die maximale beobachtete SM-Last eines anderen Prozesses auf dieser GPU betrug 11 bzw. 10 Prozent. CPU-Last und Taktraten wechselten. Während der Vergleichsreihe lief zeitweise auch der Docker-Build. Diese kurzen Läufe belegen keine dauerhafte Mindestbildrate.
+
+| Größe und Startwert | Hain FPS | Übersicht FPS | Kamerafahrt FPS | p95 Bildabstand der Fahrt | Aufrufe für Mineralien in der Übersicht alt → neu |
+|---|---:|---:|---:|---:|---:|
+| 768 m, 42 | 60,0 | 60,0 | 59,9 | 18,2 ms | 371 → 12 |
+| 768 m, 7 | 59,9 | 59,9 | 59,9 | 18,0 ms | 365 → 12 |
+| 1024 m, 42 · [alt](bilder/modelle/gross338/42-base.jpg) · [neu](bilder/modelle/gross338/42-final.jpg) | 56,7 | 59,7 | 60,0 | 19,5 ms | 669 → 12 |
+| 1024 m, 7 · [alt](bilder/modelle/gross338/7-base.jpg) · [neu](bilder/modelle/gross338/7-final.jpg) | 60,0 | 59,9 | 60,0 | 20,9 ms | 657 → 12 |
+
+Bei 2.171 geladenen Bäumen und Startwert 7 sank der Median der Hauptthreadzeit in der Übersicht von 11,8 auf 6,9 ms. Davon entfielen 4,9 → 1,9 ms auf die Sichtprüfung, 2,2 → 1,1 ms auf die Vorbereitung des Szenengraphen, 0,5 → 0,5 ms auf die Entitätsanimation und unter 0,1 ms auf die Minikarte. Die GPU-Zeit stieg von 1,45 auf 1,65 ms. Die Zahl der gezeichneten Rohstoffe blieb gleich. Die vier Hainbilder waren pixelgleich, der größte normierte mittlere Farbunterschied der Übersichtsbilder betrug 0,000238.
+
+Die Fahrt folgt einer Sinuskurve über 322,6 bzw. 430,1 m bei 70 % Kartenbreite als Kameradistanz. Die Zeitwerte in den Feldern mit Endung `Ms` sind Median und p95. `slow` zählt Bildabstände über 25 ms. `scene` erfasst die Sichtprüfung, `graph` die Vorbereitung bis zur Gruppierung, `batches` die Gruppenbildung, `submit` den restlichen Rendervorgang und `terrain` die Geländeaktualisierung inklusive Spiegelpass. Die Minikarte zeigt eine feste Momentaufnahme ohne neue Serverupdates.
+
+Mit derselben NVIDIA-Umgebung wie oben auf einem laufenden Docker-Server ausführen. Für Kolossal `FOREST_SIZE=6` setzen. Für den Vergleich mit 86390ad das unbenannte erste Kind jedes Mineralvorkommens im Test als `outcrop` markieren und einen Aufruf pro sichtbarem Vorkommen erwarten.
+
+```sh
+FOREST_PROFILE=1 FOREST_PAN=1 FOREST_CHECK=1 FOREST_SIZE=7 FOREST_SEED=7 FOREST_RUN=titan node tests/forest-large-live.mjs
+```
+
+Der Hain auf Titanisch mit Startwert 42 blieb unter dem Ziel. Ein separater Funktionstest bei parallel laufenden Node-Tests erreichte im Hain mit Startwert 7 nur 49,4 FPS. #338 bleibt für die Nahansicht offen. #339 untersucht, ob sich bei reinen Landansichten der Spiegelpass einsparen lässt.

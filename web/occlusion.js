@@ -103,6 +103,21 @@ export function occlusion(){
   function obscures(node,state,camera){
     // Refit visible parts for building phases and roof detail levels.
     if(!frustum.intersectsSphere(state.outer))return false
+    // A mature tree fits inside the existing ten metre sphere, for
+    // either LOD. Reject clear sight lines before refitting both meshes.
+    if(node.userData.type==='tree'){
+      line.start.copy(camera.position)
+      let candidate=false
+      for(let i=0;i<count;i++){
+        line.end.copy(targets[i])
+        if(line.closestPointToPoint(state.outer.center,true,nearest)
+          .distanceToSquared(state.outer.center)<=state.outer.radius**2){
+          candidate=true
+          break
+        }
+      }
+      if(!candidate)return false
+    }
     const box=state.box.makeEmpty()
     state.parts.length=0
     node.updateWorldMatrix(true,true)

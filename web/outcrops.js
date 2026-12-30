@@ -188,6 +188,7 @@ export function outcrop(type,id=0){
   if(!rocks.has(seed))rocks.set(seed,geometry(seed))
   const root=new T.Group()
   const mesh=new T.Mesh(rocks.get(seed),mineral(type))
+  mesh.name='outcrop'
   mesh.castShadow=mesh.receiveShadow=true
   root.add(mesh)
   return root

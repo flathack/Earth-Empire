@@ -12,7 +12,7 @@ import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
 import {activeTemple,hurricaneOf,targetedSpell,invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
-import {forestCrowd,mountCrowd} from './mount-crowd.js'
+import {fixResourcePose,forestCrowd,mountCrowd} from './mount-crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
 import {worldSize,isGenerated,terrainHeight} from './terrain-rules.js'
@@ -76,6 +76,7 @@ export async function view(canvas,map,onRecovered,measure){
   const drawCrowd=crowd(scene),figures=[]
   const mounted=mountCrowd(scene),mounts=[]
   const forest=forestCrowd(scene),trees=[]
+  const minerals=new Set(['stone','iron','gold'])
   scene.onBeforeRender=(_,world,eye)=>{
     if(eye!==camera)return
     drawCrowd(figures)
@@ -443,6 +444,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
+        if(e.type==='tree'||minerals.has(e.type))fixResourcePose(node)
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
       const node=nodes.get(e.id)
@@ -890,6 +892,10 @@ export async function view(canvas,map,onRecovered,measure){
         else if(e.type==='tree'){
           treeDetail(node,camera.position.distanceTo(node.position),lite)
           if(distance>=80)trees.push(node)
+        }
+        else if(minerals.has(e.type)){
+          if(distance>=80)trees.push(node)
+          continue
         }
         else if(e.type==='berries')berryDetail(node,camera.position.distanceTo(node.position),lite)
         else if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
