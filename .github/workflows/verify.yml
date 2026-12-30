@@ -101,6 +101,7 @@ jobs:
       - run: LITE=1 node tests/fort-research.mjs
       - run: LITE=1 PROFILE=EE node tests/forts.mjs
       - run: LITE=1 PROFILE=AoC node tests/forts.mjs
+      - run: node tests/startup.mjs
       - run: node tests/context.mjs
       - if: always()
         run: docker compose logs && docker compose down -v

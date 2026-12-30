@@ -47,6 +47,7 @@ import {teamRoom,outcome,onlineCount} from './team-room.js'
 import {friendly} from './diplomacy.js'
 import {tributeDialog} from './tribute-ui.js'
 import {view} from './view.js'
+document.documentElement.dataset.gameStarted='true'
 const $=id=>document.getElementById(id)
 const canvas=$('world'),lobby=$('lobby')
 const params=new URLSearchParams(location.search)

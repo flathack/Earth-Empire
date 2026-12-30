@@ -159,6 +159,7 @@ async function run(profile,lang,epoch,unit,buildingHp){
     assert.deepEqual(errors,[])
     console.log(profile,lang,'stable at',x,z,unit,'and stock verified after training, reload passed')
   }catch(error){
+    if(errors.length)console.error(errors)
     await snap('error').catch(()=>{})
     throw error
   }finally{await page.close()}

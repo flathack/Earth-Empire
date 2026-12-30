@@ -323,5 +323,38 @@
     <button id="resign-yes">Aufgeben</button>
   </div>
 </dialog>
-<script type="module" src="/main.js"></script>
+<script type="module">
+  // A network change can interrupt any module, including the entry point.
+  // The failed imports are cached for this document. Retry once with a new
+  // document, only before main has begun to initialise a room.
+  const retry=history.state?.earthRetry===true
+  function mark(earthRetry){
+    history.replaceState({...history.state,earthRetry},'')
+  }
+  try{
+    await import('/main.js')
+    if(retry)mark(false)
+  }catch(error){
+    console.error(error)
+    const lost=document.getElementById('lost')
+    if(lost.hidden&&!document.documentElement.hasAttribute('data-game-started')){
+      const lang=new URLSearchParams(location.search).get('lang')
+      let en=lang==='en'
+      if(!lang){try{en=localStorage.getItem('language')==='en'}catch{}}
+      const notice=document.getElementById('notice')
+      if(!retry&&error instanceof TypeError){
+        mark(true)
+        notice.textContent=en?'Download interrupted. Retrying…':'Laden unterbrochen. Neuer Versuch …'
+        setTimeout(()=>location.reload(),1000)
+      }else{
+        notice.hidden=true
+        lost.querySelector('p').textContent=en?'Could not load game files.':'Spieldateien konnten nicht geladen werden.'
+        const button=document.getElementById('reload')
+        button.textContent=en?'Try again':'Erneut versuchen'
+        button.onclick=()=>{mark(false);location.reload()}
+        lost.hidden=false
+      }
+    }else throw error
+  }
+</script>
 </html>

@@ -178,3 +178,13 @@ Stand `73b40c8`, Ryzen 7 7800X3D, ein isolierter Container je Profil. Acht lokal
 | AoC | 10,072 s | 14 917 280 B | 101,34 / 103,99 ms | 379 ms | 34,7 / 49,4 MiB |
 
 Pro Platz fallen rund 186 kB je Spielsekunde an. Die Messung erfasst eine kleine Startpartie. Interne Tickdauer, langfristiger Speicherverlauf, Netzwerkverkehr bei großen Armeen, KI und Bildzeiten bleiben in #88 offen.
+
+## Unterbrochener Browserstart
+
+Beim Neuerstellen des Containers mit Docker Compose meldete Chromium 151 nach erfolgreicher HTTP-Gesundheitsprüfung für 39 Anfragen `ERR_NETWORK_CHANGED`. Die erste betraf ein importiertes JavaScript-Modul. Der Client kam nie zum WebSocket. Das ist von einem Grafikverlust oder einer unterbrochenen Partie zu unterscheiden.
+
+Der Startcode in [index.html](../web/index.html) lädt die Anwendung dynamisch. Ein `TypeError` vor Beginn von [main.js](../web/main.js) löst nach einer Sekunde einmalig ein Neuladen aus. Das schließt auch andere frühe Typfehler ein, da der Browser die genaue Netzwerkursache im Skript nicht zuverlässig mitteilt. Ein Eintrag in `history.state` begrenzt die Wiederholung. Scheitert der Import erneut, zeigt der Client eine manuelle Wiederholung an. Ein bereits gestartetes Spiel und der eigene WebGL-Fehlerdialog bleiben davon ausgenommen.
+
+Mit laufendem Docker-Server simuliert `node tests/startup.mjs` einen unterbrochenen Download von view.js und jeweils zwei Unterbrechungen bei main.js und earth_sim.wasm. Der Test prüft die Sprache, die Raumadresse, einen einzigen Beitritt und das Ende des automatischen Neuversuchs. `node tests/context.mjs` prüft separat die Wiederherstellung des Grafikkontexts.
+
+Vier echte Containerwechsel mit `docker compose up -d --force-recreate` in einem isolierten Testprojekt und neuem Browser direkt ab erfolgreichem Abruf von /health erreichten den Online-Status in 1.711, 1.573, 1.627 und 1.574 ms ab Beginn der Navigation. Chromium 151, RTX 5070 Ti, Vulkan, 1280 × 800. Keiner dieser vier Läufe meldete einen erneuten Netzwerkwechsel. Die kontrollierten Abbrüche im Browsertest decken den Fehlerfall ab.
