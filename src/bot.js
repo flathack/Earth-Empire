@@ -1,3 +1,4 @@
+import {armyLevel,knownTarget,nearTown,deployment,selectTarget} from './deployment.js'
 import {warriors,warriorRank,canTrainWarrior,nextWarrior} from '../web/warriors.js'
 import {population} from '../web/population.js'
 import {ferryStats,hasRefits} from '../web/cargo.js'
@@ -19,18 +20,6 @@ import { costs, hostile } from './sim.js'
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const nearest = (from,items) => items.reduce((best,e) =>
   !best || distance(from,e)<distance(from,best) ? e : best, null)
-const defenceRadius=kernel.defence_radius()
-const threat = { soldier:0, priest:0, prophet:0, villager:1, barracks:2, stable:2, archery:2, siege:2, temple:2, boat:2, house:3, town:3, capital:3, hospital:3, dock:3, settlement:4, granary:4, university:4, farm:5 }
-
-// Manual p. 30 describes Medium as the default. AoC readme_aoc.txt
-// (Difficulty Settings) specifies relative aggression and frequency. Neither
-// source nor the extracted unit AI transitions gives strategic wave timings.
-// These 10 Hz river-scenario timings and army sizes are provisional for both
-// profiles. They do not alter economic costs or the rate of production.
-const easy={launch:900,limit:8}
-const medium={launch:600,limit:10}
-const hard={launch:300,limit:14}
-
 const smallIslands=settings=>isGenerated(settings)&&settings.terrainKind===5
 const depotRadius=footprint({type:'settlement',owner:0})
 const barracksRadius=footprint({type:'barracks',owner:0})
@@ -151,9 +140,7 @@ function explore(view,origin,units,patrol) {
 }
 
 function focus(result,army,visible,island) {
-  const rank=e=>threat[e.type]??5
-  const priority=Math.min(...visible.map(rank))
-  const first=nearest(army[0],visible.filter(e=>rank(e)===priority))
+  const first=selectTarget(army[0],visible)
   const target=first&&island?breachTarget(island,army,first):first
   if (!target) return
   const ids=army.filter(e=>e.order?.type!=='attack' || e.order.target!==target.id).map(e=>e.id)
@@ -162,36 +149,20 @@ function focus(result,army,visible,island) {
 
 function deploy(result,view,{level,patrol,army,town,barracks,enemies,visible}) {
   if (!army.length) return
-  const nearby=town&&level!==medium?visible.filter(e=>distance(e,town)<=defenceRadius):[]
-  if (level===easy && town) {
-    // Defend immediately, otherwise keep a guard and dispatch occasional
-    // waves. Existing attacks finish before the next target is considered.
-    if (nearby.length) return focus(result,army,nearby)
-    if (view.tick<level.launch || view.tick%(visible.length?30:100)!==0) return
-    const guard=army.length>2?nearest(town,army):null
-    army=army.filter(e=>e!==guard&&e.order?.type!=='attack')
-    if (!army.length) return
-  }
-  if (visible.length) {
-    // Avoid pulling the entire assault back across the river to chase a
-    // single raider. Split only if there are also confirmed targets ahead.
-    if (level===hard && army.length>=4 && nearby.length && nearby.length<visible.length) {
-      const field=visible.filter(e=>!nearby.includes(e))
-      const ordered=army.slice().sort((a,b)=>distance(a,town)-distance(b,town))
-      const defenders=Math.min(Math.floor(army.length/2),nearby.length+1)
-      focus(result,ordered.slice(0,defenders),nearby)
-      focus(result,ordered.slice(defenders),field)
-    } else focus(result,army,visible)
-  } else if (view.tick>=level.launch || !town) {
-    const ready=army.filter(e=>!e.order)
-    if (ready.length) {
-      const origin=town??barracks[0]??army[0]
-      const goal=nearest(ready[0],enemies) ?? explore(view,origin,ready,patrol)
-      if(!goal)return
-      const move={type:'move',ids:ready.map(e=>e.id),x:goal.x,z:goal.z}
-      if (level===hard) move.engage=true
-      result.push(move)
-    }
+  const {mission,main,field,home,away}=deployment(level,view.tick,town,army,visible)
+  if(!main.length)return
+  if(mission==='split'){
+    focus(result,main,home)
+    focus(result,field,away)
+  }else if(mission==='attack'||mission==='defend'){
+    focus(result,main,mission==='defend'?home:visible)
+  }else if(mission==='scout'||mission==='advance'){
+    const origin=town??barracks[0]??army[0]
+    const goal=nearest(main[0],enemies)??explore(view,origin,main,patrol)
+    if(!goal)return
+    const move={type:'move',ids:main.map(e=>e.id),x:goal.x,z:goal.z}
+    if(mission==='advance')move.engage=true
+    result.push(move)
   }
 }
 
@@ -207,8 +178,7 @@ function canExpand(view,player,raid,funds){
 export function botCommands(view,player) {
   const p=view.players[player]
   if (!p || p.resigned || view.winner!==null) return []
-  const difficulty=view.settings?.difficulty
-  const level=difficulty==='easy'?easy:difficulty==='hard'?hard:medium
+  const level=armyLevel(view.settings?.difficulty)
   const own=view.entities.filter(e=>e.owner===player)
   const town=own.find(e=>isTown(e.type))
   const barracks=own.filter(e=>e.type==='barracks')
@@ -227,7 +197,7 @@ export function botCommands(view,player) {
     for (const [key,n] of entries) funds[key]-=n
     return true
   }
-  const raid=town&&visible.some(e=>e.type==='soldier'&&distance(e,town)<=defenceRadius)
+  const raid=town&&visible.some(e=>e.type==='soldier'&&nearTown(e,town))
   const crossing=expedition(view,town,own)
   const building=own.find(e=>e.buildLeft)
   if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
@@ -356,10 +326,10 @@ export function botCommands(view,player) {
   if(town)assignWork({view,player,town,barracks,troops,workers,orders:result,
     limit:level.limit,troop,offers,next},funds,resources)
   const army=!town && !troops.length ? workers : troops
-  if(crossing)islandOrders(result,view,crossing,army,visible.filter(e=>e.type in threat),level.launch,
+  if(crossing)islandOrders(result,view,crossing,army,visible.filter(knownTarget),level.launch,
     (orders,units,goals)=>focus(orders,units,goals,view),
     (units,local,patrol)=>deploy(result,view,{level,patrol,army:units,barracks:[],visible:[],
-      enemies:enemies.filter(e=>e.remembered&&e.type in threat&&local(e))}))
+      enemies:enemies.filter(e=>e.remembered&&knownTarget(e)&&local(e))}))
   else deploy(result,view,{level,army,town,barracks,enemies,visible})
   return result
 }

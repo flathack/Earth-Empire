@@ -89,8 +89,8 @@ for(const profile of ['EE','AoC'])test(profile+' visible soldiers change regular
   assert.ok(!fallback||fallback.kind!=='barbarian')
 })
 
-test('outnumbered wounded soldiers return to their beach while the guard defends home',()=>{
-  const {game,fog}=match('EE',5)
+for(const profile of ['EE','AoC'])test(profile+' outnumbered wounded soldiers return to their beach while the guard defends home',()=>{
+  const {game,fog}=match(profile,5)
   const view=structuredClone(playerView(game,1,fog[1]))
   const own=view.entities.filter(e=>e.owner===1)
   const town=own.find(e=>e.type==='town')
@@ -585,3 +585,31 @@ test('breaching requires visible enemy cover, an idle party and no open route or
   attacker.unit='composite-bow'
   assert.equal(target(),defender)
 })
+
+for(const profile of ['EE','AoC'])for(const terrainKind of [4,5]){
+  test(profile+' island '+terrainKind+' visible raid changes recruitment without diverting the dock builder',()=>{
+    const game=withRoles(createGame(2,{profile,startEpoch:5,stock:'deathmatch',terrainKind,
+      mapType:'generated',difficulty:'hard',mapSize:0,seed:42}),['computer','human'])
+    const town=game.entities.find(e=>e.type==='town'&&e.owner===0)
+    const raider=game.entities.find(e=>e.type==='soldier'&&e.owner===1)
+    const unseen=playerView(game,0,updateVision(game)[0],false)
+    assert.ok(!unseen.entities.some(e=>e.id===raider.id))
+    assert.ok(botCommands(unseen,0).some(c=>c.type==='train'&&c.kind==='phalanx'))
+    Object.assign(raider,{x:town.x+4,z:town.z,unit:'phalanx'})
+    const fog=updateVision(game)
+    const data={game,fog,replay:recordFrom(game,fog)}
+    runComputers(data,(state,seat,cmd)=>{
+      assert.equal(command(state,seat,cmd),null)
+      return null
+    })
+    const orders=data.replay.orders.map(o=>o.cmd)
+    const builder=orders.find(c=>c.type==='build'&&c.kind==='dock').ids[0]
+    const workers=orders.filter(c=>c.type==='gather').flatMap(c=>c.ids)
+    assert.equal(new Set(workers).size,3)
+    assert.ok(!workers.includes(builder))
+    assert.ok(orders.some(c=>c.type==='train'&&c.kind==='barbarian'))
+    assert.ok(orders.some(c=>c.type==='attack'&&c.target===raider.id))
+    step(game)
+    assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+  })
+}

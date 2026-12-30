@@ -4,11 +4,33 @@ import {chromium} from 'playwright'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {checkSave,interval} from '../src/saves.js'
+import {playerView} from '../src/visibility.js'
 import {checksum,replayCursor} from '../src/replay.js'
 
 const {EARTH_URL,EARTH_FORT_CONTAINER,CHROMIUM_PATH,GPU}=process.env
 assert.ok(EARTH_URL&&EARTH_FORT_CONTAINER,'Specify the test container and its URL')
-const until=3*interval
+const until=4*interval
+
+function verifyDeployment(game,replay){
+  assert.equal(game.settings.difficulty,'hard')
+  assert.equal(game.settings.speed,2)
+  assert.equal(game.settings.mapType??'river','river')
+  const orders=replay.orders.filter(entry=>entry.player===1&&entry.seq===null)
+  const wave=orders.find(entry=>entry.cmd.type==='move')
+  const attack=orders.find(entry=>entry.cmd.type==='attack')
+  assert.equal(wave?.tick,300)
+  assert.equal(wave.cmd.engage,true)
+  assert.ok(attack?.tick>wave.tick&&attack.tick<until)
+  const seek=replayCursor(replay)
+  const army=seek(wave.tick).game.entities.filter(e=>e.owner===1&&e.type==='soldier')
+  assert.ok(army.length>1)
+  assert.deepEqual(wave.cmd.ids,army.map(e=>e.id))
+  const contact=seek(attack.tick)
+  const view=playerView(contact.game,1,contact.fog[1],false)
+  assert.ok(view.entities.some(e=>e.id===attack.cmd.target&&e.owner===0&&!e.remembered))
+  assert.ok(attack.cmd.ids.some(id=>wave.cmd.ids.includes(id)))
+  console.log(game.settings.profile,'wave',wave.tick,'soldiers',army.length,'attack',attack.tick)
+}
 
 function verify(saved,profile){
   checkSave(saved)
@@ -16,6 +38,7 @@ function verify(saved,profile){
   assert.ok(saved.solo&&game.tick>=until)
   assert.equal(game.settings.profile,profile)
   assert.equal(saved.seats[1],'computer')
+  verifyDeployment(game,replay)
   const seek=replayCursor(replay)
   const assigned=new Set(),paid=new Set()
   let cursor=seek(0),index=0

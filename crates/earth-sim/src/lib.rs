@@ -14,6 +14,7 @@ pub mod cutaway;
 pub mod damage;
 pub mod deck;
 pub mod defence;
+pub mod deployment;
 pub mod diplomacy;
 pub mod faith;
 pub mod fishing;
