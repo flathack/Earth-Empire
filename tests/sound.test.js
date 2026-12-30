@@ -191,7 +191,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
   const manifest=JSON.parse(readFileSync(new URL('../web/audio/manifest.json',import.meta.url),'utf8'))
   assert.equal(manifest.version,1)
   assert.equal(manifest.voices.length,4)
-  assert.equal(manifest.recordings.length,20)
+  assert.equal(manifest.recordings.length,22)
   assert.match(manifest.generator.name,/Piper/)
   const check=entries=>{
     for(const entry of entries){
@@ -210,7 +210,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
     assert.match(voice.modelSource,/huggingface\.co\/rhasspy\/piper-voices/)
   }
   assert.deepEqual(manifest.recordings.map(entry=>entry.kind).sort(),
-    ['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','transport','ui','warship','work'])
+    ['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','submarine','torpedo','transport','ui','warship','work'])
   for(const recording of manifest.recordings)assert.match(recording.source,/instrument/i)
   check(manifest.voices)
   check(manifest.recordings)

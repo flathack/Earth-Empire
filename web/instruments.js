@@ -18,7 +18,7 @@ export function instruments(context){
   function bell(f){
     return buffer(.48,t=>(.38*tone(f,t)+.12*tone(2.01*f,t)+.06*tone(3.08*f,t))*Math.exp(-10*t))
   }
-  let wind=0,wash=0,boom=0,hull=0,wake=0,splash=0,rumble=0,wood=0,step=0,storm=0,crackle=0
+  let propeller=0,air=0,wind=0,wash=0,boom=0,hull=0,wake=0,splash=0,rumble=0,wood=0,step=0,storm=0,crackle=0
   const ambient=buffer(7,(t,n)=>{
     wind=.982*wind+.018*n
     return wind*(.6+.24*tone(2/7,t)+.12*tone(5/7,t))
@@ -120,5 +120,16 @@ export function instruments(context){
         out+=g*Math.min(1,u*45)*Math.exp(-3.2*u)*(tone(f,u)+.36*tone(2*f,u)+.18*tone(3.003*f,u))
       }
       return out
+    }),
+    submarine:buffer(.9,(t,n)=>{
+      propeller=.965*propeller+.035*n
+      const blade=.68+.32*tone(6,t)
+      return Math.sin(Math.PI*t/.9)*blade*(.62*propeller+.16*tone(82,t)+.065*tone(164,t))
+    }),
+    torpedo:buffer(.72,(t,n)=>{
+      air=.82*air+.18*n
+      const launch=.42*tone(146-60*t,t)*Math.exp(-14*t)
+      const trail=(.48*air+.12*tone(340+160*t,t))*Math.min(1,t*18)*Math.exp(-3.8*t)
+      return launch+trail
     })}
 }

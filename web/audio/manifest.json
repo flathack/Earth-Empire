@@ -176,6 +176,20 @@
       "sha256": "c16477ba18dffce5058f7092b037a5559e429b0345b1ec14b764cf196ea6f9e5"
     },
     {
+      "file": "submarine.ogg",
+      "kind": "submarine",
+      "source": "web/instruments.js: Gedämpfter Schraubenlauf mit pulsierendem Tiefton",
+      "bytes": 8283,
+      "sha256": "7b8ab8bde01d92478c7d656eb4eaec2116a37485ed0cc61d30d682ffad7e838d"
+    },
+    {
+      "file": "torpedo.ogg",
+      "kind": "torpedo",
+      "source": "web/instruments.js: Druckimpuls mit aufsteigendem Antriebston und Wasserrauschen",
+      "bytes": 7571,
+      "sha256": "e4b1baa1019924fc572ee2f388f758b45545111f6effdfdac25310b4d925be0c"
+    },
+    {
       "file": "transport.ogg",
       "kind": "transport",
       "source": "web/instruments.js: Tieferer Ruderschlag mit Wasserrauschen für das Transportboot",

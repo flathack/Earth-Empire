@@ -1,3 +1,4 @@
+import {sounds} from '../web/sound-events.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {concealed} from '../src/emissaries.js'
@@ -121,5 +122,30 @@ test('hunter scouting of surface boats uses its own hull sight even after restor
       assert.equal(!!lookup(packet,scout.id),offset===0)
       assert.equal(lookup(packet,target.id).shot?.target,offset===0?scout.id:undefined)
     }
+  }
+})
+
+test('only detected hunters emit propeller and torpedo events in player views',()=>{
+  const listener={x:0,z:0,distance:20,yaw:0}
+  for(const [hunterLevel] of hunters.entries()){
+    const {game,target,scout}=setup()
+    game.tick=6
+    target.hunterLevel=hunterLevel
+    scout.warRaft=true
+    scout.frigateLevel=5
+    const frame=()=>playerView(game,0,updateVision(game)[0])
+    const before=frame()
+    game.tick=7
+    const fired=frame()
+    assert.deepEqual(sounds(before,fired,0,listener).map(s=>s.kind),['torpedo'])
+    game.tick=8
+    target.x=.5
+    assert.deepEqual(sounds(fired,frame(),0,listener).map(s=>s.kind),['submarine'])
+    target.shot.tick=8
+    delete scout.warRaft
+    delete scout.frigateLevel
+    const lost=frame()
+    assert.equal(lookup(lost,target.id),undefined)
+    assert.deepEqual(sounds(fired,lost,0,listener),[])
   }
 })

@@ -88,7 +88,7 @@ async function run(lang){
   assert.deepEqual(repeats.slice(0,2),repeats.slice(2))
   assert.equal(repeats[3],voiceDuration)
   const paths=assets.map(([path,status])=>status===200&&path)
-  for(const name of ['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','transport','ui','warship','work'])
+  for(const name of ['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','submarine','torpedo','transport','ui','warship','work'])
     assert.ok(paths.includes('/audio/'+name+'.ogg'),JSON.stringify({missing:name,assets}))
   assert.ok(paths.includes('/audio/voice-'+lang+'-complete.ogg'),JSON.stringify(assets))
   assert.ok(paths.includes('/audio/voice-'+lang+'-alarm.ogg'),JSON.stringify(assets))
