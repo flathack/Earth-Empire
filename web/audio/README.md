@@ -1,6 +1,6 @@
 # Eigene Aufnahmen
 
-Dieses Verzeichnis enthält die eigenen Aufnahmen des Clients. Die zweiundzwanzig Instrumente werden aus [instruments.js](../instruments.js) mit [render-audio.mjs](../../tools/render-audio.mjs) erzeugt und als Mono-Vorbis (22.050 Hz) mit festem Ogg-Serienoffset gespeichert. Die vier Sprachaufnahmen der beiden festen Spielmeldungen auf Deutsch und Englisch wurden lokal mit Piper 1.9.3 aus den unten genannten Modellen erzeugt und mit FFmpeg kodiert. Die Texte stammen aus [language.js](../language.js). Es werden keine Modelldateien oder fremden Aufnahmen ausgeliefert.
+Dieses Verzeichnis enthält die eigenen Aufnahmen des Clients. Die vierundzwanzig Instrumente werden aus [instruments.js](../instruments.js) mit [render-audio.mjs](../../tools/render-audio.mjs) erzeugt und als Mono-Vorbis (22.050 Hz) mit festem Ogg-Serienoffset gespeichert. Die vier Sprachaufnahmen der beiden festen Spielmeldungen auf Deutsch und Englisch wurden lokal mit Piper 1.9.3 aus den unten genannten Modellen erzeugt und mit FFmpeg kodiert. Die Texte stammen aus [language.js](../language.js). Es werden keine Modelldateien oder fremden Aufnahmen ausgeliefert.
 
 ## Instrumente
 
@@ -23,6 +23,8 @@ Dieses Verzeichnis enthält die eigenen Aufnahmen des Clients. Die zweiundzwanzi
 | `transport.ogg` | Fahrzeug, Transportboot | Tieferer Ruderschlag mit Wasserrauschen und Holzton |
 | `submarine.ogg` | Jagd-U-Boot auf Fahrt | Gedämpftes Rauschen und pulsierender Schraubenton |
 | `torpedo.ogg` | Torpedostart | Druckimpuls, aufsteigender Antriebston und Wasserrauschen |
+| `flyby.ogg` | Vorbeiflug eines Jägers | Sinkender Turbinenton mit Rauschen |
+| `airburst.ogg` | Bordwaffen eines Jägers | Vier kurze Feuerstöße |
 | `warship.ogg` | Fahrzeug, Kriegsfloß und Fregatten | Tieferer Rumpf- und Bugwellengang mit Holzknarren |
 | `siege.ogg` | Fahrzeug, Belagerungsgeräte und Feldgeschütze | Rollende Holzräder und Achsenknarren |
 | `hooves.ogg` | Reittiere, Kavallerie und Streitwagen | Dreifacher Hufschlag auf festem Boden |
@@ -40,4 +42,4 @@ Sind die Aufnahmen im Browser nicht verfügbar, erzeugt [audio.js](../audio.js) 
 | `voice-en-alarm.ogg` | Englisch | Angriff | We are under attack! | `en_US-ljspeech-medium` | Public Domain (LJSpeech) |
 | `voice-en-complete.ogg` | Englisch | Fertigstellung | Building complete. | `en_US-ljspeech-medium` | Public Domain (LJSpeech) |
 
-Die Herkunft der Modelle steht in den [Piper-Modellkarten](https://huggingface.co/rhasspy/piper-voices). Dateigrößen und SHA-256-Prüfsummen aller sechsundzwanzig Aufnahmen stehen in [manifest.json](manifest.json) und werden von `tests/sound.test.js` geprüft. Gesprochen werden nur die beiden festen Meldungen; Chat, Spielernamen und andere Texte werden nicht gesprochen.
+Die Herkunft der Modelle steht in den [Piper-Modellkarten](https://huggingface.co/rhasspy/piper-voices). Dateigrößen und SHA-256-Prüfsummen aller achtundzwanzig Aufnahmen stehen in [manifest.json](manifest.json) und werden von `tests/sound.test.js` geprüft. Gesprochen werden nur die beiden festen Meldungen; Chat, Spielernamen und andere Texte werden nicht gesprochen.

@@ -66,6 +66,7 @@ pub extern "C" fn sound_move_kind(
 pub extern "C" fn sound_move_cadence(kind: u32) -> u32 {
     match kind {
         1..=7 => 9,
+        8 => 10, // fighter flyby
         _ => 0,
     }
 }
@@ -179,7 +180,8 @@ mod tests {
             assert_eq!(sound_move_cadence(kind), 9);
         }
         assert_eq!(sound_move_cadence(0), 0);
-        assert_eq!(sound_move_cadence(8), 0);
+        assert_eq!(sound_move_cadence(8), 10);
+        assert_eq!(sound_move_cadence(9), 0);
     }
 
     #[test]

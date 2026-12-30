@@ -64,6 +64,13 @@
   ],
   "recordings": [
     {
+      "file": "airburst.ogg",
+      "kind": "airburst",
+      "source": "web/instruments.js: Vier kurze gefilterte Impulse der Bordwaffen",
+      "bytes": 5753,
+      "sha256": "47f1f01d6037047e33839a8e8efe9d47ce596c9da004012185a5c9018190915f"
+    },
+    {
       "file": "alarm.ogg",
       "kind": "alarm",
       "source": "web/instruments.js: abstimmt Alarmton (Glocke, 330 Hz)",
@@ -125,6 +132,13 @@
       "source": "web/instruments.js: Dreiton-Fanfare (D4–A4–D5) für den eigenen Epochenwechsel",
       "bytes": 5908,
       "sha256": "2797353625fbf9cae5796c7f8cf75724c597edca48696539948075c74cb48186"
+    },
+    {
+      "file": "flyby.ogg",
+      "kind": "flyby",
+      "source": "web/instruments.js: Sinkender Motorton mit moduliertem Luftstrom",
+      "bytes": 8910,
+      "sha256": "89704b4efd509f3e0ad8e6fd0bfe18a6e99b88639882ef5d9e954450d6e71225"
     },
     {
       "file": "hooves.ogg",

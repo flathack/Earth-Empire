@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {flightView} from '../src/flights.js'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -191,7 +192,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
   const manifest=JSON.parse(readFileSync(new URL('../web/audio/manifest.json',import.meta.url),'utf8'))
   assert.equal(manifest.version,1)
   assert.equal(manifest.voices.length,4)
-  assert.equal(manifest.recordings.length,22)
+  assert.equal(manifest.recordings.length,24)
   assert.match(manifest.generator.name,/Piper/)
   const check=entries=>{
     for(const entry of entries){
@@ -210,7 +211,7 @@ test('original recordings match their provenance manifest and Ogg container',()=
     assert.match(voice.modelSource,/huggingface\.co\/rhasspy\/piper-voices/)
   }
   assert.deepEqual(manifest.recordings.map(entry=>entry.kind).sort(),
-    ['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','submarine','torpedo','transport','ui','warship','work'])
+    ['airburst','alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','flyby','hooves','music','oar','ram','research','siege','strike','submarine','torpedo','transport','ui','warship','work'])
   for(const recording of manifest.recordings)assert.match(recording.source,/instrument/i)
   check(manifest.voices)
   check(manifest.recordings)
@@ -245,4 +246,55 @@ test('visible flaming arrows retain the bow sound through flight',()=>{
     const archer={...shot,unit:id,shot:{...shot.shot,flaming:1,flight:3}}
     assert.equal(sounds(before,next(archer,foe),0,eye)[0].kind,'strike')
   }
+})
+
+test('fighter flybys require continuous contact with the same owner and plane ID',()=>{
+  const plane={owner:1,id:8,x:5,z:0,hp:425}
+  const frame=(tick,...aircraft)=>({tick,entities:[],aircraft})
+  const current=frame(11,plane)
+  const moved={...plane,x:4}
+  for(const old of [frame(10),frame(10,plane),frame(10,{...moved,owner:0}),frame(10,{...moved,id:9}),frame(9,moved)]){
+    assert.deepEqual(sounds(old,current,0,eye),[])
+  }
+  for(let level=0;level<6;level++){
+    const [event]=sounds(frame(10,moved),frame(11,{...plane,level}),0,eye)
+    assert.equal(event.kind,'flyby')
+    assert.ok(event.pan>0)
+  }
+  assert.deepEqual(sounds(frame(11,moved),frame(12,plane),0,eye),[])
+  assert.deepEqual(sounds(frame(10,moved),current,0,{...eye,x:200}),[])
+})
+
+for(const profile of ['EE','AoC'])test(profile+' flight audio uses filtered tracers and only warns the damaged owner',()=>{
+  const game=createGame(3,{profile,startEpoch:10})
+  const bases=[-5,5].map((x,owner)=>{
+    const id=game.nextId++
+    game.entities.push({type:'airfield',owner,id,x,z:25,hp:11000,maxHp:11000,queue:[],buildLeft:0})
+    assert.equal(command(game,owner,{type:'train',kind:'fighter',ids:[id]}),null)
+    return id
+  })
+  for(let i=0;i<100;i++)step(game)
+  for(const [owner,id] of bases.entries())
+    assert.equal(command(game,owner,{type:'dispatch',ids:[id],plane:0,x:0,z:25}),null)
+  const frame=visible=>({tick:game.tick,entities:[],...flightView(game,2,false,visible)})
+  const all=()=>true,left=p=>p.x<0
+  const listener={...eye,z:25}
+  for(let i=0;i<20;i++){
+    const previous=frame(all),partial=frame(left)
+    step(game)
+    const current=frame(all)
+    if(!current.aircraft.some(p=>p.shot))continue
+    assert.equal(current.aircraft.filter(p=>p.shot).length,2)
+    const heard=(a,b,player)=>sounds(a,b,player,listener).map(s=>s.kind)
+    assert.equal(heard(previous,current,0)[0],'alarm')
+    assert.equal(heard(previous,current,1)[0],'alarm')
+    assert.equal(heard(previous,current,2)[0],'airburst')
+    const hidden=frame(left)
+    assert.equal(hidden.aircraft.length,1)
+    assert.equal(hidden.aircraft[0].shot,undefined)
+    assert.ok(!heard(partial,hidden,2).includes('airburst'))
+    assert.deepEqual(heard(previous,frame(()=>false),2),[])
+    return
+  }
+  assert.fail('no fighter shots')
 })
