@@ -60,8 +60,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion','Sichtversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -70,7 +70,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -514,6 +514,7 @@ export function checkSave(data){
     if(!validProjectiles(snapshot))throw new IncompatibleSave('Ungültiges Geschoss')
     try{
       const map=snapshot.mapGenerator
+      if(snapshot.contactVision&&!(snapshot.settings?.mapType==='generated'&&snapshot.settings.mapSize>=6))throw Error()
       if(snapshot.settings?.mapType==='generated'){
         const s=settingsFor(snapshot.settings,undefined,seats.length)
         if(snapshot.settings.terrainVersion!==s.terrainVersion||snapshot.settings.resourceVersion!==s.resourceVersion||

@@ -4,7 +4,7 @@
 
 [Menschen mit Ruhebewegungen und Normalmaps](docs/figuren.md) (#317) und [44 benannte Völker](docs/voelker.md) (#318) sind spielbar. Historische Trachten, Körpervielfalt und die Ausrichtung der Füße an Hängen bleiben offen.
 
-[Großkarten](docs/grosskarten.md) mit 768 und 1024 m Seitenlänge ergänzen alle sieben Landschaften (#316). Freie Platzierung bleibt erhalten.
+[Großkarten](docs/grosskarten.md) mit 768 und 1024 m Seitenlänge ergänzen alle sieben Landschaften (#316). Freie Platzierung bleibt erhalten. Neue Großkarten prüfen Kontakte in Metern. Die [Wegsuche für mehrere Armeen](docs/umwege.md) nutzt gespeicherte Geländeprüfungen (#320).
 
 [Kriegsflöße](docs/ernte.md#kriegsfloß) ab Epoche II sind in EE und AoC spielbar (#264). [Zehn Flottenaufwertungen](docs/ernte.md#fregatten) bis Epoche XIII sind integriert. Alle elf Rümpfe haben [eigene Wracks](docs/modelle.md#wracks-der-kriegsschiffe) (#267). Der [Regelkatalog](docs/regelkatalog.md) und das [Modellinventar](docs/modelle.md) erfassen alle elf Stufen (#269). Auch die sechs [Transportbootstufen](docs/ernte.md#transportboote-aufwerten) sind geprüft (#270). [Rümpfe, Wracks und Hafenporträts](docs/modelle.md#transportstufen) wechseln mit der Transportstufe (#271). Die [Deckdetails](docs/modelle.md#deckausrüstung) sind umgesetzt (#268). [Kamerablende und Entenmaßstab](docs/flussufer.md#vögel-im-flusstal) sind geprüft (#265, #273). [Deckwachen](docs/modelle.md#bewegungen-an-deck) reagieren auf Kurswechsel und sichtbare Schüsse (#274). Der Laufzeitvergleich (#266) bleibt offen. Weitere Schiffsklassen und Luftkampf bleiben in #75 offen.
 

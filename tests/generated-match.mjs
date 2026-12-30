@@ -1,6 +1,7 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+import {updateVision,playerView} from '../src/visibility.js'
 import {createGame} from '../src/sim.js'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
@@ -25,7 +26,15 @@ async function join(index){
   assert.equal(game.settings.terrainKind,1)
   assert.equal(game.settings.mapSize,mapSize)
   const base=g=>g.entities.find(e=>e.type==='town'&&e.owner===index)
-  const expected=base(createGame(2,game.settings))
+  const initial=createGame(2,game.settings)
+  const expected=base(initial)
+  if(mapSize>=6){
+    const view=playerView(initial,index,updateVision(initial)[index])
+    assert.equal(game.vision,view.vision)
+    assert.equal(game.contactVision,1)
+    assert.deepEqual(game.entities.map(e=>e.id),view.entities.map(e=>e.id))
+    assert.equal(game.players[1-index],null)
+  }
   assert.equal(base(game).x,expected.x)
   assert.equal(base(game).z,expected.z)
   return client

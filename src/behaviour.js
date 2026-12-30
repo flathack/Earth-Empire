@@ -31,7 +31,7 @@ export function validBehaviours(game){
 }
 
 export function retreat(game,e,source,legal){
-  if(!seesContact(e,source,0,game.settings))return
+  if(!seesContact(e,source,0,game.settings,game.forts,game.contactVision))return
   const dx=e.x-source.x,dz=e.z-source.z
   for(let i=0;i<9;i++){
     const x=e.x+kernel.scout_offset(1,dx,dz,i,false)
@@ -88,7 +88,7 @@ export function chooseContact(game,e,range,hostile,canHit,index=contactIndex()){
   let rejected=0
   while(true){
     const choice=kernel.march_choose(rejected,x,z,order.x,order.z,range,sight,
-      !!order.guard,mode,enemies,order.target??NaN)
+      !!order.guard,mode,enemies,order.target??NaN,game.contactVision===1)
     if(!choice)return null
     const target=game.entities[Math.abs(choice)-1]
     // Earlier actors may kill a target or begin building a blueprint.

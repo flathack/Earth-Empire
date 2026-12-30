@@ -9,6 +9,7 @@ pub struct Observer {
     pub post: [f64; 2],
     pub range: f64,
     pub sight: u32,
+    pub precise: bool,
     pub width: u32,
     pub guard: bool,
     /// None means an explicit attack-move, patrol or guard order.
@@ -63,7 +64,12 @@ impl Observer {
                 }
                 self.guard && d > (reach + 1e-8).powi(2)
             };
-            if !vision_covers(x, z, tx, tz, self.sight, self.width) {
+            let seen = if self.precise {
+                crate::vision::contacts::vision_distance(x, z, tx, tz, self.sight)
+            } else {
+                vision_covers(x, z, tx, tz, self.sight, self.width)
+            };
+            if !seen {
                 continue;
             }
             nearest = d;
@@ -208,7 +214,8 @@ impl ContactIndex {
             return None;
         }
         let [x, z] = self.cell(observer.position);
-        let range = (u64::from(observer.sight) * SIDE as u64 / u64::from(self.width))
+        let range = (u64::from(observer.sight) * SIDE as u64)
+            .div_ceil(u64::from(self.width))
             .min(SIDE as u64) as usize;
         let blocks =
             |axis: usize| axis.saturating_sub(range) / BLOCK..=(axis + range).min(SIDE - 1) / BLOCK;
@@ -283,6 +290,7 @@ mod adapter {
         mode: u32,
         enemies: u32,
         prior: f64,
+        precise: bool,
     ) -> i32 {
         INDEX.with_borrow_mut(|index| {
             if rejected == 0 {
@@ -295,6 +303,7 @@ mod adapter {
                 post: [px, pz],
                 range,
                 sight,
+                precise,
                 width: index.width,
                 guard,
                 automatic: (mode != 0).then_some(mode),
@@ -343,10 +352,29 @@ mod tests {
             post: [0., 0.],
             range: 2.,
             sight: 12,
+            precise: false,
             width: 100,
             guard: false,
             automatic: None,
         }
+    }
+
+    #[test]
+    fn exact_sight_crosses_two_cells_into_the_next_block() {
+        let mut o = observer();
+        o.width = 1024;
+        o.position = [-10.25, 0.];
+        o.range = 15.;
+        o.precise = true;
+        let mut index = ContactIndex::default();
+        index.reset(o.width);
+        index.insert([1.75, 0.], 0.35, 1, 7.);
+        assert_eq!(index.find(&o, 2, 0.).unwrap().index, 0);
+        o.precise = false;
+        assert!(index.find(&o, 2, 0.).is_none());
+        o.precise = true;
+        o.position[0] -= 0.001;
+        assert!(index.find(&o, 2, 0.).is_none());
     }
 
     #[test]

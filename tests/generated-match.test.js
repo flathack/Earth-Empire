@@ -170,3 +170,24 @@ test('large rooms preserve exact building sites, bounds and replay after loading
   }
   for(const mapSize of [7.5,8,2**32])assert.throws(()=>createGame(2,{...options,mapSize}),RangeError)
 })
+
+test('saved precision rules preserve diagonal attacks, old rooms retain cell sight',t=>{
+  for(const exact of [true,false]){
+    const game=createGame(2,{...options,mapSize:7,terrainKind:3})
+    assert.equal(game.contactVision,1)
+    if(!exact)delete game.contactVision
+    const [a,b]=[0,1].map(owner=>game.entities.find(e=>e.type==='soldier'&&e.owner===owner))
+    Object.assign(a,{x:-.25,z:-.25})
+    Object.assign(b,{x:.25,z:.25})
+    const data=room(game)
+    const cmd={type:'attack',target:b.id,ids:[a.id]}
+    assert.equal(canTarget(game,data.fog[0],cmd,0),exact)
+    if(exact)order(data,cmd)
+    tick(data)
+    const loaded=restore(t,data)
+    assert.deepEqual(replay(loaded.replay,game.tick),game)
+    const broken=structuredClone(loaded)
+    broken.game.contactVision=exact?2:1
+    assert.throws(()=>checkSave(broken),/Sichtversion/)
+  }
+})

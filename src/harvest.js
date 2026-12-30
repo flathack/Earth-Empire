@@ -41,7 +41,7 @@ export function replaceDepleted(game,byId,reachable){
     if(!old||old.hp||old.owner!==-1)continue
     const ids=new Set([worker.id])
     const sites=game.entities.filter(e=>e.hp>0&&e.owner===-1&&e.type===old.type&&
-      seesContact(worker,e,0,game.settings))
+      seesContact(worker,e,0,game.settings,game.forts,game.contactVision))
     const data=haulSites(sites)
     const count=kernel.haul_sources(old.x,old.z)
     // Route searches may grow WASM memory. Resolve IDs before the first search.

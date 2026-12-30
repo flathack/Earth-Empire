@@ -30,6 +30,7 @@ pub enum Component {
     Siege,
     Navy,
     Stable,
+    ContactVision,
 }
 
 impl Component {
@@ -88,6 +89,7 @@ mod tests {
             Component::Siege,
             Component::Navy,
             Component::Stable,
+            Component::ContactVision,
         ] {
             assert!(component.compatible(None, None));
             assert!(component.compatible(Some(1), Some(1)));

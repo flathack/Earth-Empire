@@ -115,6 +115,7 @@ export function createGame(count=2,input,scenario) {
     }
   }
   if(layout.generator)game.mapGenerator=layout.generator
+  if(isGenerated(settings)&&settings.mapSize>=6)game.contactVision=1
   // Keep the original allocation sequence for camps and recruited units.
   let wildlife=-2
   for(const [type,x,z] of layout.resources){

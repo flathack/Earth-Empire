@@ -13,7 +13,7 @@ Die Universität kostet ab der Kupferzeit 175 Holz und 50 Stein. Zusätzlich zum
 
 ## Sicht im Spiel
 
-Bei einem eigenen fertigen Gebäude zeigt das Infofeld die aktuelle Reichweite. Die goldene Linie auf der Minikarte umrandet die Zellen, die dieses Gebäude selbst aufdeckt. Sie erscheint bereits auf einer aktiven Baustelle. Verbündete sehen die zusätzlich aufgedeckten Zellen. Ihre eigenen Gebäude behalten ihre jeweiligen Werte. Die [Aufnahme vor der Öllampe](bilder/universitaet/EE-before.jpg) zeigt die Universität mit Sichtweite 12. Nach der Forschung beträgt sie 13.
+Bei einem eigenen fertigen Gebäude zeigt das Infofeld die aktuelle Reichweite. In neuen Partien auf [Großkarten](grosskarten.md) zeigt der goldene Kreis auf der Minikarte die Reichweite des Gebäudes in Metern. Bei Zellsicht umrandet die Linie die aufgedeckten Zellen. Sie erscheint bereits auf einer aktiven Baustelle. Verbündete sehen die zusätzlich aufgedeckten Zellen. Ihre eigenen Gebäude behalten ihre jeweiligen Werte. Die [Aufnahme vor der Öllampe](bilder/universitaet/EE-before.jpg) zeigt die Universität mit Sichtweite 12. Nach der Forschung beträgt sie 13.
 
 ![Frühere Kreisanzeige nach Forschung in der Kupferzeit](bilder/universitaet/EE-after.jpg)
 

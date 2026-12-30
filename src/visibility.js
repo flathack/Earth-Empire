@@ -17,15 +17,20 @@ const OWNER=1, PUBLIC=2, MEMORY=3
 export function visionAt(view,x,z){
   return view.vision[kernel.vision_index(x,z,worldSize(view.settings))]
 }
-function access(vision,e,width,own=false,memory=false){
+function access(vision,e,width,own=false,memory=false,exact=false){
+  if(exact){
+    const explored=memory&&vision[kernel.vision_index(e.x,e.z,width)]!=='0'
+    return kernel.sight_access(e.x,e.z,own,!!e.planned,memory,explored)
+  }
   const level=vision.charCodeAt(kernel.vision_index(e.x,e.z,width))
   return kernel.vision_access(level,own,!!e.planned,memory)
 }
 const stationary = e => e.owner === -1 && e.type!=='deer' && e.type!=='carcass' || isBuilding(e.type)
-const visible = (vision,entity,width) => access(vision,entity,width)===PUBLIC
+const visible = (vision,entity,width,exact) => access(vision,entity,width,false,false,exact)===PUBLIC
 
-export function seesContact(observer,target,extra=0,settings,forts){
-  return !target.planned&&!!kernel.vision_covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.warRaft?"warRaft":observer.type,extra,forts,undefined,observer.frigateLevel),worldSize(settings))
+export function seesContact(observer,target,extra=0,settings,forts,revision){
+  const covers=revision===1?kernel.vision_distance:kernel.vision_covers
+  return !target.planned&&!!covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.warRaft?"warRaft":observer.type,extra,forts,undefined,observer.frigateLevel),worldSize(settings))
 }
 
 // Copy a whole seat before a synchronous kernel query. Short masks must
@@ -37,18 +42,51 @@ export function loadVision(vision){
   return ptr
 }
 
-function mask(game,player,entities,old,revealMap,sight,width){
-  const ptr=old?loadVision(old.vision):kernel.vision_buffer()
-  const grid=Buffer.from(kernel.memory.buffer,ptr,size*size)
-  kernel.vision_begin(!!old,!!revealMap)
+// A seat's unrounded scouts never go on the wire or into save files.
+// Rebuild the transient index on a seek, a restored snapshot or seat switch.
+const scouts=new WeakMap()
+let active
+function sources(game,player,entities,sight,add){
   for(const e of entities){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
-    if(mutual(game,player,e.owner)){
-      kernel.vision_reveal(e.x,e.z,sightRadius(e.warRaft?"warRaft":e.type,sight[e.owner],game.forts,game.players[e.owner],e.frigateLevel),width)
-    }
+    if(mutual(game,player,e.owner))
+      add(e.x,e.z,sightRadius(e.warRaft?'warRaft':e.type,sight[e.owner],game.forts,game.players[e.owner],e.frigateLevel))
   }
-  return grid.toString('ascii')
+}
+function select(game,player,fog,width){
+  if(game.contactVision!==1)return false
+  let snapshot=scouts.get(fog)
+  if(!snapshot||snapshot.game!==game||player!==undefined&&snapshot.player!==player){
+    const rows=[]
+    if(Number.isInteger(player)&&game.players[player])
+      sources(game,player,game.entities,game.players.map(sightBonus),(x,z,r)=>rows.push(x,z,r))
+    snapshot={game,player,rows}
+    scouts.set(fog,snapshot)
+  }
+  if(active!==snapshot.rows){
+    kernel.sight_reset(width)
+    const {rows}=snapshot
+    for(let i=0;i<rows.length;i+=3)kernel.sight_add(rows[i],rows[i+1],rows[i+2],false)
+    active=rows
+  }
+  return true
+}
+function mask(game,player,entities,old,revealMap,sight,width,fog){
+  const ptr=old?loadVision(old.vision):kernel.vision_buffer()
+  kernel.vision_begin(!!old,!!revealMap)
+  if(game.contactVision===1){
+    const rows=[]
+    kernel.sight_reset(width)
+    sources(game,player,entities,sight,(x,z,r)=>{
+      rows.push(x,z,r)
+      kernel.sight_add(x,z,r,true)
+    })
+    active=rows
+    scouts.set(fog,{game,player,rows})
+  }else sources(game,player,entities,sight,(x,z,r)=>kernel.vision_reveal(x,z,r,width))
+  // Allocating the spatial index may grow WASM memory.
+  return Buffer.from(kernel.memory.buffer,ptr,size*size).toString('ascii')
 }
 
 function sighting({ burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
@@ -82,22 +120,23 @@ export function updateVision(game, previous = [], revealMap = false) {
     if (game.roles && !isPlayerRole(game.roles[player])) return {vision:emptyVision, known:[]}
     const extra=wonderObserver(game,player)
     const old = previous[player]
-    const vision=mask(game,player,entities,old,revealMap,sight,width)
+    const fog={},exact=game.contactVision===1
+    const vision=mask(game,player,entities,old,revealMap,sight,width,fog)
     // A vanished building remains remembered until the location is revisited.
-    const known = (old?.known ?? []).filter(e => !visible(vision,e,width))
+    const known = (old?.known ?? []).filter(e => !visible(vision,e,width,exact))
     for (const e of entities) {
       if (e.owner === player) {
         if (e.order?.type === 'attack'||e.order?.type==='conscript'||e.order?.type==='heal'||e.order?.type==='cry'||e.order?.type==='invoke'&&targetedSpell(game,e.order.kind)||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
-          if (!target || !visible(vision,target,width)&&!extra(target)) e.order = null
+          if (!target || !visible(vision,target,width,exact)&&!extra(target)) e.order = null
         }
-      } else if (stationary(e) && visible(vision,e,width)) {
+      } else if (stationary(e) && visible(vision,e,width,exact)) {
         const memory=sighting(e)
         delete memory.burning
         known.push(memory)
       }
     }
-    return { vision, known }
+    return Object.assign(fog,{vision,known})
   })
 }
 
@@ -107,7 +146,8 @@ export function canTarget(game, fog, cmd, player) {
     cmd.type==='convert'||cmd.type==='gather'||cmd.type==='rally'&&cmd.target!==undefined
   if(!needsTarget&&!(invoke&&game.faith>=8))return true
   const width=worldSize(game.settings)
-  const sees=e=>visible(fog.vision,e,width)||player!==undefined&&wonderSight(game,player,e)
+  const exact=select(game,player,fog,width)
+  const sees=e=>visible(fog.vision,e,width,exact)||player!==undefined&&wonderSight(game,player,e)
   const point=needsTarget?game.entities.find(e=>e.id===cmd.target):cmd
   if(needsTarget&&(!point||!sees(point)))return false
   return !invoke||!wardAt(game,player,point,sees)
@@ -117,17 +157,19 @@ export function canTarget(game, fog, cmd, player) {
 // world-to-mask offsets can be reused. Access and target checks stay per seat.
 export function broadcastViews(game) {
   const width=worldSize(game.settings)
-  const offsets=(game.entities??[]).map(e=>kernel.vision_index(e.x,e.z,width))
-  const contacts=new Array(offsets.length)
+  const offsets=game.contactVision===1?null:(game.entities??[]).map(e=>kernel.vision_index(e.x,e.z,width))
+  const contacts=new Array(game.entities?.length??0)
   return (player,fog)=>playerView(game,player,fog,undefined,{offsets,contacts})
 }
 
-export function playerView(game, player, { vision, known }, revealTerrain=game.settings?.revealMap, batch) {
+export function playerView(game, player, fog, revealTerrain=game.settings?.revealMap, batch) {
+  let {vision,known}=fog
   // Spectators see live public contacts on this outgoing frame only.
   // Never write that sight into a teammate's fog or persisted exploration.
   const role = game.roles?.[player]
   const width=worldSize(game.settings)
   const spectator=role==='closed'||role==='observer'||game.players[player]?.resigned
+  const exact=!spectator&&select(game,player,fog,width)
   if (spectator) {
     vision = role === 'closed' ? emptyVision : observerVision
     known = []
@@ -141,8 +183,8 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   for (let i=0;i<source.length;i++) {
     const e=source[i]
     const own=e.owner===player&&!spectator
-    const contact=batch?kernel.vision_access(vision.charCodeAt(batch.offsets[i]),own,!!e.planned,false)
-      :access(vision,e,width,own)
+    const contact=batch&&!exact?kernel.vision_access(vision.charCodeAt(batch.offsets[i]),own,!!e.planned,false)
+      :access(vision,e,width,own,false,exact)
     if(contact!==OWNER&&contact!==PUBLIC){
       if(!extra(e))continue
       revealed.add(e.id)
@@ -184,7 +226,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
     for (const [item,shot] of shots) if (publicIDs.has(shot.target)) item.shot = shot
   }
   for (const e of known) {
-    if (!revealed.has(e.id)&&stationary(e)&&access(vision,e,width,false,true)===MEMORY) entities.push({ ...sighting(e), remembered: true })
+    if (!revealed.has(e.id)&&stationary(e)&&access(vision,e,width,false,true,exact)===MEMORY) entities.push({ ...sighting(e), remembered: true })
   }
   // Reveal map affects terrain only. Keep the actual exploration record
   // intact for scouting and never seed remembered contacts from hidden data.
@@ -192,6 +234,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
   if(!spectator&&!revealTerrain&&game.wonders)vision=pharosTerrain(game,player,vision)
   return {
     ...(game.settings&&game.heroes?{heroes:game.heroes}:{}),
+    ...(game.contactVision?{contactVision:game.contactVision}:{}),
     ...(game.navy?{navy:game.navy}:{}),
     ...(game.stable?{stable:game.stable}:{}),
     ...(game.siege?{siege:game.siege}:{}),
@@ -203,7 +246,7 @@ export function playerView(game, player, { vision, known }, revealTerrain=game.s
     ...(game.fishing?{fishing:game.fishing}:{}),
     ...(game.attributes&&game.settings?{attributes:game.attributes}:{}),
     ...(game.faith?{faith:game.faith}:{}),
-    ...(game.disasters?{disasters:game.disasters.filter(f=>f.caster&&f.owner===player||visible(vision,f,width))
+    ...(game.disasters?{disasters:game.disasters.filter(f=>f.caster&&f.owner===player||visible(vision,f,width,exact))
       .map(({x,z,kind,owner,caster,next,left})=>({x,z,kind,...(kind==='volcano'?{next,left}:{}),...(caster&&owner===player?{caster}:{})}))}:{}),
     ...(game.ballistics===2?{ballistics:2}:{}),
     ...(game.medicine?{medicine:game.medicine}:{}),

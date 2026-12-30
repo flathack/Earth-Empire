@@ -363,20 +363,28 @@ export async function view(canvas,map,onRecovered,measure){
     ranges(state,focus,viewer)
     if(focus&&game.players[focus.owner]&&isBuilding(focus.type)&&focus.hp>0&&!focus.planned){
       const {x,z,type,owner}=focus,r=sightRadius(type,sightBonus(game.players[owner]),game.forts,owner===viewer?game.players[owner]:undefined)
-      if(!sight||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
+      const exact=state.contactVision===1
+      if(!sight||sight.exact!==exact||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
         const path=new Path2D()
-        for(const [col,row] of sightOutline(x,z,r,width))path.lineTo(col*172/100,row*172/100)
+        if(exact)path.arc(86+x*172/width,86+z*172/width,r*172/width,0,Math.PI*2)
+        else for(const [col,row] of sightOutline(x,z,r,width))path.lineTo(col*172/100,row*172/100)
         path.closePath()
-        sight={x,z,r,path,width}
+        sight={x,z,r,path,width,exact}
       }
     }else sight=null
     flag.visible=!!rally
     if(rally)flag.position.set(rally.x,height(rally.x,rally.z),rally.z)
-    // Light only the visual footprint of explicit public wonder contacts.
+    // Light the visual footprint of verified contacts in partial terrain cells.
     // The authoritative exploration and target checks remain unchanged.
     let illuminated
     for(const entity of state.entities){
-      if(!entity.wonderContact)continue
+      if(!entity.wonderContact){
+        if(state.contactVision===1&&!entity.remembered&&!entity.planned){
+          const i=kernel.vision_index(entity.x,entity.z,width)
+          if(state.vision[i]==='1'){illuminated??=state.vision.split('');illuminated[i]='2'}
+        }
+        continue
+      }
       illuminated??=state.vision.split('')
       const index=kernel.vision_index(entity.x,entity.z,width)
       const reach=Math.ceil((footprint(entity)+1)*100/width)

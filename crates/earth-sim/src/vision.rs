@@ -2,6 +2,7 @@
 //! sight radii in metres. Never use these cells for placement.
 use earth_protocol::vision::{CELLS, EXPLORED, SIDE, UNKNOWN, VISIBLE, contact};
 
+pub mod contacts;
 pub type Mask = [u8; CELLS];
 
 /// River-1 measures from the occupied cell. Footprint and elevation do not
@@ -85,7 +86,38 @@ mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
+        static CONTACTS: RefCell<contacts::Contacts> = RefCell::default();
         static MASK: RefCell<Mask> = const { RefCell::new([UNKNOWN;CELLS]) };
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn sight_reset(width: u32) {
+        CONTACTS.with_borrow_mut(|c| c.reset(width))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn sight_add(x: f64, z: f64, radius: u32, paint: bool) {
+        CONTACTS
+            .with_borrow_mut(|c| MASK.with_borrow_mut(|m| c.add(x, z, radius, paint.then_some(m))))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn sight_access(
+        x: f64,
+        z: f64,
+        own: bool,
+        planned: bool,
+        memory: bool,
+        explored: bool,
+    ) -> u8 {
+        let level = if own || planned {
+            UNKNOWN
+        } else if CONTACTS.with_borrow(|c| c.sees(x, z)) {
+            VISIBLE
+        } else if memory && explored {
+            EXPLORED
+        } else {
+            UNKNOWN
+        };
+        contact(level, own, planned, memory) as u8
     }
 
     pub(crate) fn with_mask<T>(f: impl FnOnce(&Mask) -> T) -> T {

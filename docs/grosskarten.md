@@ -12,7 +12,9 @@ Die beiden neuen Größen sind eigene Erweiterungen. Die bisherigen Indizes 0 bi
 
 ## Sicht, Bau und Bewegung
 
-- Pro Platz bleiben 100 × 100 Sichtzellen gespeichert. Eine Zelle entspricht 7,68 bzw. 10,24 m. Die Sichtprüfung vergleicht die Abstände der Zellen mit dem Sichtradius. Bei 12 m Reichweite auf Titanisch sind die eigene Zelle und die vier direkten Nachbarn sichtbar. Diagonale Nachbarzellen können selbst dicht an einer Zellgrenze verborgen bleiben. Das gilt auch für die KI.
+- Neue Partien auf Kolossal und Titanisch prüfen die tatsächliche Entfernung zum Mittelpunkt des Kontakts. Bei 12 m Sicht ist ein Ziel genau 12 m entfernt sichtbar. Ein weiter entferntes Ziel bleibt selbst in derselben Geländezelle verborgen. Die Entscheidung gilt auch für die KI, geteilte Sicht, Verfolgung, Angriffsbefehle und automatische Zielwahl.
+- Im Spielstand und im Replay kennzeichnet `contactVision: 1` diese Regel. Fehlt die Komponente, bleibt die bisherige Zellprüfung erhalten. Die Version muss im aktuellen Zustand und im Anfangszustand der Wiederholung übereinstimmen. Positionen und Radien der Sichtquellen werden für die Kontaktprüfung im Rust-Kern räumlich indiziert. Dieser Index wird bei einem Wechsel der Partei oder nach dem Laden rekonstruiert und nicht an Clients übertragen.
+- Die Geländemaske bleibt bei 100 × 100 Zellen pro Platz. Schneidet ein Sichtkreis eine Zelle, gilt deren Gelände als erkundet. Liegt der Zellmittelpunkt im Kreis, ist das Gelände hell. Der Client hellt auch Zellen mit tatsächlich sichtbaren Kontakten auf. Das Raster bleibt an Nebelrändern erkennbar. Ein heller Boden allein erlaubt keinen Angriff.
 - Der Boden hat im spielbaren Bereich höchstens 512 Abschnitte je Achse. Bei den beiden neuen Größen liegen die Stützpunkte 1,5 bzw. 2 m auseinander. Sichtbare Küsten können deshalb geringfügig von der berechneten Wasserlinie abweichen. Klicks und Bauaufträge behalten die freien Weltkoordinaten. Die Geländehöhe und die Baufläche prüft der Kern an der tatsächlichen Position.
 - Der direkte Weg wird in Abständen bis 0,5 m geprüft. Bei Hindernissen sucht A* mit 2 m Abstand zwischen Hilfspunkten. Auf Titanisch sind das bis zu 262.144 Punkte. Kosten und Vorgänger benötigen im WASM zusammen 2 MiB pro Suche, dazu kommt die Warteschlange. Viele weite Umwege im selben Takt können die Simulation verzögern. Sehr schmale Wege können ausfallen.
 - Die KI-Tests prüfen Erkundung, Bau und mögliche Fährziele. Eine komplette Inselpartie bis zum Sieg ist damit nicht belegt.
@@ -23,11 +25,13 @@ Ryzen 7 7800X3D, Node.js 26.8.1, Release-WASM, Ebene mit acht Plätzen, Startwer
 
 | Breite | Objekte nach 20 Takten | Start | Zeit pro Takt |
 | ---: | ---: | ---: | ---: |
-| 448 m | 763 | 1,13 ms | 0,63 ms |
-| 768 m | 1844 | 2,78 ms | 1,40 ms |
-| 1024 m | 3121 | 5,15 ms | 2,52 ms |
+| 448 m | 763 | 1,36 ms | 0,67 ms |
+| 768 m | 1844 | 3,03 ms | 1,26 ms |
+| 1024 m | 3121 | 4,79 ms | 1,92 ms |
 
-Ein separater Aufruf von `terrainPath` zwischen den beiden Stadtzentren auf Mittelmeer mit zwei Plätzen, Startwert 42 und ohne zusätzliche Gebäudehindernisse benötigte auf Titanisch rund 72 ms für 338 Zwischenpunkte. Das ist eine Einzelmessung. Sie zeigt die Kosten einer langen Suche um das Binnenmeer.
+Der [Vergleich von vier gleichzeitigen Marschgruppen](umwege.md) dokumentiert die Laufzeit der Wegsuche sowie den Abgleich von 288 Land- und Wasserrouten. Der Geländecache benötigt bei 1024 m bis zu 1 MiB zusätzlich.
+
+Bei 1920 × 1080 Pixeln erreichte die Startansicht von Mittelmeer mit zwei Plätzen, Titanisch und Startwert 42 auf einer RTX 5070 Ti in Chromium mit Vulkan 60 Bilder pro Sekunde über 120 Bildintervalle. Die Messung umfasst keine Massenschlacht.
 
 ## Prüfungen
 

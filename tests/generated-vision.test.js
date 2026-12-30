@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {canTarget,playerView,seesContact,updateVision,visionAt} from '../src/visibility.js'
+import {broadcastViews,canTarget,playerView,seesContact,updateVision,visionAt} from '../src/visibility.js'
 import {botCommands} from '../src/bot.js'
 import {createGame,command,step} from '../src/sim.js'
 import {landPoint,landSegment} from '../web/terrain-rules.js'
@@ -89,4 +89,63 @@ test('computer locates visible farms and a mining depot in the outer part of a l
     fog=updateVision(game,fog)
   }
   for(const kind of ['granary','farm','barracks','settlement'])assert.ok(sites.has(kind),kind)
+})
+
+test('large maps split near and hidden targets in the same cell across seat and room changes',()=>{
+  for(const size of [6,7]){
+    const scout=unit(1,0,-.01,-.01),close=unit(2,1,.01,.01)
+    const atEdge=unit(3,1,11.99,-.01),outside=unit(4,1,11.99001,-.01)
+    const ore=unit(5,-1,11.99,-.01,'gold')
+    const game={settings:settings(size),contactVision:1,players:[{},{},{}],entities:[scout,close,atEdge,outside,ore]}
+    const fog=updateVision(game),views=broadcastViews(game)
+    const ids=i=>views(i,fog[i]).entities.map(e=>e.id)
+    assert.deepEqual(ids(0),[1,2,3,5])
+    assert.deepEqual(ids(2),[])
+    assert.deepEqual(ids(1),[1,2,3,4,5])
+    assert.deepEqual(ids(0),[1,2,3,5])
+    assert.deepEqual(Object.keys(fog[0]),['vision','known'])
+    const attack=id=>({type:'attack',target:id})
+    for(const entity of [close,atEdge,outside]){
+      const seen=entity!==outside
+      assert.equal(seesContact(scout,entity,0,game.settings,undefined,1),seen)
+      assert.equal(canTarget(game,fog[0],attack(entity.id),0),seen)
+    }
+    const restored=structuredClone({game,fog})
+    assert.equal(canTarget(restored.game,restored.fog[0],attack(outside.id),0),false)
+    assert.deepEqual(playerView(restored.game,0,restored.fog[0]),views(0,fog[0]))
+    scout.order=attack(3)
+    scout.x-=.001
+    ore.hp=1
+    const next=updateVision(game,fog)
+    assert.equal(scout.order,null)
+    const remembered=playerView(game,0,next[0]).entities.find(e=>e.id===5)
+    assert.equal(remembered.remembered,true)
+    assert.equal(remembered.hp,100)
+    assert.equal(canTarget(game,next[0],{type:'gather',target:5},0),false)
+    assert.deepEqual(views(2,next[2]).entities,[])
+  }
+})
+
+test('shared exact sight expires on loss of a scout and does not publish shots or private orders',()=>{
+  const attacker=unit(1,0,50,45),ally=unit(2,1,-.01,-.01),enemy=unit(3,2,.01,.01)
+  const planned={...unit(4,2,.02,.01,'house'),planned:true}
+  const game={settings:settings(7),contactVision:1,players:[{},{},{}],teams:[0,0,2],
+    tick:7,entities:[attacker,ally,enemy,planned]}
+  const cmd={type:'attack',target:3}
+  attacker.order=cmd
+  enemy.order={type:'move',x:10,z:30}
+  const before=updateVision(game)
+  const first=playerView(game,0,before[0])
+  assert.equal(first.contactVision,1)
+  assert.ok(canTarget(game,before[0],cmd,0))
+  assert.equal(first.entities.find(e=>e.id===3).order,undefined)
+  assert.ok(!first.entities.some(e=>e.id===4))
+  ally.hp=0
+  attacker.shot={tick:7,target:3}
+  const after=updateVision(game,before)
+  const last=playerView(game,0,after[0],true)
+  assert.equal(attacker.order,null)
+  assert.equal(last.entities[0].shot,undefined)
+  assert.ok(!canTarget(game,after[0],cmd,0))
+  assert.ok(!last.entities.some(e=>e.id===3))
 })
