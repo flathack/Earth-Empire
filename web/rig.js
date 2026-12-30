@@ -3,10 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Bake the joint-local meshes into their shared rest pose. Blend the
 // lower tunic across the hips so it follows the supporting and swinging leg.
-const packed=new WeakMap()
 function pack(parts){
-  const first=parts[0].geometry
-  if(packed.has(first))return packed.get(first)
   const neck=parts.findIndex(p=>p.name==='archer-neck')
   const geometry=mergeGeometries(parts.filter(p=>p.isMesh).map(p=>p.geometry.clone().applyMatrix4(p.matrixWorld)))
   const count=geometry.attributes.position.count
@@ -65,7 +62,6 @@ function pack(parts){
   }
   geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4))
   geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
-  packed.set(first,geometry)
   return geometry
 }
 
@@ -78,6 +74,10 @@ function joints(root){
 // Keep active variants and at most twelve unused ones across all teams.
 const idle=new Map(),users=new WeakMap()
 const rigs=new WeakMap()
+// All copies of one template share the bind pose. Only world transforms
+// and animated joints are per figure. Always bind with an explicit matrix
+// so Three.js does not recalculate these shared inverses on a live pose.
+const bindPoses=new WeakMap()
 function drop(rig){
   const source=rig.source
   const remaining=users.get(source)-1
@@ -94,14 +94,19 @@ function drop(rig){
 export function renderRig(root,source,level,material){
   let rig=rigs.get(root)
   if(rig?.source===source)return
-  const rest=joints(source)
-  const geometry=pack(rest)
+  let bind=bindPoses.get(source)
+  if(!bind){
+    const rest=joints(source)
+    bind={geometry:pack(rest),inverses:rest.map(p=>p.matrixWorld.clone().invert())}
+    bindPoses.set(source,bind)
+  }
+  const {geometry}=bind
   idle.delete(source)
   users.set(source,(users.get(source)||0)+1)
   if(rig)drop(rig)
   else{
     const bones=joints(root)
-    const skeleton=new T.Skeleton(bones,rest.map(p=>p.matrixWorld.clone().invert()))
+    const skeleton=new T.Skeleton(bones,bind.inverses)
     const skin=new T.SkinnedMesh(geometry,material)
     skin.name='figure'
     skin.castShadow=skin.receiveShadow=true

@@ -94,3 +94,43 @@ test('packed palettes retain every moving joint when the instance order changes'
   draw([])
   units.forEach(releaseRig)
 })
+
+test('WASM batches retain exact joints across texture pages, reordering and equipment changes',()=>{
+  const units=Array.from({length:135},(_,i)=>person(true,0x457289,i*3,'bow'))
+  const scene=new Scene(),draw=crowd(scene)
+  scene.add(...units)
+  const skins=units.map(n=>n.getObjectByName('figure'))
+  assert.equal(skins[0].skeleton.boneInverses,skins[1].skeleton.boneInverses)
+  assert.notEqual(skins[0].skeleton.bones[0],skins[1].skeleton.bones[0])
+  // A separately bound instance with the same geometry splits the page.
+  skins[65].skeleton.boneInverses=skins[65].skeleton.boneInverses.map(m=>m.clone())
+  skins[65].skeleton.boneInverses[0].makeRotationY(.35)
+  for(const [frame,count] of [135,64,65,127,128,129,4].entries()){
+    skins.reverse()
+    for(const [i,n] of units.entries()){
+      detail(n,[11,40,75][frame%3])
+      n.position.set(i*.3-4,2-i*.6,frame*2)
+      n.rotation.set(.15*i,.4*frame,.12)
+      n.scale.set(1+.02*i,.9,1.1)
+      pose(n,{id:i,order:{type:'attack'}},frame*227+i*41,frame%2===0)
+    }
+    scene.updateMatrixWorld(true)
+    draw(skins.slice(0,count))
+    const batch=scene.children.find(n=>n.isInstancedMesh)
+    assert.equal(batch.count,count)
+    const shader={uniforms:{},vertexShader:'#include <skinning_pars_vertex>',fragmentShader:''}
+    batch.material.onBeforeCompile(shader)
+    const {width,data}=shader.uniforms.jointRows.value.image
+    const expected=new Float32Array(count*width*4)
+    for(let i=0;i<count;i++){
+      const skeleton=skins[i].skeleton
+      skeleton.update()
+      for(let j=0;j<skeleton.bones.length;j++)for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+        expected[i*width*4+j*12+row*4+col]=skeleton.boneMatrices[j*16+col*4+row]
+      }
+    }
+    assert.deepEqual(data.subarray(0,expected.length),expected)
+  }
+  draw([])
+  units.forEach(releaseRig)
+})

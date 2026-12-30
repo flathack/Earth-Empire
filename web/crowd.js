@@ -1,18 +1,45 @@
 import * as T from 'three'
+import {kernel} from './kernel.js'
 
-// A joint maps the rest pose to world space. These affine transforms
-// always end in [0,0,0,1]. Pack the other three rows into three RGBA
-// texels directly, avoiding a second per-figure palette and copy.
-function writePose(skeleton,data,start){
-  const {bones,boneInverses}=skeleton
-  for(let i=0;i<bones.length;i++){
-    const world=bones[i].matrixWorld.elements,rest=boneInverses[i].elements
-    for(let row=0;row<3;row++){
-      const x=world[row],y=world[row+4],z=world[row+8],w=world[row+12]
-      for(let col=0;col<16;col+=4){
-        data[start++]=x*rest[col]+y*rest[col+1]+z*rest[col+2]+w*rest[col+3]
-      }
+const capacity=kernel.palette_capacity()
+const jointWorlds=Symbol('jointWorlds')
+
+// One bind pose followed by all world matrices. Copy the completed rows
+// before another batch can reuse the scratch buffer or grow WASM memory.
+function writePoses(skins,matrices,joints){
+  let start=0
+  while(start<skins.length){
+    const rest=skins[start].skeleton.boneInverses
+    let end=start+1
+    while(end<skins.length&&end<start+capacity&&skins[end].skeleton.boneInverses===rest)end++
+    const count=end-start
+    const ptr=kernel.palette_input(joints,count)
+    if(!ptr)throw Error('Unsupported crowd palette size')
+    const data=new Float64Array(kernel.memory.buffer,ptr,(count+1)*joints*16)
+    let offset=0
+    for(const inverse of rest){
+      data.set(inverse.elements,offset)
+      offset+=16
     }
+    for(let i=start;i<end;i++){
+      const skin=skins[i]
+      // Three updates each matrix in place. Cache references, never poses.
+      const worlds=skin.skeleton[jointWorlds]??=skin.skeleton.bones.map(b=>b.matrixWorld.elements)
+      for(let j=0;j<joints;j++){
+        const w=worlds[j]
+        // The shader consumes three affine rows. Rust ignores the fourth.
+        for(let k=0;k<16;k+=4){
+          data[offset+k]=w[k]
+          data[offset+k+1]=w[k+1]
+          data[offset+k+2]=w[k+2]
+        }
+        offset+=16
+      }
+      skin.visible=false
+    }
+    const rows=kernel.palette_rows()
+    matrices.set(new Float32Array(kernel.memory.buffer,rows,count*joints*12),start*joints*12)
+    start=end
   }
 }
 
@@ -48,11 +75,7 @@ function batch(skin,capacity){
   }
   return {mesh,capacity,draw(skins){
     mesh.count=skins.length
-    for(let index=0;index<skins.length;index++){
-      const figure=skins[index]
-      writePose(figure.skeleton,matrices,index*joints*12)
-      figure.visible=false
-    }
+    writePoses(skins,matrices,joints)
     texture.needsUpdate=true
   },dispose(){
     mesh.removeFromParent()

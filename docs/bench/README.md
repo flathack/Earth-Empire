@@ -153,3 +153,15 @@ Alle zwölf JPEG-Dateien der ersten neuen Fahrt und des Kontrolllaufs sind jewei
 | AoC | 1920 | 38,45 | 21,67 / 46,79 / 36,64 | 75,3 / 33,2 / 33,3 |
 
 Die Gesamtbildrate schwankt stark. Beim AoC-Schwenk in 1080p ergaben die ersten beiden Messungen mit der kompakten Textur 21,67 bzw. 46,79 FPS. Auch die Zeiten der übrigen Renderabschnitte schwankten. Die Hintergrundlast war nicht kontrolliert. Belegt sind der um 25 Prozent kleinere Texturpuffer und die geringere CPU-Zeit im isolierten Vergleich. Eine allgemeine Verbesserung der Bildrate ist daraus nicht ableitbar. Stabile 60 FPS, Mittelklasse-Hardware und der Vergleich mit dem Rust-Renderer bleiben in #147 offen.
+
+## Gelenktexturen in Rust
+
+Für 2.048 Schützen werden bis zu 64 Posen mit derselben Bindepose zusammen in Rust/WASM berechnet. Der Vergleich nutzt für beide Pfade dieselben Figuren mit gemeinsam verwendeten inversen Bindematrizen. Drei [Messreihen](army-palette-wasm-pairs.jsonl) mit je 60 Aufwärmrunden und 400 Paaren in wechselnder Reihenfolge auf dem Ryzen 7 7800X3D ergaben 1,85–1,95 ms Median für den bisherigen JS-Pfad und 0,87–0,90 ms für Rust. Die Texturen sind bytegleich (2.211.840 Bytes). Die Arrays enthalten Median, P95 und P99.
+
+```sh
+git show b3dd0d8:web/crowd.js >build/crowd-affine.mjs
+PALETTE_BASE=affine node tools/bench-palette.mjs
+ARMY_PROFILE=EE ARMY_RESOLUTION=1920x1080 ARMY_RUNS=2 node tests/army-camera.mjs
+```
+
+Die [Kamerafahrten](army-palette-wasm.jsonl) mit Chromium 151 und RTX 5070 Ti ergaben drei bytegleiche Vergleichsbilder zu b3dd0d8. Im separaten Live-Test mit einem Browser und sieben WebSocket-Clients wurden in Full HD 39,4 FPS (EE) und 44,6 FPS (AoC) gemessen. Die Auslastung schwankt. Die isolierte Zeitersparnis lässt sich nicht direkt auf die Bildrate übertragen.
