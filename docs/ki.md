@@ -18,6 +18,19 @@ Das lokale Grundspielhandbuch nennt auf Seite 30 die drei Stufen und Mittel als 
 
 Für reproduzierbare Wiederholungen bleibt die Schwierigkeit eines gespeicherten Raums erhalten. Die AoC-Readme beschreibt bei geladenen Spielständen die Übernahme der aktuellen Einstellung. Ältere Flusswacht-Spielstände ohne Schwierigkeitsfeld verwenden Mittel. Eine Wiederholung spielt die aufgezeichneten Befehle ab. Beim Weiterspielen eines alten Spielstands trifft die aktualisierte KI neue Entscheidungen.
 
+## Kaufplanung
+
+Nach Bau- und Flottenaufträgen übergibt der Server dem [Rust-Kern](../crates/earth-sim/src/purchases.rs) das verbleibende Budget, die Angebote der eigenen Gebäude und die Kampfbewertung gegen den nächsten sichtbaren feindlichen Soldaten. Die Reihenfolge gilt für einen Entscheidungsschritt. Im Frieden zahlt zuerst das Stadtzentrum. Bei einem Angriff erhalten Stall und Kasernen Vorrang, wenn eine fertige Kaserne frei ist und die Truppe unter ihrer Zielgröße liegt.
+
+Das Stadtzentrum prüft Forschung, Krieger oder dessen Aufwertung, den Epochenwechsel und zuletzt einen Bürger. Die erste bezahlbare und zulässige Option belegt den Auftrag. Sobald die Wache wieder stark genug ist, schützt die KI die Rücklagen für den Aufstieg auch bei den folgenden Käufen desselben Schritts. Eine fehlende Holzreserve sperrt keinen Auftrag, der ausschließlich Nahrung und Eisen kostet. Der Server prüft jeden Befehl beim Ausführen erneut. Die Kaufregeln beziehen sich auf die Projekt-KI. Der Laufzeitvergleich mit dem Original steht unter #127 aus.
+
+Für #307 stimmten 15.660 künstliche Spielersichten mit den Befehlen aus `4bc332b` überein. Enthalten waren 4.422 direkte Überfälle, 3.798 Fälle mit belegter Kaserne und 1.974 mit höchstens einem freien Platz. Auch die zwölf vollständigen Messberichte und die längere AoC-Partie bis Schritt 17.227 stimmten überein. Die [Docker-Prüfung](../tests/workforce-live.mjs) trennt Käufe von Lieferungen im selben Schritt. Sie prüft beide Profile auf Schwer.
+
+| Schritt | Aufträge in Reihenfolge | Nahrung | Holz | Gold | Eisen |
+|---|---|---:|---:|---:|---:|
+| 0 | Kaserne, Forschung, Speerträger | 130 | 325 | 0 | 30 |
+| 100 | Aufstieg, Speerträger aus der anderen Kaserne | 1.030 | 0 | 500 | 530 |
+
 ## Truppenaufteilung und Zielwahl
 
 Der [Rust-Kern](../crates/earth-sim/src/deployment.rs) bestimmt den Zeitpunkt der Angriffswelle, die Gruppeneinteilung und das Angriffsziel. Bei einer Bedrohung bis einschließlich 17 Meter um das Stadtzentrum verteidigt auf Leicht die ganze Truppe. Auf Schwer teilt sich eine Armee ab vier Soldaten, wenn sie gleichzeitig Ziele innerhalb und außerhalb dieses Radius sieht. Die nächstgelegenen Soldaten verteidigen. Die KI schickt einen Verteidiger mehr als die Zahl der nahen Ziele, höchstens aber die Hälfte der Armee. Bei ungerader Truppengröße rundet sie ab.

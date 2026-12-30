@@ -1,5 +1,5 @@
 import {kernel} from '../web/kernel.js'
-import {barracksOptions,catalogue} from '../web/army.js'
+import {catalogue} from '../web/army.js'
 import {worldSize,isGenerated,terrainPath} from '../web/terrain-rules.js'
 import {effectiveRange,hostile} from './sim.js'
 import {checkSite,footprint} from '../web/construction.js'
@@ -59,20 +59,6 @@ export function expedition(view,town,own){
     return {...points,dock,...fleet,origin,guard}
   }
   if(!town)return fleet
-}
-
-// Only evaluate seen types against the player's unlocked training options.
-export function counter(profile,p,enemy,fallback,funds){
-  const target=catalogue(profile).byId.get(enemy?.unit)
-  if(!target)return fallback
-  let best=0,choice=fallback
-  for(const u of barracksOptions(profile,p).train){
-    if(Object.entries(u.price).some(([k,n])=>n>funds[k]))continue
-    const score=kernel.expedition_score(damage(profile,u.object,target.object),
-      damage(profile,target.object,u.object),u.interval,u.hp)
-    if(score>best){best=score;choice=u}
-  }
-  return choice
 }
 
 // Use only current contacts. Other buildings still block movement but

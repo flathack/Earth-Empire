@@ -9,7 +9,8 @@ import {botCommands} from '../src/bot.js'
 import {runComputers} from '../src/computers.js'
 import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
 import {checkSave,encodeMatch} from '../src/saves.js'
-import {counter,expedition,breachTarget} from '../src/expedition.js'
+import {purchaseOrders} from '../src/purchases.js'
+import {expedition,breachTarget} from '../src/expedition.js'
 import {defaultTroop} from '../web/army.js'
 
 function match(profile,terrainKind){
@@ -60,9 +61,12 @@ for(const profile of ['EE','AoC'])for(const kind of [4,5]){
 test('counter training is limited to the visible type and affordable options',()=>{
   const game=createGame(2,{profile:'EE',startEpoch:5,stock:'deathmatch'})
   const p=game.players[0],line=defaultTroop('EE',p)
-  assert.equal(counter('EE',p,null,line,p),line)
-  assert.equal(counter('EE',p,{unit:'phalanx'},line,p).id,'barbarian')
-  assert.equal(counter('EE',p,{unit:'phalanx'},line,{food:0,iron:0,gold:0}),line)
+  const view=playerView(game,0,updateVision(game)[0])
+  const pick=(enemy,stock)=>purchaseOrders({view,player:0,barracks:[],workers:[],troops:[],
+    own:[],enemy,visible:enemy?[enemy]:[],level:{limit:10},required:2,aboard:0},{...stock},[]).troop
+  assert.equal(pick(null,p),line)
+  assert.equal(pick({unit:'phalanx'},p).id,'barbarian')
+  assert.equal(pick({unit:'phalanx'},{food:0,iron:0,gold:0}),line)
 })
 
 for(const profile of ['EE','AoC'])test(profile+' visible soldiers change regular-map training to the affordable counter',()=>{

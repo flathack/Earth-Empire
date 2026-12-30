@@ -1,9 +1,7 @@
 import {armyLevel,knownTarget,nearTown,deployment,selectTarget} from './deployment.js'
-import {warriors,warriorRank,canTrainWarrior,nextWarrior} from '../web/warriors.js'
-import {population} from '../web/population.js'
+import {purchaseOrders} from './purchases.js'
 import {ferryStats,hasRefits} from '../web/cargo.js'
-import {civilianTraining,troopTraining} from '../web/civilizations.js'
-import {expedition,counter,islandOrders,breachTarget} from './expedition.js'
+import {expedition,islandOrders,breachTarget} from './expedition.js'
 import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker} from './workforce.js'
 import {farmOrder,farmPairWood} from './bot-farms.js'
@@ -11,9 +9,9 @@ import {hasRiver,isGenerated,landSegment,worldSize} from '../web/terrain-rules.j
 import {visionAt} from './visibility.js'
 import {checkSite,footprint,buildPrice} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
-import {barracksOptions,defaultTroop,canBuildStable,productionOptions} from '../web/army.js'
+import {canBuildStable} from '../web/army.js'
 import {advancement} from '../web/epochs.js'
-import { costs, hostile } from './sim.js'
+import { hostile } from './sim.js'
 
 // Scenario opponent. Decisions depend solely on the current player's
 // view. All orders still go through the normal server checks, costs and queues.
@@ -191,8 +189,8 @@ export function botCommands(view,player) {
   const next=advancement(p,view.settings)
   const required=next?.required??2
   const funds={...p}
-  const pay = (kind,price) => {
-    const entries=Object.entries(price??(kind==='advance'?next.price:costs[kind]))
+  const pay = price => {
+    const entries=Object.entries(price)
     if (!entries.every(([key,n])=>funds[key]>=n)) return false
     for (const [key,n] of entries) funds[key]-=n
     return true
@@ -206,21 +204,21 @@ export function botCommands(view,player) {
     const fleet=kernel.expedition_fleet_quote(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,wood,buildPrice('dock',p).wood)
     if(!dock&&!building){
       const worker=nearest(site,workers.filter(availableWorker))
-      if(worker&&pay('dock',buildPrice('dock',p)))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
-    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport',{wood})){
+      if(worker&&pay(buildPrice('dock',p)))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
+    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay({wood})){
       result.push({type:'train',ids:[dock.id],kind:'transport'})
     }
   }
   if(town&&!result.length&&!building&&workers.length){
     const order=farmOrder(view,town,own,workers,resources,visible)
-    if(order&&(order.type==='gather'||pay(order.kind,buildPrice(order.kind,p))))result.push(order)
+    if(order&&(order.type==='gather'||pay(buildPrice(order.kind,p))))result.push(order)
   }
   const builders=workers.filter(w=>availableWorker(w)&&
     !own.some(e=>e.type==='farm'&&w.order?.target===e.id)).sort((a,b)=>Number(!!a.order)-Number(!!b.order))
   if(town&&!result.length&&!building&&workers.length>=4&&barracks.length>=2&&
     funds.wood>=buildPrice('settlement',p).wood+(barracks.length<required?buildPrice('barracks',p).wood:0)){
     const site=miningSite(view,town,workers,resources,own,visible)
-    if(site&&pay('settlement',buildPrice('settlement',p)))result.push(site)
+    if(site&&pay(buildPrice('settlement',p)))result.push(site)
   }
   if (town && !result.length && builders.length) {
     if (building && !workers.some(e=>e.order?.type==='build' && e.order.target===building.id)) {
@@ -230,7 +228,7 @@ export function botCommands(view,player) {
         miningSite(view,town,workers,resources,own,visible,true)
       const dock=smallIslands(view.settings)&&next&&canExpand(view,player,raid,funds)&&own.find(e=>e.type==='dock')
       const site=siteFor(town,view,reserved,dock)
-      if(site&&pay('barracks',buildPrice('barracks',p))){
+      if(site&&pay(buildPrice('barracks',p))){
         if(dock){
           const rank=w=>kernel.expansion_builder(!w.order,
             resources.some(e=>e.id===w.order?.target&&e.type==='tree'))
@@ -241,88 +239,17 @@ export function botCommands(view,player) {
     }
   }
 
-  // The town pays first in peacetime. Under direct attack spend on
-  // immediately available defenders before starting long civic projects.
   const stable=own.find(e=>e.type==='stable')
   // Establish a second production line after securing the age prerequisites.
   if(view.stable&&town&&!stable&&!building&&!result.length&&!raid&&!crossing&&
     canBuildStable(p)&&barracks.length>=Math.max(2,required)&&funds.wood>=buildPrice('stable',p).wood+buildPrice('settlement',p).wood&&builders.length&&workers.length>=4&&troops.length>=3){
     const place=siteFor(town,view)
-    if(place&&pay('stable',buildPrice('stable',p)))result.push({type:'build',ids:[builders[0].id],kind:'stable',...place})
+    if(place&&pay(buildPrice('stable',p)))result.push({type:'build',ids:[builders[0].id],kind:'stable',...place})
   }
-  const ready=barracks.filter(b=>!b.buildLeft)
-  let strength=troops.length+(crossing?.aboard??0)+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
-  const defend=kernel.defend_first(!!raid,strength,level.limit,ready.some(b=>!b.queue.length))
-  function warriorOrder(){
-    if(![2,3,4,5].includes(view.heroes)||p.epoch<3||!p.researched)return false
-    const upgrade=nextWarrior(view,player)
-    if(upgrade&&own.some(e=>e.queue?.some(j=>j.kind==='upgrade'&&j.unit===upgrade.id)))return false
-    const plan=kernel.warrior_plan(p.epoch,!!raid,workers.length,strength,level.limit,!!upgrade,
-      !upgrade&&canTrainWarrior(view,player)&&population(view,player).free>0)
-    if(!plan)return false
-    const unit=plan===2?upgrade:warriors[warriorRank(view,player)-3]
-    const price=plan===2?unit.upgrade.price:unit.price
-    if(Object.entries(price).some(([k,n])=>!kernel.reserve_covers(funds[k],n,next?.price[k]??0)))return false
-    if(!pay(unit.id,price))return false
-    result.push({type:plan===2?'upgrade':'train',ids:[town.id],kind:unit.id})
-    if(plan===1)strength++
-    return true
-  }
-  function civicOrders(){
-    if (!town || town.queue.length) return
-    if (p.epoch>=3 && !p.researched && pay('research')) result.push({type:'research',ids:[town.id]})
-    else if (warriorOrder()) return
-    else if (next && ready.length>=required && pay('advance'))
-      result.push({type:'advance',ids:[town.id]})
-    else if (workers.length<6 && (workers.length<3 || p.epoch>=4) && pay('villager',civilianTraining(p,'villager').price))
-      result.push({type:'train',ids:[town.id],kind:'villager'})
-  }
-  if(!defend)civicOrders()
-  const saving=town&&next&&!town.queue.some(j=>j.kind==='advance')&&!result.some(o=>o.type==='advance')&&
-    kernel.reserve_epoch(raid,barracks.length,required,funds.gold,funds.iron,next.price.gold,next.price.iron)
-  const guardReady=()=>kernel.guard_ready(strength,level.limit)
-  function militaryPurchase(kind,price=costs[kind]){
-    if(saving&&guardReady()&&Object.entries(price).some(([k,n])=>
-      !kernel.reserve_covers(funds[k],n,next.price[k]??0)))return false
-    return pay(kind,price)
-  }
-  const profile=view.settings?.profile
-  const fallback=p.upgrades&&defaultTroop(profile,p)
-  const visibleSoldiers=visible.filter(e=>e.type==='soldier')
-  const enemySoldier=town?nearest(town,visibleSoldiers):visibleSoldiers[0]
-  const troop=fallback?counter(profile,p,enemySoldier,fallback,funds):fallback
-  const offers=p.upgrades?barracksOptions(profile,p).upgrade:[]
-  const busy=new Set(barracks.flatMap(b=>b.queue.filter(j=>j.kind==='upgrade').map(j=>j.unit)))
-  if(view.stable&&stable&&!stable.buildLeft&&!stable.queue.length&&canBuildStable(p)){
-    const options=productionOptions(view.settings,p,'stable',view.stable)
-    const upgrade=options.upgrade.find(u=>troops.some(t=>t.unit===u.previous))
-    const ranged=options.train.find(u=>u.range>1)
-    const escort=options.train.find(u=>u.gear==='spear'&&u.range<=1&&enemySoldier)??options.train[0]
-    const rider=ranged&&!troops.some(t=>t.unit===ranged.id)?ranged:escort
-    if(upgrade&&militaryPurchase('upgrade',upgrade.upgrade.price))
-      result.push({type:'upgrade',ids:[stable.id],kind:upgrade.id})
-    else if(rider&&strength<level.limit&&population(view,player).free>=2&&militaryPurchase('soldier',view.stable>=2?troopTraining(p,rider).price:rider.price)){
-      result.push({type:'train',ids:[stable.id],kind:rider.id})
-      strength++
-    }
-  }
-  for (const b of barracks) {
-    if (b.buildLeft || b.queue.length || strength>=level.limit) continue
-    if (next && p.epoch<=3 && !town?.queue.some(j=>j.kind==='advance') && strength>=5 &&
-        !visible.length && town) continue
-    const upgrade=offers.find(u=>!busy.has(u.id)&&troops.some(t=>t.unit===u.previous))
-    if((!defend||guardReady())&&upgrade&&militaryPurchase('upgrade',upgrade.upgrade.price)){
-      result.push({type:'upgrade',ids:[b.id],kind:upgrade.id})
-      busy.add(upgrade.id)
-      continue
-    }
-    if (militaryPurchase('soldier',troop?.price)) {
-      result.push({type:'train',ids:[b.id],kind:troop?.id??'soldier'})
-      strength++
-    }
-  }
-
-  if(defend)civicOrders()
+  const soldiers=visible.filter(e=>e.type==='soldier')
+  const enemy=town?nearest(town,soldiers):soldiers[0]
+  const {troop,offers}=purchaseOrders({view,player,town,barracks,stable,own,workers,troops,level,
+    next,required,raid,enemy,visible,aboard:crossing?.aboard??0},funds,result)
   if(town)assignWork({view,player,town,barracks,troops,workers,orders:result,
     limit:level.limit,troop,offers,next},funds,resources)
   const army=!town && !troops.length ? workers : troops

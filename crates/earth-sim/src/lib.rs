@@ -35,6 +35,7 @@ pub mod placement;
 pub mod plains;
 pub mod production;
 pub mod progression;
+pub mod purchases;
 pub mod save;
 pub mod scenario;
 pub mod settings;

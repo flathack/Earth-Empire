@@ -22,6 +22,27 @@ function verifyDeployment(game,replay){
   assert.equal(wave.cmd.engage,true)
   assert.ok(attack?.tick>wave.tick&&attack.tick<until)
   const seek=replayCursor(replay)
+  // Compare stock immediately before and after each batch, excluding
+  // deliveries on that same tick. The opening also pays for a barracks.
+  const stock=state=>['food','wood','stone','gold','iron'].map(key=>state.players[1][key])
+  const sites=new Set()
+  for(const [tick,project,cost] of [[0,'research',[130,325,0,0,30]],[100,'advance',[1030,0,0,500,530]]]){
+    let before=stock(replay.initial.game)
+    const state=seek(tick,g=>{if(g.tick===tick)before=stock(g)}).game
+    const batch=orders.filter(o=>o.tick===tick&&o.cmd.type!=='gather').map(o=>o.cmd)
+    assert.deepEqual(batch.map(c=>c.kind??c.type),tick===0?['barracks',project,'spearman']:[project,'spearman'])
+    const [civic,recruit]=batch.slice(-2)
+    const site=cmd=>state.entities.find(e=>e.id===cmd.ids[0]&&e.owner===1)
+    assert.equal(site(civic).type,'town')
+    assert.equal(site(civic).queue[0].kind,project)
+    assert.equal(site(recruit).type,'barracks')
+    assert.equal(site(recruit).queue[0].unit,'spearman')
+    sites.add(site(recruit).id)
+    assert.deepEqual(stock(state).map((value,i)=>before[i]-value),cost)
+  }
+  assert.equal(sites.size,2)
+  assert.ok(game.players[1].researched)
+  assert.equal(game.players[1].epoch,4)
   const army=seek(wave.tick).game.entities.filter(e=>e.owner===1&&e.type==='soldier')
   assert.ok(army.length>1)
   assert.deepEqual(wave.cmd.ids,army.map(e=>e.id))
