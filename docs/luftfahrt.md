@@ -2,9 +2,17 @@
 
 ## Flugplatz bauen
 
-Starte eine neue freie Partie in Epoche X oder später oder entwickle deine Siedlung bis dahin. Wähle einen Bürger und **Flugplatz**. Die Vorschau zeigt, ob Land und Abstand ausreichen. Mit einem Klick legst du den genauen Standort ohne Raster fest. Die Grundkosten betragen 425 Holz. Der Flugplatz hat eine Sichtweite von 3 m. Gebäudevorschriften erhöhen seine Lebenspunkte von 11.000 auf 16.500. Die früheren Verbesserungen für Gebäude gelten für diesen Typ in beiden Profilen nicht.
+Starte eine neue freie Partie in Epoche X oder später oder entwickle deine Siedlung bis dahin. Wähle einen Bürger und **Flugplatz**. Die Vorschau zeigt, ob Land und Abstand ausreichen. Für die Standardausrichtung klickst du einmal. **Für eine beliebige Richtung drückst du am Standort des Hangars die linke Maustaste, ziehst entlang der gewünschten Bahn und lässt los.** Der Standort bleibt dabei fest. Die Vorschau folgt der Richtung ohne Raster. Bei roter Markierung kannst du vor dem Loslassen weiterdrehen. Esc bricht den Bau ab. Die Grundkosten betragen 425 Holz. Der Flugplatz hat eine Sichtweite von 3 m. Gebäudevorschriften erhöhen seine Lebenspunkte von 11.000 auf 16.500. Die früheren Verbesserungen für Gebäude gelten für diesen Typ in beiden Profilen nicht.
 
-Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. Ab `aviation: 2` braucht der Hangar 3,2 Einheiten Radius. Die Piste ist 20 Einheiten lang und 1,6 breit. Sie verläuft parallel zur X-Achse, ihre Mitte liegt 1,06 Einheiten südlich vom Baupunkt. Die Markierung zeigt beide Flächen. Bürger können die äußeren Bahnabschnitte überqueren. Der Server prüft auch die Enden auf Hindernisse, Wasser und Kartenrand. Diese Maße sind eine gestalterische Entscheidung. Spielstände mit `aviation: 1` behalten das kurze Rollfeld und den bisherigen Funktionsumfang.
+Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. Ab `aviation: 2` braucht der Hangar 3,2 Einheiten Radius. Die Piste ist 20 Einheiten lang und 1,6 breit. In der Standardausrichtung verläuft sie parallel zur X-Achse. Ihre Mitte liegt dann 1,06 Einheiten südlich vom Baupunkt. Der Versatz dreht sich mit der Bahn. Die Markierung zeigt beide Flächen. Bürger können die äußeren Bahnabschnitte überqueren. Der Server prüft auch die Enden auf Hindernisse, Wasser und Kartenrand. Diese Maße sind eine gestalterische Entscheidung. Spielstände mit `aviation: 1` behalten das kurze Rollfeld und den bisherigen Funktionsumfang.
+
+### Beispiel am Fluss
+
+| Vorschau beim Ziehen | Fertige Anlage |
+| --- | --- |
+| [![Vorschau](bilder/flugplatz/ausrichten.jpg)](bilder/flugplatz/ausrichten.jpg) | [![Gedrehte Bahn](bilder/flugplatz/gedreht.jpg)](bilder/flugplatz/gedreht.jpg) |
+
+Die Vorschau und die fertige, gedrehte Anlage stammen aus demselben AoC-Docker-Test in Chromium 151 bei 1920 × 1080 auf einer RTX 5070 Ti. Während paralleler Testläufe und Builds wurden über 60 Bildintervalle 13 FPS bei der gedrehten Bahn und 9 FPS bei der geraden EE-Bahn gemessen. Der Rechner war stark ausgelastet. Aus diesen Messungen lässt sich der Aufwand der Drehung allein nicht bestimmen.
 
 ## Flugbetrieb
 
@@ -67,4 +75,4 @@ Vorläufig gelten ein Start oder eine Landung je Bahn und Takt, Landungen zuerst
 | --- | --- |
 | [![Flugplatz am Fluss](bilder/flugplatz/grasbahn.jpg)](bilder/flugplatz/grasbahn.jpg) | [![Flugplatz mit Radarkuppel](bilder/flugplatz/radarkuppel.jpg)](bilder/flugplatz/radarkuppel.jpg) |
 
-Beide Aufnahmen stammen aus Chromium 151 mit ANGLE/Vulkan auf einer RTX 5070 Ti bei 1920 × 1080. Die Messung im lokalen Browser ergab je 60 FPS über 60 Bildintervalle mit vier Bürgern und einem Flugplatz. Daraus lässt sich keine Bildrate für große Schlachten ableiten.
+Die beiden älteren Aufnahmen mit der geraden Bahn stammen aus Chromium 151 mit ANGLE/Vulkan auf einer RTX 5070 Ti bei 1920 × 1080. Die Messung im lokalen Browser ergab je 60 FPS über 60 Bildintervalle mit vier Bürgern und einem Flugplatz. Daraus lässt sich keine Bildrate für große Schlachten ableiten.

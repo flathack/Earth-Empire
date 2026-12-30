@@ -310,3 +310,22 @@ test('two squads reach all 32 free formation slots around the inland sea',()=>{
     assert.ok(Math.hypot(unit.x-goals[i].x,unit.z-goals[i].z)<.010001)
   }
 })
+
+test('rotating at a fixed point refits the same apron supports on a generated shore',()=>{
+  const {settings}=createGame(2,options)
+  const x=-64.79167,z=-10.8637
+  const mesh=supports('airfield',new MeshBasicMaterial(),3),ghost=new Group()
+  const heights=new Set()
+  for(const yaw of [0,.517,Math.PI/2,-.913,0]){
+    const plan=foundationPlan(settings,'airfield',x,z,true,yaw)
+    mesh.place(settings,ghost,{x,z,runway:{version:1,yaw}})
+    assert.equal(ghost.position.y,plan.level)
+    assert.equal(plan.angle,yaw)
+    heights.add(plan.level)
+    for(let i=-100;i<=100;i++)for(const v of [.26,1.06,1.86]){
+      const ground=plan.ground(i/10,v)
+      assert.ok(ground<plan.level&&ground>plan.bottom)
+    }
+  }
+  assert.ok(heights.size>1)
+})

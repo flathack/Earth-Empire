@@ -2,7 +2,7 @@
 
 Historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung auf, erforsche Technologien und führe deine Armee allein oder mit bis zu acht Spielern. Gebäude lassen sich ohne Raster frei platzieren.
 
-Für viel Baufläche im Raumdialog **Zufallskarte** wählen. Voreingestellt sind dort 768 × 768, maximal 1024 × 1024 Welteinheiten. Für den [Flugplatz mit langer Piste](docs/luftfahrt.md) eine freie Partie ab Epoche X starten.
+Für viel Baufläche im Raumdialog **Zufallskarte** wählen. Voreingestellt sind dort 768 × 768, maximal 1024 × 1024 Welteinheiten. Für den [Flugplatz mit langer Piste](docs/luftfahrt.md) eine freie Partie ab Epoche X starten. Beim Platzieren vom Hangar aus in die gewünschte Bahnrichtung ziehen.
 
 ## Lokal spielen
 
