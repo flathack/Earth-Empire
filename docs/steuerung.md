@@ -133,6 +133,12 @@ Wähle einen oder mehrere Bürger und klicke mit der rechten Maustaste auf das G
 
 ![Vorschau einer Kaserne mit fehlendem Holz](bilder/steuerung/reparatur.jpg)
 
+## Flotte aufrüsten
+
+Wähle einen fertigen Hafen und die nächste Stufe für Fischerboote, Transporter oder Fregatten. Der Auftrag gilt für alle eigenen Schiffe derselben Klasse, auch auf anderen Gewässern. Ein zweiter Hafen kann dieselbe Aufrüstung nicht gleichzeitig starten.
+
+Beim Abschluss bleibt der Anteil der Trefferpunkte gerundet erhalten. Eine Aufrüstung repariert also kein beschädigtes Schiff. Fracht, Passagiere, Ziele und laufende Befehle bleiben an Bord. Später fertiggestellte Schiffe starten mit der neuen Stufe.
+
 ## Reparaturbereich im Hafen
 
 Wähle einen fertigen eigenen Hafen. Der türkise Kreis zeigt, wo Fischer- und Transportboote repariert werden. Entscheidend ist der Mittelpunkt des Schiffs. In der Auswahl steht **Im Reparaturbereich**, sobald ein eigener oder beidseitig verbündeter Hafen das Schiff erreicht. Ein volles Schiff behält diesen Hinweis. Die Anzeige nennt keine fremden Forschungsstufen. Die [Aufwertungen](epochen.md#schiffsreparatur) erforschst du an der Universität.

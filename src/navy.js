@@ -13,17 +13,7 @@ export function navalOrder(game,boats,target,hostile){
   return null
 }
 
-export function refitFleet(game,owner){
-  const p=game.players[owner]
-  p.frigateLevel=(p.frigateLevel??0)+1
-  const {hp}=frigateStatsFor(p,p.frigateLevel)
-  for(const ship of game.entities){
-    if(!ship.warRaft||ship.owner!==owner||!ship.hp)continue
-    ship.hp=kernel.civic_health(ship.hp,ship.maxHp,hp)
-    ship.maxHp=hp
-    ship.frigateLevel=p.frigateLevel
-  }
-}
+export {refitFleet} from './fleet.js'
 
 export function navalStep(game,boat,byId,hostile){
   if(boat.cooldown)boat.cooldown--
