@@ -1,7 +1,7 @@
 import {orderSender} from './helpers/orders.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {on,once} from 'node:events'
+import {EventEmitter,on,once} from 'node:events'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -11,6 +11,58 @@ import {createGame,command,step} from '../src/sim.js'
 import {updateVision,playerView} from '../src/visibility.js'
 import {recordFrom,recordOrder,checkpoint} from '../src/replay.js'
 import {saveMatch} from '../src/saves.js'
+
+// Keep wire order, including packets arriving together with the welcome.
+// A connection can span many seeks. Bound each expected reply, including
+// the time spent skipping packets that fail the predicate.
+function playbackReader(ws){
+  const controller=new AbortController()
+  const packets=on(ws,'message',{close:['close'],signal:controller.signal})
+  let viewing=false
+  async function read(type,check=()=>true){
+    const timer=setTimeout(()=>controller.abort(),10000)
+    try{
+      for(;;){
+        const {done,value}=await packets.next()
+        assert.ok(!done,'socket closed waiting for '+type)
+        const packet=JSON.parse(value[0])
+        if(packet.type==='state')assert.ok(!viewing,'live state interrupted playback')
+        if(packet.type==='error'&&type!=='error')assert.fail(packet.message)
+        if(packet.type!==type)continue
+        if(type==='playback')viewing=!packet.error
+        if(check(packet))return packet
+      }
+    }catch(error){
+      if(controller.signal.aborted)throw new Error('Timed out waiting for '+type,{cause:error})
+      throw error
+    }finally{clearTimeout(timer)}
+  }
+  return {read,stopViewing(){viewing=false}}
+}
+
+test('replay replies have independent deadlines even on a long connection',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const ws=new EventEmitter(),{read}=playbackReader(ws)
+  for(const tick of [80,140]){
+    const reply=read('playback')
+    t.mock.timers.tick(9000)
+    ws.emit('message',JSON.stringify({type:'playback',tick}))
+    assert.equal((await reply).tick,tick)
+  }
+  ws.emit('close')
+})
+
+test('intermediate playback frames cannot extend the deadline for a missing reply',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const ws=new EventEmitter(),{read}=playbackReader(ws)
+  const reply=read('playback',p=>p.tick===200)
+  t.mock.timers.tick(9000)
+  ws.emit('message',JSON.stringify({type:'playback',tick:140}))
+  await Promise.resolve()
+  t.mock.timers.tick(1000)
+  await assert.rejects(reply,/Timed out waiting for playback/)
+  assert.equal(ws.listenerCount('message'),0)
+})
 
 async function setup(t){
   const saveDir=await mkdtemp(join(tmpdir(),'earth-playback-'))
@@ -32,26 +84,12 @@ async function setup(t){
     }
     const ws=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws')
     await once(ws,'open')
-    // Keep wire order, including packets arriving together with the welcome.
-    const packets=on(ws,'message',{close:['close'],signal:AbortSignal.timeout(10000)})
     const send=orderSender(ws)
-    let viewing=false
-    async function read(type,check=()=>true){
-      for(;;){
-        const {done,value}=await packets.next()
-        assert.ok(!done,'socket closed waiting for '+type)
-        const packet=JSON.parse(value[0])
-        if(packet.type==='state')assert.ok(!viewing,'live state interrupted playback')
-        if(packet.type==='error'&&type!=='error')assert.fail(packet.message)
-        if(packet.type!==type)continue
-        if(type==='playback')viewing=!packet.error
-        if(check(packet))return packet
-      }
-    }
+    const {read,stopViewing}=playbackReader(ws)
     send({type:'join',room:'river',token})
     const welcome=await read('welcome')
     const play=(action,options={})=>{
-      if(action==='stop')viewing=false
+      if(action==='stop')stopViewing()
       send({type:'playback',action,...options})
       return read(action==='stop'?'state':'playback')
     }
