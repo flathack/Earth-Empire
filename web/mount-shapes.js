@@ -1,32 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Periodic creases and finer pores share a single relief map across all hides.
-let hide
-export function elephantSkin(color){
-  if(!hide){
-    const n=256,bytes=new Uint8Array(n*n*4)
-    for(let i=0;i<n*n;i++){
-      const u=i%n*2*Math.PI/n,v=Math.floor(i/n)*2*Math.PI/n
-      const fold=11*v+Math.sin(4*u+Math.sin(3*v))+Math.sin(7*u+v)*.6
-      const grain=Math.sin(i*12.9898)*43758.5453
-      const wrinkles=Math.pow(.5+.5*Math.cos(fold),8)
-      const crease=Math.pow(.5+.5*Math.cos(8*u+Math.sin(7*v)+Math.cos(fold)),10)
-      const intensity=211+34*(grain-Math.floor(grain))-48*wrinkles-23*crease
-      bytes.fill(intensity,4*i,4*i+3)
-      bytes[4*i+3]=255
-    }
-    hide=new T.DataTexture(bytes,n,n,T.RGBAFormat)
-    hide.wrapS=hide.wrapT=T.RepeatWrapping
-    hide.magFilter=T.LinearFilter
-    hide.minFilter=T.LinearMipmapLinearFilter
-    hide.generateMipmaps=true
-    hide.repeat.set(3,3)
-    hide.needsUpdate=true
-  }
-  return new T.MeshStandardMaterial({color,map:hide,bumpMap:hide,bumpScale:.075,roughness:.94})
-}
-
 // Cross sections run upwards. Normals wrap across the UV seam.
 export function sections(rows,n=20){
   const pos=[],uv=[],idx=[]

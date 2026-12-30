@@ -1,8 +1,8 @@
 import * as T from 'three'
 
 // Both saddle and draught horses face +Z. The leg pivots sit at z = ±.535.
-export function horseBody(root,team,coat,dark,{mesh,loft,cord}){
-  const leather=0x432819,brass=0xb48b47,black=0x1d1714
+export function horseBody(root,team,coat,dark,{finish,mesh,loft,cord}){
+  const leather=finish('leather',0x432819),brass=0xb48b47,black=0x1d1714
   function part(shape,fine=false){
     if(fine)shape.userData.fine=true
     root.add(shape)

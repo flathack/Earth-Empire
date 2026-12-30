@@ -1,6 +1,7 @@
+import {finish,loadFinish,distantFinish} from './mount-finishes.js'
 import {mountSupport} from './mount-ground.js'
 import {kernel} from './kernel.js'
-import {batch,sections,elephantSkin,variants,levelsFor} from './mount-shapes.js'
+import {batch,sections,variants,levelsFor} from './mount-shapes.js'
 import {horseBody} from './horse.js'
 import {chariotBody} from './chariot.js'
 import * as T from 'three'
@@ -38,7 +39,7 @@ function cord(points,radius,color){
   const tube=(segments,sides)=>new T.TubeGeometry(curve,segments,radius,sides)
   return mesh(variants(tube(points.length*3,6),tube(points.length+1,4),tube(points.length-1,3)),color)
 }
-const kit={mesh,oval,beam,box,loft,cord}
+const kit={finish,mesh,oval,beam,box,loft,cord}
 function legs(root,color,heavy){
   const h=heavy?1.54:1.04,ankle=heavy?.17:.105,len=(h-ankle)/2
   for(const s of [-1,1])for(const front of [-1,1]){
@@ -81,8 +82,8 @@ function legs(root,color,heavy){
   }
 }
 
-const coats=[0x6d4d35,0x523a2b,0x7d6345].map(c=>material(c))
-const skins=[0x696964,0x64645f,0x747068].map(elephantSkin)
+const coats=[0x6d4d35,0x523a2b,0x7d6345].map(c=>finish('coat',c))
+const skins=[0x696964,0x64645f,0x747068].map(c=>finish('hide',c))
 const livery=material(0x4398cc)
 
 function horse(team,scale=1){
@@ -109,7 +110,7 @@ function chariot(team){
 }
 function elephant(team){
   const root=new T.Group()
-  const skin=skins[0],leather=0x42291e,trim=0xc6a267
+  const skin=skins[0],leather=finish('leather',0x42291e),trim=0xc6a267
   const body=loft([
     [-1.12,0,0,-1.62],[-1.08,.22,.33,-1.62],[-.91,.47,.58,-1.64],
     [-.64,.596,.68,-1.63],[-.31,.622,.74,-1.6],[0,.65,.748,-1.58],
@@ -197,7 +198,7 @@ function instance(unit,team,id){
     batch(source)
     templates.set(unit,source)
   }
-  const mount=templates.get(unit).clone(),legs=[],wheels=[],fine=[],variable=[]
+  const mount=templates.get(unit).clone(),legs=[],wheels=[],fine=[],variable=[],surfaces=[]
   mount.traverse(group=>{
     if(group.material===livery)group.material=material(team)
     else if(group.material===coats[0])group.material=coats[id%3]
@@ -209,6 +210,8 @@ function instance(unit,team,id){
     if(group.userData.wheel)wheels.push(group)
     if(group.userData.fine)fine.push(group)
     else if(group.isMesh){
+      const far=distantFinish(group.material)
+      if(far)surfaces.push({group,near:group.material,far})
       const levels=levelsFor(group.geometry)
       if(levels)variable.push({group,levels})
     }
@@ -219,6 +222,7 @@ function instance(unit,team,id){
     if(next===level)return
     for(const part of fine)part.visible=next===0
     for(const part of variable)part.group.geometry=part.levels[next]
+    for(const part of surfaces)part.group.material=next===2?part.far:part.near
     level=next
   }
   Object.assign(mount.userData,{legs,wheels,fine,selectDetail})
@@ -243,6 +247,11 @@ function stride(leg,phase,moving,bob,span,support){
 
 export function mountedFigure(unit,team,id=0,epoch=3){
   if(!mountedUnits.has(unit))return null
+  if(typeof document!=='undefined'){
+    loadFinish('leather')
+    loadFinish(unit==='elephant-archer'?'hide':'coat')
+    if(unit==='chariot-archer')loadFinish('wood')
+  }
   const wrapper=new T.Group()
   const mount=instance(unit,team,id)
   const seat=mount.userData.riderSeat

@@ -56,6 +56,19 @@ try{
     const camera=new T.PerspectiveCamera(30,1400/590,.1,60)
     camera.position.set(0,3.8,12.8)
     camera.lookAt(0,1.15,0)
+    const {finishesReady}=await import('/mount-finishes.js')
+    if(await finishesReady()!==4)throw Error('Missing mount finishes')
+    const sets=new Map()
+    scene.traverse(({material:m})=>{
+      if(!['coat','hide','wood','leather'].includes(m?.name))return
+      const maps=[m.map,m.roughnessMap,m.normalMap]
+      if(maps.some(t=>t?.image.width!==256||t.image.height!==256||t.colorSpace!==T.NoColorSpace))
+        throw Error('Invalid linear texture for '+m.name)
+      if(sets.has(m.name)&&maps.some((map,i)=>sets.get(m.name)[i]!==map))
+        throw Error('Unshared texture for '+m.name)
+      sets.set(m.name,maps)
+    })
+    if(new Set([...sets.values()].flat()).size!==12)throw Error('Expected four distinct sets')
     renderer.render(scene,camera)
     camera.updateMatrixWorld()
     const labels=document.getElementById('labels')

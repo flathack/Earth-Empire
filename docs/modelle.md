@@ -59,13 +59,31 @@ Auch nahe einer möglichen Personalaufnahme oder einer fremden Baustelle kann ei
 
 ## Reitermodelle
 
-Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus einzelnen Planken, Speichenräder und zwei Deichseln am Brustgeschirr. Das [Pferd](../web/horse.js) trägt Zaumzeug, Mähne und Satteldecke. Der [Elefant](../web/mounts.js) trägt eine Decke mit Gurten und eine hölzerne Plattform. Hautfarbe und Relief verwenden dieselbe prozedurale Textur. Fell, Hautfalten und Gelenkübergänge brauchen noch Arbeit für realistische Nahaufnahmen.
+Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus einzelnen Planken, Speichenräder und zwei Deichseln am Brustgeschirr. Das [Pferd](../web/horse.js) trägt Zaumzeug, Mähne und Satteldecke. Der [Elefant](../web/mounts.js) trägt eine Decke mit Gurten und eine hölzerne Plattform. Fell, Haut, Leder und Wagenholz haben eigene Oberflächen. Die Übergänge an den Gelenken und die Ausrichtung der Fellhaare an einzelnen Körperteilen brauchen noch Arbeit für realistische Nahaufnahmen.
 
 ![Drei Reitermodelle im Vergleich](bilder/modelle/reiter.jpg)
 
 [Studioaufnahme](../tests/mounts.mjs) in Chromium 151 mit SwiftShader, 1400 × 650. [Rust](../crates/earth-sim/src/gait.rs) berechnet die Fußbahn in Abhängigkeit von der Schrittphase. Die Darstellung verwendet den zurückgelegten Weg, führt Oberbein, Unterschenkel und Fuß und dreht die Wagenräder passend zur Strecke. Die Standphase gleicht die Bewegung auf ebenem Grund aus. Auf unebenem Gelände werden außerdem die einzelnen Standbeine angepasst. Kleine Beschläge, Nägel und andere Details entfallen beim Herauszoomen ab 24 m oder im reduzierten Modus.
 
 [Modelltests](../tests/mounts.test.js) prüfen unabhängige Posen, Teamfarben, geteilte Geometrie und den Bodenkontakt über einen Schritt. [Szenentests](../tests/mounts-live.mjs) prüfen Auswahl, Gang und Entfernen in EE und AoC. [Netztests](treffer.md#berittene-bogenschützen) prüfen die Schüsse. Mit `CLOSEUP=1 node tests/mounted-combat.mjs` entstehen die Brückenansichten.
+
+### Materialien der Reitermodelle
+
+Der [Rust-Generator](../tools/assets/src/bin/finishes.rs) erzeugt aus periodischem Rauschen kurze Fellhaare, Hautfalten, Lederporen und Holzmaserung. Aus dem Projektverzeichnis mit `cargo run --locked --manifest-path tools/assets/Cargo.toml --bin finishes` neu erzeugen. Die Tests prüfen die Kachelränder und die Länge der Normalen. Alle zwölf PNG-Dateien unter `web/mounts/` gehören zum Browser-Client.
+
+Jede Oberfläche hat drei lineare Karten mit 256 × 256 Pixeln für Helligkeit, Rauheit und Tangentenraum-Normalen. Die [Materialverwaltung](../web/mount-finishes.js) lädt sie beim ersten Auftreten der jeweiligen Einheit und teilt die Texturen über Farbvarianten und Teams. Bis zum Laden bleibt die Grundfarbe sichtbar. Die fernste Detailstufe nutzt gemittelte Werte. Schon geladene Karten bleiben zum erneuten Heranzoomen im Cache.
+
+Die PNG-Dateien umfassen zusammen 820.576 Byte. Bei RGBA8 mit vollständiger Mipmap-Kette ergeben sich rechnerisch rund 4 MiB für die zwölf Karten. Das ist eine Abschätzung ohne Treiber- oder Browser-Overhead. Der Studiotest prüft die tatsächliche Auflösung, die getrennten Kanäle und die gemeinsame Nutzung in Chromium.
+
+Vergleich mit `MOUNT_COUNT=600 MOUNT_DISTANCE=64 node tests/mount-budget.mjs` bei 1920 × 1080 auf der RTX 5070 Ti, Chromium 151 mit ANGLE/Vulkan. Für den früheren Stand zusätzlich `MOUNT_BASE=48b0587 MOUNT_INSTANCE=1` setzen, damit das Instancing in beiden Fällen aktiv bleibt. Jeweils 731 Zeichenaufrufe und 2.222.800 Dreiecke bei 612.692 Byte aktiven Geometriepuffern für Tiere und Wagen.
+
+| Fernansicht | Texturen im Renderer inkl. Figuren | FPS in drei Läufen |
+| --- | ---: | --- |
+| 48b0587 | 602 | 26, 17, 18 |
+| Alle neuen Karten auch in der Ferne | 613 | 25, 19, 26 |
+| Vereinfachte Fernmaterialien | 601 | 35, 25, 23 |
+
+Die Streuung bei paralleler Rechnerlast lässt keine belastbare Aussage über einen Geschwindigkeitsgewinn zu. Der Test zeichnet die menschlichen Figuren einzeln, ohne Gelände und Schatten. Das Ziel von 60 FPS bleibt offen (#147).
 
 ### Bogenauszug und Pfeilflug
 

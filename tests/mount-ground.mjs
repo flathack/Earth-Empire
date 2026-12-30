@@ -14,9 +14,9 @@ try{
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
-  if(baseline){
-    const body=execFileSync('git',['show',baseline+':web/mounts.js'])
-    await page.route('**/mounts.js',r=>r.fulfill({contentType:'text/javascript',body}))
+  if(baseline)for(const file of ['mounts.js','mount-shapes.js','horse.js','chariot.js']){
+    const body=execFileSync('git',['show',baseline+':web/'+file])
+    await page.route('**/'+file,r=>r.fulfill({contentType:'text/javascript',body}))
   }
   const html=await (await page.request.get(origin)).text()
   await page.route(origin+'/__slope',r=>r.fulfill({contentType:'text/html',body:
@@ -43,6 +43,7 @@ try{
       if(!renderer.getRenderTarget()&&camera.isPerspectiveCamera)scene=this
     }
     client.sync(state,[],[])
+    await (await import('/mount-finishes.js')).finishesReady()
     client.center.set(-11,0,-17)
     client.playbackTime(state.tick,0)
     canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:Math.log(13/38)*1000}))

@@ -37,6 +37,7 @@ try{
       if(reset)client.reset()
       client.playbackTime(game.tick,0)
       client.sync(game,[],[])
+      await (await import("/mount-finishes.js")).finishesReady()
       client.center.set(-1.6,0,0)
       client.playbackTime(time,0)
       await frame();await frame()

@@ -182,3 +182,29 @@ test('mount instancing respects materials, camera, pose and removal',()=>{
   assert.equal(batches().length,0)
   for(const node of nodes)releaseRig(node)
 })
+
+test('distant mounts share simplified finishes and recover the original on approach',()=>{
+  for(const kind of mountedUnits){
+    const first=mountedFigure(kind,0x4398cc,1),second=mountedFigure(kind,0xc54d32,4)
+    const surfaces=node=>{
+      const list=[]
+      node.userData.mount.traverse(n=>{if(n.isMesh&&!n.userData.fine)list.push(n.material)})
+      return list
+    }
+    const original=surfaces(first)
+    detail(first,64)
+    const distant=surfaces(first)
+    detail(second,64)
+    const shared=surfaces(second)
+    const indices=original.flatMap((m,i)=>m.name?[i]:[])
+    assert.ok(indices.length)
+    for(const i of indices){
+      assert.notEqual(original[i],distant[i])
+      assert.equal(distant[i],shared[i])
+      assert.equal(distant[i].normalMap,null)
+    }
+    detail(first,38)
+    const recovered=surfaces(first)
+    for(const i of indices)assert.equal(recovered[i],original[i])
+  }
+})

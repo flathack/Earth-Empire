@@ -62,6 +62,7 @@ try{
       scene.onBeforeRender=()=>mounted.prepare(mounts,camera)
       scene.onAfterRender=()=>mounted.restore()
     }
+    await (await import('/mount-finishes.js')).finishesReady()
     const stamps=[]
     for(let k=0;k<=70;k++){
       const ms=await new Promise(requestAnimationFrame)
@@ -71,9 +72,9 @@ try{
     }
     const {calls,triangles}=renderer.info.render
     const bytes=set=>[...set].reduce((n,b)=>n+b.byteLength,0)
-    return {calls,triangles,geometryBytes:bytes(active),allLevelsBytes:bytes(buffers),
+    return {calls,triangles,textures:renderer.info.memory.textures,geometryBytes:bytes(active),allLevelsBytes:bytes(buffers),
       fps:Math.round(60000/(stamps.at(-1)-stamps[0]))}
-  },{distance,instancing:!baseline,count})
+  },{distance,instancing:!baseline||process.env.MOUNT_INSTANCE==='1',count})
   await page.screenshot({path:'build/mounts/'+(baseline?'before':'after')+'-'+count+'-'+distance+'.png'})
   console.log(browser.version(),baseline||'current',count,distance,result)
   assert.ok(result.triangles>0&&result.calls>0&&result.fps>0)

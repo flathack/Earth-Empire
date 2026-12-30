@@ -2,8 +2,8 @@ import * as T from 'three'
 import {variants} from './mount-shapes.js'
 
 // Local axes: the horse pulls towards +Z. Keep the rear open for the archer.
-export function chariotBody(root,team,{box,beam,mesh,cord}){
-  const oak=0x875333,ash=0xb78350,leather=0x42291e,bronze=0xba8644
+export function chariotBody(root,team,{finish,box,beam,mesh,cord}){
+  const oak=finish('wood',0x875333),ash=finish('wood',0xb78350),leather=finish('leather',0x42291e),bronze=0xba8644
   function place(parent,part,x,y,z,fine=false){
     part.position.set(x,y,z)
     if(fine)part.userData.fine=true
