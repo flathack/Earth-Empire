@@ -1,3 +1,4 @@
+import {palisadesPreset} from '../web/palisades.js'
 import {flamingPreset} from '../web/flaming.js'
 import {camouflageWait} from '../web/camouflage.js'
 import {emissaryRadius} from '../web/emissaries.js'
@@ -38,6 +39,7 @@ export function applyChoices(game,choices){
     if(choice&&insurancePreset(game.settings.profile,choice.preset))game.players[seat].insurance=1
     if(choice&&metallurgyPreset(game.settings.profile,choice.preset))game.players[seat].metallurgy=1
     if(choice&&explorationPreset(game.settings.profile,choice.preset))game.players[seat].exploration=1
+    if(choice&&palisadesPreset(game.settings.profile,choice.preset))game.players[seat].palisades=1
   }
   for(const e of game.entities){
     const player=game.players[e.owner]
