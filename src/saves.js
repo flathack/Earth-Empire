@@ -1,3 +1,4 @@
+import {flamingPreset} from '../web/flaming.js'
 import {validCover} from './camouflage.js'
 import {camouflageWait} from '../web/camouflage.js'
 import {emissaryRadius} from '../web/emissaries.js'
@@ -361,13 +362,17 @@ function validProjectiles(game){
     const span=Math.hypot(shot.x-shot.sx,shot.z-shot.sz)
     // A dock can be targeted at the shore, up to 4 m from its 2 m footprint.
     if(!unit||siegeById.has(unit.id)&&!siegeFor(game.siege,game.settings.profile).includes(unit))return false
+    const owner=game.players[shot.owner]
+    // A projectile may cross the age boundary after it has left the bow.
+    const object=shot.flaming===undefined?unit.object:kernel.flaming_object(shot.flaming,Math.min(owner.epoch,6),unit.object)
+    if(shot.flaming!==undefined&&(shot.flaming!==1||owner.flaming!==1||!object))return false
     if(unit.object===513&&game.stable!==2&&game.stable!==3)return false
     if(shot.levels!==undefined){
       if(!game.attributes||!validLevels(unit,shot.levels))return false
       const now=levels(game.settings.profile,game.players[shot.owner],unit)
       if(attributes.some((_,i)=>kernel.attribute_rank(shot.levels,i)>kernel.attribute_rank(now,i)))return false
     }
-    return span<=combatValue(game.players[shot.owner],unit,shot.levels,3,unit.range)+6+1e-8&&kernel.flight_ticks(unit.object,span)===shot.due-shot.tick
+    return span<=combatValue(game.players[shot.owner],unit,shot.levels,3,unit.range)+6+1e-8&&kernel.flight_ticks(object,span)===shot.due-shot.tick
   })
 }
 
@@ -517,6 +522,9 @@ export function checkSave(data){
       if(p?.metallurgy!==game.players[seat]?.metallurgy||p?.metallurgy!==undefined&&
         (p.metallurgy!==1||!metallurgyPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Metallurgie')
+      if(p?.flaming!==game.players[seat]?.flaming||p?.flaming!==undefined&&
+        (p.flaming!==1||!(snapshot.faith>=7&&snapshot.ballistics)||!flamingPreset(snapshot.settings?.profile,p.civilization?.preset)))
+        throw new IncompatibleSave('Ungültige Brandpfeile')
       if(p?.camouflage!==game.players[seat]?.camouflage||p?.camouflage!==undefined&&
         (p.camouflage!==1||!camouflageWait(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Tarnung')
@@ -548,6 +556,9 @@ export function checkSave(data){
         (!p||!validShift(p,queuePrice(snapshot,entity.owner,job),job.metalShift)))
         throw new IncompatibleSave('Ungültige Metallzahlung')
       const a=entity.order,n=a?.routeSlices
+      if(a?.flaming!==undefined&&(a.flaming!==1||a.type!=='attack'||p?.flaming!==1||entity.type!=='soldier'||
+        !kernel.flaming_object(1,6,catalogue('AoC').byId.get(entity.unit)?.object??0)))
+        throw new IncompatibleSave('Ungültiger Brandpfeilauftrag')
       if(n!==undefined&&(snapshot.marchRouting!==3||a.type!=='move'||!Number.isInteger(n)||n<1||n>31))
         throw new IncompatibleSave('Ungültiger Marschfortschritt')
     }

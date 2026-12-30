@@ -1,3 +1,4 @@
+import {flamingPreset,flamingHint} from './flaming.js'
 import {camouflageWait,camouflageHint} from './camouflage.js'
 import {emissaryRadius,emissaryHint} from './emissaries.js'
 import {insurancePreset,insuranceHint} from './insurance.js'
@@ -108,6 +109,7 @@ export function civilizationEditor(emit,previewCitizens){
     $('civ-points').value=spent
     apply.disabled=$('civ-save').disabled=!validChoice(settings,choice)
     note.textContent=custom?say('Gruppenaufschlag ab dem zweiten Bonus, außer bei „Allgemein“.','Each additional bonus in a group costs extra, except in General.'):
+      flamingPreset(choice.profile,choice.preset)?flamingHint(english?'en':'de'):
       metallurgyPreset(choice.profile,choice.preset)?metallurgyHint(english?'en':'de'):
       camouflageWait(choice.profile,choice.preset)?camouflageHint(english?'en':'de'):
       emissaryRadius(choice.profile,choice.preset)?emissaryHint(english?'en':'de'):

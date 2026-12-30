@@ -33,6 +33,7 @@ import {forts,fortLatest,fortAvailable,fortSupported,fortEffect,fortRank,towerRa
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait,portraitId} from './portraits.js'
 import {buildPrice,buildTicks,refund,repairEstimate} from './construction.js'
+import {flamingBow,flamingHint} from './flaming.js'
 import {camouflageHint,camouflageUnit,camouflageStatus} from './camouflage.js'
 import {emissaryHint} from './emissaries.js'
 import {insuranceHint} from './insurance.js'
@@ -43,7 +44,7 @@ import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarri
 import {catalogue,productionOptions,canBuildRange,canBuildStable} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,rangeLabel,templeTraining,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
+import {fireClass,wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,rangeLabel,templeTraining,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {citizenRange,hasBonus,modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
@@ -226,6 +227,9 @@ heritage.onclick=()=>{
   const mining=$('heritage-mining')
   mining.hidden=siteLimit(game,player,false)!==7
   mining.textContent=mining.hidden?'':miningHint(lang)
+  const flaming=$('heritage-flaming')
+  flaming.hidden=game.players[player].flaming!==1
+  flaming.textContent=flaming.hidden?'':flamingHint(lang)
   const camouflage=$('heritage-camouflage')
   camouflage.hidden=game.players[player].camouflage!==1
   camouflage.textContent=camouflage.hidden?'':camouflageHint(lang)
@@ -588,7 +592,7 @@ function refresh(){
   const selectedIds=new Set(ids)
   const units=game.entities.filter(e=>selectedIds.has(e.id))
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
-  if(building&&(!units.length||units.some(e=>e.owner!==player||(building==='conscript'?units.length!==1||game.mission?.consul!==e.id:(building==='cry'||building==='heal')?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
+  if(building&&(!units.length||units.some(e=>e.owner!==player||(building==='flaming'?!flamingBow(p,e):building==='conscript'?units.length!==1||game.mission?.consul!==e.id:(building==='cry'||building==='heal')?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
     units.length!==1||e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
     building=false;scene.preview(null);notice('')
   }
@@ -763,6 +767,16 @@ function refresh(){
         building=false;scene.preview(null);notice('');send('guard')
       }).id='guard'
     }
+  }
+  if(units.length&&units.every(u=>u.owner===player&&flamingBow(p,u))){
+    const fire=action('flaming',lang==='de'?'Brandpfeile':'Flaming arrows',()=>{
+      signals.cancel()
+      building='flaming'
+      scene.preview(null)
+      notice(lang==='de'?'Brennbares Feindgebäude anklicken · Esc':'Click a flammable enemy building · Esc',0)
+    })
+    fire.id='flaming'
+    fire.title=flamingHint(lang)
   }
   if(units.length===1&&game.mission?.consul===e.id){
     const button=action('conscript',(lang==='de'?'Einberufen':'Conscript')+' · '+kernel.conscription_gold()+' Gold',()=>{
@@ -1399,6 +1413,15 @@ canvas.onpointerup=e=>{
       }
       send('heal',{target:target.id})
       scene.confirm(hit,'move')
+    }else if(kind==='flaming'){
+      if(e.button!==0)return
+      if(fireClass(target)!==1||friendly(game,player,target.owner)){
+        building='flaming'
+        notice(lang==='de'?'Brennbares Feindgebäude anklicken · Esc':'Click a flammable enemy building · Esc',0)
+        return
+      }
+      send('attack',{kind,target:target.id})
+      scene.confirm(hit,'attack')
     }else if(kind==='cry'){
       if(e.button!==0)return
       const caster=party()[0]

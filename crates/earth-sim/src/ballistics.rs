@@ -1,7 +1,11 @@
 //! Scenario revision 1. Catalogue object IDs, metres and 10 Hz ticks.
 //! Shell velocity and falloff are provisional pending full-match measurements.
 fn projectile(object: u32) -> bool {
-    explosive(object) || matches!(object, 513 | 141 | 107 | 602 | 603 | 101 | 248 | 174)
+    explosive(object)
+        || matches!(
+            object,
+            726 | 729 | 733 | 513 | 141 | 107 | 602 | 603 | 101 | 248 | 174
+        )
 }
 fn explosive(object: u32) -> bool {
     matches!(

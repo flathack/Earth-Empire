@@ -9,6 +9,8 @@ Die Babylonier setzen in freien AoC-Partien [getarnte Priester](docs/voelker.md#
 Die Georgier erhalten in neuen AoC-Partien ab Epoche I [Versicherungszahlungen bei Verlusten](docs/voelker.md#versicherung) (#345).
 Die Zapoteken erkunden in neuen freien AoC-Partien beim [Stadtaufstieg in Epoche VI–X](docs/voelker.md#erkundung) das Gelände (#344).
 Die Suaheli können in neuen freien AoC-Partien ab Epoche I [direkt Stadtzentren bauen](docs/voelker.md#expansionismus) (#343).
+Die Äthiopier können im freien AoC-Spiel mit drei Bogentypen [Gebäude anzünden](docs/voelker.md#brandpfeile) (#357). Zündchance und Epochengrenze bleiben vorläufig (#359).
+
 Die Portugiesen können in freien AoC-Partien ab Epoche I [sieben Bürger je Mine oder Beerenstelle](docs/voelker.md#fortgeschrittener-bergbau) einsetzen (#342). Die übrigen Völker erhalten sechs Plätze.
 Die AoC-Vorlage Grenzmark · Skythen nutzt in neuen Partien [Metallurgie](docs/voelker.md#metallurgie) beim Bezahlen (#330). Die historische Zuordnung und der Wechselkurs bleiben als Abweichungen dokumentiert. Die [KI](docs/ki.md#metallurgie-der-skythen) nutzt den Bonus bei Einkauf, Abbau und Inselerweiterung (#331). Der [Vergleich von 72 KI-Partien](docs/ki.md#sitznummer-und-kartenposition) trennt Sitznummer und Zugfolge (#332). Die [64 Gegenproben](docs/ki.md#startlager-und-marschwege) zu #333 zeigen keinen verlässlichen Vorteil einer Wachausrichtung. [KI-Abnahme](docs/ki.md#abnahme-der-strategischen-ki) mit sechs vollständigen Partien (#78).
 

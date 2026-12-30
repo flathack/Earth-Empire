@@ -123,3 +123,15 @@ Die AoC-Readme der lokalen Installation nennt in Zeilen 336–338 alle Epochen, 
 - Der Abgleich mit den sieben verknüpften Gruppen der lokalen Tabellen ergibt 37 von 99 Einträgen des aktuellen AoC-Landkatalogs. Dazu zählen Schleuderer, Fußbogenschützen, Fernkampfinfanterie und ausgewählte Geschütze. Berittene Bogenschützen, Rammböcke und Belagerungstürme gehören nicht dazu. Mit lokalen Exporten prüft `node tools/check-camouflage.mjs` jeden Katalogeintrag.
 - `camouflage: 1` am Spieler aktiviert die Regel nur in neuen Partien. Der private Zähler `cover` bleibt in Speicherständen erhalten. Der Gegner bekommt weder den Zähler noch verborgene Ziele in der Schussanzeige. `node --test tests/camouflage.test.js` prüft auch alte Spielstände und Replays.
 - `node tests/camouflage.mjs` prüft zwei Browser an einem Docker-Server, den Countdown, die Naherkennung und die Rückkehr in den Kampf. Für die [Lastmessung](bench/README.md#zielwahl-bei-tarnung) gibt es einen getrennten Versuch.
+
+## Brandpfeile
+
+In einer neuen freien Partie mit **The Art of Conquest** und **Hochland · Äthiopier** einen oder mehrere einfache Bogenschützen (ab III), Kompositbogenschützen (ab V) oder Langbogenschützen (VI) auswählen. **Brandpfeile** drücken und ein brennbares feindliches Gebäude anklicken. Ein normaler Angriff verwendet weiter gewöhnliche Pfeile. [Brennende Kaserne im Spiel](bilder/figuren/brandpfeile.jpg)
+
+Ein abgeschossener Brandpfeil bleibt auch nach einem Stoppbefehl unterwegs. Der Treffer verursacht normalen Pfeilschaden und kann einen Brand auslösen. Wie beim bestehenden Gebäudefeuer schützen Tempel vor dem Brand. Feuer kann auf nahe Bauten übergreifen. Weitere Treffer verlängern ein laufendes Feuer nicht. Befestigungen, Tempel und Schiffe sind keine gültigen Ziele. Die Materialauswahl folgt vorerst der bestehenden Gebäudeklasse für Feuer.
+
+Das lokale AoC-Handbuch (S. 17) nennt Griechenland und III–VI. Die Readme (Zeilen 288–290) nennt III–VII. Das Projekt verwendet für die Fähigkeit die eigene AoC-Vorlage 1 und vorläufig III–VI entsprechend den Ausbildungsgrenzen. Die Fluggeschwindigkeit folgt der Szenarioregel von zwei Metern pro Takt. Der Wert 0,05 aus Feld F104 der Katastrophe 23 wird versuchsweise als fünf Prozent pro Treffer interpretiert. Epoche VII, Zündchance, Materialien, Schutz und Ausbreitung sind im Original noch zu messen (#359).
+
+- Nach dem WASM-Build vergleicht `node tools/check-flaming.mjs` die drei Typwechsel mit den privaten Kampftabellen und liest den möglichen Wahrscheinlichkeitswert.
+- `node --test tests/flaming.test.js` prüft unter anderem Flugzeit, Tempelschutz, Folgeschäden, beschädigte Spielstände und Replay. Bestehende Partien ohne das Spielermerkmal `flaming` behalten das bisherige Verhalten.
+- `node tests/flaming.mjs` prüft im Docker-Spiel mit zwei Browsern die Auswahl, Ausbildung, Wiederverbindung, den Angriff und den Brand.

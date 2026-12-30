@@ -1,3 +1,4 @@
+import {flamingBow} from '../web/flaming.js'
 import {updateCover} from './camouflage.js'
 import {concealed} from './emissaries.js'
 import {settleLoss} from './insurance.js'
@@ -46,7 +47,7 @@ import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarri
 import {siegeById} from '../web/siege.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
-import {specialist,specialists,templeTraining,faithHealth,faithSpeed} from '../web/faith.js'
+import {fireClass,specialist,specialists,templeTraining,faithHealth,faithSpeed} from '../web/faith.js'
 import {cast,faithStep,updateClergy} from './faith.js'
 import {medicalRank,citizenSpeed} from '../web/medicine.js'
 import {citizenHealth,strengthen,heal} from './medicine.js'
@@ -269,6 +270,7 @@ export function command(game,owner,cmd,chainStart) {
   }
   if(type==='land')return orderLanding(game,units,cmd)
   if(type==='disembark')return disembark(game,units,cmd)
+  if(type==='attack'&&kind==='flaming'&&(!units.every(e=>flamingBow(p,e))||fireClass(target)!==1))return 'target'
   if(type==='attack'&&units.some(e=>e.warRaft))return navalOrder(game,units,target,hostile)
   if(units.some(e=>e.transport||e.warRaft)&&!['move','stop'].includes(type))return 'unit'
   if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target,game.settings)
@@ -463,6 +465,7 @@ export function command(game,owner,cmd,chainStart) {
     if(target.type==='deer'?!units.every(e=>e.type==='soldier'):!hostile(game,owner,target.owner))return 'target'
     if(!units.some(e=>hit(game,e,target)>0))return 'targetClass'
     order = {type,target:target.id}
+    if(kind==='flaming')order.flaming=1
   } else if (type==='build' || type==='gather') {
     if (!units.every(e=>e.type==='villager')) return 'villager'
     if (type==='gather') {
@@ -799,7 +802,8 @@ function impacts(game,byId,zones){
       }
       indexed=true
     }
-    const object=catalogue(game.settings.profile).byId.get(shot.unit).object
+    const base=catalogue(game.settings.profile).byId.get(shot.unit).object
+    const object=shot.flaming?kernel.flaming_object(1,6,base):base
     const ptr=kernel.blast_query(shot.x,shot.z)
     const result=new Uint32Array(kernel.memory.buffer,ptr,game.entities.length+1)
     // Retaliation may grow WASM memory while iterating a volley.
@@ -812,6 +816,8 @@ function impacts(game,byId,zones){
       const points=hit(game,shot,target,zones)
       if(!points)continue
       target.hp=kernel.after_blast(target.hp,points,divisor)
+      if(shot.flaming&&!target.burning&&fireClass(target)===1&&
+        kernel.flaming_ignites(game.settings.seed,shot.tick,shot.id,target.id))target.burning=kernel.fire_clock()
       retaliate(game,target,byId.get(shot.id))
     }
   }
@@ -849,7 +855,8 @@ function resolveVolley(game,volley){
 function strike(game,e,target,weapon,zones,contacts){
   if(e.cooldown)return
   const points=hit(game,e,target,zones)
-  const ptr=kernel.land_strike(weapon?.object??0,weapon?.range??0,weapon?.interval??0,
+  const flame=e.order?.flaming&&flamingBow(game.players[e.owner],e)
+  const ptr=kernel.land_strike(flame||weapon?.object||0,weapon?.range??0,weapon?.interval??0,
     weapon?distance(e,target):0,!!game.ballistics&&target.owner>=0,target.hp,points,
     !!points||!!hit(game,e,target))
   if(!ptr){e.order=null;return}
@@ -860,6 +867,7 @@ function strike(game,e,target,weapon,zones,contacts){
     if(flight){
       const {id,owner,unit}=e
       const aim={sx:e.x,sz:e.z,x:target.x,z:target.z}
+      if(flame)aim.flaming=1
       Object.assign(e.shot,aim,{flight})
       game.projectiles??=[]
       const packed=levels(game.settings.profile,game.players[owner],weapon)
@@ -1119,6 +1127,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
   }
   if (!target?.hp || a.type==='build' && !target.buildLeft || a.type==='repair'&&target.hp===target.maxHp) {e.order=null;return}
   if(a.type==='gather'&&target.type==='farm'&&!byId.get(target.granary)?.hp){e.order=null;return}
+  if(a.flaming&&(!flamingBow(game.players[e.owner],e)||fireClass(target)!==1)){e.order=null;return}
   if(a.type==='attack'&&target.type!=='deer'&&(!hostile(game,e.owner,target.owner)||concealed(game,e.owner,target))){e.order=null;return}
   const weapon=a.type==='attack'||(a.type==='gather'&&target.type==='deer')?landWeapon(game,e):null
   const reach=weapon?kernel.weapon_reach(effectiveRange(game,e,weapon),radius(target)):

@@ -22,6 +22,7 @@ pub mod faith;
 pub mod farming;
 pub mod figures;
 pub mod fishing;
+pub mod flaming;
 pub mod forts;
 pub mod gait;
 pub mod gunnery;

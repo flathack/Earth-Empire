@@ -129,7 +129,7 @@ export function fireEffects(scene,height){
         scene.add(pool[n])
       }
       const trace=pool[n++]
-      const shaft=gear==='bow'&&!shot.flight
+      const shaft=gear==='bow'&&(!shot.flight||shot.flaming)
       trace.visible=true
       trace.geometry=round?(round==='missile'?missile:round==='shell'?shell:ball):release?stone:thrown?spear:shaft?arrow:geometry
       trace.material=round?(round==='pulse'?material(0x9cebff):round==='ball'?powder:material(0xffbf69)):release?stoneMaterial:shaft||thrown?arrowMaterial:mat
@@ -155,7 +155,12 @@ export function fireEffects(scene,height){
         trace.position.y+=lift*f*(1-f)
         delta.y+=lift*(1-2*f)
       }else if(shot.flight||['stone','mortar','bow','sling','javelin'].includes(gear))trace.position.y+=f*(1-f)*len
-      if(!shot.flight&&gear==='bow')delta.y+=(1-2*f)*len
+      if(shaft)delta.y+=(1-2*f)*len
+      if(shot.flaming){
+        const tip=puff(trace.position,.48,0xff842a,.94,true)
+        tip.addScaledVector(delta,.32*trace.scale.y/delta.length())
+        puff(tip,.21,0xffeb9c,1,true)
+      }
       trace.quaternion.setFromUnitVectors(axis,delta.normalize())
     }
     for(;used<puffs.length;used++)puffs[used].visible=false
