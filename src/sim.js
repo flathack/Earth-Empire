@@ -32,6 +32,7 @@ import {mutual,coalitionWinner} from '../web/diplomacy.js'
 import {transferTribute,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
 import {hasRiver,hasWater,isGenerated,landPoint,landSegment} from '../web/terrain-rules.js'
+import {selectCommand} from './selection.js'
 import {issueMarch} from './march-orders.js'
 import {assignLane,shareBridge} from './bridge.js'
 import {traffic,reserve} from './traffic.js'
@@ -234,14 +235,12 @@ export function command(game,owner,cmd,chainStart) {
     game.players[owner].resigned=true
     return null
   }
-  if (!Array.isArray(cmd.ids) || !cmd.ids.length || cmd.ids.length>200) return 'invalid'
-  const ids = new Set(cmd.ids)
-  const units = game.entities.filter(e => ids.has(e.id))
-  if (units.length !== ids.size || units.some(e => e.owner!==owner)) return 'ownership'
+  const selectedGroup=selectCommand(game.entities,owner,cmd)
+  if(selectedGroup.error)return selectedGroup.error
+  const {units,candidate}=selectedGroup
   const { type, kind, x, z } = cmd
   if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
-  const candidate = game.entities.find(e=>e.id===cmd.target)
   const target=concealed(game,owner,candidate)?undefined:candidate
   if(type==='palisades'){
     if(!validPalisadesOrder(cmd)||units[0].buildLeft||!palisadesAvailable(game,units[0])||
@@ -283,9 +282,9 @@ export function command(game,owner,cmd,chainStart) {
   if(type==='land')return orderLanding(game,units,cmd)
   if(type==='disembark')return disembark(game,units,cmd)
   if(type==='attack'&&kind==='flaming'&&(!units.every(e=>flamingBow(p,e))||fireClass(target)!==1))return 'target'
-  if(type==='attack'&&units.some(e=>e.warRaft))return navalOrder(game,units,target,hostile)
-  if(units.some(e=>e.transport||e.warRaft)&&!['move','stop'].includes(type))return 'unit'
-  if(units.some(e=>e.type==='boat'))return marineCommand(units,cmd,target,game.settings)
+  if(type==='attack'&&selectedGroup.warship)return navalOrder(game,units,target,hostile)
+  if(selectedGroup.fleet&&!['move','stop'].includes(type))return 'unit'
+  if(selectedGroup.boat)return marineCommand(units,cmd,target,game.settings)
   if(type==='demolish'){
     const [site]=units
     if(cmd.ids.length!==1||kind!==site.type||!kernel.can_demolish(game.faith??0,
@@ -436,8 +435,8 @@ export function command(game,owner,cmd,chainStart) {
     site.queue.splice(slot,0,entry)
     return null
   }
-  if (!units.every(mobile)) return 'unit'
-  if(type==='board'&&units.some(e=>specialist(e.type)))return 'unit'
+  if (!selectedGroup.land) return 'unit'
+  if(type==='board'&&!selectedGroup.board)return 'unit'
   if(type==='board')return board(game,units,target)
   if(type==='behaviour')return setBehaviour(game,units,kind)
   if(type==='guard'){
@@ -458,11 +457,11 @@ export function command(game,owner,cmd,chainStart) {
   }
   let order
   if(type==='repair'){
-    if(!units.every(e=>e.type==='villager'))return 'villager'
+    if(!selectedGroup.citizens)return 'villager'
     if(!target?.hp||target.owner!==owner||!target.queue||target.buildLeft||target.hp>=target.maxHp)return 'site'
     order={type,target:target.id}
   }else if(type==='populate'){
-    if(!units.every(e=>e.type==='villager'))return 'villager'
+    if(!selectedGroup.citizens)return 'villager'
     if(!target||target.owner!==owner||!civic[target.type]||target.buildLeft)return 'site'
     if(staffCount(target)>=civic[target.type].max)return 'staffFull'
     order={type,target:target.id}
@@ -470,13 +469,14 @@ export function command(game,owner,cmd,chainStart) {
     return issueMarch(game,units,cmd)
   } else if (type==='attack') {
     if (!target || target.planned) return 'target'
-    if(target.type==='deer'?!units.every(e=>e.type==='soldier'):!hostile(game,owner,target.owner))return 'target'
+    if(target.type==='deer'?!selectedGroup.soldiers:!hostile(game,owner,target.owner))return 'target'
     if(!units.some(e=>hit(game,e,target)>0))return 'targetClass'
     order = {type,target:target.id}
     if(kind==='flaming')order.flaming=1
   } else if (type==='build' || type==='gather') {
-    if (!units.every(e=>e.type==='villager')) return 'villager'
+    if (!selectedGroup.citizens) return 'villager'
     if (type==='gather') {
+      const ids=new Set(cmd.ids)
       if (!target) return 'target'
       if(target.type==='farm'){
         if(target.owner!==owner||target.buildLeft||units.length!==1||

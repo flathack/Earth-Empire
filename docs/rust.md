@@ -34,6 +34,16 @@ Docker startet den [Rust-Endpunkt](spielserver.md#verbindungen-in-docker) automa
 
 Die Tests mit `EARTH_TEST_WEB` starten pro Test einen eigenen Prozess mit dynamischem Port und temporärem Spielverzeichnis. Sie prüfen insbesondere den neunten Beitrittsversuch bei acht belegten Plätzen, Teamchat, abgelaufene Befehle, Sichtfilter, Aufgabe und die erste Ansicht nach Neustart. Die Prüfung nach 52 Schritten sendet einen verspäteten Produktionsauftrag, einen Auftrag mit fremder Platznummer und danach einen gültigen Auftrag. Nur der letzte darf im Spielstand stehen.
 
+## Auswahl und Besitz bei Befehlen
+
+Der [Rust-Kern](../crates/earth-sim/src/selection.rs) löst die Auswahl für jeden Objektbefehl gegen die aktuelle Karte auf. Der Sitz stammt aus der Spielverbindung. Leere Listen und mehr als 200 Einträge führen zu `invalid`. Erst danach fasst der Kern gleiche IDs zusammen. Fehlende, mehrdeutige oder fremde Einheiten führen zu `ownership` für die gesamte Gruppe. Der Befehl verändert dabei keine Spielobjekte.
+
+Die Kartenreihenfolge bleibt maßgeblich für Formationen und Warteschlangen. Ein Ziel kann einem anderen Spieler gehören. Wild und Fischbestände tragen negative IDs und bleiben als Ziele erreichbar. Sicht, Tarnung und die Eignung des Ziels prüft die Simulation anschließend. Diplomatie, Tribut und Aufgabe benötigen keine Objektauswahl.
+
+Der [Adapter](../src/selection.js) kopiert die ausgewählten Objektverweise, bevor etwa eine Mauerlinie oder eine Fünferausbildung weitere Befehle auslöst. Damit darf die nächste Auswahl den WASM-Puffer wiederverwenden. Der Kern entscheidet anhand der enthaltenen Einheitentypen über Land- und Seebefehle, Arbeitsaufträge, Jagd und Einschiffen.
+
+`node --test tests/selection.test.js` prüft acht Plätze, 4.096 Objekte und Raumwechsel. `EARTH_URL=http://127.0.0.1:8081 node tests/selection-live.mjs` prüft gemischte Besitzverhältnisse und doppelte Eingaben mit zwei Verbindungen je Profil.
+
 ## Schnittstellen
 
 - [earth-protocol](../crates/earth-protocol/src/lib.rs) prüft Platzanzahl und Startwert. Die binäre Kartenanfrage ist separat versioniert. Das Netzwerkprotokoll des bisherigen Servers bleibt JSON.

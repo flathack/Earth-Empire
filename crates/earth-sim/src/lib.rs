@@ -49,6 +49,7 @@ pub mod projects;
 pub mod purchases;
 pub mod save;
 pub mod scenario;
+pub mod selection;
 pub mod settings;
 pub mod shipyard;
 pub mod siege;

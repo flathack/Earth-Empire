@@ -90,6 +90,7 @@ jobs:
       - run: node tests/person-epochs-live.mjs
       - run: node tests/epoch-switch-live.mjs
       - run: node tests/command-stream.mjs
+      - run: node tests/selection-live.mjs
       - if: always()
         run: docker compose logs && docker compose down -v
       - if: always()
