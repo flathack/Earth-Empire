@@ -14,7 +14,7 @@ import {available,enabled,techById} from '../web/research.js'
 import {validHolds} from './transport.js'
 import {attributes,levels,line,value} from '../web/attributes.js'
 import {catalogue} from '../web/army.js'
-import {warriors,warriorRank,isWarrior,nextWarrior} from '../web/warriors.js'
+import {warriors,strategists,isStrategist,isHero,warriorRank,nextWarrior} from '../web/warriors.js'
 import {plainsLayout,generatedMap} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
 import {renameSync,writeFileSync} from 'node:fs'
@@ -117,14 +117,17 @@ function validLevels(unit,n){
 
 function validHeroes(game){
   const owners=new Set(),pending=new Set()
-  const current=[]
+  const current=new Map()
+  const lineFor=id=>isStrategist(id)?strategists:warriors
   for(const [owner,p] of (game.players??[]).entries()){
-    const rank=warriorRank(game,owner)
-    if(Array.isArray(p?.upgrades)&&p.upgrades.some(isWarrior)&&(!rank||game.scenario))return false
-    current.push(warriors[rank-3])
+    for(const line of [warriors,strategists]){
+      const rank=warriorRank(game,owner,line)
+      if(Array.isArray(p?.upgrades)&&p.upgrades.some(id=>isHero(id)&&lineFor(id)===line)&&(!rank||game.scenario))return false
+      if(rank)current.set(owner+':'+line[rank-3].id,line[rank-3])
+    }
   }
   function reserve(owner,id){
-    if(game.scenario||!Number.isInteger(owner)||current[owner]?.id!==id||owners.has(owner))return false
+    if(game.scenario||!Number.isInteger(owner)||!current.has(owner+':'+id)||owners.has(owner))return false
     owners.add(owner)
     return true
   }
@@ -132,30 +135,31 @@ function validHeroes(game){
     if(!e)return false
     for(const unit of [e,...(Array.isArray(e.passengers)?e.passengers:[])]){
       if(!unit)return false
-      if(!isWarrior(unit.unit))continue
-      if(unit.type!=='soldier'||!reserve(unit.owner,unit.unit)||unit.maxHp!==current[unit.owner].hp||
+      if(!isHero(unit.unit))continue
+      if(unit.type!=='soldier'||!reserve(unit.owner,unit.unit)||unit.maxHp!==current.get(unit.owner+':'+unit.unit).hp||
          !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false
     }
     for(const q of Array.isArray(e.queue)?e.queue:[]){
       if(!q)return false
-      if(!isWarrior(q.unit)){
+      if(!isHero(q.unit)){
         if(q.trainedAs!==undefined)return false
         continue
       }
-      if(!['town','capital'].includes(e.type)||!current[e.owner]||!Number.isInteger(e.owner)||game.scenario||
+      if(!['town','capital'].includes(e.type)||!Number.isInteger(e.owner)||game.scenario||
          !Number.isInteger(q.left)||q.left<1||q.left>q.total||!q.paid)return false
       if(q.kind==='upgrade'){
-        const next=nextWarrior(game,e.owner)
-        if(pending.has(e.owner)||next?.id!==q.unit||q.trainedAs!==undefined||
+        const next=nextWarrior(game,e.owner,lineFor(q.unit))
+        const key=e.owner+':'+q.unit
+        if(pending.has(key)||next?.id!==q.unit||q.trainedAs!==undefined||
           q.total!==next.upgrade.ticks||Object.keys(q.paid).length!==1||q.paid.gold!==next.upgrade.price.gold)return false
-        pending.add(e.owner)
+        pending.add(key)
       }else{
         if(q.kind!=='soldier'||!reserve(e.owner,q.unit))return false
-        const tier=current[e.owner]
-        const paid=q.trainedAs===undefined?tier:warriors.find(w=>w.id===q.trainedAs)
+        const tier=current.get(e.owner+':'+q.unit)
+        const paid=q.trainedAs===undefined?tier:lineFor(q.unit).find(w=>w.id===q.trainedAs)
         if(!paid||paid.from<game.settings.startEpoch||q.trainedAs!==undefined&&paid.from>=tier.from||
           q.total!==paid.ticks||Object.keys(q.paid).length!==2||
-          q.paid.food!==paid.price.food||q.paid.iron!==paid.price.iron)return false
+          Object.entries(paid.price).some(([k,n])=>q.paid[k]!==n))return false
       }
     }
   }
@@ -351,7 +355,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
-    if(!validHeroes(snapshot))throw new IncompatibleSave('Ungültiger Kriegerheld')
+    if(!validHeroes(snapshot))throw new IncompatibleSave('Ungültiger Held')
     if(!validForts(snapshot))throw new IncompatibleSave('Ungültige Befestigung')
     if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')
     if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')

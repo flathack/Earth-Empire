@@ -2,10 +2,12 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {connectTo} from './helpers/lobby.js'
-import {warriors} from '../web/warriors.js'
+import {warriors,strategists} from '../web/warriors.js'
 
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
-await mkdir('build/warrior-line',{recursive:true})
+const line=process.argv.includes('--strategists')?strategists:warriors
+const dir=line===strategists?'build/strategists':'build/warrior-line'
+await mkdir(dir,{recursive:true})
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -13,7 +15,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
 async function run(profile,startEpoch,lang){
   const room='line-'+profile+'-'+Date.now()
   const actor=await connectTo(new URL(origin).port,60000)
-  const base=warriors[startEpoch-3],next=warriors[startEpoch-2]
+  const base=line[startEpoch-3],next=line[startEpoch-2]
   let token,heroId,gold
   try{
     const welcome=await actor.join({room,settings:{profile,startEpoch,stock:'deathmatch'}})
@@ -46,10 +48,10 @@ async function run(profile,startEpoch,lang){
       if(game.entities.find(e=>e.id===1)?.queue.some(q=>q.unit===next.id&&q.total===60))queued=true
     }
   }))
-  const snap=id=>page.screenshot({path:'build/warrior-line/'+profile+'-'+id+'.jpg',quality:90})
+  const snap=id=>page.screenshot({path:dir+'/'+profile+'-'+id+'.jpg',quality:90})
   try{
     await page.goto(origin+'/?room='+room+'&profile='+profile+'&startEpoch='+startEpoch+'&stock=deathmatch&frameProbe=1')
-    const button=page.locator('#upgrade-warrior')
+    const button=page.locator(line===strategists?'#upgrade-strategist':'#upgrade-warrior')
     await button.waitFor()
     assert.ok((await button.innerText()).includes(next[lang]))
     await snap('offer')
@@ -69,6 +71,7 @@ async function run(profile,startEpoch,lang){
     assert.equal(await button.count(),0)
     await page.mouse.click(1069,587)
     await page.locator('#name').getByText(next[lang]).waitFor({timeout:5000})
+    if(line===strategists)assert.match(await page.locator('#info').innerText(),/6 m/)
     const fps=await page.evaluate(async()=>{
       const canvas=document.querySelector('#world')
       let frames=0

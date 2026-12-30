@@ -64,7 +64,7 @@ for(const profile of ['EE','AoC']){
     assert.equal(checksum(copy.game),checksum(replay(copy.replay,320)))
     const hero=copy.game.entities.at(-1)
     assert.deepEqual([hero.hp,hero.maxHp,hero.unit],[1275,1275,'gilgamesh'])
-    assert.equal(playerView(copy.game,0,fog[0]).heroes,2)
+    assert.equal(playerView(copy.game,0,fog[0]).heroes,3)
     assert.equal(command(copy.game,0,{type:'attribute',ids:[hero.id],kind:'attack'}),'invalid')
     assert.equal(canTrainWarrior(copy.game,0),false)
     hero.hp++

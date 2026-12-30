@@ -1,4 +1,4 @@
-import {warriors} from './warriors.js'
+import {warriors,strategists} from './warriors.js'
 import {kernel} from './kernel.js'
 import {validateTiers} from './progression.js'
 import {roster} from './infantry.js'
@@ -16,7 +16,7 @@ export function catalogue(profile){
     const last=profile==='AoC'?15:14
     validateTiers(list,last)
     validateTiers(range,last)
-    const all=[...list,...range,...warriors.slice(0,last-2)]
+    const all=[...list,...range,...warriors.slice(0,last-2),...strategists.slice(0,last-2)]
     const byId=new Map(all.map(unit=>[unit.id,unit]))
     const successor=new Map(all.filter(u=>u.previous).map(u=>[u.previous,u]))
     catalogues.set(profile,{list,range,byId,successor})

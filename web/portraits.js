@@ -1,4 +1,4 @@
-import {warriors} from './warriors.js'
+import {heroes} from './warriors.js'
 // One fixed atlas for both rule sets. Resolve by ID, never by translated name.
 export const portraits=[
   'town','capital','settlement','house','barracks','archery','temple',
@@ -11,13 +11,15 @@ export const portraits=[
   'machine-gun','doughboy','sniper','marine','flamethrower','bazooka',
   'heavy-mortar','stinger','sentinel','guardian','watchman','slinger',
   'bowman','javelin','composite-bow','pilum','crossbow','longbow',
-  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...warriors.map(w=>w.id)
+  'chariot-archer','cavalry-archer','elephant-archer','wall','gate','tower',...heroes.map(w=>w.id)
 ]
 export const columns=7,rows=Math.ceil(portraits.length/columns)
 export function portrait(id){
   const i=portraits.indexOf(id)
   if(i<0)return null
   if(id==='gilgamesh')return "url('/warrior.svg') center / contain no-repeat"
+  const leader=i-portraits.indexOf('sargon')
+  if(leader>=0)return `url('/strategists.svg') ${100*leader/12}% center / 1300% 100% no-repeat`
   const rank=i-portraits.indexOf('hannibal')
   if(rank>=0)return `url('/warrior-line.svg') ${100*rank/11}% center / 1200% 100% no-repeat`
   const atlas=portraits.indexOf('wall')

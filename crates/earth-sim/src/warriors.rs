@@ -96,7 +96,7 @@ pub extern "C" fn warrior_rank(
     }
     match revision {
         1 if paid == 0 => 3,
-        2 => {
+        2 | 3 => {
             let mut rank = start.max(3);
             let mut remaining = paid;
             while rank < epoch && remaining & (1 << (rank + 1)) != 0 {
@@ -111,12 +111,16 @@ pub extern "C" fn warrior_rank(
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn warrior_available(revision: u32, epoch: u32, reserved: bool) -> bool {
-    !reserved && matches!((revision, epoch), (1, 3) | (2, 3..=15))
+    !reserved && matches!((revision, epoch), (1, 3) | (2 | 3, 3..=15))
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn warrior_next(revision: u32, rank: u32, epoch: u32, expansion: bool) -> u32 {
-    if revision == 2 && rank >= 3 && rank < epoch && epoch <= if expansion { 15 } else { 14 } {
+    if matches!(revision, 2 | 3)
+        && rank >= 3
+        && rank < epoch
+        && epoch <= if expansion { 15 } else { 14 }
+    {
         rank + 1
     } else {
         0

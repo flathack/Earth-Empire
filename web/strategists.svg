@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1248" height="96" viewBox="0 0 1248 96">
+ <defs>
+  <linearGradient id="rim" x2=".32" y2="1">
+   <stop stop-color="#fff3c8"/><stop offset=".49" stop-color="#b07c3c"/>
+   <stop offset=".72" stop-color="#f8dfa3"/><stop offset="1" stop-color="#92623a"/>
+  </linearGradient>
+  <g id="staff">
+   <circle cx="48" cy="48" r="44" fill="currentColor" stroke="url(#rim)" stroke-width="4"/>
+   <circle cx="48" cy="48" r="38" fill="none" stroke="#efd6a4"/>
+   <path d="M48 20V67" stroke="#ffe2ad" stroke-width="6"/>
+   <circle cx="48" cy="21" r="6" fill="url(#rim)"/>
+   <path d="M55 61C22 52 77 48 53 39S35 23 25 32C20 39 31 44 38 38" stroke="#fbf4df" fill="none" stroke-width="4"/>
+   <path d="M71 22Q50 29 57 39Q71 39 71 22M74 37Q59 40 62 49Q75 49 74 37M23 45Q39 46 37 58Q23 56 23 45" fill="url(#rim)"/>
+  </g>
+ </defs>
+ <g transform="translate(0)" color="#235553"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">3</text></g>
+ <g transform="translate(96)" color="#2b4764"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">4</text></g>
+ <g transform="translate(192)" color="#7a423a"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">5</text></g>
+ <g transform="translate(288)" color="#445b38"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">6</text></g>
+ <g transform="translate(384)" color="#782d46"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">7</text></g>
+ <g transform="translate(480)" color="#443560"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">8</text></g>
+ <g transform="translate(576)" color="#25384a"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">9</text></g>
+ <g transform="translate(672)" color="#384839"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">10</text></g>
+ <g transform="translate(768)" color="#1b5359"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">11</text></g>
+ <g transform="translate(864)" color="#264673"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">12</text></g>
+ <g transform="translate(960)" color="#304351"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">13</text></g>
+ <g transform="translate(1056)" color="#53355a"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">14</text></g>
+ <g transform="translate(1152)" color="#125368"><use href="#staff"/><text x="48" y="81" font-family="serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff3cf">15</text></g>
+</svg>

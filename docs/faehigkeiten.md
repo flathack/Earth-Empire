@@ -39,9 +39,28 @@ Vier Spielstände aus einem separaten Build von `b27f250` ließen sich mit der n
 
 [Hannibal in der Bronzezeit](bilder/helden/hannibal.jpg) · [Kei Sato im Weltraumzeitalter](bilder/helden/sato.jpg)
 
+## Strategen und Feldheilung
+
+Neue reguläre Partien mit Heldenversion 3 bieten im Stadtzentrum und in der Hauptstadt eine zweite Reihe an (#237). Wer einen Strategen ausbildet, belegt denselben Platz wie ein Krieger, auch in der Warteschlange und an Bord. Beide Reihen lassen sich getrennt für jeweils 100 Gold in sechs Sekunden um eine Stufe verbessern. Der letzte Kriegerwechsel in AoC kostet abweichend 125 Gold. Ältere Spielstände behalten ihr bisheriges Angebot.
+
+| Epoche | Strategen | Nahrung | Gold | Ausbildungszeit |
+|---|---|---:|---:|---:|
+| III–IX | Sargon, Alexander, Karl, Wilhelm, Isabella, Elisabeth, Bismarck | 430 | 360 | 32 s |
+| X–XII | Clara Brandt, Léon Moreau, Sofia Keller | 480 | 400 | 36 s |
+| XIII–XIV | Amir Nasir, Hana Ito | 540 | 450 | 36 s |
+| XV (AoC) | Inés Vela | 600 | 500 | 36 s |
+
+Ab X verwenden wir eigene Figuren. Der [lokale Vergleich](../tools/check-warriors.mjs) bestätigt die Ausbildungs- und Kampfwerte der [Rust-Tabelle](../crates/earth-sim/src/strategists.rs) sowie elf Wechsel in EE und zwölf in AoC. Das Handbuch beschreibt im Abschnitt zur Heilung die automatische Versorgung befreundeter Verletzter.
+
+In Flusswacht heilt ein Stratege bei jedem dritten vollen Spielsekundentakt bis zu 25 LP im Umkreis von sechs Metern. Er behandelt einen anderen eigenen oder gegenseitig verbündeten Soldaten, Bürger, Hund, Priester oder Propheten. Vorrang hat das Ziel mit dem größten möglichen Heilbetrag, bei Gleichstand entscheidet die Reihenfolge der Simulation. Der Stratege kann gleichzeitig kämpfen. An Bord pausiert die Heilung. Die Werte orientieren sich am Versuchsgefecht. Reichweite, Zeitraster und Zielwahl sind noch im Original zu vermessen. Gezielte Heilbefehle und Schlachtruf fehlen im Live-Spiel. Die KI rekrutiert weiterhin nur Krieger.
+
+Nach `npm run build:kernel` prüfen `node tools/check-warriors.mjs` mit lokalen Daten und `node --test tests/strategists.test.js` die Stufen, Einsätze, Spielstände und Replays. `node tests/warrior.mjs --strategists` prüft Ausbildung und Kosten. `node tests/warrior-line.mjs --strategists` prüft gegen Docker die erste und letzte Beförderung mit Neuladen während des Auftrags.
+
+Bei 1920 × 1080 in Chromium 151.0.7922.34 unter Linux mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D ergaben fünf Sekunden nach der Beförderung von [Alexander](bilder/helden/alexander.jpg) 58,2 und von [Inés Vela](bilder/helden/vela.jpg) 44,6 Renderaufrufe pro Sekunde. Parallel liefen weitere Tests. Die Messung gilt nur für diese beiden kleinen Szenen. Die gespeicherten Zustände nach 712 und 864 Schritten stimmen mit den Replays überein. Die automatische Transparenz blendet in diesen Ansichten zu viel vom Stadtzentrum aus (#238).
+
 ## Kontrolliertes Gefecht
 
-Das [Rust-Modell](../crates/earth-sim/src/abilities.rs) in Version 3 simuliert zwei Seiten mit zehn Schritten pro Sekunde. Es ist ein eigenständiger Versuch zu #76. Die [Live-Partie](tempel.md) ergänzt Priester, Propheten und Tempelforschung. Schlachtruf und Strategenheilung bleiben auf diesen Versuch beschränkt. Das Browserbeispiel verwendet ein separat gebautes WASM-Modul.
+Das [Rust-Modell](../crates/earth-sim/src/abilities.rs) in Version 3 simuliert zwei Seiten mit zehn Schritten pro Sekunde. Es ist ein eigenständiger Versuch zu #76. Die [Live-Partie](tempel.md) ergänzt Priester, Propheten und Tempelforschung. Schlachtruf und gezielte Heilung bleiben auf diesen Versuch beschränkt. Das Browserbeispiel verwendet ein separat gebautes WASM-Modul.
 
 Die [Einheitenübersicht](recherche/einheiten.md) nennt die beiden Heldenrollen ab Epoche 3, Priester und Propheten ab Epoche 1 sowie den Schutz der Universität ab Epoche 3. Die [Forschungsübersicht](recherche/forschung.md) belegt die Stufen der Universität in 4, 6, 8, 10 und 13. Die Radien von 8 bis 13 m sind im [Universitätsabgleich](epochen.md#bekehrungsschutz) belegt. Alle weiteren numerischen Wirkungen, Zeitpunkte, Einschränkungen und die konkrete Auswahl der Katastrophen sind vorläufige Szenariowerte. Messungen aus Originalpartien fehlen.
 
