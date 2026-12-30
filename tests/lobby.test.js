@@ -288,11 +288,13 @@ test('private flares use authenticated active teammates and never enter orders o
   a.send(begin)
   await a.state(s=>s.game.tick>0)
   d.send({type:'command',seq:1,cmd:{type:'resign'}})
-  await d.state(s=>s.game.players[3].resigned)
+  const resignation=await d.state(s=>s.game.players[3].resigned)
   for(const seat of [observer,c,d])await seat.reject(marker)
   for(const patch of [{x:50.001},{z:-51},{version:2},{x:null},{x:'0'},{player:2},{recipients:[2]}])
     await a.reject({...marker,...patch})
-  const {game}=await b.state(s=>s.game.tick>1)
+  // B can still have frames queued from before D resigned. The next
+  // simulation step removes D's units and their shared vision.
+  const {game}=await b.state(s=>s.game.tick>resignation.game.tick)
   a.send(marker)
   for(const seat of [a,b])assert.deepEqual(await seat.flare(),{...marker,player:0})
   await a.reject(marker)
