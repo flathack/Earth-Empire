@@ -101,3 +101,5 @@ wait
 ```
 
 Zwei Prozesse auf derselben logischen CPU während eines parallelen Builds und weiterer Systemlast ergaben dieselben Wege und Starttakte. Die Mediane lagen bei 103,87 und 124,27 ms. Die Spitzen von 1607,32 und 1150,61 ms enthalten auch die Wartezeit des Prozesses. Die höchste Prozess-CPU-Zeit betrug 179,21 bzw. 196,67 ms pro Doppeltakt. Das 100-ms-Ziel ist unter dieser Last offen (#327).
+
+Eine weitere Messreihe auf demselben Rechner ergab bei 64, 128 und 256 Soldaten pro Raum 4, 8 und 16 Takte bis zum letzten Start. Die gemeinsamen Maxima waren 110,78 ms, 88,92 ms und 85,21 ms. Der kleinere Fall überschritt in einem Takt die 100 ms. Bei 256 Soldaten ergab der Vergleich mit Revision 1 im selben Durchlauf 155,83 ms Spitze und 67,89 ms Median gegenüber 32,36 ms Median bei Revision 2. Die Zahl der Takte ist reproduzierbar, die Laufzeit hängt von der verfügbaren CPU-Zeit ab.
