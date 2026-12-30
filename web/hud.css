@@ -307,7 +307,7 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
 /* A queue adds a row above the controls. Keep the existing action area. */
 #commands:has(#production-queue:not([hidden])){height:auto}
 #production-queue:not([hidden])+#actions{
-  flex:auto;min-height:84px;max-height:clamp(98px,22dvh,174px)
+  flex:auto;min-height:84px;max-height:clamp(98px,26dvh,186px)
 }
 @media (hover:none){
   #actions button:is([data-tech],[data-command=advance],[data-command=storm],[data-command=quake]):disabled span::after{
@@ -333,4 +333,10 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
 #actions .tactical-picker option{color:#f5eace;background:#202e2c}
 @container(max-width:1080px){
   #actions .tactical-picker{--badge-size:22px}
+}
+
+/* Training and upgrades show the current shortage without requiring hover. */
+#actions button[data-blocked]:disabled{opacity:1;color:#c2bcae;border-color:#645848}
+#actions button[data-blocked]:disabled span::after{
+  content:attr(data-reason);display:block;color:#ffcf84;font-size:12px;line-height:1.35
 }

@@ -4,9 +4,10 @@ import {resources} from './tribute.js'
 import {researchArt} from './research-art.js'
 import {commandArt} from './action-art.js'
 
-export function researchBlock(player,price,length,queued){
+export function productionBlock(player,price,length,queued,places=0,free=0){
   if(kernel.queue_slot(length,false)<0)return {reason:'queue'}
   if(queued)return {reason:'queued'}
+  if(places>0&&places>free)return {reason:'population'}
   return resourceBlock(player,price)
 }
 
@@ -22,11 +23,11 @@ function resourceBlock(player,price){
 }
 
 // Keep keyboard focus while a worker delivers resources or a tribute arrives.
-export function researchButtons(reasonLabel,names){
+export function productionButtons(reasonLabel,names){
   const buttons=[]
   function refresh(player,length,entry){
-    const {button,tech,queued,hint}=entry
-    const block=entry.built===undefined?researchBlock(player,tech.price,length,queued):
+    const {button,tech,queued,hint,places,free}=entry
+    const block=entry.built===undefined?productionBlock(player,tech.price,length,queued,places,free):
       ageBlock(player,tech,length,queued,entry.built)
     const costs=block?.missing?.map(key=>Math.ceil(tech.price[key]-player[key])+' '+names[key])
     const reason=block?[reasonLabel(block.reason),costs?.join(' + ')].filter(Boolean).join(' · '):''
@@ -35,11 +36,19 @@ export function researchButtons(reasonLabel,names){
       button.title=title
       button.firstElementChild.dataset.reason=reason
       button.disabled=!!block
+      if(places!==undefined)button.dataset.blocked=block?.reason??''
       button.setAttribute('aria-description',title)
     }
   }
   return {
     clear(){buttons.length=0},
+    military(button,price,queued,hint,player,length,places,free){
+      // Selection, reservations and queued upgrades change the deck signature.
+      // Stock changes alone refresh the same buttons without stealing focus.
+      const entry={button,tech:{price},queued,hint,places,free}
+      buttons.push(entry)
+      refresh(player,length,entry)
+    },
     advance(button,tech,queued,hint,player,length,built){
       const entry={button,tech,queued,hint,built}
       buttons.push(entry)

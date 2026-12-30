@@ -5,7 +5,7 @@ import {ferryLabels,ferryQueue} from './ferry-labels.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
 import {gateStatus} from './construction.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
-import {productionQueue,researchButtons} from './production-hud.js'
+import {productionQueue,productionButtons} from './production-hud.js'
 import {memberPanel} from './members.js'
 import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
@@ -188,7 +188,7 @@ const teams=teamRoom(room,packet=>{
 },()=>send('resign'),solo,journal)
 actionHelp($('actions'),$('action-help'))
 const showQueue=productionQueue($('production-queue'),lang)
-const researchDeck=researchButtons(reason=>t(errors[reason]),names)
+const productionDeck=productionButtons(reason=>t(errors[reason]),names)
 if(scene)sightButton($('sight-mode'),lang,scene.sightMode)
 const signals=teamSignals({lang,scene,sound,notice,
   prepare(){
@@ -656,11 +656,11 @@ function refresh(){
   const signature=[game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
-    researchDeck.update(p,e?.queue?.length)
+    productionDeck.update(p,e?.queue?.length)
     return
   }
   invocationButtons.clear()
-  researchDeck.clear()
+  productionDeck.clear()
   previous=signature
   const actions=$('actions');actions.replaceChildren()
   function action(kind,label,fn,unitId){
@@ -917,10 +917,11 @@ function refresh(){
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
         const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}),u.id)
         const ranks=levels(game.settings.profile,p,u)
-        button.title='♥ '+combatValue(p,u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+ticks/10+' s'
-        if(e.type==='stable'&&!modernize)button.title+=' · '+t('Bevölkerung')+' '+u.population
-        if(!modernize)button.disabled=free<(u.population??1)
-        if(modernize){button.className='upgrade';button.disabled=pending.includes(u.id)}
+        let hint='♥ '+combatValue(p,u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+ticks/10+' s'
+        if(!modernize)hint+=' · '+t('Bevölkerung')+' '+(u.population??1)
+        else button.className='upgrade'
+        productionDeck.military(button,price,modernize&&pending.includes(u.id),hint,p,e.queue.length,
+          modernize?0:u.population??1,free)
       }
       for(const u of upgrade)offer(u,true)
       for(const u of train)offer(u,false)
@@ -952,7 +953,7 @@ function refresh(){
     if(next){
       const button=action('advance',names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
       const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
-      researchDeck.advance(button,next,civilQueue.includes('advance'),hint,p,e.queue.length,built)
+      productionDeck.advance(button,next,civilQueue.includes('advance'),hint,p,e.queue.length,built)
     }
     if(!p.tech&&!p.researched)action('research','Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
   }
@@ -964,7 +965,7 @@ function refresh(){
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')
-    researchDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+tech.ticks/10+' s',p,e.queue.length)
+    productionDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+tech.ticks/10+' s',p,e.queue.length)
   }
   if(rallySource(e.type)){
     action('rally',t('Sammelpunkt'),()=>{rallySite=e.id;notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)})

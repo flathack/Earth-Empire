@@ -45,7 +45,7 @@ try{
     if(mounted){
       const chariot=unit==='chariot-archer'
       assert.match(await button.textContent(),chariot?/48 Holz.*36 Gold/:/96 Nahrung.*64 Gold/)
-      assert.equal(title,chariot?'♥ 225 · Angriff 20 · Reichweite 4.8 m · 5.3 s':'♥ 750 · Angriff 30 · Reichweite 4.8 m · 5.6 s')
+      assert.equal(title,chariot?'♥ 225 · Angriff 20 · Reichweite 4.8 m · 5.3 s · Bevölkerung 2':'♥ 750 · Angriff 30 · Reichweite 4.8 m · 5.6 s · Bevölkerung 2')
     }else{
       assert.match(title,/Reichweite 4 m/,unit)
       assert.match(title,new RegExp('♥ '+hp+' '),unit)
@@ -54,12 +54,12 @@ try{
   const train=page.getByRole('button',{name:/^Bogenschütze ·/})
   if(mounted){
     assert.match(await train.textContent(),/40 Holz.*30 Gold/)
-    assert.equal(await train.getAttribute('title'),'♥ 95 · Angriff 9 · Reichweite 4 m · 7.6 s')
+    assert.equal(await train.getAttribute('title'),'♥ 95 · Angriff 9 · Reichweite 4 m · 7.6 s · Bevölkerung 1')
     await page.screenshot({path:dir+'/offer.jpg',quality:92})
   }
   if(bonus){
     assert.match(await train.textContent(),/32 Holz.*24 Gold/)
-    assert.match(await train.getAttribute('title'),/^♥ 119 · Angriff 11 · Reichweite 4\.8 m · 5\.3 s$/)
+    assert.match(await train.getAttribute('title'),/^♥ 119 · Angriff 11 · Reichweite 4\.8 m · 5\.3 s · Bevölkerung 1$/)
     await page.screenshot({path:dir+'/offer.jpg',quality:92})
   }
   await train.click()

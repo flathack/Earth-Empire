@@ -136,6 +136,7 @@ jobs:
       - run: LITE=1 node tests/foraging.mjs
       - run: LITE=1 node tests/attributes.mjs
       - run: LITE=1 node tests/stable.mjs
+      - run: LITE=1 node tests/military-hud.mjs
       - run: LITE=1 node tests/sound.mjs
       - run: LITE=1 node tests/space-hospital.mjs
       - run: LITE=1 node tests/fort-research.mjs

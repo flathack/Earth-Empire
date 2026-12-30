@@ -153,6 +153,16 @@ Der Epochenwechsel läuft direkt nach dem aktiven Auftrag und vor den übrigen w
 
 Am 29.12.2026 prüfte `node tests/age-hud.mjs` im Chromium-Browser gegen Docker Compose den Bau der zweiten Kaserne, Abbruch, Neustart und Abschluss für Bronzezeit (EE) und Weltraumzeitalter (AoC). Bei 1280 × 800 auf Ryzen 7 7800X3D und RTX 5070 Ti zeigte der Spielzähler vor den Aufnahmen 36 bzw. 37 FPS. Während der AoC-Aufnahme sank die Anzeige auf 19 FPS. Das sind Momentwerte in der kleinen Siedlung. Das Ziel von stabilen 60 FPS bleibt offen.
 
+## Ausbildung und Aufwertungen
+
+Im Stall, am Bogenschießplatz, in der Kaserne und in der Belagerungswerkstatt steht der Sperrgrund direkt unter dem Preis. Die Leiste prüft zuerst die Warteschlange. Eine bereits beauftragte Aufwertung ist auch in einem zweiten Gebäude gesperrt. Für die Ausbildung zählt die freie Bevölkerung nach Abzug der reservierten Plätze. Bei Rohstoffmangel zeigt die zweite Zeile nur die noch fehlenden Mengen. Eine Lieferung oder Rückzahlung aktualisiert die Anzeige ohne erneute Auswahl.
+
+![Am Stall fehlen 60 Gold für einen weiteren Kriegselefanten](bilder/steuerung/stall-fehlbetrag.jpg)
+
+Im Beispiel kosten sechs Kriegselefanten zusammen 480 Gold. Von 500 Gold bleiben 20. Für einen weiteren Elefanten fehlen 60. **Abbrechen** erstattet 80 Gold und gibt zwei Plätze frei. Der Auftrag ist bei 100 Gold wieder verfügbar.
+
+`node --test tests/military-hud.test.js` vergleicht die Sperrgründe in beiden Profilen mit dem Server. `LITE=1 node tests/military-hud.mjs` prüft das Beispiel im Browser auf Deutsch und Englisch. Die Aufnahme entstand mit SwiftShader in 1280 × 800. `node tests/research-hud.mjs` prüft die gemeinsame Warteschlange mit Forschung und Bürgerausbildung in 1280 × 720 sowie den Wechsel zur schmalen Ansicht.
+
 ## Forschung und Warteschlange
 
 Wähle ein eigenes Gebäude aus. Bei der Forschung stehen Kosten neben dem Symbol. Zeige mit der Maus auf einen Auftrag, um Wirkung und Dauer zu sehen. Bei mehrstufiger Forschung stehen die goldenen Rauten für die angebotene Stufe. Die übrigen Rauten zeigen, wie viele Stufen in der Reihe folgen. Die beiden letzten Erweiterungsstufen bei Priestern und Propheten sind nur in AoC verfügbar.

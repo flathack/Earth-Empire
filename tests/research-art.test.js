@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {atlas} from '../tools/research-art.mjs'
 import {researchArt} from '../web/research-art.js'
 import {technologies,enabled} from '../web/research.js'
-import {researchBlock,researchButtons} from '../web/production-hud.js'
+import {productionBlock,productionButtons} from '../web/production-hud.js'
 import {createGame,command} from '../src/sim.js'
 
 test('checked-in research tiles follow catalogue order and cover both editions',async()=>{
@@ -26,7 +26,7 @@ test('HUD and authority agree on shortages, exact funds, duplicate orders and qu
   const p=game.players[0],town=game.entities.find(e=>e.owner===0&&e.type==='town')
   const tech=technologies.find(t=>t.id==='metal')
   const order={type:'research',kind:tech.id,ids:[town.id]}
-  const preview=()=>researchBlock(p,tech.price,town.queue.length,town.queue.some(j=>j.kind===tech.id))
+  const preview=()=>productionBlock(p,tech.price,town.queue.length,town.queue.some(j=>j.kind===tech.id))
   p.food=149;p.wood=40
   assert.deepEqual(preview(),{reason:'resources',missing:['food','wood']})
   assert.equal(command(game,0,order),preview().reason)
@@ -43,7 +43,7 @@ test('HUD and authority agree on shortages, exact funds, duplicate orders and qu
 
 test('a delivery updates the existing control and clears the previous lock reason',()=>{
   const button={firstElementChild:{dataset:{}},dataset:{},style:{setProperty(){}},setAttribute(key,v){this[key]=v}}
-  const deck=researchButtons(r=>r,{food:'Food',wood:'Wood'})
+  const deck=productionButtons(r=>r,{food:'Food',wood:'Wood'})
   const p={food:100,wood:50,stone:0,gold:0,iron:0}
   deck.add(button,technologies.find(t=>t.id==='metal'),false,'8 s',p,0)
   assert.equal(button.disabled,true)
