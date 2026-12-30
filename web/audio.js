@@ -6,6 +6,7 @@ const captions={alarm:'Wir werden angegriffen!',complete:'Gebäude fertig.',
   epoch:'Neue Epoche erreicht.',research:'Forschung abgeschlossen.',
   disaster:'Feuer oder Katastrophe',cry:'Schlachtruf',convert:'Bekehrung',
   strike:'Kampf',cannon:'Geschützfeuer',ram:'Rammbockstoß',work:'Arbeit',oar:'Ruderschlag',
+  submarine:'U-Boot auf Fahrt',torpedo:'Torpedostart',
   transport:'Ruderschlag des Transportboots',warship:'Kriegsschiff auf Fahrt',
   siege:'Rollendes Belagerungsgerät',hooves:'Hufschlag',elephant:'Elefantenschritt'}
 const cooldowns={alarm:2,epoch:2,disaster:1.1,research:.45,convert:.45,cry:.45,ui:.08}
@@ -71,7 +72,7 @@ export function gameAudio(t,listener){
     if(voicePending){const kind=voicePending;voicePending=null;playVoice(kind)}
   }
   async function loadRecorded(context){
-    const names=['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','transport','ui','warship','work']
+    const names=['alarm','ambient','cannon','complete','convert','cry','disaster','elephant','epoch','hooves','music','oar','ram','research','siege','strike','submarine','torpedo','transport','ui','warship','work']
     const entries=await Promise.all(names.map(async name=>{
       const response=await fetch('/audio/'+name+'.ogg')
       if(!response.ok)throw Error('audio '+name)

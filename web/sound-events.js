@@ -3,8 +3,8 @@ import {disasters} from './faith.js'
 import {catalogue} from './army.js'
 
 const defaults={music:18,ambient:28,effects:55,ui:35,voice:0}
-const moveKinds=[null,'oar','transport','warship','siege','hooves','elephant']
-const shotKinds=[null,'strike','cannon','ram']
+const moveKinds=[null,'oar','transport','warship','siege','hooves','elephant','submarine']
+const shotKinds=[null,'strike','cannon','ram','torpedo']
 const disasterKinds=new Map(disasters.map((name,i)=>[name,i+1]))
 const unitObjects=new Map([...catalogue('AoC').byId].map(([id,u])=>[id,u.object]))
 export function audioSettings(value){
@@ -49,7 +49,7 @@ export function sounds(before,state,player,listener){
     const last=old.get(e.id)
     const object=e.unit?unitObjects.get(e.unit)??0:0
     if(e.shot?.tick===state.tick&&now.has(e.shot.target)){
-      const shotKind=shotKinds[kernel.sound_shot_kind(!!e.warRaft,e.frigateLevel??0,object,!!e.shot.flight)]
+      const shotKind=shotKinds[kernel.sound_shot_kind(!!e.warRaft,e.frigateLevel??0,object,!!e.shot.flight,!!e.hunter)]
       if(shotKind)emit(e,shotKind,4)
     }
     if(!last)continue
@@ -66,7 +66,7 @@ export function sounds(before,state,player,listener){
     else if(e.buildLeft<last.buildLeft&&(state.tick+e.id)%6===0)emit(e,'work',1)
     if(e.type==='villager'&&e.owner===player&&e.load>(last.load??0))emit(e,'work',1)
     if(e.x!==last.x||e.z!==last.z){
-      const move=kernel.sound_move_kind(e.type==='boat',!!e.transport,!!e.warRaft,object)
+      const move=kernel.sound_move_kind(e.type==='boat',!!e.transport,!!e.warRaft,object,!!e.hunter)
       const cadence=move?kernel.sound_move_cadence(move):0
       if(cadence&&(state.tick+e.id)%cadence===0)emit(e,moveKinds[move],2)
     }
