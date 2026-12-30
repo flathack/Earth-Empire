@@ -1,4 +1,4 @@
-//! Transport revisions 1–4. Revision 3 counts cargo slots separately from passengers.
+//! Transport revisions 1–5. Revision 3 counts cargo slots separately from passengers.
 //! Fishing and troop cargo never share a hold.
 use crate::fishing::{BOAT_MS, BOAT_WOOD, BOATS, boat_water};
 use crate::navigation::Point;
@@ -9,6 +9,7 @@ pub struct Hull {
     pub hp: u32,
     pub slots: u32,
     pub upgrade_wood: u32,
+    pub speed_hundredths: u32,
 }
 
 pub const HULLS: [Hull; 6] = [
@@ -18,6 +19,7 @@ pub const HULLS: [Hull; 6] = [
         hp: 120,
         slots: 10,
         upgrade_wood: 0,
+        speed_hundredths: 60,
     },
     Hull {
         object: 110,
@@ -25,6 +27,7 @@ pub const HULLS: [Hull; 6] = [
         hp: 200,
         slots: 10,
         upgrade_wood: 30,
+        speed_hundredths: 70,
     },
     Hull {
         object: 111,
@@ -32,6 +35,7 @@ pub const HULLS: [Hull; 6] = [
         hp: 360,
         slots: 12,
         upgrade_wood: 45,
+        speed_hundredths: 65,
     },
     Hull {
         object: 112,
@@ -39,6 +43,7 @@ pub const HULLS: [Hull; 6] = [
         hp: 530,
         slots: 14,
         upgrade_wood: 90,
+        speed_hundredths: 70,
     },
     Hull {
         object: 113,
@@ -46,6 +51,7 @@ pub const HULLS: [Hull; 6] = [
         hp: 750,
         slots: 14,
         upgrade_wood: 110,
+        speed_hundredths: 70,
     },
     Hull {
         object: 114,
@@ -53,6 +59,7 @@ pub const HULLS: [Hull; 6] = [
         hp: 920,
         slots: 14,
         upgrade_wood: 155,
+        speed_hundredths: 70,
     },
 ];
 
@@ -74,6 +81,10 @@ pub extern "C" fn ferry_ticks() -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn ferry_wood() -> u32 {
     250
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_speed(level: u32) -> u32 {
+    HULLS.get(level as usize).map_or(0, |h| h.speed_hundredths)
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn ferry_hp(level: u32) -> u32 {
@@ -123,8 +134,8 @@ pub extern "C" fn transport_limit(revision: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn transport_slots(revision: u32, object: u32) -> u32 {
     match (revision, object) {
-        (3 | 4, 11 | 12 | 277) => 2,
-        (1..=4, _) => 1,
+        (3..=5, 11 | 12 | 277) => 2,
+        (1..=5, _) => 1,
         _ => 0,
     }
 }

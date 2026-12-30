@@ -8,7 +8,7 @@ import {population} from '../web/population.js'
 import {completeUpgrade,equip} from '../src/army.js'
 import {catalogue} from '../web/army.js'
 
-function crossing(profile='EE',revision=4){
+function crossing(profile='EE',revision=5){
   const game=createGame(2,{profile})
   game.transport=revision
   const data={game,seats:['a','b'],version:1,fog:updateVision(game)}
@@ -29,14 +29,14 @@ function crossing(profile='EE',revision=4){
   const dock=game.entities.at(-1),order={type:'train',kind:'transport',ids:[dock.id]}
   send(order)
   assert.equal(population(game,0).reserved,1)
-  assert.equal(game.players[0].wood,revision===4?125:275)
+  assert.equal(game.players[0].wood,revision>=4?125:275)
   send({...order,type:'cancel'})
   assert.equal(game.players[0].wood,375)
   send(order)
-  advance(revision===4?100:60)
+  advance(revision>=4?100:60)
   const boat=game.entities.at(-1)
   assert(boat.transport)
-  assert.equal(boat.hp,revision===4?120:240)
+  assert.equal(boat.hp,revision>=4?120:240)
   return {game,data,send,advance,boat,dock}
 }
 
@@ -56,7 +56,7 @@ for(const profile of ['EE','AoC']){
     const {payload,format}=encodeMatch(data)
     const restored=JSON.parse(JSON.stringify({...payload,format}))
     checkSave(restored)
-    assert.equal(restored.format.components.transport,4)
+    assert.equal(restored.format.components.transport,5)
     assert.equal(restored.game.entities.find(e=>e.id===boat.id).passengers[0].id,3)
     const all={vision:'2'.repeat(10000),known:[]}
     for(const seat of [0,1]){

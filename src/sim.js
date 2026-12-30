@@ -7,7 +7,7 @@ import {wonderStep} from '../web/wonder-effects.js'
 import {advanceWonders} from './wonders.js'
 import {startScenario,advanceScenario} from './scenarios.js'
 import {checkScenario,scenarioSettings} from '../web/scenarios.js'
-import {ferryUpgrade,ferryStats} from '../web/cargo.js'
+import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {modified,civilianTraining} from '../web/civilizations.js'
@@ -79,7 +79,7 @@ export function createGame(count=2,input,scenario) {
   }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:4,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.wonders=1
     game.forts=fortLatest
@@ -263,7 +263,7 @@ export function command(game,owner,cmd,chainStart) {
     site.queue.shift()
     return null
   }
-  if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&game.transport===4)){
+  if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&hasRefits(game.transport))){
     const [dock]=units
     if(!game.fishing||units.length!==1||dock.type!=='dock'||dock.buildLeft)return 'site'
     const ferry=kind==='transport',next=ferry?ferryUpgrade(game,owner):null
@@ -331,7 +331,7 @@ export function command(game,owner,cmd,chainStart) {
     if (!pay(p,job,civilian?.price??troop?.price??next?.price??tech?.price)) return 'resources'
     const ticks=civilian?.ticks??troop?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
-    if(civilian&&(!ferry||game.transport===4))entry.paid=civilian.price
+    if(civilian&&(!ferry||hasRefits(game.transport)))entry.paid=civilian.price
     if(troop)Object.assign(entry,{unit:troop.id,paid:troop.price})
     site.queue.splice(slot,0,entry)
     return null

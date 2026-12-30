@@ -19,7 +19,7 @@ assert.ok(Number.isSafeInteger(limit)&&limit>0,'ISLAND_TICKS must be a positive 
 // The published paired benchmark includes the original fort revision in
 // its checkpoint hashes. Leave live rules untouched for new measurements.
 const baseline=process.env.ISLAND_BASELINE
-assert.ok(baseline===undefined||baseline==='3cec353','Unknown island baseline')
+assert.ok(baseline===undefined||['3cec353','3ec77cf'].includes(baseline),'Unknown island baseline')
 const camps=process.env.ISLAND_CAMPS??'all'
 assert.ok(['all','normal','swapped'].includes(camps),'ISLAND_CAMPS must be all, normal or swapped')
 
@@ -29,7 +29,8 @@ function counters(){
 
 function run(settings){
   const game=withRoles(createGame(2,settings),['computer','computer'])
-  if(baseline)game.forts=2
+  if(baseline==='3cec353'){game.forts=2;game.transport=2}
+  if(baseline==='3ec77cf')game.transport=4
   // The two economic profiles start identical. Keep map coordinates, IDs,
   // entity order and neutral resources fixed. Swap before vision or replay.
   if(camps==='swapped'){

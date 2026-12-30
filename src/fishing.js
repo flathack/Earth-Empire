@@ -42,7 +42,8 @@ export function marineCommand(boats,cmd,target,s){
   return null
 }
 
-export function sail(boat,to,reach,s){
+export function sail(boat,to,reach,game){
+  const s=game.settings
   const coastal=isGenerated(s)
   let path
   if(coastal){
@@ -54,7 +55,9 @@ export function sail(boat,to,reach,s){
     }else path=order.path
     if(path.length){to=path.at(-1);reach=0}
   }
-  const ptr=kernel.boat_step(boat.x,boat.z,to.x,to.z,reach,boat.level??0,coastal)
+  const ferry=game.transport===5&&boat.transport===true
+  const level=ferry?game.players[boat.owner].ferryLevel??0:boat.level??0
+  const ptr=kernel.boat_step(boat.x,boat.z,to.x,to.z,reach,level,coastal,ferry)
   const [x,z,arrived]=new Float64Array(kernel.memory.buffer,ptr,3)
   if(x!==boat.x||z!==boat.z)boat.facing=Math.atan2(x-boat.x,z-boat.z)
   boat.x=x
@@ -78,7 +81,7 @@ function nearest(game,boat){
 export function fish(game,boat,byId){
   const order=boat.order
   if(order.type==='move'){
-    if(sail(boat,order,0,game.settings))boat.order=null
+    if(sail(boat,order,0,game))boat.order=null
     return
   }
   const destination=byId.get(order.target)
@@ -87,14 +90,14 @@ export function fish(game,boat,byId){
   if(order.returning||!school?.hp){
     const landing=order.type==='unload'&&destination?.hp?exit(destination,game.settings):nearest(game,boat)
     // Keep the hold and order intact until a replacement dock opens.
-    if(!landing||!sail(boat,landing,.4,game.settings))return
+    if(!landing||!sail(boat,landing,.4,game))return
     game.players[boat.owner].food+=boat.load
     boat.load=0
     order.returning=false
     if(!school?.hp)boat.order=null
     return
   }
-  if(!sail(boat,school,.8,game.settings))return
+  if(!sail(boat,school,.8,game))return
   const ptr=kernel.boat_fish(order.effort??0,boat.load,school.hp)
   const [effort,load,stock,returning]=new Float64Array(kernel.memory.buffer,ptr,4)
   order.effort=effort

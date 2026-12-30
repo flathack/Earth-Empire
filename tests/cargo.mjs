@@ -17,7 +17,7 @@ const browser=await chromium.launch({executablePath:CHROMIUM_PATH,args:GPU?
 try{
   for(const [profile,lang] of [['EE','de'],['AoC','en']]){
     const full=!!process.env.FULL_HULL
-    const {game,units,ship}=convoy(profile,full?4:3)
+    const {game,units,ship}=convoy(profile,full?5:3)
     let party=units.slice(0,7)
     if(full){
       game.players[0].epoch=8

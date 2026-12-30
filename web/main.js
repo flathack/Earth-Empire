@@ -713,7 +713,8 @@ function refresh(){
     train.disabled=free<1
     if(game.transport){
       const stats=ferryStats(game,player),next=ferryUpgrade(game,player)
-      const details=boat=>'♥ '+boat.hp+' · '+boat.slots+' '+(lang==='de'?'Plätze':'slots')+' · '+boat.ticks/10+' s'
+      const details=boat=>'♥ '+boat.hp+' · '+boat.slots+' '+(lang==='de'?'Plätze':'slots')+' · '+boat.ticks/10+' s'+
+        (boat.speed?' · '+(boat.speed/20).toLocaleString(lang)+' m/s':'')
       const ferry=action('transport',names.transport+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),'transport')
       ferry.disabled=free<1
       ferry.title=details(stats)

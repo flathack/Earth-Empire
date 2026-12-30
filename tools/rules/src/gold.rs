@@ -199,8 +199,17 @@ fn check_objects(
             return Err("passenger slot mismatch");
         }
     }
+    for boat in earth_sim::fishing::BOATS {
+        let row = indexed(objects, width, 116, boat.object)?;
+        if number(&row[148..]) != (boat.speed_hundredths as f32 / 100.).to_bits() {
+            return Err("fishing speed mismatch");
+        }
+    }
     for hull in earth_sim::transport::HULLS {
         let ferry = indexed(objects, width, 116, hull.object)?;
+        if number(&ferry[148..]) != (hull.speed_hundredths as f32 / 100.).to_bits() {
+            return Err("transport speed mismatch");
+        }
         if number(&ferry[432..]) != hull.slots {
             return Err("transport capacity mismatch");
         }

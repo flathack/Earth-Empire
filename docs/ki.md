@@ -281,7 +281,7 @@ Alle 72 Partien endeten mit einem Sieger. 64 statt 60 endeten vor Ablauf von 30 
 
 Ab Transportrevision 4 kostet das erste Boot 250 Holz. Wenn deshalb alle Bergarbeiter vorübergehend Holz schlagen, hält die KI beim Platzieren der zweiten Kaserne trotzdem den Platz für ein Minenlager frei. Den Bauauftrag erhält erst ein verfügbarer Bergarbeiter. Der [Wirtschaftstest](../tests/bot-economy.test.js) prüft in beiden Profilen die Eisenlieferung nach dem Laden.
 
-Vier [Inselduelle](../tests/island-ai.test.js) mit dieser Wirtschaft endeten mit übereinstimmenden Replay-Prüfsummen. Alle starteten in Epoche III auf Kartengröße 0 mit Flussvorräten. Die Stichprobe reicht nicht zur Bewertung des Startplatzvorteils (#218).
+Vier [Inselduelle](../tests/island-ai.test.js) mit Transportrevision 4 endeten mit übereinstimmenden Replay-Prüfsummen. Alle starteten in Epoche III auf Kartengröße 0 mit Flussvorräten. Die Stichprobe reicht nicht zur Bewertung des Startplatzvorteils (#218).
 
 | Profil | Kartentyp | Startwert | Schwierigkeit | Siegerplatz | Endtakt |
 | --- | ---: | ---: | --- | ---: | ---: |
@@ -341,6 +341,33 @@ Vergleich mit 9f56481 auf kleinen Inseln in EE und AoC, jeweils leicht, mittel u
 
 Der höhere Nahrungsvorrat geht mit kürzeren Partien und leicht geringeren Lieferungen pro Minute einher. Holz bleibt reichlich vorhanden. In AoC Leicht mit 73 und in beiden Profilen auf Mittel mit 137 fällt die Entscheidung nun erst nach 30 Spielminuten. Über beide Kartentypen enden 61 von 72 Duellen bis zu dieser Marke. Alle 72 haben einen Sieger und stimmen im Replay überein. Die 36 Endprüfsummen auf großen Inseln bleiben unverändert.
 
+## Tempo der Transportboote
+
+[144 Simulationen mit Replay](bench/island-speed.jsonl) vergleichen Transportrevision 4 und 5 auf kleinen Inseln bei ansonsten gleichen Regeln. Die 36 Kombinationen aus sechs Startwerten, drei Schwierigkeitsgraden und zwei Profilen liefen je einmal mit normalen und vertauschten Besitzern. Kein Befehl wurde abgewiesen. Die Zeitgrenze beträgt 36.000 Takte. Das Erreichen der Grenze zählt nicht als Unentschieden.
+
+| Revision | Siege Lager 1 / 2 | Ohne Sieger | Median der beendeten Partien in Takten |
+| --- | --- | ---: | ---: |
+| 4 | 24 / 48 | 0 | 11.418 |
+| 5 | 22 / 41 | 9 | 9.980 |
+
+54 der 63 beidseitig beendeten Vergleiche ergaben dasselbe Siegerlager, neun ein anderes. Unter Revision 5 gewann bei 23 von 30 vollständigen Besitzerpaaren dasselbe Lager trotz Tausch. Ein allgemeiner Startplatzvorteil lässt sich daraus noch nicht ableiten. Unter den offenen Fällen fällt die wiederholte Landung am selben Ufer auf (#231). Der Median lässt wegen der unterschiedlich vielen offenen Spiele keinen direkten Schluss auf eine Beschleunigung zu.
+
+Reproduktion mit dem Stand der Einführung von Transportrevision 5 nach `npm run build:kernel` in Bash.
+
+```bash
+for rev in 4 5; do
+  for seed in 42 73 137 17 89 211; do
+    for mode in normal swapped; do
+      (unset ISLAND_BASELINE
+       if [ "$rev" = 4 ]; then export ISLAND_BASELINE=3ec77cf; fi
+       ISLAND_CAMPS=$mode ISLAND_SEED=$seed ISLAND_TICKS=36000 node tools/island-duels.mjs)
+    done
+  done > "build/speed-$rev.jsonl"
+  node tools/island-pairs.mjs "build/speed-$rev.jsonl" > "build/pairs-$rev.jsonl"
+done
+node tools/island-speed.mjs build/pairs-{4,5}.jsonl > build/island-speed.jsonl
+```
+
 ## Vertauschte Startlager
 
 Für #218 tauscht der Prüfstand vor der ersten Sichtberechnung die Besitzer der Startgebäude und Einheiten. Die Lager behalten Positionen, Objekt-IDs, Reihenfolge und Rohstoffe. Die Anfangsbudgets müssen identisch sein. Ein dritter Lauf in einer separaten Kopie vertauscht ausschließlich die Reihenfolge der KI-Entscheidungen. Der Spielserver verwendet weiterhin die reguläre Reihenfolge. Die [Paare](bench/island-pairs.jsonl) führen für jeden Lauf Spieler-ID (`winner`) und ursprüngliches Lager (`camp`) ab null, Spielerwerte in Sitzreihenfolge, Endtick, Replay-Prüfsumme und zurückgewiesene Befehle auf.
@@ -390,7 +417,7 @@ Der Befund spricht für einen Einfluss der Reihenfolge. Die 54 Paare stammen von
 
 ## Längere Inselduelle nach dem Kasernenausbau
 
-Die Prüfsummen enthalten die Befestigungsrevision. `ISLAND_BASELINE=3cec353` setzt ausschließlich für diese Messung die damalige Revision 2. Ohne die Variable verwendet der Test die aktuellen Spielregeln.
+Die Prüfsummen enthalten die Befestigungs- und Transportrevision. `ISLAND_BASELINE=3cec353` setzt ausschließlich für diese Messung beide damaligen Revisionen auf 2. Ohne die Variable verwendet der Test die aktuellen Spielregeln.
 
 Für #222 wurden dieselben 54 Paare mit erweiterten Messfeldern aufgenommen. Die [Messdatei](bench/island-long-duels.jsonl) enthält je Paar die Läufe mit normaler und getauschter Besetzung, also 108 Spiele auf kleinen Inseln (Kartentyp 5, Größe 0) mit den neun Startwerten 17, 42, 73, 89, 137, 211, 29, 101 und 193, beiden Profilen und drei Schwierigkeitsstufen. Alle 108 Spiele endeten vor 36.000 Ticks, kein Befehl wurde abgewiesen, und Endtick, Sieger sowie die bisherigen Spielerfelder stimmen mit [island-pairs.jsonl](bench/island-pairs.jsonl) überein. Die erweiterten Felder beschreiben Arbeiter, Felder, Holz, Anlandungen und Entscheidungspausen, ohne die Spielsimulation zu verändern.
 

@@ -84,16 +84,20 @@ In neuen Partien ab Epoche II einen Hafen errichten und **Transportboot** wähle
 
 Ab Epoche II kostet das Boot in neuen Partien 250 Holz und braucht 100 Takte. Im [Hafen](bilder/transport/aufwertung.jpg) schaltet **Transportboot aufwerten** die jeweils nächste Stufe für alle eigenen Boote frei. Jede Stufe dauert 150 Takte. Auch bei einem späten Start beginnt die Reihe mit dem ersten Rumpf. Laufende Fahrt, Passagiere und der relative Gesundheitszustand bleiben erhalten. Die nächste Bestellung nutzt die bei Stapellauf erreichte Stufe.
 
-| Ab Epoche | Holz für die Aufwertung | Trefferpunkte | Plätze |
-| --- | ---: | ---: | ---: |
-| II | Grundmodell | 120 | 10 |
-| III | 30 | 200 | 10 |
-| IV | 45 | 360 | 12 |
-| VIII | 90 | 530 | 14 |
-| X | 110 | 750 | 14 |
-| XIII | 155 | 920 | 14 |
+| Ab Epoche | Holz für die Aufwertung | Trefferpunkte | Plätze | Tempo in m/s |
+| --- | ---: | ---: | ---: | ---: |
+| II | Grundmodell | 120 | 10 | 3,00 |
+| III | 30 | 200 | 10 | 3,50 |
+| IV | 45 | 360 | 12 | 3,25 |
+| VIII | 90 | 530 | 14 | 3,50 |
+| X | 110 | 750 | 14 | 3,50 |
+| XIII | 155 | 920 | 14 | 3,50 |
 
-Die [Rust-Regeln](../crates/earth-sim/src/transport.rs) folgen den lokalen Objekt- und Aufwertungstabellen beider Profile. Die Zeitskala von 500 Tabelleneinheiten pro Takt entspricht der Annahme für Fischerboote. Der Abgleich in einer laufenden Originalpartie steht aus. Das separate AoC-Landungsboot LST ab XI ist in dieser Reihe nicht enthalten. Verfügbarkeit und Zuordnung sind offen. Bewegung, Modell und Zielklasse ändern sich bei der Aufwertung noch nicht.
+Die [Rust-Regeln](../crates/earth-sim/src/transport.rs) folgen den lokalen Objekt- und Aufwertungstabellen beider Profile. Die Zeitskala von 500 Tabelleneinheiten pro Takt entspricht der Annahme für Fischerboote. Der Abgleich in einer laufenden Originalpartie steht aus. Das separate AoC-Landungsboot LST ab XI ist in dieser Reihe nicht enthalten. Verfügbarkeit und Zuordnung sind offen. Modell und Zielklasse bleiben bisher gleich.
+
+Transportrevision 5 verwendet für Fahrt und automatische Uferanfahrt das Tempo des fertigen Rumpfs. Das Hafenmenü zeigt die Geschwindigkeit für Bau und Aufwertung an. Der [lokale Abgleich](../tools/rules/src/gold.rs) prüft in beiden Profilen das Fließkommafeld bei Offset 148 für alle fünf Fischerboote und sechs Transporter. Die Rohwerte 0,60 / 0,70 / 0,65 / 0,70 / 0,70 / 0,70 ergeben mit der Fischerboot-Zeitskala die Werte oben. Auch die langsamere Fahrt nach der zweiten Aufwertung steht so in beiden Tabellen. Bis Revision 4 bleibt es bei 3,25 m/s für alle Transporter.
+
+Im Browser wurden nach dem Neuladen die Flussfahrt und die automatische Uferanfahrt geprüft. Auf einer erzeugten AoC-Küste waren beim Neuladen noch 13 Wegpunkte offen. Die Landung über die Minikarte erreichte den gewählten Punkt (−31,442 / 39,907).
 
 Die [Tests](../tests/ferry-refit.test.js) prüfen Kosten, Epochengrenzen, Abbruch, Doppeltaufträge, Spielstände und Replay. Im Docker-Browser wurde während der ersten Aufwertung mit einem Bürger an Bord neu verbunden. Der Test mit `FULL_HULL=1` in [cargo.mjs](../tests/cargo.mjs) lädt ein vorbereitetes Boot aus Epoche VIII, blättert über vier Seiten und entlädt alle 14 Personen. Beide Profile liefen in Chromium 151 bei 1280 × 800 auf einer RTX 5070 Ti.
 
@@ -104,7 +108,7 @@ Das [Einschiffen](../src/transport.js) löscht den laufenden Befehl. Gesundheit,
 
 ### Frachtplätze
 
-Neue Partien verwenden `transport:4`. Ein Boot hat je nach Stufe zehn bis vierzehn Plätze. Bürger und Fußsoldaten benötigen je einen, Bogenschützen auf Pferd, Streitwagen und Elefant je zwei. Die Porträts lassen sich zu viert durchblättern. Bei Überladung bleibt die gesamte Gruppe an Land. Beim Ausladen benötigt jede Einheit genau eine freie Position. Die Insel-KI schickt weiterhin Gruppen von bis zu vier Soldaten pro Fahrt.
+Neue Partien verwenden `transport:5`. Ein Boot hat je nach Stufe zehn bis vierzehn Plätze. Bürger und Fußsoldaten benötigen je einen, Bogenschützen auf Pferd, Streitwagen und Elefant je zwei. Die Porträts lassen sich zu viert durchblättern. Bei Überladung bleibt die gesamte Gruppe an Land. Beim Ausladen benötigt jede Einheit genau eine freie Position. Die Insel-KI schickt weiterhin Gruppen von bis zu vier Soldaten pro Fahrt.
 
 [Sieben Passagiere auf zehn Plätzen](bilder/transport/fracht.jpg) · [Sieben Landepositionen](bilder/transport/gruppe.jpg)
 

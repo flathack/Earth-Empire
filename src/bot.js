@@ -1,3 +1,4 @@
+import {hasRefits} from '../web/cargo.js'
 import {civilianTraining} from '../web/civilizations.js'
 import {expedition,counter,islandOrders} from './expedition.js'
 import {kernel} from '../web/kernel.js'
@@ -75,7 +76,7 @@ function miningSite(view,town,workers,resources,own,visible,planning=false){
     const miner=workers.find(w=>w.order?.type==='gather'&&w.order.target===mine.id&&(planning||availableWorker(w)))
     // The first ferry can redirect the entire workforce to timber. Keep
     // room for the depot even before a miner resumes work.
-    if(!miner&&!(planning&&view.transport===4))continue
+    if(!miner&&!(planning&&hasRefits(view.transport)))continue
     if(smallIslands(view.settings)){
       const docks=own.filter(e=>e.type==='dock')
       const harbourDistance=point=>Math.min(...docks.map(d=>distance(d,point)))
@@ -219,11 +220,11 @@ export function botCommands(view,player) {
   const building=own.find(e=>e.buildLeft)
   if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
     const {dock,site,ships,aboard}=crossing
-    const fleet=kernel.expedition_fleet(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,view.transport===4)
+    const fleet=kernel.expedition_fleet(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,hasRefits(view.transport))
     if(!dock&&!building){
       const worker=nearest(site,workers.filter(availableWorker))
       if(worker&&pay('dock'))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
-    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport',{wood:view.transport===4?kernel.ferry_wood():kernel.transport_wood()})){
+    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport',{wood:hasRefits(view.transport)?kernel.ferry_wood():kernel.transport_wood()})){
       result.push({type:'train',ids:[dock.id],kind:'transport'})
     }
   }

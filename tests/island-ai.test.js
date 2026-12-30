@@ -475,7 +475,7 @@ test('a stranded ferry diverts to a visible land contact, ignoring remembered ta
   assert.deepEqual(move,ferryOrder(JSON.parse(JSON.stringify(view))))
   assert.equal(command(view,1,move),null)
   for(let i=0;i<2000&&ship.order;i++){
-    if(sail(ship,ship.order,0,view.settings))ship.order=null
+    if(sail(ship,ship.order,0,view))ship.order=null
   }
   assert.equal(ship.order,null)
   const unload=ferryOrder(view)

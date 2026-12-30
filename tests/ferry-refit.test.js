@@ -90,3 +90,44 @@ for(const profile of ['EE','AoC']){
     assert.equal(boat.passengers.length,0)
   })
 }
+
+for(const profile of ['EE','AoC'])for(const revision of [4,5]){
+  test(profile+' transport '+revision+' uses completed hull speed for sailing and automatic approach',()=>{
+    for(const [level,speed] of [.30,.35,.325,.35,.35,.35].entries()){
+      const game=createGame(2,{profile,startEpoch:13,stock:'deathmatch'})
+      game.transport=revision
+      if(level)game.players[0].ferryLevel=level
+      const {hp}=ferryStats(game,0)
+      const boat={id:game.nextId++,type:'boat',owner:0,x:-24,z:2,transport:true,passengers:[],hp,maxHp:hp,order:null}
+      const worker=game.entities.find(e=>e.id===3)
+      Object.assign(worker,{x:-24,z:5})
+      game.entities.push(boat)
+      const ids=[boat.id]
+      const data={game,seats:['a','b'],version:1,fog:updateVision(game)}
+      data.replay=recordFrom(game,data.fog)
+      const send=cmd=>{
+        assert.equal(command(game,0,cmd),null)
+        recordOrder(data,0,data.replay.orders.length+1,cmd)
+      }
+      send({type:'board',ids:[worker.id],target:boat.id})
+      send({type:'move',ids,x:-46,z:2})
+      const dx=revision===4?.325:speed
+      step(game)
+      assert.equal(boat.x,-24-dx)
+      send({type:'stop',ids})
+      send({type:'land',ids,x:-40,z:5})
+      const before=boat.x
+      step(game)
+      assert.equal(boat.x,before-dx)
+      const restored=JSON.parse(JSON.stringify(data))
+      checkSave(restored)
+      for(let i=0;i<60;i++){
+        step(game)
+        step(restored.game)
+      }
+      assert.equal(boat.passengers.length,0)
+      assert.equal(checksum(game),checksum(restored.game))
+      assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+    }
+  })
+}

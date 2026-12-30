@@ -151,6 +151,18 @@ pub extern "C" fn boat_water(x: f64, z: f64) -> bool {
 /// Each side of the ford is a convex channel. A straight segment between
 /// two legal points on the same side stays in that channel for its full length.
 pub fn sail(x: f64, z: f64, tx: f64, tz: f64, reach: f64, level: u32) -> [f64; 3] {
+    river_step(x, z, tx, tz, reach, vessel_speed(level, false))
+}
+
+fn vessel_speed(level: u32, ferry: bool) -> u32 {
+    if ferry {
+        crate::transport::ferry_speed(level)
+    } else {
+        BOATS.get(level as usize).map_or(0, |b| b.speed_hundredths)
+    }
+}
+
+fn river_step(x: f64, z: f64, tx: f64, tz: f64, reach: f64, speed: u32) -> [f64; 3] {
     let idle = [x, z, 0.];
     if !boat_water(x, z)
         || !boat_water(tx, tz)
@@ -160,20 +172,20 @@ pub fn sail(x: f64, z: f64, tx: f64, tz: f64, reach: f64, level: u32) -> [f64; 3
     {
         return idle;
     }
-    advance(x, z, tx, tz, reach, level)
+    advance(x, z, tx, tz, reach, speed)
 }
 
 // The terrain planner has already checked each segment of a coastal route.
-fn advance(x: f64, z: f64, tx: f64, tz: f64, reach: f64, level: u32) -> [f64; 3] {
-    let Some(boat) = BOATS.get(level as usize) else {
+fn advance(x: f64, z: f64, tx: f64, tz: f64, reach: f64, speed: u32) -> [f64; 3] {
+    if speed == 0 {
         return [x, z, 0.];
-    };
+    }
     let (dx, dz) = (tx - x, tz - z);
     let distance = (dx * dx + dz * dz).sqrt();
     if distance <= reach {
         return [x, z, 1.];
     }
-    let speed = f64::from(boat.speed_hundredths) * f64::from(MS_PER_TICK) / 100_000.;
+    let speed = f64::from(speed) * f64::from(MS_PER_TICK) / 100_000.;
     let remaining = distance - reach;
     if remaining <= speed && reach == 0. {
         return [tx, tz, 1.];
@@ -214,14 +226,16 @@ pub extern "C" fn boat_step(
     reach: f64,
     level: u32,
     coastal: bool,
+    ferry: bool,
 ) -> *const f64 {
     use std::cell::Cell;
     thread_local! {static OUTPUT: Cell<[f64;3]>=const {Cell::new([0.;3])};}
     OUTPUT.with(|buf| {
+        let speed = vessel_speed(level, ferry);
         buf.set(if coastal {
-            advance(x, z, tx, tz, reach, level)
+            advance(x, z, tx, tz, reach, speed)
         } else {
-            sail(x, z, tx, tz, reach, level)
+            river_step(x, z, tx, tz, reach, speed)
         });
         buf.as_ptr().cast()
     })
@@ -291,6 +305,20 @@ mod tests {
         ] {
             assert!(!dock_site(x, z, true));
         }
+    }
+
+    #[test]
+    fn ferries_follow_hull_speed_without_crossing_the_ford() {
+        for (level, dx) in [0.30, 0.35, 0.325, 0.35, 0.35, 0.35]
+            .into_iter()
+            .enumerate()
+        {
+            let speed = vessel_speed(level as u32, true);
+            assert_eq!(river_step(10., 1., 11., 1., 0., speed), [10. + dx, 1., 0.]);
+            assert_eq!(river_step(10., 1., -11., 1., 0., speed), [10., 1., 0.]);
+            assert_eq!(advance(55., 20., 55., 21., 0., speed), [55., 20. + dx, 0.]);
+        }
+        assert_eq!(vessel_speed(6, true), 0);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from '../web/cargo.js'
+import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade,hasRefits} from '../web/cargo.js'
 import {kernel} from '../web/kernel.js'
 import {near,landingPlaces,shoreStop} from '../web/landing.js'
 import {sail} from './fishing.js'
@@ -9,7 +9,7 @@ export {near}
 export function board(game,units,ship){
   if(!game.transport||!ship?.transport||!ship.hp||ship.owner!==units[0].owner)return 'target'
   const aboard=cargoSlots(game,ship.passengers),boarding=cargoSlots(game,units)
-  if(ship.order||!(game.transport===4?kernel.ferry_room(game.players[ship.owner].ferryLevel??0,aboard,boarding):
+  if(ship.order||!(hasRefits(game.transport)?kernel.ferry_room(game.players[ship.owner].ferryLevel??0,aboard,boarding):
     kernel.transport_room(game.transport,aboard,boarding)))return 'hold'
   if(!units.every(unit=>unit.hp&&near(game.settings,ship,unit)))return 'beach'
   // Preserve identity, health, cooldown and any resources already carried.
@@ -51,7 +51,7 @@ export function orderLanding(game,ships,{x,z}){
 
 export function approachShore(game,ship){
   const order=ship.order
-  if(!sail(ship,order.approach,0,game.settings))return
+  if(!sail(ship,order.approach,0,game))return
   ship.order=null
   disembark(game,[ship],order)
 }
@@ -78,7 +78,7 @@ function validLanding(game,ship){
 
 export function validHolds(game){
   for(const p of game.players??[]){
-    if(p.ferryLevel!==undefined&&(game.transport!==4||!Number.isInteger(p.ferryLevel)||p.ferryLevel<1||
+    if(p.ferryLevel!==undefined&&(!hasRefits(game.transport)||!Number.isInteger(p.ferryLevel)||p.ferryLevel<1||
       p.ferryLevel>5||!kernel.ferry_upgrade(p.epoch,game.settings.profile==='AoC',p.ferryLevel-1)))return false
   }
   const upgrades=new Set()
@@ -100,7 +100,7 @@ export function validHolds(game){
        !Array.isArray(ship.passengers)||ship.passengers.length>ferryStats(game,ship.owner).slots||
        ship.load||ship.order&&ship.order.type!=='move'&&
        (ship.order.type!=='land'||!validLanding(game,ship)))return false
-    if(game.transport===4&&(ship.maxHp!==ferryStats(game,ship.owner).hp||!(ship.hp>0&&ship.hp<=ship.maxHp)))return false
+    if(hasRefits(game.transport)&&(ship.maxHp!==ferryStats(game,ship.owner).hp||!(ship.hp>0&&ship.hp<=ship.maxHp)))return false
     for(const unit of ship.passengers){
       if(!unit||unit.owner!==ship.owner||unit.order!==null||unit.passengers||unit.transport||
          !Number.isSafeInteger(unit.id)||unit.id<=0||unit.id>=game.nextId||ids.has(unit.id)||
