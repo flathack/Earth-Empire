@@ -1,5 +1,6 @@
 //! Reserve a legal step against the positions of earlier and later movers.
-//! The host supplies nearby bodies in the same fixed tick order as the grid.
+//! Tick-start cells determine which live bodies the host must refresh.
+pub mod reservations;
 use crate::navigation::Point;
 
 // cos/sin of 0..120 degrees in 20-degree increments, frozen from the
@@ -55,43 +56,6 @@ pub fn candidate(
         }
     }
     None
-}
-
-#[cfg(target_arch = "wasm32")]
-mod wasm {
-    use super::*;
-    use std::cell::RefCell;
-    thread_local! {
-        static DATA: RefCell<Vec<Point>> = const { RefCell::new(Vec::new()) };
-    }
-    // Reserve the first pair for the result. The host writes neighbour
-    // positions once and can try multiple candidates without recopying.
-    #[unsafe(no_mangle)]
-    pub extern "C" fn traffic_buffer(count: usize) -> *mut f64 {
-        DATA.with_borrow_mut(|data| {
-            data.resize(count + 1, [0.; 2]);
-            data.as_mut_ptr().cast()
-        })
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn traffic_step(
-        x: f64,
-        z: f64,
-        tx: f64,
-        tz: f64,
-        first: usize,
-        allow_back: bool,
-    ) -> i32 {
-        DATA.with_borrow_mut(|data| {
-            let Some((index, point)) = candidate([x, z], [tx, tz], &data[1..], first, allow_back)
-            else {
-                return -1;
-            };
-            data[0] = point;
-            index as i32
-        })
-    }
 }
 
 #[cfg(test)]

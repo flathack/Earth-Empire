@@ -94,7 +94,7 @@ Die Werte vergleichen den Rust-Kern mit dem bisherigen Projektstand. Für diesen
 
 ## Ausweichen im Rust-Kern
 
-`earth-sim` prüft die Schrittziele gegen benachbarte Einheiten. Die Reihenfolge der Winkel und Schrittlängen ist fest. Der Server verwaltet das räumliche Raster und prüft das Gelände. Lehnt er einen Vorschlag ab, setzt der Kern die Suche beim nächsten Winkel fort. Ab Bewegungsversion 3 dürfen Marschbefehle nach drei erfolglosen Schritten rückwärts ausweichen. Ältere Aufträge warten weiter. Der Test in `tests/traffic.test.js` prüft dieses Verhalten für die Fassungen 1 bis 5 und ein dauerhaft besetztes Ziel.
+`earth-sim` prüft die Schrittziele gegen benachbarte Einheiten. Die Reihenfolge der Winkel und Schrittlängen ist fest. Seit #369 verwaltet Rust die Nachbarsuche. Der Server prüft das Gelände. Lehnt er einen Vorschlag ab, setzt der Kern die Suche beim nächsten Winkel fort. Ab Bewegungsversion 3 dürfen Marschbefehle nach drei erfolglosen Schritten rückwärts ausweichen. Ältere Aufträge warten weiter. Der Test in `tests/traffic.test.js` prüft dieses Verhalten für die Fassungen 1 bis 5 und ein dauerhaft besetztes Ziel.
 
 `node tools/bench-movement.mjs build/traffic.json` speichert zusätzlich die Prüfsummen der Wege einschließlich des Endzustands. Gegenüber `c969c48` stimmen alle 62 Prüfsummen überein. Das umfasst zehn Hauptfälle mit vier Regelfassungen und elf versetzte Starts mit je zwei Fassungen. Die folgenden Werte zeigen die aktuelle Fassung. Alle Einheiten erreichen ihre Zielplätze ohne Doppelbelegung. Der Mindestabstand gilt für die Positionen nach jedem Simulationsschritt.
 
@@ -230,3 +230,37 @@ Alle acht Prüfsummen des vollständigen Spielzustands stimmen mit dem Kontrolll
 Das Handbuch nennt Aggressiv als Standard für die meisten Militärtypen. Das Projekt startet vorerst mit Gegenwehr, damit die bisherigen Aufträge und KI-Partien ohne explizite Haltungswahl ihr Verhalten behalten. Der Wachradius von zwölf Metern und die gestaffelten Rückzugsstrecken von sechs, drei und einem Meter sind Projektwerte. Ein Späher flieht bei einem Treffer nur, wenn er den Angreifer selbst sieht und ein freier Weg vorhanden ist. Die Haltungen gelten bisher für Landsoldaten.
 
 Im [Docker-Browsertest](../tests/behaviour.mjs) wählt ein Spieler über B die Haltung und testet alle fünf Einstellungen und acht Formationen. Der Server bestätigt die Änderung, den neuen Posten nach einem Marsch und die Auswahl nach Neuladen. Bei 1280 × 800 zeigte das HUD in der [deutschen EE-Aufnahme](bilder/steuerung/haltung.jpg) 57 FPS, in AoC auf Englisch 54 FPS. Das sind Momentaufnahmen in Chromium 151 mit Vulkan auf einem Ryzen 7 7800X3D mit RTX 5070 Ti. Die Auswahl wurde zusätzlich bei 390 × 844 geprüft.
+
+## Nachbarsuche und Blockaden in Rust
+
+Seit [#369](https://github.com/flathack/Earth-Empire/issues/369) berechnet [earth-sim](../crates/earth-sim/src/traffic/reservations.rs) die Nachbarsuche und den Umgang mit blockierten Schritten. Der Index unterteilt den Boden intern in 1,7 m breite Bereiche. Gebäude bleiben frei platzierbar. Der Kern hält beide Koordinaten getrennt, damit auf der 1024-m-Karte weit entfernte Spalten mit demselben früheren Schlüssel keine gemeinsamen Kandidaten liefern.
+
+Die Zuordnung zum Bereich gilt für einen Takt. Die Abfrage besucht neun Bereiche in Zeilenfolge und darin die Einheiten in ursprünglicher Reihenfolge. Der [Host](../src/traffic.js) liefert die aktuellen Positionen, Lebenszeichen und Auftragszustände. So berücksichtigt jede Einheit, welche Nachbarn schon gelaufen oder gefallen sind. Rust prüft Entfernung, Blockade durch stehende Einheiten, Wartezeit und Ausweichwinkel. Nach einer abgelehnten Geländeprüfung geht die Suche beim nächsten Winkel weiter. Der Server überträgt das Ergebnis in den laufenden Auftrag. Das Speicherformat bleibt gleich.
+
+### Abgleich mit 6969b37
+
+- [4.096 Fälle](../tests/reservation-compat.test.js) über die Bewegungsfassungen 1 bis 8 vergleichen die Reihenfolge der Geländeprüfungen, Ergebnisse und Zähler. Weitere Tests wechseln den Raum und vergrößern den WASM-Speicher zwischen zwei Richtungsprüfungen.
+- [Bewegungsversuch](../tools/bench-movement.mjs) mit 60 Grundfällen und elf zeitversetzten Vergleichen mit jeweils zwei Fassungen. Alle 82 Verläufe stimmen einschließlich der Prüfsummen überein. Drei lokale Wiederholungen endeten mit den bisherigen Prüfsummen bei Takt 139, 155 und 174.
+- Beim [Großkartentest](../tools/bench-march-load.mjs) mit 32 Soldaten je Platz und acht Plätzen in zwei wechselnden Räumen wurden 512 Wege geprüft. In beiden Räumen bewegte sich bis zum fünften Takt mindestens ein Soldat jedes Platzes. Neun Takte zur ersten Wegeplanung sind keine Messung einer vollständigen Partie.
+
+### CPU-Zeit für 200 Einheiten
+
+Prozesszeit in Millisekunden je vollständigem Versuch einschließlich Messlogik. Ryzen 7 7800X3D, Linux, Node 26.8.1 mit dem jeweiligen WASM aus den Docker-Images. Beide Versionen liefen auf demselben logischen Kern in der Reihenfolge alt, neu, neu, alt. Je Prozess und Strecke drei Warmläufe und elf Messungen. Die Tabelle zeigt den Median aus 22 Messungen je Version.
+
+| Strecke | 6969b37 | #369 |
+|---|---:|---:|
+| Ufer | 48,75 | 49,86 |
+| Brücke | 55,40 | 55,12 |
+| Gegenverkehr | 59,91 | 60,07 |
+| Versetzter Start | 62,19 | 59,28 |
+
+Die Messwerte belegen keine allgemeine Beschleunigung. Am Ufer streuten die Einzelwerte beider Versionen zwischen rund 31 und 69 ms. In einem separaten Lauf parallel zu Builds und Tests benötigte der neue Stand beim Gegenverkehr 101,38 ms. Im Vergleich auf demselben Kern lag der Höchstwert beider Stände unter 63 ms. Die Zeiten sind keine Einzelbildzeiten.
+
+Zum Wiederholen die aktuelle Fassung von `tools/bench-movement.mjs` auch im alten Checkout verwenden. Das jeweilige WASM muss zu den Quellen des Checkouts passen. Für die vollständigen Wege die Felder `digest` und `positionsHash` der beiden erzeugten JSON-Berichte vergleichen.
+
+```sh
+node --test tests/reservation-compat.test.js tests/traffic.test.js tests/bridge.test.js
+node tools/bench-movement.mjs build/traffic.json
+taskset -c 6 node tools/bench-movement.mjs --reservations "$(git rev-parse --short HEAD)"
+node tools/bench-march-load.mjs 32
+```

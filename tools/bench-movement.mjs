@@ -146,6 +146,20 @@ function run(count,route,mode,startTick=null) {
     cpuMs:(elapsed.user+elapsed.system)/1000,peakMs:peak}
 }
 
+// Copy this file to both checkouts. Alternate processes between builds
+// without rebuilding the kernel or running unrelated suites in between.
+if(process.argv[2]==='--reservations'){
+  for(const route of ['bank','bridge','counter','delayed']){
+    for(let i=0;i<3;i++)run(200,route,'new')
+    for(let i=0;i<11;i++){
+      const r=run(200,route,'new')
+      assert.deepEqual(r.failures,[])
+      console.log(JSON.stringify({version:process.argv[3],route,ms:r.cpuMs,digest:r.digest}))
+    }
+  }
+  process.exit(0)
+}
+
 function regression(sample){
   const {lateStart:start,arrived,last,longestWait}=sample.stats
   assert.deepEqual(sample.failures,[])

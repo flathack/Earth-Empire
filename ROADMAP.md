@@ -4,6 +4,8 @@
 
 [Automatische Marschziele](docs/umwege.md#automatische-marschziele) werden für Gruppen bis 200 Einheiten in Rust berechnet (#367). Vorschau und Server verwenden für die [acht wählbaren Formationen](docs/umwege.md#gewählte-formationen-und-ausrichtung) dieselbe Rust-Funktion (#368).
 
+[Nachbarsuche, Wartezeit und Ausweichen](docs/bewegung.md#nachbarsuche-und-blockaden-in-rust) laufen für Marsch und Angriff in Rust (#369).
+
 [Modellkatalog #366](docs/modelle/README.md) erfasst Bestand und offene Motive. Externe Modelle werden unter [#85](https://github.com/flathack/Earth-Empire/issues/85) einzeln geprüft und integriert.
 
 Die Azteken [tarnen 37 Truppentypen](docs/voelker.md#tarnung) nach zehn Sekunden Ruhe (#354). Die [Zielsuche](docs/bench/README.md#zielwahl-bei-tarnung) prüft verdeckte Kontakte je Spieler (#355). Die genaue Verzögerung ist offen (#356).

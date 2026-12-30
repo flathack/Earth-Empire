@@ -1,59 +1,66 @@
 import {kernel} from '../web/kernel.js'
 import {hasRiver,worldSize} from '../web/terrain-rules.js'
 
-// Fixed order reservations. A cell spans the sum of two body radii plus
-// a full step. Entries remain in their original bucket for one tick, so
-// include the maximum displacement of a previously processed neighbour.
-const cell=1.7
-const key=(x,z)=>Math.floor(x/cell)+512*Math.floor(z/cell)
+// A simulation tick is synchronous. Keep just a token in the module so a
+// finished room cannot be retained, and reload the snapshot on room changes.
+let active
+function buffer(grid){
+  if(grid.data.buffer!==kernel.memory.buffer)
+    grid.data=new Float64Array(kernel.memory.buffer,grid.ptr,4*(grid.units.length+1))
+  return grid.data
+}
+
+function activate(grid){
+  grid.ptr=kernel.traffic_buffer(grid.units.length)
+  grid.data=new Float64Array(kernel.memory.buffer,grid.ptr,4*(grid.units.length+1))
+  grid.data.set(grid.positions,4)
+  kernel.traffic_index()
+  active=grid.token
+}
 
 export function traffic(entities,version){
-  const grid=new Map()
-  grid.yielding=version>=3
+  const units=[]
   for(const e of entities){
-    if(!e.hp||!['villager','soldier','priest','prophet'].includes(e.type))continue
-    const k=key(e.x,e.z)
-    if(!grid.has(k))grid.set(k,[])
-    grid.get(k).push(e)
+    if(e.hp&&['villager','soldier','priest','prophet'].includes(e.type))units.push(e)
   }
+  const positions=new Float64Array(units.length*2)
+  for(let i=0;i<units.length;i++){
+    positions[i*2]=units[i].x
+    positions[i*2+1]=units[i].z
+  }
+  const grid={units,positions,version,token:{}}
+  activate(grid)
   return grid
 }
 
 export function reserve(grid,unit,x,z,legal){
   const waits=unit.order.waits??0
   if(waits)delete unit.order.waits
-  const base=key(x,z),near=[]
-  for(let row=-512;row<=512;row+=512)for(let col=-1;col<=1;col++){
-    const bucket=grid.get(base+row+col)
-    if(bucket)for(const e of bucket){
-      if(e!==unit&&e.hp&&(x-e.x)**2+(z-e.z)**2<1.34)near.push(e)
-    }
+  if(active!==grid.token)activate(grid)
+  const count=kernel.traffic_near(x,z)
+  let data=buffer(grid)
+  for(let i=4;i<=count*4;i+=4){
+    const e=grid.units[data[i]]
+    data[i+1]=e.x
+    data[i+2]=e.z
+    data[i+3]=e===unit||!e.hp?-1:e.order?0:1
   }
-  if(!near.length)return
-  const ptr=kernel.traffic_buffer(near.length)
-  const data=new Float64Array(kernel.memory.buffer,ptr,2+2*near.length)
-  let i=2,blocked=false
-  for(const e of near){
-    data[i++]=e.x
-    data[i++]=e.z
-    if(!e.order&&(unit.x-e.x)**2+(unit.z-e.z)**2<.49)blocked=true
-  }
-  if(blocked)unit.order.blocked=(unit.order.blocked??0)+1
+  let index=kernel.traffic_begin(count,x,z,unit.x,unit.z,grid.version,unit.order.type==='move',waits)
+  if(index===-2)return
+  data=buffer(grid)
+  if(data[2])unit.order.blocked=(unit.order.blocked??0)+1
   else delete unit.order.blocked
-  const yielding=grid.yielding&&unit.order.type==='move'
-  let first=0
-  while(true){
-    const index=kernel.traffic_step(x,z,unit.x,unit.z,first,yielding&&waits>=3)
-    if(index<0)break
-    if(index===0)return // The original step already passed terrain checks.
+  while(index>0){
     const next={x:data[0],z:data[1]}
     if(legal({x,z},next)){
       Object.assign(unit,next)
       return
     }
-    first=index+1
+    index=kernel.traffic_retry(index+1)
+    data=buffer(grid)
   }
-  if(yielding&&waits<3)unit.order.waits=waits+1
+  if(index===0)return // The original step already passed terrain checks.
+  if(data[3])unit.order.waits=data[3]
   unit.x=x
   unit.z=z
 }
