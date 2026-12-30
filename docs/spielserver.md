@@ -20,6 +20,16 @@ Bei SIGTERM oder SIGINT beendet Rust die Annahme neuer Verbindungen und signalis
 
 Der Browser fordert mit `stateCodec: "gzip-1"` beim Beitritt komprimierte Zustände an, wenn er `DecompressionStream` unterstützt. Axum verpackt einzeln geprüfte, bereits nach Sicht gefilterte Livezustände ab 64 KiB als binäre gzip-Nachricht, falls die Größe sinkt. Es gibt kein gemeinsames Wörterbuch zwischen Plätzen oder Nachrichten. Kleine Zustände, Chat, Anmeldung und Replay bleiben JSON-Text. Alte Clients ohne diese Angabe erhalten durchgehend Text. [Der Browser](../web/state-stream.js) verarbeitet beide Arten in Empfangsreihenfolge und verbindet sich bei defekten Daten oder mehr als 64 wartenden Nachrichten erneut. Siehe [Lastmessung](grossgefecht.md).
 
+## Auswertung des Wundersiegs
+
+Wenn nach Kampf, Bau und Szenario weder ein Feldsieg noch ein Unentschieden feststeht, übergibt der [Spielprozess](../src/wonders.js) die fertigen Wunder je Platz, die lebenden Spieler, die diplomatischen Beziehungen und die bisherigen Haltezeiten an [earth-sim](../crates/earth-sim/src/wonder_clock.rs). Der Rust-Kern bestimmt die gültigen Bündnisse, addiert die Wunder und berechnet die Uhren in Sitzreihenfolge. Ein vergrößertes Bündnis beginnt bei null. Bleibt nach dem Austritt eines Partners das Ziel erfüllt, zählt der erste Schritt der kleineren Gruppe sofort.
+
+Bei gleichzeitigem Ablauf gewinnt die erste qualifizierte Gruppe in Sitzreihenfolge. Der Kern aktualisiert auch die übrigen Uhren des letzten Takts. Das erhält die Reihenfolge der gespeicherten Einträge und damit die Prüfsummen der Replays. Der WASM-Puffer enthält acht Anzahlen, acht Paare aus Gruppenmaske und Taktzahl und eine Siegermaske. Er wird vor jedem Aufruf geleert. Die Partie behält ihre Uhren im jeweiligen Raum.
+
+Der [Vergleichstest](../tests/wonder-clock.test.js) prüft den Wechsel zwischen zwei und acht Spielern, Gleichstand und einen Bündniswechsel über beide 32-Bit-Wörter. Für vier Plätze vergleicht er die Prüfsumme von 196.608 Entscheidungen mit dem Stand `6ac9cae`. Die 4.096 möglichen gerichteten Beziehungen werden mit 16 Überlebensmasken und den Zielen 1, 2 und 6 kombiniert. Die vier Einzeluhren stehen jeweils einen Schritt vor Ablauf. 109.592 Fälle enden mit einem Wundersieg. Die Matrix prüft die Wundersiegfunktion isoliert, auch für Masken, bei denen im Spiel bereits die Feldentscheidung greifen würde.
+
+Für [#141](https://github.com/flathack/Earth-Empire/issues/141) bleibt der Node-Prozess für die Objektliste, den Ablauf der Simulation und die Übernahme des Ergebnisses zuständig. Der private Unix-Socket bleibt deshalb in Betrieb. Nachrichten, Spielstände und Regeln bleiben unverändert.
+
 ## Spielstände und Wiederholung
 
 Jeder Raum speichert unter `/data/<Raum>.json` im Docker-Volume. Ein direkter Node-Start verwendet standardmäßig `local/saves`. Das Verzeichnis lässt sich über `SAVE_DIR` ändern. Der Server speichert nach jeweils 100 aktiven Simulationsschritten (nominell zehn Sekunden), beim Sieg, beim letzten Verlassen und beim regulären Herunterfahren. Ein temporäres Dokument wird nach vollständigem Schreiben umbenannt.
