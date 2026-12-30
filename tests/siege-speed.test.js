@@ -41,6 +41,7 @@ for(const profile of ['EE','AoC']){
   test(profile+' ram speed remains stable after unrelated training and accepts paid acceleration',()=>{
     const ram=catalogue(profile).siege.find(t=>t.id==='ram')
     for(const v of [1,2])assert.ok(Math.abs(walk(ram,v)-.45)<1e-8)
+    assert.ok(Math.abs(walk(ram,3,8)-ram.speed)<1e-8)
     assert.ok(Math.abs(walk(ram,4,8)-ram.speed)<1e-8)
     assert.ok(Math.abs(walk(ram,4,7)-ram.speed*1.1)<1e-8)
   })

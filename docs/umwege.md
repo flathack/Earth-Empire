@@ -230,6 +230,14 @@ Wenn ein Formationsplatz weniger als 0,35 m vom Gebäuderand entfernt oder im Ge
 
 Auf der Flusskarte laufen Einheiten einen Hafen im Wasser am Ufer derselben Seite an. Dabei verschiebt sich nur der Anlaufpunkt auf z = ±4. Die frei gesetzten Koordinaten des Hafens bleiben erhalten. Die Wegprüfung darf den Hafen selbst ausnehmen, weitere Hindernisse bleiben wirksam.
 
-Der [Rust-Kern](../crates/earth-sim/src/navigation/approach.rs) begrenzt einen Schritt auf die verbleibende Strecke bis zur Reichweite. Ein erreichter Zwischenpunkt wird sofort entfernt, auch bei zwei identischen Punkten nacheinander höchstens einer pro Schritt. Am endgültigen Ziel wird die Ankunft zu Beginn des nächsten Aufrufs erkannt. Die Toleranz beträgt wie in 6992838 10⁻⁸ m. Die Simulation übergibt die Geschwindigkeit aus dem zur Partie gehörenden Regelstand und verwaltet weiter Weganforderungen und Folgeaufträge.
+Der [Rust-Kern](../crates/earth-sim/src/navigation/approach.rs) begrenzt einen Schritt auf die verbleibende Strecke bis zur Reichweite. Ein erreichter Zwischenpunkt wird sofort entfernt, auch bei zwei identischen Punkten nacheinander höchstens einer pro Schritt. Am endgültigen Ziel wird die Ankunft zu Beginn des nächsten Aufrufs erkannt. Die Toleranz beträgt wie in 6992838 10⁻⁸ m. Der Rust-Kern bestimmt auch die Geschwindigkeit für den jeweiligen Regelstand. Die Simulation verwaltet weiter Weganforderungen und Folgeaufträge.
 
 Nach `npm run build:kernel` prüfen `node --test tests/segments.test.js tests/plains-movement.test.js tests/fishing.test.js tests/patrol.test.js` Gebäude, Häfen, Zwischenpunkte und Angriffsreichweiten. `cargo test -p earth-sim --lib navigation::approach` prüft die Grenzen direkt im Kern.
+
+## Marschtempo
+
+Der [Rust-Kern](../crates/earth-sim/src/navigation/speed.rs) bestimmt die Strecke in Metern pro Simulationstakt. Bürger laufen ohne Verbesserungen 0,36 m, gewöhnliche Soldaten 0,45 m. Bürger, Priester und Propheten erhalten zuerst den Forschungswert und dann ihren Zivilisationsbonus. Die Forschungsanzeige verwendet dieselben Funktionen wie die Bewegung. Bei Truppen wird zunächst der Geschwindigkeitsrang ihrer Verbesserungslinie angewandt. Ab Zivilisationsversion 4 folgt der passende Gruppenbonus.
+
+Reiter verwenden das Grundtempo aus dem Stall. Belagerungsgeräte verwenden ab `siege: 4` von Anfang an das eigene Tempo. In älteren Partien ohne Zivilisationsversion 4 oder höher liefen sie zunächst mit 0,45 m pro Takt. Erst der erste Attributkauf des Spielers aktivierte dann das Gerätetempo, auch wenn eine andere Einheit die Verbesserung erhielt. Die Unterscheidung zwischen fehlender Attributliste und einer vorhandenen Liste mit Rang null ist für solche Wiederholungen entscheidend.
+
+Nach `npm run build:kernel` prüft `node --test tests/stride.test.js tests/siege-speed.test.js` beide Kataloge und ältere Spielstände. Der Vergleich mit 6e1434f umfasst 47.280 EE- und 48.720 AoC-Werte in fester Reihenfolge als Little-Endian-Doubles. Die künstlichen Bonusmasken prüfen die vier Datenwörter einzeln und sind keine Vorgaben für erlaubte Zivilisationen.

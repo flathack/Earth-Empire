@@ -2,7 +2,7 @@ import {buildings} from './construction.js'
 import {isFort} from './forts.js'
 import {isTown} from './civic.js'
 import {worldSize,landPoint,boatPoint,isGenerated} from './terrain-rules.js'
-import {faithStat,faithTraining} from './civilizations.js'
+import {faithStat,faithTraining,highWord,thirdWord} from './civilizations.js'
 import {kernel} from './kernel.js'
 
 const lines=[
@@ -45,7 +45,10 @@ for(const [line,[effect,de,en]] of lines.entries()){
 }
 export const faithRank=(p,line)=>1+chains.get(line).findLastIndex(id=>p?.tech?.includes(id))
 export const faithHealth=(p,type,rank=faithRank(p,type+'Hp'))=>faithStat(p,type,1,kernel.faith_hp(type==='prophet',rank))
-export const faithSpeed=(p,type,rank=faithRank(p,type+'Speed'))=>faithStat(p,type,2,kernel.faith_speed(type==='prophet',rank))
+export function faithSpeed(p,type,rank=faithRank(p,type+'Speed')){
+  const mask=p?.civilization?.mask
+  return kernel.land_faith_speed(type==='prophet',rank,highWord(mask),thirdWord(mask))
+}
 export const faithRange=(p,type,rank=faithRank(p,type==='prophet'?'prophetRange':'conversionRange'))=>
   faithStat(p,type,3,kernel.faith_range(type==='prophet',rank))
 export const rangeLabel=(p,type,rank)=>Number(faithRange(p,type,rank).toFixed(1))+' m'

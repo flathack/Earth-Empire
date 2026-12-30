@@ -50,8 +50,8 @@ export function careLabel(rank,lang){
     (lang==='de'?' TP/s':' HP/s')+' · '+kernel.medical_radius(rank)+' m'
 }
 
-export function citizenSpeed(player,rank=medicalRank(player,'citizenSpeed')){
-  return kernel.civ_citizen_speed(lowWord(player?.civilization?.mask??0),rank)
+export function citizenSpeed(player,rank=medicalRank(player,'citizenSpeed'),medicine=true){
+  return kernel.land_citizen_speed(!!medicine,lowWord(player?.civilization?.mask??0),rank)
 }
 
 export function medicalLabel(tech,lang,p){

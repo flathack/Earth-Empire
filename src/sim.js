@@ -45,12 +45,12 @@ import {battleCry,cryStep} from './battle-cry.js'
 import {canConscript} from '../web/conscription.js'
 import {fieldCare} from './field-care.js'
 import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarrior,isHero,nextWarrior} from '../web/warriors.js'
-import {siegeById} from '../web/siege.js'
+import {landSpeed} from './stride.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
-import {fireClass,specialist,specialists,templeTraining,faithHealth,faithSpeed} from '../web/faith.js'
+import {fireClass,specialist,specialists,templeTraining,faithHealth} from '../web/faith.js'
 import {cast,faithStep,updateClergy} from './faith.js'
-import {medicalRank,citizenSpeed} from '../web/medicine.js'
+import {medicalRank} from '../web/medicine.js'
 import {citizenHealth,strengthen,heal} from './medicine.js'
 import {technologies,techById,available,dockLevel,enabled} from '../web/research.js'
 import {advancement,ageOrder,settingsFor} from '../web/epochs.js'
@@ -646,14 +646,7 @@ function approach(nav,unit,requested,range,permits) {
     }
     dest=waypoint
   }
-  let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?citizenSpeed(nav.player):0.36
-  // Earlier replays first applied the machine speed after any attribute purchase.
-  const archerTempo=nav.player?.civilization?.version>=4
-  if(unit.unit&&(cavalryById.has(unit.unit)||archerTempo||nav.player.improvements||nav.siege>=4&&siegeById.has(unit.unit))){
-    const type=catalogue(nav.settings.profile).byId.get(unit.unit)
-    speed=combatValue(nav.player,type,levels(nav.settings.profile,nav.player,type),2,type?.speed??speed)
-  }
-  advance(unit,dest,reach,speed,dest!==target)
+  advance(unit,dest,reach,landSpeed(nav,unit),dest!==target)
   return false
 }
 
