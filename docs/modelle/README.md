@@ -2,6 +2,8 @@
 
 [Aufträge koordinieren in #366](https://github.com/flathack/Earth-Empire/issues/366) · [CSV mit Bildadressen und Briefings](modelle.csv) · [Lieferung und Prüfung](lieferung.md)
 
+[Handelsmarkt](../../assets/models/market/README.md) · [Nahansicht (GLB)](../../assets/models/market/near.glb) · [Fernansicht (GLB)](../../assets/models/market/far.glb)
+
 | Wohnhaus | Reiter | Baum | Flugzeugentwurf |
 |---|---|---|---|
 | ![Haus](live/house-s0-v1.webp) | ![Reiter](live/horseman-s0.webp) | ![Baum](extras/tree-0-0.webp) | ![Jet](needs/jet-pioneer.webp) |
