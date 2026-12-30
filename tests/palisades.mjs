@@ -10,6 +10,13 @@ await presetBrowser({power:'palisades',number:12,epoch:4,hints:{de:/Palisaden/,e
     const button=page.locator('[data-command=palisades]')
     assert.equal(await button.count(),active?1:0)
     if(active){
+      await button.hover()
+      const help=page.locator('#action-help')
+      await help.filter({hasText:de?/Rüstung/:/armor/}).waitFor()
+      const text=await help.textContent()
+      assert.equal(text.match(/Palisaden|Palisades/g)?.length,1)
+      assert.equal(text.match(/12 s/g)?.length,1)
+      assert.match(text,/10 s/)
       await button.click()
       await page.locator('#info').filter({hasText:label}).waitFor()
       assert.ok(await button.isDisabled())

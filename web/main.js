@@ -1,4 +1,4 @@
-import {palisadesAvailable,palisadesReady,palisadesArmor,palisadesHint,palisadesLabel} from './palisades.js'
+import {palisadesAvailable,palisadesReady,palisadesArmor,palisadesAction,palisadesHint,palisadesLabel} from './palisades.js'
 import {siteLimit,miningHint} from './mining.js'
 import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
@@ -906,10 +906,10 @@ function refresh(){
     return
   }
   if(palisades){
-    const button=action('palisades',lang==='de'?'Palisaden · 12 s':'Palisades · 12 s',
+    const button=action('palisades',palisadesAction(lang),
       ()=>send('palisades',{version:1}),'wall')
     button.disabled=!readyPalisades
-    button.title=palisadesHint(lang)
+    button.title=palisadesHint(lang,false)
   }
   if(wall){
     const de=lang==='de'
