@@ -1,3 +1,4 @@
+import {productionOrder} from './production.js'
 import {ageOrder} from './epochs.js'
 import {kernel} from './kernel.js'
 import {resources} from './tribute.js'
@@ -5,10 +6,8 @@ import {researchArt} from './research-art.js'
 import {commandArt} from './action-art.js'
 
 export function productionBlock(player,price,length,queued,places=0,free=0){
-  if(kernel.queue_slot(length,false)<0)return {reason:'queue'}
-  if(queued)return {reason:'queued'}
-  if(places>0&&places>free)return {reason:'population'}
-  return resourceBlock(player,price)
+  const order=productionOrder(length,queued,places,free)
+  return order.reason?order:resourceBlock(player,price)
 }
 
 export function ageBlock(player,next,length,queued,built){
@@ -42,7 +41,7 @@ export function productionButtons(reasonLabel,names){
   }
   return {
     clear(){buttons.length=0},
-    military(button,price,queued,hint,player,length,places,free){
+    order(button,price,queued,hint,player,length,places,free){
       // Selection, reservations and queued upgrades change the deck signature.
       // Stock changes alone refresh the same buttons without stealing focus.
       const entry={button,tech:{price},queued,hint,places,free}

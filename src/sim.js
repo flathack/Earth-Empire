@@ -1,3 +1,4 @@
+import {productionOrder} from '../web/production.js'
 import {cavalryById} from '../web/stable.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {navalOrder,navalStep,refitFleet} from './navy.js'
@@ -298,8 +299,9 @@ export function command(game,owner,cmd,chainStart) {
     const action=armed?'frigateRefit':ferry?'ferryRefit':'refit'
     const cost=armed?next?.price.wood:ferry?next?.wood:kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',p.boatLevel??0)
     if(!cost)return 'epoch'
-    if(kernel.queue_slot(dock.queue.length,false)<0)return 'queue'
-    if(game.entities.some(e=>e.owner===owner&&e.queue?.some(job=>job.kind===action)))return 'queued'
+    const queued=game.entities.some(e=>e.owner===owner&&e.queue?.some(job=>job.kind===action))
+    const order=productionOrder(dock.queue.length,queued)
+    if(order.reason)return order.reason
     const paid=armed?{...next.price}:ferry?{wood:cost}:{wood:cost,food:cost},ticks=next?.ticks??kernel.boat_upgrade_ticks()
     if(!pay(p,kind,paid))return 'resources'
     dock.queue.push({kind:action,paid,left:ticks,total:ticks})
@@ -357,15 +359,19 @@ export function command(game,owner,cmd,chainStart) {
       const order=ageOrder(site.queue.length,queued,built,next,!!game.settings)
       if(order.reason)return order.reason
       slot=order.slot
-    }else slot=kernel.queue_slot(site.queue.length,false)
-    if (slot<0) return 'queue'
-    if (type!=='train' && site.queue.some(item=>item.kind===job)) return 'queued'
+    }else{
+      const recruiting=type==='train'
+      const queued=!recruiting&&site.queue.some(item=>item.kind===job)
+      const order=productionOrder(site.queue.length,queued,recruiting?populationCost(troop?.id):0,
+        recruiting?population(game,owner).free:0)
+      if(order.reason)return order.reason
+      slot=order.slot
+    }
     if(tech&&p.tech){
       if(!available(p,tech))return 'epoch'
       if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind===job)))return 'queued'
     }
     if (job==='research' && p.researched) return 'researched'
-    if(type==='train' && population(game,owner).free<populationCost(troop?.id))return 'population'
     const ferry=job==='transport'?ferryStats(game,owner):null
     const civilian=job==='warRaft'?frigateStatsFor(p,p.frigateLevel??0):ferry?{price:{wood:ferry.wood},ticks:ferry.ticks}:p.civilization&&(job==='boat'||job==='villager')?civilianTraining(p,job):null
     const clergy=specialist(job)&&p.civilization?.version>=11?templeTraining(p,job):null

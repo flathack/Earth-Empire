@@ -14,6 +14,39 @@ pub extern "C" fn queue_slot(len: u32, priority: bool) -> i32 {
     }
 }
 
+/// Placement for normal production orders. A full factory takes priority
+/// over duplicate research or insufficient housing. Negative capacity is
+/// possible after a lost bonus and must not prevent a refit or research.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn production_slot(len: u32, queued: bool, places: u32, free: i32) -> i32 {
+    let slot = queue_slot(len, false);
+    if slot < 0 {
+        slot
+    } else if queued {
+        -2
+    } else if places > free.max(0) as u32 {
+        -3
+    } else {
+        slot
+    }
+}
+
+#[test]
+fn normal_production_reserves_only_new_population() {
+    for len in 0..8 {
+        for free in [-2, 0, 1, 2, 99] {
+            assert_eq!(production_slot(len, false, 0, free), len as i32);
+            assert_eq!(production_slot(len, true, 1, free), -2);
+            for places in 1..=2 {
+                let expected = if free < places { -3 } else { len as i32 };
+                assert_eq!(production_slot(len, false, places as u32, free), expected);
+            }
+        }
+    }
+    assert_eq!(production_slot(8, true, 2, 0), -1);
+    assert_eq!(production_slot(9, false, 0, 1), -1);
+}
+
 /// Age orders preserve the legacy FIFO mode. A full queue takes precedence
 /// over an order in another town (-2) or an unavailable transition (-3).
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]

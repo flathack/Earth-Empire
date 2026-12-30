@@ -54,11 +54,11 @@ test('population and resource warnings reflect actual seats and change in place 
   const p={food:10.1,gold:0,wood:0,iron:0,stone:0}
   const button={dataset:{},firstElementChild:{dataset:{}},setAttribute(key,v){this[key]=v}}
   const deck=productionButtons(r=>r,{food:'Food',gold:'Gold'})
-  deck.military(button,price,false,'2 seats',p,0,2,1)
+  deck.order(button,price,false,'2 seats',p,0,2,1)
   assert.equal(button.dataset.blocked,'population')
   assert.equal(button.disabled,true)
   deck.clear()
-  deck.military(button,price,false,'2 seats',p,0,2,2)
+  deck.order(button,price,false,'2 seats',p,0,2,2)
   assert.equal(button['aria-description'],'resources · 38 Food + 32 Gold · 2 seats')
   p.food=48
   deck.update(p,0)

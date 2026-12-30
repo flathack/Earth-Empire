@@ -829,13 +829,15 @@ function refresh(){
       action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
     if(game.fishing===1&&hasWater(game.settings)&&p.epoch>=2&&units.every(u=>u.type==='villager'))build('dock')
   }
+  function offerOrder(button,price,hint,places=1,queued=false){
+    productionDeck.order(button,price,queued,hint,p,e.queue.length,places,free)
+  }
   if(e.type==='temple'){
     for(const kind of Object.keys(specialists)){
       const spec=templeTraining(p,kind)
       const train=action(kind,names[kind]+' · '+spec.price.food+' '+names.food+' + '+spec.price.gold+' '+names.gold,
         ()=>send('train',{kind}),kind)
-      train.title='♥ '+faithHealth(p,kind)+' · '+spec.ticks/10+' s'
-      train.disabled=free<1
+      offerOrder(train,spec.price,'♥ '+faithHealth(p,kind)+' · '+spec.ticks/10+' s')
     }
   }
   if(units.length===1&&e.type==='prophet'){
@@ -859,7 +861,6 @@ function refresh(){
   if(e.type==='dock'){
     const civil=civilianTraining(p,'boat')
     const train=action('boat',names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}),'boat')
-    train.disabled=free<1
     if(game.transport){
       const stats=ferryStats(game,player),next=ferryUpgrade(game,player)
       const details=boat=>'♥ '+boat.hp+' · '+boat.slots+' '+(lang==='de'?'Plätze':'slots')+' · '+boat.ticks/10+' s'+
@@ -868,16 +869,14 @@ function refresh(){
       const ferry=action('transport',names[id]+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),id)
       ferry.dataset.unit='transport'
       ferry.dataset.ferryLevel=ferryRank
-      ferry.disabled=free<1
-      ferry.title=details(stats)
+      offerOrder(ferry,{wood:stats.wood},details(stats))
       if(next){
         const target=ferryLabels[ferryRank+1].id
         const title=names.ferryRefit+' · '+next.wood+' '+names.wood+' → '+names[target]
         const upgrade=action('improve',title,()=>send('upgrade',{kind:'transport'}),target)
         upgrade.dataset.unit='ferryRefit'
         upgrade.dataset.ferryLevel=ferryRank+1
-        upgrade.title=details(next)
-        upgrade.disabled=upgradingFerry
+        offerOrder(upgrade,{wood:next.wood},details(next),0,upgradingFerry)
       }
     }
     if(game.navy&&p.epoch>=frigates[0].epoch){
@@ -891,8 +890,7 @@ function refresh(){
           ()=>send(upgrade?'upgrade':'train',{kind:'warRaft'}),id)
         button.dataset.unit=upgrade?'frigateRefit':'warRaft'
         button.dataset.frigateLevel=rank
-        button.disabled=upgrade?upgradingFleet:free<1
-        button.title=frigateHelp(ship,ticks)
+        offerOrder(button,price,frigateHelp(ship,ticks),upgrade?0:1,upgrade&&upgradingFleet)
       }
       if(current)order(fleetRank,false)
       if(game.navy===2&&next?.upgrade&&p.epoch>=next.epoch)order(fleetRank+1,true)
@@ -901,10 +899,11 @@ function refresh(){
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
     if(cost){
       const upgrade=action('improve',names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}))
-      upgrade.disabled=refitting
-      upgrade.title='♥ '+modified(p,'health',kernel.boat_hp(level+1))+' · '+kernel.boat_upgrade_ticks()/10+' s'
+      const hint='♥ '+modified(p,'health',kernel.boat_hp(level+1))+' · '+kernel.boat_upgrade_ticks()/10+' s'
+      offerOrder(upgrade,{food:cost,wood:cost},hint,0,refitting)
     }
-    train.title='♥ '+modified(p,'health',kernel.boat_hp(level))+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+civil.ticks/10+' s'
+    const hint='♥ '+modified(p,'health',kernel.boat_hp(level))+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+civil.ticks/10+' s'
+    offerOrder(train,civil.price,hint)
     action('fish',t('Fischgrund zeigen'),showFish)
   }
   if(militarySite(e.type)){
@@ -920,8 +919,7 @@ function refresh(){
         let hint='♥ '+combatValue(p,u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+ticks/10+' s'
         if(!modernize)hint+=' · '+t('Bevölkerung')+' '+(u.population??1)
         else button.className='upgrade'
-        productionDeck.military(button,price,modernize&&pending.includes(u.id),hint,p,e.queue.length,
-          modernize?0:u.population??1,free)
+        offerOrder(button,price,hint,modernize?0:u.population??1,modernize&&pending.includes(u.id))
       }
       for(const u of upgrade)offer(u,true)
       for(const u of train)offer(u,false)
@@ -930,24 +928,23 @@ function refresh(){
   if(isTown(e.type)){
     const civil=civilianTraining(p,'villager')
     const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}),'villager')
-    train.disabled=free<1
-    train.title=civil.ticks/10+' s'
+    offerOrder(train,civil.price,civil.ticks/10+' s')
     for(const {role,successor,recruit} of offers){
       if(successor){
         const label=t('Aufwerten')+' · '+successor[lang]+' · '+successor.upgrade.price.gold+' '+names.gold
         const promote=action('improve',label,()=>send('upgrade',{kind:successor.id}),successor.id)
         promote.id='upgrade-'+role
         promote.className='upgrade'
-        promote.title=successor.upgrade.ticks/10+' s · '+stats(p,successor,levels(game.settings.profile,p,successor))
+        const hint=successor.upgrade.ticks/10+' s · '+stats(p,successor,levels(game.settings.profile,p,successor))
+        offerOrder(promote,successor.upgrade.price,hint,0)
       }
       if(recruit){
         const label=recruit[lang]+' · '+Object.entries(recruit.price).map(([k,n])=>n+' '+names[k]).join(' + ')
         const hero=action('soldier',label,()=>send('train',{kind:recruit.id}),recruit.id)
         hero.id='train-'+role
-        hero.disabled=free<1
         const effect=recruit.strategist?(lang==='de'?'Stratege · Heilung':'Strategist · Healing')+' +25 / 3 s · '+kernel.strategist_radius():
           (lang==='de'?'Krieger · Moral':'Warrior · Morale')+' '+kernel.warrior_morale(0,0,0)+' · '+kernel.warrior_radius()
-        hero.title=effect+' m · '+recruit.ticks/10+' s'
+        offerOrder(hero,recruit.price,effect+' m · '+recruit.ticks/10+' s')
       }
     }
     if(next){

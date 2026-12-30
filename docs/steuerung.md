@@ -163,6 +163,14 @@ Im Beispiel kosten sechs Kriegselefanten zusammen 480 Gold. Von 500 Gold bleiben
 
 `node --test tests/military-hud.test.js` vergleicht die Sperrgründe in beiden Profilen mit dem Server. `LITE=1 node tests/military-hud.mjs` prüft das Beispiel im Browser auf Deutsch und Englisch. Die Aufnahme entstand mit SwiftShader in 1280 × 800. `node tests/research-hud.mjs` prüft die gemeinsame Warteschlange mit Forschung und Bürgerausbildung in 1280 × 720 sowie den Wechsel zur schmalen Ansicht.
 
+### Hafen, Tempel und Stadtzentrum
+
+Eine [laufende Schiffsaufwertung](bilder/steuerung/hafen-auftrag.jpg) kannst du nicht doppelt bestellen. Diese Sperre gilt in allen eigenen Häfen für dieselbe Aufwertung. Andere Schiffstypen bleiben verfügbar. Aufwertungen belegen einen Platz in der Warteschlange, aber keinen zusätzlichen Bevölkerungsplatz. Nach dem Bau eines Hafens für 175 Holz bleiben bei normalen Startvorräten 375 Holz. Ein Transportboot kostet 250 Holz. Für das [zweite Boot fehlen 125 Holz](bilder/steuerung/hafen-holz.jpg).
+
+Im Stadtzentrum sperrt der achte Auftrag weitere Bürger und Helden. Der Tempel zeigt den Fehlbetrag je Einheit an. Bei 100 Gold fehlen ohne Boni 25 Gold für einen Priester und 100 Gold für einen Propheten. Nach einem Abbruch werden die tatsächlich bezahlten Rohstoffe erstattet.
+
+Der [Rust-Kern](../crates/earth-sim/src/production.rs) prüft den Platz in der Warteschlange, bereits erteilte Aufträge und freie Bevölkerung. Die [Auftragsprüfung](../tests/production-orders.test.js) vergleicht den angezeigten Grund mit der Antwort des Servers in beiden Profilen. Mit laufendem Docker-Server prüfen `LITE=1 node tests/dock-hud.mjs` und `LITE=1 node tests/town-production.mjs` die Anzeige und die Rückzahlungen in Deutsch und Englisch.
+
 ## Forschung und Warteschlange
 
 Wähle ein eigenes Gebäude aus. Bei der Forschung stehen Kosten neben dem Symbol. Zeige mit der Maus auf einen Auftrag, um Wirkung und Dauer zu sehen. Bei mehrstufiger Forschung stehen die goldenen Rauten für die angebotene Stufe. Die übrigen Rauten zeigen, wie viele Stufen in der Reihe folgen. Die beiden letzten Erweiterungsstufen bei Priestern und Propheten sind nur in AoC verfügbar.
