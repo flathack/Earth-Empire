@@ -144,7 +144,7 @@ export async function view(canvas,map,onRecovered,measure){
   health.frustumCulled=false;health.renderOrder=8
   scene.add(health)
   const bar=new T.Object3D(),tint=new T.Color()
-  const largeHall=type=>isWonder(type)||type==='dock'||type==='barracks'||type==='archery'||type==='university'||type==='hospital'||type==='temple'
+  const largeHall=type=>isWonder(type)||type==='dock'||type==='barracks'||type==='archery'||type==='siege'||type==='university'||type==='hospital'||type==='temple'
   function bars(){
     let i=0
     bar.quaternion.copy(camera.quaternion)
@@ -404,6 +404,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.traverse(part=>part.layers.enable(1))
         const mark=ring.clone()
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
+        if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.type==='boat'?1.43:e.type==='fish'?1.18:e.type==='dock'?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
@@ -428,12 +429,17 @@ export async function view(canvas,map,onRecovered,measure){
         prev.step=state.tick;prev.x=e.x;prev.z=e.z
       }
       const weapon=e.unit&&byId.get(e.unit)
-      if(recording&&!continuous&&weapon?.gear==='bow'){
+      if(recording&&!continuous&&(weapon?.gear==='bow'||node.userData.poseRam)){
         delete node.userData.shot
         delete node.userData.shotCycle
       }
       const launched=e.shot?.tick===state.tick&&node.userData.shot?.tick!==state.tick
       if(launched)node.userData.shot={...e.shot,time:recording?.time??performance.now()}
+      if(node.userData.poseRam){
+        const age=e.cooldown>0?kernel.reload_ticks(weapon.interval)-e.cooldown:
+          state.tick-(node.userData.shot?.tick??-Infinity)
+        node.userData.impactTick=state.tick-age
+      }
       if(weapon?.gear==='bow'&&(launched||recording&&e.cooldown>0)){
         // A seek can land between shots. Own cooldown reconstructs the
         // pose only. Never create an unconfirmed projectile or read enemy orders.
@@ -451,7 +457,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       if(e.type==='dock'){
         alignDock(node,e,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(e.type==='university'){
+      }else if(e.type==='university'||e.type==='siege'){
         const progress=e.buildLeft?1-e.buildLeft/e.buildTotal:1
         for(const child of node.children){
           const phase=child.userData.phase
@@ -677,7 +683,7 @@ export async function view(canvas,map,onRecovered,measure){
     const hit=sightMode.pick(ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true),limit)
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
-      (e.buildLeft||e.type==='archery'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
+      (e.buildLeft||e.type==='archery'||e.type==='siege'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
     // The individual fish surface between ripples. Use the complete
     // shoal footprint on the actual water plane for reliable targeting.
     let shoal
@@ -814,6 +820,8 @@ export async function view(canvas,map,onRecovered,measure){
     sun.position.set(-34,46,22).add(center);sun.target.position.copy(center)
     if(game){
       measure?.('animation')
+      const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
+      const visualTick=recording?world/100:game.tick+fraction
       figures.length=0
       mounts.length=0
       if(crowded){
@@ -862,6 +870,11 @@ export async function view(canvas,map,onRecovered,measure){
           }
         }
         const range=camera.position.distanceTo(node.position)
+        if(node.userData.poseRam){
+          node.userData.poseRam(range,lite,visualTick-node.userData.impactTick,terrain?.groundAt)
+          if(node.visible)mounts.push(node.userData.mount)
+          continue
+        }
         detail(node,crowded&&range>21?range*1.65:range,lite)
         pose(node,e,world,moving,terrain?.groundAt)
         if(node.userData.mount&&node.visible)mounts.push(node.userData.mount)
@@ -884,9 +897,8 @@ export async function view(canvas,map,onRecovered,measure){
       morale.frame(nodes)
       for(const spray of vortices)if(spray.visible)spray.rotation.y=world*.004
       drawPreview()
-      const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
-      eruptions(game,recording?world/100:game.tick+fraction)
-      traces(nodes,world,recording?world/100:game.tick+fraction)
+      eruptions(game,visualTick)
+      traces(nodes,world,visualTick)
       damage(game,world)
       siteWrecks.update(world)
       siteBodies.update(world)

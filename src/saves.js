@@ -5,6 +5,7 @@ import {validForts} from './forts.js'
 import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
 import {contenders} from './sim.js'
+import {isRam,siege,workshop} from '../web/siege.js'
 import {validScenario} from './scenarios.js'
 import {specialist,specialists} from '../web/faith.js'
 import {validFaith} from './faith.js'
@@ -53,8 +54,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -63,7 +64,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -122,6 +123,33 @@ function validateTimeline(game,replay){
 
 function validLevels(unit,n){
   return Number.isInteger(n)&&n>=0&&n<=0xffffffff&&kernel.attribute_steps(unit.object,n)>=0
+}
+
+function validSiege(game){
+  const enabled=game.siege===1&&!game.scenario
+  if(game.siege!==undefined&&!enabled)return false
+  for(const p of game.players??[]){
+    if(p?.upgrades?.includes('ram')||p?.upgrades?.includes('heavy-ram')&&(!enabled||p.epoch<6)||
+      !enabled&&p?.improvements?.ram!==undefined)return false
+  }
+  for(const e of game.entities??[]){
+    if(e?.type==='siege'&&(!enabled||!game.players[e.owner]||!Array.isArray(e.queue)||
+      e.buildTotal!==workshop.ticks||!Number.isFinite(e.hp)||e.hp<=0||e.hp>e.maxHp))return false
+    for(const unit of [e,...(Array.isArray(e?.passengers)?e.passengers:[])]){
+      if(!isRam(unit?.unit))continue
+      if(!enabled||unit.type!=='soldier'||!game.players[unit.owner]||
+        !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false
+    }
+    for(const job of Array.isArray(e?.queue)?e.queue:[]){
+      if(e.type!=='siege'&&!isRam(job?.unit))continue
+      const u=siege.find(t=>t.id===job?.unit)
+      const offer=job?.kind==='upgrade'?u?.upgrade:job?.kind==='soldier'?u:null
+      if(!enabled||e.type!=='siege'||!offer||job.total!==offer.ticks||!Number.isInteger(job.left)||
+        job.left<1||job.left>job.total||job.paid?.gold!==offer.price.gold||
+        job.paid?.wood!==offer.price.wood||Object.keys(job.paid).length!==2)return false
+    }
+  }
+  return true
 }
 
 function validHeroes(game){
@@ -197,7 +225,7 @@ function validImprovements(game){
     if(!entries||typeof entries!=='object'||Array.isArray(entries))return false
     for(const [root,entry] of Object.entries(entries)){
       const base=byId.get(root)
-      if(!base||base.previous||!entry||!validLevels(base,entry.levels))return false
+      if(!base||base.previous||!kernel.attribute_allowed(game.attributes,base.object)||!entry||!validLevels(base,entry.levels))return false
       if(entry.left===undefined){
         if(!entry.levels||entry.unit!==undefined||entry.kind!==undefined)return false
         continue
@@ -375,6 +403,7 @@ export function checkSave(data){
   const initial=data.replay?.initial?.game?.settings
   for(const snapshot of [game,replay?.initial?.game]){
     if(!snapshot)continue
+    if(!validSiege(snapshot))throw new IncompatibleSave('Ungültige Belagerungswerkstatt')
     if(!validHeroes(snapshot))throw new IncompatibleSave('Ungültiger Held')
     if(!validForts(snapshot))throw new IncompatibleSave('Ungültige Befestigung')
     if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')

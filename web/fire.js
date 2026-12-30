@@ -23,6 +23,7 @@ export function fireEffects(scene,height){
       const victim=nodes.get(shot.target)
       if(!victim)continue
       const figure=node.userData.rider??node,gear=figure.userData.gear
+      if(node.userData.poseRam)continue
       if(shot.flight){
         start.set(shot.sx,height(shot.sx,shot.sz)+1.36,shot.sz)
         end.set(shot.x,height(shot.x,shot.z)+.1,shot.z)

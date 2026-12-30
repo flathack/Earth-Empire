@@ -1,3 +1,4 @@
+import {workshop} from './siege.js'
 import {isTown} from './civic.js'
 import {kernel} from './kernel.js'
 import {hasRiver,isGenerated,terrainSite,landing} from './terrain-rules.js'
@@ -11,6 +12,7 @@ export const buildings={
   dock:{wood:kernel.dock_wood(),ticks:kernel.dock_ticks(),hp:kernel.dock_hp()},
   house:{wood:50,stone:40,ticks:70,hp:500},
   settlement:{wood:100,ticks:90},
+  siege:workshop,
   barracks:{wood:225,ticks:90},
   archery:{wood:archeryRange.price.wood,ticks:archeryRange.ticks},
   farm:{wood:50,ticks:60},
@@ -51,7 +53,7 @@ export function footprint(e){
   if(e.type==='gate'||e.type==='tower')return 1.25
   if(isWonder(e.type))return 4
   if(['town','capital','settlement'].includes(e.type))return 3
-  if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='temple'||e.type==='hospital'||e.type==='university')return 2
+  if(e.type==='dock'||e.type==='barracks'||e.type==='archery'||e.type==='siege'||e.type==='temple'||e.type==='hospital'||e.type==='university')return 2
   if(e.type==='house'||e.type==='farm'||e.type==='granary')return 1.65
   return e.owner===-1?.8:.35
 }

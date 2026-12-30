@@ -52,6 +52,19 @@ const families={
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],
   },
+  workshop:{
+    builder:'siegeWorkshopModel',module:'web/siege-workshop.js',epochAware:true,
+    materials:['wood and clay surface maps, iron and team cloth','castShadow/receiveShadow'],
+    animations:['build-phases'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
+  ram:{
+    builder:'ramModel',module:'web/ram-model.js',epochAware:true,deathAware:true,
+    materials:['wood and leather surface maps, bronze, iron and team paint','castShadow/receiveShadow'],
+    animations:['roll','strike','death'],
+    states:['complete','damaged','destroyed'],
+    variants:['ram','heavy-ram'],
+  },
   lodge:{
     builder:'lodgeModel',module:'web/lodges.js',epochAware:true,
     materials:['lodge PBR material with vertex-coloured additions and team banner','castShadow/receiveShadow'],
@@ -89,7 +102,7 @@ const buildingFamilies={
   wall:'fort',gate:'fort',tower:'fort',
   babel:'wonder',ishtar:'wonder',zeus:'wonder',alexandria:'wonder',pharos:'wonder',colosseum:'wonder',
   dock:'dock',house:'house',settlement:'civic',capital:'civic',
-  barracks:'lodge',archery:'lodge',town:'lodge',
+  barracks:'lodge',archery:'lodge',siege:'workshop',town:'lodge',
   farm:'farm',granary:'farm',
   temple:'temple',hospital:'hospital',university:'university',
 }
@@ -102,14 +115,14 @@ function buildingEpochs(profile){
     wall:[3,max],gate:[3,max],tower:[1,max],
     ...Object.fromEntries(wonderTypes.map(type=>[type,[3,max]])),
     dock:[2,max],house:[1,max],settlement:[1,max],capital:[1,max],
-    barracks:[1,max],archery:[2,6],town:[1,max],
+    barracks:[1,max],archery:[2,6],siege:[4,6],town:[1,max],
     farm:[3,max],granary:[3,max],temple:[1,max],hospital:[3,max],university:[3,max],
   }
 }
 
 function unitFamily(unit){
   if(unit.id==='boat')return 'vessel'
-  if(unit.site==='temple'&&(unit.id==='priest'||unit.id==='prophet'))return 'person'
+  if(unit.id==='ram'||unit.id==='heavy-ram')return 'ram'
   return 'person'
 }
 

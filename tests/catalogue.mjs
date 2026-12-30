@@ -11,15 +11,25 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 21 buildings, 45 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 21 buildings, 46 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 22 buildings, 47 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 22 buildings, 48 units, 98 technologies, 15 ages/)
 const forage=c=>c.research.find(r=>r.id==='falconry')
 const shipyard=c=>c.research.find(r=>r.id==='dryDock')
 const ward=c=>c.research.find(r=>r.id==='digitalLibrary')
 const medical=c=>c.research.find(r=>r.id==='citizenCombat2')
 const religious=c=>c.research.find(r=>r.id==='conversionTarget2')
 const fort=c=>c.research.find(r=>r.id==='fortification6')
+const ram=c=>c.units.find(u=>u.id==='ram')
+const heavy=c=>c.units.find(u=>u.id==='heavy-ram')
 const cases=[
+  [c=>c.buildings.find(b=>b.id==='siege').price.wood++,/invalid siege workshop/],
+  [c=>ram(c).family=3,/invalid ram/],
+  [c=>ram(c).from=3,/invalid ram/],
+  [c=>ram(c).price.gold++,/invalid ram/],
+  [c=>heavy(c).upgrade.price.wood++,/invalid ram/],
+  [c=>heavy(c).upgrade.ticks++,/invalid ram/],
+  [c=>heavy(c).to=7,/invalid ram/],
+  [c=>c.units=c.units.filter(u=>u.id!=='heavy-ram'),/invalid ram/],
   [c=>fort(c).effect.fortRank=5,/invalid fort research/],
   [c=>fort(c).epoch=12,/invalid fort research/],
   [c=>fort(c).ticks=90,/invalid fort research/],

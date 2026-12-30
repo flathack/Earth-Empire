@@ -3,9 +3,21 @@
 const COUNT: u32 = 7;
 const LIMIT: u32 = 10;
 
+/// Keep the v1 order surface unchanged when loading older matches.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn attribute_allowed(version: u32, object: u32) -> bool {
+    match attribute_profile(object) {
+        0 => false,
+        45 => version == 2,
+        _ => matches!(version, 1 | 2),
+    }
+}
+
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn attribute_profile(object: u32) -> u32 {
     match object {
+        11 | 12 | 277 => 45,
+        102 | 287 => 12,
         24 => 15,
         170 | 207 | 10 | 15 | 17 => 16,
         296 | 96 => 17,
@@ -28,9 +40,9 @@ pub extern "C" fn attribute_percent(object: u32, stat: u32) -> u32 {
         (0, _) => 0,
         (_, 0 | 1) => 15,
         (_, 2) => 10,
-        (15 | 19 | 20, 3) => 0,
+        (12 | 15 | 19 | 20, 3) => 0,
         (_, 3) => 15,
-        (15 | 19, 4 | 6) | (16, 5 | 6) | (17 | 20, 4) => 15,
+        (15 | 19, 4 | 6) | (12 | 16 | 45, 5 | 6) | (17 | 20, 4) => 15,
         (20, 5) => 40,
         _ => 0,
     }
@@ -42,6 +54,11 @@ pub extern "C" fn attribute_factor(object: u32, stat: u32) -> u32 {
         return 0;
     }
     match (attribute_profile(object), stat) {
+        (45, 4..) => 65,
+        (45, 2) => 125,
+        (12, 4..) => 33,
+        (12, 2) => 65,
+        (12, _) => 50,
         (_, 4..) => 75,
         (17, 2) => 225,
         (15..=20, _) => 200,
@@ -125,6 +142,16 @@ pub extern "C" fn attribute_value(object: u32, levels: u32, stat: u32, base: f64
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mounted_training_is_versioned() {
+        for object in [11, 12, 277] {
+            assert!(!attribute_allowed(1, object));
+            assert!(attribute_allowed(2, object));
+            assert_eq!(attribute_percent(object, 4), 0);
+            assert_eq!(attribute_price(object, 2, 60), 75);
+            assert_eq!(attribute_price(object, 5, 45), 30);
+        }
+    }
     #[test]
     fn step_budget_and_weapon_limits() {
         let mut levels = 0;

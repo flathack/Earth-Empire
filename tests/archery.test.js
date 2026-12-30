@@ -60,9 +60,10 @@ test('archery upgrades apply to existing troops',()=>{
   }
 })
 
-for(const profile of ['EE','AoC'])test(profile+' mounted archers take two population slots and upgrade to cavalry without attribute ranks',()=>{
+for(const profile of ['EE','AoC'])test(profile+' v1 mounted archers take two population slots and upgrade to cavalry without attribute ranks',()=>{
   const game=createGame(2,{profile,startEpoch:4,stock:'deathmatch'})
   const site=range(game),p=game.players[0]
+  game.attributes=1
   const free=200-6
   assert.equal(issue(game,site,'train','elephant-archer'),null)
   assert.equal(population(game,0).reserved,2)

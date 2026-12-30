@@ -44,7 +44,7 @@ for(const profile of ['EE','AoC']){
     const {payload,format}=encodeMatch(data)
     const saved=JSON.parse(JSON.stringify({...payload,format}))
     checkSave(saved)
-    assert.equal(saved.format.components.attributes,1)
+    assert.equal(saved.format.components.attributes,2)
     tick(game,15)
     tick(saved.game,15)
     assert.equal(checksum(game),checksum(saved.game))
@@ -87,9 +87,9 @@ for(const profile of ['EE','AoC']){
   })
 
   test(profile+' each playable type has a valid profile and purchased ranks survive successor changes',()=>{
-    const {byId,range}=catalogue(profile)
+    const {byId}=catalogue(profile)
     for(const unit of byId.values()){
-      if(unit.hero||range.includes(unit)&&unit.population===2){
+      if(unit.hero){
         assert.equal(kernel.attribute_profile(unit.object),0,unit.id)
         continue
       }
@@ -235,7 +235,7 @@ for(const profile of ['EE','AoC'])test(profile+' all paid land successors transf
     const base=byId.get(next.previous)
     if(!base||!kernel.attribute_profile(base.object)||!kernel.attribute_profile(next.object))continue
     const game=createGame(2,{profile,startEpoch:base.from,stock:'deathmatch'})
-    const kind=range.includes(next)?'archery':'barracks'
+    const kind=next.gear==='ram'?'siege':range.includes(next)?'archery':'barracks'
     const build=(x,z)=>{
       assert.equal(command(game,0,{type:'build',ids:[3],kind,x,z}),null,next.id)
       const site=game.entities.at(-1)
@@ -283,5 +283,34 @@ for(const profile of ['EE','AoC'])test(profile+' all paid land successors transf
     assert.ok(trained.every(e=>e.hp===max&&e.maxHp===max))
     checked++
   }
-  assert.equal(checked,profile==='EE'?20:21)
+  assert.equal(checked,profile==='EE'?22:23)
+})
+
+for(const profile of ['EE','AoC'])test(profile+' mounted v2 health, costs, independent lines and legacy rejection',()=>{
+  const game=createGame(2,{profile,startEpoch:4,stock:'deathmatch'})
+  const p=game.players[0],worker=own(game,'villager')
+  assert.equal(command(game,0,{type:'build',ids:[worker.id],kind:'archery',x:-16,z:9}),null)
+  tick(game,200)
+  const site=own(game,'archery')
+  for(const kind of ['elephant-archer','chariot-archer'])assert.equal(order(game,site,kind,'train'),null)
+  tick(game,156)
+  const elephant=game.entities.find(e=>e.unit==='elephant-archer')
+  const chariot=game.entities.find(e=>e.unit==='chariot-archer')
+  const {food,gold,wood}=p,data=save(game)
+  const cmd={type:'attribute',ids:[elephant.id],kind:'health'}
+  assert.equal(command(game,0,cmd),null)
+  recordOrder(data,0,1,cmd)
+  assert.deepEqual([p.food,p.gold,p.wood],[food-120,gold-80,wood])
+  tick(game,25)
+  checkSave(data)
+  const old=structuredClone(data)
+  old.game.attributes=old.replay.initial.game.attributes=1
+  assert.throws(()=>checkSave(old),IncompatibleSave)
+  tick(game,25)
+  assert.equal(elephant.maxHp,690)
+  assert.equal(chariot.maxHp,180)
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+  assert.equal(order(game,chariot,'shock'),'invalid')
+  assert.equal(order(game,chariot,'speed'),null)
+  assert.deepEqual([p.wood,p.gold],[wood-75,gold-80-57])
 })

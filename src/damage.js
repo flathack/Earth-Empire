@@ -1,5 +1,6 @@
 import {warriors,strategists,heroes} from '../web/warriors.js'
 import { kernel } from '../web/kernel.js'
+import {siege} from '../web/siege.js'
 import { roster } from '../web/infantry.js'
 import { roster as archers } from '../web/archery.js'
 
@@ -11,7 +12,7 @@ const structures = new Map([
   ['wall',kernel.fort_object(1)],['tower',kernel.fort_object(3)],['gate',kernel.fort_object(2)],
   ...Object.entries(wonders).map(([kind,[id]])=>[kind,id]),
   ['temple',39], ['priest',1], ['prophet',216],
-  ['hospital', 62],
+  ['hospital', 62], ['siege',63],
   ['dock', 36], ['boat', 108], ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
   ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54], ['university', 60],
 ])
@@ -19,7 +20,7 @@ export function structureID(profile, type) {
   return profile === 'EE' || profile === 'AoC' ? structures.get(type) ?? null : null
 }
 
-const power = new Map([...roster('AoC'), ...archers('AoC')].map(troop => [troop.object, troop.attack]))
+const power = new Map([...roster('AoC'), ...archers('AoC'),...siege].map(troop => [troop.object, troop.attack]))
 for(const w of heroes)power.set(w.object,w.attack)
 power.set(32, 5)
 power.set(136, 17)
@@ -30,11 +31,12 @@ function register(ids, attackClass, family, weapon, armor = {}) {
 }
 for(const w of strategists)register([w.object],55,8,missile,{0:w.shock,2:w.pierce})
 for(const w of warriors)register([w.object],55,8,missile,{0:kernel.warrior_shock(w.from),2:kernel.warrior_pierce(w.from)})
+register([102,287],19,30,shock)
 register([32], 38, 36, missile)
 register([1], null, 6, missile)
 register([216], null, 23, missile)
 register([108], null, 9, missile)
-register([0x10001,0x10002,0x10003,275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,39], null, 3, gun)
+register([0x10001,0x10002,0x10003,275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,63,39], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})
 register([21], 48, 13, shock, {1:4})
@@ -102,6 +104,7 @@ const percentage = {
 }
 
 function familyPercent(family, attackClass) {
+  if (family === 30) return kernel.ram_incoming(attackClass)
   if (family === 5) return attackClass === 7 ? 100 : attackClass === 50 ? 75 : 0
   if (attackClass === 7) return 0
   if (attackClass === 19) return family === 3 ? 100 : 0

@@ -1,6 +1,6 @@
 # Einheiten einer Linie verbessern
 
-Eine eigene Einheit aus Kaserne oder Bogenschießplatz einzeln auswählen. Im Menü unter den Bewegungsbefehlen stehen die verfügbaren Attribute, der nächste Rang und die Kosten. **Typ verbessern** bezahlt die gewählte Stufe. Die Anzeige nennt die verbleibende Zeit und die bereits verbrauchten Schritte.
+Eine eigene Einheit aus Kaserne, Bogenschießplatz oder Belagerungswerkstatt einzeln auswählen. Im Menü unter den Bewegungsbefehlen stehen die verfügbaren Attribute, der nächste Rang und die Kosten. **Typ verbessern** bezahlt die gewählte Stufe. Die Anzeige nennt die verbleibende Zeit und die bereits verbrauchten Schritte.
 
 Ein Beispiel aus der Flusssiedlung in Epoche III. Die erste Lebenspunkte-Stufe für Speerträger kostet 60 Nahrung und 60 Eisen. Nach fünf Spielsekunden haben beide Speerträger 98 statt 85 maximale Lebenspunkte. Ein verwundeter Speerträger mit 50 TP erhält 58 von 98 TP. Seine Nachfolger in der Phalanx haben mit derselben Stufe 178 statt 155 maximale TP.
 
@@ -9,14 +9,20 @@ Ein Beispiel aus der Flusssiedlung in Epoche III. Die erste Lebenspunkte-Stufe f
 - Die Verbesserung gilt für die gesamte Aufwertungslinie des Spielers. Andere Linien mit denselben Tabellenwerten bleiben unabhängig. Die Spezialisierung bleibt auch nach dem Verlust der ausgewählten Einheit erhalten.
 - Ein Auftrag kann parallel zu Gebäudeforschung, Ausbildung und Typwechsel laufen. Je Linie ist ein Attributauftrag gleichzeitig möglich. Die Kaserne bleibt frei.
 - Bereits ausgebildete Einheiten, eingeschiffte Soldaten, laufende Ausbildungen und spätere Rekruten bekommen die Verbesserung. Ein Typwechsel erhält den relativen Gesundheitszustand. Ein abgeschossenes Projektil behält den Angriffswert vom Abschusszeitpunkt.
-- Reichweite gilt für geeignete Fernwaffen, auch bei Bewachung. Je nach Truppentyp sind Schutz gegen Schlag-, Pfeil- oder Stichwaffen und Verbesserungen von Angriff, Lebenspunkten und Tempo verfügbar. Helden, Reittiere, Schiffe und Flugzeuge sind hier nicht enthalten.
-- Neue Partien verwenden die Komponente `attributes` in Version 1. Ältere Spielstände ohne die Komponente behalten ihre bisherigen Regeln. Der Server erhält die ID der gewählten Einheit und den Attributnamen. Er prüft Besitzer, Typ, Budget und Vorräte selbst. Fremde Spieler erhalten keine privaten Aufträge oder Angaben zu gekauften Rängen.
+- Reichweite gilt für geeignete Fernwaffen, auch bei Bewachung. Je nach Truppentyp sind Schutz gegen Schlag-, Pfeil- oder Stichwaffen und Verbesserungen von Angriff, Lebenspunkten und Tempo verfügbar. Helden, Schiffe und Flugzeuge sind hier nicht enthalten.
+- Neue Partien verwenden die Komponente `attributes` in Version 2. Version 1 behält die bisherigen Regeln ohne Verbesserungen für berittene Bogenschützen. In Spielständen ohne die Komponente sind Attributaufträge deaktiviert. Der Server erhält die ID der gewählten Einheit und den Attributnamen. Er prüft Besitzer, Typ, Budget und Vorräte selbst. Fremde Spieler erhalten keine privaten Aufträge oder Angaben zu gekauften Rängen.
+
+## Berittene Bogenschützen und Rammböcke
+
+Ab Version 2 verwenden Bogenreiter, Streitwagen und Elefanten das Verbesserungsprofil 45 (#252). Ein Streitwagen vererbt erworbene Ränge beim Wechsel zum Bogenreiter. Der Elefant hat ein eigenes Budget. Seine erste Gesundheitsstufe kostet 120 Nahrung und 80 Gold und erhöht die maximalen Lebenspunkte von 600 auf 690. `node tests/attributes.mjs --mounted` prüft Kauf und Neuladen in beiden Editionen.
+
+Die beiden [Rammböcke](belagerung.md) teilen sich Profil 12 und ein Budget. Angriff, Lebenspunkte, Tempo, Pfeil- und Stichschutz lassen sich verbessern. Die Reichweite ist fest.
 
 ## Quellen und offene Fragen
 
 Das Grundspielhandbuch beschreibt auf S. 46, 73 und 103–105 die Wirkung auf bestehende und neue Einheiten, die Übernahme beim Aufwerten und die Gewichtung der Schritte. Ein Rüstungsrang zählt als ein Schritt, ein anderer Rang als zwei. Das Beispiel des Keulenkämpfers ergibt bei der ersten Verbesserung einen zusätzlichen Angriffspunkt.
 
-`node tools/check-attributes.mjs` verknüpft die lokalen Tabellen Kampf und Verbesserungen nach Objekt und Profil. Die 38 ausbildbaren Typen des Grundspiels und die 39 der Erweiterung verwenden je elf Profile. Je Typ stimmen sieben Werte aus F100–F124 und sieben aus F156–F180 mit der [Rust-Implementierung](../crates/earth-sim/src/attributes.rs) überein. Das sind 532 bzw. 546 Vergleiche. Der Zuordnungstest belegt die Zahlen, die genaue Berechnung im Original bleibt offen.
+`node tools/check-attributes.mjs` verknüpft die lokalen Tabellen Kampf und Verbesserungen nach Objekt und Profil. Der Abgleich umfasst 67 Typen im Grundspiel und 70 in der Erweiterung. Die 14 Profilkennungen schließen den Wert null für Helden ohne Verbesserungsmöglichkeit ein. Je Typ stimmen sieben Werte aus F100–F124 und sieben aus F156–F180 mit der [Rust-Implementierung](../crates/earth-sim/src/attributes.rs) überein. Das sind 938 bzw. 980 Vergleiche. Der Zuordnungstest belegt die Zahlen, die genaue Berechnung im Original bleibt offen.
 
 **Vorläufige Szenarioregeln** gelten für die folgenden Berechnungen.
 

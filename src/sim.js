@@ -83,9 +83,10 @@ export function createGame(count=2,input,scenario) {
   }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.heroes=5
+    game.siege=1
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -229,6 +230,7 @@ export function command(game,owner,cmd,chainStart) {
     const selected=units[0]
     if(!game.attributes||!game.settings||units.length!==1||selected.type!=='soldier'||!selected.hp)return 'invalid'
     const unit=catalogue(game.settings.profile).byId.get(selected.unit)
+    if(!unit||!kernel.attribute_allowed(game.attributes,unit.object))return 'invalid'
     const offer=quote(game.settings.profile,p,unit,kind)
     if(!offer)return 'invalid'
     if(!pay(p,kind,offer.price))return 'resources'
@@ -257,7 +259,7 @@ export function command(game,owner,cmd,chainStart) {
   }
   if(type==='rally'){
     const [site]=units
-    if(units.length!==1||!['town','capital','barracks','archery'].includes(site.type)||site.buildLeft)return 'site'
+    if(units.length!==1||!['town','capital','barracks','archery','siege'].includes(site.type)||site.buildLeft)return 'site'
     if(kind==='clear'){delete site.rally;return null}
     if(cmd.target!==undefined){
       if(!isTown(site.type)||target?.type==='deer'||!target?.hp||!Object.hasOwn(yields,target.type))return 'target'
@@ -298,7 +300,7 @@ export function command(game,owner,cmd,chainStart) {
     const [site]=units
     const hero=isHero(kind)
     if(!p.upgrades||units.length!==1||site.buildLeft||
-      (hero?!isTown(site.type):!['barracks','archery'].includes(site.type)))return 'site'
+      (hero?!isTown(site.type):!['barracks','archery','siege'].includes(site.type)))return 'site'
     if(kernel.queue_slot(site.queue.length,false)<0)return 'queue'
     const unit=hero?nextWarrior(game,owner,isStrategist(kind)?strategists:warriors):productionOptions(game.settings,p,site.type).upgrade.find(u=>u.id===kind)
     if(!unit||unit.id!==kind)return 'epoch'
@@ -331,7 +333,7 @@ export function command(game,owner,cmd,chainStart) {
     const tech=type==='research'?techById.get(job):null
     if(type==='research'&&(!tech||!enabled(game,tech)||(!p.tech&&job!=='research')))return 'invalid'
     if (type==='train' && !specialist(job) && !['villager','soldier','boat','transport'].includes(job)) return 'invalid'
-    const militarySite=troop?.hero?'town':troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
+    const militarySite=troop?.hero?'town':troop?.gear==='ram'?'siege':troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     const next=job==='advance'?advancement(p,game.settings):null
@@ -425,6 +427,7 @@ export function command(game,owner,cmd,chainStart) {
       if(structure==='temple'&&!game.faith)return 'invalid'
       if(structure==='hospital'&&game.medicine!==1)return 'invalid'
       if(structure==='dock'&&(!game.fishing||p.epoch<2))return 'epoch'
+      if(structure==='siege'&&!kernel.siege_available(game.siege,p.epoch))return 'epoch'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university','hospital'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const r=radius({type:structure,owner})
       const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart)
@@ -654,7 +657,7 @@ function approach(nav,unit,target,reach) {
   let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?kernel.medical_speed(medicalRank(nav.player,'citizenSpeed')):0.36
   if(unit.unit&&nav.player.improvements){
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)
-    speed=value(type,levels(nav.settings.profile,nav.player,type),2,speed)
+    speed=value(type,levels(nav.settings.profile,nav.player,type),2,type?.gear==='ram'?.25:speed)
   }
   const remaining=dest===target ? len-reach : len
   if (dest!==target && remaining<=speed) {
@@ -748,7 +751,7 @@ function strike(game,e,target,weapon,zones){
   if(!ptr){e.order=null;return}
   const [cooldown,ranged,flight,remaining]=new Float64Array(kernel.memory.buffer,ptr,4)
   e.cooldown=cooldown
-  if(ranged){
+  if(ranged||weapon?.gear==='ram'){
     e.shot={tick:game.tick,target:target.id}
     if(flight){
       const {id,owner,unit}=e

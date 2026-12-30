@@ -11,6 +11,8 @@ import {civicModel} from './civic-models.js'
 import {outcrop} from './outcrops.js'
 import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
+import {ramModel} from './ram-model.js'
+import {siegeWorkshopModel} from './siege-workshop.js'
 import {lodgeModel} from './lodges.js'
 import {epochStyle} from './epoch-style.js'
 import {person} from './people.js'
@@ -53,6 +55,8 @@ export async function models(benchmark=false){
     if(e.type==='temple')return templeModel(colors[e.owner],epoch)
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch)
     if(e.type==='hospital')return hospitalModel(colors[e.owner],epoch)
+    if(e.type==='siege')return siegeWorkshopModel(colors[e.owner],epoch)
+    if(e.type==='soldier'&&gear==='ram')return ramModel(e.unit,colors[e.owner])
     if(e.type==='university')return universityModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner],epoch)

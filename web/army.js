@@ -1,3 +1,4 @@
+import {siege} from './siege.js'
 import {warriors,strategists} from './warriors.js'
 import {kernel} from './kernel.js'
 import {validateTiers} from './progression.js'
@@ -16,10 +17,10 @@ export function catalogue(profile){
     const last=profile==='AoC'?15:14
     validateTiers(list,last)
     validateTiers(range,last)
-    const all=[...list,...range,...warriors.slice(0,last-2),...strategists.slice(0,last-2)]
+    const all=[...list,...range,...siege,...warriors.slice(0,last-2),...strategists.slice(0,last-2)]
     const byId=new Map(all.map(unit=>[unit.id,unit]))
     const successor=new Map(all.filter(u=>u.previous).map(u=>[u.previous,u]))
-    catalogues.set(profile,{list,range,byId,successor})
+    catalogues.set(profile,{list,range,siege,byId,successor})
   }
   return catalogues.get(profile)
 }
@@ -36,11 +37,11 @@ export function barracksOptions(profile,p){
 
 export function productionOptions({profile,startEpoch},p,site){
   const {list,range,byId,successor}=catalogue(profile)
-  const units=site==='archery'?range:list
+  const units=site==='siege'?siege:site==='archery'?range:list
   const unlocked=new Set(p.upgrades)
   const train=[],upgrade=[]
   // Derive starting archery upgrades without modifying existing replay snapshots.
-  if(site==='archery')for(const u of range)if(u.previous&&u.from<=startEpoch)unlocked.add(u.id)
+  if(site==='archery'||site==='siege')for(const u of units)if(u.previous&&u.from<=startEpoch)unlocked.add(u.id)
   for(const u of units){
     const base=byId.get(u.previous)
     const action=kernel.troop_option(p.epoch,u.from,u.to,!u.previous||unlocked.has(u.id),

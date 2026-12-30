@@ -1,6 +1,7 @@
 //! Native audit of project-owned data. No input from local research is bundled.
 use earth_sim::{
-    abilities, faith, fishing, forts, harvest, medicine, orbit, progression, shipyard, transport,
+    abilities, faith, fishing, forts, harvest, medicine, orbit, progression, shipyard, siege,
+    transport,
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -200,7 +201,7 @@ impl Catalogue {
     pub fn passengers(&self) -> impl Iterator<Item = u32> + '_ {
         self.units
             .iter()
-            .filter(|u| matches!(u.site.0.as_str(), "town" | "archery" | "barracks"))
+            .filter(|u| matches!(u.site.0.as_str(), "town" | "archery" | "barracks" | "siege"))
             .map(|u| u32::from(u.object.0))
     }
 
@@ -321,6 +322,50 @@ impl Catalogue {
                     }))
             {
                 return Err(format!("conflicting upgrade {}", u.id.0));
+            }
+        }
+        let workshop = Cost {
+            wood: siege::siege_cost(63, false),
+            ..Default::default()
+        };
+        if !self.buildings.iter().any(|b| {
+            b.id.0 == "siege"
+                && b.object == 63
+                && b.family.0 == 3
+                && b.price.as_ref() == Some(&workshop)
+        }) {
+            return Err("invalid siege workshop".into());
+        }
+        for (id, object, from) in [("ram", 102, 4), ("heavy-ram", 287, 6)] {
+            let price = |upgrade| {
+                let cost = siege::siege_cost(object, upgrade);
+                Cost {
+                    gold: cost,
+                    wood: cost,
+                    ..Default::default()
+                }
+            };
+            if !self.units.iter().any(|u| {
+                u.id.0 == id
+                    && u32::from(u.object.0) == object
+                    && u.site.0 == "siege"
+                    && u.family.0 == 30
+                    && u.price == price(false)
+                    && u.from == from
+                    && u.to == 6
+                    && u.ticks == siege::siege_ticks(object, false)
+                    && match (&u.previous, &u.upgrade) {
+                        (None, None) => id == "ram",
+                        (Some(base), Some(step)) => {
+                            id == "heavy-ram"
+                                && base.0 == "ram"
+                                && step.ticks == siege::siege_ticks(object, true)
+                                && step.price == price(true)
+                        }
+                        _ => false,
+                    }
+            }) {
+                return Err(format!("invalid ram {id}"));
             }
         }
         let hospital = self

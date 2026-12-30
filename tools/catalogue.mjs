@@ -1,7 +1,6 @@
 import {pathToFileURL} from 'node:url'
 // Project data only. Do not copy entire rows, display strings or local exports.
-import {roster} from '../web/infantry.js'
-import {roster as archers} from '../web/archery.js'
+import {catalogue as army} from '../web/army.js'
 import {technologies} from '../web/research.js'
 import {buildingCosts} from '../web/construction.js'
 import {civic} from '../web/civic.js'
@@ -40,12 +39,13 @@ export function catalogue(profile){
     const object=structureID(profile,id)
     return {id,object,family:targetFamily(object),price:buildingCosts[id],next:civic[id]?.next}
   })
+  const {list,range,siege}=army(profile)
   const villager=structureID(profile,'villager')
   return {
     version:2,profile,buildings,ages,refits,
     transport:{id:'transport',base:'boat',site:'dock',price:costs.transport,ticks:duration.transport,
       capacity:kernel.ferry_slots(0),hp:kernel.ferry_hp(0)},
-    units:[...roster(profile).map(unit('barracks')),...archers(profile).map(unit('archery')),
+    units:[...list.map(unit('barracks')),...range.map(unit('archery')),...siege.map(unit('siege')),
       ...['priest','prophet'].map(id=>unit('temple')({id,object:structureID(profile,id),
         from:1,to:endEpoch,price:costs[id],ticks:duration[id]})),
       unit('dock')({id:'boat',object:structureID(profile,'boat'),from:2,to:profile==='EE'?14:15,

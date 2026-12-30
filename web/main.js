@@ -136,6 +136,7 @@ for(const key of Object.keys(names))names[key]=t(names[key])
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
 Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall:'Wall',gate:'Gate',tower:'Watchtower'})
+names.siege=lang==='de'?'Belagerungswerkstatt':'Siege Workshop'
 names.temple=lang==='de'?'Tempel':'Temple'
 for(const [kind,unit] of Object.entries(specialists))names[kind]=unit[lang]
 names.quake=lang==='de'?'Erdbeben':'Earthquake'
@@ -304,6 +305,8 @@ function stopSelection(){
     if(group.length)send('stop',{ids:group.map(e=>e.id)})
   }
 }
+const militarySite=type=>type==='barracks'||type==='archery'||type==='siege'
+const rallySource=type=>isTown(type)||militarySite(type)
 function beginBuild(kind){
   signals.cancel()
   building=kind
@@ -555,7 +558,7 @@ function refresh(){
   estimate.classList.toggle('short',!!summary?.missing)
   if(estimate.textContent!==(summary?.text??''))estimate.textContent=summary?.text??''
   const mine=game.attributes&&unit&&e.owner===player
-  const improving=mine&&units.length===1&&!!kernel.attribute_profile(unit.object)
+  const improving=mine&&units.length===1&&!!kernel.attribute_allowed(game.attributes,unit.object)
   const root=mine?line(game.settings.profile,unit):null
   const entry=root&&p.improvements?.[root]
   const packed=entry?.levels??0
@@ -570,7 +573,7 @@ function refresh(){
       progress.setAttribute('aria-label',attrLabels[attributes.indexOf(entry.kind)])
     }
   }
-  const pending=game.entities.filter(b=>b.owner===player&&(b.type==='barracks'||b.type==='archery')).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
+  const pending=game.entities.filter(b=>b.owner===player&&militarySite(b.type)).flatMap(b=>b.queue.filter(q=>q.kind==='upgrade').map(q=>q.unit))
   const civilQueue=game.entities.filter(b=>b.owner===player&&(isTown(b.type)||b.type==='granary'||b.type==='university'||b.type==='hospital'||b.type==='temple'))
     .flatMap(b=>b.queue.map(q=>q.kind))
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier','priest','prophet'].includes(e.type))
@@ -578,7 +581,7 @@ function refresh(){
   const behaviour=game.movement>=8&&mobile?selectedBehaviour(units):null
   const upgradingFerry=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='ferryRefit'))
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
-  const trainingRanks=p.improvements&&(e?.type==='barracks'||e?.type==='archery')?
+  const trainingRanks=p.improvements&&militarySite(e?.type)?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
   const wall=e?.type==='wall'&&e.owner===player&&ids.length===1&&[3,4].includes(game.forts)
   const gate=wall&&gateStatus(game,e)
@@ -752,6 +755,7 @@ function refresh(){
     })
     build('barracks')
     if(canBuildRange(p))build('archery')
+    if(kernel.siege_available(game.siege,p.epoch))build('siege')
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
     if(game.medicine&&p.epoch>=3)build('hospital')
     if(game.faith)build('temple')
@@ -813,7 +817,7 @@ function refresh(){
     train.title='♥ '+modified(p,'health',kernel.boat_hp(level))+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+civil.ticks/10+' s'
     action('fish',t('Fischgrund zeigen'),showFish)
   }
-  if(e.type==='barracks'||e.type==='archery'){
+  if(militarySite(e.type)){
     if(!p.upgrades)action('soldier','Speerträger · 30 Nahrung + 30 Eisen',()=>send('train',{kind:'soldier'}),'spearman')
     else{
       const {train,upgrade}=productionOptions(game.settings,p,e.type)
@@ -871,7 +875,7 @@ function refresh(){
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')
     researchDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+tech.ticks/10+' s',p,e.queue.length)
   }
-  if(['town','capital','barracks','archery'].includes(e.type)){
+  if(rallySource(e.type)){
     action('rally',t('Sammelpunkt'),()=>{rallySite=e.id;notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)})
     if(e.rally)action('cancel',t('Sammelpunkt löschen'),()=>send('rally',{kind:'clear'}))
   }
@@ -1032,7 +1036,7 @@ function selectIdle(add){
 const box=$('box')
 function rally(x,z,target){
   const site=ids.length===1&&game?.entities.find(e=>e.id===ids[0]&&e.owner===player)
-  if(game?.winner!=null||!site||site.buildLeft||!['town','capital','barracks','archery'].includes(site.type))return false
+  if(game?.winner!=null||!site||site.buildLeft||!rallySource(site.type))return false
   const gather=isTown(site.type)&&target&&!['deer','fish'].includes(target.type)&&!target.remembered&&
     (target.owner===-1||target.type==='farm'&&target.owner===player)
   send('rally',gather?{target:target.id}:{x,z})

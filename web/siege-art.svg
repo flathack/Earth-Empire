@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100">
+ <defs>
+  <linearGradient id="oak" x2="0" y2="1">
+   <stop stop-color="#f4ce88"/><stop offset=".45" stop-color="#ba7744"/><stop offset="1" stop-color="#734328"/>
+  </linearGradient>
+  <linearGradient id="iron" x2=".28" y2="1">
+   <stop stop-color="#fff5ce"/><stop offset=".41" stop-color="#aba9a0"/><stop offset=".58" stop-color="#68727b"/><stop offset="1" stop-color="#c1b6a1"/>
+  </linearGradient>
+  <g id="wheel" stroke="#291c18" stroke-width="2.5">
+   <circle r="11" fill="#d59d5f"/>
+   <circle r="8" fill="#4a3326"/>
+   <path d="M-8 0H8M0-8V8M-6-6 6 6M-6 6 6-6" stroke="#bb8046" stroke-width="2"/>
+   <circle r="3.5" fill="#e1d6b7"/>
+  </g>
+  <g id="ram">
+   <path d="M11 63H79V72H11Z" fill="url(#oak)"/>
+   <path d="M18 64 28 28H36L28 64ZM56 64 48 28H56L66 64Z" fill="url(#oak)"/>
+   <path d="M11 41H84V54H11Z" fill="url(#oak)"/>
+   <path d="M69 40H74V55H69ZM79 39 88 36 96 41V54L88 58 79 56Z" fill="url(#iron)"/>
+   <path d="M16 63 26 29H33L24 63ZM49 63 40 29H47L58 63Z" fill="url(#oak)"/>
+   <path d="M33 31 37 53M58 31 61 53" stroke="#e1bf80" stroke-width="3"/>
+   <path d="M12 60H73V68H12ZM17 23H63V31H17Z" fill="url(#oak)"/>
+   <use href="#wheel" x="23" y="73"/><use href="#wheel" x="61" y="73"/>
+  </g>
+ </defs>
+ <g stroke="#31211a" stroke-linejoin="round" stroke-width="2.5">
+  <path d="M8 48 34 21 59 49V81H8Z" fill="#dbb17b"/>
+  <path d="M58 48 87 39V71L58 81Z" fill="#966137"/>
+  <path d="M15 81V53H49V81Z" fill="#382922"/>
+  <path d="M12 49H53V56H12ZM30 29H36V49H30ZM63 47H69V77H63ZM80 42H85V73H80Z" fill="url(#oak)"/>
+  <path d="M5 48 33 16 66 8 93 41 57 51 33 26 10 52Z" fill="url(#oak)"/>
+  <path d="M40 23 71 15M47 31 78 23M53 39 85 31M60 45 90 38" stroke="#774432" stroke-width="2"/>
+  <path d="M10 73H46V80H10ZM18 64H43V72H18Z" fill="url(#oak)"/>
+  <use href="#wheel" x="56" y="76"/>
+  <path d="M65 74 87 55 91 59 70 80Z" fill="url(#oak)"/>
+  <path d="M75 50 82 44 97 60 90 66Z" fill="url(#iron)"/>
+  <use href="#ram" x="100"/>
+  <g transform="translate(200)">
+   <use href="#ram"/>
+   <path d="M5 36 20 12H61L76 36Z" fill="url(#iron)"/>
+   <path d="M8 37H70V57L8 53Z" fill="url(#oak)"/>
+   <path d="M25 14 16 35V54H22V35L30 14ZM51 14 58 35V56H64V35L56 14Z" fill="url(#iron)"/>
+   <path d="M5 33H76V39H5Z" fill="url(#iron)"/>
+   <path d="M31 40H49V51Q41 62 31 51Z" fill="#9c3927" stroke="#ffdc8a"/>
+   <path d="M36 46H44M40 42V52" stroke="#ffdc8a"/>
+  </g>
+ </g>
+</svg>

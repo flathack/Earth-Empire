@@ -35,6 +35,7 @@ pub mod save;
 pub mod scenario;
 pub mod settings;
 pub mod shipyard;
+pub mod siege;
 pub mod simulation;
 pub mod terrain;
 pub mod traffic;
