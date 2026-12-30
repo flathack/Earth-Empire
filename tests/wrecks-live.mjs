@@ -80,7 +80,7 @@ try{
   for(const profile of ['EE','AoC']){
     const page=await browser.newPage({viewport:{width:1920,height:1080}})
     const errors=[]
-    page.on('pageerror',err=>errors.push(err.message))
+    page.on('pageerror',err=>errors.push(err.stack??err.message))
     await page.route('**/wreck-voyage',route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
       <style>body{margin:0}#world{display:block;width:100vw;height:100vh}#map{display:none}</style>
@@ -137,6 +137,8 @@ try{
       sync({...before,tick:after.tick+1,players:[null,before.players[0],null]})
       if(wrecks().length)throw Error('wreck survived viewer change')
       client.reset()
+      // The next state can arrive several frames after a room change.
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
       window.departure=async({state,id})=>{
         sync(state)
         client.center.set(-42,0,0)

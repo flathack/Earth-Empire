@@ -204,6 +204,9 @@ export async function view(canvas,map,onRecovered,measure){
     preloadQueue.length=0
   }
   function reset(){
+    // Frames can run before the next room or replay snapshot arrives.
+    game=undefined
+    selected=[]
     stopPreload()
     preloadSeen.clear()
     preloadDone=0;preloadFailed=0
