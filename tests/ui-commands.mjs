@@ -197,6 +197,20 @@ async function run(profile,lang){
     assert.match(await quake.textContent(),/70/)
     assert.match(await quake.getAttribute('title'),de?/Bauwerke an Land/:/Structures on land/)
 
+    const powers={storm:'F',quake:'R',hurricane:'H',volcano:'L',malaria:'I',plague:'T'}
+    for(const [kind,key] of Object.entries(powers)){
+      const button=page.locator('#actions [data-command='+kind+']')
+      assert.ok((await button.getAttribute('title')).endsWith(' · '+key),kind)
+      await page.keyboard.press(key.toLowerCase())
+      await page.locator('#notice').getByText(de?/Ziel anklicken/:/Choose target/).waitFor()
+      await page.keyboard.press('Escape')
+      assert.equal(await page.textContent('#notice'),'')
+    }
+    await page.click('#controls-open')
+    await page.selectOption('#key-quake','KeyY')
+    await page.click('#keys-save')
+    assert.match(await quake.getAttribute('title'),/ · Y$/)
+
     // Walk Prophet east toward the barracks so it is in casting range and outside the Temple's ward.
     const startX=prophet.x
     await page.mouse.click(720,360,{button:'right'})
@@ -206,14 +220,14 @@ async function run(profile,lang){
     },errors,'prophet moved east')
 
     // Target preview + Esc cancels cleanly without sending an order.
-    await quake.click()
+    await page.keyboard.press('y')
     await page.locator('#notice').getByText(de?/Ziel anklicken/:/Choose target/).waitFor()
     await page.keyboard.press('Escape')
     assert.equal(commands.filter(c=>c.type==='invoke').length,0)
 
     // Cast real Earthquake on our starting barracks (in casting range and outside the Temple's ward),
     // verify real invoke command + cooldown/power lock reason.
-    await quake.click()
+    await page.keyboard.press('y')
     await page.mouse.move(830,430)
     await page.mouse.click(830,430)
     await waitFor(()=>commands.some(c=>c.type==='invoke'&&c.kind==='quake'),errors,'invoke quake command')
@@ -223,6 +237,10 @@ async function run(profile,lang){
     assert.ok((await quake.getAttribute('title')).includes(lock))
     const fps=await sampleFps(page)
     await snap('prophet-ability')
+    await page.keyboard.press('y')
+    await page.mouse.click(830,430)
+    await page.waitForTimeout(200)
+    assert.equal(commands.filter(c=>c.type==='invoke').length,1)
     assert.deepEqual(errors,[])
     console.log(profile,lang,{gpu,viewport:'1280x800',fps,freeSite:sites.map(s=>[s.x,s.z]),invoked:commands.filter(c=>c.type==='invoke').length})
   }catch(error){

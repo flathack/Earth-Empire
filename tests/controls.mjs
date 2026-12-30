@@ -40,11 +40,18 @@ async function run(lang){
   assert.match(await age.getAttribute('title'),/1000/)
   await page.click('#controls-open')
   assert.equal(await page.textContent('#controls-title'),lang==='de'?'Steuerung':'Controls')
+  const powers=['storm','quake','hurricane','volcano','malaria','plague']
+  const names=lang==='de'?['Feuersturm','Erdbeben','Hurrikan','Vulkan','Malaria','Pest']:
+    ['Firestorm','Earthquake','Hurricane','Volcano','Malaria','Plague']
+  for(const [i,power] of powers.entries()){
+    assert.equal(await page.locator('#key-'+power).evaluate(el=>el.parentElement.firstChild.textContent),names[i])
+  }
   await page.selectOption('#key-stop','KeyX')
   await page.selectOption('#key-trainVillager','KeyT')
   await page.selectOption('#key-advanceAge','KeyU')
   await page.selectOption('#key-cancelJob','KeyJ')
   await page.selectOption('#key-up','ArrowUp')
+  assert.ok(await page.locator('#controls').evaluate(el=>el.scrollHeight<=el.clientHeight+1))
   await page.screenshot({path:dir+'/'+lang+'-controls.jpg'})
   await page.click('#keys-save')
   await page.reload()
@@ -94,6 +101,8 @@ async function run(lang){
   for(const [width,height,scale] of [[1280,800,100],[1024,640,115],[800,600,125],[640,480,85]]){
     await page.setViewportSize({width,height})
     await page.click('#controls-open')
+    assert.equal(await page.inputValue('#key-plague'),'KeyV')
+    assert.ok(await page.locator('#controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     await page.selectOption('#hud-scale',String(scale))
     await page.click('#keys-save')
     await page.waitForTimeout(200)

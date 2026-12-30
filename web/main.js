@@ -628,15 +628,16 @@ const spellHints={
 }
 function refreshInvocations(player,unit){
   for(const [kind,button] of invocationButtons){
+    const key=' · '+shortcut(kind,t)
     if(kind==='hurricane'&&hurricaneOf(game,unit)){
-      button.title=lang==='de'?'Freie Wasserstrecke wählen · Keine Energiekosten':'Choose a clear water course · No energy cost'
+      button.title=(lang==='de'?'Freie Wasserstrecke wählen · Keine Energiekosten':'Choose a clear water course · No energy cost')+key
       button.setAttribute('aria-description',button.title)
       button.disabled=false
       continue
     }
     const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang)
-    const title=game.faith>=3?details+' · '+spellHints[kind][lang]+
-      (lang==='de'?' · Auch eigene und verbündete Ziele':' · Includes own and allied targets'):details
+    const title=(game.faith>=3?details+' · '+spellHints[kind][lang]+
+      (lang==='de'?' · Auch eigene und verbündete Ziele':' · Includes own and allied targets'):details)+key
     if(button.title===title)continue
     button.title=title
     button.setAttribute('aria-description',title)
@@ -1675,6 +1676,15 @@ window.addEventListener('keydown',e=>{
   if(code===bindings.abandon&&ids.length===1&&game.entities.some(site=>site.id===ids[0]&&site.owner===player&&site.buildLeft)){
     e.preventDefault()
     send('abandon')
+  }
+  for(const [kind,button] of invocationButtons){
+    if(code!==bindings[kind]||!button.isConnected)continue
+    e.preventDefault()
+    if(!button.disabled){
+      endGesture()
+      button.click()
+    }
+    return
   }
   for(const action of ['guard','stop','patrol','cry','formation','behaviour','trainVillager','advanceAge','cancelJob']){
     if(code!==bindings[action]||!$(action))continue

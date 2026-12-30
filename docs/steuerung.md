@@ -1,6 +1,6 @@
 # Steuerung im Browser
 
-Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich 17 Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
+Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich 23 Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
 
 Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienung und Sprachmeldungen getrennt einstellen.
 
@@ -155,7 +155,22 @@ Wähle einen fertigen eigenen Hafen. Der türkise Kreis zeigt, wo Fischer- und T
 
 ## Propheten
 
-Wähle einen einzelnen eigenen Propheten. **Feuersturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren. **Esc** beendet die Zielwahl.
+Wähle einen einzelnen eigenen Propheten. Die Taste öffnet die Zielvorschau. Klicke anschließend auf das gewünschte Ziel oder brich mit **Esc** ab. Ein gesperrter Befehl bleibt auch per Tastatur gesperrt.
+
+| Taste | Fähigkeit |
+|---|---|
+| F | Feuersturm |
+| R | Erdbeben |
+| H | Hurrikan auslösen oder lenken |
+| L | Vulkan |
+| I | Malaria |
+| T | Pest |
+
+Der Hinweis jeder Fähigkeit zeigt die aktuelle Taste. Bestehende eigene Belegungen bleiben erhalten. Ist eine Vorgabe schon vergeben, weist das Spiel der neuen Fähigkeit eine freie Taste zu.
+
+**Feuersturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren.
+
+Am 30.12.2026 öffnete `GPU=1 node tests/ui-commands.mjs` in EE (DE) und AoC (EN) alle sechs Zielvorschauen per Taste und brach sie mit Esc ab. Nach dem Wechsel von R auf Y sendete die Zielbestätigung genau ein Erdbeben. Die gesperrte Taste löste keinen weiteren Auftrag aus. Die kurzen Messungen bei 1280 × 800 ergaben je 60 FPS in Chromium 161 mit Vulkan auf Ryzen 9 9900X3D und RTX 4090 am nativen Rust-Server. `node tests/controls.mjs` prüfte den Tastentausch nach Neuladen und die Dialogbreite bis 640 × 480. Bei 1280 × 800 waren die Speicherschaltflächen in beiden Sprachen ohne Scrollen sichtbar.
 
 ## Epochenwechsel
 
