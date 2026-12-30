@@ -259,7 +259,7 @@ function stride(leg,phase,moving,bob,span,support){
   shin.position.y=foot.position.y=-Math.hypot(z,drop)/(2*Math.cos(bend))
 }
 
-export function mountedFigure(unit,team,id=0,epoch=3){
+export function mountedFigure(unit,team,id=0,epoch=3,heritage=0){
   if(!isMounted(unit))return null
   const heavy=unit==='elephant-archer'||unit==='war-elephant'
   const gear=cavalryGear[unit]
@@ -273,7 +273,7 @@ export function mountedFigure(unit,team,id=0,epoch=3){
   const trunk=heavy&&mount.getObjectByName('trunk-base')
   const tip=heavy&&mount.getObjectByName('trunk-tip')
   const seat=mount.userData.riderSeat
-  const rider=person(true,team,id,gear??'bow',unit,epoch)
+  const rider=person(true,team,id,gear??'bow',unit,epoch,heritage)
   rider.userData.shootAngle=seat.shootAngle??0
   // Only ranged units use the shot cycle and two-link grip solver.
   const shooting=gear==='musket'||unit==='persian-cavalry'

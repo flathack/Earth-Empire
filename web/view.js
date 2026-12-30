@@ -298,6 +298,11 @@ export async function view(canvas,map,onRecovered,measure){
     for(;count<circles.length;count++)circles[count].visible=false
   }
   let tickAt=0,crowded=false,chartDirty=true
+  // Only the local player receives their preset. Never infer hidden enemy bonuses.
+  function wardrobe(player){
+    const c=player?.civilization
+    return c?.preset?c.preset+(c.profile==='AoC'?21:0):0
+  }
   function schedulePreload(state,viewer,byId){
     if(recording||viewer<0)return
     const epoch=state.players?.[viewer]?.epoch,standard=nextEpochStyle(epoch)
@@ -306,10 +311,11 @@ export async function view(canvas,map,onRecovered,measure){
       if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
       const target=e.type==='siege'?kernel.workshop_next(epoch):standard
       if(!target)continue
-      const key=[e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,target].join(':')
+      const heritage=wardrobe(state.players[viewer])
+      const key=[heritage,e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,target].join(':')
       if(preloadSeen.has(key))continue
       preloadSeen.add(key)
-      preloadQueue.push({e:{...e},gear:byId.get(e.unit)?.gear,epoch:target})
+      preloadQueue.push({heritage,e:{...e},gear:byId.get(e.unit)?.gear,epoch:target})
     }
     if(!preloadQueue.length||preloadHandle!==null)return
     const arm=()=>typeof requestIdleCallback==='function'
@@ -320,7 +326,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=fishingModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch,job.e.warRaft,job.e.frigateLevel,job.e.ferryLevel)??model(job.e,job.gear,job.epoch)
+        const node=fishingModel(job.e.type,colors[job.e.owner],job.e.transport,job.e.level,job.epoch,job.e.warRaft,job.e.frigateLevel,job.e.ferryLevel)??model(job.e,job.gear,job.epoch,job.heritage)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -391,12 +397,14 @@ export async function view(canvas,map,onRecovered,measure){
       live.add(e.id)
       const old=nodes.get(e.id),level=modelLevel(e)
       const epoch=epochModelTypes.has(e.type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
-      if(needsModelRebuild(old,e,level)||(epoch!==undefined&&old?.userData.epoch!==epoch)){
+      const heritage=(e.type==='villager'||e.type==='soldier'||specialist(e.type))?wardrobe(state.players?.[e.owner]):0
+      if(needsModelRebuild(old,e,level)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel,e.ferryLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3)
+          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel,e.ferryLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
+        node.userData.heritage=heritage
         node.userData.owner=e.owner
         node.userData.type=e.type
         node.userData.unit=e.unit

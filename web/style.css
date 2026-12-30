@@ -228,6 +228,12 @@ footer section{overflow-wrap:anywhere}
 #civilization button:disabled{opacity:.55;cursor:default}
 #civ-note{color:#dacaaf;min-height:1.6em}
 #civ-choices{margin:10px 0}
+#solo-civ-choices{margin:8px 0 14px}
+#solo-civ-choices button,#civ-choices button{margin:0;min-width:0;overflow-wrap:anywhere;white-space:normal}
+#solo-pick{grid-column:1/-1;color:#ffe5ac;border-color:#cab27e}
+#room-locks .difficulty-option{margin-top:12px}
+#civ-list.preset button[aria-pressed=false],#civ-list.preset>div:not(:has([aria-pressed=true])){display:none}
+#civ-presets{min-width:0;text-overflow:ellipsis}
 #civ-apply{margin-left:auto}
 @media(max-width:680px){#civ-list{display:block}#civ-meter{margin:10px 0}#civ-list button{font-size:13px;padding:7px}}
 #stories a,#mission a{color:#ffe5ac}

@@ -52,12 +52,12 @@ export async function models(benchmark=false){
   const house=(await new GLTFLoader().loadAsync('/lodge.glb')).scene
   house.traverse(m=>{if(m.isMesh){m.material=paint;m.castShadow=m.receiveShadow=true}})
   if(!benchmark)finishLodge(house)
-  return (e,gear,epoch=3)=>{
+  return (e,gear,epoch=3,heritage=0)=>{
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
     if(isFort(e.type))return fortModel(e.type,colors[e.owner],epoch)
     if(isWonder(e.type))return wonderModel(e.type,colors[e.owner],epoch)
     if(e.type==='temple')return templeModel(colors[e.owner],epoch)
-    if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch)
+    if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch,heritage)
     if(e.type==='hospital')return hospitalModel(colors[e.owner],epoch)
     if(e.type==='stable')return stableModel(colors[e.owner],epoch)
     if(e.type==='siege')return siegeWorkshopModel(colors[e.owner],epoch)
@@ -78,8 +78,8 @@ export async function models(benchmark=false){
     }
     if(!benchmark && (e.type==='villager'||e.type==='soldier')){
       if(e.type==='soldier'&&isMounted(e.unit))
-        return mountedFigure(e.unit,colors[e.owner],e.id,epoch)
-      return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit,epoch)
+        return mountedFigure(e.unit,colors[e.owner],e.id,epoch,heritage)
+      return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit,epoch,heritage)
     }
     const key=e.type+':'+e.owner+':'+(e.type==='tree'?e.id%7:e.owner<0?e.id%4:0)
     if(cache.has(key))return cache.get(key).clone()

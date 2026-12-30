@@ -69,17 +69,21 @@ function implement(parts,kind,makeParts){
   parts.profile(0x586069,blade.map(([y,w,d,dz=0])=>[y-.329,w,d,0,z+dz]),10,0,finishes.metal)
 }
 
-function template({soldier,team,id,gear,unit,tool,era=0},level){
-  const key=[soldier,team,id%3,gear,unit,tool,level,era].join('-')
+// Six variants per selected people. Pigmentation is individual, independent
+// of the chosen people. Dye and cut identify the community across distances.
+const dyes=[0x476879,0xad6d41,0x924337,0x52654d,0x665473,0x317574,0x8b6935,0x525876]
+function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
+  const key=[soldier,team,id,heritage,gear,unit,tool,level,era].join('-')
   if(people.has(key))return people.get(key)
   const root=new T.Group()
   const style=outfit(gear,unit,team)
   const ranged=soldier&&style.ranged
   root.userData={gear:soldier?gear:null,ranged}
   const prophet=unit==='prophet',clergy=prophet||unit==='priest'
-  const linen=clergy?(prophet?0x493c6b:0xeee1c4):[0x947451,0x806344,0xb6a687][id%3]
-  const skin=[0xad7754,0xc58a63,0x935e40][id%3], leather=0x503321
-  const hair=[0x30231c,0x472e1c,0x251d18][id%3]
+  const dye=dyes[(heritage-1)%8],cut=Math.floor((heritage-1)/8)
+  const linen=clergy?(prophet?0x493c6b:0xeee1c4):heritage&&id%3===0?dye:[0x947451,0x806344,0xb6a687][id%3]
+  const skin=[0xad7754,0xc58a63,0x935e40,0x70442f,0xdbab85,0xa46e46][id], leather=0x503321
+  const hair=[0x30231c,0x472e1c,0x251d18,0x1e1713,0x876140,0x51453f][id]
   const bronze=0x8e613b
   const makeParts=()=>sectionBuilder(level,skin,hair)
   const torso=makeParts(),shape=torso.profile
@@ -92,6 +96,23 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
     [1.32,.196,.137],[1.353,.203,.13],[1.38,.194,.118],[1.411,.162,.106],[1.44,.125,.088],[1.45,.063,.071]
   ],28,.047)
   if(!ranged)shape(team,[[.66,.226,.173],[.679,.222,.171]],28,.042)
+  if(heritage){
+    const accent=cut%2?0xd4b474:0xe9d9b8
+    const band=(y,r,d,color,w)=>shape(color,[[y,r,d],[y+w,r-.002,d-.001]],22,.024,finishes.cloth)
+    // Woven belt, mantle, wrapped collar or contrasting hem. Carry the
+    // colours onto the greatcoat and modern waist instead of adding armour.
+    band(1.05,.184,.138,dye,.036)
+    if(era===0&&!soldier&&!clergy){
+      if(cut===0||cut===3){
+        shape(dye,[[1.31,.204,.149],[1.365,.218,.14],[1.424,.16,.106],[1.459,.073,.08]],24,.025,finishes.cloth)
+        band(1.31,.211,.152,accent,.014)
+      }else if(cut===1||cut===4){
+        shape(dye,[[1.394,.189,.122],[1.443,.132,.104],[1.48,.086,.084],[1.494,.069,.069]],22,.06,finishes.cloth)
+      }
+      band(.692,.226,.173,dye,cut>=2?.079:.029)
+      if(cut>=3)band(.724,.228,.175,accent,.012)
+    }
+  }
   shape(leather,[[.974,.178,.134],[1.04,.169,.128]])
   if(level!==0)shape(bronze,[[.981,.035,.01,0,.136],[1.029,.035,.01,0,.133]],8)
   shape(skin,[[1.395,.085,.075],[1.443,.063,.063,0,-.013],[1.475,.054,.056,0,-.009],
@@ -120,7 +141,7 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
   if(soldier)uniform(shape,style,gear,unit,team)
   if(era===1){
     // Medieval wool mantle, hood and brass clasp.
-    const wool=0x5c4b38,hood=0x4c3d2d,leather=0x503321,brass=0xb48b49
+    const wool=heritage?dye:0x5c4b38,hood=0x4c3d2d,leather=0x503321,brass=0xb48b49
     shape(wool,[[1.285,.214,.147,0,0],[1.305,.235,.157,0,0],[1.37,.237,.15,0,.004],[1.42,.185,.129,0,.012],[1.445,.12,.085,0,.02]],28,.045,finishes.cloth)
     shape(team,[[1.283,.218,.151,0,0],[1.296,.228,.154,0,0]],24,0,finishes.cloth)
     shape(hood,[[1.39,.105,.1,0,-.075],[1.45,.135,.115,0,-.085],[1.53,.13,.105,0,-.09],[1.585,.09,.075,0,-.075]],22,.035,finishes.cloth)
@@ -128,7 +149,7 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
     shape(leather,[[1.34,.01,.009,.115,.092],[1.37,.011,.009,.105,.1]],6,0,finishes.leather)
   }else if(era===2){
     // Industrial greatcoat, epaulettes, belt, satchel and cap.
-    const coat=0x353b3d,dark=0x2f3436,leather=0x4d3a2b,brass=0xb48b49
+    const coat=heritage?dye:0x353b3d,dark=0x2f3436,leather=0x4d3a2b,brass=0xb48b49
     shape(coat,[[.61,.235,.178,0,0],[.635,.239,.181,0,0],[.78,.224,.165,0,0],[.88,.205,.151,0,0],[.965,.181,.14,0,0]],28,.03,finishes.cloth)
     shape(dark,[[.61,.238,.181,0,0],[.632,.24,.182,0,0]],24,0,finishes.cloth)
     for(const s of [-1,1]){
@@ -237,8 +258,8 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
 }
 
 const settings=new WeakMap()
-export function person(soldier,team,id,gear='spear',unit='',epoch=3){
-  const spec={soldier,team,id:id%3,gear,unit,era:epochStyle(epoch)}
+export function person(soldier,team,id,gear='spear',unit='',epoch=3,heritage=0){
+  const spec={soldier,team,id:id%(heritage?6:3),heritage,gear,unit,era:epochStyle(epoch)}
   const source=template(spec,1)
   const root=source.clone()
   settings.set(root,{spec,level:1})

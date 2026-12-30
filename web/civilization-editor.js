@@ -53,7 +53,8 @@ export function civilizationEditor(emit){
     $('civ-points').value=spent
     apply.disabled=$('civ-save').disabled=!validChoice(settings,choice)
     note.textContent=custom?say('Gruppenaufschlag ab dem zweiten Bonus, außer bei „Allgemein“.','Each additional bonus in a group costs extra, except in General.'):
-      say('Die Boni dieser Vorgabe sind fest.','These preset bonuses are fixed.')
+      say('Dieses Volk erhält die angezeigten Boni.','This civilization receives the bonuses shown.')
+    list.classList.toggle('preset',!custom)
     if(!custom)presetsMenu.value=String(choice.preset)
     for(const row of list.querySelectorAll('button')){
       const id=Number(row.value),picked=hasBonus(choice.mask,id)
@@ -70,10 +71,10 @@ export function civilizationEditor(emit){
     seat=i
     const custom=settings.civilizations==='custom'
     choice=current??presetChoice(settings.profile,custom?0:1)
-    $('civ-title').textContent=say('Zivilisation · Platz ','Civilization · Seat ')+(i+1)+' · '+settings.profile
+    $('civ-title').textContent=(custom?say('Entwurf','Custom design'):say('Volk wählen','Choose civilization'))+say(' · Platz ',' · Seat ')+(i+1)+' · '+settings.profile
     storage.hidden=!custom
     presetsMenu.hidden=custom
-    presetsMenu.setAttribute('aria-label',say('Vorgabe','Preset'))
+    presetsMenu.setAttribute('aria-label',say('Volk','Civilization'))
     presetsMenu.replaceChildren()
     if(!custom)for(const [i] of presets[settings.profile].entries()){
       const id=i+1
@@ -125,6 +126,8 @@ export function civilizationEditor(emit){
     }
     refresh()
     dialog.showModal()
+    list.scrollTop=0
+    if(!custom)presetsMenu.focus()
   }
   function sync(lobby,player,settings){
     const managed=lobby.roles.map((role,i)=>role==='human'&&i===player||role==='computer'&&player===0)
@@ -136,7 +139,7 @@ export function civilizationEditor(emit){
       if(!allowed)continue
       const value=lobby.choices[i]
       const text=value?(value.preset?title(settings.profile,value.preset):points(value.mask)+' / '+budget):
-        say('Zivilisation wählen','Choose civilization')
+        say('Volk wählen','Choose civilization')
       const edit=button((i===player?say('Meine Wahl','My choice'):say('Computer ','Computer ')+(i+1))+' · '+text,()=>open(i,value,settings,
         choice=>emit({type:'civilization',seat:i,choice})))
       edit.dataset.seat=i
@@ -148,17 +151,32 @@ export function civilizationEditor(emit){
   const mode=$('solo-civ-mode'),profile=$('lobby').querySelector('[name=profile]')
   const seats=$('solo-civ-choices'),start=$('solo')
   let picks
-  function reset(){
-    picks=[null,null]
+  function reset(first=null){
+    picks=[first,null]
     seats.replaceChildren()
     start.disabled=!!mode.value
-    if(!mode.value)return
-    const rules={profile:profile.value,civilizations:mode.value}
+    const rules={profile:profile.value,civilizations:mode.value||'preset'}
+    const count=presets[rules.profile].length
+    mode.querySelector('[value=preset]').textContent=count+say(' Völker',' civilizations')
+    if(!mode.value){
+      const choose=button(say('Mein Volk wählen','Choose my civilization')+' · '+count,()=>{
+        open(0,null,rules,value=>{
+          mode.value='preset'
+          reset(value)
+          seats.querySelector('[data-seat="1"]').focus()
+        })
+      })
+      choose.id='solo-pick'
+      seats.append(choose)
+      return
+    }
     for(const [i,name] of [say('Ich','Me'), 'Computer'].entries()){
-      const edit=button(name+' · '+say('Zivilisation wählen','Choose civilization'),()=>{
+      const label=value=>name+' · '+(value?(value.preset?title(rules.profile,value.preset):points(value.mask)+' / '+budget):
+        mode.value==='custom'?say('Entwerfen','Design'):say('Volk wählen','Choose civilization'))
+      const edit=button(label(picks[i]),()=>{
         open(i,picks[i],rules,value=>{
           picks[i]=value
-          edit.textContent=name+' · '+(value.preset?title(rules.profile,value.preset):points(value.mask)+' / '+budget)
+          edit.textContent=label(value)
           start.disabled=soloMode(rules.profile,picks)!==rules.civilizations
         })
       })
@@ -166,8 +184,8 @@ export function civilizationEditor(emit){
       seats.append(edit)
     }
   }
-  profile.addEventListener('change',reset)
-  mode.onchange=reset
+  profile.addEventListener('change',()=>reset())
+  mode.onchange=()=>reset()
   reset()
   return {sync,close:()=>dialog.close(),soloChoices:()=>mode.value?picks:undefined}
 }

@@ -171,15 +171,15 @@ export function head(skin,hair,id=0,helmet=false){
   }
 
   // A swept hair cap follows the skull from a receding temple to the nape.
-  const lift=helmet?2.3:variant===1?10:6
+  const lift=helmet?2.3:id>=3?[13,4,9][variant]:variant===1?10:6
   patch(54,12,(u,v)=>{
     const a=TAU*u,t=cos(a)
-    const line=blend(-63,53+7*variant,ramp(t,-.69,.75))-28*bell(t-.49,.17)+5*sin(3*a)+3*sin(7*a)+1.1*cos(28*a)
+    const line=blend(-63,(id>=3?68:53)+7*variant,ramp(t,-.69,.75))-28*bell(t-.49,.17)+5*sin(3*a)+3*sin(7*a)+1.1*cos(28*a)
     const h=blend(line,144.98,1-(1-v)**1.39)
     const [width,front,back]=skull(h,variant)
     const lock=.59*sin(29*a+8*v)+.26*cos(17*a+2*v)
     const pad=(3.7+lift*(.84+lock*.52))*(.27+.73*ramp(v,0,.24))*(1-v**4)
-    const x=(width+pad)*sin(a)+lift*1.1*v*v
+    const x=(width+pad)*sin(a)+lift*(id>=3?-1.3:1.1)*v*v
     const z=(front+back)*.5+((front-back)*.5+pad)*cos(a)
     const c=hairTone.clone().multiplyScalar(.68+.74*v+.46*lock)
     return [x,1590+h+v*v*lift,z,c]
