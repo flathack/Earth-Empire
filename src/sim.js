@@ -668,9 +668,11 @@ function approach(nav,unit,target,reach) {
   const len=distance(unit,dest)
   let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?citizenSpeed(nav.player):0.36
   // Earlier replays first applied the machine speed after any attribute purchase.
-  if(unit.unit&&(nav.player.improvements||nav.siege>=4&&siegeById.has(unit.unit))){
+  const archerTempo=nav.player?.civilization?.version===4
+  if(unit.unit&&(archerTempo||nav.player.improvements||nav.siege>=4&&siegeById.has(unit.unit))){
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)
     speed=value(type,levels(nav.settings.profile,nav.player,type),2,type?.speed??speed)
+    if(archerTempo&&type)speed=kernel.civ_archer_speed(nav.player.civilization.mask,type.object,speed)
   }
   const remaining=dest===target ? len-reach : len
   if (dest!==target && remaining<=speed) {

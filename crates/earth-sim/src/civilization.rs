@@ -1,7 +1,7 @@
-//! Civilizations v1 through v3. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v4. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 14] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8];
-const PERCENT: [u32; 14] = [20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20];
+const COST: [u32; 15] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4];
+const PERCENT: [u32; 15] = [20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20];
 const BUDGET: u32 = 100;
 
 const fn picks(ids: &[u32]) -> u32 {
@@ -104,7 +104,7 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
                 spent += 2 * civilian;
                 civilian += 1;
             }
-            12 | 13 => {
+            12..=14 => {
                 spent += 4 * foot_archer;
                 foot_archer += 1;
             }
@@ -121,6 +121,8 @@ pub const CIV_SPEED: u32 = 11;
 pub extern "C" fn civ_choice_version(mask: u32) -> u32 {
     if mask >> COST.len() != 0 {
         0
+    } else if mask >> 14 != 0 {
+        4
     } else if mask >> 12 != 0 {
         3
     } else if mask & (1 << CIV_SPEED) != 0 {
@@ -139,11 +141,25 @@ pub extern "C" fn civ_citizen_speed(mask: u32, rank: u32) -> f64 {
     base * (1. + f64::from(civ_percent(CIV_SPEED)) / 100.)
 }
 
+fn foot_archer(object: u32) -> bool {
+    matches!(object, 207 | 10 | 15 | 16 | 17)
+}
+
+/// Apply the civilization multiplier once to the stride after type improvements.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_archer_speed(mask: u32, object: u32, stride: f64) -> f64 {
+    if foot_archer(object) && mask & (1 << 14) != 0 {
+        stride * (1. + f64::from(civ_percent(14)) / 100.)
+    } else {
+        stride
+    }
+}
+
 /// Regular foot archers in group 17. Mounted archers, javelins and
 /// upgrade jobs are outside the training discount.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_archer_training(mask: u32, object: u32, time: bool, base: u32) -> u32 {
-    if matches!(object, 207 | 10 | 15 | 16 | 17) {
+    if foot_archer(object) {
         civ_value(mask, if time { 12 } else { 13 }, base)
     } else {
         base
@@ -219,6 +235,21 @@ pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
 mod tests {
     use super::*;
     #[test]
+    fn foot_archer_stride_and_category_prices() {
+        let all = picks(&[12, 13, 14]);
+        assert_eq!(civ_choice_version(all), 4);
+        assert_eq!(civ_points(all), 27);
+        assert_eq!(civ_points(1 << 14), 4);
+        for id in [207, 10, 15, 16, 17] {
+            assert_eq!(civ_archer_speed(all, id, 0.45), 0.54);
+            assert_eq!(civ_archer_speed(all & !(1 << 14), id, 0.45), 0.45);
+        }
+        for id in [296, 277, 12, 96, 11, 0] {
+            assert_eq!(civ_archer_speed(all, id, 0.45), 0.45);
+        }
+    }
+
+    #[test]
     fn foot_archer_discounts_are_independent() {
         let both = picks(&[12, 13]);
         assert_eq!(civ_choice_version(both | 1), 3);
@@ -243,7 +274,7 @@ mod tests {
         let speed = 1 << CIV_SPEED;
         assert_eq!(civ_choice_version(speed - 1), 1);
         assert_eq!(civ_choice_version(speed), 2);
-        assert_eq!(civ_choice_version(1 << 14), 0);
+        assert_eq!(civ_choice_version(1 << 15), 0);
         assert_eq!(civ_points(speed), 4);
         assert_eq!(civ_points(speed | picks(&[6, 9, 10])), 4 + 1 + 3 + 9 + 6);
         for rank in 0..=4 {
@@ -280,7 +311,7 @@ mod tests {
             }
         }
         assert!(!civ_valid(2, false, 0, 0));
-        assert_eq!(civ_points(1 << 14), -1);
+        assert_eq!(civ_points(1 << 15), -1);
         assert_eq!(civ_points(picks(&[0, 1, 2])), 11 + 13 + 9 + 18);
         assert_eq!(civ_points(picks(&[6, 7, 8])), 1 + 20 + 25 + 6);
     }

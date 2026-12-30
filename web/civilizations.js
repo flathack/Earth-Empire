@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 through v3. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v4. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -16,6 +16,7 @@ export const bonuses=[
   ['speed','Bewegungstempo','Movement speed'],
   ['archerTime','Schützen-Ausbildungszeit','Archer training time'],
   ['archerCost','Schützen-Ausbildungskosten','Archer training costs'],
+  ['archerSpeed','Schützentempo','Archer movement speed'],
 ].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13].includes(id)}))
 
 export const presets={
@@ -104,7 +105,7 @@ export function civilianTraining(p,kind){
 // Keep catalogue entries immutable. Both the HUD and the server request
 // this quote only for recruitment, never for upgrading a line.
 export function troopTraining(p,unit){
-  if(p?.civilization?.version!==3)return unit
+  if(!(p?.civilization?.version>=3))return unit
   const quote=(n,time)=>kernel.civ_archer_training(p.civilization.mask,unit.object,time,n)
   return {ticks:quote(unit.ticks,true),
     price:Object.fromEntries(Object.entries(unit.price).map(([k,n])=>[k,quote(n,false)]))}

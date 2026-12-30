@@ -31,6 +31,7 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 | | Bewegungstempo | 4 | +20 % |
 | Fußschützen | Ausbildungszeit | 3 | −30 % |
 | | Ausbildungskosten | 8 | −20 % |
+| | Schützentempo | 4 | +20 % |
 | Allgemein | Bevölkerungsanteil | 9 | +15 % |
 
 Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, bei Bürgern und Fischerbooten zwei und bei Fußschützen vier. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
@@ -43,7 +44,7 @@ Im eigenen Entwurf unter **Bürger und Fischerboote** den Bonus **Bewegungstempo
 
 Die [Rust-Regel](../crates/earth-sim/src/civilization.rs) erhöht das Tempo nach der Ausdauerforschung um 20 %. Ohne Forschung steigt die Strecke pro Takt von 0,36 auf 0,432 m, mit Ausdauer III von 0,414 auf 0,4968 m. Beim ersten Fischerboot steigt die Strecke von 0,325 auf 0,39 m. Die letzte Stufe erreicht 0,48 m pro Takt. Das sind Werte der Projektsimulation. Die genaue Kombination mit Ausdauer und Rundung im Original steht noch aus.
 
-Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Mit Bit 12 oder 13 für Fußschützen verwendet der Editor Version 3, sonst mit Bewegungstempo Version 2 und ohne Bewegungstempo Version 1. Alle drei Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
+Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Bit 14 für Schützentempo setzt die Version auf 4. Ohne dieses Bit gilt bei Bit 12 oder 13 für die Ausbildung Version 3, sonst mit Bewegungstempo Version 2 und ohne Bewegungstempo Version 1. Alle vier Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
 
 Das lokale Grundspielhandbuch nennt die gemeinsame Wirkung in Anhang A auf den gedruckten Seiten 198, 208, 209, 212 und 215. Das Erweiterungshandbuch ergänzt auf Seite 29 eine weitere Vorgabe. Mit den privaten Tabellen unter `local/recherche` prüft `node tools/check-civ-speed.mjs` den Grundpreis, die Wirkung, fünf bzw. sechs Vorkommen und die Verknüpfung der Gruppen 39 und 107 mit allen fünf Fischerbootstufen. Die historischen Vorgaben sind noch nicht als vollständige Kombinationen im Editor verfügbar.
 
@@ -51,11 +52,13 @@ Das lokale Grundspielhandbuch nennt die gemeinsame Wirkung in Anhang A auf den g
 
 Für 15 Punkte verkürzt sich die Ausbildung um 30 % und kostet 20 % weniger. Das gilt für Schleuderer, Bogenschützen, Kompositbogenschützen, Armbrustschützen und Langbogenschützen. Speer- und Pilumwerfer, berittene Schützen, Streitwagen und Elefanten behalten ihre Werte.
 
-![Beide Fußschützenboni im deutschen Editor](bilder/zivilisation-schuetzen.jpg)
+**Schützentempo** erhöht die Marschgeschwindigkeit dieser fünf Einheiten um 20 %. Allein kostet der Bonus vier Punkte, zusammen kosten die drei Boni 27 Punkte. Auf freier Strecke steigt der Weg pro Takt von 0,45 auf 0,54 m. Nach einer bezahlten Tempoverbesserung sind es 0,594 m, nach zwei Verbesserungen 0,648 m. Die Simulation multipliziert das verbesserte Tempo einmal mit 1,2. Der Vergleich dieser Kombination mit einer laufenden Originalpartie steht aus.
+
+![Alle drei Fußschützenboni im deutschen Editor](bilder/zivilisation-schuetzen.jpg)
 
 Ein Bogenschütze kostet damit 32 Holz und 24 Gold und braucht 53 Takte (5,3 Sekunden bei einfachem Tempo). Die Aufwertung vom Schleuderer kostet weiterhin je 25 Holz und Gold. Wird ein bestellter Schleuderer während der Wartezeit aufgewertet, erstattet der Abbruch den ursprünglichen Preis von je 24 Holz und Gold.
 
-Der private Abgleich mit `node tools/check-civ-speed.mjs` prüft in beiden Editionen die Felder 15 und 23 der Kategorie „Archers - Foot“ und die Zugehörigkeit aller zehn regulären Einheiten des Bogenschießplatzes zur Gruppe 17. Die zusätzlichen AoC-Brandpfeile gehören zur Spezialfähigkeit. Der Paaraufschlag von vier Punkten folgt dem Gruppenwert der lokalen Tabelle und der Beschreibung im Handbuch auf Seite 181. Der genaue Aufschlag, die Rundung auf ganze Takte und die Erstattung sind im Original noch im Spiel zu prüfen.
+Der private Abgleich mit `node tools/check-civ-speed.mjs` prüft in beiden Editionen die Felder 6, 15 und 23 der Kategorie „Archers - Foot“ und die Zugehörigkeit aller zehn regulären Einheiten des Bogenschießplatzes zur Gruppe 17. In beiden Editionen weisen zwei historische Vorgaben Feld 6 als Tempo aus. Die zusätzlichen AoC-Brandpfeile gehören zur Spezialfähigkeit. Der Paaraufschlag von vier Punkten folgt dem Gruppenwert der lokalen Tabelle und der Beschreibung im Handbuch auf Seite 181. Der genaue Aufschlag, die Rundung auf ganze Takte und die Erstattung sind im Original noch im Spiel zu prüfen.
 
 ## Messung und Grenzen
 
@@ -74,7 +77,7 @@ GPU=1 node tests/civ-speed.mjs
 GPU=1 ARCHER_BONUS=1 node tests/archery.mjs
 ```
 
-Der Test prüft alle 16.384 Masken, davon 9.347 zulässige, sowie die 44 Vorgaben. Die bisherigen 2.578 zulässigen Masken bleiben gültig. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
+Der Test prüft alle 32.768 Masken, davon 17.347 zulässige, sowie die 44 Vorgaben. Die bisherigen 9.347 zulässigen Masken bleiben gültig. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
 
 Frühere Messung der Vorgaben mit Chromium 161 unter Linux mit Vulkan, RTX 4090 und Ryzen 9 9900X3D, zwei Browserkontexte bei 1280 × 800. Nach dem Neuladen zeigten EE auf Deutsch und AoC auf Englisch je 7/230, 85 TP und 60,0 Bilder/s über 60 Bildintervalle. Der Dialog passte auch bei 390 × 844 in die Breite. Bilder liegen nach dem Lauf in `build/civilizations/`. Ohne GPU-Option läuft der Test mit SwiftShader.
 

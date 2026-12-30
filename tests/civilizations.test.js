@@ -272,7 +272,7 @@ test('speed belongs to the civilian surcharge group and has a canonical save ver
     }
   }
   assert.equal(accepted,2578)
-  assert.equal(points(16384),-1)
+  assert.equal(points(32768),-1)
 })
 
 for(const profile of ['EE','AoC']){
@@ -357,28 +357,28 @@ for(const profile of ['EE','AoC'])test(profile+' speed choice survives a restart
 })
 
 
-test('foot archer pair adds four points and requires version three',()=>{
+test('foot archer pairs each add four points and use canonical versions',()=>{
   let accepted=0
-  for(let mask=0;mask<16384;mask++){
-    const cost=points(mask&4095)+[0,3,8,15][mask>>12]
+  for(let mask=0;mask<32768;mask++){
+    const cost=points(mask&4095)+[0,3,8,15,4,11,16,27][mask>>12]
     assert.equal(points(mask),cost)
     if(cost>0&&cost<=100)accepted++
     for(const profile of ['EE','AoC']){
       const settings={profile,civilizations:'custom'}
-      for(const version of [1,2,3]){
-        const canonical=mask>=4096?3:mask>=2048?2:1
+      for(const version of [1,2,3,4]){
+        const canonical=mask>=16384?4:mask>=4096?3:mask>=2048?2:1
         assert.equal(validChoice(settings,{...custom(profile,mask),version}),version===canonical&&cost>0&&cost<=100)
       }
     }
   }
-  assert.equal(accepted,9347)
+  assert.equal(accepted,17347)
 })
 
 const rangeOrder={type:'build',ids:[3],kind:'archery',x:-16.124,z:9.125}
 for(const profile of ['EE','AoC']){
   const choice={...custom(profile,12288),version:3}
-  function range(epoch){
-    const data=match(profile,epoch,choice),{game}=data
+  function range(epoch,draft=choice){
+    const data=match(profile,epoch,draft),{game}=data
     const send=cmd=>{
       assert.equal(command(game,0,cmd),null)
       recordOrder(data,0,data.replay.orders.length+1,cmd)
@@ -386,7 +386,7 @@ for(const profile of ['EE','AoC']){
     send(rangeOrder)
     run(game,200)
     const site=find(game,'archery')
-    return {data,game,site,p:game.players[0],issue:(type,kind)=>send({type,kind,ids:[site.id]})}
+    return {data,game,site,send,p:game.players[0],issue:(type,kind)=>send({type,kind,ids:[site.id]})}
   }
   test(profile+' archer training discounts only five foot units and checks saved payment',()=>{
     for(const unit of archery){
@@ -416,6 +416,35 @@ for(const profile of ['EE','AoC']){
       assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
     }
   })
+  test(profile+' foot archers march faster after each paid rank and replay exactly',()=>{
+    for(const unit of archery){
+      const draft={...choice,mask:28672,version:4}
+      const {data,game,send,issue,site}=range(unit.from,draft)
+      issue('train',unit.id)
+      checkSave(structuredClone(data))
+      run(game,site.queue[0].total)
+      const soldier=game.entities.at(-1),ids=[soldier.id]
+      send({type:'move',ids,x:-25.26,z:20.732})
+      run(game,120)
+      assert.equal(soldier.unit,unit.id)
+      const foot=['slinger','bowman','composite-bow','crossbow','longbow'].includes(unit.id)
+      for(let rank=0;rank<=2;rank++){
+        if(rank){
+          send({type:'attribute',ids,kind:'speed'})
+          run(game,kernel.attribute_ticks())
+        }
+        const {x,z}=soldier
+        send({type:'move',ids,x:-14.26,z:24.732})
+        step(game)
+        const distance=Math.hypot(soldier.x-x,soldier.z-z)
+        const expected=.45*(1+rank*.1)*(foot?1.2:1)
+        assert.ok(Math.abs(distance-expected)<1e-9,unit.id+' rank '+rank+' moved '+distance)
+        send({type:'stop',ids})
+      }
+      checkSave(structuredClone(data))
+      assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+    }
+  })
   test(profile+' upgrade preserves the queued slinger payment',()=>{
     const {data,game,site,p,issue}=range(2)
     p.epoch=3
@@ -436,7 +465,7 @@ for(const profile of ['EE','AoC']){
 
 test('discounted bowman resumes after server restart',async t=>{
   const host=await setup(t),a=await host.connect()
-  const profile='AoC',choice={...custom(profile,12288),version:3}
+  const profile='AoC',choice={...custom(profile,28672),version:4}
   const settings={profile,startEpoch:3,stock:'deathmatch',speed:2}
   const {token}=await a.join({solo:true,settings,soloChoices:[choice,custom(profile,1)]})
   await a.state()
@@ -456,7 +485,9 @@ test('discounted bowman resumes after server restart',async t=>{
   await host.start()
   const back=await host.connect()
   await back.join({solo:true,token})
-  const job=queued(await back.state(queued))
+  const resumed=await back.state(queued)
+  assert.deepEqual(resumed.game.players[0].civilization,choice)
+  const job=queued(resumed)
   assert.equal(job.total,53)
   assert.deepEqual(job.paid,{wood:32,gold:24})
 })

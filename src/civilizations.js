@@ -69,7 +69,7 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
       const p=snapshot.players[e.owner]
       if(e.type==='boat'&&!e.transport&&!e.warRaft&&e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
       for(const job of e.queue??[]){
-        if(p?.civilization?.version===3&&(e.type==='archery'||archers.has(job.unit))){
+        if(p?.civilization?.version>=3&&(e.type==='archery'||archers.has(job.unit))){
           if(e.type!=='archery'||!validRangeJob(job,p,settings.startEpoch))return false
           continue
         }
