@@ -52,7 +52,7 @@ export function settingsFor(input={},room,count){
   if(input.mapType==='generated'){
     const {terrainKind,mapSize,seed,mapPlayers=count,terrainVersion=kernel.terrain_version(),resourceVersion=kernel.resource_version()}=input
     if(!Number.isInteger(terrainKind)||terrainKind<0||terrainKind>6||
-       !Number.isInteger(mapSize)||mapSize<0||mapSize>5||
+       !Number.isInteger(mapSize)||mapSize<0||mapSize>=kernel.terrain_size_count()||
        !Number.isInteger(seed)||seed<0||seed>0xffffffff||
        !Number.isInteger(mapPlayers)||mapPlayers<1||mapPlayers>8||
        count!==undefined&&count!==mapPlayers||

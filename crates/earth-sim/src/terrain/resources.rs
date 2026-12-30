@@ -73,7 +73,9 @@ impl Terrain {
             }
             let [x, z] = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 10.));
             if self.starts.iter().any(|[a, b]| (x - a).hypot(z - b) < 17.)
-                || clearings.iter().any(|[a, b]| (x - a).hypot(z - b) < 10.)
+                || clearings.iter().any(|[a, b]| {
+                    (x - a).abs() < 10. && (z - b).abs() < 10. && (x - a).hypot(z - b) < 10.
+                })
             {
                 continue;
             }

@@ -10,7 +10,7 @@ fn radius(id: u32) -> f64 {
 #[test]
 fn supplies_are_balanced_separated_and_on_the_right_surface() {
     for kind in 0..7 {
-        for size in 0..6 {
+        for size in 0..earth_sim::terrain::terrain_size_count() {
             for seats in 1..=8 {
                 for seed in [0, 42, u32::MAX] {
                     let t = Terrain::new(kind, size, seats, seed).unwrap();

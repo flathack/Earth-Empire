@@ -10,7 +10,14 @@ pub mod sites;
 mod travel;
 pub use resources::RESOURCE_VERSION;
 pub const VERSION: u32 = 3;
-const WIDTH: [f64; 6] = [128., 160., 208., 272., 352., 448.];
+// Save files and invitations refer to these widths by index. Append only.
+const WIDTH: [f64; 8] = [128., 160., 208., 272., 352., 448., 768., 1024.];
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn terrain_size_count() -> u32 {
+    WIDTH.len() as u32
+}
+
 const RING: [[f64; 2]; 8] = [
     [0., 1.],
     [1., 1.],
@@ -192,7 +199,7 @@ mod tests {
     #[test]
     fn all_starts_are_dry_separate_and_reachable_on_foot() {
         for kind in 0..7 {
-            for size in 0..6 {
+            for size in 0..terrain_size_count() {
                 for seats in 1..=8 {
                     for seed in [0, 42, u32::MAX] {
                         let map = Terrain::new(kind, size, seats, seed).unwrap();
@@ -218,7 +225,7 @@ mod tests {
     }
     #[test]
     fn tournament_boundary_and_dry_inland_maps() {
-        for size in 0..6 {
+        for size in 0..terrain_size_count() {
             for kind in [2, 3, 6] {
                 let map = Terrain::new(kind, size, 8, 42).unwrap();
                 for i in -40i32..=40 {
@@ -244,7 +251,12 @@ mod tests {
     }
     #[test]
     fn malformed_requests_have_no_terrain() {
-        for args in [(7, 0, 1), (0, 6, 1), (0, 0, 0), (0, 0, 9)] {
+        for args in [
+            (7, 0, 1),
+            (0, terrain_size_count(), 1),
+            (0, 0, 0),
+            (0, 0, 9),
+        ] {
             assert!(Terrain::new(args.0, args.1, args.2, 0).is_none())
         }
         let map = Terrain::new(1, 0, 2, 0).unwrap();

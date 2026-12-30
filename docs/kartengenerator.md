@@ -12,7 +12,7 @@ Unter der Karte einen Startplatz auswählen. Der goldene Ring markiert einen mö
 
 Der [Rust-Kern](../crates/earth-sim/src/terrain/harbor.rs) sucht vom Stadtzentrum aus in Richtung der Fischgründe und auf seitlich versetzten Linien. Er prüft Abstände zu den Startobjekten, den Weg des ersten Bürgers um die Gebäude, die trockene Uferseite, die Bootsausfahrt und die Wasserroute zum Fisch. Die Suche ist eine Stichprobe. Sie kann weitere geeignete Flächen übersehen. Jeder Vorschlag gilt einzeln für die unberührte Karte. Er reserviert keinen Platz und ändert weder die Startobjekte noch die freie Platzierung. Im Spiel können andere Gebäude, Einheiten oder fehlende Sicht einen Bau verhindern.
 
-`cargo test -p earth-sim --test terrain_access` und `node --test tests/harbor.test.js` prüfen alle sieben Landschaften und sechs Größen. Bei zwei Plätzen wird Startwert 0 verwendet, bei fünf Plätzen 42 und bei acht Plätzen 4294967295. Alle 450 Küstenstarts bestanden den Bauauftrag mit ungerundeten Koordinaten. Auch die auf zwei Nachkommastellen angezeigten Positionen bestanden die Platzprüfung. Für 180 Binnenstarts gab es keinen Vorschlag. Auf jeder der fünf Wasserlandschaften hat ein Bürger auf der kleinsten Karte mit Startwert 42 einen Hafen gebaut. Ein dort ausgebildetes Boot hat Fisch abgeliefert. Die Messung betrifft die eigene Simulation. Der Vergleich von Klima, Höhen, Bauflächen und Ressourcen mit Referenzpartien steht aus.
+`cargo test -p earth-sim --test terrain_access` und `node --test tests/harbor.test.js` prüfen alle sieben Landschaften und acht Größen. Bei zwei Plätzen wird Startwert 0 verwendet, bei fünf Plätzen 42 und bei acht Plätzen 4294967295. Alle 600 Küstenstarts bestanden den Bauauftrag mit ungerundeten Koordinaten. Auch die auf zwei Nachkommastellen angezeigten Positionen bestanden die Platzprüfung. Für 240 Binnenstarts gab es keinen Vorschlag. Auf jeder der fünf Wasserlandschaften hat ein Bürger auf der kleinsten Karte mit Startwert 42 einen Hafen gebaut. Ein dort ausgebildetes Boot hat Fisch abgeliefert. Die Messung betrifft die eigene Simulation. Der Vergleich von Klima, Höhen, Bauflächen und Ressourcen mit Referenzpartien steht aus.
 
 ## Spielbetrieb
 
@@ -56,7 +56,7 @@ Das mitgelieferte Grundspielhandbuch, gedruckte Seite 28, beschreibt unter „Ma
 | 5 | Kleine Inseln | Schmalere Inseln und eine freie Insel in der Mitte |
 | 6 | Turnierinseln | Wasser am Rand ab Small, Randkontakt bei Tiny |
 
-Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272, 352 und 448 Meter Seitenlänge. Die Klimakennungen 0, 1 und 2 stehen für gemäßigt, Winter und Wüste. Die Gewichtung 8 zu 1 zu 1 und die acht möglichen Richtungen der Startplätze sind eigene Testparameter. Unterschiede zu Originalpartien müssen noch gemessen werden.
+Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272, 352 und 448 Meter Seitenlänge. Die [Großkarten](grosskarten.md) ergänzen 768 und 1024 Meter. Die Klimakennungen 0, 1 und 2 stehen für gemäßigt, Winter und Wüste. Die Gewichtung 8 zu 1 zu 1 und die acht möglichen Richtungen der Startplätze sind eigene Testparameter. Unterschiede zu Originalpartien müssen noch gemessen werden.
 
 ## Verteilung
 
@@ -70,9 +70,9 @@ Die Ressourcenfassung 2 und die Geländefassung 3 gelten für Vorschau und Spiel
 
 `terrain_rows()` erzeugt die Objektliste und gibt die Länge in 64-Bit-Gleitkommazahlen zurück. `terrain_ptr()` liefert den Zeiger auf Tripel aus Typnummer, x und z. Vor der nächsten Anfrage auslesen. Die ersten 24 Tripel pro Platz folgen der Reihenfolge des bisherigen Szenarios. Danach kommen die zusätzlichen Vorkommen, das Wild und gegebenenfalls Fisch.
 
-`cargo test -p earth-sim --test supplies` prüft für 1.008 Konfigurationen Wiederholbarkeit, Abstände, Land- und Wasserflächen sowie Startmengen. `node tests/atlas.mjs` prüft die Ansicht auf Deutsch und Englisch, einen Sprachwechsel mit identischer Karte, den größten Startwert und das erneute Öffnen eines Links.
+`cargo test -p earth-sim --test supplies` prüft für 1.344 Konfigurationen Wiederholbarkeit, Abstände, Land- und Wasserflächen sowie Startmengen. `node tests/atlas.mjs` prüft die Ansicht auf Deutsch und Englisch, einen Sprachwechsel mit identischer Karte, den größten Startwert und das erneute Öffnen eines Links.
 
-`cargo test -p earth-sim terrain` prüft Startumgebungen für 1 bis 8 Plätze, trockene Inlandskarten und Turniergrenzen. Nach dem Compose-Build vergleicht `node tests/kernel.mjs` für alle 42 Kombinationen je drei Startszenarien in Chromium und nativem Rust. Alle 36.414 Höhen, Klimakennungen und Startkoordinaten stimmten im ersten Lauf überein. Der zusätzliche Test `cargo test -p earth-sim --test terrain_access` prüft für zwei, fünf und acht Spieler die Landverbindungen, die Trennung der Startinseln und den Zugang zur Küste. In 126 Fällen sind die erwarteten Flächen auf jeweils 101 × 101 Höhenproben verbunden. Diese Stichprobe berücksichtigt noch keine Steigungsgrenzen, Einheitenradien oder Hafenabmessungen.
+`cargo test -p earth-sim terrain` prüft Startumgebungen für 1 bis 8 Plätze, trockene Inlandskarten und Turniergrenzen. Nach dem Compose-Build vergleicht `node tests/kernel.mjs` für alle 56 Kombinationen je drei Startszenarien in Chromium und nativem Rust. Der Test vergleicht 48.552 Höhen sowie Klimakennungen und Startkoordinaten. Der zusätzliche Test `cargo test -p earth-sim --test terrain_access` prüft für zwei, fünf und acht Spieler die Landverbindungen, die Trennung der Startinseln und den Zugang zur Küste. In 168 Fällen sind die erwarteten Flächen auf jeweils 101 × 101 Höhenproben verbunden. Diese Stichprobe berücksichtigt noch keine Steigungsgrenzen, Einheitenradien oder Hafenabmessungen.
 
 
 ## Integrationstests

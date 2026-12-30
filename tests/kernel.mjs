@@ -58,7 +58,7 @@ try{
     const {instance}=await WebAssembly.instantiateStreaming(fetch('/earth_sim.wasm'))
     const {terrain_open:open,terrain_height:height,terrain_start:start,terrain_climate:climate}=instance.exports
     const rows=[]
-    for(let kind=0;kind<7;kind++)for(let size=0;size<6;size++){
+    for(let kind=0;kind<7;kind++)for(let size=0;size<8;size++){
       for(const [seats,seed] of [[1,0],[2,42],[8,0xffffffff]]){
         const width=open(kind,size,seats,seed),row=[width,climate()]
         for(let p=0;p<seats;p++)row.push(start(p,0),start(p,1))
@@ -72,7 +72,7 @@ try{
       throw Error('Rejected map retained previous terrain')
     return rows
   })
-  assert.equal(samples.length,126)
+  assert.equal(samples.length,168)
   for(const [index,row] of samples.entries())assert.deepEqual(row,terrain[index],'terrain '+index)
-  console.log('126 terrain layouts with 36,414 heights and all spawns match native Rust')
+  console.log('168 terrain layouts with 48,552 heights and all spawns match native Rust')
 }finally{await browser.close()}

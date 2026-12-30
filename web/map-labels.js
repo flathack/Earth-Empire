@@ -4,6 +4,6 @@ export const landscapes={
   en:['Continental','Mediterranean','Highlands','Plains','Large islands','Small islands','Tournament islands']
 }
 export const mapSizes={
-  de:['Winzig','Klein','Mittel','Groß','Riesig','Gigantisch'],
-  en:['Tiny','Small','Medium','Large','Huge','Gigantic']
+  de:['Winzig','Klein','Mittel','Groß','Riesig','Gigantisch','Kolossal (768 m)','Titanisch (1024 m)'],
+  en:['Tiny','Small','Medium','Large','Huge','Gigantic','Colossal (768 m)','Titanic (1024 m)']
 }

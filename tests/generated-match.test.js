@@ -153,3 +153,20 @@ for(const [kind,x,z] of [['house',-56.281,10.107],['dock',-52.65,4.78]]){
     assert.deepEqual(matrices(base),matrices(preview))
   })
 }
+test('large rooms preserve exact building sites, bounds and replay after loading',t=>{
+  for(const [mapSize,width] of [[6,768],[7,1024]]){
+    const data=room(createGame(2,{...options,mapSize,terrainKind:3}))
+    const {game}=data
+    assert.equal(worldSize(game.settings),width)
+    const site={type:'build',kind:'house',ids:[3],x:-.33*width+6.12268,z:-8.3611}
+    assert.ok(site.x < -224)
+    order(data,site)
+    assert.equal(command(game,0,{type:'move',ids:[7],x:width/2+.001,z:0}),'position')
+    tick(data)
+    const loaded=restore(t,data)
+    const house=loaded.game.entities.at(-1)
+    assert.deepEqual([house.type,house.x,house.z],['house',site.x,site.z])
+    assert.deepEqual(replay(loaded.replay,loaded.game.tick),loaded.game)
+  }
+  for(const mapSize of [7.5,8,2**32])assert.throws(()=>createGame(2,{...options,mapSize}),RangeError)
+})

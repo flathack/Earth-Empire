@@ -30,7 +30,7 @@ test('browser modifiers, repeat, text and composition never trigger an action',(
   assert.equal(gameKey({code:'KeyM',shiftKey:true}),undefined)
 })
 test('scaled minimap projects a free target independent of zoom, map size and border',()=>{
-  for(const zoom of [.85,1,1.15,1.25])for(const width of [100,208,448]){
+  for(const zoom of [.85,1,1.15,1.25])for(const width of [100,208,448,768,1024]){
     const currentTarget={clientWidth:172,clientHeight:172,clientLeft:1,clientTop:1,offsetWidth:174,offsetHeight:174,
       getBoundingClientRect:()=>({left:211,top:370,width:174*zoom,height:174*zoom})}
     const event={currentTarget,clientX:211+(1+172*.6742)*zoom,clientY:370+(1+172*.3718)*zoom}

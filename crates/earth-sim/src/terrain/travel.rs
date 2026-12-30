@@ -252,6 +252,23 @@ mod tests {
         assert!(map.site(start, 3.));
     }
     #[test]
+    fn long_route_reaches_the_opposite_edge_around_an_obstacle() {
+        let map = Terrain::new(3, 7, 2, 42).unwrap();
+        let start = [-511.5, 325.125];
+        let goal = [511.5, 325.125];
+        let blocks = [[0., 325., 3.]];
+        let path = map.path(start, goal, false, &blocks).unwrap();
+        assert!(path.len() > 500);
+        let mut previous = start;
+        for next in path.into_iter().rev().chain([goal]) {
+            assert!(map.segment(previous, next, false));
+            assert!(clear(previous, next, &blocks, false));
+            previous = next;
+        }
+        assert!(map.path(start, [512.01, 325.], false, &[]).is_none());
+    }
+
+    #[test]
     fn waterway_around_tournament_island() {
         let map = Terrain::new(6, 2, 2, 42).unwrap();
         let start = [-101., 0.];

@@ -6,7 +6,7 @@ import {terrainHeight,worldSize} from '../web/terrain-rules.js'
 import {reflectCamera} from '../web/river.js'
 
 test('all generated sizes support continuous ground picking and sea level',()=>{
-  for(let terrainKind=0;terrainKind<7;terrainKind++)for(let mapSize=0;mapSize<6;mapSize++){
+  for(let terrainKind=0;terrainKind<7;terrainKind++)for(let mapSize=0;mapSize<8;mapSize++){
     const settings={mapType:'generated',terrainKind,mapSize,mapPlayers:4,seed:42}
     const half=worldSize(settings)/2
     const height=(x,z)=>Math.max(0,terrainHeight(settings,x,z))

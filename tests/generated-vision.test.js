@@ -7,7 +7,7 @@ import {landPoint,landSegment} from '../web/terrain-rules.js'
 
 const settings=(mapSize,terrainKind=3)=>({mapType:'generated',mapSize,terrainKind,mapPlayers:2,seed:42})
 const unit=(id,owner,x,z,type='soldier')=>({type,id,owner,x,z,hp:100})
-const widths=[128,160,208,272,352,448]
+const widths=[128,160,208,272,352,448,768,1024]
 
 test('fog keeps 100 × 100 samples and projects sight radii in metres on every generated size',()=>{
   for(const [size,width] of widths.entries()){
@@ -47,8 +47,8 @@ test('distant contacts in the same outer quadrant stay hidden after reload and c
 })
 
 test('computer builds and explores on dry ground beyond the old river boundary',()=>{
-  for(const kind of [1,3,6]){
-    const game=createGame(2,settings(5,kind))
+  for(const size of [5,6,7])for(const kind of [1,3,6]){
+    const game=createGame(2,settings(size,kind))
     game.tick=600
     const [fog]=updateVision(game)
     const view=playerView(game,0,fog)

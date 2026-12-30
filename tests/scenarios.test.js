@@ -25,8 +25,8 @@ test('scenario import checks version, map, areas, land, roles, collisions, effec
   }
 })
 
-test('all seven landscapes and six sizes accept the same script without objects',()=>{
-  for(let terrain=0;terrain<7;terrain++)for(let size=0;size<6;size++){
+test('all seven landscapes and eight sizes accept the same script without objects',()=>{
+  for(let terrain=0;terrain<7;terrain++)for(let size=0;size<8;size++){
     const s={...template(),terrain,size,seed:42,objects:[]}
     checkScenario(s)
     const game=createGame(2,{},s)

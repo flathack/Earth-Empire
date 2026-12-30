@@ -59,7 +59,7 @@ fn check(map: &Terrain, kind: u32) {
 #[test]
 fn land_routes_island_separation_and_access_to_shore() {
     for kind in 0..7 {
-        for size in 0..6 {
+        for size in 0..earth_sim::terrain::terrain_size_count() {
             for (players, seed) in [(2, 0), (5, 42), (8, u32::MAX)] {
                 check(&Terrain::new(kind, size, players, seed).unwrap(), kind);
             }
@@ -71,7 +71,7 @@ fn land_routes_island_separation_and_access_to_shore() {
 fn harbor_approach_and_boat_route_for_each_start() {
     let mut tested = 0;
     for kind in 0..7 {
-        for size in 0..6 {
+        for size in 0..earth_sim::terrain::terrain_size_count() {
             for (players, seed) in [(2, 0), (5, 42), (8, u32::MAX)] {
                 let map = Terrain::new(kind, size, players, seed).unwrap();
                 assert_eq!(map.harbor(players as usize), None);
@@ -91,5 +91,5 @@ fn harbor_approach_and_boat_route_for_each_start() {
             }
         }
     }
-    assert_eq!(tested, 450);
+    assert_eq!(tested, 600);
 }

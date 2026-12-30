@@ -576,7 +576,7 @@ mod tests {
     #[test]
     fn both_boat_endpoints_and_waiting_place_are_legal() {
         for kind in [4, 5] {
-            for size in 0..6 {
+            for size in 0..crate::terrain::terrain_size_count() {
                 for seed in [42, 73] {
                     let map = Terrain::new(kind, size, 2, seed).unwrap();
                     for &home in &map.starts {

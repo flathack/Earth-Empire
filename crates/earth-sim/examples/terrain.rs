@@ -1,7 +1,7 @@
 use earth_sim::terrain::Terrain;
 fn main() {
     for kind in 0..7 {
-        for size in 0..6 {
+        for size in 0..earth_sim::terrain::terrain_size_count() {
             for (seats, seed) in [(1, 0), (2, 42), (8, u32::MAX)] {
                 let t = Terrain::new(kind, size, seats, seed).unwrap();
                 let mut row = vec![t.width, f64::from(t.climate)];
