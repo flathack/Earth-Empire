@@ -109,7 +109,7 @@ test('only dense one-way columns stagger the exit, preserving it on reload',()=>
   for(const [version,count,expected] of [[5,200,[-7]],[6,169,[-7]],[6,200,[-8,-7,-6]]]){
     const orders=Array.from({length:count},(_,i)=>{
       const order={x:29,z:-26}
-      assignLane(order,i,version,count)
+      assignLane(order,i,version,count,26)
       return order
     })
     const restored=JSON.parse(JSON.stringify(orders))

@@ -548,8 +548,7 @@ export function command(game,owner,cmd,chainStart) {
       const slot=positions?positions[i]:slots(i)
       if (onMap(slot,game.settings)) Object.assign(e.order,slot)
       const from=prior?.waypoints?.at(-1)??prior??e
-      if(units.length>1&&game.movement&&hasRiver(game.settings)&&Math.abs(from.z)>4&&Math.abs(e.order.z)>=7&&from.z*e.order.z<0)
-        assignLane(e.order,i,game.movement,units.length)
+      if(hasRiver(game.settings))assignLane(e.order,i,game.movement,units.length,from.z)
     }
     if(type==='patrol'){
       const from=prior?.waypoints?.at(-1)??prior??e
@@ -1082,8 +1081,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
         if(mode===2){
           const {x,z,index,count}=a.patrol
           e.order={type:'move',x,z,engage:true,patrol:{x:a.x,z:a.z,index,count}}
-          if(count>1&&hasRiver(game.settings)&&Math.abs(e.z)>4&&Math.abs(z)>=7&&e.z*z<0)
-            assignLane(e.order,index,game.movement,count)
+          if(hasRiver(game.settings))assignLane(e.order,index,game.movement,count,e.z)
           return
         }
         e.order=null

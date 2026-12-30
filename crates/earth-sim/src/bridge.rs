@@ -1,6 +1,7 @@
 //! Lane allocation for the ten-unit ford. Saved orders retain their
 //! coordinates and movement version across restarts.
 
+pub mod crossing;
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn bridge_lane(index: u32, target_z: f64) -> f64 {
     target_z.signum() * (0.6 + 0.96 * f64::from(index % 5))

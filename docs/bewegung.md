@@ -264,3 +264,19 @@ node tools/bench-movement.mjs build/traffic.json
 taskset -c 6 node tools/bench-movement.mjs --reservations "$(git rev-parse --short HEAD)"
 node tools/bench-march-load.mjs 32
 ```
+
+## Gegenverkehr auf der Flussbrücke
+
+[Der Rust-Kern](../crates/earth-sim/src/bridge/crossing.rs) plant die Spuren bei Marschbefehlen und beim Umkehren einer Patrouille. Bei angehängten Befehlen zählt die Seite des vorherigen Wegpunkts. Auf der Flusskarte erhalten Gruppen ab zwei Personen eigene Spuren, wenn sie mehr als 4 m von der Flussmitte starten und mindestens 7 m auf der anderen Seite ankommen. Ältere Spielstände ohne Bewegungsversion behalten ihr bisheriges Verhalten.
+
+Bei Gegenverkehr wechseln ab Fassung 2 die noch wartenden Einheiten auf ihre jeweilige Brückenhälfte. Wer die Rampe erreicht hat, behält die begonnene Spur. Die Mittelspur mit Koordinate null zählt mit. Ab Fassung 4 bleiben beide Gruppen bei einer bereits belegten breiten Einfahrt bis hinter der Rampe in geordneten Spuren. Der verlängerte Auslauf endet spätestens 12 m von der Flussmitte oder am näheren Ziel. Die ursprünglichen Endplätze bleiben bestehen. Diese Werte beschreiben die Projektregeln.
+
+Der [Vergleich gegen c8ead46](../tests/bridge-compat.test.js) erfasst 160.792 einzelne Aufträge und Zwischenziele in Gruppen von 2 bis 200 über acht Bewegungsfassungen. Die Prüfsummen aller 82 Bewegungsverläufe aus dem Langtest bleiben gleich. Ein weiterer Test lädt einen Marsch mit angehängter Patrouille neu und prüft das Umkehren über beide Ufer.
+
+Der [Docker-Test](../tests/bridge-live.mjs) öffnet je Profil zwei getrennte Chromium-Sitzungen und sendet über das Spielprotokoll zwei Gruppen mit je vier Bürgern los. In EE starten beide sofort, in AoC erst die zweite Gruppe, sobald die erste die Rampe erreicht. Geprüft werden gemeinsame Belegung, Spurteilung, verlängerter Auslauf, Abstand und alle Endplätze. Im Prüflauf lagen für EE 37 und für AoC 11 gemeinsame Takte auf der Brücke vor. Die Anzahl kann mit dem Eingangszeitpunkt der Befehle variieren. Die aufgezeichneten Partien stimmten bei der Wiedergabe bis Takt 79 und 107 mit dem jeweiligen gespeicherten Zustand überein.
+
+```sh
+npm run build:kernel
+node --test tests/bridge.test.js tests/bridge-compat.test.js tests/march.test.js tests/traffic.test.js
+EARTH_URL=http://127.0.0.1:8081 node tests/bridge-live.mjs
+```
