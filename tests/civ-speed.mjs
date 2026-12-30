@@ -35,7 +35,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),19)
+    assert.equal(await page.locator('#civ-list button').count(),26)
     assert.equal(await speed.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.ok((await speed.textContent()).includes(label))
     assert.equal(await speed.locator('span').textContent(),'+20 %')
@@ -158,6 +158,38 @@ try{
         [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
       await page.screenshot({path:dir+'/archers-'+lang+'-'+width+'.jpg',quality:92})
     }
+    const mountedTime=bonus(19),mountedArmor=bonus(25)
+    for(const [index,price] of [3,8,4,4,5,4,2].entries()){
+      const row=bonus(19+index)
+      assert.equal(await row.locator('xpath=../h3').textContent(),lang==='de'?'Berittene Fernkämpfer':'Ranged cavalry')
+      assert.equal(await row.locator('span').textContent(),await bonus(12+index).locator('span').textContent())
+      assert.equal(await row.locator('small').textContent(),'+'+price)
+    }
+    await mountedTime.click()
+    assert.equal(await mountedArmor.locator('small').textContent(),'+6')
+    assert.equal(await armor.locator('small').textContent(),'−22')
+    await mountedArmor.click()
+    assert.ok(await bonus(20).isDisabled())
+    assert.match(await page.textContent('#civ-summary'),/^95 \/ 100/)
+    const mixed={...armoredArchers,version:7,mask:armoredArchers.mask|(1<<19)|(1<<25)}
+    await page.selectOption('#civ-slots','3')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(3),mixed)
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-load')
+    assert.equal(await mountedTime.getAttribute('aria-pressed'),'false')
+    assert.equal(await mountedArmor.getAttribute('aria-pressed'),'false')
+    await page.selectOption('#civ-slots','3')
+    await page.click('#civ-load')
+    assert.equal(await mountedTime.getAttribute('aria-pressed'),'true')
+    assert.equal(await mountedArmor.getAttribute('aria-pressed'),'true')
+    assert.equal(await armor.getAttribute('aria-pressed'),'true')
+    assert.match(await page.textContent('#civ-summary'),/^95 \/ 100/)
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await mountedArmor.scrollIntoViewIfNeeded()
+      await page.screenshot({path:dir+'/mounted-'+lang+'-'+width+'.jpg',quality:92})
+    }
     await page.click('#civ-apply')
     await page.click('#solo')
     await page.waitForURL(/solo=1/)
@@ -167,14 +199,14 @@ try{
         await page.reload()
       }
       await page.click('#heritage-open')
-      assert.deepEqual(submitted,[expected,armoredArchers])
+      assert.deepEqual(submitted,[expected,mixed])
       assert.deepEqual(choice,expected)
       assert.match(await page.textContent('#heritage-summary'),/^9 \/ 100/)
       assert.ok(await page.locator('#heritage-bonuses').getByText(label,{exact:true}).isVisible())
       await page.click('#heritage-close')
     }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'speed and foot archers, v1/v2/v3/v4/v5/v6 slots, solo start and reload passed')
+    console.log(profile,lang,'speed, foot archers and ranged cavalry, v1/v2/v3/v4/v5/v6/v7 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

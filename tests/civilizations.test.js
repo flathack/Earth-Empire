@@ -275,7 +275,7 @@ test('speed belongs to the civilian surcharge group and has a canonical save ver
     }
   }
   assert.equal(accepted,2578)
-  assert.equal(points(524288),-1)
+  assert.equal(points(1<<26),-1)
 })
 
 for(const profile of ['EE','AoC']){
@@ -369,13 +369,43 @@ test('foot archer pairs each add four points and use canonical versions',()=>{
     if(cost>0&&cost<=100)accepted++
     for(const profile of ['EE','AoC']){
       const settings={profile,civilizations:'custom'}
-      for(const version of [1,2,3,4,5,6]){
+      for(const version of [1,2,3,4,5,6,7]){
         const canonical=mask>=131072?6:mask>=32768?5:mask>=16384?4:mask>=4096?3:mask>=2048?2:1
         assert.equal(validChoice(settings,{...custom(profile,mask),version}),version===canonical&&cost>0&&cost<=100)
       }
     }
   }
   assert.equal(accepted,154559)
+})
+
+test('mounted bonuses use a separate price group across every previous spending total',()=>{
+  // Group by exact previous cost. Only the seven new bits contribute to
+  // the new surcharge. Keep one representative and count all combinations.
+  const totals=new Map()
+  for(let mask=0;mask<1<<19;mask++){
+    const cost=points(mask)
+    if(!totals.has(cost))totals.set(cost,{mask,count:0})
+    totals.get(cost).count++
+  }
+  let accepted=154559
+  for(let group=1;group<128;group++){
+    const prices=[3,8,4,4,5,4,2].filter((_,bit)=>group&(1<<bit))
+    const extra=prices.reduce((sum,n,i)=>sum+n+i*4,0)
+    for(const [cost,previous] of totals){
+      const mask=previous.mask|(group<<19)
+      assert.equal(points(mask),cost+extra)
+      assert.equal(choiceVersion(mask),7)
+      const valid=cost+extra<=100
+      if(valid)accepted+=previous.count
+      for(const profile of ['EE','AoC']){
+        const settings={profile,civilizations:'custom'}
+        const choice={...custom(profile,mask),version:7}
+        assert.equal(validChoice(settings,choice),valid)
+        assert.ok(!validChoice(settings,{...choice,version:6}))
+      }
+    }
+  }
+  assert.equal(accepted,6465505)
 })
 
 const rangeOrder={type:'build',ids:[3],kind:'archery',x:-16.124,z:9.125}
@@ -596,9 +626,9 @@ for(const profile of ['EE','AoC']){
   })
 }
 
-test('discounted bowman resumes after server restart',async t=>{
+test('mixed mounted and foot discounts survive server restart during training',async t=>{
   const host=await setup(t),a=await host.connect()
-  const profile='AoC',choice={...custom(profile,12288|(3<<17)),version:6}
+  const profile='AoC',choice={...custom(profile,12288|(3<<17)|(3<<19)),version:7}
   const settings={profile,startEpoch:3,stock:'deathmatch',speed:2}
   const {token}=await a.join({solo:true,settings,soloChoices:[choice,custom(profile,1)]})
   await a.state()

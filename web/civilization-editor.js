@@ -88,8 +88,9 @@ export function civilizationEditor(emit){
     for(const [ids,label] of [
       [[0,1,2,3,4,5],say('Wirtschaft','Economy')],
       [[6,7,8,9,11],say('Bürger und Fischerboote','Citizens and fishing boats')],
-      [[10],say('Allgemein','General')],
-      [[12,13,14,15,16,17,18],say('Fußschützen','Foot archers')]
+      [[12,13,14,15,16,17,18],say('Fußschützen','Foot archers')],
+      [[19,20,21,22,23,24,25],say('Berittene Fernkämpfer','Ranged cavalry')],
+      [[10],say('Allgemein','General')]
     ]){
       const section=document.createElement('div')
       const heading=document.createElement('h3')

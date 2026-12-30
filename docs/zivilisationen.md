@@ -29,7 +29,7 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 | | Ausbildungskosten | 25 | −20 % |
 | | Lebenspunkte | 3 | +30 % |
 | | Bewegungstempo | 4 | +20 % |
-| Fußschützen | Ausbildungszeit | 3 | −30 % |
+| Fußschützen und berittene Fernkämpfer (je Gruppe) | Ausbildungszeit | 3 | −30 % |
 | | Ausbildungskosten | 8 | −20 % |
 | | Schützentempo | 4 | +20 % |
 | | Schützenangriff | 4 | +20 % |
@@ -38,7 +38,7 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 | | Schützenrüstung | 2 | +20 % |
 | Allgemein | Bevölkerungsanteil | 9 | +15 % |
 
-Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, bei Bürgern und Fischerbooten zwei und bei Fußschützen vier. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
+Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, bei Bürgern und Fischerbooten zwei und innerhalb jeder der beiden Schützengruppen vier. Zwischen Fußschützen und berittenen Fernkämpfern fällt kein Aufschlag an. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
 
 ## Bewegungstempo
 
@@ -48,7 +48,7 @@ Im eigenen Entwurf unter **Bürger und Fischerboote** den Bonus **Bewegungstempo
 
 Die [Rust-Regel](../crates/earth-sim/src/civilization.rs) erhöht das Tempo nach der Ausdauerforschung um 20 %. Ohne Forschung steigt die Strecke pro Takt von 0,36 auf 0,432 m, mit Ausdauer III von 0,414 auf 0,4968 m. Beim ersten Fischerboot steigt die Strecke von 0,325 auf 0,39 m. Die letzte Stufe erreicht 0,48 m pro Takt. Das sind Werte der Projektsimulation. Die genaue Kombination mit Ausdauer und Rundung im Original steht noch aus.
 
-Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Die höchste gewählte Bitposition bestimmt das Format. Bis Bit 10 gilt Version 1, für Bit 11 Version 2, für die Ausbildungsboni auf Bit 12 oder 13 Version 3 und für Schützentempo auf Bit 14 Version 4. Schützenangriff auf Bit 15 oder Schützenreichweite auf Bit 16 erfordern Version 5. Mit Schützen-Lebenspunkten auf Bit 17 oder Schützenrüstung auf Bit 18 gilt Version 6. Alle sechs Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
+Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Die höchste gewählte Bitposition bestimmt das Format. Bis Bit 10 gilt Version 1, für Bit 11 Version 2, für die Ausbildungsboni auf Bit 12 oder 13 Version 3 und für Schützentempo auf Bit 14 Version 4. Schützenangriff auf Bit 15 oder Schützenreichweite auf Bit 16 erfordern Version 5. Mit Schützen-Lebenspunkten auf Bit 17 oder Schützenrüstung auf Bit 18 gilt Version 6. Die Bits 19 bis 25 für berittene Fernkämpfer setzen Version 7 und verwenden dieselbe Reihenfolge wie die Bits 12 bis 18. Alle sieben Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
 
 Das lokale Grundspielhandbuch nennt die gemeinsame Wirkung in Anhang A auf den gedruckten Seiten 198, 208, 209, 212 und 215. Das Erweiterungshandbuch ergänzt auf Seite 29 eine weitere Vorgabe. Mit den privaten Tabellen unter `local/recherche` prüft `node tools/check-civ-speed.mjs` den Grundpreis, die Wirkung, fünf bzw. sechs Vorkommen und die Verknüpfung der Gruppen 39 und 107 mit allen fünf Fischerbootstufen. Die historischen Vorgaben sind noch nicht als vollständige Kombinationen im Editor verfügbar.
 
@@ -82,6 +82,22 @@ Ein Bogenschütze kostet damit 32 Holz und 24 Gold und braucht 53 Takte (5,3 Sek
 
 Der private Abgleich mit `node tools/check-civ-speed.mjs` prüft in beiden Editionen die Felder 1, 2, 4, 5, 6, 15 und 23 der Kategorie „Archers - Foot“ und die Zugehörigkeit aller zehn regulären Einheiten des Bogenschießplatzes zur Gruppe 17. Je Edition nennt eine historische Vorgabe den Angriff, zwei die Lebenspunkte, eine die Rüstung, drei die Reichweite und zwei das Tempo. Die zusätzlichen AoC-Brandpfeile gehören zur Spezialfähigkeit. Der Paaraufschlag von vier Punkten folgt dem Gruppenwert der lokalen Tabelle und der Beschreibung im Handbuch auf Seite 181. Der genaue Aufschlag, die Rundung auf ganze Takte und die Erstattung sind im Original noch im Spiel zu prüfen.
 
+## Berittene Fernkämpfer
+
+Streitwagenbogenschützen, Elefantenbogenschützen und berittene Bogenschützen erhalten am Bogenschießplatz ihre eigenen sieben Boni. Für eine kürzere und günstigere Ausbildung zusammen zahlt man 15 Punkte. Wer zusätzlich beide Ausbildungsboni für Fußschützen wählt, zahlt insgesamt 30 Punkte. Speer- und Pilumwerfer bleiben in beiden Fällen unverändert.
+
+| Einheit | Preis mit Kostenbonus | Takte mit Zeitbonus | Lebenspunkte mit Bonus |
+| --- | --- | ---: | ---: |
+| Streitwagenbogenschütze | 48 Holz, 36 Gold | 53 | 225 |
+| Elefantenbogenschütze | 96 Nahrung, 64 Gold | 56 | 750 |
+| Berittener Bogenschütze | 48 Holz, 36 Gold | 53 | 344 |
+
+Beim Wechsel von Epoche V nach VI kostet die Aufwertung weiterhin je 80 Holz und Gold. Mit einem Lebenspunktrang und dem Lebenspunktebonus wechselt ein voller Streitwagen von 259 auf 395 Lebenspunkte als berittener Bogenschütze. Wer einen bereits bezahlten Streitwagenauftrag nach der Aufwertung abbricht, bekommt bei aktivem Kostenbonus 48 Holz und 36 Gold zurück.
+
+![Gemischter Entwurf mit 95 Punkten aus zwei Schützengruppen](bilder/zivilisation-reiter.jpg)
+
+Beide lokalen Gold-Archive nennen in der Zivilisationstabelle für Eintrag 21 die Gruppe 18 und den Aufschlagswert 4. Der private Abgleich prüft die sieben Felder von „Cavalry - Ranged“ und die Zugehörigkeit aller zehn regulären Typen am Bogenschießplatz. Weitere Gruppenmitglieder wie Dragoner stehen dort nicht zur Ausbildung. Das Verhalten der Aufschläge, Erstattungen und Rundung im laufenden Original bleibt zu messen.
+
 ## Messung und Grenzen
 
 Die Vorgabe 3 beider Profile senkt die Bürgerkosten von 50 auf 40 Nahrung und die Ausbildungsdauer von 56 auf 50 Takte. Ein Fischerboot kostet 40 statt 50 Holz, braucht 54 statt 60 Takte und erhält 156 statt 120 TP. Forschung wirkt zuerst. Mit Bürgerkampf I steigen 75 TP auf 98 und 8 Angriff auf 10. Das ergibt 30 Schaden gegen einen Bürger im Test. Der Holzaufwand sinkt mit der Handaxt von 2000 auf 1700 und mit zusätzlichem Holzbonus auf 1478. Der Bevölkerungsbonus erhöht den abgerundeten Platzanteil vor der Hygiene. Aus 200 werden 230 und mit später Hygiene 245 in EE bzw. 250 in AoC.
@@ -91,15 +107,16 @@ npm ci
 npm run build:kernel
 cargo test --locked -p earth-sim --lib civilization
 cargo build --locked -p earth-server --bin earth-web
-EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/civilizations.test.js
+EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/civilizations.test.js tests/mounted-civ.test.js
 docker compose up --wait --build -d
 GPU=1 node tests/civilizations.mjs
 GPU=1 node tests/solo-civ.mjs
 GPU=1 node tests/civ-speed.mjs
 GPU=1 ARCHER_BONUS=1 node tests/archery.mjs
+GPU=1 MOUNTED_BONUS=1 node tests/archery.mjs
 ```
 
-Der Test prüft alle 524.288 Masken, davon 154.559 zulässige, sowie die 44 Vorgaben. Die bisherigen 53.936 zulässigen Masken bleiben gültig. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
+Der Test prüft alle 524.288 bisherigen Masken und die 44 Vorgaben. Für die sieben neuen Bits kombiniert er jede der 128 Auswahlen mit jedem bisherigen Punktwert. Gewichtet nach der Anzahl bisheriger Entwürfe pro Punktwert ergeben sich 6.465.505 zulässige Kombinationen einschließlich der bisherigen 154.559. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
 
 Frühere Messung der Vorgaben mit Chromium 161 unter Linux mit Vulkan, RTX 4090 und Ryzen 9 9900X3D, zwei Browserkontexte bei 1280 × 800. Nach dem Neuladen zeigten EE auf Deutsch und AoC auf Englisch je 7/230, 85 TP und 60,0 Bilder/s über 60 Bildintervalle. Der Dialog passte auch bei 390 × 844 in die Breite. Bilder liegen nach dem Lauf in `build/civilizations/`. Ohne GPU-Option läuft der Test mit SwiftShader.
 

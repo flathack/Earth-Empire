@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
   args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
-const bonus=!!process.env.ARCHER_BONUS
-const dir=bonus?'build/archery-bonus':'build/archery'
+const mounted=!!process.env.MOUNTED_BONUS
+const bonus=!mounted&&!!process.env.ARCHER_BONUS
+const solo=bonus||mounted
+const dir=mounted?'build/archery-mounted':bonus?'build/archery-bonus':'build/archery'
 await mkdir(dir,{recursive:true})
 try{
   const page=await browser.newPage({viewport:{width:1280,height:800}})
@@ -18,11 +20,13 @@ try{
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   const room='archers-'+Date.now()
-  if(bonus)await page.addInitScript(room=>sessionStorage.setItem('earth:solo:'+room,JSON.stringify([
-    {profile:'AoC',version:6,preset:0,mask:(1<<12)|(1<<13)|(1<<15)|(1<<16)|(1<<17)|(1<<18)},{profile:'AoC',version:1,preset:0,mask:1}
-  ])),room)
-  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?profile=AoC&stock=deathmatch&startEpoch=4&room='+room+(bonus?'&solo=1':''))
-  await page.locator('#status').getByText(bonus?/Einzelspieler/:/Spieler 1 · 1\/2 online/).waitFor()
+  const footMask=(1<<12)|(1<<13)|(1<<15)|(1<<16)|(1<<17)|(1<<18)
+  const choice={profile:'AoC',version:mounted?7:6,preset:0,mask:mounted?footMask<<7:footMask}
+  if(solo)await page.addInitScript(({room,choice})=>sessionStorage.setItem('earth:solo:'+room,JSON.stringify([
+    choice,{profile:'AoC',version:1,preset:0,mask:1}
+  ])),{room,choice})
+  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?profile=AoC&stock=deathmatch&startEpoch=4&room='+room+(solo?'&solo=1':''))
+  await page.locator('#status').getByText(solo?/Einzelspieler/:/Spieler 1 · 1\/2 online/).waitFor()
   await page.mouse.move(510,330)
   await page.mouse.down()
   await page.mouse.move(650,398,{steps:6})
@@ -37,10 +41,22 @@ try{
     const button=page.locator('button[data-unit="'+unit+'"]')
     await button.waitFor({state:'attached',timeout:3000})
     assert.ok((await button.evaluate(el=>el.style.getPropertyValue('--art'))).includes('/portraits.webp'),unit)
-    assert.match(await button.getAttribute('title'),/Reichweite 4 m/,unit)
-    assert.match(await button.getAttribute('title'),new RegExp('♥ '+hp+' '),unit)
+    const title=await button.getAttribute('title')
+    if(mounted){
+      const chariot=unit==='chariot-archer'
+      assert.match(await button.textContent(),chariot?/48 Holz.*36 Gold/:/96 Nahrung.*64 Gold/)
+      assert.equal(title,chariot?'♥ 225 · Angriff 20 · Reichweite 4.8 m · 5.3 s':'♥ 750 · Angriff 30 · Reichweite 4.8 m · 5.6 s')
+    }else{
+      assert.match(title,/Reichweite 4 m/,unit)
+      assert.match(title,new RegExp('♥ '+hp+' '),unit)
+    }
   }
   const train=page.getByRole('button',{name:/^Bogenschütze ·/})
+  if(mounted){
+    assert.match(await train.textContent(),/40 Holz.*30 Gold/)
+    assert.equal(await train.getAttribute('title'),'♥ 95 · Angriff 9 · Reichweite 4 m · 7.6 s')
+    await page.screenshot({path:dir+'/offer.jpg',quality:92})
+  }
   if(bonus){
     assert.match(await train.textContent(),/32 Holz.*24 Gold/)
     assert.match(await train.getAttribute('title'),/^♥ 119 · Angriff 11 · Reichweite 4\.8 m · 5\.3 s$/)
@@ -59,9 +75,9 @@ try{
   const troops=()=>game.entities.filter(e=>e.owner===0&&['elephant-archer','chariot-archer'].includes(e.unit))
   const deadline=Date.now()+26000
   while(troops().length<2&&Date.now()<deadline)await page.waitForTimeout(100)
-  assert.deepEqual(troops().map(e=>[e.unit,e.hp]),[['elephant-archer',600],['chariot-archer',180]])
+  assert.deepEqual(troops().map(e=>[e.unit,e.hp]),[['elephant-archer',mounted?750:600],['chariot-archer',mounted?225:180]])
   const {food,wood,gold}=game.players[0]
-  assert.deepEqual([food,wood,gold],bonus?[14880,14683,9851]:[14880,14675,9845])
+  assert.deepEqual([food,wood,gold],mounted?[14904,14687,9870]:bonus?[14880,14683,9851]:[14880,14675,9845])
   await page.mouse.move(400,200)
   await page.waitForTimeout(400)
   await page.screenshot({path:dir+'/mounted.png'})
