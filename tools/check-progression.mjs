@@ -64,10 +64,11 @@ for(const site of sites.values()){
 }
 validateTiers(ee.research,14)
 for(const site of new Set(ee.units.map(u=>u.site)))validateTiers(ee.units.filter(u=>u.site===site),14)
-const upgrades=ee.units.filter(u=>u.previous)
+const land=ee.units.filter(u=>u.previous&&u.site!=='dock')
+const fleet=ee.units.filter(u=>u.previous&&u.site==='dock')
 assert.equal(unmatched.size,0)
 console.log('EE research',ee.research.length-upgradesByRank.length,'of',reference.size,
-  'fort upgrades',upgradesByRank.length,'land unit pairs',upgrades.length)
+  'fort upgrades',upgradesByRank.length,'land unit pairs',land.length,'frigate pairs',fleet.length)
 
 if(process.argv.includes('--local')){
   const rows=(name,dir='EE/')=>{
@@ -140,14 +141,17 @@ if(process.argv.includes('--local')){
   assert.equal(new Set(changes.map(r=>JSON.stringify([r.Alt,r.Neu]))).size,156)
   const names=new Map(ee.units.map(u=>[u.id,objects.get(u.object)]))
   const matched=new Set()
-  for(const unit of upgrades){
-    const from=names.get(unit.previous),to=names.get(unit.id)
-    assert.ok(from&&to,'Missing combat object for '+unit.id)
-    const hits=changes.filter(r=>r.Alt===from&&r.Neu===to)
-    assert.ok(hits.length,'Missing reference edge for '+unit.id)
-    for(const row of hits)matched.add(row)
+  for(const units of [land,fleet]){
+    for(const unit of units){
+      const from=names.get(unit.previous),to=names.get(unit.id)
+      assert.ok(from&&to,'Missing combat object for '+unit.id)
+      const hits=changes.filter(r=>r.Alt===from&&r.Neu===to)
+      assert.ok(hits.length,'Missing reference edge for '+unit.id)
+      for(const row of hits)matched.add(row)
+    }
+    console.log(units===land?'EE reference rows with a land unit pair':'EE reference rows including frigates',
+      matched.size,'of',changes.length)
   }
-  console.log('EE reference rows with a land unit pair',matched.size,'of',changes.length)
   let previous=names.get('boat')
   for(const hull of ee.refits){
     const target=objects.get(hull.object)

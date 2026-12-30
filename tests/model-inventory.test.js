@@ -5,6 +5,9 @@ import {INVENTORY_VERSION,inventory,report} from '../tools/check-models.mjs'
 import {catalogue} from '../tools/catalogue.mjs'
 import {hasDamageSmoke} from '../web/damage-fx.js'
 import {hasRuin} from '../web/ruins.js'
+import {fishingModel} from '../web/fishing.js'
+import {frigateLabels} from '../web/frigate-labels.js'
+import {releaseRig} from '../web/rig.js'
 import {wreckModel} from '../web/wrecks.js'
 
 for(const profile of ['EE','AoC']){
@@ -86,7 +89,10 @@ for(const profile of ['EE','AoC']){
     assert.equal(first.missing['ruin-model'],undefined)
     assert.equal(first.missing['damage-smoke'],undefined)
     for(const unit of first.objects.filter(o=>o.kind==='unit')){
-      if(unit.family==='vessel'){
+      if(unit.frigateLevel!==undefined){
+        assert.deepEqual(unit.missing,[])
+        assert.ok(unit.animations.includes('sink'))
+      }else if(unit.family==='vessel'){
         assert.deepEqual(unit.missing.filter(gap=>gap!=='epoch-variants'),[])
         assert.ok(wreckModel(false,0)&&wreckModel(true,0))
         assert.ok(unit.variants?.includes('transport')&&unit.variants?.includes('refit-levels-0-4'))
@@ -107,12 +113,43 @@ for(const profile of ['EE','AoC']){
     assert.match(text,/missing: none/)
     assert.ok(!text.includes('ERROR'))
   })
+
+  test(profile+' warship inventory selects the real models and wrecks across all epochs',async()=>{
+    const {objects,maxEpoch}=inventory(profile)
+    const armed=objects.filter(o=>o.frigateLevel!==undefined)
+    assert.equal(armed.length,11)
+    const firstEpochs=[2,3,4,5,6,7,8,9,10,11,13]
+    for(const [level,from] of firstEpochs.entries()){
+      const ship=armed.find(o=>o.id===frigateLabels[level].id)
+      const raft=level<=1
+      assert.equal(ship.site,'dock')
+      assert.equal(ship.frigateLevel,level)
+      assert.equal(ship.family,raft?'war-raft':'frigate')
+      assert.deepEqual(ship.epochs,Array.from({length:maxEpoch-from+1},(_,i)=>from+i))
+      assert.equal(ship.builder,raft?'warRaft':'frigate')
+      assert.equal(ship.wreckBuilder,raft?'raftWreck':'frigateWreck')
+      for(const [path,builder] of [[ship.module,ship.builder],[ship.wreckModule,ship.wreckBuilder]]){
+        const model=await import('../'+path)
+        assert.equal(typeof model[builder],'function',ship.id+' '+path)
+      }
+      const node=fishingModel('boat',0x4398cc,false,0,ship.from,true,ship.frigateLevel)
+      const wreck=wreckModel(false,ship.frigateLevel,true)
+      assert.equal(node.children[0].name,level?'frigate-'+level:'war-raft')
+      assert.equal(wreck.name,level?'frigate-wreck-'+level:'war-raft-wreck')
+      assert.equal(wreck.userData.frigateLevel,level)
+      assert.equal(ship.animations.includes('slinger'),!!node.userData.rider)
+      for(const gear of ['oars','ensign','fore-gun']){
+        assert.equal(ship.animations.includes(gear),!!node.getObjectByName(gear),ship.id+' '+gear)
+      }
+      releaseRig(node)
+    }
+  })
 }
 
 test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
-  assert.match(text,/EE: 92 objects, 22 buildings, 70 units, 538 epoch rows/)
-  assert.match(text,/AoC: 93 objects, 22 buildings, 71 units, 590 epoch rows/)
+  assert.match(text,/EE: 103 objects, 22 buildings, 81 units, 625 epoch rows/)
+  assert.match(text,/AoC: 104 objects, 22 buildings, 82 units, 688 epoch rows/)
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])

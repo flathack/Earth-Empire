@@ -1,6 +1,6 @@
 //! Native audit of project-owned data. No input from local research is bundled.
 use earth_sim::{
-    abilities, faith, fishing, forts, harvest, medicine, orbit, progression, shipyard, siege,
+    abilities, faith, fishing, forts, harvest, medicine, navy, orbit, progression, shipyard, siege,
     transport,
 };
 use serde::Deserialize;
@@ -225,12 +225,67 @@ impl Catalogue {
         pairs
     }
 
+    fn check_frigates(&self, max: u8) -> Result<(), String> {
+        let fleet: BTreeMap<_, _> = self
+            .units
+            .iter()
+            .filter(|u| u.site.0 == "dock" && u.id.0 != "boat")
+            .map(|u| (u.id.0.as_str(), u))
+            .collect();
+        if fleet.len() != navy::frigate_count() as usize {
+            return Err("invalid frigate count".into());
+        }
+        let price = Cost {
+            wood: navy::raft_wood(),
+            iron: navy::raft_iron(),
+            ..Cost::default()
+        };
+        let mut previous = None;
+        for level in 0..navy::frigate_count() {
+            let id = if level == 0 {
+                "warRaft".to_owned()
+            } else {
+                format!("frigate-{level}")
+            };
+            let ship = fleet
+                .get(id.as_str())
+                .ok_or_else(|| format!("missing frigate {id}"))?;
+            let cost = navy::frigate_cost(level);
+            let valid_upgrade = match &ship.upgrade {
+                None => level == 0,
+                Some(step) => {
+                    level != 0
+                        && step.ticks == navy::frigate_ticks(level)
+                        && step.price
+                            == Cost {
+                                wood: cost,
+                                iron: cost,
+                                ..Cost::default()
+                            }
+                }
+            };
+            if u32::from(ship.object.0) != navy::frigate_object(level)
+                || u32::from(ship.family.0) != navy::frigate_family(level)
+                || u32::from(ship.from) != navy::frigate_epoch(level)
+                || ship.to != max
+                || ship.price != price
+                || ship.ticks != navy::raft_ticks()
+                || ship.previous.as_ref() != previous
+                || !valid_upgrade
+            {
+                return Err(format!("invalid frigate {id}"));
+            }
+            previous = Some(&ship.id);
+        }
+        Ok(())
+    }
+
     fn check(&self) -> Result<(), String> {
         let (max, families) = match self.profile {
             Profile::EE => (14, 55),
             Profile::AoC => (15, 60),
         };
-        if self.version != 2
+        if self.version != 3
             || self.ages.len() != max as usize
             || self.units.is_empty()
             || self.research.is_empty()
@@ -761,6 +816,7 @@ impl Catalogue {
                 return Err(format!("invalid age {}", age.epoch));
             }
         }
+        self.check_frigates(max)?;
         let boat = self
             .units
             .iter()

@@ -11,11 +11,27 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 22 buildings, 66 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 22 buildings, 67 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 22 buildings, 77 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 22 buildings, 78 units, 98 technologies, 15 ages/)
 // These independent fixtures catch accidental changes shared by the Rust
 // auditor and the WASM-backed projection, in particular the AT currency swap.
 for(const cat of source){
+  const fleet=cat.units.filter(u=>u.site==='dock'&&u.id!=='boat')
+  assert.equal(fleet.length,11)
+  const ids=[242,253,252,324,255,205,249,258,193,246,234]
+  const epochs=[2,3,4,5,6,7,8,9,10,11,13]
+  for(const [level,hull] of fleet.entries()){
+    const cost=[0,20,25,35,40,45,55,60,65,75,85][level]
+    assert.equal(hull.id,level?'frigate-'+level:'warRaft')
+    assert.equal(hull.previous,fleet[level-1]?.id)
+    assert.equal(hull.family,9)
+    assert.equal(hull.object,ids[level])
+    assert.equal(hull.from,epochs[level])
+    assert.equal(hull.to,cat.profile==='EE'?14:15)
+    assert.deepEqual(hull.price,{wood:125,iron:125})
+    assert.equal(hull.ticks,144)
+    assert.deepEqual(hull.upgrade,level?{price:{wood:cost,iron:cost},ticks:180}:undefined)
+  }
   for(const [ids,price,ticks,upgrades,upgradeTicks] of [
     [['basilisk','serpentine','howitzer','paladin'],{wood:170,iron:170},110,[85,65,160],160],
     [['culverin','bronze-cannon'],{wood:200,iron:175},110,[105],160],
@@ -43,7 +59,26 @@ const religious=c=>c.research.find(r=>r.id==='conversionTarget2')
 const fort=c=>c.research.find(r=>r.id==='fortification6')
 const ram=c=>c.units.find(u=>u.id==='ram')
 const heavy=c=>c.units.find(u=>u.id==='heavy-ram')
+const hull=(cat,id='frigate-10')=>cat.units.find(u=>u.id===id)
 const cases=[
+  [c=>c.version=2,/unsupported/],
+  [c=>c.units=c.units.filter(u=>u.id!=='frigate-10'),/invalid frigate count/],
+  [c=>hull(c).id='frigate-11',/missing frigate/],
+  [c=>hull(c).from=12,/invalid frigate/],
+  [c=>hull(c).to--,/invalid frigate/],
+  [c=>hull(c).family=8,/invalid frigate/],
+  [c=>hull(c).object=65000,/invalid frigate/],
+  [c=>hull(c).site='town',/conflicting upgrade/],
+  [c=>hull(c,'warRaft').price.wood++,/invalid frigate/],
+  [c=>hull(c,'frigate-4').price.iron++,/invalid frigate/],
+  [c=>hull(c,'frigate-6').ticks++,/invalid frigate/],
+  [c=>hull(c).upgrade.price.gold=1,/invalid frigate/],
+  [c=>hull(c).upgrade.price.iron++,/invalid frigate/],
+  [c=>hull(c).upgrade.price.wood++,/invalid frigate/],
+  [c=>hull(c).upgrade.ticks++,/invalid frigate/],
+  [c=>hull(c,'frigate-1').previous='boat',/invalid frigate/],
+  [c=>{delete hull(c).previous;delete hull(c).upgrade},/invalid frigate/],
+  [c=>c.units.push({...hull(c,'warRaft'),id:'frigate-11',object:65000}),/invalid frigate count/],
   [c=>c.units.find(u=>u.id==='basilisk').price.iron++,/invalid siege unit/],
   [c=>c.units.find(u=>u.id==='culverin').price.wood++,/invalid siege unit/],
   [c=>c.units.find(u=>u.id==='bronze-cannon').to=10,/invalid siege unit/],

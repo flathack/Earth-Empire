@@ -3,6 +3,7 @@
 // and reports gaps against the complete per-epoch state set.
 import {pathToFileURL} from 'node:url'
 import {catalogue} from './catalogue.mjs'
+import {frigateLabels} from '../web/frigate-labels.js'
 import {siegeById} from '../web/siege.js'
 import {hasDamageSmoke} from '../web/damage-fx.js'
 import {wonderTypes} from '../web/wonders.js'
@@ -143,8 +144,25 @@ function buildingEpochs(profile){
   }
 }
 
+// The training command stays warRaft. The renderer selects a living
+// hull and its wreck by fleet level, independent of civilian refits.
+function warship(level){
+  const raft=level<=1
+  const animations=['bob','sink']
+  if(level<=4)animations.push('slinger')
+  if(!raft)animations.push(level<=4?'oars':level<=7?'ensign':'fore-gun')
+  return {
+    builder:raft?'warRaft':'frigate',module:raft?'web/war-raft.js':'web/frigate-model.js',
+    wreckBuilder:raft?'raftWreck':'frigateWreck',wreckModule:raft?'web/raft-wreck.js':'web/frigate-wreck.js',
+    epochAware:true,refitAware:true,
+    materials:[level>=8?'steel and team paint':'wood, rope, cloth and team paint','castShadow/receiveShadow'],
+    animations,states:['complete','damaged','destroyed'],
+  }
+}
+
 function unitFamily(unit){
   if(unit.id==='boat')return 'vessel'
+  if(unit.site==='dock')return undefined
   if(unit.site==='siege')return siegeById.get(unit.id)?.gear
   return 'person'
 }
@@ -153,15 +171,15 @@ function entries(profile){
   const cat=catalogue(profile),max=profile==='AoC'?15:14,errors=[]
   const result=[]
   const add=(entry)=>{
-    const meta=families[entry.family]
+    const meta=entry.frigateLevel===undefined?families[entry.family]:warship(entry.frigateLevel)
     if(!meta){errors.push(`Unknown model family ${entry.family} for ${entry.kind} ${entry.id}`);return}
     const missing=[]
     if(entry.epochs.length>1&&!meta.epochAware)missing.push('epoch-variants')
     if(entry.kind==='building'){
       if(!hasDamageSmoke(entry.id))missing.push('damage-smoke')
       if(!hasRuin(entry.id))missing.push('ruin-model')
-    }else if(entry.family==='vessel'){
-      if(!meta.wreckAware)missing.push('wreck-model')
+    }else if(entry.family==='vessel'||entry.frigateLevel!==undefined){
+      if(!meta.wreckAware&&!(meta.wreckBuilder&&meta.wreckModule))missing.push('wreck-model')
       if(!meta.refitAware)missing.push('upgrade-variants')
     }else{
       if(!meta.deathAware)missing.push('death-animation')
@@ -169,6 +187,7 @@ function entries(profile){
     }
     result.push({...entry,builder:meta.builder,module:meta.module,
       materials:meta.materials,animations:meta.animations,states:meta.states,
+      ...(meta.wreckBuilder?{wreckBuilder:meta.wreckBuilder,wreckModule:meta.wreckModule}:{}),
       ...(meta.variants?{variants:meta.variants}:{}),missing})
   }
   const spans=buildingEpochs(profile)
@@ -180,8 +199,10 @@ function entries(profile){
       epochs:Array.from({length:to-from+1},(_,i)=>from+i)})
   }
   for(const u of cat.units){
-    const family=unitFamily(u)
+    const level=frigateLabels.findIndex(hull=>hull.id===u.id)
+    const family=level<0?unitFamily(u):level<=1?'war-raft':'frigate'
     add({kind:'unit',id:u.id,object:u.object,family,site:u.site,from:u.from,to:u.to,
+      ...(level<0?{}:{frigateLevel:level}),
       epochs:Array.from({length:u.to-u.from+1},(_,i)=>u.from+i)})
   }
   for(const [i,refit] of cat.refits.entries()){

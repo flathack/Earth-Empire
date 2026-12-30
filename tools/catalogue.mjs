@@ -8,6 +8,8 @@ import {civic} from '../web/civic.js'
 import {structureID,targetFamily} from '../src/damage.js'
 import {costs,duration} from '../src/sim.js'
 import {kernel} from '../web/kernel.js'
+import {frigates} from '../web/navy.js'
+import {frigateLabels} from '../web/frigate-labels.js'
 import {epochs,advancement} from '../web/epochs.js'
 
 function effect(tech){
@@ -42,9 +44,16 @@ export function catalogue(profile){
   })
   const {list,range,siege}=army(profile)
   validateTiers(siege,endEpoch)
+  // Each refit is optional. The previous hull remains available until
+  // its successor is actually researched, even after an epoch change.
+  const fleet=frigates.map(({object,epoch,price,ticks,upgrade},level)=>unit('dock')({
+    id:frigateLabels[level].id,object,from:epoch,to:endEpoch,price,ticks,
+    previous:frigateLabels[level-1]?.id,upgrade:upgrade??undefined,
+  }))
+  validateTiers(fleet,endEpoch)
   const villager=structureID(profile,'villager')
   return {
-    version:2,profile,buildings,ages,refits,
+    version:3,profile,buildings,ages,refits,
     transport:{id:'transport',base:'boat',site:'dock',price:costs.transport,ticks:duration.transport,
       capacity:kernel.ferry_slots(0),hp:kernel.ferry_hp(0)},
     units:[...list.map(unit('barracks')),...range.map(unit('archery')),...siege.map(unit('siege')),
@@ -52,6 +61,7 @@ export function catalogue(profile){
         from:1,to:endEpoch,price:costs[id],ticks:duration[id]})),
       unit('dock')({id:'boat',object:structureID(profile,'boat'),from:2,to:profile==='EE'?14:15,
         price:costs.boat,ticks:duration.boat}),
+      ...fleet,
       {id:'villager',object:villager,family:targetFamily(villager),site:'town',
         from:1,to:profile==='EE'?14:15,price:costs.villager,ticks:duration.villager}],
     research:technologies.filter(t=>t.epoch<=endEpoch).map(tech=>({
