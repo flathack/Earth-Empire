@@ -2,7 +2,7 @@
 
 [Modellkatalog mit Einzelbildern und Produktionsbriefings](docs/modelle/README.md) · [Externe Modelle einreichen](docs/modelle/lieferung.md)
 
-Beim Gruppenmarsch berechnet Rust die [automatische Aufstellung](docs/umwege.md#automatische-marschziele) und die [acht wählbaren Formationen](docs/umwege.md#gewählte-formationen-und-ausrichtung). Mit gedrückter rechter Maustaste lässt sich die Blickrichtung vor dem Marsch festlegen. Beim [Ausweichen](docs/bewegung.md#nachbarsuche-und-blockaden-in-rust) berücksichtigen Einheiten auch Nachbarn, die bereits im selben Takt gelaufen sind. Bei [Gegenverkehr](docs/bewegung.md#gegenverkehr-auf-der-flussbrücke) teilen sich die Gruppen die Brücke. Die [Wegprüfung](docs/umwege.md#freie-wegsegmente) berücksichtigt frei platzierte Gebäude und den Zugang zum Zielhafen.
+Beim Gruppenmarsch berechnet Rust die [automatische Aufstellung](docs/umwege.md#automatische-marschziele) und die [acht wählbaren Formationen](docs/umwege.md#gewählte-formationen-und-ausrichtung). Mit gedrückter rechter Maustaste lässt sich die Blickrichtung vor dem Marsch festlegen. Beim [Ausweichen](docs/bewegung.md#nachbarsuche-und-blockaden-in-rust) berücksichtigen Einheiten auch Nachbarn, die bereits im selben Takt gelaufen sind. Bei [Gegenverkehr](docs/bewegung.md#gegenverkehr-auf-der-flussbrücke) teilen sich die Gruppen die Brücke. Die [Wegsuche in Rust](docs/umwege.md#a-auf-ebene-und-flusskarte) berücksichtigt frei platzierte Gebäude und den Zugang zum Zielhafen.
 
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Epochen, große Schlachten und eine möglichst fotorealistische Welt mit eigenen Modellen, Texturen und Kampagnen.
 

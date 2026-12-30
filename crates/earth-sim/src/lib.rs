@@ -217,3 +217,14 @@ pub mod tower_transfer;
 
 #[cfg(any(test, target_arch = "wasm32"))]
 mod wreck;
+
+// Two-coordinate Math.hypot for host-compatible movement and transport.
+fn host_length(dx: f64, dz: f64) -> f64 {
+    let scale = dx.abs().max(dz.abs());
+    if scale == 0. {
+        return 0.;
+    }
+    let x = dx / scale;
+    let z = dz / scale;
+    scale * (x * x + z * z).sqrt()
+}

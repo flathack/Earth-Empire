@@ -611,7 +611,7 @@ function graph(buildings,settings){
       if (onMap(node,settings)) nodes.push(node)
     }
   }
-  return {buildings,nodes,river,settings,edges:new Map(),segments:segmentSet(buildings)}
+  return {buildings,nodes,river,settings,segments:segmentSet(buildings)}
 }
 
 function clear(nav,a,b) {
@@ -619,64 +619,17 @@ function clear(nav,a,b) {
   return nav.segments.clear(a,b,nav.river)
 }
 
-// A* with lazy adjacency. Open nodes are iterated in insertion order, giving
-// stable tie breaks even when rebuilding the cache after a save/load.
 function route(nav,start,end,permit) {
   if(isGenerated(nav.settings)){
     const blocks=nav.buildings.filter(b=>b!==end&&b!==end.dock).map(b=>[b.x,b.z,radius(b)])
     return terrainPath(nav.settings,start,end,false,blocks,permit?.followers,permit?.completed)
   }
-  const open=new Set([start]), cost=new Map([[start,0]]), previous=new Map()
-  while (open.size) {
-    let next, best=Infinity
-    for (const node of open) {
-      const estimate=cost.get(node)+distance(node,end)
-      if (estimate<best) { next=node; best=estimate }
-    }
-    open.delete(next)
-    if (clear(nav,next,end)) {
-      const path=[]
-      for (let n=next;n!==start;n=previous.get(n)) path.push({x:n.x,z:n.z})
-      return path
-    }
-    let edges=nav.edges.get(next)
-    if (!edges) {
-      edges=nav.nodes.filter(n=>n!==next && clear(nav,next,n))
-      if (next!==start) nav.edges.set(next,edges)
-    }
-    for (const node of edges) {
-      const g=cost.get(next)+distance(next,node)
-      if (g>=(cost.get(node)??Infinity)) continue
-      previous.set(node,next)
-      cost.set(node,g)
-      open.add(node)
-    }
-  }
-  return null
+  return nav.segments.route(nav.nodes,start,end,nav.river)
 }
 
-// An idle unit blocks a waypoint. Hand the entire local graph to earth-sim
-// and copy just the chosen nodes into the saved order.
 function detour(nav,start,end){
   if(isGenerated(nav.settings))return route(nav,start,end)
-  const count=1+nav.nodes.length
-  const ptr=kernel.detour_buffer(count,nav.buildings.length)
-  const data=new Float64Array(kernel.memory.buffer,ptr,2*count+3*nav.buildings.length)
-  let i=0
-  for(const p of [start,...nav.nodes]){
-    data[i++]=p.x
-    data[i++]=p.z
-  }
-  for(const b of nav.buildings){
-    data[i++]=b.x
-    data[i++]=b.z
-    data[i++]=radius(b)
-  }
-  const length=kernel.detour_path(count,end.x,end.z,nav.river)
-  if(length<0)return null
-  // The search can grow WASM memory, invalidating the input view.
-  const path=new Float64Array(kernel.memory.buffer,ptr,length)
-  return Array.from(path,index=>({...nav.nodes[index]}))
+  return nav.segments.route(nav.nodes,start,end,nav.river,true)
 }
 
 function approach(nav,unit,target,reach,permits) {

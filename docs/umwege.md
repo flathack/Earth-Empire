@@ -208,4 +208,12 @@ Für direkte Wege, Bauränder und Umwege prüft `earth-sim` den kürzesten Absta
 
 Die Simulation wählt pro Spieler die Hindernisse aus, einschließlich eigener Baupläne und gesperrter Tore. Nur das Zielobjekt selbst und der zum Anlaufpunkt gehörende Hafen dürfen bei dieser Prüfung entfallen. Ein zweites Gebäude an derselben Stelle blockiert weiterhin. Beim Wechsel zwischen Spielern, Räumen und lokalen Umwegen lädt der Server die passenden Hindernisse in den WASM-Puffer. Änderungen an Position oder Radius führen beim nächsten Graphabruf zum Neuaufbau, auch beim Umbau einer Mauer zum Tor.
 
-Nach `npm run build:kernel` prüfen `node --test tests/segments.test.js` und `cargo test -p earth-sim navigation::` die Grenzfälle. Die Suche auf Ebene und Flusskarte verwaltet ihre offenen Knoten und Kanten weiterhin in JavaScript.
+Nach `npm run build:kernel` prüfen `node --test tests/segments.test.js` und `cargo test -p earth-sim navigation::` die Grenzfälle.
+
+## A* auf Ebene und Flusskarte
+
+Seit #377 verwaltet Rust offene Knoten, Wegkosten, Vorgänger und die Sichtverbindungen zwischen Hindernissen. JavaScript bestimmt noch die Hindernisliste pro Spieler und erzeugt die geordneten Stützpunkte an Gebäuden und Ufern. Der Kern behält bei Gleichstand die Reihenfolge der Aufnahme in die offene Liste. Normale Wege verwenden die skalierte Distanz wie bei `Math.hypot` in V8. Lokales Ausweichen behält die bisherige Rust-Rundung. Der Test in `tests/segments.test.js` zeigt einen Fall, in dem das die Seite des Umwegs entscheidet.
+
+Pro WASM-Instanz wird nur der zuletzt benutzte feste Graph zwischengespeichert. Jede Änderung der Knoten, Hindernisse oder Flussregel verwirft die Kanten. Start und Ziel bleiben auftragsspezifisch. Der Speicher für Kantenmarkierungen ist auf 16 MiB begrenzt. Bei über 4.096 festen Knoten prüft die Suche die Kanten direkt.
+
+Der Vergleich mit b98f19d ergab bei 4.000 Aufträgen auf 200 Graphen identische Wegpunktfolgen, einschließlich 858 Umwegen und 948 unerreichbaren Zielen. Auch 80 Aufträge auf vier Graphen mit 50, 60, 70 und 80 Gebäuden stimmten überein. Das sind synthetische Prüfungen der Wegwahl, keine Bildratenmessung.

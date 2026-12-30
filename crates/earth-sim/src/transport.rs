@@ -214,15 +214,7 @@ pub extern "C" fn shore_offset(attempt: u32) -> f64 {
 
 // Match the two-argument V8 Math.hypot used by transport revisions 1–2.
 // A one-bit difference at a tangent can shift every passenger by a slot.
-fn length(dx: f64, dz: f64) -> f64 {
-    let scale = dx.abs().max(dz.abs());
-    if scale == 0. {
-        return 0.;
-    }
-    let x = dx / scale;
-    let z = dz / scale;
-    scale * (x * x + z * z).sqrt()
-}
+use crate::host_length as length;
 
 /// Plan a complete landing without mutating cargo.
 pub fn landing(

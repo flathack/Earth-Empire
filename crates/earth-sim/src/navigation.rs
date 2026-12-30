@@ -57,6 +57,78 @@ pub fn detour(
     obstacles: &[Obstacle],
     river: bool,
 ) -> Option<Vec<usize>> {
+    search(points, goal, obstacles, river, [usize::MAX; 2], None)
+}
+
+/// Directed visibility between fixed nodes only. The start and destination
+/// change with every order. Cache one graph and allocate its rows lazily.
+#[derive(Default)]
+pub struct RouteCache {
+    nodes: Vec<Point>,
+    obstacles: Vec<Obstacle>,
+    river: bool,
+    rows: Vec<Vec<u8>>,
+}
+
+impl RouteCache {
+    /// Index zero is the moving start. Skip target rows only on the last leg.
+    pub fn route(
+        &mut self,
+        points: &[Point],
+        goal: Point,
+        obstacles: &[Obstacle],
+        river: bool,
+        skip: [usize; 2],
+    ) -> Option<Vec<usize>> {
+        let nodes = points.get(1..)?;
+        if self.river != river || self.nodes != nodes || self.obstacles != obstacles {
+            self.river = river;
+            self.nodes = nodes.to_vec();
+            self.obstacles = obstacles.to_vec();
+            self.rows = vec![Vec::new(); nodes.len()];
+        }
+        search(points, goal, obstacles, river, skip, Some(self))
+    }
+
+    fn visible(&mut self, from: usize, to: usize) -> bool {
+        // At most 16 MiB of edge flags, even on very large maps.
+        let check = || {
+            clear(
+                self.nodes[from],
+                self.nodes[to],
+                &self.obstacles,
+                self.river,
+            )
+        };
+        if self.nodes.len() > 4096 {
+            return check();
+        }
+        let row = &mut self.rows[from];
+        if row.is_empty() {
+            row.resize(self.nodes.len(), 0);
+        }
+        if row[to] == 0 {
+            row[to] = if check() { 1 } else { 2 };
+        }
+        row[to] == 1
+    }
+}
+
+fn search(
+    points: &[Point],
+    goal: Point,
+    obstacles: &[Obstacle],
+    river: bool,
+    skip: [usize; 2],
+    mut cache: Option<&mut RouteCache>,
+) -> Option<Vec<usize>> {
+    // Existing local detours used Rust hypot. Ordinary paths used V8's
+    // scaled distance. Keep both roundings for saved games.
+    let length = if cache.is_some() {
+        |a: Point, b: Point| crate::host_length(a[0] - b[0], a[1] - b[1])
+    } else {
+        distance
+    };
     points.first()?;
     if points.iter().flatten().chain(&goal).any(|n| !n.is_finite()) {
         return None;
@@ -70,7 +142,7 @@ pub fn detour(
         let mut best = 0;
         let mut score = f64::INFINITY;
         for (i, &node) in open.iter().enumerate() {
-            let estimate = cost[node] + distance(points[node], goal);
+            let estimate = cost[node] + length(points[node], goal);
             if estimate < score {
                 best = i;
                 score = estimate;
@@ -79,7 +151,7 @@ pub fn detour(
         let current = open.remove(best);
         queued[current] = false;
         let from = points[current];
-        if clear(from, goal, obstacles, river) {
+        if segment_clear(from, goal, obstacles, river, skip) {
             let mut path = Vec::new();
             let mut i = current;
             while i != 0 {
@@ -89,8 +161,15 @@ pub fn detour(
             return Some(path);
         }
         for (i, &to) in points.iter().enumerate().skip(1) {
-            let next = cost[current] + distance(from, to);
-            if next >= cost[i] || !clear(from, to, obstacles, river) {
+            let next = cost[current] + length(from, to);
+            if next >= cost[i] {
+                continue;
+            }
+            let visible = match cache.as_deref_mut() {
+                Some(graph) if current != 0 => graph.visible(current - 1, i - 1),
+                _ => clear(from, to, obstacles, river),
+            };
+            if !visible {
                 continue;
             }
             cost[i] = next;
@@ -109,6 +188,7 @@ mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
+        static GRAPH: RefCell<RouteCache> = RefCell::new(RouteCache::default());
         static BLOCKS: RefCell<Vec<Obstacle>> = const {RefCell::new(Vec::new())};
         static DATA: RefCell<Vec<f64>> = const {RefCell::new(Vec::new())};
     }
@@ -134,26 +214,36 @@ mod wasm {
         BLOCKS.with_borrow(|rows| segment_clear([x, z], [u, v], rows, river, [goal, dock]))
     }
 
-    // One synchronous call per blocked waypoint. The buffer holds the start,
-    // the graph nodes and the obstacles. Reuse its prefix for the result.
+    // One synchronous search. The result overwrites the point buffer.
     #[unsafe(no_mangle)]
-    pub extern "C" fn detour_buffer(points: usize, obstacles: usize) -> *mut f64 {
+    pub extern "C" fn route_buffer(count: usize) -> *mut f64 {
         DATA.with_borrow_mut(|data| {
-            data.resize(2 * points + 3 * obstacles, 0.);
+            data.resize(2 * count, 0.);
             data.as_mut_ptr()
         })
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn detour_path(count: usize, x: f64, z: f64, river: bool) -> i32 {
+    pub extern "C" fn route_path(
+        x: f64,
+        z: f64,
+        river: bool,
+        goal: usize,
+        dock: usize,
+        local: bool,
+    ) -> i32 {
         DATA.with_borrow_mut(|data| {
-            let (points, obstacles) = data.split_at(2 * count);
-            let Some(path) = detour(
-                points.as_chunks::<2>().0,
-                [x, z],
-                obstacles.as_chunks::<3>().0,
-                river,
-            ) else {
+            let points = data.as_chunks::<2>().0;
+            let path = BLOCKS.with_borrow(|blocks| {
+                if local {
+                    detour(points, [x, z], blocks, river)
+                } else {
+                    GRAPH.with_borrow_mut(|graph| {
+                        graph.route(points, [x, z], blocks, river, [goal, dock])
+                    })
+                }
+            });
+            let Some(path) = path else {
                 return -1;
             };
             for (dst, &index) in data.iter_mut().zip(&path) {
@@ -167,6 +257,33 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn equal_routes_keep_insertion_order_and_refresh_visibility() {
+        let mut graph = RouteCache::default();
+        let mut nodes = [[-6., 0.], [-3., 3.], [-3., -3.], [3., 3.], [3., -3.]];
+        let goal = [6., 0.];
+        let house = [0., 0., 1.65];
+        let skip = [usize::MAX; 2];
+        for _ in 0..2 {
+            assert_eq!(
+                graph.route(&nodes, goal, &[house], false, skip),
+                Some(vec![3, 1])
+            );
+        }
+        let blocked = [house, [0., 3., 1.]];
+        assert_eq!(
+            graph.route(&nodes, goal, &blocked, false, skip),
+            Some(vec![4, 2])
+        );
+        nodes[4] = [0., 0.];
+        assert_eq!(graph.route(&nodes, goal, &blocked, false, skip), None);
+        nodes[0] = [5., 0.];
+        assert_eq!(
+            graph.route(&nodes, goal, &blocked, false, skip),
+            Some(vec![])
+        );
+    }
 
     #[test]
     fn destination_exceptions_are_local_to_obstacle_rows() {
