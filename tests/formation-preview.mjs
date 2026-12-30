@@ -10,7 +10,8 @@ try{
   for(const profile of ['EE','AoC']){
     const page=await browser.newPage({viewport:{width:1280,height:800}})
     const errors=[]
-    let state
+    let state,recording=false,confirmed
+    const workers=()=>state.entities.filter(e=>e.owner===0&&e.type==='villager')
     page.on('pageerror',e=>errors.push(e.message))
     // Observe the actual preview passed to the renderer before releasing
     // the mouse. Neither the order packet nor the returned slots change.
@@ -23,7 +24,16 @@ try{
     })
     page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
       const packet=JSON.parse(payload)
-      if(packet.type==='state')state=packet.game
+      if(packet.type==='state'){
+        state=packet.game
+        // Capture the first complete server order even if mouse.up is still
+        // waiting for a slow renderer and several snapshots arrive together.
+        if(recording&&!confirmed){
+          const group=workers()
+          if(group.length===4&&group.every(w=>w.order?.facing!==undefined))
+            confirmed=group.map(({order:{x,z,facing}})=>({x,z,facing}))
+        }
+      }
       if(packet.type==='error')errors.push(packet.message)
     }))
     await page.goto(origin+'/?profile='+profile+'&room=shape-'+profile+'-'+Date.now()+(process.env.LITE?'&lite=1&fps=2':''))
@@ -33,7 +43,6 @@ try{
     await page.mouse.down()
     await page.mouse.move(670,405,{steps:6})
     await page.mouse.up()
-    const workers=()=>state.entities.filter(e=>e.owner===0&&e.type==='villager')
     assert.equal(workers().length,4)
     async function until(fn){
       const end=Date.now()+10000
@@ -49,16 +58,18 @@ try{
       await page.evaluate(()=>delete window.previewSlots)
       // Circle and outward share coordinates. A second order at the same
       // spot may finish before the next snapshot, so alternate destinations.
-      const y=index%2?460:320
-      await page.mouse.move(820,y)
+      const y=index%2?470:285
+      await page.mouse.move(940,y)
       await page.mouse.down({button:'right'})
-      await page.mouse.move(865,y-125,{steps:4})
+      await page.mouse.move(985,y-125,{steps:4})
       const preview=await page.evaluate(()=>window.previewSlots)
       assert.equal(preview.length,4)
+      confirmed=undefined
+      recording=true
       await page.mouse.up({button:'right'})
-      await until(()=>workers().every(w=>w.order?.facing!==undefined))
-      const actual=workers().map(({order:{x,z,facing}})=>({x,z,facing}))
-      assert.deepEqual(actual,preview,profile+' '+kind)
+      await until(()=>confirmed)
+      recording=false
+      assert.deepEqual(confirmed,preview,profile+' '+kind)
       await page.click('#stop')
       await until(()=>workers().every(w=>!w.order))
     }

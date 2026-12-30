@@ -159,7 +159,7 @@ Für Reihen und Keile zentriert der Kern die gesamte Gruppe. Auf der Brücke ble
 
 Der [Vergleich](../tests/formation-compat.test.js) prüft 1.125.600 Tripel aus X, Z und Blickrichtung. Er enthält alle acht Varianten, jede Gruppengröße bis 200 und sieben Zielkonstellationen einschließlich 1024-m-Karte. Die Werte stimmten unter Node 24 im Container und Node 26 lokal bitgenau mit 6ff9377 überein. Drei früher gespeicherte Flusspartien erreichten bei Takt 139, 155 und 174 wieder ihre ursprünglichen Prüfsummen. Eine allgemeine Gleichheit aller JavaScript-Engines ist damit nicht belegt.
 
-Der [Browsertest](../tests/formation-preview.mjs) beobachtet den Rückgabewert der Vorschau vor dem Loslassen der Maustaste. Er vergleicht ihn bei vier Bürgern und freier Zielfläche mit jeder vom Server bestätigten Position und Blickrichtung. Beide Profile durchlaufen alle acht Varianten.
+Der [Browsertest](../tests/formation-preview.mjs) beobachtet den Rückgabewert der Vorschau vor dem Loslassen der Maustaste. Er vergleicht ihn bei vier Bürgern und freier Zielfläche mit jeder vom Server bestätigten Position und Blickrichtung. Beide Profile durchlaufen alle acht Varianten. Der Test hält direkt beim Empfang des ersten vollständigen Marschauftrags alle vier Zielpunkte mit Blickrichtung fest. So bleiben die Werte prüfbar, wenn der Browser erst nach Ankunft einzelner Bürger auf die Mausfreigabe reagiert (#379).
 
 ```sh
 npm run build:kernel
