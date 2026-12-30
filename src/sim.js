@@ -1,5 +1,5 @@
 import {operationalDock} from '../web/shipyard.js'
-import {setBehaviour,automaticPost,retreat,contactAction} from './behaviour.js'
+import {setBehaviour,automaticPost,retreat,chooseContact} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
 import {planWall,defend,openGate} from './forts.js'
 import {fortScale,fortIshtar,fortAvailable,fortLatest,fortSpec,fortSupported,isFort} from '../web/forts.js'
@@ -16,7 +16,6 @@ import {startingMap,generatedMap} from './plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {mutual,coalitionWinner} from '../web/diplomacy.js'
 import {transferTribute,resources} from '../web/tribute.js'
-import {seesContact} from './visibility.js'
 import {formations} from '../web/formations.js'
 import {hasRiver,hasWater,isGenerated,landPoint,landSegment,terrainPath} from '../web/terrain-rules.js'
 import {marchSlots} from '../web/march.js'
@@ -755,32 +754,13 @@ export function effectiveRange(game,e,weapon){
 function engage(game,e,zones,nav,grid){
   const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
   const range=effectiveRange(game,e,weapon)
-  let target,best=Infinity,intercept=false
-  for(const other of game.entities){
-    if(!hostile(game,e.owner,other.owner)||!other.hp||other.planned)continue
-    const d=(other.x-e.x)**2+(other.z-e.z)**2
-    const home=e.order.guard?(other.x-e.order.x)**2+(other.z-e.order.z)**2:0
-    if(e.order.automatic){
-      const locked=e.behaviour==='aggressive'&&other.id===e.order.target
-      if(!locked&&d>=best)continue
-      const action=contactAction(game,e,other,d,home,kernel.weapon_reach(range,radius(other)))
-      if(!action||!hit(game,e,other))continue
-      target=other
-      best=d
-      intercept=action===2
-      if(locked)break
-      continue
-    }
-    const rank=kernel.march_rank(!!e.order.guard,d,home,kernel.weapon_reach(range,radius(other)))
-    if(rank>=best||!seesContact(e,other,0,game.settings,game.forts)||!hit(game,e,other))continue
-    target=other
-    best=d
-  }
+  const choice=chooseContact(game,e,range,hostile,other=>hit(game,e,other))
+  const target=choice?.target
   if((e.order.guard||e.order.automatic)&&target?.id!==e.order.target)delete e.order.path
   if(!target){delete e.order.target;return false}
   e.order.target=target.id
   const reach=kernel.weapon_reach(range,radius(target))
-  if(e.order.automatic?intercept:e.order.guard&&best>(reach+1e-8)**2){
+  if(choice.intercept){
     const {x,z,order}=e
     approach(nav,e,target,reach)
     // An unreachable contact must not cancel the guard post.
