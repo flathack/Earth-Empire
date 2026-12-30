@@ -3,7 +3,7 @@ import {kernel} from './kernel.js'
 import {hasRiver,isGenerated,terrainSite,landing} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
 import {wonders,isWonder} from './wonders.js'
-import {forts,fortLatest,isFort,fortSpec,fortRefund,fortCosts} from './forts.js'
+import {forts,fortLatest,fortSupported,isFort,fortSpec,fortRefund,fortCosts} from './forts.js'
 export const buildings={
   ...forts,
   ...Object.fromEntries(Object.entries(wonders).map(([kind,[,metal]])=>
@@ -56,6 +56,8 @@ export function footprint(e){
   return e.owner===-1?.8:.35
 }
 
+const isWalker=e=>['priest','prophet','villager','soldier'].includes(e.type)
+
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
 export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity){
@@ -80,7 +82,7 @@ export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity
     if(!e.hp||e.planned&&e.owner!==owner)continue
     // Neighbours within a single validated chain share masonry.
     if(type==='wall'&&e.type==='wall'&&e.id>=chainStart)continue
-    const unit=['priest','prophet','villager','soldier'].includes(e.type)
+    const unit=isWalker(e)
     if(unit&&(type==='farm'||e.owner===owner))continue
     if(kernel.site_overlaps(e.x-x,e.z-z,radius,footprint(e),unit))return {error:'occupied'}
   }
@@ -89,28 +91,22 @@ export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity
 
 // A converted arch shares masonry with its two immediate neighbours.
 // All other obstacles still count. Never relocate a unit for a conversion.
-export function gateSite(game,wall){
-  const built=e=>e.type==='wall'&&e.owner===wall.owner&&e.hp>0&&!e.planned&&!e.buildLeft
-  if(![3,4].includes(game.forts)||!built(wall))return false
-  const nearby=game.entities.filter(e=>e.id!==wall.id&&built(e)&&
-    Math.hypot(e.x-wall.x,e.z-wall.z)<=4.00001)
-  if(nearby.length<4)return false
-  for(const axis of nearby){
-    const dx=axis.x-wall.x,dz=axis.z-wall.z
-    let mask=0
-    const joints=new Set([wall.id])
-    for(const other of nearby){
-      const slot=kernel.gate_slot(game.forts,dx,dz,other.x-wall.x,other.z-wall.z)
-      if(slot&mask)return false
-      mask|=slot
-      if(slot===2||slot===4)joints.add(other.id)
-    }
-    if(mask!==15)continue
-    const obstacles=game.entities.filter(e=>!joints.has(e.id))
-    if(obstacles.some(e=>e.hp&&e.owner===wall.owner&&
-      ['villager','soldier','priest','prophet'].includes(e.type)&&
-      kernel.site_overlaps(e.x-wall.x,e.z-wall.z,footprint({type:'gate'}),footprint(e),true)))return false
-    return !checkSite(obstacles,wall.owner,'gate',wall,game.settings).error
+export const gateSite=(game,wall)=>gateStatus(game,wall)==='ready'
+export function gateStatus(game,wall){
+  if(!fortSupported(game.forts)||wall.type!=='wall'||!(wall.hp>0)||wall.planned||wall.buildLeft)return 'invalid'
+  // Check terrain at the larger gate footprint before borrowing WASM memory.
+  if(checkSite([],wall.owner,'gate',wall,game.settings).error)return 'terrain'
+  const ptr=kernel.gate_buffer(game.entities.length)
+  const rows=new Float64Array(kernel.memory.buffer,ptr,game.entities.length*4)
+  let i=0
+  for(const e of game.entities){
+    if(e.id===wall.id||!e.hp||e.planned&&e.owner!==wall.owner)continue
+    const built=e.type==='wall'&&e.owner===wall.owner&&e.hp>0&&!e.planned&&!e.buildLeft
+    rows[i++]=e.x-wall.x
+    rows[i++]=e.z-wall.z
+    rows[i++]=footprint(e)
+    rows[i++]=built?2:isWalker(e)?1:0
   }
-  return false
+  const status=kernel.gate_site(game.forts,footprint({type:'gate'}),i/4)
+  return ['ready','line','unit','occupied'][status]??'invalid'
 }

@@ -79,9 +79,16 @@ try{
   }
   const center=walls(games[0])[2]
   const beforeGate=games[0].players[0]
-  await a.mouse.click(729,400)
   const convert=a.locator('[data-command=openGate]')
-  await convert.waitFor({timeout:5000})
+  await a.mouse.click(818,400)
+  await convert.waitFor({timeout:connectTimeout})
+  assert.ok(await convert.isDisabled())
+  assert.match(await convert.getAttribute('title'),profile==='EE'?/fünf fertigen/:/five completed/)
+  await convert.hover()
+  await a.locator('#action-help').getByText(/fünf fertigen|five completed/).waitFor({timeout:connectTimeout})
+  await snap('end')
+  await a.mouse.click(729,400)
+  await a.locator('[data-command=openGate]:enabled').waitFor({timeout:connectTimeout})
   assert.match(await convert.textContent(),profile==='EE'?/kostenlos/:/free/)
   await convert.click()
   await until(()=>games[0].entities.some(e=>e.id===center.id&&e.type==='gate'))
