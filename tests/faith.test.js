@@ -4,7 +4,7 @@ import {command,step,createGame} from '../src/sim.js'
 import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
 import {updateVision,playerView,canTarget} from '../src/visibility.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
-import {invocationStatus,invocationTarget,templeResearch,specialists,faithRange,faithHealth,templeRadius} from '../web/faith.js'
+import {fortitudeDelay,invocationStatus,invocationTarget,templeResearch,specialists,faithRange,faithHealth,templeRadius} from '../web/faith.js'
 import {population} from '../web/population.js'
 import {templeModel} from '../web/temple.js'
 import {footprint} from '../web/construction.js'
@@ -430,4 +430,51 @@ for(const profile of ['EE','AoC'])test(profile+' invocation preview matches serv
   }
   assert.equal(status().reason,'')
   assert.equal(order(game,unit,'invoke',target),null)
+})
+
+test('AoC Fortitude IV forecast follows the same pulse as research, including queued work',()=>{
+  const {game,site,p}=setup('AoC',15)
+  const priest=train(game,'priest'),prophet=train(game,'prophet')
+  priest.hp=71
+  prophet.hp=98
+  prophet.power=0
+  const data=start(game,site,'research',{kind:'priestHp5'})
+  const research={type:'research',ids:[site.id],kind:'prophetHp4'}
+  assert.equal(command(game,0,research),null)
+  recordOrder(data,0,2,research)
+  const status=()=>{
+    const view=playerView(game,0,data.fog[0])
+    return invocationStatus(view.players[0],prophet,'volcano',game.tick,'en',fortitudeDelay(view,0))
+  }
+  assert.equal(fortitudeDelay(game,0),60)
+  assert.equal(fortitudeDelay(game,1),0)
+  assert.match(status().title,/Ready in 35 s/)
+  for(let elapsed=0;elapsed<350;elapsed++){
+    assert.equal(status().wait,350-elapsed)
+    if(elapsed===59){
+      const saved=JSON.parse(JSON.stringify(data))
+      checkSave(saved)
+      step(saved.game)
+      step(game)
+      assert.equal(checksum(saved.game),checksum(game))
+      assert.equal(prophet.power,13)
+      assert.deepEqual([priest.hp,prophet.hp],[77,106])
+    }else step(game)
+  }
+  assert.equal(prophet.power,100)
+  assert.equal(status().wait,0)
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+})
+
+test('AoC forecast drops cancelled research and waits for potentially blocked training',()=>{
+  const {game,site}=setup('AoC',15)
+  assert.equal(order(game,site,'research',{kind:'prophetHp4'}),null)
+  assert.equal(fortitudeDelay(game,0),30)
+  assert.equal(order(game,site,'cancel',{kind:'prophetHp4'}),null)
+  assert.equal(fortitudeDelay(game,0),0)
+  assert.equal(order(game,site,'train',{kind:'priest'}),null)
+  assert.equal(order(game,site,'research',{kind:'prophetHp4'}),null)
+  assert.equal(fortitudeDelay(game,0),0)
+  run(game,90)
+  assert.equal(fortitudeDelay(game,0),30)
 })

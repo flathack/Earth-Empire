@@ -47,7 +47,7 @@ import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarri
 import {catalogue,productionOptions,canBuildRange,canBuildStable} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {fireClass,wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,rangeLabel,templeTraining,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
+import {fireClass,wardAt,targetedSpell,statusSpell,hurricaneOf,invocationTarget,invocationStatus,fortitudeDelay,faithHealth,faithLabel,rangeLabel,templeTraining,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {thirdWord,citizenRange,hasBonus,modified,troopTraining,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
@@ -627,6 +627,8 @@ const spellHints={
   plague:{de:'Eine Landtruppe · Ansteckend',en:'One land unit · Contagious'}
 }
 function refreshInvocations(player,unit){
+  if(!invocationButtons.size)return
+  const researchLeft=fortitudeDelay(game,unit.owner)
   for(const [kind,button] of invocationButtons){
     if(kind==='hurricane'&&hurricaneOf(game,unit)){
       button.title=lang==='de'?'Freie Wasserstrecke wählen · Keine Energiekosten':'Choose a clear water course · No energy cost'
@@ -634,7 +636,7 @@ function refreshInvocations(player,unit){
       button.disabled=false
       continue
     }
-    const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang)
+    const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang,researchLeft)
     const title=game.faith>=3?details+' · '+spellHints[kind][lang]+
       (lang==='de'?' · Auch eigene und verbündete Ziele':' · Includes own and allied targets'):details
     if(button.title===title)continue

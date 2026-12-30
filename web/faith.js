@@ -114,9 +114,25 @@ export function invocationTarget(game,unit,point,kind=point.kind){
     near(unit,point,faithRange(game.players[unit.owner],unit.type))&&!wardAt(game,unit.owner,point)
 }
 
-export function invocationStatus(player,unit,kind,tick,lang){
+// Training can stall at a blocked exit. Only preceding research has
+// a predictable completion time. Read the selected owner's queues only.
+export function fortitudeDelay(game,owner){
+  if(game.settings?.profile!=='AoC'||game.players[owner]?.epoch!==15)return 0
+  for(const site of game.entities){
+    if(site.owner!==owner||site.type!=='temple'||!site.hp||!site.queue?.length)continue
+    let delay=0
+    for(const job of site.queue){
+      if(specialist(job.kind))break
+      delay+=job.left
+      if(job.kind==='prophetHp4')return delay
+    }
+  }
+  return 0
+}
+
+export function invocationStatus(player,unit,kind,tick,lang,researchLeft=0){
   const f=patterns[kind]
-  const wait=kernel.invocation_wait(unit.power,faithRank(player,'prophetHp'),unit.cooldown,tick,disasters.indexOf(kind))
+  const wait=kernel.invocation_wait_with_research(unit.power,faithRank(player,'prophetHp'),unit.cooldown,tick,disasters.indexOf(kind),researchLeft)
   const missing=Math.max(0,f.cost-unit.power)
   const de=lang==='de'
   const reason=[
