@@ -54,3 +54,31 @@ test('all seven crowns curve around their branch tips and share the Rust leaf te
   }
   assert.equal(forms.size,7)
 })
+
+test('each climate shares its own leaf map and maintains a distinct silhouette at both distances',()=>{
+  const maps=[0,1,2].map(c=>treeCrown(0,c).canopy.material.map)
+  assert.equal(new Set(maps).size,3)
+  for(const climate of [1,2]){
+    assert.notDeepEqual(maps[climate].image.data,maps[0].image.data)
+    for(let id=0;id<7;id++){
+      const {canopy,tips}=treeCrown(id,climate)
+      assert.equal(canopy.material.map,maps[climate])
+      const tree=new T.Group()
+      tree.add(canopy,treeWood(id,tips,climate))
+      for(const distance of [120,8]){
+        treeDetail(tree,distance,false)
+        const g=canopy.geometry
+        assert.equal(g.userData.climate,climate)
+        assert.equal(g.index.count/3,distance===120?192:768)
+        for(const mesh of tree.children){
+          for(const attribute of Object.values(mesh.geometry.attributes))
+            assert.ok(attribute.array.every(Number.isFinite))
+        }
+        g.computeBoundingBox()
+        const size=g.boundingBox.getSize(new T.Vector3())
+        const ratio=size.y/Math.max(size.x,size.z)
+        assert.ok(climate===1?ratio>.68:ratio<.45,[climate,id,distance,ratio].join(' '))
+      }
+    }
+  }
+})

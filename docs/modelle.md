@@ -481,11 +481,31 @@ Mit laufendem Server erzeugt `EARTH_URL=http://127.0.0.1:8080 FOREST_RUN=current
 
 ## Baumkronen
 
-Rust erzeugt eine gemeinsame 256 × 256 Pixel große Blatttextur mit transparenten Zwischenräumen. An 24 Astenden sitzen jeweils vier gewölbte Blattgruppen. Ihre Oberflächennormalen folgen der Form der Gruppe, auch wenn man von unten durch die Krone blickt. Die sieben Varianten unterscheiden sich in Breite, Höhe, Verzweigung und Farbe.
+Rust erzeugt je Klima eine gemeinsame 256 × 256 Pixel große Blatttextur mit transparenten Zwischenräumen. An 24 Astenden sitzen jeweils vier gewölbte Blattgruppen. Ihre Oberflächennormalen folgen der Form der Gruppe, auch wenn man von unten durch die Krone blickt. Die sieben Varianten unterscheiden sich in Breite, Höhe, Verzweigung und Farbe.
 
 Beim Heranzoomen unter 58 m ersetzt die detaillierte Krone mit 768 Dreiecken die Fernansicht mit 192 Dreiecken. Beim Herauszoomen erfolgt der Wechsel erst ab 63 m. In reduzierter Grafik gelten 28 und 33 m. Der Kontrast zum Boden steigt unabhängig von der Detailstufe zwischen 42 und 125 m Kameratiefe. Das hilft bei der Rohstoffsuche in der Übersicht.
 
 [Vorher](bilder/modelle/kronen/alt.jpg) · [Nachher](bilder/modelle/kronen/crown.jpg) · [Gedrehte Kamera](bilder/modelle/kronen/canopy.jpg) · [Unterseite](bilder/modelle/kronen/tree.jpg) · [Hain](bilder/modelle/kronen/large-grove.jpg) · [Große Karte](bilder/modelle/kronen/large-overview.jpg)
+
+### Wald nach Klima
+
+In gemäßigten Regionen stehen Laubbäume. Im Winter sitzen schmale Nadeln an abfallenden Zweigen. Die Oberseite der Zweige trägt Schnee. In der Wüste wachsen lockere, flache Schirmkronen mit kleinen Blättern. Die Zuordnung gilt für neue und gespeicherte Zufallskarten. Die alte Flusskarte und die einfache Ebene behalten ihre Laubbäume.
+
+Der [Rust-Kern](../crates/earth-sim/src/surface/leaves.rs) berechnet die Blattmasken bei der ersten Verwendung. Die [Krone](../web/crown.js) und [Äste](../web/tree-model.js) verwenden dieselben Astenden. Jede Klimazone hat sieben Formen mit zwei Detailstufen. Die Schneedecke ist eine statische Färbung, die sich nach der Ausrichtung der Blattgruppe richtet. Wetter und Jahreszeiten ändern sich dadurch nicht.
+
+Mit `node --test tests/climate.test.js tests/crown.test.js tests/tree-model.test.js` nach dem Kernel-Build prüfen wir beide Regelwerke mit Startwert 2 und 7 gegen das gemäßigte Klima der Version 3. Die Baumpositionen und Holzvorräte sowie die anfängliche Sicht stimmen überein. Für die Bauprobe steht ein Haus jeweils einen Zentimeter innerhalb und außerhalb des Abstands von 2,70 m zum einzelnen Baum. Der Abstand ergibt sich aus 1,65 m Hausradius, 0,80 m Baumradius und 0,25 m Freiraum. Auf ungeeignetem Gelände greift die Geländeprüfung zuerst.
+
+Nach dem Docker-Start erzeugt `node tests/climate-forest.mjs` sechs Bilder in `build/climate-forest`. Der Test misst jeweils 60 fertig gerenderte Bilder in einer eigenen Partie gegen die KI. Für die Gesamtansicht lädt `FOREST_SEED=2 FOREST_RUN=winter node tests/forest-large-live.mjs` den Stand einer aufgedeckten Mittelmeerkarte von 448 m Seitenlänge und misst drei Sekunden pro Ansicht. Für Wüste Startwert 7 und für gemäßigt 42 wählen. `EARTH_URL` gibt den Spielserver an. Standardmäßig läuft der Test mit SwiftShader. Für den gemessenen NVIDIA-Lauf wurden `GPU=1`, `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json` und der Pfad zum Chromium-Browser in `CHROMIUM_PATH` gesetzt.
+
+Chromium 151.0.7922.34 unter Linux, RTX 5070 Ti, Ryzen 7 7800X3D, ANGLE/Vulkan und 1920 × 1080 Pixel. Alle sechs verlinkten Aufnahmen der Startsiedlung erreichten jeweils 60,0 FPS. Die letzten drei Spalten betreffen den separaten Beobachterlauf.
+
+| Klima und Startwert | 38 m | 15,1 m | Bäume geladen / gezeichnet in Übersicht | Hain bei 24 m in FPS | Übersicht bei 448 m in FPS |
+|---|---|---|---:|---:|---:|
+| Gemäßigt 42 | [Spielhöhe](bilder/modelle/klima/42-strategy.jpg) | [Nah](bilder/modelle/klima/42-near.jpg) | 437 / 420 | 59,8 | 59,1 |
+| Winter 2 | [Spielhöhe](bilder/modelle/klima/2-strategy.jpg) | [Nah](bilder/modelle/klima/2-near.jpg) | 433 / 371 | 59,9 | 59,9 |
+| Wüste 7 | [Spielhöhe](bilder/modelle/klima/7-strategy.jpg) | [Nah](bilder/modelle/klima/7-near.jpg) | 441 / 378 | 60,0 / 46,8 / 54,1 | 37,7 / 38,6 / 46,6 |
+
+Ein Kontrolllauf mit den bisherigen grünen Baumkronen auf derselben Wüstenkarte ergab 38,8 FPS im Hain und 37,2 FPS in der Übersicht. Die Hintergrundlast war nicht kontrolliert. Die Ursache der Schwankungen ist offen (#337). Weder ein Einfluss der Baumform noch dauerhafte 60 FPS in großen Partien sind damit belegt.
 
 ### Bildkosten zu #262
 

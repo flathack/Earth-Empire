@@ -16,7 +16,7 @@ Ein fertiger gerader Mauerabschnitt lässt sich [kostenlos in ein Tor umwandeln]
 
 Ab Epoche II kann der Hafen in freien Partien [Kriegsflöße](docs/ernte.md#kriegsfloß) bauen. Sie greifen auf Befehl sichtbare feindliche Boote an. Ab III lassen sich alle eigenen Kriegsflöße im Hafen in zehn Stufen bis zur [Juggernaut](docs/ernte.md#fregatten) aufwerten.
 
-[Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). [Gewölbte Baumkronen](docs/modelle.md#baumkronen) verwenden eine eigene Rust-Blatttextur (#262).
+[Bäume und Beerensträucher](docs/modelle.md#bäume-und-beerensträucher) wechseln beim Zoomen die Detailstufe. Rust erzeugt die Rinde (#261). [Gewölbte Baumkronen](docs/modelle.md#baumkronen) verwenden eigene Rust-Texturen (#262). Der [Wald](docs/modelle.md#wald-nach-klima) zeigt je nach Klima Laubbäume, verschneite Nadelbäume oder Schirmkronen (#335).
 Rust erzeugt [unregelmäßige Bodenfarben für die Fernansicht](docs/modelle.md#bodenfarben-aus-der-distanz) (#263).
 
 Stadtzentrum und Kaserne zeigen in den Epochen VI bis VIII [Sandsteintürme mit Schießscharten und Teamwappen](docs/modelle.md#mittelalterliche-gebäudetürme).

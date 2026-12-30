@@ -52,7 +52,7 @@ export async function models(benchmark=false){
   const house=(await new GLTFLoader().loadAsync('/lodge.glb')).scene
   house.traverse(m=>{if(m.isMesh){m.material=paint;m.castShadow=m.receiveShadow=true}})
   if(!benchmark)finishLodge(house)
-  return (e,gear,epoch=3,heritage=0)=>{
+  return (e,gear,epoch=3,heritage=0,climate=0)=>{
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
     if(isFort(e.type))return fortModel(e.type,colors[e.owner],epoch)
     if(isWonder(e.type))return wonderModel(e.type,colors[e.owner],epoch)
@@ -81,7 +81,7 @@ export async function models(benchmark=false){
         return mountedFigure(e.unit,colors[e.owner],e.id,epoch,heritage)
       return person(e.type==='soldier',colors[e.owner],e.id,gear,e.unit,epoch,heritage)
     }
-    const key=e.type+':'+e.owner+':'+(e.type==='tree'?e.id%7:e.owner<0?e.id%4:0)
+    const key=e.type+':'+e.owner+':'+(e.type==='tree'?climate+':'+e.id%7:e.owner<0?e.id%4:0)
     if(cache.has(key))return cache.get(key).clone()
     const root=new T.Group(), p=[],team=colors[e.owner],skin=0xb47d59
     const soldier=e.type==='soldier'
@@ -108,8 +108,8 @@ export async function models(benchmark=false){
     }else if(e.type==='berries'){
       root.add(berryModel(e.id))
     }else if(e.type==='tree'){
-      const {canopy,tips}=treeCrown(e.id)
-      root.add(canopy,treeWood(e.id,tips))
+      const {canopy,tips}=treeCrown(e.id,climate)
+      root.add(canopy,treeWood(e.id,tips,climate))
     }else{
       for(let i=0;i<11;i++){
         const r=.55+(i%4)*.16

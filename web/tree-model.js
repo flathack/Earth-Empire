@@ -9,7 +9,7 @@ const point=(x,y,z)=>new T.Vector3(x,y,z)
 
 // Sweep irregular rings along each limb. Project the previous frame onto
 // the next cross section to avoid twisting the grain as the branch bends.
-function timber(id,tips,near){
+function timber(id,tips,near,climate){
   const pos=[],norm=[],uv=[],colors=[],indices=[]
   const phase=id%7*1.76
   function limb(path,radii,sides,stem=false){
@@ -48,13 +48,16 @@ function timber(id,tips,near){
   }
   for(const [i,tip] of tips.entries()){
     if(!near&&i%2)continue
-    const base=bend(1.38+(i*7%13)*.082)
+    // Evergreen boughs follow the leader, dry crowns fork low.
+    const base=bend(climate===1?Math.min(4.2,tip.y-.11):1.38+(i*7%13)*.082)
     const elbow=base.clone().lerp(tip,.57)
-    elbow.y+=.21*Math.sin(i+phase)
+    elbow.y+=climate===2 ? .36 : climate===1 ? -.09 : .21*Math.sin(i+phase)
     elbow.z+=.13*Math.cos(i)
     limb([base,elbow,tip],[.088,.053,.012],near?7:4)
     if(near){
-      const twig=tip.clone().add(point(.36*Math.sin(i),.25,.36*Math.cos(i)))
+      const twig=tip.clone().add(climate===1
+        ? point(.2*Math.sin(i),-.18,.2*Math.cos(i))
+        : point(.36*Math.sin(i),.25,.36*Math.cos(i)))
       limb([elbow,twig],[.035,.007],4)
     }
   }
@@ -64,14 +67,14 @@ function timber(id,tips,near){
   return geo.setIndex(indices)
 }
 
-export function treeWood(id,tips){
+export function treeWood(id,tips,climate=0){
   if(!bark){
     bark=new T.MeshStandardMaterial(surfaceLayers(kernel.bark_surface()))
     bark.map.colorSpace=T.SRGBColorSpace
     bark.normalScale.setScalar(.42)
     bark.aoMapIntensity=.55
   }
-  const pair=[timber(id,tips,false),timber(id,tips,true)]
+  const pair=[timber(id,tips,false,climate),timber(id,tips,true,climate)]
   for(const geo of pair)variants.set(geo,pair)
   const mesh=new T.Mesh(pair[0],bark)
   mesh.name='trunk'

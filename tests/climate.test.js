@@ -1,3 +1,4 @@
+import {footprint,checkSite} from '../web/construction.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {kernel} from '../web/kernel.js'
@@ -37,4 +38,21 @@ for(const profile of ['EE','AoC'])test(profile+' climate revision survives alter
   }
   for(const terrainVersion of [0,2,5,3.5,'3',4294967299])
     assert.throws(()=>createGame(2,{mapType:'generated',profile,terrainKind:1,mapSize:0,seed:0,terrainVersion}),RangeError)
+})
+
+test('winter and desert retain the same timber, construction clearance and initial vision as v3',()=>{
+  for(const profile of ['EE','AoC'])for(const seed of [2,7]){
+    const results=[3,4].map(terrainVersion=>{
+      const game=createGame(2,{profile,mapType:'generated',terrainKind:1,mapSize:0,seed,terrainVersion})
+      const trees=game.entities.filter(e=>e.type==='tree')
+      assert.ok(trees.length>0)
+      const sites=trees.flatMap(e=>[-.01,.01].map(delta=>{
+        const x=e.x+footprint(e)+footprint({type:'house',owner:0})+.25+delta
+        return checkSite([e],0,'house',{x,z:e.z},game.settings).error
+      }))
+      assert.ok(sites.includes('occupied')&&sites.includes(undefined))
+      return {sites,trees,vision:updateVision(game)}
+    })
+    assert.deepEqual(results[0],results[1])
+  }
 })

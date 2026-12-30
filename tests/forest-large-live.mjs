@@ -8,7 +8,8 @@ import {worldSize} from '../web/terrain-rules.js'
 
 // Use the same public observer snapshot for every renderer. Starting a match
 // as an active player would restrict the test to the first twelve trees.
-const game=createGame(2,{profile:'AoC',startEpoch:6,mapType:'generated',terrainKind:1,mapSize:5,seed:42})
+const seed=Number(process.env.FOREST_SEED??42)
+const game=createGame(2,{profile:'AoC',startEpoch:6,mapType:'generated',terrainKind:1,mapSize:5,seed})
 game.players[0].resigned=true
 const state=playerView(game,0,updateVision(game)[0])
 const width=worldSize(game.settings)
@@ -82,11 +83,14 @@ try{
     }
   },state)
   assert.deepEqual(await page.locator("#world").boundingBox(),{x:0,y:0,width:1920,height:1080})
+  const grove=state.entities.filter(e=>e.type==='tree').slice(0,12)
+  const center=axis=>grove.reduce((sum,e)=>sum+e[axis],0)/grove.length
+  const xy=seed===42?[-156,0]:[center('x'),center('z')]
   const views=soil?[['detail',-150,156,12],['field',-150,156,96],['overview',0,0,448]]:
-    [['grove',-156,0,24],['overview',0,0,448]]
+    [['grove',...xy,24],['overview',0,0,448]]
   for(const [name,x,z,distance] of views){
     const sample=await page.evaluate(args=>window.measure(...args),[x,z,distance])
-    console.log(browser.version(),name,{width,trees,...sample})
+    console.log(browser.version(),name,{seed,width,trees,...sample})
     assert.equal(sample.loaded,trees)
     assert.ok(sample.fps>0)
     if(!soil||name==='overview')assert.ok(sample.drawn>=(name==='grove'?10:200))

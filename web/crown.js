@@ -2,16 +2,16 @@ import * as T from 'three'
 import {kernel} from './kernel.js'
 
 const levels=new WeakMap()
-let leaves
-function leafMaterial(){
-  if(leaves)return leaves
-  const ptr=kernel.leaf_surface()
+const materials=new Map()
+function leafMaterial(climate){
+  if(materials.has(climate))return materials.get(climate)
+  const ptr=kernel.climate_leaf_surface(climate)
   const map=new T.DataTexture(new Uint8Array(kernel.memory.buffer,ptr,256*256*4).slice(),256,256)
   map.generateMipmaps=true
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
   map.needsUpdate=true
-  leaves=new T.MeshLambertMaterial({map,alphaTest:.32,side:T.DoubleSide,vertexColors:true})
+  const leaves=new T.MeshLambertMaterial({map,alphaTest:.32,side:T.DoubleSide,vertexColors:true})
   // Normals describe the volume of a spray. Light both sides of each
   // thin leaf from that same volume, also when the camera is underneath.
   leaves.onBeforeCompile=shader=>{
@@ -22,12 +22,13 @@ function leafMaterial(){
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal *= faceDirection;')
   }
+  materials.set(climate,leaves)
   return leaves
 }
 
 // Curve each leaf spray around its shoot. Adjacent sprays overlap at
 // different elevations without a common axis or a flat intersection.
-export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.Color(0xffffff)}],far=false){
+export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.Color(0xffffff)}],far=false,climate=0){
   const xyz=[],uv=[],normals=[],colors=[],indices=[]
   for(const {tip,size,angle,color} of shoots){
     for(const i of far?[4]:[0,1,2,4]){
@@ -43,9 +44,16 @@ export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.
         const n=p.clone().addScaledVector(outward,.35)
         n.y+=.46
         n.normalize().toArray(normals,normals.length)
+        if(climate===1){
+          // Gravity pulls down each branch fan. Snow catches on the top.
+          p.y=p.y*.52-.38*Math.hypot(p.x,p.z)
+        }else if(climate===2)p.y*=.43
         p.multiplyScalar(far?size*1.35:size).add(tip).toArray(xyz,xyz.length)
         const light=.76+.21*n.y+.09*Math.sin(a*7)
-        colors.push(color.r*light,color.g*light,color.b*light)
+        if(climate===1){
+          const snow=T.MathUtils.smoothstep(n.y+.21*Math.cos(a*4),.52,.98)*.69
+          colors.push(color.r*light+snow*.83,color.g*light+snow*.94,color.b*light+snow)
+        }else colors.push(color.r*light,color.g*light,color.b*light)
       }
       add(0,0,far ? .52 : .7)
       uv.push(.5,.5)
@@ -61,27 +69,41 @@ export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.
   const geo=new T.BufferGeometry()
   for(const [name,data] of Object.entries({position:xyz,normal:normals,uv,color:colors}))
     geo.setAttribute(name,new T.Float32BufferAttribute(data,name==='uv'?2:3))
-  return [geo.setIndex(indices),leafMaterial()]
+  geo.userData.climate=climate
+  return [geo.setIndex(indices),leafMaterial(climate)]
 }
 
-export function treeCrown(id){
+export function treeCrown(id,climate=0){
   const variant=id%7
   let seed=(variant+1)*731
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
   const tips=[],shoots=[]
   const width=.88+rand()*.28,height=4.8+rand()*.73
   const base=new T.Color([0x728442,0x697f39,0x879746,0x607a41,0x75823c,0x758c40,0x798748][variant])
+  if(climate===1)base.setHex([0x274947,0x345550,0x34534a][variant%3])
+  if(climate===2)base.setHex([0x888039,0x777239,0x938449,0x707038][variant%4])
   for(let i=0;i<24;i++){
     const a=variant+i*2.4+rand()*.53
-    const radius=width*(.28+rand()*.42+1.24*Math.sqrt(1-i/24))
-    const y=height-1.73*(1-i/24)+rand()*.62-.42
+    let radius=width*(.28+rand()*.42+1.24*Math.sqrt(1-i/24))
+    let y=height-1.73*(1-i/24)+rand()*.62-.42
+    const t=i/23
+    if(climate===1){
+      radius=width*(1-t)*(.93+.54*rand())
+      y=1.98+Math.floor(i/4)*.55+rand()*.25+t*(height-4.7)+.62*t**10
+    }else if(climate===2){
+      radius=width*1.94*Math.sqrt(1-t)
+      y=height-.64+.22*t+rand()*.35-.2*Math.cos(a*3)
+    }
     const tip=new T.Vector3(Math.sin(a)*radius,y,Math.cos(a)*radius)
     tips.push(tip)
     const color=base.clone().multiplyScalar(.54+.45*rand()+.39*i/24)
-    shoots.push({tip,size:.69+rand()*.52,angle:a,color})
+    let size=.69+rand()*.52
+    if(climate===1)size*=1.08-.66*t
+    if(climate===2)size*=.65
+    shoots.push({tip,size,angle:a,color})
   }
-  const [near,paint]=foliage(shoots)
-  const [far]=foliage(shoots,true)
+  const [near,paint]=foliage(shoots,false,climate)
+  const [far]=foliage(shoots,true,climate)
   const pair={near,far}
   levels.set(near,pair)
   levels.set(far,pair)

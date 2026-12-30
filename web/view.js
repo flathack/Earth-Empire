@@ -92,7 +92,7 @@ export async function view(canvas,map,onRecovered,measure){
   const [buildTerrain,model]=await Promise.all([prepareLandscape(lite),models()])
   const mask=fog()
   let terrain,animals,moored,plains=false,seed=0
-  let generated,chart,width=100
+  let generated,chart,width=100,climate=0
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
   const eruptions=volcanoes(scene,mask,height)
   const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene,32,mask),siteBodies=bodies(scene)
@@ -106,7 +106,8 @@ export async function view(canvas,map,onRecovered,measure){
       width=worldSize(settings)
       mask.setWidth(width)
       scene.background.setRGB(.085,.116,.13,T.SRGBColorSpace)
-      chart=reliefChart(map.width,width,(x,z)=>terrainHeight(settings,x,z),kernel.terrain_climate())
+      climate=kernel.terrain_climate()
+      chart=reliefChart(map.width,width,(x,z)=>terrainHeight(settings,x,z),climate)
       camera.far=Math.max(360,2*width)
       camera.updateProjectionMatrix()
     }
@@ -407,7 +408,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(needsModelRebuild(old,e,level)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel,e.ferryLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage)
+          fishingModel(e.type,colors[e.owner],e.transport,e.level,epoch??3,e.warRaft,e.frigateLevel,e.ferryLevel)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.heritage=heritage

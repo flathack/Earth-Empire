@@ -60,7 +60,7 @@ Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272,
 
 ## Klima und Bauflächen
 
-Neue Karten verwenden Geländeversion 4. Die [lokalen Kartenskripte](recherche/kartenskripte.md) prüfen zuerst 55 für gemäßigt und anschließend 45 für Winter. Rust zieht für die zweite Prüfung unabhängig. Bei den Startwerten 0 bis 99.999 ergibt das 54.949 gemäßigte, 20.183 winterliche und 24.868 trockene Karten. Die tatsächliche Verteilung im Original bleibt unter #334 offen. Winter und Wüste haben noch dieselben grünen Baumkronen wie gemäßigte Karten (#335).
+Neue Karten verwenden Geländeversion 4. Die [lokalen Kartenskripte](recherche/kartenskripte.md) prüfen zuerst 55 für gemäßigt und anschließend 45 für Winter. Rust zieht für die zweite Prüfung unabhängig. Bei den Startwerten 0 bis 99.999 ergibt das 54.949 gemäßigte, 20.183 winterliche und 24.868 trockene Karten. Die tatsächliche Verteilung im Original bleibt unter #334 offen. [Wald nach Klima](modelle.md#wald-nach-klima) zeigt die drei unterschiedlichen Baumformen (#335).
 
 Spielstände und Replays mit Version 3 behalten die Gewichtung 80/10/10. Alte Atlaslinks ohne Versionsangabe öffnen die aktuelle Fassung und können ein anderes Klima anzeigen. Geländeform und Rohstoffpositionen bleiben gleich. Ein gespeicherter AoC-Lauf der Vorversion mit Startwert 2 bestand die Wiederholung über 100 Ticks.
 
