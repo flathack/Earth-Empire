@@ -6,6 +6,21 @@ Am 29.12.2026 auf einem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 gem
 
 Der [Rust-Bericht](../crates/earth-server/src/load_report.rs) prüft für #88 pro Profil zwei Serverläufe und zählt fehlende Browserläufe gesondert. Er verwirft doppelte Fälle, gemischte Docker-Images, falsche Szenarien, fehlende KI-Befehle, unvollständige Messreihen und Läufe mit gesetztem Bildlimit. Die CI schreibt die vier Serverergebnisse in die Zusammenfassung und legt `load-server.json` und `load-report.md` im Artefakt `river` ab. Chromium läuft separat auf der dedizierten GPU. Für jedes Profil erwartet der Bericht je einen Lauf bei 1280 × 800 und 1920 × 1080. Der Test prüft die tatsächliche Canvas-Größe. Die Perzentile verwenden den aufgerundeten Rang in der sortierten Messreihe. Die letzte Spalte zählt Intervalle über 50 ms und nennt die Gesamtzahl als Bezugsgröße.
 
+### Gemischte Zustandsnachrichten
+
+Am 30.12.2026 scheiterte der bisherige Lasttest in der CI an der Annahme, alle 800 Nachrichten müssten komprimiert sein (#346). Im lokalen Docker-Vergleich kamen pro Platz 100 Zustände in Reihenfolge an. Pro Profil erhielten die acht Clients zusammen 408 gzip-Nachrichten und 392 JSON-Textnachrichten. Das Rust-Gateway komprimiert nach Aushandlung erst ab 64 KiB und nur bei Größenersparnis. Mit dem Ende der Kämpfe schrumpfen die Sichtdaten unter diese Grenze.
+
+Der Test kontrolliert je Verbindung die Takte 1 bis 100 und bei diesen gut komprimierbaren Daten das Format anhand der unkomprimierten Bytezahl. Er prüft die Größenersparnis jedes Binärpakets. Der zusätzliche Lauf mit `COMPARE=1` vergleicht Länge und Prüfsumme der dekodierten Daten mit dem reinen Textbetrieb. Für Chromium prüft der Rust-Bericht die Summe aus `binaryFrames` und `textFrames`. Ältere Berichte ohne Textzähler behalten die bisherige Prüfung.
+
+Chromium 151 unter Linux mit Vulkan auf der RTX 5070 Ti, ohne Bildlimit. Die Browserläufe überlappten sich mit dem Serververgleich. Diese Werte zeigen die Leistung unter paralleler Testlast. Eine isolierte Freigabemessung steht aus.
+
+| Profil | Auflösung | FPS | Bildintervall p95 | gzip / Text |
+|---|---|---:|---:|---:|
+| EE | 1280 × 800 | 38,7 | 51,2 ms | 51 / 49 |
+| AoC | 1280 × 800 | 40,0 | 50,3 ms | 51 / 49 |
+| EE | 1920 × 1080 | 26,9 | 65,7 ms | 51 / 49 |
+| AoC | 1920 × 1080 | 25,3 | 67,1 ms | 51 / 49 |
+
 ### Zustandsversand unter Last
 
 Für #233 am 30.12.2026 auf derselben Hardware wie im [Full-HD-Test](#full-hd-am-30122026). Je acht isolierte Docker-Partien mit und ohne Wiederverwendung öffentlicher Kontakte, jeweils mit derselben Messung im Spielprozess und in Axum. In jedem Fall lief die Partie über 100 gemessene Schritte. Die erste Messung mit unvollständigem Protokoll wurde verworfen. Die beiden Prozesse schreiben ihre Metriken jetzt auf getrennte Ausgabekanäle.

@@ -1,3 +1,4 @@
+import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 // Fixed stress fixture. Unit counts exceed the production population cap.
 // Use only an isolated container and the private temporary save below.
@@ -32,6 +33,15 @@ async function run(profile,ai,packed){
   const dir=mkdtempSync(join(tmpdir(),'earth-army-'))
   const file=join(dir,room+'.json')
   let id,browser,page,graphics=null,binaryFrames=0
+  const received=Array.from({length:8},()=>[])
+  function checkFrame(seat,tick,size,body,binary){
+    // This fixture contains highly compressible JSON. Axum leaves smaller
+    // states as text even for a client that negotiated gzip-1.
+    const expected=packed&&body.length>=64*1024
+    if(binary!==expected||binary&&size>=body.length)
+      errors.push({seat,tick,size,decoded:body.length,binary,expected})
+    received[seat].push(tick)
+  }
   const errors=[]
   try{
     const start=fixture(profile)
@@ -55,6 +65,7 @@ async function run(profile,ai,packed){
       streams.push(stream)
       const client=await connectTo(Number(address.split(':')[1]),30000,(msg,size,body,binary)=>{
         if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>100)return
+        checkFrame(i,msg.game.tick,size,body,binary)
         const now=performance.now()
         if(last!==undefined)gaps.push(now-last)
         last=now
@@ -75,7 +86,12 @@ async function run(profile,ai,packed){
       page.on('pageerror',err=>errors.push(err.message))
       page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
       page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
-        if(typeof payload!=='string')binaryFrames++
+        const binary=typeof payload!=='string'
+        const body=binary?gunzipSync(payload):Buffer.from(payload)
+        const msg=JSON.parse(body)
+        if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>100)return
+        checkFrame(7,msg.game.tick,binary?payload.length:body.length,body,binary)
+        if(binary)binaryFrames++
       }))
       await page.goto('http://'+address+'/?room='+room+'&count=8&lobby=1&frameProbe=1'+(cap?'&fps='+cap:''))
       await page.click('#ready')
@@ -110,13 +126,14 @@ async function run(profile,ai,packed){
           width:canvas.width,height:canvas.height}
       })
       assert.deepEqual({width,height},viewport,'Unexpected canvas resolution')
-      assert.ok(times.length>1&&binaryFrames>=100)
+      for(let i=0;i<100&&received[7].length<100;i++)await delay(20)
+      assert.ok(times.length>1&&binaryFrames>0)
       assert.deepEqual(errors,[])
       assert.match(await page.textContent('#status'),/online/)
       const intervals=times.slice(1).map((t,i)=>t-times[i])
       const fps=1000*intervals.length/(times.at(-1)-times[0])
       if(cap)assert.ok(fps<=cap*1.1,'renderer bypassed cap: '+fps)
-      graphics={chromium:browser.version(),gpu,width,height,cap,intervals,binaryFrames}
+      graphics={chromium:browser.version(),gpu,width,height,cap,intervals,binaryFrames,textFrames:received[7].length-binaryFrames}
       console.log({profile,chromium:browser.version(),binaryFrames,cap,fps:+fps.toFixed(1),frameP95:p95(intervals)})
       await page.screenshot({path:'build/army-'+profile+suffix+(cap?'-'+cap:'')+'.jpg'})
     }
@@ -144,7 +161,9 @@ async function run(profile,ai,packed){
     const digest=createHash('sha256')
     for(const stream of streams)digest.update(stream.digest())
     const wireHash=digest.digest('hex')
-    assert.equal(compressed,packed?frames:0)
+    assert.deepEqual(errors,[])
+    for(const ticks of received.slice(0,peers))assert.deepEqual(ticks,Array.from({length:100},(_,i)=>i+1))
+    assert.equal(compressed>0,packed)
     console.log(JSON.stringify({profile,phaseP95:Object.fromEntries(Object.entries(phases).map(([k,v])=>[k,p95(v)])),compressed,decoded,wireHash,clients:clients.length,aiOrders,frames,bytes,memory,gapP95:p95(gaps),
       simP95:p95(ticks.map(t=>t.simulationMs)),broadcastP95:p95(ticks.map(t=>t.broadcastMs)),
       totalP95:p95(ticks.map(t=>t.totalMs)),over100:ticks.filter(t=>t.totalMs>100).length,

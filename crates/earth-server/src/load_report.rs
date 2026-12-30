@@ -63,6 +63,20 @@ struct Graphics {
     cap: u32,
     intervals: Vec<f64>,
     binary_frames: usize,
+    #[serde(default)]
+    text_frames: Option<usize>,
+}
+
+impl Graphics {
+    fn complete_stream(&self) -> bool {
+        match self.text_frames {
+            // Legacy captures counted binary packets outside the sample too.
+            None => self.binary_frames >= 100,
+            Some(text) => {
+                self.binary_frames > 0 && self.binary_frames.checked_add(text) == Some(100)
+            }
+        }
+    }
 }
 
 fn positive(v: &[f64]) -> bool {
@@ -98,7 +112,7 @@ impl Run {
             (8, false, None) => "8 Clients",
             (7, true, None) if self.ai_orders > 0 => "7 Clients + KI",
             (7, false, Some(g))
-                if g.binary_frames >= 100
+                if g.complete_stream()
                     && !g.chromium.is_empty()
                     && !g.gpu.is_empty()
                     && g.cap == 0
@@ -314,7 +328,17 @@ mod tests {
             cap: 0,
             intervals: vec![40.; 200],
             binary_frames: 100,
+            text_frames: None,
         });
+        let g = browser.graphics.as_mut().unwrap();
+        assert!(g.complete_stream());
+        g.binary_frames = 51;
+        assert!(!g.complete_stream());
+        for text in [0, 48, 50, usize::MAX] {
+            g.text_frames = Some(text);
+            assert!(!g.complete_stream());
+        }
+        g.text_frames = Some(49);
         data.push(browser);
         let s = matrix(&data).unwrap();
         assert!(s.contains("25.00 | 40.00"));
@@ -366,6 +390,7 @@ mod tests {
                 cap: 0,
                 intervals,
                 binary_frames: 100,
+                text_frames: None,
             });
             data.push(run);
         }
