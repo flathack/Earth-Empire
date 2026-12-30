@@ -789,7 +789,7 @@ export async function view(canvas,map,onRecovered,measure){
         }
         const range=camera.position.distanceTo(node.position)
         detail(node,crowded&&range>21?range*1.65:range,lite)
-        pose(node,e,world,moving)
+        pose(node,e,world,moving,terrain?.groundAt)
         if(node.userData.mount&&node.visible)mounts.push(node.userData.mount)
         const skin=(node.userData.rider??node).children.find(part=>part.isSkinnedMesh)
         if(skin){

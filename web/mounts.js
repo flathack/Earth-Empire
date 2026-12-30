@@ -1,3 +1,4 @@
+import {mountSupport} from './mount-ground.js'
 import {kernel} from './kernel.js'
 import {batch,sections,elephantSkin,variants,levelsFor} from './mount-shapes.js'
 import {horseBody} from './horse.js'
@@ -226,12 +227,12 @@ function instance(unit,team,id){
 
 // Symmetric links reach a planted heel on the support stroke. During swing
 // the knee folds and the toe lifts. The sole remains parallel to the ground.
-function stride(leg,phase,moving,bob,span){
+function stride(leg,phase,moving,bob,span,support){
   const {group,shin,foot,len,heavy,front}=leg
   const t=phase+leg.phase
   const lift=moving?kernel.hoof_lift(t):0
   const z=moving?kernel.hoof_offset(t)*span:0
-  const drop=2*len+bob-lift*(heavy?.102:.142)
+  const drop=2*len+bob-support(leg,z)-lift*(heavy?.102:.142)
   const bend=front*lift*(heavy?.256:.452)
   const swing=-Math.atan2(z,drop)
   group.rotation.x=swing-bend
@@ -254,9 +255,19 @@ export function mountedFigure(unit,team,id=0,epoch=3){
   wrapper.userData.seat=seat
   const scale=mount.userData.legs[0].group.parent.scale.y
   let phase=(id*.097)%1,lastX,lastZ,lastTime,travelled=false,roll=0
-  wrapper.userData.poseMount=(node,e,ms,moving)=>{
+  const footing=mountSupport(mount)
+  let settled=false,lastY,lastYaw,lastGround
+  wrapper.userData.poseMount=(node,e,ms,moving,ground)=>{
     const motion=node.userData.mount
-    const {x,z}=node.position
+    const {x,y,z}=node.position
+    if(!moving&&settled&&x===lastX&&y===lastY&&z===lastZ&&node.rotation.y===lastYaw&&ground===lastGround){
+      lastTime=ms
+      return
+    }
+    settled=!moving
+    lastY=y
+    lastYaw=node.rotation.y
+    lastGround=ground
     if(moving&&lastTime!==undefined){
       let distance=Math.hypot(x-lastX,z-lastZ)
       if(distance>0)travelled=true
@@ -270,11 +281,10 @@ export function mountedFigure(unit,team,id=0,epoch=3){
     lastX=x
     lastZ=z
     const bob=moving&&!motion.userData.wheels.length?.018*Math.sin(phase*4*Math.PI):0
+    footing.align(node,ground)
     for(const leg of motion.userData.legs)
-      stride(leg,phase,moving,bob/scale,seat.stride/scale)
-    motion.position.y=bob
-    const rider=node.userData.rider
-    rider.position.y=seat.y+bob
+      stride(leg,phase,moving,bob/scale,seat.stride/scale,footing.support)
+    footing.seatRider(node.userData.rider,seat,bob)
     for(const wheel of motion.userData.wheels)wheel.rotation.x=roll
   }
   wrapper.add(mount,rider)

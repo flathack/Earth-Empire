@@ -33,9 +33,60 @@ pub extern "C" fn mount_detail(distance: f64, previous: u32, lite: bool) -> u32 
     }
 }
 
+/// PlaneGeometry splits each quad along the (1,0) to (0,1) diagonal.
+/// Sampling the two triangles avoids a floating foot on a non-planar quad.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ground_triangle(u: f64, v: f64, a: f64, b: f64, c: f64, d: f64) -> f64 {
+    if u + v <= 1.0 {
+        a + u * (b - a) + v * (c - a)
+    } else {
+        d + (1.0 - u) * (c - d) + (1.0 - v) * (b - d)
+    }
+}
+
+/// Bound visual tilt at cliffs. This does not affect navigation or hit tests.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn mount_incline(rise: f64, run: f64) -> f64 {
+    if !rise.is_finite() || !run.is_finite() || run <= 0.0 {
+        return 0.0;
+    }
+    (rise / run).clamp(-0.45, 0.45).atan()
+}
+
+/// Convert the residual world-space gap into travel along the rig's local
+/// up axis. Limit extension when straddling a cliff or a sharp ridge.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn hoof_adjustment(gap: f64, vertical: f64, length: f64) -> f64 {
+    if !gap.is_finite()
+        || !vertical.is_finite()
+        || vertical <= 0.0
+        || !length.is_finite()
+        || length <= 0.0
+    {
+        return 0.0;
+    }
+    let limit = length * 0.22;
+    (gap / vertical).clamp(-limit, limit)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn feet_follow_both_triangles_and_the_shared_edge() {
+        let surface = |u, v| ground_triangle(u, v, 0.0, 2.0, 4.0, 10.0);
+        assert_eq!(surface(0.25, 0.25), 1.5);
+        assert_eq!(surface(0.75, 0.75), 6.5);
+        assert_eq!(surface(0.5, 0.5), 3.0);
+        assert_eq!(surface(1.0, 1.0), 10.0);
+        assert_eq!(mount_incline(-1.0, 4.0), -mount_incline(1.0, 4.0));
+        assert!(mount_incline(200.0, 1.0) < 0.43);
+        assert_eq!(mount_incline(f64::NAN, 1.0), 0.0);
+        assert_eq!(hoof_adjustment(0.05, 0.5, 1.0), 0.1);
+        assert_eq!(hoof_adjustment(-4.0, 1.0, 1.0), -0.22);
+        assert_eq!(hoof_adjustment(1.0, 0.0, 1.0), 0.0);
+    }
 
     #[test]
     fn zoom_reversals_hold_the_current_mesh() {

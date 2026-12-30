@@ -276,7 +276,7 @@ function aim(upper,side,tilt,recoil){
   }
 }
 
-export function pose(node,e,ms,moving){
+export function pose(node,e,ms,moving,ground){
   const rider=node.userData?.rider
   if(rider){
     pose(rider,e,ms,false)
@@ -289,7 +289,7 @@ export function pose(node,e,ms,moving){
       left.children[0].rotation.x=1.05
       right.children[0].rotation.x=1.05
     }
-    node.userData.poseMount?.(node,e,ms,moving)
+    node.userData.poseMount?.(node,e,ms,moving,ground)
     return
   }
   const body=node.children[2]

@@ -63,9 +63,30 @@ Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus
 
 ![Drei Reitermodelle im Vergleich](bilder/modelle/reiter.jpg)
 
-[Studioaufnahme](../tests/mounts.mjs) in Chromium 151 mit SwiftShader, 1400 × 650. [Rust](../crates/earth-sim/src/gait.rs) berechnet die Fußbahn in Abhängigkeit von der Schrittphase. Die Darstellung verwendet den zurückgelegten Weg, führt Oberbein, Unterschenkel und Fuß und dreht die Wagenräder passend zur Strecke. Die Standphase gleicht die Bewegung auf ebenem Grund aus. Auf unebenem Gelände folgt die Figur als Ganzes dem Boden. Kleine Beschläge, Nägel und andere Details entfallen beim Herauszoomen ab 24 m oder im reduzierten Modus.
+[Studioaufnahme](../tests/mounts.mjs) in Chromium 151 mit SwiftShader, 1400 × 650. [Rust](../crates/earth-sim/src/gait.rs) berechnet die Fußbahn in Abhängigkeit von der Schrittphase. Die Darstellung verwendet den zurückgelegten Weg, führt Oberbein, Unterschenkel und Fuß und dreht die Wagenräder passend zur Strecke. Die Standphase gleicht die Bewegung auf ebenem Grund aus. Auf unebenem Gelände werden außerdem die einzelnen Standbeine angepasst. Kleine Beschläge, Nägel und andere Details entfallen beim Herauszoomen ab 24 m oder im reduzierten Modus.
 
 [Modelltests](../tests/mounts.test.js) prüfen unabhängige Posen, Teamfarben, geteilte Geometrie und den Bodenkontakt über einen Schritt. [Szenentests](../tests/mounts-live.mjs) prüfen Auswahl, Gang und Entfernen in EE und AoC. [Netztests](treffer.md#berittene-bogenschützen) prüfen die Schüsse. Mit `CLOSEUP=1 node tests/mounted-combat.mjs` entstehen die Brückenansichten.
+
+### Bodenkontakt am Hang
+
+Auf generierten Karten und der klassischen Ebene liest [die Darstellung](../web/mount-ground.js) die Höhen direkt aus den Dreiecken des sichtbaren Geländes. [Rust](../crates/earth-sim/src/gait.rs) interpoliert die Oberfläche, begrenzt die Neigung und berechnet die Korrektur der einzelnen Beine. Beim Streitwagen bestimmt die Achse die Querneigung. Reiter und Aufbau folgen dem Tier oder Wagen. Bei Stillstand bleibt die Fußstellung bis zur nächsten Änderung von Position, Richtung, Gelände oder Gang erhalten. Der Fluss mit seiner Holzbrücke behält die bisherige Standhöhe. Serverpositionen, Wegfindung und Kollisionen bleiben unverändert.
+
+Der [Browser-Vergleich](../tests/mount-ground.mjs) stellt alle drei Modelle in einer kontrollierten Szene auf die generierte Ebene mit Seed 42 und Kartengröße 0. Senkrechte Strahlen treffen das gerenderte Geländemodell unabhängig von der Höhenberechnung. Gemessen wird der größte absolute Höhenfehler an den Sohlenmitten der Standbeine und den beiden Radaufstandspunkten. Die zwölf Bewegungsschritte umfassen jeweils 12 cm.
+
+| Probe | Messpunkte | 232d34e | Mit Bodenanpassung |
+| --- | ---: | ---: | ---: |
+| Stand bei 13 und 38 m Kameradistanz | je 14 | 229,02 mm | 0,09 mm |
+| Bewegung | 96 | 268,69 mm | 0,20 mm |
+
+Chromium 151 mit Vulkan auf einer RTX 5070 Ti erreichte im separaten Lauf bei 1920 × 1080 jeweils 60 FPS im Stand über 60 Bildintervalle. Der Test erfasst eine Strecke und einzelne Kontaktpunkte. Unebenheiten unter den Sohlenrändern und abrupte Klippen können weiterhin zu Lücken führen. Zum Schutz der Gelenke gelten pro Achse maximal 45 % Steigung und für die Beinlänge maximal 22 % Korrektur. Das sind Darstellungsgrenzen für diese Modelle.
+
+Bei laufendem Server schreibt der Test die Nah- und Übersichtsaufnahmen nach `build/mount-ground/`. `EARTH_URL` legt die Serveradresse fest. Für die Messung wurde `GPU=1` auf der NVIDIA-Karte verwendet.
+
+```sh
+MOUNT_BASE=232d34e node tests/mount-ground.mjs
+node tests/mount-ground.mjs
+node --test tests/mount-ground.test.js
+```
 
 ### Messung mit 60 Reitern
 
