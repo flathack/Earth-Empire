@@ -78,3 +78,15 @@ Die Aufdeckung gilt für den Besitzer. Die erkundeten Flächen bleiben auf seine
 Die lokale Datei `readme_aoc.txt` nennt unter „Exploration“ England, die Epochen VI–X und den Bau von Stadtzentren und Hauptstädten. Vorlage 8 gehört im Projekt zu den Zapoteken. Den Wert 50 aus Feld F132 der lokalen Spezialkräftetabelle interpretieren wir vorläufig als Radius in Metern. Die Maßeinheit, die Aufdeckung beim Aufstieg und die Sicht auf Kontakte müssen noch im laufenden Original verglichen werden. Das [Orbit-Szenario](weltraum.md) behält seine eigenen Zeit- und Sichtregeln.
 
 `node --test tests/exploration.test.js` prüft beide Aufstiege, Epochen, Sichtrechte, Kompatibilität und Wiederholungen. `node tests/exploration.mjs` prüft Wahl, Stadtgründung und Neuladen mit Chromium gegen Docker, einschließlich des Grundspiels als Kontrolle.
+
+## Versicherung
+
+Wähle unter **The Art of Conquest** die Vorlage [Südhang · Georgier](bilder/figuren/versicherung.jpg). Die Versicherung gilt ab Epoche I. Stirbt ein ausgebildeter Bürger für 50 Nahrung, kommen fünf Nahrung zurück. Ein zerstörtes Haus für 50 Holz und 40 Stein bringt fünf Holz und vier Stein. Rust rundet jeden Rohstoff pro Verlust ab. Beim Untergang einer Fähre werden Schiff und bezahlte Passagiere einzeln abgerechnet.
+
+Die ursprüngliche Bestellung bestimmt den Preis, auch bei einer Aufwertung während der Ausbildung oder beim kostenlosen Umbau von Mauer zu Tor. Reparaturen und Aufwertungen erhöhen die Entschädigung nicht. Startobjekte, das Besetzen eines Gebäudes, Abbruch, eigener Abriss und Aufgabe bringen keine Versicherungszahlung. Eine Bekehrung beendet den Anspruch. Bei einem abgebrochenen Bau gilt die reguläre Rückzahlung.
+
+Neue freie Partien speichern die Regelversion `insurance: 1` am Spieler und den ursprünglich gekauften Typ an versicherten Objekten. Der Server bestimmt den Preis aus dem Katalog. Alte Spielstände und Wiederholungen behalten ihre Regeln.
+
+Die lokale Datei `readme_aoc.txt` nennt in Zeilen 300–302 das Byzantinische Reich und alle Epochen. Die Zuordnung zu den Georgiern folgt der Projektvorlage 5. Wir interpretieren F132 der lokalen Spezialkräftetabelle als zehn Prozent. Quote, Rundung, Startobjekte und Sonderfälle sind im laufenden Original noch zu prüfen. Das [Orbit-Szenario](weltraum.md) behält seine eigenen Zeitfenster.
+
+`node --test tests/insurance.test.js` prüft Verlustarten, Kosten, Profiltrennung, Spielstände und Replay. `node tests/insurance.mjs` prüft im Browser die Völkerwahl und den Verlust eines ausgebildeten Bürgers gegen die KI mit Wiederbeitritt vor und nach dem Gefecht.

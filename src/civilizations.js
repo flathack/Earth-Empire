@@ -1,3 +1,4 @@
+import {insurancePreset} from '../web/insurance.js'
 import {metallurgyPreset} from '../web/metallurgy.js'
 import {buildTicks} from '../web/construction.js'
 import {isTown,civic,expansionist,foundation,explorationPreset} from '../web/civic.js'
@@ -28,6 +29,7 @@ export function applyChoices(game,choices){
   if(choices.some(c=>c&&expansionist(game.settings.profile,c.preset,3)))game.construction=3
   for(const [seat,choice] of choices.entries()){
     if(choice)game.players[seat].civilization=choice
+    if(choice&&insurancePreset(game.settings.profile,choice.preset))game.players[seat].insurance=1
     if(choice&&metallurgyPreset(game.settings.profile,choice.preset))game.players[seat].metallurgy=1
     if(choice&&explorationPreset(game.settings.profile,choice.preset))game.players[seat].exploration=1
   }
@@ -112,8 +114,8 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
         const unit=byId.get(job.unit)
         const version=p?.civilization?.version
         const site=range.includes(unit)?'archery':list.includes(unit)?'barracks':null
-        if(version>=3&&(e.type==='archery'||site==='archery')||
-           version>=8&&(e.type==='barracks'||site==='barracks')){
+        if((version>=3||p?.insurance===1)&&(e.type==='archery'||site==='archery')||
+           (version>=8||p?.insurance===1)&&(e.type==='barracks'||site==='barracks')){
           if(e.type!==site||!validTroopJob(job,p,settings.startEpoch,unit,byId))return false
           continue
         }

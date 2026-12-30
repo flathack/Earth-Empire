@@ -23,7 +23,7 @@ export function completeUpgrade(game,owner,id){
     if(e.type==='stable'||e.type==='barracks'||e.type==='archery'||e.type==='siege'||unit.hero&&(e.type==='town'||e.type==='capital')){
       for(const entry of e.queue){
         if(entry.kind==='soldier'&&entry.unit===unit.previous){
-          if(e.type==='stable'||unit.hero||unit.gear==='stone-launcher'||unit.gear==='field-gun'||
+          if(game.players[owner].insurance===1||e.type==='stable'||unit.hero||unit.gear==='stone-launcher'||unit.gear==='field-gun'||
             e.type==='archery'&&version>=3||e.type==='barracks'&&version>=8)entry.trainedAs??=entry.unit
           entry.unit=id
         }

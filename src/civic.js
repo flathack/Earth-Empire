@@ -10,6 +10,7 @@ export function populate(worker,site,player){
   const next=kernel.civic_accept(spec.object,count)
   if(!next)return
   site.staff=count+1
+  delete worker.insured
   worker.hp=0
   if(next!==spec.object){
     site.type=spec.next

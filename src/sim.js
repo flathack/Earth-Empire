@@ -1,3 +1,4 @@
+import {settleLoss} from './insurance.js'
 import {metalShift,shiftPrice} from '../web/metallurgy.js'
 import {productionOrder,validQueueEdit} from '../web/production.js'
 import {cavalryById} from '../web/stable.js'
@@ -510,6 +511,7 @@ export function command(game,owner,cmd,chainStart) {
       const stage=structure==='settlement'?foundation(game,owner):structure
       const site = spawn(game,stage,owner,x,z)
       Object.assign(site,receipt)
+      if(p.insurance===1)site.insured=structure
       // Before staffed towns (3a881d0) granaries had no staff field.
       // Even an extra zero changes historical checkpoint hashes.
       if(civic[structure]&&(structure!=='granary'||game.construction||
@@ -1295,6 +1297,7 @@ export function step(game) {
     else if(job.kind==='upgrade')completeUpgrade(game,e.owner,job.unit)
     else {
       const recruit=spawn(game,ship?'boat':job.kind,e.owner,exit.x,exit.z)
+      if(p.insurance===1)recruit.insured=job.trainedAs??job.unit??job.kind
       if(job.kind==='warRaft'){
         const {hp}=frigateStatsFor(p,p.frigateLevel??0)
         Object.assign(recruit,{warRaft:true,cooldown:0,hp,maxHp:hp})
@@ -1351,7 +1354,11 @@ export function step(game) {
       return clear(nav,worker,source)||route(nav,worker,source)!==null
     })
   }
-  game.entities=game.entities.filter(e=>e.hp>0)
+  game.entities=game.entities.filter(e=>{
+    if(e.hp>0)return true
+    if(e.insured||e.passengers?.length)settleLoss(game,e)
+    return false
+  })
   if(game.wonders)wonderStep(game)
   if(game.scenario)advanceScenario(game,spawn)
   if(game.players.length>1&&game.winner===null){

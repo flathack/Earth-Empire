@@ -75,6 +75,7 @@ export function cast(game,units,cmd,target,hostile){
 function convert(game,owner,target){
   const p=game.players[owner]
   const previous=game.players[target.owner]
+  delete target.insured
   target.owner=owner
   delete target.facing
   delete target.shot

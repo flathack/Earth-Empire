@@ -1,3 +1,5 @@
+import {insurancePreset} from '../web/insurance.js'
+import {insuredPrice} from './insurance.js'
 import {explorationPreset,surveyRadius} from '../web/civic.js'
 import {metallurgyPreset,validShift} from '../web/metallurgy.js'
 import {validQueueEdit} from '../web/production.js'
@@ -280,7 +282,8 @@ function validHeroes(game){
       if(!isHero(q.unit)){
         const version=game.players[e.owner]?.civilization?.version
         if(q.trainedAs!==undefined&&e.type!=='siege'&&e.type!=='stable'&&
-          !(e.type==='archery'&&version>=3)&&!(e.type==='barracks'&&version>=8))return false
+          !(e.type==='archery'&&version>=3)&&!(e.type==='barracks'&&version>=8)&&
+          !(game.players[e.owner]?.insurance===1&&['archery','barracks'].includes(e.type)))return false
         continue
       }
       if(!['town','capital'].includes(e.type)||!Number.isInteger(e.owner)||game.scenario||
@@ -511,6 +514,9 @@ export function checkSave(data){
       if(p?.metallurgy!==game.players[seat]?.metallurgy||p?.metallurgy!==undefined&&
         (p.metallurgy!==1||!metallurgyPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Metallurgie')
+      if(p?.insurance!==game.players[seat]?.insurance||p?.insurance!==undefined&&
+        (p.insurance!==1||!insurancePreset(snapshot.settings?.profile,p.civilization?.preset)))
+        throw new IncompatibleSave('Ungültige Versicherung')
       if(p?.exploration!==game.players[seat]?.exploration||p?.exploration!==undefined&&
         (p.exploration!==1||!explorationPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Erkundung')
@@ -522,6 +528,9 @@ export function checkSave(data){
     })))throw new IncompatibleSave('Ungültige Geländeaufdeckung')
     for(const entity of snapshot.entities??[]){
       const p=snapshot.players[entity.owner]
+      if(entity.insured!==undefined&&!insuredPrice(snapshot,entity)||
+        Array.isArray(entity.passengers)&&entity.passengers.some(u=>u?.insured!==undefined&&!insuredPrice(snapshot,u)))
+        throw new IncompatibleSave('Ungültige Versicherungsgrundlage')
       if(entity.metalShift!==undefined&&(!entity.buildLeft||
         !validShift(p,buildPrice(entity.type,p,snapshot.forts),entity.metalShift)))
         throw new IncompatibleSave('Ungültige Bauzahlung')

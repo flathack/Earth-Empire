@@ -33,6 +33,7 @@ import {forts,fortLatest,fortAvailable,fortSupported,fortEffect,fortRank,towerRa
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait,portraitId} from './portraits.js'
 import {buildPrice,buildTicks,refund,repairEstimate} from './construction.js'
+import {insuranceHint} from './insurance.js'
 import {civic,isTown,staffCount,marginalBonus,foundation,expansionHint,explorationHint} from './civic.js'
 import {population} from './population.js'
 import {canConscript} from './conscription.js'
@@ -223,6 +224,9 @@ heritage.onclick=()=>{
   const mining=$('heritage-mining')
   mining.hidden=siteLimit(game,player,false)!==7
   mining.textContent=mining.hidden?'':miningHint(lang)
+  const insurance=$('heritage-insurance')
+  insurance.hidden=game.players[player].insurance!==1
+  insurance.textContent=insurance.hidden?'':insuranceHint(lang)
   const exploration=$('heritage-exploration')
   exploration.hidden=game.players[player].exploration!==1
   exploration.textContent=exploration.hidden?'':explorationHint(lang)

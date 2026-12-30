@@ -1,3 +1,4 @@
+import {insurancePreset,insuranceHint} from './insurance.js'
 import {expansionist,expansionHint,explorationPreset,explorationHint} from './civic.js'
 import {advancedMining,miningHint} from './mining.js'
 import {kernel} from './kernel.js'
@@ -81,6 +82,7 @@ export function civilizationEditor(emit,previewCitizens){
     apply.disabled=$('civ-save').disabled=!validChoice(settings,choice)
     note.textContent=custom?say('Gruppenaufschlag ab dem zweiten Bonus, außer bei „Allgemein“.','Each additional bonus in a group costs extra, except in General.'):
       metallurgyPreset(choice.profile,choice.preset)?metallurgyHint(english?'en':'de'):
+      insurancePreset(choice.profile,choice.preset)?insuranceHint(english?'en':'de'):
       explorationPreset(choice.profile,choice.preset)?explorationHint(english?'en':'de'):
       expansionist(choice.profile,choice.preset,3)?expansionHint(english?'en':'de'):
       advancedMining(choice.profile,choice.preset)?miningHint(english?'en':'de'):

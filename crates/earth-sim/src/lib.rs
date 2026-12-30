@@ -26,6 +26,7 @@ pub mod gunnery;
 pub mod harvest;
 pub mod haul;
 pub mod hunting;
+pub mod insurance;
 pub mod limestone;
 pub mod lobby;
 pub mod march;
