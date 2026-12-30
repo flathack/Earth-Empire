@@ -32,6 +32,7 @@ function register(ids, attackClass, family, weapon, armor = {}) {
 for(const w of strategists)register([w.object],55,8,missile,{0:w.shock,2:w.pierce})
 for(const w of warriors)register([w.object],55,8,missile,{0:kernel.warrior_shock(w.from),2:kernel.warrior_pierce(w.from)})
 register([102,287],19,30,shock)
+register([103,308],null,30,shock)
 register([14],10,39,missile,{1:5,2:4})
 register([144],10,39,missile,{1:5,2:4,3:12})
 register([104],6,31,gun,{1:8,2:6,5:4})

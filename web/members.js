@@ -1,11 +1,11 @@
 import {portrait,portraitId} from './portraits.js'
 
-// Group portraits are command targets. Aboard a boat the same portraits
+// Group portraits are command targets. Aboard a boat or siege tower the same portraits
 // are informational only, since passengers are absent from world selection.
 export function memberList(units,player){
   const first=units[0]
   if(!first||first.owner!==player)return []
-  if(units.length===1)return first.transport?first.passengers??[]:[]
+  if(units.length===1)return first.passengers??[]
   return units.every(unit=>unit.owner===player)?units:[]
 }
 

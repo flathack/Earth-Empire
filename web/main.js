@@ -1,3 +1,4 @@
+import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade} from './cargo.js'
 import {gateStatus} from './construction.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
@@ -155,7 +156,8 @@ const errors={
   recovering:lang==='de'?'Erholung läuft':'Still recovering',
   conversion:lang==='de'?'Ziel, Reichweite, Schutz und freie Plätze prüfen':'Check target, range, protection and free population',
   civilization:lang==='de'?'Zivilisationswahl ungültig oder gesperrt':'Civilization choice invalid or locked',
-  hold:'Ein angehaltenes Transportboot mit passenden Plätzen wählen',
+  hold:lang==='de'?'Transport anhalten und freie Plätze prüfen':'Stop the transport and check available slots',
+  towerReach:lang==='de'?'Freie Fläche bis 4 m vom Turm wählen':'Choose clear ground within 4 m of the tower',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
   shore:'Hafen am Flussufer mit freier Ausfahrt platzieren',
   water:'Schiffbares Wasser auf derselben Seite der Brücke wählen',
@@ -291,10 +293,12 @@ function cancelLanding(){
   notice('')
 }
 function landAt(point){
-  const id=landingShip
+  const id=landingShip,carrier=game.entities.find(e=>e.id===id)
   cancelLanding()
-  if(!point)return notice(orderError('beach'))
-  send(automaticLanding(game.transport)?'land':'disembark',{ids:[id],x:point.x,z:point.z})
+  if(!carrier)return
+  const tower=isTower(carrier)
+  if(!point)return notice(orderError(tower?'towerReach':'beach'))
+  send(!tower&&automaticLanding(game.transport)?'land':'disembark',{ids:[id],x:point.x,z:point.z})
 }
 function stopSelection(){
   cancelLanding()
@@ -373,6 +377,8 @@ const attrLabels=lang==='de'?
   ['Angriff','Lebenspunkte','Tempo','Reichweite','Schlagschutz','Pfeilschutz','Stichschutz']:
   ['Attack','Hit points','Speed','Range','Shock armour','Arrow armour','Pierce armour']
 function stats(u,n){
+  if(u.gear==='siege-tower')return kernel.siege_tower_capacity(u.object)+
+    (lang==='de'?' Plätze · Infanterie und Bürger über Mauern bringen':' slots · Carry infantry and citizens over walls')
   return t('Angriff')+' '+value(u,n,0,u.attack)+' · '+t('Reichweite')+' '+Number(kernel.weapon_range(value(u,n,3,u.range)).toFixed(3))+' m'
 }
 function repairSummary(site,workers){
@@ -405,7 +411,12 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       (damaged?'Im Reparaturbereich · beschädigt':'Im Reparaturbereich'):
       (damaged?'In repair range · damaged':'In repair range'))
   }
-  if(e?.transport&&e.owner===player){
+  if(e&&isTower(e)&&e.owner===player){
+    const count=e.passengers?.length??0
+    const hint=count?(lang==='de'?'Ausladen bis 4 m':'Unload within 4 m'):
+      (lang==='de'?'Infanterie oder Bürger bis 3 m auswählen und Turm rechts anklicken':'Select infantry or citizens within 3 m and right-click the tower')
+    $('info').textContent+=' · '+t('Passagiere')+' '+count+'/'+towerCapacity(e)+' · '+hint
+  }else if(e?.transport&&e.owner===player){
     const slots=cargoSlots(game,e.passengers)
     const label=game.transport>=3?(lang==='de'?'Plätze':'Slots'):t('Passagiere')
     $('info').textContent+=' · '+label+' '+slots+'/'+ferryStats(game,player).slots
@@ -526,7 +537,8 @@ function refresh(){
   const {byId}=catalogue(game.settings.profile)
   const unit=byId.get(e?.unit)
   updateMembers(units,player,u=>byId.get(u.unit)?.[lang]??names[u.transport?'transport':u.type])
-  const loaded=units.length===1&&e.owner===player&&e.transport&&e.passengers?.length>0
+  const tower=e&&isTower(e)
+  const loaded=units.length===1&&e.owner===player&&(tower||e.transport)&&e.passengers?.length>0
   const canLand=loaded&&kernel.transport_can_land(e.passengers.length,!!e.order)
   if(landingShip!==null&&(!canLand||e.id!==landingShip||replay.active()||observer()||game.winner!=null))cancelLanding()
   const labelJob=item=>{
@@ -562,7 +574,7 @@ function refresh(){
   const root=mine?line(game.settings.profile,unit):null
   const entry=root&&p.improvements?.[root]
   const packed=entry?.levels??0
-  if(unit&&units.length===1)$('info').textContent+=' · '+stats(unit,packed)
+  if(unit&&!tower&&units.length===1)$('info').textContent+=' · '+stats(unit,packed)
   if(improving){
     $('info').textContent+=' · '+(lang==='de'?'Schritte ':'Steps ')+kernel.attribute_steps(unit.object,packed)+'/'+kernel.attribute_limit()
     if(entry?.left){
@@ -629,9 +641,11 @@ function refresh(){
     actions.append(behaviour?tacticalPicker(select,choice??'short'):select)
     if(game.movement>=7){
       action('patrol',t('Patrouille')+' · '+shortcut('patrol',t),()=>{
+        cancelLanding()
         building='patrol';scene.preview(null);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
       }).id='patrol'
       action('guard',t('Bewachen')+' · '+shortcut('guard',t),()=>{
+        cancelLanding()
         building=false;scene.preview(null);notice('');send('guard')
       }).id='guard'
     }
@@ -697,14 +711,15 @@ function refresh(){
   if(mobile||fleet){
     action('stop',t('Anhalten')+' · '+shortcut('stop',t),stopSelection).id='stop'
   }
-  if(fleet){
+  if(fleet||loaded){
     if(loaded){
       const unload=action('transport',lang==='de'?'Ausladen':'Unload',()=>{
         if(landingShip!==null)return cancelLanding()
         signals.cancel()
+        building=false
         landingShip=e.id
         unload.setAttribute('aria-pressed','true')
-        const prompt=automaticLanding(game.transport)?
+        const prompt=tower?orderError('towerReach'):automaticLanding(game.transport)?
           (lang==='de'?'Zielufer anklicken':'Click the destination shore'):
           (lang==='de'?'Nahes Ufer anklicken':'Click a nearby shore')
         const cancel=lang==='de'?' · Esc zum Abbrechen':' · Esc to cancel'
@@ -712,16 +727,17 @@ function refresh(){
         const hints={
           ready:['Jetzt ausladen','Unload now'],
           approach:['Ufer anfahren · Plätze vorläufig','Sail to shore · Tentative positions'],
-          blocked:['Zu wenig Platz am Ufer','Not enough room on shore'],
+          blocked:tower?[prompt,prompt]:['Zu wenig Platz am Ufer','Not enough room on shore'],
           invalid:['Ufer nicht erreichbar','Shore out of reach']
         }
         scene.preview('landing',player,status=>notice((status?hints[status][lang==='de'?0:1]:prompt)+cancel,0))
-      })
+      },tower?e.unit:undefined)
       unload.id='disembark'
       unload.disabled=!canLand
       unload.setAttribute('aria-pressed',String(landingShip===e.id))
-      unload.title=canLand?(lang==='de'?'Alle Passagiere anlanden':'Land all passengers'):
-        (lang==='de'?'Boot zuerst anhalten':'Stop the boat first')
+      unload.title=tower?(canLand?orderError('towerReach'):(lang==='de'?'Turm zuerst anhalten':'Stop the tower first')):
+        canLand?(lang==='de'?'Alle Passagiere anlanden':'Land all passengers'):
+          (lang==='de'?'Boot zuerst anhalten':'Stop the boat first')
     }
     if(units.some(u=>u.type==='boat'&&!u.transport))action('fish',t('Fischgrund zeigen'),showFish)
     return
@@ -1062,7 +1078,23 @@ function sail(units,hit,target){
   const fish=target?.type==='fish'&&!target.remembered
   const fleet=units.filter(u=>u.type==='boat')
   if(!fleet.length){
+    if(target&&isTower(target)&&target.owner===player&&units.length){
+      if(units.some(u=>u.affliction)){
+        notice(orderError('afflicted'))
+      }else if(units.some(u=>!towerPassenger(game,u))){
+        notice(lang==='de'?'Nur Infanterie und Bürger auswählen':'Select only infantry and citizens')
+      }else if(target.order||units.length+target.passengers.length>towerCapacity(target)){
+        notice(orderError('hold'))
+      }else if(units.some(u=>!towerNear(game,target,u))){
+        notice(lang==='de'?'Freien Zugang zum Turm innerhalb von 3 m wählen':'Move within 3 m of the tower with a clear path')
+      }else send('board',{ids:units.map(u=>u.id),target:target.id})
+      return true
+    }
     if(target?.transport&&target.owner===player&&units.length){
+      if(units.some(u=>isTower(u)&&u.passengers?.length)){
+        notice(lang==='de'?'Vor der Überfahrt den Turm ausladen':'Unload the tower before boarding the boat')
+        return true
+      }
       if(game.transport>=3&&target.passengers){
         const free=ferryStats(game,player).slots-cargoSlots(game,target.passengers)
         const needed=cargoSlots(game,units)
@@ -1257,12 +1289,13 @@ canvas.onpointerup=e=>{
     if(sail(units,hit,target))return
     const land=units.filter(u=>u.type!=='boat')
     if(!land.length)return
+    const noAttack=lang==='de'?'Belagerungstürme transportieren Einheiten und können nicht angreifen':'Siege towers carry units and cannot attack'
     if(!target?.remembered&&(target?.type==='deer'||target?.type==='carcass')){
       // Keep soldiers out of a mixed hunting party to preserve the food yield.
       const hunters=land.filter(u=>u.type==='villager')
       const type=hunters.length?'gather':'attack'
-      const actors=hunters.length?hunters:land.filter(u=>u.type==='soldier'&&target.type==='deer')
-      if(!actors.length)return notice('Bitte nur Bürger auswählen')
+      const actors=hunters.length?hunters:land.filter(u=>u.type==='soldier'&&!isTower(u)&&target.type==='deer')
+      if(!actors.length)return notice(target.type==='deer'&&land.every(isTower)?noAttack:'Bitte nur Bürger auswählen')
       scene.confirm(hit,type)
       send(type,{ids:actors.map(u=>u.id),target:target.id})
       return
@@ -1279,8 +1312,11 @@ canvas.onpointerup=e=>{
       const summary=repairSummary(target,land.length)
       if(summary)notice(summary.text.replaceAll('\n',' · '),5000)
     }
-    scene.confirm(hit,type==='move'&&e.ctrlKey?'attack':type)
-    send(type,{ids:land.map(u=>u.id),engage:type==='move'&&e.ctrlKey,target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:(type==='build'||type==='move')&&e.shiftKey})
+    const actors=type==='attack'?land.filter(u=>!isTower(u)):land
+    if(!actors.length)return notice(noAttack)
+    const engage=type==='move'&&e.ctrlKey&&!actors.every(isTower)
+    scene.confirm(hit,engage?'attack':type)
+    send(type,{ids:actors.map(u=>u.id),engage,target:type==='move'?undefined:hit.id,x:hit.x,z:hit.z,append:(type==='build'||type==='move')&&e.shiftKey})
   }else{
     const picked=Math.hypot(u-x,v-y)>5?scene.rectangle(u,v,x,y,player):target?[target.id]:[]
     if(e.ctrlKey){

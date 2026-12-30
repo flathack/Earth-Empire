@@ -23,7 +23,7 @@ for(const [profile,mapType,expected] of starts){
         const {harvest,hunting,fishing,ballistics,transport,foraging,shipyard,ward,medicine,faith,attributes,wonders,forts,heroes,siege,...initial}=createGame(n,{profile,mapType,seed})
         assert.equal(wonders,1)
         assert.equal(heroes,5)
-        assert.equal(siege,4)
+        assert.equal(siege,5)
         assert.equal(forts,4)
         assert.equal(harvest,1)
         assert.equal(hunting,1)

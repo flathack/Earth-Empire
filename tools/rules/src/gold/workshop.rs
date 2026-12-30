@@ -1,5 +1,6 @@
 //! Static cross-check only. Byte 245 is a marker, not a runtime availability rule.
 use super::{Database, Event, Profile, Result, indexed, number};
+use earth_sim::siege;
 use std::collections::BTreeMap;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -49,6 +50,21 @@ fn workshop(mut tree: &[u8], ages: u32, width: usize) -> Result<BTreeMap<u32, Te
                     return Err("unexpected Scorpion training site");
                 }
                 continue;
+            }
+            // The workshop clock advances 500 source milliseconds per game tick.
+            if let Some((tower, upgrade)) = match key {
+                4022 => Some((103, false)),
+                6091 => Some((308, false)),
+                6092 => Some((308, true)),
+                _ => None,
+            } {
+                let resources = [148, 124, 136, 144].map(|offset| number(&row[offset..]));
+                let expected = std::array::from_fn(|i| siege::gun_cost(tower, upgrade, i as u32));
+                if resources != expected
+                    || number(&row[152..]) != 500 * siege::siege_ticks(tower, upgrade)
+                {
+                    return Err("tower prices or production times changed");
+                }
             }
             if rows.insert(key, entry).is_some() {
                 return Err("duplicate workshop key");
@@ -114,8 +130,15 @@ pub(super) fn check(
             return Err("workshop training link changed");
         }
         let row = indexed(objects, width, 116, object)?;
-        if number(&row[432..]) != capacity {
+        if number(&row[432..]) != capacity || siege::siege_tower_capacity(object) != capacity {
             return Err("workshop capacity changed");
+        }
+        if capacity > 0
+            && (number(&row[120..]) != siege::siege_hp(object)
+                || number(&row[192..]) != siege::siege_attack(object)
+                || number(&row[148..]) != ((2. * siege::siege_speed(object)) as f32).to_bits())
+        {
+            return Err("tower durability, attack or movement changed");
         }
         if key == 4094 && (number(&row[120..]), number(&row[192..])) != (180, 75) {
             return Err("Scorpion stats changed");

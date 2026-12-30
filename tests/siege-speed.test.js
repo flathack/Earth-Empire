@@ -12,6 +12,7 @@ for(const profile of ['EE','AoC']){
     game.siege=revision
     const machine=game.entities.find(e=>e.id===7)
     Object.assign(machine,{unit:type.id,hp:type.hp,maxHp:type.hp,x:-31,z:15})
+    if(type.gear==="siege-tower")machine.passengers=[]
     let fog=updateVision(game)
     const data={game,replay:recordFrom(game,fog)}
     function send(order){
@@ -31,6 +32,8 @@ for(const profile of ['EE','AoC']){
   }
   test(profile+' first movement uses each machine speed from siege v4',()=>{
     for(const type of catalogue(profile).siege){
+      assert.ok(Math.abs(walk(type,5)-type.speed)<1e-8,type.id)
+      if(type.gear==="siege-tower")continue
       assert.ok(Math.abs(walk(type,4)-type.speed)<1e-8,type.id)
       assert.ok(Math.abs(walk(type,3)-.45)<1e-8,type.id)
     }

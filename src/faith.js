@@ -30,7 +30,7 @@ export function updateClergy(game,owner,tech){
 }
 
 function eligible(game,caster,target,hostile){
-  if(!target?.hp||isHero(target.unit)||target.planned||target.buildLeft||!hostile(game,caster.owner,target.owner))return false
+  if(!target?.hp||target.passengers?.length||isHero(target.unit)||target.planned||target.buildLeft||!hostile(game,caster.owner,target.owner))return false
   const p=game.players[caster.owner]
   const category=target.type==='soldier'?1:target.type==='priest'?2:convertible.has(target.type)?3:0
   return near(caster,target,faithRange(p,'priest'))&&

@@ -1,8 +1,8 @@
-//! Siege v1 (rams) v2 (stones), v3 (guns), v4 (base speed from spawn). The first workshop lines share prices and timings across profiles.
+//! Siege v1 (rams) v2 (stones), v3 (guns), v4 (base speed from spawn), v5 (towers). The first workshop lines share prices and timings across profiles.
 //! Prices are per resource for the equal wood and gold amounts. Workshop wood only.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_available(revision: u32, epoch: u32) -> bool {
-    matches!((revision, epoch), (1 | 2, 4..=6) | (3 | 4, 4..=15))
+    matches!((revision, epoch), (1 | 2, 4..=6) | (3..=5, 4..=15))
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_cost(object: u32, upgrade: bool) -> u32 {
@@ -20,6 +20,8 @@ pub extern "C" fn siege_cost(object: u32, upgrade: bool) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_ticks(object: u32, upgrade: bool) -> u32 {
     match (object, upgrade) {
+        (103 | 308, false) => 60,
+        (308, true) => 80,
         (141 | 107 | 602 | 603 | 106 | 142, false) => 110,
         (187 | 143 | 101, false) => 120,
         (91 | 18 | 248 | 174, false) => 80,
@@ -57,6 +59,8 @@ pub extern "C" fn siege_hp(object: u32) -> u32 {
         144 => 200,
         63 => 1250,
         102 => 275,
+        103 => 675,
+        308 => 720,
         287 => 325,
         _ => 0,
     }
@@ -122,10 +126,23 @@ pub extern "C" fn siege_interval(object: u32) -> u32 {
     }
 }
 
-/// Resource index: food, wood, gold, iron. The AT line changes currency on upgrade.
+/// Transport slots, distinct from the space an empty tower occupies on a ferry.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn siege_tower_capacity(object: u32) -> u32 {
+    match object {
+        103 => 8,
+        308 => 12,
+        _ => 0,
+    }
+}
+
+/// Non-uniform workshop prices. Resource index: food, wood, gold, iron.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn gun_cost(object: u32, upgrade: bool, resource: u32) -> u32 {
     match (object, upgrade, resource) {
+        (103 | 308, false, 1) => 80,
+        (103 | 308, false, 2) => 25,
+        (308, true, 1 | 2) => 40,
         (141 | 107 | 602 | 603, false, 1 | 3) => 170,
         (106 | 142, false, 1) => 200,
         (106 | 142, false, 3) => 175,
@@ -148,10 +165,10 @@ pub extern "C" fn gun_cost(object: u32, upgrade: bool, resource: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_speed(object: u32) -> f64 {
     match object {
-        102 | 105 | 287 | 141 | 107 | 602 | 603 | 106 | 142 | 187 | 143 | 101 => 0.25,
+        102 | 105 | 287 | 308 | 141 | 107 | 602 | 603 | 106 | 142 | 187 | 143 | 101 => 0.25,
         91 | 18 => 0.3,
         248 | 174 => 0.4,
-        14 | 104 | 144 => 0.2,
+        14 | 103 | 104 | 144 => 0.2,
         _ => 0.,
     }
 }
@@ -189,6 +206,25 @@ pub extern "C" fn ram_incoming(class: u32) -> u32 {
 mod tests {
     use super::*;
     #[test]
+    fn towers_transport_without_attacking() {
+        for (object, hp, slots, speed) in [(103, 675, 8, 0.2), (308, 720, 12, 0.25)] {
+            assert_eq!(siege_tower_capacity(object), slots);
+            assert_eq!(siege_speed(object), speed);
+            assert_eq!(siege_ticks(object, false), 60);
+            assert_eq!(siege_hp(object), hp);
+            assert_eq!(siege_attack(object), 0);
+            assert_eq!(siege_reach(object), 0.);
+            assert_eq!(siege_interval(object), 0);
+            assert_eq!(crate::transport::transport_slots(5, object), 1);
+            assert_eq!(gun_cost(object, false, 1), 80);
+            assert_eq!(gun_cost(object, false, 2), 25);
+        }
+        assert_eq!(siege_tower_capacity(102), 0);
+        assert_eq!(gun_cost(308, true, 1), 40);
+        assert_eq!(gun_cost(308, true, 2), 40);
+        assert_eq!(siege_ticks(308, true), 80);
+    }
+    #[test]
     fn workshop_is_versioned_and_bounded() {
         assert!(!siege_available(0, 4));
         for era in 1..=15 {
@@ -196,6 +232,8 @@ mod tests {
             assert_eq!(siege_available(2, era), (4..=6).contains(&era));
             assert_eq!(siege_available(3, era), era >= 4);
             assert_eq!(siege_available(4, era), era >= 4);
+            assert_eq!(siege_available(5, era), era >= 4);
+            assert!(!siege_available(6, era));
         }
         assert_eq!(siege_cost(102, true), 0);
         assert_eq!(siege_ticks(287, true), 120);

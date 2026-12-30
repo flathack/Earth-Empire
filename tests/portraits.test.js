@@ -22,3 +22,11 @@ test('promotion, refit and legacy entity IDs follow the selected type',()=>{
   assert.equal(portraitId({type:'capital'}),'capital')
   assert.equal(portrait(portraitId(undefined)),null)
 })
+
+test('both tower portraits share the siege strip without reusing the workshop or ram frames',()=>{
+  const units=['siege','ram','heavy-ram','siege-tower','heavy-siege-tower']
+  for(const [index,id] of units.entries()){
+    const entity=id==='siege'?{type:id}:{type:'soldier',unit:id,passengers:[]}
+    assert.equal(portrait(portraitId(entity)),"url('/siege-art.svg') "+index*25+"% center / 500% 100% no-repeat")
+  }
+})

@@ -111,8 +111,8 @@ for(const profile of ['EE','AoC']){
 
 test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
-  assert.match(text,/EE: 90 objects, 22 buildings, 68 units, 534 epoch rows/)
-  assert.match(text,/AoC: 91 objects, 22 buildings, 69 units, 586 epoch rows/)
+  assert.match(text,/EE: 92 objects, 22 buildings, 70 units, 538 epoch rows/)
+  assert.match(text,/AoC: 93 objects, 22 buildings, 71 units, 590 epoch rows/)
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])

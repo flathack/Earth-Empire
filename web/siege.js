@@ -9,14 +9,14 @@ const price=(object,upgrade=false)=>{
 }
 export const workshop={wood:kernel.siege_cost(63,false),hp:kernel.siege_hp(63),ticks:kernel.siege_ticks(63,false)}
 function machine(id,object,de,en,from,previous=null,to=6){
-  return {id,object,de,en,gear:from>=7?'field-gun':object===102||object===287?'ram':'stone-launcher',from,to,price:price(object),ticks:kernel.siege_ticks(object,false),
+  return {id,object,de,en,gear:kernel.siege_tower_capacity(object)?'siege-tower':from>=7?'field-gun':object===102||object===287?'ram':'stone-launcher',from,to,price:price(object),ticks:kernel.siege_ticks(object,false),
     speed:kernel.siege_speed(object),hp:kernel.siege_hp(object),attack:kernel.siege_attack(object),range:kernel.siege_reach(object),interval:kernel.siege_interval(object),
     population:1,previous,upgrade:previous?{price:price(object,true),ticks:kernel.siege_ticks(object,true)}:null}
 }
 const early=[machine('ram',102,'Rammbock','Ram',4),machine('heavy-ram',287,'Schwerer Rammbock','Heavy Ram',6,'ram'),
   machine('catapult',104,'Katapult','Catapult',4),machine('trebuchet',105,'Tribok','Trebuchet',6,'catapult'),
   machine('stone-thrower',14,'Steinwerfer','Stone Thrower',4),machine('ballista',144,'Balliste','Ballista',6,'stone-thrower')]
-export const siege=[...early,
+const guns=[...early,
   machine('basilisk',141,'Basilisk','Basilisk',7,null,15),
   machine('serpentine',107,'Serpentine','Serpentine',9,'basilisk',15),
   machine('howitzer',602,'Haubitze','Howitzer',10,'serpentine',15),
@@ -31,7 +31,15 @@ export const siege=[...early,
   machine('at-120',18,'120-mm-Pak','120 mm AT Gun',12,'at-57',15),
   machine('thor',248,'Thor','Thor',13,'at-120',15),
   machine('hercules',174,'Herkules','Hercules',14,'thor',15)]
-const base=siege.map(u=>u.to===15?{...u,to:14}:u)
+const towers=[machine('siege-tower',103,'Belagerungsturm','Siege Tower',4),
+  machine('heavy-siege-tower',308,'Schwerer Belagerungsturm','Heavy Siege Tower',6,'siege-tower')]
+export const siege=[...guns,...towers]
+const baseGuns=guns.map(u=>u.to===15?{...u,to:14}:u)
+const base=[...baseGuns,...towers]
 const rams=early.filter(u=>u.gear==='ram')
-export const siegeFor=(revision,profile)=>(revision===3||revision===4)?(profile==='EE'?base:siege):revision===2?early:revision===1?rams:[]
+export function siegeFor(revision,profile){
+  if(revision===5)return profile==='EE'?base:siege
+  if(revision===3||revision===4)return profile==='EE'?baseGuns:guns
+  return revision===2?early:revision===1?rams:[]
+}
 export const siegeById=new Map(siege.map(u=>[u.id,u]))

@@ -337,6 +337,8 @@ impl Catalogue {
             return Err("invalid siege workshop".into());
         }
         for (id, object, family, from, to, previous) in [
+            ("siege-tower", 103, 30, 4, 6, None),
+            ("heavy-siege-tower", 308, 30, 6, 6, Some("siege-tower")),
             ("ram", 102, 30, 4, 6, None),
             ("heavy-ram", 287, 30, 6, 6, Some("ram")),
             ("catapult", 104, 31, 4, 6, None),
@@ -358,7 +360,7 @@ impl Catalogue {
             ("hercules", 174, 4, 14, max, Some("thor")),
         ] {
             let price = |upgrade| {
-                if from >= 7 {
+                if from >= 7 || siege::siege_tower_capacity(object) > 0 {
                     let cost = |resource| siege::gun_cost(object, upgrade, resource);
                     Cost {
                         food: cost(0),

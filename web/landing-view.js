@@ -1,3 +1,4 @@
+import {isTower,towerPlaces} from './tower-cargo.js'
 import {automaticLanding} from './cargo.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
@@ -32,18 +33,18 @@ export function landingView(scene,height){
       last=status=null
       return
     }
-    const {x,z}=point,s=game.settings,now=performance.now()
+    const {x,z}=point,s=game.settings,now=performance.now(),tower=isTower(ship)
     const same=last&&last.x===x&&last.z===z&&last.sx===ship.x&&last.sz===ship.z
     if(same&&last.tick===game.tick){group.visible=true;return}
     // Route searches on generated maps are bounded to ten per second.
-    if(!same&&last&&isGenerated(s)&&now-last.time<100){
+    if(!tower&&!same&&last&&isGenerated(s)&&now-last.time<100){
       group.visible=false
       return
     }
-    const here=near(s,ship,point)
+    const here=tower||near(s,ship,point)
     const stop=here?ship:!automaticLanding(game.transport)?null:same?last.stop:shoreStop(s,ship,point)
     last={x,z,sx:ship.x,sz:ship.z,tick:game.tick,time:same?last.time:now,stop}
-    const plan=stop&&landingPlaces(game,ship,point,stop)
+    const plan=tower?towerPlaces(game,ship,point):stop&&landingPlaces(game,ship,point,stop)
     const next=!stop?'invalid':!plan?'blocked':here?'ready':'approach'
     if(status!==next){status=next;report?.(status)}
     material.color.setHex(!plan?0xff6742:here?0x65ffcd:0xffcc63)

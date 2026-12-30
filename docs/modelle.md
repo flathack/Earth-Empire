@@ -12,8 +12,8 @@ node --test tests/model-inventory.test.js
 
 | Profil | Objekte | Gebäude | Einheiten inkl. Bootsrefits | Epochenzeilen |
 | --- | ---: | ---: | ---: | ---: |
-| EE | 90 | 22 | 68 | 534 |
-| AoC | 91 | 22 | 69 | 586 |
+| EE | 92 | 22 | 70 | 538 |
+| AoC | 93 | 22 | 71 | 590 |
 
 Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Boote inklusive Refits (`vessel`) und Personen (`person`). Die Transportfähre nutzt dasselbe Bootsobjekt mit einer eigenen Transportvariante. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs); die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 
@@ -24,6 +24,8 @@ Die [Werkstatt](../web/siege-workshop.js) entsteht in drei Phasen vom Fundament 
 Ab Epoche IV stehen Katapult und Steinwerfer zur Verfügung. In Epoche VI kommen Tribok und Balliste als Aufwertungen hinzu. Die vier [Wurfmaschinen](../web/launcher-model.js) teilen sich die Modellfamilie `stone-launcher`. Katapult und Steinwerfer haben unterschiedlich lange Wurfarme. Beim Tribok bewegen sich zusätzlich Gegengewicht und Schleuder. Die Balliste führt den Stein auf einem Schlitten, die Sehne folgt beiden Wurfarmen. Das [gemeinsame Fahrgestell](../web/siege-chassis.js) liefert Räder und Materialien auch für die Rammböcke. Das Inventar erfasst Radbewegung, Abschuss, Nachladen und Zerstörung für jeden Typ.
 
 Die 13 [Geschütze](../web/gun-model.js) der Familie `field-gun` verwenden ab VII vier Fahrgestelle. Die frühen Kanonen tragen ihre Rohre auf Holzlafetten. Die Bombarde steht auf einem niedrigen Bett. Artillerie, Haubitze und die beiden Panzerabwehrkanonen haben Spreizlafetten und Gummireifen. Die späteren Fahrzeuge tragen Geschütze oder Raketenwerfer auf einem gepanzerten Rumpf. Die Varianten unterscheiden sich in Rohrlänge, Kaliber, Neigung und Material. Der sichtbare Rückstoß verändert den simulierten Zielpunkt nicht. Das Inventar zählt alle möglichen Ausbildungsstufen einer Epoche, auch wenn ein Spieler nach einer Aufwertung nur noch die höhere Stufe ausbilden kann.
+
+Die [Belagerungstürme](../web/siege-tower-model.js) rollen mit vier Rädern und passen die Achsen dem Boden an. An einer sichtbaren, fertigen Mauer senkt sich die Brücke in 0,68 Sekunden. Die Seile folgen den Aufhängepunkten. In den drei Detailstufen ergeben sich 9.432, 4.456 und 3.528 Dreiecke für den einfachen und 11.900, 4.876 und 3.948 für den schweren Turm. Die [Ausladevorschau](belagerung.md#bedienung-der-belagerungstürme) verwendet denselben Rust-Kern wie der Server.
 
 ## Bootsrefits
 

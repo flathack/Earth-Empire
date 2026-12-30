@@ -1,5 +1,5 @@
 import {heroes} from './warriors.js'
-const siegeTiles=['siege','ram','heavy-ram']
+const siegeTiles=['siege','ram','heavy-ram','siege-tower','heavy-siege-tower']
 const gunTiles=['basilisk','serpentine','howitzer','paladin','culverin','bronze-cannon','bombard','artillery','colossus','at-57','at-120','thor','hercules']
 const launcherTiles=['catapult','trebuchet','stone-thrower','ballista']
 // Both rule sets share the same atlases. Resolve by ID, never by translated name.
@@ -22,7 +22,7 @@ export function portrait(id){
   if(i<0)return null
   if(id==='gilgamesh')return "url('/warrior.svg') center / contain no-repeat"
   const siege=siegeTiles.indexOf(id)
-  if(siege>=0)return `url('/siege-art.svg') ${siege*50}% center / 300% 100% no-repeat`
+  if(siege>=0)return `url('/siege-art.svg') ${100*siege/(siegeTiles.length-1)}% center / ${siegeTiles.length*100}% 100% no-repeat`
   const launcher=launcherTiles.indexOf(id)
   if(launcher>=0)return `url('/launcher-art.svg') ${100*launcher/3}% center / 400% 100% no-repeat`
   const gun=gunTiles.indexOf(id)

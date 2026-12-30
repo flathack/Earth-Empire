@@ -60,6 +60,12 @@ const families={
     animations:['build-phases'],
     states:['planned','building','complete','damaged','destroyed'],
   },
+  'siege-tower':{
+    builder:'siegeTowerModel',module:'web/siege-tower-model.js',epochAware:true,deathAware:true,
+    materials:['timber, iron, rope and team paint','castShadow/receiveShadow'],
+    animations:['roll','bridge','death'],states:['complete','damaged','destroyed'],
+    variants:['siege-tower','heavy-siege-tower'],
+  },
   ram:{
     builder:'ramModel',module:'web/ram-model.js',epochAware:true,deathAware:true,
     materials:['wood and leather surface maps, bronze, iron and team paint','castShadow/receiveShadow'],

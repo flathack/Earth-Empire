@@ -17,7 +17,7 @@ export function catalogue(profile){
     const last=profile==='AoC'?15:14
     validateTiers(list,last)
     validateTiers(range,last)
-    const siege=siegeFor(4,profile)
+    const siege=siegeFor(5,profile)
     const all=[...list,...range,...siege,...warriors.slice(0,last-2),...strategists.slice(0,last-2)]
     const byId=new Map(all.map(unit=>[unit.id,unit]))
     const successor=new Map(all.filter(u=>u.previous).map(u=>[u.previous,u]))
@@ -36,7 +36,7 @@ export function barracksOptions(profile,p){
   return productionOptions({profile},p,'barracks')
 }
 
-export function productionOptions({profile,startEpoch},p,site,revision=4){
+export function productionOptions({profile,startEpoch},p,site,revision=5){
   const {list,range,byId,successor}=catalogue(profile)
   const units=site==='siege'?siegeFor(revision,profile):site==='archery'?range:list
   const unlocked=new Set(p.upgrades)

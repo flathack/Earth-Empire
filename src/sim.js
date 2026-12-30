@@ -1,3 +1,4 @@
+import {isTower} from '../web/tower-cargo.js'
 import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,chooseContact,contactIndex} from './behaviour.js'
 import {isWonder} from '../web/wonders.js'
@@ -87,7 +88,7 @@ export function createGame(count=2,input,scenario) {
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.heroes=5
-    game.siege=4
+    game.siege=5
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -676,7 +677,7 @@ function approach(nav,unit,target,reach) {
 }
 
 function hit(game,attacker,target,zones=[]){
-  if(specialist(attacker.type))return 0
+  if(specialist(attacker.type)||isTower(attacker))return 0
   if(!game.players[attacker.owner].upgrades)return attacker.type==='soldier'?15:5
   const profile=game.settings.profile
   const {byId}=catalogue(profile)
@@ -787,6 +788,7 @@ export function effectiveRange(game,e,weapon){
 // Ties keep entity order. Never acquire a hidden foundation or a contact
 // beyond the unit's own vision, even with a long-range weapon.
 function engage(game,e,zones,nav,grid,contacts){
+  if(isTower(e))return false
   const weapon=e.unit?catalogue(game.settings.profile).byId.get(e.unit):null
   const range=effectiveRange(game,e,weapon)
   const choice=chooseContact(game,e,range,hostile,other=>hit(game,e,other),contacts)
@@ -1035,7 +1037,7 @@ export function step(game) {
   // The start-of-tick house count is shared by every attacker.
   const zones=moraleZones(game.entities,game.settings?.moraleMode)
   if(game.projectiles)impacts(game,byId,zones)
-  if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour)automaticPost(e)
+  if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour&&!isTower(e))automaticPost(e)
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
   const paths=new Map(),repairs=new Map(),sites=new Map(),contacts=contactIndex()
   for (const e of byId.values()) {
@@ -1109,6 +1111,7 @@ export function step(game) {
       if(job.unit){
         const type=catalogue(game.settings.profile).byId.get(job.unit)
         equip(recruit,type,levels(game.settings.profile,p,type))
+        if(isTower(recruit))recruit.passengers=[]
       }
       // Recheck exhausted sources and worker limits at graduation. On a
       // rejected assignment the recruit stays idle at the safe exit.

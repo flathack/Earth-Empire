@@ -171,7 +171,7 @@ for(const profile of ['EE','AoC']){
 }
 
 for(const profile of ['EE','AoC'])test(profile+' free matches reject the scenario Scorpion across workshop revisions',()=>{
-  for(const revision of [1,2,3,4]){
+  for(const revision of [1,2,3,4,5]){
     for(const epoch of [4,5,6]){
       const game=make(profile,epoch)
       game.siege=revision

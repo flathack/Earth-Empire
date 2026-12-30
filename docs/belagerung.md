@@ -27,11 +27,11 @@ Die lokalen Kampfwerte in EE und AoC ordnen die Objekte 104 und 105 der Angriffs
 
 Die lokale Gold Edition liefert in beiden Profilen die Werkstatt 63, Geräte 102 und 287, die Aufwertung 737, Angriffsklasse 19 und Verbesserungsprofil 12. Der [Rust-Kern](../crates/earth-sim/src/siege.rs) verwendet den beschleunigten Spieltakt. Auf eine Mauer mit 450 LP entfallen ohne Reparatur vier beziehungsweise drei Treffer im Abstand von acht Takten. Die Zeitwerte, 0,25 m Fahrt je Takt und die Sicht gemäß Flussregeln sind noch im laufenden Original abzugleichen.
 
-Neue freie Partien nutzen `siege` in Version 4. Alle 19 Werkstattgeräte fahren ab dem ersten Auftrag mit dem jeweiligen Grundtempo. So legen Rammböcke vor einer Verbesserung 0,25 m pro Takt zurück. In Version 1 bis 3 gelten für alte Replays weiterhin 0,45 m pro Takt bis zum ersten Attributkauf des Spielers. Version 3 enthält bereits die Geschütze. Version 2 behält das Angebot mit Wurfmaschinen bis VI, Version 1 die zwei Rammböcke. Ältere Spielstände und Kapitel bleiben unverändert. Ab VII endet die Ausbildung von Rammböcken. Die Werkstatt bleibt bis XIV in EE und bis XV in AoC baubar. Vorhandene Geräte bleiben steuerbar.
+Neue freie Partien nutzen `siege` in Version 5 mit 21 Werkstattgeräten. Version 4 behält die 19 Geräte ohne Belagerungstürme. Seit Version 4 fahren sie ab dem ersten Auftrag mit dem jeweiligen Grundtempo. So legen Rammböcke vor einer Verbesserung 0,25 m pro Takt zurück. In Version 1 bis 3 gelten für alte Replays weiterhin 0,45 m pro Takt bis zum ersten Attributkauf des Spielers. Version 3 enthält bereits die Geschütze. Version 2 behält das Angebot mit Wurfmaschinen bis VI, Version 1 die zwei Rammböcke. Ältere Spielstände und Kapitel bleiben unverändert. Ab VII endet die Ausbildung von Rammböcken. Die Werkstatt bleibt bis XIV in EE und bis XV in AoC baubar. Vorhandene Geräte bleiben steuerbar.
 
 ## Reproduzieren
 
-Nach `npm run build:kernel` prüfen `node --test tests/siege-speed.test.js tests/ram.test.js tests/launchers.test.js tests/launcher-*.test.js tests/gun*.test.js tests/ram-*.test.js tests/bodies.test.js tests/siege-workshop.test.js` beide Profile. Die Versuche umfassen Mauern, Tore, Türme, Aufwertungen, Erstattungen und Spielstände. Der lokale Abgleich mit `node tools/check-damage.mjs` vergleicht 4.526 beziehungsweise 4.662 Angriffs- und Zielpaare mit den privaten Tabellen. Der [Katalogtest](regelkatalog.md) prüft zusätzlich die Typwechsel.
+Nach `npm run build:kernel` prüfen `node --test tests/siege-speed.test.js tests/siege-tower-model.test.js tests/tower-*.test.js tests/ram.test.js tests/launchers.test.js tests/launcher-*.test.js tests/gun*.test.js tests/ram-*.test.js tests/bodies.test.js tests/siege-workshop.test.js` beide Profile. Die Versuche umfassen Mauern, Tore, Türme, Aufwertungen, Erstattungen und Spielstände. Der lokale Abgleich mit `node tools/check-damage.mjs` vergleicht 4.650 beziehungsweise 4.788 Angriffs- und Zielpaare mit den privaten Tabellen. Der [Katalogtest](regelkatalog.md) prüft zusätzlich die Typwechsel.
 
 `node tests/ram-live.mjs` startet gegen Docker zwei Chromium-Clients je Partie. Die erste Seite lädt während der Ausbildung neu. Die zweite Seite baut eine Mauer. Nach deren Zerstörung zoomt die erste Seite auf die Werkstatt und zählt drei Sekunden lang die Renderaufrufe. Unter Linux mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D bei 1920 × 1080 ergaben sich 59,7 Aufrufe/s in [EE](bilder/belagerung/EE-strike.jpg) und 58,9 in [AoC](bilder/belagerung/AoC-strike.jpg). Die beiden kleinen Szenen geben keine Auskunft über große Schlachten. Die Spielstände bei Takt 266 und 262 stimmten mit den jeweiligen Replays überein.
 
@@ -59,7 +59,7 @@ Feldschlange, Bronzekanone, Bombarde und Artillerie haben Flächenschaden. Die b
 
 Die [statischen Daten](regelkatalog.md) enthalten widersprüchliche Epochenangaben. Feldschlange und Bronzekanone bleiben vorläufig bis einschließlich IX verfügbar, der Paladin beginnt in XIII. #257 verfolgt die Gegenprobe im Original einschließlich Flugtempo und Flächenwirkung. Die Modelle verwenden drei Detailstufen und animierten Rückstoß. Der Mündungsversatz am Hang ist angenähert.
 
-[Skorpion und Belagerungstürme](#skorpion-und-belagerungstürme) sind im freien Spiel noch nicht freigeschaltet.
+Der [Skorpion](#skorpion-und-belagerungstürme) bleibt im freien Spiel gesperrt.
 
 ## Docker-Prüfung der Geschütze
 
@@ -126,3 +126,22 @@ Das EE-Handbuch nennt auf PDF-Seite 60 den Transport und auf Seite 226 die Produ
 | VI | 6091 | 308 | 720 | 80 | 25 | 12 |
 
 Technik 6092 ist die Voraussetzung für 6091. Ereignisposition 419 (Code 487) schaltet 6091 frei, sperrt 4022 und wandelt 103 in 308 um. Im Original sind noch die erreichbaren Ladeplätze, zulässige Passagiere, das Aussteigen an beiden Mauerseiten und eine Aufwertung mit Besatzung zu testen.
+
+### Bedienung der Belagerungstürme
+
+1. In IV oder V in der Werkstatt einen Belagerungsturm ausbilden. Die Ausbildung dauert sechs Sekunden. Bei Spielstart in VI steht der schwere Turm sofort zur Wahl. Andernfalls kostet die Aufwertung in VI 40 Holz und 40 Gold und dauert acht Sekunden. Die Besatzung bleibt an Bord.
+2. Den Turm anhalten. Eigene Bürger oder Fußsoldaten in bis zu drei Metern Entfernung auswählen und den Turm rechts anklicken. Ein freier Zugang ist erforderlich. Das Porträt zeigt die Belegung. Andere Spieler sehen keine Passagierliste.
+3. Zur Mauer fahren und anhalten. Die Brücke senkt sich an der nächsten sichtbaren Mauer. **Ausladen** wählen und auf freie Fläche in höchstens vier Metern Entfernung klicken. Türkise Ringe zeigen die vorgesehenen Plätze, ein rotes Kreuz markiert ein blockiertes Ziel. Mit Esc abbrechen.
+
+Der [Rust-Kern](../crates/earth-sim/src/tower_transfer.rs) sucht Plätze für die gesamte Gruppe. Fehlt Platz, bleibt sie an Bord. Bei Bedarf prüft er engere Reihen hinter einer durchgehenden Mauer. Über Wasser und durch Gebäude ist kein Übergang möglich. Ein leerer Turm kann selbst mit einem Transportboot reisen. Ein besetzter Turm kann weder verschifft noch bekehrt werden. Türme haben keinen Angriff.
+
+Die Distanzen, die Einschränkung auf Bürger und unberittene Soldaten, der Schutz vor Bekehrung und die Anordnung der Passagiere sind vorläufige Spielregeln. Es gibt noch keine sichtbare Laufanimation der Besatzung über die Brücke. Sie erscheint beim Entladen direkt an den bestätigten Positionen.
+
+`node tests/ram-live.mjs --towers` prüft gegen Docker beide Profile mit je zwei Browsern. Der zweite Spieler baut die Mauer. Der erste bildet den Turm aus, lädt per Rechtsklick einen Bürger ein, verbindet sich neu und setzt ihn über die Ausladevorschau hinter der Mauer ab. Der Test kontrolliert zusätzlich, dass die zweite Seite keine Passagierdaten erhält. `tests/gun-restart.mjs` prüft einen Serverneustart mit besetztem Turm.
+
+| Profil | Full-HD-Aufnahme | Renderaufrufe/s |
+| --- | --- | ---: |
+| EE, IV | [Ausladevorschau](bilder/belagerung/tuerme/EE-preview.jpg) | 59,2 |
+| AoC, VI | [Bürger hinter der Mauer](bilder/belagerung/tuerme/AoC-exit.jpg) | 57,9 |
+
+Linux, Chromium 151 über Vulkan, Ryzen 7 7800X3D, RTX 5070 Ti, 1920 × 1080. Je drei Sekunden in der Nahansicht vor dem Einsteigen, zwei Clients auf demselben Rechner. Der Test misst die kleine Szene am Fluss. Die beiden Docker-Spielstände stimmten bei Takt 302 und 273 mit den Replays überein.

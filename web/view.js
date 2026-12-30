@@ -432,6 +432,18 @@ export async function view(canvas,map,onRecovered,measure){
         prev.trotting=prev.step!==undefined&&(prev.x!==e.x||prev.z!==e.z)
         prev.step=state.tick;prev.x=e.x;prev.z=e.z
       }
+      if(node.userData.poseTower){
+        let distance=2.3
+        node.userData.bridgeYaw=undefined
+        node.userData.bridgeSeek=recording&&!continuous
+        for(const wall of state.entities){
+          if(wall.type!=='wall'||wall.buildLeft||wall.planned||wall.remembered)continue
+          const d=Math.hypot(wall.x-e.x,wall.z-e.z)
+          if(d>=distance)continue
+          distance=d
+          node.userData.bridgeYaw=Math.atan2(wall.x-e.x,wall.z-e.z)
+        }
+      }
       const weapon=e.unit&&byId.get(e.unit)
       if(recording&&!continuous&&(weapon?.gear==='bow'||node.userData.poseRam||node.userData.poseLauncher||node.userData.poseGun)){
         delete node.userData.shot
@@ -502,8 +514,8 @@ export async function view(canvas,map,onRecovered,measure){
         const x=n.userData.unitX,z=n.userData.unitZ
         const known=owner===viewer||fullyVisible(state.vision,x,z,worldSize(state.settings))&&
           (state.players.length===2||state.entities.some(e=>e.owner===owner&&!e.remembered&&e.hp>0))
-        const boarded=state.entities.some(e=>e.type==='boat'&&e.passengers?.some(p=>p.id===id))
-        const nearBoat=state.entities.some(e=>e.type==='boat'&&e.hp>0&&Math.hypot(e.x-x,e.z-z)<=6.5)
+        const boarded=state.entities.some(e=>e.passengers?.some(p=>p.id===id))
+        const nearBoat=state.entities.some(e=>(e.type==='boat'||e.owner!==viewer&&(e.unit==='siege-tower'||e.unit==='heavy-siege-tower'))&&e.hp>0&&Math.hypot(e.x-x,e.z-z)<=6.5)
         // A villager can disappear into a depot in one command, even
         // before its staffing order reaches the next broadcast. Foreign
         // contacts expose neither staff counts nor private orders.
@@ -617,7 +629,7 @@ export async function view(canvas,map,onRecovered,measure){
     targetRing.visible=false
     if(kind==='landing'){
       ray.setFromCamera(cursor,camera)
-      const ship=game.entities.find(e=>e.id===selected[0]&&e.owner===owner&&e.transport)
+      const ship=game.entities.find(e=>e.id===selected[0]&&e.owner===owner&&e.passengers?.length)
       landing.draw(game,ship,overMap&&terrainHit(sitePoint))
       return
     }
@@ -876,6 +888,14 @@ export async function view(canvas,map,onRecovered,measure){
           }
         }
         const range=camera.position.distanceTo(node.position)
+        if(node.userData.poseTower){
+          const deploy=!moving&&node.userData.bridgeYaw!==undefined
+          if(deploy)node.rotation.y=node.userData.bridgeYaw
+          node.userData.poseTower(range,lite,terrain?.groundAt,node.userData.bridgeSeek?1:dt*(recording?.speed??1),deploy)
+          node.userData.bridgeSeek=false
+          if(node.visible)mounts.push(node.userData.mount)
+          continue
+        }
         const poseMachine=node.userData.poseRam??node.userData.poseLauncher??node.userData.poseGun
         if(poseMachine){
           poseMachine(range,lite,visualTick-node.userData.impactTick,terrain?.groundAt,dt*(recording?.speed??1))

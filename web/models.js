@@ -13,6 +13,7 @@ import {farmModel} from './farm.js'
 import {finishLodge} from './lodge.js'
 import {launcherModel} from './launcher-model.js'
 import {gunModel} from './gun-model.js'
+import {siegeTowerModel} from './siege-tower-model.js'
 import {ramModel} from './ram-model.js'
 import {siegeWorkshopModel} from './siege-workshop.js'
 import {lodgeModel} from './lodges.js'
@@ -60,6 +61,7 @@ export async function models(benchmark=false){
     if(e.type==='siege')return siegeWorkshopModel(colors[e.owner],epoch)
     if(e.type==='soldier'&&gear==='field-gun')return gunModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='stone-launcher')return launcherModel(e.unit,colors[e.owner])
+    if(e.type==='soldier'&&gear==='siege-tower')return siegeTowerModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='ram')return ramModel(e.unit,colors[e.owner])
     if(e.type==='university')return universityModel(colors[e.owner],epoch)
     if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch)

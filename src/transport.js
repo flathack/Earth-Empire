@@ -1,3 +1,4 @@
+import {isTower,towerCapacity,towerPassenger,towerNear,towerPlaces} from '../web/tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade,hasRefits} from '../web/cargo.js'
 import {kernel} from '../web/kernel.js'
 import {near,landingPlaces,shoreStop} from '../web/landing.js'
@@ -8,11 +9,23 @@ export {near}
 
 export function board(game,units,ship){
   if(units.some(unit=>unit.affliction))return 'afflicted'
+  if(isTower(ship)){
+    if(game.siege!==5||!ship.hp||ship.owner!==units[0].owner)return 'target'
+    if(ship.order||ship.passengers.length+units.length>towerCapacity(ship))return 'hold'
+    if(!units.every(u=>towerPassenger(game,u)))return 'unit'
+    if(!units.every(u=>towerNear(game,ship,u)))return 'towerReach'
+    return embark(game,units,ship)
+  }
+  if(units.some(u=>isTower(u)&&u.passengers.length))return 'hold'
   if(!game.transport||!ship?.transport||!ship.hp||ship.owner!==units[0].owner)return 'target'
   const aboard=cargoSlots(game,ship.passengers),boarding=cargoSlots(game,units)
   if(ship.order||!(hasRefits(game.transport)?kernel.ferry_room(game.players[ship.owner].ferryLevel??0,aboard,boarding):
     kernel.transport_room(game.transport,aboard,boarding)))return 'hold'
   if(!units.every(unit=>unit.hp&&near(game.settings,ship,unit)))return 'beach'
+  return embark(game,units,ship)
+}
+
+function embark(game,units,ship){
   // Preserve identity, health, cooldown and any resources already carried.
   for(const unit of units){
     unit.order=null
@@ -25,10 +38,21 @@ export function board(game,units,ship){
 
 export function disembark(game,ships,point){
   const [ship]=ships
+  if(isTower(ship)){
+    if(game.siege!==5||ships.length!==1||!ship.hp||!ship.passengers.length||ship.order)return 'hold'
+    const places=towerPlaces(game,ship,point)
+    if(!places)return 'towerReach'
+    ship.facing=Math.atan2(point.x-ship.x,point.z-ship.z)
+    return release(game,ship,places)
+  }
   if(!game.transport||ships.length!==1||!ship.transport||!kernel.transport_can_land(ship.passengers.length,!!ship.order))return 'hold'
   if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return 'beach'
   const places=landingPlaces(game,ship,point)
   if(!places)return 'beach'
+  return release(game,ship,places)
+}
+
+function release(game,ship,places){
   ship.passengers.forEach((unit,i)=>game.entities.push(Object.assign(unit,places[i])))
   ship.passengers=[]
   return null
@@ -95,21 +119,28 @@ export function validHolds(game){
     }
     if(!game.transport&&ship.queue?.some(job=>job.kind==='transport'))return false
     if(ship.order?.type==='land'&&!ship.transport)return false
-    if(ship.transport===undefined&&ship.passengers===undefined)continue
-    if(!game.transport||!game.fishing||ship.type!=='boat'||ship.transport!==true||
-       !game.players[ship.owner]||!boatPoint(game.settings,ship.x,ship.z)||
-       !Array.isArray(ship.passengers)||ship.passengers.length>ferryStats(game,ship.owner).slots||
-       ship.load||ship.order&&ship.order.type!=='move'&&
-       (ship.order.type!=='land'||!validLanding(game,ship)))return false
-    if(hasRefits(game.transport)&&(ship.maxHp!==ferryStats(game,ship.owner).hp||!(ship.hp>0&&ship.hp<=ship.maxHp)))return false
+    const tower=isTower(ship)
+    if(tower){
+      if(game.siege!==5||ship.transport!==undefined||!Array.isArray(ship.passengers)||
+        ship.passengers.length>towerCapacity(ship)||ship.passengers.some(u=>!towerPassenger(game,u)))return false
+    }else{
+      if(ship.transport===undefined&&ship.passengers===undefined)continue
+      if(!game.transport||!game.fishing||ship.type!=='boat'||ship.transport!==true||
+         !game.players[ship.owner]||!boatPoint(game.settings,ship.x,ship.z)||
+         !Array.isArray(ship.passengers)||ship.passengers.length>ferryStats(game,ship.owner).slots||
+         ship.load||ship.order&&ship.order.type!=='move'&&
+         (ship.order.type!=='land'||!validLanding(game,ship)))return false
+      if(hasRefits(game.transport)&&(ship.maxHp!==ferryStats(game,ship.owner).hp||!(ship.hp>0&&ship.hp<=ship.maxHp)))return false
+    }
     for(const unit of ship.passengers){
-      if(!unit||unit.owner!==ship.owner||unit.order!==null||unit.passengers||unit.transport||
+      if(!unit||unit.owner!==ship.owner||unit.order!==null||unit.transport||
+         (isTower(unit)?!Array.isArray(unit.passengers)||unit.passengers.length!==0:unit.passengers!==undefined)||
          !Number.isSafeInteger(unit.id)||unit.id<=0||unit.id>=game.nextId||ids.has(unit.id)||
          !(unit.hp>0&&unit.hp<=unit.maxHp)||!['soldier','villager'].includes(unit.type)||
          unit.type==='soldier'&&!catalogue(game.settings.profile).byId.has(unit.unit))return false
       ids.add(unit.id)
     }
-    if(cargoSlots(game,ship.passengers)>ferryStats(game,ship.owner).slots)return false
+    if(!tower&&cargoSlots(game,ship.passengers)>ferryStats(game,ship.owner).slots)return false
   }
   return true
 }
