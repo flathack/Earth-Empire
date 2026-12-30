@@ -17,7 +17,7 @@ import {wallLine,fortSupported} from '../web/forts.js'
 import {validForts} from './forts.js'
 import {isWonder} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
-import {contenders,queuePrice} from './sim.js'
+import {activeMask,queuePrice} from './sim.js'
 import {siegeById,siegeFor} from '../web/siege.js'
 import {validScenario} from './scenarios.js'
 import {specialist,templeTraining} from '../web/faith.js'
@@ -470,7 +470,7 @@ function validDiplomacy(game,replay){
   if(JSON.stringify(rows)!==JSON.stringify(game.stances))return false
   if(game.winner===null||game.winner===-1)return game.victors===undefined
   if(game.wonderVictory)return true
-  const alive=[...contenders(game)].reduce((bits,i)=>bits|(1<<i),0)
+  const alive=activeMask(game)
   return game.victors===alive&&game.winner>=0&&coalitionWinner(rows,alive)===game.winner
 }
 
@@ -525,7 +525,7 @@ export function checkSave(data){
       throw new IncompatibleSave('Unbekannte '+errors[id])
   }
   if(game.volley&&game.scenario||game.winner===-1&&
-    (game.volley!==1||!game.tick||game.victors!==undefined||game.wonderVictory||contenders(game).size))
+    (game.volley!==1||!game.tick||game.victors!==undefined||game.wonderVictory||activeMask(game)))
     throw new IncompatibleSave('Ungültiges Unentschieden')
   if(!validDiplomacy(game,replay))throw new IncompatibleSave('Ungültige Diplomatie')
   if(!validScenario(data))throw new IncompatibleSave('Ungültiges Szenario')

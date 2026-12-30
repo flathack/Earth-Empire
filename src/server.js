@@ -4,7 +4,7 @@ import {openDirectory,Connections} from './room-store.js'
 import {workerServer,serveNative} from './native.js'
 import {rules,maxCommandAge} from '../web/protocol.js'
 import {playbackService} from './playback.js'
-import {contenders} from './sim.js'
+import {activeMask} from './sim.js'
 import {configure,chat,flare,rolesFor,joinSeat,controlsSeat} from './lobby.js'
 import {checkSave,IncompatibleSave,encodeMatch,saveMatch,interval} from './saves.js'
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
@@ -139,8 +139,8 @@ export async function createMatchServer({
   // This transport-level check does not belong in the replay simulation.
   function activeSeats({game,seats,lobby}){
     if(lobby||game.winner!==null||!game.entities)return []
-    const alive=contenders(game)
-    return game.players.flatMap((_,i)=>alive.has(i)&&(seats[i]||game.roles?.[i]==='computer')?[i]:[])
+    const alive=activeMask(game)
+    return game.players.flatMap((_,i)=>(alive&(1<<i))&&(seats[i]||game.roles?.[i]==='computer')?[i]:[])
   }
 
   function broadcast(room,metrics) {

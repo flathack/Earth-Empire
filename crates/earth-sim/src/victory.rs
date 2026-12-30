@@ -1,5 +1,6 @@
 //! Resolve victory after departures, combat, construction and repairs.
 //! Team IDs are the lobby's four-bit entries. An unteamed seat is its own side.
+pub mod participants;
 use crate::lobby::seat;
 use std::num::NonZeroU32;
 

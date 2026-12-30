@@ -1,3 +1,4 @@
+import {roleIds,pack,roster} from './roster.js'
 import {mutual,initialStances} from '../web/diplomacy.js'
 import {worldSize} from '../web/terrain-rules.js'
 import {canChoose,completeChoices,applyChoices} from './civilizations.js'
@@ -20,10 +21,6 @@ export function opposingTeams(teams,roles){
 
 // Older waiting rooms only stored the occupied seat keys.
 export const rolesFor=data=>data.roles??data.seats.map(key=>key?'human':'open')
-// Internal Rust ABI only. Persisted role names and client messages stay unchanged.
-const roleIds=['open','closed','computer','human','observer']
-const pack=values=>values.reduce((word,value,i)=>word|((value&15)<<(4*i)),0)
-const roster=roles=>pack(roles.map(role=>roleIds.indexOf(role)))
 const mask=(values,include)=>values.reduce((word,value,i)=>include(value,i)?word|(1<<i):word,0)
 
 export function controlsSeat(game,player){

@@ -68,3 +68,32 @@ for(const profile of ['EE','AoC']){
     assert.deepEqual(saved.replay.checks,data.replay.checks)
   })
 }
+
+test('resignations on the same tick keep the last reciprocal coalition across both stance words',()=>{
+  const game=createGame(8)
+  game.diplomacy=1
+  game.stances=[128,0,0,0,0,0,0,1]
+  for(const owner of [6,2,4,3,1,5]){
+    assert.equal(command(game,owner,{type:'resign'}),null)
+    assert.equal(command(game,owner,{type:'resign'}),'finished')
+  }
+  for(const owner of [0,7])assert.equal(command(game,owner,{type:'resign'}),'finished')
+  assert.deepEqual(contenders(game),new Set([0,7]))
+  step(game)
+  assert.equal(game.winner,0)
+  assert.equal(game.victors,129)
+})
+
+test('one-way diplomacy permits resignation while observers and closed seats cannot sustain play',()=>{
+  const game=createGame(8)
+  game.roles=['computer','observer','closed','open','closed','observer','closed','human']
+  game.diplomacy=1
+  game.stances=[128,0,0,0,0,0,0,0]
+  assert.deepEqual(contenders(game),new Set([0,7]))
+  for(const owner of [1,2,3])assert.equal(command(game,owner,{type:'resign'}),'finished')
+  assert.equal(command(game,0,{type:'resign'}),null)
+  assert.equal(command(game,7,{type:'resign'}),'finished')
+  step(game)
+  assert.equal(game.winner,7)
+  assert.equal(game.victors,128)
+})

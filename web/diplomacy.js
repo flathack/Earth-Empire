@@ -15,7 +15,11 @@ export function mutual(game,a,b){
   return friendly(game,a,b)&&friendly(game,b,a)
 }
 
-export function coalitionWinner(stances,alive){
+export function stanceWords(stances){
   const word=start=>stances.slice(start,start+4).reduce((bits,row,i)=>bits|(row<<(8*i)),0)
-  return kernel.diplomacy_conquest(stances.length,alive,word(0),word(4))
+  return [word(0),word(4)]
+}
+
+export function coalitionWinner(stances,alive){
+  return kernel.diplomacy_conquest(stances.length,alive,...stanceWords(stances))
 }

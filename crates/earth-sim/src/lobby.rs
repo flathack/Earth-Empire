@@ -13,7 +13,7 @@ pub enum Role {
 use Role::*;
 
 impl Role {
-    fn decode(value: u32) -> Option<Self> {
+    pub(crate) fn decode(value: u32) -> Option<Self> {
         [Open, Closed, Computer, Human, Observer]
             .get(value as usize)
             .copied()

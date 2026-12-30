@@ -28,7 +28,8 @@ import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
-import {mutual,coalitionWinner} from '../web/diplomacy.js'
+import {pack,roster} from './roster.js'
+import {mutual,stanceWords} from '../web/diplomacy.js'
 import {transferTribute,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
 import {hasRiver,hasWater,isGenerated,landPoint,landSegment} from '../web/terrain-rules.js'
@@ -189,30 +190,42 @@ export function hostile(game,a,b){
   return kernel.hostile_sides(side(game,a),side(game,b))!==0
 }
 
-export function contenders(game){
-  const alive=new Set()
+function commandSeats(game){
+  // A projected AI view omits every other player’s private state.
+  const resigned=game.players.reduce((mask,p,i)=>!p||p.resigned?mask|(1<<i):mask,0)
+  return kernel.command_seats(game.players.length,game.roles?roster(game.roles):0x33333333,resigned)
+}
+
+export function activeMask(game,eligible=commandSeats(game)){
+  let alive=0
   for(const e of game.entities){
-    if(!(e.hp>0)||alive.has(e.owner)||side(game,e.owner)<0||game.players[e.owner].resigned)continue
+    if(alive===eligible)break
+    if(!Number.isInteger(e.owner)||e.owner<0||e.owner>=game.players.length||
+      !((eligible&~alive)&(1<<e.owner)))continue
     const object=structureID(game.settings?.profile??'EE',e.type)??0
-    if(e.passengers?.length||kernel.sustains_side(object,!!game.movement&&!!e.planned))alive.add(e.owner)
+    alive|=kernel.contender_bit(eligible,e.owner,e.hp,object,!!game.movement&&!!e.planned,!!e.passengers?.length)
   }
   return alive
 }
 
-function activeMask(alive){
-  let active=0
-  for(const owner of alive)active|=1<<owner
-  return active
+export function contenders(game){
+  const alive=activeMask(game)
+  return new Set(game.players.flatMap((_,i)=>alive&(1<<i)?[i]:[]))
+}
+
+function sides(game){
+  return game.diplomacy===1?stanceWords(game.stances):[game.teams?pack(game.teams):0x76543210,0]
 }
 
 export function command(game,owner,cmd,chainStart) {
   if (game.winner !== null) return 'finished'
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
-  if (game.players[owner].resigned || (game.roles&&!isPlayerRole(game.roles[owner]))) return 'finished'
+  const eligible=commandSeats(game)
+  if (!(eligible&(1<<owner))) return 'finished'
   if(cmd.type==='diplomacy'){
     if(game.diplomacy!==1||cmd.version!==1||!Number.isInteger(cmd.mask)||cmd.mask<0||cmd.mask>255||
       !Array.isArray(cmd.gifts)||Object.keys(cmd).some(k=>!['type','version','mask','gifts'].includes(k)))return 'diplomacy'
-    const active=activeMask(contenders(game))
+    const active=activeMask(game,eligible)
     const next=kernel.diplomacy_set(game.players.length,active,owner,game.stances[owner],cmd.mask,!!game.settings.lockTeams)
     if(next<0||next===game.stances[owner])return 'diplomacy'
     if(cmd.gifts.length){
@@ -223,15 +236,15 @@ export function command(game,owner,cmd,chainStart) {
     return null
   }
   if(cmd.type==='tribute'){
-    const alive=contenders(game)
-    if(!alive.has(owner))return 'finished'
-    return transferTribute(cmd.gifts,game.players,owner,activeMask(alive))
+    const alive=activeMask(game,eligible)
+    if(!(alive&(1<<owner)))return 'finished'
+    return transferTribute(cmd.gifts,game.players,owner,alive)
   }
   if (cmd.type==='resign') {
     // A resignation acts only on the authenticated seat. Never let a second
     // command in the same tick eliminate the last remaining side too.
-    const alive=contenders(game)
-    if(!alive.has(owner)||![...alive].some(other=>!mutual(game,owner,other)))return 'finished'
+    const alive=activeMask(game,eligible)
+    if(!kernel.can_resign(alive,owner,game.diplomacy===1,...sides(game)))return 'finished'
     game.players[owner].resigned=true
     return null
   }
@@ -1214,13 +1227,10 @@ export function step(game) {
   if(game.wonders)wonderStep(game)
   if(game.scenario)advanceScenario(game,spawn)
   if(game.players.length>1&&game.winner===null){
-    // Same four bits per seat as the lobby. No teams means free-for-all.
-    const teams=game.teams?.reduce((word,team,i)=>word|(team<<(4*i)),0)??0x76543210
-    const alive=activeMask(contenders(game))
-    const winner=game.diplomacy?coalitionWinner(game.stances,alive):kernel.conquest(game.players.length,teams,alive)
+    const alive=activeMask(game)
+    const winner=kernel.field_result(game.players.length,alive,fallen,game.diplomacy===1,...sides(game))
     if(winner>=0&&game.diplomacy)game.victors=alive
-    if(fallen&&kernel.volley_draw(alive,fallen))game.winner=-1
-    else if(winner>=0)game.winner=winner
+    if(winner!==-2)game.winner=winner
     else if(game.wonders)advanceWonders(game,alive)
   }
 }

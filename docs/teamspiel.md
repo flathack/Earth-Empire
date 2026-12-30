@@ -150,6 +150,12 @@ Mit laufendem Docker-Container prüft `node tests/contact.mjs` einen ausgewählt
 
 ## Eroberung und gleichzeitige Befehle
 
+Der [Rust-Kern](../crates/earth-sim/src/victory/participants.rs) ermittelt für bis zu acht Plätze, wer Befehle erteilen darf und wer noch um den Sieg spielt. Menschen und Computer können bis zur Aufgabe interne Befehle erteilen. Eingaben aus dem Netzwerk erfordern zusätzlich eine gültige menschliche Verbindung. Im eingeschränkten Blick der KI bleiben die privaten Daten anderer Plätze ausgeblendet.
+
+Jede Aufgabe wirkt bereits auf den nächsten Befehl im selben Takt. Ein Spieler kann nur aufgeben, solange er selbst aktiv ist und mindestens ein anderer aktiver Platz außerhalb seiner Verbündeten steht. Eine einseitige Freundschaft reicht für ein Bündnis nicht aus. Die [Tests mit acht Plätzen](../tests/victory.test.js) prüfen unter anderem sechs aufeinanderfolgende Aufgaben und den gemeinsamen Sieg der Plätze 1 und 8.
+
+Ein beladenes Transportschiff hält seinen Platz im Spiel. Ein leerer Rumpf oder ein bloßer Bauplan in einer Partie mit Bauplanung genügt dafür nicht. Nach einem gleichzeitigen Verlust der letzten Truppen durch eine Salve kann das Ergebnis unentschieden sein. Solange weder Eroberung noch Unentschieden feststehen, prüft die Simulation gegebenenfalls den Weltwundersieg.
+
 In älteren Partien wertet der Server die festen Seiten, die verbleibenden Truppen und die Eroberung mit [earth-sim](../crates/earth-sim/src/victory.rs) aus. Ohne Lobby ist jeder Platz eine eigene Seite. Eine gesperrte Teamwahl behält die ursprünglichen Einzelteams bei. Bei einer Eroberung bezeichnet das Feld `winner` weiterhin den niedrigsten überlebenden Platz des siegreichen Teams. Allein im Übungsraum oder ohne überlebende Seite wird kein Gewinner eingetragen.
 
 1. Der Server verarbeitet bestätigte Befehle in Eingangsreihenfolge. Eine Aufgabe entfernt den Platz sofort aus der Menge gültiger Tributempfänger.
