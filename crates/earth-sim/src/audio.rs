@@ -25,6 +25,71 @@ pub extern "C" fn sound_slots() -> u32 {
     6
 }
 
+/// Movement sound class:
+/// 0 = none, 1 = oar, 2 = transport, 3 = warship, 4 = siege, 5 = hooves, 6 = elephant.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn sound_move_kind(
+    boat: bool,
+    transport: bool,
+    war_raft: bool,
+    unit_object: u32,
+) -> u32 {
+    if boat {
+        return if transport {
+            2
+        } else if war_raft {
+            3
+        } else {
+            1
+        };
+    }
+    if unit_object != 63 && crate::siege::siege_hp(unit_object) > 0 {
+        return 4;
+    }
+    if matches!(unit_object, 13 | 277) {
+        return 6;
+    }
+    if matches!(unit_object, 11 | 12)
+        || (unit_object != 64 && crate::stable::stable_field(unit_object, 5) > 0.)
+    {
+        return 5;
+    }
+    0
+}
+
+/// Periodic movement cadence in simulation ticks (10 Hz). Zero disables movement audio.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn sound_move_cadence(kind: u32) -> u32 {
+    match kind {
+        1..=6 => 9,
+        _ => 0,
+    }
+}
+
+/// Combat sound class for a confirmed visible shot:
+/// 1 = strike, 2 = cannon, 3 = ram.
+/// Galleons (level 5, epoch VII) and newer frigates fire broadside ordnance;
+/// earlier war rafts and galleys keep strike. Persian cavalry (513) throws a
+/// spear with flight ticks and also keeps strike.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn sound_shot_kind(
+    war_raft: bool,
+    frigate_level: u32,
+    unit_object: u32,
+    has_flight: bool,
+) -> u32 {
+    if matches!(unit_object, 102 | 287) {
+        return 3;
+    }
+    if (war_raft && frigate_level >= 5)
+        || crate::gunnery::gun_class(unit_object) > 0
+        || (has_flight && unit_object != 513)
+    {
+        return 2;
+    }
+    1
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -38,5 +103,54 @@ mod tests {
         assert_eq!(sound_gain(70., 0., 100.), 0.);
         assert_eq!(sound_gain(f64::NAN, 0., 30.), 0.);
         assert_eq!(sound_pan(f64::INFINITY, 0., 0., 15.), 0.);
+    }
+
+    #[test]
+    fn vehicle_and_mount_movement_classes_match_catalogues() {
+        assert_eq!(sound_move_kind(true, false, false, 0), 1);
+        assert_eq!(sound_move_kind(true, true, false, 0), 2);
+        assert_eq!(sound_move_kind(true, false, true, 0), 3);
+        for siege in [
+            102, 287, 104, 105, 14, 144, 103, 308, 141, 107, 602, 603, 106, 142, 187, 143, 101, 91,
+            18, 248, 174,
+        ] {
+            assert_eq!(sound_move_kind(false, false, false, siege), 4);
+        }
+        for horse in [11, 12, 136, 137, 138, 139, 236, 312, 513, 311, 2] {
+            assert_eq!(sound_move_kind(false, false, false, horse), 5);
+        }
+        for elephant in [13, 277] {
+            assert_eq!(sound_move_kind(false, false, false, elephant), 6);
+        }
+        // Workshops, stables and foot soldiers stay silent while moving.
+        for silent in [0, 10, 19, 63, 64, 207] {
+            assert_eq!(sound_move_kind(false, false, false, silent), 0);
+        }
+        for kind in 1..=6 {
+            assert_eq!(sound_move_cadence(kind), 9);
+        }
+        assert_eq!(sound_move_cadence(0), 0);
+        assert_eq!(sound_move_cadence(7), 0);
+    }
+
+    #[test]
+    fn shot_classes_separate_rams_ordnance_broadside_and_spears() {
+        for ram in [102, 287] {
+            assert_eq!(sound_shot_kind(false, 0, ram, false), 3);
+        }
+        for level in 0..5 {
+            assert_eq!(sound_shot_kind(true, level, 0, false), 1);
+        }
+        for level in 5..=10 {
+            assert_eq!(sound_shot_kind(true, level, 0, false), 2);
+        }
+        for gun in [
+            91, 18, 141, 107, 602, 603, 106, 142, 187, 143, 101, 248, 174,
+        ] {
+            assert_eq!(sound_shot_kind(false, 0, gun, false), 2);
+        }
+        assert_eq!(sound_shot_kind(false, 0, 513, true), 1);
+        assert_eq!(sound_shot_kind(false, 0, 0, true), 2);
+        assert_eq!(sound_shot_kind(false, 0, 10, false), 1);
     }
 }

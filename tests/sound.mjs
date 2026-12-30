@@ -17,7 +17,7 @@ async function run(lang){
   const errors=[],assets=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('response',response=>{
-    if(response.url().includes('/audio/voice-'))assets.push([new URL(response.url()).pathname,response.status()])
+    if(response.url().includes('/audio/'))assets.push([new URL(response.url()).pathname,response.status()])
   })
   await page.addInitScript(()=>{
     window.starts=[]
@@ -88,6 +88,8 @@ async function run(lang){
   assert.deepEqual(repeats.slice(0,2),repeats.slice(2))
   assert.equal(repeats[3],voiceDuration)
   const paths=assets.map(([path,status])=>status===200&&path)
+  for(const name of ['alarm','ambient','cannon','complete','elephant','hooves','music','oar','ram','siege','strike','transport','ui','warship','work'])
+    assert.ok(paths.includes('/audio/'+name+'.ogg'),JSON.stringify({missing:name,assets}))
   assert.ok(paths.includes('/audio/voice-'+lang+'-complete.ogg'),JSON.stringify(assets))
   assert.ok(paths.includes('/audio/voice-'+lang+'-alarm.ogg'),JSON.stringify(assets))
   await page.check('#sound-mute')
