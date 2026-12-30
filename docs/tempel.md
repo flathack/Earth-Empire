@@ -9,9 +9,17 @@ Ab der Vorzeit können Bürger in beiden Profilen einen Tempel frei bauen. Das a
 
 ![Prophet nach dem ersten Impuls mit Reichweite, Energievorrat und Erholung](bilder/sturm.jpg)
 
+## Hurrikan
+
+Wähle auf einer Wasserkarte den Propheten, dann **Hurrikan** und eine schiffbare Stelle in Reichweite. Der Wirbel trifft ausschließlich Schiffe, auch eigene und verbündete. Jeder fertige Tempel schützt Schiffe in seinem Umkreis.
+
+Mit **Hurrikan lenken** wählst du einen neuen Zielpunkt auf dem Wasser. Der Wirbel folgt einer geraden Strecke und hält am Ziel. Inseln und die Furt sperren die Strecke. Kursänderungen kosten keine weitere Energie. Du kannst sie bis zum letzten Impuls wiederholen, solange der Prophet lebt. Die Gegenseite sieht den Wirbel nur im Sichtbereich und erhält weder den Zielpunkt noch die Kennung des Propheten.
+
+![Aktiver Hurrikan am Fluss mit Kurswahl](bilder/steuerung/hurrikan.jpg)
+
 ## Ziele und Wartezeit
 
-Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Feuersturm** oder **Erdbeben**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt Entfernung, Kartengrenze und beim Erdbeben die Landfläche. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
+Der goldene Kreis um einen ausgewählten Propheten zeigt die Reichweite bis zum Mittelpunkt des Ziels. Wähle **Feuersturm**, **Erdbeben** oder **Hurrikan**. Der zweite Kreis folgt dem Mauszeiger und zeigt den Wirkungsradius. Türkis bedeutet, dass der Mittelpunkt erreichbar ist. Orange markiert ein ungültiges Ziel. Die Farbe berücksichtigt Entfernung, Kartengrenze und je nach Fähigkeit die Land- oder Wasserfläche. Sie verrät keine verdeckten Einheiten oder Schutzgebiete. Ein ungültiger Klick lässt die Zielwahl offen. Mit **Esc** kannst du sie vor dem Auslösen ohne Energieverlust abbrechen.
 
 Die Befehlshilfe nennt fehlende Energie und die Zeit bis zur nächsten möglichen Aktivierung in Spielsekunden. Erholung und Regeneration laufen gleichzeitig. Der Rust-Kern berücksichtigt den nächsten vollen Sekundenwechsel der Partie sowie die aktuelle Forschungsstufe. Bei einer neuen Forschung oder einem anderen Auftrag aktualisiert sich die Prognose. Der Server prüft beim Auslösen Reichweite, Erholung und Energie erneut.
 
@@ -44,16 +52,19 @@ Die lokalen Tabellen beider Profile bestätigen die Bauwerte und die Ausbildung 
 
 Alle Stufen aus früheren Epochen gelten bei spätem Start. Aktuelle und neue Einheiten verwenden die gleichen Verbesserungen. Bei geänderten maximalen TP bleibt die Lebensfraktion aufgerundet erhalten. Propheten regenerieren alle zehn Takte zwei Energie bis 100. Mit Standhaftigkeit 4 steigt die Rate auf drei. Eine Universität der Zielseite schützt vor Bekehrung. Die Gebäudefreigabe gilt im Szenario für fertige Kasernen, Bogenschießplätze, Wohnhäuser, Universitäten, Hospitäler und Tempel. Laufende Aufträge und Sammelpunkte des alten Besitzers werden entfernt. Zentren, Baustellen, Wirtschaftsgebäude und Schiffe bleiben ausgenommen. Priester und Propheten können derzeit keine Transportboote nutzen.
 
-[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 3`. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
+[Der Rust-Kern](../crates/earth-sim/src/faith.rs) prüft Stufen, Berechtigungen, Reichweiten, Erholung, Energie und Schadensimpulse. Der Host löst Bekehrungen in stabiler Einheitenreihenfolge nach Bewegung und Produktion auf. Neue freie Partien beider Profile tragen `faith: 4`. Version 3 behält Feuersturm und Erdbeben ohne Hurrikan. Szenarien und frühere Spielstände mit Version 1 oder 2 behalten die bisherigen Flächentreffer gegen Gegner und den Schutz durch eigene Tempel. Bestehende Spiele ohne das Feld behalten ihren bisherigen Forschungsstand. Der Server prüft Ziele gegen die Sicht und gibt Energie, Aufträge und Abklingzeit nur an den Besitzer aus.
 
 ## Katastrophen im Gefecht
 
-Die [Messreihe](../tests/calamities.test.js) läuft nach `npm run build:kernel` mit `node --test tests/calamities.test.js`. Sie misst das eigene Spiel über normale Aufträge, prüft die Änderung der Lebenspunkte in jedem Takt und vergleicht den geladenen Zustand und das Replay mit dem ununterbrochenen Lauf. Die folgende Tabelle gilt bei einfacher Geschwindigkeit für EE und AoC in Version 3.
+Die [Messreihe](../tests/calamities.test.js) läuft nach `npm run build:kernel` mit `node --test tests/calamities.test.js`. Sie misst das eigene Spiel über normale Aufträge, prüft die Änderung der Lebenspunkte in jedem Takt und vergleicht den geladenen Zustand und das Replay mit dem ununterbrochenen Lauf. Die folgende Tabelle gilt bei einfacher Geschwindigkeit für EE und AoC ab Version 3.
 
 | Fähigkeit | Energie | Radius | Impulse ab Auftrag | Schaden je Impuls | Summe |
 |---|---:|---:|---|---:|---:|
 | Feuersturm | 40 | 5 m | 1, 2, 3 und 4 s | 6 | 24 |
 | Erdbeben | 70 | 7 m | 1, 2 und 3 s | 12 | 36 |
+| Hurrikan ab Version 4 | 80 | 3 m | jede Sekunde von 1 bis 10 s | 8 | 80 |
+
+Beim Hurrikan sind Kosten, Radius, Impulse, Schaden und Geschwindigkeit (3 m/s) vorläufige Testwerte. Der Vergleich mit beiden Originalprofilen steht aus. Der maximale Schaden gilt für ein durchgehend ungeschütztes Schiff innerhalb des beweglichen Radius.
 
 Die Erholung dauert einschließlich Auslösung vier Sekunden. Die Regeneration läuft parallel alle zehn Takte bis zum Maximum von 100. Bei Auftrag auf der vollen Spielsekunde dauert das vollständige Nachladen nach einem Feuersturm 20 s und nach einem Erdbeben 35 s. Mit Standhaftigkeit IV in AoC dauert es 14 bzw. 24 s.
 
@@ -72,6 +83,8 @@ Das Grundspielhandbuch S. 132–134 beschreibt Ziele, Schaden an beiden Seiten u
 
 `node tools/check-calamities.mjs` vergleicht lokal die privaten Tabellen Katastrophen und Techniklinks. Alle 23 Grunddatensätze stimmen zwischen EE und AoC überein. Sechs Prophetenaktionen sind gemeinsam, die siebte in AoC ist laut Erweiterungshandbuch S. 14 der Meteorsturm gegen Raumschiffe in Epoche XV. Die unbenannten Felder F140 und F220 sind bei den mutmaßlichen Einträgen für Feuer und Erdbeben verschieden. Ihre Einheiten und Bedeutung sind ungeklärt. Weitere Fähigkeiten und der Referenzvergleich stehen in [#241](https://github.com/flathack/Earth-Empire/issues/241).
 
+Am 30.12.2026 prüfte `node tests/temple.mjs --hurricane` in Docker die Ablehnung von Land, die Wasserwahl, eine Kursänderung und das Ende des Wirbels. Die Prüfsummen der Replays entsprachen den Spielständen bei Takt 510 (EE, Deutsch) und 509 (AoC, Englisch). Beide parallelen Browser zeigten während des Wirbels kurzzeitig 60 FPS bei 1280 × 800 mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D.
+
 Am 30.12.2026 bestätigte `node tests/temple.mjs` in Docker die deutsche und englische Bedienung einschließlich Zielvorschau und Warnhinweis. EE und AoC erreichten in den gespeicherten Zuständen und Replays identische Prüfsummen nach 527 bzw. 529 Schritten. Bei 1280 × 800 mit Chromium 151, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D zeigte der Spielzähler während des Bebens 58 bzw. 57 FPS. Beide Tests liefen parallel. Das sind Momentaufnahmen.
 
 ## Reproduktion
@@ -79,7 +92,7 @@ Am 30.12.2026 bestätigte `node tests/temple.mjs` in Docker die deutsche und eng
 - `npm run build:kernel` und `node --test tests/faith.test.js` prüfen alle 58 Käufe über beide Profile jeweils mit Laden kurz vor Abschluss und Replay. Weitere Fälle decken beide unabhängigen Freigaben, laufende Aufträge, Unterbrechungen, Schutz und Spätstarts ab.
 - `cargo build --locked -p earth-server --bin earth-web` und `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/ward-restart.mjs` prüfen das Speichern und Wiederaufnehmen einer laufenden Forschung samt Replay nach einem Prozessneustart.
 - Nach `docker compose up --wait --build -d` prüft `GPU=1 node tests/temple.mjs` die Bedienung auf Deutsch und Englisch. Am 29.12.2026 bestätigten beide Profile die Ausbildung, den Anstieg von 150 auf 165 TP, die erneute Verbindung, das Abweisen eines zu weit entfernten Ziels, Esc, Sturm und das anschließende Erdbeben. Auf Linux mit Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151 und Vulkan zeigte der Spielzähler bei 1280 × 800 während des Erdbebens 27 FPS in EE und 54 FPS in AoC. Das sind Momentaufnahmen. Die zusätzlich protokollierten Browser-Bildcallbacks messen die Taktung des Browsers.
-- Der Rust-Test `invocation_wait_matches_tick_by_tick_regeneration` vergleicht 12.120 Kombinationen aus Energie, Regeneration, Zeitpunkt, Erholungsdauer und Fähigkeit mit der schrittweisen Simulation. In beiden Profilen prüft `tests/faith.test.js` zusätzlich den tatsächlichen Serverbefehl in jedem Takt bis zur Freigabe.
+- Der Rust-Test `invocation_wait_matches_tick_by_tick_regeneration` vergleicht 18.180 Kombinationen aus Energie, Regeneration, Zeitpunkt, Erholungsdauer und Fähigkeit mit der schrittweisen Simulation. In beiden Profilen prüft `tests/faith.test.js` zusätzlich den tatsächlichen Serverbefehl in jedem Takt bis zur Freigabe.
 - `GPU=1 node tests/conversion.mjs` führt pro Profil zwei getrennte Browserplätze über den Docker-Server zusammen. Ein Späher hält die Sicht nach der Bekehrung. Beide Clients meldeten den Besitzerwechsel in EE in Takt 336 und in AoC in Takt 337. Der Soldat behielt seine 85 TP. Die Prüfung vergleicht den Wechsel auf beiden Clients mit dem erwarteten Abschlusstakt und kontrolliert Kennung, Besitzer, Lebenspunkte und private Befehle.
 - `node tools/check-progression.mjs --local` und `node tools/check-research.mjs` prüfen mit privaten Exporten 28 gemeinsame Stufen, 18 direkte Freischaltungen, vier Schutzradien, Preise, Zeiten, Bau und Ausbildung. Die Freigaben zur Bekehrung von Priestern und Gebäuden sind voneinander unabhängig.
 

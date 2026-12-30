@@ -82,7 +82,7 @@ export function createGame(count=2,input,scenario) {
   }
   const settings=settingsFor(input,undefined,count)
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
-  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):3,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
+  const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):4,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.heroes=4
     game.wonders=1
@@ -212,7 +212,7 @@ export function command(game,owner,cmd,chainStart) {
   }
   if(type==='wallLine')return planWall(game,owner,cmd,command)
   if(type==='cry')return battleCry(game,units,target,hostile)
-  if(type==='convert'||type==='invoke')return cast(game,units,cmd,target,hostile)
+  if(type==='convert'||type==='invoke'||type==='steer')return cast(game,units,cmd,target,hostile)
   if(type==='attribute'){
     const selected=units[0]
     if(!game.attributes||!game.settings||units.length!==1||selected.type!=='soldier'||!selected.hp)return 'invalid'

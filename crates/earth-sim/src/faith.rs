@@ -30,7 +30,7 @@ pub extern "C" fn faith_enabled(revision: u32, expansion: bool, epoch: u32) -> b
     match revision {
         1 => (1..=14).contains(&epoch),
         2 => expansion && (1..=15).contains(&epoch),
-        3 => (1..=14).contains(&epoch) || expansion && epoch == 15,
+        3 | 4 => (1..=14).contains(&epoch) || expansion && epoch == 15,
         _ => false,
     }
 }
@@ -141,8 +141,12 @@ pub extern "C" fn faith_permit(
     }
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn disaster_stat(quake: bool, index: u32) -> u32 {
-    let p = if quake {
+pub extern "C" fn disaster_stat(kind: u32, index: u32) -> u32 {
+    // Revision 4 playtest values pending original timing measurements.
+    if kind == 2 {
+        return [80, 3, 10, 8].get(index as usize).copied().unwrap_or(0);
+    }
+    let p = if kind == 1 {
         Disaster::Quake
     } else {
         Disaster::Storm
@@ -176,35 +180,41 @@ pub extern "C" fn invocation_wait(
     rank: u32,
     cooldown: u32,
     tick: u32,
-    quake: bool,
+    kind: u32,
 ) -> u32 {
-    let missing = disaster_stat(quake, 0).saturating_sub(power);
+    let missing = disaster_stat(kind, 0).saturating_sub(power);
     let pulses = missing.div_ceil(faith_regenerate(0, rank));
     cooldown.max((pulses * 10).saturating_sub(tick % 10))
 }
 
 /// The reservation is made once on issue. Interruptions do not refund energy.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn faith_spend(power: u32, quake: bool) -> i32 {
+pub extern "C" fn faith_spend(power: u32, kind: u32) -> i32 {
     power
-        .checked_sub(disaster_stat(quake, 0))
+        .checked_sub(disaster_stat(kind, 0))
         .map_or(-1, |remaining| remaining as i32)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn disaster_hit(hp: f64, quake: bool, dx: f64, dz: f64, protected: bool) -> f64 {
-    if protected || hp <= 0. || !faith_near(dx, dz, disaster_stat(quake, 1)) {
+pub extern "C" fn disaster_hit(hp: f64, kind: u32, dx: f64, dz: f64, protected: bool) -> f64 {
+    if protected || hp <= 0. || !faith_near(dx, dz, disaster_stat(kind, 1)) {
         return hp;
     }
-    (hp - f64::from(disaster_stat(quake, 3))).max(0.)
+    (hp - f64::from(disaster_stat(kind, 3))).max(0.)
 }
 
 /// Temple v3, manual pp. 132–134 and Gold readme section M.
 /// 1 = ordinary structure, 2 = fortification, 3 = vessel. Land units,
-/// resources and unbuilt plans are outside both damage classes.
+/// resources and unbuilt plans are outside all damage classes.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn calamity_target(quake: bool, category: u32) -> bool {
-    matches!((quake, category), (_, 1) | (true, 2) | (false, 3))
+pub extern "C" fn calamity_target(kind: u32, category: u32) -> bool {
+    matches!((kind, category), (0 | 1, 1) | (1, 2) | (0 | 2, 3))
+}
+
+/// Fraction of the remaining water course covered at 10 Hz.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn hurricane_step(dx: f64, dz: f64) -> f64 {
+    (0.3 / dx.hypot(dz)).min(1.)
 }
 
 #[cfg(test)]
@@ -212,23 +222,20 @@ mod tests {
     use super::*;
     #[test]
     fn invocation_wait_matches_tick_by_tick_regeneration() {
-        for quake in [false, true] {
+        for kind in 0..=2 {
             for rank in [0, 4] {
                 for tick in 0..10 {
                     for power in 0..=100 {
                         for cooldown in [0, 1, 40] {
                             let mut charge = power;
                             let mut elapsed = 0;
-                            while elapsed < cooldown || faith_spend(charge, quake) < 0 {
+                            while elapsed < cooldown || faith_spend(charge, kind) < 0 {
                                 elapsed += 1;
                                 if (tick + elapsed) % 10 == 0 {
                                     charge = faith_regenerate(charge, rank);
                                 }
                             }
-                            assert_eq!(
-                                invocation_wait(power, rank, cooldown, tick, quake),
-                                elapsed
-                            );
+                            assert_eq!(invocation_wait(power, rank, cooldown, tick, kind), elapsed);
                         }
                     }
                 }
@@ -284,10 +291,16 @@ mod tests {
         for quake in [true, false] {
             for category in 0..=4 {
                 assert_eq!(
-                    calamity_target(quake, category),
+                    calamity_target(quake.into(), category),
                     category == 1 || category == if quake { 2 } else { 3 }
                 );
             }
+        }
+        assert!(faith_enabled(4, true, 15));
+        assert_eq!(hurricane_step(0., 0.), 1.);
+        assert_eq!(hurricane_step(0.6, 0.), 0.5);
+        for category in 0..=4 {
+            assert_eq!(calamity_target(2, category), category == 3);
         }
         assert!(faith_enabled(3, false, 14));
         assert!(!faith_enabled(3, false, 15));
@@ -298,12 +311,12 @@ mod tests {
         assert_eq!(faith_progress(1, false), -1);
         assert_eq!(faith_progress(1, true), 0);
         assert_eq!(faith_progress(10, true), 9);
-        assert_eq!(faith_spend(69, true), -1);
-        assert_eq!(faith_spend(70, true), 0);
-        assert_eq!(disaster_hit(8., true, 0., 7., false), 0.);
-        assert_eq!(disaster_hit(8., false, 0., 7., false), 8.);
-        assert_eq!(disaster_hit(8., false, 3., 4., false), 2.);
-        assert_eq!(disaster_hit(8., false, 3., 4., true), 8.);
+        assert_eq!(faith_spend(69, 1), -1);
+        assert_eq!(faith_spend(70, 1), 0);
+        assert_eq!(disaster_hit(8., 1, 0., 7., false), 0.);
+        assert_eq!(disaster_hit(8., 0, 0., 7., false), 8.);
+        assert_eq!(disaster_hit(8., 0, 3., 4., false), 2.);
+        assert_eq!(disaster_hit(8., 0, 3., 4., true), 8.);
     }
     #[test]
     fn range_and_recovery_boundaries() {
@@ -312,7 +325,7 @@ mod tests {
         assert!(!faith_near(f64::NAN, 0., 12));
         assert_eq!(faith_regenerate(99, 0), 100);
         assert_eq!(faith_recovery(false, true), 40);
-        assert_eq!(disaster_stat(false, 3), 6);
-        assert_eq!(disaster_stat(true, 3), 12);
+        assert_eq!(disaster_stat(0, 3), 6);
+        assert_eq!(disaster_stat(1, 3), 12);
     }
 }

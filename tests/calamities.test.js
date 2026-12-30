@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,step,createGame,hostile} from '../src/sim.js'
 import {faithStep} from '../src/faith.js'
-import {updateVision} from '../src/visibility.js'
+import {updateVision,playerView} from '../src/visibility.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
 import {checksum,recordFrom,recordOrder,replay} from '../src/replay.js'
-import {invocationTarget} from '../web/faith.js'
+import {invocationTarget,waterCourse} from '../web/faith.js'
 
 const run=(game,n)=>{while(n-->0)step(game)}
 function prepare(profile,startEpoch){
@@ -90,9 +90,9 @@ for(const profile of ['EE','AoC']){
   test(profile+' damage classes, friendly fire, immunity and unfinished wards',()=>{
     const game=createGame(3,{profile,startEpoch:5,stock:'deathmatch'})
     game.teams=[0,0,1]
-    for(const kind of ['storm','quake']){
+    for(const kind of ['storm','quake','hurricane']){
       const types=['house','wall','gate','tower','boat','soldier','villager','prophet','farm']
-      const hurt=kind==='quake'?['house','wall','gate','tower','farm']:['house','boat','farm']
+      const hurt=kind==='hurricane'?['boat']:kind==='quake'?['house','wall','gate','tower','farm']:['house','boat','farm']
       const targets=[0,1,2].flatMap(owner=>types.map(type=>({type,owner,hp:100,x:0,z:10})))
       const temple={type:'temple',owner:1,x:0,z:10,hp:100,buildLeft:1}
       game.entities=[...targets,temple]
@@ -101,7 +101,7 @@ for(const profile of ['EE','AoC']){
         faithStep(game,new Map(),hostile)
       }
       pulse()
-      for(const e of targets)assert.equal(e.hp,hurt.includes(e.type)?kind==='quake'?88:94:100,e.type)
+      for(const e of targets)assert.equal(e.hp,hurt.includes(e.type)?kind==='hurricane'?92:kind==='quake'?88:94:100,e.type)
       temple.buildLeft=0
       const hp=game.entities.map(e=>e.hp)
       pulse()
@@ -109,3 +109,62 @@ for(const profile of ['EE','AoC']){
     }
   })
 }
+
+for(const profile of ['EE','AoC']){
+  test(profile+' hurricane steers without charging, rejects shore and ford, preserves private course across reload and replay',()=>{
+    const {game,prophet}=prepare(profile,3)
+    Object.assign(prophet,{x:-20,z:8})
+    const cast={type:'invoke',ids:[prophet.id],kind:'hurricane',x:-20,z:0}
+    game.faith=3
+    assert.equal(command(game,0,cast),'target')
+    game.faith=4
+    assert.equal(command(game,0,{...cast,z:5}),'target')
+    assert.equal(prophet.power,100)
+    const fog=updateVision(game),data={game,version:1,seats:['a','b'],fog,replay:recordFrom(game,fog)}
+    assert.equal(command(game,0,cast),null)
+    recordOrder(data,0,1,cast)
+    run(game,10)
+    const field=game.disasters[0]
+    const course={...cast,type:'steer',x:-35}
+    assert.equal(command(game,1,course),'ownership')
+    assert.equal(command(game,0,{...course,x:12}),'target')
+    assert.equal(command(game,0,{...course,z:4}),'target')
+    assert.equal(command(game,0,course),null)
+    recordOrder(data,0,2,course)
+    assert.equal(prophet.power,22)
+    run(game,10)
+    assert.ok(Math.abs(field.x+23)<1e-8)
+    const visible={vision:'2'.repeat(10000),known:[]}
+    assert.deepEqual(playerView(game,1,visible).disasters,[{kind:'hurricane',x:field.x,z:0}])
+    assert.equal(playerView(game,0,fog[0]).disasters[0].caster,prophet.id)
+    const copy=JSON.parse(JSON.stringify(data))
+    checkSave(copy)
+    const bad=structuredClone(copy)
+    bad.game.disasters[0].destination.x=10
+    assert.throws(()=>checkSave(bad),IncompatibleSave)
+    const turn={...course,x:-19}
+    recordOrder(data,0,3,turn)
+    for(const g of [game,copy.game]){
+      assert.equal(command(g,0,turn),null)
+      run(g,15)
+      assert.equal(g.disasters[0].x,-19)
+      assert.equal(g.disasters[0].destination,undefined)
+    }
+    for(const g of [game,copy.game])run(g,65)
+    assert.equal(game.disasters,undefined)
+    assert.equal(command(game,0,turn),'target')
+    assert.equal(checksum(game),checksum(copy.game))
+    assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
+  })
+}
+
+test('generated coast blocks a hurricane between disconnected water points',()=>{
+  const game=createGame(2,{mapType:'generated',terrainKind:1,mapSize:0,seed:42})
+  const samples=[]
+  for(let x=-44;x<=44;x+=2)for(let z=-44;z<=44;z+=2){
+    const p={x,z}
+    if(waterCourse(game,p,p))samples.push(p)
+  }
+  assert.ok(samples.some(a=>samples.some(b=>!waterCourse(game,a,b))))
+  assert.ok(samples.some(a=>samples.some(b=>a!==b&&waterCourse(game,a,b))))
+})

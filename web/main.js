@@ -33,7 +33,7 @@ import {warriors,strategists,isStrategist,warriorRank,canTrainWarrior,nextWarrio
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
-import {invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
+import {hurricaneOf,invocationTarget,invocationStatus,faithHealth,faithLabel,faithRange,specialist,specialists,templeRadius,disasters,patterns} from './faith.js'
 import {modified,civilianTraining,bonuses,budget,points,presets} from './civilizations.js'
 import {medicalRank,careLabel,medicalLabel,spaceDockRepairRank,spaceDockResearch} from './medicine.js'
 import {technologies,available,dockLevel,enabled,wardLevel,protectedByUniversity} from './research.js'
@@ -469,10 +469,16 @@ function selectionInfo(e,p,zones,job,jobName,progress){
 const invocationButtons=new Map()
 function refreshInvocations(player,unit){
   for(const [kind,button] of invocationButtons){
+    if(kind==='hurricane'&&hurricaneOf(game,unit)){
+      button.title=lang==='de'?'Freie Wasserstrecke wählen · Keine Energiekosten':'Choose a clear water course · No energy cost'
+      button.setAttribute('aria-description',button.title)
+      button.disabled=false
+      continue
+    }
     const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang)
-    const title=game.faith===3?details+' · '+(lang==='de'?
-      (kind==='quake'?'Bauwerke an Land':'Gebäude und Schiffe')+' · Auch eigene und verbündete Ziele':
-      (kind==='quake'?'Structures on land':'Buildings and ships')+' · Includes own and allied targets'):details
+    const title=game.faith>=3?details+' · '+(lang==='de'?
+      (kind==='hurricane'?'Schiffe auf dem Wasser':kind==='quake'?'Bauwerke an Land':'Gebäude und Schiffe')+' · Auch eigene und verbündete Ziele':
+      (kind==='hurricane'?'Ships on water':kind==='quake'?'Structures on land':'Buildings and ships')+' · Includes own and allied targets'):details
     if(button.title===title)continue
     button.title=title
     button.setAttribute('aria-description',title)
@@ -567,7 +573,7 @@ function refresh(){
     return {role:line===warriors?'warrior':'strategist',successor:promoting?null:successor,
       recruit:heroReady&&line[warriorRank(game,player,line)-3]}
   }):[]
-  const signature=[!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
@@ -603,7 +609,7 @@ function refresh(){
     actions.append(behaviour?tacticalPicker(select,choice??'short'):select)
     if(game.movement>=7){
       action('patrol',t('Patrouille')+' · '+shortcut('patrol',t),()=>{
-        building='patrol';scene.preview(null);notice('Ziel anklicken · Esc zum Abbrechen',0)
+        building='patrol';scene.preview(null);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
       }).id='patrol'
       action('guard',t('Bewachen')+' · '+shortcut('guard',t),()=>{
         building=false;scene.preview(null);notice('');send('guard')
@@ -727,10 +733,15 @@ function refresh(){
   }
   if(units.length===1&&e.type==='prophet'){
     for(const kind of disasters){
+      if(kind==='hurricane'&&(game.faith!==4||!hasWater(game.settings)))continue
+      const steering=kind==='hurricane'&&!!hurricaneOf(game,e)
       const f=patterns[kind]
-      const name=game.faith===3&&kind==='storm'?(lang==='de'?'Feuersturm':'Firestorm'):names[kind]
-      const spell=action(kind,name+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
-        building=kind;scene.preview(kind,player);notice('Ziel anklicken · Esc zum Abbrechen',0)
+      if(kind==='hurricane'&&building===kind){
+        building=false;scene.preview(null);notice('')
+      }
+      const name=kind==='hurricane'?(lang==='de'?'Hurrikan':'Hurricane'):game.faith>=3&&kind==='storm'?(lang==='de'?'Feuersturm':'Firestorm'):names[kind]
+      const spell=action(kind,steering?(lang==='de'?'Hurrikan lenken':'Steer hurricane'):name+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
+        building=kind;scene.preview(kind,player);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
       })
       invocationButtons.set(kind,spell)
     }
@@ -822,7 +833,7 @@ function refresh(){
     researchDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+tech.ticks/10+' s',p,e.queue.length)
   }
   if(['town','capital','barracks','archery'].includes(e.type)){
-    action('rally',t('Sammelpunkt'),()=>{rallySite=e.id;notice('Ziel anklicken · Esc zum Abbrechen',0)})
+    action('rally',t('Sammelpunkt'),()=>{rallySite=e.id;notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)})
     if(e.rally)action('cancel',t('Sammelpunkt löschen'),()=>send('rally',{kind:'clear'}))
   }
   if(game.faith&&ids.length===1&&['university','temple','hospital'].includes(e.type)&&!e.queue.length){
@@ -1150,12 +1161,13 @@ canvas.onpointerup=e=>{
         if(!invocationTarget(game,party()[0],hit,kind)){
           building=kind
           scene.preview(kind,player)
-          notice(kind==='quake'&&game.faith===3?
+          notice(kind==='hurricane'?
+            (lang==='de'?'Erreichbares Wasser wählen · Esc':'Choose reachable water · Esc'):kind==='quake'&&game.faith>=3?
             (lang==='de'?'Land in Reichweite wählen · Esc':'Choose land in range · Esc'):
             (lang==='de'?'Außer Reichweite · Neues Ziel wählen · Esc':'Out of range · Choose another target · Esc'),0)
           return
         }
-        send('invoke',{kind,x:hit.x,z:hit.z})
+        send(kind==='hurricane'&&hurricaneOf(game,party()[0])?'steer':'invoke',{kind,x:hit.x,z:hit.z})
         scene.confirm(hit,'attack')
       }
     }else if(kind==='patrol'){

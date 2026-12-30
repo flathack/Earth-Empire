@@ -12,6 +12,7 @@ const tiles=new Map()
 for(const [file,keys] of Object.entries(strips)){
   keys.forEach((key,i)=>tiles.set(key,`url('/${file}.svg') ${100*i/(keys.length-1)}% center / ${keys.length*100}% 100% no-repeat`))
 }
+tiles.set('hurricane',`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="#769da3" d="M37 9C19 1 4 14 9 23Q12 30 3 35C21 40 37 26 31 16Q28 10 37 9Z"/><path fill="#ede5be" d="M39 12C18 3 3 25 21 29C12 21 25 12 39 12M1 28C22 37 37 15 19 11C28 19 15 28 1 28"/><circle cx="20" cy="20" r="3" fill="#16292c"/></svg>')}") center / contain no-repeat`)
 export const commandArt=(kind,unit)=>portrait(unit)??tiles.get(kind)
 export function actionArt(button,kind,unit){
   if(unit)button.dataset.unit=unit

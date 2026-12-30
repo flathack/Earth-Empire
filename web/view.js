@@ -222,7 +222,33 @@ export async function view(canvas,map,onRecovered,measure){
   }
   // Shared geometry for spell range and visible disaster centres.
   const circles=[],circleGeometry=new T.RingGeometry(.985,1,96).rotateX(-Math.PI/2)
+  // Salt spray in three spiral bands, one shared geometry for all storms.
+  const vortices=[]
+  function vortex(){
+    const coords=[]
+    for(let i=0;i<1200;i++){
+      const t=i/1200,a=17*t+i%3*2*Math.PI/3
+      const r=.34+2.35*t+.19*Math.sin(i*37)
+      coords.push(r*Math.cos(a),.12+1.85*(1-t)**3+.22*Math.sin(i*9),r*Math.sin(a))
+    }
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+    return new T.Points(geometry,new T.PointsMaterial({color:0xd9f7ff,size:.115,transparent:true,opacity:.63,depthWrite:false}))
+  }
   function ranges(state,focus){
+    let active=0
+    for(const f of state.disasters??[]){
+      if(f.kind!=='hurricane')continue
+      if(!vortices[active]){
+        const spray=vortices[0]?.clone()??vortex()
+        scene.add(spray)
+        vortices.push(spray)
+      }
+      const spray=vortices[active++]
+      spray.position.set(f.x,generated?0:-.32,f.z)
+      spray.visible=true
+    }
+    for(;active<vortices.length;active++)vortices[active].visible=false
     let count=0
     function show(e,radius,color){
       if(!circles[count]){
@@ -245,7 +271,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const goal=state.mission?.camera
     if(goal)show(goal,goal.r,0xffd66c)
-    for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='storm'?(state.faith===3?0xff532e:0x9bd5ff):0xf6965a)
+    for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='hurricane'?0x92eef8:f.kind==='storm'?(state.faith>=3?0xff532e:0x9bd5ff):0xf6965a)
     for(;count<circles.length;count++)circles[count].visible=false
   }
   let tickAt=0,crowded=false,chartDirty=true
@@ -833,6 +859,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       measure?.('overlay')
       morale.frame(nodes)
+      for(const spray of vortices)if(spray.visible)spray.rotation.y=world*.004
       drawPreview()
       const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
       traces(nodes,world,recording?world/100:game.tick+fraction)

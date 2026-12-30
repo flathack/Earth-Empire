@@ -1,7 +1,7 @@
 import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
-import {invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
+import {hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {isFort} from '../web/forts.js'
 import {buildingHealth,scaledHealth,isBuilding} from '../web/building-stats.js'
 export {validCentre} from '../web/faith.js'
@@ -40,14 +40,21 @@ function eligible(game,caster,target,hostile){
 
 export function cast(game,units,cmd,target,hostile){
   const [e]=units,p=game.players[e.owner]
-  const prophet=cmd.type==='invoke'
+  const prophet=cmd.type!=='convert'
   if(!game.faith||units.length!==1||!e.hp||e.type!==(prophet?'prophet':'priest'))return 'invalid'
+  const field=hurricaneOf(game,e)
+  if(cmd.type==='steer'){
+    if(!field||!waterCourse(game,field,cmd))return 'target'
+    field.destination={x:cmd.x,z:cmd.z}
+    return null
+  }
+  if(field&&cmd.kind==='hurricane')return 'recovering'
   if(e.cooldown)return 'recovering'
   const left=kernel.faith_delay(prophet)
   if(prophet){
     const {x,z,kind}=cmd
     if(!disasters.includes(kind)||!invocationTarget(game,e,cmd))return 'target'
-    const power=kernel.faith_spend(e.power,kind==='quake')
+    const power=kernel.faith_spend(e.power,disasters.indexOf(kind))
     if(power<0)return 'power'
     e.power=power
     e.order={type:'invoke',kind,x,z,left}
@@ -111,22 +118,30 @@ export function faithStep(game,byId,hostile){
     }else{
       const {x,z,kind}=a
       game.disasters??=[]
-      game.disasters.push({x,z,kind,owner:e.owner,next:game.tick,left:patterns[kind].pulses})
+      game.disasters.push({x,z,kind,...(kind==='hurricane'?{caster:e.id}:{}),owner:e.owner,next:game.tick,left:patterns[kind].pulses})
     }
   }
   if(!game.disasters)return
   const wards=game.entities.filter(e=>e.type==='temple'&&e.hp&&!e.buildLeft&&!e.planned)
   for(const field of game.disasters){
+    if(field.kind==='hurricane'&&field.destination){
+      const {x,z}=field.destination,dx=x-field.x,dz=z-field.z
+      const t=kernel.hurricane_step(dx,dz)
+      const point=t===1?{x,z}:{x:field.x+t*dx,z:field.z+t*dz}
+      if(waterCourse(game,field,point))Object.assign(field,point)
+      else delete field.destination
+      if(t===1)delete field.destination
+    }
     if(field.next!==game.tick)continue
-    const quake=field.kind==='quake'
+    const kind=disasters.indexOf(field.kind)
     for(const e of game.entities){
       if(!e.hp||e.planned)continue
-      if(game.faith===3){
+      if(game.faith>=3){
         const category=e.type==='boat'?3:isFort(e.type)?2:isBuilding(e.type)?1:0
-        if(e.owner<0||!kernel.calamity_target(quake,category))continue
+        if(e.owner<0||!kernel.calamity_target(kind,category))continue
       }else if(!hostile(game,field.owner,e.owner))continue
-      const ward=wards.some(w=>(game.faith===3||w.owner===e.owner)&&near(e,w,templeRadius(game.players[w.owner])))
-      e.hp=kernel.disaster_hit(e.hp,quake,e.x-field.x,e.z-field.z,ward)
+      const ward=wards.some(w=>(game.faith>=3||w.owner===e.owner)&&near(e,w,templeRadius(game.players[w.owner])))
+      e.hp=kernel.disaster_hit(e.hp,kind,e.x-field.x,e.z-field.z,ward)
     }
     field.next+=10
     field.left--
@@ -137,8 +152,18 @@ export function faithStep(game,byId,hostile){
 
 export function validFaith(game){
   const validTime=(n,max)=>Number.isInteger(n)&&n>=1&&n<=max
+  const casters=new Set()
+  function validCourse(f){
+    if(f.kind!=='hurricane')return f.destination===undefined&&f.caster===undefined
+    if(!Number.isSafeInteger(f.caster)||f.caster<1||f.caster>=game.nextId||casters.has(f.caster))return false
+    casters.add(f.caster)
+    // An already summoned field persists after the prophet dies.
+    const e=game.entities.find(e=>e?.id===f.caster)
+    if(e&&(e.type!=='prophet'||e.owner!==f.owner))return false
+    return f.destination===undefined||!!f.destination&&waterCourse(game,f,f.destination)
+  }
   if(game.disasters!==undefined&&(!game.faith||!Array.isArray(game.disasters)||
-    !game.disasters.every(f=>f&&disasters.includes(f.kind)&&validCentre(game,f)&&
+    !game.disasters.every(f=>f&&disasters.includes(f.kind)&&validCentre(game,f)&&validCourse(f)&&
       Number.isInteger(f.owner)&&game.players[f.owner]&&validTime(f.next-game.tick,10)&&
       validTime(f.left,patterns[f.kind].pulses-1))))return false
   for(const e of game.entities){

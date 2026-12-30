@@ -1,4 +1,4 @@
-import {worldSize,landPoint} from './terrain-rules.js'
+import {worldSize,landPoint,boatPoint,isGenerated} from './terrain-rules.js'
 import {kernel} from './kernel.js'
 
 const lines=[
@@ -44,9 +44,9 @@ export const faithSpeed=(p,type)=>kernel.faith_speed(type==='prophet',faithRank(
 export const faithRange=(p,type)=>kernel.faith_range(type==='prophet',faithRank(p,type==='prophet'?'prophetRange':'conversionRange'))
 export const templeRadius=p=>kernel.temple_radius(faithRank(p,'templeWard'))
 export const near=(a,b,r)=>!!kernel.faith_near(a.x-b.x,a.z-b.z,r)
-export const disasters=['storm','quake']
+export const disasters=['storm','quake','hurricane']
 export const patterns=Object.fromEntries(disasters.map(kind=>{
-  const [cost,radius,pulses,damage]=[0,1,2,3].map(i=>kernel.disaster_stat(kind==='quake',i))
+  const [cost,radius,pulses,damage]=[0,1,2,3].map(i=>kernel.disaster_stat(disasters.indexOf(kind),i))
   return [kind,{cost,radius,pulses,damage}]
 }))
 export function faithLabel(t,lang){
@@ -61,14 +61,25 @@ export function faithLabel(t,lang){
   return name+kernel.faith_range(prophet,t.prophetRange||t.conversionRange)+' m'
 }
 
+export const hurricaneOf=(game,unit)=>unit?.type==='prophet'&&game.disasters?.find(
+  f=>f.kind==='hurricane'&&f.caster===unit.id&&(f.owner===undefined||f.owner===unit.owner))
+
+export function waterCourse(game,field,point){
+  if(!validCentre(game,point,'hurricane'))return false
+  return isGenerated(game.settings)?!!kernel.terrain_segment(field.x,field.z,point.x,point.z,true):
+    Math.sign(field.x)===Math.sign(point.x)
+}
+
 export function invocationTarget(game,unit,point,kind=point.kind){
+  const field=kind==='hurricane'&&hurricaneOf(game,unit)
+  if(field)return waterCourse(game,field,point)
   return unit?.type==='prophet'&&validCentre(game,point,kind)&&
     near(unit,point,faithRange(game.players[unit.owner],unit.type))
 }
 
 export function invocationStatus(player,unit,kind,tick,lang){
   const f=patterns[kind]
-  const wait=kernel.invocation_wait(unit.power,faithRank(player,'prophetHp'),unit.cooldown,tick,kind==='quake')
+  const wait=kernel.invocation_wait(unit.power,faithRank(player,'prophetHp'),unit.cooldown,tick,disasters.indexOf(kind))
   const missing=Math.max(0,f.cost-unit.power)
   const de=lang==='de'
   const reason=[
@@ -83,5 +94,6 @@ export function invocationStatus(player,unit,kind,tick,lang){
 export function validCentre(game,{x,z,kind},effect=kind){
   const limit=worldSize(game.settings)/2
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=limit&&Math.abs(z)<=limit&&
-    (game.faith!==3||effect!=='quake'||landPoint(game.settings,x,z))
+    (effect!=='hurricane'||game.faith===4&&boatPoint(game.settings,x,z))&&
+    (game.faith<3||effect!=='quake'||landPoint(game.settings,x,z))
 }
