@@ -627,6 +627,44 @@ node --test tests/island-factors.test.js
 ```
 
 
+### Warteposition, Kasernen und Minenlager getrennt prüfen (#218)
+
+Die drei Gegenproben verwenden denselben Stand `9fd10ed` wie die Vergleichsreihe. Pro Variante laufen 18 Startwerte × zwei Profile × drei Schwierigkeitsstufen × drei Spielanordnungen. Die regulären 108 Duelle messen die Verteilung der Siege. Für den Vergleich von Spieler-ID und Befehlsfolge kommen jeweils 108 mit vertauschten Besitzern und 108 mit umgekehrter Befehlsfolge hinzu. Nur beidseitig entschiedene Spiele gehen in den Median der paarweisen Taktänderung ein.
+
+- **Warteposition** (`wait-order`) prüft zuerst die andere Seite neben dem Hafen. Die Reihenfolge der Uferkandidaten bleibt gleich. Der Bericht vergleicht den ersten gültigen Hafenvorschlag, die Nummer des Versuchs und die Länge der Seestrecke für beide Lager. Das sind die im Startzustand protokollierten Vorschläge. Im weiteren Spiel kann die KI auf Hindernisse reagieren.
+- **Kaserne** (`barracks-order`) spiegelt die seitlichen Anfangspositionen und kehrt die Richtungs- und Ringsuche für weitere Kasernen um. Der Stall ruft in der Versuchskopie die unveränderte Rust-Funktion über einen eigenen Export auf.
+- **Minenlager** (`mine-order`) durchläuft nur den Ring der 32 Lagerstandorte in umgekehrter Reihenfolge. Die Sortierung nach Eignung bleibt stabil. Deshalb kann sich die Auswahl nur bei gleichem Rang ändern. Die Reservierung eines Minenplatzes kann anschließend den Kasernenbau beeinflussen.
+
+So entstehen die Rohdaten in getrennten Arbeitsverzeichnissen unter `build/`. Die Ausgabe wird jeweils direkt gegen die Vergleichsreihe geprüft.
+
+```sh
+for variante in wait-order barracks-order mine-order; do
+  datei="$PWD/build/island-$variante-218.jsonl"
+  WORKERS=6 bash tools/island-factors.sh "$variante" "$datei"
+  node tools/island-factors-report.mjs "$variante" docs/bench/island-bias-218.jsonl "$datei"
+done
+```
+
+| Variante | Siege Platz 2, erste 6 Karten | Siege Platz 2, weitere 12 | Wechsel zu 1 / zu 2 | Nur vorher / nur nachher entschieden | Median Taktänderung | Zeitlimits / 324 | Ablehnungen |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Ausgangslage](bench/island-bias-218.jsonl) | 28/36 | 32/64 | – | – | – | 30 | 19 |
+| [Warteposition](bench/island-wait-order-218.jsonl) | 21/35 | 33/51 | 9 / 9 | 17 / 3 | −766 | 66 | 66 |
+| [Kaserne](bench/island-barracks-order-218.jsonl) | 21/29 | 30/63 | 8 / 4 | 8 / 0 | 0 | 48 | 247 |
+| [Minenlager](bench/island-mine-order-218.jsonl) | 25/32 | 33/59 | 5 / 10 | 14 / 5 | +113 | 63 | 4 |
+
+Bei der Warteposition änderten sich alle 216 erfassten Wartepunkte bei unveränderten Hafenvorschlägen. Auf den ersten sechs Karten wechselten sechs Siege zu Lager 1 und keiner zu Lager 2. Auf den zusätzlichen Karten wechselten drei zu Lager 1 und neun zu Lager 2. Dort endeten zudem 16 zuvor entschiedene Duelle am Zeitlimit. Die Warteposition allein erklärt also einen Teil des Effekts aus dem kombinierten Uferwechsel. Eine pauschale Umkehr wäre durch diese Daten nicht begründet.
+
+Die Kasernensuche allein reproduziert 238 abgewiesene Bauaufträge wegen belegter Flächen auf Karte 211. Dazu kommen neun volle Sammelstellen auf Karte 29. Beim Minenlager blieben vier Ablehnungen an vollen Sammelstellen auf Karte 17. Die Warteposition führte zu 10, 10 und 46 solchen Ablehnungen auf den Karten 17, 29 und 193. Jede Umkehr erhöht die Zahl der Zeitlimits. Die Spielregeln bleiben unverändert.
+
+| Reguläre Siege, Median | Endtakt | Nahrung Sieger / Verlierer | Mineralien am Lager Sieger / Verlierer |
+|---|---:|---:|---:|
+| Ausgangslage | 15.349,5 | 9.725 / 7.740 | 6.350 / 6.285 |
+| Warteposition | 10.242 | 7.385 / 4.776 | 4.135 / 3.445 |
+| Kaserne | 13.132 | 8.500 / 7.015 | 5.590 / 5.310 |
+| Minenlager | 14.267 | 10.570 / 8.230 | 5.980 / 6.580 |
+
+Alle 972 Replays stimmen mit ihrem jeweiligen Lauf überein. Bei Besitzertausch und umgekehrter Befehlsfolge gewann in allen beidseitig entschiedenen Paaren dasselbe Lager (86/86, 92/92 und 85/85 in Tabellenreihenfolge). Der Endtakt war in 85, 90 und 85 dieser Paare gleich. Keine Paarung endete nur auf einer Seite am Zeitlimit. Die Ergebnisse beziehen sich auf den historischen Stand und die getesteten Karten.
+
 ## Längere Inselduelle nach dem Kasernenausbau
 
 Die Prüfsummen enthalten die Befestigungs- und Transportrevision. `ISLAND_BASELINE=3cec353` setzt ausschließlich für diese Messung beide damaligen Revisionen auf 2. Ohne die Variable verwendet der Test die aktuellen Spielregeln.
