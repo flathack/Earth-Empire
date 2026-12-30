@@ -22,14 +22,19 @@ test('all ten refits have distinct hulls, finite normals, shadows and a shared w
     assert.equal(rig.name,'frigate-'+level)
     assert.equal(rig.userData.frigateLevel,level)
     const meshes=shapes(root)
-    assert.ok(meshes.length<=6)
+    const details=root.getObjectByName('deck-fittings')
+    const extra=details?shapes(details):[]
+    assert.ok(meshes.length-extra.length<=6)
+    assert.ok(extra.length<=3)
     let vertices=0
     for(const mesh of meshes){
       assert.ok(mesh.castShadow&&mesh.receiveShadow)
       for(const attr of Object.values(mesh.geometry.attributes))assert.ok(attr.array.every(Number.isFinite))
       if(!mesh.isSkinnedMesh)vertices+=mesh.geometry.attributes.position.count
     }
-    assert.ok(vertices<33000)
+    const added=extra.reduce((n,m)=>n+m.geometry.attributes.position.count,0)
+    assert.ok(vertices-added<33000)
+    assert.ok(added<14000)
     const box=new T.Box3().setFromObject(root)
     assert.ok(box.min.y<-.32&&box.min.y>-.68&&box.max.y>1.3)
     const size=box.getSize(new T.Vector3())
@@ -69,4 +74,29 @@ test('rig animation is per ship, geometry is shared and the enemy uses different
 test('invalid levels fall back to the raft and civilian models ignore armament levels',()=>{
   for(const level of [-1,11,1.5,NaN])assert.equal(ship(level).children[0].name,'war-raft')
   assert.ok(!fishingModel('boat',blue,false,0,13,false,5).getObjectByName('frigate-5'))
+})
+
+test('deck fittings and watch use independent distance tiers on cloned ships',()=>{
+  const e={id:1,type:'boat',warRaft:true}
+  for(let level=5;level<=10;level++){
+    const a=ship(level),b=ship(level,red)
+    const gear=a.getObjectByName('deck-fittings'),crew=a.getObjectByName('deck-watch')
+    const visible=(d,lite=false)=>{
+      fishingPose(a,e,1,d,lite)
+      return [gear.visible,gear.visible&&crew.visible]
+    }
+    assert.deepEqual(visible(10),[true,true])
+    const near=shapes(a)
+    assert.equal(shapes(crew).length,1)
+    assert.equal(crew.children[0].geometry,b.getObjectByName('deck-watch').children[0].geometry)
+    assert.equal(b.getObjectByName('deck-fittings').visible,false)
+    assert.deepEqual(visible(19),[true,true])
+    assert.deepEqual(visible(21),[true,false])
+    assert.equal(shapes(a).length,near.length-1)
+    assert.deepEqual(visible(33),[true,false])
+    assert.deepEqual(visible(35),[false,false])
+    assert.ok(shapes(a).length<near.length-1)
+    assert.deepEqual(visible(9,true),[false,false])
+    assert.deepEqual(visible(9),[true,true])
+  }
 })

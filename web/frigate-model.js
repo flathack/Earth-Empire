@@ -1,3 +1,7 @@
+import {kernel} from './kernel.js'
+import {deckWatch} from './deck-watch.js'
+import {sailFittings} from './sail-fittings.js'
+import {steamFittings} from './steam-fittings.js'
 import * as T from 'three'
 import {finish} from './house.js'
 import {person} from './people.js'
@@ -208,6 +212,16 @@ function build(level,workshop,cloth){
   gear.name=level<=4?'oars':level<=7?'ensign':'fore-gun'
   if(pivot)gear.position.set(...pivot)
   rig.add(gear)
+  if(level>=5){
+    const kit=workshop()
+    const furnish=level>=8?steamFittings:sailFittings
+    furnish(kit,level,shape,iron)
+    const fittings=kit.finishBatch()
+    fittings.name='deck-fittings'
+    fittings.add(deckWatch(workshop,level,shape))
+    fittings.visible=false
+    rig.add(fittings)
+  }
   return rig
 }
 
@@ -231,8 +245,16 @@ export function frigate(level,team,workshop,cloth){
   return root
 }
 
-export function frigatePose(rig,e,t){
+export function frigatePose(rig,e,t,distance,lite){
   const level=rig.userData.frigateLevel
+  if(level>=5){
+    const tier=kernel.frigate_detail(distance,lite,rig.userData.deckTier??0)
+    if(tier!==rig.userData.deckTier){
+      rig.userData.deckTier=tier
+      rig.getObjectByName('deck-fittings').visible=tier>0
+      rig.getObjectByName('deck-watch').visible=tier===2
+    }
+  }
   if(level<=4){
     const oars=rig.getObjectByName('oars')
     const rate=e.order?.type==='move'?4.2:1.55

@@ -155,9 +155,43 @@ pub extern "C" fn raft_remaining(hp: f64) -> f64 {
     (hp - f64::from(raft_attack())).max(0.)
 }
 
+/// Render tiers for deck equipment and sailors. A two metre exit margin
+/// prevents rapid toggling while a hull pitches near the threshold.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn frigate_detail(distance: f64, lite: bool, previous: u32) -> u32 {
+    if lite || !distance.is_finite() || distance < 0. {
+        return 0;
+    }
+    let crew = if previous == 2 { 20. } else { 18. };
+    let fittings = if matches!(previous, 1 | 2) { 34. } else { 32. };
+    u32::from(distance <= fittings) + u32::from(distance <= crew)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deck_details_fade_in_two_stages_with_an_exit_margin() {
+        let mut tier = 0;
+        for (distance, expected) in [
+            (34., 0),
+            (32., 1),
+            (18., 2),
+            (20., 2),
+            (20.1, 1),
+            (34., 1),
+            (34.1, 0),
+            (5., 2),
+        ] {
+            tier = frigate_detail(distance, false, tier);
+            assert_eq!(tier, expected);
+        }
+        assert_eq!(frigate_detail(1., true, 2), 0);
+        for d in [f64::NAN, f64::INFINITY, -1.] {
+            assert_eq!(frigate_detail(d, false, 2), 0);
+        }
+    }
 
     #[test]
     fn upgrades_follow_each_hull_without_a_twelfth_age_step() {

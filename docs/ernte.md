@@ -183,15 +183,15 @@ In freien Partien mit `navy: 2` bietet der Hafen ab Epoche III **Aufwerten** an.
 | IV | Pentekontere | 25 | 310 | 18 | 5 / 8 |
 | V | [Schwere Pentekontere](bilder/marine/hull-3.jpg) | 35 | 400 | 21 | 6 / 9 |
 | VI | Dekere | 40 | 540 | 25 | 7 / 10 |
-| VII | Galeone | 45 | 625 | 33 | 7 / 9 |
-| VIII | Henri-Fregatte | 55 | 750 | 38 | 7 / 9 |
+| VII | [Galeone](bilder/marine/hull-5.jpg) | 45 | 625 | 33 | 7 / 9 |
+| VIII | [Henri-Fregatte](bilder/marine/hull-6.jpg) | 55 | 750 | 38 | 7 / 9 |
 | IX | [Königsfregatte](bilder/marine/hull-7.jpg) | 60 | 1060 | 51 | 8 / 10 |
-| X | Good Hope | 65 | 1350 | 55 | 8 / 11 |
-| XI | Warrington | 75 | 1600 | 68 | 8 / 10 |
+| X | [Good Hope](bilder/marine/hull-8.jpg) | 65 | 1350 | 55 | 8 / 11 |
+| XI | [Warrington](bilder/marine/hull-9.jpg) | 75 | 1600 | 68 | 8 / 10 |
 | XIII | [Juggernaut](bilder/marine/hull-10.jpg) | 85 | 2100 | 100 | 8 / 11 |
 
 Der Archivtest prüft je Profil elf Bau- und Kampfeinträge sowie zehn Aufwertungen mit Voraussetzungen und Effektketten. Die Sicht sinkt in VII und XI. In XII gibt es keinen Wechsel. Die Projektilkennung wechselt von 256 in II über 716 in III–VI, 84 in VII–IX und 289 in X–XI zu einem leeren Eintrag in XIII. Daraus lässt sich keine Flugzeit ableiten. Das Grundspielhandbuch S. 88 beschreibt den allgemeinen Bevölkerungsverbrauch mit Ausnahmen, ohne den Wert für Fregatten festzulegen. Die Messung im Original einschließlich Treffern auf Transporter bleibt in #266 offen.
 
-`node --test tests/frigate*.test.js tests/portraits.test.js` prüft unter anderem die gesamte Stufenfolge, Abbruch, Speicherstände, Replay, Sicht, Rumpfwechsel und die deutsche und englische Anzeige. Mit laufendem Server rendert `node tests/frigate-gallery.mjs` dieselbe Einheit in allen elf Stufen in einer kontrollierten Szene. Die Bilder zeigen den aktuellen Modellstand. Decks und Besatzungen brauchen mehr Details (#268).
+`node --test tests/frigate*.test.js tests/portraits.test.js` prüft unter anderem die gesamte Stufenfolge, Abbruch, Speicherstände, Replay, Sicht, Rumpfwechsel und die deutsche und englische Anzeige. Mit laufendem Server rendert `node tests/frigate-gallery.mjs` dieselbe Einheit in allen elf Stufen in einer kontrollierten Szene. Ab der Galeone erscheinen in der Nahansicht [Deckausrüstung und Besatzung](modelle.md#deckausrüstung).
 
 `REFIT=1 PROFILE=EE node tests/war-raft-live.mjs` und der entsprechende Lauf mit `PROFILE=AoC` haben mit je zwei Browsern auf einem Docker-Server Bau, Aufwertung in III, Auswahl, Angriff, Wiederbeitritt und Versenkung geprüft. Nach einem Timeout vor dem ersten Spielschritt lief EE mit zusätzlicher Startdiagnose durch. Auf Ryzen 7 7800X3D und RTX 5070 Ti mit Chromium 151 über ANGLE/Vulkan bei 1920 × 1080 erreichte das Vordergrundfenster während drei Sekunden 58,0 FPS in EE und 60,0 FPS in AoC. Gemessen wurde ein Duell zweier verstärkter Kriegsflöße.

@@ -457,7 +457,7 @@ export function fishingPose(node,e,seconds,distance=32,lite=false){
     rig.rotation.x=.018*cos(1.36*t)
     rig.rotation.z=.031*sin(1.81*t)
     if(rig.userData.ferryLevel>0)ferryPose(rig,e,t,distance,lite)
-    if(rig.userData.frigateLevel>=2)frigatePose(rig,e,t)
+    if(rig.userData.frigateLevel>=2)frigatePose(rig,e,t,distance,lite)
     if(e.warRaft&&node.userData.rider)raftPose(node,e,seconds,distance,lite)
     return
   }

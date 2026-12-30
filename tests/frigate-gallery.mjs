@@ -15,7 +15,7 @@ game.entities.push({type:'boat',id,owner:0,x:-16,z:0,hp:hulls[0].hp,maxHp:hulls[
   ...(ferry?{transport:true,passengers:[]}:{warRaft:true,cooldown:0}),facing:1.93})
 const state=playerView(game,0,updateVision(game,[],true)[0])
 const wreck=!!process.env.WRECK
-const dir=ferry?'build/ferry-gallery':wreck?'build/wreck-gallery':'build/frigate-gallery'
+const dir=process.env.LITE&&!ferry&&!wreck?'build/frigate-lite':ferry?'build/ferry-gallery':wreck?'build/wreck-gallery':'build/frigate-gallery'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
@@ -65,6 +65,41 @@ try{
       canvas.removeEventListener('earth-render',count)
       return frames*1000/(performance.now()-start)
     }
+    window.fleet=async({id,hulls})=>{
+      const ship=state.entities.find(e=>e.id===id)
+      const boats=Array.from({length:12},(_,i)=>{
+        const level=5+i%6,hp=hulls[level].hp
+        return {...ship,id:id+i,x:-17+(i%3-1)*5.45,z:(Math.floor(i/3)-1.5)*1.78,
+          facing:Math.PI/2,frigateLevel:level,hp,maxHp:hp}
+      })
+      // A render-only lineup with two copies of each tier. Real matches
+      // refit all vessels belonging to one seat at once.
+      client.playbackTime()
+      state.entities=state.entities.filter(e=>e.id!==id).concat(boats)
+      client.center.set(-17,0,0)
+      client.sync(state,[],moraleZones(state.entities,state.settings.moraleMode))
+      await zoom(16)
+      const roots=scene.children.filter(n=>boats.some(b=>b.id===n.userData.id))
+      const visible=name=>roots.filter(root=>{
+        let found=false
+        root.traverseVisible(node=>{if(node.name===name)found=true})
+        return found
+      }).length
+      const result=[]
+      for(const distance of [16,26,48]){
+        await zoom(distance)
+        const times=[]
+        const record=()=>times.push(performance.now())
+        canvas.addEventListener('earth-render',record)
+        await new Promise(resolve=>setTimeout(resolve,3000))
+        canvas.removeEventListener('earth-render',record)
+        const frames=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
+        result.push({distance,total:roots.length,gear:visible('deck-fittings'),crew:visible('deck-watch'),
+          fps:+(1000*frames.length/(times.at(-1)-times[0])).toFixed(1),p95:frames[Math.floor(.95*frames.length)]})
+      }
+      await zoom(16)
+      return result
+    }
     window.hull=async({id,level,hp,wreck,ferry})=>{
       const ship=state.entities.find(e=>e.id===id)
       const key=ferry?'ferryLevel':'frigateLevel'
@@ -98,6 +133,18 @@ try{
         const visible=await page.evaluate(args=>window.ferryDetail(args),{id,distance})
         assert.equal(visible,!process.env.LITE&&distance===9)
       }
+    }
+  }
+  if(process.env.FLEET&&!ferry&&!wreck){
+    const rows=await page.evaluate(args=>window.fleet(args),{id,hulls})
+    console.log(browser.version(),dir,'1920x1080',JSON.stringify(rows))
+    await page.screenshot({path:dir+'/fleet.jpg',quality:94})
+    for(const row of rows){
+      assert.equal(row.total,12)
+      assert.ok(row.fps>0&&row.p95>0)
+      if(row.distance===16&&!process.env.LITE)assert.ok(row.crew>0)
+      else assert.equal(row.crew,0)
+      assert.equal(row.gear,row.distance===48||process.env.LITE?0:12)
     }
   }
   if(ferry&&!wreck){

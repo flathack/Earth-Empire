@@ -74,7 +74,17 @@ Der Client vergleicht aufeinanderfolgende Zustände während einer laufenden Par
 
 Die Studioaufnahme zeigt sechs Beispiele bei 1500 × 650 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/wrecks.test.js](../tests/wrecks.test.js) prüft die sechs Modelle, endliche Grenzen, Schatten, Begrenzung, Schwebeanimation, Zurücksetzen und die Sichtbarkeitsprüfung. [tests/wrecks-live.mjs](../tests/wrecks-live.mjs) prüft in beiden Profilen eigene und sichtbare fremde Boote, einen Kontakt am Sichtrand sowie das Zurücksetzen über die echte Szenenschnittstelle. `node tests/wrecks.mjs` erzeugt die Aufnahme unter `build/wrecks/boats.jpg`. Die folgenden Aufnahmen ergänzen den Studiotest um ein Gefecht.
 
-### Wracks der Kriegsschiffe
+### Deckausrüstung
+
+Auf den drei [Segelfregatten](bilder/marine/hull-7.jpg) ergänzen Wanten, Webleinen, Blöcke, Anker und Hecklaternen die Decks. Die [Dampfschiffe](bilder/marine/hull-9.jpg) tragen unter anderem Davits, Rettungsringe und Signalleinen. Die [Juggernaut](bilder/marine/hull-10.jpg) hat Rettungskapseln und zusätzliche Antennen. Drei Seeleute teilen sich pro Schiff ein Mesh. Sie bewegen sich mit dem Rumpf. Eigene Arbeitsbewegungen (#274) und der Maßstab der Wasservögel (#273) bleiben offen.
+
+[Rust](../crates/earth-sim/src/navy.rs) schaltet die Ausrüstung bei 32 m Kameradistanz zum jeweiligen Schiff ein und die Deckwache bei 18 m. Beim Herauszoomen gelten 34 bzw. 20 m, damit die Details an der Grenze stabil bleiben. Reduzierte Grafik lässt beide Gruppen aus. In der Nähe kommen je Modell 2–3 Zeichenaufrufe und 3.086–4.318 Dreiecke hinzu.
+
+[Zwölf Schiffe am Fluss](bilder/marine/fleet.jpg) zeigt eine kontrollierte Aufstellung mit je zwei Exemplaren der Stufen 5–10. Im Spiel werden alle Schiffe eines Spielers zusammen aufgewertet. Der Test animiert die Modelle ohne Netzwerkverkehr oder Gefechtsberechnung. Nach dem Durchlauf aller elf Einzelmodelle misst er an jeder Zoomstufe drei Sekunden lang die Abstände zwischen gerenderten Bildern.
+
+`FLEET=1 node tests/frigate-gallery.mjs` prüft die volle Darstellung. Mit `LITE=1` wird die reduzierte Grafik geprüft. Die Messung lief mit Docker, Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151.0.7922.34 und ANGLE/Vulkan bei 1920 × 1080. Vor der Änderung, danach und in reduzierter Grafik erreichte die Szene bei 16, 26 und 48 m jeweils 60 FPS. Im letzten Durchlauf mit voller Grafik lag das 95. Perzentil der Bildabstände bei 17,2, 18,0 und 19,1 ms. Bei 16 m trugen alle zwölf Schiffe Ausrüstung und neun eine sichtbare Deckwache. Bei 26 m blieb die Ausrüstung auf allen zwölf Schiffen sichtbar, bei 48 m entfielen beide Gruppen vollständig.
+
+## Wracks der Kriegsschiffe
 
 Bei einem sichtbaren Untergang wählt der Client anhand des letzten sichtbaren Schiffs die passende Variante. [Kriegsflöße](../web/raft-wreck.js) zerbrechen in zwei gebundene Stammreihen mit Maststumpf, Schildresten und bei der verstärkten Variante Kupferbeschlägen. [Größere Rümpfe](../web/frigate-wreck.js) zeigen gebrochene Spanten sowie je nach Bauart abgerissene Ruder, Segelreste oder beschädigte Aufbauten. Alle Teile eines Wracks teilen sich ein Mesh. [Rust](../crates/earth-sim/src/wreck.rs) berechnet Eintauchen, Neigung und Schaukeln nach der visuellen Uhr. Bei pausiertem Replay ruht das Wrack.
 
