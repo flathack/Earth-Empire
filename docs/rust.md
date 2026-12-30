@@ -34,6 +34,20 @@ Docker startet den [Rust-Endpunkt](spielserver.md#verbindungen-in-docker) automa
 
 Die Tests mit `EARTH_TEST_WEB` starten pro Test einen eigenen Prozess mit dynamischem Port und temporärem Spielverzeichnis. Sie prüfen insbesondere den neunten Beitrittsversuch bei acht belegten Plätzen, Teamchat, abgelaufene Befehle, Sichtfilter, Aufgabe und die erste Ansicht nach Neustart. Die Prüfung nach 52 Schritten sendet einen verspäteten Produktionsauftrag, einen Auftrag mit fremder Platznummer und danach einen gültigen Auftrag. Nur der letzte darf im Spielstand stehen.
 
+## Sicht bei Zielbefehlen
+
+Der [Rust-Kern](../crates/earth-sim/src/vision/targets.rs) entscheidet für Server und Replay, wann ein Objekt sichtbar sein muss. Der [Adapter](../src/visibility.js) liefert den aktuellen Sichtkontakt, Tarnung und zusätzliche Sicht durch Weltwunder. Tarnung hat Vorrang. Ein gespeicherter Kontakt allein reicht nie aus.
+
+| Befehl | Beim Erteilen | Bei Sichtverlust |
+|---|---|---|
+| Angriff, Einberufung, Heilung, Schlachtruf, Bekehrung | Sichtbares Ziel | Auftrag endet |
+| Sammeln | Sichtbares Ziel | Nur die Jagd auf ein lebendes Reh endet |
+| Sammelpunkt | Sicht bei Objektziel, freie Koordinaten möglich | Sammelpunkt bleibt |
+| Pest, Sturm ab Glaubensrevision 7 | Sichtbares Ziel | Auftrag endet |
+| Frühere Stürme und andere Flächenwirkungen | Position | Kein Objekt zu verfolgen |
+
+Ab Glaubensrevision 8 kann ein bekannter Tempel das Erteilen verhindern. Bei der Ausführung prüft die Simulation auch verborgene Tempel. So verrät eine Ablehnung beim Anklicken keine versteckte Stellung. Die Oberfläche nutzt für die Wahl zwischen Position und Objekt dieselbe Rust-Funktion wie die Simulation. Die [Tests](../tests/target-vision.test.js) decken sowohl die frühere Sichtmaske als auch die genaue Entfernungsmessung ab.
+
 ## Auswahl und Besitz bei Befehlen
 
 Der [Rust-Kern](../crates/earth-sim/src/selection.rs) löst die Auswahl für jeden Objektbefehl gegen die aktuelle Karte auf. Der Sitz stammt aus der Spielverbindung. Leere Listen und mehr als 200 Einträge führen zu `invalid`. Erst danach fasst der Kern gleiche IDs zusammen. Fehlende, mehrdeutige oder fremde Einheiten führen zu `ownership` für die gesamte Gruppe. Der Befehl verändert dabei keine Spielobjekte.

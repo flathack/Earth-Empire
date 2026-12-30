@@ -1,8 +1,8 @@
 import {concealed,detectors} from './emissaries.js'
 import {foundation} from '../web/civic.js'
 import {hasRefits} from '../web/cargo.js'
-import {wardAt,targetedSpell} from '../web/faith.js'
-import {wonderObserver,wonderSight,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
+import {wardAt,disasters} from '../web/faith.js'
+import {wonderObserver,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
 import {mutual} from '../web/diplomacy.js'
 import {objective} from './scenarios.js'
 import {kernel} from '../web/kernel.js'
@@ -115,6 +115,21 @@ function sighting({ burning, affliction, shaken, id, type, transport, warRaft, f
   return publicState
 }
 
+// Host tags and policy bits from vision::targets. Only order names go on the wire.
+const orderTags=new Map(['attack','conscript','heal','cry','convert','gather','rally','invoke']
+  .map((name,i)=>[name,i+1]))
+const OBJECT=1,TRACK=2,WARD=4
+function targetPolicy(game,order,target){
+  const tag=orderTags.get(order.type)
+  return tag?kernel.target_policy(tag,game.faith,tag===8?disasters.indexOf(order.kind):-1,
+    order.target!==undefined,target?.type==='deer'):0
+}
+
+function targetVisible(game,player,e,vision,width,exact,extra,detect){
+  const contact=access(vision,e,width,false,false,exact)
+  return !!kernel.target_visible(contact,concealed(game,player,e,detect),contact!==PUBLIC&&!!extra?.(e))
+}
+
 // Update every player, even while disconnected. Version 1 saves without
 // exploration start with only the area visible at load time.
 export function updateVision(game, previous = [], revealMap = false) {
@@ -134,10 +149,10 @@ export function updateVision(game, previous = [], revealMap = false) {
     const known = (old?.known ?? []).filter(e => !visible(vision,e,width,exact))
     for (const e of entities) {
       if (e.owner === player) {
-        if (e.order?.type === 'attack'||e.order?.type==='conscript'||e.order?.type==='heal'||e.order?.type==='cry'||e.order?.type==='invoke'&&targetedSpell(game,e.order.kind)||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
-          const target = byId.get(e.order.target)
-          if (!target || concealed(game,player,target,detect) || !visible(vision,target,width,exact)&&!extra(target)) e.order = null
-        }
+        if (!e.order) continue
+        const target = byId.get(e.order.target)
+        if ((targetPolicy(game,e.order,target)&TRACK) &&
+          (!target || !targetVisible(game,player,target,vision,width,exact,extra,detect))) e.order=null
       } else if (stationary(e) && visible(vision,e,width,exact)) {
         const memory=sighting(e)
         delete memory.burning
@@ -149,17 +164,17 @@ export function updateVision(game, previous = [], revealMap = false) {
 }
 
 export function canTarget(game, fog, cmd, player) {
-  const invoke=cmd.type==='invoke'
-  const needsTarget=invoke&&targetedSpell(game,cmd.kind)||cmd.type==='attack'||cmd.type==='conscript'||cmd.type==='heal'||cmd.type==='cry'||
-    cmd.type==='convert'||cmd.type==='gather'||cmd.type==='rally'&&cmd.target!==undefined
-  if(!needsTarget&&!(invoke&&game.faith>=8))return true
+  const policy=targetPolicy(game,cmd)
+  if(!policy)return true
   const width=worldSize(game.settings)
   const exact=select(game,player,fog,width)
   const viewer=player??scouts.get(fog)?.player
-  const sees=e=>!concealed(game,viewer,e)&&(visible(fog.vision,e,width,exact)||player!==undefined&&wonderSight(game,player,e))
-  const point=needsTarget?game.entities.find(e=>e.id===cmd.target):cmd
-  if(needsTarget&&(!point||!sees(point)))return false
-  return !invoke||!wardAt(game,player,point,sees)
+  let observe
+  const extra=player===undefined?undefined:e=>(observe??=wonderObserver(game,player))(e)
+  const sees=e=>targetVisible(game,viewer,e,fog.vision,width,exact,extra)
+  const point=policy&OBJECT?game.entities.find(e=>e.id===cmd.target):cmd
+  if(policy&OBJECT&&(!point||!sees(point)))return false
+  return !(policy&WARD)||!wardAt(game,player,point,sees)
 }
 
 // Scoped to one synchronous broadcast. Only immutable public fields and

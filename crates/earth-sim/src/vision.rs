@@ -3,6 +3,7 @@
 use earth_protocol::vision::{CELLS, EXPLORED, SIDE, UNKNOWN, VISIBLE, contact};
 
 pub mod contacts;
+pub mod targets;
 pub type Mask = [u8; CELLS];
 
 /// River-1 measures from the occupied cell. Footprint and elevation do not

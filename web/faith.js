@@ -85,7 +85,7 @@ export function waterCourse(game,field,point){
     Math.sign(field.x)===Math.sign(point.x)
 }
 
-export const targetedSpell=(game,kind)=>kind==='plague'||kind==='storm'&&game.faith>=7
+export const targetedSpell=(game,kind)=>!!kernel.targeted_spell(game.faith,disasters.indexOf(kind))
 export function fireClass(e){
   if(!(e?.hp>0)||e.owner<0||e.remembered||e.planned||e.type==='temple')return 0
   if(e.type==='boat')return 3
