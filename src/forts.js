@@ -1,3 +1,4 @@
+import {thirdWord} from '../web/civilizations.js'
 import {downhillDamage} from './damage.js'
 import {gateSite} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
@@ -26,7 +27,8 @@ export function planWall(game,owner,cmd,build){
 export function defend(game,tower,hostile,retaliate){
   if(!fortSupported(game.forts)||tower.buildLeft||tower.planned||tower.cooldown)return
   const revision=game.forts,rank=fortRank(game.players[tower.owner])
-  const reach=towerRange(revision,rank)
+  const player=game.players[tower.owner]
+  const reach=towerRange(revision,rank,player)
   let enemies=0
   for(let owner=0;owner<game.players.length;owner++)
     if(hostile(game,tower.owner,owner))enemies|=1<<owner
@@ -47,7 +49,7 @@ export function defend(game,tower,hostile,retaliate){
     rows[i+3]=e.hp
     contacts.push(e)
   }
-  const index=kernel.tower_fire(revision,rank,enemies,contacts.length)
+  const index=kernel.tower_fire(revision,rank,enemies,contacts.length,thirdWord(player?.civilization?.mask))
   if(index<0)return
   const target=contacts[index]
   tower.cooldown=rows[index*4+1]

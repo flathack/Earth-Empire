@@ -1,6 +1,6 @@
 //! Automatic tower fire. Resolve one ready tower at a time: an earlier
 //! attack, movement or training completion can change the next target.
-use super::{tower_prefer, tower_rank_damage, tower_reload};
+use super::{tower_prefer, tower_reload};
 
 pub struct Contact {
     pub id: u32,
@@ -23,7 +23,18 @@ pub fn acquire(
     enemies: u32,
     contacts: impl IntoIterator<Item = Contact>,
 ) -> Option<Shot> {
-    let damage = tower_rank_damage(revision, rank, 0., true);
+    acquire_with_bonus(revision, rank, enemies, 0, contacts)
+}
+
+pub fn acquire_with_bonus(
+    revision: u32,
+    rank: u32,
+    enemies: u32,
+    third: u32,
+    contacts: impl IntoIterator<Item = Contact>,
+) -> Option<Shot> {
+    let damage = crate::civilization::civ_tower_attack(third, revision, rank);
+    let range = crate::civilization::civ_tower_range(third, revision, rank);
     if damage == 0 {
         return None;
     }
@@ -36,7 +47,7 @@ pub fn acquire(
             || !c.hp.is_finite()
             || c.hp <= 0.
             || !tower_prefer(revision, c.distance, c.id, nearest, previous)
-            || tower_rank_damage(revision, rank, c.distance, true) == 0
+            || !(0.0..=range).contains(&c.distance)
         {
             continue;
         }
@@ -69,7 +80,13 @@ mod adapter {
     // Consume only the populated prefix. The winning row returns remaining
     // health and cooldown, retaining its slot in the host's candidate list.
     #[unsafe(no_mangle)]
-    pub extern "C" fn tower_fire(revision: u32, rank: u32, enemies: u32, count: usize) -> i32 {
+    pub extern "C" fn tower_fire(
+        revision: u32,
+        rank: u32,
+        enemies: u32,
+        count: usize,
+        third: u32,
+    ) -> i32 {
         ROWS.with_borrow_mut(|rows| {
             let Some(input) = rows.get(..count) else {
                 return -1;
@@ -80,7 +97,7 @@ mod adapter {
                 distance,
                 hp,
             });
-            let Some(shot) = acquire(revision, rank, enemies, contacts) else {
+            let Some(shot) = acquire_with_bonus(revision, rank, enemies, third, contacts) else {
                 return -1;
             };
             rows[shot.index][0] = shot.remaining;
@@ -147,6 +164,39 @@ mod tests {
         );
         for (revision, rank) in [(0, 0), (3, 2), (4, 8), (5, 0)] {
             assert_eq!(acquire(revision, rank, 2, [unit(2, 1, 8., 30.)]), None);
+        }
+    }
+
+    #[test]
+    fn bonuses_preserve_hostility_and_fractional_limits() {
+        let both = 3 << 18;
+        assert_eq!(crate::civilization::civ_points_extended(0, 0, both), 10);
+        for (rank, reach) in [9., 9., 10., 10., 11., 12., 13., 14.]
+            .into_iter()
+            .enumerate()
+        {
+            let edge = reach * 6. / 5.;
+            let shot = acquire_with_bonus(
+                4,
+                rank as u32,
+                2,
+                both,
+                [
+                    unit(1, 0, 1., 200.),
+                    unit(2, 1, edge + 0.001, 200.),
+                    unit(3, 1, edge, 200.),
+                ],
+            )
+            .unwrap();
+            assert_eq!(shot.index, 2);
+            assert_eq!(
+                shot.remaining,
+                200. - [14., 20., 22., 41., 53., 65., 101., 101.][rank]
+            );
+            assert_eq!(
+                acquire_with_bonus(4, rank as u32, 2, both, [unit(2, 1, edge + 0.001, 200.)]),
+                None
+            );
         }
     }
 }

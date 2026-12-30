@@ -736,7 +736,7 @@ for(const profile of ['EE','AoC'])test(profile+' mixed v7/v8 lobby preserves bot
 
 for(const fishing of [false,true])test('independent groups combine under the same 100 point budget, fishing = '+fishing,()=>{
   let counts=[1n]
-  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n],[72,6,92341131451484924n],[78,4,450944358692082595n]]){
+  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n],[72,6,92341131451484924n],[78,4,450944358692082595n],[82,2,1072709810995814333n]]){
     const next=[]
     for(let selection=0;selection<2**width;selection++){
       let mask=fishing&&start===0?[0,0,32]:0
@@ -751,7 +751,7 @@ for(const fishing of [false,true])test('independent groups combine under the sam
     counts=next
     if(!fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n)-1n,BigInt(total))
   }
-  if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),68250208855861288n)
+  if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),157425812145277414n)
 })
 
 test('melee choices keep independent group prices and fall back to earlier encodings',()=>{
@@ -915,4 +915,13 @@ for(const profile of ['EE','AoC'])test(profile+' transports and frigates togethe
   await back.join({token,solo:true})
   assert.deepEqual((await back.state()).game.players[0].civilization,choice)
   await back.close()
+})
+
+test('tower choices require version 16 and reject unknown building bits',()=>{
+  const settings={profile:'EE',civilizations:'custom'}
+  const choice={...custom('EE',[0,0,3*2**18]),version:16}
+  assert.equal(points(choice.mask),10)
+  assert.ok(validChoice(settings,choice))
+  assert.ok(!validChoice(settings,{...choice,version:15}))
+  assert.ok(!validChoice(settings,{...choice,mask:[0,0,2**20]}))
 })

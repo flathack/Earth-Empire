@@ -27,7 +27,7 @@ import {formations} from './formations.js'
 import {selectedBehaviour,behaviourPicker,tacticalPicker,automaticLabel} from './behaviour-ui.js'
 import {selectedFormation,marchSlots} from './march.js'
 import {moraleZones,moraleFor,within} from './morale.js'
-import {forts,fortLatest,fortCosts,fortAvailable,fortSupported,fortEffect,fortRank,towerRange,isFort} from './forts.js'
+import {forts,fortLatest,fortCosts,fortAvailable,fortSupported,fortEffect,fortRank,towerRange,towerAttack,isFort} from './forts.js'
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait,portraitId} from './portraits.js'
 import {buildingCosts,refund,repairEstimate} from './construction.js'
@@ -330,12 +330,16 @@ function priceLabel(kind,site){
   return Object.entries(table).map(([key,n])=>
     (site?refund(site,key,revision):n)+' '+names[key]).join(' + ')
 }
+function towerStats(p){
+  const rank=fortRank(p),revision=game.forts??fortLatest
+  const range=towerRange(revision,rank,p).toLocaleString(lang)
+  const damage=towerAttack(revision,rank,p)
+  return lang==='de'?`Schaden ${damage} · Reichweite ${range} m`:`Damage ${damage} · Range ${range} m`
+}
 function chooseStructure(defence=false){
-  const range=towerRange(game?.forts??fortLatest,fortRank(game?.players[player]))
   const descriptions={
     wall:['Ziehen für mehrere Stücke · Preis pro Stück','Drag for several sections · Price per section'],
-    gate:['Durchgang für Verbündete','Passage for allies'],
-    tower:[`Verteidigt im Umkreis von ${range} m`,`Defends a ${range} m radius`]
+    gate:['Durchgang für Verbündete','Passage for allies']
   }
   const de=lang==='de',cards=$('wonder-cards')
   const {wonderTarget,wonderSeconds}=game.settings
@@ -355,7 +359,8 @@ function chooseStructure(defence=false){
     button.dataset[defence?'fort':'wonder']=kind
     const name=document.createElement('b'),effect=document.createElement('span'),price=document.createElement('small')
     name.textContent=names[kind]
-    effect.textContent=defence?descriptions[kind][de?0:1]:wonders[kind][de?4:5]
+    effect.textContent=kind==='tower'?towerStats(game.players[player]):
+      defence?descriptions[kind][de?0:1]:wonders[kind][de?4:5]
     price.textContent=priceLabel(kind)
     button.append(name,effect,price)
     button.style.setProperty('--art',wonderPortrait(kind))
@@ -418,6 +423,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     progress.max=job?.total??e.buildTotal
     progress.value=progress.max-(job?.left??e.buildLeft)
   }
+  if(e?.type==='tower'&&e.owner===player&&fortSupported(game.forts))
+    $('info').textContent+=' · '+towerStats(p)
   if(game.shipyard&&e?.owner===player&&operationalDock(e))
     $('info').textContent+=' · '+dockInfo(kernel.shipyard_rate(dockLevel(p)))
   if(e?.owner===player&&repairCoverage(game,e)){
@@ -939,7 +946,7 @@ function refresh(){
     if(!p.tech||!enabled(game,tech)||tech.site!==(e.type==='capital'?'town':e.type)||!available(p,tech))continue
     const button=action('research',tech[lang]+' · '+Object.entries(tech.price).map(([k,n])=>n+' '+names[k]).join(' + '),
       ()=>send('research',{kind:tech.id}))
-    const effect=tech.fortRank?fortEffect(tech.fortRank,lang):tech.site==='temple'?faithLabel(tech,lang,p):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
+    const effect=tech.fortRank?fortEffect(tech.fortRank,lang,p):tech.site==='temple'?faithLabel(tech,lang,p):tech.site==='hospital'?medicalLabel(tech,lang,p):tech.universityWard?wardInfo(tech.universityWard):tech.dockRepair?dockInfo(tech.dockRepair):tech.fee?t('Tributgebühr')+' · '+tech.fee+' %':
       tech.buildingSight?t('Gebäudesicht')+' +'+tech.buildingSight:
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')

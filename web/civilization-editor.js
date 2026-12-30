@@ -99,7 +99,8 @@ export function civilizationEditor(emit){
       [[59,60,61,62,63],say('Priester','Priests')],
       [[64,65,66,67,68],say('Propheten','Prophets')],
       [[72,73,74,75,76,77],say('Fregatten und Kreuzer','Frigates and cruisers')],
-      [[78,79,80,81],say('Transportboote','Transports')]
+      [[78,79,80,81],say('Transportboote','Transports')],
+      [[82,83],say('Gebäude, Mauern und Türme','Buildings, walls and towers')]
     ]){
       const section=document.createElement('div')
       const heading=document.createElement('h3')

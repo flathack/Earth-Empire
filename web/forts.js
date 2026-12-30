@@ -1,3 +1,4 @@
+import {thirdWord} from './civilizations.js'
 import {kernel} from './kernel.js'
 
 export const fortKinds=['wall','gate','tower']
@@ -54,13 +55,14 @@ export const fortResearch=['I','II','III','IV','V','VI','VII'].map((suffix,i)=>{
 })
 export const fortRank=p=>Array.isArray(p?.tech)?1+fortResearch.findLastIndex(t=>p.tech.includes(t.id)):0
 export const rankedHealth=(kind,rank,revision)=>kernel.fort_rank_hp(revision,kindId(kind),rank)
-export const towerRange=(revision,rank)=>fortTowerRange(revision)+kernel.tower_bonus(revision,rank)
-export function fortEffect(rank,lang){
+export const towerRange=(revision,rank,player)=>kernel.civ_tower_range(thirdWord(player?.civilization?.mask),revision,rank)
+export const towerAttack=(revision,rank,player)=>kernel.civ_tower_attack(thirdWord(player?.civilization?.mask),revision,rank)
+export function fortEffect(rank,lang,player){
   const hp=kind=>rankedHealth(kind,rank,fortLatest)
   const de=lang==='de'
   const text=[(de?'Turm ':'Tower ')+hp('tower')+(de?' TP':' HP'),
-    (de?'Schaden ':'Damage ')+kernel.tower_rank_damage(fortLatest,rank,0,true),
-    towerRange(fortLatest,rank)+' m']
+    (de?'Schaden ':'Damage ')+towerAttack(fortLatest,rank,player),
+    towerRange(fortLatest,rank,player).toLocaleString(lang)+' m']
   if(rank>1)text.push((de?'Mauer ':'Wall ')+hp('wall'),(de?'Tor ':'Gate ')+hp('gate'))
   return text.join(' · ')
 }

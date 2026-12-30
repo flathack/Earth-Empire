@@ -192,6 +192,24 @@ for(const profile of ['EE','AoC']){
     }
   }
   console.log(profile,frigates.length,'frigate hulls checked')
+  const buildingFamilies=groups.get('15').Familienfelder.split('|').map(Number).filter(n=>n>0)
+  assert.ok(buildingFamilies.includes(families.get(47)))
+  assert.ok(!buildingFamilies.includes(families.get(103)))
+  const buildingFields=allFields.filter(r=>r.Gruppe==='Civ - Bldgs, Walls, Towers')
+  for(const [slot,suffix,,label] of fieldsBySlot){
+    if(!['1','5'].includes(slot))continue
+    const row=buildingFields.find(r=>r.Slot===slot)
+    const bonus=bonuses.find(b=>b.key==='tower'+suffix)
+    const mask=toggleBonus(0,bonus.id)
+    assert.equal(Number(row.WertA)*100,bonus.percent)
+    assert.equal(Number(row.WertB),points(mask)/100)
+    for(const preset of selections.filter(r=>r.Gruppe===row.Gruppe&&r.Slot===slot))assert.equal(preset.Merkmal,label)
+    for(let rank=0;rank<=6+expansion;rank++){
+      if(slot==='1')assert.equal(kernel.civ_tower_attack(mask[2],4,rank),Math.round(kernel.tower_rank_damage(4,rank,0,true)*(1+Number(row.WertA))))
+      else assert.equal(kernel.civ_tower_range(mask[2],4,rank),(kernel.tower_range(4)+kernel.tower_bonus(4,rank))*120/100)
+    }
+  }
+  console.log(profile,'watchtower family, attack and range checked')
   const ferryGroup='Ships - Galleys, Transports, Subs'
   const transports=new Set()
   let groupID='27'

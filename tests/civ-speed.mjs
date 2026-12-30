@@ -35,7 +35,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),82)
+    assert.equal(await page.locator('#civ-list button').count(),84)
     assert.equal(await speed.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.ok((await speed.textContent()).includes(label))
     assert.equal(await speed.locator('span').textContent(),'+20 %')
@@ -500,6 +500,40 @@ try{
         [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
       await page.screenshot({path:dir+'/ferry-'+lang+'-'+width+'.jpg',quality:92})
     }
+    const towerAttack=bonus(82),towerRange=bonus(83)
+    const towerLabels=await Promise.all([towerAttack,towerRange].map(row=>row.evaluate(b=>b.firstChild.textContent)))
+    for(const [row,price] of [[towerAttack,3],[towerRange,4]]){
+      assert.equal(await row.locator('xpath=../h3').textContent(),lang==='de'?'Gebäude, Mauern und Türme':'Buildings, walls and towers')
+      assert.equal(await row.locator('span').textContent(),'+20 %')
+      assert.equal(await row.locator('small').textContent(),'+'+price)
+      assert.ok(await row.isDisabled())
+    }
+    await fishing.click()
+    await towerAttack.click()
+    assert.equal(await towerRange.locator('small').textContent(),'+7')
+    await towerRange.click()
+    assert.equal(await towerAttack.locator('small').textContent(),'−6')
+    assert.equal(await towerRange.locator('small').textContent(),'−7')
+    assert.match(await page.textContent('#civ-summary'),/^100 \/ 100/)
+    const towers={...transports,version:16,mask:[transports.mask[0],transports.mask[1],transports.mask[2]-2**5+2**18+2**19]}
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(2),towers)
+    for(const row of [towerAttack,towerRange,fishing])await row.click()
+    await page.selectOption('#civ-slots','1')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(1),transports)
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-load')
+    for(const row of [towerAttack,towerRange,ferrySpeed,ferryHealth])assert.equal(await row.getAttribute('aria-pressed'),'true')
+    assert.equal(await fishing.getAttribute('aria-pressed'),'false')
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await towerRange.evaluate(row=>row.scrollIntoView({block:'center'}))
+      assert.ok(await page.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth&&
+        [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
+      await page.screenshot({path:dir+'/tower-'+lang+'-'+width+'.jpg',quality:92})
+    }
     await page.click('#civ-apply')
     await page.click('#solo')
     await page.waitForURL(/solo=1/)
@@ -509,19 +543,19 @@ try{
         await page.reload()
       }
       await page.click('#heritage-open')
-      assert.deepEqual(submitted,[transports,mixed])
-      assert.deepEqual(choice,transports)
-      assert.match(await page.textContent('#heritage-summary'),/^99 \/ 100/)
+      assert.deepEqual(submitted,[towers,mixed])
+      assert.deepEqual(choice,towers)
+      assert.match(await page.textContent('#heritage-summary'),/^100 \/ 100/)
       const heritage=page.locator('#heritage-bonuses')
-      assert.equal(await heritage.locator('dt').count(),21)
-      for(const name of [label,healthLabel,armorLabel,swordLabel,spearLabel,fishingLabel,...generalLabels,...frigateLabels,...ferryLabels,...siegeLabels,...faithLabels]){
+      assert.equal(await heritage.locator('dt').count(),22)
+      for(const name of [label,healthLabel,armorLabel,swordLabel,spearLabel,...towerLabels,...generalLabels,...frigateLabels,...ferryLabels,...siegeLabels,...faithLabels]){
         assert.ok(await heritage.getByText(name,{exact:true}).isVisible())
       }
       assert.equal(await heritage.getByText(lang==='de'?'Jagen und Sammeln':'Hunting and gathering',{exact:true}).count(),0)
       await page.click('#heritage-close')
     }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests, prophets, fishing, general, frigate and transport bonuses, v1–v15 slots, solo start and reload passed')
+    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests, prophets, fishing, general, frigate, transport and tower bonuses, v1–v16 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

@@ -21,7 +21,7 @@ import {cameraPitch,plainsYaw} from './camera.js'
 import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
 import {wonderProgress} from './wonder-models.js'
-import {isFort,wallLine} from './forts.js'
+import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
 import {isWonder} from './wonders.js'
 import {checkSite,footprint,buildings,buildingCosts} from './construction.js'
@@ -246,7 +246,7 @@ export async function view(canvas,map,onRecovered,measure){
     geometry.setAttribute('position',new T.Float32BufferAttribute(coords,3))
     return new T.Points(geometry,new T.PointsMaterial({color:0xd9f7ff,size:.115,transparent:true,opacity:.63,depthWrite:false}))
   }
-  function ranges(state,focus){
+  function ranges(state,focus,viewer){
     let active=0
     for(const f of state.disasters??[]){
       if(f.kind!=='hurricane')continue
@@ -277,6 +277,8 @@ export async function view(canvas,map,onRecovered,measure){
     }
     if(focus&&!focus.buildLeft&&state.players[focus.owner]){
       const p=state.players[focus.owner]
+      if(focus.type==='tower'&&focus.owner===viewer&&focus.hp>0&&!focus.planned&&fortSupported(state.forts))
+        show(focus,towerRange(state.forts,fortRank(p),p),0xf3da9c)
       if(state.shipyard&&operationalDock(focus))show(focus,kernel.shipyard_radius(),0x75edda)
       if(state.faith>=8&&focus.type==='prophet'&&Object.hasOwn(patterns,kind)&&
          !(kind==='hurricane'&&hurricaneOf(state,focus))){
@@ -351,9 +353,9 @@ export async function view(canvas,map,onRecovered,measure){
     const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
     const rally=focus?.rally
     // Draw the selected building's own range, excluding shared team vision.
-    ranges(state,focus)
+    ranges(state,focus,viewer)
     if(focus&&game.players[focus.owner]&&isBuilding(focus.type)&&focus.hp>0&&!focus.planned){
-      const {x,z,type,owner}=focus,r=sightRadius(type,sightBonus(game.players[owner]),game.forts)
+      const {x,z,type,owner}=focus,r=sightRadius(type,sightBonus(game.players[owner]),game.forts,owner===viewer?game.players[owner]:undefined)
       if(!sight||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
         const path=new Path2D()
         for(const [col,row] of sightOutline(x,z,r,width))path.lineTo(col*172/100,row*172/100)
