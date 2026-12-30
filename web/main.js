@@ -16,7 +16,7 @@ import {playMission} from './campaign.js'
 import {gameAudio} from './audio.js'
 import {receiveStates,stateCodec} from './state-stream.js'
 import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
-import {attributes,line,levels,quote,value} from './attributes.js'
+import {attributes,line,levels,quote,value,combatValue} from './attributes.js'
 import {kernel} from './kernel.js'
 import {hasRiver,hasWater,isGenerated,worldSize,boatPoint} from './terrain-rules.js'
 import {landscapes} from './map-labels.js'
@@ -389,10 +389,12 @@ function frigateHelp(ship,ticks){
     ' m · '+(ship.speed/20).toLocaleString(lang)+' m/s · '+t('Nachladen')+' '+
     (ship.reload/10).toLocaleString(lang)+' s · '+t('Dauer')+' '+(ticks/10).toLocaleString(lang)+' s'
 }
-function stats(u,n){
+function stats(owner,u,n){
   if(u.gear==='siege-tower')return kernel.siege_tower_capacity(u.object)+
     (lang==='de'?' Plätze · Infanterie und Bürger über Mauern bringen':' slots · Carry infantry and citizens over walls')
-  return t('Angriff')+' '+value(u,n,0,u.attack)+' · '+t('Reichweite')+' '+Number(kernel.weapon_range(value(u,n,3,u.range)).toFixed(3))+' m'
+  const attack=combatValue(owner,u,n,0,u.attack)
+  const range=kernel.weapon_range(combatValue(owner,u,n,3,u.range))
+  return t('Angriff')+' '+attack+' · '+t('Reichweite')+' '+Number(range.toFixed(3))+' m'
 }
 function repairSummary(site,workers){
   if(site?.owner!==player||!site.queue||site.remembered||observer()||replay.active())return ''
@@ -595,10 +597,11 @@ function refresh(){
   if(estimate.textContent!==(summary?.text??''))estimate.textContent=summary?.text??''
   const mine=game.attributes&&unit&&e.owner===player
   const improving=mine&&units.length===1&&!!kernel.attribute_allowed(game.attributes,unit.object)
-  const root=mine?line(game.settings.profile,unit):null
-  const entry=root&&p.improvements?.[root]
+  const owner=game.players[e?.owner]
+  const root=unit?line(game.settings.profile,unit):null
+  const entry=root&&owner?.improvements?.[root]
   const packed=entry?.levels??0
-  if(unit&&!tower&&units.length===1)$('info').textContent+=' · '+stats(unit,packed)
+  if(unit&&!tower&&units.length===1)$('info').textContent+=' · '+stats(owner,unit,packed)
   if(improving){
     $('info').textContent+=' · '+(lang==='de'?'Schritte ':'Steps ')+kernel.attribute_steps(unit.object,packed)+'/'+kernel.attribute_limit()
     if(entry?.left){
@@ -717,7 +720,7 @@ function refresh(){
       const cost=Object.entries(offer.price).map(([k,n])=>n+' '+names[k]).join(' + ')
       const steps=kernel.attribute_steps(unit.object,offer.next)-kernel.attribute_steps(unit.object,packed)
       const base=[unit.attack,unit.hp,100,unit.range][i]
-      const display=n=>Number(value(unit,n,i,base).toFixed(3))+(i===2?'%':'')
+      const display=n=>Number(combatValue(p,unit,n,i,base).toFixed(3))+(i===2?'%':'')
       const change=base===undefined?'':(' · '+display(packed)+' → '+display(offer.next))
       const option=new Option(attrLabels[i]+' '+rank+change+' · '+cost,kind)
       option.title=steps+' '+(lang==='de'?(steps===1?'Schritt':'Schritte'):(steps===1?'step':'steps'))
@@ -892,7 +895,7 @@ function refresh(){
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
         const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}),u.id)
         const ranks=levels(game.settings.profile,p,u)
-        button.title='♥ '+value(u,ranks,1,u.hp)+' · '+stats(u,ranks)+' · '+ticks/10+' s'
+        button.title='♥ '+value(u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+ticks/10+' s'
         if(!modernize)button.disabled=free<(u.population??1)
         if(modernize){button.className='upgrade';button.disabled=pending.includes(u.id)}
       }
@@ -911,7 +914,7 @@ function refresh(){
         const promote=action('improve',label,()=>send('upgrade',{kind:successor.id}),successor.id)
         promote.id='upgrade-'+role
         promote.className='upgrade'
-        promote.title=successor.upgrade.ticks/10+' s · '+stats(successor,0)
+        promote.title=successor.upgrade.ticks/10+' s · '+stats(p,successor,levels(game.settings.profile,p,successor))
       }
       if(recruit){
         const label=recruit[lang]+' · '+Object.entries(recruit.price).map(([k,n])=>n+' '+names[k]).join(' + ')

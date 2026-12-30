@@ -36,7 +36,12 @@ for(const profile of ['EE','AoC']){
   const targets=archery.filter(unit=>foot.includes(unit.object))
   assert.equal(targets.length,5)
   if(profile==='AoC')assert.equal(objects(groups.get(groups.get('17').F172)).length,3)
-  for(const [slot,key] of [['6','archerSpeed'],['15','archerTime'],['23','archerCost']]){
+  for(const [slot,key,stat,label,count] of [
+    ['1','archerAttack',0,'Angriff',1],
+    ['5','archerRange',3,'Reichweite',3],
+    ['6','archerSpeed',2,'Tempo',2],
+    ['15','archerTime'],['23','archerCost']
+  ]){
     const bonus=bonuses.find(b=>b.key===key)
     const rowsForSlot=rows('Bonusfelder').filter(r=>r.Gruppe==='Archers - Foot'&&r.Slot===slot)
     assert.equal(rowsForSlot.length,1)
@@ -44,18 +49,18 @@ for(const profile of ['EE','AoC']){
     const mask=1<<bonus.id
     assert.equal(Number(row.WertA)*100,bonus.percent)
     assert.equal(Number(row.WertB)*100,points(mask))
-    if(slot==='6'){
+    if(label){
       const presets=rows('Zivilisationen').filter(r=>r.Gruppe===row.Gruppe&&r.Slot===slot)
-      assert.equal(presets.length,2)
+      assert.equal(presets.length,count)
       for(const preset of presets){
-        assert.equal(preset.Merkmal,'Tempo')
+        assert.equal(preset.Merkmal,label)
         assert.equal(preset.WertA,row.WertA)
         assert.equal(preset.WertB,row.WertB)
       }
     }
     for(const unit of archery){
       const delta=targets.includes(unit)?bonus.percent:0
-      if(slot==='6')assert.equal(kernel.civ_archer_speed(mask,unit.object,100),100+delta)
+      if(label)assert.equal(kernel.civ_archer_stat(mask,unit.object,stat,100),100+delta)
       else assert.equal(kernel.civ_archer_training(mask,unit.object,slot==='15',100),100-delta)
     }
   }

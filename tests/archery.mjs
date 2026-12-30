@@ -19,7 +19,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   const room='archers-'+Date.now()
   if(bonus)await page.addInitScript(room=>sessionStorage.setItem('earth:solo:'+room,JSON.stringify([
-    {profile:'AoC',version:3,preset:0,mask:12288},{profile:'AoC',version:1,preset:0,mask:1}
+    {profile:'AoC',version:5,preset:0,mask:(1<<12)|(1<<13)|(1<<15)|(1<<16)},{profile:'AoC',version:1,preset:0,mask:1}
   ])),room)
   await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?profile=AoC&stock=deathmatch&startEpoch=4&room='+room+(bonus?'&solo=1':''))
   await page.locator('#status').getByText(bonus?/Einzelspieler/:/Spieler 1 · 1\/2 online/).waitFor()
@@ -43,7 +43,7 @@ try{
   const train=page.getByRole('button',{name:/^Bogenschütze ·/})
   if(bonus){
     assert.match(await train.textContent(),/32 Holz.*24 Gold/)
-    assert.match(await train.getAttribute('title'),/5\.3 s$/)
+    assert.match(await train.getAttribute('title'),/Angriff 11 · Reichweite 4\.8 m · 5\.3 s$/)
     await page.screenshot({path:dir+'/offer.jpg',quality:92})
   }
   await train.click()
@@ -65,6 +65,28 @@ try{
   await page.mouse.move(400,200)
   await page.waitForTimeout(400)
   await page.screenshot({path:dir+'/mounted.png'})
+  if(bonus){
+    const {x,z,id}=game.entities.find(e=>e.owner===0&&e.unit==='bowman')
+    const map=page.locator('#map'),box=await map.boundingBox()
+    await map.click({position:{x:box.width*(.5+x/100),y:box.height*(.5+z/100)}})
+    await page.mouse.move(600,365)
+    await page.waitForTimeout(600)
+    await page.mouse.down()
+    await page.mouse.move(678,440,{steps:5})
+    await page.mouse.up()
+    if(await page.locator('#members').isVisible()){
+      const member=page.locator('#members button[data-id="'+id+'"]')
+      const next=page.locator('#members button[aria-label="Weitere Einheiten"]:enabled')
+      while(!await member.count()&&await next.count())await next.click()
+      await member.click({timeout:3000})
+    }
+    await page.locator('#attribute').waitFor({timeout:3000})
+    assert.equal(await page.textContent('#name'),'Bogenschütze')
+    assert.match(await page.textContent('#info'),/Angriff 11 · Reichweite 4\.8 m/)
+    assert.match(await page.textContent('#attribute option[value="attack"]'),/11 → 12/)
+    assert.match(await page.textContent('#attribute option[value="range"]'),/4\.8 → 5\.52/)
+    await page.screenshot({path:dir+'/combat.jpg',quality:92})
+  }
   assert.deepEqual(errors,[])
   console.log('Archery range construction and production passed in Chromium')
 }catch(err){

@@ -31,7 +31,7 @@ import {buildings,buildingCosts,repairCosts,footprint as radius,checkSite} from 
 import {civic,isTown,staffCount} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
-import {quote,levels,value} from '../web/attributes.js'
+import {quote,levels,combatValue} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
 import {battleCry,cryStep} from './battle-cry.js'
 import {canConscript} from '../web/conscription.js'
@@ -668,11 +668,10 @@ function approach(nav,unit,target,reach) {
   const len=distance(unit,dest)
   let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?citizenSpeed(nav.player):0.36
   // Earlier replays first applied the machine speed after any attribute purchase.
-  const archerTempo=nav.player?.civilization?.version===4
+  const archerTempo=nav.player?.civilization?.version>=4
   if(unit.unit&&(archerTempo||nav.player.improvements||nav.siege>=4&&siegeById.has(unit.unit))){
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)
-    speed=value(type,levels(nav.settings.profile,nav.player,type),2,type?.speed??speed)
-    if(archerTempo&&type)speed=kernel.civ_archer_speed(nav.player.civilization.mask,type.object,speed)
+    speed=combatValue(nav.player,type,levels(nav.settings.profile,nav.player,type),2,type?.speed??speed)
   }
   const remaining=dest===target ? len-reach : len
   if (dest!==target && remaining<=speed) {
@@ -696,6 +695,7 @@ function hit(game,attacker,target,zones=[]){
   return damage(profile,object(attacker),object(target),{
     attack:game.medicine&&attacker.type==='villager'?
       modified(game.players[attacker.owner],'attack',kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat'))):undefined,
+    attackMask:game.players[attacker.owner].civilization?.mask,
     attackLevels:attacker.due?attacker.levels??0:levels(profile,game.players[attacker.owner],byId.get(attacker.unit)),
     defenseLevels:levels(profile,game.players[target.owner],byId.get(target.unit)),
     morale:target.shaken?0:Math.max(target.morale??0,moraleFor(zones,target)),
@@ -792,7 +792,7 @@ function strike(game,e,target,weapon,zones){
 }
 
 export function effectiveRange(game,e,weapon){
-  return kernel.weapon_range(weapon?value(weapon,levels(game.settings.profile,game.players[e.owner],weapon),3,weapon.range):0)
+  return kernel.weapon_range(weapon?combatValue(game.players[e.owner],weapon,levels(game.settings.profile,game.players[e.owner],weapon),3,weapon.range):0)
 }
 
 // Explicit attack-move and patrol retain the movement 7 rules.

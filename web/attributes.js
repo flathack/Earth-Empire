@@ -33,3 +33,9 @@ export function quote(profile,player,unit,kind){
 export function value(unit,packed,stat,base){
   return packed?kernel.attribute_value(unit.object,packed,stat,base):base
 }
+
+export function combatValue(player,unit,packed,stat,base){
+  const improved=value(unit,packed,stat,base)
+  const choice=player?.civilization
+  return choice?.version>=4&&unit?kernel.civ_archer_stat(choice.mask,unit.object,stat,improved):improved
+}

@@ -10,7 +10,8 @@ import {configure} from '../src/lobby.js'
 import {command,step,createGame} from '../src/sim.js'
 import {harvestCost} from '../web/research.js'
 import {population} from '../web/population.js'
-import {checksum,replay,recordOrder} from '../src/replay.js'
+import {updateVision} from '../src/visibility.js'
+import {checksum,replay,recordOrder,recordFrom} from '../src/replay.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
 import {kernel} from '../web/kernel.js'
 
@@ -272,7 +273,7 @@ test('speed belongs to the civilian surcharge group and has a canonical save ver
     }
   }
   assert.equal(accepted,2578)
-  assert.equal(points(32768),-1)
+  assert.equal(points(131072),-1)
 })
 
 for(const profile of ['EE','AoC']){
@@ -359,19 +360,20 @@ for(const profile of ['EE','AoC'])test(profile+' speed choice survives a restart
 
 test('foot archer pairs each add four points and use canonical versions',()=>{
   let accepted=0
-  for(let mask=0;mask<32768;mask++){
-    const cost=points(mask&4095)+[0,3,8,15,4,11,16,27][mask>>12]
+  for(let mask=0;mask<131072;mask++){
+    const selected=[3,8,4,4,5].filter((_,i)=>mask&(1<<(12+i)))
+    const cost=points(mask&4095)+selected.reduce((sum,n,i)=>sum+n+i*4,0)
     assert.equal(points(mask),cost)
     if(cost>0&&cost<=100)accepted++
     for(const profile of ['EE','AoC']){
       const settings={profile,civilizations:'custom'}
-      for(const version of [1,2,3,4]){
-        const canonical=mask>=16384?4:mask>=4096?3:mask>=2048?2:1
+      for(const version of [1,2,3,4,5]){
+        const canonical=mask>=32768?5:mask>=16384?4:mask>=4096?3:mask>=2048?2:1
         assert.equal(validChoice(settings,{...custom(profile,mask),version}),version===canonical&&cost>0&&cost<=100)
       }
     }
   }
-  assert.equal(accepted,17347)
+  assert.equal(accepted,53936)
 })
 
 const rangeOrder={type:'build',ids:[3],kind:'archery',x:-16.124,z:9.125}
@@ -445,6 +447,40 @@ for(const profile of ['EE','AoC']){
       assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
     }
   })
+  test(profile+' bowman attacks at the improved range on command and standing ground',()=>{
+    for(const [mask,attack,reach] of [[32768,11,4],[65536,9,4.8],[98304,11,4.8],[126976,11,4.8]]){
+      const {game,issue,send,site,data}=range(3,{...choice,mask,version:5})
+      issue('train','bowman')
+      run(game,site.queue[0].total)
+      const soldier=game.entities.at(-1),ids=[soldier.id]
+      const enemy=find(game,'villager',1)
+      for(const improved of [false,true]){
+        if(improved){
+          for(const kind of ['attack','range']){
+            send({type:'attribute',kind,ids})
+            run(game,kernel.attribute_ticks())
+          }
+        }
+        checkSave(structuredClone(data))
+        assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+        for(const stand of [true,false])for(const extra of [0,.001]){
+          const duel=structuredClone(game)
+          const shooter=duel.entities.find(e=>e.id===soldier.id)
+          const target=duel.entities.find(e=>e.id===enemy.id)
+          Object.assign(shooter,{x:-25,z:20})
+          Object.assign(target,{x:-25+reach*(improved?1.15:1)+.35+extra,z:20})
+          const log={game:duel,replay:recordFrom(duel,updateVision(duel))}
+          const cmd=stand?{type:'behaviour',kind:'stand',ids}:{type:'attack',ids,target:target.id}
+          assert.equal(command(duel,0,cmd),null)
+          recordOrder(log,0,1,cmd)
+          step(duel)
+          assert.equal(enemy.hp-target.hp,extra?0:attack+Number(improved),JSON.stringify({mask,stand,improved,extra}))
+          if(stand||!extra)assert.equal(shooter.x,-25)
+          assert.equal(checksum(replay(log.replay,duel.tick)),checksum(duel))
+        }
+      }
+    }
+  })
   test(profile+' upgrade preserves the queued slinger payment',()=>{
     const {data,game,site,p,issue}=range(2)
     p.epoch=3
@@ -465,7 +501,7 @@ for(const profile of ['EE','AoC']){
 
 test('discounted bowman resumes after server restart',async t=>{
   const host=await setup(t),a=await host.connect()
-  const profile='AoC',choice={...custom(profile,28672),version:4}
+  const profile='AoC',choice={...custom(profile,126976),version:5}
   const settings={profile,startEpoch:3,stock:'deathmatch',speed:2}
   const {token}=await a.join({solo:true,settings,soloChoices:[choice,custom(profile,1)]})
   await a.state()

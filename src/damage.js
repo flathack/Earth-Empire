@@ -154,7 +154,8 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   // never taken from a player's order or inferred from the terrain.
   const expansion=profile==='AoC'
   const difficulty=expansion&&options.computerDifficulty
-  const strength=options.attackLevels?kernel.attribute_value(attackerObjectID,options.attackLevels,0,attack):attack
+  const improved=options.attackLevels?kernel.attribute_value(attackerObjectID,options.attackLevels,0,attack):attack
+  const strength=options.attackMask?kernel.civ_archer_stat(options.attackMask,attackerObjectID,0,improved):improved
   const shield=options.defenseLevels&&attacker.weapon<3?
     kernel.attribute_value(targetObjectID,options.defenseLevels,4+attacker.weapon,armor):armor
   return kernel.direct_damage(strength,shield,attacker.weapon,target.weapon,percent,

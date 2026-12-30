@@ -1,7 +1,9 @@
-//! Civilizations v1 through v4. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v5. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 15] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4];
-const PERCENT: [u32; 15] = [20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20];
+const COST: [u32; 17] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5];
+const PERCENT: [u32; 17] = [
+    20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20,
+];
 const BUDGET: u32 = 100;
 
 const fn picks(ids: &[u32]) -> u32 {
@@ -104,7 +106,7 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
                 spent += 2 * civilian;
                 civilian += 1;
             }
-            12..=14 => {
+            12..=16 => {
                 spent += 4 * foot_archer;
                 foot_archer += 1;
             }
@@ -121,6 +123,8 @@ pub const CIV_SPEED: u32 = 11;
 pub extern "C" fn civ_choice_version(mask: u32) -> u32 {
     if mask >> COST.len() != 0 {
         0
+    } else if mask >> 15 != 0 {
+        5
     } else if mask >> 14 != 0 {
         4
     } else if mask >> 12 != 0 {
@@ -152,6 +156,21 @@ pub extern "C" fn civ_archer_speed(mask: u32, object: u32, stride: f64) -> f64 {
         stride * (1. + f64::from(civ_percent(14)) / 100.)
     } else {
         stride
+    }
+}
+
+/// Attribute IDs match the line improvement API. Keep fractional distances
+/// through contact selection, but quote damage in whole attack points.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_archer_stat(mask: u32, object: u32, stat: u32, base: f64) -> f64 {
+    if !foot_archer(object) {
+        return base;
+    }
+    match stat {
+        0 if mask & (1 << 15) != 0 => f64::from(civ_value(mask, 15, base as u32)),
+        2 => civ_archer_speed(mask, object, base),
+        3 if mask & (1 << 16) != 0 => base * (1. + f64::from(civ_percent(16)) / 100.),
+        _ => base,
     }
 }
 
@@ -235,6 +254,27 @@ pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
 mod tests {
     use super::*;
     #[test]
+    fn foot_archer_attack_and_range_stack_independently() {
+        let attack = 1 << 15;
+        let range = 1 << 16;
+        assert_eq!(civ_choice_version(attack), 5);
+        assert_eq!(civ_choice_version(range), 5);
+        assert_eq!(civ_points(attack | range), 13);
+        assert_eq!(civ_points(picks(&[12, 13, 14, 15, 16])), 64);
+        for id in [207, 10, 15, 16, 17] {
+            assert_eq!(civ_archer_stat(attack, id, 0, 9.), 11.);
+            assert_eq!(civ_archer_stat(range, id, 0, 9.), 9.);
+            assert_eq!(civ_archer_stat(attack, id, 3, 4.), 4.);
+            assert_eq!(civ_archer_stat(range, id, 3, 4.), 4.8);
+            assert_eq!(civ_archer_stat(range | attack, id, 1, 95.), 95.);
+        }
+        for id in [296, 277, 12, 96, 11, 0] {
+            assert_eq!(civ_archer_stat(attack | range, id, 0, 9.), 9.);
+            assert_eq!(civ_archer_stat(attack | range, id, 3, 4.), 4.);
+        }
+    }
+
+    #[test]
     fn foot_archer_stride_and_category_prices() {
         let all = picks(&[12, 13, 14]);
         assert_eq!(civ_choice_version(all), 4);
@@ -274,7 +314,7 @@ mod tests {
         let speed = 1 << CIV_SPEED;
         assert_eq!(civ_choice_version(speed - 1), 1);
         assert_eq!(civ_choice_version(speed), 2);
-        assert_eq!(civ_choice_version(1 << 15), 0);
+        assert_eq!(civ_choice_version(1 << 17), 0);
         assert_eq!(civ_points(speed), 4);
         assert_eq!(civ_points(speed | picks(&[6, 9, 10])), 4 + 1 + 3 + 9 + 6);
         for rank in 0..=4 {
@@ -311,7 +351,7 @@ mod tests {
             }
         }
         assert!(!civ_valid(2, false, 0, 0));
-        assert_eq!(civ_points(1 << 15), -1);
+        assert_eq!(civ_points(1 << 17), -1);
         assert_eq!(civ_points(picks(&[0, 1, 2])), 11 + 13 + 9 + 18);
         assert_eq!(civ_points(picks(&[6, 7, 8])), 1 + 20 + 25 + 6);
     }
