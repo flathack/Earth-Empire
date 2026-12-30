@@ -35,7 +35,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),45)
+    assert.equal(await page.locator('#civ-list button').count(),59)
     assert.equal(await speed.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.ok((await speed.textContent()).includes(label))
     assert.equal(await speed.locator('span').textContent(),'+20 %')
@@ -271,6 +271,49 @@ try{
         [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
       await page.screenshot({path:dir+'/melee-'+lang+'-'+width+'.jpg',quality:92})
     }
+    for(const [start,prices,effects] of [
+      [45,[1,3,2,2,2,2,1],['−30 %','−20 %','+25 %','+25 %','+20 %','+30 %','+20 %']],
+      [52,[3,8,4,4,5,4,2],['−30 %','−20 %','+20 %','+20 %','+20 %','+25 %','+20 %']]
+    ]){
+      const heading=await bonus(start).locator('xpath=../h3').textContent()
+      assert.match(heading,start===45?(lang==='de'?/Belagerung/:/Siege/):(lang==='de'?/Feld/:/Field/))
+      for(const [index,price] of prices.entries()){
+        const row=bonus(start+index)
+        assert.equal(await row.locator('xpath=../h3').textContent(),heading)
+        assert.equal(await row.locator('span').textContent(),effects[index])
+        assert.equal(await row.locator('small').textContent(),'+'+price)
+      }
+    }
+    const siegeTime=bonus(45),siegeAttack=bonus(48),fieldCost=bonus(53),fieldArmor=bonus(58)
+    const siegeLabels=await Promise.all([siegeTime,siegeAttack,fieldCost,fieldArmor].map(row=>row.evaluate(b=>b.firstChild.textContent)))
+    await siegeTime.click()
+    assert.equal(await siegeAttack.locator('small').textContent(),'+4')
+    await siegeAttack.click()
+    assert.equal(await siegeTime.locator('small').textContent(),'−3')
+    assert.equal(await fieldCost.locator('small').textContent(),'+8')
+    await fieldCost.click()
+    assert.equal(await fieldArmor.locator('small').textContent(),'+6')
+    await fieldArmor.click()
+    assert.equal(await fieldCost.locator('small').textContent(),'−12')
+    assert.match(await page.textContent('#civ-summary'),/^57 \/ 100/)
+    const siege={...melee,version:10,mask:[melee.mask[0],melee.mask[1]|(1<<13)|(1<<16)|(1<<21)|(1<<26)]}
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(2),siege)
+    for(const row of [siegeTime,siegeAttack,fieldCost,fieldArmor])await row.click()
+    await page.selectOption('#civ-slots','1')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(1),melee)
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-load')
+    for(const id of [9,11,31,32,36,38,42,44,45,48,53,58])assert.equal(await bonus(id).getAttribute('aria-pressed'),'true')
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await fieldArmor.scrollIntoViewIfNeeded()
+      assert.ok(await page.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth&&
+        [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
+      await page.screenshot({path:dir+'/siege-'+lang+'-'+width+'.jpg',quality:92})
+    }
     await page.click('#civ-apply')
     await page.click('#solo')
     await page.waitForURL(/solo=1/)
@@ -280,19 +323,19 @@ try{
         await page.reload()
       }
       await page.click('#heritage-open')
-      assert.deepEqual(submitted,[melee,mixed])
-      assert.deepEqual(choice,melee)
-      assert.match(await page.textContent('#heritage-summary'),/^38 \/ 100/)
+      assert.deepEqual(submitted,[siege,mixed])
+      assert.deepEqual(choice,siege)
+      assert.match(await page.textContent('#heritage-summary'),/^57 \/ 100/)
       const heritage=page.locator('#heritage-bonuses')
-      assert.equal(await heritage.locator('dt').count(),8)
-      for(const name of [label,healthLabel,armorLabel,swordLabel,spearLabel]){
+      assert.equal(await heritage.locator('dt').count(),12)
+      for(const name of [label,healthLabel,armorLabel,swordLabel,spearLabel,...siegeLabels]){
         assert.ok(await heritage.getByText(name,{exact:true}).isVisible())
       }
       assert.equal(await heritage.getByText(lang==='de'?'Jagen und Sammeln':'Hunting and gathering',{exact:true}).count(),0)
       await page.click('#heritage-close')
     }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, v1–v9 slots, solo start and reload passed')
+    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege and field guns, v1–v10 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

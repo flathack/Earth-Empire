@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 through v9. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v10. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -47,7 +47,21 @@ export const bonuses=[
   ['spearAttack','Speerangriff','Spear attack'],
   ['spearHealth','Speer-Lebenspunkte','Spear hit points'],
   ['spearArmor','Speerrüstung','Spear armor'],
-].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40].includes(id)}))
+  ['siegeTime','Belagerung · Ausbildungszeit','Siege · training time'],
+  ['siegeCost','Belagerung · Ausbildungskosten','Siege · training costs'],
+  ['siegeSpeed','Belagerung · Tempo','Siege · movement speed'],
+  ['siegeAttack','Belagerung · Angriff','Siege · attack'],
+  ['siegeRange','Belagerung · Reichweite','Siege · range'],
+  ['siegeHealth','Belagerung · Lebenspunkte','Siege · hit points'],
+  ['siegeArmor','Belagerung · Rüstung','Siege · armor'],
+  ['fieldTime','Feldgeschütze · Ausbildungszeit','Field guns · training time'],
+  ['fieldCost','Feldgeschütze · Ausbildungskosten','Field guns · training costs'],
+  ['fieldSpeed','Feldgeschütze · Tempo','Field guns · movement speed'],
+  ['fieldAttack','Feldgeschütze · Angriff','Field guns · attack'],
+  ['fieldRange','Feldgeschütze · Reichweite','Field guns · range'],
+  ['fieldHealth','Feldgeschütze · Lebenspunkte','Field guns · hit points'],
+  ['fieldArmor','Feldgeschütze · Rüstung','Field guns · armor'],
+].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40,45,46,52,53].includes(id)}))
 
 export const presets={
   EE:[
@@ -116,7 +130,7 @@ function validMask(mask){
     Number.isInteger(mask[1])&&mask[1]>=0&&mask[1]<2**(bonuses.length-32)&&
     (mask[1]!==0||mask[0]>=2**26)
 }
-export const choiceVersion=mask=>!validMask(mask)?0:Array.isArray(mask)?(mask[1]>=2?9:8):kernel.civ_choice_version(mask)
+export const choiceVersion=mask=>!validMask(mask)?0:Array.isArray(mask)?(mask[1]>=8192?10:mask[1]>=2?9:8):kernel.civ_choice_version(mask)
 export const points=mask=>validMask(mask)?kernel.civ_points_words(lowWord(mask),highWord(mask)):-1
 export const troopStat=(mask,object,stat,base)=>kernel.civ_troop_stat(lowWord(mask),highWord(mask),object,stat,base)
 export const budget=kernel.civ_budget()

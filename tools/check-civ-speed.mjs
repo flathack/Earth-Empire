@@ -1,5 +1,6 @@
 // Optional private CSV exports. Report aggregate checks only.
 import {archery} from '../web/archery.js'
+import {siege} from '../web/siege.js'
 import {roster} from '../web/infantry.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -77,30 +78,31 @@ for(const profile of ['EE','AoC']){
     }
     console.log(profile,targets.length,group,'checked against',archery.length,'range units')
   }
-  const infantry=new Set()
-  let group='23'
-  for(const id of ['23','21','22','119']){
-    assert.equal(group,id)
-    const row=groups.get(group)
-    for(const object of objects(row))infantry.add(object)
-    group=row.F172
-  }
-  assert.equal(group,'-1')
-  const recruits=[...archery,...roster(profile)]
+  const recruits=[...archery,...roster(profile),...siege]
   const families=new Map(rows('Kampf').map(row=>[Number(row.ObjektID),Number(row.FamilieID)]))
   for(const [id,group,prefix,count] of [
     ['23','Infantry - Ranged','infantry',18+expansion],
     ['34','Infantry - Sword','sword',6],
-    ['19','Infantry - Spear (Melee)','spear',4]
+    ['19','Infantry - Spear (Melee)','spear',4],
+    ['33','Siege Weapons','siege',16],
+    ['66','Field Cannon & AT Guns','field',10]
   ]){
     const entry=groups.get(id)
-    const ranged=id==='23'
-    const members=ranged?infantry:new Set(objects(entry))
+    const ranged=id!=='34'&&id!=='19'
+    const members=new Set()
+    let current=id
+    for(const expected of ({19:expansion?['19','169']:['19'],23:['23','21','22','119'],33:['33','124','126'],66:['66','46']}[id]??[id])){
+      assert.equal(current,expected)
+      const row=groups.get(current)
+      for(const object of objects(row))members.add(object)
+      current=row.F172
+    }
+    assert.equal(current,'-1')
     const familyIDs=entry.Familienfelder.split('|').map(Number).filter(n=>n>0)
     const applies=object=>members.has(object)||familyIDs.includes(families.get(object))
     assert.equal(recruits.filter(u=>applies(u.object)).length,count)
     const fields=allFields.filter(r=>r.Gruppe===group)
-    assert.equal(fields.length,ranged?7:6)
+    assert.equal(fields.length,id==='33'?9:ranged?7:6)
     for(const [slot,suffix,stat,label] of fieldsBySlot){
       if(stat===3&&!ranged)continue
       const row=fields.find(r=>r.Slot===slot)

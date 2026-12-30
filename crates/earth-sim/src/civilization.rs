@@ -1,12 +1,13 @@
-//! Civilizations v1 through v9. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v10. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 45] = [
+const COST: [u32; 59] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
-    6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2,
+    6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2,
 ];
-const PERCENT: [u32; 45] = [
+const PERCENT: [u32; 59] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
-    25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20,
+    25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
+    25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20,
 ];
 const BUDGET: u32 = 100;
 
@@ -109,6 +110,7 @@ pub extern "C" fn civ_points_words(low: u32, high: u32) -> i32 {
     let mut economy = 0;
     let mut civilian = 0;
     let mut ranged_counts = [0; 3];
+    let mut siege_counts = [0; 2];
     let mut melee_counts = [0; 2];
     for (id, price) in COST.iter().enumerate() {
         if mask & (1 << id) == 0 {
@@ -133,6 +135,11 @@ pub extern "C" fn civ_points_words(low: u32, high: u32) -> i32 {
                 let peers = &mut melee_counts[(id - 33) / 6];
                 spent += 3 * *peers;
                 *peers += 1;
+            }
+            45..=58 => {
+                let group = (id - 45) / 7;
+                spent += [2, 4][group] * siege_counts[group];
+                siege_counts[group] += 1;
             }
             _ => {}
         }
@@ -186,6 +193,10 @@ fn troop_start(object: u32) -> Option<u32> {
         20..=23 | 677 | 678 => Some(33),
         // Group 19 explicitly lists the spear line.
         24..=26 | 368 => Some(39),
+        // Groups 33 → 124 → 126 and 66 → 46 span multiple production sites.
+        146 | 19 | 105 | 104 | 626 | 262 | 187 | 143 | 101 | 141 | 107 | 602 | 603 | 102 | 287
+        | 103 | 308 | 149 => Some(45),
+        106 | 142 | 91 | 18 | 248 | 174 | 92 | 657 | 14 | 144 => Some(52),
         _ => None,
     }
 }
@@ -208,7 +219,7 @@ pub extern "C" fn civ_troop_stat(low: u32, high: u32, object: u32, stat: u32, ba
         return base;
     };
     // Melee groups have no range slot. Their health and armor follow attack.
-    let ranged = start < 33;
+    let ranged = !matches!(start, 33 | 39);
     let id = start
         + match stat {
             0 => 3,
@@ -342,7 +353,9 @@ fn apply_value(mask: u64, id: u32, base: u32) -> u32 {
     let n = u64::from(base);
     let value = match id {
         0..=5 => (n * 100 + (100 + p) / 2) / (100 + p),
-        7 | 8 | 12 | 13 | 19 | 20 | 26 | 27 | 33 | 34 | 39 | 40 => (n * (100 - p) + 50) / 100,
+        7 | 8 | 12 | 13 | 19 | 20 | 26 | 27 | 33 | 34 | 39 | 40 | 45 | 46 | 52 | 53 => {
+            (n * (100 - p) + 50) / 100
+        }
         10 => n * (100 + p) / 100,
         _ => (n * (100 + p) + 50) / 100,
     };
@@ -393,10 +406,10 @@ mod tests {
         let hp = 1 << 31;
         assert_eq!(civ_points_words(hp, 1), 13);
         assert_eq!(civ_points_words(1, 1), 14);
-        assert_eq!(civ_points_words(0, 1 << 13), -1);
+        assert_eq!(civ_points_words(0, 1 << 27), -1);
         assert_eq!(civ_points_words(0, 1), 3);
         assert_eq!(civ_duel_words(false, 0, hp, 1, 0, 1, 0), 2);
-        assert_eq!(civ_duel_words(false, 0, hp, 1 << 13, 0, 1, 0), 0);
+        assert_eq!(civ_duel_words(false, 0, hp, 1 << 27, 0, 1, 0), 0);
         assert!(!civ_valid_words(2, false, 0, 0xfc00_0000, 1));
         assert_eq!(civ_troop_stat(hp, 1, 296, 1, 130.), 163.);
         assert_eq!(civ_troop_stat(hp, 1, 296, 4, 4.), 5.);
@@ -581,5 +594,26 @@ mod tests {
         assert_eq!(civ_value(m, 6, 8), 10);
         assert_eq!(civ_value(m, 10, 50), 57);
         assert_eq!(civ_value(m, 10, u32::MAX), u32::MAX);
+    }
+
+    #[test]
+    fn workshop_groups_have_separate_prices_and_stats() {
+        let siege = 127 << 13;
+        let field = 127 << 20;
+        assert_eq!(civ_points_words(0, siege), 55);
+        assert_eq!(civ_points_words(0, field), 114);
+        assert_eq!(civ_points_words(0, siege | field), 169);
+        for (mask, other, object, attack, health) in [
+            (siege, field, 104, 125., 130.),
+            (field, siege, 14, 120., 125.),
+        ] {
+            assert_eq!(civ_troop_training(0, mask, object, true, 100), 70);
+            assert_eq!(civ_troop_training(0, mask, object, false, 100), 80);
+            assert_eq!(civ_troop_stat(0, mask, object, 0, 100.), attack);
+            assert_eq!(civ_troop_stat(0, mask, object, 1, 100.), health);
+            for stat in 0..=6 {
+                assert_eq!(civ_troop_stat(0, other, object, stat, 100.), 100.);
+            }
+        }
     }
 }

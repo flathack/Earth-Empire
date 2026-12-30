@@ -736,7 +736,7 @@ for(const profile of ['EE','AoC'])test(profile+' mixed v7/v8 lobby preserves bot
 
 test('independent groups combine under the same 100 point budget',()=>{
   let counts=[1]
-  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618]]){
+  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044]]){
     const next=[]
     for(let selection=0;selection<2**width;selection++){
       const mask=start>=32&&selection?[0,selection*2**(start-32)]:start===26&&selection?[selection%64*2**26,selection>>6]:selection*2**start
@@ -788,5 +788,25 @@ for(const profile of ['EE','AoC'])test(profile+' mixed melee and legacy solo res
   const resumed=await back.state()
   assert.equal(find(resumed.game,'soldier').maxHp,102)
   assert.deepEqual(resumed.game.players[0].civilization,draft)
+  await back.close()
+})
+
+for(const profile of ['EE','AoC'])test(profile+' workshop choices validate both words across a server restart',async t=>{
+  const host=await setup(t),a=await host.connect()
+  const draft={...custom(profile,[1,2**13+2**26]),version:10}
+  const settings={profile,startEpoch:4,stock:'deathmatch'}
+  for(const bad of [{version:9},{mask:[0,2**27]},{mask:[0,127*2**20]},{mask:[0,2]}])
+    await a.reject({type:'join',room:'river',solo:true,settings,soloChoices:[{...draft,...bad},custom(profile,1)]})
+  const {token}=await a.join({solo:true,settings,soloChoices:[draft,custom(profile,1)]})
+  await a.state()
+  await a.close()
+  await host.stop()
+  const data=JSON.parse(await host.snapshot())
+  checkSave(data)
+  assert.equal(checksum(replay(data.replay,data.game.tick)),checksum(data.game))
+  await host.start()
+  const back=await host.connect()
+  await back.join({token,solo:true})
+  assert.deepEqual((await back.state()).game.players[0].civilization,draft)
   await back.close()
 })

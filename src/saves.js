@@ -10,6 +10,7 @@ import {validScenario} from './scenarios.js'
 import {specialist,specialists} from '../web/faith.js'
 import {validFaith} from './faith.js'
 import {validCivilizations} from './civilizations.js'
+import {troopTraining} from '../web/civilizations.js'
 import {citizenHealth} from './medicine.js'
 import {available,enabled,techById} from '../web/research.js'
 import {validNavy} from './navy.js'
@@ -159,7 +160,7 @@ function validSiege(game){
           paid=siegeById.get(paid.previous)
         }
       }
-      const offer=job?.kind==='upgrade'?u?.upgrade:job?.kind==='soldier'?paid:null
+      const offer=job?.kind==='upgrade'?u?.upgrade:job?.kind==='soldier'&&paid?troopTraining(game.players[e.owner],paid):null
       if(!enabled||e.type!=='siege'||!offer||job.total!==offer.ticks||!Number.isInteger(job.left)||
         job.left<1||job.left>job.total||!job.paid||Object.keys(job.paid).length!==Object.keys(offer.price).length||
         Object.entries(offer.price).some(([resource,n])=>job.paid[resource]!==n))return false
