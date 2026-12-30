@@ -25,7 +25,7 @@ pub extern "C" fn airfield_stat(field: usize) -> u32 {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn airfield_available(revision: u32, epoch: u32, expansion: bool) -> bool {
-    matches!(revision, 1 | 2) && (airfield_stat(1)..=14 + u32::from(expansion)).contains(&epoch)
+    matches!(revision, 1..=3) && (airfield_stat(1)..=14 + u32::from(expansion)).contains(&epoch)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -168,6 +168,8 @@ pub enum Phase {
 #[derive(Clone, Serialize, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fighter {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<u32>,
     pub position: Point,
     #[serde(deserialize_with = "Deserialize::deserialize")]
     pub home: Option<usize>,
@@ -201,6 +203,10 @@ pub struct Wing {
     tick: u64,
     bases: Vec<Base>,
     planes: Vec<Fighter>,
+    // Revision 2 used permanent vector slots. Omit both new fields there
+    // so old saves and replay checksums retain their exact representation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    next_id: Option<u32>,
 }
 
 /// Contacts must be hostile, alive and visible to this player.
@@ -249,6 +255,7 @@ impl Wing {
             tick: 0,
             bases: vec![],
             planes: vec![],
+            next_id: None,
         })
     }
     pub fn planes(&self) -> &[Fighter] {
@@ -394,6 +401,7 @@ impl Wing {
                 }
             } else {
                 self.planes.push(Fighter {
+                    id: self.next_id,
                     position: b.position,
                     home: Some(id),
                     phase: Phase::Hangar,
@@ -402,6 +410,9 @@ impl Wing {
                     cooldown: 0,
                     destination: b.position,
                 });
+                if let Some(next) = &mut self.next_id {
+                    *next += 1;
+                }
             }
             b.job = None;
         }

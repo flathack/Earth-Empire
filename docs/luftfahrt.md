@@ -4,13 +4,27 @@
 
 Starte eine neue freie Partie in Epoche X oder später oder entwickle deine Siedlung bis dahin. Wähle einen Bürger und **Flugplatz**. Die Vorschau zeigt, ob Land und Abstand ausreichen. Mit einem Klick legst du den genauen Standort ohne Raster fest. Die Grundkosten betragen 425 Holz. Der Flugplatz hat eine Sichtweite von 3 m. Gebäudevorschriften erhöhen seine Lebenspunkte von 11.000 auf 16.500. Die früheren Verbesserungen für Gebäude gelten für diesen Typ in beiden Profilen nicht.
 
-Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. In neuen freien Partien mit `aviation: 2` braucht der Hangar 3,2 Einheiten Radius. Die Piste ist 20 Einheiten lang und 1,6 breit. Sie verläuft parallel zur X-Achse, ihre Mitte liegt 1,06 Einheiten südlich vom Baupunkt. Die Markierung zeigt beide Flächen. Bürger können die äußeren Bahnabschnitte überqueren. Der Server prüft auch die Enden auf Hindernisse, Wasser und Kartenrand. Diese Maße sind eine gestalterische Entscheidung. Spielstände mit `aviation: 1` behalten das kurze Rollfeld und den bisherigen Funktionsumfang.
+Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. Ab `aviation: 2` braucht der Hangar 3,2 Einheiten Radius. Die Piste ist 20 Einheiten lang und 1,6 breit. Sie verläuft parallel zur X-Achse, ihre Mitte liegt 1,06 Einheiten südlich vom Baupunkt. Die Markierung zeigt beide Flächen. Bürger können die äußeren Bahnabschnitte überqueren. Der Server prüft auch die Enden auf Hindernisse, Wasser und Kartenrand. Diese Maße sind eine gestalterische Entscheidung. Spielstände mit `aviation: 1` behalten das kurze Rollfeld und den bisherigen Funktionsumfang.
 
 ## Flugbetrieb
 
 Wähle den fertigen Flugplatz und **Jäger bauen**. Nach der Ausbildung wählst du **Patrouille** und klickst auf ein Ziel an Land oder über Wasser. Mit **Umleiten** änderst du das Ziel. **Rückruf** schickt die Maschine zum Flugplatz. **Staffel aufrüsten** verbessert alle eigenen Jäger. Jede Maschine belegt bereits ab Auftrag einen Bevölkerungsplatz.
 
-Der [Rust-Kern](../crates/earth-sim/src/aviation/matchplay.rs) verwaltet die Staffel je Spieler. Der [Server](../src/flights.js) registriert die fertigen Plätze, wertet Gefechte gleichzeitig aus und gibt nur der eigenen Seite Aufträge und Treibstoffstände aus. Spieler sehen fremde fliegende Maschinen innerhalb ihrer Sicht. Abschüsse geben Bevölkerung frei. Bei sehr langen Partien begrenzt der verfügbare WASM-Puffer weitere Aufträge (#426).
+Der [Rust-Kern](../crates/earth-sim/src/aviation/matchplay.rs) verwaltet die Staffel je Spieler. Der [Server](../src/flights.js) registriert die fertigen Plätze, wertet Gefechte gleichzeitig aus und gibt nur der eigenen Seite Aufträge und Treibstoffstände aus. Spieler sehen fremde fliegende Maschinen innerhalb ihrer Sicht. Abschüsse geben Bevölkerung frei.
+
+### Langzeitbetrieb ab Flugregel 3
+
+Neue freie Partien mit Flugzeugen verwenden `aviation: 3`. Der Rust-Kern vergibt pro Spieler fortlaufende Jägernummern. Am Ende des Takts entfernt er nach allen gleichzeitigen Treffern zerstörte Plätze und verlorene Jäger. Er behält die Reihenfolge der übrigen Maschinen und ordnet ihre Heimatplätze neu zu. Start, Umleitung, Rückruf und Treffer beziehen sich weiter auf die ursprüngliche Jägernummer. Ein neu gebauter Flugplatz hat eine eigene Gebäude-ID. Spielstände und Replays mit `aviation: 2` behalten die alte Nummerierung samt belegten Verlustplätzen.
+
+Die Grenze von 524.288 Byte pro WASM-Eingabe gilt weiterhin. Der Server reserviert Platz für neue Aufträge einschließlich künftiger Kontakte und Jägernummern. Der [Langzeittest](../tests/flights.test.js) läuft nach `npm run build:kernel` mit `node --test tests/flights.test.js tests/wing.test.js`. Die folgenden Werte messen die JSON-Nutzdaten eines Simulationsschritts zwischen Node und WASM. Sie enthalten keinen Netzwerkverkehr.
+
+| Versuch | Eingabe in Byte | Ausgabe in Byte |
+|---|---:|---:|
+| Acht AoC-Staffeln mit je einem Jäger im Hangar, Summe in Welle 1 | 2.710 | 2.494 |
+| Dieselbe Messung in Welle 256 und 512 | 2.758 | 2.542 |
+| 1.600 aktive EE-Jäger, 1.400 feindliche Kontakte je Staffel, jeweils größter Einzelwert | 96.758 | 34.668 |
+
+Der Nachschubversuch setzt die Vorräte und fertiggestellten Plätze vor jeder Welle. Die Ausbildung läuft jeweils 100 Schritte. Nach 4.096 verlorenen Flugplätzen samt Jägern durchlaufen acht Ersatzmaschinen einen Speicher- und Ladezyklus. Alte Nummern 0 und 511 werden abgelehnt. Nummer 512 startet in jeder Staffel. Die Wiederholung ab dem gespeicherten Zustand erreicht dieselbe Prüfsumme. Der Gefechtstest verwendet eine künstliche Formation mit je 200 Maschinen und prüft Treffer, Schussrichtungen und Rückruf nach Verlust des ersten Jägers. Beide Versuche prüfen die Simulation ohne acht verbundene Browser.
 
 ## Referenzen
 

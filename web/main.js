@@ -380,7 +380,7 @@ function beginBuild(kind){
   signals.cancel()
   building=kind
   scene.preview(kind==='settlement'?foundation(game,player):kind,player)
-  if(kind==='airfield'&&game.aviation===2)return notice(lang==='de'?
+  if(kind==='airfield'&&game.aviation>=2)return notice(lang==='de'?
     'Klicken zum Bauen · Ziehen zum Ausrichten der Piste · Esc zum Abbrechen':
     'Click to build · Drag to orient the runway · Esc to cancel',0)
   if(kind==='wall')return notice(lang==='de'?'Mauer ziehen oder Einzelstück setzen · Esc zum Abbrechen':'Drag a wall or click for one section · Esc to cancel',0)
@@ -521,7 +521,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     const bonus=palisadesArmor(game,e)
     if(bonus)$('info').textContent+=' · '+palisadesLabel(lang,bonus)
   }
-  if(game.aviation!==2&&e?.type==='airfield'&&e.owner===player&&!e.buildLeft)
+  if(!(game.aviation>=2)&&e?.type==='airfield'&&e.owner===player&&!e.buildLeft)
     $('info').textContent+=lang==='de'?' · Flugzeuge noch nicht verfügbar':' · Aircraft not yet available'
   if(e?.type==='navalYard'&&e.owner===player&&!e.buildLeft)
     $('info').textContent+=' · '+yardStatus(game.submarines)
@@ -997,7 +997,7 @@ function refresh(){
     if(game.wonders&&kernel.wonder_unlocked(game.settings.startEpoch,p.epoch))
       action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
     if(kernel.airfield_available(game.aviation??0,p.epoch,game.settings.profile==='AoC')&&units.every(u=>u.type==='villager'))
-      build('airfield',game.aviation===2?(lang==='de'?'Auf freiem Land bauen · Jäger bauen und aufrüsten':'Build on open land · Build and upgrade fighters'):airfieldHint)
+      build('airfield',game.aviation>=2?(lang==='de'?'Auf freiem Land bauen · Jäger bauen und aufrüsten':'Build on open land · Build and upgrade fighters'):airfieldHint)
     if(game.fishing===1&&hasWater(game.settings)&&units.every(u=>u.type==='villager')){
       if(p.epoch>=2)build('dock')
       if(kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC'))build('navalYard',yardHint(game.submarines))
@@ -1476,7 +1476,7 @@ canvas.onpointerdown=e=>{
   }
   canvas.setPointerCapture(e.pointerId)
   start=[e.clientX,e.clientY]
-  if(building==='airfield'&&game.aviation===2&&e.button===0)scene.runwayAnchor(anchor=scene.ground(...start))
+  if(building==='airfield'&&game.aviation>=2&&e.button===0)scene.runwayAnchor(anchor=scene.ground(...start))
   if(building==='wall'&&e.button===0)scene.wallAnchor(anchor=scene.ground(...start))
   if(e.button===2&&!observer()&&!building&&!rallySite&&$('formation'))anchor=scene.ground(...start)
 }

@@ -44,7 +44,7 @@ try{
       await page.locator('#status').getByText(/online/).waitFor()
       await wait(()=>game?.tick>0)
       assert.equal(game.settings.profile,profile)
-      assert.equal(game.aviation,2)
+      assert.equal(game.aviation,3)
       const wood=game.players[0].wood
       await page.mouse.move(742,410)
       await page.mouse.down()

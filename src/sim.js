@@ -114,7 +114,7 @@ export function createGame(count=2,input,scenario) {
     game.stable=3
     game.siege=5
     game.navy=2
-    if(settings.endEpoch>=10)game.aviation=2
+    if(settings.endEpoch>=10)game.aviation=3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=2
     game.wonders=1
     game.forts=fortLatest
@@ -241,7 +241,7 @@ export function command(game,owner,cmd,chainStart) {
   const p = game.players[owner]
   const target=concealed(game,owner,candidate)?undefined:candidate
   if(type==='dispatch'||type==='recall'||kind==='fighter'&&(type==='train'||type==='upgrade'))
-    return game.aviation===2?flightOrder(game,owner,cmd,units):'invalid'
+    return game.aviation>=2?flightOrder(game,owner,cmd,units):'invalid'
   if(type==='palisades'){
     if(!validPalisadesOrder(cmd)||units[0].buildLeft||!palisadesAvailable(game,units[0])||
       !palisadesReady(p.palisadeCasts,game.tick))return 'invalid'

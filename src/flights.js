@@ -5,6 +5,7 @@ import {population,isPlayerRole} from '../web/population.js'
 import {worldSize} from '../web/terrain-rules.js'
 
 const emptyWings=[false,true].map(aoc=>runWing(null,aoc,{type:'sync',bases:[]}).wing)
+const compactStart=[false,true].map(aoc=>runWing(null,aoc,{type:'start'}).wing)
 const models=Array.from({length:6},(_,level)=>fighter(level))
 const expansion=game=>game.settings.profile==='AoC'
 const active=e=>e.type==='airfield'&&e.hp>0&&!e.planned&&!e.buildLeft
@@ -17,12 +18,14 @@ const inside=(game,x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&
 // of each slot (up to 25 characters per coordinate) including the sync
 // position list or a full hostile contact list. Orders reserve a future
 // plane immediately. Lost slots keep immutable positions and no patrol.
+// Revision 3 also reserves the serialized numeric ID of every new plane.
+const fighterBytes=wing=>planeBytes+(wing.next_id===undefined?0:16)
 const budget=524288-1024,baseBytes=192,planeBytes=264,lostBytes=200,contactBytes=104
 function usage(wing){
   let lost=0,live=0
   for(const p of wing.planes)p.hp?live++:lost++
   for(const b of wing.bases)if(b.job&&!b.job.upgrade)live++
-  return {live,bytes:wing.bases.length*baseBytes+live*planeBytes+lost*lostBytes}
+  return {live,bytes:wing.bases.length*baseBytes+live*fighterBytes(wing)+lost*lostBytes}
 }
 function capacity(wings,owner){
   const used=wings.map(state=>state&&usage(state.wing))
@@ -34,8 +37,22 @@ function capacity(wings,owner){
   return {space,canTrain}
 }
 
-// Rust base indices and plane IDs are permanent per owner. Destroyed bases
-// retain their old slot, so a new field cannot inherit orders or planes.
+// Commands address world entity IDs and permanent fighter IDs. Vector
+// slots are private to the current tick, including simultaneous hits.
+function compact(state,aoc){
+  const {wing,ids,facing,shots}=state
+  if(wing.next_id===undefined||wing.bases.every(b=>b.alive)&&wing.planes.every(p=>p.hp))return state
+  const result=runWing(wing,aoc,{type:'compact'})
+  if(!result)throw Error('Airfield compaction failed')
+  const survivors=new Set(result.wing.planes.map(p=>p.id))
+  return {
+    wing:result.wing,
+    ids:ids.filter((_,i)=>wing.bases[i].alive),
+    facing:facing.filter((_,i)=>wing.planes[i].hp),
+    shots:shots.filter(s=>survivors.has(s.plane))
+  }
+}
+
 function synchronized(game,owner){
   const old=game.wings?.[owner]
   const fields=new Map(game.entities.filter(e=>e.owner===owner&&active(e)).map(e=>[e.id,e]))
@@ -55,13 +72,15 @@ function synchronized(game,owner){
     }
   }
   if(old&&ids.length===old.ids.length&&bases.every((p,i)=>!!p===old.wing.bases[i].alive))return old
-  const result=runWing(old?.wing??null,expansion(game),{type:'sync',bases})
+  const aoc=expansion(game)
+  const initial=game.aviation===3?compactStart[Number(aoc)]:null
+  const result=runWing(old?.wing??initial,aoc,{type:'sync',bases})
   if(!result)throw Error('Airfield synchronization failed')
   return {wing:result.wing,ids,facing:old?.facing??[],shots:old?.shots??[]}
 }
 
 export function flightOrder(game,owner,cmd,units){
-  if(game.aviation!==2)return 'invalid'
+  if(!(game.aviation>=2))return 'invalid'
   const field=units[0],player=game.players[owner]
   if(units.length!==1||!active(field)||field.owner!==owner)return 'site'
   const state=synchronized(game,owner)
@@ -80,15 +99,17 @@ export function flightOrder(game,owner,cmd,units){
       const wings=game.wings?.slice()??[]
       wings[owner]=state
       const {space,canTrain}=capacity(wings,owner)
-      if(!canTrain||space<planeBytes)return 'queue'
+      if(!canTrain||space<fighterBytes(wing))return 'queue'
     }
     // Keep fractional resources earned from trade outside the integer ABI.
     const stock=[Math.floor(player.gold),Math.floor(player.iron)]
     if(stock.some(n=>n<(upgrade?model.upgrade:model.cost)))return 'resources'
     request={type:'order',base,epoch:player.epoch,stock,upgrade}
   }else if(cmd.type==='dispatch'||cmd.type==='recall'){
+    if(!Number.isSafeInteger(cmd.plane)||cmd.plane<0)return 'target'
     const id=cmd.plane
-    if(!Number.isSafeInteger(id)||id<0||wing.planes[id]?.home!==base)return 'target'
+    const plane=game.aviation===3?wing.planes.find(p=>p.id===id):wing.planes[id]
+    if(plane?.home!==base)return 'target'
     if(cmd.type==='dispatch'){
       if(!inside(game,cmd.x,cmd.z))return 'position'
       request={type:'dispatch',id,point:[cmd.x,cmd.z]}
@@ -107,25 +128,25 @@ export function flightOrder(game,owner,cmd,units){
 
 export function aircraft(game){
   const rows=[]
-  if(game.aviation===2)game.wings?.forEach((state,owner)=>{
+  if(game.aviation>=2)game.wings?.forEach((state,owner)=>{
     if(!state)return
     state.wing.planes.forEach((plane,id)=>{
       if(!airborne(plane))return
       const [x,z]=plane.position
-      rows.push({owner,id,level:state.wing.level,x,z,hp:plane.hp,facing:state.facing[id]})
+      rows.push({owner,id:plane.id??id,level:state.wing.level,x,z,hp:plane.hp,facing:state.facing[id]})
     })
   })
   return rows
 }
 
 export function stepFlights(game,hostile){
-  if(game.aviation!==2||!game.wings)return
+  if(!(game.aviation>=2)||!game.wings)return
   const aoc=expansion(game)
   const wings=game.wings.map((state,owner)=>
     state&&!game.players[owner].resigned?synchronized(game,owner):null)
   // All wings see the same start-of-tick positions. Use the row index only
   // inside this batch, since plane IDs can coincide across players.
-  const targets=aircraft({aviation:2,wings})
+  const targets=aircraft({aviation:game.aviation,wings})
   const hits=new Map()
   const next=wings.map((state,owner)=>{
     if(!state)return null
@@ -140,9 +161,11 @@ export function stepFlights(game,hostile){
       if(!prev||prev[0]===x&&prev[1]===z)return state.facing[id]??0
       return Math.atan2(x-prev[0],z-prev[1])
     })
+    const slots=shots.length&&wing.next_id!==undefined?new Map(wing.planes.map((p,i)=>[p.id,i])):null
     const traces=shots.map(({plane,target,damage})=>{
       const {x,z}=targets[target]
-      facing[plane]=Math.atan2(x-wing.planes[plane].position[0],z-wing.planes[plane].position[1])
+      const slot=slots?slots.get(plane):plane
+      facing[slot]=Math.atan2(x-wing.planes[slot].position[0],z-wing.planes[slot].position[1])
       hits.set(target,(hits.get(target)??0)+damage)
       return {plane,x,z}
     })
@@ -150,14 +173,15 @@ export function stepFlights(game,hostile){
   })
   for(const [target,amount] of hits){
     const {owner,id}=targets[target],state=next[owner]
-    if(amount&&airborne(state.wing.planes[id]))
+    const plane=game.aviation===3?state.wing.planes.find(p=>p.id===id):state.wing.planes[id]
+    if(amount&&airborne(plane))
       state.wing=runWing(state.wing,aoc,{type:'damage',id,amount}).wing
   }
-  game.wings=next
+  game.wings=game.aviation===3?next.map(state=>state&&compact(state,aoc)):next
 }
 
 export function flightView(game,player,spectator,visible){
-  if(game.aviation!==2)return {}
+  if(!(game.aviation>=2))return {}
   const view={aircraft:aircraft(game).filter(p=>spectator||p.owner===player||visible(p))}
   for(const p of view.aircraft){
     const shot=game.wings[p.owner].shots.find(s=>s.plane===p.id)
@@ -170,7 +194,7 @@ export function flightView(game,player,spectator,visible){
   wing.planes.forEach((p,id)=>{
     if(!p.hp)return
     const [x,z]=p.position
-    planes.push({id,home:state.ids[p.home]??null,hp:p.hp,fuel:p.fuel,phase:phase(p),x,z})
+    planes.push({id:p.id??id,home:state.ids[p.home]??null,hp:p.hp,fuel:p.fuel,phase:phase(p),x,z})
   })
   wing.bases.forEach((b,i)=>{
     if(b.job)jobs.push({base:state.ids[i],remaining:b.job.remaining,upgrade:b.job.upgrade})
@@ -182,7 +206,7 @@ export function flightView(game,player,spectator,visible){
 export function validFlights(game){
   if(game.flight!==undefined||game.aircraft!==undefined)return false
   if(game.wings===undefined)return true
-  if(game.aviation!==2||!Array.isArray(game.wings)||game.wings.length!==game.players.length)return false
+  if(!(game.aviation>=2)||!Array.isArray(game.wings)||game.wings.length!==game.players.length)return false
   const entities=new Map(game.entities.map(e=>[e.id,e]))
   const seen=new Set()
   const valid=game.wings.every((state,owner)=>{
@@ -190,8 +214,11 @@ export function validFlights(game){
     if(!state||game.roles&&!isPlayerRole(game.roles[owner]))return false
     const {wing,ids,shots,facing}=state
     if(!wing||Object.keys(state).length!==4||!isDeepStrictEqual(wing,runWing(wing,expansion(game),{type:'check'})?.wing))return false
+    if(game.aviation===3){
+      if(wing.next_id===undefined||wing.bases.some(b=>!b.alive)||wing.planes.some(p=>!p.hp))return false
+    }else if(wing.next_id!==undefined)return false
     const epoch=game.players[owner].epoch
-    if(wing.tick>game.tick||!Array.isArray(ids)||!ids.length||ids.length!==wing.bases.length||models[wing.level].epoch>epoch||
+    if(wing.tick>game.tick||!Array.isArray(ids)||!ids.length&&game.aviation===2||ids.length!==wing.bases.length||models[wing.level].epoch>epoch||
       !Array.isArray(facing)||facing.length!==wing.planes.length||!facing.every(n=>Number.isFinite(n)&&Math.abs(n)<=Math.PI)||
       !Array.isArray(shots)||shots.length>wing.planes.length)return false
     for(const [i,id] of ids.entries()){
@@ -201,9 +228,10 @@ export function validFlights(game){
       if(!inside(game,...b.position)||b.job?.upgrade&&models[wing.level+1].epoch>epoch)return false
       if(b.alive?(!e||!active(e)||e.owner!==owner||e.x!==b.position[0]||e.z!==b.position[1]):!!e)return false
     }
+    const liveIds=new Set(wing.planes.map((p,i)=>p.id??i))
     const fired=new Set()
     for(const shot of shots){
-      if(!shot||Object.keys(shot).length!==3||!Number.isSafeInteger(shot.plane)||!wing.planes[shot.plane]||
+      if(!shot||Object.keys(shot).length!==3||!Number.isSafeInteger(shot.plane)||!liveIds.has(shot.plane)||
         fired.has(shot.plane)||!inside(game,shot.x,shot.z))return false
       fired.add(shot.plane)
     }

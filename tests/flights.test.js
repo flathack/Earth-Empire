@@ -1,7 +1,8 @@
+import {kernel} from '../web/kernel.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,command,step} from '../src/sim.js'
-import {aircraft,flightView,validFlights} from '../src/flights.js'
+import {aircraft,flightView,validFlights,stepFlights} from '../src/flights.js'
 import {playerView,updateVision} from '../src/visibility.js'
 import {recordFrom,recordOrder,checkpoint,replay,checksum} from '../src/replay.js'
 import {checkSave,encodeMatch,IncompatibleSave} from '../src/saves.js'
@@ -140,7 +141,7 @@ test('loss of a runway diverts airborne fighters and retires its training slot',
   assert.equal(panel().planes[0].phase,'Hangar')
   const replacement=field(game,0,-15,25)
   assert.equal(command(game,0,train(replacement)),null)
-  assert.deepEqual(game.wings[0].ids,[base,alternate,replacement])
+  assert.deepEqual(game.wings[0].ids,[alternate,replacement])
   assert.equal(validFlights(game),true)
 })
 
@@ -195,8 +196,114 @@ test('hangar capacity includes active pilots and new orders respect the world po
   assert.equal(validFlights(game),true)
 })
 
+// Measure the actual request and reply at the same ABI as web/wing.js.
+function stepBytes(wing,contacts){
+  const bytes=new TextEncoder().encode(JSON.stringify([wing,wing.expansion,{type:'step',contacts}]))
+  const ptr=kernel.aviation_input(bytes.length)
+  assert.ok(ptr)
+  new Uint8Array(kernel.memory.buffer,ptr,bytes.length).set(bytes)
+  const reply=kernel.aviation_match()
+  assert.ok(reply)
+  return [bytes.length,reply]
+}
+
+test('eight wings replace 4096 lost aircraft and airfields, reload and ignore retired IDs',()=>{
+  const game=createGame(8,{profile:'AoC',startEpoch:10,stock:'deathmatch'})
+  const seats=game.players.map((_,i)=>'seat'+i)
+  const run=n=>{
+    while(n-->0){
+      game.tick++
+      stepFlights(game,()=>true)
+    }
+  }
+  const waves=[]
+  for(let id=0;id<=512;id++){
+    const bases=game.players.map((player,i)=>{
+      // Supply replacement stock and a completed runway without simulating the economy.
+      player.gold=player.iron=1000
+      const base=field(game,i,-36.125+10*i,26.375)
+      assert.equal(command(game,i,train(base)),null)
+      return base
+    })
+    run(100)
+    for(const state of game.wings){
+      assert.deepEqual(state.wing.planes.map(p=>p.id),[id])
+      assert.equal(state.ids.length,1)
+    }
+    if([0,255,511].includes(id)){
+      const sample=game.wings.map(s=>stepBytes(s.wing,[]))
+      waves.push(sample.reduce(([a,b],[x,y])=>[a+x,b+y],[0,0]))
+    }
+    if(id===512)break
+    game.entities=game.entities.filter(e=>!bases.includes(e.id))
+    run(1)
+    assert.ok(game.wings.every(s=>!s.ids.length&&!s.wing.planes.length&&!s.facing.length))
+  }
+  console.log('Eight wings, bytes in/out at waves 1, 256, 512',waves)
+  assert.ok(waves.every(pair=>pair.every(n=>n<8192)))
+  const data={version:1,game,seats,fog:updateVision(game)}
+  data.replay=recordFrom(game,data.fog)
+  const {payload,format}=encodeMatch(data)
+  const saved=JSON.parse(JSON.stringify({...payload,format}))
+  checkSave(saved)
+  const restored=saved.game
+  for(const [i,state] of restored.wings.entries()){
+    const [base]=state.ids
+    denied(restored,i,dispatch(base,0,25,0),'target')
+    denied(restored,i,recall(base,511),'target')
+    const cmd=dispatch(base,0,25,512)
+    assert.equal(command(restored,i,cmd),null)
+    recordOrder(saved,i,1,cmd)
+  }
+  advance(restored,3)
+  assert.deepEqual(aircraft(restored).map(p=>p.id),Array(8).fill(512))
+  assert.equal(checksum(replay(saved.replay,restored.tick)),checksum(restored))
+  const again=encodeMatch(saved)
+  checkSave({...again.payload,format:again.format})
+})
+
+test('eight compact wings exchange 1400 hostile contacts apiece without reusing IDs',()=>{
+  const game=createGame(8,{profile:'EE',startEpoch:10,worldLimit:1600})
+  const bases=game.players.map((_,i)=>field(game,i,-35+i*10,26))
+  for(const [owner,id] of bases.entries())assert.equal(command(game,owner,train(id)),null)
+  advance(game,100)
+  // Synthetic battle formation. Start after a gap in both the world and
+  // fighter IDs, so simultaneous hits and tracers cannot use vector slots.
+  for(const [owner,state] of game.wings.entries()){
+    const {wing,ids}=state
+    for(let i=1;i<14;i++){
+      const position=[-35+10*owner,26-i*2.5]
+      ids.push(field(game,owner,...position))
+      wing.bases.push({alive:true,position,job:null})
+    }
+    const position=[owner/10,0]
+    wing.planes=Array.from({length:200},(_,i)=>({...wing.planes[0],id:5000+i,
+      position,home:Math.floor(i/15),phase:{Patrol:position},destination:position}))
+    wing.next_id=5200
+    state.facing=Array(200).fill(0)
+  }
+  assert.ok(validFlights(game))
+  const rows=aircraft(game)
+  const sizes=game.wings.map(({wing},i)=>stepBytes(wing,rows.flatMap(({owner,x,z},id)=>
+    owner===i?[]:[{id,position:[x,z],family:5,armor:0}])))
+  console.log('1600 aircraft, peak bytes in/out per wing',Math.max(...sizes.map(s=>s[0])),Math.max(...sizes.map(s=>s[1])))
+  assert.ok(sizes.every(([input,output])=>input<524288&&output<524288))
+  stepFlights(game,()=>true)
+  game.tick++
+  assert.ok(validFlights(game))
+  const view=flightView(game,0,true,()=>false)
+  assert.ok(view.aircraft.length<1600)
+  assert.ok(view.aircraft.every(p=>p.id>=5000&&p.shot))
+  const survivor=view.aircraft.find(p=>p.owner===0)
+  assert.equal(survivor.id,5001)
+  denied(game,0,recall(bases[0],5000),'target')
+  assert.equal(command(game,0,recall(bases[0],5001)),null)
+  assert.equal(game.wings[0].wing.planes[0].phase,'Return')
+})
+
 test('retired plane slots cannot exhaust WASM input during the next combat tick',()=>{
   const game=createGame(2,{profile:'AoC',startEpoch:10})
+  game.aviation=2 // Legacy snapshots keep retired slots and their reservation.
   const base=field(game,0,-12,32)
   assert.equal(command(game,0,train(base)),null)
   advance(game,100)

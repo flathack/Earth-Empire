@@ -165,7 +165,7 @@ function validLevels(unit,n){
 
 function validAirfields(game){
   if(!validFlights(game))return false
-  if(game.aviation!==undefined&&(game.scenario||![1,2].includes(game.aviation)||
+  if(game.aviation!==undefined&&(game.scenario||![1,2,3].includes(game.aviation)||
     !kernel.airfield_available(game.aviation,game.settings?.endEpoch,game.settings?.profile==='AoC')))return false
   for(const site of game.entities??[]){
     if(!validRunway(site?.runway,site?.type,game.aviation))return false

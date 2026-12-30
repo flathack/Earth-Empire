@@ -13,8 +13,8 @@ function advance(wing,ticks){
 }
 
 for(const expansion of [false,true])test('stateless wing round trip, interception and diversion '+(expansion?'AoC':'EE'),()=>{
-  for(const revision of [1,2])assert.equal(kernel.airfield_available(revision,10,expansion),1)
-  assert.equal(kernel.airfield_available(3,10,expansion),0)
+  for(const revision of [1,2,3])assert.equal(kernel.airfield_available(revision,10,expansion),1)
+  assert.equal(kernel.airfield_available(4,10,expansion),0)
   const run=(wing,command)=>runWing(wing,expansion,command)
   const start=run(null,sync([home])).wing
   const paid=run(start,order)
@@ -70,4 +70,25 @@ test('malformed saves never reach the step loop or poison later commands',()=>{
   assert.equal(run(wing,sync(Array(1))),null)
   assert.equal(run(wing,{type:'dispatch',id:0,point:[NaN,0]}),null)
   assert.deepEqual(run(wing,{type:'check'}).wing,wing)
+})
+
+test('compact snapshots reject ambiguous fighter IDs and preserve the last valid serial',()=>{
+  const run=(wing,command)=>runWing(wing,false,command)
+  const empty=run(null,{type:'start'}).wing
+  const base=run(empty,sync([home])).wing
+  const one=advance(run(base,order).wing,100)
+  const two=advance(run(one,order).wing,100)
+  for(const mutate of [
+    w=>w.next_id=1,w=>delete w.next_id,w=>delete w.planes[0].id,
+    w=>w.planes[0].id=1,w=>w.planes.reverse(),w=>w.planes[1].id=2
+  ]){
+    const bad=structuredClone(two)
+    mutate(bad)
+    assert.equal(run(bad,step),null)
+  }
+  const last=run({...base,next_id:2**32-2},order).wing
+  const full=advance(last,100)
+  assert.equal(full.planes[0].id,2**32-2)
+  assert.equal(run(full,order),null)
+  assert.equal(run(full,{type:'dispatch',id:0,point:home}),null)
 })

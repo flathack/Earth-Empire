@@ -99,7 +99,7 @@ export function runwaySite(origin,end){
 }
 
 export function validRunway(runway,kind,aviation){
-  return runway===undefined||kind==='airfield'&&aviation===2&&runway?.version===1&&
+  return runway===undefined||kind==='airfield'&&aviation>=2&&runway?.version===1&&
     Object.keys(runway).length===2&&Number.isFinite(runway.yaw)&&Math.abs(runway.yaw)<=Math.PI
 }
 
