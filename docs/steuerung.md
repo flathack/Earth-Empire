@@ -1,12 +1,16 @@
 # Steuerung im Browser
 
-Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich 13 Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
+Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich 15 Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
 
 Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienung und Sprachmeldungen getrennt einstellen.
 
 ![Stadtzentrum mit Auswahl links, Befehlen und Vorräten unten sowie Minikarte rechts](bilder/steuerung/spielansicht.jpg)
 
 Oben rechts wechselt ein Klick auf die Spielzeit zwischen Zeit mit Spieltempo und der [Bildrate](bilder/steuerung/bildrate.jpg). Der Zähler misst pro Sekunde die tatsächlich gezeichneten 3D-Bilder. F11 bleibt für den Vollbildmodus des Browsers frei. Die Aufnahme zeigt 30 FPS bei 1280 × 720 in Chromium 151 mit Vulkan auf einem Ryzen 7 7800X3D mit RTX 5070 Ti. Das ist eine Momentaufnahme beim Spielstart.
+
+## Bürger ausbilden
+
+Wähle mit der Leertaste das Stadtzentrum aus und drücke **V** einmal pro Bürger. Im Hinweis der Schaltfläche steht die aktuell belegte Taste neben der Ausbildungsdauer. Wenn die Schaltfläche gesperrt ist, führt auch die Taste keinen Auftrag aus. Wer **V** schon anderweitig verwendet, behält die bisherige Belegung. Das Spiel weist der Ausbildung dann eine freie Taste zu.
 
 ## Einheiten und Gruppen
 
@@ -27,6 +31,8 @@ Oben rechts wechselt ein Klick auf die Spielzeit zwischen Zeit mit Spieltempo un
 | Q, E | Kamera drehen |
 | Mausrad | Zoomen |
 | Leertaste | Stadtzentrum oder Hauptstadt auswählen und zentrieren |
+| V | Einen Bürger im ausgewählten Stadtzentrum oder in der Hauptstadt ausbilden |
+| C | Schlachtruf des Strategen vorbereiten |
 | B | Dauerhafte Haltung für eigene Soldaten wählen |
 | M | Formation wählen |
 | P | Anhalten |
@@ -41,7 +47,7 @@ Die [Referenz](recherche/bewegung.md#auswahl-und-befehle) verwendet Strg + Ziffe
 
 Nach `npm ci`, `npm run build:kernel` und dem Compose-Start führen `node --test tests/controls.test.js`, `node tests/controls.mjs` und `node tests/traffic.mjs` die Eingabeprüfungen aus. Der Browsertest zeichnet die tatsächlich gesendeten Spielbefehle auf und liest die auf der Minikarte gezeichnete Kameraposition. Bei jeder Größe prüft er, dass Kamerasprung und Sammelpunkt dieselbe Zielstelle treffen. Das Protokoll enthält keine Zugangsdaten.
 
-Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Englisch](bilder/steuerung/en-controls.jpg) bei [1280 × 800 und 100 %](bilder/steuerung/de-1280.jpg), 1024 × 640 und 115 %, [800 × 600 und 125 %](bilder/steuerung/de-800.jpg) und [640 × 480 und 85 %](bilder/steuerung/en-640.jpg) geprüft. Keine horizontale Überbreite der geprüften Bereiche. Bei wenig Höhe scrollt die Aktionsliste vertikal. Die acht Stichproben über jeweils 30 Bildintervalle ergaben rund 60 Bilder/s. Die Bildschirmfotos unter `build/controls/` zeigen eine geänderte Belegung mit Pfeil nach oben und X.
+Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Englisch](bilder/steuerung/en-controls.jpg) bei [1280 × 800 und 100 %](bilder/steuerung/de-1280.jpg), 1024 × 640 und 115 %, [800 × 600 und 125 %](bilder/steuerung/de-800.jpg) und [640 × 480 und 85 %](bilder/steuerung/en-640.jpg) geprüft. Keine horizontale Überbreite der geprüften Bereiche. Bei wenig Höhe scrollt die Aktionsliste vertikal. Die acht Stichproben über jeweils 30 Bildintervalle ergaben rund 60 Bilder/s. Die Bildschirmfotos unter `build/controls/` zeigen eine geänderte Belegung mit Pfeil nach oben, X und T. Nach dem Neuladen löste V keinen Auftrag mehr aus. T sendete genau einen Ausbildungsauftrag für einen Bürger. Der Test mit der Standardbelegung in `tests/ui-commands.mjs` ergänzt per V den fünften wartenden Bürger nach dem Entfernen eines Auftrags.
 
 ## Gestaltungsziel für die Spieloberfläche
 
