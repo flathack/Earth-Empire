@@ -1,17 +1,9 @@
-import {hunters} from '../web/submarine.js'
-import {damage,targetFamily} from './damage.js'
 import {concealed} from './emissaries.js'
-
 import {thirdWord} from '../web/civilizations.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {kernel} from '../web/kernel.js'
 import {boatPoint,hasWater} from '../web/terrain-rules.js'
 import {sail,sameReach} from './fishing.js'
-
-function hullId(ship){
-  if(ship.hunter)return hunters[ship.hunterLevel].object
-  return ship.warRaft?frigates[ship.frigateLevel??0].object:108
-}
 
 export function navalOrder(game,boats,target,hostile){
   if(!game.navy||boats.some(e=>!e.warRaft&&!e.hunter))return 'unit'
@@ -24,38 +16,33 @@ export function navalOrder(game,boats,target,hostile){
 export {refitFleet} from './fleet.js'
 
 export function navalStep(game,boat,byId,hostile){
-  if(boat.cooldown)boat.cooldown--
   const order=boat.order
+  if(!order&&!boat.cooldown)return
+  const candidate=order?.type==='attack'?byId.get(order.target):null
+  const target=candidate?.type==='boat'&&candidate.hp>0&&hostile(game,boat.owner,candidate.owner)&&
+    (!candidate.hunter||!concealed(game,boat.owner,candidate))?candidate:null
+  // Only live contacts cross the boundary. The kernel advances reload even
+  // when the ship is idle or has a movement order instead of a target.
+  const kind=!target?0:target.hunter?3:target.warRaft?2:1
+  const dx=target?target.x-boat.x:0,dz=target?target.z-boat.z:0
+  const ptr=kernel.naval_tick(game.navy,!!boat.hunter,boat.hunterLevel??boat.frigateLevel??0,
+    thirdWord(game.players[boat.owner].civilization?.mask),boat.cooldown,kind,
+    target?.hunterLevel??target?.frigateLevel??0,dx,dz,target?.hp??0)
+  const [cooldown,action,value]=new Float64Array(kernel.memory.buffer,ptr,3)
+  boat.cooldown=cooldown
   if(!order)return
   if(order.type==='move'){
     if(sail(boat,order,0,game))boat.order=null
     return
   }
-  const target=byId.get(order.target)
-  const valid=order.type==='attack'&&target?.type==='boat'&&target.hp>0&&(!target.hunter||!concealed(game,boat.owner,target))&&hostile(game,boat.owner,target.owner)
-  const dx=target?.x-boat.x,dz=target?.z-boat.z
-  const p=game.players[boat.owner],level=boat.frigateLevel??0,stats=boat.hunter?hunters[boat.hunterLevel]:frigateStatsFor(p,level)
-  const action=boat.hunter?
-    kernel.hunter_action(boat.hunterLevel,dx,dz,valid,boat.cooldown,valid?targetFamily(hullId(target)):0):
-    kernel.frigate_civ_action(level,dx,dz,valid,boat.cooldown,thirdWord(p.civilization?.mask))
-  if(!action){boat.order=null;return}
-  if(action===1){
-    // Leave room for rounding on diagonal approaches. Firing still
-    // requires an in-range result from Rust on the following tick.
-    sail(boat,target,stats.range-1e-8,game)
-    return
-  }
+  if(action===0){boat.order=null;return}
+  if(action===1){sail(boat,target,value,game);return}
+  // Preserve the host bearing in replay hashes. Reloading ships still turn.
   boat.facing=Math.atan2(dx,dz)
-  if(action===3){
-    boat.shot={tick:game.tick,target:target.id}
-    boat.cooldown=stats.reload
-    if(boat.hunter||target.hunter){
-      const points=damage(game.settings.profile,stats.object,hullId(target),{attack:stats.attack})
-      target.hp=Math.max(0,target.hp-points)
-    }else target.hp=kernel.naval_remaining(game.navy,level,thirdWord(p.civilization?.mask),
-      !!target.warRaft,target.frigateLevel??0,target.hp)
-    if(!target.hp)boat.order=null
-  }
+  if(action===2)return
+  boat.shot={tick:game.tick,target:target.id}
+  target.hp=value
+  if(action===4)boat.order=null
 }
 
 export function validNavy(game){

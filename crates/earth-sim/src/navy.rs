@@ -2,6 +2,8 @@
 //! and the combat object (242) use separate namespaces. As for fishing,
 //! a simulation step corresponds to 500 ms of source table time.
 
+pub mod combat;
+
 macro_rules! value {
     ($name:ident, $ty:ty, $v:expr) => {
         #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -178,38 +180,18 @@ pub extern "C" fn naval_remaining(
     target_level: u32,
     hp: f64,
 ) -> f64 {
-    use crate::damage::{Hit, Rounding, damage_percent};
     if revision == 1 {
         return raft_remaining(hp);
     }
-    if revision != 2 || level >= frigate_count() || (armed && target_level >= frigate_count()) {
+    let target = if armed {
+        combat::Vessel::Frigate(target_level)
+    } else {
+        combat::Vessel::Civilian
+    };
+    if revision != 2 || level >= frigate_count() || !target.valid() {
         return hp;
     }
-    let weapon = frigate_weapon(level);
-    let (object, family, target_weapon, armor) = if armed {
-        (
-            frigate_object(target_level),
-            frigate_family(target_level),
-            frigate_weapon(target_level),
-            frigate_armour(target_level, weapon),
-        )
-    } else {
-        (108, 9, 5, 0)
-    };
-    let hit = Hit {
-        attack: crate::civilization::civ_frigate(third, 3, frigate_attack(level)),
-        armor: armor.into(),
-        weapon: weapon as u8,
-        target_weapon: target_weapon as u8,
-        family_percent: damage_percent(frigate_class(level), family, object, false, false),
-        morale: 0.,
-        morale_limit: 10.,
-        rounding: Rounding::Nearest,
-        height_probe: None,
-        status_probe: false,
-        computer_percent: 100,
-    };
-    (hp - hit.damage()).max(0.)
+    (hp - target.frigate_damage(level, third)).max(0.)
 }
 
 /// Render tiers for deck equipment and sailors. A two metre exit margin

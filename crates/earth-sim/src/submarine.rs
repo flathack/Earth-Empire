@@ -47,7 +47,7 @@ pub struct Hull {
 }
 
 #[rustfmt::skip]
-const HULLS:[Hull;3]=[
+pub(crate) const HULLS:[Hull;3]=[
     Hull{object:250,epoch:10,hp:1000,attack:130,range:7,sight:8,arrow_pierce:0,upgrade_cost:0},
     Hull{object:131,epoch:12,hp:1350,attack:200,range:8,sight:9,arrow_pierce:0,upgrade_cost:75},
     Hull{object:132,epoch:14,hp:1900,attack:250,range:8,sight:9,arrow_pierce:50,upgrade_cost:80},
@@ -312,28 +312,6 @@ pub extern "C" fn hunter_step(
         ]);
         buf.as_ptr().cast()
     })
-}
-
-/// Same action tags as surface ships. Route planning uses the active map,
-/// hit resolution uses the common damage table including target armour.
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn hunter_action(
-    level: u32,
-    dx: f64,
-    dz: f64,
-    visible: bool,
-    cooldown: u32,
-    family: u32,
-) -> u32 {
-    let Some(hull) = HULLS.get(level as usize) else {
-        return 0;
-    };
-    match hull.action(visible, family, (dx * dx + dz * dz).sqrt(), cooldown, 0.) {
-        Action::Drop => 0,
-        Action::Approach => 1,
-        Action::Reload => 2,
-        Action::Fire(_) => 3,
-    }
 }
 
 #[cfg(test)]

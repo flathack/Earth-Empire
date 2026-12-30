@@ -12,7 +12,15 @@ Bei Gleichstand wird zur geraden Zahl gerundet. Ein Speerträger trifft den Keul
 
 ## Seegefechte
 
-[Der Marinekern](../crates/earth-sim/src/navy.rs) berechnet die verbleibenden Trefferpunkte. In Marineversion 1 gilt weiterhin der feste Schaden des Kriegsfloßes. Version 2 berücksichtigt die Schiffsstufe und den Angriffsbonus des Spielers. Für unbewaffnete Transporter und Fischerboote gilt das gemeinsame Zielprofil 108. Der Server verwaltet weiter den Auftrag und das sichtbare Schusssignal.
+Der [Rust-Gefechtstakt](../crates/earth-sim/src/navy/combat.rs) gilt für elf Stufen vom Kriegsfloß bis zur Fregatte und drei Jagd-U-Boote. Der Server prüft Sicht und Diplomatie. Einen verlorenen Unterwasserkontakt ersetzt er durch ein leeres Ziel. Der Kern verringert die Nachladezeit auch während der Fahrt und im Leerlauf. Er entscheidet, ob das Schiff den Auftrag abbricht, das Ziel verfolgt, nachlädt oder schießt. Ein Schuss liefert die verbleibenden Trefferpunkte und meldet eine Versenkung bei null.
+
+Ein Schiff, das beim Aufschließen in Reichweite gelangt, feuert frühestens im nächsten Takt. Der Abstand zum Ziel bleibt um 0,00000001 m unter der Reichweite, damit Rundungsfehler bei schrägen Kursen kein weiteres Aufschließen erzwingen. Die Wegpunkte und die Reihenfolge der Schiffe bleiben unverändert.
+
+Der [Adapter](../src/navy.js) liest das Ergebnis von `naval_tick` vor dem nächsten WASM-Aufruf aus. Er wendet den Kurs mit der bisherigen Navigation an, behält für die Ausrichtung `Math.atan2` bei und schreibt Schusszeit, Ziel-ID und Schaden in die Spielobjekte. So bleiben die Prüfsummen bestehender Aufzeichnungen vergleichbar.
+
+In Marineversion 1 gilt weiterhin der feste Schaden des Kriegsfloßes. Version 2 berücksichtigt die Schiffsstufe und den Angriffsbonus des Spielers. Für unbewaffnete Transporter und Fischerboote gilt das gemeinsame Zielprofil 108.
+
+Der [Vergleich des Gefechtstakts](../tests/naval-tick.test.js) lief vor und nach der Umstellung. Er deckt 840 Kombinationen ab, jeweils 14 Angreifer gegen 15 Zielprofile in EE und AoC mit und ohne Boni. Er prüft auch die Position und den ersten Schuss auf einer erzeugten Küstenkarte. Für die Ortungsweite und die Laufzeit der Torpedos stehen die [Referenzmessungen](ernte.md#jagd-u-boote) noch aus.
 
 Der [Regressionstest](../tests/damage-parity.test.js) prüft 139 × 139 geordnete Objektpaare mit je drei Varianten in beiden Profilen. Die 115.926 Ergebnisse stammen aus dem Projektstand `55af3b5`. Der zusätzliche Schiffstest vergleicht alle elf Angreiferstufen mit jeder bewaffneten Stufe und dem zivilen Profil, jeweils mit drei Bonusmasken und drei Ausgangswerten für Trefferpunkte. Der Vergleich mit vollständigen Referenzpartien steht noch aus.
 
