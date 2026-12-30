@@ -5,13 +5,14 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WebSocket } from 'ws'
+import {saveMatch} from '../../src/saves.js'
 import { createMatchServer } from '../../src/server.js'
 
 export const room = 'river'
 
 // Keep the first state even when welcome and state arrive in a single frame
 // batch. Waiting for the next broadcast would mask stale reconnect snapshots.
-export async function setup(t) {
+export async function setup(t,initial) {
   const saveDir = await mkdtemp(join(tmpdir(), 'earth-lobby-'))
   let server
   async function stop() {
@@ -42,8 +43,10 @@ export async function setup(t) {
     await once(server, 'listening')
   }
   const connect=()=>connectTo(server.address().port)
+  if(initial)saveMatch(join(saveDir,room+'.json'),initial)
   await start()
-  return { connect, stop, start, snapshot: () => readFile(join(saveDir, room+'.json'), 'utf8') }
+  const origin=()=> 'http://127.0.0.1:'+server.address().port
+  return { connect, stop, start, origin, snapshot: () => readFile(join(saveDir, room+'.json'), 'utf8') }
 }
 
 export async function connectTo(port,timeout=3500,observe) {
