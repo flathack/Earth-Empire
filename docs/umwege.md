@@ -167,3 +167,37 @@ node tools/formation-angles.mjs
 node --test tests/formation-compat.test.js tests/formations.test.js tests/march.test.js
 EARTH_URL=http://127.0.0.1:8081 LITE=1 node tests/formation-preview.mjs
 ```
+
+## Warteschlangen in Rust
+
+Seit #373 hält [earth-sim](../crates/earth-sim/src/march/routing.rs) die acht Warteschlangen für einen Takt. Der Kern überspringt bereits zugeteilte Begleiter und vergibt die bisherigen Suchbudgets der Revisionen 1 bis 3. Ein freier Weg kostet keinen Suchauftrag. Scheitert der Anschluss an eine Gruppe, kann die Einheit selbst eine Gruppe anführen. Mit Beginn jedes Takts werden alle Zuteilungen verworfen, auch bei einem Wechsel zwischen Partien.
+
+[Der Host](../src/sim.js) übergibt die Indizes der gültigen Marschbefehle in Objektfolge. Er prüft für den jeweils angeforderten Kandidaten das Gelände, berechnet beide Entfernungen mit dem bisherigen `Math.hypot` für die 12-m-Grenze und setzt die bestätigte Gruppe am Auftrag ein. Die Weglisten und der Spielfortschritt bleiben im bisherigen Speicherformat. Die vollständige Partie benötigt weiterhin den Simulationsprozess (#141).
+
+### Vergleich mit 40a7cca
+
+Je Durchlauf zwei Räume mit Startwert 42 und 43, je acht Plätze mit 32 Soldaten. Die 24 Prüfsummen über Startpunkte, Ziele und Wege stimmen mit dem bisherigen Stand überein. Auch die Wartenden pro Takt und die Starttakte je Platz blieben gleich. Die Tabelle nennt den letzten Takt des gemeinsamen Durchlaufs bis zur Bewegung aller Einheiten.
+
+| Marschrevision | Formation | Einzelziele | Angriffsbewegung | Zielwechsel |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 69 | 68 | 68 | 68 |
+| 2 | 16 | 257 | 257 | 257 |
+| 3 | 9 | 101 | 101 | 107 |
+
+Bei Revision 3 dauerte der jeweils längste gemeinsame Takt 78,37 / 96,88 / 98,85 / 95,31 ms in Tabellenreihenfolge. Einzelmessung auf einem Ryzen 7 7800X3D mit Node 26.8.1 und Release-WASM, teilweise parallel zum Docker-Build. Die Messung umfasst Simulation und Sicht beider Räume, keine Grafik oder Netzübertragung.
+
+[Der Wiederbeitrittstest](../tests/march-routing.test.js) schickt je vier Bürger von beiden Seiten um das Binnenmeer. Nach erneutem Beitritt laufen alle acht weiter. Die gespeicherten Wege enthalten je über 100 Zwischenpunkte. Der gefilterte Zustand verrät weder die Wegliste noch Suchfortschritt oder Ausweichpfad. Beide Profile bestanden den Test mit Node, dem Rust-Gateway und Docker. Vier Marschspielstände und ein Spielstand aus dem Zwei-Browser-Test auf der 1024-m-Karte ergaben beim Abspielen mit beiden Kernen identische Endprüfsummen.
+
+```sh
+npm run build:kernel
+node --test tests/march-routing.test.js tests/generated-match.test.js
+for revision in 1 2 3
+do
+  for mode in formation scatter engage retarget
+  do
+    MARCH_REVISION="$revision" MARCH_MODE="$mode" node tools/bench-march-load.mjs 32
+  done
+done
+# Optional mit einer separaten Testinstanz auf Port 18974
+MARCH_DOCKER_PORT=18974 node --test tests/march-routing.test.js
+```

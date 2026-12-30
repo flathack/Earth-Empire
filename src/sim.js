@@ -973,47 +973,26 @@ function joinCrew(game,nav,teams,site,worker){
 // Each seat offers its first waiting unit before any seat takes a second.
 function routePermits(game){
   if(!game.marchRouting)return null
-  const queues=game.players.map(()=>[])
-  let mask=0,marches=0
-  for(const unit of game.entities){
-    const a=unit.order
-    if(!unit.hp||a?.type!=='move'||!queues[unit.owner]||!mobile(unit))continue
-    queues[unit.owner].push(unit)
-    marches++
-    mask|=1<<unit.owner
+  const permits=new Map(),graphs=[]
+  kernel.march_begin(game.marchRouting,game.tick)
+  for(let i=0;i<game.entities.length;i++){
+    const unit=game.entities[i],a=unit.order
+    if(!unit.hp||a?.type!=='move'||!game.players[unit.owner]||!mobile(unit))continue
+    kernel.march_enqueue(unit.owner,i,!a.engage&&!a.path&&!a.detour&&!a.blocked)
   }
-  const permits=new Map(),claimed=new Set()
-  const capacity=game.marchRouting>=2?kernel.march_group_size():1
-  const seat=game.marchRouting===3?kernel.march_slice_seat:kernel.march_route_seat
-  let previous=8
-  while(mask){
-    const owner=seat(game.tick,mask,permits.size,previous,game.marchRouting>=2?marches:0)
-    if(owner===8)break
-    const queue=queues[owner],nav=navigation(game,owner)
-    let i=0
-    for(;i<queue.length;i++){
-      const e=queue[i],a=e.order
-      if(claimed.has(e))continue
-      const next=a.detour?.at(-1)??a.path?.at(-1)
-      if(!(a.blocked>=3)&&(next&&clear(nav,e,next)||clear(nav,e,a)))continue
-      const followers=[]
-      if(game.marchRouting>=2&&!a.engage&&!a.path&&!a.detour&&!a.blocked){
-        for(let j=i+1;j<queue.length&&followers.length+1<capacity;j++){
-          const other=queue[j],goal=other.order
-          if(!goal.engage&&!goal.path&&!goal.detour&&!goal.blocked&&
-            !claimed.has(other)&&kernel.march_follower(distance(e,other),distance(a,goal))){
-            followers.push(other)
-            claimed.add(other)
-          }
-        }
-      }
-      permits.set(e,{followers,completed:game.marchRouting===3?a.routeSlices??0:undefined})
-      previous=owner
-      i++
-      break
+  for(let i;(i=kernel.march_candidate())>=0;){
+    const e=game.entities[i],a=e.order
+    const nav=graphs[e.owner]??=navigation(game,e.owner)
+    const next=a.detour?.at(-1)??a.path?.at(-1)
+    if(!(a.blocked>=3)&&(next&&clear(nav,e,next)||clear(nav,e,a)))continue
+    kernel.march_grant()
+    const followers=[]
+    for(let j;(j=kernel.march_peer())>=0;){
+      const other=game.entities[j]
+      // Preserve the host's exact Math.hypot rounding at the 12 m boundary.
+      if(kernel.march_join(distance(e,other),distance(a,other.order)))followers.push(other)
     }
-    if(i===queue.length)mask&=~(1<<owner)
-    else queues[owner]=queue.slice(i)
+    permits.set(e,{followers,completed:game.marchRouting===3?a.routeSlices??0:undefined})
   }
   return permits
 }

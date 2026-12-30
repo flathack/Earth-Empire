@@ -4,6 +4,7 @@
 pub mod directed;
 pub mod engagement;
 pub mod formation;
+pub mod routing;
 
 /// Assign a rank or reject the target. Strict comparison at the caller
 /// keeps the first entity on equal distances. Ordinary attack-move and

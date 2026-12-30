@@ -4,7 +4,7 @@
 
 [Automatische Marschziele](docs/umwege.md#automatische-marschziele) werden für Gruppen bis 200 Einheiten in Rust berechnet (#367). Vorschau und Server verwenden für die [acht wählbaren Formationen](docs/umwege.md#gewählte-formationen-und-ausrichtung) dieselbe Rust-Funktion (#368).
 
-[Nachbarsuche, Wartezeit und Ausweichen](docs/bewegung.md#nachbarsuche-und-blockaden-in-rust) laufen für Marsch und Angriff in Rust (#369).
+[Nachbarsuche, Wartezeit und Ausweichen](docs/bewegung.md#nachbarsuche-und-blockaden-in-rust) laufen für Marsch und Angriff in Rust (#369). Auf Großkarten verwaltet Rust die [Warteschlangen und Marschgruppen](docs/umwege.md#warteschlangen-in-rust) für die Wegsuche (#373).
 [Spurwahl und Gegenverkehr](docs/bewegung.md#gegenverkehr-auf-der-flussbrücke) laufen auch für angehängte Wegpunkte und Patrouillen über den Rust-Kern (#370).
 
 
