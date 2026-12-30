@@ -1643,7 +1643,7 @@ function resetInput(){
 window.addEventListener('blur',resetInput)
 document.addEventListener('visibilitychange',resetInput)
 window.addEventListener('keydown',e=>{
-  if(graphicsLost||document.querySelector('dialog[open]'))return
+  if(graphicsLost||scene.contextLost()||document.querySelector('dialog[open]'))return
   if(e.key==='Escape'&&game?.winner==null){aimFlight(null);cancelLanding();signals.cancel();endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(!game)return
   const code=gameKey(e)

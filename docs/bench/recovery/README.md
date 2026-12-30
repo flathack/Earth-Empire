@@ -96,3 +96,20 @@ Ohne Vorabfrage meldete das Karten-Canvas `world` den Verlust nach 669 bis 718 m
 CHROMIUM="$chrome" GPU_ICD="$icd" node tests/device-loss.mjs hardware
 CHROMIUM="$chrome" GPU_ICD="$icd" GPU_INVENTORY=1 node tests/device-loss.mjs hardware
 ```
+
+## Tastatur während der Wiederherstellung
+
+Am 30.12.2026 auf Basis von `de42faa` mit dem lokalen Rust-Gateway geprüft. Der [Kontexttest](../../../tests/context.mjs) löst W und V direkt nach `loseContext()`, während der Sperre und in `webglcontextrestored` vor dem ersten neuen Bild aus. Vor der Korrektur nahm die Kamera W in allen drei Phasen an. Die Aktionsleiste verarbeitete V vor dem Verlustereignis, die Sendesperre hielt den Auftrag zurück.
+
+Chromium 161.0.8219.4 ohne sichtbares Fenster, Linux, Ryzen 9 9900X3D, RTX 4090, Treiber 620.85.02, 800 × 600, Binnenmeer mit 1.024 m und Seed 42. Die drei Kamerastufen verwenden dieselbe Verbindung.
+
+| Aufruf mit `LARGE=1` | Tatsächlicher Renderer | Kanalwerte normal / nah / Übersicht |
+| --- | --- | --- |
+| `node tests/context.mjs default` | SwiftShader, Vulkan 1.3.0 | 193 / 218 / 185 |
+| `REQUIRE_NVIDIA=1 node tests/context.mjs vulkan` | NVIDIA, Vulkan 1.4.357 | 197 / 211 / 187 |
+| `LITE=1 REQUIRE_NVIDIA=1 node tests/context.mjs vulkan` | NVIDIA, Vulkan 1.4.357 | 196 / 213 / 189 |
+| `node tests/context.mjs software` | SwiftShader Lite mit Chromium-ICD | 195 / 216 / 185 |
+
+Alle zwölf Wechsel stellten das Bild wieder her. Kein Tastaturereignis wurde während der Sperre abgefangen, kein Spielbefehl und kein Signal gesendet. V löste nach der letzten Wiederherstellung genau einen Bürgerauftrag pro Lauf aus. Der erneute Start in reduzierter Auflösung gelang ebenfalls. Das Bildlimit von 0,1 Hz dient dem Test der Wiederherstellung vor der nächsten regulären Bildfrist. Der Versuch liefert keine Leistungsbewertung.
+
+Die unabhängige WebGPU-Vergleichsszene mit 200 Einheiten lieferte auf NVIDIA 229 und auf SwiftShader 228 Kanalwerte, jeweils null abweichende Bytes und keinen WebGL-Verlust. Reale Treiberabbrüche und die vollständige Spielkarte unter WebGPU bleiben offen.
