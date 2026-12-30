@@ -7,7 +7,7 @@ await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
-  ['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
+  ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu-compositing']})
 
 async function run(lang){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
@@ -47,6 +47,11 @@ async function run(lang){
     await page.mouse.move(650,398,{steps:6})
     await page.mouse.up()
     await page.getByRole('button',{name:/^Hospital/}).click()
+    // Compiling the first placement preview can stall software rendering.
+    // Wait for the browser to process a newer snapshot after hovering the site.
+    await page.mouse.move(280,399)
+    const previewTick=state.tick
+    await wait(()=>state.tick>previewTick,'fresh placement state')
     await page.mouse.click(280,399)
     await wait(()=>hospital()?.buildLeft===0,'construction')
     const {id,x,z}=hospital()
