@@ -28,15 +28,26 @@ export function civilizationEditor(emit,previewCitizens){
   let settings,seat,choice,accept,frame,portraitGroup
   const preview=$('civ-preview'),canvas=$('civ-figures'),age=$('civ-age')
   $('civ-age-label').textContent=say('Vorschauepoche','Preview age')
+  const follow=$('civ-follow')
+  let manualAge
+  $('civ-follow-label').textContent=say('Gewänder vergleichen','Compare costumes')
+  follow.onchange=()=>{
+    if(follow.checked)manualAge=age.value
+    else age.value=manualAge
+    draw()
+  }
   function draw(){
     cancelAnimationFrame(frame)
     if(preview.hidden)return
     $('civ-variants').textContent=say('Andere Bürger','Other citizens')+' · '+(portraitGroup+1)+'/4'
     const heritage=kernel.civ_wardrobe(choice.profile==='AoC',choice.preset)
+    let firstCostume
     for(const option of age.options){
       const specific=kernel.figure_textile(heritage,Number(option.value))
+      if(specific&&!firstCostume)firstCostume=option.value
       option.text=option.dataset.label+(specific?say(' · Gewand',' · Costume'):'')
     }
+    if(follow.checked&&firstCostume)age.value=firstCostume
     frame=requestAnimationFrame(()=>{
       if(!dialog.open)return
       const epoch=Number(age.value)
@@ -58,7 +69,7 @@ export function civilizationEditor(emit,previewCitizens){
       list.scrollTop=0
     }
   }
-  age.onchange=draw
+  age.onchange=()=>{follow.checked=false;draw()}
   $('civ-variants').onclick=()=>{portraitGroup=(portraitGroup+1)%4;draw()}
   dialog.addEventListener('close',()=>cancelAnimationFrame(frame))
   $('civ-points').max=budget
@@ -127,6 +138,7 @@ export function civilizationEditor(emit,previewCitizens){
     $('civ-browse').hidden=custom
     presetsMenu.hidden=custom
     preview.hidden=custom
+    follow.checked=false
     portraitGroup=0
     if(!custom){
       const start=settings.startEpoch||Number($('lobby').querySelector('[name=startEpoch]').value)||3

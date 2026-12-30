@@ -11,15 +11,15 @@ Die historischen Namen ergänzen die bisherigen Spielvorlagen, etwa Auenbund · 
 
 ## Bürger vor dem Start ansehen
 
-Im Dialog **Volk wählen** zeigt die Vorschau drei Bürger in den Farben des gewählten Platzes. **Andere Bürger** wechselt zwischen vier Dreiergruppen. Beim Blättern bleiben Gruppe und Epoche zum Vergleich erhalten. Die **Vorschauepoche** startet mit der eingestellten Startepoche und lässt sich zum Vergleich wechseln. Das ändert weder die Startepoche noch die Boni. Die Vorschau ist auch in der Lobby für die selbst verwalteten Plätze verfügbar. Freie Entwürfe ohne feste Vorlage behalten den Bonus-Editor.
+Im Dialog **Volk wählen** zeigt die Vorschau drei Bürger in den Farben des gewählten Platzes. **Andere Bürger** wechselt zwischen vier Dreiergruppen. Beim Blättern bleiben Gruppe und Epoche zum Vergleich erhalten. Mit **Gewänder vergleichen** zeigt die Vorschau bei jedem Volk die erste Epoche mit eigenem Gewand. Ausschalten bringt dich zur vorherigen Vorschau zurück. Wählst du eine Epoche von Hand, endet der automatische Vergleich. Die **Vorschauepoche** startet mit der eingestellten Startepoche und lässt sich zum Vergleich wechseln. Das ändert weder die Startepoche noch die Boni. Die Vorschau ist auch in der Lobby für die selbst verwalteten Plätze verfügbar. Freie Entwürfe ohne feste Vorlage behalten den Bonus-Editor.
 
-[Deutsche Ansicht](bilder/figuren/auswahl350.jpg) · [Englische Ansicht auf schmalem Bildschirm](bilder/figuren/mobil350.jpg)
+[Gewänder vergleichen](bilder/figuren/vergleich358.jpg) · [Deutsche Ansicht](bilder/figuren/auswahl350.jpg) · [Englische Ansicht auf schmalem Bildschirm](bilder/figuren/mobil350.jpg)
 
 Die Standbilder entstehen lokal bei einem Wechsel der Auswahl. Der Browser nutzt die Spielmodelle und den vorhandenen WebGL-Kontext. Eine eigene Kopie des Stoffmaterials hält die Vorschau vom Kriegsnebel der laufenden Partie unabhängig. Rust ordnet beiden Ansichten dieselben Vorlagen zu. Es werden keine neuen Daten zwischen den Spielern ausgetauscht.
 
 ## Darstellung und Grenzen
 
-Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Jede Vorlage nutzt dieselben zwölf Kombinationen aus Gesichtsform, Haut- und Haarfarbe für Bürger. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für alle 44 Vorlagen gibt es [eigene Gewänder](gewaender.md) in ausgewählten Epochen. Diese sind in der Vorschauepoche mit **Gewand** markiert. Außerhalb dieser Epochen teilen sich die Vorlagen allgemeine Schnitte.
+Die eigene Vorlage kombiniert acht Stofffarben und sechs Schnittvarianten. In frühen Epochen unterscheiden sich Kragen, Schulterüberwurf, Gürtel und Saum. Spätere Mäntel greifen die Farben auf. Rust kombiniert zwölf Gesichtsformen, zwölf Farbvarianten und sechs Frisuren mit oder ohne Bart pro Vorlage anders. Alle Völker haben Zugriff auf die gesamte Palette. Pro Volk gibt es zwölf feste Kombinationen. Die Zuordnung bleibt beim Zoomen und Arbeiten erhalten. Die sechs Körperformen stehen allen Völkern offen. Für alle 44 Vorlagen gibt es [eigene Gewänder](gewaender.md) in ausgewählten Epochen. Diese sind in der Vorschauepoche mit **Gewand** markiert. Außerhalb dieser Epochen teilen sich die Vorlagen allgemeine Schnitte.
 
 Die Spielansicht bekommt nur die eigene vollständige Vorlage. Gegnerische Kontakte behalten die neutralen Figuren mit Teamfarben. So bleiben die gegnerischen Boni verborgen. Auch eigene Entwürfe und Partien ohne Vorlage verwenden die Standardmodelle.
 
@@ -31,7 +31,7 @@ Chromium mit Vulkan auf einer RTX 5070 Ti, 1920 × 1080 Pixel, Mittelmeer 1024 m
 
 ## Prüfung der Vorschau (#324)
 
-`node tests/solo-civ.mjs` prüft alle 44 Vorlagen in der Renaissance, einen Epochenvergleich, beide Dreiergruppen und unveränderte Starteinstellungen. Der Test zählt Farbabstufungen in jedem Bilddrittel. So fällt ein Kriegsnebel auf, der beim ursprünglichen Versuch zwei der drei Bürger als einfarbige Silhouetten darstellte. Die Ansicht wurde in Chromium mit 390 × 800, 960 × 660 und 1280 × 800 Pixeln geprüft.
+`node tests/solo-civ.mjs` prüft alle 44 Vorlagen in der Renaissance, einen Epochenvergleich, alle vier Dreiergruppen und unveränderte Starteinstellungen. Der Test zählt Farbabstufungen in jedem Bilddrittel. So fällt ein Kriegsnebel auf, der beim ursprünglichen Versuch zwei der drei Bürger als einfarbige Silhouetten darstellte. Die Ansicht wurde in Chromium mit 390 × 800, 960 × 660, 1280 × 660 und 1280 × 800 Pixeln geprüft.
 
 `node tests/civilizations.mjs` prüft zwei Clients mit Entwurf und Vorlage, den Wechsel der Vorschauepoche und das Neuladen. Bei 1280 × 800 Pixeln meldete der kurze Test nach dem Neuladen auf der RTX 5070 Ti in beiden Partien 60 FPS. Die Vorschau selbst ist ein Standbild. `node tests/person-epochs-live.mjs` prüft fremde und eigene Figuren in beiden Regelwerken.
 

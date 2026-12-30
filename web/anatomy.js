@@ -74,7 +74,7 @@ function skull(h,profile){
   return [coord(1)*(.956+profile.jaw*bell(h+57,65)),coord(2)+profile.chin*bell(h+90,22),coord(3)]
 }
 
-export function head(skin,hair,id=0,helmet=false){
+export function head(skin,hair,id=0,helmet=false,style=Math.abs(id)%6){
   const {patch,finish}=surface()
   const index=Math.abs(id)%profiles.length,profile=profiles[index],variant=index%6
   const skinTone=color(skin),hairTone=color(hair)
@@ -86,8 +86,8 @@ export function head(skin,hair,id=0,helmet=false){
   const wing=[10.8,9.3,12.4,13.2,9.6,11.3][variant]
   const archHeight=[5.7,6.1,4.2,7.3,6.7,5.1][variant]
   const pink=skinTone.clone().lerp(color(0xbb6554),.33)
-  const beard=variant===0||variant===2||variant===5
-  const tied=variant===3,braided=variant===4,grey=variant===5
+  const beard=style===0||style===2||style===5
+  const tied=style===3,braided=style===4,grey=style===5
 
   function face(x,h){
     const [width,front,back]=skull(h,profile)
@@ -121,7 +121,7 @@ export function head(skin,hair,id=0,helmet=false){
       const edge=-79+.63*a+2*sin(.122*a)+21*ramp(a,54,71)
       const stubble=(1-ramp(h,edge-5,edge+7))*ramp(a,13,28)
       const chin=1-ramp(h,-91,-73)
-      const tint=variant===0 ? .86 : .52
+      const tint=style===0 ? .86 : .52
       pigment.lerp(hairTone,max(stubble,chin)*tint)
     }
     return pigment
@@ -207,9 +207,9 @@ export function head(skin,hair,id=0,helmet=false){
   }
 
   // A swept hair cap follows the skull from a receding temple to the nape.
-  const lift=helmet?2.3:[6,10,8,11,7,5][variant]
+  const lift=helmet?2.3:[6,10,8,11,7,5][style]
   const temple=grey?43:tied||braided?17:28
-  const frontLine=[53,60,67,51,55,77][variant]
+  const frontLine=[53,60,67,51,55,77][style]
   patch(54,12,(u,v)=>{
     const a=TAU*u,t=cos(a)
     const line=blend(-63,frontLine,ramp(t,-.69,.75))-temple*bell(t-.49,.17)
@@ -217,10 +217,10 @@ export function head(skin,hair,id=0,helmet=false){
     const h=blend(line,144.98,1-(1-v)**1.39)
     const [width,front,back]=skull(h,profile)
     // Sweep the locks towards the tied hair, or away from a side part.
-    const sweep=tied?9*sin(a):variant===1?-9:8
+    const sweep=tied?9*sin(a):style===1?-9:8
     const lock=.59*sin(29*a+sweep*v)+.26*cos(17*a+2*v)
     const pad=(3.7+lift*(.84+lock*.52))*(.27+.73*ramp(v,0,.24))*(1-v**4)
-    const x=(width+pad)*sin(a)+lift*(variant>=3?-.8:1.1)*v*v
+    const x=(width+pad)*sin(a)+lift*(style>=3?-.8:1.1)*v*v
     const z=(front+back)*.5+((front-back)*.5+pad)*cos(a)
     const c=hairTone.clone().multiplyScalar(.68+.74*v+.46*lock)
     if(grey)c.lerp(color(0xa6a39b),(.16+.27*bell(t-.08,.4))*(.68+.32*cos(23*a+7*v)))
@@ -258,7 +258,7 @@ export function head(skin,hair,id=0,helmet=false){
       const a=(u-.5)*2.89
       const t=abs(sin(a))
       const top=-69+30*t**2.15+1.6*cos(a*14)
-      const bottom=-103-(variant===0?8:3)+30*t*t
+      const bottom=-103-(style===0?8:3)+30*t*t
       const h=blend(bottom,top,v)
       const clamped=max(-98,h)
       const [w]=skull(clamped,profile)

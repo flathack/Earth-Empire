@@ -71,22 +71,30 @@ try{
     const samples=profile==='EE'?
       [3,6,4,4,4,4,5,6,4,6,6,4,6,8,4,6,7,5,8,4,3]:
       [7,7,4,6,6,5,7,5,6,4,4,6,4,5,4,4,7,7,8,6,7,8,8]
+    const follow=p.locator('#civ-follow')
+    await follow.check()
     for(const [index,epoch] of samples.entries()){
       const preset=index+1
       await p.selectOption('#civ-presets',String(preset))
       const marker=lang==='de'?'Gewand':'Costume'
       assert.ok((await age.locator('option[value="'+epoch+'"]').innerText()).includes(marker))
       assert.ok(!(await age.locator('option[value="1"]').innerText()).includes(marker))
-      await age.selectOption(String(epoch))
+      assert.equal(await age.inputValue(),String(epoch))
       const wearing=await frame()
       assert.ok(wearing.tones.every(n=>n>40),wearing.label)
       if([9,14,19,21].includes(preset))await p.screenshot({path:dir+'/fabric-'+profile+'-'+preset+'.png'})
     }
+    await follow.uncheck()
+    assert.equal(await age.inputValue(),'7')
+    await follow.check()
+    await age.selectOption('1')
+    assert.ok(!await follow.isChecked())
     await age.selectOption('7')
     await p.selectOption('#civ-presets',profile==='EE'?'17':'2')
-    for(const width of [390,960,1280]){
-      await p.setViewportSize({width,height:width===960?660:800})
+    for(const [width,height] of [[390,800],[960,660],[1280,660],[1280,800]]){
+      await p.setViewportSize({width,height})
       assert.ok(await p.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth))
+      assert.ok(await p.evaluate(()=>document.querySelector("#civ-variants").getBoundingClientRect().bottom<=document.querySelector("#civ-note").getBoundingClientRect().top))
       await p.screenshot({path:dir+'/preview-'+profile+'-'+width+'.png'})
     }
     assert.equal(await p.inputValue('[name=startEpoch]'),startAge)

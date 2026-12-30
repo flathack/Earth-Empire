@@ -17,6 +17,25 @@ pub extern "C" fn figure_fit(variant: u32, part: u32) -> f64 {
         .unwrap_or(1.)
 }
 
+// Keep twelve cached citizens per wardrobe. Rotate the assignment of
+// profiles, pigments and hairstyles independently of the six rig sizes.
+// Each rotation is a permutation, so no palette is restricted to a nation.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn figure_feature(heritage: u32, citizen: u32, feature: u32) -> u32 {
+    let n = if (1..=44).contains(&heritage) {
+        heritage - 1
+    } else {
+        0
+    };
+    let slot = citizen % 12;
+    match feature {
+        0 => (slot + n * 5) % 12,         // face
+        1 => (slot + n * 7 + n / 6) % 12, // pigment
+        2 => (slot + n * 5 + n / 12) % 6, // hair and beard
+        _ => 0,
+    }
+}
+
 // Preset IDs follow the original project catalogue. Only apply the cut in
 // its period. In particular do not dress a copper-age start in Inca regalia.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -72,6 +91,24 @@ pub extern "C" fn figure_textile(heritage: u32, epoch: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn wardrobes_mix_every_feature_without_changing_population_or_cache_size() {
+        let mut lineups = std::collections::BTreeSet::new();
+        for n in 1..=44 {
+            let mut lineup = Vec::new();
+            for (feature, count) in [12, 12, 6].into_iter().enumerate() {
+                let mut frequencies = vec![0; count];
+                for id in 0..12 {
+                    let value = figure_feature(n, id, feature as u32);
+                    assert_eq!(value, figure_feature(n, id + 12, feature as u32));
+                    frequencies[value as usize] += 1;
+                    lineup.push(value);
+                }
+                assert_eq!(frequencies, vec![12 / count; count]);
+            }
+            assert!(lineups.insert(lineup));
+        }
+    }
     #[test]
     fn fit_is_bounded_and_textiles_do_not_cross_periods() {
         for i in 0..6 {

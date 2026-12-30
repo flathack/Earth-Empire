@@ -76,8 +76,7 @@ function implement(parts,kind,makeParts){
   parts.profile(0x586069,blade.map(([y,w,d,dz=0])=>[y-.329,w,d,0,z+dz]),10,0,finishes.metal)
 }
 
-// Six variants per selected people. Pigmentation is individual, independent
-// of the chosen people. Dye and cut identify the community across distances.
+// All wardrobes include the full palette. The rig stays tied to the citizen slot.
 const dyes=[0x476879,0xad6d41,0x924337,0x52654d,0x665473,0x317574,0x8b6935,0x525876]
 function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citizen},level){
   const id=face%6
@@ -108,8 +107,11 @@ function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citiz
   ]
   const linen=clergy?(prophet?0x493c6b:0xeee1c4):
     !textile&&heritage&&id%3===0?dye:(cuts[textile]?.palette??fabric[textile])[id%3]
-  const skin=[0xad7754,0xc58a63,0x935e40,0x70442f,0xdbab85,0xa46e46,0x603825,0xe3b48e,0xb47c55,0x865136,0xce946c,0x955d3f][face], leather=0x503321
-  const hair=[0x30231c,0x472e1c,0x251d18,0x1e1713,0x876140,0x51453f,0x211916,0x794329,0x382519,0x241815,0x533529,0x655b51][face]
+  const profile=citizen?kernel.figure_feature(heritage,face,0):face
+  const pigment=citizen?kernel.figure_feature(heritage,face,1):face
+  const haircut=citizen?kernel.figure_feature(heritage,face,2):id
+  const skin=[0xad7754,0xc58a63,0x935e40,0x70442f,0xdbab85,0xa46e46,0x603825,0xe3b48e,0xb47c55,0x865136,0xce946c,0x955d3f][pigment], leather=0x503321
+  const hair=[0x30231c,0x472e1c,0x251d18,0x1e1713,0x876140,0x51453f,0x211916,0x794329,0x382519,0x241815,0x533529,0x655b51][pigment]
   const bronze=0x8e613b
   const makeParts=()=>sectionBuilder(level,skin,hair)
   const torso=makeParts(),shape=torso.profile
@@ -145,7 +147,7 @@ function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citiz
   shape(skin,[[1.395,.085,.075],[1.443,.063,.063,0,-.013],[1.475,.054,.056,0,-.009],
     [1.503,.052,.054,0,-.005],[1.545,.061,.064]],18)
   if(level===0){
-    torso.add(head(skin,hair,face,covered),finishes.skin)
+    torso.add(head(skin,hair,profile,covered,haircut),finishes.skin)
     if(!textile)decorate(shape,soldier?style:{ranged:false},soldier?style.coat:linen,id%2?1:-1)
   }else{
     shape(skin,[
@@ -158,9 +160,9 @@ function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citiz
       shape(skin,[[1.541,.008,.013,s*.078],[1.59,.015,.024,s*.079],[1.61,.004,.014,s*.077]],8)
     }
     shape(hair,[[1.535,.071,.063,0,-.05],[1.63,.089,.094,0,-.025],[1.682,.087,.119,0,-.008],[1.739,.066,.076],[1.76,0,0]],20,.052)
-    if(!covered&&id===3)shape(hair,[[1.62,.02,.02,0,-.116],[1.661,.046,.048,0,-.115],[1.701,.028,.03,0,-.112],[1.705,0,0,0,-.111]],12,.058)
-    if(!covered&&id===4)shape(hair,[[1.623,.091,.102,0,-.021],[1.648,.095,.114,0,-.018],[1.664,.089,.111,0,-.015]],14,.041)
-    if(id===0||id===2||id===5)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.062,.066,0,.04],[1.55,.071,.064,0,.032]],12)
+    if(!covered&&haircut===3)shape(hair,[[1.62,.02,.02,0,-.116],[1.661,.046,.048,0,-.115],[1.701,.028,.03,0,-.112],[1.705,0,0,0,-.111]],12,.058)
+    if(!covered&&haircut===4)shape(hair,[[1.623,.091,.102,0,-.021],[1.648,.095,.114,0,-.018],[1.664,.089,.111,0,-.015]],14,.041)
+    if(haircut===0||haircut===2||haircut===5)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.062,.066,0,.04],[1.55,.071,.064,0,.032]],12)
   }
   if(clergy){
     shape(team,[[1.305,.236,.146],[1.365,.264,.141],[1.414,.222,.12],[1.465,.074,.082]],24,.043)

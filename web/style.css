@@ -263,18 +263,21 @@ footer section{overflow-wrap:anywhere}
 #civ-preview :is(button,select){width:100%;min-width:0;margin:0;padding:7px 8px}
 #civ-preview select{background:#263a30;color:#ffe5ac;border:1px solid #887554;text-overflow:ellipsis}
 #civ-preview button{margin-top:7px}
+#civ-costume{display:flex;align-items:center;gap:6px;margin-top:8px;color:#ffe5ac;cursor:pointer;font-size:13px}
+#civ-follow{accent-color:#e2bf78;width:16px;height:16px;flex-shrink:0;margin:0}
 @media(min-width:960px) and (min-height:660px){
   #civilization[open]:has(#civ-preview:not([hidden])){
     display:grid;width:min(1080px,calc(100vw - 24px));grid-template-columns: minmax(230px,28%) minmax(0,1fr);
-    grid-template-rows:auto auto auto minmax(0,1fr) auto auto;column-gap:24px
+    grid-template-rows:auto auto auto 1fr auto auto;column-gap:24px
   }
   #civilization > :not(#civ-list,#civ-preview){grid-column:1/-1}
   #civ-preview{grid-column:1;align-self:start}
+  #civ-figures{max-width:max(170px,calc(100dvh - 490px));margin-inline:auto}
   #civ-list.preset{grid-column:2;min-height:0;align-content:start}
 }
 @media(max-width:959px),(max-height:659px){
   #civ-preview:not([hidden]){display:grid;grid-template-columns:min(38%,160px) minmax(0,1fr);column-gap:12px;align-items:center}
-  #civ-figures{grid-row:1/4}
+  #civ-figures{grid-row:1/5}
   #civ-age-label{margin:0}
   #civilization[open]:has(#civ-preview:not([hidden])){display:block}
   #civilization #civ-list.preset{overflow:visible}
