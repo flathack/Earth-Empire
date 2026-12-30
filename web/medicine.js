@@ -50,6 +50,10 @@ export function careLabel(rank,lang){
     (lang==='de'?' TP/s':' HP/s')+' · '+kernel.medical_radius(rank)+' m'
 }
 
+export function citizenSpeed(player,rank=medicalRank(player,'citizenSpeed')){
+  return kernel.civ_citizen_speed(player?.civilization?.mask??0,rank)
+}
+
 export function medicalLabel(tech,lang,p){
   if(tech.spaceDockRepair){
     const {rate,radius}=spaceDockRepair({tech:[tech.id]})
@@ -58,7 +62,7 @@ export function medicalLabel(tech,lang,p){
   }
   if(tech.healing)return careLabel(tech.healing,lang)
   if(tech.population)return (lang==='de'?'Bevölkerung':'Population')+' +'+kernel.medical_population(tech.population)
-  if(tech.citizenSpeed)return (lang==='de'?'Bürger':'Citizen')+' · '+(kernel.medical_speed(tech.citizenSpeed)*10).toFixed(2)+' m/s'
+  if(tech.citizenSpeed)return (lang==='de'?'Bürger':'Citizen')+' · '+(citizenSpeed(p,tech.citizenSpeed)*10).toFixed(2)+' m/s'
   const rank=tech.citizenCombat
   return (lang==='de'?'Bürger':'Citizen')+' · '+modified(p,'health',kernel.medical_hp(65,rank))+
     (lang==='de'?' TP · Angriff ':' HP · Attack ')+modified(p,'attack',kernel.medical_attack(rank))

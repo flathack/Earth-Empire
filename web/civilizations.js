@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 and v2. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -13,6 +13,7 @@ export const bonuses=[
   ['price','Ausbildungskosten','Training costs'],
   ['health','Lebenspunkte','Hit points'],
   ['population','Bevölkerung','Population limit'],
+  ['speed','Bewegungstempo','Movement speed'],
 ].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:id===7||id===8}))
 
 export const presets={
@@ -65,15 +66,16 @@ export const presets={
     ['Flussdelta','River Delta'],
   ],
 }
+export const choiceVersion=mask=>kernel.civ_choice_version(mask)
 export const points=mask=>kernel.civ_points(mask)
 export const budget=kernel.civ_budget()
 export const presetChoice=(profile,preset)=>({version:1,profile,preset,mask:kernel.civ_preset(profile==='AoC',preset)})
 function wellFormed(profile,choice){
   if(!choice||Array.isArray(choice)||typeof choice!=='object'||Object.keys(choice).length!==4||
-    choice.version!==1||choice.profile!==profile||!Object.hasOwn(presets,choice.profile)||
+    choice.profile!==profile||!Object.hasOwn(presets,choice.profile)||
     !Number.isInteger(choice.preset)||choice.preset<0||choice.preset>presets[choice.profile].length||
     !Number.isInteger(choice.mask)||choice.mask<1||choice.mask>=2**bonuses.length)return false
-  return true
+  return choice.version===choiceVersion(choice.mask)
 }
 export function soloMode(profile,picks){
   if(!Array.isArray(picks)||picks.length!==2)return null

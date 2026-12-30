@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setup} from './helpers/lobby.js'
 import {settingsFor} from '../web/epochs.js'
-import {validChoice,points,presetChoice,presets} from '../web/civilizations.js'
+import {validChoice,points,presetChoice,presets,choiceVersion} from '../web/civilizations.js'
+import {sail} from '../src/fishing.js'
+import {citizenSpeed,medicalLabel} from '../web/medicine.js'
 import {configure} from '../src/lobby.js'
 import {command,step,createGame} from '../src/sim.js'
 import {harvestCost} from '../web/research.js'
@@ -16,12 +18,12 @@ const pick=(choice,seat)=>({type:'civilization',choice,seat})
 const custom=(profile,mask)=>({profile,version:1,mask,preset:0})
 const find=(game,type,owner=0)=>game.entities.find(e=>e.type===type&&e.owner===owner)
 const run=(game,n)=>{while(n-->0)step(game)}
-function match(profile,startEpoch=3){
+function match(profile,startEpoch=3,first=custom(profile,presetChoice('EE',3).mask)){
   const game=createGame(2,{profile,startEpoch,civilizations:'custom',stock:'deathmatch'})
   const data={game,seats:['a','b'],version:1,lobby:[0,1],roles:['human','human'],choices:[null,null]}
   const room={data,ready:[false,false],clients:new Map([0,1].map(i=>[i,{readyState:1}]))}
   const send=(i,msg)=>assert.equal(configure(room,i,msg,()=>true),undefined)
-  send(0,pick(custom(profile,presetChoice('EE',3).mask)))
+  send(0,pick(first))
   send(1,pick(custom(profile,1)))
   send(0,ready)
   send(1,ready)
@@ -250,4 +252,105 @@ for(const profile of ['EE','AoC'])test(profile+' solo validates two civilization
   const back=await server.connect()
   await back.join({token,solo:true,soloChoices:soloChoices.slice().reverse()})
   assert.deepEqual((await back.state()).game.players[0].civilization,soloChoices[0])
+})
+
+
+test('speed belongs to the civilian surcharge group and has a canonical save version',()=>{
+  let accepted=0
+  for(let mask=0;mask<4096;mask++){
+    const version=mask>=2048?2:1,base=mask&2047
+    const peers=[6,7,8,9].filter(i=>mask&(1<<i)).length
+    const cost=points(base)+(version===2?4+2*peers:0)
+    assert.equal(choiceVersion(mask),version)
+    assert.equal(points(mask),cost)
+    if(cost>0&&cost<=100)accepted++
+    for(const profile of ['EE','AoC']){
+      const settings={profile,civilizations:'custom'},choice={...custom(profile,mask),version}
+      assert.equal(validChoice(settings,choice),cost>0&&cost<=100)
+      assert.ok(!validChoice(settings,{...choice,version:3-version}))
+    }
+  }
+  assert.equal(accepted,2578)
+  assert.equal(points(4096),-1)
+})
+
+for(const profile of ['EE','AoC']){
+  test(profile+' speed applies after endurance and persists through fishing refits, saves and replay',()=>{
+    const choice={...custom(profile,2048),version:2}
+    const data=match(profile,13,choice),{game}=data
+    const send=cmd=>{
+      assert.equal(command(game,0,cmd),null)
+      recordOrder(data,0,data.replay.orders.length+1,cmd)
+    }
+    const p=game.players[0],worker=find(game,'villager')
+    for(let i=0;i<=4;i++){
+      assert.equal(citizenSpeed(p,i),kernel.medical_speed(i)*1.2)
+      if(i)assert.equal(medicalLabel({citizenSpeed:i},'en',p),'Citizen · '+(kernel.medical_speed(i)*12).toFixed(2)+' m/s')
+    }
+    const distance=e=>{
+      const {x,z}=e
+      step(game)
+      return Math.hypot(e.x-x,e.z-z)
+    }
+    send({type:'move',ids:[worker.id],x:-16.23891,z:8.3547})
+    assert.ok(Math.abs(distance(worker)-.36*1.15*1.2)<1e-10)
+    send({type:'build',ids:[worker.id],kind:'dock',x:-12.12345,z:4.23891})
+    run(game,320)
+    const ids=[find(game,'dock').id]
+    send({type:'train',kind:'boat',ids})
+    run(game,60)
+    const boat=find(game,'boat')
+    for(const [level,base] of [.325,.35,.375,.4,.4].entries()){
+      if(level){
+        send({type:'upgrade',kind:'boat',ids})
+        run(game,kernel.boat_upgrade_ticks())
+      }
+      assert.equal(boat.level??0,level)
+      send({type:'move',ids:[boat.id],x:level%2?-12:-40,z:0})
+      assert.ok(Math.abs(distance(boat)-base*1.2)<1e-10)
+      checkSave(structuredClone(data))
+      send({type:'stop',ids:[boat.id]})
+    }
+    assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+    const invalid=structuredClone(data)
+    invalid.game.players[0].civilization.version=1
+    assert.throws(()=>checkSave(invalid),IncompatibleSave)
+    for(const flags of [{transport:true},{warRaft:true}]){
+      const sample=player=>{
+        const ship={x:-12,z:0,owner:0,...flags}
+        sail(ship,{x:-20,z:0},0,{...game,players:[player]})
+        return ship.x
+      }
+      assert.equal(sample(p),sample({...p,civilization:undefined}))
+    }
+  })
+}
+
+for(const profile of ['EE','AoC'])test(profile+' speed choice survives a restart during an active march',async t=>{
+  const host=await setup(t),a=await host.connect()
+  const speed={...custom(profile,2048),version:2},basic=custom(profile,1)
+  const settings={profile,startEpoch:3}
+  const join={type:'join',room:'river',solo:true,settings}
+  await a.reject({...join,soloChoices:[{...speed,version:1},basic]})
+  await a.reject({...join,soloChoices:[{...basic,version:2},basic]})
+  const {token}=await a.join({solo:true,settings,soloChoices:[speed,basic]})
+  const worker=find((await a.state()).game,'villager')
+  a.send({type:'command',seq:1,cmd:{type:'move',ids:[worker.id],x:-40.125,z:12.25}})
+  const marching=s=>find(s.game,'villager').order?.type==='move'
+  await a.state(marching)
+  await a.close()
+  await host.stop()
+  const data=JSON.parse(await host.snapshot())
+  checkSave(data)
+  assert.ok(marching(data))
+  assert.equal(checksum(replay(data.replay,data.game.tick)),checksum(data.game))
+  await host.start()
+  const back=await host.connect()
+  await back.join({token,solo:true})
+  const resumed=await back.state(marching)
+  assert.deepEqual(resumed.game.players[0].civilization,speed)
+  const next=await back.state(s=>s.game.tick>resumed.game.tick)
+  const start=find(resumed.game,'villager'),end=find(next.game,'villager')
+  const stride=Math.hypot(end.x-start.x,end.z-start.z)/(next.game.tick-resumed.game.tick)
+  assert.ok(Math.abs(stride-.432)<1e-8,'resumed stride '+stride)
 })

@@ -228,6 +228,7 @@ pub extern "C" fn boat_step(
     coastal: bool,
     ferry: bool,
     war_raft: bool,
+    civilian_mask: u32,
 ) -> *const f64 {
     use std::cell::Cell;
     thread_local! {static OUTPUT: Cell<[f64;3]>=const {Cell::new([0.;3])};}
@@ -235,7 +236,12 @@ pub extern "C" fn boat_step(
         let speed = if war_raft {
             crate::navy::frigate_speed(level)
         } else {
-            vessel_speed(level, ferry)
+            let base = vessel_speed(level, ferry);
+            if ferry || base == 0 {
+                base
+            } else {
+                crate::civilization::civ_value(civilian_mask, crate::civilization::CIV_SPEED, base)
+            }
         };
         buf.set(if coastal {
             advance(x, z, tx, tz, reach, speed)

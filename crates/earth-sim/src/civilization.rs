@@ -1,7 +1,7 @@
-//! Civilizations v1. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 and v2. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 11] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9];
-const PERCENT: [u32; 11] = [20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15];
+const COST: [u32; 12] = [11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4];
+const PERCENT: [u32; 12] = [20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20];
 const BUDGET: u32 = 100;
 
 const fn picks(ids: &[u32]) -> u32 {
@@ -99,7 +99,7 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
                 spent += 6 * economy;
                 economy += 1;
             }
-            6..=9 => {
+            6..=9 | 11 => {
                 spent += 2 * civilian;
                 civilian += 1;
             }
@@ -107,6 +107,30 @@ pub extern "C" fn civ_points(mask: u32) -> i32 {
         }
     }
     spent as i32
+}
+
+pub const CIV_SPEED: u32 = 11;
+
+/// The new bit is the only change to the choice format. Keep the
+/// canonical v1 encoding for every already representable combination.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_choice_version(mask: u32) -> u32 {
+    if mask >> COST.len() != 0 {
+        0
+    } else if mask & (1 << CIV_SPEED) != 0 {
+        2
+    } else {
+        1
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_citizen_speed(mask: u32, rank: u32) -> f64 {
+    let base = crate::medicine::medical_speed(rank);
+    if mask & (1 << CIV_SPEED) == 0 {
+        return base;
+    }
+    base * (1. + f64::from(civ_percent(CIV_SPEED)) / 100.)
 }
 
 /// Only a preset has a nonzero catalogue number. Zero points is a valid
@@ -178,6 +202,21 @@ pub extern "C" fn civ_value(mask: u32, id: u32, base: u32) -> u32 {
 mod tests {
     use super::*;
     #[test]
+    fn speed_is_a_civilian_pick_after_research() {
+        let speed = 1 << CIV_SPEED;
+        assert_eq!(civ_choice_version(speed - 1), 1);
+        assert_eq!(civ_choice_version(speed), 2);
+        assert_eq!(civ_choice_version(speed << 1), 0);
+        assert_eq!(civ_points(speed), 4);
+        assert_eq!(civ_points(speed | picks(&[6, 9, 10])), 4 + 1 + 3 + 9 + 6);
+        for rank in 0..=4 {
+            let base = crate::medicine::medical_speed(rank);
+            assert_eq!(civ_citizen_speed(speed - 1, rank), base);
+            assert_eq!(civ_citizen_speed(speed, rank), base * 1.2);
+        }
+    }
+
+    #[test]
     fn both_solo_seats_must_use_the_same_mode_and_profile() {
         for expansion in [false, true] {
             let a = civ_preset(expansion, 1);
@@ -204,7 +243,7 @@ mod tests {
             }
         }
         assert!(!civ_valid(2, false, 0, 0));
-        assert_eq!(civ_points(1 << 11), -1);
+        assert_eq!(civ_points(1 << 12), -1);
         assert_eq!(civ_points(picks(&[0, 1, 2])), 11 + 13 + 9 + 18);
         assert_eq!(civ_points(picks(&[6, 7, 8])), 1 + 20 + 25 + 6);
     }

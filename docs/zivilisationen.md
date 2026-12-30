@@ -28,9 +28,22 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 | | Ausbildungszeit | 20 | −10 % |
 | | Ausbildungskosten | 25 | −20 % |
 | | Lebenspunkte | 3 | +30 % |
+| | Bewegungstempo | 4 | +20 % |
 | Allgemein | Bevölkerungsanteil | 9 | +15 % |
 
-Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, innerhalb der zweiten Gruppe zwei. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version 1, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske in Tabellenreihenfolge. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
+Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, innerhalb der zweiten Gruppe zwei. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
+
+## Bewegungstempo
+
+Im eigenen Entwurf unter **Bürger und Fischerboote** den Bonus **Bewegungstempo** wählen. Allein kostet er vier Punkte. Zusammen mit Lebenspunkten sind es neun Punkte einschließlich zwei Punkten Gruppenaufschlag. Der Bonus gilt für alle Bürger und alle fünf Fischerbootstufen. Transporter und Kriegsschiffe behalten ihr Tempo.
+
+![Gespeicherter Entwurf mit Bewegungstempo und Lebenspunkten](bilder/zivilisation-tempo.jpg)
+
+Die [Rust-Regel](../crates/earth-sim/src/civilization.rs) erhöht das Tempo nach der Ausdauerforschung um 20 %. Ohne Forschung steigt die Strecke pro Takt von 0,36 auf 0,432 m, mit Ausdauer III von 0,414 auf 0,4968 m. Beim ersten Fischerboot steigt die Strecke von 0,325 auf 0,39 m. Die letzte Stufe erreicht 0,48 m pro Takt. Das sind Werte der Projektsimulation. Die genaue Kombination mit Ausdauer und Rundung im Original steht noch aus.
+
+Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Das neue Bit 11 ist ausschließlich bei Entwürfen der Version 2 gesetzt. Beim Abwählen wechselt der Editor wieder zu Version 1. Beide Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
+
+Das lokale Grundspielhandbuch nennt die gemeinsame Wirkung in Anhang A auf den gedruckten Seiten 198, 208, 209, 212 und 215. Das Erweiterungshandbuch ergänzt auf Seite 29 eine weitere Vorgabe. Mit den privaten Tabellen unter `local/recherche` prüft `node tools/check-civ-speed.mjs` den Grundpreis, die Wirkung, fünf bzw. sechs Vorkommen und die Verknüpfung der Gruppen 39 und 107 mit allen fünf Fischerbootstufen. Die historischen Vorgaben sind noch nicht als vollständige Kombinationen im Editor verfügbar.
 
 ## Messung und Grenzen
 
@@ -45,8 +58,11 @@ EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/civilizations.tes
 docker compose up --wait --build -d
 GPU=1 node tests/civilizations.mjs
 GPU=1 node tests/solo-civ.mjs
+GPU=1 node tests/civ-speed.mjs
 ```
 
-Der Test prüft 2048 Masken, davon 1343 zulässige, 44 verschiedene Vorgaben, einen Neustart vor dem Spiel und die Replay-Prüfsumme nach 432 Takten. Chromium 161 unter Linux mit Vulkan, RTX 4090 und Ryzen 9 9900X3D, zwei Browserkontexte bei 1280 × 800. Nach dem Neuladen zeigten EE auf Deutsch und AoC auf Englisch je 7/230, 85 TP und 60,0 Bilder/s über 60 Bildintervalle. Der Dialog passte auch bei 390 × 844 in die Breite. Bilder liegen nach dem Lauf in `build/civilizations/`. Ohne GPU-Option läuft der Test mit SwiftShader.
+Der Test prüft alle 4.096 Masken, davon 2.578 zulässige, sowie die 44 Vorgaben. Die bisherigen 1.343 zulässigen Masken bleiben gültig. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
+
+Frühere Messung der Vorgaben mit Chromium 161 unter Linux mit Vulkan, RTX 4090 und Ryzen 9 9900X3D, zwei Browserkontexte bei 1280 × 800. Nach dem Neuladen zeigten EE auf Deutsch und AoC auf Englisch je 7/230, 85 TP und 60,0 Bilder/s über 60 Bildintervalle. Der Dialog passte auch bei 390 × 844 in die Breite. Bilder liegen nach dem Lauf in `build/civilizations/`. Ohne GPU-Option läuft der Test mit SwiftShader.
 
 Das [Handbuch, S. 31–32](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=33) beschreibt die Spielmodi, [Kapitel XIV](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=180) die Kategorien und Rückgabe. Die Zahlen orientieren sich am [Prima-Strategiehandbuch, Custom Civilizations, S. 165–168](https://www.scribd.com/document/488677547/Empire-Earth-Empire-Earth-the-Art-of-Conquest-Prima-Official-EGuide). Die Anzahl folgt [#15](https://github.com/flathack/Earth-Empire/issues/15). Namen, Zusammenstellungen und lokale Speicherplätze im Raum sind eigene Entscheidungen. Andere Einheitengruppen und Live-Spezialkräfte fehlen. Die 23 AoC-Zivilisationskräfte samt Profilisolation gegen EE sind im [deterministischen Erweiterungsmodell](weltraum.md) geprüft. Für die Kombination mit Forschung, Rundung und die historischen Vorgaben steht der Vergleich mit Gold-Edition-Partien noch aus.

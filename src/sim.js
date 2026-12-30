@@ -42,7 +42,7 @@ import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} fr
 import {equip,completeUpgrade,finishImprovements} from './army.js'
 import {specialist,specialists,faithHealth,faithSpeed} from '../web/faith.js'
 import {cast,faithStep,updateClergy} from './faith.js'
-import {medicalRank} from '../web/medicine.js'
+import {medicalRank,citizenSpeed} from '../web/medicine.js'
 import {citizenHealth,strengthen,heal} from './medicine.js'
 import {technologies,techById,available,dockLevel,enabled} from '../web/research.js'
 import {advancement,ageOrder,settingsFor} from '../web/epochs.js'
@@ -665,7 +665,7 @@ function approach(nav,unit,target,reach) {
     dest=waypoint
   }
   const len=distance(unit,dest)
-  let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?kernel.medical_speed(medicalRank(nav.player,'citizenSpeed')):0.36
+  let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?citizenSpeed(nav.player):0.36
   // Earlier replays first applied the machine speed after any attribute purchase.
   if(unit.unit&&(nav.player.improvements||nav.siege>=4&&siegeById.has(unit.unit))){
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)

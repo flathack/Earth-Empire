@@ -1,4 +1,4 @@
-import {bonuses,budget,points,presetChoice,presets,soloMode,validChoice} from './civilizations.js'
+import {bonuses,budget,choiceVersion,points,presetChoice,presets,soloMode,validChoice} from './civilizations.js'
 
 const $=id=>document.getElementById(id)
 const english=document.documentElement.lang==='en'
@@ -84,14 +84,21 @@ export function civilizationEditor(emit){
       refresh()
     }
     list.replaceChildren()
-    for(const [from,to,label] of [[0,6,say('Wirtschaft','Economy')],[6,10,say('Bürger und Fischerboote','Citizens and fishing boats')],[10,11,say('Allgemein','General')]]){
+    // Display groups need not be consecutive in the persistent mask.
+    for(const [ids,label] of [
+      [[0,1,2,3,4,5],say('Wirtschaft','Economy')],
+      [[6,7,8,9,11],say('Bürger und Fischerboote','Citizens and fishing boats')],
+      [[10],say('Allgemein','General')]
+    ]){
       const section=document.createElement('div')
       const heading=document.createElement('h3')
       heading.textContent=label
       section.append(heading)
-      for(const b of bonuses.slice(from,to)){
+      for(const id of ids){
+        const b=bonuses[id]
         const row=button(b[english?'en':'de'],()=>{
-          choice={...choice,mask:choice.mask^(1<<b.id)}
+          const mask=choice.mask^(1<<b.id)
+          choice={...choice,mask,version:choiceVersion(mask)}
           refresh()
         })
         row.value=b.id
