@@ -20,7 +20,7 @@ Das HUD zeigt die effektive Waffenreichweite in Metern. Rust addiert für den Ab
 | Streitwagen | IV | 4 m | 4,35 m | 75 → 58 → 41 |
 | Pferd | VI | 5 m | 5,35 m | 85 → 62 → 39 |
 
-Der Server verrechnet den Treffer im Abschusstakt. Vier Takte später folgt der zweite Schuss. Der Client zeichnet den Pfeil für 135 ms vom animierten Bogen aus entlang einer Parabel. Die Zeitwerte gelten für das aktuelle Flussszenario. Der Vergleich mit vollständigen Gold-Partien steht aus.
+Der Server verrechnet den Treffer im Abschusstakt. Vier Takte später folgt der zweite Schuss. Der Client zeichnet den Pfeil für 135 ms vom [animierten Bogen](modelle.md#bogenauszug-und-pfeilflug) aus entlang einer Parabel. Die Zeitwerte gelten für das aktuelle Flussszenario. Der Vergleich mit vollständigen Gold-Partien steht aus.
 
 `node --test tests/mounted-combat.test.js` prüft den Grenzfall und eine um 0,00001 m größere Distanz samt Replay. `node tests/mounted-combat.mjs` baut am laufenden Server einen Bogenschießplatz, bildet die Truppen aus und vergleicht in EE und AoC die sichtbaren Schüsse und Trefferpunkte zweier Chromium-Clients. `EARTH_URL` legt die Serveradresse fest. Ohne `GPU=1` läuft Chromium mit SwiftShader. Mit `CLOSEUP=1` entstehen Nahaufnahmen der beiden EE-Partien unter `build/mounted-combat/`.
 

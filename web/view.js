@@ -388,8 +388,21 @@ export async function view(canvas,map,onRecovered,measure){
         prev.trotting=prev.step!==undefined&&(prev.x!==e.x||prev.z!==e.z)
         prev.step=state.tick;prev.x=e.x;prev.z=e.z
       }
-      if(e.shot?.tick===state.tick && node.userData.shot?.tick!==state.tick){
-        node.userData.shot={...e.shot,time:recording?.time??performance.now()}
+      const weapon=e.unit&&byId.get(e.unit)
+      if(recording&&!continuous&&weapon?.gear==='bow'){
+        delete node.userData.shot
+        delete node.userData.shotCycle
+      }
+      const launched=e.shot?.tick===state.tick&&node.userData.shot?.tick!==state.tick
+      if(launched)node.userData.shot={...e.shot,time:recording?.time??performance.now()}
+      if(weapon?.gear==='bow'&&(launched||recording&&e.cooldown>0)){
+        // A seek can land between shots. Own cooldown reconstructs the
+        // pose only. Never create an unconfirmed projectile or read enemy orders.
+        const ticks=kernel.reload_ticks(weapon.interval)
+        const tickMs=100/(recording?1:state.settings.speed??1)
+        const elapsed=launched?0:Math.max(0,ticks-e.cooldown)
+        const now=launched?node.userData.shot.time:recording.time
+        node.userData.shotCycle={time:now-elapsed*tickMs,cycle:ticks*tickMs}
       }
       node.children.at(-1).visible=ids.includes(e.id)
       const frame=node.children.at(-2)
@@ -785,7 +798,10 @@ export async function view(canvas,map,onRecovered,measure){
         const aiming=e.order?.target??(game.tick-e.shot?.tick<2?e.shot.target:null)
         if(!moving&&aiming){
           const target=nodes.get(aiming)
-          if(target)node.rotation.y=Math.atan2(target.position.x-e.x,target.position.z-e.z)
+          if(target){
+            const offset=node.userData.seat?.shootAngle??0
+            node.rotation.y=Math.atan2(target.position.x-e.x,target.position.z-e.z)-offset
+          }
         }
         const range=camera.position.distanceTo(node.position)
         detail(node,crowded&&range>21?range*1.65:range,lite)

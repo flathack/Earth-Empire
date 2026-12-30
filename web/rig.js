@@ -7,13 +7,15 @@ const packed=new WeakMap()
 function pack(parts){
   const first=parts[0].geometry
   if(packed.has(first))return packed.get(first)
-  const geometry=mergeGeometries(parts.map(p=>p.geometry.clone().applyMatrix4(p.matrixWorld)))
+  const neck=parts.findIndex(p=>p.name==='archer-neck')
+  const geometry=mergeGeometries(parts.filter(p=>p.isMesh).map(p=>p.geometry.clone().applyMatrix4(p.matrixWorld)))
   const count=geometry.attributes.position.count
   const indices=new Uint16Array(count*4),weights=new Float32Array(count*4)
   const torso=parts[6],armLeft=torso?parts.findIndex((p,i)=>i>6&&p.parent===torso&&p.position.y>.3&&p.position.x<-.1):-1
   const armRight=torso?parts.findIndex((p,i)=>i>6&&p.parent===torso&&p.position.y>.3&&p.position.x>.1):-1
   let offset=0
   for(const [index,part] of parts.entries()){
+    if(!part.isMesh)continue
     const end=offset+part.geometry.attributes.position.count*4
     const positions=geometry.attributes.position
     for(;offset<end;offset+=4){
@@ -21,6 +23,13 @@ function pack(parts){
       weights[offset]=1
       if(index===6){
         const y=positions.getY(offset/4),x=positions.getX(offset/4)
+        if(neck>=0&&y>1.41){
+          const turn=T.MathUtils.smoothstep(y,1.41,1.51)
+          indices[offset+1]=neck
+          weights[offset+1]=turn
+          weights[offset]=1-turn
+          continue
+        }
         const leg=1-T.MathUtils.smoothstep(y,.79,.976)
         const right=T.MathUtils.smoothstep(x,-.048,.048)
         weights[offset]=1-leg
@@ -48,7 +57,7 @@ function pack(parts){
 
 function joints(root){
   const result=[]
-  for(const branch of root.children.slice(0,3))branch.traverse(n=>{if(n.isMesh)result.push(n)})
+  for(const branch of root.children.slice(0,3))branch.traverse(n=>{if(n.isMesh||n.isBone)result.push(n)})
   return result
 }
 

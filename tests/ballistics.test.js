@@ -180,7 +180,10 @@ test('mounted arrows leave the posed bow and follow the arc toward the opposing 
       show(nodes,10+135*f,0)
       assert.deepEqual(transforms(),before)
       const trace=scene.children[0]
-      assert.equal(trace.material.color.getHex(),0x795b43)
+      assert.ok(trace.material.vertexColors)
+      assert.equal(trace.scale.y,source.userData.rider.scale.y)
+      const colours=trace.geometry.attributes.color
+      assert.equal(new Set(Array.from({length:colours.count},(_,i)=>colours.getX(i))).size,3)
       const expected=origin.clone().lerp(aim,f)
       expected.y+=length*f*(1-f)
       assert.ok(trace.position.distanceTo(expected)<1e-8)

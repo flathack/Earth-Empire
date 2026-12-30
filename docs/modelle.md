@@ -59,13 +59,21 @@ Auch nahe einer möglichen Personalaufnahme oder einer fremden Baustelle kann ei
 
 ## Reitermodelle
 
-Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus einzelnen Planken, Speichenräder und zwei Deichseln am Brustgeschirr. Das [Pferd](../web/horse.js) trägt Zaumzeug, Mähne und Satteldecke. Der [Elefant](../web/mounts.js) trägt eine Decke mit Gurten und eine hölzerne Plattform. Hautfarbe und Relief verwenden dieselbe prozedurale Textur. Fell, Hautfalten, Gelenkübergänge und der Bogenauszug brauchen noch Arbeit für realistische Nahaufnahmen.
+Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus einzelnen Planken, Speichenräder und zwei Deichseln am Brustgeschirr. Das [Pferd](../web/horse.js) trägt Zaumzeug, Mähne und Satteldecke. Der [Elefant](../web/mounts.js) trägt eine Decke mit Gurten und eine hölzerne Plattform. Hautfarbe und Relief verwenden dieselbe prozedurale Textur. Fell, Hautfalten und Gelenkübergänge brauchen noch Arbeit für realistische Nahaufnahmen.
 
 ![Drei Reitermodelle im Vergleich](bilder/modelle/reiter.jpg)
 
 [Studioaufnahme](../tests/mounts.mjs) in Chromium 151 mit SwiftShader, 1400 × 650. [Rust](../crates/earth-sim/src/gait.rs) berechnet die Fußbahn in Abhängigkeit von der Schrittphase. Die Darstellung verwendet den zurückgelegten Weg, führt Oberbein, Unterschenkel und Fuß und dreht die Wagenräder passend zur Strecke. Die Standphase gleicht die Bewegung auf ebenem Grund aus. Auf unebenem Gelände werden außerdem die einzelnen Standbeine angepasst. Kleine Beschläge, Nägel und andere Details entfallen beim Herauszoomen ab 24 m oder im reduzierten Modus.
 
 [Modelltests](../tests/mounts.test.js) prüfen unabhängige Posen, Teamfarben, geteilte Geometrie und den Bodenkontakt über einen Schritt. [Szenentests](../tests/mounts-live.mjs) prüfen Auswahl, Gang und Entfernen in EE und AoC. [Netztests](treffer.md#berittene-bogenschützen) prüfen die Schüsse. Mit `CLOSEUP=1 node tests/mounted-combat.mjs` entstehen die Brückenansichten.
+
+### Bogenauszug und Pfeilflug
+
+Die sechs regulären Bogentypen verwenden ein [gemeinsames Skelett](../web/rig.js) mit getrennten Gelenken für den Griff, die Wurfarme, beide Sehnenhälften, den eingelegten Pfeil und die Kopfbewegung. Die Bogenhand hält den Griff. Die Zughand folgt der Pfeilkerbe bis zur Wange. Die Kavallerie schießt seitlich über den Sattel, damit der Bogen am Pferdehals vorbeigeht. Das [Pfeilmodell](../web/arrow.js) mit Spitze, Schaft und drei Federn wird auch im Flug verwendet.
+
+[Rust](../crates/earth-sim/src/archer.rs) steuert den Auszug und berechnet die Position der Bogenspitzen bei gleichbleibender Sehnenlänge. Die Animation richtet sich nach dem bestehenden Nachladeintervall. Bei den sechs Typen sind das vier Simulationstakte, also 400 ms mit einfachem und 200 ms mit doppeltem Spieltempo. Nach dem Lösen schnellt die Sehne während der ersten 14 % zurück. Bei weiter bestehendem Ziel beginnt der nächste Auszug nach 34 % des Intervalls und ist nach 92 % vollständig. Die 60 cm Auszug im lokalen Modell und diese Phasen sind eigene Animationsparameter. Der [direkte Treffer](treffer.md#berittene-bogenschützen) bleibt an das sichtbare Serverereignis gebunden. Beim Sprung innerhalb eines Replays kann die Restzeit bis zum nächsten Schuss die eigene Pose wiederherstellen, ohne einen zusätzlichen Pfeil zu erzeugen.
+
+`node --test tests/archer.test.js tests/ballistics.test.js` prüft alle sechs Typen, beide Hände, Sehnenlänge, Kopfhaltung, den Wechsel der Detailstufe und den Flug ab Griff. `node tests/archer.mjs` rendert am laufenden Server aufgezeichnete Spielzustände für Fuß-, Pferde-, Streitwagen- und Elefantenbogenschützen in Chromium und prüft das Zurückspringen im Replay. Aufnahmen liegen in `build/archer/`. Der Test verwendet ohne `GPU=1` SwiftShader. Der Vergleich auf der RTX 5070 Ti mit Chromium 151 und Vulkan erreichte in der abschließenden Einzelansicht bei 1920 × 1080 über 60 Bildintervalle 60 FPS. Eine Abnahme großer Schlachten steht aus.
 
 ### Bodenkontakt am Hang
 

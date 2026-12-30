@@ -3,7 +3,8 @@ import {gait} from './gait.js'
 import {renderRig} from './rig.js'
 import {surface,finishFor,finishes,decorate,shieldFace} from './garment.js'
 import * as T from 'three'
-import {outfit,uniform,shield,weapon} from './equipment.js'
+import {kernel} from './kernel.js'
+import {outfit,uniform,shield,weapon,bowParts} from './equipment.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {epochStyle} from './epoch-style.js'
 
@@ -215,7 +216,14 @@ function template({soldier,team,id,gear,unit,tool,era=0},level){
       else if(level===0)kit.add(shieldFace(gear,team),finishes.wood)
       const tool=kit.finish()
       tool.position.set(0,-.329,0);lower.add(tool)
+      if(s>0&&gear==='bow')bowParts(tool,unit,makeParts)
     }
+  }
+  if(gear==='bow'){
+    const neck=new T.Bone()
+    neck.name='archer-neck'
+    neck.position.y=.49
+    body.add(neck)
   }
   root.updateMatrixWorld(true)
   root.evict=()=>people.delete(key)
@@ -256,30 +264,74 @@ const down=new T.Vector3(0,-1,0), xAxis=new T.Vector3(1,0,0)
 const direction=new T.Vector3(), pole=new T.Vector3(), elbow=new T.Vector3()
 const hand=new T.Vector3(), inverse=new T.Quaternion()
 function aim(upper,side,tilt,recoil){
-  const fore=upper.children[0]
   const along=side<0?.248:0
   hand.set(.095,.29-along*Math.sin(tilt),.25+along*Math.cos(tilt)-recoil)
+  pole.set(side*.41,-1,-.38)
+  const fore=reach(upper)
+  if(side>0){
+    inverse.multiplyQuaternions(upper.quaternion,fore.quaternion).invert()
+    fore.children[0].quaternion.setFromAxisAngle(xAxis,Math.PI/2+tilt).premultiply(inverse)
+  }
+}
+function reach(upper){
+  const fore=upper.children[0]
   direction.subVectors(hand,upper.position)
   const length=direction.length()
   direction.normalize()
   const proj=(.296**2-.329**2+length**2)/(2*length)
-  pole.set(side*.41,-1,-.38)
   pole.addScaledVector(direction,-pole.dot(direction)).normalize()
   elbow.copy(direction).multiplyScalar(proj).addScaledVector(pole,Math.sqrt(Math.max(0,.296**2-proj**2)))
   upper.quaternion.setFromUnitVectors(down,elbow.normalize())
   inverse.copy(upper.quaternion).invert()
   direction.subVectors(hand,upper.position).applyQuaternion(inverse).sub(fore.position).normalize()
   fore.quaternion.setFromUnitVectors(down,direction)
-  if(side>0){
-    inverse.multiplyQuaternions(upper.quaternion,fore.quaternion).invert()
-    fore.children[0].quaternion.setFromAxisAngle(xAxis,Math.PI/2+tilt).premultiply(inverse)
-  }
+  return fore
 }
 
-export function pose(node,e,ms,moving,ground){
+const vertical=new T.Vector3(0,1,0)
+function drawBow(body,state,phase,aiming,side){
+  const draw=kernel.bow_draw(phase,aiming)
+  const nocked=!!kernel.bow_nocked(phase,aiming)
+  // Fingers stay near the cheek through the release while the string snaps back.
+  const extension=phase<.34?1-T.MathUtils.smoothstep(phase,.14,.34):draw
+  const yaw=-.86*extension
+  // Shoot across the saddle so the lower limb clears the horse's neck.
+  body.rotation.set(0,yaw+side,0)
+  if(state.draw===draw&&state.extension===extension&&state.nocked===nocked)return
+  Object.assign(state,{draw,extension,nocked})
+  const x=.16-.12*extension,y=.24+.28*extension,z=.42+.315*extension
+  const [pull,hold,neck]=body.children
+  neck.rotation.y=-yaw
+  hand.set(x,y,z).applyAxisAngle(vertical,-yaw)
+  pole.set(.45,-1,-.25)
+  const fore=reach(hold),grip=fore.children[0]
+  inverse.multiplyQuaternions(hold.quaternion,fore.quaternion).invert()
+  grip.quaternion.setFromAxisAngle(vertical,-yaw).premultiply(inverse)
+  const {half,brace}=grip.userData
+  const [wood,bottom,top,arrow]=grip.children
+  const depth=brace+(.60-brace)*draw
+  const tip=brace+.11*draw
+  const span=kernel.bow_half_span(half,depth-tip)
+  wood.scale.set(1,span/half,tip/brace)
+  bottom.position.z=top.position.z=arrow.position.z=-depth
+  bottom.rotation.x=Math.atan2(depth-tip,-span)
+  top.rotation.x=Math.atan2(depth-tip,span)
+  // A tiny positive scale avoids singular skin transforms during release.
+  arrow.scale.setScalar(nocked?1:.0001)
+  if(nocked||extension>0){
+    hand.set(x,y,z-brace-(.60-brace)*extension).applyAxisAngle(vertical,-yaw)
+    pole.set(-1,-.65+.95*extension,-.82)
+  }else{
+    hand.set(-.25,-.10,.19)
+    pole.set(-.45,-1,-.5)
+  }
+  reach(pull)
+}
+
+export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.userData.shot){
   const rider=node.userData?.rider
   if(rider){
-    pose(rider,e,ms,false)
+    pose(rider,e,ms,false,undefined,shot)
     if(node.userData.seat?.seated){
       const [left,right]=rider.children
       left.position.set(-.2,.88,0)
@@ -299,6 +351,11 @@ export function pose(node,e,ms,moving,ground){
   const strike=firing?Math.max(0,Math.sin(ms*.00628))**5:0
   const labor=!moving&&!e.order?.returning&&['gather','build','repair'].includes(e.order?.type)
   const state=settings.get(node)
+  if(gear==='bow'){
+    const phase=shot?Math.max(0,ms-shot.time)/(shot.cycle??400):1
+    drawBow(body,state,phase,!!firing,node.userData.shootAngle??0)
+    return
+  }
   const tool=labor&&!gear?(e.order.type!=='gather'?'hammer':e.resource==='wood'?'axe':
     ['stone','iron','gold'].includes(e.resource)?'pick':undefined):undefined
   if(state.spec.tool!==tool){
@@ -335,7 +392,7 @@ export function pose(node,e,ms,moving,ground){
       // Keep the 1.035 m butt above the ground as the hand drops during
       // gait and combat. Tilt around the palm without moving the grip.
       const carry=moving?.6:firing?.33:0
-      const swing=gear==='bow'?.16:gear==='javelin'?strike*1.65:polearm?carry+(1.45-carry)*strike:-.45+strike*2.12
+      const swing=gear==='javelin'?strike*1.65:polearm?carry+(1.45-carry)*strike:-.45+strike*2.12
       tool.rotation.x=-fore.rotation.x-arm.rotation.x-bend+(i?swing:Math.PI/2)
     }
   }

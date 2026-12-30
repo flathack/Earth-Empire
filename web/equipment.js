@@ -1,3 +1,4 @@
+import {arrowGeometry} from './arrow.js'
 // Wearable and hand-held profiles in metres. Weapon shafts point towards
 // local +Y. The rig rotates them into the hands after solving the elbows.
 const leather=0x613b21, brass=0xc19653, iron=0x586069, edge=0xb3b6ae, dark=0x282e2d
@@ -107,15 +108,38 @@ export function shield(shape,gear,team,detailed=false) {
 }
 const PI2=2*Math.PI
 
+// Keep the grip, bending limbs, string halves and nocked arrow on the
+// existing skinned rig so instanced riders can be at different draw phases.
+export function bowParts(grip,unit,makeParts){
+  const half=unit==='longbow'?.87:unit==='composite-bow'?.56:.69
+  const rows=Array.from({length:21},(_,i)=>{
+    const t=i/10-1,r=.023-.014*Math.abs(t)
+    return [t*half,r,r,0,-.235*t*t+(unit==='composite-bow'?.065*t**8:0)]
+  })
+  const stave=makeParts()
+  stave.profile(0x986537,rows,9)
+  const wood=stave.finish()
+  const brace=-rows[0][4]
+  grip.userData={half,brace}
+  grip.add(wood)
+  for(const sign of [-1,1]){
+    const thread=makeParts()
+    thread.profile(0xe4dbba,[[0,.003,.003],[half,.003,.003]],5)
+    const string=thread.finish()
+    string.position.z=-brace
+    string.rotation.x=sign<0?Math.PI:0
+    grip.add(string)
+  }
+  const shaft=makeParts()
+  shaft.add(arrowGeometry(),[.72,0,0])
+  const arrow=shaft.finish()
+  arrow.position.z=-brace
+  arrow.rotation.x=Math.PI/2
+  grip.add(arrow)
+}
+
 export function weapon(shape,gear,unit,team){
   if(gear==='bow'){
-    const h=unit==='longbow'?.87:unit==='composite-bow'?.56:.69
-    const limbs=Array.from({length:21},(_,i)=>{
-      const t=i/10-1,r=.023-.014*Math.abs(t)
-      return [t*h,r,r,0,-.235*t*t+(unit==='composite-bow'?.065*t**8:0)]
-    })
-    shape(0x986537,limbs,9)
-    shape(0xe4dbba,[[-h,.003,.003,0,limbs[0][4]],[h,.003,.003,0,limbs[0][4]]],5)
     shape(leather,[[-.073,.028,.029],[.073,.028,.029]])
   }else if(gear==='crossbow'){
     shape(0x80502f,[[-.22,.034,.054],[.38,.026,.034],[.59,.024,.021]],8)

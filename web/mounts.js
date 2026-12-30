@@ -183,7 +183,7 @@ const builders={
   'chariot-archer':chariot,
   'cavalry-archer':team=>{
     const root=horse(team,1.02)
-    root.userData.riderSeat={y:.47,z:-.04,seated:true,scale:.96,stride:1.36}
+    root.userData.riderSeat={y:.665,z:-.04,shootAngle:.88,seated:true,scale:.96,stride:1.36}
     return root
   },
   'elephant-archer':elephant,
@@ -247,6 +247,7 @@ export function mountedFigure(unit,team,id=0,epoch=3){
   const mount=instance(unit,team,id)
   const seat=mount.userData.riderSeat
   const rider=person(true,team,id,'bow',unit,epoch)
+  rider.userData.shootAngle=seat.shootAngle??0
   rider.position.set(0,seat.y,seat.z)
   rider.scale.setScalar(seat.scale)
   wrapper.userData.rider=rider
