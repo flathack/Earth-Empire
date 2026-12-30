@@ -228,7 +228,7 @@ pub extern "C" fn civ_citizen_speed(mask: u32, rank: u32) -> f64 {
 fn troop_start(object: u32) -> Option<u32> {
     match object {
         207 | 10 | 15 | 16 | 17 => Some(12),
-        11 | 12 | 277 => Some(19),
+        11 | 12 | 277 | 513 | 311 | 2 => Some(19),
         170 | 296 | 96 | 512 | 204 | 121 | 31 | 152 | 150 | 219 | 151 | 28 | 29 | 30 | 673
         | 674 | 676 | 788 | 679 => Some(26),
         // Group 34 selects the sword and Viking families (13 and 45).

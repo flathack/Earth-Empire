@@ -126,12 +126,15 @@ Streitwagenbogenschützen, Elefantenbogenschützen und berittene Bogenschützen 
 | Streitwagenbogenschütze | 48 Holz, 36 Gold | 53 | 225 |
 | Elefantenbogenschütze | 96 Nahrung, 64 Gold | 56 | 750 |
 | Berittener Bogenschütze | 48 Holz, 36 Gold | 53 | 344 |
+| Persische Kavallerie | 44 Nahrung, 44 Gold | 56 | 281 |
+| Karabinier | 56 Nahrung, 52 Gold | 60 | 531 |
+| Dragoner | 56 Nahrung, 52 Gold | 60 | 600 |
 
 Beim Wechsel von Epoche V nach VI kostet die Aufwertung weiterhin je 80 Holz und Gold. Mit einem Lebenspunktrang und dem Lebenspunktebonus wechselt ein voller Streitwagen von 259 auf 395 Lebenspunkte als berittener Bogenschütze. Wer einen bereits bezahlten Streitwagenauftrag nach der Aufwertung abbricht, bekommt bei aktivem Kostenbonus 48 Holz und 36 Gold zurück.
 
 ![Gemischter Entwurf mit 95 Punkten aus zwei Schützengruppen](bilder/zivilisation-reiter.jpg)
 
-Beide lokalen Gold-Archive nennen in der Zivilisationstabelle für Eintrag 21 die Gruppe 18 und den Aufschlagswert 4. Der private Abgleich prüft die sieben Felder von „Cavalry - Ranged“ und die Zugehörigkeit aller zehn regulären Typen am Bogenschießplatz. Weitere Gruppenmitglieder wie Dragoner stehen dort nicht zur Ausbildung. Das Verhalten der Aufschläge, Erstattungen und Rundung im laufenden Original bleibt zu messen.
+Beide lokalen Gold-Archive nennen in der Zivilisationstabelle für Eintrag 21 die Gruppe 18 und den Aufschlagswert 4. Der private Abgleich prüft die sieben Felder von „Cavalry - Ranged“ und die Zugehörigkeit aller zehn regulären Typen am Bogenschießplatz. Die drei weiteren regulären Gruppenmitglieder werden im [Stall](stall.md) ausgebildet. Der Abgleich prüft auch alle zehn Stalltypen. Das Verhalten der Aufschläge, Erstattungen und Rundung im laufenden Original bleibt zu messen.
 
 ## Fernkampfinfanterie
 

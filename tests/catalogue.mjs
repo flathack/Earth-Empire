@@ -11,8 +11,8 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 23 buildings, 90 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 23 buildings, 91 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 23 buildings, 93 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 23 buildings, 94 units, 98 technologies, 15 ages/)
 // These independent fixtures catch accidental changes shared by the Rust
 // auditor and the WASM-backed projection, in particular the AT currency swap.
 for(const cat of source){

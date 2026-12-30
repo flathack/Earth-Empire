@@ -2,7 +2,8 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 
-const dir='build/stable'
+const gallery=process.env.GALLERY==='1'
+const dir=gallery?'build/stable-gallery':'build/stable'
 await mkdir(dir,{recursive:true})
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const timeout=process.env.LITE?90000:33000
@@ -10,16 +11,25 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 
-async function run(profile,lang,epoch){
+const recruits={
+  horseman:{hp:240,attack:17,food:60,gold:60,de:'Reiter',en:'Horseman'},
+  'persian-cavalry':{hp:225,attack:18,food:55,gold:55,de:'Persische Kavallerie',en:'Persian Cavalry'},
+  carabineer:{hp:425,attack:55,food:70,gold:65,de:"Karabinier",en:"Carabineer"},
+  dragoon:{hp:480,attack:65,food:70,gold:65,de:'Dragoner',en:'Dragoon'}
+}
+
+async function run(profile,lang,epoch,unit,buildingHp){
+  const rider=recruits[unit]
+  const prefix=profile+'-'+lang+'-'+(unit==='horseman'?'':unit+'-')
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   page.setDefaultTimeout(timeout)
   const errors=[]
   let game,generation=0,order
   const site=()=>game?.entities.find(e=>e.owner===0&&e.type==='stable')
-  const horse=()=>game?.entities.find(e=>e.owner===0&&e.unit==='horseman')
+  const horse=()=>game?.entities.find(e=>e.owner===0&&e.unit===unit)
   const de=lang==='de'
   const name=de?'Stall':'Stable'
-  const snap=id=>page.screenshot({path:dir+'/'+profile+'-'+lang+'-'+id+'.jpg',quality:94})
+  const snap=id=>page.screenshot({path:dir+'/'+prefix+id+'.jpg',quality:94})
   page.on('pageerror',err=>errors.push(err.message))
   page.on('response',r=>{if(!r.ok()&&r.status()!==304&&/\.svg$/.test(r.url()))errors.push(r.url())})
   page.on('websocket',socket=>{
@@ -49,7 +59,7 @@ async function run(profile,lang,epoch){
       '&lang='+lang+'&stock=deathmatch&startEpoch='+epoch+(process.env.LITE?'&lite=1&fps=2':''))
     await page.locator('#status').getByText(/online/).waitFor()
     await wait(()=>game,'initial state')
-    assert.equal(game.stable,1)
+    assert.equal(game.stable,2)
     assert.equal(game.settings.profile,profile)
     assert.equal(game.players[0].epoch,epoch)
     await page.mouse.move(510,330)
@@ -69,32 +79,51 @@ async function run(profile,lang,epoch){
     await page.mouse.click(280,399)
     await page.locator('#name').getByText(name,{exact:true}).waitFor()
     await wait(()=>site()?.buildLeft===0,'completion')
-    assert.equal(site().hp,1250)
-    const train=offer('horseman')
+    assert.equal(site().hp,buildingHp)
+    const train=offer(unit)
     await train.waitFor()
-    assert.match(await train.textContent(),de?/60 Nahrung .*60 Gold/:/60 Food .*60 Gold/)
-    assert.match(await train.getAttribute('title'),de?/♥ 240 · Angriff 17 .*Bevölkerung 2/:/♥ 240 · Attack 17 .*Population 2/)
+    const price=rider.food+(de?' Nahrung':' Food')+' + '+rider.gold+' Gold'
+    assert.equal(await train.textContent(),rider[lang]+' · '+price)
+    const hint=await train.getAttribute('title')
+    assert.ok(hint.startsWith('♥ '+rider.hp+' · '+(de?'Angriff ':'Attack ')+rider.attack+' · '),hint)
+    assert.ok(hint.endsWith(de?'Bevölkerung 2':'Population 2'),hint)
     assert.match(await train.evaluate(b=>getComputedStyle(b,'::before').backgroundImage),/stable-art\.svg/)
     assert.equal(await page.locator('#relief').getAttribute('data-kind'),'stable')
-    for(const id of ['spear-cavalry','war-elephant'])assert.equal(await offer(id).count(),epoch===4?1:0)
+    const offers={
+      3:['horseman'],
+      4:['horseman','spear-cavalry','war-elephant'],
+      5:['spear-cavalry','cataphract','persian-cavalry'],
+      7:['royal-cuirassier','carabineer'],
+      9:['imperial-cuirassier','dragoon']
+    }
+    const ids=await page.locator('#actions [data-unit][data-command=soldier]').evaluateAll(list=>list.map(b=>b.dataset.unit))
+    assert.deepEqual(ids.sort(),offers[epoch].sort())
     const tick=game.tick
     await snap('offer')
     await wait(()=>game.tick>tick,'current state')
+    if(gallery){
+      await page.locator('#actions [data-command=rally]').click()
+      await page.mouse.click(383,459)
+      await wait(()=>site()?.rally,'rally')
+    }
     await train.click()
-    await wait(()=>site()?.queue.some(job=>job.unit==='horseman'),'training')
+    await wait(()=>site()?.queue.some(job=>job.unit===unit),'training')
     await wait(()=>horse(),'recruit')
     const recruit=horse().id
-    assert.deepEqual([horse().hp,game.players[0].food,game.players[0].gold],[240,14940,9940])
+    assert.deepEqual([horse().hp,game.players[0].food,game.players[0].gold],[rider.hp,15000-rider.food,10000-rider.gold])
+    if(gallery)await wait(()=>Math.hypot(horse().x-site().rally.x,horse().z-site().rally.z)<1,'rally reached')
     generation++
     game=undefined
     await page.reload()
     await wait(()=>site()?.id===id&&horse()?.id===recruit,'restored stable and recruit')
-    assert.deepEqual([site().x,site().z,site().hp,horse().hp],[x,z,1250,240])
+    assert.deepEqual([site().x,site().z,site().hp,horse().hp],[x,z,buildingHp,rider.hp])
     assert.equal(site().queue.length,0)
+    if(gallery)await page.setViewportSize({width:1920,height:1080})
+    const focusX=gallery?(x+horse().x)/2:x,focusZ=gallery?(z+horse().z)/2:z
     const map=page.locator('#map'),box=await map.boundingBox()
-    await map.click({position:{x:box.width*(.5+x/100),y:box.height*(.5+z/100)}})
+    await map.click({position:{x:box.width*(.5+focusX/100),y:box.height*(.5+focusZ/100)}})
     await page.mouse.move(640,350)
-    await page.mouse.wheel(0,-750)
+    await page.mouse.wheel(0,gallery?-970:-750)
     await page.waitForTimeout(process.env.LITE?1400:900)
     const fps=await page.evaluate(()=>new Promise(resolve=>{
       let frames=0,start
@@ -106,10 +135,10 @@ async function run(profile,lang,epoch){
       }
       requestAnimationFrame(measure)
     }))
-    console.log(profile,'1280x800',fps,'rAF/s over 3s')
+    console.log(profile,unit,gallery?'1920x1080':'1280x800',fps,'rAF/s over 3s')
     await snap('restored')
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'stable at',x,z,'horseman and stock verified after training, reload passed')
+    console.log(profile,lang,'stable at',x,z,unit,'and stock verified after training, reload passed')
   }catch(error){
     await snap('error').catch(()=>{})
     throw error
@@ -117,6 +146,11 @@ async function run(profile,lang,epoch){
 }
 
 try{
-  await run('EE','de',3)
-  await run('AoC','en',4)
+  if(!gallery){
+    await run('EE','de',3,'horseman',1250)
+    await run('AoC','en',4,'horseman',1250)
+  }
+  await run('EE','de',5,'persian-cavalry',1875)
+  await run('EE','de',7,'carabineer',1875)
+  await run('AoC','en',9,'dragoon',2500)
 }finally{await browser.close()}

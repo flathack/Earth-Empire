@@ -37,7 +37,7 @@ export function sounds(before,state,player,listener){
   }
   for(const e of now.values()){
     const last=old.get(e.id)
-    if(e.shot?.tick===state.tick&&now.has(e.shot.target))emit(e,e.shot.flight?'cannon':'strike',4)
+    if(e.shot?.tick===state.tick&&now.has(e.shot.target))emit(e,e.shot.flight&&e.unit!=='persian-cavalry'?'cannon':'strike',4)
     if(!last||last.owner!==e.owner)continue
     if(e.owner===player&&e.hp<last.hp)emit(e,'alarm',5)
     if(e.owner===player&&last.buildLeft&&!e.buildLeft)emit(e,'complete',3)

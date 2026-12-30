@@ -23,6 +23,6 @@ hud_people,tools/art/people.png,Earth Empire project with OpenAI ImageGen,genera
 hud_portraits,web/portraits.webp,Earth Empire project,project source,tools/portraits.mjs combines hud_people and renders of twelve buildings and two boats,project asset,UI
 hud_actions,web/action-art.svg,Earth Empire project,project source,command emblems drawn in SVG,original,UI
 hud_build,web/build-art.svg,Earth Empire project,project source,twelve building emblems drawn in SVG,original,UI
-hud_stable,web/stable-art.svg,Earth Empire project,project source,seven cavalry emblems drawn in SVG,original,UI
+hud_stable,web/stable-art.svg,Earth Empire project,project source,ten cavalry emblems drawn in SVG,original,UI
 hud_resources,web/stock-art.svg,Earth Empire project,project source,resource and population emblems drawn in SVG,original,UI
 hud_relief,web/hud-relief.svg,Earth Empire project,project source,selection fallback emblems drawn in SVG,original,UI

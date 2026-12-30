@@ -55,6 +55,9 @@ for(const profile of ['EE','AoC']){
       [sword,4,'spear-cavalry',86,60,60,290,.8],
       [[0,0,3*2**30],4,'spear-cavalry',60,48,48,290,.8],
       [[0,0,2**23],4,'horseman',86,60,60,240,.8,19],
+      [39*2**19,5,'persian-cavalry',56,44,44,281,.96,7],
+      [39*2**19,7,'carabineer',60,56,52,531,.96,7],
+      [39*2**19,9,'dragoon',60,56,52,600,.96,7],
       [39*2**19,4,'war-elephant',96,120,80,600,.5,7]
     ]){
       const {game,data,site,order,issue}=start(profile,epoch,mask,version)
@@ -171,3 +174,35 @@ for(const profile of ['EE','AoC']){
     }
   })
 }
+
+for(const profile of ['EE','AoC'])test(profile+' discounted carabineers refit aboard a ferry at epoch IX',()=>{
+  const {game,data,site,order,issue}=start(profile,8,39*2**19,7)
+  order({type:'build',ids:[3],kind:'barracks',x:-35,z:32})
+  order({type:'build',ids:[4],kind:'dock',x:-12.12345,z:4.23891})
+  tick(game,300)
+  order({type:'train',ids:[own(game,'dock').id],kind:'transport'})
+  tick(game,100)
+  issue('train','carabineer')
+  tick(game,60)
+  const unit=game.entities.at(-1),boat=own(game,'boat'),town=own(game,'town')
+  order({type:'move',ids:[unit.id],x:boat.x,z:5})
+  tick(game,80)
+  order({type:'board',ids:[unit.id],target:boat.id})
+  order({type:'advance',ids:[town.id]})
+  tick(game,town.queue[0].total)
+  assert.equal(boat.passengers[0]?.unit,'carabineer')
+  issue('upgrade','dragoon')
+  assert.deepEqual(site.queue[0].paid,{food:120,gold:120})
+  issue('train','carabineer')
+  tick(game,119)
+  verify(data)
+  assert.equal(boat.passengers[0].unit,'carabineer')
+  tick(game,1)
+  assert.equal(boat.passengers[0].unit,'dragoon')
+  assert.equal(boat.passengers[0].maxHp,600)
+  const job=site.queue[0]
+  assert.deepEqual([job.trainedAs,job.unit,job.total,job.paid],['carabineer','dragoon',60,{food:56,gold:52}])
+  verify(data)
+  issue('cancel','soldier')
+  verify(data)
+})

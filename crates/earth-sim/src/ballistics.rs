@@ -1,7 +1,7 @@
 //! Scenario revision 1. Catalogue object IDs, metres and 10 Hz ticks.
 //! Shell velocity and falloff are provisional pending full-match measurements.
 fn projectile(object: u32) -> bool {
-    explosive(object) || matches!(object, 141 | 107 | 602 | 603 | 101 | 248 | 174)
+    explosive(object) || matches!(object, 513 | 141 | 107 | 602 | 603 | 101 | 248 | 174)
 }
 fn explosive(object: u32) -> bool {
     matches!(
@@ -339,6 +339,20 @@ mod tests {
             })
             .collect();
         assert_eq!(hits, [0, 2]);
+    }
+
+    #[test]
+    fn mounted_throw_is_single_target_and_muskets_hit_immediately() {
+        // Persian Cavalry launches spear 162. Like other projectiles it uses
+        // the scenario flight scale until measured in a reference match.
+        assert_eq!(flight_ticks(513, 5.), 3);
+        assert_eq!(blast_divisor(513, true, true, 0.3, 0.35), 1);
+        assert_eq!(blast_divisor(513, true, true, 0.4, 0.35), 0);
+        assert_eq!(blast_divisor(513, true, false, 0., 0.35), 0);
+        for id in [311, 2] {
+            assert_eq!(flight_ticks(id, 5.), 0);
+            assert_eq!(blast_divisor(id, true, true, 0., 0.35), 0);
+        }
     }
 
     #[test]

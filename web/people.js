@@ -263,9 +263,9 @@ export function detail(node,distance,lite=false){
 const down=new T.Vector3(0,-1,0), xAxis=new T.Vector3(1,0,0)
 const direction=new T.Vector3(), pole=new T.Vector3(), elbow=new T.Vector3()
 const hand=new T.Vector3(), inverse=new T.Quaternion()
-function aim(upper,side,tilt,recoil){
+function aim(upper,side,tilt,recoil,height=.29,x=.095,z=.25){
   const along=side<0?.248:0
-  hand.set(.095,.29-along*Math.sin(tilt),.25+along*Math.cos(tilt)-recoil)
+  hand.set(x,height-along*Math.sin(tilt),z+along*Math.cos(tilt)-recoil)
   pole.set(side*.41,-1,-.38)
   const fore=reach(upper)
   if(side>0){
@@ -288,7 +288,49 @@ function reach(upper){
   return fore
 }
 
-const vertical=new T.Vector3(0,1,0)
+// The launch timestamp belongs to the confirmed attack. A loop driven by
+// wall time would throw extra spears when the rider merely pursues a target.
+function mountedShot(body,unit,shot,ms,ready){
+  const [left,right]=body.children
+  const throwing=unit==='persian-cavalry'
+  const duration=throwing?400:unit==='dragoon'?600:1000
+  const phase=shot&&ms>=shot.time?(ms-shot.time)/(shot.cycle??duration):1
+  const smooth=T.MathUtils.smoothstep
+  if(!throwing){
+    const kick=(1-smooth(phase,.035,.23))*smooth(phase,0,.035)
+    const reset=smooth(phase,.1,.42)*(1-smooth(phase,.54,.88))
+    const lower=ready?reset:smooth(phase,.13,.42)
+    body.rotation.set(.022+lower*.047-.09*kick,0,0)
+    // Sight down the right side of the horse, clearing the ear and mane.
+    const tilt=-.073*kick-.97*lower-.02
+    const height=.405-.144*lower
+    aim(left,-1,tilt,kick*.067,height,.215,.19)
+    aim(right,1,tilt,kick*.067,height,.215,.19)
+    return
+  }
+  // Recover at the hip, draw behind the ear and cast over the right
+  // shoulder. At release the projectile takes over from the grip mesh.
+  const follow=1-smooth(phase,.14,.45)
+  const extend=smooth(phase,0,.14)
+  const cock=ready?smooth(phase,.51,.77)*(1-smooth(phase,.84,1)):0
+  const forward=ready?smooth(phase,.84,1):0
+  const cast=follow+forward
+  body.rotation.set(.08*follow*extend,.19*cock-.12*cast,0)
+  left.rotation.set(-.19,0,-.63)
+  left.children[0].rotation.set(-1.24,0,0)
+  inverse.multiplyQuaternions(left.quaternion,left.children[0].quaternion).invert()
+  left.children[0].children[0].quaternion.setFromAxisAngle(vertical,-1.19)
+    .multiply(shieldAngle).premultiply(inverse)
+  hand.set(.376-.095*cast,.14+.466*cock+.456*cast-.225*follow*extend,
+    .129-.396*cock+.356*cast+.071*follow*extend)
+  pole.set(1,-.38,-.3)
+  const fore=reach(right),tool=fore.children[0]
+  inverse.multiplyQuaternions(right.quaternion,fore.quaternion).invert()
+  tool.quaternion.setFromAxisAngle(xAxis,.37+.91*cock+1.11*cast).premultiply(inverse)
+  tool.scale.setScalar(phase<.48?.0001:1)
+}
+
+const vertical=new T.Vector3(0,1,0),shieldAngle=new T.Quaternion().setFromAxisAngle(xAxis,1.42)
 function drawBow(body,state,phase,aiming,side){
   const draw=kernel.bow_draw(phase,aiming)
   const nocked=!!kernel.bow_nocked(phase,aiming)
@@ -331,7 +373,7 @@ function drawBow(body,state,phase,aiming,side){
 export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.userData.shot){
   const rider=node.userData?.rider
   if(rider){
-    pose(rider,e,ms,false,undefined,shot)
+    pose(rider,e,ms,rider.userData.mountedShooter&&moving,undefined,shot)
     if(node.userData.seat?.seated){
       const [left,right]=rider.children
       left.position.set(-.2,.88,0)
@@ -351,6 +393,10 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
   const strike=firing?Math.max(0,Math.sin(ms*.00628))**5:0
   const labor=!moving&&!e.order?.returning&&['gather','build','repair'].includes(e.order?.type)
   const state=settings.get(node)
+  if(node.userData.mountedShooter){
+    mountedShot(body,state.spec.unit,shot,ms,firing)
+    return
+  }
   if(gear==='bow'){
     const phase=shot?Math.max(0,ms-shot.time)/(shot.cycle??400):1
     drawBow(body,state,phase,!!firing,node.userData.shootAngle??0)

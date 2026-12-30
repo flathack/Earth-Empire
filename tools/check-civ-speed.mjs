@@ -1,3 +1,4 @@
+import {cavalry} from '../web/stable.js'
 import {buildings,buildTicks,buildPrice} from '../web/construction.js'
 import {wonders} from '../web/wonders.js'
 import {buildingHealth} from '../web/building-stats.js'
@@ -53,10 +54,11 @@ for(const profile of ['EE','AoC']){
   const allFields=rows('Bonusfelder'),selections=rows('Zivilisationen')
   for(const [id,group,prefix,size] of [
     ['17','Archers - Foot','archer',5],
-    ['18','Cavalry - Ranged','mounted',3]
+    ['18','Cavalry - Ranged','mounted',6]
   ]){
     const members=objects(groups.get(id))
-    const targets=archery.filter(unit=>members.includes(unit.object))
+    const candidates=[...archery,...cavalry]
+    const targets=candidates.filter(unit=>members.includes(unit.object))
     assert.equal(targets.length,size)
     assert.equal(allFields.filter(r=>r.Gruppe===group).length,fieldsBySlot.length)
     for(const [slot,suffix,stat,label,foot,mounted] of fieldsBySlot){
@@ -75,13 +77,13 @@ for(const profile of ['EE','AoC']){
         assert.equal(preset.WertA,row.WertA)
         assert.equal(preset.WertB,row.WertB)
       }
-      for(const unit of archery){
+      for(const unit of candidates){
         const delta=targets.includes(unit)?bonus.percent:0
         if(stat!==null)assert.equal(kernel.civ_archer_stat(mask,unit.object,stat,100),100+delta)
         else assert.equal(kernel.civ_archer_training(mask,unit.object,slot==='15',100),100-delta)
       }
     }
-    console.log(profile,targets.length,group,'checked against',archery.length,'range units')
+    console.log(profile,targets.length,group,'checked against',candidates.length,'archery and stable units')
   }
   const recruits=[...archery,...roster(profile),...siege]
   const families=new Map(rows('Kampf').map(row=>[Number(row.ObjektID),Number(row.FamilieID)]))

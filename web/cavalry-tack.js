@@ -3,6 +3,7 @@ import * as T from 'three'
 // Riders use the same articulated horse and elephant as the mounted archers.
 // Their trappings are rigid parts of the mount and share its LOD batches.
 export const cavalryGear={
+  'persian-cavalry':'spear',carabineer:'musket',dragoon:'musket',
   horseman:'sword','spear-cavalry':'spear','war-elephant':'spear',
   cataphract:'sword',knight:'spear','royal-cuirassier':'sword','imperial-cuirassier':'sword'
 }
@@ -35,7 +36,7 @@ export function tack(root,unit,team,{finish,loft,cord,oval}){
     return
   }
   const knight=unit==='knight',heavy=knight||unit==='cataphract'
-  const late=unit.endsWith('cuirassier')
+  const guns=cavalryGear[unit]==='musket',late=guns||unit.endsWith('cuirassier')
   // Barding wraps the barrel, with the girth visible forward of the saddle.
   if(heavy){
     const mantle=add(loft([[-.84,.177,.226,-1.167],[-.68,.343,.383,-1.15],[-.38,.374,.39,-1.128],
@@ -53,6 +54,22 @@ export function tack(root,unit,team,{finish,loft,cord,oval}){
         add(cord([[.79*x,1.155+d,-.734],[x,1.124+d,-.39],[x,1.1+d,.03],
           [x,1.113+d,.33],[.82*x,1.14+d,.575]],knight?.016:.012,knight?brass:hide,i>1))
       }
+    }
+    if(unit==='persian-cavalry'){
+      // Braided breast collar and hanging bronze ornaments.
+      add(cord([[s*.276,1.346,.425],[s*.276,1.092,.676],[0,.975,.818]],.021,team))
+      for(let i=1;i<=4;i++){
+        const d=i*.057
+        boss(s*d,.966+d*.37,.844-d*d*1.98,.023)
+      }
+    }
+    if(guns){
+      // A leather valise hangs under each end of the bedroll.
+      const bag=add(loft([[1.1,.07,.092,-.46],[1.16,.104,.129,-.46],
+        [1.32,.102,.136,-.45],[1.371,.077,.113,-.444]],hide))
+      bag.position.x=s*.31
+      add(cord([[s*.309,1.379,-.449],[s*.414,1.325,-.455],[s*.412,1.22,-.46]],.022,0x885735))
+      boss(s*.437,1.242,-.456,.014)
     }
     if(late){
       // Flapped holsters in front of the thighs, folded roll behind the cantle.

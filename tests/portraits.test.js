@@ -79,3 +79,12 @@ test('queued transports and frigates retain separate refit order and cancellatio
   assert.equal(ferryQueue(undefined,0),undefined)
   assert.ok(queue.every(job=>!Object.hasOwn(job,'unit')))
 })
+
+test('stable portraits distinguish javelins, carbines and the promoted dragoon',()=>{
+  const units=['horseman','spear-cavalry','war-elephant','cataphract','knight',
+    'royal-cuirassier','imperial-cuirassier','persian-cavalry','carabineer','dragoon']
+  for(const [index,unit] of units.entries()){
+    const id=portraitId({type:'soldier',unit})
+    assert.equal(portrait(id),"url('/stable-art.svg') "+100*index/9+"% center / 1000% 100% no-repeat")
+  }
+})

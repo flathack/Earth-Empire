@@ -17,6 +17,8 @@ pub extern "C" fn attribute_allowed(version: u32, object: u32) -> bool {
 pub extern "C" fn attribute_profile(object: u32) -> u32 {
     match object {
         11 | 12 | 277 => 45,
+        513 => 68,
+        311 | 2 => 46,
         136 | 138 => 42,
         137 | 139 => 43,
         13 => 44,
@@ -52,6 +54,7 @@ pub extern "C" fn attribute_percent(object: u32, stat: u32) -> u32 {
         (_, 2) => 10,
         (12 | 15 | 19 | 20 | 42..=44 | 62, 3) => 0,
         (_, 3) => 15,
+        (46, 4) | (68, 4 | 6) => 15,
         (42, 5) => 25,
         (62, 5) => 15,
         (15 | 19 | 43 | 44, 4 | 6)
@@ -69,6 +72,11 @@ pub extern "C" fn attribute_factor(object: u32, stat: u32) -> u32 {
         return 0;
     }
     match (attribute_profile(object), stat) {
+        (46, 2) => 110,
+        (46, 4) => 50,
+        (46, _) => 90,
+        (68, 2) => 133,
+        (68, 6) => 67,
         (42 | 43, 2) => 133,
         (42, 5) => 65,
         (42, _) => 125,

@@ -91,7 +91,7 @@ export function createGame(count=2,input,scenario) {
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.heroes=5
-    game.stable=1
+    game.stable=2
     game.siege=5
     game.navy=2
     game.wonders=1
@@ -305,14 +305,14 @@ export function command(game,owner,cmd,chainStart) {
     dock.queue.push({kind:action,paid,left:ticks,total:ticks})
     return null
   }
-  if(units[0]?.type==='stable'&&game.stable!==1)return 'site'
+  if(units[0]?.type==='stable'&&!game.stable)return 'site'
   if(type==='upgrade'){
     const [site]=units
     const hero=isHero(kind)
     if(!p.upgrades||units.length!==1||site.buildLeft||
       (hero?!isTown(site.type):!['barracks','archery','stable','siege'].includes(site.type)))return 'site'
     if(kernel.queue_slot(site.queue.length,false)<0)return 'queue'
-    const unit=hero?nextWarrior(game,owner,isStrategist(kind)?strategists:warriors):productionOptions(game.settings,p,site.type,game.siege??0).upgrade.find(u=>u.id===kind)
+    const unit=hero?nextWarrior(game,owner,isStrategist(kind)?strategists:warriors):productionOptions(game.settings,p,site.type,site.type==='stable'?game.stable:game.siege??0).upgrade.find(u=>u.id===kind)
     if(!unit||unit.id!==kind)return 'epoch'
     if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='upgrade'&&q.unit===kind)))return 'queued'
     const {price,ticks}=unit.upgrade
@@ -339,7 +339,7 @@ export function command(game,owner,cmd,chainStart) {
       if(!game.fishing||!hasWater(game.settings)||!kernel.fishing_boat(p.epoch,game.settings.profile==='AoC',0))return 'epoch'
     }else if(type==='train'&&kind!=='villager'&&p.upgrades){
       const profile=game.settings.profile
-      troop=kind==='soldier'?defaultTroop(profile,p):productionOptions(game.settings,p,site.type,game.siege??0).train.find(u=>u.id===kind)
+      troop=kind==='soldier'?defaultTroop(profile,p):productionOptions(game.settings,p,site.type,site.type==='stable'?game.stable:game.siege??0).train.find(u=>u.id===kind)
       if(!troop)return 'invalid'
     }
     const job = troop?'soldier':type==='train' ? kind : type==='research' ? kind??'research' : type

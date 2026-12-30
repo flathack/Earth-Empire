@@ -24,7 +24,7 @@ for(const [profile,mapType,expected] of starts){
         assert.equal(wonders,1)
         assert.equal(heroes,5)
         assert.equal(siege,5)
-        assert.equal(stable,1)
+        assert.equal(stable,2)
         assert.equal(navy,2)
         assert.equal(forts,4)
         assert.equal(harvest,1)

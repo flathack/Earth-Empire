@@ -1,12 +1,31 @@
 import {arrowGeometry} from './arrow.js'
 import * as T from 'three'
 
+// Local +Y runs from the counterweight to the spearhead. The iron tip is
+// flattened across the blade, a bronze collar joins the ash shaft.
+function spearGeometry(){
+  const profile=[[0,-.8],[.019,-.74],[.019,-.66],[.014,-.66],[.014,.52],
+    [.024,.52],[.024,.59],[.047,.62],[.035,.71],[0,.8]]
+  const shape=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),8)
+  const p=shape.attributes.position,rgb=new Float32Array(p.count*3)
+  const iron=new T.Color(0x9ea6ad),wood=new T.Color(0x9d6943),brass=new T.Color(0xce9b51)
+  for(let i=0;i<p.count;i++){
+    const row=i%profile.length
+    if(row>=7)p.setZ(i,p.getZ(i)*.28)
+    const color=row<3||row>6?iron:row<5?wood:brass
+    color.toArray(rgb,i*3)
+  }
+  shape.setAttribute('color',new T.BufferAttribute(rgb,3))
+  return shape
+}
+
 // Confirmed launches follow fixed ground coordinates. Direct hits use short traces.
 // A shot can only be drawn between two positions in the player's view.
 export function fireEffects(scene,height){
   const pool=[],start=new T.Vector3(),end=new T.Vector3(),axis=new T.Vector3(0,1,0)
   const geometry=new T.CylinderGeometry(.015,.031,1,6)
   const arrow=arrowGeometry().translate(0,-.3615,0)
+  const spear=spearGeometry()
   const arrowMaterial=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   const stone=new T.IcosahedronGeometry(.16,1)
   const stoneMaterial=new T.MeshStandardMaterial({color:0x958779,roughness:.96,flatShading:true})
@@ -56,14 +75,18 @@ export function fireEffects(scene,height){
       const victim=nodes.get(shot.target)
       if(!victim)continue
       const figure=node.userData.rider??node,gear=figure.userData.gear
+      const thrown=!!node.userData.rider&&gear==='spear'&&!!shot.flight
+      const carbine=!!node.userData.rider&&gear==='musket'
       if(node.userData.poseRam)continue
       const release=shot.flight&&node.userData.releasePoint
       if(shot.flight){
         // Reconstruct the muzzle from the fixed launch bearing. The engine
         // may have moved or turned since releasing the stone.
         const dx=shot.x-shot.sx,dz=shot.z-shot.sz
-        const offset=release?Math.min(.9,release.z/(Math.hypot(dx,dz)||1)):0
-        start.set(shot.sx+dx*offset,height(shot.sx,shot.sz)+(release?.y??1.36),shot.sz+dz*offset)
+        const distance=Math.hypot(dx,dz)||1
+        const offset=Math.min(.9,(thrown?.455:release?.z??0)/distance)
+        const side=thrown?.224/distance:0
+        start.set(shot.sx+dx*offset+dz*side,height(shot.sx,shot.sz)+(thrown?2.101:release?.y??1.36),shot.sz+dz*offset-dx*side)
         end.set(shot.x,height(shot.x,shot.z)+.1,shot.z)
       }else{
         // The bow grip is the tool joint on the right forearm. Keep the
@@ -71,6 +94,9 @@ export function fireEffects(scene,height){
         const bow=gear==='bow'&&figure.children[2]?.children[1]?.children[0]?.children[0]
         if(round){
           if(!releases.has(shot))releases.set(shot,node.localToWorld(node.userData.releasePoint.clone()))
+          start.copy(releases.get(shot))
+        }else if(carbine){
+          if(!releases.has(shot))releases.set(shot,node.localToWorld(new T.Vector3(.219,2.003,figure.userData.muzzleZ??.826)))
           start.copy(releases.get(shot))
         }else if(bow){
           if(!releases.has(shot))releases.set(shot,bow.getWorldPosition(new T.Vector3()))
@@ -91,6 +117,10 @@ export function fireEffects(scene,height){
         }
         if(f>=1)continue
       }
+      if(carbine){
+        if(f<.4)puff(start,.36,0xffbc6b,1-f*2.5,true)
+        puff(start,.22+f*.42,0xd4cabe,.64*(1-f)).y+=f*.13
+      }
       const delta=end.sub(start),len=delta.length()
       if(len<.1)continue
       const mat=material(gear==='laser'?0x71e6ff:['stone','sling','bow','crossbow','javelin'].includes(gear)?0x795b43:0xffbe64)
@@ -101,10 +131,10 @@ export function fireEffects(scene,height){
       const trace=pool[n++]
       const shaft=gear==='bow'&&!shot.flight
       trace.visible=true
-      trace.geometry=round?(round==='missile'?missile:round==='shell'?shell:ball):release?stone:shaft?arrow:geometry
-      trace.material=round?(round==='pulse'?material(0x9cebff):round==='ball'?powder:material(0xffbf69)):release?stoneMaterial:shaft?arrowMaterial:mat
+      trace.geometry=round?(round==='missile'?missile:round==='shell'?shell:ball):release?stone:thrown?spear:shaft?arrow:geometry
+      trace.material=round?(round==='pulse'?material(0x9cebff):round==='ball'?powder:material(0xffbf69)):release?stoneMaterial:shaft||thrown?arrowMaterial:mat
       const beam=gear==='laser'
-      if(round||release)trace.scale.setScalar(1)
+      if(round||release||thrown)trace.scale.setScalar(1)
       else if(shaft)trace.scale.setScalar(Math.min(figure.scale.y,len*.5/.723))
       else trace.scale.set(1,beam?len:Math.min(.6,len*.2),1)
       trace.position.copy(start).addScaledVector(delta,beam?.5:f)
@@ -120,6 +150,10 @@ export function fireEffects(scene,height){
         }
         if(round==='pulse')puff(trace.position,.59,0x68eaff,.88,true)
         delta.y+=arc*(1-2*f)*len
+      }else if(thrown){
+        const lift=.56*len
+        trace.position.y+=lift*f*(1-f)
+        delta.y+=lift*(1-2*f)
       }else if(shot.flight||['stone','mortar','bow','sling','javelin'].includes(gear))trace.position.y+=f*(1-f)*len
       if(!shot.flight&&gear==='bow')delta.y+=(1-2*f)*len
       trace.quaternion.setFromUnitVectors(axis,delta.normalize())

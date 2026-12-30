@@ -1,7 +1,7 @@
 import {ferryLabels} from './ferry-labels.js'
 import {frigateLabels} from './frigate-labels.js'
 import {heroes} from './warriors.js'
-const cavalryTiles=['horseman','spear-cavalry','war-elephant','cataphract','knight','royal-cuirassier','imperial-cuirassier']
+const cavalryTiles=['horseman','spear-cavalry','war-elephant','cataphract','knight','royal-cuirassier','imperial-cuirassier','persian-cavalry','carabineer','dragoon']
 const siegeTiles=['siege','ram','heavy-ram','siege-tower','heavy-siege-tower']
 const gunTiles=['basilisk','serpentine','howitzer','paladin','culverin','bronze-cannon','bombard','artillery','colossus','at-57','at-120','thor','hercules']
 const launcherTiles=['catapult','trebuchet','stone-thrower','ballista']

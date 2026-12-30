@@ -2,7 +2,7 @@
 //! Training and promotion use the same 500 ms scale as the archery range.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn stable_available(revision: u32, epoch: u32) -> bool {
-    revision == 1 && (3..=9).contains(&epoch)
+    matches!(revision, 1 | 2) && (3..=9).contains(&epoch)
 }
 
 /// from, to, food, gold, duration, health, attack, reach, interval, speed,
@@ -20,10 +20,22 @@ pub extern "C" fn stable_field(object: u32, field: u32) -> f64 {
             _ => 0.,
         };
     }
+    if object == 2 && field == 16 {
+        return 120.;
+    }
     if field == 16 && matches!(object, 138 | 139 | 236 | 312) {
         return 100.;
     }
     let row: [f64; 16] = match object {
+        513 => [
+            5., 5., 55., 55., 80., 225., 18., 5., 2., 0.8, 0., 0., 2., 42., 14., 2.,
+        ],
+        311 => [
+            7., 9., 70., 65., 86., 425., 55., 4., 5., 0.8, 0., 0., 2., 16., 19., 3.,
+        ],
+        2 => [
+            9., 9., 70., 65., 86., 480., 65., 5., 3., 0.8, 311., 120., 2., 16., 19., 3.,
+        ],
         136 => [
             3., 9., 60., 60., 86., 240., 17., 0.6, 2., 0.8, 0., 0., 2., 49., 15., 0.,
         ],
@@ -52,6 +64,9 @@ pub extern "C" fn stable_field(object: u32, field: u32) -> f64 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn stable_armour(object: u32, weapon: u32) -> u32 {
     match (object, weapon) {
+        (513, 0) => 7,
+        (311, 0) => 20,
+        (2, 0) => 25,
         (136 | 138, 1) => 6,
         (137, 0) => 5,
         (137, 2) | (138, 0) => 2,
@@ -69,6 +84,40 @@ pub extern "C" fn stable_armour(object: u32, weapon: u32) -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn stable_percent(class: u32, family: u32) -> u32 {
     match (class, family) {
+        (7 | 9 | 11 | 12 | 18 | 19 | 36 | 37, 14 | 19) => 0,
+        (2, 14) => 350,
+        (3 | 16 | 23 | 28 | 29, 14) => 200,
+        (4 | 13 | 14 | 33 | 35 | 55, 14) => 150,
+        (10, 14) => 75,
+        (17, 14) => 225,
+        (22 | 26 | 46, 14) => 300,
+        (48 | 49, 14) => 125,
+        (54, 14) => 110,
+        (2, 19) => 400,
+        (3 | 23 | 29, 19) => 200,
+        (5 | 14 | 35, 19) => 150,
+        (17 | 32, 19) => 175,
+        (25, 19) => 70,
+        (26, 19) => 300,
+        (54, 19) => 65,
+        (55, 19) => 75,
+        (16, 3 | 44) => 12,
+        (16, 4) => 50,
+        (16, 9 | 47) => 44,
+        (16, 12) => 65,
+        (16, 13 | 15) => 250,
+        (16, 30) => 20,
+        (16, 36) => 75,
+        (16, 39 | 40) => 150,
+        (16, 49) => 200,
+        (42, 3) => 30,
+        (42, 6 | 36) => 200,
+        (42, 8 | 45) => 50,
+        (42, 10) => 90,
+        (42, 11) => 10,
+        (42, 13 | 15) => 175,
+        (42, 40) => 130,
+        (42, 44) => 40,
         (13, 3) => 33,
         (13, 10) => 170,
         (13, 13 | 45) => 200,
@@ -101,7 +150,7 @@ mod tests {
             assert_eq!(stable_available(1, epoch), (3..=9).contains(&epoch));
         }
         assert!(!stable_available(0, 4));
-        for id in [136, 137, 13, 138, 139, 236, 312] {
+        for id in [136, 137, 13, 138, 139, 236, 312, 513, 311, 2] {
             assert_eq!(stable_field(id, 12), 2.);
             let prev = stable_field(id, 10) as u32;
             if prev != 0 {

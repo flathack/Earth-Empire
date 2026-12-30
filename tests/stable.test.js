@@ -66,3 +66,41 @@ for(const profile of ['EE','AoC']){
     assert.fail('no cavalry')
   })
 }
+
+for(const profile of ['EE','AoC'])for(const [startEpoch,kind] of [[5,'persian-cavalry'],[7,'carabineer'],[9,'dragoon']]){
+  test(profile+' old stable cannot recruit or restore '+kind,()=>{
+    const game=createGame(2,{profile,startEpoch,stock:'deathmatch'})
+    game.stable=1
+    assert.equal(command(game,0,build),null)
+    const site=game.entities.at(-1)
+    for(let i=0;i<200;i++)step(game)
+    const train={type:'train',ids:[site.id],kind}
+    const data={version:1,game,seats:['a','b']}
+    checkSave(data)
+    assert.equal(command(game,0,train),'invalid')
+    game.stable=2
+    assert.equal(command(game,0,train),null)
+    checkSave(data)
+    game.stable=1
+    assert.throws(()=>checkSave(data),IncompatibleSave)
+    game.stable=2
+    while(site.queue.length)step(game)
+    checkSave(data)
+    game.stable=1
+    assert.throws(()=>checkSave(data),IncompatibleSave)
+  })
+
+  test(profile+' computer recruits '+kind+' when starting in epoch '+startEpoch,()=>{
+    const game=createGame(2,{profile,startEpoch,stock:'deathmatch'})
+    let fog=updateVision(game)
+    for(let i=0;i<900;i++){
+      if(i%10===0){
+        for(const order of botCommands(playerView(game,0,fog[0]),0))assert.equal(command(game,0,order),null)
+      }
+      step(game)
+      fog=updateVision(game,fog)
+      if(game.entities.some(e=>e.owner===0&&e.unit===kind))return
+    }
+    assert.fail('missing '+kind)
+  })
+}

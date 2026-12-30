@@ -813,7 +813,7 @@ function refresh(){
     })
     build('barracks')
     if(canBuildRange(p))build('archery')
-    if(game.stable===1&&canBuildStable(p))build('stable')
+    if(game.stable&&canBuildStable(p))build('stable')
     if(kernel.siege_available(game.siege,p.epoch))build('siege')
     if(p.tech&&p.epoch>=3){build('granary');build('farm');build('university')}
     if(game.medicine&&p.epoch>=3)build('hospital')

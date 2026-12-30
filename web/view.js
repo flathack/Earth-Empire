@@ -461,7 +461,8 @@ export async function view(canvas,map,onRecovered,measure){
         }
       }
       const weapon=e.unit&&byId.get(e.unit)
-      if(recording&&!continuous&&(weapon?.gear==='bow'||node.userData.poseRam||node.userData.poseLauncher||node.userData.poseGun)){
+      const shotPose=weapon?.gear==='bow'||e.unit==='persian-cavalry'||e.unit==='carabineer'||e.unit==='dragoon'
+      if(recording&&!continuous&&(shotPose||node.userData.poseRam||node.userData.poseLauncher||node.userData.poseGun)){
         delete node.userData.shot
         delete node.userData.shotCycle
       }
@@ -472,7 +473,7 @@ export async function view(canvas,map,onRecovered,measure){
           state.tick-(node.userData.shot?.tick??-Infinity)
         node.userData.impactTick=state.tick-age
       }
-      if(weapon?.gear==='bow'&&(launched||recording&&e.cooldown>0)){
+      if(shotPose&&(launched||recording&&e.cooldown>0)){
         // A seek can land between shots. Own cooldown reconstructs the
         // pose only. Never create an unconfirmed projectile or read enemy orders.
         const ticks=kernel.reload_ticks(weapon.interval)

@@ -132,7 +132,8 @@ function validLevels(unit,n){
 
 function validStable(game){
   if(game.entities===undefined)return game.stable===undefined
-  const enabled=game.stable===1&&!game.scenario
+  const enabled=(game.stable===1||game.stable===2)&&!game.scenario
+  const allowed=u=>enabled&&game.stable>=u.revision
   if(game.stable!==undefined&&!enabled)return false
   const pending=new Set()
   for(const p of game.players){
@@ -142,11 +143,11 @@ function validStable(game){
       const u=cavalryById.get(id)
       if(!u)continue
       const base=cavalryById.get(u.previous)
-      if(!enabled||!base||unlocked.has(id)||p.epoch<u.from||game.settings.startEpoch>=u.from||
+      if(!allowed(u)||!base||unlocked.has(id)||p.epoch<u.from||game.settings.startEpoch>=u.from||
         base.previous&&game.settings.startEpoch<base.from&&!unlocked.has(base.id))return false
       unlocked.add(id)
     }
-    if(!enabled&&Object.keys(p?.improvements??{}).some(id=>cavalryById.has(id)))return false
+    if(Object.keys(p?.improvements??{}).some(id=>cavalryById.has(id)&&!allowed(cavalryById.get(id))))return false
   }
   for(const site of game.entities){
     const p=game.players[site?.owner]
@@ -159,13 +160,13 @@ function validStable(game){
       const u=cavalryById.get(e?.unit)
       if(!u)continue
       const owner=game.players[e.owner]
-      if(!enabled||!owner||e.type!=='soldier'||!Number.isFinite(e.hp)||e.hp<=0||e.hp>e.maxHp||
+      if(!allowed(u)||!owner||e.type!=='soldier'||!Number.isFinite(e.hp)||e.hp<=0||e.hp>e.maxHp||
         e.maxHp!==combatValue(owner,u,levels(game.settings.profile,owner,u),1,u.hp))return false
     }
     for(const job of Array.isArray(site?.queue)?site.queue:[]){
       const u=cavalryById.get(job?.unit)
       if(!stable&&!u)continue
-      if(!stable||!u||site.buildLeft||site.planned||p.epoch<u.from)return false
+      if(!stable||!u||!allowed(u)||site.buildLeft||site.planned||p.epoch<u.from)return false
       const known=t=>!t.previous||t.from<=game.settings.startEpoch||p.upgrades?.includes(t.id)
       let offer
       if(job.kind==='upgrade'){
@@ -349,6 +350,7 @@ function validProjectiles(game){
     const span=Math.hypot(shot.x-shot.sx,shot.z-shot.sz)
     // A dock can be targeted at the shore, up to 4 m from its 2 m footprint.
     if(!unit||siegeById.has(unit.id)&&!siegeFor(game.siege,game.settings.profile).includes(unit))return false
+    if(unit.object===513&&game.stable!==2)return false
     if(shot.levels!==undefined){
       if(!game.attributes||!validLevels(unit,shot.levels))return false
       const now=levels(game.settings.profile,game.players[shot.owner],unit)

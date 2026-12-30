@@ -1,7 +1,7 @@
 import {warriors,warriorRank,canTrainWarrior,nextWarrior} from '../web/warriors.js'
 import {population} from '../web/population.js'
 import {ferryStats,hasRefits} from '../web/cargo.js'
-import {civilianTraining} from '../web/civilizations.js'
+import {civilianTraining,troopTraining} from '../web/civilizations.js'
 import {expedition,counter,islandOrders,breachTarget} from './expedition.js'
 import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker} from './workforce.js'
@@ -275,7 +275,7 @@ export function botCommands(view,player) {
   // immediately available defenders before starting long civic projects.
   const stable=own.find(e=>e.type==='stable')
   // Establish a second production line after securing the age prerequisites.
-  if(view.stable===1&&town&&!stable&&!building&&!result.length&&!raid&&!crossing&&
+  if(view.stable&&town&&!stable&&!building&&!result.length&&!raid&&!crossing&&
     canBuildStable(p)&&barracks.length>=Math.max(2,required)&&funds.wood>=buildPrice('stable',p).wood+buildPrice('settlement',p).wood&&builders.length&&workers.length>=4&&troops.length>=3){
     const place=siteFor(town,view)
     if(place&&pay('stable',buildPrice('stable',p)))result.push({type:'build',ids:[builders[0].id],kind:'stable',...place})
@@ -323,13 +323,15 @@ export function botCommands(view,player) {
   const troop=fallback?counter(profile,p,enemySoldier,fallback,funds):fallback
   const offers=p.upgrades?barracksOptions(profile,p).upgrade:[]
   const busy=new Set(barracks.flatMap(b=>b.queue.filter(j=>j.kind==='upgrade').map(j=>j.unit)))
-  if(view.stable===1&&stable&&!stable.buildLeft&&!stable.queue.length&&canBuildStable(p)){
-    const options=productionOptions(view.settings,p,'stable')
+  if(view.stable&&stable&&!stable.buildLeft&&!stable.queue.length&&canBuildStable(p)){
+    const options=productionOptions(view.settings,p,'stable',view.stable)
     const upgrade=options.upgrade.find(u=>troops.some(t=>t.unit===u.previous))
-    const rider=options.train.find(u=>u.gear==='spear'&&enemySoldier)??options.train[0]
+    const ranged=options.train.find(u=>u.range>1)
+    const escort=options.train.find(u=>u.gear==='spear'&&u.range<=1&&enemySoldier)??options.train[0]
+    const rider=ranged&&!troops.some(t=>t.unit===ranged.id)?ranged:escort
     if(upgrade&&militaryPurchase('upgrade',upgrade.upgrade.price))
       result.push({type:'upgrade',ids:[stable.id],kind:upgrade.id})
-    else if(rider&&strength<level.limit&&population(view,player).free>=2&&militaryPurchase('soldier',rider.price)){
+    else if(rider&&strength<level.limit&&population(view,player).free>=2&&militaryPurchase('soldier',view.stable===2?troopTraining(p,rider).price:rider.price)){
       result.push({type:'train',ids:[stable.id],kind:rider.id})
       strength++
     }

@@ -151,7 +151,8 @@ export function damage(profile, attackerObjectID, targetObjectID, options = {}) 
   if (!attacker || !target || attacker.attackClass === null) return 0
   const { attack = attacker.power, armor = target.armor[attacker.weapon] ?? 0,
     rounding = 'nearest', morale = 0, moraleLimit = 10 } = options
-  const percent = target.family===41||target.family===48||attacker.attackClass===13&&target.family!==5?
+  const percent = target.family===41||target.family===48||target.family===14||target.family===19||
+    (attacker.attackClass===13||attacker.attackClass===16||attacker.attackClass===42)&&target.family!==5?
     kernel.stable_percent(attacker.attackClass,target.family):attacker.fieldGun||attacker.attackClass===6||attacker.attackClass===10||
     target.family===4||target.family===11||target.family===53
     ? kernel.gun_percent(attacker.attackClass,target.family,targetObjectID)

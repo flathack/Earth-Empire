@@ -1,6 +1,6 @@
 # Einheiten einer Linie verbessern
 
-Eine eigene Einheit aus Kaserne, Bogenschießplatz oder Belagerungswerkstatt einzeln auswählen. Im Menü unter den Bewegungsbefehlen stehen die verfügbaren Attribute, der nächste Rang und die Kosten. **Typ verbessern** bezahlt die gewählte Stufe. Die Anzeige nennt die verbleibende Zeit und die bereits verbrauchten Schritte.
+Eine eigene Einheit aus Kaserne, Bogenschießplatz, Stall oder Belagerungswerkstatt einzeln auswählen. Im Menü unter den Bewegungsbefehlen stehen die verfügbaren Attribute, der nächste Rang und die Kosten. **Typ verbessern** bezahlt die gewählte Stufe. Die Anzeige nennt die verbleibende Zeit und die bereits verbrauchten Schritte.
 
 Ein Beispiel aus der Flusssiedlung in Epoche III. Die erste Lebenspunkte-Stufe für Speerträger kostet 60 Nahrung und 60 Eisen. Nach fünf Spielsekunden haben beide Speerträger 98 statt 85 maximale Lebenspunkte. Ein verwundeter Speerträger mit 50 TP erhält 58 von 98 TP. Seine Nachfolger in der Phalanx haben mit derselben Stufe 178 statt 155 maximale TP.
 
@@ -24,7 +24,7 @@ Beide Belagerungstürme nutzen Profil 34. Lebenspunkte, Tempo, Pfeil- und Stichs
 
 Das Grundspielhandbuch beschreibt auf S. 46, 73 und 103–105 die Wirkung auf bestehende und neue Einheiten, die Übernahme beim Aufwerten und die Gewichtung der Schritte. Ein Rüstungsrang zählt als ein Schritt, ein anderer Rang als zwei. Das Beispiel des Keulenkämpfers ergibt bei der ersten Verbesserung einen zusätzlichen Angriffspunkt.
 
-`node tools/check-attributes.mjs` verknüpft die lokalen Tabellen Kampf und Verbesserungen nach Objekt und Profil. Der Abgleich umfasst 86 Typen im Grundspiel und 89 in der Erweiterung. Die 20 Profilkennungen schließen den Wert null für Helden ohne Verbesserungsmöglichkeit ein. Je Typ stimmen sieben Werte aus F100–F124 und sieben aus F156–F180 mit der [Rust-Implementierung](../crates/earth-sim/src/attributes.rs) überein. Das sind 1.204 bzw. 1.246 Vergleiche. Der Zuordnungstest belegt die Zahlen, die genaue Berechnung im Original bleibt offen.
+`node tools/check-attributes.mjs` verknüpft die lokalen Tabellen Kampf und Verbesserungen nach Objekt und Profil. Der Abgleich umfasst 96 Typen im Grundspiel und 99 in der Erweiterung. Die 26 Profilkennungen schließen den Wert null für Helden ohne Verbesserungsmöglichkeit ein. Je Typ stimmen sieben Werte aus F100–F124 und sieben aus F156–F180 mit der [Rust-Implementierung](../crates/earth-sim/src/attributes.rs) überein. Das sind 1.344 bzw. 1.386 Vergleiche. Der Zuordnungstest belegt die Zahlen, die genaue Berechnung im Original bleibt offen.
 
 **Vorläufige Szenarioregeln** gelten für die folgenden Berechnungen.
 

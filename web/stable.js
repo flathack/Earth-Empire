@@ -8,13 +8,16 @@ const labels=[
   [138,'cataphract','Kataphrakt','Cataphract'],
   [139,'knight','Ritter','Knight'],
   [236,'royal-cuirassier','Königlicher Kürassier','Royal Cuirassier'],
-  [312,'imperial-cuirassier','Kaiserlicher Kürassier','Imperial Cuirassier']
+  [312,'imperial-cuirassier','Kaiserlicher Kürassier','Imperial Cuirassier'],
+  [513,'persian-cavalry','Persische Kavallerie','Persian Cavalry',2],
+  [311,'carabineer','Karabinier','Carabineer',2],
+  [2,'dragoon','Dragoner','Dragoon',2]
 ]
-export const cavalry=labels.map(([object,id,de,en])=>{
+export const cavalry=labels.map(([object,id,de,en,revision=1])=>{
   const field=i=>kernel.stable_field(object,i)
   const previous=labels.find(([key])=>key===field(10))?.[1]??null
   const cost=field(11)
-  return {id,object,de,en,gear:object===13||field(15)===2?'spear':'sword',from:field(0),to:field(1),
+  return {id,object,de,en,revision,gear:field(15)===3?'musket':object===13||field(15)===2?'spear':'sword',from:field(0),to:field(1),
     price:{food:field(2),gold:field(3)},ticks:field(4),hp:field(5),attack:field(6),
     range:field(7),interval:field(8),speed:field(9),population:field(12),previous,
     upgrade:previous?{price:{food:cost,gold:cost},ticks:field(16)}:null}

@@ -9,7 +9,7 @@ export function outfit(gear,unit,team){
   const ranged=firearms.has(gear)||gear==='crossbow', early=['club','stone','log'].includes(gear)||unit==='barbarian'
   const futuristic=gear==='laser', plated=['sword','axe','pike','halberd'].includes(gear)
   const period=ranged&&(gear==='musket'||gear==='cannon'||['sharpshooter','partisan'].includes(unit))
-  const suit=unit==='elite-guard'?0x733727:unit==='sharpshooter'?0x475137:futuristic?(unit==='watchman'?0xb8b8b2:unit==='guardian'?0x48576a:0x303d46):
+  const suit=unit==='dragoon'?0x30483e:unit==='carabineer'?0x793d2b:unit==='elite-guard'?0x733727:unit==='sharpshooter'?0x475137:futuristic?(unit==='watchman'?0xb8b8b2:unit==='guardian'?0x48576a:0x303d46):
     period?(unit==='arquebus'?0x865435:0x4b4d57):
     unit==='doughboy'?0x817455:unit==='marine'?0x58664e:0x5c5a41
   return {ranged,period,early,plated,futuristic,
@@ -125,6 +125,52 @@ export function uniform(shape,style,gear,unit,team){
 // Forward is +Z. The two open cheek guards frame the face and the
 // chamfered lip of the helmet clears the nose on every detail level.
 function riderArmour(shape,unit,team){
+  if(unit==='persian-cavalry'){
+    // Soft felt tiara, folded neck flaps and a patterned wool waist sash.
+    shape(0xcbb087,[[1.618,.126,.142],[1.743,.112,.129],[1.826,.08,.096,0,-.038],
+      [1.841,.057,.077,0,-.096],[1.844,.006,.012,0,-.191]],22,.045)
+    for(const s of [-1,1]){
+      shape(0xb09671,[[1.399,.031,.067,s*.083,-.048],[1.501,.032,.097,s*.093,-.059],
+        [1.648,.031,.089,s*.093,-.04]],12,.05)
+    }
+    for(const [y,w,d] of [[1.63,.133,.146],[1.035,.199,.15]]){
+      shape(team,[[y,w,d],[y+.062,w-.005,d-.005]],24,.04)
+      for(const h of [0,.054])shape(brass,[[y+h,w+.005,d+.005],[y+h+.006,w+.005,d+.005]],24)
+    }
+    for(let i=0;i<5;i++){
+      const y=1.1+.055*i,w=.196+i*.01
+      shape(i%2?0x885c31:0x9f7542,[[y,w+.005,.161],[y+.054,w,.149]],24,.024)
+    }
+    shape(team,[[1.363,.247,.155],[1.412,.2,.125],[1.454,.104,.109]],24,.04)
+    return
+  }
+  if(unit==='carabineer'||unit==='dragoon'){
+    const dragoon=unit==='dragoon'
+    // Broad-brimmed felt cap for the early rider. A brass-crested cavalry
+    // helmet with a swept horsehair tail distinguishes the later regiment.
+    if(dragoon){
+      shape(iron,[[1.626,.127,.148],[1.716,.114,.132],[1.778,.073,.087],[1.79,0,0]],24)
+      shape(leather,[[1.618,.13,.109,0,.074],[1.636,.119,.092,0,.072]],18)
+      shape(brass,[[1.63,.13,.146],[1.682,.127,.14]],22)
+      shape(brass,[[1.678,.019,.139],[1.77,.026,.13,0,-.021],[1.856,.021,.095,0,-.055]],12)
+      shape(0x282320,[[1.409,.014,.026,0,-.187],[1.62,.052,.04,0,-.172],
+        [1.79,.042,.063,0,-.154],[1.864,.036,.091,0,-.079],[1.89,.001,.006,0,-.044]],14)
+    }else{
+      shape(0x393126,[[1.628,.209,.204],[1.651,.208,.204],[1.656,.116,.135],
+        [1.769,.104,.114],[1.785,.083,.093],[1.795,0,0]],24,.036)
+      shape(team,[[1.657,.121,.137],[1.699,.117,.13]],24)
+      shape(0xdac6a0,[[1.675,.019,.037,-.107],[1.796,.025,.089,-.135,-.054],
+        [1.873,.011,.061,-.136,-.185],[1.892,0,0,-.151,-.232]],12,.12)
+    }
+    for(const s of [-1,1]){
+      shape(0xdac6a0,[[1.02,.024,.016,-.14*s,.078],[1.219,.031,.014,0,.151],
+        [1.365,.029,.017,.127*s,.121],[1.424,.031,.026,.166*s,.068]],8)
+      shape(team,[[1.36,.063,.098,.199*s],[1.406,.066,.094,.199*s],[1.44,.032,.054,.184*s]],14)
+    }
+    shape(team,[[1.407,.126,.112],[1.462,.099,.093]],18)
+    shape(brass,[[1.181,.038,.019,0,.151],[1.251,.038,.019,0,.151]],8)
+    return
+  }
   const ancient=['horseman','spear-cavalry','war-elephant'].includes(unit)
   const knight=unit==='knight',late=unit?.endsWith('cuirassier')
   const imperial=unit==='imperial-cuirassier'
@@ -220,7 +266,13 @@ export function bowParts(grip,unit,makeParts){
 }
 
 export function weapon(shape,gear,unit,team){
-  if(gear==='bow'){
+  if(unit==='persian-cavalry'){
+    // Balanced throwing spear with a leather grip and leaf-shaped point.
+    shape(0x925f35,[[-.753,.016,.016],[.761,.014,.014]],9)
+    shape(leather,[[-.093,.02,.02],[.103,.019,.019]],9)
+    shape(brass,[[-.758,.018,.018],[-.719,.018,.018]],9)
+    shape(edge,[[.731,.017,.017],[.781,.018,.015],[.81,.036,.009],[.943,0,0]],6)
+  }else if(gear==='bow'){
     shape(leather,[[-.073,.028,.029],[.073,.028,.029]])
   }else if(gear==='crossbow'){
     shape(0x80502f,[[-.22,.034,.054],[.38,.026,.034],[.59,.024,.021]],8)
@@ -263,7 +315,7 @@ export function weapon(shape,gear,unit,team){
     // The trigger hand is the origin. Negative local Z points up when aimed.
     const tube=['launcher','mortar','cannon'].includes(gear)
     const long=gear==='musket'||unit==='sniper'||unit==='sharpshooter'
-    const length=unit==='stinger'?.93:unit==='heavy-mortar'?.809:unit==='grenade-launcher'?.458:long?1.01:tube?.67:.566
+    const length=unit==='carabineer'?.703:unit==='dragoon'?.826:unit==='stinger'?.93:unit==='heavy-mortar'?.809:unit==='grenade-launcher'?.458:long?1.01:tube?.67:.566
     const finish=gear==='laser'?0x677886:gear==='musket'?leather:dark
     const radius=unit==='heavy-mortar'?.078:unit==='grenade-launcher'?.043:tube?.063:gear==='laser'?.042:.014
     if(!tube){
@@ -276,6 +328,13 @@ export function weapon(shape,gear,unit,team){
       [length,radius,radius,0,-.094]],12)
     shape(dark,[[length-.048,radius+.009,radius+.009,0,-.094],
       [length+.006,radius+.009,radius+.009,0,-.094],[length+.006,0,0,0,-.094]],12)
+    if(unit==='carabineer'||unit==='dragoon'){
+      // Fore-end bands, side lock, cock and ramrod.
+      for(const y of [.196,length*.642])shape(brass,[[y,.032,.042,0,-.069],[y+.016,.032,.042,0,-.069]],12)
+      shape(iron,[[-.052,.008,.021,.03,-.065],[.081,.008,.021,.03,-.065]],8)
+      shape(iron,[[-.014,.012,.014,.034,-.077],[.004,.012,.023,.034,-.121],[.037,.012,.013,.034,-.131]],8)
+      shape(edge,[[.1,.006,.006,0,-.029],[length-.044,.006,.006,0,-.065]],6)
+    }
     if(tube){
       shape(gear==='cannon'?leather:0x5b603e,[[-.249,radius+.011,radius+.011,0,-.094],[.363,radius+.011,radius+.011,0,-.094]])
       for(const y of [-.244,.031,.33])shape(dark,[[y,radius+.016,radius+.016,0,-.094],[y+.021,radius+.016,radius+.016,0,-.094]])

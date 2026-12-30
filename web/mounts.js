@@ -284,6 +284,10 @@ export function mountedFigure(unit,team,id=0,epoch=3){
   const seat=mount.userData.riderSeat
   const rider=person(true,team,id,gear??'bow',unit,epoch)
   rider.userData.shootAngle=seat.shootAngle??0
+  // Only ranged units use the shot cycle and two-link grip solver.
+  const shooting=gear==='musket'||unit==='persian-cavalry'
+  if(shooting)rider.userData.mountedShooter=true
+  if(gear==='musket')rider.userData.muzzleZ=unit==='dragoon'?.944:.826
   rider.position.set(0,seat.y,seat.z)
   rider.scale.setScalar(seat.scale)
   wrapper.userData.rider=rider
@@ -295,7 +299,7 @@ export function mountedFigure(unit,team,id=0,epoch=3){
   const footing=mountSupport(mount)
   let settled=false,lastY,lastYaw,lastGround
   wrapper.userData.poseMount=(node,e,ms,moving,ground)=>{
-    if(gear)ride(rider,e,ms,moving,gear,heavy)
+    if(gear&&!shooting)ride(rider,e,ms,moving,gear,heavy)
     const motion=node.userData.mount
     const {x,y,z}=node.position
     if(!moving&&settled&&x===lastX&&y===lastY&&z===lastZ&&node.rotation.y===lastYaw&&ground===lastGround){

@@ -283,7 +283,7 @@ for(const profile of ['EE','AoC'])test(profile+' all paid land successors transf
     assert.ok(trained.every(e=>e.hp===max&&e.maxHp===max))
     checked++
   }
-  assert.equal(checked,profile==='EE'?38:39)
+  assert.equal(checked,profile==='EE'?39:40)
 })
 
 for(const profile of ['EE','AoC'])test(profile+' mounted v2 health, costs, independent lines and legacy rejection',()=>{
