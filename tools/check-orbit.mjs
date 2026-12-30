@@ -22,7 +22,7 @@ try{
   const {traces,meta}=await page.evaluate(async({exampleData,kernelData})=>{
     const decode=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0))
     const {instance:{exports:ex}}=await WebAssembly.instantiate(decode(exampleData))
-    const traces=[0,1,2].map(mode=>{
+    const traces=[0,1,2,3].map(mode=>{
       const ptr=ex.orbit_trace(mode)
       return Array.from({length:121},(_,t)=>Array.from(new Uint32Array(ex.memory.buffer,ptr+32*t,8)))
     })
@@ -87,7 +87,16 @@ try{
   assert.ok(traces[2].every(row=>row[2]===0))
   assert.deepEqual([54,55,65,75,85].map(t=>traces[2][t][5]),[220,195,170,145,120])
 
-  assert.equal(meta.version,2)
+  // Mode 3: the two ships are 9.5 m from their own dock, outside base repair.
+  for(const [tick,disabled,first,second,hpA,hpB,goldA,goldB] of traces[3]){
+    assert.deepEqual([disabled,first,second],[
+      Number(tick>=49&&tick<119),Number(tick>=119),Number(tick>=99)
+    ])
+    assert.deepEqual([hpA,hpB],[tick<120?120:128,120+8*Math.max(0,Math.floor(tick/10)-9)])
+    assert.deepEqual([goldA,goldB],[1750,tick<49?1750:1500])
+  }
+
+  assert.equal(meta.version,3)
   assert.equal(meta.powers.length,23)
   for(const p of meta.powers){
     assert.deepEqual(p.ee,[0,0,0,0,0],`EE preset ${p.id}`)
@@ -114,5 +123,6 @@ try{
   })
   console.log('orbit digital+isolation',traces[0].length,'matching ticks',browser.version())
   console.log('orbit space-age',traces[1].length,'matching ticks',browser.version())
+  console.log('orbit repair projects',traces[3].length,'matching ticks',browser.version())
   console.log('orbit passengers',traces[2].length,'matching ticks',browser.version())
 }finally{await browser.close()}

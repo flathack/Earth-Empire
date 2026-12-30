@@ -220,6 +220,53 @@ fn trace_passengers() -> Trace {
     })
 }
 
+/// Mode 3: disable one hospital and replace its opponent just before completion.
+fn trace_repair_projects() -> Trace {
+    let mut s = Sector::new(true, 15, 20).unwrap();
+    s.assign_civ(1, 14).unwrap();
+    let hospital = s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    s.add(0, Hospital, [-34., 10.], 900).unwrap();
+    let other = s.add(1, Hospital, [34., 0.], 900).unwrap();
+    let ninja = s.add(1, CyberNinja, [-33., 0.], 100).unwrap();
+    let ships = [0, 1].map(|owner| {
+        let side = if owner == 0 { -1. } else { 1. };
+        let dock = s.add(owner, SpaceDock, [side * 16., 0.], 1200).unwrap();
+        let ship = s.build_ship(dock, SpaceCorvette).unwrap();
+        s.relocate(ship, [side * 6.5, 0.]).unwrap();
+        s.hurt(ship, 100).unwrap();
+        s.research_space_dock_repair(owner).unwrap();
+        ship
+    });
+    std::array::from_fn(|i| {
+        if i > 0 {
+            s.step();
+        }
+        if i == 49 {
+            s.activate_power(
+                1,
+                PowerOrder::CyberNinja {
+                    ninja,
+                    target_building: hospital,
+                },
+            )
+            .unwrap();
+            s.hurt(other, 900).unwrap();
+            s.add(1, Hospital, [34., 0.], 900).unwrap();
+            s.research_space_dock_repair(1).unwrap();
+        }
+        [
+            s.tick() as u32,
+            u32::from(s.tick() < s.get(hospital).unwrap().disabled_until),
+            u32::from(s.space_dock_repair_unlocked(0)),
+            u32::from(s.space_dock_repair_unlocked(1)),
+            s.get(ships[0]).unwrap().hp,
+            s.get(ships[1]).unwrap().hp,
+            s.stock(0).unwrap().gold,
+            s.stock(1).unwrap().gold,
+        ]
+    })
+}
+
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
 pub extern "C" fn orbit_trace(mode: u32) -> *const u32 {
@@ -231,6 +278,7 @@ pub extern "C" fn orbit_trace(mode: u32) -> *const u32 {
             0 => trace_digital_and_isolation(),
             1 => trace_space_age(),
             2 => trace_passengers(),
+            3 => trace_repair_projects(),
             _ => return std::ptr::null(),
         };
         out.as_ptr().cast()
@@ -241,4 +289,5 @@ fn main() {
     println!("{:?}", trace_digital_and_isolation());
     println!("{:?}", trace_space_age());
     println!("{:?}", trace_passengers());
+    println!("{:?}", trace_repair_projects());
 }

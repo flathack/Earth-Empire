@@ -1292,3 +1292,72 @@ fn docked_fighter_cannot_activate_a_power_before_launch() {
     s.carrier_launch(carrier, unit).unwrap();
     s.activate_power(0, order).unwrap();
 }
+
+#[test]
+fn sabotaging_the_research_hospital_pauses_only_its_own_project() {
+    let mut s = Sector::new(true, 15, 20).unwrap();
+    s.assign_civ(1, 14).unwrap();
+    let hospital = s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    s.add(0, Hospital, [-34., 10.], 900).unwrap();
+    s.add(1, Hospital, [34., 0.], 900).unwrap();
+    let ninja = s.add(1, Role::CyberNinja, [-33., 0.], 100).unwrap();
+    s.research_space_dock_repair(0).unwrap();
+    s.research_space_dock_repair(1).unwrap();
+    let paid = s.stock(0);
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS - 1);
+    s.activate_power(
+        1,
+        PowerOrder::CyberNinja {
+            ninja,
+            target_building: hospital,
+        },
+    )
+    .unwrap();
+    s.step();
+    assert!(s.space_dock_repair_unlocked(1));
+    assert!(!s.space_dock_repair_unlocked(0));
+    assert_eq!(s.research_space_dock_repair(0), Err(Busy));
+    advance(&mut s, 68);
+    assert!(!s.space_dock_repair_unlocked(0));
+    s.step();
+    assert!(s.space_dock_repair_unlocked(0));
+    assert_eq!(s.stock(0), paid);
+}
+
+#[test]
+fn destroyed_hospital_cannot_pass_research_to_a_replacement() {
+    let mut s = Sector::new(true, 15, 20).unwrap();
+    let hospital = s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    let other = s.add(0, Hospital, [-34., 10.], 900).unwrap();
+    s.research_space_dock_repair(0).unwrap();
+    s.hurt(other, 900).unwrap();
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS - 1);
+    assert_eq!(s.research_space_dock_repair(0), Err(Busy));
+    s.hurt(hospital, 900).unwrap();
+    s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    let stock = s.stock(0).unwrap();
+    s.research_space_dock_repair(0).unwrap();
+    assert_eq!(s.stock(0).unwrap().gold, stock.gold - 250);
+    assert_eq!(s.stock(0).unwrap().iron, stock.iron - 250);
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS - 1);
+    assert!(!s.space_dock_repair_unlocked(0));
+    s.step();
+    assert!(s.space_dock_repair_unlocked(0));
+}
+
+#[test]
+fn profile_change_discards_the_bound_hospital_project_before_completion() {
+    let mut s = Sector::new(true, 15, 20).unwrap();
+    s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    s.research_space_dock_repair(0).unwrap();
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS - 1);
+    s.switch_profile(false).unwrap();
+    assert_eq!(s.research_space_dock_repair(0), Err(Profile));
+    s.switch_profile(true).unwrap();
+    s.set_epoch(15).unwrap();
+    s.step();
+    assert!(!s.space_dock_repair_unlocked(0));
+    s.research_space_dock_repair(0).unwrap();
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS);
+    assert!(s.space_dock_repair_unlocked(0));
+}

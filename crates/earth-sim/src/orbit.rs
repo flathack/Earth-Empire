@@ -1,5 +1,5 @@
 //! Art of Conquest (Epoch XV, Space & Civilization Powers) rules in earth-sim.
-//! Revision 2. Expansion rules are isolated from the base EE profile; switching
+//! Revision 3. Expansion rules are isolated from the base EE profile; switching
 //! back to EE clears all civilization powers, buffs, and expansion state.
 //! Numerical values are provisional scenario values pending Gold Edition measurements.
 pub mod powers;
@@ -11,7 +11,7 @@ use crate::navigation::Point;
 use powers::Power;
 use space::{Board, Domain, SPACE_DOCK_RADIUS, dist_sq, finite, near};
 
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 pub const CARRIER_CAPACITY: usize = 6;
 pub const TRANSPORT_CAPACITY: usize = 6;
 pub const BASE_SPACE_DOCK_RADIUS: f64 = 8.0;
@@ -400,6 +400,12 @@ struct Channel {
     due: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct RepairProject {
+    hospital: Id,
+    remaining: u32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct DropFlight {
     owner: usize,
@@ -446,7 +452,7 @@ pub struct Sector {
     deep_mining_until: [u64; 2],
     miners: [u32; 2],
     space_dock_repair_done: [bool; 2],
-    space_dock_repair_due: [Option<u64>; 2],
+    repair_project: [Option<RepairProject>; 2],
     units: Vec<Unit>,
     channels: Vec<Channel>,
     drops: Vec<DropFlight>,
@@ -478,7 +484,7 @@ impl Sector {
             deep_mining_until: [0; 2],
             miners: [0; 2],
             space_dock_repair_done: [false; 2],
-            space_dock_repair_due: [None; 2],
+            repair_project: [None; 2],
             units: Vec::new(),
             channels: Vec::new(),
             drops: Vec::new(),
@@ -599,7 +605,7 @@ impl Sector {
             self.deep_mining_until = [0; 2];
             self.miners = [self.miners[0].min(6), self.miners[1].min(6)];
             self.space_dock_repair_done = [false; 2];
-            self.space_dock_repair_due = [None; 2];
+            self.repair_project = [None; 2];
             self.channels.clear();
             self.drops.clear();
             self.missiles.clear();
@@ -817,15 +823,18 @@ impl Sector {
         if self.epoch < SPACE_DOCK_REPAIR_EPOCH as u8 {
             return Err(Error::Epoch);
         }
-        if self.space_dock_repair_done[owner] || self.space_dock_repair_due[owner].is_some() {
+        if self.space_dock_repair_done[owner] || self.repair_project[owner].is_some() {
             return Err(Error::Busy);
         }
-        let has_hospital = self.units.iter().any(|u| {
-            u.hp > 0 && u.owner == owner && u.role == Role::Hospital && !self.is_disabled(u)
-        });
-        if !has_hospital {
-            return Err(Error::Missing);
-        }
+        // This scenario accepts a seat, not a building ID. Use the first
+        // operational hospital in stable unit order for the entire project.
+        let hospital = self
+            .units
+            .iter()
+            .position(|u| {
+                u.hp > 0 && u.owner == owner && u.role == Role::Hospital && !self.is_disabled(u)
+            })
+            .ok_or(Error::Missing)?;
         if self.stocks[owner].iron < SPACE_DOCK_REPAIR_IRON
             || self.stocks[owner].gold < SPACE_DOCK_REPAIR_GOLD
         {
@@ -833,7 +842,10 @@ impl Sector {
         }
         self.stocks[owner].iron -= SPACE_DOCK_REPAIR_IRON;
         self.stocks[owner].gold -= SPACE_DOCK_REPAIR_GOLD;
-        self.space_dock_repair_due[owner] = Some(self.tick + u64::from(SPACE_DOCK_REPAIR_TICKS));
+        self.repair_project[owner] = Some(RepairProject {
+            hospital,
+            remaining: SPACE_DOCK_REPAIR_TICKS,
+        });
         Ok(())
     }
 
@@ -1218,6 +1230,11 @@ impl Sector {
     }
 
     fn on_destroyed(&mut self, id: Id, owner: usize, role: Role, attacker: Option<usize>) {
+        if role == Role::Hospital
+            && self.repair_project[owner].is_some_and(|job| job.hospital == id)
+        {
+            self.repair_project[owner] = None;
+        }
         // Cancel channels or town builds involving the destroyed actor/tower/target
         // before clearing garrison links.
         self.channels.retain(|c| {
@@ -1705,17 +1722,16 @@ impl Sector {
         // 3. Hospital Space Dock Repair research completion.
         if self.expansion {
             for seat in 0..2 {
-                if let Some(due) = self.space_dock_repair_due[seat] {
-                    let has_hospital = self
-                        .units
-                        .iter()
-                        .any(|u| u.hp > 0 && u.owner == seat && u.role == Role::Hospital);
-                    if !has_hospital {
-                        self.space_dock_repair_due[seat] = None;
-                    } else if self.tick >= due {
-                        self.space_dock_repair_due[seat] = None;
-                        self.space_dock_repair_done[seat] = true;
-                    }
+                let Some(mut job) = self.repair_project[seat] else {
+                    continue;
+                };
+                if self.is_disabled(&self.units[job.hospital]) {
+                    continue;
+                }
+                job.remaining -= 1;
+                self.repair_project[seat] = (job.remaining > 0).then_some(job);
+                if job.remaining == 0 {
+                    self.space_dock_repair_done[seat] = true;
                 }
             }
         }
@@ -2066,7 +2082,7 @@ mod tests {
 
     #[test]
     fn wasm_exports_isolate_ee_from_aoc_powers_and_space_dock() {
-        assert_eq!(orbit_version(), 2);
+        assert_eq!(orbit_version(), 3);
         for id in 1..=23 {
             assert_eq!(civ_power_id(false, id), 0);
             assert_eq!(civ_power_min_epoch(false, id), 0);

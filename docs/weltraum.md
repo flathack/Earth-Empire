@@ -1,6 +1,6 @@
 # Erweiterung in `earth-sim`: 15. Epoche, Weltraum und Zivilisationskräfte
 
-Das [Rust-Modell](../crates/earth-sim/src/orbit.rs) in Version 2 (`orbit_version() == 2`) kapselt die Regeln von *The Art of Conquest* (AoC) für Epoche XV, Weltraumgefechte, den Spionagesatelliten ab Epoche XIII sowie alle 23 Zivilisationskräfte in einem deterministischen 10-Hz-Sektor. Wie beim [kontrollierten Gefecht zu #76](faehigkeiten.md) bleibt der Weltraumsektor von den laufenden Spielständen und der Live-WebSocket-Simulation getrennt, bis Weltraumkarten, 3D-Modelle und Referenzmessungen aus der Gold Edition vorliegen. Die [Hospitalforschung zur Weltraumreparatur](hospital.md#weltraumhafen-reparatur-in-aoc) ist dagegen im AoC-Live-Katalog ab Epoche XV als Forschungsauftrag freigeschaltet und wird in Spielständen und Wiederholungen gespeichert; ihre Wirkung auf Live-Raumfahrzeuge wartet auf die Raumhafen-Integration.
+Das [Rust-Modell](../crates/earth-sim/src/orbit.rs) in Version 3 (`orbit_version() == 3`) kapselt die Regeln von *The Art of Conquest* (AoC) für Epoche XV, Weltraumgefechte, den Spionagesatelliten ab Epoche XIII sowie alle 23 Zivilisationskräfte in einem deterministischen 10-Hz-Sektor. Wie beim [kontrollierten Gefecht zu #76](faehigkeiten.md) bleibt der Weltraumsektor von den laufenden Spielständen und der Live-WebSocket-Simulation getrennt, bis Weltraumkarten, 3D-Modelle und Referenzmessungen aus der Gold Edition vorliegen. Die [Hospitalforschung zur Weltraumreparatur](hospital.md#weltraumhafen-reparatur-in-aoc) ist dagegen im AoC-Live-Katalog ab Epoche XV als Forschungsauftrag freigeschaltet und wird in Spielständen und Wiederholungen gespeichert; ihre Wirkung auf Live-Raumfahrzeuge wartet auf die Raumhafen-Integration.
 
 Die manuelle Metallurgie in der folgenden Tabelle gilt nur im isolierten Rust-Szenario. In neuen Browserpartien greift [Metallurgie](voelker.md#metallurgie) in allen Epochen automatisch beim Bezahlen (#330).
 
@@ -74,8 +74,8 @@ node tools/check-orbit.mjs
 node --test tests/civilizations.test.js
 ```
 
-- **Native Rust-Suite** (`crates/earth-sim/tests/orbit.rs`): 9 Tests decken alle 23 Zivilisationskräfte (Aktivierung, Epochengrenzen, Dauer, Abklingzeit, Gegenmaßnahme, Profilwechsel), Weltraumhafen-Platzierung und Hospitalreparatur, Träger/Jäger/Transporter/Verteidigung, Spionagesatellit ab Epoche XIII, Roboterfarm, Orbitalstation, Meteorsturm sowie Determinismus nach Zustandsklon ab.
-- **Native-vs-WASM-Vergleich** (`tools/check-orbit.mjs`, Chromium 161.0.8219.4): Alle 121 Schritte im Digitalzeitalter-/Profilwechsel-Szenario (`Mode 0`) und alle 121 Schritte im Epoche-XV-Weltraumszenario (`Mode 1`, insgesamt 242 Takte) stimmten zwischen nativem Rust und Chromium-WASM exakt überein. Zusätzlich prüfte Chromium die exportierten Kernel-Funktionen `orbit_version`, `civ_power_id`, Epochen-/Dauerwerte aller 23 Kräfte sowie `space_dock_valid` und die neuen Funktionen `space_dock_repair_epoch`, `space_dock_repair_cost`, `space_dock_repair_ticks`, `space_dock_repair_enabled`, `space_dock_repair_rate` und `space_dock_repair_radius` in `web/earth_sim.wasm`.
+- **Native Rust-Suite** (`crates/earth-sim/tests/orbit.rs`): 18 Tests decken alle 23 Zivilisationskräfte (Aktivierung, Epochengrenzen, Dauer, Abklingzeit, Gegenmaßnahme, Profilwechsel), Weltraumhafen-Platzierung und Hospitalreparatur, Träger/Jäger/Transporter/Verteidigung, Spionagesatellit ab Epoche XIII, Roboterfarm, Orbitalstation, Meteorsturm sowie Determinismus nach Zustandsklon ab.
+- **Native-vs-WASM-Vergleich** (`tools/check-orbit.mjs`, Chromium 161.0.8219.4). Vier Szenarien prüfen den Profilwechsel im Digitalzeitalter, Raumfahrt in Epoche XV, Transportbefehle und die Unterbrechung der Hospitalforschung. Jedes Szenario vergleicht die acht Messwerte aller 121 Zustände mit dem nativen Rust-Lauf. Zusätzlich prüfte Chromium die exportierten Kernel-Funktionen `orbit_version`, `civ_power_id`, Epochen-/Dauerwerte aller 23 Kräfte sowie `space_dock_valid` und die neuen Funktionen `space_dock_repair_epoch`, `space_dock_repair_cost`, `space_dock_repair_ticks`, `space_dock_repair_enabled`, `space_dock_repair_rate` und `space_dock_repair_radius` in `web/earth_sim.wasm`.
 - **Live-Katalog** (`tests/medicine.test.js`, `tests/ward-restart.mjs`, `tests/space-hospital.mjs`): Der Kauf von `spaceDockRepair` in AoC Epoche XV, die Ablehnung in EE und vor Epoche XV, gefälschte Spielstände, Laden/Replay, ein Serverneustart während der Forschung und die Browserbedienung auf Deutsch und Englisch sind geprüft. Der Browsertest prüft 50 Takte, 250 Gold und 250 Eisen sowie die Anzeige „+8 TP/s · 11 m“ nach dem Neuladen.
 
 ### Profilwechsel während laufender Aktionen
@@ -101,3 +101,16 @@ Der [Chromium-Test](../tools/check-orbit.mjs) prüft für alle 23 Vorgaben das g
 Am 30.12.2026 bestanden 15 native Sektortests. Der [Chromium-Vergleich](../tools/check-orbit.mjs) prüfte die acht Messwerte je Takt für drei Szenarien mit jeweils 121 Zuständen in nativem Rust und WebAssembly (Chromium 161.0.8219.4). Alle Werte stimmten überein.
 
 Im dritten Szenario steigen Bürger und Prophet in Takt 39 ein. Der Gegner verliert die Sicht auf beide. Trotz eines Befehls zum Meteorsturm bleiben die 100 Energie erhalten. In Takt 40 entsteht kein Stadtzentrum. Nach der Landung in Takt 45 sind beide wieder sichtbar und der Prophet kann für 80 Energie den Sturm auslösen. Die Zielkorvette verliert in den Takten 55, 65, 75 und 85 jeweils 25 TP. Die Abklingzeit endet in Takt 85. Das sind Projektwerte ohne Messung in der Gold Edition.
+
+### Hospitalforschung in Revision 3
+
+Die Forschung zur Weltraumreparatur ist im isolierten Sektor an ein bestimmtes Hospital gebunden. Der Auftrag nennt nur den Spieler. Deshalb wählt der Kern das erste aktive eigene Hospital in der Reihenfolge der Einheiten. Die Logikbombe des Cyber-Ninjas pausiert den Fortschritt dort. Ein zweites Hospital übernimmt den Auftrag nicht. Die Zerstörung des beauftragten Gebäudes beendet das Projekt sofort. Ein Neubau am gleichen Ort benötigt einen neuen Auftrag für 250 Gold und 250 Eisen. Ein Wechsel zu EE verwirft den Fortschritt ebenfalls.
+
+Das [vierte Szenario](../crates/earth-sim/examples/orbit.rs) startet beide Forschungsaufträge in Takt 0. Die beschädigten Korvetten stehen je 9,5 m vom eigenen Hafen entfernt. Dort wirkt erst die erforschte Reichweite von 11 m.
+
+| Eingriff nach Takt 49 | Abschluss | Erste Reparatur | Verbleibendes Gold |
+|---|---:|---:|---:|
+| Erstes Hospital bis einschließlich Takt 118 gesperrt, zweites Hospital aktiv | 119 | 120 | 1.750 |
+| Hospital zerstört, sofort neu gebaut und Forschung erneut bezahlt | 99 | 100 | 1.500 |
+
+Am 30.12.2026 stimmten alle 484 Zustände der vier Szenarien in Chromium 161.0.8219.4 und nativem Rust überein. Diese Regeln gelten für das Sektormodell. Die Messung im Original und die Anbindung der Raumflotten an freie Partien stehen aus.
