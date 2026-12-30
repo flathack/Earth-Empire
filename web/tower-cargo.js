@@ -14,10 +14,7 @@ export function towerPassenger(game,unit){
   return list.includes(type)||range.includes(type)&&type.population===1
 }
 
-function plan(game,tower,point,n){
-  if(!Number.isFinite(point?.x)||!Number.isFinite(point?.z)||!isTower(tower))return null
-  const s=game.settings
-  worldSize(s)
+export function towerBlocks(game,tower){
   const ptr=kernel.terrain_blocks(game.entities.length)
   const blocks=new Float64Array(kernel.memory.buffer,ptr,3*game.entities.length)
   let i=0
@@ -27,7 +24,15 @@ function plan(game,tower,point,n){
     blocks[i++]=e.z
     blocks[i++]=e.type==='wall'&&!e.buildLeft&&!e.planned?-footprint(e):footprint(e)
   }
-  const out=kernel.tower_landing(tower.x,tower.z,point.x,point.z,n,hasRiver(s),isGenerated(s),i/3)
+  return i/3
+}
+
+function plan(game,tower,point,n){
+  if(!Number.isFinite(point?.x)||!Number.isFinite(point?.z)||!isTower(tower))return null
+  const s=game.settings
+  worldSize(s)
+  const count=towerBlocks(game,tower)
+  const out=kernel.tower_landing(tower.x,tower.z,point.x,point.z,n,hasRiver(s),isGenerated(s),count)
   if(!out)return null
   const rows=new Float64Array(kernel.memory.buffer,out,n*2)
   return Array.from({length:n},(_,j)=>({x:rows[2*j],z:rows[2*j+1]}))

@@ -488,6 +488,30 @@ pub(crate) mod wasm {
             }
         })
     }
+
+    pub(crate) fn with_field<T>(
+        generated: bool,
+        river: bool,
+        count: usize,
+        run: impl FnOnce(crate::transport::passengers::Field<'_>) -> T,
+    ) -> Option<T> {
+        BLOCKS.with_borrow(|blocks| {
+            let blocks = blocks.get(..count)?;
+            ACTIVE.with_borrow(|active| {
+                let terrain = if generated {
+                    Some(active.as_ref()?)
+                } else {
+                    None
+                };
+                Some(run(crate::transport::passengers::Field {
+                    terrain,
+                    river,
+                    blocks,
+                }))
+            })
+        })
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn tower_landing(
         sx: f64,
@@ -499,22 +523,10 @@ pub(crate) mod wasm {
         generated: bool,
         count: usize,
     ) -> *const f64 {
-        let places = BLOCKS.with_borrow(|blocks| {
-            let obstacles = blocks.get(..count)?;
-            ACTIVE.with_borrow(|active| {
-                crate::tower_transfer::transfer([sx, sz], [x, z], aboard, obstacles, |a, b| {
-                    if generated {
-                        return active.as_ref().is_some_and(|t| t.segment(a, b, false));
-                    }
-                    (0..=16).all(|i| {
-                        let t = f64::from(i) / 16.;
-                        let x = a[0] + (b[0] - a[0]) * t;
-                        let z = a[1] + (b[1] - a[1]) * t;
-                        x.abs().max(z.abs()) <= 50. && (!river || z.abs() >= 4. || x.abs() < 5.)
-                    })
-                })
-            })
-        });
+        let places = with_field(generated, river, count, |field| {
+            field.tower([sx, sz], [x, z], aboard)
+        })
+        .flatten();
         let Some(places) = places else {
             return std::ptr::null();
         };

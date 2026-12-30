@@ -1,31 +1,38 @@
-import {isTower,towerCapacity,towerPassenger,towerNear,towerPlaces} from '../web/tower-cargo.js'
+import {isTower,towerCapacity,towerPassenger,towerBlocks,towerPlaces} from '../web/tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade,hasRefits} from '../web/cargo.js'
 import {kernel} from '../web/kernel.js'
 import {near,landingPlaces,shoreStop} from '../web/landing.js'
 import {sail} from './fishing.js'
-import {boatPoint,isGenerated,terrainPath} from '../web/terrain-rules.js'
+import {boatPoint,hasRiver,isGenerated,terrainPath,worldSize} from '../web/terrain-rules.js'
 import {catalogue} from '../web/army.js'
 export {near}
 
-export function board(game,units,ship){
-  if(units.some(unit=>unit.affliction))return 'afflicted'
-  if(isTower(ship)){
-    if(game.siege!==5||!ship.hp||ship.owner!==units[0].owner)return 'target'
-    if(ship.order||ship.passengers.length+units.length>towerCapacity(ship))return 'hold'
-    if(!units.every(u=>towerPassenger(game,u)))return 'unit'
-    if(!units.every(u=>towerNear(game,ship,u)))return 'towerReach'
-    return embark(game,units,ship)
-  }
-  if(units.some(u=>isTower(u)&&u.passengers.length))return 'hold'
-  if(!game.transport||!ship?.transport||!ship.hp||ship.owner!==units[0].owner)return 'target'
-  const aboard=cargoSlots(game,ship.passengers),boarding=cargoSlots(game,units)
-  if(ship.order||!(hasRefits(game.transport)?kernel.ferry_room(game.players[ship.owner].ferryLevel??0,aboard,boarding):
-    kernel.transport_room(game.transport,aboard,boarding)))return 'hold'
-  if(!units.every(unit=>unit.hp&&near(game.settings,ship,unit)))return 'beach'
-  return embark(game,units,ship)
-}
+// Matches transport::passengers::Refusal. Zero commits the complete transfer.
+const refusal=[null,'afflicted','target','hold','unit','towerReach','beach']
+const towerObject=ship=>isTower(ship)?ship.unit==='siege-tower'?103:308:0
+const revision=(game,ship,tower)=>tower?game.siege:ship?.transport?game.transport:0
 
-function embark(game,units,ship){
+export function board(game,units,ship){
+  const tower=towerObject(ship),s=game.settings
+  const aboard=ship?.passengers??[]
+  const {byId}=catalogue(s.profile)
+  const object=u=>u.type==='soldier'?byId.get(u.unit)?.object??0:32
+  worldSize(s)
+  const blocks=tower?towerBlocks(game,ship):0
+  // Existing cargo precedes the requested group. Only the object ID matters
+  // for occupied slots. Never transfer entities before the full group passes.
+  const n=aboard.length+units.length
+  const ptr=kernel.passenger_rows(n)
+  const rows=new Float64Array(kernel.memory.buffer,ptr,4*n)
+  for(const [i,u] of aboard.entries())rows[4*i+2]=object(u)
+  for(const [i,u] of units.entries()){
+    const flags=(u.hp?1:0)|(u.affliction?2:0)|(isTower(u)&&u.passengers.length?4:0)|
+      (tower&&towerPassenger(game,u)?8:0)
+    rows.set([u.x,u.z,object(u),flags],4*(aboard.length+i))
+  }
+  const code=kernel.passenger_board(tower,revision(game,ship,tower),game.players[ship?.owner]?.ferryLevel??0,
+    !!ship?.hp,!!ship?.order,ship?.owner===units[0]?.owner,ship?.x,ship?.z,aboard.length,isGenerated(s),hasRiver(s),blocks)
+  if(code)return refusal[code]
   // Preserve identity, health, cooldown and any resources already carried.
   for(const unit of units){
     unit.order=null
@@ -39,21 +46,13 @@ function embark(game,units,ship){
 
 export function disembark(game,ships,point){
   const [ship]=ships
-  if(isTower(ship)){
-    if(game.siege!==5||ships.length!==1||!ship.hp||!ship.passengers.length||ship.order)return 'hold'
-    const places=towerPlaces(game,ship,point)
-    if(!places)return 'towerReach'
-    ship.facing=Math.atan2(point.x-ship.x,point.z-ship.z)
-    return release(game,ship,places)
-  }
-  if(!game.transport||ships.length!==1||!ship.transport||!kernel.transport_can_land(ship.passengers.length,!!ship.order))return 'hold'
-  if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return 'beach'
-  const places=landingPlaces(game,ship,point)
-  if(!places)return 'beach'
-  return release(game,ship,places)
-}
-
-function release(game,ship,places){
+  const tower=towerObject(ship)
+  const code=kernel.passenger_unload(tower,revision(game,ship,tower),!!ship.hp,!!ship.order,ships.length,ship.passengers?.length)
+  if(code)return refusal[code]
+  if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return tower?'towerReach':'beach'
+  const places=tower?towerPlaces(game,ship,point):landingPlaces(game,ship,point)
+  if(!places)return tower?'towerReach':'beach'
+  if(tower)ship.facing=Math.atan2(point.x-ship.x,point.z-ship.z)
   ship.passengers.forEach((unit,i)=>game.entities.push(Object.assign(unit,places[i])))
   ship.passengers=[]
   return null

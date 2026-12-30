@@ -1,5 +1,6 @@
 //! Transport revisions 1–5. Revision 3 counts cargo slots separately from passengers.
 //! Fishing and troop cargo never share a hold.
+pub mod passengers;
 use crate::fishing::{BOAT_MS, BOAT_WOOD, BOATS, boat_water};
 use crate::navigation::Point;
 

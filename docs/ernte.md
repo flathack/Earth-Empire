@@ -134,6 +134,14 @@ Das lokale Grundspielhandbuch beschreibt auf S. 111 den erhöhten Platzbedarf de
 
 Bis Revision 3 bleiben 100 Holz, 60 Takte und 240 Trefferpunkte erhalten. Revision 3 hat zehn Plätze. Revisionen 1 und 2 zählen weiter vier einzelne Personen unabhängig vom Typ. [Speichertests](../tests/cargo.test.js) prüfen beide alten Regeln, Überladung, Sichtschutz und Replay. Der [Browsertest](../tests/cargo.mjs) lädt eine vorbereitete gemischte Gruppe aus einem Wegwerfvolume, blättert zur zweiten Seite und setzt alle sieben Personen gemeinsam an Land. Geprüft mit Docker, Chromium 151 und RTX 5070 Ti bei 1280 × 800. Beim separaten EE-Einzeltransport wurden nach dem Ausladen 60 FPS über 30 Bildintervalle gemessen.
 
+### Passagiergruppen in Rust
+
+Der [Rust-Kern](../crates/earth-sim/src/transport/passengers.rs) entscheidet für die gesamte Auswahl. Bei Fähren zählen die bereits belegten und die neu benötigten Plätze nach der Transportversion der Partie. Bei Türmen prüft der Kern die Gruppe gegen dieselbe Liste von Hindernissen. Schon eine Mauer zwischen dem letzten Bürger und der Einstiegsluke verhindert den Einstieg aller. Ein beladener Turm kann selbst keine Fähre besteigen.
+
+Beim Aussteigen prüft Rust zuerst, ob genau ein geeigneter Transport mit Passagieren stillsteht. Erst wenn der Platzplaner für alle einen Ausstieg findet, setzt der [Serveradapter](../src/transport.js) die Einheiten in der Reihenfolge des Einstiegs zurück auf die Karte. Er verwaltet weiterhin die Spielobjekte und liest die für Türme zulässigen Einheitenklassen aus dem Katalog. Ladung, Lebenspunkte und verbleibende Nachladezeit bleiben erhalten.
+
+`node --test tests/passengers.test.js tests/transport.test.js tests/tower-cargo.test.js tests/war-raft.test.js tests/hunter-vision.test.js tests/naval-tick.test.js` prüft Gruppen, beide Ufer, Sichtverlust und Versenkung. Die Vergleichsfälle in `passengers.test.js` wurden zuerst gegen `74074b6` ausgeführt. Mit `EARTH_URL` auf dem Testserver prüfen `node tests/coastal-landing.mjs` und `node tests/ram-live.mjs --towers` Küstenlandungen und das Überwinden von Mauern im Browser.
+
 ### Vorschau der Landeplätze
 
 Wähle **Ausladen** und bewege den Zeiger über die Spielwelt. Pro Passagier erscheint ein Ring. Die Vorschau reserviert keine Plätze. Auf der Minikarte kannst du das Ziel weiterhin direkt wählen.
