@@ -33,5 +33,5 @@ export const siege=[...early,
   machine('hercules',174,'Herkules','Hercules',14,'thor',15)]
 const base=siege.map(u=>u.to===15?{...u,to:14}:u)
 const rams=early.filter(u=>u.gear==='ram')
-export const siegeFor=(revision,profile)=>revision===3?(profile==='EE'?base:siege):revision===2?early:revision===1?rams:[]
+export const siegeFor=(revision,profile)=>(revision===3||revision===4)?(profile==='EE'?base:siege):revision===2?early:revision===1?rams:[]
 export const siegeById=new Map(siege.map(u=>[u.id,u]))

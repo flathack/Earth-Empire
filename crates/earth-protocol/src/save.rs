@@ -34,11 +34,10 @@ impl Component {
     pub fn compatible(self, current: Option<u32>, initial: Option<u32>) -> bool {
         let latest = match self {
             Self::Movement => 8,
-            Self::Scenario | Self::Forts => 4,
+            Self::Scenario | Self::Forts | Self::Siege => 4,
             Self::Transport | Self::Heroes => 5,
             Self::Faith => 8,
             Self::Construction | Self::Attributes => 2,
-            Self::Siege => 3,
             _ => 1,
         };
         current == initial && current.is_none_or(|v| (1..=latest).contains(&v))

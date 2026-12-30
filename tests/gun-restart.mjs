@@ -29,7 +29,7 @@ for(const [profile,startEpoch,kind,price] of [
   await server.stop()
   const saved=JSON.parse(await server.snapshot())
   checkSave(saved)
-  assert.equal(saved.format.components.siege,3)
+  assert.equal(saved.format.components.siege,4)
   const {left,paid}=site(saved.game).queue[0]
   assert.deepEqual(paid,price)
   assert.ok(left>0&&left<58)

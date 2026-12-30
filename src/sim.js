@@ -34,6 +34,7 @@ import {battleCry,cryStep} from './battle-cry.js'
 import {canConscript} from '../web/conscription.js'
 import {fieldCare} from './field-care.js'
 import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarrior,isHero,nextWarrior} from '../web/warriors.js'
+import {siegeById} from '../web/siege.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
 import {equip,completeUpgrade,finishImprovements} from './army.js'
 import {specialist,specialists,faithHealth,faithSpeed} from '../web/faith.js'
@@ -86,7 +87,7 @@ export function createGame(count=2,input,scenario) {
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.heroes=5
-    game.siege=3
+    game.siege=4
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -527,6 +528,7 @@ function navigation(game,owner) {
   const nav=graph(buildings,game.settings)
   nav.player=game.players[owner]
   nav.medicine=game.medicine
+  nav.siege=game.siege
   cache.set(owner,nav)
   return nav
 }
@@ -655,7 +657,8 @@ function approach(nav,unit,target,reach) {
   }
   const len=distance(unit,dest)
   let speed=specialist(unit.type)?faithSpeed(nav.player,unit.type):unit.type==='soldier'?0.45:nav.medicine?kernel.medical_speed(medicalRank(nav.player,'citizenSpeed')):0.36
-  if(unit.unit&&nav.player.improvements){
+  // Earlier replays first applied the machine speed after any attribute purchase.
+  if(unit.unit&&(nav.player.improvements||nav.siege>=4&&siegeById.has(unit.unit))){
     const type=catalogue(nav.settings.profile).byId.get(unit.unit)
     speed=value(type,levels(nav.settings.profile,nav.player,type),2,type?.speed??speed)
   }

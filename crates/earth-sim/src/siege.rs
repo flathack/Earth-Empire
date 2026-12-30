@@ -1,8 +1,8 @@
-//! Siege v1 (rams) v2 (stones), v3 (guns). The first workshop lines share prices and timings across profiles.
+//! Siege v1 (rams) v2 (stones), v3 (guns), v4 (base speed from spawn). The first workshop lines share prices and timings across profiles.
 //! Prices are per resource for the equal wood and gold amounts. Workshop wood only.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_available(revision: u32, epoch: u32) -> bool {
-    matches!((revision, epoch), (1 | 2, 4..=6) | (3, 4..=15))
+    matches!((revision, epoch), (1 | 2, 4..=6) | (3 | 4, 4..=15))
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn siege_cost(object: u32, upgrade: bool) -> u32 {
@@ -195,6 +195,7 @@ mod tests {
             assert_eq!(siege_available(1, era), (4..=6).contains(&era));
             assert_eq!(siege_available(2, era), (4..=6).contains(&era));
             assert_eq!(siege_available(3, era), era >= 4);
+            assert_eq!(siege_available(4, era), era >= 4);
         }
         assert_eq!(siege_cost(102, true), 0);
         assert_eq!(siege_ticks(287, true), 120);
