@@ -11,6 +11,13 @@ pub enum Refusal {
     Unit,
     TowerReach,
     Beach,
+    Invalid,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Landing {
+    Unload,
+    Sail(Point),
 }
 
 #[derive(Clone, Copy)]
@@ -127,6 +134,45 @@ impl Hold {
         Ok(())
     }
 
+    /// Plan only against terrain. Occupancy is checked atomically on arrival.
+    pub fn order_landing(
+        &self,
+        field: &Field,
+        selected: u32,
+        count: u32,
+        target: Point,
+    ) -> Result<Landing, Refusal> {
+        if !matches!(
+            self.carrier,
+            Carrier::Ferry {
+                revision: 2..=5,
+                ..
+            }
+        ) {
+            return Err(Refusal::Invalid);
+        }
+        if !self.alive {
+            return Err(Refusal::Hold);
+        }
+        self.unload(selected, count)?;
+        if !target.iter().all(|v| v.is_finite()) {
+            return Err(Refusal::Beach);
+        }
+        let stop = if let Some(map) = field.terrain {
+            map.transport_approach(self.position, target)
+        } else if field.river {
+            super::river_approach(self.position, target)
+        } else {
+            None
+        }
+        .ok_or(Refusal::Beach)?;
+        Ok(if stop == self.position {
+            Landing::Unload
+        } else {
+            Landing::Sail(stop)
+        })
+    }
+
     pub fn unload(&self, selected: u32, count: u32) -> Result<(), Refusal> {
         if selected != 1 || !transport_can_land(count, self.busy) {
             return Err(Refusal::Hold);
@@ -227,6 +273,43 @@ mod wasm {
         })
     }
 
+    // Zero unloads now, -1 exposes the approach via passenger_stop.
+    // Positive codes use the same refusals as boarding and unloading.
+    thread_local! { static STOP: RefCell<Point> = const { RefCell::new([0.; 2]) }; }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn passenger_land(
+        revision: u32,
+        alive: bool,
+        busy: bool,
+        selected: u32,
+        count: u32,
+        sx: f64,
+        sz: f64,
+        x: f64,
+        z: f64,
+        generated: bool,
+        river: bool,
+    ) -> i32 {
+        let ship = hold(0, revision, 0, alive, busy, [sx, sz]);
+        let result = crate::terrain::wasm::with_field(generated, river, 0, |field| {
+            ship.order_landing(&field, selected, count, [x, z])
+        });
+        match result.unwrap_or(Err(Refusal::Beach)) {
+            Err(reason) => reason as i32,
+            Ok(Landing::Unload) => 0,
+            Ok(Landing::Sail(point)) => {
+                STOP.replace(point);
+                -1
+            }
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn passenger_stop() -> *const f64 {
+        STOP.with_borrow(|point| point.as_ptr())
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn passenger_unload(
         object: u32,
@@ -255,6 +338,49 @@ mod tests {
             tower_eligible: true,
         }
     }
+    #[test]
+    fn landing_checks_revision_and_hold_before_routing() {
+        let field = Field {
+            river: true,
+            terrain: None,
+            blocks: &[[15., 5., 1.]],
+        };
+        let mut ship = Hold {
+            carrier: Carrier::Ferry {
+                revision: 1,
+                level: 0,
+            },
+            position: [15., 1.],
+            alive: true,
+            busy: true,
+        };
+        let here = [15., 5.];
+        assert_eq!(
+            ship.order_landing(&field, 1, 0, here),
+            Err(Refusal::Invalid)
+        );
+        for revision in 2..=5 {
+            ship.carrier = Carrier::Ferry { revision, level: 0 };
+            ship.busy = true;
+            assert_eq!(ship.order_landing(&field, 1, 1, here), Err(Refusal::Hold));
+            ship.busy = false;
+            for (selected, count) in [(0, 1), (2, 1), (1, 0), (1, 15)] {
+                assert_eq!(
+                    ship.order_landing(&field, selected, count, [f64::NAN, 0.]),
+                    Err(Refusal::Hold)
+                );
+            }
+            assert_eq!(ship.order_landing(&field, 1, 1, here), Ok(Landing::Unload));
+            assert_eq!(
+                ship.order_landing(&field, 1, 1, [30.125, -5.]),
+                Ok(Landing::Sail([30.125, -2.]))
+            );
+            for bad in [[-15., 5.], [15., 0.], [15., f64::NAN], [51., 4.]] {
+                assert_eq!(ship.order_landing(&field, 1, 1, bad), Err(Refusal::Beach));
+            }
+        }
+    }
+
     #[test]
     fn refits_change_room_but_never_allow_the_opposite_bank() {
         let field = Field {

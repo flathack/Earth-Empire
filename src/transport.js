@@ -1,14 +1,14 @@
 import {isTower,towerCapacity,towerPassenger,towerBlocks,towerPlaces} from '../web/tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade,hasRefits} from '../web/cargo.js'
 import {kernel} from '../web/kernel.js'
-import {near,landingPlaces,shoreStop} from '../web/landing.js'
+import {near,landingPlaces} from '../web/landing.js'
 import {sail} from './fishing.js'
 import {boatPoint,hasRiver,isGenerated,terrainPath,worldSize} from '../web/terrain-rules.js'
 import {catalogue} from '../web/army.js'
 export {near}
 
 // Matches transport::passengers::Refusal. Zero commits the complete transfer.
-const refusal=[null,'afflicted','target','hold','unit','towerReach','beach']
+const refusal=[null,'afflicted','target','hold','unit','towerReach','beach','invalid']
 const towerObject=ship=>isTower(ship)?ship.unit==='siege-tower'?103:308:0
 const revision=(game,ship,tower)=>tower?game.siege:ship?.transport?game.transport:0
 
@@ -61,16 +61,15 @@ export function disembark(game,ships,point){
 // Transport revision 2 adds an explicit shore destination. Revision 1
 // disembark orders (also used by the expedition AI) remain immediate.
 export function orderLanding(game,ships,{x,z}){
-  if(!automaticLanding(game.transport))return 'invalid'
-  const [ship]=ships
-  if(ships.length!==1||!ship.transport||!ship.hp||
-    !kernel.transport_can_land(ship.passengers.length,!!ship.order))return 'hold'
-  const s=game.settings
-  if(!Number.isFinite(x)||!Number.isFinite(z)||!boatPoint(s,ship.x,ship.z))return 'beach'
-  if(near(s,ship,{x,z}))return disembark(game,ships,{x,z})
-  const approach=shoreStop(s,ship,{x,z})
-  if(!approach)return 'beach'
-  ship.order={type:'land',x,z,approach}
+  const [ship]=ships,s=game.settings
+  worldSize(s)
+  const code=kernel.passenger_land(Number.isInteger(game.transport)?game.transport:0,
+    !!ship?.transport&&!!ship.hp,!!ship?.order,ships.length,ship?.passengers?.length??0,
+    ship?.x,ship?.z,Number.isFinite(x)?x:NaN,Number.isFinite(z)?z:NaN,isGenerated(s),hasRiver(s))
+  if(code>0)return refusal[code]
+  if(code===0)return disembark(game,ships,{x,z})
+  const [u,v]=new Float64Array(kernel.memory.buffer,kernel.passenger_stop(),2)
+  ship.order={type:'land',x,z,approach:{x:u,z:v}}
   return null
 }
 
