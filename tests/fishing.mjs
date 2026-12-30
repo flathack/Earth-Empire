@@ -1,3 +1,4 @@
+import {dockPreview} from './dock-placement.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -40,17 +41,12 @@ async function waitFor(condition,label){
   }
 }
 try{
-  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room=fishing-'+Date.now())
+  await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?frameProbe=1&room=fishing-'+Date.now())
   await page.getByText('Spieler 1 · 1/2 online').waitFor()
   await box(490,290,670,405)
   // Centre on a free stretch of the southern bank before placing the dock.
   const map=page.locator('#map')
-  await map.click({position:{x:64,y:94}})
-  await page.mouse.move(640,350)
-  await page.mouse.wheel(0,-920)
-  await button(/^Hafen · 175 Holz/).click()
-  await page.mouse.move(643,399)
-  await page.waitForTimeout(500)
+  await dockPreview(page,button(/^Hafen · 175 Holz/))
   await snap('preview')
   await page.mouse.click(643,399)
   await waitFor(()=>entity('dock'),'dock placement')

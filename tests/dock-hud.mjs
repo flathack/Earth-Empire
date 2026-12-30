@@ -1,3 +1,4 @@
+import {dockPreview} from './dock-placement.mjs'
 import {chromium} from 'playwright'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -59,7 +60,7 @@ try{
       assert.deepEqual(errors,[])
     }
     try{
-      await page.goto(origin+'/?room=dock-hud-'+profile+'-'+Date.now()+'&profile='+profile+
+      await page.goto(origin+'/?frameProbe=1&room=dock-hud-'+profile+'-'+Date.now()+'&profile='+profile+
         '&lang='+lang+'&stock=river&startEpoch=4'+(process.env.LITE?'&lite=1&fps=2':''))
       await page.locator('#status').getByText(/online/).waitFor()
       assert.equal(game.settings.profile,profile)
@@ -67,12 +68,7 @@ try{
       await page.mouse.down()
       await page.mouse.move(670,405,{steps:6})
       await page.mouse.up()
-      await page.locator('#map').click({position:{x:64,y:94}})
-      await page.mouse.move(640,350)
-      await page.mouse.wheel(0,-920)
-      await page.getByRole('button',{name:de?/^Hafen · 175 Holz/:/^Dock · 175 Wood/}).click()
-      await page.mouse.move(643,399)
-      await page.waitForTimeout(process.env.LITE?1400:500)
+      await dockPreview(page,page.getByRole('button',{name:de?/^Hafen · 175 Holz/:/^Dock · 175 Wood/}))
       await page.mouse.click(643,399)
       const end=Date.now()+timeout
       while(!dock()||dock().buildLeft){
@@ -81,6 +77,8 @@ try{
         await page.waitForTimeout(100)
       }
       const {x,z}=dock()
+      assert.ok(Math.abs(x+13)<.8&&Math.abs(z-4.65)<.8,JSON.stringify({x,z}))
+      console.log(profile,'dock',x,z)
       assert.deepEqual([x,z],[orders[0].x,orders[0].z])
       assert.ok(!Number.isInteger(x)&&!Number.isInteger(z))
       await page.mouse.click(643,373)
