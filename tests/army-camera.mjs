@@ -45,7 +45,7 @@ async function run(profile,width,height){
     await compareOcclusion(page)
   }
   await page.goto(origin+'/army.html')
-  const gpu=await page.evaluate(async({state,figures})=>{
+  const gpu=await page.evaluate(async({state,figures,hud})=>{
     const start=performance.now()
     const {view}=await import('/view.js')
     const {moraleZones}=await import('/morale.js')
@@ -57,26 +57,35 @@ async function run(profile,width,height){
     let phase,at,frame,frames,sceneGraph,eye
     const passes=['shadow','beforeGround','ground','afterGround']
     const queries=[]
-    // WebGL elapsed queries cannot nest. Split the current pass only when
-    // switching between skinned and other draws. Keep both totals per frame.
-    let drawingFigures=false
-    function beginPass(skinned){
-      drawingFigures=skinned
+    // WebGL elapsed queries cannot nest. Split only at transitions between
+    // requested draw groups, keeping each interval in its enclosing pass.
+    let drawing=null,health,ringGeometry
+    function beginPass(group=null){
+      drawing=group
       const query=gl.createQuery()
       gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
-      const group=skinned?(phase==='shadow'?'figureShadowGPU':'figureColorGPU'):null
       queries.push({frame,key:phase+'GPU',query,group})
     }
-    function instrumentFigures(renderer){
+    function instrumentDraws(renderer){
       const draw=renderer.renderBufferDirect
       renderer.renderBufferDirect=function(camera,scene,geometry,material,object,group){
         if(frames&&passes.includes(phase)){
-          const skinned=!!(object.isSkinnedMesh||object.isInstancedMesh&&geometry.attributes.skinIndex)
-          if(skinned!==drawingFigures){
-            gl.endQuery(timer.TIME_ELAPSED_EXT)
-            beginPass(skinned)
+          let key=null
+          if(hud&&object===health){
+            key='barsGPU'
+            frame.barDraws++
+            frame.barInstances+=object.count
+          }else if(hud&&geometry===ringGeometry&&object.parent?.userData.id!==undefined){
+            key='selectionGPU'
+            frame.selectionDraws++
+          }else if(figures&&(object.isSkinnedMesh||object.isInstancedMesh&&geometry.attributes.skinIndex)){
+            key=phase==='shadow'?'figureShadowGPU':'figureColorGPU'
+            frame.figureDraws++
           }
-          if(skinned)frame.figureDraws++
+          if(key!==drawing){
+            gl.endQuery(timer.TIME_ELAPSED_EXT)
+            beginPass(key)
+          }
         }
         return draw.call(this,camera,scene,geometry,material,object,group)
       }
@@ -84,7 +93,7 @@ async function run(profile,width,height){
     // Separate sequential shadow and colour passes without a blocking read.
     function measure(name,renderer){
       if(!sceneGraph&&renderer){
-        if(figures&&timer)instrumentFigures(renderer)
+        if((figures||hud)&&timer)instrumentDraws(renderer)
         const shadows=renderer.shadowMap
         const render=shadows.render
         shadows.render=function(...args){
@@ -106,6 +115,7 @@ async function run(profile,width,height){
       if(name==='camera'){
         frame={start:now}
         if(figures&&timer)Object.assign(frame,{figureDraws:0,figureColorGPU:0,figureShadowGPU:0})
+        if(hud&&timer)Object.assign(frame,{barDraws:0,barInstances:0,selectionDraws:0,barsGPU:0,selectionGPU:0})
         frames.push(frame)
       }else{
         frame[phase]=now-at
@@ -113,7 +123,20 @@ async function run(profile,width,height){
         if(timer&&passes.includes(phase))gl.endQuery(timer.TIME_ELAPSED_EXT)
       }
       phase=name;at=now
-      if(timer&&passes.includes(phase))beginPass(false)
+      if(timer&&passes.includes(phase))beginPass()
+    }
+    if(hud){
+      let mark
+      measure.hud=(name,mesh,geometry)=>{
+        if(!frames)return
+        const now=performance.now()
+        if(name==='bars'){
+          health=mesh
+          ringGeometry=geometry
+        }else if(name==='map')frame.barsCPU=now-mark
+        else frame.minimapCPU=now-mark
+        mark=now
+      }
     }
     const scene=await view(canvas,document.querySelector('#map'),undefined,measure)
     const target=state.entities.filter(e=>e.type==='soldier'&&e.owner===7)
@@ -191,12 +214,19 @@ async function run(profile,width,height){
         return [.5,.95,.99].map(q=>+values[Math.ceil(q*values.length)-1].toFixed(3))
       }
       const result={fps:+(n*1000/elapsed.reduce((a,b)=>a+b)).toFixed(2),frame:stats(elapsed)}
-      if(figures){
-        for(const key of ['figureDraws','figureShadowGPU','figureColorGPU']){
+      if(figures||hud){
+        const groups=[]
+        if(figures)groups.push('figureDraws','figureShadowGPU','figureColorGPU')
+        if(hud)groups.push('barsCPU','minimapCPU','barDraws','barInstances','selectionDraws','barsGPU','selectionGPU')
+        for(const key of groups){
           const values=samples.map(f=>f[key])
           result[key]=values.every(Number.isFinite)?stats(values):null
         }
-        if(timer&&!(result.figureDraws[0]>0))throw Error('Missing skinned draw calls')
+        if(timer&&hud){
+          if(!samples.every(f=>f.barDraws===1&&f.barInstances%2===0))throw Error('Missing health bar batch')
+          if(!samples.some(f=>f.selectionDraws>0))throw Error('Missing selection ring')
+        }
+        if(timer&&figures&&!(result.figureDraws[0]>0))throw Error('Missing skinned draw calls')
       }
       for(const key of ['camera','animation','overlay','terrain','occlusion','scene','shadow','color','ground','shadowGPU','colorGPU','groundGPU']){
         const values=samples.map(f=>f[key]).filter(Number.isFinite)
@@ -210,7 +240,7 @@ async function run(profile,width,height){
       return {...result,selected:selected.length,trace,firstFrameMs,startup}
     }
     return {name:info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL),timer:!!timer}
-  },{state,figures:process.env.ARMY_FIGURE_TIMERS==='1'})
+  },{state,figures:process.env.ARMY_FIGURE_TIMERS==='1',hud:process.env.ARMY_HUD_TIMERS==='1'})
   for(let run=1;run<=runs;run++)for(const stage of ['pan','near','return']){
     const result=await page.evaluate(stage=>window.track(stage),stage)
     if(run===1){

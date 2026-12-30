@@ -1087,8 +1087,11 @@ export async function view(canvas,map,onRecovered,measure){
       damage(game,world)
       siteWrecks.update(world)
       siteBodies.update(world)
+      measure?.hud?.('bars',health,ring.geometry)
       bars()
+      measure?.hud?.('map')
       minimap()
+      measure?.hud?.('done')
       const elapsed=(ms-flash)/620
       indicator.visible=flash>0&&elapsed<1
       if(indicator.visible)indicator.scale.setScalar(.28+elapsed*.92)
