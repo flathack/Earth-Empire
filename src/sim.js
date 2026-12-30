@@ -32,9 +32,9 @@ import {mutual,coalitionWinner} from '../web/diplomacy.js'
 import {transferTribute,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
 import {hasRiver,hasWater,isGenerated,landPoint,landSegment} from '../web/terrain-rules.js'
-import {marchSlots} from '../web/march.js'
+import {issueMarch} from './march-orders.js'
 import {assignLane,shareBridge} from './bridge.js'
-import {traffic,reserve,formation} from './traffic.js'
+import {traffic,reserve} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
 import {buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
@@ -467,11 +467,7 @@ export function command(game,owner,cmd,chainStart) {
     if(staffCount(target)>=civic[target.type].max)return 'staffFull'
     order={type,target:target.id}
   }else if (type==='move'||type==='patrol') {
-    if (!onMap(cmd,game.settings)) return 'position'
-    if(cmd.heading!==undefined&&(!Number.isFinite(cmd.heading)||Math.abs(cmd.heading)>Math.PI))return 'invalid'
-    if(cmd.append===true&&units.some(e=>e.order?.type==='move'&&e.order.waypoints?.length>=32))return 'queue'
-    order = {type:'move',x,z}
-    if(cmd.engage===true||type==='patrol')order.engage=true
+    return issueMarch(game,units,cmd)
   } else if (type==='attack') {
     if (!target || target.planned) return 'target'
     if(target.type==='deer'?!units.every(e=>e.type==='soldier'):!hostile(game,owner,target.owner))return 'target'
@@ -541,38 +537,15 @@ export function command(game,owner,cmd,chainStart) {
       order = {type,target:site.id}
     }
   } else return 'invalid'
-  // Stable entity order makes the formation independent of selection order.
-  const marching=type==='move'||type==='patrol'
-  const queue=marching&&cmd.append===true
-  const arranged=marching&&(cmd.heading!==undefined||units.some(e=>e.formation))
-  const positions=arranged&&marchSlots(units,x,z,cmd.heading,queue,game.settings)
-  const slots=marching&&units.length>1&&!arranged&&formation(units.length,x,z,game.movement,game.settings)
-  for (const [i,e] of units.entries()) {
+  for (const e of units) {
     if(type==='attack'&&!hit(game,e,target))continue
     if(type==='build'&&game.construction){
       schedule(e,order.target,cmd.append===true)
       continue
     }
-    const prior=queue&&e.order?.type==='move'&&!e.order.guard?e.order:null
-    if(!prior)delete e.facing
+    delete e.facing
     e.order = {...order}
-    if(slots||positions){
-      const slot=positions?positions[i]:slots(i)
-      if (onMap(slot,game.settings)) Object.assign(e.order,slot)
-      const from=prior?.waypoints?.at(-1)??prior??e
-      if(hasRiver(game.settings))assignLane(e.order,i,game.movement,units.length,from.z)
-    }
-    if(type==='patrol'){
-      const from=prior?.waypoints?.at(-1)??prior??e
-      e.order.patrol={x:from.x,z:from.z,index:i,count:units.length}
-    }
-    if(prior){
-      prior.waypoints??=[]
-      prior.waypoints.push(e.order)
-      e.order=prior
-    }
   }
-  if(game.movement>=2&&(slots||positions)&&units.some(e=>e.order?.lane))shareBridge(game.entities,game.movement)
   return null
 }
 

@@ -135,6 +135,14 @@ Bei Zielwechseln hängt die Zahl der neu erteilten Befehle von der verbleibenden
 
 Zwei gleichzeitige Durchläufe mit `MARCH_MODE=scatter taskset -c 6 node tools/bench-march-load.mjs 32` während des Builds ergaben dieselben Wegprüfsummen und 101 Takte. Die Hauptthreads warteten 3088 und 3187 ms auf CPU-Zeit. 5 bzw. 6 Doppeltakte überschritten 100 ms mit Spitzen von 298 und 355 ms. Die Messung liefert keine Taktgarantie. Ein längerer Vergleich mit Speicherpunkten und konkurrierenden Räumen ist in #329 vorgesehen.
 
+## Gruppenbefehle
+
+Seit #393 plant [Rust](../crates/earth-sim/src/march/orders.rs) Marsch und Patrouille für bis zu 200 ausgewählte Einheiten. Der Server prüft zuerst Besitz und Einheitentyp. Der Kern prüft das gemeinsame Ziel, den optionalen Winkel und die Länge der Warteschlangen. Hat beim Anhängen bereits eine Einheit 32 weitere Ziele, bleibt die gesamte Gruppe unverändert. Ein ersetzender Befehl ist weiterhin möglich.
+
+Die Reihenfolge der Einheiten auf der Karte bestimmt die Plätze. Bei gemischter Formationswahl verwendet der Kern die kurze Aufstellung. Ist ein berechneter Platz unpassierbar, übernimmt die Einheit den angeklickten Punkt ohne zusätzliche Blickrichtung. Für eine angehängte Patrouille bildet das letzte geplante Ziel den Ausgangspunkt des Rückwegs. Wachen beginnen einen neuen Auftrag von ihrem aktuellen Standort.
+
+Der [Serveradapter](../src/march-orders.js) übernimmt erst den vollständigen Plan in die gespeicherten Aufträge. Für die Winkel bleiben `Math.atan2`, `Math.sin` und `Math.cos` der bisherigen Laufzeit erhalten. Die [Vergleichstests](../tests/march-orders.test.js) gleichen pro Profil 4.320 Befehle mit e5ad36f ab. Sie umfassen Karten mit Fluss, Ebene und generiertem Gelände, Gruppen mit 1, 2, 7 oder 200 Mitgliedern sowie alte Speicherstände ohne Bewegungsfassung und die Fassungen 1 bis 8.
+
 ## Automatische Marschziele
 
 Bei einem Gruppenbefehl ohne gewählte Formation und ohne manuelle Ausrichtung berechnet [earth-sim](../crates/earth-sim/src/march/formation.rs) die Ziele für Marsch und Patrouille in stabiler Einheitenreihenfolge. Der Server übernimmt einen ganzen Satz Koordinaten pro Befehl und prüft jedes Ziel gegen das Gelände. Für bewusst gewählte Formationen und manuelle Ausrichtung gilt die folgende Berechnung.

@@ -4,6 +4,7 @@
 pub mod directed;
 pub mod engagement;
 pub mod formation;
+pub mod orders;
 pub mod routing;
 pub mod steering;
 
