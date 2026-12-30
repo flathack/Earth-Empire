@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Vector3} from 'three'
+import {Group,Vector3,PlaneGeometry} from 'three'
 import {gait} from '../web/gait.js'
+import {gridHeight} from '../web/mount-ground.js'
+import {terrainHeight} from '../web/terrain-rules.js'
 
 // Keep the joint measurements independent of the art builder so a change
 // in the solver is visible even if the body and wardrobe change together.
@@ -92,4 +94,101 @@ test('preview rigs move in place and preserve independent phase state',()=>{
   const initial=gait(a,e,0,true)
   assert.notEqual(gait(a,e,200,true),initial)
   close(gait(b,e,200,true),initial)
+})
+
+test('scaled walkers plant heel and toe on tilted ground without stance drift',()=>{
+  const ground=(x,z)=>3.42+.206*x-.254*z
+  for(const yaw of [0,.82,Math.PI,4.74])for(const scale of [.94,1,1.06]){
+    const node=rig()
+    node.scale.setScalar(scale)
+    node.rotation.y=yaw
+    let previous
+    for(let i=0;i<=120;i++){
+      const d=1.36*scale*i/100
+      const x=-6+d*Math.sin(yaw),z=5+d*Math.cos(yaw)
+      node.position.set(x,ground(x,z)+.034,z)
+      gait(node,{id:0},i*8,true,null,ground)
+      const points=contacts(node).flat()
+      const clearance=points.map(p=>p.y-ground(p.x,p.z))
+      close(Math.min(...clearance),0)
+      for(const [j,gap] of clearance.entries()){
+        if(gap<1e-8&&previous?.clearance[j]<1e-8)
+          close(points[j].distanceTo(previous.points[j]),0)
+      }
+      previous={points,clearance}
+    }
+  }
+})
+
+test('cross slope aligns both sole edges in every stance without moving the root',()=>{
+  const ground=(x,z)=>.16*x+.22*z
+  const node=rig()
+  node.scale.setScalar(.96)
+  node.position.set(1,ground(1,-2)-.026,-2)
+  const origin=node.position.clone()
+  for(const yaw of [0,1.1,Math.PI,4.2]){
+    node.rotation.y=yaw
+    for(const type of ['idle','build','gather','attack']){
+      for(const ms of [0,300,2800]){
+        gait(node,{id:2,order:{type}},ms,false,null,ground)
+        node.updateMatrixWorld()
+        close(node.position.distanceTo(origin),0)
+        for(const leg of node.children.slice(0,2)){
+          const shoe=leg.children[0].children[0]
+          for(const x of [-.05,.05])for(const z of [-.085,.185]){
+            const p=new Vector3(x,-.075,z).applyMatrix4(shoe.matrixWorld)
+            close(p.y,ground(p.x,p.z))
+          }
+        }
+      }
+    }
+  }
+})
+
+test('stationary feet reuse samples until the stance, root or terrain changes',()=>{
+  const node=rig()
+  let reads=0
+  const ground=(x,z)=>{reads++;return .18*z}
+  for(let i=0;i<100;i++)gait(node,{id:3},i*16,false,null,ground)
+  assert.equal(reads,8)
+  gait(node,{id:3,order:{type:'build'}},1800,false,null,ground)
+  assert.equal(reads,16)
+  node.rotation.y=Math.PI
+  gait(node,{id:3,order:{type:'build'}},1900,false,null,ground)
+  assert.equal(reads,24)
+  gait(node,{id:3},2000,false,null,()=>.14)
+  for(const p of contacts(node).flat())close(p.y,.14)
+  gait(node,{id:3},2100,false)
+  for(const p of contacts(node).flat())close(p.y,0)
+})
+
+test('support follows rendered triangles across a highland map with a separate root height',()=>{
+  const settings={mapType:'generated',terrainKind:2,mapPlayers:2,mapSize:6,seed:42}
+  const n=32,mesh=new PlaneGeometry(1,1,n,n),p=mesh.attributes.position
+  // Central 48 m patch from the same 1.5 m grid used on Kolossal.
+  for(let i=0;i<p.count;i++){
+    const x=(i%(n+1)-16)*1.5,z=(Math.floor(i/(n+1))-16)*1.5
+    p.setXYZ(i,x,terrainHeight(settings,x,z),z)
+  }
+  const ground=gridHeight(p,n),sample=new Vector3()
+  for(const yaw of [0,.82,1.3,Math.PI,4.74]){
+    const node=rig()
+    node.rotation.y=yaw
+    for(let i=0;i<=300;i++){
+      const d=1.36*(i-150)/10,x=d*Math.sin(yaw),z=d*Math.cos(yaw)
+      node.position.set(x,terrainHeight(settings,x,z),z)
+      gait(node,{id:2},i*16,true,null,ground)
+      node.updateMatrixWorld()
+      let gap=Infinity
+      for(const leg of node.children.slice(0,2)){
+        const boot=leg.children[0].children[0]
+        for(const v of [-.085,0,.185])for(const u of [-.05,0,.05]){
+          sample.set(u,-.075,v).applyMatrix4(boot.matrixWorld)
+          gap=Math.min(gap,sample.y-ground(sample.x,sample.z))
+        }
+      }
+      assert.ok(Math.abs(gap)<.002,'contact gap in metres '+gap)
+    }
+  }
+  mesh.dispose()
 })

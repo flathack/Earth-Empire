@@ -1,5 +1,23 @@
 # Bürger und Soldaten der Flusssiedlung
 
+## Bürger und Völkerwahl (#319)
+
+[Spielkamera](bilder/figuren/kamera319.jpg) · [Sechs Körperformen](bilder/figuren/koerper319.jpg) · [Bodenkontakt](bilder/figuren/hang319.jpg) · [Gruppe](bilder/figuren/gruppe319.jpg)
+
+Die [Völkerwahl](voelker.md) bestimmt die Kleidung der eigenen Bürger. Körpergröße, Schultern, Hüfte, Taille, Haare und Gesicht variieren innerhalb jedes Volkes. Rust liefert die Proportionen und wählt den Schnitt je Epoche. Die Darstellung verändert weder Kollisionsradien noch Spielwerte. Fremde Spieler erhalten keine zusätzlichen Angaben über Boni. Soldaten verwenden weiterhin drei Grundvarianten.
+
+Die Gewänder sind eigene Entwürfe. Ihre Zuordnung zu Spielepochen ist eine gestalterische Annäherung.
+
+- Ägypter (III–IV) tragen helles, gefälteltes Leinen nach Anregung der [Plisseetunika im Museo Egizio](https://collezioni.museoegizio.it/en-GB/material/S_7932_04).
+- Griechen (IV–V) tragen einen Überwurf mit Schulterverschlüssen. Die Anregung stammt aus [Ancient Greek Dress im Met](https://www.metmuseum.org/de/essays/ancient-greek-dress).
+- Inka (VI–VII) tragen einen roten V-Ausschnitt und eine schmale gemusterte Borte. Die [Tunika im Met](https://www.metmuseum.org/art/collection/search/751901) war ein Rangzeichen. Die vereinfachte Arbeitstunika im Spiel ist eine freie Interpretation.
+
+### Prüfung
+
+Die Schrittlänge skaliert mit der Figur. Auf generierten Karten tastet der Browser die Dreiecke unter beiden Sohlen ab. Im Stand bleiben die Werte gespeichert. Der Test in `tests/gait.test.js` prüft unter anderem 1.505 Posen auf einer 768-m-Hochlandkarte mit Startwert 42. Am Fluss mit Brücke bleibt die bisherige Höhenführung aktiv.
+
+In Chromium mit RTX 5070 Ti bei 1600 × 900 Pixeln erreichten 100 Bürger und 100 Speerträger bei 12, 38 und 78 m rund 60 FPS vor und nach der Änderung. Auch bei 18 % Steigung blieb das 95. Perzentil der Bildintervalle bei höchstens 16,8 ms. Diese isolierte Messung enthält weder Spielwelt noch HUD. Zum Nachstellen bei laufendem Server `node tools/bench-people.mjs eben` und `PEOPLE_HILL=1 node tools/bench-people.mjs hang` ausführen. Die Spielkamera wurde separat in einer Partie mit Ägyptern auf Titanisch bei 1920 × 1080 geprüft.
+
 ## Figuren in der Spielansicht
 
 [Vorher links und überarbeitet rechts](bilder/figuren/vergleich317.jpg) zeigt dieselben drei Spielmodelle in einer Testszene, mit unverändertem Licht und Blickwinkel. Die Bilder stammen aus Chromium mit WebGL 2 bei 1500 × 950 Pixeln. Für den Vergleich bei laufendem Server `node tests/portrait.mjs detail` ausführen. Die Aufnahmen liegen in `build/people/detail`.
@@ -7,7 +25,7 @@
 - Schulter, Taille, Arm, Knie, Wade und Schuh haben schmalere Querschnitte. Augen, Wangen, Kinn und Haaransatz sind am deutlichsten in der Nahansicht zu sehen.
 - Im Stand verschiebt die Figur ihr Gewicht, atmet und schaut sich mit Pausen um. Die Einheitennummer versetzt die Bewegungen zeitlich. Hände folgen weiter dem Werkzeug. Beim Gehen überbrückt der Gang kurze Pausen der Positionsinterpolation.
 - Eine gemeinsame Textur von 128 × 128 Pixeln enthält zwei Normalmaps. Rot und Grün beschreiben die Neigung der Webstruktur, Blau und Alpha die Struktur von Leder und Haut. Die Projektion im unverbogenen Modell folgt der Bewegung. Mipmaps reduzieren Flimmern in der Ferne.
-- Die Füße sind auf ebenem Boden geprüft. Eine individuelle Ausrichtung am Hang und feinere Gesichtsanimationen fehlen. Die Modelle erreichen noch keinen Fotorealismus.
+- Auf generiertem Gelände folgen die Füße der Hangneigung. Feinere Gesichtsanimationen fehlen. Die Modelle erreichen noch keinen Fotorealismus.
 
 Die Tests in `tests/person-motion.test.js`, `tests/rig-shoulder.test.js` und `tests/garment.test.js` prüfen Bewegungsablauf, Gelenke und Material. `tests/person-epochs-live.mjs` prüft die Epochenwechsel im Browser.
 

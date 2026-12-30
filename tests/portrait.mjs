@@ -53,10 +53,36 @@ try{
       camera.lookAt(0,close?1.42:1.08,0)
       renderer.render(scene,camera)
     }
+    const line=[1,1,6,6,2,2].map((h,i)=>person(false,0x4398cc,[1,3,2,4,0,5][i],'spear','villager',h===2?7:4,h))
+    const slope=x=>x*.18
+    window.lineup=hill=>{
+      renderer.setSize(innerWidth,innerHeight)
+      camera.aspect=innerWidth/innerHeight
+      camera.updateProjectionMatrix()
+      scene.remove(...actors)
+      scene.add(...line)
+      ground.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(hill?-.18:0,1,0).normalize())
+      line.forEach((root,i)=>{
+        const x=(i-2.5)*.665
+        root.position.set(x,hill?slope(x):0,0)
+        root.rotation.y=hill?1.18:(2.5-i)*.145
+        detail(root,4)
+        pose(root,{id:i,type:'villager'},1430,hill,hill?slope:undefined)
+      })
+      camera.position.set(0,1.31,hill?4.8:4.08)
+      camera.lookAt(0,.945,0)
+      renderer.render(scene,camera)
+    }
   })
   for(const name of ['faces','standing','work','walk']){
     await page.evaluate(tag=>window.inspectPose(tag),name)
     await page.screenshot({path:dir+'/'+name+'.png'})
+    assert.deepEqual(errors,[])
+  }
+  await page.setViewportSize({width:1920,height:1080})
+  for(const hill of [false,true]){
+    await page.evaluate(hill=>window.lineup(hill),hill)
+    await page.screenshot({path:dir+(hill?'/hill.png':'/lineup.png')})
     assert.deepEqual(errors,[])
   }
 }finally{await browser.close()}

@@ -1,4 +1,5 @@
 import {Quaternion,Vector3} from 'three'
+import {kernel} from './kernel.js'
 
 // Rig dimensions in metres. The ankle is the origin of the boot mesh.
 const thigh=.435,calf=.38,sole=.075,heel=-.085,toe=.185
@@ -21,7 +22,7 @@ function cycle(node,e,ms,moving){
     const distance=Math.hypot(x-state.x,z-state.z)
     if(distance>0)state.travelled=true
     const elapsed=state.walking&&!state.travelled?Math.max(0,ms-state.time):0
-    state.phase=(state.phase+distance/stride+elapsed/960)%1
+    state.phase=(state.phase+distance/(stride*node.scale.z)+elapsed/960)%1
   }else state.travelled=false
   state.walking=moving
   state.x=x;state.z=z;state.time=ms
@@ -43,9 +44,58 @@ function step(point,t){
     pivot=toe+(heel-toe)*smooth(swing)
   }else if(t>.4)pitch=.43*smooth((t-.4)/(stance-.4))
   // Roll around the contacting edge rather than rotating through the floor.
+  point.anchor=anchor
   point.pitch=pitch
   point.y=lift+sole*Math.cos(pitch)+pivot*Math.sin(pitch)
   point.z=anchor+pivot*(1-Math.cos(pitch))+sole*Math.sin(pitch)
+}
+
+// Read the rendered terrain in the actor's local frame. Keep the node
+// origin, selection and simulation coordinates independent of foot IK.
+function sample(frame,x,z){
+  const y=frame.ground(frame.x+frame.c*x+frame.s*z,frame.z-frame.s*x+frame.c*z)
+  return Number.isFinite(y)?(y-frame.y)/frame.scale:0
+}
+
+const halfWidth=.05
+function align(frame,point,foot){
+  const {x,anchor}=point
+  if(frame.changed||foot.x!==x||foot.z!==anchor){
+    const rear=sample(frame,x,anchor+heel),front=sample(frame,x,anchor+toe)
+    const left=sample(frame,x-halfWidth,anchor),right=sample(frame,x+halfWidth,anchor)
+    const slope=-kernel.mount_incline(front-rear,toe-heel)
+    const bank=kernel.mount_incline((right-left)*Math.cos(slope),2*halfWidth)
+    // First tilt the sole along travel, then fit the lateral gradient in
+    // that tilted frame. Heel strike and toe-off rotate about the local X.
+    foot.tilt.setFromAxisAngle(xAxis,slope).multiply(rotation.setFromAxisAngle(zAxis,bank))
+    const rise=Math.tan(slope)
+    foot.base=Math.max(rear+heel*rise,front+toe*rise,(left+right)*.5)
+    foot.x=x
+    foot.z=anchor
+  }
+  // Rotate around the stationary floor anchor, never the ankle. A fixed
+  // world-space stance then stays fixed while the leg rolls over the shoe.
+  const offset=ankle.set(0,point.y,point.z-anchor).applyQuaternion(foot.tilt)
+  point.x+=offset.x
+  point.y=foot.base+offset.y
+  point.z=anchor+offset.z
+  point.tilt=foot.tilt
+}
+
+const ankle=new Vector3()
+function terrainFrame(node,ground){
+  const state=motion.get(node)
+  const frame=state.frame??={feet:[{tilt:new Quaternion()},{tilt:new Quaternion()}]}
+  const {x,y,z}=node.position,yaw=node.rotation.y,scale=node.scale.y
+  frame.changed=frame.x!==x||frame.y!==y||frame.z!==z||frame.yaw!==yaw||
+    frame.scale!==scale||frame.ground!==ground
+  if(frame.changed){
+    frame.x=x;frame.y=y;frame.z=z
+    frame.ground=ground;frame.yaw=yaw;frame.scale=scale
+    frame.c=Math.cos(yaw)*scale
+    frame.s=Math.sin(yaw)*scale
+  }
+  return frame
 }
 
 function solve(leg,point,hipX,hipY,hipZ){
@@ -59,9 +109,12 @@ function solve(leg,point,hipX,hipY,hipZ){
   leg.rotation.set(hip,0,roll,'ZXY')
   shin.rotation.x=knee
   // Cancel both joints before applying the world-relative boot pitch.
-  if(boot)boot.quaternion.setFromAxisAngle(xAxis,-hip-knee)
-    .multiply(rotation.setFromAxisAngle(zAxis,-roll))
-    .multiply(rotation.setFromAxisAngle(xAxis,point.pitch))
+  if(boot){
+    boot.quaternion.setFromAxisAngle(xAxis,-hip-knee)
+      .multiply(rotation.setFromAxisAngle(zAxis,-roll))
+    if(point.tilt)boot.quaternion.multiply(point.tilt)
+    boot.quaternion.multiply(rotation.setFromAxisAngle(xAxis,point.pitch))
+  }
 }
 
 const feet=[{},{}]
@@ -72,8 +125,9 @@ function glance(seconds){
   return seconds<1.7?1:smooth((2.6-seconds)/.9)
 }
 
-export function gait(node,e,ms,moving,pose){
+export function gait(node,e,ms,moving,pose,ground){
   const t=cycle(node,e,ms,moving),phase=t*tau-Math.PI/2
+  const frame=ground&&terrainFrame(node,ground)
   const body=node.children[2],order=e.order
   const work=!moving&&!order?.returning&&(order?.type==='gather'||order?.type==='build'||order?.type==='repair')
   const fight=!moving&&(order?.type==='attack'||order?.engage&&order.target)
@@ -105,10 +159,18 @@ export function gait(node,e,ms,moving,pose){
     else{
       point.pitch=0
       point.y=sole
-      point.z=-side*(fight ? .174 : work ? .124 : .041)
+      point.anchor=point.z=-side*(fight ? .174 : work ? .124 : .041)
     }
+    if(frame)align(frame,point,frame.feet[i])
+    else point.tilt=null
     // Advance the hip on the leading side, opposite the shoulder.
     point.hipZ=moving?-side*.028*Math.sin(phase):forward
+  }
+  // On coarse meshes the rendered surface can be above the mathematical
+  // height used by the root. Let the hips follow that common displacement.
+  if(frame)height+=(frame.feet[0].base+frame.feet[1].base)*.5
+  for(let i=0;i<2;i++){
+    const side=i?1:-1,point=feet[i]
     // Lower the pelvis if a long step would otherwise pull a sole off the floor.
     const span=(point.x-side*.098-shift)**2+(point.z-point.hipZ)**2
     height=Math.min(height,point.y+Math.sqrt(Math.max(0,(thigh+calf-.002)**2-span)))

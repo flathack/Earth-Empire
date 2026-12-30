@@ -43,7 +43,17 @@ const sections=[
   [57,83,99,-114],[79,81,92,-114],[100,75,78,-108],[120,59,55,-94],
   [135,39,26,-72],[143,17,-4,-45],[145,.5,-23,-24]
 ]
-function skull(h,variant){
+// Six adult faces share the neck socket and eye plane. Jaw breadth, brow
+// relief and feature spacing stay independent of pigmentation and wardrobe.
+const profiles=[
+  {jaw:-.056,chin:0,brow:6.1,cheek:7.7,eye:32,tilt:.95,bridge:11,nose:17.5,mouth:51,iris:0x4a3926},
+  {jaw:0,chin:1,brow:5.7,cheek:7.4,eye:31,tilt:1.6,bridge:10,nose:17,mouth:48,iris:0x645439},
+  {jaw:.056,chin:2,brow:6.4,cheek:7.9,eye:33,tilt:.6,bridge:12,nose:17.5,mouth:52,iris:0x32271f},
+  {jaw:-.084,chin:-3,brow:4.3,cheek:9.1,eye:32,tilt:1.9,bridge:12,nose:14.5,mouth:53,iris:0x39251a},
+  {jaw:-.028,chin:-2,brow:4.5,cheek:8.4,eye:30,tilt:1.3,bridge:9,nose:15,mouth:46,iris:0x596157},
+  {jaw:.024,chin:3,brow:6.8,cheek:6.6,eye:31,tilt:.25,bridge:11,nose:19,mouth:50,iris:0x554634}
+]
+function skull(h,profile){
   let i=1
   while(i<sections.length-1&&sections[i][0]<h)i++
   const a=sections[i-1],b=sections[i],prev=sections[max(0,i-2)],next=sections[min(i+1,sections.length-1)]
@@ -53,30 +63,31 @@ function skull(h,variant){
     const n=(next[k]-a[k])/(next[0]-a[0])*(b[0]-a[0])
     return blend(a[k],b[k],t*t*(3-2*t))+t*(1-t)*((1-t)*m-t*n)
   }
-  return [coord(1)*(.956+(variant-1)*.056*bell(h+57,65)),coord(2),coord(3)]
+  return [coord(1)*(.956+profile.jaw*bell(h+57,65)),coord(2)+profile.chin*bell(h+90,22),coord(3)]
 }
 
 export function head(skin,hair,id=0,helmet=false){
   const {patch,finish}=surface()
-  const variant=Math.abs(id)%3
+  const variant=Math.abs(id)%profiles.length,profile=profiles[variant]
   const skinTone=color(skin),hairTone=color(hair)
-  const eyeX=[32,31,33][variant], bridge=[11,10,12][variant]
-  const iris=color([0x4a3926,0x645439,0x32271f][variant])
+  const {eye:eyeX,bridge}=profile
+  const iris=color(profile.iris)
   const lip=skinTone.clone().lerp(color(0x9d4942),.49)
   const pink=skinTone.clone().lerp(color(0xbb6554),.33)
-  const beard=variant!==1
+  const beard=variant===0||variant===2||variant===5
+  const tied=variant===3,braided=variant===4,grey=variant===5
 
   function face(x,h){
-    const [width,front,back]=skull(h,variant)
+    const [width,front,back]=skull(h,profile)
     const a=abs(x), q=a/width, mid=(front+back)*.5
     const base=mid+(front-mid)*sqrt(max(0,1-q*q))
     // Brow relief, shallow orbits, malar pads, chin cleft and philtrum.
     const orbit=bell(a-eyeX,21)
-    const brow=orbit*(6.1*bell(h-13,8)-6*bell(h,9))
-    const cheek=7.7*bell(a-44,22)*bell(h+19,19)-2.5*bell(a-53,16)*bell(h+48,20)
+    const brow=orbit*(profile.brow*bell(h-13,8)-6*bell(h,9))
+    const cheek=profile.cheek*bell(a-44,22)*bell(h+19,19)-2.5*bell(a-53,16)*bell(h+48,20)
     const jaw=4.8*bell(a-24,24)*bell(h+62,22)-1.9*bell(a,5)*bell(h+90,5)
     const muzzle=4.1*bell(a,23)*bell(h+53,18)+1.4*bell(a-4,2.4)*bell(h+46,9)
-    const nose=bell(x,bridge)*(14*bell(h+16,25)+17.5*bell(h+28,9))
+    const nose=bell(x,bridge)*(14*bell(h+16,25)+profile.nose*bell(h+28,9))
       +12.4*bell(a-12,6.6)*bell(h+34,6.5)
     return base+(brow+cheek+jaw+muzzle+nose)*(1-ramp(q,.82,1))
   }
@@ -104,7 +115,7 @@ export function head(skin,hair,id=0,helmet=false){
     -12,-9,-6,-3,0,3,6,9,12,16,20,25,32,41,53,66,79,91,102,114,124,132,138,143,145]
   patch(72,heights.length-1,(u,v,i,j)=>{
     const h=heights[j],a=(u-.5)*TAU-.69*sin((u-.5)*TAU)
-    const [w,f,b]=skull(h,variant),x=w*sin(a)
+    const [w,f,b]=skull(h,profile),x=w*sin(a)
     const z=cos(a)>0?face(x,h):.5*(f+b+(f-b)*cos(a))
     const c=complexion(x,h)
     if(cos(a)<0)c.multiplyScalar(.83)
@@ -116,7 +127,7 @@ export function head(skin,hair,id=0,helmet=false){
     // dark limbal rim. Lid edges meet it exactly at the two canthi.
     function eye(t,v){
       const x=s*(eyeX+15.2*t),arc=Math.pow(max(.0001,1-t*t),.78)
-      const y=.95*t-.61+arc*(-3.57+v*(8.1-.94*t))
+      const y=profile.tilt*t-.61+arc*(-3.57+v*(8.1-.94*t))
       const z=face(x,y)+.7+arc*(4.23-1.6*(v-.5)**2)
       return [x,y,z]
     }
@@ -139,7 +150,9 @@ export function head(skin,hair,id=0,helmet=false){
       },false,upper?s<0:s>0)
     }
     patch(16,3,(u,v)=>{
-      const x=s*(10+49*u),y=10.6+5.84*sin(u*PI)-1.7*u+(v-.5)*(6.6-4*u)+.37*sin(61*u)
+      const x=s*(eyeX-21+48*u)
+      const arch=tied||braided?7.4:5.84,thickness=tied||braided?5.4:6.6
+      const y=10.6+arch*sin(u*PI)-1.7*u+(v-.5)*(thickness-4*u)+.37*sin(61*u)
       const c=hairTone.clone().lerp(skinTone,.09+.49*u**4+.33*bell(u, .09))
       return [x,1590+y,face(x,y)+.49+1.31*sin(v*PI),c]
     },false,s<0)
@@ -162,7 +175,7 @@ export function head(skin,hair,id=0,helmet=false){
 
   for(const upper of [false,true]){
     patch(26,4,(u,v)=>{
-      const x=(u-.5)*51,t=x/25.5,a=max(.016,1-t*t)
+      const x=(u-.5)*profile.mouth,t=2*u-1,a=max(.016,1-t*t)
       const split=-60+1.4*t*t+.75*t-.68*bell(x,4.1)
       const h=split+v*a*(upper?4.7+1.85*bell(abs(x)-5,3):-6.82)
       const c=lip.clone().multiplyScalar(v===0 ? .38 : upper ? .82 : 1.04).lerp(skinTone,v**4)
@@ -171,19 +184,47 @@ export function head(skin,hair,id=0,helmet=false){
   }
 
   // A swept hair cap follows the skull from a receding temple to the nape.
-  const lift=helmet?2.3:id>=3?[13,4,9][variant]:variant===1?10:6
+  const lift=helmet?2.3:[6,10,8,11,7,5][variant]
+  const temple=grey?43:tied||braided?17:28
+  const frontLine=[53,60,67,51,55,77][variant]
   patch(54,12,(u,v)=>{
     const a=TAU*u,t=cos(a)
-    const line=blend(-63,(id>=3?68:53)+7*variant,ramp(t,-.69,.75))-28*bell(t-.49,.17)+5*sin(3*a)+3*sin(7*a)+1.1*cos(28*a)
+    const line=blend(-63,frontLine,ramp(t,-.69,.75))-temple*bell(t-.49,.17)
+      +5*sin(3*a)+3*sin(7*a)+1.1*cos(28*a)
     const h=blend(line,144.98,1-(1-v)**1.39)
-    const [width,front,back]=skull(h,variant)
-    const lock=.59*sin(29*a+8*v)+.26*cos(17*a+2*v)
+    const [width,front,back]=skull(h,profile)
+    // Sweep the locks towards the tied hair, or away from a side part.
+    const sweep=tied?9*sin(a):variant===1?-9:8
+    const lock=.59*sin(29*a+sweep*v)+.26*cos(17*a+2*v)
     const pad=(3.7+lift*(.84+lock*.52))*(.27+.73*ramp(v,0,.24))*(1-v**4)
-    const x=(width+pad)*sin(a)+lift*(id>=3?-1.3:1.1)*v*v
+    const x=(width+pad)*sin(a)+lift*(variant>=3?-.8:1.1)*v*v
     const z=(front+back)*.5+((front-back)*.5+pad)*cos(a)
     const c=hairTone.clone().multiplyScalar(.68+.74*v+.46*lock)
+    if(grey)c.lerp(color(0xa6a39b),(.16+.27*bell(t-.08,.4))*(.68+.32*cos(23*a+7*v)))
     return [x,1590+h+v*v*lift,z,c]
   },true)
+  if(tied&&!helmet){
+    // Twisted knot anchored to the occiput. Taper before the poles so
+    // adjacent triangles remain nondegenerate under neck rotation.
+    patch(32,18,(u,v)=>{
+      const a=TAU*u,b=PI*(v-.5)*.995,coil=7*a+4*b
+      const r=cos(b)*(1+.046*cos(coil))
+      const c=hairTone.clone().multiplyScalar(.86+.27*cos(coil)+.17*sin(15*a+9*b))
+      return [45*r*sin(a),1665+42*sin(b),-113+45*r*cos(a),c]
+    },true)
+  }
+  if(braided&&!helmet){
+    // A three-strand plait sits just above the hairline, descending behind
+    // the ears. Bend its centreline with the skull to avoid floating ends.
+    patch(84,8,(u,v)=>{
+      const a=u*TAU,b=v*TAU,h=54+34*cos(a)
+      const [width,front,back]=skull(h,profile)
+      const twist=3*b+14*a,rope=9+1.6*cos(twist)
+      const pad=7+rope*cos(b)
+      const c=hairTone.clone().multiplyScalar(1+.36*cos(twist)+.12*sin(23*a-b))
+      return [(width+pad)*sin(a),1590+h+rope*sin(b),(front+back)*.5+((front-back)*.5+pad)*cos(a),c]
+    },true)
+  }
   if(beard){
     for(const s of [-1,1])patch(16,3,(u,v)=>{
       const x=s*(.4+28*u),h=-54-13*u*u+v*(7.4+3.1*u)-.8*sin(41*u)*(1-v)
@@ -197,10 +238,11 @@ export function head(skin,hair,id=0,helmet=false){
       const bottom=-103-(variant===0?8:3)+30*t*t
       const h=blend(bottom,top,v)
       const clamped=max(-98,h)
-      const [w]=skull(clamped,variant)
+      const [w]=skull(clamped,profile)
       const x=sin(a)*w
       const z=face(x,clamped)+1.55+(1-v)*(4+1.39*sin(51*a))-7*(1-v)**3
       const shade=hairTone.clone().multiplyScalar(.73+.59*v+.38*sin(33*a+v))
+      if(grey)shade.lerp(color(0x9a9285),(.24+.14*cos(29*a+3*v))*(1-v))
       return [x,1590+h,z,shade.lerp(complexion(x,h),.71*v**5)]
     })
   }

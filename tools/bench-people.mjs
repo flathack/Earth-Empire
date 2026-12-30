@@ -15,6 +15,7 @@ const directory=resolve('build/people',process.argv[2]||'current')
 const origin=new URL(process.env.EARTH_URL||'http://127.0.0.1:8080').origin
 const viewport={width:1600,height:900}
 const lite=Boolean(process.env.LITE)
+const hill=process.env.PEOPLE_HILL==='1'
 const warmup=12,frames=60
 await mkdir(directory,{recursive:true})
 const angle=process.env.PEOPLE_ANGLE
@@ -35,7 +36,7 @@ try {
   const page=await browser.newPage({viewport,deviceScaleFactor:1})
   probe=await graphicsProbe(browser,page,args)
   const {report,check}=probe
-  Object.assign(report,{stage:'setup',pair,readback,lite,warmup,frames,results:[]})
+  Object.assign(report,{stage:'setup',pair,readback,lite,hill,warmup,frames,results:[]})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -54,7 +55,7 @@ try {
       '<body style="margin:0"><canvas style="display:block;width:100vw;height:100vh"></canvas>',
   }))
   await page.goto(origin+'/__people-benchmark')
-  const info=await page.evaluate(async ({lite,frames,warmup,readback})=>{
+  const info=await page.evaluate(async ({lite,frames,warmup,readback,hill})=>{
     const T=await import('three')
     const people=await import('/people.js')
     const {cameraPitch}=await import('/camera.js')
@@ -82,6 +83,8 @@ try {
     scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
     const floor=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({color:0x8c8866,roughness:.96}))
     floor.rotation.x=-Math.PI/2
+    const ground=hill?(x=>.18*x):undefined
+    if(hill)floor.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(-.18,1,0).normalize())
     floor.receiveShadow=true
     scene.add(floor)
     const actors=new T.Group()
@@ -99,7 +102,8 @@ try {
         const id=i+1,soldier=i%2===1,moving=i%4<2
         const e={id,type:soldier?'soldier':'villager',unit:soldier?'spearman':'',
           order:{type:moving?'move':soldier?'attack':'gather'}}
-        const node=people.person(soldier,0x4398cc,id,'spear',e.unit)
+        const node=hill?people.person(soldier,0x4398cc,Math.floor(i/2),'spear',e.unit,4,1):
+          people.person(soldier,0x4398cc,id,'spear',e.unit)
         people.detail?.(node,distance,lite)
         // Submit all meshes even at near zoom where the outer ranks get clipped.
         node.traverse(part=>{if(part.isMesh)part.frustumCulled=false})
@@ -114,7 +118,8 @@ try {
           const travel=moving?(frame-frames/2)*.025:0
           node.position.set(c*x+s*(z+travel),0,-s*x+c*(z+travel))
           people.detail?.(node,distance,lite)
-          people.pose(node,e,ms,moving)
+          if(hill)node.position.y=ground(node.position.x)
+          people.pose(node,e,ms,moving,ground)
         }
         renderer.render(scene,camera)
       }
@@ -142,7 +147,7 @@ try {
       return {count,distance,fps,p50:p(.5),p95:p(.95),calls:Math.max(...calls),triangles:Math.max(...triangles),intervals}
     }
     return {device,three:T.REVISION,lod:typeof people.detail==='function',width:canvas.width,height:canvas.height,exposure:renderer.toneMappingExposure}
-  },{lite,warmup,frames,readback})
+  },{lite,warmup,frames,readback,hill})
   assert.ok(info.device&&!/swiftshader|llvmpipe/i.test(info.device),'Hardware WebGL2 required, got '+info.device)
   Object.assign(report,info,{hash})
   await check('canvas')

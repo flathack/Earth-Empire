@@ -1,3 +1,4 @@
+import {tailor,dress} from './costume.js'
 import {head,hand as palm} from './anatomy.js'
 import {gait} from './gait.js'
 import {renderRig} from './rig.js'
@@ -12,6 +13,7 @@ import {epochStyle} from './epoch-style.js'
 // its proximal joint. Limb, tunic and head profiles have separate proportions.
 
 const people=new Map()
+const fits=Array.from({length:6},(_,id)=>Array.from({length:7},(_,part)=>kernel.figure_fit(id,part)))
 function sectionBuilder(level,skin,hair){
   const parts=[]
   function add(geo,params){
@@ -72,8 +74,8 @@ function implement(parts,kind,makeParts){
 // Six variants per selected people. Pigmentation is individual, independent
 // of the chosen people. Dye and cut identify the community across distances.
 const dyes=[0x476879,0xad6d41,0x924337,0x52654d,0x665473,0x317574,0x8b6935,0x525876]
-function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
-  const key=[soldier,team,id,heritage,gear,unit,tool,level,era].join('-')
+function template({soldier,team,id,gear,unit,tool,era=0,heritage,textile,citizen},level){
+  const key=[soldier,team,id,heritage,gear,unit,tool,level,era,textile].join('-')
   if(people.has(key))return people.get(key)
   const root=new T.Group()
   const style=outfit(gear,unit,team)
@@ -81,7 +83,14 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
   root.userData={gear:soldier?gear:null,ranged}
   const prophet=unit==='prophet',clergy=prophet||unit==='priest'
   const dye=dyes[(heritage-1)%8],cut=Math.floor((heritage-1)/8)
-  const linen=clergy?(prophet?0x493c6b:0xeee1c4):heritage&&id%3===0?dye:[0x947451,0x806344,0xb6a687][id%3]
+  const fit=citizen?fits[id]:null
+  const covered=clergy||soldier&&!style.early||era>=2||era===1&&textile!==3
+  const fabric=[
+    [0x947451,0x806344,0xb6a687],[0xd9c699,0xc3b28e,0xe3d5b6],
+    [0xb3a282,0xa77b5c,0x768583],[0x906949,0x795442,0x9e8e70]
+  ]
+  const linen=clergy?(prophet?0x493c6b:0xeee1c4):
+    !textile&&heritage&&id%3===0?dye:fabric[textile][id%3]
   const skin=[0xad7754,0xc58a63,0x935e40,0x70442f,0xdbab85,0xa46e46][id], leather=0x503321
   const hair=[0x30231c,0x472e1c,0x251d18,0x1e1713,0x876140,0x51453f][id]
   const bronze=0x8e613b
@@ -90,13 +99,14 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
   // Ease the tunic over the rib cage and let it bunch just above the belt.
   // Keep the neckline, belt hardware and weapon grips in their rest frames.
   const cloth=soldier?style.coat:linen
-  shape(cloth,[
+  if(textile<2)shape(cloth,[
     [ranged?.817:.65,.222,.17],[ranged?.846:.68,.218,.167],[.86,.199,.151],[.923,.18,.135],[.978,.166,.119],[1.04,.158,.113],
     [1.052,.177,.133],[1.067,.18,.134],[1.091,.167,.123],[1.14,.167,.13],[1.19,.176,.134],[1.27,.19,.139],
     [1.32,.196,.137],[1.353,.203,.13],[1.38,.194,.118],[1.411,.162,.106],[1.44,.125,.088],[1.45,.063,.071]
-  ],28,.047)
-  if(!ranged)shape(team,[[.66,.226,.173],[.679,.222,.171]],28,.042)
-  if(heritage){
+  ].slice(textile?4:0),28,.047)
+  if(!ranged&&!textile)shape(team,[[.66,.226,.173],[.679,.222,.171]],28,.042)
+  if(textile)dress(shape,textile,id,team,linen,level)
+  else if(heritage){
     const accent=cut%2?0xd4b474:0xe9d9b8
     const band=(y,r,d,color,w)=>shape(color,[[y,r,d],[y+w,r-.002,d-.001]],22,.024,finishes.cloth)
     // Woven belt, mantle, wrapped collar or contrasting hem. Carry the
@@ -113,13 +123,13 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
       if(cut>=3)band(.724,.228,.175,accent,.012)
     }
   }
-  shape(leather,[[.974,.178,.134],[1.04,.169,.128]])
-  if(level!==0)shape(bronze,[[.981,.035,.01,0,.136],[1.029,.035,.01,0,.133]],8)
+  if(!textile)shape(leather,[[.974,.178,.134],[1.04,.169,.128]])
+  if(!textile&&level!==0)shape(bronze,[[.981,.035,.01,0,.136],[1.029,.035,.01,0,.133]],8)
   shape(skin,[[1.395,.085,.075],[1.443,.063,.063,0,-.013],[1.475,.054,.056,0,-.009],
     [1.503,.052,.054,0,-.005],[1.545,.061,.064]],18)
   if(level===0){
-    torso.add(head(skin,hair,id,soldier&&!style.early),finishes.skin)
-    decorate(shape,soldier?style:{ranged:false},soldier?style.coat:linen,id%2?1:-1)
+    torso.add(head(skin,hair,id,covered),finishes.skin)
+    if(!textile)decorate(shape,soldier?style:{ranged:false},soldier?style.coat:linen,id%2?1:-1)
   }else{
     shape(skin,[
       [1.485,.036,.059,0,.043],[1.516,.063,.094,0,.016],[1.578,.078,.099],
@@ -131,7 +141,9 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
       shape(skin,[[1.541,.008,.013,s*.078],[1.59,.015,.024,s*.079],[1.61,.004,.014,s*.077]],8)
     }
     shape(hair,[[1.535,.071,.063,0,-.05],[1.63,.089,.094,0,-.025],[1.682,.087,.119,0,-.008],[1.739,.066,.076],[1.76,0,0]],20,.052)
-    if(id%3!==1)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.062,.066,0,.04],[1.55,.071,.064,0,.032]],12)
+    if(!covered&&id===3)shape(hair,[[1.62,.02,.02,0,-.116],[1.661,.046,.048,0,-.115],[1.701,.028,.03,0,-.112],[1.705,0,0,0,-.111]],12,.058)
+    if(!covered&&id===4)shape(hair,[[1.623,.091,.102,0,-.021],[1.648,.095,.114,0,-.018],[1.664,.089,.111,0,-.015]],14,.041)
+    if(id===0||id===2||id===5)shape(hair,[[1.47,.033,.039,0,.059],[1.51,.062,.066,0,.04],[1.55,.071,.064,0,.032]],12)
   }
   if(clergy){
     shape(team,[[1.305,.236,.146],[1.365,.264,.141],[1.414,.222,.12],[1.465,.074,.082]],24,.043)
@@ -139,7 +151,7 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
     shape(0xc3964b,[[1.671,.126,.139],[1.699,.13,.141]],18)
   }
   if(soldier)uniform(shape,style,gear,unit,team)
-  if(era===1){
+  if(era===1&&textile!==3){
     // Medieval wool mantle, hood and brass clasp.
     const wool=heritage?dye:0x5c4b38,hood=0x4c3d2d,leather=0x503321,brass=0xb48b49
     shape(wool,[[1.285,.214,.147,0,0],[1.305,.235,.157,0,0],[1.37,.237,.15,0,.004],[1.42,.185,.129,0,.012],[1.445,.12,.085,0,.02]],28,.045,finishes.cloth)
@@ -183,25 +195,34 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
   }
   for(const s of [-1,1]){
     const thigh=makeParts(),calf=makeParts()
-    thigh.profile(soldier?style.pants:0x56402e,[[-.478,.046,.054],[-.452,.055,.063],[-.41,.057,.068],[-.35,.053,.064],[-.24,.063,.076],[-.15,.077,.085],[-.08,.081,.094],[0,.076,.089]],14,.035)
+    const sandals=textile===1||textile===2
+    // Clear the folded fabric above the knee during a high uphill step.
+    if(textile)thigh.profile(sandals?skin:0x56402e,[[-.468,.036,.038],[-.44,.05,.058],[-.407,.053,.061],[-.335,.05,.059],[-.252,.059,.067],[-.19,.051,.056],[-.15,.018,.02]],14)
+    else thigh.profile(soldier?style.pants:0x56402e,[[-.478,.046,.054],[-.452,.055,.063],[-.41,.057,.068],[-.35,.053,.064],[-.24,.063,.076],[-.15,.077,.085],[-.08,.081,.094],[0,.076,.089]],14,.035)
     calf.profile(ranged?style.pants:skin,[[-.39,.034,.044],[-.29,.038,.045,0,-.008],[-.23,.047,.055,-s*.004,-.016],[-.16,.056,.064,-s*.005,-.019],[-.11,.055,.063,0,-.018],[-.064,.047,.054,0,-.008],[.023,.045,.053],[.05,.036,.039]])
-    calf.profile(soldier?style.boots:leather,[[-.4,.046,.054],[-.35,.044,.052],[-.29,.047,.056,0,-.01],[-.255,.051,.06,0,-.01]])
+    if(!sandals)calf.profile(soldier?style.boots:leather,[[-.4,.046,.054],[-.35,.044,.052],[-.29,.047,.056,0,-.01],[-.255,.051,.06,0,-.01]])
     if(soldier&&(ranged||style.plated)){
       calf.profile(style.plated?0x64666a:style.boots,[[-.298,.062,.071,0,-.01],[-.119,.077,.081,0,-.012]])
     }
-    if(level===0){
+    if(level===0&&!sandals){
       for(const y of [-.34,-.31,-.27])calf.profile(0x604733,[[y,.053,.062,0,-.008],[y+.009,.054,.063,0,-.008]])
     }
     if(era===3)
       calf.profile(0x2d3535,[[-.335,.064,.073,0,-.012],[-.3,.078,.084,0,-.014],[-.19,.079,.085,0,-.018],[-.155,.062,.07,0,-.018]],14,0,finishes.cloth)
-    if(level!==2){
+    if(level!==2&&!sandals){
       const pants=soldier?style.pants:0x604733
       thigh.profile(pants,[[-.488,.022,.028],[-.471,.053,.062],[-.449,.059,.069],[-.434,.058,.068]])
       thigh.profile(leather,[[-.468,.056,.066],[-.459,.06,.069]],16)
     }
     const foot=makeParts()
-    foot.profile(0x35261b,[[-.455,.054,.135,0,.05],[-.434,.056,.135,0,.05],[-.419,.055,.128,-s*.002,.046],[-.404,.05,.106,-s*.004,.032],[-.383,.046,.078,0,.013],[-.347,.041,.048]],16)
-    if(level===0)foot.profile(0x251e19,[[-.455,.055,.135,0,.05],[-.441,.058,.136,0,.05]],16)
+    if(sandals){
+      foot.profile(0x583d28,[[-.455,.054,.135,0,.05],[-.44,.056,.135,0,.05]],16)
+      foot.profile(skin,[[-.442,.052,.13,0,.05],[-.425,.051,.126,0,.049],[-.404,.046,.09,0,.033],[-.378,.037,.053],[-.341,.034,.045]],16)
+      foot.profile(leather,[[-.443,.055,.039,0,.103],[-.417,.053,.036,0,.103],[-.402,.006,.026,0,.091]],12)
+      foot.profile(leather,[[-.365,.04,.055],[-.343,.04,.052]],12)
+      for(const side of [-1,1])foot.profile(leather,[[-.441,.007,.012,side*.046,.09],[-.355,.008,.01,side*.037,.011]],6)
+    }else foot.profile(0x35261b,[[-.455,.054,.135,0,.05],[-.434,.056,.135,0,.05],[-.419,.055,.128,-s*.002,.046],[-.404,.05,.106,-s*.004,.032],[-.383,.046,.078,0,.013],[-.347,.041,.048]],16)
+    if(level===0&&!sandals)foot.profile(0x251e19,[[-.455,.055,.135,0,.05],[-.441,.058,.136,0,.05]],16)
     const boot=foot.finish()
     boot.geometry.translate(0,.38,0)
     boot.position.y=-.38
@@ -209,6 +230,7 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
     leg.position.set(s*.087,.89,0);shin.position.y=-.435;shin.add(boot);leg.add(shin);root.add(leg)
   }
   const body=torso.finish()
+  if(fit)tailor(body.geometry,fit)
   body.geometry.translate(0,-.96,0)
   body.position.y=.96
   root.add(body)
@@ -233,7 +255,8 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
     }
     if(tool&&s>0)implement(forearm,tool,makeParts)
     const upper=arm.finish(),lower=forearm.finish()
-    upper.position.set(s*(soldier?.189:.178),.392,0);upper.rotation.z=s*.12
+    if(fit)upper.geometry.scale(fit[5],1,fit[5])
+    upper.position.set(s*(soldier?.189:.178*(fit?.[6]??1)),.392,0);upper.rotation.z=s*.12
     lower.position.y=-.296;upper.add(lower);body.add(upper)
     if(soldier){
       const kit=makeParts()
@@ -259,9 +282,12 @@ function template({soldier,team,id,gear,unit,tool,era=0,heritage},level){
 
 const settings=new WeakMap()
 export function person(soldier,team,id,gear='spear',unit='',epoch=3,heritage=0){
-  const spec={soldier,team,id:id%(heritage?6:3),heritage,gear,unit,era:epochStyle(epoch)}
+  const citizen=!soldier&&unit!=='priest'&&unit!=='prophet'
+  const textile=citizen?kernel.figure_textile(heritage,epoch):0
+  const spec={soldier,team,id:id%(citizen||heritage?6:3),heritage,gear,unit,era:epochStyle(epoch),citizen,textile}
   const source=template(spec,1)
   const root=source.clone()
+  if(citizen)root.scale.setScalar(fits[spec.id][0])
   settings.set(root,{spec,level:1})
   renderRig(root,source,1,surface)
   return root
@@ -420,7 +446,7 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
   else if(!moving&&e.order?.type==='move'&&!e.order.target&&
     ms>=state.walkTime&&ms-state.walkTime<=120)moving=true
   else state.walkTime=undefined
-  const phase=gait(node,e,ms,moving,state)
+  const phase=gait(node,e,ms,moving,state,ground)
   const firing=(e.order?.type==='attack'||e.order?.engage&&e.order.target)&&!moving
   const {gear,ranged}=node.userData
   const strike=firing?Math.max(0,Math.sin(ms*.00628))**5:0
@@ -469,6 +495,18 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
     arm.rotation.x=-step*(gear?.27:.34)-(labor?bend*1.6:.08)-strike*.48+s*state.relax*.56
     // Flex the elbow a little after the upper arm starts its forward swing.
     fore.rotation.x=gear?-1.5:moving?-.32-.14*s*Math.sin(phase-.42):-.16-bend-s*state.relax
+    if(state.spec.citizen&&!moving&&!labor&&!firing){
+      // A relaxed hand drifts in towards the belt for a short pause.
+      const clock=ms*.001+(e.id??0)*2.35
+      const pause=Math.max(0,Math.sin(.57*clock+s*1.52))**6
+      arm.rotation.x+=.165+.07*Math.sin(clock*.81+s)+.12*pause
+      arm.rotation.z=s*(.12+.05*pause)
+      fore.rotation.x-=.19+.83*pause
+      fore.rotation.z=-s*(.07+.37*pause)
+    }else if(state.spec.citizen){
+      arm.rotation.z=s*.12
+      fore.rotation.z=0
+    }
     if(tool&&i){
       const swing=(1+Math.cos(ms*.007))*.5
       arm.rotation.x=-1.05+.95*swing

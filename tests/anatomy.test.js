@@ -24,7 +24,7 @@ function validate(geometry,budget){
 }
 
 test('facial profiles face forward and keep jaw, eyes and skull inside the near rig',()=>{
-  for(let i=0;i<3;i++){
+  for(let i=0;i<6;i++){
     const bare=head(skin,hair,i,false),helmet=head(skin,hair,i,true)
     const box=validate(bare,14000)
     const cap=validate(helmet,14000)
@@ -46,6 +46,37 @@ test('facial profiles face forward and keep jaw, eyes and skull inside the near 
     assert.ok(Math.abs(position.array[nose-2])<.009)
     assert.ok(position.array[nose-1]>1.548 && position.array[nose-1]<1.582)
   }
+})
+
+test('six distinct jaw profiles survive headgear and hair is tucked under the helmet',()=>{
+  function halfWidth(geometry,low,high){
+    const p=geometry.attributes.position
+    let width=0
+    for(let i=0;i<p.count;i++){
+      const y=p.getY(i)
+      if(y>low&&y<high)width=Math.max(width,Math.abs(p.getX(i)))
+    }
+    return width
+  }
+  const jaws=new Set()
+  for(let id=0;id<6;id++){
+    const bare=head(skin,hair,id),helmet=head(skin,hair,id,true)
+    const jaw=halfWidth(bare,1.516,1.518)
+    assert.equal(jaw,halfWidth(helmet,1.516,1.518))
+    jaws.add(Math.round(1000*jaw))
+    if(id===3){
+      bare.computeBoundingBox()
+      helmet.computeBoundingBox()
+      assert.ok(bare.boundingBox.min.z<-.15)
+      assert.ok(helmet.boundingBox.min.z>-.13)
+    }
+    if(id===4){
+      assert.ok(halfWidth(bare,1.635,1.655)>.093)
+      assert.ok(halfWidth(helmet,1.635,1.655)<.09)
+    }
+    if(id===3||id===4)assert.ok(helmet.index.count<bare.index.count)
+  }
+  assert.equal(jaws.size,6)
 })
 
 test('relaxed and gripping hands mirror around the wrist without moving the joint',()=>{

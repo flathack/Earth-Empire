@@ -34,3 +34,41 @@ test('wardrobes survive tool and detail changes and reuse six individual pattern
   }
   for(const p of [...people,b,c,d])releaseRig(p)
 })
+
+test('six adult proportions persist across clothing, tools and detail levels without changing the map position',()=>{
+  const sizes=new Set(),shoulders=new Set()
+  for(let id=0;id<6;id++){
+    const root=person(false,0x337daa,id)
+    root.position.set(13,2,-11)
+    const size=root.scale.y
+    assert.ok(size>=.94&&size<=1.06)
+    sizes.add(size)
+    shoulders.add(root.children[2].children[1].position.x)
+    const clothed=person(false,0x337daa,id,'spear','villager',4,6)
+    assert.equal(clothed.scale.y,size)
+    for(const range of [8,38,78,8]){
+      detail(root,range)
+      pose(root,{id,resource:'wood',order:{type:'gather'}},500,false,()=>2)
+      assert.deepEqual(root.scale.toArray(),[size,size,size])
+      assert.deepEqual(root.position.toArray(),[13,2,-11])
+    }
+    releaseRig(root)
+    releaseRig(clothed)
+  }
+  assert.equal(sizes.size,6)
+  assert.equal(shoulders.size,6)
+})
+
+test('historical cuts enter and leave the geometry cache at period boundaries',()=>{
+  for(const [nation,before,during,after] of [[1,2,3,5],[6,3,4,5],[2,6,7,8]]){
+    const people=[before,during,after].map(epoch=>person(false,0x337daa,4,'spear','villager',epoch,nation))
+    for(const distance of [4,35,80]){
+      for(const p of people)detail(p,distance)
+      const [a,b,c]=people.map(p=>p.getObjectByName('figure').geometry)
+      assert.equal(a===b,nation===2)
+      assert.equal(b===c,nation===6)
+      assert.ok(b.attributes.position.array.every(Number.isFinite))
+    }
+    people.forEach(releaseRig)
+  }
+})

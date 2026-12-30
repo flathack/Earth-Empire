@@ -70,7 +70,7 @@ surface.onBeforeCompile=shader=>{
     float gather=sin(61.*p.x+34.*p.z+1.6*sin(9.*p.y+12.*p.z))
                 +.63*sin(53.*p.z-36.*p.x+1.1*cos(13.*p.y+9.*p.x));
     float crease=sin(74.*p.y+4.*sin(9.*p.x+3.*p.z)+.68*gather);
-    float drape=.0034*gather+.0038*waist*crease;
+    float drape=.0017*gather+.0026*waist*crease;
     float yarn=sin(38.*p.y+sin(21.*p.x))*sin(43.*(p.x-p.z))*foldFade;
     float wear=sin(201.*p.y+14.*sin(18.*p.z))*cos(131.*p.x)*(1.-smoothstep(.003,.009,pixel));
     // Material classes are separated by their existing finish parameters:
@@ -91,7 +91,7 @@ surface.onBeforeCompile=shader=>{
       *sin(localPoint.x*220.+localPoint.z*180.);
     float grainHeight=.00009*hairMask*hairStrand+.00004*metalMask*metalBrush;
     diffuseColor.rgb*=1.+wear*.06*(finishParams.z+finishParams.y);
-    diffuseColor.rgb*=1.+clothMask*(.056*yarn+25.*drape*foldFade);
+    diffuseColor.rgb*=1.+clothMask*(.027*yarn+11.*drape*foldFade);
     diffuseColor.rgb*=1.+skinMask*(skinPore*fineFade*.13+skinMottle*.045);
     diffuseColor.rgb*=1.+hairMask*(fineFade*(hairStrand*.16+.035*sin(localPoint.y*670.)));
     diffuseColor.rgb*=1.+leatherMask*leatherGrain*fineFade*.08;
