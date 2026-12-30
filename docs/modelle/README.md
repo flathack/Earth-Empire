@@ -2,7 +2,7 @@
 
 [Aufträge koordinieren in #366](https://github.com/flathack/Earth-Empire/issues/366) · [CSV mit Bildadressen und Briefings](modelle.csv) · [Lieferung und Prüfung](lieferung.md)
 
-[Handelsmarkt](../../assets/models/market/README.md) · [Nahansicht (GLB)](../../assets/models/market/near.glb) · [Fernansicht (GLB)](../../assets/models/market/far.glb)
+[Handelsmarkt](../../assets/models/market/README.md) · [Vollständiges Modell für Blender (GLB)](../../assets/models/market/market.glb)
 
 | Wohnhaus | Reiter | Baum | Flugzeugentwurf |
 |---|---|---|---|

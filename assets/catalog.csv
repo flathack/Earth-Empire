@@ -26,5 +26,4 @@ hud_build,web/build-art.svg,Earth Empire project,project source,twelve building 
 hud_stable,web/stable-art.svg,Earth Empire project,project source,ten cavalry emblems drawn in SVG,original,UI
 hud_resources,web/stock-art.svg,Earth Empire project,project source,resource and population emblems drawn in SVG,original,UI
 hud_relief,web/hud-relief.svg,Earth Empire project,project source,selection fallback emblems drawn in SVG,original,UI
-market_near,assets/models/market/near.glb,Tripo Studio v2.5 AI,Tripo Terms 5.2.1,Blender scale base cut decimation and PBR textures,see assets/models/market/README.md,model archive
-market_far,assets/models/market/far.glb,Tripo Studio v2.5 AI,Tripo Terms 5.2.1,Blender far LOD and PBR textures,see assets/models/market/README.md,model archive
+market,assets/models/market/market.glb,Tripo Studio v2.5 AI,Tripo Terms 5.2.1,Lossless Meshopt decoding,see assets/models/market/README.md,model archive
