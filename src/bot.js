@@ -269,7 +269,7 @@ export function botCommands(view,player) {
   let strength=troops.length+(crossing?.aboard??0)+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
   const defend=kernel.defend_first(!!raid,strength,level.limit,ready.some(b=>!b.queue.length))
   function warriorOrder(){
-    if(![2,3].includes(view.heroes)||p.epoch<3||!p.researched)return false
+    if(![2,3,4].includes(view.heroes)||p.epoch<3||!p.researched)return false
     const upgrade=nextWarrior(view,player)
     if(upgrade&&own.some(e=>e.queue?.some(j=>j.kind==='upgrade'&&j.unit===upgrade.id)))return false
     const plan=kernel.warrior_plan(p.epoch,!!raid,workers.length,strength,level.limit,!!upgrade,

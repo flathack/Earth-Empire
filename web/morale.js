@@ -44,6 +44,7 @@ export function moraleZones(entities,mode='scenario'){
 }
 
 export function moraleFor(zones,unit){
+  if(unit.shaken)return 0
   if(unit.type!=='villager'&&unit.type!=='soldier')return 0
   let level=0
   for(const {owner,x,z,radius,level:bonus,warrior} of zones){

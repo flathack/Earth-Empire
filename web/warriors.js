@@ -49,7 +49,7 @@ export const isStrategist=id=>!!byId.get(id)?.strategist
 export const isWarrior=id=>isHero(id)&&!isStrategist(id)
 
 export function warriorRank(game,owner,line=warriors){
-  if(line===strategists&&game.heroes!==3)return 0
+  if(line===strategists&&![3,4].includes(game.heroes))return 0
   const player=game.players?.[owner]
   if(!game.settings||!game.heroes||!player||!Array.isArray(player.upgrades))return 0
   let mask=0

@@ -22,7 +22,7 @@ for(const [profile,mapType,expected] of starts){
         // a41feea predates harvesting and wildlife. Compare all original fields.
         const {harvest,hunting,fishing,ballistics,transport,foraging,shipyard,ward,medicine,faith,attributes,wonders,forts,heroes,...initial}=createGame(n,{profile,mapType,seed})
         assert.equal(wonders,1)
-        assert.equal(heroes,3)
+        assert.equal(heroes,4)
         assert.equal(forts,4)
         assert.equal(harvest,1)
         assert.equal(hunting,1)

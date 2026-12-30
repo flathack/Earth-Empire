@@ -14,6 +14,7 @@ import {available,enabled,techById} from '../web/research.js'
 import {validHolds} from './transport.js'
 import {attributes,levels,line,value} from '../web/attributes.js'
 import {catalogue} from '../web/army.js'
+import {validCry} from './battle-cry.js'
 import {warriors,strategists,isStrategist,isHero,warriorRank,nextWarrior} from '../web/warriors.js'
 import {plainsLayout,generatedMap} from './plains.js'
 import {connectedRole,opposingTeams,validTeams} from './lobby.js'
@@ -88,6 +89,12 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
+      if(name==='orders'&&entry.cmd.type==='cry'){
+        const {ids,target}=entry.cmd
+        if(game.heroes!==4||!Array.isArray(ids)||ids.length!==1||!Number.isSafeInteger(ids[0])||
+          !Number.isSafeInteger(target)||target<=0||target===ids[0])
+          throw new IncompatibleSave('Ungültiger Schlachtruf')
+      }
       if(name==='orders'&&entry.cmd.type==='openGate'){
         const cmd=entry.cmd
         if(![3,4].includes(game.forts)||cmd.kind!=='gate'||cmd.target!==undefined||
@@ -134,7 +141,7 @@ function validHeroes(game){
   for(const e of game.entities??[]){
     if(!e)return false
     for(const unit of [e,...(Array.isArray(e.passengers)?e.passengers:[])]){
-      if(!unit)return false
+      if(!unit||!validCry(game,unit,unit!==e))return false
       if(!isHero(unit.unit))continue
       if(unit.type!=='soldier'||!reserve(unit.owner,unit.unit)||unit.maxHp!==current.get(unit.owner+':'+unit.unit).hp||
          !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false

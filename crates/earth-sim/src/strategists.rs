@@ -74,3 +74,59 @@ mod tests {
         assert_eq!(strategist_care(f64::NAN, 0., 1., 90.), 0.);
     }
 }
+
+// Heroes v4. The manual specifies a targeted area. Distances and timers
+// are provisional Flusswacht values based on the controlled encounter.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn cry_radius() -> u32 {
+    8
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn cry_delay() -> u32 {
+    5
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn cry_recovery() -> u32 {
+    100
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn cry_duration() -> u32 {
+    50
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn cry_reaches(dx: f64, dz: f64) -> bool {
+    dx * dx + dz * dz <= f64::from(cry_radius()).powi(2)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn cry_valid(
+    casting: u32,
+    recovery: u32,
+    shaken: u32,
+    strategist: bool,
+    land: bool,
+) -> bool {
+    (shaken == 0 || land && shaken <= cry_duration())
+        && ((casting == 0 && recovery == 0)
+            || strategist
+                && recovery <= cry_delay() + cry_recovery()
+                && (casting == 0 || casting <= cry_delay() && recovery == casting + cry_recovery()))
+}
+
+#[cfg(test)]
+mod cry_tests {
+    use super::*;
+    #[test]
+    fn boundary_and_timer_invariants() {
+        assert!(cry_reaches(8., 0.));
+        assert!(!cry_reaches(8., 0.01));
+        assert!(!cry_reaches(f64::NAN, 0.));
+        assert!(cry_valid(5, 105, 50, true, true));
+        assert!(!cry_valid(3, 104, 50, true, true));
+        assert!(cry_valid(0, 103, 0, true, true));
+        assert!(!cry_valid(0, 10, 0, false, true));
+        assert!(!cry_valid(0, 0, 1, false, false));
+        assert!(!cry_valid(0, 0, 51, true, true));
+    }
+}

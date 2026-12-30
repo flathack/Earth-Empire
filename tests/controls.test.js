@@ -46,6 +46,17 @@ test('existing layouts with a custom B shortcut survive the addition of behaviou
   const {bindings}=preferences(old)
   assert.equal(bindings.patrol,'KeyB')
   assert.notEqual(bindings.behaviour,'KeyB')
-  assert.equal(new Set(Object.values(bindings)).size,13)
+  assert.equal(new Set(Object.values(bindings)).size,14)
   assert.equal(preferences().bindings.behaviour,'KeyB')
+})
+
+test('older bindings keep custom C when the battle cry is added',()=>{
+  const old=preferences()
+  delete old.bindings.cry
+  old.bindings.guard='KeyC'
+  const {bindings}=preferences(old)
+  assert.equal(bindings.guard,'KeyC')
+  assert.notEqual(bindings.cry,'KeyC')
+  assert.equal(new Set(Object.values(bindings)).size,14)
+  assert.equal(preferences().bindings.cry,'KeyC')
 })

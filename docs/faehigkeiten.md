@@ -41,7 +41,7 @@ Vier Spielstände aus einem separaten Build von `b27f250` ließen sich mit der n
 
 ## Strategen und Feldheilung
 
-Neue reguläre Partien mit Heldenversion 3 bieten im Stadtzentrum und in der Hauptstadt eine zweite Reihe an (#237). Wer einen Strategen ausbildet, belegt denselben Platz wie ein Krieger, auch in der Warteschlange und an Bord. Beide Reihen lassen sich getrennt für jeweils 100 Gold in sechs Sekunden um eine Stufe verbessern. Der letzte Kriegerwechsel in AoC kostet abweichend 125 Gold. Ältere Spielstände behalten ihr bisheriges Angebot.
+Neue reguläre Partien ab Heldenversion 3 bieten im Stadtzentrum und in der Hauptstadt eine zweite Reihe an (#237). Wer einen Strategen ausbildet, belegt denselben Platz wie ein Krieger, auch in der Warteschlange und an Bord. Beide Reihen lassen sich getrennt für jeweils 100 Gold in sechs Sekunden um eine Stufe verbessern. Der letzte Kriegerwechsel in AoC kostet abweichend 125 Gold. Ältere Spielstände behalten ihr bisheriges Angebot.
 
 | Epoche | Strategen | Nahrung | Gold | Ausbildungszeit |
 |---|---|---:|---:|---:|
@@ -52,15 +52,27 @@ Neue reguläre Partien mit Heldenversion 3 bieten im Stadtzentrum und in der Hau
 
 Ab X verwenden wir eigene Figuren. Der [lokale Vergleich](../tools/check-warriors.mjs) bestätigt die Ausbildungs- und Kampfwerte der [Rust-Tabelle](../crates/earth-sim/src/strategists.rs) sowie elf Wechsel in EE und zwölf in AoC. Das Handbuch beschreibt im Abschnitt zur Heilung die automatische Versorgung befreundeter Verletzter.
 
-In Flusswacht heilt ein Stratege bei jedem dritten vollen Spielsekundentakt bis zu 25 LP im Umkreis von sechs Metern. Er behandelt einen anderen eigenen oder gegenseitig verbündeten Soldaten, Bürger, Hund, Priester oder Propheten. Vorrang hat das Ziel mit dem größten möglichen Heilbetrag, bei Gleichstand entscheidet die Reihenfolge der Simulation. Der Stratege kann gleichzeitig kämpfen. An Bord pausiert die Heilung. Die Werte orientieren sich am Versuchsgefecht. Reichweite, Zeitraster und Zielwahl sind noch im Original zu vermessen. Gezielte Heilbefehle und Schlachtruf fehlen im Live-Spiel. Die KI rekrutiert weiterhin nur Krieger.
+In Flusswacht heilt ein Stratege bei jedem dritten vollen Spielsekundentakt bis zu 25 LP im Umkreis von sechs Metern. Er behandelt einen anderen eigenen oder gegenseitig verbündeten Soldaten, Bürger, Hund, Priester oder Propheten. Vorrang hat das Ziel mit dem größten möglichen Heilbetrag, bei Gleichstand entscheidet die Reihenfolge der Simulation. Der Stratege kann gleichzeitig kämpfen. An Bord pausiert die Heilung. Die Werte orientieren sich am Versuchsgefecht. Reichweite, Zeitraster und Zielwahl sind noch im Original zu vermessen. Ein gezielter Heilbefehl fehlt im Live-Spiel. Die KI rekrutiert weiterhin nur Krieger.
 
 Nach `npm run build:kernel` prüfen `node tools/check-warriors.mjs` mit lokalen Daten und `node --test tests/strategists.test.js` die Stufen, Einsätze, Spielstände und Replays. `node tests/warrior.mjs --strategists` prüft Ausbildung und Kosten. `node tests/warrior-line.mjs --strategists` prüft gegen Docker die erste und letzte Beförderung mit Neuladen während des Auftrags.
 
 Bei 1920 × 1080 in Chromium 151.0.7922.34 unter Linux mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D ergaben fünf Sekunden nach der Beförderung von [Alexander](bilder/helden/alexander.jpg) 58,2 und von [Inés Vela](bilder/helden/vela.jpg) 44,6 Renderaufrufe pro Sekunde. Parallel liefen weitere Tests. Die Messung gilt nur für diese beiden kleinen Szenen. Die gespeicherten Zustände nach 712 und 864 Schritten stimmen mit den Replays überein. Die automatische Transparenz blendet in diesen Ansichten zu viel vom Stadtzentrum aus (#238).
 
+## Schlachtruf
+
+In neuen regulären Partien mit Heldenversion 4 einen Strategen auswählen, **C** oder **Schlachtruf** drücken und eine sichtbare feindliche Landeinheit anklicken. Esc bricht die Zielwahl ab. Die Taste ist umbelegbar. Ältere Belegungen behalten ihre Tasten. Der Angreifer sieht die verbleibende Erholungszeit. Betroffene Einheiten zeigen für die Dauer der Wirkung den Zustand „Demoralisiert“ an.
+
+Das lokale Handbuch beschreibt im Abschnitt „Battle Cry“ die Auswahl eines Gegners als Mittelpunkt. Seite 139 beschränkt die Wirkung auf Landtruppen und nennt eine Sonderregel für bisher fehlende Cybers. Außerdem dürfen sich Heilung durch Hospital und Stratege nicht addieren. Treffen beide im selben Schritt zusammen, gilt ab Version 4 der größere Heilbetrag. In der Testpartie steigt die Gesundheit von 10 auf 35 LP. Version 3 behält für Replays den alten Wert 37.
+
+Die [Rust-Regeln](../crates/earth-sim/src/strategists.rs) verwenden vorläufig 8 m Zielreichweite und 8 m Radius um die aktuelle Zielposition. Nach fünf Schritten verliert jedes betroffene feindliche Landziel für 50 Schritte seine Moral. Erneute Treffer setzen die Dauer zurück. Gebäude und Schiffe bleiben verschont. Der [Server](../src/battle-cry.js) bricht den Auftrag bei Sichtverlust, Tod, Wechsel der Feindbeziehung oder Überschreiten der Reichweite ab. Auch ein Abbruch verbraucht die Erholungszeit von 100 Schritten nach der geplanten Ausführung. Reichweite, Dauer, Wirkung und Abbruchkosten sind noch mit beiden Originalausgaben abzugleichen.
+
+`node --test tests/battle-cry.test.js` prüft das Gefecht mit Sargon gegen Gilgamesch. In beiden Profilen verliert ein Bürger bei einem Speertreffer mit zwei Moralstufen 12 LP und unter dem Schlachtruf 15 LP. Nach Ablauf wirken die zwei Stufen wieder. Der Test umfasst auch den Rand des Kreises, Kriegsnebel, Abbruch, Speicherprüfung und Replay.
+
+`node tests/battle-cry.mjs` prüft zwei Browserplätze auf demselben Docker-Server. Beide Clients sahen die Wirkung in [EE](bilder/helden/schlachtruf.jpg) ab Schritt 347 und in [AoC](bilder/helden/battle-cry.jpg) ab Schritt 351. Die gespeicherten Zustände nach 450 und 452 Schritten entsprachen dem jeweiligen Replay. Bei 1920 × 1080 pro Client mit Chromium 151.0.7922.34 unter Linux, Vulkan, RTX 5070 Ti und Ryzen 7 7800X3D lieferte die angreifende Ansicht über fünf Sekunden 31,9 und 23,6 Renderaufrufe pro Sekunde. Parallel liefen weitere Tests. Diese Messung erreicht das Leistungsziel nicht.
+
 ## Kontrolliertes Gefecht
 
-Das [Rust-Modell](../crates/earth-sim/src/abilities.rs) in Version 3 simuliert zwei Seiten mit zehn Schritten pro Sekunde. Es ist ein eigenständiger Versuch zu #76. Die [Live-Partie](tempel.md) ergänzt Priester, Propheten und Tempelforschung. Schlachtruf und gezielte Heilung bleiben auf diesen Versuch beschränkt. Das Browserbeispiel verwendet ein separat gebautes WASM-Modul.
+Das [Rust-Modell](../crates/earth-sim/src/abilities.rs) in Version 3 simuliert zwei Seiten mit zehn Schritten pro Sekunde. Es ist ein eigenständiger Versuch zu #76. Die [Live-Partie](tempel.md) ergänzt Priester, Propheten und Tempelforschung. Gezielte Heilung bleibt auf diesen Versuch beschränkt. Der Schlachtruf im Versuch ist auf den Strategen zentriert. Die Live-Partie verwendet die Position des gewählten Gegners. Das Browserbeispiel verwendet ein separat gebautes WASM-Modul.
 
 Die [Einheitenübersicht](recherche/einheiten.md) nennt die beiden Heldenrollen ab Epoche 3, Priester und Propheten ab Epoche 1 sowie den Schutz der Universität ab Epoche 3. Die [Forschungsübersicht](recherche/forschung.md) belegt die Stufen der Universität in 4, 6, 8, 10 und 13. Die Radien von 8 bis 13 m sind im [Universitätsabgleich](epochen.md#bekehrungsschutz) belegt. Alle weiteren numerischen Wirkungen, Zeitpunkte, Einschränkungen und die konkrete Auswahl der Katastrophen sind vorläufige Szenariowerte. Messungen aus Originalpartien fehlen.
 

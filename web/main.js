@@ -147,6 +147,7 @@ const marchLabels={
 const errors={
   flare:lang==='de'?'Signal momentan nicht möglich':'Signal unavailable right now',
   power:lang==='de'?'Zu wenig Energie':'Insufficient energy',
+  cryTarget:lang==='de'?'Feindliche Landeinheit in Reichweite wählen':'Choose an enemy land unit in range',
   recovering:lang==='de'?'Erholung läuft':'Still recovering',
   conversion:lang==='de'?'Ziel, Reichweite, Schutz und freie Plätze prüfen':'Check target, range, protection and free population',
   civilization:lang==='de'?'Zivilisationswahl ungültig oder gesperrt':'Civilization choice invalid or locked',
@@ -293,7 +294,7 @@ function landAt(point){
 }
 function stopSelection(){
   cancelLanding()
-  if(building==='patrol'||disasters.includes(building)){building=false;scene.preview(null);notice('')}
+  if(building==='cry'||building==='patrol'||disasters.includes(building)){building=false;scene.preview(null);notice('')}
   const units=party()
   for(const boats of [false,true]){
     const group=units.filter(e=>(e.type==='boat')===boats)
@@ -457,6 +458,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     if(e.type==='soldier'&&protectedByUniversity(game,e))$('info').textContent+=' · '+wardLabel
     const zone=zones.find(z=>z.id===e.id)
     if(isStrategist(e.unit))$('info').textContent+=' · '+(lang==='de'?'Heilung':'Healing')+' +25 / 3 s · '+kernel.strategist_radius()+' m'
+    if(e.shaken)$('info').textContent+=(lang==='de'?' · Demoralisiert ':' · Demoralised ')+(e.shaken/10).toFixed(1)+' s'
+    if(e.cryWait)$('info').textContent+=' · '+t('Schlachtruf')+' '+(e.cryWait/10).toFixed(1)+' s'
     if(zone?.warrior)$('info').textContent+=' · '+(lang==='de'?'Führungsradius':'Leadership radius')+' '+zone.radius+' m'
     else if(zone)$('info').textContent+=' · '+t('Moral')+' '+zone.level+'/'+zone.limit+' · '+t('Häuser')+' '+zone.houses
     if(e.type==='house')$('info').textContent+=' · '+t('Zentren in Reichweite')+' '+zones.filter(z=>within(z,e)).length
@@ -479,7 +482,7 @@ function refresh(){
   const selectedIds=new Set(ids)
   const units=game.entities.filter(e=>selectedIds.has(e.id))
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
-  if(building&&(!units.length||units.some(e=>e.owner!==player||(disasters.includes(building)?
+  if(building&&(!units.length||units.some(e=>e.owner!==player||(building==='cry'?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
     units.length!==1||e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
     building=false;scene.preview(null);notice('')
   }
@@ -561,7 +564,7 @@ function refresh(){
     return {role:line===warriors?'warrior':'strategist',successor:promoting?null:successor,
       recruit:heroReady&&line[warriorRank(game,player,line)-3]}
   }):[]
-  const signature=[...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     refreshInvocations(p,e)
     researchDeck.update(p,e?.queue?.length)
@@ -603,6 +606,17 @@ function refresh(){
         building=false;scene.preview(null);notice('');send('guard')
       }).id='guard'
     }
+  }
+  if(game.heroes===4&&units.length===1&&isStrategist(e.unit)){
+    const cry=action('cry',t('Schlachtruf')+' · '+shortcut('cry',t),()=>{
+      signals.cancel()
+      building='cry'
+      scene.preview(null)
+      notice(lang==='de'?'Feindliche Landeinheit anklicken · Esc zum Abbrechen':'Click an enemy land unit · Esc to cancel',0)
+    },e.unit)
+    cry.id='cry'
+    cry.disabled=!!e.cryWait
+    cry.title=(lang==='de'?'Moral unterdrücken':'Suppress morale')+' · '+kernel.cry_radius()+' m · '+kernel.cry_duration()/10+' s'
   }
   if(improving&&!entry?.left){
     const select=document.createElement('select')
@@ -1115,7 +1129,19 @@ canvas.onpointerup=e=>{
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;scene.preview(null);notice('')
-    if(disasters.includes(kind)){
+    if(kind==='cry'){
+      if(e.button!==0)return
+      const caster=party()[0]
+      if(!caster||!target||target.remembered||target.owner<0||friendly(game,player,target.owner)||
+        !['soldier','villager','dog','priest','prophet'].includes(target.type)||
+        !kernel.cry_reaches(target.x-caster.x,target.z-caster.z)){
+        building='cry'
+        notice(orderError('cryTarget')+' · Esc',0)
+        return
+      }
+      send('cry',{target:target.id})
+      scene.confirm(hit,'attack')
+    }else if(disasters.includes(kind)){
       if(e.button===0){
         if(!invocationTarget(game,party()[0],hit)){
           building=kind
@@ -1219,7 +1245,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault()
     send('abandon')
   }
-  for(const action of ['guard','stop','patrol','formation','behaviour']){
+  for(const action of ['guard','stop','patrol','cry','formation','behaviour']){
     if(code!==bindings[action]||!$(action))continue
     e.preventDefault()
     endGesture()

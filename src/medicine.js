@@ -22,7 +22,7 @@ export function strengthen(game,owner){
   }
 }
 
-export function heal(game){
+export function heal(game,treated){
   const sites=game.entities.filter(e=>e.type==='hospital'&&e.hp>0&&!e.buildLeft&&!e.planned)
   if(!sites.length)return
   const patients=game.entities.filter(e=>e.owner>=0&&e.hp>0&&e.hp<e.maxHp&&
@@ -49,10 +49,10 @@ export function heal(game){
     const e=patients[i]
     health[5*i]=e.x
     health[5*i+1]=e.z
-    health[5*i+2]=e.hp
+    health[5*i+2]=treated?.get(e)??e.hp
     health[5*i+3]=e.maxHp
     seats[10*i+8]=e.owner
   }
   kernel.care_pulse(levels)
-  for(let i=0;i<patients.length;i++)patients[i].hp=health[5*i+2]
+  for(let i=0;i<patients.length;i++)patients[i].hp=Math.max(patients[i].hp,health[5*i+2])
 }

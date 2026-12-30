@@ -30,6 +30,7 @@ import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {quote,levels,value} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
+import {battleCry,cryStep} from './battle-cry.js'
 import {fieldCare} from './field-care.js'
 import {warriors,strategists,isStrategist,warriorRank,canTrainWarrior,isHero,nextWarrior} from '../web/warriors.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
@@ -83,7 +84,7 @@ export function createGame(count=2,input,scenario) {
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:settings.profile==='AoC'?2:1,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
-    game.heroes=3
+    game.heroes=4
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -210,6 +211,7 @@ export function command(game,owner,cmd,chainStart) {
     return openGate(game,units[0])
   }
   if(type==='wallLine')return planWall(game,owner,cmd,command)
+  if(type==='cry')return battleCry(game,units,target,hostile)
   if(type==='convert'||type==='invoke')return cast(game,units,cmd,target,hostile)
   if(type==='attribute'){
     const selected=units[0]
@@ -666,7 +668,7 @@ function hit(game,attacker,target,zones=[]){
       modified(game.players[attacker.owner],'attack',kernel.medical_attack(medicalRank(game.players[attacker.owner],'citizenCombat'))):undefined,
     attackLevels:attacker.due?attacker.levels??0:levels(profile,game.players[attacker.owner],byId.get(attacker.unit)),
     defenseLevels:levels(profile,game.players[target.owner],byId.get(target.unit)),
-    morale:Math.max(target.morale??0,moraleFor(zones,target)),
+    morale:target.shaken?0:Math.max(target.morale??0,moraleFor(zones,target)),
     computerDifficulty:game.roles?.[attacker.owner]==='computer'?game.settings.difficulty:undefined
   })
 }
@@ -1022,7 +1024,7 @@ export function step(game) {
     }
     if (e.cooldown) e.cooldown--
     if(game.forts&&e.type==='tower')defend(game,e,hostile,retaliate)
-    if(e.order&&e.order.type!=='convert'&&e.order.type!=='invoke'){
+    if(e.order&&e.order.type!=='cry'&&e.order.type!=='convert'&&e.order.type!=='invoke'){
       if(!paths.has(e.owner))paths.set(e.owner,navigation(game,e.owner))
       const previous=e.order
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
@@ -1095,8 +1097,9 @@ export function step(game) {
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
   if(game.faith)faithStep(game,byId,hostile)
-  if(game.heroes===3&&kernel.strategist_pulse(game.tick))fieldCare(game)
-  if(game.medicine&&kernel.medical_pulse(game.tick))heal(game)
+  if(game.heroes===4)cryStep(game,byId,hostile)
+  const care=game.heroes>=3&&kernel.strategist_pulse(game.tick)?fieldCare(game):null
+  if(game.medicine&&kernel.medical_pulse(game.tick))heal(game,care)
   if(game.shipyard&&kernel.shipyard_pulse(game.tick))repairFleet(game)
   if(game.harvest&&game.entities.some(e=>e.owner===-1&&!e.hp)){
     replaceDepleted(game,byId,(worker,source)=>{
