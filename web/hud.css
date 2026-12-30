@@ -290,6 +290,9 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
 #wonder-cards button::before{content:"";grid-row:1/4;aspect-ratio:1;background:var(--art);border:1px solid #948359}
 #wonder-cards b{font:17px Georgia,serif;color:#fbe2b0}
 #wonder-cards small{color:#dacaaf}
+#wonder-cards button[data-blocked]:disabled{opacity:.78;color:#c2bcae;border-color:#645848}
+#wonder-cards button[data-blocked]:disabled::before{filter:grayscale(.85)}
+#wonder-cards button[data-blocked]:disabled small::after{content:" · " attr(data-reason);color:#ffcf84}
 @media(max-width:500px){
   #wonder-cards button{grid-template-columns:60px 1fr;font-size:12px}
   #wonder-cards b{font-size:15px}

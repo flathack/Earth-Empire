@@ -57,7 +57,7 @@ Die [Gebäudereparatur](docs/steuerung.md#gebäudereparatur) zeigt Mindestvorrat
 
 [Fünferaufträge und gezielter Abbruch](docs/steuerung.md#warteschlange-bearbeiten) sind in beiden Profilen verfügbar (#304).
 
-Die [Militärproduktion](docs/steuerung.md#ausbildung-und-aufwertungen) zeigt Sperrgründe und Fehlbeträge an vier Gebäudetypen (#301). [Hafen, Tempel und Stadtzentrum](docs/steuerung.md#hafen-tempel-und-stadtzentrum) verwenden dieselbe Rust-Prüfung für freie Auftragsplätze und Bevölkerung (#303). [Getrennte CI-Jobs](docs/rust.md#parallele-ci-prüfungen) prüfen Modelle und Browserpartien parallel (#302).
+Die [Militärproduktion](docs/steuerung.md#ausbildung-und-aufwertungen) zeigt Sperrgründe und Fehlbeträge an vier Gebäudetypen (#301). [Hafen, Tempel und Stadtzentrum](docs/steuerung.md#hafen-tempel-und-stadtzentrum) verwenden dieselbe Rust-Prüfung für freie Auftragsplätze und Bevölkerung (#303). Auch [Bauleiste, Befestigungen und Weltwunder](docs/steuerung.md#baukosten-bauabbruch-und-end-to-end-befehlsprüfung-166) prüfen fehlende Rohstoffe über Rust, zeigen die aktive Taste an **Bau abbrechen** und sind gemeinsam mit Auswahlwechsel, Warteschlange, freier Platzierung und Prophetenfähigkeiten über echte Befehle in beiden Profilen getestet (#166). [Getrennte CI-Jobs](docs/rust.md#parallele-ci-prüfungen) prüfen Modelle und Browserpartien parallel (#302).
 
 Der [Browserstart](docs/spielserver.md#unterbrochener-browserstart) fängt unterbrochene Moduldownloads vor dem Raumbeitritt ab (#300).
 

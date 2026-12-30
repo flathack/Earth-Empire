@@ -171,6 +171,14 @@ Im Stadtzentrum sperrt der achte Auftrag weitere Bürger und Helden. Der Tempel 
 
 Der [Rust-Kern](../crates/earth-sim/src/production.rs) prüft den Platz in der Warteschlange, bereits erteilte Aufträge und freie Bevölkerung. Die [Auftragsprüfung](../tests/production-orders.test.js) vergleicht den angezeigten Grund mit der Antwort des Servers in beiden Profilen. Mit laufendem Docker-Server prüfen `LITE=1 node tests/dock-hud.mjs` und `LITE=1 node tests/town-production.mjs` die Anzeige und die Rückzahlungen in Deutsch und Englisch.
 
+### Baukosten, Bauabbruch und End-to-End-Befehlsprüfung (#166)
+
+Auch die Bauschaltflächen der Bürger sowie die Auswahlkarten für Befestigungen und Weltwunder prüfen knappe Vorräte über dieselbe Rust-Funktion (`missing_resources`) einschließlich Metallurgie. Bei Rohstoffmangel werden nicht bezahlbare Bauten gesperrt und zeigen den exakten Fehlbetrag je Rohstoff in der Hilfe (`#action-help`), im Tooltip und auf Touchgeräten direkt am Feld. Nach Lieferungen oder Rückzahlungen aktualisiert sich die Sperre ohne Fokusverlust. An einer ausgewählten Baustelle nennt **Bau abbrechen** jetzt die aktive Belegung der Abbruchtaste (Standard **Entf** / **Delete**).
+
+![Bauleiste mit gesperrter Kaserne und fehlenden 125 Holz](bilder/steuerung/bau-fehlbetrag.jpg)
+
+`GPU=1 node tests/ui-commands.mjs` prüft für EE (DE) und AoC (EN) über echte WebSocket-Befehle den Auswahlwechsel (Kontrollgruppe, Mitgliederfeld, `Leertaste`), freie Gebäudeplatzierung mit Nachkommastellen, Bausperren mit Fehlbetrag, Bauabbruch per `Entf` mit Live-Freischaltung nach Rückzahlung, Forschung, Fünferausbildung, Warteschlangen-Bearbeitung (`dequeue`/`cancel`), Epochen-Voraussetzung sowie den Tempelbau mit Prophet und Erdbeben (`invoke`, `Esc`-Abbruch, Sperrgrund nach Energieverbrauch). Gegen den lokalen Release-Server `earth-web` in Chromium 161 mit Vulkan auf Ryzen 9 9900X3D und RTX 4090 bei 1280 × 800 erreichten die beiden Kurzläufe 58,1 bis 60 FPS (30 Bildintervalle in der Siedlung unter laufender Systemlast; kein Docker-Daemon lokal verfügbar).
+
 ## Forschung und Warteschlange
 
 Wähle ein eigenes Gebäude aus. Bei der Forschung stehen Kosten neben dem Symbol. Zeige mit der Maus auf einen Auftrag, um Wirkung und Dauer zu sehen. Bei mehrstufiger Forschung stehen die goldenen Rauten für die angebotene Stufe. Die übrigen Rauten zeigen, wie viele Stufen in der Reihe folgen. Die beiden letzten Erweiterungsstufen bei Priestern und Propheten sind nur in AoC verfügbar.
