@@ -10,3 +10,4 @@
 !Cargo.lock
 !rust-toolchain.toml
 web/earth_sim.wasm
+web/near-worker.bundle.js

@@ -13,3 +13,4 @@ playwright-report/
 
 /target/
 /web/earth_sim.wasm
+/web/near-worker.bundle.js

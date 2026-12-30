@@ -8,6 +8,8 @@ Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Ep
 
 [Gleichzeitige Landtreffer](docs/treffer.md#gleichzeitige-landtreffer) können in neuen Partien zu einem Unentschieden führen. Alte Spielstände behalten ihre Trefferfolge. Der [KI-Vergleich](docs/ki.md#abnahme-der-strategischen-ki) zeigt, wie schnell die drei Schwierigkeitsstufen angreifen.
 
+Bei [großen Armeen](docs/bench/README.md#erster-zoom-im-großgefecht) bereitet ein Web Worker die Nahmodelle rund um den Kamerafokus vor. Rust steuert den Wechsel der Detailstufen.
+
 [Großkarten](docs/grosskarten.md) prüfen die Sicht auf Einheiten und Gebäude in Metern. Rust verteilt die [Suchaufträge für blockierte Landmärsche](docs/umwege.md#warteschlangen-in-rust) auf bis zu acht Spielerplätze. Bis zu 16 nahe Soldaten teilen sich einen Umweg und behalten ihre eigenen Zielpositionen. Die [Netzwerkmessung](docs/raumlast.md) vergleicht zwei Räume mit 16 Clients.
 Ab 448 m berücksichtigt die Kamera [Rohstoffe in räumlichen Gruppen](docs/grosskarten.md#sichtbare-rohstoffgruppen). Schatten und Spiegelungen werden separat geprüft.
 

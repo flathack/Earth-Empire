@@ -237,3 +237,53 @@ fn eyelids_close_and_reopen_between_fixations() {
         assert!((4..=12).contains(&closed));
     }
 }
+
+/// 0 close, 1 normal, 2 distant. A wider exit threshold avoids oscillation
+/// when a unit moves across the camera's detail boundary.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn figure_detail(previous: u32, distance: f64, lite: bool) -> u32 {
+    let (near, far) = match (lite, previous == 2) {
+        (true, true) => (0., 28.),
+        (true, false) => (0., 32.),
+        (false, true) => (18., 50.),
+        (false, false) => (if previous == 0 { 21. } else { 18. }, 56.),
+    };
+    if !lite && distance < near {
+        0
+    } else if distance > far {
+        2
+    } else {
+        1
+    }
+}
+
+/// Bound speculative work to the close-up footprint around the camera's
+/// focus. Never request detail beyond the overview or in the lite renderer.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn figure_prepare_radius_sq(distance: f64, lite: bool, queued: u32) -> f64 {
+    if lite || !(7.0..=56.0).contains(&distance) || queued >= 32 {
+        return 0.;
+    }
+    18. * 18.
+}
+
+#[test]
+fn figure_detail_boundaries_preserve_hysteresis() {
+    for old in 0..=2 {
+        assert_eq!(figure_detail(old, 17.99, false), 0);
+        assert_eq!(figure_detail(old, 18., false), u32::from(old != 0));
+        assert_eq!(figure_detail(old, 21., false), 1);
+        assert_eq!(figure_detail(old, 7., true), 1);
+        for (lite, far) in [
+            (true, if old == 2 { 28. } else { 32. }),
+            (false, if old == 2 { 50. } else { 56. }),
+        ] {
+            assert_eq!(figure_detail(old, far, lite), 1);
+            assert_eq!(figure_detail(old, far + 0.01, lite), 2);
+        }
+    }
+    assert_eq!(figure_prepare_radius_sq(52., false, 31), 324.);
+    assert_eq!(figure_prepare_radius_sq(52., false, 32), 0.);
+    assert_eq!(figure_prepare_radius_sq(52., true, 0), 0.);
+    assert_eq!(figure_prepare_radius_sq(57., false, 0), 0.);
+}

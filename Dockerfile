@@ -8,12 +8,20 @@ RUN cargo build --locked --offline --release --target wasm32-unknown-unknown -p 
 
 RUN cargo build --locked --offline --release -p earth-server --bin earth-web
 
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS figures
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --include=dev --ignore-scripts
+COPY web/ web/
+RUN npm run build:worker
+
 FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts && mkdir /data && chown node:node /data
 COPY src/ src/
 COPY web/ web/
+COPY --from=figures /app/web/near-worker.bundle.js web/near-worker.bundle.js
 COPY --from=kernel /kernel/target/wasm32-unknown-unknown/release/earth_sim.wasm web/earth_sim.wasm
 COPY --from=kernel /kernel/target/release/earth-web /usr/local/bin/earth-web
 USER node

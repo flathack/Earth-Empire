@@ -274,3 +274,49 @@ ARMY_RESOLUTION=1920x1080 ARMY_RUNS=2 node tests/army-camera.mjs
 ```
 
 Der Test verwendet `EARTH_URL` für die Docker-Instanz und `CHROMIUM_PATH` für die Browserdatei. Auf dem Testrechner war der Vulkan-Treiber über `VK_DRIVER_FILES` auf NVIDIA beschränkt.
+
+## Erster Zoom im Großgefecht
+
+Der [Rust-Kern](../../crates/earth-sim/src/figures.rs) berechnet die bisherigen Detailgrenzen einschließlich der Hysterese beim Herauszoomen. Der [Browser](../../web/people.js) prüft in der Gruppenansicht Figuren im Umkreis von 18 m um den Kamerafokus. Unter 18 m Kameraabstand erfasst diese Prüfung auch dem Client bekannte Figuren direkt außerhalb des Bildausschnitts. Bei höherer Kamera kommen nur Figuren im Sichtfeld infrage. Bis 56 m Kameraabstand bereitet ein [Web Worker](../../web/near-worker.js) die nächste fehlende Nahvariante vor. Pro Ansicht läuft höchstens ein Auftrag gleichzeitig. Maximal 32 noch ungenutzte Varianten werden vorgemerkt. Im Lite-Modus entfällt die Vorbereitung.
+
+Der Worker erzeugt Geometrie, Gewichte und inverse Bindematrizen. Die typisierten Puffer wechseln per Transfer den Besitzer. Die Hauptansicht prüft beim Empfang erneut Einheit und Ausrüstung. Sie verwendet die Geometrie erst beim regulären Detailwechsel. Wenn der Auftrag noch läuft oder der Worker ausfällt, wird das Modell direkt aufgebaut. Nach Freigabe der letzten passenden Figur gilt wieder die Obergrenze von zwölf ungenutzten Geometrien. [Tests](../../tests/near-worker.test.js) vergleichen die Puffer mit dem direkten Aufbau, prüfen konkurrierende Zoom- und Werkzeugwechsel, Freigabe sowie die Übergänge der Detailstufen.
+
+### Messung für #375
+
+Je zwei aufeinanderfolgende Kamerafahrten in EE und AoC, 2.048 Soldaten in 1920 × 1080 auf Ryzen 7 7800X3D und GeForce RTX 5070 Ti, Chromium 151.0.7922.34 mit ANGLE/Vulkan. Der [Kontrolllauf mit 8ce8fa0](zoom-375-before.jsonl) und der [neue Build](zoom-375-after.jsonl) liefen nacheinander in getrennten Docker-Containern. Je Abschnitt 120 Bildintervalle, Auswahl und Schatten im Spielrenderer geprüft. Die Speicherwerte summieren die RSS aller Browserprozesse einschließlich mehrfach gezählter gemeinsamer Seiten. Die Hintergrundlast war nicht kontrolliert.
+
+| Profil | Lauf | Phase | FPS bisher | FPS neu | p99 bisher (ms) | p99 neu (ms) | RSS bisher / neu (MiB) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| EE | 1 | pan | 59.24 | 59.87 | 21.4 | 19.7 | 1489 / 1560 |
+| EE | 1 | near | 54.4 | 60.03 | 52.6 | 16.9 | 1784 / 1721 |
+| EE | 1 | return | 59.51 | 60 | 20.1 | 16.8 | 1900 / 1849 |
+| EE | 2 | pan | 60 | 59.96 | 19.8 | 20.2 | 1919 / 1874 |
+| EE | 2 | near | 60.1 | 60.04 | 17.8 | 16.8 | 1906 / 1860 |
+| EE | 2 | return | 60.06 | 60 | 16.9 | 16.8 | 1912 / 1866 |
+| AoC | 1 | pan | 59.53 | 60.24 | 23.4 | 18.6 | 1503 / 1577 |
+| AoC | 1 | near | 54.71 | 60.16 | 51.8 | 16.9 | 1804 / 1735 |
+| AoC | 1 | return | 59.5 | 60 | 17.9 | 16.8 | 1897 / 1864 |
+| AoC | 2 | pan | 59.51 | 59.96 | 21 | 19.8 | 1915 / 1889 |
+| AoC | 2 | near | 60.03 | 60.04 | 16.8 | 16.9 | 1902 / 1876 |
+| AoC | 2 | return | 60.12 | 57.07 | 16.8 | 28.6 | 1908 / 1882 |
+
+Die sechs JPEG-Aufnahmen aus dem ersten Durchlauf sind bytegleich. Vom Import der Ansicht bis zum ersten Animationscallback vergingen in EE 1.516 / 1.422 ms und in AoC 1.210 / 1.180 ms (bisher / neu). Vor dem ersten Zoom stieg die gemessene RSS um 71 bzw. 74 MiB. Nach der ersten Nahfahrt lag sie 63 bzw. 69 MiB unter der Kontrolle. Einzelne Stichproben erlauben keine Aussage zum Dauerbetrieb. Bei der zweiten Rückfahrt in AoC sank die Bildrate auf 57,07 FPS. Das Gesamtziel aus #147 bleibt offen.
+
+### Kosten des ersten Zooms
+
+Die [Zusatzmessung](../../tests/helpers/zoom-trace.mjs) erfasst nur die Diagnosefahrten [vorher](zoom-375-profile-before.jsonl) und [nachher](zoom-375-profile-after.jsonl). Die folgenden Zeiten summieren die Aufrufe während des ersten Abschnitts `near` auf dem Hauptthread. `bufferData` und `bufferSubData` messen das Einreichen der WebGL-Daten, einschließlich anderer Objekte der Szene. Die asynchronen GPU-Zeiten für die Renderpässe stehen separat in den Rohdaten. Eine reine Übertragungsdauer auf der Grafikkarte lässt sich aus den CPU-Zeiten nicht ableiten.
+
+| Profil | Aufbau der Nahmodelle (ms) | Packen (ms) | Gruppenmaterial und Instanzmesh (ms) | useProgram (ms) | bufferData + bufferSubData (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EE bisher | 163,2 | 52,5 | 1,5 | 7,1 | 6,6 |
+| EE neu | 0 | 0 | 2,1 | 7,2 | 5,0 |
+| AoC bisher | 219,2 | 61,6 | 2,7 | 9,8 | 9,3 |
+| AoC neu | 0 | 0 | 1,9 | 6,5 | 6,1 |
+
+Im alten Stand entstanden beim ersten Zoom 28 Nahvarianten pro Profil und vier weitere bei der Rückkehr. Beim neuen Stand war in diesen beiden Phasen kein synchroner Aufbau mehr nötig. Der Worker lieferte während der ersten 60 Aufwärmbilder 28 Varianten in EE und 32 in AoC. `worker.ms` erfasst die Rechenzeit im Worker, getrennt von der Bildzeit. Bei sofortigem Zoom ohne Vorlauf bleibt der synchrone Aufbau möglich.
+
+```sh
+export ARMY_RUNS=2 ARMY_RESOLUTION=1920x1080
+ARMY_OUT=build/zoom node tests/army-camera.mjs
+ARMY_TRACE_ZOOM=1 ARMY_OUT=build/zoom-trace node tests/army-camera.mjs
+```

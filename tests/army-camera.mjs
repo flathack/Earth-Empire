@@ -28,7 +28,12 @@ async function run(profile,width,height){
   const state=playerView(game,7,updateVision(game,fog)[7])
   assert.equal(state.entities.filter(e=>e.type==='soldier').length,2048)
   const page=await browser.newPage({viewport:{width,height}})
+  if(process.env.ARMY_TRACE_ZOOM==='1'){
+    const {traceZoom}=await import('./helpers/zoom-trace.mjs')
+    await traceZoom(page)
+  }
   const errors=[]
+  if(process.env.ARMY_TRACE_ZOOM==='1')page.on('requestfailed',r=>console.error(r.url(),r.failure()))
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.route('**/army.html',route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
@@ -41,6 +46,7 @@ async function run(profile,width,height){
   }
   await page.goto(origin+'/army.html')
   const gpu=await page.evaluate(async state=>{
+    const start=performance.now()
     const {view}=await import('/view.js')
     const {moraleZones}=await import('/morale.js')
     const canvas=document.querySelector('#world')
@@ -69,6 +75,7 @@ async function run(profile,width,height){
           measure('beforeGround')
         }
       }
+      if(name==='camera')window.zoomTrace?.frame()
       if(!frames)return
       const now=performance.now()
       if(name==='camera'){
@@ -101,9 +108,13 @@ async function run(profile,width,height){
     }
     const {x,z}=target
     move(x,z,52,state.tick)
-    for(let i=0;i<60;i++)await next()
+    await next()
+    const firstFrameMs=performance.now()-start
+    for(let i=1;i<60;i++)await next()
+    const startup=window.zoomTrace?.read()
     window.track=async stage=>{
       const n=120
+      window.zoomTrace?.read()
       frames=[]
       for(let i=0;i<=n;i++){
         const t=i/n,s=Math.sin(Math.PI*t)
@@ -115,6 +126,7 @@ async function run(profile,width,height){
         if(stage==='return'&&i===n/2&&sceneGraph.children.some(n=>n.userData.id===target.id))
           throw Error('Target never left the frustum')
       }
+      const trace=window.zoomTrace?.read()
       const samples=frames
       frames=null
       if(samples.length!==n+1||scene.contextLost())throw Error('Missing frames or lost context')
@@ -164,7 +176,7 @@ async function run(profile,width,height){
         return {oldSight:stats(samples.map(f=>f.oldSight)),newSight:stats(samples.map(f=>f.newSight)),
           compared:samples.length,selected:selected.length}
       }
-      return {...result,selected:selected.length}
+      return {...result,selected:selected.length,trace,firstFrameMs,startup}
     }
     return {name:info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL),timer:!!timer}
   },state)

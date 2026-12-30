@@ -26,7 +26,7 @@ node tests/hunt.mjs
 node tests/fishing.mjs
 ```
 
-`npm test` und `npm start` bauen das Modul vor dem Start. Wer einzelne Node-Tests oder Messwerkzeuge direkt aufruft, muss nach dem Checkout und nach Rust-Änderungen zuerst `npm run build:kernel` ausführen. Die Datei `web/earth_sim.wasm` ist ein lokales Build-Artefakt. Für `tests/plains.mjs` wird ein Vulkan-fähiger Chromium benötigt.
+`npm test` und `npm start` bauen das Modul vor dem Start. Wer einzelne Node-Tests oder Messwerkzeuge direkt aufruft, muss nach dem Checkout und nach Rust-Änderungen zuerst `npm run build:kernel` ausführen. Der Befehl erzeugt `web/earth_sim.wasm` und bündelt mit esbuild den [Web Worker](../web/near-worker.js) für die Nahmodelle als `web/near-worker.bundle.js`. Beide Dateien bleiben im lokalen Build. Nach Änderungen an den Figurenmodulen genügt `npm run build:worker`, sofern der Rust-Kern aktuell ist. Docker erzeugt das Worker-Modul in einer eigenen Build-Stufe. Der Laufzeitcontainer benötigt keine Entwicklungsabhängigkeiten. Für `tests/plains.mjs` wird ein Vulkan-fähiger Chromium benötigt.
 
 ## Nativer Webserver
 

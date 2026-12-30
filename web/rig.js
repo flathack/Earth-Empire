@@ -76,6 +76,9 @@ function joints(root){
 const idle=new Map(),users=new WeakMap()
 const groupUsers=new Map(),resident=new Map()
 const rigs=new WeakMap()
+// Track active variants only. Speculative entries stop counting towards
+// the warm-up budget on the first real near draw or the last release.
+const nearReady=new Set(),prepared=new Set()
 // All copies of one template share the bind pose. Only world transforms
 // and animated joints are per figure. Always bind with an explicit matrix
 // so Three.js does not recalculate these shared inverses on a live pose.
@@ -96,9 +99,12 @@ function drop(rig){
   users.set(source,remaining)
   if(remaining)return
   const geometry=rig.skin.geometry
-  if((groupUsers.get(rig.key)||0)>0){
-    let parked=resident.get(rig.key)
-    if(!parked)resident.set(rig.key,parked=new Map())
+  park(rig.key,source,geometry)
+}
+function park(key,source,geometry){
+  if((groupUsers.get(key)||0)>0){
+    let parked=resident.get(key)
+    if(!parked)resident.set(key,parked=new Map())
     parked.set(source,geometry)
     return
   }
@@ -111,25 +117,65 @@ function releaseGroup(key){
     return
   }
   groupUsers.delete(key)
+  nearReady.delete(key)
+  prepared.delete(key)
   const parked=resident.get(key)
   if(parked){
     resident.delete(key)
     for(const [source,geometry] of parked)retire(source,geometry)
   }
 }
-export function renderRig(root,source,level,material){
-  let rig=rigs.get(root)
-  if(rig?.source===source)return
+function binding(source){
   let bind=bindPoses.get(source)
   if(!bind){
     const rest=joints(source)
     bind={geometry:pack(rest),inverses:rest.map(p=>p.matrixWorld.clone().invert())}
     bindPoses.set(source,bind)
   }
+  return bind
+}
+export function preparedCount(){return prepared.size}
+export function pendingNear(root){
+  const rig=rigs.get(root)
+  return rig&&!nearReady.has(rig.key)?rig.key:null
+}
+// The worker owns these buffers until transfer. No GPU objects or live bone
+// transforms cross the boundary. Keep the same typed-array representation.
+export function rigData(source){
+  const {geometry,inverses}=binding(source)
+  const attributes=Object.entries(geometry.attributes).map(([name,a])=>
+    [name,a.array,a.itemSize,a.normalized])
+  return {attributes,index:geometry.index?.array,inverses:inverses.map(m=>m.elements)}
+}
+export function prepareRig(root,key,source,data){
+  if(!key||pendingNear(root)!==key)return false
+  if(data){
+    const geometry=new T.BufferGeometry()
+    for(const [name,array,size,normalized] of data.attributes)
+      geometry.setAttribute(name,new T.BufferAttribute(array,size,normalized))
+    if(data.index)geometry.setIndex(new T.BufferAttribute(data.index,1))
+    const inverses=data.inverses.map(elements=>new T.Matrix4().fromArray(elements))
+    bindPoses.set(source,{geometry,inverses})
+  }
+  if(source.userData.variantKey!==key)throw Error('Mismatched near variant')
+  idle.delete(source)
+  park(key,source,binding(source).geometry)
+  prepared.add(key)
+  nearReady.add(key)
+  return true
+}
+export function renderRig(root,source,level,material){
+  let rig=rigs.get(root)
+  if(rig?.source===source)return
+  const bind=binding(source)
   const {geometry}=bind
   const key=source.userData?.variantKey??source
   idle.delete(source)
   resident.get(key)?.delete(source)
+  if(level===0){
+    prepared.delete(key)
+    nearReady.add(key)
+  }
   users.set(source,(users.get(source)||0)+1)
   if(rig){
     if(rig.key!==key){

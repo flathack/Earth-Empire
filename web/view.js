@@ -39,7 +39,7 @@ import {fireEffects} from './fire.js'
 import {catalogue} from './army.js'
 import {workshopDetail} from './siege-workshop.js'
 import {roofDetail} from './lodge.js'
-import {pose,detail} from './people.js'
+import {pose,detail,nearQueue} from './people.js'
 import {releaseRig} from './rig.js'
 import {fishingModel,dockPose,fishingPose} from './fishing.js'
 import {deer,deerPose} from './deer.js'
@@ -76,7 +76,7 @@ export async function view(canvas,map,onRecovered,measure){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,360)
   scene.matrixAutoUpdate=false
   scene.updateMatrix()
-  const drawCrowd=crowd(scene),figures=[]
+  const drawCrowd=crowd(scene),figures=[],nearby=nearQueue()
   const skipMatrix=()=>{}
   function setBoneAutoUpdate(node,enabled){
     const target=node.userData.rider??node
@@ -233,6 +233,7 @@ export async function view(canvas,map,onRecovered,measure){
     trees.length=0
     selected=[]
     stopPreload()
+    nearby.reset()
     preloadSeen.clear()
     preloadDone=0;preloadFailed=0
     for(const node of nodes.values()){
@@ -377,6 +378,7 @@ export async function view(canvas,map,onRecovered,measure){
     const figures=state.entities.reduce((n,e)=>n+Number(specialist(e.type)||e.type==='soldier'||e.type==='villager'),0)
     const wasCrowded=crowded
     crowded=figures>(crowded?400:500)
+    if(wasCrowded&&!crowded)nearby.reset()
     if(wasCrowded&&!crowded)for(const node of nodes.values()){
       if((node.userData.rider??node).userData.bonesAuto===false)setBoneAutoUpdate(node,true)
     }
@@ -920,6 +922,7 @@ export async function view(canvas,map,onRecovered,measure){
       measure?.('animation')
       const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
       const visualTick=recording?world/100:game.tick+fraction
+      const prepare=crowded&&nearby.begin(distance,lite)
       figures.length=0
       mounts.length=0
       trees.length=0
@@ -967,6 +970,9 @@ export async function view(canvas,map,onRecovered,measure){
           extent.center.copy(node.position)
           extent.center.y+=1.12
           if(!frustum.intersectsSphere(extent)){
+            // At street level a short pan can reveal a close rig in a single
+            // frame. Check the same 18 m focus area before dropping the node.
+            if(prepare&&distance<18&&node.visible)nearby.consider(node,center)
             if(node.parent)scene.remove(node)
             continue
           }
@@ -1003,6 +1009,7 @@ export async function view(canvas,map,onRecovered,measure){
           skin.visible=true
           setBoneAutoUpdate(node,!crowded)
           if(crowded)figures.push(skin)
+          if(prepare&&node.visible)nearby.consider(node,center)
         }
       }
       if(flag.visible){
@@ -1043,6 +1050,7 @@ export async function view(canvas,map,onRecovered,measure){
     sightMode.update(camera,nodes,renderer)
     measure?.('scene')
     try{renderer.render(scene,camera)}finally{forest.restore();mounted.restore();cells.restore()}
+    if(crowded&&!document.hidden)nearby.schedule()
     if(probe&&!document.hidden&&!contextLost())canvas.dispatchEvent(new Event('earth-render'))
     if(reportRate){
       if(frameStart===undefined||document.hidden){

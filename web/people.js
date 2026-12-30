@@ -1,7 +1,7 @@
 import {tailor,dress,cuts} from './costume.js'
 import {head,hand as palm} from './anatomy.js'
 import {gait} from './gait.js'
-import {renderRig} from './rig.js'
+import {renderRig,prepareRig,pendingNear,preparedCount,rigData} from './rig.js'
 import {surface,finishFor,finishes,decorate,shieldFace} from './garment.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
@@ -111,14 +111,18 @@ function implement(parts,kind,makeParts){
 
 // All wardrobes include the full palette. The rig stays tied to the citizen slot.
 const dyes=[0x476879,0xad6d41,0x924337,0x52654d,0x665473,0x317574,0x8b6935,0x525876]
-function template({soldier,team,face,gear,unit,tool,era=0,heritage,textile,citizen},level){
+function templateKey({soldier,team,face,gear,unit,tool,era=0,heritage,textile},level){
+  return [soldier,team,face,heritage,gear,unit,tool,level,era,textile].join('-')
+}
+function template(spec,level){
+  const {soldier,team,face,gear,unit,tool,era=0,heritage,textile,citizen}=spec
   const id=face%6
-  const key=[soldier,team,face,heritage,gear,unit,tool,level,era,textile].join('-')
+  const key=templateKey(spec,level)
   if(people.has(key))return people.get(key)
   const root=new T.Group()
   const style=outfit(gear,unit,team)
   const ranged=soldier&&style.ranged
-  root.userData={gear:soldier?gear:null,ranged,variantKey:[soldier,team,face,heritage,gear,unit,era,textile].join('-')}
+  root.userData={gear:soldier?gear:null,ranged,variantKey:[soldier,team,face,heritage,gear,unit,tool,era,textile].join('-')}
   const prophet=unit==='prophet',clergy=prophet||unit==='priest'
   const dye=dyes[(heritage-1)%8],cut=Math.floor((heritage-1)/8)
   const fit=citizen?fits[id]:null
@@ -373,12 +377,81 @@ export function detail(node,distance,lite=false){
   }
   const state=settings.get(node)
   if(!state)return
-  // Different entry/exit thresholds avoid flicker when panning.
-  const level=!lite&&distance<(state.level===0?21:18)?0:
-    distance>(lite?(state.level===2?28:32):state.level===2?50:56)?2:1
+  const level=kernel.figure_detail(state.level,distance,lite)
   if(level===state.level)return
   renderRig(node,template(state.spec,level),level,surface)
   state.level=level
+}
+
+// Called only in the worker. Drop the source before transferring its buffers.
+export function bakeNear(spec){
+  const source=template(spec,0)
+  const data=rigData(source)
+  source.evict()
+  return data
+}
+
+// One in-flight variant per view. Recheck the live rig before accepting a
+// result because the player can zoom, switch equipment or lose the unit.
+export function nearQueue(start=()=>new Worker(new URL('./near-worker.bundle.js',import.meta.url),{type:'module'})){
+  let candidate,key,limit,worker,busy=false,failed=false
+  function reset(){
+    candidate=null
+    worker?.terminate()
+    worker=null
+    busy=false
+  }
+  function disable(){
+    failed=true
+    reset()
+    console.warn('Figure preloading disabled, using synchronous detail')
+  }
+  return {
+    begin(distance,lite){
+      candidate=null
+      if(busy||failed)return false
+      limit=kernel.figure_prepare_radius_sq(distance,lite,preparedCount())
+      return limit>0
+    },
+    consider(node,center){
+      const d=node.position.distanceToSquared(center)
+      if(d>=limit)return
+      const root=node.userData.rider??node
+      const pending=pendingNear(root)
+      if(!pending)return
+      candidate=root
+      key=pending
+      limit=d
+    },
+    schedule(){
+      if(!candidate||busy||failed)return
+      const root=candidate,variant=key,spec=settings.get(root).spec
+      candidate=null
+      const name=templateKey(spec,0)
+      function store(source,data){
+        if(!prepareRig(root,variant,source,data))return
+        people.set(name,source)
+      }
+      const cached=people.get(name)
+      if(cached){
+        store(cached)
+        return
+      }
+      try{
+        const job=worker??=start()
+        busy=true
+        job.onerror=job.onmessageerror=()=>{if(job===worker)disable()}
+        job.onmessage=({data})=>{
+          if(job!==worker)return
+          busy=false
+          job.onmessage=null
+          if(!people.has(name))store({userData:{variantKey:variant},evict:()=>people.delete(name)},data)
+        }
+        job.postMessage(spec)
+      }catch{disable()}
+    },
+    reset
+  }
 }
 
 // Analytic two-link solution in torso space. Target the grip and forward
