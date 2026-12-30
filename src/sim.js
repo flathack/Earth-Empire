@@ -5,6 +5,7 @@ import {updateCover} from './camouflage.js'
 import {concealed} from './emissaries.js'
 import {settleLoss} from './insurance.js'
 import {metalShift,shiftPrice} from '../web/metallurgy.js'
+import {enqueue,refund} from './production.js'
 import {productionOrder,validQueueEdit} from '../web/production.js'
 import {cavalryById} from '../web/stable.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
@@ -227,7 +228,8 @@ export function command(game,owner,cmd,chainStart) {
   const selectedGroup=selectCommand(game.entities,owner,cmd)
   if(selectedGroup.error)return selectedGroup.error
   const {units,candidate}=selectedGroup
-  const { type, kind, x, z } = cmd
+  const { kind, x, z } = cmd
+  let type=cmd.type
   if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
   const target=concealed(game,owner,candidate)?undefined:candidate
@@ -302,16 +304,11 @@ export function command(game,owner,cmd,chainStart) {
     }
     return null
   }
-  if(type==='trainFive'){
+  const batch=type==='trainFive'
+  if(batch){
     if(!validQueueEdit(cmd))return 'invalid'
-    const limit=kernel.production_batch(units[0].queue?.length??0)
-    if(!limit)return 'queue'
-    const single={type:'train',ids:cmd.ids,kind}
-    for(let i=0;i<limit;i++){
-      const error=command(game,owner,single)
-      if(error)return i?null:error
-    }
-    return null
+    if(!kernel.production_batch(units[0].queue?.length??0))return 'queue'
+    type='train'
   }
   if(type==='cancel'||type==='dequeue'){
     const [site]=units
@@ -319,14 +316,7 @@ export function command(game,owner,cmd,chainStart) {
     const index=type==='cancel'?0:cmd.index
     const job=site.queue?.[index]
     if(units.length!==1||!job||job.kind!==kind)return 'site'
-    if(type==='dequeue'&&kernel.cancel_slot(site.queue.length,cmd.length,index,
-      (job.unit??null)===cmd.unit)<0)return 'site'
-    const price=shiftPrice(queuePrice(game,owner,job),job.metalShift)
-    if(!price)return 'invalid'
-    // Scenario policy until the exact refund is measured in a running match.
-    for(const [key,value] of Object.entries(price))p[key]+=value
-    site.queue.splice(index,1)
-    return null
+    return refund(p,site.queue,index,cmd,queuePrice(game,owner,job))
   }
   if(type==='upgrade'&&(kind==='boat'||kind==='transport'&&hasRefits(game.transport)||kind==='warRaft'&&game.navy===2)){
     const [dock]=units
@@ -341,9 +331,7 @@ export function command(game,owner,cmd,chainStart) {
     if(order.reason)return order.reason
     const paid=armed?{...next.price}:ferry?{wood:cost}:{wood:cost,food:cost},ticks=next?.ticks??kernel.boat_upgrade_ticks()
     const entry={kind:action,paid,left:ticks,total:ticks}
-    if(!pay(p,kind,paid,entry))return 'resources'
-    dock.queue.push(entry)
-    return null
+    return enqueue(p,dock.queue,dock.queue.length,entry,paid)
   }
   if(units[0]?.type==='stable'&&!game.stable)return 'site'
   if(type==='upgrade'){
@@ -357,9 +345,7 @@ export function command(game,owner,cmd,chainStart) {
     if(game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='upgrade'&&q.unit===kind)))return 'queued'
     const {price,ticks}=unit.upgrade
     const entry={kind:'upgrade',unit:kind,paid:price,left:ticks,total:ticks}
-    if(!pay(p,kind,price,entry))return 'resources'
-    site.queue.push(entry)
-    return null
+    return enqueue(p,site.queue,site.queue.length,entry,price)
   }
   if (['research','advance','train'].includes(type)) {
     const site = units[0]
@@ -391,7 +377,7 @@ export function command(game,owner,cmd,chainStart) {
     const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'||job==='warRaft'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
     const next=job==='advance'?advancement(p,game.settings):null
-    let slot
+    let slot,places=0,free=0
     if(job==='advance'){
       const queued=game.entities.some(e=>e.owner===owner&&e.queue?.some(q=>q.kind==='advance'))
       const built=game.entities.filter(e=>e.owner===owner&&e.type==='barracks'&&!e.buildLeft).length
@@ -401,8 +387,11 @@ export function command(game,owner,cmd,chainStart) {
     }else{
       const recruiting=type==='train'
       const queued=!recruiting&&site.queue.some(item=>item.kind===job)
-      const order=productionOrder(site.queue.length,queued,recruiting?populationCost(troop?.id):0,
-        recruiting?population(game,owner).free:0)
+      if(recruiting){
+        places=populationCost(troop?.id)
+        free=population(game,owner).free
+      }
+      const order=productionOrder(site.queue.length,queued,places,free)
       if(order.reason)return order.reason
       slot=order.slot
     }
@@ -417,12 +406,10 @@ export function command(game,owner,cmd,chainStart) {
     const training=clergy??(troop&&!troop.hero?troopTraining(p,troop):troop)
     const ticks=civilian?.ticks??training?.ticks??next?.ticks??tech?.ticks??duration[job]
     const entry={kind:job,left:ticks,total:ticks}
-    if(!pay(p,job,civilian?.price??training?.price??next?.price??tech?.price,entry))return 'resources'
-    if(civilian&&(!ferry||hasRefits(game.transport)))entry.paid=civilian.price
-    if(clergy)entry.paid=clergy.price
-    if(troop)Object.assign(entry,{unit:troop.id,paid:training.price})
-    site.queue.splice(slot,0,entry)
-    return null
+    const price=civilian?.price??training?.price??next?.price??tech?.price??costs[job]
+    const details=troop?{unit:troop.id,paid:training.price}:clergy?{paid:clergy.price}:
+      civilian&&(!ferry||hasRefits(game.transport))?{paid:civilian.price}:undefined
+    return enqueue(p,site.queue,slot,entry,price,{batch,unique:!!troop?.hero,places,free,details})
   }
   if (!selectedGroup.land) return 'unit'
   if(type==='board'&&!selectedGroup.board)return 'unit'

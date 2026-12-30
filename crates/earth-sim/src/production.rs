@@ -1,4 +1,5 @@
 //! Queue rules for recruitment, research and epoch changes.
+pub mod orders;
 const QUEUE_LIMIT: u32 = 8;
 
 /// A negative slot rejects the order before payment. Epoch changes are

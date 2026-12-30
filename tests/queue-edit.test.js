@@ -100,3 +100,12 @@ for(const profile of ['EE','AoC']){
     assert.throws(()=>checkSave(damaged),IncompatibleSave)
   })
 }
+
+test('a batch cannot reserve multiple heroes or share progress between jobs',()=>{
+  const {game,town,batch}=setup('AoC')
+  assert.equal(command(game,0,{...batch,kind:'hannibal'}),null)
+  assert.equal(town.queue.length,1)
+  assert.equal(command(game,0,batch),null)
+  assert.equal(town.queue.length,6)
+  assert.equal(new Set(town.queue).size,6)
+})

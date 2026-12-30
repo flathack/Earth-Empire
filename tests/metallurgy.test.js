@@ -85,3 +85,27 @@ for(const [profile,id] of [['EE',16],['AoC',15],['AoC',16]]){
     verify(data)
   })
 }
+
+test('batch receipts preserve individual metal substitutions and replay order',()=>{
+  const data=start(),game=data.game,p=game.players[0]
+  send(data,{type:'build',kind:'temple',ids:[3],x:-10.125,z:8.25})
+  tick(game,320)
+  const temple=game.entities.find(e=>e.type==='temple')
+  const ids=[temple.id],kind='prophet'
+  p.gold=250
+  p.iron=350
+  data.replay=recordFrom(game,data.fog)
+  const single=structuredClone(game)
+  for(let i=0;i<3;i++)assert.equal(command(single,0,{type:'train',ids,kind}),null)
+  send(data,{type:'trainFive',version:1,ids,kind})
+  assert.equal(checksum(game),checksum(single))
+  assert.deepEqual(temple.queue.map(job=>job.metalShift??0),[0,-150,-200])
+  assert.deepEqual([p.gold,p.iron],[0,0])
+  step(game)
+  verify(data)
+  send(data,{type:'dequeue',version:1,ids,kind,unit:null,index:1,length:3})
+  assert.deepEqual([p.gold,p.iron],[50,150])
+  assert.deepEqual(temple.queue.map(job=>job.metalShift??0),[0,-200])
+  step(game)
+  verify(data)
+})
