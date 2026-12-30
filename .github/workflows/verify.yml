@@ -138,6 +138,8 @@ jobs:
         run: LITE=1 node tests/generated-match.mjs
       - run: LITE=1 node tests/slot-browser.mjs
       - run: LITE=1 node tests/browser.mjs
+      - id: drafts
+        run: node tests/civ-drafts.mjs
       - id: tribute
         run: LITE=1 node tests/tribute.mjs
       - run: LITE=1 node tests/foraging.mjs
@@ -168,6 +170,7 @@ jobs:
         if: always()
         env:
           generated: ${{ steps.generated.outcome }}
+          drafts: ${{ steps.drafts.outcome }}
           tribute: ${{ steps.tribute.outcome }}
           space: ${{ steps.space.outcome }}
           fortEE: ${{ steps.fortEE.outcome }}
