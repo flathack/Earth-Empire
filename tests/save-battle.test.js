@@ -42,6 +42,7 @@ for(const profile of ['EE','AoC'])test(profile+' disk save and replay preserve c
   send(town,{type:'research',kind:'research'})
   while(!boat.order?.returning&&game.tick<260)tick(live)
   send(a,{type:'attack',target:b.id})
+  send(b,{type:'attack',target:a.id})
   tick(live)
   for(const fighter of [a,b]){
     assert.equal(fighter.order.type,'attack')
@@ -72,6 +73,6 @@ for(const profile of ['EE','AoC'])test(profile+' disk save and replay preserve c
   }
   assert.ok(game.players[0].tech.includes('research'))
   assert.ok(game.players[0].food>food)
-  assert.ok(!game.entities.includes(a)||!game.entities.includes(b))
+  assert.ok(!game.entities.includes(a)&&!game.entities.includes(b))
   assert.deepEqual(restored.replay.checks,live.replay.checks)
 })

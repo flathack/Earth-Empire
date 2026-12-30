@@ -2,6 +2,8 @@
 
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Das Ziel sind 15 Epochen, große Schlachten und eine möglichst fotorealistische Welt mit eigenen Modellen, Texturen und Kampagnen.
 
+[Gleichzeitige Landtreffer](docs/treffer.md#gleichzeitige-landtreffer) können in neuen Partien zu einem Unentschieden führen. Alte Spielstände behalten ihre Trefferfolge.
+
 [Großkarten](docs/grosskarten.md) prüfen die Sicht auf Einheiten und Gebäude in Metern. Die [Wegsuche](docs/umwege.md) verteilt blockierte Landmärsche auf die Spielerplätze. Bis zu 16 nahe Soldaten teilen sich einen Umweg und behalten ihre eigenen Zielpositionen. Die [Netzwerkmessung](docs/raumlast.md) vergleicht zwei Räume mit 16 Clients.
 
 **[Volk wählen](docs/voelker.md)** · Oben links den Raumnamen öffnen, „Mein Volk wählen“ anklicken und anschließend den Computer auswählen. Die Vorschauepoche zeigt die Kleidung vor dem Start. Die 44 Vorlagen nutzen [sechs Körperformen und 44 epochenspezifische Gewänder](docs/gewaender.md). In The Art of Conquest können die Skythen dank [Metallurgie](docs/voelker.md#metallurgie) fehlendes Gold durch Eisen ersetzen und umgekehrt. Auch [Computergegner](docs/ki.md#metallurgie-der-skythen) planen mit diesem Bonus.

@@ -250,6 +250,35 @@ pub extern "C" fn after_blast(hp: u32, points: u32, divisor: u32) -> u32 {
     hp.saturating_sub(points.div_ceil(divisor))
 }
 
+/// Direct damage is committed after all land actors have had a turn.
+/// A volley can never resurrect a target killed by a different weapon.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn volley_hp(hp: f64, damage: f64) -> f64 {
+    if !damage.is_finite() || damage < 0. {
+        return hp;
+    }
+    (hp - damage).max(0.)
+}
+
+/// The last opposing combatants can now fall together. Empty test maps
+/// and battles with surviving contenders still use normal victory rules.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn volley_draw(alive: u32, fallen: u32) -> bool {
+    alive == 0 && fallen.count_ones() >= 2
+}
+
+#[test]
+fn volley_does_not_grant_an_extra_turn_or_resurrect() {
+    assert_eq!(volley_hp(7.5, 4.), 3.5);
+    assert_eq!(volley_hp(7.5, 8.), 0.);
+    assert_eq!(volley_hp(0., 2.), 0.);
+    assert_eq!(volley_hp(1., -2.), 1.);
+    assert!(volley_draw(0, 0b1010));
+    assert!(!volley_draw(1, 0b1010));
+    assert!(!volley_draw(0, 0b1000));
+    assert!(!volley_draw(0, 0));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

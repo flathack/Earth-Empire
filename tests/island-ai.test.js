@@ -3,11 +3,11 @@ import {terrainPath} from '../web/terrain-rules.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,costs,step,createGame,withRoles} from '../src/sim.js'
-import {playerView,updateVision} from '../src/visibility.js'
+import {canTarget,playerView,updateVision} from '../src/visibility.js'
 import {farmOrder} from '../src/bot-farms.js'
 import {botCommands} from '../src/bot.js'
 import {runComputers} from '../src/computers.js'
-import {recordFrom,checkpoint,checksum,replay} from '../src/replay.js'
+import {recordFrom,recordOrder,checkpoint,checksum,replay} from '../src/replay.js'
 import {checkSave,encodeMatch} from '../src/saves.js'
 import {purchaseOrders} from '../src/purchases.js'
 import {expedition,breachTarget} from '../src/expedition.js'
@@ -290,6 +290,7 @@ test('a granary can move one passenger beyond reach before boarding in the same 
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=3 // Reproduce the original economy and event sequence at this tick.
+  delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
   advance(data,2320)
@@ -363,6 +364,7 @@ test('the last two soldiers meet after their towns fall and the pickup replays',
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:4,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:17,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=3 // Reproduce the original economy and event sequence at this tick.
+  delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,2910)
   assert.equal(game.winner,null)
@@ -403,6 +405,7 @@ test('funded small-island expansion protects cargo, the harbour reserve and the 
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=3 // Reproduce the original economy and event sequence at this tick.
+  delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
   advance(data,3060)
@@ -505,9 +508,58 @@ for(const [profile,terrainKind,difficulty,seed] of [
   assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
 })
 
+// A valid two-seat solo save requires one human seat. Drive that seat
+// with the same AI and visible targets, recording normal player commands.
+function duelUntil(data,until){
+  const {game}=data
+  while(game.tick<until&&game.winner===null){
+    if(game.tick%10===0){
+      const view=playerView(game,0,data.fog[0],false)
+      for(const cmd of botCommands(view,0)){
+        if(canTarget(game,data.fog[0],cmd,0)&&command(game,0,cmd)===null)
+          recordOrder(data,0,data.replay.orders.length+1,cmd)
+      }
+    }
+    advance(data,Math.min(until,game.tick+10))
+  }
+}
+
+function reloadDuel(data){
+  const {payload,format}=encodeMatch(data)
+  const loaded=JSON.parse(JSON.stringify({...payload,format}))
+  checkSave(loaded)
+  assert.equal(loaded.game.volley,1)
+  assert.equal(loaded.replay.initial.game.volley,1)
+  assert.equal(checksum(loaded.game),checksum(data.game))
+  return loaded
+}
+
+for(const [profile,terrainKind,difficulty,seed] of [
+  ['AoC',4,'easy',42],['EE',5,'medium',42]
+])test(profile+' volley island duel survives a mid-voyage save and replays to victory',()=>{
+  const game=withRoles(createGame(2,{profile,terrainKind,mapType:'generated',difficulty,
+    mapSize:0,seed,startEpoch:3,stock:'river'}),['human','computer'])
+  const fog=updateVision(game),data={game,fog,version:1,seats:['seat','computer'],solo:true,replay:recordFrom(game,fog)}
+  while(data.game.winner===null&&data.game.tick<1500&&!data.game.entities.some(e=>e.transport&&e.passengers.length))
+    duelUntil(data,data.game.tick+10)
+  assert.ok(data.game.entities.some(e=>e.transport&&e.passengers.length))
+  const loaded=reloadDuel(data)
+  for(const state of [data,loaded])duelUntil(state,18000)
+  assert.ok([0,1].includes(data.game.winner))
+  for(const seat of [0,1]){
+    const actions=loaded.replay.orders.filter(o=>o.player===seat).map(o=>o.cmd.type)
+    for(const action of ['board','disembark','attack'])assert.ok(actions.includes(action),action)
+  }
+  assert.deepEqual(loaded.replay.orders,data.replay.orders)
+  assert.equal(checksum(loaded.game),checksum(data.game))
+  const saved=reloadDuel(loaded)
+  assert.equal(checksum(replay(saved.replay,saved.game.tick)),checksum(data.game))
+})
+
 test('a lone soldier crosses to another island after reloading the pickup instead of boarding in place',()=>{
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'hard',mapSize:0,seed:73,startEpoch:3,stock:'river'}),['computer','computer'])
+  delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,10151)
   assert.equal(game.winner,null)
@@ -560,6 +612,7 @@ test('a landing force can break a visible barricade protecting the last defender
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'easy',mapSize:0,seed:211,startEpoch:3,stock:'river'}),['computer','computer'])
   for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
+  delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,36000)
   assert.equal(game.winner,1)

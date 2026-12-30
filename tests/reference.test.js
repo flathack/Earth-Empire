@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {firstDifference,measure} from '../tools/reference.mjs'
 
-test('both profiles reproduce every recorded transition in three fresh simulations',()=>{
-  const results=measure()
+for(const volley of [false,true])test('both profiles reproduce every recorded transition in three fresh simulations, volley '+volley,()=>{
+  const results=measure(volley)
   assert.deepEqual(results.map(r=>[r.profile,r.case]),['EE','AoC'].flatMap(p=>
     ['economy','duel','age'].map(id=>[p,id])))
   for(const r of results){

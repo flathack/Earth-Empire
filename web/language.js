@@ -117,7 +117,7 @@ const english={
   'Zuerst eine Einheit wählen':'Select a unit first','Warte auf Verbindung':'Waiting for connection',
   'ausgewählt':'selected','Einheiten anklicken oder Auswahlrahmen ziehen':'Click units or drag to select',
   'Vorrat':'Supply','Bau':'Construction','Bauplatz anklicken · Esc zum Abbrechen':'Click a site · Esc to cancel',
-  'Einzelspieler · gegen Computer':'Single player · against computer','Spieler':'Player','Sieg':'Victory','Niederlage':'Defeat',
+  'Einzelspieler · gegen Computer':'Single player · against computer','Spieler':'Player','Sieg':'Victory','Niederlage':'Defeat','Unentschieden':'Draw',
   'Spielplatz in einem anderen Fenster geöffnet':'Seat opened in another window',
   'Verbindung wird wiederhergestellt …':'Reconnecting …','Raum voll':'Room full',
   'Ungültige Raumdaten':'Invalid room settings','Ungültiger Zugang':'Invalid seat key',

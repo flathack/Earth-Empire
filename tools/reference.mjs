@@ -31,8 +31,9 @@ function sample(game,fields){
   })
 }
 
-function run(profile,test){
+function run(profile,test,volley){
   const game=createGame(suite.players,{...suite.settings,profile})
+  if(!volley)delete game.volley
   const log=recordFrom(game,updateVision(game))
   log.orders=test.orders
   const seek=replayCursor(log)
@@ -46,7 +47,7 @@ function run(profile,test){
   return rows
 }
 
-export function measure(){
+export function measure(volley=true){
   if(suite.format!==1||suite.rules!==rules||suite.tickMs!==interval||suite.mode!=='multiplayer')
     throw Error('Unsupported measurement version or mode')
   const {generate,rows_ptr,memory}=kernel
@@ -62,27 +63,28 @@ export function measure(){
         throw Error('Invalid input sequence in '+test.id)
       previous=tick
     }
-    for(const rows of [test.scenario,test.reference[profile]]){
+    const expected=volley&&test.volley?test.volley:test.scenario
+    for(const rows of [expected,test.reference[profile]]){
       if(rows===null&&test.scenario!==null)continue
       if(rows[0]?.[0]!==0||rows.some(([tick,...values],i)=>!Number.isInteger(tick)||tick>test.until||
         (i>0&&tick<=rows[i-1][0])||values.length!==test.fields.length||!values.every(Number.isFinite)))
         throw Error('Invalid measurements in '+test.id)
     }
-    const runs=Array.from({length:3},()=>run(profile,test))
+    const runs=Array.from({length:3},()=>run(profile,test,volley))
     const reference=test.reference[profile]
     const compare=expected=>expected===null?'offen':runs.flatMap((rows,index)=>{
       const diff=firstDifference(expected,rows,test.until)
       return diff?[{run:index+1,...diff}]:[]
     }).sort((a,b)=>a.tick-b.tick)[0]??null
     const events=runs.map(rows=>rows.at(-1)[0])
-    return {profile,case:test.id,fields:test.fields,expected:test.scenario,actual:runs,first:compare(test.scenario),
+    return {profile,case:test.id,fields:test.fields,volley,expected,actual:runs,first:compare(expected),
       reference,referenceDifference:compare(reference),
       lastChangeTicks:events,spreadMs:(Math.max(...events)-Math.min(...events))*suite.tickMs}
   }))
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const results=measure()
+  const results=measure(!process.argv.includes("--legacy"))
   const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
   console.log(JSON.stringify({revision,suite,results},null,2))
   if(results.some(r=>r.first||r.referenceDifference?.tick!==undefined))process.exitCode=1

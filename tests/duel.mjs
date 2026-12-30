@@ -64,7 +64,7 @@ try{
   for(const name of ['gather','train','research','advance','build','move','attack'])assert.ok(actions.has(name))
   const winner=views[0].winner
   for(const [i,page] of seats.entries()){
-    await page.locator('#notice').getByText(i===winner?'Sieg':'Niederlage').waitFor()
+    await page.locator('#notice').getByText(winner===-1?'Unentschieden':i===winner?'Sieg':'Niederlage').waitFor()
     assert.equal(await page.locator('#actions button').count(),0)
     await page.screenshot({path:folder+'/player-'+i+'.png'})
   }

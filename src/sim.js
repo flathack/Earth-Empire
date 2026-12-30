@@ -92,6 +92,7 @@ export function createGame(count=2,input,scenario) {
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
+    game.volley=1
     game.heroes=5
     game.stable=3
     game.siege=5
@@ -811,6 +812,33 @@ function impacts(game,byId,zones){
   else delete game.projectiles
 }
 
+// Keep the pending hits local to this step. Taking a direct hit must
+// not cancel a ready fighter's action just because its ID comes later.
+function deferHit(contacts,target,source,points){
+  if(!contacts.volley||!(target.type==='soldier'||target.type==='villager'&&target.order?.type==='attack'))return false
+  let entry=contacts.volley.get(target)
+  if(!entry)contacts.volley.set(target,entry={damage:0,sources:[]})
+  entry.damage+=points
+  entry.sources.push(source)
+  return true
+}
+
+function resolveVolley(game,volley){
+  let fallen=0
+  if(!volley?.size)return fallen
+  for(const [target,{damage}] of volley){
+    if(!target.hp)continue
+    target.hp=kernel.volley_hp(target.hp,damage)
+    if(!target.hp)fallen|=1<<target.owner
+  }
+  for(const [target,{sources}] of volley){
+    if(!target.hp||target.order)continue
+    const source=sources.find(e=>e.hp&&hostile(game,target.owner,e.owner))
+    if(source)retaliate(game,target,source)
+  }
+  return fallen
+}
+
 function strike(game,e,target,weapon,zones,contacts){
   if(e.cooldown)return
   const points=hit(game,e,target,zones)
@@ -844,11 +872,13 @@ function strike(game,e,target,weapon,zones,contacts){
       if(!other.hp||other.planned||other.owner<0&&other.type!=='deer')continue
       const amount=hit(game,e,other,zones)
       if(!amount)continue
+      if(deferHit(contacts,other,e,amount))continue
       other.hp=Math.max(0,other.hp-amount)
       if(other.type==='deer')hunted(game,other,e)
       else if(hostile(game,other.owner,e.owner))retaliate(game,other,e)
     }
   }
+  if(deferHit(contacts,target,e,points))return
   target.hp=remaining
   if(target.type==='deer'&&points)hunted(game,target,e)
   retaliate(game,target,e)
@@ -1190,6 +1220,7 @@ export function step(game) {
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
   const permits=routePermits(game)
   const paths=new Map(),repairs=new Map(),sites=new Map(),contacts=contactIndex()
+  if(game.volley===1)contacts.volley=new Map()
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
     if(e.type==='boat'){
@@ -1275,6 +1306,7 @@ export function step(game) {
       if(e.rally)command(game,e.owner,{...e.rally,ids:[recruit.id]})
     }
   }
+  const fallen=resolveVolley(game,contacts.volley)
   for(const [site,crew] of sites)construct(site,crew.filter(e=>e.hp))
   for(const [site,crew] of repairs){
     const cost=repairCosts(site.type,game.forts,game.players[site.owner])
@@ -1319,7 +1351,8 @@ export function step(game) {
     const alive=activeMask(contenders(game))
     const winner=game.diplomacy?coalitionWinner(game.stances,alive):kernel.conquest(game.players.length,teams,alive)
     if(winner>=0&&game.diplomacy)game.victors=alive
-    if(winner>=0)game.winner=winner
+    if(fallen&&kernel.volley_draw(alive,fallen))game.winner=-1
+    else if(winner>=0)game.winner=winner
     else if(game.wonders)advanceWonders(game,alive)
   }
 }

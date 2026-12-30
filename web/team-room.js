@@ -27,6 +27,7 @@ export function onlineCount({game,lobby,online}){
 
 export function outcome(game,player){
   const {teams,winner}=game
+  if(winner===-1)return t('Unentschieden')
   if(game.wonderVictory){
     const who=game.players.flatMap((_,i)=>game.victors&(1<<i)?[member(i)]:[])
     return (document.documentElement.lang==='de'?'Wundersieg':'Wonder victory')+' · '+who.join(', ')

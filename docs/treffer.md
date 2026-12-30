@@ -130,3 +130,13 @@ Die Werte sind Messungen der Projektregeln mit `forts:4` und `ballistics:1`. Ein
 ## Kriegselefant
 
 Bei einem gültigen Schlag ermittelt der [Rust-Kontaktindex](../crates/earth-sim/src/march/engagement.rs) die weiteren Ziele um den Elefanten in stabiler Reihenfolge. Jedes erhält eine eigene Trefferberechnung mit seiner Rüstung und Moral. Das Hauptziel fehlt in dieser Liste, damit es auch im Radius nur einen Treffer erhält. Die [Messreihe](recherche/laufzeit.md#trampelschaden-des-kriegselefanten) beschreibt die Abstände und den Schutz eigener Einheiten. Der berittene Bogenschütze auf einem Elefanten behält seinen Fernangriff.
+
+## Gleichzeitige Landtreffer
+
+In neuen freien Partien gilt `volley: 1`. Direkte Treffer auf Soldaten und auf Bürger mit Angriffsbefehl werden innerhalb eines Simulationsschritts gesammelt. Auch der Flächenschaden des Elefanten zählt dazu. Nach den Aktionen berechnet Rust die verbleibenden Lebenspunkte. Erst danach reagieren untätige Überlebende auf einen noch lebenden feindlichen Angreifer. Ein bereits erteilter Gegenangriff kann im selben Schritt treffen, wenn die Waffe bereit und das Ziel in Reichweite ist.
+
+Fallen die letzten Kämpfer von mindestens zwei Seiten in dieser Phase und bleibt keine siegfähige Partei übrig, endet die Partie unentschieden. Der Server sendet `winner: -1`. Laufende Partien haben weiterhin `winner: null`. Das Spiel zeigt „Unentschieden“ oder „Draw“. Ein leeres Testfeld allein löst kein Ergebnis aus.
+
+Die Regel ist eine Projektentscheidung. Fluggeschosse schlagen weiterhin vor der Bewegung ein. Gebäude, Schiffe, Türme, Jagd und zivile Arbeiten behalten ihre eigenen Abläufe. Bewegungen und Zielwahl sind weiterhin geordnet. Alte Spielstände, ihre Replays und die eigenständigen Szenarien behalten die ursprüngliche Trefferfolge.
+
+[Regressionstests](../tests/volley.test.js) spiegeln die Kämpfer, tauschen die Befehlsfolge und drehen die Reihenfolge der Einheiten um. Die [Browserprüfung](../tests/draw-live.mjs) nutzt zwei Spieler pro Profil mit Neuladen und Replay. [KI-Vergleich](ki.md#sitznummer-und-kartenposition)

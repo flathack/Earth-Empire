@@ -608,4 +608,25 @@ Die KI zählt Gold und Eisen aus Lagern und laufenden Lieferungen gemeinsam. Sie
 
 - `node --test tests/metallurgy-ai.test.js` prüft unter anderem einen Epochenwechsel mit zwei Kasernen. Mit 1310 Gold und ohne Eisen bezahlt die KI alle drei Aufträge. Bei 1309 Gold bleibt eine Kaserne frei.
 - `EARTH_METAL_TEST=1` aktiviert in [workforce-live.mjs](../tests/workforce-live.mjs) eine AoC-Partie auf einem eigenen Docker-Testserver. Setze `EARTH_URL` und `EARTH_FORT_CONTAINER` auf diesen Server. Im Test zahlt die KI ohne Eisen bei Spielstart 30 Gold zusätzlich für einen Speerträger und in Schritt 100 weitere 500 Gold für den Epochenwechsel. Nach 200 Schritten stimmen Speicherstand und Wiederholung überein.
-- `node tools/duel-metallurgy.mjs` spielt auf Flusswacht beide Sitzverteilungen der Vorlagen 16 und 2 auf Schwer bis zum Sieg. Je Verteilung startet Vorlage 16 mit den üblichen Vorräten, nur Gold oder nur Eisen bei gleicher Metallmenge. In den beiden Sonderfällen zahlt die KI für Warteschlangen insgesamt 650 Gold bzw. 500 Eisen als Ersatz. Alle sechs Wiederholungen stimmen mit den Spielständen überein. Sitzindex 1 gewinnt in Schritt 1251 mit Vorlage 16 bzw. 1148 mit Vorlage 2. Die drei Vorratsvarianten liefern pro Sitzverteilung denselben Endzeitpunkt. Der Einfluss der Startposition bleibt offen (#332).
+- `node tools/duel-metallurgy.mjs` spielt auf Flusswacht beide Sitzverteilungen der Vorlagen 16 und 2 auf Schwer bis zum Sieg. Je Verteilung startet Vorlage 16 mit den üblichen Vorräten, nur Gold oder nur Eisen bei gleicher Metallmenge. In den beiden Sonderfällen zahlt die KI für Warteschlangen insgesamt 650 Gold bzw. 500 Eisen als Ersatz. Alle sechs Wiederholungen stimmen mit den Spielständen überein. Vor #332 gewann Sitzindex 1 in Schritt 1251 mit Vorlage 16 bzw. 1148 mit Vorlage 2. Mit gemeinsamen Treffern gewinnt Sitzindex 3 in Schritt 1386 bei Vorlage 16 für Platzindex 1 bzw. 2049 bei Vorlage 16 für Platzindex 3. Die drei Vorratsvarianten liefern pro Sitzverteilung denselben Endzeitpunkt. Weitere Vergleiche folgen unter #333.
+
+## Sitznummer und Kartenposition
+
+[72 Messläufe](bench/seats332.jsonl) mit dem [Vergleichsprogramm](../tools/duel-seats.mjs) für #332. Für jede Regel und Karte spielen die Vorlagen 2 gegen 2, 16 gegen 2 und 2 gegen 16 in AoC auf Schwer. A und B bezeichnen physische Lager. Bei getauschten Besitzern bleiben Koordinaten und ursprüngliche Objekt-IDs gleich. Zusätzlich wird die Reihenfolge der KI-Befehle umgekehrt. Jeder Lauf endet mit einer Prüfung von Spielstand und Replay.
+
+| Karte | Siege Lager A vor der Änderung | Siege Lager A mit gemeinsamen Treffern |
+| --- | ---: | ---: |
+| Flusswacht | 12 von 12 | 0 von 12 |
+| Ebene, Seed 42 | 8 von 12 | 8 von 12 |
+| Zufallskarte Typ 1, Größe 0, Seed 42 | 8 von 12 | 12 von 12 |
+
+Bei gleicher Zugfolge der Lager änderte die Sitznummer allein keinen Sieger. Beide Sitznummern gewannen je 18 von 36 Partien pro Regel. Bei vertauschter Zugfolge wechselte der Sieger früher in zwei von neun Paarungen, beide auf der Ebene. Mit [gemeinsamen Treffern](treffer.md#gleichzeitige-landtreffer) blieb der Sieger in allen neun Paarungen gleich. Die Dauer änderte sich in sieben davon. Diese Konfigurationen sind keine unabhängigen Zufallsstichproben.
+
+Bei identischen Vorlagen auf Flusswacht stehen beide Wachen westlich ihrer Zentren. Nur bei A ist das die Richtung zum Gegner. Beide Lager greifen in Schritt 320 an. Bei umgekehrter Befehlsfolge weicht die Position eines Speerträgers bereits in Schritt 321 um rund 0,11 mm ab. A erleidet zuerst 22 Schaden in Schritt 331, B erstmals 66 in Schritt 341. Die erste unterschiedliche Vorratsmenge tritt mit der neuen Regel in Schritt 550 auf. Die Ursache des verbleibenden Positionsunterschieds untersucht #333.
+
+Im isolierten Spiegeltest entschied vorher die interne Reihenfolge der Einheiten, wer den letzten Schlag ausführen konnte. Jetzt fallen beide gleichzeitig. Damit ist dieser Fehler unabhängig von der Kartenposition nachgewiesen und behoben.
+
+```sh
+node tools/duel-seats.mjs > build/alt.jsonl
+EARTH_VOLLEY=1 node tools/duel-seats.mjs > build/neu.jsonl
+```
