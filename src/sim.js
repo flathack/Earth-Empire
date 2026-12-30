@@ -31,6 +31,7 @@ import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {quote,levels,value} from '../web/attributes.js'
 import {damage,structureID} from './damage.js'
 import {battleCry,cryStep} from './battle-cry.js'
+import {healingState} from '../web/warriors.js'
 import {fieldCare} from './field-care.js'
 import {warriors,strategists,isStrategist,warriorRank,canTrainWarrior,isHero,nextWarrior} from '../web/warriors.js'
 import {catalogue,startUpgrades,productionOptions,canBuildRange,defaultTroop} from '../web/army.js'
@@ -84,7 +85,7 @@ export function createGame(count=2,input,scenario) {
   const layout=isGenerated(settings)?generatedMap(settings):startingMap(count,settings.seed)
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:1,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:1,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
-    game.heroes=4
+    game.heroes=5
     game.wonders=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -211,6 +212,11 @@ export function command(game,owner,cmd,chainStart) {
     return openGate(game,units[0])
   }
   if(type==='wallLine')return planWall(game,owner,cmd,command)
+  if(type==='heal'){
+    if(cmd.ids.length!==1||!healingState(game,units[0],target))return 'healTarget'
+    units[0].order={type,target:target.id}
+    return null
+  }
   if(type==='cry')return battleCry(game,units,target,hostile)
   if(type==='convert'||type==='invoke'||type==='steer')return cast(game,units,cmd,target,hostile)
   if(type==='attribute'){
@@ -817,6 +823,12 @@ function joinCrew(game,nav,teams,site,worker){
 function work(game,e,byId,nav,repairs,sites,zones,grid,contacts) {
   const a=e.order, p=game.players[e.owner]
   const target=byId.get(a.target)
+  if(a.type==='heal'){
+    const state=healingState(game,e,target)
+    if(!state)e.order=null
+    else if(state===1)approach(nav,e,target,kernel.strategist_radius()-.001)
+    return
+  }
   if (a.type==='move') {
     if(a.engage&&engage(game,e,zones,nav,grid,contacts))return
     if(a.automatic&&a.engage&&!a.guard){e.order=null;return}
@@ -1097,8 +1109,8 @@ export function step(game) {
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)
   }
   if(game.faith)faithStep(game,byId,hostile)
-  if(game.heroes===4)cryStep(game,byId,hostile)
-  const care=game.heroes>=3&&kernel.strategist_pulse(game.tick)?fieldCare(game):null
+  if(game.heroes>=4)cryStep(game,byId,hostile)
+  const care=game.heroes>=3&&kernel.strategist_pulse(game.tick)?fieldCare(game,byId):null
   if(game.medicine&&kernel.medical_pulse(game.tick))heal(game,care)
   if(game.shipyard&&kernel.shipyard_pulse(game.tick))repairFleet(game)
   if(game.harvest&&game.entities.some(e=>e.owner===-1&&!e.hp)){

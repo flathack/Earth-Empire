@@ -60,9 +60,48 @@ pub extern "C" fn strategist_care(dx: f64, dz: f64, hp: f64, max: f64) -> f64 {
     }
 }
 
+/// Heroes v5. 0 rejects or cancels, 1 follows, 2 holds for the shared pulse.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn strategist_order(
+    revision: u32,
+    eligible: bool,
+    friendly: bool,
+    hp: f64,
+    max: f64,
+    dx: f64,
+    dz: f64,
+) -> u32 {
+    if revision != 5
+        || !eligible
+        || !friendly
+        || !(hp > 0. && hp < max)
+        || !max.is_finite()
+        || !dx.is_finite()
+        || !dz.is_finite()
+    {
+        return 0;
+    }
+    if strategist_care(dx, dz, hp, max) > 0. {
+        2
+    } else {
+        1
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn directed_care_checks_revision_relation_and_range() {
+        let state = |v, ally, hp, x| strategist_order(v, true, ally, hp, 100., x, 0.);
+        assert_eq!(state(4, true, 1., 1.), 0);
+        assert_eq!(state(5, false, 1., 1.), 0);
+        assert_eq!(state(5, true, 0., 1.), 0);
+        assert_eq!(state(5, true, 100., 1.), 0);
+        assert_eq!(state(5, true, 1., f64::NAN), 0);
+        assert_eq!(state(5, true, 1., 6.01), 1);
+        assert_eq!(state(5, true, 1., 6.), 2);
+    }
     #[test]
     fn care_requires_living_injured_patient_in_closed_radius() {
         assert!(!strategist_pulse(29));

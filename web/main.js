@@ -29,7 +29,7 @@ import {portrait as wonderPortrait} from './portraits.js'
 import {buildingCosts,refund,repairEstimate} from './construction.js'
 import {civic,isTown,staffCount,marginalBonus} from './civic.js'
 import {population} from './population.js'
-import {warriors,strategists,isStrategist,warriorRank,canTrainWarrior,nextWarrior} from './warriors.js'
+import {healingState,warriors,strategists,isStrategist,warriorRank,canTrainWarrior,nextWarrior} from './warriors.js'
 import {catalogue,productionOptions,canBuildRange} from './army.js'
 import {epochs,advancement} from './epochs.js'
 import {setupSettings,syncGeneratedMap} from './settings.js'
@@ -147,6 +147,7 @@ const marchLabels={
 const errors={
   flare:lang==='de'?'Signal momentan nicht möglich':'Signal unavailable right now',
   power:lang==='de'?'Zu wenig Energie':'Insufficient energy',
+  healTarget:lang==='de'?'Verwundete eigene oder verbündete Landeinheit wählen':'Choose a wounded friendly land unit',
   cryTarget:lang==='de'?'Feindliche Landeinheit in Reichweite wählen':'Choose an enemy land unit in range',
   recovering:lang==='de'?'Erholung läuft':'Still recovering',
   conversion:lang==='de'?'Ziel, Reichweite, Schutz und freie Plätze prüfen':'Check target, range, protection and free population',
@@ -294,7 +295,7 @@ function landAt(point){
 }
 function stopSelection(){
   cancelLanding()
-  if(building==='cry'||building==='patrol'||disasters.includes(building)){building=false;scene.preview(null);notice('')}
+  if((building==='cry'||building==='heal')||building==='patrol'||disasters.includes(building)){building=false;scene.preview(null);notice('')}
   const units=party()
   for(const boats of [false,true]){
     const group=units.filter(e=>(e.type==='boat')===boats)
@@ -461,6 +462,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     const zone=zones.find(z=>z.id===e.id)
     if(isStrategist(e.unit))$('info').textContent+=' · '+(lang==='de'?'Heilung':'Healing')+' +25 / 3 s · '+kernel.strategist_radius()+' m'
     if(e.shaken)$('info').textContent+=(lang==='de'?' · Demoralisiert ':' · Demoralised ')+(e.shaken/10).toFixed(1)+' s'
+    if(e.order?.type==='heal')$('info').textContent+=(lang==='de'?' · Heilen #':' · Healing #')+e.order.target
     if(e.cryWait)$('info').textContent+=' · '+t('Schlachtruf')+' '+(e.cryWait/10).toFixed(1)+' s'
     if(zone?.warrior)$('info').textContent+=' · '+(lang==='de'?'Führungsradius':'Leadership radius')+' '+zone.radius+' m'
     else if(zone)$('info').textContent+=' · '+t('Moral')+' '+zone.level+'/'+zone.limit+' · '+t('Häuser')+' '+zone.houses
@@ -504,7 +506,7 @@ function refresh(){
   const selectedIds=new Set(ids)
   const units=game.entities.filter(e=>selectedIds.has(e.id))
   if(rallySite&&(units.length!==1||units[0].id!==rallySite)){rallySite=null;notice('')}
-  if(building&&(!units.length||units.some(e=>e.owner!==player||(building==='cry'?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
+  if(building&&(!units.length||units.some(e=>e.owner!==player||((building==='cry'||building==='heal')?units.length!==1||!isStrategist(e.unit):disasters.includes(building)?
     units.length!==1||e.type!=='prophet':e.type!=='villager'&&(building!=='patrol'||e.type!=='soldier'&&!specialist(e.type)))))){
     building=false;scene.preview(null);notice('')
   }
@@ -629,7 +631,17 @@ function refresh(){
       }).id='guard'
     }
   }
-  if(game.heroes===4&&units.length===1&&isStrategist(e.unit)){
+  if(game.heroes>=4&&units.length===1&&isStrategist(e.unit)){
+    if(game.heroes===5){
+      const heal=action('heal',lang==='de'?'Heilen':'Heal',()=>{
+        signals.cancel()
+        building='heal'
+        scene.preview(null)
+        notice(orderError('healTarget')+' · Esc',0)
+      })
+      heal.id='heal'
+      heal.title=orderError('healTarget')+' · '+kernel.strategist_radius()+' m'
+    }
     const cry=action('cry',t('Schlachtruf')+' · '+shortcut('cry',t),()=>{
       signals.cancel()
       building='cry'
@@ -1160,7 +1172,15 @@ canvas.onpointerup=e=>{
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;scene.preview(null);notice('')
-    if(kind==='cry'){
+    if(kind==='heal'){
+      if(!healingState(game,party()[0],target)){
+        building='heal'
+        notice(orderError('healTarget')+' · Esc',0)
+        return
+      }
+      send('heal',{target:target.id})
+      scene.confirm(hit,'move')
+    }else if(kind==='cry'){
       if(e.button!==0)return
       const caster=party()[0]
       if(!caster||!target||target.remembered||target.owner<0||friendly(game,player,target.owner)||
@@ -1205,6 +1225,11 @@ canvas.onpointerup=e=>{
     }
   }else if(e.button===2&&ids.length){
     const units=party()
+    if(units.length===1&&healingState(game,units[0],target)){
+      send('heal',{target:target.id})
+      scene.confirm(hit,'move')
+      return
+    }
     if(sail(units,hit,target))return
     const land=units.filter(u=>u.type!=='boat')
     if(!land.length)return

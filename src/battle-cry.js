@@ -8,7 +8,7 @@ function reaches(game,owner,centre,target,hostile){
 }
 export function battleCry(game,units,target,hostile){
   const [hero]=units
-  if(game.heroes!==4||units.length!==1||!hero.hp||!isStrategist(hero.unit))return 'invalid'
+  if(![4,5].includes(game.heroes)||units.length!==1||!hero.hp||!isStrategist(hero.unit))return 'invalid'
   if(hero.cryWait)return 'recovering'
   if(!reaches(game,hero.owner,hero,target,hostile))return 'cryTarget'
   hero.order={type:'cry',target:target.id,left:kernel.cry_delay()}
@@ -45,7 +45,7 @@ export function validCry(game,unit,embarked){
   const cast=unit.order?.type==='cry'?unit.order:null
   if(!cast&&unit.cryWait===undefined&&unit.shaken===undefined)return true
   const timer=n=>Number.isSafeInteger(n)&&n>0&&n<=0xffffffff
-  if(game.heroes!==4||game.scenario||unit.owner<0||
+  if(![4,5].includes(game.heroes)||game.scenario||unit.owner<0||
     unit.cryWait!==undefined&&!timer(unit.cryWait)||unit.shaken!==undefined&&!timer(unit.shaken)||
     cast&&(embarked||!timer(cast.left)||!timer(cast.target)||cast.target===unit.id))return false
   return !!kernel.cry_valid(cast?.left??0,unit.cryWait??0,unit.shaken??0,isStrategist(unit.unit),land.has(unit.type))

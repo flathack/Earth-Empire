@@ -81,7 +81,7 @@ export function updateVision(game, previous = [], revealMap = false) {
     const known = (old?.known ?? []).filter(e => !visible(vision,e,width))
     for (const e of entities) {
       if (e.owner === player) {
-        if (e.order?.type === 'attack'||e.order?.type==='cry'||e.order?.type==='invoke'&&targetedSpell(game,e.order.kind)||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
+        if (e.order?.type === 'attack'||e.order?.type==='heal'||e.order?.type==='cry'||e.order?.type==='invoke'&&targetedSpell(game,e.order.kind)||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
           if (!target || !visible(vision,target,width)&&!extra(target)) e.order = null
         }
@@ -97,7 +97,7 @@ export function updateVision(game, previous = [], revealMap = false) {
 
 export function canTarget(game, fog, cmd, player) {
   const invoke=cmd.type==='invoke'
-  const needsTarget=invoke&&targetedSpell(game,cmd.kind)||cmd.type==='attack'||cmd.type==='cry'||
+  const needsTarget=invoke&&targetedSpell(game,cmd.kind)||cmd.type==='attack'||cmd.type==='heal'||cmd.type==='cry'||
     cmd.type==='convert'||cmd.type==='gather'||cmd.type==='rally'&&cmd.target!==undefined
   if(!needsTarget&&!(invoke&&game.faith>=8))return true
   const width=worldSize(game.settings)

@@ -89,11 +89,11 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
-      if(name==='orders'&&entry.cmd.type==='cry'){
+      if(name==='orders'&&['heal','cry'].includes(entry.cmd.type)){
         const {ids,target}=entry.cmd
-        if(game.heroes!==4||!Array.isArray(ids)||ids.length!==1||!Number.isSafeInteger(ids[0])||
+        if(![4,5].includes(game.heroes)||entry.cmd.type==='heal'&&game.heroes!==5||!Array.isArray(ids)||ids.length!==1||!Number.isSafeInteger(ids[0])||
           !Number.isSafeInteger(target)||target<=0||target===ids[0])
-          throw new IncompatibleSave('Ungültiger Schlachtruf')
+          throw new IncompatibleSave('Ungültiger Heldenbefehl')
       }
       if(name==='orders'&&entry.cmd.type==='openGate'){
         const cmd=entry.cmd
@@ -142,6 +142,8 @@ function validHeroes(game){
     if(!e)return false
     for(const unit of [e,...(Array.isArray(e.passengers)?e.passengers:[])]){
       if(!unit||!validCry(game,unit,unit!==e))return false
+      if(unit.order?.type==='heal'&&(game.heroes!==5||unit!==e||!isStrategist(unit.unit)||
+        !Number.isSafeInteger(unit.order.target)||unit.order.target<=0||unit.order.target===unit.id))return false
       if(!isHero(unit.unit))continue
       if(unit.type!=='soldier'||!reserve(unit.owner,unit.unit)||unit.maxHp!==current.get(unit.owner+':'+unit.unit).hp||
          !Number.isFinite(unit.hp)||unit.hp<=0||unit.hp>unit.maxHp)return false

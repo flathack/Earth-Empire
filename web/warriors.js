@@ -1,3 +1,4 @@
+import {mutual} from "./diplomacy.js"
 import {kernel} from './kernel.js'
 
 // Historical names through epoch X, original characters for the later tiers.
@@ -49,7 +50,7 @@ export const isStrategist=id=>!!byId.get(id)?.strategist
 export const isWarrior=id=>isHero(id)&&!isStrategist(id)
 
 export function warriorRank(game,owner,line=warriors){
-  if(line===strategists&&![3,4].includes(game.heroes))return 0
+  if(line===strategists&&![3,4,5].includes(game.heroes))return 0
   const player=game.players?.[owner]
   if(!game.settings||!game.heroes||!player||!Array.isArray(player.upgrades))return 0
   let mask=0
@@ -73,4 +74,11 @@ export function canTrainWarrior(game,owner){
   const taken=game.entities.some(e=>e.owner===owner&&e.hp&&(isHero(e.unit)||
     e.queue?.some(job=>job.kind==='soldier'&&isHero(job.unit))||e.passengers?.some(u=>isHero(u.unit))))
   return !!kernel.warrior_available(game.heroes,game.players[owner].epoch,taken)
+}
+
+export const patients=new Set(['soldier','villager','dog','priest','prophet'])
+export function healingState(game,hero,target){
+  if(!hero?.hp||!target||target.remembered||target.owner<0||target.id===hero.id)return 0
+  return kernel.strategist_order(game.heroes,isStrategist(hero.unit)&&patients.has(target.type),
+    mutual(game,hero.owner,target.owner),target.hp,target.maxHp,target.x-hero.x,target.z-hero.z)
 }

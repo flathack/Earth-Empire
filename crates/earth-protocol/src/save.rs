@@ -34,10 +34,10 @@ impl Component {
         let latest = match self {
             Self::Movement => 8,
             Self::Scenario => 3,
-            Self::Transport => 5,
+            Self::Transport | Self::Heroes => 5,
             Self::Faith => 8,
             Self::Construction => 2,
-            Self::Forts | Self::Heroes => 4,
+            Self::Forts => 4,
             _ => 1,
         };
         current == initial && current.is_none_or(|v| (1..=latest).contains(&v))
@@ -89,6 +89,9 @@ mod tests {
             assert!(!component.compatible(Some(1), None));
             assert!(!component.compatible(Some(9), Some(9)));
         }
+        assert!(Component::Heroes.compatible(Some(5), Some(5)));
+        assert!(!Component::Heroes.compatible(Some(5), Some(4)));
+        assert!(!Component::Heroes.compatible(Some(6), Some(6)));
         assert!(Component::Movement.compatible(Some(5), Some(5)));
         assert!(Component::Movement.compatible(Some(6), Some(6)));
         assert!(Component::Movement.compatible(Some(7), Some(7)));
