@@ -502,3 +502,11 @@ Bei zwölf Landungen erreichten alle 45 Passagiere mindestens einen sichtbaren L
 Fähren ohne festen Sammelpunkt prüfen bei sichtbaren Gegnern, ob alle probeweise ausgestiegenen Einheiten dasselbe Landziel erreichen können. Falls kein Platz am jetzigen Ufer passt, sucht Rust von einem sichtbaren Ziel aus in acht Richtungen einen verbundenen Strand mit erreichbarer Wasserposition. Die Fähre fährt dorthin und prüft beim nächsten Halt die aktuelle Sicht erneut. Ohne geeignete Alternative bleibt die bisherige Landung möglich. Der Test in `tests/island-ai.test.js` fährt den Umweg bis zum Ausstieg und vergleicht ihn mit einer bloßen Kartenerinnerung.
 
 Zur Reproduktion den Lauf der 54 Paare oben mit `ISLAND_TRACE_ROUTES=1` ausführen und die Standardfehlerausgabe je Lauf in eine eigene Datei umleiten. Die Messreihe mit Befestigungsrevision 2 blieb nach der Änderung bytegleich, einschließlich Verlusten, Befehlsablehnungen und Replay-Prüfsummen. Kein belegter Zeitgewinn in dieser Stichprobe.
+
+## Kriegerhelden aus Überschüssen
+
+Die KI nutzt ab Epoche III die [reguläre Kriegerlinie](faehigkeiten.md#krieger-aufwerten) im Stadtzentrum. Voraussetzung sind die erste Forschung, mindestens drei Bürger in III und sechs ab IV sowie 60 % der Zielstärke einschließlich laufender Ausbildung und eingeschiffter Truppen. Bei einem Angriff auf das Zentrum setzt die KI keine neuen Heldenaufträge ab.
+
+Die KI schaltet zuerst die nächste verfügbare Stufe frei. Für jede dabei oder bei der Ausbildung belastete Ressource muss der Anteil für die nächste Epoche übrig bleiben. Eine Aufwertung kostet keinen Bevölkerungsplatz. Für die Ausbildung braucht die KI einen freien Platz und darf keinen Krieger im Feld, an Bord oder in Ausbildung haben.
+
+Die Kaufschwellen sind eigene Entscheidungen für Flusswacht. Die lokalen Tabellen zu den KI-Profilen und Übergängen beschreiben Verhalten unter Beschuss, belegen aber keine Einkaufsregel. Der [Partietest](../tests/bot-warriors.test.js) prüft EE III–IV und AoC XIV–XV mit hohen Startvorräten gegen einen untätigen Platz, einschließlich Replay. Er misst keine Spielstärke.

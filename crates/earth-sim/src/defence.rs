@@ -41,9 +41,42 @@ pub extern "C" fn reserve_covers(stock: f64, purchase: f64, epoch: f64) -> bool 
     stock - purchase >= epoch
 }
 
+/// A long recruitment must not block emergency defence or a depleted economy.
+/// Promotions use the same gate, but need no extra population slot.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn warrior_plan(
+    epoch: u32,
+    raid: bool,
+    workers: u32,
+    strength: u32,
+    limit: u32,
+    promotion: bool,
+    recruit: bool,
+) -> u32 {
+    let minimum = if epoch >= 4 { 6 } else { 3 };
+    if epoch < 3 || raid || workers < minimum || !guard_ready(strength, limit) {
+        return 0;
+    }
+    if promotion { 2 } else { u32::from(recruit) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn warrior_requires_guard_and_workforce_even_with_surplus() {
+        for (limit, guard) in [(8, 5), (10, 6), (14, 9)] {
+            let plan =
+                |age, raid, workers, n| warrior_plan(age, raid, workers, n, limit, true, true);
+            assert_eq!(plan(4, false, 6, guard), 2);
+            assert_eq!(plan(4, true, 6, guard), 0);
+            assert_eq!(plan(4, false, 5, guard), 0);
+            assert_eq!(plan(4, false, 6, guard - 1), 0);
+            assert_eq!(warrior_plan(3, false, 3, guard, limit, false, true), 1);
+            assert_eq!(warrior_plan(3, false, 3, guard, limit, false, false), 0);
+        }
+    }
+
     #[test]
     fn immediate_defence_requires_a_free_production_slot() {
         for (limit, minimum) in [(8, 5), (10, 6), (14, 9)] {

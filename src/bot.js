@@ -1,3 +1,5 @@
+import {warriors,warriorRank,canTrainWarrior,nextWarrior} from '../web/warriors.js'
+import {population} from '../web/population.js'
 import {hasRefits} from '../web/cargo.js'
 import {civilianTraining} from '../web/civilizations.js'
 import {expedition,counter,islandOrders,breachTarget} from './expedition.js'
@@ -266,9 +268,25 @@ export function botCommands(view,player) {
   const ready=barracks.filter(b=>!b.buildLeft)
   let strength=troops.length+(crossing?.aboard??0)+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
   const defend=kernel.defend_first(!!raid,strength,level.limit,ready.some(b=>!b.queue.length))
+  function warriorOrder(){
+    if(view.heroes!==2||p.epoch<3||!p.researched)return false
+    const upgrade=nextWarrior(view,player)
+    if(upgrade&&own.some(e=>e.queue?.some(j=>j.kind==='upgrade'&&j.unit===upgrade.id)))return false
+    const plan=kernel.warrior_plan(p.epoch,!!raid,workers.length,strength,level.limit,!!upgrade,
+      !upgrade&&canTrainWarrior(view,player)&&population(view,player).free>0)
+    if(!plan)return false
+    const unit=plan===2?upgrade:warriors[warriorRank(view,player)-3]
+    const price=plan===2?unit.upgrade.price:unit.price
+    if(Object.entries(price).some(([k,n])=>!kernel.reserve_covers(funds[k],n,next?.price[k]??0)))return false
+    if(!pay(unit.id,price))return false
+    result.push({type:plan===2?'upgrade':'train',ids:[town.id],kind:unit.id})
+    if(plan===1)strength++
+    return true
+  }
   function civicOrders(){
     if (!town || town.queue.length) return
     if (p.epoch>=3 && !p.researched && pay('research')) result.push({type:'research',ids:[town.id]})
+    else if (warriorOrder()) return
     else if (next && ready.length>=required && pay('advance'))
       result.push({type:'advance',ids:[town.id]})
     else if (workers.length<6 && (workers.length<3 || p.epoch>=4) && pay('villager',civilianTraining(p,'villager').price))
