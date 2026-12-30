@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {createGame,step,command} from '../src/sim.js'
 import {advancement,epochs} from '../web/epochs.js'
@@ -218,4 +220,11 @@ test('age control matches authority after deliveries, queued work and a second t
   p.food=10000
   for(let i=0;i<8;i++)assert.equal(order(game,town,'train',{kind:'villager'}),null)
   rejected('queue')
+})
+
+test('EE progression audit counts both XI fighters separately from land and naval upgrades',()=>{
+  const script=fileURLToPath(new URL('../tools/check-progression.mjs',import.meta.url))
+  const output=execFileSync(process.execPath,[script],{encoding:'utf8'})
+  assert.match(output,/^EE research 88 of 88 fort upgrades 6 land unit pairs 39 frigate pairs 10 transport pairs 5 submarine pairs 2 fighter pairs 5$/m)
+  assert.match(output,/private type-change table not checked/)
 })
