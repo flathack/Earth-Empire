@@ -4,7 +4,8 @@ import {installPilot} from './helpers/orders.js'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const dir='build/transport'
+const boosted=!!process.env.FERRY_CIV
+const dir=boosted?'build/transport-civ':'build/transport'
 await mkdir(dir,{recursive:true})
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
   args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']})
@@ -25,7 +26,7 @@ const send=async cmd=>{
   await page.waitForFunction(()=>window.pilotReady)
   await page.evaluate(cmd=>window.play([cmd]),cmd)
 }
-const ship=()=>game.entities.find(e=>e.transport)
+const ship=()=>game.entities.find(e=>e.transport&&e.owner===0)
 const worker=()=>game.entities.find(e=>e.id===3)
 const snap=phase=>page.screenshot({path:dir+'/'+(en?'en-':'')+phase+'.jpg',quality:90})
 async function wait(condition){
@@ -42,24 +43,33 @@ async function focus(x,z){
 }
 try{
   const url=process.env.EARTH_URL||'http://127.0.0.1:8080'
-  await page.goto(url+'/?room=transport-'+lang+'-'+Date.now()+'&profile='+(process.env.PROFILE||'AoC'))
+  const room='transport-'+lang+'-'+Date.now(),profile=process.env.PROFILE||'AoC'
+  if(boosted)await page.addInitScript(({room,profile})=>{
+    if(sessionStorage.getItem('prepared'))return
+    sessionStorage.setItem('earth:solo:'+room,JSON.stringify([
+      {profile,version:15,preset:0,mask:[0,0,15*2**14]},
+      {profile,version:1,preset:0,mask:1}
+    ]))
+    sessionStorage.setItem('prepared','1')
+  },{room,profile})
+  await page.goto(url+'/?room='+room+'&profile='+profile+(boosted?'&solo=1':''))
   await wait(()=>game?.tick>0)
   await send({type:'build',ids:[3],kind:'dock',x:-12.12345,z:4.23891})
   await wait(()=>game.entities.some(e=>e.type==='dock'))
   // The scripted pilot and UI each start with the sequence from welcome.
   // Rejoin when switching control between them.
   await page.reload()
-  await page.locator('#status').getByText(/online/).waitFor()
+  await page.waitForFunction(()=>window.pilotReady)
   await focus(-12,4)
   await page.mouse.move(640,350)
   await page.mouse.wheel(0,-920)
   await wait(()=>game.entities.some(e=>e.type==='dock'&&!e.buildLeft))
   await page.mouse.click(640,377)
   await snap('dock')
-  const train=page.getByRole('button',{name:en?/^Transport boat · 250 /:/^Transportboot · 250 Holz/})
+  const train=page.getByRole('button',{name:new RegExp('^'+(en?'Transport boat':'Transportboot')+' · '+(boosted?200:250)+' '+(en?'Wood':'Holz'),'i')})
   await train.waitFor({timeout:4000})
   assert.equal(await train.getAttribute('data-ferry-level'),'0')
-  assert.match(await train.getAttribute('title'),/ · 3 m\/s$/)
+  assert.match(await train.getAttribute('title'),boosted?/^♥ 150 · 10 .* · 7 s · 3[.,]6 m\/s$/:/ · 3 m\/s$/)
   await train.click({timeout:4000})
   await wait(()=>ship())
   const id=ship().id
@@ -78,13 +88,13 @@ try{
   await refit.waitFor({timeout:4000})
   assert.equal(await refit.getAttribute('data-ferry-level'),'1')
   assert.match(await refit.textContent(),en?/Copper transport/:/Kupfertransporter/)
-  assert.match(await refit.getAttribute('title'),en?/ · 3\.5 m\/s$/:/ · 3,5 m\/s$/)
+  assert.match(await refit.getAttribute('title'),boosted?/^♥ 250 · 10 .* · 15 s · 4[.,]2 m\/s$/:en?/ · 3\.5 m\/s$/:/ · 3,5 m\/s$/)
   await refit.click({timeout:4000})
   await wait(()=>game.entities.some(e=>e.queue?.[0]?.kind==='ferryRefit'))
   await snap('refit')
   await page.reload()
-  await page.locator('#status').getByText(/online/).waitFor()
-  await wait(()=>ship().maxHp===200)
+  await page.waitForFunction(()=>window.pilotReady)
+  await wait(()=>ship().maxHp===(boosted?250:200))
   assert.equal(ship().ferryLevel,1)
   assert.equal(ship().passengers[0].id,3)
   await focus(-12,4)
@@ -114,7 +124,7 @@ try{
     await page.locator('#info').getByText(en?/Approaching shore/:/Uferanfahrt/).waitFor()
     await snap('approach')
     await page.reload()
-    await page.locator('#status').getByText(/online/).waitFor()
+    await page.waitForFunction(()=>window.pilotReady)
     await wait(()=>worker())
     assert.equal(ship().passengers.length,0)
     assert.deepEqual([worker().x,worker().z],[x,z])
@@ -122,7 +132,7 @@ try{
     console.log(game.settings.profile,'automatic landing after reconnect',x,z)
   }else{
     await page.reload()
-    await page.locator('#status').getByText(/online/).waitFor()
+    await page.waitForFunction(()=>window.pilotReady)
     await send({type:'move',ids:[id],x:-24,z:-1.6})
     await wait(()=>ship().x< -14)
     const departure=game.tick

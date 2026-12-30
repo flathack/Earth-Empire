@@ -1,6 +1,6 @@
 import {warriors,warriorRank,canTrainWarrior,nextWarrior} from '../web/warriors.js'
 import {population} from '../web/population.js'
-import {hasRefits} from '../web/cargo.js'
+import {ferryStats,hasRefits} from '../web/cargo.js'
 import {civilianTraining} from '../web/civilizations.js'
 import {expedition,counter,islandOrders,breachTarget} from './expedition.js'
 import {kernel} from '../web/kernel.js'
@@ -223,11 +223,12 @@ export function botCommands(view,player) {
   const building=own.find(e=>e.buildLeft)
   if(town&&crossing&&kernel.fishing_boat(p.epoch,view.settings.profile==='AoC',0)){
     const {dock,site,ships,aboard}=crossing
-    const fleet=kernel.expedition_fleet(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,hasRefits(view.transport))
+    const {wood}=ferryStats(view,player)
+    const fleet=kernel.expedition_fleet_quote(view.settings.terrainKind===4,troops.length+aboard,funds.wood,p.epoch,view.tick,wood)
     if(!dock&&!building){
       const worker=nearest(site,workers.filter(availableWorker))
       if(worker&&pay('dock'))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
-    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport',{wood:hasRefits(view.transport)?kernel.ferry_wood():kernel.transport_wood()})){
+    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay('transport',{wood})){
       result.push({type:'train',ids:[dock.id],kind:'transport'})
     }
   }

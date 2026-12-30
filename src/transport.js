@@ -112,6 +112,12 @@ export function validHolds(game){
     // The per-ship field exists only in filtered views, never in saves.
     if(ship.ferryLevel!==undefined)return false
     for(const job of ship.queue??[]){
+      if(job.kind==='transport'&&hasRefits(game.transport)){
+        if(ship.type!=='dock'||ship.buildLeft||ship.planned||!game.players[ship.owner]||job.unit!==undefined)return false
+        const quote=ferryStats(game,ship.owner)
+        if(job.total!==quote.ticks||!Number.isInteger(job.left)||job.left<1||job.left>job.total||
+          job.paid?.wood!==quote.wood||Object.keys(job.paid).length!==1)return false
+      }
       if(job.kind!=='ferryRefit')continue
       if(ship.type!=='dock'||ship.buildLeft||!game.players[ship.owner]||upgrades.has(ship.owner))return false
       const next=ferryUpgrade(game,ship.owner)

@@ -258,8 +258,8 @@ pub extern "C" fn boat_step(
             crate::civilization::civ_frigate(third, 2, crate::navy::frigate_speed(level)) as u32
         } else {
             let base = vessel_speed(level, ferry);
-            if ferry || base == 0 {
-                base
+            if ferry {
+                crate::civilization::civ_ferry(third, 2, base)
             } else {
                 crate::civilization::civ_value(civilian_mask, crate::civilization::CIV_SPEED, base)
             }

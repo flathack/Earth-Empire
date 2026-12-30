@@ -230,8 +230,22 @@ pub extern "C" fn expedition_fleet(
     } else {
         transport_wood()
     };
+    expedition_fleet_quote(short_crossing, troops, wood, epoch, tick, price)
+}
+
+/// Reserve the same per-hull amount as the dock will charge this seat.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn expedition_fleet_quote(
+    short_crossing: bool,
+    troops: u32,
+    wood: u32,
+    epoch: u32,
+    tick: u32,
+    price: u32,
+) -> u32 {
     let capacity = DETACHMENT;
-    let surplus = reinforcement_window(epoch, tick) && wood >= DOCK_WOOD + 3 * price;
+    let surplus = reinforcement_window(epoch, tick)
+        && wood >= DOCK_WOOD.saturating_add(price.saturating_mul(3));
     let required = if short_crossing || surplus {
         capacity + 2
     } else {
@@ -242,7 +256,7 @@ pub extern "C" fn expedition_fleet(
     if !short_crossing
         && tick >= 4 * OPENING_TICKS
         && troops >= 3 * capacity + 2
-        && wood >= DOCK_WOOD + 4 * price
+        && wood >= DOCK_WOOD.saturating_add(price.saturating_mul(4))
     {
         return 3;
     }
@@ -596,5 +610,23 @@ mod tests {
         assert!(!expedition_withdraw(26, 100, 1, 2));
         assert!(!expedition_withdraw(25, 100, 2, 2));
         assert!(expedition_score(22, 5, 2., 90) > expedition_score(22, 10, 2., 90));
+    }
+
+    #[test]
+    fn fleet_reserves_use_the_effective_ferry_price() {
+        for price in [200, 250] {
+            let reserve = DOCK_WOOD + 3 * price;
+            assert_eq!(
+                expedition_fleet_quote(false, 8, reserve - 1, 5, 0, price),
+                1
+            );
+            assert_eq!(expedition_fleet_quote(false, 8, reserve, 5, 0, price), 2);
+            let late = DOCK_WOOD + 4 * price;
+            assert_eq!(
+                expedition_fleet_quote(false, 14, late - 1, 5, 12000, price),
+                2
+            );
+            assert_eq!(expedition_fleet_quote(false, 14, late, 5, 12000, price), 3);
+        }
     }
 }

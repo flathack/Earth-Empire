@@ -1,5 +1,6 @@
 // Optional private CSV exports. Report aggregate checks only.
 import {archery} from '../web/archery.js'
+import {ferryStats} from '../web/cargo.js'
 import {frigates,frigateStatsFor} from '../web/navy.js'
 import {siege} from '../web/siege.js'
 import {roster} from '../web/infantry.js'
@@ -191,6 +192,38 @@ for(const profile of ['EE','AoC']){
     }
   }
   console.log(profile,frigates.length,'frigate hulls checked')
+  const ferryGroup='Ships - Galleys, Transports, Subs'
+  const transports=new Set()
+  let groupID='27'
+  for(const id of ['27','28','65']){
+    assert.equal(groupID,id)
+    const group=groups.get(id)
+    for(const object of objects(group))transports.add(object)
+    groupID=group.F172
+  }
+  assert.equal(groupID,'-1')
+  assert.equal(kernel.ferry_count(),6)
+  const ferryFields=allFields.filter(r=>r.Gruppe===ferryGroup)
+  assert.equal(ferryFields.length,6)
+  for(const [slot,suffix,,label] of fieldsBySlot){
+    const key={Time:'ticks',Cost:'wood',Speed:'speed',Health:'hp'}[suffix]
+    if(!key)continue
+    const row=ferryFields.find(r=>r.Slot===slot)
+    const bonus=bonuses.find(b=>b.key==='ferry'+suffix)
+    const mask=toggleBonus(0,bonus.id)
+    assert.equal(Number(row.WertA)*100,bonus.percent)
+    assert.equal(Number(row.WertB),points(mask)/100)
+    for(const preset of selections.filter(r=>r.Gruppe===ferryGroup&&r.Slot===slot))assert.equal(preset.Merkmal,label)
+    for(let ferryLevel=0;ferryLevel<kernel.ferry_count();ferryLevel++){
+      assert.ok(transports.has(kernel.ferry_object(ferryLevel)))
+      const player={ferryLevel},game={players:[player],transport:5}
+      const base=ferryStats(game,0)
+      player.civilization={version:15,mask}
+      const adjusted=Math.round(base[key]*(100+(bonus.discount?-1:1)*bonus.percent)/100)
+      assert.deepEqual(ferryStats(game,0),{...base,[key]:adjusted})
+    }
+  }
+  console.log(profile,kernel.ferry_count(),'transport hulls checked')
   const fishing=bonuses.find(b=>b.key==='fishing')
   const fishSlot=r=>r.Gruppe==='Civ - Economy'&&r.Slot==='17'
   const fishFields=allFields.filter(fishSlot)

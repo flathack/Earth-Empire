@@ -736,7 +736,7 @@ for(const profile of ['EE','AoC'])test(profile+' mixed v7/v8 lobby preserves bot
 
 for(const fishing of [false,true])test('independent groups combine under the same 100 point budget, fishing = '+fishing,()=>{
   let counts=[1n]
-  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n],[72,6,92341131451484924n]]){
+  for(const [start,width,total] of [[0,12,2578],[12,7,154559],[19,7,6465505],[26,7,153976171],[33,6,3288180366],[39,6,61560618618],[45,7,2462483899053],[52,7,36096086171044],[59,5,406030507550580],[64,5,4678159768064481],[70,2,9455070254553060n],[72,6,92341131451484924n],[78,4,450944358692082595n]]){
     const next=[]
     for(let selection=0;selection<2**width;selection++){
       let mask=fishing&&start===0?[0,0,32]:0
@@ -751,7 +751,7 @@ for(const fishing of [false,true])test('independent groups combine under the sam
     counts=next
     if(!fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n)-1n,BigInt(total))
   }
-  if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),14820312814602921n)
+  if(fishing)assert.equal(counts.reduce((sum,n)=>sum+n,0n),68250208855861288n)
 })
 
 test('melee choices keep independent group prices and fall back to earlier encodings',()=>{
@@ -890,4 +890,29 @@ for(const profile of ['EE','AoC'])test(profile+' frigate price includes only pai
   }
   for(const third of [255,16384,2**32+256,-1,256.5])
     assert.ok(!validChoice(settings,{...custom(profile,[0,0,third]),version:14}))
+})
+
+for(const profile of ['EE','AoC'])test(profile+' transports and frigates together spend exactly the full budget',async t=>{
+  const settings={profile,civilizations:'custom'}
+  const fleet=[0,0,63*256+15*2**14]
+  assert.equal(points(fleet),100)
+  assert.equal(choiceVersion(fleet),15)
+  const choice={...custom(profile,fleet),version:15}
+  assert.ok(validChoice(settings,choice))
+  assert.ok(!validChoice(settings,{...choice,version:14}))
+  for(const mask of [[0,0,2**18],[1,0,fleet[2]],[0,0,2**32+2**14]])
+    assert.ok(!validChoice(settings,{...choice,mask}))
+  const host=await setup(t),a=await host.connect()
+  const {token}=await a.join({solo:true,settings:{profile,startEpoch:3},soloChoices:[choice,custom(profile,1)]})
+  await a.state()
+  await a.close()
+  await host.stop()
+  const data=JSON.parse(await host.snapshot())
+  checkSave(data)
+  assert.equal(checksum(replay(data.replay,data.game.tick)),checksum(data.game))
+  await host.start()
+  const back=await host.connect()
+  await back.join({token,solo:true})
+  assert.deepEqual((await back.state()).game.players[0].civilization,choice)
+  await back.close()
 })

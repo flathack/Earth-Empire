@@ -82,7 +82,7 @@ In neuen Partien ab Epoche II einen Hafen errichten und **Transportboot** wähle
 
 ### Transportboote aufwerten
 
-Ab Epoche II kostet das Boot in neuen Partien 250 Holz und braucht 100 Takte. Im [Hafen](bilder/transport/aufwertung.jpg) schaltet **Transportboot aufwerten** die jeweils nächste Stufe für alle eigenen Boote frei. Jede Stufe dauert 150 Takte. Auch bei einem späten Start beginnt die Reihe mit dem ersten Rumpf. Laufende Fahrt, Passagiere und der relative Gesundheitszustand bleiben erhalten. Die nächste Bestellung nutzt die bei Stapellauf erreichte Stufe.
+Ab Epoche II kostet das Boot in neuen Partien 250 Holz und braucht 100 Takte. Mit beiden [Bauboni](zivilisationen.md#transportboote) sind es 200 Holz und 70 Takte. Die Tabelle zeigt die Grundwerte. Im [Hafen](bilder/transport/aufwertung.jpg) schaltet **Transportboot aufwerten** die jeweils nächste Stufe für alle eigenen Boote frei. Jede Stufe dauert 150 Takte. Auch bei einem späten Start beginnt die Reihe mit dem ersten Rumpf. Laufende Fahrt, Passagiere und der relative Gesundheitszustand bleiben erhalten. Die nächste Bestellung nutzt die bei Stapellauf erreichte Stufe.
 
 | Ab Epoche | Holz für die Aufwertung | Trefferpunkte | Plätze | Tempo in m/s |
 | --- | ---: | ---: | ---: | ---: |

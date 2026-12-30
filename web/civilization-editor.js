@@ -98,7 +98,8 @@ export function civilizationEditor(emit){
       [[52,53,54,55,56,57,58],say('Feldgeschütze und Panzerabwehr','Field guns and anti-tank weapons')],
       [[59,60,61,62,63],say('Priester','Priests')],
       [[64,65,66,67,68],say('Propheten','Prophets')],
-      [[72,73,74,75,76,77],say('Fregatten und Kreuzer','Frigates and cruisers')]
+      [[72,73,74,75,76,77],say('Fregatten und Kreuzer','Frigates and cruisers')],
+      [[78,79,80,81],say('Transportboote','Transports')]
     ]){
       const section=document.createElement('div')
       const heading=document.createElement('h3')

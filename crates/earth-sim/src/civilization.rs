@@ -1,15 +1,15 @@
-//! Civilizations v1 through v14. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v15. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 78] = [
+const COST: [u32; 82] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
     6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2, 2, 4, 2,
-    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3,
+    4, 2, 1, 3, 2, 4, 2, 9, 10, 4, 2, 7, 3, 3, 4, 3, 2, 7, 3, 3,
 ];
-const PERCENT: [u32; 78] = [
+const PERCENT: [u32; 82] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
     25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
     25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20, 20, 50, 20,
-    30, 20, 20, 20, 20, 25,
+    30, 20, 20, 20, 20, 25, 30, 20, 20, 25,
 ];
 const BUDGET: u32 = 100;
 
@@ -122,7 +122,7 @@ pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
     let mut ranged_counts = [0; 3];
     let mut faith_counts = [0; 2];
     let mut siege_counts = [0; 2];
-    let mut frigates = 0;
+    let mut ship_counts = [0; 2];
     let mut melee_counts = [0; 2];
     for (id, price) in COST.iter().enumerate() {
         if mask & (1 << id) == 0 {
@@ -158,9 +158,10 @@ pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
                 spent += 2 * *peers;
                 *peers += 1;
             }
-            72..=77 => {
-                spent += 3 * frigates;
-                frigates += 1;
+            72..=81 => {
+                let peers = &mut ship_counts[usize::from(id >= 78)];
+                spent += 3 * *peers;
+                *peers += 1;
             }
             _ => {}
         }
@@ -354,6 +355,16 @@ pub extern "C" fn civ_frigate(third: u32, slot: u32, base: u32) -> f64 {
     f64::from(apply_value(mask, id, base))
 }
 
+/// Unarmed transports use only build time, wood, speed and health from
+/// the galley/transport/submarine group. Refits have separate costs.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civ_ferry(third: u32, slot: u32, base: u32) -> u32 {
+    if slot >= 4 {
+        return base;
+    }
+    apply_value(u128::from(third) << 64, 78 + slot, base)
+}
+
 pub fn fishing_bonus(third: u32) -> u32 {
     if third & (1 << (69 - 64)) != 0 {
         civ_percent(69)
@@ -445,7 +456,7 @@ fn apply_value(mask: u128, id: u32, base: u32) -> u32 {
     let value = match id {
         0..=5 => (n * 100 + (100 + p) / 2) / (100 + p),
         7 | 8 | 12 | 13 | 19 | 20 | 26 | 27 | 33 | 34 | 39 | 40 | 45 | 46 | 52 | 53 | 59 | 60
-        | 64 | 65 | 72 | 73 => (n * (100 - p) + 50) / 100,
+        | 64 | 65 | 72 | 73 | 78 | 79 => (n * (100 - p) + 50) / 100,
         10 => n * (100 + p) / 100,
         _ => (n * (100 + p) + 50) / 100,
     };
@@ -714,7 +725,7 @@ mod tests {
         assert_eq!(civ_points_extended(0, 0, 31), 32);
         assert_eq!(civ_points_extended(0, priest, 31), 66);
         assert!(civ_valid_extended(2, 0, 0, priest, 31));
-        assert!(!civ_valid_extended(2, 0, 0, priest, 1 << 14));
+        assert!(!civ_valid_extended(2, 0, 0, priest, 1 << 18));
         assert!(!civ_valid_extended(2, 0, 1, 0, 0));
         assert_eq!(civ_faith(priest, 0, false, 3, 8.), 9.6);
         assert_eq!(civ_faith(priest, 0, true, 3, 8.), 8.);
@@ -777,6 +788,22 @@ mod tests {
                 civ_frigate(all ^ (1 << (8 + slot)), slot, base),
                 f64::from(base)
             );
+        }
+    }
+
+    #[test]
+    fn ferry_bonuses_and_frigate_bonuses_never_share_a_surcharge() {
+        let all = 15 << 14;
+        assert_eq!(civ_points_extended(0, 0, all), 33);
+        assert_eq!(civ_points_extended(0, 0, all | (63 << 8)), 100);
+        assert_eq!(civ_ferry(all, 0, 100), 70);
+        assert_eq!(civ_ferry(all, 1, 250), 200);
+        assert_eq!(civ_ferry(all, 2, 65), 78);
+        assert_eq!(civ_ferry(all, 3, 530), 663);
+        assert_eq!(civ_ferry(all, 4, 10), 10);
+        for slot in 0..4 {
+            assert_eq!(civ_ferry(63 << 8, slot, 100), 100);
+            assert_eq!(civ_frigate(all, slot, 100), 100.);
         }
     }
 }
