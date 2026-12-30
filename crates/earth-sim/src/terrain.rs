@@ -304,6 +304,39 @@ mod wasm {
             }
         })
     }
+    /// Reuse terrain obstacle and waypoint buffers for one atomic transfer.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn transport_landing(
+        sx: f64,
+        sz: f64,
+        x: f64,
+        z: f64,
+        aboard: u32,
+        river: bool,
+        generated: bool,
+        count: usize,
+    ) -> *const f64 {
+        let places = BLOCKS.with_borrow(|blocks| {
+            let obstacles = blocks.get(..count)?;
+            ACTIVE.with_borrow(|active| {
+                crate::transport::landing([sx, sz], [x, z], aboard, river, obstacles, |p| {
+                    if generated {
+                        active.as_ref().is_some_and(|t| t.surface(p, 0.35, false))
+                    } else {
+                        p[0].abs() <= 50. && p[1].abs() <= 50.
+                    }
+                })
+            })
+        });
+        let Some(places) = places else {
+            return std::ptr::null();
+        };
+        PATH.with_borrow_mut(|path| {
+            *path = places;
+            path.as_ptr().cast()
+        })
+    }
+
     /// Reuses the waypoint buffer. Copy the pair before calling terrain_path.
     #[unsafe(no_mangle)]
     pub extern "C" fn transport_approach(

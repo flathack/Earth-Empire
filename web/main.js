@@ -279,6 +279,7 @@ function showFish(){
 function cancelLanding(){
   if(landingShip===null)return
   landingShip=null
+  scene.preview(null)
   $('disembark')?.setAttribute('aria-pressed','false')
   notice('')
 }
@@ -627,7 +628,15 @@ function refresh(){
         const prompt=game.transport===2?
           (lang==='de'?'Zielufer anklicken':'Click the destination shore'):
           (lang==='de'?'Nahes Ufer anklicken':'Click a nearby shore')
-        notice(prompt+(lang==='de'?' · Esc zum Abbrechen':' · Esc to cancel'),0)
+        const cancel=lang==='de'?' · Esc zum Abbrechen':' · Esc to cancel'
+        notice(prompt+cancel,0)
+        const hints={
+          ready:['Jetzt ausladen','Unload now'],
+          approach:['Ufer anfahren · Plätze vorläufig','Sail to shore · Tentative positions'],
+          blocked:['Zu wenig Platz am Ufer','Not enough room on shore'],
+          invalid:['Ufer nicht erreichbar','Shore out of reach']
+        }
+        scene.preview('landing',player,status=>notice((status?hints[status][lang==='de'?0:1]:prompt)+cancel,0))
       })
       unload.id='disembark'
       unload.disabled=!canLand

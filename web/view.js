@@ -1,3 +1,4 @@
+import {landingView} from './landing-view.js'
 import {fitWall,fortProgress} from './fort-model.js'
 import {epochModelTypes,epochStyle} from './epoch-style.js'
 import {operationalDock} from './shipyard.js'
@@ -499,7 +500,9 @@ export async function view(canvas,map,onRecovered,measure){
     wallStart=point
     for(const section of sections)section.visible=false
   }
-  function preview(type,player){
+  const landing=landingView(scene,height)
+  function preview(type,player,report){
+    landing.reset(report)
     wallAnchor(null)
     morale.preview(type)
     if(ghost)ghost.visible=false
@@ -563,6 +566,12 @@ export async function view(canvas,map,onRecovered,measure){
   scene.add(targetRing)
   function drawPreview(){
     targetRing.visible=false
+    if(kind==='landing'){
+      ray.setFromCamera(cursor,camera)
+      const ship=game.entities.find(e=>e.id===selected[0]&&e.owner===owner&&e.transport)
+      landing.draw(game,ship,overMap&&terrainHit(sitePoint))
+      return
+    }
     if(overMap&&Object.hasOwn(patterns,kind)){
       ray.setFromCamera(cursor,camera)
       if(!terrainHit(sitePoint))return

@@ -84,6 +84,22 @@ Der [Rust-Kern](../crates/earth-sim/src/transport.rs) legt vorläufig vier Plät
 
 Das [Einschiffen](../src/transport.js) löscht den laufenden Befehl. Gesundheit, laufende Abklingzeit, bereits getragene Rohstoffe und Kennung bleiben erhalten. Nur der Eigentümer sieht die Ladung. Passagiere zählen zur Bevölkerung und erhalten abgeschlossene Typwechsel. Sie können weder sehen noch kämpfen. Beim Untergang gehen sie verloren. Spielstände ohne Transportkomponente behalten den reinen Fischerhafen.
 
+### Vorschau der Landeplätze
+
+Wähle **Ausladen** und bewege den Zeiger über die Spielwelt. Pro Passagier erscheint ein Ring. Die Vorschau reserviert keine Plätze. Auf der Minikarte kannst du das Ziel weiterhin direkt wählen.
+
+| Anzeige | Bedeutung |
+| --- | --- |
+| [Türkise Ringe](bilder/transport/sofort.jpg) | Das Boot kann hier nach aktuellem Kenntnisstand sofort ausladen. |
+| [Goldene Ringe](bilder/transport/zielufer.jpg) | Das Boot muss erst zum Ufer fahren. Die Positionen sind vorläufig. |
+| [Rotes Kreuz](bilder/transport/kein-ufer.jpg) | Die Meldung unterscheidet ein unerreichbares Ufer von fehlendem Platz für die Gruppe. |
+
+Der [Rust-Kern](../crates/earth-sim/src/transport.rs) prüft zuerst den Klickpunkt und dann abwechselnd beide Seiten in 0,85-m-Schritten quer zur Anfahrt. Die Suche endet nach 13 Positionen. Nur eine vollständige Gruppe geht von Bord. Der Client verwendet das gefilterte Sichtbild. Bei der Ankunft bewertet der Server alle aktuellen Hindernisse erneut. Die Anzeige allein löst keinen Befehl aus.
+
+Die [Tests](../tests/landing-preview.test.js) vergleichen die vier Ringe mit der tatsächlichen Landung um ein besetztes Zentrum, prüfen Änderungen ohne Mausbewegung sowie 10.000 Berührungen genau am Kollisionsrand. Bei 14.000 lokalen Vergleichen mit `04241ef` auf dem Fluss und sechs generierten Karten stimmten die 4.783 erfolgreichen Landungen einschließlich der Koordinaten und alle Ablehnungen überein.
+
+Im [Browsertest](../tests/transport.mjs) mit Chromium 151 und Docker auf der RTX 5070 Ti bei 1280 × 800 bestätigte EE die Vorschau über Wasser und Land, Esc und das Ausladen. Nach der Landung wurden über 30 Bildintervalle 58 FPS gemessen. In AoC erreichte der Bürger nach der automatischen Fahrt und Wiederverbindung das Ziel (−36,0465 / −5,2326). Beide Profile liefen parallel.
+
 ### Automatische Uferanfahrt
 
 ![Transportboot bei der Anfahrt zur gewählten Küste](bilder/transport/anfahrt.jpg)

@@ -82,7 +82,7 @@ Nach `npm ci` und dem Start der aktuellen Compose-Version erzeugt `node tools/po
 
 Bei einer [Mehrfachauswahl](bilder/steuerung/gruppe.jpg) zeigt das linke Feld die gemeinsamen Trefferpunkte und bis zu vier Mitglieder pro Seite. Die kleinen Balken zeigen die Gesundheit der einzelnen Einheiten. Mit den Pfeilen blätterst du durch die Auswahl. Ein Klick auf ein Porträt wählt die betreffende Einheit allein aus. Die gespeicherte Kontrollgruppe bleibt erhalten.
 
-Beim [Transportboot](bilder/transport/an-bord.jpg) stehen die Porträts für die Passagiere. Ein Klick auf einen Passagier ändert die Auswahl des Boots nicht. Nur der Eigentümer sieht die Ladung. Mit **Ausladen** wählst du das Zielufer für die gesamte Gruppe. In neuen Partien fährt das Boot von selbst dorthin. **Anhalten** bricht die Fahrt ab. [Ablauf und Grenzen der Überfahrt](ernte.md#überfahrt-prüfen).
+Beim [Transportboot](bilder/transport/an-bord.jpg) stehen die Porträts für die Passagiere. Ein Klick auf einen Passagier ändert die Auswahl des Boots nicht. Nur der Eigentümer sieht die Ladung. Mit **Ausladen** wählst du das Zielufer für die gesamte Gruppe. Halte den Zeiger über das Ufer. Türkise Ringe zeigen sofort verfügbare Plätze, goldene Ringe eine mögliche Landung nach der Anfahrt. Ein rotes Kreuz bedeutet, dass das Ziel unerreichbar ist oder der Platz nicht für alle reicht. In neuen Partien fährt das Boot von selbst zum gewählten Ufer. **Anhalten** bricht die Fahrt ab. [Ablauf und Grenzen der Überfahrt](ernte.md#überfahrt-prüfen).
 
 Grundlage sind die Abschnitte „Unit/Cargo Display“ und „Selecting Units“ des lokalen Handbuchs. Die Aufteilung auf vier Porträts je Seite und die Summenanzeige sind eigene Entscheidungen für die Browseransicht.
 

@@ -62,9 +62,79 @@ pub extern "C" fn shore_offset(attempt: u32) -> f64 {
     sign * f64::from(attempt.div_ceil(2)) * 0.85
 }
 
+// Match the two-argument V8 Math.hypot used by transport revisions 1–2.
+// A one-bit difference at a tangent can shift every passenger by a slot.
+fn length(dx: f64, dz: f64) -> f64 {
+    let scale = dx.abs().max(dz.abs());
+    if scale == 0. {
+        return 0.;
+    }
+    let x = dx / scale;
+    let z = dz / scale;
+    scale * (x * x + z * z).sqrt()
+}
+
+/// Plan a complete landing without mutating cargo.
+pub fn landing(
+    ship: Point,
+    beach: Point,
+    aboard: u32,
+    river: bool,
+    blocks: &[[f64; 3]],
+    land: impl Fn(Point) -> bool,
+) -> Option<Vec<Point>> {
+    let [sx, sz] = ship;
+    let [x, z] = beach;
+    let distance = length(x - sx, z - sz);
+    let valid = |p: Point| shore_transfer(sx, sz, p[0], p[1], river) && land(p);
+    if !transport_can_land(aboard, false)
+        || !distance.is_finite()
+        || distance <= 0.
+        || !valid(beach)
+    {
+        return None;
+    }
+    let mut places = Vec::with_capacity(aboard as usize);
+    for attempt in 0..13 {
+        let offset = shore_offset(attempt) / distance;
+        let p = [x + (z - sz) * offset, z - (x - sx) * offset];
+        if !valid(p)
+            || blocks.iter().any(|&[a, b, r]| {
+                let dx = a - p[0];
+                let dz = b - p[1];
+                let limit = r + 0.36;
+                dx.abs() < limit && dz.abs() < limit && length(dx, dz) < limit
+            })
+        {
+            continue;
+        }
+        places.push(p);
+        if places.len() == aboard as usize {
+            return Some(places);
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn full_party_or_none_with_a_blocked_centre() {
+        let plan = |n, z| {
+            landing([-10., 1.], [-10., z], n, true, &[[-10., 5., 0.35]], |_| {
+                true
+            })
+        };
+        assert_eq!(
+            plan(4, 5.).unwrap(),
+            vec![[-9.15, 5.], [-10.85, 5.], [-8.3, 5.], [-11.7, 5.]]
+        );
+        assert_eq!(plan(2, 7.), None);
+        assert_eq!(plan(1, 7.).unwrap(), vec![[-10., 7.]]);
+        assert_eq!(plan(5, 5.), None);
+    }
+
     #[test]
     fn approach_changes_banks_but_never_crosses_the_ford() {
         let start = [-12., 1.4];
