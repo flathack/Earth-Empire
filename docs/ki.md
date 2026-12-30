@@ -567,7 +567,33 @@ Die Spalte „Tausch = Reverse“ vergleicht Siegerlager und Endtakt jeweils nur
 
 **Bauplätze und Abholpunkt.** Bei allen 36 Lagern fand die Suche im ersten Versuch einen Hafen und einen Sammelpunkt. In den entschiedenen regulären Partien gewann das Lager mit der früheren zweiten Kaserne in 60 von 98 vergleichbaren Fällen, das mit dem früheren Epochenwechsel in 60 von 96 und das mit der ersten Landung in 59 von 92. Der früher fertige Hafen war in 38 von 100 Fällen auf der Siegerseite.
 
-**Offene Gegenprobe.** Die Startrotation hängt mit den Siegen zusammen. Sie wurde auf keiner Karte unabhängig vom Gelände verändert. Der Besitzertausch spiegelt die Geometrie nicht. Um den Einfluss der Rotation von Ressourcenwegen, Bauplatzsuche und Abholpunkt zu trennen, muss die Gegenprobe diese Faktoren auf derselben Karte einzeln verändern. Generator und bestehende Replays bleiben unverändert.
+### Gegenprobe mit gedrehtem Startlager (#218)
+
+In einer isolierten Kopie von `9fd10ed` dreht der Rust-Generator nur die 23 Objekte um das zweite Stadtzentrum um weitere 90°. Beide Lager stehen dadurch punktsymmetrisch zueinander. Der [Startvergleich](../tools/check-island-rotation.mjs) hat für alle 108 Konfigurationen nach Rücknahme dieser Koordinatenänderungen identische Spielzustände geprüft. Gelände, Hafen- und Abholpunkte sowie Abstände zu den nächsten Rohstoffen bleiben gleich. Wege und verfügbare Bauplätze können sich ändern.
+
+Die 324 neu gespielten Kontrollläufe stimmen bytegenau mit den [bisherigen Messdaten](bench/island-bias-218.jsonl) überein. Alle 324 [Versuchsläufe](bench/island-rotation-218.jsonl) bestanden die Replay-Prüfung. Es gab 285 Siege, drei Unentschieden und 36 Zeitlimits. Kein Sammelauftrag wurde abgelehnt. Beim Vergleich von Besitzertausch und umgekehrter Befehlsfolge gewann in 92 von 93 beidseitig entschiedenen Paaren dasselbe Lager. Die Ausnahme war Startwert 37 in AoC auf schwer.
+
+| Reguläre Duelle | Siege Platz 2 bisher | Siege Platz 2 gedreht | Gleiches Siegerlager | Wechsel zu 1 | Wechsel zu 2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sechs bisherige Karten | 28/36 | 14/33 | 14 | 15 | 4 |
+| Zwölf zusätzliche Karten | 32/64 | 32/64 | 35 | 12 | 14 |
+| Gesamt | 60/100 | 46/97 | 49 | 27 | 18 |
+
+Bei sechs Paaren gab es nur vorher einen Sieger, bei drei nur nachher und bei fünf in keinem Lauf. Bei den übrigen 94 Paaren sank die Dauer im Median der einzelnen Differenzen um 48,5 Takte. Für alle 97 entschiedenen regulären Versuchsläufe lag der Median bei 14.381 Takten. Sieger und Verlierer lieferten im Median 9.990 bzw. 7.714 Nahrung und 5.820 bzw. 5.690 Mineralien am Außenlager.
+
+Die Rotation verändert einzelne Ergebnisse erheblich. Die zwölf zusätzlichen Karten zeigen trotz 26 Siegerwechseln dieselbe Gesamtquote. Profile und Schwierigkeitsgrade wiederholen dieselbe Geometrie. Ein allgemeiner Vorteil für Platz 2 lässt sich daraus nicht ableiten. Die Suchreihenfolge für Kasernen und Minenlager sowie alternative Abholpunkte müssen noch einzeln variiert werden. Die produktive Kartenversion bleibt unverändert.
+
+Zur Wiederholung den Stand `9fd10ed` im lokalen Git-Verlauf vorhalten. Das Skript meldet das isolierte Arbeitsverzeichnis als `Study directory`. Für den Startvergleich muss der reguläre Kernel denselben Regelstand haben.
+
+```sh
+npm run build:kernel
+WORKERS=6 bash tools/island-rotation.sh
+study=build/rotation218.XXXXXXXX  # gemeldetes Verzeichnis einsetzen
+node tools/check-island-rotation.mjs "$study"
+node tools/island-rotation-report.mjs docs/bench/island-bias-218.jsonl "$study/rotated.jsonl"
+node --test tests/island-rotation.test.js
+```
+
 
 ## Längere Inselduelle nach dem Kasernenausbau
 
