@@ -1,4 +1,4 @@
-//! Local replanning around a stationary unit on a building waypoint.
+//! Segment clearance and local replanning around stationary units.
 //! Keep the host's ordered nodes, including its exact floating point positions.
 pub type Point = [f64; 2];
 /// Centre x, z and footprint radius before adding the walker's body.
@@ -9,6 +9,18 @@ fn distance(a: Point, b: Point) -> f64 {
 }
 
 pub(crate) fn clear(a: Point, b: Point, obstacles: &[Obstacle], river: bool) -> bool {
+    segment_clear(a, b, obstacles, river, [usize::MAX; 2])
+}
+
+// The host resolves the actual destination and its dock by object identity.
+// A different building at the same coordinates must still obstruct the route.
+fn segment_clear(
+    a: Point,
+    b: Point,
+    obstacles: &[Obstacle],
+    river: bool,
+    skip: [usize; 2],
+) -> bool {
     let dx = b[0] - a[0];
     let dz = b[1] - a[1];
     if river && a[1].min(b[1]) < 4. && a[1].max(b[1]) > -4. && dz != 0. {
@@ -20,7 +32,10 @@ pub(crate) fn clear(a: Point, b: Point, obstacles: &[Obstacle], river: bool) -> 
         }
     }
     let len = dx * dx + dz * dz;
-    obstacles.iter().all(|&[x, z, r]| {
+    obstacles.iter().enumerate().all(|(index, &[x, z, r])| {
+        if skip.contains(&index) {
+            return true;
+        }
         let x = x - a[0];
         let z = z - a[1];
         let t = if len == 0. {
@@ -94,7 +109,29 @@ mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
+        static BLOCKS: RefCell<Vec<Obstacle>> = const {RefCell::new(Vec::new())};
         static DATA: RefCell<Vec<f64>> = const {RefCell::new(Vec::new())};
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn navigation_buffer(count: usize) -> *mut f64 {
+        BLOCKS.with_borrow_mut(|rows| {
+            rows.resize(count, [0.; 3]);
+            rows.as_mut_ptr().cast()
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn navigation_clear(
+        x: f64,
+        z: f64,
+        u: f64,
+        v: f64,
+        river: bool,
+        goal: usize,
+        dock: usize,
+    ) -> bool {
+        BLOCKS.with_borrow(|rows| segment_clear([x, z], [u, v], rows, river, [goal, dock]))
     }
 
     // One synchronous call per blocked waypoint. The buffer holds the start,
@@ -130,6 +167,15 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn destination_exceptions_are_local_to_obstacle_rows() {
+        let buildings = [[7.25, 4., 1.], [7.25, 4., 2.]];
+        let end = [7.25, 4.];
+        assert!(!segment_clear(end, end, &buildings, false, [0, usize::MAX]));
+        assert!(segment_clear(end, end, &buildings, false, [0, 1]));
+        assert!(!segment_clear([7.25, -5.], end, &buildings, true, [0, 1]));
+    }
 
     #[test]
     fn idle_builder_on_the_first_house_waypoint() {

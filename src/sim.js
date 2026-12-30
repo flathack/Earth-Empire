@@ -21,6 +21,7 @@ import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {citizenRange,modified,troopTraining,civilianTraining} from '../web/civilizations.js'
+import {segmentSet} from './segments.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -588,8 +589,7 @@ function navigation(game,owner) {
   if(!navCache.has(game))navCache.set(game,new Map())
   const cache=navCache.get(game)
   const cached=cache.get(owner)
-  if (cached && buildings.length===cached.buildings.length &&
-      buildings.every((e,i)=>e===cached.buildings[i])) return cached
+  if (cached?.segments.matches(buildings)) return cached
   const nav=graph(buildings,game.settings)
   nav.player=game.players[owner]
   nav.medicine=game.medicine
@@ -611,26 +611,12 @@ function graph(buildings,settings){
       if (onMap(node,settings)) nodes.push(node)
     }
   }
-  return {buildings,nodes,river,settings,edges:new Map()}
+  return {buildings,nodes,river,settings,edges:new Map(),segments:segmentSet(buildings)}
 }
 
 function clear(nav,a,b) {
   if(isGenerated(nav.settings)&&!landSegment(nav.settings,a,b))return false
-  const dx=b.x-a.x, dz=b.z-a.z
-  if (nav.river && Math.min(a.z,b.z)<4 && Math.max(a.z,b.z)>-4 && dz) {
-    for (const bank of [-4,4]) {
-      const t=(bank-a.z)/dz
-      if (t>=0 && t<=1 && Math.abs(a.x+t*dx)>=5) return false
-    }
-  }
-  const len=dx*dx+dz*dz
-  for (const site of nav.buildings) {
-    if (site===b||site===b.dock) continue
-    const x=site.x-a.x,z=site.z-a.z
-    const t=len ? Math.max(0,Math.min(1,(x*dx+z*dz)/len)) : 0
-    if ((x-t*dx)**2+(z-t*dz)**2 < (radius(site)+0.35)**2) return false
-  }
-  return true
+  return nav.segments.clear(a,b,nav.river)
 }
 
 // A* with lazy adjacency. Open nodes are iterated in insertion order, giving

@@ -5,7 +5,7 @@
 [Automatische Marschziele](docs/umwege.md#automatische-marschziele) werden für Gruppen bis 200 Einheiten in Rust berechnet (#367). Vorschau und Server verwenden für die [acht wählbaren Formationen](docs/umwege.md#gewählte-formationen-und-ausrichtung) dieselbe Rust-Funktion (#368).
 
 [Nachbarsuche, Wartezeit und Ausweichen](docs/bewegung.md#nachbarsuche-und-blockaden-in-rust) laufen für Marsch und Angriff in Rust (#369). Auf Großkarten verwaltet Rust die [Warteschlangen und Marschgruppen](docs/umwege.md#warteschlangen-in-rust) für die Wegsuche (#373).
-[Spurwahl und Gegenverkehr](docs/bewegung.md#gegenverkehr-auf-der-flussbrücke) laufen auch für angehängte Wegpunkte und Patrouillen über den Rust-Kern (#370).
+[Spurwahl und Gegenverkehr](docs/bewegung.md#gegenverkehr-auf-der-flussbrücke) laufen auch für angehängte Wegpunkte und Patrouillen über den Rust-Kern (#370). Rust prüft [freie Wegsegmente](docs/umwege.md#freie-wegsegmente) für direkte Wege und Umwege (#376).
 
 
 [Modellkatalog #366](docs/modelle/README.md) erfasst Bestand und offene Motive. Externe Modelle werden unter [#85](https://github.com/flathack/Earth-Empire/issues/85) einzeln geprüft und integriert.

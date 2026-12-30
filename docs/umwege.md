@@ -201,3 +201,11 @@ done
 # Optional mit einer separaten Testinstanz auf Port 18974
 MARCH_DOCKER_PORT=18974 node --test tests/march-routing.test.js
 ```
+
+## Freie Wegsegmente
+
+Für direkte Wege, Bauränder und Umwege prüft `earth-sim` den kürzesten Abstand vom Wegsegment zur Gebäudemitte. Bei genau 0,35 m Abstand zum Gebäuderand ist der Weg frei. Auch Start und Ziel dürfen identisch sein. Auf der Flusskarte muss jeder Uferschnitt bei z = ±4 innerhalb der Brücke liegen (−5 < x < 5). Auf erzeugten Karten kommt die Geländeprüfung hinzu. Die Weltkoordinaten bleiben ungerundet.
+
+Die Simulation wählt pro Spieler die Hindernisse aus, einschließlich eigener Baupläne und gesperrter Tore. Nur das Zielobjekt selbst und der zum Anlaufpunkt gehörende Hafen dürfen bei dieser Prüfung entfallen. Ein zweites Gebäude an derselben Stelle blockiert weiterhin. Beim Wechsel zwischen Spielern, Räumen und lokalen Umwegen lädt der Server die passenden Hindernisse in den WASM-Puffer. Änderungen an Position oder Radius führen beim nächsten Graphabruf zum Neuaufbau, auch beim Umbau einer Mauer zum Tor.
+
+Nach `npm run build:kernel` prüfen `node --test tests/segments.test.js` und `cargo test -p earth-sim navigation::` die Grenzfälle. Die Suche auf Ebene und Flusskarte verwaltet ihre offenen Knoten und Kanten weiterhin in JavaScript.
