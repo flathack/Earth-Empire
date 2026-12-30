@@ -48,8 +48,15 @@ try{
     await citizen.evaluate(button=>{
       const canvas=document.getElementById('world')
       const lost=document.getElementById('lost')
-      window.recovery={}
+      window.recovery={captured:[]}
+      window.tryKeys=stage=>{
+        for(const key of ['w','v']){
+          const event=new KeyboardEvent('keydown',{key,code:'Key'+key.toUpperCase(),cancelable:true,bubbles:true})
+          if(!document.body.dispatchEvent(event))recovery.captured.push([stage,key])
+        }
+      }
       canvas.addEventListener('webglcontextrestored',()=>{
+        tryKeys('restoring')
         recovery.blocked=!lost.hidden&&document.getElementById('actions').inert&&
           document.getElementById('production-queue').inert&&
           document.getElementById('navigation').inert
@@ -66,6 +73,7 @@ try{
       },{once:true})
       window.loss=canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
       loss.loseContext()
+      tryKeys('before-event')
       // The WebGL loss event itself is asynchronous.
       button.dispatchEvent(new MouseEvent('click'))
     })
@@ -73,6 +81,7 @@ try{
     assert.equal(await page.locator('#actions').evaluate(el=>el.inert),true)
     assert.equal(await page.locator('#production-queue').evaluate(el=>el.inert),true)
     assert.equal(await page.locator('#navigation').evaluate(el=>el.inert),true)
+    await page.evaluate(()=>tryKeys('lost'))
     await citizen.dispatchEvent('click')
     await page.locator('#map').dispatchEvent('contextmenu',{clientX:80,clientY:80})
     assert.deepEqual(orders,[])
@@ -80,11 +89,12 @@ try{
     await page.locator('#lost').waitFor({state:'hidden'})
     await page.mouse.up({button:'right'})
     const recovery=await page.evaluate(()=>window.recovery)
+    assert.deepEqual(recovery.captured,[])
     assert.ok(recovery.blocked&&recovery.shades>32,JSON.stringify({viewName,recovery}))
     console.log('Restored',i+1,viewName,recovery)
     assert.deepEqual(orders,[])
   }
-  await page.getByRole('button',{name:/Bürger/}).click()
+  await page.keyboard.press('v')
   await page.locator('#stock').getByText('1150').waitFor()
   assert.deepEqual(orders,[[1,'train']])
   assert.equal(connections.length,1)

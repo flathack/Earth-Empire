@@ -927,7 +927,7 @@ export async function view(canvas,map,onRecovered,measure){
     distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),7,width)
   }
   window.addEventListener('keydown',e=>{
-    if(document.querySelector('dialog[open]'))return
+    if(recovering||contextLost()||document.querySelector('dialog[open]'))return
     const code=gameKey(e)
     if(!code||!['up','down','left','right','turnLeft','turnRight'].some(action=>bindings[action]===code))return
     e.preventDefault()
