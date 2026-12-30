@@ -1140,11 +1140,11 @@
       "destroyed"
     ],
     "dimensions": [
-      5.25,
-      3.521,
-      3.813
+      20,
+      3.866,
+      3.91
     ],
-    "triangles": 5362
+    "triangles": 7990
   },
   {
     "id": "airfield-s3",
@@ -1171,11 +1171,11 @@
       "destroyed"
     ],
     "dimensions": [
-      5.25,
-      4.105,
-      3.813
+      20,
+      4.45,
+      3.91
     ],
-    "triangles": 5690
+    "triangles": 7370
   },
   {
     "id": "navalYard-s2",
@@ -7740,6 +7740,201 @@
       3.589
     ],
     "triangles": 3196
+  },
+  {
+    "id": "fighter-0",
+    "base": "fighter-0",
+    "de": "Doppeldecker",
+    "object": 72,
+    "group": "Flugzeuge",
+    "profile": "EE + AoC",
+    "epoch": "X–XV",
+    "age": 10,
+    "variant": 0,
+    "type": "fighter",
+    "level": 0,
+    "family": "fighter",
+    "source": "web/fighter-model.js",
+    "animations": [
+      "flight",
+      "bank",
+      "tracer",
+      "impact",
+      "damage-smoke",
+      "propeller"
+    ],
+    "states": [
+      "complete",
+      "damaged"
+    ],
+    "dimensions": [
+      3.02,
+      1.027,
+      2.039
+    ],
+    "triangles": 5304
+  },
+  {
+    "id": "fighter-1",
+    "base": "fighter-1",
+    "de": "Propellerabfangjäger",
+    "object": 5,
+    "group": "Flugzeuge",
+    "profile": "EE + AoC",
+    "epoch": "XI–XV",
+    "age": 11,
+    "variant": 0,
+    "type": "fighter",
+    "level": 1,
+    "family": "fighter",
+    "source": "web/fighter-model.js",
+    "animations": [
+      "flight",
+      "bank",
+      "tracer",
+      "impact",
+      "damage-smoke",
+      "propeller"
+    ],
+    "states": [
+      "complete",
+      "damaged"
+    ],
+    "dimensions": [
+      3.02,
+      0.805,
+      2.419
+    ],
+    "triangles": 6384
+  },
+  {
+    "id": "fighter-2",
+    "base": "fighter-2",
+    "de": "Begleitjäger",
+    "object": 77,
+    "group": "Flugzeuge",
+    "profile": "EE + AoC",
+    "epoch": "XI–XV",
+    "age": 11,
+    "variant": 0,
+    "type": "fighter",
+    "level": 2,
+    "family": "fighter",
+    "source": "web/fighter-model.js",
+    "animations": [
+      "flight",
+      "bank",
+      "tracer",
+      "impact",
+      "damage-smoke",
+      "propeller"
+    ],
+    "states": [
+      "complete",
+      "damaged"
+    ],
+    "dimensions": [
+      2.92,
+      1.027,
+      2.609
+    ],
+    "triangles": 6640
+  },
+  {
+    "id": "fighter-3",
+    "base": "fighter-3",
+    "de": "Überschalljäger",
+    "object": 8,
+    "group": "Flugzeuge",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "fighter",
+    "level": 3,
+    "family": "fighter",
+    "source": "web/fighter-model.js",
+    "animations": [
+      "flight",
+      "bank",
+      "tracer",
+      "impact",
+      "damage-smoke"
+    ],
+    "states": [
+      "complete",
+      "damaged"
+    ],
+    "dimensions": [
+      2.66,
+      0.763,
+      3.178
+    ],
+    "triangles": 4872
+  },
+  {
+    "id": "fighter-4",
+    "base": "fighter-4",
+    "de": "Digitaler Abfangjäger",
+    "object": 210,
+    "group": "Flugzeuge",
+    "profile": "EE + AoC",
+    "epoch": "XIII–XV",
+    "age": 13,
+    "variant": 0,
+    "type": "fighter",
+    "level": 4,
+    "family": "fighter",
+    "source": "web/fighter-model.js",
+    "animations": [
+      "flight",
+      "bank",
+      "tracer",
+      "impact",
+      "damage-smoke"
+    ],
+    "states": [
+      "complete",
+      "damaged"
+    ],
+    "dimensions": [
+      3.12,
+      0.718,
+      3.308
+    ],
+    "triangles": 5032
+  },
+  {
+    "id": "fighter-5",
+    "base": "fighter-5",
+    "de": "Nanojäger",
+    "object": 330,
+    "group": "Flugzeuge",
+    "profile": "EE + AoC",
+    "epoch": "XIV–XV",
+    "age": 14,
+    "variant": 0,
+    "type": "fighter",
+    "level": 5,
+    "family": "fighter",
+    "source": "web/fighter-model.js",
+    "animations": [
+      "flight",
+      "bank",
+      "tracer",
+      "impact",
+      "damage-smoke"
+    ],
+    "states": [
+      "complete",
+      "damaged"
+    ],
+    "dimensions": [
+      3.34,
+      0.594,
+      3.458
+    ],
+    "triangles": 4792
   },
   {
     "id": "villager-s0",

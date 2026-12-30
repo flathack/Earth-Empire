@@ -4,22 +4,22 @@
 
 [Handelsmarkt](../../assets/models/market/README.md) · [Vollständiges Modell für Blender (GLB)](../../assets/models/market/market.glb)
 
-| Wohnhaus | Reiter | Baum | Flugzeugentwurf |
+| Wohnhaus | Reiter | Baum | Abfangjäger |
 |---|---|---|---|
-| ![Haus](live/house-s0-v1.webp) | ![Reiter](live/horseman-s0.webp) | ![Baum](extras/tree-0-0.webp) | ![Jet](needs/jet-pioneer.webp) |
+| ![Haus](live/house-s0-v1.webp) | ![Reiter](live/horseman-s0.webp) | ![Baum](extras/tree-0-0.webp) | ![Abfangjäger](live/fighter-3.webp) |
 
 Für die Suche den Ordner vollständig herunterladen und **index.html** lokal öffnen. Auf eine Karte klicken, das Einzelbild speichern und das Briefing kopieren. Die Galerie funktioniert offline. Die Quellenlinks führen zu GitHub.
 
 | Bereich | Bilder | Inhalt |
 |---|---:|---|
-| [Spiel](spiel.md) | 339 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
+| [Spiel](spiel.md) | 345 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
 | [Umwelt](umwelt.md) | 128 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
 | [Teile](teile.md) | 46 | Waffen, Schilde, Reittiere und drei vorhandene GLB-Dateien |
-| [Bedarf](bedarf.md) | 137 | 126 offene Motive und 11 optionale Szenariorequisiten |
+| [Bedarf](bedarf.md) | 131 | 120 offene Motive und 11 optionale Szenariorequisiten |
 
-Die 513 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände. Neun Einträge verwenden bildgleiche Ansichten. Viele Modelle entstehen zur Laufzeit. „Vorhanden“ beschreibt den Bestand und sagt nichts über die Freigabe für die endgültige Grafik aus.
+Die 519 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände. Neun Einträge verwenden bildgleiche Ansichten. Viele Modelle entstehen zur Laufzeit. „Vorhanden“ beschreibt den Bestand und sagt nichts über die Freigabe für die endgültige Grafik aus.
 
-Das [Inventar](../modelle.md) erfasst die derzeit implementierten 125 Grundspiel- und 126 Erweiterungsobjekte mit Überschneidungen. Die Bedarfsliste ergänzt Entwürfe für die weitere Produktion. Sie ist offen für neue Rechercheergebnisse, etwa zu zusätzlichen Kulturen, Einheitenstufen und Kampagnen. Die Bilder sind eigene 3D-Renderings. Die Formstudien zeigen ungefähre Silhouetten und Ausrüstung, keine verbindliche Detailqualität.
+Das [Inventar](../modelle.md) erfasst die derzeit implementierten 131 Grundspiel- und 132 Erweiterungsobjekte mit Überschneidungen. Die Bedarfsliste ergänzt Entwürfe für die weitere Produktion. Sie ist offen für neue Rechercheergebnisse, etwa zu zusätzlichen Kulturen, Einheitenstufen und Kampagnen. Die Bilder sind eigene 3D-Renderings. Die Formstudien zeigen ungefähre Silhouetten und Ausrüstung, keine verbindliche Detailqualität.
 
 Die Marinewerft liegt in zwei Ausführungen vor. [Industrie](live/navalYard-s2.webp) deckt die Epochen X und XI ab, [Moderne](live/navalYard-s3.webp) die Epochen XII bis XV. Der [frühere Entwurf](archive/naval-yard.webp) bleibt als Vergleich erhalten.
 
@@ -31,6 +31,19 @@ Die Marinewerft liegt in zwei Ausführungen vor. [Industrie](live/navalYard-s2.w
 | XII–XV | [airfield-s3](live/airfield-s3.webp) | Befestigte Bahn, höherer Turm mit Radarkuppel |
 
 Der [frühere Entwurf](archive/airfield.webp) bleibt als Vergleich erhalten. Für beide Varianten die Hangarausfahrt und die Bahnachse an denselben Positionen ausrichten.
+
+### Abfangjäger
+
+Für [externe Modelle](lieferung.md) die ID des Spielmodells verwenden. Die Nase zeigt nach +Z. Schwerpunkt, Propellerachsen und Auslässe markieren. In Epoche XI folgen zwei Aufrüstungen aufeinander.
+
+| Stufe | Spielmodell | Archivierter Entwurf |
+|---|---|---|
+| X · Doppeldecker | [fighter-0](live/fighter-0.webp) | [canvas-fighter](archive/canvas-fighter.webp) |
+| XI · Propellerabfangjäger | [fighter-1](live/fighter-1.webp) | [prop-interceptor](archive/prop-interceptor.webp) |
+| XI · Begleitjäger | [fighter-2](live/fighter-2.webp) | [prop-escort](archive/prop-escort.webp) |
+| XII · Überschalljäger | [fighter-3](live/fighter-3.webp) | [jet-intercept](archive/jet-intercept.webp) |
+| XIII · Digitaler Abfangjäger | [fighter-4](live/fighter-4.webp) | [delta-air](archive/delta-air.webp) |
+| XIV · Nanojäger | [fighter-5](live/fighter-5.webp) | [nano-air](archive/nano-air.webp) |
 
 ### Jagd-U-Boote
 

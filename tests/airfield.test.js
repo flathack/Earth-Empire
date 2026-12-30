@@ -13,12 +13,12 @@ const build={type:'build',ids:[3],kind:'airfield',x:-20.54213,z:8.95762}
 const maps=[
   ['river',{},build],
   ['plains',{mapType:'plains',seed:42},{...build,x:-2.0513,z:24.03654}],
-  ['coast',{mapType:'generated',terrainKind:1,mapSize:2,seed:42},{...build,x:-58.02345,z:-5.01234}]
+  ['coast',{mapType:'generated',terrainKind:1,mapSize:2,seed:42},{...build,x:-64.79167320664665,z:-10.863709680988041}]
 ]
 
 function roundTrip(data){
   const {payload,format}=encodeMatch(data)
-  assert.equal(format.components.aviation,1)
+  assert.equal(format.components.aviation,2)
   const restored=JSON.parse(JSON.stringify({...payload,format}))
   checkSave(restored)
   return restored
@@ -39,7 +39,7 @@ for(const profile of ['EE','AoC']){
     const old=createGame(2,{profile,startEpoch:10})
     delete old.aviation
     const script=createGame(2,{},{...template(),profile,age:10})
-    assert.equal(early.aviation,1)
+    assert.equal(early.aviation,2)
     assert.equal(capped.aviation,undefined)
     assert.equal(script.aviation,undefined)
     checkSave({version:1,game:old,seats:['a','b']})
@@ -77,7 +77,7 @@ for(const profile of ['EE','AoC']){
     const game=createGame(2,{profile,startEpoch:10,...settings})
     const fog=updateVision(game)
     const data={version:1,game,fog,seats:['a','b'],replay:recordFrom(game,fog)}
-    assert.equal(playerView(game,0,fog[0]).aviation,1)
+    assert.equal(playerView(game,0,fog[0]).aviation,2)
     assert.equal(checkSite(game.entities,0,cmd.kind,cmd,game.settings).error,undefined)
     assert.equal(command(game,0,cmd),null)
     recordOrder(data,0,1,cmd)
@@ -118,4 +118,22 @@ test('airfield keeps its three-metre sight and gains health from building codes'
   assert.ok(!seesContact(field,{x:13.01,z:10},9,{},undefined,1))
   assert.equal(structureID('EE','airfield'),66)
   assert.equal(damage('AoC',20,66),damage('AoC',20,65))
+})
+
+test('walkable strip reserves its real outline in both build orders, including offset overlaps',()=>{
+  const plot=(type,x,z)=>({type,x,z,hp:1,owner:0})
+  const field=plot('airfield',.132,12.254)
+  const check=(a,b,revision=2)=>checkSite([a],0,b.type,b,{},Infinity,revision).error
+  for(const sign of [-1,1]){
+    const house=plot('house',field.x+sign*11.8,field.z+1.06)
+    assert.equal(check(field,house),'occupied')
+    assert.equal(check(house,field),'occupied')
+    assert.equal(check(field,house,1),undefined)
+    assert.equal(check(field,{...house,z:field.z+5}),undefined)
+    assert.equal(check(field,{...field,x:field.x+sign*19.99}),'occupied')
+    assert.equal(check(field,{...field,x:field.x+sign*20.26}),undefined)
+    assert.equal(check(field,{...field,x:sign*40.00001}),'position')
+    assert.equal(check(field,{...field,x:sign*40}),undefined)
+  }
+  assert.equal(check({...plot('villager',8,13),owner:1},field),undefined)
 })

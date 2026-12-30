@@ -14,6 +14,21 @@ pub extern "C" fn site_overlaps(dx: f64, dz: f64, radius: f64, other: f64, unit:
     dx.hypot(dz) < other + radius + if unit { 0. } else { 0.25 }
 }
 
+// A walkable runway reserves construction space independently of the solid
+// circular terminal. The aircraft taxi axis runs east-west at local z=1.06.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn runway_overlap(dx: f64, dz: f64, radius: f64, other_strip: bool) -> bool {
+    let (half_x, half_z, offset, clearance) = if other_strip {
+        (20., 1.6, 0., 0.25)
+    } else {
+        (10., 0.8, 1.06, radius + 0.25)
+    };
+    (dx.abs() - half_x)
+        .max(0.)
+        .hypot(((dz - offset).abs() - half_z).max(0.))
+        < clearance
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

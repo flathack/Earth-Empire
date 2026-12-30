@@ -4,6 +4,7 @@ import {cavalry} from '../web/stable.js'
 // and reports gaps against the complete per-epoch state set.
 import {pathToFileURL} from 'node:url'
 import {catalogue} from './catalogue.mjs'
+import {fighter} from '../web/aviation.js'
 import {kernel} from '../web/kernel.js'
 import {frigateLabels} from '../web/frigate-labels.js'
 import {hunterLabels} from '../web/portraits.js'
@@ -165,6 +166,7 @@ const buildingFamilies={
   temple:'temple',hospital:'hospital',university:'university',
 }
 
+const fighterLevels=new Map(Array.from({length:6},(_,level)=>[fighter(level).object,level]))
 const hunterLevels=new Map(hunterLabels.map(({id},level)=>[id,level]))
 const ferryLevels=new Map(Array.from({length:kernel.ferry_count()},(_,level)=>[kernel.ferry_object(level),level]))
 const mounted=new Set([...cavalry.map(u=>u.id),'elephant-archer','chariot-archer','cavalry-archer'])
@@ -199,10 +201,19 @@ function warship(level){
 
 function unitFamily(unit){
   if(unit.id==='boat')return 'vessel'
+  if(unit.site==='airfield')return fighterLevels.has(unit.object)?'fighter':undefined
   if(unit.site==='navalYard')return hunterLevels.has(unit.id)?'hunter':undefined
   if(unit.site==='dock')return unit.cargo&&ferryLevels.has(unit.object)?'transport':undefined
   if(unit.site==='siege')return siegeById.get(unit.id)?.gear
   return 'person'
+}
+
+function fighterModelInfo(level){
+  return {
+    builder:'fighterModel',module:'web/fighter-model.js',epochAware:true,
+    materials:['painted airframe, metal, cockpit and team markings'],
+    animations:['flight','bank','tracer','impact','damage-smoke',...(level<3?['propeller']:[])],states:['complete','damaged'],
+  }
 }
 
 function transportModel(level){
@@ -218,7 +229,8 @@ function entries(profile){
   const cat=catalogue(profile),max=profile==='AoC'?15:14,errors=[]
   const result=[]
   const add=(entry)=>{
-    const meta=entry.ferryLevel!==undefined?transportModel(entry.ferryLevel):
+    const meta=entry.fighterLevel!==undefined?fighterModelInfo(entry.fighterLevel):
+      entry.ferryLevel!==undefined?transportModel(entry.ferryLevel):
       entry.frigateLevel===undefined?families[entry.family]:warship(entry.frigateLevel)
     if(!meta){errors.push(`Unknown model family ${entry.family} for ${entry.kind} ${entry.id}`);return}
     const missing=[]
@@ -252,6 +264,7 @@ function entries(profile){
     const ferryLevel=family==='transport'?ferryLevels.get(u.object):undefined
     add({kind:'unit',id:u.id,object:u.object,family,site:u.site,from:u.from,to:u.to,
       ...(ferryLevel===undefined?{}:{ferryLevel}),
+      ...(family==='fighter'?{fighterLevel:fighterLevels.get(u.object)}:{}),
       ...(family==='hunter'?{hunterLevel:hunterLevels.get(u.id)}:{}),
       ...(level<0?{}:{frigateLevel:level}),
       epochs:Array.from({length:u.to-u.from+1},(_,i)=>u.from+i)})

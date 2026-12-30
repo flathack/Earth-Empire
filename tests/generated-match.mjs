@@ -7,7 +7,8 @@ import {createGame} from '../src/sim.js'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
 const seed=Number(process.env.MAP_SEED??42)
-const mapSize=Number(process.env.MAP_SIZE??2)
+const defaultSize=process.env.MAP_SIZE==="default"
+const mapSize=defaultSize?6:Number(process.env.MAP_SIZE??2)
 const room='coast-'+Date.now()
 const url=(process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room='+room+'&lobby=1&count=2'+(process.env.LITE?'&lite&fps=0.1':'')
 const errors=[]
@@ -20,7 +21,7 @@ async function join(index){
     if(packet.type==='error')errors.push(packet.message)
     if(packet.type==='state')client.game=packet.game
   }))
-  await page.goto(url+(index?'&mapType=plains&seed=2':`&mapType=generated&terrainKind=1&mapSize=${mapSize}&seed=${seed}`))
+  await page.goto(url+(index?'&mapType=plains&seed=2':`&mapType=generated&terrainKind=1${defaultSize?"":"&mapSize="+mapSize}&seed=${seed}`))
   await page.locator('#waiting-settings').filter({hasText:/Mittelmeer/}).waitFor()
   const game=client.game
   assert.equal(game.settings.mapPlayers,2)

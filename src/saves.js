@@ -1,3 +1,4 @@
+import {validFlights} from './flights.js'
 import {validHunters} from './hunters.js'
 import {palisadesPreset,palisadesReady,nextCasts,validPalisadesOrder} from '../web/palisades.js'
 import {flamingPreset} from '../web/flaming.js'
@@ -160,7 +161,8 @@ function validLevels(unit,n){
 }
 
 function validAirfields(game){
-  if(game.aviation!==undefined&&(game.scenario||game.aviation!==1||
+  if(!validFlights(game))return false
+  if(game.aviation!==undefined&&(game.scenario||![1,2].includes(game.aviation)||
     !kernel.airfield_available(game.aviation,game.settings?.endEpoch,game.settings?.profile==='AoC')))return false
   for(const site of game.entities??[]){
     if(site?.type!=='airfield')continue
@@ -177,7 +179,7 @@ function validFacility(game,site,p,maxQueue){
     site.buildTotal===buildTicks(site.type,p)&&Number.isInteger(site.buildLeft)&&
     site.buildLeft>=0&&site.buildLeft<=site.buildTotal&&(!site.planned||site.buildLeft>0)&&
     site.maxHp===buildingHealth(site.type,p)&&Number.isFinite(site.hp)&&site.hp>0&&
-    site.hp<=site.maxHp&&!checkSite([],site.owner,site.type,site,game.settings).error
+    site.hp<=site.maxHp&&!checkSite([],site.owner,site.type,site,game.settings,Infinity,game.aviation).error
 }
 
 function validYards(game){

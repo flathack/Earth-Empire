@@ -1,0 +1,96 @@
+import {fighter} from './aviation.js'
+import {kernel} from './kernel.js'
+
+const phases={
+  Hangar:['Hangar','Hangar'],Queued:['Startfreigabe ausstehend','Queued for takeoff'],
+  Patrol:['Patrouille','Patrolling'],Return:['Rückflug','Returning'],Waiting:['Warteschleife','Holding']
+}
+
+// IDs are wing-wide. Always resolve the actual home from the current private
+// snapshot, including after a diversion. Never use a row index as an order ID.
+export function flightPanel(game,base){
+  const wing=game.aviation===2&&game.flight
+  if(!wing||base?.type!=='airfield'||base.buildLeft)return null
+  const model=fighter(wing.level),next=fighter(wing.level+1)
+  const planes=wing.planes.filter(p=>p.home===base.id&&p.hp>0)
+  const job=wing.jobs.find(j=>j.base===base.id)
+  const upgrading=wing.jobs.some(j=>j.upgrade)
+  const capacity=kernel.airfield_stat(6)
+  const key=[wing.level,!!job,upgrading,...planes.map(p=>p.id)].join(':')
+  return {base:base.id,level:wing.level,model,next,planes,job,upgrading,capacity,key,endurance:wing.endurance}
+}
+
+export function canDispatch(panel,id){
+  const p=panel?.planes.find(p=>p.id===id)
+  return p?.phase==='Patrol'||p?.phase==='Hangar'&&p.hp===panel.model.hp&&p.fuel===panel.endurance
+}
+
+export function flightSummary(panel,lang,progress){
+  const {job,model,next,planes,capacity}=panel
+  const de=lang==='de'
+  let status=' · '+(de?'Jäger ':'Fighters ')+planes.length+'/'+capacity
+  if(job){
+    const label=job.upgrade?(de?'Aufrüstung':'Upgrade'):(de?'Produktion':'Production')
+    progress.hidden=false
+    progress.max=job.upgrade?next.upgradeTicks:model.ticks
+    progress.value=progress.max-job.remaining
+    progress.setAttribute('aria-label',label)
+    status+=' · '+label+' '+Math.ceil(job.remaining/10)+' s'
+  }
+  return status
+}
+
+// Preserve focus and pointer capture as fuel, health and resources change.
+export function flightButtons(panel,lang,names,action,send,aim,free){
+  const de=lang==='de'
+  const {base,level,model,next,capacity}=panel
+  const train=action('fighter','',()=>send('train',{ids:[base],kind:'fighter'}))
+  train.id='fighter-train'
+  const upgrade=next&&action('fighterUpgrade','',()=>send('upgrade',{ids:[base],kind:'fighter'}))
+  if(upgrade){
+    upgrade.id='fighter-upgrade'
+    upgrade.className='upgrade'
+  }
+  const rows=panel.planes.map(({id})=>{
+    const dispatch=action('dispatch','',()=>aim(base,id))
+    const recall=action('recall',(de?'Rückruf #':'Recall #')+(id+1),()=>{
+      aim(null)
+      send('recall',{ids:[base],plane:id})
+    })
+    dispatch.dataset.plane=recall.dataset.plane=id
+    return {dispatch,recall}
+  })
+  function update(button,label,reason,hint){
+    const text=button.firstElementChild
+    if(text.textContent!==label)text.textContent=label
+    button.disabled=!!reason
+    const title=[reason,hint].filter(Boolean).join(' · ')
+    if(button.title!==title)button.title=title
+  }
+  return (state,player)=>{
+    function order(button,label,spec,price,ticks,blocked){
+      const reason=state.job?(de?'Flugplatz belegt':'Airfield busy'):
+        blocked|| (player.epoch<spec.epoch?(de?'Ab Epoche ':'Requires epoch ')+spec.epoch:
+          player.gold<price||player.iron<price?(de?'Rohstoffe fehlen':'Insufficient resources'):'')
+      const cost=price+' '+names.gold+' + '+price+' '+names.iron
+      const hint='♥ '+spec.hp+' · '+(de?'Angriff ':'Attack ')+spec.attack+' · '+ticks/10+' s'
+      update(button,label+' · '+cost,reason,hint)
+    }
+    order(train,(de?'Jäger bauen · Stufe ':'Build fighter · Tier ')+(level+1),model,model.cost,model.ticks,
+      free<1?(de?'Bevölkerungsgrenze':'Population limit'):rows.length>=capacity&&(de?'Hangar voll':'Hangar full'))
+    if(next)order(upgrade,(de?'Staffel aufrüsten · Stufe ':'Upgrade wing · Tier ')+(level+2),next,next.upgrade,next.upgradeTicks,
+      state.upgrading&&(de?'Aufrüstung läuft':'Upgrade in progress'))
+    state.planes.forEach((plane,i)=>{
+      const {dispatch,recall}=rows[i]
+      const {id,hp,fuel,phase}=plane
+      const ready=canDispatch(state,id)
+      const status=phases[phase][de?0:1]
+      const command=ready?(phase==='Patrol'?(de?'Umleiten':'Retask'):(de?'Patrouille':'Patrol')):status
+      const label='#'+(id+1)+' '+command+' · ♥ '+hp+'/'+model.hp+' · '+(de?'Treibstoff ':'Fuel ')+Math.floor(100*fuel/state.endurance)+' %'
+      const hint=ready?(de?'Ziel auf der Karte anklicken':'Click a destination on the map'):
+        phase==='Hangar'?(de?'Wartung und Betankung':'Repairing and refuelling'):''
+      update(dispatch,label,ready?'':status,hint)
+      recall.hidden=phase!=='Queued'&&phase!=='Patrol'
+    })
+  }
+}

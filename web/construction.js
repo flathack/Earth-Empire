@@ -92,7 +92,7 @@ export const hasFieldSpace=(entities,e,owner)=>e.type==='granary'&&e.owner===own
 
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
-export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity){
+export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity,aviation=1){
   if(!Number.isFinite(x)||!Number.isFinite(z))return {error:'position'}
   if(isGenerated(settings)){
     if(isShoreBuilding(type)){
@@ -104,6 +104,14 @@ export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity
     if(!kernel.airfield_site(x,z,hasRiver(settings)))return {error:'position'}
   }else if(!kernel.site_allowed(x,z,hasRiver(settings)))return {error:'position'}
   if(isWonder(type)&&!isGenerated(settings)&&(Math.abs(x)>46||Math.abs(z)>46||hasRiver(settings)&&Math.abs(z)<8))return {error:'position'}
+  const strip=aviation>=2&&type==='airfield'
+  if(strip){
+    if(isGenerated(settings)){
+      // Overlapping discs also cover the corners of each one-metre section.
+      for(let i=-9.5;i<10;i++)
+        if(!terrainSite(settings,x+i,z+1.06,.95))return {error:'position'}
+    }else if(Math.abs(x)>40)return {error:'position'}
+  }
   const radius=footprint({type,owner})
   const distance=e=>Math.hypot(e.x-x,e.z-z)
   let granary
@@ -117,6 +125,12 @@ export function checkSite(entities,owner,type,{x,z},settings,chainStart=Infinity
     if(type==='wall'&&e.type==='wall'&&e.id>=chainStart)continue
     const unit=isWalker(e)
     if(unit&&(type==='farm'||e.owner===owner))continue
+    if(aviation>=2&&!unit){
+      const other=e.type==='airfield'
+      if(strip&&kernel.runway_overlap(e.x-x,e.z-z,footprint(e),false)||
+        other&&kernel.runway_overlap(x-e.x,z-e.z,radius,false)||
+        strip&&other&&kernel.runway_overlap(e.x-x,e.z-z,0,true))return {error:'occupied'}
+    }
     if(kernel.site_overlaps(e.x-x,e.z-z,radius,footprint(e),unit))return {error:'occupied'}
   }
   return {granary}
@@ -134,6 +148,7 @@ export function gateStatus(game,wall){
   let i=0
   for(const e of game.entities){
     if(e.id===wall.id||!e.hp||e.planned&&e.owner!==wall.owner)continue
+    if(game.aviation>=2&&e.type==='airfield'&&kernel.runway_overlap(wall.x-e.x,wall.z-e.z,1.25,false))return 'occupied'
     const built=e.type==='wall'&&e.owner===wall.owner&&e.hp>0&&!e.planned&&!e.buildLeft
     rows[i++]=e.x-wall.x
     rows[i++]=e.z-wall.z

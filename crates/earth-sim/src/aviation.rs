@@ -1,5 +1,8 @@
 //! Land-based interceptors. One wing per owner. The host supplies visible
 //! enemies and applies returned hits in stable order. No terrain pathfinding.
+#[cfg(any(test, target_arch = "wasm32"))]
+mod matchplay;
+
 use crate::{
     damage::{Hit, Rounding, damage_percent},
     host_length,
@@ -22,7 +25,7 @@ pub extern "C" fn airfield_stat(field: usize) -> u32 {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn airfield_available(revision: u32, epoch: u32, expansion: bool) -> bool {
-    revision == 1 && (airfield_stat(1)..=14 + u32::from(expansion)).contains(&epoch)
+    matches!(revision, 1 | 2) && (airfield_stat(1)..=14 + u32::from(expansion)).contains(&epoch)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -144,14 +147,16 @@ pub extern "C" fn fighter_stat(level: usize, field: usize) -> u32 {
 
 /// Flight endurance and servicing rates must be supplied by the scenario
 /// until measured. Endurance includes the return leg and runway wait.
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct Timing {
     pub endurance: u32,
     pub repair: u32,
     pub refuel: u32,
 }
 
-#[derive(Clone, Copy, Serialize, Debug, PartialEq)]
+#[derive(Clone, Copy, Serialize, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum Phase {
     Hangar,
     Queued(u64),
@@ -160,9 +165,11 @@ pub enum Phase {
     Waiting(u64),
     Lost,
 }
-#[derive(Clone, Serialize, Debug)]
+#[derive(Clone, Serialize, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Fighter {
     pub position: Point,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
     pub home: Option<usize>,
     pub phase: Phase,
     pub hp: u32,
@@ -170,19 +177,23 @@ pub struct Fighter {
     pub cooldown: u32,
     destination: Point,
 }
-#[derive(Clone, Copy, Serialize)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Project {
     remaining: u32,
     upgrade: bool,
 }
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Base {
     position: Point,
     alive: bool,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
     job: Option<Project>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Wing {
     expansion: bool,
     timing: Timing,
@@ -194,6 +205,7 @@ pub struct Wing {
 
 /// Contacts must be hostile, alive and visible to this player.
 #[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Contact {
     pub id: u32,
     pub position: Point,
@@ -604,6 +616,11 @@ mod wasm {
                 out.len()
             })
         })
+    }
+    // Stateless match commands reuse the byte buffers but never touch STATE.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn aviation_match() -> usize {
+        INPUT.with_borrow(|input| OUTPUT.with_borrow_mut(|out| matchplay::apply(input, out)))
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn aviation_result() -> *const u8 {

@@ -1,3 +1,4 @@
+import {aircraft,flightView} from './flights.js'
 import {concealed,detectors,detectsHunter} from './emissaries.js'
 import {foundation} from '../web/civic.js'
 import {hasRefits} from '../web/cargo.js'
@@ -51,6 +52,9 @@ export function loadVision(vision){
 const scouts=new WeakMap()
 let active
 function sources(game,player,entities,sight,add){
+  if(game.wings)for(const e of aircraft(game)){
+    if(mutual(game,player,e.owner))add(e.x,e.z,kernel.fighter_stat(e.level,5))
+  }
   for(const e of entities){
     if(e.owner<0||!(e.hp>0)||e.planned)continue
     if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
@@ -274,6 +278,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
   return {
     ...(game.settings&&game.heroes?{heroes:game.heroes}:{}),
     ...(game.contactVision?{contactVision:game.contactVision}:{}),
+    ...(game.aviation===2&&role!=='closed'?flightView(game,player,spectator,e=>visible(vision,e,width,exact)):{}),
     ...(game.aviation?{aviation:game.aviation}:{}),
     ...(game.submarines?{submarines:game.submarines}:{}),
     ...(game.navy?{navy:game.navy}:{}),

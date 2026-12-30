@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3} from 'three'
-import {airfieldModel,airfieldProgress} from '../web/airfield.js'
+import {Box3,Mesh} from 'three'
+import {airfieldModel,airfieldProgress,markAirfield} from '../web/airfield.js'
 
 test('both airfields fit the unrounded placement radius with bounded batches and textured surfaces',()=>{
   const counts=new Set()
@@ -46,4 +46,14 @@ test('apron, buildings and signals are reversible without recolouring another ai
     for(const c of active)assert.ok(c.scale.y>0&&c.scale.y<=1)
     assert.ok(two.children.every(c=>c.visible&&c.scale.y===1))
   }
+})
+
+test('selection follows both runway ends and leaves the apron unfilled',()=>{
+  const marker=new Mesh()
+  marker.rotation.x=-Math.PI/2
+  markAirfield(marker)
+  const box=new Box3().setFromObject(marker,true)
+  assert.ok(box.min.x< -10&&box.max.x>10)
+  assert.ok(box.min.z< -3.2&&box.max.z>3.2)
+  assert.equal(marker.geometry.parameters.shapes.holes.length,1)
 })

@@ -183,3 +183,9 @@ Der Test in `tests/civic.test.js` setzt vier eigene fertige Wohnhäuser im Einfl
 | 15 | Hauptstadt | 150 | 4 |
 
 Die Tabelle zeigt das Verhalten der Rust-Regeln im Spiel. Sie bestätigt keine exakte Übereinstimmung mit einer Referenzpartie. Die Steuerung der Bauvorschau und die freie Platzierung gelten auch nach dem Gebäudeaufstieg.
+
+## Maßstab und Bauflächen
+
+Im Spiel erscheinen Menschen, Reiter und jagdbare Tiere mit 60 % ihrer bisherigen linearen Modellgröße. Das ändert die Proportionen zu Fenstern, Türen und Fahrzeugen. Die logischen Laufwege und Reichweiten bleiben erhalten. Die Zufallskartenauswahl beginnt bei 768 × 768 Welteinheiten. Die kleine Flusskarte und bereits konfigurierte Größen bleiben wählbar.
+
+Der [Flugplatz](luftfahrt.md) kombiniert in neuen Partien den festen Hangarbereich mit einer begehbaren, für Bebauung gesperrten Bahn. Die Prüfung in Rust verwendet den kürzesten Abstand zum Rechteck. Die Bauvorschau und der Server berücksichtigen den Streifen in beiden Baureihenfolgen. Auf generierten Karten prüfen sich überlappende Scheiben auch das Gelände unter den Bahnecken. An starkem Gefälle ist die ebene Gründung sichtbar. Drehung und weitere individuelle Grundrisse sind in #423 offen.

@@ -5,7 +5,7 @@ import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.j
 
 // Visual supports only. Keep the simulation's continuous hit and collision
 // footprint intact. Local -Z points towards the launch on a generated shore.
-export function foundationPlan(settings,type,x,z){
+export function foundationPlan(settings,type,x,z,extended=false){
   const dock=isShoreBuilding(type),exit=dock&&landing(settings,x,z)
   const angle=exit?Math.atan2(x-exit.x,z-exit.z):0
   const s=Math.sin(angle),c=Math.cos(angle)
@@ -17,13 +17,13 @@ export function foundationPlan(settings,type,x,z){
   // sees. A triangle cannot rise above its highest vertex. Include the
   // neighbouring grid vertices on each side, even for a diagonal pier.
   const width=worldSize(settings),step=width/terrainSegments(width)
-  const pad=step*(Math.abs(s)+Math.abs(c)),extent=Math.hypot(side,-back)+2*step
+  const pad=step*(Math.abs(s)+Math.abs(c)),extent=extended?11+2*step:Math.hypot(side,-back)+2*step
   let high=-Infinity,low=Infinity
   function include(y){high=Math.max(high,y);low=Math.min(low,y)}
   for(let i=Math.ceil((x-extent)/step);i*step<=x+extent;i++){
     for(let j=Math.ceil((z-extent)/step);j*step<=z+extent;j++){
       const dx=i*step-x,dz=j*step-z,u=c*dx-s*dz,v=s*dx+c*dz
-      if(Math.abs(u)<=side+pad&&v>=back-pad&&v<=front+pad)
+      if(Math.abs(u)<=side+pad&&v>=back-pad&&v<=front+pad||extended&&Math.abs(u)<=10+pad&&Math.abs(v-1.06)<=.8+pad)
         include(terrainHeight(settings,i*step,j*step))
     }
   }
@@ -37,7 +37,8 @@ export function foundationPlan(settings,type,x,z){
 const block=new T.BoxGeometry()
 block.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(block.attributes.position.count*3).fill(1),3))
 const transform=new T.Object3D(),tint=new T.Color()
-export function supports(type,preview){
+export function supports(type,preview,aviation){
+  const extended=type==='airfield'&&aviation>=2
   const dock=isShoreBuilding(type)
   const mesh=new T.InstancedMesh(block,preview??finish(dock?'wood':'clay'),dock?36:96)
   mesh.name='ground-support'
@@ -105,10 +106,14 @@ export function supports(type,preview){
   let plan
   mesh.place=(settings,node,point)=>{
     if(!plan||point.x!==plan.x||point.z!==plan.z){
-      plan=foundationPlan(settings,type,point.x,point.z)
+      plan=foundationPlan(settings,type,point.x,point.z,extended)
       mesh.count=0
       if(dock)timber(plan)
       else masonry(plan)
+      if(extended){
+        const depth=plan.level-plan.bottom
+        beam(0,-depth/2,1.06,19.99,depth,1.59,0x645e4f)
+      }
       mesh.instanceMatrix.needsUpdate=true
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
       mesh.computeBoundingSphere()

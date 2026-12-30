@@ -4,9 +4,13 @@
 
 Starte eine neue freie Partie in Epoche X oder später oder entwickle deine Siedlung bis dahin. Wähle einen Bürger und **Flugplatz**. Die Vorschau zeigt, ob Land und Abstand ausreichen. Mit einem Klick legst du den genauen Standort ohne Raster fest. Die Grundkosten betragen 425 Holz. Der Flugplatz hat eine Sichtweite von 3 m. Gebäudevorschriften erhöhen seine Lebenspunkte von 11.000 auf 16.500. Die früheren Verbesserungen für Gebäude gelten für diesen Typ in beiden Profilen nicht.
 
-Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. Der Bauplatzradius von 3,2 m und der verkürzte Bahnausschnitt sind Entscheidungen für das Spielmodell. Der Server prüft die Fläche erneut. Spielstände mit `aviation: 1` enthalten Baustellen und fertige Flugplätze einschließlich der exakten Koordinaten. Ältere Partien, Kampagnen und Spiele mit einer Endepoche vor X behalten ihre bisherigen Regeln.
+Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. In neuen freien Partien mit `aviation: 2` braucht der Hangar 3,2 Einheiten Radius. Die Piste ist 20 Einheiten lang und 1,6 breit. Sie verläuft parallel zur X-Achse, ihre Mitte liegt 1,06 Einheiten südlich vom Baupunkt. Die Markierung zeigt beide Flächen. Bürger können die äußeren Bahnabschnitte überqueren. Der Server prüft auch die Enden auf Hindernisse, Wasser und Kartenrand. Diese Maße sind eine gestalterische Entscheidung. Spielstände mit `aviation: 1` behalten das kurze Rollfeld und den bisherigen Funktionsumfang.
 
-**Der Flugplatz bildet im Freispiel noch keine Flugzeuge aus.** Der [Rust-Kern](../crates/earth-sim/src/aviation.rs) simuliert eine Staffel je Spieler. Der [Browseradapter](../web/aviation.js) betreibt jede Staffel in einer eigenen WASM-Instanz. Für den Flugbetrieb im Freispiel fehlen noch Jägermodelle, Befehle, Sichtfilter, Speicherung der Staffeln und KI.
+## Flugbetrieb
+
+Wähle den fertigen Flugplatz und **Jäger bauen**. Nach der Ausbildung wählst du **Patrouille** und klickst auf ein Ziel an Land oder über Wasser. Mit **Umleiten** änderst du das Ziel. **Rückruf** schickt die Maschine zum Flugplatz. **Staffel aufrüsten** verbessert alle eigenen Jäger. Jede Maschine belegt bereits ab Auftrag einen Bevölkerungsplatz.
+
+Der [Rust-Kern](../crates/earth-sim/src/aviation/matchplay.rs) verwaltet die Staffel je Spieler. Der [Server](../src/flights.js) registriert die fertigen Plätze, wertet Gefechte gleichzeitig aus und gibt nur der eigenen Seite Aufträge und Treibstoffstände aus. Spieler sehen fremde fliegende Maschinen innerhalb ihrer Sicht. Abschüsse geben Bevölkerung frei. Bei sehr langen Partien begrenzt der verfügbare WASM-Puffer weitere Aufträge (#426).
 
 ## Referenzen
 
@@ -29,9 +33,12 @@ Beide Aufrüstungen in XI sind aufeinanderfolgende Schritte. Der Weltraumjäger 
 
 Der Host stellt fertig gebaute Flugplätze mit exakten Weltkoordinaten, Gold und Eisen sowie sichtbare feindliche Kontakte bereit. Eine Ausbildung reserviert einen Stellplatz. Pro Flugplatz läuft ein Auftrag gleichzeitig. Der Kern gibt Treffer an den Host zurück. Im Duell greifen beide Seiten vor der Schadensverteilung an.
 
-Vorläufig gelten ein Start oder eine Landung je Bahn und Takt, Landungen zuerst, bei gleicher Ankunft die frühere Flugzeug-ID zuerst. Der Kern reserviert den direkten Rückweg beim Treibstoffverbrauch. Die Flugzeit einschließlich Rückweg und Wartezeit sowie die Reparatur- und Tankrate kommen aus dem Szenario. Die Browserprobe nutzt 90 Takte, 20 LP und 10 Treibstoffeinheiten pro Takt. Diese Werte, Warteschlangenzeiten, Kurvenflug, Bewegungsmaßstab, Zielpriorität, Projektilflug und Rundung müssen noch im Original gemessen werden. Derzeit bleiben Jäger am Patrouillenziel stehen und Treffer wirken unmittelbar. Trägerflugzeuge, Bomber und Hubschrauber folgen separat in #75.
+Vorläufig gelten ein Start oder eine Landung je Bahn und Takt, Landungen zuerst, bei gleicher Ankunft die frühere Flugzeug-ID zuerst. Der Kern reserviert den direkten Rückweg beim Treibstoffverbrauch. Die Flugzeit einschließlich Rückweg und Wartezeit sowie die Reparatur- und Tankrate kommen aus dem Szenario. Das Freispiel nutzt vorläufig 240 Takte Flugzeit, 20 LP Reparatur und 10 Treibstoffeinheiten pro Takt. Der isolierte Browsertest nutzt 90 Takte Flugzeit. Diese Werte, Warteschlangenzeiten, Kurvenflug, Bewegungsmaßstab, Zielpriorität, Projektilflug und Rundung müssen noch im Original gemessen werden. Derzeit bleiben Jäger am Patrouillenziel stehen und Treffer wirken unmittelbar. Bodenrollen, Absturzanimationen, KI-Flugbefehle, Trägerflugzeuge, Bomber und Hubschrauber folgen separat in #75.
 
 ## Prüfen
+
+- `node --test tests/flights.test.js tests/wing.test.js` prüft Staffelzustände, Abfanggefechte, Umleitung, Verlust des Heimatplatzes und ungültige Speicherstände.
+- `EARTH_URL=http://127.0.0.1:8081 node tests/fighters-live.mjs` prüft zwei getrennte Browserprofile, Sichtkontakt, Schüsse, Rückruf und Wiederbeitritt.
 
 - `node --test tests/airfield*.test.js` prüft beide Baustile, die Baufläche auf Fluss-, Ebenen- und Küstenkarten, Sicht, Kosten, Speicherstände und Replays.
 - `EARTH_URL=http://127.0.0.1:8081 node tests/airfield.mjs` baut über die deutsche und englische Oberfläche und prüft Position, Holz und Lebenspunkte nach einem Wiederbeitritt.
@@ -46,4 +53,4 @@ Vorläufig gelten ein Start oder eine Landung je Bahn und Takt, Landungen zuerst
 | --- | --- |
 | [![Flugplatz am Fluss](bilder/flugplatz/grasbahn.jpg)](bilder/flugplatz/grasbahn.jpg) | [![Flugplatz mit Radarkuppel](bilder/flugplatz/radarkuppel.jpg)](bilder/flugplatz/radarkuppel.jpg) |
 
-In Chromium 151 mit Vulkan auf einer RTX 5070 Ti bei 1280 × 800 erreichten beide Ansichten im separaten Docker-Test je 60 FPS über 60 Bildintervalle. Bei gleichzeitigem Testlauf mit weiteren Browser- und CPU-Tests waren es 20 bzw. 44 FPS. Die Kamera zeigte einen einzelnen Flugplatz mit vier Bürgern. Die Messung erlaubt keine Aussage über große Schlachten.
+Beide Aufnahmen stammen aus Chromium 151 mit ANGLE/Vulkan auf einer RTX 5070 Ti bei 1920 × 1080. Die Messung im lokalen Browser ergab je 60 FPS über 60 Bildintervalle mit vier Bürgern und einem Flugplatz. Daraus lässt sich keine Bildrate für große Schlachten ableiten.

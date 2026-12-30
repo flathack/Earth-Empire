@@ -105,7 +105,7 @@ for(const {object} of cavalry){
   register([object],field(13),field(14),field(15),Array.from({length:6},(_,w)=>kernel.stable_armour(object,w)))
 }
 register([261], null, 17, shock)
-register([5], null, 5, missile) // aircraft target only
+register([72,5,77,8,210,330], null, 5, missile) // aircraft target only
 
 function roundingMode(mode) {
   return mode==='up'?1:mode==='down'?2:mode==='truncate'?3:0

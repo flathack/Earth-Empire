@@ -14,16 +14,18 @@ node --test tests/model-inventory.test.js
 
 | Profil | Objekte | Gebäude | Einheiten inkl. Bootsrefits | Epochenzeilen |
 | --- | ---: | ---: | ---: | ---: |
-| EE | 125 | 25 | 100 | 727 |
-| AoC | 126 | 25 | 101 | 801 |
+| EE | 131 | 25 | 106 | 746 |
+| AoC | 132 | 25 | 107 | 826 |
 
-Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Marinewerft (`navalYard`), [Flugplatz](modelle/README.md#flugplatz) (`airfield`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`), [Jagd-U-Boote](modelle/README.md#jagd-u-boote) (`hunter`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Inventarversion 2 ordnet jeder Stufe einen [Rumpf und ein Wrack](#transportstufen) zu. Die Felder `sharedModel` und `sharedWreck` entfallen. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
+Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Marinewerft (`navalYard`), [Flugplatz](modelle/README.md#flugplatz) (`airfield`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`), [Jagd-U-Boote](modelle/README.md#jagd-u-boote) (`hunter`), [Abfangjäger](modelle/README.md#abfangjäger) (`fighter`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Inventarversion 2 ordnet jeder Stufe einen [Rumpf und ein Wrack](#transportstufen) zu. Die Felder `sharedModel` und `sharedWreck` entfallen. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 
 Für jedes der elf Kriegsschiffe enthält die JSON-Ausgabe die Flottenstufe sowie Modul und Funktion für das fahrende Schiff und sein [Wrack](#wracks-der-kriegsschiffe). Die Tests laden diese Module, erzeugen beide Modelle und prüfen die Zuordnung von Schleuderer, Rudern, Flagge oder Buggeschütz. Die Epochenzeilen zählen mögliche Modelle ab der jeweiligen Freischaltung. Ein vollständiger Eintrag sagt noch nichts über die Qualität der Nahansicht aus.
 
 ## Flugplatz
 
 [Das Modell](../web/airfield.js) baut zuerst die Bahn, dann Hangar und Turm und zuletzt die Signalanlagen auf. Eine eigene Normalenkarte zeigt das gewellte Zinkdach. In Epoche XII wechselt die Grasbahn zur befestigten Bahn. Der Grundriss bleibt gleich. Die [Studioaufnahmen](modelle/README.md#flugplatz) zeigen 5.362 und 5.690 Dreiecke bei 1024 × 1024 Pixeln mit Chromium und SwiftShader. Diese Einzelbilder liefern keine Messung der Bildrate im Spiel.
+
+Die [sechs Jägermodelle](../web/fighter-model.js) verwenden eine Normalenkarte für Blechstöße und Nieten. Die ersten drei haben drehbare Propeller. Die Zuordnung erfolgt über die Stufe, weil in Epoche XI zwei Aufrüstungen möglich sind. Die [Studioaufnahmen](modelle/README.md#abfangjäger) zeigen alle sechs Modelle bei 1024 × 1024 Pixeln mit Chromium und SwiftShader. Eine eigene Absturzanimation fehlt.
 
 ## Belagerungswerkstatt, Rammböcke, Wurfmaschinen und Geschütze
 
@@ -473,6 +475,7 @@ Für den Epochenwechsel lädt [web/view.js](../web/view.js) die Modelle der näc
 | `epoch-variants` | 0 | 0 | Dasselbe Objekt verwendet über mehrere Epochen ein gemeinsames Modell. Epochenspezifische Baustile fehlen. |
 | `upgrade-variants` | 0 | 0 | Fehlende Aufwertungsmodelle |
 | `wreck-model` | 0 | 0 | Fehlende Wracks |
+| `death-animation` | 6 | 6 | Fehlende Absturzanimationen für Abfangjäger |
 
 Alle 25 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder, Hafen, Marinewerft und Flugplatz besitzen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände. Die Positionen stehen in `web/damage-fx.js`. Ein unbekanntes oder nicht zugeordnetes Objekt führt zu einem Fehler und Exitcode 1. Die visuelle Schlachtabnahme, der Vergleich im selben Licht und die Speicher- und Texturmessungen bleiben für #85 offen.
 

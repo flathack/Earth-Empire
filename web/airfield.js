@@ -2,7 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
 
-// A short section of the runway lies across the apron. The arched hangar
+// Revision one retains the short strip. The arched hangar
 // faces +Z, leaving an unobstructed path from its sliding doors to the strip.
 const templates=new Map(),liveries=new Map()
 const {sin,cos,PI}=Math
@@ -75,7 +75,55 @@ function batch(){
   return {add,box,rod,build}
 }
 
-function apron(modern){
+// The long runway stays inside the same 20 × 1.6 strip as the simulation.
+// Put the overruns inside both thresholds and leave a light-free taxi exit.
+const lamp=new T.MeshStandardMaterial({vertexColors:true,emissive:0xffe6aa,emissiveIntensity:.46})
+function runway(b,modern){
+  const {box,add}=b,grit=finish('clay'),z=1.06
+  box(0,-.268,z,20,.664,1.6,0x645e4f,grit)
+  const grass=[0x999757,0xb2a568,0x928850,0xb9a367,0x898c50]
+  for(let i=0;i<20;i++){
+    const x=i-9.5
+    if(modern)box(x,.08,z,.999,.036,1.599,i===0||i===19?0x706d63:[0x525354,0x565758,0x545556][i%3],grit)
+    else for(let j=0;j<5;j++)box(x,.08,z+(j-2)*.32,.999,.036,.32,grass[(j+(i%3===0?2:0))%5],grit)
+  }
+  // Taxi centreline from the hangar, curving into the eastbound lane.
+  box(-.68,.125,.255,.029,.012,.51,amber)
+  add(new T.RingGeometry(.535,.565,24,1,PI,PI/2).rotateX(-PI/2).translate(-.13,.124,.51),amber)
+  for(const s of [-1,1]){
+    for(let i=0;i<8;i++)box(s*8.54,.108,z+(i-3.5)*.148,.54,.014,.078,ivory)
+    for(let i=0;i<2;i++){
+      const dz=(i?1:-1)*.49
+      box(s*6.17,.108,z+dz,.66,.014,.144,ivory)
+      for(let j=0;j<3;j++)box(s*(4.67+j*.17),.108,z+dz,.092,.014,.13,ivory)
+      for(let j=0;j<2;j++)add(new T.BoxGeometry(.61,.013,.047)
+        .rotateY(s*(i?1:-1)*.83).translate(s*(9.26+.44*j),.108,z+dz*.46),amber)
+    }
+    // A row of recessed edge lights, red near each stopway.
+    for(let i=-11;i<=11;i++){
+      const x=i*.88
+      if(s<0&&x> -1.6&&x<.3)continue
+      box(x,.119,z+s*.739,.087,.055,.079,steel)
+      box(x,.16,z+s*.739,.067,.037,.063,Math.abs(i)>10?signal:ivory,lamp)
+    }
+    if(modern){
+      if(s>0)box(0,.108,z+.65,17.85,.012,.026,ivory)
+      else for(const [x,w] of [[-5.22,7.4],[4.58,8.68]])box(x,.108,z-.65,w,.012,.026,ivory)
+    }
+    // 09 / 27, read from each approach. Segment order starts at the top.
+    const digits=s<0?['abcdef','abcdfg']:['abdeg','abc']
+    const bars=[[.274,0],[.137,.103],[-.137,.103],[-.274,0],[-.137,-.103],[.137,-.103],[0,0]]
+    digits.forEach((digit,i)=>{
+      for(const ch of digit){
+        const [u,v]=bars[ch.charCodeAt(0)-97]
+        box(s*(7.58-u),.109,z-s*(v+(i-.5)*.36),v?.27:.055,.013,v?.052:.254,ivory)
+      }
+    })
+  }
+  for(let i=-8;i<=8;i++)box(i*.82,.109,z,.46,.013,.041,ivory)
+}
+
+function apron(modern,extended){
   const b=batch(),{box}=b,grit=finish('clay')
   // Recessed edge drains and separate concrete apron slabs.
   for(let i=0;i<5;i++)for(let j=0;j<3;j++)
@@ -83,6 +131,10 @@ function apron(modern){
       [0xaba897,0xa29f8b,0xb6b1a3][(i+j)%3],grit)
   box(0,.045,.36,4.52,.113,.056,shadow)
   for(let i=0;i<31;i++)box(-2.2+i*.146,.104,.36,.027,.014,.067,silver)
+  if(extended){
+    runway(b,modern)
+    return b.build('airfield-apron')
+  }
   // Vary the wheel tracks on the first generation's dry grass strip.
   const grass=[0x999757,0xb2a568,0x928850,0xb9a367,0x898c50]
   for(let i=0;i<5;i++)box(0,-.045,.56+i*.25,5.25,.285,.25,modern?0x57595a:grass[i],grit)
@@ -203,10 +255,10 @@ function tower(b,modern){
   }
 }
 
-function fieldGear(b){
+function fieldGear(b,extended){
   const {rod,box}=b
   // Fabric tapers and sags towards the tail. Guy wires meet at the swivel.
-  const x=-2.295,z=.416
+  const x=-2.295,z=extended?.14:.416
   rod([x,0,z],[x,1.571,z],.026,steel,.016)
   for(const s of [-1,1])rod([x,1.55,z],[x+.168,1.53,z+s*.132],.009,steel)
   const end=i=>[x+.17+i*.159,1.53-.009*i*i,z+.067*i]
@@ -219,20 +271,20 @@ function fieldGear(b){
   }
 }
 
-function template(modern){
+function template(modern,extended){
   const model=new T.Group(),body=batch(),gear=batch()
   hangar(body,modern)
   tower(body,modern)
-  fieldGear(gear)
-  model.add(apron(modern),body.build('airfield-buildings'),gear.build('airfield-signals'))
+  fieldGear(gear,extended)
+  model.add(apron(modern,extended),body.build('airfield-buildings'),gear.build('airfield-signals'))
   model.userData.mountRadius=3.23
   return model
 }
 
-export function airfieldModel(team,epoch){
-  const modern=epoch>=12
-  if(!templates.has(modern))templates.set(modern,template(modern))
-  const node=templates.get(modern).clone()
+export function airfieldModel(team,epoch,extended=false){
+  const modern=epoch>=12,key=Number(modern)+(extended?2:0)
+  if(!templates.has(key))templates.set(key,template(modern,extended))
+  const node=templates.get(key).clone()
   if(!liveries.has(team)){
     const material=insignia.clone()
     material.color.set(team)
@@ -248,4 +300,30 @@ export function airfieldProgress(node,progress){
     part.visible=progress>start
     part.scale.y=T.MathUtils.smoothstep(progress,start,end)
   }
+}
+
+// Outline the union of the terminal clearance and the concrete strip.
+// Local shape Y points north after the marker's -90° X rotation.
+let outline
+export function markAirfield(marker){
+  if(!outline){
+    function boundary(path,pad){
+      const r=3.2+pad,w=10+pad,top=-.26+pad,bottom=-1.86-pad
+      const a=Math.asin(top/r),b=Math.asin(bottom/r)
+      path.absarc(0,0,r,a,PI-a,false)
+      path.lineTo(-w,top)
+      path.lineTo(-w,bottom)
+      path.absarc(0,0,r,PI-b,2*PI+b,false)
+      path.lineTo(w,bottom)
+      path.lineTo(w,top)
+      path.closePath()
+      return path
+    }
+    const shape=boundary(new T.Shape(),.11)
+    shape.holes.push(boundary(new T.Path(),.015))
+    outline=new T.ShapeGeometry(shape,32)
+  }
+  marker.geometry=outline
+  marker.position.y=.145
+  marker.scale.setScalar(1)
 }

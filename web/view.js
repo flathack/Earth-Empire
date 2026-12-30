@@ -41,7 +41,8 @@ import {workshopDetail} from './siege-workshop.js'
 import {roofDetail} from './lodge.js'
 import {pose,detail,nearQueue} from './people.js'
 import {releaseRig} from './rig.js'
-import {airfieldModel,airfieldProgress} from './airfield.js'
+import {fighterLayer} from './fighter-model.js'
+import {airfieldModel,airfieldProgress,markAirfield} from './airfield.js'
 import {navalYardModel} from './naval-yard.js'
 import {hunterModel,hunterPose} from './hunter-model.js'
 import {fishingModel,dockPose,fishingPose} from './fishing.js'
@@ -53,9 +54,9 @@ import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
 import {fullyVisible,modelLevel,nearWater,needsModelRebuild} from './model-key.js'
 
-function specialModel(e,team,epoch){
+function specialModel(e,team,epoch,aviation){
   const {type,transport,level,warRaft,frigateLevel,ferryLevel}=e
-  if(type==='airfield')return airfieldModel(team,epoch)
+  if(type==='airfield')return airfieldModel(team,epoch,aviation>=2)
   if(type==='boat'&&e.hunter)return hunterModel(e.hunterLevel,team)
   return type==='navalYard'?navalYardModel(team,epoch):
     fishingModel(type,team,transport,level,epoch,warRaft,frigateLevel,ferryLevel)
@@ -124,6 +125,8 @@ export async function view(canvas,map,onRecovered,measure){
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100,climate=0
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
+  const flights=fighterLayer(height,colors,level=>kernel.fighter_stat(level,2))
+  scene.add(flights.root)
   const eruptions=volcanoes(scene,mask,height)
   const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene,32,mask),siteBodies=bodies(scene)
   function loadTerrain(settings){
@@ -195,7 +198,7 @@ export async function view(canvas,map,onRecovered,measure){
       const {x,y,z}=node.position
       const width=(isDepot(e.type)||largeHall(e.type)?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
-      bar.position.set(x,y+(isWonder(e.type)?7:isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:2.1),z)
+      bar.position.set(x,y+(isWonder(e.type)?7:isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:figureTypes.has(e.type)&&!node.userData.rider?1.38:2.1),z)
       bar.scale.set(width,.16*scale,1)
       bar.updateMatrix()
       health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))
@@ -251,6 +254,7 @@ export async function view(canvas,map,onRecovered,measure){
       removeNode(node)
     }
     nodes.clear()
+    flights.sync()
     siteRuins.reset()
     siteWrecks.reset()
     siteBodies.reset()
@@ -357,7 +361,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=specialModel(job.e,colors[job.e.owner],job.epoch)??model(job.e,job.gear,job.epoch,job.heritage)
+        const node=specialModel(job.e,colors[job.e.owner],job.epoch,state.aviation)??model(job.e,job.gear,job.epoch,job.heritage)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -384,6 +388,7 @@ export async function view(canvas,map,onRecovered,measure){
     // A seat change can remove ships from the view without sinking them.
     const sameSeat=viewer>=0&&previous?.players?.findIndex(Boolean)===viewer
     if(!sameSeat||state.tick<previous.tick)siteWrecks.reset()
+    flights.sync(state.aircraft,state.tick,continuous&&sameSeat)
     chartDirty=true
     // Hysteresis prevents whole armies switching detail on a single loss.
     const figures=state.entities.reduce((n,e)=>n+Number(specialist(e.type)||e.type==='soldier'||e.type==='villager'),0)
@@ -445,8 +450,10 @@ export async function view(canvas,map,onRecovered,measure){
       if(needsModelRebuild(old,e,level)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          specialModel(e,colors[e.owner],epoch??3)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
+          specialModel(e,colors[e.owner],epoch??3,state.aviation)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
+        // Keep adult eye level below the house lintel, even for taller variants.
+        if(figureTypes.has(e.type)||animal)node.scale.multiplyScalar(.6)
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.heritage=heritage
         node.userData.owner=e.owner
@@ -462,7 +469,7 @@ export async function view(canvas,map,onRecovered,measure){
         else node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
         node.userData.id=e.id
         if(generated&&isBuilding(e.type)){
-          const base=supports(e.type)
+          const base=supports(e.type,undefined,state.aviation)
           node.add(base)
           base.place(generated,node,e)
         }
@@ -476,6 +483,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
+        if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(e.type==='tree'||minerals.has(e.type)){
           fixResourcePose(node)
@@ -668,19 +676,20 @@ export async function view(canvas,map,onRecovered,measure){
       for(const segment of sections)scene.remove(segment)
       sections.length=0
     }
-    const key=style===undefined?kind:kind+':'+style
+    const key=kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=specialModel({type:kind,level:0},colors[player],epoch??3)??model({type:kind,owner:player,id:0},undefined,epoch??3)
+      const sample=specialModel({type:kind,level:0},colors[player],epoch??3,game.aviation)??model({type:kind,owner:player,id:0},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
         n.castShadow=n.receiveShadow=false
         n.renderOrder=2
       })
-      if(generated)sample.add(supports(kind,ghostMaterial))
+      if(generated)sample.add(supports(kind,ghostMaterial,game.aviation))
       const circle=ring.clone()
       circle.material=ghostMaterial
       circle.scale.setScalar(footprint({type:kind,owner:player}))
+      if(kind==='airfield'&&game.aviation>=2)markAirfield(circle)
       sample.add(circle)
       scene.add(sample)
       if(style!==undefined)sample.userData.previewStyle=style
@@ -770,7 +779,7 @@ export async function view(canvas,map,onRecovered,measure){
       fitWall(sections[i],points[i],game.entities,owner,points)
       if(generated)sections[i].getObjectByName('ground-support').place(generated,sections[i],points[i])
     }
-    const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings).error)||
+    const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation).error)||
       Object.entries(metalPrice(game.players[owner],buildPrice(kind,game.players[owner],game.forts))).some(([key,n])=>game.players[owner][key]<n*points.length)
     ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
   }
@@ -940,6 +949,7 @@ export async function view(canvas,map,onRecovered,measure){
       measure?.('animation')
       const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
       const visualTick=recording?world/100:game.tick+fraction
+      flights.animate(visualTick)
       const prepare=crowded&&nearby.begin(distance,lite)
       figures.length=0
       mounts.length=0

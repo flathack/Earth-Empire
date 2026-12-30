@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {finishesReady} from '/mount-finishes.js'
 import {hunterModel,hunterPose} from '/hunter-model.js'
+import {fighterModel} from '/fighter-model.js'
 import {airfieldModel} from '/airfield.js'
 import {navalYardModel} from '/naval-yard.js'
 import {models,colors} from '/models.js'
@@ -46,12 +47,13 @@ export async function studio(mode){
     }
     const {type,base,age,gear,heritage,level,family,variant=0}=r
     const e={id:variant,owner:0,type,unit:type==='soldier'?base:undefined,x:0,z:0}
-    if(type==='airfield')return airfieldModel(colors[0],age)
+    if(type==='airfield')return airfieldModel(colors[0],age,true)
     if(type==='navalYard'){
       const yard=navalYardModel(colors[0],age)
       dockPose(yard,5)
       return yard
     }
+    if(family==='fighter')return fighterModel(level,colors[0])
     if(family==='hunter'){
       const node=hunterModel(level,colors[0])
       hunterPose(node,e,0,4,false,false)
@@ -107,6 +109,7 @@ export async function studio(mode){
     if(!points.length||!Number.isFinite(span)||span<=0)throw Error('Missing bounds '+r.id)
     const person=r.family==='person'&&size.y>size.z
     camera.position.set(person?.42:1.04,person?.21:.73,1.48).normalize().multiplyScalar(3*span).add(center)
+    if(r.family==='fighter')camera.position.set(1.45,1.56,1.12).normalize().multiplyScalar(3*span).add(center)
     camera.lookAt(center)
     camera.updateMatrixWorld()
     const frame=new T.Box3().setFromPoints(points.map(p=>p.applyMatrix4(camera.matrixWorldInverse)))

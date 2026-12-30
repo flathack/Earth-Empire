@@ -101,6 +101,9 @@ for(const profile of ['EE','AoC']){
       if(unit.frigateLevel!==undefined||unit.hunterLevel!==undefined){
         assert.deepEqual(unit.missing,[])
         assert.ok(unit.animations.includes('sink'))
+      }else if(unit.family==='fighter'){
+        assert.deepEqual(unit.missing,['death-animation'])
+        assert.ok(unit.animations.includes('flight'))
       }else if(unit.family==='vessel'){
         assert.deepEqual(unit.missing.filter(gap=>gap!=='epoch-variants'),[])
         assert.ok(wreckModel(false,0)&&wreckModel(true,0))
@@ -115,12 +118,11 @@ for(const profile of ['EE','AoC']){
       assert.equal(unit.missing.includes('epoch-variants'),false,unit.id)
     }
     assert.equal(first.missing['mount-model'],undefined)
-    assert.equal(first.missing['death-animation'],undefined)
     assert.equal(first.missing['wreck-model'],undefined)
-    assert.deepEqual(first.missing,{})
+    assert.deepEqual(first.missing,{'death-animation':6})
     const text=report(profile)
     assert.match(text,new RegExp('^'+profile+': '+first.summary.objects+' objects'))
-    assert.match(text,/missing: none/)
+    assert.match(text,/missing: death-animation=6/)
     assert.ok(!text.includes('ERROR'))
   })
 
@@ -161,6 +163,24 @@ for(const profile of ['EE','AoC']){
     assert.equal(hulls.size,6)
     assert.equal(wrecks.size,6)
     assert.equal(styles.size,4)
+  })
+
+  test(profile+' airfield maps all six fighters including two in epoch XI',async()=>{
+    const {objects,maxEpoch}=inventory(profile)
+    const fighters=objects.filter(o=>o.family==='fighter')
+    assert.equal(fighters.length,6)
+    for(const [level,from] of [10,11,11,12,13,14].entries()){
+      const plane=fighters.find(o=>o.id==='fighter-'+level)
+      assert.equal(plane.site,'airfield')
+      assert.equal(plane.fighterLevel,level)
+      assert.equal(plane.object,[72,5,77,8,210,330][level])
+      assert.deepEqual(plane.epochs,Array.from({length:maxEpoch-from+1},(_,i)=>from+i))
+      const build=(await import('../'+plane.module))[plane.builder]
+      const model=build(plane.fighterLevel,0x4398cc)
+      assert.equal(model.name,plane.id)
+      assert.equal(!!model.getObjectByName('propeller'),level<3)
+      assert.equal(plane.animations.includes('propeller'),level<3)
+    }
   })
 
   test(profile+' naval yard maps each hunter to the matching hull and wreck',async()=>{
@@ -217,8 +237,8 @@ for(const profile of ['EE','AoC']){
 
 test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
-  assert.match(text,/EE: 125 objects, 25 buildings, 100 units, 727 epoch rows/)
-  assert.match(text,/AoC: 126 objects, 25 buildings, 101 units, 801 epoch rows/)
+  assert.match(text,/EE: 131 objects, 25 buildings, 106 units, 746 epoch rows/)
+  assert.match(text,/AoC: 132 objects, 25 buildings, 107 units, 826 epoch rows/)
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])

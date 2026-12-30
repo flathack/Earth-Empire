@@ -30,7 +30,7 @@ export function setupSettings(lobby, params) {
   lockObservers.checked=teamRoom&&params.get('lockObservers')==='1'
   const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
   mapType.value=['plains','generated'].includes(params.get('mapType'))?params.get('mapType'):'river'
-  for(const [field,labels,fallback] of [[terrainKind,landscapes,1],[mapSize,mapSizes,2]]){
+  for(const [field,labels,fallback] of [[terrainKind,landscapes,1],[mapSize,mapSizes,6]]){
     labels[language].forEach((value,i)=>field.add(new Option(value,i)))
     field.value=params.get(field.name)??String(fallback)
     if(!field.value)field.value=String(fallback)

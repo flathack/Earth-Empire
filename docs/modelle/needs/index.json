@@ -594,25 +594,6 @@
     "triangles": 7864
   },
   {
-    "id": "canvas-fighter",
-    "de": "Doppeldecker",
-    "group": "Flugzeuge",
-    "epoch": "X",
-    "brief": "Kompakte verspannt gebaute Tragflächen und offenes Cockpit hinter dem Sternmotor.",
-    "shape": "plane",
-    "design": [
-      1,
-      0.02,
-      2
-    ],
-    "dimensions": [
-      5.08,
-      1.775,
-      4.219
-    ],
-    "triangles": 6728
-  },
-  {
     "id": "canvas-triplane",
     "de": "Dreidecker",
     "group": "Flugzeuge",
@@ -650,45 +631,6 @@
       7.4
     ],
     "triangles": 7832
-  },
-  {
-    "id": "prop-interceptor",
-    "de": "Propellerabfangjäger",
-    "group": "Flugzeuge",
-    "epoch": "XI",
-    "brief": "Kurze elliptische Flächen, enger Motorvorbau, flacher Kühler und gerahmte Haube.",
-    "shape": "plane",
-    "design": [
-      1,
-      0.1,
-      1
-    ],
-    "dimensions": [
-      5.62,
-      1.506,
-      5.62
-    ],
-    "triangles": 4840
-  },
-  {
-    "id": "prop-escort",
-    "de": "Begleitjäger",
-    "group": "Flugzeuge",
-    "epoch": "XI",
-    "brief": "Langgestreckte Motorhaube und zwei abwerfbare Flügeltanks.",
-    "shape": "plane",
-    "design": [
-      1,
-      0.04,
-      1,
-      "pods"
-    ],
-    "dimensions": [
-      5.62,
-      1.506,
-      5.62
-    ],
-    "triangles": 6304
   },
   {
     "id": "prop-strike",
@@ -890,26 +832,6 @@
     "triangles": 4324
   },
   {
-    "id": "jet-intercept",
-    "de": "Überschalljäger",
-    "group": "Flugzeuge",
-    "epoch": "XII",
-    "brief": "Zwei Triebwerke, gepfeilte Flächen und doppelte Seitenflosse.",
-    "shape": "plane",
-    "design": [
-      2,
-      0.6,
-      1,
-      "jet"
-    ],
-    "dimensions": [
-      5.62,
-      1.352,
-      5.6
-    ],
-    "triangles": 4324
-  },
-  {
     "id": "jet-support",
     "de": "Erdkampfflugzeug",
     "group": "Flugzeuge",
@@ -1010,26 +932,6 @@
     "triangles": 3424
   },
   {
-    "id": "delta-air",
-    "de": "Digitaler Abfangjäger",
-    "group": "Flugzeuge",
-    "epoch": "XIII",
-    "brief": "Kleiner Deltaflügel und kurze Vorflügel, ein Haupttriebwerk.",
-    "shape": "plane",
-    "design": [
-      1,
-      0.85,
-      1,
-      "delta"
-    ],
-    "dimensions": [
-      5.62,
-      1.352,
-      5.6
-    ],
-    "triangles": 4108
-  },
-  {
     "id": "delta-strike",
     "de": "Digitaler Jagdbomber",
     "group": "Flugzeuge",
@@ -1108,26 +1010,6 @@
       3.464
     ],
     "triangles": 3904
-  },
-  {
-    "id": "nano-air",
-    "de": "Nanojäger",
-    "group": "Flugzeuge",
-    "epoch": "XIV",
-    "brief": "Zugespitzte helle Schale mit schmaler Kabine und zwei flachen Düsen.",
-    "shape": "plane",
-    "design": [
-      2,
-      1.08,
-      1,
-      "nano"
-    ],
-    "dimensions": [
-      5.746,
-      1.352,
-      5.803
-    ],
-    "triangles": 4348
   },
   {
     "id": "nano-strike",

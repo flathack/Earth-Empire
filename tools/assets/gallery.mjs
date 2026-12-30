@@ -17,7 +17,15 @@ const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwur
   r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
 const purpose=r=>{
   if(r.glb)return ''
-  if(r.family==='airfield')return 'Hangar mit beweglichen Toren, Kontrollturm und Rollfeld. Bahnachse und Hangarausfahrt markieren. Bauphasen und beschädigte Teile getrennt liefern.'
+  if(r.family==='airfield')return 'Hangar mit beweglichen Toren und Kontrollturm. Piste 20 × 1,6 entlang X bei Z = 1,06. Hangarausfahrt frei halten. Bauphasen und beschädigte Teile getrennt liefern.'
+  if(r.family==='fighter')return [
+    'Zwei verspannt montierte Tragflächen und Sternmotor mit Zweiblattpropeller.',
+    'Elliptische Flügel, schmale Motorhaube und Dreiblattpropeller.',
+    'Langer Motorvorbau, Bauchluftkühler und Vierblattpropeller.',
+    'Gepfeilte Flügel, paarige Triebwerke und zwei fast senkrechte Seitenflossen.',
+    'Deltaflügel mit Vorflügeln und zwei nach außen geneigten Seitenflossen.',
+    'Flacher Rumpf mit breitem Flügelansatz und zwei flach geneigten Leitflächen.',
+  ][r.level]+' Nase nach +Z. Schwerpunkt und '+(r.level<3?'Propellerachse markieren. Propeller separat liefern.':'Schubachsen markieren. Düsen separat liefern.')
   if(r.family==='hunter')return [
     'Schmaler Küstenrumpf, offener Turm und Deckgeschütz.',
     'Gerundeter Druckkörper mit Tiefenrudern, schlankem Turm und Heckschraube.',

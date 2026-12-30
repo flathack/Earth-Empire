@@ -11,6 +11,7 @@ import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {buildBlock,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
 import {memberPanel} from './members.js'
+import {flightPanel,flightSummary,flightButtons,canDispatch} from './flight-hud.js'
 import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
 import {teamSignals} from './signals.js'
@@ -206,10 +207,22 @@ const teams=teamRoom(room,packet=>{
 actionHelp($('actions'),$('action-help'))
 const showQueue=productionQueue($('production-queue'),lang)
 const productionDeck=productionButtons(reason=>t(errors[reason]),names,lang)
+let flightTarget=null,updateFlights=null
+function aimFlight(base,id){
+  if(base===null){
+    if(flightTarget)notice('')
+    flightTarget=null
+    return
+  }
+  signals.cancel()
+  flightTarget={base,id}
+  notice((lang==='de'?'Jäger #':'Fighter #')+(id+1)+(lang==='de'?' · Patrouillenziel anklicken · Esc zum Abbrechen':' · Click patrol destination · Esc to cancel'),0)
+}
 const metalLabels=[]
 if(scene)sightButton($('sight-mode'),lang,scene.sightMode)
 const signals=teamSignals({lang,scene,sound,notice,
   prepare(){
+    aimFlight(null)
     cancelLanding()
     endGesture()
     building=false
@@ -505,7 +518,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     const bonus=palisadesArmor(game,e)
     if(bonus)$('info').textContent+=' · '+palisadesLabel(lang,bonus)
   }
-  if(e?.type==='airfield'&&e.owner===player&&!e.buildLeft)
+  if(game.aviation!==2&&e?.type==='airfield'&&e.owner===player&&!e.buildLeft)
     $('info').textContent+=lang==='de'?' · Flugzeuge noch nicht verfügbar':' · Aircraft not yet available'
   if(e?.type==='navalYard'&&e.owner===player&&!e.buildLeft)
     $('info').textContent+=' · '+yardStatus(game.submarines)
@@ -644,6 +657,9 @@ function refresh(){
   const zones=moraleZones(game.entities.filter(e=>e.owner===player),game.settings.moraleMode)
   scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]
+  const flight=units.length===1&&e.owner===player&&!observer()&&!replay.active()&&game.winner==null&&!p.resigned?
+    flightPanel(game,e):null
+  if(flightTarget&&(flight?.base!==flightTarget.base||!canDispatch(flight,flightTarget.id)))aimFlight(null)
   const next=advancement(p,game.settings)
   const {byId}=catalogue(game.settings.profile)
   const unit=byId.get(e?.unit)
@@ -709,6 +725,7 @@ function refresh(){
     $('info').textContent='♥ '+sum('hp')+' / '+sum('maxHp')+(lang==='de'?' gesamt':' total')
     progress.hidden=true
   }else selectionInfo(e,p,zones,job,jobName,progress)
+  if(flight)$('info').textContent+=flightSummary(flight,lang,progress)
   const estimate=$('repair-estimate')
   const summary=units.length===1&&repairSummary(e,1)
   estimate.hidden=!summary
@@ -755,15 +772,17 @@ function refresh(){
   }):[]
   const palisades=e?.owner===player&&ids.length===1&&!e.buildLeft&&palisadesAvailable(game,e)
   const readyPalisades=palisades&&palisadesReady(p.palisadeCasts,game.tick)
-  const signature=[readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
     productionDeck.update(p,e?.queue?.length)
+    updateFlights?.(flight,p)
     return
   }
   invocationButtons.clear()
   productionDeck.clear()
+  updateFlights=null
   metalLabels.length=0
   previous=signature
   const actions=$('actions');actions.replaceChildren()
@@ -925,6 +944,10 @@ function refresh(){
     action('cancel',t('Bau abbrechen')+' · '+shortcut('abandon',t),()=>send('abandon'))
     return
   }
+  if(flight){
+    updateFlights=flightButtons(flight,lang,names,action,send,aimFlight,free)
+    updateFlights(flight,p)
+  }
   if(palisades){
     const button=action('palisades',palisadesAction(lang),
       ()=>send('palisades',{version:1}),'wall')
@@ -971,7 +994,7 @@ function refresh(){
     if(game.wonders&&kernel.wonder_unlocked(game.settings.startEpoch,p.epoch))
       action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
     if(kernel.airfield_available(game.aviation??0,p.epoch,game.settings.profile==='AoC')&&units.every(u=>u.type==='villager'))
-      build('airfield',airfieldHint)
+      build('airfield',game.aviation===2?(lang==='de'?'Auf freiem Land bauen · Jäger bauen und aufrüsten':'Build on open land · Build and upgrade fighters'):airfieldHint)
     if(game.fishing===1&&hasWater(game.settings)&&units.every(u=>u.type==='villager')){
       if(p.epoch>=2)build('dock')
       if(kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC'))build('navalYard',yardHint(game.submarines))
@@ -1232,6 +1255,7 @@ function connect(){
     }
   })
   ws.onclose=e=>{
+    aimFlight(null)
     cancelLanding()
     signals.hide()
     sound.sync(null,player)
@@ -1419,6 +1443,7 @@ canvas.addEventListener('webglcontextlost',()=>{
   cancelLanding()
   signals.cancel()
   endGesture()
+  aimFlight(null)
   if(building||rallySite)notice('')
   building=false
   rallySite=null
@@ -1472,6 +1497,15 @@ canvas.onpointerup=e=>{
   endGesture()
   const hit=scene.pick(x,y),target=game.entities.find(t=>t.id===hit.id)
   if(e.button===2&&(observer()||replay.active()))return
+  if(flightTarget){
+    const {id,base}=flightTarget
+    aimFlight(null)
+    if(e.button===0&&ids.length===1&&ids[0]===base&&Number.isFinite(hit.x)&&Number.isFinite(hit.z)){
+      send('dispatch',{ids:[base],plane:id,x:hit.x,z:hit.z})
+      scene.confirm(hit,'move')
+    }
+    return
+  }
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
     const kind=building;building=false;scene.preview(null);notice('')
@@ -1610,7 +1644,7 @@ window.addEventListener('blur',resetInput)
 document.addEventListener('visibilitychange',resetInput)
 window.addEventListener('keydown',e=>{
   if(graphicsLost||document.querySelector('dialog[open]'))return
-  if(e.key==='Escape'&&game?.winner==null){cancelLanding();signals.cancel();endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
+  if(e.key==='Escape'&&game?.winner==null){aimFlight(null);cancelLanding();signals.cancel();endGesture();rallySite=null;building=false;scene.preview(null);notice('')}
   if(!game)return
   const code=gameKey(e)
   if(!code)return

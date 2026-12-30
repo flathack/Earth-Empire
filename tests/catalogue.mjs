@@ -11,8 +11,8 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 25 buildings, 96 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 25 buildings, 97 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 25 buildings, 102 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 25 buildings, 103 units, 98 technologies, 15 ages/)
 // These independent fixtures catch accidental changes shared by the Rust
 // auditor and the WASM-backed projection, in particular the AT currency swap.
 for(const cat of source){
@@ -21,6 +21,15 @@ for(const cat of source){
   assert.equal(field.family,3)
   assert.equal(field.from,10)
   assert.deepEqual(field.price,{wood:425})
+  const fighters=cat.units.filter(u=>u.site==='airfield')
+  assert.equal(fighters.length,6)
+  for(const [level,[object,from,cost]] of [
+    [72,10,0],[5,11,60],[77,11,60],[8,12,65],[210,13,70],[330,14,75],
+  ].entries()){
+    assert.deepEqual(fighters[level],{id:'fighter-'+level,site:'airfield',object,family:5,
+      from,to:cat.profile==='EE'?14:15,price:{gold:100,iron:100},ticks:100,
+      previous:fighters[level-1]?.id,upgrade:level?{price:{gold:cost,iron:cost},ticks:120}:undefined})
+  }
   const yard=cat.buildings.find(b=>b.id==='navalYard')
   assert.equal(yard.object,65)
   assert.equal(yard.family,3)
@@ -100,6 +109,14 @@ const ferry=(cat,level=5)=>cat.units.find(u=>u.id===(level?'transport-'+level:'t
 const yard=c=>c.buildings.find(b=>b.id==='navalYard')
 function airfield(c){return c.buildings.find(b=>b.id==='airfield')}
 const cases=[
+  [c=>c.version=7,/unsupported/],
+  [c=>c.units=c.units.filter(u=>u.id!=='fighter-5'),/missing fighter/],
+  [c=>hull(c,'fighter-0').family=7,/invalid fighter/],
+  [c=>hull(c,'fighter-1').from--,/invalid fighter/],
+  [c=>hull(c,'fighter-2').upgrade.price.gold++,/invalid fighter/],
+  [c=>hull(c,'fighter-3').price.wood=1,/invalid fighter/],
+  [c=>hull(c,'fighter-4').upgrade.ticks++,/invalid fighter/],
+  [c=>{delete hull(c,'fighter-2').previous;delete hull(c,'fighter-2').upgrade},/invalid fighter/],
   [c=>c.version=6,/unsupported/],
   [c=>c.buildings=c.buildings.filter(b=>b.id!=='airfield'),/invalid airfield/],
   [c=>airfield(c).price.wood++,/invalid airfield/],

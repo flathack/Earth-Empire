@@ -16,6 +16,8 @@ const labels={
   stable:'Stall',siege:'Belagerungswerkstatt',barracks:'Kaserne',archery:'Bogenschießplatz',
   farm:'Feld',granary:'Kornspeicher',temple:'Tempel',hospital:'Hospital',university:'Universität',
   town:'Stadtzentrum',capital:'Hauptstadt',villager:'Bürger',priest:'Priester',prophet:'Prophet',
+  'fighter-0':'Doppeldecker','fighter-1':'Propellerabfangjäger','fighter-2':'Begleitjäger',
+  'fighter-3':'Überschalljäger','fighter-4':'Digitaler Abfangjäger','fighter-5':'Nanojäger',
   boat:'Fischerboot',...Object.fromEntries([...frigateLabels,...ferryLabels,...hunterLabels].map(o=>[o.id,o.de]))
 }
 const numbers='– I II III IV V VI VII VIII IX X XI XII XIII XIV XV'.split(' ')
@@ -28,12 +30,12 @@ export function liveModels(){
   for(const entry of aoc.objects){
     const {id,family,epochs,kind,object,animations,states}=entry
     const unit=roster.get(id),mount=isMounted(id)
-    const level=entry.frigateLevel??entry.ferryLevel??entry.hunterLevel??Number(id.split('refit-')[1]??0)
+    const level=entry.frigateLevel??entry.ferryLevel??entry.hunterLevel??entry.fighterLevel??Number(id.split('refit-')[1]??0)
     const de=labels[id]??wonders[id]?.[2]??unit?.de??(id.startsWith('boat-refit-')?'Fischerboot · Ausbau '+level:null)
     assert.ok(de,id)
     const ship=entry.site==='dock'||entry.site==='navalYard'
     const group=family==='wonder'?'Weltwunder':family==='fort'?'Befestigungen':kind==='building'?'Gebäude':
-      ship?'Schiffe':mount?'Reiter und Gespanne':family!=='person'?'Geschütze und Belagerung':
+      ship?'Schiffe':family==='fighter'?'Flugzeuge':mount?'Reiter und Gespanne':family!=='person'?'Geschütze und Belagerung':
       !unit?'Siedler und Religion':entry.site==='archery'?'Fernkämpfer':'Infanterie'
     const styles=new Map()
     const styleFor=kind==='building'||family==='person'||family==='vessel'||family==='transport'&&!level?
@@ -44,7 +46,7 @@ export function liveModels(){
       styles.get(style).push(n)
     }
     for(const [style,ages] of styles)for(let variant=0;variant<(id==='house'?3:1);variant++){
-      const type=ship?'boat':kind==='building'||!unit?id:'soldier'
+      const type=ship?'boat':family==='fighter'?'fighter':kind==='building'||!unit?id:'soldier'
       const key=id+(styles.size>1?'-s'+style:'')+(id==='house'?'-v'+(variant+1):'')
       rows.push({id:key,base:id,de:de+(id==='house'?' · Variante '+(variant+1):''),object,group,
         profile:ids.has(id)?'EE + AoC':'AoC',epoch:span(ages),age:ages[0],variant,type,level,family,

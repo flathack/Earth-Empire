@@ -273,6 +273,49 @@ impl Catalogue {
         Ok(())
     }
 
+    fn check_fighters(&self, max: u8) -> Result<(), String> {
+        let planes: BTreeMap<_, _> = self
+            .units
+            .iter()
+            .filter(|u| u.site.0 == "airfield")
+            .map(|u| (u.id.0.as_str(), u))
+            .collect();
+        let price = |each| Cost {
+            gold: each,
+            iron: each,
+            ..Default::default()
+        };
+        let mut previous = None;
+        for level in 0..6 {
+            let stat = |field| earth_sim::aviation::fighter_stat(level, field);
+            let id = format!("fighter-{level}");
+            let plane = planes
+                .get(id.as_str())
+                .ok_or_else(|| format!("missing fighter {id}"))?;
+            let valid_upgrade = match &plane.upgrade {
+                None => level == 0,
+                Some(step) => level > 0 && step.price == price(stat(11)) && step.ticks == stat(12),
+            };
+            if u32::from(plane.object.0) != stat(0)
+                || plane.family.0 != 5
+                || u32::from(plane.from) != stat(1)
+                || plane.to != max
+                || plane.price != price(stat(9))
+                || plane.ticks != stat(10)
+                || plane.cargo.is_some()
+                || plane.previous.as_ref() != previous
+                || !valid_upgrade
+            {
+                return Err(format!("invalid fighter {id}"));
+            }
+            previous = Some(&plane.id);
+        }
+        if planes.len() != 6 {
+            return Err("invalid fighter count".into());
+        }
+        Ok(())
+    }
+
     fn check_hunters(&self, max: u8) -> Result<(), String> {
         let yard: BTreeMap<_, _> = self
             .units
@@ -381,7 +424,7 @@ impl Catalogue {
             Profile::EE => (14, 55),
             Profile::AoC => (15, 60),
         };
-        if self.version != 7
+        if self.version != 8
             || self.ages.len() != max as usize
             || self.units.is_empty()
             || self.research.is_empty()
@@ -945,6 +988,7 @@ impl Catalogue {
         self.check_ferries(max)?;
         self.check_frigates(max)?;
         self.check_hunters(max)?;
+        self.check_fighters(max)?;
         let boat = self
             .units
             .iter()
