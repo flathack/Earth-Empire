@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 
 export function campOf(winner,mode){
-  if(winner===null)return null
+  if(winner===null||winner===-1)return null
   return mode==='swapped'?1-winner:winner
 }
 
@@ -36,7 +36,8 @@ export function summarizeTriples(triples){
     normalSeat1:0,swappedSeat1:0,reverseSeat1:0,
     normalCamp1:0,swappedCamp1:0,reverseCamp1:0,
     sameCampNormalSwapped:0,flippedCampNormalSwapped:0,
-    swappedMatchesReverseCamp:0,swappedMatchesReverseTick:0,
+    swappedReverseDecided:0,swappedMatchesReverseCamp:0,swappedMatchesReverseTick:0,
+    swappedReverseBothLimited:0,swappedReverseBothDrawn:0,swappedReverseMixed:0,
     flippedTowardSeat1:0,flippedTowardSeat0:0,
     rejectedTotal:0,
     replayChecked:0,
@@ -59,7 +60,7 @@ export function summarizeTriples(triples){
       stats.rejectedTotal+=Object.values(m.rejected??{}).reduce((a,b)=>a+b,0)
       if(m.replayOk)stats.replayChecked++
     }
-    if(normal.winner!==null){
+    if(normal.camp!==null){
       stats.decidedNormal++
       if(normal.winner===1)stats.normalSeat1++
       if(normal.camp===1)stats.normalCamp1++
@@ -101,12 +102,12 @@ export function summarizeTriples(triples){
         if(normal.camp===camp)stats.byHemisphere[h].wins++
       }
     }
-    if(swapped.winner!==null){
+    if(swapped.camp!==null){
       stats.decidedSwapped++
       if(swapped.winner===1)stats.swappedSeat1++
       if(swapped.camp===1)stats.swappedCamp1++
     }
-    if(reverse.winner!==null){
+    if(reverse.camp!==null){
       stats.decidedReverse++
       if(reverse.winner===1)stats.reverseSeat1++
       if(reverse.camp===1)stats.reverseCamp1++
@@ -121,8 +122,14 @@ export function summarizeTriples(triples){
         if(normal.winner===0&&swapped.winner===0)stats.flippedTowardSeat0++
       }
     }
-    if(swapped.camp===reverse.camp)stats.swappedMatchesReverseCamp++
-    if(swapped.tick===reverse.tick)stats.swappedMatchesReverseTick++
+    // A shared time limit is neither a winning camp nor a victory time.
+    if(swapped.camp!==null&&reverse.camp!==null){
+      stats.swappedReverseDecided++
+      if(swapped.camp===reverse.camp)stats.swappedMatchesReverseCamp++
+      if(swapped.tick===reverse.tick)stats.swappedMatchesReverseTick++
+    }else if(swapped.winner===null&&reverse.winner===null)stats.swappedReverseBothLimited++
+    else if(swapped.winner===-1&&reverse.winner===-1)stats.swappedReverseBothDrawn++
+    else stats.swappedReverseMixed++
   }
   return stats
 }

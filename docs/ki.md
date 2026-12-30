@@ -536,24 +536,28 @@ Der Befund spricht für einen Einfluss der Reihenfolge. Die 54 Paare stammen von
 
 ### Getrennte Faktorenanalyse über 18 Startwerte (#218)
 
-Auf dem aktuellen Regelstand (ohne `ISLAND_BASELINE`, 324 vollständige Duelle mit `startEpoch: 3`, `stock: 'river'`, Limit 36.000 Takte) trennt [island-bias.mjs](../tools/island-bias.mjs) alle fünf Faktoren über die sechs bisherigen Startwerte (`17, 42, 73, 89, 137, 211`) und zwölf unabhängige Startwerte (`11, 23, 29, 31, 37, 53, 61, 67, 79, 97, 101, 193`), jeweils in den drei Modi `normal`, `swapped` (Besitzertausch vor erster Sicht) und `reverse` (umgekehrte Sitzreihenfolge in der KI-Schleife):
+Die [Studie](../tools/island-bias.mjs) umfasst 324 KI-Duelle in beiden Profilen und drei Schwierigkeitsstufen. Sie verwendet `startEpoch: 3`, `stock: 'river'` und ein Limit von 36.000 Takten. Zu den sechs bisherigen Startwerten (17, 42, 73, 89, 137, 211) kommen zwölf weitere (11, 23, 29, 31, 37, 53, 61, 67, 79, 97, 101, 193). Je Kombination gibt es einen regulären Lauf, einen Besitzertausch vor der ersten Sicht und einen Lauf mit umgekehrter KI-Reihenfolge bei unverändertem Besitz. Die Karten selbst bleiben gleich.
 
 ```sh
 node tools/island-bias.mjs --workers 12 --limit 36000 --out docs/bench/island-bias-218.jsonl
 node --test tests/island-bias.test.js
 ```
 
-Alle **324 Replays** in [island-bias-218.jsonl](bench/island-bias-218.jsonl) stimmten bitgenau mit dem Endzustand überein. Auf den sechs bisherigen Startwerten traten **0** Befehlsablehnungen auf; auf den zwölf zusätzlichen Startwerten wurden insgesamt **19** `gather`-Aufträge als `gatherFull` abgewiesen (ausschließlich auf Startwert 29 in `normal` und Startwert 193 in `swapped`/`reverse`).
+Die [Rohdaten](bench/island-bias-218.jsonl) melden für alle 324 Wiederholungen dieselbe Prüfsumme wie beim jeweiligen Endzustand. Für Startwert 17 wurden alle 18 Läufe nach dem Brückenport e86cdd8 separat wiederholt. Alle Messfelder einschließlich Prüfsummen stimmten überein. 294 der 324 Duelle endeten mit einem Sieger. 30 erreichten das Zeitlimit. Von 19 abgelehnten Sammelaufträgen (`gatherFull`) entfielen alle auf Startwert 29 im regulären Lauf oder 193 bei Tausch und umgekehrter Reihenfolge.
+
+Die Spalte „Tausch = Reverse“ vergleicht Siegerlager und Endtakt jeweils nur bei zwei entschiedenen Läufen. Elf Paare erreichten beidseitig das Zeitlimit, davon vier auf bisherigen und sieben auf zusätzlichen Karten. Die Mediane beziehen sich auf entschiedene reguläre Partien.
 
 | Stichprobe | Paare | Entschieden (Norm / Tausch / Rev) | Platz 2 normal | Platz 2 nach Tausch | Gleiches Lager (Norm vs. Tausch) | Tausch = Reverse (Lager / Takt) | Median Dauer (Norm) | Median Nahrung Sieger / Verlierer | Median Mineralien Außenlager Sieger / Verlierer |
 | --- | ---: | --- | ---: | ---: | ---: | --- | ---: | --- | --- |
-| 6 bisherige Startwerte | 36 | 36 / 32 / 32 | **28/36 (77,8 %)** | 11/32 (34,4 %) | 26 | 36/36 · 35/36 | 13.335 | 8.920,5 / 7.245 | 6.670 / 5.970 |
-| 12 unabhängige Startwerte | 72 | 64 / 65 / 65 | **32/64 (50,0 %)** | 35/65 (53,8 %) | 44 | 72/72 · 71/72 | 15.633 | 10.875 / 8.165 | 6.120 / 6.420 |
-| Alle 18 Startwerte | 108 | 100 / 97 / 97 | 60/100 (60,0 %) | 46/97 (47,4 %) | 70 | **108/108 · 106/108** | 15.349,5 | 9.725 / 7.740 | 6.350 / 6.285 |
+| 6 bisherige Startwerte | 36 | 36 / 32 / 32 | **28/36 (77,8 %)** | 11/32 (34,4 %) | 26 | 32/32 · 31/32 | 13.335 | 8.920,5 / 7.245 | 6.670 / 5.970 |
+| 12 unabhängige Startwerte | 72 | 64 / 65 / 65 | **32/64 (50,0 %)** | 35/65 (53,8 %) | 44 | 65/65 · 64/65 | 15.633 | 10.875 / 8.165 | 6.120 / 6.420 |
+| Alle 18 Startwerte | 108 | 100 / 97 / 97 | 60/100 (60,0 %) | 46/97 (47,4 %) | 70 | **97/97 · 95/97** | 15.349,5 | 9.725 / 7.740 | 6.350 / 6.285 |
 
-1. **Spieler-ID vs. Befehlsreihenfolge:** Über alle **108 Paare** lieferte `swapped` in **108 von 108 Fällen** exakt dasselbe Siegerlager und in **106 von 108 Fällen** exakt denselben Endtakt wie `reverse` (nur Sitzreihenfolge umgedreht, Besitzer unverändert). Eine eigenständige Bevorzugung der Spieler-ID (`0` vs. `1`) existiert nicht. Die Befehls- und Objekt-ID-Reihenfolge ab Takt 0 kippte 26 von 96 beidseitig entschiedenen Paaren (16 zugunsten Platz 2, 10 zugunsten Platz 1; auf den 12 unabhängigen Startwerten 11 zu 9).
-2. **Kein allgemeiner Platz-2-Vorteil auf unabhängigen Startwerten:** Der bisherige 28/36-Überhang auf den sechs Startwerten verschwindet auf zwölf unabhängigen Startwerten vollständig (**32 von 64 = 50,0 %** regulär, 35 von 65 nach Tausch).
-3. **Kartenausrichtung & 90°-Startrotation als Hauptursache:** In [resources.rs](../crates/earth-sim/src/terrain/resources.rs) erhält Platz 0 die Startrotation `rotation % 4`, Platz 1 dagegen `(rotation + 1) % 4` — also eine **90°-Drehung**, während die beiden Inseln 180° gegenüberliegen (`t1 = -t0`). Dadurch steht auf **18 von 18 Karten** stets ein Lager quer zum Ufer (`flank`), während das andere seine Bürger nach außen (`outward`, Wald zum Hafen) oder nach innen (`inward`) richtet. Über alle 197 entschiedenen `normal`- und `swapped`-Partien ergibt sich ein Gefälle von **45,8 Prozentpunkten**:
+**Befehlsreihenfolge und Spieler-ID.** Beim Tausch und bei umgekehrter Reihenfolge gewann in allen 97 entschiedenen Paaren dasselbe physische Lager. Bei zwei Paaren unterschied sich der Endtakt (EE, schwer, Startwerte 37 und 73). Zwischen regulärem Lauf und Tausch wechselte das Siegerlager in 26 von 96 beidseitig entschiedenen Paaren. Davon gewann Platz 2 beide Läufe in 16 Paaren und Platz 1 in zehn.
+
+**Startplatz.** Auf den sechs bisherigen Karten gewann Platz 2 regulär 28 von 36 entschiedenen Partien. Auf den zwölf zusätzlichen Karten waren es 32 von 64, nach Tausch 35 von 65. Der Unterschied zwischen den Stichproben spricht dafür, weitere Karten zu untersuchen.
+
+**Ausrichtung.** Der [Generator](../crates/earth-sim/src/terrain/resources.rs) dreht die beiden Startlager um 90° gegeneinander. Die Inseln liegen einander um 180° versetzt gegenüber. Auf allen 18 Karten steht ein Lager quer zur Richtung zur Kartenmitte. Das andere Lager weist nach außen oder innen. Über die 197 entschiedenen regulären und getauschten Partien ergibt sich folgender Zusammenhang.
 
 | Ausrichtung des Startlagers (Bürger relativ zum Uferstrahl) | Siege (normal) | Siege (normal + swapped) | Siegquote (normal + swapped) |
 | --- | ---: | ---: | ---: |
@@ -561,9 +565,9 @@ Alle **324 Replays** in [island-bias-218.jsonl](bench/island-bias-218.jsonl) sti
 | `inward` (Bürger Richtung Hafen) | 18 / 30 | **33 / 56** | **58,9 %** |
 | `flank` (Bürger und Wald quer zum Ufer) | 30 / 100 | **58 / 197** | **29,4 %** |
 
-4. **Bauplatzsuche & Abholpunkt:** Alle 36 Lager der 18 Karten fanden ihren Hafen- und Sammelpunkt im ersten Suchversuch (`attempt = 0`). Die `side`-Richtung (`town.z < 0 ? -1 : 1`) in [sites.rs](../crates/earth-sim/src/terrain/sites.rs) zeigte nur eine geringe Abweichung (`negZ` 35/64 vs. `posZ` 29/64, `zeroZ` 36/72). Dagegen korrelieren die aus der günstigeren Startrotation folgenden Meilensteine klar mit dem Sieg: schneller fertiggestellte zweite Kaserne **60/98** (auf den 12 unabhängigen Karten **42/62 = 67,7 %**), früheres Epoche-IV-Timing **60/96** (**42/60 = 70,0 %**) und erste Anlandung **59/92 (64,1 %)**, während ein bloß früher fertiger Hafen nur in **38/100** Fällen gewann.
+**Bauplätze und Abholpunkt.** Bei allen 36 Lagern fand die Suche im ersten Versuch einen Hafen und einen Sammelpunkt. In den entschiedenen regulären Partien gewann das Lager mit der früheren zweiten Kaserne in 60 von 98 vergleichbaren Fällen, das mit dem früheren Epochenwechsel in 60 von 96 und das mit der ersten Landung in 59 von 92. Der früher fertige Hafen war in 38 von 100 Fällen auf der Siegerseite.
 
-Der ursprüngliche Platz-2-Überhang war damit eine Stichprobenfolge der 90°-Startrotation auf sechs festen Karten (viermal `flank` für Lager 0 gegen `inward`/`outward` für Lager 1). Generator und bestehende Karten bleiben unverändert, um gespeicherte Karten und Replay-Prüfsummen nicht zu brechen; eine symmetrische 180°-Startrotation wäre ggf. über eine neue Kartenrevision zu versionieren.
+**Offene Gegenprobe.** Die Startrotation hängt mit den Siegen zusammen. Sie wurde auf keiner Karte unabhängig vom Gelände verändert. Der Besitzertausch spiegelt die Geometrie nicht. Um den Einfluss der Rotation von Ressourcenwegen, Bauplatzsuche und Abholpunkt zu trennen, muss die Gegenprobe diese Faktoren auf derselben Karte einzeln verändern. Generator und bestehende Replays bleiben unverändert.
 
 ## Längere Inselduelle nach dem Kasernenausbau
 

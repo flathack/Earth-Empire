@@ -25,16 +25,21 @@ test('recorded #218 small-island bias study separates seat, order and starter ro
   const original=summarizeTriples(rows.filter(r=>r.group==='original'))
   const extra=summarizeTriples(rows.filter(r=>r.group==='extra'))
 
-  // Every single one of the 324 matches passed full replay checksum verification.
+  // Check recorded replay outcomes without rerunning the matches.
   assert.equal(all.replayChecked,324)
   assert.equal(original.pairs,36)
   assert.equal(extra.pairs,72)
   assert.equal(original.rejectedTotal,0)
   assert.equal(all.rejectedTotal,19)
 
-  // Player-ID has zero independent effect: swapped matches reverse camp in 108/108 pairs.
-  assert.equal(all.swappedMatchesReverseCamp,108)
-  assert.equal(all.swappedMatchesReverseTick,106)
+  assert.equal(all.swappedReverseBothLimited,11)
+  assert.equal(all.swappedReverseBothDrawn,0)
+  assert.equal(all.swappedReverseMixed,0)
+  assert.equal(all.swappedReverseDecided,97)
+  assert.equal(all.swappedMatchesReverseCamp,97)
+  assert.equal(all.swappedMatchesReverseTick,95)
+  assert.equal(original.swappedMatchesReverseTick,31)
+  assert.equal(extra.swappedMatchesReverseTick,64)
 
   // Seat-2 skew vanishes on the 12 independent seeds (32/64 = 50.0% normal).
   assert.equal(original.decidedNormal,36)
@@ -70,4 +75,22 @@ test('recorded #218 small-island bias study separates seat, order and starter ro
     flank:{w:58,g:197},
     outward:{w:106,g:141},
   })
+})
+
+test('draws and time limits do not count as paired victories or matching victory ticks',()=>{
+  const result=winner=>({winner,camp:campOf(winner,'swapped'),tick:100})
+  const normal=result(null)
+  const stats=summarizeTriples([
+    {normal,swapped:result(-1),reverse:result(-1)},
+    {normal,swapped:result(null),reverse:result(null)},
+    {normal,swapped:result(-1),reverse:result(null)},
+    {normal,swapped:result(0),reverse:result(-1)},
+  ])
+  assert.equal(stats.swappedReverseBothDrawn,1)
+  assert.equal(stats.swappedReverseBothLimited,1)
+  assert.equal(stats.swappedReverseMixed,2)
+  assert.equal(stats.decidedSwapped,1)
+  assert.equal(stats.swappedReverseDecided,0)
+  assert.equal(stats.swappedMatchesReverseCamp,0)
+  assert.equal(stats.swappedMatchesReverseTick,0)
 })
