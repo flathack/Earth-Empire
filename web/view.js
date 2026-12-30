@@ -41,6 +41,7 @@ import {workshopDetail} from './siege-workshop.js'
 import {roofDetail} from './lodge.js'
 import {pose,detail,nearQueue} from './people.js'
 import {releaseRig} from './rig.js'
+import {airfieldModel,airfieldProgress} from './airfield.js'
 import {navalYardModel} from './naval-yard.js'
 import {hunterModel,hunterPose} from './hunter-model.js'
 import {fishingModel,dockPose,fishingPose} from './fishing.js'
@@ -52,8 +53,9 @@ import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
 import {fullyVisible,modelLevel,nearWater,needsModelRebuild} from './model-key.js'
 
-function waterModel(e,team,epoch){
+function specialModel(e,team,epoch){
   const {type,transport,level,warRaft,frigateLevel,ferryLevel}=e
+  if(type==='airfield')return airfieldModel(team,epoch)
   if(type==='boat'&&e.hunter)return hunterModel(e.hunterLevel,team)
   return type==='navalYard'?navalYardModel(team,epoch):
     fishingModel(type,team,transport,level,epoch,warRaft,frigateLevel,ferryLevel)
@@ -180,7 +182,7 @@ export async function view(canvas,map,onRecovered,measure){
   health.frustumCulled=false;health.renderOrder=8
   scene.add(health)
   const bar=new T.Object3D(),tint=new T.Color()
-  const largeHall=type=>isWonder(type)||isShoreBuilding(type)||type==='barracks'||type==='archery'||type==='stable'||type==='siege'||type==='university'||type==='hospital'||type==='temple'
+  const largeHall=type=>type==='airfield'||isWonder(type)||isShoreBuilding(type)||type==='barracks'||type==='archery'||type==='stable'||type==='siege'||type==='university'||type==='hospital'||type==='temple'
   function bars(){
     let i=0
     bar.quaternion.copy(camera.quaternion)
@@ -355,7 +357,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=waterModel(job.e,colors[job.e.owner],job.epoch)??model(job.e,job.gear,job.epoch,job.heritage)
+        const node=specialModel(job.e,colors[job.e.owner],job.epoch)??model(job.e,job.gear,job.epoch,job.heritage)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -443,7 +445,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(needsModelRebuild(old,e,level)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          waterModel(e,colors[e.owner],epoch??3)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
+          specialModel(e,colors[e.owner],epoch??3)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.heritage=heritage
@@ -548,6 +550,8 @@ export async function view(canvas,map,onRecovered,measure){
       }
       if(isShoreBuilding(e.type)){
         alignDock(node,e,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
+      }else if(e.type==='airfield'){
+        airfieldProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='stable'){
         stableProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='university'||e.type==='siege'){
@@ -666,7 +670,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const key=style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=waterModel({type:kind,level:0},colors[player],epoch??3)??model({type:kind,owner:player,id:0},undefined,epoch??3)
+      const sample=specialModel({type:kind,level:0},colors[player],epoch??3)??model({type:kind,owner:player,id:0},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
@@ -797,7 +801,7 @@ export async function view(canvas,map,onRecovered,measure){
     const hit=sightMode.pick(ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true),limit)
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
-      (e.buildLeft||e.type==='archery'||e.type==='stable'||e.type==='siege'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
+      (e.buildLeft||e.type==='airfield'||e.type==='archery'||e.type==='stable'||e.type==='siege'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
     // The individual fish surface between ripples. Use the complete
     // shoal footprint on the actual water plane for reliable targeting.
     let shoal

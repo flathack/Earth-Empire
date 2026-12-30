@@ -109,6 +109,12 @@ const families={
     animations:['build-drop'],
     states:['planned','building','complete','damaged','destroyed'],
   },
+  airfield:{
+    builder:'airfieldModel',module:'web/airfield.js',epochAware:true,
+    materials:['corrugated zinc normal map, glazed control tower, runway and team markings','castShadow/receiveShadow'],
+    animations:['build-progress'],
+    states:['planned','building','complete','damaged','destroyed'],
+  },
   navalYard:{
     builder:'navalYardModel',module:'web/naval-yard.js',epochAware:true,
     materials:['brick and zinc relief with normal maps, steel and team paint','castShadow/receiveShadow'],
@@ -153,7 +159,7 @@ const families={
 const buildingFamilies={
   wall:'fort',gate:'fort',tower:'fort',
   babel:'wonder',ishtar:'wonder',zeus:'wonder',alexandria:'wonder',pharos:'wonder',colosseum:'wonder',
-  dock:'dock',navalYard:'navalYard',house:'house',settlement:'civic',capital:'civic',
+  dock:'dock',navalYard:'navalYard',airfield:'airfield',house:'house',settlement:'civic',capital:'civic',
   barracks:'lodge',archery:'lodge',stable:'stable',siege:'workshop',town:'lodge',
   farm:'farm',granary:'farm',
   temple:'temple',hospital:'hospital',university:'university',

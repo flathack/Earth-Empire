@@ -274,6 +274,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
   return {
     ...(game.settings&&game.heroes?{heroes:game.heroes}:{}),
     ...(game.contactVision?{contactVision:game.contactVision}:{}),
+    ...(game.aviation?{aviation:game.aviation}:{}),
     ...(game.submarines?{submarines:game.submarines}:{}),
     ...(game.navy?{navy:game.navy}:{}),
     ...(game.stable?{stable:game.stable}:{}),

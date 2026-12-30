@@ -14,12 +14,16 @@ node --test tests/model-inventory.test.js
 
 | Profil | Objekte | Gebäude | Einheiten inkl. Bootsrefits | Epochenzeilen |
 | --- | ---: | ---: | ---: | ---: |
-| EE | 124 | 24 | 100 | 722 |
-| AoC | 125 | 24 | 101 | 795 |
+| EE | 125 | 25 | 100 | 727 |
+| AoC | 126 | 25 | 101 | 801 |
 
-Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Marinewerft (`navalYard`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`), [Jagd-U-Boote](modelle/README.md#jagd-u-boote) (`hunter`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Inventarversion 2 ordnet jeder Stufe einen [Rumpf und ein Wrack](#transportstufen) zu. Die Felder `sharedModel` und `sharedWreck` entfallen. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
+Die Familien umfassen Befestigungen (`fort`), Wunder (`wonder`), Tempel, Hospital, Universität, Haus, Siedlungsstufen (`civic`), Kaserne/Stadt/Bogenschießplatz (`lodge`), Feld/Kornspeicher (`farm`), Hafen (`dock`), Marinewerft (`navalYard`), [Flugplatz](modelle/README.md#flugplatz) (`airfield`), Belagerungswerkstatt (`workshop`), Rammböcke (`ram`), Wurfmaschinen (`stone-launcher`), Geschütze (`field-gun`), Fischerboote inklusive Refits (`vessel`), Kriegsflöße (`war-raft`), Fregatten (`frigate`), [Jagd-U-Boote](modelle/README.md#jagd-u-boote) (`hunter`) und Personen (`person`). Die sechs Transportbootstufen (`transport`) haben eigene Objekt-IDs. Inventarversion 2 ordnet jeder Stufe einen [Rumpf und ein Wrack](#transportstufen) zu. Die Felder `sharedModel` und `sharedWreck` entfallen. Die Tests vergleichen dafür die Geometrien aller Stufen in jeder verfügbaren Epoche. Die Zuordnung und die Material-/Animationsangaben stehen in [tools/check-models.mjs](../tools/check-models.mjs). Die tatsächlichen Bausteine liegen in den dort genannten Dateien unter `web/`.
 
 Für jedes der elf Kriegsschiffe enthält die JSON-Ausgabe die Flottenstufe sowie Modul und Funktion für das fahrende Schiff und sein [Wrack](#wracks-der-kriegsschiffe). Die Tests laden diese Module, erzeugen beide Modelle und prüfen die Zuordnung von Schleuderer, Rudern, Flagge oder Buggeschütz. Die Epochenzeilen zählen mögliche Modelle ab der jeweiligen Freischaltung. Ein vollständiger Eintrag sagt noch nichts über die Qualität der Nahansicht aus.
+
+## Flugplatz
+
+[Das Modell](../web/airfield.js) baut zuerst die Bahn, dann Hangar und Turm und zuletzt die Signalanlagen auf. Eine eigene Normalenkarte zeigt das gewellte Zinkdach. In Epoche XII wechselt die Grasbahn zur befestigten Bahn. Der Grundriss bleibt gleich. Die [Studioaufnahmen](modelle/README.md#flugplatz) zeigen 5.362 und 5.690 Dreiecke bei 1024 × 1024 Pixeln mit Chromium und SwiftShader. Diese Einzelbilder liefern keine Messung der Bildrate im Spiel.
 
 ## Belagerungswerkstatt, Rammböcke, Wurfmaschinen und Geschütze
 
@@ -43,7 +47,7 @@ Bei eigenen Booten wechselt das Modell nach Abschluss der Aufwertung und beim Ze
 
 ## Ruinen
 
-Zerstörte fertige Gebäude hinterlassen eine typabhängige Ruine. [web/ruins.js](../web/ruins.js) erzeugt für alle 24 Gebäudetypen eigene Trümmerfelder aus Mauerresten, Steinblöcken und verkohlten Balken; Wunder erhalten größere Sockelreste und gebrochene Säulen, Felder eine niedrige Erdschicht mit Zaunresten, der Hafen gebrochene Pfähle, Bretter und ein loses Seil. Die Modelle werden je Typ einmal erzeugt und im Client auf höchstens 48 gleichzeitige Ruinen begrenzt. Bei einem neuen Spielstand, einem Replay-Sprung oder dem Neuladen werden sie mit der Szene geleert. Geplante Fundamente und noch im Bau befindliche Gebäude hinterlassen keine Ruine.
+Zerstörte fertige Gebäude hinterlassen eine typabhängige Ruine. [web/ruins.js](../web/ruins.js) erzeugt für alle 25 Gebäudetypen eigene Trümmerfelder aus Mauerresten, Steinblöcken und verkohlten Balken; Wunder erhalten größere Sockelreste und gebrochene Säulen, Felder eine niedrige Erdschicht mit Zaunresten, der Hafen gebrochene Pfähle, Bretter und ein loses Seil. Die Modelle werden je Typ einmal erzeugt und im Client auf höchstens 48 gleichzeitige Ruinen begrenzt. Bei einem neuen Spielstand, einem Replay-Sprung oder dem Neuladen werden sie mit der Szene geleert. Geplante Fundamente und noch im Bau befindliche Gebäude hinterlassen keine Ruine.
 
 ![Ruinen von Wunder, Wohnhaus, Feld, Turm, Mauer und Hafen](bilder/modelle/ruinen.jpg)
 
@@ -470,7 +474,7 @@ Für den Epochenwechsel lädt [web/view.js](../web/view.js) die Modelle der näc
 | `upgrade-variants` | 0 | 0 | Fehlende Aufwertungsmodelle |
 | `wreck-model` | 0 | 0 | Fehlende Wracks |
 
-Alle 24 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder, Hafen und Marinewerft besitzen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände. Die Positionen stehen in `web/damage-fx.js`. Ein unbekanntes oder nicht zugeordnetes Objekt führt zu einem Fehler und Exitcode 1. Die visuelle Schlachtabnahme, der Vergleich im selben Licht und die Speicher- und Texturmessungen bleiben für #85 offen.
+Alle 25 katalogisierten Gebäudetypen einschließlich Befestigungen, Wunder, Hafen, Marinewerft und Flugplatz besitzen eine Rauch-, Glut- und Funkenquelle für beschädigte Zustände. Die Positionen stehen in `web/damage-fx.js`. Ein unbekanntes oder nicht zugeordnetes Objekt führt zu einem Fehler und Exitcode 1. Die visuelle Schlachtabnahme, der Vergleich im selben Licht und die Speicher- und Texturmessungen bleiben für #85 offen.
 
 ## Abgrenzung
 

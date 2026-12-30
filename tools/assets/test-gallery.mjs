@@ -36,6 +36,17 @@ try{
       }
       await page.click('#reset')
     }
+    await page.selectOption('#mode','live')
+    await page.selectOption('#group','Gebäude')
+    await page.fill('input','airfield')
+    assert.equal(await page.locator('main button').count(),2)
+    for(const id of ['airfield-s2','airfield-s3']){
+      await page.locator('main button').filter({hasText:id}).click()
+      assert.equal(await page.getAttribute('#download','download'),id+'.webp')
+      assert.match(await page.inputValue('textarea'),/Hangarausfahrt/)
+      await page.keyboard.press('Escape')
+    }
+    await page.click('#reset')
     await page.selectOption('#mode','needs')
     await page.selectOption('#group','Flugzeuge')
     await page.fill('input','jet-pioneer')

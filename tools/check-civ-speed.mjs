@@ -222,7 +222,7 @@ for(const profile of ['EE','AoC']){
   const hpMask=toggleBonus(0,hpBonus.id)
   assert.equal(Number(hpField.WertA)*100,hpBonus.percent)
   assert.equal(Number(hpField.WertB),points(hpMask)/100)
-  const sites={barracks:34,town:35,dock:36,navalYard:65,house:37,temple:39,capital:41,farm:42,settlement:43,
+  const sites={barracks:34,town:35,dock:36,navalYard:65,airfield:66,house:37,temple:39,capital:41,farm:42,settlement:43,
     tower:47,granary:52,archery:54,university:60,hospital:62,siege:63,stable:64,wall:467,gate:473,
     ...Object.fromEntries(Object.entries(wonders).map(([key,[id]])=>[key,id]))}
   for(const [kind,id] of Object.entries(sites)){

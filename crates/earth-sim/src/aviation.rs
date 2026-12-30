@@ -20,6 +20,29 @@ pub extern "C" fn airfield_stat(field: usize) -> u32 {
         .unwrap_or(0)
 }
 
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn airfield_available(revision: u32, epoch: u32, expansion: bool) -> bool {
+    revision == 1 && (airfield_stat(1)..=14 + u32::from(expansion)).contains(&epoch)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn airfield_hp(codes: bool) -> u32 {
+    let base = airfield_stat(2);
+    if codes { base + base / 2 } else { base }
+}
+
+// Provisional ground clearance for the hangar and grass strip, in world metres.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn airfield_radius() -> f64 {
+    3.2
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn airfield_site(x: f64, z: f64, river: bool) -> bool {
+    let r = airfield_radius();
+    x.abs() <= 50. - r && z.abs() <= 50. - r && (!river || z.abs() >= 4. + r)
+}
+
 #[derive(Clone, Copy)]
 struct Model {
     object: u32,
@@ -223,7 +246,7 @@ impl Wing {
         self.level
     }
     fn available(&self, epoch: u32) -> bool {
-        (10..=14 + u32::from(self.expansion)).contains(&epoch)
+        airfield_available(1, epoch, self.expansion)
     }
     /// Register a completed field at the exact position accepted by the host.
     pub fn open(&mut self, epoch: u32, position: Point) -> Option<usize> {
@@ -591,6 +614,17 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn airfield_clearance_and_research() {
+        assert!(!airfield_available(0, 10, false));
+        assert!(airfield_available(1, 15, true));
+        assert!(airfield_site(46.8, -7.2, true));
+        assert!(!airfield_site(46.80001, 9., true));
+        assert!(!airfield_site(21.3, 7.19999, true));
+        assert!(airfield_site(21.3, 0., false));
+        assert!(!airfield_site(f64::NAN, 0., false));
+        assert_eq!(airfield_hp(true), 16500);
+    }
     fn wing() -> Wing {
         let mut w = Wing::new(
             false,

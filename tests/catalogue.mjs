@@ -11,11 +11,16 @@ const source=['EE','AoC'].map(catalogue)
 const check=data=>spawnSync(binary,{input:JSON.stringify(data),encoding:'utf8'})
 const ok=check(source)
 assert.equal(ok.status,0,ok.stderr)
-assert.match(ok.stdout,/EE: 24 buildings, 96 units, 94 technologies, 14 ages/)
-assert.match(ok.stdout,/AoC: 24 buildings, 97 units, 98 technologies, 15 ages/)
+assert.match(ok.stdout,/EE: 25 buildings, 96 units, 94 technologies, 14 ages/)
+assert.match(ok.stdout,/AoC: 25 buildings, 97 units, 98 technologies, 15 ages/)
 // These independent fixtures catch accidental changes shared by the Rust
 // auditor and the WASM-backed projection, in particular the AT currency swap.
 for(const cat of source){
+  const field=airfield(cat)
+  assert.equal(field.object,66)
+  assert.equal(field.family,3)
+  assert.equal(field.from,10)
+  assert.deepEqual(field.price,{wood:425})
   const yard=cat.buildings.find(b=>b.id==='navalYard')
   assert.equal(yard.object,65)
   assert.equal(yard.family,3)
@@ -93,7 +98,16 @@ const heavy=c=>c.units.find(u=>u.id==='heavy-ram')
 const hull=(cat,id='frigate-10')=>cat.units.find(u=>u.id===id)
 const ferry=(cat,level=5)=>cat.units.find(u=>u.id===(level?'transport-'+level:'transport'))
 const yard=c=>c.buildings.find(b=>b.id==='navalYard')
+function airfield(c){return c.buildings.find(b=>b.id==='airfield')}
 const cases=[
+  [c=>c.version=6,/unsupported/],
+  [c=>c.buildings=c.buildings.filter(b=>b.id!=='airfield'),/invalid airfield/],
+  [c=>airfield(c).price.wood++,/invalid airfield/],
+  [c=>airfield(c).price.gold=1,/invalid airfield/],
+  [c=>airfield(c).object=65000,/invalid airfield/],
+  [c=>airfield(c).family=5,/invalid airfield/],
+  [c=>airfield(c).from=9,/invalid airfield/],
+  [c=>delete airfield(c).from,/invalid airfield/],
   [c=>c.version=5,/unsupported/],
   [c=>c.units=c.units.filter(u=>u.id!=='hunter-2'),/missing hunter/],
   [c=>hull(c,'hunter-1').family=9,/invalid hunter/],

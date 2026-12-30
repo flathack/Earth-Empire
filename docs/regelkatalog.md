@@ -10,11 +10,13 @@ node tests/catalogue.mjs
 cargo test --locked --manifest-path tools/rules/Cargo.toml
 ```
 
-Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Für das [Szenarioformat](szenarien.md) nutzt auch `earth-sim` die Bibliotheken `serde` und `serde_json`. Der Docker-Build lädt die Abhängigkeiten vor dem Offline-Build mit `cargo fetch --locked`. Der Katalog umfasst 24 Gebäude je Profil, 94 Technologien, 93 Einheiten und 14 Epochen im Grundspiel sowie 98 Technologien, 94 Einheiten und 15 Epochen in AoC. Die vier [Fischerbootaufwertungen](ernte.md#fischfang) werden separat geprüft. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Alle zehn Typen des Bogenschießplatzes sind ausbildbar, einschließlich der drei Typen auf Streitwagen, Pferd und Elefant. Der Prüfer schaltet keine Einheiten frei.
+Der native Prüfer verwendet eine eigene Cargo-Lockdatei. Für das [Szenarioformat](szenarien.md) nutzt auch `earth-sim` die Bibliotheken `serde` und `serde_json`. Der Docker-Build lädt die Abhängigkeiten vor dem Offline-Build mit `cargo fetch --locked`. Der Katalog umfasst 25 Gebäude je Profil, 94 Technologien, 96 Einheiten und 14 Epochen im Grundspiel sowie 98 Technologien, 97 Einheiten und 15 Epochen in AoC. Die vier [Fischerbootaufwertungen](ernte.md#fischfang) werden separat geprüft. Die Version betrifft ausschließlich die Prüfeingabe. Spielstände bleiben unverändert. Alle zehn Typen des Bogenschießplatzes sind ausbildbar, einschließlich der drei Typen auf Streitwagen, Pferd und Elefant. Der Prüfer schaltet keine Einheiten frei.
+
+Katalogversion 7 erfasst den [Flugplatz](luftfahrt.md) ab Epoche X. Rust prüft das Objekt 66, Zielfamilie 3 und den Preis von 425 Holz. Die lokalen Tabellen beider Profile bestätigen 11.000 Lebenspunkte, 140 Bautakte und Sichtweite 3. Der Flugplatz ist wie die Marinewerft nur in der Forschungsgruppe 50 der drei geprüften Gruppen enthalten. Die Gebäudevorschriften erhöhen seine Lebenspunkte auf 16.500. Die eigenständige Jägersimulation zählt noch nicht zu den ausbildbaren Einheiten der freien Partie.
 
 Katalogversion 6 führt die drei [Jagd-U-Boote](ernte.md#jagd-u-boote) an der Marinewerft. Der Rust-Prüfer vergleicht `hunter-0`, `hunter-1` und `hunter-2` mit den Aufträgen des Simulationskerns. Er prüft die Kampfobjekte 250, 131 und 132, Zielfamilie 7, Verfügbarkeit ab X, XII und XIV, beide Vorgänger, Kosten und Dauer. Alle drei Rümpfe bleiben bis zum Profilende möglich, weil die Aufrüstungen freiwillig sind.
 
-Der lokale Archivabgleich bestätigt 121 Objekt- und Familienpaare in EE und 122 in AoC. Dabei zählen die vier Fischerbootaufwertungen mit. Die drei projektinternen Befestigungs-IDs sind ausgeschlossen. Die 60 Aufrüstungspaare in EE und 61 in AoC passen zu 61 beziehungsweise 62 Verweisen.
+Der lokale Archivabgleich bestätigt 122 Objekt- und Familienpaare in EE und 123 in AoC. Dabei zählen die vier Fischerbootaufwertungen mit. Die drei projektinternen Befestigungs-IDs sind ausgeschlossen. Die 60 Aufrüstungspaare in EE und 61 in AoC passen zu 61 beziehungsweise 62 Verweisen.
 
 Katalogversion 5 ergänzt für die Marinewerft (`navalYard`) das Feld `from`. Die erste verfügbare Epoche wird für beide Profile aus der WASM-Bauprüfung ermittelt. Der native Prüfer erwartet Epoche X, Objekt 65, Zielfamilie 3 und einen Grundpreis von 225 Holz.
 
@@ -58,7 +60,7 @@ Zwei Epochenangaben erfordern noch die Gegenprobe im laufenden Spiel. Bei Feldsc
 
 Die Projektion liest ausschließlich die benannten Module. Weder der native Prüfer noch seine Eingaben liegen in `web/`. Der Abgleich erzeugt keine Browserdateien. Das Modell lehnt unbekannte Felder, doppelte IDs und Objektbelegungen, ungültige Kosten, fehlende Ziele und Zyklen ab. Numerische Objekt-IDs und fachliche Kürzel sind je Profil getrennt. Das gleiche Kürzel in EE und AoC ist zulässig.
 
-Der native Prüfer vergleicht die Kosten, Grunddauer und erforderliche Kasernenzahl je möglicher Startepoche mit den Werten des WASM-Moduls. Das sind 91 Kombinationen in EE und 105 in AoC. Die CI prüft beide Profile, 272 absichtlich fehlerhafte Kataloge und neun Rust-Tests. Für den eigenständigen Prüfer gilt die Lockdatei unter `tools/rules`.
+Der native Prüfer vergleicht die Kosten, Grunddauer und erforderliche Kasernenzahl je möglicher Startepoche mit den Werten des WASM-Moduls. Das sind 91 Kombinationen in EE und 105 in AoC. Die CI prüft beide Profile, 304 absichtlich fehlerhafte Kataloge und neun Rust-Tests. Für den eigenständigen Prüfer gilt die Lockdatei unter `tools/rules`.
 
 ## Abgleich mit der lokalen Gold Edition
 
@@ -76,11 +78,11 @@ Der Leser gibt Ereignisse, Effekte, Objekte, Technikbäume und Gruppen beider Pr
 | Belegte Effekte | 1.042 | 1.193 |
 | Gültige Effektverweise | 976 | 1.170 |
 | Unterschiedliche Effektziele | 940 | 1.091 |
-| Geprüfte Objekt-IDs samt Zielfamilie des Projektkatalogs | 106 | 107 |
+| Geprüfte Objekt-IDs samt Zielfamilie des Projektkatalogs | 122 | 123 |
 | Geprüfte Typwechsel mit gültiger Quelle und gültigem Ziel | 157 | 181 |
 | Davon mit einer Gruppe als Quelle | 0 | 2 |
-| Unterschiedliche Aufwertungspaare im Projektkatalog einschließlich Fischerboote | 53 | 54 |
-| Zugehörige Verweise in den Originaltabellen | 54 | 55 |
+| Unterschiedliche Aufwertungspaare im Projektkatalog einschließlich Fischerboote | 60 | 61 |
+| Zugehörige Verweise in den Originaltabellen | 61 | 62 |
 
 Eine belegte Zeile und eine durch das Spiel ausgelöste Wirkung sind getrennt zu prüfen. Die Tabelle zeigt Datenverweise. Für die vollständige Spiellogik der noch fehlenden Einheiten und Forschungen gelten die jeweiligen Fachissues.
 

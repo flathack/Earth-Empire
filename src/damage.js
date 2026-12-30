@@ -18,7 +18,7 @@ const structures = new Map([
   ...Object.entries(wonders).map(([kind,[id]])=>[kind,id]),
   ['temple',39], ['priest',1], ['prophet',216],
   ['stable',64], ['hospital', 62], ['siege',63],
-  ['navalYard',65], ['dock', 36], ['boat', 108], ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
+  ['airfield',kernel.airfield_stat(0)], ['navalYard',65], ['dock', 36], ['boat', 108], ['deer', 261], ['villager', 32], ['settlement', 43], ['town', 35], ['capital', 41], ['house', 37],
   ['barracks', 34], ['farm', 42], ['granary', 52], ['archery', 54], ['university', 60],
 ])
 export function structureID(profile, type) {
@@ -62,7 +62,7 @@ for(const [level,ship] of frigates.entries()){
   const armor=Array.from({length:6},(_,weapon)=>kernel.frigate_armour(level,weapon))
   register([ship.object],kernel.frigate_class(level),kernel.frigate_family(level),kernel.frigate_weapon(level),armor)
 }
-register([0x10001,0x10002,0x10003,275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,63,64,65,39], null, 3, gun)
+register([0x10001,0x10002,0x10003,275,266,245,658,59,58,34,35,36,37,41,42,43,52,54,60,62,63,64,65,kernel.airfield_stat(0),39], null, 3, gun)
 register([170], 0, 23, shock, {1:2, 2:2})
 register([20], 48, 13, shock, {1:1})
 register([21], 48, 13, shock, {1:4})

@@ -154,6 +154,8 @@ for(const hull of [...frigateLabels,...ferryLabels,...hunterLabels])names[hull.i
 names.forage=lang==='de'?'Jagd und Sammeln':'Hunting and gathering'
 for(const kind of wonderTypes)names[kind]=wonders[kind][lang==='de'?2:3]
 Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall:'Wall',gate:'Gate',tower:'Watchtower'})
+names.airfield=lang==='de'?'Flugplatz':'Airfield'
+const airfieldHint=lang==='de'?'Auf freiem Land bauen · Flugzeuge noch nicht verfügbar':'Build on open land · Aircraft not yet available'
 names.navalYard=lang==='de'?'Marinewerft':'Naval yard'
 const yardStatus=revision=>revision===2?t('U-Boote bauen und aufwerten'):t('U-Boote noch nicht verfügbar')
 const yardHint=revision=>t('Am Ufer mit freier Ausfahrt bauen')+' · '+yardStatus(revision)
@@ -503,6 +505,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     const bonus=palisadesArmor(game,e)
     if(bonus)$('info').textContent+=' · '+palisadesLabel(lang,bonus)
   }
+  if(e?.type==='airfield'&&e.owner===player&&!e.buildLeft)
+    $('info').textContent+=lang==='de'?' · Flugzeuge noch nicht verfügbar':' · Aircraft not yet available'
   if(e?.type==='navalYard'&&e.owner===player&&!e.buildLeft)
     $('info').textContent+=' · '+yardStatus(game.submarines)
   if(game.shipyard&&e?.owner===player&&operationalDock(e))
@@ -966,6 +970,8 @@ function refresh(){
     if(game.forts&&fortSupported(game.forts))action('forts',lang==='de'?'Befestigungen':'Fortifications',()=>chooseStructure(true),'tower')
     if(game.wonders&&kernel.wonder_unlocked(game.settings.startEpoch,p.epoch))
       action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
+    if(kernel.airfield_available(game.aviation??0,p.epoch,game.settings.profile==='AoC')&&units.every(u=>u.type==='villager'))
+      build('airfield',airfieldHint)
     if(game.fishing===1&&hasWater(game.settings)&&units.every(u=>u.type==='villager')){
       if(p.epoch>=2)build('dock')
       if(kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC'))build('navalYard',yardHint(game.submarines))

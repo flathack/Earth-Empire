@@ -9,15 +9,15 @@ pub extern "C" fn hostile_sides(a: u32, b: u32) -> bool {
     a < 8 && b < 8 && a != b
 }
 
-/// The first nine codes are existing catalogue object IDs passed by the host
-/// (farm, granary, house, university, hospital, temple, fishing boat, dock, naval yard). The additional
+/// The first ten codes are existing catalogue object IDs passed by the host
+/// (farm, granary, house, university, hospital, temple, fishing boat, dock, naval yard, airfield). The additional
 /// scenario kinds use private codes outside the catalogue.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn sustains_side(object: u32, blueprint: bool) -> bool {
     !blueprint
         && !matches!(
             object,
-            42 | 52 | 37 | 60 | 62 | 39 | 108 | 36 | 65 | 0x10000..=0x10003
+            42 | 52 | 37 | 60 | 62 | 39 | 108 | 36 | 65 | 66 | 0x10000..=0x10003
         )
 }
 

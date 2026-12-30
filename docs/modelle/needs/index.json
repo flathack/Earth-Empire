@@ -1749,20 +1749,6 @@
     "triangles": 14892
   },
   {
-    "id": "airfield",
-    "de": "Flugplatz",
-    "group": "Infrastruktur",
-    "epoch": "X",
-    "brief": "Modularer Hangar mit beweglichen Toren, Kontrollturm und Rollfeld.",
-    "shape": "building",
-    "dimensions": [
-      6,
-      2.809,
-      4.42
-    ],
-    "triangles": 1332
-  },
-  {
     "id": "tank-works",
     "de": "Panzerfabrik",
     "group": "Infrastruktur",

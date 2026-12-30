@@ -18,7 +18,7 @@ Mit `docker compose down` beenden. [Spielstände und Replays](docs/spielserver.m
 
 ## Spiel und Inhalte
 
-- [Spielübersicht](docs/spieluebersicht.md) · [Steuerung](docs/steuerung.md) · [Marinewerft und Jagd-U-Boote](docs/ernte.md#marinewerft) · [Völker](docs/voelker.md) · [Teamspiel](docs/teamspiel.md)
+- [Spielübersicht](docs/spieluebersicht.md) · [Steuerung](docs/steuerung.md) · [Flugplatz](docs/luftfahrt.md) · [Marinewerft und Jagd-U-Boote](docs/ernte.md#marinewerft) · [Völker](docs/voelker.md) · [Teamspiel](docs/teamspiel.md)
 - [Karten](docs/kartengenerator.md) · [Kampagnen](docs/kampagnen.md) · [Erweiterungskampagnen](docs/erweiterungskampagnen.md) · [Szenarioeditor](docs/szenarien.md)
 - [Modellkatalog mit Einzelbildern](docs/modelle/README.md) · [Externe Modelle einreichen](docs/modelle/lieferung.md)
 

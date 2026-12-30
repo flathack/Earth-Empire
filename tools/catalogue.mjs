@@ -43,7 +43,8 @@ export function catalogue(profile){
   })
   const buildings=[...Object.keys(buildingCosts),'town','capital'].map(id=>{
     const object=structureID(profile,id)
-    const from=id==='navalYard'?ages.find(({epoch})=>kernel.yard_available(2,epoch,expansion))?.epoch:undefined
+    const from=id==='airfield'?kernel.airfield_stat(1):
+      id==='navalYard'?ages.find(({epoch})=>kernel.yard_available(2,epoch,expansion))?.epoch:undefined
     return {id,object,from,family:targetFamily(object),price:buildingCosts[id],next:civic[id]?.next}
   })
   const {list,range,siege,cavalry}=army(profile)
@@ -74,7 +75,7 @@ export function catalogue(profile){
   validateTiers([...fleet,...ferries,...subs],endEpoch)
   const villager=structureID(profile,'villager')
   return {
-    version:6,profile,buildings,ages,refits,
+    version:7,profile,buildings,ages,refits,
     units:[...list.map(unit('barracks')),...range.map(unit('archery')),...cavalry.map(unit('stable')),...siege.map(unit('siege')),
       ...['priest','prophet'].map(id=>unit('temple')({id,object:structureID(profile,id),
         from:1,to:endEpoch,price:costs[id],ticks:duration[id]})),

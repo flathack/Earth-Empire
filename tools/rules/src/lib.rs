@@ -381,7 +381,7 @@ impl Catalogue {
             Profile::EE => (14, 55),
             Profile::AoC => (15, 60),
         };
-        if self.version != 6
+        if self.version != 7
             || self.ages.len() != max as usize
             || self.units.is_empty()
             || self.research.is_empty()
@@ -430,7 +430,7 @@ impl Catalogue {
                 .collect(),
         )?;
         for b in &self.buildings {
-            if b.id.0 != "navalYard" && b.from.is_some() {
+            if !matches!(b.id.0.as_str(), "navalYard" | "airfield") && b.from.is_some() {
                 return Err(format!("unexpected building epoch {}", b.id.0));
             }
             let internal = match b.id.0.as_str() {
@@ -452,6 +452,20 @@ impl Catalogue {
             if b.price.is_none() != promoted || b.price.as_ref().is_some_and(Cost::free) {
                 return Err(format!("bad construction price {}", b.id.0));
             }
+        }
+        let field_price = Cost {
+            wood: earth_sim::aviation::airfield_stat(3),
+            ..Default::default()
+        };
+        if !self.buildings.iter().any(|b| {
+            b.id.0 == "airfield"
+                && b.object == earth_sim::aviation::airfield_stat(0)
+                && b.family.0 == 3
+                && b.price.as_ref() == Some(&field_price)
+                && b.from.map(u32::from) == Some(earth_sim::aviation::airfield_stat(1))
+                && b.next.is_none()
+        }) {
+            return Err("invalid airfield".into());
         }
         let yard_price = Cost {
             wood: earth_sim::submarine::yard_wood(),

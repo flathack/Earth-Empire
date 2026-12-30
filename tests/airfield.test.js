@@ -1,0 +1,121 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame,command,step} from '../src/sim.js'
+import {playerView,seesContact,updateVision} from '../src/visibility.js'
+import {checkSave,encodeMatch,IncompatibleSave} from '../src/saves.js'
+import {recordFrom,recordOrder,replay,checksum,checkpoint} from '../src/replay.js'
+import {buildingHealth,sightRadius} from '../web/building-stats.js'
+import {buildPrice,buildTicks,checkSite,footprint} from '../web/construction.js'
+import {structureID,damage} from '../src/damage.js'
+import {template} from '../web/scenarios.js'
+
+const build={type:'build',ids:[3],kind:'airfield',x:-20.54213,z:8.95762}
+const maps=[
+  ['river',{},build],
+  ['plains',{mapType:'plains',seed:42},{...build,x:-2.0513,z:24.03654}],
+  ['coast',{mapType:'generated',terrainKind:1,mapSize:2,seed:42},{...build,x:-58.02345,z:-5.01234}]
+]
+
+function roundTrip(data){
+  const {payload,format}=encodeMatch(data)
+  assert.equal(format.components.aviation,1)
+  const restored=JSON.parse(JSON.stringify({...payload,format}))
+  checkSave(restored)
+  return restored
+}
+
+function advance(data,n){
+  for(let i=0;i<n;i++){
+    step(data.game)
+    data.fog=updateVision(data.game,data.fog)
+    checkpoint(data)
+  }
+}
+
+for(const profile of ['EE','AoC']){
+  test(profile+' airfield is restricted to new free matches reaching epoch X',()=>{
+    const early=createGame(2,{profile,startEpoch:9,endEpoch:10})
+    const capped=createGame(2,{profile,endEpoch:9})
+    const old=createGame(2,{profile,startEpoch:10})
+    delete old.aviation
+    const script=createGame(2,{},{...template(),profile,age:10})
+    assert.equal(early.aviation,1)
+    assert.equal(capped.aviation,undefined)
+    assert.equal(script.aviation,undefined)
+    checkSave({version:1,game:old,seats:['a','b']})
+    for(const game of [early,capped,old,script]){
+      const before=checksum(game)
+      assert.equal(command(game,0,build),'epoch')
+      assert.equal(checksum(game),before)
+    }
+  })
+
+  test(profile+' airfield accounts for the whole runway, price and refund before committing',()=>{
+    const game=createGame(2,{profile,startEpoch:10})
+    const p=game.players[0],wood=p.wood
+    assert.deepEqual(buildPrice('airfield',p),{wood:425})
+    assert.equal(buildTicks('airfield',p),140)
+    assert.equal(footprint({type:'airfield'}),3.2)
+    for(const point of [{z:7.199},{x:46.801},{x:-46.801},{z:-46.801}]){
+      assert.equal(checkSite([],0,'airfield',{...build,...point},game.settings).error,'position')
+      assert.equal(command(game,0,{...build,...point}),'position')
+    }
+    assert.equal(p.wood,wood)
+    assert.equal(command(game,0,build),null)
+    const site=game.entities.at(-1)
+    assert.equal(command(game,0,build),'occupied')
+    assert.equal(p.wood,wood-425)
+    assert.equal(command(game,0,{type:'abandon',ids:[site.id]}),null)
+    assert.equal(p.wood,wood)
+    p.wood=424
+    const before=checksum(game)
+    assert.equal(command(game,0,build),'resources')
+    assert.equal(checksum(game),before)
+  })
+
+  for(const [name,settings,cmd] of maps)test(profile+' airfield keeps the exact '+name+' position through construction, save and replay',()=>{
+    const game=createGame(2,{profile,startEpoch:10,...settings})
+    const fog=updateVision(game)
+    const data={version:1,game,fog,seats:['a','b'],replay:recordFrom(game,fog)}
+    assert.equal(playerView(game,0,fog[0]).aviation,1)
+    assert.equal(checkSite(game.entities,0,cmd.kind,cmd,game.settings).error,undefined)
+    assert.equal(command(game,0,cmd),null)
+    recordOrder(data,0,1,cmd)
+    const site=game.entities.at(-1)
+    assert.deepEqual([site.x,site.z,site.buildLeft,site.maxHp],[cmd.x,cmd.z,140,11000])
+    advance(data,60)
+    assert.ok(site.buildLeft>0&&site.buildLeft<140)
+    const resumed=roundTrip(data)
+    advance(resumed,180)
+    const finished=resumed.game.entities.find(e=>e.id===site.id)
+    assert.deepEqual([finished.x,finished.z,finished.buildLeft,finished.hp],[cmd.x,cmd.z,0,11000])
+    assert.equal(playerView(resumed.game,1,resumed.fog[1]).entities.some(e=>e.id===site.id),false)
+    const restored=roundTrip(resumed)
+    assert.equal(checksum(replay(restored.replay,restored.game.tick)),checksum(restored.game))
+    for(const corrupt of [g=>delete g.aviation,g=>g.aviation=99,(_,e)=>e.maxHp++,
+      (_,e)=>e.buildLeft=141,(_,e)=>e.x=99999,(_,e)=>e.queue.push({kind:'boat'}),(_,e)=>e.owner=-1]){
+      const invalid=structuredClone(restored)
+      corrupt(invalid.game,invalid.game.entities.find(e=>e.id===site.id))
+      assert.throws(()=>checkSave(invalid),IncompatibleSave)
+    }
+    const scout=restored.game.entities.find(e=>e.owner===1&&e.type==='villager')
+    Object.assign(scout,{x:cmd.x+4,z:cmd.z})
+    const observer=playerView(restored.game,1,updateVision(restored.game,restored.fog)[1])
+    const contact=observer.entities.find(e=>e.id===site.id)
+    assert.equal(contact.type,'airfield')
+    assert.equal(contact.queue,undefined)
+  })
+}
+
+test('airfield keeps its three-metre sight and gains health from building codes',()=>{
+  const player={tech:['pulley','concrete']}
+  assert.equal(buildingHealth('airfield',player),11000)
+  player.tech.push('buildingCodes')
+  assert.equal(buildingHealth('airfield',player),16500)
+  const field={type:'airfield',x:10,z:10}
+  assert.equal(sightRadius('airfield',9),3)
+  assert.ok(seesContact(field,{x:12.99,z:10},9,{},undefined,1))
+  assert.ok(!seesContact(field,{x:13.01,z:10},9,{},undefined,1))
+  assert.equal(structureID('EE','airfield'),66)
+  assert.equal(damage('AoC',20,66),damage('AoC',20,65))
+})

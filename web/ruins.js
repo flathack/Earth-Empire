@@ -5,14 +5,14 @@ import {footprint} from './construction.js'
 
 const RUIN_TYPES=new Set([
   'wall','gate','tower','babel','ishtar','zeus','alexandria','pharos','colosseum',
-  'dock','navalYard','house','settlement','capital','barracks','archery','stable','siege','town','farm','granary',
+  'dock','navalYard','airfield','house','settlement','capital','barracks','archery','stable','siege','town','farm','granary',
   'temple','hospital','university',
 ])
 export const hasRuin=type=>RUIN_TYPES.has(type)
 const templates=new Map()
 const stone=[0x8e897d,0x77746a,0x9c9380,0x69675f,0x847d6e]
 const charred=[0x2b2521,0x382e27,0x49382d]
-const rubbleTypes=new Set(['navalYard','wall','gate','tower','house','settlement','capital','town','barracks','archery','stable','siege','granary','temple','hospital','university'])
+const rubbleTypes=new Set(['navalYard','airfield','wall','gate','tower','house','settlement','capital','town','barracks','archery','stable','siege','granary','temple','hospital','university'])
 const wonders=new Set(['babel','ishtar','zeus','alexandria','pharos','colosseum'])
 
 function sequence(seed){

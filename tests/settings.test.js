@@ -100,6 +100,7 @@ test('legacy save without settings projects the original Copper to Bronze range'
   const { saveDir, enter } = await fixture(t)
   const game = createGame(2)
   delete game.settings
+  delete game.aviation
   delete game.submarines // Pre-settings games cannot have a naval yard revision.
   for(let i=0;i<20;i++)step(game)
   assert.equal(game.tick,20)
@@ -109,6 +110,7 @@ test('legacy save without settings projects the original Copper to Bronze range'
   const match = await enter('legacy', { settings:options })
   assert.deepEqual(match.game.settings, { ...defaults, endEpoch:4 })
   assert.equal(match.game.heroes,undefined)
+  assert.equal(match.game.aviation,undefined)
   assert.equal(match.game.submarines,undefined)
 })
 

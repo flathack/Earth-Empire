@@ -55,6 +55,11 @@ for(const profile of ['EE','AoC']){
     assert.deepEqual(workshop.epochs,span(4))
     assert.equal(workshop.builder,'siegeWorkshopModel')
     assert.deepEqual(workshop.variants,['timber','medieval','foundry','industrial','assembly','future'])
+    const field=buildings.find(b=>b.id==='airfield')
+    assert.deepEqual(field.epochs,span(10))
+    assert.equal(field.object,66)
+    assert.equal(field.builder,'airfieldModel')
+    assert.equal(field.module,'web/airfield.js')
     const yard=buildings.find(b=>b.id==='navalYard')
     assert.deepEqual(yard.epochs,span(10))
     assert.equal(yard.builder,'navalYardModel')
@@ -88,7 +93,7 @@ for(const profile of ['EE','AoC']){
       assert.equal(building.missing.includes('ruin-model'),false,building.id)
       assert.equal(hasDamageSmoke(building.id),true,building.id)
       assert.equal(building.missing.includes('damage-smoke'),false,building.id)
-      assert.equal(building.missing.includes('epoch-variants'),!['wall','gate','tower','house','temple','hospital','university','farm','granary','town','barracks','archery','stable','siege','settlement','capital','dock','navalYard','babel','ishtar','zeus','alexandria','pharos','colosseum'].includes(building.id)&&building.epochs.length>1,building.id)
+      assert.equal(building.missing.includes('epoch-variants'),!['wall','gate','tower','house','temple','hospital','university','farm','granary','town','barracks','archery','stable','siege','settlement','capital','dock','navalYard','airfield','babel','ishtar','zeus','alexandria','pharos','colosseum'].includes(building.id)&&building.epochs.length>1,building.id)
     }
     assert.equal(first.missing['ruin-model'],undefined)
     assert.equal(first.missing['damage-smoke'],undefined)
@@ -212,8 +217,8 @@ for(const profile of ['EE','AoC']){
 
 test('model inventory CLI prints both profiles and emits parseable JSON',()=>{
   const text=execFileSync(process.execPath,['tools/check-models.mjs'],{encoding:'utf8'})
-  assert.match(text,/EE: 124 objects, 24 buildings, 100 units, 722 epoch rows/)
-  assert.match(text,/AoC: 125 objects, 24 buildings, 101 units, 795 epoch rows/)
+  assert.match(text,/EE: 125 objects, 25 buildings, 100 units, 727 epoch rows/)
+  assert.match(text,/AoC: 126 objects, 25 buildings, 101 units, 801 epoch rows/)
   const json=JSON.parse(execFileSync(process.execPath,['tools/check-models.mjs','--json'],{encoding:'utf8'}))
   assert.equal(json.length,2)
   assert.deepEqual(json.map(row=>row.profile),['EE','AoC'])

@@ -71,8 +71,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion','Sichtversion','Marschversion','Trefferversion','Werftversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines','aviation']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion','Sichtversion','Marschversion','Trefferversion','Werftversion','Luftfahrtversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -81,7 +81,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines','aviation'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -159,6 +159,27 @@ function validLevels(unit,n){
   return Number.isInteger(n)&&n>=0&&n<=0xffffffff&&kernel.attribute_steps(unit.object,n)>=0
 }
 
+function validAirfields(game){
+  if(game.aviation!==undefined&&(game.scenario||game.aviation!==1||
+    !kernel.airfield_available(game.aviation,game.settings?.endEpoch,game.settings?.profile==='AoC')))return false
+  for(const site of game.entities??[]){
+    if(site?.type!=='airfield')continue
+    const p=game.players[site.owner]
+    if(!p||!Number.isInteger(site.owner)||
+      !kernel.airfield_available(game.aviation??0,p.epoch,game.settings?.profile==='AoC')||
+      !validFacility(game,site,p,0))return false
+  }
+  return true
+}
+
+function validFacility(game,site,p,maxQueue){
+  return Array.isArray(site.queue)&&site.queue.length<=maxQueue&&site.rally===undefined&&
+    site.buildTotal===buildTicks(site.type,p)&&Number.isInteger(site.buildLeft)&&
+    site.buildLeft>=0&&site.buildLeft<=site.buildTotal&&(!site.planned||site.buildLeft>0)&&
+    site.maxHp===buildingHealth(site.type,p)&&Number.isFinite(site.hp)&&site.hp>0&&
+    site.hp<=site.maxHp&&!checkSite([],site.owner,site.type,site,game.settings).error
+}
+
 function validYards(game){
   if(game.submarines!==undefined&&(game.scenario||![1,2].includes(game.submarines)||
     !game.settings||game.settings.endEpoch<10||!hasWater(game.settings)))return false
@@ -167,11 +188,7 @@ function validYards(game){
     const p=game.players[site.owner]
     if(!game.fishing||!p||!Number.isInteger(site.owner)||
       !kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC')||
-      !Array.isArray(site.queue)||site.queue.length>8||site.rally!==undefined||
-      site.buildTotal!==buildTicks(site.type,p)||!Number.isInteger(site.buildLeft)||
-      site.buildLeft<0||site.buildLeft>site.buildTotal||site.planned&&!site.buildLeft||
-      site.maxHp!==buildingHealth(site.type,p)||!Number.isFinite(site.hp)||site.hp<=0||
-      site.hp>site.maxHp||checkSite([],site.owner,site.type,site,game.settings).error)return false
+      !validFacility(game,site,p,8))return false
   }
   return true
 }
@@ -623,6 +640,7 @@ export function checkSave(data){
         if(map?.version!==generator.version||map.state!==generator.state)throw Error()
       }else if(map!==undefined)throw Error()
     }catch{throw new IncompatibleSave('Karte passt nicht zum Spielstand')}
+    if(!validAirfields(snapshot))throw new IncompatibleSave('Ungültiger Flugplatz')
     if(!validYards(snapshot)||!validHunters(snapshot))throw new IncompatibleSave('Ungültige Marinewerft')
   }
   if(!validCivilizations(data))throw new IncompatibleSave('Ungültige Zivilisation')

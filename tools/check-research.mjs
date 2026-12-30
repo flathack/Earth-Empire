@@ -56,7 +56,7 @@ function checkGroups(profile){
         assert.ok(!objects.has(structureID(profile,type)))
         continue
       }
-      assert.equal(objects.has(structureID(profile,type)),type==='navalYard'?root===50:isWonder(type)===(root===132),profile+' group '+root+' '+type)
+      assert.equal(objects.has(structureID(profile,type)),['navalYard','airfield'].includes(type)?root===50:isWonder(type)===(root===132),profile+' group '+root+' '+type)
     }
     assert.ok(!objects.has(structureID(profile,'villager')))
     result.set(root,groups.get(root).Name)
@@ -115,13 +115,16 @@ for(const profile of ['EE','AoC']){
   const groups=checkGroups(profile)
   const combat=read(profile+'/Kampf')
   const works=read(profile+'-Bauten')
-  const yard=combat.find(r=>+r.ObjektID===structureID(profile,'navalYard'))
-  const site=works.find(r=>r.Objekt===yard.Objekt)
-  const spec=buildings.navalYard
-  assert.deepEqual([+site.Block,+site.Holz,+site.Stein,+site.Gold,+site.Eisen,+site.Zeit_roh,+site.LP,+yard.LP,+yard.FamilieID,+yard.Sicht],
-    [10,spec.wood,0,0,0,spec.ticks*500,spec.hp,spec.hp,3,sightRadius('navalYard',5)])
-  assert.equal(buildingHealth('navalYard',{tech:['pulley','concrete']}),spec.hp)
-  assert.equal(buildingHealth('navalYard',{tech:Object.keys(structureKeys)}),spec.hp*1.5)
+  for(const type of ['navalYard','airfield']){
+    const object=combat.find(r=>+r.ObjektID===structureID(profile,type))
+    const site=works.find(r=>r.Objekt===object.Objekt)
+    const spec=buildings[type]
+    assert.deepEqual([+site.Block,+site.Holz,+site.Nahrung,+site.Stein,+site.Gold,+site.Eisen,+site.Zeit_roh,+site.LP,+object.LP,+object.FamilieID,+object.Sicht],
+      [10,spec.wood,0,0,0,0,spec.ticks*500,spec.hp,spec.hp,3,sightRadius(type,5)],type)
+    assert.equal(buildingHealth(type,{tech:['pulley','concrete']}),spec.hp,type)
+    assert.equal(buildingHealth(type,{tech:['buildingCodes']}),spec.hp*1.5,type)
+    assert.equal(buildingHealth(type,{tech:Object.keys(structureKeys)}),spec.hp*1.5,type)
+  }
   for(const type of wonderTypes){
     const object=combat.find(r=>+r.ObjektID===structureID(profile,type))
     const row=works.find(r=>r.Objekt===object.Objekt)

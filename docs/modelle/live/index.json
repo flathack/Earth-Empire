@@ -1116,6 +1116,68 @@
     "triangles": 11916
   },
   {
+    "id": "airfield-s2",
+    "base": "airfield",
+    "de": "Flugplatz",
+    "object": 66,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "X–XI",
+    "age": 10,
+    "variant": 0,
+    "type": "airfield",
+    "level": 0,
+    "family": "airfield",
+    "source": "web/airfield.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.25,
+      3.521,
+      3.813
+    ],
+    "triangles": 5362
+  },
+  {
+    "id": "airfield-s3",
+    "base": "airfield",
+    "de": "Flugplatz",
+    "object": 66,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "airfield",
+    "level": 0,
+    "family": "airfield",
+    "source": "web/airfield.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "dimensions": [
+      5.25,
+      4.105,
+      3.813
+    ],
+    "triangles": 5690
+  },
+  {
     "id": "navalYard-s2",
     "base": "navalYard",
     "de": "Marinewerft",

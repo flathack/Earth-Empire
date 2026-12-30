@@ -1,6 +1,12 @@
 # Flugplätze und Abfangjäger
 
-Der [Rust-Kern](../crates/earth-sim/src/aviation.rs) simuliert eine Staffel je Spieler. Der [Browseradapter](../web/aviation.js) betreibt jede Staffel in einer eigenen WASM-Instanz. Der Browservergleich läuft unabhängig vom Freispiel. In normalen Partien fehlen noch Baumenü, Modelle, Befehle, Sichtfilter, Speicherung und KI für die Luftfahrt.
+## Flugplatz bauen
+
+Starte eine neue freie Partie in Epoche X oder später oder entwickle deine Siedlung bis dahin. Wähle einen Bürger und **Flugplatz**. Die Vorschau zeigt, ob Land und Abstand ausreichen. Mit einem Klick legst du den genauen Standort ohne Raster fest. Die Grundkosten betragen 425 Holz. Der Flugplatz hat eine Sichtweite von 3 m. Gebäudevorschriften erhöhen seine Lebenspunkte von 11.000 auf 16.500. Die früheren Verbesserungen für Gebäude gelten für diesen Typ in beiden Profilen nicht.
+
+Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. Der Bauplatzradius von 3,2 m und der verkürzte Bahnausschnitt sind Entscheidungen für das Spielmodell. Der Server prüft die Fläche erneut. Spielstände mit `aviation: 1` enthalten Baustellen und fertige Flugplätze einschließlich der exakten Koordinaten. Ältere Partien, Kampagnen und Spiele mit einer Endepoche vor X behalten ihre bisherigen Regeln.
+
+**Der Flugplatz bildet im Freispiel noch keine Flugzeuge aus.** Der [Rust-Kern](../crates/earth-sim/src/aviation.rs) simuliert eine Staffel je Spieler. Der [Browseradapter](../web/aviation.js) betreibt jede Staffel in einer eigenen WASM-Instanz. Für den Flugbetrieb im Freispiel fehlen noch Jägermodelle, Befehle, Sichtfilter, Speicherung der Staffeln und KI.
 
 ## Referenzen
 
@@ -27,7 +33,17 @@ Vorläufig gelten ein Start oder eine Landung je Bahn und Takt, Landungen zuerst
 
 ## Prüfen
 
+- `node --test tests/airfield*.test.js` prüft beide Baustile, die Baufläche auf Fluss-, Ebenen- und Küstenkarten, Sicht, Kosten, Speicherstände und Replays.
+- `EARTH_URL=http://127.0.0.1:8081 node tests/airfield.mjs` baut über die deutsche und englische Oberfläche und prüft Position, Holz und Lebenspunkte nach einem Wiederbeitritt.
 - Nach `npm run build:kernel` führt `node --test tests/aviation.test.js` beide Profile durch die komplette Jägerfolge.
 - `cargo test -p earth-sim aviation` prüft unter anderem die letzte freie Reservierung, Ankunftsreihenfolge und Verlust der Basis.
 - `node tools/check-aviation.mjs` benötigt die lokalen Tabellen in `local/recherche`. Der Prüfer vergleicht pro Profil sechs Jäger, fünf Aufrüstungen und alle Ziel- und Angriffsklassen der jeweiligen Matrix.
 - `EARTH_URL=http://127.0.0.1:8081 node tests/aviation.mjs` lädt den ausgelieferten Kern in Chromium. Zwei Staffeln starten, fangen einander ab und kämpfen. Nach Verlust des Heimatplatzes landet der überlebende Jäger auf einem zweiten Flugplatz.
+
+## Browserprobe auf nasa-cachy
+
+| Epoche X · EE | Epoche XV · AoC |
+| --- | --- |
+| [![Flugplatz am Fluss](bilder/flugplatz/grasbahn.jpg)](bilder/flugplatz/grasbahn.jpg) | [![Flugplatz mit Radarkuppel](bilder/flugplatz/radarkuppel.jpg)](bilder/flugplatz/radarkuppel.jpg) |
+
+In Chromium 151 mit Vulkan auf einer RTX 5070 Ti bei 1280 × 800 erreichten beide Ansichten im separaten Docker-Test je 60 FPS über 60 Bildintervalle. Bei gleichzeitigem Testlauf mit weiteren Browser- und CPU-Tests waren es 20 bzw. 44 FPS. Die Kamera zeigte einen einzelnen Flugplatz mit vier Bürgern. Die Messung erlaubt keine Aussage über große Schlachten.

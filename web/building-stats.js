@@ -11,7 +11,7 @@ import {forts,fortLatest,isFort,fortSight,fortRank,rankedHealth} from './forts.j
 const base={
   ...Object.fromEntries(Object.entries(forts).map(([type,spec])=>[type,spec.hp])),
   ...Object.fromEntries(wonderTypes.map(type=>[type,buildings[type].hp])),
-  dock:buildings.dock.hp,navalYard:buildings.navalYard.hp,
+  airfield:buildings.airfield.hp,dock:buildings.dock.hp,navalYard:buildings.navalYard.hp,
   town:civic.town.hp,capital:civic.capital.hp,settlement:civic.settlement.hp,
   granary:civic.granary.hp,house:buildings.house.hp,university:buildings.university.hp,hospital:buildings.hospital.hp,temple:buildings.temple.hp,
   stable:buildings.stable.hp,siege:buildings.siege.hp,archery:archeryRange.hp,barracks:1500,farm:100,
@@ -25,6 +25,7 @@ function bonus(player,key){
 }
 export const sightBonus=player=>bonus(player,'buildingSight')
 export function sightRadius(type,extra=0,revision=fortLatest,player,level=0){
+  if(type==='airfield')return kernel.airfield_stat(5)
   if(type==='navalYard')return kernel.yard_sight()
   if(type==='hunter')return kernel.sub_field(level,5)
   if(type==='warRaft')return kernel.frigate_sight(level)
@@ -36,6 +37,8 @@ export function entitySight(e,extra,revision,player){
 }
 export function buildingHealth(type,player,revision=fortLatest){
   if(isFort(type))return rankedHealth(type,fortRank(player),revision,player)
+  if(type==='airfield')return kernel.civ_building_health(thirdWord(player?.civilization?.mask),
+    kernel.airfield_hp(!!player?.tech?.includes('buildingCodes')))
   if(type==='navalYard')return kernel.civ_building_health(thirdWord(player?.civilization?.mask),
     kernel.yard_hp(!!player?.tech?.includes('buildingCodes')))
   const researched=isWonder(type)?base[type]:base[type]+Math.trunc(base[type]*bonus(player,'buildingHp')/100)
