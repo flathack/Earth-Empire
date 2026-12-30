@@ -18,7 +18,6 @@ assert.equal(trials.length,108)
 assert.equal(byKey.size,108)
 
 const modes=['normal','swapped','reverse']
-let movedExpeditions=0
 const pairs=controls.map(before=>{
   const after=byKey.get(key(before))
   assert.ok(after,key(before))
@@ -32,7 +31,10 @@ const pairs=controls.map(before=>{
     assert.deepEqual(a.distances,b.distances)
     assert.deepEqual(a.orientation,b.orientation)
     if(variant==='site-order')assert.deepEqual(a.expedition,b.expedition)
-    else if(JSON.stringify(a.expedition)!==JSON.stringify(b.expedition))movedExpeditions++
+    else {
+      assert.notDeepEqual(a.expedition.dock,b.expedition.dock)
+      assert.notDeepEqual(a.expedition.rally,b.expedition.rally)
+    }
   }
   for(const row of [before,after])for(const mode of modes){
     const game=row[mode]
@@ -45,7 +47,6 @@ const pairs=controls.map(before=>{
   }
   return {before,after}
 })
-if(variant==='pickup-side')assert.equal(movedExpeditions,216)
 
 function compare(list,mode){
   const count={same:0,toCamp1:0,toCamp2:0,onlyBefore:0,onlyAfter:0,neither:0}
@@ -77,7 +78,8 @@ for(const [name,list] of Object.entries({all:pairs,...Object.groupBy(pairs,p=>p.
       loserFood:median(s.loserCargoFood),loserMinerals:median(s.loserMinerals),
       medianMinerals:s.winnerMinerals.length?median(s.winnerMinerals):null,rejections:s.rejectedTotal,replays:s.replayChecked,
       decidedAll:s.decidedNormal+s.decidedSwapped+s.decidedReverse,
-      paired:s.swappedReverseDecided,matched:s.swappedMatchesReverseCamp}
+      paired:s.swappedReverseDecided,matched:s.swappedMatchesReverseCamp,
+      sameTick:s.swappedMatchesReverseTick,bothLimited:s.swappedReverseBothLimited,mixed:s.swappedReverseMixed}
   }
   for(const mode of modes)summary[mode]=compare(list,mode)
   console.log(JSON.stringify(summary))
