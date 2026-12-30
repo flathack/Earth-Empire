@@ -208,3 +208,32 @@ test('distant mounts share simplified finishes and recover the original on appro
     for(const i of indices)assert.equal(recovered[i],original[i])
   }
 })
+
+test('rigid fittings track their own joint across terrain, turns and detail changes',()=>{
+  for(const kind of mountedUnits){
+    const actor=mountedFigure(kind,0x4398cc,1)
+    const other=mountedFigure(kind,0x4398cc,1)
+    const matrices=new Set()
+    other.traverse(o=>matrices.add(o.matrixWorld))
+    let aliases=0
+    for(const [i,distance] of [7,64,38,7].entries()){
+      actor.position.set(i,.15*i,-i*.5)
+      actor.rotation.y=.27*i
+      detail(actor,distance)
+      pose(actor,{id:1},i*170,true,(x,z)=>.12*x-.04*z)
+      actor.updateMatrixWorld()
+      function check(o,parent){
+        const local=new T.Matrix4().compose(o.position,o.quaternion,o.scale)
+        const expected=parent.clone().multiply(local)
+        if(o.isMesh){
+          assert.ok(!matrices.has(o.matrixWorld))
+          if(o.matrixWorld===o.parent.matrixWorld)aliases++
+          assert.deepEqual(o.matrixWorld.elements,expected.elements)
+        }
+        for(const child of o.children)if(child.visible)check(child,expected)
+      }
+      check(actor.userData.mount,actor.matrixWorld)
+    }
+    assert.ok(aliases>0)
+  }
+})

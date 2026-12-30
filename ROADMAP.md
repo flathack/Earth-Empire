@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-Die [Reittiere und Wagen](docs/modelle.md#detailstufen-und-instancing) verwenden drei Detailstufen und Instancing. Der Vergleich mit 600 Reitern ist dokumentiert. Die Gangbewegung folgt der zurückgelegten Strecke. Die [Standbeine und Wagenräder](docs/modelle.md#bodenkontakt-am-hang) passen sich dem Gelände an. [Rust erzeugt Karten für Fell, Haut, Holz und Leder](docs/modelle.md#materialien-der-reitermodelle). Gelenkübergänge und Fellrichtung bleiben in Nahansichten offen (#228).
+Die [Reittiere und Wagen](docs/modelle.md#detailstufen-und-instancing) verwenden drei Detailstufen und Instancing. Im [isolierten Vergleich mit 600 Reitern](docs/modelle.md#bildzeiten-mit-600-reitern) steigt der Median von 42 auf 52 FPS. Stabile 60 FPS bleiben offen (#147). Die Gangbewegung folgt der zurückgelegten Strecke. Die [Standbeine und Wagenräder](docs/modelle.md#bodenkontakt-am-hang) passen sich dem Gelände an. [Rust erzeugt Karten für Fell, Haut, Holz und Leder](docs/modelle.md#materialien-der-reitermodelle). Gelenkübergänge und Fellrichtung bleiben in Nahansichten offen (#228).
 
 Der [Bogenauszug](docs/modelle.md#bogenauszug-und-pfeilflug) folgt dem Nachladeintervall und funktioniert beim Zurückspringen im Replay (#228). Für [berittene Bogenschützen](docs/treffer.md#berittene-bogenschützen) sind Reichweite, Treffer und Nachladen mit zwei Clients und im Replay geprüft (#74). Der Vergleich mit vollständigen Referenzpartien bleibt offen.
 

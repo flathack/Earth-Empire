@@ -85,6 +85,35 @@ Vergleich mit `MOUNT_COUNT=600 MOUNT_DISTANCE=64 node tests/mount-budget.mjs` be
 
 Die Streuung bei paralleler Rechnerlast lässt keine belastbare Aussage über einen Geschwindigkeitsgewinn zu. Der Test zeichnet die menschlichen Figuren einzeln, ohne Gelände und Schatten. Das Ziel von 60 FPS bleibt offen (#147).
 
+### Bildzeiten mit 600 Reitern
+
+Starre Bauteile behalten ihre lokale Matrix. Liegen sie direkt im Koordinatensystem ihres Gelenks, nutzen sie dessen Weltmatrix innerhalb derselben Figur. Verdeckte Kleinteile mit eigenem Versatz aktualisieren ihre Weltmatrix erst beim Heranzoomen wieder. Für die Gruppierung dienen die Referenzen von Geometrie und Material als Schlüssel. Der [Modelltest](../tests/mounts.test.js) berechnet die erwarteten Weltmatrizen bei Drehung und Hanglage über alle Detailstufen unabhängig nach.
+
+Mit laufendem Server und eingerichtetem GPU-Pfad lassen sich beide Messungen wiederholen.
+
+```sh
+export MOUNT_PROFILE=1 MOUNT_COUNT=600 MOUNT_DISTANCE=64 MOUNT_INSTANCE=1
+MOUNT_BASE=d66d97a node tests/mount-budget.mjs
+node tests/mount-budget.mjs
+```
+
+Der [Profilmodus](../tests/mount-budget.mjs) gruppiert zusätzlich die menschlichen Reiter wie in der Spielansicht. Er trennt die Posen in zwei Schleifen, aktualisiert die Weltmatrizen einmal vor dem Zeichnen und misst den GPU-Durchlauf mit `EXT_disjoint_timer_query_webgl2`, falls verfügbar und gültig. Die CPU-Zeit für das Rendern enthält bereits die beiden Gruppierungsschritte. Die Werte der GPU und des Hauptthreads überlappen sich.
+
+Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 151 über Vulkan, 1920 × 1080. Je drei abwechselnde Läufe pro Stand mit je 60 Bildintervallen nach dem Aufwärmen. Jede Spalte zeigt den Median des jeweiligen Perzentils aus den drei Läufen in Millisekunden. Bei 60 Werten entspricht p99 dem Maximum.
+
+| Abschnitt | Vorher p50 / p95 / p99 | Nachher p50 / p95 / p99 |
+| --- | --- | --- |
+| Reiterpose | 1,5 / 2,3 / 5,8 | 1,3 / 2,2 / 3,0 |
+| Tiere und Wagen bewegen | 2,2 / 3,7 / 12,1 | 2,1 / 3,5 / 6,4 |
+| Weltmatrizen | 8,3 / 13,3 / 21,4 | 5,0 / 7,7 / 10,4 |
+| Reiter gruppieren | 1,5 / 2,5 / 6,4 | 1,2 / 2,6 / 3,3 |
+| Tiere und Wagen gruppieren | 3,4 / 4,8 / 15,4 | 2,4 / 3,6 / 5,4 |
+| Rendern auf dem Hauptthread | 6,4 / 9,7 / 27,4 | 4,9 / 8,3 / 11,1 |
+| GPU | 0,35 / 0,36 / 0,43 | 0,35 / 0,36 / 0,36 |
+| Bildintervall | 16,7 / 33,4 / 66,7 | 16,7 / 33,4 / 33,5 |
+
+Die Läufe erreichten vorher 42, 31 und 42 FPS, danach 58, 52 und 52 FPS. Alle sechs Schlussbilder waren bytegleich bei 149 Zeichenaufrufen und 2.222.800 Dreiecken. Die Messung unter wechselnder Hintergrundlast enthält weder Gelände noch Schatten oder Simulation. Der [Test des vollständigen Gefechts](grossgefecht.md) bleibt separat.
+
 ### Bogenauszug und Pfeilflug
 
 Die sechs regulären Bogentypen verwenden ein [gemeinsames Skelett](../web/rig.js) mit getrennten Gelenken für den Griff, die Wurfarme, beide Sehnenhälften, den eingelegten Pfeil und die Kopfbewegung. Die Bogenhand hält den Griff. Die Zughand folgt der Pfeilkerbe bis zur Wange. Die Kavallerie schießt seitlich über den Sattel, damit der Bogen am Pferdehals vorbeigeht. Das [Pfeilmodell](../web/arrow.js) mit Spitze, Schaft und drei Federn wird auch im Flug verwendet.

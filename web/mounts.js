@@ -190,6 +190,7 @@ const builders={
   'elephant-archer':elephant,
 }
 
+const identity=new T.Matrix4()
 const templates=new Map()
 function instance(unit,team,id){
   // Colour changes only replace material references on the clone.
@@ -203,6 +204,15 @@ function instance(unit,team,id){
     if(group.material===livery)group.material=material(team)
     else if(group.material===coats[0])group.material=coats[id%3]
     else if(group.material===skins[0])group.material=skins[id%3]
+    // Motion belongs to the parent joint. Rigid leaf meshes never move
+    // locally. Bind identity leaves only after cloning, per actor.
+    if(group.isMesh&&!group.children.length){
+      group.matrixAutoUpdate=false
+      if(group.matrix.equals(identity)){
+        group.matrixWorldAutoUpdate=false
+        group.matrixWorld=group.parent.matrixWorld
+      }
+    }
     if(group.userData.joint){
       const shin=group.children.find(c=>c.isGroup)
       legs.push({...group.userData.joint,group,shin,foot:shin.children.find(c=>c.isGroup)})
@@ -220,7 +230,10 @@ function instance(unit,team,id){
   function selectDetail(distance,lite){
     const next=kernel.mount_detail(distance,level,lite)
     if(next===level)return
-    for(const part of fine)part.visible=next===0
+    for(const part of fine){
+      part.visible=next===0
+      if(part.matrixWorld!==part.parent.matrixWorld)part.matrixWorldAutoUpdate=part.visible
+    }
     for(const part of variable)part.group.geometry=part.levels[next]
     for(const part of surfaces)part.group.material=next===2?part.far:part.near
     level=next

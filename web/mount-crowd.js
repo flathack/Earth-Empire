@@ -3,11 +3,14 @@ import * as T from 'three'
 // Prepare after scene matrix propagation. Each articulated part keeps its
 // own pose. Geometry alone cannot identify team colours and hide variants.
 export function mountCrowd(scene){
-  const groups=new Map(),hidden=[]
+  const groups=new Map(),keys=new WeakMap(),hidden=[]
   const frustum=new T.Frustum(),projection=new T.Matrix4(),extent=new T.Sphere(new T.Vector3(),4)
   function collect(part){
     if(!part.isMesh)return
-    const key=part.geometry.id+':'+part.material.id
+    let finishes=keys.get(part.geometry)
+    if(!finishes)keys.set(part.geometry,finishes=new WeakMap())
+    let key=finishes.get(part.material)
+    if(!key)finishes.set(part.material,key={})
     let group=groups.get(key)
     if(!group){
       group={parts:[],mesh:null}

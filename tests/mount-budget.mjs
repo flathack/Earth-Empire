@@ -8,7 +8,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
 try{
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
   const baseline=process.env.MOUNT_BASE
-  const files=['people.js','mounts.js','horse.js','chariot.js','mount-shapes.js']
+  const files=['people.js','mounts.js','horse.js','chariot.js','mount-shapes.js','mount-crowd.js']
   if(baseline)for(const file of files){
     if(!execFileSync('git',['ls-tree','--name-only',baseline,'web/'+file]).length)continue
     const body=execFileSync('git',['show',process.env.MOUNT_BASE+':web/'+file])
@@ -21,7 +21,7 @@ try{
   const distance=Number(process.env.MOUNT_DISTANCE||38)
   const count=Number(process.env.MOUNT_COUNT||60)
   assert.ok(Number.isInteger(count)&&count>=3&&count<=3000)
-  const result=await page.evaluate(async ({distance,instancing,count})=>{
+  const result=await page.evaluate(async ({distance,instancing,count,profile})=>{
     const T=await import('three')
     const {mountedFigure,mountedUnits}=await import('/mounts.js')
     const {detail,pose}=await import('/people.js')
@@ -56,25 +56,84 @@ try{
       nodes.push(n)
       scene.add(n)
     }
+    const metrics={}
+    function sample(name,value){
+      ;(metrics[name]??=[]).push(value)
+    }
+    const now=()=>performance.now()
+    const gl=renderer.getContext()
+    const timer=profile&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
+    const queries=[]
+    let measure=false
+    const bodies=nodes.map(n=>n.userData.poseMount)
+    if(profile){
+      scene.matrixWorldAutoUpdate=false
+      // Time the existing rider and mount callbacks in separate loops.
+      for(const node of nodes)node.userData.poseMount=null
+    }
     if(instancing){
       const {mountCrowd}=await import('/mount-crowd.js')
       const mounted=mountCrowd(scene),mounts=nodes.map(n=>n.userData.mount)
-      scene.onBeforeRender=()=>mounted.prepare(mounts,camera)
+      const draw=(await import('/crowd.js')).crowd(scene)
+      const skins=nodes.map(n=>n.userData.rider.children.find(c=>c.isSkinnedMesh))
+      scene.onBeforeRender=()=>{
+        if(!profile)return mounted.prepare(mounts,camera)
+        const start=now()
+        draw(skins)
+        const split=now()
+        mounted.prepare(mounts,camera)
+        if(measure){
+          sample('riderBatch',split-start)
+          sample('mountBatch',now()-split)
+        }
+      }
       scene.onAfterRender=()=>mounted.restore()
     }
     await (await import('/mount-finishes.js')).finishesReady()
     const stamps=[]
     for(let k=0;k<=70;k++){
       const ms=await new Promise(requestAnimationFrame)
+      measure=profile&&k>10
+      const start=now()
       nodes.forEach((n,id)=>pose(n,{id},k*16,true))
+      const riders=now()
+      if(profile)nodes.forEach((n,id)=>bodies[id](n,{id},k*16,true))
+      const mounts=now()
+      if(profile)scene.updateMatrixWorld()
+      const matrices=now()
+      if(measure&&timer){
+        const query=gl.createQuery()
+        queries.push(query)
+        gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
+      }
       renderer.render(scene,camera)
+      if(measure&&timer)gl.endQuery(timer.TIME_ELAPSED_EXT)
+      if(measure){
+        sample('renderIncludingBatches',now()-matrices)
+        sample('matrices',matrices-mounts)
+        sample('riderPose',riders-start)
+        sample('mountPose',mounts-riders)
+        sample('frame',ms-stamps.at(-1))
+      }
       if(k>=10)stamps.push(ms)
+    }
+    if(timer){
+      const last=queries.at(-1)
+      for(let i=0;i<30&&!gl.getQueryParameter(last,gl.QUERY_RESULT_AVAILABLE);i++)
+        await new Promise(requestAnimationFrame)
+      if(!gl.getParameter(timer.GPU_DISJOINT_EXT)&&gl.getQueryParameter(last,gl.QUERY_RESULT_AVAILABLE))
+        for(const q of queries)sample('gpu',gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
+      for(const q of queries)gl.deleteQuery(q)
+    }
+    for(const [key,values] of Object.entries(metrics)){
+      values.sort((a,b)=>a-b)
+      metrics[key]=[.5,.95,.99].map(q=>+values[Math.ceil(q*values.length)-1].toFixed(2))
     }
     const {calls,triangles}=renderer.info.render
     const bytes=set=>[...set].reduce((n,b)=>n+b.byteLength,0)
-    return {calls,triangles,textures:renderer.info.memory.textures,geometryBytes:bytes(active),allLevelsBytes:bytes(buffers),
+    return {metrics,calls,triangles,textures:renderer.info.memory.textures,geometryBytes:bytes(active),allLevelsBytes:bytes(buffers),
       fps:Math.round(60000/(stamps.at(-1)-stamps[0]))}
-  },{distance,instancing:!baseline||process.env.MOUNT_INSTANCE==='1',count})
+  },{distance,instancing:!baseline||process.env.MOUNT_INSTANCE==='1',count,profile:process.env.MOUNT_PROFILE==='1'})
   await page.screenshot({path:'build/mounts/'+(baseline?'before':'after')+'-'+count+'-'+distance+'.png'})
   console.log(browser.version(),baseline||'current',count,distance,result)
   assert.ok(result.triangles>0&&result.calls>0&&result.fps>0)
