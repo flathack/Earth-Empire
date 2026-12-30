@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {isDeepStrictEqual} from 'node:util'
 import {pathToFileURL} from 'node:url'
@@ -83,9 +84,70 @@ export function measure(volley=true){
   }))
 }
 
+// Keep recorded observations separate from the project baselines. Pin the
+// complete plan so a changed command or column order cannot reuse stale data.
+export function observationTemplate(){
+  const {rules,mapAbi,players,mode,settings,tickMs}=suite
+  const cases=suite.cases.map(({id,until,orders,fields})=>({id,until,orders,fields}))
+  return {format:1,plan:structuredClone({rules,mapAbi,players,mode,settings,tickMs,cases}),
+    observations:suite.profiles.flatMap(profile=>cases.map(({id})=>({
+      profile,case:id,version:null,speed:null,resolutionMs:null,source:null,runs:[]
+    })))}
+}
+
+export function compareObservations(input,results){
+  const template=observationTemplate()
+  if(input?.format!==template.format||!isDeepStrictEqual(input.plan,template.plan)||
+    !Array.isArray(input.observations))throw Error('Unsupported observation format or plan')
+  const pending=new Set(input.observations)
+  const comparisons=results.map(result=>{
+    const matches=input.observations.filter(o=>o?.profile===result.profile&&o.case===result.case)
+    const label=result.profile+' '+result.case
+    if(matches.length!==1)throw Error('Expected one observation entry for '+label)
+    const [entry]=matches
+    pending.delete(entry)
+    const {profile,version,speed,resolutionMs,source,runs}=entry
+    if(!Array.isArray(runs))throw Error('Invalid runs for '+label)
+    if(!runs.length)return {profile,case:result.case,first:'offen',spreadMs:null}
+    if(![version,speed,source].every(v=>typeof v==='string'&&v.trim())||
+      !Number.isFinite(resolutionMs)||resolutionMs<=0||resolutionMs>suite.tickMs)
+      throw Error('Missing provenance or insufficient resolution for '+label)
+    const {until,fields}=suite.cases.find(test=>test.id===result.case)
+    let first=null
+    const lastChangeTicks=runs.map((run,i)=>{
+      const rows=run?.rows
+      if(run?.until!==until||!Array.isArray(rows)||rows[0]?.[0]!==0||
+        rows.some((row,j)=>!Array.isArray(row)||row.length!==fields.length+1||
+          !row.every(Number.isFinite)||!Number.isInteger(row[0])||row[0]>until||
+          j>0&&(row[0]<=rows[j-1][0]||isDeepStrictEqual(row.slice(1),rows[j-1].slice(1)))))
+        throw Error('Invalid observation for '+label+' run '+(i+1))
+      result.actual.forEach((actual,j)=>{
+        const diff=firstDifference(rows,actual,until)
+        if(diff&&(!first||diff.tick<first.tick))first={observation:i+1,run:j+1,...diff}
+      })
+      return rows.at(-1)[0]
+    })
+    const spreadMs=runs.length<2?null:(Math.max(...lastChangeTicks)-Math.min(...lastChangeTicks))*suite.tickMs
+    return {...entry,first,lastChangeTicks,spreadMs}
+  })
+  if(pending.size)throw Error('Unknown observation entry')
+  return comparisons
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const results=measure(!process.argv.includes("--legacy"))
-  const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
-  console.log(JSON.stringify({revision,suite,results},null,2))
-  if(results.some(r=>r.first||r.referenceDifference?.tick!==undefined))process.exitCode=1
+  const args=process.argv.slice(2)
+  if(args.length===1&&args[0]==='--template'){
+    console.log(JSON.stringify(observationTemplate(),null,2))
+  }else{
+    const legacy=args[0]==='--legacy'
+    if(legacy)args.shift()
+    if(args.length&&(args.length!==2||args[0]!=='--observations'||args[1].startsWith('--')))
+      throw Error('Usage: reference.mjs --template | [--legacy] [--observations file]')
+    const results=measure(!legacy)
+    const observations=args.length?compareObservations(JSON.parse(readFileSync(args[1],'utf8')),results):undefined
+    const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
+    console.log(JSON.stringify({revision,suite,results,observations},null,2))
+    if(results.some(r=>r.first||r.referenceDifference?.tick!==undefined)||
+      observations?.some(o=>o.first?.tick!==undefined))process.exitCode=1
+  }
 }
