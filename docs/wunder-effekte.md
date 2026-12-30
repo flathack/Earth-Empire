@@ -65,3 +65,19 @@ Die konstante Preisregel weicht vom Hinweis auf steigende Kosten im Handbuch ab.
 - Kopien der Spielzustände dienen zur Wirkungsprüfung. Ein zusätzliches Bekehrungsziel, ein Turm mit 150 statt 100 maximalen Trefferpunkten, ein geheilter Trefferpunkt, Sicht auf einen feindlichen Turm oder ein Boot im gemeinsamen Leuchtradius und fünf übertragene Bevölkerungsplätze bleiben auch bei ausgeschaltetem Wundersieg erhalten. Setzt man die Trefferpunkte eines Wunders auf null, bleibt die zweite Kopie wirksam. Erst beim Ausfall beider Exemplare entfällt die Wirkung.
 
 Die Messungen betreffen die freie Partie im Projekt. Der Vergleich mit den Gold-Editionen bleibt in [#172](https://github.com/flathack/Earth-Empire/issues/172) offen.
+
+## Baugrenzen und Sieg im letzten Takt
+
+Auf der festen Flusskarte dürfen die Mittelpunkte aller sechs Wunder bis einschließlich 46 m von der Kartenmitte je Achse entfernt liegen. Zum Fluss muss der Betrag der Z-Koordinate mindestens 8 m betragen. Die [Tests zu Bau und Sieg](../tests/wonders.test.js) prüfen beide Ufer und alle vier Kartenränder in EE und AoC. Vorschau und Spielkern erlauben die exakte Grenze. Bereits 0,00001 m darüber hinaus lehnen beide den Bau ab. Die Prüfsumme der Partie bleibt bei der Ablehnung gleich. Für generierte Karten gilt die jeweilige Geländeprüfung.
+
+In Epoche XIV bauen vier Bürger den Turm zu Babel. Beim Stand von 599 der 600 nötigen Schritte bietet der Besitzer dem einzigen Gegner Frieden und 100 Holz an. Die Zahlung kostet einschließlich Gebühr 125 Holz. Der Spielstand wird nach den Befehlen vor dem entscheidenden Schritt gespeichert.
+
+| Befehle im selben Takt | Ergebnis nach einem Schritt | Uhr |
+| --- | --- | ---: |
+| Nur der Besitzer bietet Frieden an | Wundersieg des Besitzers | 600 |
+| Erst der Besitzer, dann der Gegner | Gemeinsamer Sieg durch Frieden | 599 |
+| Erst der Gegner, dann der Besitzer | Gemeinsamer Sieg durch Frieden | 599 |
+
+Die Zahlung erfolgt in allen drei Fällen genau einmal. In beiden Profilen stimmen die Prüfsummen der laufenden Partie, des wieder geladenen Spielstands und des Replays überein. Die Entscheidung über die verbleibenden Parteien fällt vor dem Fortschreiben der Wundersuhr.
+
+Nach `npm run build:kernel` lassen sich die zugehörigen Prüfungen mit `node --test tests/{diplomacy,tribute,victory,wonders,wonder-effects,wonder-prices}.test.js` wiederholen.
