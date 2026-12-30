@@ -55,7 +55,17 @@ Auf der Flusskarte Bürger markieren, **Hafen** wählen und auf ein freies Stüc
 
 [Anleger und Boot](bilder/fischfang/launch.jpg) · [Fang im Fluss](bilder/fischfang/catch.jpg)
 
-Die Brücke trennt zwei Fahrbereiche. Ein Boot fährt zum nächsten fertigen eigenen Hafen im selben Bereich. Bei Verlust aller erreichbaren Häfen wartet es mit seiner Ladung auf einen Ersatz. Die vier Fischgründe liegen bei x ±18 und ±35 in der Flussmitte. Derzeit gelten 20 Nahrung pro Fahrt, ein Fang pro zwei Schritte und eine direkte Fahrt ohne Ausweichmanöver zwischen Booten. Diese Einstellungen sind vorläufig. Alle fünf Bootsvarianten verwenden vorerst dasselbe Modell.
+Die Brücke trennt zwei Fahrbereiche. Ein Boot fährt zum nächsten fertigen eigenen Hafen im selben Bereich. Bei Verlust aller erreichbaren Häfen wartet es mit seiner Ladung auf einen Ersatz. Die vier Fischgründe liegen bei x ±18 und ±35 in der Flussmitte. Derzeit gelten 20 Nahrung pro Fahrt, ein Fang pro zwei Schritte und eine direkte Fahrt ohne Ausweichmanöver zwischen Booten. Diese Einstellungen sind vorläufig. Die fünf [Bootsstufen](modelle.md#bootsrefits) unterscheiden sich im Aufbau.
+
+### Fang und Rückfahrt in Rust
+
+Der [Fischereitakt](../crates/earth-sim/src/fishing/trip.rs) verarbeitet die Boote in der Reihenfolge der Spielobjekte. Nimmt das erste Boot den letzten Fisch, sieht das nächste bereits den leeren Schwarm. Ein leeres Boot beendet dann den Auftrag. Ein beladenes fährt zurück. Der Fang beginnt bei höchstens 0,8 m Abstand zum Schwarm, die Übergabe bei höchstens 0,4 m Abstand zur Hafenausfahrt.
+
+Beim manuellen Abladen hat der gewählte Hafen Vorrang. Fällt er aus, prüft Rust die Ausfahrten der fertigen eigenen Häfen. Die geringste Luftlinienentfernung unter den erreichbaren Ausfahrten entscheidet. Bei gleichem Abstand gewinnt der erste Hafen in der Objektliste. Gibt es keinen, wartet das Boot. Bei automatischer Rückkehr bleibt bereits geleistete Bonusarbeit für den nächsten Fang erhalten.
+
+Auf generierten Karten stellt der [Serveradapter](../src/fishing.js) die aktive Karte und den nächsten gespeicherten Wegpunkt bereit. Bei geändertem Ziel liefert Rust die neue Route. Ein erreichter Wegpunkt verbraucht einen Takt, auch wenn es der letzte ist. Die Ladung wird erst beim Abladen dem Nahrungsvorrat gutgeschrieben.
+
+`node --test tests/fishing*.test.js` prüft unter anderem die Verläufe aus `7144940` über 350 Küsten- und 34 Flusstakte. Mit `EARTH_URL` auf dem Testserver prüft `node tests/fishing.mjs` die Bedienung am Fluss. `node tests/fishing-coast.mjs` prüft eine Teilladung nach Wiederbeitritt, die manuelle Abgabe und die nächste automatische Lieferung.
 
 ### Messung für beide Profile
 

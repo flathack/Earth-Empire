@@ -1,4 +1,4 @@
-import {boatPoint,isGenerated,landing,terrainPath} from '../web/terrain-rules.js'
+import {worldSize,boatPoint,isGenerated,landing,terrainPath} from '../web/terrain-rules.js'
 import {lowWord,thirdWord} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 
@@ -54,16 +54,17 @@ export function sail(boat,to,reach,game){
   return arrived
 }
 
-function nearest(game,boat){
-  let best,range=Infinity
-  for(const dock of game.entities){
-    if(dock.type!=='dock'||dock.owner!==boat.owner||!dock.hp||dock.buildLeft)continue
-    const point=exit(dock,game.settings)
-    if(!point||!sameReach(boat,point,game.settings))continue
-    const d=(boat.x-point.x)**2+(boat.z-point.z)**2
-    if(d<range){best=point;range=d}
+// Pass eligible docks in entity order. Rust chooses the nearest reachable
+// landing and keeps the selected path. No scan while fishing or on a direct run.
+function supplyDocks(game,boat,needed){
+  const docks=needed?game.entities.filter(e=>e.type==='dock'&&e.owner===boat.owner&&e.hp&&!e.buildLeft):[]
+  const ptr=kernel.fishing_docks(docks.length)
+  if(!docks.length)return
+  const xy=new Float64Array(kernel.memory.buffer,ptr,docks.length*2)
+  for(const [i,dock] of docks.entries()){
+    xy[2*i]=dock.x
+    xy[2*i+1]=dock.z
   }
-  return best
 }
 
 export function fish(game,boat,byId){
@@ -72,24 +73,39 @@ export function fish(game,boat,byId){
     if(sail(boat,order,0,game))boat.order=null
     return
   }
-  const destination=byId.get(order.target)
-  const school=order.type==='gather'?destination:null
-  if(!school?.hp&&!boat.load){boat.order=null;return}
-  if(order.returning||!school?.hp){
-    const landing=order.type==='unload'&&destination?.hp?exit(destination,game.settings):nearest(game,boat)
-    // Keep the hold and order intact until a replacement dock opens.
-    if(!landing||!sail(boat,landing,.4,game))return
-    game.players[boat.owner].food+=boat.load
+  const target=byId.get(order.target)
+  const kind=!target?.hp?0:order.type==='gather'?1:2
+  const player=game.players[boat.owner],mask=player.civilization?.mask
+  const coastal=isGenerated(game.settings)
+  if(coastal)worldSize(game.settings)
+  supplyDocks(game,boat,kind!==2&&(order.returning||!kind&&boat.load))
+  const next=order.path?.at(-1)
+  const ptr=kernel.fishing_tick(coastal,boat.x,boat.z,boat.level??0,lowWord(mask),thirdWord(mask),
+    boat.load,!!order.returning,order.effort??0,kind,target?.x,target?.z,target?.hp,
+    order.portX,order.portZ,next?.x,next?.z)
+  if(!ptr)throw Error('Missing fishing terrain')
+  const [x,z,work,amount,load,stock,flag,count]=new Float64Array(kernel.memory.buffer,ptr,8)
+  // Port and stack must precede the first effort field in a replay.
+  if(count===-2)order.path.pop()
+  if(count>=0){
+    const points=new Float64Array(kernel.memory.buffer,ptr+64,2+2*count)
+    const path=Array.from({length:count},(_,i)=>({x:points[2*i+2],z:points[2*i+3]}))
+    Object.assign(order,{portX:points[0],portZ:points[1],path})
+  }
+  if(x!==boat.x||z!==boat.z)boat.facing=Math.atan2(x-boat.x,z-boat.z)
+  boat.x=x
+  boat.z=z
+  if(work===1)boat.order=null
+  if(work===2){
+    order.effort=amount
+    order.returning=!!flag
+    boat.load=load
+    target.hp=stock
+  }
+  if(work===3){
+    player.food+=amount
     boat.load=0
     order.returning=false
-    if(!school?.hp)boat.order=null
-    return
+    if(!flag)boat.order=null
   }
-  if(!sail(boat,school,.8,game))return
-  const ptr=kernel.boat_fish(order.effort??0,boat.load,school.hp,thirdWord(game.players[boat.owner]?.civilization?.mask))
-  const [effort,load,stock,returning]=new Float64Array(kernel.memory.buffer,ptr,4)
-  order.effort=effort
-  order.returning=!!returning
-  boat.load=load
-  school.hp=stock
 }

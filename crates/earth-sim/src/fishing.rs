@@ -1,6 +1,8 @@
 //! Both profiles use the same dock and ordered fishing upgrades.
 //! Timings are source milliseconds, independent of the host's game speed.
 
+pub mod trip;
+
 pub const SCHOOL_FOOD: u32 = 450;
 pub const DOCK_HP: u32 = 2000;
 pub const DOCK_WOOD: u32 = 175;

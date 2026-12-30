@@ -1,0 +1,67 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {installPilot} from './helpers/orders.js'
+
+// Public commands and filtered server snapshots only. Keep the saved partial
+// cargo through a reconnect and follow it with an automatic full delivery.
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
+  ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
+  ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+const page=await browser.newPage({viewport:{width:1280,height:800}})
+await page.addInitScript(installPilot)
+let game
+const errors=[]
+page.on('pageerror',err=>errors.push(err.message))
+page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+  const packet=JSON.parse(payload)
+  if(packet.type==='state')game=packet.game
+  if(packet.type==='error')errors.push(packet.message)
+}))
+const send=cmd=>page.evaluate(cmd=>window.play([cmd]),cmd)
+async function wait(condition){
+  const limit=Date.now()+45000
+  while(!condition()){
+    assert.deepEqual(errors,[])
+    if(Date.now()>limit)throw Error('Timeout '+condition)
+    await page.waitForTimeout(70)
+  }
+}
+const own=type=>game?.entities.find(e=>e.type===type&&e.owner===0)
+const boat=()=>own('boat')
+const food=()=>game.players[0].food
+const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
+try{
+  await page.goto(origin+'/?room=fish-coast-'+Date.now()+'&profile=AoC&mapType=generated&terrainKind=1&mapSize=2&seed=42')
+  await wait(()=>game?.tick>0)
+  assert.equal(game.settings.terrainVersion,4)
+  const initial=food()
+  await send({type:'build',ids:[3],kind:'dock',x:-52.65,z:4.78})
+  await wait(()=>own('dock')?.buildLeft===0)
+  const dock=own('dock').id
+  await send({type:'train',ids:[dock],kind:'boat'})
+  await wait(()=>boat())
+  const {id,hp}=game.entities.find(e=>e.type==='fish')
+  const school=()=>game.entities.find(e=>e.id===id)
+  const ids=[boat().id],gather={type:'gather',ids,target:id}
+  await send(gather)
+  await wait(()=>boat().load>=4)
+  await send({type:'stop',ids})
+  await wait(()=>!boat().order)
+  const partial=boat().load
+  assert.ok(partial>=4&&partial<20)
+  assert.equal(school().hp+partial,hp)
+  const tick=game.tick
+  await page.reload()
+  await page.locator('#status').getByText(/online/).waitFor()
+  await wait(()=>game.tick>tick&&boat()?.id===ids[0])
+  assert.equal(boat().load,partial)
+  await send({type:'unload',ids,target:dock})
+  await wait(()=>!boat().load&&food()===initial+partial)
+  assert.equal(boat().order,null)
+  await send(gather)
+  await wait(()=>food()>initial+partial)
+  assert.equal(food(),initial+partial+20)
+  assert.equal(food()-initial+boat().load+school().hp,hp)
+  assert.deepEqual(errors,[])
+  console.log('AoC coast',game.tick,'ticks, manual',partial,'automatic',20)
+}finally{await browser.close()}
