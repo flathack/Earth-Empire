@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Die Azteken [tarnen 37 Truppentypen](docs/voelker.md#tarnung) nach zehn Sekunden Ruhe (#354). Die [Zielsuche](docs/bench/README.md#zielwahl-bei-tarnung) prüft verdeckte Kontakte je Spieler (#355). Die genaue Verzögerung ist offen (#356).
+
 Die Babylonier setzen in freien AoC-Partien [getarnte Priester](docs/voelker.md#gesandte) ein (#351). Die Naherkennung ist vorläufig (#353). Der [Gebäudeabgleich](docs/gebaeudeforschung.md) prüft 420 Messwerte und nennt Lücken (#352).
 
 Die Georgier erhalten in neuen AoC-Partien ab Epoche I [Versicherungszahlungen bei Verlusten](docs/voelker.md#versicherung) (#345).

@@ -107,3 +107,19 @@ Das lokale Erweiterungshandbuch auf S. 18–19 und die Datei `readme_aoc.txt` in
 - `EMISSARIES=1 node tests/conversion.mjs` prüft im Docker-Spiel mit zwei Browsern eine verdeckte Bekehrung, Entdeckung und erneute Tarnung.
 - `EMISSARIES=1 node tests/space-temple.mjs` prüft das Forschungsangebot in Epoche XV auf Deutsch und Englisch.
 - `node tools/check-research.mjs` benötigt die lokalen Forschungsdaten.
+
+## Tarnung
+
+Wähle **The Art of Conquest → Basaltplateau · Azteken**. Ab der Renaissance kannst du die Fähigkeit direkt mit den beiden Arkebusieren der Startarmee ausprobieren. Lass sie zehn Sekunden Spielzeit stehen. Bei Einzelauswahl wechselt die Anzeige zum Status **Getarnt**. Eine Wache ohne Ziel kann sich ebenfalls tarnen.
+
+Gegner innerhalb von zwei Metern und deren wechselseitige Verbündete erkennen die Truppe. Der Status beschreibt die aktive Tarnung und verrät keine nahen Feinde. Sobald sich die Truppe bewegt oder angreift, läuft die Tarnung auch bei sofortigem Halt nach fünf Takten aus. Danach beginnt die Ruhezeit erneut. Beim Einschiffen, Wechsel des Einheitentyps oder Bekehrung geht die Tarnung verloren.
+
+[Getarnter Arkebusier im Spiel](bilder/figuren/tarnung354.jpg)
+
+### Zuordnung und Prüfung
+
+Die AoC-Readme der lokalen Installation nennt in Zeilen 336–338 alle Epochen, zehn Sekunden und eine kurze Verzögerung bis zur Sichtbarkeit. Das Erweiterungshandbuch auf S. 20 beschreibt die automatische Aktivierung. Die Referenz nennt Frankreich. Die freie Partie verwendet die eigene Zuordnung der Vorlage 9. Die Dauer von 0,5 Sekunden und die zwei Meter Naherkennung sind vorläufig (#356). Für das Orbitalszenario gelten weiterhin dessen separate Regeln.
+
+- Der Abgleich mit den sieben verknüpften Gruppen der lokalen Tabellen ergibt 37 von 99 Einträgen des aktuellen AoC-Landkatalogs. Dazu zählen Schleuderer, Fußbogenschützen, Fernkampfinfanterie und ausgewählte Geschütze. Berittene Bogenschützen, Rammböcke und Belagerungstürme gehören nicht dazu. Mit lokalen Exporten prüft `node tools/check-camouflage.mjs` jeden Katalogeintrag.
+- `camouflage: 1` am Spieler aktiviert die Regel nur in neuen Partien. Der private Zähler `cover` bleibt in Speicherständen erhalten. Der Gegner bekommt weder den Zähler noch verborgene Ziele in der Schussanzeige. `node --test tests/camouflage.test.js` prüft auch alte Spielstände und Replays.
+- `node tests/camouflage.mjs` prüft zwei Browser an einem Docker-Server, den Countdown, die Naherkennung und die Rückkehr in den Kampf. Für die [Lastmessung](bench/README.md#zielwahl-bei-tarnung) gibt es einen getrennten Versuch.

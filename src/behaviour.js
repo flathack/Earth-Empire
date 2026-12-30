@@ -74,7 +74,9 @@ export function contactIndex(){
     const slot=slots.get(e)
     if(slot!==undefined)kernel.march_relocate(slot,e.x,e.z)
   }
-  return {sync,moved}
+  // Unit upgrades may change eligibility without moving any actors.
+  function invalidate(){if(active===token)active=undefined}
+  return {sync,moved,invalidate}
 }
 
 export function chooseContact(game,e,range,hostile,canHit,index=contactIndex()){
@@ -89,11 +91,13 @@ export function chooseContact(game,e,range,hostile,canHit,index=contactIndex()){
   let rejected=0
   while(true){
     const choice=kernel.march_choose(rejected,x,z,order.x,order.z,range,sight,
-      !!order.guard,mode,enemies,order.target??NaN,game.contactVision===1)
+      !!order.guard,mode,enemies,order.target??NaN,game.contactVision===1,e.owner)
     if(!choice)return null
     const target=game.entities[Math.abs(choice)-1]
     // Earlier actors may kill a target or begin building a blueprint.
-    if(target.hp&&!target.planned&&!concealed(game,e.owner,target)&&canHit(target))return {target,intercept:choice<0}
     rejected=Math.abs(choice)
+    if(!target.hp||target.planned)continue
+    if(concealed(game,e.owner,target))kernel.march_conceal(rejected-1,e.owner)
+    else if(canHit(target))return {target,intercept:choice<0}
   }
 }

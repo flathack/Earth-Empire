@@ -1264,7 +1264,10 @@ export function step(game) {
           if(game.movement>=2&&e.order.lane)shareBridge(game.entities,game.movement)
         }else if(previous.facing!==undefined)e.facing=previous.facing
       }
-      if(planned&&!byId.get(previous.target)?.planned)paths.clear()
+      if(planned&&!byId.get(previous.target)?.planned){
+        paths.clear()
+        contacts.moved(byId.get(previous.target))
+      }
       if(previous.type==='build'&&previous!==e.order)resume(e,previous)
     }
     const job=e.queue?.[0]
@@ -1301,7 +1304,10 @@ export function step(game) {
         if(boat.type==='boat'&&!boat.transport&&!boat.warRaft&&boat.owner===e.owner&&boat.hp)refit(boat,p.boatLevel,p)
       }
     }
-    else if(job.kind==='upgrade')completeUpgrade(game,e.owner,job.unit)
+    else if(job.kind==='upgrade'){
+      completeUpgrade(game,e.owner,job.unit)
+      contacts.invalidate()
+    }
     else {
       const recruit=spawn(game,ship?'boat':job.kind,e.owner,exit.x,exit.z)
       if(p.insurance===1)recruit.insured=job.trainedAs??job.unit??job.kind

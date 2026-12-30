@@ -165,3 +165,16 @@ ARMY_PROFILE=EE ARMY_RESOLUTION=1920x1080 ARMY_RUNS=2 node tests/army-camera.mjs
 ```
 
 Die [Kamerafahrten](army-palette-wasm.jsonl) mit Chromium 151 und RTX 5070 Ti ergaben drei bytegleiche Vergleichsbilder zu b3dd0d8. Im separaten Live-Test mit einem Browser und sieben WebSocket-Clients wurden in Full HD 39,4 FPS (EE) und 44,6 FPS (AoC) gemessen. Die Auslastung schwankt. Die isolierte Zeitersparnis lässt sich nicht direkt auf die Bildrate übertragen.
+
+## Zielwahl bei Tarnung
+
+`node tools/bench-camouflage.mjs` nach dem WASM-Build auf 727d6c3 und dem Stand von #355 ausführen. In zwei ruhenden Formationen stehen sich gleich viele getarnte und aggressive Arkebusiere gegenüber. Die erste Reihe hat 3,2 Meter Abstand. Nach fünf Aufwärmtakten folgen je 30 Messungen auf einem Ryzen 7 7800X3D. Die Zahlenpaare geben Median und P95 in Millisekunden an. Die [Ausgangsdaten](tarnung-vorher.jsonl) und [Folgemessung](tarnung-nachher.jsonl) enthalten zusätzlich die Zeit für Sichtaktualisierung und eine Spielersicht. Die Prüfsummen der beiden Endstände stimmen jeweils überein.
+
+| Soldaten | Takt vorher | Takt nachher |
+| ---: | ---: | ---: |
+| 512 | 171,80 / 198,30 | 1,27 / 1,78 |
+| 2.048 | 502,16 / 538,92 | 5,85 / 6,85 |
+
+Zuvor lehnte jeder Angreifer dieselben versteckten Ziele einzeln ab. Rust merkt sich jetzt pro Spieler und Takt, welche Kontakte bei der Zielsuche verdeckt waren. Positionsänderungen und neue Aufklärer lösen in der Nähe eine erneute Prüfung aus. Tod, individuelle Waffenwirkung und Reichweite bleiben getrennt. Für Naherkennung in der Spielersicht wird bei Bedarf ein eigener räumlicher Index aufgebaut. Dieser verändert den Kriegsnebel nicht.
+
+Der Versuch misst ausschließlich diesen künstlichen Engpass. In Bewegung ändern sich die Erkennung und die Anzahl möglicher Ziele laufend. Die Werte erlauben keine Aussage über Browser-FPS oder eine vollständige Partie mit acht Spielern.

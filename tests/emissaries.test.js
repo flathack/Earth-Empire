@@ -40,9 +40,9 @@ test('Emissaries share detection with allies, not opponents, even on revealed te
     assert.ok(!concealed(g,1,caster))
     caster.type='priest'
     g.diplomacy=1
-    g.stances=[3,3]
+    g.stances=[2,1]
     assert.ok(!concealed(g,1,caster))
-    g.stances=[1,3]
+    g.stances=[0,1]
     assert.equal(concealed(g,1,caster),hidden)
   }
 })
@@ -123,7 +123,7 @@ test('observer sees the public priest and allied proximity is shared only recipr
   g.players.push(structuredClone(g.players[1]))
   g.roles=['human','computer','observer']
   g.diplomacy=1
-  g.stances=[1,6,6]
+  g.stances=[0,4,2]
   const scout={...guard,id:g.nextId++,owner:2,x:1}
   g.entities.push(scout)
   const fog=updateVision(g)
@@ -133,7 +133,7 @@ test('observer sees the public priest and allied proximity is shared only recipr
   assert.equal(view(1),undefined)
   g.roles[2]='human'
   assert.ok(view(1))
-  g.stances[2]=4
+  g.stances[2]=0
   assert.equal(view(1),undefined)
 })
 

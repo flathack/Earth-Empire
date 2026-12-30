@@ -7,7 +7,7 @@ import {updateVision,canTarget,broadcastViews,playerView} from '../src/visibilit
 import {camouflageUnit,camouflageStatus} from '../web/camouflage.js'
 import {catalogue} from '../web/army.js'
 import {concealed} from '../src/emissaries.js'
-import {chooseContact} from '../src/behaviour.js'
+import {chooseContact,contactIndex} from '../src/behaviour.js'
 import {equip} from '../src/army.js'
 import {board} from '../src/transport.js'
 
@@ -127,4 +127,39 @@ test('invalid clocks and cross-profile activation are rejected before restore',(
     edit(copy)
     assert.throws(()=>checkSave(copy),IncompatibleSave)
   }
+})
+
+test('attack-move shares misses for one seat only and rechecks movement, spawns and foundations',()=>{
+  const g=match().game,u=shooter(g),v=enemy(g)
+  g.players.push(structuredClone(g.players[1]))
+  g.roles=['human','human','human']
+  g.diplomacy=1
+  g.stances=[0,0,0]
+  Object.assign(u,{x:0,z:0,cover:100})
+  Object.assign(v,{x:4,z:0,order:{type:'move',x:0,z:0,engage:true}})
+  const third={...v,owner:2,id:99,x:-2}
+  const detector={id:100,type:'villager',owner:1,x:8,z:0,hp:10}
+  const site={id:101,type:'house',owner:1,x:1,z:0,hp:1,planned:true}
+  const index=contactIndex()
+  const pick=e=>chooseContact(g,e,8,hostile,target=>target===u,index)?.target
+  g.entities=[v,u,third,detector,site]
+  assert.equal(pick(v),undefined)
+  assert.equal(pick(third),u)
+  detector.x=2
+  index.moved(detector)
+  assert.equal(pick(v),u)
+  detector.hp=0
+  assert.equal(pick(v),undefined)
+  delete site.planned
+  index.moved(site)
+  assert.equal(pick(v),u)
+  site.hp=0
+  assert.equal(pick(v),undefined)
+  g.entities.push({...detector,id:102,hp:1})
+  assert.equal(pick(v),u)
+  g.entities.at(-1).hp=0
+  assert.equal(pick(v),undefined)
+  delete u.cover
+  index.invalidate()
+  assert.equal(pick(v),u)
 })

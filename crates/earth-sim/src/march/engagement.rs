@@ -94,6 +94,7 @@ struct Contact {
     id: f64,
     bucket: usize,
     ignored: bool,
+    hidden_from: u8,
 }
 
 #[derive(Default)]
@@ -102,12 +103,14 @@ pub struct ContactIndex {
     buckets: Vec<Vec<usize>>,
     contacts: Vec<Contact>,
     rejected: Vec<usize>,
+    has_hidden: bool,
 }
 
 impl ContactIndex {
     pub fn reset(&mut self, width: u32) {
         self.width = width;
         self.contacts.clear();
+        self.has_hidden = false;
         self.rejected.clear();
         self.buckets
             .resize_with(SIDE_BLOCKS * SIDE_BLOCKS, Vec::new);
@@ -130,6 +133,7 @@ impl ContactIndex {
         if self.width == 0 {
             return;
         }
+        self.detector_arrived(position);
         let bucket = self.bucket(position);
         self.buckets[bucket].push(self.contacts.len());
         self.contacts.push(Contact {
@@ -139,6 +143,7 @@ impl ContactIndex {
             id,
             bucket,
             ignored: false,
+            hidden_from: 0,
         });
     }
 
@@ -146,8 +151,10 @@ impl ContactIndex {
         if index >= self.contacts.len() {
             return;
         }
+        self.detector_arrived(position);
         let next = self.bucket(position);
         let contact = &mut self.contacts[index];
+        contact.hidden_from = 0;
         contact.position = position;
         if contact.bucket != next {
             let old = &mut self.buckets[contact.bucket];
@@ -155,6 +162,37 @@ impl ContactIndex {
             old.swap_remove(slot);
             self.buckets[next].push(index);
             contact.bucket = next;
+        }
+    }
+
+    /// Only negative visibility is shared, and only by actors of one seat
+    /// in this tick. Losing a detector can never expose a hidden target.
+    pub fn conceal(&mut self, slot: usize, viewer: u32) {
+        if viewer < 8
+            && let Some(c) = self.contacts.get_mut(slot)
+        {
+            c.hidden_from |= 1 << viewer;
+            self.has_hidden = true;
+        }
+    }
+
+    fn detector_arrived(&mut self, [x, z]: [f64; 2]) {
+        if !self.has_hidden {
+            return;
+        }
+        let r = f64::from(crate::emissaries::CLOSE_RANGE) + 0.001;
+        let [left, top] = self.cell([x - r, z - r]);
+        let [right, bottom] = self.cell([x + r, z + r]);
+        for row in top / BLOCK..=bottom / BLOCK {
+            for col in left / BLOCK..=right / BLOCK {
+                for &slot in &self.buckets[row * SIDE_BLOCKS + col] {
+                    let c = &mut self.contacts[slot];
+                    let [tx, tz] = c.position;
+                    if c.hidden_from != 0 && (tx - x).abs() <= r && (tz - z).abs() <= r {
+                        c.hidden_from = 0;
+                    }
+                }
+            }
         }
     }
 
@@ -210,6 +248,17 @@ impl ContactIndex {
     }
 
     pub fn find(&self, observer: &Observer, enemies: u32, prior: f64) -> Option<Choice> {
+        self.find_for(observer, enemies, prior, 8)
+    }
+
+    pub fn find_for(
+        &self,
+        observer: &Observer,
+        enemies: u32,
+        prior: f64,
+        viewer: u32,
+    ) -> Option<Choice> {
+        let mask = 1u8.checked_shl(viewer).unwrap_or(0);
         if self.width == 0 || self.width != observer.width {
             return None;
         }
@@ -223,7 +272,11 @@ impl ContactIndex {
             .flat_map(|row| blocks(x).flat_map(move |col| &self.buckets[row * SIDE_BLOCKS + col]))
             .filter_map(|&i| {
                 let c = &self.contacts[i];
-                if c.ignored || c.owner >= 8 || enemies & (1 << c.owner) == 0 {
+                if c.ignored
+                    || c.hidden_from & mask != 0
+                    || c.owner >= 8
+                    || enemies & (1 << c.owner) == 0
+                {
                     return None;
                 }
                 Some((
@@ -275,6 +328,11 @@ mod adapter {
         })
     }
 
+    #[unsafe(no_mangle)]
+    pub extern "C" fn march_conceal(slot: usize, viewer: u32) {
+        INDEX.with_borrow_mut(|index| index.conceal(slot, viewer))
+    }
+
     // Zero starts a fresh search. Otherwise exclude the rejected one-based
     // slot. Return a negative slot for interception, or zero for no contact.
     #[unsafe(no_mangle)]
@@ -291,6 +349,7 @@ mod adapter {
         enemies: u32,
         prior: f64,
         precise: bool,
+        viewer: u32,
     ) -> i32 {
         INDEX.with_borrow_mut(|index| {
             if rejected == 0 {
@@ -308,7 +367,7 @@ mod adapter {
                 guard,
                 automatic: (mode != 0).then_some(mode),
             };
-            let Some(chosen) = index.find(&observer, enemies, prior) else {
+            let Some(chosen) = index.find_for(&observer, enemies, prior, viewer) else {
                 return 0;
             };
             let slot = chosen.index as i32 + 1;
@@ -357,6 +416,27 @@ mod tests {
             guard: false,
             automatic: None,
         }
+    }
+
+    #[test]
+    fn concealment_is_per_seat_until_a_detector_arrives() {
+        let mut i = ContactIndex::default();
+        let o = observer();
+        i.reset(100);
+        i.insert([1., 0.], 0.35, 1, 7.);
+        i.insert([8., 0.], 0.35, 0, 9.);
+        i.conceal(0, 0);
+        i.new_search();
+        assert!(i.find_for(&o, 2, 7., 0).is_none());
+        assert!(i.find_for(&o, 2, 7., 2).is_some());
+        i.relocate(1, [3., 0.]);
+        assert!(i.find_for(&o, 2, 7., 0).is_some());
+        i.conceal(0, 0);
+        i.insert([-1., 0.], 0.35, 0, 11.);
+        assert!(i.find_for(&o, 2, 7., 0).is_some());
+        i.conceal(0, 0);
+        i.relocate(0, [1.5, 0.]);
+        assert!(i.find_for(&o, 2, 7., 0).is_some());
     }
 
     #[test]
