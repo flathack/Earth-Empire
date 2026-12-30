@@ -3,6 +3,7 @@
 pub mod expedition;
 mod harbor;
 mod resources;
+pub mod scouting;
 mod travel;
 pub use resources::RESOURCE_VERSION;
 pub const VERSION: u32 = 3;
@@ -256,6 +257,43 @@ mod wasm {
         static BLOCKS:RefCell<Vec<[f64;3]>>=const{RefCell::new(Vec::new())};
         static PATH:RefCell<Vec<[f64;2]>>=const{RefCell::new(Vec::new())};
     }
+    thread_local! {
+        static GOAL:RefCell<[f64;2]>=const{RefCell::new([0.;2])};
+    }
+
+    // The host supplies only the lead unit, base and optional patrol clock.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn scout_goal(
+        x: f64,
+        z: f64,
+        ox: f64,
+        oz: f64,
+        generated: bool,
+        river: bool,
+        patrol: bool,
+        tick: u32,
+        id: u32,
+    ) -> *const f64 {
+        let scout = scouting::Scout {
+            position: [x, z],
+            origin: [ox, oz],
+            patrol: patrol.then_some((tick, id)),
+        };
+        let goal = crate::vision::with_mask(|mask| {
+            if generated {
+                ACTIVE.with_borrow(|t| scout.generated(mask, t.as_ref()?))
+            } else {
+                Some(scout.frontier(mask, river))
+            }
+        });
+        goal.map_or(std::ptr::null(), |p| {
+            GOAL.with_borrow_mut(|out| {
+                *out = p;
+                out.as_ptr()
+            })
+        })
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_surface(x: f64, z: f64, r: f64, water: bool) -> bool {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.surface([x, z], r, water)))

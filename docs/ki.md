@@ -65,13 +65,21 @@ Seit #308 zieht die KI vorhandene Warteschlangen, Passagiere und die im selben S
 
 Der [Rust-Kern](../crates/earth-sim/src/deployment.rs) bestimmt den Zeitpunkt der Angriffswelle, die Gruppeneinteilung und das Angriffsziel. Bei einer Bedrohung bis einschließlich 17 Meter um das Stadtzentrum verteidigt auf Leicht die ganze Truppe. Auf Schwer teilt sich eine Armee ab vier Soldaten, wenn sie gleichzeitig Ziele innerhalb und außerhalb dieses Radius sieht. Die nächstgelegenen Soldaten verteidigen. Die KI schickt einen Verteidiger mehr als die Zahl der nahen Ziele, höchstens aber die Hälfte der Armee. Bei ungerader Truppengröße rundet sie ab.
 
-Bei der gemeinsamen Zielwahl bevorzugt die Gruppe Soldaten, Priester und Propheten vor Bürgern und Produktionsgebäuden. Bei gleicher Priorität entscheidet die Entfernung zum ersten Gruppenmitglied, bei gleicher Entfernung die Reihenfolge der Spielersicht. Erinnerte Gebäude können ein Marschziel sein. Ein Angriff erfordert Sichtkontakt. Der Server wählt weiterhin Erkundungspunkte, prüft die Begehbarkeit und übersetzt das Ergebnis in reguläre Befehle. Die besonderen Regeln für Landungen und den Rückzug zum Strand bleiben bestehen.
+Bei der gemeinsamen Zielwahl bevorzugt die Gruppe Soldaten, Priester und Propheten vor Bürgern und Produktionsgebäuden. Bei gleicher Priorität entscheidet die Entfernung zum ersten Gruppenmitglied, bei gleicher Entfernung die Reihenfolge der Spielersicht. Erinnerte Gebäude können ein Marschziel sein. Ein Angriff erfordert Sichtkontakt. Der Server übersetzt die vom Rust-Kern gewählten Erkundungspunkte in reguläre Marschbefehle. Die besonderen Regeln für Landungen und den Rückzug zum Strand bleiben bestehen.
 
 Für #306 prüft `node tools/verify-deployment.mjs` nach dem WASM-Build die Befehlsfolgen aus `677c1ef`. Beide Profile, beide Startplätze, drei Stufen, zwölf Situationen, sechs Gruppengrößen und 14 Zeitpunkte ergeben 12.096 Entscheidungen. Alle stimmten überein, darunter 392 mit getrennten Angriffen. Der [Integrationstest](../tests/deployment.test.js) prüft zusätzlich die Zuordnung aller Zieltypen und die stabile Gruppierung von 4.096 Einheiten. Das ist kein Bildratentest.
 
 Die [zwölf Partieberichte](arbeitsverteilung-rust.md#quellenwahl-und-minenplätze) blieben bytegleich. Die längere Gegenprobe auf Leicht in AoC endete erneut in Schritt 17.227. Im [Docker-Browsertest](../tests/workforce-live.mjs) auf Schwer rückten in beiden Profilen bei Schritt 300 acht Soldaten vor und griffen bei Schritt 340 ein sichtbares Ziel an. Die Replays reproduzierten den Spielstand bei Schritt 400.
 
 Die [Inseltests](../tests/island-ai.test.js) prüfen beide Profile auf kleinen und großen Inseln mit Startwert 42. Ein zunächst unsichtbarer Phalanx-Soldat beeinflusst die Ausbildung nicht. Sobald er die Stadt sichtbar bedroht, bestellt die KI einen Barbaren und befiehlt die Verteidigung. Drei Bürger sammeln weiter, ein vierter baut den Hafen. Weitere Fälle prüfen einen Rückzug zum Strand bei Unterzahl und schwerer Verwundung sowie das Laden eines Spielstands während der Überfahrt.
+
+### Erkundung im Kriegsnebel
+
+Fehlt ein bekanntes Marschziel, prüft die [Erkundungslogik](../crates/earth-sim/src/terrain/scouting.rs) zuerst die gegenüberliegende Position der eigenen Basis. Sie erhält die Sichtmaske des Spielers, die eigene Ausgangsposition und die Position der führenden Einheit. Sie liest keine gegnerischen Startplätze oder verborgenen Einheiten aus.
+
+Auf Fluss und Ebene wählt die KI danach den nächstgelegenen unbekannten Suchpunkt. Auf der Flusskarte überspringt sie die Mittellinie. Auf generierten Karten sucht sie in 16 Richtungen in Schritten von elf Metern und prüft den direkten Landweg. Fehlt ein erreichbares unbekanntes Ziel, darf eine zur Patrouille eingeteilte Gruppe bereits erkundetes Gelände erneut absuchen. Eine zurückgelassene Wache wartet dagegen auf Abholung. Die Suchpunkte schränken die freie Gebäudeplatzierung nicht ein.
+
+Beim Port #312 stimmten 17.600 Zielabfragen mit `a060316` überein, einschließlich 8.245 Entscheidungen ohne Marschziel. Der [Regressionstest](../tests/scouting.test.js) wechselt zwischen Räumen und Sichtmasken. Er prüft auch, dass eine unvollständige Sichtmaske zurückgewiesen wird, bevor Daten eines anderen Spielers einfließen können.
 
 ## Vergleich auf der Flusskarte vor der Umverteilung (b580cd0)
 

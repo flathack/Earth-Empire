@@ -1,3 +1,4 @@
+import {explore} from './scouting.js'
 import {decide} from './planning.js'
 import {armyLevel,knownTarget,nearTown,deployment,selectTarget} from './deployment.js'
 import {purchaseOrders} from './purchases.js'
@@ -6,7 +7,7 @@ import {expedition,islandOrders,breachTarget} from './expedition.js'
 import {kernel} from '../web/kernel.js'
 import {assignWork,availableWorker,remainingPlaces} from './workforce.js'
 import {farmOrder,farmPairWood} from './bot-farms.js'
-import {hasRiver,isGenerated,landSegment,worldSize} from '../web/terrain-rules.js'
+import {hasRiver,isGenerated,landSegment} from '../web/terrain-rules.js'
 import {visionAt} from './visibility.js'
 import {checkSite,footprint,buildPrice} from '../web/construction.js'
 import {isTown,isDepot} from '../web/civic.js'
@@ -95,47 +96,6 @@ function miningSite(view,town,workers,resources,own,visible,planning=false){
       return {type:'build',ids:[miner.id],kind:'settlement',x,z}
     }
   }
-}
-
-function explore(view,origin,units,patrol) {
-  // Probe the far bank opposite our own base first. If empty, sweep unexplored
-  // land. No map of player starts or hidden entity positions is available.
-  function unknown(x,z) {
-    return visionAt(view,x,z)==='0'
-  }
-  const x=Math.round(-origin.x), z=Math.round(-origin.z)
-  if(isGenerated(view.settings)){
-    const {settings}=view,scout=units[0]
-    const reachable=p=>landSegment(settings,scout,p)
-    if(unknown(x,z)&&reachable({x,z}))return {x,z}
-    // Avoid repeatedly ordering a march to the opposite island. Start near
-    // the scout, stopping when an unexplored patch of dry ground is found.
-    const edge=worldSize(settings)/2
-    for(let r=11;r<=2*edge;r+=11){
-      for(const [dx,dz] of directions){
-        const point={x:scout.x+r*dx,z:scout.z+r*dz}
-        if(Math.max(Math.abs(point.x),Math.abs(point.z))>=edge||!unknown(point.x,point.z))continue
-        if(reachable(point))return point
-      }
-    }
-    // With no base left, opponents can walk back into explored fog.
-    // Only split forces patrol, so a lone guard remains free for pickup.
-    if(patrol){
-      for(let i=0;i<directions.length;i++){
-        const [dx,dz]=directions[kernel.expedition_patrol(view.tick,scout.id,i)]
-        const point={x:scout.x+11*dx,z:scout.z+11*dz}
-        if(reachable(point))return point
-      }
-    }
-    return null
-  }
-  if (unknown(x,z)) return {x,z}
-  const frontier=[]
-  for(let z=-44; z<=44; z+=11) {
-    if (!z&&hasRiver(view.settings)) continue
-    for(let x=-44; x<=44; x+=11) if (unknown(x,z)) frontier.push({x,z})
-  }
-  return nearest(units[0],frontier) ?? {x,z}
 }
 
 function focus(result,army,visible,island) {

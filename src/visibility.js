@@ -28,15 +28,18 @@ export function seesContact(observer,target,extra=0,settings,forts){
   return !target.planned&&!!kernel.vision_covers(observer.x,observer.z,target.x,target.z,sightRadius(observer.warRaft?"warRaft":observer.type,extra,forts,undefined,observer.frigateLevel),worldSize(settings))
 }
 
-function mask(game,player,entities,old,revealMap,sight,width){
-  // The WASM scratch buffer is shared. Never accept a short copy that
-  // would retain another player's exploration, even on a legacy load.
+// Copy a whole seat before a synchronous kernel query. Short masks must
+// never leave exploration from another room in the shared scratch buffer.
+export function loadVision(vision){
+  if(typeof vision!=='string'||vision.length!==size*size||/[^012]/.test(vision))throw Error('Invalid exploration mask')
   const ptr=kernel.vision_buffer()
+  Buffer.from(kernel.memory.buffer,ptr,size*size).write(vision,0,'ascii')
+  return ptr
+}
+
+function mask(game,player,entities,old,revealMap,sight,width){
+  const ptr=old?loadVision(old.vision):kernel.vision_buffer()
   const grid=Buffer.from(kernel.memory.buffer,ptr,size*size)
-  if(old){
-    if(typeof old.vision!=='string'||old.vision.length!==grid.length||/[^012]/.test(old.vision))throw Error('Invalid exploration mask')
-    grid.write(old.vision,0,'ascii')
-  }
   kernel.vision_begin(!!old,!!revealMap)
   for(const e of entities){
     if(e.owner<0||!(e.hp>0)||e.planned)continue

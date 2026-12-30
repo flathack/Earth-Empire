@@ -78,11 +78,18 @@ pub fn reveal(mask: &mut Mask, x: f64, z: f64, radius: u32, width: u32) {
 }
 
 #[cfg(target_arch = "wasm32")]
+pub(crate) use wasm::with_mask;
+
+#[cfg(target_arch = "wasm32")]
 mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
         static MASK: RefCell<Mask> = const { RefCell::new([UNKNOWN;CELLS]) };
+    }
+
+    pub(crate) fn with_mask<T>(f: impl FnOnce(&Mask) -> T) -> T {
+        MASK.with_borrow(f)
     }
 
     // One scratch buffer. The server copies a complete mask in and out
