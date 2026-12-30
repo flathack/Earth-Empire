@@ -206,13 +206,15 @@ MARCH_DOCKER_PORT=18974 node --test tests/march-routing.test.js
 
 Für direkte Wege, Bauränder und Umwege prüft `earth-sim` den kürzesten Abstand vom Wegsegment zur Gebäudemitte. Bei genau 0,35 m Abstand zum Gebäuderand ist der Weg frei. Auch Start und Ziel dürfen identisch sein. Auf der Flusskarte muss jeder Uferschnitt bei z = ±4 innerhalb der Brücke liegen (−5 < x < 5). Auf erzeugten Karten kommt die Geländeprüfung hinzu. Die Weltkoordinaten bleiben ungerundet.
 
-Die Simulation wählt pro Spieler die Hindernisse aus, einschließlich eigener Baupläne und gesperrter Tore. Nur das Zielobjekt selbst und der zum Anlaufpunkt gehörende Hafen dürfen bei dieser Prüfung entfallen. Ein zweites Gebäude an derselben Stelle blockiert weiterhin. Beim Wechsel zwischen Spielern, Räumen und lokalen Umwegen lädt der Server die passenden Hindernisse in den WASM-Puffer. Änderungen an Position oder Radius führen beim nächsten Graphabruf zum Neuaufbau, auch beim Umbau einer Mauer zum Tor.
+Der [Rust-Kern](../crates/earth-sim/src/navigation/barriers.rs) bestimmt für jeden Spieler, welche Objekte den Landweg blockieren. Eigene Baupläne zählen bereits als Hindernisse. Fremde Pläne, Felder, Boote und mobile Landeinheiten bleiben bei der Wegsuche frei. Fertige Tore öffnen sich für den Besitzer und für Spieler, die sich gegenseitig als Verbündete eingetragen haben. Bei älteren Spielständen gelten die festen Teams. Ohne Teams kann nur der Besitzer passieren. Ohne die Festungsregeln bleibt ein Tor gesperrt.
+
+JavaScript reicht die Objekte in Kartenreihenfolge weiter und behält ihre Identität. Nur das Zielobjekt selbst und der zum Anlaufpunkt gehörende Hafen dürfen bei dieser Prüfung entfallen. Ein zweites Gebäude an derselben Stelle blockiert weiterhin. Beim Wechsel zwischen Spielern, Räumen und lokalen Umwegen lädt der Server die passenden Hindernisse in den WASM-Puffer. Änderungen an Position oder Radius führen beim nächsten Graphabruf zum Neuaufbau, auch beim Umbau einer Mauer zum Tor.
 
 Nach `npm run build:kernel` prüfen `node --test tests/segments.test.js` und `cargo test -p earth-sim navigation::` die Grenzfälle.
 
 ## A* auf Ebene und Flusskarte
 
-Seit #377 verwaltet Rust offene Knoten, Wegkosten, Vorgänger und die Sichtverbindungen zwischen Hindernissen. JavaScript bestimmt noch die Hindernisliste pro Spieler. Seit #380 erzeugt Rust auch die geordneten Stützpunkte an Gebäuden und Ufern. Der Kern behält bei Gleichstand die Reihenfolge der Aufnahme in die offene Liste. Normale Wege verwenden die skalierte Distanz wie bei `Math.hypot` in V8. Lokales Ausweichen behält die bisherige Rust-Rundung. Der Test in `tests/segments.test.js` zeigt einen Fall, in dem das die Seite des Umwegs entscheidet.
+Seit #377 verwaltet Rust offene Knoten, Wegkosten, Vorgänger und die Sichtverbindungen zwischen Hindernissen. Seit #380 erzeugt Rust auch die geordneten Stützpunkte an Gebäuden und Ufern. Der Kern behält bei Gleichstand die Reihenfolge der Aufnahme in die offene Liste. Normale Wege verwenden die skalierte Distanz wie bei `Math.hypot` in V8. Lokales Ausweichen behält die bisherige Rust-Rundung. Der Test in `tests/segments.test.js` zeigt einen Fall, in dem das die Seite des Umwegs entscheidet.
 
 Pro WASM-Instanz wird nur der zuletzt benutzte feste Graph zwischengespeichert. Jede Änderung der Knoten, Hindernisse oder Flussregel verwirft die Kanten. Start und Ziel bleiben auftragsspezifisch. Der Speicher für Kantenmarkierungen ist auf 16 MiB begrenzt. Bei über 4.096 festen Knoten prüft die Suche die Kanten direkt.
 

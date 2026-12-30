@@ -1,7 +1,7 @@
 import test from 'node:test'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {advance,segmentSet} from '../src/segments.js'
+import {advance,segmentSet,landObstacles} from '../src/segments.js'
 
 test('only the actual target or its dock is exempt, even across room switches',()=>{
   const a={x:1.75,z:10},dock={type:'dock',x:1.75,z:3}
@@ -114,4 +114,24 @@ test('intermediate steps pop one waypoint while final reach is checked next tick
   advance(unit,order,.5,.36,false)
   assert.equal(unit.z,.5)
   assert.equal(map.approach(unit,order,.5,false),null)
+})
+
+test('land obstacles match legacy teams and directed diplomacy for all eight seats',()=>{
+  const entities=[]
+  for(const owner of [-1,0,1,2,3,4,5,6,7])
+    for(const type of ['villager','soldier','priest','prophet','farm','boat','gate','wall','dock','house'])
+      for(const hp of [0,20])for(const planned of [true,false])for(const buildLeft of [0,3])
+        entities.push({type,owner,hp,planned,buildLeft,x:2,z:5})
+  const teams=[1,0,2,2,1,1,0,1],stances=[128,128,64,16,8,2,4,1]
+  for(const forts of [undefined,1,2])for(const mode of [{},{teams},{teams,diplomacy:1,stances}]){
+    for(let viewer=0;viewer<8;viewer++){
+      const friendly=(a,b)=>a===b||(mode.diplomacy?!!(stances[a]&(1<<b)):mode.teams&&teams[a]===teams[b])
+      const expected=entities.filter(e=>e.owner>=0&&e.hp&&(!e.planned||e.owner===viewer)&&
+        !['villager','soldier','priest','prophet','boat','farm'].includes(e.type)&&
+        !(e.type==='gate'&&forts&&!e.buildLeft&&friendly(viewer,e.owner)&&friendly(e.owner,viewer)))
+      const actual=landObstacles({...mode,forts,entities},viewer)
+      assert.equal(actual.length,expected.length)
+      expected.forEach((site,i)=>assert.equal(actual[i],site))
+    }
+  }
 })

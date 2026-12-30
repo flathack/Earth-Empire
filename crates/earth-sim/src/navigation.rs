@@ -1,6 +1,7 @@
 //! Segment clearance and local replanning around stationary units.
 //! Fixed-map waypoint generation and replay-compatible path selection.
 pub mod approach;
+pub mod barriers;
 pub mod speed;
 pub type Point = [f64; 2];
 /// Centre x, z and footprint radius before adding the walker's body.

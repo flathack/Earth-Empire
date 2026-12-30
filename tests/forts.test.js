@@ -180,6 +180,28 @@ for(const profile of ['EE','AoC']){
     assert.ok(!game.entities.includes(gate))
   })
 
+  test(profile+' a unilateral treaty change closes the cached gate route and peace restores it',()=>{
+    const game=make({},3),gate=complete(game,build('gate'))
+    Object.assign(game,{teams:[0,0,2],diplomacy:1,stances:[2,1,0]})
+    const unit=game.entities.find(e=>e.owner===1&&e.type==='villager')
+    function cross(open){
+      Object.assign(unit,{x:gate.x,z:gate.z+4})
+      assert.equal(command(game,1,{type:'move',ids:[unit.id],x:gate.x,z:gate.z-3}),null)
+      let closest=Infinity
+      for(let i=0;i<60;i++){
+        step(game)
+        closest=Math.min(closest,Math.hypot(unit.x-gate.x,unit.z-gate.z))
+      }
+      assert.ok(open?closest<.3:closest>=1.6-1e-8)
+      assert.ok(Math.hypot(unit.x-gate.x,unit.z-gate.z+3)<.1)
+    }
+    cross(true)
+    assert.equal(command(game,0,{type:'diplomacy',version:1,mask:0,gifts:[]}),null)
+    cross(false)
+    assert.equal(command(game,0,{type:'diplomacy',version:1,mask:2,gifts:[]}),null)
+    cross(true)
+  })
+
   test(profile+' own and allied units pass a slanting wall gate while enemies detour',()=>{
     const game=make({},3)
     const gate=complete(game,build('gate'))

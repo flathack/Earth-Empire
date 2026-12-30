@@ -58,3 +58,15 @@ export function advance(unit,dest,reach,speed,waypoint){
   unit.z=z
   if(pop)unit.order.path.pop()
 }
+
+// Numeric kinds shared with navigation/barriers.rs. Keep the actual objects
+// so destination and dock exemptions use identity even at equal coordinates.
+const kinds=new Map(['villager','soldier','priest','prophet','boat','farm','gate'].map((type,i)=>[type,i+1]))
+export function landObstacles({entities,teams,stances,diplomacy,forts},viewer){
+  const packed=teams?.reduce((word,team,i)=>word|(team<<(4*i)),0)??0x76543210
+  const row=i=>stances?.[i]??0
+  const word=i=>row(i)|(row(i+1)<<8)|(row(i+2)<<16)|(row(i+3)<<24)
+  const allies=kernel.navigation_allies(viewer,diplomacy===1,packed,word(0),word(4))
+  return entities.filter(e=>kernel.navigation_blocks(viewer,allies,forts,e.owner??-1,
+    !!e.hp,!!e.planned,kinds.get(e.type)??0,e.buildLeft))
+}

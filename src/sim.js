@@ -21,7 +21,7 @@ import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {citizenRange,modified,troopTraining,civilianTraining} from '../web/civilizations.js'
-import {advance,segmentSet} from './segments.js'
+import {advance,segmentSet,landObstacles} from './segments.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -584,8 +584,7 @@ function freeExit(game,site,moves,worker) {
 // the ford. Navigation data are derived from geometry and never saved.
 const navCache=new WeakMap()
 function navigation(game,owner) {
-  const buildings=game.entities.filter(e=>e.owner>=0 && e.hp && (!e.planned||e.owner===owner) && !mobile(e) && e.type!=='boat' && e.type!=='farm' &&
-    !(e.type==='gate'&&game.forts&&kernel.gate_passable(game.forts,e.buildLeft,mutual(game,owner,e.owner))))
+  const buildings=landObstacles(game,owner)
   if(!navCache.has(game))navCache.set(game,new Map())
   const cache=navCache.get(game)
   const cached=cache.get(owner)
