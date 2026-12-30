@@ -1076,7 +1076,12 @@ fn profile_change_rejects_live_expansion_units_atomically() {
     let mut s = Sector::new(true, 15, 10).unwrap();
     let carrier = s.add(0, SpaceCarrier, [-5.0, 8.0], 360).unwrap();
     let fighter = s.carrier_build_fighter(carrier).unwrap();
+    s.assign_civ(0, DeepMining.power().id()).unwrap();
+    s.activate_power(0, DeepMining).unwrap();
+    s.assign_miners(0, 7).unwrap();
+    let before = s.clone();
     assert_eq!(s.switch_profile(false), Err(Profile));
+    assert_eq!(s, before);
     assert!(s.expansion());
     assert_eq!(s.epoch(), 15);
     s.hurt(carrier, 360).unwrap();
@@ -1099,4 +1104,87 @@ fn boarding_breaks_conversion_and_prevents_retargeting_cargo() {
         s.activate_power(1, Emissaries { priest, target }),
         Err(Target)
     );
+}
+
+#[test]
+fn profile_switch_cancels_both_players_pending_orders_one_tick_before_completion() {
+    let mut s = Sector::new(true, 15, 10).unwrap();
+    let citizen = s.add(0, Citizen, [-32.0, 0.0], 65).unwrap();
+    let airfield = s.add(1, Airfield, [35.0, 0.0], 800).unwrap();
+    let build = Expansionism {
+        citizen,
+        site: [-30.0, 0.0],
+    };
+    let drop = Paratroopers {
+        airfield,
+        target: [-40.0, 0.0],
+    };
+    s.assign_civ(0, build.power().id()).unwrap();
+    s.assign_civ(1, drop.power().id()).unwrap();
+    let mut idle = s.clone();
+    s.activate_power(0, build).unwrap();
+    advance(&mut s, 20);
+    s.activate_power(1, drop).unwrap();
+    advance(&mut s, 19);
+    advance(&mut idle, 39);
+
+    let mut uninterrupted = s.clone();
+    uninterrupted.step();
+    assert_eq!(
+        uninterrupted
+            .units()
+            .iter()
+            .filter(|u| u.role == Town)
+            .count(),
+        1
+    );
+    assert_eq!(
+        uninterrupted
+            .units()
+            .iter()
+            .filter(|u| u.role == Infantry)
+            .count(),
+        2
+    );
+
+    s.switch_profile(false).unwrap();
+    idle.switch_profile(false).unwrap();
+    assert_eq!(s, idle);
+    assert_eq!(s.activate_power(0, build), Err(Profile));
+    assert_eq!(s.activate_power(1, drop), Err(Profile));
+    s.step();
+    assert_eq!(s.units().len(), 2);
+    s.switch_profile(true).unwrap();
+    for (owner, order) in [build, drop].into_iter().enumerate() {
+        assert_eq!(s.activate_power(owner, order), Err(Power));
+        s.assign_civ(owner, order.power().id()).unwrap();
+        s.activate_power(owner, order).unwrap();
+    }
+}
+
+#[test]
+fn switching_profiles_clears_mining_bonus_and_interrupts_hidden_conversion() {
+    let mut s = Sector::new(true, 15, 10).unwrap();
+    let target = s.add(0, Infantry, [-17.0, 0.0], 100).unwrap();
+    let priest = s.add(1, Priest, [-18.0, 0.0], 100).unwrap();
+    let convert = Emissaries { priest, target };
+    s.assign_civ(0, DeepMining.power().id()).unwrap();
+    s.assign_civ(1, convert.power().id()).unwrap();
+    s.activate_power(0, DeepMining).unwrap();
+    s.assign_miners(0, 7).unwrap();
+    s.activate_power(1, convert).unwrap();
+    advance(&mut s, 29);
+    assert!(s.is_cloaked(priest));
+    assert_eq!(s.miners(0), 7);
+    let mut uninterrupted = s.clone();
+    uninterrupted.step();
+    assert_eq!(uninterrupted.get(target).unwrap().owner, 1);
+
+    s.switch_profile(false).unwrap();
+    s.switch_profile(true).unwrap();
+    assert_eq!(s.miners(0), 6);
+    assert_eq!(s.assign_miners(0, 7), Err(Full));
+    assert!(!s.is_cloaked(priest));
+    advance(&mut s, 120);
+    assert_eq!(s.get(target).unwrap().owner, 0);
 }
