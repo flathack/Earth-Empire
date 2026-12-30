@@ -12,6 +12,12 @@ Ein Beispiel aus der Flusssiedlung in Epoche III. Die erste Lebenspunkte-Stufe f
 - Reichweite gilt für geeignete Fernwaffen, auch bei Bewachung. Je nach Truppentyp sind Schutz gegen Schlag-, Pfeil- oder Stichwaffen und Verbesserungen von Angriff, Lebenspunkten und Tempo verfügbar. Helden, Schiffe und Flugzeuge sind hier nicht enthalten.
 - Neue Partien verwenden die Komponente `attributes` in Version 2. Version 1 behält die bisherigen Regeln ohne Verbesserungen für berittene Bogenschützen. In Spielständen ohne die Komponente sind Attributaufträge deaktiviert. Der Server erhält die ID der gewählten Einheit und den Attributnamen. Er prüft Besitzer, Typ, Budget und Vorräte selbst. Fremde Spieler erhalten keine privaten Aufträge oder Angaben zu gekauften Rängen.
 
+## Abschluss von Aufrüstungen
+
+Der [Rust-Kern](../crates/earth-sim/src/army.rs) prüft beim Stufenwechsel den direkten Vorgänger. Bei einer Gesundheitsverbesserung prüft er stattdessen die gemeinsame Ursprungseinheit. Zuerst wird der Attributrang auf die Grundwerte der jeweiligen Stufe angewandt, danach der Zivilisationsbonus. Das Verhältnis von aktuellen zu maximalen Lebenspunkten bleibt bis auf Rundung erhalten. Ein Typwechsel beendet die Tarnung. Befehle und Abklingzeiten bleiben erhalten.
+
+Die [Simulation](../src/army.js) übergibt die eigenen Truppen, Passagiere und Ausbildungsaufträge gemeinsam. Bei einem zweiten Stufenwechsel bleibt die erste bezahlte Stufe in `trainedAs` erhalten, sofern die jeweilige Spielversion sie führt. Damit bleiben Rückzahlungen und Versicherungsleistungen nachvollziehbar. Der [Regressionstest](../tests/army-upgrade.test.js) prüft zwei aufeinanderfolgende Wechsel mit einer parallelen Gesundheitsverbesserung in beiden Profilen.
+
 ## Berittene Bogenschützen und Rammböcke
 
 Ab Version 2 verwenden Bogenreiter, Streitwagen und Elefanten das Verbesserungsprofil 45 (#252). Ein Streitwagen vererbt erworbene Ränge beim Wechsel zum Bogenreiter. Der Elefant hat ein eigenes Budget. Seine erste Gesundheitsstufe kostet 120 Nahrung und 80 Gold und erhöht die maximalen Lebenspunkte von 600 auf 690. `node tests/attributes.mjs --mounted` prüft Kauf und Neuladen in beiden Editionen.
