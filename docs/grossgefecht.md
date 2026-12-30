@@ -4,6 +4,8 @@ Am 29.12.2026 auf einem Ryzen 7 7800X3D unter Linux mit Docker und cgroup v2 gem
 
 ## Messmatrix für die Freigabe
 
+Die [Browserprüfung der freien Partien](freigabe.md) ergänzt diese Lastmessung um Funktionstests beider Profile.
+
 Der [Rust-Bericht](../crates/earth-server/src/load_report.rs) prüft für #88 pro Profil zwei Serverläufe und zählt fehlende Browserläufe gesondert. Er verwirft doppelte Fälle, gemischte Docker-Images, falsche Szenarien, fehlende KI-Befehle, unvollständige Messreihen und Läufe mit gesetztem Bildlimit. Die CI schreibt die vier Serverergebnisse in die Zusammenfassung und legt `load-server.json` und `load-report.md` im Artefakt `river` ab. Chromium läuft separat auf der dedizierten GPU. Für jedes Profil erwartet der Bericht je einen Lauf bei 1280 × 800 und 1920 × 1080. Der Test prüft die tatsächliche Canvas-Größe. Die Perzentile verwenden den aufgerundeten Rang in der sortierten Messreihe. Die letzte Spalte zählt Intervalle über 50 ms und nennt die Gesamtzahl als Bezugsgröße.
 
 ### Gemischte Zustandsnachrichten
