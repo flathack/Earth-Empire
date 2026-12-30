@@ -8,6 +8,11 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+// Terrain, foliage, wood, reeds, boat, three minerals and bark.
+const MATERIAL_LAYERS: u32 = 17;
+// Keep Scene including its 44 camera/light floats below WebGL2's 16 KiB limit.
+const JOINTS: usize = 252;
+
 // Each pass has its own compact instance list. Never cull shadow casters
 // against the camera: a tree outside the image may still shadow the bank.
 struct Draw {
@@ -198,7 +203,7 @@ impl River {
         let shader = device.create_shader_module(include_wgsl!("river.wgsl"));
         let uniforms = buffer(
             &device,
-            &[0.; 44],
+            &[0.; 44 + 16 * JOINTS],
             BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         );
         // Keep the full reflection and colour targets. GL is shadow-bound on RADV.
@@ -213,7 +218,14 @@ impl River {
             TextureUsages::RENDER_ATTACHMENT,
         )
         .create_view(&Default::default());
-        let layers = texture(&device, 1024, 1024, 16, 11, TextureUsages::COPY_DST);
+        let layers = texture(
+            &device,
+            1024,
+            1024,
+            MATERIAL_LAYERS,
+            11,
+            TextureUsages::COPY_DST,
+        );
         let array = layers.create_view(&Default::default());
         let compare = device.create_sampler(&SamplerDescriptor {
             compare: Some(CompareFunction::LessEqual),
@@ -314,7 +326,7 @@ impl River {
     }
 
     pub fn layer(&self, layer: u32, mip: u32, rgba: &[u8]) -> Result<(), JsValue> {
-        if layer >= 16 || mip > 10 {
+        if layer >= MATERIAL_LAYERS || mip > 10 {
             return Err("Invalid material layer".into());
         }
         let size = 1024 >> mip;
@@ -409,6 +421,20 @@ impl River {
         for draw in &mut mesh.draws {
             draw.clip = None;
         }
+        Ok(())
+    }
+
+    /// One shared palette for the shadow, reflection and colour passes.
+    pub fn joints(&self, matrices: &[f32]) -> Result<(), JsValue> {
+        if matrices.is_empty()
+            || !matrices.len().is_multiple_of(16)
+            || matrices.len() > JOINTS * 16
+            || !matrices.iter().all(|v| v.is_finite())
+        {
+            return Err("Invalid river joint palette".into());
+        }
+        self.queue
+            .write_buffer(&self.uniforms, 44 * 4, bytemuck::cast_slice(matrices));
         Ok(())
     }
 

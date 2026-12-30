@@ -42,7 +42,7 @@ function uploadImage(renderer,index,image){
   }
 }
 
-function geometry(node,water){
+function geometry(node,water,offset){
   const geo=node.geometry
   const {position,normal,color,terrainZone,uv}=geo.attributes
   const vertices=new Float32Array(position.count*12)
@@ -51,7 +51,7 @@ function geometry(node,water){
   for(let i=0;i<position.count;i++){
     point.fromBufferAttribute(position,i)
     if(normal&&!water)n.fromBufferAttribute(normal,i)
-    if(node.isSkinnedMesh){
+    if(node.isSkinnedMesh&&offset===undefined){
       end.copy(point).add(n)
       node.applyBoneTransform(i,point)
       node.applyBoneTransform(i,end)
@@ -64,7 +64,15 @@ function geometry(node,water){
     n.toArray(vertices,12*i+3)
     if(color)c.fromBufferAttribute(color,i)
     c.toArray(vertices,12*i+6)
-    if(terrainZone){
+    if(offset!==undefined){
+      // Three joint indices fit exactly into a 24-bit integer. The first
+      // weight is implicit. Never truncate a fourth influence silently.
+      const {skinIndex:j,skinWeight:w}=geo.attributes
+      if(w.getW(i)!==0)throw Error('Unsupported fourth river influence')
+      vertices[12*i+9]=(offset+j.getX(i))+256*(offset+j.getY(i))+65536*(offset+j.getZ(i))
+      vertices[12*i+10]=w.getY(i)
+      vertices[12*i+11]=w.getZ(i)
+    }else if(terrainZone){
       vertices[12*i+9]=terrainZone.getX(i)
       vertices[12*i+10]=terrainZone.getY(i)
       vertices[12*i+11]=depth
@@ -104,7 +112,7 @@ function transforms(node,kind){
   return poses
 }
 
-export async function build(renderer,game){
+export async function build(renderer,game,people=false){
   const scene=new T.Scene()
   const [landscape,model]=await Promise.all([prepareLandscape(),models(),upload(renderer)])
   const terrain=landscape(scene,game.settings)
@@ -112,7 +120,8 @@ export async function build(renderer,game){
   scene.add(moving)
   const wildlifeFrame=wildlife(moving)
   const {byId}=catalogue(game.settings.profile)
-  const herd=[],samples=new Map()
+  const herd=[],samples=new Map(),actors=new Map()
+  let joints=0
   for(const e of game.entities){
     if(['fish','boat'].includes(e.type))continue
     const node=e.type==='deer'?deer(false):model(e,byId.get(e.unit)?.gear)
@@ -124,15 +133,23 @@ export async function build(renderer,game){
     if(e.type==='soldier'||e.type==='villager'){
       detail(node,5)
       pose(node,e,4000,false)
+      if(people){
+        const skin=node.getObjectByName('figure')
+        actors.set(skin,{node,e,offset:joints})
+        joints+=skin.skeleton.bones.length
+      }
     }
   }
   scene.updateMatrixWorld(true)
   const update=[]
-  const stats={batches:0,triangles:0,instances:0,animated:0}
+  const palette=new Float32Array(joints*16)
+  const stats={batches:0,triangles:0,instances:0,animated:0,actors:actors.size,joints}
   const dynamic=new Set()
   moving.traverse(n=>dynamic.add(n))
   function add(node,kind,water=false){
-    const {vertices,indices}=geometry(node,water)
+    const actor=actors.get(node)
+    if(actor)kind=17
+    const {vertices,indices}=geometry(node,water,actor?.offset)
     const poses=transforms(node,kind)
     const id=renderer.add(vertices,indices,poses,node.castShadow&&!water,water)
     stats.batches++
@@ -150,9 +167,13 @@ export async function build(renderer,game){
     const {map,alphaTest}=node.material
     if(!map)return node.material.name==='wind-grass'||(node.name.startsWith('river-')&&node.name!=='river-roots')?3:0
     let index
-    if(alphaTest)index=9
+    if(node.name==='trunk')index=16
+    else if(alphaTest)index=9
     else if(map.colorSpace===T.SRGBColorSpace){
-      if(!minerals.has(map))minerals.set(map,13+minerals.size)
+      if(!minerals.has(map)){
+        if(minerals.size>=3)throw Error('Unexpected fourth river mineral')
+        minerals.set(map,13+minerals.size)
+      }
       index=minerals.get(map)
     }else if(node.isInstancedMesh)index=10
     else index=node.name==='Reed'?11:12
@@ -177,15 +198,22 @@ export async function build(renderer,game){
     stats.metres[name]=size.toArray().map(x=>+x.toFixed(2))
   }
   stats.layers=Array.from(loaded).sort((a,b)=>a-b)
-  return {stats,draw(x,z,distance,t,ids=false){
+  return {stats,draw(x,z,distance,t,ids=false,{actorTime=t,yaw=-.38,height=0}={}){
+    for(const [skin,{node,e,offset}] of actors){
+      pose(node,e,actorTime*1000,false)
+      node.updateMatrixWorld(true)
+      skin.skeleton.update()
+      palette.set(skin.skeleton.boneMatrices,offset*16)
+    }
+    if(joints)renderer.joints(palette)
     wildlifeFrame(t)
     for(const {node,id} of herd)deerPose(node,t,false,id)
     terrain(t)
     moving.updateMatrixWorld(true)
     skiff?.updateMatrixWorld(true)
     for(const animate of update)animate()
-    const yaw=-.38,pitch=.25+Math.min(distance/65,.84)
+    const pitch=.25+Math.min(distance/65,.84)
     const radius=distance*Math.cos(pitch)
-    renderer.render([x+radius*Math.sin(yaw),distance*Math.sin(pitch),z+radius*Math.cos(yaw)],[x,0,z],t,ids)
+    renderer.render([x+radius*Math.sin(yaw),height+distance*Math.sin(pitch),z+radius*Math.cos(yaw)],[x,height,z],t,ids)
   }}
 }
