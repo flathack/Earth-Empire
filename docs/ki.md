@@ -581,7 +581,7 @@ Die 324 neu gespielten Kontrollläufe stimmen bytegenau mit den [bisherigen Mess
 
 Bei sechs Paaren gab es nur vorher einen Sieger, bei drei nur nachher und bei fünf in keinem Lauf. Bei den übrigen 94 Paaren sank die Dauer im Median der einzelnen Differenzen um 48,5 Takte. Für alle 97 entschiedenen regulären Versuchsläufe lag der Median bei 14.381 Takten. Sieger und Verlierer lieferten im Median 9.990 bzw. 7.714 Nahrung und 5.820 bzw. 5.690 Mineralien am Außenlager.
 
-Die Rotation verändert einzelne Ergebnisse erheblich. Die zwölf zusätzlichen Karten zeigen trotz 26 Siegerwechseln dieselbe Gesamtquote. Profile und Schwierigkeitsgrade wiederholen dieselbe Geometrie. Ein allgemeiner Vorteil für Platz 2 lässt sich daraus nicht ableiten. Die Suchreihenfolge für Kasernen und Minenlager sowie alternative Abholpunkte müssen noch einzeln variiert werden. Die produktive Kartenversion bleibt unverändert.
+Die Rotation verändert einzelne Ergebnisse erheblich. Die zwölf zusätzlichen Karten zeigen trotz 26 Siegerwechseln dieselbe Gesamtquote. Profile und Schwierigkeitsgrade wiederholen dieselbe Geometrie. Ein allgemeiner Vorteil für Platz 2 lässt sich daraus nicht ableiten. Die Suchreihenfolge für Kasernen und Minenlager sowie alternative Abholpunkte werden nachfolgend einzeln variiert. Die produktive Kartenversion bleibt unverändert.
 
 Zur Wiederholung den Stand `9fd10ed` im lokalen Git-Verlauf vorhalten. Das Skript meldet das isolierte Arbeitsverzeichnis als `Study directory`. Für den Startvergleich muss der reguläre Kernel denselben Regelstand haben.
 
@@ -592,6 +592,36 @@ study=build/rotation218.XXXXXXXX  # gemeldetes Verzeichnis einsetzen
 node tools/check-island-rotation.mjs "$study"
 node tools/island-rotation-report.mjs docs/bench/island-bias-218.jsonl "$study/rotated.jsonl"
 node --test tests/island-rotation.test.js
+```
+
+### Einzelversuche zu Bauplatzsuche und Abholpunkten (#218)
+
+Zwei weitere isolierte Kopien von `9fd10ed` variieren jeweils genau einen KI-Faktor über dieselben 18 Startwerte und 324 Duelle (`startEpoch: 3`, `stock: 'river'`, Limit 36.000 Takte). Karte, Startlager, Rohstoffabstände und Ausrichtung bleiben für alle 216 Lager exakt identisch. Die produktive Kartenversion und die produktive KI bleiben unverändert.
+
+1. **Gespiegelte Bauplatzsuche (`site-order`, [island-site-order-218.jsonl](bench/island-site-order-218.jsonl)):** In `crates/earth-sim/src/terrain/sites.rs` werden ausschließlich die seitlichen Startversätze (`OPENING`), die Richtungsliste (`DIRECTIONS`) sowie die beiden 32er-Suchringe für Kasernen (`Camp`) und Minenlager (`Mining`) umgekehrt. Alle 216 Hafen- und Abholpunkte bleiben identisch.
+2. **Alternative Uferseite am Abholpunkt (`pickup-side`, [island-pickup-218.jsonl](bench/island-pickup-218.jsonl)):** In `crates/earth-sim/src/terrain/expedition.rs` werden ausschließlich die seitlichen Suchvorzeichen für den Hafen-/Abholstreifen (`side`) und die Warteposition (`k`) umgedreht. Alle 216 Lager erhalten dadurch einen anderen Abholpunkt; Bauplatzsuche und Karte bleiben unverändert.
+
+Alle 648 Versuchsläufe (je 324) bestanden die Replay-Prüfung ohne Unentschieden. Beim Vergleich von Besitzertausch und umgekehrter Befehlsfolge gewann in allen beidseitig entschiedenen Paaren dasselbe physische Lager (82/82 bei `site-order`, 90/90 bei `pickup-side`).
+
+| Reguläre Duelle (18 Startwerte) | Siege Platz 2 bisher | Siege Platz 2 nach Eingriff | Gleiches Lager | Wechsel zu 1 | Wechsel zu 2 | Zeitlimits gesamt (324) | Abgelehnte Befehle (324) | Median Taktänderung |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `site-order` · 6 bisherige Karten | 28/36 | 19/25 | 21 | 2 | 2 | 29 (vorher 8) | 354 (`build occupied`, nur Seed 211) | +694 |
+| `site-order` · 12 zusätzliche Karten | 32/64 | 26/56 | 42 | 7 | 5 | 48 (vorher 22) | 0 (vorher 19) | +229,5 |
+| `site-order` · Gesamt | 60/100 | 45/81 | 63 | 9 | 7 | 77 (vorher 30) | 354 (vorher 19) | +273 |
+| `pickup-side` · 6 bisherige Karten | 28/36 | 12/34 | 20 | 14 | 0 | 2 (vorher 8) | 67 (`gatherFull`, Seed 17) | −1.794 |
+| `pickup-side` · 12 zusätzliche Karten | 32/64 | 33/53 | 40 | 3 | 7 | 55 (vorher 22) | 56 (`gatherFull`, Seeds 29/193) | −1.243,5 |
+| `pickup-side` · Gesamt | 60/100 | 45/87 | 60 | 17 | 7 | 57 (vorher 30) | 123 (vorher 19) | −1.390,5 |
+
+- **Bauplatzsuche (`site-order`):** Die Quote von Platz 2 auf den sechs bisherigen Karten bleibt praktisch unverändert (77,8 % → 76,0 %, je 2 Wechsel in beide Richtungen). Stattdessen steigen die Zeitlimits über alle 324 Spiele von 30 auf 77 (21 zuvor entschiedene reguläre Partien liefen in das Limit, nur 2 wurden neu entschieden), und auf Startwert 211 traten 354 abgewiesene `build occupied`-Aufträge in fünf Läufen auf. Für die 81 entschiedenen regulären Läufe lagen die Mediane bei 12.448 Takten, 9.330 bzw. 7.390 Nahrung und 5.890 bzw. 5.370 Mineralien am Außenlager.
+- **Abholpunkte (`pickup-side`):** Das bloße Umdrehen der seitlichen Abholsuche dreht das Verhältnis auf den sechs bisherigen Karten vollständig um (28/36 → 12/34, 14 Wechsel zu Lager 1, 0 zu Lager 2) und verkürzt entschiedene Partien im Median um 1.390,5 Takte (Median 9.455 Takte, 6.420 bzw. 4.530 Nahrung, 3.660 bzw. 3.350 Mineralien). Auf den zwölf zusätzlichen Karten kippt die Quote der entschiedenen Läufe dagegen leicht in die Gegenrichtung (32/64 → 33/53, 3 Wechsel zu 1 gegenüber 7 zu 2), während die Zahl der Zeitlimits dort von 22 auf 55 steigt und 123 `gatherFull`-Ablehnungen (Seeds 17, 29, 193) auftreten.
+
+Zusammen mit der Rotationsgegenprobe zeigen beide Einzelversuche, dass der frühere Ausschlag auf den sechs ursprünglichen Karten stark von der jeweiligen Geometrie aus Startausrichtung und Ufer-/Abholseite abhängt, während die zwölf unabhängigen Karten keinen einheitlichen Sitzvorteil belegen und beide naiven Umkehrungen die Zahl der Zeitlimits (30 → 77 bzw. 57) und abgewiesenen Aufträge (19 → 354 bzw. 123) erhöhen. Deshalb bleiben Generator, Bauplatzsuche und Abholpunkte im Produktivspiel unverändert.
+
+```sh
+WORKERS=6 bash tools/island-factors.sh all
+node tools/island-factors-report.mjs site-order
+node tools/island-factors-report.mjs pickup-side
+node --test tests/island-factors.test.js
 ```
 
 
