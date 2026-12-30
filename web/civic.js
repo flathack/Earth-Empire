@@ -30,3 +30,10 @@ export function foundation(game,owner){
 export const expansionHint=lang=>lang==='de'
   ?'Expansionismus · Bürger bauen ab Epoche I direkt ein Stadtzentrum statt einer Siedlung.'
   :'Expansionism · Citizens build a town center instead of a settlement from epoch I.'
+
+export const surveyRadius=(profile,preset,epoch,stage,revision=1)=>
+  kernel.civic_survey(revision,profile==='AoC',preset??0,epoch,civic[stage]?.object??0)
+export const explorationPreset=(profile,preset)=>surveyRadius(profile,preset,6,'town')>0
+export const explorationHint=lang=>lang==='de'
+  ?'Erkundung · In Epoche VI–X deckt jeder Aufstieg zum Stadtzentrum oder zur Hauptstadt einmalig Gelände im Umkreis von 50 m auf. Gegner bleiben verborgen.'
+  :'Exploration · In epochs VI–X, each promotion to town center or capital charts terrain within 50 m once. Enemies stay hidden.'

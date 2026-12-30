@@ -202,3 +202,41 @@ mod tests {
         assert_eq!(civic_delivery(35, 0, GOLD, GOLD, 0., 0., 10.), 10.);
     }
 }
+
+/// Live Exploration. F132 is provisionally interpreted as a radius in metres.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn civic_survey(
+    revision: u32,
+    expansion: bool,
+    preset: u32,
+    epoch: u32,
+    stage: u32,
+) -> u32 {
+    use crate::orbit::powers::Power;
+    if revision == 1
+        && Power::for_preset(expansion, preset) == Some(Power::Exploration)
+        && (6..=10).contains(&epoch)
+        && (stage == TOWN.object || stage == CAPITAL.object)
+    {
+        50
+    } else {
+        0
+    }
+}
+
+#[test]
+fn exploration_windows_are_isolated() {
+    for epoch in 1..=15 {
+        for stage in [35, 41, 43, 52] {
+            let expected = if (6..=10).contains(&epoch) && matches!(stage, 35 | 41) {
+                50
+            } else {
+                0
+            };
+            assert_eq!(civic_survey(1, true, 8, epoch, stage), expected);
+            assert_eq!(civic_survey(1, false, 8, epoch, stage), 0);
+            assert_eq!(civic_survey(0, true, 8, epoch, stage), 0);
+            assert_eq!(civic_survey(1, true, 9, epoch, stage), 0);
+        }
+    }
+}

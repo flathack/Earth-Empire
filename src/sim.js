@@ -31,7 +31,7 @@ import {traffic,reserve,formation} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
 import {buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
-import {civic,isTown,staffCount,foundation} from '../web/civic.js'
+import {civic,isTown,staffCount,foundation,surveyRadius} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
 import {quote,levels,combatValue} from '../web/attributes.js'
@@ -1126,8 +1126,14 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
   if(a.type==='repair'){
     if(target.owner!==e.owner){e.order=null;return}
     joinCrew(game,nav,repairs,target,e)
-  }else if(a.type==='populate')populate(e,target,game.players[e.owner])
-  else if (a.type==='attack'||a.type==='gather'&&target.type==='deer') {
+  }else if(a.type==='populate'){
+    const player=game.players[e.owner],before=target.type
+    populate(e,target,player)
+    if(before!==target.type&&player.exploration===1){
+      const radius=surveyRadius(game.settings.profile,player.civilization.preset,player.epoch,target.type,player.exploration)
+      if(radius)(game.surveys??=[]).push({owner:e.owner,x:target.x,z:target.z,radius})
+    }
+  }else if (a.type==='attack'||a.type==='gather'&&target.type==='deer') {
     strike(game,e,target,weapon,zones,contacts)
   } else if (a.type==='build') {
     if(target.planned){
@@ -1199,6 +1205,7 @@ function repairFleet(game){
 export function step(game) {
   if (game.winner!==null) return
   game.tick++
+  if(game.surveys)delete game.surveys
   if(game.attributes&&game.settings)finishImprovements(game)
   for(const animal of game.entities){
     if(animal.type==='carcass'&&kernel.deer_spoiled(game.tick-animal.born))animal.hp=0

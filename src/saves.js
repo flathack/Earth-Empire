@@ -1,3 +1,4 @@
+import {explorationPreset,surveyRadius} from '../web/civic.js'
 import {metallurgyPreset,validShift} from '../web/metallurgy.js'
 import {validQueueEdit} from '../web/production.js'
 import {buildingHealth} from '../web/building-stats.js'
@@ -510,7 +511,15 @@ export function checkSave(data){
       if(p?.metallurgy!==game.players[seat]?.metallurgy||p?.metallurgy!==undefined&&
         (p.metallurgy!==1||!metallurgyPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Metallurgie')
+      if(p?.exploration!==game.players[seat]?.exploration||p?.exploration!==undefined&&
+        (p.exploration!==1||!explorationPreset(snapshot.settings?.profile,p.civilization?.preset)))
+        throw new IncompatibleSave('Ungültige Erkundung')
     }
+    if(snapshot.surveys!==undefined&&(!snapshot.tick||!Array.isArray(snapshot.surveys)||snapshot.surveys.some(s=>{
+      const p=snapshot.players[s?.owner]
+      return p?.exploration!==1||!Number.isFinite(s.x)||!Number.isFinite(s.z)||
+        s.radius!==surveyRadius(snapshot.settings.profile,p.civilization.preset,6,'town')
+    })))throw new IncompatibleSave('Ungültige Geländeaufdeckung')
     for(const entity of snapshot.entities??[]){
       const p=snapshot.players[entity.owner]
       if(entity.metalShift!==undefined&&(!entity.buildLeft||

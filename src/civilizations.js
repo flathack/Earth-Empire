@@ -1,6 +1,6 @@
 import {metallurgyPreset} from '../web/metallurgy.js'
 import {buildTicks} from '../web/construction.js'
-import {isTown,civic,expansionist,foundation} from '../web/civic.js'
+import {isTown,civic,expansionist,foundation,explorationPreset} from '../web/civic.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {isFort} from '../web/forts.js'
 import {kernel} from '../web/kernel.js'
@@ -29,6 +29,7 @@ export function applyChoices(game,choices){
   for(const [seat,choice] of choices.entries()){
     if(choice)game.players[seat].civilization=choice
     if(choice&&metallurgyPreset(game.settings.profile,choice.preset))game.players[seat].metallurgy=1
+    if(choice&&explorationPreset(game.settings.profile,choice.preset))game.players[seat].exploration=1
   }
   for(const e of game.entities){
     const player=game.players[e.owner]

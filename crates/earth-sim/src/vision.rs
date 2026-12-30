@@ -65,6 +65,10 @@ pub fn begin(mask: &mut Mask, previous: bool, revealed: bool) {
 }
 
 pub fn reveal(mask: &mut Mask, x: f64, z: f64, radius: u32, width: u32) {
+    paint(mask, x, z, radius, width, VISIBLE)
+}
+
+fn paint(mask: &mut Mask, x: f64, z: f64, radius: u32, width: u32, level: u8) {
     let Some((x, z)) = cell(x, z, width) else {
         return;
     };
@@ -74,7 +78,15 @@ pub fn reveal(mask: &mut Mask, x: f64, z: f64, radius: u32, width: u32) {
         let half = (squared - row.abs_diff(z).pow(2)).isqrt();
         let start = row * SIDE + x.saturating_sub(half);
         let end = row * SIDE + (x + half + 1).min(SIDE);
-        mask[start..end].fill(VISIBLE);
+        if level == VISIBLE {
+            mask[start..end].fill(VISIBLE);
+        } else {
+            for v in &mut mask[start..end] {
+                if *v == UNKNOWN {
+                    *v = EXPLORED;
+                }
+            }
+        }
     }
 }
 
@@ -135,6 +147,10 @@ mod wasm {
         MASK.with_borrow_mut(|grid| begin(grid, previous, revealed))
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn vision_explore(x: f64, z: f64, radius: u32, width: u32) {
+        MASK.with_borrow_mut(|grid| paint(grid, x, z, radius, width, EXPLORED))
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn vision_reveal(x: f64, z: f64, radius: u32, width: u32) {
         MASK.with_borrow_mut(|grid| reveal(grid, x, z, radius, width))
     }
@@ -143,6 +159,17 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn terrain_only_preserves_contacts_and_scales_to_large_maps() {
+        for width in [100, 1024] {
+            let mut mask = [UNKNOWN; CELLS];
+            reveal(&mut mask, 0., 0., 12, width);
+            paint(&mut mask, 0., 0., 50, width, EXPLORED);
+            assert_eq!(mask[vision_index(0., 0., width)], VISIBLE);
+            assert_eq!(mask[vision_index(45., 0., width)], EXPLORED);
+            assert_eq!(mask[vision_index(-49., -49., width)], UNKNOWN);
+        }
+    }
     #[test]
     fn building_research_applies_to_the_owner_and_leaves_scouts_unchanged() {
         for town in [false, true] {

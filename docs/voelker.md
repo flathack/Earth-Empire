@@ -64,3 +64,17 @@ Die lokale Datei `readme_aoc.txt` nennt in Zeilen 328–330 das Osmanische Reich
 Neue freie Partien mit dieser Vorlage verwenden `construction: 3`. Der Server bestimmt für jeden Bauherrn über den Rust-Kern die Gebäudestufe des Siedlungsauftrags. Ältere Spielstände und Wiederholungen behalten die bisherige Regel. Das separate [Orbit-Szenario](weltraum.md) bleibt unverändert.
 
 `node --test tests/expansionism.test.js` prüft unter anderem Bau, Abbruch, KI, Speicherung und Wiederholung. `node tests/expansionism.mjs` prüft die Völkerwahl und den Bau im Browser auf Deutsch und Englisch einschließlich eines Gegenversuchs im Grundspiel.
+
+## Erkundung
+
+Wähle unter **The Art of Conquest** die Vorlage **Hügelland · Zapoteken**. In Epoche VI bis X genügt der fünfte Bürger in der Siedlung oder der fünfzehnte im Stadtzentrum. Der Aufstieg kartiert einmalig das Gelände im Umkreis von 50 m. Das Startzentrum löst die Fähigkeit nicht aus. Ein späterer Epochenwechsel deckt keine weiteren Flächen auf.
+
+| Siedlung vor dem fünften Bürger | Stadtzentrum nach dem Aufstieg |
+| --- | --- |
+| ![Ufer im unerforschten Gebiet](bilder/figuren/erkundung-vorher.jpg) | ![Erkundeter Flusslauf im Kriegsnebel](bilder/figuren/erkundung-nachher.jpg) |
+
+Die Aufdeckung gilt für den Besitzer. Die erkundeten Flächen bleiben auf seiner Karte, auch nach einem Wiederbeitritt. Der Rust-Kern markiert unbekanntes Gelände als erkundet und lässt aktuell sichtbares Gelände unverändert. Die Fähigkeit liefert weder neue Feindkontakte noch Angriffsziele. Für neue Partien trägt der Spieler die Regelversion `exploration: 1`. Alte Spielstände und Wiederholungen behalten ihre bisherige Sicht.
+
+Die lokale Datei `readme_aoc.txt` nennt unter „Exploration“ England, die Epochen VI–X und den Bau von Stadtzentren und Hauptstädten. Vorlage 8 gehört im Projekt zu den Zapoteken. Den Wert 50 aus Feld F132 der lokalen Spezialkräftetabelle interpretieren wir vorläufig als Radius in Metern. Die Maßeinheit, die Aufdeckung beim Aufstieg und die Sicht auf Kontakte müssen noch im laufenden Original verglichen werden. Das [Orbit-Szenario](weltraum.md) behält seine eigenen Zeit- und Sichtregeln.
+
+`node --test tests/exploration.test.js` prüft beide Aufstiege, Epochen, Sichtrechte, Kompatibilität und Wiederholungen. `node tests/exploration.mjs` prüft Wahl, Stadtgründung und Neuladen mit Chromium gegen Docker, einschließlich des Grundspiels als Kontrolle.

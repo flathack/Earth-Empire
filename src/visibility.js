@@ -76,6 +76,9 @@ function select(game,player,fog,width){
 function mask(game,player,entities,old,revealMap,sight,width,fog){
   const ptr=old?loadVision(old.vision):kernel.vision_buffer()
   kernel.vision_begin(!!old,!!revealMap)
+  // A promotion charts terrain once, without adding a contact source.
+  for(const survey of game.surveys??[])if(survey.owner===player)
+    kernel.vision_explore(survey.x,survey.z,survey.radius,width)
   if(game.contactVision===1){
     const rows=[]
     kernel.sight_reset(width)
