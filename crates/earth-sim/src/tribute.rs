@@ -110,11 +110,10 @@ mod wasm {
         }
         Ok(value as u64)
     }
-    fn execute(count: usize, law: bool, from: u32, active: u32) -> Result<(), Error> {
-        if !(1..=7).contains(&count) {
+    fn read_gifts(count: usize, data: &[f64]) -> Result<[Gift; 7], Error> {
+        if count > 7 {
             return Err(Error::Invalid);
         }
-        let mut data = BUFFER.with(Cell::get);
         let mut gifts = [Gift {
             to: 0,
             amounts: [0; 5],
@@ -128,38 +127,91 @@ mod wasm {
                 *dst = amount(n)?;
             }
         }
-        let gifts = &gifts[..count];
-        if from == 8 {
-            let bill = quote(gifts, law)?;
-            for (dst, value) in data.iter_mut().zip(bill.fee.into_iter().chain(bill.total)) {
-                *dst = value as f64;
-            }
-        } else {
-            let mut stocks = [[0; 5]; 8];
-            for (dst, &n) in stocks.iter_mut().flatten().zip(&data[OFFSET..]) {
-                *dst = amount(n)?;
-            }
-            transfer(
-                &mut stocks,
-                u8::try_from(active).map_err(|_| Error::Invalid)?,
-                u8::try_from(from).map_err(|_| Error::Invalid)?,
-                gifts,
-                law,
-            )?;
-            for (dst, value) in data[OFFSET..].iter_mut().zip(stocks.into_iter().flatten()) {
-                *dst = value as f64;
-            }
-        }
-        BUFFER.with(|buf| buf.set(data));
-        Ok(())
+        Ok(gifts)
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn tribute(count: usize, law: bool, from: u32, active: u32) -> u32 {
-        match execute(count, law, from, active) {
-            Ok(()) => 0,
-            Err(Error::Invalid) => 1,
-            Err(Error::Funds) => 2,
+    pub extern "C" fn tribute_quote(count: usize, law: bool) -> bool {
+        let mut data = BUFFER.with(Cell::get);
+        let Ok(bill) = read_gifts(count, &data).and_then(|gifts| quote(&gifts[..count], law))
+        else {
+            return false;
+        };
+        for (dst, value) in data.iter_mut().zip(bill.fee.into_iter().chain(bill.total)) {
+            *dst = value as f64;
+        }
+        BUFFER.with(|buf| buf.set(data));
+        true
+    }
+
+    // Negative results are Refusal codes. Successful results carry the
+    // issuing seat's new stance in the low byte, or bit 8 for departure.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn player_order(
+        count: u32,
+        active: u32,
+        from: u32,
+        directed: bool,
+        low: u32,
+        high: u32,
+        locked: bool,
+        action: i32,
+        rows: usize,
+        law: bool,
+    ) -> i32 {
+        use crate::player_orders::{Order, Players, Refusal};
+        if count > 8 || active > 255 || from >= count {
+            return Refusal::Finished as i32;
+        }
+        let order = match action {
+            -2 => Order::Resign,
+            -1 => Order::Tribute,
+            0..=255 => Order::Diplomacy(action as u8),
+            _ => return Refusal::Diplomacy as i32,
+        };
+        let mut data = BUFFER.with(Cell::get);
+        let mut players = Players {
+            count: count as u8,
+            active: active as u8,
+            teams: low,
+            locked,
+            stances: directed.then(|| (u64::from(low) | (u64::from(high) << 32)).to_le_bytes()),
+            stocks: [[0; 5]; 8],
+        };
+        let mut decoded = read_gifts(rows, &data);
+        for (dst, &n) in players.stocks.iter_mut().flatten().zip(&data[OFFSET..]) {
+            if let Ok(value) = amount(n) {
+                *dst = value
+            } else {
+                decoded = Err(Error::Invalid);
+                break;
+            }
+        }
+        // Keep malformed payments invalid until after the stance check.
+        let invalid = [Gift {
+            to: 8,
+            amounts: [0; 5],
+        }];
+        let gifts = match &decoded {
+            Ok(gifts) => &gifts[..rows],
+            Err(_) => &invalid[..],
+        };
+        if let Err(reason) = players.apply(from as u8, order, gifts, law) {
+            return reason as i32;
+        }
+        for (dst, value) in data[OFFSET..]
+            .iter_mut()
+            .zip(players.stocks.into_iter().flatten())
+        {
+            *dst = value as f64;
+        }
+        BUFFER.with(|buf| buf.set(data));
+        if players.active as u32 != active {
+            256
+        } else {
+            players
+                .stances
+                .map_or(0, |stances| i32::from(stances[from as usize]))
         }
     }
 }

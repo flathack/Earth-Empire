@@ -43,6 +43,7 @@ pub mod placement;
 pub mod plains;
 #[cfg(target_arch = "wasm32")]
 mod planning;
+pub mod player_orders;
 pub mod production;
 pub mod progression;
 pub mod projects;

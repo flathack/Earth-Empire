@@ -130,3 +130,31 @@ test('locked lobby rejects the whole combined order and still permits tribute al
   assert.deepEqual(end.game.stances,[0,0])
   assert.equal(start.game.players[0].food-end.game.players[0].food,140)
 })
+
+test('failed payments keep all eight stances and stocks intact, including after a prior rejection',()=>{
+  const game=createGame(8)
+  game.diplomacy=1
+  game.stances=Array(8).fill(0)
+  const donor=game.players[7]
+  donor.food=250
+  const gifts=[{to:0,food:100},{to:6,food:100}]
+  const malformed=[{to:0,food:100},{to:6,fish:100}]
+  const before=structuredClone(game)
+  for(const [cmd,error] of [
+    [stance(65,gifts),'resources'],[stance(128,malformed),'diplomacy'],
+    [stance(0,malformed),'diplomacy'],[stance(65,malformed),'tribute'],
+    [stance(65,[...gifts,{to:8,food:100}]),'tribute'],
+    [stance(65,[...gifts,{to:0,wood:100}]),'tribute'],
+  ]){
+    assert.equal(command(game,7,cmd),error)
+    assert.deepEqual(game,before)
+  }
+  donor.tech.push('commercialLaw')
+  assert.equal(command(game,7,stance(65,gifts)),null)
+  assert.equal(donor.food,0)
+  assert.equal(game.stances[7],65)
+  assert.equal(game.players[0].food,before.players[0].food+100)
+  assert.equal(game.players[6].food,before.players[6].food+100)
+  assert.equal(command(game,7,stance(0)),null)
+  assert.deepEqual(game.stances,before.stances)
+})

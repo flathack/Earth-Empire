@@ -30,7 +30,7 @@ import {startingMap,generatedMap} from './plains.js'
 import {buildingHealth,isBuilding,scaledHealth} from '../web/building-stats.js'
 import {pack,roster} from './roster.js'
 import {mutual,stanceWords} from '../web/diplomacy.js'
-import {transferTribute,resources} from '../web/tribute.js'
+import {playerOrder,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
 import {hasRiver,hasWater,isGenerated,landPoint,landSegment} from '../web/terrain-rules.js'
 import {selectCommand} from './selection.js'
@@ -222,32 +222,8 @@ export function command(game,owner,cmd,chainStart) {
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
   const eligible=commandSeats(game)
   if (!(eligible&(1<<owner))) return 'finished'
-  if(cmd.type==='diplomacy'){
-    if(game.diplomacy!==1||cmd.version!==1||!Number.isInteger(cmd.mask)||cmd.mask<0||cmd.mask>255||
-      !Array.isArray(cmd.gifts)||Object.keys(cmd).some(k=>!['type','version','mask','gifts'].includes(k)))return 'diplomacy'
-    const active=activeMask(game,eligible)
-    const next=kernel.diplomacy_set(game.players.length,active,owner,game.stances[owner],cmd.mask,!!game.settings.lockTeams)
-    if(next<0||next===game.stances[owner])return 'diplomacy'
-    if(cmd.gifts.length){
-      const error=transferTribute(cmd.gifts,game.players,owner,active)
-      if(error)return error
-    }
-    game.stances[owner]=next
-    return null
-  }
-  if(cmd.type==='tribute'){
-    const alive=activeMask(game,eligible)
-    if(!(alive&(1<<owner)))return 'finished'
-    return transferTribute(cmd.gifts,game.players,owner,alive)
-  }
-  if (cmd.type==='resign') {
-    // A resignation acts only on the authenticated seat. Never let a second
-    // command in the same tick eliminate the last remaining side too.
-    const alive=activeMask(game,eligible)
-    if(!kernel.can_resign(alive,owner,game.diplomacy===1,...sides(game)))return 'finished'
-    game.players[owner].resigned=true
-    return null
-  }
+  if(cmd.type==='diplomacy'||cmd.type==='tribute'||cmd.type==='resign')
+    return playerOrder(game,owner,cmd,activeMask(game,eligible),sides(game))
   const selectedGroup=selectCommand(game.entities,owner,cmd)
   if(selectedGroup.error)return selectedGroup.error
   const {units,candidate}=selectedGroup

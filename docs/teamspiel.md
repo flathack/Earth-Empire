@@ -57,6 +57,10 @@ In neuen Partien mit Teamlobby öffnet die Waage oben links die Übersicht. **Zu
 
 Ein Linksklick erhöht die Zahlung um 100, ein Rechtsklick senkt sie um 100. Die Gebühr kommt hinzu. **Bestätigen** übermittelt alle geänderten Beziehungen und ausgewählten Zahlungen als einen Befehl. Fehlen Vorräte oder ist eine Änderung unzulässig, bleibt beides unverändert. **Abbrechen** verwirft den Entwurf. Andere Spieler erfahren die Änderung im Nachrichtenverlauf. Auch ein Gegner kann Tribut erhalten.
 
+Der [Rust-Kern für Spielerbefehle](../crates/earth-sim/src/player_orders.rs) prüft zuerst die gewünschte Haltung, dann die [Kosten und Empfänger](../crates/earth-sim/src/tribute.rs). Erst nach einer vollständigen Buchung ändert er die Bündniszeile. Wer 100 Nahrung an zwei Plätze sendet, benötigt insgesamt 280 Nahrung oder 250 mit Handelsrecht. Hat ein Empfänger bereits im selben Takt aufgegeben, werden beide Zahlungen abgelehnt. Eine gesperrte Teamwahl erlaubt weiterhin reine Zahlungen.
+
+Der [Adapter](../web/tribute.js) liest für eine Zahlung nur die Vorräte der beteiligten Plätze und übernimmt die Ergebnisse nach erfolgreicher Prüfung. Die Vorschau berechnet nur Gebühren und Gesamtpreis. Die Sitznummer stammt aus der Spielverbindung. [Integrationstests](../tests/diplomacy.test.js) prüfen unter anderem Platz 8 als Absender, fehlende Deckung, ungültige Empfänger, Wiederbeitritt und den gemeinsamen Sieg.
+
 Die Startteams bleiben als Herkunft der Beziehungen gespeichert. Die [Rust-Regeln](../crates/earth-sim/src/diplomacy.rs) führen pro Platz eine eigene Zeile mit höchstens sieben Verbündeten. Die Teamsperre blockiert Änderungen. Direkteinstieg, Einzelspiel und bereits laufende ältere Partien behalten ihre festen Beziehungen. Computer wechseln ihre Haltung bislang nicht selbständig.
 
 Wir folgen der einseitigen Angriffssperre aus dem lokalen Grundspielhandbuch, S. 124–125. Für folgende Punkte steht der Vergleich mit einer kontrollierten Originalpartie aus.
