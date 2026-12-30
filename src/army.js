@@ -8,6 +8,7 @@ export function equip(entity,unit,packed=0,player){
   // a pending order or grant an extra attack.
   entity.hp=Math.max(1,Math.round(entity.hp*maxHp/entity.maxHp))
   entity.maxHp=maxHp
+  if(entity.cover&&entity.unit!==unit.id)delete entity.cover
   entity.unit=unit.id
 }
 

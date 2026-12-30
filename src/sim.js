@@ -1,3 +1,4 @@
+import {updateCover} from './camouflage.js'
 import {concealed} from './emissaries.js'
 import {settleLoss} from './insurance.js'
 import {metalShift,shiftPrice} from '../web/metallurgy.js'
@@ -1231,6 +1232,7 @@ export function step(game) {
   if(game.projectiles)impacts(game,byId,zones)
   if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour&&!isTower(e))automaticPost(e)
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
+  const moved=game.players.some(p=>p.camouflage===1)?new Set():null
   const permits=routePermits(game)
   const paths=new Map(),repairs=new Map(),sites=new Map(),contacts=contactIndex()
   if(game.volley===1)contacts.volley=new Map()
@@ -1251,7 +1253,10 @@ export function step(game) {
       const planned=previous.type==='build'&&byId.get(previous.target)?.planned
       const {x,z}=e
       work(game,e,byId,paths.get(e.owner),repairs,sites,zones,grid,contacts,permits)
-      if(e.x!==x||e.z!==z)contacts.moved(e)
+      if(e.x!==x||e.z!==z){
+        contacts.moved(e)
+        if(moved&&e.type==='soldier')moved.add(e)
+      }
       if(previous.type==='move'&&!e.order){
         if(previous.waypoints?.length){
           e.order=previous.waypoints.shift()
@@ -1320,6 +1325,7 @@ export function step(game) {
       if(e.rally)command(game,e.owner,{...e.rally,ids:[recruit.id]})
     }
   }
+  if(moved)updateCover(game,byId.values(),moved)
   const fallen=resolveVolley(game,contacts.volley)
   for(const [site,crew] of sites)construct(site,crew.filter(e=>e.hp))
   for(const [site,crew] of repairs){

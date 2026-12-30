@@ -29,6 +29,7 @@ function embark(game,units,ship){
   // Preserve identity, health, cooldown and any resources already carried.
   for(const unit of units){
     unit.order=null
+    delete unit.cover
     delete unit.shot
     ship.passengers.push(unit)
   }

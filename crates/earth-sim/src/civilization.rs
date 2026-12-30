@@ -225,7 +225,7 @@ pub extern "C" fn civ_citizen_speed(mask: u32, rank: u32) -> f64 {
 // Groups 17, 18 and 23 have the same bonus order and separate surcharges.
 // Group 23 includes the linked sets 21, 22 and 119. The roster controls
 // availability, including the expansion-only Watchman.
-fn troop_start(object: u32) -> Option<u32> {
+pub(crate) fn troop_start(object: u32) -> Option<u32> {
     match object {
         207 | 10 | 15 | 16 | 17 => Some(12),
         11 | 12 | 277 | 513 | 311 | 2 => Some(19),

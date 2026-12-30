@@ -1,3 +1,5 @@
+import {validCover} from './camouflage.js'
+import {camouflageWait} from '../web/camouflage.js'
 import {emissaryRadius} from '../web/emissaries.js'
 import {insurancePreset} from '../web/insurance.js'
 import {insuredPrice} from './insurance.js'
@@ -515,6 +517,9 @@ export function checkSave(data){
       if(p?.metallurgy!==game.players[seat]?.metallurgy||p?.metallurgy!==undefined&&
         (p.metallurgy!==1||!metallurgyPreset(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Metallurgie')
+      if(p?.camouflage!==game.players[seat]?.camouflage||p?.camouflage!==undefined&&
+        (p.camouflage!==1||!camouflageWait(snapshot.settings?.profile,p.civilization?.preset)))
+        throw new IncompatibleSave('Ungültige Tarnung')
       if(p?.emissaries!==game.players[seat]?.emissaries||p?.emissaries!==undefined&&
         (p.emissaries!==1||!emissaryRadius(snapshot.settings?.profile,p.civilization?.preset)))
         throw new IncompatibleSave('Ungültige Gesandte')
@@ -532,6 +537,7 @@ export function checkSave(data){
     })))throw new IncompatibleSave('Ungültige Geländeaufdeckung')
     for(const entity of snapshot.entities??[]){
       const p=snapshot.players[entity.owner]
+      if(!validCover(snapshot,entity))throw new IncompatibleSave('Ungültige Tarnzeit')
       if(entity.insured!==undefined&&!insuredPrice(snapshot,entity)||
         Array.isArray(entity.passengers)&&entity.passengers.some(u=>u?.insured!==undefined&&!insuredPrice(snapshot,u)))
         throw new IncompatibleSave('Ungültige Versicherungsgrundlage')

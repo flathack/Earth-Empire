@@ -33,6 +33,7 @@ import {forts,fortLatest,fortAvailable,fortSupported,fortEffect,fortRank,towerRa
 import {wonders,wonderTypes} from './wonders.js'
 import {portrait as wonderPortrait,portraitId} from './portraits.js'
 import {buildPrice,buildTicks,refund,repairEstimate} from './construction.js'
+import {camouflageHint,camouflageUnit,camouflageStatus} from './camouflage.js'
 import {emissaryHint} from './emissaries.js'
 import {insuranceHint} from './insurance.js'
 import {civic,isTown,staffCount,marginalBonus,foundation,expansionHint,explorationHint} from './civic.js'
@@ -225,6 +226,9 @@ heritage.onclick=()=>{
   const mining=$('heritage-mining')
   mining.hidden=siteLimit(game,player,false)!==7
   mining.textContent=mining.hidden?'':miningHint(lang)
+  const camouflage=$('heritage-camouflage')
+  camouflage.hidden=game.players[player].camouflage!==1
+  camouflage.textContent=camouflage.hidden?'':camouflageHint(lang)
   const emissaries=$('heritage-emissaries')
   emissaries.hidden=game.players[player].emissaries!==1
   emissaries.textContent=emissaries.hidden?'':emissaryHint(lang)
@@ -520,6 +524,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       (spec.next?' → '+names[spec.next]:'')+' · '+t(title)+' +'+marginalBonus(e)/10+' %'
   }
   if(e?.owner===player&&!e.buildLeft){
+    if(p.camouflage===1&&camouflageUnit(e))$('info').textContent+=' · '+camouflageStatus(lang,e)
     if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p),game.forts,p)
     if(e.type==='temple')$('info').textContent+=(lang==='de'?' · Schutzradius ':' · Protection radius ')+templeRadius(p)+' m'
     if(specialist(e.type)){

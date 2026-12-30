@@ -98,8 +98,24 @@ mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
+        static DETECTORS: RefCell<contacts::Contacts> = RefCell::default();
         static CONTACTS: RefCell<contacts::Contacts> = RefCell::default();
         static MASK: RefCell<Mask> = const { RefCell::new([UNKNOWN;CELLS]) };
+    }
+
+    // Independent scratch space so a detection pass never replaces the
+    // normal line-of-sight index or paints extra terrain into the fog.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn detection_reset(width: u32) {
+        DETECTORS.with_borrow_mut(|c| c.reset(width))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn detection_add(x: f64, z: f64, radius: u32) {
+        DETECTORS.with_borrow_mut(|c| c.add(x, z, radius, None))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn detection_sees(x: f64, z: f64) -> bool {
+        DETECTORS.with_borrow(|c| c.sees(x, z))
     }
 
     #[unsafe(no_mangle)]

@@ -1,3 +1,4 @@
+import {camouflageWait} from '../web/camouflage.js'
 import {emissaryRadius} from '../web/emissaries.js'
 import {insurancePreset} from '../web/insurance.js'
 import {metallurgyPreset} from '../web/metallurgy.js'
@@ -30,6 +31,7 @@ export function applyChoices(game,choices){
   if(choices.some(c=>c&&expansionist(game.settings.profile,c.preset,3)))game.construction=3
   for(const [seat,choice] of choices.entries()){
     if(choice)game.players[seat].civilization=choice
+    if(choice&&camouflageWait(game.settings.profile,choice.preset))game.players[seat].camouflage=1
     if(choice&&emissaryRadius(game.settings.profile,choice.preset))game.players[seat].emissaries=1
     if(choice&&insurancePreset(game.settings.profile,choice.preset))game.players[seat].insurance=1
     if(choice&&metallurgyPreset(game.settings.profile,choice.preset))game.players[seat].metallurgy=1

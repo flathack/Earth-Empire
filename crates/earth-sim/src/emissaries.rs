@@ -1,11 +1,12 @@
 //! Passive Emissaries in free matches. The scenario's timed effect is separate.
 use crate::orbit::powers::Power;
+pub(crate) const CLOSE_RANGE: u32 = 2;
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn emissary_radius(revision: u32, expansion: bool, preset: u32) -> u32 {
     if revision == 1 && Power::for_preset(expansion, preset) == Some(Power::Emissaries) {
         // Provisional close detection distance until measured in Gold.
-        2
+        CLOSE_RANGE
     } else {
         0
     }

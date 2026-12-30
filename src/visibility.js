@@ -1,4 +1,4 @@
-import {concealed} from './emissaries.js'
+import {concealed,detectors} from './emissaries.js'
 import {foundation} from '../web/civic.js'
 import {hasRefits} from '../web/cargo.js'
 import {wardAt,targetedSpell} from '../web/faith.js'
@@ -126,7 +126,7 @@ export function updateVision(game, previous = [], revealMap = false) {
     // Observer sight is supplied only by playerView. Discard exploration
     // from the setup screen when a seat no longer controls a civilisation.
     if (game.roles && !isPlayerRole(game.roles[player])) return {vision:emptyVision, known:[]}
-    const extra=wonderObserver(game,player)
+    const extra=wonderObserver(game,player),detect=detectors(game,player,width)
     const old = previous[player]
     const fog={},exact=game.contactVision===1
     const vision=mask(game,player,entities,old,revealMap,sight,width,fog)
@@ -136,7 +136,7 @@ export function updateVision(game, previous = [], revealMap = false) {
       if (e.owner === player) {
         if (e.order?.type === 'attack'||e.order?.type==='conscript'||e.order?.type==='heal'||e.order?.type==='cry'||e.order?.type==='invoke'&&targetedSpell(game,e.order.kind)||e.order?.type==='convert'||e.order?.type==='gather'&&byId.get(e.order.target)?.type==='deer') {
           const target = byId.get(e.order.target)
-          if (!target || concealed(game,player,target) || !visible(vision,target,width,exact)&&!extra(target)) e.order = null
+          if (!target || concealed(game,player,target,detect) || !visible(vision,target,width,exact)&&!extra(target)) e.order = null
         }
       } else if (stationary(e) && visible(vision,e,width,exact)) {
         const memory=sighting(e)
@@ -185,7 +185,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
   }
   const entities = []
   const shots = []
-  const extra=wonderObserver(game,player)
+  const extra=wonderObserver(game,player),detect=detectors(game,player,width)
   const revealed=new Set()
   const engagements = []
   const source=game.entities??[]
@@ -198,7 +198,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
       if(!extra(e))continue
       revealed.add(e.id)
     }
-    if(!spectator&&concealed(game,player,e))continue
+    if(!spectator&&concealed(game,player,e,detect))continue
     const firing=e.shot && e.shot.tick === game.tick
     let item=e
     if(contact!==OWNER){

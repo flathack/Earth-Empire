@@ -5,6 +5,7 @@ pub mod attributes;
 pub mod audio;
 pub mod ballistics;
 pub mod bridge;
+pub mod camouflage;
 pub mod care;
 pub mod civic;
 pub mod civilization;
