@@ -3,7 +3,7 @@ import {purchaseOrders} from './purchases.js'
 import {ferryStats,hasRefits} from '../web/cargo.js'
 import {expedition,islandOrders,breachTarget} from './expedition.js'
 import {kernel} from '../web/kernel.js'
-import {assignWork,availableWorker} from './workforce.js'
+import {assignWork,availableWorker,remainingPlaces} from './workforce.js'
 import {farmOrder,farmPairWood} from './bot-farms.js'
 import {hasRiver,isGenerated,landSegment,worldSize} from '../web/terrain-rules.js'
 import {visionAt} from './visibility.js'
@@ -205,7 +205,7 @@ export function botCommands(view,player) {
     if(!dock&&!building){
       const worker=nearest(site,workers.filter(availableWorker))
       if(worker&&pay(buildPrice('dock',p)))result.push({type:'build',ids:[worker.id],kind:'dock',...site})
-    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&pay({wood})){
+    }else if(dock&&!dock.buildLeft&&!dock.queue.length&&ships.length<fleet&&remainingPlaces(view,player,result)>0&&pay({wood})){
       result.push({type:'train',ids:[dock.id],kind:'transport'})
     }
   }

@@ -31,6 +31,16 @@ Für #307 stimmten 15.660 künstliche Spielersichten mit den Befehlen aus `4bc33
 | 0 | Kaserne, Forschung, Speerträger | 130 | 325 | 0 | 30 |
 | 100 | Aufstieg, Speerträger aus der anderen Kaserne | 1.030 | 0 | 500 | 530 |
 
+### Freie Bevölkerungsplätze
+
+Bei einem freien Platz und zwei leeren Kasernen plant die KI genau einen Phalanx-Soldaten. Früher versuchte sie beide Aufträge, der Server wies den zweiten zurück. Das dafür eingeplante Material fehlte der KI dann für andere Entscheidungen.
+
+Seit #308 zieht die KI vorhandene Warteschlangen, Passagiere und die im selben Schritt geplanten Transporte ab. Der Rust-Kern reserviert Plätze und Rohstoffe zusammen. Ein Reiter benötigt zwei Plätze, Bürger, Helden und Infanteristen je einen. Aufwertungen erhalten den bisherigen Platzbedarf. Die anschließende Arbeitsverteilung nutzt denselben Restbestand an Plätzen. Die Serverprüfung bleibt unverändert. Laufende Partien verwenden nach dem Update die verbesserte KI für neue Entscheidungen. Bereits gespeicherte Befehle werden beim Abspielen unverändert ausgeführt.
+
+- [40 Grenzfälle](../tests/bot-population.test.js) prüfen beide Profile mit null bis drei freien Plätzen, belegten Warteschlangen, Aufwertungen und Wiederholungen.
+- `node tools/verify-purchases.mjs` prüft nach dem Kernel-Build bei 15.660 Spielersichten die Platzgrenze und die Befehlsfolgen. Gegenüber #307 änderten sich 250 Pläne in EE und 252 in AoC. In allen 502 Fällen hatte die frühere KI mehr Plätze verplant als verfügbar waren.
+- Die zwölf Vergleichsberichte blieben bytegleich. Die längere Gegenprobe auf Leicht in AoC endete erneut bei Schritt 17.227 mit identischer Befehls- und Replay-Prüfsumme.
+
 ## Truppenaufteilung und Zielwahl
 
 Der [Rust-Kern](../crates/earth-sim/src/deployment.rs) bestimmt den Zeitpunkt der Angriffswelle, die Gruppeneinteilung und das Angriffsziel. Bei einer Bedrohung bis einschließlich 17 Meter um das Stadtzentrum verteidigt auf Leicht die ganze Truppe. Auf Schwer teilt sich eine Armee ab vier Soldaten, wenn sie gleichzeitig Ziele innerhalb und außerhalb dieses Radius sieht. Die nächstgelegenen Soldaten verteidigen. Die KI schickt einen Verteidiger mehr als die Zahl der nahen Ziele, höchstens aber die Hälfte der Armee. Bei ungerader Truppengröße rundet sie ab.

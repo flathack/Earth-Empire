@@ -1,6 +1,7 @@
 import {kernel} from '../web/kernel.js'
 import {warriors,warriorRank,canTrainWarrior,nextWarrior} from '../web/warriors.js'
-import {population} from '../web/population.js'
+import {populationCost} from '../web/population.js'
+import {remainingPlaces} from './workforce.js'
 import {civilianTraining,troopTraining} from '../web/civilizations.js'
 import {barracksOptions,defaultTroop,canBuildStable,productionOptions,catalogue} from '../web/army.js'
 import {damage} from './damage.js'
@@ -28,7 +29,7 @@ export function purchaseOrders({view,player,town,barracks,stable,own,workers,tro
   const ready=barracks.filter(b=>!b.buildLeft)
   const slots=ready.filter(b=>!b.queue.length)
   const strength=troops.length+aboard+ready.reduce((n,b)=>n+b.queue.filter(j=>j.kind==='soldier').length,0)
-  const free=population(view,player).free
+  const free=remainingPlaces(view,player,result)
   let hero,promotion=false
   if(town&&!town.queue.length&&[2,3,4,5].includes(view.heroes)&&p.epoch>=3&&p.researched){
     const upgrade=nextWarrior(view,player)
@@ -43,7 +44,7 @@ export function purchaseOrders({view,player,town,barracks,stable,own,workers,tro
   if(view.stable&&stable&&!stable.buildLeft&&!stable.queue.length&&canBuildStable(p)){
     const options=productionOptions(view.settings,p,'stable',view.stable)
     stableUpgrade=options.upgrade.find(u=>troops.some(t=>t.unit===u.previous))
-    if(free>=2){
+    if(free>0){
       const ranged=options.train.find(u=>u.range>1)
       const escort=options.train.find(u=>u.gear==='spear'&&u.range<=1&&enemy)??options.train[0]
       rider=ranged&&!troops.some(t=>t.unit===ranged.id)?ranged:escort
@@ -60,6 +61,7 @@ export function purchaseOrders({view,player,town,barracks,stable,own,workers,tro
     price(u.price)
   ]):[]
   const plan=decide({
+    free,rider_places:rider?populationCost(rider.id):0,
     funds:resources.map(k=>funds[k]??0),epoch:p.epoch,workers:workers.length,strength,limit:level.limit,
     raid:!!raid,visible:!!visible.length,town:!!town,idle:!!town&&!town.queue.length,
     advancing:!!town?.queue.some(j=>j.kind==='advance'),sites:barracks.length,ready:ready.length,

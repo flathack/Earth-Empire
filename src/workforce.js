@@ -1,6 +1,6 @@
 import {kernel} from '../web/kernel.js'
 import {civilianTraining} from '../web/civilizations.js'
-import {population} from '../web/population.js'
+import {population,populationCost} from '../web/population.js'
 import {buildPrice} from '../web/construction.js'
 import {techById} from '../web/research.js'
 
@@ -13,6 +13,13 @@ const empty=()=>Object.fromEntries(keys.map(k=>[k,0]))
 export const availableWorker=w=>!!kernel.worker_available(!!w.load,!w.order,
   w.order?.type==='gather'&&w.order.returning===false)
 
+// population() includes paid queues and embarked troops, but not the
+// commands this AI has already planned in the same decision tick.
+export function remainingPlaces(view,player,orders){
+  const reserved=orders.reduce((sum,o)=>sum+(o.type==='train'?populationCost(o.kind):0),0)
+  return Math.max(0,population(view,player).free-reserved)
+}
+
 // Purchases are charged on enqueue. Count committed production towards the
 // goal, then price only what remains after this decision's orders.
 export function forecast(plan){
@@ -23,7 +30,7 @@ export function forecast(plan){
 function workforcePlan({view,player,town,barracks,troops,workers,orders,limit,troop,offers,next},funds,incoming){
   const queued=[...town.queue,...barracks.flatMap(b=>b.queue)]
   const planned=orders.filter(o=>o.type==='train')
-  const free=Math.max(0,population(view,player).free-planned.length)
+  const free=remainingPlaces(view,player,planned)
   const pending=kind=>queued.some(j=>j.kind===kind)||orders.some(o=>o.type===kind)
   const p=view.players[player]
   const citizens=workers.length+town.queue.filter(j=>j.kind==='villager').length+

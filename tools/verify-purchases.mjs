@@ -5,14 +5,14 @@ import {createGame,withRoles} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
 
 import {advancement} from '../web/epochs.js'
-import {population} from '../web/population.js'
+import {population,populationCost} from '../web/population.js'
 import {isWarrior} from '../web/warriors.js'
 import {canBuildStable} from '../web/army.js'
-// Complete command streams recorded on 4bc332b. Run manually when
-// checking a port intended to preserve purchase decisions.
+// Post-#308 command streams. Compared against 4bc332b, only previously
+// overbooked plans changed. Check capacity independently of the digest.
 const reference={
-  EE:'6470c3d8047e15a5aaefe5bb442de3946131b98b9faaef72d76b046a9869ab37',
-  AoC:'dbdc7bf7d730df01e1c52efa92031a52fb84ea68fdfb33c5c7311680a0d2a175'
+  EE:'c38fbb8018e9d5669fa5774464ee283724e7a3ccac7f08b958d5139253d4ca53',
+  AoC:'c725dc9fefc8a0ae7620d5d4bd17f5234ec52b605124f86cc95d5a00b53216d7'
 }
 for(const profile of ['EE','AoC']){
   const stats={total:0,raid:0,peace:0,limited:0,occupied:0,research:0,advance:0,villager:0,hero:0,heroUpgrade:0,stable:0,stableUpgrade:0,infantry:0,upgrade:0}
@@ -71,6 +71,8 @@ for(const profile of ['EE','AoC']){
       }
       const label=[profile,epoch,difficulty,i,scenario].join('/')
       const actual=botCommands(view,0)
+      const places=actual.filter(c=>c.type==='train').reduce((n,c)=>n+populationCost(c.kind),0)
+      assert.ok(places<=Math.max(0,population(view,0).free),label)
       hash.update(label+JSON.stringify(actual)+'\n')
       stats.total++
       for(const o of actual){
@@ -86,5 +88,5 @@ for(const profile of ['EE','AoC']){
     }
   }
   console.log(profile,stats)
-  assert.equal(hash.digest('hex'),reference[profile],profile+' orders changed since 4bc332b')
+  assert.equal(hash.digest('hex'),reference[profile],profile+' orders changed since #308')
 }

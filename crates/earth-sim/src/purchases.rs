@@ -10,6 +10,8 @@ type Price = [Option<f64>; 5];
 #[derive(Deserialize, Default)]
 pub struct Market {
     funds: Stock,
+    free: u32,
+    rider_places: u32,
     epoch: u32,
     workers: u32,
     strength: u32,
@@ -50,6 +52,12 @@ pub enum Purchase {
 #[derive(Serialize, Debug)]
 pub struct Plan {
     funds: Stock,
+    #[serde(skip)]
+    free: u32,
+    #[serde(skip)]
+    rider_places: u32,
+    #[serde(skip)]
+    promotion: bool,
     counter: Option<usize>,
     orders: Vec<Purchase>,
 }
@@ -64,12 +72,19 @@ const NONE: Price = [None; 5];
 
 impl Plan {
     fn buy(&mut self, order: Purchase, price: Price, reserve: Price) -> bool {
-        if !affordable(self.funds, price, reserve) {
+        let places = match order {
+            Purchase::Soldier | Purchase::Citizen => 1,
+            Purchase::Rider => self.rider_places,
+            Purchase::Hero if !self.promotion => 1,
+            _ => 0,
+        };
+        if places > self.free || !affordable(self.funds, price, reserve) {
             return false;
         }
         for (stock, cost) in self.funds.iter_mut().zip(price) {
             *stock -= cost.unwrap_or_default();
         }
+        self.free -= places;
         self.orders.push(order);
         true
     }
@@ -115,6 +130,9 @@ impl Market {
     pub fn plan(&self) -> Plan {
         let mut out = Plan {
             funds: self.funds,
+            free: self.free,
+            rider_places: self.rider_places,
+            promotion: self.promotion,
             counter: None,
             orders: Vec::new(),
         };
@@ -240,6 +258,8 @@ mod tests {
     fn market() -> Market {
         Market {
             epoch: 4,
+            free: 50,
+            rider_places: 2,
             workers: 6,
             limit: 10,
             town: true,
@@ -254,6 +274,29 @@ mod tests {
             citizen: food(50.),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn only_accepted_recruits_consume_places_and_stock() {
+        let mut m = market();
+        m.research = None;
+        m.rider = Some(food(30.));
+        m.free = 1;
+        let one = m.plan();
+        assert_eq!(one.orders, [Purchase::Soldier]);
+        assert_eq!(one.funds[0], 50.);
+        m.free = 2;
+        let two = m.plan();
+        assert_eq!(two.orders, [Purchase::Rider]);
+        assert_eq!(two.funds[0], 70.);
+        m.free = 0;
+        m.strength = 6;
+        m.promotion = true;
+        m.hero = Some(food(40.));
+        m.upgrades = vec![food(20.)];
+        let full = m.plan();
+        assert_eq!(full.orders, [Purchase::Hero, Purchase::Upgrade(0)]);
+        assert_eq!(full.funds[0], 40.);
     }
 
     #[test]
