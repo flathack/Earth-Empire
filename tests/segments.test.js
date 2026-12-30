@@ -175,3 +175,37 @@ test('generated marches exclude only the destination and its dock from the obsta
   assert.notDeepEqual(other,path)
   assert.deepEqual(graph.landPath(settings,start,copy),other)
 })
+
+test('a detour keeps a valid lane, drops a blocked exit and yields when its own leg is blocked',()=>{
+  const nav={settings:{mapType:'river'},river:true}
+  const via={x:4,z:-10}
+  const start=()=>({x:0,z:-10,order:{lane:.6,wideLane:0,laneExit:8,extendedExit:true,z:20,detour:[via]}})
+  const free=segmentSet([]),exit=segmentSet([{type:'wall',x:0,z:12}])
+  const blocked=segmentSet([{type:'wall',x:2,z:-10}])
+  const unit=start()
+  assert.equal(free.guidance(nav,unit),via)
+  assert.equal(unit.order.wideLane,0)
+  assert.equal(exit.guidance(nav,unit),via)
+  assert.deepEqual(unit.order,{z:20,detour:[via]})
+  const other=start()
+  assert.deepEqual(blocked.guidance(nav,other),{x:0,z:12})
+  assert.ok(!('detour' in other.order))
+  other.z=12
+  assert.equal(free.guidance(nav,other),null)
+  assert.deepEqual(other.order,{z:20})
+})
+
+test('temporary detours select the current generated terrain when switching rooms',()=>{
+  const graph=segmentSet([]),via={x:12,z:0}
+  const results=new Set()
+  for(const terrainKind of [1,3,1]){
+    const settings={mapType:'generated',mapPlayers:2,mapSize:0,seed:42,terrainKind}
+    const unit={x:-12,z:0,order:{z:12,detour:[via]}}
+    const selected=graph.guidance({settings,river:false},unit)
+    const valid=landSegment(settings,unit,via)
+    results.add(valid)
+    assert.equal(selected,valid?via:null)
+    assert.equal('detour' in unit.order,valid)
+  }
+  assert.equal(results.size,2)
+})

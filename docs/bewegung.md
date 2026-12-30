@@ -291,3 +291,13 @@ npm run build:kernel
 node --test tests/bridge.test.js tests/bridge-compat.test.js tests/march.test.js tests/traffic.test.js
 EARTH_URL=http://127.0.0.1:8081 node tests/bridge-live.mjs
 ```
+
+## Marschsteuerung und Folgebefehle
+
+Seit #390 entscheidet [Rust](../crates/earth-sim/src/march/steering.rs) über die Reihenfolge der Teilziele. Ein begehbarer lokaler Umweg hat Vorrang. Eine gültige Brückenspur bleibt dabei gespeichert. Der Kern prüft die gesamte Strecke zum nächsten Umwegpunkt, bei der Brückenspur nur den Zielpunkt. Den Weg zur Rampe darf die Einheit weiterhin um ein Gebäude herum planen. Ein gesperrter Spurpunkt verwirft auch die breite Einfahrt und die verlängerte Ausfahrt.
+
+Nach drei blockierten Schritten wartet die Einheit auf eine Suchfreigabe. Erst dann gibt sie die Spur auf und prüft einen lokalen Umweg. Die Vergabe der Freigaben und der tatsächliche Marsch verwenden dafür dieselbe Schwelle.
+
+Ein angehängter Befehl hat Vorrang vor der abschließenden Blickrichtung. Das gilt auch, wenn die Suche scheitert oder das Ziel besetzt ist. Beginnt der Folgebefehl eine Querung, prüft die Simulation ab Bewegungsstand 2 den Gegenverkehr erneut. Ohne Folgebefehl können Wachen ihre Stellung halten und Patrouillen umkehren.
+
+`tests/segments.test.js` prüft gesperrte Zwischenziele, die Mittelspur bei x = 0 und den Wechsel zwischen zwei generierten Karten. `tests/traffic.mjs` prüft die Bedienung im Browser einschließlich Patrouille, Wache und Neuladen.

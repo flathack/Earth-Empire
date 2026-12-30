@@ -23,7 +23,7 @@ import {ferryUpgrade,ferryStats,hasRefits} from '../web/cargo.js'
 import {board,disembark,orderLanding,approachShore} from './transport.js'
 import {launch,marineCommand,fish,refit} from './fishing.js'
 import {citizenRange,modified,troopTraining,civilianTraining} from '../web/civilizations.js'
-import {advance,avoidIdle,segmentSet,landObstacles,DIRECT,SEARCH,WAIT} from './segments.js'
+import {advance,avoidIdle,dropLane,segmentSet,landObstacles,DIRECT,SEARCH,WAIT} from './segments.js'
 import {kernel} from '../web/kernel.js'
 import {gather,mineOpen,replaceDepleted,yields} from './harvest.js'
 import {startingMap,generatedMap} from './plains.js'
@@ -33,7 +33,7 @@ import {transferTribute,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
 import {hasRiver,hasWater,isGenerated,landPoint,landSegment} from '../web/terrain-rules.js'
 import {marchSlots} from '../web/march.js'
-import {assignLane,shareBridge,crossingPoint} from './bridge.js'
+import {assignLane,shareBridge} from './bridge.js'
 import {traffic,reserve,formation} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
@@ -72,6 +72,9 @@ export const costs = {
 }
 export const duration = {priest:specialists.priest.ticks,prophet:specialists.prophet.ticks,transport:kernel.ferry_ticks(),boat:kernel.boat_ticks(),villager:56,soldier:64,research:80}
 const health = { boat:kernel.boat_hp(0), villager:65, soldier:85 }
+// Wire values from march::steering.
+const marchStart={cancel:1,wait:2,avoid:3}
+const marchEnd={face:1,next:2,coordinate:3}
 const mobile = e => specialist(e.type) || e.type === 'villager' || e.type === 'soldier'
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z)
 const onMap = ({x,z},settings) => Number.isFinite(x) && Number.isFinite(z) &&
@@ -911,35 +914,20 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
   }
   if (a.type==='move') {
     if(a.engage&&engage(game,e,zones,nav,grid,contacts))return
-    if(a.automatic&&a.engage&&!a.guard){e.order=null;return}
+    const start=kernel.march_start(!!a.automatic,!!a.engage,!!a.guard,!!grid,a.blocked??0,!permits||permits.has(e))
+    if(start===marchStart.cancel){e.order=null;return}
+    if(start===marchStart.wait)return
     const {x,z}=e
-    if(grid&&a.blocked>=3){
-      if(permits&&!permits.has(e))return
+    if(start===marchStart.avoid){
       delete a.blocked
-      delete a.lane
-      delete a.wideLane
-      delete a.laneExit
-      delete a.extendedExit
+      dropLane(a)
       avoidIdle(nav,game,e,mobile,permits)
       if(!e.order)return
     }
-    let crossing
-    if(a.lane){
-      crossing=crossingPoint(e)
-      if(!crossing||!clear(nav,crossing,crossing)){
-        delete a.lane
-        delete a.wideLane
-        delete a.laneExit
-        delete a.extendedExit
-        crossing=null
-      }
-    }
-    const via=a.detour?.at(-1)
-    if(via&&!clear(nav,e,via))delete a.detour
-    if(a.detour?.length){
-      if(approach(nav,e,via,.01))a.detour.pop()
-    }else if(crossing)approach(nav,e,crossing,.01)
-    else {
+    const via=nav.segments.guidance(nav,e)
+    if(via){
+      if(approach(nav,e,via,.01)&&a.detour?.length)a.detour.pop()
+    }else {
       const arrived=approach(nav,e,a,0.01,permits)
       if(arrived===null)return
       if(arrived){
@@ -1132,11 +1120,14 @@ export function step(game) {
         if(moved&&e.type==='soldier')moved.add(e)
       }
       if(previous.type==='move'&&!e.order){
-        if(previous.waypoints?.length){
+        const next=previous.waypoints?.[0]
+        const completion=kernel.march_completion(!!next,!!next?.lane,game.movement,previous.facing!==undefined)
+        if(completion===marchEnd.face)e.facing=previous.facing
+        if(completion===marchEnd.next||completion===marchEnd.coordinate){
           e.order=previous.waypoints.shift()
           if(previous.waypoints.length)e.order.waypoints=previous.waypoints
-          if(game.movement>=2&&e.order.lane)shareBridge(game.entities,game.movement)
-        }else if(previous.facing!==undefined)e.facing=previous.facing
+          if(completion===marchEnd.coordinate)shareBridge(game.entities,game.movement)
+        }
       }
       if(planned&&!byId.get(previous.target)?.planned){
         paths.clear()

@@ -338,6 +338,39 @@ mod wasm {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn march_guidance(
+        x: f64,
+        z: f64,
+        goal_z: f64,
+        lane: f64,
+        wide: f64,
+        exit: f64,
+        extended: bool,
+        via: bool,
+        u: f64,
+        v: f64,
+        river: bool,
+        generated: bool,
+    ) -> *const f64 {
+        use crate::{bridge::crossing::Crossing, march::steering::Guidance};
+        let crossing = (lane.is_finite() && lane != 0.).then_some(Crossing {
+            lane,
+            wide: wide.is_finite().then_some(wide),
+            exit: exit.is_finite().then_some(exit),
+            extended,
+        });
+        BLOCKS.with_borrow(|rows| {
+            let guide =
+                Guidance::select([x, z], goal_z, crossing, via.then_some([u, v]), |a, b| {
+                    (!generated
+                        || crate::terrain::wasm::terrain_segment(a[0], a[1], b[0], b[1], false))
+                        && clear(a, b, rows, river)
+                });
+            motion(guide.output())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn navigation_choice(
         x: f64,
         z: f64,
@@ -353,7 +386,7 @@ mod wasm {
         river: bool,
         generated: bool,
         budget: bool,
-        stuck: bool,
+        blocked: u32,
         permitted: bool,
     ) -> u32 {
         use march::{Choice, Leg, Phase, View};
@@ -375,7 +408,9 @@ mod wasm {
                         skip: [next_goal, next_dock],
                     }),
                     if budget {
-                        Phase::Budget { stuck }
+                        Phase::Budget {
+                            stuck: crate::march::steering::stuck(blocked),
+                        }
                     } else {
                         Phase::Walk { permitted }
                     },

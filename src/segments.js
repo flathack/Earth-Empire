@@ -38,6 +38,20 @@ export function segmentSet(buildings){
       const target=z===site.z?site:{x,z,dock:site}
       return {target,reach:radius}
     },
+    guidance(nav,unit){
+      const a=unit.order,via=a.detour?.at(-1)
+      if(!a.lane&&!via)return null
+      const generated=isGenerated(nav.settings)
+      if(generated)worldSize(nav.settings)
+      activate()
+      const ptr=kernel.march_guidance(unit.x,unit.z,a.z,a.lane,a.wideLane,a.laneExit,
+        !!a.extendedExit,!!via,via?.x??0,via?.z??0,nav.river,generated)
+      const [x,z,flags]=new Float64Array(kernel.memory.buffer,ptr,3)
+      if(a.lane&&!(flags&1))dropLane(a)
+      if(via&&!(flags&2))delete a.detour
+      if(flags&2)return via
+      return flags&1?{x,z}:null
+    },
     choice(nav,unit,target,next,budget,permitted){
       const generated=isGenerated(nav.settings)
       if(generated)worldSize(nav.settings)
@@ -45,7 +59,7 @@ export function segmentSet(buildings){
       return kernel.navigation_choice(unit.x,unit.z,target.x,target.z,
         indices.get(target)??-1,indices.get(target.dock)??-1,
         !!next,next?.x??0,next?.z??0,indices.get(next)??-1,indices.get(next?.dock)??-1,
-        nav.river,generated,budget,unit.order.blocked>=3,permitted)
+        nav.river,generated,budget,unit.order.blocked??0,permitted)
     },
     landPath(settings,start,end,permit){
       worldSize(settings)
@@ -66,6 +80,13 @@ export function segmentSet(buildings){
       return !!kernel.navigation_clear(a.x,a.z,b.x,b.z,river,indices.get(b)??-1,indices.get(b.dock)??-1)
     }
   }
+}
+
+export function dropLane(order){
+  delete order.lane
+  delete order.wideLane
+  delete order.laneExit
+  delete order.extendedExit
 }
 
 function readRoute(length){
