@@ -54,3 +54,45 @@ test('island 211 preserves the old outcomes and identifies failed builder routes
     rejected:354,limited:1,reasons:{'farm route':320,'barracks route':34}
   })
 })
+
+function builderChoice(variant){
+  const before=read('211-'+variant)
+  const after=read('211-'+variant+'-builder')
+  assert.equal(after.length,6)
+  const result={accepted:0,failed:0,unavailable:0,changed:0,winners:0,limits:0}
+  for(const [i,row] of after.entries()){
+    const old=before[i]
+    assert.deepEqual([row.profile,row.difficulty,row.geometry],[old.profile,old.difficulty,old.geometry])
+    for(const mode of modes){
+      const a=old[mode],b=row[mode]
+      assert.equal(b.replayOk,true)
+      assert.equal(b.camp,campOf(b.winner,mode))
+      let accepted=0
+      for(const retry of b.retries){
+        assert.ok(retry.tick>=0&&retry.tick<b.tick&&retry.tick%10===0)
+        assert.ok(['farm','barracks'].includes(retry.kind))
+        assert.equal(retry.first,'route')
+        assert.notEqual(retry.worker,retry.original)
+        if(retry.worker===null)result.unavailable++
+        else if(retry.error)result.failed++
+        else accepted++
+      }
+      result.accepted+=accepted
+      if(!accepted){
+        assert.equal(b.hash,a.hash)
+        assert.deepEqual(b.players,a.players)
+        assert.deepEqual(b.rejected,a.rejected)
+      }
+      if(b.hash!==a.hash)result.changed++
+      if(a.winner!==null&&b.winner!==null&&b.winner!==a.winner)result.winners++
+      if(b.winner===null)result.limits++
+    }
+  }
+  return result
+}
+
+test('island 211 compares one alternative builder against the same sites',()=>{
+  assert.deepEqual(builderChoice('baseline'),{accepted:0,failed:0,unavailable:0,changed:0,winners:0,limits:0})
+  assert.deepEqual(builderChoice('barracks-order'),{accepted:5,failed:77,unavailable:2,changed:5,winners:3,limits:1})
+  assert.deepEqual(builderChoice('site-order'),{accepted:5,failed:77,unavailable:0,changed:5,winners:2,limits:2})
+})

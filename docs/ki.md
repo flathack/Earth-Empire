@@ -667,7 +667,7 @@ Alle 972 Replays stimmen mit ihrem jeweiligen Lauf überein. Bei Besitzertausch 
 
 ### Gegenprobe auf Karte 211 (#218)
 
-Auf Stand `b2aa41e` konnte der Server in den beiden Versuchsvarianten für mindestens einen beauftragten Bauarbeiter keinen Weg zum Ziel finden. Der Fehlercode `build occupied` umfasst auch diesen Fall. Die Bauplatzprüfung und die Prüfung des Zielpunkts waren bei allen 592 Ablehnungen erfolgreich. Ob eine andere Arbeiterwahl oder ein späterer Versuch einen Weg ergeben hätte, wurde nicht geprüft.
+Auf Stand `b2aa41e` konnte der Server in den beiden Versuchsvarianten für mindestens einen beauftragten Bauarbeiter keinen Weg zum Ziel finden. Der Fehlercode `build occupied` umfasst auch diesen Fall. Die Bauplatzprüfung und die Prüfung des Zielpunkts waren bei allen 592 Ablehnungen erfolgreich. Die erste Messung verwendete jeweils den ursprünglich gewählten Arbeiter.
 
 | Suche auf Karte 211 | Spiele | Zeitlimits | Abgewiesene Feldaufträge | Abgewiesene Kasernenaufträge |
 |---|---:|---:|---:|---:|
@@ -678,6 +678,18 @@ Auf Stand `b2aa41e` konnte der Server in den beiden Versuchsvarianten für minde
 Die Zahlen zählen Befehle einschließlich wiederholter Versuche. In AoC Schwer mit regulärer Sitzfolge entfielen alle 149 abgewiesenen Feldaufträge der Kasernenvariante auf dieselbe Position zwischen Takt 3.270 und 4.750. Der Standort der Kaserne kann somit auch spätere Aufträge für andere Gebäudetypen betreffen. Die reguläre Suche bleibt unverändert.
 
 `bash tools/island-factors.sh check-211` erzeugt die drei Berichte unter `build/`. Die [Diagnose](../tools/island-211-trace.mjs) ergänzt nur die archivierten Versuchskopien und fasst direkt aufeinanderfolgende Ablehnungen desselben Platzes, Gebäudetyps und Ziels im Abstand von zehn Takten zusammen. `route` bedeutet, dass weder direkter Weg noch Wegsuche erfolgreich waren. Alle 54 Replays erreichten die zugehörige Endprüfsumme. Der [Vergleichstest](../tests/island-211.test.js) prüft Sieger, Endtakt, Lieferungen, Meilensteine und Ablehnungen gegen `9fd10ed` für EE und AoC in allen drei Schwierigkeitsstufen und Spielanordnungen.
+
+### Ersatzarbeiter auf Karte 211 (#218)
+
+`bash tools/island-factors.sh check-211-builder` wiederholt dieselben 54 Duelle auf `b2aa41e`. Nach einer Ablehnung mit `occupied` bei Feld oder Kaserne erhält im selben Takt höchstens ein weiterer verfügbarer Bürger ohne Feldauftrag das unveränderte Ziel. Es zählt die Luftlinie, bei Gleichstand die kleinere ID. Die Auswahl kennt den internen Ablehnungsgrund nicht. Nur angenommene Aufträge gehen ins Replay ein.
+
+| Suche (je 18 Spiele) | Ersatz erfolgreich | Erneut abgelehnt | Kein Ersatz verfügbar | Siegerwechsel | Zeitlimits vorher → nachher |
+|---|---:|---:|---:|---:|---:|
+| [Regulär](bench/island-211-baseline-builder.jsonl) | 0 | 0 | 0 | 0 | 0 → 0 |
+| [Nur Kaserne geändert](bench/island-211-barracks-order-builder.jsonl) | 5 | 77 | 2 | 3 | 1 → 1 |
+| [Kombiniert](bench/island-211-site-order-builder.jsonl) | 5 | 77 | 0 | 2 | 1 → 2 |
+
+Alle 54 Replays stimmen mit ihrem Lauf überein. Ohne erfolgreichen Ersatz blieben alle 44 Endprüfsummen unverändert. In AoC Schwer bei regulärer Sitzfolge blieb bei geänderter Kasernensuche der Sieger gleich. Der Endtakt stieg von 6.219 auf 6.533 und die Nahrungslieferungen der beiden Plätze von 3.420/4.730 auf 3.960/4.920. Bei kombinierter Suche endete dieselbe Paarung am Zeitlimit von 36.000 statt mit einem Sieg nach 8.891 Takten. Diese zusätzliche unentschiedene Partie zählt separat von den Siegerwechseln. Die Arbeiterwahl beeinflusst den Verlauf einzelner Partien, liefert auf dieser Karte aber keinen Beleg für einen allgemeinen Ausgleich der Startplätze. Der Versuch ändert keine Spielregeln.
 
 ## Längere Inselduelle nach dem Kasernenausbau
 
