@@ -331,7 +331,7 @@ export function botCommands(view,player) {
     const rider=ranged&&!troops.some(t=>t.unit===ranged.id)?ranged:escort
     if(upgrade&&militaryPurchase('upgrade',upgrade.upgrade.price))
       result.push({type:'upgrade',ids:[stable.id],kind:upgrade.id})
-    else if(rider&&strength<level.limit&&population(view,player).free>=2&&militaryPurchase('soldier',view.stable===2?troopTraining(p,rider).price:rider.price)){
+    else if(rider&&strength<level.limit&&population(view,player).free>=2&&militaryPurchase('soldier',view.stable>=2?troopTraining(p,rider).price:rider.price)){
       result.push({type:'train',ids:[stable.id],kind:rider.id})
       strength++
     }

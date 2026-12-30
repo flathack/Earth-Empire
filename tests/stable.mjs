@@ -12,6 +12,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 
 const recruits={
+  'war-elephant':{hp:600,attack:23,food:120,gold:80,de:'Kriegselefant',en:'War Elephant'},
   horseman:{hp:240,attack:17,food:60,gold:60,de:'Reiter',en:'Horseman'},
   'persian-cavalry':{hp:225,attack:18,food:55,gold:55,de:'Persische Kavallerie',en:'Persian Cavalry'},
   carabineer:{hp:425,attack:55,food:70,gold:65,de:"Karabinier",en:"Carabineer"},
@@ -59,7 +60,7 @@ async function run(profile,lang,epoch,unit,buildingHp){
       '&lang='+lang+'&stock=deathmatch&startEpoch='+epoch+(process.env.LITE?'&lite=1&fps=2':''))
     await page.locator('#status').getByText(/online/).waitFor()
     await wait(()=>game,'initial state')
-    assert.equal(game.stable,2)
+    assert.equal(game.stable,3)
     assert.equal(game.settings.profile,profile)
     assert.equal(game.players[0].epoch,epoch)
     await page.mouse.move(510,330)
@@ -98,6 +99,14 @@ async function run(profile,lang,epoch,unit,buildingHp){
     }
     const ids=await page.locator('#actions [data-unit][data-command=soldier]').evaluateAll(list=>list.map(b=>b.dataset.unit))
     assert.deepEqual(ids.sort(),offers[epoch].sort())
+    if(epoch===4){
+      const warning=await offer('war-elephant').getAttribute('title')
+      assert.match(warning,de?
+        /Trampelschaden.*1,1 m um den Elefanten.*Verbündete.*Eigene Truppen und Gebäude sind sicher/:
+        /Trample damage.*1\.1 m of the elephant.*allies.*Your troops and buildings are safe/)
+      for(const other of ['horseman','spear-cavalry'])
+        assert.doesNotMatch(await offer(other).getAttribute('title'),/Trampel|Trample/)
+    }
     const tick=game.tick
     await snap('offer')
     await wait(()=>game.tick>tick,'current state')
@@ -137,6 +146,16 @@ async function run(profile,lang,epoch,unit,buildingHp){
     }))
     console.log(profile,unit,gallery?'1920x1080':'1280x800',fps,'rAF/s over 3s')
     await snap('restored')
+    if(gallery&&unit==='war-elephant'){
+      await page.mouse.move(1110,345)
+      await page.mouse.down()
+      await page.mouse.move(1490,745,{steps:5})
+      await page.mouse.up()
+      await page.locator('#name').getByText(rider[lang],{exact:true}).waitFor()
+      await page.mouse.move(840,740)
+      await page.waitForTimeout(500)
+      await snap('selected')
+    }
     assert.deepEqual(errors,[])
     console.log(profile,lang,'stable at',x,z,unit,'and stock verified after training, reload passed')
   }catch(error){
@@ -146,11 +165,21 @@ async function run(profile,lang,epoch,unit,buildingHp){
 }
 
 try{
+  if(process.env.TRAMPLE){
+    await run('EE','de',4,'war-elephant',1250)
+    await run('AoC','en',4,'war-elephant',1250)
+  }else{
+    await standard()
+  }
+}finally{await browser.close()}
+
+async function standard(){
   if(!gallery){
     await run('EE','de',3,'horseman',1250)
     await run('AoC','en',4,'horseman',1250)
+    if(!process.env.LITE)await run('EE','de',4,'war-elephant',1250)
   }
   await run('EE','de',5,'persian-cavalry',1875)
   await run('EE','de',7,'carabineer',1875)
   await run('AoC','en',9,'dragoon',2500)
-}finally{await browser.close()}
+}

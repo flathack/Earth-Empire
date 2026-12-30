@@ -167,6 +167,42 @@ impl ContactIndex {
         }
     }
 
+    /// Adjacent units are tested from the attacker, independent of the
+    /// acquisition filter. An ally has a different owner. The primary target
+    /// was registered before the area scan and gets its direct hit separately.
+    pub fn trample(
+        &self,
+        revision: u32,
+        position: [f64; 2],
+        owner: u32,
+        primary: f64,
+        out: &mut Vec<u32>,
+    ) {
+        out.clear();
+        let [x, z] = position;
+        let r = crate::stable::trample_radius(revision);
+        if r == 0. || self.width == 0 || owner >= 8 {
+            return;
+        }
+        let [left, top] = self.cell([x - r - 0.001, z - r - 0.001]);
+        let [right, bottom] = self.cell([x + r + 0.001, z + r + 0.001]);
+        for row in top / BLOCK..=bottom / BLOCK {
+            for col in left / BLOCK..=right / BLOCK {
+                for &i in &self.buckets[row * SIDE_BLOCKS + col] {
+                    let c = &self.contacts[i];
+                    if c.owner == owner || c.id == primary {
+                        continue;
+                    }
+                    let [tx, tz] = c.position;
+                    if crate::stable::trample_reaches(revision, x, z, tx, tz) {
+                        out.push(i as u32);
+                    }
+                }
+            }
+        }
+        out.sort_unstable();
+    }
+
     pub fn find(&self, observer: &Observer, enemies: u32, prior: f64) -> Option<Choice> {
         if self.width == 0 || self.width != observer.width {
             return None;
@@ -203,6 +239,7 @@ mod adapter {
     use std::cell::RefCell;
     thread_local! {
         static INDEX: RefCell<ContactIndex> = RefCell::default();
+        static TRAMPLED: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn march_reset(width: u32) {
@@ -216,6 +253,21 @@ mod adapter {
     pub extern "C" fn march_relocate(slot: usize, x: f64, z: f64) {
         INDEX.with_borrow_mut(|index| index.relocate(slot, [x, z]))
     }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn march_trample(
+        revision: u32,
+        x: f64,
+        z: f64,
+        owner: u32,
+        primary: f64,
+    ) -> *const u32 {
+        TRAMPLED.with_borrow_mut(|out| {
+            INDEX.with_borrow(|index| index.trample(revision, [x, z], owner, primary, out));
+            out.push(u32::MAX);
+            out.as_ptr()
+        })
+    }
+
     // Zero starts a fresh search. Otherwise exclude the rejected one-based
     // slot. Return a negative slot for interception, or zero for no contact.
     #[unsafe(no_mangle)]
@@ -260,6 +312,31 @@ mod adapter {
 mod tests {
     use super::*;
     use crate::march::{GUARD, STAND};
+    #[test]
+    fn trample_crosses_buckets_and_preserves_simulation_order() {
+        let mut index = ContactIndex::default();
+        let mut out = Vec::new();
+        for width in [64, 100, 256, 512] {
+            index.reset(width);
+            let edge = (5. / SIDE as f64 - 0.5) * f64::from(width);
+            for (i, (dx, owner)) in [(0., 0), (0.5, 1), (0.3, 1), (-0.5, 0), (-0.8, 2), (1.5, 2)]
+                .into_iter()
+                .enumerate()
+            {
+                index.insert([edge + dx, edge], 2., owner, i as f64);
+            }
+            index.reject(2);
+            index.trample(3, [edge, edge], 0, 1., &mut out);
+            assert_eq!(out, [2, 4]);
+            index.relocate(5, [edge - 0.2, edge]);
+            index.relocate(2, [edge + 2., edge]);
+            index.trample(3, [edge, edge], 0, 1., &mut out);
+            assert_eq!(out, [4, 5]);
+            index.trample(2, [edge, edge], 0, 1., &mut out);
+            assert!(out.is_empty());
+        }
+    }
+
     fn observer() -> Observer {
         Observer {
             position: [0., 0.],

@@ -7,6 +7,7 @@ Untersucht wurden einzelne x86-Routinen für direkte Treffer, Moral und die KI-B
 | Messung | Grundspiel | The Art of Conquest |
 |---|---:|---:|
 | Direkte Treffer, einschließlich Grenzfällen | 40 | 41 |
+| Trampelschaden mit Eigentümer-, Schutz- und Positionswechsel | 900 | 900 |
 | Moral- und Statusversuche | 112 | 112 |
 | KI-Kombinationen aus Zielfamilie und Angriffsklasse | 3.740 | 4.080 |
 
@@ -40,3 +41,24 @@ Die reguläre Bedingung `CanDamageAttacker` wurde über den Bedingungscode der E
 Die Tests verwenden die reguläre Familienmatrix, getrennte gegnerische Spieler, simulierte positive Zielgültigkeit und neutrale Spielerboni. Die Schutzfelder sind aus den lokalen Tabellen als Startwerte eingesetzt oder für Grenztests überschrieben. Die Trefferreihe endet direkt an der Übergabe an den Empfänger. Die Moralreihe beginnt separat mit definierten Eingabewerten. Dadurch lassen sich einzelne Schritte überprüfen. Es gibt keine Messung des vollständigen Ablaufs vom Angriffsbefehl bis zum sichtbaren Verlust von Lebenspunkten.
 
 Der lokale Katalog enthält die Tabellen Treffer, Moral und KI-Test. Das Prüfskript und alle Messreihen liegen im nicht versionierten Ordner `local/recherche`. Der Bericht enthält keine Programmdateien.
+
+## Trampelschaden des Kriegselefanten
+
+Der EE-Technologiebaum (Seite 2, Stall) nennt Trampelschaden und Shock. Die Objektwerte und die isoliert ausgeführte Trefferberechnung beider Gold-Versionen ergeben für Objekt 13 Angriff 23, Angriffsklasse 6 und Waffe 5 (Missile). Der Versuch variiert gezielt den Schutz dieser Waffe. Der Radius beträgt 1,1 um den Angreifer. Die Position des direkten Ziels bestimmt den Mittelpunkt nicht.
+
+Pro Profil wurden 15 Zieltypen an zehn Positionen mit zwei Eigentümerverhältnissen und drei Schutzwerten geprüft. Die folgende Auswahl zeigt den LP-Verlust bei einem fremden Ziel in einem Meter Entfernung ohne weitere Boni.
+
+| Ziel | Schutz 0 | Schutz 5 |
+|---|---:|---:|
+| Bürger, Speerträger, Kriegselefant | 23 | 18 |
+| Stall, Stadtzentrum, Haus | 34 | 30 |
+| Mauer, Tor | 80 | 76 |
+| Turm | 69 | 64 |
+
+Vom Ursprung aus verursachen 0,25 und 1,099 axial sowie (0,77 / 0,77) denselben Schaden. 1,1 und 1,101 axial sowie (0,78 / 0,78) liegen außerhalb. Die Positionen und das Radiusquadrat werden mit einfacher Genauigkeit gespeichert. Die Distanzberechnung verwendet diese Werte mit doppelter Genauigkeit. Dadurch kann das Ergebnis exakt am Rand je nach Ausgangskoordinate wechseln.
+
+Eigene Ziele blieben verschont. In einem separaten Versuch mit vier Zieltypen änderte eine Variation der Beziehungswerte 0, 1 und 2 in beiden Richtungen bei fremdem Eigentümer den Schaden nicht. Die Simulation erlaubt daher auch Kollateralschaden bei Verbündeten. Das direkte Ziel wird vor dem Umgebungstest registriert und nur einmal getroffen.
+
+**Grenze der Messung** – Die lokale CPU-Emulation liefert künstliche Kandidaten an die Trefferberechnung. Sie überprüft weder die vollständige räumliche Vorauswahl des Originals noch das Verhalten in einer laufenden Mehrspielerpartie. Die Behandlung verbündeter Einheiten im kompletten Spiel bleibt zu überprüfen.
+
+Nach dem WASM-Build vergleicht `node tools/check-trample.mjs` den Rust-Kontaktindex und die Schadensberechnung mit 1.800 lokalen Messwerten aus `build/trample297.json`. Die private Messung erfolgt mit `python local/recherche/trample297.py "/pfad/zur/Empire Earth Gold"` in der Forschungsumgebung. Die öffentlichen Regressionstests in `tests/trample.test.js` benötigen keine Originaldateien.

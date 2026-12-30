@@ -91,7 +91,7 @@ export function createGame(count=2,input,scenario) {
   const game = { settings,movement:8,construction:2,harvest:1,hunting:1,fishing:1,ballistics:2,transport:5,foraging:1,shipyard:1,ward:1,medicine:1,faith:scenario?(settings.profile==='AoC'?2:1):8,attributes:2,tick:0, winner:null, players:[], entities:[], nextId:1 }
   if(!scenario){
     game.heroes=5
-    game.stable=2
+    game.stable=3
     game.siege=5
     game.navy=2
     game.wonders=1
@@ -764,7 +764,7 @@ function impacts(game,byId,zones){
   else delete game.projectiles
 }
 
-function strike(game,e,target,weapon,zones){
+function strike(game,e,target,weapon,zones,contacts){
   if(e.cooldown)return
   const points=hit(game,e,target,zones)
   const ptr=kernel.land_strike(weapon?.object??0,weapon?.range??0,weapon?.interval??0,
@@ -785,17 +785,36 @@ function strike(game,e,target,weapon,zones){
       return
     }
   }
-  target.hp=remaining
-  if(target.type==='deer'&&points){
-    if(e.type==='soldier')target.military=true
-    if(!target.hp){
-      const hp=kernel.deer_meat(!!target.military)
-      Object.assign(target,{type:'carcass',hp,maxHp:hp,born:game.tick})
-      delete target.home
-      delete target.military
+  if(weapon?.object===13&&game.stable===3){
+    // Use the same live spatial index as attack-move. Copy the candidates
+    // before callbacks can grow WASM memory or issue a new contact search.
+    contacts.sync(game)
+    const ptr=kernel.march_trample(game.stable,e.x,e.z,e.owner,target.id)
+    const rows=new Uint32Array(kernel.memory.buffer,ptr)
+    const nearby=rows.slice(0,rows.indexOf(0xffffffff))
+    for(const i of nearby){
+      const other=game.entities[i]
+      if(!other.hp||other.planned||other.owner<0&&other.type!=='deer')continue
+      const amount=hit(game,e,other,zones)
+      if(!amount)continue
+      other.hp=Math.max(0,other.hp-amount)
+      if(other.type==='deer')hunted(game,other,e)
+      else if(hostile(game,other.owner,e.owner))retaliate(game,other,e)
     }
   }
+  target.hp=remaining
+  if(target.type==='deer'&&points)hunted(game,target,e)
   retaliate(game,target,e)
+}
+
+function hunted(game,target,e){
+  if(e.type==='soldier')target.military=true
+  if(!target.hp){
+    const hp=kernel.deer_meat(!!target.military)
+    Object.assign(target,{type:'carcass',hp,maxHp:hp,born:game.tick})
+    delete target.home
+    delete target.military
+  }
 }
 
 function landWeapon(game,e){
@@ -829,7 +848,7 @@ function engage(game,e,zones,nav,grid,contacts){
     reserve(grid,e,x,z,(from,to)=>onMap(to,game.settings)&&clear(nav,from,to))
     return true
   }
-  strike(game,e,target,weapon,zones)
+  strike(game,e,target,weapon,zones,contacts)
   return true
 }
 
@@ -971,7 +990,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts) {
     joinCrew(game,nav,repairs,target,e)
   }else if(a.type==='populate')populate(e,target,game.players[e.owner])
   else if (a.type==='attack'||a.type==='gather'&&target.type==='deer') {
-    strike(game,e,target,weapon,zones)
+    strike(game,e,target,weapon,zones,contacts)
   } else if (a.type==='build') {
     if(target.planned){
       // A blueprint cannot obstruct hostile units before the first work tick.

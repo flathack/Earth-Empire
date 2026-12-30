@@ -2,7 +2,22 @@
 //! Training and promotion use the same 500 ms scale as the archery range.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn stable_available(revision: u32, epoch: u32) -> bool {
-    matches!(revision, 1 | 2) && (3..=9).contains(&epoch)
+    matches!(revision, 1..=3) && (3..=9).contains(&epoch)
+}
+
+/// Gold object 13, field 144. The reference stores the radius squared
+/// as a float, but compares it against the unrounded centre distance.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn trample_radius(revision: u32) -> f64 {
+    if revision == 3 { 1.1 } else { 0. }
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn trample_reaches(revision: u32, x: f64, z: f64, tx: f64, tz: f64) -> bool {
+    let radius = trample_radius(revision) as f32;
+    let dx = f64::from(tx as f32) - f64::from(x as f32);
+    let dz = f64::from(tz as f32) - f64::from(z as f32);
+    radius > 0. && dx * dx + dz * dz <= f64::from(radius * radius)
 }
 
 /// from, to, food, gold, duration, health, attack, reach, interval, speed,
@@ -144,6 +159,23 @@ pub extern "C" fn stable_percent(class: u32, family: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn trample_checks_the_same_float_boundary_as_gold() {
+        for revision in [0, 1, 2, 4] {
+            assert!(!trample_reaches(revision, 0., 0., 0., 0.));
+        }
+        for (x, z, inside) in [
+            (0., 0., true),
+            (1.099, 0., true),
+            (1.1, 0., false),
+            (1.101, 0., false),
+            (-0.77, 0.77, true),
+            (-0.78, 0.78, false),
+            (f64::NAN, 0., false),
+        ] {
+            assert_eq!(trample_reaches(3, 0., 0., x, z), inside);
+        }
+    }
     #[test]
     fn epochs_and_upgrade_lines() {
         for epoch in 0..=15 {

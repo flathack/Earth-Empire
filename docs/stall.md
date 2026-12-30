@@ -19,9 +19,17 @@ Jeder Reiter belegt zwei Bevölkerungsplätze und zwei Plätze im Transportboot.
 | Karabinier | VII–IX | 70 + 65 | 86 | 425 | 55 | – |
 | Dragoner | IX | 70 + 65 | 86 | 480 | 65 | Karabinier für 120 + 120 |
 
-Die Dragoner-Aufwertung dauert 120 Schritte, alle übrigen 100. Eine Aufwertung ersetzt den Vorgänger auch in laufenden Aufträgen und an Bord. Bei einem späten Spielstart gelten die bis zur Startepoche verfügbaren Aufwertungen als freigeschaltet. Neue freie Partien nutzen `stable: 2`. Version 1 bleibt bei sieben Nahkämpfern. Partien ohne Stallkomponente behalten ihr früheres Angebot.
+Die Dragoner-Aufwertung dauert 120 Schritte, alle übrigen 100. Eine Aufwertung ersetzt den Vorgänger auch in laufenden Aufträgen und an Bord. Bei einem späten Spielstart gelten die bis zur Startepoche verfügbaren Aufwertungen als freigeschaltet. Neue freie Partien nutzen `stable: 3`. Version 2 behält den Einzelangriff des Kriegselefanten. Version 1 bleibt bei sieben Nahkämpfern. Partien ohne Stallkomponente behalten ihr früheres Angebot.
 
 ![Eigene Modelle der sieben Nahkämpfer](bilder/stall/reiter.jpg)
+
+## Trampelschaden
+
+Der Kriegselefant trifft bei jedem Schlag zusätzlich Ziele im Umkreis von 1,1 m um sich selbst. Der Schaden nimmt innerhalb des Kreises nicht ab. Der Schutz jedes Ziels zählt separat. Eigene Truppen und Gebäude sind sicher. **Auch Verbündete können Schaden nehmen.** Sie greifen den Elefanten deshalb nicht an.
+
+[Messung und Grenzfälle](recherche/laufzeit.md#trampelschaden-des-kriegselefanten) · [Spielstand und Replay](../tests/trample.test.js)
+
+Mit `TRAMPLE=1 GALLERY=1 GPU=1 node tests/stable.mjs` Ausbildung, Sammelpunkt, Laden und Auswahl in beiden Profilen testen. [Full-HD-Aufnahme mit ausgewähltem Kriegselefanten](bilder/stall/kriegselefant.jpg).
 
 ## Berittene Fernkämpfer
 
@@ -35,7 +43,7 @@ Die KI bildet beim ersten geeigneten Auftrag bevorzugt einen verfügbaren beritt
 
 Die Rust-Regeln stehen in [stable.rs](../crates/earth-sim/src/stable.rs). Nach dem WASM-Build vergleicht `node tools/check-stable.mjs` die privaten Tabellen Bauten, Objekte, Kampf, Upgrades und Typwechsel für EE und AoC. Maßgeblich für die Kürassier-Aufwertung sind Auslöser und Zielobjekt. Der Ereignisname nennt fälschlich Dragoner. Für die Schwertlinie und den Stall gilt laut gedrucktem Technologiebaum einschließlich IX bei Endwert 8. Die Umrechnung der Zeitwerte durch 500 folgt dem Bogenschießplatz. Eine Messung der Laufzeiten in Vergleichspartien steht aus.
 
-Sondereinheiten wie die Gefährtenreiterei und maurische Reiter fehlen bewusst im regulären Angebot. Der Kriegselefant trifft bisher ein einzelnes Ziel. Der Technologiebaum nennt zusätzlich Trampelschaden (#297). Gruppe 35 enthält Speerreiter und Ritter sowie Sonderfälle, Gruppe 36 die Familien 15 und 48 einschließlich Kriegselefant (#299).
+Sondereinheiten wie die Gefährtenreiterei und maurische Reiter fehlen bewusst im regulären Angebot. Gruppe 35 enthält Speerreiter und Ritter sowie Sonderfälle, Gruppe 36 die Familien 15 und 48 einschließlich Kriegselefant (#299).
 
 `node --test tests/stable.test.js` prüft unter anderem die KI, manipulierte Zahlungen und Replay-Prüfsummen. `node tests/stable.mjs` prüft am laufenden Docker-Server Bau, Ausbildung und Neuladen in Deutsch und Englisch. Die [Nahansicht nach dem Laden](bilder/stall/stall.jpg) zeigt den aktuellen Grafikstand.
 

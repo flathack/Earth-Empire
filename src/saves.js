@@ -132,7 +132,7 @@ function validLevels(unit,n){
 
 function validStable(game){
   if(game.entities===undefined)return game.stable===undefined
-  const enabled=(game.stable===1||game.stable===2)&&!game.scenario
+  const enabled=(game.stable===1||game.stable===2||game.stable===3)&&!game.scenario
   const allowed=u=>enabled&&game.stable>=u.revision
   if(game.stable!==undefined&&!enabled)return false
   const pending=new Set()
@@ -350,7 +350,7 @@ function validProjectiles(game){
     const span=Math.hypot(shot.x-shot.sx,shot.z-shot.sz)
     // A dock can be targeted at the shore, up to 4 m from its 2 m footprint.
     if(!unit||siegeById.has(unit.id)&&!siegeFor(game.siege,game.settings.profile).includes(unit))return false
-    if(unit.object===513&&game.stable!==2)return false
+    if(unit.object===513&&game.stable!==2&&game.stable!==3)return false
     if(shot.levels!==undefined){
       if(!game.attributes||!validLevels(unit,shot.levels))return false
       const now=levels(game.settings.profile,game.players[shot.owner],unit)

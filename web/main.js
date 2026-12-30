@@ -403,7 +403,12 @@ function stats(owner,u,n){
     (lang==='de'?' Plätze · Infanterie und Bürger über Mauern bringen':' slots · Carry infantry and citizens over walls')
   const attack=combatValue(owner,u,n,0,u.attack)
   const range=kernel.weapon_range(combatValue(owner,u,n,3,u.range))
-  return t('Angriff')+' '+attack+' · '+t('Reichweite')+' '+Number(range.toFixed(3))+' m'
+  const summary=t('Angriff')+' '+attack+' · '+t('Reichweite')+' '+Number(range.toFixed(3))+' m'
+  if(u.id!=='war-elephant'||game.stable!==3)return summary
+  const radius=kernel.trample_radius(game.stable).toLocaleString(lang)
+  return summary+(lang==='de'?
+    ' · Trampelschaden im Umkreis von '+radius+' m um den Elefanten trifft auch Verbündete. Eigene Truppen und Gebäude sind sicher.':
+    ' · Trample damage within '+radius+' m of the elephant also hits allies. Your troops and buildings are safe.')
 }
 function repairSummary(site,workers){
   if(site?.owner!==player||!site.queue||site.remembered||observer()||replay.active())return ''

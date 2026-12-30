@@ -126,3 +126,7 @@ Für eine Referenzmessung fehlen weiterhin Treffer- und Zerstörungszeiten der G
 Der dritte Einschlag tötet den reparierenden Bürger in Takt 38 vor seiner nächsten Arbeitsleistung. Der Turm schießt ab Takt 1 alle zehn Takte zurück und trifft den Mörser ohne Reparatur dreimal, mit Reparatur neunmal für je 12 TP. In allen Fällen stimmen die Prüfsummen nach dem Laden aus Takt 5 und nach dem Replay mit dem ununterbrochenen Verlauf überein.
 
 Die Werte sind Messungen der Projektregeln mit `forts:4` und `ballistics:1`. Ein Vergleich mit dem Projektstand `9c5f824` vor dem Rust-Port ergab für alle zwölf Varianten identische Zustände in Takt 38. Der Vergleich mit den Originalpartien bleibt offen.
+
+## Kriegselefant
+
+Bei einem gültigen Schlag ermittelt der [Rust-Kontaktindex](../crates/earth-sim/src/march/engagement.rs) die weiteren Ziele um den Elefanten in stabiler Reihenfolge. Jedes erhält eine eigene Trefferberechnung mit seiner Rüstung und Moral. Das Hauptziel fehlt in dieser Liste, damit es auch im Radius nur einen Treffer erhält. Die [Messreihe](recherche/laufzeit.md#trampelschaden-des-kriegselefanten) beschreibt die Abstände und den Schutz eigener Einheiten. Der berittene Bogenschütze auf einem Elefanten behält seinen Fernangriff.
