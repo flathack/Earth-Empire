@@ -505,7 +505,7 @@ Chromium 151.0.7922.34 unter Linux, RTX 5070 Ti, Ryzen 7 7800X3D, ANGLE/Vulkan u
 | Winter 2 | [Spielhöhe](bilder/modelle/klima/2-strategy.jpg) | [Nah](bilder/modelle/klima/2-near.jpg) | 433 / 371 | 59,9 | 59,9 |
 | Wüste 7 | [Spielhöhe](bilder/modelle/klima/7-strategy.jpg) | [Nah](bilder/modelle/klima/7-near.jpg) | 441 / 378 | 60,0 / 46,8 / 54,1 | 37,7 / 38,6 / 46,6 |
 
-Ein Kontrolllauf mit den bisherigen grünen Baumkronen auf derselben Wüstenkarte ergab 38,8 FPS im Hain und 37,2 FPS in der Übersicht. Die Hintergrundlast war nicht kontrolliert. Die Ursache der Schwankungen ist offen (#337). Weder ein Einfluss der Baumform noch dauerhafte 60 FPS in großen Partien sind damit belegt.
+Ein Kontrolllauf mit den bisherigen grünen Baumkronen auf derselben Wüstenkarte ergab 38,8 FPS im Hain und 37,2 FPS in der Übersicht. Die Hintergrundlast war nicht kontrolliert. Die [Folgemessung](grosskarten.md#wald-in-der-kartenübersicht) dokumentiert die Hintergrundlast und die Gruppierung der Baumteile (#337). Weder ein Einfluss der Baumform noch dauerhafte 60 FPS in großen Partien sind damit belegt.
 
 ### Bildkosten zu #262
 

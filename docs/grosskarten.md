@@ -38,3 +38,32 @@ Bei 1920 × 1080 Pixeln erreichte die Startansicht von Mittelmeer mit zwei Plät
 - `cargo test -p earth-sim --lib terrain::` prüft unter anderem einen 1023 m langen Querweg mit Hindernis und die Anlegestellen der KI. `cargo test -p earth-sim --test supplies --test terrain_access` prüft Startvorräte, Landverbindungen und Hafenrouten.
 - Nach `npm run build:kernel` prüfen `node --test tests/{generated-match,generated-vision,harbor,scenarios,map-view,controls}.test.js` in Bash unter anderem ungerundete Bauplätze nach dem Laden, Replay, Nebel, KI, Hafenbau, Editor und Minikarte.
 - Bei laufendem Spielserver prüft `MAP_SIZE=7 node tests/generated-match.mjs` die größte Mittelmeerkarte im Browser mit zwei Teilnehmern und erneutem Beitritt.
+
+## Wald in der Kartenübersicht
+
+Ab 80 m Kameradistanz fasst der Renderer sichtbare Kronen und Stämme nach Geometrie und Material zusammen (#337). Jede Instanz erhält die Weltmatrix des ursprünglichen Bauteils. Ab vier gleichen Teilen genügt ein Zeichenaufruf. Die Auswahlringe bleiben separat. Die Gruppierung erfolgt nach der Sichtprüfung und gilt nur für die Hauptkamera. Für die nächste Auswahl und die Spiegelung stehen die einzelnen Bäume wieder zur Verfügung. Beim Zurückzoomen werden die Gruppen freigegeben.
+
+Der [Browsertest](../tests/forest-large-live.mjs) vergleicht die gezeichneten Teile mit der erwarteten Menge im Kameravolumen. Bei doppelten, unbekannten oder fehlenden Teilen schlägt er fehl. Er misst die CPU-seitige Dauer des Animationscallbacks einschließlich Wartezeiten und über asynchrone WebGL-Timer die GPU-Zeit. Beide Messungen überlappen sich. Die Werte in [forest337.jsonl](bench/forest337.jsonl) sind jeweils Median und 95. Perzentil in Millisekunden. Die Bildrate zählt fertige Renderaufrufe in drei Sekunden.
+
+### Messung auf 448 m
+
+Chromium 151.0.7922.34, Linux, ANGLE/Vulkan, 1920 × 1080, Ryzen 7 7800X3D, zwei RTX 5070 Ti. Ausgangsstand 2920f0b. Die Tabelle zeigt GPU 1. Die Aufrufe zählen nur die Bäume im Farbpass. Die Zeiten umfassen die ganze Szene.
+
+| Klima | Bilder | Bäume sichtbar | Aufrufe alt → neu | CPU-Median alt → neu | GPU-Median alt → neu | FPS alt → neu |
+|---|---|---:|---:|---:|---:|---:|
+| Gemäßigt | [alt](bilder/modelle/wald337/42-alt.jpg) · [neu](bilder/modelle/wald337/42-neu.jpg) | 420 | 840 → 14 | 3,9 → 3,0 | 0,81 → 0,87 | 59,9 → 60,0 |
+| Winter | [alt](bilder/modelle/wald337/2-alt.jpg) · [neu](bilder/modelle/wald337/2-neu.jpg) | 371 | 742 → 14 | 10,1 → 4,6 | 0,86 → 0,87 | 49,5 → 60,0 |
+| Wüste | [alt](bilder/modelle/wald337/7-alt.jpg) · [neu](bilder/modelle/wald337/7-neu.jpg) | 378 | 755 → 14 | 5,2 → 3,9 | 0,78 → 0,79 | 59,9 → 59,9 |
+
+Gezeichnete Baumzahl und Dreieckszahl blieben gleich. Die drei Hainaufnahmen bei 24 m waren pixelgleich. Der mittlere absolute Farbunterschied der Übersichtsaufnahmen betrug normiert höchstens 0,000135 über das gesamte JPEG. Bei gemäßigtem Klima und Wüste stieg das 95. Perzentil der GPU-Zeit auf GPU 1 von unter einer auf knapp drei Millisekunden.
+
+Auf GPU 0 lagen die drei neuen Übersichten bei 58,6 bis 59,9 FPS. Während der früheren Messungen erreichte eine andere Anwendung laut `nvidia-smi pmon -d 1 -s u` auf dieser Karte zeitweise 98 % SM-Auslastung. Der Browserprozess mit aktiver Rechenlast war dort ebenfalls sichtbar. Für den zweiten Durchlauf wurde nur für den Testprozess `DRI_PRIME=pci-0000_03_00_0!` mit `MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1` gesetzt und GPU 1 über die Prozessmessung bestätigt. Die Hintergrundlast wechselte zwischen den Läufen. Die geringere Zahl der Aufrufe ist reproduzierbar. Der Anteil der Optimierung an der FPS-Änderung lässt sich aus diesen Messungen allein nicht bestimmen.
+
+Mit [NVIDIA-Umgebung und Docker](modelle.md#wald-nach-klima) pro Startwert 42, 2 und 7 ausführen. Für die Vergleichsmessung der alten Version entfällt die Prüfung auf gruppierte Aufrufe.
+
+```sh
+FOREST_PROFILE=1 FOREST_SEED=7 FOREST_RUN=wueste node tests/forest-large-live.mjs
+FOREST_PROFILE=1 FOREST_SEED=7 FOREST_RUN=titan FOREST_SIZE=7 node tests/forest-large-live.mjs
+```
+
+Auf [Titanisch](bilder/modelle/wald337/titan.jpg) mit 2.171 geladenen Bäumen und 1.781 gezeichneten Bäumen waren ebenfalls 14 Aufrufe nötig. Bei 52,5 FPS lag die CPU-Zeit bei 12,3 / 20,7 ms und die GPU-Zeit bei 1,29 / 1,31 ms. Im Hain wurden 56,3 FPS erreicht. Weitere Optimierung und Messungen bei Kamerafahrten sind unter #338 offen.

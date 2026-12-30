@@ -12,7 +12,7 @@ import {operationalDock} from './shipyard.js'
 import {occlusion} from "./occlusion.js"
 import {activeTemple,hurricaneOf,targetedSpell,invocationTarget,patterns,specialist,templeRadius,faithRange} from './faith.js'
 import {crowd} from './crowd.js'
-import {mountCrowd} from './mount-crowd.js'
+import {forestCrowd,mountCrowd} from './mount-crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
 import {worldSize,isGenerated,terrainHeight} from './terrain-rules.js'
@@ -75,10 +75,12 @@ export async function view(canvas,map,onRecovered,measure){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,360)
   const drawCrowd=crowd(scene),figures=[]
   const mounted=mountCrowd(scene),mounts=[]
+  const forest=forestCrowd(scene),trees=[]
   scene.onBeforeRender=(_,world,eye)=>{
     if(eye!==camera)return
     drawCrowd(figures)
     mounted.prepare(mounts,camera)
+    forest.prepare(trees,camera)
   }
   scene.background=new T.Color(0xdce6e6)
   scene.fog=new T.FogExp2(0xdce6e6,.009)
@@ -211,6 +213,7 @@ export async function view(canvas,map,onRecovered,measure){
   function reset(){
     // Frames can run before the next room or replay snapshot arrives.
     game=undefined
+    trees.length=0
     selected=[]
     stopPreload()
     preloadSeen.clear()
@@ -875,6 +878,7 @@ export async function view(canvas,map,onRecovered,measure){
       const visualTick=recording?world/100:game.tick+fraction
       figures.length=0
       mounts.length=0
+      trees.length=0
       if(crowded){
         camera.updateMatrixWorld()
         frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -883,7 +887,10 @@ export async function view(canvas,map,onRecovered,measure){
         const node=nodes.get(e.id)
         if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='siege')workshopDetail(node,camera.position.distanceTo(node.position),lite)
-        else if(e.type==='tree')treeDetail(node,camera.position.distanceTo(node.position),lite)
+        else if(e.type==='tree'){
+          treeDetail(node,camera.position.distanceTo(node.position),lite)
+          if(distance>=80)trees.push(node)
+        }
         else if(e.type==='berries')berryDetail(node,camera.position.distanceTo(node.position),lite)
         else if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
         if(e.type==='fish'){
@@ -984,7 +991,7 @@ export async function view(canvas,map,onRecovered,measure){
     animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera)
     measure?.('scene')
     sightMode.update(camera,nodes,renderer)
-    try{renderer.render(scene,camera)}finally{mounted.restore()}
+    try{renderer.render(scene,camera)}finally{forest.restore();mounted.restore()}
     if(probe&&!document.hidden&&!contextLost())canvas.dispatchEvent(new Event('earth-render'))
     if(reportRate){
       if(frameStart===undefined||document.hidden){

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {treeCrown} from '../web/crown.js'
 import {treeWood,treeDetail} from '../web/tree-model.js'
+import {forestCrowd} from '../web/mount-crowd.js'
 
 test('crown LOD retains its cutaway material and only changes the local clone',()=>{
   const {canopy,tips}=treeCrown(1)
@@ -81,4 +82,50 @@ test('each climate shares its own leaf map and maintains a distinct silhouette a
       }
     }
   }
+})
+
+test('forest draws only visible matching parts and restores picking, shadow casters and rings',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,360)
+  camera.position.set(0,4,100)
+  camera.lookAt(0,4,0)
+  camera.updateMatrixWorld()
+  const crowd=forestCrowd(scene)
+  const {canopy,tips}=treeCrown(2,1)
+  const source=new T.Group()
+  source.add(canopy,treeWood(2,tips,1),new T.Mesh())
+  const trees=Array.from({length:10},(_,i)=>{
+    const node=source.clone()
+    node.position.x=i===9?180:i-4
+    scene.add(node)
+    return node
+  })
+  trees[4].children[0].material=canopy.material.clone()
+  trees[5].children[1].visible=false
+  trees[6].visible=false
+  trees[7].removeFromParent()
+  treeDetail(trees[8],10,false)
+  scene.updateMatrixWorld()
+  crowd.prepare(trees,camera)
+  const batches=()=>scene.children.filter(n=>n.isInstancedMesh)
+  assert.equal(batches().length,2)
+  for(const mesh of batches()){
+    assert.equal(mesh.count,5)
+    assert.ok(mesh.castShadow&&mesh.receiveShadow&&mesh.visible)
+    const matrix=new T.Matrix4()
+    const xs=Array.from({length:mesh.count},(_,i)=>{
+      mesh.getMatrixAt(i,matrix)
+      return matrix.elements[12]
+    })
+    assert.deepEqual(xs,[-4,-3,-2,-1,mesh.name==='forest-crown'?1:0])
+  }
+  assert.ok(trees.every(n=>n.children[2].visible))
+  assert.equal(trees[4].children[0].visible,true)
+  assert.equal(trees[9].children[0].visible,true)
+  assert.equal(trees[0].children[0].visible,false)
+  crowd.restore()
+  assert.ok(batches().every(n=>!n.visible))
+  assert.ok(trees.every(n=>n.children[0].visible))
+  assert.equal(trees[5].children[1].visible,false)
+  crowd.prepare([],camera)
+  assert.equal(batches().length,0)
 })
