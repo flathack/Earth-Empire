@@ -45,7 +45,7 @@ async function run(profile,width,height){
     await compareOcclusion(page)
   }
   await page.goto(origin+'/army.html')
-  const gpu=await page.evaluate(async state=>{
+  const gpu=await page.evaluate(async({state,figures})=>{
     const start=performance.now()
     const {view}=await import('/view.js')
     const {moraleZones}=await import('/morale.js')
@@ -57,9 +57,34 @@ async function run(profile,width,height){
     let phase,at,frame,frames,sceneGraph,eye
     const passes=['shadow','beforeGround','ground','afterGround']
     const queries=[]
+    // WebGL elapsed queries cannot nest. Split the current pass only when
+    // switching between skinned and other draws. Keep both totals per frame.
+    let drawingFigures=false
+    function beginPass(skinned){
+      drawingFigures=skinned
+      const query=gl.createQuery()
+      gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
+      const group=skinned?(phase==='shadow'?'figureShadowGPU':'figureColorGPU'):null
+      queries.push({frame,key:phase+'GPU',query,group})
+    }
+    function instrumentFigures(renderer){
+      const draw=renderer.renderBufferDirect
+      renderer.renderBufferDirect=function(camera,scene,geometry,material,object,group){
+        if(frames&&passes.includes(phase)){
+          const skinned=!!(object.isSkinnedMesh||object.isInstancedMesh&&geometry.attributes.skinIndex)
+          if(skinned!==drawingFigures){
+            gl.endQuery(timer.TIME_ELAPSED_EXT)
+            beginPass(skinned)
+          }
+          if(skinned)frame.figureDraws++
+        }
+        return draw.call(this,camera,scene,geometry,material,object,group)
+      }
+    }
     // Separate sequential shadow and colour passes without a blocking read.
     function measure(name,renderer){
       if(!sceneGraph&&renderer){
+        if(figures&&timer)instrumentFigures(renderer)
         const shadows=renderer.shadowMap
         const render=shadows.render
         shadows.render=function(...args){
@@ -80,18 +105,15 @@ async function run(profile,width,height){
       const now=performance.now()
       if(name==='camera'){
         frame={start:now}
+        if(figures&&timer)Object.assign(frame,{figureDraws:0,figureColorGPU:0,figureShadowGPU:0})
         frames.push(frame)
       }else{
         frame[phase]=now-at
         if(phase==='occlusion'&&window.pair)[frame.oldSight,frame.newSight]=window.pair
         if(timer&&passes.includes(phase))gl.endQuery(timer.TIME_ELAPSED_EXT)
       }
-      if(timer&&passes.includes(name)){
-        const query=gl.createQuery()
-        gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
-        queries.push({frame,key:name+'GPU',query})
-      }
       phase=name;at=now
+      if(timer&&passes.includes(phase))beginPass(false)
     }
     const scene=await view(canvas,document.querySelector('#map'),undefined,measure)
     const target=state.entities.filter(e=>e.type==='soldier'&&e.owner===7)
@@ -135,9 +157,11 @@ async function run(profile,width,height){
       for(let i=0;i<30;i++)await next()
       if(timer){
         const nullTimer=gl.getParameter(timer.GPU_DISJOINT_EXT)
-        for(const {frame,key,query} of queries){
-          if(!nullTimer&&gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))
-            frame[key]=gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6
+        for(const {frame,key,query,group} of queries){
+          const ms=!nullTimer&&gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)?
+            gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6:NaN
+          frame[key]=(frame[key]??0)+ms
+          if(group)frame[group]+=ms
           gl.deleteQuery(query)
         }
         queries.length=0
@@ -167,6 +191,13 @@ async function run(profile,width,height){
         return [.5,.95,.99].map(q=>+values[Math.ceil(q*values.length)-1].toFixed(3))
       }
       const result={fps:+(n*1000/elapsed.reduce((a,b)=>a+b)).toFixed(2),frame:stats(elapsed)}
+      if(figures){
+        for(const key of ['figureDraws','figureShadowGPU','figureColorGPU']){
+          const values=samples.map(f=>f[key])
+          result[key]=values.every(Number.isFinite)?stats(values):null
+        }
+        if(timer&&!(result.figureDraws[0]>0))throw Error('Missing skinned draw calls')
+      }
       for(const key of ['camera','animation','overlay','terrain','occlusion','scene','shadow','color','ground','shadowGPU','colorGPU','groundGPU']){
         const values=samples.map(f=>f[key]).filter(Number.isFinite)
         result[key]=values.length===n?stats(values):null
@@ -179,7 +210,7 @@ async function run(profile,width,height){
       return {...result,selected:selected.length,trace,firstFrameMs,startup}
     }
     return {name:info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL),timer:!!timer}
-  },state)
+  },{state,figures:process.env.ARMY_FIGURE_TIMERS==='1'})
   for(let run=1;run<=runs;run++)for(const stage of ['pan','near','return']){
     const result=await page.evaluate(stage=>window.track(stage),stage)
     if(run===1){

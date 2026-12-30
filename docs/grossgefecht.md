@@ -217,3 +217,26 @@ Messung vom 30.12.2026 unter Linux mit Ryzen 7 7800X3D, RTX 5070 Ti, Vulkan und 
 Alle 720 gemessenen Paare lieferten dieselben verdeckenden Objekte. Alle drei angehaltenen Vergleichsbilder waren bytegleich. Markierung, Schatten, Rahmenauswahl und Wiedererkennung nach dem Schwenk bestanden die Kameraprüfungen.
 
 Die kürzere Sichtprüfung allein brachte keinen gesicherten FPS-Gewinn. In den getrennten Kamerafahrten sank die Bildrate beim Schwenk von 29,5 auf 28,7 bzw. 28,1 FPS, beim Zoom stieg sie von 38,6 und 36,6 auf 41,5 und 41,9 FPS. Im separaten Docker-Gefecht mit sieben weiteren Clients erreichte EE vorher 36,2 und nachher 29,0 FPS, AoC 26,8 und 26,0 FPS. Die CPU-Zeiten der übrigen Phasen schwankten ebenfalls. Die Zielwerte in #147 bleiben offen.
+
+## GPU-Zeiten der animierten Figuren
+
+Am 30.12.2026 auf Basis von `de42faa` mit dem lokalen Rust-Gateway, Ryzen 9 9900X3D, RTX 4090, NVIDIA 620.85.02 und Chromium 161.0.8219.4 über ANGLE Vulkan 1.4.357. Die Kamerafahrt mit 2.048 Soldaten lief je dreimal in EE und AoC bei 1920 × 1080 und 60 Hz. Die sechs Standbilder der ersten Fahrt waren mit und ohne zusätzliche Zeitabfragen jeweils bytegleich. Auswahl, Markierung, Schatten, Nahansicht und erneuter Eintritt ins Bild bestanden die Prüfungen im [Kameratest](../tests/army-camera.mjs).
+
+```sh
+export EARTH_URL=http://127.0.0.1:8080 ARMY_RESOLUTION=1920x1080 ARMY_RUNS=3
+mkdir -p build
+ARMY_FIGURE_TIMERS=1 ARMY_OUT=build/army-figures node tests/army-camera.mjs > build/figures.jsonl
+ARMY_OUT=build/army-control node tests/army-camera.mjs > build/control.jsonl
+```
+
+Der [Kontrolllauf](bench/army-147-control.jsonl) erreichte 60,00 bis 60,01 FPS. Mit [zusätzlichen Zeitabfragen](bench/army-147-figures.jsonl) waren es 58,54 bis 60,01 FPS. Die Tabelle zeigt je Abschnitt den Median der sechs Einzelperzentile in ms, jeweils p50 / p95 / p99. Eine Fahrt liefert 120 Intervalle pro Abschnitt.
+
+| Abschnitt | Bildabstand im Kontrolllauf | Figuren im Schattenpass | Figuren im Farbpass |
+|---|---|---|---|
+| Schwenk | 16,70 / 16,80 / 17,35 | 0,45 / 2,26 / 2,57 | 0,45 / 2,52 / 4,05 |
+| Nahansicht | 16,70 / 16,80 / 16,80 | 0,64 / 12,08 / 13,74 | 0,51 / 12,81 / 13,17 |
+| Rückkehr | 16,70 / 16,80 / 16,80 | 0,52 / 14,41 / 14,94 | 0,60 / 12,71 / 14,27 |
+
+WebGL erlaubt nur eine laufende Zeitabfrage je Ziel. Der Test trennt daher zusammenhängende Zeichenaufrufe für Skelettmodelle und instanzierte Geometrien mit Gelenkindizes von den übrigen Aufrufen. `figureDraws` zählt diese Aufrufe, `figureShadowGPU` und `figureColorGPU` summieren ihre Zeit pro Bild. Beide Werte sind bereits in den jeweiligen Gesamtzeiten enthalten. Sie umfassen Material, Rasterung und Wartezeiten. Der Anteil der Gelenkverformung allein und die GPU-Zeit der separaten 2D-Oberfläche bleiben unbekannt.
+
+**Die Zeitabfragen beeinflussen die Messung.** Bei der Rückkehr stieg der p95 des gesamten Schattenpasses von 0,68 auf 14,72 ms. Die zusätzlichen Messgrenzen können Wartezeiten einem anderen Abschnitt zuordnen. Aus den hohen Perzentilen lässt sich deshalb keine entsprechende Rechenlast der Figuren ableiten. Für Bildrate und Gesamtzeiten bleibt der Kontrolllauf maßgeblich. Die Messung erfasst weder eine laufende Netzwerkpartie noch eine Mittelklasse-GPU.
