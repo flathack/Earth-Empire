@@ -1002,8 +1002,9 @@ export async function view(canvas,map,onRecovered,measure){
     nextRender=ms+frameMs
     measure?.('terrain')
     animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera)
-    measure?.('scene')
+    measure?.('occlusion')
     sightMode.update(camera,nodes,renderer)
+    measure?.('scene')
     try{renderer.render(scene,camera)}finally{forest.restore();mounted.restore();cells.restore()}
     if(probe&&!document.hidden&&!contextLost())canvas.dispatchEvent(new Event('earth-render'))
     if(reportRate){

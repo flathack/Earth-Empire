@@ -1,3 +1,4 @@
+import {obstructs} from './obstruction.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 
@@ -24,7 +25,7 @@ export function sightButton(button,lang,change){
 export function occlusion(){
   const blockers=new Map(),variants=new WeakMap(),original=new WeakMap()
   const frustum=new T.Frustum(),projection=new T.Matrix4(),point=new T.Vector3()
-  const line=new T.Line3(),nearest=new T.Vector3(),probe=new T.Raycaster(),hits=[]
+  const line=new T.Line3(),probe=new T.Raycaster()
   const targets=[]
   const width=kernel.cutaway_width(),height=kernel.cutaway_height()
   // Keep the uploaded pixels independent of WASM memory growth and other views.
@@ -100,24 +101,28 @@ export function occlusion(){
       mesh.material=variants.get(mat)
     })
   }
+  // These scratch buffers are borrowed only during this synchronous update.
+  let candidates
+  function uploadRays(eye){
+    const address=kernel.cutaway_rays(count)
+    const ends=new Float64Array(kernel.memory.buffer,address,count*3)
+    for(let i=0;i<count;i++){
+      const target=targets[i]
+      ends[3*i]=target.x-eye.x
+      ends[3*i+1]=target.y-eye.y
+      ends[3*i+2]=target.z-eye.z
+    }
+    candidates=new Uint32Array(kernel.memory.buffer,kernel.cutaway_hits(),count)
+  }
+  function shortlist({center,radius},eye,first){
+    return kernel.cutaway_candidates(center.x-eye.x,center.y-eye.y,center.z-eye.z,radius,first)
+  }
   function obscures(node,state,camera){
     // Refit visible parts for building phases and roof detail levels.
     if(!frustum.intersectsSphere(state.outer))return false
     // A mature tree fits inside the existing ten metre sphere, for
     // either LOD. Reject clear sight lines before refitting both meshes.
-    if(node.userData.type==='tree'){
-      line.start.copy(camera.position)
-      let candidate=false
-      for(let i=0;i<count;i++){
-        line.end.copy(targets[i])
-        if(line.closestPointToPoint(state.outer.center,true,nearest)
-          .distanceToSquared(state.outer.center)<=state.outer.radius**2){
-          candidate=true
-          break
-        }
-      }
-      if(!candidate)return false
-    }
+    if(node.userData.type==='tree'&&!shortlist(state.outer,camera.position,true))return false
     const box=state.box.makeEmpty()
     state.parts.length=0
     node.updateWorldMatrix(true,true)
@@ -129,19 +134,14 @@ export function occlusion(){
     })
     if(box.isEmpty())return false
     box.getBoundingSphere(state.sphere)
-    const {center,radius}=state.sphere
     line.start.copy(camera.position)
-    for(let i=0;i<count;i++){
-      line.end.copy(targets[i])
-      if(line.closestPointToPoint(center,true,nearest).distanceToSquared(center)>radius*radius)continue
+    const n=shortlist(state.sphere,camera.position,false)
+    for(let i=0;i<n;i++){
+      line.end.copy(targets[candidates[i]])
       probe.far=line.distance()
       probe.set(line.start,line.delta(probe.ray.direction).normalize())
       if(!probe.ray.intersectsBox(box))continue
-      hits.length=0
-      for(const mesh of state.parts){
-        mesh.raycast(probe,hits)
-        if(hits.length)return true
-      }
+      for(const mesh of state.parts)if(obstructs(mesh,probe))return true
     }
     return false
   }
@@ -161,6 +161,7 @@ export function occlusion(){
         targets[i].copy(point)
       }
     }
+    if(count&&blockers.size)uploadRays(camera.position)
     let masked=false
     for(const [node,state] of blockers){
       fade(node,state,mode==='clear'||!!(count&&obscures(node,state,camera)))

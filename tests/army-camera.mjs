@@ -11,6 +11,10 @@ const out=process.env.ARMY_OUT||'build/army-camera'
 mkdirSync(out,{recursive:true})
 const runs=Number(process.env.ARMY_RUNS||3)
 assert.ok(Number.isInteger(runs)&&runs>0)
+const resolutions=[[1280,800],[1920,1080]].filter(([w,h])=>
+  !process.env.ARMY_RESOLUTION||process.env.ARMY_RESOLUTION===w+'x'+h)
+const profiles=['EE','AoC'].filter(id=>!process.env.ARMY_PROFILE||process.env.ARMY_PROFILE===id)
+assert.ok(resolutions.length&&profiles.length,'Unknown camera resolution or profile')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
   args:['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface',
     '--disable-gpu-compositing','--enable-webgl-developer-extensions']})
@@ -31,6 +35,10 @@ async function run(profile,width,height){
     <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
     <style>body{margin:0}#map{position:fixed;bottom:0;right:0}</style>
     <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
+  if(process.env.ARMY_COMPARE_SIGHT==='1'){
+    const {compareOcclusion}=await import('./helpers/occlusion-comparison.mjs')
+    await compareOcclusion(page)
+  }
   await page.goto(origin+'/army.html')
   const gpu=await page.evaluate(async state=>{
     const {view}=await import('/view.js')
@@ -68,6 +76,7 @@ async function run(profile,width,height){
         frames.push(frame)
       }else{
         frame[phase]=now-at
+        if(phase==='occlusion'&&window.pair)[frame.oldSight,frame.newSight]=window.pair
         if(timer&&passes.includes(phase))gl.endQuery(timer.TIME_ELAPSED_EXT)
       }
       if(timer&&passes.includes(name)){
@@ -122,6 +131,8 @@ async function run(profile,width,height){
         queries.length=0
       }
       for(const f of samples){
+        // Preserve the combined scene time in historical reports.
+        f.scene+=f.occlusion??0
         f.color=f.beforeGround+f.ground+f.afterGround
         f.colorGPU=f.beforeGroundGPU+f.groundGPU+f.afterGroundGPU
       }
@@ -144,9 +155,14 @@ async function run(profile,width,height){
         return [.5,.95,.99].map(q=>+values[Math.ceil(q*values.length)-1].toFixed(3))
       }
       const result={fps:+(n*1000/elapsed.reduce((a,b)=>a+b)).toFixed(2),frame:stats(elapsed)}
-      for(const key of ['camera','animation','overlay','terrain','scene','shadow','color','ground','shadowGPU','colorGPU','groundGPU']){
+      for(const key of ['camera','animation','overlay','terrain','occlusion','scene','shadow','color','ground','shadowGPU','colorGPU','groundGPU']){
         const values=samples.map(f=>f[key]).filter(Number.isFinite)
         result[key]=values.length===n?stats(values):null
+      }
+      if(window.pair){
+        // The extra passes perturb FPS. Report only paired CPU samples.
+        return {oldSight:stats(samples.map(f=>f.oldSight)),newSight:stats(samples.map(f=>f.newSight)),
+          compared:samples.length,selected:selected.length}
       }
       return {...result,selected:selected.length}
     }
@@ -167,5 +183,5 @@ async function run(profile,width,height){
 }
 
 try{
-  for(const [w,h] of [[1280,800],[1920,1080]])for(const profile of ['EE','AoC'])await run(profile,w,h)
+  for(const [w,h] of resolutions)for(const profile of profiles)await run(profile,w,h)
 }finally{await browser.close()}

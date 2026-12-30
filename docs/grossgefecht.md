@@ -154,7 +154,7 @@ Der Test prüft 2.048 sichtbare Soldaten in der gefilterten Sicht von Platz acht
 
 Nach jeder Phase prüft der Test Auswahlrechteck, Markierung und Schatteneinstellung der Figur. In der Nahansicht und nach der Rückkehr muss der Strahl durch den Oberkörper wieder dieselbe Einheit treffen. Die zwölf JPEGs unter `build/army-camera/` entstehen im ersten Durchlauf bei angehaltener Animation außerhalb des Messintervalls. Für die Rückkehr klingt zunächst die von Gebäuden verursachte Kameraneigung ab.
 
-Die JSON-Zeilen enthalten je Durchlauf und Abschnitt p50, p95 und p99 in ms, jeweils nach aufsteigendem Rang mit Aufrundung. `frame` misst den Abstand zweier Aufrufe der Animationsschleife über `performance.now()`. Die CPU-Werte umfassen die verstrichene Zeit im Hauptthread einschließlich möglicher Wartezeiten. `animation` enthält Sichtkegel, Detailstufen und Posen, `overlay` unter anderem Moral, Kampfspuren, Lebensbalken und Minikarte. `scene` umfasst Matrix- und Gruppenaufbau bis zur Schattenberechnung. `terrain` misst die Vorbereitung der Landschaft, `ground` den Zeichenaufruf der Bodenfläche im Farbpass.
+Die JSON-Zeilen enthalten je Durchlauf und Abschnitt p50, p95 und p99 in ms, jeweils nach aufsteigendem Rang mit Aufrundung. `frame` misst den Abstand zweier Aufrufe der Animationsschleife über `performance.now()`. Die CPU-Werte umfassen die verstrichene Zeit im Hauptthread einschließlich möglicher Wartezeiten. `animation` enthält Sichtkegel, Detailstufen und Posen, `overlay` unter anderem Moral, Kampfspuren, Lebensbalken und Minikarte. `scene` umfasst die separat gemessene Sichtprüfung (`occlusion`) sowie Matrix- und Gruppenaufbau bis zur Schattenberechnung. `terrain` misst die Vorbereitung der Landschaft, `ground` den Zeichenaufruf der Bodenfläche im Farbpass.
 
 Die GPU-Abfragen verwenden `EXT_disjoint_timer_query_webgl2` und lesen die Ergebnisse erst nach der Messung aus. Fehlende, unvollständige oder ungültige Messreihen erscheinen als `null`. Der Farbpass enthält den Boden, die Figuren mit Haut- und Kleidungsverformung, Vegetation und weitere Objekte. Seine Zeiten enthalten bereits `groundGPU`. Die Verformung im Vertexshader und die 2D-Oberfläche lassen sich damit nicht separat auf der GPU beziffern.
 
@@ -188,3 +188,30 @@ Die [Einzelmessungen](bench/army-after.jsonl) enthalten auch die CPU-Zeit der Ei
 Alle zwölf Bilder stimmten mit dem Kontrolllauf nach dem Dekodieren pixelgenau überein (ImageMagick, RMSE 0). Ein Vergleich direkt nach der Rückkehr zeigte noch die ausklingende Neigung der Kamera. Deshalb warten beide Läufe für dieses Bild drei Sekunden außerhalb der Messung. Die übrigen Bilder entstehen nach 30 zusätzlichen Frames.
 
 Im separaten Netztest mit sieben weiteren Clients bei 1280 × 800 erreichten EE und AoC vor und nach der Anpassung jeweils 60 FPS bei p95 von 16,8 bzw. 16,7 ms. Die Kamerafahrt fällt beim ersten Zoom zeitweise darunter. Für #147 fehlen weiterhin ein Test auf einer Mittelklasse-GPU und derselbe Kartenlauf mit dem Rust-Renderer. Der Rust-Vergleich aus #58 zeigt erst eine separate Szene mit 200 Figuren.
+
+## Sichtlinien der Formationen
+
+Für #347 prüft [Rust](../crates/earth-sim/src/cutaway.rs) pro Bild, welche Sichtlinien von der Kamera zu sichtbaren Figuren ein Gebäude oder einen Baum überhaupt erreichen können. Die [Geometrieprüfung](../web/obstruction.js) speichert für statische Modelle eine Hierarchie lokaler Hüllquader mit höchstens 16 Dreiecken je Blatt. Sie bricht beim ersten Treffer zwischen Kamera und Figur ab. Die normale Objektauswahl nutzt weiter die vollständige Trefferliste. Animierte Modelle und Teilbereiche bleiben beim bisherigen Three.js-Verfahren.
+
+Der [Paarvergleich](../tests/helpers/occlusion-comparison.mjs) lädt die bisherige Prüfung aus dem lokalen Git-Commit `7a59ef1`. Er führt beide Varianten bei jedem Bild mit denselben Kameradaten, Figuren und Gebäuden aus. Die Reihenfolge wechselt nach jedem Bild. Für beide Messungen entfällt der Materialwechsel. Der Test bricht ab, sobald sich die Listen der betroffenen Objekte unterscheiden. Die zusätzlichen Prüfungen beeinflussen die Bildrate. Dafür gibt es einen getrennten Durchlauf ohne Paarvergleich.
+
+```sh
+export EARTH_URL=http://127.0.0.1:8081 ARMY_PROFILE=EE ARMY_RESOLUTION=1920x1080 ARMY_RUNS=2
+ARMY_COMPARE_SIGHT=1 node tests/army-camera.mjs
+node tests/army-camera.mjs
+```
+
+Messung vom 30.12.2026 unter Linux mit Ryzen 7 7800X3D, RTX 5070 Ti, Vulkan und Chromium 151.0.7922.34 bei 1920 × 1080. [Vorher](bench/sicht-vorher.jsonl), [nachher](bench/sicht-nachher.jsonl) und [Paarvergleich](bench/sicht-paar.jsonl) enthalten die Perzentile p50, p95 und p99 je Phase und Lauf.
+
+| Abschnitt | Sicht p50 vorher → nachher, ms | Sicht p95 vorher → nachher, ms |
+|---|---|---|
+| Schwenk 1 | 7,6 → 4,4 | 11,1 → 6,7 |
+| Schwenk 2 | 7,4 → 4,4 | 11,7 → 7,4 |
+| Zoom 1 | 0,2 → 0,2 | 13,0 → 10,8 |
+| Zoom 2 | 0,2 → 0,2 | 13,8 → 10,3 |
+| Rückkehr 1 | 0,2 → 0,1 | 12,3 → 4,8 |
+| Rückkehr 2 | 0,2 → 0,1 | 11,8 → 5,3 |
+
+Alle 720 gemessenen Paare lieferten dieselben verdeckenden Objekte. Alle drei angehaltenen Vergleichsbilder waren bytegleich. Markierung, Schatten, Rahmenauswahl und Wiedererkennung nach dem Schwenk bestanden die Kameraprüfungen.
+
+Die kürzere Sichtprüfung allein brachte keinen gesicherten FPS-Gewinn. In den getrennten Kamerafahrten sank die Bildrate beim Schwenk von 29,5 auf 28,7 bzw. 28,1 FPS, beim Zoom stieg sie von 38,6 und 36,6 auf 41,5 und 41,9 FPS. Im separaten Docker-Gefecht mit sieben weiteren Clients erreichte EE vorher 36,2 und nachher 29,0 FPS, AoC 26,8 und 26,0 FPS. Die CPU-Zeiten der übrigen Phasen schwankten ebenfalls. Die Zielwerte in #147 bleiben offen.
