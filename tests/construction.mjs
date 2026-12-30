@@ -42,6 +42,8 @@ try{
   await page.screenshot({path:dir+'/smoke.png'})
   await workers()
   await page.mouse.click(830,460,{button:'right'})
+  // Group selection shows combined HP. Inspect one worker for the live order.
+  await page.locator('#members button[data-id]').first().click()
   await page.locator('#info').getByText(/Reparatur/).waitFor({timeout:5000})
   await page.mouse.click(830,460)
   await page.locator('#info').getByText(/1500 \/ 1500/).waitFor({timeout:24000})
