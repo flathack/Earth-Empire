@@ -35,7 +35,7 @@ try{
     const expected={version:2,profile,preset:0,mask:(1<<11)|(1<<9)}
     const slot=i=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),'earth:civ:1:'+profile+':'+i)
     await edit(0)
-    assert.equal(await page.locator('#civ-list button').count(),69)
+    assert.equal(await page.locator('#civ-list button').count(),70)
     assert.equal(await speed.locator('xpath=../h3').textContent(),lang==='de'?'Bürger und Fischerboote':'Citizens and fishing boats')
     assert.ok((await speed.textContent()).includes(label))
     assert.equal(await speed.locator('span').textContent(),'+20 %')
@@ -359,6 +359,39 @@ try{
         [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
       await page.screenshot({path:dir+'/faith-'+lang+'-'+width+'.jpg',quality:92})
     }
+    const fishing=bonus(69),farm=bonus(5)
+    const fishingLabel=lang==='de'?'Fischfang':'Fishing'
+    assert.equal(await fishing.locator('xpath=../h3').textContent(),lang==='de'?'Wirtschaft':'Economy')
+    assert.equal(await fishing.evaluate(row=>row.firstChild.textContent),fishingLabel)
+    assert.equal(await fishing.locator('span').textContent(),'+20 %')
+    assert.equal(await fishing.locator('small').textContent(),'+9')
+    await farm.click()
+    assert.equal(await fishing.locator('small').textContent(),'+15')
+    await fishing.click()
+    assert.equal(await farm.locator('small').textContent(),'−15')
+    assert.equal(await fishing.locator('small').textContent(),'−15')
+    assert.ok(await bonus(0).isDisabled())
+    assert.match(await page.textContent('#civ-summary'),/^92 \/ 100/)
+    const fleet={...faith,version:12,mask:[faith.mask[0]+2**5,faith.mask[1],faith.mask[2]+2**5]}
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(2),fleet)
+    await farm.click()
+    assert.equal(await fishing.locator('small').textContent(),'−9')
+    await fishing.click()
+    await page.selectOption('#civ-slots','1')
+    await page.click('#civ-save')
+    assert.deepEqual(await slot(1),faith)
+    await page.selectOption('#civ-slots','2')
+    await page.click('#civ-load')
+    for(const row of [farm,fishing])assert.equal(await row.getAttribute('aria-pressed'),'true')
+    for(const width of [390,1280]){
+      await page.setViewportSize({width,height:width===390?844:800})
+      await fishing.evaluate(row=>row.scrollIntoView({block:'center'}))
+      assert.ok(await page.locator('#civilization').evaluate(d=>d.scrollWidth<=d.clientWidth&&
+        [...d.querySelectorAll('#civ-list button')].every(b=>b.scrollWidth<=b.clientWidth)))
+      await page.screenshot({path:dir+'/fishing-'+lang+'-'+width+'.jpg',quality:92})
+    }
     await page.click('#civ-apply')
     await page.click('#solo')
     await page.waitForURL(/solo=1/)
@@ -368,19 +401,19 @@ try{
         await page.reload()
       }
       await page.click('#heritage-open')
-      assert.deepEqual(submitted,[faith,mixed])
-      assert.deepEqual(choice,faith)
-      assert.match(await page.textContent('#heritage-summary'),/^68 \/ 100/)
+      assert.deepEqual(submitted,[fleet,mixed])
+      assert.deepEqual(choice,fleet)
+      assert.match(await page.textContent('#heritage-summary'),/^92 \/ 100/)
       const heritage=page.locator('#heritage-bonuses')
-      assert.equal(await heritage.locator('dt').count(),16)
-      for(const name of [label,healthLabel,armorLabel,swordLabel,spearLabel,...siegeLabels,...faithLabels]){
+      assert.equal(await heritage.locator('dt').count(),18)
+      for(const name of [label,healthLabel,armorLabel,swordLabel,spearLabel,fishingLabel,...siegeLabels,...faithLabels]){
         assert.ok(await heritage.getByText(name,{exact:true}).isVisible())
       }
       assert.equal(await heritage.getByText(lang==='de'?'Jagen und Sammeln':'Hunting and gathering',{exact:true}).count(),0)
       await page.click('#heritage-close')
     }
     assert.deepEqual(errors,[])
-    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests and prophets, v1–v11 slots, solo start and reload passed')
+    console.log(profile,lang,'speed, foot archers, ranged cavalry and infantry, siege, field guns, priests, prophets and fishing, v1–v12 slots, solo start and reload passed')
     await page.close()
   }
 }finally{await browser.close()}

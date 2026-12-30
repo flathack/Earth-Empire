@@ -4,7 +4,7 @@
 
 Im Spielmenü unter „Zivilisationen im Einzelspieler“ entweder „Vorgaben“ oder „Eigene Entwürfe“ wählen. „Ich“ und „Computer“ öffnen denselben Editor mit getrennten Auswahlen. Erst nach beiden Bestätigungen ist der Start möglich. Ein Wechsel des Regelwerks oder Modus setzt beide zurück. Gespeicherte Entwürfe bleiben verfügbar. „Ohne Boni“ ist die Voreinstellung.
 
-Der Browser übergibt die beiden Auswahlen beim ersten Beitritt als `soloChoices` in der Reihenfolge Mensch, Computer. Bis zur Bestätigung durch den Server liegen sie im Sitzungsspeicher des Tabs. Der Rust-Kern prüft beide Plätze mit `civ_duel_words`. Der Server wendet die Boni vor der ersten Replay-Aufzeichnung an. Beim Wiederbeitritt gelten die ursprünglichen Werte. Szenarien und Mehrspielerräume akzeptieren dieses Feld nicht.
+Der Browser übergibt die beiden Auswahlen beim ersten Beitritt als `soloChoices` in der Reihenfolge Mensch, Computer. Bis zur Bestätigung durch den Server liegen sie im Sitzungsspeicher des Tabs. Der Rust-Kern prüft beide Plätze mit `civ_duel_words` oder ab Version 11 über die Einzelprüfung beider Entwürfe im gemeinsamen Modus. Der Server wendet die Boni vor der ersten Replay-Aufzeichnung an. Beim Wiederbeitritt gelten die ursprünglichen Werte. Szenarien und Mehrspielerräume akzeptieren dieses Feld nicht.
 
 ## Teamspiel
 
@@ -24,6 +24,7 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 | | Gold | 11 | +15 % |
 | | Eisen | 11 | +15 % |
 | | Felder | 9 | +20 % |
+| | Fischfang | 9 | +20 % |
 | Bürger und Fischerboote | Angriff nur für Bürger | 1 | +30 % |
 | | Ausbildungszeit | 20 | −10 % |
 | | Ausbildungskosten | 25 | −20 % |
@@ -53,6 +54,14 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 
 Jedes Paar innerhalb der Wirtschaft kostet zusätzlich sechs Punkte, bei Bürgern und Fischerbooten zwei und innerhalb jeder der beiden Schützengruppen vier. Für die Fernkampfinfanterie kostet jedes Paar fünf Punkte, innerhalb der Schwert- oder Speergruppe drei. Zwischen Gruppen entsteht kein Aufschlag. Bei zwei Wirtschaftsboni gibt das Entfernen von Holz 13 + 6 = 19 Punkte zurück. Die Reihenfolge spielt keine Rolle. Der Editor zeigt die tatsächliche Differenz. Der Server prüft die Nachricht `civilization` mit Platz und `choice` aus Version, Profil, Vorgabenummer (0 für eigene Entwürfe) und Bitmaske. Er berechnet Preise mit dem Rust-Kern neu. Startzustand, laufende Aufträge samt Rückerstattungen und Replay werden beim Laden geprüft.
 
+## Fischfang
+
+Unter **Wirtschaft** kostet [Fischfang](bilder/zivilisation-fischfang.jpg) neun Punkte, zusammen mit Feldarbeit 24. Die Fangrate steigt um 20 %. Jagd und Sammeln wirken nur an Land. Fahrgeschwindigkeit und Laderaum bleiben gleich.
+
+Die [Rust-Simulation](../crates/earth-sim/src/fishing.rs) zählt mit Bonus pro Fangtakt 120 von 200 Arbeitseinheiten für eine Nahrung. Den Rest behält das Boot bei automatischer Rückkehr zum selben Fischgrund. Drei volle Ladungen mit je 20 Nahrung benötigen 34, 33 und 33 Fangtakte. Ohne Bonus braucht das Boot dreimal 40. Fahrzeiten kommen jeweils hinzu. Beim Speichern während der Rückfahrt bleibt der Fortschritt erhalten.
+
+Das Grundspielhandbuch nennt auf den gedruckten Seiten 202, 203, 205 und 214 dieselben vier Vorgaben wie beide lokalen Archive in Feld 17 der Wirtschaftsgruppe. Der Test `node tools/check-civ-speed.mjs` prüft Preis und Prozentwert. Die genaue Taktung und die Übernahme des Rests sind Projektentscheidungen bis zum Vergleich im Original.
+
 ## Bewegungstempo
 
 Im eigenen Entwurf unter **Bürger und Fischerboote** den Bonus **Bewegungstempo** wählen. Allein kostet er vier Punkte. Zusammen mit Lebenspunkten sind es neun Punkte einschließlich zwei Punkten Gruppenaufschlag. Der Bonus gilt für alle Bürger und alle fünf Fischerbootstufen. Transporter und Kriegsschiffe behalten ihr Tempo.
@@ -61,7 +70,7 @@ Im eigenen Entwurf unter **Bürger und Fischerboote** den Bonus **Bewegungstempo
 
 Die [Rust-Regel](../crates/earth-sim/src/civilization.rs) erhöht das Tempo nach der Ausdauerforschung um 20 %. Ohne Forschung steigt die Strecke pro Takt von 0,36 auf 0,432 m, mit Ausdauer III von 0,414 auf 0,4968 m. Beim ersten Fischerboot steigt die Strecke von 0,325 auf 0,39 m. Die letzte Stufe erreicht 0,48 m pro Takt. Das sind Werte der Projektsimulation. Die genaue Kombination mit Ausdauer und Rundung im Original steht noch aus.
 
-Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Die höchste gewählte Bitposition bestimmt das Format. Bis Bit 10 gilt Version 1, für Bit 11 Version 2, für die Ausbildungsboni auf Bit 12 oder 13 Version 3 und für Schützentempo auf Bit 14 Version 4. Schützenangriff auf Bit 15 oder Schützenreichweite auf Bit 16 erfordern Version 5. Mit Schützen-Lebenspunkten auf Bit 17 oder Schützenrüstung auf Bit 18 gilt Version 6. Die Bits 19 bis 25 für berittene Fernkämpfer setzen Version 7 und verwenden dieselbe Reihenfolge wie die Bits 12 bis 18. Die Fernkampfinfanterie belegt die Bits 26 bis 32 in Version 8. Version 9 ergänzt Schwertinfanterie auf Bits 33 bis 38 und Speerinfanterie auf Bits 39 bis 44. Version 10 ergänzt Belagerung auf Bits 45 bis 51 und Feldgeschütze auf Bits 52 bis 58. Version 11 ergänzt Priester auf Bits 59 bis 63 und Propheten auf Bits 64 bis 68. Alle elf Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
+Die bisherigen Bits 0 bis 10 bleiben unverändert. Bevölkerung ist weiterhin Bit 10. Bit 11 aktiviert Bewegungstempo. Die höchste gewählte Bitposition bestimmt das Format. Bis Bit 10 gilt Version 1, für Bit 11 Version 2, für die Ausbildungsboni auf Bit 12 oder 13 Version 3 und für Schützentempo auf Bit 14 Version 4. Schützenangriff auf Bit 15 oder Schützenreichweite auf Bit 16 erfordern Version 5. Mit Schützen-Lebenspunkten auf Bit 17 oder Schützenrüstung auf Bit 18 gilt Version 6. Die Bits 19 bis 25 für berittene Fernkämpfer setzen Version 7 und verwenden dieselbe Reihenfolge wie die Bits 12 bis 18. Die Fernkampfinfanterie belegt die Bits 26 bis 32 in Version 8. Version 9 ergänzt Schwertinfanterie auf Bits 33 bis 38 und Speerinfanterie auf Bits 39 bis 44. Version 10 ergänzt Belagerung auf Bits 45 bis 51 und Feldgeschütze auf Bits 52 bis 58. Version 11 ergänzt Priester auf Bits 59 bis 63 und Propheten auf Bits 64 bis 68. Version 12 ergänzt Fischfang auf Bit 69. Alle zwölf Formate können sich einen Raum und die lokalen Speicherplätze teilen. Die 44 festen Vorgaben bleiben unverändert.
 
 Das lokale Grundspielhandbuch nennt die gemeinsame Wirkung in Anhang A auf den gedruckten Seiten 198, 208, 209, 212 und 215. Das Erweiterungshandbuch ergänzt auf Seite 29 eine weitere Vorgabe. Mit den privaten Tabellen unter `local/recherche` prüft `node tools/check-civ-speed.mjs` den Grundpreis, die Wirkung, fünf bzw. sechs Vorkommen und die Verknüpfung der Gruppen 39 und 107 mit allen fünf Fischerbootstufen. Die historischen Vorgaben sind noch nicht als vollständige Kombinationen im Editor verfügbar.
 
@@ -151,7 +160,7 @@ Wer Katapulte und Triböke günstiger ausbilden möchte, wählt **Belagerung und
 
 Jedes Paar innerhalb einer Gruppe kostet zusätzlich zwei Punkte für Belagerung oder vier für Feldgeschütze. Alle sieben Belagerungsboni kosten zusammen 55 Punkte. Bei Feldgeschützen wären es 114, mehr als das Budget erlaubt.
 
-Die Einträge 17 und 25 der beiden lokalen Gold-Archive verweisen auf die Gruppenketten 33 → 124 → 126 und 66 → 46. Der Abgleich mit `node tools/check-civ-speed.mjs` findet in jedem Profil 16 bzw. 10 spielbare Mitglieder. Die Bedeutung der Belagerungsfelder 3 und 8 ist offen (#284). Der Laufzeitvergleich der Rundung mit dem Original steht noch aus.
+Die Einträge 17 und 25 der beiden lokalen Gold-Archive verweisen auf die Gruppenketten 33 → 124 → 126 und 66 → 46. Der Abgleich mit `node tools/check-civ-speed.mjs` findet in jedem Profil 16 bzw. 10 spielbare Mitglieder. Feld 3 bezeichnet Feuerrate (+25 %, zwei Punkte), Feld 8 Flächenschaden (+20 %, fünf Punkte). Belege sind die gedruckten Seiten 198, 205, 213, 214 und 217 des Grundspielhandbuchs und Seite 27 der Erweiterung. Die Zuordnung von Flächenschaden zu Byzanz auf Seite 201 fehlt in beiden Archiven. Die Berechnung der Schussabstände und der Flächenwirkung ist offen (#284). Der Laufzeitvergleich der Rundung mit dem Original steht noch aus.
 
 ## Priester und Propheten
 
@@ -171,7 +180,7 @@ Die Simulation wendet die Boni auf den erforschten Wert an. Mit der ersten Reich
 
 ## Speicherformat ab Version 8
 
-Die Versionen 1 bis 7 behalten ihre Zahl als `mask`. Für Versionen 8 bis 10 speichert der Editor zwei vorzeichenlose 32-Bit-Wörter in der Reihenfolge `[low, high]`. Version 11 erfordert drei Wörter, auch bei reinen Priesterboni mit einem dritten Wort von null. Rust kombiniert die Wörter in einem 128-Bit-Wert. Das erste Wort umfasst die Bits 0 bis 31. Im zweiten Wort steht Bit 0 für die Rüstung der Fernkampfinfanterie. Version 9 verwendet zusätzlich die Bits 1 bis 12 für die zwei Nahkampfgruppen. Version 10 nutzt die Bits 13 bis 26 des zweiten Worts für Belagerung und Feldgeschütze. Die Priester belegen die übrigen fünf Bits des zweiten Worts, die Propheten die ersten fünf Bits des dritten. In Version 8 stehen `[2147483648, 1]` für Lebenspunkte und Rüstung und `[0, 1]` allein für Rüstung. Jede Auswahl hat eine eindeutige Darstellung. Beim Abwählen des letzten neuen Bonus wechselt der Editor wieder zur passenden früheren Version.
+Die Versionen 1 bis 7 behalten ihre Zahl als `mask`. Für Versionen 8 bis 10 speichert der Editor zwei vorzeichenlose 32-Bit-Wörter in der Reihenfolge `[low, high]`. Ab Version 11 benötigt eine Auswahl drei Wörter, auch bei reinen Priesterboni mit einem dritten Wort von null. Rust kombiniert die Wörter in einem 128-Bit-Wert. Das erste Wort umfasst die Bits 0 bis 31. Im zweiten Wort steht Bit 0 für die Rüstung der Fernkampfinfanterie. Version 9 verwendet zusätzlich die Bits 1 bis 12 für die zwei Nahkampfgruppen. Version 10 nutzt die Bits 13 bis 26 des zweiten Worts für Belagerung und Feldgeschütze. Die Priester belegen die übrigen fünf Bits des zweiten Worts, die Propheten die ersten fünf Bits des dritten. In Version 8 stehen `[2147483648, 1]` für Lebenspunkte und Rüstung und `[0, 1]` allein für Rüstung. Jede Auswahl hat eine eindeutige Darstellung. Beim Abwählen des letzten neuen Bonus wechselt der Editor wieder zur passenden früheren Version.
 
 Der Server weist zusätzliche Wörter, unbekannte Bits, negative oder gebrochene Werte und unpassende Versionsnummern ab. Ein erneutes Senden derselben Auswahl lässt die Bereitschaft der anderen Plätze bestehen. Getestet sind gemischte Räume mit Version 7 und 8, Neustart, erneuter Beitritt und Replay.
 
@@ -193,7 +202,7 @@ GPU=1 ARCHER_BONUS=1 node tests/archery.mjs
 GPU=1 MOUNTED_BONUS=1 node tests/archery.mjs
 ```
 
-Die Tests prüfen alle 524.288 Masken der Versionen 1 bis 6 und die 44 Vorgaben. Für die neueren Gruppen zählen sie die Auswahlen pro Punktwert und kombinieren diese Häufigkeiten bis zum Budget von 100 Punkten. Das ergibt 4.678.159.768.064.481 zulässige Kombinationen einschließlich der bisherigen 36.096.086.171.044. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
+Die Tests prüfen alle 524.288 Masken der Versionen 1 bis 6 und die 44 Vorgaben. Für die neueren Gruppen zählen sie die Auswahlen pro Punktwert und kombinieren diese Häufigkeiten bis zum Budget von 100 Punkten. Das ergibt 5.533.838.486.242.055 zulässige Kombinationen einschließlich der bisherigen 4.678.159.768.064.481. In EE und AoC legt ein Bürger nach einem Serverneustart während des Marsches weiterhin 0,432 m pro Takt zurück. Der Replay-Test prüft auch alle vier Fischerbootaufwertungen. Der Editor wurde in Docker mit Chromium 151 auf einer RTX 5070 Ti bei 1280 × 800 auf Deutsch und Englisch samt Wiederbeitritt geprüft.
 
 Frühere Messung der Vorgaben mit Chromium 161 unter Linux mit Vulkan, RTX 4090 und Ryzen 9 9900X3D, zwei Browserkontexte bei 1280 × 800. Nach dem Neuladen zeigten EE auf Deutsch und AoC auf Englisch je 7/230, 85 TP und 60,0 Bilder/s über 60 Bildintervalle. Der Dialog passte auch bei 390 × 844 in die Breite. Bilder liegen nach dem Lauf in `build/civilizations/`. Ohne GPU-Option läuft der Test mit SwiftShader.
 

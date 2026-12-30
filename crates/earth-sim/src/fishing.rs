@@ -201,14 +201,34 @@ fn advance(x: f64, z: f64, tx: f64, tz: f64, reach: f64, speed: u32) -> [f64; 3]
 /// The host debits a shared shoal in stable entity order. Never overfill or
 /// send an empty boat home if another boat takes the last fish first.
 pub fn catch(effort: u32, load: u32, stock: u32) -> [f64; 4] {
+    catch_with_civilization(effort, load, stock, 0)
+}
+
+// Progress is persistent while the same fishing order is active.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn boat_valid_effort(effort: u32, third: u32) -> bool {
+    if crate::civilization::fishing_bonus(third) == 0 {
+        effort < CATCH_TICKS
+    } else {
+        effort < CATCH_TICKS * 100 && effort.is_multiple_of(40)
+    }
+}
+
+// Preserve whole-tick effort for old replays. A boosted fishing order instead
+// keeps hundredths of a tick, including the remainder during the return trip.
+fn catch_with_civilization(effort: u32, load: u32, stock: u32, third: u32) -> [f64; 4] {
     if load >= CAPACITY || stock == 0 {
         return [0., load.into(), stock.into(), f64::from(load > 0)];
     }
-    if effort < CATCH_TICKS - 1 {
-        return [(effort + 1).into(), load.into(), stock.into(), 0.];
+    let bonus = crate::civilization::fishing_bonus(third);
+    let scale = if bonus == 0 { 1 } else { 100 };
+    let threshold = CATCH_TICKS * scale;
+    let progress = effort.min(threshold - 1) + scale + bonus;
+    if progress < threshold {
+        return [progress.into(), load.into(), stock.into(), 0.];
     }
     [
-        0.,
+        (progress - threshold).into(),
         (load + 1).into(),
         (stock - 1).into(),
         f64::from(load + 1 == CAPACITY || stock == 1),
@@ -254,11 +274,11 @@ pub extern "C" fn boat_step(
 
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
-pub extern "C" fn boat_fish(effort: u32, load: u32, stock: u32) -> *const f64 {
+pub extern "C" fn boat_fish(effort: u32, load: u32, stock: u32, third: u32) -> *const f64 {
     use std::cell::Cell;
     thread_local! {static OUTPUT: Cell<[f64;4]>=const {Cell::new([0.;4])};}
     OUTPUT.with(|buf| {
-        buf.set(catch(effort, load, stock));
+        buf.set(catch_with_civilization(effort, load, stock, third));
         buf.as_ptr().cast()
     })
 }
@@ -367,5 +387,24 @@ mod tests {
         assert_eq!(catch(1, 9, 1), [0., 10., 0., 1.]);
         assert_eq!(catch(1, 7, 0), [0., 7., 0., 1.]);
         assert_eq!(catch(1, 0, 0), [0., 0., 0., 0.]);
+    }
+
+    #[test]
+    fn boosted_orders_keep_fractional_effort_between_trips() {
+        let (mut effort, mut load, mut stock) = (0, 0, 450);
+        let mut trips = Vec::new();
+        for tick in 1..=100 {
+            let result = catch_with_civilization(effort, load, stock, 32);
+            [effort, load, stock, _] = result.map(|v| v as u32);
+            assert_eq!(450 - stock, tick * 6 / 10);
+            if result[3] == 1. {
+                trips.push(tick);
+                assert_eq!(load, CAPACITY);
+                load = 0;
+            }
+        }
+        assert_eq!(trips, [34, 67, 100]);
+        assert_eq!(catch_with_civilization(80, 19, 1, 32), [0., 20., 0., 1.]);
+        assert_eq!(catch_with_civilization(120, 0, 0, 32), [0.; 4]);
     }
 }

@@ -1,5 +1,5 @@
 import {boatPoint,isGenerated,landing,terrainPath} from '../web/terrain-rules.js'
-import {lowWord,modified} from '../web/civilizations.js'
+import {lowWord,thirdWord,modified} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 
 // The bridge separates the two navigable reaches. A boat can never round it
@@ -99,7 +99,7 @@ export function fish(game,boat,byId){
     return
   }
   if(!sail(boat,school,.8,game))return
-  const ptr=kernel.boat_fish(order.effort??0,boat.load,school.hp)
+  const ptr=kernel.boat_fish(order.effort??0,boat.load,school.hp,thirdWord(game.players[boat.owner]?.civilization?.mask))
   const [effort,load,stock,returning]=new Float64Array(kernel.memory.buffer,ptr,4)
   order.effort=effort
   order.returning=!!returning

@@ -1,14 +1,14 @@
-//! Civilizations v1 through v11. The wire mask is a set, never a client-supplied price.
+//! Civilizations v1 through v12. The wire mask is a set, never a client-supplied price.
 //! Both catalogue order and bit positions are persistent.
-const COST: [u32; 69] = [
+const COST: [u32; 70] = [
     11, 13, 9, 11, 11, 9, 1, 20, 25, 3, 9, 4, 3, 8, 4, 4, 5, 4, 2, 3, 8, 4, 4, 5, 4, 2, 4, 9, 5, 5,
     6, 5, 3, 2, 7, 3, 3, 3, 2, 2, 7, 3, 3, 3, 2, 1, 3, 2, 2, 2, 2, 1, 3, 8, 4, 4, 5, 4, 2, 2, 4, 2,
-    4, 2, 1, 3, 2, 4, 2,
+    4, 2, 1, 3, 2, 4, 2, 9,
 ];
-const PERCENT: [u32; 69] = [
+const PERCENT: [u32; 70] = [
     20, 15, 20, 15, 15, 20, 30, 10, 20, 30, 15, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20,
     25, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 25, 20, 20, 30, 20, 20, 25, 20, 20, 30, 20, 25,
-    25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20,
+    25, 20, 30, 20, 30, 20, 20, 20, 20, 25, 20, 30, 20, 20, 20, 20, 30, 20, 20, 20, 20, 20,
 ];
 const BUDGET: u32 = 100;
 
@@ -128,7 +128,7 @@ pub extern "C" fn civ_points_extended(low: u32, high: u32, third: u32) -> i32 {
         }
         spent += price;
         match id {
-            0..=5 => {
+            0..=5 | 69 => {
                 spent += 6 * economy;
                 economy += 1;
             }
@@ -304,13 +304,21 @@ pub extern "C" fn civ_valid_words(
     mode == 2 && id == 0 && (1..=BUDGET as i32).contains(&civ_points_words(low, high))
 }
 
-/// Version 11 requires at least one temple bonus, including priest-only picks.
+/// Extended choices require at least one bit introduced in v11 or later.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civ_valid_extended(mode: u32, id: u32, low: u32, high: u32, third: u32) -> bool {
     mode == 2
         && id == 0
         && (high >> 27 != 0 || third != 0)
         && (1..=BUDGET as i32).contains(&civ_points_extended(low, high, third))
+}
+
+pub fn fishing_bonus(third: u32) -> u32 {
+    if third & (1 << (69 - 64)) != 0 {
+        civ_percent(69)
+    } else {
+        0
+    }
 }
 
 /// Local slots are time, cost, speed, reach and health. Research is applied first.
@@ -665,12 +673,25 @@ mod tests {
         assert_eq!(civ_points_extended(0, 0, 31), 32);
         assert_eq!(civ_points_extended(0, priest, 31), 66);
         assert!(civ_valid_extended(2, 0, 0, priest, 31));
-        assert!(!civ_valid_extended(2, 0, 0, priest, 32));
+        assert!(!civ_valid_extended(2, 0, 0, priest, 64));
         assert!(!civ_valid_extended(2, 0, 1, 0, 0));
         assert_eq!(civ_faith(priest, 0, false, 3, 8.), 9.6);
         assert_eq!(civ_faith(priest, 0, true, 3, 8.), 8.);
         assert_eq!(civ_faith(0, 31, true, 0, 100.), 70.);
         assert_eq!(civ_faith(0, 31, true, 1, 200.), 160.);
         assert_eq!(civ_faith(priest, 0, false, 4, 100.), 120.);
+    }
+
+    #[test]
+    fn fishing_shares_the_economy_surcharge() {
+        for low in 0u32..64 {
+            assert_eq!(
+                civ_points_extended(low, 0, 32),
+                civ_points(low) + 9 + 6 * low.count_ones() as i32
+            );
+        }
+        assert_eq!(civ_points_extended(0, 0, 63), 41);
+        assert_eq!(fishing_bonus(31), 0);
+        assert_eq!(fishing_bonus(32), 20);
     }
 }

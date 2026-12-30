@@ -2,7 +2,7 @@ import {kernel} from '../web/kernel.js'
 import {isPlayerRole} from '../web/population.js'
 import {catalogue} from '../web/army.js'
 import {equip} from './army.js'
-import {troopTraining,soloMode,validChoice,modified,civilianTraining} from '../web/civilizations.js'
+import {thirdWord,troopTraining,soloMode,validChoice,modified,civilianTraining} from '../web/civilizations.js'
 import {citizenHealth} from './medicine.js'
 
 export function canChoose(roles,player,seat,locked){
@@ -73,7 +73,12 @@ export function validCivilizations({game,replay,solo,lobby,roles,choices}){
     if(!snapshot)continue
     for(const e of snapshot.entities){
       const p=snapshot.players[e.owner]
-      if(e.type==='boat'&&!e.transport&&!e.warRaft&&e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
+      if(e.type==='boat'&&!e.transport&&!e.warRaft){
+        if(e.maxHp!==modified(p,'health',kernel.boat_hp(e.level??0)))return false
+        const effort=e.order?.effort
+        if(effort!==undefined&&(e.order.type!=='gather'||!Number.isInteger(effort)||effort<0||
+          effort>=2**32||!kernel.boat_valid_effort(effort,thirdWord(p?.civilization?.mask))))return false
+      }
       for(const job of e.queue??[]){
         const unit=byId.get(job.unit)
         const version=p?.civilization?.version

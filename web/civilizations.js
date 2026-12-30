@@ -1,6 +1,6 @@
 import {kernel} from './kernel.js'
 
-// Stable bit positions in earth_sim::civilization v1 through v11. Display text is local.
+// Stable bit positions in earth_sim::civilization v1 through v12. Display text is local.
 export const bonuses=[
   ['forage','Jagen und Sammeln','Hunting and gathering'],
   ['wood','Holzfällen','Wood cutting'],
@@ -71,6 +71,7 @@ export const bonuses=[
   ['prophetSpeed','Prophet · Tempo','Prophet · movement speed'],
   ['prophetRange','Prophet · Reichweite','Prophet · range'],
   ['prophetHealth','Prophet · Lebenspunkte','Prophet · hit points'],
+  ['fishing','Fischfang','Fishing'],
 ].map(([key,de,en],id)=>({key,de,en,id,percent:kernel.civ_percent(id),discount:[7,8,12,13,19,20,26,27,33,34,39,40,45,46,52,53,59,60,64,65].includes(id)}))
 
 export const presets={
@@ -123,7 +124,7 @@ export const presets={
     ['Flussdelta','River Delta'],
   ],
 }
-// v1–7 use one number. v8–10 store two and v11 stores three unsigned words in low-first order.
+// v1–7 use one number. v8–10 store two and v11 and later store three unsigned words in low-first order.
 // Normalize only editor changes, never untrusted network or saved choices.
 export const lowWord=mask=>Array.isArray(mask)?mask[0]:mask
 export const highWord=mask=>Array.isArray(mask)?mask[1]:0
@@ -146,7 +147,8 @@ function validMask(mask){
 export function choiceVersion(mask){
   if(!validMask(mask))return 0
   if(!Array.isArray(mask))return kernel.civ_choice_version(mask)
-  return mask.length===3?11:mask[1]>=8192?10:mask[1]>=2?9:8
+  if(mask.length===3)return mask[2]>=32?12:11
+  return mask[1]>=8192?10:mask[1]>=2?9:8
 }
 export const points=mask=>validMask(mask)?kernel.civ_points_extended(lowWord(mask),highWord(mask),thirdWord(mask)):-1
 export const troopStat=(mask,object,stat,base)=>kernel.civ_troop_stat(lowWord(mask),highWord(mask),object,stat,base)
@@ -172,7 +174,7 @@ export function soloMode(profile,picks){
 export function validChoice(settings,choice){
   const mode=['','preset','custom'].indexOf(settings?.civilizations)
   if(mode<=0||!wellFormed(settings.profile,choice))return false
-  if(choice.version===11)return !!kernel.civ_valid_extended(mode,choice.preset,...choice.mask)
+  if(choice.version>=11)return !!kernel.civ_valid_extended(mode,choice.preset,...choice.mask)
   return !!kernel.civ_valid_words(mode,choice.profile==='AoC',choice.preset,lowWord(choice.mask),highWord(choice.mask))
 }
 const ids=new Map(bonuses.map(b=>[b.key,b.id]))
