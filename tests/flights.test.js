@@ -222,3 +222,33 @@ test('retired plane slots cannot exhaust WASM input during the next combat tick'
   step(game)
   assert.equal(aircraft(game)[0].id,0)
 })
+
+test('loaded landing queue serves the waiting pilot before the next departure',()=>{
+  const game=createGame(2,{profile:'EE',startEpoch:10})
+  const base=field(game,0,-12,32)
+  const fog=updateVision(game),data={game,fog,seats:['a','b'],version:1,replay:recordFrom(game,fog)}
+  function order(cmd){
+    assert.equal(command(game,0,cmd),null)
+    recordOrder(data,0,data.replay.orders.length+1,cmd)
+  }
+  for(let i=0;i<3;i++){
+    order(train(base))
+    advance(game,100)
+  }
+  for(let i=0;i<2;i++)order(dispatch(base,-11,32,i))
+  advance(game,2)
+  order(dispatch(base,-9,32,2))
+  for(let i=0;i<2;i++)order(recall(base,i))
+  step(game)
+  data.fog=updateVision(game,fog)
+  const {payload,format}=encodeMatch(data)
+  const loaded=JSON.parse(JSON.stringify({...payload,format}))
+  checkSave(loaded)
+  const phases=()=>flightView(loaded.game,0,false,()=>false).flight.planes.map(p=>p.phase)
+  assert.deepEqual(phases(),['Hangar','Waiting','Queued'])
+  step(loaded.game)
+  assert.deepEqual(phases(),['Hangar','Hangar','Queued'])
+  step(loaded.game)
+  assert.deepEqual(phases(),['Hangar','Hangar','Patrol'])
+  assert.equal(checksum(replay(loaded.replay,loaded.game.tick)),checksum(loaded.game))
+})

@@ -788,6 +788,25 @@ export async function view(canvas,map,onRecovered,measure){
     return terrainHit(new T.Vector3())
   }
   const pickSphere=new T.Sphere()
+  const foot=new T.Vector3(),head=new T.Vector3(),nearest=new T.Vector3()
+  // Keep the smaller figures easy to select, including the space between
+  // animated limbs. Real geometry and terrain occlusion always take priority.
+  function nearbyFigure(limit){
+    let best=.35**2,unit
+    for(const n of nodes.values()){
+      if(!n.parent||!n.visible||!figureTypes.has(n.userData.type))continue
+      foot.copy(n.position)
+      foot.y+=.17
+      head.copy(foot)
+      head.y+=n.userData.rider?1.52:1.04
+      const d=ray.ray.distanceSqToSegment(foot,head,nearest)
+      if(d<best&&nearest.distanceTo(ray.ray.origin)<=limit){
+        best=d
+        unit=n
+      }
+    }
+    return unit
+  }
   function pick(x,y){
     const point=ground(x,y)
     // A ridge in front of a unit must also occlude its selection target.
@@ -807,7 +826,7 @@ export async function view(canvas,map,onRecovered,measure){
         }
       }
     }
-    const hit=sightMode.pick(ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true),limit)
+    const hit=sightMode.pick(ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true),limit)??nearbyFigure(limit)
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
       (e.buildLeft||e.type==='airfield'||e.type==='archery'||e.type==='stable'||e.type==='siege'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
