@@ -135,6 +135,10 @@ Auch nahe einer möglichen Personalaufnahme oder einer fremden Baustelle kann ei
 
 ## Reitermodelle
 
+[Der Bogentest](../tests/archer.test.js) prüft Pferd, Streitwagen und Elefant am Hang bei 7, 38 und 72 m Detaildistanz. In Ruhe, bei zwei Bewegungsschritten und zu vier Schusszeitpunkten muss die Griffmitte innerhalb der Hüllbox der verformten Hand liegen. Bei aufgelegtem Pfeil prüft der Test auch die Nocke an der Zughand. Der Sitzpunkt folgt der Neigung und Schrittbewegung. Die Sitzmaße gelten vor der Skalierung des Pferdemodells und werden nicht erneut mit 1,02 multipliziert. Die Hüllboxen belegen keine exakte Fingerstellung.
+
+Kontrolle auf 912dccf mit `CLOSEUP=1 GPU=1 node tests/mounted-combat.mjs` am lokalen Rust-Server, zwei Clients, EE IV und VI, Chromium 161.0.8219.4 mit Vulkan, RTX 4090, Ryzen 9 9900X3D, 1920 × 1080. Beide Brückenansichten erreichten über 60 Bildintervalle jeweils 60 FPS. Beide Clients meldeten dieselben ersten zwei Treffer je Einheit im Abstand von vier Schritten. Die rückwärtige Kamera zeigt die Hand nur eingeschränkt.
+
 Der [Streitwagen](../web/chariot.js) hat einen offenen Einstieg, einen Boden aus einzelnen Planken, Speichenräder und zwei Deichseln am Brustgeschirr. Das [Pferd](../web/horse.js) trägt Zaumzeug, Mähne und Satteldecke. Der [Elefant](../web/mounts.js) trägt eine Decke mit Gurten und eine hölzerne Plattform. Fell, Haut, Leder und Wagenholz haben eigene Oberflächen. Die Übergänge an den Gelenken und die Ausrichtung der Fellhaare an einzelnen Körperteilen brauchen noch Arbeit für realistische Nahaufnahmen.
 
 ![Drei Reitermodelle im Vergleich](bilder/modelle/reiter.jpg)
