@@ -8,7 +8,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
 const seed=Number(process.env.MAP_SEED??42)
 const defaultSize=process.env.MAP_SIZE==="default"
-const mapSize=defaultSize?6:Number(process.env.MAP_SIZE??2)
+const mapSize=defaultSize?8:Number(process.env.MAP_SIZE??2)
 const room='coast-'+Date.now()
 const url=(process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room='+room+'&lobby=1&count=2'+(process.env.LITE?'&lite&fps=0.1':'')
 const errors=[]

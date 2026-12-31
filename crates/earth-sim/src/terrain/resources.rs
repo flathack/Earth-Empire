@@ -65,16 +65,24 @@ impl Terrain {
         }
         let mut rng = Stream(self.seed ^ 0x4d494e45);
         let mut trees = Stream(self.seed ^ 0x54524545);
-        let mut clearings: Vec<[f64; 2]> = vec![];
+        // A clearing can only conflict with its own or eight adjacent 10 m cells.
+        // Cell order never affects the RNG or placement order.
+        let stride = (self.width / 10.).ceil() as usize + 2;
+        let mut cells = vec![Vec::<[f64; 2]>::new(); stride * stride];
+        let mut count = 0;
         let target = (self.width * self.width / 1000.) as usize;
         for _ in 0..target * 10 {
-            if clearings.len() == target {
+            if count == target {
                 break;
             }
             let [x, z] = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 10.));
+            let [i, j] = [x, z].map(|v| ((v + self.width / 2.) / 10.) as usize + 1);
+            let cell = j * stride + i;
             if self.starts.iter().any(|[a, b]| (x - a).hypot(z - b) < 17.)
-                || clearings.iter().any(|[a, b]| {
-                    (x - a).abs() < 10. && (z - b).abs() < 10. && (x - a).hypot(z - b) < 10.
+                || [cell - stride, cell, cell + stride].into_iter().any(|c| {
+                    cells[c - 1..=c + 1].iter().flatten().any(|[a, b]| {
+                        (x - a).abs() < 10. && (z - b).abs() < 10. && (x - a).hypot(z - b) < 10.
+                    })
                 })
             {
                 continue;
@@ -89,8 +97,9 @@ impl Terrain {
             {
                 continue;
             }
-            let kind = [Stone, Iron, Gold, Tree][clearings.len() % 4];
-            clearings.push([x, z]);
+            let kind = [Stone, Iron, Gold, Tree][count % 4];
+            cells[cell].push([x, z]);
+            count += 1;
             rows.extend([kind as u32 as f64, x, z]);
             if matches!(kind, Tree) {
                 let mut grove = vec![[x, z]];

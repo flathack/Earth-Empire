@@ -8,36 +8,32 @@ use std::collections::BinaryHeap;
 mod blocks;
 const UNIT: f64 = 0.35;
 
-// Exact lexicographic priority (cost + estimate, cost, index) in one
-// heap word. At equal totals a larger estimate means a smaller cost.
-// Up to 512² nodes use 18 bits for the index, a 1024 m diagonal at
-// 50 points/m uses 17 for the estimate, leaving 29 for the total.
-// Even a simple path visiting every node at 141 per edge fits in 26.
+// Keep the same lexicographic tie break on old maps. The 2048 m map has
+// 1024² nodes. The previous packed 18-bit index aliased distant waypoints.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Rank(u64);
+struct Rank {
+    total: u32,
+    cost: u32,
+    index: u32,
+}
 
 impl Rank {
-    const LAST: u64 = (1 << 18) - 1;
-    const MAX_EST: u64 = (1 << 17) - 1;
-
     fn new(index: usize, cost: u32, estimate: u32) -> Self {
-        debug_assert!((index as u64) <= Self::LAST && u64::from(estimate) <= Self::MAX_EST);
-        let total = u64::from(cost + estimate);
-        Self((total << 35) | ((Self::MAX_EST - u64::from(estimate)) << 18) | index as u64)
+        Self {
+            total: cost + estimate,
+            cost,
+            index: index as u32,
+        }
     }
 
     fn unpack(self) -> (u32, usize) {
-        let estimate = Self::MAX_EST - ((self.0 >> 18) & Self::MAX_EST);
-        (
-            ((self.0 >> 35) - estimate) as u32,
-            (self.0 & Self::LAST) as usize,
-        )
+        (self.cost, self.index as usize)
     }
 }
 
 fn estimate_cost(a: Point, b: Point) -> u32 {
     let (dx, dz) = (a[0] - b[0], a[1] - b[1]);
-    // Distances are below 1450 m. The direct norm costs less on WASM.
+    // Distances are below 2900 m. The direct norm costs less on WASM.
     // Roundoff is far below 1e-8 cost units here. Keep the original
     // hypot on both sides of any possible integer boundary.
     let fast = (dx * dx + dz * dz).sqrt() * 50.;
@@ -51,8 +47,8 @@ fn estimate_cost(a: Point, b: Point) -> u32 {
 // A saved order only needs its number of completed slices. A cache miss
 // reconstructs the exact frontier before continuing. Never budget by time.
 const SLICE: usize = 8192;
-// Any simple path costs < 2^26. Store the incoming direction in the top
-// three bits instead of keeping a second 512² array per suspended search.
+// Any simple path costs < 2^28. Store the incoming direction in the top
+// three bits instead of keeping a second 1024² array per suspended search.
 const COST: u32 = (1 << 29) - 1;
 #[derive(Debug)]
 struct Frontier {
@@ -459,7 +455,7 @@ mod tests {
     #[test]
     fn cost_estimates_and_queue_order_match_unpacked_priorities() {
         let n = super::super::WIDTH.last().copied().unwrap() as usize / 2;
-        assert!(n * n - 1 <= Rank::LAST as usize);
+        assert!(u32::try_from(n * n - 1).is_ok());
         let mut pending = BinaryHeap::new();
         let mut reference = BinaryHeap::new();
         for index in 0..n * n {

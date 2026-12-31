@@ -154,7 +154,7 @@ for(const [kind,x,z] of [['house',-56.281,10.107],['dock',-52.65,4.78]]){
   })
 }
 test('large rooms preserve exact building sites, bounds and replay after loading',t=>{
-  for(const [mapSize,width] of [[6,768],[7,1024]]){
+  for(const [mapSize,width] of [[6,768],[7,1024],[8,2048]]){
     const data=room(createGame(2,{...options,mapSize,terrainKind:3}))
     const {game}=data
     assert.equal(worldSize(game.settings),width)
@@ -168,7 +168,7 @@ test('large rooms preserve exact building sites, bounds and replay after loading
     assert.deepEqual([house.type,house.x,house.z],['house',site.x,site.z])
     assert.deepEqual(replay(loaded.replay,loaded.game.tick),loaded.game)
   }
-  for(const mapSize of [7.5,8,2**32])assert.throws(()=>createGame(2,{...options,mapSize}),RangeError)
+  for(const mapSize of [8.5,9,2**32])assert.throws(()=>createGame(2,{...options,mapSize}),RangeError)
 })
 
 test('saved precision rules preserve diagonal attacks, old rooms retain cell sight',t=>{
@@ -328,4 +328,30 @@ test('rotating at a fixed point refits the same apron supports on a generated sh
     }
   }
   assert.ok(heights.size>1)
+})
+
+test('all eight continental starts have free sites for homes and airstrips beyond the old boundary',()=>{
+  for(const profile of ['EE','AoC']){
+    const game=createGame(8,{...options,profile,terrainKind:3,mapSize:8,startEpoch:10})
+    const towns=game.entities.filter(e=>e.type==='town')
+    assert.equal(towns.length,8)
+    for(const town of towns){
+      const {owner}=town
+      const worker=game.entities.find(e=>e.type==='villager'&&e.owner===owner)
+      for(const [kind,radius] of [['house',11],['airfield',32]]){
+        let built=false
+        for(let i=0;i<64;i++){
+          const x=town.x+radius*Math.cos(i*.5)+.011,z=town.z+radius*Math.sin(i*.5)+.123
+          const error=command(game,owner,{type:'build',kind,x,z,ids:[worker.id]})
+          if(error==='occupied'||error==='position')continue
+          assert.equal(error,null)
+          assert.ok(Math.max(Math.abs(x),Math.abs(z))>512)
+          assert.ok(game.entities.some(e=>e.type===kind&&e.owner===owner&&e.x===x&&e.z===z))
+          built=true
+          break
+        }
+        assert.ok(built,profile+' '+kind+' '+owner)
+      }
+    }
+  }
 })

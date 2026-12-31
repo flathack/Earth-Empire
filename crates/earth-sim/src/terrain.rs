@@ -11,7 +11,7 @@ mod travel;
 pub use resources::RESOURCE_VERSION;
 pub const VERSION: u32 = 4;
 // Save files and invitations refer to these widths by index. Append only.
-const WIDTH: [f64; 8] = [128., 160., 208., 272., 352., 448., 768., 1024.];
+const WIDTH: [f64; 9] = [128., 160., 208., 272., 352., 448., 768., 1024., 2048.];
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn terrain_size_count() -> u32 {

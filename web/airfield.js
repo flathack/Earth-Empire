@@ -152,7 +152,15 @@ function apron(modern,extended){
 }
 
 function hangar(b,modern){
-  const {box,rod,add}=b,roof=sheet(),concrete=finish('clay')
+  const {rod,add}=b,roof=sheet(),concrete=finish('clay')
+  // Add headroom below the rail. Keep the apron, roof curvature and
+  // hardware above the doorway at their original dimensions.
+  const lift=1.35
+  const raised=y=>y+lift*T.MathUtils.clamp((y-.13)/1.1,0,1)
+  function box(x,y,z,w,h,d,c,m){
+    const low=raised(y-h/2),high=raised(y+h/2)
+    b.box(x,(low+high)/2,z,w,high-low,d,c,m)
+  }
   const x=-.68,front=.14,back=-1.92
   const metal=modern?0x71858c:0x78826d,brick=modern?0xa9a89a:0xb67651
   box(x,.72,back,2.77,1.27,.1,brick,concrete)
@@ -179,7 +187,7 @@ function hangar(b,modern){
     box(x+s*.63,.132,-.68,.022,.012,1.58,amber)
   }
   // Segments use a common parametric curve for the curved skin, fascia and ribs.
-  const arc=(i,z)=>[x-1.446*cos(i*PI/24),1.31+.692*sin(i*PI/24),z]
+  const arc=(i,z)=>[x-1.446*cos(i*PI/24),1.31+lift+.692*sin(i*PI/24),z]
   const shell=new T.PlaneGeometry(1,1,24,1)
   for(let i=0;i<50;i++){
     const j=i%25
@@ -221,17 +229,17 @@ function hangar(b,modern){
 function tower(b,modern){
   const {box,rod,add}=b,x=1.48,z=-.95,concrete=finish('clay')
   const wall=modern?0xb7b7ab:0xe0d4b8
-  const top=modern?2.54:1.98
-  box(x,.51,z,1.16,.83,1.27,wall,concrete)
-  for(let i=0;i<3;i++)box(x+.599,.65,z-.38+i*.36,.035,.28,.266,0x445861,windows)
-  box(x,.431,z+.65,.371,.66,.054,steel)
-  box(x,.863,z+.71,.63,.057,.298,steel)
-  for(const s of [-1,1])box(x+.42*s,.598,z+.642,.243,.281,.036,0x44636f,windows)
+  const top=modern?4.14:3.58
+  box(x,1.31,z,1.36,2.43,1.27,wall,concrete)
+  for(let i=0;i<3;i++)box(x+.69,1.65,z-.38+i*.36,.035,.68,.266,0x445861,windows)
+  box(x,1.13,z+.65,.88,2.06,.054,steel)
+  box(x,2.25,z+.71,1.1,.075,.298,steel)
+  for(const s of [-1,1])box(x+.555*s,1.598,z+.642,.15,.55,.036,0x44636f,windows)
   const drum=(y,h,r1,r2,c,m)=>add(new T.CylinderGeometry(r2,r1,h,8).rotateY(PI/8).translate(x,y,z),c,m)
-  drum((top+.85)/2,top-.85,.564,modern?.3:.497,wall,concrete)
+  drum((top+2.45)/2,top-2.45,.564,modern?.3:.497,wall,concrete)
   for(let i=0;i<(modern?3:2);i++){
     const r=modern?.55-.058*i:.567-.023*i
-    drum(1.09+i*.39,.115,r,modern?.54-.058*i:r-.008,modern?steel:signal)
+    drum(2.69+i*.39,.115,r,modern?.54-.058*i:r-.008,modern?steel:signal)
   }
   drum(top-.12,.217,.4,.742,steel)
   drum(top,.083,.786,.786,silver)

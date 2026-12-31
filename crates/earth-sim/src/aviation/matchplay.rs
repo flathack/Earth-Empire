@@ -46,7 +46,7 @@ enum Command {
 
 // The host checks the active map. No map extends beyond the largest terrain.
 fn valid(point: Point) -> bool {
-    point.into_iter().all(|n| n.abs() <= 512.)
+    point.into_iter().all(|n| n.abs() <= 1024.)
 }
 
 impl Wing {

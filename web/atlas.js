@@ -25,7 +25,7 @@ const colors=['#dad6c7','#cc8051','#ffcf49','#174129','#fff8de',null,null,null,'
 for(const [field,values,offset] of [['kind',types,0],['size',sizes,0],['seats',[1,2,3,4,5,6,7,8],1]]){
   values.forEach((value,i)=>fields[field].add(new Option(value,i+offset)))
 }
-for(const [key,fallback] of Object.entries({kind:1,size:2,seats:4,seed:42})){
+for(const [key,fallback] of Object.entries({kind:1,size:sizes.length-1,seats:4,seed:42})){
   const input=fields[key]
   input.value=query.get(key)??fallback
   if(!input.value||!input.validity.valid)input.value=fallback

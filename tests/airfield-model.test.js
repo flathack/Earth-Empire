@@ -27,8 +27,8 @@ test('both airfields fit the unrounded placement radius with bounded batches and
     assert.ok(triangles<6000&&batches<=8)
     assert.ok(relief.size>=2)
     const bounds=new Box3().setFromObject(field,true)
-    assert.ok(bounds.max.y>3&&bounds.max.y<4)
-    assert.equal(bounds.max.y>3.5,epoch>=12)
+    assert.ok(bounds.max.y>4.7&&bounds.max.y<5.6)
+    assert.equal(bounds.max.y>5,epoch>=12)
   }
   assert.equal(counts.size,2)
 })
@@ -56,4 +56,21 @@ test('selection follows both runway ends and leaves the apron unfilled',()=>{
   assert.ok(box.min.x< -10&&box.max.x>10)
   assert.ok(box.min.z< -3.2&&box.max.z>3.2)
   assert.equal(marker.geometry.parameters.shapes.holes.length,1)
+})
+
+test('tower entry and hangar rail clear standing adults on both runway layouts',()=>{
+  for(const epoch of [10,12])for(const extended of [false,true]){
+    const body=airfieldModel(0x4398cc,epoch,extended).getObjectByName('airfield-buildings')
+    const entry=[],rail=[]
+    for(const mesh of body.children){
+      const p=mesh.geometry.attributes.position
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),z=p.getZ(i)
+        if(Math.abs(Math.abs(x-1.48)-.44)<.001&&Math.abs(z+.273)<.001)entry.push(p.getY(i))
+        if(Math.abs(Math.abs(x+.68)-1.43)<.001&&Math.abs(z-.243)<.001)rail.push(p.getY(i))
+      }
+    }
+    assert.ok(Math.abs(Math.max(...entry)-Math.min(...entry)-2.06)<.001)
+    assert.ok(Math.abs(Math.min(...rail)-.12-2.4855)<.001)
+  }
 })

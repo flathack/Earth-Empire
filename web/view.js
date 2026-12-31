@@ -198,7 +198,7 @@ export async function view(canvas,map,onRecovered,measure){
       const {x,y,z}=node.position
       const width=(isDepot(e.type)||largeHall(e.type)?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
-      bar.position.set(x,y+(isWonder(e.type)?7:isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:figureTypes.has(e.type)&&!node.userData.rider?1.38:2.1),z)
+      bar.position.set(x,y+(isWonder(e.type)?7:e.type==='airfield'?5.8:isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:figureTypes.has(e.type)?(node.userData.rider?3.5:2.22):2.1),z)
       bar.scale.set(width,.16*scale,1)
       bar.updateMatrix()
       health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))
@@ -453,8 +453,6 @@ export async function view(canvas,map,onRecovered,measure){
         const node=animal?deer(e.type==='carcass'):
           specialModel(e,colors[e.owner],epoch??3,state.aviation)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
-        // Keep adult eye level below the house lintel, even for taller variants.
-        if(figureTypes.has(e.type)||animal)node.scale.multiplyScalar(.6)
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.heritage=heritage
         node.userData.owner=e.owner
@@ -802,7 +800,7 @@ export async function view(canvas,map,onRecovered,measure){
   }
   const pickSphere=new T.Sphere()
   const foot=new T.Vector3(),head=new T.Vector3(),nearest=new T.Vector3()
-  // Keep the smaller figures easy to select, including the space between
+  // Keep standing figures easy to select, including the space between
   // animated limbs. Real geometry and terrain occlusion always take priority.
   function nearbyFigure(limit){
     let best=.35**2,unit
@@ -811,7 +809,7 @@ export async function view(canvas,map,onRecovered,measure){
       foot.copy(n.position)
       foot.y+=.17
       head.copy(foot)
-      head.y+=n.userData.rider?1.52:1.04
+      head.y+=n.userData.rider?2.54:1.57
       const d=ray.ray.distanceSqToSegment(foot,head,nearest)
       if(d<best&&nearest.distanceTo(ray.ray.origin)<=limit){
         best=d

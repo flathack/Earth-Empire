@@ -91,5 +91,8 @@ fn harbor_approach_and_boat_route_for_each_start() {
             }
         }
     }
-    assert_eq!(tested, 600);
+    assert_eq!(
+        tested,
+        5 * (2 + 5 + 8) * earth_sim::terrain::terrain_size_count()
+    );
 }

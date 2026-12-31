@@ -139,3 +139,20 @@ for(const kind of ['barracks','archery'])test(kind+' fits its four-unit foundati
     assert.equal(model.scale.y,1)
   }
 })
+
+test('adult clearance under the rendered hall lintel after fitting each plot',()=>{
+  for(const kind of kinds)for(const epoch of [3,6,9,12]){
+    const model=lodgeModel(kind,house,0x4398cc,epoch)
+    fitTrainingGround(model,kind)
+    const hall=model.children[0],timber=hall.getObjectByName('Timber')
+    const p=timber.geometry.attributes.position
+    let underside=Infinity,post=Infinity
+    for(let i=0;i<p.count;i++){
+      const x=Math.abs(p.getX(i)),z=Math.abs(p.getZ(i)),y=p.getY(i)
+      if(Math.abs(x-2.94)<.001)underside=Math.min(underside,y*hall.scale.y)
+      if(Math.abs(y+.28)<.001&&z>2.9)post=Math.min(post,x*hall.scale.x)
+    }
+    assert.ok(underside>2.1&&underside<2.65,kind+' lintel '+underside)
+    assert.ok(post*2>=.9&&post*2<1.3,kind+' opening '+post*2)
+  }
+})

@@ -184,12 +184,46 @@ export function styledLodge(house,epoch=3){
   return styledHall(house,epochStyle(epoch))
 }
 
+// The shared hall has a 2.29 m lintel and 1.31 m clear width before
+// fitting. Keep the footprint and roof pitch, even for the smaller sheds.
+const fittedTimber=new WeakMap()
+function fitEntrance(hall,sx,sy,style){
+  const timber=hall.getObjectByName('Timber'),roof=hall.getObjectByName('Reed')
+  if(!timber||!roof)return
+  // Timber, masonry, industrial and modern halls use progressively
+  // taller wall plates. Only the walls grow, not the roof or foundation.
+  const clearance=[2.15,2.25,2.45,2.55][style]
+  const lift=clearance/sy-2.29
+  roof.position.y+=lift
+  const source=timber.geometry
+  if(!fittedTimber.has(source))fittedTimber.set(source,new Map())
+  const cache=fittedTimber.get(source),key=sx+':'+sy+':'+style
+  if(!cache.has(key)){
+    const fitted=source.clone(),p=fitted.attributes.position
+    for(let i=0;i<p.count;i++){
+      const y=p.getY(i),x=p.getX(i)
+      p.setY(i,y+lift*T.MathUtils.clamp((y-.35)/1.65,0,1))
+      // Taper the widening to zero at the corners and upper gable.
+      if(Math.abs(x)<2.55){
+        const width=Math.max(0,.46/sx-.655)
+        p.setX(i,x+Math.sign(x)*width*Math.min(1,Math.abs(x)/.65,(2.55-Math.abs(x))/1.55)*(1-T.MathUtils.smoothstep(y,2.66,4)))
+      }
+    }
+    fitted.computeVertexNormals()
+    fitted.computeBoundingBox()
+    fitted.computeBoundingSphere()
+    cache.set(key,fitted)
+  }
+  timber.geometry=cache.get(key)
+}
+
 export function lodgeModel(type,house,team,epoch=3){
   if(!['town','barracks','archery'].includes(type))throw Error('Unsupported lodge model')
   const style=epochStyle(epoch),root=new T.Group(),parts=[]
   if(type==='archery'){
     const shed=styledHall(house,style)
     shed.scale.set(.51,.52,.33)
+    fitEntrance(shed,.51*.96,.52*.96,style)
     shed.position.z=-1.05
     root.add(shed)
     const face=new T.CylinderGeometry(1,1,1,32).rotateX(Math.PI/2)
@@ -205,6 +239,8 @@ export function lodgeModel(type,house,team,epoch=3){
   }else{
     const hall=styledHall(house,style)
     hall.scale.setScalar(type==='town'?.86:.64)
+    const fit=type==='town'?.86:.64*.62
+    fitEntrance(hall,fit,fit,style)
     if(type==='barracks')hall.rotation.y=Math.PI/2
     root.add(hall)
     part(parts,rod,0x664627,2.4,2.45,2.4,.065,4.9,.065)

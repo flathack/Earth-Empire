@@ -73,6 +73,13 @@ function build(variant,style=0){
     const c=new T.Color(color===team?0xffffff:color).multiplyScalar(.885+.225*rand())
     const {position,uv}=g.attributes,rgb=[]
     g.translate(x,y,z)
+    // Raise the lintel and eaves together. Keep the stone plinth, roof pitch,
+    // ridge ornaments and ground-level props at their authored dimensions.
+    for(let i=0;i<position.count;i++){
+      const h=position.getY(i)
+      position.setY(i,h+.45*T.MathUtils.clamp((h-.32)/1.32,0,1))
+    }
+    g.computeVertexNormals()
     for(let i=0;i<position.count;i++){
       const glow=.59+.41*T.MathUtils.smoothstep(position.getY(i),0,.41)
       rgb.push(c.r*glow,c.g*glow,c.b*glow)
@@ -142,16 +149,16 @@ function build(variant,style=0){
   }
 
   // Recessed door and shutter, peg hinges and a striped cloth at the porch.
-  const entrance=variant===1 ? .269 : -.269,side=entrance<0?1:-1
-  panel(entrance,.942,.718,.774,1.671,.039,0x2a1812)
-  for(let i=0;i<7;i++)panel(entrance+(i-3)*.093,.924,.743,.087,1.568,.038,i%2?oak:0x98633d)
-  for(const s of [-1,1])beam([entrance+.392*s,.048,.766],[entrance+.392*s,1.809,.766],.063,bark)
+  const entrance=variant===1 ? .32 : -.32,side=entrance<0?1:-1
+  panel(entrance,.942,.718,.96,1.671,.039,0x2a1812)
+  for(let i=0;i<7;i++)panel(entrance+(i-3)*.12,.924,.743,.114,1.568,.038,i%2?oak:0x98633d)
+  for(const s of [-1,1])beam([entrance+.49*s,.048,.766],[entrance+.49*s,1.809,.766],.063,bark)
   for(const y of [.385,1.449]){
-    beam([entrance-.307,y,.781],[entrance+.308,y,.781],.035,bark)
-    for(const s of [-1,1])beam([entrance+s*.258,y,.774],[entrance+s*.258,y,.835],.015,0x31271b)
+    beam([entrance-.406,y,.781],[entrance+.406,y,.781],.035,bark)
+    for(const s of [-1,1])beam([entrance+s*.35,y,.774],[entrance+s*.35,y,.835],.015,0x31271b)
   }
   beam([entrance+.16,.93,.799],[entrance+.28,.93,.799],.026,0xd0a76c)
-  for(let i=0;i<3;i++)panel(entrance,.037,.903+i*.151,.796,.093,.149,oak)
+  for(let i=0;i<3;i++)panel(entrance,.037,.903+i*.151,.982,.093,.149,oak)
   panel(.499*side,1.172,.726,.405,.508,.054,0x251d16)
   for(let j=0;j<4;j++)panel((.339+j*.105)*side,1.17,.77,.069,.51,.027,oak)
   for(const y of [.899,1.435])beam([side*.232,y,.769],[side*.765,y,.769],.043,bark)

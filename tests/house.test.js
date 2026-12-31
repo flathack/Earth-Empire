@@ -11,7 +11,7 @@ test('three house variants stay grounded inside the 1.65 metre footprint',()=>{
     assert.equal(root.children.length,3)
     const box=new Box3().setFromObject(root)
     assert.ok(box.min.y<=0 && box.min.y>-.11)
-    assert.ok(box.max.y>2.9 && box.max.y<3.25)
+    assert.ok(box.max.y>3.35 && box.max.y<3.70)
     roofs.add(root.getObjectByName('reed').geometry)
     for(const mesh of root.children){
       assert.ok(mesh.castShadow&&mesh.receiveShadow)
@@ -36,4 +36,19 @@ test('construction and team dye do not affect other copies of a house',()=>{
   assert.equal(timber(a).position,timber(c).position)
   assert.equal(timber(a).color,timber(b).color)
   assert.notDeepEqual(timber(a).color.array,timber(c).color.array)
+})
+
+test('the seven front door boards span an adult-sized opening in each era',()=>{
+  for(const epoch of [3,6,9,12])for(const id of [0,1,2]){
+    const wood=houseModel(0x4398cc,id,epoch).getObjectByName('wood')
+    const p=wood.geometry.attributes.position
+    const xs=[],ys=[]
+    for(let i=0;i<p.count;i++)if(Math.abs(p.getZ(i)-.762)<.00001){
+      xs.push(p.getX(i))
+      ys.push(p.getY(i))
+    }
+    assert.equal(new Set(xs).size,14)
+    assert.ok(Math.max(...xs)-Math.min(...xs)>.82)
+    assert.ok(Math.max(...ys)-Math.min(...ys)>2)
+  }
 })

@@ -192,7 +192,21 @@ Die Tabelle zeigt das Verhalten der Rust-Regeln im Spiel. Sie bestätigt keine e
 
 ## Maßstab und Bauflächen
 
-Im Spiel erscheinen Menschen, Reiter und jagdbare Tiere mit 60 % ihrer bisherigen linearen Modellgröße. Das ändert die Proportionen zu Fenstern, Türen und Fahrzeugen. Die logischen Laufwege und Reichweiten bleiben erhalten. Die Zufallskartenauswahl beginnt bei 768 × 768 Welteinheiten. Die kleine Flusskarte und bereits konfigurierte Größen bleiben wählbar.
+Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Änderung](bilder/massstab-vorher.jpg) verkleinerte der Renderer die Figuren auf 60 %. [Dieselben vier Bürger am Wohnhaus](bilder/massstab-nachher.jpg) messen jetzt rund 1,65 bis 1,85 m bis zum Scheitel einschließlich Haaren und Kopfbedeckungen. Die Werte schwanken mit der Körperhaltung. Laufgeschwindigkeit und Reichweiten bleiben unverändert.
+
+| Geprüftes Modell | Maß nach dem Einpassen |
+| --- | --- |
+| Wohnhaus, drei Varianten in vier Baustilen | Türblatt 0,83 m breit und 2,02 m hoch |
+| Stadtzentrum, Kaserne und Schießplatz | Unterkante des Querbalkens über 2,10 m, freie Breite mindestens 0,90 m |
+| [Flugplatz](bilder/massstab-hangar.jpg), beide Baustile | Turmtür 0,88 × 2,06 m, Hangarschiene rund 2,49 m über dem Boden |
+
+Die [Übersicht](bilder/massstab-siedlung.jpg) und die Nahaufnahmen stammen aus einer festen Testszene im Spielrenderer. Mit `EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen, für den Flugplatz zusätzlich `SCALE_FIELD=1` setzen. Chromium 151 erreichte auf einer RTX 5070 Ti mit Vulkan bei 1920 × 1080 in der Wohnhausszene rund 60 FPS über je 60 Bildintervalle.
+
+**Neue Zufallskarten** starten im Raumdialog mit 2.048 m Kantenlänge. Die 4,19 km² umfassen auch Wasser und unbebaubares Gelände. Die acht kleineren Größen behalten ihre Kennungen. Bestehende Spielstände und die kleine Flusskarte behalten ihre Abmessungen. Die Wegsuche adressiert jetzt bis zu 1.048.576 Knoten eindeutig. Der Generator prüft nur benachbarte Flächen auf zu nahe Rohstoffvorkommen. Diese Suchzellen beeinflussen die freie Bauplatzwahl nicht.
+
+Auf der Ebene mit Seed 42 prüft `tests/generated-match.test.js` für acht Spieler in EE und AoC freie Haus- und Flugplatzpositionen jenseits der alten Grenze. Auf der Mittelmeerkarte prüft `MAP_SIZE=default` mit `tests/generated-match.mjs` zwei Browser, Forschung und Wiederbeitritt. Mit `FOREST_SIZE=8` und `tests/forest-large-live.mjs` erreichte die Beobachteransicht bei gleicher Hardware und Auflösung 60,3 FPS am Hain und 56,6 FPS in der Übersicht mit 7.225 gezeichneten von 8.560 Bäumen. Das ist eine Landschaftsmessung ohne große Schlacht.
+
+**Offen in #465** bleiben der Größenvergleich weiterer Gebäude, Fahrzeuge und Tiere sowie die Dimensionen für echte Flugbewegungen. Die Piste ist mit 20 × 1,6 m weiterhin verkürzt. Für ein größeres Flugfeld müssen Bauvorschau, freie Platzierung, Kollision, Flugmodelle und die Kompatibilität älterer Spielstände gemeinsam geprüft werden.
 
 Der [Flugplatz](luftfahrt.md) kombiniert in neuen Partien den festen Hangarbereich mit einer begehbaren, für Bebauung gesperrten Bahn. Die Prüfung in Rust verwendet den kürzesten Abstand zum Rechteck. Die Bauvorschau und der Server berücksichtigen den Streifen in beiden Baureihenfolgen. Auf generierten Karten prüfen sich überlappende Scheiben auch das Gelände unter den Bahnecken. An starkem Gefälle ist die ebene Gründung sichtbar. Die Flugplatzrichtung wird ab einem Zug von mehr als 0,25 Welteinheiten als `runway: { version: 1, yaw }` gespeichert. Der Winkel liegt im Bereich von −π bis π. Ein positiver Winkel dreht die lokale X-Achse in Richtung der negativen Z-Achse. Baupositionen ohne Richtungsangabe behalten die ursprüngliche Ausrichtung und das bisherige Speicherformat.
 

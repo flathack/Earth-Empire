@@ -2,6 +2,10 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+[Maßstab und Bauflächen](docs/bauen.md#maßstab-und-bauflächen) dokumentiert die Größenprüfung mit Bürgern, die angepassten Eingänge und die neue 2.048-Meter-Karte. Weitere Gebäude und die Flugplatzfläche bleiben in #465 offen.
+
+[Flugplatzaufträge](docs/luftfahrt.md) lassen sich mit Erstattung abbrechen (#464).
+
 Der [Vergleich von 18 Inselkarten](docs/ki.md#ergebnis-je-inselkarte-218) zeigt auf den zwölf zusätzlichen Karten gleich viele Mehrheiten für beide Startplätze in der Kontrollserie (#218).
 
 Bei den [Tonmeldungen](docs/ton.md#vorrang-bei-meldungen) haben Angriffswarnungen Vorrang vor Bau und Einheitenantworten. Das ruhige Profil enthält fünf deutsche Stimmen und zwei Musikstücke (#86, #463).

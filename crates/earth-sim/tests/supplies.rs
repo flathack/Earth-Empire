@@ -39,6 +39,11 @@ fn supplies_are_balanced_separated_and_on_the_right_surface() {
                             assert!((x - a).hypot(z - b) + radius(id as u32) <= 11.5);
                         }
                     }
+                    // Sweep in x. Beyond the largest possible combined radius
+                    // the squared distance check is guaranteed to pass.
+                    let mut sorted = rows.to_vec();
+                    sorted.sort_by(|a, b| a[1].total_cmp(&b[1]));
+                    let rows = &sorted;
                     for (i, &[id, x, z]) in rows.iter().enumerate() {
                         let r = radius(id as u32);
                         for (a, b) in [(0., 0.), (r, 0.), (-r, 0.), (0., r), (0., -r)] {
@@ -49,7 +54,10 @@ fn supplies_are_balanced_separated_and_on_the_right_surface() {
                                 rows[i]
                             );
                         }
-                        for &[k, a, b] in &rows[..i] {
+                        for &[k, a, b] in rows[..i].iter().rev() {
+                            if x - a > r + 3.25 {
+                                break;
+                            }
                             let min = r + radius(k as u32) + 0.25;
                             assert!(
                                 (x - a) * (x - a) + (z - b) * (z - b) >= min * min,

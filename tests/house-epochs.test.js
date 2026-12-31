@@ -54,7 +54,7 @@ test('houses get four distinct epoch styles for every variant',()=>{
       const box=new T.Box3().setFromObject(model)
       assert.ok(box.min.toArray().every(Number.isFinite)&&box.max.toArray().every(Number.isFinite))
       assert.ok(box.min.y<=0&&box.min.y>-.11)
-      assert.ok(box.max.y>3&&box.max.y<4)
+      assert.ok(box.max.y>3.45&&box.max.y<4.45)
       model.traverse(node=>{
         if(!node.isMesh)return
         assert.equal(node.castShadow,true)
