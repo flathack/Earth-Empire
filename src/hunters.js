@@ -1,7 +1,8 @@
 import {hunterOrder,hunters} from '../web/submarine.js'
 import {thirdWord} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
-import {boatPoint} from '../web/terrain-rules.js'
+import {validNavalCourse} from './transport.js'
+import {boatPoint,ferryBlock} from '../web/terrain-rules.js'
 import {population} from '../web/population.js'
 import {productionOrder} from '../web/production.js'
 import {enqueue} from './production.js'
@@ -12,9 +13,11 @@ export function quoteHunter(game,p,refit=false){
 
 export function orderHunter(game,owner,units,refit,batch){
   const [site]=units,p=game.players[owner]
-  if(game.submarines!==2||units.length!==1||site.type!=='navalYard'||site.buildLeft)return 'site'
+  if(![2,3].includes(game.submarines)||units.length!==1||site.type!=='navalYard'||site.buildLeft)return 'site'
   const quote=quoteHunter(game,p,refit)
   if(!quote)return 'epoch'
+  const blocked=!refit&&ferryBlock(game,site,true)
+  if(blocked)return blocked
   const kind=refit?'hunterRefit':'hunter'
   const queued=refit&&game.entities.some(e=>e.owner===owner&&e.queue?.some(job=>job.kind===kind))
   const places=refit?0:1,free=refit?0:population(game,owner).free
@@ -42,7 +45,7 @@ export function refitHunters(game,owner){
 }
 
 export function validHunters(game){
-  const enabled=game.submarines===2,pending=new Set()
+  const enabled=game.submarines>=2,pending=new Set()
   for(const p of game.players??[]){
     if(p?.hunterLevel!==undefined&&(!enabled||![1,2].includes(p.hunterLevel)||!quoteHunter(game,p)))return false
   }
@@ -58,7 +61,9 @@ export function validHunters(game){
       const a=e.order
       if(a&&!(a.type==='move'&&boatPoint(game.settings,a.x,a.z)||
         a.type==='attack'&&Number.isSafeInteger(a.target)&&a.target>0&&a.target!==e.id))return false
-      if(a?.path!==undefined&&(!Array.isArray(a.path)||!a.path.every(v=>v&&boatPoint(game.settings,v.x,v.z))))return false
+      if(game.submarines===3){
+        if(!validNavalCourse(game,e))return false
+      }else if(a?.path!==undefined&&(!Array.isArray(a.path)||!a.path.every(v=>v&&boatPoint(game.settings,v.x,v.z))))return false
     }
     for(const job of e.queue??[]){
       const refit=job?.kind==='hunterRefit'

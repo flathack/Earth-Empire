@@ -10,7 +10,7 @@ const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel
 
 const motor=boat=>boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter
 
-export function marineCommand(boats,cmd,target,s,revision=1,entities=[],transport=1,navy=1){
+export function marineCommand(boats,cmd,target,s,{fishing:revision=1,entities=[],transport,navy,submarines}={}){
   const {type,x,z}=cmd
   if(!boats.every(e=>e.type==='boat'))return 'unit'
   if(type==='unload'){
@@ -28,11 +28,11 @@ export function marineCommand(boats,cmd,target,s,revision=1,entities=[],transpor
     if(type==='stop'){orders.push(null);continue}
     const moving=type==='move',unload=type==='unload'
     const order=moving?{type,x,z}:{type,target:target.id,returning:unload||boat.load>=kernel.boat_capacity()}
-    if(boat.transport&&transport===6||boat.warRaft&&navy===3){
+    if(boat.transport&&transport===6||boat.warRaft&&navy===3||boat.hunter&&submarines===3){
       if(!moving)return 'unit'
       worldSize(s)
-      supplyPiers(entities,boat.owner,null,true)
-      const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,x,z))
+      supplyPiers(entities,boat.owner,null,true,boat.hunter)
+      const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,x,z,boat.hunter))
       if(!path)return 'water'
       Object.assign(order,{portX:x,portZ:z,path})
     }else if(revision>=(moving?2:3)&&isGenerated(s)&&motor(boat)){
@@ -57,12 +57,13 @@ export function sail(boat,to,reach,game){
   const order=boat.order
   let next=order?.path?.at(-1)
   const ferry=game.transport>=5&&boat.transport===true
-  if(boat.warRaft&&game.navy===3&&reach>0){
-    supplyPiers(game.entities,boat.owner,null,true)
+  const armed=boat.warRaft&&game.navy===3||boat.hunter&&game.submarines===3
+  if(armed&&reach>0){
+    supplyPiers(game.entities,boat.owner,null,true,boat.hunter)
     const stop=next??{x:order.portX,z:order.portZ}
     if(!order.path||Math.hypot(order.portX-to.x,order.portZ-to.z)>reach||
         !kernel.motor_leg_clear(boat.x,boat.z,stop.x,stop.z)){
-      const path=readTerrainPath(kernel.terrain_firing_path(boat.x,boat.z,to.x,to.z,reach))
+      const path=readTerrainPath(kernel.terrain_firing_path(boat.x,boat.z,to.x,to.z,reach,boat.hunter))
       if(!path){boat.order=null;return false}
       const [portX,portZ]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
       Object.assign(order,{portX,portZ,path})
@@ -71,12 +72,12 @@ export function sail(boat,to,reach,game){
     // Combat checks the actual distance to the live target every tick.
     to={x:order.portX,z:order.portZ}
     reach=0
-  }else if(ferry&&game.transport===6||boat.warRaft&&game.navy===3){
-    supplyPiers(game.entities,boat.owner,null,true)
+  }else if(ferry&&game.transport===6||armed){
+    supplyPiers(game.entities,boat.owner,null,true,boat.hunter)
     const stop=next??to
     if(!order.path||order.portX!==to.x||order.portZ!==to.z||
         !kernel.motor_leg_clear(boat.x,boat.z,stop.x,stop.z)){
-      const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,to.x,to.z))
+      const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,to.x,to.z,boat.hunter))
       if(!path){boat.order=null;return false}
       Object.assign(order,{portX:to.x,portZ:to.z,path})
       next=path.at(-1)

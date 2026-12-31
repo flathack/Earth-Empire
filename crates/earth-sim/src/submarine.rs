@@ -12,7 +12,7 @@ use crate::{
 /// and navigable water exit as a fishing dock.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn yard_available(revision: u32, epoch: u32, expansion: bool) -> bool {
-    matches!(revision, 1 | 2) && (10..=14 + u32::from(expansion)).contains(&epoch)
+    matches!(revision, 1..=3) && (10..=14 + u32::from(expansion)).contains(&epoch)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -326,7 +326,11 @@ mod tests {
                     (10..=14).contains(&epoch) || epoch == 15 && expansion
                 );
                 assert!(!yard_available(0, epoch, expansion));
-                assert!(!yard_available(3, epoch, expansion));
+                assert_eq!(
+                    yard_available(3, epoch, expansion),
+                    yard_available(2, epoch, expansion)
+                );
+                assert!(!yard_available(4, epoch, expansion));
             }
         }
         assert!(!crate::victory::sustains_side(65, false));

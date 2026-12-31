@@ -18,8 +18,9 @@ page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
 }))
 await page.addInitScript(installPilot)
 const send=cmd=>page.evaluate(cmd=>window.play([cmd]),cmd)
-const warship=!!process.env.WARSHIP
-const ship=()=>game.entities.find(e=>warship?e.warRaft:e.transport)
+const hunter=!!process.env.HUNTER,warship=hunter||!!process.env.WARSHIP
+const site=hunter?'navalYard':'dock'
+const ship=()=>game.entities.find(e=>hunter?e.hunter:warship?e.warRaft:e.transport)
 const worker=()=>game.entities.find(e=>e.id===3)
 const snap=phase=>page.screenshot({path:dir+'/'+phase+'.jpg',quality:90})
 async function wait(condition){
@@ -37,22 +38,23 @@ try{
   await page.goto(url+'/?room=coastal-'+Date.now()+'&profile='+profile+
     '&mapType=generated&terrainKind=1&mapSize=2&seed=42&speed=2'+(warship?'&stock=deathmatch&startEpoch=13':''))
   await wait(()=>game?.tick>0)
-  await send({type:'build',ids:[3],kind:'dock',x:-52.65,z:4.78})
-  const dock=()=>game.entities.find(e=>e.type==='dock')
+  await send({type:'build',ids:[3],kind:site,x:-52.65,z:4.78})
+  const dock=()=>game.entities.find(e=>e.type===site)
   await wait(()=>dock()&&!dock().buildLeft)
-  await send({type:'train',ids:[dock().id],kind:warship?'warRaft':'transport'})
+  await send({type:'train',ids:[dock().id],kind:hunter?'hunter':warship?'warRaft':'transport'})
   await wait(()=>ship())
   if(warship){
     assert.ok(Math.hypot(ship().x-dock().x,ship().z-dock().z)>5)
-    await send({type:'move',ids:[ship().id],x:-27,z:34})
+    const x=hunter?-28:-27
+    await send({type:'move',ids:[ship().id],x,z:34})
     await wait(()=>ship().order?.path?.length>0)
     const count=ship().order.path.length
-    await snap('warship-'+profile)
+    await snap((hunter?'hunter-':'warship-')+profile)
     await page.reload()
     await page.locator('#status').getByText(/online/).waitFor()
-    await wait(()=>!ship()?.order&&ship()?.x===-27&&ship().z===34)
+    await wait(()=>!ship()?.order&&ship()?.x===x&&ship().z===34)
     assert.deepEqual(errors,[])
-    console.log(profile,'warship arrived after reconnect',count,'waypoints at capture')
+    console.log(profile,hunter?'hunter':'warship','arrived after reconnect',count,'waypoints at capture')
   }else{
     await send({type:'board',ids:[3],target:ship().id})
     await wait(()=>ship().passengers.length===1)

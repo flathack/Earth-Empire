@@ -67,9 +67,10 @@ function resolve(game,site,tag,moves,worker){
     rows[n++]=point.z
     rows[n++]=tag>=2?0:footprint(e)
   }
-  if(tag===3&&game.transport===6||tag===4&&game.navy===3&&site.type==='dock'){
-    supplyPiers(game.entities,site.owner,site,true)
-    return kernel.production_tick(14,1,site.x,site.z,footprint(site),false,true,n/3)
+  const hunter=tag===4&&game.submarines===3&&site.type==='navalYard'
+  if(hunter||tag===3&&game.transport===6||tag===4&&game.navy===3&&site.type==='dock'){
+    supplyPiers(game.entities,site.owner,site,true,hunter)
+    return kernel.production_tick(hunter?15:14,1,site.x,site.z,footprint(site),false,true,n/3)
   }
   const motor=tag===2&&generated&&game.fishing>=3&&game.players[site.owner].boatLevel>=3
   if(motor&&game.fishing>=5)supplyPiers(game.entities,site.owner)

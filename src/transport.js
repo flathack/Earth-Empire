@@ -94,7 +94,14 @@ function validLanding(game,ship){
 
 // Dynamic piers may have changed since the last tick. Navigation checks those
 // again before advancing. The static terrain and the stored endpoint must agree.
-export function validCourse(game,ship,to,wide=game.transport===6){
+export function validNavalCourse(game,ship){
+  if(!ship.order)return true
+  const {portX,portZ,path,type}=ship.order
+  if(type==='attack'&&path===undefined)return portX===undefined&&portZ===undefined
+  return validCourse(game,ship,type==='move'?ship.order:{x:portX,z:portZ},true)
+}
+
+function validCourse(game,ship,to,wide=game.transport===6){
   const {portX,portZ,path}=ship.order
   const s=game.settings
   if(!Number.isFinite(to.x)||!Number.isFinite(to.z)||!boatPoint(s,to.x,to.z))return false
@@ -110,7 +117,7 @@ export function validCourse(game,ship,to,wide=game.transport===6){
   for(let i=path.length-1;i>=-1;i--){
     const dest=i<0?to:path[i]
     if(!Number.isFinite(dest?.x)||!Number.isFinite(dest?.z)||
-      !(wide?kernel.terrain_ferry_leg(from.x,from.z,dest.x,dest.z):kernel.terrain_segment(from.x,from.z,dest.x,dest.z,true)))return false
+      !(wide?kernel.terrain_ferry_leg(from.x,from.z,dest.x,dest.z,ship.hunter):kernel.terrain_segment(from.x,from.z,dest.x,dest.z,true)))return false
     from=dest
   }
   return true

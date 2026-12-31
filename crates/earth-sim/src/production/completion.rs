@@ -71,6 +71,9 @@ impl Site<'_> {
 
     fn launch(&self, job: Job, piers: &[Obstacle]) -> Option<Point> {
         let p = match self.terrain {
+            Some(t) if job == Job::Warship && !piers.is_empty() => {
+                t.hull_berth(crate::terrain::travel::Lane::Hunter, self.center, piers)?
+            }
             Some(t) if job == Job::Ferry && !piers.is_empty() => {
                 t.ferry_berth(self.center, piers)?
             }
@@ -213,10 +216,12 @@ mod wasm {
                     10 => Job::Upgrade,
                     11 => Job::HunterRefit,
                     12 => Job::MotorBoat,
-                    13 | 14 => {
+                    13..=15 => {
                         return crate::terrain::wasm::with_piers(true, |piers| {
                             site.launch(
-                                if tag == 14 {
+                                if tag == 15 {
+                                    Job::Warship
+                                } else if tag == 14 {
                                     Job::Ferry
                                 } else {
                                     Job::MotorBoat

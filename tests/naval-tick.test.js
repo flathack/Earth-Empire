@@ -145,3 +145,19 @@ test('coastal pursuit stops in firing range of a shallow target',()=>{
   assert.equal(attacker.shot?.target,target.id)
   assert.ok(Math.hypot(attacker.x-target.x,attacker.z-target.z)<=frigates[7].range)
 })
+
+test('a coastal hunter closes on a shallow contact from its own lane',()=>{
+  const {game,attacker,target,step}=duel(submerged[0],civilian)
+  Object.assign(game.settings,{mapType:'generated',terrainVersion:4,terrainKind:1,mapSize:2,mapPlayers:2,seed:42})
+  game.submarines=3
+  game.navy=3
+  Object.assign(attacker,{x:-47.15,z:4.78})
+  Object.assign(target,{x:-33,z:29})
+  step()
+  assert.ok(Array.isArray(attacker.order?.path))
+  const {portX,portZ}=attacker.order
+  assert.ok(Math.hypot(portX-target.x,portZ-target.z)>0)
+  for(let i=0;i<500&&!attacker.shot;i++)step()
+  assert.equal(attacker.shot?.target,target.id)
+  assert.ok(Math.hypot(attacker.x-target.x,attacker.z-target.z)<=hunters[0].range)
+})

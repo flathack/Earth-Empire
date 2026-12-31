@@ -53,7 +53,7 @@ export function refitFleet(game,owner,tag=finish.fleet){
       const order=ship.order
       if(level===3&&game.fishing>=3&&order){
         if(order.type==='move'){
-          if(marineCommand([ship],order,null,game.settings,game.fishing,game.entities))ship.order=null
+          if(marineCommand([ship],order,null,game.settings,game))ship.order=null
         }else{
           delete order.path
           delete order.portX

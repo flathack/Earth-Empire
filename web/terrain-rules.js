@@ -35,7 +35,7 @@ export function boatPoint(s,x,z){
 }
 // Upload only owned structures. An order refusal or a detour must not disclose
 // enemy construction in the fog. The preview also includes the proposed dock.
-export function supplyPiers(entities,owner,preview,ferry=false){
+export function supplyPiers(entities,owner,preview,ferry=false,hunter=false){
   const sites=entities.filter(e=>e.owner===owner&&e.hp&&(e.type==='dock'||e.type==='navalYard'))
   if(preview&&!sites.includes(preview))sites.push(preview)
   const ptr=kernel.terrain_piers(sites.length)
@@ -44,14 +44,15 @@ export function supplyPiers(entities,owner,preview,ferry=false){
     rows[2*i]=site.x
     rows[2*i+1]=site.z
   }
-  kernel.terrain_prepare_piers(ferry)
+  kernel.terrain_prepare_piers(ferry,hunter)
 }
 
 export function ferryBlock(game,site,armed=false){
-  if(armed?game.navy!==3:game.transport!==6)return
+  const hunter=site.type==='navalYard'
+  if(hunter?game.submarines!==3:armed?game.navy!==3:game.transport!==6)return
   worldSize(game.settings)
-  supplyPiers(game.entities,site.owner,site,true)
-  if(!kernel.terrain_ferry_berth(site.x,site.z))return armed?'warshipBerth':'ferryBerth'
+  supplyPiers(game.entities,site.owner,site,true,hunter)
+  if(!kernel.terrain_ferry_berth(site.x,site.z,hunter))return hunter?'hunterBerth':armed?'warshipBerth':'ferryBerth'
 }
 
 export function lacksMotorBerth(game,site,owner=site.owner){

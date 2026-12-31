@@ -61,25 +61,28 @@ function measure(k=window.sim){
   }
   const width=k.terrain_open_revision(6,8,2,42,4)
   k.terrain_piers(0)
-  k.terrain_prepare_piers(true)
-  const times=[]
-  let ferry
-  for(let i=0;i<11;i++){
-    const before=performance.now()
-    const n=k.terrain_ferry_path(-width*.48,0,-width*.145,0)
-    times.push(performance.now()-before)
-    if(n<1)throw Error('missing ferry route')
-    const p=Array.from(new Float64Array(k.memory.buffer,k.terrain_waypoints(),2*n))
-    if(ferry&&JSON.stringify(ferry)!==JSON.stringify(p))throw Error('ferry cache')
-    ferry=p
-  }
-  let x=-width*.48,z=0
-  for(let j=ferry.length-2;j>=-2;j-=2){
-    const u=j<0?-width*.145:ferry[j],v=j<0?0:ferry[j+1]
-    if(!k.terrain_ferry_leg(x,z,u,v))throw Error('unsafe ferry leg')
-    x=u;z=v
-  }
-  return {rows,detour,trips,times,ferry}
+  const routes=[false,true].map(hunter=>{
+    k.terrain_prepare_piers(true,hunter)
+    const times=[]
+    let path
+    for(let i=0;i<11;i++){
+      const before=performance.now()
+      const n=k.terrain_ferry_path(-width*.48,0,-width*.145,0,hunter)
+      times.push(performance.now()-before)
+      if(n<1)throw Error('missing coastal route')
+      const p=Array.from(new Float64Array(k.memory.buffer,k.terrain_waypoints(),2*n))
+      if(path&&JSON.stringify(path)!==JSON.stringify(p))throw Error('path cache')
+      path=p
+    }
+    let x=-width*.48,z=0
+    for(let j=path.length-2;j>=-2;j-=2){
+      const u=j<0?-width*.145:path[j],v=j<0?0:path[j+1]
+      if(!k.terrain_ferry_leg(x,z,u,v,hunter))throw Error('unsafe path leg')
+      x=u;z=v
+    }
+    return {path,times}
+  })
+  return {rows,detour,trips,routes}
 }
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
 try{
@@ -87,17 +90,19 @@ try{
   const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
   await page.goto(origin+'/health')
   await page.evaluate(async()=>{window.sim=(await import('/kernel.js')).kernel})
-  const {rows,detour,trips,times,ferry}=await page.evaluate(measure)
+  const {rows,detour,trips,routes}=await page.evaluate(measure)
   const host=measure(kernel)
   for(const [i,{width,cold,median,path}] of rows.entries()){
     assert.equal(width,[208,2048][i])
     assert.deepEqual(path,host.rows[i].path)
     console.log(browser.version(),{width,turns:path.length/2,cold,median})
   }
-  assert.deepEqual(ferry,host.ferry)
-  const cold=times.shift()
-  times.sort((a,b)=>a-b)
-  console.log({ferryTurns:ferry.length/2,cold,median:(times[4]+times[5])/2})
+  for(const [i,{path,times}] of routes.entries()){
+    assert.deepEqual(path,host.routes[i].path)
+    const cold=times.shift()
+    times.sort((a,b)=>a-b)
+    console.log({hull:i?'hunter':'ferry',turns:path.length/2,cold,median:(times[4]+times[5])/2})
+  }
   assert.deepEqual(detour,host.detour)
   assert.deepEqual(trips.map(t=>[t.sx,t.sz]),host.trips.map(t=>[t.sx,t.sz]))
   console.log({pierTurns:detour.length/2,continental:trips.length,totalMs:trips.reduce((v,t)=>v+t.ms,0)})

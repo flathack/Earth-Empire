@@ -33,6 +33,7 @@ const english={
   'Ufer anklicken · Esc zum Abbrechen':'Click the shore · Esc to cancel',
   'Fischerboot aufwerten':'Upgrade fishing boat','Fischerboot':'Fishing boat','Fischgrund':'Fishing ground','Hafen':'Dock',
   'Wartet auf Hafen':'Waiting for dock','Fischfang':'Fishing','Ladung':'Cargo','Rückfahrt':'Returning to dock',
+  'Kein Platz für ein U-Boot an dieser Werft':'No submarine berth at this yard',
   'Kein Kriegsschiffliegeplatz an diesem Hafen':'No warship berth at this dock',
   'Kein Transportliegeplatz an diesem Hafen':'No transport berth at this dock',
   'Kein Motorboot-Liegeplatz an diesem Hafen':'No motorboat berth at this dock',

@@ -236,7 +236,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
       // are known to be visible. Never edit the simulation or replay.
       // A detector can disappear between fog updates and a broadcast.
       const aiming = e.order?.target!==undefined&&
-        (e.order.engage||game.submarines===2&&e.order.type==='attack'||
+        (e.order.engage||game.submarines>=2&&e.order.type==='attack'||
           e.order.type==='invoke'&&targetedSpell(game,e.order.kind))
       // Clients need the destination and queued commands, not the server's
       // reverse path stack. Keep ship landings and older small maps intact.

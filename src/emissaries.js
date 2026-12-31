@@ -34,7 +34,7 @@ function detectedByFleet(fleet,target){
 // detection between two actors in the same tick. Never cache across attacks.
 export function concealed(game,viewer,target,detect){
   if(!target||target.owner===viewer)return false
-  if(target.hunter&&game.submarines===2){
+  if(target.hunter&&game.submarines>=2){
     if(viewer===undefined)return true
     if(mutual(game,viewer,target.owner))return false
     return !(detect?detect(target):detectedByFleet(sonar(game,viewer),target))
@@ -66,7 +66,7 @@ export function detectors(game,viewer,width){
   return (target,radius)=>{
     // Each hull and watchtower has its own sight. Keep the shared
     // fixed-radius camouflage index intact when contacts alternate.
-    if(target.hunter&&game.submarines===2)return detectedByFleet(fleet??=[...sonar(game,viewer)],target)
+    if(target.hunter&&game.submarines>=2)return detectedByFleet(fleet??=[...sonar(game,viewer)],target)
     if(loaded!==radius){
       kernel.detection_reset(width)
       for(const e of game.entities){

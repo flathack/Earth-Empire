@@ -159,7 +159,7 @@ Object.assign(names,lang==='de'?{wall:'Mauer',gate:'Tor',tower:'Wachturm'}:{wall
 names.airfield=lang==='de'?'Flugplatz':'Airfield'
 const airfieldHint=lang==='de'?'Auf freiem Land bauen · Flugzeuge noch nicht verfügbar':'Build on open land · Aircraft not yet available'
 names.navalYard=lang==='de'?'Marinewerft':'Naval yard'
-const yardStatus=revision=>revision===2?t('U-Boote bauen und aufwerten'):t('U-Boote noch nicht verfügbar')
+const yardStatus=revision=>revision>=2?t('U-Boote bauen und aufwerten'):t('U-Boote noch nicht verfügbar')
 const yardHint=revision=>t('Am Ufer mit freier Ausfahrt bauen')+' · '+yardStatus(revision)
 names.stable=lang==='de'?'Stall':'Stable'
 names.siege=lang==='de'?'Belagerungswerkstatt':'Siege Workshop'
@@ -185,6 +185,7 @@ const errors={
   towerReach:lang==='de'?'Freie Fläche bis 4 m vom Turm wählen':'Choose clear ground within 4 m of the tower',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
   berth:'Kein Motorboot-Liegeplatz an diesem Hafen',
+  hunterBerth:'Kein Platz für ein U-Boot an dieser Werft',
   warshipBerth:'Kein Kriegsschiffliegeplatz an diesem Hafen',
   ferryBerth:'Kein Transportliegeplatz an diesem Hafen',
   berthQueue:'Zuerst Fischerboote an Häfen ohne Motorboot-Liegeplatz fertigstellen oder abbrechen',
@@ -784,10 +785,10 @@ function refresh(){
   const mobile=units.length&&units.every(e=>e.owner===player&&['villager','soldier','priest','prophet'].includes(e.type))
   const choice=selectedFormation(units)
   const behaviour=game.movement>=8&&mobile?selectedBehaviour(units):null
-  const upgradingHunters=game.submarines===2&&e?.type==='navalYard'&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='hunterRefit'))
+  const upgradingHunters=game.submarines>=2&&e?.type==='navalYard'&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='hunterRefit'))
   const upgradingFleet=game.navy>=2&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='frigateRefit'))
   const upgradingFerry=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='ferryRefit'))
-  const warTrain=e?.type==='dock'&&ferryBlock(game,e,true)
+  const warTrain=(e?.type==='dock'||e?.type==='navalYard')&&ferryBlock(game,e,true)
   const ferryTrain=e?.type==='dock'&&ferryBlock(game,e)
   const motorTrain=e?.type==='dock'&&motorOrderBlock(game,player,e,false)
   const motorRefit=e?.type==='dock'&&motorOrderBlock(game,player,e,true)
@@ -1070,7 +1071,7 @@ function refresh(){
     }
     refreshInvocations(p,e)
   }
-  if(e.type==='navalYard'&&game.submarines===2){
+  if(e.type==='navalYard'&&game.submarines>=2){
     for(const upgrade of [false,true]){
       const quote=hunterOrder(game.settings.profile,p.epoch,hunterRank,upgrade,thirdWord(p.civilization?.mask))
       if(!quote)continue
@@ -1082,7 +1083,7 @@ function refresh(){
         ()=>send(upgrade?'upgrade':'train',{kind:'hunter'}),id)
       button.dataset.unit=upgrade?'hunterRefit':'hunter'
       button.dataset.hunterLevel=rank
-      offerOrder(button,price,shipHelp({...hunterStatsFor(p,rank),hp},ticks),upgrade?0:1,upgrade&&upgradingHunters)
+      offerOrder(button,price,shipHelp({...hunterStatsFor(p,rank),hp},ticks),upgrade?0:1,upgrade&&upgradingHunters,!upgrade&&warTrain)
     }
   }
   if(e.type==='dock'){

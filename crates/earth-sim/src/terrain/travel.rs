@@ -26,7 +26,10 @@ impl Terrain {
     }
 
     pub(crate) fn ship_obstacles(&self, dock: Point, out: &mut Vec<Obstacle>, ferry: bool) {
-        let turn = if ferry { FERRY_TURN } else { TURN };
+        self.lane_obstacles(dock, out, if ferry { Lane::Ferry } else { Lane::Motor });
+    }
+    pub(crate) fn lane_obstacles(&self, dock: Point, out: &mut Vec<Obstacle>, lane: Lane) {
+        let turn = lane.turn();
         let Some([x, z]) = self.landing(dock) else {
             return;
         };
@@ -63,13 +66,34 @@ pub(crate) fn motor_clear(a: Point, b: Point, piers: &[Obstacle]) -> bool {
     })
 }
 #[derive(Clone, Copy, PartialEq)]
-enum Lane {
+pub(crate) enum Lane {
     Land,
     Water,
     Motor,
     Ferry,
+    Hunter,
 }
 impl Lane {
+    // All three hunter models fit a 1.801 m radius and 0.489 m half-beam.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn hull(hunter: bool) -> Self {
+        if hunter { Self::Hunter } else { Self::Ferry }
+    }
+    fn turn(self) -> f64 {
+        match self {
+            Self::Hunter => 2.,
+            Self::Ferry => FERRY_TURN,
+            Self::Motor => TURN,
+            _ => unreachable!(),
+        }
+    }
+    fn beam(self) -> f64 {
+        match self {
+            Self::Hunter => 0.60,
+            Self::Ferry => FERRY_BEAM,
+            _ => unreachable!(),
+        }
+    }
     fn ordinary(water: bool) -> Self {
         if water { Self::Water } else { Self::Land }
     }
@@ -137,7 +161,7 @@ struct Slice {
 #[derive(Debug, Default)]
 pub(super) struct Edges {
     key: Option<(Kind, f64, Vec<Point>)>,
-    layers: [Vec<(u8, u8)>; 4],
+    layers: [Vec<(u8, u8)>; 5],
     pending: Vec<Frontier>,
 }
 
@@ -164,7 +188,7 @@ impl Terrain {
     /// centres have a 1 m margin. Motors need extra room at map edges.
     fn uniform_surface(&self, [x, z]: Point, lane: Lane) -> bool {
         let water = lane != Lane::Land;
-        let span = if lane == Lane::Ferry {
+        let span = if matches!(lane, Lane::Ferry | Lane::Hunter) {
             if x.abs().max(z.abs()) + 2. + FERRY_TURN > self.width / 2. {
                 return false;
             }
@@ -319,28 +343,50 @@ impl Terrain {
     }
 
     pub(crate) fn ferry_turn(&self, p: Point) -> bool {
-        self.surface(p, FERRY_TURN, true) && self.surface(p, FERRY_BEAM, true)
+        self.hull_turn(p, Lane::Ferry)
     }
-
+    #[cfg(test)]
     pub(crate) fn ferry_leg(&self, a: Point, b: Point) -> bool {
-        self.ferry_turn(b) && self.interior(a, b, FERRY_BEAM, true)
+        self.hull_leg(a, b, Lane::Ferry)
+    }
+    pub fn ferry_route(&self, start: Point, end: Point, piers: &[Obstacle]) -> Option<Vec<Point>> {
+        self.hull_route(Lane::Ferry, start, end, piers)
+    }
+    pub fn ferry_berth(&self, dock: Point, piers: &[Obstacle]) -> Option<Point> {
+        self.hull_berth(Lane::Ferry, dock, piers)
     }
 
-    pub fn ferry_route(&self, start: Point, end: Point, piers: &[Obstacle]) -> Option<Vec<Point>> {
+    fn hull_turn(&self, p: Point, lane: Lane) -> bool {
+        self.surface(p, lane.turn(), true) && self.surface(p, lane.beam(), true)
+    }
+
+    pub(crate) fn hull_leg(&self, a: Point, b: Point, lane: Lane) -> bool {
+        self.hull_turn(b, lane) && self.interior(a, b, lane.beam(), true)
+    }
+
+    pub(crate) fn hull_route(
+        &self,
+        lane: Lane,
+        start: Point,
+        end: Point,
+        piers: &[Obstacle],
+    ) -> Option<Vec<Point>> {
         if !self.surface(start, 0.4, true)
-            || !self.ferry_turn(end)
+            || !self.hull_turn(end, lane)
             || !clear(end, end, piers, false)
         {
             return None;
         }
-        self.route(start, end, Lane::Ferry, piers, &[end], None)
+        self.route(start, end, lane, piers, &[end], None)
             .map(|p| p.0)
     }
 
     // A shallow target need not admit the attacking hull. Prefer the shortest
     // approach, then search all safe firing positions in a single traversal.
-    pub fn firing_route(
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn firing_route(
         &self,
+        lane: Lane,
         start: Point,
         target: Point,
         reach: f64,
@@ -365,13 +411,13 @@ impl Terrain {
         ];
         if clear(direct, direct, piers, false)
             && motor_clear(start, direct, piers)
-            && self.ferry_leg(start, direct)
+            && self.hull_leg(start, direct, lane)
         {
             return Some((vec![], direct));
         }
         let mut stops = vec![];
         let mut add = |p| {
-            if self.ferry_turn(p) && clear(p, p, piers, false) {
+            if self.hull_turn(p, lane) && clear(p, p, piers, false) {
                 stops.push(p)
             }
         };
@@ -385,10 +431,10 @@ impl Terrain {
                 }
             }
         }
-        self.route(start, target, Lane::Ferry, piers, &stops, None)
+        self.route(start, target, lane, piers, &stops, None)
     }
 
-    pub fn ferry_berth(&self, dock: Point, piers: &[Obstacle]) -> Option<Point> {
+    pub(crate) fn hull_berth(&self, lane: Lane, dock: Point, piers: &[Obstacle]) -> Option<Point> {
         let [x, z] = self.landing(dock)?;
         let (u, v) = ((x - dock[0]) / 3.5, (z - dock[1]) / 3.5);
         // Keep the staging point within the six-metre transfer radius.
@@ -404,7 +450,7 @@ impl Terrain {
                     dock[1] + v * along + u * side,
                 ];
                 if clear(p, p, piers, false)
-                    && self.ferry_turn(p)
+                    && self.hull_turn(p, lane)
                     && self.interior([x, z], p, 0.4, true)
                 {
                     return Some(p);
@@ -602,10 +648,10 @@ impl Terrain {
         });
         let water = lane != Lane::Land;
         let motor = lane == Lane::Motor;
-        let ferry = lane == Lane::Ferry;
+        let hull = matches!(lane, Lane::Ferry | Lane::Hunter);
         let legal = |a, b| {
-            if ferry {
-                motor_clear(a, b, blocks) && self.ferry_leg(a, b)
+            if hull {
+                motor_clear(a, b, blocks) && self.hull_leg(a, b, lane)
             } else if motor {
                 motor_clear(a, b, blocks) && self.turn_clear(b) && self.motor_leg(a, b)
             } else {
@@ -704,7 +750,7 @@ impl Terrain {
                     continue;
                 }
                 let b = at(x, z);
-                if !(if motor || ferry {
+                if !(if motor || hull {
                     motor_clear(a, b, nearby)
                 } else {
                     clear(a, b, nearby, false)
@@ -722,8 +768,8 @@ impl Terrain {
                     if edge.0 & bit == 0 {
                         edge.0 |= bit;
                         // Every queued point has passed its full surface check.
-                        let pass = if ferry {
-                            self.ferry_leg(a, b)
+                        let pass = if hull {
+                            self.hull_leg(a, b, lane)
                         } else if motor {
                             self.turn_clear(b) && self.interior(a, b, BEAM, true)
                         } else {
@@ -822,12 +868,44 @@ mod tests {
     }
 
     #[test]
+    fn hunters_use_their_own_coastal_clearance_and_edge_cache() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let dock = [-52.65, 4.78];
+        let mut piers = vec![];
+        map.lane_obstacles(dock, &mut piers, Lane::Hunter);
+        let start = map.hull_berth(Lane::Hunter, dock, &piers).unwrap();
+        assert_eq!(
+            map.hull_route(Lane::Hunter, start, map.landing(dock).unwrap(), &piers),
+            None
+        );
+        let end = [-28., 34.];
+        assert!(!map.ferry_turn(end));
+        let path = map.hull_route(Lane::Hunter, start, end, &piers).unwrap();
+        assert!(!path.is_empty());
+        let mut a = start;
+        for b in path.iter().rev().copied().chain([end]) {
+            assert!(map.hull_leg(a, b, Lane::Hunter) && clear(a, b, &piers, false));
+            a = b;
+        }
+        let _ = map.ferry_route(start, [-27., 34.], &piers).unwrap();
+        assert_eq!(map.hull_route(Lane::Hunter, start, end, &piers), Some(path));
+        let target = [-33., 29.];
+        let (_, goal) = map
+            .firing_route(Lane::Hunter, start, target, 6., &piers)
+            .unwrap();
+        assert!(map.hull_turn(goal, Lane::Hunter));
+        assert!((goal[0] - target[0]).hypot(goal[1] - target[1]) <= 6.);
+    }
+
+    #[test]
     fn warship_routes_around_a_pier_to_firing_range() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();
         let start = [-46.9, 4.03];
         let target = [27., -34.];
         let piers = [[-10., -15., 4.]];
-        let (path, goal) = map.firing_route(start, target, 3., &piers).unwrap();
+        let (path, goal) = map
+            .firing_route(Lane::Ferry, start, target, 3., &piers)
+            .unwrap();
         assert!(!path.is_empty());
         assert!((goal[0] - target[0]).hypot(goal[1] - target[1]) <= 3.);
         let mut a = start;
@@ -835,11 +913,20 @@ mod tests {
             assert!(map.ferry_leg(a, b) && clear(a, b, &piers, false));
             a = b;
         }
-        assert!(map.firing_route(start, target, f64::NAN, &[]).is_none());
+        assert!(
+            map.firing_route(Lane::Ferry, start, target, f64::NAN, &[])
+                .is_none()
+        );
         // A newly built pier covers both the start and every firing position.
         assert!(
-            map.firing_route(start, [-43., 4.03], 3., &[[start[0], start[1], 7.]])
-                .is_none()
+            map.firing_route(
+                Lane::Ferry,
+                start,
+                [-43., 4.03],
+                3.,
+                &[[start[0], start[1], 7.]]
+            )
+            .is_none()
         );
     }
 
@@ -928,7 +1015,13 @@ mod tests {
                     let n = (map.width / 2.) as usize;
                     for i in (0..n * n).step_by((n * n / 64) + 1) {
                         let a = [i % n, i / n].map(|v| 2. * v as f64 + 1. - map.width / 2.);
-                        for lane in [Lane::Land, Lane::Water, Lane::Motor, Lane::Ferry] {
+                        for lane in [
+                            Lane::Land,
+                            Lane::Water,
+                            Lane::Motor,
+                            Lane::Ferry,
+                            Lane::Hunter,
+                        ] {
                             if !map.uniform_surface(a, lane) {
                                 continue;
                             }
@@ -936,8 +1029,8 @@ mod tests {
                                 let b = [a[0] + 2. * dx, a[1] + 2. * dz];
                                 if b.iter().all(|v| v.abs() < map.width / 2.) {
                                     assert!(
-                                        if lane == Lane::Ferry {
-                                            map.ferry_leg(a, b)
+                                        if matches!(lane, Lane::Ferry | Lane::Hunter) {
+                                            map.hull_leg(a, b, lane)
                                         } else if lane == Lane::Motor {
                                             map.turn_clear(b) && map.motor_leg(a, b)
                                         } else {
