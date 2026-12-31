@@ -416,17 +416,24 @@ pub(crate) mod wasm {
         ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.surface([x, z], r, water)))
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_runway(x: f64, z: f64, yaw: f64) -> bool {
+    pub extern "C" fn terrain_runway(x: f64, z: f64, yaw: f64, revision: u32) -> bool {
         if !yaw.is_finite() || yaw.abs() > std::f64::consts::PI {
             return false;
         }
         let (s, c) = yaw.sin_cos();
-        // One disc covers each metre of the 1.6-wide strip, including corners.
+        // Cover the full width, including the outermost corners. Preserve
+        // the single row of samples used by older saves.
+        let layout = crate::placement::Runway::new(revision);
+        let half = layout.half as i32;
+        let rows = if revision == 4 { 5 } else { 1 };
         ACTIVE.with_borrow(|t| {
             t.as_ref().is_some_and(|t| {
-                (-10..10).all(|i| {
+                (-half..half).all(|i| {
                     let u = f64::from(i) + 0.5;
-                    t.site([x + c * u + s * 1.06, z - s * u + c * 1.06], 0.95)
+                    (0..rows).all(|row| {
+                        let v = layout.center + f64::from(row - rows / 2) * 1.6;
+                        t.site([x + c * u + s * v, z - s * u + c * v], 0.95)
+                    })
                 })
             })
         })

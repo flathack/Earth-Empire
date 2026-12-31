@@ -4,7 +4,21 @@
 
 Starte eine neue freie Partie in Epoche X oder später oder entwickle deine Siedlung bis dahin. Wähle einen Bürger und **Flugplatz**. Die Vorschau zeigt, ob Land und Abstand ausreichen. Für die Standardausrichtung klickst du einmal. **Für eine beliebige Richtung drückst du am Standort des Hangars die linke Maustaste, ziehst entlang der gewünschten Bahn und lässt los.** Der Standort bleibt dabei fest. Die Vorschau folgt der Richtung ohne Raster. Bei roter Markierung kannst du vor dem Loslassen weiterdrehen. Esc bricht den Bau ab. Die Grundkosten betragen 425 Holz. Der Flugplatz hat eine Sichtweite von 3 m. Gebäudevorschriften erhöhen seine Lebenspunkte von 11.000 auf 16.500. Die früheren Verbesserungen für Gebäude gelten für diesen Typ in beiden Profilen nicht.
 
-Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. Ab `aviation: 2` braucht der Hangar 3,2 Einheiten Radius. Die Piste ist 20 Einheiten lang und 1,6 breit. In der Standardausrichtung verläuft sie parallel zur X-Achse. Ihre Mitte liegt dann 1,06 Einheiten südlich vom Baupunkt. Der Versatz dreht sich mit der Bahn. Die Markierung zeigt beide Flächen. Bürger können die äußeren Bahnabschnitte überqueren. Der Server prüft auch die Enden auf Hindernisse, Wasser und Kartenrand. Diese Maße sind eine gestalterische Entscheidung. Spielstände mit `aviation: 1` behalten das kurze Rollfeld und den bisherigen Funktionsumfang.
+Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel.
+
+### Kontinentale Startbahn
+
+In neuen freien Partien auf **Kontinental** (2.048 × 2.048 m) belegt die Piste **100 × 8 m** (`aviation: 4`). Sie reicht vom Hangar aus 50 m in beide Richtungen. In der Standardausrichtung verläuft sie parallel zur X-Achse, ihre Mitte liegt 4,26 m südlich vom Baupunkt. Der Versatz dreht sich mit der Bahn. Der Hangar behält seinen Bauradius von 3,2 m. Bürger können die äußeren Bahnabschnitte überqueren.
+
+Vorschau, Fundament und Server verwenden dieselben Maße aus Rust. Auf der langen Bahn prüft der Kern pro Meter fünf überlappende Kreise über die Breite auf geeignetes Gelände. Er prüft zusätzlich Kartenrand und Kollisionen. Ältere Spielstände und Wiederholungen behalten ihre jeweilige Geometrie. Version 1 hat das kurze Rollfeld, Version 2 und 3 haben eine 20 × 1,6 m große Bahn mit 1,06 m Versatz. Neue freie Partien auf kleineren Karten verwenden Version 3.
+
+| Vorschau beim Ziehen | Fertige Anlage |
+| --- | --- |
+| [![Vorschau](bilder/flugplatz/kontinental-vorschau.jpg)](bilder/flugplatz/kontinental-vorschau.jpg) | [![Flugplatz](bilder/flugplatz/kontinental.jpg)](bilder/flugplatz/kontinental.jpg) |
+
+Der [Browser-Test](../tests/continental-airfield.mjs) lässt zwei AoC-Clients auf demselben Docker-Server spielen. Mit `EARTH_URL=http://127.0.0.1:8081 node tests/continental-airfield.mjs` am jeweiligen Testport starten. Geprüft werden Bau per Maus, gegnerische Sicht, Jägerproduktion und Wiederverbindung. Chromium 151 mit Vulkan auf einer RTX 5070 Ti erreichte bei 1920 × 1080 über 90 Bilder 60,8 FPS und während der parallelen Tests 32,8 FPS. Die Messungen betreffen eine kleine Siedlung.
+
+Die Bahn ist für das Spiel verkürzt. Jäger starten weiterhin vom Basispunkt aus, ohne über die Piste zu rollen. Die Sichtweite bleibt unverändert. Im Bild verdeckt der Kriegsnebel deshalb Teile der fertigen Bahn.
 
 ### Beispiel am Fluss
 
@@ -34,7 +48,7 @@ Im lokalen Lauf am nativen Rust-Server mit Chromium 161 (Lite-Modus) fiel die Ba
 
 ### Langzeitbetrieb ab Flugregel 3
 
-Neue freie Partien mit Flugzeugen verwenden `aviation: 3`. Der Rust-Kern vergibt pro Spieler fortlaufende Jägernummern. Am Ende des Takts entfernt er nach allen gleichzeitigen Treffern zerstörte Plätze und verlorene Jäger. Er behält die Reihenfolge der übrigen Maschinen und ordnet ihre Heimatplätze neu zu. Start, Umleitung, Rückruf und Treffer beziehen sich weiter auf die ursprüngliche Jägernummer. Ein neu gebauter Flugplatz hat eine eigene Gebäude-ID. Spielstände und Replays mit `aviation: 2` behalten die alte Nummerierung samt belegten Verlustplätzen.
+Neue freie Partien mit Flugzeugen verwenden `aviation: 3` oder `aviation: 4`. Der Rust-Kern vergibt pro Spieler fortlaufende Jägernummern. Am Ende des Takts entfernt er nach allen gleichzeitigen Treffern zerstörte Plätze und verlorene Jäger. Er behält die Reihenfolge der übrigen Maschinen und ordnet ihre Heimatplätze neu zu. Start, Umleitung, Rückruf und Treffer beziehen sich weiter auf die ursprüngliche Jägernummer. Ein neu gebauter Flugplatz hat eine eigene Gebäude-ID. Spielstände und Replays mit `aviation: 2` behalten die alte Nummerierung samt belegten Verlustplätzen.
 
 Die Grenze von 524.288 Byte pro WASM-Eingabe gilt weiterhin. Der Server reserviert Platz für neue Aufträge einschließlich künftiger Kontakte und Jägernummern. Der [Langzeittest](../tests/flights.test.js) läuft nach `npm run build:kernel` mit `node --test tests/flights.test.js tests/wing.test.js`. Die folgenden Werte messen die JSON-Nutzdaten eines Simulationsschritts zwischen Node und WASM. Sie enthalten keinen Netzwerkverkehr.
 

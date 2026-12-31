@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {finish} from './house.js'
-import {footprint,isShoreBuilding} from './construction.js'
+import {footprint,isShoreBuilding,runwayDimensions} from './construction.js'
 import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.js'
 
 // Visual supports only. Keep the simulation's continuous hit and collision
 // footprint intact. Local -Z points towards the launch on a generated shore.
-export function foundationPlan(settings,type,x,z,extended=false,yaw=0){
+export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3){
+  const strip=extended&&runwayDimensions(aviation)
   const dock=isShoreBuilding(type),exit=dock&&landing(settings,x,z)
   const angle=exit?Math.atan2(x-exit.x,z-exit.z):extended?yaw:0
   const s=Math.sin(angle),c=Math.cos(angle)
@@ -17,19 +18,23 @@ export function foundationPlan(settings,type,x,z,extended=false,yaw=0){
   // sees. A triangle cannot rise above its highest vertex. Include the
   // neighbouring grid vertices on each side, even for a diagonal pier.
   const width=worldSize(settings),step=width/terrainSegments(width)
-  const pad=step*(Math.abs(s)+Math.abs(c)),extent=extended?11+2*step:Math.hypot(side,-back)+2*step
+  const pad=step*(Math.abs(s)+Math.abs(c)),extent=extended?Math.hypot(strip.length/2,strip.center+strip.width/2)+2*step:Math.hypot(side,-back)+2*step
   let high=-Infinity,low=Infinity
   function include(y){high=Math.max(high,y);low=Math.min(low,y)}
   for(let i=Math.ceil((x-extent)/step);i*step<=x+extent;i++){
     for(let j=Math.ceil((z-extent)/step);j*step<=z+extent;j++){
       const dx=i*step-x,dz=j*step-z,u=c*dx-s*dz,v=s*dx+c*dz
-      if(Math.abs(u)<=side+pad&&v>=back-pad&&v<=front+pad||extended&&Math.abs(u)<=10+pad&&Math.abs(v-1.06)<=.8+pad)
+      if(Math.abs(u)<=side+pad&&v>=back-pad&&v<=front+pad||extended&&Math.abs(u)<=strip.length/2+pad&&Math.abs(v-strip.center)<=strip.width/2+pad)
         include(terrainHeight(settings,i*step,j*step))
     }
   }
   const nx=Math.ceil(side*2/.2),nz=Math.ceil((front-back)/.2)
   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++)
     include(ground(side*(2*i/nx-1),back+(front-back)*j/nz))
+  if(aviation===4&&extended){
+    for(let i=0;i<=strip.length;i++)for(let j=0;j<=strip.width;j++)
+      include(ground(i-strip.length/2,strip.center+j-strip.width/2))
+  }
   const level=Math.max(dock?.32:0,high+.055)
   return {x,z,side,angle,level,bottom:low-.2,ground}
 }
@@ -107,13 +112,14 @@ export function supports(type,preview,aviation){
   mesh.place=(settings,node,point)=>{
     const yaw=point.runway?.yaw??0
     if(!plan||point.x!==plan.x||point.z!==plan.z||extended&&plan.angle!==yaw){
-      plan=foundationPlan(settings,type,point.x,point.z,extended,yaw)
+      plan=foundationPlan(settings,type,point.x,point.z,extended,yaw,aviation)
       mesh.count=0
       if(dock)timber(plan)
       else masonry(plan)
       if(extended){
         const depth=plan.level-plan.bottom
-        beam(0,-depth/2,1.06,19.99,depth,1.59,0x645e4f)
+        const strip=runwayDimensions(aviation)
+        beam(0,-depth/2,strip.center,strip.length-.01,depth,strip.width-.01,0x645e4f)
       }
       mesh.instanceMatrix.needsUpdate=true
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true

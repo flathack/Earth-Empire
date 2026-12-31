@@ -42,10 +42,9 @@ impl Component {
         let latest = match self {
             Self::Movement => 8,
             Self::Stable | Self::MarchRouting | Self::Construction => 3,
-            Self::Scenario | Self::Forts => 4,
+            Self::Scenario | Self::Forts | Self::Aviation => 4,
             Self::Transport | Self::Heroes | Self::Siege => 5,
             Self::Faith => 8,
-            Self::Aviation => 3,
             Self::Harvest | Self::Attributes | Self::Navy | Self::Submarines | Self::Ballistics => {
                 2
             }

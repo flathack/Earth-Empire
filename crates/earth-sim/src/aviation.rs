@@ -25,7 +25,7 @@ pub extern "C" fn airfield_stat(field: usize) -> u32 {
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn airfield_available(revision: u32, epoch: u32, expansion: bool) -> bool {
-    matches!(revision, 1..=3) && (airfield_stat(1)..=14 + u32::from(expansion)).contains(&epoch)
+    matches!(revision, 1..=4) && (airfield_stat(1)..=14 + u32::from(expansion)).contains(&epoch)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]

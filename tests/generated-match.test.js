@@ -1,5 +1,6 @@
 import test from 'node:test'
 import {Group,MeshBasicMaterial} from 'three'
+import {checkSite} from '../web/construction.js'
 import {foundationPlan,supports} from '../web/foundation.js'
 import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
@@ -334,6 +335,7 @@ test('all eight continental starts have free sites for homes and airstrips beyon
   for(const profile of ['EE','AoC']){
     const game=createGame(8,{...options,profile,terrainKind:3,mapSize:8,startEpoch:10})
     const towns=game.entities.filter(e=>e.type==='town')
+    assert.equal(game.aviation,4)
     assert.equal(towns.length,8)
     for(const town of towns){
       const {owner}=town
@@ -342,7 +344,10 @@ test('all eight continental starts have free sites for homes and airstrips beyon
         let built=false
         for(let i=0;i<64;i++){
           const x=town.x+radius*Math.cos(i*.5)+.011,z=town.z+radius*Math.sin(i*.5)+.123
-          const error=command(game,owner,{type:'build',kind,x,z,ids:[worker.id]})
+          // Run parallel to the tangent around the settlement so neither
+          // wing of the 100 m strip needs to cross its own town centre.
+          const heading=kind==='airfield'?{runway:{version:1,yaw:-(i*.5+Math.PI/2)%Math.PI}}:{}
+          const error=command(game,owner,{type:'build',kind,x,z,...heading,ids:[worker.id]})
           if(error==='occupied'||error==='position')continue
           assert.equal(error,null)
           assert.ok(Math.max(Math.abs(x),Math.abs(z))>512)
@@ -353,5 +358,56 @@ test('all eight continental starts have free sites for homes and airstrips beyon
         assert.ok(built,profile+' '+kind+' '+owner)
       }
     }
+  }
+})
+
+test('continental runway checks both edges, crossed strips, map border and old layouts',()=>{
+  const game=createGame(2,{...options,mapSize:8,terrainKind:3,startEpoch:10})
+  const plot=(type,x,z,yaw=0)=>({type,x,z,owner:0,hp:1,...type==='airfield'?{runway:{version:1,yaw}}:{}})
+  const check=(site,entities=[],version=4)=>checkSite(entities,0,site.type,site,game.settings,Infinity,version).error
+  const field=plot('airfield',0,0)
+  for(const sign of [-1,1]){
+    const corner=plot('house',sign*49.9,8.2)
+    assert.equal(check(field,[corner]),'occupied')
+    assert.equal(check(corner,[field]),'occupied')
+    assert.equal(check(corner,[field],3),undefined)
+    assert.equal(check(plot('airfield',sign*980,0)),'position')
+    assert.equal(check(plot('airfield',sign*980,0),[],3),undefined)
+    assert.equal(check(plot('airfield',0,sign*980,Math.PI/2)),'position')
+  }
+  const coast=createGame(2,{...options,mapSize:8,startEpoch:10})
+  const shore=plot('airfield',-542,0)
+  assert.ok(terrainHeight(coast.settings,-493,4)<0)
+  assert.equal(checkSite([],0,'airfield',shore,coast.settings,Infinity,3).error,undefined)
+  assert.equal(checkSite([],0,'airfield',shore,coast.settings,Infinity,4).error,'position')
+  const crossed=plot('airfield',33,38,Math.PI/2)
+  assert.equal(check(field,[crossed]),'occupied')
+  assert.equal(check(crossed,[field]),'occupied')
+  assert.equal(check(field,[crossed],3),undefined)
+  const ghost=new Group(),base=supports('airfield',new MeshBasicMaterial(),4)
+  for(const yaw of [0,.713,-1.25]){
+    const plan=foundationPlan(game.settings,'airfield',0,0,true,yaw,4)
+    base.place(game.settings,ghost,{...field,runway:{version:1,yaw}})
+    assert.equal(ghost.position.y,plan.level)
+    for(let i=-50;i<=50;i++)for(const z of [.26,4.26,8.26]){
+      const ground=plan.ground(i,z)
+      assert.ok(ground<plan.level&&ground>plan.bottom)
+    }
+  }
+})
+
+test('old and new continental saves replay their original runway revision',t=>{
+  for(const aviation of [3,4]){
+    const game=createGame(2,{...options,terrainKind:3,mapSize:8,startEpoch:10})
+    game.aviation=aviation
+    const data=room(game)
+    const cmd={type:'build',kind:'airfield',ids:[3],x:-678.3585495931694,z:-11.607361411981165,
+      runway:{version:1,yaw:-2.9292036732051034}}
+    order(data,cmd)
+    tick(data)
+    const loaded=restore(t,data)
+    assert.equal(loaded.game.aviation,aviation)
+    assert.equal(playerView(game,0,data.fog[0]).aviation,aviation)
+    assert.deepEqual(replay(loaded.replay,game.tick),game)
   }
 })

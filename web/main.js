@@ -7,7 +7,7 @@ import {frigates,frigateStatsFor} from './navy.js'
 import {ferryLabels,ferryQueue} from './ferry-labels.js'
 import {hunterOrder,hunters} from './submarine.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
-import {gateStatus,runwaySite} from './construction.js'
+import {gateStatus,runwaySite,runwayDimensions} from './construction.js'
 import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {buildBlock,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
@@ -391,9 +391,13 @@ function beginBuild(kind){
   signals.cancel()
   building=kind
   scene.preview(kind==='settlement'?foundation(game,player):kind,player)
-  if(kind==='airfield'&&game.aviation>=2)return notice(lang==='de'?
+  if(kind==='airfield'&&game.aviation>=2){
+    const {length,width}=runwayDimensions(game.aviation)
+    const size=length+' × '+width.toLocaleString(lang)+' m · '
+    return notice(size+(lang==='de'?
     'Klicken zum Bauen · Ziehen zum Ausrichten der Piste · Esc zum Abbrechen':
-    'Click to build · Drag to orient the runway · Esc to cancel',0)
+    'Click to build · Drag to orient the runway · Esc to cancel'),0)
+  }
   if(kind==='wall')return notice(lang==='de'?'Mauer ziehen oder Einzelstück setzen · Esc zum Abbrechen':'Drag a wall or click for one section · Esc to cancel',0)
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   notice(kind==='dock'||kind==='navalYard'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)

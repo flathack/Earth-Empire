@@ -13,8 +13,8 @@ function advance(wing,ticks){
 }
 
 for(const expansion of [false,true])test('stateless wing round trip, interception and diversion '+(expansion?'AoC':'EE'),()=>{
-  for(const revision of [1,2,3])assert.equal(kernel.airfield_available(revision,10,expansion),1)
-  assert.equal(kernel.airfield_available(4,10,expansion),0)
+  for(const revision of [1,2,3,4])assert.equal(kernel.airfield_available(revision,10,expansion),1)
+  assert.equal(kernel.airfield_available(5,10,expansion),0)
   const run=(wing,command)=>runWing(wing,expansion,command)
   const start=run(null,sync([home])).wing
   const paid=run(start,order)

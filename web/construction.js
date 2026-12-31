@@ -90,6 +90,12 @@ export const isWalker=e=>['priest','prophet','villager','soldier'].includes(e.ty
 export const hasFieldSpace=(entities,e,owner)=>e.type==='granary'&&e.owner===owner&&!e.buildLeft&&
   entities.filter(plot=>plot.granary===e.id).length<8
 
+export const continentalAirfield=settings=>isGenerated(settings)&&settings.mapSize===8
+export function runwayDimensions(aviation){
+  return {length:kernel.runway_dimension(aviation,0),width:kernel.runway_dimension(aviation,1),
+    center:kernel.runway_dimension(aviation,2)}
+}
+
 // The first pointer position fixes the hangar, the second points along
 // local +X. A click keeps the original unrotated payload and replay hashes.
 export function runwaySite(origin,end){
@@ -103,13 +109,13 @@ export function validRunway(runway,kind,aviation){
     Object.keys(runway).length===2&&Number.isFinite(runway.yaw)&&Math.abs(runway.yaw)<=Math.PI
 }
 
-const intersects=(field,point,r)=>kernel.runway_circle(point.x-field.x,point.z-field.z,field.runway?.yaw??0,r)
+const intersects=(field,point,r,aviation)=>kernel.runway_circle(point.x-field.x,point.z-field.z,field.runway?.yaw??0,r,aviation)
 
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
 export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,aviation=1){
   const {x,z,runway}=site
-  if(!validRunway(runway,type,aviation))return {error:'position'}
+  if(aviation===4&&!continentalAirfield(settings)||!validRunway(runway,type,aviation))return {error:'position'}
   const yaw=runway?.yaw??0
   if(!Number.isFinite(x)||!Number.isFinite(z))return {error:'position'}
   if(isGenerated(settings)){
@@ -125,7 +131,7 @@ export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,
   const strip=aviation>=2&&type==='airfield'
   if(strip){
     // terrainSite above already activated the correct room in WASM.
-    if(!(isGenerated(settings)?kernel.terrain_runway(x,z,yaw):kernel.runway_land(x,z,yaw,hasRiver(settings))))
+    if(!(isGenerated(settings)?kernel.terrain_runway(x,z,yaw,aviation):kernel.runway_land(x,z,yaw,hasRiver(settings))))
       return {error:'position'}
   }
   const radius=footprint({type,owner})
@@ -143,9 +149,9 @@ export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,
     if(unit&&(type==='farm'||e.owner===owner))continue
     if(aviation>=2&&!unit){
       const other=e.type==='airfield'
-      if(strip&&intersects(site,e,footprint(e))||
-        other&&intersects(e,site,radius)||
-        strip&&other&&kernel.runway_pair(e.x-x,e.z-z,yaw,e.runway?.yaw??0))return {error:'occupied'}
+      if(strip&&intersects(site,e,footprint(e),aviation)||
+        other&&intersects(e,site,radius,aviation)||
+        strip&&other&&kernel.runway_pair(e.x-x,e.z-z,yaw,e.runway?.yaw??0,aviation))return {error:'occupied'}
     }
     if(kernel.site_overlaps(e.x-x,e.z-z,radius,footprint(e),unit))return {error:'occupied'}
   }
@@ -164,7 +170,7 @@ export function gateStatus(game,wall){
   let i=0
   for(const e of game.entities){
     if(e.id===wall.id||!e.hp||e.planned&&e.owner!==wall.owner)continue
-    if(game.aviation>=2&&e.type==='airfield'&&intersects(e,wall,1.25))return 'occupied'
+    if(game.aviation>=2&&e.type==='airfield'&&intersects(e,wall,1.25,game.aviation))return 'occupied'
     const built=e.type==='wall'&&e.owner===wall.owner&&e.hp>0&&!e.planned&&!e.buildLeft
     rows[i++]=e.x-wall.x
     rows[i++]=e.z-wall.z

@@ -44,7 +44,7 @@ import {assignLane,shareBridge} from './bridge.js'
 import {traffic,reserve} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
-import {isShoreBuilding,buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
+import {continentalAirfield,isShoreBuilding,buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
 import {civic,isTown,staffCount,foundation,surveyRadius} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
@@ -114,7 +114,7 @@ export function createGame(count=2,input,scenario) {
     game.stable=3
     game.siege=5
     game.navy=2
-    if(settings.endEpoch>=10)game.aviation=3
+    if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=2
     game.wonders=1
     game.forts=fortLatest

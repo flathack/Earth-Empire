@@ -74,3 +74,21 @@ test('tower entry and hangar rail clear standing adults on both runway layouts',
     assert.ok(Math.abs(Math.min(...rail)-.12-2.4855)<.001)
   }
 })
+
+test('continental runway and selection fit the large layout without mutating smaller plots',()=>{
+  for(const epoch of [10,12]){
+    const model=airfieldModel(0x4398cc,epoch,true,4)
+    const small=airfieldModel(0x4398cc,epoch,true,3)
+    const box=new Box3().setFromObject(model,true)
+    assert.equal(box.min.x,-50)
+    assert.equal(box.max.x,50)
+    assert.ok(Math.abs(box.max.z-8.26)<.00001)
+    assert.equal(new Box3().setFromObject(small,true).max.x,10)
+    const marker=new Mesh()
+    marker.rotation.x=-Math.PI/2
+    markAirfield(marker,4)
+    const bounds=new Box3().setFromObject(marker,true)
+    assert.ok(bounds.min.x< -50&&bounds.max.x>50&&bounds.min.z< -3.2&&bounds.max.z>8.26)
+    assert.equal(marker.geometry.parameters.shapes.holes.length,1)
+  }
+})

@@ -73,7 +73,7 @@ function synchronized(game,owner){
   }
   if(old&&ids.length===old.ids.length&&bases.every((p,i)=>!!p===old.wing.bases[i].alive))return old
   const aoc=expansion(game)
-  const initial=game.aviation===3?compactStart[Number(aoc)]:null
+  const initial=game.aviation>=3?compactStart[Number(aoc)]:null
   const result=runWing(old?.wing??initial,aoc,{type:'sync',bases})
   if(!result)throw Error('Airfield synchronization failed')
   return {wing:result.wing,ids,facing:old?.facing??[],shots:old?.shots??[]}
@@ -118,7 +118,7 @@ export function flightOrder(game,owner,cmd,units){
   }else if(cmd.type==='dispatch'||cmd.type==='recall'){
     if(!Number.isSafeInteger(cmd.plane)||cmd.plane<0)return 'target'
     const id=cmd.plane
-    const plane=game.aviation===3?wing.planes.find(p=>p.id===id):wing.planes[id]
+    const plane=game.aviation>=3?wing.planes.find(p=>p.id===id):wing.planes[id]
     if(plane?.home!==base)return 'target'
     if(cmd.type==='dispatch'){
       if(!inside(game,cmd.x,cmd.z))return 'position'
@@ -186,11 +186,11 @@ export function stepFlights(game,hostile){
   })
   for(const [target,amount] of hits){
     const {owner,id}=targets[target],state=next[owner]
-    const plane=game.aviation===3?state.wing.planes.find(p=>p.id===id):state.wing.planes[id]
+    const plane=game.aviation>=3?state.wing.planes.find(p=>p.id===id):state.wing.planes[id]
     if(amount&&airborne(plane))
       state.wing=runWing(state.wing,aoc,{type:'damage',id,amount}).wing
   }
-  game.wings=game.aviation===3?next.map(state=>state&&compact(state,aoc)):next
+  game.wings=game.aviation>=3?next.map(state=>state&&compact(state,aoc)):next
 }
 
 export function flightView(game,player,spectator,visible){
@@ -227,7 +227,7 @@ export function validFlights(game){
     if(!state||game.roles&&!isPlayerRole(game.roles[owner]))return false
     const {wing,ids,shots,facing}=state
     if(!wing||Object.keys(state).length!==4||!isDeepStrictEqual(wing,runWing(wing,expansion(game),{type:'check'})?.wing))return false
-    if(game.aviation===3){
+    if(game.aviation>=3){
       if(wing.next_id===undefined||wing.bases.some(b=>!b.alive)||wing.planes.some(p=>!p.hp))return false
     }else if(wing.next_id!==undefined)return false
     const epoch=game.players[owner].epoch

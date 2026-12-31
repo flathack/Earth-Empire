@@ -92,7 +92,7 @@ for(const profile of ['EE','AoC']){
     assert.equal(playerView(resumed.game,1,resumed.fog[1]).entities.some(e=>e.id===site.id),false)
     const restored=roundTrip(resumed)
     assert.equal(checksum(replay(restored.replay,restored.game.tick)),checksum(restored.game))
-    for(const corrupt of [g=>delete g.aviation,g=>g.aviation=99,(_,e)=>e.maxHp++,
+    for(const corrupt of [g=>delete g.aviation,g=>g.aviation=4,g=>g.aviation=99,(_,e)=>e.maxHp++,
       (_,e)=>e.buildLeft=141,(_,e)=>e.x=99999,(_,e)=>e.queue.push({kind:'boat'}),(_,e)=>e.owner=-1]){
       const invalid=structuredClone(restored)
       corrupt(invalid.game,invalid.game.entities.find(e=>e.id===site.id))

@@ -13,7 +13,7 @@ import {validQueueEdit} from '../web/production.js'
 import {hasWater} from '../web/terrain-rules.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
-import {buildTicks,buildPrice,checkSite,validRunway} from '../web/construction.js'
+import {buildTicks,buildPrice,checkSite,validRunway,continentalAirfield} from '../web/construction.js'
 import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
@@ -168,7 +168,8 @@ function validLevels(unit,n){
 
 function validAirfields(game){
   if(!validFlights(game))return false
-  if(game.aviation!==undefined&&(game.scenario||![1,2,3].includes(game.aviation)||
+  if(game.aviation!==undefined&&(game.scenario||![1,2,3,4].includes(game.aviation)||
+    game.aviation===4&&!continentalAirfield(game.settings)||
     !kernel.airfield_available(game.aviation,game.settings?.endEpoch,game.settings?.profile==='AoC')))return false
   for(const site of game.entities??[]){
     if(!validRunway(site?.runway,site?.type,game.aviation))return false

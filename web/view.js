@@ -56,7 +56,7 @@ import {fullyVisible,modelLevel,nearWater,needsModelRebuild} from './model-key.j
 
 function specialModel(e,team,epoch,aviation){
   const {type,transport,level,warRaft,frigateLevel,ferryLevel}=e
-  if(type==='airfield')return airfieldModel(team,epoch,aviation>=2)
+  if(type==='airfield')return airfieldModel(team,epoch,aviation>=2,aviation)
   if(type==='boat'&&e.hunter)return hunterModel(e.hunterLevel,team)
   return type==='navalYard'?navalYardModel(team,epoch):
     fishingModel(type,team,transport,level,epoch,warRaft,frigateLevel,ferryLevel)
@@ -483,7 +483,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         if(e.type==='barracks'||e.type==='archery')mark.scale.setScalar(footprint(e))
-        if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark)
+        if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(e.type==='tree'||minerals.has(e.type)){
           fixResourcePose(node)
@@ -697,7 +697,7 @@ export async function view(canvas,map,onRecovered,measure){
       const circle=ring.clone()
       circle.material=ghostMaterial
       circle.scale.setScalar(footprint({type:kind,owner:player}))
-      if(kind==='airfield'&&game.aviation>=2)markAirfield(circle)
+      if(kind==='airfield'&&game.aviation>=2)markAirfield(circle,game.aviation)
       sample.add(circle)
       scene.add(sample)
       if(style!==undefined)sample.userData.previewStyle=style
