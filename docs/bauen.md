@@ -43,6 +43,12 @@ Der [Browsertest](../tests/fort-epochs-live.mjs) wechselt in beiden Profilen von
 | EE | [Nahansicht](bilder/befestigungen/EE-near.jpg) · [Übersicht](bilder/befestigungen/EE-strategic.jpg) | 59,0 |
 | AoC | [Nahansicht](bilder/befestigungen/AoC-near.jpg) · [Übersicht](bilder/befestigungen/AoC-strategic.jpg) | 60,0 |
 
+### Bildrate in beiden Zoomstufen
+
+Am lokalen Rust-Server auf Stand `6ac9cae` liefen zwei Chromium-161.0.8219.4-Clients pro Profil mit Vulkan, 1280 × 800, Ryzen 9 9900X3D und RTX 4090. Auf dem ersten Platz zählte der Test nach dem kostenlosen Torumbau die abgeschlossenen Renderaufrufe über `earth-render`. Bei beiden Profilen ergaben sich in Nahansicht und Übersicht jeweils 120 Bilder in rund zwei Sekunden (60,0 FPS). Der zweite Client sah keine fremden Befestigungen. Nach dem Wiederbeitritt stimmten Kennungen und Koordinaten weiterhin überein.
+
+Zum Wiederholen die beiden Profilaufrufe unten mit `GPU=1` ohne `LITE` ausführen. Die Aufnahmen stehen unter `build/forts/`. Im Vergleich zu den vier Docker-Bildern oben bleiben Torbogen und Mauerverlauf erkennbar. Bürgergröße, Vegetation und Dachdarstellung unterscheiden sich. Der Turm verdeckt in der Nahansicht weiterhin einen Teil der Mauer. Die kurzen Stichproben erfassen weder die Ausgabe am Monitor noch lange Mauerzüge. Ein aktueller Docker-Lauf und die Materialabnahme bleiben offen.
+
 ### Mauer in ein Tor umwandeln
 
 Ziehe einen geraden Mauerzug von mehr als sechs Metern und warte, bis mindestens fünf benachbarte Stücke fertig sind. Wähle ein Stück mit zwei gleichmäßig verteilten Nachbarn auf jeder Seite und klicke **In Tor umwandeln · kostenlos**. Halte den Durchgang frei. Solange eine Einheit, ein anderes Hindernis oder das Gelände den größeren Torbogen blockiert, bleibt der Umbau gesperrt. Der direkte Bau eines separaten Tors bleibt kostenpflichtig.

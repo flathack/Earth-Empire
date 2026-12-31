@@ -12,7 +12,7 @@ const errors=[],games=[],sockets=[],seats=[],pages=[],browsers=[]
 const connectTimeout=process.env.LITE?90000:30000
 const profile=process.env.PROFILE==='EE'?'EE':'AoC'
 const kind='wall'
-const url=origin+'/?room=forts-'+profile+'-'+Date.now()+'&profile='+profile+'&startEpoch=14&stock=deathmatch'+(process.env.LITE?'&lite=1&fps=2':'')
+const url=origin+'/?room=forts-'+profile+'-'+Date.now()+'&profile='+profile+'&startEpoch=14&stock=deathmatch'+(process.env.LITE?'&lite=1&fps=2':'&frameProbe=1')
 async function join(i){
   // Isolate software renderers so a busy GPU process cannot stall both clients.
   if(!i||process.env.LITE)browsers.push(await launch())
@@ -47,6 +47,23 @@ async function join(i){
 }
 let a
 const snap=name=>a.screenshot({path:dir+'/'+profile+'-'+name+'.jpg',quality:92,timeout:connectTimeout})
+async function captureView(name){
+  await a.waitForTimeout(300)
+  if(!process.env.LITE){
+    const sample=await a.locator('#world').evaluate(async canvas=>{
+      let frames=0
+      const draw=()=>frames++
+      const start=performance.now()
+      canvas.addEventListener('earth-render',draw)
+      await new Promise(resolve=>setTimeout(resolve,2000))
+      canvas.removeEventListener('earth-render',draw)
+      return {frames,ms:performance.now()-start}
+    })
+    assert.ok(sample.frames>0,'No rendered frames for '+name)
+    console.log(profile,name,browsers[0].version(),sample,(sample.frames*1000/sample.ms).toFixed(1),'FPS')
+  }
+  await snap(name)
+}
 const site=()=>games[0]?.entities.find(e=>e.type===kind)
 async function until(test,ms=12000){
   const deadline=Date.now()+ms
@@ -116,11 +133,9 @@ try{
   await snap('built')
   await a.mouse.move(640,400)
   await a.mouse.wheel(0,-1000)
-  await a.waitForTimeout(300)
-  await snap('near')
+  await captureView('near')
   await a.mouse.wheel(0,1400)
-  await a.waitForTimeout(300)
-  await snap('strategic')
+  await captureView('strategic')
   const forts=g=>g.entities.filter(e=>['wall','gate','tower'].includes(e.type))
     .map(({id,type,owner,x,z,buildLeft})=>({id,type,owner,x,z,buildLeft}))
   const saved=forts(games[0]),before=games[0].tick
@@ -139,7 +154,7 @@ try{
       for(let i=1;i<60;i++)await frame()
       return (60000/(await frame()-start)).toFixed(1)
     })
-    console.log('FPS',fps)
+    console.log('requestAnimationFrame/s after reload',fps)
   }
   await snap('complete')
   assert.deepEqual(errors,[])
