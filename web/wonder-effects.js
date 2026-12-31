@@ -1,3 +1,4 @@
+import {wonderRevision} from './wonders.js'
 import {kernel} from './kernel.js'
 import {isBuilding} from './building-stats.js'
 import {fortIshtar,fortScale} from './forts.js'
@@ -10,7 +11,7 @@ const forts=new Set(['tower','wall','gate'])
 const hidden=()=>false
 
 export function wonderStep(game){
-  if(game.wonders!==1)return
+  if(!wonderRevision(game.wonders))return
   let temples=0,gates=0,boosted=false
   for(const e of game.entities){
     if(e.ishtarBase!==undefined)boosted=true
@@ -41,7 +42,7 @@ export function wonderStep(game){
 }
 
 export function babelTargets(game,priest,target,hostile){
-  if(game.wonders!==1||target.type!=='soldier'||
+  if(!wonderRevision(game.wonders)||target.type!=='soldier'||
     !game.entities.some(e=>e.type==='babel'&&e.owner===priest.owner&&complete(e)))return []
   const distance=e=>(target.x-e.x)**2+(target.z-e.z)**2
   return game.entities.filter(e=>e!==target&&e.type==='soldier'&&complete(e)&&
@@ -50,7 +51,7 @@ export function babelTargets(game,priest,target,hostile){
 }
 
 export function populationDelta(game,owner){
-  if(game.wonders!==1)return 0
+  if(!wonderRevision(game.wonders))return 0
   // Player views include only the server-computed capacity shift. Hidden
   // buildings must not be sent to the client for these calculations.
   if(game.populationShift!==undefined)return game.populationShift
@@ -72,7 +73,7 @@ export const pharosRadius=()=>kernel.wonder_pharos_radius()
 // Build once for the frame. Only exact objects are granted public sight,
 // never an entire cell around a building or a ship's private passenger list.
 export function wonderObserver(game,owner){
-  if(game.wonders!==1||game.players[owner]?.resigned||
+  if(!wonderRevision(game.wonders)||game.players[owner]?.resigned||
     game.roles&&!['human','computer'].includes(game.roles[owner]))return hidden
   const lights=[]
   let library=false
@@ -112,7 +113,7 @@ function illuminated(site,settings){
 // Terrain only, after server-side object filtering. Never reuse the outgoing
 // view as a source of general targeting rights or persisted exploration.
 export function pharosTerrain(game,player,vision){
-  if(game.wonders!==1||!hasWater(game.settings))return vision
+  if(!wonderRevision(game.wonders)||!hasWater(game.settings))return vision
   let mask
   for(const site of game.entities){
     if(site.owner!==player||site.type!=='pharos'||!complete(site))continue

@@ -18,6 +18,12 @@ const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwur
   r.aviation===1?'Vorhanden · Altspielstand':r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
 const purpose=r=>{
   if(r.glb)return ''
+  if(r.id==='ruin-colosseum-continental')return 'Ruine der Kontinentalarena. Bruchstücke am ovalen Grundriss mit Bauradius '+footprint({type:'colosseum',arena:2})+' m ausrichten. Stufen und Reste der Arkaden getrennt liefern.'
+  if(r.arena===2){
+    const radius=footprint({type:r.base,arena:r.arena})
+    assert.ok(r.dimensions[0]>1.9*radius&&r.dimensions[0]<=2*radius&&Math.abs(r.dimensions[2]/r.dimensions[0]-.81)<.01,r.id)
+    return 'Kontinentalarena mit Bauradius '+radius+' m. Ovale Grundfläche mit Achsenverhältnis 1 zu 0,81. Drei Ebenen mit je 32 Bögen und 2,92 m Geschosshöhe. Vier Zugänge entlang ±X und ±Z frei lassen. Sechs Sitzreihen mit vier Treppen. Bauphasen und beschädigte Teile getrennt liefern.'
+  }
   if(r.base==='colosseum')return 'Kompakte Arena mit Bauradius '+footprint({type:r.base})+' m. Ovale Grundfläche mit Achsenverhältnis 1 zu 0,81. Zwei Ebenen mit je zwölf Bögen und 2,76 m Geschosshöhe. Vier Zugänge entlang ±X und ±Z nach dem Einpassen auf mindestens 0,94 × 2,12 m frei lassen. Sitzstufen je 45 cm hoch und mindestens 59 cm tief. Bauphasen und beschädigte Teile getrennt liefern.'
   if(r.base==='pharos')return 'Bauradius '+footprint({type:r.base})+' m. Eingang nach +Z, Tür 1,05 × 2,16 m. Vier Steigungen zu je 17 cm bis zur Schwelle. Fenster in einer Reihe je Geschoss. Achteckige Galerie auf 7,15 m Höhe mit 2,18 m Kopffreiheit. Rund um die Feuerschale mindestens 0,73 m frei halten. Geländer 1,10 m hoch. Bauphasen und beschädigte Teile getrennt liefern.'
   if(r.base==='alexandria')return 'Bauradius '+footprint({type:r.base})+' m. Eingang nach +Z. Zwei Stufen zu je 15,5 cm mit 32 cm Auftritt bis zum Hof. Unter dem Querbalken 2,30 m Kopffreiheit. Zwischen den Wasserbecken 1,16 m trocken lassen. Doppeltür der Rotunde 1,04 × 2,16 m. Bauphasen und beschädigte Teile getrennt liefern.'

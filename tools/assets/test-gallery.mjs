@@ -27,7 +27,6 @@ try{
       ['extras','Wracks','wreck-hunter-',3,/Wasserlinie/],
       ['live','Flugzeuge','fighter-',6,/Schwerpunkt/],
       ['live','Gebäude','navalYard-s',2,/Rolltor.*1,12 × 2,16 m.*2,20 m Kopffreiheit.*Rampe/,2],
-      ['live','Weltwunder','colosseum-s',4,/Bauradius 4 m.*2,76 m Geschosshöhe.*0,94 × 2,12 m.*45 cm/],
       ['live','Weltwunder','pharos-s',4,/Bauradius 4 m.*1,05 × 2,16 m.*2,18 m Kopffreiheit.*0,73 m.*Geländer 1,10 m/],
       ['live','Weltwunder','alexandria-s',4,/Bauradius 4 m.*2,30 m Kopffreiheit.*Wasserbecken 1,16 m.*1,04 × 2,16 m/],
       ['live','Weltwunder','zeus-s',4,/Bauradius 4 m.*Doppeltüren.*1,20 × 2,16 m.*Säulensockeln 1,23 m/],
@@ -50,25 +49,34 @@ try{
       }
       await page.click('#reset')
     }
-    await page.selectOption('#mode','live')
-    await page.selectOption('#group','Gebäude')
-    await page.fill('input','airfield')
-    assert.equal(await page.locator('main button').count(),6)
-    for(const style of [2,3])for(const [suffix,brief] of [
-      ['',/20 × 1,6 m.*−10 bis \+10 m.*Z = 1,06 m/],
-      ['-continental',/100 × 8 m.*−50 bis \+50 m.*Z = 4,26 m/],
-      ['-legacy',/alte Spielstände.*ohne separate Pistenkollision/]
+    for(const [mode,group,base,styles,versions] of [
+      ['live','Weltwunder','colosseum-s',[0,1,2,3],[
+        ['',/Bauradius 4 m.*2,76 m Geschosshöhe.*0,94 × 2,12 m.*45 cm/],
+        ['-continental',/Bauradius 12 m.*je 32 Bögen.*2,92 m Geschosshöhe.*Sechs Sitzreihen mit vier Treppen/]
+      ]],
+      ['extras','Ruinen','ruin-colosseum-continental',[''],[['',/Ruine der Kontinentalarena.*Bauradius 12 m/]]],
+      ['live','Gebäude','airfield-s',[2,3],[
+        ['',/20 × 1,6 m.*−10 bis \+10 m.*Z = 1,06 m/],
+        ['-continental',/100 × 8 m.*−50 bis \+50 m.*Z = 4,26 m/],
+        ['-legacy',/alte Spielstände.*ohne separate Pistenkollision/]
+      ]]
     ]){
-      const id='airfield-s'+style+suffix
-      await page.locator('main button').filter({has:page.getByText(id,{exact:true})}).click()
-      assert.equal(await page.getAttribute('#download','download'),id+'.webp')
-      const prompt=await page.inputValue('textarea')
-      assert.match(prompt,/Hangarausfahrt/)
-      assert.match(prompt,brief)
-      assert.ok(await page.evaluate(()=>document.querySelector('dialog').clientWidth>=document.querySelector('dialog').scrollWidth))
-      await page.keyboard.press('Escape')
+      await page.selectOption('#mode',mode)
+      await page.selectOption('#group',group)
+      await page.fill('input',base)
+      assert.equal(await page.locator('main button').count(),styles.length*versions.length)
+      for(const style of styles)for(const [suffix,brief] of versions){
+        const id=base+style+suffix
+        await page.locator('main button').filter({has:page.getByText(id,{exact:true})}).click()
+        assert.equal(await page.getAttribute('#download','download'),id+'.webp')
+        const prompt=await page.inputValue('textarea')
+        if(base==='airfield-s')assert.match(prompt,/Hangarausfahrt/)
+        assert.match(prompt,brief)
+        assert.ok(await page.evaluate(()=>document.querySelector('dialog').clientWidth>=document.querySelector('dialog').scrollWidth))
+        await page.keyboard.press('Escape')
+      }
+      await page.click('#reset')
     }
-    await page.click('#reset')
     await page.selectOption('#mode','needs')
     await page.selectOption('#group','Flugzeuge')
     await page.fill('input','jet-pioneer')

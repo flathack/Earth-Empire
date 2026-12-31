@@ -1,4 +1,6 @@
 export const arenaAspect=.81
+export const wonderRevision=n=>n===1||n===2
+export const arenaVersion=(type,revision)=>type==='colosseum'&&revision===2?2:undefined
 // Combat catalogue object IDs, shared by both profiles. Construction IDs differ.
 export const wonders={
   babel:[275,'gold','Turm zu Babel','Tower of Babylon','Gruppenbekehrung','Group conversion'],

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
+import {arenaAspect} from './wonders.js'
 import {footprint} from './construction.js'
 
 const RUIN_TYPES=new Set([
@@ -63,10 +64,24 @@ function rock(w,rand,size,x,z,r,color){
   g.translate(x,r*.38,z)
   w.add(g,color,finish('clay'))
 }
-function build(type){
+function build(type,arena){
   const rand=sequence(seedFor(type))
   const w=workshop(),r=footprint({type}),size=Math.max(.52,r*.92)
   const clay=finish('clay'),wood=finish('wood')
+  if(type==='colosseum'&&arena===2){
+    // Leave broken piers on the original ellipse, with human-scale debris.
+    for(let i=0;i<32;i++){
+      const a=(i+.5)*Math.PI/16,x=Math.sin(a),z=Math.cos(a)*arenaAspect
+      const h=.24+rand()**3*2.7
+      block(w,rand,size,x*10.88,z*10.88,a,h,.77,.62,stone[i%5])
+      for(let j=0;j<4;j++){
+        const d=6+rand()*5.13
+        rock(w,rand,size,x*d+z*(rand()-.5),z*d-x*(rand()-.5),.18+.3*rand(),stone[j])
+      }
+      if(i%3===0)beam(w,rand,size,x*8,z*8,a,2.4,charred[i%3])
+    }
+    return w.finishBatch()
+  }
   if(wonders.has(type)){
     // Wide plinth blocks, broken drums and charred lifting beams.
     for(let i=0;i<10;i++){
@@ -164,19 +179,20 @@ function build(type){
   return w.finishBatch()
 }
 
-export function ruinModel(type){
+export function ruinModel(type,arena){
   if(!hasRuin(type))return null
-  if(!templates.has(type))templates.set(type,build(type))
-  return templates.get(type).clone()
+  const key=type==='colosseum'&&arena===2?'continental-colosseum':type
+  if(!templates.has(key))templates.set(key,build(type,arena))
+  return templates.get(key).clone()
 }
 
 export function ruins(scene,height,limit=48){
   const active=[]
-  function add({id,type,x,z,facing}){
+  function add({id,type,x,z,facing,arena}){
     if(!hasRuin(type)||!Number.isFinite(x)||!Number.isFinite(z))return
-    const node=ruinModel(type)
+    const node=ruinModel(type,arena)
     node.position.set(x,height(x,z),z)
-    node.rotation.y=Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
+    node.rotation.y=type==='colosseum'&&arena===2?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
     scene.add(node)
     active.push(node)
     if(active.length>limit){

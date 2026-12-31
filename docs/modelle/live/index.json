@@ -1023,6 +1023,38 @@
     "triangles": 11184
   },
   {
+    "id": "colosseum-s0-continental",
+    "base": "colosseum",
+    "de": "Kolosseum · Kontinental",
+    "object": 58,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "III–V",
+    "age": 3,
+    "variant": 0,
+    "type": "colosseum",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "arena": 2,
+    "dimensions": [
+      23.9,
+      8.97,
+      19.359
+    ],
+    "triangles": 29104
+  },
+  {
     "id": "colosseum-s1",
     "base": "colosseum",
     "de": "Kolosseum",
@@ -1052,6 +1084,38 @@
       6.448
     ],
     "triangles": 11344
+  },
+  {
+    "id": "colosseum-s1-continental",
+    "base": "colosseum",
+    "de": "Kolosseum · Kontinental",
+    "object": 58,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "colosseum",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "arena": 2,
+    "dimensions": [
+      23.9,
+      10.94,
+      19.359
+    ],
+    "triangles": 29264
   },
   {
     "id": "colosseum-s2",
@@ -1085,6 +1149,38 @@
     "triangles": 11472
   },
   {
+    "id": "colosseum-s2-continental",
+    "base": "colosseum",
+    "de": "Kolosseum · Kontinental",
+    "object": 58,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "colosseum",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "arena": 2,
+    "dimensions": [
+      23.9,
+      10.69,
+      19.359
+    ],
+    "triangles": 29392
+  },
+  {
     "id": "colosseum-s3",
     "base": "colosseum",
     "de": "Kolosseum",
@@ -1114,6 +1210,38 @@
       6.448
     ],
     "triangles": 11712
+  },
+  {
+    "id": "colosseum-s3-continental",
+    "base": "colosseum",
+    "de": "Kolosseum · Kontinental",
+    "object": 58,
+    "group": "Weltwunder",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "colosseum",
+    "level": 0,
+    "family": "wonder",
+    "source": "web/wonder-models.js",
+    "animations": [
+      "build-progress"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "arena": 2,
+    "dimensions": [
+      23.9,
+      10.89,
+      19.359
+    ],
+    "triangles": 29632
   },
   {
     "id": "airfield-s2",

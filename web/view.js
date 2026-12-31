@@ -20,14 +20,14 @@ import {worldSize,isGenerated,lacksMotorBerth,terrainHeight} from './terrain-rul
 import {sightOutline} from './sight.js'
 import {kernel} from './kernel.js'
 import {surfaceHit,hillPitch,reliefChart} from './map-view.js'
-import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
+import {isBuilding,sightBonus,entitySight} from './building-stats.js'
 import {cameraPitch,plainsYaw,constructionDepth} from './camera.js'
 import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
 import {wonderProgress} from './wonder-models.js'
 import {isFort,wallLine,fortRank,towerRange,fortSupported} from './forts.js'
 import {fortFacing,lineFacing} from './fort-orientation.js'
-import {isWonder} from './wonders.js'
+import {isWonder,arenaVersion} from './wonders.js'
 import {runwaySite,checkSite,isShoreBuilding,footprint,buildings,buildPrice} from './construction.js'
 import {scaffold} from './scaffold.js'
 import {damageEffects} from './damage-fx.js'
@@ -404,7 +404,7 @@ export async function view(canvas,map,onRecovered,measure){
     // Draw the selected building's own range, excluding shared team vision.
     ranges(state,focus,viewer)
     if(focus&&game.players[focus.owner]&&isBuilding(focus.type)&&focus.hp>0&&!focus.planned){
-      const {x,z,type,owner}=focus,r=sightRadius(type,sightBonus(game.players[owner]),game.forts,owner===viewer?game.players[owner]:undefined)
+      const {x,z,type,owner}=focus,r=entitySight(focus,sightBonus(game.players[owner]),game.forts,owner===viewer?game.players[owner]:undefined)
       const exact=state.contactVision===1
       if(!sight||sight.exact!==exact||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
         const path=new Path2D()
@@ -470,12 +470,12 @@ export async function view(canvas,map,onRecovered,measure){
           e.born>previous.tick&&e.born<=state.tick)beginDeerFall(node,old,state.tick)
         node.userData.id=e.id
         if(generated&&isBuilding(e.type)){
-          const base=supports(e.type,undefined,state.aviation)
+          const base=supports(e.type,undefined,state.aviation,e.arena)
           node.add(base)
           base.place(generated,node,e)
         }
         if(e.buildLeft){
-          const frame=scaffold(e.type)
+          const frame=scaffold(e.type,e.arena)
           frame.name='scaffold'
           node.add(frame)
         }
@@ -484,7 +484,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
-        if(e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university'||e.type==='granary'||e.type==='farm')mark.scale.setScalar(footprint(e))
+        if(e.arena||e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university'||e.type==='granary'||e.type==='farm')mark.scale.setScalar(footprint(e))
         if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(e.type==='tree'||minerals.has(e.type)){
@@ -631,7 +631,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       if(fallen)continue
       if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
-        siteRuins.add({id,type,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
+        siteRuins.add({id,type,arena:n.userData.level,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
       if(type==='boat'&&hp>0&&sameSeat&&continuous&&!state.players?.[owner]?.resigned){
         const x=n.userData.boatX,z=n.userData.boatZ
         // With more than two seats a resignation need not end the game.
@@ -689,19 +689,20 @@ export async function view(canvas,map,onRecovered,measure){
       for(const segment of sections)scene.remove(segment)
       sections.length=0
     }
-    const key=kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
+    const arena=arenaVersion(kind,game.wonders)
+    const key=arena?kind+':continental:'+style:kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=specialModel({type:kind,level:0},colors[player],epoch??3,game.aviation)??model({type:kind,owner:player,id:0},undefined,epoch??3)
+      const sample=specialModel({type:kind,level:0},colors[player],epoch??3,game.aviation)??model({type:kind,owner:player,id:0,arena},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
         n.castShadow=n.receiveShadow=false
         n.renderOrder=2
       })
-      if(generated)sample.add(supports(kind,ghostMaterial,game.aviation))
+      if(generated)sample.add(supports(kind,ghostMaterial,game.aviation,arena))
       const circle=ring.clone()
       circle.material=ghostMaterial
-      circle.scale.setScalar(footprint({type:kind,owner:player}))
+      circle.scale.setScalar(footprint({type:kind,owner:player,arena}))
       if(kind==='airfield'&&game.aviation>=2)markAirfield(circle,game.aviation)
       sample.add(circle)
       scene.add(sample)
@@ -795,7 +796,7 @@ export async function view(canvas,map,onRecovered,measure){
       fitWall(sections[i],points[i],game.entities,owner,points)
       if(generated)sections[i].getObjectByName('ground-support').place(generated,sections[i],points[i])
     }
-    const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation).error)||
+    const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation,game.wonders).error)||
       Object.entries(metalPrice(game.players[owner],buildPrice(kind,game.players[owner],game.forts))).some(([key,n])=>game.players[owner][key]<n*points.length)
     const limited=kind==='dock'&&!blocked&&lacksMotorBerth(game,sitePoint)
     reportBerth(limited)

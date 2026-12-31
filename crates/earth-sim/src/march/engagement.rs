@@ -65,7 +65,18 @@ impl Observer {
                 self.guard && d > (reach + 1e-8).powi(2)
             };
             let seen = if self.precise {
-                crate::vision::contacts::vision_distance(x, z, tx, tz, self.sight)
+                let extension = if self.width == 2048 && radius == crate::terrain::arena_radius() {
+                    radius as u32
+                } else {
+                    0
+                };
+                crate::vision::contacts::vision_distance(
+                    x,
+                    z,
+                    tx,
+                    tz,
+                    self.sight.saturating_add(extension),
+                )
             } else {
                 vision_covers(x, z, tx, tz, self.sight, self.width)
             };
@@ -263,7 +274,12 @@ impl ContactIndex {
             return None;
         }
         let [x, z] = self.cell(observer.position);
-        let range = (u64::from(observer.sight) * SIDE as u64)
+        let pad = if self.width == 2048 && observer.precise {
+            crate::terrain::arena_radius() as u64
+        } else {
+            0
+        };
+        let range = ((u64::from(observer.sight) + pad) * SIDE as u64)
             .div_ceil(u64::from(self.width))
             .min(SIDE as u64) as usize;
         let blocks =

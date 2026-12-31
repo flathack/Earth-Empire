@@ -180,3 +180,72 @@ test('Colosseum leaves both axes open and retains adult clearances after oval sc
     }
   }
 })
+
+test('continental arena has an independent, bounded model and reversible construction in all four styles',()=>{
+  const heights=new Set()
+  for(const epoch of [3,6,9,12]){
+    const compact=wonderModel('colosseum',1,epoch)
+    const arena=wonderModel('colosseum',1,epoch,2)
+    const neighbour=wonderModel('colosseum',2,epoch,2)
+    const clay=m=>m.getObjectByName('colosseum-clay').geometry
+    assert.equal(clay(compact),clay(wonderModel('colosseum',2,epoch,1)))
+    assert.notEqual(clay(arena),clay(compact))
+    assert.equal(clay(arena),clay(neighbour))
+    assert.equal(arena.children.length,2)
+    const bounds=new Box3().setFromObject(arena,true)
+    heights.add(bounds.max.y)
+    assert.ok(Math.abs(bounds.max.x-11.95)<1e-4&&Math.abs(bounds.max.z-11.95*.81)<1e-4)
+    assert.ok(Math.abs(arena.userData.barHeight-bounds.max.y-.5)<1e-4)
+    for(const mesh of arena.children){
+      const {attributes,index}=mesh.geometry
+      assert.ok(attributes.position.count<65536&&index.array.BYTES_PER_ELEMENT===2)
+      for(const attr of Object.values(attributes))assert.ok(attr.array.every(Number.isFinite))
+      const p=attributes.position
+      for(let i=0;i<p.count;i++)assert.ok(Math.hypot(p.getX(i),p.getZ(i)/.81)<12)
+    }
+    const triangles=m=>m.children.reduce((sum,{geometry:g})=>sum+Math.min(g.index.count,g.drawRange.count)/3,0)
+    const full=triangles(arena)
+    assert.ok(full<30000)
+    const stages=[0,.25,.5,.75,1,.5,0,1].map(t=>{
+      wonderProgress(arena,t)
+      assert.equal(triangles(neighbour),full)
+      return triangles(arena)
+    })
+    for(let i=1;i<=4;i++)assert.ok(stages[i]>stages[i-1])
+    assert.deepEqual(stages.slice(5),[stages[2],0,full])
+    assert.equal(clay(arena),clay(neighbour))
+  }
+  assert.equal(heights.size,4)
+  assert.equal(wonderModel('pharos',1,3,2).children[0].geometry,wonderModel('pharos',1,3).children[0].geometry)
+})
+
+test('continental arena has four unobstructed gates, three arcades and four flights up to the promenade',()=>{
+  const model=wonderModel('colosseum',1,3,2)
+  model.updateMatrixWorld(true)
+  for(const axis of ['x','z'])for(const x of [-.5,0,.5])for(const y of [.18,1.4,2.28]){
+    const origin=new Vector3(x,y,x),dir=new Vector3()
+    origin[axis]=-13
+    dir[axis]=1
+    assert.equal(new Raycaster(origin,dir).intersectObject(model).length,0)
+  }
+  const sample=(r,a,y,dy)=>{
+    const origin=new Vector3(r*Math.sin(a),y,.81*r*Math.cos(a))
+    return new Raycaster(origin,new Vector3(0,dy,0)).intersectObject(model)[0].point.y
+  }
+  for(let bay=0;bay<32;bay++)for(let level=0;level<3;level++){
+    const floor=.13+2.92*level
+    assert.ok(Math.abs(sample(11.33,bay*Math.PI/16,floor+1.6,1)-floor-2.66)<1e-4)
+  }
+  for(let side=0;side<4;side++){
+    const stair=Math.PI/4+side*Math.PI/2
+    for(let step=0;step<18;step++){
+      const tread=sample(4.65+.3*step,stair,4,-1)
+      assert.ok(Math.abs(tread-.13-(step+1)*.46/3)<1e-4)
+    }
+    assert.ok(Math.abs(sample(9.98,stair,4,-1)-3.05)<1e-4)
+    for(const a of [stair-.4,stair+.4])for(let row=0;row<6;row++){
+      const seat=sample(4.95+.9*row,a,4,-1)
+      assert.ok(Math.abs(seat-.13-(row+1)*.46)<1e-4)
+    }
+  }
+})

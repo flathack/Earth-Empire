@@ -18,7 +18,13 @@ const zeus=Number(process.env.SCALE_ZEUS||0)
 const alexandria=Number(process.env.SCALE_ALEXANDRIA||0)
 const pharos=Number(process.env.SCALE_PHAROS||0)
 const colosseum=Number(process.env.SCALE_COLOSSEUM||0)
+const arena=Number(process.env.SCALE_ARENA||0)
 const scenes={
+  arena:{
+    epoch:arena,center:15.5,distances:[63,26],suffix:'-arena-'+arena,
+    positions:[[-18.79,22.17],[-17.18,22.19],[-21.45,21.88],[-14.64,21.95]],
+    buildings:[[300,'colosseum',-18,12]]
+  },
   colosseum:{
     epoch:colosseum,center:13.6,distances:[36,18],suffix:'-colosseum-'+colosseum,
     positions:[[-18.72,15.59],[-17.46,15.56],[-21.45,14.23],[-14.64,14.4]],
@@ -90,13 +96,13 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum})
+const selected=Object.entries({field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
-const game=createGame(2,{profile:'AoC',startEpoch:epoch})
+const game=createGame(2,{profile:'AoC',startEpoch:epoch,...arena?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 for(const [i,e] of citizens.entries())[e.x,e.z]=positions[i]
 game.entities=[...citizens]
@@ -105,7 +111,7 @@ if(motors)for(const level of [3,4])game.entities.push({type:'boat',owner:0,id:30
 if(stag)game.entities.push({type:'deer',owner:-1,id:-2,x:-18.64,z:12,hp:12,maxHp:12,facing:1.04})
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)
-  game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[]})
+  game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:{}})
 const state=playerView(game,0,updateVision(game)[0])
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:

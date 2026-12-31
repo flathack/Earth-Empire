@@ -164,6 +164,7 @@ export function extras(){
     add('Baustellen','support-'+id,label,'foundation',()=>base(id),span(id==='dock'?2:1))
   for(const [id,label,first,last] of buildingTypes)
     add('Ruinen','ruin-'+id,'Ruine · '+label,'ruins',()=>ruinModel(id),span(first,last))
+  add('Ruinen','ruin-colosseum-continental','Ruine · Kolosseum · Kontinental','ruins',()=>ruinModel('colosseum',2),span(3))
   for(const [i,first] of [2,4,8,11,13].entries())
     add('Wracks','wreck-fishing-'+i,'Wrack · Fischerboot '+i,'wrecks',()=>wreckModel(false,i),span(first))
   for(const [i,{de}] of ferryLabels.entries())

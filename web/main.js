@@ -28,7 +28,7 @@ import {hasRiver,hasWater,isGenerated,motorOrderBlock,worldSize,boatPoint} from 
 import {landscapes} from './map-labels.js'
 import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
-import {buildingHealth,isBuilding,sightBonus,sightRadius} from './building-stats.js'
+import {buildingHealth,isBuilding,sightBonus,entitySight} from './building-stats.js'
 import {formations} from './formations.js'
 import {selectedBehaviour,behaviourPicker,tacticalPicker,automaticLabel} from './behaviour-ui.js'
 import {selectedFormation,marchSlots} from './march.js'
@@ -604,7 +604,7 @@ function selectionInfo(e,p,zones,job,jobName,progress){
   }
   if(e?.owner===player&&!e.buildLeft){
     if(p.camouflage===1&&camouflageUnit(e))$('info').textContent+=' · '+camouflageStatus(lang,e)
-    if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+sightRadius(e.type,sightBonus(p),game.forts,p)
+    if(isBuilding(e.type))$('info').textContent+=' · '+t('Sichtweite')+' '+entitySight(e,sightBonus(p),game.forts,p)
     if(e.type==='temple')$('info').textContent+=(lang==='de'?' · Schutzradius ':' · Protection radius ')+templeRadius(p)+' m'
     if(specialist(e.type)){
       $('info').textContent+=' · '+t('Reichweite')+' '+rangeLabel(p,e.type)

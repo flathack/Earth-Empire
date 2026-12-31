@@ -18,7 +18,7 @@ import {automaticLanding} from '../web/cargo.js'
 import {validBehaviours} from './behaviour.js'
 import {wallLine,fortSupported} from '../web/forts.js'
 import {validForts} from './forts.js'
-import {isWonder} from '../web/wonders.js'
+import {isWonder,arenaVersion,wonderRevision} from '../web/wonders.js'
 import {initialStances,coalitionWinner} from '../web/diplomacy.js'
 import {activeMask,queuePrice} from './sim.js'
 import {siegeById,siegeFor} from '../web/siege.js'
@@ -521,16 +521,19 @@ function validDiplomacy(game,replay){
 }
 
 function validWonders(game){
+  if(game.wonders===2&&(game.scenario||game.settings?.mapType!=='generated'||game.settings.mapSize!==8))return false
   const n=game.players.length
   for(const e of game.entities??[]){
+    if(e.arena!==arenaVersion(e.type,game.wonders))return false
     if(!isWonder(e.type))continue
-    if(game.wonders!==1||!Number.isInteger(e.owner)||!game.players[e.owner]||
+    if(e.arena&&checkSite([],e.owner,e.type,e,game.settings,Infinity,game.aviation,game.wonders).error)return false
+    if(!wonderRevision(game.wonders)||!Number.isInteger(e.owner)||!game.players[e.owner]||
        e.buildTotal!==buildTicks(e.type,game.players[e.owner])||!Number.isInteger(e.buildLeft)||e.buildLeft<0||e.buildLeft>e.buildTotal||
        !kernel.wonder_unlocked(game.settings.startEpoch,game.players[e.owner].epoch))return false
   }
   if(!game.settings?.wonderTarget)return game.wonderClocks===undefined&&game.wonderVictory===undefined
   const clocks=game.wonderClocks,limit=game.settings.wonderSeconds*10
-  if(game.wonders!==1||!Array.isArray(clocks)||clocks.length>n)return false
+  if(!wonderRevision(game.wonders)||!Array.isArray(clocks)||clocks.length>n)return false
   const seen=new Set()
   for(const clock of clocks){
     if(!Number.isInteger(clock?.members)||clock.members<=0||clock.members>=1<<n||seen.has(clock.members)||

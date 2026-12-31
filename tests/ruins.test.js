@@ -78,3 +78,15 @@ test('fallen forts retain the last visible axis, including zero',()=>{
     assert.equal(scene.children.at(-1).rotation.y,facing)
   }
 })
+
+test('continental arena rubble preserves its axes and is isolated from compact ruins',()=>{
+  const compact=ruinModel('colosseum')
+  const scene=new T.Scene(),debris=ruins(scene,()=>0)
+  debris.add({id:42,type:'colosseum',x:0,z:0,arena:2})
+  const [large]=scene.children
+  assert.notEqual(digest(compact).hash,digest(large).hash)
+  const size=new T.Box3().setFromObject(large,true).getSize(new T.Vector3())
+  assert.ok(size.x>21&&size.x<=24&&size.z>16&&size.z<=19.44)
+  assert.equal(large.rotation.y,0)
+  assert.equal(digest(compact).hash,digest(ruinModel('colosseum')).hash)
+})

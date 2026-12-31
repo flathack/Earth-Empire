@@ -33,6 +33,8 @@ export function sightRadius(type,extra=0,revision=fortLatest,player,level=0){
   return kernel.vision_radius(isBuilding(type),isTown(type),isWonder(type)?0:extra)
 }
 export function entitySight(e,extra,revision,player){
+  // Preserve the eight metres of vision beyond the compact wonder's rim.
+  if(e.type==='colosseum'&&e.arena===2)return sightRadius(e.type)+kernel.arena_radius()-4
   return sightRadius(e.hunter?'hunter':e.warRaft?'warRaft':e.type,extra,revision,player,e.hunterLevel??e.frigateLevel)
 }
 export function buildingHealth(type,player,revision=fortLatest){

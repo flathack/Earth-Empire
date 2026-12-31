@@ -23,7 +23,7 @@ export function visionAt(view,x,z){
 function access(vision,e,width,own=false,memory=false,exact=false){
   if(exact){
     const explored=memory&&vision[kernel.vision_index(e.x,e.z,width)]!=='0'
-    return kernel.sight_access(e.x,e.z,own,!!e.planned,memory,explored)
+    return kernel.sight_access(e.x,e.z,own,!!e.planned,memory,explored,e.arena===2)
   }
   const level=vision.charCodeAt(kernel.vision_index(e.x,e.z,width))
   return kernel.vision_access(level,own,!!e.planned,memory)
@@ -33,7 +33,7 @@ const visible = (vision,entity,width,exact) => access(vision,entity,width,false,
 
 export function seesContact(observer,target,extra=0,settings,forts,revision){
   const covers=revision===1?kernel.vision_distance:kernel.vision_covers
-  const sight=entitySight(observer,extra,forts)
+  const sight=entitySight(observer,extra,forts)+(target.arena===2?kernel.arena_radius():0)
   return !target.planned&&(!target.hunter||detectsHunter(observer,target,sight))&&
     !!covers(observer.x,observer.z,target.x,target.z,sight,worldSize(settings))
 }
@@ -103,7 +103,7 @@ function mask(game,player,entities,old,revealMap,sight,width,fog){
   return Buffer.from(kernel.memory.buffer,ptr,size*size).toString('ascii')
 }
 
-function sighting({ runway, burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, hunter, hunterLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
+function sighting({ arena, runway, burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, hunter, hunterLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
@@ -118,6 +118,7 @@ function sighting({ runway, burning, affliction, shaken, id, type, transport, wa
   if(buildTotal!==undefined)publicState.buildTotal=buildTotal
   if(unit!==undefined)publicState.unit=unit
   if(born!==undefined)publicState.born=born
+  if(arena)publicState.arena=arena
   if(runway)publicState.runway={...runway}
   if(facing!==undefined)publicState.facing=facing
   return publicState
@@ -290,7 +291,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     ...(game.stable?{stable:game.stable}:{}),
     ...(game.siege?{siege:game.siege}:{}),
     ...(game.forts?{forts:game.forts}:{}),
-    ...(game.wonders?{wonders:1,populationShift:populationDelta(game,player),
+    ...(game.wonders?{wonders:game.wonders,populationShift:populationDelta(game,player),
       ...(game.wonderClocks?{wonderClocks:game.wonderClocks}:{}),
       ...(game.wonderVictory?{wonderVictory:true,victors:game.victors}:{})}:{}),
     ...(game.movement>=7?{movement:game.movement}:{}),

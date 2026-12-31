@@ -16,7 +16,7 @@ import {navalOrder,navalStep} from './navy.js'
 import {isTower} from '../web/tower-cargo.js'
 import {operationalDock} from '../web/shipyard.js'
 import {setBehaviour,automaticPost,retreat,chooseContact,contactIndex} from './behaviour.js'
-import {isWonder} from '../web/wonders.js'
+import {isWonder,arenaVersion} from '../web/wonders.js'
 import {planWall,defend,openGate} from './forts.js'
 import {fortScale,fortIshtar,fortAvailable,fortLatest,fortSupported,isFort} from '../web/forts.js'
 import {wonderStep} from '../web/wonder-effects.js'
@@ -117,7 +117,7 @@ export function createGame(count=2,input,scenario) {
     if(isGenerated(settings)&&hasWater(settings)&&settings.endEpoch>=11)game.fishing=4
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=2
-    game.wonders=1
+    game.wonders=isGenerated(settings)&&settings.mapSize===8?2:1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
   }
@@ -503,8 +503,9 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       if(structure==='stable'&&!kernel.stable_available(game.stable??0,p.epoch))return 'epoch'
       if(structure==='siege'&&!kernel.siege_available(game.siege,p.epoch))return 'epoch'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university','hospital'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
-      const r=radius({type:structure,owner})
-      const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart,game.aviation)
+      const arena=arenaVersion(structure,game.wonders)
+      const r=radius({type:structure,owner,arena})
+      const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart,game.aviation,game.wonders)
       if(error)return error
       if(isShoreBuilding(structure)||isGenerated(game.settings)){
         // Verify a clear land approach before relocating units or taking wood.
@@ -518,7 +519,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       for (const e of game.entities) {
         if (structure==='farm'||!mobile(e) || distance(e,cmd)>=r+radius(e)) continue
         if (e.owner!==owner) return 'occupied'
-        const spot = relocate(game,{x,z,type:structure,owner},moves,e)
+        const spot = relocate(game,{x,z,type:structure,owner,arena},moves,e)
         if (!spot) return 'occupied'
         moves.set(e,spot)
       }
@@ -528,6 +529,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       // The order and its payment stay identical for both civic stages.
       const stage=structure==='settlement'?foundation(game,owner):structure
       const site = spawn(game,stage,owner,x,z)
+      if(arena)site.arena=arena
       if(cmd.runway)site.runway={version:1,yaw:cmd.runway.yaw}
       Object.assign(site,receipt)
       if(p.insurance===1)site.insured=structure

@@ -126,6 +126,7 @@ Die Bilder zeigen Projektmodelle in neutralem Licht. Maße gelten für die gezei
 | [<img alt="Ruine · Bibliothek von Alexandria" width="188" src="extras/ruin-alexandria.webp">](extras/ruin-alexandria.webp) | **Ruine · Bibliothek von Alexandria**<br>`ruin-alexandria`<br>Vorhanden · III–XV<br>[Quelle](../../web/ruins.js) | 6.977 × 1.277 × 6.657<br>716 Dreiecke | Silhouette und Maßstab aus der Spielkamera prüfen. |
 | [<img alt="Ruine · Leuchtturm von Pharos" width="188" src="extras/ruin-pharos.webp">](extras/ruin-pharos.webp) | **Ruine · Leuchtturm von Pharos**<br>`ruin-pharos`<br>Vorhanden · III–XV<br>[Quelle](../../web/ruins.js) | 6.284 × 1.344 × 7.23<br>716 Dreiecke | Silhouette und Maßstab aus der Spielkamera prüfen. |
 | [<img alt="Ruine · Kolosseum" width="188" src="extras/ruin-colosseum.webp">](extras/ruin-colosseum.webp) | **Ruine · Kolosseum**<br>`ruin-colosseum`<br>Vorhanden · III–XV<br>[Quelle](../../web/ruins.js) | 7.085 × 1.295 × 5.679<br>716 Dreiecke | Silhouette und Maßstab aus der Spielkamera prüfen. |
+| [<img alt="Ruine · Kolosseum · Kontinental" width="188" src="extras/ruin-colosseum-continental.webp">](extras/ruin-colosseum-continental.webp) | **Ruine · Kolosseum · Kontinental**<br>`ruin-colosseum-continental`<br>Vorhanden · III–XV<br>[Quelle](../../web/ruins.js) | 22.485 × 2.897 × 18.408<br>5300 Dreiecke | Ruine der Kontinentalarena. Bruchstücke am ovalen Grundriss mit Bauradius 12 m ausrichten. Stufen und Reste der Arkaden getrennt liefern. |
 
 ## Wracks
 

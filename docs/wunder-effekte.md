@@ -12,7 +12,7 @@ In der Lobby kannst du den Wundersieg ausschalten oder ein Ziel von einem bis se
 
 ## Wirkungen
 
-Grundlage sind das lokal bereitgestellte Grundspielhandbuch, Kapitel XII, S. 157 und 159–161, sowie die [Recherche](recherche/README.md). Der [Rust-Kern](../crates/earth-sim/src/wonder_effects.rs) berechnet die Zahlenwerte. Die [Anbindung](../web/wonder-effects.js) berücksichtigt ausschließlich fertige, lebende Wunder in Partien mit `wonders:1`. Baustellen und Erinnerungen aus dem Kriegsnebel lösen keine Wirkung aus.
+Grundlage sind das lokal bereitgestellte Grundspielhandbuch, Kapitel XII, S. 157 und 159–161, sowie die [Recherche](recherche/README.md). Der [Rust-Kern](../crates/earth-sim/src/wonder_effects.rs) berechnet die Zahlenwerte. Die [Anbindung](../web/wonder-effects.js) berücksichtigt ausschließlich fertige, lebende Wunder in Partien mit `wonders:1` oder [`wonders:2`](bauen.md#kolosseum-auf-kontinentalkarten). Baustellen und Erinnerungen aus dem Kriegsnebel lösen keine Wirkung aus.
 
 Die Zahlen in der folgenden Tabelle sind vorläufige Spielwerte für EE und AoC. Das Handbuch beschreibt die Wirkungsrichtung. Ein Abgleich der Radien, Höchstwerte, Heilraten und Rundung mit laufenden Vergleichspartien steht aus.
 

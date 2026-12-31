@@ -56,6 +56,8 @@ export function liveModels(){
         rows.push({...row,aviation:3,de:de+' · 20 m'},
           {...row,aviation:4,id:key+'-continental',de:de+' · Kontinental 100 m'},
           {...row,aviation:1,id:key+'-legacy',de:de+' · Altes Rollfeld'})
+      }else if(id==='colosseum'){
+        rows.push(row,{...row,arena:2,id:key+'-continental',de:de+' · Kontinental'})
       }else rows.push(row)
     }
   }

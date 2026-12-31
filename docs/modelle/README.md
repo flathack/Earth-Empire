@@ -12,12 +12,12 @@ Für die Suche den Ordner vollständig herunterladen und **index.html** lokal ö
 
 | Bereich | Bilder | Inhalt |
 |---|---:|---|
-| [Spiel](spiel.md) | 349 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
-| [Umwelt](umwelt.md) | 128 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
+| [Spiel](spiel.md) | 353 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
+| [Umwelt](umwelt.md) | 129 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
 | [Teile](teile.md) | 46 | Waffen, Schilde, Reittiere und drei vorhandene GLB-Dateien |
 | [Bedarf](bedarf.md) | 131 | 120 offene Motive und 11 optionale Szenariorequisiten |
 
-Die 523 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände. Neun Einträge verwenden bildgleiche Ansichten. Viele Modelle entstehen zur Laufzeit. „Vorhanden“ beschreibt den Bestand und sagt nichts über die Freigabe für die endgültige Grafik aus.
+Die 528 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände. Neun Einträge verwenden bildgleiche Ansichten. Viele Modelle entstehen zur Laufzeit. „Vorhanden“ beschreibt den Bestand und sagt nichts über die Freigabe für die endgültige Grafik aus.
 
 Das [Inventar](../modelle.md) erfasst die derzeit implementierten 131 Grundspiel- und 132 Erweiterungsobjekte mit Überschneidungen. Die Bedarfsliste ergänzt Entwürfe für die weitere Produktion. Sie ist offen für neue Rechercheergebnisse, etwa zu zusätzlichen Kulturen, Einheitenstufen und Kampagnen. Die Bilder sind eigene 3D-Renderings. Die Formstudien zeigen ungefähre Silhouetten und Ausrüstung, keine verbindliche Detailqualität.
 

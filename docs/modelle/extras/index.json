@@ -1209,6 +1209,19 @@
     "triangles": 716
   },
   {
+    "id": "ruin-colosseum-continental",
+    "de": "Ruine · Kolosseum · Kontinental",
+    "group": "Ruinen",
+    "epoch": "III–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      22.485,
+      2.897,
+      18.408
+    ],
+    "triangles": 5300
+  },
+  {
     "id": "wreck-fishing-0",
     "de": "Wrack · Fischerboot 0",
     "group": "Wracks",

@@ -136,10 +136,17 @@ mod wasm {
         planned: bool,
         memory: bool,
         explored: bool,
+        arena: bool,
     ) -> u8 {
         let level = if own || planned {
             UNKNOWN
-        } else if CONTACTS.with_borrow(|c| c.sees(x, z)) {
+        } else if CONTACTS.with_borrow(|c| {
+            if arena {
+                c.sees_arena(x, z)
+            } else {
+                c.sees(x, z)
+            }
+        }) {
             VISIBLE
         } else if memory && explored {
             EXPLORED

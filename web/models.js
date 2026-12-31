@@ -55,7 +55,7 @@ export async function models(benchmark=false){
   return (e,gear,epoch=3,heritage=0,climate=0)=>{
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
     if(isFort(e.type))return fortModel(e.type,colors[e.owner],epoch)
-    if(isWonder(e.type))return wonderModel(e.type,colors[e.owner],epoch)
+    if(isWonder(e.type))return wonderModel(e.type,colors[e.owner],epoch,e.arena)
     if(e.type==='temple')return templeModel(colors[e.owner],epoch)
     if(e.type==='priest'||e.type==='prophet')return person(false,colors[e.owner],e.id,'spear',e.type,epoch,heritage)
     if(e.type==='hospital')return hospitalModel(colors[e.owner],epoch)

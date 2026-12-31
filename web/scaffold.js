@@ -21,7 +21,16 @@ function frame(radius,high){
     parts.push(geometry)
   }
   const r=radius*.79
-  for(const s of [-1,1]){
+  if(radius===12){
+    const point=(i,y)=>[11.78*Math.sin(i*Math.PI/16),y,11.78*arenaAspect*Math.cos(i*Math.PI/16)]
+    for(let i=0;i<32;i++){
+      if(i%8===0||i%8===7)continue
+      const top=high?3.9:.67
+      for(const j of [i,i+1])beam(point(j,0),point(j,top),.085,0x765034)
+      for(const y of high?[1.85,3.8]:[.4])beam(point(i,y),point(i+1,y),.072,0xa58055)
+      if(high)beam(point(i,.2),point(i+1,3.75),.057,0x81532c)
+    }
+  }else for(const s of [-1,1]){
     for(const x of [-r,0,r]){
       const h=high?2.16+x*.055:.62+.05*s*x
       beam([x,0,s*r],[x+.03,h,s*r],.064,0x765034)
@@ -40,8 +49,16 @@ function frame(radius,high){
   mesh.castShadow=mesh.receiveShadow=true
   return mesh
 }
-import {isWonder} from './wonders.js'
-export function scaffold(type){
+import {isWonder,arenaAspect} from './wonders.js'
+export function scaffold(type,arena){
+  if(type==='colosseum'&&arena===2){
+    if(!cache.has('arena')){
+      const frameGroup=new T.Group()
+      frameGroup.add(frame(12,false),frame(12,true))
+      cache.set('arena',frameGroup)
+    }
+    return cache.get('arena').clone()
+  }
   const r=type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
   if(!cache.has(r)){
     const group=new T.Group()

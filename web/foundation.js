@@ -6,13 +6,13 @@ import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.j
 
 // Visual supports only. Keep the simulation's continuous hit and collision
 // footprint intact. Local -Z points towards the launch on a generated shore.
-export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3){
+export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3,arena){
   const strip=extended&&runwayDimensions(aviation)
   const dock=isShoreBuilding(type),exit=dock&&landing(settings,x,z)
   const angle=exit?Math.atan2(x-exit.x,z-exit.z):extended?yaw:0
   const s=Math.sin(angle),c=Math.cos(angle)
   const ground=(u,v)=>terrainHeight(settings,x+c*u+s*v,z-s*u+c*v)
-  const radius=footprint({type,owner:0})
+  const radius=footprint({type,owner:0,arena})
   const side=dock?1.44:type==='house'?1.29:radius
   const back=dock?-2.45:-side,front=dock?1.8:side
   // Bound both the continuous surface and the triangles that the camera
@@ -45,7 +45,7 @@ block.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(block.a
 const plinth=new T.CylinderGeometry(1,1,1,32)
 plinth.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(plinth.attributes.position.count*3).fill(1),3))
 const transform=new T.Object3D(),tint=new T.Color()
-export function supports(type,preview,aviation){
+export function supports(type,preview,aviation,arena){
   const extended=type==='airfield'&&aviation>=2
   const dock=isShoreBuilding(type)
   const aspect=type==='colosseum'?arenaAspect:1
@@ -127,7 +127,7 @@ export function supports(type,preview,aviation){
   mesh.place=(settings,node,point)=>{
     const yaw=point.runway?.yaw??0
     if(!plan||point.x!==plan.x||point.z!==plan.z||extended&&plan.angle!==yaw){
-      plan=foundationPlan(settings,type,point.x,point.z,extended,yaw,aviation)
+      plan=foundationPlan(settings,type,point.x,point.z,extended,yaw,aviation,arena)
       mesh.count=0
       if(dock)timber(plan)
       else masonry(plan)

@@ -564,3 +564,107 @@ for(const profile of ['EE','AoC'])test(profile+' shallow docks stay buildable bu
   const loaded=restore(t,data)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
 })
+
+const arenaOptions={mapType:'generated',terrainKind:3,mapSize:8,startEpoch:14,seed:42,stock:'deathmatch'}
+const arenaOrder={type:'build',kind:'colosseum',x:-653.59,z:-1.59,ids:[3,4,5,6]}
+for(const profile of ['EE','AoC'])test(profile+' continental arena reserves twelve metres through construction, save and replay',t=>{
+  const data=room(createGame(2,{...arenaOptions,profile})),{game}=data
+  const p=game.players[0],stock=[p.gold,p.stone,p.wood]
+  assert.equal(game.wonders,2)
+  const overlap={...arenaOrder,x:-661.25}
+  assert.equal(checkSite(game.entities,0,'colosseum',overlap,game.settings,Infinity,game.aviation,game.wonders).error,'occupied')
+  assert.equal(command(game,0,overlap),'occupied')
+  assert.deepEqual([p.gold,p.stone,p.wood],stock)
+  order(data,arenaOrder)
+  const site=game.entities.at(-1)
+  assert.equal(site.arena,2)
+  assert.deepEqual([p.gold,p.stone,p.wood],stock.map(v=>v-500))
+  assert.equal(command(game,0,{...arenaOrder,kind:'house',x:site.x+10}),'occupied')
+  for(let i=0;i<1000&&site.buildLeft;i++)tick(data)
+  assert.equal(site.buildLeft,0)
+  assert.equal(playerView(game,0,data.fog[0]).populationShift,10)
+  const loaded=restore(t,data)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+  delete loaded.game.entities.find(e=>e.id===site.id).arena
+  assert.throws(()=>checkSave(loaded),/Wunder/)
+})
+
+test('old continental matches retain their compact arena and cannot be silently promoted',t=>{
+  const game=createGame(2,arenaOptions)
+  game.wonders=1
+  const data=room(game)
+  order(data,arenaOrder)
+  tick(data)
+  const site=game.entities.at(-1)
+  assert.equal(site.arena,undefined)
+  const loaded=restore(t,data)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+  loaded.game.wonders=2
+  assert.throws(()=>checkSave(loaded),/Wunderversion/)
+  assert.equal(createGame(2,{...arenaOptions,mapSize:7}).wonders,1)
+})
+
+test('continental arena sight exposes the building edge but never a hidden nearby unit',()=>{
+  const game=createGame(2,arenaOptions)
+  const worker=game.entities.find(e=>e.id===3)
+  Object.assign(worker,{x:-13,z:0})
+  const site={type:'colosseum',id:90000,arena:2,owner:1,x:11,z:0,hp:3500,maxHp:3500,queue:[],buildLeft:0}
+  const enemy={...worker,id:90001,owner:1,x:12}
+  game.entities=[worker,site,enemy]
+  const view=()=>playerView(game,0,updateVision(game)[0])
+  const contact=view().entities.find(e=>e.id===site.id)
+  assert.equal(contact.arena,2)
+  assert.equal(contact.queue,undefined)
+  assert.equal(view().entities.some(e=>e.id===enemy.id),false)
+  worker.x-=.001
+  assert.ok(!view().entities.some(e=>e.id===site.id))
+  worker.x=-9
+  assert.ok(playerView(game,1,updateVision(game)[1]).entities.some(e=>e.id===worker.id))
+})
+
+test('continental arena blocks a march across its centre but can be hit from the rim',()=>{
+  const game=createGame(2,arenaOptions)
+  const fighter=game.entities.find(e=>e.type==='soldier'&&e.owner===0)
+  const worker=game.entities.find(e=>e.id===3)
+  const site={type:'colosseum',id:90000,arena:2,owner:1,x:0,z:0,hp:3500,maxHp:3500,queue:[],buildLeft:0}
+  game.entities=[worker,fighter,site,...game.entities.filter(e=>e.type==='town')]
+  Object.assign(worker,{x:-16,z:0})
+  Object.assign(fighter,{x:0,z:-12.61})
+  assert.equal(command(game,0,{type:'move',ids:[worker.id],x:16,z:0}),null)
+  assert.equal(command(game,0,{type:'attack',ids:[fighter.id],target:site.id}),null)
+  for(let i=0;i<600&&worker.x<15.5;i++){
+    step(game)
+    assert.ok(Math.hypot(worker.x,worker.z)>=12.34)
+    assert.ok(Math.hypot(fighter.x,fighter.z)>=12.34)
+  }
+  assert.ok(worker.x>=15.5)
+  assert.ok(site.hp<3500)
+})
+
+test('coastal continental arena rejects a wet foundation before payment',()=>{
+  const game=createGame(2,{...arenaOptions,terrainKind:1,seed:44})
+  const x=Array.from({length:1023},(_,i)=>i+1).find(x=>terrainHeight(game.settings,x,0)>0)+8
+  const site={...arenaOrder,x,z:0}
+  const before=structuredClone(game.players[0])
+  assert.equal(checkSite([],0,'colosseum',site,game.settings,Infinity,game.aviation,1).error,undefined)
+  assert.equal(checkSite([],0,'colosseum',site,game.settings,Infinity,game.aviation,2).error,'position')
+  assert.equal(command(game,0,site),'position')
+  assert.deepEqual(game.players[0],before)
+})
+
+test('continental arena preview and completed foundation share an elliptical plinth on a slope',()=>{
+  const {settings}=createGame(2,arenaOptions)
+  const point={x:arenaOrder.x,z:arenaOrder.z}
+  const preview=supports('colosseum',new MeshBasicMaterial(),4,2)
+  const built=supports('colosseum',undefined,4,2)
+  const a=new Group(),b=new Group()
+  preview.place(settings,a,point)
+  built.place(settings,b,point)
+  assert.equal(a.position.y,b.position.y)
+  assert.deepEqual(preview.instanceMatrix.array,built.instanceMatrix.array)
+  const matrix=new Matrix4()
+  built.getMatrixAt(built.count-1,matrix)
+  const {x,z}=new Vector3().setFromMatrixScale(matrix)
+  assert.equal(x,12)
+  assert.ok(Math.abs(z-9.72)<1e-5)
+})

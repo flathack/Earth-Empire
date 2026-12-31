@@ -45,9 +45,12 @@ impl Component {
             Self::Fishing | Self::Scenario | Self::Forts | Self::Aviation => 4,
             Self::Transport | Self::Heroes | Self::Siege => 5,
             Self::Faith => 8,
-            Self::Harvest | Self::Attributes | Self::Navy | Self::Submarines | Self::Ballistics => {
-                2
-            }
+            Self::Wonders
+            | Self::Harvest
+            | Self::Attributes
+            | Self::Navy
+            | Self::Submarines
+            | Self::Ballistics => 2,
             _ => 1,
         };
         current == initial && current.is_none_or(|v| (1..=latest).contains(&v))
@@ -107,6 +110,9 @@ mod tests {
             assert!(!component.compatible(Some(1), None));
             assert!(!component.compatible(Some(9), Some(9)));
         }
+        assert!(Component::Wonders.compatible(Some(2), Some(2)));
+        assert!(!Component::Wonders.compatible(Some(2), Some(1)));
+        assert!(!Component::Wonders.compatible(Some(3), Some(3)));
         assert!(Component::Heroes.compatible(Some(5), Some(5)));
         assert!(!Component::Heroes.compatible(Some(5), Some(4)));
         assert!(!Component::Heroes.compatible(Some(6), Some(6)));

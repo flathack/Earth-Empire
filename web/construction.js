@@ -4,9 +4,9 @@ import {thirdWord} from './civilizations.js'
 import {workshop} from './siege.js'
 import {isTown} from './civic.js'
 import {kernel} from './kernel.js'
-import {hasRiver,isGenerated,terrainSite,landing} from './terrain-rules.js'
+import {hasRiver,isGenerated,worldSize,terrainSite,landing} from './terrain-rules.js'
 import {archeryRange} from './archery.js'
-import {wonders,isWonder} from './wonders.js'
+import {wonders,isWonder,arenaVersion} from './wonders.js'
 import {forts,fortLatest,fortSupported,isFort,fortSpec,fortRefund,fortCosts} from './forts.js'
 export const buildings={
   ...forts,
@@ -78,6 +78,7 @@ export function footprint(e){
   if(e.type==='airfield')return kernel.airfield_radius()
   if(e.type==='wall')return .7
   if(e.type==='gate'||e.type==='tower')return 1.25
+  if(arenaVersion(e.type,e.arena))return kernel.arena_radius()
   if(isWonder(e.type))return 4
   if(['town','capital','settlement'].includes(e.type))return 3
   if(isShoreBuilding(e.type)||e.type==='barracks'||e.type==='stable'||e.type==='archery'||e.type==='siege'||e.type==='temple'||e.type==='hospital'||e.type==='university')return 2
@@ -113,13 +114,18 @@ const intersects=(field,point,r,aviation)=>kernel.runway_circle(point.x-field.x,
 
 // Client calls this with its own view only. Server repeats the check with
 // authoritative positions before reserving exits and charging the player.
-export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,aviation=1){
+export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,aviation=1,wonderRevision=1){
   const {x,z,runway}=site
+  const arena=arenaVersion(type,wonderRevision)
+  if(arena&&(!isGenerated(settings)||settings.mapSize!==8))return {error:'position'}
   if(aviation===4&&!continentalAirfield(settings)||!validRunway(runway,type,aviation))return {error:'position'}
   const yaw=runway?.yaw??0
   if(!Number.isFinite(x)||!Number.isFinite(z))return {error:'position'}
   if(isGenerated(settings)){
-    if(isShoreBuilding(type)){
+    if(arena){
+      worldSize(settings)
+      if(!kernel.terrain_arena(x,z))return {error:'position'}
+    }else if(isShoreBuilding(type)){
       if(!landing(settings,x,z))return {error:'shore'}
     }else if(!terrainSite(settings,x,z,footprint({type,owner})))return {error:'position'}
   }else if(isShoreBuilding(type)){
@@ -134,7 +140,7 @@ export function checkSite(entities,owner,type,site,settings,chainStart=Infinity,
     if(!(isGenerated(settings)?kernel.terrain_runway(x,z,yaw,aviation):kernel.runway_land(x,z,yaw,hasRiver(settings))))
       return {error:'position'}
   }
-  const radius=footprint({type,owner})
+  const radius=footprint({type,owner,arena})
   const distance=e=>Math.hypot(e.x-x,e.z-z)
   let granary
   if(type==='farm'){

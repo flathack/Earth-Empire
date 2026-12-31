@@ -42,7 +42,7 @@ function recolor(color,style){
 
 // Place each architectural element directly in one indexed batch per finish.
 // UV distances are in world metres. Repeat the same masonry across all teams.
-function build(kind,style=0){
+function build(kind,style=0,continental=false){
   const root=new T.Group(),batches=new Map()
   const transform=new T.Matrix4(),normalTransform=new T.Matrix3()
   const p=new T.Vector3(),n=new T.Vector3(),tint=new T.Color()
@@ -106,7 +106,9 @@ function build(kind,style=0){
     place(new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:false}),c,0,y,z-d/2)
   }
 
-  const pitch=PI/6,arenaFloor=.13,storey=2.76,parapet=arenaFloor+2*storey
+  const bays=continental?32:12,levels=continental?3:2
+  const pitch=2*PI/bays,arenaFloor=.13,storey=continental?2.92:2.76,parapet=arenaFloor+levels*storey
+  const crown=continental?11.2:3.32
   // The beacon roof also anchors the era-specific cross, bands and antenna.
   const lantern=7.15,roof=lantern+2.18
   if(kind==='babel'){
@@ -311,11 +313,15 @@ function build(kind,style=0){
     drum(turquoise,0,roof+.1,0,1.67,.18,.56,8)
     drum(bronze,0,roof+.66,0,.18,.01,.46)
   }else if(kind==='colosseum'){
-    drum(base,0,-.08,0,3.96,3.96,arenaFloor+.08,48)
-    drum(0xd7b588,0,arenaFloor,0,1.71,1.71,.025,48)
-    const span=.69,spring=1.86,wall=3.45
+    // Enlarge the footprint by adding bays and rows. Only the axes of
+    // the ellipse vary, never the height of a person or an entire model.
+    const outer=continental?11.95:3.98,inner=continental?9.9:2.15
+    const sand=continental?4.52:1.71,segments=continental?96:48
+    drum(base,0,-.08,0,outer-.02,outer-.02,arenaFloor+.08,segments)
+    drum(0xd7b588,0,arenaFloor,0,sand,sand,.025,segments)
+    const span=continental?.8:.69,spring=1.86,wall=continental?11.33:3.45
     // Each arch includes two half piers. Mitre their outer edges so the
-    // twelve bays meet without narrowing the opening towards the arena.
+    // adjacent bays meet without narrowing the opening towards the arena.
     const profile=new T.Shape()
     profile.moveTo(-1,0)
     profile.lineTo(-span,0)
@@ -325,50 +331,76 @@ function build(kind,style=0){
     profile.lineTo(1,0)
     profile.lineTo(1,storey-.14)
     profile.lineTo(-1,storey-.14)
-    const arc=new T.ExtrudeGeometry(profile,{depth:.53,bevelEnabled:false,curveSegments:7}).translate(0,0,-.265)
+    const arc=new T.ExtrudeGeometry(profile,{depth:.53,bevelEnabled:false,curveSegments:continental?5:7}).translate(0,0,-.265)
     const vertices=arc.attributes.position
     for(let i=0;i<vertices.count;i++){
       const x=vertices.getX(i)
       if(Math.abs(x)>.99)vertices.setX(i,x*(wall+vertices.getZ(i))*Math.tan(pitch/2))
     }
     arc.computeVertexNormals()
-    const course=(inner,outer,h)=>new T.LatheGeometry(
-      [[outer,0],[outer,h],[inner,h],[inner,0],[outer,0]].map(([x,y])=>new T.Vector2(x,y)),48)
-    const cornice=course(2.15,3.95,.15),rail=course(2.15,2.28,1.05)
-    const frieze=course(3.89,3.98,.058),coping=course(2.12,2.29,.08)
-    for(let level=0;level<2;level++){
+    const course=(r1,r2,h)=>new T.LatheGeometry(
+      [[r2,0],[r2,h],[r1,h],[r1,0],[r2,0]].map(([x,y])=>new T.Vector2(x,y)),segments)
+    const cornice=course(inner,outer-.03,.15),rail=course(inner,inner+.13,1.05)
+    const frieze=course(outer-.09,outer,.058),coping=course(inner-.03,inner+.14,.08)
+    for(let level=0;level<levels;level++){
       const y=arenaFloor+level*storey
-      for(let j=0;j<12;j++){
+      for(let j=0;j<bays;j++){
         const a=j*pitch,k=a+pitch/2
-        place(arc,j%3?stone:marble,wall*sin(a),y,wall*cos(a),1,1,1,a)
-        column(3.82*sin(k),y,3.82*cos(k),storey-.14,.104)
+        place(arc,j%(bays/4)?stone:marble,wall*sin(a),y,wall*cos(a),1,1,1,a)
+        if(continental){
+          const x=11.73*sin(k),z=11.73*cos(k)
+          box(stone,x,y,z,.32,.16,.28,k)
+          drum(marble,x,y+.16,z,.13,.115,storey-.44,8)
+          box(bronze,x,y+storey-.28,z,.32,.14,.28,k)
+          box(marble,11.62*sin(a),y+spring+span,11.62*cos(a),.28,.115,.14,a)
+        }else column(3.82*sin(k),y,3.82*cos(k),storey-.14,.104)
         // Individual facing stones follow the semicircle on each flat bay.
-        for(let i=0;i<9;i++){
+        if(!continental)for(let i=0;i<9;i++){
           const theta=(i+.5)*PI/9,u=.75*cos(theta),keystone=i===4
           box(keystone?bronze:i%2?stone:marble,3.738*sin(a)+u*cos(a),
             y+spring+.75*sin(theta)-.1155,3.738*cos(a)-u*sin(a),
             .108,.231,keystone?.115:.065,a,theta)
         }
         if(level){
-          box(stone,3.45*sin(a),y,3.45*cos(a),1.46,.97,.17,a)
-          box(bronze,3.45*sin(a),y+.97,3.45*cos(a),1.48,.085,.22,a)
-          if(j%3===0)banner(3.55*sin(a),y+.095,3.55*cos(a),a)
+          box(stone,wall*sin(a),y,wall*cos(a),2*span+.08,.97,.17,a)
+          box(bronze,wall*sin(a),y+.97,wall*cos(a),2*span+.1,.085,.22,a)
+          if(j%(continental?4:3)===0)banner((wall+.1)*sin(a),y+.095,(wall+.1)*cos(a),a)
         }
       }
       place(cornice,marble,0,y+storey-.15,0)
       place(frieze,bronze,0,y+storey-.105,0)
     }
-    place(rail,stone,0,arenaFloor+storey,0)
-    place(coping,marble,0,arenaFloor+storey+.98,0)
-    // Four breaks through both rows leave the cardinal entrances open.
-    const gap=PI/8
-    for(let row=0;row<2;row++){
-      const r=1.69+row*.74
+    // Sector ends are closed at the stairs. The other four gaps face
+    // the main entrances and stay clear all the way down to the sand.
+    function sector(r,width,h,from,to,facets=5){
       const section=new T.Shape()
-      section.absarc(0,0,r+.74,gap,PI/2-gap,false)
-      section.absarc(0,0,r,PI/2-gap,gap,true)
-      const seat=new T.ExtrudeGeometry(section,{depth:.45*(row+1),bevelEnabled:false,curveSegments:5}).rotateX(-PI/2)
-      for(let i=0;i<4;i++)place(seat,row?stone:marble,0,arenaFloor,0,1,1,1,i*PI/2)
+      section.absarc(0,0,r+width,from,to,false)
+      section.absarc(0,0,r,to,from,true)
+      return new T.ExtrudeGeometry(section,{depth:h,bevelEnabled:false,curveSegments:facets}).rotateX(-PI/2)
+    }
+    function repeat(shape,c,y){
+      for(let i=0;i<4;i++)place(shape,c,0,y,0,1,1,1,i*PI/2)
+    }
+    if(continental){
+      // Six benches of 46 cm each flank the eighteen risers. The upper
+      // promenade begins 16 cm above the final tread. Leave its rail open
+      // only at the four diagonal landings.
+      const aisle=.119,front=.165
+      repeat(sector(inner,.13,1.05,aisle-PI/4,PI/4-aisle,12),stone,arenaFloor+storey)
+      place(rail,stone,0,arenaFloor+2*storey,0)
+      place(coping,marble,0,arenaFloor+2*storey+.98,0)
+      for(let row=0;row<6;row++){
+        const r=4.5+row*.9,h=(row+1)*.46
+        for(const [a,b] of [[front,PI/4-aisle],[PI/4+aisle,PI/2-front]])
+          repeat(sector(r,.9,h,a,b),row%2?stone:marble,arenaFloor)
+        for(let j=0;j<3;j++)
+          repeat(sector(r+j*.3,.3,h-(2-j)*.46/3,PI/4-aisle,PI/4+aisle,2),base,arenaFloor)
+      }
+    }else{
+      place(rail,stone,0,arenaFloor+storey,0)
+      place(coping,marble,0,arenaFloor+storey+.98,0)
+      for(let row=0;row<2;row++)
+        repeat(sector(1.69+row*.74,.74,.45*(row+1),PI/8,3*PI/8),row?stone:marble,arenaFloor)
     }
   }else throw new RangeError('unknown wonder')
   const cone=(c,x,y,z,r,h,sides=8,yaw=0)=>place(new T.ConeGeometry(r,h,sides),c,x,y+h/2,z,1,1,1,yaw)
@@ -425,7 +457,7 @@ function build(kind,style=0){
       orb(bronze,0,roof+1.83,0,.07)
     }else{
       for(let i=0;i<4;i++){
-        const a=(i*3+.5)*pitch,x=3.35*sin(a),z=3.35*cos(a)
+        const a=(i*bays/4+.5)*pitch,r=continental?crown:3.35,x=r*sin(a),z=r*cos(a)
         box(stone,x,parapet,z,.62,1.05,.95,a)
         box(stone,x,parapet+1.05,z,.74,.14,1.05,a)
         cone(turquoise,x,parapet+1.19,z,.48,.78,8)
@@ -477,7 +509,7 @@ function build(kind,style=0){
       ring(bronze,0,roof+.49,0,.61,.05)
     }else{
       for(let i=0;i<4;i++){
-        const a=(i*3+.5)*pitch,x=3.28*sin(a),z=3.28*cos(a)
+        const a=(i*bays/4+.5)*pitch,r=continental?crown:3.28,x=r*sin(a),z=r*cos(a)
         box(brick,x,parapet,z,.44,1.52,.44,a)
         for(const y of [.15,.78,1.32])box(bronze,x,parapet+y,z,.5,.07,.5,a)
         box(bronze,x,parapet+1.52,z,.52,.13,.52,a)
@@ -530,17 +562,17 @@ function build(kind,style=0){
       box(lapis,0,roof+1.17,0,.55,.2,.55)
       orb(bronze,0,roof+2.37,0,.065)
     }else{
-      ring(bronze,0,parapet+.2,0,3.32,.11)
+      ring(bronze,0,parapet+.2,0,crown,.11)
       for(let i=0;i<8;i++){
-        const a=i*PI/4,x=3.32*sin(a),z=3.32*cos(a)
+        const a=i*PI/4,x=crown*sin(a),z=crown*cos(a)
         box(bronze,x,parapet,z,.09,.22,.09,a)
       }
       for(let i=0;i<4;i++){
-        const a=i*PI/2,x=3.32*sin(a),z=3.32*cos(a)
+        const a=i*PI/2,x=crown*sin(a),z=crown*cos(a)
         box(lapis,x,parapet+.31,z,1.15,.055,.55,a)
       }
       for(let i=0;i<4;i++){
-        const a=PI/4+i*PI/2,x=3.35*sin(a),z=3.35*cos(a)
+        const a=PI/4+i*PI/2,r=continental?crown:3.35,x=r*sin(a),z=r*cos(a)
         box(bronze,x,parapet,z,.12,1.7,.12,a)
         box(lapis,x,parapet+1.7,z,.5,.22,.32,a)
       }
@@ -571,9 +603,10 @@ function build(kind,style=0){
   return root
 }
 
-export function wonderModel(kind,color,epoch=3){
-  const style=epochStyle(epoch),key=kind+':'+style
-  if(!templates.has(key))templates.set(key,build(kind,style))
+export function wonderModel(kind,color,epoch=3,wonders=1){
+  const continental=kind==='colosseum'&&wonders===2
+  const style=epochStyle(epoch),key=kind+':'+style+(continental?':continental':'')
+  if(!templates.has(key))templates.set(key,build(kind,style,continental))
   const root=templates.get(key).clone()
   if(!dyes.has(color)){
     const dye=finish('reed').clone()

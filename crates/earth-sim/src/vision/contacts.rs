@@ -54,6 +54,22 @@ impl Contacts {
             }
         }
     }
+    // A scout can see the edge of a continental arena while its centre is
+    // in the neighbouring bucket. Never expand sight for surrounding units.
+    pub fn sees_arena(&self, x: f64, z: f64) -> bool {
+        let Some((col, row)) = cell(x, z, self.width) else {
+            return false;
+        };
+        let radius = crate::terrain::arena_radius() as u32;
+        let pad = (radius as usize * SIDE).div_ceil(self.width as usize);
+        (row.saturating_sub(pad)..=(row + pad).min(SIDE - 1)).any(|j| {
+            (col.saturating_sub(pad)..=(col + pad).min(SIDE - 1)).any(|i| {
+                self.buckets[j * SIDE + i]
+                    .iter()
+                    .any(|&(sx, sz, r)| vision_distance(sx, sz, x, z, r.saturating_add(radius)))
+            })
+        })
+    }
     pub fn sees(&self, x: f64, z: f64) -> bool {
         let Some((col, row)) = cell(x, z, self.width) else {
             return false;
@@ -67,6 +83,15 @@ impl Contacts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn arena_visibility_crosses_buckets_without_revealing_the_centre() {
+        let mut c = Contacts::default();
+        c.reset(2048);
+        c.add(-13., 0., 12, None);
+        assert!(c.sees_arena(11., 0.));
+        assert!(!c.sees_arena(11.001, 0.));
+        assert!(!c.sees(11., 0.));
+    }
     #[test]
     fn exact_edges_and_seat_reset() {
         let mut contacts = Contacts::default();
