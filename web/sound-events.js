@@ -71,6 +71,21 @@ export function sounds(before,state,player,listener){
       if(cadence&&(state.tick+e.id)%cadence===0)emit(e,moveKinds[move],2)
     }
   }
+  if(state.aircraft?.length){
+    // Aircraft IDs are local to each wing. flightView already removes
+    // tracers whose destination is outside the player's current sight.
+    const key=p=>p.owner+':'+p.id
+    const previous=new Map((before.aircraft??[]).map(p=>[key(p),p]))
+    const cadence=kernel.sound_move_cadence(8)
+    for(const plane of state.aircraft){
+      if(plane.shot)emit(plane,'airburst',4)
+      const last=previous.get(key(plane))
+      if(!last)continue
+      if(plane.owner===player&&plane.hp<last.hp)emit(plane,'alarm',5)
+      if((plane.x!==last.x||plane.z!==last.z)&&cadence&&(state.tick+plane.id+plane.owner)%cadence===0)
+        emit(plane,'flyby',2)
+    }
+  }
   const priorDisasters=before.disasters??[]
   for(const [i,d] of (state.disasters??[]).entries()){
     const code=disasterKinds.get(d.kind)??0

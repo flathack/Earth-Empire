@@ -18,6 +18,7 @@ export function instruments(context){
   function bell(f){
     return buffer(.48,t=>(.38*tone(f,t)+.12*tone(2.01*f,t)+.06*tone(3.08*f,t))*Math.exp(-10*t))
   }
+  let exhaust=0,burst=0
   let propeller=0,air=0,wind=0,wash=0,boom=0,hull=0,wake=0,splash=0,rumble=0,wood=0,step=0,storm=0,crackle=0
   const ambient=buffer(7,(t,n)=>{
     wind=.982*wind+.018*n
@@ -131,5 +132,17 @@ export function instruments(context){
       const launch=.42*tone(146-60*t,t)*Math.exp(-14*t)
       const trail=(.48*air+.12*tone(340+160*t,t))*Math.min(1,t*18)*Math.exp(-3.8*t)
       return launch+trail
+    }),
+    flyby:buffer(1,(t,n)=>{
+      exhaust=.91*exhaust+.09*n
+      const pitch=158-32*t
+      const blades=.75+.25*tone(19,t)
+      return Math.sin(Math.PI*t)*blades*(.58*exhaust+.13*tone(pitch,t)+.065*tone(2*pitch,t))
+    }),
+    airburst:buffer(.34,(t,n)=>{
+      burst=.58*burst+.42*n
+      const u=t%.075
+      const shot=Math.min(1,u*950)*Math.exp(-57*u)
+      return t<.3?shot*(.54*burst+.23*tone(235-800*u,u)):0
     })}
 }

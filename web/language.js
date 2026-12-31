@@ -10,6 +10,7 @@ const english={
   'Neue Epoche erreicht.':'New epoch reached.','Forschung abgeschlossen.':'Research complete.',
   'Feuer oder Katastrophe':'Fire or disaster','Bekehrung':'Conversion',
   'Geschützfeuer':'Artillery fire','Rammbockstoß':'Battering ram impact','Kampf':'Combat','Arbeit':'Work','Ruderschlag':'Oars',
+  'Jäger im Überflug':'Fighter flyby','Bordwaffenfeuer':'Aircraft gunfire',
   'U-Boot auf Fahrt':'Submarine under way','Torpedostart':'Torpedo launch',
   'Ruderschlag des Transportboots':'Transport boat oars','Kriegsschiff auf Fahrt':'Warship under way',
   'Rollendes Belagerungsgerät':'Rolling siege engine','Hufschlag':'Hoofbeats','Elefantenschritt':'Elephant footsteps',
