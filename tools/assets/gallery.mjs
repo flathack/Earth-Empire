@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {runwayDimensions} from '../../web/construction.js'
 import {liveModels} from './model-list.mjs'
 import {parts} from './model-parts.mjs'
 import {extras} from './model-extras.js'
@@ -14,10 +15,18 @@ const files={live:'spiel',extras:'umwelt',parts:'teile',needs:'bedarf'}
 const expected={live:liveModels(),extras:extras().map(({make,...r})=>r),parts:parts(),needs}
 const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwurf':'Fehlt · Entwurf'):
   r.glb?r.id==='glb-lodge'?'GLB · Grundlage':'GLB · Archiv':mode==='parts'?'Vorhanden · Teil':
-  r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
+  r.aviation===1?'Vorhanden · Altspielstand':r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
 const purpose=r=>{
   if(r.glb)return ''
-  if(r.family==='airfield')return 'Hangar mit beweglichen Toren und Kontrollturm. Piste 20 × 1,6 entlang X bei Z = 1,06. Hangarausfahrt frei halten. Bauphasen und beschädigte Teile getrennt liefern.'
+  if(r.family==='airfield'){
+    const model='Hangar mit beweglichen Toren und Kontrollturm. Ursprung am Baupunkt des Hangars. Hangarausfahrt nach +Z frei halten. '
+    if(r.aviation===1)return model+'Nur für alte Spielstände der Version 1. Kurzes Rollfeld ohne separate Pistenkollision beibehalten.'
+    const {length,width,center}=runwayDimensions(r.aviation)
+    const metres=n=>n.toLocaleString('de-DE')
+    const strip='Piste '+length+' × '+metres(width)+' m entlang X von −'+length/2+' bis +'+length/2+' m, Mitte bei Z = '+metres(center)+' m.'
+    assert.ok(Math.abs(r.dimensions[0]-length)<.05,r.id+' runway length')
+    return model+strip+' Bahn und Hangar gemeinsam um den Ursprung drehen. Bauphasen und beschädigte Teile getrennt liefern.'
+  }
   if(r.family==='fighter')return [
     'Zwei verspannt montierte Tragflächen und Sternmotor mit Zweiblattpropeller.',
     'Elliptische Flügel, schmale Motorhaube und Dreiblattpropeller.',

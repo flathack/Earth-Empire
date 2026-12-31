@@ -25,7 +25,7 @@ Für jedes der elf Kriegsschiffe enthält die JSON-Ausgabe die Flottenstufe sowi
 
 ## Flugplatz
 
-[Das Modell](../web/airfield.js) baut zuerst die Bahn, dann Hangar und Turm und zuletzt die Signalanlagen auf. Eine eigene Normalenkarte zeigt das gewellte Zinkdach. In Epoche XII wechselt die Grasbahn zur befestigten Bahn. Der Grundriss bleibt gleich. Die [Studioaufnahmen](modelle/README.md#flugplatz) zeigen 5.362 und 5.690 Dreiecke bei 1024 × 1024 Pixeln mit Chromium und SwiftShader. Diese Einzelbilder liefern keine Messung der Bildrate im Spiel.
+[Das Modell](../web/airfield.js) baut zuerst die Bahn, dann Hangar und Turm und zuletzt die Signalanlagen auf. Eine eigene Normalenkarte zeigt das gewellte Zinkdach. In Epoche XII wechselt die Grasbahn zur befestigten Bahn. Der Grundriss bleibt gleich. Die [Studioaufnahmen](modelle/README.md#flugplatz) zeigen alle sechs Varianten bei 1024 × 1024 Pixeln in Chromium 151 mit Vulkan auf einer RTX 5070 Ti. Die kontinentale Variante hat 7.622 und 7.962 Dreiecke, die Standardbahn 7.990 und 7.370, das alte Rollfeld 5.362 und 5.690 (jeweils früher und später Baustil). Diese Einzelbilder liefern keine Messung der Bildrate im Spiel.
 
 Die [sechs Jägermodelle](../web/fighter-model.js) verwenden eine Normalenkarte für Blechstöße und Nieten. Die ersten drei haben drehbare Propeller. Die Zuordnung erfolgt über die Stufe, weil in Epoche XI zwei Aufrüstungen möglich sind. Die [Studioaufnahmen](modelle/README.md#abfangjäger) zeigen alle sechs Modelle bei 1024 × 1024 Pixeln mit Chromium und SwiftShader. Eine eigene Absturzanimation fehlt.
 

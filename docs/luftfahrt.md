@@ -4,7 +4,7 @@
 
 Starte eine neue freie Partie in Epoche X oder später oder entwickle deine Siedlung bis dahin. Wähle einen Bürger und **Flugplatz**. Die Vorschau zeigt, ob Land und Abstand ausreichen. Für die Standardausrichtung klickst du einmal. **Für eine beliebige Richtung drückst du am Standort des Hangars die linke Maustaste, ziehst entlang der gewünschten Bahn und lässt los.** Der Standort bleibt dabei fest. Die Vorschau folgt der Richtung ohne Raster. Bei roter Markierung kannst du vor dem Loslassen weiterdrehen. Esc bricht den Bau ab. Die Grundkosten betragen 425 Holz. Der Flugplatz hat eine Sichtweite von 3 m. Gebäudevorschriften erhöhen seine Lebenspunkte von 11.000 auf 16.500. Die früheren Verbesserungen für Gebäude gelten für diesen Typ in beiden Profilen nicht.
 
-Die [zwei Modelle](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel.
+Die [drei Grundrisse mit je zwei Baustilen](modelle/README.md#flugplatz) wechseln ab Epoche XII von Grasbahn und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel.
 
 ### Kontinentale Startbahn
 

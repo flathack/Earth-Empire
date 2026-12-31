@@ -48,9 +48,15 @@ export function liveModels(){
     for(const [style,ages] of styles)for(let variant=0;variant<(id==='house'?3:1);variant++){
       const type=ship?'boat':family==='fighter'?'fighter':kind==='building'||!unit?id:'soldier'
       const key=id+(styles.size>1?'-s'+style:'')+(id==='house'?'-v'+(variant+1):'')
-      rows.push({id:key,base:id,de:de+(id==='house'?' · Variante '+(variant+1):''),object,group,
+      const row={id:key,base:id,de:de+(id==='house'?' · Variante '+(variant+1):''),object,group,
         profile:ids.has(id)?'EE + AoC':'AoC',epoch:span(ages),age:ages[0],variant,type,level,family,
-        gear:unit?.gear,source:mount?'web/mounts.js':entry.module,animations,states})
+        gear:unit?.gear,source:mount?'web/mounts.js':entry.module,animations,states}
+      if(id==='airfield'){
+        // Revisions 2 and 3 share the original long strip and delivery ID.
+        rows.push({...row,aviation:3,de:de+' · 20 m'},
+          {...row,aviation:4,id:key+'-continental',de:de+' · Kontinental 100 m'},
+          {...row,aviation:1,id:key+'-legacy',de:de+' · Altes Rollfeld'})
+      }else rows.push(row)
     }
   }
   for(const hero of heroes)rows.push({id:'hero-'+hero.id,base:hero.id,de:hero.de,object:hero.object,

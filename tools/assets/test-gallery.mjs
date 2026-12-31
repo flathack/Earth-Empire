@@ -43,11 +43,19 @@ try{
     await page.selectOption('#mode','live')
     await page.selectOption('#group','Gebäude')
     await page.fill('input','airfield')
-    assert.equal(await page.locator('main button').count(),2)
-    for(const id of ['airfield-s2','airfield-s3']){
-      await page.locator('main button').filter({hasText:id}).click()
+    assert.equal(await page.locator('main button').count(),6)
+    for(const style of [2,3])for(const [suffix,brief] of [
+      ['',/20 × 1,6 m.*−10 bis \+10 m.*Z = 1,06 m/],
+      ['-continental',/100 × 8 m.*−50 bis \+50 m.*Z = 4,26 m/],
+      ['-legacy',/alte Spielstände.*ohne separate Pistenkollision/]
+    ]){
+      const id='airfield-s'+style+suffix
+      await page.locator('main button').filter({has:page.getByText(id,{exact:true})}).click()
       assert.equal(await page.getAttribute('#download','download'),id+'.webp')
-      assert.match(await page.inputValue('textarea'),/Hangarausfahrt/)
+      const prompt=await page.inputValue('textarea')
+      assert.match(prompt,/Hangarausfahrt/)
+      assert.match(prompt,brief)
+      assert.ok(await page.evaluate(()=>document.querySelector('dialog').clientWidth>=document.querySelector('dialog').scrollWidth))
       await page.keyboard.press('Escape')
     }
     await page.click('#reset')

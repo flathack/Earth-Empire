@@ -47,7 +47,7 @@ export async function studio(mode){
     }
     const {type,base,age,gear,heritage,level,family,variant=0}=r
     const e={id:variant,owner:0,type,unit:type==='soldier'?base:undefined,x:0,z:0}
-    if(type==='airfield')return airfieldModel(colors[0],age,true)
+    if(type==='airfield')return airfieldModel(colors[0],age,r.aviation>=2,r.aviation)
     if(type==='navalYard'){
       const yard=navalYardModel(colors[0],age)
       dockPose(yard,5)
@@ -109,6 +109,8 @@ export async function studio(mode){
     if(!points.length||!Number.isFinite(span)||span<=0)throw Error('Missing bounds '+r.id)
     const person=r.family==='person'&&size.y>size.z
     camera.position.set(person?.42:1.04,person?.21:.73,1.48).normalize().multiplyScalar(3*span).add(center)
+    // Use the diagonal of the square image for the 100 m runway.
+    if(r.aviation===4)camera.position.set(1,2.1,1).normalize().multiplyScalar(3*span).add(center)
     if(r.family==='fighter')camera.position.set(1.45,1.56,1.12).normalize().multiplyScalar(3*span).add(center)
     camera.lookAt(center)
     camera.updateMatrixWorld()

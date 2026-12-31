@@ -12,12 +12,12 @@ Für die Suche den Ordner vollständig herunterladen und **index.html** lokal ö
 
 | Bereich | Bilder | Inhalt |
 |---|---:|---|
-| [Spiel](spiel.md) | 345 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
+| [Spiel](spiel.md) | 349 | Gebäude, Einheiten, Heldenrollen, Gewänder, Körper und Werkzeuge |
 | [Umwelt](umwelt.md) | 128 | Vegetation, Tiere, Rohstoffe, Bauphasen, Wracks und Geschosse |
 | [Teile](teile.md) | 46 | Waffen, Schilde, Reittiere und drei vorhandene GLB-Dateien |
 | [Bedarf](bedarf.md) | 131 | 120 offene Motive und 11 optionale Szenariorequisiten |
 
-Die 519 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände. Neun Einträge verwenden bildgleiche Ansichten. Viele Modelle entstehen zur Laufzeit. „Vorhanden“ beschreibt den Bestand und sagt nichts über die Freigabe für die endgültige Grafik aus.
+Die 523 Bestandsbilder zeigen auch Varianten, geteilte Geometrien und Zustände. Neun Einträge verwenden bildgleiche Ansichten. Viele Modelle entstehen zur Laufzeit. „Vorhanden“ beschreibt den Bestand und sagt nichts über die Freigabe für die endgültige Grafik aus.
 
 Das [Inventar](../modelle.md) erfasst die derzeit implementierten 131 Grundspiel- und 132 Erweiterungsobjekte mit Überschneidungen. Die Bedarfsliste ergänzt Entwürfe für die weitere Produktion. Sie ist offen für neue Rechercheergebnisse, etwa zu zusätzlichen Kulturen, Einheitenstufen und Kampagnen. Die Bilder sind eigene 3D-Renderings. Die Formstudien zeigen ungefähre Silhouetten und Ausrüstung, keine verbindliche Detailqualität.
 
@@ -25,12 +25,15 @@ Die Marinewerft liegt in zwei Ausführungen vor. [Industrie](live/navalYard-s2.w
 
 ### Flugplatz
 
-| Epochen | Spielmodell | Kennzeichen |
-|---|---|---|
-| X–XI | [airfield-s2](live/airfield-s2.webp) | Grasbahn, Turm mit Signalbändern und Antenne |
-| XII–XV | [airfield-s3](live/airfield-s3.webp) | Befestigte Bahn, höherer Turm mit Radarkuppel |
+Die Spielstandversion bestimmt die Bahnform. Ab Epoche XII wechseln Grasbahn, Signalbänder und Antenne zu einer befestigten Bahn und einem höheren Turm mit Radarkuppel. Die folgenden IDs bleiben auch bei einer freien Drehung der Anlage gleich.
 
-Der [frühere Entwurf](archive/airfield.webp) bleibt als Vergleich erhalten. Für beide Varianten die Hangarausfahrt und die Bahnachse an denselben Positionen ausrichten.
+| Bahn | Epoche X–XI | Epoche XII–XV |
+|---|---|---|
+| Kontinental, 100 × 8 m, Version 4 | [airfield-s2-continental](live/airfield-s2-continental.webp) | [airfield-s3-continental](live/airfield-s3-continental.webp) |
+| Standard, 20 × 1,6 m, Version 2 und 3 | [airfield-s2](live/airfield-s2.webp) | [airfield-s3](live/airfield-s3.webp) |
+| Altes Rollfeld, nur Version 1 | [airfield-s2-legacy](live/airfield-s2-legacy.webp) | [airfield-s3-legacy](live/airfield-s3-legacy.webp) |
+
+[Einbaumaße und Drehpunkt](lieferung.md#flugplätze) · [Vorschau und fertige Anlage im Spiel](../luftfahrt.md#kontinentale-startbahn) · [Früherer Entwurf](archive/airfield.webp)
 
 ### Abfangjäger
 
