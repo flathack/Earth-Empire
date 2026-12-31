@@ -15,17 +15,17 @@ function snapshot(profile){
     if(owner===1)foreign.push(id)
     game.entities.push({id,type,owner,x,z,hp:450,maxHp:450})
   }
-  let fog=updateVision(game)
-  const before=structuredClone(playerView(game,0,fog[0]))
-  if(before.players[1]!==null)throw Error('foreign player leaked before switch')
-  game.players[0].epoch=12
-  game.players[1].epoch=12
-  fog=updateVision(game,fog)
-  const after=structuredClone(playerView(game,0,fog[0]))
-  if(after.players[1]!==null)throw Error('foreign player leaked after switch')
-  for(const item of after.entities.filter(e=>foreign.includes(e.id)))
-    if(item.epoch!==undefined)throw Error('foreign epoch leaked')
-  return {before,after,ids,foreign}
+  let fog
+  const transitions=[]
+  for(let epoch=3;epoch<=(profile==='EE'?14:15);epoch++){
+    game.players[0].epoch=game.players[1].epoch=epoch
+    fog=updateVision(game,fog)
+    const state=structuredClone(playerView(game,0,fog[0]))
+    assert.equal(state.players[1],null)
+    for(const entity of state.entities.filter(e=>foreign.includes(e.id)))assert.equal(entity.epoch,undefined)
+    transitions.push(state)
+  }
+  return {ids,foreign,transitions}
 }
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
@@ -39,7 +39,8 @@ try{
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
       <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
     await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/public-epoch-voyage')
-    const result=await page.evaluate(async({before,after,ids,foreign,kinds})=>{
+    const result=await page.evaluate(async({ids,foreign,kinds,transitions})=>{
+      const before=transitions[0],after=transitions.find(state=>state.players[0].epoch===12)
       const {Scene}=await import('three')
       const {view}=await import('/view.js')
       const {moraleZones}=await import('/morale.js')
@@ -86,11 +87,38 @@ try{
           own++
         }
       }
+      // Rewind with the modern ghost still cached, then advance one age
+      // at a time. Compare all seven batches, including the roof and banner.
+      const {universityModel}=await import('/university.js')
+      const styles=[3,6,9,12].map(epoch=>universityModel(0x4398cc,epoch))
+      function checkModel(node,style,context){
+        const parts=node.children.filter(part=>part.userData.phase!==undefined)
+        const expected=styles[style].children
+        if(parts.length!==expected.length||parts.some((part,i)=>
+          part.geometry!==expected[i].geometry||part.userData.phase!==expected[i].userData.phase))
+          throw Error('wrong university geometry or construction phase: '+context)
+      }
+      client.preview('university',0)
+      for(const state of transitions){
+        const epoch=state.players[0].epoch
+        const style=epoch<6?0:epoch<9?1:epoch<12?2:3
+        sync(state);await wait()
+        const halls=nodes().filter(n=>n.userData.type==='university')
+        if(halls.length!==2||ghosts().length!==1)throw Error('missing university at '+epoch)
+        for(const hall of halls){
+          const hidden=foreign.includes(hall.userData.id)
+          checkModel(hall,hidden?0:style,epoch+' owner '+hall.userData.owner)
+          const entity=state.entities.find(e=>e.id===hall.userData.id)
+          if(hall.position.x!==entity.x||hall.position.z!==entity.z)throw Error('university moved at '+epoch)
+          if(!hidden&&!hall.children.at(-1).visible)throw Error('university selection lost at '+epoch)
+        }
+        checkModel(ghosts()[0],style,'preview '+epoch)
+      }
       return {own,kept}
     },{...snapshot(profile),kinds})
     assert.deepEqual(result,{own:3,kept:3})
     assert.deepEqual(errors,[])
-    console.log(profile,'verified temple, hospital and university epoch switches, preview and foreign privacy')
+    console.log(profile,'verified temple, hospital and university epoch switches, preview and foreign privacy, university III–'+(profile==='EE'?'XIV':'XV'))
     await page.close()
   }
 }finally{await browser.close()}
