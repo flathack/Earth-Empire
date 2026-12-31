@@ -51,7 +51,7 @@ export function validScenario({game,solo,replay}){
       const first=start.nextId-script.objects.length
       if(!same(ids,script.objects.flatMap((o,i)=>o.side===1?[first+i]:[]))||!same(ids,game.mission.opponents))return false
     }
-    if(!same(script,start.mission.script)||!same(scenarioSettings(script),game.settings))return false
+    if(!same(script,start.mission.script)||!same(scenarioSettings(script,start.settings.terrainVersion),game.settings))return false
     for(const state of [start,game]){
       const {history,message,camera,consul}=state.mission
       if(script.version===4){

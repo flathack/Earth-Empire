@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto'
-import {command,step} from './sim.js'
+import {command,legacyDockCommand,step} from './sim.js'
 import {updateVision,canTarget} from './visibility.js'
 
 import {rules} from '../web/protocol.js'
@@ -29,12 +29,37 @@ export function checkpoint(data){
     data.replay.checks.push({tick:data.game.tick,hash:checksum(data.game)})
 }
 
+// Two AoC builds used the same replay revision but different hospital
+// prices. Probe only the next checkpoint interval on a private copy. Never
+// change the log, call the observer or relax the real cursor's hash checks.
+function dockCommand(log,index,check,game,fog){
+  const next=log.checks[check]
+  if(game.settings?.profile!=='AoC'||game.faith!==2||game.transport!==2||
+    game.heroes!==undefined||!next||next.tick<=game.tick||next.tick-game.tick>100)return command
+  function matches(issue){
+    const trial=copy({game,fog})
+    let i=index
+    while(trial.game.tick<next.tick){
+      if(trial.game.winner!=null)return false
+      while(log.orders[i]?.tick===trial.game.tick){
+        const {player,cmd}=log.orders[i++]
+        const apply=cmd.kind==='spaceDockRepair'?issue:command
+        if(!canTarget(trial.game,trial.fog[player],cmd,player)||apply(trial.game,player,cmd))return false
+      }
+      step(trial.game)
+      trial.fog=updateVision(trial.game,trial.fog)
+    }
+    return checksum(trial.game)===next.hash
+  }
+  return !matches(command)&&matches(legacyDockCommand)?legacyDockCommand:command
+}
+
 // A cursor owns its simulation. A checkpoint is tested before commands
 // issued at that tick, exactly as on the server. Cache only resolved ticks.
 export function replayCursor(log,cacheSize=0){
   if(log.rules!==rules)throw Error('Unsupported rules version')
   const start=log.initial.game.tick
-  const snapshots=new Map()
+  const snapshots=new Map(),dockPrices=new Map()
   let game,fog,index,check
   function restore(snapshot){
     ;({game,fog,index,check}=copy(snapshot))
@@ -45,7 +70,12 @@ export function replayCursor(log,cacheSize=0){
     }
     while(log.orders[index]?.tick===game.tick){
       const {player,cmd}=log.orders[index++]
-      if(!canTarget(game,fog[player],cmd,player)||command(game,player,cmd))throw Error('Invalid order at tick '+game.tick)
+      let issue=command
+      if(cmd.kind==='spaceDockRepair'){
+        if(!dockPrices.has(check))dockPrices.set(check,dockCommand(log,index-1,check,game,fog))
+        issue=dockPrices.get(check)
+      }
+      if(!canTarget(game,fog[player],cmd,player)||issue(game,player,cmd))throw Error('Invalid order at tick '+game.tick)
     }
   }
   return function seek(endTick,afterStep){

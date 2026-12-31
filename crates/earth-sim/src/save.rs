@@ -15,6 +15,13 @@ pub extern "C" fn save_slots() -> u32 {
     save::SLOTS
 }
 
+/// AoC hospital catalogue before fcd22d1. Only for checkpoint-verified
+/// playback of the unversioned price change, never for a live purchase.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn legacy_dock_repair_cost(field: u32) -> u32 {
+    [250, 200].get(field as usize).copied().unwrap_or(0)
+}
+
 fn tick(n: f64) -> Option<u64> {
     ((0.0..=save::MAX_TICK as f64).contains(&n) && n.fract() == 0.).then_some(n as u64)
 }

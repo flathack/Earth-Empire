@@ -58,6 +58,14 @@ node tools/verify-save.mjs local/pruefung.json
 
 Der Prüfer spielt Steuerbefehle und bereits getroffene KI-Entscheidungen in der protokollierten Reihenfolge ein. Nach jeweils 100 Simulationsschritten und beim Sieg vergleicht er den Zustand mit einer gespeicherten Prüfsumme. Der erste fehlerhafte Prüfpunkt grenzt den Zeitraum des Fehlers ein. Zum Schluss vergleicht er den rekonstruierten mit dem gespeicherten Endzustand. Die Prüfung umfasst die Simulation. Kameraposition, Bildrate und grafische Animationen bleiben außerhalb des Vergleichs.
 
+### Frühere Szenarien und AoC-Forschung
+
+Bei Szenarien mit generierter Karte wird das Skript beim Laden mit der Geländeversion des Replay-Starts geprüft. So bleibt das Klima alter Karten mit Version 3 erhalten. Neue Karten verwenden weiterhin Version 4. Die Versionsprüfung in den Einstellungen, die Generatorprüfung beider Zustände und die Prüfsumme bleiben aktiv.
+
+Die Weltraumhafen-Reparatur in AoC kostete vor `fcd22d1` 250 Nahrung und 200 Gold. Der Wechsel zu 250 Gold und 250 Eisen hatte keine eigene Replay-Version. Bei historischen AoC-Partien mit Glaubensversion 2, Transportversion 2 und ohne Heldenversion prüft die Wiedergabe den Preis auf einer Kopie bis zum nächsten Prüfpunkt. Liegt dieser höchstens 100 Takte entfernt, zählt der frühere Preis nur, wenn der aktuelle Preis scheitert und die frühere Abrechnung die gespeicherte Prüfsumme exakt ergibt. Ohne passenden Prüfpunkt gilt der aktuelle Preis. Live-Befehle können den alten Preis nicht auswählen.
+
+Der [Kompatibilitätstest](../tests/legacy-replay.test.js) prüft beide Geländeprofile, abweichende Generatorangaben, beide Preise, Rücksprünge in der Wiedergabe und die Ablehnung eines falschen Prüfpunkts. Nach `npm run build:kernel` mit `node --test tests/legacy-replay.test.js` ausführen. Für einen privaten Bestand mit gebautem Rust-Server unter Linux gilt `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node tools/audit-saves.mjs local/saves`. Der Prüfer arbeitet auf temporären Kopien.
+
 ## Wiedergabe im Browser
 
 Nach der Entscheidung einer Partie unter dem Ergebnis **Wiederholung ansehen** wählen. Der Abspieler beginnt pausiert am ersten gespeicherten Schritt. Mit dem Regler lässt sich eine Stelle ansteuern. Die beiden Einzelschritttasten ändern die Zeit um jeweils eine Zehntelsekunde. Das Dreieck startet die Wiedergabe mit halbem, einfachem, doppeltem oder vierfachem Tempo. Am Ende startet es wieder von vorne. Das Kreuz kehrt zur Ergebniskarte zurück.
