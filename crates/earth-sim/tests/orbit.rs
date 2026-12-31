@@ -1188,3 +1188,176 @@ fn switching_profiles_clears_mining_bonus_and_interrupts_hidden_conversion() {
     advance(&mut s, 120);
     assert_eq!(s.get(target).unwrap().owner, 0);
 }
+
+#[test]
+fn embarked_units_cannot_spend_power_or_issue_orders_until_landing() {
+    let mut s = Sector::new(true, 15, 12).unwrap();
+    let ship = s.add(0, SpaceTransport, [-11.5, 0.0], 200).unwrap();
+    let land = [-17.0, 0.0];
+    let prophet = s.add(0, Prophet, land, 100).unwrap();
+    let citizen = s.add(0, Citizen, land, 100).unwrap();
+    let unit = s.add(0, Infantry, land, 100).unwrap();
+    let priest = s.add(0, Priest, land, 100).unwrap();
+    let target = s.add(1, Infantry, [-20.0, 0.0], 100).unwrap();
+    for passenger in [prophet, citizen, unit, priest] {
+        s.board_transport(ship, passenger).unwrap();
+    }
+    advance(&mut s, 20);
+    let before = s.clone();
+    assert_eq!(s.cast_meteor_storm(prophet, [0.0, 0.0]), Err(Target));
+    assert_eq!(s, before);
+    for order in [
+        Pathfinding { unit },
+        Camouflage { unit },
+        Fanaticism { unit },
+        Emissaries { priest, target },
+        MilitiaCall { citizen },
+        Expansionism {
+            citizen,
+            site: [-21.0, 0.0],
+        },
+    ] {
+        let mut trial = s.clone();
+        trial.assign_civ(0, order.power().id()).unwrap();
+        let before = trial.clone();
+        assert_eq!(trial.activate_power(0, order), Err(Target), "{order:?}");
+        assert_eq!(trial, before);
+        trial.disembark_transport(ship, land).unwrap();
+        trial.activate_power(0, order).unwrap();
+    }
+    s.disembark_transport(ship, land).unwrap();
+    s.cast_meteor_storm(prophet, [0.0, 0.0]).unwrap();
+}
+
+#[test]
+fn boarding_cancels_town_even_if_citizen_lands_before_the_next_tick() {
+    let mut s = Sector::new(true, 15, 10).unwrap();
+    let ship = s.add(0, SpaceTransport, [-11.5, 0.0], 200).unwrap();
+    let citizen = s.add(0, Citizen, [-17.0, 0.0], 100).unwrap();
+    let order = Expansionism {
+        citizen,
+        site: [-21.0, 0.0],
+    };
+    s.assign_civ(0, order.power().id()).unwrap();
+    s.activate_power(0, order).unwrap();
+    advance(&mut s, 39);
+    let mut control = s.clone();
+    assert_eq!(control.board_transport(ship, citizen + 99), Err(Missing));
+    control.step();
+    assert_eq!(control.units().last().unwrap().role, Town);
+    s.board_transport(ship, citizen).unwrap();
+    s.disembark_transport(ship, [-17.0, 0.0]).unwrap();
+    s.step();
+    assert_eq!(s.units().len(), 2);
+    assert_eq!(s.activate_power(0, order), Err(Busy));
+}
+
+#[test]
+fn priest_stays_in_tower_until_garrison_expires() {
+    let mut s = Sector::new(true, 15, 10).unwrap();
+    s.assign_civ(0, 4).unwrap();
+    let priest = s.add(0, Priest, [-32.0, 0.0], 100).unwrap();
+    let tower = s.add(0, Tower, [-34.0, 0.0], 400).unwrap();
+    let target = s.add(1, Infantry, [-28.0, 0.0], 100).unwrap();
+    s.activate_power(
+        0,
+        PriestTower {
+            priest,
+            tower,
+            target,
+        },
+    )
+    .unwrap();
+    let before = s.clone();
+    assert_eq!(s.relocate(priest, [-40.0, 0.0]), Err(Target));
+    assert_eq!(s.strike(priest, target, hit(10.0), 0, false), Err(Target));
+    assert_eq!(s, before);
+    advance(&mut s, 79);
+    assert_eq!(s.get(target).unwrap().owner, 0);
+    assert_eq!(s.relocate(priest, [-40.0, 0.0]), Err(Target));
+    s.step();
+    s.relocate(priest, [-40.0, 0.0]).unwrap();
+}
+
+#[test]
+fn docked_fighter_cannot_activate_a_power_before_launch() {
+    let mut s = Sector::new(true, 15, 10).unwrap();
+    let carrier = s.add(0, SpaceCarrier, [0.0, 0.0], 360).unwrap();
+    let unit = s.carrier_build_fighter(carrier).unwrap();
+    let order = Pathfinding { unit };
+    s.assign_civ(0, order.power().id()).unwrap();
+    let before = s.clone();
+    assert_eq!(s.activate_power(0, order), Err(Target));
+    assert_eq!(s, before);
+    s.carrier_launch(carrier, unit).unwrap();
+    s.activate_power(0, order).unwrap();
+}
+
+#[test]
+fn sabotaging_the_research_hospital_pauses_only_its_own_project() {
+    let mut s = Sector::new(true, 15, 20).unwrap();
+    s.assign_civ(1, 14).unwrap();
+    let hospital = s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    s.add(0, Hospital, [-34., 10.], 900).unwrap();
+    s.add(1, Hospital, [34., 0.], 900).unwrap();
+    let ninja = s.add(1, Role::CyberNinja, [-33., 0.], 100).unwrap();
+    s.research_space_dock_repair(0).unwrap();
+    s.research_space_dock_repair(1).unwrap();
+    let paid = s.stock(0);
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS - 1);
+    s.activate_power(
+        1,
+        PowerOrder::CyberNinja {
+            ninja,
+            target_building: hospital,
+        },
+    )
+    .unwrap();
+    s.step();
+    assert!(s.space_dock_repair_unlocked(1));
+    assert!(!s.space_dock_repair_unlocked(0));
+    assert_eq!(s.research_space_dock_repair(0), Err(Busy));
+    advance(&mut s, 68);
+    assert!(!s.space_dock_repair_unlocked(0));
+    s.step();
+    assert!(s.space_dock_repair_unlocked(0));
+    assert_eq!(s.stock(0), paid);
+}
+
+#[test]
+fn destroyed_hospital_cannot_pass_research_to_a_replacement() {
+    let mut s = Sector::new(true, 15, 20).unwrap();
+    let hospital = s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    let other = s.add(0, Hospital, [-34., 10.], 900).unwrap();
+    s.research_space_dock_repair(0).unwrap();
+    s.hurt(other, 900).unwrap();
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS - 1);
+    assert_eq!(s.research_space_dock_repair(0), Err(Busy));
+    s.hurt(hospital, 900).unwrap();
+    s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    let stock = s.stock(0).unwrap();
+    s.research_space_dock_repair(0).unwrap();
+    assert_eq!(s.stock(0).unwrap().gold, stock.gold - 250);
+    assert_eq!(s.stock(0).unwrap().iron, stock.iron - 250);
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS - 1);
+    assert!(!s.space_dock_repair_unlocked(0));
+    s.step();
+    assert!(s.space_dock_repair_unlocked(0));
+}
+
+#[test]
+fn profile_change_discards_the_bound_hospital_project_before_completion() {
+    let mut s = Sector::new(true, 15, 20).unwrap();
+    s.add(0, Hospital, [-34., 0.], 900).unwrap();
+    s.research_space_dock_repair(0).unwrap();
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS - 1);
+    s.switch_profile(false).unwrap();
+    assert_eq!(s.research_space_dock_repair(0), Err(Profile));
+    s.switch_profile(true).unwrap();
+    s.set_epoch(15).unwrap();
+    s.step();
+    assert!(!s.space_dock_repair_unlocked(0));
+    s.research_space_dock_repair(0).unwrap();
+    advance(&mut s, SPACE_DOCK_REPAIR_TICKS);
+    assert!(s.space_dock_repair_unlocked(0));
+}
