@@ -27,6 +27,16 @@ impl Bounds {
 
     pub fn sphere(&self, row: &[f32; 20]) -> Vec4 {
         let m = Mat4::from_cols_slice(row);
+        // Match the conservative local rig sphere in web/rig.js. The
+        // bind pose alone excludes extended arms and weapons.
+        if row[19] == 17. {
+            let scale = m
+                .x_axis
+                .length()
+                .max(m.y_axis.length())
+                .max(m.z_axis.length());
+            return m.transform_point3(Vec3::Y * 1.12).extend(2.75 * scale);
+        }
         let mut half = self.half;
         if row[19] == 3. {
             half.x += self.gust;
@@ -68,6 +78,23 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn rig_bounds_include_reaching_arms_outside_the_bind_pose() {
+        let bounds = Bounds::from_vertices(&[0.; 12]);
+        let mut row = [0.; 20];
+        let m = Mat4::from_translation(Vec3::X * 5.) * Mat4::from_scale(Vec3::splat(0.6));
+        row[..16].copy_from_slice(&m.to_cols_array());
+        row[19] = 17.;
+        let sphere = bounds.sphere(&row);
+        for x in [-2., 2.] {
+            assert!(
+                m.transform_point3(Vec3::new(x, 1.5, 0.))
+                    .distance(sphere.truncate())
+                    < sphere.w
+            );
+        }
+    }
+
     #[test]
     fn rotated_non_uniform_grass_bounds_include_both_wind_extremes() {
         let mut vertices = [0.; 24];

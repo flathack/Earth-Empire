@@ -18,6 +18,7 @@ function record(row){
 }
 const mode=process.argv[2]||'gpu'
 assert.ok(['gl','gpu'].includes(mode))
+const people=process.env.RIVER_PEOPLE==='1'
 const gpu=mode==='gpu'
 const height=Number(process.env.RIVER_HEIGHT??900)
 assert.ok([720,900].includes(height),'RIVER_HEIGHT must be 720 or 900')
@@ -54,7 +55,7 @@ try{
       return device
     }
   })
-  const result=await page.evaluate(async({game,gpu})=>{
+  const result=await page.evaluate(async({game,gpu,people})=>{
     const {default:init,River}=await import('/output/wasm/earth_bench.js')
     await init()
     const canvas=document.querySelector('canvas')
@@ -67,7 +68,7 @@ try{
     if(!gpu&&!debug)throw Error('WebGL2 renderer unavailable or context lost')
     const device=gpu?[adapter.vendor,adapter.architecture,adapter.isFallbackAdapter]:
       gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
-    const data=await build(renderer,game)
+    const data=await build(renderer,game,people)
     window.checkRiver=()=>{
       if(window.contextLost||gl?.isContextLost())throw Error('WebGL2 context lost')
       if(renderer.device_lost())throw Error('WebGPU device lost')
@@ -77,7 +78,7 @@ try{
       data.draw(...args)
     }
     return {backend:renderer.adapter(),device,...data.stats}
-  },{game,gpu})
+  },{game,gpu,people})
   device=result.device
   record({version:browser.version(),width,height,intervals:process.env.QUICK?5:90,...result})
   assert.match(result.backend,gpu?/^BrowserWebGpu/:/^Gl/)
@@ -105,25 +106,35 @@ try{
     throw Error('Loss was not detected')
   }
   assert.doesNotMatch(String(result.device),/swiftshader|llvmpipe|software/i)
-  assert.deepEqual(result.layers,[9,10,11,12,13,14,15])
+  assert.deepEqual(result.layers,[9,10,11,12,13,14,15,16])
   assert.ok(result.animated>0 && result.instances>20000 && result.triangles>500000)
+  assert.equal(result.actors,people?12:0)
   const {villager,skiff}=result.metres
   assert.ok(villager[1]>1.5 && villager[1]<2.1 && skiff[0]>4 && skiff[0]<4.5)
   // Keep the intended pose on screen for several refreshes so a delayed
   // presentation cannot substitute the last timed frame. Outside timings.
-  async function capture(x,z,distance,t,ids=false){
-    await page.evaluate(async({x,z,distance,t,ids})=>{
+  async function capture(x,z,distance,t,ids=false,options){
+    await page.evaluate(async({x,z,distance,t,ids,options})=>{
       for(let i=0;i<6;i++){
         await new Promise(requestAnimationFrame)
-        window.draw(x,z,distance,t,ids)
+        window.draw(x,z,distance,t,ids,options)
       }
       await new Promise(requestAnimationFrame)
       window.checkRiver()
-    },{x,z,distance,t,ids})
+    },{x,z,distance,t,ids,options})
     if(ids)return page.screenshot({type:'png'})
     const image=await page.screenshot({type:'jpeg',quality:76})
     assert.ok(image.length>30000,'Blank or incomplete frame')
     return image
+  }
+  if(people){
+    // Freeze camera, water, wildlife, light and wind. Only poses advance.
+    const portrait=time=>capture(-9,10,5.8,4,false,{actorTime:time,yaw:Math.PI,height:.84})
+    const first=await portrait(4),later=await portrait(6)
+    assert.ok(!first.equals(later),'Frozen river figures')
+    assert.ok(first.equals(await portrait(4)),'Figure pose failed to rewind')
+    await writeFile(out+'/people-4.jpg',first)
+    await writeFile(out+'/people-6.jpg',later)
   }
   const images=new Set()
   for(const [name,x,z,distance] of [['town',-10,16,38],['bank-wide',-11,4,38],

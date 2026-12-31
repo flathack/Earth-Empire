@@ -4,6 +4,7 @@ struct Scene {
     eye: vec4f,
     sun: vec4f,
     screen: vec4f,
+    joints: array<mat4x4f,252>,
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var shadows: texture_depth_2d;
@@ -32,6 +33,28 @@ struct Pixel {
     @location(4) @interpolate(flat) kind:u32,
 }
 
+// Figure vertices reuse zone for three packed byte indices and two
+// weights. Joint transforms include the actor's current world matrix.
+fn posed(input:Vertex)->Vertex{
+    var v=input;
+    if(v.tint.w==17.){
+        let ids=u32(v.zone.x);
+        let b=v.zone.y;
+        let c=v.zone.z;
+        let m=scene.joints[ids&255u]*(1.-b-c)
+            +scene.joints[(ids>>8u)&255u]*b+scene.joints[ids>>16u]*c;
+        v.position=(m*vec4f(v.position,1.)).xyz;
+        v.normal=normalize((m*vec4f(v.normal,0.)).xyz);
+        v.a=vec4f(1.,0.,0.,0.);
+        v.b=vec4f(0.,1.,0.,0.);
+        v.c=vec4f(0.,0.,1.,0.);
+        v.d=vec4f(0.,0.,0.,1.);
+        v.zone=vec3f(0.);
+        v.tint.w=0.;
+    }
+    return v;
+}
+
 fn transform(v:Vertex)->vec4f{
     var p=v.position;
     if(v.tint.w==3.){
@@ -48,13 +71,14 @@ struct Leaf {
     @location(1) @interpolate(flat) kind:u32,
 }
 @vertex fn shadow(v:Vertex)->Leaf {
-    return Leaf(scene.light*transform(v),v.zone.xy,u32(v.tint.w));
+    return Leaf(scene.light*transform(posed(v)),v.zone.xy,u32(v.tint.w));
 }
 @fragment fn leafDepth(p:Leaf) {
     if(p.kind==9u && textureSampleLevel(scans,tile,p.uv,9,1.).a<.43){discard;}
 }
 
-fn project(v:Vertex,mirrorView:bool)->Pixel{
+fn project(input:Vertex,mirrorView:bool)->Pixel{
+    let v=posed(input);
     let w=transform(v);
     var position=w;
     if(mirrorView){position.y=-.64-w.y;}
