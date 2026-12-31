@@ -94,6 +94,25 @@ try{
     if(state.entities.some(e=>e.type==='deer')){
       client.playbackTime(0,0)
       const {kernel}=await import('/kernel.js')
+      const frame=()=>new Promise(resolve=>canvas.addEventListener('earth-render',resolve,{once:true}))
+      window.fallStag=async(tick,mode)=>{
+        const next=structuredClone(state)
+        next.tick=tick
+        const deer=next.entities.find(e=>e.type==='deer')
+        deer.x+=1.02
+        if(mode==='hidden')next.entities=next.entities.filter(e=>e!==deer)
+        else if(mode!=='live')Object.assign(deer,{type:'carcass',hp:120,maxHp:120,born:57})
+        if(mode==='reload')client.reset()
+        client.playbackTime(tick,0)
+        client.sync(next,[],moraleZones(next.entities,next.settings.moraleMode))
+        await frame()
+        const node=scene.children.find(n=>n.userData.id===deer.id)
+        if(!node)return null
+        const roll=node.getObjectByName('body').rotation.z
+        await frame()
+        if(roll!==node.getObjectByName('body').rotation.z)throw Error('Pose drift while paused')
+        return roll
+      }
       window.walkStag=async()=>{
         const raised=new Set()
         let x=state.entities.find(e=>e.type==='deer').x
@@ -149,6 +168,24 @@ try{
   if(stag){
     assert.equal(await page.evaluate(()=>window.walkStag()),4)
     await page.screenshot({path:dir+'/walk.jpg',quality:94})
+    const pose=(tick,mode)=>page.evaluate(([t,m])=>window.fallStag(t,m),[tick,mode])
+    let previous=0
+    for(let i=0;i<=9;i++){
+      const roll=await pose(57+i)
+      assert.ok(roll!==null&&roll>=previous-1e-8)
+      if(i===0)assert.ok(Math.abs(roll)<1e-8)
+      if(i===4)assert.ok(roll>.35&&roll<1)
+      if([0,4,6,9].includes(i))await page.screenshot({path:dir+'/fall-'+i+'.jpg',quality:94})
+      previous=roll
+    }
+    assert.ok(Math.abs(previous-Math.PI/2)<1e-8)
+    const settled=async(tick,mode)=>assert.ok(Math.abs(await pose(tick,mode)-Math.PI/2)<1e-8)
+    await settled(60,'reload')
+    await pose(56,'live')
+    await settled(59)
+    await pose(55,'live')
+    assert.equal(await pose(56,'hidden'),null)
+    await settled(57)
   }
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

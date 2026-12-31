@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {deer,deerSample,animateDeer,deerPose} from '../web/deer.js'
+import {deer,deerSample,animateDeer,deerPose,beginDeerFall,animateDeerFall} from '../web/deer.js'
 import {kernel} from '../web/kernel.js'
 
 const flat=()=>0
@@ -83,3 +83,48 @@ test('ground samples, replay pause and discontinuous seeks use the current anima
   assert.deepEqual(new T.Box3().setFromObject(stag,true),box)
   assert.ok(Math.abs(stag.position.z-10.03)<1e-8)
 })
+
+function poseMatrices(root){
+  root.updateMatrixWorld(true)
+  const result=[]
+  root.traverse(n=>{if(n.isMesh)result.push(...n.matrixWorld.elements)})
+  return result
+}
+function samePose(a,b){
+  assert.equal(a.length,b.length)
+  for(let i=0;i<a.length;i++)assert.ok(Math.abs(a[i]-b[i])<1e-8,'matrix entry '+i)
+}
+
+for(const [pose,time,moving] of [['alert',0,false],['grazing',1.8,false],['walking',.68,true]]){
+  test('fall from '+pose+' keeps contact and ends in the saved pose',()=>{
+    const live=deer(),body=deer(true),rest=deer(true)
+    for(const node of [live,body,rest]){
+      node.rotation.y=1.17
+      node.position.set(13.45,1.32,-8.7)
+    }
+    live.position.x-=.06
+    deerPose(live,time,moving)
+    const start=poseMatrices(live),end=poseMatrices(rest)
+    beginDeerFall(body,live,42)
+    samePose(poseMatrices(body),start)
+    let previous=Infinity
+    for(let i=0;i<=90;i++){
+      animateDeerFall(body,42+i/10)
+      const bounds=new T.Box3().setFromObject(body,true)
+      assert.ok(Math.abs(bounds.min.y-body.position.y)<.001)
+      const y=body.children[0].localToWorld(new T.Vector3(0,.9,0)).y
+      assert.ok(y<previous+.002)
+      previous=y
+      if(i===40){
+        const paused=poseMatrices(body)
+        animateDeerFall(body,46)
+        samePose(poseMatrices(body),paused)
+        assert.ok(y-body.position.y>.4&&y-body.position.y<.65)
+      }
+    }
+    samePose(poseMatrices(body),end)
+    animateDeerFall(body,42)
+    samePose(poseMatrices(body),end)
+    samePose(poseMatrices(live),start)
+  })
+}

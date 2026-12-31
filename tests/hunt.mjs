@@ -18,6 +18,17 @@ try{
   }))
   await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/?room=hunt-'+Date.now())
   await page.getByText('Spieler 1 · 1/2 online').waitFor()
+  await page.evaluate(async()=>{
+    const {Scene}=await import('three')
+    const original=Scene.prototype.onAfterRender
+    window.huntRoll=[]
+    Scene.prototype.onAfterRender=function(renderer,scene,camera){
+      original.call(this,renderer,scene,camera)
+      if(renderer.getRenderTarget()||!camera.isPerspectiveCamera)return
+      const animal=this.children.find(n=>n.userData.type==='carcass'&&n.userData.id===-2)
+      if(animal)window.huntRoll.push(animal.getObjectByName('body').rotation.z)
+    }
+  })
   await page.mouse.move(490,290)
   await page.mouse.down()
   await page.mouse.move(670,405,{steps:6})
@@ -40,6 +51,11 @@ try{
     const frame=t=>t-start>=1500?resolve(n*1000/(t-start)): (++n,requestAnimationFrame(frame))
     requestAnimationFrame(frame)
   }))
+  const angles=await page.evaluate(()=>window.huntRoll)
+  const falling=angles.filter(v=>v>.01&&v<1.56)
+  console.log('Frames during fall',falling.length)
+  assert.ok(falling.length>0)
+  assert.ok(Math.abs(angles.at(-1)-Math.PI/2)<1e-5)
   console.log('Browser animation callbacks per second',frames)
   await page.screenshot({path:dir+'/delivery.png'})
   assert.deepEqual(errors,[])

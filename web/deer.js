@@ -291,3 +291,64 @@ export function deerPose(node,time,moving,id=0,distance=time*.6,height){
     foot.rotation.x=-bend-arm.rotation.x-lift*2
   }
 }
+
+// Capture only the last visible pose. A first sighting of an already fallen
+// animal (including a load or replay seek) keeps the static carcass model.
+export function beginDeerFall(node,previous,tick){
+  const rig=rigs.get(node),live=rigs.get(previous)
+  if(!rig?.dead||!live||live.dead)return
+  const tracks=[]
+  function joint(target,source,start,end,fold){
+    tracks.push({target,start,end,fold,initialX:source.rotation.x,finalX:target.rotation.x,from:source.quaternion.clone(),to:target.quaternion.clone(),
+      origin:source.position.clone(),rest:target.position.clone()})
+  }
+  joint(rig.body,live.body,.18,.79)
+  joint(rig.neck,live.neck,.08,.91)
+  joint(rig.head,live.head,.24,1)
+  rig.ears.forEach((ear,i)=>joint(ear,live.ears[i],.1,.68))
+  rig.legs.forEach(({arm,shank,foot,back,side},i)=>{
+    const source=live.legs[i],start=(back?.1:0)+(side>0?.035:0)
+    joint(arm,source.arm,start,.86,back?.87:-1.08)
+    joint(shank,source.shank,start,.91,back?-1.94:2.24)
+    joint(foot,source.foot,start,.96,back?.8:-.93)
+  })
+  rig.fall={tick,tracks,offset:previous.position.clone().sub(node.position)
+    .applyQuaternion(node.quaternion.clone().invert())}
+  animateDeerFall(node,tick)
+}
+
+// Use simulation time rather than frame deltas so pauses hold every joint.
+// Fold the legs before rolling over the ribs. During the roll the support
+// point moves from the hooves to the flank and then the side of the head.
+export function animateDeerFall(node,tick){
+  const rig=rigs.get(node),fall=rig?.fall
+  if(!fall)return
+  const t=T.MathUtils.clamp((tick-fall.tick)/9,0,1)
+  if(fall.time===t)return
+  fall.time=t
+  for(const {target,start,end,fold,initialX,finalX,from,to,origin,rest} of fall.tracks){
+    const blend=T.MathUtils.smoothstep(t,start,end)
+    target.position.lerpVectors(origin,rest,blend)
+    if(fold!==undefined){
+      const angle=t<.42?T.MathUtils.lerp(initialX,fold,T.MathUtils.smoothstep(t,start,.42)):
+        T.MathUtils.lerp(fold,finalX,T.MathUtils.smoothstep(t,.42,end))
+      target.rotation.set(angle,0,0)
+    }else target.quaternion.slerpQuaternions(from,to,blend)
+  }
+  if(t===1){delete rig.fall;return}
+  const {body}=rig
+  const roll=T.MathUtils.smoothstep(t,.18,.79)
+  body.position.x=.785*sin(roll*PI/2)
+  body.position.addScaledVector(fall.offset,1-T.MathUtils.smoothstep(t,0,.24))
+  if(t===0)return
+  // Only articulated parts contribute, never the selection ring. Use the
+  // vertices, since a rotated bounding box would make the animal levitate.
+  body.updateWorldMatrix(true,true)
+  let bottom=Infinity
+  for(const {target} of fall.tracks){
+    const p=target.geometry.attributes.position,m=target.matrixWorld.elements
+    for(let i=0;i<p.count;i++)
+      bottom=Math.min(bottom,m[1]*p.getX(i)+m[5]*p.getY(i)+m[9]*p.getZ(i)+m[13])
+  }
+  body.position.y+=(node.position.y-bottom)*T.MathUtils.smoothstep(t,0,.12)
+}

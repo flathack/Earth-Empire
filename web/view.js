@@ -46,7 +46,7 @@ import {airfieldModel,airfieldProgress,markAirfield} from './airfield.js'
 import {navalYardModel} from './naval-yard.js'
 import {hunterModel,hunterPose} from './hunter-model.js'
 import {fishingModel,dockPose,fishingPose} from './fishing.js'
-import {deer,deerSample,animateDeer} from './deer.js'
+import {deer,deerSample,animateDeer,beginDeerFall,animateDeerFall} from './deer.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
 import * as T from 'three'
@@ -466,6 +466,8 @@ export async function view(canvas,map,onRecovered,measure){
         // Keep the interpolated position through a mid-voyage refit.
         if(old&&continuous&&e.type==='boat'&&old.userData.type==='boat')node.position.copy(old.position)
         else node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
+        if(e.type==='carcass'&&old?.userData.type==='deer'&&continuous&&sameSeat&&
+          e.born>previous.tick&&e.born<=state.tick)beginDeerFall(node,old,state.tick)
         node.userData.id=e.id
         if(generated&&isBuilding(e.type)){
           const base=supports(e.type,undefined,state.aviation)
@@ -1009,6 +1011,11 @@ export async function view(canvas,map,onRecovered,measure){
         else if(isBuilding(e.type))roofDetail(node,camera.position.distanceTo(node.position),lite)
         if(e.type==='fish'){
           fishingPose(node,e,world*.001)
+          continue
+        }
+        if(e.type==='carcass'){
+          const age=recording?visualTick:game.tick+Math.min(elapsedTicks,game.settings.speed===2?2:1)
+          animateDeerFall(node,age)
           continue
         }
         if(e.type==='deer'){
