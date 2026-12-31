@@ -18,3 +18,26 @@ Zum Wiederholen nach `npm ci`, `npx playwright install chromium`, `docker compos
 Der Bericht übernimmt für jeden dieser Schritte das ursprüngliche Ergebnis aus GitHub Actions. Jeder Fall ohne Erfolg zählt einmal als offen. Fehlgeschlagene, abgebrochene und übersprungene Schritte erscheinen getrennt. Leere oder unbekannte Ergebnisse zählen als fehlend. Bei offenen Fällen schreibt der Bericht zuerst die Tabelle und endet mit Fehlerstatus. Wenn der Runner selbst ausfällt, kann der ganze Bericht fehlen.
 
 Die Referenz ist jeweils die Erwartung im genannten Projekt-Test. Ein grüner Bericht belegt nur diese sechs Chromium-Fälle. Für die Freigabe unter [#88](https://github.com/flathack/Earth-Empire/issues/88) bleiben weitere Karten, Spielmodi und Browser, Lastfälle für See- und Luftkampf, Versionswechsel und die Grafikabnahme gesondert nachzuweisen.
+
+## Gemischtes Gefecht mit acht Plätzen
+
+Der [Lasttest](../tools/bench-mixed.mjs) startet unter Linux pro Profil einen eigenen Rust-Server und zwei Chromium-Clients. Sechs KI-Spieler ergänzen das Feld. Auf der generierten Karte (Geländetyp 1, Größe 2, Seed 42, Deathmatch) beginnen EE in XIV und AoC in XV. Die vorbereitete Stellung enthält zwei Flugplätze mit je einem ausgebildeten Jäger und zwei Jagd-U-Boote. Beide Clients schicken ihre Jäger zum selben Punkt und befehlen den U-Booten, einander zu beschießen. Der Test verlangt für beide Spieler gleichzeitig beschädigte eigene Jäger und U-Boote in mindestens einem ihrer Sichtstände. Alle sechs KI-Spieler müssen im Messfenster angenommene Befehle erteilen. Nach der Trennung prüft der Test den gespeicherten Stand und die Endprüfsumme des Replays.
+
+```sh
+npm ci
+npm run build:kernel
+npx playwright install chromium
+cargo build --release --bin earth-web
+GPU=1 node tools/bench-mixed.mjs
+```
+
+Ohne `GPU=1` läuft Chromium mit SwiftShader. Jede JSON-Zeile enthält 60 aufeinanderfolgende Takte. `tickMs` misst die Arbeit des Simulationsprozesses einschließlich KI, Sicht, Serialisierung und Übergabe an den Rust-Server. `views` enthält pro Client die empfangenen WebSocket-Nutzbytes für Spielzustände, die Rate in Byte/s sowie die Abstände der Renderaufrufe in Millisekunden. `memory` nennt den residenten Speicher von Gateway und Simulationsprozess in MiB zu Beginn und dann alle zehn Takte. Die Prozesswerte können gemeinsam genutzte Seiten enthalten.
+
+[Je drei Läufe](bench/mixed-88.jsonl) auf `6ac9cae`, Ryzen 9 9900X3D, RTX 4090, Chromium 161.0.8219.4 mit Vulkan, 1280 × 800 je Client am lokalen Release-Server. Die Bereiche umfassen die drei Läufe bzw. sechs Clientmessungen pro Profil. Das 95. Perzentil wird für jeden Lauf einzeln berechnet.
+
+| Profil | Takt p95 (ms) | Zustand je Client (Byte/s) | Bildabstand p95 (ms) | Längster Abstand (ms) | Gateway / Simulation (MiB) |
+|---|---:|---:|---:|---:|---:|
+| EE | 2,733–3,213 | 158.760–162.629 | 17,1–17,3 | 49,2 | 7,68–8,26 / 91,05–107,28 |
+| AoC | 2,642–3,170 | 159.764–163.599 | 17,2–17,4 | 69,8 | 7,70–7,92 / 91,11–105,48 |
+
+Alle sechs Replays erreichten dieselbe Prüfsumme wie der jeweilige Spielstand in Takt 167. Die rund sechs Sekunden pro Lauf erfassen die Startansicht beider Clients und einen kurzen Kampf. Für dauerhaft stabile Bildzeiten, den Speicherbedarf langer Partien, größere Flotten und das Verhalten über externe Netze sind weitere Messungen nötig.
