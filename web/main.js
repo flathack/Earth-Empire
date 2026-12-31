@@ -398,6 +398,9 @@ function beginBuild(kind){
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   scene.preview(kind==='settlement'?foundation(game,player):kind,player,
     kind==='dock'?limited=>notice(limited?'Hafen baubar · Kein Liegeplatz für Motorboote':shore,0):undefined)
+  if(kind==='navalYard'&&game.submarines===4)return notice(lang==='de'?
+    'Ufer anklicken · Der äußere Kreis zeigt den Wendeplatz im Wasser':
+    'Click the shore · The outer circle shows turning room in the water',0)
   if(kind==='airfield'&&game.aviation>=2){
     const {length,width}=runwayDimensions(game.aviation)
     const size=length+' × '+width.toLocaleString(lang)+' m · '
@@ -490,7 +493,8 @@ const attrLabels=lang==='de'?
   ['Attack','Hit points','Speed','Range','Shock armour','Arrow armour','Pierce armour']
 function hunterStatsFor(player,level){
   const hull=hunters[level]
-  return {...hull,speed:kernel.civ_ferry(thirdWord(player?.civilization?.mask),2,hull.speed)}
+  const bow=game.submarines===4?kernel.hunter_bow(level):0
+  return {...hull,range:hull.range+bow,sight:hull.sight+bow,speed:kernel.civ_ferry(thirdWord(player?.civilization?.mask),2,hull.speed)}
 }
 function shipStats(ship){
   return t('Angriff')+' '+ship.attack+' · '+t('Reichweite')+' '+ship.range.toLocaleString(lang)+' m'

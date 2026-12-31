@@ -103,7 +103,7 @@ function mask(game,player,entities,old,revealMap,sight,width,fog){
   return Buffer.from(kernel.memory.buffer,ptr,size*size).toString('ascii')
 }
 
-function sighting({ arena, runway, burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, hunter, hunterLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
+function sighting({ ocean,arena, runway, burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, hunter, hunterLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
@@ -112,6 +112,7 @@ function sighting({ arena, runway, burning, affliction, shaken, id, type, transp
   if(shaken)publicState.shaken=shaken
   if(warRaft)publicState.warRaft=true
   if(warRaft&&frigateLevel)publicState.frigateLevel=frigateLevel
+  if(ocean)publicState.ocean=true
   if(hunter){publicState.hunter=true;publicState.hunterLevel=hunterLevel}
   if(transport)publicState.transport=true
   if(buildLeft!==undefined)publicState.buildLeft=buildLeft

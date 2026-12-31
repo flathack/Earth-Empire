@@ -16,7 +16,7 @@ import {crowd} from './crowd.js'
 import {fixResourcePose,forestCrowd,mountCrowd} from './mount-crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
-import {worldSize,isGenerated,lacksMotorBerth,terrainHeight} from './terrain-rules.js'
+import {worldSize,isGenerated,oceanBerth,lacksMotorBerth,terrainHeight} from './terrain-rules.js'
 import {sightOutline} from './sight.js'
 import {kernel} from './kernel.js'
 import {surfaceHit,hillPitch,reliefChart} from './map-view.js'
@@ -54,11 +54,11 @@ import {prepareLandscape,plainsHeight} from './landscape.js'
 import {models,colors} from './models.js'
 import {fullyVisible,modelLevel,nearWater,needsModelRebuild} from './model-key.js'
 
-function specialModel(e,team,epoch,aviation){
+function specialModel(e,team,epoch,aviation,submarines){
   const {type,transport,level,warRaft,frigateLevel,ferryLevel}=e
   if(type==='airfield')return airfieldModel(team,epoch,aviation>=2,aviation)
-  if(type==='boat'&&e.hunter)return hunterModel(e.hunterLevel,team)
-  return type==='navalYard'?navalYardModel(team,epoch):
+  if(type==='boat'&&e.hunter)return hunterModel(e.hunterLevel,team,e.ocean)
+  return type==='navalYard'?navalYardModel(team,epoch,submarines===4):
     fishingModel(type,team,transport,level,epoch,warRaft,frigateLevel,ferryLevel)
 }
 
@@ -361,7 +361,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=specialModel(job.e,colors[job.e.owner],job.epoch,state.aviation)??model(job.e,job.gear,job.epoch,job.heritage)
+        const node=specialModel(job.e,colors[job.e.owner],job.epoch,state.aviation,state.submarines)??model(job.e,job.gear,job.epoch,job.heritage)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -448,10 +448,10 @@ export async function view(canvas,map,onRecovered,measure){
       const old=nodes.get(e.id),level=modelLevel(e)
       const epoch=epochModelTypes.has(e.type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
       const heritage=(e.type==='villager'||e.type==='soldier'||specialist(e.type))?wardrobe(state.players?.[e.owner]?.civilization):0
-      if(needsModelRebuild(old,e,level)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
+      if(needsModelRebuild(old,e,level)||e.type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
-          specialModel(e,colors[e.owner],epoch??3,state.aviation)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
+          specialModel(e,colors[e.owner],epoch??3,state.aviation,state.submarines)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
         if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??e.id*2.4
         node.userData.heritage=heritage
@@ -484,6 +484,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
+        if(e.ocean)mark.scale.set(2,kernel.hunter_bow(level)+.35,1)
         if(e.arena||e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university'||e.type==='granary'||e.type==='farm')mark.scale.setScalar(footprint(e))
         if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
@@ -639,7 +640,7 @@ export async function view(canvas,map,onRecovered,measure){
         // Losing sonar contact is possible even in fully visible water.
         const known=owner===viewer||!n.userData.hunter&&fullyVisible(state.vision,x,z,worldSize(state.settings))&&
           (state.players.length===2||state.entities.some(e=>e.owner===owner&&!e.remembered&&e.hp>0))
-        if(known)siteWrecks.add({id,transport:n.userData.transport,warRaft:n.userData.warRaft,hunter:n.userData.hunter,level:n.userData.level,
+        if(known)siteWrecks.add({id,ocean:n.userData.ocean,transport:n.userData.transport,warRaft:n.userData.warRaft,hunter:n.userData.hunter,level:n.userData.level,
           x,z,y:n.position.y,facing:n.userData.boatFacing})
       }
       removeNode(n);nodes.delete(id)
@@ -690,9 +691,10 @@ export async function view(canvas,map,onRecovered,measure){
       sections.length=0
     }
     const arena=arenaVersion(kind,game.wonders)
-    const key=arena?kind+':continental:'+style:kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
+    const ocean=kind==='navalYard'&&game.submarines===4
+    const key=arena||ocean?kind+':continental:'+style:kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=specialModel({type:kind,level:0},colors[player],epoch??3,game.aviation)??model({type:kind,owner:player,id:0,arena},undefined,epoch??3)
+      const sample=specialModel({type:kind,level:0},colors[player],epoch??3,game.aviation,game.submarines)??model({type:kind,owner:player,id:0,arena},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
@@ -705,6 +707,13 @@ export async function view(canvas,map,onRecovered,measure){
       circle.scale.setScalar(footprint({type:kind,owner:player,arena}))
       if(kind==='airfield'&&game.aviation>=2)markAirfield(circle,game.aviation)
       sample.add(circle)
+      if(ocean){
+        const basin=new T.Mesh(circleGeometry,ghostMaterial)
+        basin.renderOrder=3
+        basin.name='turning-basin'
+        basin.scale.setScalar(kernel.ocean_turn_radius())
+        sample.add(basin)
+      }
       scene.add(sample)
       if(style!==undefined)sample.userData.previewStyle=style
       ghosts.set(key,sample)
@@ -796,7 +805,13 @@ export async function view(canvas,map,onRecovered,measure){
       fitWall(sections[i],points[i],game.entities,owner,points)
       if(generated)sections[i].getObjectByName('ground-support').place(generated,sections[i],points[i])
     }
-    const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation,game.wonders).error)||
+    const basin=ghost.getObjectByName('turning-basin')
+    if(basin){
+      const berth=oceanBerth(game,owner,sitePoint)
+      basin.visible=!!berth
+      if(berth)ghost.worldToLocal(basin.position.set(berth.x,.08,berth.z))
+    }
+    const blocked=!!basin&&!basin.visible||!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation,game.wonders).error)||
       Object.entries(metalPrice(game.players[owner],buildPrice(kind,game.players[owner],game.forts))).some(([key,n])=>game.players[owner][key]<n*points.length)
     const limited=kind==='dock'&&!blocked&&lacksMotorBerth(game,sitePoint,owner)
     reportBerth(limited)

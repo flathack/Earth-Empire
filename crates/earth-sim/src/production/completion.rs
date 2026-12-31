@@ -69,8 +69,11 @@ impl Site<'_> {
         })
     }
 
-    fn launch(&self, job: Job, piers: &[Obstacle]) -> Option<Point> {
+    fn launch(&self, job: Job, piers: &[Obstacle], ocean: bool) -> Option<Point> {
         let p = match self.terrain {
+            Some(t) if ocean => {
+                t.hull_berth(crate::terrain::travel::Lane::Ocean, self.center, piers)?
+            }
             Some(t) if job == Job::Warship && !piers.is_empty() => {
                 t.hull_berth(crate::terrain::travel::Lane::Hunter, self.center, piers)?
             }
@@ -92,7 +95,14 @@ impl Site<'_> {
         };
         self.obstacles
             .iter()
-            .all(|&[a, b, _]| host_length(p[0] - a, p[1] - b) >= 1.)
+            .all(|&[a, b, size]| {
+                host_length(p[0] - a, p[1] - b)
+                    >= if ocean {
+                        crate::terrain::travel::ocean_turn_radius() + size
+                    } else {
+                        1.
+                    }
+            })
             .then_some(p)
     }
 
@@ -103,9 +113,9 @@ impl Site<'_> {
         }
         match job {
             Job::Land => self.land_exit(&RING).map_or(C::Waiting(1), C::Recruit),
-            Job::MotorBoat | Job::Boat | Job::Ferry | Job::Warship => {
-                self.launch(job, &[]).map_or(C::Waiting(1), C::Launch)
-            }
+            Job::MotorBoat | Job::Boat | Job::Ferry | Job::Warship => self
+                .launch(job, &[], false)
+                .map_or(C::Waiting(1), C::Launch),
             Job::Research => C::Research,
             Job::Age => C::Age,
             Job::FishingRefit => C::FishingRefit,
@@ -216,10 +226,10 @@ mod wasm {
                     10 => Job::Upgrade,
                     11 => Job::HunterRefit,
                     12 => Job::MotorBoat,
-                    13..=15 => {
+                    13..=16 => {
                         return crate::terrain::wasm::with_piers(true, |piers| {
                             site.launch(
-                                if tag == 15 {
+                                if tag >= 15 {
                                     Job::Warship
                                 } else if tag == 14 {
                                     Job::Ferry
@@ -227,6 +237,7 @@ mod wasm {
                                     Job::MotorBoat
                                 },
                                 piers,
+                                tag == 16,
                             )
                             .map_or(-1, |p| {
                                 EXIT.with(|e| e.set(p));

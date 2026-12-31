@@ -19,7 +19,13 @@ const alexandria=Number(process.env.SCALE_ALEXANDRIA||0)
 const pharos=Number(process.env.SCALE_PHAROS||0)
 const colosseum=Number(process.env.SCALE_COLOSSEUM||0)
 const arena=Number(process.env.SCALE_ARENA||0)
+const ocean=Number(process.env.SCALE_OCEAN||0)
 const scenes={
+  ocean:{
+    epoch:ocean,center:-514,distances:[40,20],suffix:'-ocean-'+ocean+(process.env.SCALE_BASELINE?'-before':''),
+    positions:[[-20.2,-519.9],[-15.9,-520.2],[-14.8,-520.6],[-21.45,-519.6]],
+    buildings:[[300,'navalYard',-18,-519.5]]
+  },
   arena:{
     epoch:arena,center:15.5,distances:[63,26],suffix:'-arena-'+arena,
     positions:[[-18.79,22.17],[-17.18,22.19],[-21.45,21.88],[-14.64,21.95]],
@@ -96,16 +102,22 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
-const game=createGame(2,{profile:'AoC',startEpoch:epoch,...arena?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
+const game=createGame(2,{profile:'AoC',startEpoch:epoch,...ocean?{mapType:'generated',mapSize:8,terrainKind:1,seed:42}:arena?{mapType:'generated',mapSize:8,terrainKind:3,seed:42}:{}})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 for(const [i,e] of citizens.entries())[e.x,e.z]=positions[i]
 game.entities=[...citizens]
+if(ocean){
+  const large=!process.env.SCALE_BASELINE
+  game.submarines=large?4:3
+  game.entities.push({type:'boat',id:304,owner:0,x:-18,z:large?-509.5:-514,hp:1000,maxHp:1000,
+    hunter:true,hunterLevel:(ocean-10)/2,facing:Math.PI/2,...large?{ocean:true}:{}})
+}
 if(motors)for(const level of [3,4])game.entities.push({type:'boat',owner:0,id:300+level,
   x:level===3?-19.85:-16.15,z:-1.4,hp:100,maxHp:100,level,facing:Math.PI/2})
 if(stag)game.entities.push({type:'deer',owner:-1,id:-2,x:-18.64,z:12,hp:12,maxHp:12,facing:1.04})
@@ -131,11 +143,11 @@ try{
     const {moraleZones}=await import('/morale.js')
     const canvas=document.querySelector('#world')
     const client=await view(canvas,document.querySelector('#map'))
-    let scene
+    let scene,activeCamera
     const render=Scene.prototype.onAfterRender
     Scene.prototype.onAfterRender=function(renderer,s,camera){
       render.call(this,renderer,s,camera)
-      if(!renderer.getRenderTarget()&&camera.isPerspectiveCamera)scene=this
+      if(!renderer.getRenderTarget()&&camera.isPerspectiveCamera){scene=this;activeCamera=camera}
     }
     if(state.entities.some(e=>e.type==='deer')){
       client.playbackTime(0,0)
@@ -187,6 +199,30 @@ try{
     }
     client.sync(state,[],moraleZones(state.entities,state.settings.moraleMode))
     client.center.set(-18,0,center)
+    if(state.submarines===4&&state.entities.some(e=>e.ocean)){
+      window.selectHull=()=>{
+        const hull=scene.children.find(n=>n.userData.id===304)
+        const hits=[-.62,0,.62].map(offset=>{
+          const p=hull.localToWorld(new Vector3(0,0,offset*hull.userData.bow)).project(activeCamera)
+          return client.pick((p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2).id
+        })
+        client.sync(state,[304],moraleZones(state.entities,state.settings.moraleMode))
+        return hits
+      }
+      window.previewYard=async()=>{
+        const {terrainHeight}=await import('/terrain-rules.js')
+        const yard=state.entities.find(e=>e.type==='navalYard')
+        const v=new Vector3(yard.x,terrainHeight(state.settings,yard.x,yard.z),yard.z).project(activeCamera)
+        const next={...state,entities:state.entities.filter(e=>e.type==='villager')}
+        client.sync(next,[],moraleZones(next.entities,next.settings.moraleMode))
+        client.preview('navalYard',0)
+        return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2]
+      }
+      window.basin=()=>{
+        const b=scene.getObjectByName('turning-basin')
+        if(b?.visible&&b.parent.visible)return {radius:b.scale.x,at:b.getWorldPosition(new Vector3()).toArray()}
+      }
+    }
     window.inspectScale=async distance=>{
       canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:Math.log(distance/client.listener().distance)*1000}))
       const frames=[]
@@ -218,6 +254,17 @@ try{
     await page.screenshot({path:dir+'/'+distance+'.jpg',quality:94})
     assert.equal(result.heights.length,4)
     if(!process.env.SCALE_BASELINE)for(const h of result.heights)assert.ok(h>1.5&&h<2.1)
+  }
+  if(ocean&&!process.env.SCALE_BASELINE){
+    assert.deepEqual(await page.evaluate(()=>window.selectHull()),[304,304,304])
+    await page.waitForTimeout(250)
+    await page.screenshot({path:dir+'/selected.jpg',quality:94})
+    await page.mouse.move(...await page.evaluate(()=>window.previewYard()))
+    await page.waitForFunction(()=>window.basin(),null,{timeout:5000})
+    const {radius,at}=await page.evaluate(()=>window.basin())
+    assert.equal(radius,6.65)
+    assert.ok(Math.hypot(at[0]+18,at[2]+509.5)<.2,JSON.stringify(at))
+    await page.screenshot({path:dir+'/preview.jpg',quality:94})
   }
   if(stag){
     assert.equal(await page.evaluate(()=>window.walkStag()),4)

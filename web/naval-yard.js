@@ -87,13 +87,13 @@ function batch(){
   return {add,box,beam,build}
 }
 
-function slipway(){
+function slipway(ocean){
   const base=batch(),ramp=batch(),concrete=finish('clay')
   base.box(0,-.055,.46,2.85,.45,2.42,0xaaa18f,concrete)
   for(const s of [-1,1]){
     for(const z of [-.54,.08,.72,1.43])base.box(1.34*s,-.22,z,.17,.94,.13,iron)
-    ramp.box(1.02*s,-.09,-.55,.65,.52,1.1,0x968e7e,concrete)
-    const bollard=s>0?1.235:-1.16
+    ramp.box((ocean?1.31:1.02)*s,-.09,-.55,ocean?.24:.65,.52,1.1,0x968e7e,concrete)
+    const bollard=ocean?s*1.31:s>0?1.235:-1.16
     for(const z of [-.18,-.95]){
       ramp.box(bollard,-.36,z,.16,1.14,.14,iron)
       ramp.box(bollard,.21,z,.21,.08,.18,tar)
@@ -101,14 +101,16 @@ function slipway(){
       ramp.beam([bollard,.35,z],[bollard,.39,z],.078,rail)
     }
     // Rail heads descend beneath the waterline between the guide walls.
-    base.box(s*.36,.19,-.17,.055,.046,1.16,rail)
-    ramp.beam([s*.36,.19,0],[s*.36,-.62,-1.1],.035,rail)
-    ramp.beam([s*.44,.155,0],[s*.44,-.66,-1.1],.058,iron)
+    const track=ocean?.62:.36
+    base.box(s*track,.19,-.17,.055,.046,1.16,rail)
+    ramp.beam([s*track,.19,0],[s*track,-.62,-1.1],.035,rail)
+    ramp.beam([s*(track+.08),.155,0],[s*(track+.08),-.66,-1.1],.058,iron)
     for(let i=0;i<6;i++)ramp.box(s*.72,.183,-.09-.18*i,.075,.025,.165,i%2?tar:ochre)
   }
   for(let i=0;i<9;i++){
     const t=i/8
-    ramp.beam([-.42,.15-.81*t,-1.1*t],[.42,.15-.81*t,-1.1*t],.032,iron)
+    const half=ocean?.72:.42
+    ramp.beam([-half,.15-.81*t,-1.1*t],[half,.15-.81*t,-1.1*t],.032,iron)
   }
   const deck=base.build('yard-quay'),slip=ramp.build('yard-slipway')
   slip.position.z=-.75
@@ -235,18 +237,20 @@ function crane({box,beam,add},modern){
   }
 }
 
-function template(modern){
+function template(modern,ocean){
   const model=new T.Group(),hall=batch()
   shed(hall,modern)
   crane(hall,modern)
-  model.add(slipway(),hall.build('yard-works'))
+  model.add(slipway(ocean),hall.build('yard-works'))
   return model
 }
 
-export function navalYardModel(team,epoch){
+export function navalYardModel(team,epoch,ocean=false){
   const modern=epoch>=12
-  if(!templates.has(modern))templates.set(modern,template(modern))
-  const node=templates.get(modern).clone()
+  const key=Number(modern)+(ocean?2:0)
+  if(!templates.has(key))templates.set(key,template(modern,ocean))
+  const node=templates.get(key).clone()
+  if(ocean)node.userData.oceanYard=true
   if(!paint.has(team)){
     const material=teamBase.clone()
     material.color.set(team)

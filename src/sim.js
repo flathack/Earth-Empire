@@ -36,7 +36,7 @@ import {pack,roster} from './roster.js'
 import {mutual,stanceWords} from '../web/diplomacy.js'
 import {playerOrder,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
-import {hasRiver,hasWater,isGenerated,ferryBlock,motorOrderBlock,landPoint,landSegment} from '../web/terrain-rules.js'
+import {hasRiver,hasWater,isGenerated,ferryBlock,oceanBerth,motorOrderBlock,landPoint,landSegment} from '../web/terrain-rules.js'
 import {flightOrder,stepFlights} from './flights.js'
 import {selectCommand} from './selection.js'
 import {issueMarch} from './march-orders.js'
@@ -120,7 +120,7 @@ export function createGame(count=2,input,scenario) {
       if(settings.endEpoch>=11)game.fishing=5
     }
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
-    if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=isGenerated(settings)?3:2
+    if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=continentalAirfield(settings)?4:isGenerated(settings)?3:2
     game.wonders=isGenerated(settings)&&settings.mapSize===8?2:1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
@@ -511,6 +511,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       const r=radius({type:structure,owner,arena})
       const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart,game.aviation,game.wonders)
       if(error)return error
+      if(structure==='navalYard'&&game.submarines===4&&!oceanBerth(game,owner,cmd))return 'hunterBerth'
       if(isShoreBuilding(structure)||isGenerated(game.settings)){
         // Verify a clear land approach before relocating units or taking wood.
         const nav=navigation(game,owner)

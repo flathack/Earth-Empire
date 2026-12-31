@@ -353,7 +353,7 @@ pub(crate) mod wasm {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_prepare_piers(ferry: bool, hunter: bool) {
+    pub extern "C" fn terrain_prepare_piers(ferry: bool, hunter: u32) {
         use super::travel::Lane;
         let lane = if ferry {
             Lane::hull(hunter)
@@ -712,7 +712,7 @@ pub(crate) mod wasm {
         })
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_ferry_berth(x: f64, z: f64, hunter: bool) -> bool {
+    pub extern "C" fn terrain_ferry_berth(x: f64, z: f64, hunter: u32) -> bool {
         with_piers(true, |piers| {
             with_land(|t| t.hull_berth(super::travel::Lane::hull(hunter), [x, z], piers))
                 .flatten()
@@ -723,7 +723,7 @@ pub(crate) mod wasm {
         })
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_ferry_path(x: f64, z: f64, u: f64, v: f64, hunter: bool) -> i32 {
+    pub extern "C" fn terrain_ferry_path(x: f64, z: f64, u: f64, v: f64, hunter: u32) -> i32 {
         store_path(with_piers(true, |piers| {
             with_land(|t| t.hull_route(super::travel::Lane::hull(hunter), [x, z], [u, v], piers))
                 .flatten()
@@ -736,7 +736,7 @@ pub(crate) mod wasm {
         u: f64,
         v: f64,
         reach: f64,
-        hunter: bool,
+        hunter: u32,
     ) -> i32 {
         store_path(with_piers(true, |piers| {
             with_land(|t| {
@@ -754,7 +754,7 @@ pub(crate) mod wasm {
         }))
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_ferry_leg(x: f64, z: f64, u: f64, v: f64, hunter: bool) -> bool {
+    pub extern "C" fn terrain_ferry_leg(x: f64, z: f64, u: f64, v: f64, hunter: u32) -> bool {
         with_land(|t| t.hull_leg([x, z], [u, v], super::travel::Lane::hull(hunter)))
             .unwrap_or(false)
     }

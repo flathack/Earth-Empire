@@ -58,6 +58,8 @@ function resolve(game,site,tag,moves,worker){
   // Allocate before reading memory.buffer because growing the obstacle list can detach it.
   const ptr=kernel.exit_blocks(game.entities.length)
   const rows=new Float64Array(kernel.memory.buffer,ptr,3*game.entities.length)
+  const hunter=tag===4&&game.submarines>=3&&site.type==='navalYard'
+  const ocean=hunter&&game.submarines===4
   let n=0
   for(const e of game.entities){
     if(!e.hp||e===worker)continue
@@ -65,12 +67,11 @@ function resolve(game,site,tag,moves,worker){
     const point=moves?.get(e)??e
     rows[n++]=point.x
     rows[n++]=point.z
-    rows[n++]=tag>=2?0:footprint(e)
+    rows[n++]=ocean?(e.ocean?kernel.ocean_turn_radius():2.85):tag>=2?0:footprint(e)
   }
-  const hunter=tag===4&&game.submarines===3&&site.type==='navalYard'
   if(hunter||tag===3&&game.transport===6||tag===4&&game.navy===3&&site.type==='dock'){
-    supplyPiers(game.entities,site.owner,site,true,hunter)
-    return kernel.production_tick(hunter?15:14,1,site.x,site.z,footprint(site),false,true,n/3)
+    supplyPiers(game.entities,site.owner,site,true,ocean?2:hunter)
+    return kernel.production_tick(ocean?16:hunter?15:14,1,site.x,site.z,footprint(site),false,true,n/3)
   }
   const motor=tag===2&&generated&&game.fishing>=3&&game.players[site.owner].boatLevel>=3
   if(motor&&game.fishing>=5)supplyPiers(game.entities,site.owner)

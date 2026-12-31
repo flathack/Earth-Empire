@@ -104,6 +104,16 @@ pub fn tick(
     cooldown: u32,
     target: Option<Contact>,
 ) -> Step {
+    tick_at_bow(revision, boat, third, cooldown, target, false)
+}
+fn tick_at_bow(
+    revision: u32,
+    boat: Vessel,
+    third: u32,
+    cooldown: u32,
+    target: Option<Contact>,
+    ocean: bool,
+) -> Step {
     let cooldown = cooldown.saturating_sub(1);
     let hold = |action| Step { cooldown, action };
     let Some(Contact {
@@ -114,7 +124,13 @@ pub fn tick(
     else {
         return hold(Action::Drop);
     };
-    if !matches!(revision, 1..=3) || !boat.valid() || !vessel.valid() || !hp.is_finite() || hp <= 0.
+    if !dx.is_finite()
+        || !dz.is_finite()
+        || !matches!(revision, 1..=3)
+        || !boat.valid()
+        || !vessel.valid()
+        || !hp.is_finite()
+        || hp <= 0.
     {
         return hold(Action::Drop);
     }
@@ -138,15 +154,16 @@ pub fn tick(
         }
         Vessel::Hunter(i) => {
             let hull = HULLS[i as usize];
+            let bow = if ocean { submarine::hunter_bow(i) } else { 0. };
             match hull.action(
                 true,
                 vessel.family(),
-                (dx * dx + dz * dz).sqrt(),
+                (dx * dx + dz * dz).sqrt().max(bow) - bow,
                 cooldown,
                 vessel.armor(5).into(),
             ) {
                 submarine::Action::Drop => return hold(Action::Drop),
-                submarine::Action::Approach => return pursue(hull.range.into()),
+                submarine::Action::Approach => return pursue(f64::from(hull.range) + bow),
                 submarine::Action::Reload => return hold(Action::Reload),
                 submarine::Action::Fire(points) => {
                     (submarine::sub_field(i, 7), (hp - points).max(0.))
@@ -173,6 +190,7 @@ pub extern "C" fn naval_tick(
     dx: f64,
     dz: f64,
     hp: f64,
+    ocean: bool,
 ) -> *const f64 {
     use std::cell::Cell;
     thread_local! {static OUTPUT: Cell<[f64;3]>=const{Cell::new([0.;3])};}
@@ -192,7 +210,7 @@ pub extern "C" fn naval_tick(
         offset: [dx, dz],
         hp,
     });
-    let step = tick(revision, boat, third, cooldown, target);
+    let step = tick_at_bow(revision, boat, third, cooldown, target, ocean);
     let (tag, value) = match step.action {
         Action::Drop => (0., 0.),
         Action::Pursue(range) => (1., range),
@@ -216,6 +234,18 @@ mod tests {
             offset: [x, 0.],
             hp,
         })
+    }
+
+    #[test]
+    fn continental_range_is_measured_from_the_bow() {
+        for i in 0..3 {
+            let reach = submarine::hunter_bow(i) + f64::from(HULLS[i as usize].range);
+            let fire =
+                |x| tick_at_bow(3, Hunter(i), 0, 0, contact(Frigate(9), x, 1000.), true).action;
+            assert!(matches!(fire(reach), Action::Fire { .. }));
+            assert_eq!(fire(reach + 0.01), Action::Pursue(reach - 1e-8));
+            assert_eq!(fire(f64::NAN), Action::Drop);
+        }
     }
 
     #[test]

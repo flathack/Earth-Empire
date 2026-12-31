@@ -78,6 +78,10 @@ export function fireEffects(scene,height){
         start.y-=.26
         end.copy(target.position)
         end.y=start.y
+        if(node.userData.ocean){
+          const distance=start.distanceTo(end)
+          if(distance>0)start.lerp(end,Math.min(.95,node.userData.bow/distance))
+        }
         for(let i=0;i<9;i++){
           const t=phase-.032*i
           if(t<0)break

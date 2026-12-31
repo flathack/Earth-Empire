@@ -137,8 +137,8 @@ function navalWreck(transport,level){
   return root
 }
 
-export function wreckModel(transport=false,level=0,warRaft=false,hunter=false){
-  if(hunter&&!warRaft&&!transport)return hunterWreck(level)
+export function wreckModel(transport=false,level=0,warRaft=false,hunter=false,ocean=false){
+  if(hunter&&!warRaft&&!transport)return hunterWreck(level,ocean)
   const armed=warRaft&&!transport
   const count=transport?kernel.ferry_count():armed?kernel.frigate_count():0
   const tier=!count?boatTier(level):Number.isInteger(level)&&level>=0&&level<count?level:0
@@ -156,9 +156,9 @@ export function wreckModel(transport=false,level=0,warRaft=false,hunter=false){
 
 export function wrecks(scene,limit=32,mask){
   const active=[]
-  function add({id,x,z,y=0,facing=0,transport=false,level=0,warRaft=false,hunter=false}){
+  function add({id,x,z,y=0,facing=0,transport=false,level=0,warRaft=false,hunter=false,ocean=false}){
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(y)||!Number.isFinite(facing))return
-    const node=wreckModel(transport,level,warRaft,hunter)
+    const node=wreckModel(transport,level,warRaft,hunter,ocean)
     mask?.apply(node)
     node.userData.wreck=id
     node.position.set(x,y,z)

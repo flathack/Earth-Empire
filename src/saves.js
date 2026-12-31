@@ -191,7 +191,8 @@ function validFacility(game,site,p,maxQueue){
 }
 
 function validYards(game){
-  if(game.submarines!==undefined&&(game.scenario||![1,2,3].includes(game.submarines)||game.submarines===3&&!isGenerated(game.settings)||
+  if(game.submarines!==undefined&&(game.scenario||![1,2,3,4].includes(game.submarines)||game.submarines>=3&&!isGenerated(game.settings)||
+    game.submarines===4&&game.settings.mapSize!==8||
     !game.settings||game.settings.endEpoch<10||!hasWater(game.settings)))return false
   for(const site of game.entities??[]){
     if(site?.type!=='navalYard')continue

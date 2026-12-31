@@ -48,11 +48,19 @@ export function supplyPiers(entities,owner,preview,ferry=false,hunter=false){
 }
 
 export function ferryBlock(game,site,armed=false){
-  const hunter=site.type==='navalYard'
-  if(hunter?game.submarines!==3:armed?game.navy!==3:game.transport!==6)return
+  const hunter=site.type==='navalYard'?(game.submarines===4?2:1):0
+  if(hunter?!(game.submarines>=3):armed?game.navy!==3:game.transport!==6)return
   worldSize(game.settings)
   supplyPiers(game.entities,site.owner,site,true,hunter)
   if(!kernel.terrain_ferry_berth(site.x,site.z,hunter))return hunter?'hunterBerth':armed?'warshipBerth':'ferryBerth'
+}
+
+// Preview and server use the same unrounded site and the same set of friendly piers.
+export function oceanBerth(game,owner,point){
+  const site={type:'navalYard',x:point.x,z:point.z,owner}
+  if(ferryBlock(game,site,true))return null
+  const [x,z]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
+  return {x,z}
 }
 
 export function lacksMotorBerth(game,site,owner=site.owner){

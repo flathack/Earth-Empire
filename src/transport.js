@@ -117,7 +117,7 @@ function validCourse(game,ship,to,wide=game.transport===6){
   for(let i=path.length-1;i>=-1;i--){
     const dest=i<0?to:path[i]
     if(!Number.isFinite(dest?.x)||!Number.isFinite(dest?.z)||
-      !(wide?kernel.terrain_ferry_leg(from.x,from.z,dest.x,dest.z,ship.hunter):kernel.terrain_segment(from.x,from.z,dest.x,dest.z,true)))return false
+      !(wide?kernel.terrain_ferry_leg(from.x,from.z,dest.x,dest.z,ship.ocean?2:ship.hunter):kernel.terrain_segment(from.x,from.z,dest.x,dest.z,true)))return false
     from=dest
   }
   return true

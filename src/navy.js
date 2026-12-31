@@ -28,7 +28,7 @@ export function navalStep(game,boat,byId,hostile){
   const dx=target?target.x-boat.x:0,dz=target?target.z-boat.z:0
   const ptr=kernel.naval_tick(game.navy,!!boat.hunter,boat.hunterLevel??boat.frigateLevel??0,
     thirdWord(game.players[boat.owner].civilization?.mask),boat.cooldown,kind,
-    target?.hunterLevel??target?.frigateLevel??0,dx,dz,target?.hp??0)
+    target?.hunterLevel??target?.frigateLevel??0,dx,dz,target?.hp??0,!!boat.ocean)
   const [cooldown,action,value]=new Float64Array(kernel.memory.buffer,ptr,3)
   boat.cooldown=cooldown
   if(!order)return

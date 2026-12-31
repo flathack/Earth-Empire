@@ -13,7 +13,7 @@ export function quoteHunter(game,p,refit=false){
 
 export function orderHunter(game,owner,units,refit,batch){
   const [site]=units,p=game.players[owner]
-  if(![2,3].includes(game.submarines)||units.length!==1||site.type!=='navalYard'||site.buildLeft)return 'site'
+  if(![2,3,4].includes(game.submarines)||units.length!==1||site.type!=='navalYard'||site.buildLeft)return 'site'
   const quote=quoteHunter(game,p,refit)
   if(!quote)return 'epoch'
   const blocked=!refit&&ferryBlock(game,site,true)
@@ -29,6 +29,7 @@ export function orderHunter(game,owner,units,refit,batch){
 
 export function launchHunter(game,p,ship){
   const {hp}=quoteHunter(game,p)
+  if(game.submarines===4)ship.ocean=true
   Object.assign(ship,{hunter:true,hunterLevel:p.hunterLevel??0,cooldown:0,hp,maxHp:hp})
 }
 
@@ -50,6 +51,7 @@ export function validHunters(game){
     if(p?.hunterLevel!==undefined&&(!enabled||![1,2].includes(p.hunterLevel)||!quoteHunter(game,p)))return false
   }
   for(const e of game.entities??[]){
+    if(e.ocean!==(e.hunter&&game.submarines===4?true:undefined))return false
     const p=game.players[e.owner]
     if(e.passengers?.some(u=>u?.hunter!==undefined||u?.hunterLevel!==undefined))return false
     if(e.hunter!==undefined||e.hunterLevel!==undefined){
@@ -61,7 +63,7 @@ export function validHunters(game){
       const a=e.order
       if(a&&!(a.type==='move'&&boatPoint(game.settings,a.x,a.z)||
         a.type==='attack'&&Number.isSafeInteger(a.target)&&a.target>0&&a.target!==e.id))return false
-      if(game.submarines===3){
+      if(game.submarines>=3){
         if(!validNavalCourse(game,e))return false
       }else if(a?.path!==undefined&&(!Array.isArray(a.path)||!a.path.every(v=>v&&boatPoint(game.settings,v.x,v.z))))return false
     }

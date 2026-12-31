@@ -88,3 +88,23 @@ test('hunter losses settle as steel hulls without live fittings or wake',()=>{
   layer.update(4000)
   assert.ok(scene.children.every(root=>root.children[0].position.y<-.42))
 })
+
+test('continental refits and wrecks share metre-scale geometry and launch foam from the bow',()=>{
+  for(const [level,bow] of [4.72,4.52,6].entries()){
+    const root=hunterModel(level,blue,true)
+    const scene=new T.Scene(),target=new T.Group()
+    const size=new T.Box3().setFromObject(root.children[0],true).getSize(new T.Vector3())
+    assert.ok(Math.abs(size.z-2*bow)<.2)
+    assert.equal(needsModelRebuild({userData:{level,type:'boat',hunter:true}},{...entity,hunterLevel:level,ocean:true}),true)
+    const layer=wrecks(scene)
+    layer.add({id:12,level,x:0,z:0,hunter:true,ocean:true})
+    assert.equal(scene.children[0].children[0].scale.z,root.children[0].scale.z)
+    const fireScene=new T.Scene()
+    const traces=fireEffects(fireScene)
+    target.position.z=14
+    root.userData.shot={tick:12,target:9}
+    traces(new Map([[7,root],[9,target]]),0,12)
+    const start=fireScene.children.find(sprite=>sprite.visible)
+    assert.ok(Math.abs(start.position.z-bow)<1e-6)
+  }
+})

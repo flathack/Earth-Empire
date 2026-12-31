@@ -292,3 +292,30 @@ EARTH_URL=http://127.0.0.1:8081 SCALE_ARENA=3 node tests/settlement-scale.mjs
 ```
 
 Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vier Bürgern und prüft [Fertigstellung](bilder/arena-partie.jpg), Kriegsnebel des zweiten Spielers und Wiederverbindung. Für die Vergleichsszene die Epochen 3, 6, 9 oder 12 einsetzen. In Chromium 151 mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080 erreichte diese Szene 60–61 FPS über jeweils 60 Bildintervalle, bei parallelen Tests 39–60 FPS. Die beiden parallelen Multiplayerläufe lieferten 40,7 und 60,7 FPS über 90 Bilder. Aus diesen Messungen lässt sich die Bildrate großer Schlachten nicht ableiten.
+
+## Marinewerft auf Kontinentalkarten
+
+Neue freie Partien auf Wasser-Zufallskarten mit 2.048 m Kantenlänge und Endepoche ab X verwenden `submarines: 4`. Die [Bauvorschau](bilder/werft/vorschau.jpg) zeigt neben dem Gebäude die benötigte Wendefläche im Wasser. Der Baupunkt bleibt frei wählbar. Ist kein Platz für das größte Boot, lehnt der Server die Werft vor der Bezahlung ab. Wird das Becken später durch eigene Stege zu eng, blockiert die Werft neue Bestellungen. Befindet sich ein anderes Boot am Auslieferungspunkt, wartet das fertige Boot in der Schlange.
+
+| Blick | Bisherige Modelle | Neue Kontinentalpartien |
+| --- | --- | --- |
+| Menschen am Kai | [Nahaufnahme](bilder/werft/vorher.jpg) | [Nahaufnahme](bilder/werft/stufe-14.jpg) |
+| Hafenbecken | [Übersicht](bilder/werft/uebersicht-vorher.jpg) | [Übersicht](bilder/werft/uebersicht.jpg) |
+
+Die drei Entwürfe orientieren sich an der Größenordnung bemannter Klein-U-Boote. Die Vorbilder dienen als Längenvergleich. Bewaffnung, Aufbau und Ausrüstung sind eigene Spielentwürfe. Die Messung erfasst sichtbare Geometrie im Stand entlang der Längsachse ohne Kielwasser.
+
+| Stufe | Größenreferenz | Früher | Kontinental |
+| --- | --- | ---: | ---: |
+| X | [Fenian Ram, 31 Fuß](https://www.patersongreatfalls.org/hollandsub.html) | 2,94 m | [9,31 m](bilder/werft/stufe-10.jpg) |
+| XII | [Biber, 9,03 m](https://www.german-navy.de/kriegsmarine/ships/uboats/minisubs/biber/) | 3,26 m | [8,93 m](bilder/werft/stufe-12.jpg) |
+| XIV | [Dry Combat Submersible, 12 m](https://www.navalnews.com/naval-news/2020/04/ussocom-accepts-dry-combat-submersible-with-lift-batteries/) | 3,58 m | [11,99 m](bilder/werft/stufe-14.jpg) |
+
+Die Werft behält das Werkstattgebäude und die Größe der Menschen bei. Die seitlichen Führungen stehen jetzt 2,38 m auseinander. Die beiden Schienen liegen 1,24 m auseinander. Die Turmluke misst außen 66 cm, der Deckel 56 cm. Handrad, Handläufe und Rumpfdetails erscheinen in der Nahansicht. Die [Auswahl](bilder/werft/auswahl.jpg) folgt der Längsachse. Das Wrack behält die Rumpfgröße.
+
+Der [Geometrietest](../tests/warship-scale.test.js) misst je 24 Animationsphasen. Der größte Abstand zur Drehachse liegt bei 6,04 m und die größte seitliche Ausladung bei 1,64 m. Alle drei Stufen verwenden dieselbe Spur mit 6,65 m Wenderadius. Rust prüft zusätzlich zur Mittellinie beidseits 1,85 m und 6,65 m Abstand. Der erste Kandidat für die Auslieferung liegt 10 m vor dem Baupunkt. Falls nötig sucht die Werft bis 14 m vor und 3 m neben der Achse. Die Wegsuche arbeitet mit Stichproben. Ausweichmanöver zwischen fahrenden Schiffen bleiben in [#467](https://github.com/flathack/Earth-Empire/issues/467) offen.
+
+### Maßstab nachprüfen
+
+Mit gesetzter `EARTH_URL` nach dem Docker-Start `SCALE_OCEAN=14 node tests/settlement-scale.mjs` ausführen. Für die früheren Epochen 10 oder 12 einsetzen. `SCALE_BASELINE=1` zeigt die bisherigen Modelle. Der Test prüft Auswahl an Bug, Mitte und Heck sowie Lage und Radius des Wendeplatzes. Chromium 161 erreichte mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D bei 1920 × 1080 in der festen Vergleichsszene 59 bis 60 FPS über je 60 Bildintervalle. Die Messung umfasst vier Bürger, eine Werft und ein Boot.
+
+`PROFILE=EE node tests/continental-hunter.mjs` und `PROFILE=AoC node tests/continental-hunter.mjs` prüfen Werftbau, Stapellauf, Fahrt, Wiederbeitritt, beide Aufwertungen und Rückkehr. [Spielstand und Replay](../tests/generated-match.test.js) prüfen die Werftversionen 3 und 4 auf derselben Karte.

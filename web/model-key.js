@@ -17,7 +17,7 @@ export function needsModelRebuild(old,entity,level=modelLevel(entity)){
   if(!old)return true
   const data=old.userData??{}
   return data.owner!==entity.owner||data.unit!==entity.unit||data.type!==entity.type||
-    data.level!==level||(entity.type==='boat'&&(!!data.hunter!==!!entity.hunter||!!data.transport!==!!entity.transport||!!data.warRaft!==!!entity.warRaft))
+    data.level!==level||(entity.type==='boat'&&(!!data.ocean!==!!entity.ocean||!!data.hunter!==!!entity.hunter||!!data.transport!==!!entity.transport||!!data.warRaft!==!!entity.warRaft))
 }
 
 // A vanished visible boat can only be a wreck when its whole one-cell

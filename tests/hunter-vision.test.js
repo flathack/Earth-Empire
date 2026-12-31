@@ -149,3 +149,19 @@ test('only detected hunters emit propeller and torpedo events in player views',(
     assert.deepEqual(sounds(fired,lost,0,listener),[])
   }
 })
+
+test('continental sonar reveals the scaled hull up to the exact bow-adjusted radius',()=>{
+  const {game,target,scout}=setup()
+  game.submarines=4
+  target.ocean=true
+  Object.assign(scout,{hunter:true,hunterLevel:2,ocean:true,x:15})
+  assert.equal(entitySight(scout),15)
+  assert.equal(concealed(game,0,target),false)
+  const fog=updateVision(game)
+  const contact=lookup(broadcastViews(game)(0,fog[0]),target.id)
+  assert.equal(contact.ocean,true)
+  assert.equal(contact.order,undefined)
+  scout.x+=.001
+  assert.equal(concealed(game,0,target),true)
+  assert.equal(lookup(broadcastViews(game)(0,updateVision(game,fog)[0]),target.id),undefined)
+})

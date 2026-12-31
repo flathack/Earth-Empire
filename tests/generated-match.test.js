@@ -808,3 +808,37 @@ test(profile+' warship launch, coastal course and replay with navy '+navy,t=>{
   assert.deepEqual(loaded.game,game)
   assert.deepEqual(replay(data.replay,game.tick),game)
 })
+
+for(const submarines of [3,4])test('continental shipyard preserves launch, scale and saved course in revision '+submarines,t=>{
+  const game=createGame(2,{...options,mapSize:8,profile:'AoC',startEpoch:14,stock:'deathmatch'})
+  assert.equal(game.submarines,4)
+  game.submarines=submarines
+  if(submarines===4){
+    const shallow={type:'build',ids:[3],kind:'navalYard',x:-486.62805392245673,z:-68.89743402345059}
+    const wood=game.players[0].wood,count=game.entities.length
+    assert.equal(command(game,0,shallow),'hunterBerth')
+    assert.equal(game.players[0].wood,wood)
+    assert.equal(game.entities.length,count)
+  }
+  const data=room(game)
+  order(data,{type:'build',ids:[3],kind:'navalYard',x:-496.84,z:-1.95})
+  const yard=game.entities.at(-1)
+  for(let i=0;i<700&&yard.buildLeft;i++)tick(data)
+  assert.equal(yard.buildLeft,0)
+  order(data,{type:'train',kind:'hunter',ids:[yard.id]})
+  for(let i=0;i<161;i++)tick(data)
+  const ship=game.entities.at(-1),ids=[ship.id]
+  assert.equal(ship.hunter,true)
+  assert.equal(ship.ocean,submarines===4?true:undefined)
+  const distance=ship.x-yard.x
+  if(submarines===4){
+    assert.equal(distance,10)
+    assert.equal(command(game,0,{type:'move',ids,x:yard.x+5.5,z:yard.z}),'water')
+  }else assert.equal(distance,5.5)
+  order(data,{type:'move',ids,x:-466.84,z:-1.95})
+  tick(data)
+  const loaded=restore(t,data)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+  loaded.game.entities.at(-1).ocean=submarines!==4
+  assert.throws(()=>checkSave(loaded),/Marinewerft/)
+})

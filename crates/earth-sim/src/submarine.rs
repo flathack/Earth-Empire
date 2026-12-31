@@ -1,4 +1,10 @@
 //! Attack submarines only. Ballistic missile boats use a separate weapon and tech line.
+// Distance from the centre to the bow on continental boats. Engagement
+// range starts at the launcher, while sight still uses centre coordinates.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn hunter_bow(level: u32) -> f64 {
+    [4.72, 4.52, 6.].get(level as usize).copied().unwrap_or(0.)
+}
 pub(crate) const SPEED: u32 = 65;
 const RELOAD_SECONDS: f64 = 6.;
 use crate::{
@@ -12,7 +18,7 @@ use crate::{
 /// and navigable water exit as a fishing dock.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn yard_available(revision: u32, epoch: u32, expansion: bool) -> bool {
-    matches!(revision, 1..=3) && (10..=14 + u32::from(expansion)).contains(&epoch)
+    matches!(revision, 1..=4) && (10..=14 + u32::from(expansion)).contains(&epoch)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -330,7 +336,7 @@ mod tests {
                     yard_available(3, epoch, expansion),
                     yard_available(2, epoch, expansion)
                 );
-                assert!(!yard_available(4, epoch, expansion));
+                assert!(!yard_available(5, epoch, expansion));
             }
         }
         assert!(!crate::victory::sustains_side(65, false));
