@@ -723,6 +723,17 @@ pub(crate) mod wasm {
         }))
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_firing_path(x: f64, z: f64, u: f64, v: f64, reach: f64) -> i32 {
+        store_path(with_piers(true, |piers| {
+            with_land(|t| {
+                let (path, goal) = t.firing_route([x, z], [u, v], reach, piers)?;
+                EXIT.set(goal);
+                Some(path)
+            })
+            .flatten()
+        }))
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn terrain_ferry_leg(x: f64, z: f64, u: f64, v: f64) -> bool {
         with_land(|t| t.ferry_leg([x, z], [u, v])).unwrap_or(false)
     }

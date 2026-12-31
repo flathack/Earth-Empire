@@ -114,7 +114,7 @@ pub fn tick(
     else {
         return hold(Action::Drop);
     };
-    if !matches!(revision, 1 | 2) || !boat.valid() || !vessel.valid() || !hp.is_finite() || hp <= 0.
+    if !matches!(revision, 1..=3) || !boat.valid() || !vessel.valid() || !hp.is_finite() || hp <= 0.
     {
         return hold(Action::Drop);
     }

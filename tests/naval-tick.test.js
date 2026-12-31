@@ -132,3 +132,16 @@ test('coastal pursuit preserves the exact first shot on both sides of waypoint e
     assert.deepEqual([attacker.x,attacker.z,attacker.order.path.length,target.hp],[x,z,remaining,hp])
   }
 })
+
+test('coastal pursuit stops in firing range of a shallow target',()=>{
+  const {game,attacker,target,step}=duel(surface[7],civilian)
+  Object.assign(game.settings,{mapType:'generated',terrainVersion:4,terrainKind:1,mapSize:2,mapPlayers:2,seed:42})
+  game.navy=3
+  Object.assign(attacker,{x:-46.9,z:4.03})
+  Object.assign(target,{x:-33,z:29})
+  step()
+  assert.ok(Array.isArray(attacker.order?.path))
+  for(let i=0;i<500&&!attacker.shot;i++)step()
+  assert.equal(attacker.shot?.target,target.id)
+  assert.ok(Math.hypot(attacker.x-target.x,attacker.z-target.z)<=frigates[7].range)
+})

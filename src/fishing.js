@@ -10,7 +10,7 @@ const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel
 
 const motor=boat=>boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter
 
-export function marineCommand(boats,cmd,target,s,revision=1,entities=[],transport=1){
+export function marineCommand(boats,cmd,target,s,revision=1,entities=[],transport=1,navy=1){
   const {type,x,z}=cmd
   if(!boats.every(e=>e.type==='boat'))return 'unit'
   if(type==='unload'){
@@ -28,7 +28,7 @@ export function marineCommand(boats,cmd,target,s,revision=1,entities=[],transpor
     if(type==='stop'){orders.push(null);continue}
     const moving=type==='move',unload=type==='unload'
     const order=moving?{type,x,z}:{type,target:target.id,returning:unload||boat.load>=kernel.boat_capacity()}
-    if(boat.transport&&transport===6){
+    if(boat.transport&&transport===6||boat.warRaft&&navy===3){
       if(!moving)return 'unit'
       worldSize(s)
       supplyPiers(entities,boat.owner,null,true)
@@ -57,7 +57,21 @@ export function sail(boat,to,reach,game){
   const order=boat.order
   let next=order?.path?.at(-1)
   const ferry=game.transport>=5&&boat.transport===true
-  if(ferry&&game.transport===6){
+  if(boat.warRaft&&game.navy===3&&reach>0){
+    supplyPiers(game.entities,boat.owner,null,true)
+    const stop=next??{x:order.portX,z:order.portZ}
+    if(!order.path||Math.hypot(order.portX-to.x,order.portZ-to.z)>reach||
+        !kernel.motor_leg_clear(boat.x,boat.z,stop.x,stop.z)){
+      const path=readTerrainPath(kernel.terrain_firing_path(boat.x,boat.z,to.x,to.z,reach))
+      if(!path){boat.order=null;return false}
+      const [portX,portZ]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
+      Object.assign(order,{portX,portZ,path})
+      next=path.at(-1)
+    }
+    // Combat checks the actual distance to the live target every tick.
+    to={x:order.portX,z:order.portZ}
+    reach=0
+  }else if(ferry&&game.transport===6||boat.warRaft&&game.navy===3){
     supplyPiers(game.entities,boat.owner,null,true)
     const stop=next??to
     if(!order.path||order.portX!==to.x||order.portZ!==to.z||

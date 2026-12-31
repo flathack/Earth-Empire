@@ -47,11 +47,11 @@ export function supplyPiers(entities,owner,preview,ferry=false){
   kernel.terrain_prepare_piers(ferry)
 }
 
-export function ferryBlock(game,site){
-  if(game.transport!==6)return
+export function ferryBlock(game,site,armed=false){
+  if(armed?game.navy!==3:game.transport!==6)return
   worldSize(game.settings)
   supplyPiers(game.entities,site.owner,site,true)
-  if(!kernel.terrain_ferry_berth(site.x,site.z))return 'ferryBerth'
+  if(!kernel.terrain_ferry_berth(site.x,site.z))return armed?'warshipBerth':'ferryBerth'
 }
 
 export function lacksMotorBerth(game,site,owner=site.owner){

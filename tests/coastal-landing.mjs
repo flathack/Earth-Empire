@@ -18,7 +18,8 @@ page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
 }))
 await page.addInitScript(installPilot)
 const send=cmd=>page.evaluate(cmd=>window.play([cmd]),cmd)
-const ship=()=>game.entities.find(e=>e.transport)
+const warship=!!process.env.WARSHIP
+const ship=()=>game.entities.find(e=>warship?e.warRaft:e.transport)
 const worker=()=>game.entities.find(e=>e.id===3)
 const snap=phase=>page.screenshot({path:dir+'/'+phase+'.jpg',quality:90})
 async function wait(condition){
@@ -34,46 +35,59 @@ const url=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const map=page.locator('#map')
 try{
   await page.goto(url+'/?room=coastal-'+Date.now()+'&profile='+profile+
-    '&mapType=generated&terrainKind=1&mapSize=2&seed=42&speed=2')
+    '&mapType=generated&terrainKind=1&mapSize=2&seed=42&speed=2'+(warship?'&stock=deathmatch&startEpoch=13':''))
   await wait(()=>game?.tick>0)
   await send({type:'build',ids:[3],kind:'dock',x:-52.65,z:4.78})
   const dock=()=>game.entities.find(e=>e.type==='dock')
   await wait(()=>dock()&&!dock().buildLeft)
-  await send({type:'train',ids:[dock().id],kind:'transport'})
+  await send({type:'train',ids:[dock().id],kind:warship?'warRaft':'transport'})
   await wait(()=>ship())
-  await send({type:'board',ids:[3],target:ship().id})
-  await wait(()=>ship().passengers.length===1)
-  await page.reload()
-  await page.locator('#status').getByText(/online/).waitFor()
-  await map.click({position:{x:45,y:90}})
-  await page.waitForTimeout(500)
-  await page.mouse.move(640,365)
-  await page.mouse.down()
-  await page.mouse.move(763,510,{steps:5})
-  await page.mouse.up()
-  const unload=page.locator('#disembark')
-  await unload.waitFor({timeout:5000})
-  const position={x:60,y:119}
-  if(process.env.MAP_LANDING){
-    await unload.click()
-    await map.click({position})
+  if(warship){
+    assert.ok(Math.hypot(ship().x-dock().x,ship().z-dock().z)>5)
+    await send({type:'move',ids:[ship().id],x:-27,z:34})
+    await wait(()=>ship().order?.path?.length>0)
+    const count=ship().order.path.length
+    await snap('warship-'+profile)
+    await page.reload()
+    await page.locator('#status').getByText(/online/).waitFor()
+    await wait(()=>!ship()?.order&&ship()?.x===-27&&ship().z===34)
+    assert.deepEqual(errors,[])
+    console.log(profile,'warship arrived after reconnect',count,'waypoints at capture')
   }else{
-    await map.click({position})
-    await page.waitForTimeout(400)
-    await unload.click()
-    await page.mouse.click(640,400)
+    await send({type:'board',ids:[3],target:ship().id})
+    await wait(()=>ship().passengers.length===1)
+    await page.reload()
+    await page.locator('#status').getByText(/online/).waitFor()
+    await map.click({position:{x:45,y:90}})
+    await page.waitForTimeout(500)
+    await page.mouse.move(640,365)
+    await page.mouse.down()
+    await page.mouse.move(763,510,{steps:5})
+    await page.mouse.up()
+    const unload=page.locator('#disembark')
+    await unload.waitFor({timeout:5000})
+    const position={x:60,y:119}
+    if(process.env.MAP_LANDING){
+      await unload.click()
+      await map.click({position})
+    }else{
+      await map.click({position})
+      await page.waitForTimeout(400)
+      await unload.click()
+      await page.mouse.click(640,400)
+    }
+    await wait(()=>ship().order?.type==='land'&&ship().order.path?.length>0)
+    const {x,z,path}=ship().order
+    await page.locator('#info').getByText(/Uferanfahrt/).waitFor()
+    await snap('coast-'+profile)
+    await page.reload()
+    await page.locator('#status').getByText(/online/).waitFor()
+    await wait(()=>worker())
+    assert.equal(ship().passengers.length,0)
+    assert.deepEqual([worker().x,worker().z],[x,z])
+    assert.deepEqual(errors,[])
+    console.log(profile,'generated landing after reconnect',path.length,'waypoints remaining at capture',x,z)
   }
-  await wait(()=>ship().order?.type==='land'&&ship().order.path?.length>0)
-  const {x,z,path}=ship().order
-  await page.locator('#info').getByText(/Uferanfahrt/).waitFor()
-  await snap('coast-'+profile)
-  await page.reload()
-  await page.locator('#status').getByText(/online/).waitFor()
-  await wait(()=>worker())
-  assert.equal(ship().passengers.length,0)
-  assert.deepEqual([worker().x,worker().z],[x,z])
-  assert.deepEqual(errors,[])
-  console.log(profile,'generated landing after reconnect',path.length,'waypoints remaining at capture',x,z)
 }catch(error){
   await snap('coast-failure-'+profile)
   throw error

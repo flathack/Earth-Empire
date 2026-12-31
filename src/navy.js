@@ -3,6 +3,7 @@ import {thirdWord} from '../web/civilizations.js'
 import {warRaft,frigates,frigateStatsFor,frigateUpgrade} from '../web/navy.js'
 import {kernel} from '../web/kernel.js'
 import {boatPoint,hasWater} from '../web/terrain-rules.js'
+import {validCourse} from './transport.js'
 import {sail,sameReach} from './fishing.js'
 
 export function navalOrder(game,boats,target,hostile){
@@ -46,12 +47,12 @@ export function navalStep(game,boat,byId,hostile){
 }
 
 export function validNavy(game){
-  if(game.navy!==undefined&&(![1,2].includes(game.navy)||game.scenario||!game.fishing))return false
+  if(game.navy!==undefined&&(![1,2,3].includes(game.navy)||game.scenario||!game.fishing))return false
   const pending=new Set()
   for(const player of game.players??[]){
     const level=player?.frigateLevel
     if(level===undefined)continue
-    if(game.navy!==2||!Number.isInteger(level)||level<1||level>=frigates.length||
+    if(![2,3].includes(game.navy)||!Number.isInteger(level)||level<1||level>=frigates.length||
       kernel.frigate_upgrade(player.epoch,game.settings.profile==='AoC',level-1)!==level)return false
   }
   for(const e of game.entities??[]){
@@ -66,6 +67,12 @@ export function validNavy(game){
         e.cooldown>warRaft.reload||!boatPoint(game.settings,e.x,e.z))return false
       if(e.order&&!(e.order.type==='move'&&boatPoint(game.settings,e.order.x,e.order.z)||
         e.order.type==='attack'&&Number.isSafeInteger(e.order.target)&&e.order.target>0&&e.order.target!==e.id))return false
+      if(game.navy===3&&e.order){
+        const {portX,portZ,path,type}=e.order
+        if(type==='move'||path!==undefined){
+          if(!validCourse(game,e,type==='move'?e.order:{x:portX,z:portZ},true))return false
+        }else if(portX!==undefined||portZ!==undefined)return false
+      }
     }else if(!e.hunter&&e.type==='boat'&&e.order?.type==='attack')return false
     if(e.passengers!==undefined&&!Array.isArray(e.passengers))return false
     if(e.queue!==undefined&&!Array.isArray(e.queue))return false

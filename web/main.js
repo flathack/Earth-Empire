@@ -185,6 +185,7 @@ const errors={
   towerReach:lang==='de'?'Freie Fläche bis 4 m vom Turm wählen':'Choose clear ground within 4 m of the tower',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
   berth:'Kein Motorboot-Liegeplatz an diesem Hafen',
+  warshipBerth:'Kein Kriegsschiffliegeplatz an diesem Hafen',
   ferryBerth:'Kein Transportliegeplatz an diesem Hafen',
   berthQueue:'Zuerst Fischerboote an Häfen ohne Motorboot-Liegeplatz fertigstellen oder abbrechen',
   shore:'Gebäude am Flussufer mit freier Ausfahrt platzieren',
@@ -695,8 +696,8 @@ function refresh(){
   if(landingShip!==null&&(!canLand||e.id!==landingShip||replay.active()||observer()||game.winner!=null))cancelLanding()
   const hunterRank=p.hunterLevel??0
   const queueHunterRank=game.players[e?.owner]?.hunterLevel??0
-  const fleetRank=game.navy===2?p.frigateLevel??0:0
-  const queueRank=game.navy===2?game.players[e?.owner]?.frigateLevel??0:0
+  const fleetRank=game.navy>=2?p.frigateLevel??0:0
+  const queueRank=game.navy>=2?game.players[e?.owner]?.frigateLevel??0:0
   const ferryRank=p.ferryLevel??0
   const labelJob=item=>{
     if(item?.kind==='transport')return names[item.unit??ferryLabels[ferryRank].id]
@@ -784,8 +785,9 @@ function refresh(){
   const choice=selectedFormation(units)
   const behaviour=game.movement>=8&&mobile?selectedBehaviour(units):null
   const upgradingHunters=game.submarines===2&&e?.type==='navalYard'&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='hunterRefit'))
-  const upgradingFleet=game.navy===2&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='frigateRefit'))
+  const upgradingFleet=game.navy>=2&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='frigateRefit'))
   const upgradingFerry=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='ferryRefit'))
+  const warTrain=e?.type==='dock'&&ferryBlock(game,e,true)
   const ferryTrain=e?.type==='dock'&&ferryBlock(game,e)
   const motorTrain=e?.type==='dock'&&motorOrderBlock(game,player,e,false)
   const motorRefit=e?.type==='dock'&&motorOrderBlock(game,player,e,true)
@@ -804,7 +806,7 @@ function refresh(){
   }):[]
   const palisades=e?.owner===player&&ids.length===1&&!e.buildLeft&&palisadesAvailable(game,e)
   const readyPalisades=palisades&&palisadesReady(p.palisadeCasts,game.tick)
-  const signature=[displayRate(),ferryTrain,motorTrain,motorRefit,game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[displayRate(),warTrain,ferryTrain,motorTrain,motorRefit,game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
@@ -1115,10 +1117,10 @@ function refresh(){
           ()=>send(upgrade?'upgrade':'train',{kind:'warRaft'}),id)
         button.dataset.unit=upgrade?'frigateRefit':'warRaft'
         button.dataset.frigateLevel=rank
-        offerOrder(button,price,shipHelp(ship,ticks),upgrade?0:1,upgrade&&upgradingFleet)
+        offerOrder(button,price,shipHelp(ship,ticks),upgrade?0:1,upgrade&&upgradingFleet,!upgrade&&warTrain)
       }
       if(current)order(fleetRank,false)
-      if(game.navy===2&&next?.upgrade&&p.epoch>=next.epoch)order(fleetRank+1,true)
+      if(game.navy>=2&&next?.upgrade&&p.epoch>=next.epoch)order(fleetRank+1,true)
     }
     const level=p.boatLevel??0
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)

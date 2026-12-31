@@ -251,6 +251,14 @@ Im [Duell mit zwei Browserplätzen](bilder/marine/hunter-duel.jpg) bei 1920 × 1
 
 In einer neuen freien Partie mit Wasser ab Epoche II den **Hafen** wählen und **Kriegsfloß** beauftragen. Ein Rechtsklick auf Wasser bewegt das Floß. Ein Rechtsklick auf ein sichtbares feindliches Boot im selben Fahrbereich startet die Verfolgung. Beim Verlust des Sichtkontakts oder Wechsel zu einem Bündnis endet der Angriff. Das Floß kann weder fischen noch Truppen befördern. Die Aufwertung für Fischerboote ändert es nicht.
 
+### Wendekreis und Schussposition
+
+Neue freie Zufallskarten mit Wasser verwenden `navy: 3`. Der [Modelltest](../tests/warship-scale.test.js) misst das Floß und zehn Aufwertungen über je 24 Animationsphasen. Die Ruder reichen bis zu 1,243 m seitlich heraus. Der größte Abstand zur Drehachse beträgt 2,719 m. Deshalb nutzen alle Stufen die Fahrwege der Transportboote mit 1,50 m Abstand je Seite und 2,85 m Wenderadius. Das hält eine begonnene Fahrt auch nach einer Aufwertung gültig.
+
+Fehlt ein geeigneter Liegeplatz, sperrt der Hafen den Bau vor der Bezahlung. Die [Rust-Wegsuche](../crates/earth-sim/src/terrain/travel.rs) prüft beim Verfolgen zuerst die direkte Schussposition und danach bis zu 48 Alternativen innerhalb der Waffenreichweite. Ein flaches Ziel muss selbst keinen Wendekreis bieten. Gerät es außer Reichweite der gewählten Position oder blockiert ein neuer eigener Steg die nächste Teilstrecke, wird der Kurs neu berechnet. Gibt es keine Route, endet der Auftrag. Die Abstände sind Messwerte der eigenen Modelle. Alte Partien und die Flusskarte behalten ihre bisherigen Regeln.
+
+Mit laufendem Server und gesetzter `EARTH_URL` prüft `WARSHIP=1 node tests/coastal-landing.mjs` das Auslaufen und die Weiterfahrt nach erneuter Verbindung. Für das Grundspiel zusätzlich `PROFILE=EE` setzen.
+
 [Englisches Hafenmenü](bilder/marine/training-1.jpg) · [Deutsche Auswahl](bilder/marine/selected.jpg) · [Gefecht](bilder/marine/fight.jpg) · [Nach der Versenkung](bilder/marine/victory.jpg)
 
 ### Regeln und Messung
@@ -269,7 +277,7 @@ Offen bleiben der Vergleich im laufenden Original, der vorläufige Verbrauch von
 
 Die [sechs Zivilisationsboni](zivilisationen.md#fregatten) gelten für die gesamte Reihe ab dem Kriegsfloß. Der Hafen zeigt Baukosten und Werte mit Boni an. Die Tabelle enthält die Grundwerte.
 
-In freien Partien mit `navy: 2` bietet der Hafen ab Epoche III **Aufwerten** an. Je Spieler kann nur ein solcher Auftrag gleichzeitig laufen, auch bei mehreren Häfen. Die Aufwertung belegt keinen Bevölkerungsplatz. Nach 180 Simulationsschritten wechseln alle eigenen Kriegsflöße und Fregatten zur nächsten Stufe. Der Anteil der verbleibenden Lebenspunkte, der Fahr- oder Angriffsbefehl und die restliche Nachladezeit bleiben erhalten. Ab dem nächsten Schuss dauert das Nachladen vier Schritte. Ein neuer Rumpf kostet weiterhin 125 Holz und 125 Eisen und braucht 144 Schritte. Für laufende Bauaufträge zählt die Stufe beim Stapellauf. Der Hafenausgang muss frei sein.
+In freien Partien ab `navy: 2` bietet der Hafen ab Epoche III **Aufwerten** an. Je Spieler kann nur ein solcher Auftrag gleichzeitig laufen, auch bei mehreren Häfen. Die Aufwertung belegt keinen Bevölkerungsplatz. Nach 180 Simulationsschritten wechseln alle eigenen Kriegsflöße und Fregatten zur nächsten Stufe. Der Anteil der verbleibenden Lebenspunkte, der Fahr- oder Angriffsbefehl und die restliche Nachladezeit bleiben erhalten. Ab dem nächsten Schuss dauert das Nachladen vier Schritte. Ein neuer Rumpf kostet weiterhin 125 Holz und 125 Eisen und braucht 144 Schritte. Für laufende Bauaufträge zählt die Stufe beim Stapellauf. Der Hafenausgang muss frei sein.
 
 [Auftrag im englischen Hafen](bilder/marine/refit-en.jpg) · [Gefecht nach der Aufwertung](bilder/marine/refit-battle.jpg)
 

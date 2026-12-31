@@ -67,7 +67,7 @@ function resolve(game,site,tag,moves,worker){
     rows[n++]=point.z
     rows[n++]=tag>=2?0:footprint(e)
   }
-  if(tag===3&&game.transport===6){
+  if(tag===3&&game.transport===6||tag===4&&game.navy===3&&site.type==='dock'){
     supplyPiers(game.entities,site.owner,site,true)
     return kernel.production_tick(14,1,site.x,site.z,footprint(site),false,true,n/3)
   }

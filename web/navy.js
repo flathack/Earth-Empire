@@ -17,7 +17,7 @@ export const warRaft=frigates[0]
 
 export function frigateUpgrade(game,owner){
   const p=game.players[owner]
-  if(game.navy!==2||!p)return null
+  if(![2,3].includes(game.navy)||!p)return null
   return frigates[kernel.frigate_upgrade(p.epoch,game.settings.profile==='AoC',p.frigateLevel??0)].upgrade
 }
 

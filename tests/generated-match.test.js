@@ -559,6 +559,7 @@ for(const profile of ['EE','AoC'])test(profile+' shallow docks stay buildable bu
   assert.equal(command(old,0,train),null)
   const ferry={...train,kind:'transport'}
   denied(ferry,'ferryBerth')
+  denied({...train,kind:'warRaft'},'warshipBerth')
   const former=structuredClone(game)
   former.transport=5
   assert.equal(command(former,0,ferry),null)
@@ -769,5 +770,41 @@ test(profile+' loaded transport returns to its own berth with route revision '+t
   run({type:'disembark',ids,x:worker.x,z:worker.z},1)
   assert.equal(ship.passengers.length,0)
   assert.ok(game.entities.some(e=>e.id===3))
+  assert.deepEqual(replay(data.replay,game.tick),game)
+})
+
+for(const profile of ['EE','AoC'])for(const navy of [2,3])
+test(profile+' warship launch, coastal course and replay with navy '+navy,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  assert.equal(game.navy,3)
+  game.navy=navy
+  const data=room(game)
+  const run=(cmd,n)=>{
+    order(data,cmd)
+    for(let i=0;i<n;i++)tick(data)
+  }
+  run({type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78},180)
+  const dock=game.entities.at(-1)
+  run({type:'train',kind:'warRaft',ids:[dock.id]},150)
+  const ship=game.entities.at(-1),ids=[ship.id]
+  assert.equal(ship.warRaft,true)
+  const exit=landing(game.settings,dock.x,dock.z)
+  if(navy===3){
+    assert.ok(Math.hypot(ship.x-dock.x,ship.z-dock.z)>5)
+    assert.equal(command(game,0,{type:'move',ids,...exit}),'water')
+  }else assert.deepEqual({x:ship.x,z:ship.z},exit)
+  run({type:'move',ids,x:-27,z:34},5)
+  if(navy===3){
+    assert.equal(command(game,0,{type:'move',ids,x:-33,z:29}),'water')
+    assert.ok(ship.order.path.length>0)
+    const broken=structuredClone(data)
+    broken.game.entities.at(-1).order.path.push({x:dock.x,z:dock.z})
+    assert.throws(()=>checkSave(broken))
+  }
+  const loaded=restore(t,data)
+  for(let i=0;i<500&&ship.order;i++){tick(data);tick(loaded)}
+  assert.equal(ship.order,null)
+  assert.deepEqual([ship.x,ship.z],[-27,34])
+  assert.deepEqual(loaded.game,game)
   assert.deepEqual(replay(data.replay,game.tick),game)
 })

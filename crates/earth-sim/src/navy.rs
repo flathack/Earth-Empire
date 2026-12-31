@@ -188,7 +188,7 @@ pub extern "C" fn naval_remaining(
     } else {
         combat::Vessel::Civilian
     };
-    if revision != 2 || level >= frigate_count() || !target.valid() {
+    if !matches!(revision, 2 | 3) || level >= frigate_count() || !target.valid() {
         return hp;
     }
     (hp - target.frigate_damage(level, third)).max(0.)

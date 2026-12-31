@@ -337,6 +337,57 @@ impl Terrain {
             .map(|p| p.0)
     }
 
+    // A shallow target need not admit the attacking hull. Prefer the shortest
+    // approach, then search all safe firing positions in a single traversal.
+    pub fn firing_route(
+        &self,
+        start: Point,
+        target: Point,
+        reach: f64,
+        piers: &[Obstacle],
+    ) -> Option<(Vec<Point>, Point)> {
+        if !(0.001..=32.).contains(&reach)
+            || !self.surface(start, 0.4, true)
+            || !self.surface(target, 0.4, true)
+        {
+            return None;
+        }
+        let dx = start[0] - target[0];
+        let dz = start[1] - target[1];
+        let distance = dx.hypot(dz);
+        if distance <= reach {
+            return Some((vec![], start));
+        }
+        let radius = reach - 1e-6;
+        let direct = [
+            target[0] + radius * dx / distance,
+            target[1] + radius * dz / distance,
+        ];
+        if clear(direct, direct, piers, false)
+            && motor_clear(start, direct, piers)
+            && self.ferry_leg(start, direct)
+        {
+            return Some((vec![], direct));
+        }
+        let mut stops = vec![];
+        let mut add = |p| {
+            if self.ferry_turn(p) && clear(p, p, piers, false) {
+                stops.push(p)
+            }
+        };
+        add(direct);
+        for scale in [1., 0.75, 0.5] {
+            for (i, [a, b]) in RING.into_iter().enumerate() {
+                let [c, d] = RING[(i + 1) % RING.len()];
+                for [x, z] in [[a, b], [a + c, b + d]] {
+                    let r = radius * scale / x.hypot(z);
+                    add([target[0] + r * x, target[1] + r * z]);
+                }
+            }
+        }
+        self.route(start, target, Lane::Ferry, piers, &stops, None)
+    }
+
     pub fn ferry_berth(&self, dock: Point, piers: &[Obstacle]) -> Option<Point> {
         let [x, z] = self.landing(dock)?;
         let (u, v) = ((x - dock[0]) / 3.5, (z - dock[1]) / 3.5);
@@ -544,6 +595,11 @@ impl Terrain {
         slice: Option<&mut Slice>,
     ) -> Option<(Vec<Point>, Point)> {
         stops.first()?;
+        // Bound the last five metres around all stops, including ranged attacks.
+        let window = stops.iter().fold(11_f64, |w, p| {
+            w.max((p[0] - end[0]).abs() + 5.)
+                .max((p[1] - end[1]).abs() + 5.)
+        });
         let water = lane != Lane::Land;
         let motor = lane == Lane::Motor;
         let ferry = lane == Lane::Ferry;
@@ -612,10 +668,8 @@ impl Terrain {
                 expanded += 1;
             }
             let a = if i == root { start } else { pos(i) };
-            // The final segment is at most 5 m and each candidate is
-            // within 6 m of the requested position. Skip distant batches.
-            if (a[0] - end[0]).abs() <= 11.
-                && (a[1] - end[1]).abs() <= 11.
+            if (a[0] - end[0]).abs() <= window
+                && (a[1] - end[1]).abs() <= window
                 && let Some(&stop) = stops
                     .iter()
                     .find(|&&p| (a[0] - p[0]).hypot(a[1] - p[1]) <= 5. && legal(a, p))
@@ -765,6 +819,28 @@ mod tests {
         assert!(!motor_clear(exit, dock, &piers));
         assert_eq!(map.motor_route(berth, exit, &piers), None);
         assert_eq!(map.motor_route(exit, berth, &piers), Some(vec![]));
+    }
+
+    #[test]
+    fn warship_routes_around_a_pier_to_firing_range() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let start = [-46.9, 4.03];
+        let target = [27., -34.];
+        let piers = [[-10., -15., 4.]];
+        let (path, goal) = map.firing_route(start, target, 3., &piers).unwrap();
+        assert!(!path.is_empty());
+        assert!((goal[0] - target[0]).hypot(goal[1] - target[1]) <= 3.);
+        let mut a = start;
+        for b in path.into_iter().rev().chain([goal]) {
+            assert!(map.ferry_leg(a, b) && clear(a, b, &piers, false));
+            a = b;
+        }
+        assert!(map.firing_route(start, target, f64::NAN, &[]).is_none());
+        // A newly built pier covers both the start and every firing position.
+        assert!(
+            map.firing_route(start, [-43., 4.03], 3., &[[start[0], start[1], 7.]])
+                .is_none()
+        );
     }
 
     #[test]
