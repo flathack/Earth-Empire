@@ -859,7 +859,7 @@ for(const submarines of [3,4])test('continental shipyard preserves launch, scale
 for(const profile of ['EE','AoC'])for(const current of [false,true])
 test(profile+' house foundations reserve a motor launch turning circle, shoreSites '+Number(current),t=>{
   const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
-  assert.equal(game.shoreSites,4)
+  assert.equal(game.shoreSites,5)
   if(!current)delete game.shoreSites
   const data=room(game)
   const run=(cmd,n)=>{
@@ -1116,4 +1116,76 @@ test(profile+' loaded boats use separate berths and retain cargo when both are b
   run()
   assert.equal(game.players[0].food-food,30)
   assert.ok(boats.every(e=>!e.order))
+})
+
+for(const profile of ['EE','AoC'])for(const action of ['attack','land','wait'])
+for(const revision of action==='wait'?[5]:[4,5])
+test(profile+' naval '+action+' beside a moored boat, shoreSites '+revision,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  game.shoreSites=revision
+  const data=room(game)
+  const send=(owner,cmd)=>{
+    assert.ok(canTarget(game,data.fog[owner],cmd,owner))
+    assert.equal(command(game,owner,cmd),null)
+    recordOrder(data,owner,data.replay.orders.length+1,cmd)
+    return game.entities.at(-1)
+  }
+  const until=done=>{
+    for(let i=0;i<800&&!done();i++)tick(data)
+    assert.ok(done(),String(done))
+  }
+  const dock=send(0,{type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78})
+  const other=action==='attack'?send(1,{type:'build',kind:'dock',ids:[27],x:40,z:4.78}):null
+  until(()=>!dock.buildLeft&&!other?.buildLeft)
+  send(0,{type:'train',kind:'boat',ids:[dock.id]})
+  if(other)send(1,{type:'train',kind:'boat',ids:[other.id]})
+  until(()=>!dock.queue.length&&!other?.queue.length)
+  const blocker=game.entities.find(e=>e.type==='boat'&&e.owner===0)
+  const target=game.entities.find(e=>e.type==='boat'&&e.owner===1)
+  // Occupy the original firing point, the preferred beach or the only inlet.
+  const [x,z]={
+    attack:[-20.99898927535761,4.702171558597986],
+    land:[-37.65286404500042,24.76393202250021],
+    wait:[-26.4820664196619,35.7770664196619]
+  }[action]
+  send(0,{type:'move',ids:[blocker.id],x,z})
+  if(target)send(1,{type:'move',ids:[target.id],x:-18,z:4.78})
+  until(()=>!blocker.order&&!target?.order)
+  send(0,{type:'train',kind:target?'warRaft':'transport',ids:[dock.id]})
+  until(()=>!dock.queue.length)
+  const ship=game.entities.at(-1),ids=[ship.id]
+  if(!target)send(0,{type:'board',ids:[3],target:ship.id})
+  const beach=action==='wait'?{x:-30.724,z:40.019}:{x:-42.125,z:27}
+  send(0,target?{type:'attack',ids,target:target.id}:{type:'land',ids,...beach})
+  tick(data)
+  if(action==='wait'){
+    assert.equal(ship.passengers.length,1)
+    assert.ok(ship.order.retryAt>game.tick)
+    const bad=structuredClone(data)
+    bad.game.entities.find(e=>e.id===ship.id).order.retryAt+=100
+    assert.throws(()=>checkSave(bad))
+  }
+  const loaded=restore(t,data)
+  let gap=Infinity
+  for(let i=0;i<500&&ship.order&&!ship.shot;i++){
+    if(i===15&&action==='wait'){
+      assert.equal(ship.passengers.length,1)
+      const move={type:'move',ids:[blocker.id],x:-18,z:4.78}
+      order(data,move)
+      order(loaded,move)
+    }
+    tick(data);tick(loaded)
+    gap=Math.min(gap,Math.hypot(ship.x-blocker.x,ship.z-blocker.z))
+  }
+  assert.ok(revision===5?gap>=4.51-1e-8:gap<1e-6,String(gap))
+  if(target){
+    assert.equal(ship.shot?.target,target.id)
+    assert.ok(target.hp<target.maxHp)
+  }else{
+    assert.equal(ship.passengers.length,0)
+    const citizen=game.entities.find(e=>e.id===3)
+    assert.deepEqual([citizen.x,citizen.z],[beach.x,beach.z])
+  }
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
 })

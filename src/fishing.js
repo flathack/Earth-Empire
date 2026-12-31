@@ -78,7 +78,7 @@ function passing(game,boat,x,z){
     points[2*i+1]=p?.z??portZ
   }
   // Reserve the departure lane before the returning ferry reaches the ramp.
-  const fishing=boat.order.type!=='move'
+  const fishing=boat.order.type==='gather'||boat.order.type==='unload'
   const berth=ships.findIndex(e=>{
     const reserve=fishing&&protectedHull(e,game.fishing)?kernel.fishing_reserved:
       game.shoreSites>=4&&boat.transport&&e.transport?kernel.ferry_reserved:null
@@ -96,6 +96,25 @@ function passing(game,boat,x,z){
   return skip!==-2
 }
 
+// Include friendly hulls holding a position. Moving ships are handled by
+// the local passing check, so they cannot invalidate the whole route.
+function reserveShips(game,boat,wide){
+  let count=0
+  for(const ship of game.entities){
+    if(ship===boat||ship.type!=='boat'||ship.owner!==boat.owner||!ship.hp)continue
+    if(ship.order&&!(wide&&ship.order.type==='attack'&&ship.cooldown))continue
+    kernel.terrain_moored(ship.x,ship.z,turnRadius(game,ship),wide,boat.ocean?2:boat.hunter)
+    count++
+  }
+  return count
+}
+
+function blockedCourse(game,boat,occupied){
+  if(occupied)boat.order.retryAt=kernel.naval_retry_at(game.tick)
+  else boat.order=null
+  return false
+}
+
 export function sail(boat,to,reach,game){
   const s=game.settings
   const coastal=isGenerated(s)
@@ -104,13 +123,19 @@ export function sail(boat,to,reach,game){
   let next=order?.path?.at(-1)
   const ferry=game.transport>=5&&boat.transport===true
   const armed=boat.warRaft&&game.navy===3||boat.hunter&&game.submarines>=3
+  const tactical=game.shoreSites>=5&&(order?.type==='attack'||order?.type==='land')
+  if(tactical&&order.retryAt!==undefined){
+    if(game.tick<order.retryAt)return false
+    delete order.retryAt
+  }
   if(armed&&reach>0){
     supplyPiers(game,boat.owner,null,true,boat.ocean?2:boat.hunter)
+    const occupied=tactical&&reserveShips(game,boat,true)
     const stop=next??{x:order.portX,z:order.portZ}
     if(!order.path||Math.hypot(order.portX-to.x,order.portZ-to.z)>reach||
         !kernel.motor_leg_clear(boat.x,boat.z,stop.x,stop.z)){
       const path=readTerrainPath(kernel.terrain_firing_path(boat.x,boat.z,to.x,to.z,reach,boat.ocean?2:boat.hunter))
-      if(!path){boat.order=null;return false}
+      if(!path)return blockedCourse(game,boat,occupied)
       const [portX,portZ]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
       Object.assign(order,{portX,portZ,path})
       next=path.at(-1)
@@ -120,11 +145,19 @@ export function sail(boat,to,reach,game){
     reach=0
   }else if(ferry&&game.transport===6||armed){
     supplyPiers(game,boat.owner,null,true,boat.ocean?2:boat.hunter)
+    const occupied=tactical&&reserveShips(game,boat,true)
     const stop=next??to
     if(!order.path||order.portX!==to.x||order.portZ!==to.z||
         !kernel.motor_leg_clear(boat.x,boat.z,stop.x,stop.z)){
-      const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,to.x,to.z,boat.ocean?2:boat.hunter))
-      if(!path){boat.order=null;return false}
+      const redirect=occupied&&!kernel.motor_leg_clear(to.x,to.z,to.x,to.z)
+      const path=readTerrainPath(redirect?
+        kernel.terrain_landing_path(boat.x,boat.z,order.x,order.z):
+        kernel.terrain_ferry_path(boat.x,boat.z,to.x,to.z,boat.ocean?2:boat.hunter))
+      if(!path)return blockedCourse(game,boat,occupied)
+      if(redirect){
+        const [x,z]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
+        to=order.approach={x,z}
+      }
       Object.assign(order,{portX:to.x,portZ:to.z,path})
       next=path.at(-1)
     }
@@ -135,7 +168,8 @@ export function sail(boat,to,reach,game){
     order?.portX,order?.portZ,next?.x,next?.z)
   if(!ptr)return false
   const [x,z,arrived,count]=new Float64Array(kernel.memory.buffer,ptr,4)
-  if(game.shoreSites>=3&&(game.shoreSites>=4||game.roles?.[boat.owner]!=='computer')&&order?.type==='move'&&order.path&&
+  const manual=order?.type==='move'&&game.shoreSites>=3&&(game.shoreSites>=4||game.roles?.[boat.owner]!=='computer')
+  if((manual||tactical)&&order.path&&
       (armed||ferry&&game.transport===6||game.fishing>=5&&protectedHull(boat,game.fishing))&&
       passing(game,boat,x,z))return false
   applyVoyage(boat,order,x,z,count,ptr+32)
@@ -195,10 +229,7 @@ export function fish(game,boat,byId){
   // An idle boat will not leave the pier by itself. Pick a different
   // reachable berth for a loaded boat instead of waiting at that pier.
   if(game.fishing>=7&&guarded&&boat.load&&(kind!==1||order.returning)){
-    for(const ship of game.entities){
-      if(ship.type==='boat'&&ship.owner===boat.owner&&ship.hp&&!ship.order)
-        kernel.terrain_moored(ship.x,ship.z,turnRadius(game,ship))
-    }
+    reserveShips(game,boat,false)
   }
   supplyDocks(game,boat,kind!==2&&(order.returning||!kind&&boat.load))
   const next=order.path?.at(-1)

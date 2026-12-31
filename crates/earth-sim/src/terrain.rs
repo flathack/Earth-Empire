@@ -390,8 +390,16 @@ pub(crate) mod wasm {
 
     // Called after terrain_prepare_piers for this boat only.
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_moored(x: f64, z: f64, turn: f64) {
-        PIERS.with_borrow_mut(|rows| rows.push(super::travel::passing::moored_ship(x, z, turn)));
+    pub extern "C" fn terrain_moored(x: f64, z: f64, turn: f64, wide: bool, hunter: u32) {
+        use super::travel::Lane;
+        let lane = if wide {
+            Lane::hull(hunter)
+        } else {
+            Lane::Motor
+        };
+        PIERS.with_borrow_mut(|rows| {
+            rows.push(super::travel::passing::moored_ship(x, z, turn, lane))
+        });
     }
 
     pub(crate) fn with_piers<T>(enabled: bool, f: impl FnOnce(&[[f64; 3]]) -> T) -> T {
@@ -749,6 +757,18 @@ pub(crate) mod wasm {
         store_path(with_piers(true, |piers| {
             with_land(|t| t.hull_route(super::travel::Lane::hull(hunter), [x, z], [u, v], piers))
                 .flatten()
+        }))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_landing_path(x: f64, z: f64, u: f64, v: f64) -> i32 {
+        store_path(with_piers(true, |piers| {
+            with_land(|t| {
+                let (path, goal) =
+                    t.approach_route([x, z], [u, v], super::travel::Lane::Ferry, piers)?;
+                EXIT.set(goal);
+                Some(path)
+            })
+            .flatten()
         }))
     }
     #[unsafe(no_mangle)]

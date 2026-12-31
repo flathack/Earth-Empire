@@ -90,9 +90,16 @@ impl Terrain {
     }
 }
 
+// Retry a route blocked by friendly hulls after one simulation second.
+// Persist the deadline with the order so loading cannot advance a convoy.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn naval_retry_at(tick: u32) -> u32 {
+    tick.saturating_add(10)
+}
+
 // Navigation adds UNIT when testing a segment against an obstacle.
-pub(crate) fn moored_ship(x: f64, z: f64, turn: f64) -> Obstacle {
-    [x, z, turn + Lane::Motor.turn() - UNIT]
+pub(crate) fn moored_ship(x: f64, z: f64, turn: f64, lane: Lane) -> Obstacle {
+    [x, z, turn + lane.turn() - UNIT]
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -229,13 +236,33 @@ mod wasm {
 mod tests {
     use super::*;
     #[test]
+    fn alternative_shore_stop_keeps_the_same_beach_and_avoids_the_moored_hull() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let start = [-46.9, 4.03];
+        let beach = [-42.125, 27.];
+        let [x, z] = map.ferry_approach(start, beach, &[]).unwrap();
+        let ships = [moored_ship(x, z, Lane::Motor.turn(), Lane::Ferry)];
+        let (path, goal) = map
+            .approach_route(start, beach, Lane::Ferry, &ships)
+            .unwrap();
+        let mut from = start;
+        for to in path.into_iter().rev().chain([goal]) {
+            assert!(map.ferry_leg(from, to) && clear(from, to, &ships, false));
+            from = to;
+        }
+        assert!((goal[0] - beach[0]).hypot(goal[1] - beach[1]) <= 6.);
+        assert!((goal[0] - x).hypot(goal[1] - z) >= 4.51);
+        assert_eq!(naval_retry_at(51), 61);
+    }
+
+    #[test]
     fn idle_boat_reserves_its_berth_for_fishing_returns() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();
         let dock = [-52.65, 4.78];
         let mut piers = Vec::new();
         map.pier_obstacles(dock, &mut piers);
         let [x, z] = map.berth_among(dock, &piers).unwrap();
-        piers.push(moored_ship(x, z, Lane::Motor.turn()));
+        piers.push(moored_ship(x, z, Lane::Motor.turn(), Lane::Motor));
         let [a, b] = map.delivery_berth(dock, &piers, true).unwrap();
         assert!((x - a).hypot(z - b) >= 3.32);
         assert!(fishing_reserved(0., 5.));

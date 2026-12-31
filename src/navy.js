@@ -38,6 +38,7 @@ export function navalStep(game,boat,byId,hostile){
   }
   if(action===0){boat.order=null;return}
   if(action===1){sail(boat,target,value,game);return}
+  if(order.retryAt!==undefined)delete order.retryAt
   // Preserve the host bearing in replay hashes. Reloading ships still turn.
   boat.facing=Math.atan2(dx,dz)
   if(action===2)return

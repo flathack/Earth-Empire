@@ -67,7 +67,7 @@ Zwischenpunkte müssen exakt erreicht werden. Auch der letzte verbraucht einen e
 
 ### Eigene Gebäude an der Küste
 
-Neue freie Partien auf erzeugten Wasserkarten speichern `shoreSites: 4`. Version 1 berücksichtigt eigene Gebäude, Version 2 zusätzlich eigene Schiffe beim Stapellauf. Version 3 berücksichtigt sie auch bei manueller Fahrt. Version 4 erweitert die Prüfung auf Computerflotten und gibt ablegenden Fähren Vorfahrt. Das gilt in beiden Profilen. Ohne diesen Eintrag bleiben die früheren Hindernisregeln für Spielstände und Wiederholungen erhalten. Die Version muss im Replay-Start und im aktuellen Zustand übereinstimmen.
+Neue freie Partien auf erzeugten Wasserkarten speichern `shoreSites: 5`. Version 1 berücksichtigt eigene Gebäude, Version 2 zusätzlich eigene Schiffe beim Stapellauf. Version 3 berücksichtigt sie auch bei manueller Fahrt. Version 4 erweitert die Prüfung auf Computerflotten und gibt ablegenden Fähren Vorfahrt. Version 5 berücksichtigt eigene Schiffe bei Angriff und automatischer Landung. Das gilt in beiden Profilen. Ohne diesen Eintrag bleiben die früheren Hindernisregeln für Spielstände und Wiederholungen erhalten. Die Version muss im Replay-Start und im aktuellen Zustand übereinstimmen.
 
 - [Server und Vorschau](../web/shore-sites.js) übergeben eigene Bauaufträge ab der Reservierung. Rust erweitert den Baukreis um den Wenderadius. Für Fischerboote sind das 1,66 m, für Fähren und Kriegsschiffe 2,85 m, für Jagd-U-Boote 2 m oder 6,65 m auf Kontinentalkarten. Spielstände bis Fischfangversion 5 behalten für die ersten drei Stufen die einfache Wasserroute.
 - Häfen und Werften behalten ihre ausgerichteten Stegflächen. Am Flugplatz decken zusätzliche Kreise die gedrehte Startbahn einschließlich der Enden ab. Die Prüfung verwendet die [Bauflächen](../web/construction.js) und kann an Ecken mehr Platz reservieren als das sichtbare Modell. Sie ersetzt keine Kollisionsprüfung einzelner Dreiecke.
@@ -103,7 +103,13 @@ Die [Insel-KI](../crates/earth-sim/src/terrain/fleet.rs) wartet mit der Abfahrt 
 
 [Inselpartien](../tests/island-ai.test.js) auf den Karten 4 und 5 mit den Startwerten 17, 211 und 42 prüfen den Abstand eigener Fähren in jedem Takt, den Sieg und die Replay-Prüfsumme. Der Test für Version 3 behält die bisherigen Zeitgrenzen. Für Version 4 gilt die Grenze von 36.000 Takten der Inseltests. Für den Sammelbefehl mit Wiederbeitritt den obigen Browsertest zusätzlich mit `FERRY=1` starten.
 
-Die Prüfung verwendet nur eigene Schiffe, damit sie keine verdeckten Gegner verrät. Sie gilt bisher für freie Fahrt auf generierten Wasserkarten. Angriffe und Landungen weichen noch nicht selbst aus. In Engstellen kann eine Gruppe auf weitere Befehle angewiesen sein.
+**Schusspositionen und Landungen**
+
+In Version 5 reserviert Rust beim Anfahren eigener Schusspositionen und Landestellen die Wenderadien beider beteiligten Rümpfe. Eigene Schiffe ohne Auftrag und angreifende Schiffe während der Nachladezeit gelten für die Kursplanung als Hindernisse. Andere eigene Schiffe berücksichtigt das lokale Ausweichen. Die Simulation bezieht keine fremden Schiffe oder Bauwerke in diese Hindernisliste ein. So verrät die Kurswahl keine verdeckten Gegner. Überschneidungen mit fremden Objekten bleiben möglich.
+
+Ein belegter Haltepunkt löst die Suche nach einer anderen Schussposition in Reichweite oder einer geeigneten Anfahrt zum gewählten Strand aus. Der Zielpunkt an Land bleibt unverändert. Findet die Suche bei belegter Zufahrt keinen Weg, wartet das Schiff zehn Simulationstakte bis zum nächsten Versuch. Die gespeicherte Frist `retryAt` bleibt beim Laden erhalten. Bei dauerhaft blockiertem Zugang kann ein neuer Befehl erforderlich sein.
+
+Die [Partietests](../tests/generated-match.test.js) vergleichen die Versionen 4 und 5 auf der Küstenkarte mit Seed 42. Das vorher überfahrene Fischerboot blieb beim Angriff mindestens 4,69 m, bei der alternativen Landung mindestens 5,84 m entfernt. Erforderlich sind 4,51 m. Im Engpass blieb der Bürger bis zur Freigabe an Bord. Für die [Browsertests](../tests/tactical-coast.mjs) `EARTH_URL` setzen und mit `PROFILE=EE` und `PROFILE=AoC` jeweils `ACTION=attack`, `ACTION=land` und `ACTION=wait` ausführen. Beim Angriff spielen zwei Browser über denselben Server. Alle drei Fälle laden die Seite während des Auftrags neu.
 
 ### Fang und Rückfahrt in Rust
 

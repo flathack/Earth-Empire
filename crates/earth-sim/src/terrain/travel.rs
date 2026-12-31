@@ -355,12 +355,23 @@ impl Terrain {
     }
 
     fn approach(&self, start: Point, land: Point, lane: Lane, piers: &[Obstacle]) -> Option<Point> {
+        self.approach_route(start, land, lane, piers)
+            .map(|(_, stop)| stop)
+    }
+
+    pub(super) fn approach_route(
+        &self,
+        start: Point,
+        land: Point,
+        lane: Lane,
+        piers: &[Obstacle],
+    ) -> Option<(Vec<Point>, Point)> {
         if !self.surface(land, UNIT, false) || !self.surface(start, 0.4, true) {
             return None;
         }
         let near = |[u, v]: Point| shore_transfer(u, v, land[0], land[1], false);
         if near(start) {
-            return Some(start);
+            return Some((vec![], start));
         }
         let mut stops = vec![];
         for radius in [3.5, 2., 5., 5.999] {
@@ -382,7 +393,6 @@ impl Terrain {
             }
         }
         self.route(start, land, lane, piers, &stops, None)
-            .map(|(_, stop)| stop)
     }
 
     pub(crate) fn ferry_turn(&self, p: Point) -> bool {

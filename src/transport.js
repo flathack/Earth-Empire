@@ -84,7 +84,14 @@ export function approachShore(game,ship){
   disembark(game,[ship],order)
 }
 
+function validRetry(game,order){
+  return order.retryAt===undefined||game.shoreSites>=5&&
+    (order.type==='land'||order.type==='attack')&&Number.isSafeInteger(order.retryAt)&&
+    order.retryAt>game.tick&&order.retryAt<=kernel.naval_retry_at(game.tick)
+}
+
 function validLanding(game,ship){
+  if(!validRetry(game,ship.order))return false
   const s=game.settings,{approach:to,x,z,portX,portZ,path}=ship.order
   if(!automaticLanding(game.transport)||!ship.transport||!ship.passengers?.length||
     !Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(to?.x)||!Number.isFinite(to?.z)||
@@ -97,6 +104,7 @@ function validLanding(game,ship){
 // again before advancing. The static terrain and the stored endpoint must agree.
 export function validNavalCourse(game,ship){
   if(!ship.order)return true
+  if(!validRetry(game,ship.order))return false
   const {portX,portZ,path,type}=ship.order
   if(type==='attack'&&path===undefined)return portX===undefined&&portZ===undefined
   return validCourse(game,ship,type==='move'?ship.order:{x:portX,z:portZ},true)
