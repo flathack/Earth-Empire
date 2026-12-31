@@ -149,7 +149,7 @@
     ],
     "dimensions": [
       2.91,
-      5.475,
+      5.725,
       1.174
     ],
     "triangles": 1540
@@ -180,7 +180,7 @@
     ],
     "dimensions": [
       2.91,
-      5.475,
+      5.725,
       1.174
     ],
     "triangles": 1624
@@ -211,7 +211,7 @@
     ],
     "dimensions": [
       2.93,
-      5.475,
+      5.725,
       1.174
     ],
     "triangles": 1736
@@ -242,7 +242,7 @@
     ],
     "dimensions": [
       2.94,
-      5.475,
+      5.725,
       1.174
     ],
     "triangles": 1596
@@ -5315,7 +5315,7 @@
     ],
     "dimensions": [
       1.478,
-      3.947,
+      4.246,
       3.591
     ],
     "triangles": 44816
@@ -5349,10 +5349,10 @@
     ],
     "dimensions": [
       1.39,
-      2.319,
-      3.139
+      2.431,
+      3.144
     ],
-    "triangles": 39972
+    "triangles": 39508
   },
   {
     "id": "chariot-archer-s1",
@@ -5383,10 +5383,10 @@
     ],
     "dimensions": [
       1.39,
-      2.319,
-      3.139
+      2.431,
+      3.144
     ],
-    "triangles": 40812
+    "triangles": 40348
   },
   {
     "id": "composite-bow-s0",
@@ -5620,11 +5620,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.285,
-      2.461,
-      2.419
+      1.338,
+      2.536,
+      2.455
     ],
-    "triangles": 36888
+    "triangles": 36424
   },
   {
     "id": "horseman-s0",
@@ -5654,11 +5654,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.354,
-      2.434,
-      2.419
+      1.41,
+      2.508,
+      2.455
     ],
-    "triangles": 43568
+    "triangles": 43104
   },
   {
     "id": "horseman-s1",
@@ -5688,11 +5688,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.354,
-      2.434,
-      2.419
+      1.41,
+      2.508,
+      2.455
     ],
-    "triangles": 44408
+    "triangles": 43944
   },
   {
     "id": "horseman-s2",
@@ -5722,11 +5722,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.354,
-      2.434,
-      2.419
+      1.41,
+      2.508,
+      2.455
     ],
-    "triangles": 44748
+    "triangles": 44284
   },
   {
     "id": "spear-cavalry-s0",
@@ -5756,11 +5756,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.285,
-      3.478,
-      2.419
+      1.338,
+      3.595,
+      2.455
     ],
-    "triangles": 43236
+    "triangles": 42772
   },
   {
     "id": "spear-cavalry-s1",
@@ -5790,11 +5790,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.285,
-      3.478,
-      2.419
+      1.338,
+      3.595,
+      2.455
     ],
-    "triangles": 44076
+    "triangles": 43612
   },
   {
     "id": "war-elephant",
@@ -5825,8 +5825,8 @@
     ],
     "dimensions": [
       1.478,
-      5.439,
-      3.591
+      4.161,
+      4.042
     ],
     "triangles": 56348
   },
@@ -5858,11 +5858,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.387,
-      2.561,
-      2.419
+      1.445,
+      2.64,
+      2.455
     ],
-    "triangles": 46884
+    "triangles": 46420
   },
   {
     "id": "cataphract-s1",
@@ -5892,11 +5892,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.387,
-      2.561,
-      2.419
+      1.445,
+      2.64,
+      2.455
     ],
-    "triangles": 47724
+    "triangles": 47260
   },
   {
     "id": "cataphract-s2",
@@ -5926,11 +5926,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.387,
-      2.561,
-      2.419
+      1.445,
+      2.64,
+      2.455
     ],
-    "triangles": 48064
+    "triangles": 47600
   },
   {
     "id": "knight",
@@ -5960,11 +5960,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.285,
-      3.828,
-      2.419
+      1.338,
+      3.96,
+      2.455
     ],
-    "triangles": 45876
+    "triangles": 45412
   },
   {
     "id": "royal-cuirassier-s1",
@@ -5994,11 +5994,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.42,
-      2.683,
-      2.419
+      1.479,
+      2.767,
+      2.455
     ],
-    "triangles": 39464
+    "triangles": 39000
   },
   {
     "id": "royal-cuirassier-s2",
@@ -6028,11 +6028,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.42,
-      2.683,
-      2.419
+      1.479,
+      2.767,
+      2.455
     ],
-    "triangles": 39804
+    "triangles": 39340
   },
   {
     "id": "imperial-cuirassier",
@@ -6062,11 +6062,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.42,
-      2.683,
-      2.419
+      1.479,
+      2.767,
+      2.455
     ],
-    "triangles": 39972
+    "triangles": 39508
   },
   {
     "id": "persian-cavalry",
@@ -6096,11 +6096,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.285,
-      2.547,
-      2.419
+      1.338,
+      2.625,
+      2.455
     ],
-    "triangles": 45558
+    "triangles": 45094
   },
   {
     "id": "carabineer-s1",
@@ -6130,11 +6130,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.285,
-      2.476,
-      2.419
+      1.338,
+      2.552,
+      2.455
     ],
-    "triangles": 39008
+    "triangles": 38544
   },
   {
     "id": "carabineer-s2",
@@ -6164,11 +6164,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.285,
-      2.476,
-      2.419
+      1.338,
+      2.552,
+      2.455
     ],
-    "triangles": 39348
+    "triangles": 38884
   },
   {
     "id": "dragoon",
@@ -6198,11 +6198,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.285,
-      2.51,
-      2.419
+      1.338,
+      2.586,
+      2.455
     ],
-    "triangles": 39396
+    "triangles": 38932
   },
   {
     "id": "ram",

@@ -22,7 +22,13 @@ const arena=Number(process.env.SCALE_ARENA||0)
 const ocean=Number(process.env.SCALE_OCEAN||0)
 const babel=Number(process.env.SCALE_BABEL||0)
 const ishtar=Number(process.env.SCALE_ISHTAR||0)
+const riders=process.env.SCALE_RIDERS
 const scenes={
+  riders:{
+    epoch:6,center:11.5,distances:[38,18],suffix:'-riders-'+riders,
+    positions:[[-19.55,13.2],[-16.45,13.2],[-21.9,13.5],[-14.1,13.5]],
+    buildings:[[300,'gate',-18,12],[301,'wall',-20.5,12],[302,'wall',-15.5,12]]
+  },
   babel:{
     epoch:babel,center:9.3,distances:[38,27],suffix:'-babel-'+babel+(process.env.SCALE_BASELINE?'-before':''),
     positions:[[-20.14,15.2],[-19.18,16.05],[-16.2,15.18],[-14.8,14.4]],
@@ -114,7 +120,7 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
@@ -133,6 +139,8 @@ if(ocean){
 if(motors)for(const level of [3,4])game.entities.push({type:'boat',owner:0,id:300+level,
   x:level===3?-19.85:-16.15,z:-1.4,hp:100,maxHp:100,level,facing:Math.PI/2})
 if(stag)game.entities.push({type:'deer',owner:-1,id:-2,x:-18.64,z:12,hp:12,maxHp:12,facing:1.04})
+if(riders)for(const [i,unit] of [riders,'cavalry-archer','chariot-archer'].entries())
+  game.entities.push({type:'soldier',unit,id:305+i,x:[-18,-20.65,-15.35][i],z:i?14.1:12,owner:0,hp:74,maxHp:100})
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)
   game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:{}})
@@ -209,7 +217,7 @@ try{
         return raised.size
       }
     }
-    client.sync(state,[],moraleZones(state.entities,state.settings.moraleMode))
+    client.sync(state,state.entities.filter(e=>e.type==='soldier'&&e.hp<e.maxHp).map(e=>e.id),moraleZones(state.entities,state.settings.moraleMode))
     client.center.set(-18,0,center)
     if(state.submarines===4&&state.entities.some(e=>e.ocean)){
       window.selectHull=()=>{

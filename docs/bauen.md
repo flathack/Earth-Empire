@@ -30,11 +30,18 @@ Fertige Tore lassen eigene und gegenseitig verbündete Fußtruppen passieren. Fe
 
 ### Durchfahrt und Größenvergleich
 
-Im [alten Tor](bilder/befestigungen/massstab-alt.jpg) ragte der Reiter in den Schlussstein. Der [neue Torbogen](bilder/befestigungen/massstab-neu.jpg) ist in der Mitte rund 4,72 m hoch. Die engste Stelle zwischen den Sockeln ist 1,79 m breit. Die Mauer reicht bis 3,44 m, die Turmzinnen bis 5,63 m. Fahnen, Beschläge und Schießscharten behalten ihre Größe. Die zusätzlichen Steinlagen liegen innerhalb der bisherigen Dreiecksbudgets.
+Im [alten Tor](bilder/befestigungen/massstab-alt.jpg) ragte der Reiter in den Schlussstein. Die [erste Korrektur](bilder/befestigungen/massstab-neu.jpg) schuf in der Mitte 4,72 m Platz. Die Figuren auf Pferd, Streitwagen und Elefant waren dabei noch um 4, 6 und 16 Prozent verkleinert. Jetzt behalten sie den Maßstab der Fußtruppen beim Aufsteigen. Der Torbogen beginnt bei 4,04 m und erreicht in der Mitte rund 4,97 m. Zwischen den Sockeln bleiben 1,79 m frei. Mauerhöhe (3,44 m), Turmzinnen (5,63 m) und Bauflächen bleiben unverändert.
 
-Der [Durchfahrtstest](../tests/fort-epochs.test.js) vermisst die sichtbaren Teile von Streitwagen-, Reiter- und Elefantenbogenschützen in 36 Posen über drei Detailstufen. Er prüft für vier Baustile von beiden Seiten, ob die Mitte und beide Außenkanten mit acht Zentimetern Reserve frei sind. Das gilt für die mittige Durchfahrt auf ebenem Grund. Die Simulation behält ihre bisherigen Regeln für Verbündete und Gegner. Bei seitlich versetztem Anmarsch können Figuren weiterhin die Pfeiler streifen.
+| Vergleich mit vier Bürgern | Vorher | Jetzt |
+| --- | --- | --- |
+| Kriegselefant mit Lanze | [Aufrechte Lanze](bilder/befestigungen/war-elephant-alt.jpg) | [Flach getragene Lanze](bilder/befestigungen/war-elephant-neu.jpg) |
+| Elefantenbogenschütze | [Verkleinerter Schütze](bilder/befestigungen/elephant-archer-alt.jpg) | [Volle Größe](bilder/befestigungen/elephant-archer-neu.jpg) |
 
-Für die Aufnahmen nach dem Start des Servers `SCALE_FORT=1 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` ausführen. In Chromium 151 mit Vulkan auf der RTX 5070 Ti bei 1920 × 1080 erreichte die Szene über je 60 Bildintervalle in der Übersicht vorher und nachher 56 FPS, in der näheren Ansicht 60 und 61 FPS. Während paralleler Tests fiel die nähere Ansicht einmal auf 44 FPS.
+Der [Durchfahrtstest](../tests/fort-epochs.test.js) vermisst alle 13 berittenen Einheitentypen in jeweils 36 Posen über drei Detailstufen. Er prüft für vier Baustile von beiden Seiten die Mitte und beide Außenkanten mit acht Zentimetern Reserve für die drei Bogenschützen und sechs Zentimetern für die zehn weiteren Typen. Das gilt für die mittige Durchfahrt auf ebenem Grund. Bei seitlich versetztem Anmarsch können Figuren weiterhin die Pfeiler streifen. Der Lanzenstoß behält seinen bisherigen Endwinkel. Kampfwerte, Wegfindung und Spielstände bleiben unverändert.
+
+Mit gesetzter `EARTH_URL` nach dem Serverstart `SCALE_RIDERS=war-elephant node tests/settlement-scale.mjs` und entsprechend `SCALE_RIDERS=elephant-archer` ausführen. Chromium 161 mit Vulkan auf der RTX 5070 Ti und Ryzen 7 7800X3D bei 1920 × 1080 erreichte über je 60 Bildintervalle in der [Übersicht](bilder/befestigungen/reiter-uebersicht.jpg) 59–60 FPS und in der Nahansicht 60–61 FPS bei parallelen Tests. Die Lebensbalken liegen auf Elefanten bei 4,75 m, bei Lanzenreitern zu Pferd bei 4,35 m und sonst bei 3,50 m. Der Modelltest prüft mindestens 25 cm Abstand zur höchsten sichtbaren Stelle auf ebenem Grund.
+
+Der [Kampftest mit zwei Browsern](../tests/mounted-combat.mjs) prüfte die berittenen Bogenschützen in beiden Profilen in IV und VI. Beide Clients meldeten dieselben Treffer im Abstand von vier Ticks. Die Messung im ersten Client ergab 54 und 50 FPS für EE sowie jeweils 60 FPS für AoC bei parallelen Tests.
 
 ### Freie Maueranschlüsse
 

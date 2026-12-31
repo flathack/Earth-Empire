@@ -6,8 +6,8 @@ import {finish} from './house.js'
 import {epochStyle} from './epoch-style.js'
 
 // Raise the battlements without stretching flags, trim or metre-based UVs.
-const rise={wall:1.84,gate:2.59,tower:2.30}
-const spring=3.79,opening=.94,outer=1.19
+const rise={wall:1.84,gate:2.84,tower:2.30}
+const spring=1.20+rise.gate,opening=.94,outer=1.19
 const stonework=new Map(),livery=new Map(),accents=new Map()
 let limestone
 const iron=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.48})

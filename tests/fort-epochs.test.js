@@ -56,15 +56,20 @@ test('fortification progress reveals period accents and banner only near complet
   assert.equal(banner.visible,true)
 })
 
-test('all four gates clear moving archers on horseback, chariots and elephants',async()=>{
+for(const archers of [true,false])test('all four gates clear '+(archers?'mounted archers':'stable troops')+' at full human scale',async()=>{
+  const {cavalryGear}=await import('../web/cavalry-tack.js')
   const {mountedFigure,mountedUnits}=await import('../web/mounts.js')
   const {pose,detail}=await import('../web/people.js')
   const point=new T.Vector3(),span=new T.Box3()
-  for(const unit of mountedUnits){
+  for(const unit of archers?mountedUnits:Object.keys(cavalryGear)){
     const rider=mountedFigure(unit,0x4398cc,0)
     for(let i=0;i<36;i++){
       detail(rider,[7,38,64][i%3])
+      if(i)rider.position.z+=.13
       pose(rider,{id:0},i*40,i!==0,()=>0)
+      const limit=rider.userData.barHeight-.25
+      const scale=rider.userData.rider.getWorldScale(new T.Vector3())
+      assert.ok(scale.distanceTo(new T.Vector3(1,1,1))<1e-6,unit)
       rider.updateMatrixWorld(true)
       // Box3.setFromObject also includes hidden gear and unused detail levels.
       rider.traverseVisible(mesh=>{
@@ -72,19 +77,20 @@ test('all four gates clear moving archers on horseback, chariots and elephants',
         for(let j=0;j<mesh.geometry.attributes.position.count;j++){
           mesh.getVertexPosition(j,point)
           span.expandByPoint(point.applyMatrix4(mesh.matrixWorld))
+          if(point.y>limit)assert.fail(unit+" overlaps its health bar at "+point.y)
         }
       })
     }
   }
   assert.ok(span.max.y>3.85&&span.max.x>.7)
-  const margin=.08
+  const margin=archers?.08:.06
   for(const epoch of [3,6,9,12]){
     const gate=fortModel('gate',0x4398cc,epoch)
     gate.updateMatrixWorld()
     for(const side of [-1,1]){
       const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-side))
       for(const x of [span.min.x-margin,0,span.max.x+margin]){
-        for(let y=.02;y<=span.max.y+margin;y+=.08){
+        for(let y=span.max.y+margin;y>0;y-=.06){
           ray.ray.origin.set(x,y,side*2)
           assert.equal(ray.intersectObject(gate).length,0,[epoch,x,y].join('/'))
         }

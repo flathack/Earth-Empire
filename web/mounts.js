@@ -119,7 +119,7 @@ function chariot(team){
     wheel.userData.wheel=true
     if(!wheel.parent)root.add(wheel)
   }
-  root.userData.riderSeat={y:.56,z:-.36,seated:false,scale:.94,stride:1.04}
+  root.userData.riderSeat={y:.56,z:-.36,seated:false,stride:1.04}
   return root
 }
 function elephant(team){
@@ -177,14 +177,14 @@ function elephant(team){
   tuft.position.set(.118,.642,-1.18)
   root.add(tuft)
   legs(root,skin,true)
-  root.userData.riderSeat={y:2.375,z:-.17,seated:false,scale:.84,stride:1.2}
+  root.userData.riderSeat={y:2.375,z:-.17,seated:false,stride:1.2}
   return root
 }
 const builders={
   'chariot-archer':chariot,
   'cavalry-archer':team=>{
     const root=horse(team,1.02)
-    root.userData.riderSeat={y:.665,z:-.04,shootAngle:.88,seated:true,scale:.96,stride:1.36}
+    root.userData.riderSeat={y:.665,z:-.04,shootAngle:.88,seated:true,stride:1.36}
     return root
   },
   'elephant-archer':elephant,
@@ -291,10 +291,10 @@ export function mountedFigure(unit,team,id=0,epoch=3,heritage=0){
   if(shooting)rider.userData.mountedShooter=true
   if(gear==='musket')rider.userData.muzzleZ=unit==='dragoon'?.944:.826
   rider.position.set(0,seat.y,seat.z)
-  rider.scale.setScalar(seat.scale)
   wrapper.userData.rider=rider
   wrapper.userData.mount=mount
   wrapper.userData.mountRadius=heavy?1.75:1.15
+  wrapper.userData.barHeight=heavy?4.75:gear==='spear'?4.35:3.5
   wrapper.userData.seat=seat
   const scale=mount.userData.legs[0].group.parent.scale.y
   let phase=(id*.097)%1,lastX,lastZ,lastTime,travelled=false,roll=0

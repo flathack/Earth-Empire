@@ -74,7 +74,7 @@ test('fort models put their wall, arch and cap geometry along local x',()=>{
       assert.ok(height>3.4&&height<3.5)
     }else if(kind==='gate'){
       assert.ok(width>2&&depth<1.2)
-      assert.ok(height>5.4&&height<5.5)
+      assert.ok(height>5.65&&height<5.75)
     }else{
       assert.ok(width>1.8&&height>5.6&&height<5.7)
     }
@@ -115,7 +115,8 @@ test('the vaulted gate is open below the keystone on both faces',()=>{
     const hits=(x,y)=>new T.Raycaster(new T.Vector3(x,y,2*side),new T.Vector3(0,0,-side))
       .intersectObject(model).length
     for(const x of [-.35,0,.35])assert.equal(hits(x,1.8),0)
-    assert.ok(hits(0,4.85)>0)
+    assert.equal(hits(0,4.96),0)
+    assert.ok(hits(0,4.99)>0)
     assert.ok(hits(.96,1)>0)
   }
 })

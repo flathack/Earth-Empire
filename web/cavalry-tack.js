@@ -134,6 +134,9 @@ export function ride(rider,e,ms,moving,gear,heavy){
   right.rotation.z=heavy?.84:.68
   right.rotation.x=-.33-strike*.91
   fore.rotation.x=-1.18+strike*.82
-  const angle=thrust?(moving?.71:.36)+(heavy?1.77:1.55)*strike:-.22+2.25*strike
+  // Carry the long lance over the elephant’s head, below the gate arch.
+  // Keep the original downward angle at full extension.
+  const carry=heavy?(moving?1.42:1.36):(moving?.71:.36)
+  const angle=thrust?carry+((heavy?2.13:1.91)-carry)*strike:-.22+2.25*strike
   hold(body,right,thrust?.045:.26-.23*strike,Math.cos(angle),Math.sin(angle))
 }
