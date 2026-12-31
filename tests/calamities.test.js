@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,step,createGame,hostile} from '../src/sim.js'
 import {faithStep} from '../src/faith.js'
-import {updateVision,playerView,canTarget} from '../src/visibility.js'
+import {updateVision,playerView,canTarget,broadcastViews} from '../src/visibility.js'
 import {checkSave,IncompatibleSave} from '../src/saves.js'
 import {checksum,recordFrom,recordOrder,replay} from '../src/replay.js'
 import {invocationTarget,waterCourse} from '../web/faith.js'
@@ -556,3 +556,49 @@ for(const [profile,epoch,regen] of [['EE',1,2],['AoC',1,2],['AoC',15,3]]){
     console.log('live',profile,epoch,kind,'cost',cost,'regen',regen,'full',refill,'radius',radius,'last',hits.at(-1)[0])
   })
 }
+
+for(const profile of ['EE','AoC'])test(profile+' firestorm loses a submerged target before the next vision update',()=>{
+  const {game,prophet}=prepare(profile,14)
+  Object.assign(prophet,{x:10,z:6})
+  const ship={id:game.nextId++,type:'boat',owner:1,x:10,z:0,hunter:true,hunterLevel:0,cooldown:0,hp:1000,maxHp:1000}
+  const detector={...ship,id:game.nextId++,owner:0,x:18}
+  game.entities.push(ship,detector)
+  const fog=updateVision(game)
+  const data={game,version:1,seats:['a','b'],fog,replay:recordFrom(game,fog)}
+  const cast={type:'invoke',ids:[prophet.id],kind:'storm',target:ship.id}
+  const find=(view,id)=>view.entities.find(e=>e.id===id)
+  assert.equal(canTarget(game,fog[0],cast,0),true)
+  assert.equal(command(game,0,cast),null)
+  assert.equal(find(playerView(game,0,fog[0]),prophet.id).order.target,ship.id)
+  recordOrder(data,0,1,cast)
+  const move={type:'move',ids:[detector.id],x:25,z:0}
+  assert.equal(command(game,0,move),null)
+  recordOrder(data,0,2,move)
+  checkSave(structuredClone(data))
+  // Probe a broadcast with a stale fog mask independently of the tick.
+  detector.x=18.001
+  assert.equal(canTarget(game,fog[0],cast,0),false)
+  const before=checksum(game)
+  const batch=broadcastViews(game)
+  for(const view of [playerView(game,0,fog[0]),batch(0,fog[0])]){
+    assert.equal(find(view,ship.id),undefined)
+    assert.equal(find(view,prophet.id).order,null)
+  }
+  assert.ok(find(batch(1,fog[1]),ship.id))
+  assert.equal(checksum(game),before)
+  assert.equal(prophet.order.target,ship.id)
+  // Replay only the accepted movement, without the probe displacement.
+  detector.x=18
+  step(game)
+  assert.ok(detector.x>18)
+  data.fog=updateVision(game,fog)
+  assert.equal(prophet.order,null)
+  assert.equal(prophet.power,60)
+  run(game,9)
+  assert.equal(ship.burning,undefined)
+  assert.equal(ship.hp,1000)
+  data.fog=updateVision(game,data.fog)
+  const saved=JSON.parse(JSON.stringify(data))
+  checkSave(saved)
+  assert.equal(checksum(replay(saved.replay,game.tick)),checksum(game))
+})

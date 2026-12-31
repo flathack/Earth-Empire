@@ -2,7 +2,7 @@ import {aircraft,flightView} from './flights.js'
 import {concealed,detectors,detectsHunter} from './emissaries.js'
 import {foundation} from '../web/civic.js'
 import {hasRefits} from '../web/cargo.js'
-import {wardAt,disasters} from '../web/faith.js'
+import {wardAt,disasters,targetedSpell} from '../web/faith.js'
 import {wonderObserver,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
 import {mutual} from '../web/diplomacy.js'
 import {objective} from './scenarios.js'
@@ -234,7 +234,9 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
       // Keep transient aim data out of the packet until both endpoints
       // are known to be visible. Never edit the simulation or replay.
       // A detector can disappear between fog updates and a broadcast.
-      const aiming = e.order?.target!==undefined&&(e.order.engage||game.submarines===2&&e.order.type==='attack')
+      const aiming = e.order?.target!==undefined&&
+        (e.order.engage||game.submarines===2&&e.order.type==='attack'||
+          e.order.type==='invoke'&&targetedSpell(game,e.order.kind))
       // Clients need the destination and queued commands, not the server's
       // reverse path stack. Keep ship landings and older small maps intact.
       const march=game.marchRouting&&e.order?.type==='move'&&(e.order.path||e.order.detour||e.order.routeSlices)
@@ -263,7 +265,9 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     const publicIDs = new Set(entities.map(e => e.id))
     for (const item of engagements) {
       if (publicIDs.has(item.order.target)) continue
-      if(item.order.type==='attack'){item.order=null;continue}
+      // An engagement march can continue toward its public destination.
+      // Other tracked orders are meaningless without the contact.
+      if(item.order.type!=='move'){item.order=null;continue}
       item.order = {...item.order}
       delete item.order.target
     }
