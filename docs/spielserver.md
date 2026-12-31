@@ -6,6 +6,12 @@ In Docker liefert der native Rust-Prozess `earth-web` mit Axum die Browserdateie
 
 Für sichtbare, aufgewertete Transportboote ergänzt der Server im jeweiligen Sichtbild das optionale Feld `ferryLevel` von 1 bis 5. Ohne Feld gilt das Grundmodell. Fahrbefehl und Passagierliste bleiben beim Besitzer. Der Spielstand enthält die Stufe weiterhin pro Spieler. Das Sichtfeld am Boot wird beim Laden und im Replay neu abgeleitet.
 
+### Automatische Landung
+
+Bei `land` übergibt der [Spielprozess](../src/transport.js) die Auswahl, die Bootsdaten und das freie Ziel an [Hold::order_landing](../crates/earth-sim/src/transport/passengers.rs). Rust lehnt den Auftrag für Transportversion 1 ab. Für Version 2 bis 5 prüft Rust zuerst den Laderaum und entscheidet dann anhand des Geländes, ob die Gruppe direkt aussteigt oder das Boot zunächst einen Haltepunkt anfahren muss. Verdeckte Einheiten am Ziel beeinflussen diese Entscheidung nicht. Der Spielprozess speichert das unveränderte Ziel und den Haltepunkt im bestehenden Auftrag. Erst beim Aussteigen prüft Rust die freien Plätze für die ganze Gruppe. Node verwaltet weiterhin Objektlisten, Fahrt und Abschluss des Auftrags.
+
+[Die Transporttests](../tests/transport.test.js) prüfen die vier Versionen mit sofortiger Landung, abgebrochener Anfahrt und ungerundeten Koordinaten. Für beide Profile vergleichen sie außerdem Spielstand und Replay am Fluss und auf generierten Küsten. `PROFILE=EE node tests/coastal-landing.mjs` und `PROFILE=AoC node tests/coastal-landing.mjs` prüfen im Browser den Wiedereinstieg während der Anfahrt.
+
 ## Verbindungen in Docker
 
 `curl -i http://127.0.0.1:8080/health` meldet im Containerbetrieb `x-earth-transport: rust-1`, `x-earth-store: rust-1` und die Prüfsumme des WASM-Moduls. Der Endpunkt bestätigt die Erreichbarkeit von HTTP. Der WebSocket-Test prüft zusätzlich den Weg bis zur Simulation.

@@ -221,6 +221,24 @@ test('legacy transport revision keeps immediate orders and rejects new landing c
   assert.equal(checksum(game),checksum(replay(data.replay,game.tick)))
 })
 
+for(const revision of [2,3,4,5])test('landing revision '+revision+' unloads immediately or preserves the fractional approach',()=>{
+  const {game,boat,send}=crossing('EE',revision)
+  send({type:'board',ids:[3],target:boat.id})
+  const land={type:'land',ids:[boat.id],x:-32.125,z:-5.234}
+  send(land)
+  const order={type:'land',x:land.x,z:land.z,approach:{x:land.x,z:-2}}
+  assert.deepEqual(boat.order,order)
+  assert.equal(command(game,0,{...land,x:NaN}),'hold')
+  assert.deepEqual(boat.order,order)
+  send({type:'stop',ids:[boat.id]})
+  const here={...land,x:boat.x-3.125,z:5.125}
+  send(here)
+  assert.equal(boat.order,null)
+  assert.equal(boat.passengers.length,0)
+  const citizen=game.entities.find(e=>e.id===3)
+  assert.deepEqual([citizen.x,citizen.z],[here.x,here.z])
+})
+
 test('a newly occupied beach blocks the entire group without disclosing it at departure',()=>{
   const {game,boat,send,advance}=crossing()
   const second=game.entities.find(e=>e.id===4)
