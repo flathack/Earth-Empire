@@ -1,7 +1,8 @@
 //! Construction and repair use one work interval every two scenario ticks.
 //! Preserve the reference's intermediate f32 rounding, including the small
 //! difference between material availability and deduction.
-#[derive(Debug, PartialEq)]
+pub mod crew;
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Phase {
     New,
     Correct(f64),

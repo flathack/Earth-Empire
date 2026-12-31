@@ -71,7 +71,7 @@ Der [Versuch zu Helden, Priestern und Propheten](faehigkeiten.md) vergleicht ein
 
 | Rust-Modul | Zuständigkeit |
 | --- | --- |
-| [construction](../crates/earth-sim/src/construction.rs) | Beitrag pro Bürger, Korrektur bei Personalwechsel, Restbauzeit, Erstattung und Materialbedarf für Reparaturen |
+| [construction](../crates/earth-sim/src/construction.rs) | Beitrag pro Bürger, Korrektur bei Personalwechsel, Restbauzeit, Erstattung, Materialbedarf für Reparaturen sowie [Gruppentakte und Bauwarteschlangen](../crates/earth-sim/src/construction/crew.rs) (Bauabschluss, Farmübergabe, Reparaturabbruch, Metallurgie und Auftragswechsel) |
 | [civic](../crates/earth-sim/src/civic.rs) | Besetzungsgrenzen, Gebäudeaufstieg, Übernahme von Schaden und Ertrag pro Ablieferung |
 | [production](../crates/earth-sim/src/production.rs) | Abbuchung der fünf Rohstoffe, Einfügeposition, Wartezeit bei blockiertem Ausgang und Bevölkerungslimit |
 | [limestone](../crates/earth-sim/src/limestone.rs) | Kachelbare Steinoberflächen für Mauer, Tor und Turm. Getrennt vom Zufall der Simulation. |
