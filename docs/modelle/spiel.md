@@ -230,8 +230,8 @@ Die Bilder zeigen Projektmodelle in neutralem Licht. Maße gelten für die gezei
 
 | Bild | Modell und Status | Geometrie | Hinweise |
 |---|---|---|---|
-| [<img alt="Rammbock" width="188" src="live/ram.webp">](live/ram.webp) | **Rammbock**<br>`ram`<br>Vorhanden · IV–VI<br>[Quelle](../../web/ram-model.js) | 2.71 × 1.76 × 2.977<br>12736 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
-| [<img alt="Schwerer Rammbock" width="188" src="live/heavy-ram.webp">](live/heavy-ram.webp) | **Schwerer Rammbock**<br>`heavy-ram`<br>Vorhanden · VI<br>[Quelle](../../web/ram-model.js) | 2.71 × 2.217 × 2.977<br>16556 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
+| [<img alt="Rammbock" width="188" src="live/ram.webp">](live/ram.webp) | **Rammbock**<br>`ram`<br>Vorhanden · IV–VI<br>[Quelle](../../web/ram-model.js) | 2.855 × 1.76 × 2.977<br>12736 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
+| [<img alt="Schwerer Rammbock" width="188" src="live/heavy-ram.webp">](live/heavy-ram.webp) | **Schwerer Rammbock**<br>`heavy-ram`<br>Vorhanden · VI<br>[Quelle](../../web/ram-model.js) | 2.855 × 2.217 × 2.977<br>16556 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
 | [<img alt="Katapult" width="188" src="live/catapult.webp">](live/catapult.webp) | **Katapult**<br>`catapult`<br>Vorhanden · IV–VI<br>[Quelle](../../web/launcher-model.js) | 1.624 × 1.85 × 2.528<br>7812 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
 | [<img alt="Tribok" width="188" src="live/trebuchet.webp">](live/trebuchet.webp) | **Tribok**<br>`trebuchet`<br>Vorhanden · VI<br>[Quelle](../../web/launcher-model.js) | 1.624 × 2.594 × 3.335<br>6980 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
 | [<img alt="Steinwerfer" width="188" src="live/stone-thrower.webp">](live/stone-thrower.webp) | **Steinwerfer**<br>`stone-thrower`<br>Vorhanden · IV–VI<br>[Quelle](../../web/launcher-model.js) | 1.624 × 1.471 × 2.24<br>7412 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
@@ -249,8 +249,8 @@ Die Bilder zeigen Projektmodelle in neutralem Licht. Maße gelten für die gezei
 | [<img alt="120-mm-Pak" width="188" src="live/at-120.webp">](live/at-120.webp) | **120-mm-Pak**<br>`at-120`<br>Vorhanden · XII–XV<br>[Quelle](../../web/gun-model.js) | 1.743 × 1.184 × 4.099<br>4016 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
 | [<img alt="Thor" width="188" src="live/thor.webp">](live/thor.webp) | **Thor**<br>`thor`<br>Vorhanden · XIII–XV<br>[Quelle](../../web/gun-model.js) | 1.617 × 1.984 × 2.421<br>8056 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
 | [<img alt="Herkules" width="188" src="live/hercules.webp">](live/hercules.webp) | **Herkules**<br>`hercules`<br>Vorhanden · XIV–XV<br>[Quelle](../../web/gun-model.js) | 1.635 × 2.121 × 2.523<br>8696 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
-| [<img alt="Belagerungsturm" width="188" src="live/siege-tower.webp">](live/siege-tower.webp) | **Belagerungsturm**<br>`siege-tower`<br>Vorhanden · IV–VI<br>[Quelle](../../web/siege-tower-model.js) | 1.624 × 3.728 × 2.15<br>9432 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
-| [<img alt="Schwerer Belagerungsturm" width="188" src="live/heavy-siege-tower.webp">](live/heavy-siege-tower.webp) | **Schwerer Belagerungsturm**<br>`heavy-siege-tower`<br>Vorhanden · VI<br>[Quelle](../../web/siege-tower-model.js) | 1.624 × 4.15 × 2.15<br>11900 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
+| [<img alt="Belagerungsturm" width="188" src="live/siege-tower.webp">](live/siege-tower.webp) | **Belagerungsturm**<br>`siege-tower`<br>Vorhanden · IV–VI<br>[Quelle](../../web/siege-tower-model.js) | 1.624 × 5.79 × 2.15<br>9240 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
+| [<img alt="Schwerer Belagerungsturm" width="188" src="live/heavy-siege-tower.webp">](live/heavy-siege-tower.webp) | **Schwerer Belagerungsturm**<br>`heavy-siege-tower`<br>Vorhanden · VI<br>[Quelle](../../web/siege-tower-model.js) | 1.624 × 6.328 × 2.15<br>11132 Dreiecke | Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern. |
 
 ## Siedler und Religion
 

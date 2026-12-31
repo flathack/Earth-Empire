@@ -4,6 +4,9 @@ import {kernel} from './kernel.js'
 import {sections} from './mount-shapes.js'
 import {surface,finishes} from './garment.js'
 
+// Adult operator scale matching standing citizens and soldiers (~1.73-1.76 m).
+const scale=1.15,armLength=.29*scale,legLength=.38*scale
+
 // Each rigid bone is a shared coloured mesh. Keep ordinary meshes here so
 // mountCrowd can instance the same joints of different operators together.
 const shapes=new Map()
@@ -32,7 +35,10 @@ function outfit(team,heavy,level){
   function oval(color,kind,x,y,z,w,h,d){
     part(new T.SphereGeometry(1,near?7:5,near?4:3).scale(w,h,d).translate(x,y,z),color,kind)
   }
-  const done=()=>mergeGeometries(pieces.splice(0))
+  const done=(sx=scale,sy=scale,sz=scale)=>{
+    const geo=mergeGeometries(pieces.splice(0))
+    return geo.scale(sx,sy,sz)
+  }
   rings(tunic,'cloth',[[-.125,0,0],[-.124,.197,.143],[-.03,.184,.135],[.125,.132,.102],
     [.24,.147,.115],[.361,.187,.134],[.431,.197,.107],[.474,.136,.092],[.505,.061,.063],[.51,0,0]])
   rings(team,'cloth',[[-.113,.198,.144],[-.075,.193,.142]])
@@ -68,18 +74,18 @@ function outfit(team,heavy,level){
   rings(skin,'skin',[[-1.09,0,0],[-1,.05,.052],[-.56,.061,.067],[-.42,.061,.066]])
   rings(sand,'cloth',[[-.63,.068,.078],[-.5,.075,.08],[-.06,.084,.093],[.12,.071,.074],[.23,0,0]])
   if(!far)rings(team,'cloth',[[-.61,.07,.08],[-.48,.078,.083]])
-  const upper=done()
+  const upper=done(scale,1,scale)
   rings(skin,'skin',[[-1,.038,.042],[-.51,.055,.054],[-.28,.062,.059],[0,.049,.048],[.113,0,0]])
   if(!far)rings(leather,'leather',[[-.895,.044,.047],[-.55,.058,.059]])
-  const lower=done()
+  const lower=done(scale,1,scale)
   oval(0x805031,'leather',0,.008,0,.056,.055,.067)
   if(near)for(const z of [-.04,-.015,.01,.035])oval(leather,'leather',0,-.016,z,.056,.028,.016)
   const hand=done()
   rings(0x786043,'cloth',[[-1.08,0,0],[-1,.055,.059],[-.733,.072,.079],[-.22,.094,.096],[0,.087,.088]])
-  const thigh=done()
+  const thigh=done(scale,1,scale)
   rings(leather,'leather',[[-1,.049,.051],[-.65,.054,.057],[-.36,.069,.074],[-.12,.06,.064],[0,.052,.059]])
   if(!far)rings(0x916b42,'leather',[[-.39,.072,.076],[-.275,.069,.073]])
-  const calf=done()
+  const calf=done(scale,1,scale)
   rings(0x493122,'leather',[[0,0,0],[0,.058,.124,.046],[.049,.059,.12,.046],[.087,.052,.085,.021],[.129,.048,.051],[.137,0,0]])
   const shoe=done()
   const kit={torso,head,upper,lower,hand,thigh,calf,shoe}
@@ -124,19 +130,19 @@ function operator(body,side,kit){
   function detail(next){for(const [m,bone] of pieces)m.geometry=next[bone]}
   function pose(stride,effort,y,z){
     const wave=stride+side*.64
-    const bob=effort*(-.021*Math.cos(2*wave)-.035)
+    const bob=effort*(-.024*Math.cos(2*wave)-.04)
     const lean=.115+.16*effort+.34*z
-    torso.position.set(side*(1.105+.018*effort*Math.sin(wave)),.758+bob,-.224+(.39-.26*effort)*z)
+    torso.position.set(side*(1.14+.018*effort*Math.sin(wave)),.875+bob,-.224+(.39-.26*effort)*z)
     torso.rotation.set(lean,-side*.82,0,'YXZ')
     function local(p,x,y,z){
       return p.set(x,y,z).applyQuaternion(torso.quaternion).add(torso.position)
     }
-    local(head.position,0,.604,.04)
+    local(head.position,0,.604*scale,.04*scale)
     head.rotation.set(.16-.2*z,-side*.51,0,'YXZ')
     for(const {s,upper,lower,hand,thigh,calf,shoe} of limbs){
-      local(a,s*.171,.414,0)
+      local(a,s*.171*scale,.414*scale,0)
       hand.position.set(side*.82,y+.11,z+(s===side?.11:-.28))
-      joint(a,hand.position,pole.set(side*.16+s*.35,-1,-.65),.29,axis)
+      joint(a,hand.position,pole.set(side*.16+s*.35,-1,-.65),armLength,axis)
       limb(upper,a,pole,axis)
       limb(lower,pole,hand.position,axis)
       // During the stance half, the planted sole retreats exactly 0.6 m.
@@ -144,11 +150,11 @@ function operator(body,side,kit){
       const t=2*phase-1
       const travel=t<=0?-.3-.6*t:-.3*Math.cos(Math.PI*t)
       const lift=t<=0?0:.113*Math.sin(Math.PI*t)**2
-      shoe.position.set(1.105*side+s*.114,lift*effort,-.224+(1-effort)*s*side*.108+effort*travel)
+      shoe.position.set(1.14*side+s*.128,lift*effort,-.224+(1-effort)*s*side*.115+effort*travel)
       shoe.rotation.y=-side*(.4-effort*.3)
-      local(a,s*.09,0,0)
-      b.copy(shoe.position);b.y+=.084
-      joint(a,b,pole.set(-side*.28+s*.23,0,1),.38,axis)
+      local(a,s*.09*scale,0,0)
+      b.copy(shoe.position);b.y+=.084*scale
+      joint(a,b,pole.set(-side*.28+s*.23,0,1),legLength,axis)
       limb(thigh,a,pole,axis)
       limb(calf,pole,b,axis)
     }

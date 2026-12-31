@@ -23,7 +23,13 @@ const ocean=Number(process.env.SCALE_OCEAN||0)
 const babel=Number(process.env.SCALE_BABEL||0)
 const ishtar=Number(process.env.SCALE_ISHTAR||0)
 const riders=process.env.SCALE_RIDERS
+const siege=!!process.env.SCALE_SIEGE
 const scenes={
+  siege:{
+    epoch:6,center:11.6,distances:[36,22],suffix:'-siege'+(process.env.SCALE_BASELINE?'-before':''),
+    positions:[[-22.7,13.6],[-19.9,13.6],[-16.6,13.6],[-13.5,13.6]],
+    buildings:[[300,'wall',-18,10.2],[301,'wall',-16.2,10.2],[302,'wall',-14.4,10.2]]
+  },
   riders:{
     epoch:6,center:11.5,distances:[38,18],suffix:'-riders-'+riders,
     positions:[[-19.55,13.2],[-16.45,13.2],[-21.9,13.5],[-14.1,13.5]],
@@ -120,7 +126,7 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
@@ -141,6 +147,12 @@ if(motors)for(const level of [3,4])game.entities.push({type:'boat',owner:0,id:30
 if(stag)game.entities.push({type:'deer',owner:-1,id:-2,x:-18.64,z:12,hp:12,maxHp:12,facing:1.04})
 if(riders)for(const [i,unit] of [riders,'cavalry-archer','chariot-archer'].entries())
   game.entities.push({type:'soldier',unit,id:305+i,x:[-18,-20.65,-15.35][i],z:i?14.1:12,owner:0,hp:74,maxHp:100})
+if(siege)for(const [i,unit,x,z,facing] of [
+  [0,'ram',-21.3,12.5,0],
+  [1,'heavy-ram',-18.3,12.5,0],
+  [2,'siege-tower',-15.4,12.2,Math.PI],
+  [3,'heavy-siege-tower',-12.5,12.2,Math.PI],
+])game.entities.push({type:'soldier',unit,id:305+i,x,z,owner:0,hp:190,maxHp:275,facing,...i>=2?{passengers:[{id:400+i,type:'soldier',unit:'spearman',owner:0,hp:85,maxHp:85}]}:{}})
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)
   game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:{}})

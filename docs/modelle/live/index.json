@@ -6233,7 +6233,7 @@
       "destroyed"
     ],
     "dimensions": [
-      2.71,
+      2.855,
       1.76,
       2.977
     ],
@@ -6268,7 +6268,7 @@
       "destroyed"
     ],
     "dimensions": [
-      2.71,
+      2.855,
       2.217,
       2.977
     ],
@@ -6862,10 +6862,10 @@
     ],
     "dimensions": [
       1.624,
-      3.728,
+      5.79,
       2.15
     ],
-    "triangles": 9432
+    "triangles": 9240
   },
   {
     "id": "heavy-siege-tower",
@@ -6894,10 +6894,10 @@
     ],
     "dimensions": [
       1.624,
-      4.15,
+      6.328,
       2.15
     ],
-    "triangles": 11900
+    "triangles": 11132
   },
   {
     "id": "priest-s0",
