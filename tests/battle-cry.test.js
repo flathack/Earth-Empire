@@ -114,3 +114,15 @@ test('hospital and strategist use the greater simultaneous treatment in v4 and r
     assert.equal(ally.hp,revision===3?37:35)
   }
 })
+
+test('embarked passengers age cry and shaken timers without being newly shaken',()=>{
+  const {game,hero,target,cmd}=setup('EE')
+  const ferry={id:game.nextId++,type:'boat',transport:true,owner:1,x:target.x,z:target.z,hp:150,maxHp:150,order:null,
+    passengers:[{id:game.nextId++,type:'soldier',unit:'sargon',owner:1,hp:900,maxHp:900,cryWait:5,shaken:5}]}
+  game.entities.push(ferry)
+  assert.equal(command(game,0,cmd),null)
+  run(game,5)
+  assert.equal(target.shaken,50)
+  assert.equal(ferry.passengers[0].cryWait,undefined)
+  assert.equal(ferry.passengers[0].shaken,undefined)
+})
