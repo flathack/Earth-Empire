@@ -56,6 +56,8 @@ const purpose=r=>{
   if(['Gebäude','Befestigungen','Weltwunder','Infrastruktur'].includes(r.group))return 'Sockel frei platzierbar. Bauphasen und beschädigte Teile getrennt liefern.'
   if(['Fahrzeuge','Geschütze und Belagerung','Robotik'].includes(r.group))return 'Fahrwerk, Gelenke und Richtachsen als getrennte Teile liefern.'
   if(['Bäume','Landschaft','Rohstoffe'].includes(r.group))return 'Natürliche Wuchsformen und Materialvariation. Drehpunkt am Boden.'
+  if(r.id==='deer')return 'Rothirsch mit etwa 1,16 m Rückenhöhe und bis zu 2,08 m Gesamthöhe einschließlich Geweih. Nase nach +Z. Ohren, Hals und vier Läufe getrennt beweglich. Äsen und Viertakt-Schritt mit sicherem Bodenkontakt.'
+  if(r.id==='carcass')return 'Dasselbe Rotwildmodell in ruhender Seitenlage. Rumpf und abgesenktes Haupt am Boden ausrichten. Keine Laufanimation.'
   if(['Tiere','Landtruppen'].includes(r.group))return 'Glaubwürdige Anatomie und Gelenke für Ruhe und Fortbewegung.'
   return 'Silhouette und Maßstab aus der Spielkamera prüfen.'
 }

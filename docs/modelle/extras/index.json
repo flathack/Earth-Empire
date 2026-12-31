@@ -488,8 +488,8 @@
     "source": "web/deer.js",
     "dimensions": [
       0.682,
-      2.07,
-      2.012
+      2.069,
+      2
     ],
     "triangles": 4548
   },
@@ -500,9 +500,9 @@
     "epoch": "I–XV",
     "source": "web/deer.js",
     "dimensions": [
-      1.922,
-      1.145,
-      2.614
+      1.88,
+      0.861,
+      2.143
     ],
     "triangles": 4548
   },

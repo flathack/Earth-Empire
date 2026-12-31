@@ -95,7 +95,7 @@ export async function studio(mode){
         if(n.isInstancedMesh){n.getMatrixAt(j,mat);mat.premultiply(n.matrixWorld)}
         else mat.copy(n.matrixWorld)
         local.makeEmpty()
-        if(n.isSkinnedMesh){
+        if(n.isSkinnedMesh||r.source==='web/deer.js'){
           for(let k=0;k<pos.count;k++)local.expandByPoint(n.getVertexPosition(k,v).applyMatrix4(mat))
         }else{
           if(!g.boundingBox)g.computeBoundingBox()
