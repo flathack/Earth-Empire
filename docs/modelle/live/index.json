@@ -646,9 +646,9 @@
     "dimensions": [
       4.42,
       4.32,
-      6.53
+      7.21
     ],
-    "triangles": 4572
+    "triangles": 4560
   },
   {
     "id": "zeus-s1",
@@ -677,9 +677,9 @@
     "dimensions": [
       4.42,
       6.475,
-      6.53
+      7.21
     ],
-    "triangles": 4852
+    "triangles": 4840
   },
   {
     "id": "zeus-s2",
@@ -708,9 +708,9 @@
     "dimensions": [
       4.42,
       6.48,
-      6.53
+      7.21
     ],
-    "triangles": 4728
+    "triangles": 4716
   },
   {
     "id": "zeus-s3",
@@ -739,9 +739,9 @@
     "dimensions": [
       4.42,
       6.33,
-      6.53
+      7.21
     ],
-    "triangles": 4680
+    "triangles": 4668
   },
   {
     "id": "alexandria-s0",

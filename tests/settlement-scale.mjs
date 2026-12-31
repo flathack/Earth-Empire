@@ -14,7 +14,13 @@ const grain=Number(process.env.SCALE_GRAIN||0)
 const stag=!!process.env.SCALE_STAG
 const marine=Number(process.env.SCALE_MARINE||0)
 const motors=!!process.env.SCALE_MOTORS
+const zeus=Number(process.env.SCALE_ZEUS||0)
 const scenes={
+  zeus:{
+    epoch:zeus,center:13.9,distances:[35,17],suffix:'-zeus-'+zeus,
+    positions:[[-18.6,16.12],[-17.42,16.12],[-20.32,14.7],[-15.72,14.62]],
+    buildings:[[300,'zeus',-18,12]]
+  },
   motors:{
     epoch:13,center:-2.3,distances:[26,10],suffix:'-motors',
     positions:[[-20.6,-3.78],[-19.1,-3.76],[-16.9,-3.76],[-15.4,-3.78]],buildings:[]
@@ -66,8 +72,8 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-assert.ok([field,fort,yard,care,academy,grain,stag,marine,motors].filter(Boolean).length<=1)
-const {epoch,center,distances,suffix,positions,buildings}=motors?scenes.motors:marine?scenes.marine:stag?scenes.stag:grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
+assert.ok([field,fort,yard,care,academy,grain,stag,marine,motors,zeus].filter(Boolean).length<=1)
+const {epoch,center,distances,suffix,positions,buildings}=zeus?scenes.zeus:motors?scenes.motors:marine?scenes.marine:stag?scenes.stag:grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
 const game=createGame(2,{profile:'AoC',startEpoch:epoch})

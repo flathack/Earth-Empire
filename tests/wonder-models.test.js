@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Vector3} from 'three'
+import {Box3,Raycaster,Vector3} from 'three'
 import {wonderModel,wonderProgress} from '../web/wonder-models.js'
 
 const kinds=['babel','ishtar','zeus','alexandria','pharos','colosseum']
@@ -62,6 +62,28 @@ test('simultaneous foundations raise complete masonry courses independently and 
       assert.equal(indices(b),full)
       if(t===0||t===1)assert.equal(indices(a),full*t)
       else assert.ok(indices(a)>0&&indices(a)<full)
+    }
+  }
+})
+
+test('both Zeus porticoes admit adults from the steps up to the closed double doors',()=>{
+  for(const epoch of [3,6,9,12]){
+    const model=wonderModel('zeus',0x4377bb,epoch)
+    model.updateMatrixWorld(true)
+    const door=model.getObjectByName('zeus-wood')
+    for(const side of [-1,1])for(const x of [-.57,-.075,.075,.57]){
+      // Measure from below the roof, so the first downward hit is the tread.
+      for(const [z,y] of [[3.46,.44/3],[3.14,.88/3],[2.82,.44],[2.42,.44]]){
+        const ray=new Raycaster(new Vector3(x,2.55,z*side),new Vector3(0,-1,0))
+        const floor=ray.intersectObject(model)[0]
+        assert.ok(Math.abs(floor.point.y-y)<1e-5)
+      }
+      for(const y of [.46,.62,1.08,1.92,2.52,2.59]){
+        const ray=new Raycaster(new Vector3(x,y,4*side),new Vector3(0,0,-side))
+        const hit=ray.intersectObject(model)[0]
+        assert.equal(hit.object.name,door.name)
+        assert.ok(Math.abs(hit.point.z-2.0425*side)<1e-5)
+      }
     }
   }
 })

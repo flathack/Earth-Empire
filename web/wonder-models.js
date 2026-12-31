@@ -164,13 +164,29 @@ function build(kind,style=0){
       box(bronze,j*.4,3.95,.645*f,.29,.052,.32)
     }
   }else if(kind==='zeus'){
-    steps(4.42,6.53,4)
+    // Carry the entire colonnade on the landing. Only the two entrances
+    // extend beyond the plinth, keeping the corners inside the 4 m radius.
+    const rise=.44/3
+    for(let i=0;i<3;i++){
+      const y=i?i*rise:-.08
+      box(i?stone:base,0,y,0,4.42-i*.23,(i+1)*rise-y,6.53-i*.3)
+    }
     box(stone,0,.44,0,2.26,2.34,3.95)
     for(const f of [-1,1]){
-      box(oak,0,.44,2*f,.9,1.72,.085)
-      for(const x of [-.72,.72])banner(x,1.37,2.04*f)
+      for(let i=0;i<2;i++){
+        const depth=.17*(2-i),edge=(6.53-i*.3)/2
+        box(marble,0,i*rise,f*(edge+depth/2),1.78,rise,depth)
+      }
+      for(const side of [-1,1]){
+        for(let i=0;i<4;i++)box(oak,side*(.078+i*.15),.44,2*f,.145,2.16,.085)
+        for(const y of [.68,1.51,2.27])box(bronze,side*.305,y,2.05*f,.56,.05,.024)
+        box(bronze,side*.115,1.4,2.079*f,.058,.14,.044)
+        box(marble,side*.65,.44,2*f,.09,2.16,.13)
+      }
+      box(bronze,0,2.6,2*f,1.44,.095,.15)
+      for(const x of [-.91,.91])banner(x,1.37,2.04*f)
       for(let i=-4;i<=4;i++)column(1.55*f,.44,i*.666,2.34,.182)
-      for(let i=0;i<4;i++)column((i-1.5)*.62,.44,2.664*f,2.34,.182)
+      for(const x of [-.84,.84])column(x,.44,2.664*f,2.34,.165)
     }
     box(marble,0,2.78,0,3.64,.18,5.91)
     box(lapis,0,2.96,0,3.6,.18,5.86)
