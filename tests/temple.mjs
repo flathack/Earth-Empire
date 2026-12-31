@@ -27,6 +27,9 @@ async function run(profile,epoch,lang){
   const url=origin+'/?room=temple-'+profile+'-'+Date.now()+'&profile='+profile+'&startEpoch='+epoch+'&stock=deathmatch'
   await page.goto(url+(process.env.LITE?'&lite=1':''))
   await page.locator('#status').getByText(/online/).waitFor()
+  // The socket may be online before the first selectable world frame.
+  await wait(()=>state?.tick>=10)
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
   await page.mouse.move(510,330)
   await page.mouse.down()
   await page.mouse.move(650,398,{steps:6})

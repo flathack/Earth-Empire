@@ -4,9 +4,10 @@ import {isHero} from '../web/warriors.js'
 import {babelTargets} from '../web/wonder-effects.js'
 import {kernel} from '../web/kernel.js'
 import {conversionDelay} from '../web/civilizations.js'
-import {wardAt,targetedSpell,fireClass,statusSpell,susceptible,volcanoImpact,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
+import {wardAt,targetedSpell,fireClass,statusSpell,susceptible,hurricaneOf,waterCourse,invocationTarget,validCentre,faithRank,faithHealth,faithRange,specialist,near,templeRadius,disasters,patterns} from '../web/faith.js'
 import {isFort} from '../web/forts.js'
 import {buildingHealth,scaledHealth,isBuilding} from '../web/building-stats.js'
+import {worldSize} from '../web/terrain-rules.js'
 export {validCentre} from '../web/faith.js'
 import {population,populationCost} from '../web/population.js'
 import {protectedByUniversity} from '../web/research.js'
@@ -106,15 +107,34 @@ function convert(game,owner,target){
   }
 }
 
+// A Rust allocation can grow WebAssembly.Memory and detach the previous
+// ArrayBuffer. Resolve the pointer before reading the current buffer.
+function faithView(ptr,length){
+  return new Float64Array(kernel.memory.buffer,ptr,length)
+}
+
+function writeWards(game,wards){
+  if(!wards.length)return 0
+  const buf=faithView(kernel.faith_wards_buffer(wards.length),4*wards.length)
+  for(let i=0;i<wards.length;i++){
+    const w=wards[i],b=4*i
+    buf[b]=w.owner
+    buf[b+1]=w.x
+    buf[b+2]=w.z
+    buf[b+3]=templeRadius(game.players[w.owner])
+  }
+  return wards.length
+}
+
 // Resolve in stable entity order after movement. Every conversion rechecks
 // the target and current capacity, including earlier completions this tick.
 export function faithStep(game,byId,hostile){
   let wards
+  const activeWards=()=>wards??=game.entities.filter(w=>w.type==='temple'&&w.hp&&!w.buildLeft&&!w.planned)
   function protectedUnit(e){
-    wards??=game.entities.filter(w=>w.type==='temple'&&w.hp&&!w.buildLeft&&!w.planned)
-    return wards.some(w=>(game.faith>=3||w.owner===e.owner)&&near(e,w,templeRadius(game.players[w.owner])))
+    return activeWards().some(w=>(game.faith>=3||w.owner===e.owner)&&near(e,w,templeRadius(game.players[w.owner])))
   }
-  if(game.faith>=6)advanceStatuses(game,protectedUnit)
+  if(game.faith>=6)advanceStatuses(game,activeWards)
   for(const e of game.entities){
     if(!specialist(e.type)||!e.hp)continue
     if(e.type==='prophet'&&game.tick%10===0)e.power=kernel.faith_regenerate(e.power,faithRank(game.players[e.owner],'prophetHp'))
@@ -156,7 +176,7 @@ export function faithStep(game,byId,hostile){
       game.disasters.push({x,z,kind,...(kind==='hurricane'?{caster:e.id}:{}),owner:e.owner,next:game.tick+(kind==='volcano'?10:0),left:patterns[kind].pulses})
     }
   }
-  if(game.faith>=7)advanceFires(game,protectedUnit)
+  if(game.faith>=7)advanceFires(game,activeWards)
   if(!game.disasters)return
   for(const field of game.disasters){
     if(field.kind==='hurricane'&&field.destination){
@@ -167,51 +187,80 @@ export function faithStep(game,byId,hostile){
       else delete field.destination
       if(t===1)delete field.destination
     }
-    if(field.next!==game.tick)continue
-    const kind=disasters.indexOf(field.kind)
-    const impact=field.kind==='volcano'?volcanoImpact(game.settings,field):field
-    for(const e of game.entities){
-      if(!e.hp||e.planned)continue
-      if(game.faith>=3){
-        const category=e.type==='boat'?3:isFort(e.type)?2:isBuilding(e.type)?1:0
-        if(e.owner<0||!kernel.calamity_target(kind,category))continue
-      }else if(!hostile(game,field.owner,e.owner))continue
-      const ward=protectedUnit(e)
-      e.hp=kernel.disaster_hit(e.hp,kind,e.x-impact.x,e.z-impact.z,ward)
-    }
-    field.next+=10
-    field.left--
   }
+  if(game.disasters.some(f=>f.next===game.tick))advanceDisasters(game,activeWards,hostile)
   game.disasters=game.disasters.filter(f=>f.left)
   if(!game.disasters.length)delete game.disasters
 }
 
+function advanceDisasters(game,activeWards,hostile){
+  const fields=game.disasters,units=game.entities
+  const wardCount=writeWards(game,activeWards())
+  const fSize=8+6*fields.length
+  const fBuf=faithView(kernel.faith_fields_buffer(fields.length),fSize)
+  const seats=Math.min(8,game.players.length)
+  for(let a=0;a<8;a++){
+    let mask=0
+    if(a<seats)for(let b=0;b<seats;b++)if(hostile(game,a,b))mask|=1<<b
+    fBuf[a]=mask
+  }
+  for(let i=0;i<fields.length;i++){
+    const f=fields[i],b=8+6*i
+    fBuf[b]=disasters.indexOf(f.kind)
+    fBuf[b+1]=f.owner
+    fBuf[b+2]=f.x
+    fBuf[b+3]=f.z
+    fBuf[b+4]=f.next
+    fBuf[b+5]=f.left
+  }
+  const uSize=6*units.length
+  const uBuf=faithView(kernel.faith_units_buffer(uSize),uSize)
+  for(let i=0;i<units.length;i++){
+    const e=units[i],b=6*i
+    uBuf[b]=e.owner
+    uBuf[b+1]=e.x
+    uBuf[b+2]=e.z
+    uBuf[b+3]=e.hp
+    uBuf[b+4]=e.planned?1:0
+    uBuf[b+5]=e.type==='boat'?3:isFort(e.type)?2:isBuilding(e.type)?1:0
+  }
+  const half=fields.some(f=>f.kind==='volcano'&&f.next===game.tick)?worldSize(game.settings)/2:50
+  kernel.faith_disasters_run(game.faith,game.tick,half,wardCount,fields.length,units.length)
+  const fOut=faithView(kernel.faith_fields_buffer(fields.length),fSize)
+  for(let i=0;i<fields.length;i++){
+    const f=fields[i],b=8+6*i
+    f.next=fOut[b+4]
+    f.left=fOut[b+5]
+  }
+  const uOut=faithView(kernel.faith_units_buffer(uSize),uSize)
+  for(let i=0;i<units.length;i++)units[i].hp=uOut[6*i+3]
+}
+
 // Take a snapshot before spreading. A new neighbour cannot light a second
 // building in this same pulse, regardless of entity order.
-function advanceFires(game,protectedUnit){
-  let active,sources
-  for(const e of game.entities){
-    if(!e.burning)continue
-    if(!fireClass(e)||protectedUnit(e)){
-      delete e.burning
-      continue
-    }
-    ;(active??=[]).push(e)
-    if(kernel.fire_pulse(e.burning)&&e.burning<kernel.fire_clock())(sources??=[]).push(e)
+function advanceFires(game,activeWards){
+  const units=game.entities
+  if(!units.some(e=>e.burning))return
+  const wardCount=writeWards(game,activeWards())
+  const size=6*units.length
+  const buf=faithView(kernel.faith_units_buffer(size),size)
+  for(let i=0;i<units.length;i++){
+    const e=units[i],b=6*i
+    buf[b]=e.owner
+    buf[b+1]=e.x
+    buf[b+2]=e.z
+    buf[b+3]=e.hp
+    buf[b+4]=fireClass(e)
+    buf[b+5]=e.burning??0
   }
-  if(!active)return
-  if(sources)for(const e of game.entities){
-    if(e.burning||fireClass(e)!==1)continue
-    let left=0
-    for(const source of sources)left=Math.max(left,kernel.fire_contact(source.burning,e.x-source.x,e.z-source.z,1))
-    if(left&&!protectedUnit(e)){
-      e.burning=left
-      active.push(e)
-    }
-  }
-  for(const e of active){
-    if(kernel.fire_pulse(e.burning))e.hp=kernel.disaster_hit(e.hp,0,0,0,false)
-    if(!--e.burning)delete e.burning
+  kernel.faith_fires_run(game.faith,wardCount,units.length)
+  const out=faithView(kernel.faith_units_buffer(size),size)
+  for(let i=0;i<units.length;i++){
+    const e=units[i],b=6*i
+    e.hp=out[b+3]
+    const left=out[b+5]
+    if(left)e.burning=left
+    else delete e.burning
   }
 }
 
@@ -220,23 +269,31 @@ function afflict(unit,kind,protectedUnit){
   unit.affliction={kind,left:kernel.affliction_ticks(disasters.indexOf(kind))}
 }
 
-function advanceStatuses(game,protectedUnit){
-  let sources
-  for(const unit of game.entities){
-    const status=unit.affliction
-    if(!status||!unit.hp)continue
-    const {left,kind}=status
-    if(left%10===1){
-      const ward=protectedUnit(unit)
-      unit.hp=kernel.affliction_hit(disasters.indexOf(kind),left,unit.hp,unit.maxHp,ward)
-      if(kind==='plague'&&unit.hp&&kernel.plague_wave(left,ward))(sources??=[]).push(unit)
-    }
-    if(!--status.left)delete unit.affliction
+function advanceStatuses(game,activeWards){
+  const units=game.entities
+  if(!units.some(e=>e.affliction))return
+  const wardCount=writeWards(game,activeWards())
+  const size=8*units.length
+  const buf=faithView(kernel.faith_units_buffer(size),size)
+  for(let i=0;i<units.length;i++){
+    const e=units[i],b=8*i,status=e.affliction
+    buf[b]=e.owner
+    buf[b+1]=e.x
+    buf[b+2]=e.z
+    buf[b+3]=e.hp
+    buf[b+4]=e.maxHp
+    buf[b+5]=susceptible(e)?1:0
+    buf[b+6]=status?disasters.indexOf(status.kind):0
+    buf[b+7]=status?.left??0
   }
-  // Apply contacts together so iteration order cannot produce an instant chain.
-  if(sources)for(const unit of game.entities){
-    if(susceptible(unit)&&unit.affliction?.kind!=='plague'&&sources.some(source=>near(source,unit,patterns.plague.radius)))
-      afflict(unit,'plague',protectedUnit)
+  kernel.faith_statuses_run(game.faith,wardCount,units.length)
+  const out=faithView(kernel.faith_units_buffer(size),size)
+  for(let i=0;i<units.length;i++){
+    const e=units[i],b=8*i
+    e.hp=out[b+3]
+    const kind=out[b+6],left=out[b+7]
+    if(kind&&left)e.affliction={kind:disasters[kind],left}
+    else delete e.affliction
   }
 }
 

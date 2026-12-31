@@ -1,5 +1,6 @@
 //! Live temple rules, revision 2 adds the two space-age successors. Ages follow the research matrix.
 //! Shared research costs and durations match both profiles. Baselines follow the duel.
+pub mod effects;
 use crate::abilities::Disaster;
 
 pub const LINES: [&str; 9] = [
