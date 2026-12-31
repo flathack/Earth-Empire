@@ -154,6 +154,22 @@ Die Messdaten und Bilder liegen lokal in `build/people` und `build/terrain`. Die
 
 Die Gegenüberstellung zeigt dieselbe Arbeitspose bei je 1340 × 450 Pixeln pro Panel (Chromium 161.0.8219.4, ANGLE/OpenGL ES 3.2, RTX 4090). [tests/rig-shoulder.test.js](../tests/rig-shoulder.test.js) prüft für Bürger, Speerträger, Marine und Priester normalisierte Gewichte, die Lage der Schulter-Blendpunkte, ungebundene Kopfbedeckungen und die Bewegung eines Schulterpunkts bei gleichbleibendem Brustkorb. `PEOPLE_ANGLE=gl node tests/portrait.mjs shoulder-merged` erzeugt die Aufnahme.
 
+## Ellenbogen der Bürger und Soldaten
+
+![Arbeitspose vor und nach der Anpassung der Ellenbogen](bilder/figuren/ellenbogen.jpg)
+
+Oben der Stand 6ac9cae, unten die überarbeitete Arbeitspose. Die beiden offenen Ränder treffen sich jetzt am Gelenk. Der Unterarm übernimmt dort die Breite der jeweiligen Körperform. Beim Erzeugen des Modells verteilt [rig.js](../web/rig.js) die Gewichte über jeweils 6,5 cm oberhalb und unterhalb des Drehpunkts. [Der Gelenktest](../tests/rig-shoulder.test.js) vergleicht beide Ränder nach der Verformung bei sechs Körperformen, zwei Armen, drei Detailstufen und vier Beugewinkeln. Die maximale zulässige Lücke beträgt 0,000001 Modelleinheiten. Bei starker Beugung kann der Querschnitt schmaler werden. Die Finger bleiben starr.
+
+Beide Ausschnitte stammen aus `work.png` von `node tests/portrait.mjs` bei 1500 × 950. Messung mit `node tools/bench-people.mjs` bei 1600 × 900 und Belichtung 1,15, jeweils mit `PEOPLE_ANGLE=gl` und dem NVIDIA-Treiber. Ryzen 9 9900X3D, RTX 4090, Chromium 161.0.8219.4, ANGLE/OpenGL ES 3.2, Three.js r188, lokaler Rust-Server. Nach zwölf Aufwärmbildern wurden 60 Bildintervalle pro Fall gemessen.
+
+| Figuren | FPS vorher bei 12 / 38 / 78 m | FPS danach bei 12 / 38 / 78 m |
+| ---: | --- | --- |
+| 1 | 60,01 / 60,01 / 60,01 | 60,01 / 60,01 / 60,01 |
+| 20 | 60,00 / 59,99 / 60,01 | 60,01 / 60,00 / 60,01 |
+| 200 | 60,01 / 59,99 / 60,00 | 60,01 / 60,01 / 60,00 |
+
+Das 95. Perzentil lag in allen Fällen zwischen 16,7 und 16,8 ms. Dreieckszahlen und Zeichenaufrufe blieben gleich. Am Bildratenlimit lässt sich daraus keine Aussage über freie GPU-Kapazität ableiten.
+
 ## Offene Bildarbeit
 
 Die Nahaufnahme zeigt weiterhin starre Schultern, glatte Haut, vereinfachte Haarflächen und sichtbare Gelenkansätze. Finger und Gesicht bleiben in festen Posen. Werkzeuge folgen der Hand, der Auftreffpunkt hängt noch nicht von der Oberfläche des jeweiligen Ziels ab. Die endgültige visuelle Abnahme für [#93](https://github.com/flathack/Earth-Empire/issues/93) steht aus.

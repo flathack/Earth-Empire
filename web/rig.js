@@ -13,12 +13,28 @@ function pack(parts){
   let offset=0
   for(const [index,part] of parts.entries()){
     if(!part.isMesh)continue
+    // Both meshes meet at the elbow. Use the same falloff on either
+    // side of the pivot in arm space, independent of shoulder rotation.
+    const upper=index===armLeft||index===armRight
+    const parent=parts.indexOf(part.parent)
+    const forearm=parent>=0&&(parent===armLeft||parent===armRight)
+    const other=upper?parts.indexOf(part.children[0]):forearm?parent:-1
+    const local=part.geometry.attributes.position
     const start=offset
     const end=offset+part.geometry.attributes.position.count*4
     const positions=geometry.attributes.position
     for(;offset<end;offset+=4){
       indices[offset]=index
       weights[offset]=1
+      if(other>=0){
+        const y=local.getY((offset-start)/4)-(upper?parts[other].position.y:0)
+        const blend=T.MathUtils.smoothstep(upper?-y:y,-.065,.065)
+        if(blend>0){
+          indices[offset+1]=other
+          weights[offset+1]=blend
+          weights[offset]=1-blend
+        }
+      }
       if(index===6){
         const y=positions.getY(offset/4),x=positions.getX(offset/4)
         if(neck>=0&&y>1.41){
