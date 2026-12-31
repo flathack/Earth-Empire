@@ -33,7 +33,18 @@ jobs:
       - run: cargo clippy --locked -p earth-sim --target wasm32-unknown-unknown -- -D warnings
       - run: cargo test --locked --workspace
       - run: npm ci
-      - run: npm test
+      - id: prototype
+        run: npm test
+      - name: Report missing model variants by profile, object and epoch
+        if: "!cancelled() && steps.prototype.outcome != 'skipped'"
+        run: |
+          node tools/check-models.mjs --json > model-inventory.json
+          node tools/check-models.mjs
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled() && steps.prototype.outcome != 'skipped'"
+        with:
+          name: model-inventory
+          path: model-inventory.json
       - run: node tools/verify-fields.mjs
       - run: cargo build --locked -p earth-server --bin earth-web
       - run: EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/diplomacy.test.js tests/lobby.test.js tests/slots.test.js tests/civilizations.test.js tests/scenarios.test.js tests/expansion-campaigns.test.js tests/ward-restart.mjs tests/gun-restart.mjs

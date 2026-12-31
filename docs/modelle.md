@@ -10,6 +10,8 @@ node tools/check-models.mjs
 node --test tests/model-inventory.test.js
 ```
 
+Der CI-Job `river` meldet fehlende Varianten je Profil mit ID, Objektnummer und allen betroffenen Epochen im Buildprotokoll. Das Artefakt `model-inventory` enthält den vollständigen Stand aus `node tools/check-models.mjs --json`. Der Bericht läuft auch nach fehlgeschlagenen Tests, sofern der Kernel gebaut wurde. Die Inventartests prüfen die bekannten Lücken. Aktuell fehlt bei allen sechs Jägern je Profil die Absturzanimation.
+
 ## Aktueller Bestand
 
 | Profil | Objekte | Gebäude | Einheiten inkl. Bootsrefits | Epochenzeilen |

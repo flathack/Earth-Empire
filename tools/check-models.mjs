@@ -305,6 +305,9 @@ export function report(profile){
   lines.push('  families: '+Object.entries(value.familyCounts).map(([k,v])=>`${k}=${v}`).join(', '))
   const gaps=Object.entries(value.missing).sort().map(([k,v])=>`${k}=${v}`)
   lines.push('  missing: '+(gaps.length?gaps.join(', '):'none'))
+  for(const entry of value.objects){
+    if(entry.missing.length)lines.push(`    ${entry.kind} ${entry.id} (object ${entry.object}, epochs ${entry.epochs.join(',')}): ${entry.missing.join(', ')}`)
+  }
   for(const error of value.errors)lines.push('  ERROR: '+error)
   return lines.join('\n')
 }
