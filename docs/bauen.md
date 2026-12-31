@@ -301,6 +301,10 @@ Die vier Baustile passen einschließlich Fahnen und Zielscheiben auf das jeweils
 
 [Vorher](bilder/ausbildung-vorher.jpg) und [nachher](bilder/ausbildung-nachher.jpg) zeigen dieselben Baupositionen am Fluss. Reproduzierbar mit `EARTH_URL=http://127.0.0.1:8081 node tests/training-scale.mjs`. In Chromium 151 auf einer GeForce RTX 5070 Ti mit Vulkan bei 1920 × 1080 erreichten beide Aufnahmen 60 FPS über je 60 Bildintervalle. Die Messung gilt für diese kleine Siedlung.
 
+Am [alten Schießplatz](bilder/schiessplatz-vorher.jpg) standen eine Zielscheibe und der Zaun direkt vor der Tür. Jetzt flankieren [zwei Scheiben](bilder/schiessplatz-zugang.jpg) mit der Mitte auf 1,27 m Höhe den Zugang. Der Zaun hat eine rund 1,14 m breite Öffnung. In der [Übersicht](bilder/schiessplatz-uebersicht.jpg) bleibt der Weg von der vorderen Grundstückskante bis zur Schwelle erkennbar. Das betrifft das sichtbare Modell. Das Fundament bleibt in der Simulation ein Hindernis.
+
+`node --test tests/lodge-epochs.test.js` prüft die Dreiecke von Scheiben, Gestellen, Zaun und Vordach nach der Skalierung auf einen freien Korridor von 1,00 m Breite und 2,10 m Höhe vor dem Eingang. Mit gesetzter `EARTH_URL` und `GPU=1 SCALE_RANGE=3 node tests/settlement-scale.mjs` entstehen die Aufnahmen bei 8 und 25 m Kameraabstand. Die Vergleichsszene mit vier Bürgern erreichte in Chromium mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080 jeweils 61 bis 62 FPS. Die Werte 3 und 6 zeigen die im Spiel verfügbaren Baustile, 9 und 12 prüfen zusätzlich die späteren Modellvarianten.
+
 ## Turm von Babel und Ischtar-Tor
 
 Am [alten Turm](bilder/babel-vorher.jpg) war die Tür nur 81 cm hoch. Am [neuen Turm](bilder/babel-nachher.jpg) messen beide Türblätter 1,17 × 2,17 m. Sechs Stufen führen zum vorderen Eingang auf 1,02 m Höhe. Zwei seitliche Treppen mit je neun Stufen erreichen die hintere Galerie auf 2,55 m. Jede Stufe ist 17 cm hoch und vorne 30 cm, seitlich rund 29,4 cm tief. Die [Übersicht](bilder/babel-uebersicht.jpg) zeigt die gestaffelten Terrassen innerhalb der bisherigen Baufläche.

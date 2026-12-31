@@ -6,6 +6,7 @@ import {playerView,updateVision} from '../src/visibility.js'
 
 // Fixed comparison stand using the real renderer and a filtered game snapshot.
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
+const range=Number(process.env.SCALE_RANGE||0)
 const field=!!process.env.SCALE_FIELD,fort=!!process.env.SCALE_FORT
 const yard=Number(process.env.SCALE_YARD||0)
 const care=Number(process.env.SCALE_CARE||0)
@@ -120,13 +121,18 @@ const scenes={
     positions:[[-18.68,12.64],[-16.52,12.14],[-20.8,12.2],[-15,12.4]],
     buildings:[[300,'airfield',-18,12]]
   },
+  range:{
+    epoch:range,center:13,distances:[25,8],suffix:'-range-'+range,
+    positions:[[-17.45,12.58],[-16,14.4],[-20.8,12],[-21,14.8]],
+    buildings:[[300,'archery',-18,12]]
+  },
   village:{
     epoch:3,center:12.8,distances:[21,8],suffix:'',
     positions:[[-18.32,13.55],[-17.13,13.38],[-20.8,12],[-13.65,14.4]],
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({range,siege,riders,babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']

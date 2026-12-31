@@ -2545,11 +2545,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.66,
+      3.544,
       4.176,
       3.862
     ],
-    "triangles": 8956
+    "triangles": 8020
   },
   {
     "id": "archery-s1",
@@ -2576,11 +2576,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.721,
+      3.663,
       4.276,
       3.862
     ],
-    "triangles": 9284
+    "triangles": 8348
   },
   {
     "id": "farm-s0",

@@ -165,13 +165,13 @@ function archeryDetails(parts,style,team){
     box(parts,ironLight,0,2.36,1.76,3.55,.08,.05)
     box(parts,team,0,2.27,1.78,2.7,.12,.035)
   }else if(style===3){
-    box(parts,concrete,0,2.24,1.06,3.55,.13,1.42)
+    box(parts,concrete,0,2.32,1.06,3.55,.13,1.42)
     for(const sx of [-1,1])for(const zz of [.46,1.66])
-      box(parts,ironLight,sx*1.78,1.12,zz,.085,2.24,.085)
-    for(const x of [-1.02,0,1.02])box(parts,solar,x,2.34,1.06,1.02,.055,1.12)
+      box(parts,ironLight,sx*1.78,1.16,zz,.085,2.32,.085)
+    for(const x of [-1.02,0,1.02])box(parts,solar,x,2.42,1.06,1.02,.055,1.12)
     for(const x of [-1.02,0,1.02])for(const dx of [-.34,0,.34])
-      box(parts,ironLight,x+dx,2.38,1.06,.03,.03,1.14)
-    box(parts,team,0,2.18,1.78,2.9,.1,.035)
+      box(parts,ironLight,x+dx,2.46,1.06,.03,.03,1.14)
+    box(parts,team,0,2.26,1.78,2.9,.1,.035)
     const x=1.25,z=-.95
     part(parts,rod,ironLight,x,1.95,z,.05,3.7,.05)
     for(const y of [2.9,3.35])box(parts,ironLight,x,y,z,.72,.04,.04)
@@ -227,14 +227,18 @@ export function lodgeModel(type,house,team,epoch=3){
     shed.position.z=-1.05
     root.add(shed)
     const face=new T.CylinderGeometry(1,1,1,32).rotateX(Math.PI/2)
-    for(const x of [-1.25,0,1.25]){
-      for(const side of [-1,1])part(parts,rod,0x684828,x+.2*side,.61,.94,.055,1.32,.055,.26*side)
+    // Leave a central approach to the shed after the .96 plot fit.
+    for(const x of [-1.1,1.1]){
+      for(const side of [-1,1])part(parts,rod,0x684828,x+.2*side,.69,.94,.055,1.46,.055,.22*side)
       for(const [i,tint] of [0xa67a3e,0xdec99d,team,0xeee1bc,0x8c321f].entries()){
         const r=.495-i*.096
-        part(parts,face,tint,x,.99,i?1.12+i*.01:1,r,r,i?.012:.24)
+        part(parts,face,tint,x,1.32,i?1.12+i*.01:1,r,r,i?.012:.24)
       }
     }
-    for(let i=0;i<24;i++)part(parts,rod,0x936839,i*.16-1.84,.22,1.65,.066,.46+.08*Math.cos(i),.062)
+    for(const side of [-1,1]){
+      for(let i=0;i<8;i++)part(parts,rod,0x936839,side*(.66+i*.16),.22,1.65,.066,.46+.08*Math.cos(i),.062)
+      box(parts,woodDark,side*1.22,.27,1.59,1.22,.08,.07)
+    }
     archeryDetails(parts,style,team)
   }else{
     const hall=styledHall(house,style)

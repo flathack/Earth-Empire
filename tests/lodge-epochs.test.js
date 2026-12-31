@@ -156,3 +156,21 @@ test('adult clearance under the rendered hall lintel after fitting each plot',()
     assert.ok(post*2>=.9&&post*2<1.3,kind+' opening '+post*2)
   }
 })
+
+test('archery targets, fence and canopy leave an adult approach to the door',()=>{
+  const passage=new T.Box3(new T.Vector3(-.5,0,.24),new T.Vector3(.5,2.1,2))
+  const triangle=new T.Triangle()
+  for(const epoch of [3,6,9,12]){
+    const model=lodgeModel('archery',house,0x4398cc,epoch)
+    fitTrainingGround(model,'archery')
+    model.updateMatrixWorld(true)
+    const detail=model.getObjectByName('lodge-detail')
+    const p=detail.geometry.attributes.position
+    for(let i=0;i<p.count;i+=3){
+      triangle.a.fromBufferAttribute(p,i).applyMatrix4(detail.matrixWorld)
+      triangle.b.fromBufferAttribute(p,i+1).applyMatrix4(detail.matrixWorld)
+      triangle.c.fromBufferAttribute(p,i+2).applyMatrix4(detail.matrixWorld)
+      assert.ok(!passage.intersectsTriangle(triangle),'blocked approach in epoch '+epoch)
+    }
+  }
+})
