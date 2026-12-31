@@ -4,7 +4,7 @@ Der Compose-Aufbau für [#62](https://github.com/flathack/Earth-Empire/issues/62
 
 Beim Build erhält die HTML-Seite die SHA-256-Prüfsumme von `earth_sim.wasm`. Der Browser gleicht sie mit `X-Kernel-Integrity` aus `/health` ab und prüft beim Laden des Moduls die tatsächlichen Bytes über Subresource Integrity. Bei einer Abweichung öffnet der Browser keine WebSocket-Verbindung. Diese Prüfung erkennt unterschiedliche Stände des Kerns. Sie ersetzt keine Versionierung von Regeln, Nachrichten oder Spielständen.
 
-Laufende Partien und Speicherung verwenden noch den Node.js-Server, die Grafik Three.js. Sobald [der WASM-Client](https://github.com/flathack/Earth-Empire/issues/58) und [der native Rust-Server](https://github.com/flathack/Earth-Empire/issues/61) vorliegen, müssen sie dieselben Prüfungen bestehen.
+Der Rust-Server `earth-web` übernimmt WebSocket-Verbindungen und Speicherung. Die Simulation läuft im Node.js-Worker mit dem gemeinsamen Rust-Kern. Der Browser rendert mit Three.js.
 
 ## Lokal starten
 

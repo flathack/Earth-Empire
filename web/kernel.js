@@ -11,7 +11,7 @@ async function load(){
     return WebAssembly.instantiate(bytes)
   }
   // Only the independently deployed bundle needs a version handshake.
-  const integrity=document.querySelector('meta[name="earth-kernel"]')?.content
+  const integrity=globalThis.document?.querySelector('meta[name="earth-kernel"]')?.content
   if(!integrity)return WebAssembly.instantiateStreaming(fetch(url))
   try{
     const health=await fetch('/health',{cache:'no-store'})
@@ -19,10 +19,9 @@ async function load(){
       throw Error('Incompatible game kernel')
     return await WebAssembly.instantiateStreaming(fetch(url,{integrity}))
   }catch(error){
-    document.getElementById('notice').textContent=localStorage.getItem('language')==='en'
-      ? 'Could not load the game kernel. Check the server and reload.'
-      : 'Spielkern konnte nicht geladen werden. Server prüfen und Seite neu laden.'
-    throw error
+    const failure=new Error('Could not load the game kernel',{cause:error})
+    failure.name='KernelLoadError'
+    throw failure
   }
 }
 export const kernel=(await load()).instance.exports

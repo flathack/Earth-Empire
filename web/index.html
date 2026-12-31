@@ -371,7 +371,9 @@
         setTimeout(()=>location.reload(),1000)
       }else{
         notice.hidden=true
-        lost.querySelector('p').textContent=en?'Could not load game files.':'Spieldateien konnten nicht geladen werden.'
+        lost.querySelector('p').textContent=error?.name==='KernelLoadError'
+          ? (en?'Could not load the game kernel. Check the server and reload.':'Spielkern konnte nicht geladen werden. Server prüfen und Seite neu laden.')
+          : (en?'Could not load game files.':'Spieldateien konnten nicht geladen werden.')
         const button=document.getElementById('reload')
         button.textContent=en?'Try again':'Erneut versuchen'
         button.onclick=()=>{mark(false);location.reload()}

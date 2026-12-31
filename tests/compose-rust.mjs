@@ -24,7 +24,7 @@ const endpoint=port=>{
 const clients=[]
 async function checkClient(base){
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
-    args:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
+    args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu-compositing']})
   try{
     const page=await browser.newPage({viewport:{width:800,height:600}})
     const requests=[]
@@ -49,6 +49,22 @@ async function checkClient(base){
     await page.setViewportSize({width:1152,height:720})
     await page.reload()
     await page.locator('#status').getByText(/online/).waitFor()
+    // The figure worker imports the shared kernel without a DOM.
+    await page.evaluate(async()=>{
+      const bundle=new URL('/near-worker.bundle.js',location.href)
+      const source=`import "${bundle}"; postMessage("ready")`
+      const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
+      const worker=new Worker(url,{type:'module'})
+      try{
+        await new Promise((resolve,reject)=>{
+          worker.onmessage=resolve
+          worker.onerror=event=>reject(Error(event.message))
+        })
+      }finally{
+        worker.terminate()
+        URL.revokeObjectURL(url)
+      }
+    })
     assert.ok(sockets.includes(base.replace('http:','ws:')+'/ws'))
   }finally{await browser.close()}
 }
@@ -102,6 +118,8 @@ try{
   const log=docker('logs',earth)
   assert.ok(log.includes('roll-end')&&!log.includes('roll-start'),'old logs must rotate')
   const health=await fetch(base+'/health')
+  assert.equal(health.headers.get('x-earth-transport'),'rust-1')
+  assert.equal(health.headers.get('x-earth-store'),'rust-1')
   assert.deepEqual(await health.json(),{ok:true})
   for(const path of ['/data/restart.json','/src/server.js','/etc/caddy/client-version'])
     assert.equal((await fetch(base+path)).status,404)
