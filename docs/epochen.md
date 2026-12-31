@@ -86,7 +86,11 @@ Die 157 Typwechsel im Grundspiel enthalten 156 verschiedene Paare. Zwei Ereignis
 | 4 Aufwertungen für Fischerboote | 4 | 54 |
 | Reguläre Befestigungsreihe | 16 | 70 |
 
-Für 87 Tabellenzeilen fehlt in diesem Vergleich noch eine Zuordnung. Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich die Objekt-IDs, Zielklassen und Aufwertungspaare beider Profile. Er zählt die Befestigungen separat vom Einheitenkatalog. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
+Diese frühere Messung ließ 87 Tabellenzeilen offen. Der aktuelle Projektkatalog enthält 39 Landpaare einschließlich fünf Stallaufwertungen, zehn Fregatten-, fünf Transportboot-, zwei Jagd-U-Boot- und fünf Jägerpaare. Die beiden Jägerstufen in XI folgen direkt aufeinander. Der Prüfer verlangt für den Flugplatz exakt die Folge X, XI, XI, XII, XIII, XIV einschließlich der Vorgänger. Für andere Gebäude gilt weiterhin der streng aufsteigende Epochentest.
+
+`node tools/check-progression.mjs --local` prüft auch die zusätzlichen Paare gegen die privaten Tabellen. Ohne diese Tabellen zählt der Befehl ohne `--local` nur die Projektpaare. Die Zeilenzahlen oben bleiben bis zur erneuten Messung unverändert.
+
+Der [native Abgleich](regelkatalog.md#abgleich-mit-der-lokalen-gold-edition) prüft zusätzlich die Objekt-IDs, Zielklassen und Aufwertungspaare beider Profile. Er zählt die Befestigungen separat vom Einheitenkatalog. Übereinstimmende Namen allein bestätigen weder Kosten noch Dauer oder Auslöser.
 
 [Attributverbesserungen](attribute.md) gelten für die eigene Aufwertungslinie. Die Tests trennen diese Käufe von Gebäudeforschung und Typwechseln. Preise, Dauer, Grenzen und Rundung sind vorläufig.
 

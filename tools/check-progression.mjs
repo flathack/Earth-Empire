@@ -63,13 +63,23 @@ for(const site of sites.values()){
   console.log(site,count(reference)-count(unmatched),'of',count(reference))
 }
 validateTiers(ee.research,14)
-for(const site of new Set(ee.units.map(u=>u.site)))validateTiers(ee.units.filter(u=>u.site===site),14)
-const land=ee.units.filter(u=>u.previous&&u.site!=='dock')
+for(const site of new Set(ee.units.map(u=>u.site))){
+  const units=ee.units.filter(u=>u.site===site)
+  if(site==='airfield'){
+    // Like check_fighters in earth-rules, allow only this exact chain with two XI tiers.
+    assert.deepEqual(units.map(u=>[u.id,u.previous,u.from,u.to]),
+      [10,11,11,12,13,14].map((from,i)=>['fighter-'+i,i?'fighter-'+(i-1):undefined,from,14]))
+  }else validateTiers(units,14)
+}
+const land=ee.units.filter(u=>u.previous&&!['dock','navalYard','airfield'].includes(u.site))
+const subs=ee.units.filter(u=>u.previous&&u.site==='navalYard')
+const fighters=ee.units.filter(u=>u.previous&&u.site==='airfield')
 const fleet=ee.units.filter(u=>u.previous&&u.site==='dock'&&!u.cargo)
-const ferries=ee.units.filter(u=>u.previous&&u.cargo)
+const ferries=ee.units.filter(u=>u.previous&&u.site==='dock'&&u.cargo)
 assert.equal(unmatched.size,0)
 console.log('EE research',ee.research.length-upgradesByRank.length,'of',reference.size,
-  'fort upgrades',upgradesByRank.length,'land unit pairs',land.length,'frigate pairs',fleet.length,'transport pairs',ferries.length)
+  'fort upgrades',upgradesByRank.length,'land unit pairs',land.length,'frigate pairs',fleet.length,'transport pairs',ferries.length,
+  'submarine pairs',subs.length,'fighter pairs',fighters.length)
 
 if(process.argv.includes('--local')){
   const rows=(name,dir='EE/')=>{
@@ -142,7 +152,8 @@ if(process.argv.includes('--local')){
   assert.equal(new Set(changes.map(r=>JSON.stringify([r.Alt,r.Neu]))).size,156)
   const names=new Map(ee.units.map(u=>[u.id,objects.get(u.object)]))
   const matched=new Set()
-  for(const [units,description] of [[land,'with a land unit pair'],[fleet,'including frigates'],[ferries,'including transports']]){
+  for(const [units,description] of [[land,'with a land unit pair'],[fleet,'including frigates'],[ferries,'including transports'],
+    [subs,'including submarines'],[fighters,'including fighters']]){
     for(const unit of units){
       const from=names.get(unit.previous),to=names.get(unit.id)
       assert.ok(from&&to,'Missing combat object for '+unit.id)
