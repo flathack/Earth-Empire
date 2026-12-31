@@ -18,6 +18,7 @@ try{
       return data
     }
     window.started=[]
+    window.stopped=[]
     window.AudioContext=class extends AudioContext{
       createMediaElementSource(media){
         window.track=media
@@ -31,6 +32,8 @@ try{
       createBufferSource(){
         const source=super.createBufferSource(),start=source.start.bind(source)
         source.start=(...args)=>{window.started.push(names.get(source.buffer));start(...args)}
+        const stop=source.stop.bind(source)
+        source.stop=(...args)=>{window.stopped.push(names.get(source.buffer));stop(...args)}
         return source
       }
     }
@@ -58,5 +61,44 @@ try{
   await page.check('#sound-mute')
   await page.waitForFunction(()=>window.track.paused)
   console.log(await page.evaluate(()=>window.started))
+  // Exercise the real decoder and mixer without waiting for a full match
+  // to unlock every role. Keep partial private packs supported.
+  await page.route('**/main.js',route=>route.fulfill({contentType:'text/javascript',body:`
+    import {gameAudio} from '/audio.js'
+    import {t} from '/language.js'
+    localStorage.setItem('earth.audio.v1',JSON.stringify({voice:100,captions:true}))
+    window.mixer=gameAudio(t,()=>({x:0,z:0,distance:20,yaw:0}))
+    window.hit=(tick,hp)=>mixer.sync({tick,entities:[{owner:0,id:1,x:1,z:0,hp}]},0)
+    window.hit(1,100)
+  `}))
+  await page.reload()
+  await page.waitForFunction(()=>!!window.mixer)
+  await page.keyboard.press('a')
+  await page.waitForFunction(()=>window.track?.currentTime>.1)
+  const replies=await page.evaluate(async voices=>{
+    const checked=new Set()
+    for(const [key,names] of Object.entries(voices)){
+      const [type,period,action]=key.split('-')
+      for(const name of names){
+        const index=window.started.length
+        await window.mixer.respond(action,type,[0,1,8,15][period])
+        if(window.started[index]!=='/effects/'+name+'.wav')throw Error(key+' '+name)
+        checked.add(name)
+      }
+    }
+    const last=window.started.at(-1)
+    window.hit(2,90)
+    const count=window.started.length
+    await window.mixer.respond('select','villager',1)
+    return {checked:checked.size,interrupted:window.stopped.at(-1)===last,
+      alarm:window.started.some(path=>path?.endsWith('-alarm.ogg')),blocked:window.started.length===count}
+  },pack.voices)
+  assert.deepEqual(replies,{checked:new Set(Object.values(pack.voices).flat()).size,
+    interrupted:true,alarm:true,blocked:true})
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  await page.waitForFunction(()=>window.track.paused)
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await page.waitForFunction(()=>!window.track.paused)
+  console.log(replies)
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

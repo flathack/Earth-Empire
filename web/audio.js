@@ -61,7 +61,7 @@ export function gameAudio(t,listener){
       source.start()
     }catch{clips.delete(name)}
   }
-  let captionTimer,reportAt=-Infinity,voiceSource,voicePending
+  let captionTimer,reportAt=-Infinity,reportPriority=0,voiceSource,voicePending
   const enabled=()=>gesture&&playing&&focused&&!document.hidden
   function stopVoice(){
     voicePending=null
@@ -141,18 +141,23 @@ export function gameAudio(t,listener){
     return bank
   }
   function report(kind){
-    if(!enabled()||performance.now()-reportAt<2200)return
-    if(!current.captions&&(current.mute||!current.voice))return
-    const text=t(captions[kind])
+    // A routine subtitle must never hide an attack or a spoken completion.
+    const priority=kind==='alarm'?2:kind==='complete'?1:0
+    const now=performance.now()
+    if(!enabled()||(now-reportAt<2200&&priority<=reportPriority))return
+    if(!current.captions&&(!priority||current.mute||!current.voice))return
     if(current.captions){
       clearCaption()
       const area=$('controls').open?'sound-preview':'sound-caption'
-      $(area).textContent=text
+      $(area).textContent=t(captions[kind])
       captionTimer=setTimeout(clearCaption,2000)
     }
-    const spoken=kind==='alarm'||kind==='complete'
-    if(spoken&&!current.mute&&current.voice)playVoice(kind)
-    if(current.captions||spoken)reportAt=performance.now()
+    reportAt=now
+    reportPriority=priority
+    if(priority&&!current.mute&&current.voice){
+      if(kind==='alarm')stopVoice()
+      playVoice(kind)
+    }
   }
   function sourceFor(kind){
     const source=ctx.createBufferSource()

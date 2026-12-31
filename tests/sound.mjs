@@ -125,9 +125,10 @@ async function run(lang){
   await page.route('**/main.js',route=>route.fulfill({contentType:'text/javascript',body:`
     import {gameAudio} from '/audio.js'
     import {t} from '/language.js'
-    localStorage.setItem('earth.audio.v1',JSON.stringify({captions:true,music:0,ambient:0}))
+    localStorage.setItem('earth.audio.v1',JSON.stringify({captions:true,music:0,ambient:0,voice:100}))
     const mixer=gameAudio(t,()=>({x:0,z:0,distance:20,yaw:0}))
     window.flight=(tick,x,shot)=>mixer.sync({tick,entities:[],aircraft:[{owner:1,id:0,x,z:0,hp:425,shot}]},0)
+    window.site=(tick,buildLeft,hp)=>mixer.sync({tick,entities:[{owner:0,id:1,x:1,z:0,buildLeft,hp}]},0)
     window.flight(8,3)
   `}))
   await page.reload()
@@ -145,6 +146,23 @@ async function run(lang){
   const effects=await page.evaluate(()=>window.starts.slice(2))
   assert.equal(effects.length,2)
   assert.ok(Math.abs(effects[0]-1)<.02&&Math.abs(effects[1]-.34)<.02)
+  // Three notices inside one cooldown. Construction takes priority over
+  // incidental noise, then the attack warning interrupts the announcement.
+  const notices=await page.evaluate(()=>{
+    const text=()=>document.querySelector('#sound-caption').textContent
+    window.site(11,1,100)
+    window.site(12,0,100)
+    const built=text(),before=window.starts.length
+    window.site(13,0,90)
+    const warned=text(),after=window.starts.length
+    window.site(14,0,80)
+    return {built,warned,starts:after-before,repeats:window.starts.length-after}
+  })
+  assert.deepEqual(notices,{
+    built:lang==='de'?'Gebäude fertig.':'Building complete.',
+    warned:lang==='de'?'Wir werden angegriffen!':'We are under attack!',
+    starts:2,repeats:0
+  })
   assert.deepEqual(errors,[])
   console.log({lang,chromium:browser.version(),rms,starts:count})
   await page.close()
