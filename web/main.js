@@ -185,6 +185,7 @@ const errors={
   hold:lang==='de'?'Transport anhalten und freie Plätze prüfen':'Stop the transport and check available slots',
   towerReach:lang==='de'?'Freie Fläche bis 4 m vom Turm wählen':'Choose clear ground within 4 m of the tower',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
+  fishingBerth:'Kein Fischerboot-Liegeplatz an diesem Hafen',
   berth:'Kein Motorboot-Liegeplatz an diesem Hafen',
   hunterBerth:'Kein Platz für ein U-Boot an dieser Werft',
   warshipBerth:'Kein Kriegsschiffliegeplatz an diesem Hafen',
@@ -398,7 +399,7 @@ function beginBuild(kind){
   building=kind
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   scene.preview(kind==='settlement'?foundation(game,player):kind,player,
-    kind==='dock'?limited=>notice(limited?'Hafen baubar · Kein Liegeplatz für Motorboote':shore,0):undefined)
+    kind==='dock'?limited=>notice(limited?(game.fishing>=6?'Hafen baubar · Kein Liegeplatz für Fischerboote':'Hafen baubar · Kein Liegeplatz für Motorboote'):shore,0):undefined)
   if(kind==='navalYard'&&game.submarines===4)return notice(lang==='de'?
     'Ufer anklicken · Der äußere Kreis zeigt den Wendeplatz im Wasser':
     'Click the shore · The outer circle shows turning room in the water',0)

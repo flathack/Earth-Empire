@@ -660,7 +660,7 @@ export function checkSave(data){
       throw new IncompatibleSave('Unbekannte Marineversion')
     if(snapshot.transport===6&&(snapshot.scenario||!isGenerated(snapshot.settings)||!hasWater(snapshot.settings)))
       throw new IncompatibleSave('Unbekannte Transportversion')
-    if(snapshot.fishing>=2&&(snapshot.scenario||!isGenerated(snapshot.settings)||!hasWater(snapshot.settings)||snapshot.settings.endEpoch<11))
+    if(snapshot.fishing>=2&&(snapshot.scenario||!isGenerated(snapshot.settings)||!hasWater(snapshot.settings)||snapshot.fishing<6&&snapshot.settings.endEpoch<11))
       throw new IncompatibleSave('Unbekannte Fischfangversion')
     if(!validAirfields(snapshot))throw new IncompatibleSave('Ungültiger Flugplatz')
     if(!validYards(snapshot)||!validHunters(snapshot))throw new IncompatibleSave('Ungültige Marinewerft')

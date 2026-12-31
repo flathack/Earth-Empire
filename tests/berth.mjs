@@ -31,7 +31,7 @@ const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 try{
   await page.goto(origin+'/?room=berth-'+profile+'-'+Date.now()+'&lang='+lang+'&profile='+profile+'&stock=deathmatch&startEpoch=13&mapType=generated&terrainKind=4&mapSize=0&seed=44&frameProbe=1&speed=2')
   await wait(()=>game?.tick>0)
-  assert.equal(game.fishing,5)
+  assert.equal(game.fishing,6)
   const snap=name=>page.screenshot({path:'build/berth-'+profile+'-'+name+'.jpg',quality:94})
   await page.locator('#idle').click()
   await page.locator('button[data-command="dock"]').click()
@@ -81,14 +81,15 @@ try{
   await page.mouse.click(...start)
   const button=page.locator('button[data-command="boat"]')
   await snap('selected')
-  assert.ok(await button.isEnabled({timeout:3000}))
+  await page.locator('button[data-command="boat"][data-blocked="fishingBerth"]').waitFor({timeout:4000})
+  assert.ok(await button.isDisabled())
   for(let level=1;level<=3;level++){
     await send({type:'upgrade',ids:[own('dock').id],kind:'boat'})
     await wait(()=>game.players[0].boatLevel===level)
   }
-  await page.locator('button[data-command="boat"][data-blocked="berth"]').waitFor({timeout:4000})
+  await page.locator('button[data-command="boat"][data-blocked="fishingBerth"]').waitFor({timeout:4000})
   assert.ok(await button.isDisabled())
-  assert.match(await button.getAttribute('title'),lang==='de'?/Kein Motorboot-Liegeplatz/:/No motorboat berth/)
+  assert.match(await button.getAttribute('title'),lang==='de'?/Kein Fischerboot-Liegeplatz/:/No fishing boat berth/)
   await snap('blocked')
   assert.deepEqual(errors,[])
   console.log(profile,'OK')

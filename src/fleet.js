@@ -51,7 +51,7 @@ export function refitFleet(game,owner,tag=finish.fleet){
       ship.level=level
       // The first motor refit changes the required clearance mid-voyage.
       const order=ship.order
-      if(level===3&&game.fishing>=3&&order){
+      if(level===3&&game.fishing>=3&&game.fishing<6&&order){
         if(order.type==='move'){
           if(marineCommand([ship],order,null,game.settings,game))ship.order=null
         }else{

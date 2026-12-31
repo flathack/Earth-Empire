@@ -59,6 +59,10 @@ export function lacksMotorBerth(game,site,owner=site.owner){
 export function motorOrderBlock(game,owner,site,upgrade){
   if(!(game.fishing>=4))return
   const level=game.players[owner].boatLevel??0
+  if(game.fishing>=6){
+    if(!upgrade&&lacksMotorBerth(game,site))return 'fishingBerth'
+    return
+  }
   if(level<2)return
   const queued=(dock,kind)=>dock.owner===owner&&dock.type==='dock'&&dock.queue?.some(job=>job.kind===kind)
   if(upgrade){

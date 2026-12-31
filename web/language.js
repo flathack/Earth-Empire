@@ -36,6 +36,8 @@ const english={
   'Kein Platz für ein U-Boot an dieser Werft':'No submarine berth at this yard',
   'Kein Kriegsschiffliegeplatz an diesem Hafen':'No warship berth at this dock',
   'Kein Transportliegeplatz an diesem Hafen':'No transport berth at this dock',
+  'Kein Fischerboot-Liegeplatz an diesem Hafen':'No fishing boat berth at this dock',
+  'Hafen baubar · Kein Liegeplatz für Fischerboote':'Dock can be built · No berth for fishing boats',
   'Kein Motorboot-Liegeplatz an diesem Hafen':'No motorboat berth at this dock',
   'Zuerst Fischerboote an Häfen ohne Motorboot-Liegeplatz fertigstellen oder abbrechen':'Finish or cancel fishing boats at docks without a motorboat berth first',
   'Hafen baubar · Kein Liegeplatz für Motorboote':'Dock can be built · No berth for motorboats',

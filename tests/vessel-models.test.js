@@ -138,3 +138,25 @@ test('rocking motor launches fit alongside either straight river quay',()=>{
     }
   }
 })
+
+test('all fishing rigs fit the shared coastal lane through a rocking cycle',()=>{
+  const point=new T.Vector3()
+  for(const [level,epoch] of [[0,2],[1,4],[2,8],[3,11],[3,12],[4,13]]){
+    const node=fishingModel('boat',0x4398cc,false,level,epoch)
+    let turn=0,beam=0
+    for(let i=0;i<32;i++){
+      fishingPose(node,{type:'boat',id:10},i*.25)
+      node.updateMatrixWorld(true)
+      node.traverseVisible(mesh=>{
+        if(!mesh.isMesh)return
+        for(let j=0;j<mesh.geometry.attributes.position.count;j++){
+          mesh.getVertexPosition(j,point).applyMatrix4(mesh.matrixWorld)
+          turn=Math.max(turn,Math.hypot(point.x,point.z))
+          beam=Math.max(beam,Math.abs(point.x))
+        }
+      })
+    }
+    assert.ok(turn>1.4&&turn<=1.66,level+' turn '+turn)
+    assert.ok(beam>.4&&beam<=.67,level+' beam '+beam)
+  }
+})

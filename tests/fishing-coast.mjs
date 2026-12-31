@@ -30,6 +30,7 @@ const own=type=>game?.entities.find(e=>e.type===type&&e.owner===0)
 const boat=()=>own('boat')
 const food=()=>game.players[0].food
 const motor=process.env.MOTOR_PROFILE
+const rank=Number(process.env.BOAT_LEVEL??3)
 const profile=motor||'AoC'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 try{
@@ -41,8 +42,8 @@ try{
   await wait(()=>own('dock')?.buildLeft===0)
   const dock=own('dock').id
   if(motor){
-    assert.equal(game.fishing,5)
-    for(let level=1;level<=3;level++){
+    assert.equal(game.fishing,6)
+    for(let level=1;level<=rank;level++){
       await send({type:'upgrade',ids:[dock],kind:'boat'})
       await wait(()=>game.players[0].boatLevel===level)
     }
@@ -51,7 +52,7 @@ try{
   await wait(()=>boat())
   const initial=food()
   if(motor){
-    assert.equal(boat().level,3)
+    assert.equal(boat().level??0,rank)
     assert.ok(Math.abs(boat().x+47.49)<1e-8)
   }
   const {id,hp}=game.entities.find(e=>e.type==='fish')

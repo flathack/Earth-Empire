@@ -119,7 +119,7 @@ export function createGame(count=2,input,scenario) {
       game.shoreSites=1
       game.transport=6
       game.navy=3
-      if(settings.endEpoch>=11)game.fishing=5
+      game.fishing=6
     }
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=continentalAirfield(settings)?4:isGenerated(settings)?3:2

@@ -10,6 +10,13 @@ use crate::{
     terrain::Terrain,
 };
 
+// Revision 6 reserves the same envelope for oars, sails and motors.
+// Earlier saves gain clearance only with the first engine refit.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fishing_lane(revision: u32, level: u32) -> bool {
+    revision >= 6 || (revision >= 2 && level >= 3)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Target {
     School(Point, u32),
@@ -108,7 +115,7 @@ impl Trip {
         revision: u32,
         piers: &[Obstacle],
     ) -> Step {
-        let motor = revision >= 3 && self.level >= 3 && map.is_some();
+        let motor = revision >= 3 && fishing_lane(revision, self.level) && map.is_some();
         let mut step = Step {
             position: self.position,
             route: RouteChange::Keep,
@@ -229,9 +236,14 @@ mod wasm {
             route,
         };
         let advance = |terrain: Option<&Terrain>| {
-            crate::terrain::wasm::with_piers(revision >= 5 && level >= 3, |piers| {
-                DOCKS.with_borrow(|docks| trip.tick_among(terrain, target, docks, revision, piers))
-            })
+            crate::terrain::wasm::with_piers(
+                revision >= 5 && fishing_lane(revision, level),
+                |piers| {
+                    DOCKS.with_borrow(|docks| {
+                        trip.tick_among(terrain, target, docks, revision, piers)
+                    })
+                },
+            )
         };
         let step = if coastal {
             let Some(step) = crate::terrain::wasm::with_land(|map| advance(Some(map))) else {
@@ -270,6 +282,36 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn early_hulls_gain_turn_clearance_only_in_new_matches() {
+        for level in 0..=4 {
+            assert!(fishing_lane(6, level));
+            assert!(!fishing_lane(1, level));
+            for revision in 2..=5 {
+                assert_eq!(fishing_lane(revision, level), level >= 3);
+            }
+        }
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let dock = [-52.65, 4.78];
+        let mut piers = vec![];
+        map.pier_obstacles(dock, &mut piers);
+        let berth = map.berth_among(dock, &piers).unwrap();
+        for level in 0..=4 {
+            let mut trip = boat();
+            trip.level = level;
+            trip.position = berth;
+            trip.load = 7;
+            let turn = trip.tick_among(Some(&map), Target::Unload(dock), &[], 6, &piers);
+            assert_eq!(
+                turn.work,
+                Work::Deliver {
+                    food: 7,
+                    resume: false
+                }
+            );
+        }
+    }
+
     fn boat() -> Trip {
         Trip {
             position: [20., 1.4],

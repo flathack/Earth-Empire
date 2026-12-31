@@ -9,7 +9,7 @@ export const sameReach=(a,b,s)=>isGenerated(s)?!!b&&terrainPath(s,a,b,true)!==nu
 const water=({x,z},s)=>Number.isFinite(x)&&Number.isFinite(z)&&boatPoint(s,x,z)
 const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel.dock_exit(dock.z)})
 
-const motor=boat=>boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter
+const protectedHull=(boat,revision)=>!boat.transport&&!boat.warRaft&&!boat.hunter&&kernel.fishing_lane(revision,boat.level??0)
 
 export function marineCommand(boats,cmd,target,s,game={entities:[]}){
   const {fishing:revision=1,transport,navy,submarines}=game
@@ -37,7 +37,7 @@ export function marineCommand(boats,cmd,target,s,game={entities:[]}){
       const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,x,z,boat.ocean?2:boat.hunter))
       if(!path)return 'water'
       Object.assign(order,{portX:x,portZ:z,path})
-    }else if(revision>=(moving?2:3)&&isGenerated(s)&&motor(boat)){
+    }else if(revision>=(moving?2:3)&&isGenerated(s)&&protectedHull(boat,revision)){
       worldSize(s)
       if(revision>=5)supplyPiers(game,boat.owner)
       const path=readTerrainPath(moving?kernel.terrain_motor_path(boat.x,boat.z,x,z,revision>=5):
@@ -123,7 +123,7 @@ function supplyDocks(game,boat,needed){
 
 export function fish(game,boat,byId){
   const order=boat.order
-  const guarded=game.fishing>=5&&motor(boat)
+  const guarded=game.fishing>=5&&protectedHull(boat,game.fishing)
   if(guarded){worldSize(game.settings);supplyPiers(game,boat.owner)}
   if(order.type==='move'){
     if(guarded){
