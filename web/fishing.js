@@ -3,6 +3,7 @@ import {frigate,frigatePose} from './frigate-model.js'
 import {warRaft,raftPose} from './war-raft.js'
 import {boatTier} from './model-key.js'
 import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
 import {hull} from './skiff.js'
@@ -230,6 +231,72 @@ function pennant(w,team,x,y,z,length,height){
   w.add(g,team,stripe)
 }
 
+// Motor refits share the skiff's 0.68 scale. Build the cockpit around a
+// seated operator, keeping the deck clear between the seat and the wheel.
+function helm(w,team,digital){
+  const trim=digital?0xced4cb:0x687366,steel=0x45535b,dark=0x233035
+  const box=(x,y,z,a,b,c,color)=>w.add(new T.BoxGeometry(a,b,c).translate(x,y,z),color,stripe)
+  const pad=(x,y,z,a,b,c,r,color)=>w.add(new RoundedBoxGeometry(a,b,c,1,r).translate(x,y,z),color,stripe)
+  const bar=(a,b,r,color=steel)=>w.spar(a,b,r,color,stripe)
+  w.add(new T.BoxGeometry(2.52,.07,.82).translate(-.1,.405,0),digital?0x899691:0x825c3b)
+  // Seat, pedestal and backrest.
+  box(-.67,.47,0,.46,.06,.48,steel)
+  bar([-.67,.47,0],[-.67,1,0],.09)
+  pad(-.67,1.015,0,.58,.11,.68,.048,digital?dark:0xa87541)
+  pad(-1,1.31,0,.09,.69,.68,.04,trim)
+  pad(-.94,1.38,0,.06,.48,.64,.029,digital?dark:0xa87541)
+  box(-1.05,1.51,0,.02,.12,.66,team)
+  for(const s of [-1,1]){
+    bar([-.96,.99,s*.33],[-.96,1.39,s*.33],.016)
+    bar([-.96,.99,s*.33],[-.5,.99,s*.33],.016)
+    bar([-.64,.51,s*.16],[-.64,.95,s*.16],.013)
+    bar([-.67,.51,0],[-.64,.51,s*.16],.013)
+    bar([-.67,.95,0],[-.64,.95,s*.16],.013)
+  }
+  // Slender footwell, dashboard and a 34 cm steering wheel.
+  pad(.55,.95,0,.31,1.02,.62,.06,trim)
+  pad(.51,1.54,0,.44,.22,.74,.046,trim)
+  box(.28,1.54,0,.03,.19,.68,dark)
+  box(.74,1.49,0,.025,.12,.7,team)
+  for(const s of [-1,1]){
+    bar([.278,1.55,s*.21],[.255,1.55,s*.21],.07,0xd7d0bc)
+    bar([.25,1.55,s*.21],[.25,1.59,s*.24],.007,dark)
+    for(let i=0;i<4;i++)box(.548,1.03+.064*i,s*.311,.17,.028,.012,dark)
+  }
+  bar([.31,1.56,0],[.12,1.61,0],.046)
+  w.add(new T.TorusGeometry(.23,.021,6,24).rotateY(PI/2).translate(.12,1.61,0),digital?dark:oak,stripe)
+  for(let i=0;i<3;i++){
+    const a=2*PI*i/3
+    bar([.12,1.61,0],[.12,1.61-.23*cos(a),.23*sin(a)],.014)
+  }
+  bar([.41,1.28,.35],[.31,1.56,.39],.02)
+  w.add(new T.SphereGeometry(.052,8,6).translate(.31,1.56,.39),0xb24630,stripe)
+  if(digital){
+    box(.48,1.76,0,.09,.24,.46,dark)
+    box(.43,1.76,0,.018,.2,.4,0x538e97)
+    bar([-1.28,1.57,.34],[-1.28,1.57,.42],.03)
+    for(const s of [-1,1]){
+      bar([-1.26,.43,s*.34],[-1.28,2.37,s*.34],.033,trim)
+      box(-1.82,.42,s*.25,.3,.33,.21,dark)
+      box(-1.63,.42,s*.25,.14,.1,.19,steel)
+      bar([.83,.41,s*.4],[.85,.85,s*.37],.019)
+      bar([.85,.85,s*.37],[1.53,.52,s*.22],.019)
+    }
+    box(-1.28,2.37,0,.13,.09,.82,trim)
+    bar([-1.28,2.4,0],[-1.28,2.61,0],.05)
+    box(-1.28,2.64,0,.1,.07,.76,trim)
+    w.add(new T.TorusGeometry(.307,.065,8,24).translate(-1.28,1.22,.42),0xe86a29,stripe)
+    pennant(w,team,-1.28,2.36,0,.36,.19)
+  }else{
+    bar([-1.24,.42,-.22],[-1.24,1.84,-.22],.094)
+    bar([-1.24,1.68,-.22],[-1.24,1.78,-.22],.103,team)
+    bar([.68,1.6,0],[.68,2.04,0],.022)
+    pennant(w,team,.68,2.02,0,.3,.17)
+    box(.99,.615,0,.4,.35,.55,oak)
+    for(const s of [-1,1])box(.99,.616,s*.18,.41,.36,.04,steel)
+  }
+}
+
 function vessel(team,transport,level=0,style=0){
   keel??=hull()
   const w=workshop(style)
@@ -306,53 +373,7 @@ function vessel(team,transport,level=0,style=0){
     w.add(new T.CylinderGeometry(.035,.045,.16,8).translate(-1.75,.88,0),0x4a3829)
     w.add(new T.SphereGeometry(.045,8,6).translate(-1.75,.97,0),0xffd27a,stripe)
   }
-  if(tier===3){
-    // A compact WWII motor boat: wheelhouse, funnel, crates and no sail.
-    w.add(new T.BoxGeometry(1.42,.06,.78).translate(-.42,.385,0),0x7b6a52)
-    w.add(new T.BoxGeometry(.72,.48,.58).translate(-.55,.64,0),0x5f6d66)
-    w.add(new T.BoxGeometry(.82,.055,.66).translate(-.55,.905,0),0x495452)
-    w.add(new T.BoxGeometry(.025,.16,.42).translate(-.182,.69,0),0x26393b,stripe)
-    for(const side of [-1,1]){
-      w.add(new T.BoxGeometry(.26,.14,.025).translate(-.55,.69,side*.297),0x26393b,stripe)
-      w.add(new T.BoxGeometry(.66,.07,.022).translate(-.55,.825,side*.306),team,stripe)
-    }
-    w.add(new T.CylinderGeometry(.082,.105,.61,10).translate(-1.04,1.12,0),0x3d4547)
-    w.add(new T.CylinderGeometry(.092,.092,.07,10).translate(-1.04,1.38,0),0x22292b)
-    w.add(new T.CylinderGeometry(.102,.102,.055,10).translate(-1.04,1.3,0),team,stripe)
-    w.spar([.35,.37,0],[.32,1.35,0],.027,bark)
-    pennant(w,team,.32,1.32,0,.28,.17)
-    for(const [x,y,z,s] of [[.62,.49,0,.34],[.96,.47,.08,.27],[-.48,.47,-.32,.25]]){
-      w.add(new T.BoxGeometry(s,s*.52,s*.82).translate(x,y,z),x>.8?0x65787b:0x8a6845)
-    }
-    w.add(new T.TorusGeometry(.085,.018,6,14).rotateX(PI/2).translate(-.18,.41,0),rope)
-  }
-  if(tier===4){
-    // Digital-age trawler with a light wheelhouse, radar arch and twin outboards.
-    w.add(new T.BoxGeometry(1.5,.06,.82).translate(-.28,.385,0),0x899691)
-    w.add(new T.BoxGeometry(.94,.52,.61).translate(-.38,.66,0),0xbfc8c4)
-    w.add(new T.BoxGeometry(1.04,.055,.68).translate(-.38,.96,0),0x8d9995)
-    w.add(new T.BoxGeometry(.03,.18,.46).translate(.102,.72,0),0x24383b,stripe)
-    for(const side of [-1,1]){
-      w.add(new T.BoxGeometry(.34,.15,.025).translate(-.38,.72,side*.313),0x24383b,stripe)
-      w.add(new T.BoxGeometry(.86,.075,.024).translate(-.38,.86,side*.323),team,stripe)
-    }
-    w.spar([-.46,.96,0],[-.42,1.68,0],.022,0x59676a)
-    w.add(new T.BoxGeometry(.06,.045,.5).translate(-.43,1.52,0),0xd9dfdb)
-    w.spar([-.16,1.08,0],[-.1,1.86,0],.009,0x2e3739)
-    pennant(w,team,-.42,1.64,0,.3,.18)
-    w.add(new T.TorusGeometry(.09,.024,6,14).translate(-.38,.67,-.325),0xf07a3c)
-    for(const side of [-1,1]){
-      w.add(new T.BoxGeometry(.3,.33,.21).translate(-1.82,.42,side*.25),0x30393c)
-      w.add(new T.BoxGeometry(.14,.1,.19).translate(-1.63,.42,side*.25),0x667579)
-    }
-    for(const side of [-1,1]){
-      w.spar([.42,.38,side*.42],[.48,.69,side*.36],.017,0x7c8987)
-      w.spar([.48,.69,side*.36],[1.45,.52,side*.24],.015,0x9aa5a1)
-      w.spar([.28,.37,side*.47],[.34,.68,side*.4],.016,0x7c8987)
-      w.spar([.34,.68,side*.4],[.95,.64,side*.35],.013,0x9aa5a1)
-    }
-    w.add(new T.BoxGeometry(.38,.18,.42).translate(.58,.48,0),0x5d7d88)
-  }
+  if(tier>=3)helm(w,team,tier===4)
   const metal=(geometry,color)=>{
     w.add(geometry,color,stripe)
   }
@@ -378,12 +399,13 @@ function vessel(team,transport,level=0,style=0){
     }
     metal(new T.BoxGeometry(.34,.13,.16).translate(2.06,.34,0),0x3d4549)
   }else if(style===3){
-    // Modern hydrofoil outriggers, teal hull stripe and bow sensor mast.
+    // Motor launches leave clearance between the 1.4 m berth and 2.1 m quay.
+    const float=tier>=3?.74:1.02
     for(const side of [-1,1]){
-      metal(new T.BoxGeometry(1.52,.15,.17).translate(-.1,.21,side*1.02),0x748388)
-      metal(new T.BoxGeometry(.48,.18,.24).translate(-.78,.22,side*1.02),0x5e7076)
-      w.spar([-.05,.43,side*.55],[-.12,.25,side*.99],.032,0x748388,stripe)
-      w.spar([.78,.41,side*.52],[.58,.25,side*.99],.028,0x748388,stripe)
+      metal(new T.BoxGeometry(1.52,.15,.17).translate(-.1,.21,side*float),0x748388)
+      metal(new T.BoxGeometry(.48,.18,.24).translate(-.78,.22,side*float),0x5e7076)
+      w.spar([-.05,.43,side*.55],[-.12,.25,side*(float-.03)],.032,0x748388,stripe)
+      w.spar([.78,.41,side*.52],[.58,.25,side*(float-.03)],.028,0x748388,stripe)
       metal(new T.BoxGeometry(1.72,.055,.035).translate(-.06,.47,side*.57),0x4f7f8c)
     }
     w.spar([1.28,.37,0],[1.18,1.42,0],.025,0x59676a,stripe)

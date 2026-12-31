@@ -23,6 +23,7 @@ try{
     assert.equal(await page.locator('main button').count(),count)
     for(const [mode,group,base,total,note,first=0] of [
       ['live','Schiffe','hunter-',3,/Wasserlinie/],
+      ['live','Schiffe','boat-refit-3-s',2,/Sitzbreite 46 cm.*Lenkrad 34 cm.*1,17 m/,2],
       ['extras','Wracks','wreck-hunter-',3,/Wasserlinie/],
       ['live','Flugzeuge','fighter-',6,/Schwerpunkt/],
       ['live','Gebäude','navalYard-s',2,/Rolltor.*1,12 × 2,16 m.*2,20 m Kopffreiheit.*Rampe/,2],

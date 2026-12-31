@@ -8425,10 +8425,10 @@
     ],
     "dimensions": [
       0.865,
-      1.188,
-      2.975
+      1.635,
+      2.983
     ],
-    "triangles": 9429
+    "triangles": 10813
   },
   {
     "id": "boat-refit-3-s3",
@@ -8453,11 +8453,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.55,
-      1.256,
+      1.17,
+      1.635,
       2.889
     ],
-    "triangles": 9073
+    "triangles": 10457
   },
   {
     "id": "boat-refit-4",
@@ -8482,11 +8482,11 @@
       "destroyed"
     ],
     "dimensions": [
-      1.55,
-      1.495,
+      1.17,
+      2.048,
       2.889
     ],
-    "triangles": 9277
+    "triangles": 11061
   },
   {
     "id": "hero-gilgamesh",

@@ -55,6 +55,7 @@ const purpose=r=>{
   if(r.shield||r.group==='Handwaffen')return 'Griffpunkt und Handabstand beibehalten. Ausrüstung abnehmbar liefern.'
   if(r.mount||r.group==='Reiter und Gespanne')return 'Sitz, Zügel und Sattel separat. Kontaktpunkte für Reiter und Boden markieren.'
   if(r.family==='person'||r.shape==='person')return 'Natürliche Anatomie. Neutralpose und bewegliche Hände, Kopf, Beine und Arme. Ausrüstung separat.'
+  if(r.base==='boat-refit-3'||r.base==='boat-refit-4')return 'Offener Steuerstand. Sitzbreite 46 cm, Sitzhöhe 43 cm über Deck. Lenkrad 34 cm Durchmesser. Höchstens 1,17 m Gesamtbreite mit Auslegern. Wasserlinie und Bug markieren. Antrieb und Ruder separat.'
   if(r.type==='boat'||r.group==='Seefahrt')return 'Wasserlinie und Bug markieren. Antrieb, Ruder und Bewaffnung separat.'
   if(['Flugzeuge','Hubschrauber'].includes(r.group))return 'Schwerpunkt und Schubrichtung markieren. Bewegliche Teile getrennt liefern.'
   if(['Gebäude','Befestigungen','Weltwunder','Infrastruktur'].includes(r.group))return 'Sockel frei platzierbar. Bauphasen und beschädigte Teile getrennt liefern.'

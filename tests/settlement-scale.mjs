@@ -13,7 +13,12 @@ const academy=Number(process.env.SCALE_ACADEMY||0)
 const grain=Number(process.env.SCALE_GRAIN||0)
 const stag=!!process.env.SCALE_STAG
 const marine=Number(process.env.SCALE_MARINE||0)
+const motors=!!process.env.SCALE_MOTORS
 const scenes={
+  motors:{
+    epoch:13,center:-2.3,distances:[26,10],suffix:'-motors',
+    positions:[[-20.6,-3.78],[-19.1,-3.76],[-16.9,-3.76],[-15.4,-3.78]],buildings:[]
+  },
   marine:{
     epoch:Math.abs(marine),center:marine>0?5.4:-4,distances:[31,13],suffix:'-marine-'+marine,
     positions:marine>0?[[-18.64,6.42],[-17.41,6.42],[-20,5.55],[-16,5.55]]:
@@ -61,14 +66,16 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-assert.ok([field,fort,yard,care,academy,grain,stag,marine].filter(Boolean).length<=1)
-const {epoch,center,distances,suffix,positions,buildings}=marine?scenes.marine:stag?scenes.stag:grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
+assert.ok([field,fort,yard,care,academy,grain,stag,marine,motors].filter(Boolean).length<=1)
+const {epoch,center,distances,suffix,positions,buildings}=motors?scenes.motors:marine?scenes.marine:stag?scenes.stag:grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
 const game=createGame(2,{profile:'AoC',startEpoch:epoch})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 for(const [i,e] of citizens.entries())[e.x,e.z]=positions[i]
 game.entities=[...citizens]
+if(motors)for(const level of [3,4])game.entities.push({type:'boat',owner:0,id:300+level,
+  x:level===3?-19.85:-16.15,z:-1.4,hp:100,maxHp:100,level,facing:Math.PI/2})
 if(stag)game.entities.push({type:'deer',owner:-1,id:-2,x:-18.64,z:12,hp:12,maxHp:12,facing:1.04})
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)

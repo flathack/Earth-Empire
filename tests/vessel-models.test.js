@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {fishingModel,fishingPose} from '../web/fishing.js'
+import {fishingModel,fishingPose,dockPose} from '../web/fishing.js'
 import {modelLevel,needsModelRebuild} from '../web/model-key.js'
 
 function digest(model){
@@ -95,4 +95,46 @@ test('boat refits rebuild only the affected scene node and replay jumps restore 
   assert.equal(needsModelRebuild(node,{owner:1,type:'boat',level:1}),true)
   assert.equal(needsModelRebuild(node,{owner:0,type:'boat',level:1,unit:'x'}),true)
   assert.equal(needsModelRebuild(node,{owner:0,type:'dock'}),true)
+})
+
+test('motor launches have adult seats, reachable steering wheels and open headroom',()=>{
+  for(const [level,epoch] of [[3,11],[3,12],[4,13]]){
+    const node=fishingModel('boat',0x4398cc,false,level,epoch)
+    node.updateMatrixWorld(true)
+    const top=(lateral,longitudinal)=>2-new T.Raycaster(
+      new T.Vector3(lateral,2,longitudinal),new T.Vector3(0,-1,0)).intersectObject(node)[0].distance
+    const floor=top(.14,-.07)
+    assert.ok(Math.abs(floor-.2992)<1e-4)
+    for(const side of [-.22,0,.22])for(const z of [-.58,-.34]){
+      const seat=top(side,z)
+      assert.ok(Math.abs(seat-floor-(side===0?.428:.420))<.002,JSON.stringify({side,z,seat,floor}))
+    }
+    const wheel=new T.Raycaster(new T.Vector3(0,floor+.8,-.45),new T.Vector3(0,0,1))
+    const reach=wheel.intersectObject(node)[0].distance
+    assert.ok(reach>.46&&reach<.55)
+  }
+})
+
+test('rocking motor launches fit alongside either straight river quay',()=>{
+  for(const [level,epoch] of [[3,11],[3,12],[4,13]]){
+    const node=fishingModel('boat',0x4398cc,false,level,epoch)
+    node.rotation.y=Math.PI/2
+    for(const bank of [-1,1]){
+      const dock=fishingModel('dock',0x4398cc,false,0,epoch)
+      let edge=Infinity
+      for(let i=0;i<=17;i++){
+        dock.position.z=bank*(3.8+i/10)
+        dockPose(dock,dock.position.z)
+        const quay=new T.Box3().setFromObject(dock,true)
+        edge=Math.min(edge,bank>0?quay.min.z:-quay.max.z)
+      }
+      assert.ok(edge>=2&&edge<2.11)
+      node.position.z=bank*1.4
+      for(let i=0;i<32;i++){
+        fishingPose(node,{type:'boat',id:10},i*.25)
+        const box=new T.Box3().setFromObject(node,true)
+        assert.ok(Math.max(-box.min.z,box.max.z)<edge-.01)
+      }
+    }
+  }
 })
