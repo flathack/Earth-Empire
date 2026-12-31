@@ -1,5 +1,6 @@
 //! Strategist line, sharing the warrior succession rules since heroes v3.
 //! The field treatment cadence is provisional for Flusswacht.
+pub mod actions;
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn strategist_stat(epoch: u32, field: u32) -> u32 {
     let (object, hp, attack, shock, pierce) = match epoch {
