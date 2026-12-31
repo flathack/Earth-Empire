@@ -193,3 +193,11 @@ In AoC ist die Tempelforschung ab Version 2 erweitert. Epoche XV ergänzt zwei S
 Verletzte behalten ihren relativen Gesundheitszustand. Neue Einheiten übernehmen die maximale Gesundheit. Die TP setzen die bisherigen Schritte fort. Der zusätzliche Aufladungswert wird einmal pro zehn Takte angewendet. Kontrollierte Vergleichspartien zur Berechnung und zum Zeitintervall sowie die Integration der Priestertürme bleiben unter [#162](https://github.com/flathack/Earth-Empire/issues/162) offen.
 
 `GPU=1 node tests/space-temple.mjs` prüft beide Käufe und die Wiederverbindung auf Deutsch und Englisch gegen Docker. `tests/ward-restart.mjs` unterbricht jeden Auftrag mit einem Serverneustart.
+
+### Restzeit während Standhaftigkeit IV
+
+In AoC XV berücksichtigt die Anzeige für den ausgewählten Propheten bereits eine laufende Forschung von Standhaftigkeit IV. Bei gleichzeitigem Abschluss und Energieimpuls gelten schon drei Energiepunkte. Vorherige Forschungsaufträge im selben Tempel zählen zur Wartezeit. Steht eine Ausbildung davor, kann ein blockierter Ausgang sie verzögern. In diesem Fall rechnet die Anzeige bis zum Ende der Ausbildung mit der bisherigen Rate. Bei Abbruch oder Verlust des Tempels wird die Prognose mit dem nächsten Spielzustand aktualisiert. Die Simulation und die gespeicherten Regeln bleiben unverändert.
+
+Der [kontrollierte Durchlauf](../tests/faith.test.js) beginnt auf einem vollen Sekundentakt in Epoche XV. Ein Priester mit 71 von 140 TP und ein Prophet mit 98 von 195 TP erhalten nacheinander Fasten V und Standhaftigkeit IV. Nach 60 Takten haben sie 77 von 150 und 106 von 210 TP. Der Prophet beginnt mit leerem Vorrat und hat nach fünf Impulsen zu zwei und einem zu drei Punkten 13 Energie. Die Anzeige stimmt über alle 350 Takte bis zur vollständigen Aufladung. Der Spielstand unmittelbar vor dem zweiten Abschluss und das Replay ergeben die gleichen Prüfsummen wie der fortlaufende Versuch.
+
+Nach `npm run build:kernel` mit `node --test tests/faith.test.js` wiederholen. Der [Browsertest](../tests/fortitude.mjs) löst in einer eigenen Partie den Vulkan aus und prüft auf Deutsch und Englisch die Restzeit mit und ohne laufende Forschung. Mit dem Spielserver auf Port 8080 über `GPU=1 node tests/fortitude.mjs` starten. Diese Vergleichswerte gelten für die Projektregeln. Die Originalmessung bleibt offen.

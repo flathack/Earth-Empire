@@ -198,8 +198,29 @@ pub extern "C" fn invocation_wait(
     tick: u32,
     kind: u32,
 ) -> u32 {
+    invocation_wait_with_research(power, rank, cooldown, tick, kind, 0)
+}
+
+/// Fortitude IV completes before the energy pulse in the same tick.
+/// A zero delay means that no completion is currently predictable.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn invocation_wait_with_research(
+    power: u32,
+    rank: u32,
+    cooldown: u32,
+    tick: u32,
+    kind: u32,
+    research_left: u32,
+) -> u32 {
     let missing = disaster_stat(kind, 0).saturating_sub(power);
-    let pulses = missing.div_ceil(faith_regenerate(0, rank));
+    let rate = faith_regenerate(0, rank);
+    let mut pulses = missing.div_ceil(rate);
+    if research_left > 0 && rank == 3 {
+        let before = (research_left - 1).saturating_add(tick % 10) / 10;
+        if before < pulses {
+            pulses = before + (missing - before * rate).div_ceil(faith_regenerate(0, 4));
+        }
+    }
     cooldown.max((pulses * 10).saturating_sub(tick % 10))
 }
 
@@ -422,6 +443,28 @@ mod tests {
                             assert_eq!(invocation_wait(power, rank, cooldown, tick, kind), elapsed);
                         }
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fortitude_completion_on_a_pulse_uses_the_new_rate() {
+        for phase in 0..10 {
+            for left in 1..=60 {
+                for power in [0, 38, 40, 69, 98, 100] {
+                    let mut energy = power;
+                    let mut elapsed = 0;
+                    while energy < 100 || elapsed < 12 {
+                        elapsed += 1;
+                        if (phase + elapsed) % 10 == 0 {
+                            energy = faith_regenerate(energy, if elapsed < left { 3 } else { 4 });
+                        }
+                    }
+                    assert_eq!(
+                        invocation_wait_with_research(power, 3, 12, phase, 3, left),
+                        elapsed
+                    );
                 }
             }
         }
