@@ -260,9 +260,15 @@ Der Archivtest prüft je Profil elf Bau- und Kampfeinträge sowie zehn Aufwertun
 
 Die Einstellung gilt serverweit, auch nach Wiederbeitritt. Bau, Ausbildung, Forschung, Kämpfe und Sieguhren laufen im selben Verhältnis langsamer. Solo-Tempo multipliziert diesen Wert. Kamera, Netzwerküberwachung und Eingaben bleiben davon unabhängig. Die Speicherstände enthalten weiterhin die bisherigen Spielschritte. Für das bisherige Tempo genügt ein Neustart mit `EARTH_PACE=standard`.
 
-### Lokale Effekte
+### Flussklang
 
-Optional lädt der Browser nach der ersten Eingabe ein eigenes Geräuschpaket. Nur freigegebene WAV- und MP3-Dateien in `local/effects/` ablegen. Das ganze Verzeichnis wird lokal über HTTP lesbar. Keine weiteren Dateien darin speichern. Die Datei `local/effects/index.json` enthält die gewünschten Namen, etwa `["wood","mine","food","work","ui"]` für Holzfällen, Bergbau, Nahrung, Bau und Bedienung. Dazu passen `wood.wav`, `mine.wav` usw. Die übrigen Effektnamen entsprechen den [eigenen Aufnahmen](../web/audio/README.md). Fehlende oder defekte Aufnahmen verwenden den eingebauten Ton. Bei einer einfachen Liste bleiben Musik und Atmosphäre unverändert.
+Mit beiden Compose-Dateien lädt der Browser nach der ersten Eingabe [Flussklang](../assets/flussklang/index.json). Das Paket enthält 34 Effekte, 33 deutsche Antworten und die Instrumentalstücke „Flussbogen“ und „Hügelland“. Bürger, Soldaten, Schiffe, Priester und Propheten behalten ihre jeweilige Stimme über alle Epochen. Schiffe und Propheten bestätigen Angriffe mit der allgemeinen Befehlsantwort. Die Atmosphäre und nicht ersetzte Effekte kommen aus dem Basisspiel.
+
+Alle Aufnahmen des Pakets wurden mit Sound aus eigenen Textvorgaben generiert, geschnitten und in der Lautstärke angepasst. Die fünf Stimmen sind eigenständige synthetische Stimmen. Das Paket enthält keine Aufnahmen aus der Gold Edition. Wer nur das Tempo ändern möchte, verwendet `EARTH_PACE=relaxed` mit der normalen Compose-Datei.
+
+### Eigenes Paket
+
+Mit `EARTH_AUDIO_DIR=./local/effects` vor dem folgenden Compose-Befehl ersetzt ein eigenes Paket Flussklang. Nur freigegebene WAV- und MP3-Dateien in `local/effects/` ablegen. Das ganze Verzeichnis wird lokal über HTTP lesbar. Keine weiteren Dateien darin speichern. Die Datei `local/effects/index.json` enthält die gewünschten Namen, etwa `["wood","mine","food","work","ui"]` für Holzfällen, Bergbau, Nahrung, Bau und Bedienung. Dazu passen `wood.wav`, `mine.wav` usw. Die übrigen Effektnamen entsprechen den [eigenen Aufnahmen](../web/audio/README.md). Fehlende oder defekte Aufnahmen verwenden den eingebauten Ton. Bei einer einfachen Liste bleiben Musik und Atmosphäre unverändert.
 
 ```sh
 docker compose -f compose.yaml -f compose.relaxed.yaml up -d --build --wait

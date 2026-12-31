@@ -1,0 +1,221 @@
+{
+  "tracks": [
+    "flussbogen",
+    "huegelland"
+  ],
+  "effects": [
+    "airburst",
+    "airfield",
+    "alarm",
+    "archery",
+    "barracks",
+    "building",
+    "cannon",
+    "complete",
+    "convert",
+    "disaster",
+    "dock",
+    "elephant",
+    "epoch",
+    "flyby",
+    "food",
+    "hooves",
+    "hospital",
+    "mine",
+    "oar",
+    "ram",
+    "research",
+    "siege",
+    "stable",
+    "strike",
+    "submarine",
+    "temple",
+    "torpedo",
+    "town",
+    "transport",
+    "ui",
+    "university",
+    "warship",
+    "wood",
+    "work"
+  ],
+  "voices": {
+    "villager-1-select": [
+      "villager-select-1",
+      "villager-select-2",
+      "villager-select-3"
+    ],
+    "villager-2-select": [
+      "villager-select-1",
+      "villager-select-2",
+      "villager-select-3"
+    ],
+    "villager-3-select": [
+      "villager-select-1",
+      "villager-select-2",
+      "villager-select-3"
+    ],
+    "villager-1-order": [
+      "villager-order-1",
+      "villager-order-2",
+      "villager-order-3"
+    ],
+    "villager-2-order": [
+      "villager-order-1",
+      "villager-order-2",
+      "villager-order-3"
+    ],
+    "villager-3-order": [
+      "villager-order-1",
+      "villager-order-2",
+      "villager-order-3"
+    ],
+    "villager-1-attack": [
+      "villager-attack-1"
+    ],
+    "villager-2-attack": [
+      "villager-attack-1"
+    ],
+    "villager-3-attack": [
+      "villager-attack-1"
+    ],
+    "soldier-1-select": [
+      "soldier-select-1",
+      "soldier-select-2",
+      "soldier-select-3"
+    ],
+    "soldier-2-select": [
+      "soldier-select-1",
+      "soldier-select-2",
+      "soldier-select-3"
+    ],
+    "soldier-3-select": [
+      "soldier-select-1",
+      "soldier-select-2",
+      "soldier-select-3"
+    ],
+    "soldier-1-order": [
+      "soldier-order-1",
+      "soldier-order-2",
+      "soldier-order-3"
+    ],
+    "soldier-2-order": [
+      "soldier-order-1",
+      "soldier-order-2",
+      "soldier-order-3"
+    ],
+    "soldier-3-order": [
+      "soldier-order-1",
+      "soldier-order-2",
+      "soldier-order-3"
+    ],
+    "soldier-1-attack": [
+      "soldier-attack-1",
+      "soldier-attack-2"
+    ],
+    "soldier-2-attack": [
+      "soldier-attack-1",
+      "soldier-attack-2"
+    ],
+    "soldier-3-attack": [
+      "soldier-attack-1",
+      "soldier-attack-2"
+    ],
+    "boat-1-select": [
+      "boat-select-1",
+      "boat-select-2",
+      "boat-select-3"
+    ],
+    "boat-2-select": [
+      "boat-select-1",
+      "boat-select-2",
+      "boat-select-3"
+    ],
+    "boat-3-select": [
+      "boat-select-1",
+      "boat-select-2",
+      "boat-select-3"
+    ],
+    "boat-1-order": [
+      "boat-order-1"
+    ],
+    "boat-2-order": [
+      "boat-order-1"
+    ],
+    "boat-3-order": [
+      "boat-order-1"
+    ],
+    "priest-1-select": [
+      "priest-select-1",
+      "priest-select-2",
+      "priest-select-3"
+    ],
+    "priest-2-select": [
+      "priest-select-1",
+      "priest-select-2",
+      "priest-select-3"
+    ],
+    "priest-3-select": [
+      "priest-select-1",
+      "priest-select-2",
+      "priest-select-3"
+    ],
+    "priest-1-order": [
+      "priest-order-1",
+      "priest-order-2",
+      "priest-order-3"
+    ],
+    "priest-2-order": [
+      "priest-order-1",
+      "priest-order-2",
+      "priest-order-3"
+    ],
+    "priest-3-order": [
+      "priest-order-1",
+      "priest-order-2",
+      "priest-order-3"
+    ],
+    "priest-1-attack": [
+      "priest-attack-1",
+      "priest-attack-2"
+    ],
+    "priest-2-attack": [
+      "priest-attack-1",
+      "priest-attack-2"
+    ],
+    "priest-3-attack": [
+      "priest-attack-1",
+      "priest-attack-2"
+    ],
+    "prophet-1-select": [
+      "prophet-select-1",
+      "prophet-select-2",
+      "prophet-select-3"
+    ],
+    "prophet-2-select": [
+      "prophet-select-1",
+      "prophet-select-2",
+      "prophet-select-3"
+    ],
+    "prophet-3-select": [
+      "prophet-select-1",
+      "prophet-select-2",
+      "prophet-select-3"
+    ],
+    "prophet-1-order": [
+      "prophet-order-1",
+      "prophet-order-2",
+      "prophet-order-3"
+    ],
+    "prophet-2-order": [
+      "prophet-order-1",
+      "prophet-order-2",
+      "prophet-order-3"
+    ],
+    "prophet-3-order": [
+      "prophet-order-1",
+      "prophet-order-2",
+      "prophet-order-3"
+    ]
+  }
+}
