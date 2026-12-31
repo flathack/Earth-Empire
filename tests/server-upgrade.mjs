@@ -1,16 +1,19 @@
-// Run both native hosts against the same disposable saves, never a live server.
+// Native hosts share temporary saves. Docker hosts use separate disposable volumes.
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
+import {upgradeVolumes} from './helpers/upgrade-volume.js'
 import {chromium} from 'playwright'
 import {checkSave} from '../src/saves.js'
 import {checksum,replay} from '../src/replay.js'
 
 const previous=process.env.EARTH_PREVIOUS
-assert.ok(previous,'Set EARTH_PREVIOUS to the built aviation 2 checkout')
+const previousImage=process.env.EARTH_PREVIOUS_IMAGE
+assert.ok(Boolean(previous)!==Boolean(previousImage),'Set either EARTH_PREVIOUS or EARTH_PREVIOUS_IMAGE')
+if(previousImage)assert.ok(process.env.EARTH_IMAGE,'Set EARTH_IMAGE to the new Docker build')
 const profiles=['EE','AoC']
 const root=await mkdtemp(join(tmpdir(),'earth-upgrade-'))
 
@@ -89,16 +92,19 @@ async function inspect(profile,stage){
   return data.replay.orders
 }
 
-let browser
+let browser,volumes
 try{
+  if(previousImage)volumes=upgradeVolumes(previousImage,process.env.EARTH_IMAGE)
+  const before=play=>volumes?volumes.before(root,play):serve(previous,play)
+  const resume=play=>volumes?volumes.resume(root,play):serve(process.cwd(),play)
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
   let tokens
-  await serve(previous,async origin=>{
+  await before(async origin=>{
     tokens=await Promise.all(profiles.map(profile=>play(browser,origin,profile,'before')))
   })
   const orders=await Promise.all(profiles.map(profile=>inspect(profile,'before')))
   for(const log of orders)assert.deepEqual(log.map(o=>o.cmd.type),['build','train'])
-  await serve(process.cwd(),async origin=>{
+  await resume(async origin=>{
     await Promise.all(profiles.map(async(profile,i)=>{
       await play(browser,origin,profile,'resume',tokens[i])
       await play(browser,origin,profile,'fresh')
@@ -111,9 +117,10 @@ try{
     assert.equal(log[2].seq,3)
     assert.equal(log[2].cmd.type,'dispatch')
     assert.deepEqual(await inspect(profile,'fresh'),[])
-    console.log('-',profile,'Chromium',browser.version(),'– Luftfahrt 2 fortgesetzt, Patrouille erreicht, Neustart mit 3, Replays geprüft')
+    console.log('-',profile,volumes?'Docker-Rücksicherung':'Nativ','Chromium',browser.version(),'– Luftfahrt 2 fortgesetzt, Patrouille erreicht, Neustart mit 3, Replays geprüft')
   }
 }finally{
-  await browser?.close()
-  await rm(root,{recursive:true,force:true})
+  try{await browser?.close()}finally{
+    try{volumes?.close()}finally{await rm(root,{recursive:true,force:true})}
+  }
 }

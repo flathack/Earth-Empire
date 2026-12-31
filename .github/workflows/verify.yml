@@ -76,6 +76,11 @@ jobs:
       - run: docker compose up -d --build --wait
       - run: |
           curl -fsSI http://127.0.0.1:8080/health | grep -i "x-earth-transport: rust-1"
+      - name: Restore previous Docker saves into a new volume
+        shell: bash
+        run: |
+          docker build --tag earth-upgrade:aviation2 build/previous
+          EARTH_PREVIOUS_IMAGE=earth-upgrade:aviation2 EARTH_IMAGE="$(docker compose images -q earth)" node tests/server-upgrade.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/save-restart.mjs
       - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/room-restart.mjs
       - run: EARTH_IMAGE=$(docker compose images -q earth) node tests/army-load.mjs

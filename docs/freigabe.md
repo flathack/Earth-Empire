@@ -16,7 +16,21 @@ Im aktuellen Verzeichnis anschließend `npx playwright install chromium` und `EA
 
 Lokal mit 6ac9cae und Chromium 161.0.8219.4 bestanden beide Fälle auf der Flusskarte im Deathmatch (EE XIV und AoC XV). Der alte Server speicherte nach Flugplatzbau und Ausbildungsbeginn beim regulären Stopp. Auf dem neuen Server übernahm derselbe Sitz den Auftrag mit Regel 2. Der dritte Befehl schickte den fertigen Jäger erfolgreich auf Patrouille. Neue Räume nutzten Regel 3. Alle sechs Speicherstände bestanden die Validierung und ergaben beim Nachspielen dieselbe Prüfsumme wie beim Speichern.
 
-Der Test nutzt die WebSocket-Schnittstelle im Browser. Er deckt weder die Grafikabnahme noch den Wechsel von Docker-Volumes ab.
+### Wiederherstellung im neuen Docker-Volume
+
+Der Job `river` wiederholt denselben Test mit zwei unterschiedlichen Docker-Images. Der [Docker-Test](../tests/helpers/upgrade-volume.js) erstellt zwei eigene Volumes und verwendet freie Loopback-Ports. Nach dem geordneten Stopp des alten Servers liest ein Hilfscontainer das erste Volume schreibgeschützt. Ein zweiter entpackt das Archiv in das leere Zielvolume. Der Test vergleicht die SHA-256-Prüfsummen aller JSON-Dateien vor dem Start des neuen Servers und prüft nach dem Weiterspielen erneut die Quelle. Der neue Spielserver sieht nur die Kopie.
+
+Lokal wird der alte Commit im Git-Verlauf benötigt. Nach der oben beschriebenen Installation der Node-Abhängigkeiten, des WASM-Kerns und von Chromium im aktuellen Projektordner ausführen.
+
+```sh
+git archive 7269ce40b862a86c72295212074d74eb03601596 Dockerfile .dockerignore Cargo.toml Cargo.lock crates src web package.json package-lock.json | docker build -t earth-upgrade:aviation2 -
+docker build -t earth-upgrade:current .
+EARTH_PREVIOUS_IMAGE=earth-upgrade:aviation2 EARTH_IMAGE=earth-upgrade:current node tests/server-upgrade.mjs
+```
+
+Der lokale Lauf auf dem Stand von `1d19556` mit Chromium 151.0.7922.34 bestand nativ und mit Docker für EE XIV und AoC XV. Beide Sitzungen behielten Spielerplatz und letzten Befehlszähler. Die Ausbildung aus dem alten Spielstand endete erfolgreich, der dritte Befehl schickte den Jäger auf Patrouille. Beide neuen Räume verwendeten Luftfahrtregel 3. Je Lauf stimmten sechs Spielstände mit ihren Replays überein.
+
+Die Tests verwenden die WebSocket-Schnittstelle im Browser. Sie prüfen einen geordneten Stopp und die Rücksicherung dieses Versionspaars. Ein Absturz während des Schreibens, eine Sicherung im laufenden Betrieb und die grafische Darstellung sind damit nicht geprüft. Das temporäre Archiv bleibt im Speicher und ist auf 64 MiB begrenzt.
 
 ## Browserfälle
 
