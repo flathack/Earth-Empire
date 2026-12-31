@@ -9,7 +9,13 @@ const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const field=!!process.env.SCALE_FIELD,fort=!!process.env.SCALE_FORT
 const yard=Number(process.env.SCALE_YARD||0)
 const care=Number(process.env.SCALE_CARE||0)
+const academy=Number(process.env.SCALE_ACADEMY||0)
 const scenes={
+  academy:{
+    epoch:academy,center:13.05,distances:[33,19],suffix:'-academy-'+academy,
+    positions:[[-18.64,14.04],[-17.42,14.06],[-20.16,12.7],[-15.98,12.62]],
+    buildings:[[300,'university',-18,12]]
+  },
   care:{
     epoch:care,center:13.45,distances:[33,18],suffix:'-care-'+care,
     positions:[[-20.65,13.55],[-19.35,13.4],[-16.35,14.04],[-14.8,13.67]],
@@ -37,8 +43,8 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-assert.ok([field,fort,yard,care].filter(Boolean).length<=1)
-const {epoch,center,distances,suffix,positions,buildings}=care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
+assert.ok([field,fort,yard,care,academy].filter(Boolean).length<=1)
+const {epoch,center,distances,suffix,positions,buildings}=academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
 const game=createGame(2,{profile:'AoC',startEpoch:epoch})

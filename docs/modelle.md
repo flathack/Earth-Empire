@@ -309,7 +309,7 @@ Die Aufnahmen liegen in `build/mounts/before-600-64.png` und `build/mounts/after
 
 ![Vier Epochenstile für Mauer, Tor und Wachturm](bilder/modelle/festungen-epochen.jpg)
 
-Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
+Die [Studioaufnahme](../tests/public-epochs.mjs) zeigt alle zwölf Kombinationen im selben Maßstab mit 29 Pixeln pro Meter in der Bildebene bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
 
 ## Epochenvarianten der Wohnhäuser
 
@@ -319,7 +319,7 @@ Eigene Häuser wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder
 
 ![Vier Epochenstile für die drei Hausvarianten](bilder/modelle/haeuser-epochen.jpg)
 
-Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/house-epochs.test.js](../tests/house-epochs.test.js) prüft die vier Stile, Varianten, Teamfärbung, Cache-Trennung, endliche Grenzen, Schatten und die gemeinsame Epochenzuordnung; [tests/house-epochs-live.mjs](../tests/house-epochs-live.mjs) prüft den Epochenwechsel eigener Häuser sowie die Epochenprivatsphäre fremder Häuser in beiden Profilen über die Szene. `node tests/house-epochs.mjs` erzeugt die Aufnahme unter `build/house-epochs/styles.jpg`.
+Die [Studioaufnahme](../tests/public-epochs.mjs) zeigt alle zwölf Kombinationen im selben Maßstab mit 29 Pixeln pro Meter in der Bildebene bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/house-epochs.test.js](../tests/house-epochs.test.js) prüft die vier Stile, Varianten, Teamfärbung, Cache-Trennung, endliche Grenzen, Schatten und die gemeinsame Epochenzuordnung; [tests/house-epochs-live.mjs](../tests/house-epochs-live.mjs) prüft den Epochenwechsel eigener Häuser sowie die Epochenprivatsphäre fremder Häuser in beiden Profilen über die Szene. `node tests/house-epochs.mjs` erzeugt die Aufnahme unter `build/house-epochs/styles.jpg`.
 
 ## Epochenvarianten der öffentlichen Bauten
 
@@ -329,7 +329,7 @@ Bei einem Epochenwechsel werden eigene Gebäude und die aktive Bauvorschau sofor
 
 ![Vier Epochenstile für Tempel, Hospital und Universität](bilder/modelle/oeffentliche-bauten-epochen.jpg)
 
-Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/public-epochs.test.js](../tests/public-epochs.test.js) prüft die vier Stile, endliche und geerdete Geometrie, Teamfarben, Cache-Trennung und die Bauphasen der Universität; [tests/public-epochs-live.mjs](../tests/public-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/public-epochs.mjs` erzeugt die Aufnahme unter `build/public-epochs/styles.jpg`.
+Die [Studioaufnahme](../tests/public-epochs.mjs) zeigt alle zwölf Kombinationen im selben Maßstab mit 29 Pixeln pro Meter in der Bildebene bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/public-epochs.test.js](../tests/public-epochs.test.js) prüft die vier Stile, endliche und geerdete Geometrie, Teamfarben, Cache-Trennung, [Treppen und Kopffreiheit](bauen.md#maßstab-und-bauflächen) sowie die Bauphasen der Universität. [tests/public-epochs-live.mjs](../tests/public-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/public-epochs.mjs` erzeugt die Aufnahme unter `build/public-epochs/styles.jpg`.
 
 Für die Universität prüft der Szenentest zusätzlich jede Epoche von III bis XIV in EE und bis XV in AoC. Nach dem Sprung von III nach XII geht es mit bereits gefülltem Vorschau-Cache zurück nach III und dann stufenweise vorwärts. In 25 Spielersichten werden jeweils alle sieben Geometrieteile mit ihren Bauphasen für das eigene Gebäude, die Vorschau und das fremde Gebäude verglichen. Die Stilwechsel liegen bei VI, IX und XII. Ohne Kenntnis der gegnerischen Epoche bleibt die fremde Universität im Stil von III. Position und eigene Auswahl bleiben erhalten. Die Spielersichten werden direkt aus der Simulation erzeugt.
 
@@ -357,7 +357,7 @@ Eigene Gebäude und die aktive Bauvorschau wechseln beim Epochenwechsel sofort, 
 
 ![Vier Epochenstile für Stadtzentrum, Kaserne und Bogenschießplatz](bilder/modelle/staedte-ausbildung-epochen.jpg)
 
-Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/lodge-epochs.test.js](../tests/lodge-epochs.test.js) prüft die vier Stile, finite und geerdete Geometrie, Materialtönung, Teamfarben und Cache-Trennung; [tests/lodge-epochs-live.mjs](../tests/lodge-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/lodge-epochs.mjs` erzeugt die Aufnahme unter `build/lodge-epochs/styles.jpg`.
+Die [Studioaufnahme](../tests/public-epochs.mjs) zeigt alle zwölf Kombinationen im selben Maßstab mit 29 Pixeln pro Meter in der Bildebene bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/lodge-epochs.test.js](../tests/lodge-epochs.test.js) prüft die vier Stile, finite und geerdete Geometrie, Materialtönung, Teamfarben und Cache-Trennung; [tests/lodge-epochs-live.mjs](../tests/lodge-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/lodge-epochs.mjs` erzeugt die Aufnahme unter `build/lodge-epochs/styles.jpg`.
 
 ### Mittelalterliche Gebäudetürme
 

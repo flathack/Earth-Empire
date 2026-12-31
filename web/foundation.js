@@ -47,7 +47,7 @@ const transform=new T.Object3D(),tint=new T.Color()
 export function supports(type,preview,aviation){
   const extended=type==='airfield'&&aviation>=2
   const dock=isShoreBuilding(type)
-  const round=type==='temple'||type==='hospital'
+  const round=type==='university'||type==='temple'||type==='hospital'
   const mesh=new T.InstancedMesh(round?plinth:block,preview??finish(dock?'wood':'clay'),dock?36:96)
   mesh.name='ground-support'
   mesh.count=0

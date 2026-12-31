@@ -31,7 +31,7 @@ function digest(model){
 const builders={
   temple:{make:templeModel,children:3,root:'temple-clay',radius:footprint({type:'temple'})},
   hospital:{make:hospitalModel,children:3,root:'hospital-wood',radius:footprint({type:'hospital'})},
-  university:{make:universityModel,children:7,root:'stone',radius:3},
+  university:{make:universityModel,children:7,root:'stone',radius:footprint({type:'university'})},
 }
 
 for(const [type,{make,children,root,radius}] of Object.entries(builders)){
@@ -125,3 +125,27 @@ for(const [type,floor,doorZ] of [['hospital',.26,-.91],['temple',.45,.97]]){
     }
   })
 }
+
+test('university stairs lead to an adult-sized doorway under the portico',()=>{
+  for(const epoch of [3,6,9,12]){
+    const hall=universityModel(0x4398cc,epoch)
+    hall.updateMatrixWorld(true)
+    const bounds=new T.Box3().setFromObject(hall,true)
+    const pitch=cameraPitch({x:0,z:0},11,0,1,[{type:'university',x:0,z:7}])
+    assert.ok(Math.tan(pitch)*5>bounds.max.y)
+    assert.ok(Math.abs(hall.userData.roofBase-3.226)<.001)
+    for(const x of [-.45,-.21,.21,.45]){
+      for(const [z,y] of [[1.74,.12],[1.46,.24],[1.18,.36],[.81,.36],[.38,.36]]){
+        const down=new T.Raycaster(new T.Vector3(x,1,z),new T.Vector3(0,-1,0))
+        const floor=down.intersectObject(hall)[0]
+        assert.ok(Math.abs(floor.point.y-y)<.001)
+      }
+      for(let j=0;j<=21;j++){
+        const ray=new T.Raycaster(new T.Vector3(x,.37+j*.1,2),new T.Vector3(0,0,-1))
+        const hit=ray.intersectObject(hall)[0]
+        assert.ok(['oak','bronze'].includes(hit?.object.name))
+        assert.ok(hit.point.z>.1&&hit.point.z<.15)
+      }
+    }
+  }
+})

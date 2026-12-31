@@ -23,8 +23,15 @@ function academy(style=0){
   const variation=()=>.86+.25*((seed=seed*16807%2147483647)/2147483647)
   const metal=new T.MeshStandardMaterial({roughness:.43,metalness:.58,vertexColors:true})
   const materials={stone:finish('clay'),oak:finish('wood'),bronze:metal,cloth:finish('wood')}
+  // Keep the tiled eaves inside the 2 m circle. Stairs use world metres.
+  const plan=.77,rise=2*.263
+  root.userData.roofBase=2.7+rise
   let phase=0
-  function add(shape,x,y,z,tint,kind='stone'){
+  function add(shape,x,y,z,tint,kind='stone',scale=plan){
+    shape.scale(scale,1,scale)
+    x*=scale
+    z*=scale
+    if(phase===2)y+=rise
     const {position,uv,normal}=shape.attributes,c=new T.Color(tint).multiplyScalar(variation())
     const color=new Float32Array(position.count*3)
     for(let i=0;i<position.count;i++){
@@ -47,52 +54,53 @@ function academy(style=0){
   function column(x,z){
     block(x,.405,z,.385,.09,.385,shadow)
     for(const [y,bottom,top,h] of [[.49,.182,.159,.08],[.554,.162,.13,.048],
-      [2.28,.116,.14,.08],[2.35,.14,.197,.06]]){
+      [2.28+rise,.116,.14,.08],[2.35+rise,.14,.197,.06]]){
       add(new T.CylinderGeometry(top,bottom,h,20),x,y,z,limestone)
     }
     // Slight entasis and narrow channels cut into each shaft.
-    const shaft=new T.CylinderGeometry(.113,.14,1.67,48,5,true)
+    const shaft=new T.CylinderGeometry(.113,.14,1.67+rise,48,5,true)
     const p=shaft.attributes.position
     for(let i=0;i<p.count;i++){
-      const t=p.getY(i)/1.67+.5
+      const t=p.getY(i)/(1.67+rise)+.5
       const k=(.95+.05*cos(i%49*PI/2))*(1+.045*sin(t*PI))
       p.setXYZ(i,p.getX(i)*k,p.getY(i),p.getZ(i)*k)
     }
     shaft.computeVertexNormals()
-    add(shaft,x,1.41,z,limestone)
-    block(x,2.426,z,.41,.095,.41,limestone)
+    add(shaft,x,1.41+rise/2,z,limestone)
+    block(x,2.426+rise,z,.41,.095,.41,limestone)
   }
 
   block(0,.096,-.17,3.54,.432,2.99,shadow)
-  for(let i=0;i<3;i++){
-    const width=3.54-i*.13
-    for(let j=0;j<5;j++)block((j-2)*width/5,.06+i*.12,1.84-i*.207,
-      width/5-.004,.12,.215,limestone)
+  // Taper the approach towards the outer edge. Solid risers reach the ground.
+  for(const [i,width] of [1.24,2.28,2.86].entries()){
+    const height=.12*(i+1)
+    for(let j=0;j<5;j++)add(new T.BoxGeometry(width/5-.004,height,.283),
+      (j-2)*width/5,height/2,1.74-i*.28,limestone,'stone',1)
   }
   for(let i=0;i<6;i++)for(let j=0;j<5;j++){
     block((i-2.5)*.59,.334,-.15+(j-2)*.598,.585,.052,.593,limestone)
   }
   phase=1
-  for(const x of [-1.4,-.52,.52,1.4])column(x,1.08)
+  for(const x of [-1.46,-.84,.84,1.46])column(x,1.08)
   // Recessed lintel and deeply set double doors seen between the columns.
-  block(0,1.38,-1.47,3.07,2.08,.18,shadow)
-  for(let row=0;row<8;row++){
+  block(0,1.38+rise/2,-1.47,3.07,2.08+rise,.18,shadow)
+  for(let row=0;row<10;row++){
     const n=row%2===0?5:6
     for(let i=0;i<n;i++)block(3.21*((i+.5)/n-.5),.49+row*.263,-1.583,
       3.21/n-.008,.255,.054,limestone)
   }
   block(0,.5,-1.605,3.285,.232,.102,shadow)
   for(const x of [-1.34,-.67,0,.67,1.34]){
-    block(x,1.94,-1.619,.397,.551,.028,door,'oak')
-    for(let j=-1;j<=1;j++)block(x+j*.097,1.94,-1.644,.027,.556,.045,oak,'oak')
-    for(const y of [1.64,2.24])block(x,y,-1.647,.47,.074,.115,limestone)
+    block(x,2.1,-1.619,.397,.87,.028,door,'oak')
+    for(let j=-1;j<=1;j++)block(x+j*.097,2.1,-1.644,.027,.874,.045,oak,'oak')
+    for(const y of [1.64,2.56])block(x,y,-1.647,.47,.074,.115,limestone)
   }
-  block(0,2.2,-.54,2.76,.49,1.85,shadow)
-  block(0,1.155,-.12,1.34,1.6,.11,dark)
+  block(0,2.2+rise,-.54,2.76,.49,1.85,shadow)
+  block(0,1.155+rise/2,-.12,1.47,1.6+rise,.11,dark)
   for(const side of [-1,1]){
-    block(side*1.46,1.41,-.59,.18,2.1,1.89,inner)
-    block(side*.976,1.41,.2,1.03,2.1,.2,shadow)
-    for(let j=0;j<8;j++){
+    block(side*1.46,1.41+rise/2,-.59,.18,2.1+rise,1.89,inner)
+    block(side*1.097,1.41+rise/2,.2,.788,2.1+rise,.2,shadow)
+    for(let j=0;j<10;j++){
       const y=.49+j*.263
       for(let i=0;i<3;i++){
         const end=(i+1)/3
@@ -103,30 +111,30 @@ function academy(style=0){
         add(new T.BoxGeometry(.09,.255,right-left-.008),
           side*1.562,y,(left+right)*.5-1.565,limestone)
       }
-      block(side*1.016,y,.325,1.18,.255,.093,brick)
+      block(side*1.163,y,.325,.886,.255,.093,brick)
     }
     block(side*1.56,.5,-.606,.17,.232,2.02,shadow)
     for(const z of [-1.27,-.59,.09]){
-      block(side*1.606,1.94,z,.035,.555,.437,door,'oak')
-      for(let j=-1;j<=1;j++)block(side*1.644,1.94,z+j*.107,.045,.546,.024,oak,'oak')
-      for(const y of [1.64,2.24])block(side*1.642,y,z,.135,.074,.54,limestone)
+      block(side*1.606,2.1,z,.035,.87,.437,door,'oak')
+      for(let j=-1;j<=1;j++)block(side*1.644,2.1,z+j*.107,.045,.874,.024,oak,'oak')
+      for(const y of [1.64,2.56])block(side*1.642,y,z,.135,.074,.54,limestone)
     }
-    block(side*.462,1.165,.338,.118,1.61,.12,oak,'oak')
-    for(let i=0;i<4;i++)block(side*(.051+i*.102),1.155,.109,.099,1.59,.074,oak,'oak')
-    for(const y of [.64,1.6]){
-      block(side*.218,y,.153,.391,.046,.017,bronze,'bronze')
-      for(let i=0;i<3;i++)add(new T.SphereGeometry(.02,6,4),side*(.06+i*.145),y,.163,bronze,'bronze')
+    block(side*.702,1.165+rise/2,.338,.118,1.61+rise,.12,oak,'oak')
+    for(let i=0;i<5;i++)block(side*(.064+i*.128),1.155+rise/2,.109,.124,1.59+rise,.074,oak,'oak')
+    for(const y of [.72,2.08]){
+      block(side*.323,y,.153,.61,.046,.017,bronze,'bronze')
+      for(let i=0;i<3;i++)add(new T.SphereGeometry(.02,6,4),side*(.08+i*.235),y,.163,bronze,'bronze')
     }
-    block(side*.818,2.32,1.086,.302,.044,.044,bronze,'bronze')
-    block(side*.804,2.03,1.086,.199,.778,.024,0xffffff,'cloth')
-    for(const y of [1.71,2.32])block(side*.804,y,1.106,.201,.025,.018,bronze,'bronze')
+    block(side*1.15,2.32+rise,1.086,.33,.044,.044,bronze,'bronze')
+    block(side*1.15,2.03+rise,1.086,.25,.778,.024,0xffffff,'cloth')
+    for(const y of [1.71,2.32])block(side*1.15,y+rise,1.106,.26,.025,.018,bronze,'bronze')
   }
-  block(0,2.023,.323,1.166,.15,.247,oak,'oak')
-  block(0,2.514,-.137,3.42,.13,2.94,limestone)
-  block(0,2.645,-.137,3.37,.135,2.91,trim)
+  block(0,2.023+rise,.323,1.594,.15,.247,oak,'oak')
+  block(0,2.514+rise,-.137,3.42,.13,2.94,limestone)
+  block(0,2.645+rise,-.137,3.37,.135,2.91,trim)
   for(const side of [-1,1]){
-    for(let j=-9;j<=9;j++)block(.176*j,2.65,-.137+side*1.465,.08,.113,.077,limestone)
-    for(let j=-8;j<=8;j++)block(side*1.69,2.65,-.137+.17*j,.077,.113,.075,limestone)
+    for(let j=-9;j<=9;j++)block(.176*j,2.65+rise,-.137+side*1.465,.08,.113,.077,limestone)
+    for(let j=-8;j<=8;j++)block(side*1.69,2.65+rise,-.137+.17*j,.077,.113,.075,limestone)
   }
 
   phase=2
@@ -191,7 +199,7 @@ function academy(style=0){
       add(new T.SphereGeometry(.055,10,7),0,5.33,-.95,bronze,'bronze')
       for(const side of [-1,1]){
         for(const z of [-1.05,-.2,.65]){
-          block(side*1.7,1.74,z,.16,2.95,.2,shadow)
+          block(side*1.7,1.74-rise/2,z,.16,2.95+rise,.2,shadow)
           block(side*1.7,3.26,z,.21,.16,.25,limestone)
         }
       }

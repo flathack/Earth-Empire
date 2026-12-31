@@ -22,7 +22,7 @@ try{
     const {universityModel}=await import('/university.js')
     const sheet=document.getElementById('sheet'),ctx=sheet.getContext('2d')
     const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
-    renderer.setSize(280,220)
+    renderer.setSize(280,218)
     renderer.toneMapping=T.ACESFilmicToneMapping
     renderer.toneMappingExposure=1.15
     renderer.shadowMap.enabled=true
@@ -36,17 +36,26 @@ try{
     const edge=new T.DirectionalLight(0xaccfff,1.2)
     edge.position.set(-5,4,-4)
     scene.add(key,key.target,edge,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
-    const camera=new T.OrthographicCamera(-1,1,1,-1,.1,60)
+    // Keep one metre the same size in all twelve panels, including the spire.
+    const camera=new T.OrthographicCamera(-140/29,140/29,109/29,-109/29,.1,60)
+    const center=new T.Vector3(0,2.77,0)
+    camera.position.set(3.4,2.9,5.4).setLength(18).add(center)
+    camera.lookAt(center)
+    camera.updateMatrixWorld()
+    key.target.position.copy(center)
+    key.position.set(5,8,6).add(center)
+    const point=new T.Vector3()
     ctx.fillStyle='#172428'
     ctx.fillRect(0,0,sheet.width,sheet.height)
     ctx.font='600 18px system-ui'
     ctx.fillStyle='#ead8b5'
     ctx.textAlign='center'
-    for(const [i,label] of ['Tempel','Hospital','Universität'].entries())ctx.fillText(label,150+i*290,26)
+    for(const [i,label] of ['Tempel','Hospital','Universität'].entries())ctx.fillText(label,210+i*292,26)
     const rows=[[3,'Bronzezeit'],[6,'Mittelalter'],[9,'Industriezeitalter'],[12,'Moderne']]
     for(const [r,[epoch,label]] of rows.entries()){
       ctx.save()
-      ctx.translate(24,64+r*238)
+      ctx.translate(29,157+r*240)
+      ctx.fillStyle='#ead8b5'
       ctx.rotate(-Math.PI/2)
       ctx.textAlign='center'
       ctx.fillText(label,0,8)
@@ -55,25 +64,23 @@ try{
         const node=make(0x4398cc,epoch)
         scene.add(node)
         node.updateMatrixWorld(true)
-        const box=new T.Box3().setFromObject(node),center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3())
-        const width=Math.max(size.x,size.y,size.z)*1.18
-        camera.position.set(3.4,2.9,5.4)
-        camera.position.setLength(18).add(center)
-        camera.lookAt(center)
-        camera.zoom=2/width
-        camera.updateProjectionMatrix()
-        key.target.position.copy(center)
-        key.position.set(5,8,6).add(center)
-        Object.assign(key.shadow.camera,{left:-width,right:width,top:width,bottom:-width})
-        key.shadow.camera.updateProjectionMatrix()
+        node.traverseVisible(mesh=>{
+          if(!mesh.isMesh)return
+          const p=mesh.geometry.attributes.position
+          for(let i=0;i<p.count;i++){
+            point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld).project(camera)
+            if(Math.max(Math.abs(point.x),Math.abs(point.y))>.96)
+              throw Error('Clipped panel '+epoch+' '+c)
+          }
+        })
         renderer.render(scene,camera)
-        const x=34+c*290,y=48+r*238
-        const grad=ctx.createLinearGradient(x,y,x,y+190)
+        const x=70+c*292,y=48+r*240
+        const grad=ctx.createLinearGradient(x,y,x,y+218)
         grad.addColorStop(0,'#40585e')
         grad.addColorStop(1,'#263b3e')
         ctx.fillStyle=grad
-        ctx.fillRect(x,y,258,190)
-        ctx.drawImage(renderer.domElement,4,0,258,190,x,y,258,190)
+        ctx.fillRect(x,y,280,218)
+        ctx.drawImage(renderer.domElement,x,y)
         scene.remove(node)
       }
     }
@@ -82,6 +89,6 @@ try{
   })
   assert.deepEqual(errors,[])
   assert.ok(result.bytes>25000)
-  await page.screenshot({path:out,type:'jpeg',quality:90})
+  await page.locator('#sheet').screenshot({path:out,type:'jpeg',quality:90})
   console.log({out,chromium:browser.version(),bytes:result.bytes})
 }finally{await browser.close()}
