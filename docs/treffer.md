@@ -10,6 +10,19 @@ Die [Serveranbindung](../src/damage.js) wählt die Einträge beider Objekte für
 
 Bei Gleichstand wird zur geraden Zahl gerundet. Ein Speerträger trifft den Keulenkämpfer mit 15 × 1,5 × 1 − 0 = 22,5 und zieht 22 Lebenspunkte ab. Die Rundung in einer vollständigen Gold-Edition-Partie bleibt offen.
 
+## Gegenklassen je Epoche
+
+`node tools/epoch-counters.mjs EE 3 spearman` gibt die Ziele des Speerträgers in III als CSV aus. Ohne Einheit erscheinen alle Angreifer der Epoche, ohne Epochenzahl alle Epochen des Profils. Für die Erweiterung `AoC` verwenden. Der [Test](../tests/epoch-counters.test.js) nutzt die Zeitfenster des aktuellen Katalogs einschließlich optionaler Aufwertungsstufen. Ein Eintrag bedeutet keine gleichzeitige Verfügbarkeit aller Stufen in derselben Partie.
+
+Angreifer kommen aus Kaserne, Schießplatz, Stall und Belagerungswerkstatt. Als Ziele dienen diese Einheiten sowie Bürger, Priester, Propheten, Jäger und Stadtzentrum. `family` benennt die Zielfamilie. `neutral` zeigt den gerundeten Treffer mit Angriff 100 und Rüstung 0. `hit` nutzt die Grundwerte. Beide Abfragen verwenden den Rust-Schadenskern ohne Moral- oder Zivilisationsboni.
+
+| Profil | Angreifertypen | Paare über alle Epochen | Treffer über 0 | Neutralwert über 100 |
+| --- | ---: | ---: | ---: | ---: |
+| EE | 72 | 5.169 | 4.523 | 1.078 |
+| AoC | 73 | 5.928 | 5.123 | 1.169 |
+
+In III trifft der Speerträger den Reiter mit 32 Punkten, der Reiter den Bogenschützen mit 26 und der Bogenschütze den Speerträger mit 14. Bei normiertem Angriff ergeben sich 210, 150 und 150. Die beiden Belagerungstürme haben keinen eigenen Direkttreffer. Der Stinger erreicht im Rechenmodell 55 gegen Jäger. Das belegt keine Zielwahl gegen Flugzeuge im Freispiel. Reichweite, Nachladen, Flächenschaden, noch fehlende Fahrzeuge und Roboter sowie der Originalabgleich sind getrennt zu prüfen.
+
 ## Seegefechte
 
 Der [Rust-Gefechtstakt](../crates/earth-sim/src/navy/combat.rs) gilt für elf Stufen vom Kriegsfloß bis zur Fregatte und drei Jagd-U-Boote. Der Server prüft Sicht und Diplomatie. Einen verlorenen Unterwasserkontakt ersetzt er durch ein leeres Ziel. Der Kern verringert die Nachladezeit auch während der Fahrt und im Leerlauf. Er entscheidet, ob das Schiff den Auftrag abbricht, das Ziel verfolgt, nachlädt oder schießt. Ein Schuss liefert die verbleibenden Trefferpunkte und meldet eine Versenkung bei null.
