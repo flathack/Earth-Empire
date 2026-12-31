@@ -68,7 +68,8 @@ function resolve(game,site,tag,moves,worker){
     const point=moves?.get(e)??e
     rows[n++]=point.x
     rows[n++]=point.z
-    rows[n++]=ocean?(e.ocean?kernel.ocean_turn_radius():2.85):tag>=2?0:footprint(e)
+    rows[n++]=tag>=2?kernel.launch_reserve(game.shoreSites??0,e.owner===site.owner,ocean,
+      !!(e.transport||e.warRaft),!!e.hunter,!!e.ocean):footprint(e)
   }
   if(hunter||tag===3&&game.transport===6||tag===4&&game.navy===3&&site.type==='dock'){
     supplyPiers(game,site.owner,site,true,ocean?2:hunter)

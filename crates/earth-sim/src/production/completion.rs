@@ -5,8 +5,37 @@ use crate::{
     fishing::{boat_water, dock_exit},
     host_length,
     navigation::{Obstacle, Point},
-    terrain::Terrain,
+    terrain::{Terrain, travel::Lane},
 };
+
+// Do not introduce a wider detection range for foreign (possibly submerged)
+// vessels. The old ocean yard already reserved 2.85 m around every surface hull.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn launch_reserve(
+    revision: u32,
+    owned: bool,
+    ocean_yard: bool,
+    wide: bool,
+    hunter: bool,
+    ocean: bool,
+) -> f64 {
+    if revision >= 2 && owned {
+        return if ocean {
+            Lane::Ocean
+        } else if hunter {
+            Lane::Hunter
+        } else if wide {
+            Lane::Ferry
+        } else {
+            Lane::Motor
+        }
+        .turn();
+    }
+    if ocean_yard {
+        return if ocean { Lane::Ocean } else { Lane::Ferry }.turn();
+    }
+    0.
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Job {
@@ -93,15 +122,27 @@ impl Site<'_> {
                 [x, exit]
             }
         };
+        let lane = if ocean {
+            Lane::Ocean
+        } else {
+            match job {
+                Job::MotorBoat | Job::Boat => Lane::Motor,
+                Job::Ferry => Lane::Ferry,
+                Job::Warship if !piers.is_empty() => Lane::Hunter,
+                Job::Warship => Lane::Ferry,
+                _ => unreachable!(),
+            }
+        };
+        // A zero reserve selects the historical one-metre centre check.
         self.obstacles
             .iter()
             .all(|&[a, b, size]| {
-                host_length(p[0] - a, p[1] - b)
-                    >= if ocean {
-                        crate::terrain::travel::ocean_turn_radius() + size
-                    } else {
-                        1.
-                    }
+                let required = if size > 0. || ocean {
+                    lane.turn() + size
+                } else {
+                    1.
+                };
+                host_length(p[0] - a, p[1] - b) >= required
             })
             .then_some(p)
     }
@@ -302,6 +343,29 @@ mod tests {
             Completion::Recruit([-12.25 + 2.6 * RING[3][0], 8.5 + 2.6 * RING[3][1]])
         );
     }
+    #[test]
+    fn only_own_boats_expand_the_historical_launch_check() {
+        for (wide, hunter, ocean, radius) in [
+            (false, false, false, 1.66),
+            (true, false, false, 2.85),
+            (false, true, false, 2.),
+            (false, true, true, 6.65),
+        ] {
+            for yard in [false, true] {
+                assert_eq!(launch_reserve(2, true, yard, wide, hunter, ocean), radius);
+                let old = if !yard {
+                    0.
+                } else if ocean {
+                    6.65
+                } else {
+                    2.85
+                };
+                assert_eq!(launch_reserve(1, true, yard, wide, hunter, ocean), old);
+                assert_eq!(launch_reserve(2, false, yard, wide, hunter, ocean), old);
+            }
+        }
+    }
+
     #[test]
     fn launch_waits_for_a_clear_channel_and_refits_need_no_exit() {
         let mut site = Site {

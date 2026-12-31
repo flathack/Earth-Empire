@@ -859,7 +859,7 @@ for(const submarines of [3,4])test('continental shipyard preserves launch, scale
 for(const profile of ['EE','AoC'])for(const current of [false,true])
 test(profile+' house foundations reserve a motor launch turning circle, shoreSites '+Number(current),t=>{
   const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
-  assert.equal(game.shoreSites,1)
+  assert.equal(game.shoreSites,2)
   if(!current)delete game.shoreSites
   const data=room(game)
   const run=(cmd,n)=>{
@@ -913,6 +913,47 @@ test(profile+' pre-industrial fishing route survives save and replay, revision '
   const loaded=restore(t,data)
   for(let i=0;i<500&&boat.order;i++){tick(data);tick(loaded)}
   assert.deepEqual([boat.x,boat.z],[move.x,move.z])
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+for(const profile of ['EE','AoC'])for(const revision of [1,2])
+test(profile+' mixed fleet clears a dock before the next launch, shoreSites '+revision,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  game.shoreSites=revision
+  const data=room(game)
+  const until=done=>{
+    for(let i=0;i<300&&!done();i++)tick(data)
+    assert.ok(done(),String(done))
+  }
+  order(data,{type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78})
+  const dock=game.entities.at(-1),ids=[dock.id]
+  until(()=>!dock.buildLeft)
+  order(data,{type:'train',kind:'boat',ids})
+  until(()=>!dock.queue.length)
+  const first=game.entities.at(-1)
+  assert.equal(first.type,'boat')
+  order(data,{type:'move',ids:[first.id],x:-45.65,z:4.78})
+  until(()=>!first.order)
+  order(data,{type:'train',kind:'transport',ids})
+  const wood=game.players[0].wood,next=game.nextId
+  until(()=>dock.queue[0]?.left===1)
+  for(let i=0;i<10;i++)tick(data)
+  assert.equal(dock.queue.length,revision===2?1:0)
+  assert.equal(game.nextId,revision===2?next:next+1)
+  if(revision===2)assert.equal(dock.queue[0].left,1)
+  const loaded=restore(t,data)
+  const move={type:'move',ids:[first.id],x:-39.25,z:4.78}
+  order(data,move)
+  order(loaded,move)
+  for(let i=0;i<80;i++){
+    tick(data);tick(loaded)
+    if(revision===2&&dock.queue.length===0)assert.ok(Math.hypot(first.x+47.15,first.z-4.78)>=4.51-1e-8)
+  }
+  assert.equal(dock.queue.length,0)
+  assert.equal(game.nextId,next+1)
+  assert.equal(game.players[0].wood,wood)
+  assert.equal(game.entities.at(-1).transport,true)
   assert.deepEqual(loaded.game,game)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
 })

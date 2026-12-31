@@ -10,7 +10,7 @@ import {frigateLabels,frigateQueue} from './frigate-labels.js'
 import {gateStatus,runwaySite,runwayDimensions} from './construction.js'
 import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
-import {buildBlock,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
+import {buildBlock,launchHint,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
 import {memberPanel} from './members.js'
 import {flightMessages,flightPanel,flightSummary,flightButtons,canDispatch} from './flight-hud.js'
 import {actionArt,actionHelp} from './action-art.js'
@@ -533,7 +533,7 @@ function repairSummary(site,workers){
 }
 function selectionInfo(e,p,zones,job,jobName,progress){
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
-    (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+remaining(job.left)+' s':'')
+    (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' · '+(launchHint(job,lang)||remaining(job.left)+' s'):'')
   progress.hidden=!(job?.total>0||e?.buildLeft>0)
   if(!progress.hidden){
     progress.setAttribute('aria-label',jobName??t('Bau'))

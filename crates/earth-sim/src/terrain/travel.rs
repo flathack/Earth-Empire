@@ -113,7 +113,7 @@ impl Lane {
         }
     }
 
-    fn turn(self) -> f64 {
+    pub(crate) fn turn(self) -> f64 {
         match self {
             Self::Hunter => 2.,
             Self::Ocean => ocean_turn_radius(),

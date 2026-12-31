@@ -36,3 +36,38 @@ test('relocation respects earlier moves, ignores foreign blueprints and retains 
   plan.owner=0
   assert.notDeepEqual(relocate(game,site,new Map(),worker),first)
 })
+
+const fleet=[
+  ['boat',{},1.66],
+  ['transport',{transport:true},2.85],
+  ['warRaft',{warRaft:true},2.85],
+  ['hunter',{hunter:true},2],
+  ['hunter',{hunter:true,ocean:true},6.65]
+]
+
+for(const [kind,hull,radius] of fleet)test('launch reserve against all hull types for '+kind+' at '+radius+' m',()=>{
+  const site={owner:0,type:hull.hunter?'navalYard':'dock',hp:100,queue:[],
+    ...hull.ocean?{x:-496.84,z:-1.95}:{x:-52.65,z:4.78}}
+  const settings={mapType:'generated',terrainVersion:4,terrainKind:1,mapSize:hull.ocean?8:2,mapPlayers:2,seed:42}
+  const game={settings,players:[{}],shoreSites:2,fishing:6,transport:6,navy:3,submarines:hull.ocean?4:3,entities:[site]}
+  const launch=()=>{
+    site.queue=[{kind,left:1}]
+    return complete(game,site,site.queue[0])
+  }
+  assert.equal(launch(),finish.ship)
+  const {x,z}=exitPoint()
+  for(const [,other,size] of fleet){
+    const ship={...other,owner:0,type:'boat',hp:100,x:x+radius+size-.001,z}
+    game.entities=[site,ship]
+    assert.equal(launch(),0)
+    assert.deepEqual(site.queue,[{kind,left:1}])
+    ship.x+=.002
+    assert.equal(launch(),finish.ship)
+    assert.deepEqual(exitPoint(),{x,z})
+    ship.x=x+1.01
+    ship.owner=1
+    assert.equal(launch(),hull.ocean?0:finish.ship)
+    ship.hp=0
+    assert.equal(launch(),finish.ship)
+  }
+})

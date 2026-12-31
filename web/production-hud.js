@@ -87,6 +87,13 @@ export function productionButtons(reasonLabel,names,lang='en'){
   }
 }
 
+// A paid launch stays on the last tick until the berth is clear.
+// Do not identify a blocker that the player may not be able to see.
+export function launchHint(job,lang){
+  if(job?.left!==1||!['boat','transport','warRaft','hunter'].includes(job.kind))return ''
+  return lang==='de'?'Ausfahrt freihalten':'Keep the berth clear'
+}
+
 export function productionQueue(panel,lang){
   const name=lang==='de'?'Warteschlange':'Production queue'
   panel.setAttribute('aria-label',name)
@@ -103,6 +110,7 @@ export function productionQueue(panel,lang){
       panel.setAttribute('aria-label',name)
     }
     if(!key)return
+    const launch=launchHint(queue[0],lang)
     let ticks=0
     queue.forEach((job,index)=>{
       ticks+=job.left
@@ -125,7 +133,7 @@ export function productionQueue(panel,lang){
       // Preserve button focus and pointer capture as completion times change.
       const item=rows[index]
       const state=index===0?(lang==='de'?'In Arbeit':'In progress'):String(index+1)
-      const eta=(lang==='de'?'Fertig in ca. ':'Ready in about ')+remainingSeconds(ticks,rate)+' s'
+      const eta=launch||(lang==='de'?'Fertig in ca. ':'Ready in about ')+remainingSeconds(ticks,rate)+' s'
       const title=state+' · '+label(job)+' · '+eta
       if(item.title===title)return
       item.title=title
@@ -137,7 +145,7 @@ export function productionQueue(panel,lang){
       }
     })
     if(rows.length>1){
-      const total=(lang==='de'?'Gesamt ca. ':'Total about ')+remainingSeconds(ticks,rate)+' s'
+      const total=launch||(lang==='de'?'Gesamt ca. ':'Total about ')+remainingSeconds(ticks,rate)+' s'
       if(panel.dataset.eta!==total){
         panel.dataset.eta=total
         panel.setAttribute('aria-label',name+' · '+total)

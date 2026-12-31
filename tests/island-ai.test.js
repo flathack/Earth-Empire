@@ -197,6 +197,7 @@ test('AoC ferry unloads after the last outpost falls and the duel replays to vic
   const game=withRoles(createGame(2,{profile:'AoC',terrainKind:4,mapType:'generated',
     difficulty:'easy',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=3 // Reproduce the original economy and event sequence at this tick.
+  game.shoreSites=1 // Historical launches only checked one metre between vessels.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,6000)
   assert.notEqual(game.winner,null)
@@ -294,6 +295,7 @@ test('a granary can move one passenger beyond reach before boarding in the same 
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=3 // Reproduce the original economy and event sequence at this tick.
+  game.shoreSites=1 // Historical launches only checked one metre between vessels.
   delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
@@ -309,6 +311,7 @@ test('crowded small islands sustain two working fields after berries run low',()
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'easy',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=3 // Reproduce the original economy and event sequence at this tick.
+  game.shoreSites=1 // Historical launches only checked one metre between vessels.
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
   advance(data,2120)
@@ -368,6 +371,7 @@ test('the last two soldiers meet after their towns fall and the pickup replays',
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:4,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:17,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=3 // Reproduce the original economy and event sequence at this tick.
+  game.shoreSites=1 // Historical launches only checked one metre between vessels.
   delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,2910)
@@ -409,6 +413,7 @@ test('funded small-island expansion protects cargo, the harbour reserve and the 
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'medium',mapSize:0,seed:42,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=3 // Reproduce the original economy and event sequence at this tick.
+  game.shoreSites=1 // Historical launches only checked one metre between vessels.
   delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game)
   const data={game,fog,replay:recordFrom(game,fog)}
@@ -567,6 +572,7 @@ test('a lone soldier crosses to another island after reloading the pickup instea
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'hard',mapSize:0,seed:73,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=5 // Keep the recorded pre-volley voyage and pickup timing.
+  game.shoreSites=1 // Historical launches only checked one metre between vessels.
   delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,10151)
@@ -621,6 +627,7 @@ test('a landing force can break a visible barricade protecting the last defender
     difficulty:'easy',mapSize:0,seed:211,startEpoch:3,stock:'river'}),['computer','computer'])
   for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
   game.transport=5 // Keep the recorded pre-volley voyage and pickup timing.
+  game.shoreSites=1 // Historical launches only checked one metre between vessels.
   delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,36000)
@@ -679,3 +686,17 @@ for(const profile of ['EE','AoC'])for(const terrainKind of [4,5]){
     assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
   })
 }
+
+
+for(const [terrainKind,seed,difficulty] of [[4,17,'medium'],[5,211,'easy']])
+test('current island fleets finish and replay with launch spacing on seed '+seed,()=>{
+  const game=withRoles(createGame(2,{profile:'EE',terrainKind,mapType:'generated',
+    difficulty,mapSize:0,seed,startEpoch:3,stock:'river'}),['computer','computer'])
+  if(seed===211)for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
+  assert.equal(game.shoreSites,2)
+  const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
+  advance(data,36000)
+  assert.ok([0,1].includes(game.winner))
+  assert.ok(data.replay.orders.some(o=>o.cmd.type==='board'))
+  assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+})

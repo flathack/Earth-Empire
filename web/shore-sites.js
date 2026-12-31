@@ -9,7 +9,7 @@ export function supplyPiers(game,owner,preview,ferry=false,hunter=false){
   for(const e of game.entities){
     if(e.owner!==owner||!e.hp)continue
     if(isShoreBuilding(e.type))sites.push(e)
-    else if(game.shoreSites===1&&(e.type==='town'||e.type==='capital'||Object.hasOwn(buildings,e.type)))land.push(e)
+    else if(game.shoreSites>=1&&(e.type==='town'||e.type==='capital'||Object.hasOwn(buildings,e.type)))land.push(e)
   }
   if(preview&&!sites.includes(preview))sites.push(preview)
   const ptr=kernel.terrain_piers(sites.length)
