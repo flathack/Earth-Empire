@@ -1,15 +1,37 @@
 import {kernel} from './kernel.js'
 import {worldSize,isGenerated} from './terrain-rules.js'
 import {buildings,isShoreBuilding,footprint} from './construction.js'
+import {sources} from './sight-sources.js'
+import {sightBonus} from './building-stats.js'
+import {wonderObserver} from './wonder-effects.js'
 
-// Upload only owned structures. An order refusal or a detour must not disclose
-// enemy construction in the fog. The preview also includes the proposed dock.
+// Filtered snapshots already contain the seat's live contacts. A remembered
+// silhouette is never proof of a current obstacle. On the server rebuild
+// sight synchronously from the same sources as the outgoing view.
+function shoreObserver(game,owner){
+  if(typeof game.vision==='string')return ()=>true
+  const exact=game.contactVision===1,width=worldSize(game.settings)
+  const extra=wonderObserver(game,owner)
+  kernel.shore_sight_reset(width,exact)
+  sources(game,owner,game.entities,game.players.map(sightBonus),
+    (x,z,r)=>kernel.shore_sight_add(x,z,r,width,exact))
+  return e=>kernel.shore_visible(e.x,e.z,width,exact,e.arena===2)||extra(e)
+}
+
 export function supplyPiers(game,owner,preview,ferry=false,hunter=false){
   const sites=[],land=[]
+  let sees
   for(const e of game.entities){
-    if(e.owner!==owner||!e.hp)continue
-    if(isShoreBuilding(e.type))sites.push(e)
-    else if(game.shoreSites>=1&&(e.type==='town'||e.type==='capital'||Object.hasOwn(buildings,e.type)))land.push(e)
+    if(!e.hp)continue
+    const pier=isShoreBuilding(e.type)
+    if(!pier&&!(game.shoreSites>=1&&(e.type==='town'||e.type==='capital'||Object.hasOwn(buildings,e.type))))continue
+    if(e.owner!==owner){
+      if(!(game.shoreSites>=6)||e.planned||e.remembered)continue
+      sees??=shoreObserver(game,owner)
+      if(!sees(e))continue
+    }
+    if(pier)sites.push(e)
+    else land.push(e)
   }
   if(preview&&!sites.includes(preview))sites.push(preview)
   const ptr=kernel.terrain_piers(sites.length)
@@ -41,7 +63,7 @@ export function ferryBlock(game,site,armed=false){
   if(!kernel.terrain_ferry_berth(site.x,site.z,hunter))return hunter?'hunterBerth':armed?'warshipBerth':'ferryBerth'
 }
 
-// Preview and server use the same unrounded site and the same set of friendly piers.
+// Preview and server use the same unrounded site and the same set of visible piers.
 export function oceanBerth(game,owner,point){
   const site={type:'navalYard',x:point.x,z:point.z,owner}
   if(ferryBlock(game,site,true))return null

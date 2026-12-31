@@ -99,9 +99,46 @@ mod wasm {
     use super::*;
     use std::cell::RefCell;
     thread_local! {
+        static SHORE_CONTACTS: RefCell<contacts::Contacts> = RefCell::default();
+        static SHORE_MASK: RefCell<Mask> = const { RefCell::new([UNKNOWN;CELLS]) };
         static DETECTORS: RefCell<contacts::Contacts> = RefCell::default();
         static CONTACTS: RefCell<contacts::Contacts> = RefCell::default();
         static MASK: RefCell<Mask> = const { RefCell::new([UNKNOWN;CELLS]) };
+    }
+
+    // Path requests may run between broadcasts for different seats. Never
+    // replace their contact index, sonar contacts or exploration history.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn shore_sight_reset(width: u32, exact: bool) {
+        if exact {
+            SHORE_CONTACTS.with_borrow_mut(|c| c.reset(width))
+        } else {
+            SHORE_MASK.with_borrow_mut(|m| m.fill(UNKNOWN))
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn shore_sight_add(x: f64, z: f64, radius: u32, width: u32, exact: bool) {
+        if exact {
+            SHORE_CONTACTS.with_borrow_mut(|c| c.add(x, z, radius, None))
+        } else {
+            SHORE_MASK.with_borrow_mut(|m| reveal(m, x, z, radius, width))
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn shore_visible(x: f64, z: f64, width: u32, exact: bool, arena: bool) -> bool {
+        if exact {
+            SHORE_CONTACTS.with_borrow(|c| {
+                if arena {
+                    c.sees_arena(x, z)
+                } else {
+                    c.sees(x, z)
+                }
+            })
+        } else {
+            SHORE_MASK.with_borrow(|m| m.get(vision_index(x, z, width)) == Some(&VISIBLE))
+        }
     }
 
     // Independent scratch space so a detection pass never replaces the

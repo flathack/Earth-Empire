@@ -1,3 +1,6 @@
+import {supplyPiers} from '../web/shore-sites.js'
+import {kernel} from '../web/kernel.js'
+import {marineCommand} from '../src/fishing.js'
 import test from 'node:test'
 import {Group,MeshBasicMaterial,Matrix4,Vector3} from 'three'
 import {checkSite} from '../web/construction.js'
@@ -859,7 +862,7 @@ for(const submarines of [3,4])test('continental shipyard preserves launch, scale
 for(const profile of ['EE','AoC'])for(const current of [false,true])
 test(profile+' house foundations reserve a motor launch turning circle, shoreSites '+Number(current),t=>{
   const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
-  assert.equal(game.shoreSites,5)
+  assert.equal(game.shoreSites,6)
   if(!current)delete game.shoreSites
   const data=room(game)
   const run=(cmd,n)=>{
@@ -1188,4 +1191,88 @@ test(profile+' naval '+action+' beside a moored boat, shoreSites '+revision,t=>{
   }
   assert.deepEqual(loaded.game,game)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+for(const profile of ['EE','AoC'])for(const revision of [5,6])
+test(profile+' foreign pier changes routes only after sight, shoreSites '+revision,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  game.shoreSites=revision
+  const data=room(game)
+  order(data,{type:'build',ids:[3],kind:'dock',x:-52.65,z:4.78})
+  const enemy={type:'build',ids:[27],kind:'dock',x:40,z:4.78}
+  assert.equal(command(game,1,enemy),null)
+  recordOrder(data,1,2,enemy)
+  const [dock,other]=game.entities.filter(e=>e.type==='dock')
+  for(let i=0;i<270;i++)tick(data)
+  assert.equal(other.buildLeft,0)
+  order(data,{type:'train',kind:'boat',ids:[dock.id]})
+  for(let i=0;i<120;i++)tick(data)
+  const boat=game.entities.find(e=>e.type==='boat')
+  const move=(x,z)=>({type:'move',ids:[boat.id],x,z})
+  function route(state,cmd){
+    const ship=structuredClone(state.entities.find(e=>e.id===boat.id))
+    const error=marineCommand([ship],cmd,null,state.settings,state)
+    return {error,path:ship.order?.path}
+  }
+  const view=()=>playerView(game,0,data.fog[0])
+  const empty={...game,entities:game.entities.filter(e=>e!==other)}
+  const blocked=move(38,1)
+  assert.ok(!view().entities.some(e=>e.id===other.id))
+  assert.equal(route(empty,blocked).error,null)
+  assert.deepEqual(route(game,blocked),route(empty,blocked))
+  assert.deepEqual(route(view(),blocked),route(empty,blocked))
+  const hidden=structuredClone(game)
+  order(data,move(36,-5))
+  for(let i=0;i<400&&boat.order;i++)tick(data)
+  assert.equal(boat.x,36)
+  assert.ok(view().entities.some(e=>e.id===other.id&&!e.remembered))
+  const remembered=playerView(hidden,0,updateVision(hidden,data.fog)[0])
+  assert.ok(remembered.entities.some(e=>e.id===other.id&&e.remembered))
+  assert.deepEqual(route(remembered,blocked),route(hidden,blocked))
+  assert.equal(route(game,blocked).error,revision===6?'water':null)
+  assert.deepEqual(route(view(),blocked),route(game,blocked))
+  const cross=move(37,10)
+  const predicted=route(view(),cross)
+  order(data,cross)
+  assert.deepEqual(boat.order.path,predicted.path)
+  assert.equal(boat.order.path.length>0,revision===6)
+  tick(data)
+  const loaded=restore(t,data)
+  let gap=Infinity
+  for(let i=0;i<120&&boat.order;i++){
+    tick(data)
+    tick(loaded)
+    gap=Math.min(gap,Math.hypot(boat.x-other.x,boat.z-other.z))
+  }
+  assert.deepEqual([boat.x,boat.z],[37,10])
+  assert.ok(revision===6?gap>4.79:gap<3.35,String(gap))
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+test('continental shore obstacles match exact contacts without replacing another seat’s sight',()=>{
+  const game=createGame(2,{...options,mapSize:8,startEpoch:13})
+  const worker=game.entities.find(e=>e.id===3)
+  const enemy={id:90000,type:'house',owner:1,x:14,z:1,hp:500,maxHp:500,queue:[]}
+  game.entities=[worker,enemy]
+  assert.equal(game.contactVision,1)
+  for(const [x,expected] of [[1,false],[2,true],[1.999,false],[2.001,true]]){
+    Object.assign(worker,{x,z:1})
+    const fog=updateVision(game)
+    const snapshot=playerView(game,0,fog[0])
+    assert.equal(snapshot.entities.some(e=>e.id===enemy.id),expected)
+    for(const state of [game,snapshot]){
+      supplyPiers(state,0)
+      assert.equal(!!kernel.motor_leg_clear(14,1,14,1),!expected)
+    }
+    supplyPiers(game,1)
+    assert.deepEqual(playerView(game,0,fog[0]),snapshot)
+  }
+  enemy.planned=true
+  supplyPiers(game,0)
+  assert.ok(kernel.motor_leg_clear(14,1,14,1))
+  delete enemy.planned
+  Object.assign(enemy,{type:'colosseum',arena:2,x:24})
+  supplyPiers(game,0)
+  assert.ok(!kernel.motor_leg_clear(24,1,24,1))
 })

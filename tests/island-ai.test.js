@@ -703,7 +703,7 @@ test(profile+' island fleets clear returning ferries and replay to victory '+see
   const game=withRoles(createGame(2,{profile,terrainKind,mapType:'generated',
     difficulty,mapSize:0,seed,startEpoch:3,stock:'river'}),['computer','computer'])
   if(seed===211)for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
-  assert.equal(game.shoreSites,5)
+  assert.equal(game.shoreSites,6)
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   let encounters=0
   while(game.tick<36000&&game.winner===null){

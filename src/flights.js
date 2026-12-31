@@ -1,3 +1,5 @@
+import {phase,airborne,aircraft} from '../web/sight-sources.js'
+export {aircraft}
 import {isDeepStrictEqual} from 'node:util'
 import {runWing} from '../web/wing.js'
 import {fighter} from '../web/aviation.js'
@@ -9,8 +11,6 @@ const compactStart=[false,true].map(aoc=>runWing(null,aoc,{type:'start'}).wing)
 const models=Array.from({length:6},(_,level)=>fighter(level))
 const expansion=game=>game.settings.profile==='AoC'
 const active=e=>e.type==='airfield'&&e.hp>0&&!e.planned&&!e.buildLeft
-const phase=p=>typeof p.phase==='string'?p.phase:Object.keys(p.phase)[0]
-const airborne=p=>p.hp>0&&['Patrol','Return','Waiting'].includes(phase(p))
 const inside=(game,x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&
   Math.max(Math.abs(x),Math.abs(z))<=worldSize(game.settings)/2
 
@@ -137,19 +137,6 @@ export function flightOrder(game,owner,cmd,units){
   game.wings??=game.players.map(()=>null)
   game.wings[owner]={...state,wing:result.wing}
   return null
-}
-
-export function aircraft(game){
-  const rows=[]
-  if(game.aviation>=2)game.wings?.forEach((state,owner)=>{
-    if(!state)return
-    state.wing.planes.forEach((plane,id)=>{
-      if(!airborne(plane))return
-      const [x,z]=plane.position
-      rows.push({owner,id:plane.id??id,level:state.wing.level,x,z,hp:plane.hp,facing:state.facing[id]})
-    })
-  })
-  return rows
 }
 
 export function stepFlights(game,hostile){

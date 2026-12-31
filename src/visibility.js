@@ -1,10 +1,10 @@
-import {aircraft,flightView} from './flights.js'
+import {flightView} from './flights.js'
 import {concealed,detectors,detectsHunter} from './emissaries.js'
 import {foundation} from '../web/civic.js'
 import {hasRefits} from '../web/cargo.js'
 import {wardAt,disasters,targetedSpell} from '../web/faith.js'
 import {wonderObserver,populationDelta,pharosTerrain} from '../web/wonder-effects.js'
-import {mutual} from '../web/diplomacy.js'
+import {sources} from '../web/sight-sources.js'
 import {objective} from './scenarios.js'
 import {kernel} from '../web/kernel.js'
 import {isBuilding,sightBonus,entitySight} from '../web/building-stats.js'
@@ -51,17 +51,6 @@ export function loadVision(vision){
 // Rebuild the transient index on a seek, a restored snapshot or seat switch.
 const scouts=new WeakMap()
 let active
-function sources(game,player,entities,sight,add){
-  if(game.wings)for(const e of aircraft(game)){
-    if(mutual(game,player,e.owner))add(e.x,e.z,kernel.fighter_stat(e.level,5))
-  }
-  for(const e of entities){
-    if(e.owner<0||!(e.hp>0)||e.planned)continue
-    if(game.roles&&!isPlayerRole(game.roles[e.owner]))continue
-    if(mutual(game,player,e.owner))
-      add(e.x,e.z,entitySight(e,sight[e.owner],game.forts,game.players[e.owner]))
-  }
-}
 function select(game,player,fog,width){
   if(game.contactVision!==1)return false
   let snapshot=scouts.get(fog)

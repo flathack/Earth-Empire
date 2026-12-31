@@ -39,7 +39,7 @@ try{
   await page.goto(origin+'/?room=launch-'+profile+'-'+Date.now()+'&lang='+lang+'&profile='+profile+
     '&mapType=generated&terrainKind=1&mapSize=2&seed=42&speed=2&stock=deathmatch&startEpoch=13')
   await wait(()=>game?.tick>0)
-  assert.equal(game.shoreSites,5)
+  assert.equal(game.shoreSites,6)
   await send({type:'build',ids:[3],kind:'dock',x:-52.65,z:4.78})
   await wait(()=>dock()&&!dock().buildLeft)
   const ids=[dock().id]
