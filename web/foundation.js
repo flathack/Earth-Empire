@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {arenaAspect} from './wonders.js'
 import {finish} from './house.js'
 import {footprint,isShoreBuilding,runwayDimensions} from './construction.js'
 import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.js'
@@ -47,7 +48,8 @@ const transform=new T.Object3D(),tint=new T.Color()
 export function supports(type,preview,aviation){
   const extended=type==='airfield'&&aviation>=2
   const dock=isShoreBuilding(type)
-  const round=type==='granary'||type==='farm'||type==='university'||type==='temple'||type==='hospital'
+  const aspect=type==='colosseum'?arenaAspect:1
+  const round=type==='colosseum'||type==='granary'||type==='farm'||type==='university'||type==='temple'||type==='hospital'
   const mesh=new T.InstancedMesh(round?plinth:block,preview??finish(dock?'wood':'clay'),dock?36:96)
   mesh.name='ground-support'
   mesh.count=0
@@ -68,9 +70,9 @@ export function supports(type,preview,aviation){
       const rows=Math.min(8,Math.ceil(depth/.33)),h=depth/rows
       for(let i=0;i<rows;i++){
         const radius=r-(i%2?.055:.035)
-        beam(0,-(i+.5)*h,0,radius,h,radius,i%2?0x827766:0x998770)
+        beam(0,-(i+.5)*h,0,radius,h,radius*aspect,i%2?0x827766:0x998770)
       }
-      beam(0,-.04,0,r,.082,r,type==='farm'?0x67452e:0xa89b80)
+      beam(0,-.04,0,r,.082,r*aspect,type==='farm'?0x67452e:0xa89b80)
       return
     }
     beam(0,-depth/2,0,2*r-.07,depth,2*r-.07,0x645949)

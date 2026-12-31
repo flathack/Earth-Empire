@@ -147,3 +147,36 @@ test('Pharos has four equal risers, an adult doorway and a clear lantern gallery
     }
   }
 })
+
+test('Colosseum leaves both axes open and retains adult clearances after oval scaling',()=>{
+  for(const epoch of [3,6,9,12]){
+    const model=wonderModel('colosseum',0x4377bb,epoch)
+    model.updateMatrixWorld(true)
+    const top=new Box3().setFromObject(model,true).max.y
+    assert.ok(Math.abs(model.userData.barHeight-top-.5)<1e-4)
+    for(const x of [-.47,0,.47])for(const y of [.2,1.3,2.25]){
+      for(const axis of ['x','z']){
+        const origin=new Vector3(x,y,x),dir=new Vector3()
+        origin[axis]=-5
+        dir[axis]=1
+        assert.equal(new Raycaster(origin,dir).intersectObject(model).length,0,axis+' '+x+' '+y)
+      }
+    }
+    const hit=(x,y,z,dy)=>new Raycaster(new Vector3(x,y,z),new Vector3(0,dy,0)).intersectObject(model)[0].point.y
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6
+      const at=(r,y,dir)=>hit(r*Math.sin(a),y,.81*r*Math.cos(a),dir)
+      assert.ok(Math.abs(at(3.45,1.3,1)-2.68)<1e-4)
+      assert.ok(Math.abs(at(3.45,4.2,1)-5.44)<1e-4)
+      for(const r of [2.31,3.16]){
+        assert.ok(Math.abs(at(r,4,-1)-2.89)<1e-4)
+        assert.ok(Math.abs(at(r,4,1)-5.5)<1e-4)
+      }
+    }
+    for(let i=0;i<4;i++){
+      const a=(i+.5)*Math.PI/2
+      for(const [r,y] of [[1.7,.58],[2.42,.58],[2.44,1.03],[3.16,1.03]])
+        assert.ok(Math.abs(hit(r*Math.sin(a),2.3,.81*r*Math.cos(a),-1)-y)<1e-4)
+    }
+  }
+})

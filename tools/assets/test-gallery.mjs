@@ -27,6 +27,7 @@ try{
       ['extras','Wracks','wreck-hunter-',3,/Wasserlinie/],
       ['live','Flugzeuge','fighter-',6,/Schwerpunkt/],
       ['live','Gebäude','navalYard-s',2,/Rolltor.*1,12 × 2,16 m.*2,20 m Kopffreiheit.*Rampe/,2],
+      ['live','Weltwunder','colosseum-s',4,/Bauradius 4 m.*2,76 m Geschosshöhe.*0,94 × 2,12 m.*45 cm/],
       ['live','Weltwunder','pharos-s',4,/Bauradius 4 m.*1,05 × 2,16 m.*2,18 m Kopffreiheit.*0,73 m.*Geländer 1,10 m/],
       ['live','Weltwunder','alexandria-s',4,/Bauradius 4 m.*2,30 m Kopffreiheit.*Wasserbecken 1,16 m.*1,04 × 2,16 m/],
       ['live','Weltwunder','zeus-s',4,/Bauradius 4 m.*Doppeltüren.*1,20 × 2,16 m.*Säulensockeln 1,23 m/],

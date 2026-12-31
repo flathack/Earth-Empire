@@ -1016,11 +1016,11 @@
       "destroyed"
     ],
     "dimensions": [
-      7.903,
-      2.98,
-      6.401
+      7.96,
+      5.73,
+      6.448
     ],
-    "triangles": 11388
+    "triangles": 11184
   },
   {
     "id": "colosseum-s1",
@@ -1047,11 +1047,11 @@
       "destroyed"
     ],
     "dimensions": [
-      7.903,
-      4.95,
-      6.401
+      7.96,
+      7.7,
+      6.448
     ],
-    "triangles": 11548
+    "triangles": 11344
   },
   {
     "id": "colosseum-s2",
@@ -1078,11 +1078,11 @@
       "destroyed"
     ],
     "dimensions": [
-      7.903,
-      4.56,
-      6.401
+      7.96,
+      7.45,
+      6.448
     ],
-    "triangles": 11724
+    "triangles": 11472
   },
   {
     "id": "colosseum-s3",
@@ -1109,11 +1109,11 @@
       "destroyed"
     ],
     "dimensions": [
-      7.903,
-      4.33,
-      6.401
+      7.96,
+      7.65,
+      6.448
     ],
-    "triangles": 11916
+    "triangles": 11712
   },
   {
     "id": "airfield-s2",

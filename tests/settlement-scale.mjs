@@ -17,7 +17,13 @@ const motors=!!process.env.SCALE_MOTORS
 const zeus=Number(process.env.SCALE_ZEUS||0)
 const alexandria=Number(process.env.SCALE_ALEXANDRIA||0)
 const pharos=Number(process.env.SCALE_PHAROS||0)
+const colosseum=Number(process.env.SCALE_COLOSSEUM||0)
 const scenes={
+  colosseum:{
+    epoch:colosseum,center:13.6,distances:[36,18],suffix:'-colosseum-'+colosseum,
+    positions:[[-18.72,15.59],[-17.46,15.56],[-21.45,14.23],[-14.64,14.4]],
+    buildings:[[300,'colosseum',-18,12]]
+  },
   pharos:{
     epoch:pharos,center:12.9,distances:[39,21],suffix:'-pharos-'+pharos,
     positions:[[-18.69,16.08],[-17.42,16.03],[-21.08,14.74],[-14.93,14.7]],
@@ -84,7 +90,7 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos})
+const selected=Object.entries({field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
@@ -190,10 +196,11 @@ try{
         return +(bounds.max.y-node.position.y).toFixed(3)
       })
       // Verify that scene transforms do not shrink the measured entrances.
-      for(const type of ['alexandria','zeus','pharos']){
+      for(const type of ['alexandria','zeus','pharos','colosseum']){
         if(!state.entities.some(e=>e.type===type))continue
-        const wood=scene.getObjectByName(type+'-wood')
-        const scale=wood.getWorldScale(new Vector3())
+        const finish=type==='colosseum'?'clay':'wood'
+        const part=scene.getObjectByName(type+'-'+finish)
+        const scale=part.getWorldScale(new Vector3())
         if(scale.toArray().some(v=>Math.abs(v-1)>1e-5))throw Error(type+' world scale '+scale.toArray())
       }
       return {distance:client.listener().distance,heights,fps:Math.round(60000/(frames.at(-1)-frames[0]))}

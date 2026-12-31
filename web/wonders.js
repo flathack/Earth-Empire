@@ -1,3 +1,4 @@
+export const arenaAspect=.81
 // Combat catalogue object IDs, shared by both profiles. Construction IDs differ.
 export const wonders={
   babel:[275,'gold','Turm zu Babel','Tower of Babylon','Gruppenbekehrung','Group conversion'],

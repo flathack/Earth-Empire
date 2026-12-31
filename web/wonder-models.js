@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {finish} from './house.js'
 import {epochStyle} from './epoch-style.js'
+import {arenaAspect} from './wonders.js'
 
 const {sin,cos,PI}=Math
 const marble=0xe7d9bb,stone=0xc4ad8c,base=0x9c866e,bronze=0xc5964d
@@ -105,6 +106,7 @@ function build(kind,style=0){
     place(new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:false}),c,0,y,z-d/2)
   }
 
+  const pitch=PI/6,arenaFloor=.13,storey=2.76,parapet=arenaFloor+2*storey
   // The beacon roof also anchors the era-specific cross, bands and antenna.
   const lantern=7.15,roof=lantern+2.18
   if(kind==='babel'){
@@ -309,29 +311,65 @@ function build(kind,style=0){
     drum(turquoise,0,roof+.1,0,1.67,.18,.56,8)
     drum(bronze,0,roof+.66,0,.18,.01,.46)
   }else if(kind==='colosseum'){
-    drum(base,0,-.08,0,3.96,3.96,.21,48)
-    const arc=vault(.302,.411,.45)
-    const rim=new T.RingGeometry(3.15,3.96,32,1,PI/32).rotateX(-PI/2)
-    for(let level=0;level<3;level++){
-      const y=.13+.923*level
-      for(let j=0;j<28;j++){
-        const a=j*PI/14,k=a+PI/28
-        box(stone,3.536*sin(k),y,3.536*cos(k),.215,.913,.53,k)
-        place(arc,j%3?marble:stone,3.538*sin(a),y+.453,3.538*cos(a),1,1,1,a)
-        drum(marble,3.813*sin(k),y,3.813*cos(k),.082,.071,.832,8)
-        box(marble,3.56*sin(a),y+.859,3.56*cos(a),.89,.064,.747,a)
-        if(level===2&&j%4===0)banner(3.829*sin(a),y+.045,3.829*cos(a),a)
+    drum(base,0,-.08,0,3.96,3.96,arenaFloor+.08,48)
+    drum(0xd7b588,0,arenaFloor,0,1.71,1.71,.025,48)
+    const span=.69,spring=1.86,wall=3.45
+    // Each arch includes two half piers. Mitre their outer edges so the
+    // twelve bays meet without narrowing the opening towards the arena.
+    const profile=new T.Shape()
+    profile.moveTo(-1,0)
+    profile.lineTo(-span,0)
+    profile.lineTo(-span,spring)
+    profile.absarc(0,spring,span,PI,0,true)
+    profile.lineTo(span,0)
+    profile.lineTo(1,0)
+    profile.lineTo(1,storey-.14)
+    profile.lineTo(-1,storey-.14)
+    const arc=new T.ExtrudeGeometry(profile,{depth:.53,bevelEnabled:false,curveSegments:7}).translate(0,0,-.265)
+    const vertices=arc.attributes.position
+    for(let i=0;i<vertices.count;i++){
+      const x=vertices.getX(i)
+      if(Math.abs(x)>.99)vertices.setX(i,x*(wall+vertices.getZ(i))*Math.tan(pitch/2))
+    }
+    arc.computeVertexNormals()
+    const course=(inner,outer,h)=>new T.LatheGeometry(
+      [[outer,0],[outer,h],[inner,h],[inner,0],[outer,0]].map(([x,y])=>new T.Vector2(x,y)),48)
+    const cornice=course(2.15,3.95,.15),rail=course(2.15,2.28,1.05)
+    const frieze=course(3.89,3.98,.058),coping=course(2.12,2.29,.08)
+    for(let level=0;level<2;level++){
+      const y=arenaFloor+level*storey
+      for(let j=0;j<12;j++){
+        const a=j*pitch,k=a+pitch/2
+        place(arc,j%3?stone:marble,wall*sin(a),y,wall*cos(a),1,1,1,a)
+        column(3.82*sin(k),y,3.82*cos(k),storey-.14,.104)
+        // Individual facing stones follow the semicircle on each flat bay.
+        for(let i=0;i<9;i++){
+          const theta=(i+.5)*PI/9,u=.75*cos(theta),keystone=i===4
+          box(keystone?bronze:i%2?stone:marble,3.738*sin(a)+u*cos(a),
+            y+spring+.75*sin(theta)-.1155,3.738*cos(a)-u*sin(a),
+            .108,.231,keystone?.115:.065,a,theta)
+        }
+        if(level){
+          box(stone,3.45*sin(a),y,3.45*cos(a),1.46,.97,.17,a)
+          box(bronze,3.45*sin(a),y+.97,3.45*cos(a),1.48,.085,.22,a)
+          if(j%3===0)banner(3.55*sin(a),y+.095,3.55*cos(a),a)
+        }
       }
+      place(cornice,marble,0,y+storey-.15,0)
+      place(frieze,bronze,0,y+storey-.105,0)
     }
-    place(rim,stone,0,2.9,0)
-    drum(0xd7b588,0,.13,0,1.61,1.61,.12,32)
-    for(let j=0;j<10;j++){
-      const r=1.59+j*.16
-      const tread=new T.RingGeometry(r,r+.16,48).rotateX(-PI/2)
-      place(tread,marble,0,.43+j*.214,0)
-      place(new T.CylinderGeometry(r,r,.214,48,1,true),base,0,.323+j*.214,0)
+    place(rail,stone,0,arenaFloor+storey,0)
+    place(coping,marble,0,arenaFloor+storey+.98,0)
+    // Four breaks through both rows leave the cardinal entrances open.
+    const gap=PI/8
+    for(let row=0;row<2;row++){
+      const r=1.69+row*.74
+      const section=new T.Shape()
+      section.absarc(0,0,r+.74,gap,PI/2-gap,false)
+      section.absarc(0,0,r,PI/2-gap,gap,true)
+      const seat=new T.ExtrudeGeometry(section,{depth:.45*(row+1),bevelEnabled:false,curveSegments:5}).rotateX(-PI/2)
+      for(let i=0;i<4;i++)place(seat,row?stone:marble,0,arenaFloor,0,1,1,1,i*PI/2)
     }
-    place(new T.CylinderGeometry(3.18,3.18,2.84,48,1,true),stone,0,1.48,0)
   }else throw new RangeError('unknown wonder')
   const cone=(c,x,y,z,r,h,sides=8,yaw=0)=>place(new T.ConeGeometry(r,h,sides),c,x,y+h/2,z,1,1,1,yaw)
   const orb=(c,x,y,z,r)=>place(new T.SphereGeometry(r,10,7),c,x,y,z)
@@ -387,10 +425,10 @@ function build(kind,style=0){
       orb(bronze,0,roof+1.83,0,.07)
     }else{
       for(let i=0;i<4;i++){
-        const a=i*PI/2,x=3.35*sin(a),z=3.35*cos(a)
-        box(stone,x,0,z,.62,3.95,.95,a)
-        box(stone,x,3.95,z,.74,.14,1.05,a)
-        cone(turquoise,x,4.09,z,.48,.78,8)
+        const a=(i*3+.5)*pitch,x=3.35*sin(a),z=3.35*cos(a)
+        box(stone,x,parapet,z,.62,1.05,.95,a)
+        box(stone,x,parapet+1.05,z,.74,.14,1.05,a)
+        cone(turquoise,x,parapet+1.19,z,.48,.78,8)
       }
     }
   }else if(style===2){
@@ -439,11 +477,11 @@ function build(kind,style=0){
       ring(bronze,0,roof+.49,0,.61,.05)
     }else{
       for(let i=0;i<4;i++){
-        const a=i*PI/2,x=3.28*sin(a),z=3.28*cos(a)
-        box(brick,x,.13,z,.44,4.15,.44,a)
-        for(const y of [1.2,2.3,3.4,4.05])box(bronze,x,y,z,.5,.07,.5,a)
-        box(bronze,x,4.28,z,.52,.13,.52,a)
-        box(bronze,x,4.41,z,.34,.07,.34,a)
+        const a=(i*3+.5)*pitch,x=3.28*sin(a),z=3.28*cos(a)
+        box(brick,x,parapet,z,.44,1.52,.44,a)
+        for(const y of [.15,.78,1.32])box(bronze,x,parapet+y,z,.5,.07,.5,a)
+        box(bronze,x,parapet+1.52,z,.52,.13,.52,a)
+        box(bronze,x,parapet+1.65,z,.34,.07,.34,a)
       }
     }
   }else if(style===3){
@@ -492,24 +530,24 @@ function build(kind,style=0){
       box(lapis,0,roof+1.17,0,.55,.2,.55)
       orb(bronze,0,roof+2.37,0,.065)
     }else{
-      ring(bronze,0,3.08,0,3.32,.11)
+      ring(bronze,0,parapet+.2,0,3.32,.11)
       for(let i=0;i<8;i++){
         const a=i*PI/4,x=3.32*sin(a),z=3.32*cos(a)
-        box(bronze,x,2.86,z,.09,.22,.09,a)
+        box(bronze,x,parapet,z,.09,.22,.09,a)
       }
       for(let i=0;i<4;i++){
         const a=i*PI/2,x=3.32*sin(a),z=3.32*cos(a)
-        box(lapis,x,3.19,z,1.15,.055,.55,a)
+        box(lapis,x,parapet+.31,z,1.15,.055,.55,a)
       }
       for(let i=0;i<4;i++){
         const a=PI/4+i*PI/2,x=3.35*sin(a),z=3.35*cos(a)
-        box(bronze,x,.13,z,.12,3.9,.12,a)
-        box(lapis,x,4.03,z,.5,.22,.32,a)
+        box(bronze,x,parapet,z,.12,1.7,.12,a)
+        box(lapis,x,parapet+1.7,z,.5,.22,.32,a)
       }
     }
   }
   const height=Math.max(...[...batches.values()].flatMap(b=>b.parts.map(part=>part.top)))
-  if(kind==='pharos')root.userData.barHeight=height+.5
+  if(kind==='pharos'||kind==='colosseum')root.userData.barHeight=height+.5
   for(const [name,b] of batches){
     const geometry=new T.BufferGeometry()
     for(const key of ['position','normal','color','uv'])
@@ -524,7 +562,7 @@ function build(kind,style=0){
     }
     geometry.setIndex(sorted)
     stages.set(geometry,{limits,variants:new Map()})
-    if(kind==='colosseum')geometry.scale(1,1,.81)
+    if(kind==='colosseum')geometry.scale(1,1,arenaAspect)
     const mesh=new T.Mesh(geometry,finish(name))
     mesh.castShadow=mesh.receiveShadow=true
     mesh.name=kind+'-'+name

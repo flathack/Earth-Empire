@@ -211,6 +211,7 @@ Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Än
 | [Hospital](bilder/heilung-nachher.jpg), vier Baustile | Tür 0,98 × 2,15 m, Matratzen 0,65 × 1,96 m |
 | [Tempel](bilder/heilung-nachher.jpg), vier Baustile | Portal 0,96 × 2,20 m, mindestens 0,90 m freier Zugang zwischen den Säulen |
 | [Universität](bilder/universitaet-nachher.jpg), vier Baustile | 0,99 m zwischen den Türpfosten, 2,11 m vom Podest bis zur Unterkante des Türsturzes |
+| [Kolosseum](bilder/kolosseum-nachher.jpg), vier Baustile | 2,76 m Geschosshöhe, vier Zugänge mit mindestens 0,94 m Breite bei 2,12 m Höhe |
 | [Leuchtturm von Pharos](bilder/pharos-nachher.jpg), vier Baustile | Tür 1,05 × 2,16 m, Plattform auf 7,15 m Höhe mit 2,18 m Kopffreiheit |
 | [Bibliothek von Alexandria](bilder/alexandria-nachher.jpg), vier Baustile | 2,30 m unter dem Querbalken, 1,16 m zwischen den Becken, Doppeltür 1,04 × 2,16 m |
 | [Zeustempel](bilder/zeus-nachher.jpg), vier Baustile | Doppeltüren 1,20 × 2,16 m, gut 1,23 m zwischen den Säulensockeln |
@@ -218,6 +219,10 @@ Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Än
 | [Feld](bilder/modelle/felder-kornspeicher-epochen.jpg), vier Baustile | Freier Ernteplatz mit 0,70 m Radius, mindestens 0,64 m breite Gasse entlang der Z-Achse |
 
 Die [Übersicht](bilder/massstab-siedlung.jpg) und die Nahaufnahmen stammen aus einer festen Testszene im Spielrenderer. Mit `EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen, für den Flugplatz zusätzlich `SCALE_FIELD=1` setzen. Chromium 151 erreichte auf einer RTX 5070 Ti mit Vulkan bei 1920 × 1080 in der Wohnhausszene rund 60 FPS über je 60 Bildintervalle.
+
+**Kolosseum** · [Vorher](bilder/kolosseum-vorher.jpg) lagen die Arkadenebenen nur 92,3 cm auseinander. Die geschlossene Innenwand und die zehn schmalen Sitzstufen ließen keinen Weg zur Arena. [Jetzt](bilder/kolosseum-nachher.jpg) führen vier Zugänge durch zwei Sitzreihen mit je 45 cm Höhe und mindestens 59 cm Tiefe. Jede der zwei Ebenen hat zwölf Bögen. Das Fundament folgt der ovalen Form auch in der Bauvorschau am Hang. In der Simulation bleibt das Gebäude ein Hindernis mit 4 m Radius. Die kompakte Variante ist 7,96 m lang. Eine größere Arena für Kontinentalkarten ist in [#468](https://github.com/flathack/Earth-Empire/issues/468) offen.
+
+[Strahltests](../tests/wonder-models.test.js) messen beide Achsen und alle Bögen nach der Verkürzung der Z-Achse auf 81 %. Der [Hangtest](../tests/generated-match.test.js) prüft Vorschau und Fundament. Für Nahaufnahme und [Strategieansicht](bilder/kolosseum-uebersicht.jpg) mit vier Bürgern `SCALE_COLOSSEUM=3 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` ausführen. Für spätere Baustile 6, 9 oder 12 einsetzen. Chromium 151 erreichte mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080 in der kleinen Szene während paralleler Tests 53 bis 61 FPS über jeweils 60 Bildintervalle.
 
 **Leuchtturm von Pharos** · [Vorher](bilder/pharos-vorher.jpg) maß die Tür 0,62 × 0,97 m. Vier Fensterreihen verteilten sich auf 3,22 m. [Jetzt](bilder/pharos-nachher.jpg) hat jedes Geschoss eine Fensterreihe. Vom Boden bis zur Schwelle führen vier Steigungen zu je 17 cm einschließlich des Rundsockels. Die anschließenden Stufen haben 32 cm Auftritt. Die [Galerie](modelle/live/pharos-s1.webp) hat ein 1,10 m hohes Geländer. Der Lebensbalken sitzt 50 cm über der jeweiligen Turmspitze. Der Bauradius von 4 m und die Spielregeln bleiben unverändert. Einheiten können den Turm und die Galerie nicht betreten.
 
