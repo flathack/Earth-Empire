@@ -16,6 +16,10 @@ Erst „Übernehmen“ schickt die Wahl an den Server. Andere Spieler erfahren n
 
 ## Punktwerte und Wirkung
 
+Der [Budgettest für Format 20](../tests/civ-budget.test.js) rechnet die Grundpreise und Paaraufschläge unabhängig vom Rust-Kern nach. Er prüft für EE und AoC alle 4.950 Paare der 100 Boni sowie jede Teilmenge innerhalb jeder der 17 Preisgruppen. Für jeden Bonus erzeugt er außerdem zwei Entwürfe mit genau 100 und 101 Punkten. Die Lobby muss den ersten zulassen und den zweiten ablehnen. Beim Abwählen aller Boni muss wieder die leere Maske entstehen.
+
+Nach `npm run build:kernel` lässt sich der Test mit `node --test tests/civ-budget.test.js` wiederholen. Er sichert die aktuellen Spielregeln ab. Der Vergleich mit den Preisen und Forschungseffekten in der Gold-Edition steht noch aus.
+
 | Gruppe | Bonus | Grundpreis | Änderung |
 | --- | --- | ---: | ---: |
 | Wirtschaft | Jagd und Sammeln | 11 | +20 % |
