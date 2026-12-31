@@ -113,3 +113,20 @@ Chromium 161.0.8219.4 ohne sichtbares Fenster, Linux, Ryzen 9 9900X3D, RTX 4090,
 Alle zwölf Wechsel stellten das Bild wieder her. Kein Tastaturereignis wurde während der Sperre abgefangen, kein Spielbefehl und kein Signal gesendet. V löste nach der letzten Wiederherstellung genau einen Bürgerauftrag pro Lauf aus. Der erneute Start in reduzierter Auflösung gelang ebenfalls. Das Bildlimit von 0,1 Hz dient dem Test der Wiederherstellung vor der nächsten regulären Bildfrist. Der Versuch liefert keine Leistungsbewertung.
 
 Die unabhängige WebGPU-Vergleichsszene mit 200 Einheiten lieferte auf NVIDIA 229 und auf SwiftShader 228 Kanalwerte, jeweils null abweichende Bytes und keinen WebGL-Verlust. Reale Treiberabbrüche und die vollständige Spielkarte unter WebGPU bleiben offen.
+
+## Mausrad und Minikarte während der Wiederherstellung
+
+Am 30.12.2026 auf Basis von `6ac9cae` am lokalen Rust-Gateway geprüft. Auf NVIDIA änderte das Mausrad den Zoom direkt nach `loseContext()`, während der Verlustmeldung und im Ereignis `webglcontextrestored`. Auch der erste Minikartenklick verschob die Kamera. Der [Kontexttest](../../../tests/context.mjs) liest dafür die Kameraposition und Entfernung über den vorhandenen Tonzugriff direkt vor und nach den Eingaben aus. Die Instrumentierung bleibt im Test.
+
+Nach der Änderung blockiert die Ansicht Mausrad, Minikartenklick und Kontextmenü bis zum ersten neuen Bild. In allen zwölf Fällen blieben Position und Entfernung unverändert und der Socket ohne Befehle und Signale. Nach jeder Dreierserie bewegten Mausrad und Minikarte die Kamera wieder und V löste genau einen Auftrag aus.
+
+Chromium 161.0.8219.4, Linux, Ryzen 9 9900X3D, RTX 4090, Treiber 620.85.02, 800 × 600, Binnenmeer mit 1.024 m und Seed 42. Dieselben vier Aufrufe mit `LARGE=1` wie im Tastaturtest. Die Begrenzung auf 0,1 FPS prüft das sofortige Neuzeichnen trotz langer Bildpause. Sie erlaubt keine Aussage zur Spielleistung.
+
+| Aufruf | Renderer | Kanalwerte normal / nah / Übersicht |
+| --- | --- | --- |
+| default | SwiftShader, Vulkan 1.3.0 | 192 / 209 / 186 |
+| vulkan | NVIDIA, Vulkan 1.4.357 | 197 / 217 / 187 |
+| vulkan mit Lite | NVIDIA, Vulkan 1.4.357 | 196 / 203 / 189 |
+| software | SwiftShader Lite mit Chromium-ICD | 194 / 217 / 187 |
+
+Die separate WebGPU-Szene mit 200 Einheiten lieferte auf NVIDIA 229 und auf SwiftShader 228 Kanalwerte, jeweils null abweichende Bytes und keinen WebGL-Verlust. Die vollständige Karte läuft weiterhin unter WebGL 2. Ein echter Treiberabbruch steht als Prüfung aus.
