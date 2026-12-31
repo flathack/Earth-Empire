@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3} from 'three'
+import {Box3,Raycaster,Vector3} from 'three'
 import {navalYardModel} from '../web/naval-yard.js'
 import {dockPose} from '../web/fishing.js'
 import {hasDamageSmoke} from '../web/damage-fx.js'
@@ -30,7 +30,7 @@ test('naval yard batches, normals and finite industrial and modern meshes',()=>{
     assert.ok(textures.size>=3)
     const bounds=new Box3().setFromObject(node,true)
     assert.ok(bounds.min.x>=-1.44&&bounds.max.x<=1.44&&bounds.max.z<=1.8)
-    assert.ok(bounds.max.y>3&&bounds.max.y<3.6)
+    assert.ok(Math.abs(bounds.max.y-3.825)<1e-5)
   }
   assert.equal(counts.size,2)
   assert.ok(epochModelTypes.has('navalYard')&&hasDamageSmoke('navalYard'))
@@ -56,5 +56,32 @@ test('construction and team markings are independent and the slip reaches either
     const bounds=new Box3().setFromObject(first.getObjectByName('yard-slipway'),true)
     const edge=z<0?-bounds.max.z:bounds.min.z
     assert.ok(Math.abs(edge-2.1)<.1)
+  }
+})
+
+test('both banks leave standing room under the launch lintel and a full-height shutter on land',()=>{
+  for(const epoch of [10,12])for(const bank of [-1,1]){
+    const node=navalYardModel(0x4398cc,epoch)
+    node.position.z=bank*4.5
+    dockPose(node,node.position.z)
+    node.updateMatrixWorld(true)
+    const hit=(x,y,z,dx,dy,dz)=>{
+      const start=node.localToWorld(new Vector3(x,y,z))
+      const dir=new Vector3(dx,dy,dz).transformDirection(node.matrixWorld)
+      return new Raycaster(start,dir).intersectObject(node)[0].distance
+    }
+    for(const x of [-.54,-.36,0,.36,.54]){
+      const deck=1-hit(x,1,1.64,0,-1,0)
+      const lintel=1+hit(x,1,1.6,0,1,0)
+      assert.ok(Math.abs(lintel-deck-2.16)<1e-5)
+      for(const y of [.22,1,2.29]){
+        const depth=hit(x,y,2,0,0,-1)
+        assert.ok(depth>.39&&depth<.45)
+      }
+      const floor=1-hit(x,1,.1,0,-1,0)
+      const roof=1+hit(x,1,.1,0,1,0)
+      assert.ok(roof-floor>2.2)
+      for(const y of [.24,1,2.31])assert.ok(hit(x,y,-.4,0,0,1)>1)
+    }
   }
 })

@@ -21,10 +21,11 @@ try{
     await page.setViewportSize({width,height:800})
     await page.click('#reset')
     assert.equal(await page.locator('main button').count(),count)
-    for(const [mode,group,base,total,note] of [
+    for(const [mode,group,base,total,note,first=0] of [
       ['live','Schiffe','hunter-',3,/Wasserlinie/],
       ['extras','Wracks','wreck-hunter-',3,/Wasserlinie/],
       ['live','Flugzeuge','fighter-',6,/Schwerpunkt/],
+      ['live','Gebäude','navalYard-s',2,/Rolltor.*1,12 × 2,16 m.*2,20 m Kopffreiheit.*Rampe/,2],
       ['live','Gebäude','granary-s',4,/Bauradius 1,65 m.*0,96 × 2,12 m/],
       ['live','Gebäude','farm-s',4,/Bauradius 1,65 m.*Ernteplatz.*0,64 m/],
     ]){
@@ -33,7 +34,7 @@ try{
       await page.fill('input',base)
       assert.equal(await page.locator('main button').count(),total)
       for(let level=0;level<total;level++){
-        const id=base+level
+        const id=base+(level+first)
         await page.locator('main button').filter({hasText:id}).click()
         assert.equal(await page.getAttribute('#download','download'),id+'.webp')
         assert.match(await page.inputValue('textarea'),note)

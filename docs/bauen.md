@@ -207,6 +207,7 @@ Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Än
 | Wohnhaus, drei Varianten in vier Baustilen | Türblatt 0,83 m breit und 2,02 m hoch |
 | Stadtzentrum, Kaserne und Schießplatz | Unterkante des Querbalkens über 2,10 m, freie Breite mindestens 0,90 m |
 | [Flugplatz](bilder/massstab-hangar.jpg), beide Baustile | Turmtür 0,88 × 2,06 m, Hangarschiene rund 2,49 m über dem Boden |
+| [Marinewerft](bilder/werft-nachher.jpg), beide Baustile | Rolltor 1,12 × 2,16 m ab Kaideck, über 2,20 m Kopffreiheit über den Schienen |
 | [Hospital](bilder/heilung-nachher.jpg), vier Baustile | Tür 0,98 × 2,15 m, Matratzen 0,65 × 1,96 m |
 | [Tempel](bilder/heilung-nachher.jpg), vier Baustile | Portal 0,96 × 2,20 m, mindestens 0,90 m freier Zugang zwischen den Säulen |
 | [Universität](bilder/universitaet-nachher.jpg), vier Baustile | 0,99 m zwischen den Türpfosten, 2,11 m vom Podest bis zur Unterkante des Türsturzes |
@@ -228,6 +229,10 @@ Mit `SCALE_ACADEMY=3 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale
 Bürger ernten wie bisher in höchstens 0,50 m Abstand zur Feldmitte. Die Gasse ist eine sichtbare Freifläche. Die Wegsuche lässt weiterhin den Zugang aus allen Richtungen zu. Die Beete sind für die bisherige Spielgröße verdichtet. Der Umbau ändert weder Ertrag noch Arbeitstempo.
 
 Mit `SCALE_GRAIN=9 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen. Für die anderen Baustile 3, 6 und 12 einsetzen. In Chromium 151 mit Vulkan auf einer RTX 5070 Ti erreichten die acht Ansichten bei 1920 × 1080 über je 60 Bildintervalle 59 bis 62 FPS. [Der Anbautest](../tests/farming.mjs) baut beide Anlagen per Maus und wartet auf die erste Nahrungslieferung.
+
+**Marinewerft** im Vergleich [vor](bilder/werft-vorher.jpg) und [nach dem Umbau](bilder/werft-nachher.jpg), von der [Rampe](bilder/werft-rampe.jpg) und in der [Übersicht](bilder/werft-uebersicht.jpg). Das Rolltor war 1,57 m hoch. Die Halle ist jetzt 68 cm höher. Die Seitenfenster, der Schornstein und der Ursprung des Schadensrauchs folgen der neuen Dachhöhe. Das Tor bleibt geschlossen. Die kompakte Halle stellt eine Werkstatt dar. Große Schiffe werden weiterhin auf dem Wasser erzeugt. Kaifläche, Schienen und die ausziehbare Rampe behalten ihre Positionen.
+
+Mit `SCALE_MARINE=10 node tests/settlement-scale.mjs` bei gesetzter `EARTH_URL` nachstellen. 12 zeigt den modernen Baustil, ein negatives Vorzeichen wechselt ans andere Ufer. [Strahlabfragen](../tests/naval-yard-model.test.js) messen vom Deck und von den Schienen bis zur Unterkante der jeweiligen Öffnung. Chromium 151 mit Vulkan auf einer RTX 5070 Ti erreichte in Full HD über je 60 Bildintervalle bei 13 m Abstand 56–61 FPS und bei 31 m Abstand 35–60 FPS. Beim [Bau mit Wiederbeitritt](../tests/naval-yard.mjs) in Docker bei 1280 × 800 und parallel laufenden Tests waren es 33 FPS in EE und 37 FPS in AoC.
 
 **Neue Zufallskarten** starten im Raumdialog mit 2.048 m Kantenlänge. Die 4,19 km² umfassen auch Wasser und unbebaubares Gelände. Die acht kleineren Größen behalten ihre Kennungen. Bestehende Spielstände und die kleine Flusskarte behalten ihre Abmessungen. Die Wegsuche adressiert jetzt bis zu 1.048.576 Knoten eindeutig. Der Generator prüft nur benachbarte Flächen auf zu nahe Rohstoffvorkommen. Diese Suchzellen beeinflussen die freie Bauplatzwahl nicht.
 

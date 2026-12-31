@@ -1333,10 +1333,10 @@
     ],
     "dimensions": [
       2.85,
-      4.33,
+      4.755,
       4.647
     ],
-    "triangles": 4388
+    "triangles": 4560
   },
   {
     "id": "navalYard-s3",
@@ -1364,10 +1364,10 @@
     ],
     "dimensions": [
       2.85,
-      4.33,
+      4.755,
       4.647
     ],
-    "triangles": 4424
+    "triangles": 4596
   },
   {
     "id": "dock-s0",

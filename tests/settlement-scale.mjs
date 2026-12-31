@@ -12,7 +12,14 @@ const care=Number(process.env.SCALE_CARE||0)
 const academy=Number(process.env.SCALE_ACADEMY||0)
 const grain=Number(process.env.SCALE_GRAIN||0)
 const stag=!!process.env.SCALE_STAG
+const marine=Number(process.env.SCALE_MARINE||0)
 const scenes={
+  marine:{
+    epoch:Math.abs(marine),center:marine>0?5.4:-4,distances:[31,13],suffix:'-marine-'+marine,
+    positions:marine>0?[[-18.64,6.42],[-17.41,6.42],[-20,5.55],[-16,5.55]]:
+      [[-19.96,-4.24],[-16.04,-4.24],[-20.96,-4.1],[-15.04,-4.1]],
+    buildings:[[300,'navalYard',-18,marine>0?4.5:-4.5]]
+  },
   stag:{
     epoch:3,center:12,distances:[25,8],suffix:'-stag',
     positions:[[-20.24,12.12],[-15.32,12.08],[-21.18,11.8],[-14.33,12]],buildings:[]
@@ -54,8 +61,8 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-assert.ok([field,fort,yard,care,academy,grain,stag].filter(Boolean).length<=1)
-const {epoch,center,distances,suffix,positions,buildings}=stag?scenes.stag:grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
+assert.ok([field,fort,yard,care,academy,grain,stag,marine].filter(Boolean).length<=1)
+const {epoch,center,distances,suffix,positions,buildings}=marine?scenes.marine:stag?scenes.stag:grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
 const game=createGame(2,{profile:'AoC',startEpoch:epoch})

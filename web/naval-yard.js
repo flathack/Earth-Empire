@@ -118,52 +118,56 @@ function slipway(){
 function shed(h,modern){
   const {box,beam,add}=h,wall=skin('brick'),roof=skin('zinc')
   const red=modern?0x937765:brick
-  box(0,.99,1.45,2.06,1.66,.15,red,wall)
-  box(0,.96,1.535,1.12,1.57,.035,0x36484a)
-  for(let i=0;i<12;i++)box(0,.28+.123*i,1.563,1.1,.022,.025,iron)
-  box(0,1.83,.77,2.13,.14,1.57,iron)
+  box(0,1.33,1.45,2.06,2.34,.15,red,wall)
+  box(0,1.25,1.535,1.12,2.16,.035,0x36484a)
+  for(let i=0;i<17;i++)box(0,.26+.123*i,1.563,1.1,.022,.025,iron)
+  // The landward shutter starts at quay level (0.17 m).
+  for(const s of [-1,1])box(s*.586,1.25,1.56,.058,2.16,.09,rail)
+  box(0,2.395,1.57,1.26,.13,.14,iron)
+  box(0,.255,1.58,1.1,.058,.02,ochre)
+  box(0,2.51,.77,2.13,.14,1.57,iron)
   for(const s of [-1,1]){
     const x=s*.975
-    box(x,.62,.77,.13,.9,1.44,red,wall)
-    box(x,1.4,.77,.1,.79,1.44,0x527581,glass)
-    for(let j=0;j<=6;j++)box(x+s*.07,1.4,.05+j*.24,.036,.75,.03,iron)
-    for(const y of [1.035,1.38,1.75])box(x+s*.07,y,.77,.04,.046,1.48,rail)
+    box(x,.81,.77,.13,1.28,1.44,red,wall)
+    box(x,1.93,.77,.1,1.09,1.44,0x527581,glass)
+    for(let j=0;j<=6;j++)box(x+s*.07,1.93,.05+j*.24,.036,1.05,.03,iron)
+    for(const y of [1.415,1.91,2.43])box(x+s*.07,y,.77,.04,.046,1.48,rail)
     for(const z of [.05,.77,1.49]){
-      box(x,.99,z,.18,1.69,.09,iron)
+      box(x,1.33,z,.18,2.37,.09,iron)
       box(x,.28,z,.22,.21,.15,rail)
     }
     // A blacked-out recess behind the two retracted sliding doors.
-    box(s*.81,.96,.04,.32,1.58,.1,iron)
-    box(s*.81,1.2,-.018,.31,.23,.023,0xffffff,teamBase)
-    box(s*.91,1.61,1.56,.31,.22,.03,0xffffff,teamBase)
-    beam([0,2.35,-.026],[s*1.1,1.83,-.026],.045,rail)
-    beam([0,1.83,-.026],[s*.56,2.08,-.026],.024,iron)
+    box(s*.81,1.3,.04,.32,2.26,.1,iron)
+    box(s*.81,1.88,-.018,.31,.23,.023,0xffffff,teamBase)
+    box(s*.91,2.29,1.56,.31,.22,.03,0xffffff,teamBase)
+    beam([0,3.03,-.026],[s*1.1,2.51,-.026],.045,rail)
+    beam([0,2.51,-.026],[s*.56,2.76,-.026],.024,iron)
     // Corrugation follows the fall of the roof from the clerestory.
     const slope=new T.BoxGeometry(1.26,.072,1.73)
     const uv=slope.attributes.uv
     for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getY(i)*1.5,uv.getX(i))
-    add(slope.rotateZ(-s*.434).translate(.555*s,2.088,.775),modern?0x71868b:0x708184,roof)
-    box(s*1.13,1.827,.78,.062,.07,1.8,rail)
+    add(slope.rotateZ(-s*.434).translate(.555*s,2.768,.775),modern?0x71868b:0x708184,roof)
+    box(s*1.13,2.507,.78,.062,.07,1.8,rail)
     for(let j=0;j<3;j++){
       const pane=new T.BoxGeometry(.61,.021,.34).rotateZ(-s*.434)
-      add(pane.translate(.64*s,2.116,.28+j*.485),0x6a919e,glass)
+      add(pane.translate(.64*s,2.796,.28+j*.485),0x6a919e,glass)
       for(const dz of [-.175,0,.175])
-        box(.64*s,2.131,.28+j*.485+dz,.66,.028,.017,iron,steel,-s*.434)
+        box(.64*s,2.811,.28+j*.485+dz,.66,.028,.017,iron,steel,-s*.434)
     }
-    box(.155*s,2.359,.8,.034,.18,1.41,0x8cadb3,glass)
-    for(let i=0;i<7;i++)box(.18*s,2.36,.1+i*.23,.03,.19,.025,iron)
+    box(.155*s,3.039,.8,.034,.18,1.41,0x8cadb3,glass)
+    for(let i=0;i<7;i++)box(.18*s,3.04,.1+i*.23,.03,.19,.025,iron)
   }
-  box(0,.91,.69,1.6,1.46,.06,0x171e1d)
-  box(0,2.48,.8,.48,.068,1.53,0x424e50)
+  box(0,1.31,.69,1.6,2.28,.06,0x171e1d)
+  box(0,3.16,.8,.48,.068,1.53,0x424e50)
   for(const z of [.01,1.54]){
-    box(0,2.04,z,1.08,.32,.035,0x43575a,glass)
-    box(0,2.11,z-.025,.046,.52,.034,iron)
+    box(0,2.72,z,1.08,.32,.035,0x43575a,glass)
+    box(0,2.79,z-.025,.046,.52,.034,iron)
   }
   const x=-1.195,z=1.16
-  add(new T.CylinderGeometry(.104,.185,2.97,16).translate(x,1.65,z),red,wall)
-  for(const y of [.5,1.3,1.93,2.4,2.86,3.105])
-    add(new T.CylinderGeometry(.206-y*.027,.206-y*.027,.052,16).translate(x,y,z),iron)
-  add(new T.CylinderGeometry(.083,.083,.012,16).translate(x,3.139,z),0x171918)
+  add(new T.CylinderGeometry(.104,.185,3.65,16).translate(x,1.99,z),red,wall)
+  for(const y of [.5,1.3,1.93,2.4,2.86,3.35,3.785])
+    add(new T.CylinderGeometry(.206-y*.022,.206-y*.022,.052,16).translate(x,y,z),iron)
+  add(new T.CylinderGeometry(.083,.083,.012,16).translate(x,3.819,z),0x171918)
 }
 
 function crane({box,beam,add},modern){

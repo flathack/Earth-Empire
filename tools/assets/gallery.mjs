@@ -18,6 +18,7 @@ const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwur
   r.aviation===1?'Vorhanden · Altspielstand':r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
 const purpose=r=>{
   if(r.glb)return ''
+  if(r.family==='navalYard')return 'Kaideck 0,17 m über dem Ursprung. Rolltor nach +Z, 1,12 × 2,16 m. Über den Schienen mindestens 2,20 m Kopffreiheit. Rampe nach −Z getrennt und längs skalierbar liefern. Bauphasen und beschädigte Teile getrennt liefern.'
   if(r.base==='granary'||r.base==='farm'){
     const radius=footprint({type:r.base}).toLocaleString('de-DE')
     const entry=r.base==='granary'?
