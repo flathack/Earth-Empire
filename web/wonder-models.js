@@ -105,6 +105,8 @@ function build(kind,style=0){
     place(new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:false}),c,0,y,z-d/2)
   }
 
+  // The beacon roof also anchors the era-specific cross, bands and antenna.
+  const lantern=7.15,roof=lantern+2.18
   if(kind==='babel'){
     // Recessed buttresses on five brick terraces, ceremonial axial stair.
     steps(5.52,5.52,2)
@@ -251,32 +253,61 @@ function build(kind,style=0){
     }
     drum(bronze,0,4.56,-.99,.108,.014,.28)
   }else if(kind==='pharos'){
-    drum(base,0,-.08,0,3.78,3.6,.28,24)
-    for(let i=0;i<3;i++)box(stone,0,.2+.17*i,0,4.4-i*.38,.17,4.4-i*.38)
-    drum(marble,0,.71,0,2.24,1.6,3.22,4)
+    drum(base,0,-.08,0,3.78,3.6,.25,24)
+    // The base is the first riser. Extend only the approach to the landing.
+    for(let i=0;i<3;i++){
+      const y=.17*(i+1),width=4.4-i*.38,length=3.06-.32*i-width/2
+      box(stone,0,y,0,width,.17,width)
+      box(marble,0,y,(width+length)/2,1.96,.17,length)
+    }
+    drum(marble,0,.68,0,2.24,1.6,3.25,4)
     for(let i=0;i<4;i++){
       const a=i*PI/2
-      for(let j=0;j<4;j++)for(const u of [-.71,0,.71]){
-        const v=1.52-.101*j
-        box(oak,u*cos(a)+v*sin(a),1+j*.72,v*cos(a)-u*sin(a),.17,.39,.135,a)
+      for(const u of [-.94,.94]){
+        // Embed the backs in the taper, with a projecting sill and lintel.
+        const windowPart=(c,y,v,w,h,d)=>box(c,u*cos(a)+v*sin(a),y,v*cos(a)-u*sin(a),w,h,d,a)
+        windowPart(oak,1.66,1.36,.35,1.09,.205)
+        windowPart(stone,1.56,1.48,.46,.1,.18)
+        windowPart(stone,2.75,1.34,.46,.105,.18)
+        windowPart(bronze,1.66,1.47,.03,1.09,.035)
+        windowPart(bronze,2.34,1.47,.35,.035,.035)
       }
       banner(sin(a)*1.31,3.09,cos(a)*1.31,a)
     }
-    box(oak,0,.71,1.52,.62,.97,.15)
-    for(const x of [-.35,.35])box(stone,x,.71,1.54,.092,1,.17)
-    box(bronze,0,1.68,1.54,.87,.088,.19)
+    // A vertical inset portal against the sloping square shaft.
+    box(stone,0,.68,1.45,1.06,2.16,.33)
+    for(let j=-3;j<=3;j++)box(oak,j*.15,.68,1.63,.146,2.16,.08)
+    for(const side of [-1,1]){
+      for(let j=0;j<9;j++)box(j%2?stone:marble,side*.6,.68+j*.24,1.47,.15,.237,.49)
+    }
+    for(const y of [.91,1.59,2.53])box(bronze,0,y,1.68,1.02,.054,.03)
+    box(bronze,.36,1.69,1.71,.057,.17,.065)
+    box(stone,0,2.84,1.46,1.47,.17,.56)
+    box(bronze,0,3.01,1.46,1.52,.055,.59)
     for(let i=0;i<3;i++)box(i===1?bronze:stone,0,3.93+i*.118,0,2.54+.19*i,.12,2.54+.19*i)
-    drum(marble,0,4.28,0,1.27,1.01,2.14,8)
+    drum(marble,0,4.28,0,1.27,1.01,2.6,8)
     for(let i=0;i<8;i++){
       const a=i*PI/4
-      box(oak,1.065*sin(a),4.93,1.065*cos(a),.214,.65,.128,a)
-      drum(stone,.68*sin(a),6.69,.68*cos(a),.088,.078,.94,8)
+      box(oak,1.075*sin(a),5.18,1.075*cos(a),.31,1.04,.14,a)
+      box(bronze,1.145*sin(a),5.1,1.145*cos(a),.39,.08,.14,a)
+      // Posts sit on the corners of the octagonal gallery. Each railing
+      // follows one face, leaving a continuous aisle around the brazier.
+      const radius=1.45,mid=radius*cos(PI/8),span=2*radius*sin(PI/8)
+      const x=radius*sin(a+PI/8),z=radius*cos(a+PI/8)
+      for(const h of [.12,.55,1.04])
+        box(bronze,mid*sin(a),lantern+h,mid*cos(a),span,.06,.065,a)
+      for(const u of [-.26,0,.26])
+        box(bronze,mid*sin(a)+u*cos(a),lantern+.18,mid*cos(a)-u*sin(a),.038,.86,.038,a)
+      drum(stone,x,lantern,z,.104,.085,2.18,8)
+      for(const y of [lantern,roof-.11])drum(bronze,x,y,z,.135,.135,.11,8)
     }
-    drum(stone,0,6.42,0,1.08,1.31,.27,8)
-    drum(bronze,0,6.69,0,.46,.54,.19)
-    drum(0xffbb5b,0,6.88,0,.38,.04,.68)
-    drum(turquoise,0,7.63,0,1.04,.18,.56,8)
-    drum(bronze,0,8.19,0,.18,.01,.46)
+    drum(stone,0,6.88,0,1.08,1.72,.27,8)
+    drum(bronze,0,lantern,0,.46,.39,.69)
+    drum(bronze,0,lantern+.69,0,.39,.57,.23)
+    drum(0xffbb5b,0,lantern+.92,0,.38,.04,.94)
+    drum(bronze,0,roof,0,1.67,1.67,.1,8)
+    drum(turquoise,0,roof+.1,0,1.67,.18,.56,8)
+    drum(bronze,0,roof+.66,0,.18,.01,.46)
   }else if(kind==='colosseum'){
     drum(base,0,-.08,0,3.96,3.96,.21,48)
     const arc=vault(.302,.411,.45)
@@ -346,14 +377,14 @@ function build(kind,style=0){
     }else if(kind==='pharos'){
       for(const sx of [-1,1])for(const sz of [-1,1]){
         const x=sx*2.02,z=sz*2.02
-        box(stone,x,.2,z,.46,2.55,.46)
+        box(stone,x,.17,z,.46,2.58,.46)
         box(stone,x,2.75,z,.56,.12,.56)
         cone(turquoise,x,2.87,z,.4,.68,8)
         orb(bronze,x,3.57,z,.06)
       }
-      box(bronze,0,8.36,0,.07,1.1,.07)
-      box(bronze,0,8.95,0,.55,.06,.06)
-      orb(bronze,0,9.46,0,.07)
+      box(bronze,0,roof+.73,0,.07,1.1,.07)
+      box(bronze,0,roof+1.32,0,.55,.06,.06)
+      orb(bronze,0,roof+1.83,0,.07)
     }else{
       for(let i=0;i<4;i++){
         const a=i*PI/2,x=3.35*sin(a),z=3.35*cos(a)
@@ -400,12 +431,12 @@ function build(kind,style=0){
         box(bronze,x,5.34,z,.34,.07,.34)
       }
     }else if(kind==='pharos'){
-      box(brick,2.38,.2,.55,.5,4.3,.5)
+      box(brick,2.38,.17,.55,.5,4.33,.5)
       for(const y of [1.2,2.2,3.2,4.1])box(bronze,2.38,y,.55,.56,.07,.56)
       box(bronze,2.38,4.5,.55,.58,.13,.58)
       box(bronze,2.38,4.63,.55,.36,.07,.36)
-      ring(bronze,0,5.42,0,1.34,.075)
-      ring(bronze,0,8.02,0,.58,.05)
+      ring(bronze,0,6.63,0,1.01,.075)
+      ring(bronze,0,roof+.49,0,.61,.05)
     }else{
       for(let i=0;i<4;i++){
         const a=i*PI/2,x=3.28*sin(a),z=3.28*cos(a)
@@ -456,10 +487,10 @@ function build(kind,style=0){
     }else if(kind==='pharos'){
       for(const sx of [-1,1])for(const sz of [-1,1])
         box(lapis,sx*1.08,4.28,sz*1.08,.58,.055,.58)
-      box(bronze,0,8.42,0,.07,1.55,.07)
-      for(const y of [9.05,9.55])box(bronze,0,y,0,.9,.04,.04)
-      box(lapis,0,8.8,0,.55,.2,.55)
-      orb(bronze,0,10.0,0,.065)
+      box(bronze,0,roof+.79,0,.07,1.55,.07)
+      for(const y of [roof+1.42,roof+1.92])box(bronze,0,y,0,.9,.04,.04)
+      box(lapis,0,roof+1.17,0,.55,.2,.55)
+      orb(bronze,0,roof+2.37,0,.065)
     }else{
       ring(bronze,0,3.08,0,3.32,.11)
       for(let i=0;i<8;i++){
@@ -478,6 +509,7 @@ function build(kind,style=0){
     }
   }
   const height=Math.max(...[...batches.values()].flatMap(b=>b.parts.map(part=>part.top)))
+  if(kind==='pharos')root.userData.barHeight=height+.5
   for(const [name,b] of batches){
     const geometry=new T.BufferGeometry()
     for(const key of ['position','normal','color','uv'])

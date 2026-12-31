@@ -114,3 +114,36 @@ test('Alexandria has a dry approach between the pools and clear headroom under t
     }
   }
 })
+
+test('Pharos has four equal risers, an adult doorway and a clear lantern gallery',()=>{
+  for(const epoch of [3,6,9,12]){
+    const model=wonderModel('pharos',0x4377bb,epoch)
+    model.updateMatrixWorld(true)
+    const bounds=new Box3().setFromObject(model,true)
+    assert.ok(Math.abs(model.userData.barHeight-bounds.max.y-.5)<1e-4)
+    if(epoch===6)assert.ok(bounds.max.y>11.22) // Finial above the medieval cross.
+    for(const x of [-.51,0,.51]){
+      for(const [z,y] of [[3.4,.17],[3.05,.34],[2.75,.34],[2.73,.51],[2.43,.51],[2.41,.68],[1.76,.68]]){
+        const ray=new Raycaster(new Vector3(x,2.83,z),new Vector3(0,-1,0))
+        assert.ok(Math.abs(ray.intersectObject(model)[0].point.y-y)<1e-5)
+      }
+      for(const y of [.7,1.15,1.86,2.81]){
+        const ray=new Raycaster(new Vector3(x,y,4),new Vector3(0,0,-1))
+        const hit=ray.intersectObject(model)[0]
+        assert.equal(hit.object.name,'pharos-wood')
+        assert.ok(Math.abs(hit.point.z-1.67)<1e-5)
+      }
+    }
+    // The full octagonal aisle clears the brazier and lies inside the rail.
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4
+      for(const r of [.59,1.28]){
+        const origin=new Vector3(r*Math.sin(a),8,r*Math.cos(a))
+        const face=dy=>new Raycaster(origin,new Vector3(0,dy,0)).intersectObject(model)[0].point.y
+        assert.ok(Math.abs(face(1)-face(-1)-2.18)<1e-5)
+      }
+      const rail=new Raycaster(new Vector3(1.34*Math.sin(a),9,1.34*Math.cos(a)),new Vector3(0,-1,0))
+      assert.ok(Math.abs(rail.intersectObject(model)[0].point.y-8.25)<1e-5)
+    }
+  }
+})

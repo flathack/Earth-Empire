@@ -893,10 +893,10 @@
     ],
     "dimensions": [
       7.495,
-      8.73,
+      10.53,
       7.495
     ],
-    "triangles": 1544
+    "triangles": 3084
   },
   {
     "id": "pharos-s1",
@@ -924,10 +924,10 @@
     ],
     "dimensions": [
       7.495,
-      9.61,
+      11.31,
       7.495
     ],
-    "triangles": 2328
+    "triangles": 3868
   },
   {
     "id": "pharos-s2",
@@ -955,10 +955,10 @@
     ],
     "dimensions": [
       7.495,
-      8.73,
+      10.53,
       7.495
     ],
-    "triangles": 2204
+    "triangles": 3744
   },
   {
     "id": "pharos-s3",
@@ -986,10 +986,10 @@
     ],
     "dimensions": [
       7.495,
-      10.145,
+      11.845,
       7.495
     ],
-    "triangles": 1760
+    "triangles": 3300
   },
   {
     "id": "colosseum-s0",

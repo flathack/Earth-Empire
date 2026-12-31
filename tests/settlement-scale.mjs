@@ -16,7 +16,13 @@ const marine=Number(process.env.SCALE_MARINE||0)
 const motors=!!process.env.SCALE_MOTORS
 const zeus=Number(process.env.SCALE_ZEUS||0)
 const alexandria=Number(process.env.SCALE_ALEXANDRIA||0)
+const pharos=Number(process.env.SCALE_PHAROS||0)
 const scenes={
+  pharos:{
+    epoch:pharos,center:12.9,distances:[39,21],suffix:'-pharos-'+pharos,
+    positions:[[-18.69,16.08],[-17.42,16.03],[-21.08,14.74],[-14.93,14.7]],
+    buildings:[[300,'pharos',-18,12]]
+  },
   alexandria:{
     epoch:alexandria,center:13.6,distances:[35,15],suffix:'-alexandria-'+alexandria,
     positions:[[-18.75,15.42],[-17.42,15.38],[-20.66,15.2],[-15.17,14.85]],
@@ -78,7 +84,7 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria})
+const selected=Object.entries({field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
@@ -184,7 +190,7 @@ try{
         return +(bounds.max.y-node.position.y).toFixed(3)
       })
       // Verify that scene transforms do not shrink the measured entrances.
-      for(const type of ['alexandria','zeus']){
+      for(const type of ['alexandria','zeus','pharos']){
         if(!state.entities.some(e=>e.type===type))continue
         const wood=scene.getObjectByName(type+'-wood')
         const scale=wood.getWorldScale(new Vector3())
