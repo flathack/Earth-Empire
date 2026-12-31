@@ -9,7 +9,11 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 async function check(profile,lang,start,expected){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
-  const errors=[]
+  const errors=[],orders=[]
+  page.on('websocket',socket=>socket.on('framesent',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.type==='command')orders.push(packet.cmd.type)
+  }))
   page.setDefaultTimeout(45000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
@@ -25,8 +29,12 @@ async function check(profile,lang,start,expected){
     assert.ok(await age.isDisabled())
     assert.match(await age.textContent(),/1\/2/)
     assert.match(await age.getAttribute('title'),lang==='de'?/fertige Kasernen/:/completed barracks/)
+    assert.match(await age.getAttribute('title'),/ · N$/)
+    await page.keyboard.press('n')
+    await page.keyboard.press('k')
     await age.hover()
     await snap('locked')
+    assert.deepEqual(orders,[])
     await page.mouse.move(510,330)
     await page.mouse.down()
     await page.mouse.move(650,398,{steps:3})
@@ -40,10 +48,12 @@ async function check(profile,lang,start,expected){
     await page.keyboard.press('Space')
     await page.locator('[data-command=advance]:enabled').waitFor()
     assert.match(await age.textContent(),/2\/2/)
-    await age.click()
+    await page.keyboard.press('n')
     await queue.waitFor()
     assert.match(await age.getAttribute('title'),lang==='de'?/Bereits in Auftrag/:/Already queued/)
-    await page.click('[data-command=cancel]')
+    assert.match(await page.textContent('#cancelJob'),/ · K$/)
+    await page.keyboard.press('n')
+    await page.keyboard.press('k')
     await queue.waitFor({state:'detached'})
     await age.click()
     await queue.waitFor()
@@ -56,6 +66,10 @@ async function check(profile,lang,start,expected){
     await queue.waitFor({state:'detached'})
     if(profile==='AoC')assert.equal(await age.count(),0)
     else assert.match(await age.textContent(),/2\/4/)
+    await page.keyboard.press('n')
+    await page.keyboard.press('k')
+    await page.waitForTimeout(150)
+    assert.deepEqual(orders,['build','advance','cancel','advance'])
     assert.deepEqual(errors,[])
     console.log(profile,expected,fps,'construction, cancellation, restart and completion passed')
   }catch(error){await snap('failure');console.error(errors);throw error}

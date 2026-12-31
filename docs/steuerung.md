@@ -1,6 +1,6 @@
 # Steuerung im Browser
 
-Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich 15 Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
+Das Tastatursymbol oben links öffnet die [Steuerung](bilder/steuerung/de-controls.jpg). Hier lassen sich 23 Tasten und die Größe der Spielanzeige ändern. Die Wahl einer bereits belegten Taste tauscht die beiden Zuordnungen. **Speichern** übernimmt die Änderung für diesen Browser, auch nach einem Neuladen und Sprachwechsel. **Standardbelegung** stellt vor dem Speichern die Vorgaben wieder her. **Abbrechen** verwirft den Entwurf.
 
 Unter [Ton und Untertitel](ton.md) lassen sich Musik, Umgebung, Effekte, Bedienung und Sprachmeldungen getrennt einstellen.
 
@@ -32,6 +32,8 @@ Wähle mit der Leertaste das Stadtzentrum aus und drücke **V** einmal pro Bürg
 | Mausrad | Zoomen |
 | Leertaste | Stadtzentrum oder Hauptstadt auswählen und zentrieren |
 | V | Einen Bürger im ausgewählten Stadtzentrum oder in der Hauptstadt ausbilden |
+| N | Nächste Epoche im Stadtzentrum oder in der Hauptstadt in Auftrag geben |
+| K | Laufenden Auftrag im ausgewählten Gebäude abbrechen |
 | C | Schlachtruf des Strategen vorbereiten |
 | B | Dauerhafte Haltung für eigene Soldaten wählen |
 | M | Formation wählen |
@@ -47,7 +49,7 @@ Die [Referenz](recherche/bewegung.md#auswahl-und-befehle) verwendet Strg + Ziffe
 
 Nach `npm ci`, `npm run build:kernel` und dem Compose-Start führen `node --test tests/controls.test.js`, `node tests/controls.mjs` und `node tests/traffic.mjs` die Eingabeprüfungen aus. Der Browsertest zeichnet die tatsächlich gesendeten Spielbefehle auf und liest die auf der Minikarte gezeichnete Kameraposition. Bei jeder Größe prüft er, dass Kamerasprung und Sammelpunkt dieselbe Zielstelle treffen. Das Protokoll enthält keine Zugangsdaten.
 
-Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Englisch](bilder/steuerung/en-controls.jpg) bei [1280 × 800 und 100 %](bilder/steuerung/de-1280.jpg), 1024 × 640 und 115 %, [800 × 600 und 125 %](bilder/steuerung/de-800.jpg) und [640 × 480 und 85 %](bilder/steuerung/en-640.jpg) geprüft. Keine horizontale Überbreite der geprüften Bereiche. Bei wenig Höhe scrollt die Aktionsliste vertikal. Die acht Stichproben über jeweils 30 Bildintervalle ergaben rund 60 Bilder/s. Die Bildschirmfotos unter `build/controls/` zeigen eine geänderte Belegung mit Pfeil nach oben, X und T. Nach dem Neuladen löste V keinen Auftrag mehr aus. T sendete genau einen Ausbildungsauftrag für einen Bürger. Der Test mit der Standardbelegung in `tests/ui-commands.mjs` ergänzt per V den fünften wartenden Bürger nach dem Entfernen eines Auftrags.
+Mit Chromium 161, Vulkan, RTX 4090 und Ryzen 9 9900X3D wurden Deutsch und [Englisch](bilder/steuerung/en-controls.jpg) bei [1280 × 800 und 100 %](bilder/steuerung/de-1280.jpg), 1024 × 640 und 115 %, [800 × 600 und 125 %](bilder/steuerung/de-800.jpg) und [640 × 480 und 85 %](bilder/steuerung/en-640.jpg) geprüft. Keine horizontale Überbreite der geprüften Bereiche. Bei wenig Höhe scrollt die Aktionsliste vertikal. Die acht Stichproben über jeweils 30 Bildintervalle ergaben rund 60 Bilder/s. Die Bildschirmfotos unter `build/controls/` zeigen eine geänderte Belegung mit Pfeil nach oben, X, T, U und J. Nach dem Neuladen löste V keinen Auftrag mehr aus. T sendete genau einen Ausbildungsauftrag für einen Bürger. J brach ihn ab und die 50 Nahrung wurden erstattet. Die zuvor belegten Tasten K und V blieben wirkungslos. Der Test mit der Standardbelegung in `tests/ui-commands.mjs` ergänzt per V den fünften wartenden Bürger nach dem Entfernen eines Auftrags.
 
 ## Gestaltungsziel für die Spieloberfläche
 
@@ -153,15 +155,32 @@ Wähle einen fertigen eigenen Hafen. Der türkise Kreis zeigt, wo Fischer- und T
 
 ## Propheten
 
-Wähle einen einzelnen eigenen Propheten. **Feuersturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren. **Esc** beendet die Zielwahl.
+Wähle einen einzelnen eigenen Propheten. Die Taste öffnet die Zielvorschau. Klicke anschließend auf das gewünschte Ziel oder brich mit **Esc** ab. Ein gesperrter Befehl bleibt auch per Tastatur gesperrt.
+
+| Taste | Fähigkeit |
+|---|---|
+| F | Feuersturm |
+| R | Erdbeben |
+| H | Hurrikan auslösen oder lenken |
+| L | Vulkan |
+| I | Malaria |
+| T | Pest |
+
+Der Hinweis jeder Fähigkeit zeigt die aktuelle Taste. Bestehende eigene Belegungen bleiben erhalten. Ist eine Vorgabe schon vergeben, weist das Spiel der neuen Fähigkeit eine freie Taste zu.
+
+**Feuersturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren.
+
+Am 30.12.2026 öffnete `GPU=1 node tests/ui-commands.mjs` in EE (DE) und AoC (EN) alle sechs Zielvorschauen per Taste und brach sie mit Esc ab. Nach dem Wechsel von R auf Y sendete die Zielbestätigung genau ein Erdbeben. Die gesperrte Taste löste keinen weiteren Auftrag aus. Die kurzen Messungen bei 1280 × 800 ergaben je 60 FPS in Chromium 161 mit Vulkan auf Ryzen 9 9900X3D und RTX 4090 am nativen Rust-Server. `node tests/controls.mjs` prüfte den Tastentausch nach Neuladen und die Dialogbreite bis 640 × 480. Bei 1280 × 800 waren die Speicherschaltflächen in beiden Sprachen ohne Scrollen sichtbar.
 
 ## Epochenwechsel
 
-Wähle ein Stadtzentrum oder eine Hauptstadt. Beim Namen der nächsten Epoche steht die Zahl deiner fertigen Kasernen im Verhältnis zum Bedarf. Für den ersten Aufstieg zählen zwei, für den zweiten vier. Die Startkaserne zählt mit. Zeige auf den Befehl, um Kosten, Dauer und den aktuellen Sperrgrund zu sehen. Wenn nur noch Rohstoffe fehlen, zeigt die Hilfe den Fehlbetrag je Rohstoff. Auf Touchgeräten steht der Sperrgrund im Befehlsfeld.
+Wähle ein Stadtzentrum oder eine Hauptstadt. Mit **N** gibst du den Aufstieg in Auftrag. Solange die Schaltfläche gesperrt ist, sendet auch die Taste keinen Befehl. Beim Namen der nächsten Epoche steht die Zahl deiner fertigen Kasernen im Verhältnis zum Bedarf. Für den ersten Aufstieg zählen zwei, für den zweiten vier. Die Startkaserne zählt mit. Zeige auf den Befehl, um Kosten, Dauer und den aktuellen Sperrgrund zu sehen. Wenn nur noch Rohstoffe fehlen, zeigt die Hilfe den Fehlbetrag je Rohstoff. Auf Touchgeräten steht der Sperrgrund im Befehlsfeld.
 
 Der Epochenwechsel läuft direkt nach dem aktiven Auftrag und vor den übrigen wartenden Aufträgen. Auch bei mehreren Stadtzentren kann nur ein Aufstieg gleichzeitig geplant sein. Nach Erreichen der eingestellten letzten Epoche entfällt der Befehl. Die Kasernenregel gilt für das aktuelle Flussszenario.
 
 [Aufstieg zur Bronzezeit mit Restzeit und Abbruch](bilder/steuerung/aufstieg.jpg)
+
+Am 30.12.2026 prüfte `GPU=1 node tests/age-hud.mjs` am lokalen Rust-Server die Tasten N und K in beiden Profilen. Vor der zweiten Kaserne, bei bereits eingereihtem Aufstieg und nach dem Abschluss löste N keinen weiteren Auftrag aus. K brach den laufenden Aufstieg ab und blieb bei leerer Warteschlange wirkungslos. Der anschließende Aufstieg per Klick gelang in beiden Profilen. Chromium 161 mit Vulkan zeigte bei 1280 × 800 auf Ryzen 9 9900X3D und RTX 4090 jeweils 60 FPS in der Momentaufnahme. Eigene Belegungen von N oder K bleiben erhalten. In diesem Fall weist das Spiel den neuen Befehlen freie Tasten zu.
 
 Am 29.12.2026 prüfte `node tests/age-hud.mjs` im Chromium-Browser gegen Docker Compose den Bau der zweiten Kaserne, Abbruch, Neustart und Abschluss für Bronzezeit (EE) und Weltraumzeitalter (AoC). Bei 1280 × 800 auf Ryzen 7 7800X3D und RTX 5070 Ti zeigte der Spielzähler vor den Aufnahmen 36 bzw. 37 FPS. Während der AoC-Aufnahme sank die Anzeige auf 19 FPS. Das sind Momentwerte in der kleinen Siedlung. Das Ziel von stabilen 60 FPS bleibt offen.
 
@@ -211,7 +230,7 @@ Die [Positionsprüfung](../tests/production-exit.test.js) vergleicht alle Richtu
 
 - **Umschalt + Klick** auf eine Einheit beauftragt bis zu fünf Exemplare. Die Zahl am Symbol zählt nur wartende Einheiten dieses Typs.
 - **Rechtsklick** auf das Angebot entfernt den letzten passenden wartenden Auftrag. Das funktioniert auch bei voller Reihe und bei wartender Forschung.
-- **Klick oder Rechtsklick auf den Fortschrittsbalken** oder **Abbrechen** beendet den laufenden Auftrag mit dem goldenen Rand.
+- **Klick oder Rechtsklick auf den Fortschrittsbalken** oder **Abbrechen** (**K**) beendet den laufenden Auftrag mit dem goldenen Rand.
 - **Antippen, Anklicken oder Enter** auf einem Symbol in der Reihe entfernt genau diesen Eintrag. Alle anderen behalten ihre Reihenfolge.
 
 Der [Rust-Kern](../crates/earth-sim/src/production/orders.rs) berechnet die bezahlbaren Aufträge einer Bestellung in einem Durchlauf. Er berücksichtigt die acht Plätze der Warteschlange, die freie Bevölkerung und das Heldenlimit. Bei Metallurgie wird für jede weitere Einheit der verbleibende Vorrat verwendet. Wer beispielsweise mit 250 Gold und 350 Eisen drei Propheten ausbildet, bezahlt für den zweiten 50 Gold und 150 Eisen. Genau diese Beträge werden bei seinem Abbruch erstattet. Der [Vergleich mit Einzelaufträgen](../tests/metallurgy.test.js) prüft auch Speicherstand und Replay.

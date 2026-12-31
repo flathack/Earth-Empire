@@ -628,15 +628,16 @@ const spellHints={
 }
 function refreshInvocations(player,unit){
   for(const [kind,button] of invocationButtons){
+    const key=' · '+shortcut(kind,t)
     if(kind==='hurricane'&&hurricaneOf(game,unit)){
-      button.title=lang==='de'?'Freie Wasserstrecke wählen · Keine Energiekosten':'Choose a clear water course · No energy cost'
+      button.title=(lang==='de'?'Freie Wasserstrecke wählen · Keine Energiekosten':'Choose a clear water course · No energy cost')+key
       button.setAttribute('aria-description',button.title)
       button.disabled=false
       continue
     }
     const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang)
-    const title=game.faith>=3?details+' · '+spellHints[kind][lang]+
-      (lang==='de'?' · Auch eigene und verbündete Ziele':' · Includes own and allied targets'):details
+    const title=(game.faith>=3?details+' · '+spellHints[kind][lang]+
+      (lang==='de'?' · Auch eigene und verbündete Ziele':' · Includes own and allied targets'):details)+key
     if(button.title===title)continue
     button.title=title
     button.setAttribute('aria-description',title)
@@ -1139,7 +1140,8 @@ function refresh(){
     }
     if(next){
       const button=action('advance',names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
-      const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s'
+      button.id='advanceAge'
+      const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s · '+shortcut('advanceAge',t)
       productionDeck.advance(button,next,civilQueue.includes('advance'),hint,p,e.queue.length,built)
     }
     if(!p.tech&&!p.researched)action('research','Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
@@ -1173,7 +1175,7 @@ function refresh(){
       cancel.focus()
     })
   }
-  if(job)action('cancel',t('Abbrechen')+' · '+jobName,()=>send('cancel',{kind:job.kind}))
+  if(editable)action('cancel',t('Abbrechen')+' · '+jobName+' · '+shortcut('cancelJob',t),()=>send('cancel',{kind:job.kind})).id='cancelJob'
 }
 const mission=playMission(params,room,scene,journal)
 function connect(){
@@ -1679,7 +1681,16 @@ window.addEventListener('keydown',e=>{
     e.preventDefault()
     send('abandon')
   }
-  for(const action of ['guard','stop','patrol','cry','formation','behaviour','trainVillager']){
+  for(const [kind,button] of invocationButtons){
+    if(code!==bindings[kind]||!button.isConnected)continue
+    e.preventDefault()
+    if(!button.disabled){
+      endGesture()
+      button.click()
+    }
+    return
+  }
+  for(const action of ['guard','stop','patrol','cry','formation','behaviour','trainVillager','advanceAge','cancelJob']){
     if(code!==bindings[action]||!$(action))continue
     e.preventDefault()
     endGesture()

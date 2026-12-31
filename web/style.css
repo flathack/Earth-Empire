@@ -175,6 +175,7 @@ header button+button{margin:0}
 #controls :focus-visible{outline:2px solid #ffe5ac;outline-offset:2px}
 #bindings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;margin:16px 0 12px}
 #bindings label{display:flex;justify-content:space-between;align-items:center;gap:4px;padding-block:6px;border-bottom:1px solid #ab946840}
+@media(min-width:701px){#bindings label{padding-block:2px}}
 #keys-reset{margin-right:auto}
 #keys-save{background:#e6c892;color:#141e1b}
 #camera-hint{white-space:pre-wrap}
