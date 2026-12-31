@@ -1,0 +1,193 @@
+//! Short, deterministic diversions for ships on an explicit movement order.
+//! The caller supplies only friendly vessels and a prefix of the current route.
+use super::{Lane, Obstacle, Point, Terrain, UNIT, clear, motor_clear};
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Passage {
+    Keep,
+    Wait,
+    Via { skip: usize, point: Point },
+}
+
+impl Terrain {
+    pub(crate) fn pass_ship(
+        &self,
+        lane: Lane,
+        start: Point,
+        step: Point,
+        route: &[Point],
+        ships: &[Obstacle],
+        piers: &[Obstacle],
+    ) -> Passage {
+        let Some(&next) = route.first() else {
+            return Passage::Keep;
+        };
+        // Choose the closest hull cutting the leg. The same entity order breaks
+        // ties in the server and replay. Distant traffic can move before arrival.
+        let mut nearest = None;
+        let mut best = f64::INFINITY;
+        for ship @ &[x, z, r] in ships {
+            let d = (x - start[0]).hypot(z - start[1]);
+            if d < best
+                && d <= 3. * (r + UNIT) + 1.
+                && !motor_clear(start, next, std::slice::from_ref(ship))
+            {
+                best = d;
+                nearest = Some(*ship);
+            }
+        }
+        let Some([x, z, r]) = nearest else {
+            return Passage::Keep;
+        };
+        let radius = r + UNIT;
+        let safe = |a, b| {
+            motor_clear(a, b, piers)
+                && clear(b, b, piers, false)
+                && if lane == Lane::Motor {
+                    self.turn_clear(b) && self.motor_leg(a, b)
+                } else {
+                    self.hull_leg(a, b, lane)
+                }
+        };
+        // Try the same relative side for both headings. Rejoining a later
+        // waypoint is necessary when a ship occupies the next lattice cell.
+        for (skip, &end) in route.iter().enumerate() {
+            let (dx, dz) = (end[0] - start[0], end[1] - start[1]);
+            let len = dx.hypot(dz);
+            if len < 0.01 {
+                continue;
+            }
+            let (u, v) = (dx / len, dz / len);
+            let along = (x - start[0]) * u + (z - start[1]) * v;
+            if along <= 0. {
+                continue;
+            }
+            // If the destination is occupied, approach it and wait outside the
+            // turning circle. Never replace the player's actual destination.
+            if !clear(end, end, ships, false) {
+                continue;
+            }
+            for offset in [1.32, -1.32, 1.8, -1.8, 2.4, -2.4] {
+                // Near contact a diagonal toward the other ship cuts its
+                // turning circle. First move sideways from our own bow.
+                let [cx, cz] = if best < 1.18 * radius { start } else { [x, z] };
+                let p = [cx - v * radius * offset, cz + u * radius * offset];
+                if motor_clear(start, p, ships)
+                    && clear(p, end, ships, false)
+                    && safe(start, p)
+                    && safe(p, end)
+                {
+                    return Passage::Via { skip, point: p };
+                }
+            }
+        }
+        if motor_clear(start, step, ships) {
+            Passage::Keep
+        } else {
+            Passage::Wait
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::*;
+    use crate::terrain::wasm::{with_land, with_piers};
+    use std::cell::RefCell;
+    thread_local! {
+        static SHIPS:RefCell<Vec<Obstacle>>=const{RefCell::new(Vec::new())};
+        static COURSE:RefCell<Vec<Point>>=const{RefCell::new(Vec::new())};
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn passing_ships(count: usize) -> *mut f64 {
+        SHIPS.with_borrow_mut(|rows| {
+            rows.resize(count, [0.; 3]);
+            rows.as_mut_ptr().cast()
+        })
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn passing_course(count: usize) -> *mut f64 {
+        COURSE.with_borrow_mut(|rows| {
+            rows.resize(count, [0.; 2]);
+            rows.as_mut_ptr().cast()
+        })
+    }
+    // -2 follows the current route, -1 waits. Otherwise replace the indicated
+    // number of intermediate points with the diversion in the first slot.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn passing_step(
+        x: f64,
+        z: f64,
+        a: f64,
+        b: f64,
+        ferry: bool,
+        hunter: u32,
+    ) -> i32 {
+        let lane = if ferry {
+            Lane::hull(hunter)
+        } else {
+            Lane::Motor
+        };
+        SHIPS.with_borrow_mut(|ships| {
+            for row in ships.iter_mut() {
+                row[2] += lane.turn() - UNIT;
+            }
+            COURSE.with_borrow_mut(|route| {
+                let passage = with_land(|map| {
+                    with_piers(true, |piers| {
+                        map.pass_ship(lane, [x, z], [a, b], route, ships, piers)
+                    })
+                });
+                match passage {
+                    Some(Passage::Keep) => -2,
+                    Some(Passage::Via { skip, point }) => {
+                        route[0] = point;
+                        skip as i32
+                    }
+                    _ => -1,
+                }
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bypass_occupied_waypoint_but_keep_the_destination() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let ships = [[-33., 4.78, 3.32 - UNIT]];
+        let start = [-42., 4.78];
+        let step = [-41.675, 4.78];
+        let route = [[-33., 4.78], [-18., 4.78]];
+        let pass =
+            |piers: &[Obstacle]| map.pass_ship(Lane::Motor, start, step, &route, &ships, piers);
+        let Passage::Via { skip: 1, point } = pass(&[]) else {
+            panic!()
+        };
+        assert!(point[1] > 4.78);
+        assert!(clear(start, point, &ships, false) && clear(point, route[1], &ships, false));
+        let pier = [[point[0], point[1], 2.]];
+        let Passage::Via { skip: 1, point } = pass(&pier) else {
+            panic!()
+        };
+        assert!(point[1] < 4.78);
+    }
+    #[test]
+    fn wait_outside_occupied_goal_until_clear() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let pass = |ships: &[Obstacle]| {
+            map.pass_ship(
+                Lane::Motor,
+                [-36.4, 4.78],
+                [-36.1, 4.78],
+                &[[-33., 4.78]],
+                ships,
+                &[],
+            )
+        };
+        assert_eq!(pass(&[[-33., 4.78, 3.32 - UNIT]]), Passage::Wait);
+        assert_eq!(pass(&[]), Passage::Keep);
+    }
+}

@@ -693,7 +693,7 @@ test('current island fleets finish and replay with launch spacing on seed '+seed
   const game=withRoles(createGame(2,{profile:'EE',terrainKind,mapType:'generated',
     difficulty,mapSize:0,seed,startEpoch:3,stock:'river'}),['computer','computer'])
   if(seed===211)for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
-  assert.equal(game.shoreSites,2)
+  assert.equal(game.shoreSites,3)
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,36000)
   assert.ok([0,1].includes(game.winner))

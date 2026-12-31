@@ -6,6 +6,8 @@ use crate::transport::shore_transfer;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 mod blocks;
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) mod passing;
 const UNIT: f64 = 0.35;
 
 // A motor skiff is up to 2.99 m long including the bow. At a turn

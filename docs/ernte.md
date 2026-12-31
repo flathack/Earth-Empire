@@ -67,7 +67,7 @@ Zwischenpunkte müssen exakt erreicht werden. Auch der letzte verbraucht einen e
 
 ### Eigene Gebäude an der Küste
 
-Neue freie Partien auf erzeugten Wasserkarten speichern `shoreSites: 2`. Version 1 berücksichtigt eigene Gebäude, Version 2 zusätzlich eigene Schiffe beim Stapellauf. Das gilt in beiden Profilen. Ohne diesen Eintrag bleiben die früheren Hindernisregeln für Spielstände und Wiederholungen erhalten. Die Version muss im Replay-Start und im aktuellen Zustand übereinstimmen.
+Neue freie Partien auf erzeugten Wasserkarten speichern `shoreSites: 3`. Version 1 berücksichtigt eigene Gebäude, Version 2 zusätzlich eigene Schiffe beim Stapellauf. Version 3 berücksichtigt sie auch bei manueller Fahrt. Das gilt in beiden Profilen. Ohne diesen Eintrag bleiben die früheren Hindernisregeln für Spielstände und Wiederholungen erhalten. Die Version muss im Replay-Start und im aktuellen Zustand übereinstimmen.
 
 - [Server und Vorschau](../web/shore-sites.js) übergeben eigene Bauaufträge ab der Reservierung. Rust erweitert den Baukreis um den Wenderadius. Für Fischerboote sind das 1,66 m, für Fähren und Kriegsschiffe 2,85 m, für Jagd-U-Boote 2 m oder 6,65 m auf Kontinentalkarten. Spielstände bis Fischfangversion 5 behalten für die ersten drei Stufen die einfache Wasserroute.
 - Häfen und Werften behalten ihre ausgerichteten Stegflächen. Am Flugplatz decken zusätzliche Kreise die gedrehte Startbahn einschließlich der Enden ab. Die Prüfung verwendet die [Bauflächen](../web/construction.js) und kann an Ecken mehr Platz reservieren als das sichtbare Modell. Sie ersetzt keine Kollisionsprüfung einzelner Dreiecke.
@@ -88,6 +88,14 @@ Bei fremden Schiffen und alten Spielständen gilt weiterhin der bisherige Mindes
 - [Grenztests](../tests/production-exit.test.js) prüfen 25 Rumpfkombinationen jeweils einen Millimeter vor und hinter der Grenze. Die [Partietests](../tests/generated-match.test.js) vergleichen Version 1 und 2 einschließlich Speichern und Wiederholen mit belegtem Liegeplatz.
 - Der [Browsertest](../tests/launch-coast.mjs) nutzt den Docker-Server mit gesetzter `EARTH_URL`, `GPU=1` und `PROFILE=EE` oder `PROFILE=AoC`. Nach Wiederbeitritt blieb die Fähre in der Warteschlange. Nach der Abfahrt des Fischerboots erschien genau eine Fähre. Chromium 161 mit Vulkan auf einer RTX 5070 Ti und Ryzen 7 7800X3D bei 1920 × 1080 erreichte in den parallel laufenden Tests über je 60 Bildintervalle 49 FPS in EE und 43 FPS in AoC.
 - Auf den [KI-Inselkarten](../tests/island-ai.test.js) mit Startwerten 17 und 211 endeten beide Partien mit Sieg und identischer Prüfsumme beim erneuten Abspielen. Die historischen Abläufe verwenden ihre frühere Abstandsregel.
+
+### Ausweichen auf See
+
+Bei einem Fahrbefehl prüft [Rust](../crates/earth-sim/src/terrain/travel/passing.rs) die nächste Strecke gegen eigene Schiffe. Für zwei Fischerboote beträgt der Abstand der Mittelpunkte mindestens 3,32 m. Droht ein Konflikt, prüft die Simulation beide Seiten und bis zu 16 Wegpunkte zum Wiedereinscheren. Der Umweg muss auch zu Tiefgang, Ufer und eigenen Bauwerken passen. Bei belegtem Ziel wartet das Schiff vor dem anderen Rumpf. Das Ziel bleibt erhalten. Der Zwischenpunkt wird wie die übrige Route gespeichert.
+
+Die [Simulationstests](../tests/generated-match.test.js) prüfen Gegenkurs, Kreuzung, einen geräumten Zielpunkt sowie Spielstand und Replay mit den Versionen 2 und 3. Für die Wiederverbindung auf dem Testserver jeweils `EARTH_URL` setzen und `PROFILE=EE node tests/passing-coast.mjs` sowie `PROFILE=AoC node tests/passing-coast.mjs` ausführen.
+
+Die Prüfung gilt für Fahrbefehle menschlicher Spieler. Computerflotten teilen sich Ein- und Ausstiegspunkte und benötigen eine Vorfahrtsregel bei Gegenverkehr (#470). Die Prüfung verwendet nur eigene Schiffe, damit sie keine verdeckten Gegner verrät. Sie gilt bisher für freie Fahrt auf generierten Wasserkarten. Automatische Fangfahrten, Angriffe und Landungen weichen noch nicht selbst aus. In Engstellen kann eine Gruppe auf weitere Befehle angewiesen sein.
 
 ### Fang und Rückfahrt in Rust
 

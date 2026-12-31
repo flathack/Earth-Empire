@@ -52,6 +52,37 @@ export function marineCommand(boats,cmd,target,s,game={entities:[]}){
   return null
 }
 
+// Inspect nearby friendly traffic after the kernel proposes this tick's step.
+// Only ordinary route points survive a save. Other captains remain free to move.
+function passing(game,boat,x,z){
+  const ships=game.entities.filter(e=>e.type==='boat'&&e.owner===boat.owner&&e!==boat&&e.hp&&
+    Math.abs(e.x-boat.x)<=48&&Math.abs(e.z-boat.z)<=48)
+  if(!ships.length)return false
+  const {path,portX,portZ}=boat.order
+  const count=Math.min(16,path.length+1)
+  const fleet=kernel.passing_ships(ships.length)
+  const route=kernel.passing_course(count)
+  const rows=new Float64Array(kernel.memory.buffer,fleet,ships.length*3)
+  let n=0
+  for(const ship of ships){
+    rows[n++]=ship.x
+    rows[n++]=ship.z
+    rows[n++]=kernel.launch_reserve(game.shoreSites,true,false,!!(ship.transport||ship.warRaft),!!ship.hunter,!!ship.ocean)
+  }
+  const points=new Float64Array(kernel.memory.buffer,route,count*2)
+  for(let i=0;i<count;i++){
+    const p=path.at(-1-i)
+    points[2*i]=p?.x??portX
+    points[2*i+1]=p?.z??portZ
+  }
+  const skip=kernel.passing_step(boat.x,boat.z,x,z,!!(boat.transport||boat.warRaft||boat.hunter),boat.ocean?2:boat.hunter)
+  if(skip>=0){
+    path.length-=skip
+    path.push({x:points[0],z:points[1]})
+  }
+  return skip!==-2
+}
+
 export function sail(boat,to,reach,game){
   const s=game.settings
   const coastal=isGenerated(s)
@@ -91,6 +122,10 @@ export function sail(boat,to,reach,game){
     order?.portX,order?.portZ,next?.x,next?.z)
   if(!ptr)return false
   const [x,z,arrived,count]=new Float64Array(kernel.memory.buffer,ptr,4)
+  // Computer fleets share boarding and landing points and need coordinated berths.
+  if(game.shoreSites>=3&&game.roles?.[boat.owner]!=='computer'&&order?.type==='move'&&order.path&&
+      (armed||ferry&&game.transport===6||game.fishing>=5&&protectedHull(boat,game.fishing))&&
+      passing(game,boat,x,z))return false
   applyVoyage(boat,order,x,z,count,ptr+32)
   return arrived
 }

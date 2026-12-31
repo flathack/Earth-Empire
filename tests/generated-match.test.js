@@ -859,7 +859,7 @@ for(const submarines of [3,4])test('continental shipyard preserves launch, scale
 for(const profile of ['EE','AoC'])for(const current of [false,true])
 test(profile+' house foundations reserve a motor launch turning circle, shoreSites '+Number(current),t=>{
   const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
-  assert.equal(game.shoreSites,2)
+  assert.equal(game.shoreSites,3)
   if(!current)delete game.shoreSites
   const data=room(game)
   const run=(cmd,n)=>{
@@ -956,4 +956,68 @@ test(profile+' mixed fleet clears a dock before the next launch, shoreSites '+re
   assert.equal(game.entities.at(-1).transport,true)
   assert.deepEqual(loaded.game,game)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+for(const profile of ['EE','AoC'])for(const revision of [2,3])
+test(profile+' manual passage saves and replays around a stationary boat, shoreSites '+revision,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  game.shoreSites=revision
+  const data=room(game)
+  const until=done=>{
+    for(let i=0;i<300&&!done();i++)tick(data)
+    assert.ok(done(),String(done))
+  }
+  order(data,{type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78})
+  const dock=game.entities.at(-1)
+  until(()=>!dock.buildLeft)
+  function launch(){
+    order(data,{type:'train',kind:'boat',ids:[dock.id]})
+    until(()=>!dock.queue.length)
+    return game.entities.at(-1)
+  }
+  const first=launch()
+  order(data,{type:'move',ids:[first.id],x:-33,z:4.78})
+  until(()=>!first.order)
+  const second=launch()
+  order(data,{type:'move',ids:[second.id],x:-18,z:4.78})
+  if(revision===3)until(()=>second.order?.path?.length)
+  const loaded=restore(t,data)
+  let gap=Infinity
+  for(let i=0;i<300&&second.order;i++){
+    tick(data);tick(loaded)
+    gap=Math.min(gap,Math.hypot(first.x-second.x,first.z-second.z))
+  }
+  assert.ok(revision===3?gap>=3.32:gap<1,String(gap))
+  assert.deepEqual([second.x,second.z],[-18,4.78])
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+for(const mode of ['swap','cross','busy','hidden'])
+test('ships on manual routes, '+mode,()=>{
+  const game=createGame(2,{...options,startEpoch:13,stock:'deathmatch'})
+  function add(owner,x,z){
+    const boat={type:'boat',owner,id:game.nextId++,x,z,level:0,hp:100,maxHp:100,load:0,order:null}
+    game.entities.push(boat)
+    return boat
+  }
+  const a=add(0,-42,4.78),b=add(Number(mode==='hidden'),mode==='swap'?-18:-33,mode==='cross'?-4.22:4.78)
+  const move=(boat,x,z=4.78)=>assert.equal(command(game,0,{type:'move',ids:[boat.id],x,z}),null)
+  const target=mode==='busy'?-33:-18
+  move(a,target)
+  if(mode==='swap')move(b,-42)
+  if(mode==='cross')move(b,-33,14)
+  for(let i=0;i<240;i++){
+    if(i===90&&mode==='busy'){
+      assert.equal(a.order.type,'move')
+      move(b,-18)
+    }
+    step(game)
+    if(mode==='hidden')assert.equal(a.z,4.78)
+    else assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=3.32-1e-8)
+  }
+  assert.deepEqual([a.x,a.z,a.order],[target,4.78,null])
+  assert.equal(b.order,null)
+  if(mode==='swap')assert.equal(b.x,-42)
+  if(mode==='cross')assert.equal(b.z,14)
 })
