@@ -1,18 +1,19 @@
 # Großkarten für freie Partien
 
-Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=7&seats=2&seed=42) oder in der Lobby eine generierte Landschaft wählen. Alle sieben Landschaften bieten die beiden zusätzlichen Größen. Die Lobby erlaubt zwei bis acht Plätze, der Atlas auch eine Einzelvorschau. Der Szenarioeditor verwendet dieselbe Liste für zwei Seiten.
+Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=7&seats=2&seed=42) oder in der Lobby eine generierte Landschaft wählen. Alle sieben Landschaften bieten die drei zusätzlichen Größen. Die Lobby erlaubt zwei bis acht Plätze, der Atlas auch eine Einzelvorschau. Der Szenarioeditor verwendet dieselbe Liste für zwei Seiten.
 
 | Größe | Index | Seitenlänge | Spielbare Koordinaten je Achse | Fläche gegenüber Gigantisch |
 | --- | ---: | ---: | ---: | ---: |
 | Gigantisch | 5 | 448 m | −224 bis +224 m | 1,00× |
 | Kolossal | 6 | 768 m | −384 bis +384 m | 2,94× |
 | Titanisch | 7 | 1024 m | −512 bis +512 m | 5,22× |
+| Kontinental | 8 | 2048 m | −1024 bis +1024 m | 20,90× |
 
-Die beiden neuen Größen sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, Geländefassung 3 und Ressourcenfassung 2 bleiben erhalten. Die Größenangabe steht wie bisher in `mapSize` beziehungsweise im Szenario in `size`. Die gemeinsame Prüfung von Server und Client fragt über `terrain_size_count()` die Anzahl beim Rust-Kern ab. Ältere Builds können die beiden neuen Indizes nicht laden. [Kartengenerator und Spielstandprüfung](kartengenerator.md#spielbetrieb) beschreiben die übrigen Angaben.
+Die drei Großkarten sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, Geländefassung 3 und Ressourcenfassung 2 bleiben erhalten. Die Größenangabe steht wie bisher in `mapSize` beziehungsweise im Szenario in `size`. Die gemeinsame Prüfung von Server und Client fragt über `terrain_size_count()` die Anzahl beim Rust-Kern ab. Ältere Builds können neuere Indizes nicht laden. [Kartengenerator und Spielstandprüfung](kartengenerator.md#spielbetrieb) beschreiben die übrigen Angaben.
 
 ## Sicht, Bau und Bewegung
 
-- Neue Partien auf Kolossal und Titanisch prüfen die tatsächliche Entfernung zum Mittelpunkt des Kontakts. Bei 12 m Sicht ist ein Ziel genau 12 m entfernt sichtbar. Ein weiter entferntes Ziel bleibt selbst in derselben Geländezelle verborgen. Die Entscheidung gilt auch für die KI, geteilte Sicht, Verfolgung, Angriffsbefehle und automatische Zielwahl.
+- Neue Partien auf Kolossal, Titanisch und Kontinental prüfen die tatsächliche Entfernung zum Mittelpunkt des Kontakts. Bei 12 m Sicht ist ein Ziel genau 12 m entfernt sichtbar. Ein weiter entferntes Ziel bleibt selbst in derselben Geländezelle verborgen. Die Entscheidung gilt auch für die KI, geteilte Sicht, Verfolgung, Angriffsbefehle und automatische Zielwahl.
 - Im Spielstand und im Replay kennzeichnet `contactVision: 1` diese Regel. Fehlt die Komponente, bleibt die bisherige Zellprüfung erhalten. Die Version muss im aktuellen Zustand und im Anfangszustand der Wiederholung übereinstimmen. Positionen und Radien der Sichtquellen werden für die Kontaktprüfung im Rust-Kern räumlich indiziert. Dieser Index wird bei einem Wechsel der Partei oder nach dem Laden rekonstruiert und nicht an Clients übertragen.
 - Die Geländemaske bleibt bei 100 × 100 Zellen pro Platz. Schneidet ein Sichtkreis eine Zelle, gilt deren Gelände als erkundet. Liegt der Zellmittelpunkt im Kreis, ist das Gelände hell. Der Client hellt auch Zellen mit tatsächlich sichtbaren Kontakten auf. Das Raster bleibt an Nebelrändern erkennbar. Ein heller Boden allein erlaubt keinen Angriff.
 - Der Boden hat im spielbaren Bereich höchstens 512 Abschnitte je Achse. Bei den beiden neuen Größen liegen die Stützpunkte 1,5 bzw. 2 m auseinander. Sichtbare Küsten können deshalb geringfügig von der berechneten Wasserlinie abweichen. Klicks und Bauaufträge behalten die freien Weltkoordinaten. Die Geländehöhe und die Baufläche prüft der Kern an der tatsächlichen Position.

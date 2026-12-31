@@ -6,7 +6,7 @@ Im Raumdialog führt „Szenarioeditor und Kampagnen“ zu [/editor.html](http:/
 
 ## Einen Entwurf anlegen
 
-1. Unter „Start“ Titel, Ziel, Profil, Epoche, Gelände, Spielernamen und Vorräte wählen. Flusswacht und die sieben generierten Landschaften mit je acht Größen stehen zur Verfügung. Startlager, Ufer und Bodenschätze folgen dem Startwert des Generators.
+1. Unter „Start“ Titel, Ziel, Profil, Epoche, Gelände, Spielernamen und Vorräte wählen. Flusswacht und die sieben generierten Landschaften mit je neun Größen stehen zur Verfügung. Startlager, Ufer und Bodenschätze folgen dem Startwert des Generators.
 2. Über der Karte ein Werkzeug wählen und auf die Position klicken. Gebiete sind Kreise. Bürger und Soldaten haben einen Besitzer, Vorkommen sind neutral. Unter „Gebiete“ und „Objekte“ lassen sich X und Z in Metern ändern. Die Anzeige am Zeiger rundet auf zwei Stellen, die Simulation verwendet die vollständigen Koordinaten.
 3. Unter „Regeln“ eine Bedingung, den frühesten Takt und einen Effekt wählen. Ein Kapitel braucht mindestens einen Sieg. Die Reihenfolge der Liste entscheidet bei gleichzeitigem Sieg und Verlust. Umbenennen eines Gebiets nimmt die Verweise mit. Beim Löschen müssen die betroffenen Regeln angepasst werden.
 4. Über „+ Kapitel“ einen Nachfolger anfügen. Alle Kapitel sind bearbeitbar. Ein Sieg öffnet das jeweils nächste zum Spielen. „Neustart“ beginnt mit einem neuen Raum und leeren Zählern. „Fortsetzen“ führt in den zuletzt gestarteten Raum zurück.

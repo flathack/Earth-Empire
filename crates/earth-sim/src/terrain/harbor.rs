@@ -58,9 +58,16 @@ impl Terrain {
                     let Some(exit) = self.landing(dock) else {
                         continue;
                     };
-                    if occupied
-                        .iter()
-                        .any(|&[a, b, r]| site_overlaps(dock[0] - a, dock[1] - b, 2., r, false))
+                    // The atlas prints centimetres. A displayed point can land
+                    // on the wrong side of a shore or an occupied footprint.
+                    // Keep the exact suggestion and all player orders unsnapped.
+                    let displayed = dock.map(|v| (v * 100.).round() / 100.);
+                    if self.landing(displayed).is_none()
+                        || occupied.iter().any(|&[a, b, r]| {
+                            [dock, displayed]
+                                .iter()
+                                .any(|p| site_overlaps(p[0] - a, p[1] - b, 2., r, false))
+                        })
                     {
                         continue;
                     }

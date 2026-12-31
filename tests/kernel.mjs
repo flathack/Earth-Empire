@@ -56,15 +56,16 @@ try{
   }
   console.log('Tick 0: 32 native maps match Docker WASM in Chromium and 64 server starts across EE and AoC')
   const terrain=execFileSync('cargo',['run','--locked','--quiet','--release','-p','earth-sim','--example','terrain'],
-    {encoding:'utf8',maxBuffer:16*1024*1024}).trim().split('\n').map(line=>JSON.parse(line))
+    {encoding:'utf8',maxBuffer:64*1024*1024}).trim().split('\n').map(line=>JSON.parse(line))
   const nativeClimates=terrain.pop()
-  const {samples,climates,revision}=await page.evaluate(async()=>{
+  const {samples,climates,revision,sizeCount}=await page.evaluate(async()=>{
     const {kernel:k}=await import('/kernel.js')
     const {worldSize}=await import('/terrain-rules.js')
     const {checkSite}=await import('/construction.js')
     const types=['stone','iron','gold','tree','town','barracks','villager','soldier','berries','deer','fish']
     const rows=[]
-    for(let kind=0;kind<7;kind++)for(let size=0;size<8;size++){
+    const sizeCount=k.terrain_size_count()
+    for(let kind=0;kind<7;kind++)for(let size=0;size<sizeCount;size++){
       for(const [seats,seed] of [[1,0],[2,42],[8,0xffffffff]]){
         const settings={mapType:'generated',terrainKind:kind,mapSize:size,mapPlayers:seats,seed,terrainVersion:k.terrain_version()}
         const width=worldSize(settings),climate=k.terrain_climate()
@@ -100,14 +101,16 @@ try{
     })
     if(k.terrain_open(7,0,2,0)!==0||k.terrain_rows()!==0||!Number.isNaN(k.terrain_height(0,0))||!Number.isNaN(k.terrain_start(0,0)))
       throw Error('Rejected map retained previous terrain')
-    return {samples:rows,climates,revision:k.terrain_version()}
+    return {samples:rows,climates,sizeCount,revision:k.terrain_version()}
   })
   assert.equal(revision,4)
   assert.deepEqual(climates,nativeClimates)
   const climateCounts=[0,1,2].map(zone=>climates.filter(c=>c===zone).length)
   assert.equal(climateCounts.reduce((a,b)=>a+b),1024)
   assert.ok(climateCounts.every(count=>count>0))
-  assert.equal(samples.length,168)
+  assert.ok(sizeCount>=9)
+  assert.equal(samples.length,7*sizeCount*3)
+  assert.equal(samples.filter(row=>row.size===8&&row.width===2048).length,21)
   assert.equal(terrain.length,samples.length)
   const report=new Map()
   let maxPortDeltaM=0
@@ -133,7 +136,7 @@ try{
     const inland=kind===2||kind===3
     assert.equal(ports.filter(Boolean).length,inland?0:seats,context)
     assert.ok(sites.includes(2),context)
-    const group=kind+'-'+(size<6?'0-5':'6-7')
+    const group=kind+'-'+(size<6?'0-5':size<8?'6-7':size)
     if(!report.has(group))report.set(group,{
       kind,firstSize:size,maps:0,climates:[0,0,0],starts:0,harbors:0,
       minHeightM:Infinity,maxHeightM:-Infinity,heightSamples:0,submerged:0,
@@ -161,5 +164,7 @@ try{
   await mkdir('build',{recursive:true})
   const summary={revision,climateSeeds:climates.length,climateCounts,maxPortDeltaM,groups:[...report.values()]}
   await writeFile('build/terrain66.json',JSON.stringify(summary,null,2)+'\n')
-  console.log('168 layouts match native Rust, including 48,552 heights, 43,008 house sites, 616 harbor checks and every spawn',climateCounts)
+  const sum=key=>summary.groups.reduce((n,group)=>n+group[key],0)
+  console.log(samples.length,'layouts match native Rust, including',sum('heightSamples'),'heights,',
+    sum('houseSamples'),'house sites,',sum('starts'),'harbor checks and every spawn',climateCounts)
 }finally{await browser.close()}

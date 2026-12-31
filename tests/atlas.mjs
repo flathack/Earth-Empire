@@ -96,6 +96,20 @@ try{
     assert.equal(new URL(await launch.getAttribute('href'),url).searchParams.get('seed'),String(seed))
     await page.screenshot({path:'build/atlas/climate-'+seed+'.png',fullPage:true})
   }
+  // A contour crosses the centimetre-rounded suggestion for seat three.
+  // Validate the actual numbers a player sees, independent of the full
+  // precision coordinates returned by the proposal API.
+  url.search='?kind=4&size=8&seats=8&seed=4294967295'
+  await page.goto(url.href)
+  await page.locator('#summary').filter({hasText:'2048'}).waitFor()
+  await harbor.selectOption('3')
+  const coords=(await proposal.textContent()).match(/x (-?[0-9.]+) +z (-?[0-9.]+)/)
+  assert.ok(coords)
+  assert.ok(await page.evaluate(async([x,z])=>{
+    const {kernel}=await import('/kernel.js')
+    return !!kernel.terrain_landing(x,z)
+  },coords.slice(1).map(Number)))
+  await page.screenshot({path:'build/atlas/continental-harbor.png',fullPage:true})
   assert.deepEqual(errors,[])
   console.log('Atlas render, DE/EN, mobile layout, maximum seed, lobby selection and invitation restoration passed')
 }finally{await browser.close()}

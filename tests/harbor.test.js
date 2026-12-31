@@ -35,9 +35,9 @@ for(const terrainKind of [0,1,4,5,6])test('atlas harbor on landscape '+terrainKi
   assert.ok(game.players[0].food>food)
 })
 
-test('atlas suggestions pass authoritative build orders at 600 coastal starts',()=>{
+test('atlas suggestions pass authoritative build orders at every coastal start across all map sizes',()=>{
   let checked=0
-  for(const terrainKind of [0,1,2,3,4,5,6])for(let mapSize=0;mapSize<8;mapSize++){
+  for(const terrainKind of [0,1,2,3,4,5,6])for(let mapSize=0;mapSize<kernel.terrain_size_count();mapSize++){
     for(const [count,seed] of [[2,0],[5,42],[8,4294967295]]){
       const game=createGame(count,{mapType:'generated',terrainKind,mapSize,seed,startEpoch:4,stock:'deathmatch'})
       assert.equal(harbor(game,count),null)
@@ -58,7 +58,7 @@ test('atlas suggestions pass authoritative build orders at 600 coastal starts',(
       }
     }
   }
-  assert.equal(checked,600)
+  assert.equal(checked,5*(2+5+8)*kernel.terrain_size_count())
 })
 
 for(const [climate,seed] of [42,2,7].entries())test('Titan coastal dock and launch follow Rust surface in climate '+climate,()=>{
