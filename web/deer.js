@@ -11,10 +11,19 @@ const chestnut=0xa46138,russet=0xb57145,umber=0x613d2b,cream=0xe6cc9f,
 function fur(){
   const n=256,pixels=new Uint8Array(n*n*4)
   let seed=217
-  for(let i=0;i<pixels.length;i+=4){
-    seed=Math.imul(seed,1664525)+1013904223|0
-    const light=177+(seed>>>26)
-    pixels.set([light,light,light,255],i)
+  // Short overlapping fibres follow the longitudinal UVs of each section.
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const coat=new Float32Array(n*n).fill(201)
+  for(let i=0;i<18000;i++){
+    const x=random()*n,y=random()*n,lean=random()-.5,shade=random()*76-32
+    for(let j=0;j<9;j++){
+      const offset=((Math.floor(y+j)%n)*n)+Math.floor(x+lean*j+n)%n
+      coat[offset]+=shade*sin(PI*j/9)
+    }
+  }
+  for(let i=0;i<coat.length;i++){
+    const light=Math.min(255,Math.max(100,coat[i]))
+    pixels.set([light,light,light,255],i*4)
   }
   const map=new T.DataTexture(pixels,n,n)
   map.wrapS=map.wrapT=T.RepeatWrapping
@@ -46,7 +55,7 @@ function geometry(build){
         color.multiplyScalar(.96+.035*cos(7*i+11*j))
         pos.push(q.x,q.y,q.z)
         tints.push(color.r,color.g,color.b)
-        uv.push(1.05*j/sides,length*.35)
+        uv.push(j/sides,length*.68)
         if(i>0){
           const from=pos.length/3-1-sides,to=from+(j+1===sides?1-sides:1)
           indices.push(from,to,from+sides,to,to+sides,from+sides)
@@ -68,6 +77,7 @@ let material
 function part(parent,name,build,x=0,y=0,z=0){
   if(!parts.has(name))parts.set(name,geometry(build))
   const node=new T.Mesh(parts.get(name),material??=fur())
+  node.name=name
   node.castShadow=node.receiveShadow=true
   node.position.set(x,y,z)
   parent.add(node)
@@ -194,6 +204,8 @@ export function deer(dead=false){
     ears[0].rotation.z=.34
     ears[1].rotation.z=-.8
     for(const {arm,shank,foot,side,back} of legs){
+      // Rest the underside thigh against the ground alongside the ribcage.
+      if(back&&side<0)arm.position.x=-.111
       arm.rotation.x=back?.44+side*.24:-.49+side*.23
       shank.rotation.x=back?-.74:1.55+side*.32
       foot.rotation.x=-.19
@@ -202,33 +214,78 @@ export function deer(dead=false){
   return root
 }
 
-// A trot uses diagonal pairs. Solve the knee and hock from the hoof goal so
-// the contact phase stays on the terrain even as the shoulder line rises.
-export function deerPose(node,time,moving,id=0){
+// Keep the two authoritative samples separate from the rendered transform.
+// A replay seek or return from fog must never be treated as a long stride.
+export function deerSample(node,e,tick,continuous){
+  const rig=rigs.get(node),prev=rig.sample
+  if(prev?.tick===tick&&prev.x===e.x&&prev.z===e.z)return
+  const link=prev&&continuous&&tick>prev.tick
+  const x0=link?prev.x:e.x,z0=link?prev.z:e.z
+  const length=Math.hypot(e.x-x0,e.z-z0)
+  const walked=link?prev.walked+prev.length:0
+  const angle=length?Math.atan2(e.x-x0,e.z-z0):e.facing??(link?prev.angle:node.rotation.y)
+  const turning=link&&prev.angle!==angle
+  rig.sample={x0,z0,x:e.x,z:e.z,tick,length,walked,angle,
+    fromAngle:turning?node.rotation.y:link?prev.fromAngle:angle,
+    turned:turning||!link?tick:prev.turned,
+    changed:link&&!!length===!!prev.length?prev.changed:tick,
+    duration:link?tick-prev.tick:1}
+}
+
+export function animateDeer(node,progress,height){
+  const s=rigs.get(node).sample
+  const f=T.MathUtils.clamp(progress,0,1)
+  const x=T.MathUtils.lerp(s.x0,s.x,f),z=T.MathUtils.lerp(s.z0,s.z,f)
+  node.position.set(x,height(x,z),z)
+  const tick=s.tick-(1-f)*s.duration
+  const ease=T.MathUtils.smoothstep(tick-s.changed+s.duration,0,3)
+  const delta=s.angle-s.fromAngle
+  node.rotation.y=s.fromAngle+Math.atan2(sin(delta),cos(delta))*T.MathUtils.smoothstep(tick-s.turned+s.duration,0,4)
+  const weight=s.length?ease:s.walked?1-ease:0
+  deerPose(node,tick*.1,weight,node.userData.id,s.walked+s.length*f,height)
+}
+
+// Four-beat walk. During stance each hoof moves backwards by exactly the
+// distance the body advances. A cubic return keeps speed continuous at lift-off.
+export function deerPose(node,time,moving,id=0,distance=time*.6,height){
   const rig=rigs.get(node)
   if(!rig||rig.dead)return
   const {body,neck,head,ears,legs}=rig
-  const t=time+id*.579
-  const phase=t*9.5
-  const graze=moving?0:T.MathUtils.smoothstep(sin(t*.61),.09,.69)
-  const rise=moving?.016*cos(2*phase)-.023:.003*sin(3*t)
+  const t=time+id*.579,walk=Number(moving)
+  const cycle=distance/.6,phase=cycle*2*PI
+  let rise=T.MathUtils.lerp(.003*sin(3*t),-.034+.006*cos(4*phase),walk)
+  const c=cos(node.rotation.y),s=sin(node.rotation.y)
+  for(const leg of legs){
+    const {arm,back,side}=leg
+    const step=(cycle+(side===1?.5:0)+(back?0:.25))%1
+    const swing=Math.max(0,(step-.75)*4)
+    const stride=.6*(.375-step+T.MathUtils.smoothstep(swing,0,1))
+    leg.z=(back?-.085:.01)+T.MathUtils.lerp(.037*side,stride,walk)
+    leg.lift=.092*walk*sin(PI*swing)**2
+    const u=arm.position.x,v=arm.position.z+leg.z
+    const ground=height?height(node.position.x+c*u+s*v,node.position.z-s*u+c*v)-node.position.y:0
+    leg.level=ground+.06001+leg.lift
+    const length=(back?.5:.455)+.38
+    rise=Math.min(rise,leg.level+Math.sqrt(length*length-leg.z*leg.z)-arm.position.y)
+  }
   body.position.y=rise
-  neck.rotation.x=moving?.39+.055*sin(2*phase):.025+graze*2.03+.017*sin(t*4)
-  head.rotation.x=(moving?.055:graze*1.02+.037*sin(2*t))-neck.rotation.x
+  let graze=T.MathUtils.smoothstep(sin(t*.61),.09,.69)
+  if(height&&graze>0){
+    // Leave room for the muzzle when the hillside rises ahead of the feet.
+    const uphill=height(node.position.x+s*.85,node.position.z+c*.85)-node.position.y
+    graze*=1-T.MathUtils.clamp((uphill+Math.max(0,-rise))*1.6,0,.7)
+  }
+  neck.rotation.x=T.MathUtils.lerp(.025+graze*2.03+.017*sin(t*4),.39+.045*sin(2*phase),walk)
+  head.rotation.x=T.MathUtils.lerp(graze*1.02+.037*sin(2*t),.055,walk)-neck.rotation.x
   head.rotation.y=.097*sin(t*1.7)
   for(let i=0;i<ears.length;i++){
     const pinna=ears[i]
-    pinna.rotation.z=(i? -1:1)*(.94+.13*sin(t*3+i))
+    pinna.rotation.z=(i?-1:1)*(.94+.13*sin(t*3+i))
     pinna.rotation.x=-.29+.17*cos(t*4+i)
   }
-  for(const {arm,shank,foot,side,back} of legs){
-    const a=back?.5:.455,b=.38
-    const stride=side*(back?-1:1)
-    const z=(back?-.104:.01)+(moving?.219*stride*sin(phase):.037*side)
-    const lift=moving?.135*Math.max(0,stride*cos(phase))**2:0
-    const y=arm.position.y+rise-.059-lift
-    const dist=Math.hypot(y,z)
-    const bend=(back?-1:1)*Math.acos(T.MathUtils.clamp((dist*dist-a*a-b*b)/(2*a*b),-1,1))
+  for(const {arm,shank,foot,back,z,lift,level} of legs){
+    const a=back?.5:.455,b=.38,y=arm.position.y+rise-level
+    const bend=(back?-1:1)*Math.acos(T.MathUtils.clamp((y*y+z*z-a*a-b*b)/(2*a*b),-1,1))
     arm.rotation.x=-Math.atan2(z,y)-Math.atan2(b*sin(bend),a+b*cos(bend))
     shank.rotation.x=bend
     foot.rotation.x=-bend-arm.rotation.x-lift*2

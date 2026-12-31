@@ -11,7 +11,12 @@ const yard=Number(process.env.SCALE_YARD||0)
 const care=Number(process.env.SCALE_CARE||0)
 const academy=Number(process.env.SCALE_ACADEMY||0)
 const grain=Number(process.env.SCALE_GRAIN||0)
+const stag=!!process.env.SCALE_STAG
 const scenes={
+  stag:{
+    epoch:3,center:12,distances:[25,8],suffix:'-stag',
+    positions:[[-20.24,12.12],[-15.32,12.08],[-21.18,11.8],[-14.33,12]],buildings:[]
+  },
   grain:{
     epoch:grain,center:13.12,distances:[33,16],suffix:'-grain-'+grain,
     positions:[[-20.54,13.74],[-19.36,13.71],[-16,12],[-16.1,13.81]],
@@ -49,14 +54,15 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-assert.ok([field,fort,yard,care,academy,grain].filter(Boolean).length<=1)
-const {epoch,center,distances,suffix,positions,buildings}=grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
+assert.ok([field,fort,yard,care,academy,grain,stag].filter(Boolean).length<=1)
+const {epoch,center,distances,suffix,positions,buildings}=stag?scenes.stag:grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
 const game=createGame(2,{profile:'AoC',startEpoch:epoch})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 for(const [i,e] of citizens.entries())[e.x,e.z]=positions[i]
 game.entities=[...citizens]
+if(stag)game.entities.push({type:'deer',owner:-1,id:-2,x:-18.64,z:12,hp:12,maxHp:12,facing:1.04})
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)
   game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[]})
@@ -85,6 +91,35 @@ try{
       render.call(this,renderer,s,camera)
       if(!renderer.getRenderTarget()&&camera.isPerspectiveCamera)scene=this
     }
+    if(state.entities.some(e=>e.type==='deer')){
+      client.playbackTime(0,0)
+      const {kernel}=await import('/kernel.js')
+      window.walkStag=async()=>{
+        const raised=new Set()
+        let x=state.entities.find(e=>e.type==='deer').x
+        for(let tick=39;tick<57;tick++){
+          x+=kernel.deer_stride(tick,0)
+          const next=structuredClone(state)
+          next.tick=tick
+          next.entities.find(e=>e.type==='deer').x=x
+          client.playbackTime(tick,0)
+          client.sync(next,[],moraleZones(next.entities,next.settings.moraleMode))
+          await new Promise(resolve=>canvas.addEventListener('earth-render',resolve,{once:true}))
+          const deer=scene.children.find(n=>n.userData.type==='deer')
+          if(Math.abs(deer.position.x-x)>1e-6)throw Error('Stale replay position')
+          if(tick<46)continue
+          let planted=0
+          deer.traverse(part=>{
+            if(part.name!=='hoof')return
+            const gap=new Box3().setFromObject(part,true).min.y-deer.position.y
+            if(Math.abs(gap)<.001)planted++
+            if(gap>.035)raised.add(part)
+          })
+          if(planted<3)throw Error('Missing ground contact at '+tick)
+        }
+        return raised.size
+      }
+    }
     client.sync(state,[],moraleZones(state.entities,state.settings.moraleMode))
     client.center.set(-18,0,center)
     window.inspectScale=async distance=>{
@@ -110,6 +145,10 @@ try{
     await page.screenshot({path:dir+'/'+distance+'.jpg',quality:94})
     assert.equal(result.heights.length,4)
     if(!process.env.SCALE_BASELINE)for(const h of result.heights)assert.ok(h>1.5&&h<2.1)
+  }
+  if(stag){
+    assert.equal(await page.evaluate(()=>window.walkStag()),4)
+    await page.screenshot({path:dir+'/walk.jpg',quality:94})
   }
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

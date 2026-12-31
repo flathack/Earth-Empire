@@ -4,6 +4,18 @@ Pro Startplatz weidet auf Fluss und Ebene ein Rothirsch. Bürger auswählen und 
 
 [Hirsch am Waldrand](bilder/jagd/near.jpg) · [Nach der ersten Lieferung](bilder/jagd/delivery.jpg)
 
+## Maßstab und Gangart
+
+[Im Stand mit vier Bürgern](bilder/jagd/massstab.jpg) · [Im Schritt](bilder/jagd/schritt.jpg) · [Strategieansicht](bilder/jagd/uebersicht.jpg)
+
+Der Rücken des stehenden Hirsches erreicht etwa 1,16 m, das Geweih bis zu 2,08 m. Die Vergleichsfiguren messen rund 1,65 bis 1,84 m. Der Körper behält seine bisherige Größe. Im [Modellkatalog](modelle/umwelt.md) werden die Punkte des stehenden und des liegenden Tiers nach der Drehung aller Gelenke vermessen. Dadurch misst die Seitenlage 0,86 m statt der früher aus gedrehten Begrenzungsboxen geschätzten 1,15 m.
+
+Der [Renderer](../web/deer.js) legt die vier Hufe nacheinander auf. Ein vollständiger Zyklus entspricht 0,60 m zurückgelegter Strecke. Während der Standphase gleicht das Bein die Vorwärtsbewegung aus. Die Geländeabfrage erfolgt für jeden Huf einzeln. Kopf und Ohren bewegen sich beim Äsen weiter. Beim Sprung in einer Wiederholung beginnt die Bewegung an der neuen Position. Das Modell wechselt zwischen aufrechter und liegender Pose weiterhin ohne eigene Fallanimation.
+
+[Automatische Tests](../tests/deer-model.test.js) prüfen die Bodenhöhe, das Aufsetzen im gleichmäßigen geraden Schritt bei beiden Spielgeschwindigkeiten, den Stillstand bei wiederholter Anzeige desselben Zeitpunkts und Positionssprünge. Kurven und sehr steiles Gelände sind damit nicht vollständig geprüft. Die Gangart ist eine gestalterische Entscheidung. Route, Tempo, Jagd und Ertrag bleiben unverändert.
+
+Mit `SCALE_STAG=1 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` im Docker-Test nachstellen. Der Test spielt die Schritte der Rust-Weideroute im Renderer ab und prüft das Abheben aller vier Hufe sowie mindestens drei Bodenkontakte pro untersuchtem Bild im gleichmäßigen Schritt. Die kleine Vergleichsszene erreichte in Chromium 151 mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080 über je 60 Bildintervalle 59 bis 60 FPS. Bei parallelen Tests waren es zeitweise 24 bis 26 FPS.
+
 ## Quellen und Grenzen
 
 Das Grundspielhandbuch beschreibt auf S. 70 und 82 Jagd, Zerlegen, Verderb und Fleischverlust durch Militär. In beiden lokalen Regelprofilen hat Objekt 261 zwölf Trefferpunkte und 120 Nahrung. Der [lokale Prüfer](../tools/check-deer.mjs) benötigt den privaten Archivleser in `local/recherche` und die installierte Gold Edition. Er überprüft außerdem den Geschwindigkeitswert 0,6.

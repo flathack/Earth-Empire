@@ -46,7 +46,7 @@ import {airfieldModel,airfieldProgress,markAirfield} from './airfield.js'
 import {navalYardModel} from './naval-yard.js'
 import {hunterModel,hunterPose} from './hunter-model.js'
 import {fishingModel,dockPose,fishingPose} from './fishing.js'
-import {deer,deerPose} from './deer.js'
+import {deer,deerSample,animateDeer} from './deer.js'
 import {wildlife} from './wildlife.js'
 import {fog} from './fog.js'
 import * as T from 'three'
@@ -514,12 +514,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.unitX=e.x
         node.userData.unitZ=e.z
       }
-      // Keep trotting for the entire server step, including interpolated frames.
-      if(e.type==='deer'&&node.userData.step!==state.tick){
-        const prev=node.userData
-        prev.trotting=prev.step!==undefined&&(prev.x!==e.x||prev.z!==e.z)
-        prev.step=state.tick;prev.x=e.x;prev.z=e.z
-      }
+      if(e.type==='deer')deerSample(node,e,state.tick,continuous&&sameSeat)
       if(node.userData.poseTower){
         let distance=2.3
         node.userData.bridgeYaw=undefined
@@ -1016,7 +1011,13 @@ export async function view(canvas,map,onRecovered,measure){
           fishingPose(node,e,world*.001)
           continue
         }
-        if(!['soldier','villager','priest','prophet','deer','boat'].includes(e.type))continue
+        if(e.type==='deer'){
+          const progress=recording?recording.speed===0?1:visualTick-game.tick:
+            elapsedTicks/(game.settings.speed===2?2:1)
+          animateDeer(node,progress,height)
+          continue
+        }
+        if(!['soldier','villager','priest','prophet','boat'].includes(e.type))continue
         const dx=e.x-node.position.x,dz=e.z-node.position.z,moving=Math.hypot(dx,dz)>.02
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         else if(e.facing!==undefined)node.rotation.y=e.facing
@@ -1033,10 +1034,6 @@ export async function view(canvas,map,onRecovered,measure){
           const distance=camera.position.distanceTo(node.position)
           if(e.hunter)hunterPose(node,e,world*.001,distance,lite,node.userData.underway)
           else fishingPose(node,e,world*.001,distance,lite,visualTick)
-          continue
-        }
-        if(e.type==='deer'){
-          deerPose(node,world*.001,node.userData.trotting,e.id)
           continue
         }
         // Detached skeletons retain interpolation, orders and minimap icons.
