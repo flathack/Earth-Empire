@@ -103,7 +103,7 @@ Die [Insel-KI](../crates/earth-sim/src/terrain/fleet.rs) wartet mit der Abfahrt 
 
 [Inselpartien](../tests/island-ai.test.js) auf den Karten 4 und 5 mit den Startwerten 17, 211 und 42 prüfen den Abstand eigener Fähren in jedem Takt, den Sieg und die Replay-Prüfsumme. Der Test für Version 3 behält die bisherigen Zeitgrenzen. Für Version 4 gilt die Grenze von 36.000 Takten der Inseltests. Für den Sammelbefehl mit Wiederbeitritt den obigen Browsertest zusätzlich mit `FERRY=1` starten.
 
-Die Prüfung verwendet nur eigene Schiffe, damit sie keine verdeckten Gegner verrät. Sie gilt bisher für freie Fahrt auf generierten Wasserkarten. Automatische Fangfahrten, Angriffe und Landungen weichen noch nicht selbst aus. In Engstellen kann eine Gruppe auf weitere Befehle angewiesen sein.
+Die Prüfung verwendet nur eigene Schiffe, damit sie keine verdeckten Gegner verrät. Sie gilt bisher für freie Fahrt auf generierten Wasserkarten. Angriffe und Landungen weichen noch nicht selbst aus. In Engstellen kann eine Gruppe auf weitere Befehle angewiesen sein.
 
 ### Fang und Rückfahrt in Rust
 
@@ -115,9 +115,27 @@ Die Ladung wird erst beim Abladen dem Nahrungsvorrat gutgeschrieben.
 
 `node --test tests/fishing*.test.js` prüft unter anderem die Verläufe aus `7144940` über 350 Küsten- und 34 Flusstakte. Mit `EARTH_URL` auf dem Testserver prüft `node tests/fishing.mjs` die Bedienung am Fluss. `node tests/fishing-coast.mjs` prüft eine Teilladung nach Wiederbeitritt, die manuelle Abgabe und die nächste automatische Lieferung.
 
+### Gemeinsame Fangplätze
+
+Ab `fishing: 7` prüfen Fischerboote beim Fang, auf dem Rückweg und beim Abladen die nächste Strecke gegen eigene Schiffe. Besetzt ein anderes Fischerboot den Fangplatz, wartet das nächste Boot oder weicht der Abfahrt aus. Erst wenn die Bewegung möglich ist, verbucht der Server den Fang oder die Lieferung. Ältere Spielstände behalten ihre Abläufe. Der Abstand von 3,32 m ergibt sich aus den beiden Wenderadien. Diese Verkehrsregel ist eine Anpassung an die neuen Modelle.
+
+Bei der Rückfahrt berücksichtigt Rust eigene Schiffe ohne Auftrag als feste Hindernisse. Ist der gewöhnliche Liegeplatz besetzt, prüft Rust vier zusätzliche seitliche Positionen im bisherigen Umkreis von 3,40 m um die Hafenausfahrt. Sind alle Plätze blockiert, bleibt die Ladung an Bord. In dem Fall kann der Spieler ein wartendes Schiff wegschicken. Ein neuer Abladebefehl ist unnötig.
+
+- [Partietests](../tests/generated-match.test.js) auf der Küstenkarte mit Seed 42 prüfen in EE und AoC bei jedem Takt die Summe aus Restbestand, Ladung und abgelieferter Nahrung. Zwei Boote lieferten die gesamten 450 Nahrung. Die Tests laden während der Fahrt und vergleichen die Wiederholung. Ein weiterer Test belegt beide Liegeplätze und räumt danach einen für das dritte Boot.
+- [Browserprüfung](../tests/passing-coast.mjs) mit gesetzter `EARTH_URL`, `FISHING=1` und `PROFILE=EE` oder `PROFILE=AoC`. Nach Wiederbeitritt während des Ausweichens prüft der Test die Bilanz nach mindestens zwei Volllieferungen.
+
+**Kontinentalkarte mit acht Spielern.** Nach dem Kernel-Build erst `node tools/bench-fishing.mjs --legacy`, dann `node tools/bench-fishing.mjs` starten. Der [Lasttest](../tools/bench-fishing.mjs) setzt acht Häfen und 16 Boote ohne Bauzeit auf einer 2.048 × 2.048 m großen Karte mit 11.914 Objekten ein. Gemessen wurden 500 Simulationstakte nach 50 Aufwärmtakten unter Node 26.8.1 auf einem Ryzen 7 7800X3D. Sichtfilter, Netzwerk und Rendering sind ausgeklammert.
+
+| Fischfangversion | Median | 95. Perzentil | Kleinster Abstand | Nahrung nach 550 Takten |
+| --- | ---: | ---: | ---: | ---: |
+| 6 | 9,52 ms | 13,22 ms | 0 m | 1.040 |
+| 7 | 10,92 ms | 15,04 ms | 3,416 m | 700 |
+
+Die Boote teilen sich je Spieler einen Schwarm. Wartezeiten und Umwege senken deshalb die Ausbeute bei gleicher Taktzahl. Die Stichprobe erlaubt keine Aussage über große Kriegsflotten oder das Balancing auf anderen Karten.
+
 ### Liegeplätze für Motorboote
 
-Auf erzeugten Wasserkarten verwenden neue freie Partien `fishing: 6`. Alle fünf Fischerbootstufen brauchen den gleichen Platz zum Fahren und Wenden. Der [Geometrietest](../tests/vessel-models.test.js) vermisst die sichtbaren Modellpunkte in 32 Schaukelpositionen. Die frühen Rümpfe reichen vom Drehpunkt bis rund 1,49 m nach außen und seitlich bis 0,59 m. Die [gemeinsame Fahrspur](kartengenerator.md#küstenfahrt-der-motorboote) reserviert 1,66 m zum Wenden und 0,67 m auf beiden Seiten.
+Auf erzeugten Wasserkarten verwenden neue freie Partien `fishing: 7`. Alle fünf Fischerbootstufen brauchen den gleichen Platz zum Fahren und Wenden. Der [Geometrietest](../tests/vessel-models.test.js) vermisst die sichtbaren Modellpunkte in 32 Schaukelpositionen. Die frühen Rümpfe reichen vom Drehpunkt bis rund 1,49 m nach außen und seitlich bis 0,59 m. Die [gemeinsame Fahrspur](kartengenerator.md#küstenfahrt-der-motorboote) reserviert 1,66 m zum Wenden und 0,67 m auf beiden Seiten.
 
 Die [gelbe Hafenvorschau](bilder/hafen-fischerboote.jpg) kennzeichnet einen bebaubaren Standort ohne Liegeplatz für Fischerboote. Der Hafen bleibt frei platzierbar. Der Server lehnt Einzel- und Fünferbestellungen vor der Bezahlung ab. Das Aufwerten der Flotte bleibt möglich. Beim Wechsel zum Motorboot bleiben laufende Routen erhalten, weil die bisherigen Wegpunkte bereits genügend Abstand bieten. Für Fähren und Kriegsschiffe gelten eigene Prüfungen.
 

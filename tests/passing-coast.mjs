@@ -34,6 +34,7 @@ const dock=()=>game.entities.find(e=>e.type==='dock'&&e.owner===0)
 const boats=()=>game.entities.filter(e=>e.type==='boat'&&e.owner===0)
 const first=()=>boats()[0]
 const kind=process.env.FERRY?'transport':'boat'
+const fishing=kind==='boat'&&process.env.FISHING
 try{
   await page.goto(origin+'/?room=passing-'+profile+'-'+Date.now()+'&lang='+lang+'&profile='+profile+
     '&mapType=generated&terrainKind=1&mapSize=2&seed=42&speed=2&stock=deathmatch&startEpoch=13')
@@ -50,18 +51,30 @@ try{
   await send({type:'train',ids,kind})
   const second=()=>boats()[1]
   await wait(()=>second())
-  if(kind==='transport'){
+  const school=()=>game.entities.find(e=>e.type==='fish')
+  const food=()=>game.players[0].food
+  const initial=food(),stock=school()?.hp
+  if(fishing){
+    assert.equal(game.fishing,7)
+    await send({type:'gather',ids:[first().id,second().id],target:school().id})
+  }else if(kind==='transport'){
     await send({type:'move',ids:[first().id,second().id],x:-18,z:4.78})
     await wait(()=>first().x===-18&&!first().order&&second().order?.x===-18)
     await move(-42)
   }else await send({type:'move',ids:[second().id],x:-18,z:4.78})
-  await wait(()=>second().order?.path?.length)
+  await wait(()=>fishing?boats().some(e=>e.order?.path?.length):second().order?.path?.length)
   const tick=game.tick
   await page.reload()
   await page.locator('#status').getByText(/online/).waitFor()
-  await wait(()=>game.tick>tick&&!second().order&&!first().order)
-  assert.deepEqual([second().x,second().z],[-18,4.78])
-  assert.deepEqual([first().x,first().z],[kind==='transport'?-42:-33,4.78])
+  if(fishing){
+    await wait(()=>game.tick>tick&&food()>=initial+40)
+    assert.equal(food()-initial+first().load+second().load+school().hp,stock)
+    assert.ok(Math.hypot(first().x-second().x,first().z-second().z)>=3.32-1e-8)
+  }else{
+    await wait(()=>game.tick>tick&&!second().order&&!first().order)
+    assert.deepEqual([second().x,second().z],[-18,4.78])
+    assert.deepEqual([first().x,first().z],[kind==='transport'?-42:-33,4.78])
+  }
   assert.deepEqual(errors,[])
   console.log(profile,'reconnected during diversion at',tick,'arrived by',game.tick)
 }finally{await browser.close()}

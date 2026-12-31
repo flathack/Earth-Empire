@@ -59,9 +59,15 @@ pub struct Step {
     pub work: Work,
 }
 
-fn landing(map: Option<&Terrain>, dock: Point, motor: bool, piers: &[Obstacle]) -> Option<Point> {
+fn landing(
+    map: Option<&Terrain>,
+    dock: Point,
+    motor: bool,
+    piers: &[Obstacle],
+    traffic: bool,
+) -> Option<Point> {
     match map {
-        Some(t) if motor => t.berth_among(dock, piers),
+        Some(t) if motor => t.delivery_berth(dock, piers, traffic),
         Some(t) => t.landing(dock),
         None => Some([dock[0], dock_exit(dock[1])]),
     }
@@ -76,11 +82,12 @@ impl Trip {
         docks: &[Point],
         motor: bool,
         piers: &[Obstacle],
+        traffic: bool,
     ) -> Option<(Point, RouteChange)> {
         let mut best = None;
         let mut distance = f64::INFINITY;
         for &dock in docks {
-            let Some(point) = landing(voyage.map, dock, motor, piers) else {
+            let Some(point) = landing(voyage.map, dock, motor, piers, traffic) else {
                 continue;
             };
             let d = (self.position[0] - point[0]).powi(2) + (self.position[1] - point[1]).powi(2);
@@ -137,12 +144,14 @@ impl Trip {
         };
         let direct = |p| voyage.route_for(p, motor, piers).map(|route| (p, route));
         let travel = match target {
-            Target::Unload(dock) => landing(map, dock, motor, piers).and_then(direct),
+            Target::Unload(dock) => {
+                landing(map, dock, motor, piers, revision >= 7).and_then(direct)
+            }
             Target::School(point, _) if !home && motor => map
                 .and_then(|m| m.school_among(point, piers))
                 .and_then(direct),
             Target::School(point, _) if !home => direct(point),
-            _ => self.nearest(&voyage, docks, motor, piers),
+            _ => self.nearest(&voyage, docks, motor, piers, revision >= 7),
         };
         let Some((goal, route)) = travel else {
             return step;

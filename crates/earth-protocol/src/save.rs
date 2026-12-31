@@ -46,7 +46,8 @@ impl Component {
             Self::ShoreSites | Self::Submarines | Self::Scenario | Self::Forts | Self::Aviation => {
                 4
             }
-            Self::Transport | Self::Fishing => 6,
+            Self::Transport => 6,
+            Self::Fishing => 7,
             Self::Heroes | Self::Siege => 5,
             Self::Faith => 8,
             Self::Wonders | Self::Harvest | Self::Attributes | Self::Ballistics => 2,

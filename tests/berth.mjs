@@ -31,7 +31,7 @@ const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 try{
   await page.goto(origin+'/?room=berth-'+profile+'-'+Date.now()+'&lang='+lang+'&profile='+profile+'&stock=deathmatch&startEpoch=13&mapType=generated&terrainKind=4&mapSize=0&seed=44&frameProbe=1&speed=2')
   await wait(()=>game?.tick>0)
-  assert.equal(game.fishing,6)
+  assert.equal(game.fishing,7)
   const snap=name=>page.screenshot({path:'build/berth-'+profile+'-'+name+'.jpg',quality:94})
   await page.locator('#idle').click()
   await page.locator('button[data-command="dock"]').click()

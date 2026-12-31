@@ -52,6 +52,8 @@ export function marineCommand(boats,cmd,target,s,game={entities:[]}){
   return null
 }
 
+const turnRadius=(game,ship)=>kernel.launch_reserve(game.shoreSites,true,false,!!(ship.transport||ship.warRaft),!!ship.hunter,!!ship.ocean)
+
 // Inspect nearby friendly traffic after the kernel proposes this tick's step.
 // Only ordinary route points survive a save. Other captains remain free to move.
 function passing(game,boat,x,z){
@@ -67,7 +69,7 @@ function passing(game,boat,x,z){
   for(const ship of ships){
     rows[n++]=ship.x
     rows[n++]=ship.z
-    rows[n++]=kernel.launch_reserve(game.shoreSites,true,false,!!(ship.transport||ship.warRaft),!!ship.hunter,!!ship.ocean)
+    rows[n++]=turnRadius(game,ship)
   }
   const points=new Float64Array(kernel.memory.buffer,route,count*2)
   for(let i=0;i<count;i++){
@@ -76,10 +78,15 @@ function passing(game,boat,x,z){
     points[2*i+1]=p?.z??portZ
   }
   // Reserve the departure lane before the returning ferry reaches the ramp.
-  const berth=game.shoreSites>=4&&boat.transport?ships.findIndex(e=>e.transport&&
-    kernel.ferry_reserved(Math.hypot(e.x-portX,e.z-portZ),Math.hypot(e.x-boat.x,e.z-boat.z))):-1
+  const fishing=boat.order.type!=='move'
+  const berth=ships.findIndex(e=>{
+    const reserve=fishing&&protectedHull(e,game.fishing)?kernel.fishing_reserved:
+      game.shoreSites>=4&&boat.transport&&e.transport?kernel.ferry_reserved:null
+    return reserve&&reserve(Math.hypot(e.x-portX,e.z-portZ),Math.hypot(e.x-boat.x,e.z-boat.z))
+  })
   const leaving=ships[berth]
-  const target=leaving?.order?.type==='move'?leaving.order:leaving
+  const target=leaving?.order?.type==='move'?leaving.order:
+    fishing&&leaving?.order?.path?{x:leaving.order.portX,z:leaving.order.portZ}:leaving
   const skip=kernel.passing_step(boat.x,boat.z,x,z,!!(boat.transport||boat.warRaft||boat.hunter),
     boat.ocean?2:boat.hunter,berth,target?.x,target?.z)
   if(skip>=0){
@@ -135,14 +142,16 @@ export function sail(boat,to,reach,game){
   return arrived
 }
 
+function replaceRoute(order,count,pointsPtr){
+  const points=new Float64Array(kernel.memory.buffer,pointsPtr,2+2*count)
+  const path=Array.from({length:count},(_,i)=>({x:points[2*i+2],z:points[2*i+3]}))
+  Object.assign(order,{portX:points[0],portZ:points[1],path})
+}
+
 function applyVoyage(boat,order,x,z,count,pointsPtr){
   // -1 keeps the route, -2 removes one point. Write a new route before effort for replay key order.
   if(count===-2)order.path.pop()
-  if(count>=0){
-    const points=new Float64Array(kernel.memory.buffer,pointsPtr,2+2*count)
-    const path=Array.from({length:count},(_,i)=>({x:points[2*i+2],z:points[2*i+3]}))
-    Object.assign(order,{portX:points[0],portZ:points[1],path})
-  }
+  if(count>=0)replaceRoute(order,count,pointsPtr)
   if(x!==boat.x||z!==boat.z)boat.facing=Math.atan2(x-boat.x,z-boat.z)
   boat.x=x
   boat.z=z
@@ -183,6 +192,14 @@ export function fish(game,boat,byId){
   const player=game.players[boat.owner],mask=player.civilization?.mask
   const coastal=isGenerated(game.settings)
   if(coastal)worldSize(game.settings)
+  // An idle boat will not leave the pier by itself. Pick a different
+  // reachable berth for a loaded boat instead of waiting at that pier.
+  if(game.fishing>=7&&guarded&&boat.load&&(kind!==1||order.returning)){
+    for(const ship of game.entities){
+      if(ship.type==='boat'&&ship.owner===boat.owner&&ship.hp&&!ship.order)
+        kernel.terrain_moored(ship.x,ship.z,turnRadius(game,ship))
+    }
+  }
   supplyDocks(game,boat,kind!==2&&(order.returning||!kind&&boat.load))
   const next=order.path?.at(-1)
   const ptr=kernel.fishing_tick(coastal,boat.x,boat.z,boat.level??0,lowWord(mask),thirdWord(mask),
@@ -190,7 +207,13 @@ export function fish(game,boat,byId){
     order.portX,order.portZ,next?.x,next?.z,game.fishing??1)
   if(!ptr)throw Error('Missing fishing terrain')
   const [x,z,work,amount,load,stock,flag,count]=new Float64Array(kernel.memory.buffer,ptr,8)
-  applyVoyage(boat,order,x,z,count,ptr+64)
+  // Commit a newly planned route before checking traffic, but defer the
+  // position and all catch/delivery effects until the movement is accepted.
+  if(game.fishing>=7&&guarded&&(x!==boat.x||z!==boat.z)){
+    if(count>=0)replaceRoute(order,count,ptr+64)
+    if(order.path&&passing(game,boat,x,z))return
+    applyVoyage(boat,order,x,z,count>=0?-1:count,ptr+64)
+  }else applyVoyage(boat,order,x,z,count,ptr+64)
   if(work===1)boat.order=null
   if(work===2){
     order.effort=amount

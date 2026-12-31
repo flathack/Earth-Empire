@@ -388,6 +388,12 @@ pub(crate) mod wasm {
         });
     }
 
+    // Called after terrain_prepare_piers for this boat only.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_moored(x: f64, z: f64, turn: f64) {
+        PIERS.with_borrow_mut(|rows| rows.push(super::travel::passing::moored_ship(x, z, turn)));
+    }
+
     pub(crate) fn with_piers<T>(enabled: bool, f: impl FnOnce(&[[f64; 3]]) -> T) -> T {
         if !enabled {
             return f(&[]);

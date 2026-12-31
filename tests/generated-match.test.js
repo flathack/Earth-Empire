@@ -445,7 +445,7 @@ test('public building foundations stay inside their build circle on slopes',()=>
 for(const profile of ['EE','AoC'])test(profile+' motor launch preserves its coastal detour through save and replay',t=>{
   const data=room(createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'}))
   const {game}=data
-  assert.equal(game.fishing,6)
+  assert.equal(game.fishing,7)
   const run=(cmd,n)=>{
     order(data,cmd)
     for(let i=0;i<n;i++)tick(data)
@@ -895,7 +895,7 @@ test(profile+' house foundations reserve a motor launch turning circle, shoreSit
 for(const profile of ['EE','AoC'])for(const fishing of [1,6])
 test(profile+' pre-industrial fishing route survives save and replay, revision '+fishing,t=>{
   const game=createGame(2,{...options,profile,startEpoch:4,endEpoch:7})
-  assert.equal(game.fishing,6)
+  assert.equal(game.fishing,7)
   game.fishing=fishing
   const data=room(game)
   order(data,{type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78})
@@ -1046,4 +1046,74 @@ test(profile+' ferry group waits outside a shared destination and gives way on d
   move([first],-42)
   sailFor(250)
   assert.deepEqual(ferries.map(e=>[e.x,e.z,e.order]),[[-18,4.78,null],[-42,4.78,null]])
+})
+
+for(const profile of ['EE','AoC'])for(const fishing of [6,7])
+test(profile+' fishing fleet shares one school and dock through save and replay, revision '+fishing,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  game.fishing=fishing
+  const data=room(game)
+  const until=done=>{
+    for(let i=0;i<400&&!done();i++)tick(data)
+    assert.ok(done(),String(done))
+  }
+  order(data,{type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78})
+  const dock=game.entities.at(-1),school=game.entities.find(e=>e.type==='fish')
+  until(()=>!dock.buildLeft)
+  function launch(){
+    order(data,{type:'train',kind:'boat',ids:[dock.id]})
+    until(()=>!dock.queue.length)
+    return game.entities.at(-1)
+  }
+  const a=launch()
+  order(data,{type:'move',ids:[a.id],x:-35,z:5})
+  until(()=>!a.order)
+  const b=launch(),food=game.players[0].food,stock=school.hp
+  order(data,{type:'gather',ids:[a.id,b.id],target:school.id})
+  let gap=Infinity,loaded
+  const deliveries=[0,0]
+  for(let i=0;i<2100&&(a.order||b.order);i++){
+    const loads=[a.load,b.load]
+    tick(data)
+    if(loaded)tick(loaded)
+    else if(fishing===7?[a,b].some(e=>e.order?.path?.length):a.load&&b.load)loaded=restore(t,data)
+    for(const [j,e] of [a,b].entries())if(loads[j]&&!e.load)deliveries[j]++
+    gap=Math.min(gap,Math.hypot(a.x-b.x,a.z-b.z))
+    assert.equal(game.players[0].food-food+school.hp+a.load+b.load,stock)
+  }
+  assert.ok(fishing===7?gap>=3.32:gap===0,String(gap))
+  assert.ok(deliveries.every(n=>n>0))
+  assert.equal(game.players[0].food-food,stock)
+  assert.deepEqual([a.order,b.order],[null,null])
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+for(const profile of ['EE','AoC'])
+test(profile+' loaded boats use separate berths and retain cargo when both are blocked',()=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  const issue=cmd=>assert.equal(command(game,0,cmd),null)
+  issue({type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78})
+  const dock=game.entities.at(-1)
+  for(let i=0;i<300&&dock.buildLeft;i++)step(game)
+  const boats=[-39,-34,-29].map(x=>({type:'boat',id:game.nextId++,owner:0,x,z:5,
+    level:0,load:10,hp:100,maxHp:100,order:null}))
+  game.entities.push(...boats)
+  const food=game.players[0].food
+  issue({type:'unload',ids:boats.map(e=>e.id),target:dock.id})
+  const run=()=>{
+    for(let i=0;i<180;i++){
+      step(game)
+      for(const [j,a] of boats.entries())for(const b of boats.slice(j+1))
+        assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=3.32-1e-8)
+      assert.equal(game.players[0].food-food+boats.reduce((n,b)=>n+b.load,0),30)
+    }
+  }
+  run()
+  assert.equal(game.players[0].food-food,20)
+  assert.equal(boats[2].order.type,'unload')
+  issue({type:'move',ids:[boats[0].id],x:-21,z:9})
+  run()
+  assert.equal(game.players[0].food-food,30)
+  assert.ok(boats.every(e=>!e.order))
 })

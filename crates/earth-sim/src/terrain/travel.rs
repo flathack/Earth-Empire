@@ -559,6 +559,15 @@ impl Terrain {
     }
 
     pub(crate) fn berth_among(&self, dock: Point, piers: &[Obstacle]) -> Option<Point> {
+        self.delivery_berth(dock, piers, false)
+    }
+
+    pub(crate) fn delivery_berth(
+        &self,
+        dock: Point,
+        piers: &[Obstacle],
+        traffic: bool,
+    ) -> Option<Point> {
         let [x, z] = self.landing(dock)?;
         let (dx, dz) = ((x - dock[0]) / 3.5, (z - dock[1]) / 3.5);
         // Near map edges a straight extension may leave the navigable area.
@@ -581,9 +590,17 @@ impl Terrain {
             (2.4, 0.),
             (2.4, 1.66),
             (2.4, -1.66),
+            // Side approaches within the existing 3.4 m service envelope.
+            // Keep the launch and historical delivery candidates unchanged.
+            (0.8, 3.29),
+            (0.8, -3.29),
+            (1.2, 3.18),
+            (1.2, -3.18),
         ];
         let candidates = if piers.is_empty() {
             &stops[..9]
+        } else if !traffic {
+            &stops[..18]
         } else {
             &stops[..]
         };

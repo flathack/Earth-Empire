@@ -10,6 +10,15 @@ pub(crate) enum Passage {
 }
 
 impl Terrain {
+    fn diversion_leg(&self, a: Point, b: Point, lane: Lane, piers: &[Obstacle]) -> bool {
+        motor_clear(a, b, piers)
+            && if lane == Lane::Motor {
+                self.turn_clear(b) && self.motor_leg(a, b)
+            } else {
+                self.hull_leg(a, b, lane)
+            }
+    }
+
     pub(crate) fn pass_ship(
         &self,
         lane: Lane,
@@ -40,15 +49,7 @@ impl Terrain {
             return Passage::Keep;
         };
         let radius = r + UNIT;
-        let safe = |a, b| {
-            motor_clear(a, b, piers)
-                && clear(b, b, piers, false)
-                && if lane == Lane::Motor {
-                    self.turn_clear(b) && self.motor_leg(a, b)
-                } else {
-                    self.hull_leg(a, b, lane)
-                }
-        };
+        let safe = |a, b| clear(b, b, piers, false) && self.diversion_leg(a, b, lane, piers);
         // Try the same relative side for both headings. Rejoining a later
         // waypoint is necessary when a ship occupies the next lattice cell.
         for (skip, &end) in route.iter().enumerate() {
@@ -89,12 +90,24 @@ impl Terrain {
     }
 }
 
+// Navigation adds UNIT when testing a segment against an obstacle.
+pub(crate) fn moored_ship(x: f64, z: f64, turn: f64) -> Obstacle {
+    [x, z, turn + Lane::Motor.turn() - UNIT]
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fishing_reserved(to_goal: f64, separation: f64) -> bool {
+    let radius = 2. * Lane::Motor.turn();
+    to_goal < radius && separation < 1.6 * radius
+}
+
 impl Terrain {
     // When the destination is occupied, the vessel already at the ramp has
     // priority. Wait off its projected course. The original goal remains in
     // the order and is approached again as soon as the other hull clears it.
     fn yield_berth(
         &self,
+        lane: Lane,
         start: Point,
         departure: [Point; 2],
         route: &[Point],
@@ -110,11 +123,11 @@ impl Terrain {
         let (dx, dz) = ((u - a) / d, (v - b) / d);
         let lateral = (z - b) * dx - (x - a) * dz;
         let along = (x - a) * dx + (z - b) * dz;
-        let radius = 2. * Lane::Ferry.turn();
+        let radius = 2. * lane.turn();
         if along < 0. || lateral.abs() > radius * 1.1 {
             return Passage::Wait;
         }
-        let safe = |a, b| motor_clear(a, b, piers) && self.hull_leg(a, b, Lane::Ferry);
+        let safe = |a, b| self.diversion_leg(a, b, lane, piers);
         // Keep a previously selected escape point even when the departing
         // ship turns. Never append an identical point on every tick.
         if let Some(&next) = route.first()
@@ -193,7 +206,7 @@ mod wasm {
                 let passage = with_land(|map| {
                     with_piers(true, |piers| {
                         if let Some(&[sx, sz, _]) = ships.get(berth) {
-                            map.yield_berth([x, z], [[sx, sz], [u, v]], route, ships, piers)
+                            map.yield_berth(lane, [x, z], [[sx, sz], [u, v]], route, ships, piers)
                         } else {
                             map.pass_ship(lane, [x, z], [a, b], route, ships, piers)
                         }
@@ -216,6 +229,20 @@ mod wasm {
 mod tests {
     use super::*;
     #[test]
+    fn idle_boat_reserves_its_berth_for_fishing_returns() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let dock = [-52.65, 4.78];
+        let mut piers = Vec::new();
+        map.pier_obstacles(dock, &mut piers);
+        let [x, z] = map.berth_among(dock, &piers).unwrap();
+        piers.push(moored_ship(x, z, Lane::Motor.turn()));
+        let [a, b] = map.delivery_berth(dock, &piers, true).unwrap();
+        assert!((x - a).hypot(z - b) >= 3.32);
+        assert!(fishing_reserved(0., 5.));
+        assert!(!fishing_reserved(3.33, 5.));
+    }
+
+    #[test]
     fn give_way_until_the_departure_lane_is_clear() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();
         let start = [-42., 4.78];
@@ -223,21 +250,21 @@ mod tests {
         let ships = [[-33., 4.78, 5.7 - UNIT]];
         let departure = [goal, [-45., 4.78]];
         assert_eq!(
-            map.yield_berth(start, [goal, goal], &[goal], &ships, &[]),
+            map.yield_berth(Lane::Ferry, start, [goal, goal], &[goal], &ships, &[]),
             Passage::Wait
         );
         let Passage::Via { point, skip: 0 } =
-            map.yield_berth(start, departure, &[goal], &ships, &[])
+            map.yield_berth(Lane::Ferry, start, departure, &[goal], &ships, &[])
         else {
             panic!()
         };
         assert!(motor_clear(start, point, &ships));
         assert_eq!(
-            map.yield_berth(start, departure, &[point, goal], &ships, &[]),
+            map.yield_berth(Lane::Ferry, start, departure, &[point, goal], &ships, &[]),
             Passage::Keep
         );
         assert_eq!(
-            map.yield_berth(point, departure, &[goal], &ships, &[]),
+            map.yield_berth(Lane::Ferry, point, departure, &[goal], &ships, &[]),
             Passage::Wait
         );
     }
