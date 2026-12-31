@@ -210,6 +210,8 @@ Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Än
 | [Hospital](bilder/heilung-nachher.jpg), vier Baustile | Tür 0,98 × 2,15 m, Matratzen 0,65 × 1,96 m |
 | [Tempel](bilder/heilung-nachher.jpg), vier Baustile | Portal 0,96 × 2,20 m, mindestens 0,90 m freier Zugang zwischen den Säulen |
 | [Universität](bilder/universitaet-nachher.jpg), vier Baustile | 0,99 m zwischen den Türpfosten, 2,11 m vom Podest bis zur Unterkante des Türsturzes |
+| [Kornspeicher](bilder/ernte-nachher.jpg), vier Baustile | 0,96 m breite und 2,12 m hohe Tür, zwei Stufen mit je 16 cm Höhe |
+| [Feld](bilder/modelle/felder-kornspeicher-epochen.jpg), vier Baustile | Freier Ernteplatz mit 0,70 m Radius, mindestens 0,64 m breite Gasse entlang der Z-Achse |
 
 Die [Übersicht](bilder/massstab-siedlung.jpg) und die Nahaufnahmen stammen aus einer festen Testszene im Spielrenderer. Mit `EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen, für den Flugplatz zusätzlich `SCALE_FIELD=1` setzen. Chromium 151 erreichte auf einer RTX 5070 Ti mit Vulkan bei 1920 × 1080 in der Wohnhausszene rund 60 FPS über je 60 Bildintervalle.
 
@@ -220,6 +222,12 @@ Mit `SCALE_CARE=3 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mj
 **Universität** im [Vergleich vor](bilder/universitaet-vorher.jpg) und [nach dem Umbau](bilder/universitaet-nachher.jpg) sowie in der [Strategieansicht](bilder/universitaet-uebersicht.jpg). Vorher lagen die äußeren Treppenecken bis zu 2,63 m vom Baupunkt entfernt. Die drei Stufen sind nun jeweils 12 cm hoch und 28 cm tief. Die Treppe verjüngt sich zum Rand der Baufläche. Der Dachüberstand, die Treppe und der runde Sockel auf Zufallskarten passen in den unveränderten Radius von 2 m. Zwei zusätzliche Steinlagen erhöhen den Türsturz um 52,6 cm. Das Portal bleibt geschlossen.
 
 Mit `SCALE_ACADEMY=3 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen. Die Werte 6, 9 und 12 zeigen die weiteren Baustile. Chromium 151 erreichte auf einer RTX 5070 Ti mit Vulkan bei 1920 × 1080 in den vier Vergleichsszenen mit vier Bürgern 59 bis 60 FPS über je 60 Bildintervalle.
+
+**Kornspeicher und Feld** mit vier Bürgern [vorher](bilder/ernte-vorher.jpg), [nachher](bilder/ernte-nachher.jpg) und in der [Strategieansicht](bilder/ernte-uebersicht.jpg). Die alten Türbretter waren 81 cm hoch. Die Leiter des industriellen Speichers steht jetzt seitlich. Die früheren Feldecken lagen bis zu 2,26 m vom Baupunkt entfernt. Die gerundeten Beete, Ähren, Zäune und Geräte passen nun wie der Speicher in den Bauradius von 1,65 m. Die Sockel auf Zufallskarten und die Auswahlringe folgen diesem Radius.
+
+Bürger ernten wie bisher in höchstens 0,50 m Abstand zur Feldmitte. Die Gasse ist eine sichtbare Freifläche. Die Wegsuche lässt weiterhin den Zugang aus allen Richtungen zu. Die Beete sind für die bisherige Spielgröße verdichtet. Der Umbau ändert weder Ertrag noch Arbeitstempo.
+
+Mit `SCALE_GRAIN=9 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen. Für die anderen Baustile 3, 6 und 12 einsetzen. In Chromium 151 mit Vulkan auf einer RTX 5070 Ti erreichten die acht Ansichten bei 1920 × 1080 über je 60 Bildintervalle 59 bis 62 FPS. [Der Anbautest](../tests/farming.mjs) baut beide Anlagen per Maus und wartet auf die erste Nahrungslieferung.
 
 **Neue Zufallskarten** starten im Raumdialog mit 2.048 m Kantenlänge. Die 4,19 km² umfassen auch Wasser und unbebaubares Gelände. Die acht kleineren Größen behalten ihre Kennungen. Bestehende Spielstände und die kleine Flusskarte behalten ihre Abmessungen. Die Wegsuche adressiert jetzt bis zu 1.048.576 Knoten eindeutig. Der Generator prüft nur benachbarte Flächen auf zu nahe Rohstoffvorkommen. Diese Suchzellen beeinflussen die freie Bauplatzwahl nicht.
 

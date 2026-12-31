@@ -4,9 +4,9 @@ import {kernel} from './kernel.js'
 // building or canopy. Only the player's own view supplies obstructions.
 const clearance={
   airfield:[3.2,5.4],navalYard:[2.6,5],town:[3.4,6],capital:[3.6,7],barracks:[2,3.55],archery:[2.3,3.8],stable:[2,4.2],siege:[2,5.2],university:[2,5.95],hospital:[2,4.7],temple:[2,5.75],
-  granary:[2,4],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
+  granary:[1.65,4.9],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
 }
-export const constructionDepth=type=>type==='hospital'||type==='temple'?clearance[type][1]:3.25
+export const constructionDepth=type=>type==='granary'||type==='hospital'||type==='temple'?clearance[type][1]:3.25
 
 export function cameraPitch(center,distance,s,c,entities){
   const base=.25+Math.min(distance/65,.84)

@@ -415,7 +415,7 @@ test('old and new continental saves replay their original runway revision',t=>{
 test('public building foundations stay inside their build circle on slopes',()=>{
   const {settings}=createGame(2,options)
   const point={x:-56.281,z:10.107}
-  for(const kind of ['hospital','temple','university']){
+  for(const kind of ['hospital','temple','university','granary','farm']){
     const plan=foundationPlan(settings,kind,point.x,point.z)
     const preview=supports(kind,new MeshBasicMaterial()),base=supports(kind)
     for(const mesh of [preview,base]){

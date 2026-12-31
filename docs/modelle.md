@@ -309,7 +309,7 @@ Die Aufnahmen liegen in `build/mounts/before-600-64.png` und `build/mounts/after
 
 ![Vier Epochenstile für Mauer, Tor und Wachturm](bilder/modelle/festungen-epochen.jpg)
 
-Die [Studioaufnahme](../tests/public-epochs.mjs) zeigt alle zwölf Kombinationen im selben Maßstab mit 29 Pixeln pro Meter in der Bildebene bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/fort-epochs.test.js](../tests/fort-epochs.test.js) prüft die vier Stile, endliche Grenzen, Schatten, Baufortschritt und Cache-Trennung; [tests/fort-epochs-live.mjs](../tests/fort-epochs-live.mjs) prüft den Epochenwechsel eigener Befestigungen in beiden Profilen über die Szene. `node tests/fort-epochs.mjs` erzeugt die Aufnahme unter `build/fort-epochs/styles.jpg`.
 
 ## Epochenvarianten der Wohnhäuser
 
@@ -319,7 +319,7 @@ Eigene Häuser wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder
 
 ![Vier Epochenstile für die drei Hausvarianten](bilder/modelle/haeuser-epochen.jpg)
 
-Die [Studioaufnahme](../tests/public-epochs.mjs) zeigt alle zwölf Kombinationen im selben Maßstab mit 29 Pixeln pro Meter in der Bildebene bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/house-epochs.test.js](../tests/house-epochs.test.js) prüft die vier Stile, Varianten, Teamfärbung, Cache-Trennung, endliche Grenzen, Schatten und die gemeinsame Epochenzuordnung; [tests/house-epochs-live.mjs](../tests/house-epochs-live.mjs) prüft den Epochenwechsel eigener Häuser sowie die Epochenprivatsphäre fremder Häuser in beiden Profilen über die Szene. `node tests/house-epochs.mjs` erzeugt die Aufnahme unter `build/house-epochs/styles.jpg`.
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/house-epochs.test.js](../tests/house-epochs.test.js) prüft die vier Stile, Varianten, Teamfärbung, Cache-Trennung, endliche Grenzen, Schatten und die gemeinsame Epochenzuordnung; [tests/house-epochs-live.mjs](../tests/house-epochs-live.mjs) prüft den Epochenwechsel eigener Häuser sowie die Epochenprivatsphäre fremder Häuser in beiden Profilen über die Szene. `node tests/house-epochs.mjs` erzeugt die Aufnahme unter `build/house-epochs/styles.jpg`.
 
 ## Epochenvarianten der öffentlichen Bauten
 
@@ -337,13 +337,13 @@ Die Vergleichsaufnahme auf 912dccf mit Chromium 161.0.8219.4 und SwiftShader bei
 
 ## Epochenvarianten von Feldern und Kornspeichern
 
-[web/farm.js](../web/farm.js) gestaltet Kornspeicher und Feld je Besitzer-Epoche in vier Stilen. Der Kornspeicher bleibt ein runder, hochgesetzter Speicher, wechselt aber von Reetdach und Holzständern über Steinbuttressen mit Schieferdach und höherer Spitze, einen Ziegelbau mit externem Eisenschornstein und Leiter bis zu einem modernen Betonsilo mit glattem Metalldach, Lüftung, Solarfeld und Antenne. Das Feld zeigt Bronzezeit-Weizen, im Mittelalter einen Zaun mit Vogelscheuche, im Industriezeitalter einen höheren Bewuchs mit Windrad und in der Moderne grüne Bewässerungsreihen mit Überkopfsprinklern und Solar-Sensorstation. Die bestehenden Erd- und Pflanzenmaterialien bleiben erhalten; die Zusatzbauten liegen in einer eigenen Detailgruppe.
+[web/farm.js](../web/farm.js) gestaltet Kornspeicher und Feld je Besitzer-Epoche in vier Stilen. Der Kornspeicher bleibt ein runder, hochgesetzter Speicher, wechselt aber von Reetdach und Holzständern über Steinbuttressen mit Schieferdach und höherer Spitze, einen Ziegelbau mit externem Eisenschornstein und Leiter bis zu einem modernen Betonsilo mit glattem Metalldach, Lüftung, Solarfeld und Antenne. Das Feld zeigt Bronzezeit-Weizen, im Mittelalter einen Zaun mit Vogelscheuche, im Industriezeitalter einen höheren Bewuchs mit Windrad und in der Moderne grüne Bewässerungsreihen mit seitlicher Sprinklerleitung und Solar-Sensorstation. Die bestehenden Erd- und Pflanzenmaterialien bleiben erhalten; die Zusatzbauten liegen in einer eigenen Detailgruppe.
 
 Eigene Felder und Kornspeicher wechseln beim Epochenwechsel sofort das Modell, ohne Auswahl oder Position zu verlieren; die aktive Bauvorschau wird ebenso ersetzt. Fremde oder erinnerte Gebäude ohne bekannte Epoche bleiben beim Bronzezeit-Stil, die Epoche fremder Spieler wird nicht über die Sichtleitung offengelegt.
 
 ![Vier Epochenstile für Kornspeicher und Feld](bilder/modelle/felder-kornspeicher-epochen.jpg)
 
-Die Aufnahme zeigt alle acht Kombinationen bei 640 × 1020 Pixeln mit Chromium 161.0.8219.4 und SwiftShader, ohne Aussage zur Bildrate. [tests/farm-epochs.test.js](../tests/farm-epochs.test.js) prüft die vier Stile, endliche Geometrie, die Einhaltung des Kornspeicher-Radius, Höhen und Cache-Trennung; [tests/farm-epochs-live.mjs](../tests/farm-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/farm-epochs.mjs` erzeugt die Aufnahme unter `build/farm-epochs/styles.jpg`.
+Die Aufnahme zeigt alle acht Kombinationen bei 640 × 1020 Pixeln mit 29 Pixeln pro Meter in der Bildebene, Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/farm-epochs.test.js](../tests/farm-epochs.test.js) prüft die vier Stile, endliche Geometrie, die [Bauradien, den Speicherzugang und die Erntefläche](bauen.md#maßstab-und-bauflächen), Höhen und Cache-Trennung. [tests/farm-epochs-live.mjs](../tests/farm-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/farm-epochs.mjs` erzeugt die Aufnahme unter `build/farm-epochs/styles.jpg`.
 
 ## Epochenvarianten von Stadtzentrum, Kaserne und Bogenschießplatz
 
@@ -357,7 +357,7 @@ Eigene Gebäude und die aktive Bauvorschau wechseln beim Epochenwechsel sofort, 
 
 ![Vier Epochenstile für Stadtzentrum, Kaserne und Bogenschießplatz](bilder/modelle/staedte-ausbildung-epochen.jpg)
 
-Die [Studioaufnahme](../tests/public-epochs.mjs) zeigt alle zwölf Kombinationen im selben Maßstab mit 29 Pixeln pro Meter in der Bildebene bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/lodge-epochs.test.js](../tests/lodge-epochs.test.js) prüft die vier Stile, finite und geerdete Geometrie, Materialtönung, Teamfarben und Cache-Trennung; [tests/lodge-epochs-live.mjs](../tests/lodge-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/lodge-epochs.mjs` erzeugt die Aufnahme unter `build/lodge-epochs/styles.jpg`.
+Die Aufnahme zeigt alle zwölf Kombinationen bei 960 × 1020 Pixeln mit Chromium 151.0.7922.34 und SwiftShader, ohne Aussage zur Bildrate. [tests/lodge-epochs.test.js](../tests/lodge-epochs.test.js) prüft die vier Stile, finite und geerdete Geometrie, Materialtönung, Teamfarben und Cache-Trennung; [tests/lodge-epochs-live.mjs](../tests/lodge-epochs-live.mjs) prüft die Epochenwechsel, die Vorschau und die Epochenprivatsphäre fremder Gebäude in beiden Profilen über die Szene. `node tests/lodge-epochs.mjs` erzeugt die Aufnahme unter `build/lodge-epochs/styles.jpg`.
 
 ### Mittelalterliche Gebäudetürme
 

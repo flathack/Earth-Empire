@@ -10,7 +10,13 @@ const field=!!process.env.SCALE_FIELD,fort=!!process.env.SCALE_FORT
 const yard=Number(process.env.SCALE_YARD||0)
 const care=Number(process.env.SCALE_CARE||0)
 const academy=Number(process.env.SCALE_ACADEMY||0)
+const grain=Number(process.env.SCALE_GRAIN||0)
 const scenes={
+  grain:{
+    epoch:grain,center:13.12,distances:[33,16],suffix:'-grain-'+grain,
+    positions:[[-20.54,13.74],[-19.36,13.71],[-16,12],[-16.1,13.81]],
+    buildings:[[300,'granary',-20,12],[301,'farm',-16,12]]
+  },
   academy:{
     epoch:academy,center:13.05,distances:[33,19],suffix:'-academy-'+academy,
     positions:[[-18.64,14.04],[-17.42,14.06],[-20.16,12.7],[-15.98,12.62]],
@@ -43,8 +49,8 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-assert.ok([field,fort,yard,care,academy].filter(Boolean).length<=1)
-const {epoch,center,distances,suffix,positions,buildings}=academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
+assert.ok([field,fort,yard,care,academy,grain].filter(Boolean).length<=1)
+const {epoch,center,distances,suffix,positions,buildings}=grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
 const game=createGame(2,{profile:'AoC',startEpoch:epoch})

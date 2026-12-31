@@ -482,7 +482,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
-        if(e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university')mark.scale.setScalar(footprint(e))
+        if(e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university'||e.type==='granary'||e.type==='farm')mark.scale.setScalar(footprint(e))
         if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(e.type==='tree'||minerals.has(e.type)){

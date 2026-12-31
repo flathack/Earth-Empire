@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {farmModel} from '../web/farm.js'
 import {footprint} from '../web/construction.js'
+import {constructionDepth} from '../web/camera.js'
 
 function digest(model){
   model.updateMatrixWorld(true)
@@ -58,7 +59,7 @@ test('field epochs distinguish structures, crop heights and cache keys',()=>{
   assert.ok(signatures.slice(1).every(row=>row.meshes===3&&row.names.endsWith('detail')))
   assert.ok(signatures.every(row=>row.vertices>20000&&row.minY>=-.05&&row.minY<=.02))
   assert.ok(signatures[1].maxY>1.4&&signatures[2].maxY>2.1&&signatures[3].maxY>1.7)
-  const radius=2.27
+  const radius=footprint({type:'farm'})
   for(const model of models){
     for(const mesh of model.children){
       assert.equal(mesh.castShadow,true)
@@ -82,5 +83,42 @@ test('farm epoch copies do not leak construction changes',()=>{
     assert.notEqual(a,b)
     a.scale.y=.25
     assert.equal(b.scale.y,1)
+  }
+})
+
+test('granary steps and doorway admit an adult beneath every roof',()=>{
+  for(const epoch of [3,6,9,12]){
+    const store=farmModel('granary',epoch)
+    store.updateMatrixWorld(true)
+    assert.ok(new T.Box3().setFromObject(store,true).max.y<=constructionDepth('granary'))
+    for(const x of [-.42,-.18,.18,.42]){
+      for(const [z,y] of [[1.45,.16],[1.31,.32]]){
+        const ray=new T.Raycaster(new T.Vector3(x,1,z),new T.Vector3(0,-1,0))
+        assert.ok(Math.abs(ray.intersectObject(store)[0].point.y-y)<.001)
+      }
+      for(let j=0;j<=21;j++){
+        const ray=new T.Raycaster(new T.Vector3(x,.33+j*.1,1.8),new T.Vector3(0,0,-1))
+        const hit=ray.intersectObject(store)[0]
+        assert.ok(hit.point.z>1.2&&hit.point.z<1.28)
+      }
+    }
+  }
+})
+
+test('farm workers have a clear central area and an open approach between rows',()=>{
+  for(const epoch of [3,6,9,12]){
+    const farm=farmModel('farm',epoch)
+    const plants=farm.children.slice(1)
+    for(const mesh of plants){
+      const p=mesh.geometry.attributes.position
+      for(let i=0;i<p.count;i++){
+        assert.ok(Math.hypot(p.getX(i),p.getZ(i))>.7)
+        assert.ok(Math.abs(p.getX(i))>.32)
+      }
+    }
+    for(const z of [-1.5,1.5])for(const x of [-.3,0,.3]){
+      const ray=new T.Raycaster(new T.Vector3(x,.45,z),new T.Vector3(0,0,-Math.sign(z)),0,1.5)
+      assert.equal(ray.intersectObjects(plants).length,0)
+    }
   }
 })
