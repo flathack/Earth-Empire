@@ -148,7 +148,9 @@ test('an offshore transport alone does not prevent embarkation',()=>{
   const view=structuredClone(playerView(game,1,fog[1]))
   const own=view.entities.filter(e=>e.owner===1)
   const town=own.find(e=>e.type==='town')
-  const {port,rally}=expedition(view,town,own)
+  const {site,port,rally}=expedition(view,town,own)
+  // The rally point uses the gangway of the completed home dock.
+  view.entities.push({type:'dock',id:902,owner:1,...site,hp:2000,queue:[]})
   const [ready,guard]=own.filter(e=>e.type==='soldier')
   Object.assign(ready,rally)
   guard.order={type:'attack',target:901}
@@ -166,7 +168,9 @@ test('two ferries split a muster, leave a guard and reserve non-overlapping land
   const view=structuredClone(playerView(game,1,fog[1]))
   const own=view.entities.filter(e=>e.owner===1)
   const town=own.find(e=>e.type==='town')
-  const {port,rally,sea}=expedition(view,town,own)
+  const {site,port,rally,sea}=expedition(view,town,own)
+  // The rally point uses the gangway of the completed home dock.
+  view.entities.push({type:'dock',id:902,owner:1,...site,hp:2000,queue:[]})
   const model=own.find(e=>e.type==='soldier')
   view.entities=view.entities.filter(e=>e.type!=='soldier')
   const army=Array.from({length:7},(_,i)=>({...model,...rally,id:700+i}))
@@ -492,13 +496,16 @@ test('a stranded ferry diverts to a visible land contact, ignoring remembered ta
   for(const unit of passengers)assert.ok(terrainPath(view.settings,unit,target))
 })
 
-for(const [profile,terrainKind,difficulty,seed] of [
-  ['AoC',4,'easy',42],['EE',5,'medium',42],['EE',5,'easy',42],['EE',4,'medium',17]
-])test(profile+' fleet economy '+terrainKind+' '+difficulty+' finishes with replay',()=>{
+for(const [profile,terrainKind,difficulty,seed,transport=6,limit=18000] of [
+  ['AoC',4,'easy',42],['EE',5,'medium',42],['EE',5,'easy',42],
+  ['EE',4,'medium',17,5], // Original timing and replay remain covered.
+  ['EE',4,'medium',17,6,20000] // The wider ferry duel ends at tick 18739.
+])test(profile+' fleet economy '+terrainKind+' '+difficulty+' v'+transport+' finishes with replay',()=>{
   const game=withRoles(createGame(2,{profile,terrainKind,mapType:'generated',difficulty,
     mapSize:0,seed,startEpoch:3,stock:'river'}),['computer','computer'])
+  game.transport=transport
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
-  advance(data,18000)
+  advance(data,limit)
   assert.notEqual(game.winner,null)
   for(const seat of [0,1]){
     const orders=data.replay.orders.filter(o=>o.player===seat)
@@ -559,6 +566,7 @@ for(const [profile,terrainKind,difficulty,seed] of [
 test('a lone soldier crosses to another island after reloading the pickup instead of boarding in place',()=>{
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'hard',mapSize:0,seed:73,startEpoch:3,stock:'river'}),['computer','computer'])
+  game.transport=5 // Keep the recorded pre-volley voyage and pickup timing.
   delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,10151)
@@ -612,6 +620,7 @@ test('a landing force can break a visible barricade protecting the last defender
   const game=withRoles(createGame(2,{profile:'EE',terrainKind:5,mapType:'generated',
     difficulty:'easy',mapSize:0,seed:211,startEpoch:3,stock:'river'}),['computer','computer'])
   for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
+  game.transport=5 // Keep the recorded pre-volley voyage and pickup timing.
   delete game.volley // Preserve the recorded pre-volley combat timeline.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,36000)

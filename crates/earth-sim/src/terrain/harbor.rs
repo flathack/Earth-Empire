@@ -42,6 +42,7 @@ impl Terrain {
         let distance = |[a, b]: Point| (a - x).hypot(b - z);
         fish.sort_by(|a, b| distance(*a).total_cmp(&distance(*b)));
         let mut fallback = None;
+        let mut motor = None;
         let mut proposals = 0;
         for target in fish {
             let length = distance(target);
@@ -78,16 +79,21 @@ impl Terrain {
                             && self.motor_route(berth, school, &piers).is_some()
                             && self.motor_route(school, berth, &piers).is_some()
                         {
-                            return Some(plan);
+                            motor.get_or_insert(plan);
+                            piers.clear();
+                            self.ship_obstacles(dock, &mut piers, true);
+                            if self.ferry_berth(dock, &piers).is_some() {
+                                return Some(plan);
+                            }
                         }
                         proposals += 1;
                         if proposals == 16 {
-                            return fallback;
+                            return motor.or(fallback);
                         }
                     }
                 }
             }
         }
-        fallback
+        motor.or(fallback)
     }
 }

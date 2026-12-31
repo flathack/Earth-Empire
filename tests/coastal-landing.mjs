@@ -34,7 +34,7 @@ const url=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const map=page.locator('#map')
 try{
   await page.goto(url+'/?room=coastal-'+Date.now()+'&profile='+profile+
-    '&mapType=generated&terrainKind=1&mapSize=2&seed=42')
+    '&mapType=generated&terrainKind=1&mapSize=2&seed=42&speed=2')
   await wait(()=>game?.tick>0)
   await send({type:'build',ids:[3],kind:'dock',x:-52.65,z:4.78})
   const dock=()=>game.entities.find(e=>e.type==='dock')
@@ -47,9 +47,9 @@ try{
   await page.locator('#status').getByText(/online/).waitFor()
   await map.click({position:{x:45,y:90}})
   await page.waitForTimeout(500)
-  await page.mouse.move(585,330)
+  await page.mouse.move(640,365)
   await page.mouse.down()
-  await page.mouse.move(695,465,{steps:5})
+  await page.mouse.move(763,510,{steps:5})
   await page.mouse.up()
   const unload=page.locator('#disembark')
   await unload.waitFor({timeout:5000})

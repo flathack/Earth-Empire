@@ -10,7 +10,7 @@ const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel
 
 const motor=boat=>boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter
 
-export function marineCommand(boats,cmd,target,s,revision=1,entities=[]){
+export function marineCommand(boats,cmd,target,s,revision=1,entities=[],transport=1){
   const {type,x,z}=cmd
   if(!boats.every(e=>e.type==='boat'))return 'unit'
   if(type==='unload'){
@@ -28,7 +28,14 @@ export function marineCommand(boats,cmd,target,s,revision=1,entities=[]){
     if(type==='stop'){orders.push(null);continue}
     const moving=type==='move',unload=type==='unload'
     const order=moving?{type,x,z}:{type,target:target.id,returning:unload||boat.load>=kernel.boat_capacity()}
-    if(revision>=(moving?2:3)&&isGenerated(s)&&motor(boat)){
+    if(boat.transport&&transport===6){
+      if(!moving)return 'unit'
+      worldSize(s)
+      supplyPiers(entities,boat.owner,null,true)
+      const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,x,z))
+      if(!path)return 'water'
+      Object.assign(order,{portX:x,portZ:z,path})
+    }else if(revision>=(moving?2:3)&&isGenerated(s)&&motor(boat)){
       worldSize(s)
       if(revision>=5)supplyPiers(entities,boat.owner)
       const path=readTerrainPath(moving?kernel.terrain_motor_path(boat.x,boat.z,x,z,revision>=5):
@@ -47,8 +54,20 @@ export function sail(boat,to,reach,game){
   const s=game.settings
   const coastal=isGenerated(s)
   if(coastal)worldSize(s)
-  const order=boat.order,next=order?.path?.at(-1)
-  const ferry=game.transport===5&&boat.transport===true
+  const order=boat.order
+  let next=order?.path?.at(-1)
+  const ferry=game.transport>=5&&boat.transport===true
+  if(ferry&&game.transport===6){
+    supplyPiers(game.entities,boat.owner,null,true)
+    const stop=next??to
+    if(!order.path||order.portX!==to.x||order.portZ!==to.z||
+        !kernel.motor_leg_clear(boat.x,boat.z,stop.x,stop.z)){
+      const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,to.x,to.z))
+      if(!path){boat.order=null;return false}
+      Object.assign(order,{portX:to.x,portZ:to.z,path})
+      next=path.at(-1)
+    }
+  }
   const level=boat.warRaft?boat.frigateLevel??0:ferry?game.players[boat.owner].ferryLevel??0:boat.level??0
   const civilianMask=boat.transport||boat.warRaft?0:lowWord(game.players[boat.owner]?.civilization?.mask??0)
   const ptr=kernel.voyage_tick(boat.x,boat.z,to.x,to.z,reach,level,coastal,ferry,!!boat.warRaft,civilianMask,thirdWord(game.players[boat.owner]?.civilization?.mask),!!boat.hunter,

@@ -105,3 +105,23 @@ test('motor launches can leave and return to 600 atlas berths including the oute
   }
   assert.equal(checked,600)
 })
+
+test('continental atlas berths allow the complete transport hull to turn and embark',()=>{
+  let checked=0
+  for(const terrainKind of [0,1,4,5,6])for(let seed=40;seed<=44;seed++){
+    worldSize({mapType:'generated',terrainVersion:4,terrainKind,mapSize:8,mapPlayers:8,seed})
+    for(let i=0;i<8;i++){
+      const ptr=kernel.terrain_harbor(i)
+      assert.ok(ptr)
+      const [x,z]=new Float64Array(kernel.memory.buffer,ptr,6)
+      supplyPiers([],i,{x,z},true)
+      assert.ok(kernel.terrain_ferry_berth(x,z))
+      const [u,v]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
+      assert.ok(kernel.terrain_surface(u,v,2.85,true))
+      assert.ok(kernel.shore_transfer(u,v,x,z,false))
+      assert.ok(kernel.motor_leg_clear(u,v,u,v))
+      checked++
+    }
+  }
+  assert.equal(checked,200)
+})

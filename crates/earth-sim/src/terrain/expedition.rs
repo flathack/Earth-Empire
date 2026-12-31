@@ -53,6 +53,9 @@ impl Terrain {
     /// land contact towards the sea, with at most one water path per ray.
     /// No starting coordinates or hidden occupancy are consulted.
     pub fn relief_shore(&self, ship: Point, target: Point) -> Option<Point> {
+        self.relief_route(ship, target, false)
+    }
+    pub fn relief_route(&self, ship: Point, target: Point, guarded: bool) -> Option<Point> {
         if !matches!(self.kind, Kind::SmallIslands | Kind::LargeIslands)
             || !self.surface(ship, 0.4, true)
             || !self.surface(target, 0.35, false)
@@ -70,6 +73,14 @@ impl Terrain {
                 }
                 let sea = [beach[0] + dx * 3.5 / unit, beach[1] + dz * 3.5 / unit];
                 if self.surface(sea, 0.4, true) && self.segment(target, beach, false) {
+                    let sea = if guarded {
+                        let Some(p) = self.ferry_stop(beach, sea) else {
+                            continue;
+                        };
+                        p
+                    } else {
+                        sea
+                    };
                     let distance = (ship[0] - sea[0]).hypot(ship[1] - sea[1]);
                     if distance > 0.5 {
                         stops.push((distance, sea));
@@ -79,15 +90,21 @@ impl Terrain {
             }
         }
         stops.sort_by(|a, b| a.0.total_cmp(&b.0));
-        stops
-            .into_iter()
-            .map(|(_, point)| point)
-            .find(|&point| self.path(ship, point, true, &[]).is_some())
+        stops.into_iter().map(|(_, point)| point).find(|&point| {
+            if guarded {
+                self.ferry_route(ship, point, &[]).is_some()
+            } else {
+                self.path(ship, point, true, &[]).is_some()
+            }
+        })
     }
 
     /// A pickup next to the last soldier needs a destination before boarding.
     /// From a central islet the normal dock search can miss both large shores.
     pub fn rescue_stop(&self, ship: Point, origin: Point) -> Option<Point> {
+        self.rescue_route(ship, origin, false)
+    }
+    pub fn rescue_route(&self, ship: Point, origin: Point, guarded: bool) -> Option<Point> {
         if !matches!(self.kind, Kind::SmallIslands | Kind::LargeIslands)
             || !self.surface(origin, 0.35, false)
             || !self.surface(ship, 0.4, true)
@@ -101,11 +118,20 @@ impl Terrain {
                 && opposite(beach)
                 && (self.kind != Kind::SmallIslands
                     || expedition_outer_shore(beach[0], beach[1], self.width))
-                && self.path(ship, stop, true, &[]).is_some()
+                && (if guarded {
+                    self.ferry_route(ship, stop, &[]).is_some()
+                } else {
+                    self.path(ship, stop, true, &[]).is_some()
+                })
                 && self.path(origin, beach, false, &[]).is_none()
         };
         for attempt in 0..8 {
             if let Some([_, _, _, sea, beach]) = self.expedition(origin, attempt)
+                && let Some(sea) = if guarded {
+                    self.ferry_stop(beach, sea)
+                } else {
+                    Some(sea)
+                }
                 && valid(sea, beach)
             {
                 return Some(sea);
@@ -121,6 +147,11 @@ impl Terrain {
                 let d = f64::from(step) / dx.hypot(dz);
                 let beach = [dx * d, dz * d];
                 if let Some(stop) = self.landing(beach)
+                    && let Some(stop) = if guarded {
+                        self.ferry_stop(beach, stop)
+                    } else {
+                        Some(stop)
+                    }
                     && valid(stop, beach)
                 {
                     return Some(stop);
@@ -130,7 +161,36 @@ impl Terrain {
         None
     }
 
+    // Rescue landings probe these same two distances on the eight bearings.
+    fn ferry_stop(&self, land: Point, exit: Point) -> Option<Point> {
+        if self.ferry_turn(exit) {
+            return Some(exit);
+        }
+        for [dx, dz] in super::RING {
+            let d = 5.5 / dx.hypot(dz);
+            let stop = [land[0] + dx * d, land[1] + dz * d];
+            if self.ferry_turn(stop) && self.interior(exit, stop, 0.4, true) {
+                return Some(stop);
+            }
+        }
+        None
+    }
+
+    pub fn ferry_expedition(&self, home: Point, attempt: u32, docked: bool) -> Option<[Point; 5]> {
+        self.crossing(home, attempt, true, docked)
+    }
+
     pub fn expedition(&self, home: Point, attempt: u32) -> Option<[Point; 5]> {
+        self.crossing(home, attempt, false, false)
+    }
+
+    fn crossing(
+        &self,
+        home: Point,
+        attempt: u32,
+        guarded: bool,
+        docked: bool,
+    ) -> Option<[Point; 5]> {
         if !matches!(self.kind, Kind::SmallIslands | Kind::LargeIslands) || attempt >= 8 {
             return None;
         }
@@ -148,6 +208,22 @@ impl Terrain {
                 let d = f64::from(step) * 0.5;
                 let land = [sign * (x + u * d) - v * side, sign * (z + v * d) + u * side];
                 if let Some(water) = self.landing(land) {
+                    let pier = guarded && docked && sign > 0.;
+                    let stop = if pier {
+                        let mut blocks = Vec::new();
+                        self.ship_obstacles(land, &mut blocks, true);
+                        let Some(p) = self.ferry_berth(land, &blocks) else {
+                            continue;
+                        };
+                        p
+                    } else if guarded {
+                        let Some(p) = self.ferry_stop(land, water) else {
+                            continue;
+                        };
+                        p
+                    } else {
+                        water
+                    };
                     // Wait beside the dock, clear of its two-metre footprint.
                     let dx = (land[0] - water[0]) / 3.5;
                     let dz = (land[1] - water[1]) / 3.5;
@@ -156,7 +232,15 @@ impl Terrain {
                         if self.surface(wait, 0.5, false)
                             && shore_transfer(water[0], water[1], wait[0], wait[1], false)
                         {
-                            return Some((land, water, wait));
+                            let rally = if !pier
+                                && guarded
+                                && !shore_transfer(stop[0], stop[1], wait[0], wait[1], false)
+                            {
+                                land
+                            } else {
+                                wait
+                            };
+                            return Some((land, stop, rally));
                         }
                     }
                 }
@@ -165,6 +249,14 @@ impl Terrain {
         };
         let (dock, port, rally) = shore(1.)?;
         let (beach, sea, _) = shore(-1.)?;
+        if guarded {
+            let mut piers = Vec::new();
+            if docked {
+                self.ship_obstacles(dock, &mut piers, true);
+            }
+            self.ferry_route(port, sea, &piers)?;
+            self.ferry_route(sea, port, &piers)?;
+        }
         if self.segment(dock, beach, false) || self.path(port, sea, true, &[]).is_none() {
             return None;
         }

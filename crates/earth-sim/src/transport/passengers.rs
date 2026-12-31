@@ -117,7 +117,7 @@ impl Hold {
                 let used = aboard.iter().copied().map(slots).sum();
                 let needed = group.iter().map(|u| slots(u.object)).sum();
                 let fits = match revision {
-                    4 | 5 => ferry_room(level, used, needed),
+                    4..=6 => ferry_room(level, used, needed),
                     _ => transport_room(revision, used, needed),
                 };
                 if self.busy || !fits {
@@ -145,7 +145,7 @@ impl Hold {
         if !matches!(
             self.carrier,
             Carrier::Ferry {
-                revision: 2..=5,
+                revision: 2..=6,
                 ..
             }
         ) {
@@ -159,7 +159,11 @@ impl Hold {
             return Err(Refusal::Beach);
         }
         let stop = if let Some(map) = field.terrain {
-            map.transport_approach(self.position, target)
+            if matches!(self.carrier, Carrier::Ferry { revision: 6, .. }) {
+                map.ferry_approach(self.position, target, field.blocks)
+            } else {
+                map.transport_approach(self.position, target)
+            }
         } else if field.river {
             super::river_approach(self.position, target)
         } else {
@@ -293,7 +297,9 @@ mod wasm {
     ) -> i32 {
         let ship = hold(0, revision, 0, alive, busy, [sx, sz]);
         let result = crate::terrain::wasm::with_field(generated, river, 0, |field| {
-            ship.order_landing(&field, selected, count, [x, z])
+            crate::terrain::wasm::with_piers(revision == 6, |blocks| {
+                ship.order_landing(&Field { blocks, ..field }, selected, count, [x, z])
+            })
         });
         match result.unwrap_or(Err(Refusal::Beach)) {
             Err(reason) => reason as i32,
@@ -359,7 +365,7 @@ mod tests {
             ship.order_landing(&field, 1, 0, here),
             Err(Refusal::Invalid)
         );
-        for revision in 2..=5 {
+        for revision in 2..=6 {
             ship.carrier = Carrier::Ferry { revision, level: 0 };
             ship.busy = true;
             assert_eq!(ship.order_landing(&field, 1, 1, here), Err(Refusal::Hold));

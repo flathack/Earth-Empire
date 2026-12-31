@@ -557,7 +557,11 @@ for(const profile of ['EE','AoC'])test(profile+' shallow docks stay buildable bu
   const old=structuredClone(game)
   old.fishing=3
   assert.equal(command(old,0,train),null)
-  order(data,{...train,kind:'transport'})
+  const ferry={...train,kind:'transport'}
+  denied(ferry,'ferryBerth')
+  const former=structuredClone(game)
+  former.transport=5
+  assert.equal(command(former,0,ferry),null)
   // The neighbouring shallow pier occupies the only viable lateral berth.
   const motor={...train,ids:[deep.id]}
   denied(motor,'berth')
@@ -718,4 +722,52 @@ test(profile+' motor course past a new diagonal pier, revision '+fishing,t=>{
   assert.deepEqual([boat.x,boat.z],[move.x,move.z])
   assert.deepEqual(loaded.game,game)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+for(const profile of ['EE','AoC'])for(const transport of [5,6])
+test(profile+' loaded transport returns to its own berth with route revision '+transport,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  assert.equal(game.transport,6)
+  game.transport=transport
+  const data=room(game)
+  const run=(cmd,n)=>{
+    order(data,cmd)
+    for(let i=0;i<n;i++)tick(data)
+  }
+  run({type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78},180)
+  const dock=game.entities.at(-1)
+  run({type:'train',kind:'transport',ids:[dock.id]},100)
+  const ship=game.entities.at(-1),ids=[ship.id]
+  const berth={x:ship.x,z:ship.z}
+  const exit=landing(game.settings,dock.x,dock.z)
+  const board={type:'board',ids:[3],target:ship.id}
+  const distance=Math.hypot(ship.x-dock.x,ship.z-dock.z)
+  if(transport===6){
+    assert.ok(distance>5&&distance<=6)
+    const lost=structuredClone(game)
+    lost.entities.find(e=>e.id===dock.id).owner=1
+    assert.equal(command(lost,0,board),'beach')
+    assert.equal(command(game,0,{type:'move',ids,...exit}),'water')
+  }else assert.deepEqual(berth,exit)
+  run(board,1)
+  if(transport===6)assert.equal(command(game,0,{type:'move',ids,x:-33,z:29}),'water')
+  run({type:'move',ids,x:-27,z:34},5)
+  assert.ok(ship.order&&ship.passengers.length===1)
+  if(transport===6){
+    const broken=structuredClone(data)
+    broken.game.entities.at(-1).order.path.push({x:dock.x,z:dock.z})
+    assert.throws(()=>checkSave(broken))
+  }
+  const loaded=restore(t,data)
+  for(let i=0;i<250&&ship.order;i++){tick(data);tick(loaded)}
+  assert.equal(ship.order,null)
+  assert.deepEqual(loaded.game,game)
+  run({type:'move',ids,...berth},250)
+  assert.equal(ship.order,null)
+  assert.deepEqual([ship.x,ship.z],[berth.x,berth.z])
+  const [worker]=ship.passengers
+  run({type:'disembark',ids,x:worker.x,z:worker.z},1)
+  assert.equal(ship.passengers.length,0)
+  assert.ok(game.entities.some(e=>e.id===3))
+  assert.deepEqual(replay(data.replay,game.tick),game)
 })

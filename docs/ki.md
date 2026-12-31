@@ -228,6 +228,10 @@ ISLAND_TICKS=18000 ISLAND_SEED=73 node tools/island-duels.mjs
 
 ## Sammelpunkte und gemeinsame Abfahrt
 
+Ab [Transportversion 6](ernte.md#transportboote-auf-zufallskarten) prüft die Insel-KI die Ausfahrt und den Rückweg mit dem größeren Rumpf. Die Fähre kann am eigenen Anleger über die Hafenausfahrt laden. Ist die bisherige Landelinie belegt, sucht Rust weitere trockene Positionen auf demselben Strand. In den Docker-Browserpartien mit Startwert 42 wurde die erste Landung in EE auf großen Inseln in Takt 512 und in AoC auf kleinen Inseln in Takt 552 sichtbar.
+
+Die [Inseltests](../tests/island-ai.test.js) vergleichen vollständige Partien und Replays. Das mittlere EE-Duell auf großen Inseln mit Startwert 17 endete unter Version 6 in Takt 18.739. Der Test lässt dafür 20.000 Takte zu und prüft Version 5 separat mit der bisherigen Grenze von 18.000. Zwei ältere Tests für eine Rettungsfahrt und einen Angriff auf eine Barrikade fixieren Version 5, um ihre aufgezeichnete Ausgangslage vor Einführung der Salven zu erhalten.
+
 Seit #315 verteilt der [Rust-Kern](../crates/earth-sim/src/terrain/fleet.rs) verfügbare Einheiten auf die Fähren. Er hält die Wache zurück und koordiniert Sammelbefehle, Einschiffung, Konvois, Rückfahrten und die Abholung des letzten Soldaten. Die Landung prüft der Server in Befehlsreihenfolge auf einer Kopie der gefilterten Sicht. So reservieren zwei Fähren getrennte Plätze am selben Strand.
 
 Im Vergleich mit `3f667f2` stimmten 9.672 Situationen beider Profile auf kleinen und großen Inseln überein, darunter 3.672 mit mehreren Fähren. Die [Inseltests](../tests/island-ai.test.js) prüfen auch den Verlust des letzten Außenpostens und das Laden während der Überfahrt.

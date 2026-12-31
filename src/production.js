@@ -67,6 +67,10 @@ function resolve(game,site,tag,moves,worker){
     rows[n++]=point.z
     rows[n++]=tag>=2?0:footprint(e)
   }
+  if(tag===3&&game.transport===6){
+    supplyPiers(game.entities,site.owner,site,true)
+    return kernel.production_tick(14,1,site.x,site.z,footprint(site),false,true,n/3)
+  }
   const motor=tag===2&&generated&&game.fishing>=3&&game.players[site.owner].boatLevel>=3
   if(motor&&game.fishing>=5)supplyPiers(game.entities,site.owner)
   return kernel.production_tick(motor?(game.fishing>=5?13:12):tag,1,site.x,site.z,footprint(site),hasRiver(game.settings),generated,n/3)

@@ -1,4 +1,4 @@
-//! Transport revisions 1–5. Revision 3 counts cargo slots separately from passengers.
+//! Transport revisions 1–6. Revision 3 counts cargo slots separately from passengers.
 //! Fishing and troop cargo never share a hold.
 pub mod passengers;
 use crate::fishing::{BOAT_MS, BOAT_WOOD, BOATS, boat_water};
@@ -161,11 +161,11 @@ pub extern "C" fn transport_limit(revision: u32) -> u32 {
 pub extern "C" fn transport_slots(revision: u32, object: u32) -> u32 {
     match (revision, object) {
         (
-            3..=5,
+            3..=6,
             2 | 311 | 513 | 11 | 12 | 13 | 136 | 137 | 138 | 139 | 236 | 312 | 14 | 104 | 105 | 144
             | 277 | 141 | 107 | 602 | 603 | 106 | 142 | 187 | 143 | 101,
         ) => 2,
-        (1..=5, _) => 1,
+        (1..=6, _) => 1,
         _ => 0,
     }
 }

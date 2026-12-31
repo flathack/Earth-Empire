@@ -2,7 +2,7 @@ import {isTower,towerPlaces} from './tower-cargo.js'
 import {automaticLanding} from './cargo.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
-import {near,shoreStop,landingPlaces} from './landing.js'
+import {near,shoreStop,landingPlaces,transferOrigin} from './landing.js'
 import {isGenerated} from './terrain-rules.js'
 
 // Fixed-size markers. No new meshes or materials on pointer movement.
@@ -41,8 +41,8 @@ export function landingView(scene,height){
       group.visible=false
       return
     }
-    const here=tower||near(s,ship,point)
-    const stop=here?ship:!automaticLanding(game.transport)?null:same?last.stop:shoreStop(s,ship,point)
+    const here=tower||near(s,transferOrigin(game,ship),point)
+    const stop=here?ship:!automaticLanding(game.transport)?null:same&&game.transport!==6?last.stop:shoreStop(s,ship,point,game)
     last={x,z,sx:ship.x,sz:ship.z,tick:game.tick,time:same?last.time:now,stop}
     const plan=tower?towerPlaces(game,ship,point):stop&&landingPlaces(game,ship,point,stop)
     const next=!stop?'invalid':!plan?'blocked':here?'ready':'approach'

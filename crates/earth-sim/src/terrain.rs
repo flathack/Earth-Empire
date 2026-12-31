@@ -353,13 +353,13 @@ pub(crate) mod wasm {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_prepare_piers() {
+    pub extern "C" fn terrain_prepare_piers(ferry: bool) {
         PIERS.with_borrow_mut(|out| {
             out.clear();
             with_land(|map| {
                 PIER_SITES.with_borrow(|sites| {
                     for &site in sites {
-                        map.pier_obstacles(site, out);
+                        map.ship_obstacles(site, out, ferry);
                     }
                 })
             });
@@ -523,8 +523,16 @@ pub(crate) mod wasm {
         })
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_relief(sx: f64, sz: f64, x: f64, z: f64) -> *const f64 {
-        let Some(stop) = ACTIVE.with_borrow(|t| t.as_ref()?.relief_shore([sx, sz], [x, z])) else {
+    pub extern "C" fn terrain_relief(
+        sx: f64,
+        sz: f64,
+        x: f64,
+        z: f64,
+        guarded: bool,
+    ) -> *const f64 {
+        let Some(stop) =
+            ACTIVE.with_borrow(|t| t.as_ref()?.relief_route([sx, sz], [x, z], guarded))
+        else {
             return std::ptr::null();
         };
         PATH.with_borrow_mut(|path| {
@@ -534,8 +542,20 @@ pub(crate) mod wasm {
         })
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_expedition(x: f64, z: f64, attempt: u32) -> *const f64 {
-        let Some(points) = ACTIVE.with_borrow(|t| t.as_ref()?.expedition([x, z], attempt)) else {
+    pub extern "C" fn terrain_expedition(
+        x: f64,
+        z: f64,
+        attempt: u32,
+        guarded: bool,
+        docked: bool,
+    ) -> *const f64 {
+        let Some(points) = ACTIVE.with_borrow(|t| {
+            if guarded {
+                t.as_ref()?.ferry_expedition([x, z], attempt, docked)
+            } else {
+                t.as_ref()?.expedition([x, z], attempt)
+            }
+        }) else {
             return std::ptr::null();
         };
         PATH.with_borrow_mut(|path| {
@@ -647,8 +667,13 @@ pub(crate) mod wasm {
         x: f64,
         z: f64,
         generated: bool,
+        guarded: bool,
     ) -> *const f64 {
-        let exit = if generated {
+        let exit = if generated && guarded {
+            with_piers(true, |piers| {
+                with_land(|t| t.ferry_approach([sx, sz], [x, z], piers)).flatten()
+            })
+        } else if generated {
             ACTIVE.with_borrow(|t| t.as_ref()?.transport_approach([sx, sz], [x, z]))
         } else {
             crate::transport::river_approach([sx, sz], [x, z])
@@ -679,6 +704,27 @@ pub(crate) mod wasm {
             b.resize(count, [0.; 3]);
             b.as_mut_ptr().cast()
         })
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_ferry_berth(x: f64, z: f64) -> bool {
+        with_piers(true, |piers| {
+            with_land(|t| t.ferry_berth([x, z], piers))
+                .flatten()
+                .is_some_and(|p| {
+                    EXIT.set(p);
+                    true
+                })
+        })
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_ferry_path(x: f64, z: f64, u: f64, v: f64) -> i32 {
+        store_path(with_piers(true, |piers| {
+            with_land(|t| t.ferry_route([x, z], [u, v], piers)).flatten()
+        }))
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_ferry_leg(x: f64, z: f64, u: f64, v: f64) -> bool {
+        with_land(|t| t.ferry_leg([x, z], [u, v])).unwrap_or(false)
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_motor_berth(x: f64, z: f64, guarded: bool) -> bool {

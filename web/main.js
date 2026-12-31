@@ -24,7 +24,7 @@ import {receiveStates,stateCodec} from './state-stream.js'
 import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
 import {attributes,line,levels,quote,combatValue} from './attributes.js'
 import {kernel} from './kernel.js'
-import {hasRiver,hasWater,isGenerated,motorOrderBlock,worldSize,boatPoint} from './terrain-rules.js'
+import {hasRiver,hasWater,isGenerated,ferryBlock,motorOrderBlock,worldSize,boatPoint} from './terrain-rules.js'
 import {landscapes} from './map-labels.js'
 import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
@@ -185,6 +185,7 @@ const errors={
   towerReach:lang==='de'?'Freie Fläche bis 4 m vom Turm wählen':'Choose clear ground within 4 m of the tower',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
   berth:'Kein Motorboot-Liegeplatz an diesem Hafen',
+  ferryBerth:'Kein Transportliegeplatz an diesem Hafen',
   berthQueue:'Zuerst Fischerboote an Häfen ohne Motorboot-Liegeplatz fertigstellen oder abbrechen',
   shore:'Gebäude am Flussufer mit freier Ausfahrt platzieren',
   water:'Schiffbares Wasser auf derselben Seite der Brücke wählen',
@@ -785,6 +786,7 @@ function refresh(){
   const upgradingHunters=game.submarines===2&&e?.type==='navalYard'&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='hunterRefit'))
   const upgradingFleet=game.navy===2&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='frigateRefit'))
   const upgradingFerry=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='ferryRefit'))
+  const ferryTrain=e?.type==='dock'&&ferryBlock(game,e)
   const motorTrain=e?.type==='dock'&&motorOrderBlock(game,player,e,false)
   const motorRefit=e?.type==='dock'&&motorOrderBlock(game,player,e,true)
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
@@ -802,7 +804,7 @@ function refresh(){
   }):[]
   const palisades=e?.owner===player&&ids.length===1&&!e.buildLeft&&palisadesAvailable(game,e)
   const readyPalisades=palisades&&palisadesReady(p.palisadeCasts,game.tick)
-  const signature=[displayRate(),motorTrain,motorRefit,game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[displayRate(),ferryTrain,motorTrain,motorRefit,game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
@@ -1092,7 +1094,7 @@ function refresh(){
       const ferry=action('transport',names[id]+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),id)
       ferry.dataset.unit='transport'
       ferry.dataset.ferryLevel=ferryRank
-      offerOrder(ferry,{wood:stats.wood},details(stats))
+      offerOrder(ferry,{wood:stats.wood},details(stats),1,false,ferryTrain)
       if(next){
         const target=ferryLabels[ferryRank+1].id
         const title=names.ferryRefit+' · '+next.wood+' '+names.wood+' → '+names[target]

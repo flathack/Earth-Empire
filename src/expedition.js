@@ -5,15 +5,16 @@ import {worldSize,isGenerated,terrainPath} from '../web/terrain-rules.js'
 import {effectiveRange,hostile} from './sim.js'
 import {checkSite,footprint} from '../web/construction.js'
 import {damage,structureID} from './damage.js'
+import {transferOrigin} from '../web/landing.js'
 import {disembark} from './transport.js'
 
 // Cache only static terrain probes, never decisions, contacts or unit IDs.
 // Own entities retain identity between rounds, but not after a save reload.
 const plans=new WeakMap()
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-function route(town,settings,attempt){
+function route(town,settings,attempt,guarded,docked){
   worldSize(settings)
-  const ptr=kernel.terrain_expedition(town.x,town.z,attempt)
+  const ptr=kernel.terrain_expedition(town.x,town.z,attempt,guarded,docked)
   if(!ptr)return null
   const point=i=>{
     const [x,z]=new Float64Array(kernel.memory.buffer,ptr+i*16,2)
@@ -50,7 +51,7 @@ export function expedition(view,town,own){
     plans.set(key,routes)
   }
   for(let i=0;i<8;i++){
-    if(!(i in routes.points))routes.points[i]=route(origin,settings,i)
+    if(!(i in routes.points))routes.points[i]=route(origin,settings,i,view.transport===6,!!town)
     const points=routes.points[i]
     if(!points)continue
     if(!town&&settings.terrainKind===5&&
@@ -134,8 +135,8 @@ const point=e=>[e.x,e.z]
 function fleetOrders(view,ships,crossing,survivor){
   worldSize(view.settings)
   return decide(kernel.fleet_plan,{
-    tick:view.tick,crossing,survivor,
-    ships:ships.map(s=>({id:s.id,at:point(s),busy:!!s.order,passengers:s.passengers.length}))
+    tick:view.tick,crossing,survivor,guarded:view.transport===6,
+    ships:ships.map(s=>({id:s.id,at:point(s),ramp:point(transferOrigin(view,s)),busy:!!s.order,passengers:s.passengers.length}))
   })
 }
 
@@ -167,7 +168,7 @@ function stranded(result,view,ships,army,visible,focus,scout){
     if(unload(goals)||!goals.length)continue
     worldSize(view.settings)
     const target=landingTarget([ship],goals)
-    const ptr=kernel.terrain_relief(ship.x,ship.z,target.x,target.z)
+    const ptr=kernel.terrain_relief(ship.x,ship.z,target.x,target.z,view.transport===6)
     if(ptr){
       const [x,z]=new Float64Array(kernel.memory.buffer,ptr,2)
       result.push({type:'move',ids:[ship.id],x,z})

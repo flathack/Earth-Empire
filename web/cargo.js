@@ -2,7 +2,7 @@ import {thirdWord} from './civilizations.js'
 import {kernel} from './kernel.js'
 import {catalogue} from './army.js'
 
-export const hasRefits=revision=>revision===4||revision===5
+export const hasRefits=revision=>revision===4||revision===5||revision===6
 export const automaticLanding=revision=>revision===2||revision===3||hasRefits(revision)
 
 // Keep the passenger list authoritative. Never trust a cached slot count.
@@ -18,7 +18,7 @@ export function cargoSlots(game,units){
 
 function hull(game,level,third){
   return {hp:kernel.civ_ferry(third,3,kernel.ferry_hp(level)),slots:kernel.ferry_slots(level),
-    speed:game.transport===5?kernel.civ_ferry(third,2,kernel.ferry_speed(level)):null}
+    speed:game.transport>=5?kernel.civ_ferry(third,2,kernel.ferry_speed(level)):null}
 }
 
 export function ferryStats(game,owner){

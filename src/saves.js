@@ -653,6 +653,8 @@ export function checkSave(data){
         if(map?.version!==generator.version||map.state!==generator.state)throw Error()
       }else if(map!==undefined)throw Error()
     }catch{throw new IncompatibleSave('Karte passt nicht zum Spielstand')}
+    if(snapshot.transport===6&&(snapshot.scenario||!isGenerated(snapshot.settings)||!hasWater(snapshot.settings)))
+      throw new IncompatibleSave('Unbekannte Transportversion')
     if(snapshot.fishing>=2&&(snapshot.scenario||!isGenerated(snapshot.settings)||!hasWater(snapshot.settings)||snapshot.settings.endEpoch<11))
       throw new IncompatibleSave('Unbekannte Fischfangversion')
     if(!validAirfields(snapshot))throw new IncompatibleSave('Ungültiger Flugplatz')

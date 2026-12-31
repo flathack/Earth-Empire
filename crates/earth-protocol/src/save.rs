@@ -43,7 +43,8 @@ impl Component {
             Self::Movement => 8,
             Self::Stable | Self::MarchRouting | Self::Construction => 3,
             Self::Scenario | Self::Forts | Self::Aviation => 4,
-            Self::Fishing | Self::Transport | Self::Heroes | Self::Siege => 5,
+            Self::Transport => 6,
+            Self::Fishing | Self::Heroes | Self::Siege => 5,
             Self::Faith => 8,
             Self::Wonders
             | Self::Harvest
@@ -132,7 +133,9 @@ mod tests {
         assert!(Component::Transport.compatible(Some(4), Some(4)));
         assert!(Component::Transport.compatible(Some(5), Some(5)));
         assert!(!Component::Transport.compatible(Some(5), Some(4)));
-        assert!(!Component::Transport.compatible(Some(6), Some(6)));
+        assert!(Component::Transport.compatible(Some(6), Some(6)));
+        assert!(!Component::Transport.compatible(Some(6), Some(5)));
+        assert!(!Component::Transport.compatible(Some(7), Some(7)));
         assert!(Component::Faith.compatible(Some(2), Some(2)));
         assert!(!Component::Faith.compatible(Some(1), Some(2)));
         assert!(Component::Faith.compatible(Some(3), Some(3)));

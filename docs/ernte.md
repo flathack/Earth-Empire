@@ -77,7 +77,7 @@ Die Ladung wird erst beim Abladen dem Nahrungsvorrat gutgeschrieben.
 
 ### Liegeplätze für Motorboote
 
-Neue freie Partien auf generierten Wasserkarten mit Endepoche XI oder später verwenden `fishing: 5`. Die [gelbe Hafenvorschau](bilder/hafen-liegeplatz.jpg) markiert einen bebaubaren Standort ohne Platz für Motorboote. Die freie Platzierung bleibt erhalten. Kleine Fischerboote und Transporter können hier weiterhin starten. Sobald die Motorisierung läuft, lehnt der Server neue Fischerbootaufträge an solchen Häfen vor der Bezahlung ab. Das gilt auch für Fünferaufträge.
+Neue freie Partien auf generierten Wasserkarten mit Endepoche XI oder später verwenden `fishing: 5`. Die [gelbe Hafenvorschau](bilder/hafen-liegeplatz.jpg) markiert einen bebaubaren Standort ohne Platz für Motorboote. Die freie Platzierung bleibt erhalten. Kleine Fischerboote können hier weiterhin starten. Für Transporter gilt eine eigene Standortprüfung. Sobald die Motorisierung läuft, lehnt der Server neue Fischerbootaufträge an solchen Häfen vor der Bezahlung ab. Das gilt auch für Fünferaufträge.
 
 Warten an einem anderen ungeeigneten Hafen noch Fischerboote auf Fertigstellung, muss man sie vor der Motorisierung fertigstellen oder stornieren. Am selben Hafen genügt die Reihenfolge der Warteschlange. Ältere Spielstände und Wiederholungen behalten ihre bisherigen Bestellregeln.
 
@@ -123,6 +123,19 @@ In neuen Partien ab Epoche II einen Hafen errichten und **Transportboot** wähle
 
 ![Ausgewählter Transporter mit einem Passagier nach der Wiederverbindung](bilder/transport/an-bord.jpg)
 
+### Transportboote auf Zufallskarten
+
+Neue freie Partien auf erzeugten Wasserkarten verwenden `transport: 6`. Frühere Spielstände, Wiederholungen, Flusspartien und Szenarien behalten ihre bisherigen Regeln. Der [Modelltest](../tests/ferry-model.test.js) prüft alle sechs animierten Stufen aus zwei Entfernungen. In der Nahansicht wurden bis zu 1,37 m seitlicher Abstand zur Mitte und bis zu 2,62 m vom Drehpunkt bis zum äußersten Modellteil gemessen. Die Reserven sind eine Entscheidung für die neuen Modelle.
+
+- Alle Stufen nutzen dieselbe Fahrspur. So kann eine Aufwertung während der Überfahrt den Rumpf wechseln, ohne die Route zu verengen. Rust prüft die Mittellinie und 1,50 m Abstand auf beiden Seiten in Schritten bis 50 cm. Am Liegeplatz, an Wegpunkten und am Ziel kommen Wasserproben auf zwei Ringen mit 1,50 und 2,85 m Radius hinzu. Das sind Stichproben, keine exakte Kollision mit jedem Dreieck.
+- Eigene Hafen- und Werftfundamente zählen ab Baubeginn als Hindernisse. Eine neue Baustelle kann einen Umweg erzwingen. Ist die Weiterfahrt versperrt, endet der Fahrbefehl und die Ladung bleibt an Bord. Fremde Anleger, Verkehr und sonstige Gebäude sind noch offen.
+- Fehlt der Platz zum Wenden, sperrt das Hafenmenü die Ausbildung. Der Server lehnt die Bestellung vor dem Bezahlen ab. Von 600 untersuchten Atlasstandorten boten 594 genug Platz, darunter alle 200 auf 2.048-m-Karten. Die sechs übrigen lagen auf der kleinsten Karte mit großen Inseln. Ein geeigneter Standort garantiert keine Verbindung zu jedem Strand.
+- Liegt das Schiff genau am gewählten Liegeplatz eines eigenen fertigen Hafens, gilt der 6-m-Abstand zum Ein- und Aussteigen ab der Hafenausfahrt. Sonst zählt der Schiffsmittelpunkt. Die Landungsvorschau zeigt die möglichen Plätze. Die Insel-KI prüft auch seitlich versetzte Landestellen am selben Strand, wenn ein Gebäude den direkten Zugang versperrt.
+
+**Prüfung.** [Partietests](../tests/generated-match.test.js) vergleichen die Versionen 5 und 6 mit beladener Hin- und Rückfahrt, Laden und Replay. Bei laufendem Docker-Server die Testadresse in `EARTH_URL` setzen. Mit `PROFILE=EE MAP_LANDING=1 node tests/coastal-landing.mjs` über die Minikarte und `PROFILE=AoC node tests/coastal-landing.mjs` über die Weltansicht testen. Chromium 161 hatte bei der Aufnahme vor dem erneuten Laden jeweils 14 Wegpunkte übrig und setzte den Bürger anschließend bei (−31,442 | 39,907) ab.
+
+Der [Routenvergleich](../tests/motor-route.mjs) prüft die 2.048-m-Turnierkarte mit Startwert 42. Chromium 161 und Node lieferten dieselben 363 Wegpunkte. Die erste Suche im Browser dauerte 23,3 ms, der Median von zehn Wiederholungen 2,75 ms. Gemessen wurde eine einzelne Strecke ohne Zeichnen, Netzwerk und Flottenverkehr. Der zusätzliche Speicher für bereits geprüfte Nachbarkanten beträgt auf dieser Karte bei Bedarf 2 MiB.
+
 ### Transportboote aufwerten
 
 Ab Epoche II kostet das Boot in neuen Partien 250 Holz und braucht 100 Takte. Mit beiden [Bauboni](zivilisationen.md#transportboote) sind es 200 Holz und 70 Takte. Die Tabelle zeigt die Grundwerte. Im [Hafen](bilder/transport/aufwertung.jpg) schaltet **Transportboot aufwerten** die jeweils nächste Stufe für alle eigenen Boote frei. Jede Stufe dauert 150 Takte. Auch bei einem späten Start beginnt die Reihe mit dem ersten Rumpf. Laufende Fahrt, Passagiere und der relative Gesundheitszustand bleiben erhalten. Die nächste Bestellung nutzt die bei Stapellauf erreichte Stufe.
@@ -138,7 +151,7 @@ Ab Epoche II kostet das Boot in neuen Partien 250 Holz und braucht 100 Takte. Mi
 
 Die [Rust-Regeln](../crates/earth-sim/src/transport.rs) folgen den lokalen Objekt- und Aufwertungstabellen beider Profile. Die Zeitskala von 500 Tabelleneinheiten pro Takt entspricht der Annahme für Fischerboote. Der Abgleich in einer laufenden Originalpartie steht aus. Das separate AoC-Landungsboot LST ab XI ist in dieser Reihe nicht enthalten. Verfügbarkeit und Zuordnung sind offen. Der [Regelkatalog](regelkatalog.md) führt sechs Objekt-IDs der Zielfamilie 9. Der Hafen zeigt die aktuelle Stufe und das Ziel der nächsten Aufwertung. Jede Stufe hat ein eigenes Porträt und einen [eigenen Rumpf samt Wrack](modelle.md#transportstufen).
 
-Transportrevision 5 verwendet für Fahrt und automatische Uferanfahrt das Tempo des fertigen Rumpfs. Das Hafenmenü zeigt die Geschwindigkeit für Bau und Aufwertung an. Der [lokale Abgleich](../tools/rules/src/gold.rs) prüft in beiden Profilen das Fließkommafeld bei Offset 148 für alle fünf Fischerboote und sechs Transporter. Die Rohwerte 0,60 / 0,70 / 0,65 / 0,70 / 0,70 / 0,70 ergeben mit der Fischerboot-Zeitskala die Werte oben. Auch die langsamere Fahrt nach der zweiten Aufwertung steht so in beiden Tabellen. Bis Revision 4 bleibt es bei 3,25 m/s für alle Transporter.
+Seit Transportrevision 5 verwendet das Spiel für Fahrt und automatische Uferanfahrt das Tempo des fertigen Rumpfs. Das Hafenmenü zeigt die Geschwindigkeit für Bau und Aufwertung an. Der [lokale Abgleich](../tools/rules/src/gold.rs) prüft in beiden Profilen das Fließkommafeld bei Offset 148 für alle fünf Fischerboote und sechs Transporter. Die Rohwerte 0,60 / 0,70 / 0,65 / 0,70 / 0,70 / 0,70 ergeben mit der Fischerboot-Zeitskala die Werte oben. Auch die langsamere Fahrt nach der zweiten Aufwertung steht so in beiden Tabellen. Bis Revision 4 bleibt es bei 3,25 m/s für alle Transporter.
 
 Im Browser wurden nach dem Neuladen die Flussfahrt und die automatische Uferanfahrt geprüft. Auf einer erzeugten AoC-Küste waren beim Neuladen noch 13 Wegpunkte offen. Die Landung über die Minikarte erreichte den gewählten Punkt (−31,442 / 39,907).
 

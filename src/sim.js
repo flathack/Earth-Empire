@@ -36,7 +36,7 @@ import {pack,roster} from './roster.js'
 import {mutual,stanceWords} from '../web/diplomacy.js'
 import {playerOrder,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
-import {hasRiver,hasWater,isGenerated,motorOrderBlock,landPoint,landSegment} from '../web/terrain-rules.js'
+import {hasRiver,hasWater,isGenerated,ferryBlock,motorOrderBlock,landPoint,landSegment} from '../web/terrain-rules.js'
 import {flightOrder,stepFlights} from './flights.js'
 import {selectCommand} from './selection.js'
 import {issueMarch} from './march-orders.js'
@@ -114,7 +114,10 @@ export function createGame(count=2,input,scenario) {
     game.stable=3
     game.siege=5
     game.navy=2
-    if(isGenerated(settings)&&hasWater(settings)&&settings.endEpoch>=11)game.fishing=5
+    if(isGenerated(settings)&&hasWater(settings)){
+      game.transport=6
+      if(settings.endEpoch>=11)game.fishing=5
+    }
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=2
     game.wonders=isGenerated(settings)&&settings.mapSize===8?2:1
@@ -295,7 +298,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
   if(type==='attack'&&kind==='flaming'&&(!units.every(e=>flamingBow(p,e))||fireClass(target)!==1))return 'target'
   if(type==='attack'&&selectedGroup.warship)return navalOrder(game,units,target,hostile)
   if(selectedGroup.fleet&&!['move','stop'].includes(type))return 'unit'
-  if(selectedGroup.boat)return marineCommand(units,cmd,target,game.settings,game.fishing,game.entities)
+  if(selectedGroup.boat)return marineCommand(units,cmd,target,game.settings,game.fishing,game.entities,game.transport)
   if(type==='demolish'){
     const [site]=units
     if(cmd.ids.length!==1||kind!==site.type||!kernel.can_demolish(game.faith??0,
@@ -398,7 +401,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
     const militarySite=troop?.hero?'town':cavalryById.has(troop?.id)?'stable':troop&&catalogue(game.settings.profile).siege.includes(troop)?'siege':troop && catalogue(game.settings.profile).range.includes(troop)?'archery':'barracks'
     const requiredSite=tech?.site??(specialist(job)?'temple':job==='boat'||job==='transport'||job==='warRaft'?'dock':job==='soldier'?militarySite:'town')
     if (units.length!==1 || (site.type==='capital'?'town':site.type)!==requiredSite || site.buildLeft) return 'site'
-    const block=job==='boat'&&motorOrderBlock(game,owner,site,false)
+    const block=job==='transport'?ferryBlock(game,site):job==='boat'&&motorOrderBlock(game,owner,site,false)
     if(block)return block
     const next=job==='advance'?advancement(p,game.settings):null
     let slot,places=0,free=0

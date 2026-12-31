@@ -76,3 +76,25 @@ test('distance and lite mode shed fittings without dropping the silhouette or te
     assert.equal(triangles(visible(root)),triangles(close))
   }
 })
+
+test('all animated transport fittings stay inside the coastal lane and turn reserve',()=>{
+  const v=new T.Vector3()
+  for(let level=0;level<6;level++){
+    const root=ship(level)
+    let side=0,turn=0
+    for(const distance of [7,65])for(let i=0;i<24;i++){
+      fishingPose(root,entity,i/4,distance)
+      root.updateMatrixWorld(true)
+      for(const mesh of visible(root)){
+        const attr=mesh.geometry.attributes.position
+        for(let j=0;j<attr.count;j++){
+          v.fromBufferAttribute(attr,j).applyMatrix4(mesh.matrixWorld)
+          side=Math.max(side,Math.abs(v.x))
+          turn=Math.max(turn,Math.hypot(v.x,v.z))
+        }
+      }
+    }
+    assert.ok(side>.4&&side<=1.5,'beam '+level+' '+side)
+    assert.ok(turn>1.5&&turn<=2.85,'turn '+level+' '+turn)
+  }
+})

@@ -12,6 +12,9 @@ const UNIT: f64 = 0.35;
 // reserve a disc, including overhang between the eight sample directions.
 const TURN: f64 = 1.66;
 const BEAM: f64 = 0.67;
+// All six hulls share this envelope so refits never invalidate a loaded route.
+pub(crate) const FERRY_TURN: f64 = 2.85;
+const FERRY_BEAM: f64 = 1.5;
 
 // Cover the 2.88 m x 4.25 m foundation with overlapping discs. The first two
 // rows cover [-1.80, 1.25] along the pier, the narrow caps cover the
@@ -19,6 +22,11 @@ const BEAM: f64 = 0.67;
 // navigation::clear already adds the 35 cm land-unit radius.
 impl Terrain {
     pub(crate) fn pier_obstacles(&self, dock: Point, out: &mut Vec<Obstacle>) {
+        self.ship_obstacles(dock, out, false);
+    }
+
+    pub(crate) fn ship_obstacles(&self, dock: Point, out: &mut Vec<Obstacle>, ferry: bool) {
+        let turn = if ferry { FERRY_TURN } else { TURN };
         let Some([x, z]) = self.landing(dock) else {
             return;
         };
@@ -27,7 +35,7 @@ impl Terrain {
             out.push([
                 dock[0] + u * along - v * side,
                 dock[1] + v * along + u * side,
-                radius + TURN - UNIT,
+                radius + turn - UNIT,
             ]);
         };
         for along in [-1., 0.5] {
@@ -59,6 +67,7 @@ enum Lane {
     Land,
     Water,
     Motor,
+    Ferry,
 }
 impl Lane {
     fn ordinary(water: bool) -> Self {
@@ -123,12 +132,12 @@ struct Slice {
     waiting: bool,
 }
 
-// Keep direction masks separate for land, ordinary water and motor launches.
+// Keep direction masks separate for land, ordinary water, motor launches and ferries.
 // Cache only the static terrain, never occupancy, targets or building data.
 #[derive(Debug, Default)]
 pub(super) struct Edges {
     key: Option<(Kind, f64, Vec<Point>)>,
-    layers: [Vec<(u8, u8)>; 3],
+    layers: [Vec<(u8, u8)>; 4],
     pending: Vec<Frontier>,
 }
 
@@ -155,7 +164,12 @@ impl Terrain {
     /// centres have a 1 m margin. Motors need extra room at map edges.
     fn uniform_surface(&self, [x, z]: Point, lane: Lane) -> bool {
         let water = lane != Lane::Land;
-        let span = if lane == Lane::Motor {
+        let span = if lane == Lane::Ferry {
+            if x.abs().max(z.abs()) + 2. + FERRY_TURN > self.width / 2. {
+                return false;
+            }
+            5.7
+        } else if lane == Lane::Motor {
             if x.abs().max(z.abs()) + 2. + TURN > self.width / 2. {
                 return false;
             }
@@ -234,7 +248,7 @@ impl Terrain {
         self.interior(a, b, r, water)
     }
 
-    fn interior(&self, a: Point, b: Point, r: f64, water: bool) -> bool {
+    pub(super) fn interior(&self, a: Point, b: Point, r: f64, water: bool) -> bool {
         let dx = b[0] - a[0];
         let dz = b[1] - a[1];
         let length = dx.hypot(dz);
@@ -261,6 +275,19 @@ impl Terrain {
     /// concentric rings in a fixed order, first at the usual dock distance.
     /// No entity data (including hidden shoreline occupants) enters the plan.
     pub fn transport_approach(&self, start: Point, land: Point) -> Option<Point> {
+        self.approach(start, land, Lane::Water, &[])
+    }
+
+    pub(crate) fn ferry_approach(
+        &self,
+        start: Point,
+        land: Point,
+        piers: &[Obstacle],
+    ) -> Option<Point> {
+        self.approach(start, land, Lane::Ferry, piers)
+    }
+
+    fn approach(&self, start: Point, land: Point, lane: Lane, piers: &[Obstacle]) -> Option<Point> {
         if !self.surface(land, UNIT, false) || !self.surface(start, 0.4, true) {
             return None;
         }
@@ -275,14 +302,65 @@ impl Terrain {
                 for [dx, dz] in [[a, b], [a + c, b + d]] {
                     let r = radius / dx.hypot(dz);
                     let stop = [land[0] + r * dx, land[1] + r * dz];
-                    if near(stop) && self.surface(stop, 0.4, true) {
+                    if near(stop)
+                        && (if lane == Lane::Ferry {
+                            self.ferry_turn(stop) && clear(stop, stop, piers, false)
+                        } else {
+                            self.surface(stop, 0.4, true)
+                        })
+                    {
                         stops.push(stop);
                     }
                 }
             }
         }
-        self.route(start, land, Lane::Water, &[], &stops, None)
+        self.route(start, land, lane, piers, &stops, None)
             .map(|(_, stop)| stop)
+    }
+
+    pub(crate) fn ferry_turn(&self, p: Point) -> bool {
+        self.surface(p, FERRY_TURN, true) && self.surface(p, FERRY_BEAM, true)
+    }
+
+    pub(crate) fn ferry_leg(&self, a: Point, b: Point) -> bool {
+        self.ferry_turn(b) && self.interior(a, b, FERRY_BEAM, true)
+    }
+
+    pub fn ferry_route(&self, start: Point, end: Point, piers: &[Obstacle]) -> Option<Vec<Point>> {
+        if !self.surface(start, 0.4, true)
+            || !self.ferry_turn(end)
+            || !clear(end, end, piers, false)
+        {
+            return None;
+        }
+        self.route(start, end, Lane::Ferry, piers, &[end], None)
+            .map(|p| p.0)
+    }
+
+    pub fn ferry_berth(&self, dock: Point, piers: &[Obstacle]) -> Option<Point> {
+        let [x, z] = self.landing(dock)?;
+        let (u, v) = ((x - dock[0]) / 3.5, (z - dock[1]) / 3.5);
+        // Keep the staging point within the six-metre transfer radius.
+        for along in [5.5, 5.75, 5.95, 5.25, 5., 4.5, 4., 3.5] {
+            for side in [
+                0., 0.75, -0.75, 1.5, -1.5, 2.25, -2.25, 3., -3., 3.75, -3.75, 4.5, -4.5,
+            ] {
+                if along * along + side * side > 36. {
+                    continue;
+                }
+                let p = [
+                    dock[0] + u * along - v * side,
+                    dock[1] + v * along + u * side,
+                ];
+                if clear(p, p, piers, false)
+                    && self.ferry_turn(p)
+                    && self.interior([x, z], p, 0.4, true)
+                {
+                    return Some(p);
+                }
+            }
+        }
+        None
     }
 
     fn turn_clear(&self, p: Point) -> bool {
@@ -468,8 +546,11 @@ impl Terrain {
         stops.first()?;
         let water = lane != Lane::Land;
         let motor = lane == Lane::Motor;
+        let ferry = lane == Lane::Ferry;
         let legal = |a, b| {
-            if motor {
+            if ferry {
+                motor_clear(a, b, blocks) && self.ferry_leg(a, b)
+            } else if motor {
                 motor_clear(a, b, blocks) && self.turn_clear(b) && self.motor_leg(a, b)
             } else {
                 clear(a, b, blocks, false) && self.segment(a, b, water)
@@ -569,7 +650,7 @@ impl Terrain {
                     continue;
                 }
                 let b = at(x, z);
-                if !(if motor {
+                if !(if motor || ferry {
                     motor_clear(a, b, nearby)
                 } else {
                     clear(a, b, nearby, false)
@@ -587,7 +668,9 @@ impl Terrain {
                     if edge.0 & bit == 0 {
                         edge.0 |= bit;
                         // Every queued point has passed its full surface check.
-                        let pass = if motor {
+                        let pass = if ferry {
+                            self.ferry_leg(a, b)
+                        } else if motor {
                             self.turn_clear(b) && self.interior(a, b, BEAM, true)
                         } else {
                             self.surface(b, r, water) && self.interior(a, b, r, water)
@@ -685,6 +768,36 @@ mod tests {
     }
 
     #[test]
+    fn loaded_ferry_keeps_turn_room_on_both_legs_and_rejects_the_skiff_exit() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let dock = [-52.65, 4.78];
+        let mut piers = vec![];
+        map.ship_obstacles(dock, &mut piers, true);
+        let port = map.ferry_berth(dock, &piers).unwrap();
+        let exit = map.landing(dock).unwrap();
+        assert!(map.path(port, exit, true, &[]).is_some());
+        assert_eq!(map.ferry_route(port, exit, &piers), None);
+        assert_eq!(map.ferry_route(port, [-33., 29.], &piers), None);
+        let stop = [-27., 34.];
+        for (start, end) in [(port, stop), (stop, port)] {
+            let path = map.ferry_route(start, end, &piers).unwrap();
+            assert!(!path.is_empty());
+            let mut a = start;
+            for b in path.into_iter().rev().chain([end]) {
+                assert!(map.ferry_leg(a, b) && clear(a, b, &piers, false));
+                a = b;
+            }
+        }
+        let beach = [-30.724, 40.019];
+        let arrival = map.ferry_approach(port, beach, &piers).unwrap();
+        assert!(map.ferry_turn(arrival));
+        assert!(shore_transfer(
+            arrival[0], arrival[1], beach[0], beach[1], false
+        ));
+        assert!(map.ferry_route(port, arrival, &piers).is_some());
+    }
+
+    #[test]
     fn small_boat_exit_does_not_guarantee_a_motor_berth() {
         let map = Terrain::new(4, 0, 2, 44).unwrap();
         let shallow = [-7.95, -58.24];
@@ -739,7 +852,7 @@ mod tests {
                     let n = (map.width / 2.) as usize;
                     for i in (0..n * n).step_by((n * n / 64) + 1) {
                         let a = [i % n, i / n].map(|v| 2. * v as f64 + 1. - map.width / 2.);
-                        for lane in [Lane::Land, Lane::Water, Lane::Motor] {
+                        for lane in [Lane::Land, Lane::Water, Lane::Motor, Lane::Ferry] {
                             if !map.uniform_surface(a, lane) {
                                 continue;
                             }
@@ -747,7 +860,9 @@ mod tests {
                                 let b = [a[0] + 2. * dx, a[1] + 2. * dz];
                                 if b.iter().all(|v| v.abs() < map.width / 2.) {
                                     assert!(
-                                        if lane == Lane::Motor {
+                                        if lane == Lane::Ferry {
+                                            map.ferry_leg(a, b)
+                                        } else if lane == Lane::Motor {
                                             map.turn_clear(b) && map.motor_leg(a, b)
                                         } else {
                                             map.segment(a, b, lane == Lane::Water)

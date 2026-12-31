@@ -90,7 +90,7 @@ for(const tower of [true,false])test((tower?'tower':'ferry')+' preserves selecti
 })
 
 test('legacy holds count four passengers by head, later revisions charge cavalry twice',()=>{
-  for(const revision of [1,2,3,4,5]){
+  for(const revision of [1,2,3,4,5,6]){
     const {game,carrier,first,last}=fixture()
     game.transport=revision
     last.unit='horseman'

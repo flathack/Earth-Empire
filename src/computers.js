@@ -1,4 +1,4 @@
-import {near as withinReach} from './transport.js'
+import {near as withinReach,transferOrigin} from '../web/landing.js'
 import {botCommands} from './bot.js'
 import {canTarget,playerView} from './visibility.js'
 import {recordOrder} from './replay.js'
@@ -17,7 +17,7 @@ export function runComputers(data,command){
       // Recheck only our own units before issuing the whole group order.
       if(cmd.type==='board'){
         const own=id=>game.entities.find(e=>e.id===id&&e.owner===seat)
-        const ship=own(cmd.target)
+        const ship=transferOrigin(game,own(cmd.target))
         if(!ship||!cmd.ids.map(own).every(e=>e&&withinReach(game.settings,ship,e)))continue
       }
       if(canTarget(game,fog[seat],cmd,seat)&&!command(game,seat,cmd))

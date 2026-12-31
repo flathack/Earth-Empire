@@ -44,7 +44,7 @@ pub extern "C" fn fleet_quote(kind: u32, epoch: u32, expansion: bool, level: u32
 pub extern "C" fn fleet_hp(kind: u32, level: u32, revision: u32, low: u32, third: u32) -> f64 {
     match kind {
         FISHING => civilization::civ_value(low, 9, fishing::boat_hp(level)).into(),
-        FERRY if matches!(revision, 4 | 5) => {
+        FERRY if matches!(revision, 4..=6) => {
             civilization::civ_ferry(third, 3, transport::ferry_hp(level)).into()
         }
         FERRY => transport::transport_hp().into(),

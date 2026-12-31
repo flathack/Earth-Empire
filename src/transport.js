@@ -1,9 +1,9 @@
 import {isTower,towerCapacity,towerPassenger,towerBlocks,towerPlaces} from '../web/tower-cargo.js'
 import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade,hasRefits} from '../web/cargo.js'
 import {kernel} from '../web/kernel.js'
-import {near,landingPlaces} from '../web/landing.js'
+import {near,landingPlaces,transferOrigin} from '../web/landing.js'
 import {sail} from './fishing.js'
-import {boatPoint,hasRiver,isGenerated,terrainPath,worldSize} from '../web/terrain-rules.js'
+import {supplyPiers,boatPoint,hasRiver,isGenerated,terrainPath,worldSize} from '../web/terrain-rules.js'
 import {catalogue} from '../web/army.js'
 export {near}
 
@@ -30,8 +30,9 @@ export function board(game,units,ship){
       (tower&&towerPassenger(game,u)?8:0)
     rows.set([u.x,u.z,object(u),flags],4*(aboard.length+i))
   }
+  const origin=transferOrigin(game,ship)
   const code=kernel.passenger_board(tower,revision(game,ship,tower),game.players[ship?.owner]?.ferryLevel??0,
-    !!ship?.hp,!!ship?.order,ship?.owner===units[0]?.owner,ship?.x,ship?.z,aboard.length,isGenerated(s),hasRiver(s),blocks)
+    !!ship?.hp,!!ship?.order,ship?.owner===units[0]?.owner,origin?.x,origin?.z,aboard.length,isGenerated(s),hasRiver(s),blocks)
   if(code)return refusal[code]
   // Preserve identity, health, cooldown and any resources already carried.
   for(const unit of units){
@@ -63,6 +64,8 @@ export function disembark(game,ships,point){
 export function orderLanding(game,ships,{x,z}){
   const [ship]=ships,s=game.settings
   worldSize(s)
+  if(game.transport===6&&ship?.transport&&near(s,transferOrigin(game,ship),{x,z}))return disembark(game,ships,{x,z})
+  if(game.transport===6)supplyPiers(game.entities,ship.owner,null,true)
   const code=kernel.passenger_land(Number.isInteger(game.transport)?game.transport:0,
     !!ship?.transport&&!!ship.hp,!!ship?.order,ships.length,ship?.passengers?.length??0,
     ship?.x,ship?.z,Number.isFinite(x)?x:NaN,Number.isFinite(z)?z:NaN,isGenerated(s),hasRiver(s))
@@ -86,15 +89,28 @@ function validLanding(game,ship){
     !Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(to?.x)||!Number.isFinite(to?.z)||
     !boatPoint(s,to.x,to.z)||!near(s,to,{x,z}))return false
   if(!isGenerated(s))return ship.x*to.x>0&&path===undefined&&portX===undefined&&portZ===undefined
-  // Before the first step sail has no cached path. It will ask Rust for one.
-  if(path===undefined)return portX===undefined&&portZ===undefined&&
-    terrainPath(s,ship,to,true)!==null
+  return validCourse(game,ship,to)
+}
+
+// Dynamic piers may have changed since the last tick. Navigation checks those
+// again before advancing. The static terrain and the stored endpoint must agree.
+function validCourse(game,ship,to){
+  const {portX,portZ,path}=ship.order
+  const s=game.settings
+  if(!Number.isFinite(to.x)||!Number.isFinite(to.z)||!boatPoint(s,to.x,to.z))return false
+  if(path===undefined){
+    if(portX!==undefined||portZ!==undefined)return false
+    if(game.transport!==6)return terrainPath(s,ship,to,true)!==null
+    if(ship.order.type!=='land')return false
+    supplyPiers([],ship.owner,null,true)
+    return kernel.terrain_ferry_path(ship.x,ship.z,to.x,to.z)>=0
+  }
   if(portX!==to.x||portZ!==to.z||!Array.isArray(path))return false
   let from=ship
   for(let i=path.length-1;i>=-1;i--){
     const dest=i<0?to:path[i]
     if(!Number.isFinite(dest?.x)||!Number.isFinite(dest?.z)||
-      !kernel.terrain_segment(from.x,from.z,dest.x,dest.z,true))return false
+      !(game.transport===6?kernel.terrain_ferry_leg(from.x,from.z,dest.x,dest.z):kernel.terrain_segment(from.x,from.z,dest.x,dest.z,true)))return false
     from=dest
   }
   return true
@@ -137,6 +153,7 @@ export function validHolds(game){
          !Array.isArray(ship.passengers)||ship.passengers.length>ferryStats(game,ship.owner).slots||
          ship.load||ship.order&&ship.order.type!=='move'&&
          (ship.order.type!=='land'||!validLanding(game,ship)))return false
+      if(game.transport===6&&ship.order?.type==='move'&&!validCourse(game,ship,ship.order))return false
       if(hasRefits(game.transport)&&(ship.maxHp!==ferryStats(game,ship.owner).hp||!(ship.hp>0&&ship.hp<=ship.maxHp)))return false
     }
     for(const unit of ship.passengers){

@@ -18,6 +18,7 @@ struct Unit {
 
 #[derive(Deserialize, Default)]
 struct Ship {
+    ramp: Option<Point>,
     id: u32,
     at: Point,
     busy: bool,
@@ -48,6 +49,8 @@ struct Survivor {
 
 #[derive(Deserialize)]
 pub struct Fleet {
+    #[serde(default)]
+    guarded: bool,
     tick: u32,
     ships: Vec<Ship>,
     crossing: Option<Crossing>,
@@ -84,7 +87,8 @@ fn movement(ids: Vec<u32>, [x, z]: Point, rescue: bool) -> Order {
 }
 
 fn near(map: &Terrain, ship: &Ship, at: Point) -> bool {
-    shore_transfer(ship.at[0], ship.at[1], at[0], at[1], false) && map.surface(at, 0.35, false)
+    let [x, z] = ship.ramp.unwrap_or(ship.at);
+    shore_transfer(x, z, at[0], at[1], false) && map.surface(at, 0.35, false)
 }
 
 impl Fleet {
@@ -141,12 +145,31 @@ impl Fleet {
                     }
                     let dx = c.beach[0] - s.at[0];
                     let dz = c.beach[1] - s.at[1];
-                    let points = (0..13)
+                    let mut points: Vec<Point> = (0..13)
                         .map(|i| {
                             let offset = shore_offset(i) / length;
                             [c.beach[0] + dz * offset, c.beach[1] - dx * offset]
                         })
                         .collect();
+                    if self.guarded {
+                        // A longer hull can leave the old transverse line entirely
+                        // behind an occupied pier. Sweep nearby dry positions on
+                        // the same beach without reserving or revealing occupants.
+                        for radius in [4.5, 5., 5.5, 5.95] {
+                            for i in 0..super::RING.len() {
+                                let [a, b] = super::RING[i];
+                                let [next, d] = super::RING[(i + 1) % super::RING.len()];
+                                for [x, z] in [[a, b], [a + next, b + d]] {
+                                    let scale = radius / x.hypot(z);
+                                    let p = [s.at[0] + x * scale, s.at[1] + z * scale];
+                                    if map.surface(p, 0.35, false) && map.segment(c.beach, p, false)
+                                    {
+                                        points.push(p)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     out.push(Order::Land {
                         ship: index,
                         points,
@@ -188,7 +211,7 @@ impl Fleet {
             }
             return Some(vec![movement(
                 vec![s.id],
-                map.rescue_stop(s.at, u.at)?,
+                map.rescue_route(s.at, u.at, self.guarded)?,
                 true,
             )]);
         }
@@ -205,13 +228,19 @@ impl Fleet {
             return None;
         }
         if near(map, ship, u.at) {
-            map.rescue_stop(ship.at, u.at)?;
+            map.rescue_route(ship.at, u.at, self.guarded)?;
             return Some(vec![Order::Board {
                 ids: vec![u.id],
                 target: ship.id,
             }]);
         }
-        let [_, port, rally, _, _] = (0..8).find_map(|i| map.expedition(u.at, i))?;
+        let [_, port, rally, _, _] = (0..8).find_map(|i| {
+            if self.guarded {
+                map.ferry_expedition(u.at, i, false)
+            } else {
+                map.expedition(u.at, i)
+            }
+        })?;
         Some(vec![
             movement(vec![ship.id], port, true),
             movement(vec![u.id], rally, true),
@@ -256,6 +285,7 @@ mod tests {
         (
             map,
             Fleet {
+                guarded: false,
                 tick: 300,
                 ships,
                 crossing: Some(crossing),
