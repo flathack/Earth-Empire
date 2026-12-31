@@ -2474,10 +2474,10 @@
     ],
     "dimensions": [
       3.511,
-      3.82,
+      4.82,
       3.511
     ],
-    "triangles": 1692
+    "triangles": 2124
   },
   {
     "id": "temple-s1",
@@ -2505,10 +2505,10 @@
     ],
     "dimensions": [
       3.64,
-      4.62,
+      5.62,
       3.64
     ],
-    "triangles": 2036
+    "triangles": 2468
   },
   {
     "id": "temple-s2",
@@ -2536,10 +2536,10 @@
     ],
     "dimensions": [
       3.511,
-      4.79,
+      5.79,
       3.665
     ],
-    "triangles": 1872
+    "triangles": 2304
   },
   {
     "id": "temple-s3",
@@ -2567,10 +2567,10 @@
     ],
     "dimensions": [
       3.511,
-      4.505,
+      5.505,
       3.511
     ],
-    "triangles": 1996
+    "triangles": 2428
   },
   {
     "id": "hospital-s0",
@@ -2598,10 +2598,10 @@
     ],
     "dimensions": [
       3.332,
-      2.865,
+      3.625,
       2.718
     ],
-    "triangles": 2876
+    "triangles": 3080
   },
   {
     "id": "hospital-s1",
@@ -2629,10 +2629,10 @@
     ],
     "dimensions": [
       3.332,
-      3.25,
+      4.01,
       2.718
     ],
-    "triangles": 3056
+    "triangles": 3260
   },
   {
     "id": "hospital-s2",
@@ -2660,10 +2660,10 @@
     ],
     "dimensions": [
       3.332,
-      3.955,
+      4.715,
       2.718
     ],
-    "triangles": 2996
+    "triangles": 3200
   },
   {
     "id": "hospital-s3",
@@ -2691,10 +2691,10 @@
     ],
     "dimensions": [
       3.332,
-      2.533,
-      2.615
+      3.293,
+      2.605
     ],
-    "triangles": 2768
+    "triangles": 2972
   },
   {
     "id": "university-s0",
