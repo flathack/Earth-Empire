@@ -1027,7 +1027,7 @@ function refresh(){
       action('wonders',lang==='de'?'Weltwunder':'Wonders',()=>chooseStructure(),'babel')
     if(kernel.airfield_available(game.aviation??0,p.epoch,game.settings.profile==='AoC')&&units.every(u=>u.type==='villager'))
       build('airfield',game.aviation>=2?(lang==='de'?'Auf freiem Land bauen · Jäger bauen und aufrüsten':'Build on open land · Build and upgrade fighters'):airfieldHint)
-    if(game.fishing===1&&hasWater(game.settings)&&units.every(u=>u.type==='villager')){
+    if(game.fishing&&hasWater(game.settings)&&units.every(u=>u.type==='villager')){
       if(p.epoch>=2)build('dock')
       if(kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC'))build('navalYard',yardHint(game.submarines))
     }

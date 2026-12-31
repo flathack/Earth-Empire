@@ -8,6 +8,22 @@ use std::collections::BinaryHeap;
 mod blocks;
 const UNIT: f64 = 0.35;
 
+// A motor skiff is up to 2.99 m long including the bow. At a turn
+// reserve a disc, including overhang between the eight sample directions.
+const TURN: f64 = 1.66;
+const BEAM: f64 = 0.67;
+#[derive(Clone, Copy, PartialEq)]
+enum Lane {
+    Land,
+    Water,
+    Motor,
+}
+impl Lane {
+    fn ordinary(water: bool) -> Self {
+        if water { Self::Water } else { Self::Land }
+    }
+}
+
 // Keep the same lexicographic tie break on old maps. The 2048 m map has
 // 1024² nodes. The previous packed 18-bit index aliased distant waypoints.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -65,17 +81,17 @@ struct Slice {
     waiting: bool,
 }
 
-// Keep the two eight-bit direction masks separate for land and water.
+// Keep direction masks separate for land, ordinary water and motor launches.
 // Cache only the static terrain, never occupancy, targets or building data.
 #[derive(Debug, Default)]
 pub(super) struct Edges {
     key: Option<(Kind, f64, Vec<Point>)>,
-    layers: [Vec<(u8, u8)>; 2],
+    layers: [Vec<(u8, u8)>; 3],
     pending: Vec<Frontier>,
 }
 
 impl Edges {
-    fn prepare_layer(&mut self, map: &Terrain, water: bool, n: usize) {
+    fn prepare_layer(&mut self, map: &Terrain, lane: Lane, n: usize) {
         // The seed is immutable. Native callers can edit other public fields.
         if !self.key.as_ref().is_some_and(|(kind, width, starts)| {
             *kind == map.kind && *width == map.width && *starts == map.starts
@@ -84,7 +100,7 @@ impl Edges {
             self.pending.clear();
             self.key = Some((map.kind, map.width, map.starts.clone()));
         }
-        let edges = &mut self.layers[water as usize];
+        let edges = &mut self.layers[lane as usize];
         if edges.is_empty() {
             edges.resize(n * n, (0, 0));
         }
@@ -93,9 +109,18 @@ impl Edges {
 
 impl Terrain {
     /// Prove all eight outgoing edges clear of the shoreline. A segment
-    /// spans at most sqrt(8) m plus a 0.4 m radius. The lattice centres
-    /// have a 1 m margin, so segments between neighbours stay on the map.
-    fn uniform_surface(&self, [x, z]: Point, water: bool) -> bool {
+    /// spans at most sqrt(8) m plus the turn radius. Ordinary lattice
+    /// centres have a 1 m margin. Motors need extra room at map edges.
+    fn uniform_surface(&self, [x, z]: Point, lane: Lane) -> bool {
+        let water = lane != Lane::Land;
+        let span = if lane == Lane::Motor {
+            if x.abs().max(z.abs()) + 2. + TURN > self.width / 2. {
+                return false;
+            }
+            4.5
+        } else {
+            3.25
+        };
         use Kind::*;
         let scale = match self.kind {
             Plains | Highlands => return !water,
@@ -108,10 +133,10 @@ impl Terrain {
         // the inland sea. Even the shifted central islet is bounded by
         // 1 + sqrt(2) * (0.07 * 15 + 0.025 * 51). Both are below 4.5.
         let (raw, distance, _) = self.relief(x, z);
-        let margin = 4.5 * 3.25 * scale / (self.width * 0.5);
+        let margin = 4.5 * span * scale / (self.width * 0.5);
         if water {
             // Negative raw heights blend towards a plateau up to 14.5 m.
-            raw < -margin && distance > 14.5 + 3.25
+            raw < -margin && distance > 14.5 + span
         } else {
             // All generated starting plateaus are dry.
             raw > margin
@@ -214,11 +239,26 @@ impl Terrain {
                 }
             }
         }
-        self.route(start, land, true, &[], &stops, None)
+        self.route(start, land, Lane::Water, &[], &stops, None)
             .map(|(_, stop)| stop)
     }
 
     /// The stack excludes the final target, which may be a moving unit.
+    fn turn_clear(&self, p: Point) -> bool {
+        self.surface(p, TURN, true) && self.surface(p, BEAM, true)
+    }
+
+    fn motor_leg(&self, a: Point, b: Point) -> bool {
+        // A boat can already be moored or fishing in shallow water. Permit
+        // departure along its first leg, but never turn there as a waypoint.
+        self.surface(a, 0.4, true) && self.interior(a, b, BEAM, true)
+    }
+
+    pub fn motor_path(&self, start: Point, end: Point) -> Option<Vec<Point>> {
+        self.route(start, end, Lane::Motor, &[], &[end], None)
+            .map(|p| p.0)
+    }
+
     pub fn path(
         &self,
         start: Point,
@@ -226,7 +266,7 @@ impl Terrain {
         water: bool,
         blocks: &[Obstacle],
     ) -> Option<Vec<Point>> {
-        self.route(start, end, water, blocks, &[end], None)
+        self.route(start, end, Lane::ordinary(water), blocks, &[end], None)
             .map(|(path, _)| path)
     }
 
@@ -244,7 +284,7 @@ impl Terrain {
             waiting: false,
         };
         let path = self
-            .route(start, end, false, blocks, &[end], Some(&mut slice))
+            .route(start, end, Lane::Land, blocks, &[end], Some(&mut slice))
             .map(|(p, _)| p);
         (!slice.waiting).then_some(path)
     }
@@ -296,20 +336,32 @@ impl Terrain {
         &self,
         start: Point,
         end: Point,
-        water: bool,
+        lane: Lane,
         blocks: &[Obstacle],
         stops: &[Point],
         slice: Option<&mut Slice>,
     ) -> Option<(Vec<Point>, Point)> {
         stops.first()?;
-        let legal = |a, b| clear(a, b, blocks, false) && self.segment(a, b, water);
+        let water = lane != Lane::Land;
+        let motor = lane == Lane::Motor;
+        let legal = |a, b| {
+            clear(a, b, blocks, false)
+                && if motor {
+                    self.turn_clear(b) && self.motor_leg(a, b)
+                } else {
+                    self.segment(a, b, water)
+                }
+        };
         if let Some(&stop) = stops.iter().find(|&&stop| legal(start, stop)) {
             return Some((vec![], stop));
         }
         // Preserve the cheap direct-segment case above for ordinary paths.
         // Shore candidates have already been checked when sampling stops.
         let r = if water { 0.4 } else { UNIT };
-        if !self.surface(start, r, water) || !self.surface(stops[0], r, water) {
+        if !self.surface(start, r, water)
+            || !self.surface(stops[0], r, water)
+            || (motor && !self.turn_clear(stops[0]))
+        {
             return None;
         }
         let half = self.width / 2.;
@@ -322,7 +374,7 @@ impl Terrain {
         let root = axis(start[0]) + n * axis(start[1]);
         let index = blocks::Blocks::build(n, blocks);
         let mut cache = self.travel.lock().unwrap();
-        cache.prepare_layer(self, water, n);
+        cache.prepare_layer(self, lane, n);
         let weighted = slice.is_some();
         let completed = slice.as_ref().map_or(0, |s| s.completed * SLICE);
         let resume = if completed == 0 {
@@ -342,7 +394,7 @@ impl Terrain {
             open.push(Reverse(Rank::new(root, 0, 0)));
             (cost, open, 0)
         };
-        let edges = &mut cache.layers[water as usize];
+        let edges = &mut cache.layers[lane as usize];
         while let Some(Reverse(rank)) = open.pop() {
             let (g, i) = rank.unpack();
             if cost[i] & COST != g {
@@ -374,7 +426,7 @@ impl Terrain {
                 return Some((path, stop));
             }
             let edge = &mut edges[i];
-            if i != root && edge.0 == 0 && self.uniform_surface(a, water) {
+            if i != root && edge.0 == 0 && self.uniform_surface(a, lane) {
                 *edge = (u8::MAX, u8::MAX);
             }
             // Only the eight local edges fit the index padding. Direct
@@ -400,7 +452,7 @@ impl Terrain {
                 // The root may be anywhere inside its cell. Neither its
                 // segments nor the fractional final hops enter the cache.
                 if i == root {
-                    if !self.segment(a, b, water) {
+                    if !legal(a, b) {
                         continue;
                     }
                 } else {
@@ -408,7 +460,12 @@ impl Terrain {
                     if edge.0 & bit == 0 {
                         edge.0 |= bit;
                         // Every queued point has passed its full surface check.
-                        if self.surface(b, r, water) && self.interior(a, b, r, water) {
+                        let pass = if motor {
+                            self.turn_clear(b) && self.interior(a, b, BEAM, true)
+                        } else {
+                            self.surface(b, r, water) && self.interior(a, b, r, water)
+                        };
+                        if pass {
                             edge.1 |= bit;
                         }
                     }
@@ -453,6 +510,17 @@ impl Terrain {
 mod tests {
     use super::*;
     #[test]
+    fn motor_bow_overlaps_shore_despite_a_valid_centre() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let start = [-4., -49.];
+        let goal = [6., -49.];
+        assert_eq!(map.path(start, goal, true, &[]), Some(vec![]));
+        assert!(map.height(7.4, -49.).unwrap() > 0.);
+        assert_eq!(map.motor_path(start, goal), None);
+        assert!(map.motor_path(start, [3.125, -49.]).is_some());
+    }
+
+    #[test]
     fn cost_estimates_and_queue_order_match_unpacked_priorities() {
         let n = super::super::WIDTH.last().copied().unwrap() as usize / 2;
         assert!(u32::try_from(n * n - 1).is_ok());
@@ -487,15 +555,19 @@ mod tests {
                     let n = (map.width / 2.) as usize;
                     for i in (0..n * n).step_by((n * n / 64) + 1) {
                         let a = [i % n, i / n].map(|v| 2. * v as f64 + 1. - map.width / 2.);
-                        for water in [false, true] {
-                            if !map.uniform_surface(a, water) {
+                        for lane in [Lane::Land, Lane::Water, Lane::Motor] {
+                            if !map.uniform_surface(a, lane) {
                                 continue;
                             }
                             for [dx, dz] in RING {
                                 let b = [a[0] + 2. * dx, a[1] + 2. * dz];
                                 if b.iter().all(|v| v.abs() < map.width / 2.) {
                                     assert!(
-                                        map.segment(a, b, water),
+                                        if lane == Lane::Motor {
+                                            map.turn_clear(b) && map.motor_leg(a, b)
+                                        } else {
+                                            map.segment(a, b, lane == Lane::Water)
+                                        },
                                         "{kind} {size} {seats} {a:?} {b:?}"
                                     );
                                 }
@@ -670,6 +742,30 @@ mod tests {
         blocks.pop();
         blocks.push([(exit[0] + end[0]) / 2., (exit[1] + end[1]) / 2., 0.6]);
         assert!(map.join_march(&path, follower, end, &blocks).is_none());
+    }
+
+    #[test]
+    fn motor_routes_do_not_reuse_the_ordinary_water_mask() {
+        let map = Terrain::new(6, 2, 2, 42).unwrap();
+        let start = [-99.84, 0.];
+        let end = [-30.16, 0.];
+        let legacy = map.path(start, end, true, &[]).unwrap();
+        assert!(legacy.iter().any(|&p| !map.turn_clear(p)));
+        let safe = map.motor_path(start, end).unwrap();
+        assert!(!safe.is_empty());
+        assert_eq!(
+            safe,
+            Terrain::new(6, 2, 2, 42)
+                .unwrap()
+                .motor_path(start, end)
+                .unwrap()
+        );
+        assert_eq!(legacy, map.path(start, end, true, &[]).unwrap());
+        let mut p = start;
+        for q in safe.into_iter().rev().chain([end]) {
+            assert!(map.turn_clear(q) && map.motor_leg(p, q));
+            p = q;
+        }
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import {worldSize,boatPoint,isGenerated,landing,terrainPath} from '../web/terrain-rules.js'
+import {worldSize,boatPoint,isGenerated,landing,terrainPath,readTerrainPath} from '../web/terrain-rules.js'
 import {lowWord,thirdWord} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 
@@ -8,7 +8,7 @@ export const sameReach=(a,b,s)=>isGenerated(s)?!!b&&terrainPath(s,a,b,true)!==nu
 const water=({x,z},s)=>Number.isFinite(x)&&Number.isFinite(z)&&boatPoint(s,x,z)
 const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel.dock_exit(dock.z)})
 
-export function marineCommand(boats,cmd,target,s){
+export function marineCommand(boats,cmd,target,s,revision=1){
   const {type,x,z}=cmd
   if(!boats.every(e=>e.type==='boat'))return 'unit'
   if(type==='unload'){
@@ -18,12 +18,25 @@ export function marineCommand(boats,cmd,target,s){
     if(target?.type!=='fish'||!target.hp)return 'target'
     if(!boats.every(e=>sameReach(e,target,s)))return 'water'
   }else if(type==='move'){
-    if(!water(cmd,s)||!boats.every(e=>sameReach(e,cmd,s)))return 'water'
+    if(!water(cmd,s))return 'water'
+    // Validate the entire selection before replacing any existing orders.
+    // Read each stack immediately, as the next route reuses the WASM buffer.
+    const orders=[]
+    for(const boat of boats){
+      const order={type,x,z}
+      if(revision===2&&isGenerated(s)&&boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter){
+        const path=readTerrainPath(kernel.terrain_motor_path(boat.x,boat.z,x,z))
+        if(!path)return 'water'
+        Object.assign(order,{portX:x,portZ:z,path})
+      }else if(!sameReach(boat,cmd,s))return 'water'
+      orders.push(order)
+    }
+    for(const [i,boat] of boats.entries())boat.order=orders[i]
+    return null
   }else if(type!=='stop')return 'unit'
   for(const boat of boats){
     if(type==='unload')boat.order={type,target:target.id,returning:true}
     if(type==='stop')boat.order=null
-    if(type==='move')boat.order={type,x,z}
     if(type==='gather')boat.order={type,target:target.id,returning:boat.load>=kernel.boat_capacity()}
   }
   return null

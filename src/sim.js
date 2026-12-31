@@ -114,6 +114,7 @@ export function createGame(count=2,input,scenario) {
     game.stable=3
     game.siege=5
     game.navy=2
+    if(isGenerated(settings)&&hasWater(settings)&&settings.endEpoch>=11)game.fishing=2
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=2
     game.wonders=1
@@ -294,7 +295,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
   if(type==='attack'&&kind==='flaming'&&(!units.every(e=>flamingBow(p,e))||fireClass(target)!==1))return 'target'
   if(type==='attack'&&selectedGroup.warship)return navalOrder(game,units,target,hostile)
   if(selectedGroup.fleet&&!['move','stop'].includes(type))return 'unit'
-  if(selectedGroup.boat)return marineCommand(units,cmd,target,game.settings)
+  if(selectedGroup.boat)return marineCommand(units,cmd,target,game.settings,game.fishing)
   if(type==='demolish'){
     const [site]=units
     if(cmd.ids.length!==1||kind!==site.type||!kernel.can_demolish(game.faith??0,

@@ -10,7 +10,7 @@ import {insuredPrice} from './insurance.js'
 import {explorationPreset,surveyRadius} from '../web/civic.js'
 import {metallurgyPreset,validShift} from '../web/metallurgy.js'
 import {validQueueEdit} from '../web/production.js'
-import {hasWater} from '../web/terrain-rules.js'
+import {hasWater,isGenerated} from '../web/terrain-rules.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {cavalryById} from '../web/stable.js'
 import {buildTicks,buildPrice,checkSite,validRunway,continentalAirfield} from '../web/construction.js'
@@ -650,6 +650,8 @@ export function checkSave(data){
         if(map?.version!==generator.version||map.state!==generator.state)throw Error()
       }else if(map!==undefined)throw Error()
     }catch{throw new IncompatibleSave('Karte passt nicht zum Spielstand')}
+    if(snapshot.fishing===2&&(snapshot.scenario||!isGenerated(snapshot.settings)||!hasWater(snapshot.settings)||snapshot.settings.endEpoch<11))
+      throw new IncompatibleSave('Unbekannte Fischfangversion')
     if(!validAirfields(snapshot))throw new IncompatibleSave('Ungültiger Flugplatz')
     if(!validYards(snapshot)||!validHunters(snapshot))throw new IncompatibleSave('Ungültige Marinewerft')
   }

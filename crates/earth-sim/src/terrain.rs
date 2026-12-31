@@ -634,10 +634,17 @@ pub(crate) mod wasm {
         })
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_motor_path(x: f64, z: f64, u: f64, v: f64) -> i32 {
+        store_path(ACTIVE.with_borrow(|t| t.as_ref()?.motor_path([x, z], [u, v])))
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn terrain_path(x: f64, z: f64, u: f64, v: f64, water: bool) -> i32 {
         let result = ACTIVE.with_borrow(|t| {
             BLOCKS.with_borrow(|blocks| t.as_ref()?.path([x, z], [u, v], water, blocks))
         });
+        store_path(result)
+    }
+    fn store_path(result: Option<Vec<[f64; 2]>>) -> i32 {
         PATH.with_borrow_mut(|p| {
             if let Some(points) = result {
                 *p = points;

@@ -86,8 +86,8 @@ test('free placement uses exact coordinates beyond the former 50 metre edge',()=
   for(let i=0;i<200;i++)step(game)
   assert.equal(house.buildLeft,0)
 })
-test('shoreline dock trains a boat, catches and unloads after reload in AoC',t=>{
-  const data=room(createGame(2,{...options,profile:'AoC'}))
+for(const profile of ['EE','AoC'])test(profile+' shoreline dock trains a boat, catches and unloads after reload',t=>{
+  const data=room(createGame(2,{...options,profile}))
   const {game}=data
   const site={type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78}
   assert.equal(command(game,0,{...site,x:0,z:0}),'shore')
@@ -439,4 +439,40 @@ test('public building foundations stay inside their build circle on slopes',()=>
     assert.equal(base.count,preview.count)
     assert.deepEqual(base.instanceMatrix.array,preview.instanceMatrix.array)
   }
+})
+
+for(const profile of ['EE','AoC'])test(profile+' motor launch preserves its coastal detour through save and replay',t=>{
+  const data=room(createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'}))
+  const {game}=data
+  assert.equal(game.fishing,2)
+  const run=(cmd,n)=>{
+    order(data,cmd)
+    for(let i=0;i<n;i++)tick(data)
+  }
+  run({type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78},180)
+  const ids=[game.entities.at(-1).id]
+  run({type:'train',kind:'boat',ids},100)
+  for(let i=0;i<4;i++)run({type:'upgrade',kind:'boat',ids},100)
+  const boat=game.entities.at(-1)
+  assert.equal(boat.level,4)
+  const move={type:'move',ids:[boat.id],x:-32.875,z:-37}
+  run(move,3)
+  assert.ok(boat.order.path.length>0)
+  const savedOrder=structuredClone(boat.order)
+  const incompatible=structuredClone(data)
+  incompatible.game.fishing=1
+  assert.throws(()=>checkSave(incompatible),/Fischfangversion/)
+  const unsafe={...move,x:6,z:-49}
+  assert.equal(command(game,0,unsafe),'water')
+  assert.deepEqual(boat.order,savedOrder)
+  const legacy=structuredClone(game)
+  legacy.fishing=1
+  assert.equal(command(legacy,0,unsafe),null)
+  assert.deepEqual(legacy.entities.at(-1).order,{type:'move',x:6,z:-49})
+  const loaded=restore(t,data)
+  for(let i=0;i<500&&boat.order;i++){tick(data);tick(loaded)}
+  assert.equal(boat.order,null)
+  assert.deepEqual([boat.x,boat.z],[move.x,move.z])
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
 })
