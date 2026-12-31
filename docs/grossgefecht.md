@@ -240,3 +240,33 @@ Der [Kontrolllauf](bench/army-147-control.jsonl) erreichte 60,00 bis 60,01 FPS. 
 WebGL erlaubt nur eine laufende Zeitabfrage je Ziel. Der Test trennt daher zusammenhängende Zeichenaufrufe für Skelettmodelle und instanzierte Geometrien mit Gelenkindizes von den übrigen Aufrufen. `figureDraws` zählt diese Aufrufe, `figureShadowGPU` und `figureColorGPU` summieren ihre Zeit pro Bild. Beide Werte sind bereits in den jeweiligen Gesamtzeiten enthalten. Sie umfassen Material, Rasterung und Wartezeiten. Der Anteil der Gelenkverformung allein und die GPU-Zeit der separaten 2D-Oberfläche bleiben unbekannt.
 
 **Die Zeitabfragen beeinflussen die Messung.** Bei der Rückkehr stieg der p95 des gesamten Schattenpasses von 0,68 auf 14,72 ms. Die zusätzlichen Messgrenzen können Wartezeiten einem anderen Abschnitt zuordnen. Aus den hohen Perzentilen lässt sich deshalb keine entsprechende Rechenlast der Figuren ableiten. Für Bildrate und Gesamtzeiten bleibt der Kontrolllauf maßgeblich. Die Messung erfasst weder eine laufende Netzwerkpartie noch eine Mittelklasse-GPU.
+
+## Lebensbalken, Auswahlring und Minikarte
+
+`ARMY_HUD_TIMERS=1` ergänzt die [Kamerafahrt](../tests/army-camera.mjs) um zwei CPU- und zwei GPU-Messungen. Alle drei Abschnitte verwenden dieselbe ausgewählte Einheit. Der Test prüft Auswahl, Schatten und erneutes Erscheinen der Figur. Er erfasst je Bild die Zahl der Zeichenaufrufe und die Instanzen der Lebensbalken. Jeder Balken besteht aus Hintergrund und Füllung. Wenn der ausgewählte Soldat das Blickfeld verlässt, kann auch der Zeichenaufruf des Rings entfallen.
+
+- `barsCPU` umfasst die Vorbereitung der Instanzmatrizen und Farben. `minimapCPU` zählt die Arbeit bis zur Rückkehr aus dem Aufruf der Canvas-2D-Minikarte. Beide sind Teil von `overlay`. Die Zeitauflösung von 0,1 ms lässt kurze Abschnitte als null erscheinen.
+- `barsGPU` und `selectionGPU` erfassen die WebGL-Zeichenaufrufe der Lebensbalken und des Auswahlrings. Sie sind im Farbpass enthalten. Bei nicht verfügbarer Zeitabfrage bleibt der Wert `null`. Ein Bild ohne Ring trägt 0 ms zur Verteilung bei.
+- Der Test enthält die 3D-Karte und die Minikarte. Das Zeichnen von HTML-Bedienelementen, die GPU-Arbeit für Canvas 2D und die Bildausgabe am Monitor erfasst er nicht.
+
+```sh
+export EARTH_URL=http://127.0.0.1:8080 ARMY_RESOLUTION=1920x1080 ARMY_RUNS=3
+mkdir -p build
+ARMY_HUD_TIMERS=1 ARMY_OUT=build/army-hud node tests/army-camera.mjs > build/hud.jsonl
+ARMY_OUT=build/army-nohud node tests/army-camera.mjs > build/control.jsonl
+```
+
+Am 30.12.2026 auf Basis von `6ac9cae` liefen [Messung](bench/army-147-hud.jsonl) und [Kontrolle](bench/army-147-hud-control.jsonl) am lokalen Rust-Server mit 2.048 Soldaten bei 1920 × 1080. Ryzen 9 9900X3D, RTX 4090, Treiber 620.85.02, Chromium 161.0.8219.4, ANGLE Vulkan 1.4.357. Pro Abschnitt und Profil wurden drei Fahrten zu je 120 Bildintervallen erfasst. Jede Zelle zeigt die Mediane der drei p50-, p95- und p99-Werte in Millisekunden. Die Minikarte verwendet bei dieser festen Aufstellung die bereits gezeichnete Kartenebene. Die sechs JPEG-Paare der jeweils ersten Fahrt waren bytegleich.
+
+| Profil und Abschnitt | Bild ohne Zusatzmessung | Bild mit Zusatzmessung | Balken CPU | Karte CPU | Balken GPU | Ring GPU |
+|---|---:|---:|---:|---:|---:|---:|
+| EE Schwenk | 16,7/16,8/17,5 | 16,7/16,8/17,1 | 0/0,1/0,2 | 0/0,1/0,1 | 0,011/0,299/0,699 | 0,008/0,016/0,375 |
+| EE Nahansicht | 16,7/16,8/16,8 | 16,7/16,8/16,8 | 0/0,1/0,1 | 0/0,1/0,1 | 0,011/0,403/0,97 | 0,009/0,012/0,36 |
+| EE Rückkehr | 16,7/16,8/16,8 | 16,7/16,8/16,8 | 0/0,1/0,1 | 0/0,1/0,1 | 0,009/0,012/0,612 | 0/0,01/0,011 |
+| AoC Schwenk | 16,7/16,8/16,8 | 16,7/16,8/22 | 0/0,1/0,2 | 0/0,1/0,1 | 0,014/0,634/0,688 | 0,009/0,013/0,569 |
+| AoC Nahansicht | 16,7/16,8/16,8 | 16,7/16,8/16,9 | 0/0,1/0,1 | 0/0,1/0,1 | 0,012/0,416/0,975 | 0,01/0,011/0,016 |
+| AoC Rückkehr | 16,7/16,8/16,8 | 16,7/16,8/17,2 | 0/0,1/0,1 | 0/0,1/0,2 | 0,009/0,013/0,606 | 0/0,01/0,014 |
+
+Die Kontrolle erreichte 59,02 bis 60,01 FPS. Mit Zusatzmessung waren es 50,04 bis 60,07 FPS. Beim zweiten AoC-Schwenk stieg der Median der CPU-Animationszeit von 3,9 ms in der Kontrolle auf 8,6 ms. Die beiden anderen AoC-Schwenks mit Zusatzmessung erreichten 60 FPS. Beim ersten Zoom in EE betrug der p99 des Bildabstands 34,0 ms ohne und 34,8 ms mit Zusatzmessung. Die drei Durchläufe belegen keine durchgehend stabilen 60 FPS. Die Zeitabfragen selbst können den Ablauf beeinflussen.
+
+Eine [zusätzliche EE-Fahrt](bench/army-147-hud-figures.jsonl) mit beiden Schaltern `ARMY_HUD_TIMERS=1` und `ARMY_FIGURE_TIMERS=1` ergab dieselben drei Bilder. Bei der Rückkehr lag der p99 für die Balken dabei bei 11,101 ms. Die zusätzlichen Abfragegrenzen verändern die gemessenen Teilzeiten erheblich. Die gemeinsame Fahrt prüft deshalb nur die gleichzeitige Erfassung der Gruppen und bleibt außerhalb der Tabelle.
