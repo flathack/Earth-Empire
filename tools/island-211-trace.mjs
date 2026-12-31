@@ -42,3 +42,28 @@ patch('tools/island-bias.mjs',[
       }`],
   ['    rejected,\n    players,','    rejected,blocks,\n    players,']
 ])
+
+// Secondary experiment: one alternative worker after an occupied reply.
+// Only the accepted order is recorded. Reuse the archived game's worker
+// eligibility and route validation, without disclosing the rejection reason.
+if(process.argv[2]==='check-211-builder')patch('tools/island-bias.mjs',[
+  ["import {botCommands}", "import {availableWorker} from '../src/workforce.js'\nimport {botCommands}"],
+  ['const rejected={},blocks=[]','const rejected={},blocks=[],retries=[]'],
+  ['const error=command(game,seat,cmd)',`let error=command(game,seat,cmd)
+      if(error==='occupied'&&cmd.type==='build'&&cmd.ids.length===1&&['farm','barracks'].includes(cmd.kind)){
+        const original=cmd.ids[0]
+        const own=game.entities.filter(e=>e.owner===seat&&e.hp>0)
+        const distance=w=>Math.hypot(w.x-cmd.x,w.z-cmd.z)
+        const next=own.filter(w=>w.type==='villager'&&w.id!==original&&availableWorker(w)&&
+          !own.some(e=>e.type==='farm'&&w.order?.target===e.id))
+          .sort((a,b)=>distance(a)-distance(b)||a.id-b.id)[0]
+        const first=globalThis.buildReason
+        if(next){
+          cmd.ids=[next.id]
+          globalThis.buildReason=null
+          error=command(game,seat,cmd)
+        }
+        retries.push({tick:game.tick,seat,kind:cmd.kind,original,first,worker:next?.id??null,error})
+      }`],
+  ['    rejected,blocks,','    rejected,blocks,retries,']
+])
