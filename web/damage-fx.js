@@ -1,9 +1,11 @@
+import {epochStyle} from './epoch-style.js'
 import {worldSize} from './terrain-rules.js'
 import * as T from 'three'
 
 // Local chimney points on the exposed roof slope or the tops of the stalks.
 // Keep these independent from the model cache and the simulation.
 const boatVent=[0,.58,0]
+const largeHouseVents=[[.25,4.1,.2],[.25,3.98,.2],[.25,3.66,.2],[1.78,3.42,.72]]
 const vents=new Map([
   ['house',      [.25,2.77,.2]],
   ['town',       [.54,4.25,.64]],
@@ -193,7 +195,9 @@ export function damageEffects(scene,height=()=>0){
     // trail alive after loss of vision, repairs or destruction.
     if(game?.vision?.length===10000)for(const e of game.entities){
       if(e.remembered||e.owner<0||e.buildLeft||!(e.hp>0&&(e.burning||e.hp<e.maxHp*.45)))continue
-      const vent=e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
+      const vent=e.type==='house'&&e.housing===1?
+        largeHouseVents[epochStyle(game.players?.[e.owner]?.epoch??e.epoch)]:
+        e.burning&&e.type==='boat'?boatVent:vents.get(e.type)
       if(!vent||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue
       const scale=100/worldSize(game.settings)
       const col=T.MathUtils.clamp(Math.floor(e.x*scale+50),0,99)

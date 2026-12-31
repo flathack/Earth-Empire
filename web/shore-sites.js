@@ -15,7 +15,7 @@ export function shoreObserver(game,owner){
   kernel.shore_sight_reset(width,exact)
   sources(game,owner,game.entities,game.players.map(sightBonus),
     (x,z,r)=>kernel.shore_sight_add(x,z,r,width,exact))
-  return e=>kernel.shore_visible(e.x,e.z,width,exact,e.arena===2)||extra(e)
+  return e=>kernel.shore_visible(e.x,e.z,width,exact,e.arena===2,e.housing===1)||extra(e)
 }
 
 export function supplyPiers(game,owner,preview,ferry=false,hunter=false){

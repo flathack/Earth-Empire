@@ -1,26 +1,42 @@
-//! Continental arena foundations use their own test. Keep the eight-point
+//! Continental arena and residential foundations use their own test. Keep the eight-point
 //! sampler and its radius limit unchanged for existing maps and replays.
 use super::Terrain;
 
-const RADIUS: i32 = 12;
-const MAX_RELIEF: f64 = 2.4;
+const ARENA: i32 = 12;
+const HOUSE: i32 = 4;
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn arena_radius() -> f64 {
-    f64::from(RADIUS)
+    f64::from(ARENA)
+}
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn housing_radius() -> f64 {
+    f64::from(HOUSE)
 }
 
 impl Terrain {
-    pub fn arena(&self, [x, z]: [f64; 2]) -> bool {
-        let limit = self.width / 2. - arena_radius();
+    pub fn arena(&self, point: [f64; 2]) -> bool {
+        self.continental_site(point, ARENA)
+    }
+
+    pub fn house(&self, point: [f64; 2]) -> bool {
+        self.continental_site(point, HOUSE)
+    }
+
+    fn continental_site(&self, [x, z]: [f64; 2], metres: i32) -> bool {
+        let limit = self.width / 2. - f64::from(metres);
         self.width == 2048.
             && x.abs() <= limit
             && z.abs() <= limit
-            && foundation(|dx, dz| self.height(x + dx, z + dz))
+            && foundation(metres, |dx, dz| self.height(x + dx, z + dz))
     }
 }
 
-fn foundation(height: impl Fn(f64, f64) -> Option<f64>) -> bool {
+fn foundation(metres: i32, height: impl Fn(f64, f64) -> Option<f64>) -> bool {
+    let radius = f64::from(metres);
+    // Max relief of ten percent of diameter, preserving the arena's 2.4 m.
+    let max_relief = radius / 5.;
     let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
     let mut accept = |x, z| {
         let Some(h) = height(x, z) else { return false };
@@ -33,30 +49,30 @@ fn foundation(height: impl Fn(f64, f64) -> Option<f64>) -> bool {
         }
         low = low.min(h);
         high = high.max(h);
-        high - low <= MAX_RELIEF
+        high - low <= max_relief
     };
     if !accept(0., 0.) {
         return false;
     }
     // Include the extreme points of both axes and fail fast at the coast.
     for [dx, dz] in super::RING {
-        let scale = arena_radius() / (dx * dx + dz * dz).sqrt();
+        let scale = radius / (dx * dx + dz * dz).sqrt();
         if !accept(dx * scale, dz * scale) {
             return false;
         }
     }
     // Project the boundary cells onto the circle. Projection cannot increase
     // distance to any point inside. The centre itself is never rounded.
-    for i in -RADIUS..RADIUS {
+    for i in -metres..metres {
         let x = f64::from(i) + 0.5;
         let dx = x.abs() - 0.5;
-        for j in -RADIUS..RADIUS {
+        for j in -metres..metres {
             let z = f64::from(j) + 0.5;
             let dz = z.abs() - 0.5;
-            if dx * dx + dz * dz > arena_radius().powi(2) {
+            if dx * dx + dz * dz > radius.powi(2) {
                 continue;
             }
-            let scale = arena_radius() / (x * x + z * z).sqrt().max(arena_radius());
+            let scale = radius / (x * x + z * z).sqrt().max(radius);
             if !accept(x * scale, z * scale) {
                 return false;
             }
@@ -84,6 +100,51 @@ mod tests {
     }
 
     #[test]
+    fn house_checks_unrounded_border_coast_and_interior_relief() {
+        let plain = Terrain::new(Kind::Plains as u32, 8, 8, 42).unwrap();
+        assert_eq!(housing_radius(), 4.);
+        assert!(plain.house([13.6347, -21.382]));
+        assert!(plain.house([-1020., 1020.]));
+        assert!(!plain.house([-1020.00001, 0.]));
+        assert!(!plain.house([f64::NAN, 0.]));
+        assert!(
+            !Terrain::new(Kind::Plains as u32, 7, 2, 42)
+                .unwrap()
+                .house([0., 0.])
+        );
+        assert!(!foundation(HOUSE, |x, z| Some(
+            if (x - 1.5).hypot(z + 0.5) < 0.1 {
+                0.1
+            } else {
+                0.4
+            }
+        )));
+        assert!(foundation(HOUSE, |x, _| Some(3. + x * 0.09)));
+        assert!(!foundation(HOUSE, |x, _| Some(3. + x * 0.10001)));
+    }
+
+    #[test]
+    fn residential_spacing_walkers_and_combat_share_the_same_edge() {
+        use crate::{ballistics::weapon_reach, navigation::clear, placement::site_overlaps};
+        let r = housing_radius();
+        assert!(site_overlaps(8.249, 0., r, r, false));
+        assert!(!site_overlaps(8.25, 0., r, r, false));
+        assert_eq!(weapon_reach(3., r), 7.);
+        let block = [[0., 0., r]];
+        let start = [-8., 2.];
+        let goal = [8., 2.];
+        assert!(!clear(start, goal, &block, false));
+        let plain = Terrain::new(Kind::Plains as u32, 8, 8, 42).unwrap();
+        let path = plain.path(start, goal, false, &block).unwrap();
+        assert!(!path.is_empty());
+        let mut prev = start;
+        for next in path.into_iter().rev().chain([goal]) {
+            assert!(clear(prev, next, &block, false));
+            prev = next;
+        }
+    }
+
+    #[test]
     fn coastal_centre_on_dry_land_is_not_enough() {
         let map = Terrain::new(Kind::Mediterranean as u32, 8, 2, 44).unwrap();
         let coast = (1..1024)
@@ -91,6 +152,8 @@ mod tests {
             .unwrap();
         let x = f64::from(coast + 8);
         assert!(map.site([x, 0.], 4.));
+        assert!(!map.house([x - 6., 0.]));
+        assert!(map.house([x + 32., 0.]));
         assert!(!map.arena([x, 0.]));
         assert!(map.arena([x + 32., 0.]));
     }
@@ -100,16 +163,14 @@ mod tests {
         // A pool offset from the centre and a shoal near the rim can both
         // escape checks at the centre and the eight compass points.
         for (u, v) in [(5.25, 2.75), (11., 4.5)] {
-            assert!(!foundation(|x, z| Some(
+            assert!(!foundation(ARENA, |x, z| Some(
                 ((x - u).hypot(z - v) - 0.25) * 0.07
             )));
         }
-        assert!(foundation(|x, _| Some(3. + x * 0.09)));
-        assert!(!foundation(|x, _| Some(3. + x * 0.10001)));
-        assert!(!foundation(|x, z| Some(if (x - 4.).hypot(z + 3.) < 1. {
-            6.
-        } else {
-            2.
-        })));
+        assert!(foundation(ARENA, |x, _| Some(3. + x * 0.09)));
+        assert!(!foundation(ARENA, |x, _| Some(3. + x * 0.10001)));
+        assert!(!foundation(ARENA, |x, z| Some(
+            if (x - 4.).hypot(z + 3.) < 1. { 6. } else { 2. }
+        )));
     }
 }

@@ -72,8 +72,8 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original
 // behaviour. Only this absence maps to zero at the WASM boundary.
-const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines','aviation','shoreSites']
-const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion','Sichtversion','Marschversion','Trefferversion','Werftversion','Luftfahrtversion','Küstenbauversion']
+const revisions=['movement','construction','harvest','hunting','fishing','mapGenerator','ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines','aviation','shoreSites','housing']
+const errors=['Bewegungsversion','Bauversion','Simulationsversion','Jagdversion','Fischfangversion','Kartenversion','Geschossversion','Transportversion','Sammelforschungsversion','Hafenreparaturversion','Attributversion','Schutzradiusversion','Medizinversion','Tempelversion','Szenarioversion','Diplomatieversion','Wunderversion','Befestigungsversion','Heldenversion','Belagerungsversion','Marineversion','Stallversion','Sichtversion','Marschversion','Trefferversion','Werftversion','Luftfahrtversion','Küstenbauversion','Wohnhausversion']
 function revision(game,key){
   const n=key==='mapGenerator'?game.mapGenerator?.version:game[key]
   if(n===undefined)return 0
@@ -82,7 +82,7 @@ function revision(game,key){
 
 function components(game){
   // Older v2 manifests predate these optional components.
-  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines','aviation','shoreSites'].includes(key)||game[key]!==undefined)
+  const keys=revisions.filter(key=>!['ballistics','transport','foraging','shipyard','attributes','ward','medicine','faith','scenario','diplomacy','wonders','forts','heroes','siege','navy','stable','contactVision','marchRouting','volley','submarines','aviation','shoreSites','housing'].includes(key)||game[key]!==undefined)
   return Object.fromEntries(keys.map(key=>[key,revision(game,key)]).concat([
     ['orders',1],['cargo',1],['research',1],['ai',1],['timers',1],
   ]))
@@ -635,6 +635,13 @@ export function checkSave(data){
     if(!validSiege(snapshot))throw new IncompatibleSave('Ungültige Belagerungswerkstatt')
     if(!validHeroes(snapshot))throw new IncompatibleSave('Ungültiger Held')
     if(!validForts(snapshot))throw new IncompatibleSave('Ungültige Befestigung')
+    if(snapshot.housing&&(snapshot.scenario||!isGenerated(snapshot.settings)||snapshot.settings.mapSize!==8))
+      throw new IncompatibleSave('Ungültige Wohnhauskarte')
+    for(const e of snapshot.entities??[]){
+      if(e.housing!==(e.type==='house'?snapshot.housing:undefined)||
+        e.housing&&checkSite([],e.owner,e.type,e,snapshot.settings,Infinity,snapshot.aviation,snapshot.wonders,snapshot.housing).error)
+        throw new IncompatibleSave('Ungültiges Wohnhaus')
+    }
     if(!validWonders(snapshot))throw new IncompatibleSave('Ungültiger Wunderstand')
     if(!validImprovements(snapshot))throw new IncompatibleSave('Ungültige Einheitenverbesserung')
     if(!validResearch(snapshot))throw new IncompatibleSave('Ungültiger Forschungsstand')

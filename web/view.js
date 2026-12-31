@@ -348,7 +348,7 @@ export async function view(canvas,map,onRecovered,measure){
       const target=e.type==='siege'?kernel.workshop_next(epoch):standard
       if(!target)continue
       const heritage=wardrobe(state.players[viewer]?.civilization)
-      const key=[heritage,e.type,e.id,e.unit??'',e.level??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,e.hunter?e.hunterLevel??0:-1,target].join(':')
+      const key=[heritage,e.type,e.id,e.unit??'',e.level??0,e.housing??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,e.hunter?e.hunterLevel??0:-1,target].join(':')
       if(preloadSeen.has(key))continue
       preloadSeen.add(key)
       preloadQueue.push({heritage,e:{...e},gear:byId.get(e.unit)?.gear,epoch:target})
@@ -460,6 +460,7 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.type=e.type
         node.userData.unit=e.unit
         node.userData.level=level
+        if(e.housing===1)node.userData.barHeight=constructionDepth(e.type,e.housing)+.4
         if(epoch!==undefined)node.userData.epoch=epoch
         if(e.type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
         node.userData.facing=old?.userData.facing??0
@@ -471,12 +472,12 @@ export async function view(canvas,map,onRecovered,measure){
           e.born>previous.tick&&e.born<=state.tick)beginDeerFall(node,old,state.tick)
         node.userData.id=e.id
         if(generated&&isBuilding(e.type)){
-          const base=supports(e.type,undefined,state.aviation,e.arena)
+          const base=supports(e.type,undefined,state.aviation,e.arena,e.housing)
           node.add(base)
           base.place(generated,node,e)
         }
         if(e.buildLeft){
-          const frame=scaffold(e.type,e.arena)
+          const frame=scaffold(e.type,e.arena,e.housing)
           frame.name='scaffold'
           node.add(frame)
         }
@@ -486,7 +487,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
         if(e.ocean)mark.scale.set(2,kernel.hunter_bow(level)+.35,1)
-        if(e.arena||e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university'||e.type==='granary'||e.type==='farm')mark.scale.setScalar(footprint(e))
+        if(e.arena||e.housing||e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university'||e.type==='granary'||e.type==='farm')mark.scale.setScalar(footprint(e))
         if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(e.type==='tree'||minerals.has(e.type)){
@@ -591,7 +592,7 @@ export async function view(canvas,map,onRecovered,measure){
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
-          child.position.y=child.userData.baseHeight-(e.buildLeft?constructionDepth(e.type)*e.buildLeft/e.buildTotal:0)
+          child.position.y=child.userData.baseHeight-(e.buildLeft?constructionDepth(e.type,e.housing)*e.buildLeft/e.buildTotal:0)
         }
       }else if(e.buildLeft!=null){
         const hall=node.children[0]
@@ -633,7 +634,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       if(fallen)continue
       if(hasRuin(type)&&!planned&&!buildLeft&&hp>0)
-        siteRuins.add({id,type,arena:n.userData.level,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
+        siteRuins.add({id,type,arena:type==='colosseum'?n.userData.level:undefined,housing:type==='house'?n.userData.level:undefined,x:n.position.x,z:n.position.z,facing:isFort(type)?n.userData.facing:undefined})
       if(type==='boat'&&hp>0&&sameSeat&&continuous&&!state.players?.[owner]?.resigned){
         const x=n.userData.boatX,z=n.userData.boatZ
         // With more than two seats a resignation need not end the game.
@@ -692,20 +693,21 @@ export async function view(canvas,map,onRecovered,measure){
       sections.length=0
     }
     const arena=arenaVersion(kind,game.wonders)
+    const housing=kind==='house'?game.housing:undefined
     const ocean=kind==='navalYard'&&game.submarines===4
-    const key=arena||ocean?kind+':continental:'+style:kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
+    const key=arena||housing||ocean?kind+':continental:'+style:kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=specialModel({type:kind,level:0},colors[player],epoch??3,game.aviation,game.submarines)??model({type:kind,owner:player,id:0,arena},undefined,epoch??3)
+      const sample=specialModel({type:kind,level:0},colors[player],epoch??3,game.aviation,game.submarines)??model({type:kind,owner:player,id:0,arena,housing},undefined,epoch??3)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
         n.castShadow=n.receiveShadow=false
         n.renderOrder=2
       })
-      if(generated)sample.add(supports(kind,ghostMaterial,game.aviation,arena))
+      if(generated)sample.add(supports(kind,ghostMaterial,game.aviation,arena,housing))
       const circle=ring.clone()
       circle.material=ghostMaterial
-      circle.scale.setScalar(footprint({type:kind,owner:player,arena}))
+      circle.scale.setScalar(footprint({type:kind,owner:player,arena,housing}))
       if(kind==='airfield'&&game.aviation>=2)markAirfield(circle,game.aviation)
       sample.add(circle)
       if(ocean){
@@ -812,7 +814,7 @@ export async function view(canvas,map,onRecovered,measure){
       basin.visible=!!berth
       if(berth)ghost.worldToLocal(basin.position.set(berth.x,.08,berth.z))
     }
-    const blocked=!!basin&&!basin.visible||!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation,game.wonders).error)||
+    const blocked=!!basin&&!basin.visible||!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation,game.wonders,game.housing).error)||
       Object.entries(metalPrice(game.players[owner],buildPrice(kind,game.players[owner],game.forts))).some(([key,n])=>game.players[owner][key]<n*points.length)
     const limited=kind==='dock'&&!blocked&&lacksMotorBerth(game,sitePoint,owner)
     reportBerth(limited)
@@ -865,7 +867,7 @@ export async function view(canvas,map,onRecovered,measure){
     const hit=sightMode.pick(ray.intersectObjects([...nodes.values()].filter(n=>n.parent),true),limit)??nearbyFigure(limit)
     // A foundation or open practice yard can be empty under the cursor.
     const yard=!hit&&point&&game?.entities.find(e=>
-      (e.buildLeft||e.type==='airfield'||e.type==='archery'||e.type==='stable'||e.type==='siege'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<1.6)
+      (e.buildLeft||e.housing||e.type==='airfield'||e.type==='archery'||e.type==='stable'||e.type==='siege'||e.type==='university'||e.type==='hospital'||e.type==='temple')&&Math.hypot(point.x-e.x,point.z-e.z)<(e.housing?footprint(e):1.6))
     // The individual fish surface between ripples. Use the complete
     // shoal footprint on the actual water plane for reliable targeting.
     let shoal

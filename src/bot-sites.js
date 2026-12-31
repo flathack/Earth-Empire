@@ -16,7 +16,7 @@ const dockRadius=footprint({type:'dock',owner:0})
 // Use only the filtered snapshot. Recheck candidates in priority order with
 // the same terrain and footprint rules used by player construction.
 function open(view,owner,kind,x,z){
-  return visionAt(view,x,z)==='2'&&!checkSite(view.entities,owner,kind,{x,z},view.settings,Infinity,view.aviation).error
+  return visionAt(view,x,z)==='2'&&!checkSite(view.entities,owner,kind,{x,z},view.settings,Infinity,view.aviation,view.wonders,view.housing).error
 }
 
 export function siteFor(town,view,reserved,dock){

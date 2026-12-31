@@ -1,7 +1,7 @@
 //! Continuous terrain for new scenarios. Existing river and plains saves keep
 //! their original generators. Horizontal coordinates and heights are metres.
 mod arena;
-pub use arena::arena_radius;
+pub use arena::{arena_radius, housing_radius};
 pub mod expedition;
 pub mod fields;
 pub mod fleet;
@@ -516,6 +516,10 @@ pub(crate) mod wasm {
                 })
             })
         })
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_house(x: f64, z: f64) -> bool {
+        ACTIVE.with_borrow(|t| t.as_ref().is_some_and(|t| t.house([x, z])))
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_arena(x: f64, z: f64) -> bool {

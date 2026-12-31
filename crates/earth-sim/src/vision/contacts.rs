@@ -54,13 +54,19 @@ impl Contacts {
             }
         }
     }
-    // A scout can see the edge of a continental arena while its centre is
+    // A scout can see the edge of a continental building while its centre is
     // in the neighbouring bucket. Never expand sight for surrounding units.
-    pub fn sees_arena(&self, x: f64, z: f64) -> bool {
+    pub fn sees_site(&self, x: f64, z: f64, arena: bool, house: bool) -> bool {
+        let radius = if arena {
+            crate::terrain::arena_radius()
+        } else if house {
+            crate::terrain::housing_radius()
+        } else {
+            return self.sees(x, z);
+        } as u32;
         let Some((col, row)) = cell(x, z, self.width) else {
             return false;
         };
-        let radius = crate::terrain::arena_radius() as u32;
         let pad = (radius as usize * SIDE).div_ceil(self.width as usize);
         (row.saturating_sub(pad)..=(row + pad).min(SIDE - 1)).any(|j| {
             (col.saturating_sub(pad)..=(col + pad).min(SIDE - 1)).any(|i| {
@@ -88,8 +94,11 @@ mod tests {
         let mut c = Contacts::default();
         c.reset(2048);
         c.add(-13., 0., 12, None);
-        assert!(c.sees_arena(11., 0.));
-        assert!(!c.sees_arena(11.001, 0.));
+        assert!(c.sees_site(11., 0., true, false));
+        assert!(!c.sees_site(11.001, 0., true, false));
+        assert!(c.sees_site(3., 0., false, true));
+        assert!(!c.sees_site(3.001, 0., false, true));
+        assert!(!c.sees_site(3., 0., false, false));
         assert!(!c.sees(11., 0.));
     }
     #[test]

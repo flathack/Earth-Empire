@@ -66,7 +66,7 @@ export function contactIndex(){
     for(let i=slots.size;i<entities.length;i++){
       const e=entities[i]
       slots.set(e,i)
-      kernel.march_insert(e.x,e.z,footprint(e),e.owner,e.id)
+      kernel.march_insert(e.x,e.z,footprint(e),e.owner,e.id,e.housing===1)
     }
   }
   function moved(e){

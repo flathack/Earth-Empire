@@ -36,6 +36,7 @@ pub enum Component {
     Submarines,
     Aviation,
     ShoreSites,
+    Housing,
 }
 
 impl Component {
@@ -102,6 +103,7 @@ mod tests {
             Component::Submarines,
             Component::Aviation,
             Component::ShoreSites,
+            Component::Housing,
         ] {
             assert!(component.compatible(None, None));
             assert!(component.compatible(Some(1), Some(1)));

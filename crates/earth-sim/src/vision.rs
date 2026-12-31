@@ -127,15 +127,16 @@ mod wasm {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn shore_visible(x: f64, z: f64, width: u32, exact: bool, arena: bool) -> bool {
+    pub extern "C" fn shore_visible(
+        x: f64,
+        z: f64,
+        width: u32,
+        exact: bool,
+        arena: bool,
+        house: bool,
+    ) -> bool {
         if exact {
-            SHORE_CONTACTS.with_borrow(|c| {
-                if arena {
-                    c.sees_arena(x, z)
-                } else {
-                    c.sees(x, z)
-                }
-            })
+            SHORE_CONTACTS.with_borrow(|c| c.sees_site(x, z, arena, house))
         } else {
             SHORE_MASK.with_borrow(|m| m.get(vision_index(x, z, width)) == Some(&VISIBLE))
         }
@@ -174,16 +175,11 @@ mod wasm {
         memory: bool,
         explored: bool,
         arena: bool,
+        house: bool,
     ) -> u8 {
         let level = if own || planned {
             UNKNOWN
-        } else if CONTACTS.with_borrow(|c| {
-            if arena {
-                c.sees_arena(x, z)
-            } else {
-                c.sees(x, z)
-            }
-        }) {
+        } else if CONTACTS.with_borrow(|c| c.sees_site(x, z, arena, house)) {
             VISIBLE
         } else if memory && explored {
             EXPLORED

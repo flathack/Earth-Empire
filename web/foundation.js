@@ -6,14 +6,16 @@ import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.j
 
 // Visual supports only. Keep the simulation's continuous hit and collision
 // footprint intact. Local -Z points towards the launch on a generated shore.
-export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3,arena){
+export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3,arena,housing){
   const strip=extended&&runwayDimensions(aviation)
   const dock=isShoreBuilding(type),exit=dock&&landing(settings,x,z)
   const angle=exit?Math.atan2(x-exit.x,z-exit.z):extended?yaw:0
   const s=Math.sin(angle),c=Math.cos(angle)
   const ground=(u,v)=>terrainHeight(settings,x+c*u+s*v,z-s*u+c*v)
-  const radius=footprint({type,owner:0,arena})
-  const side=dock?1.44:type==='house'?1.29:radius
+  const radius=footprint({type,owner:0,arena,housing})
+  // Keep the square masonry corners and the front stairs inside the
+  // new 4 m circle. The walls occupy 4.8 by 4 m before the porch.
+  const side=dock?1.44:type==='house'?(housing===1?2.64:1.29):radius
   const back=dock?-2.45:-side,front=dock?1.8:side
   // Bound both the continuous surface and the triangles that the camera
   // sees. A triangle cannot rise above its highest vertex. Include the
@@ -45,7 +47,7 @@ block.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(block.a
 const plinth=new T.CylinderGeometry(1,1,1,32)
 plinth.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(plinth.attributes.position.count*3).fill(1),3))
 const transform=new T.Object3D(),tint=new T.Color()
-export function supports(type,preview,aviation,arena){
+export function supports(type,preview,aviation,arena,housing){
   const extended=type==='airfield'&&aviation>=2
   const dock=isShoreBuilding(type)
   const aspect=type==='colosseum'?arenaAspect:1
@@ -91,13 +93,14 @@ export function supports(type,preview,aviation,arena){
     beam(0,-.04,0,2*r+.04,.082,2*r+.04,0xa89b80)
     if(type==='house'){
       // A shared stair covers both mirrored doorway variants.
-      const rise=level-ground(0,r+.82)
-      const steps=Math.min(5,Math.ceil(rise/.19))
+      const large=housing===1,half=large?1.5:.7,tread=large?.26:.18
+      const landing=level+(large?.14:0),rise=landing-ground(0,r+(large?1.04:.82))
+      const steps=large?Math.min(4,Math.ceil(rise/.19)-1):Math.min(5,Math.ceil(rise/.19))
       for(let i=0;i<steps;i++){
-        const z=r+.09+i*.18
-        const base=Math.min(ground(-.7,z),ground(.7,z),ground(0,z))-.22
-        const top=Math.max(level-rise*(i+1)/(steps+1),ground(0,z)+.04)
-        if(top<level&&top>base)beam(0,(top+base)/2-level,z,1.4,top-base,.185,0x998770)
+        const z=r+tread/2+i*tread
+        const base=Math.min(ground(-half,z),ground(half,z),ground(0,z))-.22
+        const top=Math.max(landing-rise*(i+1)/(steps+1),ground(0,z)+.04)
+        if(top<landing&&top>base)beam(0,(top+base)/2-level,z,2*half,top-base,tread+.005,0x998770)
       }
     }
   }
@@ -127,7 +130,7 @@ export function supports(type,preview,aviation,arena){
   mesh.place=(settings,node,point)=>{
     const yaw=point.runway?.yaw??0
     if(!plan||point.x!==plan.x||point.z!==plan.z||extended&&plan.angle!==yaw){
-      plan=foundationPlan(settings,type,point.x,point.z,extended,yaw,aviation,arena)
+      plan=foundationPlan(settings,type,point.x,point.z,extended,yaw,aviation,arena,housing)
       mesh.count=0
       if(dock)timber(plan)
       else masonry(plan)

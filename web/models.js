@@ -66,7 +66,7 @@ export async function models(benchmark=false){
     if(e.type==='soldier'&&gear==='siege-tower')return siegeTowerModel(e.unit,colors[e.owner])
     if(e.type==='soldier'&&gear==='ram')return ramModel(e.unit,colors[e.owner])
     if(e.type==='university')return universityModel(colors[e.owner],epoch)
-    if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch)
+    if(e.type==='house')return houseModel(colors[e.owner],e.id,epoch,e.housing)
     if(e.type==='settlement'||e.type==='capital')return civicModel(e.type,house,colors[e.owner],epoch)
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type,epoch)
     if(e.type==='town'||e.type==='barracks'||e.type==='archery'){

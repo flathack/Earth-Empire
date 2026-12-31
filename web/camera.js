@@ -6,14 +6,15 @@ const clearance={
   airfield:[3.2,5.4],navalYard:[2.6,5],town:[3.4,6],capital:[3.6,7],barracks:[2,3.55],archery:[2.3,3.8],stable:[2,4.2],siege:[2,5.2],university:[2,5.95],hospital:[2,4.7],temple:[2,5.75],
   granary:[1.65,4.9],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
 }
-export const constructionDepth=type=>type==='granary'||type==='hospital'||type==='temple'?clearance[type][1]:3.25
+const largeHouse=[4,4.6]
+export const constructionDepth=(type,housing)=>type==='house'&&housing===1?largeHouse[1]:type==='granary'||type==='hospital'||type==='temple'?clearance[type][1]:3.25
 
 export function cameraPitch(center,distance,s,c,entities){
   const base=.25+Math.min(distance/65,.84)
   if(distance>=27)return base
   let pitch=base
   for(const e of entities){
-    const bounds=clearance[e.type]
+    const bounds=e.type==='house'&&e.housing===1?largeHouse:clearance[e.type]
     if(!bounds||e.planned)continue
     const [radius,height]=bounds
     const x=e.x-center.x,z=e.z-center.z

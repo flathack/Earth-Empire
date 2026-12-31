@@ -6,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const cache=new Map()
 const mat=new T.MeshStandardMaterial({roughness:.91,vertexColors:true})
 const up=new T.Vector3(0,1,0)
-function frame(radius,high){
+function frame(radius,high,home=false){
   const parts=[]
   function beam(a,b,size,color,flat=false){
     const from=new T.Vector3(...a),to=new T.Vector3(...b)
@@ -20,7 +20,7 @@ function frame(radius,high){
     geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     parts.push(geometry)
   }
-  const r=radius*.79
+  const r=home?2.62:radius*.79
   if(radius===12){
     const point=(i,y)=>[11.78*Math.sin(i*Math.PI/16),y,11.78*arenaAspect*Math.cos(i*Math.PI/16)]
     for(let i=0;i<32;i++){
@@ -31,14 +31,19 @@ function frame(radius,high){
       if(high)beam(point(i,.2),point(i+1,3.75),.057,0x81532c)
     }
   }else for(const s of [-1,1]){
-    for(const x of [-r,0,r]){
+    // Leave both mirrored front entrances free throughout construction.
+    const porch=home&&s>0
+    for(const x of porch?[-r,-1.65,1.65,r]:[-r,0,r]){
       const h=high?2.16+x*.055:.62+.05*s*x
       beam([x,0,s*r],[x+.03,h,s*r],.064,0x765034)
       beam([x-.005,h-.19,s*r],[x,h-.1,s*r],.078,0xc0a37b)
     }
-    beam([-r-.1,high?1.87:.25,s*r],[r+.1,high?1.88:.26,s*r],.059,0x946335)
+    const spans=porch?[[-r-.1,-1.65],[1.65,r+.1]]:[[-r-.1,r+.1]]
+    for(const [left,right] of spans){
+      beam([left,high?1.87:.25,s*r],[right,high?1.88:.26,s*r],.059,0x946335)
+      if(high)beam([left+.1,.15,s*(r+.05)],[right-.1,1.90,s*(r+.05)],.046,0x81532c)
+    }
     if(high){
-      beam([-r,.15,s*(r+.05)],[r,1.90,s*(r+.05)],.046,0x81532c)
       beam([s*r,1.9,-r],[s*r,1.9,r],.068,0x91663f)
     }else{
       beam([s*r,.2,-r],[s*r,.21,r],.055,0x94683a)
@@ -50,20 +55,15 @@ function frame(radius,high){
   return mesh
 }
 import {isWonder,arenaAspect} from './wonders.js'
-export function scaffold(type,arena){
-  if(type==='colosseum'&&arena===2){
-    if(!cache.has('arena')){
-      const frameGroup=new T.Group()
-      frameGroup.add(frame(12,false),frame(12,true))
-      cache.set('arena',frameGroup)
-    }
-    return cache.get('arena').clone()
-  }
-  const r=type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
-  if(!cache.has(r)){
+export function scaffold(type,arena,housing){
+  const home=type==='house'&&housing===1
+  const continental=type==='colosseum'&&arena===2
+  const r=home?4:continental?12:type==='wall'?.7:type==='tower'||type==='gate'?1.25:isWonder(type)?4:type==='settlement'?2.9:type==='farm'||type==='granary'||type==='house'?1.65:2
+  const key=home?'house':r
+  if(!cache.has(key)){
     const group=new T.Group()
-    group.add(frame(r,false),frame(r,true))
-    cache.set(r,group)
+    group.add(frame(r,false,home),frame(r,true,home))
+    cache.set(key,group)
   }
-  return cache.get(r).clone()
+  return cache.get(key).clone()
 }

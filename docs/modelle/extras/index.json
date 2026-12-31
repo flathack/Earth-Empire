@@ -1222,6 +1222,19 @@
     "triangles": 5300
   },
   {
+    "id": "ruin-house-continental",
+    "de": "Ruine · Wohnhaus · Kontinental",
+    "group": "Ruinen",
+    "epoch": "I–XV",
+    "source": "web/ruins.js",
+    "dimensions": [
+      6.444,
+      2.049,
+      5.246
+    ],
+    "triangles": 432
+  },
+  {
     "id": "wreck-fishing-0",
     "de": "Wrack · Fischerboot 0",
     "group": "Wracks",

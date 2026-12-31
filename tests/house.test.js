@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3} from 'three'
+import {Box3,Raycaster,Vector3} from 'three'
 import {houseModel} from '../web/house.js'
 
 test('three house variants stay grounded inside the 1.65 metre footprint',()=>{
@@ -50,5 +50,48 @@ test('the seven front door boards span an adult-sized opening in each era',()=>{
     assert.equal(new Set(xs).size,14)
     assert.ok(Math.max(...xs)-Math.min(...xs)>.82)
     assert.ok(Math.max(...ys)-Math.min(...ys)>2)
+  }
+})
+
+test('continental houses fit a dwelling, door and landing inside the four metre site',()=>{
+  const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-5,actual+' vs '+expected)
+  const team=0x4398cc
+  for(const epoch of [3,6,9,12])for(const id of [0,1,2]){
+    const home=houseModel(team,id,epoch,1)
+    home.updateMatrixWorld()
+    const hit=(origin,direction)=>new Raycaster(new Vector3(...origin),new Vector3(...direction))
+      .intersectObject(home)[0].point
+    // Measure the usable room between the inner faces, at bed and head height.
+    for(const y of [.5,1.9])for(const sign of [-1,1]){
+      close(hit([0,y,0],[sign,0,0]).x,sign*2.2)
+      close(hit([0,y,0],[0,0,sign]).z,sign*1.8)
+    }
+    const door=id===1?.92:-.92
+    for(const dx of [-.54,0,.54]){
+      close(hit([door+dx,1,2.61],[0,-1,0]).y,.14)
+      assert.equal(new Raycaster(new Vector3(door+dx,1,2.61),new Vector3(0,1,0),0,1.24).intersectObject(home).length,0)
+    }
+    const boards=home.getObjectByName('wood').geometry.attributes.position
+    const xs=[],ys=[]
+    for(let i=0;i<boards.count;i++)if(Math.abs(boards.getZ(i)-2.062)<1e-5){
+      xs.push(boards.getX(i))
+      ys.push(boards.getY(i))
+    }
+    assert.equal(new Set(xs).size,14)
+    close(Math.max(...xs),door+.417)
+    close(Math.min(...xs),door-.417)
+    close(Math.max(...ys),2.158)
+    close(Math.min(...ys),.14)
+    for(const mesh of home.children){
+      const {position,normal,uv}=mesh.geometry.attributes
+      assert.ok(uv.array.every(Number.isFinite)&&normal.array.every(Number.isFinite))
+      for(let i=0;i<position.count;i++)
+        assert.ok(Math.hypot(position.getX(i),position.getZ(i))<=4)
+    }
+    const timber=node=>node.getObjectByName('wood').geometry.attributes
+    const other=houseModel(0xdd7755,id,epoch,1)
+    assert.equal(timber(home).position,timber(other).position)
+    assert.notDeepEqual(timber(home).color.array,timber(other).color.array)
+    assert.notEqual(timber(home).position,timber(houseModel(team,id,epoch)).position)
   }
 })

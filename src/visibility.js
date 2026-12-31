@@ -23,7 +23,7 @@ export function visionAt(view,x,z){
 function access(vision,e,width,own=false,memory=false,exact=false){
   if(exact){
     const explored=memory&&vision[kernel.vision_index(e.x,e.z,width)]!=='0'
-    return kernel.sight_access(e.x,e.z,own,!!e.planned,memory,explored,e.arena===2)
+    return kernel.sight_access(e.x,e.z,own,!!e.planned,memory,explored,e.arena===2,e.housing===1)
   }
   const level=vision.charCodeAt(kernel.vision_index(e.x,e.z,width))
   return kernel.vision_access(level,own,!!e.planned,memory)
@@ -33,7 +33,7 @@ const visible = (vision,entity,width,exact) => access(vision,entity,width,false,
 
 export function seesContact(observer,target,extra=0,settings,forts,revision){
   const covers=revision===1?kernel.vision_distance:kernel.vision_covers
-  const sight=entitySight(observer,extra,forts)+(target.arena===2?kernel.arena_radius():0)
+  const sight=entitySight(observer,extra,forts)+(target.arena===2?kernel.arena_radius():target.housing===1?kernel.housing_radius():0)
   return !target.planned&&(!target.hunter||detectsHunter(observer,target,sight))&&
     !!covers(observer.x,observer.z,target.x,target.z,sight,worldSize(settings))
 }
@@ -92,7 +92,7 @@ function mask(game,player,entities,old,revealMap,sight,width,fog){
   return Buffer.from(kernel.memory.buffer,ptr,size*size).toString('ascii')
 }
 
-function sighting({ ocean,arena, runway, burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, hunter, hunterLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
+function sighting({ ocean,arena,housing, runway, burning, affliction, shaken, id, type, transport, warRaft, frigateLevel, hunter, hunterLevel, owner, x, z, hp, maxHp, buildLeft, buildTotal, unit, facing, born }) {
   // Explicit public fields prevent production, destinations and cargo leaking.
   const publicState={ id, type, owner, x, z, hp, maxHp }
   // Match the JSON save format even for contacts remembered across reloads.
@@ -109,6 +109,7 @@ function sighting({ ocean,arena, runway, burning, affliction, shaken, id, type, 
   if(unit!==undefined)publicState.unit=unit
   if(born!==undefined)publicState.born=born
   if(arena)publicState.arena=arena
+  if(housing)publicState.housing=housing
   if(runway)publicState.runway={...runway}
   if(facing!==undefined)publicState.facing=facing
   return publicState
@@ -276,6 +277,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     ...(game.contactVision?{contactVision:game.contactVision}:{}),
     ...(game.aviation>=2&&role!=='closed'?flightView(game,player,spectator,e=>visible(vision,e,width,exact)):{}),
     ...(game.aviation?{aviation:game.aviation}:{}),
+    ...(game.housing?{housing:game.housing}:{}),
     ...(game.shoreSites?{shoreSites:game.shoreSites}:{}),
     ...(game.submarines?{submarines:game.submarines}:{}),
     ...(game.navy?{navy:game.navy}:{}),

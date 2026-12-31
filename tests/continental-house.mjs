@@ -1,0 +1,149 @@
+import {gunzipSync} from 'node:zlib'
+import {chromium} from 'playwright'
+import {mkdir} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import {terrainHeight} from '../web/terrain-rules.js'
+
+// Build two neighbouring continental houses by mouse in a real two-player
+// room. The second click first hits the enlarged footprint of the first.
+const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
+const profile=process.env.PROFILE||'EE'
+const room='house-'+profile+'-'+Date.now()
+const url=origin+'/?room='+room+'&profile='+profile+'&stock=deathmatch&speed=2&count=2&frameProbe=1&mapType=generated&terrainKind=3&mapSize=8&startEpoch=3&seed=42'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
+  ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
+  ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+const errors=[],orders=[],rejected=[]
+const houses=g=>g.entities.filter(e=>e.type==='house'&&e.owner===0)
+async function wait(fn,label){
+  const deadline=Date.now()+60000
+  while(!fn()){
+    assert.deepEqual(errors,[])
+    if(Date.now()>deadline)throw Error('Timeout '+label+' '+JSON.stringify({orders,rejected}))
+    await new Promise(resolve=>setTimeout(resolve,100))
+  }
+}
+async function join(){
+  const page=await browser.newPage({viewport:{width:1920,height:1080}})
+  const client={page}
+  page.on('pageerror',err=>errors.push(err.message))
+  page.on('websocket',socket=>{
+    client.socket=socket
+    socket.on('framereceived',({payload})=>{
+      const packet=JSON.parse(typeof payload==='string'?payload:gunzipSync(payload).toString())
+      if(packet.type==='error')(packet.message==='occupied'?rejected:errors).push(packet.message)
+      if(packet.type==='state'&&client.socket===socket){client.game=packet.game;client.source=socket}
+    })
+    socket.on('framesent',({payload})=>{
+      const {cmd}=JSON.parse(payload)
+      if(cmd?.type==='build')orders.push(cmd)
+    })
+  })
+  await page.goto(url)
+  await wait(()=>client.game?.tick>0,'first state')
+  assert.equal(client.game.housing,1)
+  return client
+}
+try{
+  await mkdir('build/continental',{recursive:true})
+  const host=await join(),guest=await join(),{page}=host
+  await page.bringToFront()
+  const snap=name=>page.screenshot({path:'build/continental/'+profile+'-house-'+name+'.jpg',quality:94})
+  await page.locator('#idle').click()
+  for(let i=0;i<3;i++)await page.locator('#idle').click({modifiers:['Shift']})
+  await page.locator('button[data-command="house"]').click()
+  await page.mouse.move(960,535)
+  await page.mouse.wheel(0,700)
+  await page.waitForTimeout(500)
+  const {settings}=host.game
+  const project=points=>page.evaluate(async points=>{
+    const {Scene,Vector3}=await import('three')
+    const old=Scene.prototype.onAfterRender
+    return new Promise(resolve=>{
+      Scene.prototype.onAfterRender=function(renderer,scene,camera){
+        old.call(this,renderer,scene,camera)
+        if(renderer.getRenderTarget()||!camera.isPerspectiveCamera)return
+        Scene.prototype.onAfterRender=old
+        resolve(points.map(p=>{
+          const v=new Vector3(...p).project(camera)
+          return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2]
+        }))
+      }
+    })
+  },points)
+  const at=(x,z)=>project([[x,terrainHeight(settings,x,z),z]]).then(([p])=>p)
+  // Choose free sites from the player's own view with the shared Rust check.
+  const {checkSite}=await import('../web/construction.js')
+  const check=(x,z)=>{
+    const g=host.game
+    return checkSite(g.entities,0,'house',{x,z},g.settings,Infinity,g.aviation,g.wonders,g.housing).error
+  }
+  const inside=([u,v])=>u>250&&u<1670&&v>160&&v<760
+  const town=host.game.entities.find(e=>e.type==='town'||e.type==='settlement'||e.type==='capital')??host.game.entities.find(e=>e.owner===0)
+  // Leave room for the 35 cm between a projected pixel and its ground point.
+  const free=(x,z)=>[[0,0],[.4,0],[-.4,0],[0,.4],[0,-.4]].every(([u,v])=>!check(x+u,z+v))
+  async function pick(){
+    for(let r=9;r<40;r+=1.5)for(let i=0;i<24;i++){
+      const x=town.x+r*Math.cos(i*Math.PI/12)+.137,z=town.z+r*Math.sin(i*Math.PI/12)+.291
+      if(free(x,z)&&inside(await at(x,z)))return [x,z]
+    }
+    throw Error('no free site in view')
+  }
+  const [x,z]=await pick()
+  const start=await at(x,z)
+  await page.mouse.move(...start)
+  await page.waitForTimeout(300)
+  await snap('preview')
+  await page.mouse.click(...start)
+  await wait(()=>houses(host.game).length===1,'foundation')
+  const site=houses(host.game)[0]
+  assert.equal(site.housing,1)
+  assert.ok(Math.hypot(site.x-x,site.z-z)<.35,JSON.stringify([site.x,site.z,x,z]))
+  assert.ok(site.x%1!==0&&site.z%1!==0,'site snapped to a grid')
+  await snap('foundation')
+  // Six metres apart leaves a gap only for the old 1.65 m radius.
+  assert.equal(check(site.x+6,site.z),'occupied')
+  const build=page.locator('button[data-command="house"]')
+  if(await build.isVisible())await build.click()
+  const near=await at(site.x+6,site.z)
+  await page.mouse.move(...near)
+  await page.waitForTimeout(300)
+  await snap('blocked')
+  const wood=host.game.players[0].wood
+  await page.mouse.click(...near)
+  // The client paints the preview red. The server has the final say.
+  await wait(()=>rejected.length===1,'server rejection')
+  await page.waitForTimeout(300)
+  assert.equal(houses(host.game).length,1)
+  assert.equal(host.game.players[0].wood,wood)
+  if(await build.isVisible())await build.click()
+  const second=await at(...await pick())
+  await page.mouse.move(...second)
+  await page.waitForTimeout(300)
+  await page.mouse.click(...second)
+  await wait(()=>houses(host.game).length===2,'second foundation')
+  assert.equal(rejected.length,1)
+  await wait(()=>houses(host.game).every(e=>!e.buildLeft),'construction')
+  assert.ok(houses(host.game).every(e=>e.housing===1))
+  assert.equal(guest.game.entities.filter(e=>e.type==='house').length,0,'fog leaked a house')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
+  await snap('complete')
+  const fps=await page.locator('#world').evaluate(canvas=>new Promise(resolve=>{
+    let frames=0
+    const begin=performance.now()
+    canvas.addEventListener('earth-render',function frame(){
+      if(++frames<90)return
+      canvas.removeEventListener('earth-render',frame)
+      resolve(90000/(performance.now()-begin))
+    })
+  }))
+  console.log('Full HD',fps.toFixed(1),'FPS')
+  const {tick}=host.game,ids=houses(host.game).map(e=>e.id),previous=host.source
+  await page.reload()
+  await wait(()=>host.source!==previous&&host.game.tick>tick,'reconnect')
+  assert.equal(host.game.housing,1)
+  assert.deepEqual(houses(host.game).map(e=>[e.id,e.housing]),ids.map(id=>[id,1]))
+  assert.deepEqual(errors,[])
+  console.log(browser.version(),room,'free placement, spacing, fog and reconnect passed',orders)
+}finally{await browser.close()}

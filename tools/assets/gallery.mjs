@@ -19,6 +19,8 @@ const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwur
 const purpose=r=>{
   if(r.glb)return ''
   if(r.id==='ruin-colosseum-continental')return 'Ruine der Kontinentalarena. Bruchstücke am ovalen Grundriss mit Bauradius '+footprint({type:'colosseum',arena:2})+' m ausrichten. Stufen und Reste der Arkaden getrennt liefern.'
+  if(r.id==='ruin-house-continental')return 'Ruine des Kontinentalhauses. Bruchstücke innerhalb des Bauradius von '+footprint({type:'house',housing:1})+' m anordnen. Mauerreste, Balken und Schutt getrennt liefern.'
+  if(r.housing===1)return 'Kontinentalhaus mit Bauradius '+footprint({type:r.base,housing:1})+' m. Außenwände 4,80 × 4 m, Wandstärke 20 cm. Türblatt 0,834 × 2,018 m. Eingang, Stufen und Dachüberstände freihalten.'
   if(r.arena===2){
     const radius=footprint({type:r.base,arena:r.arena})
     assert.ok(r.dimensions[0]>1.9*radius&&r.dimensions[0]<=2*radius&&Math.abs(r.dimensions[2]/r.dimensions[0]-.81)<.01,r.id)

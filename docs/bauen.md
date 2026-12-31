@@ -232,6 +232,7 @@ Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Än
 | Geprüftes Modell | Maß nach dem Einpassen |
 | --- | --- |
 | Wohnhaus, drei Varianten in vier Baustilen | Türblatt 0,83 m breit und 2,02 m hoch |
+| [Wohnhaus auf Kontinentalkarten](#wohnhaus-auf-kontinentalkarten), drei Varianten in vier Baustilen | Außenwände 4,80 × 4,00 m, Innenraum 4,40 × 3,60 m, gleiches Türblatt |
 | Stadtzentrum, Kaserne und Schießplatz | Unterkante des Querbalkens über 2,10 m, freie Breite mindestens 0,90 m |
 | [Flugplatz](bilder/massstab-hangar.jpg), beide Baustile | Turmtür 0,88 × 2,06 m, Hangarschiene rund 2,49 m über dem Boden |
 | [Marinewerft](bilder/werft-nachher.jpg), beide Baustile | Rolltor 1,12 × 2,16 m ab Kaideck, über 2,20 m Kopffreiheit über den Schienen |
@@ -289,7 +290,7 @@ Der Geometrietest prüft beide Baustile auf beiden Ufern bei 18 Abständen zum F
 
 Auf der Kontinentalebene mit Seed 42 prüft `tests/generated-match.test.js` für acht Spieler in EE und AoC freie Haus- und Flugplatzpositionen jenseits der alten Grenze. Mit zusätzlichem Holz und Stein setzt der Test anschließend je Startplatz mindestens 16 weitere Hausfundamente auf zwei Seiten einer freien Trasse. Die inneren Hausmittelpunkte liegen 12 m auseinander. Alle früheren Fundamente bleiben stehen. Damit sind mindestens 136 Häuser und acht Flugplätze gleichzeitig platziert. Das prüft Baufläche unter den aktuellen Regeln. Bauzeit, Straßennutzung und vollständige Stadtentwicklung sind nicht Teil der Messung.
 
-Im [Nahbild aus 8 m](bilder/wohnviertel-nah.jpg) und in der [Übersicht aus 21 m](bilder/wohnviertel-fern.jpg) misst der Browsertest dasselbe Türblatt nach allen Skalierungen mit 0,834 × 2,018 m. Die vier Bürger messen je nach Haltung 1,644 bis 1,853 m. Der Wandkörper des Hauses in `web/house.js` hat jedoch mit 1,914 × 1,54 m nur 2,95 m² Außenfläche im Grundriss. [#476](https://github.com/flathack/Earth-Empire/issues/476) verfolgt die Vergrößerung des Hauses einschließlich Baufläche. Chromium mit Vulkan auf einer RTX 5070 Ti erreichte bei 1.920 × 1.080 Pixeln 62 und 61 FPS in der kleinen Vergleichsszene.
+Im [Nahbild aus 8 m](bilder/wohnviertel-nah.jpg) und in der [Übersicht aus 21 m](bilder/wohnviertel-fern.jpg) misst der Browsertest dasselbe Türblatt nach allen Skalierungen mit 0,834 × 2,018 m. Die vier Bürger messen je nach Haltung 1,644 bis 1,853 m. Der Wandkörper des Hauses in `web/house.js` hat jedoch mit 1,914 × 1,54 m nur 2,95 m² Außenfläche im Grundriss. Neue Kontinentalpartien verwenden deshalb das [größere Wohnhaus](#wohnhaus-auf-kontinentalkarten). Chromium mit Vulkan auf einer RTX 5070 Ti erreichte bei 1.920 × 1.080 Pixeln 62 und 61 FPS in der kleinen Vergleichsszene.
 
 Auf der Mittelmeerkarte prüft `MAP_SIZE=default` mit `tests/generated-match.mjs` zwei Browser, Forschung und Wiederbeitritt. Mit `FOREST_SIZE=8` und `tests/forest-large-live.mjs` erreichte die Beobachteransicht bei gleicher Hardware und Auflösung 60,3 FPS am Hain und 56,6 FPS in der Übersicht mit 7.225 gezeichneten von 8.560 Bäumen. Das ist eine Landschaftsmessung ohne große Schlacht.
 
@@ -335,6 +336,32 @@ EARTH_URL=http://127.0.0.1:8081 SCALE_ARENA=3 node tests/settlement-scale.mjs
 ```
 
 Der [Bautest](../tests/continental-arena.mjs) platziert das Gebäude frei mit vier Bürgern und prüft [Fertigstellung](bilder/arena-partie.jpg), Kriegsnebel des zweiten Spielers und Wiederverbindung. Für die Vergleichsszene die Epochen 3, 6, 9 oder 12 einsetzen. In Chromium 151 mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080 erreichte diese Szene 60–61 FPS über jeweils 60 Bildintervalle, bei parallelen Tests 39–60 FPS. Die beiden parallelen Multiplayerläufe lieferten 40,7 und 60,7 FPS über 90 Bilder. Aus diesen Messungen lässt sich die Bildrate großer Schlachten nicht ableiten.
+
+## Wohnhaus auf Kontinentalkarten
+
+Neue freie Partien mit 2.048 m Kantenlänge verwenden `housing:1`. Das [Haus neben vier Bürgern](bilder/wohnhaus-kontinental-nah.jpg) ist ein eigener Entwurf mit einem Raum.
+
+| Maß | Bisher | Kontinental |
+| --- | ---: | ---: |
+| Außenwände | 1,91 × 1,54 m | 4,80 × 4,00 m |
+| Nutzbare Innenfläche | unter 2,95 m² | 15,84 m² (4,40 × 3,60 m) |
+| Türblatt | 0,834 × 2,018 m | 0,834 × 2,018 m |
+| Bauradius | 1,65 m | 4 m |
+
+Die Wände sind 20 cm dick. Rechnerisch belegen vier Schlafplätze zu je 0,90 × 2,00 m 7,20 m². Für Herd, Vorräte und Wege bleiben 8,64 m². Das ist eine Begründung der Raumgröße. Der Innenraum ist nicht möbliert, die Tür bleibt geschlossen und Einheiten betreten das Haus nicht. Dach, Fenster, Vorplatz und Stufen sind eigenständig bemessen und nicht aus dem kleinen Modell hochskaliert. Ab Epoche XII trägt das Haus ein [Flachdach mit Solarmodulen](bilder/wohnhaus-kontinental-modern.jpg).
+
+**Platzierung.** Der Baupunkt bleibt frei wählbar. [Vorschau](bilder/wohnhaus-kontinental-vorschau.jpg) und Server verwenden dieselbe [Rust-Prüfung](../crates/earth-sim/src/terrain/arena.rs) für Kartenrand, Ufer und Gefälle. Zulässig sind höchstens 80 cm Höhenunterschied unter dem Baukreis. Zwei Häuser brauchen mindestens 8,25 m Abstand zwischen den Mittelpunkten. Wegfindung, Angriffe und Sicht verwenden denselben Radius. Ein Gegner sieht das Haus, sobald sein Sichtkreis den Bauradius erreicht. Einheiten dahinter bleiben verborgen. Kosten, Bauzeit, Trefferpunkte und Bevölkerungsplätze sind unverändert.
+
+**Spielstände.** Jedes neue Haus trägt `housing:1`. Der Server prüft beim Laden die Übereinstimmung mit Karte, Spielversion und Gelände. Frühere Kontinentalpartien, kleinere Karten und Szenarien behalten das kleine Haus mit 1,65 m Radius. Ihre Replays bleiben gleich.
+
+**Prüfung.** [Geometrietests](../tests/house.test.js) messen in allen zwölf Varianten Innenraum, Türblatt, Podest und Bauradius. [Simulationstests](../tests/generated-match.test.js) behandeln Sicht, Zielwahl, Fundament, Spielstand und Replay in alter und neuer Version. Dort passen je Startplatz weiterhin mindestens 16 zusätzliche Häuser und ein Flugplatz auf die Ebene mit Seed 42. Bei laufendem Docker-Server aus dem Projektordner:
+
+```sh
+EARTH_URL=http://127.0.0.1:8081 PROFILE=EE node tests/continental-house.mjs
+EARTH_URL=http://127.0.0.1:8081 SCALE_HOUSE=3 node tests/settlement-scale.mjs
+```
+
+Der [Bautest](../tests/continental-house.mjs) platziert Häuser per Maus, prüft die Ablehnung bei 6 m Abstand ohne Holzverlust, die [Fertigstellung](bilder/wohnhaus-kontinental-partie.jpg), den Kriegsnebel des zweiten Spielers und den Wiederbeitritt. Für den zweiten Durchlauf `PROFILE=AoC` setzen, für weitere Baustile die Epochen 6, 9 oder 12. In Chromium 161 mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080 maßen die Bürger in der Vergleichsszene je nach Haltung und Kopfbedeckung 1,645 bis 1,876 m. Die acht Ansichten bei [31 m](bilder/wohnhaus-kontinental-fern.jpg) und 11 m Kameraabstand erreichten 61 bis 62 FPS, die beiden kleinen Partien rund 60 FPS über 90 Bilder. Für große Städte und Schlachten ist das nicht aussagekräftig.
 
 ## Marinewerft auf Kontinentalkarten
 

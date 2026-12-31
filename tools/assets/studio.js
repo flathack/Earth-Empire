@@ -48,6 +48,7 @@ export async function studio(mode){
     const {type,base,age,gear,heritage,level,family,variant=0}=r
     const e={id:variant,owner:0,type,unit:type==='soldier'?base:undefined,x:0,z:0}
     if(r.arena)e.arena=r.arena
+    if(r.housing)e.housing=r.housing
     if(type==='airfield')return airfieldModel(colors[0],age,r.aviation>=2,r.aviation)
     if(type==='navalYard'){
       const yard=navalYardModel(colors[0],age)

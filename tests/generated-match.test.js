@@ -1,15 +1,16 @@
-import {supplyPiers} from '../web/shore-sites.js'
+import {chooseContact} from '../src/behaviour.js'
+import {supplyPiers,shoreObserver} from '../web/shore-sites.js'
 import {kernel} from '../web/kernel.js'
 import {marineCommand} from '../src/fishing.js'
 import test from 'node:test'
 import {Group,MeshBasicMaterial,Matrix4,Vector3} from 'three'
-import {checkSite} from '../web/construction.js'
+import {checkSite,footprint} from '../web/construction.js'
 import {foundationPlan,supports} from '../web/foundation.js'
 import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {createGame,step,command} from '../src/sim.js'
+import {createGame,step,command,hostile} from '../src/sim.js'
 import {updateVision,canTarget,playerView} from '../src/visibility.js'
 import {checkSave,saveMatch} from '../src/saves.js'
 import {recordFrom,recordOrder,replay,checkpoint} from '../src/replay.js'
@@ -164,6 +165,11 @@ test('large rooms preserve exact building sites, bounds and replay after loading
     assert.equal(worldSize(game.settings),width)
     const site={type:'build',kind:'house',ids:[3],x:-.33*width+6.12268,z:-8.3611}
     assert.ok(site.x < -224)
+    if(mapSize===8){
+      // A berry bush 3.975 m away now intersects the larger foundation.
+      assert.equal(command(game,0,site),'occupied')
+      site.x+=3
+    }
     order(data,site)
     assert.equal(command(game,0,{type:'move',ids:[7],x:width/2+.001,z:0}),'position')
     tick(data)
@@ -365,8 +371,8 @@ test('all eight continental starts fit residential districts and airstrips beyon
       Object.assign(game.players[owner],{wood:2000,stone:2000})
       const angle=Math.atan2(-town.z,-town.x),c=Math.cos(angle),s=Math.sin(angle)
       let plots=0
-      for(const depth of [66,72,78,84,90,96]){
-        for(const offset of [-12,-6,6,12]){
+      for(const depth of [70,80,90,100,110,120]){
+        for(const offset of [-16,-6,6,16]){
           const x=town.x+c*depth-s*offset,z=town.z+s*depth+c*offset
           const error=command(game,owner,{type:'build',kind:'house',x,z,ids:[worker.id]})
           if(error==='occupied'||error==='position')continue
@@ -609,6 +615,74 @@ test(profile+' shallow docks stay buildable but never charge for a stranded boat
 
 const arenaOptions={mapType:'generated',terrainKind:3,mapSize:8,startEpoch:14,seed:42,stock:'deathmatch'}
 const arenaOrder={type:'build',kind:'colosseum',x:-653.59,z:-1.59,ids:[3,4,5,6]}
+test('continental house edge agrees across fog, shore obstacles and automatic target selection',()=>{
+  const game=createGame(2,arenaOptions)
+  const worker=game.entities.find(e=>e.id===3)
+  Object.assign(worker,{x:-13,z:0,order:{type:'move',x:10,z:0,engage:true}})
+  const site={type:'house',id:90000,housing:1,owner:1,x:3,z:0,hp:500,maxHp:500,queue:[],buildLeft:0}
+  const enemy={...worker,id:90001,owner:1,x:2}
+  game.entities=[worker,site,enemy]
+  for(const [x,seen] of [[-13,true],[-13.001,false]]){
+    worker.x=x
+    const view=playerView(game,0,updateVision(game)[0])
+    const contact=view.entities.find(e=>e.id===site.id)
+    assert.equal(contact?.housing,seen?1:undefined)
+    assert.equal(contact?.queue,undefined)
+    assert.ok(!view.entities.some(e=>e.id===enemy.id))
+    assert.equal(!!shoreObserver(game,0)(site),seen)
+    const choice=chooseContact(game,worker,20,hostile,()=>true)
+    assert.equal(choice?.target,seen?site:undefined)
+  }
+})
+
+test('continental house preview and completed steps share the same foundation',()=>{
+  const {settings}=createGame(2,arenaOptions)
+  const preview=supports('house',new MeshBasicMaterial(),4,undefined,1)
+  const built=supports('house',undefined,4,undefined,1)
+  const a=new Group(),b=new Group()
+  preview.place(settings,a,arenaOrder)
+  built.place(settings,b,arenaOrder)
+  assert.equal(a.position.y,b.position.y)
+  assert.deepEqual(preview.instanceMatrix.array,built.instanceMatrix.array)
+  const matrix=new Matrix4()
+  for(let i=0;i<built.count;i++){
+    built.getMatrixAt(i,matrix)
+    const {x,z}=new Vector3().setFromMatrixScale(matrix)
+    const center=new Vector3().setFromMatrixPosition(matrix)
+    assert.ok(Math.hypot(Math.abs(center.x)+x/2,Math.abs(center.z)+z/2)<=4)
+  }
+  assert.ok(built.count>0)
+})
+
+for(const large of [true,false])test('continental house preserves '+(large?'large':'legacy')+' foundations across construction and replay',t=>{
+  const game=createGame(2,arenaOptions)
+  if(!large)delete game.housing
+  const data=room(game)
+  const build={...arenaOrder,kind:'house'}
+  order(data,build)
+  const site=game.entities.at(-1),view=playerView(game,0,data.fog[0])
+  assert.equal(view.housing,large?1:undefined)
+  assert.equal(footprint(view.entities.find(e=>e.id===site.id)),large?4:1.65)
+  const other={...build,x:site.x+6}
+  const preview=checkSite(view.entities,0,'house',other,game.settings,Infinity,game.aviation,game.wonders,view.housing)
+  assert.equal(preview.error??null,large?'occupied':null)
+  if(large){
+    const wood=game.players[0].wood
+    assert.equal(command(game,0,other),'occupied')
+    assert.equal(game.players[0].wood,wood)
+  }
+  for(let i=0;i<500&&site.buildLeft;i++)tick(data)
+  assert.equal(site.buildLeft,0)
+  const loaded=restore(t,data)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+  loaded.game.entities.find(e=>e.id===site.id).housing=large?undefined:1
+  assert.throws(()=>checkSave(loaded),/Wohnhaus/)
+  if(large){
+    delete game.housing
+    assert.throws(()=>checkSave(data),/Wohnhausversion/)
+  }
+})
+
 for(const profile of ['EE','AoC'])test(profile+' continental arena reserves twelve metres through construction, save and replay',t=>{
   const data=room(createGame(2,{...arenaOptions,profile})),{game}=data
   const p=game.players[0],stock=[p.gold,p.stone,p.wood]

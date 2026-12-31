@@ -26,14 +26,19 @@ impl Observer {
     /// Each row contains x, z, footprint radius and prior target flag.
     /// A negative radius marks a contact that the weapon cannot damage.
     pub fn choose(&self, rows: &[[f64; 4]]) -> Option<Choice> {
-        self.choose_from(rows.iter().copied().enumerate())
+        self.choose_from(
+            rows.iter()
+                .copied()
+                .enumerate()
+                .map(|(i, row)| (i, row, false)),
+        )
     }
 
-    fn choose_from(&self, rows: impl Iterator<Item = (usize, [f64; 4])>) -> Option<Choice> {
+    fn choose_from(&self, rows: impl Iterator<Item = (usize, [f64; 4], bool)>) -> Option<Choice> {
         let [x, z] = self.position;
         let mut nearest = f64::INFINITY;
         let mut winner: Option<Choice> = None;
-        for (index, [tx, tz, radius, prior]) in rows {
+        for (index, [tx, tz, radius, prior], house) in rows {
             if radius < 0. || !radius.is_finite() {
                 continue;
             }
@@ -65,7 +70,10 @@ impl Observer {
                 self.guard && d > (reach + 1e-8).powi(2)
             };
             let seen = if self.precise {
-                let extension = if self.width == 2048 && radius == crate::terrain::arena_radius() {
+                let extension = if self.width == 2048
+                    && (radius == crate::terrain::arena_radius()
+                        || house && radius == crate::terrain::housing_radius())
+                {
                     radius as u32
                 } else {
                     0
@@ -106,6 +114,7 @@ struct Contact {
     bucket: usize,
     ignored: bool,
     hidden_from: u8,
+    house: bool,
 }
 
 #[derive(Default)]
@@ -141,6 +150,10 @@ impl ContactIndex {
     }
 
     pub fn insert(&mut self, position: [f64; 2], radius: f64, owner: u32, id: f64) {
+        self.insert_site(position, radius, owner, id, false)
+    }
+
+    fn insert_site(&mut self, position: [f64; 2], radius: f64, owner: u32, id: f64, house: bool) {
         if self.width == 0 {
             return;
         }
@@ -155,6 +168,7 @@ impl ContactIndex {
             bucket,
             ignored: false,
             hidden_from: 0,
+            house,
         });
     }
 
@@ -303,6 +317,7 @@ impl ContactIndex {
                         c.radius,
                         if c.id == prior { 1. } else { 0. },
                     ],
+                    c.house,
                 ))
             });
         observer.choose_from(rows)
@@ -322,8 +337,8 @@ mod adapter {
         INDEX.with_borrow_mut(|index| index.reset(width))
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn march_insert(x: f64, z: f64, radius: f64, owner: u32, id: f64) {
-        INDEX.with_borrow_mut(|index| index.insert([x, z], radius, owner, id))
+    pub extern "C" fn march_insert(x: f64, z: f64, radius: f64, owner: u32, id: f64, house: bool) {
+        INDEX.with_borrow_mut(|index| index.insert_site([x, z], radius, owner, id, house))
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn march_relocate(slot: usize, x: f64, z: f64) {

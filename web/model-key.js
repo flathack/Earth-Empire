@@ -4,8 +4,9 @@ export function boatTier(level){
   return Math.max(0,Math.min(4,Number.isInteger(level)?level:0))
 }
 
-// Scene node identity for entities whose model depends on a boat refit level.
+// Scene node identity for entities with multiple building sizes or boat refits.
 export function modelLevel(entity){
+  if(entity?.type==='house')return entity.housing??0
   if(entity?.type==='colosseum')return entity.arena??0
   if(entity?.type==='boat'&&entity.hunter)return entity.hunterLevel??0
   if(entity?.type==='boat'&&entity.transport)return entity.ferryLevel??0

@@ -124,6 +124,7 @@ export function createGame(count=2,input,scenario) {
     if(settings.endEpoch>=10)game.aviation=continentalAirfield(settings)?4:3
     if(hasWater(settings)&&settings.endEpoch>=10)game.submarines=continentalAirfield(settings)?4:isGenerated(settings)?3:2
     game.wonders=isGenerated(settings)&&settings.mapSize===8?2:1
+    if(isGenerated(settings)&&settings.mapSize===8)game.housing=1
     game.forts=fortLatest
     if(settings.wonderTarget)game.wonderClocks=[]
   }
@@ -510,8 +511,9 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       if(structure==='siege'&&!kernel.siege_available(game.siege,p.epoch))return 'epoch'
       if(structure==='archery'?!canBuildRange(p):['farm','granary','university','hospital'].includes(structure) && (p.epoch<3||!game.settings))return 'epoch'
       const arena=arenaVersion(structure,game.wonders)
-      const r=radius({type:structure,owner,arena})
-      const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart,game.aviation,game.wonders)
+      const housing=structure==='house'?game.housing:undefined
+      const r=radius({type:structure,owner,arena,housing})
+      const {error,granary}=checkSite(game.entities,owner,structure,cmd,game.settings,chainStart,game.aviation,game.wonders,game.housing)
       if(error)return error
       if(structure==='navalYard'&&game.submarines===4&&!oceanBerth(game,owner,cmd))return 'hunterBerth'
       if(isShoreBuilding(structure)||isGenerated(game.settings)){
@@ -526,7 +528,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       for (const e of game.entities) {
         if (structure==='farm'||!mobile(e) || distance(e,cmd)>=r+radius(e)) continue
         if (e.owner!==owner) return 'occupied'
-        const spot = relocate(game,{x,z,type:structure,owner,arena},moves,e)
+        const spot = relocate(game,{x,z,type:structure,owner,arena,housing},moves,e)
         if (!spot) return 'occupied'
         moves.set(e,spot)
       }
@@ -537,6 +539,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       const stage=structure==='settlement'?foundation(game,owner):structure
       const site = spawn(game,stage,owner,x,z)
       if(arena)site.arena=arena
+      if(housing)site.housing=housing
       if(cmd.runway)site.runway={version:1,yaw:cmd.runway.yaw}
       Object.assign(site,receipt)
       if(p.insurance===1)site.insured=structure

@@ -1653,6 +1653,38 @@
     "triangles": 14620
   },
   {
+    "id": "house-s0-v1-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 1 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 0,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.066,
+      4.48,
+      5.032
+    ],
+    "triangles": 13880
+  },
+  {
     "id": "house-s0-v2",
     "base": "house",
     "de": "Wohnhaus · Variante 2",
@@ -1682,6 +1714,38 @@
       2.433
     ],
     "triangles": 14620
+  },
+  {
+    "id": "house-s0-v2-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 2 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 1,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.066,
+      4.48,
+      5.032
+    ],
+    "triangles": 13880
   },
   {
     "id": "house-s0-v3",
@@ -1715,6 +1779,38 @@
     "triangles": 14620
   },
   {
+    "id": "house-s0-v3-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 3 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "I–V",
+    "age": 1,
+    "variant": 2,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.067,
+      4.48,
+      5.032
+    ],
+    "triangles": 13880
+  },
+  {
     "id": "house-s1-v1",
     "base": "house",
     "de": "Wohnhaus · Variante 1",
@@ -1744,6 +1840,38 @@
       2.433
     ],
     "triangles": 14848
+  },
+  {
+    "id": "house-s1-v1-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 1 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 0,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.049,
+      4.541,
+      5.032
+    ],
+    "triangles": 11420
   },
   {
     "id": "house-s1-v2",
@@ -1777,6 +1905,38 @@
     "triangles": 14848
   },
   {
+    "id": "house-s1-v2-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 2 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 1,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.049,
+      4.541,
+      5.032
+    ],
+    "triangles": 11420
+  },
+  {
     "id": "house-s1-v3",
     "base": "house",
     "de": "Wohnhaus · Variante 3",
@@ -1806,6 +1966,38 @@
       2.433
     ],
     "triangles": 14848
+  },
+  {
+    "id": "house-s1-v3-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 3 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "VI–VIII",
+    "age": 6,
+    "variant": 2,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.05,
+      4.541,
+      5.032
+    ],
+    "triangles": 11420
   },
   {
     "id": "house-s2-v1",
@@ -1839,6 +2031,38 @@
     "triangles": 14740
   },
   {
+    "id": "house-s2-v1-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 1 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 0,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.048,
+      4.395,
+      5.032
+    ],
+    "triangles": 10364
+  },
+  {
     "id": "house-s2-v2",
     "base": "house",
     "de": "Wohnhaus · Variante 2",
@@ -1868,6 +2092,38 @@
       2.433
     ],
     "triangles": 14740
+  },
+  {
+    "id": "house-s2-v2-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 2 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 1,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.048,
+      4.395,
+      5.032
+    ],
+    "triangles": 10364
   },
   {
     "id": "house-s2-v3",
@@ -1901,6 +2157,38 @@
     "triangles": 14740
   },
   {
+    "id": "house-s2-v3-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 3 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "IX–XI",
+    "age": 9,
+    "variant": 2,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      6.047,
+      4.395,
+      5.032
+    ],
+    "triangles": 10364
+  },
+  {
     "id": "house-s3-v1",
     "base": "house",
     "de": "Wohnhaus · Variante 1",
@@ -1930,6 +2218,38 @@
       2.433
     ],
     "triangles": 5944
+  },
+  {
+    "id": "house-s3-v1-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 1 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 0,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      5.23,
+      4.066,
+      4.887
+    ],
+    "triangles": 4196
   },
   {
     "id": "house-s3-v2",
@@ -1963,6 +2283,38 @@
     "triangles": 5944
   },
   {
+    "id": "house-s3-v2-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 2 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 1,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      5.23,
+      4.066,
+      4.887
+    ],
+    "triangles": 4196
+  },
+  {
     "id": "house-s3-v3",
     "base": "house",
     "de": "Wohnhaus · Variante 3",
@@ -1992,6 +2344,38 @@
       2.433
     ],
     "triangles": 5944
+  },
+  {
+    "id": "house-s3-v3-continental",
+    "base": "house",
+    "de": "Wohnhaus · Variante 3 · Kontinental",
+    "object": 37,
+    "group": "Gebäude",
+    "profile": "EE + AoC",
+    "epoch": "XII–XV",
+    "age": 12,
+    "variant": 2,
+    "type": "house",
+    "level": 0,
+    "family": "house",
+    "source": "web/house.js",
+    "animations": [
+      "build-drop"
+    ],
+    "states": [
+      "planned",
+      "building",
+      "complete",
+      "damaged",
+      "destroyed"
+    ],
+    "housing": 1,
+    "dimensions": [
+      5.23,
+      4.066,
+      4.887
+    ],
+    "triangles": 4196
   },
   {
     "id": "settlement-s0",

@@ -56,6 +56,9 @@ function beam(w,rand,size,x,z,angle,length,color){
   const g=new T.CylinderGeometry(.035*size,.045*size,length,7)
   g.rotateZ(Math.PI/2+(rand()-.5)*.38).rotateY(angle)
   g.translate(x,.07*size+rand()*.08*size,z)
+  // A nearly level timber on a large ruin must not hover above the ground.
+  g.computeBoundingBox()
+  if(g.boundingBox.min.y>0)g.translate(0,-g.boundingBox.min.y,0)
   w.add(g,color,finish('wood'))
 }
 function rock(w,rand,size,x,z,r,color){
@@ -64,9 +67,9 @@ function rock(w,rand,size,x,z,r,color){
   g.translate(x,r*.38,z)
   w.add(g,color,finish('clay'))
 }
-function build(type,arena){
+function build(type,arena,housing){
   const rand=sequence(seedFor(type))
-  const w=workshop(),r=footprint({type}),size=Math.max(.52,r*.92)
+  const w=workshop(),r=footprint({type,housing}),size=Math.max(.52,r*.92)
   const clay=finish('clay'),wood=finish('wood')
   if(type==='colosseum'&&arena===2){
     // Leave broken piers on the original ellipse, with human-scale debris.
@@ -179,18 +182,18 @@ function build(type,arena){
   return w.finishBatch()
 }
 
-export function ruinModel(type,arena){
+export function ruinModel(type,arena,housing){
   if(!hasRuin(type))return null
-  const key=type==='colosseum'&&arena===2?'continental-colosseum':type
-  if(!templates.has(key))templates.set(key,build(type,arena))
+  const key=type==='colosseum'&&arena===2?'continental-colosseum':type==='house'&&housing===1?'continental-house':type
+  if(!templates.has(key))templates.set(key,build(type,arena,housing))
   return templates.get(key).clone()
 }
 
 export function ruins(scene,height,limit=48){
   const active=[]
-  function add({id,type,x,z,facing,arena}){
+  function add({id,type,x,z,facing,arena,housing}){
     if(!hasRuin(type)||!Number.isFinite(x)||!Number.isFinite(z))return
-    const node=ruinModel(type,arena)
+    const node=ruinModel(type,arena,housing)
     node.position.set(x,height(x,z),z)
     node.rotation.y=type==='colosseum'&&arena===2?0:Number.isFinite(facing)?facing:(seedFor(type)+Number(id||0)*1.6180339887)%6.283185307
     scene.add(node)
