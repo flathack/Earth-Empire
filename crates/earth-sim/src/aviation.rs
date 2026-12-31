@@ -1,4 +1,4 @@
-//! Land-based interceptors. One wing per owner. The host supplies visible
+//! Interceptors at land bases and experimental carrier decks. One wing per owner. The host supplies visible
 //! enemies and applies returned hits in stable order. No terrain pathfinding.
 #[cfg(any(test, target_arch = "wasm32"))]
 mod matchplay;
@@ -188,6 +188,10 @@ struct Project {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Base {
+    // Decks are exclusive to the isolated harness. Match snapshots deny
+    // unknown fields, so no saved land base can acquire a mobile runway.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    deck_slots: Option<u32>,
     position: Point,
     alive: bool,
     #[serde(deserialize_with = "Deserialize::deserialize")]
@@ -274,12 +278,45 @@ impl Wing {
         }
         let id = self.bases.len();
         self.bases.push(Base {
+            deck_slots: None,
             position,
             alive: true,
             job: None,
         });
         Some(id)
     }
+    /// Scenario-supplied capacity and position. The host owns sea movement.
+    pub fn open_deck_v1(&mut self, epoch: u32, position: Point, slots: u32) -> Option<usize> {
+        if !(1..=CAPACITY).contains(&slots) {
+            return None;
+        }
+        let id = self.open(epoch, position)?;
+        self.bases[id].deck_slots = Some(slots);
+        Some(id)
+    }
+
+    pub fn move_deck_v1(&mut self, id: usize, position: Point) -> bool {
+        let Some(base) = self.bases.get_mut(id) else {
+            return false;
+        };
+        if !base.alive || base.deck_slots.is_none() || !position.into_iter().all(f64::is_finite) {
+            return false;
+        }
+        if base.position == position {
+            return true;
+        }
+        base.position = position;
+        for plane in self.planes.iter_mut().filter(|p| p.home == Some(id)) {
+            match plane.phase {
+                Phase::Hangar | Phase::Queued(_) => plane.position = position,
+                // Waiting aircraft are still airborne at the previous stop.
+                Phase::Waiting(_) => plane.phase = Phase::Return,
+                _ => {}
+            }
+        }
+        true
+    }
+
     fn room(&self, id: usize) -> bool {
         let reserved = usize::from(self.bases[id].job.is_some_and(|j| !j.upgrade));
         reserved
@@ -288,7 +325,7 @@ impl Wing {
                 .iter()
                 .filter(|p| p.home == Some(id) && p.hp > 0)
                 .count()
-            < CAPACITY as usize
+            < self.bases[id].deck_slots.unwrap_or(CAPACITY) as usize
     }
     /// Debit gold and iron together only after validation. A training order
     /// reserves a berth. Research advances the entire wing one step at a time.
@@ -447,7 +484,7 @@ impl Wing {
                     .bases
                     .iter()
                     .enumerate()
-                    .filter(|(i, b)| b.alive && used[*i] < CAPACITY)
+                    .filter(|(i, b)| b.alive && used[*i] < b.deck_slots.unwrap_or(CAPACITY))
                     .map(|(i, b)| (i, distance(p.position, b.position)))
                     .filter(|&(_, d)| d <= speed * f64::from(p.fuel))
                     .min_by(|a, b| a.1.total_cmp(&b.1));
@@ -569,6 +606,8 @@ mod wasm {
     enum Command {
         Start(bool, Timing, [u32; 2]),
         Open(u32, Point),
+        OpenDeckV1(u32, Point, u32),
+        MoveDeckV1(usize, Point),
         Order(usize, u32, bool),
         Dispatch(usize, Point),
         Recall(usize),
@@ -608,6 +647,8 @@ mod wasm {
             let ok = match cmd {
                 Command::Start(..) => true,
                 Command::Open(e, p) => wing.open(e, p).is_some(),
+                Command::OpenDeckV1(e, p, n) => wing.open_deck_v1(e, p, n).is_some(),
+                Command::MoveDeckV1(i, p) => wing.move_deck_v1(i, p),
                 Command::Order(b, e, u) => wing.order(b, e, u, stock),
                 Command::Dispatch(i, p) => wing.dispatch(i, p),
                 Command::Recall(i) => wing.recall(i),
@@ -677,6 +718,69 @@ mod tests {
         assert!(w.order(base, 14, false, &mut [100; 2]));
         wait(w, TRAIN_TICKS);
     }
+    #[test]
+    fn deck_motion_carries_queued_planes_but_not_airborne_arrivals() {
+        let mut w = wing();
+        for n in [0, CAPACITY + 1] {
+            assert_eq!(w.open_deck_v1(11, [1., 1.], n), None);
+        }
+        assert!(!w.move_deck_v1(0, [2., 2.]));
+        let deck = w.open_deck_v1(11, [1., 1.], 2).unwrap();
+        train(&mut w, deck);
+        train(&mut w, deck);
+        let mut stock = [200; 2];
+        assert!(!w.order(deck, 11, false, &mut stock));
+        assert_eq!(stock, [200; 2]);
+        for id in 0..2 {
+            assert!(w.dispatch(id, [1., 1.]));
+        }
+        wait(&mut w, 2);
+        for id in 0..2 {
+            assert!(w.recall(id));
+        }
+        wait(&mut w, 1);
+        assert_eq!(w.planes[0].phase, Phase::Hangar);
+        let waiting = w.planes[1].phase;
+        assert!(matches!(waiting, Phase::Waiting(_)));
+        assert!(w.move_deck_v1(deck, [1., 1.]));
+        assert_eq!(w.planes[1].phase, waiting);
+        assert!(!w.move_deck_v1(deck, [f64::NAN, 0.]));
+        assert!(w.move_deck_v1(deck, [2.125, 1.]));
+        assert_eq!(w.planes[0].position, [2.125, 1.]);
+        assert_eq!(w.planes[1].position, [1., 1.]);
+        assert_eq!(w.planes[1].phase, Phase::Return);
+        wait(&mut w, 1);
+        assert_eq!(w.planes[1].position, [1.5, 1.]);
+        assert!(w.dispatch(0, [5., 1.]));
+        assert!(w.move_deck_v1(deck, [2.25, 1.]));
+        assert_eq!(w.planes[0].position, [2.25, 1.]);
+        assert!(w.destroy(deck));
+        assert!(!w.move_deck_v1(deck, [3., 1.]));
+        assert_eq!(w.planes[0].phase, Phase::Lost);
+        wait(&mut w, 5);
+        assert_eq!(w.planes[1].home, Some(0));
+        assert_eq!(w.planes[1].phase, Phase::Hangar);
+    }
+
+    #[test]
+    fn diverted_fighters_respect_the_last_reserved_deck_slot() {
+        let mut w = wing();
+        train(&mut w, 0);
+        train(&mut w, 0);
+        let deck = w.open_deck_v1(11, [1., 0.], 2).unwrap();
+        assert!(w.order(deck, 11, false, &mut [100; 2]));
+        for id in 0..2 {
+            assert!(w.dispatch(id, [1., 0.]));
+        }
+        wait(&mut w, 2);
+        assert!(w.destroy(0));
+        wait(&mut w, TRAIN_TICKS);
+        assert_eq!(w.planes[0].phase, Phase::Hangar);
+        assert_eq!(w.planes[0].home, Some(deck));
+        assert_eq!(w.planes[1].phase, Phase::Lost);
+        assert_eq!(w.planes[2].home, Some(deck));
+    }
+
     #[test]
     fn costs_and_both_epoch_eleven_steps_are_atomic() {
         let mut w = wing();

@@ -292,6 +292,12 @@ mod tests {
             apply(&serde_json::to_vec(&req).unwrap(), &mut vec![])
         };
         assert_ne!(step(wing), 0);
+        wing["bases"][0]["deck_slots"] = json!(2);
+        assert_eq!(step(wing), 0);
+        wing["bases"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("deck_slots");
         wing["bases"][0]["job"] = json!({"remaining":0,"upgrade":false});
         assert_eq!(step(wing), 0);
         wing["bases"][0]["job"] = json!({"remaining":1,"upgrade":true});

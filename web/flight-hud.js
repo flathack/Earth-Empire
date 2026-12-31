@@ -94,3 +94,28 @@ export function flightButtons(panel,lang,names,action,send,aim,free){
     })
   }
 }
+
+// Use only the private wing. Visible aircraft can disappear in fog and their
+// local IDs can coincide with our own. Do not infer losses from those contacts.
+export function flightMessages(previous,flight,owner,lang){
+  if(flight?.owner!==owner)return []
+  const before=previous?.owner===owner?previous.planes:[]
+  if(!before.length&&!flight.planes.length)return []
+  const pending=new Map(before.map(p=>[p.id,p.home]))
+  const missing=[],diverted=[],lost=[]
+  for(const p of flight.planes){
+    const home=pending.get(p.id)
+    pending.delete(p.id)
+    if(p.home===null&&home!==null)missing.push(p.id)
+    if(p.home!==null&&home!==undefined&&home!==p.home)diverted.push(p.id)
+  }
+  for(const [id,home] of pending)if(home===null)lost.push(id)
+  const messages=[]
+  function append(ids,de,en){
+    if(ids.length)messages.push((lang==='de'?de:en)+' · '+ids.map(id=>'#'+(id+1)).join(', '))
+  }
+  append(missing,'Kein erreichbarer freier Landeplatz','No free landing slot within reach')
+  append(diverted,'Jäger zum Ausweichplatz umgeleitet','Fighters diverted to another airfield')
+  append(lost,'Jäger ohne Landeplatz verloren','Fighters lost without a landing slot')
+  return messages
+}

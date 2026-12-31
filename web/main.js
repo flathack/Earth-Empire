@@ -11,7 +11,7 @@ import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {buildBlock,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
 import {memberPanel} from './members.js'
-import {flightPanel,flightSummary,flightButtons,canDispatch} from './flight-hud.js'
+import {flightMessages,flightPanel,flightSummary,flightButtons,canDispatch} from './flight-hud.js'
 import {actionArt,actionHelp} from './action-art.js'
 import {sightButton} from './occlusion.js'
 import {teamSignals} from './signals.js'
@@ -1223,8 +1223,12 @@ function connect(){
     if(m.type!=='state'||replay.active())return
     replay.sync(m.game,player)
     if(!game)syncGeneratedMap(lobby,m.game.settings)
+    const previousFlight=game?.flight
     game=m.game
     teams.sync(m,player)
+    if(!m.lobby&&!observer()&&!game.players[player].resigned){
+      for(const line of flightMessages(previousFlight,game.flight,player,lang))journal.append(line)
+    }
     signals.sync(m,player)
     tributes.sync(m,player)
     if(!focused&&!m.lobby){

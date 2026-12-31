@@ -7,6 +7,7 @@ import {playerView,updateVision} from '../src/visibility.js'
 import {recordFrom,recordOrder,checkpoint,replay,checksum} from '../src/replay.js'
 import {checkSave,encodeMatch,IncompatibleSave} from '../src/saves.js'
 import {population} from '../web/population.js'
+import {flightMessages} from '../web/flight-hud.js'
 import {buildingHealth} from '../web/building-stats.js'
 import {buildTicks} from '../web/construction.js'
 
@@ -358,4 +359,22 @@ test('loaded landing queue serves the waiting pilot before the next departure',(
   step(loaded.game)
   assert.deepEqual(phases(),['Hangar','Hangar','Patrol'])
   assert.equal(checksum(replay(loaded.replay,loaded.game.tick)),checksum(loaded.game))
+})
+
+test('private flight history reports only changes to the current owner’s landing slots',()=>{
+  const flight=(...homes)=>({owner:0,planes:homes.map((home,id)=>({home,id}))})
+  const original=flight(20,20,20),split=flight(22,null,null)
+  assert.deepEqual(flightMessages(original,split,0,'de'),[
+    'Kein erreichbarer freier Landeplatz · #2, #3',
+    'Jäger zum Ausweichplatz umgeleitet · #1'
+  ])
+  assert.deepEqual(flightMessages(split,structuredClone(split),0,'en'),[])
+  assert.deepEqual(flightMessages(split,flight(22,23),0,'en'),[
+    'Fighters diverted to another airfield · #2',
+    'Fighters lost without a landing slot · #3'
+  ])
+  assert.deepEqual(flightMessages(undefined,split,0,'de'),['Kein erreichbarer freier Landeplatz · #2, #3'])
+  assert.deepEqual(flightMessages(split,undefined,0,'en'),[])
+  assert.deepEqual(flightMessages(original,split,1,'de'),[])
+  assert.deepEqual(flightMessages(split,{owner:1,planes:[]},1,'en'),[])
 })

@@ -20,6 +20,14 @@ Wähle den fertigen Flugplatz und **Jäger bauen**. Nach der Ausbildung wählst 
 
 Der [Rust-Kern](../crates/earth-sim/src/aviation/matchplay.rs) verwaltet die Staffel je Spieler. Der [Server](../src/flights.js) registriert die fertigen Plätze, wertet Gefechte gleichzeitig aus und gibt nur der eigenen Seite Aufträge und Treibstoffstände aus. Spieler sehen fremde fliegende Maschinen innerhalb ihrer Sicht. Abschüsse geben Bevölkerung frei.
 
+### Wenn der Heimatplatz fällt
+
+Jäger am Boden und laufende Aufträge gehen mit dem Flugplatz verloren. Für jede Maschine in der Luft sucht der Kern einen erreichbaren freien Platz. Im **Nachrichtenverlauf** (Bild auf) erscheint die Nummer des umgeleiteten Jägers. Gibt es keinen Platz, meldet der Verlauf das auch nach einem erneuten Beitritt. Bleibt die Maschine ohne Basis, folgt beim Verlust eine zweite Meldung. Nur der Besitzer erhält diese Hinweise. Beim Wiederbeitritt zeigt der Browser den aktuellen Zustand, frühere Meldungen werden lokal im bisherigen Fenster geführt.
+
+Der [Neustarttest](../tests/flight-restart.mjs) beginnt in EE und AoC in Epoche X mit einem vorbereiteten Spielstand. Die Bahn hat noch einen Trefferpunkt. Jäger #1 steht im Hangar, #2 patrouilliert, ein dritter ist in Ausbildung. Der Gegner schießt mit einem Grabenmörser auf die Bahn. Nach der Zerstörung wird der Server während des Rückflugs beendet. Chromium tritt mit demselben Sitz wieder bei. Der Test vergleicht Flugzeugnummer, Heimatplatz und Treibstoff, prüft die gegnerische Sicht und spielt beide Speicherstände bis zur jeweiligen Endprüfsumme nach.
+
+Im lokalen Lauf am nativen Rust-Server mit Chromium 161 (Lite-Modus) fiel die Bahn in Takt 227 oder 228, abhängig vom Eintreffen des Befehls. In beiden Profilen landete #2 mit Ausweichplatz in Takt 281 bei (−35 / 15). Ohne Ausweichplatz verschwand #2 in Takt 442, einen Takt nach Verbrauch der letzten Treibstoffeinheit. Alle acht Replay-Prüfsummen stimmten. Das sind Messwerte des Projekts. Der Vergleich mit den Gold-Editionen steht aus.
+
 ### Langzeitbetrieb ab Flugregel 3
 
 Neue freie Partien mit Flugzeugen verwenden `aviation: 3`. Der Rust-Kern vergibt pro Spieler fortlaufende Jägernummern. Am Ende des Takts entfernt er nach allen gleichzeitigen Treffern zerstörte Plätze und verlorene Jäger. Er behält die Reihenfolge der übrigen Maschinen und ordnet ihre Heimatplätze neu zu. Start, Umleitung, Rückruf und Treffer beziehen sich weiter auf die ursprüngliche Jägernummer. Ein neu gebauter Flugplatz hat eine eigene Gebäude-ID. Spielstände und Replays mit `aviation: 2` behalten die alte Nummerierung samt belegten Verlustplätzen.
@@ -57,8 +65,19 @@ Der Host stellt fertig gebaute Flugplätze mit exakten Weltkoordinaten, Gold und
 
 Vorläufig gelten ein Start oder eine Landung je Bahn und Takt, Landungen zuerst, bei gleicher Ankunft die frühere Flugzeug-ID zuerst. Der Kern reserviert den direkten Rückweg beim Treibstoffverbrauch. Die Flugzeit einschließlich Rückweg und Wartezeit sowie die Reparatur- und Tankrate kommen aus dem Szenario. Das Freispiel nutzt vorläufig 240 Takte Flugzeit, 20 LP Reparatur und 10 Treibstoffeinheiten pro Takt. Der isolierte Browsertest nutzt 90 Takte Flugzeit. Diese Werte, Warteschlangenzeiten, Kurvenflug, Bewegungsmaßstab, Zielpriorität, Projektilflug und Rundung müssen noch im Original gemessen werden. Derzeit bleiben Jäger am Patrouillenziel stehen und Treffer wirken unmittelbar. Bodenrollen, Absturzanimationen, KI-Flugbefehle, Trägerflugzeuge, Bomber und Hubschrauber folgen separat in #75.
 
+## Bewegliches Flugdeck im isolierten Kern
+
+Die [Einheitenübersicht](recherche/einheiten.md) nennt die Ausbildung eigener Flugzeuge auf Trägern. Für den Versuch in #75 gibt das Szenario die Positionen und die Zahl der Deckplätze vor. Die isolierte WASM-Schnittstelle nimmt `OpenDeckV1` mit Epoche, Position und einem bis 15 Plätzen sowie `MoveDeckV1` mit Basisindex und neuer Position an. Die Obergrenze entspricht vorläufig dem Flugplatz. Die Versuchsstaffel nutzt dessen Jäger, Preise, Reichweiten und Ausbildungszeiten. Trägertypen, Freischaltung, tatsächliche Kapazität, Seefahrt und Rückflugregeln sind noch am Original zu prüfen.
+
+Bei einer Bewegung folgen Maschinen im Hangar und in der Startreihe dem Deck. Wartende Jäger in der Luft müssen die neue Position anfliegen. Landungen haben Vorrang. Ein Bauauftrag reserviert auch bei der Umleitung nach Verlust eines anderen Trägers einen Platz. Beim Untergang gehen Maschinen an Bord verloren. Flugzeuge in der Luft suchen eine erreichbare freie Basis.
+
+[Chromium](../tests/aviation.mjs) hat in EE und AoC bei Epoche XI mit einem Deckplatz nach 99 Schritten das Deck versetzt. Der erste Jäger wurde bei (−14,125 / 1) fertig. Ein zweiter Auftrag wurde abgelehnt. Nach Start, Rückruf und erneuter Verlegung landete er bei (−16,25 / 1,125). Nach dem nächsten Start und dem Verlust des Decks wich er nach (−10 / 5) aus. [Rust-Tests](../crates/earth-sim/src/aviation.rs) prüfen zusätzlich die Landewarteschlange und die letzte freie Reservierung.
+
+Die Befehle gelten ausschließlich für die isolierte Staffel. Der Host gibt die Deckbewegung vor. Die Freispiel-Schnittstelle akzeptiert keine Deckdaten in gespeicherten Flugplätzen. Versionen, Nachrichten und Replays der laufenden Partie bleiben unverändert.
+
 ## Prüfen
 
+- Nach `npm ci`, `npm run build:kernel`, `cargo build --locked -p earth-server --bin earth-web` und `npx playwright install chromium` führt `EARTH_TEST_WEB="$PWD/target/debug/earth-web" node --test tests/flight-restart.mjs` die vier Neustartfälle in privaten Speicherverzeichnissen aus.
 - `node --test tests/flights.test.js tests/wing.test.js` prüft Staffelzustände, Abfanggefechte, Umleitung, Verlust des Heimatplatzes und ungültige Speicherstände.
 - `EARTH_URL=http://127.0.0.1:8081 node tests/fighters-live.mjs` prüft zwei getrennte Browserprofile, Sichtkontakt, Schüsse, Rückruf und Wiederbeitritt.
 

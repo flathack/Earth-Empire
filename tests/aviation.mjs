@@ -40,11 +40,34 @@ try{
       const diverted=survivor({Dispatch:[0,[1,1]]})===null
       let landed
       for(let t=0;t<35;t++)landed=plane(survivor({Step:[]}))
-      results.push({profile,hits,lost:pair[0].phase,hp:pair[1].hp,diverted,landed})
+      const deck=await createWing(profile,timing,[200,200])
+      const run=n=>{
+        let result
+        while(n-->0)result=deck({Step:[]})
+        return plane(result)
+      }
+      deck({OpenDeckV1:[11,[-15,1],1]})
+      deck({Open:[11,[-10,5]]})
+      deck({Order:[0,11,false]})
+      for(let t=0;t<99;t++)deck({Step:[]})
+      deck({MoveDeckV1:[0,[-14.125,1]]})
+      const trained=run(1).position
+      const full=deck({Order:[0,11,false]})===null
+      deck({Dispatch:[0,[-10,1]]})
+      run(4)
+      deck({Recall:0})
+      deck({MoveDeckV1:[0,[-16.25,1.125]]})
+      const returned=run(20)
+      deck({Dispatch:[0,[-10,1]]})
+      run(3)
+      deck({Destroy:0})
+      const alternate=run(30)
+      results.push({profile,hits,lost:pair[0].phase,hp:pair[1].hp,diverted,landed,
+        trained,full,returned,alternate})
     }
     return results
   })
-  for(const {profile,hits,lost,hp,diverted,landed} of results){
+  for(const {profile,hits,lost,hp,diverted,landed,trained,full,returned,alternate} of results){
     assert.equal(hits,30)
     assert.equal(lost,'Lost')
     assert.equal(hp,187)
@@ -53,6 +76,15 @@ try{
     assert.equal(landed.hp,502)
     assert.equal(landed.fuel,90)
     assert.deepEqual(landed.position,[7.125,1.25])
+    assert.deepEqual(trained,[-14.125,1])
+    assert.equal(full,true)
+    assert.equal(returned.phase,'Hangar')
+    assert.deepEqual(returned.position,[-16.25,1.125])
+    assert.equal(returned.fuel,90)
+    assert.equal(alternate.phase,'Hangar')
+    assert.equal(alternate.home,1)
+    assert.deepEqual(alternate.position,[-10,5])
+    console.log(profile,'carrier recovered at',returned.position,'diversion',alternate.position)
     console.log(profile,hits,'hits, survivor',hp,'HP, landed and repaired at',landed.position)
   }
 }finally{await browser.close()}
