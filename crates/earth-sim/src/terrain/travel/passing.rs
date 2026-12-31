@@ -89,6 +89,60 @@ impl Terrain {
     }
 }
 
+impl Terrain {
+    // When the destination is occupied, the vessel already at the ramp has
+    // priority. Wait off its projected course. The original goal remains in
+    // the order and is approached again as soon as the other hull clears it.
+    fn yield_berth(
+        &self,
+        start: Point,
+        departure: [Point; 2],
+        route: &[Point],
+        ships: &[Obstacle],
+        piers: &[Obstacle],
+    ) -> Passage {
+        let [x, z] = start;
+        let [[a, b], [u, v]] = departure;
+        let d = (u - a).hypot(v - b);
+        if d < 0.01 {
+            return Passage::Wait;
+        }
+        let (dx, dz) = ((u - a) / d, (v - b) / d);
+        let lateral = (z - b) * dx - (x - a) * dz;
+        let along = (x - a) * dx + (z - b) * dz;
+        let radius = 2. * Lane::Ferry.turn();
+        if along < 0. || lateral.abs() > radius * 1.1 {
+            return Passage::Wait;
+        }
+        let safe = |a, b| motor_clear(a, b, piers) && self.hull_leg(a, b, Lane::Ferry);
+        // Keep a previously selected escape point even when the departing
+        // ship turns. Never append an identical point on every tick.
+        if let Some(&next) = route.first()
+            && ((next[1] - b) * dx - (next[0] - a) * dz).abs() >= 1.2 * radius
+            && motor_clear(start, next, ships)
+            && safe(start, next)
+        {
+            return Passage::Keep;
+        }
+        for side in [lateral.signum(), -lateral.signum()] {
+            for back in [0., 0.5, 1., 1.5, 2.] {
+                let shift = side * radius * 1.3 - lateral;
+                let point = [
+                    x - dz * shift + dx * back * radius,
+                    z + dx * shift + dz * back * radius,
+                ];
+                if motor_clear(start, point, ships)
+                    && safe(start, point)
+                    && let Some(skip) = route.iter().position(|&end| safe(point, end))
+                {
+                    return Passage::Via { skip, point };
+                }
+            }
+        }
+        Passage::Wait
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod wasm {
     use super::*;
@@ -122,6 +176,9 @@ mod wasm {
         b: f64,
         ferry: bool,
         hunter: u32,
+        berth: usize,
+        u: f64,
+        v: f64,
     ) -> i32 {
         let lane = if ferry {
             Lane::hull(hunter)
@@ -135,7 +192,11 @@ mod wasm {
             COURSE.with_borrow_mut(|route| {
                 let passage = with_land(|map| {
                     with_piers(true, |piers| {
-                        map.pass_ship(lane, [x, z], [a, b], route, ships, piers)
+                        if let Some(&[sx, sz, _]) = ships.get(berth) {
+                            map.yield_berth([x, z], [[sx, sz], [u, v]], route, ships, piers)
+                        } else {
+                            map.pass_ship(lane, [x, z], [a, b], route, ships, piers)
+                        }
                     })
                 });
                 match passage {
@@ -154,6 +215,33 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn give_way_until_the_departure_lane_is_clear() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let start = [-42., 4.78];
+        let goal = [-33., 4.78];
+        let ships = [[-33., 4.78, 5.7 - UNIT]];
+        let departure = [goal, [-45., 4.78]];
+        assert_eq!(
+            map.yield_berth(start, [goal, goal], &[goal], &ships, &[]),
+            Passage::Wait
+        );
+        let Passage::Via { point, skip: 0 } =
+            map.yield_berth(start, departure, &[goal], &ships, &[])
+        else {
+            panic!()
+        };
+        assert!(motor_clear(start, point, &ships));
+        assert_eq!(
+            map.yield_berth(start, departure, &[point, goal], &ships, &[]),
+            Passage::Keep
+        );
+        assert_eq!(
+            map.yield_berth(point, departure, &[goal], &ships, &[]),
+            Passage::Wait
+        );
+    }
+
     #[test]
     fn bypass_occupied_waypoint_but_keep_the_destination() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();

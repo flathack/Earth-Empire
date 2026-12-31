@@ -75,7 +75,13 @@ function passing(game,boat,x,z){
     points[2*i]=p?.x??portX
     points[2*i+1]=p?.z??portZ
   }
-  const skip=kernel.passing_step(boat.x,boat.z,x,z,!!(boat.transport||boat.warRaft||boat.hunter),boat.ocean?2:boat.hunter)
+  // Reserve the departure lane before the returning ferry reaches the ramp.
+  const berth=game.shoreSites>=4&&boat.transport?ships.findIndex(e=>e.transport&&
+    kernel.ferry_reserved(Math.hypot(e.x-portX,e.z-portZ),Math.hypot(e.x-boat.x,e.z-boat.z))):-1
+  const leaving=ships[berth]
+  const target=leaving?.order?.type==='move'?leaving.order:leaving
+  const skip=kernel.passing_step(boat.x,boat.z,x,z,!!(boat.transport||boat.warRaft||boat.hunter),
+    boat.ocean?2:boat.hunter,berth,target?.x,target?.z)
   if(skip>=0){
     path.length-=skip
     path.push({x:points[0],z:points[1]})
@@ -122,8 +128,7 @@ export function sail(boat,to,reach,game){
     order?.portX,order?.portZ,next?.x,next?.z)
   if(!ptr)return false
   const [x,z,arrived,count]=new Float64Array(kernel.memory.buffer,ptr,4)
-  // Computer fleets share boarding and landing points and need coordinated berths.
-  if(game.shoreSites>=3&&game.roles?.[boat.owner]!=='computer'&&order?.type==='move'&&order.path&&
+  if(game.shoreSites>=3&&(game.shoreSites>=4||game.roles?.[boat.owner]!=='computer')&&order?.type==='move'&&order.path&&
       (armed||ferry&&game.transport===6||game.fishing>=5&&protectedHull(boat,game.fishing))&&
       passing(game,boat,x,z))return false
   applyVoyage(boat,order,x,z,count,ptr+32)

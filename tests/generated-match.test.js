@@ -859,7 +859,7 @@ for(const submarines of [3,4])test('continental shipyard preserves launch, scale
 for(const profile of ['EE','AoC'])for(const current of [false,true])
 test(profile+' house foundations reserve a motor launch turning circle, shoreSites '+Number(current),t=>{
   const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
-  assert.equal(game.shoreSites,3)
+  assert.equal(game.shoreSites,4)
   if(!current)delete game.shoreSites
   const data=room(game)
   const run=(cmd,n)=>{
@@ -1020,4 +1020,30 @@ test('ships on manual routes, '+mode,()=>{
   assert.equal(b.order,null)
   if(mode==='swap')assert.equal(b.x,-42)
   if(mode==='cross')assert.equal(b.z,14)
+})
+
+for(const profile of ['EE','AoC'])
+test(profile+' ferry group waits outside a shared destination and gives way on departure',()=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  const ferries=[-42,-33].map(x=>{
+    const e={type:'boat',owner:0,id:game.nextId++,transport:true,passengers:[],
+      x,z:4.78,level:0,hp:100,maxHp:100,load:0,order:null}
+    game.entities.push(e)
+    return e
+  })
+  const [waiting,first]=ferries
+  const move=(boats,x)=>assert.equal(command(game,0,{type:'move',ids:boats.map(e=>e.id),x,z:4.78}),null)
+  const sailFor=ticks=>{
+    for(let i=0;i<ticks;i++){
+      step(game)
+      assert.ok(Math.hypot(first.x-waiting.x,first.z-waiting.z)>=5.7-1e-8)
+    }
+  }
+  move(ferries,-18)
+  sailFor(140)
+  assert.equal(first.x,-18)
+  assert.equal(waiting.order.x,-18)
+  move([first],-42)
+  sailFor(250)
+  assert.deepEqual(ferries.map(e=>[e.x,e.z,e.order]),[[-18,4.78,null],[-42,4.78,null]])
 })

@@ -9,6 +9,14 @@ use crate::navigation::Point;
 use crate::transport::{shore_offset, shore_transfer};
 use serde::{Deserialize, Serialize};
 
+// Keep the immediate approach clear for two turning circles and room to pass.
+const APPROACH: f64 = 14.;
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn ferry_reserved(to_goal: f64, separation: f64) -> bool {
+    to_goal < 2. * super::travel::FERRY_TURN && separation < APPROACH
+}
+
 #[derive(Deserialize, Default)]
 struct Unit {
     id: u32,
@@ -49,6 +57,8 @@ struct Survivor {
 
 #[derive(Deserialize)]
 pub struct Fleet {
+    #[serde(default)]
+    single_berth: bool,
     #[serde(default)]
     guarded: bool,
     tick: u32,
@@ -113,7 +123,14 @@ impl Fleet {
         });
         let mut remaining = pool.as_slice();
         let mut out = Vec::new();
-        let waiting = self.ships.iter().any(|s| s.passengers == 0) && !c.raid;
+        // A convoy cannot muster at one ramp when hulls must stay apart.
+        let waiting = !c.raid
+            && self.ships.iter().any(|s| s.passengers == 0)
+            && !(self.single_berth
+                && self
+                    .ships
+                    .iter()
+                    .any(|s| s.passengers == 0 && distance(s.at, c.port) <= APPROACH));
         for (index, s) in self.ships.iter().enumerate() {
             let port = distance(s.at, c.port);
             match expedition_ferry(
@@ -286,6 +303,7 @@ mod tests {
             map,
             Fleet {
                 guarded: false,
+                single_berth: false,
                 tick: 300,
                 ships,
                 crossing: Some(crossing),
@@ -335,6 +353,24 @@ mod tests {
                 target: 11
             }]
         );
+    }
+
+    #[test]
+    fn loaded_ferry_vacates_ramp_only_when_return_is_near() {
+        let (map, mut f) = setup();
+        f.single_berth = true;
+        f.tick = 6299;
+        f.ships[0].passengers = 3;
+        f.ships[1].busy = true;
+        let c = f.crossing.as_ref().unwrap();
+        let [x, z] = c.port;
+        f.ships[1].at = [x + 15., z];
+        assert!(f.plan(&map).is_empty());
+        f.ships[1].at = [x + 13., z];
+        assert_eq!(f.plan(&map), [movement(vec![11], c.sea, false)]);
+        assert!(ferry_reserved(5.69, 13.));
+        assert!(!ferry_reserved(5.71, 13.));
+        assert!(!ferry_reserved(0., 15.));
     }
 
     #[test]

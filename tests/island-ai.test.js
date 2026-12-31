@@ -268,7 +268,7 @@ test('small-island reserves fund a second ferry only after protecting the early 
   assert.equal(train(),undefined)
 })
 
-test('late reinforcements wait for the other boat in either entity order, with a timed release',()=>{
+for(const revision of [3,4])test('late reinforcements respect the ramp and convoy deadline, shoreSites '+revision,()=>{
   const {game,fog}=match('AoC',5)
   const view=structuredClone(playerView(game,1,fog[1]))
   const own=view.entities.filter(e=>e.owner===1)
@@ -276,14 +276,20 @@ test('late reinforcements wait for the other boat in either entity order, with a
   const {port,sea}=expedition(view,town,own)
   const troop=own.find(e=>e.type==='soldier')
   const lead={type:'boat',id:900,transport:true,owner:1,...port,passengers:[{...troop,id:902}],hp:240}
-  const escort={...lead,id:901,passengers:[]}
+  view.shoreSites=revision
+  const escort={...lead,id:901,passengers:[],x:port.x+15}
   view.entities.push(escort,lead)
   view.players[1].epoch=5
   const departs=()=>botCommands(view,1).some(c=>c.type==='move'&&c.ids.includes(900)&&c.x===sea.x&&c.z===sea.z)
   view.tick=2990
-  assert.ok(!departs())
-  view.entities.reverse()
-  assert.ok(!departs())
+  for(let i=0;i<2;i++){
+    view.entities.reverse()
+    escort.x=port.x+15
+    assert.ok(!departs())
+    escort.x=port.x+10
+    assert.equal(departs(),revision===4)
+  }
+  escort.x=port.x+15
   view.tick=3000
   assert.ok(departs())
   view.tick=3010
@@ -509,6 +515,7 @@ for(const [profile,terrainKind,difficulty,seed,transport=6,limit=18000] of [
   const game=withRoles(createGame(2,{profile,terrainKind,mapType:'generated',difficulty,
     mapSize:0,seed,startEpoch:3,stock:'river'}),['computer','computer'])
   game.transport=transport
+  game.shoreSites=3 // Preserve the pre-priority fleet timings and replay.
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   advance(data,limit)
   assert.notEqual(game.winner,null)
@@ -546,17 +553,18 @@ function reloadDuel(data){
   return loaded
 }
 
-for(const [profile,terrainKind,difficulty,seed] of [
+for(const revision of [3,4])for(const [profile,terrainKind,difficulty,seed] of [
   ['AoC',4,'easy',42],['EE',5,'medium',42]
-])test(profile+' volley island duel survives a mid-voyage save and replays to victory',()=>{
+])test(profile+' volley island duel survives a mid-voyage save and replays to victory, shoreSites '+revision,()=>{
   const game=withRoles(createGame(2,{profile,terrainKind,mapType:'generated',difficulty,
     mapSize:0,seed,startEpoch:3,stock:'river'}),['human','computer'])
+  game.shoreSites=revision
   const fog=updateVision(game),data={game,fog,version:1,seats:['seat','computer'],solo:true,replay:recordFrom(game,fog)}
   while(data.game.winner===null&&data.game.tick<1500&&!data.game.entities.some(e=>e.transport&&e.passengers.length))
     duelUntil(data,data.game.tick+10)
   assert.ok(data.game.entities.some(e=>e.transport&&e.passengers.length))
   const loaded=reloadDuel(data)
-  for(const state of [data,loaded])duelUntil(state,18000)
+  for(const state of [data,loaded])duelUntil(state,revision===3?18000:36000)
   assert.ok([0,1].includes(data.game.winner))
   for(const seat of [0,1]){
     const actions=loaded.replay.orders.filter(o=>o.player===seat).map(o=>o.cmd.type)
@@ -688,14 +696,32 @@ for(const profile of ['EE','AoC'])for(const terrainKind of [4,5]){
 }
 
 
-for(const [terrainKind,seed,difficulty] of [[4,17,'medium'],[5,211,'easy']])
-test('current island fleets finish and replay with launch spacing on seed '+seed,()=>{
-  const game=withRoles(createGame(2,{profile:'EE',terrainKind,mapType:'generated',
+for(const [terrainKind,seed,difficulty,profile='EE'] of [
+  [4,17,'medium'],[5,211,'easy'],[4,42,'easy','AoC'],[5,42,'easy'],[5,42,'medium']
+])
+test(profile+' island fleets clear returning ferries and replay to victory '+seed+' '+difficulty,()=>{
+  const game=withRoles(createGame(2,{profile,terrainKind,mapType:'generated',
     difficulty,mapSize:0,seed,startEpoch:3,stock:'river'}),['computer','computer'])
   if(seed===211)for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
-  assert.equal(game.shoreSites,3)
+  assert.equal(game.shoreSites,4)
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
-  advance(data,36000)
+  let encounters=0
+  while(game.tick<36000&&game.winner===null){
+    advance(data,game.tick+1)
+    const ships=game.entities.filter(e=>e.transport&&e.hp)
+    for(const [i,a] of ships.entries())for(const b of ships.slice(i+1)){
+      if(a.owner!==b.owner)continue
+      const gap=Math.hypot(a.x-b.x,a.z-b.z)
+      assert.ok(gap>=5.7-1e-8,'hulls at '+game.tick+' gap '+gap)
+      if(gap<14)encounters++
+    }
+  }
+  assert.ok(encounters>0)
+  for(const seat of [0,1]){
+    const orders=data.replay.orders.filter(o=>o.player===seat)
+    assert.ok(orders.some(o=>o.cmd.type==='disembark'))
+    assert.ok(orders.some(o=>o.cmd.type==='attack'))
+  }
   assert.ok([0,1].includes(game.winner))
   assert.ok(data.replay.orders.some(o=>o.cmd.type==='board'))
   assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))

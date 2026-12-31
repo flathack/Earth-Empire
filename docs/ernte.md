@@ -67,7 +67,7 @@ Zwischenpunkte müssen exakt erreicht werden. Auch der letzte verbraucht einen e
 
 ### Eigene Gebäude an der Küste
 
-Neue freie Partien auf erzeugten Wasserkarten speichern `shoreSites: 3`. Version 1 berücksichtigt eigene Gebäude, Version 2 zusätzlich eigene Schiffe beim Stapellauf. Version 3 berücksichtigt sie auch bei manueller Fahrt. Das gilt in beiden Profilen. Ohne diesen Eintrag bleiben die früheren Hindernisregeln für Spielstände und Wiederholungen erhalten. Die Version muss im Replay-Start und im aktuellen Zustand übereinstimmen.
+Neue freie Partien auf erzeugten Wasserkarten speichern `shoreSites: 4`. Version 1 berücksichtigt eigene Gebäude, Version 2 zusätzlich eigene Schiffe beim Stapellauf. Version 3 berücksichtigt sie auch bei manueller Fahrt. Version 4 erweitert die Prüfung auf Computerflotten und gibt ablegenden Fähren Vorfahrt. Das gilt in beiden Profilen. Ohne diesen Eintrag bleiben die früheren Hindernisregeln für Spielstände und Wiederholungen erhalten. Die Version muss im Replay-Start und im aktuellen Zustand übereinstimmen.
 
 - [Server und Vorschau](../web/shore-sites.js) übergeben eigene Bauaufträge ab der Reservierung. Rust erweitert den Baukreis um den Wenderadius. Für Fischerboote sind das 1,66 m, für Fähren und Kriegsschiffe 2,85 m, für Jagd-U-Boote 2 m oder 6,65 m auf Kontinentalkarten. Spielstände bis Fischfangversion 5 behalten für die ersten drei Stufen die einfache Wasserroute.
 - Häfen und Werften behalten ihre ausgerichteten Stegflächen. Am Flugplatz decken zusätzliche Kreise die gedrehte Startbahn einschließlich der Enden ab. Die Prüfung verwendet die [Bauflächen](../web/construction.js) und kann an Ecken mehr Platz reservieren als das sichtbare Modell. Sie ersetzt keine Kollisionsprüfung einzelner Dreiecke.
@@ -95,7 +95,15 @@ Bei einem Fahrbefehl prüft [Rust](../crates/earth-sim/src/terrain/travel/passin
 
 Die [Simulationstests](../tests/generated-match.test.js) prüfen Gegenkurs, Kreuzung, einen geräumten Zielpunkt sowie Spielstand und Replay mit den Versionen 2 und 3. Für die Wiederverbindung auf dem Testserver jeweils `EARTH_URL` setzen und `PROFILE=EE node tests/passing-coast.mjs` sowie `PROFILE=AoC node tests/passing-coast.mjs` ausführen.
 
-Die Prüfung gilt für Fahrbefehle menschlicher Spieler. Computerflotten teilen sich Ein- und Ausstiegspunkte und benötigen eine Vorfahrtsregel bei Gegenverkehr (#470). Die Prüfung verwendet nur eigene Schiffe, damit sie keine verdeckten Gegner verrät. Sie gilt bisher für freie Fahrt auf generierten Wasserkarten. Automatische Fangfahrten, Angriffe und Landungen weichen noch nicht selbst aus. In Engstellen kann eine Gruppe auf weitere Befehle angewiesen sein.
+**Fähren am Anleger (#470)**
+
+Ab Version 4 gibt die ankommende Fähre der ablegenden Vorfahrt. Liegt ein eigenes Transportschiff weniger als 5,70 m vom Ziel entfernt und beträgt der Abstand zwischen beiden Schiffen weniger als 14 m, wartet die ankommende Fähre. Bei Gegenverkehr sucht sie seitlich Platz neben dem geplanten Ausfahrtskurs. Beide Strecken müssen für ihren Rumpf frei von Land und eigenen Gebäuden sein. Sobald die Ausfahrt frei ist, fährt sie zum ursprünglichen Ziel. Bei einem Sammelbefehl bleibt der Platz für die nächste Fähre gesperrt, bis der Spieler das erste Schiff fortschickt.
+
+Die [Insel-KI](../crates/earth-sim/src/terrain/fleet.rs) wartet mit der Abfahrt einer beladenen Fähre höchstens bis zur Ankunft einer leeren Fähre im Umkreis von 14 m um die Rampe. Eine frühere Abfahrt nach den bisherigen Konvoiregeln bleibt möglich. Die Abstände sind auf die eigenen Rümpfe abgestimmt.
+
+[Inselpartien](../tests/island-ai.test.js) auf den Karten 4 und 5 mit den Startwerten 17, 211 und 42 prüfen den Abstand eigener Fähren in jedem Takt, den Sieg und die Replay-Prüfsumme. Der Test für Version 3 behält die bisherigen Zeitgrenzen. Für Version 4 gilt die Grenze von 36.000 Takten der Inseltests. Für den Sammelbefehl mit Wiederbeitritt den obigen Browsertest zusätzlich mit `FERRY=1` starten.
+
+Die Prüfung verwendet nur eigene Schiffe, damit sie keine verdeckten Gegner verrät. Sie gilt bisher für freie Fahrt auf generierten Wasserkarten. Automatische Fangfahrten, Angriffe und Landungen weichen noch nicht selbst aus. In Engstellen kann eine Gruppe auf weitere Befehle angewiesen sein.
 
 ### Fang und Rückfahrt in Rust
 

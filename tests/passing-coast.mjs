@@ -33,30 +33,35 @@ async function wait(condition){
 const dock=()=>game.entities.find(e=>e.type==='dock'&&e.owner===0)
 const boats=()=>game.entities.filter(e=>e.type==='boat'&&e.owner===0)
 const first=()=>boats()[0]
+const kind=process.env.FERRY?'transport':'boat'
 try{
   await page.goto(origin+'/?room=passing-'+profile+'-'+Date.now()+'&lang='+lang+'&profile='+profile+
     '&mapType=generated&terrainKind=1&mapSize=2&seed=42&speed=2&stock=deathmatch&startEpoch=13')
   await wait(()=>game?.tick>0)
-  assert.equal(game.shoreSites,3)
+  assert.equal(game.shoreSites,4)
   await send({type:'build',ids:[3],kind:'dock',x:-52.65,z:4.78})
   await wait(()=>dock()&&!dock().buildLeft)
   const ids=[dock().id]
-  await send({type:'train',ids,kind:'boat'})
+  await send({type:'train',ids,kind})
   await wait(()=>first())
   const move=x=>send({type:'move',ids:[first().id],x,z:4.78})
   await move(-33)
   await wait(()=>first().x===-33&&!first().order)
-  await send({type:'train',ids,kind:'boat'})
+  await send({type:'train',ids,kind})
   const second=()=>boats()[1]
   await wait(()=>second())
-  await send({type:'move',ids:[second().id],x:-18,z:4.78})
+  if(kind==='transport'){
+    await send({type:'move',ids:[first().id,second().id],x:-18,z:4.78})
+    await wait(()=>first().x===-18&&!first().order&&second().order?.x===-18)
+    await move(-42)
+  }else await send({type:'move',ids:[second().id],x:-18,z:4.78})
   await wait(()=>second().order?.path?.length)
   const tick=game.tick
   await page.reload()
   await page.locator('#status').getByText(/online/).waitFor()
-  await wait(()=>game.tick>tick&&!second().order)
+  await wait(()=>game.tick>tick&&!second().order&&!first().order)
   assert.deepEqual([second().x,second().z],[-18,4.78])
-  assert.deepEqual([first().x,first().z],[-33,4.78])
+  assert.deepEqual([first().x,first().z],[kind==='transport'?-42:-33,4.78])
   assert.deepEqual(errors,[])
   console.log(profile,'reconnected during diversion at',tick,'arrived by',game.tick)
 }finally{await browser.close()}
