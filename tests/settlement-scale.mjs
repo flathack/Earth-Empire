@@ -275,6 +275,19 @@ try{
         const bounds=new Box3().setFromObject(node,true)
         return +(bounds.max.y-node.position.y).toFixed(3)
       })
+      let door
+      if(state.entities.some(e=>e.type==='house')){
+        const wood=scene.children.find(n=>n.userData.type==='house').getObjectByName('wood')
+        const vertices=wood.geometry.attributes.position
+        const face=[]
+        // Front edges of the seven boards, as in house.test.js. Measure
+        // after every parent transform, including any renderer scaling.
+        for(let i=0;i<vertices.count;i++)if(Math.abs(vertices.getZ(i)-.762)<.00001)
+          face.push(new Vector3().fromBufferAttribute(vertices,i))
+        const size=new Box3().setFromPoints(face).getSize(new Vector3())
+        const world=wood.getWorldScale(new Vector3())
+        door={width:size.x*world.x,height:size.y*world.y}
+      }
       // Verify that scene transforms do not shrink the measured entrances.
       for(const type of ['babel','ishtar','alexandria','zeus','pharos','colosseum']){
         if(!state.entities.some(e=>e.type===type))continue
@@ -283,7 +296,7 @@ try{
         const scale=part.getWorldScale(new Vector3())
         if(scale.toArray().some(v=>Math.abs(v-1)>1e-5))throw Error(type+' world scale '+scale.toArray())
       }
-      return {distance:client.listener().distance,heights,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
+      return {distance:client.listener().distance,heights,door,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
     }
   },{state,center})
   for(const distance of distances){
@@ -291,6 +304,12 @@ try{
     console.log(result)
     await page.screenshot({path:dir+'/'+distance+'.jpg',quality:94})
     assert.equal(result.heights.length,4)
+    if(!process.env.SCALE_BASELINE&&buildings.some(([,type])=>type==='house')){
+      const {width,height}=result.door
+      assert.ok(width>=.82&&width<=.86)
+      assert.ok(height>=2&&height<=2.05)
+      assert.ok(height-Math.max(...result.heights)>=.1)
+    }
     if(!process.env.SCALE_BASELINE)for(const h of result.heights)assert.ok(h>1.5&&h<2.1)
   }
   if(ocean&&!process.env.SCALE_BASELINE){

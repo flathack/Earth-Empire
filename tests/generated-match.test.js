@@ -334,7 +334,7 @@ test('rotating at a fixed point refits the same apron supports on a generated sh
   assert.ok(heights.size>1)
 })
 
-test('all eight continental starts have free sites for homes and airstrips beyond the old boundary',()=>{
+test('all eight continental starts fit residential districts and airstrips beyond the old boundary',()=>{
   for(const profile of ['EE','AoC']){
     const game=createGame(8,{...options,profile,terrainKind:3,mapSize:8,startEpoch:10})
     const towns=game.entities.filter(e=>e.type==='town')
@@ -360,6 +360,22 @@ test('all eight continental starts have free sites for homes and airstrips beyon
         }
         assert.ok(built,profile+' '+kind+' '+owner)
       }
+      // Fund a second neighbourhood inland. Keep a central street clear
+      // and leave all earlier foundations in place, including the runway.
+      Object.assign(game.players[owner],{wood:2000,stone:2000})
+      const angle=Math.atan2(-town.z,-town.x),c=Math.cos(angle),s=Math.sin(angle)
+      let plots=0
+      for(const depth of [66,72,78,84,90,96]){
+        for(const offset of [-12,-6,6,12]){
+          const x=town.x+c*depth-s*offset,z=town.z+s*depth+c*offset
+          const error=command(game,owner,{type:'build',kind:'house',x,z,ids:[worker.id]})
+          if(error==='occupied'||error==='position')continue
+          assert.equal(error,null)
+          plots++
+        }
+      }
+      assert.equal(game.entities.filter(e=>e.owner===owner&&e.type==='house').length,1+plots)
+      assert.ok(plots>=16,profile+' seat '+owner+' only fits '+plots+' houses')
     }
   }
 })
