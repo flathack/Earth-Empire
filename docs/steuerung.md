@@ -166,9 +166,11 @@ Wähle einen einzelnen eigenen Propheten. Die Taste öffnet die Zielvorschau. Kl
 | I | Malaria |
 | T | Pest |
 
-Der Hinweis jeder Fähigkeit zeigt die aktuelle Taste. Bestehende eigene Belegungen bleiben erhalten. Ist eine Vorgabe schon vergeben, weist das Spiel der neuen Fähigkeit eine freie Taste zu.
+Die aktuelle Taste steht direkt am Symbol der Fähigkeit. Längere Belegungen wie die Leertaste stehen neben der Beschriftung. Bestehende eigene Belegungen bleiben erhalten. Ist eine Vorgabe schon vergeben, weist das Spiel der neuen Fähigkeit eine freie Taste zu.
 
-**Feuersturm** und **Erdbeben** zeigen Energiekosten, Reichweite, Radius und Schaden an. Die [Zielvorschau und Wartezeit](tempel.md#ziele-und-wartezeit) helfen beim Platzieren.
+Alle sechs Fähigkeiten zeigen ihre Energiekosten und bei laufender Erholung die [Wartezeit](tempel.md#ziele-und-wartezeit). Auf [Touchgeräten](bilder/steuerung/prophet-touch.jpg) steht auch die fehlende Energie direkt auf der Schaltfläche. Die goldene Zeitangabe verschwindet, sobald die Fähigkeit wieder verfügbar ist. Einen aktiven [Hurrikan lenken](bilder/steuerung/prophet-lenken.jpg) kostet keine zusätzliche Energie.
+
+Mit laufendem Docker-Server und gesetzter `EARTH_URL` prüft `GPU=1 node tests/ui-commands.mjs` die [Desktopansicht](bilder/steuerung/prophet-en.jpg). Mit `TOUCH=1 GPU=1 node tests/ui-commands.mjs` öffnet Chromium die sechs Zielvorschauen durch simuliertes Antippen. Beide Läufe prüfen in EE auf Deutsch und in AoC auf Englisch den Tausch auf Y und Leertaste, alle sechs sichtbaren Wartezeiten nach dem Erdbeben sowie die Position der Schaltflächen innerhalb der Befehlsleiste. Die vier kurzen Messungen bei 1280 × 800 auf der RTX 5070 Ti mit Vulkan erreichten jeweils 60 FPS über 30 Bildintervalle. Die Messung gilt für die Siedlung in dieser Testsituation.
 
 Am 30.12.2026 öffnete `GPU=1 node tests/ui-commands.mjs` in EE (DE) und AoC (EN) alle sechs Zielvorschauen per Taste und brach sie mit Esc ab. Nach dem Wechsel von R auf Y sendete die Zielbestätigung genau ein Erdbeben. Die gesperrte Taste löste keinen weiteren Auftrag aus. Die kurzen Messungen bei 1280 × 800 ergaben je 60 FPS in Chromium 161 mit Vulkan auf Ryzen 9 9900X3D und RTX 4090 am nativen Rust-Server. `node tests/controls.mjs` prüfte den Tastentausch nach Neuladen und die Dialogbreite bis 640 × 480. Bei 1280 × 800 waren die Speicherschaltflächen in beiden Sprachen ohne Scrollen sichtbar.
 

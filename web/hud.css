@@ -317,9 +317,41 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
   flex:auto;min-height:84px;max-height:clamp(98px,26dvh,186px)
 }
 @media (hover:none){
-  #actions button:is([data-tech],[data-command=advance],[data-command=storm],[data-command=quake]):disabled span::after{
+  #actions button:is([data-tech],[data-command=advance],.invocation):disabled span::after{
     content:attr(data-reason);display:block;color:#ffdf91;font-size:11px
   }
+}
+
+/* Keep the key and live recovery visible even with no pointer over the HUD. */
+#actions button.invocation[data-command]:not([hidden]){
+  position:relative;padding:2px 6px 2px 3px;gap:6px;min-width:145px
+}
+#actions button.invocation:disabled{opacity:1;color:#c2bcae;border-color:#645848}
+#actions .invocation small{
+  display:block;font:12px/1.28 system-ui;color:#b1d6d1;font-variant-numeric:tabular-nums
+}
+#actions .invocation[data-shortcut]::after{
+  content:attr(data-shortcut);position:absolute;left:1px;bottom:1px;
+  min-width:14px;padding:0 2px;text-align:center;border-radius:2px;
+  background:#101e21;color:#ffdf91;border:1px solid #96805c;font:bold 11px/14px system-ui
+}
+#actions .invocation[data-wide-key]::after{
+  position:static;order:1;align-self:center;white-space:nowrap
+}
+#commands:has(.invocation){height:auto}
+#actions:has(.invocation){flex:auto;max-height:clamp(128px,25dvh,210px)}
+@media (hover:none){
+  #actions .invocation small{display:inline}
+  #actions .invocation small::before{content:" · "}
+}
+@media (hover:hover){
+  #actions .invocation span[data-recovery]::after{
+    content:attr(data-recovery);color:#ffdf91;font:600 12px/1.28 system-ui;
+    font-variant-numeric:tabular-nums
+  }
+  #actions .invocation span[data-recovery] small{display:inline}
+  #actions .invocation span[data-recovery] small::after{content:" · "}
+  #actions .invocation span[data-recovery] small::before{content:"\A";white-space:pre}
 }
 
 /* Octagonal badges sit inside the picker without intercepting taps. */

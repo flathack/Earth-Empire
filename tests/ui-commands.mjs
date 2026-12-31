@@ -4,7 +4,8 @@ import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
-const dir='build/hud'
+const touch=process.env.TOUCH==='1'
+const dir=touch?'build/hud-touch':'build/hud'
 await mkdir(dir,{recursive:true})
 const gpu=process.env.GPU==='1'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:gpu?
@@ -30,7 +31,7 @@ async function sampleFps(page){
 
 async function run(profile,lang){
   const de=lang==='de'
-  const page=await browser.newPage({viewport:{width:1280,height:800}})
+  const page=await browser.newPage({hasTouch:touch,viewport:{width:1280,height:800}})
   page.setDefaultTimeout(process.env.LITE?90000:45000)
   const errors=[],commands=[]
   let game
@@ -201,15 +202,21 @@ async function run(profile,lang){
     for(const [kind,key] of Object.entries(powers)){
       const button=page.locator('#actions [data-command='+kind+']')
       assert.ok((await button.getAttribute('title')).endsWith(' · '+key),kind)
-      await page.keyboard.press(key.toLowerCase())
+      assert.equal(await button.getAttribute('data-shortcut'),key)
+      assert.equal(await button.locator('span').getAttribute('data-recovery'),null)
+      if(touch)await button.tap()
+      else await page.keyboard.press(key.toLowerCase())
       await page.locator('#notice').getByText(de?/Ziel anklicken/:/Choose target/).waitFor()
       await page.keyboard.press('Escape')
       assert.equal(await page.textContent('#notice'),'')
     }
     await page.click('#controls-open')
     await page.selectOption('#key-quake','KeyY')
+    await page.selectOption('#key-plague','Space')
     await page.click('#keys-save')
     assert.match(await quake.getAttribute('title'),/ · Y$/)
+    assert.equal(await quake.getAttribute('data-shortcut'),'Y')
+    assert.ok(await page.locator('[data-command=plague][data-wide-key]').isVisible())
 
     // Walk Prophet east toward the barracks so it is in casting range and outside the Temple's ward.
     const startX=prophet.x
@@ -232,9 +239,25 @@ async function run(profile,lang){
     await page.mouse.click(830,430)
     await waitFor(()=>commands.some(c=>c.type==='invoke'&&c.kind==='quake'),errors,'invoke quake command')
     await page.locator('#actions [data-command=quake]:disabled').waitFor()
-    const lock=await quake.locator('span').getAttribute('data-reason')
+    const cards=await page.locator('#actions .invocation').evaluateAll(buttons=>buttons.map(button=>{
+      const label=button.querySelector('span')
+      const box=button.getBoundingClientRect(),area=button.parentElement.getBoundingClientRect()
+      return {wait:label.dataset.recovery,reason:label.dataset.reason,disabled:button.disabled,
+        title:button.title,shown:getComputedStyle(label,'::after').content,
+        key:getComputedStyle(button,'::after').content,shortcut:button.dataset.shortcut,
+        clipped:button.scrollWidth>button.clientWidth+1||box.bottom>area.bottom+1||box.top<area.top-1}
+    }))
+    assert.equal(cards.length,6)
+    for(const card of cards){
+      assert.ok(card.disabled&&!card.clipped,JSON.stringify(card))
+      assert.match(card.wait,/^[1-9]\d* s$/)
+      assert.ok(card.title.includes(card.wait))
+      assert.ok(card.shown.includes(touch?card.reason:card.wait),JSON.stringify(card))
+      assert.ok(card.key.includes(card.shortcut))
+    }
+    const lock=cards.find(c=>c.shortcut==='Y').reason
     assert.ok(lock&&lock.length>0,'Expected cooldown or energy lock reason on quake')
-    assert.ok((await quake.getAttribute('title')).includes(lock))
+    assert.ok(cards.find(c=>c.shortcut==='Y').title.includes(lock))
     const fps=await sampleFps(page)
     await snap('prophet-ability')
     await page.keyboard.press('y')

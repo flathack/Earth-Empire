@@ -657,7 +657,12 @@ function refreshInvocations(player,unit){
   if(!invocationButtons.size)return
   const researchLeft=fortitudeDelay(game,unit.owner)
   for(const [kind,button] of invocationButtons){
-    const key=' · '+shortcut(kind,t)
+    const binding=shortcut(kind,t)
+    if(button.dataset.shortcut!==binding){
+      button.dataset.shortcut=binding
+      button.toggleAttribute('data-wide-key',binding.length>2)
+    }
+    const key=' · '+binding
     if(kind==='hurricane'&&hurricaneOf(game,unit)){
       button.title=(lang==='de'?'Freie Wasserstrecke wählen · Keine Energiekosten':'Choose a clear water course · No energy cost')+key
       button.setAttribute('aria-description',button.title)
@@ -670,7 +675,10 @@ function refreshInvocations(player,unit){
     if(button.title===title)continue
     button.title=title
     button.setAttribute('aria-description',title)
-    button.firstElementChild.dataset.reason=reason
+    const label=button.firstElementChild
+    label.dataset.reason=reason
+    if(wait)label.dataset.recovery=remaining(wait)+' s'
+    else delete label.dataset.recovery
     button.disabled=wait>0
   }
 }
@@ -1073,6 +1081,12 @@ function refresh(){
       const spell=action(kind,steering?(lang==='de'?'Hurrikan lenken':'Steer hurricane'):name+' · '+f.cost+(lang==='de'?' Energie':' energy'),()=>{
         building=kind;scene.preview(kind,player);notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)
       })
+      spell.classList.add('invocation')
+      const label=spell.firstElementChild
+      spell.setAttribute('aria-label',label.textContent)
+      const cost=document.createElement('small')
+      cost.textContent=steering?(lang==='de'?'Kostenlos':'Free'):f.cost+(lang==='de'?' Energie':' energy')
+      label.replaceChildren(steering?label.textContent:name,' ',cost)
       invocationButtons.set(kind,spell)
     }
     refreshInvocations(p,e)
