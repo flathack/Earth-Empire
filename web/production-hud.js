@@ -1,3 +1,4 @@
+import {remainingSeconds} from './hud-time.js'
 import {productionOrder} from './production.js'
 import {ageOrder} from './epochs.js'
 import {kernel} from './kernel.js'
@@ -87,35 +88,60 @@ export function productionButtons(reasonLabel,names,lang='en'){
 }
 
 export function productionQueue(panel,lang){
-  panel.setAttribute('aria-label',lang==='de'?'Warteschlange':'Production queue')
+  const name=lang==='de'?'Warteschlange':'Production queue'
+  panel.setAttribute('aria-label',name)
   let previous=''
-  return (queue,label,remove)=>{
+  const rows=[]
+  return (queue,label,remove,rate=1)=>{
     const key=queue?.length?Boolean(remove)+':'+queue.map(j=>j.kind+'/'+(j.unit??'')).join(','):''
-    if(key===previous)return
-    previous=key
-    panel.hidden=!key
-    panel.replaceChildren()
+    if(key!==previous){
+      previous=key
+      panel.hidden=!key
+      panel.replaceChildren()
+      rows.length=0
+      delete panel.dataset.eta
+      panel.setAttribute('aria-label',name)
+    }
     if(!key)return
+    let ticks=0
     queue.forEach((job,index)=>{
-      const item=document.createElement('li')
-      const name=label(job)
-      const kind=job.kind==='refit'?'boat':job.kind==='ferryRefit'?'transport':job.kind
-      const art=researchArt(kind)??commandArt(kind,job.unit??kind)
-      if(art)item.style.setProperty('--art',art)
-      const state=index===0?(lang==='de'?'In Arbeit':'In progress'):String(index+1)
-      item.title=state+' · '+name
-      item.setAttribute('aria-label',item.title)
-      item.dataset.job=job.kind
-      if(remove){
-        const button=document.createElement('button')
-        button.type='button'
-        button.title=(lang==='de'?'Abbrechen':'Cancel')+' · '+item.title
-        button.setAttribute('aria-label',button.title)
-        button.onclick=()=>remove(index)
-        button.oncontextmenu=event=>{event.preventDefault();remove(index)}
-        item.append(button)
+      ticks+=job.left
+      if(!rows[index]){
+        const item=document.createElement('li')
+        const kind=job.kind==='refit'?'boat':job.kind==='ferryRefit'?'transport':job.kind
+        const art=researchArt(kind)??commandArt(kind,job.unit??kind)
+        if(art)item.style.setProperty('--art',art)
+        item.dataset.job=job.kind
+        if(remove){
+          const button=document.createElement('button')
+          button.type='button'
+          button.onclick=()=>remove(index)
+          button.oncontextmenu=event=>{event.preventDefault();remove(index)}
+          item.append(button)
+        }
+        panel.append(item)
+        rows.push(item)
       }
-      panel.append(item)
+      // Preserve button focus and pointer capture as completion times change.
+      const item=rows[index]
+      const state=index===0?(lang==='de'?'In Arbeit':'In progress'):String(index+1)
+      const eta=(lang==='de'?'Fertig in ca. ':'Ready in about ')+remainingSeconds(ticks,rate)+' s'
+      const title=state+' · '+label(job)+' · '+eta
+      if(item.title===title)return
+      item.title=title
+      item.setAttribute('aria-label',title)
+      const button=item.firstElementChild
+      if(button){
+        button.title=(lang==='de'?'Abbrechen':'Cancel')+' · '+title
+        button.setAttribute('aria-label',button.title)
+      }
     })
+    if(rows.length>1){
+      const total=(lang==='de'?'Gesamt ca. ':'Total about ')+remainingSeconds(ticks,rate)+' s'
+      if(panel.dataset.eta!==total){
+        panel.dataset.eta=total
+        panel.setAttribute('aria-label',name+' · '+total)
+      }
+    }
   }
 }

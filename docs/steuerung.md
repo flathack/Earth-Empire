@@ -228,6 +228,12 @@ Die [Positionsprüfung](../tests/production-exit.test.js) vergleicht alle Richtu
 
 ### Warteschlange bearbeiten
 
+Links steht die Restzeit des laufenden Auftrags. Bei mehreren Aufträgen zeigt **Gesamt ca.** rechts neben den Symbolen die geschätzte Zeit bis zum Ende der ganzen Reihe. Zeige mit der Maus auf einen einzelnen Eintrag oder fokussiere ihn mit der Tastatur, um seine eigene Fertigstellungszeit zu erfahren. Beim Abbrechen rücken die nachfolgenden Zeiten auf. Eine blockierte Ausfahrt oder eine Spielpause kann die Wartezeit verlängern.
+
+Die [Zeitberechnung](../web/hud-time.js) verwendet das Servertempo und den Geschwindigkeitsfaktor der Solopartie. 40 Schritte dauern bei einfacher Geschwindigkeit regulär 4 Sekunden und im ruhigen Profil 10 Sekunden. Das gilt auch für Forschungsaufträge, Jägerproduktion und die Wartezeit bis zur nächsten Prophetenfähigkeit. Die Spieluhr, der Wundersieg und die Zeitangaben in der Wiederholung bleiben in Spielzeit. Fortschrittsbalken zählen weiterhin die tatsächlich abgearbeiteten Schritte.
+
+Der [Browser-Test](../tests/queue-edit.mjs) prüft in EE auf Deutsch und AoC auf Englisch aktuelle und nachfolgende Aufträge, Abbruch, Erstattungen und Wiederbeitritt. Lokal mit Chromium 151 am Docker-Server im ruhigen Profil bei 1280 × 800 und in beiden Tempi bei 900 × 600 geprüft. [Sechs Kombinationen](../tests/hud-time.test.js) vergleichen die Anzeige mit dem Takt des Rust-Kerns. Bei einer Blockade bleibt die Schätzung auf der noch nötigen Produktionszeit.
+
 - **Umschalt + Klick** auf eine Einheit beauftragt bis zu fünf Exemplare. Die Zahl am Symbol zählt nur wartende Einheiten dieses Typs.
 - **Rechtsklick** auf das Angebot entfernt den letzten passenden wartenden Auftrag. Das funktioniert auch bei voller Reihe und bei wartender Forschung.
 - **Klick oder Rechtsklick auf den Fortschrittsbalken** oder **Abbrechen** (**K**) beendet den laufenden Auftrag mit dem goldenen Rand.

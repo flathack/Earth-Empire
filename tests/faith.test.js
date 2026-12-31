@@ -420,6 +420,7 @@ for(const profile of ['EE','AoC'])test(profile+' invocation preview matches serv
   const status=()=>invocationStatus(p,unit,'storm',game.tick,'en')
   assert.equal(status().wait,43)
   assert.match(status().title,/Missing energy 10 · Ready in 5 s · Range 16 m/)
+  assert.match(invocationStatus(p,unit,'storm',game.tick,'de',0,.4).title,/Bereit in 11 s/)
   target.kind='storm'
   target.target=game.nextId++
   game.entities.push({id:target.target,type:'house',x:target.x,z:target.z,owner:0,hp:500,maxHp:500,queue:[]})

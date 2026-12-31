@@ -1,3 +1,4 @@
+import {elapsedSeconds,remainingSeconds} from './hud-time.js'
 import {fighter} from './aviation.js'
 import {kernel} from './kernel.js'
 
@@ -8,7 +9,7 @@ const phases={
 
 // IDs are wing-wide. Always resolve the actual home from the current private
 // snapshot, including after a diversion. Never use a row index as an order ID.
-export function flightPanel(game,base){
+export function flightPanel(game,base,rate=1){
   const wing=game.aviation>=2&&game.flight
   if(!wing||base?.type!=='airfield'||base.buildLeft)return null
   const model=fighter(wing.level),next=fighter(wing.level+1)
@@ -17,7 +18,7 @@ export function flightPanel(game,base){
   const upgrading=wing.jobs.some(j=>j.upgrade)
   const capacity=kernel.airfield_stat(6)
   const key=[wing.level,!!job,upgrading,...planes.map(p=>p.id)].join(':')
-  return {base:base.id,level:wing.level,model,next,planes,job,upgrading,capacity,key,endurance:wing.endurance}
+  return {rate,base:base.id,level:wing.level,model,next,planes,job,upgrading,capacity,key,endurance:wing.endurance}
 }
 
 export function canDispatch(panel,id){
@@ -35,7 +36,7 @@ export function flightSummary(panel,lang,progress){
     progress.max=job.upgrade?next.upgradeTicks:model.ticks
     progress.value=progress.max-job.remaining
     progress.setAttribute('aria-label',label)
-    status+=' · '+label+' '+Math.ceil(job.remaining/10)+' s'
+    status+=' · '+label+' '+remainingSeconds(job.remaining,panel.rate)+' s'
   }
   return status
 }
@@ -73,7 +74,7 @@ export function flightButtons(panel,lang,names,action,send,aim,free){
         blocked|| (player.epoch<spec.epoch?(de?'Ab Epoche ':'Requires epoch ')+spec.epoch:
           player.gold<price||player.iron<price?(de?'Rohstoffe fehlen':'Insufficient resources'):'')
       const cost=price+' '+names.gold+' + '+price+' '+names.iron
-      const hint='♥ '+spec.hp+' · '+(de?'Angriff ':'Attack ')+spec.attack+' · '+ticks/10+' s'
+      const hint='♥ '+spec.hp+' · '+(de?'Angriff ':'Attack ')+spec.attack+' · '+elapsedSeconds(ticks,state.rate).toLocaleString(lang)+' s'
       update(button,label+' · '+cost,reason,hint)
     }
     order(train,(de?'Jäger bauen · Stufe ':'Build fighter · Tier ')+(level+1),model,model.cost,model.ticks,

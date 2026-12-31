@@ -1,3 +1,4 @@
+import {remainingSeconds} from './hud-time.js'
 import {buildings} from './construction.js'
 import {isFort} from './forts.js'
 import {isTown} from './civic.js'
@@ -130,14 +131,14 @@ export function fortitudeDelay(game,owner){
   return 0
 }
 
-export function invocationStatus(player,unit,kind,tick,lang,researchLeft=0){
+export function invocationStatus(player,unit,kind,tick,lang,researchLeft=0,rate=1){
   const f=patterns[kind]
   const wait=kernel.invocation_wait_with_research(unit.power,faithRank(player,'prophetHp'),unit.cooldown,tick,disasters.indexOf(kind),researchLeft)
   const missing=Math.max(0,f.cost-unit.power)
   const de=lang==='de'
   const reason=[
     missing?(de?'Fehlende Energie ':'Missing energy ')+missing:'',
-    wait?(de?'Bereit in ':'Ready in ')+Math.ceil(wait/10)+' s':''
+    wait?(de?'Bereit in ':'Ready in ')+remainingSeconds(wait,rate)+' s':''
   ].filter(Boolean).join(' · ')
   const title=[reason,(de?'Reichweite ':'Range ')+rangeLabel(player,'prophet'),
     'Radius '+f.radius+' m',kind==='volcano'?(de?'Einschlag ':'Impact ')+kernel.disaster_stat(3,4)+' m':'',f.pulses+' × '+f.damage+(kind==='plague'?'%':'')+(de?' Schaden':' damage')].filter(Boolean).join(' · ')

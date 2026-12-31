@@ -1,3 +1,4 @@
+import {matchRate} from './hud-time.js'
 import {portrait,portraitId} from './portraits.js'
 import {kernel} from './kernel.js'
 
@@ -37,7 +38,7 @@ export function matchHud(lang,groupAction,selectIdle,onFrameRate){
   idle.onclick=event=>selectIdle(event.shiftKey)
   return (game,player,units,groups,watching)=>{
     const seconds=Math.floor(game.tick/10)
-    time=Math.floor(seconds/60)+':'+pad(seconds%60)+' · '+((game.settings.speed??1)*(game.liveRate??1))+'×'
+    time=Math.floor(seconds/60)+':'+pad(seconds%60)+' · '+matchRate(game)+'×'
     display()
     const relief=$('relief'),kind=portraitId(units[0])??'city'
     if(relief.dataset.kind!==kind){

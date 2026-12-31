@@ -1,3 +1,4 @@
+import {matchRate,elapsedSeconds,remainingSeconds} from './hud-time.js'
 import {palisadesAvailable,palisadesReady,palisadesArmor,palisadesAction,palisadesHint,palisadesLabel} from './palisades.js'
 import {siteLimit,miningHint} from './mining.js'
 import {isTower,towerCapacity,towerNear,towerPassenger} from './tower-cargo.js'
@@ -291,6 +292,10 @@ function centerTown(base,settings){
   else scene.center.set(base.x+2,0,base.z*.78)
 }
 let result=null
+// Replays display durations in recorded game time, even while paused.
+const displayRate=()=>result?1:matchRate(game)
+const duration=ticks=>elapsedSeconds(ticks,displayRate()).toLocaleString(lang)
+const remaining=ticks=>remainingSeconds(ticks,displayRate())
 const replay=playback({
   language:lang,
   send(packet){
@@ -397,7 +402,7 @@ function priceLabel(kind,site){
   const revision=game?.forts??fortLatest
   const p=game?.players[player]
   const table=buildPrice(kind,p,revision)
-  const time=!site&&hasBonus(p?.civilization?.mask,85)?' · '+(buildTicks(kind,p,revision)/10).toLocaleString(lang)+' s':''
+  const time=!site&&hasBonus(p?.civilization?.mask,85)?' · '+duration(buildTicks(kind,p,revision))+' s':''
   const hp=!site&&hasBonus(p?.civilization?.mask,84)?' · '+buildingHealth(kind,p,revision)+(lang==='de'?' TP':' HP'):''
   return Object.entries(site?shiftPrice(table,site.metalShift):metalPrice(p,table)).filter(([,n])=>n>0).map(([key,n])=>
     (site?refund(site,key,revision,p):n)+' '+names[key]).join(' + ')+hp+time
@@ -483,7 +488,7 @@ function shipStats(ship){
 function shipHelp(ship,ticks){
   return '♥ '+ship.hp+' · '+shipStats(ship)+' · '+t('Sichtweite')+' '+ship.sight.toLocaleString(lang)+
     ' m · '+(ship.speed/20).toLocaleString(lang)+' m/s · '+t('Nachladen')+' '+
-    (ship.reload/10).toLocaleString(lang)+' s · '+t('Dauer')+' '+(ticks/10).toLocaleString(lang)+' s'
+    (ship.reload/10).toLocaleString(lang)+' s · '+t('Dauer')+' '+duration(ticks)+' s'
 }
 function stats(owner,u,n){
   if(u.gear==='siege-tower')return kernel.siege_tower_capacity(u.object)+
@@ -512,7 +517,7 @@ function repairSummary(site,workers){
 }
 function selectionInfo(e,p,zones,job,jobName,progress){
   $('info').textContent=!e?t('Einheiten anklicken oder Auswahlrahmen ziehen'):(e.owner<0&&e.type!=='deer'?t('Vorrat')+' ':'♥ ')+e.hp+' / '+e.maxHp+
-    (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+Math.ceil(job.left/10)+' s × '+e.queue.length:'')
+    (e.buildLeft?' · '+t('Bau')+' '+Math.floor(100*(1-e.buildLeft/e.buildTotal))+' %':job?' · '+jobName+' '+remaining(job.left)+' s':'')
   progress.hidden=!(job?.total>0||e?.buildLeft>0)
   if(!progress.hidden){
     progress.setAttribute('aria-label',jobName??t('Bau'))
@@ -565,10 +570,10 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       $('info').textContent+=' · '+t(!returning?'Fischfang':dock?'Rückfahrt':'Wartet auf Hafen')
     }
   }
-  if(e?.burning)$('info').textContent+=(lang==='de'?' · Brand ':' · Burning ')+Math.ceil(e.burning/10)+' s'
-  if(e?.affliction)$('info').textContent+=' · '+spellNames[e.affliction.kind][lang]+' '+Math.ceil(e.affliction.left/10)+' s'
+  if(e?.burning)$('info').textContent+=(lang==='de'?' · Brand ':' · Burning ')+remaining(e.burning)+' s'
+  if(e?.affliction)$('info').textContent+=' · '+spellNames[e.affliction.kind][lang]+' '+remaining(e.affliction.left)+' s'
   if(e?.type==='carcass'){
-    const seconds=Math.max(0,Math.ceil((e.born+kernel.deer_lifetime()-game.tick)/10))
+    const seconds=remaining(e.born+kernel.deer_lifetime()-game.tick)
     $('info').textContent+=' · '+t('Verdirbt in')+' '+seconds+' s'
   }
   if(e?.owner>=0&&e.owner!==player&&game.teams){
@@ -598,8 +603,8 @@ function selectionInfo(e,p,zones,job,jobName,progress){
       $('info').textContent+=' · '+t('Reichweite')+' '+rangeLabel(p,e.type)
       if(e.type==='prophet')$('info').textContent+=(lang==='de'?' · Energie ':' · Energy ')+e.power+'/100'
       if(e.order?.type==='invoke'||e.order?.type==='convert')
-        $('info').textContent+=(lang==='de'?' · Wirkt in ':' · Casting ')+(e.order.left/10).toFixed(1)+' s'
-      else if(e.cooldown)$('info').textContent+=(lang==='de'?' · Erholung ':' · Recovery ')+Math.ceil(e.cooldown/10)+' s'
+        $('info').textContent+=(lang==='de'?' · Wirkt in ':' · Casting ')+elapsedSeconds(e.order.left,displayRate()).toFixed(1)+' s'
+      else if(e.cooldown)$('info').textContent+=(lang==='de'?' · Erholung ':' · Recovery ')+remaining(e.cooldown)+' s'
       else if(e.type==='priest')$('info').textContent+=(lang==='de'?' · Gegner rechts anklicken':' · Right-click an enemy')
     }
     if(game.medicine&&e.type==='hospital'){
@@ -610,9 +615,9 @@ function selectionInfo(e,p,zones,job,jobName,progress){
     if(e.type==='soldier'&&protectedByUniversity(game,e))$('info').textContent+=' · '+wardLabel
     const zone=zones.find(z=>z.id===e.id)
     if(isStrategist(e.unit))$('info').textContent+=' · '+(lang==='de'?'Heilung':'Healing')+' +25 / 3 s · '+kernel.strategist_radius()+' m'
-    if(e.shaken)$('info').textContent+=(lang==='de'?' · Demoralisiert ':' · Demoralised ')+(e.shaken/10).toFixed(1)+' s'
+    if(e.shaken)$('info').textContent+=(lang==='de'?' · Demoralisiert ':' · Demoralised ')+elapsedSeconds(e.shaken,displayRate()).toFixed(1)+' s'
     if(e.order?.type==='heal')$('info').textContent+=(lang==='de'?' · Heilen #':' · Healing #')+e.order.target
-    if(e.cryWait)$('info').textContent+=' · '+t('Schlachtruf')+' '+(e.cryWait/10).toFixed(1)+' s'
+    if(e.cryWait)$('info').textContent+=' · '+t('Schlachtruf')+' '+elapsedSeconds(e.cryWait,displayRate()).toFixed(1)+' s'
     if(zone?.warrior)$('info').textContent+=' · '+(lang==='de'?'Führungsradius':'Leadership radius')+' '+zone.radius+' m'
     else if(zone)$('info').textContent+=' · '+t('Moral')+' '+zone.level+'/'+zone.limit+' · '+t('Häuser')+' '+zone.houses
     if(e.type==='house')$('info').textContent+=' · '+t('Zentren in Reichweite')+' '+zones.filter(z=>within(z,e)).length
@@ -643,7 +648,7 @@ function refreshInvocations(player,unit){
       button.disabled=false
       continue
     }
-    const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang,researchLeft)
+    const {wait,reason,title:details}=invocationStatus(player,unit,kind,game.tick,lang,researchLeft,displayRate())
     const title=(game.faith>=3?details+' · '+spellHints[kind][lang]+
       (lang==='de'?' · Auch eigene und verbündete Ziele':' · Includes own and allied targets'):details)+key
     if(button.title===title)continue
@@ -670,7 +675,7 @@ function refresh(){
   scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]
   const flight=units.length===1&&e.owner===player&&!observer()&&!replay.active()&&game.winner==null&&!p.resigned?
-    flightPanel(game,e):null
+    flightPanel(game,e,displayRate()):null
   if(flightTarget&&(flight?.base!==flightTarget.base||!canDispatch(flight,flightTarget.id)))aimFlight(null)
   const next=advancement(p,game.settings)
   const {byId}=catalogue(game.settings.profile)
@@ -704,7 +709,7 @@ function refresh(){
     if(row&&site.owner===player)send('dequeue',{version:1,index,length:site.queue.length,kind:row.kind,unit:row.unit??null})
   }
   const jobs=e?.type==='navalYard'?hunterQueue(queue,hunterRank):ferryQueue(frigateQueue(queue,fleetRank),ferryRank)
-  showQueue(jobs,labelJob,editable?removeQueued:null)
+  showQueue(jobs,labelJob,editable?removeQueued:null,displayRate())
   const built=game.entities.filter(b=>b.owner===player&&b.type==='barracks'&&!b.buildLeft).length
   showWonderClocks()
   $('age').textContent=observer()?t('Beobachter'):epochs[p.epoch][lang]
@@ -753,7 +758,7 @@ function refresh(){
   if(improving){
     $('info').textContent+=' · '+(lang==='de'?'Schritte ':'Steps ')+kernel.attribute_steps(unit.object,packed)+'/'+kernel.attribute_limit()
     if(entry?.left){
-      $('info').textContent+=' · '+attrLabels[attributes.indexOf(entry.kind)]+' '+Math.ceil(entry.left/10)+' s'
+      $('info').textContent+=' · '+attrLabels[attributes.indexOf(entry.kind)]+' '+remaining(entry.left)+' s'
       progress.hidden=false
       progress.max=kernel.attribute_ticks()
       progress.value=progress.max-entry.left
@@ -784,7 +789,7 @@ function refresh(){
   }):[]
   const palisades=e?.owner===player&&ids.length===1&&!e.buildLeft&&palisadesAvailable(game,e)
   const readyPalisades=palisades&&palisadesReady(p.palisadeCasts,game.tick)
-  const signature=[game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[displayRate(),game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
@@ -887,7 +892,7 @@ function refresh(){
     },e.unit)
     cry.id='cry'
     cry.disabled=!!e.cryWait
-    cry.title=(lang==='de'?'Moral unterdrücken':'Suppress morale')+' · '+kernel.cry_radius()+' m · '+kernel.cry_duration()/10+' s'
+    cry.title=(lang==='de'?'Moral unterdrücken':'Suppress morale')+' · '+kernel.cry_radius()+' m · '+duration(kernel.cry_duration())+' s'
   }
   if(improving&&!entry?.left){
     const select=document.createElement('select')
@@ -910,7 +915,7 @@ function refresh(){
     }
     if(select.length){
       actions.append(select)
-      const buy=action('improve',(lang==='de'?'Typ verbessern':'Improve type')+' · '+kernel.attribute_ticks()/10+' s',
+      const buy=action('improve',(lang==='de'?'Typ verbessern':'Improve type')+' · '+duration(kernel.attribute_ticks())+' s',
         ()=>send('attribute',{kind:select.value}))
       buy.id='improve'
       buy.className='upgrade'
@@ -1020,7 +1025,7 @@ function refresh(){
       const spec=templeTraining(p,kind)
       const train=action(kind,names[kind]+' · '+spec.price.food+' '+names.food+' + '+spec.price.gold+' '+names.gold,
         ()=>send('train',{kind}),kind)
-      offerOrder(train,spec.price,'♥ '+faithHealth(p,kind)+' · '+spec.ticks/10+' s')
+      offerOrder(train,spec.price,'♥ '+faithHealth(p,kind)+' · '+duration(spec.ticks)+' s')
     }
   }
   if(units.length===1&&e.type==='prophet'){
@@ -1061,7 +1066,7 @@ function refresh(){
     const train=action('boat',names.boat+' · '+civil.price.wood+' '+names.wood,()=>send('train',{kind:'boat'}),'boat')
     if(game.transport){
       const stats=ferryStats(game,player),next=ferryUpgrade(game,player)
-      const details=boat=>'♥ '+boat.hp+' · '+boat.slots+' '+(lang==='de'?'Plätze':'slots')+' · '+boat.ticks/10+' s'+
+      const details=boat=>'♥ '+boat.hp+' · '+boat.slots+' '+(lang==='de'?'Plätze':'slots')+' · '+duration(boat.ticks)+' s'+
         (boat.speed?' · '+(boat.speed/20).toLocaleString(lang)+' m/s':'')
       const id=ferryLabels[ferryRank].id
       const ferry=action('transport',names[id]+' · '+stats.wood+' '+names.wood,()=>send('train',{kind:'transport'}),id)
@@ -1097,10 +1102,10 @@ function refresh(){
     const cost=kernel.boat_upgrade_cost(p.epoch,game.settings.profile==='AoC',level)
     if(cost){
       const upgrade=action('improve',names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}))
-      const hint='♥ '+modified(p,'health',kernel.boat_hp(level+1))+' · '+kernel.boat_upgrade_ticks()/10+' s'
+      const hint='♥ '+modified(p,'health',kernel.boat_hp(level+1))+' · '+duration(kernel.boat_upgrade_ticks())+' s'
       offerOrder(upgrade,{food:cost,wood:cost},hint,0,refitting)
     }
-    const hint='♥ '+modified(p,'health',kernel.boat_hp(level))+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+civil.ticks/10+' s'
+    const hint='♥ '+modified(p,'health',kernel.boat_hp(level))+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+duration(civil.ticks)+' s'
     offerOrder(train,civil.price,hint)
     action('fish',t('Fischgrund zeigen'),showFish)
   }
@@ -1114,7 +1119,7 @@ function refresh(){
         const label=(modernize?t('Aufwerten')+' · ':'')+u[lang]+' · '+cost
         const button=action(modernize?'improve':'soldier',label,()=>send(modernize?'upgrade':'train',{kind:u.id}),u.id)
         const ranks=levels(game.settings.profile,p,u)
-        let hint='♥ '+combatValue(p,u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+ticks/10+' s'
+        let hint='♥ '+combatValue(p,u,ranks,1,u.hp)+' · '+stats(p,u,ranks)+' · '+duration(ticks)+' s'
         if(!modernize)hint+=' · '+t('Bevölkerung')+' '+(u.population??1)
         else button.className='upgrade'
         offerOrder(button,price,hint,modernize?0:u.population??1,modernize&&pending.includes(u.id))
@@ -1127,14 +1132,14 @@ function refresh(){
     const civil=civilianTraining(p,'villager')
     const train=action('villager',names.villager+' · '+civil.price.food+' '+names.food,()=>send('train',{kind:'villager'}),'villager')
     train.id='trainVillager'
-    offerOrder(train,civil.price,civil.ticks/10+' s · '+shortcut('trainVillager',t))
+    offerOrder(train,civil.price,duration(civil.ticks)+' s · '+shortcut('trainVillager',t))
     for(const {role,successor,recruit} of offers){
       if(successor){
         const label=t('Aufwerten')+' · '+successor[lang]+' · '+successor.upgrade.price.gold+' '+names.gold
         const promote=action('improve',label,()=>send('upgrade',{kind:successor.id}),successor.id)
         promote.id='upgrade-'+role
         promote.className='upgrade'
-        const hint=successor.upgrade.ticks/10+' s · '+stats(p,successor,levels(game.settings.profile,p,successor))
+        const hint=duration(successor.upgrade.ticks)+' s · '+stats(p,successor,levels(game.settings.profile,p,successor))
         offerOrder(promote,successor.upgrade.price,hint,0)
       }
       if(recruit){
@@ -1143,13 +1148,13 @@ function refresh(){
         hero.id='train-'+role
         const effect=recruit.strategist?(lang==='de'?'Stratege · Heilung':'Strategist · Healing')+' +25 / 3 s · '+kernel.strategist_radius():
           (lang==='de'?'Krieger · Moral':'Warrior · Morale')+' '+kernel.warrior_morale(0,0,0)+' · '+kernel.warrior_radius()
-        offerOrder(hero,recruit.price,effect+' m · '+recruit.ticks/10+' s')
+        offerOrder(hero,recruit.price,effect+' m · '+duration(recruit.ticks)+' s')
       }
     }
     if(next){
       const button=action('advance',names.advance+' · '+built+'/'+next.required+' '+t('Kasernen'),()=>send('advance'))
       button.id='advanceAge'
-      const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+next.ticks/10+' s · '+shortcut('advanceAge',t)
+      const hint=Object.entries(next.price).filter(([,n])=>n).map(([k,n])=>n+' '+names[k]).join(' · ')+' · '+duration(next.ticks)+' s · '+shortcut('advanceAge',t)
       productionDeck.advance(button,next,civilQueue.includes('advance'),hint,p,e.queue.length,built)
     }
     if(!p.tech&&!p.researched)action('research','Handaxt · 100 Nahrung + 100 Holz',()=>send('research'))
@@ -1163,7 +1168,7 @@ function refresh(){
       tech.buildingHp?t('Gebäude-Lebenspunkte')+' +'+tech.buildingHp+' % '+t('des Grundwerts'):
       names[tech.resource]+' · −'+tech.percent+' % '+t('Arbeitszeit')
     queueShortcut(button,tech.id)
-    productionDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+tech.ticks/10+' s',p,e.queue.length)
+    productionDeck.add(button,tech,civilQueue.includes(tech.id),effect+' · '+duration(tech.ticks)+' s',p,e.queue.length)
   }
   if(rallySource(e.type)){
     action('rally',t('Sammelpunkt'),()=>{rallySite=e.id;notice(lang==='de'?'Ziel anklicken · Esc zum Abbrechen':'Choose target · Esc to cancel',0)})

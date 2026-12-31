@@ -302,6 +302,10 @@ body:has(#replay-controls:not([hidden])) :is(#briefing,#history-open){display:no
   display:flex;list-style:none;padding:2px 6px;margin:0;gap:3px;
   border-bottom:1px solid #a68c5566;background:#0d191b;flex:none
 }
+#production-queue[data-eta]::after{
+  content:attr(data-eta);margin-left:auto;align-self:center;white-space:nowrap;
+  font-size:12px;font-variant-numeric:tabular-nums;color:#ffdf91
+}
 #production-queue li{
   width:clamp(16px,2.1cqw,28px);aspect-ratio:1;min-width:0;
   background:var(--art),#1e2b2c;border:1px solid #887852;border-radius:2px

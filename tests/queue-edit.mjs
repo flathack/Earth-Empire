@@ -14,11 +14,12 @@ try{
     const page=await browser.newPage({viewport:process.env.LITE?{width:900,height:600}:{width:1280,height:800}})
     page.setDefaultTimeout(process.env.LITE?90000:45000)
     const errors=[]
-    let game
+    let game,tickMs
     const site=type=>game.entities.find(e=>e.type===type&&e.owner===0)
     page.on('pageerror',e=>errors.push(e.message))
     page.on('websocket',s=>s.on('framereceived',({payload})=>{
       const packet=JSON.parse(payload)
+      if(packet.type==='welcome')tickMs=packet.tickMs??100
       if(packet.type==='state')game=packet.game
       if(packet.type==='error')errors.push(packet.message)
     }))
@@ -32,6 +33,30 @@ try{
     const villagers=()=>game.entities.filter(e=>e.owner===0&&e.type==='villager').length
     const queue=()=>site('town').queue.map(j=>j.kind)
     const train='#actions [data-command=villager]'
+    async function checkTimes(){
+      const jobs=site('town').queue
+      const scale=tickMs/(game.settings.speed??1)/1000
+      const view=await page.evaluate(()=>{
+        const progress=document.querySelector('#progress')
+        const panel=document.querySelector('#production-queue')
+        return {total:panel.dataset.eta,overflow:panel.scrollWidth-panel.clientWidth,
+          left:progress.max-progress.value,info:document.querySelector('#info').textContent,
+          train:document.querySelector('#actions [data-command=villager]').title,
+          titles:Array.from(document.querySelectorAll('#production-queue li button'),b=>b.getAttribute('aria-label'))}
+      })
+      const duration=(jobs.at(-1).total*scale).toLocaleString(lang)
+      assert.ok(view.train.includes(duration+' s'),view.train)
+      assert.ok(view.info.includes(Math.ceil(view.left*scale)+' s'),view.info)
+      let total=view.left
+      assert.equal(view.titles.length,jobs.length)
+      for(const [i,title] of view.titles.entries()){
+        if(i)total+=jobs[i].left
+        const eta=(lang==='de'?'Fertig in ca. ':'Ready in about ')+Math.ceil(total*scale)+' s'
+        assert.ok(title.endsWith(eta),title+' / '+eta)
+      }
+      assert.equal(view.total,(lang==='de'?'Gesamt ca. ':'Total about ')+Math.ceil(total*scale)+' s')
+      assert.equal(view.overflow,0)
+    }
     const waiting=n=>page.locator(train+'[data-waiting="'+n+'"]').waitFor()
     const stock=(food,wood)=>{
       assert.equal(game.players[0].food,food)
@@ -50,6 +75,7 @@ try{
       assert.deepEqual(queue(),['metal',...Array(5).fill('villager')])
       assert.deepEqual(orders.filter(c=>c.type.startsWith('train')).map(c=>c.type),['trainFive'])
       stock(14600,14900)
+      await checkTimes()
       await page.locator(train).click({button:'right'})
       await waiting(4)
       assert.equal(orders.at(-1).type,'dequeue')
@@ -64,6 +90,7 @@ try{
       await waiting(2)
       assert.deepEqual(queue(),Array(3).fill('villager'))
       stock(14850,15000)
+      await checkTimes()
       await page.locator(train).click({modifiers:['Shift']})
       await waiting(7)
       assert.ok(await page.locator(train).isDisabled())

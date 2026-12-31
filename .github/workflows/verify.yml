@@ -204,6 +204,8 @@ jobs:
         run: |
           docker compose -f compose.yaml -f compose.relaxed.yaml up -d --no-build --wait
           EARTH_URL=http://127.0.0.1:8080 CHECK_FLUSSKLANG=1 LITE=1 node tests/local-audio.mjs
+      - name: Check queue estimates at relaxed server pace
+        run: LITE=1 node tests/queue-edit.mjs
       - name: Browserfälle für die Freigabe
         if: always()
         env:
