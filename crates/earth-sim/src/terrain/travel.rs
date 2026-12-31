@@ -243,7 +243,6 @@ impl Terrain {
             .map(|(_, stop)| stop)
     }
 
-    /// The stack excludes the final target, which may be a moving unit.
     fn turn_clear(&self, p: Point) -> bool {
         self.surface(p, TURN, true) && self.surface(p, BEAM, true)
     }
@@ -259,6 +258,51 @@ impl Terrain {
             .map(|p| p.0)
     }
 
+    /// Place the centre of a moored motor launch beyond the end of the pier.
+    /// Search forward first, then diagonally off either side of the pier.
+    pub fn motor_berth(&self, dock: Point) -> Option<Point> {
+        let [x, z] = self.landing(dock)?;
+        let (dx, dz) = ((x - dock[0]) / 3.5, (z - dock[1]) / 3.5);
+        // Near map edges a straight extension may leave the navigable area.
+        for (ahead, side) in [
+            (TURN, 0.),
+            (TURN, 0.83),
+            (TURN, -0.83),
+            (1., 1.4),
+            (1., -1.4),
+            (0.6, 1.7),
+            (0.6, -1.7),
+            (0., 2.6),
+            (0., -2.6),
+        ] {
+            let p = [x + ahead * dx - side * dz, z + ahead * dz + side * dx];
+            if self.turn_clear(p) && self.interior([x, z], p, 0.4, true) {
+                return Some(p);
+            }
+        }
+        None
+    }
+
+    /// The net must stay inside the 0.8 m fishing radius. Use the same
+    /// sample order on every tick so that the cached goal remains stable.
+    pub fn motor_school(&self, point: Point) -> Option<Point> {
+        if self.turn_clear(point) {
+            return Some(point);
+        }
+        for (i, [a, b]) in RING.into_iter().enumerate() {
+            let [c, d] = RING[(i + 1) % RING.len()];
+            for [dx, dz] in [[a, b], [a + c, b + d]] {
+                let r = 0.7999 / dx.hypot(dz);
+                let p = [point[0] + r * dx, point[1] + r * dz];
+                if self.turn_clear(p) {
+                    return Some(p);
+                }
+            }
+        }
+        None
+    }
+
+    /// The stack excludes the final target, which may be a moving unit.
     pub fn path(
         &self,
         start: Point,

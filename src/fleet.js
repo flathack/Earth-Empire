@@ -1,5 +1,6 @@
 import {kernel} from '../web/kernel.js'
 import {lowWord,thirdWord} from '../web/civilizations.js'
+import {marineCommand} from './fishing.js'
 import {finish} from './production.js'
 
 const hull={boat:finish.fishing,transport:finish.ferry,warRaft:finish.fleet}
@@ -46,7 +47,20 @@ export function refitFleet(game,owner,tag=finish.fleet){
     if(!hp)continue
     ship.hp=hp
     ship.maxHp=max
-    if(tag===finish.fishing)ship.level=level
+    if(tag===finish.fishing){
+      ship.level=level
+      // The first motor refit changes the required clearance mid-voyage.
+      const order=ship.order
+      if(level===3&&game.fishing===3&&order){
+        if(order.type==='move'){
+          if(marineCommand([ship],order,null,game.settings,game.fishing))ship.order=null
+        }else{
+          delete order.path
+          delete order.portX
+          delete order.portZ
+        }
+      }
+    }
     if(tag===finish.fleet)ship.frigateLevel=level
   }
 }

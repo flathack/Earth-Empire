@@ -634,6 +634,19 @@ pub(crate) mod wasm {
         })
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_motor_service(x: f64, z: f64, u: f64, v: f64, dock: bool) -> i32 {
+        store_path(ACTIVE.with_borrow(|t| {
+            let map = t.as_ref()?;
+            let goal = if dock {
+                map.motor_berth([u, v])
+            } else {
+                map.motor_school([u, v])
+            }?;
+            EXIT.set(goal);
+            map.motor_path([x, z], goal)
+        }))
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn terrain_motor_path(x: f64, z: f64, u: f64, v: f64) -> i32 {
         store_path(ACTIVE.with_borrow(|t| t.as_ref()?.motor_path([x, z], [u, v])))
     }

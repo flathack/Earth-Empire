@@ -25,14 +25,22 @@ pub struct Voyage<'a> {
 
 impl Voyage<'_> {
     pub fn route_to(&self, goal: Point) -> Option<RouteChange> {
+        self.route_for(goal, false)
+    }
+
+    pub(super) fn route_for(&self, goal: Point, motor: bool) -> Option<RouteChange> {
         let Some(map) = self.map else {
             return (goal[0] * self.position[0] > 0.).then_some(RouteChange::Keep);
         };
         if self.route.is_some_and(|r| r.destination == goal) {
             return Some(RouteChange::Keep);
         }
-        map.path(self.position, goal, true, &[])
-            .map(|path| RouteChange::Replace(goal, path))
+        if motor {
+            map.motor_path(self.position, goal)
+        } else {
+            map.path(self.position, goal, true, &[])
+        }
+        .map(|path| RouteChange::Replace(goal, path))
     }
 
     /// A waypoint consumes the tick even when it was the last on the stack.

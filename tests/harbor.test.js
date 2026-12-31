@@ -74,3 +74,29 @@ for(const [climate,seed] of [42,2,7].entries())test('Titan coastal dock and laun
     assert.deepEqual([game.entities.at(-1).x,game.entities.at(-1).z],[x,z])
   }
 })
+
+test('motor launches can leave and return to 600 atlas berths including the outer map edge',()=>{
+  let checked=0
+  for(const size of [0,2,8])for(const kind of [0,1,4,5,6])for(let seed=40;seed<=44;seed++){
+    // Select the terrain through the regular host cache before using the WASM buffers.
+    worldSize({mapType:'generated',terrainVersion:4,terrainKind:kind,mapSize:size,mapPlayers:8,seed})
+    for(let i=0;i<8;i++){
+      const label=[size,kind,seed,i].join('/')
+      const ptr=kernel.terrain_harbor(i)
+      assert.ok(ptr,label)
+      const [x,z,u,v,a,b]=new Float64Array(kernel.memory.buffer,ptr,6)
+      const route=(sx,sz,tx,tz,dock)=>{
+        assert.ok(kernel.terrain_motor_service(sx,sz,tx,tz,dock)>=0,label)
+        const [px,pz]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
+        assert.ok(kernel.terrain_surface(px,pz,1.66,true),label)
+        return [px,pz]
+      }
+      const berth=route(u,v,x,z,true)
+      const school=route(...berth,a,b,false)
+      assert.ok(Math.hypot(school[0]-a,school[1]-b)<=.8,label)
+      assert.deepEqual(route(...school,x,z,true),berth,label)
+      checked++
+    }
+  }
+  assert.equal(checked,600)
+})

@@ -8,37 +8,37 @@ export const sameReach=(a,b,s)=>isGenerated(s)?!!b&&terrainPath(s,a,b,true)!==nu
 const water=({x,z},s)=>Number.isFinite(x)&&Number.isFinite(z)&&boatPoint(s,x,z)
 const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel.dock_exit(dock.z)})
 
+const motor=boat=>boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter
+
 export function marineCommand(boats,cmd,target,s,revision=1){
   const {type,x,z}=cmd
   if(!boats.every(e=>e.type==='boat'))return 'unit'
   if(type==='unload'){
     if(target?.type!=='dock'||target.buildLeft||!target.hp||target.owner!==boats[0].owner)return 'target'
-    if(!boats.every(e=>sameReach(e,exit(target,s),s)))return 'water'
   }else if(type==='gather'){
     if(target?.type!=='fish'||!target.hp)return 'target'
-    if(!boats.every(e=>sameReach(e,target,s)))return 'water'
   }else if(type==='move'){
     if(!water(cmd,s))return 'water'
-    // Validate the entire selection before replacing any existing orders.
-    // Read each stack immediately, as the next route reuses the WASM buffer.
-    const orders=[]
-    for(const boat of boats){
-      const order={type,x,z}
-      if(revision===2&&isGenerated(s)&&boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter){
-        const path=readTerrainPath(kernel.terrain_motor_path(boat.x,boat.z,x,z))
-        if(!path)return 'water'
-        Object.assign(order,{portX:x,portZ:z,path})
-      }else if(!sameReach(boat,cmd,s))return 'water'
-      orders.push(order)
-    }
-    for(const [i,boat] of boats.entries())boat.order=orders[i]
-    return null
   }else if(type!=='stop')return 'unit'
+
+  // Validate the entire selection before replacing any existing orders.
+  // Read each stack immediately, as the next route reuses the WASM buffer.
+  const orders=[]
   for(const boat of boats){
-    if(type==='unload')boat.order={type,target:target.id,returning:true}
-    if(type==='stop')boat.order=null
-    if(type==='gather')boat.order={type,target:target.id,returning:boat.load>=kernel.boat_capacity()}
+    if(type==='stop'){orders.push(null);continue}
+    const moving=type==='move',unload=type==='unload'
+    const order=moving?{type,x,z}:{type,target:target.id,returning:unload||boat.load>=kernel.boat_capacity()}
+    if(revision>=(moving?2:3)&&isGenerated(s)&&motor(boat)){
+      worldSize(s)
+      const path=readTerrainPath(moving?kernel.terrain_motor_path(boat.x,boat.z,x,z):
+        kernel.terrain_motor_service(boat.x,boat.z,target.x,target.z,unload))
+      if(!path)return 'water'
+      const [portX,portZ]=moving?[x,z]:new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
+      Object.assign(order,{portX,portZ,path})
+    }else if(!sameReach(boat,moving?cmd:unload?exit(target,s):target,s))return 'water'
+    orders.push(order)
   }
+  for(const [i,boat] of boats.entries())boat.order=orders[i]
   return null
 }
 
@@ -99,7 +99,7 @@ export function fish(game,boat,byId){
   const next=order.path?.at(-1)
   const ptr=kernel.fishing_tick(coastal,boat.x,boat.z,boat.level??0,lowWord(mask),thirdWord(mask),
     boat.load,!!order.returning,order.effort??0,kind,target?.x,target?.z,target?.hp,
-    order.portX,order.portZ,next?.x,next?.z)
+    order.portX,order.portZ,next?.x,next?.z,game.fishing??1)
   if(!ptr)throw Error('Missing fishing terrain')
   const [x,z,work,amount,load,stock,flag,count]=new Float64Array(kernel.memory.buffer,ptr,8)
   applyVoyage(boat,order,x,z,count,ptr+64)

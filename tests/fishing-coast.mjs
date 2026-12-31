@@ -29,17 +29,31 @@ async function wait(condition){
 const own=type=>game?.entities.find(e=>e.type===type&&e.owner===0)
 const boat=()=>own('boat')
 const food=()=>game.players[0].food
+const motor=process.env.MOTOR_PROFILE
+const profile=motor||'AoC'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 try{
-  await page.goto(origin+'/?room=fish-coast-'+Date.now()+'&profile=AoC&mapType=generated&terrainKind=1&mapSize=2&seed=42')
+  await page.goto(origin+'/?room=fish-coast-'+profile+'-'+Date.now()+'&profile='+profile+'&mapType=generated&terrainKind=1&mapSize=2&seed=42'+(motor?'&stock=deathmatch&startEpoch=13&speed=2':''))
   await wait(()=>game?.tick>0)
   assert.equal(game.settings.terrainVersion,4)
-  const initial=food()
+
   await send({type:'build',ids:[3],kind:'dock',x:-52.65,z:4.78})
   await wait(()=>own('dock')?.buildLeft===0)
   const dock=own('dock').id
+  if(motor){
+    assert.equal(game.fishing,3)
+    for(let level=1;level<=3;level++){
+      await send({type:'upgrade',ids:[dock],kind:'boat'})
+      await wait(()=>game.players[0].boatLevel===level)
+    }
+  }
   await send({type:'train',ids:[dock],kind:'boat'})
   await wait(()=>boat())
+  const initial=food()
+  if(motor){
+    assert.equal(boat().level,3)
+    assert.ok(Math.abs(boat().x+47.49)<1e-8)
+  }
   const {id,hp}=game.entities.find(e=>e.type==='fish')
   const school=()=>game.entities.find(e=>e.id===id)
   const ids=[boat().id],gather={type:'gather',ids,target:id}
@@ -59,9 +73,20 @@ try{
   await wait(()=>!boat().load&&food()===initial+partial)
   assert.equal(boat().order,null)
   await send(gather)
+  if(motor){
+    await wait(()=>boat().order?.returning&&Math.abs(boat().order.portX+47.49)<1e-8)
+    const returning=game.tick
+    assert.equal(boat().load,20)
+    assert.equal(food(),initial+partial)
+    await page.reload()
+    await page.locator('#status').getByText(/online/).waitFor()
+    await wait(()=>game.tick>returning&&boat()?.id===ids[0])
+    assert.equal(food()-initial+boat().load+school().hp,hp)
+    console.log(profile,'reconnected on return',returning,game.tick)
+  }
   await wait(()=>food()>initial+partial)
   assert.equal(food(),initial+partial+20)
   assert.equal(food()-initial+boat().load+school().hp,hp)
   assert.deepEqual(errors,[])
-  console.log('AoC coast',game.tick,'ticks, manual',partial,'automatic',20)
+  console.log(profile,'coast',game.tick,'ticks, manual',partial,'automatic',20)
 }finally{await browser.close()}

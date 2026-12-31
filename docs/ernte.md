@@ -67,13 +67,22 @@ Zwischenpunkte müssen exakt erreicht werden. Auch der letzte verbraucht einen e
 
 ### Fang und Rückfahrt in Rust
 
-Der [Fischereitakt](../crates/earth-sim/src/fishing/trip.rs) verarbeitet die Boote in der Reihenfolge der Spielobjekte. Nimmt das erste Boot den letzten Fisch, sieht das nächste bereits den leeren Schwarm. Ein leeres Boot beendet dann den Auftrag. Ein beladenes fährt zurück. Der Fang beginnt bei höchstens 0,8 m Abstand zum Schwarm, die Übergabe bei höchstens 0,4 m Abstand zur Hafenausfahrt.
+Der [Fischereitakt](../crates/earth-sim/src/fishing/trip.rs) verarbeitet die Boote in der Reihenfolge der Spielobjekte. Nimmt das erste Boot den letzten Fisch, sieht das nächste bereits den leeren Schwarm. Ein leeres Boot beendet dann den Auftrag. Ein beladenes fährt zurück. Der Fang beginnt bei höchstens 0,8 m Abstand zum Schwarm, die Übergabe bei höchstens 0,4 m Abstand zur Hafenausfahrt. Motorboote ab Fischfangversion 3 verwenden dafür die unten beschriebenen Haltepunkte.
 
 Beim manuellen Abladen hat der gewählte Hafen Vorrang. Fällt er aus, prüft Rust die Ausfahrten der fertigen eigenen Häfen. Die geringste Luftlinienentfernung unter den erreichbaren Ausfahrten entscheidet. Bei gleichem Abstand gewinnt der erste Hafen in der Objektliste. Gibt es keinen, wartet das Boot. Bei automatischer Rückkehr bleibt bereits geleistete Bonusarbeit für den nächsten Fang erhalten.
 
 Die Ladung wird erst beim Abladen dem Nahrungsvorrat gutgeschrieben.
 
 `node --test tests/fishing*.test.js` prüft unter anderem die Verläufe aus `7144940` über 350 Küsten- und 34 Flusstakte. Mit `EARTH_URL` auf dem Testserver prüft `node tests/fishing.mjs` die Bedienung am Fluss. `node tests/fishing-coast.mjs` prüft eine Teilladung nach Wiederbeitritt, die manuelle Abgabe und die nächste automatische Lieferung.
+
+### Liegeplätze für Motorboote
+
+Neue freie Partien auf generierten Wasserkarten mit Endepoche XI oder später verwenden `fishing: 3`. Die Fischereistufen 3 und 4 nutzen die [Wegsuche für Motorboote](kartengenerator.md#küstenfahrt-der-motorboote) auch für Fang, manuelles Abladen und automatische Rückfahrt. Bei der ersten Motorisierung werden alte Wegpunkte verworfen. Ein laufender Fahrbefehl wird neu berechnet und bei einem ungeeigneten Ziel beendet. Fangfortschritt und Ladung bleiben erhalten. Die Versionen 1 und 2 behalten ihre früheren Fang- und Lieferwege.
+
+- Am Fischgrund prüft Rust zuerst die Mitte und dann bis zu 16 Positionen innerhalb der Fangreichweite von 0,8 m. Das Boot fährt genau zur gewählten Position.
+- Der Liegeplatz liegt zunächst 1,66 m vor der bisherigen Hafenausfahrt. Bei Platzmangel prüft Rust weitere Positionen bis zu 2,6 m seitlich davon. Die Lieferung erfolgt beim Erreichen des Liegeplatzes. Auch neu gebaute Motorboote starten dort. Fehlt ein geeigneter Liegeplatz oder ist er belegt, wartet die Produktion. Diese Abstände sind eine Anpassung an die neuen Modelle.
+- Der [Hafentest](../tests/harbor.test.js) prüft 600 Routenpaare mit je acht Plätzen auf fünf Wasserlandschaften, Größen 0, 2 und 8 und Startwerten 40 bis 44. Am Kartenrand der großen Inseln bei Größe 0, Startwert 43 und Hafen (42,24 | 58,74) ist der seitliche Liegeplatz notwendig. Die Stichprobe prüft die Routenberechnung. Andere Gebäude und Schiffsverkehr auf der Strecke berücksichtigt sie noch nicht.
+- [Partietests](../tests/generated-match.test.js) prüfen beide Profile mit Motorbootbau, Speichern auf der Rückfahrt, automatischer Lieferung, manuellem Abladen und Wiederholung. Für den Browsertest mit Docker `EARTH_URL` setzen und `MOTOR_PROFILE=EE node tests/fishing-coast.mjs` sowie `MOTOR_PROFILE=AoC node tests/fishing-coast.mjs` ausführen. In Chromium 151 blieb die Teilladung von vier Einheiten nach dem ersten Wiederbeitritt erhalten. Auf der automatischen Rückfahrt mit 20 Einheiten gelang der zweite Wiederbeitritt in EE von Takt 548 bis 555 und in AoC von 549 bis 556. Beide Profile schrieben beide Ladungen jeweils einmal gut.
 
 ### Messung für beide Profile
 

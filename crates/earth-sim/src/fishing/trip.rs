@@ -52,8 +52,9 @@ pub struct Step {
     pub work: Work,
 }
 
-fn landing(map: Option<&Terrain>, dock: Point) -> Option<Point> {
+fn landing(map: Option<&Terrain>, dock: Point, motor: bool) -> Option<Point> {
     match map {
+        Some(t) if motor => t.motor_berth(dock),
         Some(t) => t.landing(dock),
         None => Some([dock[0], dock_exit(dock[1])]),
     }
@@ -62,16 +63,21 @@ fn landing(map: Option<&Terrain>, dock: Point) -> Option<Point> {
 impl Trip {
     // Prefer the nearest reachable exit, preserving entity order on ties.
     // Keep the winning route instead of running the same path search again.
-    fn nearest(&self, voyage: &Voyage, docks: &[Point]) -> Option<(Point, RouteChange)> {
+    fn nearest(
+        &self,
+        voyage: &Voyage,
+        docks: &[Point],
+        motor: bool,
+    ) -> Option<(Point, RouteChange)> {
         let mut best = None;
         let mut distance = f64::INFINITY;
         for &dock in docks {
-            let Some(point) = landing(voyage.map, dock) else {
+            let Some(point) = landing(voyage.map, dock, motor) else {
                 continue;
             };
             let d = (self.position[0] - point[0]).powi(2) + (self.position[1] - point[1]).powi(2);
             if d < distance
-                && let Some(route) = voyage.route_to(point)
+                && let Some(route) = voyage.route_for(point, motor)
             {
                 best = Some((point, route));
                 distance = d;
@@ -82,6 +88,16 @@ impl Trip {
 
     /// The caller supplies live completed docks belonging to this boat's owner.
     pub fn tick(&self, map: Option<&Terrain>, target: Target, docks: &[Point]) -> Step {
+        self.tick_revision(map, target, docks, 1)
+    }
+    pub fn tick_revision(
+        &self,
+        map: Option<&Terrain>,
+        target: Target,
+        docks: &[Point],
+        revision: u32,
+    ) -> Step {
+        let motor = revision == 3 && self.level >= 3 && map.is_some();
         let mut step = Step {
             position: self.position,
             route: RouteChange::Keep,
@@ -101,18 +117,28 @@ impl Trip {
             position: self.position,
             route: self.route,
         };
-        let direct = |p| voyage.route_to(p).map(|route| (p, route));
+        let direct = |p| voyage.route_for(p, motor).map(|route| (p, route));
         let travel = match target {
-            Target::Unload(dock) => landing(map, dock).and_then(direct),
+            Target::Unload(dock) => landing(map, dock, motor).and_then(direct),
+            Target::School(point, _) if !home && motor => {
+                map.and_then(|m| m.motor_school(point)).and_then(direct)
+            }
             Target::School(point, _) if !home => direct(point),
-            _ => self.nearest(&voyage, docks),
+            _ => self.nearest(&voyage, docks, motor),
         };
         let Some((goal, route)) = travel else {
             return step;
         };
         step.route = route;
         let speed = civ_value(self.civilian, CIV_SPEED, vessel_speed(self.level, false));
-        let reach = if home { 0.4 } else { 0.8 };
+        // The motor stops are already offset from the school and the pier.
+        let reach = if motor {
+            0.
+        } else if home {
+            0.4
+        } else {
+            0.8
+        };
         let (position, arrived) = voyage.advance(goal, reach, speed, &mut step.route);
         step.position = position;
         if !arrived {
@@ -173,6 +199,7 @@ mod wasm {
         port_z: f64,
         next_x: f64,
         next_z: f64,
+        revision: u32,
     ) -> *const f64 {
         let target = match kind {
             1 => Target::School([tx, tz], stock),
@@ -191,7 +218,7 @@ mod wasm {
             route,
         };
         let advance = |terrain: Option<&Terrain>| {
-            DOCKS.with_borrow(|docks| trip.tick(terrain, target, docks))
+            DOCKS.with_borrow(|docks| trip.tick_revision(terrain, target, docks, revision))
         };
         let step = if coastal {
             let Some(step) = crate::terrain::wasm::with_land(|map| advance(Some(map))) else {
@@ -295,6 +322,36 @@ mod tests {
                 food: 20,
                 resume: true
             }
+        );
+    }
+
+    #[test]
+    fn motor_berth_at_map_edge_and_legacy_unload_are_distinct() {
+        let map = Terrain::new(4, 0, 8, 43).unwrap();
+        let dock = [42.24, 58.74];
+        let old = map.landing(dock).unwrap();
+        let berth = map.motor_berth(dock).unwrap();
+        assert_eq!(old, [42.24, 62.24]);
+        assert!((berth[0] - old[0]).abs() > 2.);
+        assert!(map.surface(berth, 1.66, true));
+        let mut trip = boat();
+        trip.level = 3;
+        trip.position = old;
+        trip.load = 7;
+        let unload = Target::Unload(dock);
+        let deliver = Work::Deliver {
+            food: 7,
+            resume: false,
+        };
+        assert_eq!(trip.tick_revision(Some(&map), unload, &[], 2).work, deliver);
+        let step = trip.tick_revision(Some(&map), unload, &[], 3);
+        assert!(matches!(step.route,RouteChange::Replace(p,_) if p==berth));
+        assert_eq!(step.work, Work::Wait);
+        trip.position = berth;
+        assert_eq!(
+            trip.tick_revision(Some(&map), Target::Lost, &[dock], 3)
+                .work,
+            deliver
         );
     }
 

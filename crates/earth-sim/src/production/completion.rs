@@ -12,6 +12,7 @@ use crate::{
 pub enum Job {
     Land,
     Boat,
+    MotorBoat,
     Ferry,
     Warship,
     Research,
@@ -68,8 +69,9 @@ impl Site<'_> {
         })
     }
 
-    fn launch(&self) -> Option<Point> {
+    fn launch(&self, motor: bool) -> Option<Point> {
         let p = match self.terrain {
+            Some(t) if motor => t.motor_berth(self.center)?,
             Some(t) => t
                 .landing(self.center)
                 .filter(|&p| t.surface(p, 0.4, true))?,
@@ -95,7 +97,9 @@ impl Site<'_> {
         }
         match job {
             Job::Land => self.land_exit(&RING).map_or(C::Waiting(1), C::Recruit),
-            Job::Boat | Job::Ferry | Job::Warship => self.launch().map_or(C::Waiting(1), C::Launch),
+            Job::MotorBoat | Job::Boat | Job::Ferry | Job::Warship => self
+                .launch(job == Job::MotorBoat)
+                .map_or(C::Waiting(1), C::Launch),
             Job::Research => C::Research,
             Job::Age => C::Age,
             Job::FishingRefit => C::FishingRefit,
@@ -205,6 +209,7 @@ mod wasm {
                     9 => Job::FleetRefit,
                     10 => Job::Upgrade,
                     11 => Job::HunterRefit,
+                    12 => Job::MotorBoat,
                     _ => return -1,
                 };
                 match site.tick(job, left) {

@@ -32,3 +32,24 @@ test('mixed fleet keeps passengers, cargo, commands and unrelated ships',()=>{
   assert.equal(fisher.level,1)
   assert.deepEqual(game.players,[{ferryLevel:1,boatLevel:1}])
 })
+
+test('first motor refit replans old paths without losing cargo, effort or legacy orders',()=>{
+  const base={type:'boat',owner:0,x:-4,z:-49,hp:100,maxHp:100,level:2,load:7}
+  const move={type:'move',x:6,z:-49,portX:6,portZ:-49,path:[]}
+  const gather={type:'gather',target:-10,returning:false,effort:52}
+  for(const fishing of [2,3]){
+    const ships=[{...base,order:{...move}},{...base,order:{...gather,portX:6,portZ:-49,path:[]}},
+      {...base,order:{...move,x:3.125}}]
+    const game={settings:{mapType:'generated',terrainKind:1,mapSize:2,mapPlayers:2,seed:42},
+      fishing,transport:5,players:[{boatLevel:2}],entities:ships}
+    const before=structuredClone(ships)
+    refitFleet(game,0,finish.fishing)
+    assert.ok(ships.every(s=>s.level===3&&s.load===7))
+    if(fishing===2)assert.deepEqual(ships.map(s=>s.order),before.map(s=>s.order))
+    else{
+      assert.equal(ships[0].order,null)
+      assert.deepEqual(ships[1].order,gather)
+      assert.deepEqual(ships[2].order,{...move,x:3.125,portX:3.125})
+    }
+  }
+})

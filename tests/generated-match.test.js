@@ -444,7 +444,7 @@ test('public building foundations stay inside their build circle on slopes',()=>
 for(const profile of ['EE','AoC'])test(profile+' motor launch preserves its coastal detour through save and replay',t=>{
   const data=room(createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'}))
   const {game}=data
-  assert.equal(game.fishing,2)
+  assert.equal(game.fishing,3)
   const run=(cmd,n)=>{
     order(data,cmd)
     for(let i=0;i<n;i++)tick(data)
@@ -475,4 +475,46 @@ for(const profile of ['EE','AoC'])test(profile+' motor launch preserves its coas
   assert.deepEqual([boat.x,boat.z],[move.x,move.z])
   assert.deepEqual(loaded.game,game)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+for(const profile of ['EE','AoC'])test(profile+' motor boats launch, fish, reload on return and deliver at a clear berth',t=>{
+  const data=room(createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'}))
+  const {game}=data
+  function until(done,n=250){
+    for(let i=0;i<n&&!done();i++)tick(data)
+    assert.ok(done())
+  }
+  order(data,{type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78})
+  const dock=game.entities.at(-1),ids=[dock.id]
+  until(()=>!dock.buildLeft)
+  for(let level=1;level<=3;level++){
+    order(data,{type:'upgrade',kind:'boat',ids})
+    until(()=>game.players[0].boatLevel===level)
+  }
+  order(data,{type:'train',kind:'boat',ids})
+  until(()=>game.entities.at(-1).type==='boat')
+  const boat=game.entities.at(-1),school=game.entities.find(e=>e.type==='fish')
+  const start=[boat.x,boat.z],food=game.players[0].food,stock=school.hp
+  assert.ok(Math.abs(boat.x+47.49)<1e-8)
+  assert.equal(boat.level,3)
+  order(data,{type:'gather',ids:[boat.id],target:school.id})
+  assert.ok(Math.hypot(boat.order.portX-school.x,boat.order.portZ-school.z)<=.8)
+  assert.notDeepEqual([boat.order.portX,boat.order.portZ],[school.x,school.z])
+  until(()=>boat.order.returning)
+  tick(data)
+  assert.deepEqual([boat.order.portX,boat.order.portZ],start)
+  assert.ok(boat.load>0)
+  const loaded=restore(t,data)
+  for(let i=0;i<100&&game.players[0].food===food;i++){tick(data);tick(loaded)}
+  assert.ok(game.players[0].food>food)
+  assert.equal(game.players[0].food-food,stock-school.hp)
+  assert.equal(boat.load,0)
+  assert.deepEqual([boat.x,boat.z],start)
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+  until(()=>boat.load>0)
+  order(data,{type:'unload',ids:[boat.id],target:dock.id})
+  until(()=>!boat.order)
+  assert.deepEqual([boat.x,boat.z],start)
+  assert.equal(game.players[0].food-food,stock-school.hp)
 })
