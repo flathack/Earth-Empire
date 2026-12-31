@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group} from 'three'
+import {Box3,Group,Raycaster,Vector3} from 'three'
 import {stableDetail,stableModel,stableProgress} from '../web/stable-model.js'
 import {hasDamageSmoke} from '../web/damage-fx.js'
 import {ruinModel} from '../web/ruins.js'
@@ -28,7 +28,7 @@ test('two-stall stable fits a free two-metre site at each detail level and roof 
         for(let i=0;i<position.count;i++){
           const x=position.getX(i),z=position.getZ(i),y=position.getY(i)
           assert.ok(Math.hypot(x,z)<2)
-          assert.ok(y>=-.13&&y<3.7)
+          assert.ok(y>=-.13&&y<4.2)
           height=Math.max(height,y)
         }
       }
@@ -67,4 +67,25 @@ test('construction stages and detail switching preserve independent team and sel
   stableDetail(a,8,true)
   assert.notEqual(horses.geometry,near)
   assert.equal(near,b.getObjectByName('horses').geometry)
+})
+
+test('both stable bays keep the beam clear of full-height horses at either distance',()=>{
+  for(const epoch of [3,6,9,12]){
+    const model=stableModel(0x4398cc,epoch)
+    for(const distance of [12,35]){
+      stableDetail(model,distance)
+      model.updateMatrixWorld(true)
+      const horses=model.getObjectByName('horses')
+      const bounds=new Box3().setFromObject(horses,true)
+      assert.ok(Math.abs(bounds.min.y-.145)<.001)
+      assert.ok(bounds.max.y>2.3)
+      for(const x of [-.61,.61]){
+        const ray=new Raycaster(new Vector3(x,1.3,.24),new Vector3(0,1,0))
+        const [beam]=ray.intersectObjects(model.children.filter(n=>n.visible&&n!==horses))
+        assert.equal(beam.object.name,'wood')
+        assert.ok(beam.point.y-bounds.max.y>.55)
+      }
+      assert.ok(model.userData.barHeight>new Box3().setFromObject(model,true).max.y)
+    }
+  }
 })

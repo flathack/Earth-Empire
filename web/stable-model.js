@@ -20,6 +20,7 @@ const materials={
 }
 const templates=new Map(),liveries=new Map(),pairs=new WeakMap()
 const horseBuffers=[]
+const eaveLift=.54
 function occupants(far){
   const level=far?2:1
   if(horseBuffers[level])return horseBuffers[level]
@@ -63,6 +64,13 @@ function build(style,far){
     }
     g.setAttribute('color',new T.BufferAttribute(rgb,3))
     g.translate(x,y,z)
+    // Extend only the upper posts and rear panels. The trough, half doors,
+    // horse meshes and roof pitch keep their dimensions in both LODs.
+    for(let i=0;i<p.count;i++){
+      const h=p.getY(i)
+      p.setY(i,h+eaveLift*T.MathUtils.clamp((h-1.3)/.5,0,1))
+    }
+    if(phase===1&&y>1.3)g.computeVertexNormals()
     const key=phase+':'+kind
     if(!parts.has(key))parts.set(key,[])
     parts.get(key).push(g.index?g.toNonIndexed():g)
@@ -184,6 +192,7 @@ export function stableModel(team,epoch=3){
   const model=templates.get(style).clone()
   model.getObjectByName('cloth').material=liveries.get(team)
   model.userData.far=false
+  model.userData.barHeight=4.4
   return model
 }
 
@@ -195,7 +204,7 @@ export function stableProgress(node,fraction){
     // Bring horses into completed stalls only, never squash them into the floor.
     if(phase===3){m.visible=fraction>=1;continue}
     const k=T.MathUtils.smoothstep(fraction,[0,.12,.76][phase],[.12,.76,1][phase])
-    m.position.y=[0,.14,2.49][phase]*(1-k)
+    m.position.y=[0,.14,2.49+eaveLift][phase]*(1-k)
     m.scale.y=k
     m.visible=k>0&&!m.userData.omitted
   }

@@ -81,12 +81,16 @@ Linux, Chromium 151 mit Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D, 1920 × 1080. Mess
 
 Die Werkstatt entwickelt sich beim Epochenwechsel am selben Standort weiter. Der Bauplatz bleibt frei wählbar und hat weiter zwei Meter Radius. Die neuen Hallen verwenden drei Bauphasen, Teamfarben, Arbeitsleuchten und Schatten. Das [Fundament mit teils errichtetem Aufbau](bilder/werkstatt/7-build.jpg) und die [Industriehalle aus strategischer Entfernung](bilder/werkstatt/9-far.jpg) zeigen zwei Ansichten neben den Nahaufnahmen.
 
+Die sechs Varianten haben jetzt eine durchgehende Rampe und eine freie Einfahrt. Der Werkstattwagen steht hinten, die Kranlasten hängen über der Fahrspur. Der [Geometrietest](../tests/siege-workshop.test.js) misst die Breite und Höhe von 13 Geschützmodellen und prüft das umschließende Rechteck gegen die Dreiecke beider Detailstufen von der Auffahrt bis zur Hallenmitte. Die breiteste Waffe misst rund 1,87 m, die höchste 2,39 m. Ein weiterer Test tastet je Rampe die mittlere Spur und beide Radspuren ab.
+
+Die Prüfung beschreibt den Einfahrtsquerschnitt. Einige Geschütze sind länger als die Halle. Komplette Belagerungstürme und Rammböcke samt Mannschaft passen nicht durch alle Öffnungen. Die Einheiten erscheinen nach der Ausbildung wie bisher im Freien. Für eine durchgehende Ausfahranimation sind größere Grundstücke und angepasste Produktionswege erforderlich.
+
 | Epochen | Modell und Full-HD-Aufnahme | Dreiecke nah | Dreiecke fern | Renderaufrufe/s nah |
 | --- | --- | ---: | ---: | ---: |
-| VII–VIII | [Gießerei mit Ofen, Hebezeug und Bronzeguss](bilder/werkstatt/7-close.jpg) | 5.200 | 872 | 60,0 |
-| IX–XI | [Industriehalle mit verglastem Sheddach und Laufkran](bilder/werkstatt/9-close.jpg) | 4.384 | 868 | 59,5 |
-| XII–XIII | [Montagehalle mit geripptem Bogendach](bilder/werkstatt/12-close.jpg) | 4.892 | 880 | 60,2 |
-| XIV–XV | [Fahrzeughalle mit außenliegenden Tragprofilen](bilder/werkstatt/15-close.jpg) | 3.224 | 1.084 | 60,0 |
+| VII–VIII | [Gießerei mit Ofen, Hebezeug und Bronzeguss](bilder/werkstatt/7-close.jpg) | 5.128 | 932 | 54,4 |
+| IX–XI | [Industriehalle mit verglastem Sheddach und Laufkran](bilder/werkstatt/9-close.jpg) | 4.372 | 940 | 60,0 |
+| XII–XIII | [Montagehalle mit geripptem Bogendach](bilder/werkstatt/12-close.jpg) | 4.916 | 904 | 53,0 |
+| XIV–XV | [Fahrzeughalle mit außenliegenden Tragprofilen](bilder/werkstatt/15-close.jpg) | 3.248 | 1.108 | 42,7 |
 
 [Rust](../crates/earth-sim/src/workshop.rs) bestimmt die Modellstufe für Bestand, Vorschau und Vorladen. Ab 25 m Kameradistanz wechselt das Gebäude zur vereinfachten Geometrie, unter 22 m zurück. Diese Differenz verhindert ständiges Umschalten. Im reduzierten Grafikmodus bleibt die Fernstufe aktiv. Die Geometriepuffer werden je Modell geteilt. Die Sichtbarkeit der Bauteile folgt dem Baufortschritt jedes einzelnen Gebäudes.
 

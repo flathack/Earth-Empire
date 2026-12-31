@@ -2,19 +2,16 @@ import * as T from 'three'
 
 // Renaissance gun foundry. The hot work stays in a masonry wing, separate
 // from the timber casting hall and the travelling hoist over its apron.
-export function foundry({box,shaft,place,stage,far}){
+export function foundry({box,shaft,place,stage,far,ramp}){
   const ashlar=0x938577,brick=0xb15b3b,soot=0x3a3028,oak=0x64422f,wood=0x96673b
   const lime=0xe1c79d,bronze=0xc18a46,rope=0xd6ac6f,iron=0x464344
   const {PI,cos,sin}=Math
   const sides=[-1,1]
   stage(0)
-  box(.34,.114,-.286,1.98,.45,1.99,ashlar,'clay')
+  box(.205,.114,-.286,2.39,.45,1.99,ashlar,'clay')
   box(-1.07,.116,-.032,.915,.45,1.73,ashlar,'clay')
-  box(.04,.087,1.05,2.58,.36,.78,ashlar,'clay')
-  if(!far){
-    for(let i=0;i<6;i++)box(-1.035+i*.43,.31,1.055,.42,.092,.765,0xb4a393,'clay')
-    for(let i=0;i<5;i++)box(-.75+i*.38,.092,1.565,.374,.19,.276,ashlar,'clay')
-  }
+  box(-1.052,.119,1.07,.473,.474,.71,ashlar,'clay')
+  ramp(.709,1.565,.339,ashlar)
   stage(1)
   // Corbelled furnace hood, brick surround and firebox.
   const fx=-.985
@@ -82,10 +79,10 @@ export function foundry({box,shaft,place,stage,far}){
     }
   }
   box(cx,2.579,.561,1.881,.218,.193,oak)
-  box(1.205,1.819,.682,.341,.767,.028,0xffffff,'cloth')
+  box(1.205,1.819,.682,.21,.767,.028,0xffffff,'cloth')
   if(!far){
-    box(1.205,2.214,.689,.421,.047,.061,bronze,'iron')
-    box(1.205,1.485,.704,.345,.033,.021,bronze,'iron')
+    box(1.205,2.214,.689,.25,.047,.061,bronze,'iron')
+    box(1.205,1.485,.704,.21,.033,.021,bronze,'iron')
     for(let i=0;i<3;i++){
       box(.81,.539+i*.364,-.657,.511,.354,.572,wood)
       for(const dx of [-.191,.191])box(.81+dx,.539+i*.364,-.657,.041,.37,.584,iron,'iron')
@@ -96,27 +93,27 @@ export function foundry({box,shaft,place,stage,far}){
   // the stepped mouldings and a recessed bore for the forward right view.
   box(cx,2.505,.235,.18,.217,2.845,wood)
   shaft([cx,2.047,.564],[cx,2.444,1.039],.064,oak,'wood',6)
-  shaft([cx,2.45,1.359],[cx,1.554,1.359],.025,rope,'wood',5)
+  shaft([cx,2.45,1.359],[cx,2.247,1.359],.025,rope,'wood',5)
   for(const s of sides){
-    shaft([cx,1.554,1.359],[cx+s*.438,1.032,1.359],.024,rope,'wood',5)
-    box(cx+s*.438,.907,1.359,.073,.306,.331,oak)
+    shaft([cx,2.247,1.359],[cx+s*.438,1.905,1.359],.024,rope,'wood',5)
+    box(cx+s*.438,1.78,1.359,.073,.306,.331,oak)
     if(!far){
       shaft([cx+s*.129,2.43,1.277],[cx+s*.129,2.43,1.472],.043,iron,'iron',6)
-      shaft([cx+s*.055,2.473,1.359],[cx+s*.055,1.557,1.359],.013,rope,'wood',5)
+      shaft([cx+s*.055,2.473,1.359],[cx+s*.055,2.25,1.359],.013,rope,'wood',5)
       box(cx+s*.114,2.513,1.359,.042,.298,.36,iron,'iron')
     }
   }
-  if(!far)for(const y of [1.554,2.451])
+  if(!far)for(const y of [2.247,2.451])
     shaft([cx-.087,y,1.359],[cx+.087,y,1.359],.109,bronze,'iron')
   const profile=far?[[0,-.8],[.187,-.685],[.123,.54],[.159,.73],[.077,.73],[.077,.53]]:
     [[0,-.82],[.052,-.79],[.052,-.733],[.18,-.694],[.192,-.655],[.167,-.627],
      [.157,-.258],[.173,-.243],[.173,-.204],[.153,-.193],[.124,.513],
      [.157,.646],[.158,.684],[.171,.702],[.166,.741],[.078,.741],[.078,.491]]
   place(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),far?8:16).rotateZ(-PI/2),
-    cx,.907,1.359,bronze,'iron')
+    cx,1.78,1.359,bronze,'iron')
   if(!far){
-    shaft([cx,.907,1.148],[cx,.907,1.571],.063,bronze,'iron')
-    shaft([cx+.49,.907,1.359],[cx+.507,.907,1.359],.078,soot,'iron')
+    shaft([cx,1.78,1.148],[cx,1.78,1.571],.063,bronze,'iron')
+    shaft([cx+.49,1.78,1.359],[cx+.507,1.78,1.359],.078,soot,'iron')
   }
 
   stage(2)

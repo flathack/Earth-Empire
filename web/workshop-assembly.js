@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Shared vehicle lane and service clearances. The metal shed has a rolled
 // standing-seam roof, the later shell carries its loads on external frames.
-export function assembly({box,shaft,place,stage,far},future){
+export function assembly({box,shaft,place,stage,far,ramp},future){
   const skin=future?0xd4d8d2:0x879189,frame=future?0x495768:0x555e57
   const gap=0x252e34,metal=0xa7aaa3,signal=0xefab39,light=future?0x9fe5fa:0xffe6b5
   const sides=[-1,1]
@@ -16,10 +16,10 @@ export function assembly({box,shaft,place,stage,far},future){
   }
 
   stage(0)
-  box(0,.12,-.06,2.66,.48,2.6,0x928e85,'clay')
-  for(let i=0;i<3;i++)box(0,.09-.059*i,1.31+i*.144,1.91,.37-.1*i,.145,0xb7b5ab,'clay')
+  box(0,.12,-.18,2.66,.48,2.36,0x928e85,'clay')
+  ramp(1,1.67,.36,0xb7b5ab)
   if(!far)for(const s of sides){
-    box(s*.8,.364,.24,.046,.006,1.99,signal,'clay')
+    box(s*.8,.364,.12,.046,.006,1.75,signal,'clay')
     for(let i=0;i<6;i++)box(s*.586,.364,-.91+i*.36,.129,.006,.173,0x514f48,'clay')
   }
 

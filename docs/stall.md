@@ -2,6 +2,10 @@
 
 In einer neuen freien Partie der Epochen III bis IX Bürger auswählen, **Stall** anklicken und auf trockenem, freiem Boden platzieren. Die Weltkoordinaten bleiben auch beim Laden unverändert. Der Bau kostet ohne Boni 225 Holz und benötigt 90 Arbeitsschritte. Die Grundhaltbarkeit beträgt 1.250 LP.
 
+Der Querbalken liegt in beiden Boxen bei 2,91 m über dem Baugrund. Zwischen der höchsten Stelle der Pferde und dem Balken bleiben rund 60 cm. Die Boxentüren sind halbhoch. Die Pferde behalten ihre Modellgröße. Der [Test](../tests/stable-model.test.js) prüft in allen vier Baustilen beide Detailstufen.
+
+[Vorher](bilder/werkstatt/vergleich-alt.jpg) und [nachher](bilder/werkstatt/vergleich-neu.jpg) zeigen den Stall neben der [Werkstatt](belagerung.md#werkstattmodelle) mit vier Bürgern. Zum Wiederholen nach dem Docker-Start `SCALE_YARD=4 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` ausführen. Die nähere Ansicht erreichte bei 1920 × 1080 auf der RTX 5070 Ti mit Chromium 151 und Vulkan jeweils rund 60 FPS. Über alle sechs Werkstattvarianten lagen die Stichproben bei parallelen Tests zwischen 42 und 61 FPS.
+
 ![Ausbildung in der Bronzezeit](bilder/stall/auswahl.jpg)
 
 Jeder Reiter belegt zwei Bevölkerungsplätze und zwei Plätze im Transportboot. Die Ausbildung reserviert die Bevölkerung sofort. Kosten in der Tabelle sind Nahrung und Gold vor Boni.

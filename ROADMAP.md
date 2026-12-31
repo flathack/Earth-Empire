@@ -2,7 +2,7 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
-[Maßstab und Bauflächen](docs/bauen.md#maßstab-und-bauflächen) dokumentiert die Größenprüfung mit Bürgern, die angepassten Eingänge und die neue 2.048-Meter-Karte. Auch [Mauer, Wachturm und Torbogen](docs/bauen.md#durchfahrt-und-größenvergleich) sind an die sichtbaren Figuren angepasst. Weitere Gebäude und die Flugplatzfläche bleiben in #465 offen.
+[Maßstab und Bauflächen](docs/bauen.md#maßstab-und-bauflächen) dokumentiert die Größenprüfung mit Bürgern, die angepassten Eingänge und die neue 2.048-Meter-Karte. Auch [Mauer, Wachturm und Torbogen](docs/bauen.md#durchfahrt-und-größenvergleich) sind an die sichtbaren Figuren angepasst. [Stall](docs/stall.md) und [Werkstatteinfahrten](docs/belagerung.md#werkstattmodelle) sind in beiden Detailstufen vermessen. Weitere Gebäude und die Flugplatzfläche bleiben in #465 offen.
 
 [Flugplatzaufträge](docs/luftfahrt.md) lassen sich mit Erstattung abbrechen (#464).
 

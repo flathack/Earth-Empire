@@ -20,6 +20,24 @@ let steel
 const variants=new WeakMap()
 const {sin,cos,PI}=Math
 
+// Source and fitted positions of the jambs. Keep the outside edges of
+// each plot fixed while opening the service lane to two metres.
+const bays=[
+  [-1.4,-1.05,.55,1.48,-1.11,.93],
+  [-1.4,-1.05,.55,1.48,-1.11,.93],
+  [-1.54,-.36,1.10,1.45,-.81,1.23],
+  [-1.77,-.31,.59,1.49,-.93,1.11],
+  [-1.44,-.73,.73,1.44,-1.02,1.02],
+  [-1.44,-.73,.73,1.44,-1.02,1.02],
+]
+const lift=1.35
+function fitBay(x,[left,a,b,right,start,end]){
+  if(x<=left||x>=right)return x
+  if(x<a)return left+(x-left)*(start-left)/(a-left)
+  if(x>b)return right-(right-x)*(right-end)/(right-b)
+  return start+(x-a)*(end-start)/(b-a)
+}
+
 function workshop(style,far){
   if(style>=2&&!steel){
     const layers=surfaceLayers(kernel.steel_tile())
@@ -27,7 +45,13 @@ function workshop(style,far){
   }
   const materials={clay:finish('clay'),wood:finish('wood'),iron,cloth:finish('wood'),steel,glass,glow}
   const batches=new Map(),root=new T.Group()
-  let phase=0,seed=485
+  let phase=0,seed=485,fitFrame=true
+  // Tools and loose equipment are authored directly in world metres.
+  function equipment(build){
+    fitFrame=false
+    build()
+    fitFrame=true
+  }
   function place(g,x,y,z,tint,material){
     const c=new T.Color(tint).multiplyScalar(.86+.26*((seed=seed*16807%2147483647)/2147483647))
     const {position:p,normal:n}=g.attributes,colors=new Float32Array(p.count*3)
@@ -37,6 +61,12 @@ function workshop(style,far){
     }
     g.setAttribute('color',new T.BufferAttribute(colors,3))
     g.translate(x,y,z)
+    if(fitFrame&&phase!==0)for(let i=0;i<p.count;i++){
+      const h=p.getY(i)
+      p.setX(i,fitBay(p.getX(i),bays[style]))
+      p.setY(i,h+lift*T.MathUtils.clamp((h-.45)/1.17,0,1))
+    }
+    if(fitFrame&&phase!==0)g.computeVertexNormals()
     const key=phase+':'+material
     if(!batches.has(key))batches.set(key,[])
     batches.get(key).push(g.index?g.toNonIndexed():g)
@@ -59,7 +89,18 @@ function workshop(style,far){
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize()))
     place(g,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,tint,kind)
   }
-  const kit={box,shaft,place,stage:value=>{phase=value},far}
+  // Sloped blocks share the floor level at the threshold. Taper only
+  // the top edge, keeping the base below grade on the whole approach.
+  function ramp(z0,z1,height,color){
+    const x=(bays[style][4]+bays[style][5])/2
+    for(let i=-2;i<=2;i++){
+      const g=new T.BoxGeometry(.396,1,z1-z0),p=g.attributes.position
+      for(let j=0;j<p.count;j++)p.setY(j,p.getY(j)<0?-.1:p.getZ(j)<0?height:.012)
+      g.computeVertexNormals()
+      place(g,x+i*.4,0,(z1+z0)/2,color,'clay')
+    }
+  }
+  const kit={box,shaft,place,equipment,ramp,stage:value=>{phase=value},far}
   if(style<2)timber(kit,style)
   else if(style===2)foundry(kit)
   else if(style===3)industrial(kit)
@@ -76,16 +117,15 @@ function workshop(style,far){
   return root
 }
 
-function timber({box,shaft,place,stage},style){
+function timber({box,shaft,place,stage,equipment,ramp},style){
   const [masonry,oak,roof,spur]=palettes[style]
   const stone=0x9d9080,rope=0xc8995a,wrought=0x494647,heartwood=0xb9834d
   // The dressed plinth and loading apron follow the two-metre site circle.
-  box(-.25,.085,-.25,2.1,.39,2.09,0x655643,'clay')
+  box(-.09,.085,-.25,2.43,.39,2.09,0x655643,'clay')
   for(let i=0;i<5;i++){
-    box(-1.09+.42*i,.32,-.25,.412,.08,2.09,stone,'clay')
-    box(-1.09+.42*i,.104,.985,.412,.3,.38,stone,'clay')
-    box(-1.09+.42*i,.04,1.31,.412,.18,.27,stone,'clay')
+    box(-1.062+.486*i,.32,-.25,.48,.08,2.09,stone,'clay')
   }
+  ramp(.795,1.60,.36,stone)
   box(1.165,.12,.09,.56,.45,.69,stone,'clay')
 
   stage(1)
@@ -112,17 +152,19 @@ function timber({box,shaft,place,stage},style){
   }
   box(-.25,.94,-.77,1.55,.09,.45,heartwood)
   for(let i=0;i<5;i++)shaft([-.89,1.04+i*.159,-.84],[.2,1.04+i*.159,-.84],.081,heartwood)
-  // Two rimmed cart wheels propped against the front post.
-  for(const [x,y,z,r] of [[-.996,.747,.794,.44],[-.65,.605,.976,.33]]){
-    place(new T.TorusGeometry(r,.046,6,24),x,y,z,heartwood,'wood')
-    place(new T.TorusGeometry(r+.04,.018,5,24),x,y,z,wrought,'iron')
-    for(let i=0;i<5;i++){
-      const dx=r*cos(i*PI/5),dy=r*sin(i*PI/5)
-      shaft([x-dx,y-dy,z],[x+dx,y+dy,z],.024,oak)
+  // Two rimmed cart wheels stored against the rear bench.
+  equipment(()=>{
+    for(const [x,y,z,r] of [[-.58,.858,-.37,.44],[.34,.748,-.42,.33]]){
+      place(new T.TorusGeometry(r,.046,6,24),x,y,z,heartwood,'wood')
+      place(new T.TorusGeometry(r+.04,.018,5,24),x,y,z,wrought,'iron')
+      for(let i=0;i<5;i++){
+        const dx=r*cos(i*PI/5),dy=r*sin(i*PI/5)
+        shaft([x-dx,y-dy,z],[x+dx,y+dy,z],.024,oak)
+      }
+      shaft([x,y,z-.08],[x,y,z+.092],.09,heartwood)
+      shaft([x,y,z+.092],[x,y,z+.111],.053,wrought,'iron')
     }
-    shaft([x,y,z-.08],[x,y,z+.092],.09,heartwood)
-    shaft([x,y,z+.092],[x,y,z+.111],.053,wrought,'iron')
-  }
+  })
   // Braced jib with twin cheeks, a pulley and a sling carrying a squared spar.
   const head=[.33,2.53,1.33],mast=[1.17,2.53,.1]
   shaft([1.17,.345,.1],[1.17,2.88,.1],.13,oak,'wood',12)
@@ -131,16 +173,16 @@ function timber({box,shaft,place,stage},style){
   for(const s of sides){
     const offset=([x,y,z])=>[x+s*.065,y,z+s*.045]
     shaft(offset(mast),offset(head),.057,oak)
-    shaft([.33,1.405,1.33],[.33+s*.456,.94,1.33],.016,rope)
+    shaft([.33,2.29,1.33],[.33+s*.456,1.87,1.33],.016,rope)
     const x=.33+s*.456
-    box(x,.843,1.33,.056,.217,.223,wrought,'iron')
+    box(x,1.773,1.33,.056,.217,.223,wrought,'iron')
   }
   shaft([.263,2.53,1.285],[.397,2.53,1.375],.14,wrought,'iron',16)
-  shaft([.33,2.5,1.33],[.33,1.4,1.33],.024,rope)
+  shaft([.33,2.5,1.33],[.33,2.29,1.33],.024,rope)
   shaft([.33,2.65,1.33],[1.17,2.83,.1],.016,rope)
-  box(.33,.845,1.33,1.38,.2,.202,heartwood)
-  box(-1.15,1.84,.709,.325,.8,.029,0xffffff,'cloth')
-  box(-1.15,1.56,.731,.323,.037,.023,0xd3ae67,'iron')
+  box(.33,1.775,1.33,1.38,.2,.202,heartwood)
+  box(-1.15,1.84,.709,.19,.8,.029,0xffffff,'cloth')
+  box(-1.15,1.56,.731,.19,.037,.023,0xd3ae67,'iron')
 
   stage(2)
   // Lap courses on both pitches, closed by a row of individual ridge caps.
@@ -211,6 +253,8 @@ export function siegeWorkshopModel(team,epoch=4){
   }
   const building=templates.get(style).clone()
   building.userData.workshopStyle=style
+  building.userData.barHeight=5.45
+  building.userData.roofBase=2.7+lift
   building.userData.workshopFar=false
   for(const part of building.children)if(part.name==='cloth')part.material=liveries.get(team)
   return building

@@ -578,7 +578,7 @@ export async function view(canvas,map,onRecovered,measure){
           child.userData.planned=!!e.planned
           child.visible=!e.planned&&fraction>0&&!child.userData.omitted
           child.scale.y=fraction
-          child.position.y=[0,.36,2.7][phase]*(1-fraction)
+          child.position.y=[0,.36,node.userData.roofBase??2.7][phase]*(1-fraction)
         }
       }else if(isFort(e.type)){
         const facing=fortFacing(e.type,e,state.entities,node.userData.facing??node.rotation.y)

@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // A rail-served machine shop. Each north-light bay is closed at both ends by
 // the brick gable, with a steep glazed pitch over the travelling crane.
-export function industrial({box,shaft,place,stage,far}){
+export function industrial({box,shaft,place,stage,far,equipment,ramp}){
   const red=0xad5740,brick=0x9a4933,buff=0xd0a47c,soot=0x38332f,stone=0x998e80
   const iron=0x3b4142,zinc=0x7d8885,pane=0x91afa9,oak=0xa57044
   const sides=[-1,1]
@@ -10,12 +10,10 @@ export function industrial({box,shaft,place,stage,far}){
   const metal=(x,y,z,w,h,d,c=iron,slope=0)=>box(x,y,z,w,h,d,c,'steel',slope)
   const stack=(y,h,r,t,c)=>place(new T.CylinderGeometry(t,r,h,far?8:16),-1.433,y,-.55,c,'clay')
   stage(0)
-  wall(.14,.08,-.14,2.52,.38,2.08,0x685f54)
+  wall(.09,.08,-.14,2.67,.38,2.08,0x685f54)
   wall(-1.425,.09,-.55,.62,.4,.66,stone)
-  wall(.14,.315,-.14,2.54,.09,2.08,stone)
-  wall(.14,.105,1.065,2.48,.39,.33,stone)
-  wall(.14,.04,1.315,1.98,.24,.17,stone)
-  wall(.14,.05,1.46,1.65,.13,.12,stone)
+  wall(.09,.315,-.14,2.69,.09,2.08,stone)
+  ramp(.9,1.60,.36,stone)
 
   stage(1)
   // Corbelled furnace flue and iron tension bands.
@@ -65,7 +63,11 @@ export function industrial({box,shaft,place,stage,far}){
         wall(.14+s*.543,.732+.095*j,.924,w,.087,.19,j%3===0?brick:red)
       }
     }
-    metal(.14+s*.282,.366,.138,.049,.048,2.085,zinc)
+    equipment(()=>{
+      const track=.09+s*.289
+      metal(track,.366,-.024,.049,.048,1.85,zinc)
+      shaft([track,.37,.9],[track,.021,1.6],.023,zinc,'steel',6)
+    })
   }
   wall(.14,2.645,.874,2.49,.112,.171,buff)
   box(.14,2.371,.87,2.238,.336,.053,pane,'glass')
@@ -77,35 +79,36 @@ export function industrial({box,shaft,place,stage,far}){
       metal(.14+s*.562,1.899,.96,.234,.098,.175)
       box(.14+s*.562,1.835,.96,.188,.052,.131,0xffcb74,'glow')
     }
-    // Crates and a stock rack against the back wall.
-    for(const x of [-.56,.092,.744]){
-      box(x,.624,-.685,.623,.525,.55,oak)
-      for(const a of sides)metal(x+a*.216,.629,-.685,.048,.544,.565)
-    }
-    for(let i=0;i<3;i++)shaft([-.845,1.019+i*.178,-.69],[.995,1.019+i*.178,-.69],.083,zinc,'steel')
+    // Stock on high rear racks leaves the track clear for the gun carriage.
+    for(const x of [-.21,.49])metal(x,1.22,-.891,.065,1.72,.067)
+    for(let i=0;i<3;i++)shaft([-.4,1.416+i*.178,-.8],[.66,1.416+i*.178,-.8],.081,zinc,'steel')
   }
-  // Railway trolley with a blank gun tube held in trestles.
-  metal(.14,.522,.618,.685,.135,1.11,0x5a6869)
-  for(const z of [.252,.972]){
-    metal(.14,.655,z,.566,.166,.11,0xa27b42)
-    if(!far)for(const s of sides){
-      shaft([.14+s*.245,.474,z],[.14+s*.333,.474,z],.094,iron,'steel',12)
-      metal(.14+s*.164,.787,z,.078,.199,.11,iron,-s*.44)
+  // Park the trolley against the back wall, behind the plane of the doors.
+  equipment(()=>{
+    metal(.09,.522,-.506,.685,.135,.85,0x5a6869)
+    for(const z of [-.824,-.189]){
+      metal(.09,.655,z,.566,.166,.11,0xa27b42)
+      if(!far)for(const s of sides){
+        shaft([.09+s*.245,.474,z],[.09+s*.333,.474,z],.094,iron,'steel',12)
+        metal(.09+s*.164,.787,z,.078,.199,.11,iron,-s*.44)
+      }
     }
-  }
-  shaft([.14,.86,.077],[.14,.86,1.296],.135,0x737571,'steel',far?7:16)
+    shaft([.09,.86,-.94],[.09,.86,-.06],.135,0x737571,'steel',far?7:16)
+    if(!far){
+      for(const z of [-.94,-.68,-.14])shaft([.09,.86,z],[.09,.86,z+.074],.155,iron,'steel',16)
+      shaft([.09,.86,-.062],[.09,.86,-.055],.093,0x151716,'steel',16)
+    }
+  })
   if(!far){
-    for(const z of [.111,.349,1.167])shaft([.14,.86,z],[.14,.86,z+.074],.155,iron,'steel',16)
-    shaft([.14,.86,1.295],[.14,.86,1.301],.093,0x151716,'steel',16)
     // Projecting I-beam with a suspended block and paired chains.
     for(const y of [1.954,2.095])metal(.14,y,.437,.161,.032,1.922)
     metal(.14,2.024,.437,.047,.142,1.922)
     metal(.14,1.881,1.018,.179,.116,.19,0xc7994e)
     for(const s of sides){
-      shaft([.14+s*.056,1.844,1.018],[.14+s*.056,1.386,1.018],.013,zinc,'steel',6)
-      shaft([.14,1.302,1.018],[.14+s*.14,.83,1.018],.015,iron,'steel',6)
+      shaft([.14+s*.056,1.844,1.018],[.14+s*.056,1.74,1.018],.013,zinc,'steel',6)
+      shaft([.14,1.73,1.018],[.14+s*.09,1.63,1.018],.015,iron,'steel',6)
     }
-    shaft([.045,1.341,1.018],[.235,1.341,1.018],.092,0xc7994e,'steel')
+    shaft([.045,1.73,1.018],[.235,1.73,1.018],.092,0xc7994e,'steel')
   }
 
   stage(2)
