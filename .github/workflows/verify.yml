@@ -57,6 +57,20 @@ jobs:
       - run: node tools/bench-haul.mjs
       - run: node tools/bench-care.mjs
       - run: npx playwright install --with-deps chromium
+      - uses: actions/checkout@v4
+        with:
+          ref: 7269ce40b862a86c72295212074d74eb03601596
+          path: build/previous
+          persist-credentials: false
+      - name: Build server with aviation rules 2
+        working-directory: build/previous
+        run: |
+          npm ci
+          npm run build:kernel
+          cargo build --locked -p earth-server --bin earth-web
+      - name: Resume previous games and start fresh games
+        shell: bash
+        run: EARTH_PREVIOUS="$PWD/build/previous" node tests/server-upgrade.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - run: node tools/check-abilities.mjs
       - run: node tools/check-orbit.mjs
       - run: docker compose up -d --build --wait
