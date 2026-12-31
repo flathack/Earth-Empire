@@ -1,4 +1,5 @@
-import {supplyPiers,worldSize,boatPoint,isGenerated,landing,terrainPath,readTerrainPath} from '../web/terrain-rules.js'
+import {worldSize,boatPoint,isGenerated,landing,terrainPath,readTerrainPath} from '../web/terrain-rules.js'
+import {supplyPiers} from '../web/shore-sites.js'
 import {lowWord,thirdWord} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 
@@ -10,7 +11,8 @@ const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel
 
 const motor=boat=>boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter
 
-export function marineCommand(boats,cmd,target,s,{fishing:revision=1,entities=[],transport,navy,submarines}={}){
+export function marineCommand(boats,cmd,target,s,game={entities:[]}){
+  const {fishing:revision=1,transport,navy,submarines}=game
   const {type,x,z}=cmd
   if(!boats.every(e=>e.type==='boat'))return 'unit'
   if(type==='unload'){
@@ -31,13 +33,13 @@ export function marineCommand(boats,cmd,target,s,{fishing:revision=1,entities=[]
     if(boat.transport&&transport===6||boat.warRaft&&navy===3||boat.hunter&&submarines>=3){
       if(!moving)return 'unit'
       worldSize(s)
-      supplyPiers(entities,boat.owner,null,true,boat.ocean?2:boat.hunter)
+      supplyPiers(game,boat.owner,null,true,boat.ocean?2:boat.hunter)
       const path=readTerrainPath(kernel.terrain_ferry_path(boat.x,boat.z,x,z,boat.ocean?2:boat.hunter))
       if(!path)return 'water'
       Object.assign(order,{portX:x,portZ:z,path})
     }else if(revision>=(moving?2:3)&&isGenerated(s)&&motor(boat)){
       worldSize(s)
-      if(revision>=5)supplyPiers(entities,boat.owner)
+      if(revision>=5)supplyPiers(game,boat.owner)
       const path=readTerrainPath(moving?kernel.terrain_motor_path(boat.x,boat.z,x,z,revision>=5):
         kernel.terrain_motor_service(boat.x,boat.z,target.x,target.z,unload,revision>=5))
       if(!path)return 'water'
@@ -59,7 +61,7 @@ export function sail(boat,to,reach,game){
   const ferry=game.transport>=5&&boat.transport===true
   const armed=boat.warRaft&&game.navy===3||boat.hunter&&game.submarines>=3
   if(armed&&reach>0){
-    supplyPiers(game.entities,boat.owner,null,true,boat.ocean?2:boat.hunter)
+    supplyPiers(game,boat.owner,null,true,boat.ocean?2:boat.hunter)
     const stop=next??{x:order.portX,z:order.portZ}
     if(!order.path||Math.hypot(order.portX-to.x,order.portZ-to.z)>reach||
         !kernel.motor_leg_clear(boat.x,boat.z,stop.x,stop.z)){
@@ -73,7 +75,7 @@ export function sail(boat,to,reach,game){
     to={x:order.portX,z:order.portZ}
     reach=0
   }else if(ferry&&game.transport===6||armed){
-    supplyPiers(game.entities,boat.owner,null,true,boat.ocean?2:boat.hunter)
+    supplyPiers(game,boat.owner,null,true,boat.ocean?2:boat.hunter)
     const stop=next??to
     if(!order.path||order.portX!==to.x||order.portZ!==to.z||
         !kernel.motor_leg_clear(boat.x,boat.z,stop.x,stop.z)){
@@ -122,7 +124,7 @@ function supplyDocks(game,boat,needed){
 export function fish(game,boat,byId){
   const order=boat.order
   const guarded=game.fishing>=5&&motor(boat)
-  if(guarded){worldSize(game.settings);supplyPiers(game.entities,boat.owner)}
+  if(guarded){worldSize(game.settings);supplyPiers(game,boat.owner)}
   if(order.type==='move'){
     if(guarded){
       const next=order.path?.at(-1)??order

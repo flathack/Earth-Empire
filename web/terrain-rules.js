@@ -33,54 +33,6 @@ export function boatPoint(s,x,z){
   worldSize(s)
   return !!kernel.terrain_surface(x,z,.4,true)
 }
-// Upload only owned structures. An order refusal or a detour must not disclose
-// enemy construction in the fog. The preview also includes the proposed dock.
-export function supplyPiers(entities,owner,preview,ferry=false,hunter=false){
-  const sites=entities.filter(e=>e.owner===owner&&e.hp&&(e.type==='dock'||e.type==='navalYard'))
-  if(preview&&!sites.includes(preview))sites.push(preview)
-  const ptr=kernel.terrain_piers(sites.length)
-  const rows=new Float64Array(kernel.memory.buffer,ptr,sites.length*2)
-  for(const [i,site] of sites.entries()){
-    rows[2*i]=site.x
-    rows[2*i+1]=site.z
-  }
-  kernel.terrain_prepare_piers(ferry,hunter)
-}
-
-export function ferryBlock(game,site,armed=false){
-  const hunter=site.type==='navalYard'?(game.submarines===4?2:1):0
-  if(hunter?!(game.submarines>=3):armed?game.navy!==3:game.transport!==6)return
-  worldSize(game.settings)
-  supplyPiers(game.entities,site.owner,site,true,hunter)
-  if(!kernel.terrain_ferry_berth(site.x,site.z,hunter))return hunter?'hunterBerth':armed?'warshipBerth':'ferryBerth'
-}
-
-// Preview and server use the same unrounded site and the same set of friendly piers.
-export function oceanBerth(game,owner,point){
-  const site={type:'navalYard',x:point.x,z:point.z,owner}
-  if(ferryBlock(game,site,true))return null
-  const [x,z]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
-  return {x,z}
-}
-
-export function lacksMotorBerth(game,site,owner=site.owner){
-  if(!(game.fishing>=4)||!isGenerated(game.settings))return false
-  worldSize(game.settings)
-  if(game.fishing>=5)supplyPiers(game.entities,owner,site)
-  return !kernel.terrain_motor_berth(site.x,site.z,game.fishing>=5)
-}
-
-export function motorOrderBlock(game,owner,site,upgrade){
-  if(!(game.fishing>=4))return
-  const level=game.players[owner].boatLevel??0
-  if(level<2)return
-  const queued=(dock,kind)=>dock.owner===owner&&dock.type==='dock'&&dock.queue?.some(job=>job.kind===kind)
-  if(upgrade){
-    // Boats ahead of this refit at this dock always finish before it.
-    if(level===2&&game.entities.some(d=>d.id!==site.id&&queued(d,'boat')&&lacksMotorBerth(game,d)))return 'berthQueue'
-  }else if((level>=3||game.entities.some(d=>queued(d,'refit')))&&lacksMotorBerth(game,site))return 'berth'
-}
-
 export function landSegment(s,a,b){
   worldSize(s)
   return !!kernel.terrain_segment(a.x,a.z,b.x,b.z,false)

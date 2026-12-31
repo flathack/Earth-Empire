@@ -24,7 +24,8 @@ impl Blocks {
         // From the centre of the departure cell each endpoint differs by
         // at most 2 m per axis, including a free start anywhere in that cell.
         // Add the body radius and leave more than half a metre of slack for
-        // rounding. With r <= 12, at most three tiles per axis are covered.
+        // rounding. A 12 m arena plus the ocean lane needs 18.3 m.
+        // With r <= 19, at most four tiles per axis are covered.
         let bins = |[x, z, r]: Obstacle| {
             let pad = r + 3.;
             let xs = tile(x - pad)..=tile(x + pad);
@@ -33,7 +34,7 @@ impl Blocks {
         };
         let mut offsets = vec![0; side * side + 1];
         for &block @ [x, z, r] in blocks {
-            if !(x.abs() <= half && z.abs() <= half && (0. ..=12.).contains(&r)) {
+            if !(x.abs() <= half && z.abs() <= half && (0. ..=19.).contains(&r)) {
                 return None;
             }
             for bin in bins(block) {
@@ -104,8 +105,10 @@ mod tests {
         assert_eq!(index.nearby(256, 256), obstacles);
         assert!(index.nearby(128, 128).is_empty());
         assert!(Blocks::build(512, &vec![[0.; 3]; 4097]).is_none());
+        let large = Blocks::build(1024, &[[0., 0., 18.3]]).unwrap();
+        assert_eq!(large.entries.len(), 16);
         for block in [
-            [0., 0., 12.01],
+            [0., 0., 19.01],
             [f64::NAN, 0., 1.],
             [0., 0., -1.],
             [513., 0., 2.],

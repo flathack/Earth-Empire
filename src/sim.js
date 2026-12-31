@@ -36,7 +36,8 @@ import {pack,roster} from './roster.js'
 import {mutual,stanceWords} from '../web/diplomacy.js'
 import {playerOrder,resources} from '../web/tribute.js'
 import {formations} from '../web/formations.js'
-import {hasRiver,hasWater,isGenerated,ferryBlock,oceanBerth,motorOrderBlock,landPoint,landSegment} from '../web/terrain-rules.js'
+import {hasRiver,hasWater,isGenerated,landPoint,landSegment} from '../web/terrain-rules.js'
+import {ferryBlock,oceanBerth,motorOrderBlock} from '../web/shore-sites.js'
 import {flightOrder,stepFlights} from './flights.js'
 import {selectCommand} from './selection.js'
 import {issueMarch} from './march-orders.js'
@@ -115,6 +116,7 @@ export function createGame(count=2,input,scenario) {
     game.siege=5
     game.navy=2
     if(isGenerated(settings)&&hasWater(settings)){
+      game.shoreSites=1
       game.transport=6
       game.navy=3
       if(settings.endEpoch>=11)game.fishing=5

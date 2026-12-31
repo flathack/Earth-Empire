@@ -1,4 +1,5 @@
-import {supplyPiers,isGenerated,worldSize,hasRiver} from '../web/terrain-rules.js'
+import {isGenerated,worldSize,hasRiver} from '../web/terrain-rules.js'
+import {supplyPiers} from '../web/shore-sites.js'
 import {footprint} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
 import {resources} from '../web/tribute.js'
@@ -70,11 +71,11 @@ function resolve(game,site,tag,moves,worker){
     rows[n++]=ocean?(e.ocean?kernel.ocean_turn_radius():2.85):tag>=2?0:footprint(e)
   }
   if(hunter||tag===3&&game.transport===6||tag===4&&game.navy===3&&site.type==='dock'){
-    supplyPiers(game.entities,site.owner,site,true,ocean?2:hunter)
+    supplyPiers(game,site.owner,site,true,ocean?2:hunter)
     return kernel.production_tick(ocean?16:hunter?15:14,1,site.x,site.z,footprint(site),false,true,n/3)
   }
   const motor=tag===2&&generated&&game.fishing>=3&&game.players[site.owner].boatLevel>=3
-  if(motor&&game.fishing>=5)supplyPiers(game.entities,site.owner)
+  if(motor&&game.fishing>=5)supplyPiers(game,site.owner)
   return kernel.production_tick(motor?(game.fishing>=5?13:12):tag,1,site.x,site.z,footprint(site),hasRiver(game.settings),generated,n/3)
 }
 

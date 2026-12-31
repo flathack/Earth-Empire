@@ -842,3 +842,39 @@ for(const submarines of [3,4])test('continental shipyard preserves launch, scale
   loaded.game.entities.at(-1).ocean=submarines!==4
   assert.throws(()=>checkSave(loaded),/Marinewerft/)
 })
+
+for(const profile of ['EE','AoC'])for(const current of [false,true])
+test(profile+' house foundations reserve a motor launch turning circle, shoreSites '+Number(current),t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  assert.equal(game.shoreSites,1)
+  if(!current)delete game.shoreSites
+  const data=room(game)
+  const run=(cmd,n)=>{
+    order(data,cmd)
+    for(let i=0;i<n;i++)tick(data)
+  }
+  run({type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78},180)
+  const ids=[game.entities.at(-1).id]
+  for(let i=0;i<3;i++)run({type:'upgrade',kind:'boat',ids},100)
+  run({type:'train',kind:'boat',ids},100)
+  const boat=game.entities.at(-1)
+  const move={type:'move',ids:[boat.id],x:-47.68,z:-7.1}
+  run(move,1)
+  assert.deepEqual(boat.order.path,[])
+  order(data,{type:'build',kind:'house',ids:[3],x:-50.7,z:-7.9})
+  const site=game.entities.at(-1)
+  assert.ok(site.buildLeft>0)
+  assert.equal(playerView(game,0,data.fog[0]).shoreSites,game.shoreSites)
+  for(const [owner,hp] of [[1,500],[0,0],[0,500]]){
+    const copy=structuredClone(game)
+    Object.assign(copy.entities.at(-1),{owner,hp})
+    assert.equal(command(copy,0,move),current&&owner===0&&hp?'water':null)
+  }
+  const loaded=restore(t,data)
+  for(let i=0;i<160&&boat.order;i++){tick(data);tick(loaded)}
+  assert.equal(boat.order,null)
+  assert.equal(Math.hypot(boat.x-site.x,boat.z-site.z)>=1.65+1.66,current)
+  if(!current)assert.deepEqual([boat.x,boat.z],[move.x,move.z])
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+})

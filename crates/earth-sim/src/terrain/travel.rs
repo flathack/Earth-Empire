@@ -89,6 +89,30 @@ impl Lane {
             _ => Self::Ferry,
         }
     }
+    // Reserve room for a turn against built and unfinished foundations.
+    // navigation::clear adds UNIT once. A runway extends to both sides of
+    // the terminal, so a single circle at its centre would miss the ends.
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn shore_site(self, [x, z, r, yaw, revision]: [f64; 5], out: &mut Vec<Obstacle>) {
+        let margin = self.turn() - UNIT;
+        out.push([x, z, r + margin]);
+        if revision < 2. {
+            return;
+        }
+        let strip = crate::placement::Runway::new(revision as u32);
+        let (sin, cos) = yaw.sin_cos();
+        // Cover each one-metre strip across the full width including its corners.
+        let radius = (strip.width / 2.).hypot(0.5) + margin;
+        for i in 0..(2. * strip.half) as usize {
+            let u = i as f64 + 0.5 - strip.half;
+            out.push([
+                x + cos * u + sin * strip.center,
+                z + cos * strip.center - sin * u,
+                radius,
+            ]);
+        }
+    }
+
     fn turn(self) -> f64 {
         match self {
             Self::Hunter => 2.,
@@ -858,6 +882,36 @@ impl Terrain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shore_sites_cover_turns_and_the_ends_of_rotated_runways() {
+        for lane in [Lane::Motor, Lane::Ferry, Lane::Hunter, Lane::Ocean] {
+            let mut rows = vec![];
+            lane.shore_site([0., 0., 1.65, 0., 0.], &mut rows);
+            let d = 1.65 + lane.turn();
+            for delta in [-0.001, 0.001] {
+                assert_eq!(
+                    clear([d + delta, -3.], [d + delta, 3.], &rows, false),
+                    delta > 0.
+                );
+            }
+            for rev in [3, 4] {
+                let yaw: f64 = 0.73;
+                let (s, c) = yaw.sin_cos();
+                let layout = crate::placement::Runway::new(rev);
+                rows.clear();
+                lane.shore_site([7., -4., 2., yaw, rev as f64], &mut rows);
+                for i in -layout.half as i32..=layout.half as i32 {
+                    for side in [-1., 1.] {
+                        let u = f64::from(i);
+                        let v = layout.center + side * (layout.width / 2. + lane.turn() - 0.001);
+                        let q = [7. + c * u + s * v, -4. + c * v - s * u];
+                        assert!(!clear(q, q, &rows, false));
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn angled_pier_covers_the_foundation_and_cannot_poison_the_terrain_cache() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();

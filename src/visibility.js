@@ -287,6 +287,7 @@ export function playerView(game, player, fog, revealTerrain=game.settings?.revea
     ...(game.contactVision?{contactVision:game.contactVision}:{}),
     ...(game.aviation>=2&&role!=='closed'?flightView(game,player,spectator,e=>visible(vision,e,width,exact)):{}),
     ...(game.aviation?{aviation:game.aviation}:{}),
+    ...(game.shoreSites?{shoreSites:game.shoreSites}:{}),
     ...(game.submarines?{submarines:game.submarines}:{}),
     ...(game.navy?{navy:game.navy}:{}),
     ...(game.stable?{stable:game.stable}:{}),

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,command,step} from '../src/sim.js'
 import {kernel} from '../web/kernel.js'
-import {worldSize,landing,supplyPiers} from '../web/terrain-rules.js'
+import {worldSize,landing} from '../web/terrain-rules.js'
+import {supplyPiers} from '../web/shore-sites.js'
 import {checkSite} from '../web/construction.js'
 
 function harbor(game,seat){
@@ -85,7 +86,7 @@ test('motor launches can leave and return to 600 atlas berths including the oute
       const ptr=kernel.terrain_harbor(i)
       assert.ok(ptr,label)
       const [x,z,u,v,a,b]=new Float64Array(kernel.memory.buffer,ptr,6)
-      supplyPiers([],i,{x,z})
+      supplyPiers({entities:[]},i,{x,z})
       const route=(sx,sz,tx,tz,dock,guarded=true)=>{
         assert.ok(kernel.terrain_motor_service(sx,sz,tx,tz,dock,guarded)>=0,label)
         const [px,pz]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
@@ -114,7 +115,7 @@ test('continental atlas berths allow the complete transport hull to turn and emb
       const ptr=kernel.terrain_harbor(i)
       assert.ok(ptr)
       const [x,z]=new Float64Array(kernel.memory.buffer,ptr,6)
-      supplyPiers([],i,{x,z},true)
+      supplyPiers({entities:[]},i,{x,z},true)
       assert.ok(kernel.terrain_ferry_berth(x,z))
       const [u,v]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
       assert.ok(kernel.terrain_surface(u,v,2.85,true))

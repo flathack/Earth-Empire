@@ -39,6 +39,15 @@ function measure(k=window.sim){
   const n=k.terrain_motor_path(-47.49,4.78,-46.5,-9,true)
   if(n<1)throw Error('pier detour')
   const detour=Array.from(new Float64Array(k.memory.buffer,k.terrain_waypoints(),2*n))
+  // Touch the same WASM buffers for a new coastal game and a legacy save.
+  k.terrain_piers(0)
+  const house=k.terrain_shore_sites(1)
+  new Float64Array(k.memory.buffer,house,5).set([-50.7,-7.9,1.65,0,0])
+  for(const guarded of [false,true,false]){
+    k.terrain_prepare_piers(false,0,guarded)
+    if(k.terrain_motor_path(-47.49,4.78,-47.68,-7.1,true)!==(guarded?-1:0))
+      throw Error('shore reservation leaked across rooms')
+  }
   const trips=[]
   for(const kind of [0,1,4,5,6])for(let seed=40;seed<=44;seed++){
     k.terrain_open_revision(kind,8,8,seed,4)
@@ -82,7 +91,29 @@ function measure(k=window.sim){
     }
     return {path,times}
   })
-  return {rows,detour,trips,routes}
+  // Reserve 256 distinct land foundations on the same large island.
+  const town=[]
+  for(let z=-512;z<=512&&town.length<1280;z+=12){
+    for(let x=-900;x<900&&town.length<1280;x+=12){
+      if(k.terrain_site(x,z,1.65))town.push(x,z,1.65,0,0)
+    }
+  }
+  if(town.length!==1280)throw Error('missing land')
+  const times=[]
+  let path
+  for(let i=0;i<11;i++){
+    const before=performance.now()
+    const base=k.terrain_shore_sites(256)
+    new Float64Array(k.memory.buffer,base,town.length).set(town)
+    k.terrain_prepare_piers(true,0,true)
+    const n=k.terrain_ferry_path(-width*.48,0,-width*.145,0,0)
+    times.push(performance.now()-before)
+    if(n<1)throw Error('missing guarded route')
+    const p=Array.from(new Float64Array(k.memory.buffer,k.terrain_waypoints(),2*n))
+    if(path&&JSON.stringify(path)!==JSON.stringify(p))throw Error('unstable guarded route')
+    path=p
+  }
+  return {rows,detour,trips,routes,shore:{times,path}}
 }
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
 try{
@@ -90,7 +121,7 @@ try{
   const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
   await page.goto(origin+'/health')
   await page.evaluate(async()=>{window.sim=(await import('/kernel.js')).kernel})
-  const {rows,detour,trips,routes}=await page.evaluate(measure)
+  const {rows,detour,trips,routes,shore}=await page.evaluate(measure)
   const host=measure(kernel)
   for(const [i,{width,cold,median,path}] of rows.entries()){
     assert.equal(width,[208,2048][i])
@@ -103,6 +134,10 @@ try{
     times.sort((a,b)=>a-b)
     console.log({hull:i?'hunter':'ferry',turns:path.length/2,cold,median:(times[4]+times[5])/2})
   }
+  assert.deepEqual(shore.path,host.shore.path)
+  const first=shore.times.shift()
+  shore.times.sort((a,b)=>a-b)
+  console.log({houses:256,turns:shore.path.length/2,first,median:(shore.times[4]+shore.times[5])/2})
   assert.deepEqual(detour,host.detour)
   assert.deepEqual(trips.map(t=>[t.sx,t.sz]),host.trips.map(t=>[t.sx,t.sz]))
   console.log({pierTurns:detour.length/2,continental:trips.length,totalMs:trips.reduce((v,t)=>v+t.ms,0)})

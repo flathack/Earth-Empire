@@ -3,7 +3,8 @@ import {automaticLanding,cargoSlots,ferryStats,ferryUpgrade,hasRefits} from '../
 import {kernel} from '../web/kernel.js'
 import {near,landingPlaces,transferOrigin} from '../web/landing.js'
 import {sail} from './fishing.js'
-import {supplyPiers,boatPoint,hasRiver,isGenerated,terrainPath,worldSize} from '../web/terrain-rules.js'
+import {boatPoint,hasRiver,isGenerated,terrainPath,worldSize} from '../web/terrain-rules.js'
+import {supplyPiers} from '../web/shore-sites.js'
 import {catalogue} from '../web/army.js'
 export {near}
 
@@ -65,7 +66,7 @@ export function orderLanding(game,ships,{x,z}){
   const [ship]=ships,s=game.settings
   worldSize(s)
   if(game.transport===6&&ship?.transport&&near(s,transferOrigin(game,ship),{x,z}))return disembark(game,ships,{x,z})
-  if(game.transport===6)supplyPiers(game.entities,ship.owner,null,true)
+  if(game.transport===6)supplyPiers(game,ship.owner,null,true)
   const code=kernel.passenger_land(Number.isInteger(game.transport)?game.transport:0,
     !!ship?.transport&&!!ship.hp,!!ship?.order,ships.length,ship?.passengers?.length??0,
     ship?.x,ship?.z,Number.isFinite(x)?x:NaN,Number.isFinite(z)?z:NaN,isGenerated(s),hasRiver(s))
@@ -109,7 +110,7 @@ function validCourse(game,ship,to,wide=game.transport===6){
     if(portX!==undefined||portZ!==undefined)return false
     if(!wide)return terrainPath(s,ship,to,true)!==null
     if(ship.order.type!=='land')return false
-    supplyPiers([],ship.owner,null,true)
+    supplyPiers({entities:[]},ship.owner,null,true)
     return kernel.terrain_ferry_path(ship.x,ship.z,to.x,to.z)>=0
   }
   if(portX!==to.x||portZ!==to.z||!Array.isArray(path))return false

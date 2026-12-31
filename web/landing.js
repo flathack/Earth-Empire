@@ -1,13 +1,14 @@
 import {kernel} from './kernel.js'
 import {footprint} from './construction.js'
-import {landing,supplyPiers,hasRiver,isGenerated,landPoint,worldSize} from './terrain-rules.js'
+import {landing,hasRiver,isGenerated,landPoint,worldSize} from './terrain-rules.js'
+import {supplyPiers} from './shore-sites.js'
 
 // Only a ferry at the exact berth of its own completed dock may use
 // the gangway. Measure transfers from the pier exit, never move the ship.
 export function transferOrigin(game,ship){
   if(game.transport!==6||!ship?.transport)return ship
   worldSize(game.settings)
-  supplyPiers(game.entities,ship.owner,null,true)
+  supplyPiers(game,ship.owner,null,true)
   for(const d of game.entities){
     if(d.type!=='dock'||d.owner!==ship.owner||!d.hp||d.buildLeft||d.planned||
         Math.abs(d.x-ship.x)>6||Math.abs(d.z-ship.z)>6||!kernel.terrain_ferry_berth(d.x,d.z))continue
@@ -26,7 +27,7 @@ export function near(settings,ship,point){
 // approach to a beach that could clear before the ship reaches it.
 export function shoreStop(settings,ship,{x,z},game){
   worldSize(settings)
-  if(game?.transport===6)supplyPiers(game.entities,ship.owner,null,true)
+  if(game?.transport===6)supplyPiers(game,ship.owner,null,true)
   const ptr=kernel.transport_approach(ship.x,ship.z,x,z,isGenerated(settings),game?.transport===6)
   const [u,v]=new Float64Array(kernel.memory.buffer,ptr,2)
   return Number.isFinite(u)&&Number.isFinite(v)?{x:u,z:v}:null

@@ -341,6 +341,7 @@ mod tests {
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod wasm {
     thread_local! {
+        static SHORE_SITES:RefCell<Vec<[f64;5]>>=const{RefCell::new(Vec::new())};
         static PIER_SITES:RefCell<Vec<[f64;2]>>=const{RefCell::new(Vec::new())};
         static PIERS:RefCell<Vec<[f64;3]>>=const{RefCell::new(Vec::new())};
     }
@@ -353,7 +354,15 @@ pub(crate) mod wasm {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_prepare_piers(ferry: bool, hunter: u32) {
+    pub extern "C" fn terrain_shore_sites(count: usize) -> *mut f64 {
+        SHORE_SITES.with_borrow_mut(|rows| {
+            rows.resize(count, [0.; 5]);
+            rows.as_mut_ptr().cast()
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_prepare_piers(ferry: bool, hunter: u32, shore: bool) {
         use super::travel::Lane;
         let lane = if ferry {
             Lane::hull(hunter)
@@ -367,7 +376,14 @@ pub(crate) mod wasm {
                     for &site in sites {
                         map.lane_obstacles(site, out, lane);
                     }
-                })
+                });
+                if shore {
+                    SHORE_SITES.with_borrow(|sites| {
+                        for &site in sites {
+                            lane.shore_site(site, out);
+                        }
+                    });
+                }
             });
         });
     }
