@@ -11,6 +11,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 try{
   for(const [profile,lang,epoch,name,hp] of [['EE','de',10,'Flugplatz',11000],['AoC','en',15,'Airfield',16500]]){
+    if(process.env.PROFILE&&process.env.PROFILE!==profile)continue
     const page=await browser.newPage({viewport:{width:1920,height:1080}})
     const timeout=process.env.LITE?90000:45000
     page.setDefaultTimeout(timeout)
@@ -101,6 +102,25 @@ try{
         }))
         console.log(profile,browser.version(),perf)
       }
+      const stock=()=>[game.players[0].gold,game.players[0].iron]
+      async function cancelOrder(upgrade,method){
+        const before=stock()
+        await page.click(upgrade?'#fighter-upgrade':'#fighter-train')
+        await wait(()=>game.flight.jobs[0]?.upgrade===upgrade)
+        const button=page.locator('#cancelJob')
+        assert.match(await button.textContent(),/ · K$/)
+        assert.match(await button.getAttribute('title'),lang==='de'?/^Erstattung /:/^Refund /)
+        assert.ok(stock().every((amount,i)=>amount<before[i]))
+        if(method==='key')await page.keyboard.press('k')
+        else if(method==='progress')await page.click('#progress',{button:'right'})
+        else await button.click()
+        await wait(()=>game.flight.jobs.length===0)
+        assert.deepEqual(stock(),before)
+        assert.equal(game.flight.level,0)
+        assert.equal(game.flight.planes.length,Number(upgrade))
+      }
+      await cancelOrder(false,'key')
+      await cancelOrder(false,'button')
       await page.click('#fighter-train')
       const plane=()=>game?.flight?.planes[0]
       await wait(()=>plane()?.phase==='Hangar')
@@ -111,6 +131,7 @@ try{
       await page.click('[data-command="recall"][data-plane="0"]')
       await wait(()=>plane()?.phase==='Hangar')
       if(epoch>10){
+        await cancelOrder(true,'progress')
         await page.click('#fighter-upgrade')
         await wait(()=>game.flight.level===1)
       }

@@ -1,4 +1,4 @@
-import {validFlights} from './flights.js'
+import {validFlights,validFlightCancel} from './flights.js'
 import {validHunters} from './hunters.js'
 import {palisadesPreset,palisadesReady,nextCasts,validPalisadesOrder} from '../web/palisades.js'
 import {flamingPreset} from '../web/flaming.js'
@@ -112,6 +112,9 @@ function validateTimeline(game,replay){
       if(name==='orders'&&(!Number.isInteger(entry.player)||entry.player<0||
           entry.player>=game.players.length||typeof entry.cmd?.type!=='string'))
         throw new IncompatibleSave('Ungültiger Spielbefehl')
+      if(name==='orders'&&entry.cmd.type==='cancelFlight'&&
+        (!(game.aviation>=2)||!validFlightCancel(entry.cmd,entry.tick)))
+        throw new IncompatibleSave('Ungültiger Flugplatzabbruch')
       if(name==='orders'&&['dequeue','trainFive'].includes(entry.cmd.type)&&!validQueueEdit(entry.cmd))
         throw new IncompatibleSave('Ungültiger Warteschlangenbefehl')
       if(name==='orders'&&['heal','cry','conscript'].includes(entry.cmd.type)){

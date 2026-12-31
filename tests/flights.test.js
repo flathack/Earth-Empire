@@ -33,6 +33,45 @@ function denied(game,owner,cmd,reason){
 }
 
 for(const profile of ['EE','AoC']){
+  test(profile+' cancels the exact flight job across save and replay without duplicate credit',()=>{
+    const game=createGame(2,{profile,startEpoch:11})
+    const base=field(game,0,-20.54213,8.95762),other=field(game,0,-35,15)
+    const fog=updateVision(game),data={game,fog,seats:['a','b'],version:1,replay:recordFrom(game,fog)}
+    const stock=()=>[game.players[0].gold,game.players[0].iron,population(game,0).reserved]
+    const before=stock()
+    const issue=cmd=>{
+      assert.equal(command(game,0,cmd),null)
+      recordOrder(data,0,data.replay.orders.length+1,cmd)
+    }
+    const tick=()=>{step(game);data.fog=updateVision(game,data.fog);checkpoint(data)}
+    for(const upgrading of [false,true]){
+      const buy=upgrading?upgrade(base):train(base)
+      issue(buy)
+      const cancel={type:'cancelFlight',ids:[base],version:1,upgrade:upgrading,finish:game.tick+(upgrading?120:100)}
+      tick()
+      const restored=structuredClone(data)
+      checkSave(restored)
+      denied(game,1,cancel)
+      for(const change of [{version:2},{upgrade:!upgrading},{ids:[other]},{finish:cancel.finish+1},{refund:999}]){
+        denied(game,0,{...cancel,...change})
+      }
+      issue(cancel)
+      assert.equal(command(restored.game,0,cancel),null)
+      assert.equal(checksum(restored.game),checksum(game))
+      assert.deepEqual(stock(),before)
+      denied(game,0,cancel)
+      issue(buy)
+      denied(game,0,cancel)
+      issue({...cancel,finish:cancel.finish+1})
+      assert.deepEqual(stock(),before)
+      tick()
+    }
+    checkSave(data)
+    assert.equal(checksum(replay(data.replay,game.tick)),checksum(game))
+    const forged=structuredClone(data)
+    forged.replay.orders[1].cmd.version=2
+    assert.throws(()=>checkSave(forged),IncompatibleSave)
+  })
   test(profile+' training, two consecutive XI upgrades, cross-water flight, save and replay',()=>{
     const game=createGame(2,{profile,startEpoch:11})
     const base=field(game,0,-20.54213,8.95762),other=field(game,0,-35,15)

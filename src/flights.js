@@ -79,6 +79,13 @@ function synchronized(game,owner){
   return {wing:result.wing,ids,facing:old?.facing??[],shots:old?.shots??[]}
 }
 
+export function validFlightCancel(cmd,tick){
+  return cmd.version===1&&Array.isArray(cmd.ids)&&cmd.ids.length===1&&
+    Number.isSafeInteger(cmd.ids[0])&&cmd.ids[0]>0&&typeof cmd.upgrade==='boolean'&&
+    Number.isSafeInteger(cmd.finish)&&cmd.finish>tick&&
+    Object.keys(cmd).every(k=>['type','ids','version','upgrade','finish'].includes(k))
+}
+
 export function flightOrder(game,owner,cmd,units){
   if(!(game.aviation>=2))return 'invalid'
   const field=units[0],player=game.players[owner]
@@ -105,6 +112,9 @@ export function flightOrder(game,owner,cmd,units){
     const stock=[Math.floor(player.gold),Math.floor(player.iron)]
     if(stock.some(n=>n<(upgrade?model.upgrade:model.cost)))return 'resources'
     request={type:'order',base,epoch:player.epoch,stock,upgrade}
+  }else if(cmd.type==='cancelFlight'){
+    if(!validFlightCancel(cmd,game.tick))return 'invalid'
+    request={type:'cancel',base,upgrade:cmd.upgrade,remaining:cmd.finish-game.tick}
   }else if(cmd.type==='dispatch'||cmd.type==='recall'){
     if(!Number.isSafeInteger(cmd.plane)||cmd.plane<0)return 'target'
     const id=cmd.plane
@@ -116,8 +126,11 @@ export function flightOrder(game,owner,cmd,units){
     }else request={type:'recall',id}
   }else return 'invalid'
   const result=runWing(wing,expansion(game),request)
-  if(!result)return request.type==='order'?'queue':'target'
-  if(result.stock){
+  if(!result)return request.type==='order'?'queue':request.type==='cancel'?'site':'target'
+  if(request.type==='cancel'){
+    player.gold+=result.stock[0]
+    player.iron+=result.stock[1]
+  }else if(result.stock){
     player.gold-=request.stock[0]-result.stock[0]
     player.iron-=request.stock[1]-result.stock[1]
   }

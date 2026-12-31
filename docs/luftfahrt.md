@@ -22,6 +22,10 @@ Der [Rust-Kern](../crates/earth-sim/src/aviation/matchplay.rs) verwaltet die Sta
 
 ### Wenn der Heimatplatz fällt
 
+Am eigenen Flugplatz beendest du eine laufende Ausbildung oder Staffelaufrüstung mit **Abbrechen**, der belegbaren Taste **K** oder mit Links- bzw. Rechtsklick auf den Fortschrittsbalken. Die Schaltfläche nennt die Erstattung. Du erhältst die bezahlten Mengen Gold und Eisen zurück. Bei einer Ausbildung wird der reservierte Bevölkerungsplatz sofort frei. Das entspricht unserer Regel für reguläre Produktionsaufträge. Die genaue Erstattung am Flugplatz der Gold Edition ist noch nicht vermessen.
+
+Der Befehl `cancelFlight` in Version 1 trägt die Gebäude-ID, den Auftragstyp und den erwarteten Fertigstellungstakt. Der Server vergleicht den Rest mit dem Auftrag im Rust-Kern. Der Client kann keine Erstattung vorgeben. Die Prüfung deckt spätere Ersatzaufträge ab. Zwei gleichartige Aufträge mit identischem Starttakt am gleichen Platz sind anhand dieser Felder nicht unterscheidbar. Alte Spielstände brauchen keine neuen Felder.
+
 Jäger am Boden und laufende Aufträge gehen mit dem Flugplatz verloren. Für jede Maschine in der Luft sucht der Kern einen erreichbaren freien Platz. Im **Nachrichtenverlauf** (Bild auf) erscheint die Nummer des umgeleiteten Jägers. Gibt es keinen Platz, meldet der Verlauf das auch nach einem erneuten Beitritt. Bleibt die Maschine ohne Basis, folgt beim Verlust eine zweite Meldung. Nur der Besitzer erhält diese Hinweise. Beim Wiederbeitritt zeigt der Browser den aktuellen Zustand, frühere Meldungen werden lokal im bisherigen Fenster geführt.
 
 Der [Neustarttest](../tests/flight-restart.mjs) beginnt in EE und AoC in Epoche X mit einem vorbereiteten Spielstand. Die Bahn hat noch einen Trefferpunkt. Jäger #1 steht im Hangar, #2 patrouilliert, ein dritter ist in Ausbildung. Der Gegner schießt mit einem Grabenmörser auf die Bahn. Nach der Zerstörung wird der Server während des Rückflugs beendet. Chromium tritt mit demselben Sitz wieder bei. Der Test vergleicht Flugzeugnummer, Heimatplatz und Treibstoff, prüft die gegnerische Sicht und spielt beide Speicherstände bis zur jeweiligen Endprüfsumme nach.

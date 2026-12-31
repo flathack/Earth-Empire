@@ -734,9 +734,13 @@ function refresh(){
   }
   $('name').textContent=units.length>1?units.length+' '+t('ausgewählt'):unit?.[lang]||names[e?.type==='boat'?portraitId(e):e?.type]||(isGenerated(game.settings)?landscapes[lang][game.settings.terrainKind]:t(game.settings.mapType==='plains'?'Ebene':'Flusswacht'))
   const progress=$('progress')
-  progress.onclick=editable?()=>removeQueued(0):null
-  progress.oncontextmenu=editable?event=>{event.preventDefault();removeQueued(0)}:null
-  progress.title=editable?t('Abbrechen')+' · '+jobName:''
+  const cancelFlight=flight?.job?()=>send('cancelFlight',{ids:[flight.base],version:1,
+    upgrade:flight.job.upgrade,finish:flight.finish}):null
+  const flightName=flight?.job?.upgrade?(lang==='de'?'Staffel aufrüsten':'Upgrade wing'):
+    (lang==='de'?'Jäger bauen':'Build fighter')
+  progress.onclick=cancelFlight??(editable?()=>removeQueued(0):null)
+  progress.oncontextmenu=progress.onclick?event=>{event.preventDefault();progress.onclick()}:null
+  progress.title=cancelFlight||editable?t('Abbrechen')+' · '+(cancelFlight?flightName:jobName):''
   if(units.length>1){
     const sum=key=>units.reduce((total,u)=>total+u[key],0)
     $('info').textContent='♥ '+sum('hp')+' / '+sum('maxHp')+(lang==='de'?' gesamt':' total')
@@ -964,6 +968,13 @@ function refresh(){
   if(flight){
     updateFlights=flightButtons(flight,lang,names,action,send,aimFlight,free)
     updateFlights(flight,p)
+    if(cancelFlight){
+      const price=flight.job.upgrade?flight.next.upgrade:flight.model.cost
+      const button=action('cancel',t('Abbrechen')+' · '+flightName+' · '+shortcut('cancelJob',t),cancelFlight)
+      button.id='cancelJob'
+      button.title=(lang==='de'?'Erstattung ':'Refund ')+price+' '+names.gold+' + '+price+' '+names.iron
+      button.setAttribute('aria-description',button.title)
+    }
   }
   if(palisades){
     const button=action('palisades',palisadesAction(lang),

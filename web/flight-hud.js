@@ -15,10 +15,11 @@ export function flightPanel(game,base,rate=1){
   const model=fighter(wing.level),next=fighter(wing.level+1)
   const planes=wing.planes.filter(p=>p.home===base.id&&p.hp>0)
   const job=wing.jobs.find(j=>j.base===base.id)
+  const finish=job?game.tick+job.remaining:null
   const upgrading=wing.jobs.some(j=>j.upgrade)
   const capacity=kernel.airfield_stat(6)
-  const key=[wing.level,!!job,upgrading,...planes.map(p=>p.id)].join(':')
-  return {rate,base:base.id,level:wing.level,model,next,planes,job,upgrading,capacity,key,endurance:wing.endurance}
+  const key=[wing.level,finish,job?.upgrade,upgrading,...planes.map(p=>p.id)].join(':')
+  return {rate,finish,base:base.id,level:wing.level,model,next,planes,job,upgrading,capacity,key,endurance:wing.endurance}
 }
 
 export function canDispatch(panel,id){

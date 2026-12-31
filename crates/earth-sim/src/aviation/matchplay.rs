@@ -23,6 +23,11 @@ enum Command {
         upgrade: bool,
         stock: [u32; 2],
     },
+    Cancel {
+        base: usize,
+        upgrade: bool,
+        remaining: u32,
+    },
     Dispatch {
         id: usize,
         point: Point,
@@ -234,6 +239,29 @@ pub(super) fn apply(input: &[u8], output: &mut Vec<u8>) -> usize {
             payment = Some(stock);
             accepted
         }
+        Command::Cancel {
+            base,
+            upgrade,
+            remaining,
+        } => {
+            let Some(b) = wing.bases.get_mut(base) else {
+                return 0;
+            };
+            let Some(job) = b.job else { return 0 };
+            if !b.alive || job.upgrade != upgrade || job.remaining != remaining {
+                return 0;
+            }
+            // Only one upgrade can exist in a wing. Its target cannot change
+            // while pending, and training has one fixed price across tiers.
+            let refund = if upgrade {
+                MODELS[wing.level + 1].upgrade
+            } else {
+                TRAIN_COST
+            };
+            b.job = None;
+            payment = Some([refund; 2]);
+            true
+        }
         Command::Dispatch { id, point } => {
             valid(point)
                 && wing
@@ -274,6 +302,40 @@ pub(super) fn apply(input: &[u8], output: &mut Vec<u8>) -> usize {
 mod tests {
     use super::*;
     use serde_json::{Value, json};
+
+    #[test]
+    fn cancellation_matches_the_pending_project_and_pays_only_once() {
+        let run = |wing: &Value, cmd: Value| {
+            let mut out = vec![];
+            let req = serde_json::to_vec(&json!([wing, false, cmd])).unwrap();
+            (apply(&req, &mut out) > 0).then(|| serde_json::from_slice::<Value>(&out).unwrap())
+        };
+        let empty = run(&Value::Null, json!({"type":"sync","bases":[[0,0],[1,1]]})).unwrap();
+        for upgrade in [false, true] {
+            let order =
+                json!({"type":"order","base":0,"epoch":11,"stock":[500,500],"upgrade":upgrade});
+            let paid = run(&empty[0], order).unwrap();
+            let stepped = run(&paid[0], json!({"type":"step","contacts":[]})).unwrap();
+            let left = stepped[0]["bases"][0]["job"]["remaining"].as_u64().unwrap();
+            let cancel = |base, kind, remaining| json!({"type":"cancel","base":base,"upgrade":kind,"remaining":remaining});
+            for bad in [
+                cancel(1, upgrade, left),
+                cancel(0, !upgrade, left),
+                cancel(0, upgrade, left + 1),
+            ] {
+                assert!(run(&stepped[0], bad).is_none());
+            }
+            let result = run(&stepped[0], cancel(0, upgrade, left)).unwrap();
+            assert_eq!(result[0]["bases"][0]["job"], Value::Null);
+            for resource in 0..2 {
+                assert_eq!(
+                    paid[1][resource].as_u64().unwrap() + result[1][resource].as_u64().unwrap(),
+                    500
+                );
+            }
+            assert!(run(&result[0], cancel(0, upgrade, left)).is_none());
+        }
+    }
 
     #[test]
     fn rejects_tampered_jobs_before_the_production_step() {

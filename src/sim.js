@@ -250,7 +250,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
   if((type==='guard'||type==='patrol')&&!(game.movement>=7))return 'invalid'
   const p = game.players[owner]
   const target=concealed(game,owner,candidate)?undefined:candidate
-  if(type==='dispatch'||type==='recall'||kind==='fighter'&&(type==='train'||type==='upgrade'))
+  if(type==='cancelFlight'||type==='dispatch'||type==='recall'||kind==='fighter'&&(type==='train'||type==='upgrade'))
     return game.aviation>=2?flightOrder(game,owner,cmd,units):'invalid'
   if(type==='palisades'){
     if(!validPalisadesOrder(cmd)||units[0].buildLeft||!palisadesAvailable(game,units[0])||
