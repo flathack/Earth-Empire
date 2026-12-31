@@ -1,4 +1,4 @@
-import {worldSize,boatPoint,isGenerated,landing,terrainPath,readTerrainPath} from '../web/terrain-rules.js'
+import {supplyPiers,worldSize,boatPoint,isGenerated,landing,terrainPath,readTerrainPath} from '../web/terrain-rules.js'
 import {lowWord,thirdWord} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
 
@@ -10,7 +10,7 @@ const exit=(dock,s)=>isGenerated(s)?landing(s,dock.x,dock.z):({x:dock.x,z:kernel
 
 const motor=boat=>boat.level>=3&&!boat.transport&&!boat.warRaft&&!boat.hunter
 
-export function marineCommand(boats,cmd,target,s,revision=1){
+export function marineCommand(boats,cmd,target,s,revision=1,entities=[]){
   const {type,x,z}=cmd
   if(!boats.every(e=>e.type==='boat'))return 'unit'
   if(type==='unload'){
@@ -30,8 +30,9 @@ export function marineCommand(boats,cmd,target,s,revision=1){
     const order=moving?{type,x,z}:{type,target:target.id,returning:unload||boat.load>=kernel.boat_capacity()}
     if(revision>=(moving?2:3)&&isGenerated(s)&&motor(boat)){
       worldSize(s)
-      const path=readTerrainPath(moving?kernel.terrain_motor_path(boat.x,boat.z,x,z):
-        kernel.terrain_motor_service(boat.x,boat.z,target.x,target.z,unload))
+      if(revision>=5)supplyPiers(entities,boat.owner)
+      const path=readTerrainPath(moving?kernel.terrain_motor_path(boat.x,boat.z,x,z,revision>=5):
+        kernel.terrain_motor_service(boat.x,boat.z,target.x,target.z,unload,revision>=5))
       if(!path)return 'water'
       const [portX,portZ]=moving?[x,z]:new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
       Object.assign(order,{portX,portZ,path})
@@ -86,7 +87,18 @@ function supplyDocks(game,boat,needed){
 
 export function fish(game,boat,byId){
   const order=boat.order
+  const guarded=game.fishing>=5&&motor(boat)
+  if(guarded){worldSize(game.settings);supplyPiers(game.entities,boat.owner)}
   if(order.type==='move'){
+    if(guarded){
+      const next=order.path?.at(-1)??order
+      if(!order.path||!kernel.motor_leg_clear(boat.x,boat.z,next.x,next.z)){
+        worldSize(game.settings)
+        const path=readTerrainPath(kernel.terrain_motor_path(boat.x,boat.z,order.x,order.z,true))
+        if(!path){boat.order=null;return}
+        Object.assign(order,{portX:order.x,portZ:order.z,path})
+      }
+    }
     if(sail(boat,order,0,game))boat.order=null
     return
   }

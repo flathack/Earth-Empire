@@ -12,6 +12,48 @@ const UNIT: f64 = 0.35;
 // reserve a disc, including overhang between the eight sample directions.
 const TURN: f64 = 1.66;
 const BEAM: f64 = 0.67;
+
+// Cover the 2.88 m x 4.25 m foundation with overlapping discs. The first two
+// rows cover [-1.80, 1.25] along the pier, the narrow caps cover the
+// last 1.20 m without blocking fishing alongside the outer corners.
+// navigation::clear already adds the 35 cm land-unit radius.
+impl Terrain {
+    pub(crate) fn pier_obstacles(&self, dock: Point, out: &mut Vec<Obstacle>) {
+        let Some([x, z]) = self.landing(dock) else {
+            return;
+        };
+        let (u, v) = ((x - dock[0]) / 3.5, (z - dock[1]) / 3.5);
+        let mut add = |along: f64, side: f64, radius: f64| {
+            out.push([
+                dock[0] + u * along - v * side,
+                dock[1] + v * along + u * side,
+                radius + TURN - UNIT,
+            ]);
+        };
+        for along in [-1., 0.5] {
+            for side in [-0.72, 0.72] {
+                add(along, side, 1.08);
+            }
+        }
+        for side in [-0.96, 0., 0.96] {
+            add(1.85, side, 0.77);
+        }
+    }
+}
+
+pub(crate) fn motor_clear(a: Point, b: Point, piers: &[Obstacle]) -> bool {
+    // Refits can start inside a pier reserve. Permit only outward motion
+    // until the launch has cleared that pier. Never end a route inside it.
+    piers.iter().all(|pier @ &[x, z, r]| {
+        let dx = a[0] - x;
+        let dz = a[1] - z;
+        if dx * dx + dz * dz < (r + UNIT).powi(2) {
+            (b[0] - a[0]) * dx + (b[1] - a[1]) * dz >= 0. && a != b
+        } else {
+            clear(a, b, std::slice::from_ref(pier), false)
+        }
+    })
+}
 #[derive(Clone, Copy, PartialEq)]
 enum Lane {
     Land,
@@ -254,17 +296,33 @@ impl Terrain {
     }
 
     pub fn motor_path(&self, start: Point, end: Point) -> Option<Vec<Point>> {
-        self.route(start, end, Lane::Motor, &[], &[end], None)
+        self.motor_route(start, end, &[])
+    }
+
+    pub(crate) fn motor_route(
+        &self,
+        start: Point,
+        end: Point,
+        piers: &[Obstacle],
+    ) -> Option<Vec<Point>> {
+        if !clear(end, end, piers, false) {
+            return None;
+        }
+        self.route(start, end, Lane::Motor, piers, &[end], None)
             .map(|p| p.0)
     }
 
     /// Place the centre of a moored motor launch beyond the end of the pier.
     /// Search forward first, then diagonally off either side of the pier.
     pub fn motor_berth(&self, dock: Point) -> Option<Point> {
+        self.berth_among(dock, &[])
+    }
+
+    pub(crate) fn berth_among(&self, dock: Point, piers: &[Obstacle]) -> Option<Point> {
         let [x, z] = self.landing(dock)?;
         let (dx, dz) = ((x - dock[0]) / 3.5, (z - dock[1]) / 3.5);
         // Near map edges a straight extension may leave the navigable area.
-        for (ahead, side) in [
+        let stops = [
             (TURN, 0.),
             (TURN, 0.83),
             (TURN, -0.83),
@@ -274,9 +332,27 @@ impl Terrain {
             (0.6, -1.7),
             (0., 2.6),
             (0., -2.6),
-        ] {
+            (0., 2.9),
+            (0., -2.9),
+            (0., 3.4),
+            (0., -3.4),
+            (0.8, 2.),
+            (0.8, -2.),
+            (2.4, 0.),
+            (2.4, 1.66),
+            (2.4, -1.66),
+        ];
+        let candidates = if piers.is_empty() {
+            &stops[..9]
+        } else {
+            &stops[..]
+        };
+        for &(ahead, side) in candidates {
             let p = [x + ahead * dx - side * dz, z + ahead * dz + side * dx];
-            if self.turn_clear(p) && self.interior([x, z], p, 0.4, true) {
+            if clear(p, p, piers, false)
+                && self.turn_clear(p)
+                && self.interior([x, z], p, 0.4, true)
+            {
                 return Some(p);
             }
         }
@@ -286,7 +362,11 @@ impl Terrain {
     /// The net must stay inside the 0.8 m fishing radius. Use the same
     /// sample order on every tick so that the cached goal remains stable.
     pub fn motor_school(&self, point: Point) -> Option<Point> {
-        if self.turn_clear(point) {
+        self.school_among(point, &[])
+    }
+
+    pub(crate) fn school_among(&self, point: Point, piers: &[Obstacle]) -> Option<Point> {
+        if clear(point, point, piers, false) && self.turn_clear(point) {
             return Some(point);
         }
         for (i, [a, b]) in RING.into_iter().enumerate() {
@@ -294,7 +374,7 @@ impl Terrain {
             for [dx, dz] in [[a, b], [a + c, b + d]] {
                 let r = 0.7999 / dx.hypot(dz);
                 let p = [point[0] + r * dx, point[1] + r * dz];
-                if self.turn_clear(p) {
+                if clear(p, p, piers, false) && self.turn_clear(p) {
                     return Some(p);
                 }
             }
@@ -389,12 +469,11 @@ impl Terrain {
         let water = lane != Lane::Land;
         let motor = lane == Lane::Motor;
         let legal = |a, b| {
-            clear(a, b, blocks, false)
-                && if motor {
-                    self.turn_clear(b) && self.motor_leg(a, b)
-                } else {
-                    self.segment(a, b, water)
-                }
+            if motor {
+                motor_clear(a, b, blocks) && self.turn_clear(b) && self.motor_leg(a, b)
+            } else {
+                clear(a, b, blocks, false) && self.segment(a, b, water)
+            }
         };
         if let Some(&stop) = stops.iter().find(|&&stop| legal(start, stop)) {
             return Some((vec![], stop));
@@ -490,7 +569,11 @@ impl Terrain {
                     continue;
                 }
                 let b = at(x, z);
-                if !clear(a, b, nearby, false) {
+                if !(if motor {
+                    motor_clear(a, b, nearby)
+                } else {
+                    clear(a, b, nearby, false)
+                }) {
                     continue;
                 }
                 // The root may be anywhere inside its cell. Neither its
@@ -553,6 +636,54 @@ impl Terrain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn angled_pier_covers_the_foundation_and_cannot_poison_the_terrain_cache() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let dock = [-51.5, -1.5];
+        let mut piers = vec![];
+        map.pier_obstacles(dock, &mut piers);
+        assert_eq!(piers.len(), 7);
+        let d = std::f64::consts::FRAC_1_SQRT_2;
+        for i in -144..=144 {
+            for j in -180..=245 {
+                let x = dock[0] + f64::from(j - i) * d / 100.;
+                let z = dock[1] + f64::from(j + i) * d / 100.;
+                assert!(
+                    piers
+                        .iter()
+                        .any(|&[u, v, r]| (u - x).hypot(v - z) <= r + UNIT - TURN)
+                );
+            }
+        }
+        let a = [-47.49, 4.78];
+        let b = [-46.5, -9.];
+        assert!(!motor_clear(a, b, &piers));
+        assert_eq!(map.motor_path(a, b), Some(vec![]));
+        let path = map.motor_route(a, b, &piers).unwrap();
+        assert!(!path.is_empty());
+        let mut from = a;
+        for to in path.into_iter().rev().chain([b]) {
+            assert!(clear(from, to, &piers, false));
+            from = to;
+        }
+        assert_eq!(map.motor_path(a, b), Some(vec![]));
+    }
+
+    #[test]
+    fn refitted_launch_may_leave_but_not_approach_or_stop_inside_the_reserve() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let dock = [-52.65, 4.78];
+        let mut piers = vec![];
+        map.pier_obstacles(dock, &mut piers);
+        let exit = map.landing(dock).unwrap();
+        let berth = map.berth_among(dock, &piers).unwrap();
+        assert!(!clear(exit, exit, &piers, false));
+        assert!(motor_clear(exit, berth, &piers));
+        assert!(!motor_clear(exit, dock, &piers));
+        assert_eq!(map.motor_route(berth, exit, &piers), None);
+        assert_eq!(map.motor_route(exit, berth, &piers), Some(vec![]));
+    }
+
     #[test]
     fn small_boat_exit_does_not_guarantee_a_motor_berth() {
         let map = Terrain::new(4, 0, 2, 44).unwrap();

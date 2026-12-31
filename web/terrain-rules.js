@@ -33,12 +33,25 @@ export function boatPoint(s,x,z){
   worldSize(s)
   return !!kernel.terrain_surface(x,z,.4,true)
 }
-// Only permanent terrain constraints belong here. A boat occupying a valid
-// berth temporarily can sail away while the next hull is being built.
-export function lacksMotorBerth(game,site){
+// Upload only owned structures. An order refusal or a detour must not disclose
+// enemy construction in the fog. The preview also includes the proposed dock.
+export function supplyPiers(entities,owner,preview){
+  const sites=entities.filter(e=>e.owner===owner&&e.hp&&(e.type==='dock'||e.type==='navalYard'))
+  if(preview&&!sites.includes(preview))sites.push(preview)
+  const ptr=kernel.terrain_piers(sites.length)
+  const rows=new Float64Array(kernel.memory.buffer,ptr,sites.length*2)
+  for(const [i,site] of sites.entries()){
+    rows[2*i]=site.x
+    rows[2*i+1]=site.z
+  }
+  kernel.terrain_prepare_piers()
+}
+
+export function lacksMotorBerth(game,site,owner=site.owner){
   if(!(game.fishing>=4)||!isGenerated(game.settings))return false
   worldSize(game.settings)
-  return !kernel.terrain_motor_berth(site.x,site.z)
+  if(game.fishing>=5)supplyPiers(game.entities,owner,site)
+  return !kernel.terrain_motor_berth(site.x,site.z,game.fishing>=5)
 }
 
 export function motorOrderBlock(game,owner,site,upgrade){

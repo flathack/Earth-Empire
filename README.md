@@ -4,6 +4,8 @@ Historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung auf,
 
 Für viel Baufläche im Raumdialog **Zufallskarte** wählen. Die neue Standardgröße [Kontinental](docs/bauen.md#maßstab-und-bauflächen) bietet 2.048 × 2.048 Meter (4,19 km²). Kleinere Größen bleiben wählbar. Auf dieser Karte hat der [Flugplatz](docs/luftfahrt.md#kontinentale-startbahn) in neuen freien Partien ab Epoche X eine 100 × 8 m große Piste. Beim Platzieren vom Hangar aus in die gewünschte Bahnrichtung ziehen. Das [Kolosseum](docs/bauen.md#kolosseum-auf-kontinentalkarten) benötigt dort 12 m freien Radius und hat drei Arkadenebenen.
 
+Auf Zufallskarten mit Wasser zeigt die [Hafenvorschau](docs/ernte.md#liegeplätze-für-motorboote) in Gelb an, wenn der Platz für Motorboote zu eng ist. Auch benachbarte eigene Anleger können die Ausfahrt versperren.
+
 ## Lokal spielen
 
 Im Projektordner mit Docker Compose starten.

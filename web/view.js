@@ -798,7 +798,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation,game.wonders).error)||
       Object.entries(metalPrice(game.players[owner],buildPrice(kind,game.players[owner],game.forts))).some(([key,n])=>game.players[owner][key]<n*points.length)
-    const limited=kind==='dock'&&!blocked&&lacksMotorBerth(game,sitePoint)
+    const limited=kind==='dock'&&!blocked&&lacksMotorBerth(game,sitePoint,owner)
     reportBerth(limited)
     const warning=limited||kind==='house'&&!morale.contributes(sitePoint)
     ghostMaterial.color.setHex(blocked?0xe7774d:warning?0xf0c267:0x9fe5ab)

@@ -445,7 +445,7 @@ test('public building foundations stay inside their build circle on slopes',()=>
 for(const profile of ['EE','AoC'])test(profile+' motor launch preserves its coastal detour through save and replay',t=>{
   const data=room(createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'}))
   const {game}=data
-  assert.equal(game.fishing,4)
+  assert.equal(game.fishing,5)
   const run=(cmd,n)=>{
     order(data,cmd)
     for(let i=0;i<n;i++)tick(data)
@@ -558,9 +558,14 @@ for(const profile of ['EE','AoC'])test(profile+' shallow docks stay buildable bu
   old.fishing=3
   assert.equal(command(old,0,train),null)
   order(data,{...train,kind:'transport'})
-  order(data,{...train,ids:[deep.id]})
-  until(()=>!deep.queue.length)
-  assert.ok(game.entities.some(e=>e.type==='boat'&&e.level===3&&Math.hypot(e.x-deep.x,e.z-deep.z)<6))
+  // The neighbouring shallow pier occupies the only viable lateral berth.
+  const motor={...train,ids:[deep.id]}
+  denied(motor,'berth')
+  const legacy=structuredClone(game)
+  legacy.fishing=4
+  assert.equal(command(legacy,0,motor),null)
+  for(let i=0;i<200&&legacy.entities.find(e=>e.id===deep.id).queue.length;i++)step(legacy)
+  assert.ok(legacy.entities.some(e=>e.type==='boat'&&e.level===3&&Math.hypot(e.x-deep.x,e.z-deep.z)<6))
   const loaded=restore(t,data)
   assert.deepEqual(replay(loaded.replay,game.tick),game)
 })
@@ -667,4 +672,50 @@ test('continental arena preview and completed foundation share an elliptical pli
   const {x,z}=new Vector3().setFromMatrixScale(matrix)
   assert.equal(x,12)
   assert.ok(Math.abs(z-9.72)<1e-5)
+})
+
+
+for(const profile of ['EE','AoC'])for(const fishing of [4,5])
+test(profile+' motor course past a new diagonal pier, revision '+fishing,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  game.fishing=fishing
+  const data=room(game)
+  const run=(cmd,n)=>{
+    order(data,cmd)
+    for(let i=0;i<n;i++)tick(data)
+  }
+  run({type:'build',kind:'dock',ids:[3],x:-52.65,z:4.78},180)
+  const ids=[game.entities.at(-1).id]
+  for(let i=0;i<3;i++)run({type:'upgrade',kind:'boat',ids},100)
+  run({type:'train',kind:'boat',ids},100)
+  const boat=game.entities.at(-1)
+  const move={type:'move',ids:[boat.id],x:-46.5,z:-9}
+  run(move,1)
+  assert.deepEqual(boat.order.path,[])
+  order(data,{type:'build',kind:'dock',ids:[3],x:-51.5,z:-1.5})
+  const site=game.entities.at(-1)
+  assert.ok(site.buildLeft>0)
+  if(fishing===5){
+    for(const [owner,type,detour] of [[0,'navalYard',true],[1,'dock',false],[1,'navalYard',false]]){
+      const copy=structuredClone(game)
+      Object.assign(copy.entities.at(-1),{owner,type})
+      assert.equal(command(copy,0,move),null)
+      assert.equal(copy.entities.find(e=>e.id===boat.id).order.path.length>0,detour)
+    }
+  }
+  tick(data)
+  assert.equal(boat.order.path.length>0,fishing===5)
+  const loaded=restore(t,data)
+  for(let i=0;i<150&&boat.order;i++){
+    tick(data);tick(loaded)
+    if(fishing===5){
+      const along=(boat.x-site.x+boat.z-site.z)*Math.SQRT1_2
+      const side=Math.abs(boat.x-site.x-boat.z+site.z)*Math.SQRT1_2
+      assert.ok(Math.hypot(Math.max(0,side-1.44),Math.max(0,along-2.45,-1.8-along))>=1.66)
+    }
+  }
+  assert.equal(boat.order,null)
+  assert.deepEqual([boat.x,boat.z],[move.x,move.z])
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
 })

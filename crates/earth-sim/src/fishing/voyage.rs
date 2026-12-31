@@ -25,18 +25,32 @@ pub struct Voyage<'a> {
 
 impl Voyage<'_> {
     pub fn route_to(&self, goal: Point) -> Option<RouteChange> {
-        self.route_for(goal, false)
+        self.route_for(goal, false, &[])
     }
 
-    pub(super) fn route_for(&self, goal: Point, motor: bool) -> Option<RouteChange> {
+    pub(super) fn route_for(
+        &self,
+        goal: Point,
+        motor: bool,
+        piers: &[crate::navigation::Obstacle],
+    ) -> Option<RouteChange> {
         let Some(map) = self.map else {
             return (goal[0] * self.position[0] > 0.).then_some(RouteChange::Keep);
         };
-        if self.route.is_some_and(|r| r.destination == goal) {
+        if self.route.is_some_and(|r| {
+            r.destination == goal
+                && (!motor
+                    || (crate::navigation::clear(goal, goal, piers, false)
+                        && crate::terrain::travel::motor_clear(
+                            self.position,
+                            r.next.unwrap_or(goal),
+                            piers,
+                        )))
+        }) {
             return Some(RouteChange::Keep);
         }
         if motor {
-            map.motor_path(self.position, goal)
+            map.motor_route(self.position, goal, piers)
         } else {
             map.path(self.position, goal, true, &[])
         }

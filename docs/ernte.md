@@ -77,7 +77,7 @@ Die Ladung wird erst beim Abladen dem Nahrungsvorrat gutgeschrieben.
 
 ### Liegeplätze für Motorboote
 
-Neue freie Partien auf generierten Wasserkarten mit Endepoche XI oder später verwenden `fishing: 4`. Die [gelbe Hafenvorschau](bilder/hafen-liegeplatz.jpg) markiert einen bebaubaren Standort ohne Platz für Motorboote. Die freie Platzierung bleibt erhalten. Kleine Fischerboote und Transporter können hier weiterhin starten. Sobald die Motorisierung läuft, lehnt der Server neue Fischerbootaufträge an solchen Häfen vor der Bezahlung ab. Das gilt auch für Fünferaufträge.
+Neue freie Partien auf generierten Wasserkarten mit Endepoche XI oder später verwenden `fishing: 5`. Die [gelbe Hafenvorschau](bilder/hafen-liegeplatz.jpg) markiert einen bebaubaren Standort ohne Platz für Motorboote. Die freie Platzierung bleibt erhalten. Kleine Fischerboote und Transporter können hier weiterhin starten. Sobald die Motorisierung läuft, lehnt der Server neue Fischerbootaufträge an solchen Häfen vor der Bezahlung ab. Das gilt auch für Fünferaufträge.
 
 Warten an einem anderen ungeeigneten Hafen noch Fischerboote auf Fertigstellung, muss man sie vor der Motorisierung fertigstellen oder stornieren. Am selben Hafen genügt die Reihenfolge der Warteschlange. Ältere Spielstände und Wiederholungen behalten ihre bisherigen Bestellregeln.
 
@@ -86,9 +86,19 @@ Der [Browsertest](../tests/berth.mjs) vergleicht zwei Standorte auf der Inselkar
 Seit Version 3 nutzen die Fischereistufen 3 und 4 die [Wegsuche für Motorboote](kartengenerator.md#küstenfahrt-der-motorboote) auch für Fang, manuelles Abladen und automatische Rückfahrt. Bei der ersten Motorisierung werden alte Wegpunkte verworfen. Ein laufender Fahrbefehl wird neu berechnet und bei einem ungeeigneten Ziel beendet. Fangfortschritt und Ladung bleiben erhalten. Die Versionen 1 und 2 behalten ihre früheren Fang- und Lieferwege.
 
 - Am Fischgrund prüft Rust zuerst die Mitte und dann bis zu 16 Positionen innerhalb der Fangreichweite von 0,8 m. Das Boot fährt genau zur gewählten Position.
-- Der Liegeplatz liegt zunächst 1,66 m vor der bisherigen Hafenausfahrt. Bei Platzmangel prüft Rust weitere Positionen bis zu 2,6 m seitlich davon. Die Lieferung erfolgt beim Erreichen des Liegeplatzes. Auch neu gebaute Motorboote starten dort. Bei vorübergehend belegtem Liegeplatz wartet die Produktion. In Version 3 wartet sie auch dann, wenn das Gelände dauerhaft zu eng ist. Diese Abstände sind eine Anpassung an die neuen Modelle.
-- Der [Hafentest](../tests/harbor.test.js) prüft 600 Routenpaare mit je acht Plätzen auf fünf Wasserlandschaften, Größen 0, 2 und 8 und Startwerten 40 bis 44. Am Kartenrand der großen Inseln bei Größe 0, Startwert 43 und Hafen (42,24 | 58,74) ist der seitliche Liegeplatz notwendig. Die Stichprobe prüft die Routenberechnung. Andere Gebäude und Schiffsverkehr auf der Strecke berücksichtigt sie noch nicht.
+- Der Liegeplatz liegt zunächst 1,66 m vor der bisherigen Hafenausfahrt. Bei Platzmangel prüft Rust weitere Positionen bis zu 3,4 m seitlich davon (bis Version 4 maximal 2,6 m). Die Lieferung erfolgt beim Erreichen des Liegeplatzes. Auch neu gebaute Motorboote starten dort. Bei vorübergehend belegtem Liegeplatz wartet die Produktion. In Version 3 wartet sie auch dann, wenn das Gelände dauerhaft zu eng ist. Diese Abstände sind eine Anpassung an die neuen Modelle.
+- Der [Hafentest](../tests/harbor.test.js) prüft 600 Routenpaare mit je acht Plätzen auf fünf Wasserlandschaften, Größen 0, 2 und 8 und Startwerten 40 bis 44. Jeder Vorschlag wird einmal mit und einmal ohne das Hafenfundament geprüft.
 - [Partietests](../tests/generated-match.test.js) prüfen beide Profile mit Motorbootbau, Speichern auf der Rückfahrt, automatischer Lieferung, manuellem Abladen und Wiederholung. Für den Browsertest mit Docker `EARTH_URL` setzen und `MOTOR_PROFILE=EE node tests/fishing-coast.mjs` sowie `MOTOR_PROFILE=AoC node tests/fishing-coast.mjs` ausführen. In Chromium 151 blieb die Teilladung von vier Einheiten nach dem ersten Wiederbeitritt erhalten. Auf der automatischen Rückfahrt mit 20 Einheiten gelang der zweite Wiederbeitritt in EE von Takt 548 bis 555 und in AoC von 549 bis 556. Beide Profile schrieben beide Ladungen jeweils einmal gut.
+
+### Abstand zu eigenen Anlegern
+
+Seit Fischfangversion 5 gelten eigene Häfen und Marinewerften ab Baubeginn als Hindernisse für Motorboote. Die [Rust-Wegsuche](../crates/earth-sim/src/terrain/travel.rs) deckt das 2,88 × 4,25 m große Fundament entlang der Ausfahrtrichtung mit sieben überlappenden Kreisen ab. Für das Boot kommen 1,66 m Abstand hinzu. Diese konservative Näherung kann an engen Stellen mehr Platz als die sichtbare Geometrie verlangen. Nach einer Motorisierung innerhalb dieses Bereichs darf das Boot ausfahren, solange es sich von den betroffenen Kreismittelpunkten entfernt.
+
+Der nächste Streckenabschnitt wird vor der Fahrt erneut geprüft. Baut ein Bürger dort einen Anleger, sucht das Boot einen Umweg. Ist der Kurs gesperrt, endet ein manueller Fahrbefehl. Beim Fischfang bleibt das Boot mit seiner Ladung stehen, bis wieder eine Route verfügbar ist. Fremde Anleger bleiben bei der Planung unberücksichtigt, damit eine Kursänderung keine verdeckten Baustellen verrät. Die Prüfung umfasst weder andere Gebäudetypen noch Schiffsverkehr oder Transporter.
+
+Auf der Mittelmeerkarte (Größe 2, Startwert 42) führt die Fahrt von (−47,49 | 4,78) nach (−46,5 | −9) zunächst geradeaus. Ein zweiter Hafen bei (−51,5 | −1,5) erzwingt fünf Wegpunkte. Der Test vergleicht den Abstand zur schrägen Fundamentkante in jedem Takt. Ein Spielstand mit Version 4 behält seinen direkten Kurs. Auf der Inselkarte (Größe 0, Startwert 44) blockiert der Hafen bei (−7,95 | −58,24) den seitlichen Motorliegeplatz seines Nachbarn bei (−3,5 | −58,5). Ein neuer Auftrag wird vor der Bezahlung abgelehnt.
+
+Im [Docker-Browsertest](../tests/fishing-coast.mjs) hat Chromium 161 nach einer Teillieferung von vier und einer Volllieferung von 20 Nahrung den Umweg um die Baustelle in beiden Profilen geprüft. Der Browser hat während der Fahrt neu verbunden. In EE erreichte das Boot das Ziel in Takt 588, in AoC in Takt 589. Die separate Hafenvorschau erreichte bei 1920 × 1080 mit Vulkan auf einer RTX 5070 Ti 60,5 und 60,6 FPS. Diese Werte betreffen die kleine Startinsel.
 
 ### Messung für beide Profile
 
@@ -99,7 +109,7 @@ Ein Bürger baut bei (−12,12345 | 4,23891). Nach 120 Schritten wird das Boot b
 | 60 s | 160 | 16 | 274 |
 | 300 s | 450 | 0 | 0 |
 
-Die [Simulationstests](../tests/fishing.test.js) vergleichen Prüfsummen nach durchgehendem Spiel, Laden auf der Rückfahrt und Replay. Sie prüfen außerdem zwei Boote am letzten Fang, gesperrte Ausfahrt, Verlust und Neubau des Hafens, Teilmengen und Verbesserungen. Neue Partien setzen `fishing: 1`. Bestehende Spielstände ohne diese Version erhalten keine nachträglichen Fischgründe.
+Die [Simulationstests](../tests/fishing.test.js) vergleichen Prüfsummen nach durchgehendem Spiel, Laden auf der Rückfahrt und Replay. Sie prüfen außerdem zwei Boote am letzten Fang, gesperrte Ausfahrt, Verlust und Neubau des Hafens, Teilmengen und Verbesserungen. Flusspartien setzen `fishing: 1`. Bestehende Spielstände ohne diese Version erhalten keine nachträglichen Fischgründe.
 
 Die [Browserprüfung](../tests/fishing.mjs) verwendet vier Bürger. Chromium mit Vulkan auf einer RTX 5070 Ti bei 1280 × 800 zeigte 1220 Nahrung nach der ersten Lieferung und rund 60 Animationsaufrufe pro Sekunde während 1,5 Sekunden. Die Messung beschreibt eine kleine Siedlung.
 

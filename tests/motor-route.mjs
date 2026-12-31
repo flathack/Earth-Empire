@@ -30,7 +30,36 @@ function measure(k=window.sim){
     timings.sort((a,b)=>a-b)
     rows.push({width,cold,median:(timings[4]+timings[5])/2,path})
   }
-  return rows
+  // A new dock rotates diagonally across a previously clear course.
+  k.terrain_open_revision(1,2,2,42,4)
+  if(k.terrain_motor_path(-47.49,4.78,-46.5,-9)!==0)throw Error('old course')
+  const ptr=k.terrain_piers(2)
+  new Float64Array(k.memory.buffer,ptr,4).set([-52.65,4.78,-51.5,-1.5])
+  k.terrain_prepare_piers()
+  const n=k.terrain_motor_path(-47.49,4.78,-46.5,-9,true)
+  if(n<1)throw Error('pier detour')
+  const detour=Array.from(new Float64Array(k.memory.buffer,k.terrain_waypoints(),2*n))
+  const trips=[]
+  for(const kind of [0,1,4,5,6])for(let seed=40;seed<=44;seed++){
+    k.terrain_open_revision(kind,8,8,seed,4)
+    for(let i=0;i<8;i++){
+      const proposal=k.terrain_harbor(i)
+      if(!proposal)throw Error('missing dock')
+      const [x,z,u,v,a,b]=new Float64Array(k.memory.buffer,proposal,6)
+      const before=performance.now()
+      const sites=k.terrain_piers(1)
+      new Float64Array(k.memory.buffer,sites,2).set([x,z])
+      k.terrain_prepare_piers()
+      let sx=u,sz=v
+      for(const [tx,tz,dock] of [[x,z,true],[a,b,false],[x,z,true]]){
+        if(k.terrain_motor_service(sx,sz,tx,tz,dock,true)<0)throw Error('pier trip')
+        const end=k.terrain_exit()
+        ;[sx,sz]=new Float64Array(k.memory.buffer,end,2)
+      }
+      trips.push({ms:performance.now()-before,sx,sz})
+    }
+  }
+  return {rows,detour,trips}
 }
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
 try{
@@ -38,11 +67,14 @@ try{
   const origin=process.env.EARTH_URL||'http://127.0.0.1:8080'
   await page.goto(origin+'/health')
   await page.evaluate(async()=>{window.sim=(await import('/kernel.js')).kernel})
-  const rows=await page.evaluate(measure)
+  const {rows,detour,trips}=await page.evaluate(measure)
   const host=measure(kernel)
   for(const [i,{width,cold,median,path}] of rows.entries()){
     assert.equal(width,[208,2048][i])
-    assert.deepEqual(path,host[i].path)
+    assert.deepEqual(path,host.rows[i].path)
     console.log(browser.version(),{width,turns:path.length/2,cold,median})
   }
+  assert.deepEqual(detour,host.detour)
+  assert.deepEqual(trips.map(t=>[t.sx,t.sz]),host.trips.map(t=>[t.sx,t.sz]))
+  console.log({pierTurns:detour.length/2,continental:trips.length,totalMs:trips.reduce((v,t)=>v+t.ms,0)})
 }finally{await browser.close()}

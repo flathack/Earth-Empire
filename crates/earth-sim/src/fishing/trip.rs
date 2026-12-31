@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     civilization::{CIV_SPEED, civ_value},
-    navigation::Point,
+    navigation::{Obstacle, Point},
     terrain::Terrain,
 };
 
@@ -52,9 +52,9 @@ pub struct Step {
     pub work: Work,
 }
 
-fn landing(map: Option<&Terrain>, dock: Point, motor: bool) -> Option<Point> {
+fn landing(map: Option<&Terrain>, dock: Point, motor: bool, piers: &[Obstacle]) -> Option<Point> {
     match map {
-        Some(t) if motor => t.motor_berth(dock),
+        Some(t) if motor => t.berth_among(dock, piers),
         Some(t) => t.landing(dock),
         None => Some([dock[0], dock_exit(dock[1])]),
     }
@@ -68,16 +68,17 @@ impl Trip {
         voyage: &Voyage,
         docks: &[Point],
         motor: bool,
+        piers: &[Obstacle],
     ) -> Option<(Point, RouteChange)> {
         let mut best = None;
         let mut distance = f64::INFINITY;
         for &dock in docks {
-            let Some(point) = landing(voyage.map, dock, motor) else {
+            let Some(point) = landing(voyage.map, dock, motor, piers) else {
                 continue;
             };
             let d = (self.position[0] - point[0]).powi(2) + (self.position[1] - point[1]).powi(2);
             if d < distance
-                && let Some(route) = voyage.route_for(point, motor)
+                && let Some(route) = voyage.route_for(point, motor, piers)
             {
                 best = Some((point, route));
                 distance = d;
@@ -96,6 +97,16 @@ impl Trip {
         target: Target,
         docks: &[Point],
         revision: u32,
+    ) -> Step {
+        self.tick_among(map, target, docks, revision, &[])
+    }
+    fn tick_among(
+        &self,
+        map: Option<&Terrain>,
+        target: Target,
+        docks: &[Point],
+        revision: u32,
+        piers: &[Obstacle],
     ) -> Step {
         let motor = revision >= 3 && self.level >= 3 && map.is_some();
         let mut step = Step {
@@ -117,14 +128,14 @@ impl Trip {
             position: self.position,
             route: self.route,
         };
-        let direct = |p| voyage.route_for(p, motor).map(|route| (p, route));
+        let direct = |p| voyage.route_for(p, motor, piers).map(|route| (p, route));
         let travel = match target {
-            Target::Unload(dock) => landing(map, dock, motor).and_then(direct),
-            Target::School(point, _) if !home && motor => {
-                map.and_then(|m| m.motor_school(point)).and_then(direct)
-            }
+            Target::Unload(dock) => landing(map, dock, motor, piers).and_then(direct),
+            Target::School(point, _) if !home && motor => map
+                .and_then(|m| m.school_among(point, piers))
+                .and_then(direct),
             Target::School(point, _) if !home => direct(point),
-            _ => self.nearest(&voyage, docks, motor),
+            _ => self.nearest(&voyage, docks, motor, piers),
         };
         let Some((goal, route)) = travel else {
             return step;
@@ -218,7 +229,9 @@ mod wasm {
             route,
         };
         let advance = |terrain: Option<&Terrain>| {
-            DOCKS.with_borrow(|docks| trip.tick_revision(terrain, target, docks, revision))
+            crate::terrain::wasm::with_piers(revision >= 5 && level >= 3, |piers| {
+                DOCKS.with_borrow(|docks| trip.tick_among(terrain, target, docks, revision, piers))
+            })
         };
         let step = if coastal {
             let Some(step) = crate::terrain::wasm::with_land(|map| advance(Some(map))) else {

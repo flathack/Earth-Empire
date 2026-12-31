@@ -1,4 +1,4 @@
-import {isGenerated,worldSize,hasRiver} from '../web/terrain-rules.js'
+import {supplyPiers,isGenerated,worldSize,hasRiver} from '../web/terrain-rules.js'
 import {footprint} from '../web/construction.js'
 import {kernel} from '../web/kernel.js'
 import {resources} from '../web/tribute.js'
@@ -68,7 +68,8 @@ function resolve(game,site,tag,moves,worker){
     rows[n++]=tag>=2?0:footprint(e)
   }
   const motor=tag===2&&generated&&game.fishing>=3&&game.players[site.owner].boatLevel>=3
-  return kernel.production_tick(motor?12:tag,1,site.x,site.z,footprint(site),hasRiver(game.settings),generated,n/3)
+  if(motor&&game.fishing>=5)supplyPiers(game.entities,site.owner)
+  return kernel.production_tick(motor?(game.fishing>=5?13:12):tag,1,site.x,site.z,footprint(site),hasRiver(game.settings),generated,n/3)
 }
 
 export function exitPoint(){

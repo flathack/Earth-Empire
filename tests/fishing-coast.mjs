@@ -41,7 +41,7 @@ try{
   await wait(()=>own('dock')?.buildLeft===0)
   const dock=own('dock').id
   if(motor){
-    assert.equal(game.fishing,4)
+    assert.equal(game.fishing,5)
     for(let level=1;level<=3;level++){
       await send({type:'upgrade',ids:[dock],kind:'boat'})
       await wait(()=>game.players[0].boatLevel===level)
@@ -87,6 +87,23 @@ try{
   await wait(()=>food()>initial+partial)
   assert.equal(food(),initial+partial+20)
   assert.equal(food()-initial+boat().load+school().hp,hp)
+  if(motor){
+    // Approach the same diagonal construction site as the replay regression.
+    await send({type:'move',ids,x:-47.49,z:4.78})
+    await wait(()=>!boat().order&&Math.abs(boat().x+47.49)<1e-8)
+    await send({type:'build',kind:'dock',ids:[3],x:-51.5,z:-1.5})
+    await wait(()=>game.entities.some(e=>e.type==='dock'&&e.owner===0&&e.id!==dock))
+    await send({type:'move',ids,x:-46.5,z:-9})
+    await wait(()=>boat().order?.type==='move'&&boat().z<3.1)
+    assert.ok(Math.abs(boat().x+47)<.08)
+    const detour=game.tick
+    await page.reload()
+    await page.locator('#status').getByText(/online/).waitFor()
+    await wait(()=>game.tick>detour&&boat()?.id===ids[0])
+    await wait(()=>!boat().order)
+    assert.deepEqual([boat().x,boat().z],[-46.5,-9])
+    console.log(profile,'pier detour after reconnect',detour,game.tick)
+  }
   assert.deepEqual(errors,[])
   console.log(profile,'coast',game.tick,'ticks, manual',partial,'automatic',20)
 }finally{await browser.close()}

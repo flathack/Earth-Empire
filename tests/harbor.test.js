@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,command,step} from '../src/sim.js'
 import {kernel} from '../web/kernel.js'
-import {worldSize,landing} from '../web/terrain-rules.js'
+import {worldSize,landing,supplyPiers} from '../web/terrain-rules.js'
 import {checkSite} from '../web/construction.js'
 
 function harbor(game,seat){
@@ -85,12 +85,17 @@ test('motor launches can leave and return to 600 atlas berths including the oute
       const ptr=kernel.terrain_harbor(i)
       assert.ok(ptr,label)
       const [x,z,u,v,a,b]=new Float64Array(kernel.memory.buffer,ptr,6)
-      const route=(sx,sz,tx,tz,dock)=>{
-        assert.ok(kernel.terrain_motor_service(sx,sz,tx,tz,dock)>=0,label)
+      supplyPiers([],i,{x,z})
+      const route=(sx,sz,tx,tz,dock,guarded=true)=>{
+        assert.ok(kernel.terrain_motor_service(sx,sz,tx,tz,dock,guarded)>=0,label)
         const [px,pz]=new Float64Array(kernel.memory.buffer,kernel.terrain_exit(),2)
         assert.ok(kernel.terrain_surface(px,pz,1.66,true),label)
         return [px,pz]
       }
+      const old=route(u,v,x,z,true,false)
+      const fish=route(...old,a,b,false,false)
+      assert.ok(Math.hypot(fish[0]-a,fish[1]-b)<=.8,label)
+      assert.deepEqual(route(...fish,x,z,true,false),old,label)
       const berth=route(u,v,x,z,true)
       const school=route(...berth,a,b,false)
       assert.ok(Math.hypot(school[0]-a,school[1]-b)<=.8,label)

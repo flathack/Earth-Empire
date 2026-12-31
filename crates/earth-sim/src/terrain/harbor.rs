@@ -41,6 +41,8 @@ impl Terrain {
         }
         let distance = |[a, b]: Point| (a - x).hypot(b - z);
         fish.sort_by(|a, b| distance(*a).total_cmp(&distance(*b)));
+        let mut fallback = None;
+        let mut proposals = 0;
         for target in fish {
             let length = distance(target);
             let (u, v) = ((target[0] - x) / length, (target[1] - z) / length);
@@ -64,11 +66,28 @@ impl Terrain {
                     if self.path(worker, dock, false, &blocks).is_some()
                         && self.path(exit, target, true, &[]).is_some()
                     {
-                        return Some([dock, exit, target]);
+                        // Prefer a dock that stays useful after motorisation.
+                        // Keep the first small-boat option on cramped maps.
+                        let plan = [dock, exit, target];
+                        fallback.get_or_insert(plan);
+                        let mut piers = Vec::with_capacity(7);
+                        self.pier_obstacles(dock, &mut piers);
+                        if let Some(berth) = self.berth_among(dock, &piers)
+                            && let Some(school) = self.school_among(target, &piers)
+                            && self.motor_route(exit, berth, &piers).is_some()
+                            && self.motor_route(berth, school, &piers).is_some()
+                            && self.motor_route(school, berth, &piers).is_some()
+                        {
+                            return Some(plan);
+                        }
+                        proposals += 1;
+                        if proposals == 16 {
+                            return fallback;
+                        }
                     }
                 }
             }
         }
-        None
+        fallback
     }
 }

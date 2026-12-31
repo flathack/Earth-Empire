@@ -69,9 +69,9 @@ impl Site<'_> {
         })
     }
 
-    fn launch(&self, motor: bool) -> Option<Point> {
+    fn launch(&self, motor: bool, piers: &[Obstacle]) -> Option<Point> {
         let p = match self.terrain {
-            Some(t) if motor => t.motor_berth(self.center)?,
+            Some(t) if motor => t.berth_among(self.center, piers)?,
             Some(t) => t
                 .landing(self.center)
                 .filter(|&p| t.surface(p, 0.4, true))?,
@@ -98,7 +98,7 @@ impl Site<'_> {
         match job {
             Job::Land => self.land_exit(&RING).map_or(C::Waiting(1), C::Recruit),
             Job::MotorBoat | Job::Boat | Job::Ferry | Job::Warship => self
-                .launch(job == Job::MotorBoat)
+                .launch(job == Job::MotorBoat, &[])
                 .map_or(C::Waiting(1), C::Launch),
             Job::Research => C::Research,
             Job::Age => C::Age,
@@ -210,6 +210,14 @@ mod wasm {
                     10 => Job::Upgrade,
                     11 => Job::HunterRefit,
                     12 => Job::MotorBoat,
+                    13 => {
+                        return crate::terrain::wasm::with_piers(true, |piers| {
+                            site.launch(true, piers).map_or(-1, |p| {
+                                EXIT.with(|e| e.set(p));
+                                2
+                            })
+                        });
+                    }
                     _ => return -1,
                 };
                 match site.tick(job, left) {

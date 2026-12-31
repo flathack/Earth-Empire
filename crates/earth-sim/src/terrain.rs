@@ -9,7 +9,7 @@ mod harbor;
 mod resources;
 pub mod scouting;
 pub mod sites;
-mod travel;
+pub(crate) mod travel;
 pub use resources::RESOURCE_VERSION;
 pub const VERSION: u32 = 4;
 // Save files and invitations refer to these widths by index. Append only.
@@ -340,6 +340,47 @@ mod tests {
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod wasm {
+    thread_local! {
+        static PIER_SITES:RefCell<Vec<[f64;2]>>=const{RefCell::new(Vec::new())};
+        static PIERS:RefCell<Vec<[f64;3]>>=const{RefCell::new(Vec::new())};
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_piers(count: usize) -> *mut f64 {
+        PIER_SITES.with_borrow_mut(|rows| {
+            rows.resize(count, [0.; 2]);
+            rows.as_mut_ptr().cast()
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_prepare_piers() {
+        PIERS.with_borrow_mut(|out| {
+            out.clear();
+            with_land(|map| {
+                PIER_SITES.with_borrow(|sites| {
+                    for &site in sites {
+                        map.pier_obstacles(site, out);
+                    }
+                })
+            });
+        });
+    }
+
+    pub(crate) fn with_piers<T>(enabled: bool, f: impl FnOnce(&[[f64; 3]]) -> T) -> T {
+        if !enabled {
+            return f(&[]);
+        }
+        PIERS.with_borrow(|rows| f(rows))
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn motor_leg_clear(x: f64, z: f64, u: f64, v: f64) -> bool {
+        with_piers(true, |piers| {
+            super::travel::motor_clear([x, z], [u, v], piers)
+                && crate::navigation::clear([u, v], [u, v], piers, false)
+        })
+    }
+
     pub(crate) fn with_land<T>(f: impl FnOnce(&Terrain) -> T) -> Option<T> {
         ACTIVE.with_borrow(|t| t.as_ref().map(f))
     }
@@ -640,25 +681,40 @@ pub(crate) mod wasm {
         })
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_motor_berth(x: f64, z: f64) -> bool {
-        ACTIVE.with_borrow(|t| t.as_ref().and_then(|map| map.motor_berth([x, z])).is_some())
+    pub extern "C" fn terrain_motor_berth(x: f64, z: f64, guarded: bool) -> bool {
+        with_piers(guarded, |piers| {
+            with_land(|map| map.berth_among([x, z], piers))
+                .flatten()
+                .is_some()
+        })
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_motor_service(x: f64, z: f64, u: f64, v: f64, dock: bool) -> i32 {
-        store_path(ACTIVE.with_borrow(|t| {
-            let map = t.as_ref()?;
-            let goal = if dock {
-                map.motor_berth([u, v])
-            } else {
-                map.motor_school([u, v])
-            }?;
-            EXIT.set(goal);
-            map.motor_path([x, z], goal)
-        }))
+    pub extern "C" fn terrain_motor_service(
+        x: f64,
+        z: f64,
+        u: f64,
+        v: f64,
+        dock: bool,
+        guarded: bool,
+    ) -> i32 {
+        with_piers(guarded, |piers| {
+            store_path(ACTIVE.with_borrow(|t| {
+                let map = t.as_ref()?;
+                let goal = if dock {
+                    map.berth_among([u, v], piers)
+                } else {
+                    map.school_among([u, v], piers)
+                }?;
+                EXIT.set(goal);
+                map.motor_route([x, z], goal, piers)
+            }))
+        })
     }
     #[unsafe(no_mangle)]
-    pub extern "C" fn terrain_motor_path(x: f64, z: f64, u: f64, v: f64) -> i32 {
-        store_path(ACTIVE.with_borrow(|t| t.as_ref()?.motor_path([x, z], [u, v])))
+    pub extern "C" fn terrain_motor_path(x: f64, z: f64, u: f64, v: f64, guarded: bool) -> i32 {
+        with_piers(guarded, |piers| {
+            store_path(ACTIVE.with_borrow(|t| t.as_ref()?.motor_route([x, z], [u, v], piers)))
+        })
     }
     #[unsafe(no_mangle)]
     pub extern "C" fn terrain_path(x: f64, z: f64, u: f64, v: f64, water: bool) -> i32 {
