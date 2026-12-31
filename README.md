@@ -14,6 +14,8 @@ docker compose up -d --build --wait
 
 [Spiel öffnen](http://127.0.0.1:8080/) · [Ebene mit Startwert 42](http://127.0.0.1:8080/?room=Ebene42&mapType=plains&seed=42) · [Kartenatlas](http://127.0.0.1:8080/atlas.html)
 
+Für ein ruhigeres Spiel mit vier statt zehn Schritten pro Sekunde genügt `EARTH_PACE=relaxed docker compose up -d --build --wait`. [Tempo und lokale Geräusche](docs/ernte.md#ruhiges-spieltempo)
+
 Ist Port 8080 belegt, wähle einen freien Port, etwa mit `EARTH_PORT=8090 docker compose up -d --build --wait` und öffne [Port 8090](http://127.0.0.1:8090/). Der Server lauscht lokal. Für eine gemeinsame Testpartie denselben Raum in zwei getrennten Browserprofilen öffnen.
 
 Mit `docker compose down` beenden. [Spielstände und Replays](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Docker-Volume erhalten. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.

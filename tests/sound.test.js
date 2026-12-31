@@ -298,3 +298,16 @@ for(const profile of ['EE','AoC'])test(profile+' flight audio uses filtered trac
   }
   assert.fail('no fighter shots')
 })
+
+test('resource samples keep the shared work priority and require a visible own delivery increment',()=>{
+  const worker={...unit,type:'villager',load:1}
+  for(const [resource,sample] of Object.entries({wood:'wood',gold:'mine',iron:'mine',stone:'mine',food:'food'})){
+    const state=next({...worker,load:2,resource})
+    const prior={tick:10,entities:[worker]}
+    const [event]=sounds(prior,state,0,eye)
+    assert.equal(event.kind,'work')
+    assert.equal(event.sample,sample)
+    assert.deepEqual(sounds(prior,state,1,eye),[])
+    assert.deepEqual(sounds(prior,next({...worker,resource}),0,eye),[])
+  }
+})

@@ -10,7 +10,7 @@ const captions={alarm:'Wir werden angegriffen!',complete:'Gebäude fertig.',
   submarine:'U-Boot auf Fahrt',torpedo:'Torpedostart',
   transport:'Ruderschlag des Transportboots',warship:'Kriegsschiff auf Fahrt',
   siege:'Rollendes Belagerungsgerät',hooves:'Hufschlag',elephant:'Elefantenschritt'}
-const cooldowns={flyby:.85,airburst:.3,alarm:2,epoch:2,disaster:1.1,research:.45,convert:.45,cry:.45,ui:.08}
+const cooldowns={work:.48,flyby:.85,airburst:.3,alarm:2,epoch:2,disaster:1.1,research:.45,convert:.45,cry:.45,ui:.08}
 const key='earth.audio.v1'
 const $=id=>document.getElementById(id)
 
@@ -79,7 +79,20 @@ export function gameAudio(t,listener){
       if(!response.ok)throw Error('audio '+name)
       return [name,await context.decodeAudioData(await response.arrayBuffer())]
     }))
-    return Object.fromEntries(entries)
+    const bank=Object.fromEntries(entries)
+    // Only named effects from a private, read-only mount. Missing or broken
+    // samples keep their bundled fallback, including the shared work sound.
+    const allowed=new Set([...names.filter(n=>n!=='music'&&n!=='ambient'),'wood','mine','food'])
+    try{
+      const list=await (await fetch('/effects/index.json')).json()
+      if(Array.isArray(list))await Promise.all([...new Set(list)].filter(n=>allowed.has(n)).map(async name=>{
+        try{
+          const response=await fetch('/effects/'+name+'.wav')
+          if(response.ok)bank[name]=await context.decodeAudioData(await response.arrayBuffer())
+        }catch{}
+      }))
+    }catch{}
+    return bank
   }
   function report(kind){
     if(!enabled()||performance.now()-reportAt<2200)return
@@ -143,14 +156,14 @@ export function gameAudio(t,listener){
       ctx=null
     }
   }
-  function play({kind,rank,gain,pan}){
+  function play({kind,rank,gain,pan,sample}){
     if(!enabled()||!ctx||!buffers||!buffers[kind]||current.mute||ctx.state!=='running')return
     const bus=kind==='ui'?'ui':'effects'
     if(!current[bus]||ctx.currentTime<(recent.get(kind)??0))return
     const slot=availableSlot(active,rank)
     if(slot<0)return
     recent.set(kind,ctx.currentTime+(cooldowns[kind]??.14))
-    const source=sourceFor(kind)
+    const source=sourceFor(sample&&buffers[sample]?sample:kind)
     const level=ctx.createGain(),stereo=ctx.createStereoPanner()
     level.gain.value=gain
     stereo.pan.value=pan

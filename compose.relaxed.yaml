@@ -1,0 +1,11 @@
+services:
+  earth:
+    environment:
+      EARTH_PACE: relaxed
+    volumes:
+      - type: bind
+        source: ./local/effects
+        target: /app/web/effects
+        read_only: true
+        bind:
+          create_host_path: false

@@ -253,3 +253,20 @@ Der Archivtest prüft je Profil elf Bau- und Kampfeinträge sowie zehn Aufwertun
 `node --test tests/frigate*.test.js tests/portraits.test.js` prüft unter anderem die gesamte Stufenfolge, Abbruch, Speicherstände, Replay, Sicht, Rumpfwechsel und die deutsche und englische Anzeige. Mit laufendem Server rendert `node tests/frigate-gallery.mjs` dieselbe Einheit in allen elf Stufen in einer kontrollierten Szene. Ab der Galeone erscheinen in der Nahansicht [Deckausrüstung und Besatzung](modelle.md#deckausrüstung).
 
 `REFIT=1 PROFILE=EE node tests/war-raft-live.mjs` und der entsprechende Lauf mit `PROFILE=AoC` haben mit je zwei Browsern auf einem Docker-Server Bau, Aufwertung in III, Auswahl, Angriff, Wiederbeitritt und Versenkung geprüft. Nach einem Timeout vor dem ersten Spielschritt lief EE mit zusätzlicher Startdiagnose durch. Auf Ryzen 7 7800X3D und RTX 5070 Ti mit Chromium 151 über ANGLE/Vulkan bei 1920 × 1080 erreichte das Vordergrundfenster während drei Sekunden 58,0 FPS in EE und 60,0 FPS in AoC. Gemessen wurde ein Duell zweier verstärkter Kriegsflöße.
+
+## Ruhiges Spieltempo
+
+`EARTH_PACE=relaxed` setzt den Abstand zwischen zwei normalen Spielschritten von 100 auf 250 ms. Die Spieluhr zeigt 0.4×. Ein Bürger ohne Boni legt damit 1,44 statt 3,6 Welteinheiten pro realer Sekunde zurück. Im [Versuch mit sechs Einheiten Abstand](transportwege.md) entsprechen die 27 Schritte bis zur ersten Lieferung jetzt 6,75 statt 2,7 Sekunden. Das ist eine Abstimmung zum Spielen. Eine Vergleichsmessung in der Gold Edition steht noch aus.
+
+Die Einstellung gilt serverweit, auch nach Wiederbeitritt. Bau, Ausbildung, Forschung, Kämpfe und Sieguhren laufen im selben Verhältnis langsamer. Solo-Tempo multipliziert diesen Wert. Kamera, Netzwerküberwachung und Eingaben bleiben davon unabhängig. Die Speicherstände enthalten weiterhin die bisherigen Spielschritte. Für das bisherige Tempo genügt ein Neustart mit `EARTH_PACE=standard`.
+
+### Lokale Effekte
+
+Optional lädt der Browser nach der ersten Eingabe ein eigenes Geräuschpaket. Nur freigegebene WAV-Dateien in `local/effects/` ablegen. Das ganze Verzeichnis wird lokal über HTTP lesbar. Keine weiteren Dateien darin speichern. Die Datei `local/effects/index.json` enthält die gewünschten Namen, etwa `["wood","mine","food","work","ui"]` für Holzfällen, Bergbau, Nahrung, Bau und Bedienung. Dazu passen `wood.wav`, `mine.wav` usw. Die übrigen Effektnamen entsprechen den [eigenen Aufnahmen](../web/audio/README.md). Fehlende oder defekte Aufnahmen verwenden den eingebauten Ton. Musik und Atmosphäre bleiben unverändert.
+
+```sh
+docker compose -f compose.yaml -f compose.relaxed.yaml up -d --build --wait
+EARTH_URL=http://127.0.0.1:8080 CHECK_EFFECTS=1 node tests/relaxed.mjs
+```
+
+Der Browserlauf prüft den Arbeitsauftrag, die Zeit zwischen Meldungen und mit `CHECK_EFFECTS=1` die Wiedergabe von `wood.wav`. Ohne eigenes Paket die Variable weglassen. Der Standardbuild enthält keine externen Aufnahmen.

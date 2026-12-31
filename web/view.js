@@ -374,7 +374,8 @@ export async function view(canvas,map,onRecovered,measure){
   }
   function sync(state,ids,zones){
     const previous=game
-    if(game?.tick!==state.tick)tickAt=performance.now()
+    const advanced=game?.tick!==state.tick
+    if(advanced)tickAt=performance.now()
     if(!terrain)loadTerrain(state.settings)
     morale.sync(state.entities,ids,zones)
     game=state;selected=ids
@@ -493,6 +494,10 @@ export async function view(canvas,map,onRecovered,measure){
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
       const node=nodes.get(e.id)
+      if(advanced&&state.liveRate&&!recording&&continuous){
+        node.userData.fromX=node.position.x
+        node.userData.fromZ=node.position.z
+      }
       node.userData.planned=!!e.planned
       node.userData.buildLeft=e.buildLeft
       node.userData.hp=e.hp
@@ -546,7 +551,7 @@ export async function view(canvas,map,onRecovered,measure){
         // A seek can land between shots. Own cooldown reconstructs the
         // pose only. Never create an unconfirmed projectile or read enemy orders.
         const ticks=kernel.reload_ticks(weapon.interval)
-        const tickMs=100/(recording?1:state.settings.speed??1)
+        const tickMs=100/(recording?1:(state.settings.speed??1)*(state.liveRate??1))
         const elapsed=launched?0:Math.max(0,ticks-e.cooldown)
         const now=launched?node.userData.shot.time:recording.time
         node.userData.shotCycle={time:now-elapsed*tickMs,cycle:ticks*tickMs}
@@ -981,7 +986,9 @@ export async function view(canvas,map,onRecovered,measure){
     sun.position.set(-34,46,22).add(center);sun.target.position.copy(center)
     if(game){
       measure?.('animation')
-      const fraction=T.MathUtils.clamp((ms-tickAt)*(game.settings.speed??1)/100,0,1)
+      const liveRate=game.liveRate??1
+      const elapsedTicks=(ms-tickAt)*(game.settings.speed??1)*liveRate/100
+      const fraction=T.MathUtils.clamp(elapsedTicks,0,1)
       const visualTick=recording?world/100:game.tick+fraction
       flights.animate(visualTick)
       const prepare=crowded&&nearby.begin(distance,lite)
@@ -1016,7 +1023,13 @@ export async function view(canvas,map,onRecovered,measure){
         if(moving)node.rotation.y=Math.atan2(dx,dz)
         else if(e.facing!==undefined)node.rotation.y=e.facing
         const f=recording?.speed===0?1:1-Math.exp(-dt*23*(recording?.speed??1))
-        node.position.x+=dx*f;node.position.z+=dz*f
+        if(!recording&&liveRate<1&&node.userData.fromX!==undefined){
+          const progress=T.MathUtils.clamp(elapsedTicks/(game.settings.speed===2?2:1),0,1)
+          node.position.x=T.MathUtils.lerp(node.userData.fromX,e.x,progress)
+          node.position.z=T.MathUtils.lerp(node.userData.fromZ,e.z,progress)
+        }else{
+          node.position.x+=dx*f;node.position.z+=dz*f
+        }
         node.position.y=displayHeight(e,node.position.x,node.position.z)
         if(e.type==='boat'){
           const distance=camera.position.distanceTo(node.position)
@@ -1066,7 +1079,8 @@ export async function view(canvas,map,onRecovered,measure){
           continue
         }
         detail(node,crowded&&range>21?range*1.65:range,lite)
-        pose(node,e,world,moving,terrain?.groundAt)
+        const working=e.type==='villager'&&['gather','build','repair'].includes(e.order?.type)
+        pose(node,e,working&&!recording?world*liveRate:world,moving,terrain?.groundAt)
         if(node.userData.mount&&node.visible)mounts.push(node.userData.mount)
         const skin=node.userData.skin??=(node.userData.rider??node).children.find(part=>part.isSkinnedMesh)
         if(skin){

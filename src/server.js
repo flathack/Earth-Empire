@@ -10,7 +10,7 @@ import {checkSave,IncompatibleSave,encodeMatch,saveMatch,interval} from './saves
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
 import { runComputers } from './computers.js'
 import { settingsFor } from '../web/epochs.js'
-import { kernelIntegrity } from '../web/kernel.js'
+import { kernel, kernelIntegrity } from '../web/kernel.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync } from 'node:fs'
@@ -65,6 +65,8 @@ export async function createMatchServer({
   const { createGame, step, command } = simulation ?? await import('./sim.js')
   if(!native)mkdirSync(saveDir, { recursive: true, mode: 0o700 })
   const directory=native?openDirectory():null
+  const relaxed=process.env.EARTH_PACE==='relaxed'
+  const pulseMs=relaxed?50:100
   const rooms = new Map()
   function unload(name){
     // A failed final save keeps the simulation alive for the next retry.
@@ -259,7 +261,7 @@ export async function createMatchServer({
           if (order.player === player && Number.isSafeInteger(order.seq))
             lastSeq = Math.max(lastSeq, order.seq)
         }
-        socket.send(JSON.stringify({ type: 'welcome', player, token: key, lastSeq, rules, tick:room.data.game.tick }))
+        socket.send(JSON.stringify({ type: 'welcome', ...(relaxed?{tickMs:kernel.live_interval_ms(true,1)}:{}), player, token: key, lastSeq, rules, tick:room.data.game.tick }))
         return broadcast(room)
       }
       if (room.clients.get(player) !== socket) return
@@ -329,12 +331,13 @@ export async function createMatchServer({
   })
 
   const measure=process.env.EARTH_TICK_METRICS==='1'
-  let ticks = 0
+  let elapsed = 0
   const loop = setInterval(() => {
-    ticks++
-    for (const socket of wss.clients) {
+    elapsed+=pulseMs
+    // Keep heartbeat, command budgets and lobby updates at their original rates.
+    if(elapsed%100===0)for (const socket of wss.clients) {
       socket.refill()
-      if (ticks % 150 === 0) {
+      if (elapsed % 15000 === 0) {
         if (!socket.alive) socket.terminate()
         else { socket.alive = false; socket.ping() }
       }
@@ -342,13 +345,13 @@ export async function createMatchServer({
     for (const room of rooms.values()) {
       if (room.clients.size) {
         if(room.data.lobby){
-          if(ticks%10===0)broadcast(room)
+          if(elapsed%1000===0)broadcast(room)
           continue
         }
         // Speed changes the number of whole fixed steps, never the step size.
         const {game}=room.data
         const speed=game.settings?.speed??1
-        if(speed===0.5&&ticks%2)continue
+        if(elapsed%kernel.live_interval_ms(relaxed,speed))continue
         const start=measure?performance.now():0
         const before=game.tick
         for(let i=0;i<Math.max(1,speed)&&game.winner==null;i++){
@@ -369,9 +372,9 @@ export async function createMatchServer({
             simulationMs:computed-start,broadcastMs:done-computed,totalMs:done-start,...phases}))
         }
       }
-      if (!room.clients.size && ticks % interval === 0 && save(room)) unload(room.name)
+      if (!room.clients.size && elapsed % (100*interval) === 0 && save(room)) unload(room.name)
     }
-  }, 100)
+  }, pulseMs)
   server.shutdown = () => {
     clearInterval(loop)
     for (const room of rooms.values()) {

@@ -37,7 +37,7 @@ export function matchHud(lang,groupAction,selectIdle,onFrameRate){
   idle.onclick=event=>selectIdle(event.shiftKey)
   return (game,player,units,groups,watching)=>{
     const seconds=Math.floor(game.tick/10)
-    time=Math.floor(seconds/60)+':'+pad(seconds%60)+' · '+(game.settings.speed??1)+'×'
+    time=Math.floor(seconds/60)+':'+pad(seconds%60)+' · '+((game.settings.speed??1)*(game.liveRate??1))+'×'
     display()
     const relief=$('relief'),kind=portraitId(units[0])??'city'
     if(relief.dataset.kind!==kind){

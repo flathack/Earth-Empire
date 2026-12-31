@@ -79,9 +79,28 @@ pub extern "C" fn morale_cap(base: u32, mode: u32) -> u32 {
     base.saturating_add(if mode == 1 { 2 } else { 0 }).min(10)
 }
 
+/// Wall time only. Simulation ticks, saves and replay commands stay unchanged.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn live_interval_ms(relaxed: bool, speed: f64) -> u32 {
+    let base = if relaxed { 250 } else { 100 };
+    if speed == 0.5 { base * 2 } else { base }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn live_clock_preserves_whole_tick_batches() {
+        for (relaxed, steps) in [(false, [5, 10, 20]), (true, [2, 4, 8])] {
+            assert_eq!(
+                [0.5, 1., 2.].map(|speed| {
+                    let batch = if speed == 2. { 2 } else { 1 };
+                    batch * 1000 / live_interval_ms(relaxed, speed)
+                }),
+                steps
+            );
+        }
+    }
     #[test]
     fn epoch_pairs_are_bounded_by_profile() {
         for profile in 0..=1 {

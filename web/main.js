@@ -1180,6 +1180,7 @@ function refresh(){
   if(editable)action('cancel',t('Abbrechen')+' · '+jobName+' · '+shortcut('cancelJob',t),()=>send('cancel',{kind:job.kind})).id='cancelJob'
 }
 const mission=playMission(params,room,scene,journal)
+let liveRate=1
 function connect(){
   seq=null
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
@@ -1220,6 +1221,7 @@ function connect(){
       return notice(message,joined?3000:0)
     }
     if(m.type==='welcome'){
+      liveRate=m.tickMs?100/m.tickMs:1
       if(soloChoices)sessionStorage.removeItem(soloKey(room))
       joined=true;seq=m.lastSeq;player=m.player;token=m.token;localStorage.setItem(key,token);teams.error('');notice('')
     }
@@ -1229,6 +1231,7 @@ function connect(){
     if(!game)syncGeneratedMap(lobby,m.game.settings)
     const previousFlight=game?.flight
     game=m.game
+    if(liveRate!==1)game.liveRate=liveRate
     teams.sync(m,player)
     if(!m.lobby&&!observer()&&!game.players[player].resigned){
       for(const line of flightMessages(previousFlight,game.flight,player,lang))journal.append(line)

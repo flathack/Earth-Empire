@@ -31,19 +31,19 @@ export function sounds(before,state,player,listener){
   const old=contacts(before.entities),now=contacts(state.entities)
   const {x,z,distance,yaw}=listener
   const best=new Map()
-  function keep(kind,gain,pan,priority){
+  function keep(kind,gain,pan,priority,sample){
     const tier=kernel.sound_event_priority(priority)
     if(!tier||!gain)return
     const rank=tier+gain
     // Cooldowns are shared by category. Keep the loudest representative
     // so three alerts cannot displace every other type of event.
-    if(!best.has(kind)||rank>best.get(kind).rank)best.set(kind,{kind,gain,pan,rank})
+    if(!best.has(kind)||rank>best.get(kind).rank)best.set(kind,{kind,gain,pan,rank,...(sample?{sample}:{})})
   }
-  function emit(e,kind,priority){
+  function emit(e,kind,priority,sample){
     const dx=e.x-x,dz=e.z-z
     const gain=kernel.sound_gain(dx,dz,distance)
     if(!gain)return
-    keep(kind,gain,kernel.sound_pan(dx,dz,yaw,distance),priority)
+    keep(kind,gain,kernel.sound_pan(dx,dz,yaw,distance),priority,sample)
   }
   for(const e of now.values()){
     const last=old.get(e.id)
@@ -64,7 +64,11 @@ export function sounds(before,state,player,listener){
     if((e.shaken??0)>(last.shaken??0))emit(e,'cry',4)
     if(e.owner===player&&last.buildLeft&&!e.buildLeft)emit(e,'complete',3)
     else if(e.buildLeft<last.buildLeft&&(state.tick+e.id)%6===0)emit(e,'work',1)
-    if(e.type==='villager'&&e.owner===player&&e.load>(last.load??0))emit(e,'work',1)
+    if(e.type==='villager'&&e.owner===player&&e.load>(last.load??0)){
+      const sample=['iron','gold','stone'].includes(e.resource)?'mine':
+        e.resource==='wood'||e.resource==='food'?e.resource:undefined
+      emit(e,'work',1,sample)
+    }
     if(e.x!==last.x||e.z!==last.z){
       const move=kernel.sound_move_kind(e.type==='boat',!!e.transport,!!e.warRaft,object,!!e.hunter)
       const cadence=move?kernel.sound_move_cadence(move):0
