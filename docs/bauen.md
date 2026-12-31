@@ -211,11 +211,16 @@ Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Än
 | [Hospital](bilder/heilung-nachher.jpg), vier Baustile | Tür 0,98 × 2,15 m, Matratzen 0,65 × 1,96 m |
 | [Tempel](bilder/heilung-nachher.jpg), vier Baustile | Portal 0,96 × 2,20 m, mindestens 0,90 m freier Zugang zwischen den Säulen |
 | [Universität](bilder/universitaet-nachher.jpg), vier Baustile | 0,99 m zwischen den Türpfosten, 2,11 m vom Podest bis zur Unterkante des Türsturzes |
+| [Bibliothek von Alexandria](bilder/alexandria-nachher.jpg), vier Baustile | 2,30 m unter dem Querbalken, 1,16 m zwischen den Becken, Doppeltür 1,04 × 2,16 m |
 | [Zeustempel](bilder/zeus-nachher.jpg), vier Baustile | Doppeltüren 1,20 × 2,16 m, gut 1,23 m zwischen den Säulensockeln |
 | [Kornspeicher](bilder/ernte-nachher.jpg), vier Baustile | 0,96 m breite und 2,12 m hohe Tür, zwei Stufen mit je 16 cm Höhe |
 | [Feld](bilder/modelle/felder-kornspeicher-epochen.jpg), vier Baustile | Freier Ernteplatz mit 0,70 m Radius, mindestens 0,64 m breite Gasse entlang der Z-Achse |
 
 Die [Übersicht](bilder/massstab-siedlung.jpg) und die Nahaufnahmen stammen aus einer festen Testszene im Spielrenderer. Mit `EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen, für den Flugplatz zusätzlich `SCALE_FIELD=1` setzen. Chromium 151 erreichte auf einer RTX 5070 Ti mit Vulkan bei 1920 × 1080 in der Wohnhausszene rund 60 FPS über je 60 Bildintervalle.
+
+**Bibliothek von Alexandria** · [Vorher](bilder/alexandria-vorher.jpg) waren die Säulen 1,50 m hoch und das Becken versperrte den Weg zur Rotunde. [Jetzt](bilder/alexandria-nachher.jpg) führen zwei Stufen mit je 15,5 cm Höhe und 32 cm Auftritt auf einen trockenen Mittelweg zwischen zwei Becken. Der Bauradius bleibt bei 4 m. Der Eingang ist geschlossen und die Wegfindung führt weiterhin um das Gebäude herum.
+
+Für [Strategieansicht](bilder/alexandria-uebersicht.jpg) und Nahansicht mit vier Bürgern `SCALE_ALEXANDRIA=3 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` ausführen. Für die übrigen Baustile 6, 9 oder 12 einsetzen. Der Browser prüft die tatsächliche Skalierung der Holzteile von Bibliothek und Zeustempel in der gerenderten Szene. [Strahltests](../tests/wonder-models.test.js) messen Treppe, Becken, Weg, Querbalken und Tür. Chromium 151 erreichte mit Vulkan auf einer RTX 5070 Ti bei 1920 × 1080 in der kleinen Bibliotheksszene 59 bis 61 FPS über jeweils 60 Bildintervalle, bei einem parallelen Testlauf 51 bis 54 FPS.
 
 **Zeustempel** · [Vorher](bilder/zeus-vorher.jpg) standen die Säulensockel vor beiden 1,72 m hohen Türen nur 13 cm auseinander. [Jetzt](bilder/zeus-nachher.jpg) führen drei gleich hohe Stufen mit 32 cm Auftritt auf das 44 cm hohe Podest. Das Bauwerk ist mit beiden Treppen 7,21 m lang und bleibt innerhalb des freien Bauradius von 4 m. Die Türen sind geschlossen. In der Simulation bleibt das Weltwunder ein Hindernis.
 

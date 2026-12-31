@@ -18,6 +18,7 @@ const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwur
   r.aviation===1?'Vorhanden · Altspielstand':r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
 const purpose=r=>{
   if(r.glb)return ''
+  if(r.base==='alexandria')return 'Bauradius '+footprint({type:r.base})+' m. Eingang nach +Z. Zwei Stufen zu je 15,5 cm mit 32 cm Auftritt bis zum Hof. Unter dem Querbalken 2,30 m Kopffreiheit. Zwischen den Wasserbecken 1,16 m trocken lassen. Doppeltür der Rotunde 1,04 × 2,16 m. Bauphasen und beschädigte Teile getrennt liefern.'
   if(r.base==='zeus')return 'Bauradius '+footprint({type:r.base})+' m einschließlich Treppen. Doppeltüren an beiden Stirnseiten entlang ±Z, je 1,20 × 2,16 m. Zwischen den Säulensockeln 1,23 m frei lassen. Drei gleich hohe Stufen auf 44 cm Podesthöhe, je 32 cm Auftritt. Bauphasen und beschädigte Teile getrennt liefern.'
   if(r.family==='navalYard'){
     const controls=r.age===10?'Handhebel 1,21 m':'Drucktaster 1,05 und 1,21 m'

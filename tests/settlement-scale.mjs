@@ -15,7 +15,13 @@ const stag=!!process.env.SCALE_STAG
 const marine=Number(process.env.SCALE_MARINE||0)
 const motors=!!process.env.SCALE_MOTORS
 const zeus=Number(process.env.SCALE_ZEUS||0)
+const alexandria=Number(process.env.SCALE_ALEXANDRIA||0)
 const scenes={
+  alexandria:{
+    epoch:alexandria,center:13.6,distances:[35,15],suffix:'-alexandria-'+alexandria,
+    positions:[[-18.75,15.42],[-17.42,15.38],[-20.66,15.2],[-15.17,14.85]],
+    buildings:[[300,'alexandria',-18,12]]
+  },
   zeus:{
     epoch:zeus,center:13.9,distances:[35,17],suffix:'-zeus-'+zeus,
     positions:[[-18.6,16.12],[-17.42,16.12],[-20.32,14.7],[-15.72,14.62]],
@@ -72,8 +78,10 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-assert.ok([field,fort,yard,care,academy,grain,stag,marine,motors,zeus].filter(Boolean).length<=1)
-const {epoch,center,distances,suffix,positions,buildings}=zeus?scenes.zeus:motors?scenes.motors:marine?scenes.marine:stag?scenes.stag:grain?scenes.grain:academy?scenes.academy:care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
+const selected=Object.entries({field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria})
+  .filter(([,enabled])=>enabled)
+assert.ok(selected.length<=1)
+const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
 const game=createGame(2,{profile:'AoC',startEpoch:epoch})
@@ -101,7 +109,7 @@ try{
   await page.goto(origin+'/scale?frameProbe=1')
   await page.evaluate(async({state,center})=>{
     const {view}=await import('/view.js')
-    const {Scene,Box3}=await import('three')
+    const {Scene,Box3,Vector3}=await import('three')
     const {moraleZones}=await import('/morale.js')
     const canvas=document.querySelector('#world')
     const client=await view(canvas,document.querySelector('#map'))
@@ -175,6 +183,13 @@ try{
         const bounds=new Box3().setFromObject(node,true)
         return +(bounds.max.y-node.position.y).toFixed(3)
       })
+      // Verify that scene transforms do not shrink the measured entrances.
+      for(const type of ['alexandria','zeus']){
+        if(!state.entities.some(e=>e.type===type))continue
+        const wood=scene.getObjectByName(type+'-wood')
+        const scale=wood.getWorldScale(new Vector3())
+        if(scale.toArray().some(v=>Math.abs(v-1)>1e-5))throw Error(type+' world scale '+scale.toArray())
+      }
       return {distance:client.listener().distance,heights,fps:Math.round(60000/(frames.at(-1)-frames[0]))}
     }
   },{state,center})

@@ -769,10 +769,10 @@
     ],
     "dimensions": [
       5.72,
-      4.42,
+      4.92,
       5.51
     ],
-    "triangles": 7656
+    "triangles": 5280
   },
   {
     "id": "alexandria-s1",
@@ -800,10 +800,10 @@
     ],
     "dimensions": [
       5.72,
-      6.05,
+      6.55,
       5.51
     ],
-    "triangles": 8144
+    "triangles": 5768
   },
   {
     "id": "alexandria-s2",
@@ -834,7 +834,7 @@
       5.49,
       5.51
     ],
-    "triangles": 7824
+    "triangles": 5448
   },
   {
     "id": "alexandria-s3",
@@ -862,10 +862,10 @@
     ],
     "dimensions": [
       5.72,
-      6.36,
+      6.86,
       5.51
     ],
-    "triangles": 7848
+    "triangles": 5472
   },
   {
     "id": "pharos-s0",

@@ -87,3 +87,30 @@ test('both Zeus porticoes admit adults from the steps up to the closed double do
     }
   }
 })
+
+test('Alexandria has a dry approach between the pools and clear headroom under the portico',()=>{
+  for(const epoch of [3,6,9,12]){
+    const model=wonderModel('alexandria',0x4377bb,epoch)
+    model.updateMatrixWorld(true)
+    const down=(x,z)=>new Raycaster(new Vector3(x,2.46,z),new Vector3(0,-1,0))
+      .intersectObject(model)[0].point.y
+    for(const side of [-1,1]){
+      assert.ok(Math.abs(down(side*.86,1.2)-.34)<1e-5)
+      for(const x of [.2*side,.49*side,.57*side]){
+        assert.ok(Math.abs(down(x,2.74)-.155)<1e-5)
+        for(const z of [2.43,2.21,1.84,1.2,.51,.36])
+          assert.ok(Math.abs(down(x,z)-.31)<1e-5)
+        // The beam must span the entrance at adult height, even at the edges.
+        const beam=new Raycaster(new Vector3(x,2.46,2.21),new Vector3(0,1,0))
+        assert.ok(Math.abs(beam.intersectObject(model)[0].point.y-2.61)<1e-5)
+        if(Math.abs(x)>.5)continue
+        for(const y of [.32,.42,1.6,2.46]){
+          const ray=new Raycaster(new Vector3(x,y,4),new Vector3(0,0,-1))
+          const hit=ray.intersectObject(model)[0]
+          assert.equal(hit.object.name,'alexandria-wood')
+          assert.ok(Math.abs(hit.point.z-.295)<1e-5)
+        }
+      }
+    }
+  }
+})

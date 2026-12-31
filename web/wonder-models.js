@@ -202,39 +202,54 @@ function build(kind,style=0){
     box(0x9e5436,0,4.14,0,.12,.1,6.38)
   }else if(kind==='alexandria'){
     // Archive wings flanking an open reading court and an elevated rotunda.
-    steps(5.72,5.51,3)
-    box(0x457775,0,.31,1.05,1.94,.035,1.67)
-    for(let i=0;i<4;i++)box(marble,0,.32,1.99-.09*i,2.16,.025,.048)
+    const floor=.31,eaves=floor+2.3
+    box(base,0,-.08,0,5.72,.235,5.51)
+    box(stone,0,.155,0,5.38,.155,4.87)
     for(const f of [-1,1]){
-      const x=2.04*f
-      box(stone,x,.31,0,.94,1.5,4.74)
+      // Two reflecting pools leave a dry central approach to the rotunda.
+      const pool=.86*f,x=2.04*f
+      box(0x457775,pool,floor,1.17,.44,.03,1.32)
+      for(const side of [-1,1]){
+        box(marble,pool+side*.25,floor,1.17,.06,.085,1.44)
+        box(marble,pool,floor,1.17+side*.69,.44,.085,.06)
+      }
+      box(stone,x,floor,0,.94,eaves-floor,4.74)
       for(let j=-3;j<=3;j++){
         const z=j*.67
-        column(f*1.31,.31,z,1.5,.117)
-        box(oak,f*2.52,.98,z,.045,.58,.23)
-        box(bronze,f*2.56,.91,z,.08,.08,.32)
+        box(oak,f*2.52,1.28,z,.045,.93,.29)
+        box(bronze,f*2.56,1.2,z,.08,.08,.38)
+        box(marble,f*2.54,2.21,z,.08,.075,.38)
       }
-      box(marble,f*1.91,1.81,0,1.52,.15,4.86)
-      box(0x9f4f34,f*1.91,1.96,0,1.58,.18,4.94)
-      for(let j=-12;j<=12;j++)box(brick,f*1.91,2.14,j*.2,1.58,.036,.063)
-      banner(x,.84,2.43)
-      for(let j=-3;j<=3;j++)column(j*.53,.31,2.21*f,1.5,.122)
-      box(marble,0,1.81,2.21*f,3.1,.19,.52)
-      box(brick,0,2,2.21*f,3.14,.103,.58)
+      for(const z of [.43,1.32,2.21])column(f*1.34,floor,z,eaves-floor,.117)
+      column(f*.76,floor,2.21,eaves-floor,.122)
+      box(marble,f*1.91,eaves,0,1.52,.15,4.86)
+      box(0x9f4f34,f*1.91,eaves+.15,0,1.58,.18,4.94)
+      for(let j=-12;j<=12;j++)box(brick,f*1.91,eaves+.33,j*.2,1.58,.036,.063)
+      banner(x,1.37,2.43)
+      // Recessed timber leaves in a square stone portal against the round wall.
+      for(let j=0;j<4;j++)box(oak,f*(.068+j*.13),floor,.25,.125,2.16,.09)
+      for(const y of [.58,1.99])box(bronze,f*.26,y,.306,.49,.055,.028)
+      box(bronze,f*.092,1.33,.326,.065,.16,.054)
+      box(marble,f*.585,floor,.135,.12,2.16,.37)
     }
-    drum(stone,0,.31,-.99,1.22,1.22,2.39,16)
-    for(let i=0;i<16;i++){
+    box(marble,0,eaves,2.21,2.3,.19,.52)
+    box(brick,0,eaves+.19,2.21,2.24,.103,.58)
+    box(stone,0,floor,.12,1.06,2.16,.18)
+    box(marble,0,2.47,.15,1.38,.15,.41)
+    box(bronze,0,2.62,.15,1.43,.055,.44)
+    drum(stone,0,floor,-.99,1.22,1.22,2.89,16)
+    for(let i=2;i<=14;i++){
       const a=i*PI/8
-      column(1.35*sin(a),.31,1.35*cos(a)-.99,2.39,.104)
-      box(oak,1.209*sin(a),1.42,1.209*cos(a)-.99,.23,.79,.05,a)
+      column(1.35*sin(a),floor,1.35*cos(a)-.99,2.89,.104)
+      box(oak,1.209*sin(a),1.52,1.209*cos(a)-.99,.23,.88,.05,a)
     }
-    drum(marble,0,2.7,-.99,1.58,1.58,.2,16)
-    drum(bronze,0,2.9,-.99,1.6,1.6,.08,16)
+    drum(marble,0,3.2,-.99,1.58,1.58,.2,16)
+    drum(bronze,0,3.4,-.99,1.6,1.6,.08,16)
     for(let i=0;i<8;i++){
       const radius=k=>1.51*Math.sqrt(1-(k/8)**2)
-      drum(turquoise,0,2.98+i*.135,-.99,radius(i),radius(i+1),.138,24)
+      drum(turquoise,0,3.48+i*.135,-.99,radius(i),radius(i+1),.138,24)
     }
-    drum(bronze,0,4.06,-.99,.108,.014,.28)
+    drum(bronze,0,4.56,-.99,.108,.014,.28)
   }else if(kind==='pharos'){
     drum(base,0,-.08,0,3.78,3.6,.28,24)
     for(let i=0;i<3;i++)box(stone,0,.2+.17*i,0,4.4-i*.38,.17,4.4-i*.38)
@@ -325,9 +340,9 @@ function build(kind,style=0){
         cone(turquoise,x,3.8,z,.48,.9,8)
         orb(bronze,x,4.77,z,.06)
       }
-      drum(stone,0,4.34,-.99,.42,.36,.45,8)
-      cone(turquoise,0,4.79,-.99,.43,1.05,8)
-      orb(bronze,0,5.9,-.99,.07)
+      drum(stone,0,4.84,-.99,.42,.36,.45,8)
+      cone(turquoise,0,5.29,-.99,.43,1.05,8)
+      orb(bronze,0,6.4,-.99,.07)
     }else if(kind==='pharos'){
       for(const sx of [-1,1])for(const sz of [-1,1]){
         const x=sx*2.02,z=sz*2.02
@@ -430,14 +445,14 @@ function build(kind,style=0){
       box(lapis,0,5.15,0,.35,.18,.35)
     }else if(kind==='alexandria'){
       for(const side of [-1,1]){
-        box(lapis,side*1.91,2.14,0,1.25,.055,4.25)
-        for(const z of [-1.5,-.5,.5,1.5])box(bronze,side*1.91,2.17,z,1.3,.03,.04)
+        box(lapis,side*1.91,2.976,0,1.25,.055,4.25)
+        for(const z of [-1.5,-.5,.5,1.5])box(bronze,side*1.91,3.031,z,1.3,.03,.04)
       }
-      box(lapis,0,4.3,-.99,.5,.55,.5)
-      box(bronze,0,4.85,-.99,.62,.08,.62)
-      box(bronze,0,4.93,-.99,.06,1.35,.06)
-      for(const y of [5.5,5.95])box(bronze,0,y,-.99,.85,.035,.035)
-      box(lapis,0,5.15,-.99,.32,.16,.32)
+      box(lapis,0,4.8,-.99,.5,.55,.5)
+      box(bronze,0,5.35,-.99,.62,.08,.62)
+      box(bronze,0,5.43,-.99,.06,1.35,.06)
+      for(const y of [6,6.45])box(bronze,0,y,-.99,.85,.035,.035)
+      box(lapis,0,5.65,-.99,.32,.16,.32)
     }else if(kind==='pharos'){
       for(const sx of [-1,1])for(const sz of [-1,1])
         box(lapis,sx*1.08,4.28,sz*1.08,.58,.055,.58)

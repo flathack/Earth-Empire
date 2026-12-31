@@ -27,6 +27,7 @@ try{
       ['extras','Wracks','wreck-hunter-',3,/Wasserlinie/],
       ['live','Flugzeuge','fighter-',6,/Schwerpunkt/],
       ['live','Gebäude','navalYard-s',2,/Rolltor.*1,12 × 2,16 m.*2,20 m Kopffreiheit.*Rampe/,2],
+      ['live','Weltwunder','alexandria-s',4,/Bauradius 4 m.*2,30 m Kopffreiheit.*Wasserbecken 1,16 m.*1,04 × 2,16 m/],
       ['live','Weltwunder','zeus-s',4,/Bauradius 4 m.*Doppeltüren.*1,20 × 2,16 m.*Säulensockeln 1,23 m/],
       ['live','Gebäude','granary-s',4,/Bauradius 1,65 m.*0,96 × 2,12 m/],
       ['live','Gebäude','farm-s',4,/Bauradius 1,65 m.*Ernteplatz.*0,64 m/],
