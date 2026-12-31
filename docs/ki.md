@@ -534,6 +534,26 @@ In 40 von 54 Paaren gewann dasselbe geografische Lager. Bei den übrigen 14 wech
 
 Der Befund spricht für einen Einfluss der Reihenfolge. Die 54 Paare stammen von neun Karten, die sich je Profil und Schwierigkeit wiederholen. Um die Wirkung der Geländeausrichtung, Bauplatzsuche und Abholpunkte getrennt zu bestimmen, sind weitere Gegenproben erforderlich (#218).
 
+### Ergebnis je Inselkarte (#218)
+
+Die ursprüngliche Beobachtung von 31 Siegen für Platz 2 in 36 Partien lässt sich nicht auf alle Karten übertragen. In der archivierten Kontrollserie waren es 28 von 36, auf zwölf weiteren Karten 32 von 64 entschiedenen Partien. Diese Serien stammen aus der damaligen Simulation. Sie messen keine aktuelle Siegquote.
+
+[Auswertung je Karte](../tools/island-seeds.mjs) mit `node tools/island-seeds.mjs` wiederholen. Jede Karte zählt einmal. Eine Mehrheit erfordert mindestens vier Siege in den sechs regulären Kombinationen aus EE und AoC mit je drei Schwierigkeitsgraden. Ein 3:3 setzt sechs entschiedene Spiele voraus. Offen bedeutet, dass es weder eine Mehrheit noch sechs entschiedene Partien gab.
+
+| Versuch | Mehrheit Platz 1 / 2 auf sechs Karten | Mehrheit Platz 1 / 2 auf zwölf weiteren Karten | 3:3 auf weiteren Karten | Offen auf weiteren Karten |
+| --- | ---: | ---: | ---: | ---: |
+| Kontrolle | 1 / 5 | 4 / 4 | 2 | 2 |
+| Zweites Lager gedreht | 2 / 2 | 3 / 3 | 3 | 3 |
+| Abholseite | 4 / 2 | 2 / 4 | 0 | 6 |
+| Warteposition | 2 / 3 | 2 / 5 | 0 | 5 |
+| Kasernensuche | 1 / 3 | 4 / 4 | 2 | 2 |
+| Minenlagersuche | 1 / 4 | 4 / 5 | 0 | 3 |
+| Kombinierte Bauplatzsuche | 1 / 3 | 5 / 4 | 0 | 3 |
+
+Beim Besitzertausch und bei umgekehrter Befehlsfolge handeln die physischen Lager in derselben Reihenfolge mit vertauschten Spielernummern. In 624 von 625 beidseitig entschiedenen Vergleichen gewann dasselbe Lager. Die Ausnahme war die Drehung auf Karte 37 in AoC Schwer. Beim Tausch gewann Lager 1 in Takt 5.302, bei umgekehrter Folge Lager 2 in Takt 4.946. Die Ursache dieses Einzelfalls ist ungeklärt.
+
+Die [Prüfung](../tests/island-seeds.test.js) wertet 2.268 gespeicherte Läufe einschließlich ihrer Replay-Prüfvermerke aus. Die folgenden Einzelversuche dokumentieren Lieferungen, Siegdauer, Ablehnungen und die Befehle zur Neuberechnung. Die Versuche verwenden mehrfach dieselben Karten. Sie rechtfertigen weder einen Bonus nach Spielernummer noch eine Sonderregel für einzelne Startwerte. Karten und KI bleiben unverändert.
+
 ### Getrennte Faktorenanalyse über 18 Startwerte (#218)
 
 Die [Studie](../tools/island-bias.mjs) umfasst 324 KI-Duelle in beiden Profilen und drei Schwierigkeitsstufen. Sie verwendet `startEpoch: 3`, `stock: 'river'` und ein Limit von 36.000 Takten. Zu den sechs bisherigen Startwerten (17, 42, 73, 89, 137, 211) kommen zwölf weitere (11, 23, 29, 31, 37, 53, 61, 67, 79, 97, 101, 193). Je Kombination gibt es einen regulären Lauf, einen Besitzertausch vor der ersten Sicht und einen Lauf mit umgekehrter KI-Reihenfolge bei unverändertem Besitz. Die Karten selbst bleiben gleich.

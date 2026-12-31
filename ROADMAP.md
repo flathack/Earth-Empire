@@ -2,6 +2,8 @@
 
 [GitHub-Roadmap #55](https://github.com/flathack/Earth-Empire/issues/55) · [Rust-Workspace #56](https://github.com/flathack/Earth-Empire/issues/56) · [Erster Port #103](https://github.com/flathack/Earth-Empire/issues/103)
 
+Der [Vergleich von 18 Inselkarten](docs/ki.md#ergebnis-je-inselkarte-218) zeigt auf den zwölf zusätzlichen Karten gleich viele Mehrheiten für beide Startplätze in der Kontrollserie (#218).
+
 Bei den [Tonmeldungen](docs/ton.md#vorrang-bei-meldungen) haben Angriffswarnungen Vorrang vor Bau und Einheitenantworten. Das ruhige Profil enthält fünf deutsche Stimmen und zwei Musikstücke (#86, #463).
 
 Der [Flugplatz](docs/luftfahrt.md) ist ab Epoche X in neuen freien Partien verfügbar (#419). Für die [zwei Baustile](docs/modelle/README.md#flugplatz) gibt es Vorschau, Bauphasen und Ruinen. Neue Partien nutzen frei drehbare Pisten, sechs Jägermodelle, Staffelbefehle und Luftkämpfe mit gefilterter Sicht (#419, #423). Offen sind Referenzmessungen, weitere Gebäudegrundrisse, Träger und die Abnahme großer Schlachten (#75, #426). Verlorene Jäger und Plätze werden ab Flugregel 3 nach der Trefferverteilung entfernt.
