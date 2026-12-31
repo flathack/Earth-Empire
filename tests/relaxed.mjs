@@ -50,7 +50,7 @@ try{
     await page.locator('#status').getByText(/online/).waitFor()
     assert.equal(interval,250)
     await page.keyboard.press('Shift')
-    await page.waitForFunction(()=>window.samples.length>=2)
+    await page.waitForFunction(()=>window.samples.includes('/audio/ambient.ogg'))
     const worker=()=>game.entities.find(e=>e.id===3)
     const tree=game.entities.find(e=>e.type==='tree')
     const tick=game.tick

@@ -1,7 +1,8 @@
 import {audioSettings,availableSlot,sounds} from './sound-events.js'
+import {buildings,playlist,responseKey,soundPack} from './sound-pack.js'
 import {instruments} from './instruments.js'
 
-const labels={music:'Musik',ambient:'Umgebung',effects:'Effekte',ui:'Bedienung',voice:'Sprache'}
+const labels={music:'Musik',ambient:'Umgebung',effects:'Effekte',ui:'Bedienung',voice:'Sprache',units:'Einheitenstimmen'}
 const captions={alarm:'Wir werden angegriffen!',complete:'Gebäude fertig.',
   epoch:'Neue Epoche erreicht.',research:'Forschung abgeschlossen.',
   disaster:'Feuer oder Katastrophe',cry:'Schlachtruf',convert:'Bekehrung',
@@ -19,6 +20,47 @@ export function gameAudio(t,listener){
   try{saved=audioSettings(JSON.parse(localStorage.getItem(key)))}catch{saved=audioSettings()}
   let current=saved,ctx,buffers,previous,playing=false,gesture=false,focused=document.hasFocus()
   const buses={},active=[],recent=new Map(),voiceBuffers={}
+  let pack,stream,pending,unitSource,request=0
+  const nextClip=new Map(),clips=new Map()
+  function stopUnit(){
+    request++
+    pending=null
+    if(unitSource)unitSource.stop()
+    unitSource=null
+  }
+  async function respond(action,type,epoch){
+    if(!enabled()||!ctx||current.mute)return
+    if(!pack||!buffers){pending={action,type,epoch,at:performance.now()};return}
+    const key=responseKey(type,epoch,action,pack.voices)
+    if(!key){
+      if(action==='select'&&pack.effects.includes('building'))
+        play({kind:buildings.includes(type)&&buffers[type]?type:'building',rank:4,gain:.65,pan:0})
+      return
+    }
+    const names=pack.voices.get(key)
+    if(!names||!current.units||voiceSource)return
+    const i=nextClip.get(key)??0,name=names[i]
+    nextClip.set(key,(i+1)%names.length)
+    const id=++request
+    try{
+      if(!clips.has(name))clips.set(name,fetch('/effects/'+name+'.wav').then(async response=>{
+        if(!response.ok)throw Error('Missing clip')
+        return ctx.decodeAudioData(await response.arrayBuffer())
+      }))
+      const buffer=await clips.get(name)
+      if(id!==request||!enabled()||current.mute||!current.units||voiceSource)return
+      if(unitSource)unitSource.stop()
+      const source=ctx.createBufferSource()
+      source.buffer=buffer
+      source.connect(buses.units)
+      source.onended=()=>{
+        if(unitSource===source)unitSource=null
+        source.disconnect()
+      }
+      unitSource=source
+      source.start()
+    }catch{clips.delete(name)}
+  }
   let captionTimer,reportAt=-Infinity,voiceSource,voicePending
   const enabled=()=>gesture&&playing&&focused&&!document.hidden
   function stopVoice(){
@@ -31,6 +73,8 @@ export function gameAudio(t,listener){
     source.disconnect()
   }
   function silence(){
+    stream?.(false)
+    stopUnit()
     stopVoice()
     for(const {source} of active)source.stop()
     active.length=0
@@ -47,6 +91,7 @@ export function gameAudio(t,listener){
     const buffer=voiceBuffers[kind]
     if(!buffer){voicePending=kind;return}
     if(voiceSource)return
+    stopUnit()
     const source=ctx.createBufferSource()
     source.buffer=buffer
     source.connect(buses.voice)
@@ -82,10 +127,11 @@ export function gameAudio(t,listener){
     const bank=Object.fromEntries(entries)
     // Only named effects from a private, read-only mount. Missing or broken
     // samples keep their bundled fallback, including the shared work sound.
-    const allowed=new Set([...names.filter(n=>n!=='music'&&n!=='ambient'),'wood','mine','food'])
+    const allowed=new Set([...names.filter(n=>n!=='music'&&n!=='ambient'),'wood','mine','food',...buildings])
     try{
-      const list=await (await fetch('/effects/index.json')).json()
-      if(Array.isArray(list))await Promise.all([...new Set(list)].filter(n=>allowed.has(n)).map(async name=>{
+      pack=soundPack(await (await fetch('/effects/index.json')).json())
+      const list=pack.effects
+      await Promise.all(list.filter(n=>allowed.has(n)).map(async name=>{
         try{
           const response=await fetch('/effects/'+name+'.wav')
           if(response.ok)bank[name]=await context.decodeAudioData(await response.arrayBuffer())
@@ -118,7 +164,7 @@ export function gameAudio(t,listener){
     ctx=context
     const limiter=context.createDynamicsCompressor()
     limiter.connect(context.destination)
-    for(const name of ['music','ambient','effects','ui','voice']){
+    for(const name of Object.keys(labels)){
       const bus=buses[name]=context.createGain()
       bus.gain.value=current[name]/100
       bus.connect(limiter)
@@ -126,12 +172,21 @@ export function gameAudio(t,listener){
     const begin=loaded=>{
       if(ctx!==context)return
       buffers=loaded
-      for(const name of ['music','ambient']){
+      pack??=soundPack()
+      function loop(name){
         const source=sourceFor(name)
         source.loop=true
         source.connect(buses[name])
         source.start()
       }
+      if(pack.tracks.length&&context.createMediaElementSource){
+        stream=playlist(context,buses.music,pack.tracks,()=>loop('music'))
+        stream(enabled()&&!current.mute&&current.music>0)
+      }else loop('music')
+      loop('ambient')
+      const first=pending
+      pending=null
+      if(first&&performance.now()-first.at<2000)respond(first.action,first.type,first.epoch)
     }
     loadRecorded(context).then(begin).catch(()=>{
       if(ctx!==context)return
@@ -144,6 +199,8 @@ export function gameAudio(t,listener){
     if(!enabled()||!settings.captions)clearCaption()
     if(!enabled()||settings.mute)return silence()
     if(!settings.voice)stopVoice()
+    if(!settings.units)stopUnit()
+    stream?.(settings.music>0)
     if(!window.AudioContext)return
     try{
       if(!ctx)start()
@@ -242,7 +299,7 @@ export function gameAudio(t,listener){
     try{localStorage.setItem(key,JSON.stringify(saved))}catch{}
   })
   $('controls').addEventListener('close',()=>{clearCaption();show(saved);apply(saved)})
-  return {confirm,sync(game,player){
+  return {confirm,respond,sync(game,player){
     const live=!!game&&game.winner==null
     if(playing!==live){playing=live;apply()}
     if(enabled()&&previous&&(current.captions||!current.mute&&(current.effects||current.voice))){

@@ -2,7 +2,7 @@ import {kernel} from './kernel.js'
 import {disasters} from './faith.js'
 import {catalogue} from './army.js'
 
-const defaults={music:18,ambient:28,effects:55,ui:35,voice:0}
+const defaults={music:18,ambient:28,effects:55,ui:35,voice:0,units:55}
 const moveKinds=[null,'oar','transport','warship','siege','hooves','elephant','submarine']
 const shotKinds=[null,'strike','cannon','ram','torpedo']
 const disasterKinds=new Map(disasters.map((name,i)=>[name,i+1]))

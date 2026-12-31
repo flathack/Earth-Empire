@@ -262,7 +262,7 @@ Die Einstellung gilt serverweit, auch nach Wiederbeitritt. Bau, Ausbildung, Fors
 
 ### Lokale Effekte
 
-Optional lädt der Browser nach der ersten Eingabe ein eigenes Geräuschpaket. Nur freigegebene WAV-Dateien in `local/effects/` ablegen. Das ganze Verzeichnis wird lokal über HTTP lesbar. Keine weiteren Dateien darin speichern. Die Datei `local/effects/index.json` enthält die gewünschten Namen, etwa `["wood","mine","food","work","ui"]` für Holzfällen, Bergbau, Nahrung, Bau und Bedienung. Dazu passen `wood.wav`, `mine.wav` usw. Die übrigen Effektnamen entsprechen den [eigenen Aufnahmen](../web/audio/README.md). Fehlende oder defekte Aufnahmen verwenden den eingebauten Ton. Musik und Atmosphäre bleiben unverändert.
+Optional lädt der Browser nach der ersten Eingabe ein eigenes Geräuschpaket. Nur freigegebene WAV- und MP3-Dateien in `local/effects/` ablegen. Das ganze Verzeichnis wird lokal über HTTP lesbar. Keine weiteren Dateien darin speichern. Die Datei `local/effects/index.json` enthält die gewünschten Namen, etwa `["wood","mine","food","work","ui"]` für Holzfällen, Bergbau, Nahrung, Bau und Bedienung. Dazu passen `wood.wav`, `mine.wav` usw. Die übrigen Effektnamen entsprechen den [eigenen Aufnahmen](../web/audio/README.md). Fehlende oder defekte Aufnahmen verwenden den eingebauten Ton. Bei einer einfachen Liste bleiben Musik und Atmosphäre unverändert.
 
 ```sh
 docker compose -f compose.yaml -f compose.relaxed.yaml up -d --build --wait
@@ -270,3 +270,23 @@ EARTH_URL=http://127.0.0.1:8080 CHECK_EFFECTS=1 node tests/relaxed.mjs
 ```
 
 Der Browserlauf prüft den Arbeitsauftrag, die Zeit zwischen Meldungen und mit `CHECK_EFFECTS=1` die Wiedergabe von `wood.wav`. Ohne eigenes Paket die Variable weglassen. Der Standardbuild enthält keine externen Aufnahmen.
+
+### Einheitenstimmen und Musik
+
+Für die erweiterte Variante enthält `index.json` ein Objekt. Alle Dateinamen sind relativ zum Paketordner und werden ohne Endung angegeben.
+
+```json
+{
+  "effects": ["wood", "mine", "building", "town"],
+  "voices": {
+    "villager-1-select": ["citizen_a", "citizen_b"],
+    "villager-1-order": ["citizen_ok"],
+    "soldier-3-attack": ["advance"]
+  },
+  "tracks": ["opening", "journey"]
+}
+```
+
+Stimmen und Effekte sind WAV-Dateien. Die erste eigene Einheit einer Gruppe antwortet beim Auswählen oder Befehlen. Die Rollen heißen `villager`, `soldier`, `boat`, `priest` und `prophet`. Die Gruppen 1, 2 und 3 entsprechen den Epochen I–VI, VII–IX und X–XV. Diese Einteilung ist eine Projektentscheidung. Varianten wechseln reihum. Bei fehlender Angriffsantwort gilt die normale Befehlsantwort. Die Sprachauswahl der Oberfläche ändert die Sprache der lokalen Clips nicht.
+
+Der Browser spielt die MP3-Dateien in Listenreihenfolge und beginnt dann von vorn. Die Musik startet nach der ersten Eingabe. Über die Audioeinstellungen lassen sich Musik, Einheitenstimmen und Sprachmeldungen getrennt regeln. Bei leerer oder vollständig unlesbarer Liste läuft die mitgelieferte Musik. Das Standardpaket enthält keine externen Medien. Für ein lokales Paket mit Bürgerstimmen der Stufe 1 und Musik prüft `node tests/local-audio.mjs` die Wiedergabe in Chromium.

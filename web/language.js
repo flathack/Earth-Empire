@@ -5,7 +5,7 @@ const english={
   'Am Ufer mit freier Ausfahrt bauen':'Build on the shore with a clear launch lane',
   'Ton und Untertitel':'Sound and captions','Stummschalten':'Mute','Untertitel':'Captions',
   'Musik':'Music','Umgebung':'Ambience','Effekte':'Effects','Bedienung':'Interface sounds',
-  'Sprache':'Voice','Probehören':'Test sound','Sprachmeldungen sind eigene Aufnahmen auf Deutsch und Englisch.':'Voice alerts are original recordings in German and English.',
+  'Sprache':'Voice','Einheitenstimmen':'Unit voices','Probehören':'Test sound','Einheitenstimmen und Musik können aus einem lokalen Audiopaket stammen.':'Unit voices and music can come from a local audio pack.',
   'Wir werden angegriffen!':'We are under attack!','Gebäude fertig.':'Building complete.',
   'Neue Epoche erreicht.':'New epoch reached.','Forschung abgeschlossen.':'Research complete.',
   'Feuer oder Katastrophe':'Fire or disaster','Bekehrung':'Conversion',

@@ -332,11 +332,17 @@ const replay=playback({
 function observer(){
   return game?.roles?.[player]==='observer'
 }
+function answer(action,actors=ids){
+  if(!game||observer()||replay.active()||game.winner!=null||!actors?.length)return
+  const unit=game.entities.find(e=>e.id===actors[0]&&e.owner===player&&e.hp>0)
+  if(unit)sound.respond(action,unit.type,game.players[player]?.epoch)
+}
 function send(type,extra={}){
   if(replay.active()||graphicsLost||scene.contextLost()||observer()||game?.winner!=null||$('waiting').open||game?.players[player]?.resigned)return
   if(ws.readyState!==1||!game||seq===null)return notice('Warte auf Verbindung')
   ws.send(JSON.stringify(orderPacket(player,game.tick,++seq,{type,ids,...extra})))
   sound.confirm()
+  answer(type,extra.ids??ids)
 }
 const fishingBoat=u=>u.type==='boat'&&!u.transport&&!u.warRaft&&!u.hunter
 function showFish(){
@@ -1290,6 +1296,7 @@ const updateMembers=memberPanel($('members'),$('member-page'),lang,id=>{
   signals.cancel()
   lastGroup=null
   ids=[id]
+  answer('select')
   refresh()
 })
 const updateHud=matchHud(lang,groupAction,selectIdle,scene.onFrameRate)
@@ -1305,6 +1312,7 @@ function groupAction(slot,e){
   }else if(groups.has(slot)){
     const members=game.entities.filter(unit=>unit.owner===player&&groups.get(slot).includes(unit.id))
     ids=members.map(unit=>unit.id)
+    answer('select')
     if(members.length&&lastGroup?.slot===slot&&e.timeStamp-lastGroup.at<400){
       const mean=axis=>members.reduce((sum,unit)=>sum+unit[axis],0)/members.length
       scene.center.set(mean('x'),0,mean('z'))
@@ -1322,6 +1330,7 @@ function selectIdle(add){
   lastGroup=null
   const own=add?game.entities.filter(e=>e.owner===player&&ids.includes(e.id)).map(e=>e.id):[]
   ids=[...new Set([...own,citizen.id])]
+  answer('select',[citizen.id])
   scene.center.set(citizen.x,0,citizen.z)
   refresh()
 }
@@ -1641,6 +1650,7 @@ canvas.onpointerup=e=>{
       const combined=new Set([...ids,...picked])
       ids=game.entities.filter(unit=>unit.owner===player&&'order'in unit&&combined.has(unit.id)).map(unit=>unit.id)
     }else ids=picked
+    answer('select')
     refresh()
   }
 }
@@ -1651,6 +1661,7 @@ canvas.ondblclick=e=>{
   if(!target)return
   const visible=new Set(scene.rectangle(0,0,innerWidth,innerHeight,player))
   ids=game.entities.filter(unit=>visible.has(unit.id)&&unit.type===target.type&&unit.transport===target.transport&&unit.warRaft===target.warRaft&&unit.hunter===target.hunter&&unit.unit===target.unit).map(unit=>unit.id)
+  answer('select')
   refresh()
 }
 let lastGroup
