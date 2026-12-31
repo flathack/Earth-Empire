@@ -5,8 +5,8 @@ import {installPilot} from './helpers/orders.js'
 // Public commands and filtered views. Occupy the original stop with a fishing
 // boat and reconnect while the other vessel is sailing or waiting for it.
 const profile=process.env.PROFILE||'EE',action=process.env.ACTION||'attack'
-assert.ok(['attack','land','wait','pier'].includes(action))
-const attack=action==='attack',pier=action==='pier'
+assert.ok(['attack','land','wait','pier','cross'].includes(action))
+const attack=action==='attack',pier=action==='pier',cross=action==='cross'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const url=origin+'/?room=tactical-'+action+'-'+profile+'-'+Date.now()+'&profile='+profile+
   '&mapType=generated&terrainKind=1&mapSize=2&seed=42&speed=2&stock=deathmatch&startEpoch=13'
@@ -27,7 +27,7 @@ async function wait(done){
   }
 }
 try{
-  for(const seat of attack||pier?[0,1]:[0]){
+  for(const seat of attack||pier||cross?[0,1]:[0]){
     const page=await browser.newPage({viewport:{width:1280,height:800}})
     pages.push(page)
     await page.addInitScript(installPilot)
@@ -41,6 +41,10 @@ try{
         if(packet.type==='error')errors.push(packet.message)
         if(packet.type!=='state')return
         views[seat]=packet.game
+        if(cross&&seat===0){
+          const a=own(0,'boat'),b=views[0].entities.find(e=>e.owner===1&&e.type==='boat')
+          if(a&&b)gap=Math.min(gap,Math.hypot(a.x-b.x,a.z-b.z))
+        }
         if(pier&&seat===0&&own(0,'boat')&&own(1,'dock')){
           const b=own(0,'boat'),d=own(1,'dock')
           gap=Math.min(gap,Math.hypot(b.x-d.x,b.z-d.z))
@@ -54,14 +58,33 @@ try{
     await page.goto(url)
     await page.waitForFunction(()=>window.pilotReady)
     await wait(()=>views[seat]?.tick>0)
-    assert.equal(views[seat].shoreSites,6)
+    assert.equal(views[seat].shoreSites,7)
     await send(seat,{type:'build',ids:[seat?27:3],kind:'dock',x:seat?40:-52.65,z:4.78})
   }
   for(const i of pages.keys()){
     await wait(()=>own(i,'dock')?.buildLeft===0)
     if(!pier||!i)await send(i,{type:'train',kind:'boat',ids:[own(i,'dock').id]})
   }
-  if(pier){
+  if(cross){
+    await wait(()=>own(0,'boat')&&own(1,'boat'))
+    const move=(i,x)=>send(i,{type:'move',ids:[own(i,'boat').id],x,z:4.78})
+    await Promise.all([move(0,26),move(1,-46.4)])
+    await wait(()=>own(0,'boat').x===26&&own(1,'boat').x===-46.4)
+    assert.ok(gap>=3.32-1e-8&&gap<12,String(gap))
+    await send(0,{type:'train',kind:'boat',ids:[own(0,'dock').id]})
+    await wait(()=>own(0,'dock').queue[0]?.left===1)
+    const tick=views[0].tick
+    await pages[0].reload()
+    await pages[0].waitForFunction(()=>window.pilotReady)
+    await wait(()=>views[0].tick>tick+4)
+    assert.equal(own(0,'dock').queue[0]?.left,1)
+    await move(1,-28)
+    const boats=()=>views[0].entities.filter(e=>e.type==='boat'&&e.owner===0)
+    await wait(()=>boats().length===2)
+    assert.equal(own(0,'dock').queue.length,0)
+    assert.deepEqual(errors,[])
+    console.log(profile,action,{tick,finish:views[0].tick,gap})
+  }else if(pier){
     await wait(()=>own(0,'boat'))
     const dock=own(1,'dock'),ids=[own(0,'boat').id]
     const seen=()=>views[0].entities.some(e=>e.id===dock.id&&!e.remembered)
@@ -81,7 +104,7 @@ try{
     assert.deepEqual(errors,[])
     console.log(profile,action,{tick,finish:views[0].tick,gap})
   }else{
-    const [x,z]={attack:[-20.99898927535761,4.702171558597986],land:[-37.65286404500042,24.76393202250021],
+    const [x,z]={attack:[-21.5,4.702171558597986],land:[-37.65286404500042,24.76393202250021],
       wait:[-26.4820664196619,35.7770664196619]}[action]
     await wait(()=>own(0,'boat'))
     const blocker=own(0,'boat').id

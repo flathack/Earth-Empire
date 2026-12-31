@@ -703,17 +703,16 @@ test(profile+' island fleets clear returning ferries and replay to victory '+see
   const game=withRoles(createGame(2,{profile,terrainKind,mapType:'generated',
     difficulty,mapSize:0,seed,startEpoch:3,stock:'river'}),['computer','computer'])
   if(seed===211)for(const e of game.entities)if(e.owner>=0)e.owner=1-e.owner
-  assert.equal(game.shoreSites,6)
+  assert.equal(game.shoreSites,7)
   const fog=updateVision(game),data={game,fog,replay:recordFrom(game,fog)}
   let encounters=0
   while(game.tick<36000&&game.winner===null){
     advance(data,game.tick+1)
     const ships=game.entities.filter(e=>e.transport&&e.hp)
     for(const [i,a] of ships.entries())for(const b of ships.slice(i+1)){
-      if(a.owner!==b.owner)continue
       const gap=Math.hypot(a.x-b.x,a.z-b.z)
       assert.ok(gap>=5.7-1e-8,'hulls at '+game.tick+' gap '+gap)
-      if(gap<14)encounters++
+      if(gap<14&&a.owner===b.owner)encounters++
     }
   }
   assert.ok(encounters>0)

@@ -862,7 +862,7 @@ for(const submarines of [3,4])test('continental shipyard preserves launch, scale
 for(const profile of ['EE','AoC'])for(const current of [false,true])
 test(profile+' house foundations reserve a motor launch turning circle, shoreSites '+Number(current),t=>{
   const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
-  assert.equal(game.shoreSites,6)
+  assert.equal(game.shoreSites,7)
   if(!current)delete game.shoreSites
   const data=room(game)
   const run=(cmd,n)=>{
@@ -996,15 +996,16 @@ test(profile+' manual passage saves and replays around a stationary boat, shoreS
   assert.deepEqual(replay(loaded.replay,game.tick),game)
 })
 
-for(const mode of ['swap','cross','busy','hidden'])
+for(const mode of ['swap','cross','busy','foreign','legacy'])
 test('ships on manual routes, '+mode,()=>{
   const game=createGame(2,{...options,startEpoch:13,stock:'deathmatch'})
+  if(mode==='legacy')game.shoreSites=6
   function add(owner,x,z){
     const boat={type:'boat',owner,id:game.nextId++,x,z,level:0,hp:100,maxHp:100,load:0,order:null}
     game.entities.push(boat)
     return boat
   }
-  const a=add(0,-42,4.78),b=add(Number(mode==='hidden'),mode==='swap'?-18:-33,mode==='cross'?-4.22:4.78)
+  const a=add(0,-42,4.78),b=add(Number(mode==='foreign'||mode==='legacy'),mode==='swap'?-18:-33,mode==='cross'?-4.22:4.78)
   const move=(boat,x,z=4.78)=>assert.equal(command(game,0,{type:'move',ids:[boat.id],x,z}),null)
   const target=mode==='busy'?-33:-18
   move(a,target)
@@ -1016,7 +1017,7 @@ test('ships on manual routes, '+mode,()=>{
       move(b,-18)
     }
     step(game)
-    if(mode==='hidden')assert.equal(a.z,4.78)
+    if(mode==='legacy')assert.equal(a.z,4.78)
     else assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=3.32-1e-8)
   }
   assert.deepEqual([a.x,a.z,a.order],[target,4.78,null])
@@ -1122,7 +1123,7 @@ test(profile+' loaded boats use separate berths and retain cargo when both are b
 })
 
 for(const profile of ['EE','AoC'])for(const action of ['attack','land','wait'])
-for(const revision of action==='wait'?[5]:[4,5])
+for(const revision of action==='wait'?[5,7]:[4,5,7])
 test(profile+' naval '+action+' beside a moored boat, shoreSites '+revision,t=>{
   const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
   game.shoreSites=revision
@@ -1147,7 +1148,7 @@ test(profile+' naval '+action+' beside a moored boat, shoreSites '+revision,t=>{
   const target=game.entities.find(e=>e.type==='boat'&&e.owner===1)
   // Occupy the original firing point, the preferred beach or the only inlet.
   const [x,z]={
-    attack:[-20.99898927535761,4.702171558597986],
+    attack:[revision>=7?-21.5:-20.99898927535761,4.702171558597986],
     land:[-37.65286404500042,24.76393202250021],
     wait:[-26.4820664196619,35.7770664196619]
   }[action]
@@ -1180,7 +1181,7 @@ test(profile+' naval '+action+' beside a moored boat, shoreSites '+revision,t=>{
     tick(data);tick(loaded)
     gap=Math.min(gap,Math.hypot(ship.x-blocker.x,ship.z-blocker.z))
   }
-  assert.ok(revision===5?gap>=4.51-1e-8:gap<1e-6,String(gap))
+  assert.ok(revision>=5?gap>=4.51-1e-8:gap<1e-6,String(gap))
   if(target){
     assert.equal(ship.shot?.target,target.id)
     assert.ok(target.hp<target.maxHp)
@@ -1275,4 +1276,60 @@ test('continental shore obstacles match exact contacts without replacing another
   Object.assign(enemy,{type:'colosseum',arena:2,x:24})
   supplyPiers(game,0)
   assert.ok(!kernel.motor_leg_clear(24,1,24,1))
+})
+
+for(const profile of ['EE','AoC'])for(const revision of [6,7])
+test(profile+' opposite fleets cross and replay, shoreSites '+revision,t=>{
+  const game=createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'})
+  game.shoreSites=revision
+  const data=room(game)
+  function send(i,cmd){
+    assert.equal(command(game,i,cmd),null)
+    recordOrder(data,i,data.replay.orders.length+1,cmd)
+  }
+  for(const i of [0,1])send(i,{type:'build',ids:[i?27:3],kind:'dock',x:i?40:-52.65,z:4.78})
+  for(let n=0;n<270;n++)tick(data)
+  const own=(i,type)=>game.entities.find(e=>e.owner===i&&e.type===type)
+  for(const i of [0,1])send(i,{type:'train',kind:'boat',ids:[own(i,'dock').id]})
+  for(let n=0;n<120;n++)tick(data)
+  const a=own(0,'boat'),b=own(1,'boat')
+  for(const i of [0,1])send(i,{type:'move',ids:[i?b.id:a.id],x:i?-46.4:26,z:4.78})
+  let gap=Infinity,loaded
+  for(let i=0;i<450&&(a.order||b.order);i++){
+    tick(data)
+    if(loaded)tick(loaded)
+    gap=Math.min(gap,Math.hypot(a.x-b.x,a.z-b.z))
+    if(!loaded&&gap<10)loaded=restore(t,data)
+  }
+  assert.ok(revision===7?gap>=3.32-1e-8:Math.abs(gap-1.802193)<1e-6,String(gap))
+  assert.deepEqual([a.x,b.x],[26,-46.4])
+  assert.deepEqual(loaded.game,game)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
+})
+
+test('ships divert for allied and detected submarines only',()=>{
+  function voyage(mode){
+    const game=createGame(2,{...options,startEpoch:13,stock:'deathmatch'})
+    if(mode==='ally')Object.assign(game,{diplomacy:1,stances:[3,3]})
+    const boat={type:'boat',owner:0,id:game.nextId++,x:-42,z:4.78,level:0,hp:100,maxHp:100,load:0,order:null}
+    const sub={type:'boat',owner:1,id:game.nextId++,x:-33,z:4.78,hunter:true,hunterLevel:0,hp:100,maxHp:100}
+    game.entities.push(boat)
+    if(mode!=='empty')game.entities.push(sub)
+    if(mode==='detected')game.entities.push({type:'tower',owner:0,id:game.nextId++,x:-33,z:10,hp:500,maxHp:500,queue:[]})
+    const seen=playerView(game,0,updateVision(game)[0]).entities.some(e=>e.id===sub.id)
+    assert.equal(seen,mode==='detected'||mode==='ally')
+    assert.equal(command(game,0,{type:'move',ids:[boat.id],x:-18,z:4.78}),null)
+    const trace=[]
+    for(let i=0;i<180&&boat.order;i++){
+      step(game)
+      trace.push([boat.x,boat.z,structuredClone(boat.order)])
+      if(seen)assert.ok(Math.hypot(boat.x-sub.x,boat.z-sub.z)>=3.66-1e-8)
+    }
+    assert.equal(boat.x,-18)
+    return trace
+  }
+  const empty=voyage('empty')
+  assert.deepEqual(voyage('hidden'),empty)
+  assert.notDeepEqual(voyage('ally'),empty)
+  assert.notDeepEqual(voyage('detected'),empty)
 })

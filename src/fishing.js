@@ -1,3 +1,4 @@
+import {shipContact} from './ship-contact.js'
 import {worldSize,boatPoint,isGenerated,landing,terrainPath,readTerrainPath} from '../web/terrain-rules.js'
 import {supplyPiers} from '../web/shore-sites.js'
 import {lowWord,thirdWord} from '../web/civilizations.js'
@@ -54,11 +55,13 @@ export function marineCommand(boats,cmd,target,s,game={entities:[]}){
 
 const turnRadius=(game,ship)=>kernel.launch_reserve(game.shoreSites,true,false,!!(ship.transport||ship.warRaft),!!ship.hunter,!!ship.ocean)
 
-// Inspect nearby friendly traffic after the kernel proposes this tick's step.
+// Inspect nearby visible traffic after the kernel proposes this tick's step.
 // Only ordinary route points survive a save. Other captains remain free to move.
 function passing(game,boat,x,z){
-  const ships=game.entities.filter(e=>e.type==='boat'&&e.owner===boat.owner&&e!==boat&&e.hp&&
-    Math.abs(e.x-boat.x)<=48&&Math.abs(e.z-boat.z)<=48)
+  const contact=shipContact(game,boat.owner)
+  const ships=game.entities.filter(e=>e.type==='boat'&&e!==boat&&e.hp&&
+    Math.abs(e.x-boat.x)<=48&&Math.abs(e.z-boat.z)<=48&&contact(e)&&
+    !(boat.order.type==='attack'&&boat.order.target===e.id))
   if(!ships.length)return false
   const {path,portX,portZ}=boat.order
   const count=Math.min(16,path.length+1)
@@ -80,15 +83,17 @@ function passing(game,boat,x,z){
   // Reserve the departure lane before the returning ferry reaches the ramp.
   const fishing=boat.order.type==='gather'||boat.order.type==='unload'
   const berth=ships.findIndex(e=>{
+    // Only the owner knows another ship's intended departure course.
+    if(e.owner!==boat.owner&&fishing)return false
     const reserve=fishing&&protectedHull(e,game.fishing)?kernel.fishing_reserved:
       game.shoreSites>=4&&boat.transport&&e.transport?kernel.ferry_reserved:null
     return reserve&&reserve(Math.hypot(e.x-portX,e.z-portZ),Math.hypot(e.x-boat.x,e.z-boat.z))
   })
   const leaving=ships[berth]
-  const target=leaving?.order?.type==='move'?leaving.order:
+  const target=leaving?.owner!==boat.owner?leaving:leaving?.order?.type==='move'?leaving.order:
     fishing&&leaving?.order?.path?{x:leaving.order.portX,z:leaving.order.portZ}:leaving
   const skip=kernel.passing_step(boat.x,boat.z,x,z,!!(boat.transport||boat.warRaft||boat.hunter),
-    boat.ocean?2:boat.hunter,berth,target?.x,target?.z)
+    boat.ocean?2:boat.hunter,berth,target?.x,target?.z,game.shoreSites>=7&&!!boat.transport&&count<16)
   if(skip>=0){
     path.length-=skip
     path.push({x:points[0],z:points[1]})
@@ -96,13 +101,16 @@ function passing(game,boat,x,z){
   return skip!==-2
 }
 
-// Include friendly hulls holding a position. Moving ships are handled by
-// the local passing check, so they cannot invalidate the whole route.
+// Only own orders can distinguish moving vessels from moored ones.
+// Reserve foreign contacts at their public position, never their target.
+// The pursued vessel itself uses weapon range instead of turning clearance.
 function reserveShips(game,boat,wide){
+  const contact=shipContact(game,boat.owner)
   let count=0
   for(const ship of game.entities){
-    if(ship===boat||ship.type!=='boat'||ship.owner!==boat.owner||!ship.hp)continue
-    if(ship.order&&!(wide&&ship.order.type==='attack'&&ship.cooldown))continue
+    if(ship===boat||ship.type!=='boat'||!ship.hp||!contact(ship))continue
+    if(boat.order.type==='attack'&&boat.order.target===ship.id)continue
+    if(ship.owner===boat.owner&&ship.order&&!(wide&&ship.order.type==='attack'&&ship.cooldown))continue
     kernel.terrain_moored(ship.x,ship.z,turnRadius(game,ship),wide,boat.ocean?2:boat.hunter)
     count++
   }

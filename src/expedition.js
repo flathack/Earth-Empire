@@ -135,7 +135,7 @@ const point=e=>[e.x,e.z]
 function fleetOrders(view,ships,crossing,survivor){
   worldSize(view.settings)
   return decide(kernel.fleet_plan,{
-    tick:view.tick,crossing,survivor,guarded:view.transport===6,single_berth:view.shoreSites>=4,
+    tick:view.tick,crossing,survivor,guarded:view.transport===6,single_berth:view.shoreSites>=4,traffic:view.shoreSites>=7,
     ships:ships.map(s=>({id:s.id,at:point(s),ramp:point(transferOrigin(view,s)),busy:!!s.order,passengers:s.passengers.length}))
   })
 }

@@ -8,8 +8,8 @@ use crate::{
     terrain::{Terrain, travel::Lane},
 };
 
-// Do not introduce a wider detection range for foreign (possibly submerged)
-// vessels. The old ocean yard already reserved 2.85 m around every surface hull.
+// Since revision 7 only visible contacts reach the exit planner. Older
+// yards retain their original fallback for unfiltered foreign vessels.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn launch_reserve(
     revision: u32,
@@ -19,7 +19,7 @@ pub extern "C" fn launch_reserve(
     hunter: bool,
     ocean: bool,
 ) -> f64 {
-    if revision >= 2 && owned {
+    if revision >= 7 || revision >= 2 && owned {
         return if ocean {
             Lane::Ocean
         } else if hunter {
@@ -362,6 +362,8 @@ mod tests {
                 };
                 assert_eq!(launch_reserve(1, true, yard, wide, hunter, ocean), old);
                 assert_eq!(launch_reserve(2, false, yard, wide, hunter, ocean), old);
+                assert_eq!(launch_reserve(6, false, yard, wide, hunter, ocean), old);
+                assert_eq!(launch_reserve(7, false, yard, wide, hunter, ocean), radius);
             }
         }
     }

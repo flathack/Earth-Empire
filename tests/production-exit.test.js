@@ -71,3 +71,37 @@ for(const [kind,hull,radius] of fleet)test('launch reserve against all hull type
     assert.equal(launch(),finish.ship)
   }
 })
+
+for(const ocean of [false,true])test('launch ignores undetected submarines, ocean yard '+ocean,()=>{
+  const site={owner:0,type:ocean?'navalYard':'dock',hp:100,queue:[],
+    ...ocean?{x:-496.84,z:-1.95}:{x:-52.65,z:4.78}}
+  const settings={mapType:'generated',terrainVersion:4,terrainKind:1,mapSize:ocean?8:2,mapPlayers:2,seed:42}
+  const game={settings,players:[{},{}],teams:[1,2],shoreSites:7,fishing:7,transport:6,navy:3,
+    submarines:ocean?4:3,entities:[site],...ocean?{contactVision:1}:{}}
+  const launch=()=>{
+    site.queue=[{kind:ocean?'hunter':'boat',left:1}]
+    return complete(game,site,site.queue[0])
+  }
+  assert.equal(launch(),finish.ship)
+  const {x,z}=exitPoint()
+  const sub={owner:1,x,z,type:'boat',hp:100,hunter:true,hunterLevel:0}
+  game.entities.push(sub)
+  game.shoreSites=6
+  assert.equal(launch(),0)
+  game.shoreSites=7
+  assert.equal(launch(),finish.ship)
+  assert.deepEqual(exitPoint(),{x,z})
+  const tower={owner:0,x:x+2,z,type:'tower',hp:100}
+  game.entities.push(tower)
+  assert.equal(launch(),0)
+  tower.hp=0
+  assert.equal(launch(),finish.ship)
+  game.teams=[1,1]
+  assert.equal(launch(),0)
+  game.teams=[1,2]
+  delete sub.hunter
+  sub.x+=1.1
+  if(ocean)assert.equal(launch(),finish.ship) // The yard sees only three metres.
+  tower.hp=100
+  assert.equal(launch(),0)
+})

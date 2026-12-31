@@ -92,7 +92,7 @@ try{
     // Approach the same diagonal construction site as the replay regression.
     await send({type:'move',ids,x:-47.49,z:4.78})
     await wait(()=>!boat().order&&Math.abs(boat().x+47.49)<1e-8)
-    assert.equal(game.shoreSites,6)
+    assert.equal(game.shoreSites,7)
     await send({type:'move',ids,x:-47.68,z:-7.1})
     await wait(()=>boat().order?.type==='move'&&boat().z<4)
     await send({type:'build',kind:'house',ids:[3],x:-50.7,z:-7.9})

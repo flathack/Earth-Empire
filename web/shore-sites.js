@@ -8,7 +8,7 @@ import {wonderObserver} from './wonder-effects.js'
 // Filtered snapshots already contain the seat's live contacts. A remembered
 // silhouette is never proof of a current obstacle. On the server rebuild
 // sight synchronously from the same sources as the outgoing view.
-function shoreObserver(game,owner){
+export function shoreObserver(game,owner){
   if(typeof game.vision==='string')return ()=>true
   const exact=game.contactVision===1,width=worldSize(game.settings)
   const extra=wonderObserver(game,owner)

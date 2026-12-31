@@ -1,5 +1,5 @@
 //! Short, deterministic diversions for ships on an explicit movement order.
-//! The caller supplies only friendly vessels and a prefix of the current route.
+//! The caller supplies owned vessels and visible contacts and a prefix of the current route.
 use super::{Lane, Obstacle, Point, Terrain, UNIT, clear, motor_clear};
 
 #[derive(Debug, PartialEq)]
@@ -10,6 +10,57 @@ pub(crate) enum Passage {
 }
 
 impl Terrain {
+    // Two convoys can meet inside a channel with no single waypoint
+    // that clears both fleets. Move aside first and re-evaluate the other
+    // vessels on arrival. The rejoin leg must still clear all fixed sites.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    fn make_room(
+        &self,
+        start: Point,
+        route: &[Point],
+        ships: &[Obstacle],
+        piers: &[Obstacle],
+    ) -> Passage {
+        let [x, z] = start;
+        let Some(&next) = route.first() else {
+            return Passage::Wait;
+        };
+        let Some(&[a, b, _]) = ships
+            .iter()
+            .filter(|s| !motor_clear(start, next, std::slice::from_ref(*s)))
+            .min_by(|a, b| {
+                (a[0] - x)
+                    .hypot(a[1] - z)
+                    .total_cmp(&(b[0] - x).hypot(b[1] - z))
+            })
+        else {
+            return Passage::Wait;
+        };
+        let d = (a - x).hypot(b - z);
+        if d < 0.01 {
+            return Passage::Wait;
+        }
+        let (u, v) = ((a - x) / d, (b - z) / d);
+        let safe = |a, b| clear(b, b, piers, false) && self.diversion_leg(a, b, Lane::Ferry, piers);
+        for side in [1., -1.] {
+            for back in [0., 2., 4., 6.] {
+                for shift in [7., 5., 3.] {
+                    let p = [
+                        x - u * back - v * side * shift,
+                        z - v * back + u * side * shift,
+                    ];
+                    if motor_clear(start, p, ships)
+                        && safe(start, p)
+                        && let Some(skip) = route.iter().position(|&end| safe(p, end))
+                    {
+                        return Passage::Via { skip, point: p };
+                    }
+                }
+            }
+        }
+        Passage::Wait
+    }
+
     fn diversion_leg(&self, a: Point, b: Point, lane: Lane, piers: &[Obstacle]) -> bool {
         motor_clear(a, b, piers)
             && if lane == Lane::Motor {
@@ -90,7 +141,7 @@ impl Terrain {
     }
 }
 
-// Retry a route blocked by friendly hulls after one simulation second.
+// Retry a route blocked by nearby hulls after one simulation second.
 // Persist the deadline with the order so loading cannot advance a convoy.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn naval_retry_at(tick: u32) -> u32 {
@@ -199,6 +250,7 @@ mod wasm {
         berth: usize,
         u: f64,
         v: f64,
+        convoy: bool,
     ) -> i32 {
         let lane = if ferry {
             Lane::hull(hunter)
@@ -215,7 +267,12 @@ mod wasm {
                         if let Some(&[sx, sz, _]) = ships.get(berth) {
                             map.yield_berth(lane, [x, z], [[sx, sz], [u, v]], route, ships, piers)
                         } else {
-                            map.pass_ship(lane, [x, z], [a, b], route, ships, piers)
+                            let passage = map.pass_ship(lane, [x, z], [a, b], route, ships, piers);
+                            if convoy && passage == Passage::Wait {
+                                map.make_room([x, z], route, ships, piers)
+                            } else {
+                                passage
+                            }
                         }
                     })
                 });
@@ -235,6 +292,24 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn yielding_ferry_keeps_a_safe_way_back_to_its_route() {
+        let map = Terrain::new(1, 2, 2, 42).unwrap();
+        let start = [-33., 4.78];
+        let goal = [-18., 4.78];
+        let ships = [moored_ship(-27., 4.78, Lane::Ferry.turn(), Lane::Ferry)];
+        let Passage::Via { skip: 0, point } = map.make_room(start, &[goal], &ships, &[]) else {
+            panic!("missing sidestep")
+        };
+        assert!(motor_clear(start, point, &ships));
+        assert!(map.ferry_leg(start, point) && map.ferry_leg(point, goal));
+        assert_eq!(map.make_room(start, &[], &ships, &[]), Passage::Wait);
+        assert_eq!(
+            map.make_room(start, &[goal], &ships, &[[goal[0], goal[1], 1.]]),
+            Passage::Wait
+        );
+    }
+
     #[test]
     fn alternative_shore_stop_keeps_the_same_beach_and_avoids_the_moored_hull() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();

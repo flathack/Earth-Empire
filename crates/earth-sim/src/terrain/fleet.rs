@@ -60,6 +60,8 @@ pub struct Fleet {
     #[serde(default)]
     single_berth: bool,
     #[serde(default)]
+    traffic: bool,
+    #[serde(default)]
     guarded: bool,
     tick: u32,
     ships: Vec<Ship>,
@@ -187,6 +189,29 @@ impl Fleet {
                             }
                         }
                     }
+                    // A convoy can fill the only clear stretch of beach
+                    // between two of the original radial samples. Keep all
+                    // previous choices first and stay on this land mass.
+                    if self.traffic {
+                        for i in 0..super::RING.len() {
+                            let [a, b] = super::RING[i];
+                            let [u, v] = super::RING[(i + 1) % super::RING.len()];
+                            for step in 0..8 {
+                                let t = f64::from(step) / 8.;
+                                let (x, z) = (a + (u - a) * t, b + (v - b) * t);
+                                for radius in
+                                    [5.75, 5.95, 5.25, 4.75, 4.25, 4., 3.75, 3.5, 3.25, 3.]
+                                {
+                                    let scale = radius / x.hypot(z);
+                                    let p = [s.at[0] + x * scale, s.at[1] + z * scale];
+                                    if map.surface(p, 0.35, false) && map.segment(c.beach, p, false)
+                                    {
+                                        points.push(p)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     out.push(Order::Land {
                         ship: index,
                         points,
@@ -302,6 +327,7 @@ mod tests {
         (
             map,
             Fleet {
+                traffic: false,
                 guarded: false,
                 single_berth: false,
                 tick: 300,

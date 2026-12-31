@@ -116,7 +116,7 @@ export function createGame(count=2,input,scenario) {
     game.siege=5
     game.navy=2
     if(isGenerated(settings)&&hasWater(settings)){
-      game.shoreSites=6
+      game.shoreSites=7
       game.transport=6
       game.navy=3
       game.fishing=7

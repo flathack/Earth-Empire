@@ -1,3 +1,4 @@
+import {shipContact} from './ship-contact.js'
 import {isGenerated,worldSize,hasRiver} from '../web/terrain-rules.js'
 import {supplyPiers} from '../web/shore-sites.js'
 import {footprint} from '../web/construction.js'
@@ -56,13 +57,16 @@ export const finish={land:1,ship:2,research:3,age:4,fishing:5,ferry:6,fleet:7,up
 function resolve(game,site,tag,moves,worker){
   const generated=isGenerated(game.settings)
   if(generated)worldSize(game.settings)
+  // Complete visibility queries before taking a view of growable WASM memory.
+  const contact=tag>=2&&game.shoreSites>=7&&shipContact(game,site.owner)
+  const entities=contact?game.entities.filter(e=>e.type==='boat'&&e.hp&&contact(e)):game.entities
   // Allocate before reading memory.buffer because growing the obstacle list can detach it.
-  const ptr=kernel.exit_blocks(game.entities.length)
-  const rows=new Float64Array(kernel.memory.buffer,ptr,3*game.entities.length)
+  const ptr=kernel.exit_blocks(entities.length)
+  const rows=new Float64Array(kernel.memory.buffer,ptr,3*entities.length)
   const hunter=tag===4&&game.submarines>=3&&site.type==='navalYard'
   const ocean=hunter&&game.submarines===4
   let n=0
-  for(const e of game.entities){
+  for(const e of entities){
     if(!e.hp||e===worker)continue
     if(tag>=2?e.type!=='boat':e.planned&&e.owner!==site.owner)continue
     const point=moves?.get(e)??e
