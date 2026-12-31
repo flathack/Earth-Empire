@@ -10,6 +10,7 @@ import {checkSave,IncompatibleSave,encodeMatch,saveMatch,interval} from './saves
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
 import { runComputers } from './computers.js'
 import { settingsFor } from '../web/epochs.js'
+import { kernelIntegrity } from '../web/kernel.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync } from 'node:fs'
@@ -36,7 +37,9 @@ async function serve(req, res, webRoot) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
   try {
     let path = decodeURIComponent(req.url.split('?')[0])
-    if (path === '/health') return res.writeHead(200, {'Content-Type':'application/json'}).end('{"ok":true}')
+    if (path === '/health') return res.writeHead(200, {
+      'Content-Type':'application/json', 'X-Kernel-Integrity':kernelIntegrity,
+    }).end('{"ok":true}')
     if (path === '/') path = '/index.html'
     const vendor = path.startsWith('/vendor/three/')
     const base = await realpath(vendor ? join(root, 'node_modules/three') : webRoot)

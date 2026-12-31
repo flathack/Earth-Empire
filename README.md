@@ -24,6 +24,8 @@ Mit `docker compose down` beenden. [Spielstände und Replays](docs/spielserver.m
 - [Karten](docs/kartengenerator.md) · [Kampagnen](docs/kampagnen.md) · [Erweiterungskampagnen](docs/erweiterungskampagnen.md) · [Szenarioeditor](docs/szenarien.md)
 - [Modellkatalog mit Einzelbildern](docs/modelle/README.md) · [Externe Modelle einreichen](docs/modelle/lieferung.md)
 
+Für die Rust-Migration gibt es einen [separaten Compose-Start mit WASM-Versionsprüfung, lokalem TLS und Anleitung zur Rückkehr](deploy/README.md).
+
 ## Entwicklung
 
 Der [Rust-Server](docs/spielserver.md) nutzt Axum für HTTP und WebSockets. `earth-store` verwaltet Zugänge, Teams und Spielstände. Der Browser rendert mit Three.js. Die Simulation läuft noch in einem Node.js-Prozess mit JavaScript und dem Rust-Kern als WebAssembly. Der [vollständige Rust-Port](https://github.com/flathack/Earth-Empire/issues/141) ist in Arbeit.

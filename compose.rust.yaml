@@ -1,0 +1,32 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  earth:
+    build: .
+    volumes:
+      - matches:/data
+    restart: unless-stopped
+    logging: *logging
+  proxy:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      additional_contexts:
+        prototype: service:earth
+    depends_on:
+      earth:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${EARTH_PORT:-8080}:8080"
+      - "127.0.0.1:${EARTH_TLS_PORT:-8443}:8443"
+    volumes:
+      - certificates:/data
+    restart: unless-stopped
+    logging: *logging
+volumes:
+  matches:
+  certificates:

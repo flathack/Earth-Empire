@@ -1,0 +1,29 @@
+{
+	admin off
+	default_sni 127.0.0.1
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+(game) {
+	@server path /health /ws
+	handle @server {
+		reverse_proxy earth:8080
+	}
+	handle {
+		root * /srv
+		header X-Content-Type-Options nosniff
+		header Cache-Control no-cache
+		header X-Client-Version {$CLIENT_VERSION}
+		file_server
+	}
+}
+
+http://:8080 {
+	import game
+}
+
+https://localhost:8443, https://127.0.0.1:8443 {
+	tls internal
+	import game
+}
