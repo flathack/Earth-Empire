@@ -111,6 +111,7 @@ export async function studio(mode){
     camera.position.set(person?.42:1.04,person?.21:.73,1.48).normalize().multiplyScalar(3*span).add(center)
     // Use the diagonal of the square image for the 100 m runway.
     if(r.aviation===4)camera.position.set(1,2.1,1).normalize().multiplyScalar(3*span).add(center)
+    if(r.family==='navalYard')camera.position.set(.82,.75,-1.55).normalize().multiplyScalar(3*span).add(center)
     if(r.family==='fighter')camera.position.set(1.45,1.56,1.12).normalize().multiplyScalar(3*span).add(center)
     camera.lookAt(center)
     camera.updateMatrixWorld()

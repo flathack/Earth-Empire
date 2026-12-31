@@ -85,3 +85,31 @@ test('both banks leave standing room under the launch lintel and a full-height s
     }
   }
 })
+
+test('deck controls are reachable and the parked hook clears the centre of the slip',()=>{
+  for(const epoch of [10,12])for(const bank of [-1,1])for(let i=0;i<=17;i++){
+    const node=navalYardModel(0x4398cc,epoch)
+    const z=bank*(3.8+i/10)
+    node.position.z=z
+    dockPose(node,z)
+    node.updateMatrixWorld(true)
+    const ray=(origin,dir)=>new Raycaster(node.localToWorld(new Vector3(...origin)),
+      new Vector3(...dir).transformDirection(node.matrixWorld)).intersectObject(node)[0].distance
+    const floor=.17
+    for(const x of [.81,.91,1.02,1.12])for(const depth of [-1.36,-1.23,-1.10]){
+      const height=1-ray([x,1,depth],[0,-1,0])
+      assert.ok(Math.abs(height-floor)<1e-5,JSON.stringify({x,depth,z,height}))
+    }
+    for(const y of epoch===10?[1.38]:[1.224,1.376]){
+      const reach=ray([1.056,y,-1.23],[0,0,1])
+      assert.ok(y-floor>=1&&y-floor<=1.25)
+      assert.ok(reach>.28&&reach<.4)
+    }
+    const hook=1+ray([0,1,-1.47],[0,1,0])
+    assert.ok(hook-floor>2.2&&hook-floor<2.26)
+    for(const x of [-.36,0,.36]){
+      const clearance=ray([x,.23,-1.7],[0,0,1])
+      assert.ok(clearance>2)
+    }
+  }
+})

@@ -93,11 +93,12 @@ function slipway(){
   for(const s of [-1,1]){
     for(const z of [-.54,.08,.72,1.43])base.box(1.34*s,-.22,z,.17,.94,.13,iron)
     ramp.box(1.02*s,-.09,-.55,.65,.52,1.1,0x968e7e,concrete)
+    const bollard=s>0?1.235:-1.16
     for(const z of [-.18,-.95]){
-      ramp.box(1.19*s,-.36,z,.16,1.14,.14,iron)
-      ramp.box(1.16*s,.21,z,.21,.08,.18,tar)
-      ramp.beam([1.16*s,.23,z],[1.16*s,.38,z],.05,tar)
-      ramp.beam([1.16*s,.35,z],[1.16*s,.39,z],.078,rail)
+      ramp.box(bollard,-.36,z,.16,1.14,.14,iron)
+      ramp.box(bollard,.21,z,.21,.08,.18,tar)
+      ramp.beam([bollard,.23,z],[bollard,.38,z],.05,tar)
+      ramp.beam([bollard,.35,z],[bollard,.39,z],.078,rail)
     }
     // Rail heads descend beneath the waterline between the guide walls.
     base.box(s*.36,.19,-.17,.055,.046,1.16,rail)
@@ -183,15 +184,33 @@ function crane({box,beam,add},modern){
   }
   add(new T.CylinderGeometry(.31,.31,.16,18).translate(x,1.83,z),tar)
   box(x,2,z,.66,.21,.65,enamel)
-  box(x+.055,2.185,z,.426,.31,.468,0x293f4c,glass)
-  box(x+.055,2.37,z,.5,.075,.49,enamel)
+  // Deck-operated hoist. The drum pays out over the head of the jib.
+  function spool(radius,length,offset,tint){
+    add(new T.CylinderGeometry(radius,radius,length,12).rotateX(Math.PI/2)
+      .translate(x+.045,2.285,z+offset),tint)
+  }
+  spool(.126,.31,0,tar)
+  for(const s of [-1,1]){
+    spool(.166,.024,s*.16,enamel)
+    box(x+.045,2.21,z+s*.195,.12,.27,.04,iron)
+  }
+  spool(.061,.48,0,rail)
+  // Controls face the walkway, clear of the bollards and central rails.
+  box(x,1.3,-.635,.39,.09,.16,iron)
+  box(x,1.3,-.744,.26,.38,.102,enamel)
+  box(x,1.3,-.8,.22,.33,.018,tar)
   if(modern){
-    beam([x,2.4,z],[x,2.86,z],.022,rail)
-    box(x,2.87,z,.34,.06,.12,0xe5e1ce)
+    for(const s of [-1,1]){
+      const y=1.30+s*.076
+      beam([x,y,-.805],[x,y,-.844],.045,s>0?0xc33823:0x58ab75)
+    }
+  }else{
+    beam([x,1.23,-.807],[x,1.38,-.91],.023,rail)
+    box(x,1.38,-.91,.158,.044,.045,iron)
   }
   // Twin lattice chords, diagonal webs and two stays retain the head sheave.
   function point(t,side,top=0){
-    return [x-1.72*t,1.99+1.23*t+top*(.29-.14*t),z-.88*t+side*(.15-.075*t)]
+    return [(x-.21)*(1-t),2.02+1.53*t+top*(.29-.14*t),z-(1.47+z)*t+side*(.15-.075*t)]
   }
   for(const s of [-1,1]){
     for(const k of [0,1])beam(point(0,s,k),point(1,s,k),.034,enamel)
@@ -200,14 +219,15 @@ function crane({box,beam,add},modern){
       beam(point(i/8,s,k),point((i+1)/8,s,1-k),.021,enamel)
       if(s>0)beam(point(i/8,s),point(i/8,-s),.018,iron)
     }
-    beam(point(0,s),[x+.278,2.886,z+s*.124],.034,enamel)
+    beam([x+.32,2,z+s*.124],[x+.278,2.886,z+s*.124],.034,enamel)
     beam([x+.278,2.886,z+s*.124],point(1,s,1),.012,tar)
   }
   const [a,b,c]=point(1,0)
+  beam([x+.045,2.411,z],[a,b,c],.011,tar)
   beam([a,b,c-.112],[a,b,c+.112],.099,iron)
-  for(const s of [-1,1])beam([a+s*.063,b,c],[a+s*.041,1.201,c],.012,tar)
-  box(a,1.16,c,.192,.208,.124,enamel)
-  add(new T.TorusGeometry(.086,.024,6,16,Math.PI*1.54).rotateZ(1.09).translate(a,.987,c),iron)
+  for(const s of [-1,1])beam([a+s*.063,b,c],[a+s*.041,2.73,c],.012,tar)
+  box(a,2.69,c,.192,.208,.124,enamel)
+  add(new T.TorusGeometry(.086,.024,6,16,Math.PI*1.54).rotateZ(1.09).translate(a,2.517,c),iron)
   for(let i=0;i<3;i++){
     const u=-1.195+i*.21
     beam([u,.329,-.649],[u,.329,-.15],.099,i===1?rail:iron)

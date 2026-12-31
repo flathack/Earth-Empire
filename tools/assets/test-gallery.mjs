@@ -37,7 +37,9 @@ try{
         const id=base+(level+first)
         await page.locator('main button').filter({hasText:id}).click()
         assert.equal(await page.getAttribute('#download','download'),id+'.webp')
-        assert.match(await page.inputValue('textarea'),note)
+        const description=await page.inputValue('textarea')
+        assert.match(description,note)
+        if(base==='navalYard-s')assert.match(description,level===0?/Handhebel 1,21 m/:/Drucktaster 1,05 und 1,21 m/)
         assert.ok(await page.evaluate(()=>document.querySelector('dialog').clientWidth>=document.querySelector('dialog').scrollWidth))
         await page.keyboard.press('Escape')
       }
