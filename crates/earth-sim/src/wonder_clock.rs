@@ -49,9 +49,171 @@ pub extern "C" fn wonder_coalition(count: u32, owner: u32, alive: u32, low: u32,
     }
 }
 
+/// One hold per distinct coalition, in first participating seat order.
+/// A zero membership mask marks an unused slot.
+#[repr(C)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Hold {
+    pub members: u32,
+    pub elapsed: u32,
+}
+
+#[repr(C)]
+#[derive(Default)]
+pub struct WonderState {
+    pub completed: [u32; 8],
+    pub clocks: [Hold; 8],
+    pub victors: u32,
+}
+
+impl WonderState {
+    /// Called only if conquest and simultaneous defeat did not end the game.
+    /// Keep advancing all clocks on the winning tick for save/replay parity.
+    pub fn advance(
+        &mut self,
+        count: u32,
+        alive: u32,
+        stances: [u32; 2],
+        required: u32,
+        seconds: u32,
+    ) -> Option<u32> {
+        let old = std::mem::take(&mut self.clocks);
+        self.victors = 0;
+        if !(2..=8).contains(&count) || required == 0 {
+            return None;
+        }
+        let mut used = 0;
+        for seat in 0..count {
+            let members = wonder_coalition(count, seat, alive, stances[0], stances[1]);
+            if members == 0 || self.clocks[..used].iter().any(|c| c.members == members) {
+                continue;
+            }
+            let total = self
+                .completed
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| members & (1 << i) != 0)
+                .fold(0u32, |sum, (_, &n)| sum.saturating_add(n));
+            if total < required {
+                continue;
+            }
+            let previous = old.iter().find(|c| c.members == members);
+            let changed = previous.is_none()
+                && old
+                    .iter()
+                    .any(|c| members & c.members != 0 && members & !c.members != 0);
+            let elapsed =
+                wonder_elapsed(previous.map_or(0, |c| c.elapsed), required, total, changed);
+            self.clocks[used] = Hold { members, elapsed };
+            used += 1;
+            if self.victors == 0 && elapsed >= seconds.saturating_mul(10) {
+                self.victors = members;
+            }
+        }
+        (self.victors != 0).then(|| self.victors.trailing_zeros())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::*;
+    use std::cell::RefCell;
+
+    thread_local! {
+        static STATE: RefCell<WonderState> = RefCell::default();
+    }
+
+    // Eight counts, eight (members, elapsed) pairs and the winning mask.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn wonder_buffer() -> *mut WonderState {
+        STATE.with_borrow_mut(|state| {
+            *state = WonderState::default();
+            std::ptr::from_mut(state)
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn wonder_advance(
+        count: u32,
+        alive: u32,
+        low: u32,
+        high: u32,
+        required: u32,
+        seconds: u32,
+    ) -> i32 {
+        STATE.with_borrow_mut(|state| {
+            state
+                .advance(count, alive, [low, high], required, seconds)
+                .map_or(-1, |seat| seat as i32)
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn simultaneous_winners_keep_both_clocks_and_the_first_seat() {
+        let mut state = WonderState::default();
+        state.completed[0] = 1;
+        state.completed[7] = 1;
+        state.completed[3] = 2;
+        state.clocks[0] = Hold {
+            members: 8,
+            elapsed: 599,
+        };
+        state.clocks[1] = Hold {
+            members: 129,
+            elapsed: 599,
+        };
+        assert_eq!(state.advance(8, 255, [128, 1 << 24], 2, 60), Some(0));
+        assert_eq!(state.victors, 129);
+        assert_eq!(
+            state.clocks[0],
+            Hold {
+                members: 129,
+                elapsed: 600
+            }
+        );
+        assert_eq!(
+            state.clocks[1],
+            Hold {
+                members: 8,
+                elapsed: 600
+            }
+        );
+        assert_eq!(state.clocks[2..], [Hold::default(); 6]);
+    }
+
+    #[test]
+    fn joining_resets_but_surviving_subset_begins_at_one() {
+        let mut state = WonderState::default();
+        state.completed[0] = 2;
+        state.clocks[0] = Hold {
+            members: 1,
+            elapsed: 599,
+        };
+        assert_eq!(state.advance(3, 7, [0x102, 0], 2, 60), None);
+        assert_eq!(
+            state.clocks[0],
+            Hold {
+                members: 3,
+                elapsed: 0
+            }
+        );
+        assert_eq!(state.advance(3, 5, [0x102, 0], 2, 60), None);
+        assert_eq!(
+            state.clocks[0],
+            Hold {
+                members: 1,
+                elapsed: 1
+            }
+        );
+        state.completed[0] = 1;
+        assert_eq!(state.advance(3, 5, [0x102, 0], 2, 60), None);
+        assert_eq!(state.clocks, [Hold::default(); 8]);
+    }
 
     #[test]
     fn epochs_respect_start_and_upper_bounds() {
