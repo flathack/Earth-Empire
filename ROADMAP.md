@@ -100,7 +100,7 @@ Die [Vorbereitung der Nahmodelle](docs/bench/README.md#erster-zoom-im-großgefec
 
 ## Abnahmestand am 30. Dezember 2026
 
-Auf `6ac9cae` erfasst die [Freigabeprüfung](docs/freigabe.md) sechs Chromium-Fälle. Dazu gehören die drei lokalen [Zivilisationsentwürfe](docs/zivilisationen.md) je Profil. Für die [Weltwunder](docs/wunder-effekte.md) gibt es Vergleichsläufe mit Mehrfachbauten und abgeschaltetem Wundersieg. Die [Inselduelle](docs/ki.md) trennen belegte Ziele von fehlenden Wegen zum Bauplatz. Bei einem Verlust des WebGL-Kontexts bleiben Eingaben bis zum ersten neuen Bild gesperrt.
+Die [Freigabeprüfung](docs/freigabe.md) erfasst zehn Chromium-Fälle einschließlich Forschung, Marinewerft und Ton vor und nach dem Wechsel zum ruhigen Compose-Profil (#88). Dazu gehören die drei lokalen [Zivilisationsentwürfe](docs/zivilisationen.md) je Profil. Für die [Weltwunder](docs/wunder-effekte.md) gibt es Vergleichsläufe mit Mehrfachbauten und abgeschaltetem Wundersieg. Die [Inselduelle](docs/ki.md) trennen belegte Ziele von fehlenden Wegen zum Bauplatz. Bei einem Verlust des WebGL-Kontexts bleiben Eingaben bis zum ersten neuen Bild gesperrt.
 
 ### Gemeinsame Prüfung vor der Übernahme
 

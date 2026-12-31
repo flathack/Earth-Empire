@@ -168,20 +168,23 @@ jobs:
         run: node tests/civ-drafts.mjs
       - id: tribute
         run: LITE=1 node tests/tribute.mjs
-      - run: LITE=1 node tests/foraging.mjs
+      - id: foraging
+        run: LITE=1 node tests/foraging.mjs
       - run: LITE=1 node tests/attributes.mjs
       - run: LITE=1 node tests/formation-preview.mjs
       - run: LITE=1 node tests/stable.mjs
       - run: LITE=1 node tests/military-hud.mjs
       - run: LITE=1 node tests/dock-hud.mjs
-      - run: LITE=1 node tests/naval-yard.mjs
+      - id: yard
+        run: LITE=1 node tests/naval-yard.mjs
       - run: LITE=1 node tests/town-production.mjs
       - run: LITE=1 node tests/queue-edit.mjs
       - run: LITE=1 node tests/ui-commands.mjs
       - run: EARTH_URL=http://127.0.0.1:8080 EARTH_FORT_CONTAINER="$(docker compose ps -q earth)" node tests/workforce-live.mjs
       - run: EARTH_URL=http://127.0.0.1:8080 EARTH_FORT_CONTAINER="$(docker compose ps -q earth)" node tests/draw-live.mjs
       - run: EARTH_FARM_TEST=1 EARTH_URL=http://127.0.0.1:8080 EARTH_FORT_CONTAINER="$(docker compose ps -q earth)" node tests/workforce-live.mjs
-      - run: LITE=1 node tests/sound.mjs
+      - id: sound
+        run: LITE=1 node tests/sound.mjs
       - id: space
         run: LITE=1 node tests/space-hospital.mjs
       - run: LITE=1 node tests/fort-research.mjs
@@ -192,6 +195,10 @@ jobs:
       - run: LITE=1 node tests/palisades.mjs
       - run: node tests/startup.mjs
       - run: node tests/context.mjs
+      - id: pack
+        run: |
+          docker compose -f compose.yaml -f compose.relaxed.yaml up -d --no-build --wait
+          EARTH_URL=http://127.0.0.1:8080 CHECK_FLUSSKLANG=1 LITE=1 node tests/local-audio.mjs
       - name: Browserfälle für die Freigabe
         if: always()
         env:
@@ -200,6 +207,10 @@ jobs:
           tribute: ${{ steps.tribute.outcome }}
           space: ${{ steps.space.outcome }}
           fortEE: ${{ steps.fortEE.outcome }}
+          foraging: ${{ steps.foraging.outcome }}
+          yard: ${{ steps.yard.outcome }}
+          sound: ${{ steps.sound.outcome }}
+          pack: ${{ steps.pack.outcome }}
           fortAoC: ${{ steps.fortAoC.outcome }}
         run: node tools/match-report.mjs
       - if: always()

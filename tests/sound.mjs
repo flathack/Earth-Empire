@@ -50,7 +50,7 @@ async function run(lang){
     await page.click('#controls-open')
     if(!await page.locator('#sound-options').evaluate(d=>d.open))await page.click('#sound-options summary')
   }
-  await page.goto(origin+'/?room=sound-'+lang+'-'+Date.now()+'&lang='+lang+(lite?'&lite=1&fps=0.25':''))
+  await page.goto(origin+'/?room=sound-'+lang+'-'+Date.now()+'&profile=EE&startEpoch=3&lang='+lang+(lite?'&lite=1&fps=0.25':''))
   await online()
   assert.equal(await page.evaluate(()=>!!window.probe),false)
   await open()

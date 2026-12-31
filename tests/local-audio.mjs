@@ -7,8 +7,13 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage({viewport:{width:1280,height:800}})
-  page.setDefaultTimeout(15000)
+  page.setDefaultTimeout(process.env.LITE?45000:15000)
   const errors=[]
+  let tickMs
+  page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.type==='welcome')tickMs=packet.tickMs
+  }))
   page.on('pageerror',err=>errors.push(err.message))
   await page.addInitScript(()=>{
     const names=new WeakMap(),read=Response.prototype.arrayBuffer
@@ -38,9 +43,14 @@ try{
       }
     }
   })
-  await page.goto(origin+'/?room=voices-'+Date.now()+'&profile=EE&startEpoch=3')
+  await page.goto(origin+'/?room=voices-'+Date.now()+'&profile=EE&startEpoch=3'+(process.env.LITE?'&lite=1&fps=1':''))
   await page.locator('#status').getByText(/online/).waitFor()
   const pack=await page.evaluate(()=>fetch('/effects/index.json').then(r=>r.json()))
+  if(process.env.CHECK_FLUSSKLANG==='1'){
+    assert.equal(tickMs,250)
+    assert.deepEqual(pack.tracks,['flussbogen','huegelland'])
+    assert.equal(new Set(Object.values(pack.voices).flat()).size,33)
+  }
   const clip=key=>page.waitForFunction(names=>names.some(n=>window.started.includes('/effects/'+n+'.wav')),pack.voices[key])
   await page.click('#idle')
   await clip('villager-1-select')
