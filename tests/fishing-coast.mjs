@@ -41,7 +41,7 @@ try{
   await wait(()=>own('dock')?.buildLeft===0)
   const dock=own('dock').id
   if(motor){
-    assert.equal(game.fishing,3)
+    assert.equal(game.fishing,4)
     for(let level=1;level<=3;level++){
       await send({type:'upgrade',ids:[dock],kind:'boat'})
       await wait(()=>game.players[0].boatLevel===level)

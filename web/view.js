@@ -16,7 +16,7 @@ import {crowd} from './crowd.js'
 import {fixResourcePose,forestCrowd,mountCrowd} from './mount-crowd.js'
 import {bindings,gameKey,keyCode,minimapPoint} from './controls.js'
 import {supports} from './foundation.js'
-import {worldSize,isGenerated,terrainHeight} from './terrain-rules.js'
+import {worldSize,isGenerated,lacksMotorBerth,terrainHeight} from './terrain-rules.js'
 import {sightOutline} from './sight.js'
 import {kernel} from './kernel.js'
 import {surfaceHit,hillPitch,reliefChart} from './map-view.js'
@@ -659,7 +659,15 @@ export async function view(canvas,map,onRecovered,measure){
     for(const section of sections)section.visible=false
   }
   const landing=landingView(scene,height)
+  let dockReport,dockLimited=false
+  function reportBerth(limited){
+    if(dockLimited===limited)return
+    dockLimited=limited
+    dockReport?.(limited)
+  }
   function preview(type,player,report){
+    dockReport=type==='dock'?report:undefined
+    dockLimited=false
     landing.reset(type==='landing'?report:undefined)
     onValidAim=Object.hasOwn(patterns,type)?report:undefined
     wallAnchor(null)
@@ -757,7 +765,7 @@ export async function view(canvas,map,onRecovered,measure){
     for(const section of sections)section.visible=false
     ray.setFromCamera(cursor,camera)
     ghost.visible=overMap&&!!terrainHit(sitePoint)
-    if(!ghost.visible)return
+    if(!ghost.visible){reportBerth(false);return}
     const runway=runwayStart&&kind==='airfield'?runwaySite(runwayStart,sitePoint):null
     if(runway)sitePoint.copy(runwayStart)
     if(kind==='airfield')ghost.rotation.y=runway?.runway?.yaw??0
@@ -789,7 +797,10 @@ export async function view(canvas,map,onRecovered,measure){
     }
     const blocked=!points.length||points.some(point=>checkSite(game.entities,owner,kind,point,game.settings,Infinity,game.aviation).error)||
       Object.entries(metalPrice(game.players[owner],buildPrice(kind,game.players[owner],game.forts))).some(([key,n])=>game.players[owner][key]<n*points.length)
-    ghostMaterial.color.setHex(blocked?0xe7774d:kind==='house'&&!morale.contributes(sitePoint)?0xf0c267:0x9fe5ab)
+    const limited=kind==='dock'&&!blocked&&lacksMotorBerth(game,sitePoint)
+    reportBerth(limited)
+    const warning=limited||kind==='house'&&!morale.contributes(sitePoint)
+    ghostMaterial.color.setHex(blocked?0xe7774d:warning?0xf0c267:0x9fe5ab)
   }
   function ground(x,y){
     ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)

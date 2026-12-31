@@ -444,7 +444,7 @@ test('public building foundations stay inside their build circle on slopes',()=>
 for(const profile of ['EE','AoC'])test(profile+' motor launch preserves its coastal detour through save and replay',t=>{
   const data=room(createGame(2,{...options,profile,startEpoch:13,stock:'deathmatch'}))
   const {game}=data
-  assert.equal(game.fishing,3)
+  assert.equal(game.fishing,4)
   const run=(cmd,n)=>{
     order(data,cmd)
     for(let i=0;i<n;i++)tick(data)
@@ -517,4 +517,49 @@ for(const profile of ['EE','AoC'])test(profile+' motor boats launch, fish, reloa
   until(()=>!boat.order)
   assert.deepEqual([boat.x,boat.z],start)
   assert.equal(game.players[0].food-food,stock-school.hp)
+})
+
+for(const profile of ['EE','AoC'])test(profile+' shallow docks stay buildable but never charge for a stranded motorboat',t=>{
+  const data=room(createGame(2,{profile,mapType:'generated',terrainKind:4,mapSize:0,seed:44,startEpoch:13,stock:'deathmatch'}))
+  const {game}=data
+  function until(done){
+    for(let i=0;i<500&&!done();i++)tick(data)
+    assert.ok(done())
+  }
+  function dock(x,z){
+    order(data,{type:'build',kind:'dock',ids:[3],x,z})
+    const site=game.entities.at(-1)
+    until(()=>!site.buildLeft)
+    return site
+  }
+  const shallow=dock(-7.95,-58.24),deep=dock(-3.5,-58.5)
+  const train={type:'train',kind:'boat',ids:[shallow.id]}
+  const upgrade={type:'upgrade',kind:'boat',ids:[deep.id]}
+  const player=game.players[0]
+  for(let n=1;n<=2;n++){
+    order(data,upgrade)
+    until(()=>player.boatLevel===n)
+  }
+  const denied=(cmd,error)=>{
+    const before=structuredClone(game)
+    assert.equal(command(game,0,cmd),error)
+    assert.deepEqual(game,before)
+  }
+  order(data,train)
+  denied(upgrade,'berthQueue')
+  until(()=>!shallow.queue.length)
+  order(data,upgrade)
+  denied(train,'berth')
+  until(()=>player.boatLevel===3)
+  denied(train,'berth')
+  denied({...train,type:'trainFive',version:1},'berth')
+  const old=structuredClone(game)
+  old.fishing=3
+  assert.equal(command(old,0,train),null)
+  order(data,{...train,kind:'transport'})
+  order(data,{...train,ids:[deep.id]})
+  until(()=>!deep.queue.length)
+  assert.ok(game.entities.some(e=>e.type==='boat'&&e.level===3&&Math.hypot(e.x-deep.x,e.z-deep.z)<6))
+  const loaded=restore(t,data)
+  assert.deepEqual(replay(loaded.replay,game.tick),game)
 })

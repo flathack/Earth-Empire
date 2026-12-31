@@ -634,6 +634,10 @@ pub(crate) mod wasm {
         })
     }
     #[unsafe(no_mangle)]
+    pub extern "C" fn terrain_motor_berth(x: f64, z: f64) -> bool {
+        ACTIVE.with_borrow(|t| t.as_ref().and_then(|map| map.motor_berth([x, z])).is_some())
+    }
+    #[unsafe(no_mangle)]
     pub extern "C" fn terrain_motor_service(x: f64, z: f64, u: f64, v: f64, dock: bool) -> i32 {
         store_path(ACTIVE.with_borrow(|t| {
             let map = t.as_ref()?;

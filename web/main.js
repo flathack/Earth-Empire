@@ -24,7 +24,7 @@ import {receiveStates,stateCodec} from './state-stream.js'
 import {bindings,gameKey,setupControls,shortcut,minimapPoint} from './controls.js'
 import {attributes,line,levels,quote,combatValue} from './attributes.js'
 import {kernel} from './kernel.js'
-import {hasRiver,hasWater,isGenerated,worldSize,boatPoint} from './terrain-rules.js'
+import {hasRiver,hasWater,isGenerated,motorOrderBlock,worldSize,boatPoint} from './terrain-rules.js'
 import {landscapes} from './map-labels.js'
 import {orderPacket} from './protocol.js'
 import {playback} from './playback.js'
@@ -184,6 +184,8 @@ const errors={
   hold:lang==='de'?'Transport anhalten und freie Plätze prüfen':'Stop the transport and check available slots',
   towerReach:lang==='de'?'Freie Fläche bis 4 m vom Turm wählen':'Choose clear ground within 4 m of the tower',
   beach:'Freies Ufer auf derselben Seite in höchstens 6 m Entfernung wählen',
+  berth:'Kein Motorboot-Liegeplatz an diesem Hafen',
+  berthQueue:'Zuerst Fischerboote an Häfen ohne Motorboot-Liegeplatz fertigstellen oder abbrechen',
   shore:'Gebäude am Flussufer mit freier Ausfahrt platzieren',
   water:'Schiffbares Wasser auf derselben Seite der Brücke wählen',
   diplomacy:lang==='de'?'Bündnisänderung abgelehnt.':'Diplomacy change rejected.',
@@ -390,7 +392,9 @@ const rallySource=type=>isTown(type)||militarySite(type)
 function beginBuild(kind){
   signals.cancel()
   building=kind
-  scene.preview(kind==='settlement'?foundation(game,player):kind,player)
+  const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
+  scene.preview(kind==='settlement'?foundation(game,player):kind,player,
+    kind==='dock'?limited=>notice(limited?'Hafen baubar · Kein Liegeplatz für Motorboote':shore,0):undefined)
   if(kind==='airfield'&&game.aviation>=2){
     const {length,width}=runwayDimensions(game.aviation)
     const size=length+' × '+width.toLocaleString(lang)+' m · '
@@ -399,7 +403,6 @@ function beginBuild(kind){
     'Click to build · Drag to orient the runway · Esc to cancel'),0)
   }
   if(kind==='wall')return notice(lang==='de'?'Mauer ziehen oder Einzelstück setzen · Esc zum Abbrechen':'Drag a wall or click for one section · Esc to cancel',0)
-  const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   notice(kind==='dock'||kind==='navalYard'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
 }
 function priceLabel(kind,site){
@@ -782,6 +785,8 @@ function refresh(){
   const upgradingHunters=game.submarines===2&&e?.type==='navalYard'&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='hunterRefit'))
   const upgradingFleet=game.navy===2&&game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='frigateRefit'))
   const upgradingFerry=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='ferryRefit'))
+  const motorTrain=e?.type==='dock'&&motorOrderBlock(game,player,e,false)
+  const motorRefit=e?.type==='dock'&&motorOrderBlock(game,player,e,true)
   const refitting=game.entities.some(site=>site.owner===player&&site.queue?.some(job=>job.kind==='refit'))
   const trainingRanks=p.improvements&&militarySite(e?.type)?
     Object.values(p.improvements).map(r=>r.levels).join(','):''
@@ -797,7 +802,7 @@ function refresh(){
   }):[]
   const palisades=e?.owner===player&&ids.length===1&&!e.buildLeft&&palisadesAvailable(game,e)
   const readyPalisades=palisades&&palisadesReady(p.palisadeCasts,game.tick)
-  const signature=[displayRate(),game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
+  const signature=[displayRate(),motorTrain,motorRefit,game.aviation,flight?.key,readyPalisades,queue?.map(j=>j.kind+':'+(j.unit??'')).join(','),game.submarines,hunterRank,upgradingHunters,game.navy,fleetRank,upgradingFleet,!!hurricaneOf(game,e),!!e?.cryWait,...offers.flatMap(o=>[o.successor?.id,o.recruit?.id]),gate,loaded,canLand,e?.owner,unit?.id,packed,entry?.kind,trainingRanks,p.boatLevel,refitting,p.ferryLevel,upgradingFerry,choice,behaviour,game.winner,e?.type,civilQueue.join(','),...ids,!!e?.rally,free,p.upgrades?.length,...pending,job?.unit,!!e?.buildLeft,p.researched,p.epoch,p.tech?.length,built,job?.kind,e?.queue?.length].join('/')
   if(signature===previous){
     if(stockChanged&&p.metallurgy===1)for(const update of metalLabels)update(p)
     refreshInvocations(p,e)
@@ -1032,8 +1037,8 @@ function refresh(){
       if(kernel.yard_available(game.submarines??0,p.epoch,game.settings.profile==='AoC'))build('navalYard',yardHint(game.submarines))
     }
   }
-  function offerOrder(button,price,hint,places=1,queued=false){
-    productionDeck.order(button,price,queued,hint,p,e.queue.length,places,free)
+  function offerOrder(button,price,hint,places=1,queued=false,restriction){
+    productionDeck.order(button,price,queued,hint,p,e.queue.length,places,free,restriction)
   }
   if(e.type==='temple'){
     for(const kind of Object.keys(specialists)){
@@ -1118,10 +1123,10 @@ function refresh(){
     if(cost){
       const upgrade=action('improve',names.refit+' · '+cost+' '+names.food+' + '+cost+' '+names.wood,()=>send('upgrade',{kind:'boat'}))
       const hint='♥ '+modified(p,'health',kernel.boat_hp(level+1))+' · '+duration(kernel.boat_upgrade_ticks())+' s'
-      offerOrder(upgrade,{food:cost,wood:cost},hint,0,refitting)
+      offerOrder(upgrade,{food:cost,wood:cost},hint,0,refitting,motorRefit)
     }
     const hint='♥ '+modified(p,'health',kernel.boat_hp(level))+' · '+t('Ladung')+' '+kernel.boat_capacity()+' '+names.food+' · '+duration(civil.ticks)+' s'
-    offerOrder(train,civil.price,hint)
+    offerOrder(train,civil.price,hint,1,false,motorTrain)
     action('fish',t('Fischgrund zeigen'),showFish)
   }
   if(militarySite(e.type)){

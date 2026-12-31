@@ -39,7 +39,7 @@ export function productionButtons(reasonLabel,names,lang='en'){
     const price=metalPrice(player,tech.price)
     const order=build?null:entry.built===undefined?productionOrder(length,queued,places??0,free??0):
       ageOrder(length,queued,entry.built,tech)
-    const block=order?.reason?order:resourceBlock(player,price)
+    const block=entry.restriction?{reason:entry.restriction}:order?.reason?order:resourceBlock(player,price)
     const costs=block?.missing?.map(key=>Math.ceil(price[key]-player[key])+' '+names[key])
     const reason=block?[reasonLabel(block.reason),costs?.join(' + ')].filter(Boolean).join(' · '):''
     const swapped=!block&&((price.gold??0)!==(tech.price.gold??0)||(price.iron??0)!==(tech.price.iron??0))
@@ -64,10 +64,10 @@ export function productionButtons(reasonLabel,names,lang='en'){
       buttons.push(entry)
       refresh(player,0,entry)
     },
-    order(button,price,queued,hint,player,length,places,free){
+    order(button,price,queued,hint,player,length,places,free,restriction){
       // Selection, reservations and queued upgrades change the deck signature.
       // Stock changes alone refresh the same buttons without stealing focus.
-      const entry={button,tech:{price},queued,hint,places,free}
+      const entry={button,tech:{price},queued,hint,places,free,restriction}
       buttons.push(entry)
       refresh(player,length,entry)
     },

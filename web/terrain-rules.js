@@ -33,6 +33,25 @@ export function boatPoint(s,x,z){
   worldSize(s)
   return !!kernel.terrain_surface(x,z,.4,true)
 }
+// Only permanent terrain constraints belong here. A boat occupying a valid
+// berth temporarily can sail away while the next hull is being built.
+export function lacksMotorBerth(game,site){
+  if(!(game.fishing>=4)||!isGenerated(game.settings))return false
+  worldSize(game.settings)
+  return !kernel.terrain_motor_berth(site.x,site.z)
+}
+
+export function motorOrderBlock(game,owner,site,upgrade){
+  if(!(game.fishing>=4))return
+  const level=game.players[owner].boatLevel??0
+  if(level<2)return
+  const queued=(dock,kind)=>dock.owner===owner&&dock.type==='dock'&&dock.queue?.some(job=>job.kind===kind)
+  if(upgrade){
+    // Boats ahead of this refit at this dock always finish before it.
+    if(level===2&&game.entities.some(d=>d.id!==site.id&&queued(d,'boat')&&lacksMotorBerth(game,d)))return 'berthQueue'
+  }else if((level>=3||game.entities.some(d=>queued(d,'refit')))&&lacksMotorBerth(game,site))return 'berth'
+}
+
 export function landSegment(s,a,b){
   worldSize(s)
   return !!kernel.terrain_segment(a.x,a.z,b.x,b.z,false)

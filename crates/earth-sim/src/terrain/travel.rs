@@ -554,6 +554,15 @@ impl Terrain {
 mod tests {
     use super::*;
     #[test]
+    fn small_boat_exit_does_not_guarantee_a_motor_berth() {
+        let map = Terrain::new(4, 0, 2, 44).unwrap();
+        let shallow = [-7.95, -58.24];
+        assert!(map.landing(shallow).is_some());
+        assert_eq!(map.motor_berth(shallow), None);
+        assert!(map.motor_berth([-3.5, -58.5]).is_some());
+    }
+
+    #[test]
     fn motor_bow_overlaps_shore_despite_a_valid_centre() {
         let map = Terrain::new(1, 2, 2, 42).unwrap();
         let start = [-4., -49.];

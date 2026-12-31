@@ -97,7 +97,7 @@ impl Trip {
         docks: &[Point],
         revision: u32,
     ) -> Step {
-        let motor = revision == 3 && self.level >= 3 && map.is_some();
+        let motor = revision >= 3 && self.level >= 3 && map.is_some();
         let mut step = Step {
             position: self.position,
             route: RouteChange::Keep,
