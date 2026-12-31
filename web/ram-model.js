@@ -120,6 +120,7 @@ export function ramModel(unit,team){
   const {root,body,poseChassis}=chassis(templates.get(heavy),team,shift)
   root.userData.mountRadius=1.76
   root.userData.markerZ=shift+.21
+  root.userData.barHeight=heavy?2.65:2.35
   const beam=body.getObjectByName('beam')
   const slings=body.children.filter(p=>p.name==='sling')
   const operators=ramCrew(body,team,heavy)

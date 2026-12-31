@@ -43,6 +43,26 @@ Mit gesetzter `EARTH_URL` nach dem Serverstart `SCALE_RIDERS=war-elephant node t
 
 Der [Kampftest mit zwei Browsern](../tests/mounted-combat.mjs) prüfte die berittenen Bogenschützen in beiden Profilen in IV und VI. Beide Clients meldeten dieselben Treffer im Abstand von vier Ticks. Die Messung im ersten Client ergab 54 und 50 FPS für EE sowie jeweils 60 FPS für AoC bei parallelen Tests.
 
+### Rammböcke und Belagerungstürme
+
+Die Bedienmannschaften der beiden Rammböcke ([ram-crew.js](../web/ram-crew.js)) waren zuvor mit 1,52 m bzw. 1,54 m rund 15 % kleiner als stehende Bürger und Soldaten. Mit Faktor 1,15 erreichen die Figuren jetzt 1,75 m (Rammbock) und 1,78 m (Schwerer Rammbock mit Helm) bei gleicher Griffposition an den Seitenholmen und freiem Abstand zu den Radnaben (> 0,81 m). Die Lebensbalken liegen bei 2,35 m bzw. 2,65 m.
+
+Beide Belagerungstürme ([siege-tower-model.js](../web/siege-tower-model.js)) sind auf die 3,44 m hohen Mauern und stehende Soldaten abgestimmt:
+
+| Modell | Plattformhöhe | Unterdeck-Kopfhöhe | Galerie-Kopfhöhe | Leiter (10 Sprossen) | Brückenspitze (abgesenkt) | Gesamthöhe | Lebensbalken |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Belagerungsturm | 3,66 m | 2,89 m | 2,08 m | 27,5 cm Steigung | 3,48 m | 5,79 m | 6,15 m |
+| Schwerer Belagerungsturm | 3,82 m | 3,05 m | 2,08 m | 29,0 cm Steigung | 3,48 m | 6,33 m | 6,75 m |
+
+Zuvor landete die Zugbrücke bei 1,68 m mitten vor der Mauer und beide Geschosse boten nur rund 1,35 m Kopffreiheit. Die 1,68 m lange Brücke senkt sich jetzt sauber über die 3,44 m hohen Mauerzinnen (6,1° bzw. 11,7° Gefälle). Brüstungshöhe 1,04 bis 1,28 m, Seilrollen bei 1,98 m über dem Deck. Standfläche, Auswahlring (`1,43 m`), Wegfindung und Spielstände bleiben unverändert.
+
+| Vergleich mit vier Bürgern an der Mauer | Vorher | Jetzt |
+| --- | --- | --- |
+| Nahansicht | [Kleine Mannschaft und niedrige Türme](bilder/befestigungen/belagerung-alt.jpg) | [Erwachsene Mannschaft und Mauerhöhe](bilder/befestigungen/belagerung-neu.jpg) |
+| Strategieansicht | – | [Übersicht mit Lebensbalken](bilder/befestigungen/belagerung-uebersicht.jpg) |
+
+Reproduzierbar nach dem Serverstart über `GPU=1 EARTH_URL=http://127.0.0.1:8081 SCALE_SIEGE=1 node tests/settlement-scale.mjs` sowie `node --test tests/ram-crew.test.js tests/ram-model.test.js tests/siege-tower-model.test.js`. Am 31.12.2026 erreichte Chromium 161.0.8219.4 (Vulkan, GeForce RTX 4090, Ryzen 9 9900X3D) bei 1920 × 1080 über je 60 Bildintervalle 61 FPS in der Übersicht und 60 FPS in der Nahansicht. Vier Katalogbilder in [docs/modelle/live](modelle/README.md) wurden aktualisiert.
+
 ### Freie Maueranschlüsse
 
 Torbögen, Mauerköpfe und Steinlagen folgen der Richtung des Mauerzugs. Die Achse ergibt sich zuerst aus benachbarten Mauerstücken. Steht ein einzelnes Stück direkt an einem eigenen Tor oder Turm, kann es auch nach einem Wiederbeitritt dessen Richtung aus den beiden Mittelpunkten bestimmen. Ohne Nachbarn bleibt die letzte bekannte Richtung im laufenden Client erhalten. Sie wird nicht gespeichert.

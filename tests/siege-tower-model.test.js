@@ -30,22 +30,23 @@ for(const unit of ['siege-tower','heavy-siege-tower']){
       const bounds=new T.Box3().setFromObject(root)
       close(bounds.min.y,0)
       assert.ok(bounds.max.z<.61)
-      assert.equal(bounds.max.y>4,unit==='heavy-siege-tower')
+      assert.equal(bounds.max.y>6,unit==='heavy-siege-tower')
+      assert.ok(bounds.max.y>5.7&&bounds.max.y<6.5)
       close(bridge.rotation.x,-Math.PI/2)
       close(drum.rotation.x,0)
       for(let i=0;i<34;i++){
         poseTower(distance,false,undefined,.02,true)
         close(bridge.getWorldPosition(new T.Vector3()).distanceTo(hinge),0)
         for(const line of lines){
-          const pin=bridge.localToWorld(new T.Vector3(line.position.x,.04,1.35))
+          const pin=bridge.localToWorld(new T.Vector3(line.position.x,.04,1.38))
           const end=line.localToWorld(new T.Vector3(0,1,0))
           close(pin.distanceTo(end),0)
         }
       }
-      assert.ok(drum.rotation.x>20)
-      const tip=bridge.localToWorld(new T.Vector3(0,0,1.62))
-      close(tip.y,1.68)
-      assert.ok(tip.z>1.9&&tip.z<2.1)
+      assert.ok(drum.rotation.x>12)
+      const tip=bridge.localToWorld(new T.Vector3(0,0,1.68))
+      close(tip.y,3.48)
+      assert.ok(tip.z>2.0&&tip.z<2.2)
       const angle=bridge.rotation.x
       poseTower(distance,false,undefined,0,false)
       close(bridge.rotation.x,angle)

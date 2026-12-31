@@ -39,8 +39,8 @@ for(const heavy of [false,true]){
             const end=new T.Vector3(0,-wrist.scale.y,0).applyQuaternion(wrist.quaternion).add(wrist.position)
             close(end.distanceTo(hand.position),0)
           }
-          for(const arm of [...find('upper'),...find('lower')])close(arm.scale.y,.29)
-          for(const leg of [...find('thigh'),...find('calf')])close(leg.scale.y,.38)
+          for(const arm of [...find('upper'),...find('lower')])close(arm.scale.y,.29*1.15)
+          for(const leg of [...find('thigh'),...find('calf')])close(leg.scale.y,.38*1.15)
           const feet=find('shoe')
           close(Math.min(...feet.map(f=>f.position.y)),0)
           for(const part of [...feet,...find('calf')]){
@@ -51,7 +51,7 @@ for(const heavy of [false,true]){
           if(!i){
             const bounds=new T.Box3().setFromObject(man,true)
             close(bounds.min.y,0)
-            assert.ok(bounds.max.y>1.42&&bounds.max.y<1.6)
+            assert.ok(bounds.max.y>1.68&&bounds.max.y<1.82)
           }
         }
       }

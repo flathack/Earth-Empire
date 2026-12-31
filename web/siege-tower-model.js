@@ -3,7 +3,8 @@ import {batch} from './mount-shapes.js'
 import {chassis,timber,ash,hide,iron,bronze,livery,axle,track,radius,place,box,rod,wheel} from './siege-chassis.js'
 
 const templates=new Map()
-const hingeZ=.93,span=1.62,eye=1.35,pulleyY=1.31,pulleyZ=.78
+// Sized for 1.73 m soldiers inside both bays and a 3.44 m wall crest.
+const hingeZ=.93,span=1.68,eye=1.38,pulleyY=1.98,pulleyZ=.78,wallCrest=3.48
 const sides=[-1,1]
 
 function carriage(body,deck,heavy){
@@ -18,6 +19,7 @@ function carriage(body,deck,heavy){
       box(body,iron,side*.5,.544,s*.92,.17,.19,.09)
     }
   }
+  const height=deck-.63
   // The ladder ends in an open hatch at the back of the fighting platform.
   for(let i=0;i<10;i++){
     const z=(i-4.5)*.178
@@ -25,12 +27,16 @@ function carriage(body,deck,heavy){
     if(i<3){
       for(const s of sides)box(body,ash,s*.44,deck-.047,z,.23,.09,.175)
     }else box(body,i%3?ash:timber,0,deck-.047,z,1.11,.09,.175)
-    if(i>1&&i<9)box(body,i===7?livery:timber,0,.76+(i-2)*(deck-.84)/7,.793,1.08,(deck-.84)/7-.005,.081)
   }
-  const height=deck-.63
+  const frontPlanks=7
+  const frontSpan=deck-.84
+  for(let i=0;i<frontPlanks;i++)
+    box(body,i===frontPlanks-2?livery:timber,0,.76+(i+.5)*frontSpan/frontPlanks,.793,1.08,frontSpan/frontPlanks-.006,.081)
+  const ladderTilt=.11
   for(const s of sides){
-    box(body,ash,s*.27,.645+height/2,-.57,.065,height+.13,.066).rotation.x=.17
+    box(body,ash,s*.27,.645+height/2,-.57,.065,height+.13,.066).rotation.x=ladderTilt
     box(body,timber,s*.505,deck-.129,0,.12,.146,1.91)
+    box(body,timber,s*.505,.645+height/2,0,.11,.12,1.68)
     for(const end of sides){
       box(body,timber,s*.503,deck/2+.306,end*.782,.134,height+.093,.148)
       for(const y of [.751,deck-.244]){
@@ -38,65 +44,71 @@ function carriage(body,deck,heavy){
         rod(body,bronze,s*.591,y,end*.782,.027,.039,true).rotation.z=Math.PI/2
       }
     }
-    for(const end of sides){
-      const rise=height-.23,run=1.49
-      box(body,ash,s*(end===1?.49:.41),deck/2+.295,0,.082,Math.hypot(run,rise),.099)
-        .rotation.x=end*Math.atan2(run,rise)
+    // Two stacked cross-braced bays keep diagonal angles near 45 degrees.
+    const bayRise=(height-.23)/2,run=1.49
+    for(let bay=0;bay<2;bay++){
+      const mid=.745+(bay+.5)*bayRise
+      for(const end of sides){
+        box(body,ash,s*(end===1?.49:.41),mid,0,.082,Math.hypot(run,bayRise),.099)
+          .rotation.x=end*Math.atan2(run,bayRise)
+      }
     }
     if(heavy){
       // Alternating overlaps on the hide sheathing, with metal edge straps.
-      for(let i=0;i<6;i++)
-        box(body,i===4?livery:hide,s*(.579+(i%2)*.011),.71+(i+.5)*(height-.23)/6,0,.051,(height-.23)/6+.007,1.677)
+      const bands=6,bandH=(height-.23)/bands
+      for(let i=0;i<bands;i++)
+        box(body,i===bands-3?livery:hide,s*(.579+(i%2)*.011),.71+(i+.5)*bandH,0,.051,bandH+.007,1.677)
       for(const z of [-.786,0,.786]){
         box(body,iron,s*.625,deck/2+.274,z,.04,height-.20,.069)
-        for(let i=0;i<6;i++)
-          rod(body,bronze,s*.649,.71+(i+.5)*(height-.23)/6,z,.019,.016,true).rotation.z=Math.PI/2
+        for(let i=0;i<bands;i+=2)
+          rod(body,bronze,s*.649,.71+(i+.5)*bandH,z,.019,.016,true).rotation.z=Math.PI/2
       }
     }
   }
-  for(let i=1;i<7;i++){
-    const offset=height*i/7
-    rod(body,ash,0,.645+offset,-.57+(offset-height/2)*Math.tan(.17),.03,.568).rotation.z=Math.PI/2
+  // Ten timber treads give ~28-29 cm rise per step for adult soldiers.
+  for(let i=1;i<=10;i++){
+    const offset=height*i/11
+    box(body,ash,0,.645+offset,-.57+(offset-height/2)*Math.tan(ladderTilt),.568,.048,.058)
   }
 }
 
 function gallery(body,deck,heavy){
   for(const s of sides){
     for(const z of [-.78,.78]){
-      box(body,ash,s*.502,deck+.654,z,.124,1.44,.125)
-      box(body,iron,s*.502,deck+1.302,z,.145,.16,.147)
-      rod(body,bronze,s*.58,deck+1.31,z,.031,.034,true).rotation.z=Math.PI/2
+      box(body,ash,s*.502,deck+1.06,z,.124,2.14,.125)
+      box(body,iron,s*.502,deck+2.02,z,.145,.16,.147)
+      rod(body,bronze,s*.58,deck+2.02,z,.031,.034,true).rotation.z=Math.PI/2
     }
-    // Side parapets with raised ends and narrow sight gaps.
+    // Chest-high side parapets with raised ends and embrasures for adult fighters.
     for(let i=0;i<9;i++){
       const tall=i<2||i>6||i===4
-      const h=tall?.954:.752
+      const h=tall?1.28:1.04
       box(body,i===4?livery:i%2?ash:timber,s*.582,deck+h/2,(i-4)*.19,.069,h,.186)
     }
-    for(const y of [.113,.639]){
+    for(const y of [.14,.90]){
       box(body,y<.5?iron:livery,s*.627,deck+y,0,.035,.086,1.73)
       for(let j=-4;j<=4;j++)
         rod(body,bronze,s*.65,deck+y,j*.19,.017,.019,true).rotation.z=Math.PI/2
     }
-    // The hoist lines run over paired bronze sheaves just behind the hinge.
+    // The hoist lines run over paired bronze sheaves above standing headroom.
     rod(body,bronze,s*.406,deck+pulleyY,pulleyZ,.079,.065).rotation.z=Math.PI/2
     rod(body,iron,s*.45,deck+pulleyY,pulleyZ,.026,.186).rotation.z=Math.PI/2
     if(heavy){
       const slope=Math.atan(.52)
-      box(body,timber,s*.356,deck+1.492,-.105,.815,.09,1.765).rotation.z=-s*slope
+      box(body,timber,s*.356,deck+2.21,-.105,.815,.09,1.765).rotation.z=-s*slope
       for(let i=0;i<7;i++){
         const z=(i-3)*.25-.105
-        box(body,i===1||i===5?livery:hide,s*.377,deck+1.56+(i%2)*.006,z,.84,.062,.255).rotation.z=-s*slope
+        box(body,i===1||i===5?livery:hide,s*.377,deck+2.278+(i%2)*.006,z,.84,.062,.255).rotation.z=-s*slope
         for(const x of [.09,.64])
-          rod(body,bronze,s*x,deck+1.806-x*.52,z,.021,.022,true).rotation.z=-s*slope
+          rod(body,bronze,s*x,deck+2.524-x*.52,z,.021,.022,true).rotation.z=-s*slope
       }
-      box(body,iron,s*.735,deck+1.35,-.105,.06,.122,1.78)
+      box(body,iron,s*.735,deck+2.07,-.105,.06,.122,1.78)
     }else{
-      box(body,timber,s*.5,deck+1.356,0,.104,.082,1.79)
+      box(body,timber,s*.5,deck+2.08,0,.104,.082,1.79)
     }
   }
-  for(const y of [.31,.65])box(body,timber,0,deck+y,-.8,1.07,.108,.085)
-  if(heavy)box(body,iron,0,deck+1.752,-.105,.098,.077,1.8)
+  for(const y of [.42,.92])box(body,timber,0,deck+y,-.8,1.07,.108,.085)
+  if(heavy)box(body,iron,0,deck+2.47,-.105,.098,.077,1.8)
   rod(body,iron,0,deck,hingeZ,.047,1.175).rotation.z=Math.PI/2
 }
 
@@ -144,16 +156,17 @@ function build(heavy,deck){
 }
 
 export function siegeTowerModel(unit,team){
-  const heavy=unit==='heavy-siege-tower',deck=heavy?2.36:2.1
+  const heavy=unit==='heavy-siege-tower',deck=heavy?3.82:3.66
   if(!templates.has(heavy))templates.set(heavy,build(heavy,deck))
   const {root,body,poseChassis}=chassis(templates.get(heavy),team,-.48)
   root.userData.mountRadius=1.43
   root.userData.markerZ=body.position.z
+  root.userData.barHeight=heavy?6.75:6.15
   const bridge=body.getObjectByName('tower-bridge')
   const drum=body.getObjectByName('tower-winch')
   const lines=body.children.filter(n=>n.name==='tower-line')
-  // Leave the tip resting just over the coping of a level wall.
-  const lowered=Math.asin((deck-1.68)/span)
+  // Leave the tip resting just over the 3.44 m battlements of a level wall.
+  const lowered=Math.asin((deck-wallCrest)/span)
   let progress=0
   root.userData.poseTower=(distance,lite,ground,dt=1/60,deployed=false)=>{
     poseChassis(distance,lite,ground)
