@@ -249,3 +249,55 @@ test('continental arena has four unobstructed gates, three arcades and four flig
     }
   }
 })
+
+test('Babel has two adult doors and continuous clearance over the central stair and both side flights',()=>{
+  for(const epoch of [3,6,9,12]){
+    const model=wonderModel('babel',0x4377bb,epoch)
+    model.updateMatrixWorld(true)
+    const floor=(x,z,y)=>{
+      const ray=new Raycaster(new Vector3(x,y+2.12,z),new Vector3(0,-1,0))
+      const hit=ray.intersectObject(model)[0]
+      assert.ok(hit&&Math.abs(hit.point.y-y)<1e-5,JSON.stringify({epoch,x,z,y,actual:hit?.point.y}))
+    }
+    for(const side of [-1,1]){
+      for(let i=0;i<6;i++)for(const offset of [.02,.15,.28])
+        floor(.58*side,3.87-.30*i-offset,.17*(i+1))
+      for(let i=0;i<9;i++)for(const offset of [.02,.15,.27])for(const x of [1.61,2.08,2.55])
+        floor(x*side,1.01-i*2.65/9-offset,.17*(i+7))
+      for(let i=0;i<=24;i++){
+        floor(i*.1*side,1.48,1.02)
+        floor(i*.1*side,-2.14,2.55)
+      }
+      const y=side>0?1.02:2.55
+      for(const x of [-.54,-.055,.055,.54]){
+        const z=side>0?1.52:-2.1
+        for(const h of [.07,.65,1.52,2.15]){
+          const hit=new Raycaster(new Vector3(x,y+h,z),new Vector3(0,0,-side)).intersectObject(model)[0]
+          assert.equal(hit?.object.name,'babel-wood')
+          assert.ok(Math.abs(hit.point.z-(side>0?1.0025:-1.5625))<1e-5)
+        }
+        floor(x,side>0?1.06:-1.60,y)
+      }
+    }
+    assert.ok(Math.abs(model.userData.barHeight-new Box3().setFromObject(model,true).max.y-.5)<1e-4)
+  }
+})
+
+test('Ishtar has two shallow thresholds and a clear passage under the entire vault',()=>{
+  for(const epoch of [3,6,9,12]){
+    const model=wonderModel('ishtar',0x4377bb,epoch)
+    model.updateMatrixWorld(true)
+    for(const x of [-.84,-.45,0,.45,.84]){
+      for(const sign of [-1,1]){
+        for(const z of [1.99,1.73,1.67,1.26,.83,.5,0]){
+          const floor=new Raycaster(new Vector3(x,2.38,z*sign),new Vector3(0,-1,0)).intersectObject(model)[0]
+          assert.ok(Math.abs(floor.point.y-(z>1.7?.12:.24))<1e-5)
+        }
+        for(const y of [.25,1.28,2.38]){
+          const ray=new Raycaster(new Vector3(x,y,sign*3),new Vector3(0,0,-sign))
+          assert.equal(ray.intersectObject(model).length,0)
+        }
+      }
+    }
+  }
+})

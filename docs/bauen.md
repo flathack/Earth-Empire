@@ -274,6 +274,14 @@ Die vier Baustile passen einschließlich Fahnen und Zielscheiben auf das jeweils
 
 [Vorher](bilder/ausbildung-vorher.jpg) und [nachher](bilder/ausbildung-nachher.jpg) zeigen dieselben Baupositionen am Fluss. Reproduzierbar mit `EARTH_URL=http://127.0.0.1:8081 node tests/training-scale.mjs`. In Chromium 151 auf einer GeForce RTX 5070 Ti mit Vulkan bei 1920 × 1080 erreichten beide Aufnahmen 60 FPS über je 60 Bildintervalle. Die Messung gilt für diese kleine Siedlung.
 
+## Turm von Babel und Ischtar-Tor
+
+Am [alten Turm](bilder/babel-vorher.jpg) war die Tür nur 81 cm hoch. Am [neuen Turm](bilder/babel-nachher.jpg) messen beide Türblätter 1,17 × 2,17 m. Sechs Stufen führen zum vorderen Eingang auf 1,02 m Höhe. Zwei seitliche Treppen mit je neun Stufen erreichen die hintere Galerie auf 2,55 m. Jede Stufe ist 17 cm hoch und vorne 30 cm, seitlich rund 29,4 cm tief. Die [Übersicht](bilder/babel-uebersicht.jpg) zeigt die gestaffelten Terrassen innerhalb der bisherigen Baufläche.
+
+Am Ischtar-Tor waren die [alten Stufen](bilder/ishtar-vorher.jpg) nur 11,5 cm tief. Die [neuen Aufgänge](bilder/ishtar-nachher.jpg) haben auf beiden Seiten 32 cm Auftritt und je zwei Steigungen von 12 cm. Unter dem Bogen bleiben über die gesamte Tiefe mindestens 1,68 m Breite und 2,14 m Höhe frei. Das [Weltwunder](bilder/ishtar-uebersicht.jpg) bleibt für die Wegfindung ein Hindernis. Die freie Platzierung und die Kollisionsflächen beider Gebäude bleiben unverändert.
+
+`node --test tests/wonder-models.test.js` prüft die Geometrie in den Epochen 3, 6, 9 und 12 mit Messstrahlen. Für die Aufnahmen mit gesetzter `EARTH_URL` jeweils `SCALE_BABEL=3 node tests/settlement-scale.mjs` und `SCALE_ISHTAR=3 node tests/settlement-scale.mjs` ausführen und die Epochenzahl variieren. Chromium 161 mit Vulkan auf einer RTX 5070 Ti und einem Ryzen 7 7800X3D erreichte in Full HD bei Babel 60 und bei Ischtar 59–61 FPS über jeweils 60 Bildintervalle. Die Szenen zeigen ein Gebäude und vier Bürger von rund 1,64 bis 1,88 m einschließlich Kopfbedeckung. Für große Schlachten ist diese Messung nicht aussagekräftig.
+
 ## Kolosseum auf Kontinentalkarten
 
 Neue freie Partien mit 2.048 m Kantenlänge verwenden `wonders:2`. Das [Kolosseum neben vier Bürgern](bilder/arena-kontinental.jpg) misst 23,90 × 19,36 m. Drei Geschosse mit je 32 Arkaden umgeben [sechs Sitzreihen und vier Treppen](bilder/arena-tribuene.jpg). Die Geschosse sind 2,92 m hoch, die Sitzreihen 46 cm. Die vier Hauptzugänge bleiben im Modell frei. Einheiten laufen außen um das Bauwerk. Die Maße orientieren sich an der Spielfigur und der verfügbaren Baufläche. Das Modell bildet kein historisches Bauwerk in Originalgröße ab.

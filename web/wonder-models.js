@@ -112,36 +112,105 @@ function build(kind,style=0,continental=false){
   // The beacon roof also anchors the era-specific cross, bands and antenna.
   const lantern=7.15,roof=lantern+2.18
   if(kind==='babel'){
-    // Recessed buttresses on five brick terraces, ceremonial axial stair.
-    steps(5.52,5.52,2)
-    for(let i=0;i<5;i++){
-      const w=4.98-.77*i,y=.18+i*.81
-      box(0xb07d57,0,y,0,w,.8,w)
-      for(let k=0;k<4;k++){
-        const a=k*PI/2
-        for(let j=i-6;j<=6-i;j++){
-          const u=j*.39,v=w/2
-          box(0xc38f66,u*cos(a)+v*sin(a),y,v*cos(a)-u*sin(a),.2,.72,.14,a)
+    // A broad lower stair splits at the front landing. Both side flights
+    // reach the rear gallery without passing through the sanctuary.
+    const rise=.17,mid=6*rise,upper=15*rise
+    const ochre=0xc38f66
+    box(base,0,-.08,0,5.52,.23,5.52)
+    box(brick,0,.15,-.31,5.32,mid-.24,4.76)
+    box(stone,0,mid-.09,-.84,5.32,.09,3.7)
+    box(stone,0,mid-.09,1.54,5.4,.09,1.06)
+    box(brick,0,mid,-2.16,5.32,upper-mid-.09,1.04)
+    box(stone,0,upper-.09,-2.16,5.4,.09,1.04)
+    box(stone,0,upper-.09,-1.58,2.88,.09,.12)
+    function flight(x,z,start,count,depth,width){
+      for(let i=0;i<count;i++){
+        const at=z-(i+.5)*depth,y=start+rise*(i+1)
+        box(ochre,x,start,at,width,y-start-.06,depth)
+        box(stone,x,y-.06,at,width+.025,.06,depth)
+        for(const sign of [-1,1]){
+          const edge=x+sign*(width/2-.055)
+          box(lapis,edge,y,at,.11,.14,depth)
+          if(i%2===0||i===count-1)box(bronze,edge,y+.14,at,.046,.75,.046)
         }
       }
-      box(base,0,y+.68,0,w+.17,.075,w+.17)
-      box(stone,0,y+.755,0,w+.23,.06,w+.23)
+      const run=count*depth
+      for(const sign of [-1,1])
+        box(bronze,x+sign*(width/2-.055),start+.93+count*rise/2,z-run/2,
+          Math.hypot(run,count*rise),.055,.061,PI/2,Math.atan2(rise,depth))
     }
-    for(let i=0;i<26;i++)box(stone,0,-.035,3.54-i*.099,1.02,(i+1)*.164,.104)
-    box(stone,0,4.14,.795,1.02,.108,.398)
+    flight(0,3.87,0,6,.30,1.48)
+    for(const sign of [-1,1]){
+      flight(sign*2.08,1.01,mid,9,2.65/9,1.2)
+      for(let i=0;i<5;i++){
+        const x=sign*(.94+.38*i)
+        box(ochre,x,.15,2.09,.21,.76,.14)
+      }
+      // Guard the outside of each landing, leaving the central stair open.
+      for(const [y,z] of [[mid,1.54],[upper,-2.16]]){
+        box(ochre,sign*2.61,y,z,.16,.78,1.05)
+        box(stone,sign*2.61,y+.78,z,.19,.09,1.05)
+      }
+      for(const [y,z,w,x] of [[mid,2,1.88,1.7],[upper,-2.59,2.65,1.325]]){
+        box(ochre,sign*x,y,z,w,.73,.15)
+        box(stone,sign*x,y+.73,z,w,.1,.18)
+        for(let i=0;i<5;i++)box(lapis,sign*(x+(i-2)*w/5),y+.28,z+Math.sign(z)*.08,.16,.16,.05,0,PI/4)
+      }
+    }
+    // Deep jambs and two full-height timber doors on opposite levels.
+    box(0xb07d57,0,mid,-.32,2.82,upper-mid,2.52)
+    box(lapis,0,upper,-.32,2.51,2.46,2.37)
+    box(ochre,0,upper,.903,1.66,1.03,.095)
     for(const side of [-1,1]){
-      const x=side*.57
-      box(0xa8724b,x,2.21,2.303,4.92,.15,.15,PI/2,1.027)
-      banner(side*.85,.24,2.58)
+      const floor=side>0?mid:upper,face=side>0?.96:-1.52
+      for(let i=0;i<10;i++){
+        const x=(i-4.5)*.117
+        box(oak,x,floor,face,.114,2.17,.085)
+        for(const y of [.23,1.88])box(bronze,x,floor+y,face+side*.05,.118,.053,.025)
+      }
+      for(const sign of [-1,1]){
+        box(stone,sign*.71,floor,face,.24,2.18,.19)
+        box(bronze,sign*.11,floor+1,face+side*.06,.048,.22,.07)
+        box(ochre,sign*1.065,floor,face,.26,2.36,.18)
+        banner(sign*1.06,floor+1.04,face+side*.115)
+      }
+      box(stone,0,floor+2.17,face,1.74,.19,.21)
+      box(bronze,0,floor+2.36,face,2.39,.075,.19)
+      for(let j=0;j<5;j++){
+        const z=-1.24+j*.46
+        box(ochre,side*1.31,upper,z,.15,2.36,.16)
+      }
     }
-    box(lapis,0,4.23,0,1.25,1.06,1.25)
-    box(oak,0,4.23,.63,.44,.81,.05)
-    box(bronze,0,5.29,0,1.46,.13,1.46)
-    for(const x of [-.54,.54])for(const z of [-.54,.54])drum(bronze,x,5.42,z,.09,.015,.39)
+    for(let i=0;i<7;i++){
+      const x=(i-3)*.33
+      box(bronze,x,3.83,.89,.16,.16,.06,0,PI/4)
+      box(turquoise,x,4.3,.89,.21,.45,.065)
+    }
+    box(stone,0,5.01,-.32,2.8,.14,2.65)
+    box(lapis,0,5.15,-.32,2.65,.18,2.5)
+    box(bronze,0,5.33,-.32,2.78,.09,2.65)
+    // Receding brick courses keep the ziggurat silhouette above the doors.
+    for(let i=0;i<4;i++){
+      const w=2.28-i*.42,y=5.42+i*.38
+      box(brick,0,y,-.32,w,.32,w)
+      for(let j=i-4;j<=4-i;j++){
+        const u=.236*j
+        for(const side of [-1,1]){
+          box(ochre,u,y,-.32+side*w/2,.095,.29,.066)
+          box(ochre,side*w/2,y,-.32+u,.066,.29,.095)
+        }
+      }
+      box(i%2?lapis:turquoise,0,y+.29,-.32,w+.065,.04,w+.065)
+      box(stone,0,y+.33,-.32,w+.1,.05,w+.1)
+    }
+    box(bronze,0,6.94,-.32,1.14,.11,1.14)
+    for(const x of [-.47,.47])for(const z of [-.79,.15])drum(bronze,x,7.05,z,.075,.015,.31)
   }else if(kind==='ishtar'){
-    steps(6.6,3.5,2)
+    // Two equal 12 cm rises and a full 32 cm tread on each side.
+    box(base,0,-.08,0,6.6,.2,4.04)
+    box(stone,0,.12,0,6.38,.12,3.4)
     const blue=0x254972
-    place(vault(1,1.74,1.56),lapis,0,1.85,0)
+    place(vault(1,1.39,1.56),lapis,0,2.2,0)
     for(const side of [-1,1]){
       const x=1.99*side
       box(blue,x,.18,0,1.98,4.12,2.63)
@@ -158,10 +227,10 @@ function build(kind,style=0,continental=false){
         }
         banner(x,1.58,f*1.397)
       }
-      for(let i=0;i<7;i++)box(stone,side*1.04,.18+i*.24,0,.116,.226,2.75)
+      for(let i=0;i<8;i++)box(stone,side*1.04,.24+i*.245,0,.116,.232,2.75)
       for(let j=0;j<21;j++){
         const a=(j+.5)*PI/21
-        box(j%2?stone:bronze,1.07*cos(a),1.85+1.07*sin(a)-.071,side*.8,.18,.142,.12,0,a)
+        box(j%2?stone:bronze,1.07*cos(a),2.2+1.07*sin(a)-.071,side*.8,.18,.142,.12,0,a)
       }
     }
     box(bronze,0,3.54,0,2.08,.12,1.67)
@@ -408,15 +477,14 @@ function build(kind,style=0,continental=false){
   const ring=(c,x,y,z,r,tube)=>place(new T.TorusGeometry(r,tube,6,24).rotateX(PI/2),c,x,y,z)
   if(style===1){
     if(kind==='babel'){
-      for(const sx of [-1,1])for(const sz of [-1,1]){
-        box(stone,sx*2.34,0,sz*2.34,.42,3.65,.42)
-        drum(stone,sx*2.34,3.65,sz*2.34,.33,.27,.44,8)
-        cone(turquoise,sx*2.34,4.09,sz*2.34,.34,.62,8)
-        orb(bronze,sx*2.34,4.77,sz*2.34,.065)
+      for(const x of [-1.17,1.17])for(const z of [-1.4,.77]){
+        drum(stone,x,5.42,z,.19,.16,.34,8)
+        cone(turquoise,x,5.76,z,.22,.46,8)
+        orb(bronze,x,6.25,z,.05)
       }
-      drum(stone,0,5.3,0,.46,.36,.7,8)
-      cone(turquoise,0,6.0,0,.5,1.5,8)
-      orb(bronze,0,7.55,0,.09)
+      drum(stone,0,7.05,-.32,.46,.36,.7,8)
+      cone(turquoise,0,7.75,-.32,.5,1.5,8)
+      orb(bronze,0,9.3,-.32,.09)
     }else if(kind==='ishtar'){
       for(const side of [-1,1]){
         drum(stone,side*1.99,4.18,0,.88,.86,.5,8)
@@ -465,17 +533,14 @@ function build(kind,style=0,continental=false){
     }
   }else if(style===2){
     if(kind==='babel'){
-      for(const sx of [-1,1])for(const sz of [-1,1]){
-        const x=sx*2.2,z=sz*2.2
-        box(brick,x,.18,z,.36,5.2,.36)
-        for(const y of [1.6,3.0,4.4])box(bronze,x,y,z,.42,.07,.42)
-        box(bronze,x,5.38,z,.46,.13,.46)
-        box(bronze,x,5.51,z,.29,.07,.29)
+      for(const x of [-1.17,1.17])for(const z of [-1.4,.77]){
+        box(brick,x,5.42,z,.26,.81,.26)
+        box(bronze,x,6.23,z,.32,.11,.32)
       }
-      box(brick,0,5.32,0,.55,1.75,.55)
-      box(bronze,0,6.1,0,.62,.06,.62)
-      box(bronze,0,7.07,0,.65,.14,.65)
-      box(bronze,0,7.21,0,.38,.07,.38)
+      box(brick,0,7.05,-.32,.55,1.75,.55)
+      box(bronze,0,7.83,-.32,.62,.06,.62)
+      box(bronze,0,8.8,-.32,.65,.14,.65)
+      box(bronze,0,8.94,-.32,.38,.07,.38)
     }else if(kind==='ishtar'){
       for(const side of [-1,1]){
         box(brick,side*1.99,4.62,0,.46,1.7,.46)
@@ -518,14 +583,12 @@ function build(kind,style=0,continental=false){
     }
   }else if(style===3){
     if(kind==='babel'){
-      for(const [x,z] of [[1.25,0],[-1.25,0],[0,1.25],[0,-1.25]])
-        box(lapis,x,2.6,z,.72,.055,.54,0,x?x*.16:0)
-      box(lapis,0,5.34,0,1.05,.95,1.05)
-      box(bronze,0,6.29,0,1.22,.1,1.22)
-      box(lapis,0,6.39,0,1.0,.06,1.0)
-      box(bronze,0,6.39,0,.075,1.55,.075)
-      for(const y of [7.0,7.5])box(bronze,0,y,0,1.1,.04,.04)
-      box(lapis,0,6.78,0,.55,.16,.55)
+      box(lapis,0,7.05,-.32,1.05,.95,1.05)
+      box(bronze,0,8,-.32,1.22,.1,1.22)
+      box(lapis,0,8.1,-.32,1.0,.06,1.0)
+      box(bronze,0,8.1,-.32,.075,1.55,.075)
+      for(const y of [8.71,9.21])box(bronze,0,y,-.32,1.1,.04,.04)
+      box(lapis,0,8.49,-.32,.55,.16,.55)
     }else if(kind==='ishtar'){
       for(const side of [-1,1]){
         box(lapis,side*1.99,4.18,0,1.1,1.1,1.1)
@@ -579,7 +642,7 @@ function build(kind,style=0,continental=false){
     }
   }
   const height=Math.max(...[...batches.values()].flatMap(b=>b.parts.map(part=>part.top)))
-  if(kind==='pharos'||kind==='colosseum')root.userData.barHeight=height+.5
+  if(['babel','ishtar','pharos','colosseum'].includes(kind))root.userData.barHeight=height+.5
   for(const [name,b] of batches){
     const geometry=new T.BufferGeometry()
     for(const key of ['position','normal','color','uv'])

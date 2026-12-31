@@ -20,7 +20,19 @@ const pharos=Number(process.env.SCALE_PHAROS||0)
 const colosseum=Number(process.env.SCALE_COLOSSEUM||0)
 const arena=Number(process.env.SCALE_ARENA||0)
 const ocean=Number(process.env.SCALE_OCEAN||0)
+const babel=Number(process.env.SCALE_BABEL||0)
+const ishtar=Number(process.env.SCALE_ISHTAR||0)
 const scenes={
+  babel:{
+    epoch:babel,center:9.3,distances:[38,27],suffix:'-babel-'+babel+(process.env.SCALE_BASELINE?'-before':''),
+    positions:[[-20.14,15.2],[-19.18,16.05],[-16.2,15.18],[-14.8,14.4]],
+    buildings:[[300,'babel',-18,12]]
+  },
+  ishtar:{
+    epoch:ishtar,center:12.9,distances:[34,17],suffix:'-ishtar-'+ishtar+(process.env.SCALE_BASELINE?'-before':''),
+    positions:[[-18.42,14.55],[-17.54,14.55],[-20.22,14.24],[-15.72,14.24]],
+    buildings:[[300,'ishtar',-18,12]]
+  },
   ocean:{
     epoch:ocean,center:-514,distances:[40,20],suffix:'-ocean-'+ocean+(process.env.SCALE_BASELINE?'-before':''),
     positions:[[-20.2,-519.9],[-15.9,-520.2],[-14.8,-520.6],[-21.45,-519.6]],
@@ -102,7 +114,7 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-const selected=Object.entries({ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
+const selected=Object.entries({babel,ishtar,ocean,field,fort,yard,care,academy,grain,stag,marine,motors,zeus,alexandria,pharos,colosseum,arena})
   .filter(([,enabled])=>enabled)
 assert.ok(selected.length<=1)
 const {epoch,center,distances,suffix,positions,buildings}=scenes[selected[0]?.[0]??'village']
@@ -238,9 +250,9 @@ try{
         return +(bounds.max.y-node.position.y).toFixed(3)
       })
       // Verify that scene transforms do not shrink the measured entrances.
-      for(const type of ['alexandria','zeus','pharos','colosseum']){
+      for(const type of ['babel','ishtar','alexandria','zeus','pharos','colosseum']){
         if(!state.entities.some(e=>e.type===type))continue
-        const finish=type==='colosseum'?'clay':'wood'
+        const finish=['babel','ishtar','colosseum'].includes(type)?'clay':'wood'
         const part=scene.getObjectByName(type+'-'+finish)
         const scale=part.getWorldScale(new Vector3())
         if(scale.toArray().some(v=>Math.abs(v-1)>1e-5))throw Error(type+' world scale '+scale.toArray())
