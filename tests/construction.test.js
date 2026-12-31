@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {command,createGame,step} from '../src/sim.js'
-import {construct,repairQuote} from '../src/construction.js'
+import {construct,repair,repairQuote,schedule,removeSite} from '../src/construction.js'
 import {canTarget,playerView,updateVision} from '../src/visibility.js'
 import {recordFrom,recordOrder,replay,checksum} from '../src/replay.js'
 import {refund} from '../web/construction.js'
@@ -201,4 +201,50 @@ test('crews sharing one approach spread at walking speed without changing older 
     }
     assert.equal(checksum(replay(data,game.tick)),checksum(game))
   }
+})
+
+test('Rust crew rules handle farm handoff, metallurgy repair and pending queue edits',()=>{
+  const farm={id:77,type:'farm',hp:98,maxHp:100,buildTotal:60,completedHp:98,buildLeft:2,metalShift:5}
+  const crew=[
+    {order:{type:'build',target:77,elapsed:1,first:null,pending:[88,99]}},
+    {order:{type:'build',target:77,elapsed:1,first:null}},
+    {order:{type:'build',target:77,elapsed:0}}
+  ]
+  construct(farm,crew)
+  assert.equal(farm.hp,100)
+  assert.equal(farm.buildLeft,0)
+  assert.equal('completedHp' in farm,false)
+  assert.equal('metalShift' in farm,false)
+  assert.deepEqual(crew[0].order,{type:'build',target:88,pending:[99]})
+  assert.deepEqual(crew[1].order,{type:'gather',target:77})
+  assert.equal(crew[2].order,null)
+
+  // Scythian metallurgy covers iron repair cost from gold stock and cancels on shortfall.
+  const wonder={type:'ishtar',hp:3450,maxHp:3500}
+  const player={food:0,wood:10,stone:10,gold:10,iron:0,metallurgy:1}
+  const cost={wood:500,stone:500,iron:500}
+  const repairers=[{hp:65,order:{type:'repair',elapsed:1}},{hp:65,order:{type:'repair',elapsed:0}}]
+  repair(wonder,repairers,player,cost)
+  assert.equal(wonder.hp,3477)
+  assert.deepEqual({wood:player.wood,stone:player.stone,gold:player.gold,iron:player.iron},{wood:7,stone:7,gold:7,iron:0})
+  assert.equal(repairers[0].order.elapsed,0)
+  assert.equal(repairers[1].order.elapsed,1)
+  player.gold=2
+  repair(wonder,[{hp:65,order:{type:'repair',elapsed:1}}],player,cost)
+  assert.equal(wonder.hp,3477)
+  assert.equal(player.gold,2)
+
+  // Re-scheduling deduplicates without dropping other targets; removing a pending site keeps work timers.
+  const worker={order:null}
+  schedule(worker,10,false)
+  schedule(worker,20,true)
+  schedule(worker,30,true)
+  schedule(worker,20,false)
+  assert.deepEqual(worker.order,{type:'build',target:20,pending:[10,30]})
+  worker.order.elapsed=1
+  worker.order.first=34
+  const stubSite={id:10,owner:0,type:'barracks',hp:1,buildLeft:0}
+  const stubGame={players:[{wood:0}],entities:[stubSite,worker],forts:4}
+  removeSite(stubGame,stubSite)
+  assert.deepEqual(worker.order,{type:'build',target:20,elapsed:1,first:34,pending:[30]})
 })
