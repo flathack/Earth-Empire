@@ -55,3 +55,44 @@ test('fortification progress reveals period accents and banner only near complet
   assert.equal(accents.visible,true)
   assert.equal(banner.visible,true)
 })
+
+test('all four gates clear moving archers on horseback, chariots and elephants',async()=>{
+  const {mountedFigure,mountedUnits}=await import('../web/mounts.js')
+  const {pose,detail}=await import('../web/people.js')
+  const point=new T.Vector3(),span=new T.Box3()
+  for(const unit of mountedUnits){
+    const rider=mountedFigure(unit,0x4398cc,0)
+    for(let i=0;i<36;i++){
+      detail(rider,[7,38,64][i%3])
+      pose(rider,{id:0},i*40,i!==0,()=>0)
+      rider.updateMatrixWorld(true)
+      // Box3.setFromObject also includes hidden gear and unused detail levels.
+      rider.traverseVisible(mesh=>{
+        if(!mesh.isMesh)return
+        for(let j=0;j<mesh.geometry.attributes.position.count;j++){
+          mesh.getVertexPosition(j,point)
+          span.expandByPoint(point.applyMatrix4(mesh.matrixWorld))
+        }
+      })
+    }
+  }
+  assert.ok(span.max.y>3.85&&span.max.x>.7)
+  const margin=.08
+  for(const epoch of [3,6,9,12]){
+    const gate=fortModel('gate',0x4398cc,epoch)
+    gate.updateMatrixWorld()
+    for(const side of [-1,1]){
+      const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-side))
+      for(const x of [span.min.x-margin,0,span.max.x+margin]){
+        for(let y=.02;y<=span.max.y+margin;y+=.08){
+          ray.ray.origin.set(x,y,side*2)
+          assert.equal(ray.intersectObject(gate).length,0,[epoch,x,y].join('/'))
+        }
+      }
+    }
+    for(const kind of ['wall','gate','tower']){
+      const model=fortModel(kind,0x4398cc,epoch)
+      assert.ok(model.userData.barHeight>new T.Box3().setFromObject(model,true).max.y)
+    }
+  }
+})

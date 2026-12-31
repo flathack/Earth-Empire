@@ -198,7 +198,7 @@ export async function view(canvas,map,onRecovered,measure){
       const {x,y,z}=node.position
       const width=(isDepot(e.type)||largeHall(e.type)?3.2:1.55)*scale
       const ratio=e.hp/e.maxHp
-      bar.position.set(x,y+(isWonder(e.type)?7:e.type==='airfield'?5.8:isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:figureTypes.has(e.type)?(node.userData.rider?3.5:2.22):2.1),z)
+      bar.position.set(x,y+(node.userData.barHeight??(isWonder(e.type)?7:e.type==='airfield'?5.8:isDepot(e.type)?5.4:largeHall(e.type)||e.type==='house'?4.1:figureTypes.has(e.type)?(node.userData.rider?3.5:2.22):2.1)),z)
       bar.scale.set(width,.16*scale,1)
       bar.updateMatrix()
       health.setMatrixAt(i,bar.matrix);health.setColorAt(i++,tint.set(0x171d1c))

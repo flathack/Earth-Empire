@@ -5,6 +5,9 @@ import {kernel} from './kernel.js'
 import {finish} from './house.js'
 import {epochStyle} from './epoch-style.js'
 
+// Raise the battlements without stretching flags, trim or metre-based UVs.
+const rise={wall:1.84,gate:2.59,tower:2.30}
+const spring=3.79,opening=.94,outer=1.19
 const stonework=new Map(),livery=new Map(),accents=new Map()
 let limestone
 const iron=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.48})
@@ -76,23 +79,26 @@ function masonry(kind,style){
   const stone=()=>palette[Math.floor(variation()*palette.length)]
   // Recessed mortar bed behind the staggered blocks. The taper is confined
   // to the tower so adjacent wall sections remain joined at the coping.
-  function courses(x,width,depth,rows,tower=false){
+  function courses(x,width,depth,rows,height,tower=false){
+    // A continuous core on straight walls leaves the triangle budget for bevels.
+    const pitch=height/rows
+    if(!tower)block(x,0,0,width-.06,height,depth-.06,dark)
     for(let i=0;i<rows;i++){
-      const y=i*.23,w=width-(tower?i*.015:0),d=depth-(tower?i*.015:0)
-      block(x,y,0,w-.06,.23,d-.06,dark)
-      const count=w<1?1:3+i%2
+      const y=i*pitch,taper=tower?.165*i/(rows-1):0,w=width-taper,d=depth-taper
+      if(tower)block(x,y,0,w-.06,pitch,d-.06,dark)
+      const count=w<1||!i?1:2+i%2
       let left=-w/2
       for(let k=0;k<count;k++){
         const right=k===count-1?w/2:w*((k+1)/count-.5)+(variation()-.5)*.23
-        block(x+(left+right)/2,y+.003,0,right-left-.008,.224,d+.018*variation(),stone(),.013)
+        block(x+(left+right)/2,y+.003,0,right-left-.008,pitch-.006,d+.018*variation(),stone(),.013)
         left=right
       }
       if(tower)for(const side of [-1,1]){
-        const count=3+i%2
+        const count=2+i%2
         for(let j=0;j<count;j++){
-          const slit=i>=7&&i<=9&&j===1
+          const slit=y>=3.55&&y<4.64&&j===1
           const size=(d-.08)/count
-          block(x+side*(w/2+.009),y+.003,(j-(count-1)/2)*size,.047,.224,size-.009,slit?dark:stone(),.012)
+          block(x+side*(w/2+.009),y+.003,(j-(count-1)/2)*size,.047,pitch-.006,size-.009,slit?dark:stone(),.012)
         }
       }
     }
@@ -102,21 +108,21 @@ function masonry(kind,style){
     block(x,y+.29,z,w+.048,.065,d+.044,cap,.013)
   }
   if(kind==='wall'){
-    courses(0,1.81,1.01,5)
-    block(0,1.15,0,1.82,.095,1.11,cap,.018)
-    for(const x of [-.47,.47])for(const s of [-1,1])merlon(x,1.245,s*.385,.44,.28)
+    courses(0,1.81,1.01,8,1.15+rise.wall)
+    block(0,1.15+rise.wall,0,1.82,.095,1.11,cap,.018)
+    for(const x of [-.47,.47])for(const s of [-1,1])merlon(x,1.245+rise.wall,s*.385,.44,.28)
   }else if(kind==='gate'){
     for(const s of [-1,1]){
-      courses(s*1.03,.72,.92,10)
-      block(s*1.03,0,0,.83,.18,1.03,dark,.02)
-      block(s*1.03,1.32,0,.82,.13,1.04,cap,.02)
+      courses(s*1.17,.46,.92,14,spring+1.1)
+      block(s*1.17,0,0,.55,.18,1.03,dark,.02)
+      block(s*1.17,spring-.13,0,.54,.13,1.04,cap,.02)
     }
     // A genuine through arch, with a projecting centre stone.
     for(let j=0;j<13;j++){
       const a=j*Math.PI/13+.004,b=(j+1)*Math.PI/13-.004
       const depth=j===6?.54:.49
-      const point=(angle,r,z)=>[Math.cos(angle)*r,1.43+Math.sin(angle)*r,z]
-      const rim=z=>[point(a,.66,z),point(a,.97,z),point(b,.97,z),point(b,.66,z)]
+      const point=(angle,r,z)=>[Math.cos(angle)*r,spring+Math.sin(angle)*r,z]
+      const rim=z=>[point(a,opening,z),point(a,outer,z),point(b,outer,z),point(b,opening,z)]
       const front=rim(depth),back=rim(-depth),c=j===6?0xdfc79c:stone()
       face(front,c)
       face(back.slice().reverse(),c)
@@ -127,28 +133,28 @@ function masonry(kind,style){
     }
     // Fill the haunches above the curve without blocking the passage.
     for(let j=0;j<12;j++){
-      const x=-.66+.11*j,h=1.43+Math.sqrt(.96**2-(x+.055)**2)
-      block(x+.055,h-.035,0,.111,2.44-h,.86,stone())
+      const x=opening*((j+.5)/6-1),h=spring+Math.sqrt(outer**2-x*x)
+      block(x,h-.09,0,opening/6+.001,spring+1.30-h,.86,stone())
     }
-    block(0,2.39,0,2.88,.14,1.08,cap,.018)
-    for(const x of [-1.17,-.39,.39,1.17])merlon(x,2.53,0,.38,.84)
+    block(0,2.39+rise.gate,0,2.88,.14,1.08,cap,.018)
+    for(const x of [-1.17,-.39,.39,1.17])merlon(x,2.53+rise.gate,0,.38,.84)
   }else{
-    courses(0,1.92,1.92,12,true)
+    courses(0,1.92,1.92,14,2.76+rise.tower,true)
     block(0,0,0,2.04,.21,2.04,0x89765a,.027)
     for(const s of [-1,1]){
       for(const x of [-.67,0,.67]){
-        block(x,2.49,s*.9,.2,.29,.26,stone(),.018)
-        block(s*.9,2.49,x,.26,.29,.2,stone(),.018)
+        block(x,2.49+rise.tower,s*.9,.2,.29,.26,stone(),.018)
+        block(s*.9,2.49+rise.tower,x,.26,.29,.2,stone(),.018)
       }
-      for(const x of [-.19,.19])block(x,1.58,s*.926,.23,.69,.12,cap,.015)
-      block(0,1.61,s*.924,.155,.61,.039,0x1d1b18)
-      for(const y of [1.5,2.25])block(0,y,s*.93,.7,.1,.16,stone(),.015)
+      for(const x of [-.19,.19])block(x,1.58+rise.tower,s*.926,.23,.69,.12,cap,.015)
+      block(0,1.61+rise.tower,s*.924,.155,.61,.039,0x1d1b18)
+      for(const y of [1.5+rise.tower,2.25+rise.tower])block(0,y,s*.93,.7,.1,.16,stone(),.015)
     }
-    block(0,2.74,0,2.15,.15,2.15,cap,.02)
-    block(0,2.89,0,2.05,.08,2.05,dark)
+    block(0,2.74+rise.tower,0,2.15,.15,2.15,cap,.02)
+    block(0,2.89+rise.tower,0,2.05,.08,2.05,dark)
     for(const s of [-1,1]){
-      for(const x of [-.81,0,.81])merlon(x,2.97,s*.81,.38,.38)
-      merlon(s*.81,2.97,0,.38,.38)
+      for(const x of [-.81,0,.81])merlon(x,2.97+rise.tower,s*.81,.38,.38)
+      merlon(s*.81,2.97+rise.tower,0,.38,.38)
     }
   }
   return mesh(material(style))
@@ -168,7 +174,7 @@ function banner(kind,team){
     }
   }
   for(const s of [-1,1]){
-    const x=kind==='gate'?s*1.04:s*.95,z=kind==='gate'?s*.485:0
+    const x=kind==='gate'?s*1.17:s*.95,z=kind==='gate'?s*.485:0
     const cloth=(u,v)=>kind==='gate'?[x+s*u,2.21-v,z+s*(.06+.024*Math.cos(u*26))]:
       [x+s*(.06+.024*Math.cos(u*26)),2.42-v,-s*u]
     for(let i=-5;i<5;i++){
@@ -179,7 +185,9 @@ function banner(kind,team){
     face([cloth(0,.51),cloth(.117,.33),cloth(0,.15),cloth(-.117,.33)].map(([a,b,c])=>
       [a+(kind==='gate'?0:s*.018),b,c+(kind==='gate'?s*.018:0)]),gold)
   }
-  return mesh(finish('wood'))
+  const flag=mesh(finish('wood'))
+  flag.geometry.translate(0,rise[kind],0)
+  return flag
 }
 
 function epochAccents(kind,style){
@@ -194,11 +202,12 @@ function epochAccents(kind,style){
       for(const s of [-1,1])block(s*.55,1.25,-.44,.24,.14,.2,wood,.012)
     }else if(kind==='gate'){
       block(0,2.2,0,2.74,.11,1.0,wood,.015)
-      for(const s of [-1,1])block(s*1.03,2.03,0,.88,.09,1.05,wood,.012)
+      for(const s of [-1,1])block(s*1.17,2.03,0,.53,.09,1.05,wood,.012)
     }else{
       block(0,2.82,0,2.15,.12,2.15,wood,.015)
     }
     const meshNode=mesh(finish('wood'))
+    meshNode.geometry.translate(0,rise[kind],0)
     accents.set(key,meshNode)
     return meshNode
   }
@@ -208,7 +217,7 @@ function epochAccents(kind,style){
     else for(const s of [-1,1])block(s*.88,1.34,0,.11,.26,1.06,metal,.015)
   }else if(kind==='gate'){
     if(index===2){
-      for(const s of [-1,1])for(const y of [.55,1.15,2.0])block(s*1.03,y,0,.78,.1,1.02,metal,.012)
+      for(const s of [-1,1])for(const y of [.55,1.15,2.0])block(s*1.17,y,0,.51,.1,1.02,metal,.012)
       block(0,2.39,0,2.93,.09,1.12,metal,.012)
     }else for(const s of [-1,1])block(s*1.36,2.3,0,.22,.58,.86,metal,.018)
   }else if(index===2){
@@ -219,6 +228,7 @@ function epochAccents(kind,style){
     block(0,5.36,0,.42,.09,.42,0xd06a45,.02)
   }
   const meshNode=mesh(iron)
+  meshNode.geometry.translate(0,rise[kind],0)
   accents.set(key,meshNode)
   return meshNode
 }
@@ -231,6 +241,7 @@ export function fortModel(kind,team,epoch=3){
   const wall=stonework.get(cacheKey).clone()
   wall.name='fort-masonry'
   root.add(wall)
+  root.userData.barHeight=({wall:1.88,gate:3.18,tower:5.72})[kind]+rise[kind]
   const accent=epochAccents(kind,style)
   if(accent){
     const trim=accent.clone()

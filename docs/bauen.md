@@ -28,6 +28,14 @@ Beide Endpunkte eines Mauerzugs bleiben frei. Bei 1 bis 48 Metern verteilt der [
 
 Fertige Tore lassen eigene und gegenseitig verbündete Fußtruppen passieren. Feinde müssen den Weg außen herum nehmen oder eine Bresche schlagen. Der Turm fügt der nächsten feindlichen Fußtruppe im Umkreis von neun Metern alle zehn Schritte 12 Schadenspunkte zu. Bei gleicher Entfernung entscheidet die kleinere Objektkennung. Das [Ischtar-Tor](wunder-effekte.md) erhöht die maximalen Trefferpunkte fertiger Befestigungen um 50 Prozent, im Turniermodus um 100 Prozent. Der Verlust der letzten Kopie hebt die Verstärkung wieder auf.
 
+### Durchfahrt und Größenvergleich
+
+Im [alten Tor](bilder/befestigungen/massstab-alt.jpg) ragte der Reiter in den Schlussstein. Der [neue Torbogen](bilder/befestigungen/massstab-neu.jpg) ist in der Mitte rund 4,72 m hoch. Die engste Stelle zwischen den Sockeln ist 1,79 m breit. Die Mauer reicht bis 3,44 m, die Turmzinnen bis 5,63 m. Fahnen, Beschläge und Schießscharten behalten ihre Größe. Die zusätzlichen Steinlagen liegen innerhalb der bisherigen Dreiecksbudgets.
+
+Der [Durchfahrtstest](../tests/fort-epochs.test.js) vermisst die sichtbaren Teile von Streitwagen-, Reiter- und Elefantenbogenschützen in 36 Posen über drei Detailstufen. Er prüft für vier Baustile von beiden Seiten, ob die Mitte und beide Außenkanten mit acht Zentimetern Reserve frei sind. Das gilt für die mittige Durchfahrt auf ebenem Grund. Die Simulation behält ihre bisherigen Regeln für Verbündete und Gegner. Bei seitlich versetztem Anmarsch können Figuren weiterhin die Pfeiler streifen.
+
+Für die Aufnahmen nach dem Start des Servers `SCALE_FORT=1 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` ausführen. In Chromium 151 mit Vulkan auf der RTX 5070 Ti bei 1920 × 1080 erreichte die Szene über je 60 Bildintervalle in der Übersicht vorher und nachher 56 FPS, in der näheren Ansicht 60 und 61 FPS. Während paralleler Tests fiel die nähere Ansicht einmal auf 44 FPS.
+
 ### Freie Maueranschlüsse
 
 Torbögen, Mauerköpfe und Steinlagen folgen der Richtung des Mauerzugs. Die Achse ergibt sich zuerst aus benachbarten Mauerstücken. Steht ein einzelnes Stück direkt an einem eigenen Tor oder Turm, kann es auch nach einem Wiederbeitritt dessen Richtung aus den beiden Mittelpunkten bestimmen. Ohne Nachbarn bleibt die letzte bekannte Richtung im laufenden Client erhalten. Sie wird nicht gespeichert.
