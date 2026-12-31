@@ -8,7 +8,13 @@ import {playerView,updateVision} from '../src/visibility.js'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const field=!!process.env.SCALE_FIELD,fort=!!process.env.SCALE_FORT
 const yard=Number(process.env.SCALE_YARD||0)
+const care=Number(process.env.SCALE_CARE||0)
 const scenes={
+  care:{
+    epoch:care,center:13.45,distances:[33,18],suffix:'-care-'+care,
+    positions:[[-20.65,13.55],[-19.35,13.4],[-16.35,14.04],[-14.8,13.67]],
+    buildings:[[300,'hospital',-20.25,12],[301,'temple',-15.75,12]]
+  },
   yard:{
     epoch:yard,center:12.9,distances:[34,16],suffix:'-yard-'+yard,
     positions:[[-21.45,13.55],[-18.5,13.9],[-16,13.95],[-14.3,13.52]],
@@ -31,8 +37,8 @@ const scenes={
     buildings:[[300,'house',-18,12],[301,'barracks',-23,12],[302,'archery',-14,12]]
   }
 }
-assert.ok([field,fort,yard].filter(Boolean).length<=1)
-const {epoch,center,distances,suffix,positions,buildings}=yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
+assert.ok([field,fort,yard,care].filter(Boolean).length<=1)
+const {epoch,center,distances,suffix,positions,buildings}=care?scenes.care:yard?scenes.yard:fort?scenes.fort:field?scenes.field:scenes.village
 const dir='build/scale-'+new URL(origin).port+suffix
 await mkdir(dir,{recursive:true})
 const game=createGame(2,{profile:'AoC',startEpoch:epoch})

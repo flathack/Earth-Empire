@@ -5,6 +5,7 @@ import {templeModel} from '../web/temple.js'
 import {hospitalModel} from '../web/hospital.js'
 import {universityModel} from '../web/university.js'
 import {footprint} from '../web/construction.js'
+import {constructionDepth,cameraPitch} from '../web/camera.js'
 
 function digest(model){
   model.updateMatrixWorld(true)
@@ -94,3 +95,33 @@ test('university keeps construction phases and team cloth in each style',()=>{
     assert.equal(model.getObjectByName('cloth').material.color.getHex(),0x4398cc)
   }
 })
+
+for(const [type,floor,doorZ] of [['hospital',.26,-.91],['temple',.45,.97]]){
+  test(type+' has adult headroom from the steps to the door in all four styles',()=>{
+    for(const epoch of [3,6,9,12]){
+      const model=builders[type].make(0x4398cc,epoch)
+      model.updateMatrixWorld(true)
+      const bounds=new T.Box3().setFromObject(model,true)
+      assert.ok(bounds.max.y<=constructionDepth(type))
+      const pitch=cameraPitch({x:0,z:0},11,0,1,[{type,x:0,z:7}])
+      assert.ok(Math.tan(pitch)*5>bounds.max.y)
+      // Shoot along the aisle. Posts, headers and hanging cloth must not
+      // obstruct an adult before the panels, fittings or door handles.
+      for(let i=-5;i<=5;i++)for(let j=0;j<=21;j++){
+        const origin=new T.Vector3(i*.09,floor+.025+j*.1,2.1)
+        const ray=new T.Raycaster(origin,new T.Vector3(0,0,-1))
+        const hit=ray.intersectObject(model)[0]
+        assert.equal(hit?.object.name,type+'-wood')
+        assert.ok(Math.abs(hit.point.z-doorZ)<.08,JSON.stringify(hit.point))
+      }
+      if(type==='hospital')for(const side of [-1,1]){
+        for(const x of [-.31,0,.31])for(let i=0;i<=19;i++){
+          const ray=new T.Raycaster(new T.Vector3(side*.915+x,1.1,-.87+i*.1),new T.Vector3(0,-1,0))
+          const hit=ray.intersectObject(model)[0]
+          assert.equal(hit?.object.name,'hospital-reed')
+          assert.ok(hit.point.y>.8&&hit.point.y<.91)
+        }
+      }
+    }
+  })
+}

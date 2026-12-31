@@ -21,7 +21,7 @@ import {sightOutline} from './sight.js'
 import {kernel} from './kernel.js'
 import {surfaceHit,hillPitch,reliefChart} from './map-view.js'
 import {isBuilding,sightBonus,sightRadius} from './building-stats.js'
-import {cameraPitch,plainsYaw} from './camera.js'
+import {cameraPitch,plainsYaw,constructionDepth} from './camera.js'
 import {marchView} from './march-view.js'
 import {moraleView} from './morale-view.js'
 import {wonderProgress} from './wonder-models.js'
@@ -482,7 +482,7 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
         mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
-        if(e.type==='barracks'||e.type==='archery')mark.scale.setScalar(footprint(e))
+        if(e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple')mark.scale.setScalar(footprint(e))
         if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
         if(e.type==='tree'||minerals.has(e.type)){
@@ -592,7 +592,7 @@ export async function view(canvas,map,onRecovered,measure){
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
-          child.position.y=child.userData.baseHeight-(e.buildLeft?3.25*e.buildLeft/e.buildTotal:0)
+          child.position.y=child.userData.baseHeight-(e.buildLeft?constructionDepth(e.type)*e.buildLeft/e.buildTotal:0)
         }
       }else if(e.buildLeft!=null){
         const hall=node.children[0]

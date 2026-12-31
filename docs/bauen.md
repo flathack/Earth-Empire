@@ -207,8 +207,14 @@ Eine Welteinheit entspricht einem Meter. Auf der [Vergleichsaufnahme vor der Än
 | Wohnhaus, drei Varianten in vier Baustilen | Türblatt 0,83 m breit und 2,02 m hoch |
 | Stadtzentrum, Kaserne und Schießplatz | Unterkante des Querbalkens über 2,10 m, freie Breite mindestens 0,90 m |
 | [Flugplatz](bilder/massstab-hangar.jpg), beide Baustile | Turmtür 0,88 × 2,06 m, Hangarschiene rund 2,49 m über dem Boden |
+| [Hospital](bilder/heilung-nachher.jpg), vier Baustile | Tür 0,98 × 2,15 m, Matratzen 0,65 × 1,96 m |
+| [Tempel](bilder/heilung-nachher.jpg), vier Baustile | Portal 0,96 × 2,20 m, mindestens 0,90 m freier Zugang zwischen den Säulen |
 
 Die [Übersicht](bilder/massstab-siedlung.jpg) und die Nahaufnahmen stammen aus einer festen Testszene im Spielrenderer. Mit `EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` nachstellen, für den Flugplatz zusätzlich `SCALE_FIELD=1` setzen. Chromium 151 erreichte auf einer RTX 5070 Ti mit Vulkan bei 1920 × 1080 in der Wohnhausszene rund 60 FPS über je 60 Bildintervalle.
+
+**Hospital und Tempel** im Vergleich mit vier Bürgern in [Nahansicht vorher](bilder/heilung-vorher.jpg), [Nahansicht nachher](bilder/heilung-nachher.jpg) und [Strategieansicht](bilder/heilung-uebersicht.jpg). Die Türen waren ursprünglich 1,39 und 1,20 m hoch. Die Rückwand des Hospitals sitzt jetzt hinter zwei längs ausgerichteten Betten. Die vorderen Tempelsäulen stehen weiter auseinander. Die Auswahlringe und runden Sockel auf Zufallskarten halten den Bauradius von 2 m ein. Die Türen sind geschlossene Modelle. Einheiten betreten keine Innenräume.
+
+Mit `SCALE_CARE=3 EARTH_URL=http://127.0.0.1:8081 node tests/settlement-scale.mjs` im Docker-Test nachstellen. Für die anderen Baustile 6, 9 oder 12 einsetzen. [Geometrietests](../tests/public-epochs.test.js) prüfen per Strahlabfrage den Platz bis zur Tür, beide Liegeflächen und die freie Sicht der Kamera. Der [Geländetest](../tests/generated-match.test.js) vergleicht alle Fundamentteile in Vorschau und fertiger Ansicht am Hang. Chromium 151 erreichte auf einer RTX 5070 Ti mit Vulkan in Full HD über je 60 Bildintervalle zwischen 57 und 61 FPS in dieser kleinen Vergleichsszene. Bei parallelen Testläufen sank die Bildrate zeitweise auf 13 FPS.
 
 **Neue Zufallskarten** starten im Raumdialog mit 2.048 m Kantenlänge. Die 4,19 km² umfassen auch Wasser und unbebaubares Gelände. Die acht kleineren Größen behalten ihre Kennungen. Bestehende Spielstände und die kleine Flusskarte behalten ihre Abmessungen. Die Wegsuche adressiert jetzt bis zu 1.048.576 Knoten eindeutig. Der Generator prüft nur benachbarte Flächen auf zu nahe Rohstoffvorkommen. Diese Suchzellen beeinflussen die freie Bauplatzwahl nicht.
 

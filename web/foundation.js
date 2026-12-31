@@ -41,11 +41,14 @@ export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3
 
 const block=new T.BoxGeometry()
 block.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(block.attributes.position.count*3).fill(1),3))
+const plinth=new T.CylinderGeometry(1,1,1,32)
+plinth.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(plinth.attributes.position.count*3).fill(1),3))
 const transform=new T.Object3D(),tint=new T.Color()
 export function supports(type,preview,aviation){
   const extended=type==='airfield'&&aviation>=2
   const dock=isShoreBuilding(type)
-  const mesh=new T.InstancedMesh(block,preview??finish(dock?'wood':'clay'),dock?36:96)
+  const round=type==='temple'||type==='hospital'
+  const mesh=new T.InstancedMesh(round?plinth:block,preview??finish(dock?'wood':'clay'),dock?36:96)
   mesh.name='ground-support'
   mesh.count=0
   mesh.castShadow=mesh.receiveShadow=!preview
@@ -60,6 +63,16 @@ export function supports(type,preview,aviation){
   }
   function masonry({side:r,level,bottom,ground}){
     const depth=level-bottom
+    if(round){
+      // Cylinder scales are radii. Keep every course inside the build circle.
+      const rows=Math.min(8,Math.ceil(depth/.33)),h=depth/rows
+      for(let i=0;i<rows;i++){
+        const radius=r-(i%2?.055:.035)
+        beam(0,-(i+.5)*h,0,radius,h,radius,i%2?0x827766:0x998770)
+      }
+      beam(0,-.04,0,r,.082,r,0xa89b80)
+      return
+    }
     beam(0,-depth/2,0,2*r-.07,depth,2*r-.07,0x645949)
     // Offset the joints between courses. One instanced draw per building.
     const rows=Math.min(3,Math.ceil(depth/.33)),h=depth/rows

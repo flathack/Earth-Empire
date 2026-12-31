@@ -28,35 +28,47 @@ function ward(team,style=0){
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     parts[kind].push(geo.index?geo.toNonIndexed():geo)
   }
+  // Translate the entire roof assembly, including its vents and chimney.
+  function roof(x,y,z,...args){block(x,y+.76,z,...args)}
   function block(x,y,z,w,h,d,c,kind='wood',slope=0){
     add(kind,new T.BoxGeometry(w,h,d).rotateX(slope),c,x,y,z)
   }
   block(0,.1,0,2.8,.32,2.36,stone,'clay')
   block(0,.17,1.24,1.07,.19,.31,stone,'clay')
-  block(0,1.04,-.48,2.53,1.58,1.24,lime,'clay')
-  for(const x of [-1.25,-.42,.42,1.25]){
-    for(const z of [-1.06,.17,1.07])block(x,1.05,z,.096,1.66,.102,ash)
-    block(x,1.82,0,.102,.105,2.34,ash)
+  // Keep the 2 m plot. Move the rear wall behind two full-length beds.
+  block(0,1.44,-1.035,2.53,2.36,.15,lime,'clay')
+  for(const x of [-1.29,-.54,.54,1.29]){
+    for(const z of [-1.06,1.1])block(x,1.44,z,.096,2.36,.102,ash)
+    block(x,2.58,0,.102,.105,2.34,ash)
   }
-  block(0,1.82,1.07,2.71,.12,.126,ash)
-  block(0,.94,.158,.64,1.39,.06,dark)
+  block(0,2.58,1.1,2.71,.12,.126,ash)
+  block(0,1.335,-.94,.98,2.15,.06,dark)
+  block(0,2.465,-.91,1.16,.11,.11,ash)
   for(const side of [-1,1]){
-    const x=side*.84
-    block(x,1.23,.154,.53,.52,.06,shutter)
-    for(let j=-2;j<=2;j++)block(x+j*.09,1.23,.19,.026,.55,.031,ash)
-    // Raised wooden cot, linen roll and narrow dyed coverlet.
-    for(const dx of [-.23,.23])for(const z of [.34,.96])block(x+dx,.41,z,.05,.32,.05,ash)
-    block(x,.55,.65,.56,.07,.74,ash)
-    block(x,.64,.65,.51,.115,.71,linen,'reed')
-    block(x,.724,.39,.39,.07,.135,linen,'reed')
-    block(x,.694,.84,.53,.06,.22,team,'reed')
+    const x=side*.915
+    block(side*.52,1.335,-.91,.06,2.15,.11,ash)
+    block(side*.246,1.335,-.905,.475,2.13,.02,shutter)
+    for(const y of [.53,2.11])block(side*.25,y,-.887,.46,.064,.02,ash)
+    block(side*.065,1.27,-.864,.036,.16,.03,metal)
+    block(x,1.72,-.95,.53,.78,.06,shutter)
+    for(let j=-2;j<=2;j++)block(x+j*.09,1.72,-.91,.026,.81,.031,ash)
+    block(x,1.31,-.9,.61,.065,.16,stone,'clay')
+    // Side screens shade the beds, leaving a clear aisle to the doors.
+    block(side*1.29,1.44,.04,.096,2.36,.102,ash)
+    block(side*1.29,.765,.04,.085,1.01,2.05,lime,'clay')
+    for(const y of [1.29,2.21])block(side*1.29,y,.04,.11,.085,2.12,ash)
+    for(const dx of [-.29,.29])for(const z of [-.81,.97])block(x+dx,.46,z,.05,.4,.05,ash)
+    block(x,.66,.08,.68,.07,2,ash)
+    block(x,.75,.08,.65,.115,1.96,linen,'reed')
+    block(x,.85,-.71,.49,.09,.28,linen,'reed')
+    block(x,.821,.64,.66,.065,.69,team,'reed')
     if(style!==3)for(let j=0;j<7;j++){
       const z=side*(.107+.181*j),y=2.44-.47*Math.abs(z)
-      block(0,y,z,2.91,.067,.256,j%2?roofA:roofB,'clay',side*.46)
+      roof(0,y,z,2.91,.067,.256,j%2?roofA:roofB,'clay',side*.46)
     }
     if(style!==3){
-      for(const dx of [-.17,.17])block(dx,2.54,side*.13,.045,.27,.045,ash)
-      block(0,2.69,.13*side,.66,.05,.34,team,'wood',side*.59)
+      for(const dx of [-.17,.17])roof(dx,2.54,side*.13,.045,.27,.045,ash)
+      roof(0,2.69,.13*side,.66,.05,.34,team,'wood',side*.59)
     }
     for(let j=0;j<4;j++){
       const z=-.64+j*.36
@@ -77,31 +89,31 @@ function ward(team,style=0){
         block(side*1.34,1.59,z,.2,.12,.22,stone,'clay')
       }
     }
-    block(-.82,2.45,-.86,.36,1.15,.36,stone,'clay')
-    block(-.82,3.07,-.86,.44,.11,.44,roofA,'clay')
-    block(-.82,3.15,-.86,.26,.08,.26,dark,'clay')
+    roof(-.82,2.45,-.86,.36,1.15,.36,stone,'clay')
+    roof(-.82,3.07,-.86,.44,.11,.44,roofA,'clay')
+    roof(-.82,3.15,-.86,.26,.08,.26,dark,'clay')
   }else if(style===2){
     // Brick chimney, iron bands and two roof ventilators.
-    block(.82,2.85,-.86,.38,1.75,.38,accent,'clay')
-    for(const y of [2.58,3.02,3.46])block(.82,y,-.86,.43,.055,.43,metal,'clay')
-    block(.82,3.77,-.86,.46,.12,.46,metal,'clay')
-    block(.82,3.86,-.86,.3,.07,.3,dark,'clay')
+    roof(.82,2.85,-.86,.38,1.75,.38,accent,'clay')
+    for(const y of [2.58,3.02,3.46])roof(.82,y,-.86,.43,.055,.43,metal,'clay')
+    roof(.82,3.77,-.86,.46,.12,.46,metal,'clay')
+    roof(.82,3.86,-.86,.3,.07,.3,dark,'clay')
     for(const side of [-1,1]){
-      block(-.35,2.35,side*.42,.32,.18,.36,metal,'clay')
-      block(-.35,2.46,side*.42,.36,.045,.4,dark,'clay')
+      roof(-.35,2.35,side*.42,.32,.18,.36,metal,'clay')
+      roof(-.35,2.46,side*.42,.36,.045,.4,dark,'clay')
     }
   }else if(style===3){
     // Flat concrete roof with parapet, solar field and ventilation unit.
-    block(0,2.02,-.43,2.76,.16,1.56,stone,'clay')
+    roof(0,2.02,0,2.76,.16,2.42,stone,'clay')
     for(const side of [-1,1]){
-      block(side*1.34,2.21,-.43,.11,.2,1.56,lime,'clay')
-      block(0,2.21,-.43+side*.735,2.76,.2,.11,lime,'clay')
+      roof(side*1.34,2.21,0,.11,.2,2.42,lime,'clay')
+      roof(0,2.21,side*1.155,2.76,.2,.11,lime,'clay')
     }
-    add('wood',new T.BoxGeometry(1.16,.05,.64).rotateX(-.22),solar,-.32,2.35,-.38)
+    add('wood',new T.BoxGeometry(1.16,.05,.64).rotateX(-.22),solar,-.32,3.11,-.38)
     for(const dx of [-.38,0,.38])
-      add('wood',new T.BoxGeometry(.036,.026,.67).rotateX(-.22),metal,-.32+dx,2.387,-.38)
-    block(.72,2.24,-.38,.42,.28,.46,metal,'clay')
-    block(.72,2.39,-.38,.34,.025,.38,dark,'clay')
+      add('wood',new T.BoxGeometry(.036,.026,.67).rotateX(-.22),metal,-.32+dx,3.147,-.38)
+    roof(.72,2.24,-.38,.42,.28,.46,metal,'clay')
+    roof(.72,2.39,-.38,.34,.025,.38,dark,'clay')
   }
   for(const [kind,batch] of Object.entries(parts)){
     const mesh=new T.Mesh(mergeGeometries(batch),finish(kind))

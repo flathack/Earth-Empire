@@ -1,5 +1,5 @@
 import test from 'node:test'
-import {Group,MeshBasicMaterial} from 'three'
+import {Group,MeshBasicMaterial,Matrix4,Vector3} from 'three'
 import {checkSite} from '../web/construction.js'
 import {foundationPlan,supports} from '../web/foundation.js'
 import assert from 'node:assert/strict'
@@ -409,5 +409,34 @@ test('old and new continental saves replay their original runway revision',t=>{
     assert.equal(loaded.game.aviation,aviation)
     assert.equal(playerView(game,0,data.fog[0]).aviation,aviation)
     assert.deepEqual(replay(loaded.replay,game.tick),game)
+  }
+})
+
+test('hospital and temple foundations stay inside their build circle on slopes',()=>{
+  const {settings}=createGame(2,options)
+  const point={x:-56.281,z:10.107}
+  for(const kind of ['hospital','temple']){
+    const plan=foundationPlan(settings,kind,point.x,point.z)
+    const preview=supports(kind,new MeshBasicMaterial()),base=supports(kind)
+    for(const mesh of [preview,base]){
+      const node=new Group()
+      mesh.place(settings,node,point)
+      assert.equal(node.position.y,plan.level)
+      assert.ok(mesh.count>=2&&mesh.count<=mesh.instanceMatrix.count)
+      const matrix=new Matrix4(),pos=mesh.geometry.attributes.position
+      let min=Infinity,max=-Infinity
+      for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,matrix)
+        for(let v=0;v<pos.count;v++){
+          const p=new Vector3().fromBufferAttribute(pos,v).applyMatrix4(matrix)
+          assert.ok(Math.hypot(p.x,p.z)<=plan.side+1e-6)
+          min=Math.min(min,p.y)
+          max=Math.max(max,p.y)
+        }
+      }
+      assert.ok(Math.abs(plan.level+min-plan.bottom)<1e-5&&max>=0)
+    }
+    assert.equal(base.count,preview.count)
+    assert.deepEqual(base.instanceMatrix.array,preview.instanceMatrix.array)
   }
 })
