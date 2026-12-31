@@ -2851,11 +2851,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.715,
-      3.711,
-      3.737
+      2.86,
+      4.237,
+      3.26
     ],
-    "triangles": 14436
+    "triangles": 14784
   },
   {
     "id": "university-s1",
@@ -2882,11 +2882,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.715,
-      5.505,
-      3.737
+      2.86,
+      6.031,
+      3.26
     ],
-    "triangles": 14788
+    "triangles": 15136
   },
   {
     "id": "university-s2",
@@ -2913,11 +2913,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.715,
-      4.555,
-      3.737
+      2.86,
+      5.081,
+      3.26
     ],
-    "triangles": 14628
+    "triangles": 14976
   },
   {
     "id": "university-s3",
@@ -2944,11 +2944,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.64,
-      4.295,
-      3.652
+      2.856,
+      4.821,
+      3.194
     ],
-    "triangles": 7972
+    "triangles": 8320
   },
   {
     "id": "granary-s0",
