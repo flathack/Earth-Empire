@@ -2479,11 +2479,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.2,
-      1.023,
-      3.2
+      3.24,
+      1.02,
+      3.24
     ],
-    "triangles": 22240
+    "triangles": 20920
   },
   {
     "id": "farm-s1",
@@ -2510,11 +2510,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.2,
-      1.602,
-      3.2
+      3.24,
+      1.592,
+      3.24
     ],
-    "triangles": 22868
+    "triangles": 21596
   },
   {
     "id": "farm-s2",
@@ -2541,11 +2541,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.2,
-      2.302,
-      3.2
+      3.24,
+      2.842,
+      3.24
     ],
-    "triangles": 22952
+    "triangles": 21632
   },
   {
     "id": "farm-s3",
@@ -2572,11 +2572,11 @@
       "destroyed"
     ],
     "dimensions": [
-      3.2,
+      3.24,
       1.89,
-      3.2
+      3.24
     ],
-    "triangles": 22764
+    "triangles": 21444
   },
   {
     "id": "temple-s0",
@@ -2976,10 +2976,10 @@
     ],
     "dimensions": [
       3.215,
-      3.158,
+      4.198,
       3.204
     ],
-    "triangles": 6712
+    "triangles": 6860
   },
   {
     "id": "granary-s1",
@@ -3007,10 +3007,10 @@
     ],
     "dimensions": [
       3.215,
-      3.633,
+      4.673,
       3.204
     ],
-    "triangles": 7016
+    "triangles": 7164
   },
   {
     "id": "granary-s2",
@@ -3038,10 +3038,10 @@
     ],
     "dimensions": [
       3.215,
-      3.823,
+      4.863,
       3.204
     ],
-    "triangles": 7140
+    "triangles": 7352
   },
   {
     "id": "granary-s3",
@@ -3069,10 +3069,10 @@
     ],
     "dimensions": [
       3.04,
-      3.538,
-      3.108
+      4.555,
+      3.074
     ],
-    "triangles": 2580
+    "triangles": 2728
   },
   {
     "id": "town-s0",

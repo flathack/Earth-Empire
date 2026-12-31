@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {runwayDimensions} from '../../web/construction.js'
+import {footprint,runwayDimensions} from '../../web/construction.js'
 import {liveModels} from './model-list.mjs'
 import {parts} from './model-parts.mjs'
 import {extras} from './model-extras.js'
@@ -18,6 +18,13 @@ const status=(mode,r)=>mode==='needs'?(r.group==='Szenarien'?'Optional · Entwur
   r.aviation===1?'Vorhanden · Altspielstand':r.id.startsWith('hero-')?'Vorhanden · Truppenmodell':'Vorhanden'
 const purpose=r=>{
   if(r.glb)return ''
+  if(r.base==='granary'||r.base==='farm'){
+    const radius=footprint({type:r.base}).toLocaleString('de-DE')
+    const entry=r.base==='granary'?
+      'Tür nach +Z, lichte Maße 0,96 × 2,12 m. Zwei Stufen zu je 16 cm.'+(r.age===9?' Leiter seitlich anbringen.':''):
+      'Ernteplatz mit 0,70 m Radius frei halten. Durchgang entlang der Z-Achse mindestens 0,64 m breit. Pflanzen und Geräte seitlich anordnen.'
+    return 'Bauradius '+radius+' m ab dem Mittelpunkt. '+entry+' Bauphasen und beschädigte Teile getrennt liefern.'
+  }
   if(r.family==='airfield'){
     const model='Hangar mit beweglichen Toren und Kontrollturm. Ursprung am Baupunkt des Hangars. Hangarausfahrt nach +Z frei halten. '
     if(r.aviation===1)return model+'Nur für alte Spielstände der Version 1. Kurzes Rollfeld ohne separate Pistenkollision beibehalten.'

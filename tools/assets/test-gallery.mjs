@@ -25,6 +25,8 @@ try{
       ['live','Schiffe','hunter-',3,/Wasserlinie/],
       ['extras','Wracks','wreck-hunter-',3,/Wasserlinie/],
       ['live','Flugzeuge','fighter-',6,/Schwerpunkt/],
+      ['live','Gebäude','granary-s',4,/Bauradius 1,65 m.*0,96 × 2,12 m/],
+      ['live','Gebäude','farm-s',4,/Bauradius 1,65 m.*Ernteplatz.*0,64 m/],
     ]){
       await page.selectOption('#mode',mode)
       await page.selectOption('#group',group)
