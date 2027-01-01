@@ -5,6 +5,7 @@
 Mit einem oder mehreren Bürgern ein Gebäude auswählen. Die Vorschau zeigt einen voraussichtlich freien Platz grün und einen belegten Platz oder fehlende Rohstoffe rot. Sie berücksichtigt nur den eigenen Sichtstand. Der Server prüft den Ort und die Ausweichplätze der Einheiten beim Auftrag erneut.
 
 - **Linksklick** erteilt den Auftrag. Ein neuer Bau ohne Umschalttaste hat Vorrang. Anschließend kehren die Bürger zum vorherigen Bau zurück.
+- **Komma und Punkt** drehen die Vorschau um 15° nach links oder rechts. Bei Folgeaufträgen mit Umschalt bleibt die Ausrichtung erhalten. Ufergebäude richten sich am Wasser aus. Bei Mauerlinien und gezogenen Startbahnen bestimmt die Zugrichtung die Ausrichtung.
 - **Umschalt und Linksklick** fügt einen Standort hinten an und lässt die Vorschau aktiv. Esc oder Rechtsklick beendet die Platzierung.
 - **Rechtsklick mit Bürgern** auf eine eigene Baustelle nimmt den Bau wieder auf. Bei einem beschädigten fertigen Gebäude beginnt die Reparatur.
 - **Bau abbrechen** oder **Entf** entfernt die ausgewählte eigene Baustelle. Die Anzeige nennt die Rückzahlung beim letzten empfangenen Simulationsschritt. Bei weiterlaufender Arbeit kann der Betrag bis zum Eintreffen des Befehls sinken.

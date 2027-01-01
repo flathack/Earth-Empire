@@ -12,6 +12,11 @@ concurrency:
   group: verify-${{ github.event_name }}-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Existing integration fixtures use the accelerated clock. The reference
+# deployment gets a separate real-time test after the accelerated cases.
+env:
+  EARTH_PACE: standard
+
 permissions:
   contents: read
 jobs:
@@ -148,12 +153,19 @@ jobs:
       - run: node tests/atlas.mjs
       - run: node tests/multi-body-browser.mjs
       - run: node tests/map-economy.mjs
+      - run: node tests/globe-infantry.mjs
       - run: node tests/globe-lobby.mjs
       - run: node tests/globe-profile.mjs
       - run: node tests/map-drafts.mjs
       - run: node tests/planet-match.mjs
       - run: node tests/globe-controls.mjs
       - run: node tests/globe-input.mjs
+      - run: node --test tests/globe-minimap.test.js
+      - run: node tests/globe-minimap.mjs
+      - run: node tests/globe-rings.mjs
+      - run: node tests/globe-blueprint.mjs
+      - run: node --test tests/site-turn.test.js
+      - run: node tests/site-turn.mjs
       - run: node tests/globe-hud.mjs
       - run: node tests/globe-formations.mjs
       - run: node tests/planet-groups.mjs
@@ -166,6 +178,10 @@ jobs:
       - run: node --test tests/worker-lifetime.mjs
       - run: node tests/planet-match-reconnect.mjs
       - run: node tests/globe-field-browser.mjs
+      - name: Compare reference clocks and time one completed barracks
+        run: |
+          EARTH_PACE=reference docker compose up -d --no-build --wait
+          node tests/reference-clock.mjs
       - if: always()
         run: docker compose logs && docker compose down -v
       - if: always()

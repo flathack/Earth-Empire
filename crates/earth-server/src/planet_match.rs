@@ -243,12 +243,14 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         game.players()[0].profile,
     )
     .and_then(|system| system.with_shared_sites(p.snapshot.shared_sites))
+    .and_then(|system| system.with_infantry(game.players()[0].infantry.is_some()))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
     .snapshot();
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
     initial.shared_economy = p.snapshot.shared_economy;
+    initial.limited_workplaces = p.snapshot.limited_workplaces;
     initial.expedition_ai = p.snapshot.expedition_ai;
     initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();
@@ -302,6 +304,21 @@ fn landings(game: &System, seat: usize) -> Vec<Option<Value>> {
         .collect()
 }
 
+fn training(game: &System, seat: usize) -> Vec<Value> {
+    let player = &game.players()[seat];
+    let mut list:Vec<_>=RECRUITS.into_iter().filter(|&kind|kind!=EntityKind::Soldier||player.infantry.is_none()).map(|kind|json!({
+        "kind":kind,"cost":kind.cost(),"ticks":game.training_ticks(kind),
+        "sites":([EntityKind::TownCentre,EntityKind::Barracks].into_iter().filter(|&site|game.can_train(site,kind)).collect::<Vec<_>>())
+    })).collect();
+    for offer in player.offers() {
+        let mut row = json!(offer);
+        row["kind"] = json!(if offer.upgrade { "Upgrade" } else { "Soldier" });
+        row["sites"] = json!(["Barracks"]);
+        list.push(row);
+    }
+    list
+}
+
 fn config_packet(
     game: &System,
     room: &str,
@@ -325,11 +342,7 @@ fn config_packet(
                 let (cost,ticks)=game.site_quote(kind);
                 json!({"kind":kind,"cost":cost,"ticks":ticks})
             }).collect::<Vec<_>>()),
-        "training": (RECRUITS.map(|kind| json!({
-            "kind": kind, "cost": kind.cost(), "ticks": game.training_ticks(kind),
-            "sites": ([EntityKind::TownCentre,EntityKind::Barracks].into_iter()
-                .filter(|&site| game.can_train(site,kind)).collect::<Vec<_>>()),
-        }))),
+        "training":training(game,seat),
         "seat": seat,
         "solo":game.players()[1].ai,
     });
@@ -346,6 +359,7 @@ fn view(game: &System, seat: u8) -> Value {
     let player = &game.players()[seat as usize];
     let ids = game.visible_entities(seat, player.viewed_body);
     let boarding = game.boarding_sites(seat);
+    let offers = player.offers();
     let objects: Vec<_> = ids
         .iter()
         .filter_map(|&id| game.entity(id))
@@ -354,6 +368,7 @@ fn view(game: &System, seat: u8) -> Value {
                 "id": e.id, "owner": e.owner, "kind": e.kind, "up": e.up,
                 "forward": e.forward, "hp": e.hp, "max_hp": e.max_hp
             });
+            if let Some(id)=e.troop {row["troop"]=json!(id);}
             if e.owner
                 .and_then(|owner| game.players().get(usize::from(owner)))
                 .is_some_and(|ally| ally.team == player.team)
@@ -379,7 +394,7 @@ fn view(game: &System, seat: u8) -> Value {
                 }
                 if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks) {
                     // Same order as the training catalogue in the private configuration.
-                    let batch = RECRUITS.map(|kind| {
+                    let mut batch = RECRUITS.map(|kind| {
                         if !game.can_train(e.kind, kind) {
                             return 0;
                         }
@@ -387,7 +402,11 @@ fn view(game: &System, seat: u8) -> Value {
                             .stock
                             .training_purchase(kind.cost(), e.queue.len() as u32, true)
                             .0
-                    });
+                    }).to_vec();
+                    if player.infantry.is_some() {
+                        batch.truncate(1);
+                        batch.extend(offers.iter().map(|offer|if e.kind!=EntityKind::Barracks||offer.upgrade{0}else{player.stock.training_purchase(offer.cost,e.queue.len() as u32,true).0}));
+                    }
                     row["batch"] = json!(batch);
                 }
                 // Keep pursuit coordinates internal. A target can cross the
@@ -408,6 +427,12 @@ fn view(game: &System, seat: u8) -> Value {
                     row["via"] = json!(e.waypoints.iter().rev().collect::<Vec<_>>());
                 }
                 row["queue"] = json!(e.queue);
+                for (i,job) in e.queue.iter().enumerate(){
+                    if let Some(id)=job.troop && let Some((cost,_))=player.job_quote(job) {
+                        row["queue"][i]["cost"]=json!(cost);
+                        row["queue"][i]["object"]=json!(if job.kind==earth_sim::globe::system::JobKind::Upgrade{id}else{player.equipped(id)});
+                    }
+                }
                 row["carry"] = json!(e.carry);
                 if e.carry > 0 {
                     row["material"] = json!(match e.cargo.map(|c| c.0) {
@@ -470,7 +495,10 @@ fn current_queue(cmd: &Command, orders: &[RecordedCommand]) -> bool {
         .rev()
         .take_while(|entry| entry.tick > *seen_tick)
         .any(|entry| match &entry.command {
-            Command::Train {
+            Command::Infantry {
+                building_id: id, ..
+            }
+            | Command::Train {
                 building_id: id, ..
             }
             | Command::TrainFive {
@@ -544,6 +572,7 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
             ..
         } => *body_id == body && own(building_id),
         Command::Advance { building_id }
+        | Command::Infantry { building_id, .. }
         | Command::Train { building_id, .. }
         | Command::TrainFive { building_id, .. }
         | Command::CancelJob { building_id, .. } => own(building_id),
@@ -1004,6 +1033,7 @@ pub async fn run(mut host: WebSocket) {
             profile,
         )
         .and_then(|system| system.with_shared_sites(true))
+        .and_then(|system| system.with_infantry(true))
         .and_then(|system| system.with_setup(setup))
     })
     .await
@@ -1683,6 +1713,46 @@ mod tests {
                 if speed == 1. { 10 } else { 56 }
             );
         }
+    }
+
+    #[test]
+    fn infantry_and_ai_research_survive_disk_replay() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        let mut game = System::standard(42, 2, 2, 2)
+            .unwrap()
+            .with_shared_sites(true)
+            .unwrap()
+            .with_infantry(true)
+            .unwrap();
+        let site = game
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Barracks)
+            .unwrap()
+            .id;
+        let command = Command::Infantry {
+            building_id: site,
+            object: 20,
+            batch: true,
+            upgrade: false,
+        };
+        game.command(0, command.clone()).unwrap();
+        let log = [RecordedCommand {
+            tick: 0,
+            player: 0,
+            command,
+        }];
+        for _ in 0..2500 {
+            game.step();
+            if game.players()[1].equipped(20) == 21 {
+                break;
+            }
+        }
+        assert_eq!(game.players()[1].equipped(20), 21);
+        save_match(dir.path(), "infantry", &keys, &game, &log).unwrap();
+        let loaded = load_match(dir.path(), "infantry").unwrap().game;
+        assert_eq!(loaded.snapshot(), game.snapshot());
     }
 
     #[test]

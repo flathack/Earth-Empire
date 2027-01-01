@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {kernel} from './kernel.js'
 import {buildStage} from './globe-sites.js'
 import {launchEffects} from './launch-effects.js'
 import {globeArrivals} from './globe-arrivals.js'
@@ -53,7 +54,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
     for(const entry of entries.values()){
       const row=rows.get(entry.e.id)
-      if(!row||entry.e.owner!==(row.owner??-1)||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
+      if(!row||entry.e.unit!==row.unit||entry.e.owner!==(row.owner??-1)||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
     }
     function epoch(row){
       if(row.owner===frame.player.seat)return frame.player.epoch
@@ -85,7 +86,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       if(!type)continue
       let entry=entries.get(row.id)
       if(!entry){
-        const e={id:row.id,type,owner:row.owner??-1,housing:2}
+        const e={id:row.id,type,unit:row.unit,owner:row.owner??-1,housing:2}
         const root=new T.Group()
         root.scale.setScalar(1/radius)
         root.position.fromArray(row.up)
@@ -93,6 +94,18 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
         sphere.add(root)
         entry={root,e,person:type==='villager'||type==='soldier',epoch:epoch(row)}
         entries.set(row.id,entry)
+      }
+      // Spread a walking step over the server interval, even at 0.5x.
+      // Re-rendering the HUD must not restart an in-flight step.
+      if(entry.person&&entry.root.visible&&frame.tickMs>100&&entry.row!==row){
+        normal.fromArray(row.up)
+        if(normal.distanceToSquared(entry.root.position)>0&&
+          (!entry.row||!normal.equals(forward.fromArray(entry.row.up)))){
+          entry.from??=new T.Vector3()
+          entry.from.copy(entry.root.position)
+          entry.started=performance.now()
+          entry.duration=frame.tickMs
+        }
       }
       entry.row=row
       if(type==='launchpad'&&!row.builder){
@@ -108,6 +121,35 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       entry.e.resource=resource==='tree'?'wood':resource
     }
   }
+  // The visual root follows the interpolated feet and its Y axis is the
+  // surface normal. Shared bands sit just above the local tangent plane.
+  const foundations={town:4.4,barracks:kernel.barracks_radius(),launchpad:4.8}
+  const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
+  const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
+  const bands=new Map()
+  function highlight({node,row}){
+    const entry=entries.get(row.id)
+    if(!entry?.root.visible)return
+    const classes=node.classList
+    const color=classes.contains('inBox')?0xffbe47:classes.contains('selected')?0xffe09b:
+      classes.contains('attackTarget')||classes.contains('enemy')?0xff755d:classes.contains('workTarget')?0x93e7ac:null
+    if(!color){
+      if(entry.band)entry.band.visible=false
+      return
+    }
+    if(!bands.has(color))bands.set(color,new T.MeshBasicMaterial({color,toneMapped:false}))
+    const material=bands.get(color),foundation=foundations[entry.e.type]
+    if(!entry.band){
+      const band=new T.Mesh(foundation?largeBand:smallBand,material)
+      band.position.y=.018
+      band.raycast=()=>{} // Visual feedback must never intercept a ground command.
+      entry.root.add(band)
+      entry.band=band
+    }
+    entry.band.visible=true
+    entry.band.material=material
+    entry.band.scale.setScalar(foundation??(entry.person?Math.max(.63,entry.metres*.012):1.24))
+  }
   const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
   function update(marks,metres){
     let count=0
@@ -116,7 +158,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       .multiply(sphere.matrix))
     localEye.copy(camera.position).applyQuaternion(sphere.quaternion.clone().invert())
     if(world)wear?.globe(sites,world,new T.Vector3(0,0,1).applyQuaternion(sphere.quaternion.clone().invert()))
-    for(const {node:pin,row} of marks.values()){
+    for(const mark of marks.values()){
+      const {node:pin,row}=mark
       const entry=entries.get(row.id)
       // A roof or crown can remain on screen after its base has left it.
       bounds.center.fromArray(row.up)
@@ -126,9 +169,9 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       pin.classList.toggle('modelled',show)
       if(!entry)continue
       const {root,e}=entry
-      if(!show){root.visible=false;continue}
+      if(!show){root.visible=false;entry.from=null;continue}
       if(!entry.node){
-        entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):factory(e,undefined,entry.epoch)
+        entry.node=e.type==='lumber'||e.type==='rations'?supplyModel(e.type,e.id):factory(e,row.gear,entry.epoch)
         root.add(entry.node)
         if(e.type==='launchpad'&&!row.builder)entry.effects=launchEffects(entry.node)
       }
@@ -142,6 +185,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       normal.fromArray(row.up)
       if(!root.visible||!entry.person)root.position.copy(normal)
       root.visible=true
+      entry.metres=metres
+      highlight(mark)
       forward.fromArray(row.forward).projectOnPlane(normal).normalize()
       root.quaternion.setFromRotationMatrix(basis.makeBasis(side.crossVectors(normal,forward),normal,forward))
       const distance=normal.distanceTo(localEye)*radius
@@ -166,13 +211,18 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     const blend=1-Math.exp((previous-now)/55)
     previous=now
     arrivals.animate(now)
-    for(const {root,node,person,e,row,effects,elapsed,received} of entries.values()){
+    for(const entry of entries.values()){
+      const {root,node,person,e,row,effects,elapsed,received}=entry
       if(!root.visible)continue
       if(effects)effects.pose(elapsed===undefined?0:elapsed/10+T.MathUtils.clamp(now-received,0,100)/1000)
       if(!person)continue
       normal.fromArray(row.up)
       const moving=root.position.distanceTo(normal)*radius>.015
-      root.position.lerp(normal,blend).normalize()
+      if(entry.from){
+        const fraction=T.MathUtils.clamp((now-entry.started)/entry.duration,0,1)
+        root.position.lerpVectors(entry.from,normal,fraction).normalize()
+        if(fraction===1)entry.from=null
+      }else root.position.lerp(normal,blend).normalize()
       pose(node,e,now,moving)
     }
     submit()
@@ -193,5 +243,5 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
   }
-  return {sync,update,pick,clear}
+  return {sync,update,pick,clear,highlight,preview:(e,epoch)=>factory?.(e,undefined,epoch)}
 }

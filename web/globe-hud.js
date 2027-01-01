@@ -59,7 +59,7 @@ export function globeHud(t){
       health.value=entity.hp
       health.title=health.ariaLabel=t('Trefferpunkte ','Hit points ')+entity.hp+'/'+entity.max_hp
     }
-    const kind=portraits[entity?.kind]
+    const kind=entity?.unit??portraits[entity?.kind]
     $('relief').style.setProperty('--portrait',portrait(kind)??'')
     $('relief').hidden=!kind
   }

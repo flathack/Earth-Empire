@@ -48,7 +48,7 @@ import {assignLane,shareBridge} from './bridge.js'
 import {traffic,reserve} from './traffic.js'
 import {moraleZones,moraleFor} from '../web/morale.js'
 import {schedule,resume,removeSite,repair,construct} from './construction.js'
-import {housingVersion,continentalAirfield,isShoreBuilding,buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
+import {validSiteTurn,housingVersion,continentalAirfield,isShoreBuilding,buildings,buildingCosts,buildPrice,buildTicks,repairCosts,footprint as radius,checkSite} from '../web/construction.js'
 import {civic,isTown,staffCount,foundation,surveyRadius} from '../web/civic.js'
 import {populate,nearestDepot,deposit} from './civic.js'
 import {population,populationCost,isPlayerRole} from '../web/population.js'
@@ -252,6 +252,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
   const eligible=commandSeats(game)
   if (!(eligible&(1<<owner))) return 'finished'
+  if(cmd.siteTurn!==undefined&&(cmd.type!=='build'||cmd.target!==undefined||!validSiteTurn(cmd.siteTurn,cmd.kind)))return 'invalid'
   if(cmd.type==='cheat'){
     if(owner!==0||game.mission||!['FastBuild','Resources'].includes(cmd.kind))return 'invalid'
     const p=game.players[owner]
@@ -561,6 +562,7 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
       const site = spawn(game,stage,owner,x,z)
       if(arena)site.arena=arena
       if(housing)site.housing=housing
+      if(cmd.siteTurn)site.siteTurn=cmd.siteTurn
       if(cmd.runway)site.runway={version:1,yaw:cmd.runway.yaw}
       Object.assign(site,receipt)
       if(p.insurance===1)site.insured=structure

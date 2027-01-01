@@ -10,7 +10,7 @@ import {frigates,frigateStatsFor} from './navy.js'
 import {ferryLabels,ferryQueue} from './ferry-labels.js'
 import {hunterOrder,hunters} from './submarine.js'
 import {frigateLabels,frigateQueue} from './frigate-labels.js'
-import {fieldMinimum,fieldReach,gateStatus,runwaySite,runwayDimensions} from './construction.js'
+import {canTurnSite,fieldMinimum,fieldReach,gateStatus,runwaySite,runwayDimensions} from './construction.js'
 import {metalPrice,shiftPrice} from './metallurgy.js'
 import {operationalDock,repairCoverage} from './shipyard.js'
 import {buildBlock,launchHint,productionQueue,productionButtons,metallurgyHint} from './production-hud.js'
@@ -426,12 +426,13 @@ function stopSelection(){
 }
 const militarySite=type=>type==='barracks'||type==='archery'||type==='stable'||type==='siege'
 const rallySource=type=>isTown(type)||militarySite(type)
-function beginBuild(kind){
+function beginBuild(kind,turn=0){
   signals.cancel()
   setTarget(kind)
   const shore=isGenerated(game.settings)?'Ufer anklicken · Esc zum Abbrechen':'Flussufer anklicken · Esc zum Abbrechen'
   scene.preview(kind==='settlement'?foundation(game,player):kind,player,
     kind==='dock'?limited=>notice(limited?(game.fishing>=6?'Hafen baubar · Kein Liegeplatz für Fischerboote':'Hafen baubar · Kein Liegeplatz für Motorboote'):shore,0):undefined)
+  scene.siteTurn(turn)
   if(kind==='navalYard'&&game.submarines===4)return notice(lang==='de'?
     'Ufer anklicken · Der äußere Kreis zeigt den Wendeplatz im Wasser':
     'Click the shore · The outer circle shows turning room in the water',0)
@@ -439,17 +440,19 @@ function beginBuild(kind){
     const {length,width}=runwayDimensions(game.aviation)
     const size=length+' × '+width.toLocaleString(lang)+' m · '
     return notice(size+(lang==='de'?
-    'Klicken zum Bauen · Ziehen zum Ausrichten der Piste · Esc zum Abbrechen':
-    'Click to build · Drag to orient the runway · Esc to cancel'),0)
+    'Komma und Punkt zum Drehen · Ziehen zum Ausrichten der Piste · Esc zum Abbrechen':
+    'Comma and period to rotate · Drag to orient the runway · Esc to cancel'),0)
   }
   if(kind==='wall')return notice(lang==='de'?'Mauer ziehen oder Einzelstück setzen · Esc zum Abbrechen':'Drag a wall or click for one section · Esc to cancel',0)
-  notice(kind==='dock'||kind==='navalYard'?shore:'Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen',0)
+  notice(kind==='dock'||kind==='navalYard'?shore:lang==='de'?
+    'Komma und Punkt zum Drehen · Bauplatz anklicken · Umschalt für weitere Bauten · Esc zum Abbrechen':
+    'Comma and period to rotate · Click to build · Shift for more buildings · Esc to cancel',0)
 }
 function priceLabel(kind,site){
   const revision=game?.forts??fortLatest
   const p=game?.players[player]
   const table=buildPrice(kind,p,revision)
-  const time=!site&&hasBonus(p?.civilization?.mask,85)?' · '+duration(buildTicks(kind,p,revision))+' s':''
+  const time=!site&&buildTicks(kind,p,revision)?' · '+duration(buildTicks(kind,p,revision))+' s':''
   const hp=!site&&hasBonus(p?.civilization?.mask,84)?' · '+buildingHealth(kind,p,revision)+(lang==='de'?' TP':' HP'):''
   return Object.entries(site?shiftPrice(table,site.metalShift):metalPrice(p,table)).filter(([,n])=>n>0).map(([key,n])=>
     (site?refund(site,key,revision,p):n)+' '+names[key]).join(' + ')+hp+time
@@ -1661,7 +1664,7 @@ canvas.onpointerup=e=>{
   }
   if((e.button===2||rallySite)&&rally(hit.x,hit.z,target))return
   if(building){
-    const kind=building;setTarget(false);scene.preview(null);notice('')
+    const kind=building,turn=scene.siteTurn();setTarget(false);scene.preview(null);notice('')
     if(kind==='conscript'){
       if(!canConscript(game,party()[0],target)){
         setTarget('conscript')
@@ -1729,9 +1732,9 @@ canvas.onpointerup=e=>{
       if(wallStart)send('wallLine',{version:game.forts,x:wallStart.x,z:wallStart.z,endX:hit.x,endZ:hit.z,append:e.shiftKey})
       else if(runwayStart){
         if(Number.isFinite(hit.x)&&Number.isFinite(hit.z))
-          send('build',{kind,...runwaySite(runwayStart,hit),append:e.shiftKey})
-      }else send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey})
-      if(e.shiftKey)beginBuild(kind)
+          send('build',{kind,...runwaySite(runwayStart,hit,turn),append:e.shiftKey})
+      }else send('build',{kind,x:hit.x,z:hit.z,append:e.shiftKey,...(turn&&kind!=='airfield'?{siteTurn:turn}:{})})
+      if(e.shiftKey)beginBuild(kind,turn)
     }
   }else if(e.button===2&&ids.length){
     const units=party()
@@ -1806,6 +1809,12 @@ window.addEventListener('keydown',e=>{
   if(!game)return
   const code=gameKey(e)
   if(!code)return
+  if((code==='Comma'||code==='Period')&&canTurnSite(building)&&
+      (building!=='airfield'||game.aviation>=2)&&!observer()&&!replay.active()&&game.winner==null){
+    e.preventDefault()
+    scene.siteTurn((scene.siteTurn()+(code==='Comma'?1:23))%24)
+    return
+  }
   if(code==='PageUp'&&!$('history-open').hidden&&!replay.active()){
     e.preventDefault()
     journal.show()

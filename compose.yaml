@@ -2,7 +2,7 @@ services:
   earth:
     build: .
     environment:
-      EARTH_PACE: ${EARTH_PACE:-standard}
+      EARTH_PACE: ${EARTH_PACE:-reference}
     ports:
       - "127.0.0.1:${EARTH_PORT:-8080}:8080"
     volumes:

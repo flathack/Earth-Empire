@@ -120,12 +120,52 @@ impl System {
         self.route(index, target, reach).map(|(_, path)| path)
     }
 
+    // A worker returning a load still occupies a place until reassigned.
+    // Reissuing the same order must not count the selected workers twice.
+    fn workplace_open(&self, player: u8, ids: &[u32], site: &super::Entity) -> bool {
+        if !self.limited_workplaces || site.kind == EntityKind::Tree {
+            return true;
+        }
+        let assigned = self
+            .entities
+            .iter()
+            .filter(|e| {
+                e.hp > 0
+                    && !ids.contains(&e.id)
+                    && match e.order {
+                        EntityOrder::Gather { resource_id, .. } => resource_id == site.id,
+                        EntityOrder::ReturnResource { .. } => {
+                            e.cargo.is_some_and(|(_, next)| next == site.id)
+                        }
+                        _ => false,
+                    }
+            })
+            .count();
+        let limit = crate::harvest::harvest_limit(
+            2,
+            self.players[player as usize].profile.expansion(),
+            0,
+            site.kind == EntityKind::Berries,
+        );
+        crate::harvest::mine_open(assigned as u32, ids.len() as u32, limit)
+    }
+
     pub(super) fn start_gather(
         &mut self,
         index: usize,
         resource_id: u32,
         target: Vector,
     ) -> Result<(), CommandError> {
+        let worker = &self.entities[index];
+        if let Some(site) = self.entity(resource_id)
+            && !self.workplace_open(
+                worker.owner.ok_or(CommandError::NotOwned)?,
+                &[worker.id],
+                site,
+            )
+        {
+            return Err(CommandError::InvalidTarget);
+        }
         let path = self.route_within_range(index, target, GATHER_RANGE)?;
         let worker = &mut self.entities[index];
         worker.waypoints = path;
@@ -184,6 +224,11 @@ impl System {
                 )
             };
             plans.push((index, plan));
+        }
+        if let Some(site) = target
+            && !self.workplace_open(player, ids, site)
+        {
+            return Err(CommandError::InvalidTarget);
         }
         for (index, (order, path)) in plans {
             self.release_site(index);

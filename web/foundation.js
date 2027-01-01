@@ -4,7 +4,7 @@ import {finish} from './house.js'
 import {scenery} from './scenery.js'
 import {soilApron} from './soil-apron.js'
 import {kernel} from './kernel.js'
-import {footprint,isShoreBuilding,runwayDimensions} from './construction.js'
+import {siteYaw,footprint,isShoreBuilding,runwayDimensions} from './construction.js'
 import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.js'
 
 // Half-extents include the side racks and the raised porch. Leave room
@@ -15,7 +15,7 @@ const hallSide=4.32,hallEnd=3.54
 export function foundationPlan(settings,type,x,z,extended=false,yaw=0,aviation=3,arena,housing){
   const strip=extended&&runwayDimensions(aviation)
   const dock=isShoreBuilding(type),exit=dock&&landing(settings,x,z)
-  const angle=exit?Math.atan2(x-exit.x,z-exit.z):extended?yaw:0
+  const angle=exit?Math.atan2(x-exit.x,z-exit.z):yaw
   const s=Math.sin(angle),c=Math.cos(angle)
   const ground=(u,v)=>terrainHeight(settings,x+c*u+s*v,z-s*u+c*v)
   const radius=footprint({type,owner:0,arena,housing})
@@ -163,8 +163,8 @@ export function supports(type,preview,aviation,arena,housing){
   }
   let plan
   mesh.place=(settings,node,point,localPlan)=>{
-    const yaw=point.runway?.yaw??0
-    if(!plan||point.x!==plan.x||point.z!==plan.z||extended&&plan.angle!==yaw){
+    const yaw=point.runway?.yaw??siteYaw(point.siteTurn)
+    if(!plan||point.x!==plan.x||point.z!==plan.z||!dock&&plan.angle!==yaw){
       plan=localPlan??foundationPlan(settings,type,point.x,point.z,extended,yaw,aviation,arena,housing)
       mesh.count=0
       if(dock)timber(plan)

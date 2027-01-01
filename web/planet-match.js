@@ -1,10 +1,12 @@
 import {globeProfile} from './globe-profile.js'
+import {globeChart,transport} from './globe-minimap.js'
 import {globeHud} from './globe-hud.js'
 import {gameKey} from './controls.js'
 import {soloCheats} from './solo-cheats.js'
 import {portrait} from './portraits.js'
 import {exploration,tacticalMask} from './globe-vision.js'
 import {boardingPanel} from './boarding.js'
+import {roster} from './infantry.js'
 import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
@@ -25,7 +27,7 @@ function matchUrl(){
 }
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
+export function setupMatch({placement,bindings,software,solo,t,names,joinKey,matchRoom,hosting,contacts,showVision,onPan,view,focus}){
   const hud=globeHud(t)
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
@@ -125,27 +127,70 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d',{willReadFrequently:software})
     const seconds=ticks=>ticks*(config.tickMs??100)/1000
-    let config,frame,body,centre,right,north,selected,signature,ground,finished
+    let config,frame,body,centre,north,selected,signature,ground,finished
     let labels=kinds,resources=deposits,sites=[]
     const remember=exploration(),shade=tacticalMask(software)
-    const scale=7.5 // pixels per metre across an 80 m local view
-    const project=up=>{
-      const delta=vec(up).sub(centre).multiplyScalar(body.radius*scale)
-      return [300+delta.dot(right),300-delta.dot(north)]
+    let chartBody,scale,project,unproject,rim,span=80,follow=true,panned
+    const mapScale=$('mapScale')
+    const mapPoint=ev=>{
+      // CSS zoom and borders must not change the surface targeted by a click.
+      const box=canvas.getBoundingClientRect()
+      return [((ev.clientX-box.left)*canvas.offsetWidth/box.width-canvas.clientLeft)*600/canvas.clientWidth,
+        ((ev.clientY-box.top)*canvas.offsetHeight/box.height-canvas.clientTop)*600/canvas.clientHeight]
     }
-    const unproject=(x,y)=>centre.clone().addScaledVector(right,(x-300)/scale/body.radius)
-      .addScaledVector(north,(300-y)/scale/body.radius).normalize().toArray()
+    const headingAt=up=>transport(centre,north,vec(up)).toArray()
+    // Resample terrain once the user finishes panning, not on every animation frame.
+    onPan(()=>{
+      if(!body||finished)return
+      follow=false
+      clearTimeout(panned)
+      panned=setTimeout(()=>{
+        if(finished||socket.readyState!==WebSocket.OPEN)return
+        const {up,north}=view()
+        chart(up,north)
+        render()
+      },90)
+    })
     function centreOn(e,align=true,metres){
-      centre=vec(e.up)
-      right=vec(e.forward).cross(centre).normalize()
-      north=centre.clone().cross(right)
-      if(align)focus(body,config.seed,e.up,e.forward,metres)
+      clearTimeout(panned)
+      const same=chartBody===body.id
+      const up=vec(e.up).normalize()
+      const pose=same&&view()
+      const heading=pose?transport(pose.up,pose.north,up):vec(e.forward).projectOnPlane(up).normalize()
+      if(!same)span=80
+      chartBody=body.id
+      follow=true
+      if(align)focus(body,config.seed,e.up,heading.toArray(),metres??(pose&&pose.metres<200?pose.metres:80))
+      chart(up,heading)
+    }
+    function chart(up,heading){
+      centre=up
+      north=heading
+      ;({scale,project,unproject,rim}=globeChart(centre,north,body.radius,span))
+      mapScale.textContent=span<1000?Math.round(span)+' m':+(span/1000).toFixed(1)+' km'
+      mapScale.title=mapScale.ariaLabel=t('Kartenbreite · Klicken für Planet oder Nahansicht · Mausrad zum Zoomen',
+        'Map width · Click for planet or local view · Scroll to zoom')+' · '+mapScale.textContent
+      canvas.title=mapScale.title
       for(let y=0;y<600;y+=6)for(let x=0;x<600;x+=6){
-        const h=kernel.globe_height(body.id,body.radius,config.seed,...unproject(x,y))
-        ctx.fillStyle=h<=0?'#184960':body.id===1?'#434858':'#28473d'
+        const point=unproject(x+3,y+3)
+        const h=point&&kernel.globe_height(body.id,body.radius,config.seed,...point)
+        ctx.fillStyle=!point?'#061118':h<=0?'#184960':body.id===1?'#434858':'#28473d'
         ctx.fillRect(x,y,6,6)
       }
       ground=ctx.getImageData(0,0,600,600)
+    }
+    function resizeChart(width){
+      if(!body||finished)return
+      const next=Math.max(80,Math.min(width,2*Math.PI*body.radius))
+      if(next===span)return
+      span=next
+      chart(centre.clone(),north)
+      render()
+    }
+    mapScale.onclick=()=>resizeChart(span===80?Infinity:80)
+    canvas.onwheel=ev=>{
+      ev.preventDefault()
+      if(ev.deltaY)resizeChart(span*(ev.deltaY>0?2:.5))
     }
     const own=()=>frame.entities.filter(e=>e.owner===config.seat)
     const current=()=>own().find(e=>e.id===selected)
@@ -277,7 +322,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       const e=current()
       if(!mobile(e))return
       const origin=vec(e.up)
-      const nearby=own().filter(row=>row.kind===e.kind&&row.id!==selected)
+      const nearby=own().filter(row=>row.kind===e.kind&&row.troop===e.troop&&row.id!==selected)
         .map(row=>({id:row.id,d:vec(row.up).distanceTo(origin)*body.radius}))
         .filter(row=>row.d<=30).sort((a,b)=>a.d-b.d||a.id-b.id)
       for(const row of nearby.slice(0,config.formationLimit-1))extra.add(row.id)
@@ -358,7 +403,20 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       const amounts=Object.entries(refund).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id])
       $('buildRefund').textContent=t('Bei Abbruch · ','Cancel to recover · ')+(amounts.join(' + ')||'0')
     }
+    let pendingSite
+    const rotateHint=t('Komma und Punkt zum Drehen · Linksklick zum Bauen · Esc zum Abbrechen',
+      'Comma and period to rotate · Left-click to build · Esc to cancel')
     function updateBoarding(){
+      const action=$('action'),job=current()?.order?.FoundBuilding
+      if(pendingSite&&job&&pendingSite.builder_id===selected&&job.kind===pendingSite.kind&&
+        vec(job.target_up).distanceToSquared(vec(pendingSite.target_up))<1e-18){
+        if(action.value===job.kind)action.value='move'
+        pendingSite=null
+      }
+      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&['Barracks','TownCentre','Launchpad'].includes(action.value)
+      placement.select(placing?action.value:null,body,frame.player,selected)
+      if(placing)$('tip').textContent=rotateHint
+      else if($('tip').textContent===rotateHint)$('tip').textContent=t('Rechtsklick zum Gehen, Sammeln oder Angreifen.','Right-click to move, gather or attack.')
       hud.markAction()
       const active=$('action').value.startsWith('fly')&&mobile(current())&&config.boarding
       if(active)boarding.sync(current(),own(),config.boarding,frame.player.stock)
@@ -426,6 +484,10 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
       if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
       if(event.defaultPrevented)return
+      if(placement.rotate(event.code)){
+        event.preventDefault()
+        return
+      }
       const code=gameKey(event)
       if(code===bindings.town){
         event.preventDefault()
@@ -479,17 +541,36 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
       $('tip').textContent=picking?prompt:button?.ariaLabel??trainingHint
     }
+    const troops=new Map(roster('AoC').map(u=>[u.object,u]))
+    const troopName=u=>t(u.de,u.en)
+    function jobName({object,kind}){
+      const unit=troops.get(object)
+      if(!unit)return kinds[kind]??t('Aufstieg','Advance')
+      return (kind==='Upgrade'?t('Aufwertung · ','Upgrade · '):'')+troopName(unit)
+    }
+    const jobArt=({kind,object})=>object?commandArt('soldier',troops.get(object)?.id):art(kind)
     function setupTraining(){
-      recruits.replaceChildren(...config.training.map(({kind,sites=['TownCentre']})=>{
+      const columns=new Map()
+      for(const row of config.training)if(row.object&&!row.upgrade)columns.set(row.object,columns.size+1)
+      recruits.replaceChildren(...config.training.map(row=>{
+        const {kind,object,upgrade,previous,sites=['TownCentre']}=row
         const button=document.createElement('button')
         button.type='button'
         button.dataset.train=kind
         button.onfocus=button.onblur=describe
-        button.style.setProperty('--art',art(kind))
+        button.style.setProperty('--art',jobArt(row))
+        if(object){
+          button.dataset.unit=troops.get(object).id
+          const base=upgrade?previous:object
+          if(!columns.has(base))columns.set(base,columns.size+1)
+          button.style.gridColumn=columns.get(base)
+          button.style.gridRow=upgrade?1:2
+        }
         button.onclick=event=>{
           const site=current()
           if(!sites.includes(site?.kind)||button.ariaDisabled==='true')return
           $('notice').textContent=''
+          if(object)return send({Infantry:{building_id:site.id,object,upgrade,batch:event.shiftKey===true&&!upgrade}})
           send({[event.shiftKey?'TrainFive':'Train']:{building_id:site.id,kind}})
         }
         return button
@@ -500,16 +581,17 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     let queueKey
     function training({queue,batch},stock){
       const full=productionOrder(queue.length).reason==='queue'
-      config.training.forEach(({kind,cost,ticks},index)=>{
+      config.training.forEach((row,index)=>{
+        const {cost,ticks,object,upgrade}=row,name=jobName(row)
         const button=recruits.children[index]
         const price=Object.entries(cost).filter(([,n])=>n)
         const missing=price.filter(([key,n])=>stock[key]<n)
-        const reason=full?t('Warteschlange voll','Queue full'):missing.length?
+        const reason=upgrade&&frame.research?.includes(object)?t('Bereits beauftragt','Already queued'):full?t('Warteschlange voll','Queue full'):missing.length?
           t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
         const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
         const count=batch?.[index]
-        const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+kinds[kind]+' · '+costLabel(count):''
-        const label=[kinds[kind],costLabel(1),seconds(ticks)+' s',reason,multi].filter(Boolean).join(' · ')
+        const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+name+' · '+costLabel(count):''
+        const label=[name,costLabel(1),seconds(ticks)+' s',reason,multi].filter(Boolean).join(' · ')
         if(button.ariaLabel!==label){
           button.ariaLabel=label
           button.ariaDisabled=String(!!reason)
@@ -517,14 +599,15 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         }
       })
       const building_id=selected,length=queue.length
-      const key=building_id+':'+queue.map(job=>job.kind).join(',')
+      const slotId=job=>[job.kind,job.object,job.troop].join(':')
+      const key=building_id+':'+queue.map(slotId).join(',')
       if(key!==queueKey){
         queueKey=key
         // Keep focus and hover on unchanged slots while the queue advances.
         // Never reuse a pressed button for another building or unit type.
         while(jobs.childElementCount>length)jobs.lastElementChild.remove()
-        queue.forEach(({kind},index)=>{
-          const slot=building_id+':'+kind
+        queue.forEach((item,index)=>{
+          const {kind}=item,slot=building_id+':'+slotId(item)
           let icon=jobs.children[index]
           if(icon?.dataset.slot!==slot){
             const next=document.createElement('button')
@@ -534,10 +617,10 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
             else jobs.append(next)
             icon=next
           }
-          icon.style.setProperty('--art',art(kind))
-          const price=kind==='Advance'?frame.advance.price:config.training.find(item=>item.kind===kind).cost
+          icon.style.setProperty('--art',jobArt(item))
+          const price=item.cost??(kind==='Advance'?frame.advance.price:config.training.find(row=>row.kind===kind).cost)
           const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
-          const name=kinds[kind]??t('Aufstieg','Advance')
+          const name=jobName(item)
           icon.ariaLabel=t('Abbrechen','Cancel')+' · '+(index+1)+' · '+name+t(' · Erstattung ',' · Refund ')+refund
           icon.onfocus=icon.onblur=describe
           const cancel=()=>{
@@ -551,7 +634,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         describe()
       }
       const job=queue[0]
-      $('remaining').textContent=job?(kinds[job.kind]??t('Aufstieg','Advance'))+' · '+
+      $('remaining').textContent=job?jobName(job)+' · '+
         (job.ticks_left?seconds(job.ticks_left).toFixed(1)+' s':t('Wartet auf Platz','Waiting for space')):''
     }
     function choices(){
@@ -594,6 +677,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       $('orders').hidden=!mobile(e)
       for(const [index,{sites=['TownCentre']}] of config.training.entries())
         recruits.children[index].hidden=!sites.includes(e?.kind)
+      recruits.classList.toggle('tiers',e?.kind==='Barracks'&&config.training.some(row=>row.upgrade))
       $('training').hidden=!recruits.querySelector('button:not([hidden])')
       $('execute').disabled=!box.length
       if(!e){
@@ -684,7 +768,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       labels=lunar?lunarKinds:kinds
       resources=lunar?lunarDeposits:deposits
       const sources=p.start_epoch||lunar?Object.keys(resources).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
-      const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
+      const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id+'-'+(e.troop??'')).join(',')+':'+sources.join(',')
       const count=units.filter(available).length
       const idleLabel=t('Untätig','Idle')+' · '+count
       if(idle.textContent!==idleLabel){
@@ -707,7 +791,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         bank??=groupSlots(activeRoom,config.seat)
         slots=bank.visit(body.id,units.filter(mobile).map(row=>row.id),config.formationLimit)
         if(config.formationLimit)bank.persist()
-        $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
+        $('unit').replaceChildren(...units.map(e=>new Option((e.unitLabel??kinds[e.kind])+' · '+e.id,e.id)))
         if(change)extra.clear()
         for(const id of extra)if(!units.some(row=>row.id===id&&mobile(row)))extra.delete(id)
         if(!current()&&(selected!==null||change)){
@@ -740,7 +824,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
           choices()
           watching=null
         }else if(!frame.flights.some(f=>f.passenger===watching.passenger))watching=null
-      }else if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
+      }else if(change||follow&&e&&vec(e.up).angleTo(centre)*body.radius>span*.425)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
       for(const {button,kind} of shortcuts.values()){
         const active=String(e?.kind===kind)
@@ -758,6 +842,15 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       contacts.sync(display,body,selected,labels,resources,globePick,extra,config.formationLimit&&!finished?selectBox:null)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
+      if(rim<425){
+        ctx.strokeStyle='#897957'
+        ctx.lineWidth=3
+        ctx.beginPath()
+        ctx.arc(300,300,rim-1.5,0,2*Math.PI)
+        ctx.stroke()
+      }
+      // Keep symbols legible at long range without covering half the map.
+      const symbol=Math.max(.34,Math.min(1,80/span))
       const point=e?.order?.Rally?.target_up
       clearRally.hidden=!point
       const attack=e?.order?.Attack
@@ -784,26 +877,28 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         if(destination)paths.push([row,destination])
       }
       for(const [member,goal] of paths){
-        if(vec(member.up).dot(centre)<=0)continue
+        if(vec(member.up).dot(centre)<=0&&rim>=850)continue
         const [x,y]=project(goal)
         ctx.strokeStyle=member.order?.Attack?'#fa7868':member.order?.Gather||member.order?.ReturnResource?'#93e7ac':'#ffda88'
         ctx.lineWidth=2
         ctx.beginPath()
         ctx.moveTo(...project(member.up))
-        // The small map shows only the front hemisphere. Stop the line
-        // at the horizon rather than projecting the far side onto the camp.
+        // Local views stop at the horizon. The full chart includes both hemispheres.
         for(const up of [...(member.via??[]),goal]){
           ctx.lineTo(...project(up))
-          if(vec(up).dot(centre)<=0)break
+          if(vec(up).dot(centre)<=0&&rim>=850)break
         }
         ctx.stroke()
         const r=extra.size?5:14
-        if(vec(goal).dot(centre)>0)ctx.strokeRect(x-r,y-r,2*r,2*r)
+        if(rim<850||vec(goal).dot(centre)>0)ctx.strokeRect(x-r,y-r,2*r,2*r)
       }
       for(const site of sites){
-        if(vec(site.up).dot(centre)<=0)continue
+        if(rim>=850&&vec(site.up).dot(centre)<=0)continue
         const [x,y]=project(site.up)
         ctx.save()
+        ctx.translate(x,y)
+        ctx.scale(symbol,symbol)
+        ctx.translate(-x,-y)
         ctx.strokeStyle=site.builder===selected?'#fff':'#ffe1a3'
         ctx.fillStyle='#503e26'
         ctx.lineWidth=3
@@ -816,7 +911,11 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }
       for(const row of frame.entities){
         const [x,y]=project(row.up)
-        if(vec(row.up).dot(centre)<0)continue
+        if(rim>=850&&vec(row.up).dot(centre)<0)continue
+        ctx.save()
+        ctx.translate(x,y)
+        ctx.scale(symbol,symbol)
+        ctx.translate(-x,-y)
         const mine=row.owner===p.seat
         ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
@@ -828,8 +927,9 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
           ctx.strokeStyle='#fff';ctx.lineWidth=3
           ctx.beginPath();ctx.arc(x,y,extra.size?12:26,0,Math.PI*2);ctx.stroke()
         }
+        ctx.restore()
       }
-      if(point&&vec(point).dot(centre)>0){
+      if(point&&(rim<850||vec(point).dot(centre)>0)){
         const [x,y]=project(point)
         ctx.save()
         ctx.strokeStyle='#ffdf91'
@@ -873,7 +973,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     $('centreUnit').onclick=()=>{
       watching=null
       const site=config.landings[body.id]
-      centreOn(current()??{up:site.landing_up,forward:site.landing_forward})
+      centreOn(current()??{up:site.landing_up,forward:site.landing_forward},true,80)
       render()
     }
     function globePick(up,forward,hit,extend,button){
@@ -925,7 +1025,11 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
         return
       }
       if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
-      if(!extra.size&&action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
+      if(!extra.size&&action!=='move'){
+        pendingSite={builder_id:e.id,kind:action,body_id:body.id,target_up,
+          target_forward:placement.heading(target_up,target_forward)}
+        return send({FoundBuilding:pendingSite})
+      }
       const target=hit??frame.entities.filter(row=>row.owner!==config.seat)
         .map(row=>({row,distance:vec(row.up).distanceTo(vec(target_up))*body.radius}))
         .filter(item=>item.distance<1.6).sort((a,b)=>a.distance-b.distance)[0]?.row
@@ -948,35 +1052,45 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
     canvas.oncontextmenu=ev=>{
       ev.preventDefault()
       if(!frame||finished)return
-      const rect=canvas.getBoundingClientRect()
-      const up=unproject((ev.clientX-rect.left)*600/rect.width,(ev.clientY-rect.top)*600/rect.height)
-      globePick(up,north.toArray(),null,false,2)
+      const up=unproject(...mapPoint(ev))
+      if(up)globePick(up,headingAt(up),null,false,2)
     }
+    canvas.onpointermove=ev=>{
+      if(!frame||finished)return
+      placement.aim(()=>{
+        const up=unproject(...mapPoint(ev))
+        return up&&{up,forward:headingAt(up)}
+      })
+    }
+    canvas.onpointerleave=()=>placement.aim(null)
     canvas.onclick=ev=>{
-      const point=[ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight]
-      if(picking)return placeRally(unproject(...point))
+      if(!frame||finished)return
+      const point=mapPoint(ev),up=unproject(...point)
+      if(!up)return
+      if(picking)return placeRally(up)
       // Explicit placement and targeting modes take precedence over selection.
       if(extra.size||!mobile(current())||$('action').value==='move'){
-        const hit=frame.entities.concat(sites).filter(row=>row.owner!=null&&vec(row.up).dot(centre)>0).map(row=>{
-          const [x,y]=project(row.up),dx=Math.abs(point[0]-x),dy=Math.abs(point[1]-y)
+        const hit=frame.entities.concat(sites).filter(row=>row.owner!=null&&(rim<850||vec(row.up).dot(centre)>0)).map(row=>{
+          const [x,y]=project(row.up),size=Math.max(.34,80/span),dx=Math.abs(point[0]-x)/size,dy=Math.abs(point[1]-y)/size
           const distance=Math.hypot(dx,dy)
           const inside=row.builder?dx<=22&&dy<=22:mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
           return {row,distance,inside}
         }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
         if(hit){
           if(hit.row.builder)return selectEntity(own().find(row=>row.id===hit.row.builder))
-          if(hit.row.owner!==config.seat)return ev.pointerType==='touch'?order(hit.row.up,north.toArray(),hit.row):undefined
+          if(hit.row.owner!==config.seat)return ev.pointerType==='touch'?order(hit.row.up,headingAt(hit.row.up),hit.row):undefined
           if(ev.ctrlKey&&(selected===hit.row.id||extra.has(hit.row.id)))return
           if((ev.ctrlKey||ev.shiftKey)&&config.formationLimit&&mobile(hit.row)&&mobile(current()))return groupSelection(hit.row)
           return selectEntity(hit.row)
         }
       }
-      const up=unproject(...point)
-      if(ev.pointerType!=='touch'&&(extra.size||!mobile(current())||$('action').value==='move')){
-        focus(body,config.seed,up,north.toArray())
+      if((ev.pointerType!=='touch'||span>80)&&(extra.size||!mobile(current())||$('action').value==='move')){
+        centreOn({up})
+        follow=false
+        render()
         return
       }
-      order(up,north.toArray())
+      order(up,headingAt(up))
     }
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data)
@@ -1022,12 +1136,25 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
           url.searchParams.set('profile',msg.player.profile??'AoC')
           history.replaceState(null,'',url)
         }
+        if(msg.catalogue){
+          config.training=msg.catalogue
+          setupTraining()
+          signature=queueKey=undefined
+        }
+        for(const e of msg.entities){
+          const u=troops.get(e.troop)
+          if(u)Object.assign(e,{unit:u.id,gear:u.gear,unitLabel:troopName(u)})
+        }
+        msg.tickMs=config.tickMs
         frame=msg
         hud.show(true)
         render()
       }
     }
     socket.onclose=()=>{
+      clearTimeout(panned)
+      onPan(null)
+      placement.select(null)
       document.removeEventListener('keydown',escape)
       contacts.clear()
       $('globeTools').hidden=true
