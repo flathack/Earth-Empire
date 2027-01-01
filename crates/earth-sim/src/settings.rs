@@ -91,6 +91,13 @@ pub extern "C" fn morale_cap(base: u32, mode: u32) -> u32 {
     base.saturating_add(if mode == 1 { 2 } else { 0 }).min(10)
 }
 
+/// Metres per movement step. Only new games on the 500 ms clock opt in.
+/// Keep production, combat and work on their original step counts.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn foot_step(base: f64, brisk: bool) -> f64 {
+    if brisk { 2. * base } else { base }
+}
+
 /// Wall time only. Simulation ticks, saves and replay commands stay unchanged.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn live_interval_ms(relaxed: bool, speed: f64) -> u32 {

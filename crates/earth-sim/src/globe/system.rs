@@ -542,6 +542,8 @@ pub struct SystemSnapshot {
     pub limited_workplaces: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub continuous_gather: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub brisk_walk: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<Setup>,
     pub seed: u32,
@@ -565,6 +567,7 @@ pub struct System {
     shared_sites: bool,
     limited_workplaces: bool,
     continuous_gather: bool,
+    brisk_walk: bool,
     setup: Option<Setup>,
     seed: u32,
     tick: u64,
@@ -725,6 +728,7 @@ impl System {
             shared_sites: false,
             limited_workplaces: true,
             continuous_gather: false,
+            brisk_walk: false,
             setup: None,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
@@ -803,6 +807,7 @@ impl System {
             shared_sites: self.shared_sites,
             limited_workplaces: self.limited_workplaces,
             continuous_gather: self.continuous_gather,
+            brisk_walk: self.brisk_walk,
             setup: self.setup,
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
@@ -816,6 +821,13 @@ impl System {
             transfers: self.transfers.clone(),
             victory: self.victory,
         }
+    }
+
+    pub fn with_brisk_walk(mut self, enabled: bool) -> Self {
+        if self.tick == 0 {
+            self.brisk_walk = enabled;
+        }
+        self
     }
 
     /// Older rooms have no barracks when starting in XV. Append the
@@ -1091,6 +1103,7 @@ impl System {
             shared_sites: snapshot.shared_sites,
             limited_workplaces: snapshot.limited_workplaces,
             continuous_gather: snapshot.continuous_gather,
+            brisk_walk: snapshot.brisk_walk,
             setup: snapshot.setup,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
@@ -2310,7 +2323,9 @@ impl System {
         if dist <= stop_margin {
             return Some(current);
         }
-        let step_budget = self.entities[idx].speed().min(dist - stop_margin).max(0.0);
+        let step_budget = crate::settings::foot_step(self.entities[idx].speed(), self.brisk_walk)
+            .min(dist - stop_margin)
+            .max(0.0);
         if step_budget <= 0.0 {
             return Some(current);
         }
@@ -2367,6 +2382,9 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if self.brisk_walk {
+            mix_u64(0x57414c4b)
+        }
         if self.continuous_gather {
             mix_u64(0x4841554c)
         }

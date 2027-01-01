@@ -252,6 +252,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.shared_economy = p.snapshot.shared_economy;
     initial.limited_workplaces = p.snapshot.limited_workplaces;
     initial.continuous_gather = p.snapshot.continuous_gather;
+    initial.brisk_walk = p.snapshot.brisk_walk;
     initial.expedition_ai = p.snapshot.expedition_ai;
     initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();
@@ -1037,6 +1038,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|system| system.with_infantry(true))
         .and_then(|system| system.with_setup(setup))
         .map(System::continuous_harvest)
+        .map(|s| s.with_brisk_walk(crate::clock_mode() == 2))
     })
     .await
     else {
