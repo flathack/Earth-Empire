@@ -2,6 +2,7 @@
 // autosave in memory, never expose the other seat's orders to the client.
 import {applyChoices} from '../src/civilizations.js'
 import {presetChoice} from '../web/civilizations.js'
+import {createHash,randomBytes} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {chromium} from 'playwright'
 import {execFileSync} from 'node:child_process'
@@ -20,18 +21,21 @@ const until=(farming||metals?2:4)*interval
 
 // Seed only a new, private test room. Never replace an existing save.
 function seedRoom(room,profile){
+  const token=randomBytes(24).toString('hex')
+  const seat=createHash('sha256').update(token).digest('hex')
   const game=withRoles(createGame(2,{profile,difficulty:'hard',speed:2,...(metals?{civilizations:'preset'}:{})}),['human','computer'])
   if(metals){
     applyChoices(game,[presetChoice(profile,2),presetChoice(profile,16)])
     Object.assign(game.players[1],{gold:1150,iron:0})
   }else for(const e of game.entities)if(e.type==='berries')e.hp=1
   const fog=updateVision(game)
-  const {payload,format}=encodeMatch({game,fog,version:1,solo:true,seats:[null,'computer'],replay:recordFrom(game,fog)})
+  const {payload,format}=encodeMatch({game,fog,version:1,solo:true,seats:[seat,'computer'],replay:recordFrom(game,fog)})
   const saved={...payload,format}
   checkSave(saved)
   execFileSync('docker',['exec','-i',EARTH_FORT_CONTAINER,'node','-e',
     "const fs=require('node:fs');fs.writeFileSync(process.argv[1],fs.readFileSync(0),{flag:'wx',mode:0o600})",
     '/data/'+room+'.json'],{input:JSON.stringify(saved)})
+  return token
 }
 
 function verifyMetals(game,replay){
@@ -167,7 +171,10 @@ async function run(profile){
     if(packet.type==='state')tick=packet.game.tick
   }))
   try{
-    if(farming||metals)seedRoom(room,profile)
+    if(farming||metals){
+      const token=seedRoom(room,profile)
+      await page.addInitScript(({room,token})=>localStorage.setItem('earth:'+room,token),{room,token})
+    }
     const query=new URLSearchParams({profile,room,solo:1,difficulty:'hard',speed:2,lite:1,fps:2})
     await page.goto(EARTH_URL+'/?'+query)
     const end=Date.now()+65000
