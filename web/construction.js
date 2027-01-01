@@ -21,11 +21,11 @@ export const buildings={
   siege:workshop,
   barracks:{wood:kernel.civic_build_wood(true),ticks:kernel.civic_build_ticks()},
   archery:{wood:archeryRange.price.wood,ticks:archeryRange.ticks},
-  farm:{wood:50,ticks:60},
+  farm:{wood:kernel.crop_stat(false,0),ticks:kernel.crop_stat(false,1)},
   temple:{wood:225,stone:50,ticks:200,hp:1000},
   hospital:{wood:250,stone:100,ticks:220,hp:1000},
   university:{wood:175,stone:50,ticks:110,hp:1000},
-  granary:{wood:125,ticks:60}
+  granary:{wood:kernel.crop_stat(true,0),ticks:kernel.crop_stat(true,1)}
 }
 
 export const buildingCosts=Object.fromEntries(Object.entries(buildings).map(([type,{ticks,hp,...price}])=>

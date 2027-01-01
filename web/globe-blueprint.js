@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-const types={TownCentre:'town',House:'house',Barracks:'barracks',Launchpad:'launchpad'}
+const types={TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Launchpad:'launchpad'}
 
 // The preview and the command use the same local tangent. Rotating around
 // global Y would skew buildings near the equator and fail at the poles.
@@ -77,7 +77,7 @@ export function blueprint(sphere,models,canvas,project,submit){
     materials.clear()
     point=null
     if(key){
-      entity={type,id,owner:player.seat,housing:type==='house'?1:2}
+      entity={type,id,owner:player.seat,housing:type==='house'||type==='farm'?1:2}
       epoch=player.epoch
       root.scale.setScalar(1/body.radius)
       point=()=>{

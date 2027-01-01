@@ -345,7 +345,8 @@ fn config_packet(
         "canStop":game.can_stop(),
         "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
-        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House].into_iter().filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
+        "plotReach":earth_sim::workforce::plot_reach(true,true),
+        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm].into_iter().filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
             .filter(|&kind|kind!=EntityKind::Barracks||game.can_build_barracks()).map(|kind|{
                 let (cost,ticks)=game.site_quote(kind);
                 json!({"kind":kind,"cost":cost,"ticks":ticks})
@@ -388,7 +389,7 @@ fn view(game: &System, seat: u8) -> Value {
             }
             // Only already visible buildings disclose their broad visual era.
             // Never send another player's epoch, research or training queue.
-            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House)
+            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm)
                 && let Some(owner) = e.owner
                 && owner != seat
             {
@@ -400,6 +401,8 @@ fn view(game: &System, seat: u8) -> Value {
                 });
             }
             if e.owner == Some(seat) {
+                if e.kind==EntityKind::Granary{row["plots"]=json!(game.plot_count(e.id));}
+                if e.kind==EntityKind::Farm{row["granary"]=json!(e.granary.filter(|_|game.active_field(e,Some(seat))));}
                 if let Some(level)=morale.get(&e.id){row["morale"]=json!(level);}
                 if let Some(pad) = boarding.get(&e.id) {
                     row["pad"] = json!(pad);
@@ -449,7 +452,7 @@ fn view(game: &System, seat: u8) -> Value {
                 if e.carry > 0 {
                     row["material"] = json!(match e.cargo.map(|c| c.0) {
                         Some(EntityKind::Tree) => "wood",
-                        Some(EntityKind::Berries) => "food",
+                        Some(EntityKind::Berries|EntityKind::Farm) => "food",
                         Some(EntityKind::Gold) => "gold",
                         Some(EntityKind::Stone) => "stone",
                         None if e.carry_wood => "wood",
