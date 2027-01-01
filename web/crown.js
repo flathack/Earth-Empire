@@ -28,12 +28,12 @@ function leafMaterial(climate){
 
 // Curve each leaf spray around its shoot. Adjacent sprays overlap at
 // different elevations without a common axis or a flat intersection.
-export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.Color(0xffffff)}],far=false,climate=0){
+export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.Color(0xffffff)}],far=false,climate=0,woodland=false){
   const xyz=[],uv=[],normals=[],colors=[],indices=[]
   for(const {tip,size,angle,color} of shoots){
-    for(const i of far?[4]:[0,1,2,4]){
+    for(const i of woodland?[1,4]:far?[4]:[0,1,2,4]){
       const a=angle+i*2.4
-      const lift=.12+i*.21
+      const lift=.12+i*.21+(woodland ? .32*Math.sin(5*a):0)
       const outward=new T.Vector3(Math.cos(a),lift,Math.sin(a)).normalize()
       if(i===4)outward.set(.29*Math.cos(a),1,.29*Math.sin(a)).normalize()
       const across=new T.Vector3(-Math.sin(a),0,Math.cos(a))
@@ -48,7 +48,7 @@ export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.
           // Gravity pulls down each branch fan. Snow catches on the top.
           p.y=p.y*.52-.38*Math.hypot(p.x,p.z)
         }else if(climate===2)p.y*=.43
-        p.multiplyScalar(far?size*1.35:size).add(tip).toArray(xyz,xyz.length)
+        p.multiplyScalar(woodland?size*(.97+.19*Math.sin(3*a)):far?size*1.35:size).add(tip).toArray(xyz,xyz.length)
         const light=.76+.21*n.y+.09*Math.sin(a*7)
         if(climate===1){
           const snow=T.MathUtils.smoothstep(n.y+.21*Math.cos(a*4),.52,.98)*.69
@@ -60,7 +60,8 @@ export function foliage(shoots=[{tip:new T.Vector3(),size:1,angle:0,color:new T.
       for(let j=0;j<8;j++){
         const theta=Math.PI*j/4
         const x=Math.cos(theta),y=Math.sin(theta)
-        add(x*1.26,y*1.11,(far?-.32:.07)+.18*Math.sin(a+j*3))
+        const reach=woodland?1+.24*Math.cos(7*a+j*2.7):1
+        add(x*1.26*reach,y*1.11*reach,(far?-.32:.07)+.18*Math.sin(a+j*3))
         uv.push(.5+x*.57,.5+y*.57)
         indices.push(origin,origin+1+j,origin+1+(j+1)%8)
       }
@@ -104,7 +105,7 @@ export function treeCrown(id,climate=0){
   }
   const [near,paint]=foliage(shoots,false,climate)
   const [far]=foliage(shoots,true,climate)
-  const pair={near,far}
+  const pair={near,far,shoots}
   levels.set(near,pair)
   levels.set(far,pair)
   const canopy=new T.Mesh(far,paint)
@@ -119,4 +120,11 @@ export function crownDetail(node,distance,lite){
   const pair=levels.get(mesh.geometry)
   const limit=lite?28:58
   mesh.geometry=distance<limit+(mesh.geometry===pair.near?5:0)?pair.near:pair.far
+}
+
+// Shared by the decorative instances only. A side spray breaks up the
+// shallow top fan at grazing angles without switching LOD mid-flight.
+export function woodlandCrown(geometry){
+  const pair=levels.get(geometry)
+  return pair.woodland??=foliage(pair.shoots,false,geometry.userData.climate,true)[0]
 }

@@ -106,7 +106,8 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   const types=['town','barracks','villager','villager','villager','villager','soldier','soldier','berries','stone','iron','gold']
   objects.forEach(([x,z],i)=>add(types[i]??'tree',i+1,x,z,i<2?PI:i<8?PI+.4*sin(i*3):0))
   const citizen=actors[0].node
-  const cover=planetCover(scene,config,animate,travel,base,trees)
+  const gl=renderer.getContext()
+  const cover=planetCover(scene,config,animate,travel,base,trees,gl.getParameter(gl.SAMPLES)>1)
   let construction=[]
   // Bones are hidden in the skinned rig. Copy the animated torso transform
   // to a visible sibling so the load follows the stride.

@@ -26,7 +26,7 @@ Die [Gesamtplanung #55](https://github.com/flathack/Earth-Empire/issues/55) bün
 
 Die [gleichzeitige Holzernte mit vier Bürgern](docs/planeten.md#holztransport), der bewachsene Fernbereich und die [Wegsuche in Abschnitten](docs/planeten.md#wegsuche-in-abschnitten) funktionieren in der [3D-Ansicht](docs/planeten.md#3d-siedlung). Die [Vergleichsbilder aus vier Blickwinkeln](docs/planeten.md#materialien-und-horizont) dienen als Referenz für Änderungen an Vegetation, Himmel und Gebäuden.
 
-Als Nächstes sollen die Bewegungsbefehle in [#486](https://github.com/flathack/Earth-Empire/issues/486) und die Verfolgerkamera in [#487](https://github.com/flathack/Earth-Empire/issues/487) auch für einzeln ausgewählte Bürger außerhalb des Lagers funktionieren. Prüfe vor dem Start die Zuweisung und stimme das Nachrichtenformat im Issue ab.
+Als Nächstes sollen [freie Bewegungsbefehle im Startlager #510](https://github.com/flathack/Earth-Empire/issues/510) auch während der Ernte funktionieren. Danach sollen die Bewegungsbefehle in [#486](https://github.com/flathack/Earth-Empire/issues/486) und die Verfolgerkamera in [#487](https://github.com/flathack/Earth-Empire/issues/487) auch für einzeln ausgewählte Bürger außerhalb des Lagers funktionieren. Prüfe vor dem Start die Zuweisung und stimme das Nachrichtenformat im Issue ab.
 
 Gemeinsamer Test ist der [vollständige Browserdurchlauf](AGENTS.md#änderungen-prüfen). Bei Änderungen am Format der Serverdaten zuerst ein Beispiel im Issue hinterlegen, damit beide Beiträge zusammenpassen.
 

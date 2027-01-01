@@ -45,7 +45,7 @@ async function destination(page,x,z){
   await map.click({position:{x:box.width/2+x/d*pixels,y:box.height/2-z/d*pixels}})
   await page.waitForSelector('#destination',{state:'hidden'})
 }
-try{
+async function run(){
   await mkdir('build/planet-atlas',{recursive:true})
   const owner=await open(origin+'/planet.html?seed=42&body=0&radius=2048&seats=8')
   const p=owner.page
@@ -85,9 +85,19 @@ try{
     }
     const after=performance.memory?.usedJSHeapSize
     times.sort((a,b)=>a-b)
-    return {before,after,median:times[325],p95:times[617],max:times.at(-1)}
+    return {before,after,fps:650000/times.reduce((a,b)=>a+b),median:times[325],p95:times[617],max:times.at(-1)}
   })
   console.log('Timings',timing)
+  if(process.env.GROVE_SAMPLE==='1'){
+    await measure('moving',pair)
+    await p.screenshot({path:'build/planet-atlas/forest-moving.jpg',quality:94})
+    for(const {page} of pair){
+      assert.ok(+await page.getAttribute('#village','data-grove')>0)
+      assert.ok(+await page.getAttribute('#village','data-loads')>=2)
+    }
+    assert.deepEqual(errors,[])
+    return
+  }
   await Promise.all(pair.map(({page})=>page.waitForSelector('#village[data-phase=Stationed]',{timeout:240000})))
   const arrived=owner.frames.at(-1)
   assert.deepEqual(arrived,other.frames.at(-1))
@@ -111,4 +121,5 @@ try{
   await Promise.all(pair.map(({page})=>page.waitForSelector('#timber[data-wood="10"]',{timeout:45000})))
   assert.deepEqual(errors,[])
   console.log('Wood delivered',owner.frames.at(-1).tick)
-}finally{await browser.close()}
+}
+try{await run()}finally{await browser.close()}

@@ -162,6 +162,32 @@ Ab 85 m vom Zentrum wechselt die 3D-Ansicht zu einem mitgeführten Höhenfeld. D
 
 Bei zwei Full-HD-Profilen mit Startwert 42, Platz 1 und Radius 2.048 m führte der Marsch über 604,66 m. Nach Rückruf lieferte der Bürger zehn Holz. Im ersten Fenster betrug der Median 16,7 ms, das 95. Perzentil 17,2 ms. Am Ziel meldeten die beiden JavaScript-Heaps 87,4 und 86,5 MB. Der gemeinsame Chromium-GPU-Prozess belegte 756 MiB Grafikspeicher. Messung mit `GPU=1 NVIDIA=1 node tests/district-travel.mjs` auf einer RTX 5070 Ti unter Vulkan.
 
+### Wald im Fernbereich
+
+[Die dekorativen Baumgruppen](../web/planet-cover.js) teilen sich die Blatttextur aus Rust mit dem erntbaren Wald. Pro Astende zeigen je ein Blattbüschel nach oben und eines zur Seite. Neigung und Länge variieren. Die drei Kronenformen haben je 384 Dreiecke und bleiben entlang der Fahrt gleich. Die zwölf auswählbaren Bäume am Lager behalten ihre eigenen Geometrien mit 192 bzw. 768 Dreiecken pro Krone.
+
+Alle zehn Meter aktualisiert die Ansicht die Baumpositionen im Umkreis von 100 m. Die freie Baufläche und Gewässer bleiben ausgespart. Zwischen 68 und 90 m vom verfolgten Bürger blendet der Shader Stamm und Blätter gemeinsam aus. So erreicht der Baum den unsichtbaren Bereich vor dem nächsten Wechsel des Ausschnitts. Bei Kantenglättung über mehrere Abtastpunkte pro Pixel nutzt der Shader Alpha-to-Coverage. Ohne diese Funktion verteilt er den Übergang auf einzelne Bildpunkte. Bei starker Vergrößerung kann dann ein Raster sichtbar bleiben.
+
+Der [Regressionstest](../tests/planet-woodland.test.js) nutzt eine ebene, vollständig trockene Testfläche mit Startwert 42. Eine Variante benötigt dort 385 Instanzen. Mit der bisherigen Obergrenze von 240 fehlten 145 Bäume, auch nahe der Kamera. Die neue Obergrenze folgt aus der maximalen Zahl der Zellen im Ausschnitt. Der Test prüft 724 Positionen, die Bewegung innerhalb des Ausschnitts und den Wechsel über seine Grenze. Auf echtem Gelände variiert die Zahl mit Küsten und Gebäuden.
+
+Für die Vergleichsfahrt `EARTH_URL` auf die laufende Instanz setzen und `GROVE_SAMPLE=1 GPU=1 NVIDIA=1 node tests/district-travel.mjs` ausführen. Dieser Modus endet nach der Messung im Fernbereich. Ohne `GROVE_SAMPLE` läuft die vollständige Reise einschließlich Rückruf. Der Vergleich nutzt Startwert 42, Platz 1, Radius 2.048 m, zwei Full-HD-Profile in Chromium 161 mit Vulkan auf einer RTX 5070 Ti und 650 Bildintervalle im Fenster des Besitzers. Die Kameras folgen einem laufenden Bürger. Die Aufnahmezeitpunkte können um einzelne Simulationsschritte abweichen. Die Speicherwerte sind Momentaufnahmen beider JS-Heaps und des gemeinsamen GPU-Prozesses nach der Messung.
+
+| Fahrt | FPS | Median ms | P95 ms | Maximum ms | Besitzer MB | Zuschauer MB | GPU MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Vorher](bilder/509-fahrt-alt.jpg) | 60,0 | 16,7 | 17,1 | 20,9 | 92,0 | 91,0 | 781 |
+| [Nachher](bilder/509-fahrt.jpg) | 60,0 | 16,7 | 17,1 | 24,3 | 91,9 | 91,5 | 761 |
+
+Die [vier festen Kameras](#materialien-und-horizont) liefen jeweils in einem einzelnen Browserprofil mit derselben Auflösung. Pro Blickwinkel misst der Test 120 Intervalle.
+
+| Ansicht | Stand 5f2e189 | Neue Kronen | FPS vorher / nachher | P95 vorher / nachher in ms |
+| --- | --- | --- | ---: | ---: |
+| Übersicht | [Vorher](bilder/509-camp-alt.jpg) | [Nachher](bilder/509-camp.jpg) | 60 / 60 | 16,8 / 16,7 |
+| Horizont | [Vorher](bilder/509-horizon-alt.jpg) | [Nachher](bilder/509-horizon.jpg) | 60 / 60 | 16,7 / 16,7 |
+| Wald | [Vorher](bilder/509-grove-alt.jpg) | [Nachher](bilder/509-grove.jpg) | 60 / 60 | 16,7 / 16,8 |
+| Bürger | [Vorher](bilder/509-citizen-alt.jpg) | [Nachher](bilder/509-citizen.jpg) | 60 / 60 | 16,7 / 16,8 |
+
+Beim ersten Wechsel ins mitgeführte Gelände meldeten beide Browser 741 dekorative Bäume statt 555 im Instanzpuffer. Dazu gehören die im Übergang ausgeblendeten Bäume. Der Median und das 95. Perzentil der Fahrt blieben gleich. Das längste Intervall stieg um 3,4 ms. Die beiden Einzelmessungen des GPU-Prozesses erlauben keine Aussage über eine dauerhafte Speicherersparnis.
+
 ### Messung und Wiederholung
 
 Mit gesetzter `EARTH_URL` prüft `node tests/district-recall.mjs` die Zielwahl, einen Neubau und den Rückruf vor Ankunft in zwei Browserprofilen. Der [Langstreckentest](../tests/district-travel.mjs) läuft mit `GPU=1 node tests/district-travel.mjs` bei Standardtempo rund sechs Minuten. Er vergleicht Besitzer und Zuschauer, wechselt das Ziel unterwegs, prüft den Halt am Ziel und ruft den Bürger zur ersten Holzlieferung zurück.

@@ -1,11 +1,45 @@
 import * as T from 'three'
+import {woodlandCrown} from './crown.js'
 import {field,scatter} from './planet-biome.js'
 import {planetSky} from './planet-sky.js'
 import {planetWater} from './planet-water.js'
 
+// Limit the moving window to one candidate per scatter cell. Even if
+// every tree has the same shape, a new cell cannot evict a nearer tree.
+const step=5.1,extent=100,refresh=10
+const woodCapacity=(Math.ceil(2*extent/step)+1)**2
+
+// Ordered coverage in the last band keeps opaque depth writes and avoids
+// sorting instanced, intersecting leaves. The same mask covers the trunk.
+// Finish fading before a 10 m window refresh can remove an instance.
+function forestPaint(source,centre,msaa){
+  const material=source.clone()
+  material.alphaToCoverage=msaa
+  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-forest'
+  material.onBeforeCompile=(shader,renderer)=>{
+    source.onBeforeCompile(shader,renderer)
+    shader.uniforms.forestCentre={value:centre}
+    shader.vertexShader='uniform vec2 forestCentre; varying float fringe;\n'+shader.vertexShader
+      .replace('#include <project_vertex>',`#include <project_vertex>
+      fringe=smoothstep(68.,${extent-refresh}.,distance(instanceMatrix[3].xz,forestCentre));`)
+    shader.fragmentShader='varying float fringe;\n'+shader.fragmentShader
+      .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+      if(fringe>=1.)discard;
+      if(fringe>0.){
+        float threshold=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        #ifdef ALPHA_TO_COVERAGE
+          diffuseColor.a*=clamp(1.-fringe+.24*(threshold-.5),0.,1.);
+        #else
+          if(threshold<fringe)discard;
+        #endif
+      }`)
+  }
+  return material
+}
+
 // Reuse bounded instance buffers. Only a moving window of the global
 // scatter field is drawn. Resource trees remain separate selectable units.
-export function planetCover(scene,config,land,travel,base,trees){
+export function planetCover(scene,config,land,travel,base,trees,msaa=false){
   const root=new T.Group()
   scene.add(root)
   const {seed,radius}=config
@@ -28,9 +62,11 @@ export function planetCover(scene,config,land,travel,base,trees){
   }
   const grass=batch(land.tuft,land.stalks,13000,false)
   const rocks=batch(land.rockGeo,land.rockMat,420,true)
+  const centre=new T.Vector2()
   const woods=trees.slice(0,3).map(tree=>['trunk','crown'].map(name=>{
     const mesh=tree.getObjectByName(name)
-    return batch(mesh.geometry,mesh.material,240,true)
+    const geometry=name==='crown'?woodlandCrown(mesh.geometry):mesh.geometry
+    return batch(geometry,forestPaint(mesh.material,centre,msaa),woodCapacity,true)
   }))
   function put(mesh,tint){
     if(mesh.count>=mesh.instanceMatrix.count)return
@@ -44,9 +80,10 @@ export function planetCover(scene,config,land,travel,base,trees){
     uniforms.time.value=seconds
     const far=travel.land.visible
     const [ox,oz]=far?travel.shift:[0,0]
+    centre.set(px,pz)
     const cx=px+ox,cz=pz+oz
     const key=[far?travel.loads:0,plots.length].join('/')
-    if(key===previous&&Math.hypot(cx-lastX,cz-lastZ)<10)return
+    if(key===previous&&Math.hypot(cx-lastX,cz-lastZ)<refresh)return
     previous=key;lastX=cx;lastZ=cz
     water.geometry=far?travel.land.geometry:land.terrain.geometry
     const level=far?travel.level:base.level
@@ -83,7 +120,7 @@ export function planetCover(scene,config,land,travel,base,trees){
       m.updateMatrix()
       put(rocks,color.setHex(0x928979).multiplyScalar(.67+.44*b))
     })
-    scatter(cx,cz,5.1,100,seed+47,(x,z,a,b)=>{
+    scatter(cx,cz,step,extent,seed+47,(x,z,a,b)=>{
       const grove=field(x*.034,z*.034,seed+8)
       const margin=field(x*.102,z*.102,seed+17)
       const density=.62*grove+.38*margin+.35*a
@@ -106,5 +143,12 @@ export function planetCover(scene,config,land,travel,base,trees){
     }
   }
   return {root,update,water,grass,rocks,woods,
-    dispose(){for(const mesh of buffers)mesh.dispose();sky.geometry.dispose();sky.material.dispose();water.material.dispose();root.removeFromParent()}}
+    dispose(){
+      for(const mesh of buffers)mesh.dispose()
+      for(const pair of woods)for(const mesh of pair)mesh.material.dispose()
+      sky.geometry.dispose()
+      sky.material.dispose()
+      water.material.dispose()
+      root.removeFromParent()
+    }}
 }
