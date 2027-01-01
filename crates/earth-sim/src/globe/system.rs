@@ -1650,22 +1650,32 @@ pub fn replay(
     orders: &[RecordedCommand],
     target_tick: u64,
 ) -> Option<System> {
+    if target_tick < initial.tick
+        || orders
+            .first()
+            .is_some_and(|entry| entry.tick < initial.tick)
+        || orders.windows(2).any(|pair| pair[0].tick > pair[1].tick)
+    {
+        return None;
+    }
     let mut sim = System::restore(initial)?;
     let mut cursor = 0usize;
-    while sim.tick() < target_tick {
+    loop {
         while cursor < orders.len() && orders[cursor].tick == sim.tick() {
             let entry = &orders[cursor];
             sim.command(entry.player, entry.command.clone()).ok()?;
             cursor += 1;
         }
+        // A resignation can end the match at the requested tick. Beyond
+        // that point step() freezes the clock, so a later tick is invalid.
+        if sim.tick() == target_tick {
+            return Some(sim);
+        }
+        if sim.victory() != VictoryState::Ongoing {
+            return None;
+        }
         sim.step();
     }
-    while cursor < orders.len() && orders[cursor].tick == sim.tick() {
-        let entry = &orders[cursor];
-        sim.command(entry.player, entry.command.clone()).ok()?;
-        cursor += 1;
-    }
-    Some(sim)
 }
 
 /// Deterministic end-to-end multi-body audit shared between native Rust and WASM.
