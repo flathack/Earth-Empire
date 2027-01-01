@@ -106,6 +106,7 @@ jobs:
       - run: node tests/district-sectors.mjs
       - run: SMOKE=1 node tests/district-view.mjs
       - run: node tests/atlas.mjs
+      - run: node tests/multi-body-browser.mjs
       - run: node tests/refits.mjs
       - run: node tests/submarine.mjs
       - run: EARTH_URL=http://127.0.0.1:8080 node tests/aviation.mjs

@@ -300,13 +300,23 @@ fn mid_transfer_save_reload_replay_and_cross_body_survival_victory() {
     }
     assert_eq!(sim.transfers().len(), 1);
     assert_eq!(sim.transfers()[0].ticks_left, 15);
+    let mut duplicate = sim.snapshot();
+    duplicate
+        .entities
+        .push(duplicate.transfers[0].passengers[0].clone());
+    assert!(System::restore(duplicate).is_none());
+    let mut wrong_owner = sim.snapshot();
+    wrong_owner.transfers[0].passengers[0].owner = Some(1);
+    assert!(System::restore(wrong_owner).is_none());
     assert!(sim.entity(p0_villager).is_none());
 
     // Save mid-transfer to JSON, restore, and prove replay matches bit-for-bit.
     let json = sim.to_json().unwrap();
     let restored = System::from_json(&json).unwrap();
+    assert_eq!(restored.snapshot(), sim.snapshot());
     assert_eq!(restored.sim_hash(), sim.sim_hash());
     let mid_replay = replay(initial.clone(), &orders, sim.tick()).unwrap();
+    assert_eq!(mid_replay.snapshot(), restored.snapshot());
     assert_eq!(mid_replay.sim_hash(), restored.sim_hash());
 
     // Eliminate ALL of Player 0's units/buildings on Body 0 while their transfer is STILL IN FLIGHT!
@@ -344,4 +354,75 @@ fn multi_seed_end_to_end_audit_succeeds_deterministically() {
         assert_eq!(a[10], 100, "seed {seed}: expected Team 0 victory");
         assert_eq!(a[11], 31, "seed {seed}: expected all 5 audit flags set");
     }
+}
+
+#[test]
+fn pending_build_reserves_site_even_after_reload() {
+    let mut s = System::standard(42, 2, 0, 15).unwrap();
+    let ids: Vec<_> = s
+        .entities()
+        .iter()
+        .filter(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .map(|e| e.id)
+        .collect();
+    let centre = s
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+        .unwrap()
+        .pose(s.body(0).unwrap())
+        .unwrap();
+    let p = centre
+        .turn(std::f64::consts::FRAC_PI_2)
+        .unwrap()
+        .advance(11.)
+        .unwrap();
+    let cmd = |builder_id| Command::FoundBuilding {
+        builder_id,
+        kind: EntityKind::Launchpad,
+        body_id: 0,
+        target_up: p.up(),
+        target_forward: p.forward(),
+    };
+    s.command(0, cmd(ids[0])).unwrap();
+    let mut s = System::from_json(&s.to_json().unwrap()).unwrap();
+    let mut reassigned = s.clone();
+    reassigned
+        .command(
+            0,
+            Command::Move {
+                unit_id: ids[0],
+                body_id: 0,
+                target_up: p.up(),
+            },
+        )
+        .unwrap();
+    reassigned.command(0, cmd(ids[1])).unwrap();
+    let before = s.snapshot();
+    assert_eq!(s.command(0, cmd(ids[1])), Err(CommandError::BlockedSite));
+    assert_eq!(before, s.snapshot());
+    for _ in 0..300 {
+        s.step()
+    }
+    assert_eq!(
+        s.entities()
+            .iter()
+            .filter(|e| e.kind == EntityKind::Launchpad)
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn restore_requires_unique_ids_and_fresh_counters() {
+    let s = System::standard(42, 2, 0, 15).unwrap();
+    let mut state = s.snapshot();
+    state.entities.push(state.entities[0].clone());
+    assert!(System::restore(state).is_none());
+    let mut state = s.snapshot();
+    state.bodies.push(state.bodies[0]);
+    assert!(System::restore(state).is_none());
+    let mut state = s.snapshot();
+    state.next_entity_id = state.entities[0].id;
+    assert!(System::restore(state).is_none());
 }

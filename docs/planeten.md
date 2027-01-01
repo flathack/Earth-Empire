@@ -317,6 +317,8 @@ Späte Epochen sollen Erkundung, Transport, Besiedlung und Kämpfe auf weiteren 
 
 Der deterministische Rust-Kern in [system.rs](../crates/earth-sim/src/globe/system.rs) simuliert Heimatplanet (2.048 m), Mond (384 m) und zweiten Planeten (2.048 m) gleichzeitig auf eigenen `Surface`-Oberflächen. Kameraschwenks (`SetCamera`) verändern den Simulationszustand nicht. Interplanetare Transfers (`LaunchTransfer`) erfordern Epoche 15, Raumfahrtfreischaltung, einen Startplatz auf dem Ursprungskörper und trockenes Landeziel, werden im JSON-Spielstand samt Restlaufzeit gespeichert und schützen die Passagiere im Flug gegen Oberflächenangriffe und falsche Niederlagen. Die [Rust-Tests](../crates/earth-sim/tests/multi_body.rs), der [Node/WASM-Abgleich](../tests/multi-body.test.js) und der [Chromium-Vergleich](../tests/multi-body-browser.mjs) gegen das [native Beispiel](../crates/earth-sim/examples/multi_body.rs) prüfen vier Startwerte (`0`, `2`, `7`, `42`) bitgenau. Die Einbindung in reguläre Mehrspielerpartien und die 3D-Kameraumschaltung im Browser bleiben in #489 offen.
 
+Im Mehrkörper-Kern reserviert ein Bauauftrag die Grundfläche auf dem gewählten Himmelskörper sofort. Eine zweite, überlappende Baustelle wird vor dem Abzug der Rohstoffe abgelehnt. Ein anderer Auftrag für den Bauarbeiter gibt den Platz frei. Die Reservierung bleibt beim Speichern und Laden erhalten. Auch Passagiere im Flug behalten ihre Objekt-ID. Der Import prüft die Eindeutigkeit der IDs von Objekten, Himmelskörpern und Reisen ([#525](https://github.com/flathack/Earth-Empire/issues/525)).
+
 ## Arbeitspakete und Abnahme
 
 [Release-Anforderung #484](https://github.com/flathack/Earth-Empire/issues/484)

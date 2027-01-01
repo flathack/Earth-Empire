@@ -11,6 +11,7 @@ use super::{
     unit,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 pub const VERSION: u32 = 1;
 const VILLAGER_SPEED: f64 = 0.36;
@@ -515,10 +516,21 @@ impl System {
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
-        if snapshot.version != VERSION || snapshot.bodies.is_empty() || snapshot.players.len() < 2 {
+        if snapshot.version != VERSION
+            || snapshot.bodies.is_empty()
+            || !(2..=8).contains(&snapshot.players.len())
+            || matches!(snapshot.next_entity_id, 0 | u32::MAX)
+            || matches!(snapshot.next_transfer_id, 0 | u32::MAX)
+        {
             return None;
         }
+        let mut bodies = BTreeSet::new();
+        let mut ids = BTreeSet::new();
+        let mut transfers = BTreeSet::new();
         for spec in &snapshot.bodies {
+            if !bodies.insert(spec.id) {
+                return None;
+            }
             spec.body()?;
         }
         for (idx, p) in snapshot.players.iter().enumerate() {
@@ -529,7 +541,15 @@ impl System {
                 return None;
             }
         }
-        for e in &snapshot.entities {
+        // Passengers leave the surface but keep their original entity ID.
+        for e in snapshot
+            .entities
+            .iter()
+            .chain(snapshot.transfers.iter().flat_map(|t| &t.passengers))
+        {
+            if e.id == 0 || e.id >= snapshot.next_entity_id || !ids.insert(e.id) {
+                return None;
+            }
             let body = snapshot.bodies.iter().find(|b| b.id == e.body_id)?.body()?;
             e.pose(body)?;
             if let Some(owner) = e.owner
@@ -544,7 +564,13 @@ impl System {
                 .iter()
                 .find(|b| b.id == tr.to_body)?
                 .body()?;
-            if !snapshot.bodies.iter().any(|b| b.id == tr.from_body)
+            if tr.id == 0
+                || tr.id >= snapshot.next_transfer_id
+                || !transfers.insert(tr.id)
+                || tr.passengers.iter().any(|e| {
+                    e.owner != Some(tr.owner) || e.body_id != tr.from_body || !e.kind.is_mobile()
+                })
+                || !bodies.contains(&tr.from_body)
                 || tr.from_body == tr.to_body
                 || tr.passengers.is_empty()
                 || tr.passengers.len() > MAX_PASSENGERS
@@ -751,12 +777,23 @@ impl System {
             return false;
         };
         !self.entities.iter().any(|e| {
-            e.body_id == body_id
-                && e.hp > 0
-                && (e.kind.is_building() || e.kind.is_resource())
-                && e.pose(body)
-                    .and_then(|p| p.distance(probe))
-                    .is_some_and(|d| d < radius + e.kind.footprint())
+            if e.body_id != body_id || e.hp <= 0 {
+                return false;
+            }
+            // A pending order reserves the future foundation, not the
+            // builder's feet. Reassigning the worker releases it naturally.
+            let (site, kind) = match e.order {
+                EntityOrder::FoundBuilding {
+                    kind,
+                    target_up,
+                    target_forward,
+                    ..
+                } => (body.pose(target_up, target_forward), kind),
+                _ if e.kind.is_building() || e.kind.is_resource() => (e.pose(body), e.kind),
+                _ => return false,
+            };
+            site.and_then(|p| p.distance(probe))
+                .is_some_and(|d| d < radius + kind.footprint())
         })
     }
 
