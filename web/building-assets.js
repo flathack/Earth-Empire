@@ -3,27 +3,45 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
 import {epochStyle} from './epoch-style.js'
 import {stageTriangles} from './wonder-models.js'
+import {stallHorse} from './continental-yard.js'
 
 // Trial import of external buildings (#366). The GLB files are local and never
 // committed: tools/assets/pack-buildings.py compresses them, and
 // node tools/assets/install-buildings.mjs copies them to web/modelle.
 // Without ?modelle=1, or for a missing file, the procedural model stays in use.
-const halls=['town','capital','settlement','granary','barracks','temple','hospital','university']
+const halls=['town','capital','settlement','granary','barracks','temple','hospital','university','archery','stable','siege']
+const forts=['wall','gate','tower'],wonders=['babel','ishtar','zeus','alexandria','pharos']
 // Epochs I to V, VI to VIII, IX to XI and XII to XV.
 export const assetStyles=4
 export const styleIds=style=>[
   ...[1,2,3].map(n=>`house-s${style}-v${n}-continental`),
   ...[...halls,'farm','colosseum'].map(type=>`${type}-s${style}-continental`)
 ]
-export const assetIds=Array.from({length:assetStyles},(_,style)=>styleIds(style)).flat()
+// Rare or coastal buildings load one by one when they first come into view.
+export const soloIds=style=>[
+  ...[...forts,'dock',...wonders].map(type=>`${type}-s${style}`),
+  ...(style>1?[`navalYard-s${style}`,`airfield-s${style}-continental`]:[])
+]
+export const assetIds=Array.from({length:assetStyles},(_,style)=>[...styleIds(style),...soloIds(style)]).flat()
+// Parts that the game moves or reveals separately. The jetty hangs from the
+// deck, because dockPose stretches the last child of the deck.
+const assemblies={
+  dock:[['deck','steg'],['huette']],
+  navalYard:[['deck','steg'],['halle']],
+  airfield:[['vorfeld','piste'],['gebaeude'],['signale']]
+}
 // Distance from the camera in metres, up to which each level is used.
 export const ranges=[18,45,90]
 
-export function assetId({type,id=0,housing,arena:revision},epoch=3){
+export function assetId({type,id=0,housing,arena:revision},epoch=3,{aviation}={}){
   const style=epochStyle(epoch)
   if(style>=assetStyles)return null
   if(type==='house'&&housing===1)return `house-s${style}-v${Math.abs(id)%3+1}-continental`
   if(type==='farm'&&housing===1||type==='colosseum'&&revision===2||housing===2&&halls.includes(type))return `${type}-s${style}-continental`
+  if(type==='dock'||forts.includes(type)||wonders.includes(type))return `${type}-s${style}`
+  if(type==='navalYard')return `navalYard-s${Math.max(2,style)}`
+  // Only the long runway has an external model.
+  if(type==='airfield'&&aviation===4)return `airfield-s${Math.max(2,style)}-continental`
   return null
 }
 
@@ -56,11 +74,11 @@ export function buildingAssets(renderer,base='/modelle/'){
   let textures,pending=0
   // A player needs one style at a time. Load each one when its epoch comes up
   // and keep the procedural models on screen until then.
-  async function loadStyle(style){
+  async function load(ids){
     // Two epochs on one map share the transcoder.
     if(!pending++)textures=sharedTextures(renderer,pool)
     const loader=new GLTFLoader().setKTX2Loader(textures)
-    await Promise.all(styleIds(style).map(async id=>{
+    await Promise.all(ids.map(async id=>{
       try{
         const levels=await Promise.all([0,1,2,3].map(async n=>{
           const gltf=await loader.loadAsync(`${base}${id}/${n?'lod'+n:id}.glb`)
@@ -72,7 +90,7 @@ export function buildingAssets(renderer,base='/modelle/'){
           })
           const height=new T.Box3().setFromObject(gltf.scene).max.y
           gltf.scene.userData.height=height
-          if(id.startsWith('colosseum')){
+          if([...wonders,'colosseum'].includes(id.split('-')[0])){
             gltf.scene.traverse(mesh=>{if(mesh.isMesh)stageTriangles(mesh.geometry,height)})
           }
           return gltf.scene
@@ -93,35 +111,61 @@ export function buildingAssets(renderer,base='/modelle/'){
     }
     return dyed.get(key)
   }
-  function create(e,team,epoch){
-    const id=assetId(e,epoch),levels=library.get(id)
+  // Clone every level into one group, or into the moving parts of a dock,
+  // naval yard or airfield. Only the chosen level stays visible.
+  function assemble(type,levels,team){
+    const parts=[],wanted=assemblies[type],roots=new Map()
+    const groups=wanted?wanted.map(names=>{
+      const group=new T.Group()
+      for(const name of names)roots.set(name,group)
+      if(names[1]==='steg'){
+        const jetty=new T.Group()
+        jetty.position.z=-.75
+        group.add(jetty)
+        roots.set('steg',jetty)
+      }
+      return group
+    }):[new T.Group()]
+    for(const level of levels)for(const piece of level.children){
+      const copy=piece.clone(),name=/^lod\d_([a-z]+)/.exec(piece.name)?.[1]
+      const root=wanted?roots.get(name):groups[0]
+      if(!root)continue
+      if(name==='steg')copy.position.z=0
+      copy.traverse(mesh=>{
+        if(!mesh.isMesh)return
+        mesh.material=dye(mesh.material,team)
+        parts.push(mesh)
+      })
+      if(name==='deck')root.children.unshift(copy),copy.parent=root
+      else root.add(copy)
+    }
+    return {groups,parts}
+  }
+  function create(e,team,epoch,rules={}){
+    const id=assetId(e,epoch,rules),levels=library.get(id)
     if(!levels){
-      const style=epochStyle(epoch)
-      if(id&&!loading.has(style))loading.set(style,loadStyle(style))
+      const style=epochStyle(epoch),batch=styleIds(style).includes(id)?style:id
+      if(id&&!loading.has(batch))loading.set(batch,load(batch===id?[id]:styleIds(style)))
       return null
     }
-    const node=new T.Group(),hall=new T.Group()
-    hall.name='building-asset'
+    const node=new T.Group(),{groups,parts}=assemble(e.type,levels,team)
+    node.add(...groups)
     node.userData.external=true
     node.userData.assetId=id
     const height=levels[0].userData.height
-    if(e.type==='colosseum')node.userData.barHeight=height+.4
+    if(forts.includes(e.type))groups[0].name='fort-masonry'
+    if(e.type==='stable')node.add(stallHorse())
+    if(e.type==='navalYard')node.userData.oceanYard=rules.submarines===4
+    if(e.type==='airfield')node.userData.mountRadius=3.23
+    if(!e.housing)node.userData.barHeight=height+.4
     // The roof has to start below the ground, whatever the procedural depth is.
-    node.userData.sinkDepth=height+.2
-    for(const level of levels)hall.add(level.clone())
-    hall.traverse(mesh=>{if(mesh.isMesh)mesh.material=dye(mesh.material,team)})
-    node.add(hall)
+    else node.userData.sinkDepth=height+.2
+    // The arena is three times as wide, so its levels last longer.
+    views.set(node,{parts,level:0,scale:e.type==='colosseum'?2.2:1})
     return node
   }
   function detail(node,distance,lite){
-    let view=views.get(node)
-    if(view===undefined){
-      const hall=node.getObjectByName('building-asset'),parts=[]
-      hall?.traverse(mesh=>{if(mesh.isMesh)parts.push(mesh)})
-      // The arena is three times as wide, so its levels last longer.
-      view=hall?{parts,level:0,scale:node.userData.type==='colosseum'?2.2:1}:null
-      views.set(node,view)
-    }
+    const view=views.get(node)
     if(!view)return false
     const level=assetLevel(distance/view.scale,view.level,lite)
     if(level!==view.level){
@@ -132,6 +176,6 @@ export function buildingAssets(renderer,base='/modelle/'){
     return true
   }
   // True once the model has arrived for a node built without it.
-  const arrived=(node,e,epoch)=>!node.userData.external&&library.has(assetId(e,epoch))
+  const arrived=(node,e,epoch,rules)=>!node.userData.external&&library.has(assetId(e,epoch,rules))
   return {create,detail,arrived}
 }

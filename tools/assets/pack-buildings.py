@@ -102,9 +102,9 @@ def pack(model, level):
         pbr = material['pbrMetallicRoughness']
         plain = material['name'].removesuffix('_team')
         prefix = f'{model}-lod{level}'
-        # Korn behält seine gekachelte Textur in jeder Stufe, statt in den Atlas zu wandern.
-        tiled = level == 0 or plain == 'korn'
-        scale = 2 if plain == 'korn' or (model in LARGE and level < 3) and not tiled else 1
+        # Korn und Startbahn behalten die gekachelte Textur in jeder Stufe, statt in den Atlas zu wandern.
+        tiled = level == 0 or not plain.startswith('atlas')
+        scale = 2 if plain == 'korn' or (model.startswith(LARGE) and level < 3) and not tiled else 1
         ao = material.get('occlusionTexture')
         joint = ao and not tiled and ao['index'] == pbr['metallicRoughnessTexture']['index']
         if tiled:
