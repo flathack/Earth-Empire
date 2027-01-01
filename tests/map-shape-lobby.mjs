@@ -13,12 +13,19 @@ const errors=[]
 async function open(lang,url){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   page.setDefaultTimeout(20000)
-  const client={page,game:null,online:[],socket:null}
+  const client={page,game:null,online:[],socket:null,connections:0,applied:0}
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',socket=>{
     if(new URL(socket.url()).pathname!=='/ws')return
     client.socket=socket
+    client.connections++
+    client.applied=0
+    socket.on('framesent',({payload})=>{
+      if(client.socket!==socket||typeof payload!=='string')return
+      const msg=JSON.parse(payload)
+      if(msg.type==='applied')client.applied=msg.receipt
+    })
     client.game=null
     client.firstTick=null
     client.online=[]
@@ -119,6 +126,19 @@ try{
   for(const client of [host,guest]){
     assert.deepEqual([...client.online].sort(),[0,1])
     assert.ok(client.game.tick>tick)
+  }
+  // The new client must process at least one full receive window. A
+  // second automatic reconnect must not mask a disconnect during rendering.
+  const processed=Date.now()+timeout
+  while(guest.applied<4){
+    assert.ok(Date.now()<processed,'Guest stopped processing live snapshots')
+    await delay(50)
+  }
+  assert.equal(host.connections,1)
+  assert.equal(guest.connections,2)
+  for(const client of [host,guest]){
+    assert.equal(client.socket.isClosed(),false)
+    assert.deepEqual([...client.online].sort(),[0,1])
   }
   assert.equal(guest.game.settings.mapShape,'rectangle')
   assert.equal(guest.game.mapShapeVersion,1)

@@ -166,6 +166,10 @@ export async function createMatchServer({
     for (const [player, socket] of connections) {
       if(playback.active(socket))continue
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 512 * 1024) continue
+      // Bound unprocessed live snapshots per browser. Skip before building
+      // the private view so future delta encoders never advance on a drop.
+      const window=socket.stateWindow
+      if(!lobby&&window&&window.sent-window.applied>=4)continue
       const start=metrics?performance.now():0
       const game = views?views(player,room.data.fog[player]):playerView(room.data.game, player, room.data.fog[player])
       const choices=room.data.choices
@@ -173,7 +177,8 @@ export async function createMatchServer({
         seat===player||player===0&&lobby.roles[seat]==='computer'?choice:null)}:lobby
       game.eligibleRecipients=active.includes(player)?active.filter(i=>i!==player):[]
       const filtered=metrics?performance.now():0
-      const packet=JSON.stringify({ type: 'state', game, online, lobby:waiting })
+      const receipt=!lobby&&window?++window.sent:undefined
+      const packet=JSON.stringify({ type: 'state', game, online, lobby:waiting, receipt })
       const encoded=metrics?performance.now():0
       socket.send(packet)
       if(metrics){
@@ -259,6 +264,7 @@ export async function createMatchServer({
         }
         clearTimeout(timeout)
         room=match
+        if(msg.stateWindow===1)socket.stateWindow={sent:0,applied:0}
         room.ready[player]=false
         previous?.close(4001, 'Reconnected')
         // Older recordings restarted numbering on reconnect. Resume beyond
@@ -272,6 +278,13 @@ export async function createMatchServer({
         return broadcast(room)
       }
       if (room.clients.get(player) !== socket) return
+      if(msg.type==='applied'){
+        const window=socket.stateWindow
+        if(!window||!Number.isSafeInteger(msg.receipt)||msg.receipt<=window.applied||msg.receipt>window.sent)
+          return reject('Ungültige Zustandsbestätigung')
+        window.applied=msg.receipt
+        return
+      }
       if(msg.type==='playback'){
         playback.request(socket,player,room.data,msg)
         if(msg.action==='stop')broadcast(room)
