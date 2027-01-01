@@ -144,3 +144,43 @@ test('panning from a contained cell to its edge restores per-part culling',()=>{
     frame(count)
   }
 })
+
+test('stationary traversal skips only fully batched cells and restores them for picking',()=>{
+  const {scene,cells,add}=setup(),crowd=forestCrowd(scene,true)
+  const roots=[1,2,3,4,5].map(x=>add(x))
+  const camera=eye(3),cell=roots[0].parent
+  function frame(skip,count){
+    cells.prepare(camera)
+    crowd.prepare(roots,camera)
+    assert.equal(cell.visible,!skip)
+    assert.equal(scene.getObjectByName('mineral-outcrop')?.count,count)
+    if(!skip)assert.equal(roots.filter(n=>!n.children[0].visible).length,count??0)
+    crowd.restore()
+    assert.ok(cell.visible)
+    assert.ok(roots.every(n=>n.children[0].visible))
+    cells.restore()
+  }
+  frame(false,5)
+  frame(false,5)
+  frame(true,5)
+  frame(true,5)
+  const ring=roots[0].children.at(-1)
+  ring.visible=true
+  crowd.invalidate()
+  for(let i=0;i<4;i++)frame(false,5)
+  assert.ok(ring.visible)
+  ring.visible=false
+  crowd.invalidate()
+  camera.position.x=0
+  camera.updateMatrixWorld()
+  // The fifth rock lies outside the camera, but can still cast a shadow.
+  for(let i=0;i<4;i++)frame(false,4)
+  camera.position.x=3
+  camera.updateMatrixWorld()
+  frame(false,5)
+  frame(false,5)
+  frame(true,5)
+  cells.remove(roots.pop())
+  crowd.invalidate()
+  frame(false,4)
+})

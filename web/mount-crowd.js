@@ -33,7 +33,11 @@ function batches(scene,forest,cacheFixed){
   // and cutaway changes. Other callers always get a fresh visibility pass.
   let previousRoots
   const previousProjection=new T.Matrix4()
-  function invalidate(){previousRoots=undefined}
+  const stationary=[]
+  function invalidate(){
+    previousRoots=undefined
+    stationary.length=0
+  }
   const groups=new Map(),keys=new WeakMap(),hidden=[]
   const frustum=new T.Frustum(),projection=new T.Matrix4(),extent=new T.Sphere(new T.Vector3(),4)
   function collect(part){
@@ -55,12 +59,34 @@ function batches(scene,forest,cacheFixed){
     if(roots.length>=4){
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       if(cacheFixed&&previousRoots===roots&&projection.equals(previousProjection)){
+        if(stationary.length){
+          for(const {mesh} of groups.values())if(mesh)mesh.visible=true
+          for(const node of stationary){
+            node.visible=false
+            hidden.push(node)
+          }
+          return
+        }
         for(const {mesh,previous} of groups.values())if(mesh){
           mesh.visible=true
           for(const part of previous){
             part.visible=false
             hidden.push(part)
           }
+        }
+        // On the first stationary frame, all instanced parts are hidden.
+        // Skip their entire cell on subsequent frames only if nothing else
+        // remains to draw (including selection rings and shadow casters).
+        // Camera moves never pay for building this second-level cache.
+        const skipped=new Set()
+        for(const part of hidden){
+          const cell=part.parent.parent
+          if(skipped.has(cell))continue
+          if(cell?.name==='resource-cell'&&cell.children.every(root=>
+            !root.visible||root.children.every(child=>!child.visible))){
+            skipped.add(cell)
+            stationary.push(cell)
+          }else stationary.push(part)
         }
         return
       }

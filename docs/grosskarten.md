@@ -187,7 +187,7 @@ Die Wegsuche bearbeitet pro Abschnitt bis zu 8.192 Knoten. Der Kern leitet die O
 | 2.048 m | 11.882 | 35,9 ms | 2,9 ms | 5,7 / 7,4 ms | 9 MiB | 158 MiB |
 | 3.072 m | 26.458 | 75,5 ms | 3,4 ms | 13,5 / 18,3 ms | 18,2 MiB | 267 MiB |
 
-`MAP_SIZE=9 node tests/generated-match.mjs` prüft die Partie auf dem Docker-Server mit zwei Browsern einschließlich Sicht, Forschung und Wiederbeitritt. `FOREST_SIZE=9 GPU=1 node tests/forest-large-live.mjs` misst den Beobachter auf Mittelmeer, Startwert 42. Chromium 161, Vulkan, RTX 5070 Ti, 1920 × 1080. Bei 19.204 geladenen Bäumen waren es 60,3 FPS im Hain und 48 FPS in der Gesamtansicht. Die Verbesserung der Übersicht bleibt unter [#482](https://github.com/flathack/Earth-Empire/issues/482) offen.
+`MAP_SIZE=9 node tests/generated-match.mjs` prüft die Partie auf dem Docker-Server mit zwei Browsern einschließlich Sicht, Forschung und Wiederbeitritt. `FOREST_SIZE=9 GPU=1 node tests/forest-large-live.mjs` misst den Beobachter auf Mittelmeer, Startwert 42. Chromium 161, Vulkan, RTX 5070 Ti, 1920 × 1080. Bei 19.204 geladenen Bäumen waren es 60,3 FPS im Hain und 48 FPS in der Gesamtansicht. Die [aktuelle Messung](#ruhende-gesamtansicht-auf-welt) dokumentiert die Änderungen aus #482.
 
 ### Gesamtansicht auf Welt (#482)
 
@@ -229,3 +229,19 @@ Messung wie oben mit demselben Rechner und Browser. Die Kamera schwenkt in drei 
 | 2 | 57,2 | 22,6 | 166,03 | 73,67 |
 
 Die Nahansicht erreichte jeweils 60,3 FPS. In der Gesamtansicht waren es 55,8, 60,3 und 60,2 FPS. Für Startwert 42 lag der vorherige Lauf dort bei 60,3 FPS. Alle sechs Standbilder stimmen bytegenau mit den Vergleichsbildern überein. Der Test prüft die tatsächlich gezeichneten Teile vor dem Schwenk. Ein eigener [Randtest](../tests/resource-cells.test.js) verschiebt die Kamera von einer vollständig sichtbaren Zelle über beide Ränder und wieder zurück. Stabile 60 FPS bei wechselnder Last bleiben offen.
+
+### Ruhende Gesamtansicht auf Welt
+
+Beim ersten Bild mit identischer Kamera prüft der Client die Zellen der gruppierten Rohstoffe. Enthält eine Zelle nach dem Gruppieren keine sichtbaren Einzelteile mehr, überspringt der Renderer ab dem nächsten Bild den gesamten Zweig im Szenengraphen. Die gruppierten Modelle bleiben im Bild. Sichtbare Auswahlringe und einzelne Schattenwerfer verhindern das Überspringen. Nach dem Rendern sind die Einzelobjekte für die Mausauswahl wieder verfügbar. Änderungen am Spielstand, am Bildausschnitt oder an der Transparenz der Bäume verwerfen die Liste.
+
+Im Vergleich zu `2325c6b` mit zusätzlichem `FOREST_PROFILE=1` sank bei Startwert 42 die CPU-Zeit pro Bild von 10,8 auf 6,6 ms im Median und von 16,5 auf 8,8 ms am 95. Perzentil. Für die GPU waren es 6,69 und 6,82 ms im Median. Beide Durchläufe zeichneten 15.751 Bäume, 5.860 Vorkommen und 7.053.056 Baumdreiecke. Von 5.046 sichtbaren Zellen mussten nach der Gruppierung nur noch 52 einzeln durchlaufen werden. Der Test zählt die tatsächlich eingereichten Instanzen und prüft bei `FOREST_CHECK=1` zusätzlich, ob der Auswahlring in der Übersicht gerendert wird.
+
+Die folgende Messung nutzt den obigen Aufruf ohne Profiler. Sie zeigt die ruhende Beobachteransicht bei angehaltener Simulation. Jedes Messfenster dauert drei Sekunden. Laufende Partien mit regelmäßigen Zustandsänderungen müssen die Liste häufiger erneuern.
+
+| Startwert | FPS vorher → nachher | Bildzeit p95 in ms | Einzeln durchlaufene Objekte | Heap in MiB | Puffer in MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 | 55,8 → 60,3 | 29,2 → 17,9 | 21.808 → 362 | 166,65 → 166,17 | 73,62 → 73,62 |
+| 7 | 60,3 → 60,3 | 20,5 → 18,9 | 22.174 → 182 | 164,56 → 164,19 | 73,13 → 73,13 |
+| 2 | 60,2 → 60,3 | 22,2 → 17,6 | 22.223 → 338 | 166,72 → 166,23 | 73,67 → 73,67 |
+
+Alle sechs JPEG-Paare aus Nahansicht und Gesamtansicht stimmen bytegenau überein. Im Hain erreichten alle drei Messungen 60,3 FPS. Beim Schwenk waren es 58,0, 56,6 und 59,7 FPS. [#483](https://github.com/flathack/Earth-Empire/issues/483) verfolgt die verbleibenden Kosten bei bewegter Kamera und in laufenden Partien.

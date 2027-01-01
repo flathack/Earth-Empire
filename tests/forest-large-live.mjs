@@ -108,10 +108,23 @@ try{
     window.checkResource=async()=>{
       const rock=resources().find(n=>n.userData.type==='gold')
       const id=rock.userData.id
+      // Allow the stationary cache to fill after selection. A selection
+      // ring must reach the colour pass even at the overview distance.
+      const ring=rock.children.at(-1),hook=ring.onBeforeRender
+      let drawn=false
+      ring.onBeforeRender=function(renderer,...args){
+        hook.call(this,renderer,...args)
+        if(!renderer.getRenderTarget())drawn=true
+      }
       client.center.copy(rock.position)
-      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(28/client.listener().distance)}))
       const sync=(snapshot,ids)=>client.sync(snapshot,ids,moraleZones(snapshot.entities,snapshot.settings.moraleMode))
       sync(state,[id])
+      for(let i=0;i<5;i++)await next()
+      drawn=false
+      await next()
+      ring.onBeforeRender=hook
+      if(!drawn)throw Error('Stationary overview lost the selected resource ring')
+      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:1000*Math.log(28/client.listener().distance)}))
       await next()
       // Camera pitch continues to settle for several frames after zoom.
       const pick=()=>{
@@ -191,8 +204,11 @@ try{
               retained+=cell.children.length
             }
           }
-          if(!cell.visible)for(const root of cell.children)root.traverse(part=>{
+          if(!cell.visible)for(const root of cell.children)root.traverseVisible(part=>{
             if(!part.isMesh)return
+            // A hidden cell can be represented by the main instanced pass.
+            // Every visible part must still have its own submitted instance.
+            if(main&&submitted.has(root.userData.id+':'+part.name))return
             if(view.intersectsObject(part)||part.castShadow&&shadow?.intersectsObject(part)){
               missed=root.userData.id
             }
