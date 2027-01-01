@@ -90,6 +90,34 @@ jobs:
           cargo run --quiet --locked -p earth-server --bin earth-load -- build/load-server.json > build/load-report.md
           cat build/load-report.md >> "$GITHUB_STEP_SUMMARY"
       - run: node tests/kernel.mjs
+      - run: node tests/command-stream.mjs
+      - run: node tests/selection-live.mjs
+      - if: always()
+        run: docker compose logs && docker compose down -v
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: river
+          path: |
+            build/load-server.json
+            build/load-report.md
+  planets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: rustup show active-toolchain
+      - run: cargo build --locked -p earth-server --bin earth-web
+      - run: npx playwright install --with-deps chromium
+      - run: docker compose up -d --build --wait
+      - run: docker compose cp earth:/app/web/earth_sim.wasm web/earth_sim.wasm
+      - run: docker compose cp earth:/app/web/near-worker.bundle.js web/near-worker.bundle.js
+      - run: node tests/map-shape-lobby.mjs
       - run: node tests/globe-browser.mjs
       - run: node tests/planet-atlas.mjs
       - run: node tests/district.mjs
@@ -107,13 +135,38 @@ jobs:
       - run: SMOKE=1 node tests/district-view.mjs
       - run: node tests/atlas.mjs
       - run: node tests/multi-body-browser.mjs
-      - run: node tests/map-shape-lobby.mjs
       - run: node tests/globe-lobby.mjs
       - run: node tests/planet-match.mjs
       - run: node tests/globe-controls.mjs
+      - run: node tests/globe-formations.mjs
       - run: node tests/globe-vision-scale.mjs
       - run: node tests/planet-match-reconnect.mjs
       - run: node tests/globe-field-browser.mjs
+      - if: always()
+        run: docker compose logs && docker compose down -v
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: planets
+          path: |
+            build/atlas/*.png
+            build/planet-atlas/*.jpg
+  visuals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: rustup show active-toolchain
+      - run: cargo build --locked -p earth-server --bin earth-web
+      - run: npx playwright install --with-deps chromium
+      - run: docker compose up -d --build --wait
+      - run: docker compose cp earth:/app/web/earth_sim.wasm web/earth_sim.wasm
+      - run: docker compose cp earth:/app/web/near-worker.bundle.js web/near-worker.bundle.js
       - run: node tests/refits.mjs
       - run: node tests/submarine.mjs
       - run: EARTH_URL=http://127.0.0.1:8080 node tests/aviation.mjs
@@ -147,18 +200,13 @@ jobs:
       - run: node tests/person-epochs.mjs
       - run: node tests/person-epochs-live.mjs
       - run: node tests/epoch-switch-live.mjs
-      - run: node tests/command-stream.mjs
-      - run: node tests/selection-live.mjs
       - if: always()
         run: docker compose logs && docker compose down -v
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: river
+          name: visuals
           path: |
-            build/load-server.json
-            build/load-report.md
-            build/atlas/*.png
             build/refits/*.jpg
             build/ruins/*.jpg
             build/wrecks/*.jpg
