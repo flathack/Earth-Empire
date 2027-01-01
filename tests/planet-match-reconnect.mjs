@@ -97,6 +97,8 @@ try{
   await attachHooks(b,errors)
 
   await a.goto(base+'/planet.html?seed=42&atlas=1&radius='+radius)
+  // The modules load after the page itself. Count once the controls appear.
+  await a.waitForSelector('#startAge')
   assert.equal(await a.locator('#startAge option').count(),15)
   await a.selectOption('#startAge','14')
   await a.click('#duel')
