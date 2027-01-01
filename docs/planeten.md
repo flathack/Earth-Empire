@@ -2,7 +2,7 @@
 
 **Karteneinstellungen (#488, #614, #620).** Im Hauptmenü teilen Kugel und Rechteck die Auswahl für Regelwerk, Startepoche, Startressourcen und Solotempo. Der Browser merkt sich die Einstellungen getrennt für Einzelspieler und Mehrspieler. Beim Wechsel der Form bleiben die gemeinsamen Werte stehen. Radius und Startwert der Kugel sowie Landschaft, Größe und Startwert der Rechteckkarte bleiben separat gespeichert.
 
-**Wirtschaft.** Neue Partien über das Hauptmenü starten mit Flusswacht-Vorräten oder auf Wunsch mit Deathmatch-Vorräten. Bei Standardtempo ohne Boni dauert die Ausbildung eines Bürgers 56 Schritte (5,6 Sekunden). Zehn Rohstoffe brauchen 20 Arbeitsschritte (2 Sekunden) zuzüglich Hin- und Rückweg. Mit `EARTH_PACE=relaxed` dauert ein Schritt 250 statt 100 ms. Alte Spielstände behalten ihre damaligen Sammel- und Ausbildungsregeln. Direkte Atlasstarts ohne Vorratsauswahl behalten die bisherigen Anfangsbestände.
+**Wirtschaft.** Neue Partien über das Hauptmenü starten mit Flusswacht-Vorräten oder auf Wunsch mit Deathmatch-Vorräten. Bei normalem [Spieltempo](#spieltempo) ohne Boni dauert die Ausbildung eines Bürgers 28 Sekunden. Zehn Holz brauchen 10 Sekunden reine Arbeit zuzüglich der Wege. An einer Mine oder Beerenstelle arbeiten in neuen Partien bis zu sechs Bürger ohne Bonus. Wer gerade liefert und danach weiterarbeiten soll, behält seinen Platz. Alte Spielstände behalten ihre damaligen Sammel- und Ausbildungsregeln. Direkte Atlasstarts ohne Vorratsauswahl behalten die bisherigen Anfangsbestände.
 
 **Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Die volle Auswahl an Gebäuden, Truppen, Zivilisationen, Forschung und Siegbedingungen der rechteckigen Karten fehlt noch.
 
@@ -62,6 +62,8 @@ Mit laufendem Testserver und gesetzter `EARTH_URL` startet `node tests/globe-lat
 
 In der Partie schwenkst du die Kamera mit **W A S D** oder durch Ziehen mit der mittleren Maustaste. **Q / E** drehen die Ansicht, die **Leertaste** wählt das Stadtzentrum. Die Tasten folgen deiner Belegung unter **Steuerung**. Linksklick wählt aus, Doppelklick wählt sichtbare Einheiten desselben Typs. Rechtsklick auf Boden, Rohstoff oder Gegner gibt den passenden Auftrag. Bei gewähltem Gebäude setzt Rechtsklick den Sammelpunkt. Im Baumodus platziert Linksklick und Rechtsklick bricht die Platzierung ab. Ein Linksklick auf freien Boden der kleinen Karte schwenkt die Kamera dorthin. Auf Touchscreens bleiben Antippen für Befehle und Ziehen zum Drehen erhalten.
 
+**Minikarte (#626).** Das Mausrad über der Minikarte ändert deren Maßstab unabhängig von der Hauptansicht. Die Schaltfläche **80 m** wechselt zwischen Nahansicht und dem gesamten Planeten. Die Angabe unter der Karte zeigt die Breite des Ausschnitts, bei Vollansicht den Umfang des Himmelskörpers. Entfernungen vom Kartenmittelpunkt entsprechen den Weglängen auf der Kugel. Am Rand der Planetenübersicht erscheinen Flächen verzerrt. Klicke auf den gewünschten Ort und zoome für genaue Befehle wieder hinein. Auf Touchscreens verschiebt ein Antippen in der Übersicht die Kamera. Beim Schwenken und Auswählen bleibt die Blickrichtung unabhängig davon, wohin sich eine Einheit dreht. [Browsertest](../tests/globe-minimap.mjs) und [Projektionstest](../tests/globe-minimap.test.js) prüfen Zoom, Blickrichtung und beide Pole.
+
 Im Atlas lässt sich der Globus mit der Maus oder den Pfeiltasten drehen. Das Mausrad, zwei Finger oder **+** und **−** ändern die Entfernung. **Enter** wählt die Bildmitte. Der [Browsertest](../tests/globe-controls.mjs) prüft in zwei Fenstern die Drehung, die Verdeckung hinter dem Horizont, Auswahl, Bewegung, Sammeln und Rampenbau. Im Nahzoom neigt sich die Kamera. Klicke auf eine Figur, eine Baumkrone oder ein Gebäude, um den Kontakt zu treffen. **Zur Auswahl** setzt den Ausschnitt zurück. In der Übersicht erscheinen wieder taktische Symbole.
 
 [Full-HD-Aufnahme der Nahansicht](bilder/kugel-modelle-557.jpg)
@@ -95,6 +97,20 @@ Für die Erkundung genügt je Meterzelle der größte bisher erfasste Sichtkreis
 Der [Grafiktest](../tests/globe-vision-scale.mjs) schwenkt bei 1.920 × 1.080 Pixeln über eine synthetische Spur mit 77.398 gespeicherten Sichtkreisen. Die 64-Meter-Abschnitte begrenzen den Nahbereich auf höchstens 320 gezeichnete Kreise. In Chromium mit Vulkan auf einer RTX 5070 Ti sank die Zeit für die Nebelmaske einschließlich synchroner Pixelabfrage im Median von 0,8 auf 0,2 ms und im 95. Perzentil von 0,9 auf 0,4 ms. Gemessen wurden 120 Bilder nach zehn Aufwärmbildern gegenüber `ff1637b`. Die Werte gelten nur für diesen Zeichenpass im Nahbereich. Mit laufendem Spielserver über `GPU=1 EARTH_URL=http://127.0.0.1:8080 node tests/globe-vision-scale.mjs` wiederholen.
 
 [Full-HD-Aufnahme mit Kriegsnebel](bilder/kugel-sicht-554.jpg) · [Test der getrennten Sichtbereiche](../tests/globe-vision.test.js)
+
+## Spieltempo
+
+Docker Compose und Hermes verwenden `EARTH_PACE=reference`. Der gemeinsame Takt beträgt 500 ms bei 1×. Die Beschleunigung der Solopartie wirkt zusätzlich. Das betrifft auch Laufwege, Kämpfe, Forschung und bestehende Partien. Die gespeicherten Befehle und Schrittzahlen ändern sich dadurch nicht. Direkt gestartete Entwicklungsserver nutzen ohne Umgebungsvariable weiterhin 100 ms.
+
+| Auftrag ohne Bonus | Zeitfeld in beiden lokalen Tabellen | Schritte | Dauer bei 1× |
+| --- | ---: | ---: | ---: |
+| Siedlung oder Kaserne mit einem Bürger | 45 000 | 90 | 45 s |
+| Wohnhaus auf dem Rechteck | 35 000 | 70 | 35 s |
+| Bürger | 28 000 | 56 | 28 s |
+
+Die beiden lokalen Gold-Archive enthalten dieselben Zeitwerte im Technologiebaum. Wir interpretieren sie als Millisekunden. Der [Browsertest](../tests/reference-clock.mjs) prüft beide Serveruhren und misst die Bauzeit einer Kaserne ohne Anmarsch. In den Bürgerdatensätzen stehen mehrere Arbeitsintervalle. Die Zuordnung zu jeder Rohstoffart und die Wirkung der Spielgeschwindigkeit sind im Referenzspiel noch nicht gemessen. Die zehn Sekunden für zehn Einheiten sind unser aktueller Grundwert.
+
+**Platzieren auf der Kugel (#626).** Nach Auswahl eines Bauwerks folgt das durchscheinende Modell dem Zeiger auf der Welt oder der Minikarte. Komma und Punkt drehen es in 15°-Schritten. Linksklick bestätigt den Auftrag, Esc oder Rechtsklick verwirft die Vorschau. Die endgültige Bauplatzprüfung erfolgt auf dem Server. Auswahlringe liegen unter den Modellen. In der Übersicht bleiben Symbole sichtbar.
 
 **Bau und Ausbildung (#623).** Neue Partien starten auch in XV mit einer Kaserne. Eine Siedlung kostet 100 Holz, eine Kaserne 225 Holz. Ein Bürger benötigt jeweils 90 Arbeitsschritte zuzüglich Anmarsch. Der Baufortschritt und die Erstattung bei Abbruch folgen dem Arbeitsrhythmus auf rechteckigen Karten. Die KI errichtet auf besiedelten Monden und Planeten eigene Kasernen. Frühere Spielstände behalten ihre damaligen Baukosten, Bauzeiten und Ausbildungsorte.
 

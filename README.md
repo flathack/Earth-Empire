@@ -26,7 +26,7 @@ docker compose up -d --build --wait
 - **Lokale Gebäudemodelle** lassen sich mit der [automatischen Docker-Vorschau](docs/modelle/lieferung.md#automatische-docker-vorschau) auf beiden Kartenformen testen.
 - **Port 8080 belegt?** Mit `EARTH_PORT=8090 docker compose up -d --build --wait` starten und [Port 8090](http://127.0.0.1:8090/) öffnen.
 - **Testpartie zu zweit** – Erstelle einen Raum und öffne den Einladungslink in einem zweiten Browserprofil. Compose bindet den Server nur lokal.
-- **Ruhigeres Tempo** – `EARTH_PACE=relaxed docker compose up -d --build --wait` setzt vier statt zehn Schritte pro Sekunde. Das Klangpaket ist bei beiden Geschwindigkeiten enthalten.
+- **Spieltempo** – Docker Compose und Hermes verwenden `reference` mit zwei Schritten pro Sekunde. Eine Kaserne benötigt mit einem Bürger 45 Sekunden reine Bauzeit. Für schnellere Partien stehen `EARTH_PACE=relaxed` mit vier und `EARTH_PACE=standard` mit zehn Schritten pro Sekunde zur Wahl. [Messwerte und Grenzen](docs/planeten.md#spieltempo)
 - **Beenden** – `docker compose down` erhält die [Spielstände und Replays](docs/spielserver.md#spielstände-und-wiederholung) im Volume. Vor einer Migration des Speicherformats das Volume sichern.
 
 ## Hauptmenü

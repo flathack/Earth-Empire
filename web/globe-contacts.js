@@ -136,7 +136,10 @@ export function globeContacts(layer,sphere,camera,models){
     const highlighted=new Set()
     let left,top,width,height
     function cancel(){
-      for(const node of highlighted)node.classList.remove('inBox')
+      for(const mark of highlighted){
+        mark.node.classList.remove('inBox')
+        models.highlight(mark)
+      }
       highlighted.clear()
       box.remove()
       preview=null
@@ -148,14 +151,16 @@ export function globeContacts(layer,sphere,camera,models){
         if(!node.hidden&&x>=left&&x<=left+width&&y>=top&&y<=top+height)rows.push(row)
       }
       const {units,total}=selectBox(rows,false,add)
-      const targets=new Set(units.map(row=>marks.get(row.id).node))
-      for(const node of highlighted)if(!targets.has(node)){
-        node.classList.remove('inBox')
-        highlighted.delete(node)
+      const targets=new Set(units.map(row=>marks.get(row.id)))
+      for(const mark of highlighted)if(!targets.has(mark)){
+        mark.node.classList.remove('inBox')
+        models.highlight(mark)
+        highlighted.delete(mark)
       }
-      for(const node of targets)if(!highlighted.has(node)){
-        node.classList.add('inBox')
-        highlighted.add(node)
+      for(const mark of targets)if(!highlighted.has(mark)){
+        mark.node.classList.add('inBox')
+        models.highlight(mark)
+        highlighted.add(mark)
       }
       const label=units.length+(total>units.length?' / '+total:'')
       if(count.textContent!==label)count.textContent=label
