@@ -14,6 +14,8 @@ import {openDistrict} from './district.js'
 import * as T from 'three'
 import {kernel as k,floatView} from './kernel.js'
 
+// Reveal only once dependencies including the WASM kernel are ready.
+document.documentElement.hidden=false
 const $=id=>document.getElementById(id)
 const invitation=location.hash.match(/^#watch=([a-zA-Z0-9_-]{32})-([0-7])$/)
 const query=new URLSearchParams(location.search),en=query.get('lang')==='en'
