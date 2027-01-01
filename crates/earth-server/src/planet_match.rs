@@ -7,8 +7,8 @@ mod exploration;
 use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
-    BOARDING_RANGE, Command, EntityKind, LAUNCH_COST, MAX_PASSENGERS, RecordedCommand, System,
-    SystemSnapshot, VictoryState, replay_observed,
+    BOARDING_RANGE, Command, EntityKind, EntityOrder, LAUNCH_COST, MAX_PASSENGERS, RecordedCommand,
+    System, SystemSnapshot, VictoryState, replay_observed,
 };
 use exploration::{Cursor, Exploration};
 use serde::{Deserialize, Serialize};
@@ -337,8 +337,21 @@ fn view(game: &System, seat: u8) -> Value {
                     });
                     row["batch"] = json!(batch);
                 }
-                row["order"] = json!(e.order);
-                if !e.waypoints.is_empty() {
+                // Keep pursuit coordinates internal. A target can cross the
+                // sight boundary later in the same tick, before this packet.
+                let show_path = if let EntityOrder::Attack { target_id, .. } = e.order {
+                    let seen = ids.contains(&target_id);
+                    row["order"] = if seen {
+                        json!({"Attack":{"target_id":target_id}})
+                    } else {
+                        json!("Idle")
+                    };
+                    seen
+                } else {
+                    row["order"] = json!(e.order);
+                    true
+                };
+                if show_path && !e.waypoints.is_empty() {
                     row["via"] = json!(e.waypoints.iter().rev().collect::<Vec<_>>());
                 }
                 row["queue"] = json!(e.queue);
@@ -928,6 +941,51 @@ mod tests {
             },
         };
         assert!(!current_queue(&cancel(9), &[batch]));
+    }
+
+    #[test]
+    fn pursuit_does_not_send_hidden_contacts_or_private_aim() {
+        let mut snapshot = System::standard(42, 2, 0, 15).unwrap().snapshot();
+        let other = snapshot
+            .entities
+            .iter()
+            .find(|e| e.owner == Some(1))
+            .unwrap()
+            .clone();
+        let soldier = snapshot
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Soldier)
+            .unwrap();
+        let id = soldier.id;
+        let here = soldier.up;
+        soldier.order = EntityOrder::Attack {
+            target_id: other.id,
+            aim_up: Some(other.up),
+        };
+        soldier.waypoints.push(here);
+        let row = |state| {
+            let packet = view(&System::restore(state).unwrap(), 0);
+            packet["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["id"] == id)
+                .unwrap()
+                .clone()
+        };
+        let hidden = row(snapshot.clone());
+        assert_eq!(hidden["order"], "Idle");
+        assert!(hidden.get("via").is_none());
+        let target = snapshot
+            .entities
+            .iter_mut()
+            .find(|e| e.id == other.id)
+            .unwrap();
+        target.up = here;
+        let visible = row(snapshot);
+        assert_eq!(visible["order"], json!({"Attack":{"target_id":other.id}}));
+        assert_eq!(visible["via"], json!([here]));
     }
 
     #[test]

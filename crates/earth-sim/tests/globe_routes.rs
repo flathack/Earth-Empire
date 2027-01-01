@@ -302,3 +302,153 @@ fn builder_takes_land_route_and_finishes_after_reload() {
                 && e.pose(site.body()).unwrap().distance(site).unwrap() < 0.01)
     );
 }
+
+// A scout across the bay provides team vision for the attacking soldier.
+fn skirmish(isolated: bool) -> (System, u32, u32, u32, Pose, Pose) {
+    let (game, unit, start, end, island) = coast(EntityKind::Soldier);
+    let mut snap = game.snapshot();
+    let goal = if isolated { island } else { end };
+    let mut place = |seat, kind| {
+        let entity = snap
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(seat) && e.kind == kind)
+            .unwrap();
+        entity.up = goal.up();
+        entity.forward = goal.forward();
+        entity.body_id = 1;
+        entity.id
+    };
+    let scout = place(0, EntityKind::TownCentre);
+    let enemy = place(1, EntityKind::Villager);
+    (
+        System::restore(snap).unwrap(),
+        unit,
+        enemy,
+        scout,
+        start,
+        end,
+    )
+}
+
+fn attack(unit_id: u32, target_id: u32) -> Command {
+    Command::Attack { unit_id, target_id }
+}
+
+#[test]
+fn soldier_rounds_bay_tracks_moving_target_and_replays_after_save() {
+    let (mut game, id, enemy, _, _, end) = skirmish(false);
+    let initial = game.snapshot();
+    let log = [
+        RecordedCommand {
+            tick: 0,
+            player: 0,
+            command: attack(id, enemy),
+        },
+        RecordedCommand {
+            tick: 10,
+            player: 1,
+            command: go(enemy, end.advance(12.).unwrap()),
+        },
+    ];
+    game.command(0, log[0].command.clone()).unwrap();
+    assert!(!game.entity(id).unwrap().waypoints.is_empty());
+    let mut hit = false;
+    for tick in 0..2500 {
+        if tick == 10 {
+            game.command(1, log[1].command.clone()).unwrap();
+        }
+        if tick == 60 {
+            let EntityOrder::Attack {
+                aim_up: Some(aim), ..
+            } = game.entity(id).unwrap().order
+            else {
+                panic!("lost target")
+            };
+            assert_ne!(aim, end.up());
+            game = System::from_json(&game.to_json().unwrap()).unwrap();
+        }
+        let hp = game.entity(enemy).map(|e| e.hp);
+        game.step();
+        if let Some(old) = hp
+            && let Some(target) = game.entity(enemy)
+            && target.hp < old
+        {
+            let soldier = game.entity(id).unwrap();
+            assert!(
+                game.surface_distance(id, enemy).unwrap()
+                    <= soldier.attack_range() + target.kind.footprint()
+            );
+            assert!(soldier.waypoints.is_empty());
+            hit = true;
+        }
+        if game.entity(id).unwrap().order == EntityOrder::Idle {
+            break;
+        }
+    }
+    assert!(hit && game.entity(enemy).is_none());
+    assert_eq!(game.entity(id).unwrap().order, EntityOrder::Idle);
+    assert_eq!(
+        game.snapshot(),
+        replay(initial, &log, game.tick()).unwrap().snapshot()
+    );
+}
+
+#[test]
+fn hidden_enemy_leaves_only_the_last_known_land_route() {
+    let (mut game, id, enemy, scout, _, end) = skirmish(false);
+    game.command(0, attack(id, enemy)).unwrap();
+    let mut snap = game.snapshot();
+    snap.entities.retain(|e| e.id != scout);
+    let mut game = System::restore(snap).unwrap();
+    assert!(!game.visible_entities(0, 1).contains(&enemy));
+    game.command(1, go(enemy, end.advance(12.).unwrap()))
+        .unwrap();
+    game.step();
+    let soldier = game.entity(id).unwrap();
+    assert_eq!(
+        soldier.order,
+        EntityOrder::MoveTo {
+            target_up: end.up()
+        }
+    );
+    assert!(!soldier.waypoints.is_empty());
+    for _ in 0..2200 {
+        game.step();
+        if game.entity(id).unwrap().order == EntityOrder::Idle {
+            break;
+        }
+    }
+    let here = game.entity(id).unwrap().pose(end.body()).unwrap();
+    assert!(here.distance(end).unwrap() < 0.1);
+    assert_eq!(
+        game.entity(enemy).unwrap().hp,
+        EntityKind::Villager.max_hp()
+    );
+}
+
+#[test]
+fn unreachable_attack_preserves_march_and_legacy_attacks_remain_direct() {
+    let (mut game, id, enemy, _, _, end) = skirmish(true);
+    game.command(0, go(id, end)).unwrap();
+    let before = game.snapshot();
+    assert_eq!(
+        game.command(0, attack(id, enemy)),
+        Err(CommandError::BlockedSite)
+    );
+    assert_eq!(before, game.snapshot());
+    let mut old = before;
+    old.navigation = Some(2);
+    let mut legacy = System::restore(old).unwrap();
+    legacy.command(0, attack(id, enemy)).unwrap();
+    assert!(legacy.entity(id).unwrap().waypoints.is_empty());
+    let raw = legacy.to_json().unwrap();
+    assert!(!raw.contains("aim_up"));
+    assert_eq!(
+        System::from_json(&raw).unwrap().snapshot(),
+        legacy.snapshot()
+    );
+    let mut invalid = legacy.snapshot();
+    invalid.navigation = Some(3);
+    assert!(System::restore(invalid).is_none());
+}

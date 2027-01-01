@@ -350,9 +350,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       shade(ctx,vision,centre,project,scale)
       const point=e?.order?.Rally?.target_up
       clearRally.hidden=!point
-      const workId=e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
+      const attack=e?.order?.Attack
+      const targetId=attack?.target_id??e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
-        ??(workId!=null?frame.entities.find(row=>row.id===workId)?.up:null)
+        ??(targetId!=null?frame.entities.find(row=>row.id===targetId)?.up:null)
       const routeInfo=$('routeInfo')
       routeInfo.hidden=!target||!e?.via?.length
       if(!routeInfo.hidden){
@@ -362,11 +363,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           metres+=last.angleTo(next)*body.radius
           last=next
         }
-        routeInfo.textContent=t('Landweg · noch ','Land route · ')+Math.ceil(metres)+t(' m',' m left')
+        routeInfo.textContent=(attack?t('Angriffsweg · ','Attack route · '):t('Landweg · noch ','Land route · '))+Math.ceil(metres)+t(' m',' m left')
       }
       if(target){
         const [x,y]=project(target)
-        ctx.strokeStyle='#ffda88'
+        ctx.strokeStyle=attack?'#fa7868':'#ffda88'
         ctx.lineWidth=2
         ctx.beginPath()
         ctx.moveTo(...project(e.up))
