@@ -28,7 +28,7 @@ Die [Anforderungen an Planeten und Monde](docs/planeten.md) gehören zum ersten 
 
 ### 1. Gemeinsame Weltkoordinaten und Gelände
 
-**[Simulation #486](https://github.com/flathack/Earth-Empire/issues/486)** baut auf der [Rust-Geometrie](crates/earth-sim/src/globe.rs) auf. Zuerst müssen Simulation, Netzwerk und Renderer dieselbe Position eindeutig einem Himmelskörper zuordnen. Danach kommen reproduzierbare Geländehöhen, Wasser, Startplätze, Rohstoffe und Navigation.
+**[Simulation #486](https://github.com/flathack/Earth-Empire/issues/486)** baut auf der [Rust-Geometrie](crates/earth-sim/src/globe.rs) auf. [Gelände und Küstengrenzen #491](https://github.com/flathack/Earth-Empire/issues/491) sind im [Planetenatlas #492](https://github.com/flathack/Earth-Empire/issues/492) prüfbar. Als Nächstes sollen für denselben Startwert in Rust und WASM dieselben Startplätze entstehen. Prüfe für bis zu acht Spieler, dass jeder Platz zusammenhängende trockene Baufläche und auf dem Landweg erreichbare Rohstoffe bietet. Bei der Integration müssen Simulation, Netzwerk und Renderer jede Position eindeutig einem Himmelskörper zuordnen.
 
 **Abnahme** – Ein Weg über die Datumsgrenze nutzt die kurze Strecke. Am Pol bleibt die Marschrichtung erhalten. Eine Straße und ein frei ausgerichtetes Gebäude lassen sich über Sektorgrenzen hinweg platzieren. Kollision, Reichweite, Sicht und KI verwenden dieselben Entfernungen. Einheiten auf einem anderen Himmelskörper bleiben außer Reichweite.
 

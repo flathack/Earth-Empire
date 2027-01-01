@@ -52,6 +52,7 @@ npx playwright install chromium
 EARTH_PORT=8090 docker compose up -d --build --wait
 export EARTH_URL=http://127.0.0.1:8090
 node tests/globe-browser.mjs
+node tests/planet-atlas.mjs
 MAP_SIZE=9 node tests/generated-match.mjs
 ```
 

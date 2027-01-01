@@ -12,4 +12,6 @@
 
 Verfolge den aktiven Pfad vom Browser über den Server bis zum Rust-Kern. Teile der Simulation laufen noch in [src](src/). Eine neue Funktion im Kernel allein macht sie im Spiel noch nicht verfügbar. Prüfe die passende Integration nach [docs/rust.md](docs/rust.md).
 
+Bei Kartenänderungen zuerst den [Stand der Planetenentwicklung](docs/planeten.md) prüfen. Der Atlas zeigt Gelände und Wege. Für Änderungen an laufenden Partien zusätzlich den Spielraum mit zwei Browserprofilen testen.
+
 Bei einer Übergabe im Issue Commit, ausgeführte Tests und den nächsten offenen Schritt hinterlegen. Eigene Zuweisung bei einer Pause oder nach Abschluss freigeben. Die gemeinsamen Regeln stehen in [AGENTS.md](AGENTS.md).

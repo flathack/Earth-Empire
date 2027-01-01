@@ -2,7 +2,7 @@
 
 Ein historisches 3D-Echtzeitstrategiespiel für den Browser. Baue eine Siedlung auf, platziere Gebäude frei und führe dein Volk durch die Epochen. Spiele allein oder mit bis zu acht Spielern.
 
-[Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Mitarbeiten](AGENTS.md) · [Offene Aufgaben](https://github.com/flathack/Earth-Empire/issues) · [Spielanleitung](docs/spieluebersicht.md)
+[Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Mitarbeiten](AGENTS.md) · [Claude Code](CLAUDE.md) · [Offene Aufgaben](https://github.com/flathack/Earth-Empire/issues) · [Spielanleitung](docs/spieluebersicht.md)
 
 ## Lokal spielen
 
