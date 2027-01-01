@@ -92,43 +92,45 @@ function pier(team,style=0){
   const apron=extension.finishBatch()
   apron.position.z=-.75
   deck.add(apron)
-  // Lift a timber shelter on the landward half. One bay stays open for
-  // unloading and the shaded side is screened with vertical willow slats.
-  const h=workshop(style)
+  // Lift a timber shelter on the landward half with human headroom (>= 2.10 m
+  // above the 0.194 m deck). One bay stays open for unloading and the shaded
+  // side is screened with vertical willow slats.
+  const h=workshop(style),lift=.71
   for(const side of [-1,1]){
     const z=.31+side*.74
     for(const x of [-1.02,.53]){
-      h.spar([x,.18,z],[x,1.91,z],.068,bark)
-      h.spar([x,1.46,z],[x,1.85,z-side*.42],.047,oak)
-      h.spar([x,1.49,z],[x+(x<0?.42:-.42),1.88,z],.035,ash)
+      h.spar([x,.18,z],[x,1.91+lift,z],.068,bark)
+      h.spar([x,1.46+lift,z],[x,1.85+lift,z-side*.42],.047,oak)
+      h.spar([x,1.49+lift,z],[x+(x<0?.42:-.42),1.88+lift,z],.035,ash)
     }
-    h.spar([-1.22,1.86,z],[.76,1.86,z],.066,bark)
-    h.spar([-.25,1.84,z],[-.25,2.52,z],.05,bark)
-    h.spar([-.25+side*.75,1.814,-.59],[-.25+side*.75,1.814,1.22],.057,oak)
+    h.spar([-1.22,1.86+lift,z],[.76,1.86+lift,z],.066,bark)
+    h.spar([-.25,1.84+lift,z],[-.25,2.52+lift,z],.05,bark)
+    h.spar([-.25+side*.75,1.814+lift,-.59],[-.25+side*.75,1.814+lift,1.22],.057,oak)
     for(let j=0;j<4;j++){
       const dx=.18+.25*j
       const g=new T.BoxGeometry(.409,.128,1.95)
-      g.rotateZ(-side*.65).translate(-.25+side*dx,2.55-dx*.81,.31)
+      g.rotateZ(-side*.65).translate(-.25+side*dx,2.55+lift-dx*.81,.31)
       h.add(g,[0xcd9d56,0xbe934e,0xb38545,0xa4783a][j],finish('reed'))
     }
     for(let j=0;j<22;j++){
       const a=.31+(j-10.5)*.09
-      h.spar([-.25+side*.88,1.831,a],[-.25+side*(1.09+.036*sin(j*9)),1.64+.025*cos(j),a],.047,j%3?0xb38546:0xc3995b)
+      h.spar([-.25+side*.88,1.831+lift,a],[-.25+side*(1.09+.036*sin(j*9)),1.64+lift+.025*cos(j),a],.047,j%3?0xb38546:0xc3995b)
     }
-    h.spar([-.25+side,1.7,-.68],[-.25+side,1.7,1.29],.037,bark)
+    h.spar([-.25+side,1.7+lift,-.68],[-.25+side,1.7+lift,1.29],.037,bark)
     for(const x of [-1.32,.82])
-      h.spar([x,1.705,z+side*.225],[-.25,2.574,z+side*.225],.052,oak)
-    h.add(new T.BoxGeometry(1.54,.135,.039).translate(-.25,1.757,z+side*.092),team,stripe)
+      h.spar([x,1.705+lift,z+side*.225],[-.25,2.574+lift,z+side*.225],.052,oak)
+    h.add(new T.BoxGeometry(1.54,.135,.039).translate(-.25,1.757+lift,z+side*.092),team,stripe)
   }
-  h.spar([-.25,2.56,-.74],[-.25,2.56,1.39],.108,ash)
-  for(let i=0;i<13;i++)h.spar([-1.03,.22,-.38+.112*i],[-1.03,1.87,-.37+.112*i],.05,i%3?oak:bark)
-  for(const y of [.42,1.24,1.68])h.spar([-1.08,y,-.44],[-1.08,y,1.06],.043,ash)
+  h.spar([-.25,2.56+lift,-.74],[-.25,2.56+lift,1.39],.108,ash)
+  for(let i=0;i<13;i++)h.spar([-1.03,.22,-.38+.112*i],[-1.03,1.87+lift,-.37+.112*i],.05,i%3?oak:bark)
+  for(const y of [.42,1.12,1.82,2.33])h.spar([-1.08,y,-.44],[-1.08,y,1.06],.043,ash)
   for(const [x,y,z,r] of [[-.67,.194,.67,.26],[-.52,.194,.13,.24],[-.84,.194,-.19,.18],[.86,.194,-.39,.19]])
     h.creel(x,y,z,r)
   // Suspended net with sagging headline, floats and crossed strands.
-  const net=(u,t)=>[.935+.035*sin(t*4),1.53-.91*t-.49*u*(1-u),.98-1.42*u]
-  for(const z of [-.47,1.03])h.spar([.94,.18,z],[.94,1.71,z],.047,oak)
-  h.line([.935,1.55,-.47],[.935,1.25,.25],[.935,1.55,1.03],.019)
+  const netLift=.35
+  const net=(u,t)=>[.935+.035*sin(t*4),1.53+netLift-.91*t-.49*u*(1-u),.98-1.42*u]
+  for(const z of [-.47,1.03])h.spar([.94,.18,z],[.94,1.71+netLift,z],.047,oak)
+  h.line([.935,1.55+netLift,-.47],[.935,1.25+netLift,.25],[.935,1.55+netLift,1.03],.019)
   for(let i=0;i<=12;i++){
     const u=i/12
     h.add(new T.SphereGeometry(.041,7,5).translate(...net(u,0)),i%3?ash:linen)
@@ -143,12 +145,12 @@ function pier(team,style=0){
   }
   if(style===1){
     // Medieval stone watchtower with slate cap and two stone bollards.
-    const tx=1.24,tz=1.28
-    box(tx,1.6,tz,.62,3.2,.62,0x969184,stripe)
-    box(tx,3.27,tz,.76,.14,.76,0xaaa493,stripe)
-    for(const dx of [-1,1])for(const dz of [-1,1])box(tx+dx*.25,3.45,tz+dz*.25,.22,.24,.22,0x969184,stripe)
-    box(tx,2.66,tz+.325,.13,.4,.035,0x24201b,stripe)
-    h.add(new T.PlaneGeometry(.32,.72,4,4).translate(tx,1.95,tz+.33),team,stripe)
+    const tx=1.24,tz=1.28,th=3.85
+    box(tx,th/2,tz,.62,th,.62,0x969184,stripe)
+    box(tx,th+.07,tz,.76,.14,.76,0xaaa493,stripe)
+    for(const dx of [-1,1])for(const dz of [-1,1])box(tx+dx*.25,th+.25,tz+dz*.25,.22,.24,.22,0x969184,stripe)
+    box(tx,th-.54,tz+.325,.13,.4,.035,0x24201b,stripe)
+    h.add(new T.PlaneGeometry(.32,.72,4,4).translate(tx,th-1.25,tz+.33),team,stripe)
     for(const [x,z] of [[-1.25,1.35],[1.05,-1.35]]){
       box(x,.34,z,.3,.48,.3,0x8f8a7e,stripe)
       box(x,.61,z,.22,.1,.22,0xa8a292,stripe)
@@ -159,17 +161,17 @@ function pier(team,style=0){
     const cx=-1.05,cz=-1.34
     box(cx,.55,cz,.56,1.0,.56,0x9a5a43,stripe)
     box(cx,1.1,cz,.64,.14,.64,iron,stripe)
-    h.spar([cx,1.16,cz],[cx,3.3,cz],.075,iron,stripe)
-    h.spar([cx,3.1,cz],[.28,3.42,-1.35],.062,iron,stripe)
-    h.spar([cx,2.95,cz],[-.28,3.25,-1.15],.05,iron,stripe)
-    h.spar([cx,3.18,cz-.02],[cx-.62,2.7,cz-.02],.05,iron,stripe)
-    box(cx-.63,2.58,cz-.02,.3,.3,.32,0x6b7477,stripe)
-    h.line([.2,3.38,-1.35],[.2,2.55,-1.35],[.2,1.9,-1.35],.014,0x3d4346)
-    box(.2,1.82,-1.35,.16,.18,.045,0x2f3538,stripe)
-    h.spar([cx,3.2,cz],[cx+.45,3.2,cz],.04,iron,stripe)
-    const px=1.24,pz=1.18,ph=3.6
+    h.spar([cx,1.16,cz],[cx,3.95,cz],.075,iron,stripe)
+    h.spar([cx,3.75,cz],[.28,4.07,-1.35],.062,iron,stripe)
+    h.spar([cx,3.6,cz],[-.28,3.9,-1.15],.05,iron,stripe)
+    h.spar([cx,3.83,cz-.02],[cx-.62,3.35,cz-.02],.05,iron,stripe)
+    box(cx-.63,3.23,cz-.02,.3,.3,.32,0x6b7477,stripe)
+    h.line([.2,4.03,-1.35],[.2,3.2,-1.35],[.2,2.55,-1.35],.014,0x3d4346)
+    box(.2,2.47,-1.35,.16,.18,.045,0x2f3538,stripe)
+    h.spar([cx,3.85,cz],[cx+.45,3.85,cz],.04,iron,stripe)
+    const px=1.24,pz=1.18,ph=4.25
     h.add(new T.CylinderGeometry(.17,.21,ph,8).translate(px,ph/2,pz),0xa65d45,stripe)
-    for(const y of [2.1,2.75,3.32])h.add(new T.CylinderGeometry(.24,.24,.07,10).translate(px,y,pz),iron,stripe)
+    for(const y of [2.4,3.15,3.85])h.add(new T.CylinderGeometry(.24,.24,.07,10).translate(px,y,pz),iron,stripe)
     h.add(new T.CylinderGeometry(.25,.25,.13,10).translate(px,ph+.06,pz),iron,stripe)
     h.add(new T.CylinderGeometry(.15,.15,.1,10).translate(px,ph+.18,pz),0x30383b,stripe)
     for(const [x,z] of [[-1.2,1.38],[1.1,-1.35],[.98,-.2]]){
@@ -180,21 +182,21 @@ function pier(team,style=0){
     // Modern container gantry, two cargo boxes, solar mast and mooring posts.
     const steel=0x748388,glass=0x1f394b,solar=0x1f394b
     const gx=1.24,gz=-.62
-    for(const z of [gz-.52,gz+.52])box(gx,1.55,z,.14,2.9,.14,steel,stripe)
-    box(gx,3.05,gz,.16,.14,1.36,steel,stripe)
-    box(gx-.24,3.05,gz,.62,.14,.16,steel,stripe)
-    box(gx-.52,2.75,gz-.48,.3,.32,.34,glass,stripe)
-    box(gx-.52,2.75,gz+.48,.3,.32,.34,glass,stripe)
-    h.spar([gx-.52,2.95,gz],[gx-.52,2.2,gz],.012,0x3d4d55,stripe)
-    box(gx-.52,1.95,gz,.16,.15,.22,steel,stripe)
-    for(const z of [gz-.52,gz+.52])h.spar([gx,gz+ (z-gz)*.65], [gx-.62,3.02,z],.04,steel,stripe)
+    for(const z of [gz-.52,gz+.52])box(gx,1.875,z,.14,3.55,.14,steel,stripe)
+    box(gx,3.7,gz,.16,.14,1.36,steel,stripe)
+    box(gx-.24,3.7,gz,.62,.14,.16,steel,stripe)
+    box(gx-.52,3.4,gz-.48,.3,.32,.34,glass,stripe)
+    box(gx-.52,3.4,gz+.48,.3,.32,.34,glass,stripe)
+    h.spar([gx-.52,3.6,gz],[gx-.52,2.85,gz],.012,0x3d4d55,stripe)
+    box(gx-.52,2.6,gz,.16,.15,.22,steel,stripe)
+    for(const z of [gz-.52,gz+.52])h.spar([gx,3.3,gz+(z-gz)*.65],[gx-.62,3.67,z],.04,steel,stripe)
     const cx=-.72,cz=-1.36
     box(cx,.56,cz,.86,.76,.86,0x4f7d8c,stripe)
     for(const y of [.21,.43,.65,.87])box(cx,y,cz+.435,.88,.025,.02,steel,stripe)
     box(cx+.42,.56,cz+.43,.07,.56,.025,team,stripe)
     box(cx+.08,1.1,cz-.02,.7,.36,.78,0x9a6a4c,stripe)
     box(cx+.08,1.28,cz, .02,.2,.74,0x2e454c,stripe)
-    const lx=-1.2,lz=1.34,lh=2.9
+    const lx=-1.2,lz=1.34,lh=3.55
     h.spar([lx,.16,lz],[lx,lh,lz],.055,steel,stripe)
     box(lx+.1,lh+.06,lz,.62,.06,.44,solar,stripe)
     for(const dz of [-.12,0,.12])box(lx+.1,lh+.1,lz+dz,.64,.025,.025,steel,stripe)

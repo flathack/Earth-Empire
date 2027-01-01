@@ -70,3 +70,33 @@ test('dock epochs keep teams visible, caches separate and copies independent',()
   })
   assert.equal(differing,true)
 })
+
+test('dock shelter and cranes clear standing adults above the pier deck in all four eras',()=>{
+  const ray=new T.Raycaster()
+  const deckTop=0.194
+  for(const epoch of [3,6,9,12]){
+    const dock=fishingModel('dock',0x4398cc,false,0,epoch)
+    dock.updateMatrixWorld(true)
+    const shelter=dock.children[1]
+    // Raycast upward from the open unloading aisle (clear of the left-side creel
+    // baskets) and verify >= 2.12 m clear headroom under fascia, crossbeams & roof.
+    let minHeadroom=Infinity
+    for(const x of [-.15,0,.15,.35]){
+      for(const z of [-.25,.31,.95,1.05]){
+        ray.set(new T.Vector3(x,deckTop+.02,z),new T.Vector3(0,1,0))
+        const hit=ray.intersectObject(shelter,true)[0]
+        if(hit)minHeadroom=Math.min(minHeadroom,hit.point.y-deckTop)
+      }
+    }
+    assert.ok(minHeadroom>=2.12,`epoch ${epoch} headroom ${minHeadroom.toFixed(3)} m < 2.12 m`)
+    // Check direct horizontal entry clearance from the landward steps through
+    // the open shelter bay up to 2.12 m above the deck.
+    for(const x of [-.2,0,.2,.35]){
+      for(const y of [deckTop+.8,deckTop+1.5,deckTop+2.10]){
+        ray.set(new T.Vector3(x,y,2.0),new T.Vector3(0,0,-1))
+        const hit=ray.intersectObject(shelter,true)[0]
+        assert.ok(!hit||hit.distance>1.8,`epoch ${epoch} entry blocked at x=${x}, y=${y.toFixed(2)}`)
+      }
+    }
+  }
+})
