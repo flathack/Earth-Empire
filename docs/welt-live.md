@@ -94,3 +94,25 @@ Docker mit Rust-Server, zwei Chromium-Clients, Vulkan, RTX 5070 Ti, Full HD, Sta
 | Schwenk über 1.290 m | 58,0 | 17,1 / 27,8 | 2,8 / 4,1 | 0,1 / 0,3 | 0,2 / 0,5 | 1,2 / 2,1 | 1,4 / 2,8 |
 
 Alle Zeiten in ms. Die Schwenkmessung verfehlt das Ziel von 60 FPS. Diese Messung prüft die gemeinsame Version und erlaubt ohne identischen Vergleichslauf keine Aussage über den isolierten Gewinn auf dieser GPU.
+
+## Folgeoptimierung: Deltaübertragung statischer Rohstoffe (`stateDelta: 1`)
+
+- `src/state-delta.js` und `src/server.js` ergänzen ein abwärtskompatibles Opt-in (`stateDelta: 1` im `join`-Paket). Nach dem vollständigen Ausgangsstand je Verbindung überträgt der Server auf folgenden Takten nur noch dynamische Objekte sowie `{ added, updated, removed }` für unveränderte statische Rohstoffe (`tree`, `stone`, `gold`, `iron`). Spielstände, Replays, `playback`-Ströme, Nebelfilterung und Alt-Clients bleiben unverändert; beim Spielstart aus der Lobby, nach Wiederbeitritt und nach `playback`-Ende wird automatisch wieder ein vollständiger Ausgangsstand gesendet.
+- `web/state-stream.js` (`createStateReconstructor`) pflegt den Rohstoffbestand in O(Änderungen) über eine Index-Tabelle, bewahrt unveränderte Objektreferenzen und reicht `staticPatch` sowie `staticCount` an die Szene weiter. `web/view.js::sync()` wendet reine Lebenspunkt-Änderungen (`updated`) bei vollständiger Sicht ohne Auswahlwechsel direkt in O(Änderungen) an, statt 24.800 Rohstoffe je Takt neu abzugleichen. `web/main.js` bricht die Auswahlsuche nach dem letzten ausgewählten Objekt ab und grenzt `moraleZones` auf den dynamischen Anteil ein.
+- `tests/state-delta.test.js` prüft Ausgangsstand, unveränderte Takte, Abbauschaden, Erschöpfung, Nebel-Gedächtniswechsel, Reset und fehlenden Ausgangsstand.
+
+**Gepaarte Messung mit `EARTH_TICK_METRICS=1` (Ryzen 9 9900X3D, RTX 4090, Chromium 161.0.8219.4 Vulkan, 1.920 × 1.080, Startwert 42, 24.796 Rohstoffe, nativer `earth-web`-Server, Docker lokal nicht verfügbar; `da90890` → `stateDelta: 1`):**
+
+| Messgröße | Vorher (`da90890`) | Nachher (`stateDelta: 1`) |
+| --- | ---: | ---: |
+| Gateway JSON-Prüfung `checkUs` p50 / p95 | 183 / 71.406 µs | 146 / 278 µs |
+| Gateway Gzip `encodeUs` p50 / p95 | 3 / 92.389 µs | 5 / 9 µs |
+| Server `jsonMs` p50 / p95 | 8,65 / 20,98 ms | 2,94 / 5,74 ms |
+| Server `handoffMs` p50 / p95 | 0,68 / 3,70 ms | 0,14 / 0,60 ms |
+| Browser `sync` Übersicht p50 / p95 | 2,9 / 3,3 ms | 0,1 / 0,3 ms |
+| Browser `sync` Schwenk p50 / p95 | 3,0 / 4,7 ms | 0,2 / 0,3 ms |
+| Übersicht `interval` p50 / p95 | 16,7 / 22,6 ms | 16,6 / 20,1 ms |
+| Gelieferte Updates je Fenster (Übersicht / Schwenk) | 31 von 48 / 27 von 45 | 50 von 50 / 48 von 48 |
+| Taktabstand Host/Gast (`tickGap`) | 3 / 2 | 0 / 1 |
+
+Während des gepaarten Laufs lief erhebliche fremde Hintergrundlast auf demselben Rechner (Systemlast ~34–37), wodurch die Zeichen- und Gruppierungsphasen beim Schwenk schwankten (`FPS` Übersicht `60,0 → 59,4`, Schwenk `57,3 → 48,4` bei `draw` `1,8 → 5,8 ms`). Ein ruhiger Docker-Nachlauf auf unbelasteter Maschine steht für die abschließende 60-FPS-Schwenkabnahme aus. Bei angehaltener Simulation (`tests/forest-large-live.mjs`) erreichten alle drei Startwerte (`42`, `7`, `2`) `60,3–60,5 FPS`, und alle sechs Full-HD-Vergleichsbilder (`large-grove.jpg` und `large-overview.jpg` je Startwert) blieben bytegleich.
