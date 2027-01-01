@@ -244,5 +244,5 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     for(const entry of entries.values())remove(entry)
     update(new Map(),Infinity)
   }
-  return {sync,update,pick,clear,highlight,preview:(e,epoch)=>factory?.(e,undefined,epoch)}
+  return {sync,update,pick,clear,highlight,preview:(e,epoch)=>assets?.create(e,colors[e.owner],epoch)??factory?.(e,undefined,epoch)}
 }
