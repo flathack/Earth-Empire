@@ -117,6 +117,45 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     }
     const own=()=>frame.entities.filter(e=>e.owner===config.seat)
     const current=()=>own().find(e=>e.id===selected)
+    const extra=new Set(),squad=$('squad')
+    const forms={Line:t('Linie','Line'),Wedge:t('Keil','Wedge'),Box:t('Block','Box')}
+    let formation='Line'
+    function groupSelection(row){
+      if(!config.formationLimit||!mobile(row)||!mobile(current()))return
+      if(row.id===selected){
+        if(!extra.size)return
+        selected=extra.values().next().value
+        extra.delete(selected)
+        $('unit').value=selected
+      }else if(!extra.delete(row.id)){
+        if(extra.size+1>=config.formationLimit){
+          $('notice').textContent=t('Gruppenlimit erreicht.','Group limit reached.')
+          return
+        }
+        extra.add(row.id)
+      }
+      $('notice').textContent=''
+      choices()
+      render()
+    }
+    function clearGroup(){
+      extra.clear()
+      choices()
+      render()
+    }
+    squad.onclick=()=>{
+      if(extra.size)return clearGroup()
+      const e=current()
+      if(!mobile(e))return
+      const origin=vec(e.up)
+      const nearby=own().filter(row=>row.kind===e.kind&&row.id!==selected)
+        .map(row=>({id:row.id,d:vec(row.up).distanceTo(origin)*body.radius}))
+        .filter(row=>row.d<=30).sort((a,b)=>a.d-b.d||a.id-b.id)
+      for(const row of nearby.slice(0,config.formationLimit-1))extra.add(row.id)
+      $('notice').textContent=extra.size?'':t('Keine weiteren Einheiten dieses Typs im Umkreis von 30 m.','No other units of this type within 30 m.')
+      choices()
+      render()
+    }
     const trainingHint=t('Symbol anklicken, um die Einheit auszubilden.','Click an icon to train the unit.')
     const materials={food:t('Nahrung','food'),iron:kinds.Iron,wood:t('Holz','wood'),gold:'Gold',stone:kinds.Stone}
     const art=kind=>commandArt(kind.toLowerCase(),kind==='Soldier'?'spearman':kind.toLowerCase())
@@ -130,7 +169,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       }
       $('tip').hidden=!!active
     }
-    $('action').onchange=updateBoarding
+    $('action').onchange=()=>{
+      if(extra.size)formation=$('action').value
+      updateBoarding()
+    }
     const recruits=$('recruits'),jobs=$('jobs'),panel=$('training')
     const rally=$('rally'),clearRally=$('clearRally')
     rally.ariaPressed='false'
@@ -146,7 +188,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       send({SetRally:{building_id:selected,body_id:body.id,target_up}})
       aimRally(false)
     }
-    const escape=event=>{if(event.key==='Escape'&&picking)aimRally(false)}
+    const escape=event=>{
+      if(event.key!=='Escape')return
+      if(picking)aimRally(false)
+      else if(extra.size)clearGroup()
+    }
     document.addEventListener('keydown',escape)
     rally.onclick=()=>aimRally(!picking)
     clearRally.onclick=()=>placeRally(null)
@@ -232,7 +278,14 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(picking&&picking!==e?.id)aimRally(false)
       box.replaceChildren()
       const add=(id,name)=>box.add(new Option(name,id))
-      if(mobile(e)){
+      squad.hidden=!mobile(e)||!config.formationLimit
+      squad.textContent=extra.size?(extra.size+1)+t(' ausgewählt · Gruppe lösen',' selected · Ungroup'):
+        t('Gleiche im Umkreis · 30 m','Same type nearby · 30 m')
+      squad.title=t('Umschalt + Klick für einzelne Gruppenmitglieder','Shift + click to toggle individual members')
+      if(extra.size){
+        for(const [id,label] of Object.entries(forms))add(id,label)
+        box.value=formation
+      }else if(mobile(e)){
         add('move',t('Gehen','Move'))
         if(e.kind==='Villager'){
           if(frame.player.start_epoch)add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
@@ -255,6 +308,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       $('execute').disabled=!box.length
       if(!e){
         $('tip').textContent=t('Keine eigenen Einheiten auf diesem Himmelskörper.','No units of yours on this body.')
+        return
+      }
+      if(extra.size){
+        $('tip').textContent=t('Marschziel anklicken. Umschalt + Klick ändert die Gruppe. Esc löst sie auf.',
+          'Click a march destination. Shift + click toggles members. Esc ungroups.')
         return
       }
       if(!$('training').hidden)return describe()
@@ -323,7 +381,12 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         }))
         signature=key
         $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
-        if(!current())selected=units.find(mobile)?.id??units[0]?.id
+        if(change)extra.clear()
+        for(const id of extra)if(!units.some(row=>row.id===id&&mobile(row)))extra.delete(id)
+        if(!current()){
+          selected=extra.values().next().value??units.find(mobile)?.id??units[0]?.id
+          extra.delete(selected)
+        }
         $('unit').value=selected
         choices()
         if(flight)$('action').value=flight
@@ -335,6 +398,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         const landed=units.find(row=>row.id===watching.passenger)
         if(landed){
           e=landed
+          extra.clear()
           selected=landed.id
           $('unit').value=selected
           choices()
@@ -345,7 +409,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       updateBoarding()
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
-      contacts.sync(frame,body,selected,labels,resources,globePick)
+      contacts.sync(frame,body,selected,labels,resources,globePick,extra)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
       const point=e?.order?.Rally?.target_up
@@ -365,20 +429,27 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         }
         routeInfo.textContent=(attack?t('Angriffsweg · ','Attack route · '):t('Landweg · noch ','Land route · '))+Math.ceil(metres)+t(' m',' m left')
       }
-      if(target){
-        const [x,y]=project(target)
-        ctx.strokeStyle=attack?'#fa7868':'#ffda88'
+      const paths=[]
+      if(target)paths.push([e,target])
+      for(const row of units){
+        if(extra.has(row.id)&&row.order?.MoveTo)paths.push([row,row.order.MoveTo.target_up])
+      }
+      for(const [member,goal] of paths){
+        if(vec(member.up).dot(centre)<=0)continue
+        const [x,y]=project(goal)
+        ctx.strokeStyle=member===e&&attack?'#fa7868':'#ffda88'
         ctx.lineWidth=2
         ctx.beginPath()
-        ctx.moveTo(...project(e.up))
+        ctx.moveTo(...project(member.up))
         // The small map shows only the front hemisphere. Stop the line
         // at the horizon rather than projecting the far side onto the camp.
-        for(const up of [...(e.via??[]),target]){
+        for(const up of [...(member.via??[]),goal]){
           ctx.lineTo(...project(up))
           if(vec(up).dot(centre)<=0)break
         }
         ctx.stroke()
-        if(vec(target).dot(centre)>0)ctx.strokeRect(x-14,y-14,28,28)
+        const r=extra.size?5:14
+        if(vec(goal).dot(centre)>0)ctx.strokeRect(x-r,y-r,2*r,2*r)
       }
       for(const row of frame.entities){
         const [x,y]=project(row.up)
@@ -390,9 +461,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         else if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
-        if(row.id===selected){
+        if(row.id===selected||extra.has(row.id)){
           ctx.strokeStyle='#fff';ctx.lineWidth=3
-          ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
+          ctx.beginPath();ctx.arc(x,y,extra.size?12:26,0,Math.PI*2);ctx.stroke()
         }
       }
       if(point&&vec(point).dot(centre)>0){
@@ -427,6 +498,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
     function selectEntity(row,align=true){
       if(!row)return
       watching=null
+      extra.clear()
       selected=row.id
       $('unit').value=selected
       centreOn(row,align)
@@ -441,9 +513,12 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       centreOn(current()??{up:site.landing_up,forward:site.landing_forward})
       render()
     }
-    function globePick(up,forward,hit){
+    function globePick(up,forward,hit,extend){
       if(picking)return placeRally(up)
-      if(hit?.owner===config.seat&&(!mobile(current())||$('action').value==='move'))return selectEntity(hit,false)
+      if(hit?.owner===config.seat&&(extra.size||!mobile(current())||$('action').value==='move')){
+        if(extend&&config.formationLimit&&mobile(hit)&&mobile(current()))return groupSelection(hit)
+        return selectEntity(hit,false)
+      }
       order(up,forward,hit)
     }
     function order(target_up,target_forward,hit){
@@ -465,6 +540,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         return
       }
       if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
+      if(extra.size)return send({MoveGroup:{unit_ids:[selected,...extra],body_id:body.id,target_up,target_forward,formation:action}})
       if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
       const target=hit??frame.entities.filter(row=>row.owner!==config.seat)
         .map(row=>({row,distance:vec(row.up).distanceTo(vec(target_up))*body.radius}))
@@ -478,14 +554,17 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       const point=[ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight]
       if(picking)return placeRally(unproject(...point))
       // Explicit placement and targeting modes take precedence over selection.
-      if(!mobile(current())||$('action').value==='move'){
+      if(extra.size||!mobile(current())||$('action').value==='move'){
         const hit=own().filter(row=>vec(row.up).dot(centre)>0).map(row=>{
           const [x,y]=project(row.up),dx=Math.abs(point[0]-x),dy=Math.abs(point[1]-y)
           const distance=Math.hypot(dx,dy)
           const inside=mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
           return {row,distance,inside}
         }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
-        if(hit)return selectEntity(hit.row)
+        if(hit){
+          if(ev.shiftKey&&config.formationLimit&&mobile(hit.row)&&mobile(current()))return groupSelection(hit.row)
+          return selectEntity(hit.row)
+        }
       }
       order(unproject(...point),north.toArray())
     }

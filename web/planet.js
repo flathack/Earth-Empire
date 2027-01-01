@@ -285,7 +285,7 @@ function chooseDestination(worker,send){
   canvas.focus()
 }
 const ray=new T.Raycaster()
-function pick(x,y){
+function pick(x,y,extend=false){
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
   if(!$('match').hidden){
@@ -294,7 +294,7 @@ function pick(x,y){
     const inverse=sphere.quaternion.clone().invert()
     const up=hit.applyQuaternion(inverse).normalize()
     const forward=new T.Vector3(0,1,0).applyQuaternion(inverse).projectOnPlane(up).normalize()
-    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray)
+    contacts.pick(x-rect.left,y-rect.top,up.toArray(),forward.toArray(),ray,extend)
     return
   }
   const hit=ray.intersectObject(sphere,false)[0]
@@ -371,7 +371,7 @@ canvas.onpointermove=e=>{
   last.copy(now)
 }
 canvas.onpointerup=e=>{
-  if(click)pick(e.clientX,e.clientY)
+  if(click)pick(e.clientX,e.clientY,e.shiftKey)
   pointers.delete(e.pointerId)
   click=null
 }

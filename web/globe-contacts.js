@@ -15,7 +15,15 @@ export function globeContacts(layer,sphere,camera,models){
     const metres=(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360)
     const size=Math.max(9,Math.min(38,height*2.35/metres))
     for(const entry of marks.values()){
-      const {node,row}=entry
+      const {node,row,goal}=entry
+      if(goal){
+        point.fromArray(row.order.MoveTo.target_up).applyQuaternion(sphere.quaternion)
+        goal.hidden=point.dot(camera.position)<=1
+        if(!goal.hidden){
+          point.project(camera)
+          goal.style.transform='translate('+(point.x+1)*width/2+'px,'+(1-point.y)*height/2+'px) translate(-50%,-50%) rotate(45deg)'
+        }
+      }
       point.fromArray(row.up).applyQuaternion(sphere.quaternion)
       // Surface normal dotted with the direction to the camera must be positive.
       const behind=point.dot(camera.position)<=1
@@ -40,14 +48,15 @@ export function globeContacts(layer,sphere,camera,models){
     }
     models.update(marks,metres)
   }
-  function sync(frame,body,id,kinds,colors,onPick){
+  function sync(frame,body,id,kinds,colors,onPick,extra){
     act=onPick
     rally=frame.entities.find(row=>row.id===id)?.order?.Rally?.target_up
     if(rally&&!flag.parentNode)layer.append(flag)
     models.sync(frame,body,update)
     radius=body.radius
     const ids=new Set(frame.entities.map(row=>row.id))
-    for(const [key,{node}] of marks)if(!ids.has(key)){
+    for(const [key,{node,goal}] of marks)if(!ids.has(key)){
+      goal?.remove()
       node.remove()
       marks.delete(key)
     }
@@ -67,18 +76,29 @@ export function globeContacts(layer,sphere,camera,models){
         marks.set(row.id,entry)
       }
       entry.row=row
-      entry.node.classList.toggle('selected',row.id===id)
+      const selected=row.id===id||!!extra?.has(row.id)
+      entry.node.classList.toggle('selected',selected)
+      if(selected&&extra?.size&&row.order?.MoveTo){
+        if(!entry.goal){
+          entry.goal=document.createElement('i')
+          entry.goal.className='formationGoal'
+          layer.append(entry.goal)
+        }
+      }else if(entry.goal){
+        entry.goal.remove()
+        entry.goal=null
+      }
     }
     update()
   }
-  function pick(x,y,up,forward,ray){
+  function pick(x,y,up,forward,ray,extend){
     let best,distance=Infinity
     for(const {node,row,x:cx,y:cy,hit} of marks.values()){
       if(node.hidden)continue
       const d=Math.hypot(cx-x,cy-y)
       if(d<=hit&&d<distance){best=row;distance=d}
     }
-    act?.(up,forward,best??models.pick(ray))
+    act?.(up,forward,best??models.pick(ray),extend)
   }
   function clear(){
     marks.clear()
