@@ -351,7 +351,7 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       const job=worker?.order?.FoundBuilding,quote=worker?.construction
       $('construction').hidden=!job||!quote||!!extra.size
       if($('construction').hidden)return
-      const {total,refund}=quote,done=total-job.ticks_left
+      const {total,refund}=quote,done=total-(quote.remaining??job.ticks_left)
       $('buildProgress').max=total
       $('buildProgress').value=done
       $('buildName').textContent=kinds[job.kind]+' · '+Math.floor(100*done/total)+' %'
@@ -571,7 +571,13 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
       }else if(mobile(e)){
         add('move',t('Gehen','Move'))
         if(e.kind==='Villager'){
-          if(frame.player.start_epoch)add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
+          const building=kind=>{
+            const quote=config.buildings?.find(row=>row.kind===kind)
+            const details=quote?[...Object.entries(quote.cost).filter(([,n])=>n).map(([k,n])=>n+' '+materials[k]),
+              seconds(quote.ticks)+' s']:[]
+            add(kind,[kinds[kind],...details].join(' · '))
+          }
+          if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
           if(frame.player.start_epoch||body.kind==='Moon'){
             for(const kind of Object.keys(resources)){
               if(!frame.entities.some(row=>row.kind===kind))continue
@@ -579,8 +585,8 @@ export function setupMatch({bindings,software,solo,t,names,joinKey,matchRoom,hos
               add('gather-'+kind,pickup||t('Sammeln · ','Gather · ')+labels[kind])
             }
           }
-          if(frame.player.space_flight)add('Launchpad',kinds.Launchpad)
-          add('TownCentre',kinds.TownCentre)
+          if(frame.player.space_flight)building('Launchpad')
+          building('TownCentre')
         }
         if(frame.player.space_flight)names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
       }

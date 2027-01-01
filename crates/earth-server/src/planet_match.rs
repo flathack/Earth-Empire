@@ -242,6 +242,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         radius,
         game.players()[0].profile,
     )
+    .and_then(|system| system.with_shared_sites(p.snapshot.shared_sites))
     .and_then(|system| system.with_setup(p.snapshot.setup))
     .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
     .snapshot();
@@ -319,6 +320,11 @@ fn config_packet(
         "canStop":game.can_stop(),
         "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
+        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad].into_iter()
+            .filter(|&kind|kind!=EntityKind::Barracks||game.can_build_barracks()).map(|kind|{
+                let (cost,ticks)=game.site_quote(kind);
+                json!({"kind":kind,"cost":cost,"ticks":ticks})
+            }).collect::<Vec<_>>()),
         "training": (RECRUITS.map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": game.training_ticks(kind),
             "sites": ([EntityKind::TownCentre,EntityKind::Barracks].into_iter()
@@ -414,9 +420,9 @@ fn view(game: &System, seat: u8) -> Value {
                     });
                 }
                 if let Some(refund) = game.construction_refund(e)
-                    && let EntityOrder::FoundBuilding { kind, .. } = e.order
+                    && let EntityOrder::FoundBuilding { kind, ticks_left,.. } = e.order
                 {
-                    row["construction"] = json!({"refund":refund,"total":kind.build_ticks()});
+                    row["construction"] = json!({"refund":refund,"total":game.site_quote(kind).1,"remaining":game.site_remaining(kind,ticks_left)});
                 }
             }
             row
@@ -997,6 +1003,7 @@ pub async fn run(mut host: WebSocket) {
             radius.unwrap_or(2048),
             profile,
         )
+        .and_then(|system| system.with_shared_sites(true))
         .and_then(|system| system.with_setup(setup))
     })
     .await
@@ -1675,6 +1682,46 @@ mod tests {
                 loaded.training_ticks(EntityKind::Villager),
                 if speed == 1. { 10 } else { 56 }
             );
+        }
+    }
+
+    #[test]
+    fn new_garrisons_survive_disk_replay_and_defend_both_colonies() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        let mut game = System::standard(42, 2, 2, 15)
+            .unwrap()
+            .with_shared_sites(true)
+            .unwrap()
+            .with_setup(Some(Setup {
+                deathmatch: false,
+                extra_groves: false,
+                speed: 1.,
+            }))
+            .unwrap();
+        for _ in 0..300 {
+            game.step();
+        }
+        save_match(dir.path(), "barracks", &keys, &game, &[]).unwrap();
+        let mut loaded = load_match(dir.path(), "barracks").unwrap().game;
+        assert_eq!(loaded.snapshot(), game.snapshot());
+        for _ in 0..2200 {
+            loaded.step();
+        }
+        for body in [0, 1, 2] {
+            for kind in [
+                EntityKind::Barracks,
+                EntityKind::TownCentre,
+                EntityKind::Soldier,
+            ] {
+                assert!(
+                    loaded
+                        .entities()
+                        .iter()
+                        .any(|e| e.owner == Some(1) && e.body_id == body && e.kind == kind),
+                    "{body} {kind:?}"
+                );
+            }
         }
     }
 

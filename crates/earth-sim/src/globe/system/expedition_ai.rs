@@ -42,7 +42,7 @@ impl System {
         let Some(home) = self.body(0) else { return };
         let pad = self.launchpads(seat, home).first().copied();
         let mut camp = self.entities.iter().filter(ours).filter(|e| e.body_id == 0);
-        let mut budget = TownCentre.cost();
+        let mut budget = self.site_quote(TownCentre).0;
         if pioneer.is_none() {
             if camp.clone().any(|e| {
                 matches!(
@@ -186,6 +186,61 @@ impl System {
                     landing_forward: site.forward(),
                 },
             );
+        }
+    }
+
+    pub(super) fn fortify_colonies(&mut self, seat: u8) {
+        for body_id in [1, 2] {
+            let ours =
+                |e: &&super::Entity| e.owner == Some(seat) && e.body_id == body_id && e.hp > 0;
+            let mut camp = self.entities.iter().filter(ours);
+            if !camp.clone().any(|e| e.kind == TownCentre)
+                || camp.clone().any(|e| {
+                    e.kind == Barracks
+                        || matches!(e.order, EntityOrder::FoundBuilding { kind: Barracks, .. })
+                })
+            {
+                continue;
+            }
+            let Some(worker) = camp.find(|e| e.kind == Villager && e.order == EntityOrder::Idle)
+            else {
+                continue;
+            };
+            let Some(pose) = self.body(body_id).and_then(|b| {
+                self.entities
+                    .iter()
+                    .filter(ours)
+                    .find(|e| e.kind == TownCentre)?
+                    .pose(b)
+            }) else {
+                continue;
+            };
+            if self.players[seat as usize]
+                .stock
+                .can_afford(self.site_quote(Barracks).0)
+            {
+                self.expedition_site(seat, worker.id, Barracks, pose, TownCentre.sight());
+            } else {
+                // In a low-stock Space Age start, supply the remote garrison
+                // without interrupting the next launch or consuming its crew.
+                let helpers: Vec<_> = self
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.owner == Some(seat)
+                            && e.kind == Villager
+                            && e.body_id == 0
+                            && e.order == EntityOrder::Idle
+                            && e.carry == 0
+                    })
+                    .map(|e| e.id)
+                    .collect();
+                let mut visible = None;
+                for id in helpers {
+                    self.assign_harvest(seat, id, &mut visible, &[Tree]);
+                }
+                return;
+            }
         }
     }
 

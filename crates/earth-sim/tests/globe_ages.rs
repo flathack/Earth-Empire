@@ -137,6 +137,8 @@ fn river_watch_stock_to_moon_without_trade_or_cheats() {
 fn play_to_moon(radius: u32, river: bool) {
     let mut s = System::with_radius(42, 2, 0, 1, radius)
         .unwrap()
+        .with_shared_sites(true)
+        .unwrap()
         .with_setup(river.then_some(earth_sim::globe::system::Setup {
             deathmatch: false,
             extra_groves: true,
@@ -751,5 +753,89 @@ fn shared_harvest_counts_work_not_travel_and_keeps_half_steps_across_reload() {
             }
         }
         assert_eq!(work, if shared { 20 } else { 5 });
+    }
+}
+
+#[test]
+fn separate_recruitment_sites_apply_at_all_start_ages_and_replay() {
+    for age in 1..=15 {
+        let mut game = System::standard(42, 2, 0, age)
+            .unwrap()
+            .with_shared_sites(true)
+            .unwrap();
+        let initial = game.snapshot();
+        let mut log = vec![];
+        for (site, allowed, forbidden) in [
+            (TownCentre, Villager, Soldier),
+            (Barracks, Soldier, Villager),
+        ] {
+            let building_id = own(&game, site);
+            let stock = game.players()[0].stock;
+            assert_eq!(
+                game.command(
+                    0,
+                    Command::Train {
+                        building_id,
+                        kind: forbidden
+                    }
+                ),
+                Err(CommandError::InvalidTarget)
+            );
+            assert_eq!(game.players()[0].stock, stock);
+            order(
+                &mut game,
+                &mut log,
+                Command::Train {
+                    building_id,
+                    kind: allowed,
+                },
+            );
+        }
+        let queued = System::from_json(&game.to_json().unwrap()).unwrap();
+        assert_eq!(queued.snapshot(), game.snapshot());
+        for _ in 0..64 {
+            game.step();
+        }
+        assert_eq!(
+            game.snapshot(),
+            replay(initial, &log, 64).unwrap().snapshot()
+        );
+    }
+}
+
+#[test]
+fn one_builder_refunds_follow_rectangular_crew_pulses() {
+    use earth_sim::construction::{Phase, crew::*};
+    let game = System::standard(42, 2, 0, 1)
+        .unwrap()
+        .with_shared_sites(true)
+        .unwrap();
+    for (kind, max_hp, wood) in [(TownCentre, 2000., 100), (Barracks, 1500., 225)] {
+        let (price, total) = game.site_quote(kind);
+        assert_eq!(price.wood, wood);
+        assert_eq!(price.stone, 0);
+        assert_eq!(total, 90);
+        let mut site = BuildSite {
+            hp: 1.,
+            max_hp,
+            build_total: total.into(),
+            completed_hp: 1.,
+            build_left: total.into(),
+            is_farm: false,
+        };
+        let mut worker = BuildWorker {
+            elapsed: 0,
+            phase: Phase::New,
+            has_pending: false,
+        };
+        for left in (0..total).rev() {
+            let result = construct_crew(&mut site, std::slice::from_ref(&worker));
+            if let BuildAction::Keep { elapsed, phase, .. } = result.actions[0] {
+                worker.elapsed = elapsed;
+                worker.phase = phase;
+            }
+            assert_eq!(game.site_remaining(kind, left), site.build_left as u32);
+            assert_eq!(result.completed, left == 0);
+        }
     }
 }

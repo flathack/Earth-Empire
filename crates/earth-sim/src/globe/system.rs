@@ -520,6 +520,8 @@ pub struct SystemSnapshot {
     /// Absent in older matches with accelerated training and harvest.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shared_economy: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shared_sites: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<Setup>,
     pub seed: u32,
@@ -540,6 +542,7 @@ pub struct System {
     expedition_ai: bool,
     second_planet_ai: bool,
     shared_economy: bool,
+    shared_sites: bool,
     setup: Option<Setup>,
     seed: u32,
     tick: u64,
@@ -595,7 +598,14 @@ fn default_tangent(up: Vector) -> Vector {
     unit(cross(up, right)).unwrap_or([0., 0., 1.])
 }
 
-fn training_allowed(version: u32, site: EntityKind, unit: EntityKind) -> bool {
+fn training_allowed(version: u32, shared_sites: bool, site: EntityKind, unit: EntityKind) -> bool {
+    if shared_sites {
+        return matches!(
+            (site, unit),
+            (EntityKind::TownCentre, EntityKind::Villager)
+                | (EntityKind::Barracks, EntityKind::Soldier)
+        );
+    }
     (site == EntityKind::TownCentre && unit.is_mobile())
         || (version >= 4 && site == EntityKind::Barracks && unit == EntityKind::Soldier)
 }
@@ -689,6 +699,7 @@ impl System {
         let mut system = Self {
             navigation: Some(5),
             shared_economy: true,
+            shared_sites: false,
             setup: None,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
@@ -764,6 +775,7 @@ impl System {
             version: self.version,
             navigation: self.navigation,
             shared_economy: self.shared_economy,
+            shared_sites: self.shared_sites,
             setup: self.setup,
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
@@ -776,6 +788,51 @@ impl System {
             entities: self.entities.clone(),
             transfers: self.transfers.clone(),
             victory: self.victory,
+        }
+    }
+
+    /// Older rooms have no barracks when starting in XV. Append the
+    /// reserved camp buildings without renumbering units in saved games.
+    pub fn with_shared_sites(mut self, enabled: bool) -> Option<Self> {
+        if self.tick != 0 || self.shared_sites {
+            return None;
+        }
+        self.shared_sites = enabled;
+        if enabled && self.version == 2 {
+            for (seat, camp) in camps(self.body(0)?, self.seed, self.players.len() as u32)?
+                .iter()
+                .enumerate()
+            {
+                let (_, pose) = camp.entities.iter().find(|(kind, _)| *kind == 5)?;
+                self.spawn(Some(seat as u8), EntityKind::Barracks, *pose);
+            }
+        }
+        Some(self)
+    }
+
+    pub fn can_build_barracks(&self) -> bool {
+        self.shared_sites || self.version >= 3
+    }
+
+    pub fn site_quote(&self, kind: EntityKind) -> (Stock, u32) {
+        if self.shared_sites && matches!(kind, EntityKind::TownCentre | EntityKind::Barracks) {
+            (
+                Stock {
+                    wood: crate::construction::civic_build_wood(kind == EntityKind::Barracks),
+                    ..Stock::default()
+                },
+                crate::construction::civic_build_ticks(),
+            )
+        } else {
+            (kind.cost(), kind.build_ticks())
+        }
+    }
+
+    pub fn site_remaining(&self, kind: EntityKind, ticks_left: u32) -> u32 {
+        if self.shared_sites && matches!(kind, EntityKind::TownCentre | EntityKind::Barracks) {
+            crate::construction::civic_work_left(kind == EntityKind::Barracks, ticks_left)
+        } else {
+            ticks_left
         }
     }
 
@@ -843,7 +900,7 @@ impl System {
     }
 
     pub fn can_train(&self, site: EntityKind, unit: EntityKind) -> bool {
-        training_allowed(self.version, site, unit)
+        training_allowed(self.version, self.shared_sites, site, unit)
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
@@ -956,7 +1013,13 @@ impl System {
             if let EntityOrder::Rally { target_up } = e.order {
                 e.owner?;
                 let normalized = unit(target_up)?;
-                if !training_allowed(snapshot.version, e.kind, EntityKind::Soldier)
+                if e.kind != EntityKind::TownCentre
+                    && !training_allowed(
+                        snapshot.version,
+                        snapshot.shared_sites,
+                        e.kind,
+                        EntityKind::Soldier,
+                    )
                     || normalized
                         .iter()
                         .zip(target_up)
@@ -998,6 +1061,7 @@ impl System {
             version: snapshot.version,
             navigation: snapshot.navigation,
             shared_economy: snapshot.shared_economy,
+            shared_sites: snapshot.shared_sites,
             setup: snapshot.setup,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
@@ -1300,7 +1364,8 @@ impl System {
         if self.navigation < Some(5) || worker.kind != EntityKind::Villager || !kind.is_building() {
             return None;
         }
-        let total = kind.build_ticks();
+        let (price, total) = self.site_quote(kind);
+        let ticks_left = self.site_remaining(kind, ticks_left);
         let refund = |cost: u32| {
             crate::construction::building_refund(
                 cost.into(),
@@ -1308,7 +1373,6 @@ impl System {
                 total.into(),
             ) as u32
         };
-        let price = kind.cost();
         Some(Stock {
             food: refund(price.food),
             wood: refund(price.wood),
@@ -1411,7 +1475,9 @@ impl System {
                 if site.body_id != body_id {
                     return Err(CommandError::WrongBody);
                 }
-                if !self.can_train(site.kind, EntityKind::Soldier) {
+                if site.kind != EntityKind::TownCentre
+                    && !self.can_train(site.kind, EntityKind::Soldier)
+                {
                     return Err(CommandError::InvalidTarget);
                 }
                 let order = if let Some(target) = target_up {
@@ -1527,7 +1593,9 @@ impl System {
                 target_up,
                 target_forward,
             } => {
-                if !kind.is_building() || (kind == EntityKind::Barracks && self.version < 3) {
+                if !kind.is_building()
+                    || (kind == EntityKind::Barracks && !self.can_build_barracks())
+                {
                     return Err(CommandError::InvalidTarget);
                 }
                 let body = self.body(body_id).ok_or(CommandError::UnknownBody)?;
@@ -1566,7 +1634,8 @@ impl System {
                 if let Some(amount) = self.construction_refund(&self.entities[u_idx]) {
                     stock.credit(amount);
                 }
-                if !stock.deduct(kind.cost()) {
+                let (price, ticks_left) = self.site_quote(kind);
+                if !stock.deduct(price) {
                     return Err(CommandError::InsufficientResources);
                 }
                 self.players[usize::from(player)].stock = stock;
@@ -1575,7 +1644,7 @@ impl System {
                     kind,
                     target_up: site_pose.up(),
                     target_forward: site_pose.forward(),
-                    ticks_left: kind.build_ticks(),
+                    ticks_left,
                 };
                 Ok(())
             }
@@ -1847,37 +1916,48 @@ impl System {
             if self.expedition_ai && self.players[seat as usize].space_flight {
                 self.settle_remote(seat);
             }
-            // 1. Produce defenders on every body where this AI owns a TownCentre.
-            let towns: Vec<(u32, u32)> = self
+            // New towns recruit workers. Each garrison needs its own barracks.
+            if self.shared_sites && self.players[seat as usize].space_flight {
+                self.fortify_colonies(seat);
+            }
+            // Count each army once, including recruits already paid for. A
+            // late-age camp may have dozens of barracks on the same planet.
+            let mut defenders = BTreeMap::<u32, usize>::new();
+            let mut sites = Vec::new();
+            for entity in self
                 .entities
                 .iter()
-                .filter(|e| {
-                    e.owner == Some(seat)
-                        && e.kind == EntityKind::TownCentre
-                        && e.hp > 0
-                        && e.queue.is_empty()
-                })
-                .map(|e| (e.id, e.body_id))
-                .collect();
-            for (town_id, body_id) in towns {
-                let soldiers_on_body = self
-                    .entities
-                    .iter()
-                    .filter(|e| {
-                        e.owner == Some(seat)
-                            && e.kind == EntityKind::Soldier
-                            && e.body_id == body_id
-                            && e.hp > 0
-                    })
-                    .count();
-                if soldiers_on_body < 4 {
-                    let _ = self.command(
-                        seat,
-                        Command::Train {
-                            building_id: town_id,
-                            kind: EntityKind::Soldier,
-                        },
-                    );
+                .filter(|e| e.owner == Some(seat) && e.hp > 0)
+            {
+                if entity.kind == EntityKind::Soldier {
+                    *defenders.entry(entity.body_id).or_default() += 1;
+                } else if self.can_train(entity.kind, EntityKind::Soldier) {
+                    if entity.queue.is_empty() {
+                        sites.push((entity.id, entity.body_id));
+                    } else if self.shared_sites {
+                        *defenders.entry(entity.body_id).or_default() += entity
+                            .queue
+                            .iter()
+                            .filter(|job| job.kind == JobKind::Soldier)
+                            .count();
+                    }
+                }
+            }
+            for (building_id, body_id) in sites {
+                let count = defenders.entry(body_id).or_default();
+                if *count < 4
+                    && self
+                        .command(
+                            seat,
+                            Command::Train {
+                                building_id,
+                                kind: EntityKind::Soldier,
+                            },
+                        )
+                        .is_ok()
+                    && self.shared_sites
+                {
+                    *count += 1;
                 }
             }
             // 2. Engage nearest visible enemy on the SAME celestial body.
@@ -2217,6 +2297,9 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if self.shared_sites {
+            mix_u64(0x53495445);
+        }
         if self.shared_economy {
             mix_u64(0x45434f4e);
             if let Some(setup) = self.setup {
