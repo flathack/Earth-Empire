@@ -30,6 +30,7 @@ use tokio::{
 };
 
 const SAVE_VERSION: u32 = 1;
+const RECRUITS: [EntityKind; 2] = [EntityKind::Villager, EntityKind::Soldier];
 const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 const PERIODIC_SAVE_TICKS: u64 = 20;
 const MAX_REPLAY_ORDERS: usize = 100_000;
@@ -284,7 +285,7 @@ fn config_packet(
         "bodies": game.bodies(),
         "landings": landings(game, seat),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
-        "training": ([EntityKind::Villager, EntityKind::Soldier].map(|kind| json!({
+        "training": (RECRUITS.map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
             "sites": ([EntityKind::TownCentre,EntityKind::Barracks].into_iter()
                 .filter(|&site| game.can_train(site,kind)).collect::<Vec<_>>()),
@@ -321,6 +322,19 @@ fn view(game: &System, seat: u8) -> Value {
             if e.owner == Some(seat) {
                 if let Some(pad) = boarding.get(&e.id) {
                     row["pad"] = json!(pad);
+                }
+                if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks) {
+                    // Same order as the training catalogue in the private configuration.
+                    let batch = RECRUITS.map(|kind| {
+                        if !game.can_train(e.kind, kind) {
+                            return 0;
+                        }
+                        player
+                            .stock
+                            .training_purchase(kind.cost(), e.queue.len() as u32, true)
+                            .0
+                    });
+                    row["batch"] = json!(batch);
                 }
                 row["order"] = json!(e.order);
                 row["queue"] = json!(e.queue);
@@ -365,6 +379,9 @@ fn current_queue(cmd: &Command, orders: &[RecordedCommand]) -> bool {
             Command::Train {
                 building_id: id, ..
             }
+            | Command::TrainFive {
+                building_id: id, ..
+            }
             | Command::Advance { building_id: id }
             | Command::CancelJob {
                 building_id: id, ..
@@ -395,6 +412,7 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         } => *body_id == body && own(builder_id),
         Command::Advance { building_id }
         | Command::Train { building_id, .. }
+        | Command::TrainFive { building_id, .. }
         | Command::CancelJob { building_id, .. } => own(building_id),
         Command::LaunchTransfer {
             passenger_ids,
@@ -891,6 +909,15 @@ mod tests {
         assert!(!current_queue(&cancel(7), &log));
         assert!(current_queue(&cancel(8), &log));
         assert!(current_queue(&cancel(9), &log));
+        let batch = RecordedCommand {
+            tick: 10,
+            player: 0,
+            command: Command::TrainFive {
+                building_id: 4,
+                kind: EntityKind::Soldier,
+            },
+        };
+        assert!(!current_queue(&cancel(9), &[batch]));
     }
 
     #[test]

@@ -404,3 +404,80 @@ fn cancel_paid_jobs_without_advancing_or_charging_twice() {
         replay(start, &log, game.tick()).unwrap().snapshot()
     );
 }
+
+#[test]
+fn shift_training_limits_payment_to_queue_capacity_and_available_resources() {
+    let mut game = System::standard(42, 2, 0, 14).unwrap();
+    let start = game.snapshot();
+    let barracks = own(&game, Barracks);
+    let batch = Command::TrainFive {
+        building_id: barracks,
+        kind: Soldier,
+    };
+    assert_eq!(game.command(1, batch.clone()), Err(CommandError::NotOwned));
+    assert_eq!(
+        game.command(
+            0,
+            Command::TrainFive {
+                building_id: barracks,
+                kind: Villager
+            }
+        ),
+        Err(CommandError::InvalidTarget)
+    );
+    assert_eq!(game.snapshot(), start);
+    let mut poor = start.clone();
+    poor.players[0].stock.iron = 89;
+    let mut poor = System::restore(poor).unwrap();
+    poor.command(0, batch.clone()).unwrap();
+    assert_eq!(poor.entity(barracks).unwrap().queue.len(), 2);
+    assert_eq!(poor.players()[0].stock.iron, 29);
+    let before = poor.snapshot();
+    assert_eq!(
+        poor.command(0, batch.clone()),
+        Err(CommandError::InsufficientResources)
+    );
+    assert_eq!(poor.snapshot(), before);
+
+    let mut log = vec![];
+    for count in [5, 8] {
+        order(&mut game, &mut log, batch.clone());
+        assert_eq!(game.entity(barracks).unwrap().queue.len(), count);
+        assert_eq!(
+            game.players()[0].stock.iron,
+            start.players[0].stock.iron - 30 * count as u32
+        );
+        assert_eq!(
+            game.players()[0].stock.food,
+            start.players[0].stock.food - 30 * count as u32
+        );
+    }
+    let before = game.snapshot();
+    assert_eq!(game.command(0, batch), Err(CommandError::QueueFull));
+    assert_eq!(game.snapshot(), before);
+    order(
+        &mut game,
+        &mut log,
+        Command::CancelJob {
+            building_id: barracks,
+            index: 4,
+            length: 8,
+            kind: JobKind::Soldier,
+            seen_tick: 0,
+        },
+    );
+    assert_eq!(
+        game.players()[0].stock.iron,
+        start.players[0].stock.iron - 210
+    );
+    game.step();
+    let mut game = System::restore(game.snapshot()).unwrap();
+    for _ in 1..7 * Soldier.build_ticks() {
+        game.step();
+    }
+    assert_eq!(game.entities().len(), start.entities.len() + 7);
+    assert_eq!(
+        game.snapshot(),
+        replay(start, &log, game.tick()).unwrap().snapshot()
+    );
+}

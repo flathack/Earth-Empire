@@ -72,13 +72,34 @@ try{
       !document.querySelector('#jobs button'),rows.filter(e=>e.owner===seat).length+2)
   }
   const recruit=b.locator('[data-train=Villager]')
-  await recruit.evaluate(el=>{for(let i=0;i<8;i++)el.click()})
+  const saveY=(await b.locator('#saveMatch').boundingBox()).y
+  await recruit.hover()
+  assert.equal((await b.locator('#saveMatch').boundingBox()).y,saveY)
+  assert.match(await b.innerText('#tip'),/Shift .*5 × Villager .*250 food/)
+  const beforeBatch=await b.evaluate(()=>frameData.player.stock.food)
+  // The next click must occur before a citizen leaves the queue, even
+  // on software GPUs where a single frame can take over a second.
+  await recruit.evaluate(el=>{
+    window.batchLabels=[]
+    const observer=new MutationObserver(()=>{
+      if(!el.ariaLabel.includes('3 × Villager'))return
+      observer.disconnect()
+      window.batchLabels.push(el.ariaLabel,frameData.player.stock.food)
+      el.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}))
+    })
+    observer.observe(el,{attributes:true,attributeFilter:['aria-label']})
+  })
+  await recruit.click({modifiers:['Shift']})
   await b.waitForSelector('[data-train=Villager][aria-disabled=true]')
+  const [offer,afterFirst]=await b.evaluate(()=>batchLabels)
+  assert.match(offer,/3 × Villager .*150 food/)
+  assert.equal(afterFirst,beforeBatch-250)
   assert.match(await recruit.getAttribute('aria-label'),/Queue full/)
   const refund=b.locator('#jobs button').last()
   await refund.hover()
   assert.match(await b.innerText('#tip'),/Cancel .*Villager .*Refund 50 food/)
   const paid=await b.evaluate(()=>frameData.player.stock.food)
+  assert.equal(paid,beforeBatch-400)
   await refund.click({button:'right'})
   await b.waitForFunction(food=>frameData.player.stock.food===food+50,paid)
   await b.waitForSelector('[data-train=Villager][aria-disabled=false]')

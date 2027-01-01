@@ -145,11 +145,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         button.dataset.train=kind
         button.onfocus=button.onblur=describe
         button.style.setProperty('--art',art(kind))
-        button.onclick=()=>{
+        button.onclick=event=>{
           const site=current()
           if(!sites.includes(site?.kind)||button.ariaDisabled==='true')return
           $('notice').textContent=''
-          send({Train:{building_id:site.id,kind}})
+          send({[event.shiftKey?'TrainFive':'Train']:{building_id:site.id,kind}})
         }
         return button
       }))
@@ -157,7 +157,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       jobs.setAttribute('aria-label',t('Warteschlange','Production queue'))
     }
     let queueKey
-    function training(queue,stock){
+    function training({queue,batch},stock){
       const full=productionOrder(queue.length).reason==='queue'
       config.training.forEach(({kind,cost,ticks},index)=>{
         const button=recruits.children[index]
@@ -165,7 +165,10 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         const missing=price.filter(([key,n])=>stock[key]<n)
         const reason=full?t('Warteschlange voll','Queue full'):missing.length?
           t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
-        const label=[kinds[kind],price.map(([key,n])=>n+' '+materials[key]).join(' + '),ticks/10+' s',reason].filter(Boolean).join(' · ')
+        const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
+        const count=batch?.[index]
+        const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+kinds[kind]+' · '+costLabel(count):''
+        const label=[kinds[kind],costLabel(1),ticks/10+' s',reason,multi].filter(Boolean).join(' · ')
         if(button.ariaLabel!==label){
           button.ariaLabel=label
           button.ariaDisabled=String(!!reason)
@@ -346,7 +349,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
         }
       }
-      if(!$('training').hidden)training(e.queue,p.stock)
+      if(!$('training').hidden)training(e,p.stock)
       progression(p)
       $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
         t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+(f.count>1?' ×'+f.count:'')+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')

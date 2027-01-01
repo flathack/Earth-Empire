@@ -76,6 +76,10 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #match{width:min(100%,360px)}#match button,#match select{margin:.25rem 0;padding:.4rem}#match p{margin:.5rem 0}#invite{overflow-wrap:anywhere}
 [hidden]{display:none!important}
 #training{padding:.35rem .5rem;background:#0e2026;border:1px solid #485d61;border-radius:4px}
+/* Keep the icons and Save button still when the pointer leaves a price hint. */
+#training:not([hidden])~#tip{min-height:4lh;line-height:1.35}
+#remaining{display:block;min-height:1lh}
+#jobs{min-height:28px}
 #recruits,#jobs{display:flex;flex-wrap:wrap;gap:4px}
 #recruits button,#jobs button{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
 #recruits button:is(:hover,:focus-visible){outline:2px solid #ffdc94;outline-offset:1px}

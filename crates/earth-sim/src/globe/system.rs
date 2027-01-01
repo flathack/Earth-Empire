@@ -191,6 +191,15 @@ impl Stock {
             && self.iron >= cost.iron
     }
 
+    /// Quote and settle against a copy, so HUD and command use the same
+    /// affordable prefix without mutating resources on a failed order.
+    pub fn training_purchase(mut self, price: Self, length: u32, batch: bool) -> (usize, Self) {
+        let slots = crate::production::production_batch(length);
+        let limit = if batch { slots } else { slots.min(1) };
+        let count = (0..limit).take_while(|_| self.deduct(price)).count();
+        (count, self)
+    }
+
     pub fn deduct(&mut self, cost: Self) -> bool {
         if !self.can_afford(cost) {
             return false;
@@ -348,6 +357,10 @@ pub enum Command {
         building_id: u32,
     },
     Train {
+        building_id: u32,
+        kind: EntityKind,
+    },
+    TrainFive {
         building_id: u32,
         kind: EntityKind,
     },
@@ -1156,7 +1169,8 @@ impl System {
                 }
                 self.cancel_job(player, building_id, index, length, kind)
             }
-            Command::Train { building_id, kind } => {
+            Command::Train { building_id, kind } | Command::TrainFive { building_id, kind } => {
+                let batch = matches!(cmd, Command::TrainFive { .. });
                 if !kind.is_mobile() {
                     return Err(CommandError::InvalidUnit);
                 }
@@ -1177,17 +1191,23 @@ impl System {
                 if crate::production::queue_slot(length, false) < 0 {
                     return Err(CommandError::QueueFull);
                 }
-                if !self.players[usize::from(player)].stock.deduct(kind.cost()) {
+                let stock = &mut self.players[usize::from(player)].stock;
+                let (count, remaining) = stock.training_purchase(kind.cost(), length, batch);
+                if count == 0 {
                     return Err(CommandError::InsufficientResources);
                 }
-                self.entities[b_idx].queue.push(ProductionJob {
+                *stock = remaining;
+                let job = ProductionJob {
                     kind: if kind == EntityKind::Villager {
                         JobKind::Villager
                     } else {
                         JobKind::Soldier
                     },
                     ticks_left: kind.build_ticks(),
-                });
+                };
+                self.entities[b_idx]
+                    .queue
+                    .extend(std::iter::repeat_n(job, count));
                 Ok(())
             }
             Command::LaunchTransfer {
