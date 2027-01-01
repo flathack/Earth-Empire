@@ -1,6 +1,6 @@
 # Entwicklungsplan für Earth Empire · 2027 Edition
 
-**Nächster gemeinsamer Schritt** sind [freie Fernziele und Rückruf](https://github.com/flathack/Earth-Empire/issues/500). Die Testsiedlung zeigt bereits einen [Holztransport über Sektorgrenzen](docs/planeten.md#sektorwechsel) und [Erkundungen über den Pol](docs/planeten.md#erkundung-über-den-pol). Derzeit kehrt der Bürger nach der Erkundung automatisch zum Ortsrand zurück.
+**Nächster gemeinsamer Schritt** ist die Integration der [Fernziele](docs/planeten.md#fernziel-und-rückruf) in eine laufende Partie. Bisher kann ein Bürger im Planetenatlas sein Ziel wechseln, um Küsten und Gebäude gehen und auf Befehl ins Lager zurückkehren. Die lokale [Erkundung mit automatischer Rückkehr](docs/planeten.md#erkundung-über-den-pol) bleibt eine eigene Option.
 
 [Startanleitung](README.md) · [Regeln für Beiträge](AGENTS.md) · [Offene Issues](https://github.com/flathack/Earth-Empire/issues) · [Pull Requests](https://github.com/flathack/Earth-Empire/pulls) · [Technische Roadmap](ROADMAP.md)
 
@@ -24,11 +24,12 @@ Die [Gesamtplanung #55](https://github.com/flathack/Earth-Empire/issues/55) bün
 
 ## Aktuelle Arbeiten an der Testsiedlung
 
-Die lokale Holzlieferung funktioniert in der [3D-Ansicht](docs/planeten.md#3d-siedlung). Zwei Beiträge können darauf parallel aufbauen. Prüfe vor dem Start die Zuweisung im verlinkten Issue.
+Die lokale Holzlieferung funktioniert in der [3D-Ansicht](docs/planeten.md#3d-siedlung). Folgende Beiträge können darauf parallel aufbauen. Prüfe vor dem Start die Zuweisung im verlinkten Issue.
 
 | Aufgabe | Abnahme |
 | --- | --- |
-| [#500 · Bewegung und Server](https://github.com/flathack/Earth-Empire/issues/500) | Freie Ziele aus dem Atlas übernehmen, Gelände nachladen und auf mindestens 500 m Weg einen Zielwechsel und Rückruf in zwei Browsern prüfen. |
+| [#502 · Wegsuche](https://github.com/flathack/Earth-Empire/issues/502) | Die Routenberechnung um Küsten beschleunigen und die Auswirkungen auf laufende Spielräume messen. Prüfe getrennte Inseln, Zielwechsel und Rückruf. |
+| [#501 · Fernbereich](https://github.com/flathack/Earth-Empire/issues/501) | Den Übergang zwischen Lager und nachgeladenem Terrain mit Vegetation, Wasser und Blick zurück zur Siedlung in zwei Profilen prüfen. |
 | [#498 · Materialien und Horizont](https://github.com/flathack/Earth-Empire/issues/498) | Dächer, Boden, Waldränder und Ferne bei identischer Kamera vor und nach der Änderung vergleichen. Startwert 42, Radius 2.048 m, Full HD und Bildzeiten dokumentieren. |
 
 Gemeinsamer Test ist der [vollständige Browserdurchlauf](AGENTS.md#änderungen-prüfen). Bei Änderungen am Format der Serverdaten zuerst ein Beispiel im Issue hinterlegen, damit beide Beiträge zusammenpassen.

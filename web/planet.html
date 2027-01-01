@@ -59,6 +59,12 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #village:active{cursor:grabbing}
 #view3d{background:#d7e8d2}
 @media(max-width:600px){#district.spatial #timber{bottom:5rem}#district.spatial h2{font-size:1.15rem}}
+#destination{width:min(96vw,1100px);padding:.8rem}
+#destination #world{height:min(75vh,80vw);cursor:crosshair}
+#destination output{min-height:1.6em}
+#travelError{color:#ffd69a;background:#112128;padding:.4rem}
+.spatial #travelError:not(:empty){position:absolute;left:1rem;bottom:7.5rem;z-index:2}
+#travelError:empty{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <main>
@@ -91,8 +97,8 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 <dialog id="district" aria-labelledby="districtTitle">
 <div class="pair"><h2 id="districtTitle"></h2><button id="leave"></button></div>
 <p id="districtHelp"></p>
-<div id="woodTools"><button id="view3d"></button><button id="followWorker" hidden></button><button id="resetCamera" hidden></button><button id="logging"></button><button id="north" hidden></button><button id="south" hidden></button><button id="focusCamp"></button><a id="observe" target="_blank" rel="noopener"></a></div>
-<div id="timber"></div>
+<div id="woodTools"><button id="view3d"></button><button id="followWorker" hidden></button><button id="resetCamera" hidden></button><button id="expedition" hidden></button><button id="recall" hidden></button><button id="logging"></button><button id="north" hidden></button><button id="south" hidden></button><button id="focusCamp"></button><a id="observe" target="_blank" rel="noopener"></a></div>
+<div id="timber"></div><div id="travelError" role="status"></div>
 <div id="buildTools" class="pair">
 <label><span id="structureLabel"></span><select id="structure"></select></label>
 <label><span id="angleLabel"></span><input id="angle" type="number" step="any" min="-180" max="180" value="0"></label>
@@ -102,5 +108,6 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 <canvas id="village" hidden tabindex="0"></canvas>
 <div id="cameraHelp" hidden></div>
 </dialog>
+<dialog id="destination"><div class="pair"><h2 id="destinationTitle"></h2><button id="cancelDestination"></button></div><output id="destinationHelp"></output></dialog>
 <script type="module" src="./planet.js"></script>
 </html>

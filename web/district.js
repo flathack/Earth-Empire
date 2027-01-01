@@ -24,7 +24,7 @@ function relief({id,radius,seed},pose,half){
   return image
 }
 
-export function openDistrict(config,pose,half,t,watch=null){
+export function openDistrict(config,pose,half,t,watch=null,chooseDestination=null){
   const {id,radius,seed,seat}=config
   const dialog=$('district'),canvas=$('siteMap'),ctx=canvas.getContext('2d')
   const type=$('structure'),angle=$('angle'),status=$('verdict')
@@ -42,8 +42,8 @@ export function openDistrict(config,pose,half,t,watch=null){
     ['Clear to build','Invalid','Outside site','Occupied','Too steep','Access blocked'])
   const terrain=relief(config,pose,half)
   const invite=$('observe'),log=$('logging'),focus=$('focusCamp'),info=$('timber')
-  const labels=t({Departing:'Zum Ortsrand',Exploring:'Erkundung',Homeward:'Rückmarsch',Idle:'Bereit',Outbound:'Zum Baum',Cutting:'Holzfällen',Returning:'Zum Lager',Blocked:'Weg versperrt'},
-    {Departing:'Leaving camp',Exploring:'Exploring',Homeward:'Marching back',Idle:'Idle',Outbound:'To tree',Cutting:'Chopping',Returning:'To store',Blocked:'Blocked'})
+  const labels=t({Travelling:'Zum Fernziel',Stationed:'Ziel erreicht',Recalling:'Zur Siedlung',Departing:'Zum Ortsrand',Exploring:'Erkundung',Homeward:'Rückmarsch',Idle:'Bereit',Outbound:'Zum Baum',Cutting:'Holzfällen',Returning:'Zum Lager',Blocked:'Weg versperrt'},
+    {Travelling:'On the move',Stationed:'At destination',Recalling:'Returning to camp',Departing:'Leaving camp',Exploring:'Exploring',Homeward:'Marching back',Idle:'Idle',Outbound:'To tree',Cutting:'Chopping',Returning:'To store',Blocked:'Blocked'})
   log.hidden=$('buildTools').hidden=!!watch
   invite.hidden=log.disabled=true
   invite.textContent=t('Zuschauerlink ↗','Spectator link ↗')
@@ -51,6 +51,19 @@ export function openDistrict(config,pose,half,t,watch=null){
   info.textContent=''
   if(watch)$('districtHelp').textContent=t('Liveansicht · Du schaust zu.','Live view · Spectator mode.')
   let worker=null,zoom=!!watch,hover=false
+  const travel=$('expedition'),recall=$('recall'),notice=$('travelError')
+  notice.textContent=''
+  travel.hidden=!!watch
+  travel.disabled=recall.hidden=true
+  travel.textContent=t('Fernziel','Destination')
+  recall.textContent=t('Zurückrufen','Recall')
+  function journey(destination){
+    if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
+    notice.textContent=t('Weg wird geprüft …','Checking route …')
+    ws.send(JSON.stringify({id,seat,worker:2,destination}))
+  }
+  travel.onclick=()=>chooseDestination(worker,n=>journey({land:n}))
+  recall.onclick=()=>journey('recall')
   const marching=()=>worker?.patrol&&worker.phase!=='Idle'
   const extent=()=>marching()?Math.max(half,105):zoom?19:half
   let surroundings
@@ -119,7 +132,7 @@ export function openDistrict(config,pose,half,t,watch=null){
     ctx.drawImage(terrain,-half,-half,2*half,2*half)
     objects.forEach(([x,z,r],i)=>{
       if(worker&&i===2)return
-      if(i>=12&&!marching()&&worker?.tree===i-12&&worker.phase!=='Idle')disk(x,z,r+.16,'#ffe39d')
+      if(i>=12&&!worker?.journey&&!marching()&&worker?.tree===i-12&&worker.phase!=='Idle')disk(x,z,r+.16,'#ffe39d')
       disk(x,z,r,i<2?'#ddd1aa':i<8?'#fbfaf3':i<12?'#edb75c':worker?.stock[i-12]===0?'#87654b':'#152b24')
     })
     if(zoom){
@@ -192,7 +205,7 @@ export function openDistrict(config,pose,half,t,watch=null){
     ws.send(JSON.stringify({id,seat,worker:2,patrol:[x,z]}))
   }
   function gather(tree){
-    if(marching())return
+    if(marching()||worker?.journey)return
     if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
     setZoom(true)
     if(spatial)village.focus()
@@ -224,11 +237,16 @@ export function openDistrict(config,pose,half,t,watch=null){
     }
     if(packet.worker){
       const wasMarching=marching()
+      const wasAway=!!worker?.journey
       worker=packet.worker
       ready=true
       placed.splice(0,placed.length,...packet.plots)
       view?.update(worker,placed)
-      if(!wasMarching&&marching()&&spatial)view.follow()
+      if((!wasMarching&&marching()||!wasAway&&worker.journey)&&spatial)view.follow()
+      if(!wasAway&&worker.journey||notice.textContent.endsWith('…'))notice.textContent=''
+      travel.disabled=worker.phase!=='Idle'&&!worker.journey
+      recall.hidden=!!watch||!worker.journey
+      recall.disabled=worker.phase==='Recalling'
       $('north').disabled=$('south').disabled=worker.phase!=='Idle'
       $('buildTools').hidden=!!watch||!!marching()
       log.disabled=!['Idle','Blocked'].includes(worker.phase)||!worker.stock.some(Boolean)
@@ -244,10 +262,12 @@ export function openDistrict(config,pose,half,t,watch=null){
           (worker.patrol.stopped?t(' · Weg versperrt',' · Path blocked'):''):
           worker.phase==='Idle'?'':t(' · Baum ',' · Tree ')+worker.stock[worker.tree])+
         t(' · Sektor ',' · Sector ')+worker.location.sector.join('/')
+      if(worker.journey)info.textContent=labels[worker.phase]+' · '+worker.journey.remaining.toFixed(1)+
+        t(' m verbleibend · ',' m remaining · ')+worker.journey.travelled.toFixed(1)+t(' m gelaufen · Sektor ',' m walked · Sector ')+worker.location.sector.join('/')
       if(!spatial)render()
       return
     }
-    if(packet.rejected){info.textContent=status.textContent=t('Auftrag abgelehnt','Order declined');return}
+    if(packet.rejected){notice.textContent=status.textContent=t('Auftrag abgelehnt','Order declined');return}
     if(!pending)return
     if(packet===0&&k.district_check(...pending.at,pending.yaw,+pending.airfield,1)!==0){
       ready=false;ws.close();return

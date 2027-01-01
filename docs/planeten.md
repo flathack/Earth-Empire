@@ -116,11 +116,45 @@ Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder di
 | [Südpol](http://127.0.0.1:8080/planet.html?seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
 | [Würfelkante](http://127.0.0.1:8080/planet.html?seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
 
-Ein Rechtsklick auf freien Boden wählt ein eigenes Ziel in 19 bis 100 m Entfernung vom Zentrum. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. [Freie Fernziele und Rückruf #500](https://github.com/flathack/Earth-Empire/issues/500) bleiben offen.
+Ein Rechtsklick auf freien Boden wählt ein eigenes Ziel in 19 bis 100 m Entfernung vom Zentrum. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
 
 [Aufnahme am Nordpol](bilder/patrouille-nord.jpg) · [Aufnahme am Südpol](bilder/patrouille-sued.jpg) · [Zuschaueransicht auf dem Rückweg](bilder/patrouille-kante.jpg)
 
 Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nordroute und den Wechsel über eine Würfelkante in zwei Full-HD-Profilen. `SOUTH=1 GPU=1 node tests/district-patrol.mjs` prüft die Südroute. Die [Tests](../tests/district-patrol.mjs) vergleichen Position, Laufrichtung, Ziel, Rückkehr und den anschließenden Wechsel zur Ernte.
+
+## Fernziel und Rückruf
+
+Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Der Bürger muss frei sein. Schicke ihn vor dem ersten Holzauftrag los.
+
+1. Wähle **Fernziel**. Die türkisfarbene Markierung zeigt, wo der Bürger beim Öffnen der Karte stand. Drehe den Globus und klicke auf Land. Mit **Abbrechen** bleibt der aktuelle Auftrag erhalten.
+2. Die Kamera folgt dem Bürger. Die Anzeige nennt Restweg, zurückgelegte Entfernung und Sektor. Wähle unterwegs erneut **Fernziel**, um die Richtung zu ändern. Bei einem abgelehnten Ziel bleibt die bisherige Route erhalten.
+3. Am Ziel bleibt der Bürger stehen. **Zurückrufen** führt ihn vom Ziel oder während des Marsches zu seinem Ausgangsplatz im Lager. Anschließend ist **Holz sammeln** wieder verfügbar. Der Zuschauer sieht den Weg und kann keine Befehle erteilen.
+4. Über **Zum Bauplan** kannst du während des freien Marsches Häuser und Flugplätze im Startgebiet bauen. Der Server berechnet den Weg nach einem Neubau erneut. Würde der Bau die laufende Route unpassierbar machen, lehnt er den Bau ab. Die lokale Draufsicht bleibt auf das Startgebiet beschränkt.
+
+[Full-HD-Aufnahme auf dem Fernweg](bilder/fernziel.jpg) · [Rust-Routen](../crates/earth-sim/src/globe/district/logging/expedition.rs) · [Geländefenster](../web/travel-land.js)
+
+### Was geprüft wird
+
+Der Server prüft Raum, Platz, Bürger, Himmelskörper und die normierte Zielrichtung. Der Atlas zeigt das öffentliche Gelände. Ein Marsch darf in unbekanntes Gebiet führen. Die Simulation begrenzt den nächsten Schritt auf Sichtweite und Laufgeschwindigkeit. Gegner und gegnerischer Kriegsnebel fehlen in dieser Testsiedlung.
+
+Die Wegsuche prüft zunächst den direkten Großkreisbogen. Steht ein Hindernis im Weg, untersucht sie alternative Richtungen mit kürzeren Schritten im Lager und an Küsten. Ein Hindernis blockiert auch dann, wenn nur das Innere eines Wegstücks seinen Schutzabstand verletzt. Der Körperradius beträgt 35 cm. Nur die Suche fasst benachbarte Kandidaten zusammen. Befehlsziel, Bewegung und Gebäude bleiben frei positioniert. Die Suche endet nach höchstens 4.096 entnommenen Kandidaten. Ein abgelehnter Auftrag beweist daher keine vollständige Trennung der Landflächen.
+
+Ab 85 m vom Zentrum wechselt die 3D-Ansicht zu einem mitgeführten Höhenfeld. Der Browser berechnet das nächste Fenster in einem Web Worker mit demselben WASM-Kern. Ein Fenster enthält 129 × 129 Höhenproben. Bei der Heimkehr übernimmt die Siedlungsansicht innerhalb von 70 m. Der Fernbereich zeigt noch keine detaillierte Vegetation oder Wasseroberfläche. [#501](https://github.com/flathack/Earth-Empire/issues/501) behandelt die sichtbaren Übergänge.
+
+### Messung und Wiederholung
+
+Mit gesetzter `EARTH_URL` prüft `node tests/district-recall.mjs` die Zielwahl, einen Neubau und den Rückruf vor Ankunft in zwei Browserprofilen. Der [Langstreckentest](../tests/district-travel.mjs) läuft mit `GPU=1 node tests/district-travel.mjs` bei Standardtempo rund sechs Minuten. Er vergleicht Besitzer und Zuschauer, wechselt das Ziel unterwegs, prüft den Halt am Ziel und ruft den Bürger zur ersten Holzlieferung zurück.
+
+Für den Vergleich liefen zwei Chromium-Profile mit 1.920 × 1.080 Pixeln und Vulkan auf einem Rechner mit RTX 5070 Ti. Die Kamera folgte dem Bürger auf Platz 1 bei Startwert 42 und Radius 2.048 m. Beide Stichproben umfassen je 650 Bildintervalle ab dem Wechsel in den Fernbereich.
+
+| Berechnung | Median | 95. Perzentil | Längstes Intervall | Gemeldeter JS-Heap vorher / nachher |
+| --- | ---: | ---: | ---: | ---: |
+| Im Hauptthread | 16,7 ms | 17,2 ms | 78,3 ms | 97,4 / 97,4 MB |
+| Mit Web Worker | 16,6 ms | 18,6 ms | 25,1 ms | 97,4 / 97,4 MB |
+
+Der längste Ausreißer fiel im zweiten Lauf kleiner aus, das 95. Perzentil war höher. Die gerundeten Werte von `performance.memory` beziehen sich auf den Browserkontext. Sie enthalten keine belastbare Messung des GPU-Speichers oder des Gesamtbedarfs beider Profile.
+
+Mit `cargo run --release --locked -p earth-sim --example expedition` lassen sich Planung und reine Simulation getrennt messen. Im lokalen Durchlauf brauchte die erste Routenberechnung für 550 m auf dem Heimatplaneten 0,30 ms und für 1.500 m auf dem großen Planeten 0,27 ms. Die 275-m-Strecke um die Küste auf dem Mond erforderte 937 ms, der Rückruf 309 ms. Diese Einzelmessungen umfassen weder die Erzeugung des Startlagers noch die Netzwerkzeit. [#502](https://github.com/flathack/Earth-Empire/issues/502) behandelt die Wartezeit bei schwierigen Zielen.
 
 ## Wie die Küste geprüft wird
 

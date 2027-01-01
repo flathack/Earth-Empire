@@ -93,6 +93,7 @@ jobs:
       - run: node tests/planet-atlas.mjs
       - run: node tests/district.mjs
       - run: node tests/district-logging.mjs
+      - run: node tests/district-recall.mjs
       - run: node tests/district-sectors.mjs
       - run: SMOKE=1 node tests/district-view.mjs
       - run: node tests/atlas.mjs

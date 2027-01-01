@@ -194,9 +194,38 @@ $('camp').onclick=()=>{
     t(' · Trockene Fläche ',' · Dry area ')+m(half*2)+' × '+m(half*2)
   const seat=site
   $('plan').hidden=false
-  $('plan').onclick=()=>openDistrict({id,radius,seed,seat},pose,half,t)
+  $('plan').onclick=()=>openDistrict({id,radius,seed,seat},pose,half,t,null,chooseDestination)
   site=(site+1)%seats
   draw()
+}
+const destination=$('destination'),figure=canvas.parentElement,main=figure.parentElement
+let sendDestination
+function chooseDestination(worker,send){
+  const ptr=k.globe_camps(id,radius,seed,seats)
+  const base=((site+seats-1)%seats)*175
+  const pose=floatView(ptr,seats*175).slice(base,base+6)
+  const [x,z]=worker.at
+  const up=worker.journey?.up??floatView(k.globe_step(id,radius,...pose,Math.atan2(x,z),Math.hypot(x,z)),3).slice()
+  const pin=new T.Mesh(new T.SphereGeometry(.006,12,8),new T.MeshBasicMaterial({color:0x61ffdc}))
+  pin.position.fromArray(up).multiplyScalar(1.005)
+  marks.add(pin)
+  sendDestination=send
+  $('destinationTitle').textContent=t('Fernziel wählen','Choose destination')
+  $('destinationHelp').textContent=t('Türkis zeigt den Bürger. Klicke auf Land, um ihn dorthin zu schicken.','The citizen is marked in turquoise. Click land to move there.')
+  $('cancelDestination').textContent=t('Abbrechen','Cancel')
+  $('cancelDestination').onclick=()=>destination.close()
+  destination.append(figure)
+  destination.onclose=()=>{
+    sendDestination=null
+    pin.removeFromParent()
+    pin.geometry.dispose()
+    pin.material.dispose()
+    main.append(figure)
+    resize()
+  }
+  destination.showModal()
+  resize()
+  canvas.focus()
 }
 const ray=new T.Raycaster()
 function pick(x,y){
@@ -206,6 +235,12 @@ function pick(x,y){
   if(!hit)return
   const point=sphere.worldToLocal(hit.point).normalize()
   const height=k.globe_height(id,radius,seed,...point)
+  if(destination.open){
+    if(height<=0){$('destinationHelp').textContent=t('Wasser. Wähle ein Landziel.','Water. Choose land.');return}
+    sendDestination(point.toArray())
+    destination.close()
+    return
+  }
   if(!start){
     clear()
     if(height<=0){

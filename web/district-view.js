@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {kernel as k,floatView} from './kernel.js'
+import {travelLand} from './travel-land.js'
 import {prepareDistrictLand} from './landscape.js'
 import {models,colors} from './models.js'
 import {detail,pose} from './people.js'
@@ -77,7 +78,8 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   scene.fog=new T.FogExp2(0xdce9ed,.012)
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.35))
   const animate=land(scene,Math.max(half,128)*2,config.seed,elevation(config,frame))
-  const ground=animate.groundAt
+  const travel=travelLand(scene,config,frame,animate.terrain.material)
+  const ground=(x,z)=>travel.land.visible?travel.ground(x,z):animate.groundAt(x,z)
   const trees=[],actors=[],sites=[],pickables=[]
   function add(type,id,x,z,yaw=0){
     const e={id,type,owner:config.seat,housing:type==='house'?1:2}
@@ -119,16 +121,35 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   citizen.add(carrier)
   carrier.add(bundle)
   bundle.visible=false
+  let renderedAt
+  function remote(value){
+    for(const child of scene.children){
+      if(child===citizen||child.isLight||child===sun.target||child===travel.land)continue
+      child.visible=!value
+    }
+    travel.land.visible=value
+  }
   let worker,from,started=0,duration=100,raf,following=false,visible=false
   const target=new T.Vector3(),delta=new T.Vector3()
   function update(state,plots){
+    const wasRemote=travel.land.visible
+    travel.land.visible=false
     for(let i=sites.length;i<plots.length;i++){
       const {at:[x,z],yaw,airfield}=plots[i]
       sites.push(add(airfield?'airfield':'house',100+i,x,z,airfield?yaw:yaw+PI))
     }
+    travel.land.visible=wasRemote
     if(!state)return
-    if(!worker||!visible){
-      const [x,z]=state.at
+    const far=!!state.journey&&hypot(...state.at)>(wasRemote?70:85)
+    if(!far){
+      if(wasRemote||!state.journey||hypot(...state.at)<76)travel.reset()
+      else travel.prepare(state.journey.up)
+    }
+    const local=far?travel.locate(state.journey.up):{at:state.at,changed:wasRemote}
+    renderedAt=local.at
+    if(far!==wasRemote||far&&plots.length)remote(far)
+    if(!worker||!visible||local.changed){
+      const [x,z]=renderedAt
       citizen.position.set(x,ground(x,z),z)
     }
     if(!worker||state.tick!==worker.tick){
@@ -138,7 +159,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
       from=[citizen.position.x,citizen.position.z]
     }
     worker=state
-    trees.forEach((tree,i)=>{tree.visible=state.stock[i]>0})
+    trees.forEach((tree,i)=>{tree.visible=!far&&state.stock[i]>0})
   }
   function focus(x,z,dx,dy,dz){
     controls.target.set(x,ground(x,z)+1,z)
@@ -177,6 +198,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
       for(let node=h.object;node;node=node.parent)if(!node.visible)return false
       return true
     })
+    if(travel.land.visible)return
     if(!hit){
       const terrain=ray.intersectObject(animate.terrain,false)[0]
       if(terrain)onPatrol(terrain.point.x,terrain.point.z)
@@ -205,10 +227,10 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     let moving=false
     if(worker){
       const alpha=T.MathUtils.clamp((now-started)/duration,0,1)
-      const [x,z]=worker.at,dx=x-from[0],dz=z-from[1]
+      const [x,z]=renderedAt,dx=x-from[0],dz=z-from[1]
       p.x=from[0]+alpha*dx;p.z=from[1]+alpha*dz
       p.y=ground(p.x,p.z)
-      moving=dx*dx+dz*dz>1e-8&&['Returning','Outbound','Departing','Exploring','Homeward'].includes(worker.phase)
+      moving=dx*dx+dz*dz>1e-8&&['Returning','Outbound','Departing','Exploring','Homeward','Travelling','Recalling'].includes(worker.phase)
       if(moving)citizen.rotation.y=Math.atan2(dx,dz)
       if(worker.phase==='Cutting'){
         const t=trees[worker.tree].position
@@ -232,7 +254,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     if(following&&autoOrbit){
       // Stay outside the halls when crossing behind the barracks.
       const turn=T.MathUtils.smoothstep(p.x,1,13)
-      const bearing=p.z>0?1.18+.42*turn:2.96-1.36*turn
+      const bearing=worker.journey?1.18:p.z>0?1.18+.42*turn:2.96-1.36*turn
       delta.set(5.8*sin(bearing),2.2,5.8*cos(bearing)).add(target)
       camera.position.lerp(delta,.075)
     }
@@ -249,6 +271,8 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     for(const node of trees)treeDetail(node,camera.position.distanceTo(node.position),false)
     animate(now*.001)
     renderer.render(scene,camera)
+    canvas.dataset.loads=travel.loads
+    canvas.dataset.remote=String(travel.land.visible)
     canvas.dataset.following=String(following)
     canvas.dataset.latitude=worker?.patrol?.latitude??''
     canvas.dataset.tick=worker?.tick??0
@@ -268,6 +292,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     show(false)
     observer.disconnect()
     controls.dispose()
+    travel.dispose()
     canvas.removeEventListener('contextmenu',pick)
     canvas.removeEventListener('keydown',key)
     sun.shadow.dispose()
@@ -283,7 +308,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
         node.material.dispose()
       }
     })
-    for(const key of ['following','latitude','tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
+    for(const key of ['loads','remote','following','latitude','tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
     renderer.renderLists.dispose()
     scene.clear()
   }

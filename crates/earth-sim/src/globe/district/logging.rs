@@ -10,12 +10,16 @@ use crate::{
 };
 use std::f64::consts::TAU;
 
+mod expedition;
 mod patrol;
 const FIRST: usize = 12;
 const TREES: usize = 12;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum Phase {
     Idle,
+    Travelling,
+    Stationed,
+    Recalling,
     Departing,
     Exploring,
     Homeward,
@@ -27,6 +31,7 @@ pub enum Phase {
 
 #[derive(Clone, Debug, serde::Serialize, PartialEq)]
 pub struct Worker {
+    pub journey: Option<expedition::Journey>,
     pub patrol: Option<patrol::Report>,
     pub tick: u64,
     pub at: Point,
@@ -40,6 +45,7 @@ pub struct Worker {
     pub stock: [u32; TREES],
 }
 pub struct Logging {
+    route: Vec<crate::globe::Pose>,
     march: Option<patrol::March>,
     district: District,
     state: Worker,
@@ -58,10 +64,12 @@ impl Logging {
         let town = district.position(district.fixed[0].0).unwrap().into();
         Self {
             march: None,
+            route: vec![],
             district,
             state: Worker {
                 tick: 0,
                 patrol: None,
+                journey: None,
                 location,
                 town,
                 source: None,
@@ -87,6 +95,10 @@ impl Logging {
             return Err(Failure::Occupied);
         }
         self.district.place(body, p)?;
+        if self.state.journey.is_some() && !self.replan() {
+            self.district.plots.pop();
+            return Err(Failure::Access);
+        }
         self.path.clear();
         Ok(())
     }
@@ -107,7 +119,8 @@ impl Logging {
             })
     }
     pub fn start(&mut self, body: Body, tree: usize) -> bool {
-        if self.march.is_some()
+        if self.state.journey.is_some()
+            || self.march.is_some()
             || body != self.district.centre.body()
             || tree >= TREES
             || self.state.stock[tree] == 0
@@ -233,10 +246,14 @@ impl Logging {
     }
     pub fn tick(&mut self) {
         use Phase::*;
-        if matches!(self.state.phase, Idle | Blocked) {
+        if matches!(self.state.phase, Idle | Stationed | Blocked) {
             return;
         }
         self.state.tick += 1;
+        if self.state.journey.is_some() {
+            self.travel_tick();
+            return;
+        }
         if self.march.is_some() {
             self.patrol_tick();
             return;

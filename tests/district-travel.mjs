@@ -1,0 +1,87 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+const origin=process.env.EARTH_URL??'http://127.0.0.1:8080'
+const spatial=!!process.env.GPU
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:spatial?
+  ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
+  ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+const errors=[]
+async function open(url){
+  const page=await browser.newPage({viewport:spatial?{width:1920,height:1080}:{width:960,height:540}})
+  const frames=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('websocket',s=>s.on('framereceived',({payload})=>{
+    const {worker}=JSON.parse(payload)
+    if(worker)frames.push(worker)
+  }))
+  await page.goto(url)
+  return {page,frames}
+}
+async function destination(page,x,z){
+  await page.click('#expedition')
+  const map=page.locator('#destination #world')
+  await map.waitFor()
+  const box=await map.boundingBox()
+  const d=Math.hypot(x,z),a=d/2048
+  const pixels=box.height*.5*Math.sin(a)/((1.78-Math.cos(a))*Math.tan(19*Math.PI/180))
+  await map.click({position:{x:box.width/2+x/d*pixels,y:box.height/2-z/d*pixels}})
+  await page.waitForSelector('#destination',{state:'hidden'})
+}
+try{
+  await mkdir('build/planet-atlas',{recursive:true})
+  const owner=await open(origin+'/planet.html?seed=42&body=0&radius=2048&seats=8')
+  const p=owner.page
+  await p.click('#camp')
+  await p.click('#plan')
+  await p.waitForSelector('#timber[data-phase=Idle]')
+  const other=await open(await p.getAttribute('#observe','href'))
+  const pair=[owner,other]
+  for(const {page} of pair){
+    await page.click('#view3d')
+    await page.waitForSelector('#village[data-trees="12"]',{timeout:60000})
+  }
+  assert.ok(await other.page.isHidden('#expedition'))
+  await destination(p,0,550)
+  await p.waitForSelector('#village[data-phase=Travelling]',{timeout:10000})
+  console.log('Initial',owner.frames.at(-1).journey)
+  await p.waitForFunction(()=>+document.querySelector('#village').dataset.tick>=50)
+  await destination(p,100,580)
+  await p.waitForSelector('#village[data-remote=true]',{timeout:55000})
+  console.log('Remote',owner.frames.at(-1).journey)
+  await p.screenshot({path:'build/planet-atlas/expedition.jpg',quality:94})
+  const timing=await p.evaluate(async()=>{
+    const times=[]
+    let last=performance.now()
+    const before=performance.memory?.usedJSHeapSize
+    for(let i=0;i<650;i++){
+      await new Promise(requestAnimationFrame)
+      const now=performance.now()
+      times.push(now-last);last=now
+    }
+    const after=performance.memory?.usedJSHeapSize
+    times.sort((a,b)=>a-b)
+    return {before,after,median:times[325],p95:times[617],max:times.at(-1)}
+  })
+  console.log('Timings',timing)
+  await Promise.all(pair.map(({page})=>page.waitForSelector('#village[data-phase=Stationed]',{timeout:240000})))
+  const arrived=owner.frames.at(-1)
+  assert.deepEqual(arrived,other.frames.at(-1))
+  assert.ok(arrived.journey.travelled>=500)
+  assert.notDeepEqual(arrived.journey.target,owner.frames.find(w=>w.journey).journey.target)
+  for(const {page,frames} of pair){
+    assert.ok(new Set(frames.map(w=>String(w.location.sector))).size>6)
+    assert.ok(+await page.getAttribute('#village','data-loads')>15)
+  }
+  console.log('Stationed',arrived.tick,arrived.journey.travelled)
+  await p.waitForTimeout(600)
+  assert.equal(owner.frames.at(-1).tick,arrived.tick)
+  await p.click('#recall')
+  await p.waitForSelector('#village[data-phase=Recalling]')
+  await Promise.all(pair.map(({page})=>page.waitForSelector('#village[data-phase=Idle][data-remote=false]',{timeout:240000})))
+  console.log('Home',owner.frames.at(-1).tick)
+  await p.click('#logging')
+  await Promise.all(pair.map(({page})=>page.waitForSelector('#timber[data-wood="10"]',{timeout:45000})))
+  assert.deepEqual(errors,[])
+  console.log('Wood delivered',owner.frames.at(-1).tick)
+}finally{await browser.close()}
