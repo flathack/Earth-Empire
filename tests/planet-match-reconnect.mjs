@@ -80,6 +80,7 @@ async function attachHooks(page,errors){
 
 const saveDir=await mkdtemp(join(tmpdir(),'earth-planet-match-'))
 const port=await freePort()
+const radius=Number(process.env.PLANET_RADIUS||2048)
 const base=`http://127.0.0.1:${port}`
 const browser=await launch(process.env.GPU?'hardware':'software')
 const errors=[]
@@ -95,7 +96,7 @@ try{
   await attachHooks(a,errors)
   await attachHooks(b,errors)
 
-  await a.goto(base+'/planet.html?seed=42')
+  await a.goto(base+'/planet.html?seed=42&radius='+radius)
   assert.equal(await a.locator('#startAge option').count(),15)
   await a.selectOption('#startAge','14')
   await a.click('#duel')
@@ -105,6 +106,7 @@ try{
 
   await a.waitForSelector('#controls')
   await b.waitForSelector('#controls')
+  for(const page of [a,b])assert.deepEqual(await page.evaluate(()=>matchConfig.bodies.map(b=>b.radius)),[radius,384,radius])
 
   const infoA=await a.evaluate(()=>({
     hash:location.hash,
@@ -165,7 +167,7 @@ try{
   const original=await b.evaluate(()=>baseline)
   assert.ok(original.length>0)
   const field=await b.locator('#localMap').boundingBox()
-  await b.mouse.click(field.x+field.width*.16,field.y+field.height*.5)
+  await b.mouse.click(field.x+field.width*.16,field.y+field.height*.5,{button:'right'})
   await b.selectOption('#orbit','2')
   await b.waitForFunction(()=>frameData?.player?.viewed_body===2&&!frameData.entities.length)
   assert.equal(await b.evaluate(()=>location.hash),'#match='+infoB.room)
@@ -258,6 +260,7 @@ try{
   await a.waitForFunction(()=>window.frameData?.advance?.remaining>0)
   await b.waitForFunction(()=>window.frameData?.player.viewed_body===2)
   async function checkTrail(){
+    assert.equal(await b.evaluate(()=>matchConfig.bodies[2].radius),radius)
     assert.deepEqual(await b.evaluate(()=>baseline),[])
     await b.selectOption('#orbit','0')
     await b.waitForFunction(()=>frameData.player.viewed_body===0&&baseline.length>0)
@@ -275,7 +278,7 @@ try{
   await a.waitForSelector('#rallyFlag:visible')
   assert.deepEqual(await a.evaluate(id=>frameData.entities.find(e=>e.id===id).order.Rally.target_up,barracks),flag)
   await a.waitForFunction(({flag,existing})=>frameData.entities.filter(e=>e.kind==='Soldier'&&!existing.includes(e.id))
-    .every(e=>e.order==='Idle'&&Math.hypot(...e.up.map((v,i)=>v-flag[i]))*2048<3),{flag,existing})
+    .every(e=>e.order==='Idle'&&Math.hypot(...e.up.map((v,i)=>v-flag[i]))*matchConfig.bodies[0].radius<3),{flag,existing})
   if(process.env.RALLY_CAPTURE)await a.screenshot({path:process.env.RALLY_CAPTURE,fullPage:true})
   await a.click('#clearRally')
   await a.waitForFunction(id=>frameData.entities.find(e=>e.id===id).order==='Idle',barracks)

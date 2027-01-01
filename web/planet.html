@@ -10,8 +10,9 @@
 body{margin:0;color:#e9e9dc;background:#061016;font:15px/1.5 system-ui;color-scheme:dark}
 main{width:min(1440px,96%);margin:auto;min-height:100svh;display:grid;grid-template-columns:310px minmax(0,1fr);align-items:center}
 aside{padding:24px 12px 24px 24px}
-header,.pair,nav,dl{display:flex;justify-content:space-between;align-items:center;gap:12px}
-a{color:#ecd19b;text-underline-offset:4px}header{font-size:.77rem;letter-spacing:.14em;color:#dabb83}
+@media(min-width:801px){aside:has(#match:not([hidden])){max-height:100svh;overflow-y:auto;scrollbar-gutter:stable}}
+.atlas-brand,.pair,nav,dl{display:flex;justify-content:space-between;align-items:center;gap:12px}
+a{color:#ecd19b;text-underline-offset:4px}.atlas-brand{font-size:.77rem;letter-spacing:.14em;color:#dabb83}
 h1{font:2.55rem Georgia,serif;margin:1.5rem 0 .45rem}
 p,label,dl{color:#9eafb1;font-size:.9rem}p{margin:.5rem 0 1.4rem}
 label{display:block;flex:1;min-width:0}
@@ -28,7 +29,7 @@ canvas:active{cursor:grabbing}
 figcaption{position:absolute;bottom:2%;left:0;right:0;text-align:center;color:#e3eeee;text-shadow:0 1px 3px #000,0 0 6px #000;font-size:.82rem;pointer-events:none}
 @media(max-width:800px){
 main{display:flex;flex-direction:column;justify-content:center;width:100%}aside{display:contents}
-header,h1,p,form,section,nav{width:min(92%,460px)}header{margin-top:1rem}h1{font-size:2rem;margin:.5rem 0 0}p{margin:.25rem 0 .65rem}
+.atlas-brand,h1,p,form,section,nav{width:min(92%,460px)}.atlas-brand{margin-top:1rem}h1{font-size:2rem;margin:.5rem 0 0}p{margin:.25rem 0 .65rem}
 figure{width:100%;order:1}canvas{height:min(96vw,55svh)}figcaption{bottom:0}
 section,nav{order:2}section{margin:.6rem 0;padding:.4rem 0}nav{margin:0 0 1rem}
 output{min-height:2em}input,select,button{margin:.15rem 0 .35rem;padding:.4rem}
@@ -90,6 +91,8 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #match #idle:disabled{color:#98adae;cursor:default}
 #groups{display:grid;grid-template-columns:repeat(5,1fr) auto;gap:4px}
 #groups button{padding:.32rem;background:#21373b;color:#ffe1a3;font-size:.86rem}
+#match #groups button{margin:0;padding:.4rem .1rem;font-variant-numeric:tabular-nums}
+#match #groups button:last-child{grid-area:1/6/3/7;padding-inline:.35rem}
 #groups button:disabled{color:#98adae;cursor:default}
 #groups button[aria-pressed=true],#groups button:enabled:hover{background:#e6c58d;color:#182223}
 #squad{width:100%;font-size:.87rem;color:#ffe1a3;background:#21373b;border-color:#587070}#squad:hover{background:#324e52}
@@ -108,7 +111,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #recruits,#jobs{display:flex;flex-wrap:wrap;gap:4px}
 #rallyTools{display:flex;gap:4px}
 #rallyTools button[aria-pressed=true]{outline:2px solid #ffdc94}
-#rallyTools button,#recruits button,#jobs button{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
+#training :is(#rallyTools,#recruits,#jobs) button{background:var(--art),#182c31;border:1px solid #ac925f;aspect-ratio:1;width:46px}
 #recruits button:is(:hover,:focus-visible){outline:2px solid #ffdc94;outline-offset:1px}
 #recruits button[aria-disabled=true]{filter:grayscale(1);opacity:.65;cursor:help}
 #match #jobs button{width:28px;padding:0;margin:0;position:relative;border-color:#526768}
@@ -163,10 +166,12 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #facilities span{position:absolute;bottom:-4px;right:-3px;background:#102229;color:#ffe1a3;border:1px solid #806c4b;border-radius:4px;padding:0 4px;font-size:12px}
 @media(max-width:470px){#globeTools{flex-wrap:wrap;justify-content:flex-end;left:8px;pointer-events:none}#globeTools button{pointer-events:auto}#facilities{order:1;width:100%;justify-content:flex-end;margin:0}}
 </style>
+<link rel="stylesheet" href="/hud.css">
+<link rel="stylesheet" href="/globe-hud.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <main>
 <aside>
-<header>EARTH EMPIRE <a id="lang"></a></header>
+<div class="atlas-brand">EARTH EMPIRE <a id="lang"></a></div>
 <h1 id="title"></h1>
 <p id="intro"></p>
 <form>
@@ -195,18 +200,28 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
   <input id="manual-invite" readonly hidden>
   <p id="status" role="status"></p>
   <div hidden id="controls">
-    <div id="nextAge" hidden><p id="agePrice"></p><button id="advance"></button></div>
-    <select id="orbit"></select>
-    <button id="watchFlight" type="button" hidden></button>
-    <canvas id="localMap" width="600" height="600"></canvas>
-    <div id="legend"></div>
-    <div class="pair" id="unitPicker">
-      <button id="idle" type="button" disabled></button>
-      <select id="unit"></select>
-    </div>
-    <div id="groups" role="group" hidden></div>
-    <button id="squad" type="button" hidden></button>
-    <div id="training" hidden>
+    <header>
+      <div class="menus">
+        <button id="saveMatch" type="button"></button>
+        <button id="resign" type="button"></button>
+        <details id="solo-cheats" hidden></details>
+      </div>
+      <div id="era"><span id="age"></span></div>
+      <div class="network"><span id="seat"></span><select id="orbit"></select></div>
+    </header>
+    <div id="flight"><button id="watchFlight" type="button" hidden></button><span></span></div>
+    <div id="notice" role="status"></div>
+    <footer>
+      <section id="selection">
+        <div class="identity"><div id="relief" aria-hidden="true"></div><div id="unitPicker"><select id="unit"></select><progress id="health" hidden></progress></div></div>
+        <div id="info"><small id="routeInfo" hidden></small><p id="tip"></p></div>
+      </section>
+      <div id="commands">
+        <div id="actions">
+          <div class="pair" id="orders"><select id="action"></select><button id="execute"></button><button id="stopUnits" type="button" aria-keyshortcuts="P" hidden></button></div>
+          <div id="buildShortcuts"></div>
+          <button id="squad" type="button" hidden></button>
+          <div id="training" hidden>
       <div class="pair"><div id="recruits"></div><div id="rallyTools">
         <button id="rally" type="button" aria-pressed="false"></button>
         <button id="clearRally" type="button" hidden></button>
@@ -214,25 +229,29 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
       <div id="jobs" role="group"></div>
       <small id="remaining"></small>
     </div>
-    <small id="routeInfo" hidden></small>
-    <div id="construction" hidden>
+          <div id="cargo" hidden>
+      <small id="cargoSummary"></small>
+      <div class="pair"><select id="depot"></select><button id="deliver" type="button"></button></div>
+    </div>
+          <div id="construction" hidden>
       <label><span id="buildName"></span><progress id="buildProgress"></progress></label>
       <small id="buildRefund"></small>
       <button id="cancelBuild" type="button"></button>
     </div>
-    <div class="pair" id="orders"><select id="action"></select><button id="execute"></button><button id="stopUnits" type="button" aria-keyshortcuts="S" hidden></button></div>
-    <div id="cargo" hidden>
-      <small id="cargoSummary"></small>
-      <div class="pair"><select id="depot"></select><button id="deliver" type="button"></button></div>
-    </div>
-    <fieldset id="boarding" hidden><legend></legend><div></div><small></small><output></output></fieldset>
-    <p id="tip"></p>
-    <div id="notice" role="status"></div>
-    <div class="pair"><button id="saveMatch" type="button"></button><button id="resign" type="button"></button></div>
-    <details id="solo-cheats" hidden></details>
+          <fieldset id="boarding" hidden><legend></legend><div></div><small></small><output></output></fieldset>
+          <div id="nextAge" hidden><p id="agePrice"></p><button id="advance"></button></div>
+        </div>
+        <div id="economy"><div id="stock"></div><div id="groups" role="group" hidden></div></div>
+      </div>
+      <div id="navigation">
+        <canvas id="localMap" width="600" height="600"></canvas>
+        <div id="legend"></div>
+        <div id="map-tools"><button id="idle" type="button" disabled></button></div>
+      </div>
+    </footer>
   </div>
   <button id="reconnectMatch" type="button" hidden></button>
-  <div class="pair"><a id="matchHome" href="/"></a><a id="exitMatch" href="planet.html"></a></div>
+  <div class="pair" id="matchLinks"><a id="matchHome" href="/"></a><a id="exitMatch" href="planet.html"></a></div>
 </section>
 <nav><a id="back"></a><button type="button" id="reset"></button></nav>
 </aside>
