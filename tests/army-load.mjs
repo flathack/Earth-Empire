@@ -23,7 +23,11 @@ const viewport=resolution==='1920x1080'?{width:1920,height:1080}:{width:1280,hei
 const cities=process.env.ARMY_CONTINENTAL==='1'
 const sustained=process.env.ARMY_SUSTAINED==='1'
 assert.ok(!sustained||cities,'ARMY_SUSTAINED requires ARMY_CONTINENTAL=1')
-const suffix=(sustained?'-sustained':'')+(cities?'-continental':'')+(resolution==='1920x1080'?'-1080p':'')
+const autosaves=process.env.ARMY_AUTOSAVES==='1'
+assert.ok(!autosaves||sustained,'ARMY_AUTOSAVES requires ARMY_SUSTAINED=1')
+const endTick=autosaves?200:100
+const samples=Array.from({length:endTick/25},(_,i)=>(i+1)*25)
+const suffix=(autosaves?'-saves':'')+(sustained?'-sustained':'')+(cities?'-continental':'')+(resolution==='1920x1080'?'-1080p':'')
 const cap=Number(process.env.ARMY_FPS??0)
 assert.ok(Number.isInteger(cap)&&cap>=0&&cap<=240&&(!cap||render))
 const results=[]
@@ -77,7 +81,7 @@ async function run(profile,ai,packed){
       const stream=createHash('sha256')
       streams.push(stream)
       const client=await connectTo(Number(address.split(':')[1]),30000,(msg,size,body,binary)=>{
-        if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>100)return
+        if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>endTick)return
         if(i===0)sampleFire(msg)
         checkFrame(i,msg.game.tick,size,body,binary)
         const now=performance.now()
@@ -105,7 +109,7 @@ async function run(profile,ai,packed){
         const binary=typeof payload!=='string'
         const body=binary?gunzipSync(payload):Buffer.from(payload)
         const msg=JSON.parse(body)
-        if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>100)return
+        if(msg.type!=='state'||msg.lobby||msg.game.tick<1||msg.game.tick>endTick)return
         browserStream?.update(body)
         checkFrame(7,msg.game.tick,binary?payload.length:body.length,body,binary)
         if(binary)binaryFrames++
@@ -142,7 +146,7 @@ async function run(profile,ai,packed){
       })
     }
     let combat
-    for(const tick of [25,50,75,100]){
+    for(const tick of samples){
       await Promise.all(clients.map(c=>c.state(s=>s.game.tick>=tick)))
       sample()
       if(render&&center&&tick===25){
@@ -161,7 +165,7 @@ async function run(profile,ai,packed){
           width:canvas.width,height:canvas.height}
       })
       assert.deepEqual({width,height},viewport,'Unexpected canvas resolution')
-      for(let i=0;i<100&&received[7].length<100;i++)await delay(20)
+      for(let i=0;i<100&&received[7].length<endTick;i++)await delay(20)
       assert.ok(times.length>1&&binaryFrames>0)
       assert.deepEqual(errors,[])
       assert.match(await page.textContent('#status'),/online/)
@@ -173,27 +177,38 @@ async function run(profile,ai,packed){
       await page.screenshot({path:'build/army-'+profile+suffix+(cap?'-'+cap:'')+'.jpg'})
     }
     docker('stop',id)
-    const output=spawnSync('docker',['logs',id],{encoding:'utf8',timeout:30000})
+    const output=spawnSync('docker',['logs',id],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024})
     assert.equal(output.status,0)
     const logs=output.stdout+'\n'+output.stderr
     const saved=JSON.parse(readFileSync(file,'utf8'))
     checkSave(saved)
     const hash=checksum(replay(saved.replay,saved.game.tick))
     assert.equal(hash,checksum(saved.game))
+    if(autosaves)for(const slot of [1,2]){
+      const auto=JSON.parse(readFileSync(file+'.auto-'+slot,'utf8'))
+      checkSave(auto)
+      assert.equal(auto.game.tick,slot*100)
+      assert.equal(checksum(auto.game),saved.replay.checks.find(c=>c.tick===auto.game.tick)?.hash)
+      assert.deepEqual(auto.replay.checks,saved.replay.checks.slice(0,slot))
+    }
     const aiOrders=saved.replay.orders.filter(o=>o.player===7).length
     if(ai)assert.ok(aiOrders>0)
     const troops=saved.game.entities.filter(e=>e.type==='soldier')
     assert.ok(troops.length<2048||troops.some(e=>e.hp<e.maxHp))
     if(sustained){
-      assert.deepEqual(pressure,[25,50,75,100].map(tick=>({tick,visible:2048,damaged:2048})))
+      assert.deepEqual(pressure,samples.map(tick=>({tick,visible:2048,damaged:2048})))
       console.log({profile,pressure})
     }
-    const ticks=logs.split('\n').filter(l=>l.startsWith('EARTH_TICK ')).map(l=>JSON.parse(l.slice(11))).slice(0,100)
-    assert.deepEqual(ticks.map(t=>t.tick),Array.from({length:100},(_,i)=>i+1))
+    const ticks=logs.split('\n').filter(l=>l.startsWith('EARTH_TICK ')).map(l=>JSON.parse(l.slice(11))).slice(0,endTick)
+    assert.deepEqual(ticks.map(t=>t.tick),Array.from({length:endTick},(_,i)=>i+1))
+    if(autosaves){
+      assert.deepEqual(ticks.filter(t=>t.encodeMs>0&&t.commitMs>0).map(t=>t.tick),[100,200])
+      console.log(JSON.stringify({profile,saves:ticks.filter(t=>t.tick%100===0||t.totalMs>100)}))
+    }
     const sockets=logs.split('\n').filter(l=>l.startsWith('EARTH_WS ')).map(l=>JSON.parse(l.slice(9)))
-      .filter(s=>s.tick>=1&&s.tick<=100).sort((a,b)=>a.tick-b.tick)
+      .filter(s=>s.tick>=1&&s.tick<=endTick).sort((a,b)=>a.tick-b.tick)
     const peers=clients.length+Number(render)
-    assert.deepEqual(sockets.map(s=>s.tick),Array.from({length:100*peers},(_,i)=>1+Math.floor(i/peers)))
+    assert.deepEqual(sockets.map(s=>s.tick),Array.from({length:endTick*peers},(_,i)=>1+Math.floor(i/peers)))
     const phases={viewMs:ticks.map(t=>t.viewMs),jsonMs:ticks.map(t=>t.jsonMs),handoffMs:ticks.map(t=>t.handoffMs),
       checkUs:sockets.map(s=>s.checkUs),encodeUs:sockets.map(s=>s.encodeUs),sendUs:sockets.map(s=>s.sendUs)}
     for(const samples of Object.values(phases))assert.ok(samples.every(v=>Number.isFinite(v)&&v>=0))
@@ -201,16 +216,17 @@ async function run(profile,ai,packed){
     for(const stream of streams)digest.update(stream.digest())
     const wireHash=digest.digest('hex')
     assert.deepEqual(errors,[])
-    for(const ticks of received.slice(0,peers))assert.deepEqual(ticks,Array.from({length:100},(_,i)=>i+1))
+    for(const ticks of received.slice(0,peers))assert.deepEqual(ticks,Array.from({length:endTick},(_,i)=>i+1))
     assert.equal(compressed>0,packed)
     console.log(JSON.stringify({profile,phaseP95:Object.fromEntries(Object.entries(phases).map(([k,v])=>[k,p95(v)])),compressed,decoded,wireHash,clients:clients.length,aiOrders,frames,bytes,memory,gapP95:p95(gaps),
       simP95:p95(ticks.map(t=>t.simulationMs)),broadcastP95:p95(ticks.map(t=>t.broadcastMs)),
       totalP95:p95(ticks.map(t=>t.totalMs)),over100:ticks.filter(t=>t.totalMs>100).length,
       maxMs:+Math.max(...ticks.map(t=>t.totalMs)).toFixed(2),survivors:troops.length,tick:saved.game.tick,hash}))
-    assert.equal(frames,clients.length*100)
+    assert.equal(frames,clients.length*endTick)
     if(packed)results.push({profile,image,mapType,seed,startEpoch,stock,ai,aiOrders,clients:clients.length,
       ...(cities?{center,wireHash,mapSize:start.game.settings.mapSize,entities:start.game.entities.length}:{}),
       ...(sustained?{pressure,hash}:{}),
+      ...(autosaves?{timings:ticks}:{}),
       soldiers:start.game.entities.filter(e=>e.type==='soldier').length,frames,bytes,decoded,memory,
       gaps,tickMs:ticks.map(t=>t.totalMs),simMs:ticks.map(t=>t.simulationMs),phases,graphics})
     return {decoded,wireHash}

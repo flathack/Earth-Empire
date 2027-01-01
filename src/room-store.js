@@ -12,13 +12,19 @@ function readExactly(n){
   return bytes
 }
 function callHost(op,...args){
-  const bytes=Buffer.from(JSON.stringify({[op]:args})+'\n')
+  // A commit has a short JSON header followed by exactly N raw bytes.
+  // Never escape or re-serialize the multi-megabyte save as a JSON string.
+  const body=op==='commit'?args[1]:null
+  if(body)args[1]=body.length
+  const header=Buffer.from(JSON.stringify({[op]:args})+'\n')
   let reply
   try{
-    for(let offset=0;offset<bytes.length;){
-      const count=writeSync(1,bytes,offset,bytes.length-offset)
-      if(!count)throw Error('Storage channel closed')
-      offset+=count
+    for(const bytes of body?[header,body]:[header]){
+      for(let offset=0;offset<bytes.length;){
+        const count=writeSync(1,bytes,offset,bytes.length-offset)
+        if(!count)throw Error('Storage channel closed')
+        offset+=count
+      }
     }
     reply=JSON.parse(readExactly(readExactly(4).readUInt32BE()).toString('utf8'))
   }catch{

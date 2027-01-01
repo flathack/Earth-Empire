@@ -6,7 +6,7 @@ import {rules,maxCommandAge} from '../web/protocol.js'
 import {playbackService} from './playback.js'
 import {activeMask} from './sim.js'
 import {configure,chat,flare,rolesFor,joinSeat,controlsSeat} from './lobby.js'
-import {checkSave,IncompatibleSave,encodeMatch,saveMatch,interval} from './saves.js'
+import {checkSave,IncompatibleSave,encodeCommit,saveMatch,interval} from './saves.js'
 import {checkpoint,recordFrom,recordOrder} from './replay.js'
 import { runComputers } from './computers.js'
 import { settingsFor } from '../web/epochs.js'
@@ -125,11 +125,18 @@ export async function createMatchServer({
     return room
   }
 
-  function save(room,rotate=false,data=room.data) {
+  function save(room,rotate=false,data=room.data,phases) {
     try {
       if(directory){
-        const {payload,format}=encodeMatch(data)
-        directory.commit(room.name,JSON.stringify(payload),JSON.stringify(format),rotate)
+        const start=phases?performance.now():0
+        const {bytes,format}=encodeCommit(data)
+        const ready=phases?performance.now():0
+        const storeMs=directory.commit(room.name,bytes,format,rotate)
+        if(phases){
+          phases.encodeMs+=ready-start
+          phases.commitMs+=performance.now()-ready
+          phases.storeMs+=storeMs
+        }
       }else saveMatch(room.file,data,rotate)
       room.pendingSave=false
       return true
@@ -353,16 +360,18 @@ export async function createMatchServer({
         const speed=game.settings?.speed??1
         if(elapsed%kernel.live_interval_ms(relaxed,speed))continue
         const start=measure?performance.now():0
+        const phases=measure?{viewMs:0,jsonMs:0,handoffMs:0,checkpointMs:0,encodeMs:0,commitMs:0,storeMs:0}:undefined
         const before=game.tick
         for(let i=0;i<Math.max(1,speed)&&game.winner==null;i++){
           runComputers(room.data,command)
           step(room.data.game)
           room.data.fog = updateVision(room.data.game, room.data.fog)
+          const checking=measure?performance.now():0
           checkpoint(room.data)
-          if(game.tick%interval===0||game.winner!=null)save(room,game.tick%interval===0)
+          if(phases)phases.checkpointMs+=performance.now()-checking
+          if(game.tick%interval===0||game.winner!=null)save(room,game.tick%interval===0,room.data,phases)
         }
         const computed=measure?performance.now():0
-        const phases=measure?{viewMs:0,jsonMs:0,handoffMs:0}:undefined
         broadcast(room,phases)
         if(measure&&game.tick>before){
           // Private diagnostics, one sample per scheduled batch. No room,

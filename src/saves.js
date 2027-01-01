@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {validFlights,validFlightCancel} from './flights.js'
 import {validHunters} from './hunters.js'
 import {palisadesPreset,palisadesReady,nextCasts,validPalisadesOrder} from '../web/palisades.js'
@@ -88,9 +89,9 @@ function components(game){
   ]))
 }
 
-function manifest(payload){
+function manifest(payload,bytes){
   return {profile:payload.game.settings?.profile??'EE',rules,components:components(payload.game),
-    checksum:checksum(payload)}
+    checksum:createHash('sha256').update(bytes).digest('hex')}
 }
 
 function validateTimeline(game,replay){
@@ -715,13 +716,25 @@ function atomic(file,text){
   renameSync(file+'.tmp',file)
 }
 
-export function encodeMatch(data){
+function savePayload(data){
   if(![1,version].includes(data.version))throw new IncompatibleSave('Unbekannte Spielstandversion')
   // Only the file envelope changes during migration. The simulation and
   // replay retain their old fields, property order and checkpoint hashes.
   const payload={...data,version}
   delete payload.format
-  return {payload,format:manifest(payload)}
+  return payload
+}
+
+export function encodeMatch(data){
+  const payload=savePayload(data)
+  return {payload,format:manifest(payload,JSON.stringify(payload))}
+}
+
+// The digest and the private Rust channel consume exactly the same UTF-8 bytes.
+export function encodeCommit(data){
+  const payload=savePayload(data)
+  const bytes=Buffer.from(JSON.stringify(payload))
+  return {bytes,format:JSON.stringify(manifest(payload,bytes))}
 }
 
 export function saveMatch(file,data,rotate=false){

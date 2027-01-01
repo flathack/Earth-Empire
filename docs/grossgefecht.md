@@ -64,6 +64,36 @@ Die Tabelle zeigt die Spanne der mittleren Bildraten, je den Median der drei gem
 
 Die Daten aller acht Plätze stimmen vor und nach der Änderung für jedes Profil überein. Alle zwölf Replays bestätigten den jeweiligen Spielstand. Die Ersparnis des isolierten Schritts schlug sich in dieser Serie nicht zuverlässig im Gesamttakt nieder. Die gemessenen p95-Gesamtzeiten waren nach der Änderung höher. Auch die Last anderer Prozesse auf dem Rechner schwankte. Die Ursache bleibt offen. In acht von zwölf Überschreitungen fiel die Verzögerung auf den Speichertakt 100. [#478](https://github.com/flathack/Earth-Empire/issues/478) verfolgt die getrennte Zeitmessung. Für einen stabilen Betrieb mit 60 FPS, längere Partien und Mittelklassehardware fehlen weitere Nachweise.
 
+## Speicherzeiten unter Dauerbeschuss
+
+Der [Lasttest](../tests/army-load.mjs) verlängert mit `ARMY_AUTOSAVES=1` den Beschuss auf 200 Takte. Er prüft für jedes Viertel eines Speicherintervalls, dass alle 2.048 Soldaten sichtbar bleiben und Treffer erhalten. Bei Takt 100 und 200 kontrolliert er das Speicherformat, den richtigen Sicherungsplatz und den Zustand gegen den Replay-Prüfpunkt. Das Replay der Hauptdatei läuft bis zum gespeicherten Ende. Alle acht Plätze müssen jede der 200 Nachrichten in Reihenfolge erhalten.
+
+```sh
+EARTH_IMAGE=$(docker compose images -q earth) ARMY_CONTINENTAL=1 \
+  ARMY_AUTOSAVES=1 ARMY_SUSTAINED=1 ARMY_BROWSER=1 \
+  ARMY_RESOLUTION=1920x1080 node tests/army-load.mjs
+node tools/bench/sustained.mjs build/load-chromium-saves-sustained-continental-1080p.json
+```
+
+Der [Auswerter](../tools/bench/sustained.mjs) akzeptiert mehrere gespeicherte Berichte und prüft die entpackten Nachrichten aller Plätze gegen den ersten Lauf. Der Server erfasst bei `EARTH_TICK_METRICS=1` pro Takt nur Zeiten, Taktnummer und Schrittzahl. `checkpointMs` misst den Replay-Prüfpunkt, `encodeMs` die Kodierung einschließlich Prüfsumme und `commitMs` die synchrone Übergabe bis zur Bestätigung. Der darin enthaltene Rust-Anteil `storeMs` misst Prüfung, Schreiben und Synchronisation im Store. Diese Zeiten sind bereits in `simulationMs` enthalten. Die Aufbereitung der Ansichten und ihre Übergabe folgen danach. Die Netzwerkzustellung zum Browser liegt außerhalb des gemessenen Takts.
+
+### Vergleich vom 1. Januar 2027
+
+[Messdaten](bench/autosave-478.jsonl) für Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 161, 1.920 × 1.080 und sieben weitere WebSocket-Plätze. Lauf 1 nutzt `28e0b6e` mit Zeitmessung, Lauf 2 den [geänderten privaten Speicherkanal](spielserver.md). Alle Werte in Millisekunden. Der Rust-Anteil wurde nur in Lauf 2 separat erfasst.
+
+| Profil und Takt | Prüfpunkt vorher → nachher | Kodierung vorher → nachher | Übergabe vorher → nachher | Davon Rust nachher | Gesamttakt vorher → nachher |
+|---|---:|---:|---:|---:|---:|
+| EE 100 | 14,86 → 7,32 | 36,36 → 14,63 | 24,76 → 8,57 | 7,46 | 169,40 → 69,03 |
+| EE 200 | 7,30 → 7,83 | 25,93 → 14,13 | 24,42 → 8,84 | 7,82 | 96,58 → 72,45 |
+| AoC 100 | 7,06 → 6,83 | 25,34 → 13,36 | 22,21 → 8,53 | 7,07 | 93,49 → 67,14 |
+| AoC 200 | 7,22 → 7,22 | 24,78 → 14,24 | 23,14 → 9,34 | 7,77 | 94,85 → 72,89 |
+
+Die Kodierung samt Übergabe dauerte vorher 47,55 bis 61,12 ms und danach 21,89 bis 23,58 ms. Die Prüfpunktberechnung blieb unverändert. Sonstige Rechnerlast war nicht kontrolliert. Vier Sicherungen pro Stand reichen für einen Funktionsvergleich, aber nicht für eine Zusage zu maximalen Taktzeiten.
+
+In Lauf 2 überschritten drei Takte ohne Sicherung das Zeitbudget. EE 47 dauerte 126,68 ms, AoC 184 und 186 dauerten 128,08 und 111,55 ms. Hier entfielen 62 bis 65 ms auf Simulation einschließlich Sichtaktualisierung und 47 bis 64 ms auf Aufbereitung und Übergabe der Ansichten. Die drei Takte bleiben bei [#147](https://github.com/flathack/Earth-Empire/issues/147) relevant.
+
+Alle Nachrichten der acht Plätze stimmten je Profil über beide Läufe überein. Die [Neustartprüfung](../tests/room-restart.mjs) bestätigte für beide Profile abgelehnte Freigabe bei Schreibfehler, Wiederanmeldung aller acht Plätze nach Abbruch, identische v2-Dateien und reguläres Herunterfahren. [Weitere Tests](../tests/save-restart.mjs) luden ältere Formate und wiesen beschädigte Dateien ohne Überschreiben ab.
+
 ## Messmatrix für die Freigabe
 
 Die [Browserprüfung der freien Partien](freigabe.md) ergänzt diese Lastmessung um Funktionstests beider Profile.

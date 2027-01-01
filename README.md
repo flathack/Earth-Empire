@@ -22,7 +22,7 @@ Für ein ruhigeres Spiel mit vier statt zehn Schritten pro Sekunde genügt `EART
 
 Ist Port 8080 belegt, wähle einen freien Port, etwa mit `EARTH_PORT=8090 docker compose up -d --build --wait` und öffne [Port 8090](http://127.0.0.1:8090/). Der Server lauscht lokal. Für eine gemeinsame Testpartie denselben Raum in zwei getrennten Browserprofilen öffnen.
 
-Mit `docker compose down` beenden. [Spielstände und Replays](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Docker-Volume erhalten. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
+Mit `docker compose down` beenden. [Spielstände und Replays](docs/spielserver.md#spielstände-und-wiederholung) bleiben im Docker-Volume erhalten. Der [Speichertest](docs/grossgefecht.md#speicherzeiten-unter-dauerbeschuss) prüft zwei automatische Sicherungen mit acht verbundenen Plätzen. Vor dem Wechsel auf Speicherformat v2 das Volume sichern.
 
 ## Spiel und Inhalte
 

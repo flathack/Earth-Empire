@@ -5,7 +5,7 @@ import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createGame,command,step} from '../src/sim.js'
-import {checkSave,saveMatch,IncompatibleSave} from '../src/saves.js'
+import {checkSave,saveMatch,IncompatibleSave,encodeCommit,encodeMatch} from '../src/saves.js'
 import {recordFrom,recordOrder,replay,checksum,checkpoint} from '../src/replay.js'
 import {updateVision} from '../src/visibility.js'
 
@@ -152,4 +152,23 @@ test('old saves keep their research options and cannot mix foraging revisions',t
   assert.ok(!('foraging' in saved.format.components))
   const town=saved.game.entities.find(e=>e.type==='town'&&e.owner===0)
   assert.equal(command(saved.game,0,{type:'research',ids:[town.id],kind:'flintTools'}),'invalid')
+})
+
+test('native commit bytes match the existing envelope across migration and Unicode',t=>{
+  const file=path(t)
+  for(const profile of ['EE','AoC']){
+    const data=room(createGame(2,{profile}))
+    data.note='Küste "Süd" 🌊\n\\'
+    for(const input of [data,JSON.parse(JSON.stringify({...data,version:2,format:{checksum:'old'}}))]){
+      const {payload,format}=encodeMatch(input)
+      const commit=encodeCommit(input)
+      assert.ok(Buffer.isBuffer(commit.bytes))
+      assert.ok(commit.bytes.length>JSON.stringify(payload).length)
+      assert.equal(commit.bytes.toString(),JSON.stringify(payload))
+      assert.equal(commit.format,JSON.stringify(format))
+      assert.equal(format.checksum,checksum(payload))
+      saveMatch(file,input)
+      assert.equal(readFileSync(file,'utf8'),commit.bytes.toString().slice(0,-1)+',"format":'+commit.format+'}')
+    }
+  }
 })
