@@ -4696,11 +4696,11 @@
       "destroyed"
     ],
     "dimensions": [
-      6.573,
-      7.585,
-      7.51
+      4.63,
+      7.735,
+      4.036
     ],
-    "triangles": 6464
+    "triangles": 2440
   },
   {
     "id": "town-s3-continental",
@@ -4728,11 +4728,11 @@
     ],
     "housing": 2,
     "dimensions": [
-      8.761,
-      8.972,
-      6.681
+      8.29,
+      7.735,
+      5.936
     ],
-    "triangles": 5928
+    "triangles": 3272
   },
   {
     "id": "capital-s0",

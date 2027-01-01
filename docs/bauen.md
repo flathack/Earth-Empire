@@ -404,6 +404,16 @@ Für die Vergleichsbilder bei gesetztem `EARTH_URL` und `GPU=1` jeweils `HALL=st
 
 `HALL=stable PROFILE=EE node tests/continental-house.mjs` prüft mit Docker und zwei Browsern die Platzierung ohne Raster, die abgelehnte Überschneidung, den Bau, die Ausbildung eines Reiters, den Kriegsnebel und den Wiederbeitritt. Mit `HALL=siege` wird stattdessen ein Rammbock gebaut. Für die Erweiterung jeweils `PROFILE=AoC` verwenden. Im aktiven Fenster lagen die vier Messungen zwischen 60,3 und 60,8 FPS.
 
+## Stadtzentrum ab Epoche XII
+
+[Moderne aus Spielhöhe](bilder/stadtzentrum-moderne.jpg) · [Nanozeit auf kleinem Bauplatz](bilder/stadtzentrum-nano.jpg) · [Weltraumzeit im Nahbereich](bilder/stadtzentrum-weltraum.jpg)
+
+Ab XII trägt das [zweigeschossige Stadtzentrum](../web/modern-town.js) eine Glasfassade und ein Solardach. Der Funkmast weicht in XIV einer Radarkuppel und in XV einer Satellitenschüssel. Die Modell-IDs bleiben `town-s3` und `town-s3-continental`. Das Bild im Katalog zeigt jeweils XII. Für die spätere Produktion die drei Dachaufsätze getrennt liefern.
+
+Der kompakte Baukörper misst 4,34 × 3,10 m im bisherigen Bauradius von 3 m. Auf der Kontinentalkarte bleiben 8 × 5 m im Radius von 6 m, mit zwei Bürotischen und einer zweiläufigen Treppe mit 18 cm Steigung und 28 cm Auftritt. Die kompakte Variante zeigt einen Aufzugsschacht. Der Aufzug ist unbewegt. Die Grundfläche bleibt frei platzierbar. Der Eingang ist in beiden Varianten 1,80 m breit und 2,20 m hoch. Die vier Bürger maßen mit ihrer aktuellen Pose bei der Prüfung 1,64 bis 1,86 m. Feine Streben und Solarzellenlinien verschwinden ab 38 m Kameradistanz und kehren unter 34 m zurück.
+
+Mit gesetzter `EARTH_URL` für XII, XIV und XV jeweils `HALL=town SCALE_BARRACKS=14 node tests/settlement-scale.mjs` ausführen und die Zahl entsprechend ersetzen. Mit zusätzlichem `SCALE_COMPACT=1` die kleine Variante prüfen. Die Aufnahmen zeigen 45, 33 und 24 m Abstand. `node tests/lodge-epochs-live.mjs` prüft den Wechsel in der laufenden Ansicht einschließlich Bauvorschau und verborgener Gegnerepoche. `node --test tests/modern-town.test.js tests/continental-town.test.js` prüft unter anderem die Dreiecke beider Detailstufen gegen Bauradius und Türzugang.
+
 ## Tempel, Hospital und Universität
 
 Die großen Fassungen gibt es in freien Partien auf 2.048 × 2.048 m ab `housing:3`. Alle drei Gebäude übernehmen die Baufläche der großen Kaserne mit der Gebäudekennung 2. Der Baukörper misst 8 × 5 m, der Eingang 1,80 × 2,20 m. Der Bauradius von 6 m lässt Raum für die Treppe. Der Abstand zwischen zwei solchen Gebäuden beträgt mindestens 12,25 m. Die freie Platzierung bleibt stufenlos.

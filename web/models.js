@@ -85,6 +85,7 @@ export async function models(benchmark=false){
     if(e.type==='farm'&&e.housing===1)return continentalFarm(epoch)
     if(e.type==='farm'||e.type==='granary')return farmModel(e.type,epoch)
     if(e.type==='town'||e.type==='barracks'||e.type==='archery'){
+      if(e.type==='town'&&epoch>=12)return lodgeModel(e.type,house,colors[e.owner],epoch)
       const key='lodge:'+e.type+':'+e.owner+':'+epochStyle(epoch)
       if(cache.has(key))return cache.get(key).clone()
       const node=lodgeModel(e.type,house,colors[e.owner],epoch)

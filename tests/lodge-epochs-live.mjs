@@ -39,7 +39,7 @@ try{
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
       <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
     await page.goto((process.env.EARTH_URL||'http://127.0.0.1:8080')+'/lodge-epoch-voyage')
-    const result=await page.evaluate(async({before,after,ids,foreign,kinds})=>{
+    const result=await page.evaluate(async({before,after,ids,foreign,kinds,profile})=>{
       const {Scene}=await import('three')
       const {view}=await import('/view.js')
       const {moraleZones}=await import('/morale.js')
@@ -86,8 +86,23 @@ try{
           own++
         }
       }
+      client.preview('town',0)
+      for(const epoch of profile==='EE'?[12,14]:[12,14,15]){
+        const next=structuredClone(after)
+        next.players[0].epoch=epoch
+        sync(next)
+        await wait()
+        const stage=epoch===12?3:epoch-10
+        const town=nodes().find(n=>n.userData.id===ids[0])
+        const preview=ghosts()[0]
+        if(town.userData.townStage!==stage||preview?.userData.townStage!==stage||
+           preview.userData.previewStyle!==stage||!town.getObjectByName('town-shell'))
+          throw Error('stale modern town or preview at '+epoch)
+        if(nodes().some(n=>foreign.includes(n.userData.id)&&n.userData.townStage))
+          throw Error('foreign town used secret epoch')
+      }
       return {own,kept}
-    },{...snapshot(profile),kinds})
+    },{...snapshot(profile),kinds,profile})
     assert.deepEqual(result,{own:3,kept:3})
     assert.deepEqual(errors,[])
     console.log(profile,'verified town, barracks and archery epoch switches, preview and foreign privacy')

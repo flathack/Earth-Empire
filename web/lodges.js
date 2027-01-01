@@ -1,3 +1,4 @@
+import {modernTown} from './modern-town.js'
 import {keep,keeps} from './keep.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -95,18 +96,6 @@ function townDetails(parts,style,team){
     box(parts,iron,3.05,2.55,-1.15,1.4,.12,2.7)
     box(parts,team,3.69,1.85,-1.15,.035,.55,1.9)
     box(parts,0x2b3032,3.69,1.05,-1.15,.035,1.05,1.1)
-  }else if(style===3){
-    box(parts,concrete,0,2.65,3.55,3.4,.18,1.25)
-    for(const x of [-1.45,1.45])box(parts,ironLight,x,1.35,4.02,.12,2.55,.12)
-    box(parts,glass,0,1.55,3.55,2.9,1.9,.09)
-    for(const x of [-.95,0,.95])box(parts,ironLight,x,1.55,3.61,.06,1.9,.03)
-    box(parts,team,0,2.79,4.2,2.6,.08,.05)
-    for(const x of [-.85,.85])box(parts,solar,x,2.77,3.55,1.1,.05,.86)
-    part(parts,rod,ironLight,-2.1,5.6,-1.8,.055,3.2,.055)
-    for(const y of [6.4,6.85])box(parts,ironLight,-2.1,y,-1.8,.9,.045,.045)
-    part(parts,ball,ironLight,-2.1,7.22,-1.8,.09,.09,.09)
-    box(parts,solar,.9,5.32,-1.3,1.35,.06,.8)
-    for(const dx of [-.45,0,.45])box(parts,ironLight,.9+dx,5.36,-1.3,.035,.035,.84)
   }
 }
 
@@ -219,6 +208,7 @@ function fitEntrance(hall,sx,sy,style){
 
 export function lodgeModel(type,house,team,epoch=3){
   if(!['town','barracks','archery'].includes(type))throw Error('Unsupported lodge model')
+  if(type==='town'&&epoch>=12)return modernTown(false,team,epoch)
   const style=epochStyle(epoch),root=new T.Group(),parts=[]
   if(type==='archery'){
     const shed=styledHall(house,style)

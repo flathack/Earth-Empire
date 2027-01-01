@@ -41,14 +41,18 @@ for(const kind of kinds){
     const models=[3,6,9,12].map(epoch=>lodgeModel(kind,house,0x4398cc,epoch))
     const signatures=models.map(digest)
     assert.equal(new Set(signatures.map(row=>row.hash)).size,4,kind)
-    assert.ok(signatures.every((row,i)=>row.meshes===(i===1&&kind!=='archery'?4:3)&&row.vertices>10000),kind)
+    for(const [i,row] of signatures.entries()){
+      const modern=i===3&&kind==='town'
+      assert.equal(row.meshes,modern||i===1&&kind!=='archery'?4:3)
+      assert.ok(row.vertices>(modern?6000:10000),kind)
+    }
     assert.equal(new Set(signatures.map(row=>row.tints)).size,4,kind)
     assert.ok(new Set(signatures.map(row=>row.maxY)).size>=3,kind+' silhouettes')
     const flags=signatures[0]
     assert.equal(flags.minY>=-.35&&flags.minY<=-.1,true,kind)
     assert.ok(signatures.slice(1).every(row=>row.maxY>flags.maxY),kind+' taller epochs')
     for(const model of models){
-      assert.equal(model.children.length,2)
+      assert.equal(model.children.length,model.userData.townStage?4:2)
       model.traverse(node=>{
         if(!node.isMesh)return
         assert.equal(node.castShadow,true)
@@ -62,7 +66,7 @@ for(const kind of kinds){
       })
     }
     assert.deepEqual(digest(lodgeModel(kind,house,0x4398cc,4)),digest(lodgeModel(kind,house,0x4398cc,5)))
-    assert.deepEqual(digest(lodgeModel(kind,house,0x4398cc,15)),digest(lodgeModel(kind,house,0x4398cc,12)))
+    assert.deepEqual(digest(lodgeModel(kind,house,0x4398cc,kind==='town'?13:15)),digest(lodgeModel(kind,house,0x4398cc,12)))
   })
 }
 
@@ -76,7 +80,8 @@ test('lodge epoch styles keep team colour, base materials and copies isolated',(
     assert.notEqual(blue,red)
     assert.equal(blue.children[0].scale.x,red.children[0].scale.x)
     const blueHash=digest(blue).hash,redHash=digest(red).hash
-    assert.notEqual(blueHash,redHash,kind+' '+epoch+' team colour')
+    if(kind==='town'&&epoch>=12)assert.notEqual(digest(blue).tints,digest(red).tints)
+    else assert.notEqual(blueHash,redHash,kind+' '+epoch+' team colour')
     blue.scale.y=.3
     assert.equal(red.scale.y,1)
     assert.equal(house.getObjectByName('Timber').material.color.getHex(),0xffffff)
@@ -144,6 +149,11 @@ test('adult clearance under the rendered hall lintel after fitting each plot',()
   for(const kind of kinds)for(const epoch of [3,6,9,12]){
     const model=lodgeModel(kind,house,0x4398cc,epoch)
     fitTrainingGround(model,kind)
+    if(kind==='town'&&epoch>=12){
+      const size=new T.Box3().setFromObject(model.getObjectByName('town-door'),true).getSize(new T.Vector3())
+      assert.ok(Math.abs(size.x-1.8)<1e-5&&Math.abs(size.y-2.2)<1e-5)
+      continue
+    }
     const hall=model.children[0],timber=hall.getObjectByName('Timber')
     const p=timber.geometry.attributes.position
     let underside=Infinity,post=Infinity

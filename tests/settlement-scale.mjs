@@ -30,12 +30,13 @@ const siege=!!process.env.SCALE_SIEGE
 const housing=Number(process.env.SCALE_HOUSE||0)
 const hall=process.env.HALL||'barracks'
 assert.ok(['barracks','archery','stable','siege','hospital','temple','university','granary','settlement','town','capital'].includes(hall))
+const compactTown=hall==='town'&&process.env.SCALE_COMPACT==='1'
 const trainingYard=hall==='stable'||hall==='siege'
 const barracks=Number(process.env.SCALE_BARRACKS||0)
 const scenes={
   barracks:{
-    epoch:barracks,center:11.5,distances:['town','capital'].includes(hall)?[45,33]:[37,hall==='barracks'?17:hall==='temple'?26:21],suffix:'-'+hall+'-'+barracks,
-    positions:trainingYard?[[-15,15.65],[-14,16],[-20.8,15.85],[-13,15.85]]:hall==='archery'?[[-18,12.85],[-17.18,13.4],[-20.65,15.8],[-14.9,15.8]]:[[-18,15.55],[-20,15.65],[-14.5,15.8],[-12.6,15.8]],
+    epoch:barracks,center:11.5,distances:hall==='town'&&barracks>=12?[45,33,24]:['town','capital'].includes(hall)?[45,33]:[37,hall==='barracks'?17:hall==='temple'?26:21],suffix:'-'+hall+'-'+barracks+(compactTown?'-compact':''),
+    positions:compactTown?[[-18,14.4],[-20,14.5],[-15,14.4],[-12.6,15.8]]:trainingYard?[[-15,15.65],[-14,16],[-20.8,15.85],[-13,15.85]]:hall==='archery'?[[-18,12.85],[-17.18,13.4],[-20.65,15.8],[-14.9,15.8]]:[[-18,15.55],[-20,15.65],[-14.5,15.8],[-12.6,15.8]],
     buildings:[[300,hall,-18,12],[301,'house',-6,12]]
   },
   housing:{
@@ -187,7 +188,7 @@ if(siege)for(const [i,unit,x,z,facing] of [
 ])game.entities.push({type:'soldier',unit,id:305+i,x,z,owner:0,hp:190,maxHp:275,facing,...i>=2?{passengers:[{id:400+i,type:'soldier',unit:'spearman',owner:0,hp:85,maxHp:85}]}:{}})
 if(fort)game.entities.push({type:'soldier',unit:'cavalry-archer',id:305,x:-18,z:12,owner:0,hp:100,maxHp:100})
 for(const [id,type,x,z] of buildings)
-  game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:housing||barracks||plot?{housing:type==='house'||type==='farm'?1:2}:{}})
+  game.entities.push({type,id,x,z,owner:0,hp:450,maxHp:450,queue:[],...arena?{arena:2}:housing||barracks||plot?{housing:type==='town'&&compactTown?undefined:type==='house'||type==='farm'?1:2}:{}})
 const state=playerView(game,0,updateVision(game)[0])
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:

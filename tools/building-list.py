@@ -53,13 +53,17 @@ for title, image, label, details in re.findall(
         path = r['Bild'].split('/docs/modelle/')[1]
         assert (folder / path).is_file(), path
         period = span(r['Epoche'])
+        hint = details
+        if key == 'town' and min(period) == 12:
+            size = '8 × 5 m' if r['ID'].endswith('-continental') else '4,34 × 3,10 m'
+            hint = f'{size}, Tor 1,80 × 2,20 m, Solardach mit Funkmast (XII–XIII), Radarkuppel (XIV) oder Satellitenschüssel (XV)'
         dims = [r[col] if live else '' for col in ('Breite X', 'Höhe Y', 'Tiefe Z')]
         entries.append([title, key, status, r['Gruppe'], r['Epoche'], min(period), max(period),
-                        r['ID'], *dims, r['Zieldatei'], r['Bild'], details])
+                        r['ID'], *dims, r['Zieldatei'], r['Bild'], hint])
         cards.append(f"""<article data-group="{status}" data-start="{min(period)}" data-end="{max(period)}">
 <a href="{escape(path)}"><img loading="lazy" src="{escape(path)}" alt="{escape(title)}"></a>
 <p>{status} · {r['Epoche']}</p><h2>{escape(title)}</h2>
-<code>{escape(r['ID'])}</code><p>{escape(details)}</p></article>""")
+<code>{escape(r['ID'])}</code><p>{escape(hint)}</p></article>""")
 assert covered == set(expansion) == set(game)
 assert len(entries) == len(set(row[7] for row in entries))
 with (folder / 'gebaeude.csv').open('w', encoding='utf-8-sig', newline='') as target:

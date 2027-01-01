@@ -1,3 +1,4 @@
+import {modernTown} from './modern-town.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finish} from './house.js'
@@ -248,6 +249,7 @@ function council(type,style){
 
 export function continentalTown(type,team,epoch=3){
   if(!['town','capital','settlement'].includes(type))throw Error('Unsupported civic stage')
+  if(type==='town'&&epoch>=12)return modernTown(true,team,epoch)
   const style=epochStyle(epoch),key=type+style
   if(!templates.has(key))templates.set(key,council(type,style))
   if(!dyes.has(team)){

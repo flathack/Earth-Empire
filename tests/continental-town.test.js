@@ -6,7 +6,7 @@ import {continentalTown} from '../web/continental-town.js'
 const blue=0x4398cc,red=0xc54d32
 const stages=['settlement','town','capital']
 function near(actual,expected){assert.ok(Math.abs(actual-expected)<1e-5,actual+' vs '+expected)}
-for(const type of stages)for(const epoch of [3,6,9,12]){
+for(const type of stages)for(const epoch of type==='town'?[3,6,9,12,14,15]:[3,6,9,12]){
   test('continental '+type+' has a clear approach and usable offices in epoch '+epoch,()=>{
     const root=continentalTown(type,blue,epoch)
     root.updateMatrixWorld(true)
@@ -15,7 +15,7 @@ for(const type of stages)for(const epoch of [3,6,9,12]){
     near(door.max.x,.9)
     near(door.min.y,.14)
     near(door.max.y,2.34)
-    near(door.max.z,2.55)
+    near(door.max.z,type==='town'&&epoch>=12?2.617:2.55) // Includes modern pull handles.
     const ray=new Raycaster()
     function hit(x,y,z,dx,dy,dz){
       ray.set(new Vector3(x,y,z),new Vector3(dx,dy,dz))
@@ -74,7 +74,7 @@ for(const type of stages)for(const epoch of [3,6,9,12]){
 test('continental promotion and epoch changes preserve independent team materials and poses',()=>{
   const models=new Set()
   for(const type of stages)for(const [a,b] of [[1,5],[6,8],[9,11],[12,15]]){
-    const first=continentalTown(type,blue,a),second=continentalTown(type,red,b)
+    const first=continentalTown(type,blue,a),second=continentalTown(type,red,type==='town'&&a===12?13:b)
     const flag=first.getObjectByName(type+'-team'),other=second.getObjectByName(type+'-team')
     models.add(flag.geometry)
     assert.equal(flag.geometry,other.geometry)

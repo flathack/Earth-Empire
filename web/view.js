@@ -1,3 +1,4 @@
+import {townStyle} from './modern-town.js'
 import {reconSight} from './recon.js'
 import {yardDetail} from './continental-yard.js'
 import {groundRing} from './ground-ring.js'
@@ -235,7 +236,7 @@ export async function view(canvas,map,onRecovered,measure){
   }
   const preloadSeen=new Set(),preloadQueue=[]
   let preloadHandle=null,preloadDone=0,preloadFailed=0
-  const previewStyle=(type,epoch)=>type==='siege'?kernel.workshop_style(epoch):epochStyle(epoch)
+  const previewStyle=(type,epoch)=>type==='siege'?kernel.workshop_style(epoch):type==='town'?townStyle(epoch):epochStyle(epoch)
   function nextEpochStyle(epoch){
     if(!Number.isFinite(epoch))return null
     return epoch<6?6:epoch<9?9:epoch<12?12:null
@@ -366,10 +367,11 @@ export async function view(canvas,map,onRecovered,measure){
   function schedulePreload(state,viewer,byId){
     if(recording||viewer<0)return
     const epoch=state.players?.[viewer]?.epoch,standard=nextEpochStyle(epoch)
-    if(!Number.isFinite(epoch)||epoch>=14)return
+    if(!Number.isFinite(epoch)||epoch>=15)return
     for(const e of state.entities){
       if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
-      const target=e.type==='siege'?kernel.workshop_next(epoch):standard
+      const target=e.type==='siege'?kernel.workshop_next(epoch):
+        e.type==='town'&&epoch>=12?(epoch<14?14:15):standard
       if(!target)continue
       const heritage=wardrobe(state.players[viewer]?.civilization)
       const key=[heritage,e.type,e.id,e.unit??'',e.level??0,e.housing??0,e.transport?1:0,e.warRaft?1:0,e.frigateLevel??0,e.ferryLevel??0,e.hunter?e.hunterLevel??0:-1,target].join(':')
@@ -505,7 +507,8 @@ export async function view(canvas,map,onRecovered,measure){
         node.userData.unit=e.unit
         node.userData.level=level
         node.userData.housing=e.housing
-        if(e.housing)node.userData.barHeight=constructionDepth(e.type,e.housing)+.4
+        if(node.userData.townStage)node.userData.barHeight=9.4
+        else if(e.housing)node.userData.barHeight=constructionDepth(e.type,e.housing)+.4
         if(epoch!==undefined)node.userData.epoch=epoch
         if(e.type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
         node.userData.facing=old?.userData.facing??0
@@ -640,11 +643,12 @@ export async function view(canvas,map,onRecovered,measure){
         fortProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(isWonder(e.type)){
         wonderProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
-      }else if(e.housing||e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
+      }else if(node.userData.townStage||e.housing||e.type==='farm'||e.type==='granary'||e.type==='house'||e.type==='hospital'||e.type==='temple'){
+        const depth=node.userData.townStage?9:constructionDepth(e.type,e.housing)
         for(const child of node.children){
           if(child.name==='ground-support'||child===frame&&frame.name==='scaffold'||child===node.children.at(-1))continue
           if(child.userData.baseHeight===undefined)child.userData.baseHeight=child.position.y
-          child.position.y=child.userData.baseHeight-(e.buildLeft?constructionDepth(e.type,e.housing)*e.buildLeft/e.buildTotal:0)
+          child.position.y=child.userData.baseHeight-(e.buildLeft?depth*e.buildLeft/e.buildTotal:0)
         }
       }else if(e.buildLeft!=null){
         const hall=node.children[0]
@@ -1058,7 +1062,7 @@ export async function view(canvas,map,onRecovered,measure){
     center.x=T.MathUtils.clamp(center.x+(c*x+s*z)*dt*distance*.65,-width/2,width/2)
     center.z=T.MathUtils.clamp(center.z+(c*z-s*x)*dt*distance*.65,-width/2,width/2)
     center.y=height(center.x,center.z)
-    const base=cameraPitch(center,distance,s,c,game?.entities??[])
+    const base=cameraPitch(center,distance,s,c,game?.entities??[],game?.players)
     const desired=generated?hillPitch(center,distance,s,c,base,height):base
     if(generated)scene.fog.density=Math.min(.009,.63/distance)
     lift=Math.max(desired,desired+(lift-desired)*Math.exp(-dt*7))

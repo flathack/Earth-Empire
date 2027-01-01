@@ -1,3 +1,4 @@
+import {townDetail} from './modern-town.js'
 import {keepDetail} from './keep.js'
 import * as T from 'three'
 import {dressReed,reedSurface} from './reed.js'
@@ -5,13 +6,17 @@ import {dressReed,reedSurface} from './reed.js'
 // All cloned halls share the same two immutable geometries. Only switch
 // the mesh reference, including for picking and the reflection pass.
 const variants=new WeakMap()
-const roofs=new WeakMap(),keeps=new WeakMap()
+const roofs=new WeakMap(),keeps=new WeakMap(),halls=new WeakMap()
 export function roofDetail(node,distance,lite=false){
   if(!roofs.has(node)){
     roofs.set(node,node.getObjectByName('Reed')??null)
     const tower=node.getObjectByName('keep-stone')
     if(tower)keeps.set(node,tower)
+    const hall=node.getObjectByName('town-shell')
+    if(hall)halls.set(node,hall)
   }
+  const hall=halls.get(node)
+  if(hall)townDetail(hall,distance,lite)
   const tower=keeps.get(node)
   if(tower)keepDetail(tower,distance,lite)
   const roof=roofs.get(node)

@@ -6,6 +6,7 @@ const clearance={
   airfield:[3.2,5.4],navalYard:[2.6,5],town:[3.4,6],capital:[3.6,7],barracks:[2,3.55],archery:[2.3,3.8],stable:[2,4.2],siege:[2,5.2],university:[2,5.95],hospital:[2,4.7],temple:[2,5.75],
   granary:[1.65,4.9],house:[1.85,3.3],settlement:[2.6,4.2],tree:[2.6,6]
 }
+const modernHall=[3,9]
 const largePlot=[4,3.2],largeHouse=[4,4.6],largeBarracks=[6,6.3]
 const publicHalls={stable:[6,5],siege:[6,6],archery:[6,4.2],barracks:largeBarracks,temple:[6,9],hospital:[6,6.4],university:[6,8],granary:[6,7],settlement:[6,6],town:[6,12.7],capital:[6,13.1]}
 function continental(type,housing){
@@ -16,12 +17,13 @@ function continental(type,housing){
 export const constructionDepth=(type,housing)=>continental(type,housing)?.[1]??
   (type==='granary'||type==='hospital'||type==='temple'?clearance[type][1]:3.25)
 
-export function cameraPitch(center,distance,s,c,entities){
+export function cameraPitch(center,distance,s,c,entities,players){
   const base=.25+Math.min(distance/65,.84)
   if(distance>=27)return base
   let pitch=base
   for(const e of entities){
-    const bounds=continental(e.type,e.housing)??clearance[e.type]
+    const lateTown=e.type==='town'&&(players?.[e.owner]?.epoch??e.epoch)>=12
+    const bounds=continental(e.type,e.housing)??(lateTown?modernHall:clearance[e.type])
     if(!bounds||e.planned)continue
     const [radius,height]=bounds
     const x=e.x-center.x,z=e.z-center.z
