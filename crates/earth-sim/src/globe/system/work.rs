@@ -133,7 +133,70 @@ impl System {
         Ok(())
     }
 
+    pub(super) fn gather_units(
+        &mut self,
+        player: u8,
+        ids: &[u32],
+        resource_id: u32,
+    ) -> Result<(), CommandError> {
+        // Validate every route before replacing even the first worker's job.
+        let mut plans = Vec::with_capacity(ids.len());
+        let target = self
+            .entities
+            .iter()
+            .find(|e| e.id == resource_id && e.hp > 0);
+        for (n, &id) in ids.iter().enumerate() {
+            if ids[..n].contains(&id) {
+                return Err(CommandError::InvalidUnit);
+            }
+            let index = self
+                .entities
+                .iter()
+                .position(|e| e.id == id && e.hp > 0)
+                .ok_or(CommandError::UnknownEntity)?;
+            let worker = &self.entities[index];
+            let res = target.ok_or(CommandError::InvalidTarget)?;
+            if worker.owner != Some(player) {
+                return Err(CommandError::NotOwned);
+            }
+            if worker.kind != EntityKind::Villager {
+                return Err(CommandError::InvalidUnit);
+            }
+            if !res.kind.is_resource() {
+                return Err(CommandError::InvalidTarget);
+            }
+            if worker.body_id != res.body_id {
+                return Err(CommandError::WrongBody);
+            }
+            let path = self.route_within_range(index, res.up, GATHER_RANGE)?;
+            let plan = if worker.carry > 0 && (self.version >= 3 || self.navigation >= Some(2)) {
+                self.depot_plan(index)?
+            } else {
+                (EntityOrder::Gather { resource_id }, path)
+            };
+            plans.push((index, plan));
+        }
+        for (index, (order, path)) in plans {
+            let worker = &mut self.entities[index];
+            if let (EntityOrder::ReturnResource { .. }, Some((_, next))) =
+                (&order, &mut worker.cargo)
+            {
+                *next = resource_id;
+            }
+            worker.order = order;
+            worker.waypoints = path;
+        }
+        Ok(())
+    }
+
     pub(super) fn send_to_depot(&mut self, index: usize) -> Result<(), CommandError> {
+        let (order, path) = self.depot_plan(index)?;
+        self.entities[index].order = order;
+        self.entities[index].waypoints = path;
+        Ok(())
+    }
+
+    fn depot_plan(&self, index: usize) -> Result<(EntityOrder, Vec<Vector>), CommandError> {
         let worker = &self.entities[index];
         let owner = worker.owner.ok_or(CommandError::NotOwned)?;
         let body = self.body(worker.body_id).ok_or(CommandError::UnknownBody)?;
@@ -152,10 +215,7 @@ impl System {
         sites.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         for (_, depot_id, up) in sites {
             if let Ok(path) = self.route_within_range(index, up, DEPOSIT_RANGE) {
-                let worker = &mut self.entities[index];
-                worker.waypoints = path;
-                worker.order = EntityOrder::ReturnResource { depot_id };
-                return Ok(());
+                return Ok((EntityOrder::ReturnResource { depot_id }, path));
             }
         }
         Err(CommandError::InvalidTarget)

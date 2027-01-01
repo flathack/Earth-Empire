@@ -323,9 +323,20 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       const key=building_id+':'+queue.map(job=>job.kind).join(',')
       if(key!==queueKey){
         queueKey=key
-        jobs.replaceChildren(...queue.map(({kind},index)=>{
-          const icon=document.createElement('button')
-          icon.type='button'
+        // Keep focus and hover on unchanged slots while the queue advances.
+        // Never reuse a pressed button for another building or unit type.
+        while(jobs.childElementCount>length)jobs.lastElementChild.remove()
+        queue.forEach(({kind},index)=>{
+          const slot=building_id+':'+kind
+          let icon=jobs.children[index]
+          if(icon?.dataset.slot!==slot){
+            const next=document.createElement('button')
+            next.type='button'
+            next.dataset.slot=slot
+            if(icon)icon.replaceWith(next)
+            else jobs.append(next)
+            icon=next
+          }
           icon.style.setProperty('--art',art(kind))
           const price=kind==='Advance'?frame.advance.price:config.training.find(item=>item.kind===kind).cost
           const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
@@ -339,8 +350,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           }
           icon.onclick=cancel
           icon.oncontextmenu=event=>{event.preventDefault();cancel()}
-          return icon
-        }))
+        })
         describe()
       }
       const job=queue[0]
@@ -387,8 +397,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         return
       }
       if(extra.size){
-        $('tip').textContent=t('Marschziel anklicken. Umschalt + Klick ändert die Gruppe. Esc löst sie auf.',
-          'Click a march destination. Shift + click toggles members. Esc ungroups.')
+        $('tip').textContent=t('Boden für Marsch, Gegner für Angriff oder Rohstoff zum Sammeln mit Bürgern anklicken. Umschalt + Klick ändert die Gruppe.',
+          'Click ground to march, an enemy to attack or a resource for villagers to gather. Shift + click toggles members.')
         return
       }
       if(!$('training').hidden)return describe()
@@ -511,12 +521,15 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       const paths=[]
       if(target)paths.push([e,target])
       for(const row of units){
-        if(extra.has(row.id)&&row.order?.MoveTo)paths.push([row,row.order.MoveTo.target_up])
+        if(!extra.has(row.id))continue
+        const goalId=row.order?.Attack?.target_id??row.order?.Gather?.resource_id??row.order?.ReturnResource?.depot_id
+        const destination=row.order?.MoveTo?.target_up??(goalId!=null&&frame.entities.find(other=>other.id===goalId)?.up)
+        if(destination)paths.push([row,destination])
       }
       for(const [member,goal] of paths){
         if(vec(member.up).dot(centre)<=0)continue
         const [x,y]=project(goal)
-        ctx.strokeStyle=member===e&&attack?'#fa7868':'#ffda88'
+        ctx.strokeStyle=member.order?.Attack?'#fa7868':member.order?.Gather||member.order?.ReturnResource?'#93e7ac':'#ffda88'
         ctx.lineWidth=2
         ctx.beginPath()
         ctx.moveTo(...project(member.up))
@@ -619,11 +632,21 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         return
       }
       if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
-      if(extra.size)return send({MoveGroup:{unit_ids:[selected,...extra],body_id:body.id,target_up,target_forward,formation:action}})
-      if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
+      if(!extra.size&&action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
       const target=hit??frame.entities.filter(row=>row.owner!==config.seat)
         .map(row=>({row,distance:vec(row.up).distanceTo(vec(target_up))*body.radius}))
         .filter(item=>item.distance<1.6).sort((a,b)=>a.distance-b.distance)[0]?.row
+      if(extra.size){
+        const unit_ids=[selected,...extra]
+        if(target?.owner===null){
+          const workers=unit_ids.filter(id=>frame.entities.some(row=>row.id===id&&row.kind==='Villager'))
+          if(workers.length===1)return send({Gather:{unit_id:workers[0],resource_id:target.id}})
+          if(workers.length>1)return send({GatherGroup:{unit_ids:workers,resource_id:target.id}})
+        }
+        if(target?.owner!=null&&target.owner!==config.seat)
+          return send({AttackGroup:{unit_ids,target_id:target.id}})
+        return send({MoveGroup:{unit_ids,body_id:body.id,target_up,target_forward,formation:action}})
+      }
       if(target?.owner===null)return send({Gather:{unit_id:e.id,resource_id:target.id}})
       if(target)return send({Attack:{unit_id:e.id,target_id:target.id}})
       send({Move:{unit_id:e.id,body_id:body.id,target_up}})
@@ -634,13 +657,14 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       if(picking)return placeRally(unproject(...point))
       // Explicit placement and targeting modes take precedence over selection.
       if(extra.size||!mobile(current())||$('action').value==='move'){
-        const hit=own().filter(row=>vec(row.up).dot(centre)>0).map(row=>{
+        const hit=frame.entities.filter(row=>row.owner!=null&&vec(row.up).dot(centre)>0).map(row=>{
           const [x,y]=project(row.up),dx=Math.abs(point[0]-x),dy=Math.abs(point[1]-y)
           const distance=Math.hypot(dx,dy)
           const inside=mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
           return {row,distance,inside}
         }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
         if(hit){
+          if(hit.row.owner!==config.seat)return order(hit.row.up,north.toArray(),hit.row)
           if(ev.shiftKey&&config.formationLimit&&mobile(hit.row)&&mobile(current()))return groupSelection(hit.row)
           return selectEntity(hit.row)
         }

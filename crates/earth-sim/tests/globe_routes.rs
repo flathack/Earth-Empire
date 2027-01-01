@@ -704,3 +704,175 @@ fn group_orders_are_atomic_for_foreign_duplicate_or_obstructed_slots() {
     assert_eq!(old.formation_limit(), 0);
     assert_eq!(old.command(0, cmd(ids)), Err(CommandError::InvalidUnit));
 }
+
+#[test]
+fn shared_attack_keeps_all_jobs_on_rejection_and_replays_after_save() {
+    let (game, ids, centre) = squad();
+    let mut initial = game.snapshot();
+    let target = initial
+        .entities
+        .iter_mut()
+        .find(|e| e.owner == Some(1) && e.kind == EntityKind::Soldier)
+        .unwrap();
+    target.body_id = 1;
+    target.up = centre.up();
+    target.forward = centre.forward();
+    let enemy = target.id;
+    let mut game = System::restore(initial.clone()).unwrap();
+    let group = |unit_ids, target_id| Command::AttackGroup {
+        unit_ids,
+        target_id,
+    };
+    let cmd = group(ids.clone(), enemy);
+    game.command(0, cmd.clone()).unwrap();
+    for &id in &ids {
+        assert!(
+            matches!(game.entity(id).unwrap().order, EntityOrder::Attack{target_id,..} if target_id==enemy)
+        );
+    }
+    let before = game.snapshot();
+    for bad in [
+        group(vec![ids[0]], enemy),
+        group(vec![ids[0], ids[0]], enemy),
+        group(vec![ids[0], enemy], enemy),
+        group(ids.clone(), ids[0]),
+        group(vec![ids[0], u32::MAX], enemy),
+        group(vec![ids[0]; 13], enemy),
+    ] {
+        assert!(game.command(0, bad).is_err());
+        assert_eq!(before, game.snapshot());
+    }
+    for tick in 0..400 {
+        if tick == 5 {
+            game = System::from_json(&game.to_json().unwrap()).unwrap();
+        }
+        game.step();
+        if game.entity(enemy).is_none() {
+            break;
+        }
+    }
+    assert!(game.entity(enemy).is_none());
+    let log = [RecordedCommand {
+        tick: 0,
+        player: 0,
+        command: cmd,
+    }];
+    assert_eq!(
+        replay(initial, &log, game.tick()).unwrap().snapshot(),
+        game.snapshot()
+    );
+}
+
+#[test]
+fn unreachable_second_attacker_does_not_redirect_first() {
+    let (game, far, enemy, _, _, _) = skirmish(true);
+    let mut snapshot = game.snapshot();
+    let target = game.entity(enemy).unwrap();
+    let near = snapshot
+        .entities
+        .iter_mut()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .unwrap();
+    near.up = target.up;
+    near.forward = target.forward;
+    near.body_id = target.body_id;
+    let id = near.id;
+    let mut state = System::restore(snapshot).unwrap();
+    let before = state.snapshot();
+    assert_eq!(
+        state.command(
+            0,
+            Command::AttackGroup {
+                unit_ids: vec![id, far],
+                target_id: enemy
+            }
+        ),
+        Err(CommandError::BlockedSite)
+    );
+    assert_eq!(state.snapshot(), before);
+    state.command(0, attack(id, enemy)).unwrap();
+}
+
+#[test]
+fn crew_delivers_old_cargo_then_shares_finite_tree_and_replays() {
+    let (game, first, cmd, end) = logging_site(false);
+    let Command::Gather { resource_id, .. } = cmd else {
+        unreachable!()
+    };
+    let mut snap = game.snapshot();
+    let start = game.entity(first).unwrap();
+    let other = snap
+        .entities
+        .iter_mut()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager && e.id != first)
+        .unwrap();
+    other.body_id = start.body_id;
+    other.up = start.up;
+    other.forward = start.forward;
+    other.carry = 3;
+    other.cargo = Some((EntityKind::Gold, resource_id + 1));
+    let second = other.id;
+    let mut game = System::restore(snap).unwrap();
+    game.command(0, go(first, end)).unwrap();
+    let initial = game.snapshot();
+    let group = |ids| Command::GatherGroup {
+        unit_ids: ids,
+        resource_id,
+    };
+    let soldier = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(0) && e.kind == EntityKind::Soldier)
+        .unwrap()
+        .id;
+    let foreign = game
+        .entities()
+        .iter()
+        .find(|e| e.owner == Some(1) && e.kind == EntityKind::Villager)
+        .unwrap()
+        .id;
+    for ids in [
+        vec![first],
+        vec![first, first],
+        vec![first, foreign],
+        vec![first, soldier],
+        vec![first, u32::MAX],
+        vec![first; 13],
+    ] {
+        assert!(game.command(0, group(ids)).is_err());
+        assert_eq!(initial, game.snapshot());
+    }
+    let command = group(vec![first, second]);
+    game.command(0, command.clone()).unwrap();
+    assert!(matches!(
+        game.entity(second).unwrap().order,
+        EntityOrder::ReturnResource { .. }
+    ));
+    game = System::from_json(&game.to_json().unwrap()).unwrap();
+    game.step();
+    assert!(matches!(
+        game.entity(second).unwrap().order,
+        EntityOrder::Gather { .. }
+    ));
+    for _ in 0..6000 {
+        game.step();
+        if [first, second]
+            .iter()
+            .all(|&id| game.entity(id).unwrap().order == EntityOrder::Idle)
+        {
+            break;
+        }
+    }
+    let stock = &game.players()[0].stock;
+    assert_eq!(stock.gold, initial.players[0].stock.gold + 3);
+    assert_eq!(stock.wood, initial.players[0].stock.wood + 13);
+    let log = [RecordedCommand {
+        tick: 0,
+        player: 0,
+        command,
+    }];
+    assert_eq!(
+        game.snapshot(),
+        replay(initial, &log, game.tick()).unwrap().snapshot()
+    );
+}
