@@ -338,8 +338,8 @@ async fn upgrade(
     }
     if uri.path() == "/planet-match" {
         return ws
-            .max_message_size(1024)
-            .max_frame_size(1024)
+            .max_message_size(4096)
+            .max_frame_size(4096)
             .on_upgrade(crate::planet_match::run);
     }
     if uri.path() == "/district" {

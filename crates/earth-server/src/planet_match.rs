@@ -52,6 +52,8 @@ struct Open {
     epoch: Option<u8>,
     profile: Option<EpochProfile>,
     setup: Option<Setup>,
+    #[serde(default)]
+    scenario: Vec<[i32; 3]>,
     world_limit: Option<u32>,
     end_epoch: Option<u8>,
     morale_mode: Option<MoraleMode>,
@@ -237,13 +239,14 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     // The original snapshot already carries the complete body specs.
     // Reconstruct from the home radius, then compare every body below.
     let radius = game.bodies()[0].radius as u32;
-    let mut initial = System::with_profile(
+    let mut initial = System::with_layout(
         p.seed,
         p.seats,
         p.ai_mask,
         p.epoch,
         radius,
         game.players()[0].profile,
+        p.snapshot.scenario.clone(),
     )
     .and_then(|system| system.with_shared_sites(p.snapshot.shared_sites))
     .and_then(|system| system.with_infantry(game.players()[0].infantry.is_some()))
@@ -760,6 +763,10 @@ async fn run_room(
                 }
                 match frame {
                     Message::Text(s) => {
+                        if s.len() > 1024 {
+                            sockets[seat] = None;
+                            continue;
+                        }
                         if let Ok(SaveRequest { save: true }) = serde_json::from_str(&s) {
                             let reply = match persist_async(
                                 dir.clone(),
@@ -874,6 +881,7 @@ pub async fn run(mut host: WebSocket) {
         epoch,
         profile,
         setup,
+        scenario,
         world_limit,
         end_epoch,
         morale_mode,
@@ -886,6 +894,9 @@ pub async fn run(mut host: WebSocket) {
         return;
     };
 
+    if !scenario.is_empty() && (!solo || scenario.len() > 66) {
+        return;
+    }
     if world_limit.is_some_and(|n| seed.is_none() || !earth_sim::settings::valid_world_limit(n)) {
         return;
     }
@@ -1049,13 +1060,14 @@ pub async fn run(mut host: WebSocket) {
         Some(guest)
     };
     let Ok(Some(game)) = task::spawn_blocking(move || {
-        System::with_profile(
+        System::with_layout(
             seed,
             2,
             if solo { 2 } else { 0 },
             epoch,
             radius.unwrap_or(2048),
             profile,
+            scenario,
         )
         .and_then(|system| system.with_shared_sites(true))
         .and_then(|system| system.with_infantry(true))
@@ -1711,6 +1723,58 @@ mod tests {
         save_match(dir.path(), "cheats", &keys, &game, &orders).unwrap();
         let loaded = load_match(dir.path(), "cheats").unwrap();
         assert_eq!(loaded.game.snapshot(), game.snapshot());
+    }
+
+    #[test]
+    fn editor_layout_survives_disk_replay() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        let layout = vec![
+            [0, 180_000_000, 0],
+            [1, 0, 90_000_000],
+            [7, -179_000_000, 0],
+            [5, 178_000_000, 0],
+        ];
+        let start = |mask| {
+            System::with_layout(
+                12,
+                2,
+                mask,
+                3,
+                2048,
+                EpochProfile::Expansion,
+                layout.clone(),
+            )
+        };
+        assert!(start(0).is_none());
+        let mut game = start(2)
+            .unwrap()
+            .with_shared_sites(true)
+            .unwrap()
+            .with_infantry(true)
+            .unwrap()
+            .with_setup(Some(Setup {
+                deathmatch: false,
+                speed: 1.,
+                extra_groves: true,
+            }))
+            .unwrap()
+            .with_morale(MoraleMode::default())
+            .unwrap()
+            .continuous_harvest();
+        let house = game
+            .entities()
+            .iter()
+            .find(|e| e.kind == EntityKind::House)
+            .unwrap();
+        assert_eq!(house.owner, Some(0));
+        assert!(house.up[2] < -0.999 && house.up[0] < 0.);
+        for _ in 0..65 {
+            game.step();
+        }
+        save_match(dir.path(), "editor", &keys, &game, &[]).unwrap();
+        let loaded = load_match(dir.path(), "editor").unwrap().game;
+        assert_eq!(loaded.snapshot(), game.snapshot());
     }
 
     #[test]

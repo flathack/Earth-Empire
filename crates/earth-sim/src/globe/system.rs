@@ -27,6 +27,7 @@ mod morale;
 use crate::construction::house_stat;
 pub use morale::MoraleMode;
 mod pursuit;
+mod scenario;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
@@ -606,6 +607,8 @@ pub struct SystemSnapshot {
     pub morale_mode: Option<MoraleMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<Setup>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scenario: Vec<[i32; 3]>,
     pub seed: u32,
     pub tick: u64,
     pub next_entity_id: u32,
@@ -632,6 +635,7 @@ pub struct System {
     end_epoch: Option<u8>,
     morale_mode: Option<MoraleMode>,
     setup: Option<Setup>,
+    scenario: Vec<[i32; 3]>,
     seed: u32,
     tick: u64,
     next_entity_id: u32,
@@ -725,6 +729,18 @@ impl System {
         radius: u32,
         profile: EpochProfile,
     ) -> Option<Self> {
+        Self::with_layout(seed, seats, ai_mask, epoch, radius, profile, Vec::new())
+    }
+
+    pub fn with_layout(
+        seed: u32,
+        seats: u8,
+        ai_mask: u8,
+        epoch: u8,
+        radius: u32,
+        profile: EpochProfile,
+        scenario: Vec<[i32; 3]>,
+    ) -> Option<Self> {
         if !Self::playable_radius(radius) {
             return None;
         }
@@ -748,7 +764,14 @@ impl System {
                 radius: f64::from(radius),
             },
         ];
-        let home_camps = camps(bodies[0].body()?, seed, u32::from(seats))?;
+        let home_camps = if scenario.is_empty() {
+            camps(bodies[0].body()?, seed, u32::from(seats))?
+        } else {
+            if seats != 2 || ai_mask != 2 || !(3..15).contains(&epoch) {
+                return None;
+            }
+            scenario::starts(bodies[0].body()?, seed, &scenario)?
+        };
         let moon_camps = camps(bodies[1].body()?, seed, u32::from(seats))?;
         let second_camps = camps(bodies[2].body()?, seed, u32::from(seats))?;
 
@@ -797,6 +820,7 @@ impl System {
             end_epoch: None,
             morale_mode: None,
             setup: None,
+            scenario,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
             version: if profile == EpochProfile::Base {
@@ -822,6 +846,7 @@ impl System {
 
         if epoch < 15 {
             system.populate_ages(&home_camps, &moon_camps, &second_camps);
+            system.append_objects()?;
             return Some(system);
         }
         for (seat, camp) in home_camps.iter().enumerate() {
@@ -879,6 +904,7 @@ impl System {
             end_epoch: self.end_epoch,
             morale_mode: self.morale_mode,
             setup: self.setup,
+            scenario: self.scenario.clone(),
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
             seed: self.seed,
@@ -1032,7 +1058,12 @@ impl System {
                 // Both clusters are inside the guaranteed dry camp and visible
                 // from the town. Leave the approaches to the main deposits clear.
                 let home = self.body(0)?;
-                for camp in camps(home, self.seed, self.players.len() as u32)? {
+                let sites = if self.scenario.is_empty() {
+                    camps(home, self.seed, self.players.len() as u32)?
+                } else {
+                    scenario::starts(home, self.seed, &self.scenario)?
+                };
+                for camp in sites {
                     for (kind, positions) in [
                         (
                             EntityKind::Berries,
@@ -1081,6 +1112,19 @@ impl System {
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
+        if !snapshot.scenario.is_empty() {
+            if snapshot.players.len() != 2
+                || !snapshot.players[1].ai
+                || !matches!(snapshot.players[0].start_epoch, Some(3..=14))
+            {
+                return None;
+            }
+            scenario::starts(
+                snapshot.bodies.first()?.body()?,
+                snapshot.seed,
+                &snapshot.scenario,
+            )?;
+        }
         if snapshot
             .world_limit
             .is_some_and(|n| n != 0 && !crate::settings::valid_world_limit(n))
@@ -1261,6 +1305,7 @@ impl System {
             end_epoch: snapshot.end_epoch,
             morale_mode: snapshot.morale_mode,
             setup: snapshot.setup,
+            scenario: snapshot.scenario,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
             seed: snapshot.seed,
@@ -2624,6 +2669,12 @@ impl System {
                 if setup.extra_groves {
                     mix_u64(0x47524f5645);
                 }
+            }
+        }
+        if !self.scenario.is_empty() {
+            mix_u64(0x45444954);
+            for &value in self.scenario.iter().flatten() {
+                mix_u64(u64::from(value as u32))
             }
         }
         if self.expedition_ai {
