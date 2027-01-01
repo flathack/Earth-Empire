@@ -60,7 +60,9 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const setup=['river','deathmatch'].includes(stock)?
       {deathmatch:stock==='deathmatch',speed:solo&&[0.5,2].includes(speed)?speed:1}:undefined
     const limit=Number(params.get('worldLimit'))
-    connect({setup,world_limit:worldLimits.includes(limit)?limit:undefined,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
+    const last=Number(params.get('endEpoch'))
+    const end_epoch=Number.isInteger(last)&&last>=+age.value&&last<=age.length?last:age.length
+    connect({setup,end_epoch,world_limit:worldLimits.includes(limit)?limit:undefined,seed:+$('seed').value,epoch:+age.value,profile:profile.value,
       radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
   }
   if(hosting&&validAge)$('duel').click()
@@ -714,6 +716,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     }
     function progression(p){
       $('intro').textContent=(p.profile??'AoC')+' · '+p.epoch+' · '+epochName(p.epoch)
+      $('age').title=t('Endepoche · ','Final epoch · ')+epochName(config.endEpoch)
       const next=frame.advance
       $('nextAge').hidden=!next
       if(!next)return
@@ -1102,6 +1105,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         url.searchParams.set('seed',open.seed)
         url.searchParams.set('radius',open.radius)
         url.searchParams.set('startEpoch',open.epoch)
+        url.searchParams.set('endEpoch',open.end_epoch)
         url.searchParams.set('profile',open.profile)
         url.hash='join='+msg.invite
         invite.href=url.href
@@ -1136,6 +1140,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           const url=matchUrl()
           url.searchParams.set('seed',config.seed)
           url.searchParams.set('startEpoch',msg.player.start_epoch??15)
+          url.searchParams.set('endEpoch',config.endEpoch)
           url.searchParams.set('profile',msg.player.profile??'AoC')
           history.replaceState(null,'',url)
         }

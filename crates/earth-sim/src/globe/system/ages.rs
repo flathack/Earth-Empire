@@ -119,7 +119,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             let player = snapshot.players.get(usize::from(seat))?;
             if e.kind != EntityKind::TownCentre
                 || snapshot.version < 3
-                || player.epoch >= player.profile.last()
+                || player.epoch >= snapshot.end_epoch.unwrap_or_else(|| player.profile.last())
                 || queued & (1 << seat) != 0
                 || !(1..=age_ms(u32::from(player.epoch) + 1) / 500).contains(&job.ticks_left)
             {
@@ -178,7 +178,7 @@ impl System {
         let required = age_required(
             p.start_epoch?.into(),
             p.epoch.into(),
-            p.profile.last().into(),
+            self.end_epoch().into(),
             p.profile.expansion(),
         );
         if required == 0 {

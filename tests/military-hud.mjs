@@ -52,7 +52,7 @@ try{
       await page.mouse.down()
       await page.mouse.move(650,398,{steps:6})
       await page.mouse.up()
-      await page.getByRole('button',{name:title+' · 225 '+(de?'Holz':'Wood'),exact:true}).click()
+      await page.getByRole('button',{name:title+' · 225 '+(de?'Holz':'Wood')+' · 9 s',exact:true}).click()
       await page.mouse.click(280,399)
       const end=Date.now()+15000
       while(!site()){

@@ -67,7 +67,7 @@ async function run(profile,lang,epoch,unit,buildingHp){
     await page.mouse.down()
     await page.mouse.move(650,398,{steps:6})
     await page.mouse.up()
-    const build=page.getByRole('button',{name:name+' · 225 '+(de?'Holz':'Wood'),exact:true})
+    const build=page.getByRole('button',{name:name+' · 225 '+(de?'Holz':'Wood')+' · 9 s',exact:true})
     await build.waitFor()
     assert.match(await build.evaluate(b=>getComputedStyle(b,'::before').backgroundImage),/build-art\.svg/)
     await build.click()

@@ -53,6 +53,7 @@ struct Open {
     profile: Option<EpochProfile>,
     setup: Option<Setup>,
     world_limit: Option<u32>,
+    end_epoch: Option<u8>,
     #[serde(default)]
     solo: bool,
     join: Option<String>,
@@ -253,6 +254,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.shared_economy = p.snapshot.shared_economy;
     initial.limited_workplaces = p.snapshot.limited_workplaces;
     initial.continuous_gather = p.snapshot.continuous_gather;
+    initial.end_epoch = p.snapshot.end_epoch;
     initial.world_limit = p.snapshot.world_limit;
     initial.brisk_walk = p.snapshot.brisk_walk;
     initial.expedition_ai = p.snapshot.expedition_ai;
@@ -334,7 +336,7 @@ fn config_packet(
         "v": 1,
         "seed": game.seed(),
         "room": room,
-        "profile":game.players()[seat].profile,
+        "profile":game.players()[seat].profile,"endEpoch":game.end_epoch(),
         "bodies": game.bodies(),
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
@@ -866,6 +868,7 @@ pub async fn run(mut host: WebSocket) {
         profile,
         setup,
         world_limit,
+        end_epoch,
         solo,
         join,
         room,
@@ -892,7 +895,11 @@ pub async fn run(mut host: WebSocket) {
     }
     let profile = profile.unwrap_or_default();
     let epoch = epoch.unwrap_or(profile.last());
-    if !(1..=profile.last()).contains(&epoch) {
+    if end_epoch.is_some() && seed.is_none() {
+        return;
+    }
+    let last = end_epoch.unwrap_or(profile.last());
+    if !(1..=profile.last()).contains(&epoch) || !(epoch..=profile.last()).contains(&last) {
         return;
     }
     // Only the server chooses the resource layout for a new room.
@@ -1045,6 +1052,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|system| system.with_shared_sites(true))
         .and_then(|system| system.with_infantry(true))
         .and_then(|system| system.with_setup(setup))
+        .and_then(|s| s.with_end_epoch(last))
         .and_then(|s| s.with_world_limit(world_limit.unwrap_or_default()))
         .map(System::continuous_harvest)
         .map(|s| s.with_brisk_walk(crate::clock_mode() == 2))
@@ -1792,6 +1800,8 @@ mod tests {
         let dir = tempdir().unwrap();
         let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
         let mut game = System::standard(42, 2, 2, 2)
+            .unwrap()
+            .with_end_epoch(3)
             .unwrap()
             .with_world_limit(100)
             .unwrap()

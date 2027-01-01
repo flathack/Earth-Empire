@@ -1014,3 +1014,50 @@ fn shared_workplaces_reserve_return_trips_and_reject_whole_groups() {
     .unwrap();
     s.command(0, join).unwrap();
 }
+
+#[test]
+fn final_epoch_limits_orders_ai_saves_and_replay() {
+    use earth_sim::globe::system::EpochProfile;
+    for profile in [EpochProfile::Base, EpochProfile::Expansion] {
+        let original = System::with_profile(42, 2, 2, 2, 2048, profile).unwrap();
+        for invalid in [0, 1, profile.last() + 1] {
+            assert!(original.clone().with_end_epoch(invalid).is_none())
+        }
+        assert_eq!(
+            original
+                .clone()
+                .with_end_epoch(profile.last())
+                .unwrap()
+                .sim_hash(),
+            original.sim_hash()
+        );
+        let mut game = original.clone().with_end_epoch(3).unwrap();
+        assert_ne!(original.sim_hash(), game.sim_hash());
+        let mut log = vec![];
+        let initial = game.snapshot();
+        let town = own(&game, TownCentre);
+        build(&mut game, &mut log, Barracks);
+        let advance = Command::Advance { building_id: town };
+        order(&mut game, &mut log, advance.clone());
+        let mut invalid = game.snapshot();
+        invalid.end_epoch = Some(2);
+        assert!(System::restore(invalid).is_none());
+        for _ in 0..1800 {
+            game.step()
+        }
+        for p in game.players() {
+            assert_eq!(p.epoch, 3);
+            assert!(!p.space_flight);
+            assert!(game.advancement(p.seat).is_none());
+        }
+        let mut restored = System::restore(game.snapshot()).unwrap();
+        assert_eq!(
+            restored.command(0, advance),
+            Err(CommandError::AgeUnavailable)
+        );
+        assert_eq!(
+            replay(initial, &log, game.tick()).unwrap().snapshot(),
+            restored.snapshot()
+        );
+    }
+}
