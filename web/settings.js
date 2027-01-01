@@ -57,6 +57,7 @@ export function setupSettings(lobby, params) {
   function updateMap(){
     seed.disabled=mapType.value==='river'
     for(const field of [mapShape,terrainKind,mapSize]){
+      if(field===mapShape&&lobby.dataset.mode==='multi')continue
       field.disabled=mapType.value!=='generated'
       field.closest('label').hidden=field.disabled
     }
@@ -83,6 +84,7 @@ export function setupSettings(lobby, params) {
   // Both the native multiplayer form and solo's FormData use this hook.
   // Leave an empty field empty so the next submission draws a fresh seed.
   form.addEventListener('formdata',({formData})=>{
+    if(mapType.value!=='generated')formData.delete('mapShape')
     if(!civilizations.value)formData.delete('civilizations')
     if(params.has('lang'))formData.set('lang',language)
     if(seed.disabled){

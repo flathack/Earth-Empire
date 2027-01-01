@@ -36,7 +36,7 @@ try{
   await host.page.fill('[name=seed]','42')
   assert.equal(await host.page.locator('[name=mapShape]').isVisible(),true)
   assert.equal(await host.page.locator('[name=mapShape]').inputValue(),'rectangle')
-  assert.equal(await host.page.locator('[name=mapShape] option[value=globe]').isDisabled(),true)
+  assert.equal(await host.page.locator('[name=mapShape] option[value=globe]').isDisabled(),false)
   await host.page.click('#lobby [type=submit]')
   await host.page.locator('#waiting[open]').waitFor()
   await host.page.locator('#waiting-settings').filter({hasText:/Rechteckige Karte · Mittelmeer/}).waitFor()

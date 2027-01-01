@@ -103,7 +103,9 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 </section>
 <section hidden id="match">
   <a id="invite" target="_blank" rel="noopener"></a>
-  <p id="status"></p>
+  <button id="copy-invite" type="button" hidden></button>
+  <input id="manual-invite" readonly hidden>
+  <p id="status" role="status"></p>
   <div hidden id="controls">
     <div id="nextAge" hidden><p id="agePrice"></p><button id="advance"></button></div>
     <select id="orbit"></select>

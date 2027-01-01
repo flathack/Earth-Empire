@@ -1,0 +1,108 @@
+import {epochs} from './epochs.js'
+import {kernel,floatView} from './kernel.js'
+import {say,localized} from './locale.js'
+
+// Orthographic relief centred on the first camp. Use the same positions and
+// height function as the Rust server, including its 2048 m home planet.
+function preview(canvas,seed){
+  const radius=2048
+  const ptr=kernel.globe_camps(0,radius,seed,2)
+  if(!ptr)return false
+  const pose=floatView(ptr,6).slice()
+  const [a,b,c,u,v,w]=pose
+  const rx=v*c-w*b,ry=w*a-u*c,rz=u*b-v*a
+  const size=canvas.width,ctx=canvas.getContext('2d')
+  const image=ctx.createImageData(size,size),data=image.data
+  const heights=new Float32Array(size*size)
+  for(let j=0;j<size;j++){
+    const y=1-(2*j+1)/size
+    for(let i=0;i<size;i++){
+      const x=(2*i+1)/size-1,d=1-x*x-y*y
+      if(d<0)continue
+      const z=Math.sqrt(d),k=j*size+i
+      const lat=Math.abs(ry*x+v*y+b*z)
+      const h=kernel.globe_height(0,radius,seed,rx*x+u*y+a*z,ry*x+v*y+b*z,rz*x+w*y+c*z)
+      heights[k]=h
+      const slope=h>0?(heights[k-1]+(heights[k-size]||0)-2*h)*.033:0
+      const light=.38+.66*Math.max(0,.84*z-.42*x+.34*y)+Math.max(-.25,Math.min(.25,slope))
+      const frost=Math.min(1,Math.max(0,(h+lat**6*80-52)/15))
+      const color=h< -24?[15,50,78]:h<0?[25,126+h*3,135+h*2]:
+        h<2?[208,186,128]:h<24?[70+lat*56,113,70]:[151,130,91]
+      const rim=58*(1-z)**3
+      for(let n=0;n<3;n++)data[4*k+n]=(color[n]*(1-frost)+236*frost)*light+rim
+      data[4*k+3]=255
+    }
+  }
+  ctx.putImageData(image,0,0)
+  return true
+}
+
+export function globeLobby(lobby,submit){
+  const form=lobby.querySelector('form')
+  const {mapShape,seed,room,count,mapType}=form.elements
+  const label=mapShape.closest('label'),original=label.nextElementSibling
+  const globe=mapShape.querySelector('[value=globe]'),oldText=globe.textContent
+  const flat=form.querySelector('fieldset'),atlas=form.querySelector('#open-atlas')
+  const hostText=submit.textContent
+  const panel=form.querySelector('#planet-settings'),age=panel.querySelector('select')
+  const number=panel.querySelector('input'),canvas=panel.querySelector('canvas')
+  const note=panel.querySelector('output')
+  const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]
+  for(let i=1;i<=15;i++)age.add(new Option(i+' · '+say(epochs[i].de,epochs[i].en),i))
+  age.value='1'
+  let timer,last
+  function redraw(){
+    clearTimeout(timer)
+    const value=number.valueAsNumber
+    if(!number.validity.valid||last===value)return
+    const ok=preview(canvas,value)
+    number.setCustomValidity(ok?'':say('Startwert ohne Baufläche','No building sites at this seed'))
+    canvas.hidden=!ok
+    last=ok?value:null
+  }
+  function changed(){
+    number.setCustomValidity('')
+    clearTimeout(timer)
+    timer=setTimeout(redraw,180)
+  }
+  number.oninput=changed
+  panel.querySelector('button').onclick=()=>{number.value=random();changed();redraw()}
+  age.onchange=()=>{
+    note.textContent=age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
+      say('Deathmatch-Vorräte · Aufstieg bis Epoche XV','Deathmatch stock · Advance through age XV')
+  }
+  age.onchange()
+  function update(){
+    const active=lobby.dataset.mode==='multi'&&mapShape.value==='globe'
+    lobby.toggleAttribute('data-globe',active)
+    form.querySelector('#planet-rules').hidden=!active
+    panel.hidden=panel.disabled=!active
+    flat.hidden=flat.disabled=room.disabled=count.disabled=atlas.hidden=active
+    submit.textContent=active?say('Einladungslink erstellen','Create invitation link'):hostText
+    if(active){
+      if(!number.value)number.value=seed.value||random()
+      number.setCustomValidity('')
+      redraw()
+    }else clearTimeout(timer)
+  }
+  mapShape.addEventListener('change',update)
+  form.addEventListener('submit',event=>{
+    if(panel.disabled)return
+    event.preventDefault()
+    redraw()
+    if(number.reportValidity()){
+      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&startEpoch='+age.value+'#host'))
+    }
+  })
+  return mode=>{
+    const multi=mode==='multi'
+    if(multi)flat.before(label)
+    else original.before(label)
+    label.classList.toggle('shape-picker',multi)
+    globe.textContent=multi?say('Kugelplanet · 2 Spieler','Globe · 2 players'):oldText
+    globe.disabled=!multi
+    mapShape.value='rectangle'
+    label.hidden=mapShape.disabled=!multi&&mapType.value!=='generated'
+    update()
+  }
+}

@@ -37,7 +37,7 @@
 .menu-page #play,#lobby #solo,#lobby button[type=submit]{
   background:linear-gradient(#f2d89e,#c9a765);color:#182521;border-color:#ffe0a2;font-weight:650
 }
-.menu-page #play:hover:enabled,#lobby #solo:hover:enabled,#lobby button[type=submit]:hover:enabled{background:#ffe5af}
+.menu-page #play:hover:enabled,#lobby #solo:hover:enabled,#lobby button[type=submit]:hover:enabled{background:#ffe5af;color:#182521}
 .campaigns article,.editor #form-panel,#lobby{
   border:1px solid var(--brass);background:var(--panel);box-shadow:var(--trim),0 12px 36px #0006
 }
@@ -115,3 +115,17 @@
 #lobby[data-mode] .lobby-actions{margin-top:16px}
 #go-home{color:#f2d89e}
 @media(max-width:650px){#home{background-position:65% center;background-image:linear-gradient(90deg,#061419ee,#06141980),url('/valley.webp')}}
+#lobby .shape-picker{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:12px 20px;background:#ffffff06;border-bottom:1px solid #ab946852}
+#lobby .shape-picker select{width:auto;max-width:70%}
+#lobby[data-globe] .game-modes>:not(.lobby-actions,#planet-rules){display:none}
+#lobby #planet-rules{min-width:0}
+#lobby .planet-options{display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:20px}
+#lobby .planet-options canvas{width:100%;height:auto;border-radius:50%;box-shadow:0 0 28px #64bfe326,0 0 3px #aee4ff}
+#lobby .planet-options button{margin:6px 0 14px}
+#lobby .planet-options output{display:block;color:#e5c688;font-size:calc(13 * var(--unit));margin-top:8px}
+#lobby .planet-options>div{min-width:0}
+@media(max-width:560px){
+  #lobby .shape-picker{padding-inline:12px}
+  #lobby .planet-options{grid-template-columns:1fr;gap:10px}
+  #lobby .planet-options canvas{width:135px;justify-self:center}
+}

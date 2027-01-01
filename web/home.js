@@ -1,3 +1,4 @@
+import {globeLobby} from './globe-lobby.js'
 import {availableMatches} from './planet-sessions.js'
 import {localized,say} from './locale.js'
 
@@ -33,12 +34,14 @@ export function home(sound){
   form.elements.room.value='EE-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36)
   const join=form.querySelector('button[type=submit]')
   join.textContent=say('Raum öffnen oder beitreten','Host or join room')
+  const configureShape=globeLobby(lobby,join)
   form.addEventListener('submit',event=>{
     if(lobby.dataset.mode==='solo'){event.preventDefault();$('solo').click()}
   })
   for(const button of title.querySelectorAll('[data-mode]'))button.onclick=()=>{
     const mode=button.dataset.mode
     lobby.dataset.mode=mode
+    configureShape(mode)
     $('lobby-title').textContent=button.textContent
     lobby.showModal()
     lobby.scrollTop=0

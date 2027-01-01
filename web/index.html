@@ -257,7 +257,27 @@
       </div>
       <label class="team-option"><input name="revealMap" type="checkbox" value="1"><span data-en="Reveal terrain · Fog of war stays active">Gelände aufdecken · Kriegsnebel bleibt aktiv</span></label>
     </fieldset>
+    <fieldset id="planet-settings" hidden disabled>
+      <legend data-en="Globe match">Kugelpartie</legend>
+      <div class="planet-options">
+        <canvas width="288" height="288" role="img" aria-labelledby="planet-preview-label"></canvas>
+        <div>
+          <label><span id="planet-preview-label" data-en="Home planet · Seed">Heimatplanet · Startwert</span>
+            <input id="planet-seed" type="number" min="0" max="4294967295" step="1" required inputmode="numeric">
+          </label>
+          <button type="button" data-en="New seed">Neuer Startwert</button>
+          <label><span data-en="Starting age">Startepoche</span><select id="planet-age"></select></label>
+          <output></output>
+        </div>
+      </div>
+    </fieldset>
     <div class="game-modes">
+      <section id="planet-rules" hidden>
+        <h3 data-en="Two players · Three worlds">Zwei Spieler · Drei Welten</h3>
+        <p data-en="Build your settlement on the home planet. In the Space Age, travel to the moon and a second planet.">Baue deine Siedlung auf dem Heimatplaneten auf. Im Weltraumzeitalter erreichst du den Mond und einen zweiten Planeten.</p>
+        <p data-en="This mode uses a tactical map. Both planets have a radius of 2,048 m. The moon has a radius of 384 m.">Dieser Modus nutzt eine taktische Karte. Beide Planeten haben einen Radius von 2.048 m, der Mond von 384 m.</p>
+        <p data-en="Share the one-use link within five minutes. The match starts when the second player joins.">Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.</p>
+      </section>
       <fieldset id="solo-peoples">
         <legend data-en="Single player">Einzelspieler</legend>
         <label class="difficulty-option"><span data-en="Civilizations">Völkerwahl</span>

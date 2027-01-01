@@ -7,11 +7,13 @@ const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({t,names,joinKey,matchRoom,focus}){
+export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
-  $('startAge').value='15'
+  const first=new URLSearchParams(location.search).get('startEpoch')
+  const validAge=/^([1-9]|1[0-5])$/.test(first)
+  $('startAge').value=validAge?first:'15'
   const kinds={
     Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
@@ -20,7 +22,8 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
   }
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
   $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value})}
-  if(joinKey)connect({join:joinKey})
+  if(hosting&&validAge)$('duel').click()
+  else if(joinKey)connect({join:joinKey})
   else if(matchRoom){
     const saved=readSession(matchRoom)
     if(saved)connect({room:saved.room,token:saved.token})
@@ -31,6 +34,29 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
     $('match').hidden=false
     $('title').textContent=t('Kugelpartie','Globe match')
     $('intro').textContent=t('Bei Trennung neu laden.','Reload to reconnect.')
+    const copy=$('copy-invite'),manual=$('manual-invite'),invite=$('invite')
+    function clearInvitation(){
+      invite.removeAttribute('href')
+      invite.hidden=copy.hidden=manual.hidden=true
+      manual.value=''
+    }
+    clearInvitation()
+    copy.textContent=t('Link kopieren','Copy link')
+    manual.setAttribute('aria-label',t('Einladungslink','Invitation link'))
+    copy.onclick=async()=>{
+      const link=invite.href
+      try{
+        await navigator.clipboard.writeText(link)
+        if(invite.href===link)copy.textContent=t('Kopiert','Copied')
+      }catch{
+        if(invite.href!==link)return
+        manual.hidden=false
+        manual.value=link
+        manual.select()
+        $('status').textContent=t('Markierten Link kopieren und innerhalb von fünf Minuten teilen.',
+          'Copy the selected link and share it within five minutes.')
+      }
+    }
     $('matchHome').textContent=t('Hauptmenü','Main menu')
     $('matchHome').href='/?lang='+document.documentElement.lang
     $('exitMatch').textContent=t('Partie verlassen','Leave match')
@@ -233,7 +259,13 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data)
       if(msg.invite){
-        $('invite').href=location.href.split('#')[0]+'#join='+msg.invite
+        const url=new URL(location.href)
+        url.searchParams.set('seed',open.seed)
+        url.searchParams.set('startEpoch',open.epoch)
+        url.hash='join='+msg.invite
+        invite.href=url.href
+        invite.hidden=copy.hidden=false
+        $('intro').textContent=epochName(open.epoch)+t(' · Startwert ',' · Seed ')+open.seed
         $('invite').textContent=t('Einladungslink für Spieler 2','Invite link for player 2')
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
@@ -246,8 +278,7 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
           }
           history.replaceState(null,'',location.pathname+location.search+'#match='+msg.room)
         }
-        $('invite').removeAttribute('href')
-        $('invite').hidden=true
+        clearInvitation()
         $('reconnectMatch').hidden=true
         if(!readSession(activeRoom))$('notice').textContent=t('Zugang konnte in diesem Tab nicht gespeichert werden.','Unable to store seat access in this tab.')
         else if(msg.reconnected)$('notice').textContent=t('Wiederverbunden.','Reconnected.')
@@ -256,7 +287,17 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
           `Gespeichert · Takt ${msg.tick} · Replay ${msg.replay_orders}`,
           `Saved · tick ${msg.tick} · replay ${msg.replay_orders}`)
       }else if(msg.rejected)$('notice').textContent=t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
-      else{frame=msg;$('controls').hidden=false;render()}
+      else{
+        if(!frame&&activeRoom){
+          const url=new URL(location.href)
+          url.searchParams.set('seed',config.seed)
+          url.searchParams.set('startEpoch',msg.player.start_epoch??15)
+          history.replaceState(null,'',url)
+        }
+        frame=msg
+        $('controls').hidden=false
+        render()
+      }
     }
     socket.onclose=()=>{
       if(!finished){
@@ -265,7 +306,8 @@ export function setupMatch({t,names,joinKey,matchRoom,focus}){
           :t('Verbindung beendet oder Einladung ungültig.','Disconnected or invalid invitation.')
         $('reconnectMatch').hidden=!(activeRoom&&activeToken)
       }
-      $('invite').hidden=$('controls').hidden=true
+      clearInvitation()
+      $('controls').hidden=true
     }
   }
 }
