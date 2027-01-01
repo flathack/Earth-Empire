@@ -10,7 +10,7 @@ try{
   for(const p of [host,guest])p.on('pageerror',e=>errors.push(e.message))
   await host.goto(base+'/?lang=de')
   await host.click('#home [data-mode=multi]')
-  await host.selectOption('[name=mapShape]','globe')
+  assert.equal(await host.inputValue('[name=mapShape]'),'globe')
   await host.selectOption('#planet-age','15')
   await host.selectOption('#planet-profile','EE')
   assert.equal(await host.inputValue('#planet-age'),'14')

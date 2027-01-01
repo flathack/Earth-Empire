@@ -3,6 +3,8 @@ export function mapDrafts(form,planetSeed,radius,age,planetProfile){
   const {mapType,mapShape,seed,terrainKind,mapSize,profile,startEpoch,endEpoch}=form.elements
   const fields={mapType,terrainKind,mapSize,profile,startEpoch,endEpoch,mapShape,radius,planetProfile,age}
   const defaults=Object.fromEntries(Object.entries(fields).map(([name,node])=>[name,node.value]))
+  // This is a new-match preference only. Legacy game data stays rectangular.
+  defaults.mapShape='globe'
   const drafts=new Map()
   const key=mode=>'earth.maps.v1.'+mode
   let mode,draft
