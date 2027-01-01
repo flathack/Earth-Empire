@@ -6,11 +6,15 @@
 
 Wähle **Einzelspieler → Kartenform → Kugelplanet · gegen KI**. Lege Startwert und Startepoche fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.
 
-Der Computer bildet in seinen Siedlungen Verteidiger aus und schickt freie Soldaten gegen sichtbare Gegner in der Nähe. In neuen Partien ab Startepoche I bis XIV sammelt die KI auf der Heimatwelt Nahrung, Gold und Eisen. Bei Holzmangel schickt sie Bürger zum Holzfällen. Sie ersetzt verlorene Arbeiter, errichtet Kasernen im Sichtbereich ihrer Gebäude und bezahlt jeden Aufstieg aus ihren Vorräten. Sie besiedelt noch keine weiteren Himmelskörper. Die Schwierigkeitsstufen der rechteckigen Karten gelten hier noch nicht.
+Der Computer bildet in seinen Siedlungen Verteidiger aus und schickt freie Soldaten gegen sichtbare Gegner in der Nähe. In neuen Partien ab Startepoche I bis XIV sammelt die KI auf der Heimatwelt Nahrung, Gold und Eisen. Bei Holzmangel schickt sie Bürger zum Holzfällen. Sie ersetzt verlorene Arbeiter, errichtet Kasernen im Sichtbereich ihrer Gebäude und bezahlt jeden Aufstieg aus ihren Vorräten. In XV kann die KI auf dem Mond siedeln, auch beim Direktstart. Den zweiten Planeten besiedelt sie noch nicht. Die Schwierigkeitsstufen der rechteckigen Karten gelten hier noch nicht.
 
 Der Server akzeptiert beim Erstellen einer Partie auf `/planet-match` zusätzlich `"solo":true`, etwa `{"v":1,"seed":42,"epoch":14,"solo":true}`. Der Mensch steuert Sitz 0. Der Server versieht Sitz 1 im Speicherstand mit der KI-Maske 2 und lässt für diesen Sitz keine Verbindung oder externen Replay-Befehle zu. Die Simulation erzeugt KI-Aktionen beim Wiedergeben erneut. Bestehende Duelle behalten die Maske 0.
 
 **Kompatibilität und Test** (#604). Neue Solo-Partien mit Aufstiegen verwenden Simulationsversion 5. Frühere Spielstände, Duelle und der Direktstart in XV behalten ihre Regeln. Mit `cargo test -p earth-sim --lib economy_ai -- --nocapture` laufen die Startwerte 42, 7 und 123 ab I, X und XIV bis XV gegen einen passiven menschlichen Sitz. Der Test vergleicht den Endzustand mit dem Replay und einer während der Forschung gespeicherten Partie. Separate Fälle prüfen Sicht, Ersatzarbeiter, Holzmangel und die alte KI.
+
+**Mondexpedition** (#605). Die KI reserviert Material für Startrampe, Flug und Siedlung. Sie sucht einen freien Bauplatz im Sichtbereich ihrer Heimatgebäude. Ein Bürger und ein Soldat müssen die Rampe erreichen, bevor die Expedition startet. Mindestens zwei Soldaten bleiben beim Start auf dem Heimatplaneten. Auf dem Mond prüft der Bürger Bauplätze in Sichtweite. Geht er vor der Gründung verloren, kann die KI mit verfügbaren Ressourcen eine Ersatzcrew entsenden.
+
+Neue Solo-Spielstände speichern die Regel als `expedition_ai`. Fehlt sie, bleibt das bisherige Verhalten auch beim Replay erhalten. `cargo test -p earth-sim --lib expedition_ai -- --nocapture` prüft Direktstart XV, Aufstieg ab I und XIV, eine blockierte Baufläche, Verlust des ersten Siedlers und Laden während des Fluges.
 
 ## Kugelpartie zu zweit
 

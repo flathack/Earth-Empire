@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod ages;
 mod arrivals;
 mod economy_ai;
+mod expedition_ai;
 mod formations;
 mod pursuit;
 mod work;
@@ -447,6 +448,8 @@ pub struct SystemSnapshot {
     pub version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation: Option<u8>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expedition_ai: bool,
     pub seed: u32,
     pub tick: u64,
     pub next_entity_id: u32,
@@ -462,6 +465,7 @@ pub struct SystemSnapshot {
 pub struct System {
     version: u32,
     navigation: Option<u8>,
+    expedition_ai: bool,
     seed: u32,
     tick: u64,
     next_entity_id: u32,
@@ -584,6 +588,7 @@ impl System {
 
         let mut system = Self {
             navigation: Some(5),
+            expedition_ai: ai_mask != 0,
             version: if epoch == 15 {
                 2
             } else if ai_mask != 0 {
@@ -653,6 +658,7 @@ impl System {
         SystemSnapshot {
             version: self.version,
             navigation: self.navigation,
+            expedition_ai: self.expedition_ai,
             seed: self.seed,
             tick: self.tick,
             next_entity_id: self.next_entity_id,
@@ -803,6 +809,7 @@ impl System {
         Some(Self {
             version: snapshot.version,
             navigation: snapshot.navigation,
+            expedition_ai: snapshot.expedition_ai,
             seed: snapshot.seed,
             tick: snapshot.tick,
             next_entity_id: snapshot.next_entity_id,
@@ -1617,6 +1624,9 @@ impl System {
             if self.version >= 5 {
                 self.manage_home(seat);
             }
+            if self.expedition_ai && self.players[seat as usize].space_flight {
+                self.settle_moon(seat);
+            }
             // 1. Produce defenders on every body where this AI owns a TownCentre.
             let towns: Vec<(u32, u32)> = self
                 .entities
@@ -1956,6 +1966,9 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if self.expedition_ai {
+            mix_u64(0x4d4f4f4e);
+        }
         if let Some(revision) = self.navigation {
             mix_u64(u64::from(revision));
         }

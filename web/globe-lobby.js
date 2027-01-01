@@ -106,8 +106,8 @@ export function globeLobby(lobby,submit){
     rules.querySelector('p:last-child').textContent=multi?
       say('Teile den einmaligen Link innerhalb von fünf Minuten. Die Partie beginnt beim Beitritt des zweiten Spielers.',
         'Share the one-use link within five minutes. The match starts when the second player joins.'):
-      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. Sie gründet noch keine Kolonien.',
-        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. It does not yet establish colonies.')
+      say('Die KI bildet Verteidiger aus. Bei Start in I–XIV sammelt sie Rohstoffe, baut Kasernen und erforscht neue Epochen. In XV schickt sie eine Expedition zum Mond.',
+        'The AI trains defenders. When starting in I–XIV, it gathers resources, builds barracks and advances through the ages. In XV it sends an expedition to the Moon.')
     globe.disabled=false
     mapShape.value='rectangle'
     label.hidden=mapShape.disabled=false

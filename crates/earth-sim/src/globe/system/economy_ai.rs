@@ -115,7 +115,7 @@ impl System {
         }
     }
 
-    fn assign_harvest(
+    pub(super) fn assign_harvest(
         &mut self,
         seat: u8,
         unit_id: u32,

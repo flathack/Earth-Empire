@@ -229,6 +229,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         .snapshot();
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
+    initial.expedition_ai = p.snapshot.expedition_ai;
     let mut exploration = Exploration::default();
     let replayed = replay_observed(initial, &p.replay, game.tick(), |state| {
         exploration.observe(state)
