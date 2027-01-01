@@ -170,7 +170,7 @@ impl System {
             }
             let path = self.route_within_range(index, res.up, GATHER_RANGE)?;
             let plan = if worker.carry > 0 && (self.version >= 3 || self.navigation >= Some(2)) {
-                self.depot_plan(index)?
+                self.depot_plan(index, None)?
             } else {
                 (EntityOrder::Gather { resource_id }, path)
             };
@@ -190,14 +190,57 @@ impl System {
         Ok(())
     }
 
+    pub(super) fn deliver(
+        &mut self,
+        player: u8,
+        ids: &[u32],
+        body: u32,
+        depot: Option<u32>,
+    ) -> Result<(), CommandError> {
+        if self.navigation < Some(5) || !(1..=self.formation_limit()).contains(&ids.len()) {
+            return Err(CommandError::InvalidUnit);
+        }
+        let indices = self.mobile_indices(player, ids, body)?;
+        let mut plans = Vec::new();
+        for index in indices {
+            let worker = &self.entities[index];
+            // Empty hands may be part of a mixed selection, or the worker
+            // may have completed a delivery since the client's last frame.
+            if worker.kind != EntityKind::Villager || worker.carry == 0 {
+                continue;
+            }
+            let (order, path) = self.depot_plan(index, depot)?;
+            plans.push((index, order, path));
+        }
+        if plans.is_empty() {
+            return Err(CommandError::InvalidUnit);
+        }
+        for (index, order, path) in plans {
+            self.release_site(index);
+            let worker = &mut self.entities[index];
+            // Entity IDs start at one. Zero means no follow-up harvest,
+            // including after save/load or rerouting around a lost depot.
+            if let Some((_, next)) = &mut worker.cargo {
+                *next = 0;
+            }
+            worker.order = order;
+            worker.waypoints = path;
+        }
+        Ok(())
+    }
+
     pub(super) fn send_to_depot(&mut self, index: usize) -> Result<(), CommandError> {
-        let (order, path) = self.depot_plan(index)?;
+        let (order, path) = self.depot_plan(index, None)?;
         self.entities[index].order = order;
         self.entities[index].waypoints = path;
         Ok(())
     }
 
-    fn depot_plan(&self, index: usize) -> Result<(EntityOrder, Vec<Vector>), CommandError> {
+    fn depot_plan(
+        &self,
+        index: usize,
+        depot: Option<u32>,
+    ) -> Result<(EntityOrder, Vec<Vector>), CommandError> {
         let worker = &self.entities[index];
         let owner = worker.owner.ok_or(CommandError::NotOwned)?;
         let body = self.body(worker.body_id).ok_or(CommandError::UnknownBody)?;
@@ -207,6 +250,7 @@ impl System {
             .iter()
             .filter(|e| {
                 e.owner == Some(owner)
+                    && depot.is_none_or(|id| e.id == id)
                     && e.kind == EntityKind::TownCentre
                     && e.body_id == worker.body_id
                     && e.hp > 0

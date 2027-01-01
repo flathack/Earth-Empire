@@ -352,6 +352,11 @@ pub enum Command {
     SetCamera {
         body_id: u32,
     },
+    Deliver {
+        unit_ids: Vec<u32>,
+        body_id: u32,
+        depot_id: Option<u32>,
+    },
     Stop {
         unit_ids: Vec<u32>,
         body_id: u32,
@@ -1193,6 +1198,11 @@ impl System {
                 self.entities[idx].order = order;
                 Ok(())
             }
+            Command::Deliver {
+                unit_ids,
+                body_id,
+                depot_id,
+            } => self.deliver(player, &unit_ids, body_id, depot_id),
             Command::Stop { unit_ids, body_id } => self.stop_units(player, &unit_ids, body_id),
             Command::MoveGroup {
                 unit_ids,

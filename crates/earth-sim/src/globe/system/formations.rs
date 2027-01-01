@@ -15,7 +15,7 @@ impl System {
         self.navigation >= Some(5)
     }
 
-    fn mobile_indices(
+    pub(super) fn mobile_indices(
         &self,
         player: u8,
         ids: &[u32],

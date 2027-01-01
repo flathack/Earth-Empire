@@ -5,7 +5,7 @@ import {launch} from '../tools/bench/launch.js'
 
 const browser=await launch(process.env.GPU?'hardware':'software')
 const base=process.env.EARTH_URL??'http://127.0.0.1:8080'
-const errors=[],orders=[]
+const errors=[],orders=[],deliveries=[]
 const selected='#contacts .selected'
 async function client(url){
   const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:process.env.GPU?1:0.375})
@@ -13,7 +13,8 @@ async function client(url){
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',ws=>{
     ws.on('framesent',({payload})=>{
-      const group=JSON.parse(payload).GatherGroup
+      const {GatherGroup:group,Deliver}=JSON.parse(payload)
+      if(Deliver)deliveries.push(Deliver)
       if(group)orders.push(group)
     })
   })
@@ -100,6 +101,29 @@ try{
   assert.equal(orders.length,2)
   assert.equal(orders[1].resource_id,source.id)
   await a.waitForFunction(before=>frameData.player.stock.wood>before,wood,{timeout:45000})
+  // Stop mid-trip so even a slow software renderer has time to inspect cargo.
+  await Promise.all([a,b].map(page=>page.waitForFunction(()=>{
+    if(!frameData.entities.some(row=>row.carry>0))return false
+    document.querySelector('#stopUnits').click()
+    return true
+  },null,{polling:25,timeout:45000})))
+  for(const [seat,page] of [a,b].entries()){
+    await page.waitForSelector('#stopUnits:disabled')
+    const {amount,ids,stock,town}=await page.evaluate(()=>{
+      const cargo=frameData.entities.filter(row=>row.carry>0)
+      return {amount:cargo.reduce((sum,row)=>sum+row.carry,0),ids:cargo.map(row=>row.id),
+        stock:frameData.player.stock.wood,town:frameData.entities.find(row=>row.kind==='TownCentre').id}
+    })
+    assert.ok(amount>0)
+    assert.equal(await page.innerText('#cargoSummary'),seat?'Cargo · '+amount+' wood':'Ladung · '+amount+' Holz')
+    if(!seat)await page.selectOption('#depot',String(town))
+    if(process.env.GPU)await page.screenshot({path:'build/planet-atlas/delivery-'+seat+'.jpg'})
+    await page.click('#deliver')
+    await page.waitForFunction(expected=>frameData.player.stock.wood===expected,stock+amount,{timeout:45000})
+    assert.deepEqual(deliveries[seat],{unit_ids:ids,body_id:0,depot_id:seat?null:town})
+    assert.ok(await page.isHidden('#cargo'))
+    assert.ok(await page.evaluate(ids=>ids.every(id=>frameData.entities.find(e=>e.id===id).order==='Idle'),ids))
+  }
   for(const page of [a,b])assert.equal(await page.evaluate(()=>!!window.rejected),false)
   assert.deepEqual(errors,[])
   console.log('Gathering on globe and map, mixed selection and delivery passed')

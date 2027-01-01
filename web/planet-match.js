@@ -265,6 +265,43 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         updateBoarding()
       }
     }
+    const cargo=$('cargo'),depot=$('depot'),deliver=$('deliver')
+    depot.ariaLabel=t('Ablieferungsort','Delivery destination')
+    deliver.textContent=t('Abliefern','Deliver')
+    deliver.title=t('Einmal abliefern und dort warten','Deliver once and wait there')
+    let depotKey
+    const loaded=units=>units.filter(row=>row.kind==='Villager'&&row.carry>0&&
+      (row.id===selected||extra.has(row.id)))
+    function showCargo(units){
+      const workers=loaded(units)
+      cargo.hidden=!config.canStop||!workers.length
+      if(cargo.hidden)return
+      const amounts=new Map()
+      for(const row of workers)amounts.set(row.material,(amounts.get(row.material)??0)+row.carry)
+      const summary=t('Ladung · ','Cargo · ')+[...amounts].map(([key,n])=>n+' '+materials[key]).join(' + ')
+      if($('cargoSummary').textContent!==summary)$('cargoSummary').textContent=summary
+      const towns=units.filter(row=>row.kind==='TownCentre')
+      const key=body.id+':'+towns.map(row=>row.id).join(',')
+      if(key!==depotKey){
+        const previous=depot.value
+        depotKey=key
+        depot.replaceChildren(new Option(towns.length?t('Nächste erreichbare','Nearest reachable'):
+          t('Keine Siedlung','No town centre'),''),...towns.map(row=>new Option(kinds.TownCentre+' · '+row.id,row.id)))
+        if(towns.some(row=>String(row.id)===previous))depot.value=previous
+        depot.disabled=deliver.disabled=!towns.length
+      }
+    }
+    deliver.onclick=()=>{
+      if(finished||cargo.hidden||deliver.disabled)return
+      const unit_ids=loaded(own()).map(row=>row.id)
+      if(!unit_ids.length)return
+      $('notice').textContent=''
+      send({Deliver:{unit_ids,body_id:body.id,depot_id:depot.value?Number(depot.value):null}})
+      if(!extra.size){
+        $('action').value='move'
+        updateBoarding()
+      }
+    }
     const cancelBuild=$('cancelBuild')
     cancelBuild.textContent=t('Bau abbrechen','Cancel construction')
     cancelBuild.onclick=()=>{
@@ -570,6 +607,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
       updateBoarding()
       construction(e)
+      showCargo(units)
       stop.hidden=!config.canStop||!mobile(e)
       stop.disabled=stop.hidden||!units.some(row=>(row.id===selected||extra.has(row.id))&&row.order!=='Idle')
       const vision=remember(frame.entities,body,frame.explored)

@@ -371,6 +371,16 @@ fn view(game: &System, seat: u8) -> Value {
                 }
                 row["queue"] = json!(e.queue);
                 row["carry"] = json!(e.carry);
+                if e.carry > 0 {
+                    row["material"] = json!(match e.cargo.map(|c| c.0) {
+                        Some(EntityKind::Tree) => "wood",
+                        Some(EntityKind::Berries) => "food",
+                        Some(EntityKind::Gold) => "gold",
+                        Some(EntityKind::Stone) => "stone",
+                        None if e.carry_wood => "wood",
+                        _ => "iron",
+                    });
+                }
                 if let Some(refund) = game.construction_refund(e)
                     && let EntityOrder::FoundBuilding { kind, .. } = e.order
                 {
@@ -443,6 +453,16 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         |id: &u32| ids.contains(id) && game.entity(*id).is_some_and(|e| e.owner == Some(seat));
     let allowed = match &cmd {
         Command::SetCamera { .. } | Command::Resign => true,
+        Command::Deliver {
+            unit_ids,
+            body_id,
+            depot_id,
+        } => {
+            *body_id == body
+                && depot_id.as_ref().is_none_or(own)
+                && unit_ids.len() <= game.formation_limit()
+                && unit_ids.iter().all(own)
+        }
         Command::Stop { unit_ids, body_id }
         | Command::MoveGroup {
             unit_ids, body_id, ..
@@ -1203,6 +1223,63 @@ mod tests {
             )
             .unwrap();
         }
+    }
+
+    #[test]
+    fn delivery_keeps_material_private_and_checks_target_and_view() {
+        let mut initial = System::standard(42, 2, 0, 14).unwrap().snapshot();
+        let town = initial
+            .entities
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::TownCentre)
+            .unwrap()
+            .clone();
+        let worker = initial
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+            .unwrap();
+        let id = worker.id;
+        worker.carry = 4;
+        worker.cargo = Some((EntityKind::Gold, 0));
+        worker.carry_wood = false;
+        worker.up = town.up;
+        worker.forward = town.forward;
+        let other = initial
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(1) && e.kind == EntityKind::TownCentre)
+            .unwrap();
+        other.up = town.up;
+        other.forward = town.forward;
+        let foreign = other.id;
+        let mut game = System::restore(initial).unwrap();
+        let row = |seat| {
+            view(&game, seat)["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["id"] == id)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(row(0)["material"], "gold");
+        assert!(row(1).get("material").is_none());
+        assert!(row(1).get("carry").is_none());
+        let deliver = |depot_id| Command::Deliver {
+            unit_ids: vec![id],
+            body_id: 0,
+            depot_id: Some(depot_id),
+        };
+        assert!(!submit(&mut game, 0, deliver(foreign)));
+        assert!(!submit(&mut game, 1, deliver(foreign)));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 1 }));
+        assert!(!submit(&mut game, 0, deliver(town.id)));
+        assert!(submit(&mut game, 0, Command::SetCamera { body_id: 0 }));
+        assert!(submit(&mut game, 0, deliver(town.id)));
+        let gold = game.players()[0].stock.gold;
+        game.step();
+        assert_eq!(game.players()[0].stock.gold, gold + 4);
     }
 
     #[test]

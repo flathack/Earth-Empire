@@ -1127,3 +1127,108 @@ fn stop_group_is_atomic_and_refunds_the_builder_once() {
         );
     }
 }
+
+#[test]
+fn one_off_delivery_respects_destination_and_never_resumes_after_reload() {
+    let (game, first, cmd, end) = logging_site(false);
+    let Command::Gather { resource_id, .. } = cmd else {
+        unreachable!()
+    };
+    let (_, _, start, _, island) = coast(EntityKind::Villager);
+    let game = foundation(&game, 0, EntityKind::TownCentre, island);
+    let blocked = game.entities().last().unwrap().id;
+    let game = foundation(&game, 1, EntityKind::TownCentre, end.advance(30.).unwrap());
+    let foreign = game.entities().last().unwrap().id;
+    let home = game
+        .entities()
+        .iter()
+        .find(|e| {
+            e.owner == Some(0)
+                && e.body_id == 1
+                && e.kind == EntityKind::TownCentre
+                && e.id != blocked
+        })
+        .unwrap()
+        .id;
+    let mut snap = game.snapshot();
+    let mut ids = Vec::new();
+    for (i, e) in snap
+        .entities
+        .iter_mut()
+        .filter(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+        .take(3)
+        .enumerate()
+    {
+        ids.push(e.id);
+        let pose = if i == 0 { end } else { start };
+        e.up = pose.up();
+        e.forward = pose.forward();
+        e.body_id = 1;
+        if i < 2 {
+            e.carry = 3 + i as u32;
+            e.carry_wood = i == 0;
+            e.cargo = Some((
+                if i == 0 {
+                    EntityKind::Tree
+                } else {
+                    EntityKind::Gold
+                },
+                resource_id,
+            ));
+        }
+    }
+    assert_eq!(ids[0], first);
+    let mut game = System::restore(snap).unwrap();
+    game.command(0, go(ids[2], end)).unwrap();
+    let initial = game.snapshot();
+    let deliver = |depot_id| Command::Deliver {
+        unit_ids: ids.clone(),
+        body_id: 1,
+        depot_id,
+    };
+    for depot in [foreign, blocked, resource_id, u32::MAX] {
+        assert!(game.command(0, deliver(Some(depot))).is_err());
+        assert_eq!(game.snapshot(), initial);
+    }
+    for target in [None, Some(home)] {
+        let mut game = System::restore(initial.clone()).unwrap();
+        let command = deliver(target);
+        game.command(0, command.clone()).unwrap();
+        assert_eq!(
+            game.entity(first).unwrap().order,
+            EntityOrder::ReturnResource { depot_id: home }
+        );
+        assert!(!game.entity(first).unwrap().waypoints.is_empty());
+        assert!(matches!(
+            game.entity(ids[2]).unwrap().order,
+            EntityOrder::MoveTo { .. }
+        ));
+        game = System::from_json(&game.to_json().unwrap()).unwrap();
+        for _ in 0..2500 {
+            game.step();
+            if game.entity(first).unwrap().order == EntityOrder::Idle {
+                break;
+            }
+        }
+        let stock = game.players()[0].stock;
+        assert_eq!(stock.wood, initial.players[0].stock.wood + 3);
+        assert_eq!(stock.gold, initial.players[0].stock.gold + 4);
+        for &id in &ids[..2] {
+            let worker = game.entity(id).unwrap();
+            assert_eq!(worker.order, EntityOrder::Idle);
+            assert_eq!(worker.cargo, None);
+        }
+        assert!(game.command(0, deliver(target)).is_err());
+        let log = [RecordedCommand {
+            tick: 0,
+            player: 0,
+            command,
+        }];
+        assert_eq!(
+            game.snapshot(),
+            replay(initial.clone(), &log, game.tick())
+                .unwrap()
+                .snapshot()
+        );
+    }
+}
