@@ -125,8 +125,8 @@ try{
   await a.screenshot({path:dir+'/globe-gather.jpg'})
   await a.selectOption('#action','Launchpad')
   await a.mouse.click(x-map.height*.18,y-map.height*.16)
-  const pad=a.locator('#contacts [data-kind=Launchpad]')
-  await a.waitForSelector('#contacts .modelled[data-kind=Launchpad]')
+  const pad=a.locator('#contacts [data-kind=Launchpad][data-contact]')
+  await a.waitForSelector('#contacts .modelled[data-kind=Launchpad][data-contact]')
   assert.ok(orders.at(-1).FoundBuilding)
   const {target_up,target_forward}=orders.at(-1).FoundBuilding
   assert.ok(Math.abs(target_up.reduce((sum,n,i)=>sum+n*target_forward[i],0))<1e-8)
@@ -157,6 +157,7 @@ try{
   await b.selectOption('#orbit','1')
   await b.waitForSelector('#contacts span',{state:'detached'})
   assert.ok(await a.locator('#contacts .selected').isVisible())
+  await b.waitForSelector('#world[data-rendered-body="1"]')
   assert.ok(await litFraction(b)<.025,'empty moon must be dark')
   assert.ok(await b.locator('#localMap').evaluate(el=>{
     const pixels=el.getContext('2d').getImageData(0,0,600,600).data
@@ -166,6 +167,7 @@ try{
   assert.ok(await litFraction(a)>.1,'other seat keeps its own vision')
   await b.selectOption('#orbit','0')
   await b.waitForSelector('#contacts .selected')
+  await b.waitForSelector('#world[data-rendered-body="0"]')
   assert.ok(await litFraction(b)>.1)
   assert.ok(await local.evaluate((el,g)=>{
     const pixels=el.getContext('2d').getImageData(0,0,600,600).data

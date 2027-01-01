@@ -1,3 +1,4 @@
+import {terrainBand} from './globe-band.js'
 import {surfaceModels} from "./globe-models.js"
 import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
@@ -145,7 +146,12 @@ const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,
 const vision=globeVision(renderer,camera,sphere)
 // Camera gestures, visibility changes and animation all submit through
 // one queue. Retain the newest scene while a software frame is in flight.
-let pending=0,fence,dirtyVision=false
+let pending=0,fence,submittedAt,dirtyVision=false
+function renderWorld(){
+  renderer.render(scene,camera)
+  // Contact labels can switch bodies before the software queue paints.
+  if(canvas.dataset.renderedBody!==String(id))canvas.dataset.renderedBody=id
+}
 function flush(){
   pending=0
   if(fence){
@@ -155,14 +161,22 @@ function flush(){
     }
     context.deleteSync(fence)
     fence=null
+    // A slow software frame can monopolise the compositor. Leave a paint
+    // opportunity for HUD changes and input before starting another draw.
+    const elapsed=performance.now()-submittedAt
+    if(elapsed>100){
+      pending=setTimeout(()=>{pending=requestAnimationFrame(flush)},Math.min(250,elapsed/2))
+      return
+    }
   }
+  submittedAt=performance.now()
   if(dirtyVision)vision.render()
   dirtyVision=false
-  renderer.render(scene,camera)
+  renderWorld()
   fence=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0)
 }
 function submit(){
-  if(!software||$('match').hidden)return renderer.render(scene,camera)
+  if(!software||$('match').hidden)return renderWorld()
   if(!pending)pending=requestAnimationFrame(flush)
 }
 const draw=()=>{
@@ -174,6 +188,7 @@ const draw=()=>{
   camera.near=$('match').hidden?.01:.001
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
+  if(software)terrainBand(sphere.geometry,camera.position.clone().applyQuaternion(sphere.quaternion.clone().invert()))
   if(software&&!$('match').hidden)dirtyVision=true
   else vision.render()
   contacts.update()
@@ -440,7 +455,7 @@ canvas.onkeydown=e=>{
   e.preventDefault()
 }
 new ResizeObserver(resize).observe(canvas)
-setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
+setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward,metres){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed
