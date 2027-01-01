@@ -1,15 +1,16 @@
+import {paintFog,side} from './round-fog.js'
 import * as T from 'three'
 
 // Both views consume the same server mask. No local reconstruction of hidden units.
 export function fog(){
-  const data=new Uint8Array(10000).fill(255)
-  const texture=new T.DataTexture(data,100,100,T.RedFormat)
+  const data=new Uint8Array(side*side).fill(255)
+  const texture=new T.DataTexture(data,side,side,T.RedFormat)
   texture.magFilter=texture.minFilter=T.LinearFilter
   texture.needsUpdate=true
   const chart=document.createElement('canvas')
-  chart.width=chart.height=100
-  const ctx=chart.getContext('2d'), pixels=ctx.createImageData(100,100)
-  let previous
+  chart.width=chart.height=side
+  const ctx=chart.getContext('2d'), pixels=ctx.createImageData(side,side)
+  let previous,last=[]
   const materials=new WeakSet(),scale={value:.01},edge={value:0}
   function apply(root){
     root.traverse(node=>{
@@ -50,14 +51,12 @@ export function fog(){
       }
     })
   }
-  function update(mask){
-    if(!mask||mask===previous)return
+  function update(mask,circles=[],width=100){
+    if(!mask||mask===previous&&circles.length===last.length&&circles.every((v,i)=>v===last[i]))return
     previous=mask
-    for(let i=0;i<data.length;i++){
-      const level=mask.charCodeAt(i)-48
-      data[i]=[0,105,255][level]
-      pixels.data[4*i+3]=255-data[i]
-    }
+    last=circles
+    paintFog(data,mask,circles,width)
+    for(let i=0;i<data.length;i++)pixels.data[4*i+3]=255-data[i]
     ctx.putImageData(pixels,0,0)
     texture.needsUpdate=true
   }

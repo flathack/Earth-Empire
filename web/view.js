@@ -461,7 +461,13 @@ export async function view(canvas,map,onRecovered,measure){
         for(let x=Math.max(0,col-reach);x<=Math.min(99,col+reach);x++)
           if((x-col)**2+(y-row)**2<=reach**2)illuminated[y*100+x]='2'
     }
-    mask.update(illuminated?.join('')??game.vision)
+    const circles=[]
+    if(width>=1024&&viewer>=0&&state.contactVision===1){
+      const player=game.players[viewer],extra=sightBonus(player)
+      for(const e of state.entities)if(e.owner===viewer&&e.hp>0&&!e.planned&&!e.remembered)
+        circles.push(e.x,e.z,entitySight(e,extra,game.forts,player,game.tick))
+    }
+    mask.update(illuminated?.join('')??game.vision,circles,width)
     if(moored){
       const occupied=state.entities.some(e=>
         (isShoreBuilding(e.type)||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
