@@ -149,7 +149,10 @@ impl System {
         }
         let index = self.entities.len();
         self.spawn(Some(owner), kind, pose);
-        self.entities[index].order = next;
+        if let EntityOrder::MoveTo { target_up } = next {
+            // A disconnected rally destination leaves the recruit at the exit.
+            let _ = self.march(index, target_up);
+        }
     }
 
     pub(super) fn finish_training(&mut self) {

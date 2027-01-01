@@ -260,6 +260,8 @@ pub struct Entity {
     pub carry_wood: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cargo: Option<(EntityKind, u32)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waypoints: Vec<Vector>,
     pub queue: Vec<ProductionJob>,
     pub order: EntityOrder,
 }
@@ -399,6 +401,8 @@ pub struct RecordedCommand {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SystemSnapshot {
     pub version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navigation: Option<u8>,
     pub seed: u32,
     pub tick: u64,
     pub next_entity_id: u32,
@@ -413,6 +417,7 @@ pub struct SystemSnapshot {
 #[derive(Clone, Debug, PartialEq)]
 pub struct System {
     version: u32,
+    navigation: Option<u8>,
     seed: u32,
     tick: u64,
     next_entity_id: u32,
@@ -534,6 +539,7 @@ impl System {
             .collect();
 
         let mut system = Self {
+            navigation: Some(1),
             version: if epoch < 15 { VERSION } else { 2 },
             seed,
             tick: 0,
@@ -596,6 +602,7 @@ impl System {
     pub fn snapshot(&self) -> SystemSnapshot {
         SystemSnapshot {
             version: self.version,
+            navigation: self.navigation,
             seed: self.seed,
             tick: self.tick,
             next_entity_id: self.next_entity_id,
@@ -613,7 +620,8 @@ impl System {
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
-        if !(1..=VERSION).contains(&snapshot.version)
+        if !matches!(snapshot.navigation, None | Some(1))
+            || !(1..=VERSION).contains(&snapshot.version)
             || snapshot.bodies.is_empty()
             || !(2..=8).contains(&snapshot.players.len())
             || matches!(snapshot.next_entity_id, 0 | u32::MAX)
@@ -662,6 +670,20 @@ impl System {
             }
             let body = snapshot.bodies.iter().find(|b| b.id == e.body_id)?.body()?;
             e.pose(body)?;
+            if !e.waypoints.is_empty() {
+                if snapshot.navigation.is_none()
+                    || !e.kind.is_mobile()
+                    || e.waypoints.len() > 4096
+                    || !matches!(e.order, EntityOrder::MoveTo { .. })
+                {
+                    return None;
+                }
+                for &up in &e.waypoints {
+                    if unit(up)?.iter().zip(up).any(|(a, b)| (a - b).abs() > 1e-10) {
+                        return None;
+                    }
+                }
+            }
             if let EntityOrder::Rally { target_up } = e.order {
                 e.owner?;
                 let normalized = unit(target_up)?;
@@ -705,6 +727,7 @@ impl System {
         }
         Some(Self {
             version: snapshot.version,
+            navigation: snapshot.navigation,
             seed: snapshot.seed,
             tick: snapshot.tick,
             next_entity_id: snapshot.next_entity_id,
@@ -907,6 +930,7 @@ impl System {
             carry: 0,
             carry_wood: true,
             cargo: None,
+            waypoints: Vec::new(),
             queue: Vec::new(),
             order: EntityOrder::Idle,
         });
@@ -989,6 +1013,25 @@ impl System {
                 )
             })
         })
+    }
+
+    fn march(&mut self, index: usize, target_up: Vector) -> Result<(), CommandError> {
+        let e = &self.entities[index];
+        let waypoints = if self.navigation.is_some() {
+            let body = self.body(e.body_id).ok_or(CommandError::UnknownBody)?;
+            let start = e.pose(body).ok_or(CommandError::InvalidUnit)?;
+            let dest = body
+                .pose(target_up, default_tangent(target_up))
+                .ok_or(CommandError::InvalidTarget)?;
+            super::district::logging::land_route(Surface::new(body, self.seed), start, dest)
+                .ok_or(CommandError::BlockedSite)?
+        } else {
+            Vec::new()
+        };
+        let e = &mut self.entities[index];
+        e.waypoints = waypoints;
+        e.order = EntityOrder::MoveTo { target_up };
+        Ok(())
     }
 
     pub fn command(&mut self, player: u8, cmd: Command) -> Result<(), CommandError> {
@@ -1080,8 +1123,7 @@ impl System {
                 if !self.is_dry_site(body_id, target_up, self.entities[idx].kind.footprint()) {
                     return Err(CommandError::NotDryLand);
                 }
-                self.entities[idx].order = EntityOrder::MoveTo { target_up };
-                Ok(())
+                self.march(idx, target_up)
             }
             Command::Gather {
                 unit_id,
@@ -1120,9 +1162,11 @@ impl System {
                     if let Some((_, next)) = &mut self.entities[u_idx].cargo {
                         *next = resource_id;
                     }
+                    self.entities[u_idx].waypoints.clear();
                     self.entities[u_idx].order = EntityOrder::ReturnResource { depot_id };
                     return Ok(());
                 }
+                self.entities[u_idx].waypoints.clear();
                 self.entities[u_idx].order = EntityOrder::Gather { resource_id };
                 Ok(())
             }
@@ -1155,6 +1199,7 @@ impl System {
                 {
                     return Err(CommandError::InvalidTarget);
                 }
+                self.entities[u_idx].waypoints.clear();
                 self.entities[u_idx].order = EntityOrder::Attack { target_id };
                 Ok(())
             }
@@ -1201,6 +1246,7 @@ impl System {
                 if !self.players[usize::from(player)].stock.deduct(kind.cost()) {
                     return Err(CommandError::InsufficientResources);
                 }
+                self.entities[u_idx].waypoints.clear();
                 self.entities[u_idx].order = EntityOrder::FoundBuilding {
                     kind,
                     target_up: site_pose.up(),
@@ -1326,6 +1372,7 @@ impl System {
                 for &pid in &passenger_ids {
                     let pos = self.entities.iter().position(|e| e.id == pid).unwrap();
                     let mut passenger = self.entities.remove(pos);
+                    passenger.waypoints.clear();
                     passenger.order = EntityOrder::Idle;
                     passenger.cooldown = 0;
                     passengers.push(passenger);
@@ -1573,15 +1620,24 @@ impl System {
             match order {
                 EntityOrder::Idle | EntityOrder::Rally { .. } => {}
                 EntityOrder::MoveTo { target_up } => {
-                    if let Some(next_pose) = self.walk_toward(idx, body, surface, target_up, 0.05) {
-                        self.entities[idx].up = next_pose.up();
-                        self.entities[idx].forward = next_pose.forward();
-                        if let Some(target_pose) = body.pose(target_up, default_tangent(target_up))
-                            && next_pose.distance(target_pose).is_some_and(|d| d <= 0.1)
+                    let via = self.entities[idx].waypoints.last().copied();
+                    let goal = via.unwrap_or(target_up);
+                    let margin = if via.is_some() { 0. } else { 0.05 };
+                    if let Some(next_pose) = self.walk_toward(idx, body, surface, goal, margin) {
+                        let entity = &mut self.entities[idx];
+                        entity.up = next_pose.up();
+                        entity.forward = next_pose.forward();
+                        if let Some(target_pose) = body.pose(goal, default_tangent(goal))
+                            && let Some(d) = next_pose.distance(target_pose)
                         {
-                            self.entities[idx].order = EntityOrder::Idle;
+                            if via.is_some() && d < 1e-7 {
+                                entity.waypoints.pop();
+                            } else if via.is_none() && d <= 0.1 {
+                                entity.order = EntityOrder::Idle;
+                            }
                         }
                     } else {
+                        self.entities[idx].waypoints.clear();
                         self.entities[idx].order = EntityOrder::Idle;
                     }
                 }
@@ -1845,6 +1901,9 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if let Some(revision) = self.navigation {
+            mix_u64(u64::from(revision));
+        }
         mix_u64(u64::from(self.seed));
         mix_u64(self.tick);
         mix_u64(u64::from(self.next_entity_id));
@@ -1886,6 +1945,14 @@ impl System {
             if let EntityOrder::Rally { target_up } = e.order {
                 mix_u64(0x52414c4c59);
                 for c in target_up {
+                    mix_u64(f64_bits(c));
+                }
+            }
+            if self.navigation.is_some()
+                && let EntityOrder::MoveTo { target_up } = e.order
+            {
+                mix_u64(e.waypoints.len() as u64);
+                for &c in target_up.iter().chain(e.waypoints.iter().flatten()) {
                     mix_u64(f64_bits(c));
                 }
             }

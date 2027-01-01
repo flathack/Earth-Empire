@@ -117,6 +117,18 @@ try{
     connection.send(JSON.stringify({Attack:{unit_id:mine.id,target_id:id}}))
   },other)
   await a.waitForFunction(()=>window.rejects===2)
+  // At seed 42 the second camp's first soldier faces a 750 m route across a bay.
+  const scout=await b.evaluate(()=>frameData.entities.find(e=>e.kind==='Soldier').id)
+  await b.selectOption('#unit',String(scout))
+  await b.evaluate(unit_id=>{
+    const target_up=[-0.966091039382183,0.20577467266545368,-0.15596437963483464]
+    connection.send(JSON.stringify({Move:{unit_id,body_id:0,target_up}}))
+  },scout)
+  await b.waitForSelector('#routeInfo:visible')
+  assert.match(await b.innerText('#routeInfo'),/Land route .* m left/)
+  assert.ok(await b.evaluate(id=>frameData.entities.find(e=>e.id===id).via.length>0,scout))
+  assert.ok(await a.evaluate(()=>frameData.entities.every(e=>!e.via)))
+  await b.screenshot({path:'build/planet-atlas/land-route.jpg'})
   await b.selectOption('#orbit','2')
   await b.waitForFunction(()=>frameData.player.viewed_body===2&&!frameData.entities.length)
   assert.equal(await a.inputValue('#orbit'),'0')

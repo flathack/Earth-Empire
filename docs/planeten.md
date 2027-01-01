@@ -50,7 +50,11 @@ Alte Partien der Version 3 behalten die Ausbildung ausschließlich im Stadtzentr
 
 [Sammelpunkt setzen](bilder/sammelpunkt-569.jpg) (#569). Wähle eine Siedlung oder Kaserne und klicke auf das Flaggensymbol neben den Einheiten. Klicke dann auf trockenes Land auf dem Globus oder der taktischen Karte. Mit Esc brichst du die Zielwahl ab. Die Flagge ist nur für dich beim ausgewählten Gebäude sichtbar. Mit dem zweiten Symbol löschst du das Ziel.
 
-Beim Verlassen des Gebäudes übernehmen neue Einheiten den dann gültigen Sammelpunkt. Bereits marschierende Einheiten behalten ihren Befehl. Die Gruppe verteilt sich auf freie Ziele in bis zu 5,6 Metern Abstand um die Flagge. Wenn alle Zielpositionen belegt sind, bleibt die neue Einheit am Ausgang. Die Bewegung folgt dem normalen Marschbefehl. Wasser auf der direkten Strecke kann die Einheit an der Küste stoppen.
+Beim Verlassen des Gebäudes übernehmen neue Einheiten den dann gültigen Sammelpunkt. Bereits marschierende Einheiten behalten ihren Befehl. Die Gruppe verteilt sich auf freie Ziele in bis zu 5,6 Metern Abstand um die Flagge. Wenn alle Zielpositionen belegt sind, bleibt die neue Einheit am Ausgang. Ist kein Landweg zum Sammelpunkt auffindbar, bleibt die Einheit ebenfalls am Ausgang.
+
+**Landwege um Wasser** (#570). Neue Kugelpartien suchen für Marschbefehle und Sammelpunkte trockene Umwege. Die taktische Karte zeichnet die nächsten Abschnitte ein. Bei Umwegen erscheint die [restliche Weglänge](bilder/landweg-570.jpg) unter der Auswahl. Ein gültiger neuer Befehl ersetzt den bisherigen Weg. Ein abgelehnter Marsch lässt ihn bestehen. Nur der Besitzer erhält die Zwischenziele.
+
+Die Navigation in Revision 1 nutzt die Großkreissuche aus dem Planetenatlas und prüft jeden Abschnitt mit 35 cm Radius. Pro Suche stehen höchstens 64 Rechenabschnitte und 4.096 expandierte Knoten zur Verfügung. Sehr lange oder schmale Passagen können dadurch unentdeckt bleiben. Die Suche prüft Gelände und Wasser. Gebäude, bewegliche Hindernisse sowie automatische Wege für Angriffe, Bau und Rohstoffarbeit bleiben eigene Aufgaben. Spielstände ohne Navigationsrevision verwenden weiterhin den direkten Marsch. Die [Rust-Tests](../crates/earth-sim/tests/globe_routes.rs) prüfen eine Mondbucht, Inseln, Sektorwechsel und das Laden mitten auf einem Umweg.
 
 Bei einem Abbruch prüft der Server Eigentümer, Gebäude, Position, Auftragsart und Länge der Warteschlange. Sind seit dem angezeigten Takt Aufträge in diesem Gebäude hinzugekommen oder abgebrochen worden, lehnt er den veralteten Befehl ab.
 

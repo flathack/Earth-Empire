@@ -351,15 +351,31 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       const point=e?.order?.Rally?.target_up
       clearRally.hidden=!point
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
+      const routeInfo=$('routeInfo')
+      routeInfo.hidden=!e?.via?.length
+      if(!routeInfo.hidden){
+        let metres=0,last=vec(e.up)
+        for(const up of [...e.via,target]){
+          const next=vec(up)
+          metres+=last.angleTo(next)*body.radius
+          last=next
+        }
+        routeInfo.textContent=t('Landweg · noch ','Land route · ')+Math.ceil(metres)+t(' m',' m left')
+      }
       if(target){
         const [x,y]=project(target)
         ctx.strokeStyle='#ffda88'
         ctx.lineWidth=2
         ctx.beginPath()
         ctx.moveTo(...project(e.up))
-        ctx.lineTo(x,y)
+        // The small map shows only the front hemisphere. Stop the line
+        // at the horizon rather than projecting the far side onto the camp.
+        for(const up of [...(e.via??[]),target]){
+          ctx.lineTo(...project(up))
+          if(vec(up).dot(centre)<=0)break
+        }
         ctx.stroke()
-        ctx.strokeRect(x-14,y-14,28,28)
+        if(vec(target).dot(centre)>0)ctx.strokeRect(x-14,y-14,28,28)
       }
       for(const row of frame.entities){
         const [x,y]=project(row.up)
@@ -501,7 +517,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         $('notice').textContent=t(
           `Gespeichert · Takt ${msg.tick} · Replay ${msg.replay_orders}`,
           `Saved · tick ${msg.tick} · replay ${msg.replay_orders}`)
-      }else if(msg.rejected)$('notice').textContent=t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
+      }else if(msg.rejected)$('notice').textContent=msg.move?
+        t('Marsch nicht möglich. Prüfe, ob das Ziel über Land erreichbar ist.','Cannot move. Check whether the destination is reachable by land.'):t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
       else{
         if(!frame&&activeRoom){
           const url=new URL(location.href)

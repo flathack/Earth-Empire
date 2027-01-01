@@ -220,6 +220,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
         .snapshot();
     initial.version = p.snapshot.version;
+    initial.navigation = p.snapshot.navigation;
     let mut exploration = Exploration::default();
     let replayed = replay_observed(initial, &p.replay, game.tick(), |state| {
         exploration.observe(state)
@@ -337,6 +338,9 @@ fn view(game: &System, seat: u8) -> Value {
                     row["batch"] = json!(batch);
                 }
                 row["order"] = json!(e.order);
+                if !e.waypoints.is_empty() {
+                    row["via"] = json!(e.waypoints.iter().rev().collect::<Vec<_>>());
+                }
                 row["queue"] = json!(e.queue);
                 row["carry"] = json!(e.carry);
             }
@@ -620,6 +624,7 @@ async fn run_room(
                             continue;
                         }
                         let parsed = serde_json::from_str::<Command>(&s).ok();
+                        let movement = matches!(parsed, Some(Command::Move { .. }));
                         let ok = match parsed {
                             Some(cmd) if orders.len() < MAX_REPLAY_ORDERS => {
                                 let tick = game.tick();
@@ -656,7 +661,7 @@ async fn run_room(
                         };
                         if !ok
                             && let Some(ws) = sockets[seat].as_mut()
-                            && !send(ws, json!({"v":1,"rejected":true})).await
+                            && !send(ws, json!({"v":1,"rejected":true,"move":movement})).await
                         {
                             sockets[seat] = None;
                         }
@@ -1147,6 +1152,7 @@ mod tests {
         let digests = [sha256_hex(b"a"), sha256_hex(b"b")];
         let mut initial = System::standard(7, 2, 0, 15).unwrap().snapshot();
         initial.version = 1;
+        initial.navigation = None;
         let mut game = System::restore(initial).unwrap();
         game.step();
         save_match(dir.path(), "legacy", &digests, &game, &[]).unwrap();
