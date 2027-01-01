@@ -34,6 +34,8 @@ Docker startet den [Rust-Endpunkt](spielserver.md#verbindungen-in-docker) automa
 
 Die Tests mit `EARTH_TEST_WEB` starten pro Test einen eigenen Prozess mit dynamischem Port und temporärem Spielverzeichnis. Sie prüfen insbesondere den neunten Beitrittsversuch bei acht belegten Plätzen, Teamchat, abgelaufene Befehle, Sichtfilter, Aufgabe und die erste Ansicht nach Neustart. Die Prüfung nach 52 Schritten sendet einen verspäteten Produktionsauftrag, einen Auftrag mit fremder Platznummer und danach einen gültigen Auftrag. Nur der letzte darf im Spielstand stehen.
 
+Unter Linux bindet der Host die Lebensdauer des Simulationsprozesses an seinen eigenen Prozess. Bei regulärem SIGTERM beendet er zuerst die laufenden Partien und wartet auf die Speicherung. Bei einem abrupten Ausfall kann der Worker keine weiteren Daten an den Host übergeben und wird vom Kernel beendet. Nach dem Build prüft `node --test tests/worker-lifetime.mjs` beide Fälle mit echten Prozessen.
+
 ## Lobby und gespeicherte Plätze
 
 [Die Lobbyregeln in Rust](../crates/earth-sim/src/lobby.rs) prüfen vor dem Start gegnerische Teams, offene Plätze und die Zivilisationswahl für Menschen und KI. Der Server leitet für den Chat die Rolle aus dem angemeldeten Platz ab. Rust prüft Spielphase, Kanal und Empfängerliste und trennt Zuschauer von aktiven Spielern. Die Aufbereitung der Nachrichten und die Ermittlung der Bündnisse bleiben in [lobby.js](../src/lobby.js).

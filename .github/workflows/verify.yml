@@ -157,6 +157,7 @@ jobs:
       - run: node --test tests/globe-sites.test.js
       - run: node tests/globe-construction.mjs
       - run: node tests/globe-vision-scale.mjs
+      - run: node --test tests/worker-lifetime.mjs
       - run: node tests/planet-match-reconnect.mjs
       - run: node tests/globe-field-browser.mjs
       - if: always()
