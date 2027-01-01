@@ -1,3 +1,4 @@
+import {portrait} from './portraits.js'
 import {exploration,tacticalMask} from './globe-vision.js'
 import {boardingPanel} from './boarding.js'
 import {commandArt} from './action-art.js'
@@ -348,9 +349,49 @@ export function setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,
       send({SetRally:{building_id:selected,body_id:body.id,target_up}})
       aimRally(false)
     }
+    const facilities=$('facilities')
+    facilities.ariaLabel=t('Eigene Gebäude','Own buildings')
+    const shortcuts=new Map()
+    for(const [kind,key,image] of [
+      ['TownCentre','H',portrait('town')],
+      ['Barracks','B',portrait('barracks')],
+      ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
+    ]){
+      const button=document.createElement('button'),badge=document.createElement('span')
+      button.style.setProperty('--art',image)
+      button.dataset.facility=kind
+      button.setAttribute('aria-keyshortcuts',key)
+      button.append(badge)
+      button.hidden=true
+      button.onclick=()=>{
+        if(finished||button.hidden)return
+        const rows=own().filter(e=>e.kind===kind).sort((a,b)=>a.id-b.id)
+        if(!rows.length)return
+        const index=rows.findIndex(e=>e.id===selected)
+        assigning=false
+        if(picking)aimRally(false)
+        $('notice').textContent=''
+        selectEntity(rows[(index+1)%rows.length])
+      }
+      shortcuts.set('Key'+key,{button,badge,kind,key})
+    }
+    facilities.replaceChildren(...Array.from(shortcuts.values(),item=>item.button))
+    function updateFacilities(units){
+      for(const {button,badge,kind,key} of shortcuts.values()){
+        const count=units.filter(row=>row.kind===kind).length
+        button.hidden=!count
+        badge.textContent=count
+        button.title=button.ariaLabel=kinds[kind]+' · '+count+' · '+t('Durchschalten','Cycle')+' ('+key+')'
+      }
+    }
     const escape=event=>{
       if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
       if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+      const shortcut=shortcuts.get(event.code)
+      if(shortcut&&!shortcut.button.hidden&&!event.shiftKey&&event.target.tagName!=='SELECT'){
+        event.preventDefault()
+        return shortcut.button.click()
+      }
       if(event.code==='KeyS'&&!event.shiftKey&&event.target.tagName!=='SELECT'&&!stop.hidden){
         event.preventDefault()
         return stop.click()
@@ -576,6 +617,7 @@ export function setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,
           return label
         }))
         signature=key
+        updateFacilities(units)
         bank??=groupSlots(activeRoom,config.seat)
         slots=bank.visit(body.id,units.filter(mobile).map(row=>row.id),config.formationLimit)
         if(config.formationLimit)bank.persist()
@@ -605,6 +647,10 @@ export function setupMatch({software,t,names,joinKey,matchRoom,hosting,contacts,
         }else if(!frame.flights.some(f=>f.passenger===watching.passenger))watching=null
       }else if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
+      for(const {button,kind} of shortcuts.values()){
+        const active=String(e?.kind===kind)
+        if(button.ariaPressed!==active)button.ariaPressed=active
+      }
       updateBoarding()
       construction(e)
       showCargo(units)
