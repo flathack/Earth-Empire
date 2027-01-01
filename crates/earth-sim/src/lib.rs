@@ -28,6 +28,7 @@ pub mod flaming;
 pub mod fleet;
 pub mod forts;
 pub mod gait;
+pub mod globe;
 pub mod gunnery;
 pub mod harvest;
 pub mod haul;
