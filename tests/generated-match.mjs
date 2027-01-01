@@ -3,6 +3,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {updateVision,playerView} from '../src/visibility.js'
+import {createStateReconstructor} from '../web/state-stream.js'
 import {createGame} from '../src/sim.js'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:['--enable-unsafe-swiftshader','--disable-gpu-compositing']})
@@ -17,11 +18,18 @@ async function join(index){
   const client={page}
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
-  page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
-    const packet=JSON.parse(typeof payload==='string'?payload:gunzipSync(payload).toString())
-    if(packet.type==='error')errors.push(packet.message)
-    if(packet.type==='state')client.game=packet.game
-  }))
+  page.on('websocket',socket=>{
+    const reconstruct=createStateReconstructor()
+    socket.on('framereceived',({payload})=>{
+      const packet=JSON.parse(typeof payload==='string'?payload:gunzipSync(payload).toString())
+      if(packet.type==='error')errors.push(packet.message)
+      if(packet.type==='state'){
+        if(packet.game.staticDelta)client.deltas=(client.deltas??0)+1
+        else client.baselines=(client.baselines??0)+1
+        client.game=reconstruct(packet).game
+      }
+    })
+  })
   await page.goto(url+(index?'&mapType=plains&seed=2':`&mapType=generated&terrainKind=1${defaultSize?"":"&mapSize="+mapSize}&seed=${seed}`))
   await page.locator('#waiting-settings').filter({hasText:/Mittelmeer/}).waitFor()
   const game=client.game
@@ -37,7 +45,8 @@ async function join(index){
     const view=playerView(initial,index,updateVision(initial)[index])
     assert.equal(game.vision,view.vision)
     assert.equal(game.contactVision,1)
-    assert.deepEqual(game.entities.map(e=>e.id),view.entities.map(e=>e.id))
+    const ids=g=>g.entities.map(e=>e.id).sort((a,b)=>a-b)
+    assert.deepEqual(ids(game),ids(view))
     assert.equal(game.players[1-index],null)
   }
   assert.equal(base(game).x,expected.x)
@@ -58,8 +67,11 @@ try{
   await a.page.screenshot({path:seed===42?'build/generated/host.png':'build/generated/host-'+seed+'.png'})
   await b.page.bringToFront()
   await b.page.screenshot({path:'build/generated/guest.png'})
+  const previous=b.baselines
+  assert.ok(a.deltas>0&&b.deltas>0)
   await b.page.reload()
   await b.page.getByText('Spieler 2 · 2/2 online').waitFor()
+  assert.ok(b.baselines>previous)
   assert.deepEqual(b.game.settings,a.game.settings)
   assert.ok(b.game.tick>0)
   assert.deepEqual(errors,[])

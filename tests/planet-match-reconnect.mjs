@@ -60,6 +60,14 @@ async function attachHooks(page,errors){
           const m=JSON.parse(data)
           if(m.bodies)window.matchConfig=m
           if(m.player)window.frameData=m
+          if(m.player&&window.matchConfig?.reconnected&&m.flights.length)window.resumedFlight??=m.flights[0]
+          if(m.player){
+            const body=m.player.viewed_body
+            window.maps??=new Map()
+            if(m.explored?.reset)maps.set(body,[])
+            if(m.explored)maps.get(body).push(...m.explored.cm)
+            window.baseline=maps.get(body)
+          }
           if(m.saved)window.lastSaved=m
           if(m.rejected)window.rejects=(window.rejects||0)+1
         })
@@ -149,10 +157,16 @@ try{
   }),infoA.room)
   assert.equal(badRejected,true)
 
-  // Move player B camera to Planet 2 and build Launchpad as player A.
+  // Send a scout away just before looking at another world. Its trail must
+  // be recorded by the server while neither client watches this seat's camp.
+  const original=await b.evaluate(()=>baseline)
+  assert.ok(original.length>0)
+  const field=await b.locator('#localMap').boundingBox()
+  await b.mouse.click(field.x+field.width*.16,field.y+field.height*.5)
   await b.selectOption('#orbit','2')
   await b.waitForFunction(()=>frameData?.player?.viewed_body===2&&!frameData.entities.length)
   assert.equal(await b.evaluate(()=>location.hash),'#match='+infoB.room)
+  assert.deepEqual(await b.evaluate(()=>baseline),[])
 
   const villager=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Villager').id)
   await a.selectOption('#unit',String(villager))
@@ -183,6 +197,38 @@ try{
   await a.click('#advance')
   await a.waitForFunction(()=>frameData.advance?.remaining>0)
   assert.equal(await a.evaluate(()=>frameData.player.stock.food),12000)
+  const town=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='TownCentre').id)
+  await a.selectOption('#unit',String(town))
+  const cancelAge=a.locator('#jobs button').first()
+  await cancelAge.focus()
+  assert.match(await a.innerText('#tip'),/Abbrechen .*Aufstieg .*3000 Nahrung.*1500 Gold.*1500 Eisen/)
+  if(process.env.CANCEL_CAPTURE)await a.screenshot({path:process.env.CANCEL_CAPTURE,fullPage:true})
+  await a.keyboard.press('Enter')
+  await a.waitForFunction(()=>frameData.advance.remaining===null&&frameData.player.stock.food===15000)
+  await a.click('#advance')
+  await a.waitForFunction(()=>frameData.advance.remaining>0)
+  const barracks=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Barracks').id)
+  const soldiers=await a.evaluate(()=>frameData.entities.filter(e=>e.kind==='Soldier').length)
+  await a.selectOption('#unit',String(barracks))
+  assert.ok(await a.isHidden('[data-train=Villager]'))
+  await a.click('#rally')
+  assert.match(await a.innerText('#tip'),/Esc/)
+  await a.keyboard.press('Escape')
+  assert.equal(await a.getAttribute('#rally','aria-pressed'),'false')
+  await a.click('#rally')
+  const map=await a.locator('#localMap').boundingBox()
+  await a.mouse.click(map.x+map.width*.5,map.y+map.height*.3)
+  await a.waitForSelector('#rallyFlag:visible')
+  const flag=await a.evaluate(id=>frameData.entities.find(e=>e.id===id).order.Rally.target_up,barracks)
+  const existing=await a.evaluate(()=>frameData.entities.filter(e=>e.kind==='Soldier').map(e=>e.id))
+  const recruit=a.locator('[data-train=Soldier]')
+  await recruit.hover()
+  assert.match(await a.innerText('#tip'),/Soldat.*30 Nahrung.*30 Eisen/)
+  assert.match(await a.innerText('#tip'),/Umschalt .*5 × Soldat .*150 Nahrung.*150 Eisen/)
+  await recruit.focus()
+  await a.keyboard.press('Shift+Enter')
+  await a.waitForFunction(id=>frameData.entities.find(e=>e.id===id).queue.length===5,barracks)
+  assert.ok(await a.isVisible('#jobs'))
   if(process.env.AGE_CAPTURE)await a.screenshot({path:process.env.AGE_CAPTURE,fullPage:true})
   await a.click('#saveMatch')
   await a.waitForFunction(()=>window.lastSaved?.saved===true)
@@ -193,8 +239,32 @@ try{
   await Promise.all([a.reload(),b.reload()])
   await a.waitForFunction(()=>window.frameData?.advance?.remaining>0)
   await b.waitForFunction(()=>window.frameData?.player.viewed_body===2)
+  async function checkTrail(){
+    assert.deepEqual(await b.evaluate(()=>baseline),[])
+    await b.selectOption('#orbit','0')
+    await b.waitForFunction(()=>frameData.player.viewed_body===0&&baseline.length>0)
+    const stamps=await b.evaluate(()=>baseline)
+    assert.deepEqual(stamps.slice(0,original.length),original)
+    assert.ok(stamps.length>original.length+10)
+    assert.ok(stamps.every(row=>row.length===4&&row.every(Number.isInteger)))
+    await b.selectOption('#orbit','2')
+    await b.waitForFunction(()=>frameData.player.viewed_body===2&&baseline.length===0)
+    return stamps
+  }
+  await a.waitForFunction(n=>frameData.entities.filter(e=>e.kind==='Soldier').length===n+5,soldiers)
+  assert.equal(await a.evaluate(id=>frameData.entities.find(e=>e.id===id).queue.length,barracks),0)
+  await a.selectOption('#unit',String(barracks))
+  await a.waitForSelector('#rallyFlag:visible')
+  assert.deepEqual(await a.evaluate(id=>frameData.entities.find(e=>e.id===id).order.Rally.target_up,barracks),flag)
+  await a.waitForFunction(({flag,existing})=>frameData.entities.filter(e=>e.kind==='Soldier'&&!existing.includes(e.id))
+    .every(e=>e.order==='Idle'&&Math.hypot(...e.up.map((v,i)=>v-flag[i]))*2048<3),{flag,existing})
+  if(process.env.RALLY_CAPTURE)await a.screenshot({path:process.env.RALLY_CAPTURE,fullPage:true})
+  await a.click('#clearRally')
+  await a.waitForFunction(id=>frameData.entities.find(e=>e.id===id).order==='Idle',barracks)
+  assert.ok(await a.isHidden('#rallyFlag'))
+  const recovered=await checkTrail()
   await a.waitForFunction(()=>frameData.player.space_flight,null,{timeout:55000})
-  assert.equal(await a.evaluate(()=>frameData.player.stock.food),12000)
+  assert.equal(await a.evaluate(()=>frameData.player.stock.food),11850)
   assert.equal(await b.evaluate(()=>frameData.player.epoch),14)
   assert.equal(await a.isVisible('#advance'),false)
   await a.selectOption('#unit',String(villager))
@@ -205,11 +275,14 @@ try{
   await b.waitForSelector('#controls')
   await b.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===1&&frameData.player.viewed_body===2)
   assert.equal(await b.locator('#notice').textContent(),'Reconnected.')
+  assert.deepEqual(await checkTrail(),recovered)
 
   // Launch interplanetary transfer to Moon and explicitly save mid-flight.
   await a.selectOption('#action','fly1')
   await a.click('#execute')
   await a.waitForFunction(()=>frameData.flights.length===1)
+  const departure=await a.evaluate(()=>frameData.flights[0])
+  assert.deepEqual(departure.pads,[await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Launchpad').id)])
   await a.click('#saveMatch')
   await a.waitForFunction(()=>window.lastSaved?.saved===true)
   const savedNotice=await a.locator('#notice').textContent()
@@ -231,6 +304,7 @@ try{
   await stopServer(server.child)
   await a.waitForSelector('#reconnectMatch:not([hidden])')
   await b.waitForSelector('#reconnectMatch:not([hidden])')
+  await a.evaluate(()=>{delete window.resumedFlight})
 
   server=startServer(port,saveDir)
   await waitHealth(base)
@@ -245,12 +319,26 @@ try{
   await a.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===0)
   await b.waitForFunction(()=>window.matchConfig?.reconnected===true&&frameData?.player?.seat===1)
 
+  const resumed=await a.evaluate(()=>window.resumedFlight)
+  assert.deepEqual(resumed.pads,departure.pads)
+  assert.equal(resumed.passenger,villager)
+  assert.deepEqual(resumed.up,departure.up)
+  assert.deepEqual(resumed.forward,departure.forward)
+  assert.ok(resumed.elapsed>=departure.elapsed)
   // Verify visibility isolation and Moon landing after server restart.
   assert.equal(await b.inputValue('#orbit'),'2')
   assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
+  assert.deepEqual(await checkTrail(),recovered)
   await a.selectOption('#orbit','1')
   await a.waitForFunction(id=>frameData.player.viewed_body===1&&frameData.entities.some(e=>e.id===id),villager)
   assert.ok(await a.evaluate(()=>frameData.entities.every(e=>e.owner===null||e.owner===0)))
+
+  assert.match(await a.innerText('#legend'),/Nahrungskisten/)
+  assert.match(await a.innerText('#legend'),/Holzpalette/)
+  await a.selectOption('#action','gather-Berries')
+  await a.click('#execute')
+  await a.waitForFunction(id=>frameData.entities.find(e=>e.id===id)?.carry===10,villager)
+  assert.ok(await a.evaluate(()=>frameData.entities.some(e=>e.kind==='Berries'&&e.hp===e.max_hp-10)))
 
   // Conclude match and verify final victory is persisted and replayed.
   b.once('dialog',dialog=>dialog.accept())

@@ -90,7 +90,12 @@ export function receiveStates(socket,handle){
       const text=binary?await new Response(data.stream().pipeThrough(new DecompressionStream('gzip'))).text():data
       const packet=reconstruct(JSON.parse(text))
       if(binary&&packet.type!=='state')throw Error('Unexpected binary packet')
-      if(!failed&&socket.readyState===1)handle(packet)
+      if(failed||socket.readyState!==1)return
+      handle(packet)
+      // Cumulative receipt after synchronous presentation. Never acknowledge
+      // a replacement connection or a frame whose handler failed.
+      if(packet.type==='state'&&Number.isSafeInteger(packet.receipt)&&packet.receipt%2===0&&socket.readyState===1)
+        socket.send(JSON.stringify({type:'applied',receipt:packet.receipt}))
     }).catch(fail).finally(()=>{pending--})
     return queue
   }

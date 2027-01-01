@@ -105,6 +105,7 @@ impl Planning {
 }
 
 mod expedition;
+pub(in crate::globe) use expedition::{building_clear, land_route};
 mod patrol;
 const FIRST: usize = 12;
 const TREES: usize = 12;

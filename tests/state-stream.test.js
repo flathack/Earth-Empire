@@ -44,3 +44,18 @@ test('reject malformed, non-state binary and excessive backlog before applying l
   assert.deepEqual(codes,[4003])
   assert.deepEqual(packets,[])
 })
+
+test('only applied live snapshots acknowledge the window on their own socket',async()=>{
+  const {ws,packets,codes,receive}=stream()
+  const sent=[]
+  ws.send=raw=>sent.push([JSON.parse(raw),packets.length])
+  await receive(frame({type:'state',receipt:1}))
+  await receive({data:'{"type":"chat","receipt":2}'})
+  await receive({data:'{"type":"state","receipt":2}'})
+  await receive(frame({type:'state',receipt:3}))
+  await receive(frame({type:'state',receipt:4}))
+  assert.deepEqual(sent,[[{type:'applied',receipt:2},3],[{type:'applied',receipt:4},5]])
+  await receiveStates(ws,()=>{throw Error('presentation failed')})(frame({type:'state',receipt:6}))
+  assert.deepEqual(codes,[4003])
+  assert.equal(sent.length,2)
+})

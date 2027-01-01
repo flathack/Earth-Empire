@@ -1,5 +1,10 @@
+import {exploration,tacticalMask} from './globe-vision.js'
+import {boardingPanel} from './boarding.js'
+import {commandArt} from './action-art.js'
+import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
 import {readSession,writeSession,clearSession} from './planet-sessions.js'
+import {groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
 import {kernel} from './kernel.js'
 
@@ -7,7 +12,7 @@ const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
+export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
@@ -20,6 +25,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
     TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
   }
+  const lunarKinds={...kinds,Tree:t('Holzpalette','Lumber pallet'),Berries:t('Nahrungskisten','Ration cases')}
+  const lunarOrders={Tree:t('Holz abholen','Collect lumber'),Berries:t('Nahrung abholen','Collect rations')}
+  const lunarDeposits={...deposits,Tree:'#edb765',Berries:'#86bc85',Mineral:'#beaf9c'}
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
   $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value})}
   if(hosting&&validAge)$('duel').click()
@@ -87,6 +95,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d')
     let config,frame,body,centre,right,north,selected,signature,ground,finished
+    let labels=kinds,resources=deposits
+    const remember=exploration(),shade=tacticalMask()
     const scale=7.5 // pixels per metre across an 80 m local view
     const project=up=>{
       const delta=vec(up).sub(centre).multiplyScalar(body.radius*scale)
@@ -94,11 +104,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
     }
     const unproject=(x,y)=>centre.clone().addScaledVector(right,(x-300)/scale/body.radius)
       .addScaledVector(north,(300-y)/scale/body.radius).normalize().toArray()
-    function centreOn(e){
+    function centreOn(e,align=true,metres){
       centre=vec(e.up)
       right=vec(e.forward).cross(centre).normalize()
       north=centre.clone().cross(right)
-      focus(body,config.seed,e.up)
+      if(align)focus(body,config.seed,e.up,e.forward,metres)
       for(let y=0;y<600;y+=6)for(let x=0;x<600;x+=6){
         const h=kernel.globe_height(body.id,body.radius,config.seed,...unproject(x,y))
         ctx.fillStyle=h<=0?'#184960':body.id===1?'#434858':'#28473d'
@@ -108,31 +118,282 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
     }
     const own=()=>frame.entities.filter(e=>e.owner===config.seat)
     const current=()=>own().find(e=>e.id===selected)
+    const extra=new Set(),squad=$('squad')
+    const forms={Line:t('Linie','Line'),Wedge:t('Keil','Wedge'),Box:t('Block','Box')}
+    let formation='Line'
+    const groups=$('groups'),assign=document.createElement('button')
+    let bank,slots=[],assigning=false
+    const buttons=Array.from({length:5},(_,i)=>{
+      const button=document.createElement('button')
+      button.onclick=event=>useSlot(i,assigning||event.shiftKey||!slots[i])
+      return button
+    })
+    assign.textContent=t('Belegen','Assign')
+    assign.title=t('Umschalt + 1–5 zum Speichern','Shift + 1–5 to save')
+    assign.onclick=()=>{assigning=!assigning;paintSlots()}
+    groups.ariaLabel=t('Einheitengruppen','Unit groups')
+    groups.replaceChildren(...buttons,assign)
+    function paintSlots(){
+      const canSave=mobile(current())
+      groups.hidden=!config.formationLimit||(!canSave&&!slots.some(Boolean))
+      assign.disabled=!canSave
+      assign.ariaPressed=String(assigning)
+      buttons.forEach((button,i)=>{
+        const ids=slots[i]?.ids,n=i+1
+        button.textContent=ids?n+'·'+ids.length:String(n)
+        button.disabled=assigning?!canSave:!ids&&!canSave
+        button.ariaPressed=String(!!ids&&ids[0]===selected&&ids.length===extra.size+1&&ids.slice(1).every(id=>extra.has(id)))
+        button.title=button.ariaLabel=t('Gruppe ','Group ')+n+(assigning||!ids?
+          t(' · Auswahl speichern',' · Save selection'):
+          t(' · Aufrufen, erneut zum Zentrieren',' · Recall, again to centre'))+' · '+assign.title
+      })
+    }
+    function useSlot(i,save){
+      const slot=slots[i]
+      if(save){
+        if(!mobile(current()))return
+        slots[i]={ids:[selected,...extra],formation}
+        bank.persist()
+        assigning=false
+        paintSlots()
+        $('notice').textContent=t('Gruppe '+(i+1)+' gespeichert.','Group '+(i+1)+' saved.')
+      }else if(slot){
+        const align=buttons[i].ariaPressed==='true'
+        watching=null
+        selected=slot.ids[0]
+        extra.clear()
+        for(const id of slot.ids.slice(1))extra.add(id)
+        formation=slot.formation
+        $('unit').value=selected
+        $('notice').textContent=''
+        centreOn(current(),align)
+        choices()
+        render()
+      }
+    }
+    function selectBox(rows,commit){
+      const units=rows.filter(row=>row.owner===config.seat&&mobile(row)).sort((a,b)=>a.id-b.id)
+      if(!commit)return {units:units.slice(0,config.formationLimit),total:units.length}
+      if(finished||!units.length)return
+      watching=null
+      selected=units[0].id
+      extra.clear()
+      for(const row of units.slice(1,config.formationLimit))extra.add(row.id)
+      $('unit').value=selected
+      $('notice').textContent=units.length>config.formationLimit?
+        t('Gruppenlimit erreicht.','Group limit reached.'):''
+      if(picking)aimRally(false)
+      centreOn(units[0],false)
+      choices()
+      render()
+    }
+    function groupSelection(row){
+      if(!config.formationLimit||!mobile(row)||!mobile(current()))return
+      if(row.id===selected){
+        if(!extra.size)return
+        selected=extra.values().next().value
+        extra.delete(selected)
+        $('unit').value=selected
+      }else if(!extra.delete(row.id)){
+        if(extra.size+1>=config.formationLimit){
+          $('notice').textContent=t('Gruppenlimit erreicht.','Group limit reached.')
+          return
+        }
+        extra.add(row.id)
+      }
+      $('notice').textContent=''
+      choices()
+      render()
+    }
+    function clearGroup(){
+      extra.clear()
+      choices()
+      render()
+    }
+    squad.onclick=()=>{
+      if(extra.size)return clearGroup()
+      const e=current()
+      if(!mobile(e))return
+      const origin=vec(e.up)
+      const nearby=own().filter(row=>row.kind===e.kind&&row.id!==selected)
+        .map(row=>({id:row.id,d:vec(row.up).distanceTo(origin)*body.radius}))
+        .filter(row=>row.d<=30).sort((a,b)=>a.d-b.d||a.id-b.id)
+      for(const row of nearby.slice(0,config.formationLimit-1))extra.add(row.id)
+      $('notice').textContent=extra.size?'':t('Keine weiteren Einheiten dieses Typs im Umkreis von 30 m.','No other units of this type within 30 m.')
+      choices()
+      render()
+    }
+    const trainingHint=t('Symbol anklicken, um die Einheit auszubilden.','Click an icon to train the unit.')
+    const materials={food:t('Nahrung','food'),iron:kinds.Iron,wood:t('Holz','wood'),gold:'Gold',stone:kinds.Stone}
+    const art=kind=>commandArt(kind.toLowerCase(),kind==='Soldier'?'spearman':kind.toLowerCase())
+    const boarding=boardingPanel({panel:$('boarding'),execute:$('execute'),t,kinds,materials,art})
+    function updateBoarding(){
+      const active=$('action').value.startsWith('fly')&&mobile(current())&&config.boarding
+      if(active)boarding.sync(current(),own(),config.boarding,frame.player.stock)
+      else{
+        boarding.reset()
+        $('execute').disabled=!$('action').length
+      }
+      $('tip').hidden=!!active
+    }
+    $('action').onchange=()=>{
+      if(extra.size)formation=$('action').value
+      updateBoarding()
+    }
+    const recruits=$('recruits'),jobs=$('jobs'),panel=$('training')
+    const rally=$('rally'),clearRally=$('clearRally')
+    rally.ariaPressed='false'
+    let picking
+    const prompt=t('Auf Karte oder Globus klicken · Esc zum Abbrechen.','Click the map or globe · Esc to cancel.')
+    function aimRally(active){
+      picking=active?selected:null
+      rally.ariaPressed=String(active)
+      describe()
+    }
+    function placeRally(target_up){
+      $('notice').textContent=''
+      send({SetRally:{building_id:selected,body_id:body.id,target_up}})
+      aimRally(false)
+    }
+    const escape=event=>{
+      if(!frame||finished||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
+      if(event.target.matches?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+      if(config.formationLimit&&/^(Digit|Numpad)[1-5]$/.test(event.code)){
+        event.preventDefault()
+        return useSlot(Number(event.code.at(-1))-1,event.shiftKey||assigning)
+      }
+      if(event.key!=='Escape')return
+      if(assigning){assigning=false;paintSlots();return}
+      if(picking)aimRally(false)
+      else if(extra.size)clearGroup()
+    }
+    document.addEventListener('keydown',escape)
+    rally.onclick=()=>aimRally(!picking)
+    clearRally.onclick=()=>placeRally(null)
+    for(const [button,kind,label] of [[rally,'rally',t('Sammelpunkt setzen','Set rally point')],
+      [clearRally,'cancel',t('Sammelpunkt löschen','Clear rally point')]]){
+      button.style.setProperty('--art',commandArt(kind))
+      button.ariaLabel=label
+      button.onfocus=button.onblur=event=>describe(event)
+    }
+    const describe=event=>{
+      if($('training').hidden)return
+      const focus=panel.querySelector('button:focus-visible')
+      const button=event?.type==='focus'?event.target:panel.querySelector('button:hover')??focus
+      $('tip').textContent=picking?prompt:button?.ariaLabel??trainingHint
+    }
+    function setupTraining(){
+      recruits.replaceChildren(...config.training.map(({kind,sites=['TownCentre']})=>{
+        const button=document.createElement('button')
+        button.type='button'
+        button.dataset.train=kind
+        button.onfocus=button.onblur=describe
+        button.style.setProperty('--art',art(kind))
+        button.onclick=event=>{
+          const site=current()
+          if(!sites.includes(site?.kind)||button.ariaDisabled==='true')return
+          $('notice').textContent=''
+          send({[event.shiftKey?'TrainFive':'Train']:{building_id:site.id,kind}})
+        }
+        return button
+      }))
+      panel.onpointerover=panel.onpointerleave=describe
+      jobs.setAttribute('aria-label',t('Warteschlange','Production queue'))
+    }
+    let queueKey
+    function training({queue,batch},stock){
+      const full=productionOrder(queue.length).reason==='queue'
+      config.training.forEach(({kind,cost,ticks},index)=>{
+        const button=recruits.children[index]
+        const price=Object.entries(cost).filter(([,n])=>n)
+        const missing=price.filter(([key,n])=>stock[key]<n)
+        const reason=full?t('Warteschlange voll','Queue full'):missing.length?
+          t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
+        const costLabel=count=>price.map(([key,n])=>n*count+' '+materials[key]).join(' + ')
+        const count=batch?.[index]
+        const multi=count?t('Umschalt + Klick oder Eingabe','Shift + click or Enter')+' · '+count+' × '+kinds[kind]+' · '+costLabel(count):''
+        const label=[kinds[kind],costLabel(1),ticks/10+' s',reason,multi].filter(Boolean).join(' · ')
+        if(button.ariaLabel!==label){
+          button.ariaLabel=label
+          button.ariaDisabled=String(!!reason)
+          describe()
+        }
+      })
+      const building_id=selected,length=queue.length
+      const key=building_id+':'+queue.map(job=>job.kind).join(',')
+      if(key!==queueKey){
+        queueKey=key
+        jobs.replaceChildren(...queue.map(({kind},index)=>{
+          const icon=document.createElement('button')
+          icon.type='button'
+          icon.style.setProperty('--art',art(kind))
+          const price=kind==='Advance'?frame.advance.price:config.training.find(item=>item.kind===kind).cost
+          const refund=Object.entries(price).filter(([,n])=>n).map(([id,n])=>n+' '+materials[id]).join(' + ')
+          const name=kinds[kind]??t('Aufstieg','Advance')
+          icon.ariaLabel=t('Abbrechen','Cancel')+' · '+(index+1)+' · '+name+t(' · Erstattung ',' · Refund ')+refund
+          icon.onfocus=icon.onblur=describe
+          const cancel=()=>{
+            if(selected!==building_id||queueKey!==key)return
+            $('notice').textContent=''
+            send({CancelJob:{building_id,index,length,kind,seen_tick:frame.tick}})
+          }
+          icon.onclick=cancel
+          icon.oncontextmenu=event=>{event.preventDefault();cancel()}
+          return icon
+        }))
+        describe()
+      }
+      const job=queue[0]
+      $('remaining').textContent=job?(kinds[job.kind]??t('Aufstieg','Advance'))+' · '+
+        (job.ticks_left?(job.ticks_left/10).toFixed(1)+' s':t('Wartet auf Platz','Waiting for space')):''
+    }
     function choices(){
       const e=current(),box=$('action')
+      if(picking&&picking!==e?.id)aimRally(false)
       box.replaceChildren()
       const add=(id,name)=>box.add(new Option(name,id))
-      if(mobile(e)){
+      assigning=false
+      paintSlots()
+      squad.hidden=!mobile(e)||!config.formationLimit
+      squad.textContent=extra.size?(extra.size+1)+t(' ausgewählt · Gruppe lösen',' selected · Ungroup'):
+        t('Gleiche im Umkreis · 30 m','Same type nearby · 30 m')
+      squad.title=t('Umschalt + Klick für einzelne Gruppenmitglieder','Shift + click to toggle individual members')
+      if(extra.size){
+        for(const [id,label] of Object.entries(forms))add(id,label)
+        box.value=formation
+      }else if(mobile(e)){
         add('move',t('Gehen','Move'))
         if(e.kind==='Villager'){
-          if(frame.player.start_epoch){
-            add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
-            for(const kind of Object.keys(deposits)){
-              if(frame.entities.some(row=>row.kind===kind))add('gather-'+kind,t('Sammeln · ','Gather · ')+kinds[kind])
+          if(frame.player.start_epoch)add('Barracks',kinds.Barracks+t(' · 225 Holz',' · 225 wood'))
+          if(frame.player.start_epoch||body.kind==='Moon'){
+            for(const kind of Object.keys(resources)){
+              if(!frame.entities.some(row=>row.kind===kind))continue
+              const pickup=body.kind==='Moon'&&lunarOrders[kind]
+              add('gather-'+kind,pickup||t('Sammeln · ','Gather · ')+labels[kind])
             }
           }
           if(frame.player.space_flight)add('Launchpad',kinds.Launchpad)
           add('TownCentre',kinds.TownCentre)
         }
         if(frame.player.space_flight)names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
-      }else if(e?.kind==='TownCentre')for(const kind of ['Villager','Soldier'])add(kind,kinds[kind])
+      }
+      $('orders').hidden=!mobile(e)
+      for(const [index,{sites=['TownCentre']}] of config.training.entries())
+        recruits.children[index].hidden=!sites.includes(e?.kind)
+      $('training').hidden=!recruits.querySelector('button:not([hidden])')
       $('execute').disabled=!box.length
       if(!e){
         $('tip').textContent=t('Keine eigenen Einheiten auf diesem Himmelskörper.','No units of yours on this body.')
         return
       }
+      if(extra.size){
+        $('tip').textContent=t('Marschziel anklicken. Umschalt + Klick ändert die Gruppe. Esc löst sie auf.',
+          'Click a march destination. Shift + click toggles members. Esc ungroups.')
+        return
+      }
+      if(!$('training').hidden)return describe()
       if(!mobile(e)){
-        $('tip').textContent=e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):e.kind==='TownCentre'?t('Einheit wählen und Ausbildung beauftragen.','Choose a unit and order training.'):
+        $('tip').textContent=e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):
           t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
         return
       }
@@ -164,60 +425,148 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
       button.textContent=remaining!==null?epochName(target)+' · '+(remaining/10).toFixed(1)+' s':
         !town()?t('Freies Stadtzentrum nötig','Available town centre required'):t('Aufstieg · ','Advance · ')+epochName(target)
     }
+    let watching
+    const watch=$('watchFlight')
+    const nextFlight=()=>frame.flights.filter(f=>f.up).sort((a,b)=>a.ticks-b.ticks)[0]
+    watch.onclick=()=>{
+      const flight=nextFlight()
+      if(!flight)return
+      watching=flight
+      if(body.id===flight.to)centreOn(flight,true,31)
+      else send({SetCamera:{body_id:flight.to}})
+    }
     function render(){
       const p=frame.player,change=body?.id!==p.viewed_body
       body=config.bodies[p.viewed_body]
       $('orbit').value=body.id
-      const sources=p.start_epoch?Object.keys(deposits).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
+      const next=nextFlight()
+      watch.hidden=!next
+      if(next)watch.textContent=t('Anflug ansehen · ','Watch approach · ')+names[next.to]
+      const lunar=body.kind==='Moon'
+      labels=lunar?lunarKinds:kinds
+      resources=lunar?lunarDeposits:deposits
+      const sources=p.start_epoch||lunar?Object.keys(resources).filter(kind=>frame.entities.some(row=>row.kind===kind)):[]
       const units=own(),key=body.id+':'+p.epoch+':'+units.map(e=>e.id).join(',')+':'+sources.join(',')
       if(key!==signature){
+        const flight=!change&&current()&&$('action').value.startsWith('fly')?$('action').value:null
         $('legend').replaceChildren(...sources.map(kind=>{
           const label=document.createElement('span')
-          label.style.color=deposits[kind]
-          label.textContent='● '+kinds[kind]
+          label.style.color=resources[kind]
+          label.textContent='● '+labels[kind]
           return label
         }))
         signature=key
+        bank??=groupSlots(activeRoom,config.seat)
+        slots=bank.visit(body.id,units.filter(mobile).map(row=>row.id),config.formationLimit)
+        if(config.formationLimit)bank.persist()
         $('unit').replaceChildren(...units.map(e=>new Option(kinds[e.kind]+' · '+e.id,e.id)))
-        if(!current())selected=units.find(mobile)?.id??units[0]?.id
+        if(change)extra.clear()
+        for(const id of extra)if(!units.some(row=>row.id===id&&mobile(row)))extra.delete(id)
+        if(!current()){
+          selected=extra.values().next().value??units.find(mobile)?.id??units[0]?.id
+          extra.delete(selected)
+        }
         $('unit').value=selected
         choices()
+        if(flight)$('action').value=flight
       }
-      const e=current(),site=config.landings[body.id]
-      if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
+      const site=config.landings[body.id]
+      let e=current()
+      if(watching?.to===body.id){
+        if(change)centreOn(watching,true,31)
+        const landed=units.find(row=>row.id===watching.passenger)
+        if(landed){
+          e=landed
+          extra.clear()
+          selected=landed.id
+          $('unit').value=selected
+          choices()
+          watching=null
+        }else if(!frame.flights.some(f=>f.passenger===watching.passenger))watching=null
+      }else if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
+      updateBoarding()
+      const vision=remember(frame.entities,body,frame.explored)
+      showVision(vision)
+      contacts.sync(frame,body,selected,labels,resources,globePick,extra,config.formationLimit&&!finished?selectBox:null)
       ctx.putImageData(ground,0,0)
+      shade(ctx,vision,centre,project,scale)
+      const point=e?.order?.Rally?.target_up
+      clearRally.hidden=!point
+      const attack=e?.order?.Attack
+      const targetId=attack?.target_id??e?.order?.Gather?.resource_id??e?.order?.ReturnResource?.depot_id
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
-      if(target){
-        const [x,y]=project(target)
-        ctx.strokeStyle='#ffda88'
+        ??(targetId!=null?frame.entities.find(row=>row.id===targetId)?.up:null)
+      const routeInfo=$('routeInfo')
+      routeInfo.hidden=!target||!e?.via?.length
+      if(!routeInfo.hidden){
+        let metres=0,last=vec(e.up)
+        for(const up of [...e.via,target]){
+          const next=vec(up)
+          metres+=last.angleTo(next)*body.radius
+          last=next
+        }
+        routeInfo.textContent=(attack?t('Angriffsweg · ','Attack route · '):t('Landweg · noch ','Land route · '))+Math.ceil(metres)+t(' m',' m left')
+      }
+      const paths=[]
+      if(target)paths.push([e,target])
+      for(const row of units){
+        if(extra.has(row.id)&&row.order?.MoveTo)paths.push([row,row.order.MoveTo.target_up])
+      }
+      for(const [member,goal] of paths){
+        if(vec(member.up).dot(centre)<=0)continue
+        const [x,y]=project(goal)
+        ctx.strokeStyle=member===e&&attack?'#fa7868':'#ffda88'
         ctx.lineWidth=2
         ctx.beginPath()
-        ctx.moveTo(...project(e.up))
-        ctx.lineTo(x,y)
+        ctx.moveTo(...project(member.up))
+        // The small map shows only the front hemisphere. Stop the line
+        // at the horizon rather than projecting the far side onto the camp.
+        for(const up of [...(member.via??[]),goal]){
+          ctx.lineTo(...project(up))
+          if(vec(up).dot(centre)<=0)break
+        }
         ctx.stroke()
-        ctx.strokeRect(x-14,y-14,28,28)
+        const r=extra.size?5:14
+        if(vec(goal).dot(centre)>0)ctx.strokeRect(x-r,y-r,2*r,2*r)
       }
       for(const row of frame.entities){
         const [x,y]=project(row.up)
         if(vec(row.up).dot(centre)<0)continue
         const mine=row.owner===p.seat
-        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':deposits[row.kind]??'#beaf9c'
+        ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
         if(row.kind==='Barracks')ctx.rect(x-31,y-21,62,42)
         else if(row.kind==='TownCentre'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
-        if(row.id===selected){
+        if(row.id===selected||extra.has(row.id)){
           ctx.strokeStyle='#fff';ctx.lineWidth=3
-          ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
+          ctx.beginPath();ctx.arc(x,y,extra.size?12:26,0,Math.PI*2);ctx.stroke()
         }
       }
+      if(point&&vec(point).dot(centre)>0){
+        const [x,y]=project(point)
+        ctx.save()
+        ctx.strokeStyle='#ffdf91'
+        ctx.lineWidth=3
+        ctx.setLineDash([9,6])
+        ctx.beginPath();ctx.moveTo(...project(e.up));ctx.lineTo(x,y);ctx.stroke()
+        ctx.setLineDash([])
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-48);ctx.stroke()
+        ctx.fillStyle='#ffbf40'
+        ctx.beginPath();ctx.moveTo(x,y-48);ctx.lineTo(x+34,y-48);ctx.lineTo(x+24,y-36)
+        ctx.lineTo(x+34,y-24);ctx.lineTo(x,y-24);ctx.fill()
+        ctx.restore()
+      }
+      if(!$('training').hidden)training(e,p.stock)
       progression(p)
       $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
-        t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
+        t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+(f.count>1?' ×'+f.count:'')+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
       if(frame.victory!=='Ongoing'){
         finished=true
+        contacts.clear()
+        $('globeTools').hidden=true
         clearSession(activeRoom)
         $('status').textContent=frame.victory==='Draw'?t('Unentschieden','Draw'):
           frame.victory.TeamWon===p.team?t('Sieg','Victory'):t('Niederlage','Defeat')
@@ -225,13 +574,36 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         $('reconnectMatch').hidden=true
       }
     }
-    $('unit').onchange=()=>{selected=+$('unit').value;centreOn(current());choices();render()}
-    $('orbit').onchange=()=>send({SetCamera:{body_id:+$('orbit').value}})
-    function order(point){
+    function selectEntity(row,align=true){
+      if(!row)return
+      watching=null
+      extra.clear()
+      selected=row.id
+      $('unit').value=selected
+      centreOn(row,align)
+      choices()
+      render()
+    }
+    $('unit').onchange=()=>selectEntity(own().find(row=>row.id===+$('unit').value))
+    $('orbit').onchange=()=>{watching=null;send({SetCamera:{body_id:+$('orbit').value}})}
+    $('centreUnit').onclick=()=>{
+      watching=null
+      const site=config.landings[body.id]
+      centreOn(current()??{up:site.landing_up,forward:site.landing_forward})
+      render()
+    }
+    function globePick(up,forward,hit,extend){
+      if(picking)return placeRally(up)
+      if(hit?.owner===config.seat&&(extra.size||!mobile(current())||$('action').value==='move')){
+        if(extend&&config.formationLimit&&mobile(hit)&&mobile(current()))return groupSelection(hit)
+        return selectEntity(hit,false)
+      }
+      order(up,forward,hit)
+    }
+    function order(target_up,target_forward,hit){
       const e=current(),action=$('action').value
-      if(!e||point&&(!mobile(e)||action.startsWith('fly')))return
+      if(!e||target_up&&(!mobile(e)||action.startsWith('fly')))return
       $('notice').textContent=''
-      if(e.kind==='TownCentre')return send({Train:{building_id:e.id,kind:action}})
       if(!mobile(e))return
       if(action.startsWith('gather-')){
         const origin=vec(e.up)
@@ -242,12 +614,14 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
       }
       if(action.startsWith('fly')){
         const to_body=Number(action.slice(3))
-        return send({LaunchTransfer:{passenger_ids:[e.id],from_body:body.id,to_body,...config.landings[to_body]}})
+        const passenger_ids=config.boarding?boarding.passengers():[e.id]
+        if(passenger_ids.length)send({LaunchTransfer:{passenger_ids,from_body:body.id,to_body,...config.landings[to_body]}})
+        return
       }
-      if(!point){$('notice').textContent=t('Ziel auf der kleinen Karte anklicken.','Click a target on the small map.');return}
-      const target_up=unproject(...point)
-      if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward:north.toArray()}})
-      const target=frame.entities.filter(row=>row.owner!==config.seat)
+      if(!target_up){$('notice').textContent=t('Ziel auf der Karte oder dem Globus anklicken.','Click a target on the map or globe.');return}
+      if(extra.size)return send({MoveGroup:{unit_ids:[selected,...extra],body_id:body.id,target_up,target_forward,formation:action}})
+      if(action!=='move')return send({FoundBuilding:{builder_id:e.id,kind:action,body_id:body.id,target_up,target_forward}})
+      const target=hit??frame.entities.filter(row=>row.owner!==config.seat)
         .map(row=>({row,distance:vec(row.up).distanceTo(vec(target_up))*body.radius}))
         .filter(item=>item.distance<1.6).sort((a,b)=>a.distance-b.distance)[0]?.row
       if(target?.owner===null)return send({Gather:{unit_id:e.id,resource_id:target.id}})
@@ -255,7 +629,24 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
       send({Move:{unit_id:e.id,body_id:body.id,target_up}})
     }
     $('execute').onclick=()=>order()
-    canvas.onclick=ev=>order([ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight])
+    canvas.onclick=ev=>{
+      const point=[ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight]
+      if(picking)return placeRally(unproject(...point))
+      // Explicit placement and targeting modes take precedence over selection.
+      if(extra.size||!mobile(current())||$('action').value==='move'){
+        const hit=own().filter(row=>vec(row.up).dot(centre)>0).map(row=>{
+          const [x,y]=project(row.up),dx=Math.abs(point[0]-x),dy=Math.abs(point[1]-y)
+          const distance=Math.hypot(dx,dy)
+          const inside=mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
+          return {row,distance,inside}
+        }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
+        if(hit){
+          if(ev.shiftKey&&config.formationLimit&&mobile(hit.row)&&mobile(current()))return groupSelection(hit.row)
+          return selectEntity(hit.row)
+        }
+      }
+      order(unproject(...point),north.toArray())
+    }
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data)
       if(msg.invite){
@@ -270,6 +661,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
         config=msg
+        setupTraining()
         if(msg.room){
           activeRoom=msg.room
           if(msg.token){
@@ -286,7 +678,8 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         $('notice').textContent=t(
           `Gespeichert · Takt ${msg.tick} · Replay ${msg.replay_orders}`,
           `Saved · tick ${msg.tick} · replay ${msg.replay_orders}`)
-      }else if(msg.rejected)$('notice').textContent=t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
+      }else if(msg.rejected)$('notice').textContent=msg.move?
+        t('Marsch nicht möglich. Prüfe, ob das Ziel über Land erreichbar ist.','Cannot move. Check whether the destination is reachable by land.'):t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
       else{
         if(!frame&&activeRoom){
           const url=new URL(location.href)
@@ -300,6 +693,9 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
       }
     }
     socket.onclose=()=>{
+      document.removeEventListener('keydown',escape)
+      contacts.clear()
+      $('globeTools').hidden=true
       if(!finished){
         $('status').textContent=activeRoom&&activeToken
           ?t('Verbindung getrennt · Spielstand gespeichert.','Disconnected · match saved.')

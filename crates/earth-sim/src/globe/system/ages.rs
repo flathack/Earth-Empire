@@ -43,7 +43,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         .iter()
         .chain(snapshot.transfers.iter().flat_map(|t| &t.passengers))
     {
-        if e.queue.len() > 8 || (!e.queue.is_empty() && e.kind != EntityKind::TownCentre) {
+        if e.queue.len() > 8 {
             return None;
         }
         if snapshot.version < 3 {
@@ -58,12 +58,18 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             return None;
         }
         for job in &e.queue {
-            if job.kind != JobKind::Advance {
+            if let Some(unit) = job.kind.unit() {
+                if !super::training_allowed(snapshot.version, e.kind, unit)
+                    || job.ticks_left > unit.build_ticks()
+                {
+                    return None;
+                }
                 continue;
             }
             let seat = e.owner?;
             let player = snapshot.players.get(usize::from(seat))?;
-            if snapshot.version < 3
+            if e.kind != EntityKind::TownCentre
+                || snapshot.version < 3
                 || player.epoch >= 15
                 || queued & (1 << seat) != 0
                 || !(1..=age_ms(u32::from(player.epoch) + 1) / 500).contains(&job.ticks_left)
@@ -155,6 +161,50 @@ impl System {
         })
     }
 
+    pub(super) fn cancel_job(
+        &mut self,
+        seat: u8,
+        building: u32,
+        index: u32,
+        length: u32,
+        kind: JobKind,
+    ) -> Result<(), CommandError> {
+        let i = self
+            .entities
+            .iter()
+            .position(|e| e.id == building && e.hp > 0)
+            .ok_or(CommandError::UnknownEntity)?;
+        let site = &self.entities[i];
+        if site.owner != Some(seat) {
+            return Err(CommandError::NotOwned);
+        }
+        let matches = site
+            .queue
+            .get(index as usize)
+            .is_some_and(|job| job.kind == kind);
+        if crate::production::cancel_slot(site.queue.len() as u32, length, index, matches) < 0 {
+            return Err(CommandError::InvalidTarget);
+        }
+        // Unit prices are fixed. An age is unique per seat and cannot change
+        // until its job has left the queue.
+        let price = match kind.unit() {
+            Some(unit) => unit.cost(),
+            None => {
+                self.advancement(seat)
+                    .ok_or(CommandError::AgeUnavailable)?
+                    .price
+            }
+        };
+        let stock = &mut self.players[usize::from(seat)].stock;
+        stock.food = stock.food.saturating_add(price.food);
+        stock.wood = stock.wood.saturating_add(price.wood);
+        stock.stone = stock.stone.saturating_add(price.stone);
+        stock.gold = stock.gold.saturating_add(price.gold);
+        stock.iron = stock.iron.saturating_add(price.iron);
+        self.entities[i].queue.remove(index as usize);
+        Ok(())
+    }
+
     pub(super) fn advance_epoch(&mut self, seat: u8, building: u32) -> Result<(), CommandError> {
         let next = self.advancement(seat).ok_or(CommandError::AgeUnavailable)?;
         let town = self
@@ -211,11 +261,11 @@ impl System {
         };
         *balance += std::mem::take(&mut e.carry);
         let body = e.body_id;
-        if self
+        if let Some(r) = self
             .entity(next)
-            .is_some_and(|r| r.kind.is_resource() && r.body_id == body && r.hp > 0)
+            .filter(|r| r.kind.is_resource() && r.body_id == body && r.hp > 0)
         {
-            self.entities[idx].order = EntityOrder::Gather { resource_id: next };
+            let _ = self.start_gather(idx, next, r.up);
         }
     }
 }

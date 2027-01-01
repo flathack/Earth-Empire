@@ -744,7 +744,8 @@ function refresh(){
   updateHud(game,player,units,groups,observer())
   const dynamicLimit=game.staticCount?game.entities.length-game.staticCount:game.entities.length
   const zones=observer()?[]:moraleZones(game.entities.slice(0,dynamicLimit).filter(e=>e.owner===player),game.settings.moraleMode)
-  scene.sync(game,ids,zones)
+  // The first sync builds the terrain and starts continuous rendering.
+  if(!$('waiting').open)scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]
   const flight=units.length===1&&e.owner===player&&!observer()&&!replay.active()&&game.winner==null&&!p.resigned?
     flightPanel(game,e,displayRate()):null
@@ -1326,7 +1327,7 @@ function connect(){
     notice(message,0)
   }
   const soloChoices=solo&&!mission.scenario?JSON.parse(sessionStorage.getItem(soloKey(room))??'null')??undefined:undefined
-  ws.onopen=()=>ws.send(JSON.stringify({type:'join',soloChoices,scenario:mission.scenario,stateCodec:stateCodec(),stateDelta:1,room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
+  ws.onopen=()=>ws.send(JSON.stringify({type:'join',soloChoices,scenario:mission.scenario,stateCodec:stateCodec(),stateWindow:1,stateDelta:1,room,count,solo,settings,lobby:waitForTeams,observe:joinObserver&&!token,token}))
   ws.onmessage=receiveStates(ws,m=>{
     if(m.type==='flare')return signals.receive(m)
     if(m.type==='diplomacy')return tributes.announce(m)

@@ -2,7 +2,11 @@
 
 [Aufträge koordinieren in #366](https://github.com/flathack/Earth-Empire/issues/366) · [CSV mit Bildadressen und Briefings](modelle.csv) · [Lieferung und Prüfung](lieferung.md)
 
+[Mondvorräte in der Partie](../bilder/mond-vorraete-562.jpg) · [Holzpaletten und Nahrungskisten](../../web/lunar-supplies.js) · [Maßprüfung](../../tests/lunar-supplies.test.js)
+
 ## Gebäude nach Epoche
+
+[Startrampe der Kugelpartie, Epoche XV](../bilder/kugel-startrampe-559.jpg) · [Maße](../bauen.md#startrampe-in-der-kugelpartie) · [Prozedurales Modell](../../web/launchpad.js). Der größere Weltraumhafen `space-dock` bleibt ein eigener Entwurf.
 
 [Gebäudeliste für alle 15 Epochen](gebaeude.md) · [CSV](gebaeude.csv) · [Lokale Galerie](gebaeude.html)
 

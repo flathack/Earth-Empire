@@ -1,3 +1,5 @@
+import {boardingPanelChecks} from './boarding-panel.mjs'
+import {Vector3} from 'three'
 import assert from 'node:assert/strict'
 import {launch} from '../tools/bench/launch.js'
 import {mkdir} from 'node:fs/promises'
@@ -6,9 +8,9 @@ const browser=await launch(process.env.GPU?'hardware':'software')
 const base=process.env.EARTH_URL||'http://127.0.0.1:8080'
 const errors=[]
 async function client(url){
-  const page=await browser.newPage({viewport:{width:1440,height:940}})
+  const page=await browser.newPage({viewport:{width:1920,height:1080}})
   page.setDefaultTimeout(15000)
-  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
   await page.addInitScript(()=>{
     window.WebSocket=class extends WebSocket{
       constructor(...args){
@@ -17,6 +19,7 @@ async function client(url){
         window.connection??=this
         this.addEventListener('message',({data})=>{
           const m=JSON.parse(data)
+          if(m.bodies)window.bodies=m.bodies
           if(m.player)window.frameData=m
           if(m.rejected)window.rejects=(window.rejects||0)+1
         })
@@ -28,6 +31,7 @@ async function client(url){
 }
 try{
   const a=await client(base+'/planet.html?seed=42')
+  await boardingPanelChecks(a)
   await a.click('#duel')
   await a.waitForSelector('#invite[href]')
   const invite=await a.locator('#invite').getAttribute('href')
@@ -39,6 +43,66 @@ try{
     assert.ok(state.entities.every(e=>e.owner===null||e.owner===seat))
     assert.ok(!state.players&&!state.transfers)
   }
+  await mkdir('build/planet-atlas',{recursive:true})
+  for(const [seat,page] of [a,b].entries()){
+    const {rows,radius}=await page.evaluate(()=>({rows:frameData.entities,radius:bodies[0].radius}))
+    const selectedId=Number(await page.inputValue('#unit'))
+    const start=rows.find(row=>row.id===selectedId)
+    const town=rows.find(row=>row.kind==='TownCentre')
+    const up=new Vector3(...start.up)
+    const right=new Vector3(...start.forward).cross(up).normalize()
+    const delta=new Vector3(...town.up).sub(up).multiplyScalar(radius/80)
+    const box=await page.locator('#localMap').boundingBox()
+    await page.mouse.click(box.x+box.width*(.5+delta.dot(right)),box.y+box.height*(.5-delta.dot(up.clone().cross(right))))
+    assert.equal(await page.inputValue('#unit'),String(town.id))
+    assert.ok(await page.isHidden('#orders'))
+    const soldier=page.locator('[data-train=Soldier]')
+    await soldier.hover()
+    assert.match(await page.textContent('#tip'),seat?/Soldier.*30 food.*30 Iron/i:/Soldat.*30 Nahrung.*30 Eisen/)
+    await page.mouse.move(1,1)
+    await page.locator('#unit').focus()
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.train),'Villager')
+    assert.match(await page.textContent('#tip'),seat?/Villager.*50 food/:/Bürger.*50 Nahrung/)
+    await page.keyboard.press('Enter')
+    await soldier.click()
+    await page.waitForFunction(()=>document.querySelectorAll('#jobs button').length===2)
+    await page.locator('#training').screenshot({path:'build/planet-atlas/training-'+seat+'.png'})
+    await page.waitForFunction(n=>frameData.entities.filter(e=>e.owner===frameData.player.seat).length===n&&
+      !document.querySelector('#jobs button'),rows.filter(e=>e.owner===seat).length+2)
+  }
+  const recruit=b.locator('[data-train=Villager]')
+  const saveY=(await b.locator('#saveMatch').boundingBox()).y
+  await recruit.hover()
+  assert.equal((await b.locator('#saveMatch').boundingBox()).y,saveY)
+  assert.match(await b.innerText('#tip'),/Shift .*5 × Villager .*250 food/)
+  const beforeBatch=await b.evaluate(()=>frameData.player.stock.food)
+  // The next click must occur before a citizen leaves the queue, even
+  // on software GPUs where a single frame can take over a second.
+  await recruit.evaluate(el=>{
+    window.batchLabels=[]
+    const observer=new MutationObserver(()=>{
+      if(!el.ariaLabel.includes('3 × Villager'))return
+      observer.disconnect()
+      window.batchLabels.push(el.ariaLabel,frameData.player.stock.food)
+      el.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}))
+    })
+    observer.observe(el,{attributes:true,attributeFilter:['aria-label']})
+  })
+  await recruit.click({modifiers:['Shift']})
+  await b.waitForSelector('[data-train=Villager][aria-disabled=true]')
+  const [offer,afterFirst]=await b.evaluate(()=>batchLabels)
+  assert.match(offer,/3 × Villager .*150 food/)
+  assert.equal(afterFirst,beforeBatch-250)
+  assert.match(await recruit.getAttribute('aria-label'),/Queue full/)
+  const refund=b.locator('#jobs button').last()
+  await refund.hover()
+  assert.match(await b.innerText('#tip'),/Cancel .*Villager .*Refund 50 food/)
+  const paid=await b.evaluate(()=>frameData.player.stock.food)
+  assert.equal(paid,beforeBatch-400)
+  await refund.click({button:'right'})
+  await b.waitForFunction(food=>frameData.player.stock.food===food+50,paid)
+  await b.waitForSelector('[data-train=Villager][aria-disabled=false]')
   assert.equal(await b.inputValue('#seed'),'42')
   assert.equal(await a.evaluate(key=>new Promise(resolve=>{
     const ws=new WebSocket('/planet-match')
@@ -53,12 +117,28 @@ try{
     connection.send(JSON.stringify({Attack:{unit_id:mine.id,target_id:id}}))
   },other)
   await a.waitForFunction(()=>window.rejects===2)
+  // At seed 42 the second camp's first soldier faces a 750 m route across a bay.
+  const scout=await b.evaluate(()=>frameData.entities.find(e=>e.kind==='Soldier').id)
+  await b.selectOption('#unit',String(scout))
+  await b.evaluate(unit_id=>{
+    const target_up=[-0.966091039382183,0.20577467266545368,-0.15596437963483464]
+    connection.send(JSON.stringify({Move:{unit_id,body_id:0,target_up}}))
+  },scout)
+  await b.waitForSelector('#routeInfo:visible')
+  assert.match(await b.innerText('#routeInfo'),/Land route .* m left/)
+  assert.ok(await b.evaluate(id=>frameData.entities.find(e=>e.id===id).via.length>0,scout))
+  assert.ok(await a.evaluate(()=>frameData.entities.every(e=>!e.via)))
+  await b.screenshot({path:'build/planet-atlas/land-route.jpg'})
   await b.selectOption('#orbit','2')
   await b.waitForFunction(()=>frameData.player.viewed_body===2&&!frameData.entities.length)
   assert.equal(await a.inputValue('#orbit'),'0')
   const villager=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Villager').id)
   await a.selectOption('#unit',String(villager))
+  await a.selectOption('#action','fly1')
+  assert.ok(await a.isDisabled('#execute'))
+  assert.match(await a.innerText('#boarding output'),/12 m/)
   await a.selectOption('#action','Launchpad')
+  assert.ok(await a.isHidden('#boarding'))
   const box=await a.locator('#localMap').boundingBox()
   for(let i=0;i<12;i++){
     const angle=i*Math.PI/6
@@ -67,15 +147,58 @@ try{
     if(await a.evaluate(()=>frameData.entities.some(e=>e.order?.FoundBuilding)))break
   }
   await a.waitForFunction(()=>frameData.entities.some(e=>e.kind==='Launchpad'))
+  const pad=await a.evaluate(()=>frameData.entities.find(e=>e.kind==='Launchpad').id)
+  await a.locator('#world').focus()
+  for(let i=0;i<10;i++)await a.keyboard.press('+')
   await a.selectOption('#action','fly1')
+  const candidates=a.locator('#boarding button:enabled')
+  const extra=candidates.first()
+  await extra.waitFor()
+  const companion=Number(await extra.getAttribute('data-passenger'))
+  assert.notEqual(companion,villager)
+  assert.equal(await a.evaluate(id=>frameData.entities.find(e=>e.id===id).pad,companion),pad)
+  await extra.click()
+  assert.match(await a.innerText('#boarding legend'),/2 \/ 8/)
+  await extra.click()
+  assert.match(await a.innerText('#boarding legend'),/1 \/ 8/)
+  await extra.focus()
+  await a.keyboard.press('Space')
+  const fare=await a.innerText('#boarding small')
+  assert.match(fare,/50 Holz/)
+  assert.match(fare,/50 Eisen/)
+  const stock=await a.evaluate(()=>frameData.player.stock)
+  await a.screenshot({path:'build/planet-atlas/boarding.jpg'})
   await a.click('#execute')
-  await a.waitForFunction(()=>frameData.flights.length===1)
-  await a.selectOption('#orbit','1')
+  await a.waitForFunction(()=>frameData.flights[0]?.elapsed>=9)
+  assert.deepEqual(await a.evaluate(()=>frameData.flights[0].pads),[pad])
+  assert.equal(await a.evaluate(()=>frameData.flights[0].count),2)
+  assert.equal(await a.evaluate(()=>frameData.player.stock.wood),stock.wood-50)
+  assert.equal(await a.evaluate(()=>frameData.player.stock.iron),stock.iron-50)
+  assert.ok(await a.isHidden('#boarding'))
+  await a.screenshot({path:'build/planet-atlas/liftoff.jpg'})
+  assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
+  await a.getByRole('button',{name:/Anflug ansehen/}).click()
+  await a.waitForFunction(()=>frameData.player.viewed_body===1)
+  await a.waitForFunction(()=>!frameData.flights.length||frameData.flights[0].ticks<=6)
+  await a.screenshot({path:'build/planet-atlas/approach.jpg'})
   await a.waitForFunction(id=>frameData.player.viewed_body===1&&frameData.entities.some(e=>e.id===id),villager)
+  assert.equal(await a.inputValue('#unit'),String(villager))
+  assert.ok(await a.evaluate(id=>frameData.entities.some(e=>e.id===id),companion))
+  assert.ok(await a.isHidden('#watchFlight'))
+  await a.waitForTimeout(540)
   assert.equal(await b.inputValue('#orbit'),'2')
   assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
-  await mkdir('build/planet-atlas',{recursive:true})
   await a.screenshot({path:'build/planet-atlas/landing.jpg'})
+  await a.waitForSelector('#contacts .modelled[data-kind=Tree]')
+  assert.match(await a.innerText('#legend'),/Holzpalette/)
+  await a.selectOption('#action','gather-Tree')
+  await a.click('#execute')
+  await a.waitForFunction(id=>frameData.entities.find(e=>e.id===id)?.carry===10,villager)
+  assert.ok(await a.evaluate(()=>frameData.entities.some(e=>e.kind==='Tree'&&e.hp===e.max_hp-10)))
+  await a.click('#centreUnit')
+  await a.locator('#world').focus()
+  for(let i=0;i<19;i++)await a.keyboard.press('+')
+  await a.screenshot({path:'build/planet-atlas/lunar-supplies.jpg'})
   b.once('dialog',dialog=>dialog.accept())
   await b.click('#resign')
   await a.getByText('Sieg',{exact:true}).waitFor()

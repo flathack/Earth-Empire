@@ -1,3 +1,4 @@
+import {launchpad} from './launchpad.js'
 import {yardModel} from './continental-yard.js'
 import {continentalUniversity} from './continental-university.js'
 import {continentalTown} from './continental-town.js'
@@ -62,6 +63,7 @@ export async function models(benchmark=false){
   house.traverse(m=>{if(m.isMesh){m.material=paint;m.castShadow=m.receiveShadow=true}})
   if(!benchmark)finishLodge(house)
   return (e,gear,epoch=3,heritage=0,climate=0)=>{
+    if(e.type==='launchpad')return launchpad(colors[e.owner])
     if(!benchmark&&['gold','iron','stone'].includes(e.type))return outcrop(e.type,e.id)
     if(isFort(e.type))return fortModel(e.type,colors[e.owner],epoch)
     if(isWonder(e.type))return wonderModel(e.type,colors[e.owner],epoch,e.arena)
