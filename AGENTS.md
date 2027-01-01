@@ -57,6 +57,7 @@ node tests/globe-browser.mjs
 node tests/planet-atlas.mjs
 node tests/district.mjs
 node tests/district-logging.mjs
+node tests/district-crew.mjs
 node tests/district-recall.mjs
 node tests/district-planning.mjs
 node tests/district-sectors.mjs

@@ -23,7 +23,8 @@ pub(super) struct March {
 
 impl Logging {
     pub fn patrol(&mut self, body: Body, goal: Point) -> bool {
-        if self.state.phase != Phase::Idle
+        if !self.helpers_idle()
+            || self.state.phase != Phase::Idle
             || self.state.load != 0
             || body != self.district.centre.body()
         {

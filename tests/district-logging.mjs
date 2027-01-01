@@ -52,7 +52,7 @@ try{
       await check({watch:token,config},march),await check(config,{...march,id:1}),
       await check(config,{...march,seat:1}),await check(config,{...march,worker:3}),
       await check(config,{...march,patrol:[0,101]}),await check({watch:token,config},job),await check({watch:token,config:{...config,id:1}},job),
-      await check(config,{...job,worker:3}),await check(config,{...job,id:2}),
+      await check(config,{...job,worker:6}),await check(config,{...job,id:2}),
       await check(config,{...job,seat:1}),await check(config,{...job,tree:12})]
   },link.split('#watch=')[1].slice(0,32))
   assert.deepEqual(permissions,['closed',...Array(5).fill('rejected'),'closed','rejected','rejected','rejected','rejected','closed','denied','rejected','rejected','rejected','rejected'])

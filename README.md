@@ -45,7 +45,7 @@ docker compose up -d --build --wait
 
 ## Erster Beitrag
 
-Für einen schnellen Einstieg öffne nach dem Docker-Start die [Testsiedlung mit acht Startplätzen](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8). Passe den Port bei Bedarf an. Starte die Holzernte und öffne den Zuschauerlink in einem zweiten Browserprofil. Beide Ansichten sollten dieselbe Lieferung zeigen. Nur der Besitzer kann Aufträge geben.
+Für einen schnellen Einstieg öffne nach dem Docker-Start die [Testsiedlung mit acht Startplätzen](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8). Passe den Port bei Bedarf an. Wähle die vier Bürger nacheinander aus, starte jeweils die [Holzernte](docs/planeten.md#holztransport) und öffne den Zuschauerlink in einem zweiten Browserprofil. Beide Ansichten sollten dieselbe Lieferung zeigen. Nur der Besitzer kann Aufträge geben.
 
 | Du möchtest … | Hier geht es los |
 | --- | --- |

@@ -1,4 +1,4 @@
-//! One citizen in a starter district. Work and deposits happen only on
+//! Four citizens in a starter district. Work and deposits happen only on
 //! simulation ticks. Patrols leave the dry camp with a transported tangent frame.
 use super::{District, Failure, PERSON, Plot, Point};
 use crate::{
@@ -92,7 +92,17 @@ pub struct Worker {
     pub stock: [u32; TREES],
 }
 #[derive(Clone)]
+struct Hand {
+    state: Worker,
+    path: Vec<Point>,
+    effort: f64,
+    stopping: bool,
+}
+#[derive(Clone)]
 pub struct Logging {
+    helpers: [Hand; 3],
+    slot: usize,
+    stopping: bool,
     route: Vec<crate::globe::Pose>,
     march: Option<patrol::March>,
     district: District,
@@ -110,30 +120,118 @@ impl Logging {
         let at = district.fixed[2].0;
         let location = district.position(at).unwrap().into();
         let town = district.position(district.fixed[0].0).unwrap().into();
+        let state = Worker {
+            tick: 0,
+            patrol: None,
+            journey: None,
+            location,
+            town,
+            source: None,
+            at,
+            phase: Phase::Idle,
+            tree: 0,
+            load: 0,
+            wood: 0,
+            stock: [500; TREES],
+        };
+        let helpers = std::array::from_fn(|i| {
+            let at = district.fixed[3 + i].0;
+            Hand {
+                state: Worker {
+                    at,
+                    location: district.position(at).unwrap().into(),
+                    ..state.clone()
+                },
+                effort: 0.,
+                path: vec![],
+                stopping: false,
+            }
+        });
         Self {
+            helpers,
+            slot: 2,
+            stopping: false,
             march: None,
             route: vec![],
             district,
-            state: Worker {
-                tick: 0,
-                patrol: None,
-                journey: None,
-                location,
-                town,
-                source: None,
-                at,
-                phase: Phase::Idle,
-                tree: 0,
-                load: 0,
-                wood: 0,
-                stock: [500; TREES],
-            },
+            state,
             effort: 0.,
             path: vec![],
         }
     }
     pub fn worker(&self) -> &Worker {
         &self.state
+    }
+    pub fn workers(&self) -> [&Worker; 4] {
+        [
+            &self.state,
+            &self.helpers[0].state,
+            &self.helpers[1].state,
+            &self.helpers[2].state,
+        ]
+    }
+    pub fn active(&self) -> bool {
+        self.workers()
+            .iter()
+            .any(|w| !matches!(w.phase, Phase::Idle | Phase::Stationed | Phase::Blocked))
+    }
+    fn helpers_idle(&self) -> bool {
+        self.helpers.iter().all(|h| h.state.phase == Phase::Idle)
+    }
+    // The local path solver sees one actor and three stationary obstacles
+    // per substep. Keep original spawn positions for the construction ABI.
+    fn actor(&self, j: usize) -> &Worker {
+        if j == self.slot {
+            &self.state
+        } else {
+            let stored = if j == 2 { self.slot } else { j };
+            &self.helpers[stored - 3].state
+        }
+    }
+    fn swap_hand(&mut self, slot: usize) {
+        use std::mem::swap;
+        let hand = &mut self.helpers[slot - 3];
+        swap(&mut self.state, &mut hand.state);
+        swap(&mut self.effort, &mut hand.effort);
+        swap(&mut self.stopping, &mut hand.stopping);
+        swap(&mut self.path, &mut hand.path);
+        // Stocks belong to the district. Each substep consumes from the
+        // preceding result, including when two axes hit the same tree.
+        self.state.stock = hand.state.stock;
+        self.state.wood = hand.state.wood;
+        self.slot = if self.slot == 2 { slot } else { 2 };
+    }
+    pub fn assign(&mut self, body: Body, worker: u32, tree: Option<usize>) -> bool {
+        if !(2..=5).contains(&worker)
+            || body != self.district.centre.body()
+            || self.march.is_some()
+            || self.state.journey.is_some()
+        {
+            return false;
+        }
+        let slot = worker as usize;
+        if slot != 2 {
+            self.swap_hand(slot)
+        }
+        let ok = if let Some(tree) = tree {
+            self.start(body, tree)
+        } else {
+            self.path.clear();
+            self.stopping = self.state.load > 0;
+            self.state.phase = if self.stopping {
+                Phase::Returning
+            } else {
+                Phase::Idle
+            };
+            if !self.stopping {
+                self.state.source = None
+            }
+            true
+        };
+        if slot != 2 {
+            self.swap_hand(slot)
+        }
+        ok
     }
     pub fn plots(&self) -> &[Plot] {
         self.district.plots()
@@ -142,7 +240,7 @@ impl Logging {
         finish(self.place_sliced(body, p))
     }
     async fn place_sliced(&mut self, body: Body, p: Plot) -> Result<(), Failure> {
-        if self.march.is_some() || p.hits(self.state.at, PERSON, true) {
+        if self.march.is_some() || self.workers().iter().any(|w| p.hits(w.at, PERSON, true)) {
             return Err(Failure::Occupied);
         }
         self.district.place(body, p)?;
@@ -151,6 +249,9 @@ impl Logging {
             return Err(Failure::Access);
         }
         self.path.clear();
+        for h in &mut self.helpers {
+            h.path.clear()
+        }
         Ok(())
     }
     fn address(&self, p: Point) -> Address {
@@ -161,8 +262,8 @@ impl Logging {
             .iter()
             .enumerate()
             .any(|(j, &(p, _, mobile))| {
-                let observer = if j == 2 {
-                    self.state.location
+                let observer = if (2..=5).contains(&j) {
+                    self.actor(j).location
                 } else {
                     self.address(p)
                 };
@@ -182,6 +283,7 @@ impl Logging {
         if !self.visible(source) {
             return false;
         }
+        self.stopping = false;
         self.state.patrol = None;
         self.state.source = Some(source);
         if self.state.tree != tree {
@@ -209,11 +311,16 @@ impl Logging {
             .district
             .fixed
             .iter()
-            // Only the active worker moves. Waiting citizens and guards
-            // cannot yield yet, so their body radii must block shortcuts.
             .enumerate()
-            .filter(|(index, _)| *index != 2)
-            .map(|(_, &([x, z], r, _))| [x, z, r])
+            .filter(|(index, _)| *index != self.slot)
+            .map(|(j, &(point, r, _))| {
+                let [x, z] = if (2..=5).contains(&j) {
+                    self.actor(j).at
+                } else {
+                    point
+                };
+                [x, z, r]
+            })
             .collect();
         for &p in self.district.plots() {
             out.push([p.at[0], p.at[1], p.radius()]);
@@ -296,6 +403,21 @@ impl Logging {
         }
     }
     pub fn tick(&mut self) {
+        self.step();
+        for slot in 3..=5 {
+            if matches!(self.actor(slot).phase, Phase::Idle | Phase::Blocked) {
+                continue;
+            }
+            self.swap_hand(slot);
+            self.step();
+            self.swap_hand(slot);
+        }
+        for h in &mut self.helpers {
+            h.state.stock = self.state.stock;
+            h.state.wood = self.state.wood;
+        }
+    }
+    fn step(&mut self) {
         use Phase::*;
         if matches!(self.state.phase, Idle | Stationed | Blocked) {
             return;
@@ -311,6 +433,18 @@ impl Logging {
         }
         let returning = self.state.phase == Returning;
         let i = self.state.tree;
+        if !returning && self.state.stock[i] == 0 {
+            self.next_tree();
+            self.path.clear();
+            self.state.phase = if self.state.load > 0 {
+                Returning
+            } else if self.state.stock[self.state.tree] > 0 {
+                Outbound
+            } else {
+                Idle
+            };
+            return;
+        }
         let destination = if returning {
             self.state.town
         } else {
@@ -338,7 +472,9 @@ impl Logging {
             if at.iter().any(|v| v.abs() > self.edge())
                 || !navigation::clear(self.state.at, at, &self.obstacles(), false)
             {
-                self.state.phase = Blocked;
+                // A colleague moved across the cached path. Wait one
+                // step and replan against the current positions.
+                self.path.clear();
                 return;
             }
             self.state.location = self.address(at);
@@ -352,7 +488,7 @@ impl Logging {
         if returning {
             self.state.wood += self.state.load;
             self.state.load = 0;
-            self.state.phase = if self.state.stock[i] > 0 {
+            self.state.phase = if !self.stopping && self.state.stock[i] > 0 {
                 Outbound
             } else {
                 Idle
@@ -542,5 +678,88 @@ mod tests {
         assert_ne!(g.state.tree, 0);
         assert_eq!(g.state.wood, 13);
         assert!(!g.start(b, 0));
+    }
+}
+
+#[cfg(test)]
+mod crew_tests {
+    use super::*;
+    #[test]
+    fn two_workers_finish_one_tree_without_duplicating_the_last_log() {
+        let body = Body::new(0, 2048.).unwrap();
+        let mut game = Logging::new(District::new(body, 42, 0).unwrap());
+        let [x, z] = game.district.fixed[23].0;
+        game.state.stock[11] = 3;
+        game.state.at = [x + 1.3, z];
+        game.state.location = game.address(game.state.at);
+        game.helpers[0].state.at = [x, z + 1.3];
+        game.helpers[0].state.location = game.address(game.helpers[0].state.at);
+        for id in 2..4 {
+            assert!(game.assign(body, id, Some(11)))
+        }
+        for _ in 0..100 {
+            game.tick();
+            if game.state.stock[11] == 0 {
+                break;
+            }
+        }
+        assert_eq!(game.state.stock[11], 0);
+        assert!(game.state.load > 0 && game.helpers[0].state.load > 0);
+        assert_eq!(game.state.load + game.helpers[0].state.load, 3);
+        for id in 2..4 {
+            assert!(game.assign(body, id, None))
+        }
+        for _ in 0..400 {
+            if !game.active() {
+                break;
+            }
+            game.tick()
+        }
+        assert_eq!(game.state.wood, 3);
+        assert!(!game.active());
+        assert!(!game.assign(body, 3, Some(11)));
+    }
+
+    #[test]
+    fn shared_grove() {
+        for (id, radius, seed, seat) in [(0, 2048., 42, 0), (1, 384., 2, 7)] {
+            let body = Body::new(id, radius).unwrap();
+            let mut game = Logging::new(District::new(body, seed, seat).unwrap());
+            for (slot, tree) in [11, 10, 8, 6].into_iter().enumerate() {
+                assert!(game.assign(body, slot as u32 + 2, Some(tree)))
+            }
+            assert!(!game.assign(body, 6, Some(0)));
+            let mut returning = [false; 4];
+            for t in 0..800 {
+                game.tick();
+                let workers = game.workers();
+                for (i, w) in workers.iter().enumerate() {
+                    assert_eq!(w.stock, workers[0].stock);
+                    assert_eq!(w.wood, workers[0].wood);
+                    assert_ne!(w.phase, Phase::Blocked, "worker {i} tick {t}");
+                    for other in &workers[..i] {
+                        assert!(w.location.distance(other.location).unwrap() >= 2. * PERSON - 1e-6)
+                    }
+                }
+                assert_eq!(
+                    workers.iter().map(|w| w.load).sum::<u32>()
+                        + workers[0].wood
+                        + workers[0].stock.iter().sum::<u32>(),
+                    6000
+                );
+                for (i, stopped) in returning.iter_mut().enumerate() {
+                    if !*stopped && game.workers()[i].load == 10 {
+                        assert!(game.assign(body, i as u32 + 2, None));
+                        *stopped = true
+                    }
+                }
+                if !game.active() {
+                    break;
+                }
+            }
+            assert_eq!(returning, [true; 4]);
+            assert_eq!(game.worker().wood, 40);
+            assert!(game.workers().iter().all(|w| w.phase == Phase::Idle));
+        }
     }
 }

@@ -5,7 +5,7 @@ use earth_sim::globe::{
     Body,
     district::{
         District, Plot,
-        logging::{Logging, Phase, Planning},
+        logging::{Logging, Planning},
     },
 };
 use serde::Deserialize;
@@ -48,7 +48,18 @@ struct Harvest {
     id: u32,
     seat: u32,
     worker: u32,
-    tree: usize,
+    tree: HarvestTarget,
+}
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum HarvestTarget {
+    Tree(usize),
+    Stop(Stop),
+}
+#[derive(Deserialize)]
+enum Stop {
+    #[serde(rename = "stop")]
+    AfterDelivery,
 }
 
 #[derive(Deserialize)]
@@ -184,7 +195,7 @@ pub async fn run(mut ws: WebSocket) {
         if pending.is_none()
             && let Some(room) = &room
         {
-            let text = serde_json::json!({"worker":game.worker(),"plots":game.plots()}).to_string();
+            let text = serde_json::json!({"worker":game.worker(),"workers":game.workers(),"plots":game.plots()}).to_string();
             room.1.send_replace(text.clone());
             if !send(&mut ws, text).await {
                 return;
@@ -193,10 +204,7 @@ pub async fn run(mut ws: WebSocket) {
         if remaining == 0 {
             return;
         }
-        let active = !matches!(
-            game.worker().phase,
-            Phase::Idle | Phase::Stationed | Phase::Blocked
-        );
+        let active = game.active();
         enum Event {
             Plan,
             Tick,
@@ -325,8 +333,14 @@ pub async fn run(mut ws: WebSocket) {
             if !open.live
                 || job.id != open.id
                 || job.seat != open.seat
-                || job.worker != 2
-                || !game.start(body, job.tree)
+                || !game.assign(
+                    body,
+                    job.worker,
+                    match job.tree {
+                        HarvestTarget::Tree(i) => Some(i),
+                        HarvestTarget::Stop(_) => None,
+                    },
+                )
             {
                 if !send(&mut ws, r#"{"rejected":true}"#.into()).await {
                     return;

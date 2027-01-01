@@ -51,15 +51,19 @@ Die Karte zeigt eine lokale Draufsicht auf das geprüfte trockene Startgebiet. D
 
 ## Holztransport
 
-Wähle im Planer **Holz sammeln**. Die Ansicht springt auf einen 38 m breiten Ausschnitt um das Startlager. Der erste Bürger läuft zum markierten Baum. Ein Rechtsklick auf einen anderen Baum wechselt das Ziel. Der Punkt des Bürgers ist hellblau und wird mit Ladung goldfarben. Die Anzeige trennt Ladung, Bestand im Stadtzentrum und Restholz im Baum. **Übersicht** zeigt wieder das gesamte Gebiet.
+Klicke im Bauplan oder in der 3D-Ansicht auf einen Bürger oder wähle ihn in der Liste. Mit **Holz sammeln** schickst du ihn zum Wald. Wiederhole das für alle vier Bürger. Ein Rechtsklick auf einen Baum gibt dem ausgewählten Bürger ein bestimmtes Ziel. In der Liste siehst du, wer gerade arbeitet oder zurückläuft. Die Anzeige trennt persönliche Ladung, gemeinsames Lager und Restholz im Baum.
 
-Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer den Link hat, sieht die Siedlung des Besitzers einschließlich der Bestände. Nur die ursprüngliche Verbindung darf Befehle erteilen. Der Link endet beim Schließen der Besitzersitzung. Der Server prüft Himmelskörper, Platz, Arbeiter und Sicht. Dieser Versuch hat einen aktiven Bürger und keine gegnerischen Spieler.
+**Arbeit stoppen** beendet einen Auftrag ohne Ladung sofort. **Abliefern und stoppen** bringt das bereits gefällte Holz zuerst ins Lager. Für Erkundungen und Fernziele müssen alle vier bereit sein. Wähle dafür Bürger 1.
+
+[Auswahl in der 3D-Ansicht](bilder/buerger-508.jpg) · [Test mit vier Bürgern](../tests/district-crew.mjs)
+
+Mit **Zuschauerlink** öffnest du dieselbe Sitzung in einem zweiten Browser. Wer den Link hat, sieht die Siedlung des Besitzers einschließlich der Bestände. Nur die ursprüngliche Verbindung darf Befehle erteilen. Der Link endet beim Schließen der Besitzersitzung. Der Server prüft Himmelskörper, Platz, Arbeiter und Sicht. Zuschauer können unabhängig einen Bürger verfolgen. Gegner gibt es in der Testsiedlung noch keine.
 
 [Arbeit am Baum](bilder/planet-holz.png) · [Rückweg im zweiten Browser](bilder/planet-holz-mobil.png) · [Simulation](../crates/earth-sim/src/globe/district/logging.rs) · [Zweibrowser-Test](../tests/district-logging.mjs)
 
 - Der Server simuliert mit 100 ms pro Schritt, bei `EARTH_PACE=relaxed` mit 250 ms. Die [bestehenden Ernteregeln](ernte.md) gelten ohne Boni. Pro Schritt läuft der Bürger maximal 0,36 m. Ein Baum enthält 500 Holz. Nach zwei Arbeitsschritten erhält der Bürger eine Einheit. Erst die Ablieferung erhöht den Lagerbestand.
-- Die Wegsuche berücksichtigt 35 cm Körperradius, Gebäude, Rohstoffe und die Piste. Neue Fundamente verwerfen den bisherigen Weg. Bei blockiertem Rückweg bleibt die Ladung erhalten. Nach Erschöpfung sucht der Bürger eine erreichbare sichtbare Ersatzquelle. Leere Baumstellen bleiben derzeit als Hindernisse bestehen.
-- Die Wegsuche ist auf das lokale Startlager bis 32 m je Achse beschränkt. Es gibt noch keine Fahrt zwischen Startgebieten, keine dauerhafte Partie und keinen zweiten steuernden Spieler. Die Bilder zeigen die technische Draufsicht.
+- Die Wegsuche berücksichtigt 35 cm Körperradius, andere Bürger, Gebäude, Rohstoffe und die Piste. Neue Fundamente verwerfen den bisherigen Weg. Bei blockiertem Rückweg bleibt die Ladung erhalten. Nach Erschöpfung sucht der Bürger eine erreichbare sichtbare Ersatzquelle. Leere Baumstellen bleiben derzeit als Hindernisse bestehen.
+- Die Wegsuche ist auf das lokale Startlager bis 32 m je Achse beschränkt. Es gibt noch keine Fahrt zwischen Startgebieten, keine dauerhafte Partie und keinen zweiten steuernden Spieler.
 
 ## Sektorwechsel
 
@@ -87,7 +91,7 @@ Im Planetenatlas **Startplätze erkunden → Baufläche planen → 3D-Ansicht** 
 | Ziehen mit links, Mausrad | Ansicht drehen, neigen und zoomen |
 | Mittlere Maustaste ziehen | Blickpunkt verschieben |
 | **G** | Baumgruppe von oben ansehen |
-| Rechtsklick auf einen Baum | Ernteauftrag für den ersten Bürger erteilen |
+| Rechtsklick auf einen Baum | Ernteauftrag für den ausgewählten Bürger erteilen |
 | **F** oder **Bürger folgen** | Bürger bei Lauf, Arbeit mit der Axt und Rückweg mit Holz begleiten |
 | **Pos1** oder **Übersicht** | Ausgangskamera wiederherstellen |
 
@@ -226,6 +230,7 @@ node tests/globe-browser.mjs
 node tests/planet-atlas.mjs
 node tests/district.mjs
 node tests/district-logging.mjs
+node tests/district-crew.mjs
 SMOKE=1 node tests/district-view.mjs
 GPU=1 node tests/district-view.mjs
 ```

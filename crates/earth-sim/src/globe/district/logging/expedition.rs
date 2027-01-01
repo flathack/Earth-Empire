@@ -208,7 +208,8 @@ impl Logging {
         super::finish(self.travel_sliced(body, goal))
     }
     pub(super) async fn travel_sliced(&mut self, body: Body, goal: Option<Vector>) -> bool {
-        if self.district.centre.body() != body
+        if !self.helpers_idle()
+            || self.district.centre.body() != body
             || self.march.is_some()
             || self.state.load != 0
             || (self.state.phase != Phase::Idle && self.state.journey.is_none())

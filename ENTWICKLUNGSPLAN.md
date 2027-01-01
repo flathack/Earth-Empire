@@ -24,7 +24,7 @@ Die [Gesamtplanung #55](https://github.com/flathack/Earth-Empire/issues/55) bün
 
 ## Aktuelle Arbeiten an der Testsiedlung
 
-Die lokale Holzlieferung, der bewachsene Fernbereich und die [Wegsuche in Abschnitten](docs/planeten.md#wegsuche-in-abschnitten) funktionieren in der [3D-Ansicht](docs/planeten.md#3d-siedlung). Folgende Beiträge können darauf parallel aufbauen. Prüfe vor dem Start die Zuweisung im verlinkten Issue.
+Die [gleichzeitige Holzernte mit vier Bürgern](docs/planeten.md#holztransport), der bewachsene Fernbereich und die [Wegsuche in Abschnitten](docs/planeten.md#wegsuche-in-abschnitten) funktionieren in der [3D-Ansicht](docs/planeten.md#3d-siedlung). Folgende Beiträge können darauf parallel aufbauen. Prüfe vor dem Start die Zuweisung im verlinkten Issue.
 
 | Aufgabe | Abnahme |
 | --- | --- |

@@ -52,7 +52,7 @@ function foundation(node,type,x,z,yaw,height){
   base.place(null,node,{x,z},{x,z,ground,level,bottom,side,angle:yaw})
 }
 
-export async function districtView(canvas,config,frame,half,objects,onTree,onPatrol){
+export async function districtView(canvas,config,frame,half,objects,onTree,onPatrol,onSelect){
   assets??=Promise.all([models(),prepareDistrictLand()]).catch(error=>{assets=null;throw error})
   const [model,land]=await assets
   if(!renderer){
@@ -129,10 +129,18 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     bundle.add(band)
   }
   bundle.position.set(0,.085,-.235)
-  const carrier=new T.Group()
-  citizen.add(carrier)
-  carrier.add(bundle)
-  bundle.visible=false
+  const crew=actors.slice(0,4)
+  for(const [index,actor] of crew.entries()){
+    actor.carrier=new T.Group()
+    actor.bundle=index?bundle.clone():bundle
+    actor.bundle.visible=false
+    actor.carrier.add(actor.bundle)
+    actor.node.add(actor.carrier)
+  }
+  const ring=new T.Mesh(new T.RingGeometry(.48,.54,48),new T.MeshBasicMaterial({color:0xffdd85,side:T.DoubleSide}))
+  ring.rotation.x=-PI/2
+  scene.add(ring)
+  let selected=0
   let renderedAt
   function remote(value){
     for(const child of scene.children){
@@ -147,9 +155,10 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     }
     travel.land.visible=value
   }
-  let worker,from,started=0,duration=100,raf,following=false,visible=false
+  let worker,raf,following=false,visible=false
   const target=new T.Vector3(),delta=new T.Vector3()
-  function update(state,plots){
+  function update(state,plots,workers=[state],index=0){
+    selected=index
     const wasRemote=travel.land.visible
     const added=sites.length!==plots.length
     construction=plots
@@ -175,11 +184,17 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
       const [x,z]=prev?(far?travel.project(worker.journey.up):worker.at):renderedAt
       citizen.position.set(x,ground(x,z),z)
     }
-    if(!worker||state.tick!==worker.tick){
-      const now=performance.now()
-      duration=worker?T.MathUtils.clamp(now-started,75,260):100
-      started=now
-      from=[citizen.position.x,citizen.position.z]
+    for(const [i,w] of workers.entries()){
+      const actor=crew[i]
+      if(!actor.state||w.tick!==actor.state.tick||local.changed){
+        const now=performance.now()
+        actor.duration=actor.state?T.MathUtils.clamp(now-actor.started,75,260):100
+        actor.started=now
+        if(i&&(!visible||!actor.state))actor.node.position.set(w.at[0],ground(...w.at),w.at[1])
+        actor.from=[actor.node.position.x,actor.node.position.z]
+      }
+      actor.state=w
+      actor.to=i?w.at:renderedAt
     }
     worker=state
     trees.forEach((tree,i)=>{tree.visible=!far&&state.stock[i]>0})
@@ -199,7 +214,8 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   function follow(){
     following=true
     autoOrbit=true
-    focus(citizen.position.x,citizen.position.z,5.6,2.4,-3.6)
+    const p=crew[selected].node.position
+    focus(p.x,p.z,5.6,2.4,-3.6)
   }
   function resize(){
     if(!visible)return
@@ -213,7 +229,11 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   const observer=new ResizeObserver(resize)
   observer.observe(canvas)
   const ray=new T.Raycaster()
+  let pressed
+  function press(event){pressed=[event.clientX,event.clientY]}
   function pick(event){
+    const select=event.type==='click'
+    if(select&&(!pressed||hypot(event.clientX-pressed[0],event.clientY-pressed[1])>4))return
     event.preventDefault()
     const rect=canvas.getBoundingClientRect()
     ray.setFromCamera(new T.Vector2((event.clientX-rect.left)*2/rect.width-1,1-(event.clientY-rect.top)*2/rect.height),camera)
@@ -223,15 +243,23 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     })
     if(travel.land.visible)return
     if(!hit){
+      if(select)return
       const terrain=ray.intersectObject(animate.terrain,false)[0]
       if(terrain)onPatrol(terrain.point.x,terrain.point.z)
       return
     }
     let node=hit.object
     while(node.parent!==scene)node=node.parent
+    if(select){
+      const i=crew.findIndex(a=>a.node===node)
+      if(i>=0)onSelect(i)
+      return
+    }
     const index=trees.indexOf(node)
     if(index>=0&&node.visible)onTree(index)
   }
+  canvas.addEventListener('pointerdown',press)
+  canvas.addEventListener('click',pick)
   canvas.addEventListener('contextmenu',pick)
   function key(e){
     if(e.key==='Home')reset()
@@ -246,24 +274,27 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   canvas.addEventListener('keydown',key)
   function draw(now){
     if(!visible)return
-    const p=citizen.position
-    let moving=false
-    if(worker){
+    for(const actor of crew){
+      const {state,node,from,to,started,duration}=actor
+      if(!state||!node.visible)continue
+      const p=node.position
       const alpha=T.MathUtils.clamp((now-started)/duration,0,1)
-      const [x,z]=renderedAt,dx=x-from[0],dz=z-from[1]
+      const [x,z]=to,dx=x-from[0],dz=z-from[1]
       p.x=from[0]+alpha*dx;p.z=from[1]+alpha*dz
       p.y=ground(p.x,p.z)
-      moving=dx*dx+dz*dz>1e-8&&['Returning','Outbound','Departing','Exploring','Homeward','Travelling','Recalling'].includes(worker.phase)
-      if(moving)citizen.rotation.y=Math.atan2(dx,dz)
-      if(worker.phase==='Cutting'){
-        const t=trees[worker.tree].position
-        citizen.rotation.y=Math.atan2(t.x-p.x,t.z-p.z)
+      actor.moving=dx*dx+dz*dz>1e-8&&['Returning','Outbound','Departing','Exploring','Homeward','Travelling','Recalling'].includes(state.phase)
+      if(actor.moving)node.rotation.y=Math.atan2(dx,dz)
+      if(state.phase==='Cutting'){
+        const t=trees[state.tree].position
+        node.rotation.y=Math.atan2(t.x-p.x,t.z-p.z)
       }
-      bundle.visible=worker.phase==='Returning'&&worker.load>0
-      const e=actors[0].e
-      e.order=worker.phase==='Cutting'?{type:'gather'}:moving?{type:'move'}:null
-      e.resource='wood'
+      actor.bundle.visible=state.phase==='Returning'&&state.load>0
+      actor.e.order=state.phase==='Cutting'?{type:'gather'}:actor.moving?{type:'move'}:null
+      actor.e.resource='wood'
     }
+    const p=crew[selected].node.position
+    ring.position.copy(p).y+=.046
+    ring.visible=true
     if(following)target.copy(p).y+=1
     else{
       const {x,z}=controls.target
@@ -285,12 +316,14 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+.9)
     sun.target.position.copy(p)
     sun.position.copy(p).add(delta.set(-26,38,-21))
-    for(const {node,e} of actors){
+    for(const {node,e,moving,carrier} of actors){
       detail(node,camera.position.distanceTo(node.position))
-      pose(node,e,now,node===citizen&&moving,ground)
+      pose(node,e,now,!!moving,ground)
+      if(carrier){
+        carrier.position.copy(node.children[2].position)
+        carrier.quaternion.copy(node.children[2].quaternion)
+      }
     }
-    carrier.position.copy(citizen.children[2].position)
-    carrier.quaternion.copy(citizen.children[2].quaternion)
     for(const node of trees)treeDetail(node,camera.position.distanceTo(node.position),false)
     cover.update([p.x,p.z],construction,now*.001)
     animate(now*.001)
@@ -305,10 +338,12 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     canvas.dataset.latitude=worker?.patrol?.latitude??''
     canvas.dataset.tick=worker?.tick??0
     canvas.dataset.sector=worker?.location.sector.join('/')??''
-    canvas.dataset.phase=worker?.phase??'Idle'
+    canvas.dataset.phase=crew[selected].state?.phase??'Idle'
+    canvas.dataset.carriers=crew.filter(a=>a.bundle.visible).length
+    canvas.dataset.citizen=selected+1
     canvas.dataset.buildings=sites.length
     canvas.dataset.trees=trees.filter(t=>t.visible).length
-    canvas.dataset.load=bundle.visible?worker.load:0
+    canvas.dataset.load=crew[selected].bundle.visible?crew[selected].state.load:0
     raf=requestAnimationFrame(draw)
   }
   function show(value){
@@ -322,7 +357,11 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     controls.dispose()
     cover.dispose()
     travel.dispose()
+    canvas.removeEventListener('pointerdown',press)
+    canvas.removeEventListener('click',pick)
     canvas.removeEventListener('contextmenu',pick)
+    ring.geometry.dispose()
+    ring.material.dispose()
     canvas.removeEventListener('keydown',key)
     sun.shadow.dispose()
     for(const {node} of actors)releaseRig(node)
@@ -337,7 +376,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
         node.material.dispose()
       }
     })
-    for(const key of ['grass','rocks','grove','halls','loads','remote','following','latitude','tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
+    for(const key of ['carriers','citizen','grass','rocks','grove','halls','loads','remote','following','latitude','tick','sector','phase','buildings','trees','load'])delete canvas.dataset[key]
     renderer.renderLists.dispose()
     scene.clear()
   }
