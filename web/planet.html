@@ -190,7 +190,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 <button type="button" id="camp"></button>
 <label><span id="profileLabel"></span><select id="startProfile"></select></label>
 <label><span id="ageLabel"></span><select id="startAge"></select></label>
-<button type="button" id="duel"></button>
+<button type="button" id="duel" disabled></button>
 <button type="button" id="plan" hidden></button>
 <output id="result" aria-live="polite"></output>
 </section>
@@ -214,7 +214,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
     <div id="notice" role="status"></div>
     <footer>
       <section id="selection">
-        <div class="identity"><div id="relief" aria-hidden="true"></div><div id="unitPicker"><select id="unit"></select><progress id="health" hidden></progress></div></div>
+        <div class="identity"><div id="relief" aria-hidden="true"></div><div id="unitPicker"><select id="unit"></select><progress id="health" hidden></progress><small id="morale" hidden></small></div></div>
         <div id="info"><small id="routeInfo" hidden></small><p id="tip"></p></div>
       </section>
       <div id="commands">

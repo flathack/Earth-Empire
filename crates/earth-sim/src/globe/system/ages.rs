@@ -40,8 +40,9 @@ pub struct Advancement {
 pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
     let mut queued = 0u32;
     let active = snapshot.players.first()?.infantry.is_some();
-    if snapshot.continuous_gather
-        && (!snapshot.limited_workplaces || !snapshot.shared_economy || snapshot.version < 2)
+    if snapshot.morale_mode.is_some() && !snapshot.shared_sites
+        || snapshot.continuous_gather
+            && (!snapshot.limited_workplaces || !snapshot.shared_economy || snapshot.version < 2)
         || active && !snapshot.shared_sites
         || snapshot
             .players
@@ -59,10 +60,23 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         if e.queue.len() > 8 {
             return None;
         }
+        if snapshot.morale_mode.is_none()
+            && (e.kind == EntityKind::House
+                || matches!(
+                    e.order,
+                    EntityOrder::FoundBuilding {
+                        kind: EntityKind::House,
+                        ..
+                    }
+                ))
+        {
+            return None;
+        }
         if snapshot.version < 3
             && ((!snapshot.continuous_gather && e.cargo.is_some())
                 || (e.kind as u32 > EntityKind::Mineral as u32
-                    && !(snapshot.shared_sites && e.kind == EntityKind::Barracks)))
+                    && !(snapshot.shared_sites
+                        && matches!(e.kind, EntityKind::Barracks | EntityKind::House))))
         {
             return None;
         }

@@ -32,7 +32,7 @@ ws.onmessage=({data})=>{
   const msg=JSON.parse(data)
   assert.ok(!msg.rejected)
   if(msg.training){
-    for(const [kind,flat] of [['TownCentre','settlement'],['Barracks','barracks']]){
+    for(const [kind,flat] of [['TownCentre','settlement'],['Barracks','barracks'],['House','house']]){
       const quote=msg.buildings.find(row=>row.kind===kind)
       assert.equal(quote.ticks,buildTicks(flat,game.players[0]))
       assert.deepEqual(Object.fromEntries(Object.entries(quote.cost).filter(([,n])=>n)),buildPrice(flat,game.players[0]))

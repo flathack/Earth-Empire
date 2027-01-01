@@ -21,6 +21,9 @@ mod expedition_ai;
 mod formations;
 mod infantry;
 pub use infantry::Offer;
+mod morale;
+use crate::construction::house_stat;
+pub use morale::MoraleMode;
 mod pursuit;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
@@ -95,6 +98,7 @@ pub enum EntityKind {
     Gold,
     Stone,
     Iron,
+    House,
 }
 
 impl EntityKind {
@@ -103,7 +107,10 @@ impl EntityKind {
     }
 
     pub fn is_building(self) -> bool {
-        matches!(self, Self::TownCentre | Self::Launchpad | Self::Barracks)
+        matches!(
+            self,
+            Self::TownCentre | Self::Launchpad | Self::Barracks | Self::House
+        )
     }
 
     pub fn is_resource(self) -> bool {
@@ -115,6 +122,7 @@ impl EntityKind {
 
     pub fn footprint(self) -> f64 {
         match self {
+            Self::House => crate::terrain::housing_radius(),
             Self::TownCentre => 4.0,
             Self::Barracks => crate::terrain::barracks_radius(),
             Self::Launchpad => 4.5,
@@ -127,6 +135,7 @@ impl EntityKind {
 
     pub fn sight(self) -> f64 {
         match self {
+            Self::House => 10.,
             Self::TownCentre => 24.0,
             Self::Barracks | Self::Launchpad => 22.0,
             Self::Villager => 14.0,
@@ -139,6 +148,7 @@ impl EntityKind {
 
     pub fn max_hp(self) -> i32 {
         match self {
+            Self::House => house_stat(3) as i32,
             Self::TownCentre => 900,
             Self::Launchpad => 600,
             Self::Villager => 65,
@@ -156,6 +166,7 @@ impl EntityKind {
 
     fn duration(self, shared: bool) -> u32 {
         match self {
+            Self::House => house_stat(2),
             Self::TownCentre => 20,
             Self::Barracks => 90,
             Self::Launchpad => 16,
@@ -170,6 +181,11 @@ impl EntityKind {
 
     pub fn cost(self) -> Stock {
         match self {
+            Self::House => Stock {
+                wood: house_stat(0),
+                stone: house_stat(1),
+                ..Stock::default()
+            },
             Self::TownCentre => Stock {
                 food: 0,
                 wood: 200,
@@ -567,6 +583,8 @@ pub struct SystemSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_epoch: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub morale_mode: Option<MoraleMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<Setup>,
     pub seed: u32,
     pub tick: u64,
@@ -592,6 +610,7 @@ pub struct System {
     brisk_walk: bool,
     world_limit: Option<u32>,
     end_epoch: Option<u8>,
+    morale_mode: Option<MoraleMode>,
     setup: Option<Setup>,
     seed: u32,
     tick: u64,
@@ -756,6 +775,7 @@ impl System {
             brisk_walk: false,
             world_limit: None,
             end_epoch: None,
+            morale_mode: None,
             setup: None,
             expedition_ai: ai_mask != 0,
             second_planet_ai: ai_mask != 0 && profile.expansion(),
@@ -837,6 +857,7 @@ impl System {
             brisk_walk: self.brisk_walk,
             world_limit: self.world_limit,
             end_epoch: self.end_epoch,
+            morale_mode: self.morale_mode,
             setup: self.setup,
             expedition_ai: self.expedition_ai,
             second_planet_ai: self.second_planet_ai,
@@ -955,6 +976,13 @@ impl System {
     }
 
     pub fn site_remaining(&self, kind: EntityKind, ticks_left: u32) -> u32 {
+        if kind == EntityKind::House {
+            return crate::construction::single_work_left(
+                f64::from(kind.max_hp()),
+                kind.build_ticks(),
+                ticks_left,
+            );
+        }
         if self.shared_sites && matches!(kind, EntityKind::TownCentre | EntityKind::Barracks) {
             crate::construction::civic_work_left(kind == EntityKind::Barracks, ticks_left)
         } else {
@@ -1207,6 +1235,7 @@ impl System {
             brisk_walk: snapshot.brisk_walk,
             world_limit: snapshot.world_limit,
             end_epoch: snapshot.end_epoch,
+            morale_mode: snapshot.morale_mode,
             setup: snapshot.setup,
             expedition_ai: snapshot.expedition_ai,
             second_planet_ai: snapshot.second_planet_ai,
@@ -1740,6 +1769,7 @@ impl System {
                 target_forward,
             } => {
                 if !kind.is_building()
+                    || (kind == EntityKind::House && self.morale_mode.is_none())
                     || (kind == EntityKind::Barracks && !self.can_build_barracks())
                 {
                     return Err(CommandError::InvalidTarget);
@@ -2189,6 +2219,7 @@ impl System {
     }
 
     fn step_entities(&mut self, mut hit: impl FnMut(&Entity)) {
+        let morale = self.morale_levels();
         let mut damage_events: Vec<(u32, i32)> = Vec::new();
         let mut new_buildings: Vec<(u8, EntityKind, Pose)> = Vec::new();
         let ids: Vec<u32> = self.entities.iter().map(|e| e.id).collect();
@@ -2355,7 +2386,14 @@ impl System {
                         }
                     } else if self.entities[idx].cooldown == 0 {
                         let dmg = self.entities[idx].attack_power();
-                        damage_events.push((target_id, dmg));
+                        let level = if self.entities[t_idx].kind.is_mobile() {
+                            morale.get(&target_id).copied().unwrap_or_default()
+                        } else {
+                            0
+                        };
+                        let damage = crate::damage::Rounding::Nearest
+                            .after_morale(f64::from(dmg), f64::from(level));
+                        damage_events.push((target_id, damage as i32));
                         self.entities[idx].cooldown = self.entities[idx]
                             .weapon()
                             .map_or(4, |u| crate::ballistics::reload_ticks(u.interval));
@@ -2485,6 +2523,10 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if let Some(mode) = self.morale_mode {
+            mix_u64(0x484f5553);
+            mix_u64(mode as u64);
+        }
         if let Some(last) = self.end_epoch {
             mix_u64(0x454e4441);
             mix_u64(u64::from(last));

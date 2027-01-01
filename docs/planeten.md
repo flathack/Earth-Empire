@@ -6,6 +6,8 @@
 
 **Wirtschaft.** Neue Partien über das Hauptmenü starten mit Flusswacht-Vorräten oder auf Wunsch mit Deathmatch-Vorräten. Bei normalem [Spieltempo](#spieltempo) ohne Boni dauert die Ausbildung eines Bürgers 28 Sekunden. Zehn Holz brauchen 10 Sekunden reine Arbeit zuzüglich der Wege. An einer Mine oder Beerenstelle arbeiten in neuen Partien bis zu sechs Bürger ohne Bonus. Wer gerade liefert und danach weiterarbeiten soll, behält seinen Platz. Alte Spielstände behalten ihre damaligen Sammel- und Ausbildungsregeln. Direkte Atlasstarts ohne Vorratsauswahl behalten die bisherigen Anfangsbestände.
 
+**[Wohnhäuser und Moral](moral.md#wohnhäuser-auf-kugelkarten).** Fertige Häuser am Stadtzentrum schützen eigene Bürger und Soldaten. Die Moralgrenze lässt sich vor der Partie einstellen.
+
 **Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Die volle Auswahl an Gebäuden, Truppen, Zivilisationen, Forschung und Siegbedingungen der rechteckigen Karten fehlt noch.
 
 **Geteilte Kartenlinks.** Links auf `/planet.html` und `/atlas.html` öffnen die normalen Einzelspieler-Einstellungen. Der Startwert und die passende Kartengröße werden übernommen. Erst der Startknopf erstellt eine Partie. Für die Entwicklungswerkzeuge verwende `/planet.html?atlas=1` oder `/atlas.html?atlas=1`. Einladungen und gespeicherte Partien behalten ihre direkten Links.
