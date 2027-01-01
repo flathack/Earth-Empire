@@ -360,6 +360,10 @@ pub enum Command {
         unit_id: u32,
         resource_id: u32,
     },
+    AttackGroup {
+        unit_ids: Vec<u32>,
+        target_id: u32,
+    },
     Attack {
         unit_id: u32,
         target_id: u32,
@@ -1213,36 +1217,16 @@ impl System {
                 Ok(())
             }
             Command::Attack { unit_id, target_id } => {
-                let Some(u_idx) = self
-                    .entities
-                    .iter()
-                    .position(|e| e.id == unit_id && e.hp > 0)
-                else {
-                    return Err(CommandError::UnknownEntity);
-                };
-                let Some(target) = self.entities.iter().find(|e| e.id == target_id && e.hp > 0)
-                else {
-                    return Err(CommandError::InvalidTarget);
-                };
-                if self.entities[u_idx].owner != Some(player) {
-                    return Err(CommandError::NotOwned);
-                }
-                if self.entities[u_idx].attack_power() <= 0 {
+                self.attack_units(player, &[unit_id], target_id)
+            }
+            Command::AttackGroup {
+                unit_ids,
+                target_id,
+            } => {
+                if !(2..=self.formation_limit()).contains(&unit_ids.len()) {
                     return Err(CommandError::InvalidUnit);
                 }
-                if self.entities[u_idx].body_id != target.body_id {
-                    return Err(CommandError::WrongBody);
-                }
-                let Some(target_owner) = target.owner else {
-                    return Err(CommandError::InvalidTarget);
-                };
-                if self.players[usize::from(target_owner)].team
-                    == self.players[usize::from(player)].team
-                {
-                    return Err(CommandError::InvalidTarget);
-                }
-                let range = self.entities[u_idx].attack_range() + target.kind.footprint();
-                self.begin_attack(u_idx, target_id, target.up, range)
+                self.attack_units(player, &unit_ids, target_id)
             }
             Command::FoundBuilding {
                 builder_id,

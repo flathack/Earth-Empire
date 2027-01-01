@@ -58,6 +58,8 @@ export function globeContacts(layer,sphere,camera,models){
     models.sync(frame,body,update)
     radius=body.radius
     const ids=new Set(frame.entities.map(row=>row.id))
+    const targets=new Set(frame.entities.filter(row=>row.id===id||extra?.has(row.id))
+      .map(row=>row.order?.Attack?.target_id).filter(target=>target!=null))
     for(const [key,{node,goal}] of marks)if(!ids.has(key)){
       goal?.remove()
       node.remove()
@@ -81,6 +83,7 @@ export function globeContacts(layer,sphere,camera,models){
       entry.row=row
       const selected=row.id===id||!!extra?.has(row.id)
       entry.node.classList.toggle('selected',selected)
+      entry.node.classList.toggle('attackTarget',targets.has(row.id))
       if(selected&&extra?.size&&row.order?.MoveTo){
         if(!entry.goal){
           entry.goal=document.createElement('i')

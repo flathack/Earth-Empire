@@ -436,6 +436,14 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
         Command::Move {
             unit_id, body_id, ..
         } => *body_id == body && own(unit_id),
+        Command::AttackGroup {
+            unit_ids,
+            target_id,
+        } => {
+            unit_ids.len() <= game.formation_limit()
+                && ids.contains(target_id)
+                && unit_ids.iter().all(own)
+        }
         Command::Attack { unit_id, target_id } => own(unit_id) && ids.contains(target_id),
         Command::Gather {
             unit_id,
@@ -1098,6 +1106,59 @@ mod tests {
     }
 
     #[test]
+    fn visible_group_target_uses_one_command() {
+        let game = System::standard(42, 2, 0, 15).unwrap();
+        let mut snapshot = game.snapshot();
+        let soldiers: Vec<_> = game
+            .entities()
+            .iter()
+            .filter(|e| e.owner == Some(0) && e.kind == EntityKind::Soldier)
+            .collect();
+        let dest = soldiers[0]
+            .pose(game.body(0).unwrap())
+            .unwrap()
+            .advance(10.)
+            .unwrap();
+        let target = snapshot
+            .entities
+            .iter_mut()
+            .find(|e| e.owner == Some(1) && e.kind == EntityKind::Soldier)
+            .unwrap();
+        target.up = dest.up();
+        target.forward = dest.forward();
+        let target_id = target.id;
+        let mut state = System::restore(snapshot).unwrap();
+        let before = view(&state, 0);
+        let unit_ids: Vec<_> = soldiers.iter().map(|e| e.id).collect();
+        let command = Command::AttackGroup {
+            unit_ids: unit_ids.clone(),
+            target_id,
+        };
+        assert!(submit(&mut state, 0, command.clone()));
+        let after = view(&state, 0);
+        for id in unit_ids {
+            let row = after["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["id"] == id)
+                .unwrap();
+            assert_eq!(row["order"], json!({"Attack":{"target_id":target_id}}));
+        }
+        if let Some(path) = std::env::var_os("EARTH_ATTACK_FIXTURE") {
+            let config = config_packet(&game, "", 0, None, false);
+            std::fs::write(
+                path,
+                serde_json::to_vec(
+                    &json!({"config":config,"before":before,"after":after,"command":command}),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        }
+    }
+
+    #[test]
     fn only_observed_targets_and_same_body_orders() {
         let mut game = System::standard(42, 2, 0, 15).unwrap();
         let villager = game
@@ -1138,6 +1199,21 @@ mod tests {
                 .filter(|row| row["owner"].is_null())
                 .all(|row| row.get("sight").is_none())
         );
+        let unit_ids = game
+            .entities()
+            .iter()
+            .filter(|e| e.owner == Some(0) && e.kind.is_mobile())
+            .take(2)
+            .map(|e| e.id)
+            .collect();
+        assert!(!submit(
+            &mut game,
+            0,
+            Command::AttackGroup {
+                unit_ids,
+                target_id: other
+            }
+        ));
         let before = game.snapshot();
         assert!(!submit(
             &mut game,
