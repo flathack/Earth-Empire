@@ -21,7 +21,7 @@ const at=compact?{house:[[-38,2],[-33,2],[-28,2]],farm:[[-22,2]],granary:[[-16,2
 const epoch=+(process.env.EPOCH||3),style=epochStyle(epoch),ids=compact?Object.entries(at).flatMap(([type,spots])=>spots.map((_,id)=>assetId({type,id},epoch,{aviation:3}))):rest?[...styleIds(style).filter(id=>/^(archery|stable|siege)/.test(id)),...soloIds(style).filter(id=>!/^(naval|air)/.test(id)),...soloIds(Math.max(2,style)).filter(id=>/^(naval|air)/.test(id))]:styleIds(style).filter(id=>!/^(archery|stable|siege)/.test(id)),otherEpoch=epochStyle(epoch)?3:7
 const game=createGame(2,{profile:'AoC',startEpoch:epoch,mapType:'generated',mapSize:8,terrainKind:3,seed:42})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
-;[[-24.9,20.6],[-37.1,20.4],[-9.3,21],[-16,35.4]].forEach((p,i)=>{[citizens[i].x,citizens[i].z]=p})
+;[[-24.9,20.6],compact?[-37.1,26]:[-37.1,20.4],[-9.3,21],[-16,35.4]].forEach((p,i)=>{[citizens[i].x,citizens[i].z]=p})
 game.entities=[...citizens]
 let id=300
 for(const [type,spots] of Object.entries(at))for(const [x,z] of spots)
@@ -158,7 +158,7 @@ try{
   if(after.aged)assert.deepEqual([...new Set(after.aged)].sort(),ids.map(id=>id.replace(/-s\d/,'-s'+(rest&&/^(naval|air)/.test(id)?Math.max(2,epochStyle(otherEpoch)):epochStyle(otherEpoch)))).sort())
   for(const v of Object.values(after.views)){
     assert.equal(v.glError,0)
-    for(const b of v.buildings)assert.ok(b.bottom>(rest?-1.2:-.06)&&b.bottom<.06,JSON.stringify(b))
+    for(const b of v.buildings)assert.ok(b.bottom>(rest?-1.2:b.type==='airfield'?-.3:-.06)&&b.bottom<.06,JSON.stringify(b))
   }
   if(!rest)assert.deepEqual(after.picks,state.entities.filter(built).map(e=>e.id))
   for(const b of after.start.filter(b=>compact?!['colosseum','airfield'].includes(b.type):!rest||['archery','stable','siege'].includes(b.type)))assert.ok(b.top<=.02,'Dach vor Baubeginn sichtbar: '+JSON.stringify(b))

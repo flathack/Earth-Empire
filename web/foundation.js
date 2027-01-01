@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {arenaAspect} from './wonders.js'
 import {finish} from './house.js'
+import {soilApron} from './soil-apron.js'
+import {kernel} from './kernel.js'
 import {footprint,isShoreBuilding,runwayDimensions} from './construction.js'
 import {terrainHeight,worldSize,landing,terrainSegments} from './terrain-rules.js'
 
@@ -60,6 +62,13 @@ export function supports(type,preview,aviation,arena,housing){
   mesh.count=0
   mesh.castShadow=mesh.receiveShadow=!preview
   if(preview)mesh.renderOrder=2
+  let apron
+  if(!preview&&!dock&&typeof document!=='undefined'){
+    apron=soilApron(kernel.terrain_climate())
+    mesh.add(apron)
+    const dispose=mesh.dispose
+    mesh.dispose=()=>{apron.geometry.dispose();return dispose.call(mesh)}
+  }
   function beam(x,y,z,w,h,d,color,rx=0,rz=0){
     transform.position.set(x,y,z)
     transform.scale.set(w,h,d)
@@ -77,7 +86,7 @@ export function supports(type,preview,aviation,arena,housing){
         const radius=r-(i%2?.055:.035)
         beam(0,-(i+.5)*h,0,radius,h,radius*aspect,i%2?0x827766:0x998770)
       }
-      beam(0,-.04,0,r,.082,r*aspect,type==='farm'?0x67452e:0xa89b80)
+      beam(0,-.04,0,r,.082,r*aspect,type==='farm'?0x67452e:0x6f5c42)
       return
     }
     const end=hall?hallEnd:r
@@ -95,7 +104,7 @@ export function supports(type,preview,aviation,arena,housing){
         beam(sign*(r-.04),y,-end+(i+.5)*d,.1,h-.012,d-.012,shade)
       }
     }
-    beam(0,-.04,0,2*r+.04,.082,2*end+.04,0xa89b80)
+    beam(0,-.04,0,2*r+.04,.082,2*end+.04,0x6f5c42)
     if(hall){
       // A 14 cm threshold steps down onto the slab. Continue from its
       // edge to the terrain, leaving the full double doorway unobstructed.
@@ -118,7 +127,7 @@ export function supports(type,preview,aviation,arena,housing){
       // A shared stair covers both mirrored doorway variants.
       const large=housing===1,half=large?1.5:.7,tread=large?.26:.18
       const landing=level+(large?.14:0),rise=landing-ground(0,r+(large?1.04:.82))
-      const steps=large?Math.min(4,Math.ceil(rise/.19)-1):Math.min(5,Math.ceil(rise/.19))
+      const steps=large?Math.min(4,Math.ceil((rise-.03)/.19)-1):Math.min(5,Math.ceil(rise/.19))
       for(let i=0;i<steps;i++){
         const z=r+tread/2+i*tread
         const base=Math.min(ground(-half,z),ground(half,z),ground(0,z))-.22
@@ -165,6 +174,7 @@ export function supports(type,preview,aviation,arena,housing){
       mesh.instanceMatrix.needsUpdate=true
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
       mesh.computeBoundingSphere()
+      apron?.fit(plan,hall&&!round?hallEnd:plan.side*aspect,round)
     }
     node.position.y=plan.level
     if(dock)node.rotation.y=plan.angle
