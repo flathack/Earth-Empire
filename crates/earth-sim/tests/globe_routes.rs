@@ -1232,3 +1232,118 @@ fn one_off_delivery_respects_destination_and_never_resumes_after_reload() {
         );
     }
 }
+
+#[test]
+fn continuous_harvest_handles_competing_workers_and_replays_in_both_start_modes() {
+    use EntityKind::*;
+    for epoch in [1, 15] {
+        let mut snap = System::standard(42, 2, 0, epoch)
+            .unwrap()
+            .continuous_harvest()
+            .snapshot();
+        let town = snap
+            .entities
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == TownCentre)
+            .unwrap()
+            .clone();
+        let mut workers = vec![];
+        for worker in snap
+            .entities
+            .iter_mut()
+            .filter(|e| e.owner == Some(0) && e.kind == Villager)
+            .take(2)
+        {
+            worker.up = town.up;
+            worker.forward = town.forward;
+            workers.push(worker.id);
+        }
+        let mut trees = vec![];
+        for tree in snap
+            .entities
+            .iter_mut()
+            .filter(|e| e.kind == Tree && e.body_id == 0)
+            .take(3)
+        {
+            tree.up = town.up;
+            tree.forward = town.forward;
+            tree.hp = if trees.is_empty() { 3 } else { 100 };
+            trees.push(tree.id);
+        }
+        let mut game = System::restore(snap.clone()).unwrap();
+        let cmd = Command::GatherGroup {
+            unit_ids: workers.clone(),
+            resource_id: trees[0],
+        };
+        game.command(0, cmd.clone()).unwrap();
+        for _ in 0..4 {
+            game.step()
+        }
+        assert!(game.entity(trees[0]).is_none());
+        for (i, &id) in workers.iter().enumerate() {
+            let e = game.entity(id).unwrap();
+            assert_eq!(e.carry, 2 - i as u32);
+            assert_eq!(e.cargo, Some((Tree, trees[1])));
+            assert!(matches!(e.order, EntityOrder::ReturnResource { .. }));
+        }
+        let mut game = System::from_json(&game.to_json().unwrap()).unwrap();
+        game.step();
+        assert_eq!(game.players()[0].stock.wood, snap.players[0].stock.wood + 3);
+        for _ in 0..42 {
+            game.step()
+        }
+        assert_eq!(
+            game.players()[0].stock.wood,
+            snap.players[0].stock.wood + 43
+        );
+        assert_eq!(game.entity(trees[1]).unwrap().hp, 60);
+        assert_eq!(game.entity(trees[2]).unwrap().hp, 100);
+        let log = [RecordedCommand {
+            tick: 0,
+            player: 0,
+            command: cmd,
+        }];
+        assert_eq!(
+            game.snapshot(),
+            replay(snap, &log, game.tick()).unwrap().snapshot()
+        );
+    }
+}
+
+#[test]
+fn continuous_harvest_keeps_the_search_local() {
+    use EntityKind::*;
+    let (game, worker, cmd, end) = logging_site(false);
+    let mut snap = game.continuous_harvest().snapshot();
+    let Command::Gather { resource_id, .. } = cmd else {
+        unreachable!()
+    };
+    for e in &mut snap.entities {
+        if e.id == worker {
+            e.up = end.up();
+            e.forward = end.forward()
+        }
+        if e.kind == Tree && e.id != resource_id {
+            e.body_id = 0;
+            e.up = end.up();
+            e.forward = end.forward()
+        }
+        if e.id == resource_id {
+            e.hp = 1
+        }
+    }
+    let distant = end.advance(12.5).unwrap();
+    let tree = snap
+        .entities
+        .iter_mut()
+        .find(|e| e.kind == Tree && e.id != resource_id)
+        .unwrap();
+    tree.body_id = 1;
+    tree.up = distant.up();
+    tree.forward = distant.forward();
+    let mut game = System::restore(snap).unwrap();
+    game.command(0, cmd).unwrap();
+    game.step();
+    game.step();
+    assert_eq!(game.entity(worker).unwrap().cargo, Some((Tree, 0)));
+}

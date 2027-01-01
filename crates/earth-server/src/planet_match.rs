@@ -251,6 +251,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.navigation = p.snapshot.navigation;
     initial.shared_economy = p.snapshot.shared_economy;
     initial.limited_workplaces = p.snapshot.limited_workplaces;
+    initial.continuous_gather = p.snapshot.continuous_gather;
     initial.expedition_ai = p.snapshot.expedition_ai;
     initial.second_planet_ai = p.snapshot.second_planet_ai;
     let mut exploration = Exploration::default();
@@ -1035,6 +1036,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|system| system.with_shared_sites(true))
         .and_then(|system| system.with_infantry(true))
         .and_then(|system| system.with_setup(setup))
+        .map(System::continuous_harvest)
     })
     .await
     else {
@@ -1711,6 +1713,65 @@ mod tests {
             assert_eq!(
                 loaded.training_ticks(EntityKind::Villager),
                 if speed == 1. { 10 } else { 56 }
+            );
+        }
+    }
+
+    #[test]
+    fn last_age_logging_resumes_after_disk_reload_only_for_new_matches() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
+        for enabled in [false, true] {
+            let mut game = System::standard(42, 2, 0, 15)
+                .unwrap()
+                .with_shared_sites(true)
+                .unwrap()
+                .with_infantry(true)
+                .unwrap();
+            if enabled {
+                game = game.continuous_harvest()
+            }
+            let worker = game
+                .entities()
+                .iter()
+                .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+                .unwrap()
+                .id;
+            let source = game
+                .visible_entities(0, 0)
+                .into_iter()
+                .find(|&id| game.entity(id).unwrap().kind == EntityKind::Tree)
+                .unwrap();
+            let command = Command::Gather {
+                unit_id: worker,
+                resource_id: source,
+            };
+            let before = game.players()[0].stock.wood;
+            assert!(submit(&mut game, 0, command.clone()));
+            let log = [RecordedCommand {
+                tick: 0,
+                player: 0,
+                command,
+            }];
+            for _ in 0..400 {
+                game.step();
+                if game.entity(worker).unwrap().carry == 10 {
+                    break;
+                }
+            }
+            assert_eq!(game.entity(worker).unwrap().carry, 10);
+            save_match(dir.path(), "lumber", &keys, &game, &log).unwrap();
+            let mut loaded = load_match(dir.path(), "lumber").unwrap().game;
+            assert_eq!(loaded.snapshot(), game.snapshot());
+            for _ in 0..600 {
+                loaded.step();
+                if loaded.players()[0].stock.wood >= before + 20 {
+                    break;
+                }
+            }
+            assert_eq!(
+                loaded.players()[0].stock.wood,
+                before + if enabled { 20 } else { 10 }
             );
         }
     }
