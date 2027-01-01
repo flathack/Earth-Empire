@@ -79,8 +79,8 @@ impl System {
         }
     }
 
-    fn exit(&self, centre: Pose, kind: EntityKind) -> Option<Pose> {
-        let distance = EntityKind::TownCentre.footprint() + 1.2;
+    fn exit(&self, centre: Pose, site: EntityKind, kind: EntityKind) -> Option<Pose> {
+        let distance = site.footprint() + 1.2;
         // Prefer the original doorway, then alternate left and right.
         (0..32)
             .map(|i| {
@@ -97,13 +97,13 @@ impl System {
 
     pub(super) fn finish_training(&mut self) {
         // Only buildings present at tick start may produce. Commit each
-        // arrival before searching the next exit, even for adjacent towns.
+        // arrival before searching the next exit, even for adjacent sites.
         for i in 0..self.entities.len() {
-            let town = &mut self.entities[i];
-            if town.hp <= 0 || town.kind != EntityKind::TownCentre {
+            let site = &mut self.entities[i];
+            if site.hp <= 0 || site.queue.is_empty() {
                 continue;
             }
-            let (Some(owner), Some(job)) = (town.owner, town.queue.first_mut()) else {
+            let (Some(owner), Some(job)) = (site.owner, site.queue.first_mut()) else {
                 continue;
             };
             let due_now = job.ticks_left == 1;
@@ -112,17 +112,17 @@ impl System {
                 continue;
             }
             let Some(kind) = job.kind.unit() else {
-                town.queue.remove(0);
+                site.queue.remove(0);
                 let player = &mut self.players[usize::from(owner)];
                 player.epoch += 1;
                 player.space_flight = player.epoch == 15;
                 continue;
             };
-            let town = &self.entities[i];
-            let Some(centre) = self.body(town.body_id).and_then(|b| town.pose(b)) else {
+            let site = &self.entities[i];
+            let Some(centre) = self.body(site.body_id).and_then(|b| site.pose(b)) else {
                 continue;
             };
-            if let Some(pose) = self.exit(centre, kind) {
+            if let Some(pose) = self.exit(centre, site.kind, kind) {
                 self.entities[i].queue.remove(0);
                 self.spawn(Some(owner), kind, pose);
             }

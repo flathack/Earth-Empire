@@ -286,6 +286,8 @@ fn config_packet(
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
         "training": ([EntityKind::Villager, EntityKind::Soldier].map(|kind| json!({
             "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
+            "sites": ([EntityKind::TownCentre,EntityKind::Barracks].into_iter()
+                .filter(|&site| game.can_train(site,kind)).collect::<Vec<_>>()),
         }))),
         "seat": seat,
     });

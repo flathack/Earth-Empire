@@ -18,7 +18,7 @@ mod ages;
 mod arrivals;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 const VILLAGER_SPEED: f64 = 0.36;
 const SOLDIER_SPEED: f64 = 0.45;
 pub const BOARDING_RANGE: f64 = 12.0;
@@ -439,6 +439,11 @@ fn default_tangent(up: Vector) -> Vector {
     unit(cross(up, right)).unwrap_or([0., 0., 1.])
 }
 
+fn training_allowed(version: u32, site: EntityKind, unit: EntityKind) -> bool {
+    (site == EntityKind::TownCentre && unit.is_mobile())
+        || (version >= 4 && site == EntityKind::Barracks && unit == EntityKind::Soldier)
+}
+
 impl System {
     /// Standard three-body late-epoch system: Home Planet (2048 m), Moon (384 m),
     /// and Second Planet (2048 m). Players start on Body 0 with real dry camps
@@ -573,6 +578,10 @@ impl System {
             transfers: self.transfers.clone(),
             victory: self.victory,
         }
+    }
+
+    pub fn can_train(&self, site: EntityKind, unit: EntityKind) -> bool {
+        training_allowed(self.version, site, unit)
     }
 
     pub fn restore(snapshot: SystemSnapshot) -> Option<Self> {
@@ -1142,7 +1151,7 @@ impl System {
                 if self.entities[b_idx].owner != Some(player) {
                     return Err(CommandError::NotOwned);
                 }
-                if self.entities[b_idx].kind != EntityKind::TownCentre {
+                if !self.can_train(self.entities[b_idx].kind, kind) {
                     return Err(CommandError::InvalidTarget);
                 }
                 let length = self.entities[b_idx].queue.len() as u32;

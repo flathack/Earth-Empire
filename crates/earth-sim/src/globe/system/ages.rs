@@ -43,7 +43,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         .iter()
         .chain(snapshot.transfers.iter().flat_map(|t| &t.passengers))
     {
-        if e.queue.len() > 8 || (!e.queue.is_empty() && e.kind != EntityKind::TownCentre) {
+        if e.queue.len() > 8 {
             return None;
         }
         if snapshot.version < 3 {
@@ -58,12 +58,18 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             return None;
         }
         for job in &e.queue {
-            if job.kind != JobKind::Advance {
+            if let Some(unit) = job.kind.unit() {
+                if !super::training_allowed(snapshot.version, e.kind, unit)
+                    || job.ticks_left > unit.build_ticks()
+                {
+                    return None;
+                }
                 continue;
             }
             let seat = e.owner?;
             let player = snapshot.players.get(usize::from(seat))?;
-            if snapshot.version < 3
+            if e.kind != EntityKind::TownCentre
+                || snapshot.version < 3
                 || player.epoch >= 15
                 || queued & (1 << seat) != 0
                 || !(1..=age_ms(u32::from(player.epoch) + 1) / 500).contains(&job.ticks_left)

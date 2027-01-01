@@ -139,7 +139,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       $('tip').textContent=button?.ariaLabel??trainingHint
     }
     function setupTraining(){
-      recruits.replaceChildren(...config.training.map(({kind})=>{
+      recruits.replaceChildren(...config.training.map(({kind,sites=['TownCentre']})=>{
         const button=document.createElement('button')
         button.type='button'
         button.dataset.train=kind
@@ -147,7 +147,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         button.style.setProperty('--art',art(kind))
         button.onclick=()=>{
           const site=current()
-          if(site?.kind!=='TownCentre'||button.ariaDisabled==='true')return
+          if(!sites.includes(site?.kind)||button.ariaDisabled==='true')return
           $('notice').textContent=''
           send({Train:{building_id:site.id,kind}})
         }
@@ -208,13 +208,15 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         if(frame.player.space_flight)names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
       }
       $('orders').hidden=!mobile(e)
-      $('training').hidden=e?.kind!=='TownCentre'
+      for(const [index,{sites=['TownCentre']}] of config.training.entries())
+        recruits.children[index].hidden=!sites.includes(e?.kind)
+      $('training').hidden=!recruits.querySelector('button:not([hidden])')
       $('execute').disabled=!box.length
       if(!e){
         $('tip').textContent=t('Keine eigenen Einheiten auf diesem Himmelskörper.','No units of yours on this body.')
         return
       }
-      if(e.kind==='TownCentre')return describe()
+      if(!$('training').hidden)return describe()
       if(!mobile(e)){
         $('tip').textContent=e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):
           t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
@@ -331,7 +333,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
           ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
         }
       }
-      if(e?.kind==='TownCentre')training(e.queue,p.stock)
+      if(!$('training').hidden)training(e.queue,p.stock)
       progression(p)
       $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
         t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+(f.count>1?' ×'+f.count:'')+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
