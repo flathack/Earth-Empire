@@ -603,6 +603,7 @@ function navigation(game,owner) {
   nav.player=game.players[owner]
   nav.medicine=game.medicine
   nav.siege=game.siege
+  nav.footPace=game.footPace
   cache.set(owner,nav)
   return nav
 }

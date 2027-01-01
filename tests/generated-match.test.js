@@ -57,8 +57,8 @@ test('interleaved maps keep distinct bounds and generated saves reject incompati
   assert.throws(()=>createGame(2,{...options,mapPlayers:3}))
   assert.throws(()=>createGame(2,{mapType:'river',mapSize:0}))
 })
-test('a saved march detours around an inland sea and cannot cross between islands',t=>{
-  const data=room(createGame(2,options)),unit=data.game.entities[6]
+for(const rule of [{},{footPace:1}])test('a saved march detours around an inland sea and cannot cross between islands, pace '+(rule.footPace??0),t=>{
+  const data=room({...createGame(2,options),...rule}),unit=data.game.entities[6]
   const move={type:'move',ids:[unit.id],x:68.64,z:10}
   assert.equal(command(data.game,0,{...move,x:0,z:0}),'position')
   order(data,move)
@@ -72,7 +72,7 @@ test('a saved march detours around an inland sea and cannot cross between island
   assert.ok(Math.hypot(unit.x-move.x,unit.z-move.z)<.02)
   assert.deepEqual(loaded.game,data.game)
   assert.deepEqual(replay(loaded.replay,loaded.game.tick),loaded.game)
-  const island=createGame(2,{...options,terrainKind:6})
+  const island={...createGame(2,{...options,terrainKind:6}),...rule}
   const start=island.entities[6]
   const {x,z}=start
   assert.equal(command(island,0,move),null)
