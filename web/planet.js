@@ -1,3 +1,4 @@
+import {globeVision} from './globe-vision.js'
 import {globeContacts} from './globe-contacts.js'
 import {setupMatch} from "./planet-match.js"
 const hosting=location.hash==='#host'
@@ -63,7 +64,8 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
       gl_Position=projectionMatrix*view;
     }`,
   fragmentShader:`
-    uniform sampler2D relief,grass,stone;
+    uniform sampler2D relief,grass,stone,vision;
+    uniform vec2 viewport;
     uniform float metres;
     uniform bool moon;
     // World-space projections keep ground detail anchored across the poles
@@ -116,6 +118,14 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
       float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
       c*=.23+1.23*sun;
       c+=vec3(.34,.42,.45)*shine+vec3(.07,.22,.38)*rim;
+      if(metres>0.){
+        vec3 full=c;
+        float sight=texture2D(vision,gl_FragCoord.xy/viewport).r;
+        vec3 hidden=vec3(.002,.006,.010)+vec3(.012,.026,.034)*rim;
+        vec3 memory=mix(vec3(dot(c,vec3(.21,.72,.07))),c,.35)*.38;
+        c=mix(hidden,memory,smoothstep(.0,.35,sight));
+        c=mix(c,full,smoothstep(.35,1.,sight));
+      }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
@@ -125,7 +135,8 @@ const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
 const contacts=globeContacts($('contacts'),sphere,camera)
-const draw=()=>{renderer.render(scene,camera);contacts.update()}
+const vision=globeVision(renderer,camera,sphere)
+const draw=()=>{vision.render();renderer.render(scene,camera);contacts.update()}
 const surface=new T.Sphere(new T.Vector3(),1)
 const closeZoom=()=>1+80/(radius*2*Math.tan(camera.fov*Math.PI/360))
 $('overview').textContent=t('Übersicht','Overview')
@@ -371,7 +382,7 @@ if(invitation&&Number(invitation[2])<seats){
   }
 }
 
-setupMatch({t,names,joinKey,matchRoom,hosting,contacts,focus(body,worldSeed,point,forward){
+setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(vision.sync(state))draw()},focus(body,worldSeed,point,forward){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed

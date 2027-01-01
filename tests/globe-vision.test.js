@@ -1,0 +1,34 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {exploration} from '../web/globe-vision.js'
+
+test('terrain memory follows the seat and body without retaining entity data',()=>{
+  const earth={id:0,radius:2048},moon={id:1,radius:384}
+  const a=exploration(),b=exploration()
+  const villager={id:1,up:[1,0,0],sight:14,queue:[]}
+  const enemy={id:2,up:[0,1,0]},resource={id:3,up:[0,0,1]}
+  const frame=a([villager,enemy,resource],earth)
+  assert.deepEqual(frame.live,[{up:[1,0,0],sight:14}])
+  assert.equal(frame.history.size,1)
+  assert.equal(a([villager],earth),frame)
+  const walk=a([{...villager,up:[Math.cos(.02),Math.sin(.02),0]}],earth)
+  assert.equal(walk.live.length,1)
+  assert.equal(walk.history.size,2)
+  assert.equal(a([],moon).history.size,0)
+  assert.equal(b([],earth).history.size,0)
+  const back=a([],earth)
+  assert.equal(back.live.length,0)
+  assert.equal(back.history.size,2)
+  assert.deepEqual([...back.history.values()][0],frame.live[0])
+})
+
+test('crossing the longitude seam or a pole does not snap or duplicate a stationary footprint',()=>{
+  const observe=exploration(),body={id:1,radius:384}
+  for(const z of [-1e-8,1e-8]){
+    const up=[0,1,z]
+    const {live,history}=observe([{up,sight:24},{up,sight:14}],body)
+    assert.deepEqual(live[0].up,up)
+    assert.equal(history.size,1)
+    assert.equal([...history.values()][0].sight,24)
+  }
+})

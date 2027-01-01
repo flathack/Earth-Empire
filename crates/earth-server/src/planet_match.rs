@@ -297,6 +297,12 @@ fn view(game: &System, seat: u8) -> Value {
                 "id": e.id, "owner": e.owner, "kind": e.kind, "up": e.up,
                 "forward": e.forward, "hp": e.hp, "max_hp": e.max_hp
             });
+            if e.owner
+                .and_then(|owner| game.players().get(usize::from(owner)))
+                .is_some_and(|ally| ally.team == player.team)
+            {
+                row["sight"] = json!(e.kind.sight());
+            }
             if e.owner == Some(seat) {
                 row["order"] = json!(e.order);
                 row["queue"] = json!(e.queue);
@@ -808,6 +814,21 @@ mod tests {
             })
             .unwrap()
             .id;
+        let frame = view(&game, 0);
+        let rows = frame["entities"].as_array().unwrap();
+        assert!(
+            rows.iter()
+                .any(|row| row["id"] == unit_id && row["sight"] == EntityKind::Villager.sight())
+        );
+        assert!(
+            rows.iter()
+                .all(|row| row["id"] != other && row["id"] != hidden)
+        );
+        assert!(
+            rows.iter()
+                .filter(|row| row["owner"].is_null())
+                .all(|row| row.get("sight").is_none())
+        );
         let before = game.snapshot();
         assert!(!submit(
             &mut game,

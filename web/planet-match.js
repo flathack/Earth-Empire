@@ -1,3 +1,4 @@
+import {exploration,tacticalMask} from './globe-vision.js'
 import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
@@ -9,7 +10,7 @@ const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const deposits={Tree:'#86bc85',Gold:'#ffd034',Iron:'#d98452',Stone:'#bec5cb',Berries:'#ed76a2'}
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
-export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,focus}){
+export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision,focus}){
   const epochName=i=>t(epochs[i].de,epochs[i].en)
   $('ageLabel').textContent=t('Kugelpartie · Startepoche','Globe match · Starting age')
   for(let i=1;i<=15;i++)$('startAge').add(new Option(i+' · '+epochName(i),i))
@@ -89,6 +90,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,focus}){
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d')
     let config,frame,body,centre,right,north,selected,signature,ground,finished
+    const remember=exploration(),shade=tacticalMask()
     const scale=7.5 // pixels per metre across an 80 m local view
     const project=up=>{
       const delta=vec(up).sub(centre).multiplyScalar(body.radius*scale)
@@ -250,8 +252,11 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,focus}){
       const e=current(),site=config.landings[body.id]
       if(change||e&&vec(e.up).distanceTo(centre)*body.radius>34)
         centreOn(e??{up:site.landing_up,forward:site.landing_forward})
+      const vision=remember(frame.entities,body)
+      showVision(vision)
       contacts.sync(frame,body,selected,kinds,deposits,globePick)
       ctx.putImageData(ground,0,0)
+      shade(ctx,vision,centre,project,scale)
       const target=e?.order?.FoundBuilding?.target_up??e?.order?.MoveTo?.target_up
       if(target){
         const [x,y]=project(target)
