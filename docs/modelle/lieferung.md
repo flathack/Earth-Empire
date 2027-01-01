@@ -47,15 +47,18 @@ Der [Handelsmarkt](../../assets/models/market/README.md) misst im Export rund 0,
 
 ## Gebäude im Spiel ausprobieren
 
-Zum Vergleich lassen sich lokale GLB-Gebäude im Spielrenderer anzeigen (#366). Kopiere sie zuerst aus `local/modelle/` nach `web/modelle/`. Git und Docker-Builds schließen diesen Ordner aus. Der lokale Webserver liefert diese Dateien auch an andere Clients mit Zugriff auf den Server aus. Verwende nur freigegebene Modelle.
+Zum Vergleich lassen sich lokale GLB-Gebäude im Spielrenderer anzeigen (#366). Packe sie zuerst und kopiere sie dann nach `web/modelle/`. Git und Docker-Builds schließen diesen Ordner aus. Der lokale Webserver liefert diese Dateien auch an andere Clients mit Zugriff auf den Server aus. Verwende nur freigegebene Modelle.
 
 ```sh
-node tools/assets/install-buildings.mjs
+python3 tools/assets/pack-buildings.py local/modelle local/modelle/_spiel
+node tools/assets/install-buildings.mjs local/modelle/_spiel
 ```
+
+Der Packer verkleinert die Texturen auf die im Spiel sichtbare Auflösung, legt gemeinsame Materialien nur einmal ab und komprimiert alles als KTX2 (UASTC). Die Grafikkarte hält die Texturen damit bei einem Byte je Bildpunkt. Er braucht Pillow, numpy und `ktx` aus [KTX-Software](https://github.com/KhronosGroup/KTX-Software) 4.4. Der Pfad zu `ktx` lässt sich als drittes Argument angeben. Unveränderte Texturen werden beim nächsten Lauf übersprungen.
 
 Öffne danach eine Partie mit dem Zusatz `modelle=1` in der Adresse, zum Beispiel `http://127.0.0.1:8081/?room=Probe&modelle=1`. Ohne den Zusatz oder bei einer fehlenden Datei bleibt das vorhandene Modell sichtbar. Der Schalter wirkt nur auf die eigene Ansicht. Welche IDs das Spiel kennt, steht in [building-assets.js](../../web/building-assets.js). Die Detailstufe wechselt bei 18, 45 und 90 m Abstand zur Kamera.
 
-`GPU=1 node tests/building-assets.mjs` vergleicht mit gesetzter `EARTH_URL` beide Darstellungen aus denselben Kamerapositionen. `ONLY=nachher` lässt den Vergleichslauf weg. `GPU=1 node tests/building-assets-live.mjs` prüft Bau, Fertigstellung und Wiederbeitritt mit zwei getrennten Browserprofilen. Beide Tests brauchen die lokalen Modelle und laufen deshalb nicht in der CI.
+`GPU=1 node tests/building-assets.mjs` vergleicht mit gesetzter `EARTH_URL` beide Darstellungen aus denselben Kamerapositionen. `ONLY=nachher` lässt den Vergleichslauf weg, `SMOKE=1` prüft ohne Grafikkarte zwei Ansichten in kleinem Fenster. `GPU=1 node tests/building-assets-live.mjs` prüft Bau, Fertigstellung und Wiederbeitritt mit zwei getrennten Browserprofilen. Beide Tests brauchen die lokalen Modelle und laufen deshalb nicht in der CI.
 
 ## Statische GLB mit Blender vorbereiten
 

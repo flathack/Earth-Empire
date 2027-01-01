@@ -5,6 +5,7 @@ import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {installPilot} from './helpers/orders.js'
 import {checkSite} from '../web/construction.js'
+import {assetIds} from '../web/building-assets.js'
 
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081',dir='build/building-assets'
 await mkdir(dir,{recursive:true})
@@ -65,7 +66,7 @@ try{
   await pages[0].waitForTimeout(2500)
   await pages[0].screenshot({path:dir+'/partie-wieder.png'})
   assert.deepEqual(own('house').map(e=>e.id),before)
-  assert.ok(requests[0]>=72&&requests[1]===0,'GLB-Anfragen '+requests)
+  assert.ok(requests[0]>=8*assetIds.length&&requests[1]===0,'GLB-Anfragen '+requests)
   assert.deepEqual(errors,[])
   console.log('Bau, Fertigstellung und Wiederbeitritt bestanden. GLB-Anfragen',requests)
 }finally{await browser.close()}
