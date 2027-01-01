@@ -11,6 +11,12 @@ Im [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=7&seats=2&seed=42) oder 
 
 Die drei Großkarten sind eigene Erweiterungen. Die bisherigen Indizes 0 bis 5, Geländefassung 3 und Ressourcenfassung 2 bleiben erhalten. Die Größenangabe steht wie bisher in `mapSize` beziehungsweise im Szenario in `size`. Die gemeinsame Prüfung von Server und Client fragt über `terrain_size_count()` die Anzahl beim Rust-Kern ab. Ältere Builds können neuere Indizes nicht laden. [Kartengenerator und Spielstandprüfung](kartengenerator.md#spielbetrieb) beschreiben die übrigen Angaben.
 
+## Vergleich mit Empire Earth
+
+Der Faktor 20,90 vergleicht zwei Größen in Earth Empire. Die 448 m für Gigantisch sind [vorläufig angesetzt](kartengenerator.md). Die [Kartenskripte beider Originalprofile](recherche/kartenskripte.md) liefern sechs Größenstufen. Für einen direkten Vergleich fehlen Messungen zur bebaubaren Fläche im Original.
+
+Der [Geländetest](bench/terrain66.json) prüfte für Kontinental je drei Karten pro Landschaft. In den sieben Gruppen mit `firstSize=8` waren 2.995 von 5.376 Hauspositionen frei. Auf Ebene waren es 739 von 768, auf kleinen Inseln 80 von 768. Die Stichprobe enthält auch Wasserflächen. Sie beschreibt die Chance auf einen freien Bauplatz an den Messpunkten. Wie viele zusammenhängende Städte Platz finden, hängt zusätzlich von Gebäudegrundrissen, Wegen und der Küstenlinie ab.
+
 ## Sicht, Bau und Bewegung
 
 - Neue Partien auf Kolossal, Titanisch und Kontinental prüfen die tatsächliche Entfernung zum Mittelpunkt des Kontakts. Bei 12 m Sicht ist ein Ziel genau 12 m entfernt sichtbar. Ein weiter entferntes Ziel bleibt selbst in derselben Geländezelle verborgen. Die Entscheidung gilt auch für die KI, geteilte Sicht, Verfolgung, Angriffsbefehle und automatische Zielwahl.
