@@ -5,7 +5,7 @@ import {boardingPanel} from './boarding.js'
 import {commandArt} from './action-art.js'
 import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
-import {readSession,writeSession,clearSession} from './planet-sessions.js'
+import {planetRadii,readSession,writeSession,clearSession} from './planet-sessions.js'
 import {constructionSites} from './globe-sites.js'
 import {groupSlots} from './planet-groups.js'
 import {Vector3} from 'three'
@@ -32,7 +32,12 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
   const lunarOrders={Tree:t('Holz abholen','Collect lumber'),Berries:t('Nahrung abholen','Collect rations')}
   const lunarDeposits={...deposits,Tree:'#edb765',Berries:'#86bc85',Mineral:'#beaf9c'}
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
-  $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value,epoch:+$('startAge').value,...(solo?{solo:true}:{})})}
+  $('duel').onclick=()=>{
+    if(!$('seed').reportValidity())return
+    const radius=+$('radius').value
+    connect({seed:+$('seed').value,epoch:+$('startAge').value,
+      radius:planetRadii.includes(radius)?radius:2048,...(solo?{solo:true}:{})})
+  }
   if(hosting&&validAge)$('duel').click()
   else if(joinKey)connect({join:joinKey})
   else if(matchRoom){
@@ -858,11 +863,12 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
       if(msg.invite){
         const url=new URL(location.href)
         url.searchParams.set('seed',open.seed)
+        url.searchParams.set('radius',open.radius)
         url.searchParams.set('startEpoch',open.epoch)
         url.hash='join='+msg.invite
         invite.href=url.href
         invite.hidden=copy.hidden=false
-        $('intro').textContent=epochName(open.epoch)+t(' · Startwert ',' · Seed ')+open.seed
+        $('intro').textContent=epochName(open.epoch)+t(' · Startwert ',' · Seed ')+open.seed+' · '+open.radius+' m'
         $('invite').textContent=t('Einladungslink für Spieler 2','Invite link for player 2')
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
@@ -873,7 +879,7 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
           activeRoom=msg.room
           if(msg.token){
             activeToken=msg.token
-            writeSession(msg.room,msg.token,msg.seat,msg.seed)
+            writeSession(msg.room,msg.token,msg.seat,msg.seed,msg.bodies[0].radius)
           }
           history.replaceState(null,'',location.pathname+location.search+'#match='+msg.room)
         }

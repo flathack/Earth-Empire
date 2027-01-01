@@ -48,6 +48,7 @@ static ACTIVE: LazyLock<Mutex<HashMap<String, mpsc::Sender<RoomEvent>>>> =
 struct Open {
     v: u8,
     seed: Option<u32>,
+    radius: Option<u32>,
     epoch: Option<u8>,
     #[serde(default)]
     solo: bool,
@@ -224,7 +225,10 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     if format!("{:016x}", game.sim_hash()) != p.sim_hash {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    let mut initial = System::standard(p.seed, p.seats, p.ai_mask, p.epoch)
+    // The original snapshot already carries the complete body specs.
+    // Reconstruct from the home radius, then compare every body below.
+    let radius = game.bodies()[0].radius as u32;
+    let mut initial = System::with_radius(p.seed, p.seats, p.ai_mask, p.epoch, radius)
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
         .snapshot();
     initial.version = p.snapshot.version;
@@ -799,6 +803,7 @@ pub async fn run(mut host: WebSocket) {
     let Ok(Open {
         v: 1,
         seed,
+        radius,
         epoch,
         solo,
         join,
@@ -809,6 +814,9 @@ pub async fn run(mut host: WebSocket) {
         return;
     };
 
+    if radius.is_some_and(|r| seed.is_none() || !System::playable_radius(r)) {
+        return;
+    }
     if solo && (seed.is_none() || room.is_some() || token.is_some() || join.is_some()) {
         return;
     }
@@ -949,7 +957,13 @@ pub async fn run(mut host: WebSocket) {
         Some(guest)
     };
     let Ok(Some(game)) = task::spawn_blocking(move || {
-        System::standard(seed, 2, if solo { 2 } else { 0 }, epoch.unwrap_or(15))
+        System::with_radius(
+            seed,
+            2,
+            if solo { 2 } else { 0 },
+            epoch.unwrap_or(15),
+            radius.unwrap_or(2048),
+        )
     })
     .await
     else {
@@ -1411,6 +1425,40 @@ mod tests {
         ));
         assert_eq!(view(&game, 0)["entities"], json!([]));
         assert_eq!(view(&game, 1)["player"]["viewed_body"], 0);
+    }
+
+    #[test]
+    fn planet_size_roundtrips_with_replay() {
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"guest")];
+        for radius in [2048, 4096, 12000] {
+            for (ai, epoch) in [(0, 15), (2, 14)] {
+                let mut game = System::with_radius(42, 2, ai, epoch, radius).unwrap();
+                let r = f64::from(radius);
+                assert_eq!(
+                    game.bodies().iter().map(|b| b.radius).collect::<Vec<_>>(),
+                    [r, 384., r]
+                );
+                let standard = System::standard(42, 2, ai, epoch).unwrap();
+                assert_eq!(game.sim_hash() == standard.sim_hash(), radius == 2048);
+                let cmd = Command::SetCamera { body_id: 2 };
+                assert!(submit(&mut game, 0, cmd.clone()));
+                let order = RecordedCommand {
+                    tick: 0,
+                    player: 0,
+                    command: cmd,
+                };
+                for _ in 0..50 {
+                    game.step();
+                }
+                save_match(dir.path(), "size", &keys, &game, &[order]).unwrap();
+                let loaded = load_match(dir.path(), "size").unwrap();
+                assert_eq!(loaded.game.snapshot(), game.snapshot());
+            }
+        }
+        for r in [0, 384, 2049, 12001, u32::MAX] {
+            assert!(System::with_radius(42, 2, 0, 15, r).is_none());
+        }
     }
 
     #[test]

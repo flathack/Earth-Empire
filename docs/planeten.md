@@ -2,9 +2,23 @@
 
 **Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
 
+## Planetenradius wählen
+
+Bei gleicher Startepoche kannst du unterschiedlich große Welten erkunden. Die Oberfläche schließt Meere ein.
+
+| Radius pro Planet | Umfang am Äquator | Oberfläche je Planet |
+| ---: | ---: | ---: |
+| 2.048 m | 12,9 km | 53 km² |
+| 4.096 m | 25,7 km | 211 km² |
+| 12.000 m | 75,4 km | 1.810 km² |
+
+Im Atlas sind 384 und 1.024 m reine Vorschaugrößen. Wird von dort eine Partie gestartet, verwendet sie 2.048 m für beide Planeten. Ältere Starts ohne Größenwahl behalten ebenfalls 2.048 m. Beim Beitritt und Fortsetzen gilt die Größe des Servers. Die Werte im Link dienen der Vorschau.
+
+Beim Erstellen akzeptiert das Protokoll v1 auf `/planet-match` das optionale Feld `radius` in Metern. Die gespeicherten Himmelskörper enthalten bereits ihre Radien. Beim Laden baut der Server das Startsystem aus dem Heimatplanetenradius auf, spielt alle Befehle nach und vergleicht den vollständigen Zustand. Mit `PLANET_RADIUS=12000 node tests/planet-match-reconnect.mjs` lässt sich die größte Stufe einschließlich Serverneustart prüfen.
+
 ## Kugelpartie gegen den Computer
 
-Wähle **Einzelspieler → Kartenform → Kugelplanet · gegen KI**. Lege Startwert und Startepoche fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.
+Wähle **Einzelspieler → Kartenform → Kugelplanet · gegen KI**. Lege Startwert, Startepoche und Planetenradius fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.
 
 Der Computer bildet in seinen Siedlungen Verteidiger aus und schickt freie Soldaten gegen sichtbare Gegner in der Nähe. In neuen Partien ab Startepoche I bis XIV sammelt die KI auf der Heimatwelt Nahrung, Gold und Eisen. Bei Holzmangel schickt sie Bürger zum Holzfällen. Sie ersetzt verlorene Arbeiter, errichtet Kasernen im Sichtbereich ihrer Gebäude und bezahlt jeden Aufstieg aus ihren Vorräten. In XV kann die KI auf dem Mond siedeln, auch beim Direktstart. Den zweiten Planeten besiedelt sie noch nicht. Die Schwierigkeitsstufen der rechteckigen Karten gelten hier noch nicht.
 
@@ -18,7 +32,7 @@ Neue Solo-Spielstände speichern die Regel als `expedition_ai`. Fehlt sie, bleib
 
 ## Kugelpartie zu zweit
 
-1. Unter **Mehrspieler → Kugelplanet** oder im Planetenatlas den Startwert und die **Startepoche** wählen. Über **Kugelpartie · 2 Spieler** starten. Im Direktstart XV ist die Raumfahrt sofort verfügbar. Für einen kurzen Aufstieg XIV wählen, für alle 14 Aufstiege I. Die Partie verwendet immer Heimatplanet, Mond und zweiten Planeten mit Radien von 2.048, 384 und 2.048 m. Die übrigen Einstellungen gelten für die Vorschau.
+1. Unter **Mehrspieler → Kugelplanet** oder im Planetenatlas den Startwert und die **Startepoche** wählen. Über **Kugelpartie · 2 Spieler** starten. Im Direktstart XV ist die Raumfahrt sofort verfügbar. Für einen kurzen Aufstieg XIV wählen, für alle 14 Aufstiege I. Der gewählte Radius gilt für beide Planeten. Der Mond hat immer 384 m Radius.
 2. Den Einladungslink kopieren und innerhalb von fünf Minuten im zweiten Browser öffnen. Er funktioniert einmal. Jeder Sitz erhält ein eigenes Sitz-Token im `sessionStorage` (nicht in der URL) und der Server speichert die gemeinsame Partie unter `SAVE_DIR/planet-matches/<room>.json`. Mit **Speichern** lässt sich der Spielstand jederzeit sichern. Bei Verbindungsabbruch oder Serverneustart verbinden sich beide Browser über **Neu verbinden** oder Neuladen im selben Tab wieder. Über **Hauptmenü** kannst du die Ansicht schließen. Wähle im selben Tab **Kugelpartie fortsetzen** mit deinem Startwert und Platz. Erst dieser Klick verbindet dich wieder. **Partie verlassen** löscht den lokalen Zugang nach Bestätigung. Auch beim Schließen des Tabs kann der Zugang verloren gehen. Solange ein Spieler verbunden ist, läuft die Partie weiter. Reguläre Lobby, KI, 3D-Einheiten und der vollständige Technologiebaum bleiben in diesem Modus noch offen.
 3. Über der kleinen Karte den Himmelskörper wählen. Zum Auswählen auf dem Globus oder der kleinen Karte eine eigene Einheit oder ein Gebäude anklicken oder die Liste darunter verwenden. Bei einem Bauauftrag hat die Platzierung Vorrang. In der Siedlung bildet ein Klick auf das jeweilige Porträt einen Bürger oder Soldaten aus. Mauszeiger und Tastaturfokus zeigen Kosten und Dauer. **Umschalt + Klick** oder **Umschalt + Eingabe** bestellt in Siedlung und Kaserne bis zu fünf Einheiten auf einmal. Die [Vorschau](bilder/mehrfachauftrag-568.jpg) zeigt die aktuell bezahlbare Anzahl und den Gesamtpreis. Der Server prüft beim Bestellen die Vorräte und die acht Auftragsplätze erneut. Jeder einzelne Auftrag lässt sich separat abbrechen. Die kleine Symbolreihe darunter zeigt die Auftragsfolge einschließlich Epochenaufstieg und die Restzeit des ersten Auftrags. Zeige auf ein kleines Symbol oder wähle es mit Tab, um die [Erstattung](bilder/auftrag-abbrechen-567.jpg) zu sehen. Linksklick, Rechtsklick oder Eingabetaste bricht genau diesen Auftrag ab. Du erhältst die vollen Kosten zurück, auch bei laufender Ausbildung und beim Aufstieg. **Zur Auswahl** richtet den Globus auf die Auswahl aus, **Übersicht** zeigt den ganzen Planeten. Die taktische Karte zeigt eigene Einheiten in Gold, Gegner in Rot, Holz in Grün und Erz in Grau. Mit **Gehen** ein Ziel, eine Quelle oder einen Gegner anklicken.
 4. Bei Start in I bis XIV einen Bürger wählen und **Kaserne** auf dem Globus oder der kleinen Karte platzieren. Die erste Kaserne steht bereits. Jede weitere kostet 225 Holz. Klicke in der [Kaserne](bilder/kaserne-565.jpg) auf das Soldaten-Icon. Jeder Soldat kostet 30 Nahrung und 30 Eisen. Jede Kaserne hat acht Auftragsplätze und arbeitet auch während eines Aufstiegs im Stadtzentrum weiter. Der erste Aufstieg erfordert zwei fertige Kasernen, jeder weitere zwei mehr. Gebäude im Bau zählen erst nach Fertigstellung.

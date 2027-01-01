@@ -13,12 +13,12 @@ export function home(sound){
   title.querySelector('nav').before(resume)
   function refresh(){
     const matches=availableMatches()
-    resume.replaceChildren(...matches.map(({room,seed,seat})=>{
+    resume.replaceChildren(...matches.map(({room,seed,seat,radius})=>{
       const link=document.createElement('a'),detail=document.createElement('span')
-      link.href=localized('/planet.html?seed='+seed+'#match='+room)
+      link.href=localized('/planet.html?seed='+seed+'&radius='+radius+'#match='+room)
       link.textContent=say('Kugelpartie fortsetzen','Resume globe match')
       detail.textContent=say('Spieler ','Player ')+(seat+1)+say(' · Startwert ',' · Seed ')+seed+
-        (matches.length>1?' · '+room.slice(-6):'')
+        ' · '+radius+' m'+(matches.length>1?' · '+room.slice(-6):'')
       link.append(detail)
       return link
     }))

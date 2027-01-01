@@ -1,11 +1,11 @@
+import {planetRadii} from './planet-sessions.js'
 import {epochs} from './epochs.js'
 import {kernel,floatView} from './kernel.js'
 import {say,localized} from './locale.js'
 
 // Orthographic relief centred on the first camp. Use the same positions and
-// height function as the Rust server, including its 2048 m home planet.
-function preview(canvas,seed){
-  const radius=2048
+// height function as the Rust server at the selected radius.
+function preview(canvas,seed,radius){
   const ptr=kernel.globe_camps(0,radius,seed,2)
   if(!ptr)return false
   const pose=floatView(ptr,6).slice()
@@ -44,7 +44,13 @@ export function globeLobby(lobby,submit){
   const globe=mapShape.querySelector('[value=globe]')
   const flat=form.querySelector('fieldset'),atlas=form.querySelector('#open-atlas')
   const hostText=submit.textContent
-  const panel=form.querySelector('#planet-settings'),age=panel.querySelector('select')
+  const panel=form.querySelector('#planet-settings'),age=panel.querySelector('#planet-age')
+  const size=panel.querySelector('#planet-radius')
+  const format=new Intl.NumberFormat(document.documentElement.lang)
+  for(const r of planetRadii){
+    const area=Math.round(4*Math.PI*r*r/1e6)
+    size.add(new Option(format.format(r)+' m · '+format.format(area)+' km²',r))
+  }
   const number=panel.querySelector('input'),canvas=panel.querySelector('canvas')
   const note=panel.querySelector('output')
   const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]
@@ -54,11 +60,12 @@ export function globeLobby(lobby,submit){
   function redraw(){
     clearTimeout(timer)
     const value=number.valueAsNumber
-    if(!number.validity.valid||last===value)return
-    const ok=preview(canvas,value)
+    const key=value+'/'+size.value
+    if(!number.validity.valid||last===key)return
+    const ok=preview(canvas,value,+size.value)
     number.setCustomValidity(ok?'':say('Startwert ohne Baufläche','No building sites at this seed'))
     canvas.hidden=!ok
-    last=ok?value:null
+    last=ok?key:null
   }
   function changed(){
     number.setCustomValidity('')
@@ -66,6 +73,7 @@ export function globeLobby(lobby,submit){
     timer=setTimeout(redraw,180)
   }
   number.oninput=changed
+  size.onchange=()=>{number.setCustomValidity('');redraw()}
   panel.querySelector('button').onclick=()=>{number.value=random();changed();redraw()}
   age.onchange=()=>{
     note.textContent=age.value==='15'?say('Direktstart mit Raumfahrt','Start with space flight'):
@@ -92,7 +100,7 @@ export function globeLobby(lobby,submit){
     event.preventDefault()
     redraw()
     if(number.reportValidity()){
-      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&startEpoch='+age.value+(lobby.dataset.mode==='solo'?'#solo':'#host')))
+      location.assign(localized('/planet.html?seed='+number.valueAsNumber+'&radius='+size.value+'&startEpoch='+age.value+(lobby.dataset.mode==='solo'?'#solo':'#host')))
     }
   })
   return mode=>{
