@@ -38,7 +38,8 @@ import {catalogue} from '../web/army.js'
 import {validCry} from './battle-cry.js'
 import {warriors,strategists,isStrategist,isHero,warriorRank,nextWarrior} from '../web/warriors.js'
 import {plainsLayout,generatedMap} from './plains.js'
-import {connectedRole,opposingTeams,validTeams} from './lobby.js'
+import {validTeams} from './lobby.js'
+import {pack,roster as packRoles} from './roster.js'
 import {renameSync,writeFileSync} from 'node:fs'
 import {checksum,rules} from './replay.js'
 import {kernel} from '../web/kernel.js'
@@ -54,22 +55,18 @@ function validRoster({lobby,roles,game,seats,solo,replay}){
   if(roles===undefined&&game.roles===undefined&&initial===undefined)
     return !(game.settings?.difficulty&&(solo||game.teams))
   const waiting=lobby!==undefined
-  const roster=waiting?roles:game.roles
+  const list=waiting?roles:game.roles
+  if(!Array.isArray(list)||list.length!==seats.length)return false
   if(solo){
-    return !waiting&&roles===undefined&&seats.length===2&&seats[1]==='computer'&&
-      game.roles?.[0]==='human'&&game.roles?.[1]==='computer'&&Array.isArray(game.roles)&&
-      game.roles.length===2&&(!replay||JSON.stringify(initial)===JSON.stringify(game.roles))
-  }
-  if(!Array.isArray(roster)||roster.length!==seats.length||!connectedRole(roster[0]))return false
-  if(waiting){
+    if(roles!==undefined||(replay&&JSON.stringify(initial)!==JSON.stringify(list)))return false
+  }else if(waiting){
     if(game.roles!==undefined||initial!==undefined)return false
-  }else if(roles!==undefined||!game.teams||!opposingTeams(game.teams,roster)||
-    roster.filter(connectedRole).length<2||
-    (replay&&JSON.stringify(initial)!==JSON.stringify(roster)))return false
-  return roster.every((role,i)=>{
-    if(connectedRole(role))return typeof seats[i]==='string'&&!!seats[i]
-    return seats[i]===null&&(role==='computer'||role==='closed'||(waiting&&role==='open'))
-  })
+  }else if(roles!==undefined||(replay&&JSON.stringify(initial)!==JSON.stringify(list)))return false
+  const hasTeams=!waiting&&validTeams(game.teams,seats.length)
+  const flags=(waiting?1:0)|(solo?2:0)|(hasTeams?4:0)|(seats[1]==='computer'?8:0)
+  const keyMask=seats.reduce((m,key,i)=>typeof key==='string'&&key?m|(1<<i):m,0)
+  const nullMask=seats.reduce((m,key,i)=>key===null?m|(1<<i):m,0)
+  return !!kernel.lobby_roster_valid(flags,seats.length,packRoles(list),hasTeams?pack(game.teams):0,keyMask,nullMask)
 }
 
 // IDs follow earth-sim::save_revision. A missing field denotes the original

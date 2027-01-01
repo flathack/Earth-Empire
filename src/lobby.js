@@ -4,7 +4,6 @@ import {worldSize} from '../web/terrain-rules.js'
 import {canChoose,completeChoices,applyChoices} from './civilizations.js'
 import {fourthWord,lowWord,highWord,thirdWord,validChoice} from '../web/civilizations.js'
 import {kernel} from '../web/kernel.js'
-import {isPlayerRole} from '../web/population.js'
 import {withRoles} from './sim.js'
 import {updateVision} from './visibility.js'
 import {recordFrom} from './replay.js'
@@ -16,7 +15,8 @@ export function validTeams(teams,count){
 
 export const connectedRole=role=>role==='human'||role==='observer'
 export function opposingTeams(teams,roles){
-  return new Set(teams.filter((_,seat)=>isPlayerRole(roles[seat]))).size>=2
+  return Array.isArray(teams)&&Array.isArray(roles)&&teams.length===roles.length&&
+    validTeams(teams,teams.length)&&!!kernel.lobby_opposing(teams.length,roster(roles),pack(teams))
 }
 
 // Older waiting rooms only stored the occupied seat keys.
@@ -84,9 +84,9 @@ export function configure(room,player,msg,save){
   }
   if(msg.type==='ready'){
     if(typeof msg.ready!=='boolean')return 'ready'
-    if(msg.ready&&data.choices&&roles.some((role,i)=>(role==='human'&&i===player||
-       role==='computer'&&player===0)&&!data.choices[i]))return 'civilization'
-    if(msg.ready&&!roles.includes('open')&&!opposingTeams(teams,roles))return 'opponents'
+    const missing=data.choices?mask(roles,(_,i)=>!data.choices[i]):0
+    const refusal=kernel.lobby_ready(roles.length,roster(roles),pack(teams),player,msg.ready,!!data.choices,missing)
+    if(refusal)return [null,'civilization','opponents','ready'][refusal]??'ready'
     ready[player]=msg.ready
     return
   }
@@ -114,24 +114,23 @@ export function configure(room,player,msg,save){
   room.data=next
 }
 
+const chatChannels=[undefined,'allies','enemies','all','custom']
+
 export function chat(room,player,{type,text,channel,recipients}){
   const {teams,players,winner}=room.data.game
   const waiting=!!room.data.lobby
-  if(waiting!==(type==='lobby-chat')||winner!=null||room.data.solo)return 'chat'
   if(typeof text!=='string'||text.length>480||!text.trim()||
      [...text].length>240||/[\p{Cc}\p{Cs}\p{Bidi_Control}]/u.test(text))return 'chat'
   const observer=seat=>!!players[seat].resigned||room.data.game.roles?.[seat]==='observer'
   const observing=observer(player)
-  if(waiting||observing){
-    if(channel!==undefined)return 'chat'
-  }else{
-    if(channel===undefined)channel=teams?'allies':'all'
-    if(!['allies','enemies','all','custom'].includes(channel))return 'chat'
-  }
-  if(channel==='custom'){
-    if(!Array.isArray(recipients)||!recipients.length||recipients.length>players.length||
-       recipients.some(i=>!validTeam(i,players.length)))return 'chat'
-  }else if(recipients!==undefined)return 'chat'
+  const flags=(waiting?1:0)|(type==='lobby-chat'?2:0)|(winner!=null?4:0)|
+    (room.data.solo?8:0)|(observing?16:0)|(teams?32:0)
+  const resolvedCode=channel===undefined?0:(chatChannels.includes(channel)?chatChannels.indexOf(channel):5)
+  const recipientsState=recipients===undefined?0:(Array.isArray(recipients)&&recipients.length>=1&&
+    recipients.length<=players.length&&recipients.every(i=>validTeam(i,players.length))?1:2)
+  const resolved=kernel.lobby_chat_channel(flags,resolvedCode,recipientsState)
+  if(resolved<0)return 'chat'
+  channel=chatChannels[resolved]
 
   // Derive sender and audience from the authenticated seat. Never include a
   // custom recipient list in messages forwarded to the other players.
