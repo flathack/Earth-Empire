@@ -130,7 +130,12 @@ export async function view(canvas,map,onRecovered,measure){
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
   const [buildTerrain,procedural,assets]=await Promise.all([prepareLandscape(lite),models(),localBuildings(renderer)])
-  const model=(e,gear,epoch,heritage,climate)=>assets?.create(e,colors[e.owner],epoch)??procedural(e,gear,epoch,heritage,climate)
+  const model=(e,gear,epoch,heritage,state,climate)=>{
+    const team=colors[e.owner]
+    const node=assets?.create(e,team,epoch,state.aviation)??specialModel(e,team,epoch,state.aviation,state.submarines)??procedural(e,gear,epoch,heritage,climate)
+    if(e.type==='navalYard'&&node.userData.external)node.userData.oceanYard=state.submarines===4
+    return node
+  }
   const mask=fog()
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100,climate=0
@@ -285,6 +290,13 @@ export async function view(canvas,map,onRecovered,measure){
     return height(x,z)
   }
   function alignDock(node,point,progress=1){
+    if(node.userData.external){
+      node.rotation.y=!generated&&point.z<0?Math.PI:0
+      node.children[0].scale.y=Math.max(.001,progress)
+      node.children[0].visible=progress>0
+      if(generated)node.getObjectByName('ground-support').place(generated,node,point)
+      return
+    }
     if(!generated)return dockPose(node,point.z,progress)
     dockPose(node,4.5,progress)
     node.getObjectByName('ground-support').place(generated,node,point)
@@ -392,7 +404,7 @@ export async function view(canvas,map,onRecovered,measure){
       const job=preloadQueue.shift()
       if(!job)return
       try{
-        const node=specialModel(job.e,colors[job.e.owner],job.epoch,state.aviation,state.submarines)??model(job.e,job.gear,job.epoch,job.heritage)
+        const node=model(job.e,job.gear,job.epoch,job.heritage,state)
         if(node?.userData?.rider||node?.userData?.gear!==undefined)releaseRig(node)
         preloadDone++
       }catch(error){
@@ -480,10 +492,10 @@ export async function view(canvas,map,onRecovered,measure){
       const rebuild=moved||needsModelRebuild(old,e,level)
       const epoch=epochModelTypes.has(type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
       const heritage=(type==='villager'||type==='soldier'||specialist(type))?wardrobe(state.players?.[e.owner]?.civilization):0
-      if(rebuild||type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)||old&&assets?.arrived(old,e,epoch)){
+      if(rebuild||type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)||old&&assets?.arrived(old,e,epoch,state.aviation)){
         const animal=type==='deer'||type==='carcass'
         const node=animal?deer(type==='carcass'):
-          specialModel(e,colors[e.owner],epoch??3,state.aviation,state.submarines)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
+          model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,state,climate)
         if(type==='boat')node.rotation.y=e.facing??Math.PI/2
         if(animal)node.rotation.y=e.facing??id*2.4
         node.userData.heritage=heritage
@@ -605,7 +617,11 @@ export async function view(canvas,map,onRecovered,measure){
         alignDock(node,e,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if(e.type==='airfield'){
         node.rotation.y=e.runway?.yaw??0
-        airfieldProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
+        const progress=e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1
+        if(node.userData.external){
+          node.children[0].visible=progress>0
+          node.children[0].scale.y=Math.max(.001,progress)
+        }else airfieldProgress(node,progress)
       }else if(e.type==='stable'&&!e.housing){
         stableProgress(node,e.planned?0:e.buildLeft?1-e.buildLeft/e.buildTotal:1)
       }else if((e.type==='university'&&!node.userData.external)||(e.type==='siege'&&!e.housing)){
@@ -780,7 +796,7 @@ export async function view(canvas,map,onRecovered,measure){
     const ocean=kind==='navalYard'&&game.submarines===4
     const key=arena||housing||ocean?kind+':continental:'+style:kind==='airfield'?kind+':'+game.aviation+':'+style:style===undefined?kind:kind+':'+style
     if(!ghosts.has(key)){
-      const sample=specialModel({type:kind,level:0},colors[player],epoch??3,game.aviation,game.submarines)??model({type:kind,owner:player,id:0,arena,housing},undefined,epoch??3)
+      const sample=model({type:kind,owner:player,id:0,level:0,arena,housing},undefined,epoch??3,0,game)
       sample.traverse(n=>{
         if(!n.isMesh)return
         n.material=ghostMaterial
@@ -1132,7 +1148,7 @@ export async function view(canvas,map,onRecovered,measure){
       }
       for(const e of animated){
         const node=nodes.get(e.id)
-        if(assets&&(e.housing||e.arena)&&assets.detail(node,camera.position.distanceTo(node.position),lite));
+        if(node.userData.external&&assets.detail(node,camera.position.distanceTo(node.position),lite));
         else if(e.housing===2&&(e.type==='stable'||e.type==='siege'))yardDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='stable')stableDetail(node,camera.position.distanceTo(node.position),lite)
         else if(e.type==='farm'&&e.housing===1)fieldDetail(node,camera.position.distanceTo(node.position),lite)

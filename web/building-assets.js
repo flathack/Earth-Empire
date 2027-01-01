@@ -16,12 +16,24 @@ export const styleIds=style=>[
   ...[...halls,'farm','colosseum'].map(type=>`${type}-s${style}-continental`)
 ]
 export const assetIds=Array.from({length:assetStyles},(_,style)=>styleIds(style)).flat()
+// Additional exports are optional even for a complete manual installation.
+const yards=['archery','stable','siege']
+const wonders=['alexandria','babel','ishtar','pharos','zeus']
+const fixed=['wall','gate','tower','dock',...wonders]
+export const previewIds=[...assetIds,...Array.from({length:assetStyles},(_,s)=>[
+  ...yards.map(type=>type+'-s'+s+'-continental'),
+  ...fixed.map(type=>type+'-s'+s),
+  ...(s>=2?['airfield-s'+s+'-continental','navalYard-s'+s]:[])
+]).flat()]
 // Distance from the camera in metres, up to which each level is used.
 export const ranges=[18,45,90]
 
-export function assetId({type,id=0,housing,arena:revision},epoch=3){
+export function assetId({type,id=0,housing,arena:revision},epoch=3,aviation){
   const style=epochStyle(epoch)
   if(style>=assetStyles)return null
+  if(fixed.includes(type)||type==='navalYard'&&style>=2)return type+'-s'+style
+  if(type==='airfield'&&aviation===4&&style>=2)return type+'-s'+style+'-continental'
+  if(housing===2&&yards.includes(type))return type+'-s'+style+'-continental'
   if(type==='house'&&housing===1)return `house-s${style}-v${Math.abs(id)%3+1}-continental`
   if(type==='farm'&&housing===1||type==='colosseum'&&revision===2||housing===2&&halls.includes(type))return `${type}-s${style}-continental`
   return null
@@ -85,7 +97,7 @@ export function buildingAssets(renderer,base='/modelle/',available=null){
         })
         const height=new T.Box3().setFromObject(gltf.scene).max.y
         gltf.scene.userData.height=height
-        if(id.startsWith('colosseum')){
+        if(id.startsWith('colosseum')||wonders.includes(id.split('-')[0])){
           gltf.scene.traverse(mesh=>{if(mesh.isMesh)stageTriangles(mesh.geometry,height)})
         }
         return gltf.scene
@@ -105,10 +117,10 @@ export function buildingAssets(renderer,base='/modelle/',available=null){
     }
     return dyed.get(key)
   }
-  function create(e,team,epoch){
-    const id=assetId(e,epoch),levels=library.get(id)
+  function create(e,team,epoch,aviation){
+    const id=assetId(e,epoch,aviation),levels=library.get(id)
     if(!levels){
-      if(id&&(!available||available.has(id))&&!loading.has(id))loading.set(id,load(id))
+      if(id&&(available?available.has(id):assetIds.includes(id))&&!loading.has(id))loading.set(id,load(id))
       return null
     }
     const node=new T.Group(),hall=new T.Group()
@@ -116,7 +128,7 @@ export function buildingAssets(renderer,base='/modelle/',available=null){
     node.userData.external=true
     node.userData.assetId=id
     const height=levels[0].userData.height
-    if(e.type==='colosseum')node.userData.barHeight=height+.4
+    node.userData.barHeight=height+.4
     // The roof has to start below the ground, whatever the procedural depth is.
     node.userData.sinkDepth=height+.2
     for(const level of levels)hall.add(level.clone())
@@ -143,6 +155,6 @@ export function buildingAssets(renderer,base='/modelle/',available=null){
     return true
   }
   // True once the model has arrived for a node built without it.
-  const arrived=(node,e,epoch)=>!node.userData.external&&library.has(assetId(e,epoch))
+  const arrived=(node,e,epoch,aviation)=>!node.userData.external&&library.has(assetId(e,epoch,aviation))
   return {create,detail,arrived}
 }

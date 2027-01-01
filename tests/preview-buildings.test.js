@@ -95,3 +95,24 @@ test('all 15 ages resolve the matching continental set, including house variants
   assert.equal(ids.size,52)
   assert.deepEqual([...ids],assetIds)
 })
+
+test('preview respects footprint revisions and only uses late airfields and naval yards',async()=>{
+  const {previewIds,assetId,assetIds}=await import('../web/building-assets.js')
+  const ids=new Set(assetIds)
+  for(const epoch of [3,7,10,15]){
+    for(const type of ['archery','stable','siege']){
+      assert.equal(assetId({type},epoch),null)
+      ids.add(assetId({type,housing:2},epoch))
+    }
+    for(const type of ['wall','gate','tower','dock','alexandria','babel','ishtar','zeus','pharos'])
+      ids.add(assetId({type},epoch))
+    assert.equal(assetId({type:'airfield'},epoch,3),null)
+    for(const type of ['airfield','navalYard']){
+      const id=assetId({type},epoch,4)
+      if(epoch<9)assert.equal(id,null)
+      else ids.add(id)
+    }
+  }
+  assert.equal(ids.size,104)
+  assert.deepEqual(new Set(previewIds),ids)
+})

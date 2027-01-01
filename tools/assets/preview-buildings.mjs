@@ -4,7 +4,7 @@ import {lstat,readFile,writeFile,mkdir,rename,rm,readdir} from 'node:fs/promises
 import {join,dirname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {setTimeout as delay} from 'node:timers/promises'
-import {assetIds} from '../../web/building-assets.js'
+import {previewIds} from '../../web/building-assets.js'
 
 const ktx=Buffer.from('ab4b5458203230bb0d0a1a0a','hex')
 const textureName=/^\.\.\/(textures\/[A-Za-z0-9_-]+\.ktx2)$/
@@ -49,7 +49,7 @@ export function checkTexture(bytes){
 // Skip unchanged exports without reading hundreds of MB on every poll.
 async function stamp(root){
   const result=[]
-  for(const dir of [...assetIds,'textures']){
+  for(const dir of [...previewIds,'textures']){
     const path=join(root,dir)
     const stat=await lstat(path).catch(()=>null)
     if(!stat?.isDirectory())continue
@@ -71,7 +71,7 @@ async function read(root,path){
 
 export async function publish(root,out){
   const files=new Map(),ids=[]
-  for(const id of assetIds){
+  for(const id of previewIds){
     if(!await lstat(join(root,id)).catch(()=>null))continue
     const batch=new Map()
     try{

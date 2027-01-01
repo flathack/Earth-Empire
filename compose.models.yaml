@@ -11,4 +11,4 @@ services:
           create_host_path: false
       - ./tools/assets/preview-buildings.mjs:/app/tools/assets/preview-buildings.mjs:ro
     tmpfs:
-      - /app/web/model-preview:uid=1000,gid=1000,mode=0755,size=1g
+      - /app/web/model-preview:uid=1000,gid=1000,mode=0755,size=2g
