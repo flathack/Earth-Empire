@@ -75,3 +75,23 @@ test('preview publishes complete known sets, versions textures and omits broken 
   assert.deepEqual((await publish(root,out)).ids,[])
   assert.deepEqual(JSON.parse(await readFile(join(out,'index.json'))).ids,[])
 })
+
+test('all 15 ages resolve the matching continental set, including house variants',async()=>{
+  const {assetId,assetIds,styleIds}=await import('../web/building-assets.js')
+  const ids=new Set()
+  for(let epoch=1;epoch<=15;epoch++){
+    const style=epoch<=5?0:epoch<=8?1:epoch<=11?2:3
+    const buildings=[
+      ...[0,1,2].map(id=>({type:'house',id,housing:1})),
+      ...['town','capital','settlement','granary','barracks','temple','hospital','university'].map(type=>({type,housing:2})),
+      {type:'farm',housing:1},{type:'colosseum',arena:2}
+    ]
+    const loaded=buildings.map(row=>assetId(row,epoch))
+    assert.deepEqual(loaded,styleIds(style))
+    for(const id of loaded)ids.add(id)
+    assert.equal(assetId({type:'house'},epoch),null)
+    assert.equal(assetId({type:'town',housing:1},epoch),null)
+  }
+  assert.equal(ids.size,52)
+  assert.deepEqual([...ids],assetIds)
+})

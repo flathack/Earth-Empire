@@ -58,9 +58,9 @@ EARTH_PORT=32944 docker compose -f compose.yaml -f compose.models.yaml up -d --b
 
 Der erste Befehl entfällt, wenn der Export bereits gepackt vorliegt. Der Container liest `local/modelle/_spiel` schreibgeschützt. Die [Vorschau](../../tools/assets/preview-buildings.mjs) prüft alle fünf Sekunden auf Änderungen und übernimmt nur bekannte IDs mit vier GLB-Stufen und den zugehörigen KTX2-Dateien. Die Strukturprüfung ersetzt keine visuelle oder rechtliche Abnahme. Eine neue Versionsadresse verhindert veraltete Texturen. Das öffentliche Image enthält nur einen leeren Index.
 
-Nach einem Export die Seite neu laden. [Verfügbare IDs prüfen](http://127.0.0.1:32944/model-preview/index.json). Auf der Rechteckkarte eine Kontinentalkarte mit Epoche I bis VIII starten. Auf der Kugel stehen Stadtzentrum und Kaserne dieser Stile zur Verfügung. Beim Laden und bei fehlenden Modellen bleiben die bisherigen Gebäude sichtbar. Mit `modelle=0` in der Spieladresse kann jeder Client die Vorschau ausschalten. Ohne Compose-Zusatz startet der Server wieder ohne den lokalen Import.
+Nach einem Export die Seite neu laden. [Verfügbare IDs prüfen](http://127.0.0.1:32944/model-preview/index.json). Auf der Rechteckkarte eine Kontinentalkarte mit Epoche I bis XV starten. Auf der Kugel stehen Stadtzentrum und Kaserne dieser Stile zur Verfügung. Beim Laden und bei fehlenden Modellen bleiben die bisherigen Gebäude sichtbar. Mit `modelle=0` in der Spieladresse kann jeder Client die Vorschau ausschalten. Ohne Compose-Zusatz startet der Server wieder ohne den lokalen Import.
 
-Für die Browserprüfung `export EARTH_URL=http://127.0.0.1:32944` setzen. `GPU=1 node tests/globe-buildings.mjs` prüft auf zwei Kugelkarten die Epochen III und VII, die Detailstufen und die getrennte Anzeige pro Client. Für die rechteckige Karte die beiden unten genannten Tests ausführen.
+Für die Browserprüfung `export EARTH_URL=http://127.0.0.1:32944` setzen. `GPU=1 node tests/globe-buildings.mjs` prüft auf vier Kugelkarten die Epochen III, VII, X und XV, die Detailstufen und die getrennte Anzeige pro Client. Für die rechteckige Karte die beiden unten genannten Tests ausführen.
 
 ### Manueller Import ohne Docker
 

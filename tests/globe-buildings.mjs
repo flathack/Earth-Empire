@@ -1,4 +1,4 @@
-// Requires compose.models.yaml and local packed town models for both styles.
+// Requires compose.models.yaml and local packed town models for all four styles.
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {launch} from '../tools/bench/launch.js'
@@ -8,7 +8,7 @@ const browser=await launch(process.env.GPU?'hardware':'software')
 const out='build/globe-buildings'
 await mkdir(out,{recursive:true})
 try{
-  for(const [age,style] of [[3,0],[7,1]]){
+  for(const [age,style] of [[3,0],[7,1],[10,2],[15,3]]){
     const host=await browser.newPage({viewport:{width:1600,height:900}})
     const guest=await browser.newPage()
     const errors=[],files=[]
