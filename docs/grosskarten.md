@@ -215,3 +215,17 @@ Mittelmeer, 1920 × 1080, Chromium 161 Vulkan, RTX 5070 Ti, Ryzen 7 7800X3D. Ver
 Alle sechs JPEG-Bildpaare von Hain und Übersicht waren bytegleich. Auswahl, Abbau und Wiedererscheinen eines Goldvorkommens bestanden bei allen drei Startwerten. Im Hain erreichten beide Versionen jeweils 60,3 FPS. Beim Schwenk über 1.290 m lagen die Messwerte bei 59,1–60,2 und unter höherer Last bei 27,3–49,0 FPS. Die bewegte Kamera benötigt weiterhin eine neue Sichtprüfung pro Bild.
 
 Im anschließenden direkten Vergleich beider Docker-Images für Startwert 42 ohne parallele Projekttests stieg die Bildrate in der Gesamtansicht von 41,0 auf 58,3 FPS. Die Bildzeit p95 sank von 31,6 auf 22,4 ms. Beide Versionen zeichneten 15.751 Bäume, 5.860 Vorkommen und 7.053.056 Baumdreiecke. Die Hintergrundlast schwankte weiterhin. Stabile 60 FPS sind noch offen.
+
+### Kameraschwenk auf Welt (#482)
+
+Beim Schwenken prüft der Client für jede 32-Meter-Zelle, ob ihre gesamte Begrenzung im Sichtfeld liegt. Dazu genügt je Ebene des Sichtvolumens die am weitesten außen liegende Ecke. Im Inneren entfällt die Einzelprüfung der Stämme, Kronen und Erzvorkommen. An den Rändern und für Zellen im Schattenbereich der Sonne bleibt sie erhalten. Beim Wechsel der sichtbaren Objekte tauscht der Client die Listen für das aktuelle und das vorherige Bild aus. Die Reihenfolge für die Übertragung an die GPU bleibt erhalten.
+
+Messung wie oben mit demselben Rechner und Browser. Die Kamera schwenkt in drei Sekunden über 1.290 m und wieder zurück. Vergleich mit `073407c` bei wechselnder Hintergrundlast. Startwert 2 wurde in dieser Reihe nur im neuen Build gemessen.
+
+| Startwert | FPS beim Schwenk | Bildzeit p95 in ms | Heap in MiB | Puffer in MiB |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 47,2 → 55,9 | 36,6 → 26,8 | 166,23 → 166,67 | 73,62 → 73,62 |
+| 7 | 42,2 → 58,0 | 34,3 → 23,6 | 164,64 → 164,74 | 73,13 → 73,13 |
+| 2 | 57,2 | 22,6 | 166,03 | 73,67 |
+
+Die Nahansicht erreichte jeweils 60,3 FPS. In der Gesamtansicht waren es 55,8, 60,3 und 60,2 FPS. Für Startwert 42 lag der vorherige Lauf dort bei 60,3 FPS. Alle sechs Standbilder stimmen bytegenau mit den Vergleichsbildern überein. Der Test prüft die tatsächlich gezeichneten Teile vor dem Schwenk. Ein eigener [Randtest](../tests/resource-cells.test.js) verschiebt die Kamera von einer vollständig sichtbaren Zelle über beide Ränder und wieder zurück. Stabile 60 FPS bei wechselnder Last bleiben offen.

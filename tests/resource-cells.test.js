@@ -120,3 +120,27 @@ test('fixed batches survive stationary frames and refresh after camera and snaps
   crowd.invalidate()
   frame(camera,undefined)
 })
+
+test('panning from a contained cell to its edge restores per-part culling',()=>{
+  const {scene,cells,add}=setup(),crowd=forestCrowd(scene)
+  const roots=[1,2,3,4,5,6,7,8].map(x=>add(x))
+  const camera=eye(4)
+  camera.zoom=.4
+  camera.updateProjectionMatrix()
+  function frame(expected){
+    cells.prepare(camera)
+    crowd.prepare(roots,camera)
+    assert.equal(scene.getObjectByName('mineral-outcrop')?.count,expected)
+    assert.equal(roots.filter(n=>!n.children[0].visible).length,expected??0)
+    crowd.restore()
+    cells.restore()
+  }
+  frame(8)
+  camera.zoom=1
+  camera.updateProjectionMatrix()
+  for(const [x,count] of [[0,4],[9,4],[11,undefined],[4,8]]){
+    camera.position.x=x
+    camera.updateMatrixWorld()
+    frame(count)
+  }
+})

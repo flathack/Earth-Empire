@@ -1,6 +1,22 @@
 import * as T from 'three'
 
 const fixed=new WeakSet()
+const insidePass=Symbol('insidePass'),insideResult=Symbol('insideResult')
+
+// The cell encloses the world spheres of every tree LOD and deposit.
+// The least favourable corner must be inside every plane. A partial cell
+// or a cell kept just for shadows still needs the individual sphere test.
+function entirelyInside(cell,frustum,pass){
+  if(cell[insidePass]===pass)return cell[insideResult]
+  cell[insidePass]=pass
+  const {min,max}=cell.bounds
+  for(const plane of frustum.planes){
+    const {x,y,z}=plane.normal
+    if(x*(x>=0?min.x:max.x)+y*(y>=0?min.y:max.y)+z*(z>=0?min.z:max.z)+plane.constant<0)
+      return cell[insideResult]=false
+  }
+  return cell[insideResult]=true
+}
 
 // Prepare after scene matrix propagation. Each articulated part keeps its
 // own pose. Geometry alone cannot identify team colours and hide variants.
@@ -49,6 +65,7 @@ function batches(scene,forest,cacheFixed){
         return
       }
       frustum.setFromProjectionMatrix(projection)
+      const pass={}
       for(const mount of roots){
         if(forest){
           // Retain original offscreen parts for the light's shadow frustum.
@@ -56,8 +73,9 @@ function batches(scene,forest,cacheFixed){
           if(!mount.visible)continue
           const parent=mount.parent
           if(parent!==scene&&!(parent?.name==='resource-cell'&&parent.visible&&parent.parent===scene))continue
+          const inside=parent!==scene&&parent.bounds&&entirelyInside(parent,frustum,pass)
           for(const part of mount.children){
-            if((part.name==='crown'||part.name==='trunk'||part.name==='outcrop')&&part.visible&&frustum.intersectsObject(part))collect(part)
+            if((part.name==='crown'||part.name==='trunk'||part.name==='outcrop')&&part.visible&&(inside||frustum.intersectsObject(part)))collect(part)
           }
           continue
         }
@@ -103,11 +121,16 @@ function batches(scene,forest,cacheFixed){
           mesh.computeBoundingSphere()
           if(forest){
             group.previous.length=0
-            if(parts.every(part=>fixed.has(part)))for(const part of parts)group.previous.push(part)
+            // Recycle the two lists as the camera moves. Keep the order
+            // used for this upload without copying thousands of references.
+            if(parts.every(part=>fixed.has(part))){
+              group.parts=group.previous
+              group.previous=parts
+            }
           }
         }
       }
-      parts.length=0
+      group.parts.length=0
     }
     invalidate()
     if(cacheFixed&&roots.length>=4&&[...groups.values()].every(g=>!g.mesh||g.previous.length===g.mesh.count)){
