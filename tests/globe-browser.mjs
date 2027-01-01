@@ -9,6 +9,9 @@ const surface=execFileSync('cargo',['run','--locked','--quiet','-p','earth-sim',
   {encoding:'utf8'}).trim().split('\n').map(s=>JSON.parse(s))
 assert.equal(surface.length,144)
 assert.deepEqual(new Set(surface.map(row=>row[2]?.[3]??-1)),new Set([-1,0,1]))
+const camps=execFileSync('cargo',['run','--locked','--quiet','-p','earth-sim','--example','camps'],
+  {encoding:'utf8'}).trim().split('\n').map(s=>JSON.parse(s))
+assert.equal(camps.length,20)
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
 try{
   const page=await browser.newPage()
@@ -39,6 +42,16 @@ try{
     })
   },surface.map(([input])=>input))
   assert.deepEqual(terrain,surface.map(([,height,walk])=>[height,walk]))
+  const starts=await page.evaluate(async inputs=>{
+    const {instance}=await WebAssembly.instantiateStreaming(fetch('/earth_sim.wasm'))
+    const k=instance.exports
+    return inputs.map(args=>{
+      const ptr=k.globe_camps(...args)
+      return ptr?[...new Float64Array(k.memory.buffer,ptr,args[3]*175)]:null
+    })
+  },[...camps.map(([input])=>input),[0,384,42,9],[0,384,42,0],[0,0,42,1]])
+  assert.deepEqual(starts,[...camps.map(([,values])=>values),null,null,null])
+  console.log(camps.length,'camp layouts match native Rust')
   console.log(surface.length,'terrain samples and walks match native Rust')
   console.log(rows.length,'native routes match Docker WASM in Chromium')
 }finally{await browser.close()}

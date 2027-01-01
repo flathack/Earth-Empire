@@ -54,6 +54,14 @@ try{
     console.log('Rotation',sample)
   }
   await page.locator('#reset').click()
+  assert.equal(await page.inputValue('#seats'),'2')
+  for(const n of [1,2,1]){
+    await page.click('#camp')
+    assert.equal(await status.textContent(),'Startplatz '+n+' / 2 · Trockene Fläche 256 m × 256 m')
+    await canvas.press('Enter')
+    assert.match(await status.textContent(),/^Höhe/)
+  }
+  await page.selectOption('#seats','8')
   await page.selectOption('#body','1')
   await page.click('#apply')
   assert.equal(await page.inputValue('#radius'),'384')
@@ -61,6 +69,12 @@ try{
   await page.click('#lang')
   await page.getByText('Planet atlas',{exact:true}).waitFor()
   assert.equal(await page.inputValue('#body'),'1')
+  assert.equal(await page.inputValue('#seats'),'8')
+  for(let n=1;n<=8;n++){
+    await page.click('#camp')
+    assert.equal(await status.textContent(),'Starting site '+n+' / 8 · Dry area 64 m × 64 m')
+  }
+  await page.screenshot({path:dir+'/camp.png'})
   await page.click('#back')
   await page.locator('#globe').waitFor()
   assert.equal(await page.inputValue('[name=size]'),'9')

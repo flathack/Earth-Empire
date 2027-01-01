@@ -13,11 +13,15 @@ for(const [id,value] of Object.entries({
   intro:t('Geländevorschau · Noch keine Spielpartie. Zwei Orte anklicken, um den direkten Landweg zu prüfen.',
     'Terrain preview · Not a match yet. Select two locations to check a direct land route.'),
   bodyLabel:t('Himmelskörper','Celestial body'),radiusLabel:t('Radius','Radius'),seedLabel:t('Startwert','Seed'),
+  seatsLabel:t('Spieler','Players'),camp:t('Startplätze erkunden','Explore starting sites'),
   apply:t('Gelände anzeigen','Show terrain'),circ:t('Umfang','Circumference'),area:t('Oberfläche','Surface area'),
   back:t('← Kartenatlas','← Map atlas'),reset:t('Zurücksetzen','Reset'),
   hint:t('Ziehen zum Drehen · Mausrad oder zwei Finger zum Zoomen','Drag to rotate · Scroll or pinch to zoom')
 }))$(id).textContent=value
 document.title='Earth Empire · '+$('title').textContent
+for(let i=1;i<=8;i++)$('seats').add(new Option(i,i))
+$('seats').value=query.get('seats')??2
+if(!$('seats').value)$('seats').value=2
 const names=t(['Heimatplanet','Mond','Zweiter Planet'],['Home planet','Moon','Second planet'])
 const radii=[2048,384,12000]
 names.forEach((name,i)=>$('body').add(new Option(name,i)))
@@ -90,7 +94,7 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
 scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
-let id,radius,seed,start
+let id,radius,seed,start,seats,site
 const draw=()=>renderer.render(scene,camera)
 function resize(){
   const {clientWidth:x,clientHeight:y}=canvas
@@ -108,6 +112,7 @@ function clear(){
   start=null
 }
 function reset(){
+  site=0
   clear()
   camera.position.z=3.72
   sphere.rotation.set(.16,-.48,0)
@@ -119,7 +124,9 @@ function apply(){
   id=+$('body').value
   radius=+$('radius').value
   seed=+$('seed').value
+  seats=+$('seats').value
   const atlas=new URLSearchParams(query)
+  atlas.set('seats',seats)
   atlas.delete('body');atlas.delete('radius');atlas.set('seed',seed)
   $('back').href='/atlas.html?'+atlas
   atlas.set('body',id);atlas.set('radius',radius)
@@ -148,10 +155,42 @@ function apply(){
   reset()
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();apply()}
-function marker(point,color){
-  const pin=new T.Mesh(new T.SphereGeometry(.012,16,12),new T.MeshBasicMaterial({color}))
+function marker(point,color,size=.012){
+  const pin=new T.Mesh(new T.SphereGeometry(size,16,12),new T.MeshBasicMaterial({color}))
   pin.position.copy(point).multiplyScalar(1.005)
   marks.add(pin)
+}
+$('camp').onclick=()=>{
+  clear()
+  const ptr=k.globe_camps(id,radius,seed,seats)
+  if(!ptr){
+    $('result').textContent=t('Zu wenig Land. Ändere den Startwert.','Insufficient land. Change the seed.')
+    draw()
+    return
+  }
+  const rows=floatView(ptr,seats*175).slice()
+  for(let i=0;i<seats;i++){
+    const up=new T.Vector3().fromArray(rows,i*175)
+    if(i!==site)marker(up,0xffdb70)
+  }
+  const base=site*175,pose=rows.slice(base,base+6),half=rows[base+6]
+  const up=new T.Vector3().fromArray(pose),north=new T.Vector3().fromArray(pose,3)
+  sphere.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(
+    new T.Vector3().crossVectors(north,up),north,up)).invert()
+  camera.position.z=1.78
+  const path=[]
+  for(let j=0;j<=64;j++){
+    const a=2*Math.PI*j/64,x=Math.cos(a),z=Math.sin(a)
+    const length=half/Math.max(Math.abs(x),Math.abs(z))
+    const p=floatView(k.globe_step(id,radius,...pose,Math.atan2(x,z),length),7)
+    path.push(new T.Vector3().fromArray(p).multiplyScalar(1.002))
+  }
+  marks.add(new T.Line(new T.BufferGeometry().setFromPoints(path),new T.LineBasicMaterial({color:0xffab29})))
+  marker(up,0xffdb70,Math.min(.005,half/radius/4))
+  $('result').textContent=t('Startplatz ','Starting site ')+(site+1)+' / '+seats+
+    t(' · Trockene Fläche ',' · Dry area ')+m(half*2)+' × '+m(half*2)
+  site=(site+1)%seats
+  draw()
 }
 const ray=new T.Raycaster()
 function pick(x,y){

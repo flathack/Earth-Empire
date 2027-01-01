@@ -30,7 +30,7 @@ docker compose up -d --build --wait
 
 **Heute spielbar** sind rechteckige Karten. Wähle im Raumdialog **Zufallskarte** und eine von sieben Landschaften. Die Standardgröße **Kontinental** misst 2.048 × 2.048 m. **Welt** bietet 3.072 × 3.072 m. Der Atlas zeigt die Startabstände.
 
-**Für Release 1 geplant** sind [Kugelplaneten](docs/planeten.md) als Standard für neue freie Partien. Vor dem Start bleibt die rechteckige Karte wählbar. In den letzten Epochen sollen mehrere Planeten und Monde gleichzeitig bespielbar sein. Im [Atlas](docs/planeten.md#gelände-erkunden) kannst du bereits einen Planeten drehen und mit zwei Klicks Landwege bis zur Küste prüfen. Im Spiel ist diese Wahl noch nicht verfügbar.
+**Für Release 1 geplant** sind [Kugelplaneten](docs/planeten.md) als Standard für neue freie Partien. Vor dem Start bleibt die rechteckige Karte wählbar. In den letzten Epochen sollen mehrere Planeten und Monde gleichzeitig bespielbar sein. Im [Atlas](docs/planeten.md#gelände-erkunden) kannst du bereits einen Planeten drehen, bis zu acht Startflächen erkunden und mit zwei Klicks Landwege bis zur Küste prüfen. Im Spiel ist diese Wahl noch nicht verfügbar.
 
 [Steuerung](docs/steuerung.md) · [Startoptionen](docs/startoptionen.md) · [Teamspiel](docs/teamspiel.md) · [Tipps für freie Partien](docs/spieluebersicht.md#tipps-für-freie-partien) · [Völker](docs/voelker.md) · [Kampagnen](docs/kampagnen.md) · [Szenarioeditor](docs/szenarien.md)
 

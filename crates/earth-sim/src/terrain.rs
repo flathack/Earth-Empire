@@ -8,6 +8,7 @@ pub mod fields;
 pub mod fleet;
 mod harbor;
 mod resources;
+pub(crate) use resources::large_camp;
 pub mod scouting;
 pub mod sites;
 pub(crate) mod travel;

@@ -24,7 +24,7 @@ nav{margin-top:.6rem}nav button{width:auto;margin:0;background:transparent;color
 figure{margin:0;min-width:0;position:relative;background:radial-gradient(closest-side,#142f3e,transparent)}
 canvas{display:block;width:100%;height:min(98svh,78vw);cursor:grab;touch-action:none}
 canvas:active{cursor:grabbing}
-figcaption{position:absolute;bottom:2%;left:0;right:0;text-align:center;color:#a6bbc0;font-size:.82rem;pointer-events:none}
+figcaption{position:absolute;bottom:2%;left:0;right:0;text-align:center;color:#e3eeee;text-shadow:0 1px 3px #000,0 0 6px #000;font-size:.82rem;pointer-events:none}
 @media(max-width:800px){
 main{display:flex;flex-direction:column;justify-content:center;width:100%}aside{display:contents}
 header,h1,p,form,section,nav{width:min(92%,460px)}header{margin-top:1rem}h1{font-size:2rem;margin:.5rem 0 0}p{margin:.25rem 0 .65rem}
@@ -40,7 +40,10 @@ output{min-height:2em}input,select,button{margin:.15rem 0 .35rem;padding:.4rem}
 <h1 id="title"></h1>
 <p id="intro"></p>
 <form>
-<label><span id="bodyLabel"></span><select id="body"></select></label>
+<div class="pair">
+<label style="flex:2"><span id="bodyLabel"></span><select id="body"></select></label>
+<label><span id="seatsLabel"></span><select id="seats"></select></label>
+</div>
 <div class="pair">
 <label><span id="radiusLabel"></span><select id="radius"></select></label>
 <label><span id="seedLabel"></span><input id="seed" type="number" step="1" min="0" max="4294967295" required></label>
@@ -50,6 +53,7 @@ output{min-height:2em}input,select,button{margin:.15rem 0 .35rem;padding:.4rem}
 <section>
 <dl><dt id="circ"></dt><dd id="length"></dd></dl>
 <dl><dt id="area"></dt><dd id="surface"></dd></dl>
+<button type="button" id="camp"></button>
 <output id="result" aria-live="polite"></output>
 </section>
 <nav><a id="back"></a><button type="button" id="reset"></button></nav>

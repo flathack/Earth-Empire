@@ -12,6 +12,32 @@ impl Stream {
     }
 }
 
+pub(crate) fn large_camp(seed: u32, mut add: impl FnMut(Kind, f64, f64)) {
+    use Kind::*;
+    add(Town, -6.5, 0.);
+    add(Barracks, 6.5, 0.);
+    for i in 0..4 {
+        add(Villager, 1.3 * f64::from(i) - 6., -7.)
+    }
+    for i in 0..2 {
+        add(Soldier, 2. + 1.4 * f64::from(i), -7.)
+    }
+    add(Berries, -8., -7.);
+    add(Stone, 0., -3.75);
+    add(Iron, -3., -10.);
+    add(Gold, 7., -8.);
+    let mut grove = Stream(seed ^ 0x574f4f44);
+    for i in 0..12 {
+        let dx = -5. + 2. * f64::from(i % 6);
+        let dz = 7. + 2. * f64::from(i / 6);
+        add(
+            Tree,
+            dx + 0.2 * (grove.draw() - 0.5),
+            dz + 0.2 * (grove.draw() - 0.5),
+        )
+    }
+}
+
 impl Terrain {
     /// Triples [entity ID, x, z], in spawn order. No map header.
     pub fn spawn_rows(&self) -> Vec<f64> {
@@ -36,28 +62,7 @@ impl Terrain {
             // Leave a metre between the two six-metre foundations.
             // Rotate the resources with the buildings, keeping entity IDs stable.
             if large {
-                add(Town, -6.5, 0.);
-                add(Barracks, 6.5, 0.);
-                for i in 0..4 {
-                    add(Villager, 1.3 * f64::from(i) - 6., -7.)
-                }
-                for i in 0..2 {
-                    add(Soldier, 2. + 1.4 * f64::from(i), -7.)
-                }
-                add(Berries, -8., -7.);
-                add(Stone, 0., -3.75);
-                add(Iron, -3., -10.);
-                add(Gold, 7., -8.);
-                let mut grove = Stream(self.seed ^ 0x574f4f44);
-                for i in 0..12 {
-                    let dx = -5. + 2. * f64::from(i % 6);
-                    let dz = 7. + 2. * f64::from(i / 6);
-                    add(
-                        Tree,
-                        dx + 0.2 * (grove.draw() - 0.5),
-                        dz + 0.2 * (grove.draw() - 0.5),
-                    )
-                }
+                large_camp(self.seed, add);
                 continue;
             }
             add(Town, 0., 0.);

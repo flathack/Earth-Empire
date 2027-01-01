@@ -6,7 +6,7 @@
 
 ## Release 1 · Planeten und Monde
 
-[Kugelwelten und Kartenwahl](docs/planeten.md) gehören zum ersten Release (#484). Der Rust-Kern berechnet Wege auf der Kugel (#485) und prüft Küsten (#491). Der [Planetenatlas](docs/planeten.md#gelände-erkunden) zeigt die drehbare Geländevorschau (#492). Offen sind die Integration in Simulation (#486), Kamera und Gelände (#487), die Kartenwahl vor dem Start (#488) sowie mehrere Planeten und Monde innerhalb einer Partie (#489).
+[Kugelwelten und Kartenwahl](docs/planeten.md) gehören zum ersten Release (#484). Der Rust-Kern berechnet Wege auf der Kugel (#485) und prüft Küsten (#491). Der [Planetenatlas](docs/planeten.md#gelände-erkunden) zeigt die drehbare Geländevorschau (#492) und die [trockenen Startgebiete](docs/planeten.md#startgebiete) für bis zu acht Plätze (#493). Offen sind die Integration in Simulation (#486), Kamera und Gelände (#487), die Kartenwahl vor dem Start (#488) sowie mehrere Planeten und Monde innerhalb einer Partie (#489).
 
 ## Weitere Entwicklung
 

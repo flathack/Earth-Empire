@@ -52,6 +52,13 @@ fn noise(seed: u32, at: Vector) -> f64 {
     layer(z) * (1. - w) + layer(z + 1) * w
 }
 
+pub(super) fn relief_bound() -> f64 {
+    // Corners in [-1,1], smoothstep derivative <= 1.5. Each axis
+    // changes by <= 3 per lattice unit, hence the norm is <= 3*sqrt(3).
+    // Chord length on the unit sphere never exceeds angular distance.
+    3. * 3_f64.sqrt() * LAYERS.iter().map(|(f, w)| f * w).sum::<f64>()
+}
+
 impl Surface {
     pub fn new(body: Body, seed: u32) -> Self {
         Self {
@@ -88,10 +95,7 @@ impl Surface {
         }
         let radius = self.body.radius();
         let limit = budget.min(TAU * radius);
-        // Corners in [-1,1], smoothstep derivative <= 1.5. Each axis
-        // changes by <= 3 per lattice unit, hence the norm is <= 3*sqrt(3).
-        // Chord length on the unit sphere never exceeds angular distance.
-        let bound = 3. * 3_f64.sqrt() * LAYERS.iter().map(|(f, w)| f * w).sum::<f64>();
+        let bound = relief_bound();
         let mut pose = start;
         let mut metres = 0.;
         let mut height = self.relief(start.up());

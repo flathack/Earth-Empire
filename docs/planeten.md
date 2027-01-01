@@ -4,7 +4,7 @@
 
 ## Gelände erkunden
 
-1. Im [Kartenatlas](http://127.0.0.1:8080/atlas.html) einen Startwert wählen und **Planeten erkunden** öffnen. Übernommen wird der Startwert. Landschaft, Spielerzahl und Größe der Rechteckkarte bleiben für den Rückweg gespeichert.
+1. Im [Kartenatlas](http://127.0.0.1:8080/atlas.html) einen Startwert wählen und **Planeten erkunden** öffnen. Startwert und Spielerzahl werden übernommen. Landschaft und Größe der Rechteckkarte bleiben für den Rückweg gespeichert.
 2. Heimatplanet, Mond oder zweiten Planeten wählen. Radius und Startwert einstellen, dann **Gelände anzeigen** drücken. Die drei Himmelskörper sind unabhängige Vorschauen. Sie gehören noch keiner gemeinsamen Simulation an.
 3. Durch Ziehen die Kugel auch über beide Pole drehen. Mit Mausrad oder zwei Fingern zoomen. Mit fokussierter Karte funktionieren auch die Pfeiltasten, Plus und Minus sowie die Eingabetaste für den Mittelpunkt.
 4. An Land einen Startpunkt und danach das Ziel anklicken. Ein goldener Punkt markiert den Start. Grün bedeutet Ankunft, Orange die Grenze des begehbaren Abschnitts. Ein Klick ins Meer ohne Startpunkt zeigt die Tiefe.
@@ -14,6 +14,28 @@
 [Mobile Ansicht](bilder/planetenatlas-mobil.png) · [Oberflächengenerator](../crates/earth-sim/src/globe/surface.rs) · [Browserprüfung](../tests/planet-atlas.mjs)
 
 Die Kamera zeigt eine schattierte Höhenkarte auf einer Kugel. Der Atlas nutzt eine Textur mit 1.536 × 768 Abtastpunkten. Für Mausklicks und Weglängen fragt er den kontinuierlichen Rust-Generator ab. Unmittelbar an der Küste kann die Textur von der exakten Wasserlinie abweichen.
+
+## Startgebiete
+
+Wähle ein bis acht Plätze und bestätige mit **Gelände anzeigen**. **Startplätze erkunden** zentriert die Kamera beim nächsten Platz. Die goldene Linie umschließt den geprüften trockenen Bereich. Sein Mittelpunkt liegt zwischen Stadtzentrum und Kaserne. Der Atlas zeigt die Fläche, die 24 Startobjekte sind bisher nur im Rust-Datensatz enthalten.
+
+[Startplatz auf dem Mond](bilder/planetenatlas-start.png) · [Rust-Generator](../crates/earth-sim/src/globe/settlement.rs) · [Vergleich mit Chromium](../tests/globe-browser.mjs)
+
+Version 1 verteilt 1.024 Kandidaten über die Kugel. Zuerst wird der höchste geeignete Punkt gewählt, danach jeweils der mit dem größten Mindestabstand zu den bisherigen Plätzen. Zusätzliche Spieler verschieben bestehende Plätze nicht. Reicht das Land nicht aus, wird die Anfrage abgelehnt. Der Radius darf 384 bis 12.000 m betragen.
+
+Die lokale Seitenlänge beträgt ein Achtel des Radius, mindestens 64 und höchstens 256 m. Der Abstand der Mittelpunkte beträgt mindestens zwei Seitenlängen. Rust unterteilt Quadrate, bis die maximale Höhenänderung im Teilstück Wasser ausschließt. Bleibt ein Teilstück bei höchstens einem Meter halber Breite unsicher, entfällt der Kandidat. Die Angabe beschreibt die Maße vor der Projektion auf die Kugel.
+
+Bei Startwert 42 und acht Plätzen ergeben sich folgende kürzeste Abstände zwischen zwei Startzentren. Gemessen wird entlang des Großkreises. Der tatsächliche Fußweg kann länger sein oder durch Wasser versperrt werden.
+
+| Himmelskörper | Radius | Lokale Seitenlänge | Kleinster Abstand |
+| --- | ---: | ---: | ---: |
+| Mond | 384 m | 64 m | 359,51 m |
+| Heimatplanet | 2.048 m | 256 m | 1.477,06 m |
+| Zweiter Planet | 12.000 m | 256 m | 11.135,72 m |
+
+Die zugrunde liegenden Positionen liefert `cargo run --locked -p earth-sim --example camps`. Pro Platz stehen zuerst sieben Werte für Oberflächennormale, Blickrichtung und halbe Seitenlänge. Es folgen 24 Gruppen aus jeweils Typnummer, Oberflächennormale und Blickrichtung.
+
+Jeder Platz erhält dieselbe Ausstattung wie auf der Kontinentalkarte. Neben den beiden Gebäuden stehen vier Bürger, zwei Soldaten, zwölf Bäume sowie Beeren, Stein, Eisen und Gold bereit. Die Tests prüfen direkte Landwege von jedem Bürger zu allen 16 Rohstoffpunkten. Steigungen, Kollisionen mit Gebäuden und tatsächliche Ernteaufträge im Spielraum sind noch offen.
 
 ## Wie die Küste geprüft wird
 
