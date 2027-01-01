@@ -9,7 +9,7 @@ import {pose,detail} from './people.js'
 import {treeDetail} from './tree-model.js'
 import {releaseRig} from './rig.js'
 
-const types={Launchpad:'launchpad',TownCentre:'town',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
+const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear){
@@ -40,12 +40,12 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     entry.effects?.dispose()
     entry.root.removeFromParent()
     if(entry.person&&entry.node)releaseRig(entry.node)
-    entries.delete(entry.e.id)
+    entries.delete(entry.row.id)
   }
   let world,sites=[]
   function sync(frame,body,refresh){
     world=body
-    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks'].includes(e.kind))
+    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','House','Granary','Farm'].includes(e.kind))
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=models().then(make=>{factory=make;refresh()}).catch(error=>console.warn('Globe models',error))
@@ -53,7 +53,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
     const typeOf=kind=>lunarSupply(body,kind)??types[kind]
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
     for(const entry of entries.values()){
-      const row=rows.get(entry.e.id)
+      const row=rows.get(entry.row.id)
       if(!row||entry.e.unit!==row.unit||entry.e.owner!==(row.owner??-1)||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
     }
     function epoch(row){
@@ -86,7 +86,8 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       if(!type)continue
       let entry=entries.get(row.id)
       if(!entry){
-        const e={id:row.id,type,unit:row.unit,owner:row.owner??-1,housing:2}
+        // Site IDs are strings. Only the model uses the numeric builder ID for its variant.
+        const e={id:type==='house'&&row.builder?row.builder:row.id,type,unit:row.unit,owner:row.owner??-1,housing:type==='house'||type==='farm'?1:2}
         const root=new T.Group()
         root.scale.setScalar(1/radius)
         root.position.fromArray(row.up)
@@ -123,7 +124,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   // The visual root follows the interpolated feet and its Y axis is the
   // surface normal. Shared bands sit just above the local tangent plane.
-  const foundations={town:4.4,barracks:kernel.barracks_radius(),launchpad:4.8}
+  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.4,barracks:kernel.barracks_radius(),launchpad:4.8}
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
   const bands=new Map()

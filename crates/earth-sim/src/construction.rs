@@ -3,6 +3,28 @@
 //! difference between material availability and deduction.
 pub mod crew;
 
+/// Wood, stone, work ticks and hit points for a dwelling on either map.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn house_stat(index: u32) -> u32 {
+    [50, 40, 70, 500]
+        .get(index as usize)
+        .copied()
+        .unwrap_or_default()
+}
+
+/// Wood, work ticks and hit points for fields and granaries.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn crop_stat(granary: bool, index: u32) -> u32 {
+    match index {
+        0 if granary => 125,
+        0 => 50,
+        1 => 60,
+        2 if granary => crate::civic::civic_field(3, 3),
+        2 => 100,
+        _ => 0,
+    }
+}
+
 /// Base quotes for the two foundations shared by every map shape.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civic_build_wood(barracks: bool) -> u32 {
@@ -18,16 +40,19 @@ pub extern "C" fn civic_build_ticks() -> u32 {
 /// remaining work as construct_crew, which pulses every other tick. With a
 /// constant crew the correction on the second pulse leaves its rate unchanged.
 pub fn civic_work_left(barracks: bool, ticks_left: u32) -> u32 {
-    let total = civic_build_ticks();
-    let pulses = total.saturating_sub(ticks_left) / 2;
-    if pulses == 0 {
-        return total;
-    }
     let hp = if barracks {
         1500.
     } else {
         crate::civic::civic_field(0, 3) as f64
     };
+    single_work_left(hp, civic_build_ticks(), ticks_left)
+}
+
+pub fn single_work_left(hp: f64, total: u32, ticks_left: u32) -> u32 {
+    let pulses = total.saturating_sub(ticks_left) / 2;
+    if pulses == 0 {
+        return total;
+    }
     let rate = build(hp, total.into(), 1., 1, Phase::New).added;
     let done = 1. + rate * f64::from(pulses - 1);
     build(hp, total.into(), done.min(hp), 1, Phase::Steady).remaining as u32

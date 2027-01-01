@@ -40,8 +40,9 @@ pub struct Advancement {
 pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
     let mut queued = 0u32;
     let active = snapshot.players.first()?.infantry.is_some();
-    if snapshot.continuous_gather
-        && (!snapshot.limited_workplaces || !snapshot.shared_economy || snapshot.version < 2)
+    if snapshot.morale_mode.is_some() && !snapshot.shared_sites
+        || snapshot.continuous_gather
+            && (!snapshot.limited_workplaces || !snapshot.shared_economy || snapshot.version < 2)
         || active && !snapshot.shared_sites
         || snapshot
             .players
@@ -59,18 +60,39 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         if e.queue.len() > 8 {
             return None;
         }
+        if snapshot.morale_mode.is_none()
+            && (e.kind == EntityKind::House
+                || matches!(
+                    e.order,
+                    EntityOrder::FoundBuilding {
+                        kind: EntityKind::House,
+                        ..
+                    }
+                ))
+        {
+            return None;
+        }
         if snapshot.version < 3
             && ((!snapshot.continuous_gather && e.cargo.is_some())
                 || (e.kind as u32 > EntityKind::Mineral as u32
-                    && !(snapshot.shared_sites && e.kind == EntityKind::Barracks)))
+                    && !(snapshot.shared_sites
+                        && matches!(
+                            e.kind,
+                            EntityKind::Barracks
+                                | EntityKind::House
+                                | EntityKind::Granary
+                                | EntityKind::Farm
+                        ))))
         {
             return None;
         }
         if (snapshot.version >= 3 || snapshot.continuous_gather)
             && (e.carry > super::CARRY_CAP
                 || (e.carry != 0) != e.cargo.is_some()
-                || e.cargo
-                    .is_some_and(|(kind, _)| !kind.is_resource() || e.kind != EntityKind::Villager))
+                || e.cargo.is_some_and(|(kind, _)| {
+                    (!kind.is_resource() && kind != EntityKind::Farm)
+                        || e.kind != EntityKind::Villager
+                }))
         {
             return None;
         }
@@ -313,15 +335,14 @@ impl System {
             EntityKind::Tree => &mut stock.wood,
             EntityKind::Gold => &mut stock.gold,
             EntityKind::Stone => &mut stock.stone,
-            EntityKind::Berries => &mut stock.food,
+            EntityKind::Berries | EntityKind::Farm => &mut stock.food,
             _ => &mut stock.iron,
         };
         *balance += std::mem::take(&mut e.carry);
         let body = e.body_id;
-        if let Some(r) = self
-            .entity(next)
-            .filter(|r| r.kind.is_resource() && r.body_id == body)
-        {
+        if let Some(r) = self.entity(next).filter(|r| {
+            (r.kind.is_resource() || self.active_field(r, Some(owner))) && r.body_id == body
+        }) {
             if r.hp > 0 {
                 let _ = self.start_gather(idx, next, r.up);
             } else if self.continuous_gather {

@@ -1061,3 +1061,63 @@ fn final_epoch_limits_orders_ai_saves_and_replay() {
         );
     }
 }
+
+#[test]
+fn housing_is_paid_resumable_and_never_reserves_population() {
+    use earth_sim::globe::system::MoraleMode;
+    for epoch in [1, 15] {
+        let mut game = System::standard(42, 2, 0, epoch)
+            .unwrap()
+            .with_shared_sites(true)
+            .unwrap()
+            .with_world_limit(100)
+            .unwrap()
+            .with_morale(MoraleMode::Standard)
+            .unwrap();
+        let stock = game.players()[0].stock;
+        let free = game.population(0).unwrap().free;
+        let start = game.snapshot();
+        let mut log = vec![];
+        build(&mut game, &mut log, House);
+        let house = game.entity(own(&game, House)).unwrap();
+        assert_eq!(house.hp, 500);
+        assert_eq!(House.footprint(), 4.);
+        assert_eq!(game.site_quote(House).1, 70);
+        assert_eq!(game.players()[0].stock.wood, stock.wood - 50);
+        assert_eq!(game.players()[0].stock.stone, stock.stone - 40);
+        assert_eq!(game.population(0).unwrap().free, free);
+        assert_eq!(
+            replay(start.clone(), &log, game.tick()).unwrap().snapshot(),
+            game.snapshot()
+        );
+        let mut pending = replay(start, &log, game.tick() - 20).unwrap();
+        assert!(pending.morale_levels().is_empty());
+        let builder_id = own(&pending, Villager);
+        let refund = pending
+            .construction_refund(pending.entity(builder_id).unwrap())
+            .unwrap();
+        assert!(refund.wood > 0 && refund.wood < 50 && refund.stone > 0 && refund.stone < 40);
+        let seen_tick = pending.tick();
+        pending
+            .command(
+                0,
+                Command::CancelBuilding {
+                    builder_id,
+                    kind: House,
+                    seen_tick,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            pending.players()[0].stock.wood,
+            stock.wood - 50 + refund.wood
+        );
+        assert_eq!(
+            pending.players()[0].stock.stone,
+            stock.stone - 40 + refund.stone
+        );
+        let mut legacy = game.snapshot();
+        legacy.morale_mode = None;
+        assert!(System::restore(legacy).is_none());
+    }
+}

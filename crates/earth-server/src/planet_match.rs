@@ -8,7 +8,7 @@ use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
     BOARDING_RANGE, Command, EntityKind, EntityOrder, EpochProfile, LAUNCH_COST, MAX_PASSENGERS,
-    RecordedCommand, Setup, System, SystemSnapshot, VictoryState, replay_observed,
+    MoraleMode, RecordedCommand, Setup, System, SystemSnapshot, VictoryState, replay_observed,
 };
 use exploration::{Cursor, Exploration};
 use serde::{Deserialize, Serialize};
@@ -54,6 +54,7 @@ struct Open {
     setup: Option<Setup>,
     world_limit: Option<u32>,
     end_epoch: Option<u8>,
+    morale_mode: Option<MoraleMode>,
     #[serde(default)]
     solo: bool,
     join: Option<String>,
@@ -254,6 +255,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
     initial.shared_economy = p.snapshot.shared_economy;
     initial.limited_workplaces = p.snapshot.limited_workplaces;
     initial.continuous_gather = p.snapshot.continuous_gather;
+    initial.morale_mode = p.snapshot.morale_mode;
     initial.end_epoch = p.snapshot.end_epoch;
     initial.world_limit = p.snapshot.world_limit;
     initial.brisk_walk = p.snapshot.brisk_walk;
@@ -336,14 +338,15 @@ fn config_packet(
         "v": 1,
         "seed": game.seed(),
         "room": room,
-        "profile":game.players()[seat].profile,"endEpoch":game.end_epoch(),
+        "profile":game.players()[seat].profile,"endEpoch":game.end_epoch(),"moraleMode":game.morale_mode(),
         "bodies": game.bodies(),
         "landings": landings(game, seat),
         "formationLimit":game.formation_limit(),
         "canStop":game.can_stop(),
         "tickMs":tick_ms(game),
         "boarding":{"capacity":MAX_PASSENGERS,"range":BOARDING_RANGE,"cost":LAUNCH_COST},
-        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad].into_iter()
+        "plotReach":earth_sim::workforce::plot_reach(true,true),
+        "buildings":([EntityKind::TownCentre,EntityKind::Barracks,EntityKind::Launchpad,EntityKind::House,EntityKind::Granary,EntityKind::Farm].into_iter().filter(|kind|game.farming_enabled()||!matches!(kind,EntityKind::Granary|EntityKind::Farm)).filter(|&kind|kind!=EntityKind::House||game.morale_mode().is_some())
             .filter(|&kind|kind!=EntityKind::Barracks||game.can_build_barracks()).map(|kind|{
                 let (cost,ticks)=game.site_quote(kind);
                 json!({"kind":kind,"cost":cost,"ticks":ticks})
@@ -363,6 +366,7 @@ fn config_packet(
 
 fn view(game: &System, seat: u8) -> Value {
     let player = &game.players()[seat as usize];
+    let morale = game.morale_levels();
     let population = game.population(seat);
     let free = population.map_or(usize::MAX, |p| p.free);
     let ids = game.visible_entities(seat, player.viewed_body);
@@ -385,7 +389,7 @@ fn view(game: &System, seat: u8) -> Value {
             }
             // Only already visible buildings disclose their broad visual era.
             // Never send another player's epoch, research or training queue.
-            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks)
+            if matches!(e.kind, EntityKind::TownCentre | EntityKind::Barracks | EntityKind::House | EntityKind::Granary | EntityKind::Farm)
                 && let Some(owner) = e.owner
                 && owner != seat
             {
@@ -397,6 +401,9 @@ fn view(game: &System, seat: u8) -> Value {
                 });
             }
             if e.owner == Some(seat) {
+                if e.kind==EntityKind::Granary{row["plots"]=json!(game.plot_count(e.id));}
+                if e.kind==EntityKind::Farm{row["granary"]=json!(e.granary.filter(|_|game.active_field(e,Some(seat))));}
+                if let Some(level)=morale.get(&e.id){row["morale"]=json!(level);}
                 if let Some(pad) = boarding.get(&e.id) {
                     row["pad"] = json!(pad);
                 }
@@ -445,7 +452,7 @@ fn view(game: &System, seat: u8) -> Value {
                 if e.carry > 0 {
                     row["material"] = json!(match e.cargo.map(|c| c.0) {
                         Some(EntityKind::Tree) => "wood",
-                        Some(EntityKind::Berries) => "food",
+                        Some(EntityKind::Berries|EntityKind::Farm) => "food",
                         Some(EntityKind::Gold) => "gold",
                         Some(EntityKind::Stone) => "stone",
                         None if e.carry_wood => "wood",
@@ -869,6 +876,7 @@ pub async fn run(mut host: WebSocket) {
         setup,
         world_limit,
         end_epoch,
+        morale_mode,
         solo,
         join,
         room,
@@ -895,7 +903,7 @@ pub async fn run(mut host: WebSocket) {
     }
     let profile = profile.unwrap_or_default();
     let epoch = epoch.unwrap_or(profile.last());
-    if end_epoch.is_some() && seed.is_none() {
+    if (end_epoch.is_some() || morale_mode.is_some()) && seed.is_none() {
         return;
     }
     let last = end_epoch.unwrap_or(profile.last());
@@ -1052,6 +1060,7 @@ pub async fn run(mut host: WebSocket) {
         .and_then(|system| system.with_shared_sites(true))
         .and_then(|system| system.with_infantry(true))
         .and_then(|system| system.with_setup(setup))
+        .and_then(|s| s.with_morale(morale_mode.unwrap_or_default()))
         .and_then(|s| s.with_end_epoch(last))
         .and_then(|s| s.with_world_limit(world_limit.unwrap_or_default()))
         .map(System::continuous_harvest)
@@ -1806,6 +1815,8 @@ mod tests {
             .with_world_limit(100)
             .unwrap()
             .with_shared_sites(true)
+            .unwrap()
+            .with_morale(MoraleMode::Standard)
             .unwrap()
             .with_infantry(true)
             .unwrap();

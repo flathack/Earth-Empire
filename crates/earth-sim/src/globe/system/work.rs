@@ -1,8 +1,8 @@
 //! Automatic worker orders use the same validated arcs as explicit moves.
 //! A failed replacement leaves the old job, path and cargo untouched.
 use super::{
-    Body, CommandError, DEPOSIT_RANGE, EntityKind, EntityOrder, GATHER_RANGE, Surface, System,
-    Vector, default_tangent,
+    Body, CommandError, EntityKind, EntityOrder, GATHER_RANGE, Surface, System, Vector,
+    default_tangent,
 };
 
 use crate::globe::{
@@ -36,11 +36,12 @@ impl System {
         if self.navigation >= Some(4) {
             margin = (reach - 0.01).max(0.);
             let team = self.players[usize::from(e.owner.ok_or(CommandError::NotOwned)?)].team;
-            for site in self
-                .entities
-                .iter()
-                .filter(|s| s.body_id == e.body_id && s.hp > 0 && s.kind.is_building())
-            {
+            for site in self.entities.iter().filter(|s| {
+                s.body_id == e.body_id
+                    && s.hp > 0
+                    && s.kind.is_building()
+                    && s.kind != EntityKind::Farm
+            }) {
                 let centre = site.pose(body).ok_or(CommandError::InvalidTarget)?;
                 let allied = |owner: Option<u8>| {
                     owner.is_some_and(|id| self.players[usize::from(id)].team == team)
@@ -94,6 +95,7 @@ impl System {
             s.body_id == e.body_id
                 && s.hp > 0
                 && s.kind.is_building()
+                && s.kind != EntityKind::Farm
                 && dot(start.up(), s.up) >= near
                 && !building_clear(
                     course,
@@ -148,6 +150,9 @@ impl System {
                     }
             })
             .count();
+        if site.kind == EntityKind::Farm {
+            return self.active_field(site, Some(player)) && ids.len() == 1 && assigned == 0;
+        }
         let limit = crate::harvest::harvest_limit(
             2,
             self.players[player as usize].profile.expansion(),
@@ -253,7 +258,12 @@ impl System {
         {
             return Err(CommandError::InvalidTarget);
         }
-        let path = self.route_within_range(index, target, GATHER_RANGE)?;
+        let reach = self
+            .entity(resource_id)
+            .ok_or(CommandError::InvalidTarget)?
+            .kind
+            .gather_range();
+        let path = self.route_within_range(index, target, reach)?;
         let worker = &mut self.entities[index];
         worker.waypoints = path;
         worker.order = EntityOrder::Gather {
@@ -292,13 +302,13 @@ impl System {
             if worker.kind != EntityKind::Villager {
                 return Err(CommandError::InvalidUnit);
             }
-            if !res.kind.is_resource() {
+            if !res.kind.is_resource() && !self.active_field(res, Some(player)) {
                 return Err(CommandError::InvalidTarget);
             }
             if worker.body_id != res.body_id {
                 return Err(CommandError::WrongBody);
             }
-            let path = self.route_within_range(index, res.up, GATHER_RANGE)?;
+            let path = self.route_within_range(index, res.up, res.kind.gather_range())?;
             let plan = if worker.carry > 0 && (self.version >= 3 || self.navigation >= Some(2)) {
                 self.depot_plan(index, None)?
             } else {
@@ -386,21 +396,41 @@ impl System {
         let owner = worker.owner.ok_or(CommandError::NotOwned)?;
         let body = self.body(worker.body_id).ok_or(CommandError::UnknownBody)?;
         let start = worker.pose(body).ok_or(CommandError::InvalidUnit)?;
+        let store = worker.cargo.and_then(|(kind, id)| {
+            if kind == EntityKind::Farm {
+                self.entity(id)?.granary
+            } else {
+                None
+            }
+        });
         let mut sites: Vec<_> = self
             .entities
             .iter()
             .filter(|e| {
                 e.owner == Some(owner)
                     && depot.is_none_or(|id| e.id == id)
-                    && e.kind == EntityKind::TownCentre
+                    && (e.kind == EntityKind::TownCentre
+                        || (e.kind == EntityKind::Granary && Some(e.id) == store))
                     && e.body_id == worker.body_id
                     && e.hp > 0
             })
-            .filter_map(|e| Some((e.pose(body)?.distance(start)?, e.id, e.up)))
+            .filter_map(|e| {
+                Some((
+                    e.pose(body)?.distance(start)?,
+                    e.id,
+                    e.up,
+                    e.kind.deposit_range(),
+                ))
+            })
             .collect();
-        sites.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-        for (_, depot_id, up) in sites {
-            if let Ok(path) = self.route_within_range(index, up, DEPOSIT_RANGE) {
+        sites.sort_by(|a, b| {
+            (Some(a.1) != store)
+                .cmp(&(Some(b.1) != store))
+                .then_with(|| a.0.total_cmp(&b.0))
+                .then_with(|| a.1.cmp(&b.1))
+        });
+        for (_, depot_id, up, reach) in sites {
+            if let Ok(path) = self.route_within_range(index, up, reach) {
                 return Ok((EntityOrder::ReturnResource { depot_id }, path));
             }
         }
