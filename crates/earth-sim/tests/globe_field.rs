@@ -229,3 +229,87 @@ fn deterministic_audit_passes_across_moon_planet_and_large_planet_radii() {
         assert_eq!(a[5], 15);
     }
 }
+
+#[test]
+fn road_and_building_order_agree_between_samples() {
+    let b = Body::new(0, 2048.).unwrap();
+    let pole = b.pose([0., 1., 0.], [1., 0., 0.]).unwrap();
+    let a = pole.advance(-10.25).unwrap();
+    let z = pole.advance(10.25).unwrap();
+    let road = validate_road(b, None, a, z, 0.5, &[]).unwrap();
+    let centre = pole
+        .turn(std::f64::consts::FRAC_PI_2)
+        .unwrap()
+        .advance(5.3)
+        .unwrap()
+        .turn(std::f64::consts::FRAC_PI_8)
+        .unwrap();
+    let disk = Footprint::Circle { radius: 5. };
+    let building = Structure {
+        id: 1,
+        pose: centre,
+        footprint: disk,
+    };
+    assert_eq!(
+        validate_road(b, None, a, z, 0.5, &[building]),
+        Err(PlacementError::Occupied)
+    );
+    assert_eq!(
+        validate_structure(b, None, centre, disk, &[], &[road], 0.25),
+        Err(PlacementError::Occupied)
+    );
+    assert!((earth_sim::globe::field::distance_to_road(centre, road).unwrap() - 5.3).abs() < 1e-8);
+}
+
+#[test]
+fn narrow_road_near_a_long_hangar_checks_the_full_arc_and_endpoints() {
+    use earth_sim::globe::field::distance_to_road;
+    let b = Body::new(0, 2048.).unwrap();
+    let centre = b.pose([1., 0., 1.], [0., 1., 0.]).unwrap();
+    let footprint = Footprint::OrientedBox {
+        half_width: 1.,
+        half_length: 50.,
+    };
+    let hangar = Structure {
+        id: 2,
+        pose: centre,
+        footprint,
+    };
+    // Cross between two of the old perimeter samples.
+    let axis = centre
+        .advance(3.125)
+        .unwrap()
+        .turn(std::f64::consts::FRAC_PI_2)
+        .unwrap();
+    let a = axis.advance(-5.).unwrap();
+    for (end, blocked) in [(5., true), (-1.48, true), (-1.52, false)] {
+        let z = axis.advance(end).unwrap();
+        let road = validate_road(b, None, a, z, 0.5, &[]).unwrap();
+        let expected = if blocked {
+            Err(PlacementError::Occupied)
+        } else {
+            Ok(())
+        };
+        assert_eq!(
+            validate_road(b, None, a, z, 0.5, &[hangar]).map(|_| ()),
+            expected
+        );
+        assert_eq!(
+            validate_structure(b, None, centre, footprint, &[], &[road], 0.25),
+            expected
+        );
+        let beyond = z.advance(2.).unwrap();
+        assert!((distance_to_road(beyond, road).unwrap() - 2.).abs() < 1e-8);
+        let behind = a.advance(-2.).unwrap();
+        assert!((distance_to_road(behind, road).unwrap() - 2.).abs() < 1e-8);
+    }
+    let moon = Surface::new(Body::new(1, 384.).unwrap(), 42);
+    assert_eq!(
+        validate_structure(b, Some(moon), centre, footprint, &[], &[], 0.25),
+        Err(PlacementError::WrongBody)
+    );
+    assert_eq!(
+        validate_road(b, Some(moon), a, axis, 0.5, &[]),
+        Err(PlacementError::WrongBody)
+    );
+}

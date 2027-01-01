@@ -6,7 +6,7 @@
 //! - Strict celestial-body separation: entities on another body are never
 //!   visible, never collide, never lie in range, and are never targeted.
 use super::{
-    Body, Pose, Vector, cross,
+    Body, Pose, Vector, cross, dot,
     sector::Address,
     settlement::offset,
     surface::{Progress, Surface},
@@ -202,20 +202,70 @@ pub fn distance_to_road(probe: Pose, road: Road) -> Option<f64> {
     if probe.body() != road.start.body() || road.start.body() != road.end.body() {
         return None;
     }
-    if road.length <= 1e-9 {
-        return probe.distance(road.start);
-    }
-    let steps = (road.length / 1.0).ceil().clamp(1.0, 2048.0) as usize;
-    let mut best = f64::INFINITY;
-    for i in 0..=steps {
-        let t = (i as f64) / (steps as f64);
-        let sample = road.start.approach(road.end, road.length * t)?;
-        let d = probe.distance(sample)?;
-        if d < best {
-            best = d;
-        }
+    let length = road.start.distance(road.end)?;
+    let mut best = probe.distance(road.start)?.min(probe.distance(road.end)?);
+    let origin = road.start.up();
+    let forward = unit(cross(cross(origin, road.end.up()), origin)).unwrap_or(road.start.forward());
+    // Maximize the dot product along the minor arc. If the perpendicular
+    // projection is outside the segment, the closest point is an endpoint.
+    let along =
+        libm::atan2(dot(probe.up(), forward), dot(probe.up(), origin)) * road.start.body().radius();
+    if along > 0. && along < length {
+        best = best.min(probe.distance(road.start.approach(road.end, along)?)?);
     }
     Some(best)
+}
+
+// Both construction orders use this test. Only the road centreline inside
+// the bounding cap can intersect the footprint.
+fn road_hits_structure(road: Road, structure: Structure) -> bool {
+    let Some(distance) = distance_to_road(structure.pose, road) else {
+        return false;
+    };
+    if distance >= road.half_width + structure.footprint.bounding_radius() {
+        return false;
+    }
+    if matches!(structure.footprint, Footprint::Circle { .. }) {
+        return true;
+    }
+    let Some(length) = road.start.distance(road.end) else {
+        return false;
+    };
+    // In the local azimuthal chart the transverse scale is theta/sin(theta).
+    // For a possible hit inside a hemisphere this is at most pi/2. Reject
+    // unsupported oversized boxes conservatively on very small bodies.
+    let radius = road.start.body().radius();
+    let cap = structure.footprint.bounding_radius() + road.half_width;
+    let mut segments = vec![(0., length)];
+    while let Some((a, b)) = segments.pop() {
+        let mid = (a + b) * 0.5;
+        let half = (b - a) * 0.5;
+        let Some(p) = road.start.approach(road.end, mid) else {
+            return true;
+        };
+        if p.distance(structure.pose).is_some_and(|d| d >= cap + half) {
+            continue;
+        }
+        if disc_hits_structure(p, road.half_width, structure) {
+            return true;
+        }
+        if cap + 2. * half <= radius * std::f64::consts::FRAC_PI_2
+            && !disc_hits_structure(
+                p,
+                road.half_width + half * std::f64::consts::FRAC_PI_2,
+                structure,
+            )
+        {
+            continue;
+        }
+        // Keep unresolved contacts within a millimetre on the occupied side.
+        if half <= 0.0005 {
+            return true;
+        }
+        segments.push((a, mid));
+        segments.push((mid, b));
+    }
+    false
 }
 
 /// Distinct cube-face sectors spanned by a structure's continuous footprint.
@@ -257,7 +307,7 @@ pub fn validate_structure(
     existing_roads: &[Road],
     max_slope_ratio: f64,
 ) -> Result<(), PlacementError> {
-    if pose.body() != body {
+    if pose.body() != body || surface.is_some_and(|s| s.body() != body) {
         return Err(PlacementError::WrongBody);
     }
     if !footprint.valid() || !max_slope_ratio.is_finite() || max_slope_ratio <= 0.0 {
@@ -299,16 +349,11 @@ pub fn validate_structure(
             return Err(PlacementError::Occupied);
         }
     }
-    for &road in existing_roads {
-        if road.start.body() != body {
-            continue;
-        }
-        if samples
-            .iter()
-            .any(|&p| distance_to_road(p, road).is_some_and(|d| d < road.half_width + 0.1))
-        {
-            return Err(PlacementError::Occupied);
-        }
+    if existing_roads
+        .iter()
+        .any(|&road| road_hits_structure(road, candidate))
+    {
+        return Err(PlacementError::Occupied);
     }
     Ok(())
 }
@@ -322,7 +367,7 @@ pub fn validate_road(
     half_width: f64,
     existing_structures: &[Structure],
 ) -> Result<Road, PlacementError> {
-    if start.body() != body || end.body() != body {
+    if start.body() != body || end.body() != body || surface.is_some_and(|s| s.body() != body) {
         return Err(PlacementError::WrongBody);
     }
     if !half_width.is_finite() || half_width < 0.5 || half_width > 12.0 {
@@ -358,26 +403,20 @@ pub fn validate_road(
         }
     }
 
-    let steps = (length / 1.0).ceil().max(1.0) as usize;
-    for i in 0..=steps {
-        let t = (i as f64) / (steps as f64);
-        let sample = course
-            .advance(length * t)
-            .ok_or(PlacementError::InvalidGeometry)?;
-        if existing_structures
-            .iter()
-            .any(|&s| disc_hits_structure(sample, half_width, s))
-        {
-            return Err(PlacementError::Occupied);
-        }
-    }
-    Ok(Road {
+    let road = Road {
         id: 0,
         start: course,
         end,
         half_width,
         length,
-    })
+    };
+    if existing_structures
+        .iter()
+        .any(|&structure| road_hits_structure(road, structure))
+    {
+        return Err(PlacementError::Occupied);
+    }
+    Ok(road)
 }
 
 /// Spherical formation slots around `leader` using parallel transport so spacing

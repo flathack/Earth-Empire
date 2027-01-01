@@ -60,6 +60,10 @@ pub(super) fn relief_bound() -> f64 {
 }
 
 impl Surface {
+    pub(super) fn body(self) -> Body {
+        self.body
+    }
+
     pub fn new(body: Body, seed: u32) -> Self {
         Self {
             body,
