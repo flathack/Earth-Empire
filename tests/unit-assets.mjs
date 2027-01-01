@@ -2,7 +2,8 @@
 // procedural ones in the real renderer. Run tools/assets/install-units.mjs
 // first and set EARTH_URL. SCENE picks land, wasser or luft.
 import {chromium} from 'playwright'
-import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {actorIndex} from './helpers/actor-index.js'
+import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {createGame} from '../src/sim.js'
 import {playerView,updateVision} from '../src/visibility.js'
@@ -10,7 +11,7 @@ import {playerView,updateVision} from '../src/visibility.js'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081',dir=process.env.OUT||'build/unit-assets'
 await mkdir(dir,{recursive:true})
 const scene=process.env.SCENE||'land',smoke=!!process.env.SMOKE,epoch=+(process.env.EPOCH||(scene==='luft'?10:7))
-const installed=JSON.parse(await readFile('web/modelle/einheiten/einheiten.json','utf8'))
+const installed=await actorIndex(origin,'einheiten')
 const game=createGame(2,scene==='wasser'?{profile:'AoC',startEpoch:epoch}:{profile:'AoC',startEpoch:epoch,mapType:'generated',mapSize:8,terrainKind:3,seed:42})
 const first=game.entities.find(e=>e.type==='villager'&&e.owner===0)
 game.entities=[]
@@ -51,7 +52,7 @@ try{
       <style>body{margin:0}#world{width:100vw;height:100vh}#map{display:none}</style>
       <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
       <canvas id="world"></canvas><canvas id="map" width="172" height="172"></canvas>`}))
-    await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':''))
+    await page.goto(origin+'/scale?frameProbe=1'+(mode==='nachher'?'&modelle=1':'&modelle=0'))
     const settled=await page.evaluate(async ({state,external})=>{
       const {view}=await import('/view.js'),{Scene}=await import('three'),{moraleZones}=await import('/morale.js')
       const canvas=document.querySelector('#world'),client=await view(canvas,document.querySelector('#map'))

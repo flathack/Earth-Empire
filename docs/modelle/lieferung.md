@@ -61,7 +61,7 @@ In einem zweiten Terminal nach dem ersten Packlauf starten.
 EARTH_MODEL_DIR=./local/modelle/_vorschau EARTH_PORT=32944 docker compose -f compose.yaml -f compose.models.yaml up -d --build --wait
 ```
 
-Der Beobachter prüft alle fünf Sekunden die 121 bekannten [Varianten](../../web/building-assets.js). Unter `local/modelle/<id>/export/` müssen `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb` bei zwei Prüfungen unverändert vorliegen. Neue Gebäudetypen benötigen eine Zuordnung im Renderer. Nur aktualisierte Sätze werden neu gepackt. Bei fehlerhaften oder entfernten Quellen bleibt die bisherige Kopie bestehen. Nach Behebung eines Werkzeugfehlers den Beobachter neu starten. Für eine vollständige Neuerstellung den Beobachter stoppen und ein frisches Ausgabeverzeichnis wählen. Die automatische Ausgabe getrennt von manuellen Paketen halten.
+Der Beobachter prüft alle fünf Sekunden die 188 bekannten [Varianten](../../web/building-assets.js). Unter `local/modelle/<id>/export/` müssen `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb` bei zwei Prüfungen unverändert vorliegen. Neue Gebäudetypen benötigen eine Zuordnung im Renderer. Nur aktualisierte Sätze werden neu gepackt. Bei fehlerhaften oder entfernten Quellen bleibt die bisherige Kopie bestehen. Nach Behebung eines Werkzeugfehlers den Beobachter neu starten. Für eine vollständige Neuerstellung den Beobachter stoppen und ein frisches Ausgabeverzeichnis wählen. Die automatische Ausgabe getrennt von manuellen Paketen halten.
 
 Die Testszene `EARTH_URL=http://127.0.0.1:32944 node tests/preview-extensions.mjs` prüft die zusätzlichen 52 Varianten in vier Epochen mit Bauphasen und schreibt Ansichten nach `build/extensions/`. Die Gebäude stehen dafür frei auf Testgelände, auch Häfen. Die Prüfung deckt keine spielbare Küstenplatzierung ab.
 
@@ -138,7 +138,7 @@ Der [Browsertest](../../tests/prepared-market.mjs) prüft die tatsächlichen Exp
 
 ### Figuren und Einheiten in der lokalen Docker-Vorschau (#596)
 
-Die Erweiterung baut auf dem Gebäudeimport aus #576 auf. Sie benötigt die beiden Python-Packer und die Client-Loader aus #366. Solange diese getrennt entwickelt werden, funktioniert die automatische Anzeige nur im kombinierten Teststand. Im normalen Image sind keine privaten Modelle enthalten.
+Die Vorschau verwendet die Python-Packer und die Client-Loader aus #366. Vor dem Start der Beobachter einmal `npm ci` und `npm run build:kernel` ausführen. Im normalen Image sind keine privaten Modelle enthalten.
 
 1. Vertrauenswürdige Exporte in `local/modelle/<id>/export/` ablegen. Figuren benötigen `figur.json` und `<id>.glb` mit drei Detailstufen und Gelenken. Einheiten benötigen `einheit.json`, `<id>.glb`, `lod1.glb` und `lod2.glb`. Kennungen mit `probe-` bleiben privat außerhalb der Vorschau.
 2. Auf dem Host Python mit Pillow und NumPy sowie KTX bereitstellen. Einen Beobachter je Ausgabe starten und laufen lassen. Der zweite Parameter ist das Verzeichnis mit `pack-figures.py` und `pack-units.py`.
@@ -150,9 +150,26 @@ node tools/assets/watch-actors.mjs local/modelle tools/assets /pfad/zu/ktx
 3. Nach der ersten Ausgabe unter `local/modelle/_actors/public/index.json` den schreibgeschützten Zusatz einbinden. Für Gebäude wie oben auch `compose.models.yaml` verwenden.
 
 ```sh
-docker compose -f compose.yaml -f compose.models.yaml -f compose.actors.yaml up -d
+EARTH_MODEL_DIR=./local/modelle/_vorschau EARTH_PORT=32944 docker compose -f compose.yaml -f compose.models.yaml -f compose.actors.yaml up -d --build --wait
 ```
 
 Die Prüfung läuft alle fünf Sekunden. Erst nach zwei unveränderten Messungen gehen vollständige Sätze an die Packer. Vorhandene Ergebnisse in `_spiel` beschleunigen den ersten Lauf. Geänderte Quellen während des Packens, fehlerhafte Ausgaben und entfernte Dateien lassen den letzten gültigen Stand bestehen. Nach einem Werkzeugfehler den Beobachter neu starten. Für eine vollständige Neuaufbereitung nach Änderungen der Packer ein frisches Ausgabeverzeichnis verwenden.
 
-Die Vorschau veröffentlicht gemeinsam geprüfte Stände per atomarem Indexwechsel. Unveränderte Dateien teilen sich den Speicher über Hardlinks. Der vorherige Stand bleibt erhalten. Ältere Stände werden frühestens nach 24 Stunden bei einer weiteren Veröffentlichung aufgeräumt. Nach einem Export die Seite neu laden. Mit `?modelle=0` lässt sich die Vorschau ausschalten. Der kombinierte Client verwendet auf Kontinentalkarten `actorBase()` aus `web/actor-preview.js` einmal beim Start und übergibt den Pfad mit `figuren/` bzw. `einheiten/` an die beiden Loader. Die Kugelansicht lädt bislang nur externe Gebäude. Die Veröffentlichung eines Modells allein erzeugt keine neue spielbare Einheit.
+Die Vorschau veröffentlicht gemeinsam geprüfte Stände per atomarem Indexwechsel. Unveränderte Dateien teilen sich den Speicher über Hardlinks. Der vorherige Stand bleibt erhalten. Ältere Stände werden frühestens nach 24 Stunden bei einer weiteren Veröffentlichung aufgeräumt. Nach einem Export die Seite neu laden. Mit `?modelle=0` lässt sich die Vorschau ausschalten. Der kombinierte Client verwendet auf Kontinentalkarten `actorBase()` aus `web/actor-preview.js` einmal beim Start und übergibt den Pfad mit `figuren/` bzw. `einheiten/` an die beiden Loader. Die Kugelansicht lädt Stadtzentrum, Kaserne, Bürger und Speerträger. Der generische Nahkämpfer verwendet auch in späten Epochen das nächstliegende vorhandene Speermodell. Fremde Figuren behalten den frühen Standardstil, weil der Server ihre Epoche nicht überträgt. Die Veröffentlichung eines Modells allein erzeugt keine neue spielbare Einheit.
+
+#### Prüfung im Browser
+
+Mit dem lokalen Vorschaucontainer und frisch gebauten WASM-Dateien ausführen. Die Szenen verwenden eigene Testpartien.
+
+```sh
+export EARTH_URL=http://127.0.0.1:32944 GPU=1
+node tests/globe-figures.mjs
+node tests/globe-buildings.mjs
+SMOKE=1 node tests/figure-assets.mjs
+for szene in land wasser luft
+do
+  SCENE="$szene" OUT="build/$szene" SMOKE=1 node tests/unit-assets.mjs
+done
+```
+
+Der [Kugeltest](../../tests/globe-figures.mjs) misst in III und XV die animierten Eckpunkte in Metern, prüft Bodenkontakt, Normalmaps, Detailwechsel und Bewegung und speichert Nahansichten in `build/globe-figures/`. Ein zweiter Client prüft in III die deaktivierte Vorschau und in XV den Rückfall bei leerer Figurenliste. Die Höhe der Speerträger umfasst die Waffe. Die Prüfungen der Kontinentalkarte lesen die Modellliste aus dem Vorschaucontainer oder der manuellen Installation.

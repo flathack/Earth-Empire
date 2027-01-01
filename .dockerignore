@@ -16,3 +16,6 @@ web/near-worker.bundle.js
 web/modelle/
 web/model-preview/*
 !web/model-preview/index.json
+
+web/actor-preview/*
+!web/actor-preview/index.json
