@@ -324,6 +324,7 @@ export async function createMatchServer({
       if(!controlsSeat(room.data.game,player))return reject('finished')
       lastSeq = msg.seq
       try {
+        if(msg.cmd.type==='cheat'&&(!room.data.solo||player!==0||room.data.game.mission))return reject('invalid')
         if (!canTarget(room.data.game, room.data.fog[player], msg.cmd,player)) return reject('target')
         const changing=msg.cmd.type==='diplomacy'
         const previous=room.data.game.stances?.[player]

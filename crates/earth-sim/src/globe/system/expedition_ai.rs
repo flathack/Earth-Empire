@@ -1,0 +1,338 @@
+//! The manifest is derived from the current roster. A lost worker or
+//! destroyed pad therefore cannot leave a stale mission in a save.
+use super::{Command, EntityKind, EntityOrder, LAUNCH_COST, Pose, System};
+use EntityKind::*;
+
+impl System {
+    pub(super) fn settle_moon(&mut self, seat: u8) {
+        if self
+            .transfers
+            .iter()
+            .any(|t| t.owner == seat && t.to_body == 1)
+        {
+            return;
+        }
+        let ours = |e: &&super::Entity| e.owner == Some(seat) && e.hp > 0;
+        let moon = self.entities.iter().filter(ours).filter(|e| e.body_id == 1);
+        if moon.clone().any(|e| {
+            e.kind == TownCentre
+                || matches!(
+                    e.order,
+                    EntityOrder::FoundBuilding {
+                        kind: TownCentre,
+                        ..
+                    }
+                )
+        }) {
+            return;
+        }
+        let pioneer = moon.clone().find(|e| e.kind == Villager).map(|e| e.id);
+        let Some(home) = self.body(0) else { return };
+        let pad = self.launchpads(seat, home).first().copied();
+        let mut camp = self.entities.iter().filter(ours).filter(|e| e.body_id == 0);
+        let mut budget = TownCentre.cost();
+        if pioneer.is_none() {
+            if camp.clone().any(|e| {
+                matches!(
+                    e.order,
+                    EntityOrder::FoundBuilding {
+                        kind: Launchpad,
+                        ..
+                    }
+                )
+            }) {
+                return;
+            }
+            budget.credit(LAUNCH_COST);
+            if pad.is_none() {
+                budget.credit(Launchpad.cost());
+            }
+        }
+        let stock = self.players[seat as usize].stock;
+        let workers: Vec<_> = camp
+            .clone()
+            .filter(|e| e.kind == Villager)
+            .map(|e| e.id)
+            .collect();
+        let town = camp
+            .find(|e| e.kind == TownCentre)
+            .map(|e| (e.id, e.queue.is_empty()));
+        // Replace a lost crew before assigning supply runs. Otherwise an
+        // empty camp could wait for income with nobody available to gather.
+        if workers.len() < 2
+            && let Some((building_id, true)) = town
+        {
+            let _ = self.command(
+                seat,
+                Command::Train {
+                    building_id,
+                    kind: Villager,
+                },
+            );
+        }
+        if !stock.can_afford(budget) {
+            let mut needs = Vec::new();
+            for (short, kind) in [
+                (stock.gold < budget.gold, Gold),
+                (stock.iron < budget.iron, Iron),
+                (stock.wood < budget.wood, Tree),
+                (stock.stone < budget.stone, Stone),
+            ] {
+                if short {
+                    needs.push(kind)
+                }
+            }
+            let mut visible = None;
+            for id in workers {
+                if self.entity(id).is_some_and(|e| {
+                    e.carry == 0
+                        && matches!(e.order, EntityOrder::Idle | EntityOrder::Gather { .. })
+                }) {
+                    self.assign_harvest(seat, id, &mut visible, &needs);
+                }
+            }
+            return;
+        }
+        if let Some(id) = pioneer {
+            if let Some(pose) = self.body(1).and_then(|b| self.entity(id)?.pose(b)) {
+                self.expedition_site(seat, id, TownCentre, pose, Villager.sight());
+            }
+            return;
+        }
+        if town.is_none() || workers.len() < 2 {
+            return;
+        }
+        let Some(builder) = workers
+            .iter()
+            .copied()
+            .find(|&id| self.entity(id).is_some_and(|e| e.carry == 0))
+        else {
+            return;
+        };
+        let camp = self.entities.iter().filter(ours).filter(|e| e.body_id == 0);
+        let Some((pad_id, ramp)) = pad else {
+            let origins: Vec<_> = camp
+                .filter(|e| matches!(e.kind, TownCentre | Barracks))
+                .filter_map(|e| Some((e.pose(home)?, e.kind.sight())))
+                .collect();
+            for (pose, sight) in origins {
+                if self.expedition_site(seat, builder, Launchpad, pose, sight) {
+                    break;
+                }
+            }
+            return;
+        };
+        // Leave at least two soldiers at home. Never interrupt a battle.
+        let mut guards = camp.filter(|e| e.kind == Soldier);
+        if guards.clone().count() < 3 {
+            return;
+        }
+        let Some(escort) = guards
+            .find(|e| !matches!(e.order, EntityOrder::Attack { .. }))
+            .map(|e| e.id)
+        else {
+            return;
+        };
+        let passengers = [builder, escort];
+        let mut ready = true;
+        for id in passengers {
+            let Some(unit) = self.entity(id) else { return };
+            let Some(pose) = unit.pose(home) else { return };
+            if Self::nearest_pad(&[(pad_id, ramp)], pose).is_none() {
+                ready = false;
+                if !matches!(unit.order, EntityOrder::MoveTo { .. }) {
+                    let _ = self.command(
+                        seat,
+                        Command::Move {
+                            unit_id: id,
+                            body_id: 0,
+                            target_up: ramp.up(),
+                        },
+                    );
+                }
+            } else if !matches!(unit.order, EntityOrder::Idle) {
+                let _ = self.command(
+                    seat,
+                    Command::Stop {
+                        unit_ids: vec![id],
+                        body_id: 0,
+                    },
+                );
+            }
+        }
+        if ready && let Some(site) = self.dry_landing_pose(1, seat as usize) {
+            let _ = self.command(
+                seat,
+                Command::LaunchTransfer {
+                    passenger_ids: passengers.to_vec(),
+                    from_body: 0,
+                    to_body: 1,
+                    landing_up: site.up(),
+                    landing_forward: site.forward(),
+                },
+            );
+        }
+    }
+
+    fn expedition_site(
+        &mut self,
+        seat: u8,
+        builder_id: u32,
+        kind: EntityKind,
+        origin: Pose,
+        sight: f64,
+    ) -> bool {
+        for distance in [sight - kind.footprint() - 0.1, kind.footprint() + 1.6] {
+            for i in 0..16 {
+                let Some(site) = origin
+                    .turn(f64::from(i) * std::f64::consts::TAU / 16.)
+                    .and_then(|p| p.advance(distance))
+                else {
+                    continue;
+                };
+                if self
+                    .command(
+                        seat,
+                        Command::FoundBuilding {
+                            builder_id,
+                            kind,
+                            body_id: origin.body().id(),
+                            target_up: site.up(),
+                            target_forward: site.forward(),
+                        },
+                    )
+                    .is_ok()
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::replay;
+    use super::*;
+    fn count(g: &System, body: u32, kind: EntityKind) -> usize {
+        g.entities
+            .iter()
+            .filter(|e| e.owner == Some(1) && e.body_id == body && e.kind == kind)
+            .count()
+    }
+    #[test]
+    fn old_games_keep_their_defensive_ai() {
+        for start in [14, 15] {
+            let mut initial = System::standard(42, 2, 2, start).unwrap().snapshot();
+            initial.expedition_ai = false;
+            let json = serde_json::to_string(&initial).unwrap();
+            assert!(!json.contains("expedition_ai"));
+            let game = replay(serde_json::from_str(&json).unwrap(), &[], 1200).unwrap();
+            assert!(game.players[1].space_flight);
+            assert_eq!(count(&game, 0, Launchpad), 0);
+            assert_eq!(count(&game, 1, TownCentre), 0);
+        }
+    }
+
+    #[test]
+    fn reroutes_around_blocked_sites_and_replaces_lost_pioneers() {
+        let mut game = System::standard(42, 2, 2, 15).unwrap();
+        let town = game
+            .entities
+            .iter()
+            .find(|e| e.owner == Some(1) && e.kind == TownCentre)
+            .unwrap()
+            .pose(game.body(0).unwrap())
+            .unwrap();
+        let first = town
+            .advance(TownCentre.sight() - Launchpad.footprint() - 0.1)
+            .unwrap();
+        game.spawn(None, Tree, first);
+        let mut lost = false;
+        let mut boarding = false;
+        for _ in 0..1200 {
+            game.step();
+            if !lost && count(&game, 0, Launchpad) == 1 && game.transfers.is_empty() {
+                let ramp = game.launchpads(1, game.body(0).unwrap())[0].1;
+                assert!(ramp.distance(first).unwrap() > Launchpad.footprint());
+                if game
+                    .entities
+                    .iter()
+                    .any(|e| e.owner == Some(1) && matches!(e.order, EntityOrder::MoveTo { .. }))
+                {
+                    boarding = true;
+                }
+            }
+            // The first foundation has already been paid for when its builder dies.
+            if !lost
+                && game.entities.iter().any(|e| {
+                    e.owner == Some(1)
+                        && e.body_id == 1
+                        && matches!(
+                            e.order,
+                            EntityOrder::FoundBuilding {
+                                kind: TownCentre,
+                                ..
+                            }
+                        )
+                })
+            {
+                game.entities
+                    .retain(|e| !(e.owner == Some(1) && e.body_id == 1 && e.kind == Villager));
+                lost = true;
+            }
+            if count(&game, 1, TownCentre) > 0 {
+                break;
+            }
+        }
+        assert!(boarding && lost);
+        assert_eq!(count(&game, 1, TownCentre), 1);
+        assert_eq!(count(&game, 1, Soldier), 2);
+        assert_eq!(count(&game, 0, Launchpad), 1);
+        assert_eq!(
+            game.players[1].stock.wood,
+            1200 - Launchpad.cost().wood - 2 * LAUNCH_COST.wood - 2 * TownCentre.cost().wood
+        );
+    }
+
+    #[test]
+    fn expedition() {
+        for (seed, start) in [(42, 15), (7, 14), (123, 1)] {
+            let mut g = System::standard(seed, 2, 2, start).unwrap();
+            let initial = g.snapshot();
+            let mut copy = None;
+            for _ in 0..25000 {
+                g.step();
+                if let Some(other) = &mut copy {
+                    System::step(other)
+                } else if let Some(t) = g.transfers.first() {
+                    assert_eq!(t.owner, 1);
+                    assert_eq!(t.to_body, 1);
+                    assert_eq!(
+                        t.passengers.iter().map(|e| e.kind).collect::<Vec<_>>(),
+                        [Villager, Soldier]
+                    );
+                    assert!(count(&g, 0, Soldier) >= 2);
+                    copy = Some(System::from_json(&g.to_json().unwrap()).unwrap());
+                }
+                if count(&g, 1, TownCentre) > 0 {
+                    break;
+                }
+            }
+            eprintln!(
+                "{seed}/{start}: {} ticks, {:?}, {} pads",
+                g.tick,
+                g.players[1].stock,
+                count(&g, 0, Launchpad)
+            );
+            assert_eq!(count(&g, 1, TownCentre), 1);
+            assert_eq!(count(&g, 1, Soldier), 1);
+            assert_eq!(copy.unwrap().snapshot(), g.snapshot());
+            assert_eq!(
+                replay(initial, &[], g.tick).unwrap().snapshot(),
+                g.snapshot()
+            );
+        }
+    }
+}

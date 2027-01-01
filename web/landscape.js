@@ -1,3 +1,4 @@
+import {wearShader} from './settlement-wear.js'
 import {valleyCover} from './valley-cover.js'
 import {tint} from './planet-biome.js'
 import {foliage} from './crown.js'
@@ -182,7 +183,10 @@ export async function prepareLandscape(lite=false){
   const floodplain={elevation,shore,road,noise,dry:false}
   return (scene,settings={})=>{
     const terrain=isGenerated(settings)?generatedLandscape(settings):settings.mapType==='plains'?plains(settings.seed):floodplain
-    return buildLandscape(scene,lite,grain,material(terrain.dry,terrain.climate,terrain.region),terrain,terrain.dry||terrain.width?settings.seed:18027)
+    const ground=material(terrain.dry,terrain.climate,terrain.region)
+    const update=buildLandscape(scene,lite,grain,ground,terrain,terrain.dry||terrain.width?settings.seed:18027)
+    update.wear=ground.userData.wear
+    return update
   }
 }
 
@@ -300,9 +304,17 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   stalks.name='wind-grass'
   stalks.onBeforeCompile=shader=>{
     shader.uniforms.elapsed=clock
+    if(ground.userData.wear){
+      Object.assign(shader.uniforms,ground.userData.wear.uniforms)
+      shader.vertexShader=wearShader+shader.vertexShader
+    }
     shader.vertexShader='uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       vec3 transformed = vec3(position);
       vec2 root=instanceMatrix[3].xz;
+      ${ground.userData.wear?`
+        vec3 pressed=settlementMask(vec3(root.x,0.,root.y));
+        transformed*=1.-smoothstep(.2,.72,max(pressed.r,pressed.g));
+      `:''}
       float wind=sin(elapsed*1.7+root.x*.7+root.y*.3)+.36*cos(root.x*3.+elapsed*3.1);
       transformed.x+=.105*wind*position.y*position.y;
     `)

@@ -1,3 +1,4 @@
+import {settlementWear,wearShader} from './settlement-wear.js'
 import {terrainBand} from './globe-band.js'
 import {surfaceModels} from "./globe-models.js"
 import {globeVision} from './globe-vision.js'
@@ -59,8 +60,9 @@ const w=1536,h=w/2,data=new Uint8Array(w*h*4)
 const relief=new T.DataTexture(data,w,h)
 relief.wrapS=T.RepeatWrapping
 relief.magFilter=relief.minFilter=T.LinearFilter
+const wear=settlementWear()
 const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
-  uniforms:{relief:{value:relief},grass:{value:null},stone:{value:null},metres:{value:0},moon:{value:false}},
+  uniforms:{...wear.uniforms,relief:{value:relief},grass:{value:null},stone:{value:null},metres:{value:0},moon:{value:false}},
   vertexShader:`
     varying vec2 coord;
     varying vec3 local,normalEye,eye;
@@ -72,7 +74,7 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
       eye=-view.xyz;
       gl_Position=projectionMatrix*view;
     }`,
-  fragmentShader:`
+  fragmentShader:wearShader+`
     uniform sampler2D relief,grass,stone,vision;
     uniform vec2 viewport;
     uniform float metres;
@@ -115,6 +117,11 @@ const sphere=new T.Mesh(new T.SphereGeometry(1,192,128),new T.ShaderMaterial({
         vec3 meadow=detail*vec3(.86,1.12,.78);
         vec3 ground=mix(meadow,gravel,.08+.42*smoothstep(.55,.95,blend));
         if(moon)ground=gravel*vec3(.79,.82,.96);
+        vec3 wear=settlementMask(p);
+        vec3 chips=surfaceColor(stone,p/3.2,weight);
+        float scuff=dot(detail,vec3(.8,1.3,.7))-.31+.18*sin(dot(p,vec3(2.4,1.1,3.8)));
+        vec3 yard=trodden(ground,wear,chips,gravel,scuff);
+        ground=moon?mix(ground,yard.bgr*.7,.65):yard;
         land=mix(land,ground,nearView);
       }
       vec3 c=mix(ocean,land,smoothstep(-.001,.001,level));
@@ -143,7 +150,7 @@ scene.add(sphere)
 const marks=new T.Group()
 sphere.add(marks)
 let id,radius,seed,start,seats,site
-const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software,submit))
+const contacts=globeContacts($('contacts'),sphere,camera,surfaceModels(renderer,scene,camera,sphere,software,submit,wear))
 const vision=globeVision(renderer,camera,sphere)
 // Camera gestures, visibility changes and animation all submit through
 // one queue. Retain the newest scene while a software frame is in flight.

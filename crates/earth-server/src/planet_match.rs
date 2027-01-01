@@ -229,6 +229,7 @@ fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
         .snapshot();
     initial.version = p.snapshot.version;
     initial.navigation = p.snapshot.navigation;
+    initial.expedition_ai = p.snapshot.expedition_ai;
     let mut exploration = Exploration::default();
     let replayed = replay_observed(initial, &p.replay, game.tick(), |state| {
         exploration.observe(state)
@@ -461,6 +462,7 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
     let own =
         |id: &u32| ids.contains(id) && game.entity(*id).is_some_and(|e| e.owner == Some(seat));
     let allowed = match &cmd {
+        Command::Cheat(_) => seat == 0 && game.players()[1].ai,
         Command::SetCamera { .. } | Command::Resign => true,
         Command::Deliver {
             unit_ids,
@@ -1409,6 +1411,34 @@ mod tests {
         ));
         assert_eq!(view(&game, 0)["entities"], json!([]));
         assert_eq!(view(&game, 1)["player"]["viewed_body"], 0);
+    }
+
+    #[test]
+    fn cheats_require_solo_and_survive_replay() {
+        use earth_sim::globe::system::Cheat;
+        let mut duel = System::standard(42, 2, 0, 15).unwrap();
+        let mut game = System::standard(42, 2, 2, 15).unwrap();
+        let mut orders = Vec::new();
+        let stock = game.players()[0].stock.food;
+        for action in [Cheat::FastBuild, Cheat::Resources] {
+            let cmd = Command::Cheat(action);
+            assert!(!submit(&mut duel, 0, cmd.clone()));
+            assert!(!submit(&mut game, 1, cmd.clone()));
+            assert!(submit(&mut game, 0, cmd.clone()));
+            orders.push(RecordedCommand {
+                tick: game.tick(),
+                player: 0,
+                command: cmd,
+            });
+            game.step();
+        }
+        assert_eq!(game.players()[0].stock.food, stock + 5000);
+        assert_eq!(game.players()[0].fast_build, Some(true));
+        let dir = tempdir().unwrap();
+        let keys = [sha256_hex(b"host"), sha256_hex(b"computer")];
+        save_match(dir.path(), "cheats", &keys, &game, &orders).unwrap();
+        let loaded = load_match(dir.path(), "cheats").unwrap();
+        assert_eq!(loaded.game.snapshot(), game.snapshot());
     }
 
     #[test]

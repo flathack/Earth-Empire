@@ -1,3 +1,4 @@
+import {soloCheats} from './solo-cheats.js'
 import {home} from './home.js'
 import {reconHint,reconSight,reconReady} from './recon.js'
 import {matchRate,elapsedSeconds,remainingSeconds} from './hud-time.js'
@@ -67,6 +68,7 @@ const params=new URLSearchParams(location.search)
 const settings=setupSettings(lobby,params)
 const lang=document.documentElement.lang
 const solo=params.has('solo')
+const showCheats=soloCheats(kind=>send('cheat',{kind,ids:[]}))
 const joinObserver=!solo&&params.get('observe')==='1'
 const waitForTeams=joinObserver||!solo&&params.get('lobby')==='1'
 const teamOption=lobby.querySelector('[name=lobby]'),observerOption=lobby.querySelector('[name=observe]')
@@ -744,6 +746,7 @@ function refresh(){
   updateHud(game,player,units,groups,observer())
   const dynamicLimit=game.staticCount?game.entities.length-game.staticCount:game.entities.length
   const zones=observer()?[]:moraleZones(game.entities.slice(0,dynamicLimit).filter(e=>e.owner===player),game.settings.moraleMode)
+  showCheats(solo&&!mission.scenario&&!observer()&&!replay.active()&&game.winner==null,game.players[player]?.fastBuild)
   // The first sync builds the terrain and starts continuous rendering.
   if(!$('waiting').open)scene.sync(game,ids,zones)
   const e=units[0],job=e?.queue?.[0]

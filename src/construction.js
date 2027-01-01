@@ -104,7 +104,7 @@ export function repair(site,workers,player,cost){
 
 // Rate per worker, one second of reference time per two simulation steps.
 // Keep construction progress separate from combat damage.
-export function construct(site,crew){
+export function construct(site,crew,instant=false){
   if(!site.hp||!crew.length)return
   const size=HEADER+3*crew.length
   const buf=floatView(kernel.crew_buffer(crew.length),size)
@@ -119,7 +119,7 @@ export function construct(site,crew){
     buf[base+1]=order.first===undefined?-1:order.first??0
     buf[base+2]=order.pending?.length?1:0
   }
-  const completed=kernel.construct_step(crew.length,site.type==='farm')
+  const completed=kernel.construct_step(crew.length,site.type==='farm',instant)
   const out=floatView(kernel.crew_buffer(crew.length),size)
   if(completed){
     site.hp=out[0]

@@ -49,13 +49,60 @@ function grainMap(){
   return map
 }
 let grain
+const motion=`      if(freeEdge>0.){
+        // The leg swing drives the trailing edge even in instanced crowds.
+        float stride=getBoneMatrix(0.)[1].z-getBoneMatrix(3.)[1].z;
+        float phase=windTime*3.2-freeEdge*3.6+position.x*9.+modelMatrix[3].x*.37+modelMatrix[3].z*.56;
+        float wave=sin(phase)+.35*sin(phase*1.9+windTime);
+        float flutter=freeEdge*(cape?1.:.34);
+        transformed.x+=flutter*(.028*wave+.046*stride);
+        transformed.z-=flutter*(.033+.022*wave+.135*abs(stride));
+        transformed.y+=flutter*flutter*(.01+.017*wave+.048*abs(stride));
+      }
+`
+
+// Preview GLBs share the human rig but have no fabric channel. Only move
+// the outer skirt of civilian and clerical outfits, away from legs and hands.
+const dressed=new WeakSet()
+export function dressImported(skin){
+  const mat=skin?.material
+  if(!mat||dressed.has(mat)||!skin.userData.figureId)return
+  dressed.add(mat)
+  if(!/^(costume-|villager-|priest|prophet)/.test(skin.userData.figureId))return
+  const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+  mat.customProgramCacheKey=()=>key+'-cloth'
+  mat.onBeforeCompile=function(shader,renderer){
+    compile.call(this,shader,renderer)
+    shader.uniforms.windTime=windTime
+    shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <skinning_vertex>',`#include <skinning_vertex>
+    #ifdef USE_SKINNING
+      bool cape=false;
+      float radius=length(position.xz*vec2(.72,1.));
+      float freeEdge=(1.-smoothstep(.48,1.14,position.y))*smoothstep(.13,.21,radius)
+        *smoothstep(.18,.35,position.y)*(1.-smoothstep(.32,.43,radius));
+      if(skinIndex.x>6.)freeEdge=0.;
+      ${motion}
+    #endif`)
+  }
+  mat.needsUpdate=true
+}
+export const windTime={value:0}
 export const surface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
 surface.onBeforeCompile=shader=>{
   shader.uniforms??={}
+  shader.uniforms.windTime=windTime
   shader.uniforms.garmentGrain={value:grain??=grainMap()}
   const common='varying vec3 finishParams; varying vec3 localPoint; varying vec3 restNormal;\n'
-  shader.vertexShader=common+'attribute vec3 finish;\n'+shader.vertexShader.replace(
+  shader.vertexShader=common+'uniform float windTime; attribute vec3 finish;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>','#include <begin_vertex>\nfinishParams=finish;localPoint=position;restNormal=normal;')
+  shader.vertexShader=shader.vertexShader.replace('#include <skinning_vertex>',`#include <skinning_vertex>
+    #ifdef USE_SKINNING
+      bool cape=finish.z>1.5;
+      float freeEdge=cape?1.-smoothstep(.59,1.36,position.y):
+        (skinIndex.x==6. && finish.z>.8 ? 1.-smoothstep(.55,.93,position.y):0.);
+${motion}
+      finishParams.z=min(finishParams.z,1.);
+    #endif`)
   shader.fragmentShader=common+'uniform sampler2D garmentGrain;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
     vec3 footprint=fwidth(localPoint);
     float pixel=max(footprint.x,max(footprint.y,footprint.z));

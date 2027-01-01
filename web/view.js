@@ -134,6 +134,7 @@ export async function view(canvas,map,onRecovered,measure){
   const [buildTerrain,procedural,assets]=await Promise.all([prepareLandscape(lite),models(),external?buildingAssets(renderer):null])
   const model=(e,gear,epoch,heritage,climate)=>assets?.create(e,colors[e.owner],epoch)??procedural(e,gear,epoch,heritage,climate)
   const mask=fog()
+  let yards=[],wearCell
   let terrain,animals,moored,plains=false,seed=0
   let generated,chart,width=100,climate=0
   const height=(x,z)=>generated?Math.max(0,terrainHeight(generated,x,z)):plains?plainsHeight(x,z,seed):0
@@ -458,9 +459,14 @@ export async function view(canvas,map,onRecovered,measure){
     }
     animated.length=actors.length=0
     const {byId}=catalogue(game.settings.profile)
+    yards=[]
+    wearCell=null
     for(let ei=0;ei<entityLimit;ei++){
       const e=state.entities[ei]
       const id=e.id,type=e.type
+      if(isBuilding(type)&&!e.planned&&!e.buildLeft&&!isFort(type)&&!isShoreBuilding(type)&&type!=='farm'&&type!=='airfield'){
+        yards.push({id,owner:e.owner,x:e.x,z:e.z,r:Math.max(1.7,footprint(e)),angle:0})
+      }
       if(id===singleId)focus=e
       const resource=type==='tree'||minerals.has(type)
       const cached=resource?resources[resourceCount]:undefined
@@ -1263,7 +1269,7 @@ export async function view(canvas,map,onRecovered,measure){
       drawPreview()
       eruptions(game,visualTick)
       traces(nodes,world,visualTick)
-      damage(game,world)
+      damage(game,world,nodes)
       siteWrecks.update(world)
       siteBodies.update(world)
       measure?.hud?.('bars',health,ring.geometry)
@@ -1295,6 +1301,8 @@ export async function view(canvas,map,onRecovered,measure){
     }
     nextRender=ms+frameMs
     measure?.('terrain')
+    const cell=Math.round(center.x/48)+1000*Math.round(center.z/48)
+    if(terrain&&wearCell!==cell){terrain.wear.flat(yards,center);wearCell=cell}
     animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera,center)
     measure?.('occlusion')
     sightMode.update(camera,actors,renderer)
