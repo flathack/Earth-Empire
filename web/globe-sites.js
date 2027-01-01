@@ -9,7 +9,7 @@ export function constructionSites(frame){
     const job=row.order?.FoundBuilding,total=row.construction?.total
     if(row.owner!==frame.player.seat||row.kind!=='Villager'||!job||!total)continue
     sites.push({id:'site-'+row.id,builder:row.id,owner:row.owner,kind:job.kind,
-      up:job.target_up,forward:job.target_forward,progress:(total-job.ticks_left)/total})
+      up:job.target_up,forward:job.target_forward,progress:(total-(row.construction.remaining??job.ticks_left))/total})
   }
   return sites
 }

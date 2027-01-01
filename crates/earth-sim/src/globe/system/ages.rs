@@ -47,7 +47,10 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
             return None;
         }
         if snapshot.version < 3 {
-            if e.cargo.is_some() || e.kind as u32 > EntityKind::Mineral as u32 {
+            if e.cargo.is_some()
+                || (e.kind as u32 > EntityKind::Mineral as u32
+                    && !(snapshot.shared_sites && e.kind == EntityKind::Barracks))
+            {
                 return None;
             }
         } else if e.carry > super::CARRY_CAP
@@ -59,7 +62,7 @@ pub(super) fn validate(snapshot: &SystemSnapshot) -> Option<()> {
         }
         for job in &e.queue {
             if let Some(unit) = job.kind.unit() {
-                if !super::training_allowed(snapshot.version, e.kind, unit)
+                if !super::training_allowed(snapshot.version, snapshot.shared_sites, e.kind, unit)
                     || job.ticks_left > unit.duration(snapshot.shared_economy)
                 {
                     return None;

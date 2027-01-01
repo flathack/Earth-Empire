@@ -56,7 +56,7 @@ try{
   await a.waitForSelector('#contacts .modelled[data-kind=TownCentre]')
   const before=await b.inputValue('#unit')
   assert.match(await b.getAttribute('[data-facility=TownCentre]','title'),/Town centre.*H/)
-  assert.equal(await a.locator('#facilities button:visible').count(),1)
+  assert.deepEqual(await a.locator('#facilities button:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.facility)),['TownCentre','Barracks'])
   await a.focus('#unit')
   const unitBefore=await a.inputValue('#unit')
   await a.keyboard.press('h')
