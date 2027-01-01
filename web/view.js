@@ -130,7 +130,7 @@ export async function view(canvas,map,onRecovered,measure){
   sun.shadow.bias=-.0002
   scene.add(sun,sun.target,new T.HemisphereLight(0xf1f6ff,0xa69578,1.45))
   const external=new URLSearchParams(location.search).get('modelle')==='1'
-  const [buildTerrain,procedural,assets]=await Promise.all([prepareLandscape(lite),models(),external?buildingAssets():null])
+  const [buildTerrain,procedural,assets]=await Promise.all([prepareLandscape(lite),models(),external?buildingAssets(renderer):null])
   const model=(e,gear,epoch,heritage,climate)=>assets?.create(e,colors[e.owner],epoch)??procedural(e,gear,epoch,heritage,climate)
   const mask=fog()
   let terrain,animals,moored,plains=false,seed=0

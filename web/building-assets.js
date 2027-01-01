@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
 import {epochStyle} from './epoch-style.js'
 
 // Trial import of external buildings (#366). The GLB files are local and never
-// committed: node tools/assets/install-buildings.mjs copies them to web/modelle.
+// committed: tools/assets/pack-buildings.py compresses them, and
+// node tools/assets/install-buildings.mjs copies them to web/modelle.
 // Without ?modelle=1, or for a missing file, the procedural model stays in use.
-const halls=['settlement','granary','barracks','temple','hospital','university']
+const halls=['town','capital','settlement','granary','barracks','temple','hospital','university']
 const houses=[1,2,3].map(n=>`house-s0-v${n}-continental`)
 export const assetIds=[...houses,...halls.map(type=>type+'-s0-continental')]
 // Distance from the camera in metres, up to which each level is used.
@@ -24,52 +26,31 @@ export function assetLevel(distance,current=0,lite=false){
   return level
 }
 
-async function digest(bytes){
-  let h=2166136261
-  for(let i=0;i<bytes.length;i++)h=Math.imul(h^bytes[i],16777619)
-  return bytes.length+':'+(h>>>0)
-}
-
-// Buildings share tiling materials. Upload identical embedded images once.
-// LOD0 packs one occlusion map per building (red, second UV set) with the
-// roughness and metalness of a shared material (green and blue). Blender
-// therefore writes an image per pair, although either half alone repeats.
-async function shareTextures(gltf,pool,id,level){
-  const {parser}=gltf,{json}=parser
-  const keys=new Map()
-  async function shared(texture,slot,name){
-    if(level===0&&texture.channel!==(slot==='aoMap'?0:1)&&slot!=='map'&&slot!=='normalMap'){
-      const key=slot==='aoMap'?id+':ao':name+':surface'
-      if(!pool.has(key))pool.set(key,texture)
-      return pool.get(key)
-    }
-    const at=parser.associations.get(texture)?.textures
-    if(at===undefined)return texture
-    const source=json.textures[at].source
-    if(!keys.has(source))keys.set(source,digest(new Uint8Array(await parser.getDependency('bufferView',json.images[source].bufferView))))
-    const key=await keys.get(source)+':'+texture.colorSpace+':'+texture.channel
-    if(!pool.has(key))pool.set(key,texture)
-    else if(pool.get(key)!==texture)texture.source.data?.close?.()
-    return pool.get(key)
-  }
-  const materials=new Set()
-  gltf.scene.traverse(mesh=>{if(mesh.isMesh)materials.add(mesh.material)})
-  for(const material of materials){
-    for(const slot of ['map','normalMap','roughnessMap','metalnessMap','aoMap']){
-      if(!material[slot])continue
-      material[slot]=await shared(material[slot],slot,material.name)
-      material[slot].anisotropy=4
-    }
+// The packed GLB files name shared textures by URL. Transcode each one once and
+// hand the same object to every building.
+function sharedTextures(renderer){
+  const ktx=new KTX2Loader().setTranscoderPath('/vendor/three/examples/jsm/libs/basis/').detectSupport(renderer)
+  const pool=new Map()
+  return {
+    pool,
+    load(url,done,progress,fail){
+      const key=new URL(url,location.href).href
+      if(!pool.has(key))pool.set(key,ktx.loadAsync(key).then(texture=>{
+        texture.anisotropy=4
+        return texture
+      }))
+      pool.get(key).then(done,fail)
+    },
+    dispose:()=>ktx.dispose()
   }
 }
 
-export async function buildingAssets(base='/modelle/'){
-  const loader=new GLTFLoader(),pool=new Map(),library=new Map()
+export async function buildingAssets(renderer,base='/modelle/'){
+  const textures=sharedTextures(renderer),loader=new GLTFLoader().setKTX2Loader(textures),library=new Map()
   await Promise.all(assetIds.map(async id=>{
     try{
       const levels=await Promise.all([0,1,2,3].map(async n=>{
         const gltf=await loader.loadAsync(`${base}${id}/${n?'lod'+n:id}.glb`)
-        await shareTextures(gltf,pool,id,n)
         gltf.scene.traverse(mesh=>{
           if(!mesh.isMesh)return
           mesh.castShadow=mesh.receiveShadow=true
@@ -81,6 +62,7 @@ export async function buildingAssets(base='/modelle/'){
       library.set(id,levels)
     }catch(error){console.warn('Building asset '+id+' unavailable',error)}
   }))
+  textures.dispose()
   const dyed=new Map(),views=new WeakMap()
   function dye(material,team){
     if(!/team/.test(material.name))return material
@@ -120,5 +102,5 @@ export async function buildingAssets(base='/modelle/'){
     }
     return true
   }
-  return {create,detail,loaded:[...library.keys()],textures:pool}
+  return {create,detail,loaded:[...library.keys()],textures:textures.pool}
 }

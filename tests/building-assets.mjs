@@ -10,7 +10,7 @@ import {assetIds} from '../web/building-assets.js'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const dir=process.env.OUT||'build/building-assets'
 await mkdir(dir,{recursive:true})
-const at={house:[[-38,2],[-28,2],[-18,2]],settlement:[[-4,2]],granary:[[-38,16]],barracks:[[-24,16]],temple:[[-10,16]],hospital:[[-31,31]],university:[[-16,31]]}
+const at={house:[[-38,2],[-28,2],[-18,2]],settlement:[[-4,2]],granary:[[-38,16]],barracks:[[-24,16]],temple:[[-10,16]],hospital:[[-31,31]],university:[[-16,31]],town:[[10,16]],capital:[[0,31]]}
 const game=createGame(2,{profile:'AoC',startEpoch:3,mapType:'generated',mapSize:8,terrainKind:3,seed:42})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 ;[[-24.9,20.6],[-37.1,20.4],[-9.3,21],[-16,35.4]].forEach((p,i)=>{[citizens[i].x,citizens[i].z]=p})
@@ -22,11 +22,12 @@ const state=playerView(game,0,updateVision(game)[0])
 const browser=await chromium.launch({args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
   ['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-const report={}
+// SMOKE=1 checks two views in a small window, for software rendering.
+const smoke=!!process.env.SMOKE,report={}
 try{
   // ONLY=nachher skips the comparison run while working on the models.
   for(const mode of process.env.ONLY?[process.env.ONLY]:['vorher','nachher']){
-    const page=await browser.newPage({viewport:{width:1920,height:1080}})
+    const page=await browser.newPage({viewport:smoke?{width:640,height:360}:{width:1920,height:1080}})
     const problems=[]
     page.on('pageerror',err=>problems.push(err.message))
     page.on('console',message=>{if(['error','warning'].includes(message.type()))problems.push(message.text())})
@@ -56,18 +57,20 @@ try{
         canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:Math.log(distance/client.listener().distance)*1000}))
         for(let i=0;i<5;i++)await frame()
         const times=[]
-        for(let i=0;i<61;i++){await frame();times.push(performance.now())}
+        for(let i=0;i<(innerWidth<1000?2:61);i++){await frame();times.push(performance.now())}
         const gl=renderer.getContext(),sizes=new Map()
         scene.traverse(m=>{
           if(!m.isMesh)return
           for(const mat of [m.material].flat())for(const k of ['map','normalMap','roughnessMap','metalnessMap','aoMap']){
             const im=mat?.[k]?.image
-            if(im)sizes.set(mat[k].uuid,im.width*im.height*16/3)
+            if(!im)continue
+            const levels=mat[k].mipmaps
+            sizes.set(mat[k].source.uuid,mat[k].isCompressedTexture?levels.reduce((n,l)=>n+l.data.byteLength,0):im.width*im.height*16/3)
           }
         })
         return {distance:client.listener().distance,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
           textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,materialMiB:Math.round([...sizes.values()].reduce((a,b)=>a+b,0)/2**20),
-          fps:+(60000/(times.at(-1)-times[0])).toFixed(1),glError:gl.getError(),
+          fps:+(1000*(times.length-1)/(times.at(-1)-times[0])).toFixed(1),glError:gl.getError(),
           buildings:state.entities.filter(e=>e.housing).map(e=>{
             const node=find(e.id),box=new Box3();let triangles=0
             visible(node,m=>{
@@ -98,7 +101,7 @@ try{
       return Math.round(performance.now()-start)
     },state)
     const out=report[mode]={load,views:{}}
-    for(const [name,x,z,distance] of [['dorf',-22,17,62],['strategie',-22,14,38],['nah-tempel',-10,18,17],['nah-haus',-28,3,14],['nah-kaserne',-24,18,17],['fern',-22,17,110]]){
+    for(const [name,x,z,distance] of [['dorf',-22,17,62],['strategie',-22,14,38],['nah-tempel',-10,18,17],['nah-haus',-28,3,14],['nah-kaserne',-24,18,17],['nah-stadt',10,15,27],['nah-hauptstadt',0,30,27],['fern',-22,17,110]].filter(v=>!smoke||['dorf','nah-tempel'].includes(v[0]))){
       out.views[name]=await page.evaluate(([x,z,d])=>window.look(x,z,d),[x,z,distance])
       await page.screenshot({path:`${dir}/${name}-${mode}.jpg`,quality:94})
     }
