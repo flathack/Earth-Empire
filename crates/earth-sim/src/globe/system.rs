@@ -18,7 +18,9 @@ mod ages;
 mod arrivals;
 mod economy_ai;
 mod expedition_ai;
+mod farming;
 mod formations;
+use crate::construction::crop_stat;
 mod infantry;
 pub use infantry::Offer;
 mod morale;
@@ -99,6 +101,8 @@ pub enum EntityKind {
     Stone,
     Iron,
     House,
+    Granary,
+    Farm,
 }
 
 impl EntityKind {
@@ -109,7 +113,12 @@ impl EntityKind {
     pub fn is_building(self) -> bool {
         matches!(
             self,
-            Self::TownCentre | Self::Launchpad | Self::Barracks | Self::House
+            Self::TownCentre
+                | Self::Launchpad
+                | Self::Barracks
+                | Self::House
+                | Self::Granary
+                | Self::Farm
         )
     }
 
@@ -122,7 +131,8 @@ impl EntityKind {
 
     pub fn footprint(self) -> f64 {
         match self {
-            Self::House => crate::terrain::housing_radius(),
+            Self::House | Self::Farm => crate::terrain::housing_radius(),
+            Self::Granary => crate::terrain::barracks_radius(),
             Self::TownCentre => 4.0,
             Self::Barracks => crate::terrain::barracks_radius(),
             Self::Launchpad => 4.5,
@@ -135,7 +145,7 @@ impl EntityKind {
 
     pub fn sight(self) -> f64 {
         match self {
-            Self::House => 10.,
+            Self::House | Self::Granary | Self::Farm => 10.,
             Self::TownCentre => 24.0,
             Self::Barracks | Self::Launchpad => 22.0,
             Self::Villager => 14.0,
@@ -148,6 +158,7 @@ impl EntityKind {
 
     pub fn max_hp(self) -> i32 {
         match self {
+            Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 2) as i32,
             Self::House => house_stat(3) as i32,
             Self::TownCentre => 900,
             Self::Launchpad => 600,
@@ -166,6 +177,7 @@ impl EntityKind {
 
     fn duration(self, shared: bool) -> u32 {
         match self {
+            Self::Granary | Self::Farm => crop_stat(self == Self::Granary, 1),
             Self::House => house_stat(2),
             Self::TownCentre => 20,
             Self::Barracks => 90,
@@ -181,6 +193,10 @@ impl EntityKind {
 
     pub fn cost(self) -> Stock {
         match self {
+            Self::Granary | Self::Farm => Stock {
+                wood: crop_stat(self == Self::Granary, 0),
+                ..Stock::default()
+            },
             Self::House => Stock {
                 wood: house_stat(0),
                 stone: house_stat(1),
@@ -337,6 +353,8 @@ pub enum EntityOrder {
         aim_up: Option<Vector>,
     },
     FoundBuilding {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        granary: Option<u32>,
         kind: EntityKind,
         target_up: Vector,
         target_forward: Vector,
@@ -346,6 +364,8 @@ pub enum EntityOrder {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entity {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub granary: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub troop: Option<u32>,
     pub id: u32,
@@ -976,7 +996,10 @@ impl System {
     }
 
     pub fn site_remaining(&self, kind: EntityKind, ticks_left: u32) -> u32 {
-        if kind == EntityKind::House {
+        if matches!(
+            kind,
+            EntityKind::House | EntityKind::Granary | EntityKind::Farm
+        ) {
             return crate::construction::single_work_left(
                 f64::from(kind.max_hp()),
                 kind.build_ticks(),
@@ -1086,6 +1109,7 @@ impl System {
             return None;
         }
         ages::validate(&snapshot)?;
+        farming::validate(&snapshot)?;
         let mut bodies = BTreeSet::new();
         let mut ids = BTreeSet::new();
         let mut transfers = BTreeSet::new();
@@ -1429,6 +1453,7 @@ impl System {
         self.next_entity_id += 1;
         let max_hp = kind.max_hp();
         self.entities.push(Entity {
+            granary: None,
             troop: None,
             id,
             owner,
@@ -1798,6 +1823,19 @@ impl System {
                 {
                     return Err(CommandError::SpaceFlightRequired);
                 }
+                if matches!(kind, EntityKind::Farm | EntityKind::Granary)
+                    && (!self.continuous_gather || self.players[player as usize].epoch < 3)
+                {
+                    return Err(CommandError::AgeUnavailable);
+                }
+                let granary = if kind == EntityKind::Farm {
+                    Some(
+                        self.field_store(player, site_pose, builder_id)
+                            .ok_or(CommandError::InvalidTarget)?,
+                    )
+                } else {
+                    None
+                };
                 if !self.is_dry_site(body_id, site_pose.up(), kind.footprint()) {
                     return Err(CommandError::NotDryLand);
                 }
@@ -1817,6 +1855,7 @@ impl System {
                 self.players[usize::from(player)].stock = stock;
                 self.entities[u_idx].waypoints = path;
                 self.entities[u_idx].order = EntityOrder::FoundBuilding {
+                    granary,
                     kind,
                     target_up: site_pose.up(),
                     target_forward: site_pose.forward(),
@@ -2221,7 +2260,7 @@ impl System {
     fn step_entities(&mut self, mut hit: impl FnMut(&Entity)) {
         let morale = self.morale_levels();
         let mut damage_events: Vec<(u32, i32)> = Vec::new();
-        let mut new_buildings: Vec<(u8, EntityKind, Pose)> = Vec::new();
+        let mut new_buildings = Vec::new();
         let ids: Vec<u32> = self.entities.iter().map(|e| e.id).collect();
 
         for id in ids {
@@ -2271,13 +2310,23 @@ impl System {
                         }
                         continue;
                     };
+                    let farm = self.entities[r_idx].kind == EntityKind::Farm;
+                    if farm && !self.active_field(&self.entities[r_idx], self.entities[idx].owner) {
+                        if self.entities[idx].carry > 0 {
+                            self.return_or_wait(idx)
+                        } else {
+                            self.stop_order(idx)
+                        }
+                        continue;
+                    }
+                    let reach = self.entities[r_idx].kind.gather_range();
                     let res_up = self.entities[r_idx].up;
                     let is_wood = self.entities[r_idx].kind == EntityKind::Tree;
                     let dist = self
                         .surface_distance(id, resource_id)
                         .unwrap_or(f64::INFINITY);
-                    if dist > GATHER_RANGE || !self.entities[idx].waypoints.is_empty() {
-                        self.follow_route(idx, body, surface, res_up, GATHER_RANGE);
+                    if dist > reach || !self.entities[idx].waypoints.is_empty() {
+                        self.follow_route(idx, body, surface, res_up, reach);
                     } else {
                         let mut amount = if self.shared_economy {
                             let load = self.entities[idx].carry;
@@ -2286,7 +2335,7 @@ impl System {
                                 load,
                                 f64::from(self.entities[r_idx].hp),
                                 crate::harvest::harvest_base(),
-                                false,
+                                farm,
                                 false,
                             );
                             self.entities[idx].order = EntityOrder::Gather {
@@ -2305,7 +2354,9 @@ impl System {
                             self.entities[idx].cargo =
                                 Some((self.entities[r_idx].kind, resource_id));
                         }
-                        self.entities[r_idx].hp -= amount as i32;
+                        if !farm {
+                            self.entities[r_idx].hp -= amount as i32;
+                        }
                         self.entities[idx].carry =
                             (self.entities[idx].carry + amount).min(CARRY_CAP);
                         self.entities[idx].carry_wood = is_wood;
@@ -2319,7 +2370,12 @@ impl System {
                         e.id == depot_id
                             && e.hp > 0
                             && e.body_id == body_id
-                            && e.kind == EntityKind::TownCentre
+                            && (e.kind == EntityKind::TownCentre
+                                || (e.kind == EntityKind::Granary
+                                    && e.owner == self.entities[idx].owner
+                                    && self.entities[idx]
+                                        .cargo
+                                        .is_some_and(|(k, _)| k == EntityKind::Farm)))
                     }) else {
                         if self.navigation >= Some(2) {
                             self.return_or_wait(idx);
@@ -2328,10 +2384,11 @@ impl System {
                         }
                         continue;
                     };
+                    let reach = self.entities[d_idx].kind.deposit_range();
                     let depot_up = self.entities[d_idx].up;
                     let dist = self.surface_distance(id, depot_id).unwrap_or(f64::INFINITY);
-                    if dist > DEPOSIT_RANGE || !self.entities[idx].waypoints.is_empty() {
-                        self.follow_route(idx, body, surface, depot_up, DEPOSIT_RANGE);
+                    if dist > reach || !self.entities[idx].waypoints.is_empty() {
+                        self.follow_route(idx, body, surface, depot_up, reach);
                     } else {
                         if self.version >= 3 || self.continuous_gather {
                             self.deposit_cargo(idx);
@@ -2400,11 +2457,16 @@ impl System {
                     }
                 }
                 EntityOrder::FoundBuilding {
+                    granary,
                     kind,
                     target_up,
                     target_forward,
                     ticks_left,
                 } => {
+                    if granary.is_some_and(|id| self.entity(id).is_none_or(|e| e.hp <= 0)) {
+                        self.stop_order(idx);
+                        continue;
+                    }
                     let Some(site_pose) = body.pose(target_up, target_forward) else {
                         self.entities[idx].order = EntityOrder::Idle;
                         continue;
@@ -2421,6 +2483,7 @@ impl System {
                             .is_some_and(|s| self.players[s as usize].fast_build == Some(true))
                     {
                         self.entities[idx].order = EntityOrder::FoundBuilding {
+                            granary,
                             kind,
                             target_up,
                             target_forward,
@@ -2428,7 +2491,7 @@ impl System {
                         };
                     } else {
                         if let Some(owner) = self.entities[idx].owner {
-                            new_buildings.push((owner, kind, site_pose));
+                            new_buildings.push((owner, kind, site_pose, granary, idx));
                         }
                         self.entities[idx].order = EntityOrder::Idle;
                     }
@@ -2445,8 +2508,14 @@ impl System {
                 hit(target);
             }
         }
-        for (owner, kind, pose) in new_buildings {
-            self.spawn(Some(owner), kind, pose);
+        for (owner, kind, pose, granary, idx) in new_buildings {
+            let id = self.spawn(Some(owner), kind, pose);
+            if let Some(store) = granary {
+                self.entities.last_mut().unwrap().granary = Some(store);
+                if self.entities[idx].hp > 0 {
+                    let _ = self.gather_units(owner, &[self.entities[idx].id], id);
+                }
+            }
         }
     }
 
@@ -2610,6 +2679,10 @@ impl System {
             mix_u64(u64::from(e.id));
             mix_u64(e.owner.map_or(255, u64::from));
             mix_u64(e.kind as u64);
+            if let Some(store) = e.store_link() {
+                mix_u64(0x4641524d);
+                mix_u64(store.into());
+            }
             if let Some(id) = e.troop {
                 mix_u64(id.into());
             }

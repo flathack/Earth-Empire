@@ -44,7 +44,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
   const validAge=Array.from(age.options).some(option=>option.value===first)
   age.value=validAge?first:age.options[age.length-1].value
   const kinds={
-    House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
+    Granary:t('Kornspeicher','Granary'),Farm:t('Feld','Farm'),House:t('Wohnhaus','House'),Barracks:t('Kaserne','Barracks'),Gold:'Gold',Iron:t('Eisen','Iron'),Stone:t('Stein','Stone'),Berries:t('Beeren','Berries'),
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
     TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
     Tree:t('Baum','Tree'),Mineral:t('Erz','Ore')
@@ -419,10 +419,13 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         if(action.value===job.kind)action.value='move'
         pendingSite=null
       }
-      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&['Barracks','TownCentre','Launchpad','House'].includes(action.value)
+      const placing=!finished&&!extra.size&&current()?.kind==='Villager'&&['Barracks','TownCentre','Launchpad','House','Farm','Granary'].includes(action.value)
       placement.select(placing?action.value:null,body,frame.player,selected)
-      if(placing)$('tip').textContent=rotateHint
-      else if($('tip').textContent===rotateHint)$('tip').textContent=t('Rechtsklick zum Gehen, Sammeln oder Angreifen.','Right-click to move, gather or attack.')
+      const reach=String(config.plotReach)
+      const fieldHint=t('Feld bis '+reach.replace('.',',')+' m vom eigenen Kornspeicher platzieren. Ein Bürger je Feld.',
+        'Place within '+reach+' m of your granary. One villager per field.')
+      if(placing)$('tip').textContent=action.value==='Farm'?fieldHint:rotateHint
+      else if([rotateHint,fieldHint].includes($('tip').textContent))$('tip').textContent=t('Rechtsklick zum Gehen, Sammeln oder Angreifen.','Right-click to move, gather or attack.')
       hud.markAction()
       const active=$('action').value.startsWith('fly')&&mobile(current())&&config.boarding
       if(active)boarding.sync(current(),own(),config.boarding,frame.player.stock)
@@ -456,6 +459,8 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
     const shortcuts=new Map()
     for(const [kind,key,image] of [
       ['TownCentre','H',portrait('town')],
+      ['Granary','G',portrait('granary')],
+      ['Farm','J',portrait('farm')],
       ['House','U',portrait('house')],
       ['Barracks','B',portrait('barracks')],
       ['Launchpad','L',"url('/launchpad.svg') center / contain no-repeat"]
@@ -668,6 +673,10 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
               seconds(quote.ticks)+' s']:[]
             add(kind,[kinds[kind],...details].join(' · '))
           }
+          if(frame.player.epoch>=3&&config.buildings?.some(row=>row.kind==='Granary')){
+            building('Granary')
+            building('Farm')
+          }
           if(config.buildings?.some(row=>row.kind==='House'))building('House')
           if(config.buildings?.some(row=>row.kind==='Barracks')??frame.player.start_epoch)building('Barracks')
           if(frame.player.start_epoch||body.kind==='Moon'){
@@ -701,7 +710,9 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
       }
       if(!$('training').hidden)return describe()
       if(!mobile(e)){
-        $('tip').textContent=e.kind==='House'?t('Wohnhäuser im Umkreis des Stadtzentrums schützen Bürger und Soldaten durch Moral.',
+        $('tip').textContent=e.kind==='Granary'?t('Felder · ','Fields · ')+e.plots+'/8':
+          e.kind==='Farm'?(e.granary?t('Ein Bürger kann dieses Feld per Rechtsklick bewirtschaften.','Right-click with a villager to work this field.'):
+            t('Kornspeicher zerstört. Die Ernte ruht.','Granary destroyed. Harvest halted.')):e.kind==='House'?t('Wohnhäuser im Umkreis des Stadtzentrums schützen Bürger und Soldaten durch Moral.',
           'Houses near a town centre protect villagers and soldiers through morale.'):e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):
           t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
         return
@@ -903,6 +914,18 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         const r=extra.size?5:14
         if(rim<850||vec(goal).dot(centre)>0)ctx.strokeRect(x-r,y-r,2*r,2*r)
       }
+      if($('action').value==='Farm'&&config.plotReach){
+        ctx.save()
+        for(const store of units.filter(row=>row.kind==='Granary'&&row.plots<8)){
+          const [x,y]=project(store.up)
+          ctx.beginPath()
+          ctx.arc(x,y,config.plotReach*scale,0,Math.PI*2)
+          ctx.strokeStyle='#c8e785'
+          ctx.lineWidth=2
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
       for(const site of sites){
         if(rim>=850&&vec(site.up).dot(centre)<=0)continue
         const [x,y]=project(site.up)
@@ -931,7 +954,7 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
         ctx.fillStyle=mine?'#ffda88':row.owner!==null?'#fa7868':resources[row.kind]??'#beaf9c'
         ctx.beginPath()
         if(row.kind==='Barracks')ctx.rect(x-31,y-21,62,42)
-        else if(row.kind==='TownCentre'||row.kind==='House'||row.kind==='Launchpad')ctx.rect(x-21,y-21,42,42)
+        else if(['TownCentre','House','Farm','Granary','Launchpad'].includes(row.kind))ctx.rect(x-21,y-21,42,42)
         else ctx.arc(x,y,mobile(row)?9:6,0,Math.PI*2)
         ctx.fill()
         if(row.id===selected||extra.has(row.id)){
@@ -996,7 +1019,10 @@ export function setupMatch({placement,bindings,software,solo,t,names,joinKey,mat
           $('action').value='move'
           return updateBoarding()
         }
-        if(hit?.owner===config.seat)return
+        if(hit?.owner===config.seat){
+          if(!hit.builder&&hit.kind==='Farm'&&!extra.size&&current()?.kind==='Villager')send({Gather:{unit_id:selected,resource_id:hit.id}})
+          return
+        }
         return order(up,forward,hit)
       }
       if(hit?.owner===config.seat&&(extra.size||!mobile(current())||$('action').value==='move')){

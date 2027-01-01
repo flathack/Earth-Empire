@@ -8,6 +8,10 @@
 
 **[Wohnhäuser und Moral](moral.md#wohnhäuser-auf-kugelkarten).** Fertige Häuser am Stadtzentrum schützen eigene Bürger und Soldaten. Die Moralgrenze lässt sich vor der Partie einstellen.
 
+**Ackerbau ab Epoche III (#636).** Wähle einen Bürger und baue mit **G** einen Kornspeicher für 125 Holz. Mit **J** legst du für je 50 Holz bis zu acht Felder an. Der Kreis auf der Minikarte zeigt die Reichweite von 13,5 m zwischen den Mittelpunkten. Auch laufende Bauaufträge belegen einen Platz. Bei 1× dauert jeder Bau 30 Sekunden zuzüglich Anmarsch.
+
+Der Erbauer erntet automatisch, liefert Nahrung zum Speicher und kehrt aufs Feld zurück. Nach einer Unterbrechung kannst du einen Bürger per Rechtsklick auf das Feld schicken. Pro Feld arbeitet ein Bürger. Wird der Speicher zerstört, ruht die Ernte der zugeordneten Felder. Bewässerung, Besetzungsboni und Ackerbau durch die KI fehlen auf der Kugel noch.
+
 **Offene Unterschiede.** Die Kugel nutzt weiterhin eine eigene Simulation für zwei Plätze. Die volle Auswahl an Gebäuden, Truppen, Zivilisationen, Forschung und Siegbedingungen der rechteckigen Karten fehlt noch.
 
 **Geteilte Kartenlinks.** Links auf `/planet.html` und `/atlas.html` öffnen die normalen Einzelspieler-Einstellungen. Der Startwert und die passende Kartengröße werden übernommen. Erst der Startknopf erstellt eine Partie. Für die Entwicklungswerkzeuge verwende `/planet.html?atlas=1` oder `/atlas.html?atlas=1`. Einladungen und gespeicherte Partien behalten ihre direkten Links.

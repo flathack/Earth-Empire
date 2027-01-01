@@ -12,6 +12,19 @@ pub extern "C" fn house_stat(index: u32) -> u32 {
         .unwrap_or_default()
 }
 
+/// Wood, work ticks and hit points for fields and granaries.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn crop_stat(granary: bool, index: u32) -> u32 {
+    match index {
+        0 if granary => 125,
+        0 => 50,
+        1 => 60,
+        2 if granary => crate::civic::civic_field(3, 3),
+        2 => 100,
+        _ => 0,
+    }
+}
+
 /// Base quotes for the two foundations shared by every map shape.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn civic_build_wood(barracks: bool) -> u32 {

@@ -17,8 +17,8 @@ export function constructionSites(frame){
 // Geometry, textures and the finished building's materials are shared. Each
 // site owns only its clipping plane and one copy per distinct material.
 export function buildStage(root,node,type){
-  const frame=scaffold(type,undefined,type==='house'?1:2)
-  const scale=type==='barracks'||type==='house'?1:type==='launchpad'?.75:2/3
+  const frame=scaffold(type,undefined,type==='house'||type==='farm'?1:2)
+  const scale=['farm','granary','barracks','house'].includes(type)?1:type==='launchpad'?.75:2/3
   frame.scale.set(scale,1,scale)
   root.add(frame)
   const plane=new T.Plane(),materials=new Map()

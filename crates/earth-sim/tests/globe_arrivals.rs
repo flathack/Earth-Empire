@@ -113,6 +113,7 @@ fn simultaneous_landings_and_a_reserved_foundation_are_disjoint() {
     builder.up = centre;
     builder.forward = forward;
     builder.order = EntityOrder::FoundBuilding {
+        granary: None,
         kind: EntityKind::TownCentre,
         target_up: centre,
         target_forward: forward,

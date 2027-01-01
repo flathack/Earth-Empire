@@ -12,7 +12,7 @@ import {figureAssets} from './figure-assets.js'
 import {treeDetail} from './tree-model.js'
 import {releaseRig} from './rig.js'
 
-const types={Launchpad:'launchpad',TownCentre:'town',House:'house',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
+const types={Launchpad:'launchpad',TownCentre:'town',Granary:'granary',Farm:'farm',House:'house',Barracks:'barracks',Villager:'villager',Soldier:'soldier',
   Tree:'tree',Berries:'berries',Mineral:'stone',Iron:'iron',Gold:'gold',Stone:'stone'}
 
 export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear){
@@ -49,7 +49,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   let assets
   function sync(frame,body,refresh){
     world=body
-    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','House'].includes(e.kind))
+    sites=frame.entities.filter(e=>['TownCentre','Launchpad','Barracks','House','Granary','Farm'].includes(e.kind))
     arrivals.sync(frame,body,performance.now())
     if(!loading&&frame.entities.length){
       loading=Promise.all([models(),localBuildings(renderer),actorBase()]).then(([make,library,base])=>{
@@ -96,7 +96,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
       let entry=entries.get(row.id)
       if(!entry){
         // Site IDs are strings. Only the model uses the numeric builder ID for its variant.
-        const e={id:type==='house'&&row.builder?row.builder:row.id,type,unit:row.unit,owner:row.owner??-1,housing:type==='house'?1:2}
+        const e={id:type==='house'&&row.builder?row.builder:row.id,type,unit:row.unit,owner:row.owner??-1,housing:type==='house'||type==='farm'?1:2}
         const root=new T.Group()
         root.scale.setScalar(1/radius)
         root.position.fromArray(row.up)
@@ -133,7 +133,7 @@ export function surfaceModels(renderer,scene,camera,sphere,software,submit,wear)
   }
   // The visual root follows the interpolated feet and its Y axis is the
   // surface normal. Shared bands sit just above the local tangent plane.
-  const foundations={house:kernel.housing_radius(),town:4.4,barracks:kernel.barracks_radius(),launchpad:4.8}
+  const foundations={granary:kernel.barracks_radius(),farm:kernel.housing_radius(),house:kernel.housing_radius(),town:4.4,barracks:kernel.barracks_radius(),launchpad:4.8}
   const largeBand=new T.RingGeometry(.976,1,96).rotateX(-Math.PI/2)
   const smallBand=new T.RingGeometry(.90,1,64).rotateX(-Math.PI/2)
   const bands=new Map()
