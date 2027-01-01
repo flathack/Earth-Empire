@@ -105,7 +105,6 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
   }
   const types=['town','barracks','villager','villager','villager','villager','soldier','soldier','berries','stone','iron','gold']
   objects.forEach(([x,z],i)=>add(types[i]??'tree',i+1,x,z,i<2?PI:i<8?PI+.4*sin(i*3):0))
-  const citizen=actors[0].node
   const gl=renderer.getContext()
   const cover=planetCover(scene,config,animate,travel,base,trees,gl.getParameter(gl.SAMPLES)>1)
   let construction=[]
@@ -147,7 +146,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
   let renderedAt
   function remote(value){
     for(const child of scene.children){
-      if(child===cover.root||child===citizen||child.isLight||child===sun.target||child===travel.land)continue
+      if(child===cover.root||child===crew[selected].node||child.isLight||child===sun.target||child===travel.land)continue
       child.visible=!value
     }
     for(const {node,home,normal} of buildings){
@@ -183,9 +182,10 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
     if(!worker||!visible||local.changed){
       // Project both ends of a moving step in the same frame so a
       // window change never consumes one animation or camera step.
-      const prev=worker?.journey&&visible
-      const [x,z]=prev?(far?travel.project(worker.journey.up):worker.at):renderedAt
-      citizen.position.set(x,ground(x,z),z)
+      const citizen=crew[selected]
+      const prev=citizen.state?.journey&&visible
+      const [x,z]=prev?(far?travel.project(citizen.state.journey.up):citizen.state.at):renderedAt
+      citizen.node.position.set(x,ground(x,z),z)
     }
     for(const [i,w] of workers.entries()){
       const actor=crew[i]
@@ -193,11 +193,11 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onGro
         const now=performance.now()
         actor.duration=actor.state?T.MathUtils.clamp(now-actor.started,75,260):100
         actor.started=now
-        if(i&&(!visible||!actor.state))actor.node.position.set(w.at[0],ground(...w.at),w.at[1])
+        if(i!==selected&&(!visible||!actor.state||wasRemote&&!far))actor.node.position.set(w.at[0],ground(...w.at),w.at[1])
         actor.from=[actor.node.position.x,actor.node.position.z]
       }
       actor.state=w
-      actor.to=i?w.at:renderedAt
+      actor.to=i===selected?renderedAt:w.at
     }
     worker=state
     trees.forEach((tree,i)=>{tree.visible=!far&&state.stock[i]>0})

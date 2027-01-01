@@ -55,6 +55,8 @@ try{
       const before=otherTick
       send({land:coast})
       if(!(await read()).planning)throw Error('No planning boundary')
+      socket.send(JSON.stringify({id:1,seat:7,worker:5,destination:{land:island}}))
+      if(!(await read()).rejected)throw Error('Another citizen took over the route')
       // Supersede an active search, then replace the queued destination.
       for(let i=0;i<24;i++)send({land:i%2?coast:island})
       const {worker}=await read()

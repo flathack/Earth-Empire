@@ -30,9 +30,17 @@ type Outcome = (Logging, Result<(), Failure>);
 /// back. No observer can see a half-placed structure or a partial route.
 pub struct Planning(Pin<Box<dyn Future<Output = Outcome> + Send>>);
 impl Planning {
-    pub fn travel(mut game: Logging, body: Body, goal: Option<crate::globe::Vector>) -> Self {
+    pub fn travel(game: Logging, body: Body, goal: Option<crate::globe::Vector>) -> Self {
+        Self::travel_for(game, body, 2, goal)
+    }
+    pub fn travel_for(
+        mut game: Logging,
+        body: Body,
+        worker: u32,
+        goal: Option<crate::globe::Vector>,
+    ) -> Self {
         Self(Box::pin(async move {
-            let accepted = game.travel_sliced(body, goal).await;
+            let accepted = game.travel_sliced(body, worker, goal).await;
             (
                 game,
                 if accepted {
@@ -163,15 +171,29 @@ impl Logging {
         }
     }
     pub fn worker(&self) -> &Worker {
-        &self.state
+        self.actor(2)
     }
     pub fn workers(&self) -> [&Worker; 4] {
-        [
-            &self.state,
-            &self.helpers[0].state,
-            &self.helpers[1].state,
-            &self.helpers[2].state,
-        ]
+        std::array::from_fn(|i| self.actor(i + 2))
+    }
+    // A single route can span many ticks. Keep its owner in the solver
+    // slot until arrival back at camp, but preserve public worker IDs.
+    fn select_scout(&mut self, worker: u32) -> bool {
+        if !(2..=5).contains(&worker) || self.march.is_some() {
+            return false;
+        }
+        if self.state.journey.is_some() {
+            return self.slot == worker as usize;
+        }
+        if worker != 2 {
+            self.swap_hand(worker as usize)
+        }
+        true
+    }
+    fn release_scout(&mut self) {
+        if self.slot != 2 && self.march.is_none() && self.state.journey.is_none() {
+            self.swap_hand(self.slot)
+        }
     }
     pub fn active(&self) -> bool {
         self.workers()
@@ -437,6 +459,11 @@ impl Logging {
         }
     }
     pub fn tick(&mut self) {
+        if self.march.is_some() || self.state.journey.is_some() {
+            self.step();
+            self.release_scout();
+            return;
+        }
         self.step();
         for slot in 3..=5 {
             if matches!(self.actor(slot).phase, Phase::Idle | Phase::Blocked) {
@@ -728,6 +755,55 @@ mod tests {
 #[cfg(test)]
 mod crew_tests {
     use super::*;
+    #[test]
+    fn each_scout_keeps_its_identity_through_retarget_recall_and_work() {
+        let body = Body::new(0, 2048.).unwrap();
+        for slot in 2..=5 {
+            let mut game = Logging::new(District::new(body, 42, 0).unwrap());
+            let other = if slot == 2 { 3 } else { 2 };
+            let original = game.workers().map(Clone::clone);
+            let goal = game.district.centre.advance(550.).unwrap().up();
+            assert!(!finish(game.travel_sliced(body, slot, Some([0.; 3]))));
+            assert_eq!(game.slot, 2);
+            assert!(finish(game.travel_sliced(body, slot, Some(goal))));
+            for _ in 0..50 {
+                game.tick()
+            }
+            let before = game.workers().map(Clone::clone);
+            assert!(!finish(game.travel_sliced(body, other, None)));
+            assert!(!finish(game.travel_sliced(body, other, Some(goal))));
+            assert!(!game.patrol_for(body, other, [0., 70.]));
+            assert!(!game.walk(body, other, [0., -13.]));
+            assert_eq!(before, game.workers().map(Clone::clone));
+            let next = game.district.centre.advance(420.).unwrap().up();
+            assert!(finish(game.travel_sliced(body, slot, Some(next))));
+            let i = slot as usize - 2;
+            assert!(game.workers()[i].journey.unwrap().travelled > 10.);
+            assert!(finish(game.travel_sliced(body, slot, None)));
+            for _ in 0..200 {
+                game.tick()
+            }
+            assert_eq!(game.slot, 2);
+            assert!(dist(game.workers()[i].at, original[i].at) < 1e-6);
+            assert!(game.patrol_for(body, slot, [0., 48.]));
+            assert!(!game.patrol_for(body, other, [0., 51.]));
+            for _ in 0..500 {
+                game.tick()
+            }
+            assert_eq!(game.slot, 2);
+            for (j, w) in game.workers().into_iter().enumerate() {
+                if j != i {
+                    assert_eq!(w, &original[j])
+                } else {
+                    assert!(w.patrol.is_some());
+                    assert_eq!(w.phase, Phase::Idle)
+                }
+            }
+            assert!(game.walk(body, slot, [-1., -13.]));
+            assert!(game.assign(body, other, Some(11)));
+        }
+    }
+
     #[test]
     fn recall_avoids_an_occupied_start() {
         let body = Body::new(0, 2048.).unwrap();

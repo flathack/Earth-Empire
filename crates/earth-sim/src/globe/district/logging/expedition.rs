@@ -205,9 +205,22 @@ impl Logging {
         }
     }
     pub fn travel(&mut self, body: Body, goal: Option<Vector>) -> bool {
-        super::finish(self.travel_sliced(body, goal))
+        super::finish(self.travel_sliced(body, 2, goal))
     }
-    pub(super) async fn travel_sliced(&mut self, body: Body, goal: Option<Vector>) -> bool {
+    pub(super) async fn travel_sliced(
+        &mut self,
+        body: Body,
+        worker: u32,
+        goal: Option<Vector>,
+    ) -> bool {
+        if !self.select_scout(worker) {
+            return false;
+        }
+        let accepted = self.plan_trip(body, goal).await;
+        self.release_scout();
+        accepted
+    }
+    async fn plan_trip(&mut self, body: Body, goal: Option<Vector>) -> bool {
         if !self.helpers_idle()
             || self.district.centre.body() != body
             || self.march.is_some()
@@ -235,8 +248,9 @@ impl Logging {
             }
             // A colleague can now be standing on the original spawn.
             // Try the other camp positions in deterministic order.
-            let Some(home) = self.district.fixed[2..6]
+            let Some(home) = self.district.fixed[self.slot..6]
                 .iter()
+                .chain(&self.district.fixed[2..self.slot])
                 .map(|&(p, _, _)| self.district.position(p).unwrap())
                 .find(|&p| field.open(p, 0.))
             else {

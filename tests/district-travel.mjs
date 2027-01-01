@@ -2,6 +2,8 @@ import {execFileSync} from 'node:child_process'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+const scout=Number(process.env.SCOUT??1)
+assert.ok(Number.isInteger(scout)&&scout>=1&&scout<=4)
 const origin=process.env.EARTH_URL??'http://127.0.0.1:8080'
 const spatial=!!process.env.GPU
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:spatial?
@@ -14,8 +16,11 @@ async function open(url){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',s=>s.on('framereceived',({payload})=>{
-    const {worker}=JSON.parse(payload)
-    if(worker)frames.push(worker)
+    const packet=JSON.parse(payload)
+    if(!packet.workers)return
+    if(JSON.stringify(packet.worker)!==JSON.stringify(packet.workers[0]))errors.push('unstable worker ID')
+    if(packet.workers.some((w,i)=>i!==scout-1&&w.tick!==0))errors.push('wrong citizen moved')
+    frames.push(packet.workers[scout-1])
   }))
   await page.goto(url)
   return {page,frames}
@@ -59,6 +64,7 @@ async function run(){
     await page.waitForSelector('#village[data-trees="12"]',{timeout:60000})
   }
   assert.ok(await other.page.isHidden('#expedition'))
+  await p.selectOption('#crew',String(scout-1))
   await measure('camp',pair)
   await destination(p,0,550)
   await p.waitForSelector('#village[data-phase=Travelling]',{timeout:10000})
@@ -69,6 +75,7 @@ async function run(){
   console.log('Remote',owner.frames.at(-1).journey)
   await p.screenshot({path:'build/planet-atlas/expedition.jpg',quality:94})
   for(const {page} of pair){
+    await page.waitForSelector('#village[data-remote=true][data-following=true][data-citizen="'+scout+'"]')
     const counts=await page.locator('#village').evaluate(c=>[c.dataset.grass,c.dataset.rocks,c.dataset.grove,c.dataset.halls].map(Number))
     console.log('Window counts',counts)
     assert.ok(counts.every(n=>n>0))
@@ -116,6 +123,11 @@ async function run(){
   await p.waitForSelector('#village[data-phase=Recalling]')
   await Promise.all(pair.map(({page})=>page.waitForSelector('#village[data-phase=Idle][data-remote=false]',{timeout:240000})))
   await measure('returned',pair)
+  for(const {page,frames} of pair){
+    const worker=frames.at(-1)
+    assert.equal(await page.inputValue('#crew'),String(scout-1))
+    assert.ok(Math.hypot(worker.at[0]+6-1.3*(scout-1),worker.at[1]+7)<1e-6)
+  }
   console.log('Home',owner.frames.at(-1).tick)
   await p.click('#logging')
   await Promise.all(pair.map(({page})=>page.waitForSelector('#timber[data-wood="10"]',{timeout:45000})))

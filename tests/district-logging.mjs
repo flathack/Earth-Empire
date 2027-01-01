@@ -52,10 +52,10 @@ try{
     const march={id:0,seat:0,worker:2,patrol:[0,83]}
     const free={id:0,seat:0,worker:2,destination:{land:[0,1,0]}}
     return [await check({watch:token,config},free),await check(config,{...free,id:1}),
-      await check(config,{...free,seat:1}),await check(config,{...free,worker:3}),
+      await check(config,{...free,seat:1}),await check(config,{...free,worker:6}),
       await check(config,{...free,destination:{land:[1,1,1]}}),await check(config,{...free,destination:'recall'}),
       await check({watch:token,config},march),await check(config,{...march,id:1}),
-      await check(config,{...march,seat:1}),await check(config,{...march,worker:3}),
+      await check(config,{...march,seat:1}),await check(config,{...march,worker:1}),
       await check(config,{...march,patrol:[0,101]}),await check({watch:token,config},job),await check({watch:token,config:{...config,id:1}},job),
       await check(config,{...job,worker:6}),await check(config,{...job,id:2}),
       await check(config,{...job,seat:1}),await check(config,{...job,tree:12})]

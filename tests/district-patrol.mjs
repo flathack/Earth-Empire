@@ -1,6 +1,8 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+const scout=Number(process.env.SCOUT??1)
+assert.ok(Number.isInteger(scout)&&scout>=1&&scout<=4)
 const origin=process.env.EARTH_URL??'http://127.0.0.1:8080'
 const spatial=!!process.env.GPU
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:spatial?
@@ -12,8 +14,11 @@ async function open(url){
   const frames=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',s=>s.on('framereceived',({payload})=>{
-    const {worker}=JSON.parse(payload)
-    if(worker)frames.push(worker)
+    const packet=JSON.parse(payload)
+    if(!packet.workers)return
+    if(JSON.stringify(packet.worker)!==JSON.stringify(packet.workers[0]))errors.push('unstable worker ID')
+    if(packet.workers.some((w,i)=>i!==scout-1&&w.tick!==0))errors.push('wrong citizen moved')
+    frames.push(packet.workers[scout-1])
   }))
   await page.goto(url)
   return {page,frames}
@@ -40,8 +45,9 @@ async function trip(seed,seat,direction,distance){
   }))
   assert.ok(await spectator.page.isHidden('#north'))
   assert.ok(await spectator.page.isHidden('#south'))
+  await owner.page.selectOption('#crew',String(scout-1))
   await owner.page.click('#'+direction)
-  await Promise.all(clients.map(({page})=>page.waitForSelector('#village[data-phase=Exploring][data-following=true]',{timeout:45000})))
+  await Promise.all(clients.map(({page})=>page.waitForSelector('#village[data-phase=Exploring][data-following=true][data-citizen="'+scout+'"]',{timeout:45000})))
   if(seed!==0){
     await owner.page.waitForFunction(()=>Math.abs(+document.querySelector('#village').dataset.latitude)>89.7,null,{timeout:45000})
     await owner.page.screenshot({path:'build/planet-atlas/patrol-'+seed+'-pole.jpg',quality:94})

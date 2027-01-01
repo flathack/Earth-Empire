@@ -63,7 +63,7 @@ Für den Server ist `{"id":0,"seat":0,"worker":3,"walk":[-4.25,-8.5]}` ein Befeh
 
 Klicke im Bauplan oder in der 3D-Ansicht auf einen Bürger oder wähle ihn in der Liste. Mit **Holz sammeln** schickst du ihn zum Wald. Wiederhole das für alle vier Bürger. Ein Rechtsklick auf einen Baum gibt dem ausgewählten Bürger ein bestimmtes Ziel. In der Liste siehst du, wer gerade arbeitet oder zurückläuft. Die Anzeige trennt persönliche Ladung, gemeinsames Lager und Restholz im Baum.
 
-**Arbeit stoppen** beendet einen Auftrag ohne Ladung sofort. **Abliefern und stoppen** bringt das bereits gefällte Holz zuerst ins Lager. Für Erkundungen und Fernziele müssen alle vier bereit sein. Wähle dafür Bürger 1.
+**Arbeit stoppen** beendet einen Auftrag ohne Ladung sofort. **Abliefern und stoppen** bringt das bereits gefällte Holz zuerst ins Lager. Für Erkundungen und Fernziele müssen alle vier bereit sein. Wähle dafür einen beliebigen Bürger ohne Ladung.
 
 [Auswahl in der 3D-Ansicht](bilder/buerger-508.jpg) · [Test mit vier Bürgern](../tests/district-crew.mjs)
 
@@ -146,7 +146,7 @@ Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder di
 | [Südpol](http://127.0.0.1:8080/planet.html?seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
 | [Würfelkante](http://127.0.0.1:8080/planet.html?seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
 
-Für Bürger 1 startet ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum die Erkundung, wenn alle vier bereit sind und Bürger 1 keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
+Ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum startet die Erkundung für den ausgewählten Bürger, wenn alle vier bereit sind und der ausgewählte Bürger keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
 
 [Aufnahme am Nordpol](bilder/patrouille-nord.jpg) · [Aufnahme am Südpol](bilder/patrouille-sued.jpg) · [Zuschaueransicht auf dem Rückweg](bilder/patrouille-kante.jpg)
 
@@ -154,14 +154,28 @@ Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nor
 
 ## Fernziel und Rückruf
 
-Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Der Bürger muss frei sein. Schicke ihn vor dem ersten Holzauftrag los.
+Öffne den [Heimatplaneten mit Startwert 42](http://127.0.0.1:8080/planet.html?seed=42&body=0&radius=2048&seats=8) und wähle **Startplätze erkunden → Baufläche planen → 3D-Ansicht**. Wähle einen der vier Bürger im Bild oder in der Liste. Für den Aufbruch müssen alle vier bereit sein. Der Reisende darf kein Holz tragen.
 
 1. Wähle **Fernziel**. Die türkisfarbene Markierung zeigt, wo der Bürger beim Öffnen der Karte stand. Drehe den Globus und klicke auf Land. Mit **Abbrechen** bleibt der aktuelle Auftrag erhalten.
 2. Die Kamera folgt dem Bürger. Die Anzeige nennt Restweg, zurückgelegte Entfernung und Sektor. Wähle unterwegs erneut **Fernziel**, um die Richtung zu ändern. Bei einem abgelehnten Ziel bleibt die bisherige Route erhalten.
-3. Am Ziel bleibt der Bürger stehen. **Zurückrufen** führt ihn vom Ziel oder während des Marsches zu seinem Ausgangsplatz im Lager. Ist dieser belegt, prüft der Server die anderen drei Startplätze in Reihenfolge. Anschließend ist **Holz sammeln** wieder verfügbar. Der Zuschauer sieht den Weg und kann keine Befehle erteilen.
+3. Am Ziel bleibt der Bürger stehen. **Zurückrufen** führt ihn vom Ziel oder während des Marsches zu seinem Ausgangsplatz im Lager. Ist dieser belegt, prüft der Server die anderen drei Startplätze der Reihe nach, beginnend beim nächsten Bürger. Anschließend ist **Holz sammeln** wieder verfügbar. Der Zuschauer sieht den Weg und kann keine Befehle erteilen.
 4. Über **Zum Bauplan** kannst du während des freien Marsches Häuser und Flugplätze im Startgebiet bauen. Der Server berechnet den Weg nach einem Neubau erneut. Würde der Bau die laufende Route unpassierbar machen, lehnt er den Bau ab. Die lokale Draufsicht bleibt auf das Startgebiet beschränkt.
 
 [Full-HD-Aufnahme auf dem Fernweg](bilder/fernziel.jpg) · [Rust-Routen](../crates/earth-sim/src/globe/district/logging/expedition.rs) · [Geländefenster](../web/travel-land.js)
+
+### Auswahl während der Reise
+
+Pro Siedlung kann zurzeit ein Bürger außerhalb des Lagers unterwegs sein. Während einer Erkundung oder Fernreise folgt die Auswahl in beiden Browsern dem Reisenden. Auch beim Wechsel vom Bauplan zurück zur 3D-Ansicht folgt die Kamera wieder diesem Bürger. Erst nach der Rückkehr lässt sich die Auswahl ändern und die Holzernte fortsetzen.
+
+Die Serverbefehle `patrol` und `destination` nutzen wie `walk` die sichtbare Bürgernummer plus eins. Bürger 4 hat also die Kennung `worker: 5`. Während der Planung darf nur ein Auftrag desselben Bürgers das Ziel ersetzen. Die Reihenfolge in `workers` bleibt konstant. Für ältere Clients enthält `worker` im Antwortpaket weiterhin den ersten Bürger.
+
+Mit gesetzter `EARTH_URL` lassen sich die Fälle aus [#512](https://github.com/flathack/Earth-Empire/issues/512) in zwei Browserprofilen prüfen. Ohne `SCOUT` startet Bürger 1.
+
+| Test | Beobachtung |
+| --- | --- |
+| `GPU=1 SCOUT=2 node tests/district-recall.mjs` | Der Zuschauer wechselt während des Marsches zweimal vom Bauplan in die 3D-Ansicht. Die Kamera folgt Bürger 2. Der Besitzer ruft ihn vor Ankunft zurück. |
+| `GPU=1 SCOUT=3 node tests/district-patrol.mjs` | Bürger 3 erkundet am Nordpol und wechselt auf einer zweiten Route den Sektor. Für den Südpol zusätzlich `SOUTH=1` setzen. |
+| `GPU=1 SCOUT=4 node tests/district-travel.mjs` | Nach einem Zielwechsel erreicht [Bürger 4 sein Fernziel](bilder/fernziel-512.jpg) nach 608,5 m. Der Test prüft anschließend die Rückkehr zum eigenen Platz und die Ablieferung von zehn Holz. |
 
 ### Was geprüft wird
 

@@ -197,6 +197,7 @@ pub async fn run(mut ws: WebSocket) {
     let mut clock = interval(Duration::from_millis(8));
     clock.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut pending: Option<Planning> = None;
+    let mut planning_worker = None;
     let mut building = false;
     let mut announced = false;
     let mut remaining = 1024;
@@ -263,6 +264,7 @@ pub async fn run(mut ws: WebSocket) {
                     std::task::Poll::Ready((updated, status)) => {
                         game = updated;
                         announced = false;
+                        planning_worker = None;
                         if building {
                             building = false;
                             if !send(&mut ws, status.err().map_or(0, |e| e as u32).to_string())
@@ -291,14 +293,20 @@ pub async fn run(mut ws: WebSocket) {
             _ => return,
         };
         if let Ok(job) = serde_json::from_str::<Travel>(&raw) {
-            if open.live && job.id == open.id && job.seat == open.seat && job.worker == 2 {
+            if open.live
+                && job.id == open.id
+                && job.seat == open.seat
+                && (2..=5).contains(&job.worker)
+                && planning_worker.is_none_or(|id| id == job.worker)
+            {
                 let target = match job.destination {
                     Destination::Land(n) => Some(n),
                     Destination::Recall => None,
                 };
                 // Replace a pending search, never a committed journey. All
                 // candidates start at the last published simulation step.
-                pending = Some(Planning::travel(game.clone(), body, target));
+                planning_worker = Some(job.worker);
+                pending = Some(Planning::travel_for(game.clone(), body, job.worker, target));
             } else if !send(&mut ws, r#"{"rejected":true}"#.into()).await {
                 return;
             }
@@ -341,10 +349,9 @@ pub async fn run(mut ws: WebSocket) {
         }
         if let Ok(job) = serde_json::from_str::<Patrol>(&raw) {
             let mut accepted = false;
-            if open.live && !active && job.id == open.id && job.seat == open.seat && job.worker == 2
-            {
+            if open.live && !active && job.id == open.id && job.seat == open.seat {
                 let Ok((updated, ok)) = tokio::task::spawn_blocking(move || {
-                    let ok = game.patrol(body, job.patrol);
+                    let ok = game.patrol_for(body, job.worker, job.patrol);
                     (game, ok)
                 })
                 .await

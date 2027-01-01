@@ -70,6 +70,8 @@ Für die vollständige Prüfung der 3D-Siedlung mit Besitzer und Zuschauer führ
 
 Für [freie Laufziele](docs/planeten.md#freie-bewegung-im-lager) prüft `GPU=1 node tests/district-walk.mjs` zusätzlich die 3D-Bodenwahl mit einem zweiten Browserprofil.
 
+Für `district-recall.mjs`, `district-patrol.mjs` und `district-travel.mjs` wählt `SCOUT=1` bis `SCOUT=4` den Reisenden. Fehlt die Variable, reist Bürger 1. Prüfe [Auswahl und Rückkehr](docs/planeten.md#auswahl-während-der-reise) auch mit einem anderen Bürger.
+
 Für die Erkundung auf dem Mond prüfe mit `GPU=1 node tests/district-patrol.mjs` den Nordpol und eine Würfelkante. `SOUTH=1 GPU=1 node tests/district-patrol.mjs` prüft den Südpol. Siehe [Teststrecken](docs/planeten.md#erkundung-über-den-pol).
 
 Für Änderungen am Erscheinungsbild der Kugelsiedlung mit gesetzter `EARTH_URL` und Vulkan über `GPU=1 node tests/district-materials.mjs` die [vier Referenzansichten](docs/planeten.md#materialien-und-horizont) vergleichen.

@@ -23,6 +23,17 @@ pub(super) struct March {
 
 impl Logging {
     pub fn patrol(&mut self, body: Body, goal: Point) -> bool {
+        self.patrol_for(body, 2, goal)
+    }
+    pub fn patrol_for(&mut self, body: Body, worker: u32, goal: Point) -> bool {
+        if self.state.journey.is_some() || !self.select_scout(worker) {
+            return false;
+        }
+        let accepted = self.begin_patrol(body, goal);
+        self.release_scout();
+        accepted
+    }
+    fn begin_patrol(&mut self, body: Body, goal: Point) -> bool {
         if !self.helpers_idle()
             || self.state.phase != Phase::Idle
             || self.state.load != 0

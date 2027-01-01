@@ -75,9 +75,10 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   recall.textContent=t('Zurückrufen','Recall')
   function journey(destination){
     if(!ready||watch||ws.readyState!==WebSocket.OPEN)return
+    picker.disabled=true
     notice.textContent=t('Weg wird geprüft …','Checking route …')
     sound.respond('order','villager',1)
-    ws.send(JSON.stringify({id,seat,worker:2,destination}))
+    ws.send(JSON.stringify({id,seat,worker:selected+2,destination}))
   }
   travel.onclick=()=>chooseDestination(worker,n=>journey({land:n}))
   recall.onclick=()=>journey('recall')
@@ -109,6 +110,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     toggle.textContent=value?t('Zum Bauplan','Site plan'):t('3D-Ansicht','3D view')
     toggle.disabled=false
     view?.show(value)
+    if(value&&(worker?.journey||marching()))view.follow()
     if(!value&&ready)render()
   }
   $('followWorker').textContent=t('Bürger folgen','Follow worker')
@@ -117,7 +119,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   $('resetCamera').onclick=()=>{view?.reset();village.focus()}
   help.textContent=t('Ziehen zum Drehen · Mausrad zum Zoomen · G zum Wald · F zum Bürger · Pos1 zur Übersicht',
     'Drag to orbit · Scroll to zoom · G for grove · F to follow · Home to reset')
-  if(!watch)help.textContent+=t(' · Rechtsklick auf Baum zum Fällen, auf Boden zum Gehen · Ab 19 m erkundet Bürger 1',' · Right-click trees to chop or ground to walk · Citizen 1 scouts from 19 m')
+  if(!watch)help.textContent+=t(' · Rechtsklick auf Baum zum Fällen, auf Boden zum Gehen · Ab 19 m beginnt die Erkundung',' · Right-click trees to chop or ground to walk · Scout from 19 m')
   village.setAttribute('aria-label',help.textContent)
   const objects=[]
   const placed=[]
@@ -218,7 +220,7 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       const next=await districtView(village,config,pose,half,objects,gather,groundOrder,select)
       if(!dialog.open||dialog.onclose!==closeSession){next.dispose();return}
       view=next
-      view.update(workers[0],placed,workers,selected)
+      view.update(worker,placed,workers,selected)
       switchView(true)
     }catch(error){
       console.error(error)
@@ -234,8 +236,8 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
   function groundOrder(x,z){
     if(watch||!ready||marching()||worker.journey||ws.readyState!==WebSocket.OPEN)return
     if(Math.hypot(x,z)>=19){
-      if(selected||workers.some(w=>w.phase!=='Idle')||worker.load){
-        notice.textContent=t('Ab 19 m erkundet Bürger 1, wenn alle bereit sind.','From 19 m, select citizen 1 with all citizens idle.')
+      if(workers.some(w=>w.phase!=='Idle')||worker.load){
+        notice.textContent=t('Erkundung ab 19 m erfordert freie Bürger und eine leere Traglast.','Scouting from 19 m requires all citizens idle and the scout unloaded.')
         return
       }
       return patrol(x,z)
@@ -246,13 +248,13 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     ws.send(JSON.stringify({id,seat,worker:selected+2,walk:[x,z]}))
   }
   function patrol(x,z){
-    if(selected||workers.some(w=>w.phase!=='Idle')||watch||!ready||worker.phase!=='Idle'||ws.readyState!==WebSocket.OPEN)return
+    if(workers.some(w=>w.phase!=='Idle')||watch||!ready||worker.phase!=='Idle'||ws.readyState!==WebSocket.OPEN)return
     if(Math.hypot(x,z)<19||Math.hypot(x,z)>100){
       info.textContent=t('Wähle ein Ziel 19–100 m vom Zentrum.','Choose a destination 19–100 m from the centre.')
       return
     }
     sound.respond('order','villager',1)
-    ws.send(JSON.stringify({id,seat,worker:2,patrol:[x,z]}))
+    ws.send(JSON.stringify({id,seat,worker:selected+2,patrol:[x,z]}))
   }
   function gather(tree){
     if(marching()||worker?.journey)return
@@ -286,9 +288,9 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
     }
   }
   function present(){
-    view?.update(workers[0],placed,workers,selected)
-    const solo=selected===0&&workers.slice(1).every(w=>w.phase==='Idle')
-    picker.disabled=!!workers[0].journey||!!marching()
+    view?.update(worker,placed,workers,selected)
+    const solo=workers.every((w,i)=>i===selected||w.phase==='Idle')
+    picker.disabled=!!worker.journey||!!marching()
     workers.forEach((w,i)=>{
       if(!picker.options[i])picker.add(new Option('',String(i)))
       const title=t('Bürger ','Citizen ')+(i+1)+' · '+labels[w.phase]
@@ -339,7 +341,8 @@ export function openDistrict(config,pose,half,t,watch=null,chooseDestination=nul
       const wasMarching=marching()
       const wasAway=!!worker?.journey
       const next=packet.workers??[packet.worker]
-      if(next[0].journey||next[0].patrol&&next[0].phase!=='Idle')selected=0
+      const scout=next.findIndex(w=>w.journey||w.patrol&&w.phase!=='Idle')
+      if(scout>=0)selected=scout
       if(worker&&!watch){
         if(packet.worker.wood>worker.wood||packet.plots.length>placed.length)sound.effect('complete')
         if(next.some((w,i)=>w.phase==='Cutting'&&workers[i]?.phase!=='Cutting'))sound.effect('wood')
