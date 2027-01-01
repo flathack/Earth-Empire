@@ -1,5 +1,17 @@
 name: Browser and server
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# One integration run per PR head. Finish the active main run and keep
+# only the newest pending push. Tags and manual runs are independent.
+concurrency:
+  group: verify-${{ github.event_name }}-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
@@ -142,7 +154,10 @@ jobs:
       - run: node tests/planet-groups.mjs
       - run: node tests/globe-attack.mjs
       - run: node tests/globe-gather.mjs
+      - run: node --test tests/globe-sites.test.js
+      - run: node tests/globe-construction.mjs
       - run: node tests/globe-vision-scale.mjs
+      - run: node --test tests/worker-lifetime.mjs
       - run: node tests/planet-match-reconnect.mjs
       - run: node tests/globe-field-browser.mjs
       - if: always()

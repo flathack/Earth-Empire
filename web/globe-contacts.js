@@ -69,11 +69,16 @@ export function globeContacts(layer,sphere,camera,models){
     }
     for(const row of frame.entities){
       let entry=marks.get(row.id)
+      if(entry&&entry.node.dataset.kind!==row.kind){
+        entry.node.remove()
+        entry=null
+      }
       if(!entry){
         const node=document.createElement('span')
-        node.dataset.contact=row.id
+        if(row.builder)node.dataset.builder=row.builder
+        else node.dataset.contact=row.id
         node.dataset.kind=row.kind
-        node.className=row.owner===null?'deposit':row.owner===frame.player.seat?'ally':'enemy'
+        node.className=row.builder?'site':row.owner===null?'deposit':row.owner===frame.player.seat?'ally':'enemy'
         node.style.setProperty('--pin',colors[row.kind]??'#beaf9c')
         if(images[row.kind])node.style.setProperty('--art',portrait(images[row.kind]))
         if(row.kind==='Launchpad')node.style.setProperty('--art',"url('/launchpad.svg') center / contain no-repeat")
@@ -83,6 +88,11 @@ export function globeContacts(layer,sphere,camera,models){
         marks.set(row.id,entry)
       }
       entry.row=row
+      if(row.builder){
+        const percent=Math.floor(row.progress*100)
+        entry.node.dataset.progress=percent+'%'
+        entry.node.ariaLabel=kinds[row.kind]+' · '+percent+' %'
+      }
       const selected=row.id===id||!!extra?.has(row.id)
       entry.node.classList.toggle('selected',selected)
       entry.node.classList.toggle('workTarget',work.has(row.id))

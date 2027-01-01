@@ -195,12 +195,7 @@ impl System {
                     .price
             }
         };
-        let stock = &mut self.players[usize::from(seat)].stock;
-        stock.food = stock.food.saturating_add(price.food);
-        stock.wood = stock.wood.saturating_add(price.wood);
-        stock.stone = stock.stone.saturating_add(price.stone);
-        stock.gold = stock.gold.saturating_add(price.gold);
-        stock.iron = stock.iron.saturating_add(price.iron);
+        self.players[usize::from(seat)].stock.credit(price);
         self.entities[i].queue.remove(index as usize);
         Ok(())
     }

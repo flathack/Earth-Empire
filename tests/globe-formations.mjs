@@ -4,7 +4,7 @@ import {launch} from '../tools/bench/launch.js'
 
 const browser=await launch(process.env.GPU?'hardware':'software')
 const base=process.env.EARTH_URL??'http://127.0.0.1:8080'
-const errors=[],orders=[]
+const errors=[],orders=[],stops=[]
 const selected='#contacts .selected'
 async function client(url){
   const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:process.env.GPU?1:0.375})
@@ -12,7 +12,8 @@ async function client(url){
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',ws=>{
     ws.on('framesent',({payload})=>{
-      const group=JSON.parse(payload).MoveGroup
+      const {MoveGroup:group,Stop}=JSON.parse(payload)
+      if(Stop)stops.push(Stop)
       if(group)orders.push(group)
     })
   })
@@ -75,7 +76,24 @@ try{
   await a.waitForFunction(targets=>window.rejected||frameData.entities.some(row=>row.order?.MoveTo&&!targets.includes(JSON.stringify(row.order.MoveTo.target_up))),targets.map(p=>JSON.stringify(p)))
   assert.equal(await a.evaluate(()=>!!window.rejected),false)
   assert.equal(orders[1].formation,'Box')
+  await a.locator('#world').focus()
+  await a.keyboard.press('s')
+  await a.waitForFunction(ids=>ids.every(id=>frameData.entities.find(e=>e.id===id)?.order==='Idle'),ids)
+  assert.equal(stops.length,1)
+  assert.deepEqual(new Set(stops[0].unit_ids),new Set(ids))
+  assert.equal(stops[0].body_id,0)
+  assert.equal(await a.locator(selected).count(),ids.length)
+  assert.equal(await a.locator('#contacts .formationGoal').count(),0)
+  assert.ok(await a.isDisabled('#stopUnits'))
+  assert.match(await a.getAttribute('#stopUnits','aria-label'),/Anhalten/)
   const guest=Number(await b.inputValue('#unit'))
+  assert.match(await b.getAttribute('#stopUnits','aria-label'),/Stop/)
+  await b.locator('#localMap').click({position:{x:67,y:92}})
+  await b.waitForSelector('#stopUnits:enabled')
+  await b.click('#stopUnits')
+  await b.waitForSelector('#stopUnits:disabled')
+  assert.deepEqual(stops[1],{unit_ids:[guest],body_id:0})
+  assert.equal(await b.evaluate(id=>frameData.entities.find(e=>e.id===id).order,guest),'Idle')
   await a.evaluate(({group,guest})=>window.connection.send(JSON.stringify({MoveGroup:{...group,unit_ids:[group.unit_ids[0],guest]}})),{group:orders[0],guest})
   await a.waitForFunction(()=>window.rejected)
   assert.equal(await b.inputValue('#unit'),String(guest))
@@ -83,6 +101,7 @@ try{
   await a.waitForFunction(()=>frameData.player.viewed_body===1)
   assert.equal(await a.locator(selected).count(),0)
   assert.ok(await a.isHidden('#squad'))
+  assert.ok(await a.isHidden('#stopUnits'))
   assert.deepEqual(errors,[])
   console.log('Group selection, formation slots, foreign-seat rejection and body switch passed')
 }finally{await browser.close()}
