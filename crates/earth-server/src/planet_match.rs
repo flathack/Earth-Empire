@@ -1,22 +1,41 @@
-//! Temporary two-seat game. The host task owns both sockets and the only clock.
+//! Persistent two-seat multi-body match over `/planet-match` (#489).
+//! Each room owns its authoritative `System`, persists versioned snapshots with
+//! replay logs and SHA-256 checksums under `SAVE_DIR/planet-matches/`, and
+//! supports seat-authenticated reconnect both live and across server restarts.
 use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use earth_sim::globe::system::{Command, System, VictoryState};
-use serde::Deserialize;
+use earth_sim::globe::system::{
+    Command, RecordedCommand, System, SystemSnapshot, VictoryState, replay,
+};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
-    io::Read,
+    env,
+    fs::{self, File},
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
     sync::{LazyLock, Mutex},
 };
+use tempfile::NamedTempFile;
 use tokio::{
-    sync::{Semaphore, oneshot},
-    time::{Duration, MissedTickBehavior, interval, timeout},
+    sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot},
+    task,
+    time::{Duration, Instant, MissedTickBehavior, interval, timeout},
 };
 
-static ROOMS: Semaphore = Semaphore::const_new(32);
+const SAVE_VERSION: u32 = 1;
+const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
+const PERIODIC_SAVE_TICKS: u64 = 20;
+const MAX_REPLAY_ORDERS: usize = 100_000;
+
+static ROOMS: LazyLock<std::sync::Arc<Semaphore>> =
+    LazyLock::new(|| std::sync::Arc::new(Semaphore::new(32)));
 static SLOTS: Semaphore = Semaphore::const_new(64);
 static WAITING: LazyLock<Mutex<HashMap<String, oneshot::Sender<WebSocket>>>> =
+    LazyLock::new(Default::default);
+static ACTIVE: LazyLock<Mutex<HashMap<String, mpsc::Sender<RoomEvent>>>> =
     LazyLock::new(Default::default);
 
 #[derive(Deserialize)]
@@ -25,6 +44,194 @@ struct Open {
     v: u8,
     seed: Option<u32>,
     join: Option<String>,
+    room: Option<String>,
+    token: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SaveRequest {
+    #[serde(rename = "Save")]
+    save: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct MatchPayload {
+    version: u32,
+    room: String,
+    seed: u32,
+    seats: u8,
+    ai_mask: u8,
+    epoch: u8,
+    seat_digests: [String; 2],
+    snapshot: SystemSnapshot,
+    replay: Vec<RecordedCommand>,
+    sim_hash: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct SavedMatch {
+    payload: MatchPayload,
+    checksum: String,
+}
+
+struct LoadedMatch {
+    room: String,
+    seat_digests: [String; 2],
+    game: System,
+    replay: Vec<RecordedCommand>,
+}
+
+struct RoomState {
+    dir: PathBuf,
+    room: String,
+    seat_digests: [String; 2],
+    game: System,
+    orders: Vec<RecordedCommand>,
+}
+
+enum RoomEvent {
+    Attach { token: String, ws: Box<WebSocket> },
+    Shutdown(oneshot::Sender<()>),
+}
+
+fn save_dir() -> PathBuf {
+    let root = env::var_os("SAVE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| "local/saves".into());
+    root.join("planet-matches")
+}
+
+fn valid_room_name(name: &str) -> bool {
+    (1..=48).contains(&name.len())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+}
+
+fn match_path(dir: &Path, room: &str) -> io::Result<PathBuf> {
+    if !valid_room_name(room) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(dir.join(format!("{room}.json")))
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+fn random_key(len: usize) -> Option<String> {
+    let mut bytes = vec![0u8; len];
+    File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut bytes))
+        .ok()?;
+    Some(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+fn authenticate(digests: &[String; 2], token: &str) -> Option<usize> {
+    if token.is_empty() || token.len() > 128 {
+        return None;
+    }
+    let digest = sha256_hex(token.as_bytes());
+    digests.iter().position(|d| d == &digest)
+}
+
+fn save_match(
+    dir: &Path,
+    room: &str,
+    seat_digests: &[String; 2],
+    game: &System,
+    orders: &[RecordedCommand],
+) -> io::Result<String> {
+    let file = match_path(dir, room)?;
+    fs::create_dir_all(dir)?;
+    let sim_hash = format!("{:016x}", game.sim_hash());
+    let payload = MatchPayload {
+        version: SAVE_VERSION,
+        room: room.to_owned(),
+        seed: game.seed(),
+        seats: 2,
+        ai_mask: 0,
+        epoch: 15,
+        seat_digests: seat_digests.clone(),
+        snapshot: game.snapshot(),
+        replay: orders.to_vec(),
+        sim_hash: sim_hash.clone(),
+    };
+    let payload_bytes =
+        serde_json::to_vec(&payload).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let checksum = sha256_hex(&payload_bytes);
+    let saved = SavedMatch { payload, checksum };
+    let text =
+        serde_json::to_vec(&saved).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let mut tmp = NamedTempFile::new_in(dir)?;
+    tmp.write_all(&text)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(&file).map_err(|e| e.error)?;
+    if let Ok(folder) = File::open(dir) {
+        let _ = folder.sync_all();
+    }
+    Ok(sim_hash)
+}
+
+fn load_match(dir: &Path, room: &str) -> io::Result<LoadedMatch> {
+    let file = match_path(dir, room)?;
+    let meta = fs::symlink_metadata(&file)?;
+    if !meta.is_file() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let raw = fs::read_to_string(&file)?;
+    let saved: SavedMatch =
+        serde_json::from_str(&raw).map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+    let p = &saved.payload;
+    if p.version != SAVE_VERSION
+        || p.room != room
+        || p.seats != 2
+        || p.ai_mask != 0
+        || p.epoch != 15
+        || p.replay.len() > MAX_REPLAY_ORDERS
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let payload_bytes =
+        serde_json::to_vec(p).map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+    if saved.checksum != sha256_hex(&payload_bytes) {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let game = System::restore(p.snapshot.clone())
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
+    if format!("{:016x}", game.sim_hash()) != p.sim_hash {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let initial = System::standard(p.seed, p.seats, p.ai_mask, p.epoch)
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+        .snapshot();
+    let replayed = replay(initial, &p.replay, game.tick())
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
+    if replayed.sim_hash() != game.sim_hash()
+        || replayed.victory() != game.victory()
+        || replayed.transfers().len() != game.transfers().len()
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(LoadedMatch {
+        room: saved.payload.room,
+        seat_digests: saved.payload.seat_digests,
+        game,
+        replay: saved.payload.replay,
+    })
+}
+
+async fn persist_async(
+    dir: PathBuf,
+    room: String,
+    seat_digests: [String; 2],
+    game: System,
+    orders: Vec<RecordedCommand>,
+) -> io::Result<String> {
+    task::spawn_blocking(move || save_match(&dir, &room, &seat_digests, &game, &orders))
+        .await
+        .map_err(io::Error::other)?
 }
 
 async fn send(ws: &mut WebSocket, value: Value) -> bool {
@@ -36,6 +243,40 @@ async fn send(ws: &mut WebSocket, value: Value) -> bool {
         .await,
         Ok(Ok(()))
     )
+}
+
+fn landings(game: &System, seat: usize) -> Vec<Option<Value>> {
+    game.bodies()
+        .iter()
+        .map(|b| {
+            game.dry_landing_pose(b.id, seat)
+                .map(|p| json!({"landing_up":p.up(),"landing_forward":p.forward()}))
+        })
+        .collect()
+}
+
+fn config_packet(
+    game: &System,
+    room: &str,
+    seat: usize,
+    token: Option<&str>,
+    reconnected: bool,
+) -> Value {
+    let mut msg = json!({
+        "v": 1,
+        "seed": game.seed(),
+        "room": room,
+        "bodies": game.bodies(),
+        "landings": landings(game, seat),
+        "seat": seat,
+    });
+    if let Some(tok) = token {
+        msg["token"] = json!(tok);
+    }
+    if reconnected {
+        msg["reconnected"] = json!(true);
+    }
+    msg
 }
 
 fn view(game: &System, seat: u8) -> Value {
@@ -96,6 +337,254 @@ fn submit(game: &mut System, seat: u8, cmd: Command) -> bool {
     allowed && game.command(seat, cmd).is_ok()
 }
 
+async fn recv_seat(slot: &mut Option<WebSocket>) -> Option<Result<Message, axum::Error>> {
+    match slot {
+        Some(ws) => ws.recv().await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn run_room(
+    _permit: OwnedSemaphorePermit,
+    state: RoomState,
+    mut sockets: [Option<WebSocket>; 2],
+    mut events: mpsc::Receiver<RoomEvent>,
+) {
+    let RoomState {
+        dir,
+        room,
+        seat_digests,
+        mut game,
+        mut orders,
+    } = state;
+    let mut clock = interval(Duration::from_millis(100));
+    clock.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut counts = [0u32; 2];
+    let mut last_saved_tick = game.tick();
+    let mut dirty = false;
+    let mut idle_since: Option<Instant> = None;
+
+    loop {
+        let (s0, s1) = sockets.split_at_mut(1);
+        enum Step {
+            Tick,
+            Event(Option<RoomEvent>),
+            Msg(usize, Option<Result<Message, axum::Error>>),
+        }
+        let step = tokio::select! {
+            _ = clock.tick() => Step::Tick,
+            ev = events.recv() => Step::Event(ev),
+            m = recv_seat(&mut s0[0]) => Step::Msg(0, m),
+            m = recv_seat(&mut s1[0]) => Step::Msg(1, m),
+        };
+        match step {
+            Step::Tick => {
+                counts = [0; 2];
+                let mut connected = 0usize;
+                for (seat, slot) in sockets.iter_mut().enumerate() {
+                    if let Some(ws) = slot {
+                        if send(ws, view(&game, seat as u8)).await {
+                            connected += 1;
+                        } else {
+                            *slot = None;
+                            dirty = true;
+                        }
+                    }
+                }
+                if game.victory() != VictoryState::Ongoing {
+                    let _ = persist_async(
+                        dir.clone(),
+                        room.clone(),
+                        seat_digests.clone(),
+                        game.clone(),
+                        orders.clone(),
+                    )
+                    .await;
+                    break;
+                }
+                if connected == 0 {
+                    if dirty
+                        && persist_async(
+                            dir.clone(),
+                            room.clone(),
+                            seat_digests.clone(),
+                            game.clone(),
+                            orders.clone(),
+                        )
+                        .await
+                        .is_ok()
+                    {
+                        last_saved_tick = game.tick();
+                        dirty = false;
+                    }
+                    let since = *idle_since.get_or_insert_with(Instant::now);
+                    if since.elapsed() >= IDLE_TIMEOUT {
+                        break;
+                    }
+                    continue;
+                }
+                idle_since = None;
+                game.step();
+                dirty = true;
+                if game.tick().saturating_sub(last_saved_tick) >= PERIODIC_SAVE_TICKS
+                    && persist_async(
+                        dir.clone(),
+                        room.clone(),
+                        seat_digests.clone(),
+                        game.clone(),
+                        orders.clone(),
+                    )
+                    .await
+                    .is_ok()
+                {
+                    last_saved_tick = game.tick();
+                    dirty = false;
+                }
+            }
+            Step::Event(Some(RoomEvent::Attach { token, mut ws })) => {
+                let Some(seat) = authenticate(&seat_digests, &token) else {
+                    continue;
+                };
+                let ok = send(&mut ws, config_packet(&game, &room, seat, None, true)).await
+                    && send(&mut ws, view(&game, seat as u8)).await;
+                if ok {
+                    sockets[seat] = Some(*ws);
+                    idle_since = None;
+                }
+            }
+            Step::Event(Some(RoomEvent::Shutdown(done))) => {
+                let _ = persist_async(
+                    dir.clone(),
+                    room.clone(),
+                    seat_digests.clone(),
+                    game.clone(),
+                    orders.clone(),
+                )
+                .await;
+                let _ = done.send(());
+                break;
+            }
+            Step::Event(None) => break,
+            Step::Msg(seat, msg) => {
+                let Some(Ok(frame)) = msg else {
+                    sockets[seat] = None;
+                    if persist_async(
+                        dir.clone(),
+                        room.clone(),
+                        seat_digests.clone(),
+                        game.clone(),
+                        orders.clone(),
+                    )
+                    .await
+                    .is_ok()
+                    {
+                        last_saved_tick = game.tick();
+                        dirty = false;
+                    } else {
+                        dirty = true;
+                    }
+                    continue;
+                };
+                counts[seat] += 1;
+                if counts[seat] > 16 {
+                    sockets[seat] = None;
+                    continue;
+                }
+                match frame {
+                    Message::Text(s) => {
+                        if let Ok(SaveRequest { save: true }) = serde_json::from_str(&s) {
+                            let reply = match persist_async(
+                                dir.clone(),
+                                room.clone(),
+                                seat_digests.clone(),
+                                game.clone(),
+                                orders.clone(),
+                            )
+                            .await
+                            {
+                                Ok(sim_hash) => {
+                                    last_saved_tick = game.tick();
+                                    dirty = false;
+                                    json!({
+                                        "v": 1,
+                                        "saved": true,
+                                        "tick": game.tick(),
+                                        "sim_hash": sim_hash,
+                                        "replay_orders": orders.len(),
+                                    })
+                                }
+                                Err(_) => json!({"v": 1, "rejected": true}),
+                            };
+                            if let Some(ws) = sockets[seat].as_mut()
+                                && !send(ws, reply).await
+                            {
+                                sockets[seat] = None;
+                            }
+                            continue;
+                        }
+                        let parsed = serde_json::from_str::<Command>(&s).ok();
+                        let ok = match parsed {
+                            Some(cmd) if orders.len() < MAX_REPLAY_ORDERS => {
+                                let tick = game.tick();
+                                let is_camera = matches!(cmd, Command::SetCamera { .. });
+                                if submit(&mut game, seat as u8, cmd.clone()) {
+                                    orders.push(RecordedCommand {
+                                        tick,
+                                        player: seat as u8,
+                                        command: cmd,
+                                    });
+                                    dirty = true;
+                                    if !is_camera
+                                        && persist_async(
+                                            dir.clone(),
+                                            room.clone(),
+                                            seat_digests.clone(),
+                                            game.clone(),
+                                            orders.clone(),
+                                        )
+                                        .await
+                                        .is_ok()
+                                    {
+                                        last_saved_tick = game.tick();
+                                        dirty = false;
+                                    }
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            _ => false,
+                        };
+                        if !ok
+                            && let Some(ws) = sockets[seat].as_mut()
+                            && !send(ws, json!({"v":1,"rejected":true})).await
+                        {
+                            sockets[seat] = None;
+                        }
+                    }
+                    Message::Ping(_) | Message::Pong(_) => (),
+                    _ => {
+                        sockets[seat] = None;
+                        dirty = true;
+                    }
+                }
+            }
+        }
+    }
+
+    ACTIVE.lock().unwrap().remove(&room);
+}
+
+pub async fn shutdown() {
+    let senders: Vec<_> = ACTIVE.lock().unwrap().values().cloned().collect();
+    for tx in senders {
+        let (done_tx, done_rx) = oneshot::channel();
+        if tx.send(RoomEvent::Shutdown(done_tx)).await.is_ok() {
+            let _ = timeout(Duration::from_secs(3), done_rx).await;
+        }
+    }
+}
+
 pub async fn run(mut host: WebSocket) {
     let Ok(_slot) = SLOTS.try_acquire() else {
         return;
@@ -104,29 +593,118 @@ pub async fn run(mut host: WebSocket) {
     else {
         return;
     };
-    let Ok(Open { v: 1, seed, join }) = serde_json::from_str(&raw) else {
+    let Ok(Open {
+        v: 1,
+        seed,
+        join,
+        room,
+        token,
+    }) = serde_json::from_str(&raw)
+    else {
         return;
     };
+
+    // Reconnect to a live or persisted room using seat token.
+    if let (None, None, Some(room_id), Some(tok)) = (seed, &join, room, token) {
+        if !valid_room_name(&room_id) || tok.is_empty() || tok.len() > 128 {
+            return;
+        }
+        let live = ACTIVE.lock().unwrap().get(&room_id).cloned();
+        if let Some(tx) = live {
+            let _ = tx
+                .send(RoomEvent::Attach {
+                    token: tok,
+                    ws: Box::new(host),
+                })
+                .await;
+            return;
+        }
+        let dir = save_dir();
+        let room_copy = room_id.clone();
+        let dir_copy = dir.clone();
+        let Ok(Ok(loaded)) = task::spawn_blocking(move || load_match(&dir_copy, &room_copy)).await
+        else {
+            return;
+        };
+        let Some(seat) = authenticate(&loaded.seat_digests, &tok) else {
+            return;
+        };
+        if loaded.game.victory() != VictoryState::Ongoing {
+            let _ = send(
+                &mut host,
+                config_packet(&loaded.game, &loaded.room, seat, None, true),
+            )
+            .await;
+            let _ = send(&mut host, view(&loaded.game, seat as u8)).await;
+            return;
+        }
+        let Ok(permit) = ROOMS.clone().try_acquire_owned() else {
+            return;
+        };
+        let (tx, rx) = mpsc::channel(16);
+        let existing = {
+            let mut active = ACTIVE.lock().unwrap();
+            if let Some(other) = active.get(&room_id) {
+                Some(other.clone())
+            } else {
+                active.insert(room_id.clone(), tx);
+                None
+            }
+        };
+        if let Some(other) = existing {
+            drop(permit);
+            let _ = other
+                .send(RoomEvent::Attach {
+                    token: tok,
+                    ws: Box::new(host),
+                })
+                .await;
+            return;
+        }
+        let ok = send(
+            &mut host,
+            config_packet(&loaded.game, &loaded.room, seat, None, true),
+        )
+        .await
+            && send(&mut host, view(&loaded.game, seat as u8)).await;
+        if !ok {
+            ACTIVE.lock().unwrap().remove(&room_id);
+            return;
+        }
+        let mut sockets: [Option<WebSocket>; 2] = [None, None];
+        sockets[seat] = Some(host);
+        tokio::spawn(run_room(
+            permit,
+            RoomState {
+                dir,
+                room: loaded.room,
+                seat_digests: loaded.seat_digests,
+                game: loaded.game,
+                orders: loaded.replay,
+            },
+            sockets,
+            rx,
+        ));
+        return;
+    }
+
+    // One-use invite join for seat 1.
     if let (None, Some(key)) = (seed, &join) {
         if let Some(tx) = WAITING.lock().unwrap().remove(key) {
             let _ = tx.send(host);
         }
         return;
     }
+
     let (Some(seed), None) = (seed, join) else {
         return;
     };
-    let Ok(_room) = ROOMS.try_acquire() else {
+    let Ok(permit) = ROOMS.clone().try_acquire_owned() else {
         return;
     };
-    let mut bytes = [0; 24];
-    if std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut bytes))
-        .is_err()
-    {
+    let Some(key) = random_key(24) else {
         return;
-    }
-    let key = URL_SAFE_NO_PAD.encode(bytes);
+    };
     let (tx, rx) = oneshot::channel();
     WAITING.lock().unwrap().insert(key.clone(), tx);
     let guest = if send(&mut host, json!({"v":1,"invite":key})).await {
@@ -139,78 +717,58 @@ pub async fn run(mut host: WebSocket) {
     };
     WAITING.lock().unwrap().remove(&key);
     let Some(mut guest) = guest else { return };
-    let Ok(Some(mut game)) =
-        tokio::task::spawn_blocking(move || System::standard(seed, 2, 0, 15)).await
+    let Ok(Some(game)) = task::spawn_blocking(move || System::standard(seed, 2, 0, 15)).await
     else {
         return;
     };
-    for (seat, ws) in [&mut host, &mut guest].into_iter().enumerate() {
-        let landings: Vec<_> = game
-            .bodies()
-            .iter()
-            .map(|b| {
-                game.dry_landing_pose(b.id, seat)
-                    .map(|p| json!({"landing_up":p.up(),"landing_forward":p.forward()}))
-            })
-            .collect();
-        if !send(
-            ws,
-            json!({"v":1,"seed":seed,"bodies":game.bodies(),"landings":landings,"seat":seat}),
-        )
-        .await
-        {
+    let (Some(room_id), Some(tok0), Some(tok1)) = (random_key(16), random_key(24), random_key(24))
+    else {
+        return;
+    };
+    let seat_digests = [sha256_hex(tok0.as_bytes()), sha256_hex(tok1.as_bytes())];
+    let dir = save_dir();
+    if persist_async(
+        dir.clone(),
+        room_id.clone(),
+        seat_digests.clone(),
+        game.clone(),
+        Vec::new(),
+    )
+    .await
+    .is_err()
+    {
+        return;
+    }
+    for (seat, (ws, tok)) in [(&mut host, tok0.as_str()), (&mut guest, tok1.as_str())]
+        .into_iter()
+        .enumerate()
+    {
+        if !send(ws, config_packet(&game, &room_id, seat, Some(tok), false)).await {
             return;
         }
     }
-    let mut clock = interval(Duration::from_millis(100));
-    clock.set_missed_tick_behavior(MissedTickBehavior::Skip);
-    let mut counts = [0; 2];
-    loop {
-        let (seat, msg) = tokio::select! {
-            _ = clock.tick() => {
-                counts = [0; 2];
-                let (a, b) = tokio::join!(
-                    send(&mut host, view(&game, 0)),
-                    send(&mut guest, view(&game, 1))
-                );
-                if !a || !b || game.victory() != VictoryState::Ongoing {
-                    return;
-                }
-                game.step();
-                continue;
-            },
-            m = host.recv() => (0, m),
-            m = guest.recv() => (1, m),
-        };
-        let Some(Ok(frame)) = msg else { return };
-        counts[seat] += 1;
-        if counts[seat] > 16 {
-            return;
-        }
-        match frame {
-            Message::Text(s) => {
-                let ok =
-                    serde_json::from_str(&s).is_ok_and(|cmd| submit(&mut game, seat as u8, cmd));
-                if !ok
-                    && !send(
-                        if seat == 0 { &mut host } else { &mut guest },
-                        json!({"v":1,"rejected":true}),
-                    )
-                    .await
-                {
-                    return;
-                }
-            }
-            Message::Ping(_) | Message::Pong(_) => (),
-            _ => return,
-        }
-    }
+    let (ev_tx, ev_rx) = mpsc::channel(16);
+    ACTIVE.lock().unwrap().insert(room_id.clone(), ev_tx);
+    tokio::spawn(run_room(
+        permit,
+        RoomState {
+            dir,
+            room: room_id,
+            seat_digests,
+            game,
+            orders: Vec::new(),
+        },
+        [Some(host), Some(guest)],
+        ev_rx,
+    ));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use earth_sim::globe::system::EntityKind;
+    use std::os::unix::fs::PermissionsExt;
+    use tempfile::tempdir;
 
     #[test]
     fn only_observed_targets_and_same_body_orders() {
@@ -268,5 +826,137 @@ mod tests {
         ));
         assert_eq!(view(&game, 0)["entities"], json!([]));
         assert_eq!(view(&game, 1)["player"]["viewed_body"], 0);
+    }
+
+    #[test]
+    fn persist_and_reload_mid_transfer_verifies_replay_and_tokens() {
+        let dir = tempdir().unwrap();
+        let mut game = System::standard(42, 2, 0, 15).unwrap();
+        let mut orders = Vec::new();
+
+        let villager = game
+            .entities()
+            .iter()
+            .find(|e| e.owner == Some(0) && e.kind == EntityKind::Villager)
+            .unwrap()
+            .clone();
+        let body0 = game.body(0).unwrap();
+        let base_pose = villager.pose(body0).unwrap();
+        let mut placed = false;
+        for step in 0..12 {
+            let angle = (step as f64) * std::f64::consts::TAU / 12.0;
+            let pose = base_pose.turn(angle).unwrap().advance(10.0).unwrap();
+            let cmd = Command::FoundBuilding {
+                builder_id: villager.id,
+                kind: EntityKind::Launchpad,
+                body_id: 0,
+                target_up: pose.up(),
+                target_forward: pose.forward(),
+            };
+            let tick = game.tick();
+            if submit(&mut game, 0, cmd.clone()) {
+                orders.push(RecordedCommand {
+                    tick,
+                    player: 0,
+                    command: cmd,
+                });
+                placed = true;
+                break;
+            }
+        }
+        assert!(placed);
+        for _ in 0..60 {
+            game.step();
+            if game
+                .entities()
+                .iter()
+                .any(|e| e.owner == Some(0) && e.kind == EntityKind::Launchpad)
+            {
+                break;
+            }
+        }
+        assert!(
+            game.entities()
+                .iter()
+                .any(|e| e.owner == Some(0) && e.kind == EntityKind::Launchpad)
+        );
+
+        let landing = game.dry_landing_pose(1, 0).unwrap();
+        let launch_cmd = Command::LaunchTransfer {
+            passenger_ids: vec![villager.id],
+            from_body: 0,
+            to_body: 1,
+            landing_up: landing.up(),
+            landing_forward: landing.forward(),
+        };
+        let launch_tick = game.tick();
+        assert!(submit(&mut game, 0, launch_cmd.clone()));
+        orders.push(RecordedCommand {
+            tick: launch_tick,
+            player: 0,
+            command: launch_cmd,
+        });
+        // Advance partway through the flight, then persist mid-transfer.
+        for _ in 0..10 {
+            game.step();
+        }
+        assert_eq!(game.transfers().len(), 1);
+        assert!(game.transfers()[0].ticks_left > 5);
+
+        let digests = [sha256_hex(b"secret-seat-0"), sha256_hex(b"secret-seat-1")];
+        let hash = save_match(dir.path(), "match_42", &digests, &game, &orders).unwrap();
+        let path = dir.path().join("match_42.json");
+        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o077, 0);
+        let raw = fs::read_to_string(&path).unwrap();
+        assert!(!raw.contains("secret-seat-0"));
+        assert!(!raw.contains("secret-seat-1"));
+
+        let mut loaded = load_match(dir.path(), "match_42").unwrap();
+        assert_eq!(format!("{:016x}", loaded.game.sim_hash()), hash);
+        assert_eq!(loaded.game.transfers().len(), 1);
+        assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-0"), Some(0));
+        assert_eq!(authenticate(&loaded.seat_digests, "secret-seat-1"), Some(1));
+        assert_eq!(authenticate(&loaded.seat_digests, "wrong-token"), None);
+
+        // Continue simulation after reload until landing on Moon and verify parity.
+        while !loaded.game.transfers().is_empty() {
+            loaded.game.step();
+            game.step();
+        }
+        assert_eq!(loaded.game.sim_hash(), game.sim_hash());
+        assert!(
+            loaded
+                .game
+                .entities()
+                .iter()
+                .any(|e| e.id == villager.id && e.body_id == 1)
+        );
+    }
+
+    #[test]
+    fn reject_tampered_checksum_replay_mismatch_and_invalid_room_names() {
+        let dir = tempdir().unwrap();
+        let game = System::standard(7, 2, 0, 15).unwrap();
+        let digests = [sha256_hex(b"a"), sha256_hex(b"b")];
+        save_match(dir.path(), "clean-room", &digests, &game, &[]).unwrap();
+
+        for bad in ["", "../escape", "a/b", "room.json", "space name"] {
+            assert!(load_match(dir.path(), bad).is_err());
+        }
+        std::os::unix::fs::symlink("clean-room.json", dir.path().join("alias.json")).unwrap();
+        assert!(load_match(dir.path(), "alias").is_err());
+
+        let path = dir.path().join("clean-room.json");
+        let original = fs::read_to_string(&path).unwrap();
+        let tampered = original.replace("\"seed\":7", "\"seed\":8");
+        fs::write(&path, &tampered).unwrap();
+        assert!(load_match(dir.path(), "clean-room").is_err());
+
+        // Even with a recomputed checksum, a snapshot diverging from replay must fail.
+        let mut parsed: SavedMatch = serde_json::from_str(&original).unwrap();
+        parsed.payload.snapshot.players[0].stock.wood += 999;
+        parsed.checksum = sha256_hex(&serde_json::to_vec(&parsed.payload).unwrap());
+        fs::write(&path, serde_json::to_vec(&parsed).unwrap()).unwrap();
+        assert!(load_match(dir.path(), "clean-room").is_err());
     }
 }

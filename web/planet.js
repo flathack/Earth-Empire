@@ -1,5 +1,6 @@
 import {setupMatch} from "./planet-match.js"
 const joinKey=location.hash.match(/^#join=([A-Za-z0-9_-]{32})$/)?.[1]
+const matchRoom=location.hash.match(/^#match=([A-Za-z0-9_-]{1,48})$/)?.[1]
 import {openDistrict} from './district.js'
 import * as T from 'three'
 import {kernel as k,floatView} from './kernel.js'
@@ -135,7 +136,7 @@ function apply(){
   atlas.delete('body');atlas.delete('radius');atlas.set('seed',seed)
   $('back').href='/atlas.html?'+atlas
   atlas.set('body',id);atlas.set('radius',radius)
-  history.replaceState(null,'','?'+atlas)
+  history.replaceState(null,'','?'+atlas+(location.hash.startsWith('#match=')?location.hash:''))
   atlas.set('lang',t('en','de'))
   $('lang').href='?'+atlas
   $('length').textContent=m(2*Math.PI*radius)
@@ -331,7 +332,7 @@ if(invitation&&Number(invitation[2])<seats){
   }
 }
 
-setupMatch({t,names,joinKey,focus(body,worldSeed,point){
+setupMatch({t,names,joinKey,matchRoom,focus(body,worldSeed,point){
   $('body').value=body.id
   $('radius').value=body.radius
   $('seed').value=worldSeed

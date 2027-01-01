@@ -4,8 +4,28 @@ import {kernel} from './kernel.js'
 const $=id=>document.getElementById(id)
 const vec=a=>new Vector3(...a)
 const mobile=e=>['Villager','Soldier'].includes(e?.kind)
+const storageKey=room=>'earth-planet-match:'+room
 
-export function setupMatch({t,names,joinKey,focus}){
+function readSession(room){
+  try{
+    const raw=sessionStorage.getItem(storageKey(room))
+    if(!raw)return null
+    const parsed=JSON.parse(raw)
+    if(parsed?.room===room&&typeof parsed.token==='string'&&parsed.token)return parsed
+  }catch{}
+  return null
+}
+
+function writeSession(room,token,seat,seed){
+  try{sessionStorage.setItem(storageKey(room),JSON.stringify({room,token,seat,seed}))}catch{}
+}
+
+function clearSession(room){
+  if(!room)return
+  try{sessionStorage.removeItem(storageKey(room))}catch{}
+}
+
+export function setupMatch({t,names,joinKey,matchRoom,focus}){
   const kinds={
     Villager:t('Bürger','Villager'),Soldier:t('Soldat','Soldier'),
     TownCentre:t('Siedlung','Town centre'),Launchpad:t('Startrampe','Launchpad'),
@@ -14,21 +34,37 @@ export function setupMatch({t,names,joinKey,focus}){
   $('duel').textContent=t('Kugelpartie · 2 Spieler','Globe match · 2 players')
   $('duel').onclick=()=>{if($('seed').reportValidity())connect({seed:+$('seed').value})}
   if(joinKey)connect({join:joinKey})
+  else if(matchRoom){
+    const saved=readSession(matchRoom)
+    if(saved)connect({room:saved.room,token:saved.token})
+  }
 
   function connect(open){
     for(const node of document.querySelectorAll('form,aside>section,nav,#lang'))node.hidden=true
     $('match').hidden=false
     $('title').textContent=t('Kugelpartie','Globe match')
-    $('intro').textContent=t('Epoche XV · Die Partie endet beim Verlassen.','Epoch XV · Leaving ends the match.')
+    $('intro').textContent=t('Epoche XV · Spielstand wird gespeichert. Bei Trennung neu laden.',
+      'Epoch XV · Match is saved. Reload to reconnect after a disconnect.')
     $('exitMatch').textContent=t('Partie verlassen','Leave match')
     $('exitMatch').href=location.pathname+location.search
     $('status').textContent=t('Verbinden …','Connecting …')
     $('execute').textContent=t('Befehl','Order')
+    $('saveMatch').textContent=t('Speichern','Save')
+    $('reconnectMatch').textContent=t('Neu verbinden','Reconnect')
+    $('reconnectMatch').hidden=true
+    $('notice').textContent=''
+    $('orbit').replaceChildren()
     names.forEach((name,i)=>$('orbit').add(new Option(name,i)))
     const socket=new WebSocket('/planet-match')
-    const send=cmd=>socket.send(JSON.stringify(cmd))
+    const send=cmd=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify(cmd))}
     $('resign').textContent=t('Aufgeben','Resign')
     $('resign').onclick=()=>{if(confirm(t('Partie aufgeben?', 'Resign this match?')))send('Resign')}
+    $('saveMatch').onclick=()=>send({Save:true})
+    let activeRoom=open.room??null,activeToken=open.token??null
+    $('exitMatch').onclick=()=>clearSession(activeRoom)
+    $('reconnectMatch').onclick=()=>{
+      if(activeRoom&&activeToken)connect({room:activeRoom,token:activeToken})
+    }
     socket.onopen=()=>send({v:1,...open})
     const canvas=$('localMap'),ctx=canvas.getContext('2d')
     let config,frame,body,centre,right,north,selected,signature,ground,finished
@@ -123,6 +159,7 @@ export function setupMatch({t,names,joinKey,focus}){
         $('status').textContent=frame.victory==='Draw'?t('Unentschieden','Draw'):
           frame.victory.TeamWon===p.team?t('Sieg','Victory'):t('Niederlage','Defeat')
         $('controls').hidden=true
+        $('reconnectMatch').hidden=true
       }
     }
     $('unit').onchange=()=>{selected=+$('unit').value;centreOn(current());choices();render()}
@@ -155,13 +192,32 @@ export function setupMatch({t,names,joinKey,focus}){
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
         config=msg
+        if(msg.room){
+          activeRoom=msg.room
+          if(msg.token){
+            activeToken=msg.token
+            writeSession(msg.room,msg.token,msg.seat,msg.seed)
+          }
+          history.replaceState(null,'',location.pathname+location.search+'#match='+msg.room)
+        }
         $('invite').removeAttribute('href')
         $('invite').hidden=true
+        $('reconnectMatch').hidden=true
+        if(msg.reconnected)$('notice').textContent=t('Wiederverbunden.','Reconnected.')
+      }else if(msg.saved){
+        $('notice').textContent=t(
+          `Gespeichert · Takt ${msg.tick} · Replay ${msg.replay_orders}`,
+          `Saved · tick ${msg.tick} · replay ${msg.replay_orders}`)
       }else if(msg.rejected)$('notice').textContent=t('Befehl abgelehnt. Ziel und Reichweite prüfen.','Order rejected. Check target and range.')
       else{frame=msg;$('controls').hidden=false;render()}
     }
     socket.onclose=()=>{
-      if(!finished)$('status').textContent=t('Verbindung beendet oder Einladung ungültig.','Disconnected or invalid invitation.')
+      if(!finished){
+        $('status').textContent=activeRoom&&activeToken
+          ?t('Verbindung getrennt · Spielstand gespeichert.','Disconnected · match saved.')
+          :t('Verbindung beendet oder Einladung ungültig.','Disconnected or invalid invitation.')
+        $('reconnectMatch').hidden=!(activeRoom&&activeToken)
+      }
       $('invite').hidden=$('controls').hidden=true
     }
   }

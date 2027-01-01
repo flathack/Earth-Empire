@@ -1,4 +1,4 @@
-use crate::{gateway, rooms};
+use crate::{gateway, planet_match, rooms};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use earth_store::Directory;
 use sha2::{Digest, Sha256};
@@ -73,6 +73,7 @@ pub async fn run() -> io::Result<()> {
             return Err(io::Error::other("simulation channel closed unexpectedly"))
         }
     };
+    planet_match::shutdown().await;
     // SAFETY: this is our unreaped child. Its PID cannot be reused until wait.
     unsafe {
         libc::kill(child.id() as libc::pid_t, libc::SIGTERM);
