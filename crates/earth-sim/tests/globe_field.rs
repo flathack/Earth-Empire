@@ -348,3 +348,79 @@ fn circular_foundations_keep_clearance_at_arbitrary_headings() {
         }
     }
 }
+
+#[test]
+fn narrow_buildings_cross_between_samples_in_either_order() {
+    use std::f64::consts::FRAC_PI_2;
+    let hall = Footprint::OrientedBox {
+        half_width: 1.,
+        half_length: 50.,
+    };
+    for radius in [384., 2048., 12000.] {
+        let body = Body::new(0, radius).unwrap();
+        for up in [[0., 1., 0.], [0., -1., 0.], [1., 1., 0.], [-1., 0., 0.]] {
+            let origin = body.pose(up, [0., 0., 1.]).unwrap().turn(0.137).unwrap();
+            let a = origin.advance(-1.5625).unwrap();
+            let b = origin.turn(FRAC_PI_2).unwrap().advance(-1.5625).unwrap();
+            for (first, second) in [(a, b), (b, a)] {
+                let existing = Structure {
+                    id: 1,
+                    pose: first,
+                    footprint: hall,
+                };
+                assert_eq!(
+                    validate_structure(body, None, second, hall, &[existing], &[], 0.25),
+                    Err(PlacementError::Occupied)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn parallel_foundations_respect_the_gap_and_containment_on_a_sphere() {
+    let square = Footprint::OrientedBox {
+        half_width: 1.,
+        half_length: 1.,
+    };
+    let small = Footprint::OrientedBox {
+        half_width: 0.1,
+        half_length: 0.1,
+    };
+    for radius in [384., 2048., 12000.] {
+        let body = Body::new(0, radius).unwrap();
+        let a = body
+            .pose([1., 1., 0.], [0., 0., 1.])
+            .unwrap()
+            .turn(0.13)
+            .unwrap();
+        for (shift, shape, blocked) in [
+            (0.33, small, true),
+            (2.249, square, true),
+            (2.251, square, false),
+            (2.4, square, false),
+        ] {
+            let b = a.advance(shift).unwrap();
+            let first = Structure {
+                id: 1,
+                pose: a,
+                footprint: square,
+            };
+            let second = Structure {
+                id: 2,
+                pose: b,
+                footprint: shape,
+            };
+            for (p, q) in [(first, second), (second, first)] {
+                assert_eq!(
+                    validate_structure(body, None, p.pose, p.footprint, &[q], &[], 0.25),
+                    if blocked {
+                        Err(PlacementError::Occupied)
+                    } else {
+                        Ok(())
+                    }
+                );
+            }
+        }
+    }
+}

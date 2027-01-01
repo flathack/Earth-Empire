@@ -5,6 +5,7 @@
 //!   weapon ranges, ballistic projectiles, and AI target selection.
 //! - Strict celestial-body separation: entities on another body are never
 //!   visible, never collide, never lie in range, and are never targeted.
+mod foundation;
 use super::{
     Body, Pose, Vector, cross, dot,
     sector::Address,
@@ -313,8 +314,8 @@ pub fn validate_structure(
     if !footprint.valid() || !max_slope_ratio.is_finite() || max_slope_ratio <= 0.0 {
         return Err(PlacementError::InvalidGeometry);
     }
-    let samples = structure_samples(pose, footprint);
     if let Some(surf) = surface {
+        let samples = structure_samples(pose, footprint);
         let mut lo = f64::INFINITY;
         let mut hi = f64::NEG_INFINITY;
         for &p in &samples {
@@ -347,12 +348,7 @@ pub fn validate_structure(
             (_, Footprint::Circle { radius }) => {
                 disc_hits_structure(other.pose, radius + 0.25, candidate)
             }
-            _ => {
-                samples.iter().any(|&p| disc_hits_structure(p, 0.25, other))
-                    || structure_samples(other.pose, other.footprint)
-                        .iter()
-                        .any(|&p| disc_hits_structure(p, 0.25, candidate))
-            }
+            _ => foundation::boxes_overlap(candidate, other, 0.25),
         };
         if occupied {
             return Err(PlacementError::Occupied);
@@ -616,8 +612,22 @@ pub fn run_audit(radius: f64, seed: u32) -> Option<[u32; 8]> {
     let building_sector_count = structure_sectors(building).len() as u32;
 
     // Verify overlapping placement on the same body fails, while identical coordinates on Moon succeed.
-    let overlap_rejected =
-        validate_structure(body, None, edge_pose, footprint, &[building], &[road], 0.25)
+    // These long foundations intersect between the old terrain samples.
+    let hall = Footprint::OrientedBox {
+        half_width: 1.,
+        half_length: 50.,
+    };
+    let first = Structure {
+        id: 11,
+        pose: north_pole.advance(-1.5625)?,
+        footprint: hall,
+    };
+    let crossing = north_pole
+        .turn(std::f64::consts::FRAC_PI_2)?
+        .advance(-1.5625)?;
+    let overlap_rejected = validate_structure(body, None, crossing, hall, &[first], &[], 0.25)
+        == Err(PlacementError::Occupied)
+        && validate_structure(body, None, edge_pose, footprint, &[building], &[road], 0.25)
             == Err(PlacementError::Occupied);
     let moon_edge = moon.pose([1., 1., 0.], [0., 0., 1.])?.turn(0.37)?;
     let moon_isolated =
