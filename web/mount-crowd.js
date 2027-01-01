@@ -25,7 +25,32 @@ export function mountCrowd(scene){
 }
 
 export function forestCrowd(scene,cacheFixed=false){
-  return batches(scene,true,cacheFixed)
+  const normal=batches(scene,true,cacheFixed)
+  if(!cacheFixed)return normal
+  let overview
+  function invalidate(){
+    normal.invalidate()
+    overview?.dispose()
+    overview=undefined
+  }
+  function prepare(roots,camera){
+    // At this altitude no cell can enter the 64 m detail band.
+    if(roots.length>=1024&&camera.position.y>128&&roots[0].parent?.name==='resource-cell'){
+      if(!overview){
+        normal.prepare([],camera)
+        overview=overviewBatches(scene,roots)
+      }
+      overview.prepare(camera)
+    }else{
+      if(overview)invalidate()
+      normal.prepare(roots,camera)
+    }
+  }
+  function restore(){
+    if(overview)overview.restore()
+    else normal.restore()
+  }
+  return {prepare,restore,invalidate}
 }
 
 function batches(scene,forest,cacheFixed){
@@ -183,4 +208,82 @@ export function fixResourcePose(node){
     part.matrixAutoUpdate=false
     part.matrixWorldAutoUpdate=false
   })
+}
+
+// Group fixed parts once per resource layout. During a pan only copy the
+// visible transforms. Each group's original sphere bounds every subset.
+function overviewBatches(scene,roots){
+  const cells=new Map(),groups=new Map(),hidden=[]
+  const view=new T.Frustum(),projection=new T.Matrix4(),previous=new T.Matrix4()
+  for(const root of roots){
+    const cell=root.parent
+    if(!root.visible||cell?.name!=='resource-cell'||cell.parent!==scene)continue
+    let row=cells.get(cell)
+    if(!row)cells.set(cell,row={whole:true,visible:false,inside:false})
+    for(const part of root.children){
+      if(!part.visible)continue
+      if(!part.isMesh||!['trunk','crown','outcrop'].includes(part.name)){
+        row.whole=false
+        continue
+      }
+      const key=part.geometry.id+':'+part.material.id
+      let group=groups.get(key)
+      if(!group)groups.set(key,group={parts:[],rows:[]})
+      group.rows.push(row)
+      group.parts.push(part)
+    }
+  }
+  for(const group of groups.values()){
+    const first=group.parts[0]
+    const mesh=group.mesh=new T.InstancedMesh(first.geometry,first.material,group.parts.length)
+    mesh.name=first.name==='outcrop'?'mineral-outcrop':'forest-'+first.name
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    for(const [i,part] of group.parts.entries())mesh.setMatrixAt(i,part.matrixWorld)
+    mesh.computeBoundingSphere()
+    group.source=mesh.instanceMatrix.array.slice()
+    scene.add(mesh)
+  }
+  function prepare(camera){
+    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    if(!projection.equals(previous)){
+      previous.copy(projection)
+      view.setFromProjectionMatrix(projection)
+      hidden.length=0
+      const pass={}
+      for(const [cell,row] of cells){
+        row.visible=cell.visible
+        row.inside=cell.visible&&entirelyInside(cell,view,pass)
+        if(row.inside&&row.whole)hidden.push(cell)
+      }
+      // Preserve source order even when adjacent resources belong to
+      // different cells. Keep the matrix copies contiguous within a group.
+      for(const {mesh,source,rows,parts} of groups.values()){
+        const dst=mesh.instanceMatrix.array
+        let count=0
+        for(let i=0;i<rows.length;i++){
+          const row=rows[i]
+          if(!row.visible||!row.inside&&!view.intersectsObject(parts[i]))continue
+          if(!row.inside||!row.whole)hidden.push(parts[i])
+          const start=16*count++,offset=16*i
+          for(let j=0;j<16;j++)dst[start+j]=source[offset+j]
+        }
+        mesh.count=count
+        mesh.instanceMatrix.needsUpdate=true
+      }
+    }
+    for(const node of hidden)node.visible=false
+    for(const {mesh} of groups.values())mesh.visible=mesh.count>0
+  }
+  function restore(){
+    for(const node of hidden)node.visible=true
+    for(const {mesh} of groups.values())mesh.visible=false
+  }
+  function dispose(){
+    for(const {mesh} of groups.values()){
+      mesh.removeFromParent()
+      mesh.dispose()
+    }
+  }
+  return {prepare,restore,dispose}
 }

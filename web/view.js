@@ -197,7 +197,7 @@ export async function view(canvas,map,onRecovered,measure){
     let i=0
     bar.quaternion.copy(camera.quaternion)
     const scale=distance*.021
-    for(const e of game.entities){
+    for(const e of animated){
       if(i+2>health.instanceMatrix.count)break
       if(e.owner<0||e.remembered||(!selected.includes(e.id)&&e.hp>=e.maxHp))continue
       const node=nodes.get(e.id)
@@ -467,16 +467,27 @@ export async function view(canvas,map,onRecovered,measure){
         (isShoreBuilding(e.type)||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
       for(const prop of moored)prop.visible=!occupied
     }
-    forest.invalidate()
-    resources.length=animated.length=actors.length=0
-    const live=new Set()
+    // Keep an identical resource sequence across live snapshots. New
+    // models, fog changes, selection rings and removals invalidate batches.
+    let resourceCount=0,resourcesChanged=false
+    animated.length=actors.length=0
     const {byId}=catalogue(game.settings.profile)
     for(const e of state.entities){
-      live.add(e.id)
       const old=nodes.get(e.id),level=modelLevel(e)
+      const resource=e.type==='tree'||minerals.has(e.type)
+      const moved=resource&&old&&(old.position.x!==e.x||old.position.z!==e.z)
+      const rebuild=moved||needsModelRebuild(old,e,level)
+      if(resource&&!rebuild){
+        const ring=old.children.at(-1),selected=ids.includes(e.id)
+        if(resources[resourceCount]!==old||ring.visible!==selected)resourcesChanged=true
+        resources[resourceCount++]=old
+        ring.visible=selected
+        old.userData.hp=e.hp
+        continue
+      }
       const epoch=epochModelTypes.has(e.type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
       const heritage=(e.type==='villager'||e.type==='soldier'||specialist(e.type))?wardrobe(state.players?.[e.owner]?.civilization):0
-      if(needsModelRebuild(old,e,level)||e.type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
+      if(rebuild||e.type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
         const animal=e.type==='deer'||e.type==='carcass'
         const node=animal?deer(e.type==='carcass'):
           specialModel(e,colors[e.owner],epoch??3,state.aviation,state.submarines)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
@@ -518,16 +529,17 @@ export async function view(canvas,map,onRecovered,measure){
         if(e.arena||e.housing||e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university'||e.type==='granary'||e.type==='farm')mark.scale.setScalar(footprint(e))
         if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
         node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
-        if(e.type==='tree'||minerals.has(e.type)){
+        if(resource){
           fixResourcePose(node)
           if(width>=448)cells.add(node)
         }
         if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
       }
       const node=nodes.get(e.id)
-      // Fixed deposits only need indexing when the snapshot changes.
-      if(e.type==='tree'||minerals.has(e.type))resources.push(node)
-      else{
+      if(resource){
+        resourcesChanged=true
+        resources[resourceCount++]=node
+      }else{
         animated.push(e)
         actors.push(node)
       }
@@ -635,7 +647,12 @@ export async function view(canvas,map,onRecovered,measure){
         node.children[1].visible=!e.buildLeft
       }
     }
-    for(const [id,n] of nodes)if(!live.has(id)){
+    if(resourcesChanged||resources.length!==resourceCount)forest.invalidate()
+    resources.length=resourceCount
+    // Every entity now has a node. With unique server IDs, only a larger
+    // map can contain vanished contacts, even after simultaneous additions.
+    const live=nodes.size>state.entities.length?new Set(state.entities.map(e=>e.id)):null
+    if(live)for(const [id,n] of nodes)if(!live.has(id)){
       const {type,planned,buildLeft,hp,owner}=n.userData
       let fallen=false
       if(figureTypes.has(type)&&hp>0&&continuous&&!state.players?.[owner]?.resigned){

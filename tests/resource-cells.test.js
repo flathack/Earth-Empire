@@ -184,3 +184,38 @@ test('stationary traversal skips only fully batched cells and restores them for 
   crowd.invalidate()
   frame(false,4)
 })
+
+test('large overview reuses world transforms across pans, selection, harvest and zoom',()=>{
+  const {scene,cells,add}=setup(),crowd=forestCrowd(scene,true)
+  const roots=Array.from({length:1025},(_,i)=>add(i))
+  const camera=new T.OrthographicCamera(-32,32,32,-32,.1,500)
+  camera.up.set(0,0,-1)
+  function frame(x,y=220){
+    camera.position.set(x,y,0)
+    camera.lookAt(x,0,0)
+    camera.updateMatrixWorld()
+    cells.prepare(camera)
+    crowd.prepare(roots,camera)
+    const batch=scene.getObjectByName('mineral-outcrop')
+    const positions=Array.from({length:batch.count},(_,i)=>batch.instanceMatrix.array[i*16+12])
+    assert.deepEqual(positions,roots.filter(n=>Math.abs(n.position.x-x)<=32).map(n=>n.position.x))
+    for(const n of roots)if(n.children[1].visible)assert.ok(n.parent.visible)
+    crowd.restore()
+    cells.restore()
+    assert.ok(roots.every(n=>n.parent.visible&&n.children[0].visible))
+    return batch
+  }
+  const first=frame(48)
+  const version=first.instanceMatrix.version
+  assert.equal(frame(48).instanceMatrix.version,version)
+  assert.equal(frame(724),first)
+  assert.ok(first.instanceMatrix.version>version)
+  roots[720].children[1].visible=true
+  crowd.invalidate()
+  assert.notEqual(frame(724),first)
+  cells.remove(roots.splice(716,1)[0])
+  crowd.invalidate()
+  const changed=frame(724)
+  assert.notEqual(frame(724,50),changed)
+  assert.equal(scene.children.filter(n=>n.name==='mineral-outcrop').length,1)
+})

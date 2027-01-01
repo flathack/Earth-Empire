@@ -1,0 +1,67 @@
+# Laufende Weltpartien in Full HD
+
+[Issue #483](https://github.com/flathack/Earth-Empire/issues/483) ergänzt den [Test mit angehaltener Simulation](grosskarten.md#ruhende-gesamtansicht-auf-welt). Zwei getrennte Browserkontexte verbinden sich mit demselben Rust-Server in Docker. Der Gastgeber beobachtet die gesamte Mittelmeerkarte mit 3.072 m Seitenlänge. Der zweite Browser erforscht die Handaxt mit normalem Kriegsnebel und verbindet sich nach der Messung erneut. Ein Computer spielt mit. Die Messwerte stammen vom Beobachter.
+
+## Nachmessen
+
+Nach dem Start des Docker-Servers die Adresse in `EARTH_URL` setzen. Der Test verwendet Playwright aus den Projektabhängigkeiten. Die Instrumentierung läuft nur im Testbrowser. Für die Standbilder zusätzlich den WASM-Kern über `npm run build:kernel` erstellen.
+
+```sh
+for seed in 42 7 2; do
+  MAP_SEED=$seed GPU=1 WORLD_RUN=vergleich node tests/world-live.mjs
+  FOREST_SIZE=9 FOREST_SEED=$seed FOREST_RUN=vergleich-$seed \
+    FOREST_MEMORY=1 FOREST_CHECK=1 FOREST_PAN=1 GPU=1 node tests/forest-large-live.mjs
+done
+```
+
+Die Live-Messung umfasst nach je 20 Aufwärmbildern fünf Sekunden mit ruhender Kamera und fünf Sekunden mit Schwenks über 1.290 m. Die Zeit zwischen zwei gerenderten Bildern schließt die Zustandsübernahme ein. Die Phasenzeiten messen CPU-Zeit an der Browseroberfläche einschließlich Wartezeiten. Die Zeichenphase beginnt nach der Gruppierung und endet mit der Rückkehr aus dem Renderaufruf. Die GPU kann danach noch beschäftigt sein. Die Takte der Browser werden nacheinander abgefragt. Ein einzelner Takt Unterschied kann durch den Abfragezeitpunkt entstehen.
+
+## Änderungen
+
+- Bei gleicher Reihenfolge und Identität der Rohstoffmodelle kann der Client die Zeichengruppen zwischen Servermeldungen behalten. Abbau, Sichtwechsel mit neuen oder entfernten Objekten, Auswahl und Änderungen der Baumtransparenz verwerfen die Gruppen.
+- Ab 1.024 Rohstoffen in Kartenzellen und über 128 m Kamerahöhe hält der Client die Weltmatrizen je Modell und Material in zusammenhängenden Puffern. Die Kamera liegt dann außerhalb des Nahbereichs der Bäume. Beim Schwenken kopiert der Client nur sichtbare Positionen. Eine teilweise sichtbare Zelle behält die Prüfung jedes Einzelteils. Ein sichtbarer Auswahlring verhindert das Ausblenden der gesamten Zelle.
+- Für den Wechsel zurück zu den Nahmodellen gibt der Client die Instanzen der Übersicht frei. Der [Regressionstest](../tests/resource-cells.test.js) prüft Positionslisten über mehrere Schwenks, Abbau, Auswahl und Zoom.
+
+## Messung
+
+Ryzen 7 7800X3D, RTX 5070 Ti, Chromium 161 Vulkan, 1.920 × 1.080. Vorher ist der Stand `73c24d4`. Die Hintergrundlast schwankte. Jeder Wert beschreibt einen einzelnen Durchlauf. Die Speicherwerte nach der Speicherbereinigung umfassen JavaScript-Heap und externe Puffer in MiB. GPU-Speicher ist darin nicht enthalten.
+
+Jeweils vorher → nachher. Die Bildzeit ist in Millisekunden angegeben.
+
+| Startwert und Kamera | FPS | Bildzeit p50 | Bildzeit p95 | Heap | Puffer | Spieltakte im Fenster |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 Übersicht | 41,3 → 60,1 | 15,7 → 17,3 | 59,7 → 27,5 | 167,36 → 167,28 | 77,4 → 79,09 | 46 → 52 |
+| 42 Schwenk | 21,7 → 58 | 41,8 → 16,9 | 73,9 → 30,6 | 167,3 → 167,85 | 81,45 → 79,72 | 19 → 51 |
+| 7 Übersicht | 42,8 → 60,1 | 15,1 → 17,4 | 57 → 27,5 | 166,64 → 165,8 | 76,88 → 78,51 | 51 → 52 |
+| 7 Schwenk | 23,6 → 59,8 | 40,1 → 17 | 65,6 → 29,4 | 166,38 → 166,45 | 77 → 78,52 | 21 → 50 |
+| 2 Übersicht | 42,8 → 59,9 | 15 → 17,4 | 57,9 → 29,4 | 167,56 → 168,07 | 80,87 → 79,11 | 49 → 53 |
+| 2 Schwenk | 23,2 → 58,4 | 41,7 → 17,1 | 70,4 → 29,3 | 167,94 → 167,66 | 77,48 → 79,11 | 20 → 50 |
+
+Phasen im selben Lauf in Millisekunden, jeweils Median / 95. Perzentil. Die Zustandsübernahme misst den Szenenabgleich pro eingegangener Meldung. Die übrigen Spalten gelten pro Bild.
+
+| Kamera | Stand | Zustandsübernahme | Verdeckung | Zellensicht | Gruppierung | Zeichnen |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 42 Übersicht | vorher | 13,9 / 15,4 | 3,4 / 4,4 | 0,5 / 0,8 | 0,1 / 10,2 | 1,7 / 13,9 |
+| 42 Übersicht | nachher | 7 / 7,6 | 2,4 / 3,2 | 0,3 / 0,4 | 0 / 0,1 | 1 / 1,4 |
+| 42 Schwenk | vorher | 13,3 / 22 | 3,5 / 4,5 | 0,6 / 0,8 | 19 / 24,6 | 12,8 / 15,7 |
+| 42 Schwenk | nachher | 6,9 / 7,9 | 2,7 / 3,5 | 0,3 / 0,5 | 1,4 / 1,8 | 1,2 / 1,7 |
+| 7 Übersicht | vorher | 12,5 / 14,8 | 2,9 / 3,6 | 0,5 / 0,8 | 0,1 / 9,6 | 1,6 / 13,3 |
+| 7 Übersicht | nachher | 7,3 / 8 | 2,2 / 3,1 | 0,3 / 0,5 | 0 / 0,1 | 1 / 1,3 |
+| 7 Schwenk | vorher | 11,5 / 13,4 | 3,1 / 4 | 0,6 / 0,8 | 18,5 / 23,5 | 11,4 / 15,3 |
+| 7 Schwenk | nachher | 7,2 / 7,9 | 2,6 / 3,7 | 0,3 / 0,5 | 1,3 / 1,7 | 1,2 / 1,6 |
+| 2 Übersicht | vorher | 13,1 / 15,4 | 3,1 / 4,6 | 0,5 / 0,7 | 0,1 / 10 | 1,5 / 12,5 |
+| 2 Übersicht | nachher | 7,3 / 8 | 2,4 / 3,3 | 0,3 / 0,6 | 0 / 0,1 | 1 / 1,3 |
+| 2 Schwenk | vorher | 13 / 15,2 | 3,1 / 4,4 | 0,5 / 0,7 | 18,7 / 24,9 | 11,1 / 14,7 |
+| 2 Schwenk | nachher | 7,5 / 9,1 | 2,4 / 3,4 | 0,3 / 0,5 | 1,3 / 1,6 | 1,1 / 1,5 |
+
+## Bildvergleich und Grenzen
+
+Die Bilder stammen aus demselben angehaltenen Spielzustand pro Startwert, damit die KI den Vergleich nicht verfälscht. Die drei Nahansichten waren bytegleich. Die Übersichten unterscheiden sich geringfügig. Die letzte Spalte zeigt die mittlere absolute Farbabweichung der JPEGs relativ zum vollen Wertebereich. Der Browser prüft zusätzlich jede sichtbare Ressource gegen die einzeln ermittelte Sichtmenge, den Auswahlring, Abbau und Wiedererscheinen.
+
+| Startwert | Vergleich in Full HD | Bäume im Bild | Vorkommen | Abweichung |
+| --- | --- | ---: | ---: | ---: |
+| 42 | [Vorher](bilder/welt-42-vorher.jpg) · [Nachher](bilder/welt-42-nachher.jpg) | 15.751 | 5.860 | 0,0804 % |
+| 7 | [Vorher](bilder/welt-7-vorher.jpg) · [Nachher](bilder/welt-7-nachher.jpg) | 16.131 | 5.914 | 0,0078 % |
+| 2 | [Vorher](bilder/welt-2-vorher.jpg) · [Nachher](bilder/welt-2-nachher.jpg) | 16.146 | 5.867 | 0,1049 % |
+
+Bei angehaltener Simulation erreichten alle drei Schwenks 60,3 FPS. Im laufenden Spiel blieben die Browser am Ende der Schwenks höchstens einen Takt auseinander. 58,0 bis 59,8 FPS und Bildzeiten am 95. Perzentil bis 30,6 ms lassen noch Spielraum bei der Übernahme neuer Zustände. Die Messung belegt keine dauerhaften 60 FPS bei laufender Simulation.
