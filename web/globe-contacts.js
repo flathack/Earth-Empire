@@ -9,7 +9,7 @@ export function globeContacts(layer,sphere,camera,models){
   const marks=new Map(),point=new Vector3()
   const flag=document.createElement('i')
   flag.id='rallyFlag'
-  let act,radius,rally
+  let act,radius,rally,selectBox,bodyId,preview
   function update(){
     const width=layer.clientWidth,height=layer.clientHeight
     const metres=(camera.position.z-1)*radius*2*Math.tan(camera.fov*Math.PI/360)
@@ -47,8 +47,11 @@ export function globeContacts(layer,sphere,camera,models){
       }
     }
     models.update(marks,metres)
+    preview?.()
   }
-  function sync(frame,body,id,kinds,colors,onPick,extra){
+  function sync(frame,body,id,kinds,colors,onPick,extra,onBox){
+    selectBox=onBox
+    bodyId=body.id
     act=onPick
     rally=frame.entities.find(row=>row.id===id)?.order?.Rally?.target_up
     if(rally&&!flag.parentNode)layer.append(flag)
@@ -100,12 +103,67 @@ export function globeContacts(layer,sphere,camera,models){
     }
     act?.(up,forward,best??models.pick(ray),extend)
   }
+  function beginBox(start){
+    if(!selectBox)return null
+    const box=document.createElement('i'),origin=bodyId
+    box.className='selectionBox'
+    const count=document.createElement('b')
+    box.append(count)
+    const highlighted=new Set()
+    let left,top,width,height
+    function cancel(){
+      for(const node of highlighted)node.classList.remove('inBox')
+      highlighted.clear()
+      box.remove()
+      preview=null
+    }
+    function refresh(){
+      if(origin!==bodyId||!selectBox)return cancel()
+      const rows=[]
+      for(const {node,row,x,y} of marks.values()){
+        if(!node.hidden&&x>=left&&x<=left+width&&y>=top&&y<=top+height)rows.push(row)
+      }
+      const {units,total}=selectBox(rows,false)
+      const targets=new Set(units.map(row=>marks.get(row.id).node))
+      for(const node of highlighted)if(!targets.has(node)){
+        node.classList.remove('inBox')
+        highlighted.delete(node)
+      }
+      for(const node of targets)if(!highlighted.has(node)){
+        node.classList.add('inBox')
+        highlighted.add(node)
+      }
+      const label=units.length+(total>units.length?' / '+total:'')
+      if(count.textContent!==label)count.textContent=label
+      return rows
+    }
+    function move(end,finish=false){
+      const rect=layer.getBoundingClientRect()
+      left=Math.min(start.x,end.x)-rect.left
+      top=Math.min(start.y,end.y)-rect.top
+      width=Math.abs(start.x-end.x)
+      height=Math.abs(start.y-end.y)
+      if(!finish){
+        Object.assign(box.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'})
+        if(!box.parentNode)layer.append(box)
+        preview=refresh
+        refresh()
+        return
+      }
+      const rows=refresh()
+      cancel()
+      if(rows)selectBox(rows,true)
+    }
+    return {move,cancel}
+  }
   function clear(){
+    selectBox=null
+    preview?.()
     marks.clear()
     models.clear()
     layer.replaceChildren()
     act=null
     rally=null
   }
-  return {sync,update,pick,clear}
+  return {sync,update,pick,beginBox,clear}
 }

@@ -1,3 +1,4 @@
+import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {launch} from '../tools/bench/launch.js'
 
@@ -11,8 +12,8 @@ async function client(url){
   page.on('pageerror',e=>errors.push(e.message))
   page.on('websocket',ws=>{
     ws.on('framesent',({payload})=>{
-      const group=JSON.parse(payload).MoveGroup
-      if(group)orders.push(group)
+      const command=JSON.parse(payload)
+      if(!command.v&&!command.SetCamera)orders.push(command)
     })
   })
   await page.addInitScript(()=>{
@@ -40,7 +41,42 @@ try{
   for(const page of [a,b])await page.locator(selected).first().waitFor()
 
   const first='#groups button:first-child'
-  await a.click('#squad')
+  const expected=await a.locator('#contacts .ally:is([data-kind=Villager],[data-kind=Soldier]):visible')
+    .evaluateAll(nodes=>nodes.map(n=>n.dataset.contact))
+  const world=await a.locator('#world').boundingBox()
+  const point=(x,y)=>[world.x+x*world.width,world.y+y*world.height]
+  const start=point(.18,.18),end=point(.82,.82)
+  const drag=async(from,to,cancel=false,capture=false)=>{
+    await a.keyboard.down('Shift')
+    await a.mouse.move(...from)
+    await a.mouse.down()
+    await a.mouse.move(...to)
+    await a.locator('.selectionBox').waitFor()
+    if(capture){
+      assert.equal(await a.locator('.selectionBox b').textContent(),String(expected.length))
+      assert.equal(await a.locator('.inBox').count(),expected.length)
+    }
+    if(capture&&process.env.GPU){
+      await mkdir('build/planet-atlas',{recursive:true})
+      await a.screenshot({path:'build/planet-atlas/box-select.jpg'})
+    }
+    if(cancel)await a.keyboard.press('Escape')
+    await a.mouse.up()
+    await a.keyboard.up('Shift')
+    assert.equal(await a.locator('.selectionBox,.inBox').count(),0)
+  }
+  const picked=()=>a.locator(selected).evaluateAll(nodes=>nodes.map(n=>n.dataset.contact))
+  await drag(start,end,false,true)
+  assert.deepEqual(await picked(),expected)
+  assert.equal(await b.locator(selected).count(),1)
+  await drag(point(.1,.1),point(.17,.17))
+  assert.deepEqual(await picked(),expected)
+  await drag(start,point(.25,.25),true)
+  assert.deepEqual(await picked(),expected)
+  await a.keyboard.press('Escape')
+  assert.equal(await a.locator(selected).count(),1)
+  await drag(end,start)
+  assert.deepEqual(await picked(),expected)
   await a.selectOption('#action','Box')
   const ids=await a.locator(selected).evaluateAll(nodes=>nodes.map(n=>n.dataset.contact))
   assert.ok(ids.length>=2)

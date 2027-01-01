@@ -171,6 +171,22 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
         render()
       }
     }
+    function selectBox(rows,commit){
+      const units=rows.filter(row=>row.owner===config.seat&&mobile(row)).sort((a,b)=>a.id-b.id)
+      if(!commit)return {units:units.slice(0,config.formationLimit),total:units.length}
+      if(finished||!units.length)return
+      watching=null
+      selected=units[0].id
+      extra.clear()
+      for(const row of units.slice(1,config.formationLimit))extra.add(row.id)
+      $('unit').value=selected
+      $('notice').textContent=units.length>config.formationLimit?
+        t('Gruppenlimit erreicht.','Group limit reached.'):''
+      if(picking)aimRally(false)
+      centreOn(units[0],false)
+      choices()
+      render()
+    }
     function groupSelection(row){
       if(!config.formationLimit||!mobile(row)||!mobile(current()))return
       if(row.id===selected){
@@ -472,7 +488,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVisio
       updateBoarding()
       const vision=remember(frame.entities,body,frame.explored)
       showVision(vision)
-      contacts.sync(frame,body,selected,labels,resources,globePick,extra)
+      contacts.sync(frame,body,selected,labels,resources,globePick,extra,config.formationLimit&&!finished?selectBox:null)
       ctx.putImageData(ground,0,0)
       shade(ctx,vision,centre,project,scale)
       const point=e?.order?.Rally?.target_up

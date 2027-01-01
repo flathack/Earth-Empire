@@ -339,7 +339,7 @@ function pick(x,y,extend=false){
   draw()
 }
 const pointers=new Map()
-let click
+let click,box
 function zoom(scale){
   if(id===undefined)return
   camera.position.z=$('match').hidden?T.MathUtils.clamp(camera.position.z*scale,1.26,5):
@@ -355,6 +355,8 @@ canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
   click=pointers.size===1?pointers.get(e.pointerId).clone():null
+  box?.cancel()
+  box=click&&e.button===0&&e.shiftKey?contacts.beginBox(click):null
 }
 canvas.onpointermove=e=>{
   const last=pointers.get(e.pointerId)
@@ -364,6 +366,8 @@ canvas.onpointermove=e=>{
   if(pointers.size===2){
     const other=[...pointers.values()].find(p=>p!==last)
     zoom(last.distanceTo(other)/Math.max(1,now.distanceTo(other)))
+  }else if(!click&&box){
+    box.move(now)
   }else if(!click){
     const factor=(camera.position.z-1)/canvas.clientHeight
     rotate((now.x-last.x)*factor,(now.y-last.y)*factor)
@@ -371,11 +375,29 @@ canvas.onpointermove=e=>{
   last.copy(now)
 }
 canvas.onpointerup=e=>{
-  if(click)pick(e.clientX,e.clientY,e.shiftKey)
+  if(!pointers.has(e.pointerId))return
+  const end=new T.Vector2(e.clientX,e.clientY)
+  if(box&&(!click||click.distanceTo(end)>4))box.move(end,true)
+  else if(click)pick(e.clientX,e.clientY,e.shiftKey)
+  box=null
   pointers.delete(e.pointerId)
   click=null
 }
-canvas.onpointercancel=e=>{pointers.delete(e.pointerId);click=null}
+function cancelGesture(){
+  box?.cancel()
+  box=click=null
+  pointers.clear()
+}
+canvas.onpointercancel=cancelGesture
+canvas.onlostpointercapture=e=>{if(pointers.has(e.pointerId))cancelGesture()}
+window.addEventListener('blur',cancelGesture)
+window.addEventListener('keydown',e=>{
+  if(box&&e.key==='Escape'){
+    cancelGesture()
+    e.preventDefault()
+    e.stopPropagation()
+  }
+},true)
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(.001*e.deltaY))}
 canvas.onkeydown=e=>{
   const step=Math.min(.12,(camera.position.z-1)*.12)
@@ -412,8 +434,8 @@ setupMatch({t,names,joinKey,matchRoom,hosting,contacts,showVision(state){if(visi
     new T.Vector3().crossVectors(north,up),north,up)).invert()
   camera.position.z=closeZoom(metres)
   $('globeTools').hidden=false
-  $('hint').textContent=t('Klicken zum Auswählen oder Befehlen · Ziehen zum Drehen · Mausrad zum Zoomen',
-    'Click to select or give orders · Drag to rotate · Scroll to zoom')
+  $('hint').textContent=t('Umschalt + Ziehen zum Auswählen · Ziehen zum Drehen · Mausrad zum Zoomen',
+    'Shift + drag to select · Drag to rotate · Scroll to zoom')
   resize()
 }})
 
