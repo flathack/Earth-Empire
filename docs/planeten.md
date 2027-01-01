@@ -49,6 +49,16 @@ Die Karte zeigt eine lokale Draufsicht auf das geprüfte trockene Startgebiet. D
 - **Zugang** – Eine Flächensuche prüft nach jedem Bau, dass der erste Bürger alle neu geplanten Eingänge erreichen kann. Dafür müssen ganze Meterquadrate einschließlich 35 cm Körperradius frei sein. Sehr enge Wege können dadurch abgelehnt werden. Die Prüfung deckt statische Hindernisse ab. Bei der Bauprüfung gelten andere bewegliche Einheiten als ausweichfähig. Die tatsächliche Laufroute beim Holztransport hält Abstand zu den wartenden Bürgern und Soldaten. Für den Holztransport berechnet der Server eigene Wege zwischen den Hindernissen.
 - **Abnahme** – Bei Startwert 42 und Radien von 2.048, 4.096 und 12.000 m wurden jeweils acht Plätze geprüft. Jeder behielt eine freie mindestens sechs Meter breite Trasse zwischen den Häuserreihen. Auf jedem Platz wurden 16 Wohnhäuser und ein Flugplatz angenommen. Die [Testserie](../crates/earth-sim/examples/district.rs) ergab in Rust, Browser und Server 408 Annahmen und 381 Ablehnungen. Die beiden Bilder zeigen zusätzlich ein einzeln platziertes Wohnhaus auf Platz 1 bei 12.000 m Radius. Die Tests belegen keine allgemeine Platzgarantie für jeden Startwert.
 
+## Freie Bewegung im Lager
+
+Wähle im Bauplan **Nahansicht** und klicke auf einen Bürger. Ein Rechtsklick auf freien Boden innerhalb von 19 m um das Zentrum schickt ihn genau an diese Stelle. In der 3D-Ansicht funktioniert derselbe Befehl. Die Entfernungsgrenze bezieht sich auf das Lagerzentrum, unabhängig vom Standort des Bürgers. Der türkise Ring markiert das Ziel, der gelbe Ring die Auswahl. Die anderen Bürger führen ihre Aufträge weiter aus.
+
+**Anhalten** beendet den Weg sofort. Der Bürger behält bereits geschlagenes Holz. Wähle **Abliefern und stoppen**, um es zum Stadtzentrum zu bringen. Ein neuer Rechtsklick auf einen Baum startet wieder die Ernte. Ziele auf Hindernissen lehnt der Server ab und erhält dabei den alten Auftrag. Bei einem neuen Fundament berechnet er den Weg erneut. Ist das Ziel jetzt versperrt, wird der Ring rot. Wähle einen anderen Punkt oder nach Freigabe des Wegs **Erneut versuchen**.
+
+Für den Server ist `{"id":0,"seat":0,"worker":3,"walk":[-4.25,-8.5]}` ein Befehl für Bürger 2 auf Platz 1 des Heimatplaneten. Das Ziel steht während des Laufs in `workers[1].walk`, die Phase lautet `Walking`. Ein Stopp verwendet wie die Holzernte `"tree":"stop"`. Nur die Besitzerverbindung darf einen Auftrag erteilen.
+
+[Zielmarkierung im Spiel](bilder/laufziel-510.jpg) · Der [Browsertest](../tests/district-walk.mjs) prüft kreuzende Wege, Stopp, erneute Auswahl und eine parallele Lieferung mit zwei Profilen. Mit `GPU=1` prüft er zusätzlich den Rechtsklick auf das Gelände in 3D. Die [Rust-Tests](../crates/earth-sim/src/globe/district/logging.rs) prüfen auch den Körperabstand auf einem Mond, Ladung, neue Fundamente und den Rückruf bei besetztem Startplatz.
+
 ## Holztransport
 
 Klicke im Bauplan oder in der 3D-Ansicht auf einen Bürger oder wähle ihn in der Liste. Mit **Holz sammeln** schickst du ihn zum Wald. Wiederhole das für alle vier Bürger. Ein Rechtsklick auf einen Baum gibt dem ausgewählten Bürger ein bestimmtes Ziel. In der Liste siehst du, wer gerade arbeitet oder zurückläuft. Die Anzeige trennt persönliche Ladung, gemeinsames Lager und Restholz im Baum.
@@ -91,6 +101,7 @@ Im Planetenatlas **Startplätze erkunden → Baufläche planen → 3D-Ansicht** 
 | Ziehen mit links, Mausrad | Ansicht drehen, neigen und zoomen |
 | Mittlere Maustaste ziehen | Blickpunkt verschieben |
 | **G** | Baumgruppe von oben ansehen |
+| Rechtsklick auf freien Boden unter 19 m vom Zentrum | Ausgewählten Bürger zum Ziel schicken |
 | Rechtsklick auf einen Baum | Ernteauftrag für den ausgewählten Bürger erteilen |
 | **F** oder **Bürger folgen** | Bürger bei Lauf, Arbeit mit der Axt und Rückweg mit Holz begleiten |
 | **Pos1** oder **Übersicht** | Ausgangskamera wiederherstellen |
@@ -135,7 +146,7 @@ Das sind Bildintervalle der kleinen Siedlung am 60-Hz-Limit. Sie messen weder di
 | [Südpol](http://127.0.0.1:8080/planet.html?seed=22&body=1&radius=384&seats=8) | 3 | Nach Süden | 94,09 m |
 | [Würfelkante](http://127.0.0.1:8080/planet.html?seed=0&body=1&radius=384&seats=8) | 3 | Nach Süden | 83 m |
 
-Ein Rechtsklick auf freien Boden wählt ein eigenes Ziel in 19 bis 100 m Entfernung vom Zentrum. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
+Für Bürger 1 startet ein Rechtsklick auf freien Boden in 19 bis 100 m Entfernung vom Zentrum die Erkundung, wenn alle vier bereit sind und Bürger 1 keine Ladung trägt. Der Bürger läuft zunächst um die Hindernisse im Lager zu einem Punkt 18 m vom Zentrum entfernt. Von dort transportiert der Server die Laufrichtung mit jedem Schritt entlang der Kugel. Er prüft den nächsten Schritt innerhalb des Sichtradius und kehrt bei Küsten oder Hindernissen um. Während der Erkundung ruhen Bau und Holzaufträge. Die Erkundung endet am 18-m-Punkt. Danach kann der Bürger wieder Holz sammeln. Für einen Marsch ohne automatische Rückkehr wähle stattdessen [Fernziel](#fernziel-und-rückruf).
 
 [Aufnahme am Nordpol](bilder/patrouille-nord.jpg) · [Aufnahme am Südpol](bilder/patrouille-sued.jpg) · [Zuschaueransicht auf dem Rückweg](bilder/patrouille-kante.jpg)
 
@@ -147,7 +158,7 @@ Mit gesetzter `EARTH_URL` startet `GPU=1 node tests/district-patrol.mjs` die Nor
 
 1. Wähle **Fernziel**. Die türkisfarbene Markierung zeigt, wo der Bürger beim Öffnen der Karte stand. Drehe den Globus und klicke auf Land. Mit **Abbrechen** bleibt der aktuelle Auftrag erhalten.
 2. Die Kamera folgt dem Bürger. Die Anzeige nennt Restweg, zurückgelegte Entfernung und Sektor. Wähle unterwegs erneut **Fernziel**, um die Richtung zu ändern. Bei einem abgelehnten Ziel bleibt die bisherige Route erhalten.
-3. Am Ziel bleibt der Bürger stehen. **Zurückrufen** führt ihn vom Ziel oder während des Marsches zu seinem Ausgangsplatz im Lager. Anschließend ist **Holz sammeln** wieder verfügbar. Der Zuschauer sieht den Weg und kann keine Befehle erteilen.
+3. Am Ziel bleibt der Bürger stehen. **Zurückrufen** führt ihn vom Ziel oder während des Marsches zu seinem Ausgangsplatz im Lager. Ist dieser belegt, prüft der Server die anderen drei Startplätze in Reihenfolge. Anschließend ist **Holz sammeln** wieder verfügbar. Der Zuschauer sieht den Weg und kann keine Befehle erteilen.
 4. Über **Zum Bauplan** kannst du während des freien Marsches Häuser und Flugplätze im Startgebiet bauen. Der Server berechnet den Weg nach einem Neubau erneut. Würde der Bau die laufende Route unpassierbar machen, lehnt er den Bau ab. Die lokale Draufsicht bleibt auf das Startgebiet beschränkt.
 
 [Full-HD-Aufnahme auf dem Fernweg](bilder/fernziel.jpg) · [Rust-Routen](../crates/earth-sim/src/globe/district/logging/expedition.rs) · [Geländefenster](../web/travel-land.js)
@@ -272,6 +283,7 @@ node tests/planet-atlas.mjs
 node tests/district.mjs
 node tests/district-logging.mjs
 node tests/district-crew.mjs
+node tests/district-walk.mjs
 SMOKE=1 node tests/district-view.mjs
 GPU=1 node tests/district-view.mjs
 ```

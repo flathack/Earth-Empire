@@ -217,6 +217,7 @@ impl Logging {
             return false;
         }
         let start = self.here();
+        let field = self.field();
         let end = if let Some(n) = goal {
             if !n.iter().all(|x| x.is_finite()) || (dot(n, n) - 1.).abs() > 1e-6 {
                 return false;
@@ -232,9 +233,18 @@ impl Logging {
             if self.state.journey.is_none() {
                 return false;
             }
-            self.district.position(self.district.fixed[2].0).unwrap()
+            // A colleague can now be standing on the original spawn.
+            // Try the other camp positions in deterministic order.
+            let Some(home) = self.district.fixed[2..6]
+                .iter()
+                .map(|&(p, _, _)| self.district.position(p).unwrap())
+                .find(|&p| field.open(p, 0.))
+            else {
+                return false;
+            };
+            home
         };
-        let Some(route) = self.field().route(start, end).await else {
+        let Some(route) = field.route(start, end).await else {
             return false;
         };
         let travelled = self.state.journey.map_or(0., |j| j.travelled);

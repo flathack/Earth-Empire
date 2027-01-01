@@ -64,6 +64,15 @@ enum Stop {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Walk {
+    id: u32,
+    seat: u32,
+    worker: u32,
+    walk: [f64; 2],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Patrol {
     id: u32,
     seat: u32,
@@ -303,6 +312,29 @@ pub async fn run(mut ws: WebSocket) {
                 r#"{"rejected":true}"#.into()
             };
             if !send(&mut ws, reply).await {
+                return;
+            }
+            continue;
+        }
+        if let Ok(job) = serde_json::from_str::<Walk>(&raw) {
+            let mut accepted = false;
+            if open.live && job.id == open.id && job.seat == open.seat {
+                let Ok((updated, ok)) = tokio::task::spawn_blocking(move || {
+                    let ok = game.walk(body, job.worker, job.walk);
+                    (game, ok)
+                })
+                .await
+                else {
+                    return;
+                };
+                game = updated;
+                accepted = ok;
+            }
+            if accepted {
+                if !active {
+                    timer.reset()
+                }
+            } else if !send(&mut ws, r#"{"rejected":true}"#.into()).await {
                 return;
             }
             continue;

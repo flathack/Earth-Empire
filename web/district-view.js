@@ -52,7 +52,7 @@ function foundation(node,type,x,z,yaw,height){
   base.place(null,node,{x,z},{x,z,ground,level,bottom,side,angle:yaw})
 }
 
-export async function districtView(canvas,config,frame,half,objects,onTree,onPatrol,onSelect){
+export async function districtView(canvas,config,frame,half,objects,onTree,onGround,onSelect){
   assets??=Promise.all([models(),prepareDistrictLand()]).catch(error=>{assets=null;throw error})
   const [model,land]=await assets
   if(!renderer){
@@ -140,7 +140,9 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
   }
   const ring=new T.Mesh(new T.RingGeometry(.48,.54,48),new T.MeshBasicMaterial({color:0xffdd85,side:T.DoubleSide}))
   ring.rotation.x=-PI/2
-  scene.add(ring)
+  const endpoint=new T.Mesh(ring.geometry,new T.MeshBasicMaterial({color:0x75e4c4,side:T.DoubleSide}))
+  endpoint.rotation.x=-PI/2
+  scene.add(ring,endpoint)
   let selected=0
   let renderedAt
   function remote(value){
@@ -246,7 +248,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     if(!hit){
       if(select)return
       const terrain=ray.intersectObject(animate.terrain,false)[0]
-      if(terrain)onPatrol(terrain.point.x,terrain.point.z)
+      if(terrain)onGround(terrain.point.x,terrain.point.z)
       return
     }
     let node=hit.object
@@ -283,19 +285,26 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
       const [x,z]=to,dx=x-from[0],dz=z-from[1]
       p.x=from[0]+alpha*dx;p.z=from[1]+alpha*dz
       p.y=ground(p.x,p.z)
-      actor.moving=dx*dx+dz*dz>1e-8&&['Returning','Outbound','Departing','Exploring','Homeward','Travelling','Recalling'].includes(state.phase)
+      actor.moving=dx*dx+dz*dz>1e-8&&['Walking','Returning','Outbound','Departing','Exploring','Homeward','Travelling','Recalling'].includes(state.phase)
       if(actor.moving)node.rotation.y=Math.atan2(dx,dz)
       if(state.phase==='Cutting'){
         const t=trees[state.tree].position
         node.rotation.y=Math.atan2(t.x-p.x,t.z-p.z)
       }
-      actor.bundle.visible=state.phase==='Returning'&&state.load>0
+      actor.bundle.visible=state.load>0&&['Returning','Walking','Blocked','Idle'].includes(state.phase)
       actor.e.order=state.phase==='Cutting'?{type:'gather'}:actor.moving?{type:'move'}:null
       actor.e.resource='wood'
     }
     const p=crew[selected].node.position
     ring.position.copy(p).y+=.046
     ring.visible=true
+    const order=crew[selected].state
+    endpoint.visible=!!order?.walk&&!travel.land.visible
+    if(endpoint.visible){
+      const [x,z]=order.walk
+      endpoint.position.set(x,ground(x,z)+.06,z)
+      endpoint.material.color.setHex(order.phase==='Blocked'?0xff8b67:0x75e4c4)
+    }
     if(following)target.copy(p).y+=1
     else{
       const {x,z}=controls.target
@@ -363,6 +372,7 @@ export async function districtView(canvas,config,frame,half,objects,onTree,onPat
     canvas.removeEventListener('contextmenu',pick)
     ring.geometry.dispose()
     ring.material.dispose()
+    endpoint.material.dispose()
     canvas.removeEventListener('keydown',key)
     sun.shadow.dispose()
     for(const {node} of actors)releaseRig(node)

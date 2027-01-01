@@ -43,6 +43,11 @@ try{
       })
     }
     const config={id:0,seed:42,radius:12000,seat:0,live:true}
+    const walk={id:0,seat:0,worker:3,walk:[0,-13]}
+    for(const command of [{...walk,worker:6},{...walk,id:1},{...walk,seat:1},{...walk,walk:[19,0]}]){
+      if(await check(config,command)!=='rejected')throw Error('Invalid walk accepted')
+    }
+    if(await check({watch:token,config},walk)!=='closed')throw Error('Spectator walk accepted')
     const job={id:0,seat:0,worker:2,tree:11}
     const march={id:0,seat:0,worker:2,patrol:[0,83]}
     const free={id:0,seat:0,worker:2,destination:{land:[0,1,0]}}

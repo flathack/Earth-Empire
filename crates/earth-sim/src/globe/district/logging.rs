@@ -64,6 +64,7 @@ const TREES: usize = 12;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum Phase {
     Idle,
+    Walking,
     Travelling,
     Stationed,
     Recalling,
@@ -82,6 +83,7 @@ pub struct Worker {
     pub patrol: Option<patrol::Report>,
     pub tick: u64,
     pub at: Point,
+    pub walk: Option<Point>,
     pub location: Address,
     pub town: Address,
     pub source: Option<Address>,
@@ -122,6 +124,7 @@ impl Logging {
         let town = district.position(district.fixed[0].0).unwrap().into();
         let state = Worker {
             tick: 0,
+            walk: None,
             patrol: None,
             journey: None,
             location,
@@ -201,7 +204,12 @@ impl Logging {
         self.state.wood = hand.state.wood;
         self.slot = if self.slot == 2 { slot } else { 2 };
     }
-    pub fn assign(&mut self, body: Body, worker: u32, tree: Option<usize>) -> bool {
+    fn with_worker(
+        &mut self,
+        body: Body,
+        worker: u32,
+        command: impl FnOnce(&mut Self) -> bool,
+    ) -> bool {
         if !(2..=5).contains(&worker)
             || body != self.district.centre.body()
             || self.march.is_some()
@@ -213,25 +221,49 @@ impl Logging {
         if slot != 2 {
             self.swap_hand(slot)
         }
-        let ok = if let Some(tree) = tree {
-            self.start(body, tree)
-        } else {
-            self.path.clear();
-            self.stopping = self.state.load > 0;
-            self.state.phase = if self.stopping {
-                Phase::Returning
-            } else {
-                Phase::Idle
-            };
-            if !self.stopping {
-                self.state.source = None
-            }
-            true
-        };
+        let ok = command(self);
         if slot != 2 {
             self.swap_hand(slot)
         }
         ok
+    }
+    pub fn walk(&mut self, body: Body, worker: u32, point: Point) -> bool {
+        self.with_worker(body, worker, |game| {
+            if !point.iter().all(|v| v.is_finite()) || libm::hypot(point[0], point[1]) >= 19. {
+                return false;
+            }
+            // Validate first so a refused destination never cancels a job.
+            let Some(path) = game.plan(&Target { point, reach: 0. }) else {
+                return false;
+            };
+            game.path = path;
+            game.state.walk = Some(point);
+            game.state.source = None;
+            game.state.patrol = None;
+            game.state.phase = Phase::Walking;
+            game.stopping = false;
+            true
+        })
+    }
+    pub fn assign(&mut self, body: Body, worker: u32, tree: Option<usize>) -> bool {
+        self.with_worker(body, worker, |game| {
+            if let Some(tree) = tree {
+                return game.start(body, tree);
+            }
+            game.path.clear();
+            // Halting a walk keeps the cargo on the citizen. A separate
+            // delivery order books it only when the store is reached.
+            game.stopping = game.state.walk.take().is_none() && game.state.load > 0;
+            game.state.phase = if game.stopping {
+                Phase::Returning
+            } else {
+                Phase::Idle
+            };
+            if !game.stopping {
+                game.state.source = None
+            }
+            true
+        })
     }
     pub fn plots(&self) -> &[Plot] {
         self.district.plots()
@@ -285,6 +317,7 @@ impl Logging {
         }
         self.stopping = false;
         self.state.patrol = None;
+        self.state.walk = None;
         self.state.source = Some(source);
         if self.state.tree != tree {
             self.effort = 0.;
@@ -359,7 +392,8 @@ impl Logging {
         let [x, z] = target.point;
         let bearing = libm::atan2(from[1] - z, from[0] - x);
         let mut cache = navigation::RouteCache::default();
-        for i in 0..32 {
+        let attempts = if target.reach == 0. { 1 } else { 32 };
+        for i in 0..attempts {
             let k = if i % 2 == 0 { i / 2 } else { -(i + 1) / 2 };
             let (s, c) = libm::sincos(bearing + TAU * f64::from(k) / 32.);
             let goal = [x + target.reach * c, z + target.reach * s];
@@ -417,6 +451,36 @@ impl Logging {
             h.state.wood = self.state.wood;
         }
     }
+    fn advance_local(&mut self, target: &Target) {
+        if self.path.is_empty() {
+            let Some(path) = self.plan(target) else {
+                self.state.phase = Phase::Blocked;
+                return;
+            };
+            self.path = path;
+        }
+        let step = Target {
+            point: *self.path.last().unwrap(),
+            reach: 0.,
+        };
+        let (at, pop) = step.advance(self.state.at, land_citizen_speed(false, 0, 0), true);
+        if at.iter().any(|v| v.abs() > self.edge())
+            || !navigation::clear(self.state.at, at, &self.obstacles(), false)
+        {
+            // A colleague moved across the cached path. Wait one
+            // step and replan against the current positions.
+            self.path.clear();
+            return;
+        }
+        self.state.location = self.address(at);
+        self.state.at = self.state.location.local(self.district.centre).unwrap();
+        if pop {
+            self.path.pop();
+        }
+        if pop && self.path.is_empty() && self.state.walk.take().is_some() {
+            self.state.phase = Phase::Idle;
+        }
+    }
     fn step(&mut self) {
         use Phase::*;
         if matches!(self.state.phase, Idle | Stationed | Blocked) {
@@ -429,6 +493,10 @@ impl Logging {
         }
         if self.march.is_some() {
             self.patrol_tick();
+            return;
+        }
+        if let Some(point) = self.state.walk {
+            self.advance_local(&Target { point, reach: 0. });
             return;
         }
         let returning = self.state.phase == Returning;
@@ -457,31 +525,7 @@ impl Logging {
             reach: r + if returning { 0.4 } else { 0.7 },
         };
         if self.state.location.distance(destination).unwrap() > target.reach + 1e-8 {
-            if self.path.is_empty() {
-                let Some(path) = self.plan(&target) else {
-                    self.state.phase = Blocked;
-                    return;
-                };
-                self.path = path;
-            }
-            let step = Target {
-                point: *self.path.last().unwrap(),
-                reach: 0.,
-            };
-            let (at, pop) = step.advance(self.state.at, land_citizen_speed(false, 0, 0), true);
-            if at.iter().any(|v| v.abs() > self.edge())
-                || !navigation::clear(self.state.at, at, &self.obstacles(), false)
-            {
-                // A colleague moved across the cached path. Wait one
-                // step and replan against the current positions.
-                self.path.clear();
-                return;
-            }
-            self.state.location = self.address(at);
-            self.state.at = self.state.location.local(self.district.centre).unwrap();
-            if pop {
-                self.path.pop();
-            }
+            self.advance_local(&target);
             return;
         }
         self.path.clear();
@@ -684,6 +728,132 @@ mod tests {
 #[cfg(test)]
 mod crew_tests {
     use super::*;
+    #[test]
+    fn recall_avoids_an_occupied_start() {
+        let body = Body::new(0, 2048.).unwrap();
+        let mut game = Logging::new(District::new(body, 42, 0).unwrap());
+        let spawn = game.worker().at;
+        assert!(game.walk(body, 2, [-7., -12.]));
+        for _ in 0..50 {
+            game.tick()
+        }
+        assert!(game.walk(body, 3, spawn));
+        for _ in 0..50 {
+            game.tick()
+        }
+        assert!(game.travel(body, Some(game.district.centre.advance(550.).unwrap().up())));
+        for _ in 0..20 {
+            game.tick()
+        }
+        assert!(game.travel(body, None));
+        for _ in 0..200 {
+            game.tick()
+        }
+        assert_eq!(game.worker().phase, Phase::Idle);
+        assert!(dist(game.worker().at, game.district.fixed[3].0) < 1e-6);
+    }
+
+    #[test]
+    fn crossing_walks_and_simultaneous_logging() {
+        for (id, radius, seed, seat) in [(0, 2048., 42, 0), (1, 384., 2, 7)] {
+            let body = Body::new(id, radius).unwrap();
+            let mut game = Logging::new(District::new(body, seed, seat).unwrap());
+            let goals = [[-4.625, -14.75], [-7.125, -14.75]];
+            assert!(game.walk(body, 2, goals[0]));
+            assert!(game.walk(body, 3, goals[1]));
+            assert!(game.assign(body, 5, Some(6)));
+            for _ in 0..250 {
+                game.tick();
+                let w = game.workers();
+                for (i, u) in w.iter().enumerate() {
+                    for v in &w[..i] {
+                        assert!(u.location.distance(v.location).unwrap() >= 0.7 - 1e-8)
+                    }
+                }
+                if w[0].wood >= 10 {
+                    break;
+                }
+            }
+            for (w, goal) in game.workers().iter().zip(goals) {
+                assert_eq!(w.phase, Phase::Idle);
+                assert!(dist(w.at, goal) < 1e-7);
+                assert_eq!(w.walk, None);
+            }
+            assert!(game.worker().wood >= 10)
+        }
+    }
+
+    #[test]
+    fn refused_walk_keeps_job_and_loaded_walk_needs_delivery() {
+        let body = Body::new(0, 2048.).unwrap();
+        let mut game = Logging::new(District::new(body, 42, 0).unwrap());
+        assert!(game.assign(body, 2, Some(11)));
+        for _ in 0..200 {
+            game.tick();
+            if game.worker().load == 4 {
+                break;
+            }
+        }
+        let saved = game.worker().clone();
+        assert_eq!(saved.load, 4);
+        for at in [
+            [f64::NAN, 0.],
+            [19., 0.],
+            [-6.5, 0.],
+            [-3., -10.],
+            game.actor(3).at,
+        ] {
+            assert!(!game.walk(body, 2, at));
+            assert_eq!(game.worker(), &saved)
+        }
+        assert!(!game.walk(body, 6, [0., -13.]));
+        assert!(!game.walk(Body::new(1, 384.).unwrap(), 2, [0., -13.]));
+        assert!(game.walk(body, 2, [12., 11.]));
+        game.tick();
+        assert!(game.assign(body, 2, None));
+        let at = game.worker().at;
+        game.tick();
+        assert_eq!(game.worker().at, at);
+        assert!(game.walk(body, 2, [11.3, 11.4]));
+        for _ in 0..120 {
+            game.tick()
+        }
+        assert!(dist(game.worker().at, [11.3, 11.4]) < 1e-7);
+        assert_eq!((game.worker().wood, game.worker().load), (0, 4));
+        assert!(game.assign(body, 2, None));
+        for _ in 0..200 {
+            game.tick()
+        }
+        assert_eq!((game.worker().wood, game.worker().load), (4, 0));
+        assert_eq!(game.worker().stock[11], 496);
+    }
+
+    #[test]
+    fn new_foundation_invalidates_a_walking_goal() {
+        let body = Body::new(0, 2048.).unwrap();
+        let mut game = Logging::new(District::new(body, 42, 0).unwrap());
+        let at = [13., 12.];
+        assert!(game.walk(body, 4, at));
+        game.tick();
+        game.place(
+            body,
+            Plot {
+                at,
+                yaw: 0.,
+                airfield: false,
+            },
+        )
+        .unwrap();
+        game.tick();
+        assert_eq!(game.actor(4).phase, Phase::Blocked);
+        assert!(!game.walk(body, 4, at));
+        assert!(game.walk(body, 4, [0., -13.5]));
+        for _ in 0..100 {
+            game.tick()
+        }
+        assert!(dist(game.actor(4).at, [0., -13.5]) < 1e-7)
+    }
+
     #[test]
     fn two_workers_finish_one_tree_without_duplicating_the_last_log() {
         let body = Body::new(0, 2048.).unwrap();

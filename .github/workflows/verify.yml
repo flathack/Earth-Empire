@@ -94,6 +94,7 @@ jobs:
       - run: node tests/district.mjs
       - run: node tests/district-logging.mjs
       - run: node tests/district-crew.mjs
+      - run: node tests/district-walk.mjs
       - run: node tests/district-recall.mjs
       - run: node tests/district-planning.mjs
       - run: node tests/district-sectors.mjs
