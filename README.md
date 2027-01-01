@@ -31,6 +31,7 @@ docker compose up -d --build --wait
 ![Startbildschirm](docs/bilder/hauptmenue.jpg)
 
 - **Einzelspieler** öffnet die Einstellungen für eine Partie gegen den Computer. Wähle Schwierigkeit, Tempo, Volk und Karte.
+  In freien Solopartien findest du **Cheats** unter **Steuerung** oder auf Planeten im Partiemenü. Schnellbau wirkt ab Ankunft des Arbeiters bei vollen Kosten. Der Rohstoffknopf gibt pro Sorte 5.000 bis zum Limit von einer Million. Der Spielstand merkt sich die Nutzung.
 - **Mehrspieler** öffnet einen Raum für zwei bis acht Plätze. Übernimm den vorgeschlagenen Namen oder gib den eines bestehenden Raums ein. Für eine gemeinsame Vorbereitung aktiviere die Teamwahl.
 - **Steuerung und Ton** enthält getrennte Regler für Musik, Effekte und Einheitenstimmen. [Flussklang](docs/ton.md) startet mit der ersten Eingabe.
 - Für die neuen [Flusstäler](docs/kartengenerator.md#flusstäler) wähle **Zufallskarte → Kontinent → Kontinental** und Startwert **42**.

@@ -1,3 +1,4 @@
+import {soloCheats} from './solo-cheats.js'
 import {portrait} from './portraits.js'
 import {exploration,tacticalMask} from './globe-vision.js'
 import {boardingPanel} from './boarding.js'
@@ -81,6 +82,7 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
     names.forEach((name,i)=>$('orbit').add(new Option(name,i)))
     const socket=new WebSocket('/planet-match')
     const send=cmd=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify(cmd))}
+    const showCheats=soloCheats(kind=>send({Cheat:kind}))
     $('resign').textContent=t('Aufgeben','Resign')
     $('resign').onclick=()=>{if(confirm(t('Partie aufgeben?', 'Resign this match?')))send('Resign')}
     $('saveMatch').onclick=()=>send({Save:true})
@@ -589,6 +591,7 @@ export function setupMatch({software,solo,t,names,joinKey,matchRoom,hosting,cont
     }
     function render(){
       const p=frame.player,change=body?.id!==p.viewed_body
+      showCheats(config.solo&&config.seat===0&&!finished,p.fast_build)
       body=config.bodies[p.viewed_body]
       $('orbit').value=body.id
       const next=nextFlight()
