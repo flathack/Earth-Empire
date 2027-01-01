@@ -6,6 +6,7 @@ import {kernel} from '../web/kernel.js'
 import {seesContact} from './visibility.js'
 
 const modes=['retaliate','scout','stand','guard','aggressive']
+export const behaviourCode=kind=>kind===undefined?0:modes.indexOf(kind)
 const valid=(game,kind)=>kernel.behaviour_valid(game.movement??0,modes.indexOf(kind))
 
 export function setBehaviour(game,units,kind){
@@ -20,13 +21,17 @@ export function setBehaviour(game,units,kind){
 }
 
 export function validBehaviours(game){
+  const version=game.movement??0
   function check(e){
-    if(e.behaviour===undefined)return e.order?.automatic===undefined
-    if(e.type!=='soldier'||!valid(game,e.behaviour)||e.behaviour==='retaliate')return false
     const a=e.order
-    return a?.automatic===undefined||a.automatic===true&&a.type==='move'&&
-      Number.isFinite(a.x)&&Number.isFinite(a.z)&&!!a.guard===(e.behaviour==='guard')&&
-      !!a.engage===(e.behaviour!=='scout')
+    const hasBehaviour=e.behaviour!==undefined
+    const code=hasBehaviour?modes.indexOf(e.behaviour):0
+    if(hasBehaviour&&code<0)return false
+    return kernel.behaviour_record_valid(
+      version,e.type==='soldier',hasBehaviour,code,
+      a?.automatic!==undefined,a?.automatic===true,a?.type==='move',
+      Number.isFinite(a?.x)&&Number.isFinite(a?.z),!!a?.guard,!!a?.engage
+    )
   }
   return (game.entities??[]).every(e=>check(e)&&(!e.passengers||e.passengers.every(check)))
 }
@@ -44,9 +49,12 @@ export function retreat(game,e,source,legal){
   }
 }
 
-export function automaticPost(e){
-  if(e.order||!e.behaviour||e.behaviour==='scout')return
-  e.order={type:'move',x:e.x,z:e.z,engage:true,automatic:true,guard:e.behaviour==='guard'}
+export function automaticPost(e,tower=false){
+  const code=behaviourCode(e.behaviour)
+  if(code<0)return
+  const post=kernel.automatic_post_mode(!!e.order,code,tower)
+  if(!post)return
+  e.order={type:'move',x:e.x,z:e.z,engage:true,automatic:true,guard:post===2}
 }
 
 // One lazy Rust index per simulation tick. The WASM instance is shared

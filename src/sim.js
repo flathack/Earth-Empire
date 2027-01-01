@@ -18,7 +18,7 @@ import {dockQuote,launch,refitFleet} from './fleet.js'
 import {navalOrder,navalStep} from './navy.js'
 import {isTower} from '../web/tower-cargo.js'
 import {operationalDock} from '../web/shipyard.js'
-import {setBehaviour,automaticPost,retreat,chooseContact,contactIndex} from './behaviour.js'
+import {behaviourCode,setBehaviour,automaticPost,retreat,chooseContact,contactIndex} from './behaviour.js'
 import {isWonder,arenaVersion} from '../web/wonders.js'
 import {planWall,defend,openGate} from './forts.js'
 import {fortScale,fortIshtar,fortAvailable,fortLatest,fortSupported,isFort} from '../web/forts.js'
@@ -662,16 +662,20 @@ function hit(game,attacker,target,zones=[]){
 }
 
 function retaliate(game,target,source){
-  if(!source?.hp||concealed(game,target.owner,source)||!target.hp||target.type!=='soldier'||target.order)return
-  if(target.behaviour){
-    if(target.behaviour==='scout'&&hostile(game,target.owner,source.owner)){
-      const nav=navigation(game,target.owner)
-      retreat(game,target,source,point=>onMap(point,game.settings)&&clear(nav,target,point))
-    }
-    return
-  }
-  if(hit(game,target,source))
+  if(!source?.hp||!target.hp||target.type!=='soldier'||target.order)return
+  const mode=behaviourCode(target.behaviour)
+  if(mode<0||concealed(game,target.owner,source))return
+  const action=kernel.retaliate_decision(
+    true,false,true,true,true,mode,
+    mode===1&&hostile(game,target.owner,source.owner),
+    mode===0&&!!hit(game,target,source)
+  )
+  if(action===1){
+    const nav=navigation(game,target.owner)
+    retreat(game,target,source,point=>onMap(point,game.settings)&&clear(nav,target,point))
+  }else if(action===2){
     target.order={type:'attack',target:source.id}
+  }
 }
 
 function strike(game,e,target,weapon,zones,contacts){
@@ -1018,7 +1022,7 @@ export function step(game) {
   // The start-of-tick house count is shared by every attacker.
   const zones=moraleZones(game.entities,game.settings?.moraleMode)
   if(game.projectiles)impacts(game,byId,zones,hostile,hit,retaliate)
-  if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour&&!isTower(e))automaticPost(e)
+  if(game.movement>=8)for(const e of game.entities)if(e.hp&&e.behaviour)automaticPost(e,isTower(e))
   const grid=game.movement&&game.entities.some(e=>e.order?.type==='move'||e.order?.type==='attack')?traffic(game.entities,game.movement):null
   const moved=game.players.some(p=>p.camouflage===1)?new Set():null
   const permits=routePermits(game)
