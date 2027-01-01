@@ -104,23 +104,27 @@ impl Terrain {
         let mut trees = Stream(self.seed ^ 0x54524545);
         // A clearing can only conflict with its own or eight adjacent 10 m cells.
         // Cell order never affects the RNG or placement order.
-        let stride = (self.width / 10.).ceil() as usize + 2;
+        let spacing = if self.valleys { 18. } else { 10. };
+        let stride = (self.width / spacing).ceil() as usize + 2;
         let mut cells = vec![Vec::<[f64; 2]>::new(); stride * stride];
         // A tree can sit up to sqrt(2) * 3.8 m from a random grove centre.
         // Leave the entire new plateau free of extra deposits and groves.
-        let clearing = if large && self.plateau_radius == 26. {
+        let clearing = if self.valleys {
+            36.
+        } else if large && self.plateau_radius == 26. {
             32.
         } else {
             17.
         };
         let mut count = 0;
-        let target = (self.width * self.width / 1000.) as usize;
+        let area = if self.valleys { 4600. } else { 1000. };
+        let target = (self.width * self.width / area) as usize;
         for _ in 0..target * 10 {
             if count == target {
                 break;
             }
             let [x, z] = [rng.draw(), rng.draw()].map(|u| (u - 0.5) * (self.width - 10.));
-            let [i, j] = [x, z].map(|v| ((v + self.width / 2.) / 10.) as usize + 1);
+            let [i, j] = [x, z].map(|v| ((v + self.width / 2.) / spacing) as usize + 1);
             let cell = j * stride + i;
             if self
                 .starts
@@ -128,7 +132,9 @@ impl Terrain {
                 .any(|[a, b]| (x - a).hypot(z - b) < clearing)
                 || [cell - stride, cell, cell + stride].into_iter().any(|c| {
                     cells[c - 1..=c + 1].iter().flatten().any(|[a, b]| {
-                        (x - a).abs() < 10. && (z - b).abs() < 10. && (x - a).hypot(z - b) < 10.
+                        (x - a).abs() < spacing
+                            && (z - b).abs() < spacing
+                            && (x - a).hypot(z - b) < spacing
                     })
                 })
             {
@@ -144,19 +150,41 @@ impl Terrain {
             {
                 continue;
             }
-            let kind = [Stone, Iron, Gold, Tree][count % 4];
+            let kind = if self.valleys {
+                // A broad forest belt follows the seed. Ore is biased towards
+                // rock outcrops, with scattered deposits on lowland maps.
+                let band = super::noise(self.seed ^ 0x464f5245, x / 94., z / 94.);
+                if count % 2 == 0 {
+                    if band < 0.12 {
+                        continue;
+                    }
+                    Tree
+                } else {
+                    if band > 0.1 || (h < 6. && rng.draw() < 0.45) {
+                        continue;
+                    }
+                    [Stone, Iron, Gold][(count / 2) % 3]
+                }
+            } else {
+                [Stone, Iron, Gold, Tree][count % 4]
+            };
             cells[cell].push([x, z]);
             count += 1;
             rows.extend([kind as u32 as f64, x, z]);
             if matches!(kind, Tree) {
                 let mut grove = vec![[x, z]];
-                for _ in 0..64 {
-                    if grove.len() == 9 {
+                let (limit, radius, attempts) = if self.valleys {
+                    (26, 7., 126)
+                } else {
+                    (9, 3.8, 64)
+                };
+                for _ in 0..attempts {
+                    if grove.len() == limit {
                         break;
                     }
-                    let dx = 7.6 * (trees.draw() - 0.5);
-                    let dz = 7.6 * (trees.draw() - 0.5);
-                    if dx * dx + dz * dz > 14.44 {
+                    let dx = 2. * radius * (trees.draw() - 0.5);
+                    let dz = 2. * radius * (trees.draw() - 0.5);
+                    if dx * dx + dz * dz > radius * radius {
                         continue;
                     }
                     let (px, pz) = (x + dx, z + dz);

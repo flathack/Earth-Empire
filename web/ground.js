@@ -32,19 +32,20 @@ export async function prepareGround(grain,lite){
     uniforms[layers[i]+'_'+k]={value:texture}
   })))
   // Share the scan textures while keeping material state scene-local.
-  return (dry,climate)=>materialFor(uniforms,lite,dry,climate??0,!dry&&climate!==undefined)
+  return (dry,climate,region)=>materialFor(uniforms,lite,dry,climate??0,!dry&&climate!==undefined,region)
 }
 
-function materialFor(uniforms,lite,dry,climate,coast){
+function materialFor(uniforms,lite,dry,climate,coast,region){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
   material.userData.opaqueGround=true
-  material.customProgramCacheKey=()=>(dry?'meadow':'bank')+(lite?'-lite':'-pbr')+climate+(coast?'-coast':'')
+  material.customProgramCacheKey=()=>(dry?'meadow':'bank')+(lite?'-lite':'-pbr')+climate+(coast?'-coast':'')+(region?'-valley':'')
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
+    if(region)shader.uniforms.valley={value:region}
     // The dry map has no gravel shore. Reuse that third sample budget
     // for a rotated, larger turf layer and rotate its tangent slopes back.
     const third=dry?'turf':'gravel'
-    const inputs='varying vec2 worldXZ; varying vec2 blendZone;\n'
+    const inputs=(region?'uniform vec2 valley;':'')+'varying vec2 worldXZ; varying vec2 blendZone;\n'
     shader.vertexShader=inputs+'attribute vec2 terrainZone;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nworldXZ=position.xz;blendZone=terrainZone;')
     shader.fragmentShader=inputs+Object.keys(uniforms).map(name=>'uniform sampler2D '+name+';\n').join('')+
@@ -53,6 +54,19 @@ function materialFor(uniforms,lite,dry,climate,coast){
         vec3 breakup=texture2D(grain,st*.071).rgb-.5;
         float scatter=dot(breakup,vec3(.95,.48,.35));
         float track=smoothstep(-.70,.52,blendZone.x+scatter);
+        ${region?`
+        // Winding trails link the eight possible town sites. Evaluate in
+        // metres per fragment, independent of the large map mesh spacing.
+        vec2 local=st-clamp(floor(st/valley.x+.5),-1.,1.)*valley.x;
+        vec2 bend=sin(local.yx*.039)*7.+sin(local.yx*.107+valley.y)*1.8;
+        bend*=smoothstep(vec2(7.),vec2(34.),abs(local.yx))*
+          (1.-smoothstep(vec2(.38),vec2(.5),abs(local.yx)/valley.x));
+        vec2 lane=abs(local-bend);
+        float verge=min(lane.x,lane.y)+.65*scatter;
+        float grade=1.-abs((normal*mat3(viewMatrix)).y);
+        float cliff=smoothstep(.04,.25,grade+.045*scatter);
+        track=(1.-smoothstep(1.05,2.1,verge))*(1.-cliff)*smoothstep(.15,1.3,blendZone.y);
+        `:''}
         ${dry?`
         float patchiness=smoothstep(-.15,.17,breakup.r+.42*breakup.g);
         float wet=0.;
@@ -105,6 +119,12 @@ function materialFor(uniforms,lite,dry,climate,coast){
         vec3 tint=clamp(diffuseColor.rgb/vec3(.22,.225,.083),vec3(.35),vec3(1.85));
         diffuseColor.rgb=colour*mix(vec3(1.),tint,.56*${dry?'(1.-track)':'weights.x'})*(1.-.49*wet);
         ${climate===1?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.78,.85)*(.9+.42*scatter),smoothstep(.15,1.1,blendZone.y)*(.74+.19*breakup.r));':''}
+        ${region?`
+        vec3 stone=detail*vec3(.83,.79,.72)+vec3(.084,.072,.062);
+        diffuseColor.rgb=mix(diffuseColor.rgb,stone,cliff);
+        diffuseColor.rgb*=1.+.23*shade+.14*breakup.g;
+        ${climate===1?'diffuseColor.rgb*=1.-.52*track;':''}
+        `:''}
         ${lite?'':`
         vec3 surface=texture2D(turf_arm,fieldUV).rgb*weights.x+
           texture2D(dirt_arm,roadUV).rgb*weights.y+texture2D(${third}_arm,bankUV).rgb*weights.z;

@@ -15,6 +15,7 @@ const errors=[]
 async function join(index){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   const client={page}
+  page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   page.on('websocket',socket=>socket.on('framereceived',({payload})=>{
     const packet=JSON.parse(typeof payload==='string'?payload:gunzipSync(payload).toString())
@@ -26,7 +27,7 @@ async function join(index){
   const game=client.game
   assert.equal(game.settings.mapPlayers,2)
   assert.equal(game.settings.seed,seed)
-  assert.equal(game.settings.terrainVersion,mapSize>=8?5:4)
+  assert.equal(game.settings.terrainVersion,mapSize>=8?6:4)
   assert.equal(game.settings.terrainKind,1)
   assert.equal(game.settings.mapSize,mapSize)
   const base=g=>g.entities.find(e=>e.type==='town'&&e.owner===index)

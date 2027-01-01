@@ -1209,7 +1209,7 @@ export async function view(canvas,map,onRecovered,measure){
     }
     nextRender=ms+frameMs
     measure?.('terrain')
-    animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera)
+    animals?.(world*.001,camera);terrain?.(world*.001,renderer,camera,center)
     measure?.('occlusion')
     sightMode.update(camera,actors,renderer)
     measure?.('scene')

@@ -16,7 +16,7 @@
 
 Der [Vergleich von 18 Inselkarten](docs/ki.md#ergebnis-je-inselkarte-218) zeigt auf den zwölf zusätzlichen Karten gleich viele Mehrheiten für beide Startplätze in der Kontrollserie (#218).
 
-Bei den [Tonmeldungen](docs/ton.md#vorrang-bei-meldungen) haben Angriffswarnungen Vorrang vor Bau und Einheitenantworten. Das ruhige Profil enthält fünf deutsche Stimmen und zwei Musikstücke (#86, #463).
+Bei den [Tonmeldungen](docs/ton.md#vorrang-bei-meldungen) haben Angriffswarnungen Vorrang vor Bau und Einheitenantworten. [Das Hauptmenü](README.md#hauptmenü) und beide Spielgeschwindigkeiten verwenden Flussklang mit fünf deutschen Stimmen und vier Musikstücken (#503, #504). Neue große Karten bieten [runde Sicht, Flusstäler und größere Haine](docs/kartengenerator.md#flusstäler) (#505, #506).
 
 In neuen freien Partien beider Profile greifen [Stinger-Schützen](docs/luftabwehr.md#stinger-im-freispiel) ab XII feindliche Jäger an. Strategische Bomber und Raketen bleiben im separaten Szenario (#75).
 

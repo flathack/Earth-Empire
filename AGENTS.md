@@ -51,6 +51,8 @@ Beispiel für einen Browserdurchlauf mit zwei getrennten Profilen auf dem Auswei
 npx playwright install chromium
 EARTH_PORT=8090 docker compose up -d --build --wait
 export EARTH_URL=http://127.0.0.1:8090
+node tests/home.mjs
+node tests/local-audio.mjs
 node tests/globe-browser.mjs
 node tests/planet-atlas.mjs
 node tests/district.mjs

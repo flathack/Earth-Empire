@@ -23,8 +23,17 @@ docker compose up -d --build --wait
 
 - **Port 8080 belegt?** Mit `EARTH_PORT=8090 docker compose up -d --build --wait` starten und [Port 8090](http://127.0.0.1:8090/) öffnen.
 - **Testpartie zu zweit** – Erstelle einen Raum und öffne den Einladungslink in einem zweiten Browserprofil. Compose bindet den Server nur lokal.
-- **Ruhigeres Tempo** – `EARTH_PACE=relaxed docker compose up -d --build --wait` setzt vier statt zehn Schritte pro Sekunde. Für fünf deutsche Stimmen, Effekte und Musik siehe [Tempo und Klangpaket](docs/ernte.md#ruhiges-spieltempo).
+- **Ruhigeres Tempo** – `EARTH_PACE=relaxed docker compose up -d --build --wait` setzt vier statt zehn Schritte pro Sekunde. Das Klangpaket ist bei beiden Geschwindigkeiten enthalten.
 - **Beenden** – `docker compose down` erhält die [Spielstände und Replays](docs/spielserver.md#spielstände-und-wiederholung) im Volume. Vor einer Migration des Speicherformats das Volume sichern.
+
+## Hauptmenü
+
+![Startbildschirm](docs/bilder/hauptmenue.jpg)
+
+- **Einzelspieler** öffnet die Einstellungen für eine Partie gegen den Computer. Wähle Schwierigkeit, Tempo, Volk und Karte.
+- **Mehrspieler** öffnet einen Raum für zwei bis acht Plätze. Übernimm den vorgeschlagenen Namen oder gib den eines bestehenden Raums ein. Für eine gemeinsame Vorbereitung aktiviere die Teamwahl.
+- **Steuerung und Ton** enthält getrennte Regler für Musik, Effekte und Einheitenstimmen. [Flussklang](docs/ton.md) startet mit der ersten Eingabe.
+- Für die neuen [Flusstäler](docs/kartengenerator.md#flusstäler) wähle **Zufallskarte → Kontinent → Kontinental** und Startwert **42**.
 
 ## Spiel und Inhalte
 

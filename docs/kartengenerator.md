@@ -2,6 +2,14 @@
 
 Der Rust-Kern in `earth-sim::terrain` erzeugt Höhen, Startflächen und Rohstoffplätze für sieben Landschaften. Alle sieben Landschaften sind über den Kartenatlas und den Spielraum mit zwei bis acht Plätzen spielbar. Die bisherigen Szenarien Fluss und Ebene behalten ihr eigenes Format.
 
+## Flusstäler
+
+Neue freie Karten **Kontinental** und **Welt** verwenden Geländeversion 6. Auf Kontinent und Mittelmeer schneiden sich gewundene [Flüsse](bilder/fluss-506.jpg) mit flachen Übergängen in die Landschaft. Die Höhen bestimmen auch Bau und Wegfindung. Die Feldwege sind optisch und gewähren keinen Geschwindigkeitsbonus. Die Kamera lädt niedrige Sträucher, Gräser und Steine in der Umgebung nach. Holz liefern die Bäume aus der Simulation.
+
+Der Generator plant einen zusätzlichen Standort je 4.600 m². Größere Haine wechseln sich mit Stein, Eisen und Gold ab. Beim Kontinent mit zwei Spielern, 2.048 m und Startwert 42 gibt es einschließlich Startausstattung 461 statt 3.152 Mineralvorkommen und 10.561 statt 8.560 Bäume. Spielstände der Version 5 behalten das bisherige Gelände und alle Vorkommen.
+
+[Die Sicht](bilder/sicht-505.jpg) verwendet eine weiche Kreismaske auf Gelände und Minikarte. Bei exakter Sicht ab 1.024 m Kartenbreite tragen eigene Einheiten und Gebäude ihren Radius in Metern bei. Bereits erkundete Flächen und verbündete Sicht beruhen weiter auf der Servermaske. Die Zielauswahl bleibt serverseitig.
+
 ## Kartenatlas
 
 Nach dem Compose-Start den [Atlas](http://127.0.0.1:8080/atlas.html?kind=1&size=2&seats=4&seed=42) öffnen. Landschaft, Größe, Spielerzahl und Startwert werden in der Adresse gespeichert. Bei gleichem Build erzeugt der Link dieselbe Karte. Die Ansicht zeigt die Höhen des Rust-Kerns als schattiertes Relief. Die Zahlen markieren Stadtzentren. Ab zwei Spielern zeigt der Atlas unter der Karte das nächste Paar mit der Luftlinie in Metern. Bei Gleichstand erscheint ein Paar. Die Legende zählt die Vorkommen auf der gesamten Karte. Der Mauszeiger zeigt Weltkoordinaten und Höhe. Mit **Lobby mit dieser Karte öffnen** startet ein neuer Raum. Den Einladungslink an die anderen Spieler weitergeben. Bei nur einem Startplatz zeigt der Atlas eine Vorschau. Die Einzelspieleroption im Spiel nutzt zwei Plätze mit einem Computergegner.
@@ -71,7 +79,7 @@ Für die Größen Tiny bis Gigantic verwenden wir vorläufig 128, 160, 208, 272,
 
 ## Klima und Bauflächen
 
-Neue Karten verwenden Geländeversion 4. Die [lokalen Kartenskripte](recherche/kartenskripte.md) prüfen zuerst 55 für gemäßigt und anschließend 45 für Winter. Rust zieht für die zweite Prüfung unabhängig. Bei den Startwerten 0 bis 99.999 ergibt das 54.949 gemäßigte, 20.183 winterliche und 24.868 trockene Karten. Die tatsächliche Verteilung im Original bleibt unter #334 offen. [Wald nach Klima](modelle.md#wald-nach-klima) zeigt die drei unterschiedlichen Baumformen (#335).
+Neue Karten bis 1.024 m verwenden Geländeversion 4. Die [lokalen Kartenskripte](recherche/kartenskripte.md) prüfen zuerst 55 für gemäßigt und anschließend 45 für Winter. Rust zieht für die zweite Prüfung unabhängig. Bei den Startwerten 0 bis 99.999 ergibt das 54.949 gemäßigte, 20.183 winterliche und 24.868 trockene Karten. Die tatsächliche Verteilung im Original bleibt unter #334 offen. [Wald nach Klima](modelle.md#wald-nach-klima) zeigt die drei unterschiedlichen Baumformen (#335).
 
 Spielstände und Replays mit Version 3 behalten die Gewichtung 80/10/10. Alte Atlaslinks ohne Versionsangabe öffnen die aktuelle Fassung und können ein anderes Klima anzeigen. Geländeform und Rohstoffpositionen bleiben gleich. Ein gespeicherter AoC-Lauf der Vorversion mit Startwert 2 bestand die Wiederholung über 100 Ticks.
 
@@ -83,13 +91,13 @@ Nach dem Kernel-Build und Compose-Start erzeugt `node tests/kernel.mjs` den Beri
 
 ## Verteilung
 
-Jeder Platz erhält dieselbe Startausstattung wie auf der bisherigen Ebene mit Stadt, Kaserne, vier Bürgern, zwei Soldaten, Beeren, je einem Vorkommen von Stein, Eisen und Gold, zwölf Bäumen sowie Wild. Eine Fläche von 11,5 Metern Radius bleibt eben. Auf neuen Kontinentalkarten beträgt der Radius 26 m. Dort beginnen zusätzliche Zufallsvorkommen und Mittelpunkte von Baumgruppen frühestens bei 32 m. Das lässt auch Platz für die Ausläufer der Baumgruppen. Die Abstände der Startvorräte sind für alle Plätze einer Karte gleich. Zusätzliche Vorkommen und Baumgruppen hängen von Gelände und Größe ab. Die Zufallsströme für Waldformen, Startwald und Vorkommen sind getrennt. Die Verteilung außerhalb der Startorte ist asymmetrisch. Für jeden Start an einer Wasserkarte sucht der Generator in acht Richtungen einen Fischgrund mit mindestens einem halben Meter Tiefe und acht untergetauchten Nachbarpunkten.
+Jeder Platz erhält dieselbe Startausstattung wie auf der bisherigen Ebene mit Stadt, Kaserne, vier Bürgern, zwei Soldaten, Beeren, je einem Vorkommen von Stein, Eisen und Gold, zwölf Bäumen sowie Wild. Eine Fläche von 11,5 Metern Radius bleibt eben. Auf neuen Kontinentalkarten beträgt der Radius 26 m. Dort beginnen zusätzliche Zufallsvorkommen und Mittelpunkte von Baumgruppen frühestens bei 36 m (Version 5 bei 32 m). Das lässt auch Platz für die Ausläufer der Baumgruppen. Die Abstände der Startvorräte sind für alle Plätze einer Karte gleich. Zusätzliche Vorkommen und Baumgruppen hängen von Gelände und Größe ab. Die Zufallsströme für Waldformen, Startwald und Vorkommen sind getrennt. Die Verteilung außerhalb der Startorte ist asymmetrisch. Für jeden Start an einer Wasserkarte sucht der Generator in acht Richtungen einen Fischgrund mit mindestens einem halben Meter Tiefe und acht untergetauchten Nachbarpunkten.
 
 Vorschau und Spiel verwenden Ressourcenfassung 2. Neue freie Kontinentalkarten verwenden Geländefassung 5 mit dem Klima der Fassung 4. Andere Größen verwenden weiterhin Fassung 4. Die alten Fluss- und Ebenenpartien behalten ihre bisherigen Regeln. Der Vergleich mit den Startmengen und Laufwegen der Gold Edition steht noch aus.
 
 ## Schnittstelle und Prüfung
 
-`terrain_open(kind, size, seats, seed)` liefert die Breite oder 0 bei ungültigen Parametern. `terrain_open_revision(kind, size, seats, seed, revision)` unterstützt Version 3 und 4 sowie Version 5 für Größe 8. `terrain_version_for(size)` liefert die Vorgabe für neue freie Karten. Pro WASM-Instanz ist eine Landschaft aktiv. `terrain_start(player, axis)` liefert die Koordinaten x und z über Achse 0 und 1. `terrain_climate()` liefert die Klimakennung. `terrain_height(x, z)` wertet beliebige Weltkoordinaten relativ zur Kartenmitte aus. Negative Höhen liegen unter Wasser. Ungültige Positionen liefern NaN. Das Abtasten für Tests schränkt die freie Gebäudeplatzierung nicht ein.
+`terrain_open(kind, size, seats, seed)` liefert die Breite oder 0 bei ungültigen Parametern. `terrain_open_revision(kind, size, seats, seed, revision)` unterstützt Version 3 und 4 sowie Version 5 und 6 für Größe 8 und 9. `terrain_version_for(size)` liefert die Vorgabe für neue freie Karten. Pro WASM-Instanz ist eine Landschaft aktiv. `terrain_start(player, axis)` liefert die Koordinaten x und z über Achse 0 und 1. `terrain_climate()` liefert die Klimakennung. `terrain_height(x, z)` wertet beliebige Weltkoordinaten relativ zur Kartenmitte aus. Negative Höhen liegen unter Wasser. Ungültige Positionen liefern NaN. Das Abtasten für Tests schränkt die freie Gebäudeplatzierung nicht ein.
 
 `terrain_rows()` erzeugt die Objektliste und gibt die Länge in 64-Bit-Gleitkommazahlen zurück. `terrain_ptr()` liefert den Zeiger auf Tripel aus Typnummer, x und z. Vor der nächsten Anfrage auslesen. Die ersten 24 Tripel pro Platz folgen der Reihenfolge des bisherigen Szenarios. Danach kommen die zusätzlichen Vorkommen, das Wild und gegebenenfalls Fisch.
 

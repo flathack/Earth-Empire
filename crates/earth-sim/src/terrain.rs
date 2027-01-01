@@ -64,6 +64,7 @@ pub struct Terrain {
     pub starts: Vec<[f64; 2]>,
     pub climate: u32,
     plateau_radius: f64,
+    valleys: bool,
     seed: u32,
     travel: std::sync::Mutex<travel::Edges>,
 }
@@ -132,7 +133,7 @@ impl Terrain {
     ) -> Option<Self> {
         // Only new continental maps need extra level building ground.
         // Old saves and authored scenarios keep their original shorelines.
-        let wide = revision == 5 && matches!(size, 8 | 9);
+        let wide = matches!(revision, 5 | 6) && matches!(size, 8 | 9);
         let climate = climate(seed, if wide { VERSION } else { revision })?;
         let kind = *KINDS.get(kind as usize)?;
         let width = *WIDTH.get(size as usize)?;
@@ -156,6 +157,7 @@ impl Terrain {
             width,
             starts,
             climate,
+            valleys: revision == 6,
             plateau_radius: if wide { 26. } else { 11.5 },
             seed,
             travel: Default::default(),
@@ -177,9 +179,13 @@ impl Terrain {
                 * (raw / 4.).clamp(0., 1.);
         let t = ((distance - self.plateau_radius) / span).clamp(0., 1.);
         if t == 1. {
-            return Some(raw.clamp(-6., 20.));
+            return Some(raw.clamp(-6., if self.valleys { 48. } else { 20. }));
         }
-        Some(plateau + (raw.clamp(-6., 20.) - plateau) * (t * t * (3. - 2. * t)))
+        Some(
+            plateau
+                + (raw.clamp(-6., if self.valleys { 48. } else { 20. }) - plateau)
+                    * (t * t * (3. - 2. * t)),
+        )
     }
 
     /// Raw elevation, distance to the nearest start and its plateau height.
@@ -234,13 +240,52 @@ impl Terrain {
                 coast * 28.
             }
         };
+        let raw = if self.valleys && raw > 0. {
+            self.valley_height(x, z, raw, distance)
+        } else {
+            raw
+        };
         (raw, distance, plateau)
+    }
+
+    // Broad folds with smaller rock spurs. Keep coastal shallows and the
+    // level town core intact. Channel crossings are land in the same height
+    // field used for navigation, placement and drawing.
+    fn valley_height(&self, x: f64, z: f64, base: f64, distance: f64) -> f64 {
+        use Kind::*;
+        let ease = |v: f64| {
+            let t = v.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        let warp = noise(self.seed ^ 0x52494447, x / 110., z / 110.);
+        let ridge =
+            (1. - (noise(self.seed ^ 73, x / 168. + warp * 0.23, z / 145.) * 2.7).abs()).max(0.);
+        let strength = match self.kind {
+            Plains => 1.3,
+            Highlands => 32.,
+            _ => 18.,
+        };
+        let fold =
+            strength * ridge * ridge * (0.78 + 0.22 * noise(self.seed ^ 509, x / 28., z / 28.));
+        let ground = base + fold * ease((distance - 36.) / 72.) * ease((base - 0.8) / 3.);
+        if !matches!(self.kind, Continental | Mediterranean) {
+            return ground;
+        }
+        let channel = 0.16 * self.width
+            + 65. * noise(self.seed ^ 83, 0.5, z / 156.)
+            + 13. * noise(self.seed ^ 17, 0.5, z / 46.);
+        let bank = (x.abs() - channel).abs();
+        let bed = ((bank - 9.) * 0.27).max(-3.);
+        let ford = 1. - ease(((z - (z / 210.).round() * 210.).abs() - 7.) / 11.);
+        let floor = bed.max(-3. + 3.8 * ford);
+        let incised = floor + (ground - floor) * ease((bank - 10.) / 68.);
+        ground.min(incised)
     }
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn terrain_version_for(size: u32) -> u32 {
-    if matches!(size, 8 | 9) { 5 } else { VERSION }
+    if matches!(size, 8 | 9) { 6 } else { VERSION }
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -986,6 +1031,7 @@ pub(crate) mod wasm {
                     && t.starts == next.starts
                     && t.seed == next.seed
                     && t.climate == next.climate
+                    && t.valleys == next.valleys
                     && t.plateau_radius == next.plateau_radius
             };
             if !current.as_ref().is_some_and(|t| matches(t, &next)) {

@@ -1,3 +1,4 @@
+import {valleyCover} from './valley-cover.js'
 import {tint} from './planet-biome.js'
 import {foliage} from './crown.js'
 import {gridHeight} from './mount-ground.js'
@@ -114,9 +115,10 @@ function generatedLandscape(settings){
   const dry=settings.terrainKind===2||settings.terrainKind===3
   const dx=hash(settings.seed,23)*193,dz=hash(settings.seed,53)*179
   const field=(x,z)=>noise(x+dx,z+dz)
-  return {elevation,width,climate,dry,noise:field,
+  const region=settings.terrainVersion===6?new THREE.Vector2(width*.33,dx):null
+  return {elevation,width,climate,dry,region,noise:field,
     shore:(x,z,y=elevation(x,z))=>dry?5:y,
-    road:(x,z)=>climate===2?1.1:(field(x*.12,z*.12)-.78)*3}
+    road:(x,z)=>region?-1:climate===2?1.1:(field(x*.12,z*.12)-.78)*3}
 }
 
 function surface(scene,ground,terrain,lite) {
@@ -177,7 +179,7 @@ export async function prepareLandscape(lite=false){
   const floodplain={elevation,shore,road,noise,dry:false}
   return (scene,settings={})=>{
     const terrain=isGenerated(settings)?generatedLandscape(settings):settings.mapType==='plains'?plains(settings.seed):floodplain
-    return buildLandscape(scene,lite,grain,material(terrain.dry,terrain.climate),terrain,terrain.dry||terrain.width?settings.seed:18027)
+    return buildLandscape(scene,lite,grain,material(terrain.dry,terrain.climate,terrain.region),terrain,terrain.dry||terrain.width?settings.seed:18027)
   }
 }
 
@@ -322,7 +324,9 @@ function buildLandscape(scene,lite,grain,ground,terrain,seed){
   if(width){
     for(const flush of batches)flush()
     const reflect=dry?null:river(scene,grain,clock,lite,bed,waterVisible)
-    return Object.assign((seconds,renderer,camera)=>{
+    const cover=terrain.region?valleyCover(scene,terrain,groundAt,seed,{tuft,stalks,rockGeo,rockMat}):null
+    return Object.assign((seconds,renderer,camera,center)=>{
+      if(center)cover?.(center)
       clock.value=seconds
       if(renderer)reflect?.(renderer,camera)
     },{groundAt,terrain:mesh,tuft,stalks,rockGeo,rockMat,grain})

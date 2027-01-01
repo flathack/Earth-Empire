@@ -1605,7 +1605,7 @@ test('continental town evolves twice without moving its foundation, recruits and
 
 test('plateau revision 5 is continental only and switching to a legacy map restores its slope',()=>{
   const game=createGame(2,arenaOptions),s=game.settings
-  assert.equal(s.terrainVersion,5)
+  assert.equal(s.terrainVersion,6)
   assert.equal(createGame(2,{...arenaOptions,mapSize:7}).settings.terrainVersion,4)
   assert.throws(()=>createGame(2,{...arenaOptions,mapSize:7,terrainVersion:5}),RangeError)
   worldSize(s)
@@ -1615,4 +1615,21 @@ test('plateau revision 5 is continental only and switching to a legacy map resto
   assert.equal(terrainHeight(s,x+25,z),terrainHeight(s,x,z))
   assert.notEqual(slope,terrainHeight(s,x+25,z))
   assert.equal(terrainHeight(old,x+25,z),slope)
+})
+
+test('new valleys reduce mineral scatter, retain starter supplies and preserve revision 5',t=>{
+  const settings={...options,terrainKind:0,mapSize:8}
+  const prior=createGame(2,{...settings,terrainVersion:5})
+  const loaded=restore(t,room(prior))
+  assert.deepEqual(replay(loaded.replay,prior.tick),prior)
+  const current=createGame(2,settings)
+  const ores=g=>g.entities.filter(e=>['stone','iron','gold'].includes(e.type))
+  assert.ok(ores(current).length<ores(prior).length/4)
+  assert.deepEqual(current.entities.slice(0,48),prior.entities.slice(0,48))
+  assert.deepEqual(prior.entities,createGame(2,prior.settings).entities)
+  const heights=Array.from({length:601},(_,i)=>terrainHeight(current.settings,i,105))
+  assert.ok(heights.some(y=>y<0))
+  assert.ok(heights.some(y=>y>20))
+  assert.ok(heights.every((_,i)=>terrainHeight(prior.settings,i,105)>0))
+  assert.ok(heights.every((_,i)=>terrainHeight(current.settings,i,0)>0))
 })
