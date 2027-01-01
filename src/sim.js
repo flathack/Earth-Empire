@@ -253,6 +253,16 @@ function applyCommand(game,owner,cmd,chainStart,dockPrice) {
   if (!Number.isInteger(owner) || !game.players[owner] || !cmd) return 'invalid'
   const eligible=commandSeats(game)
   if (!(eligible&(1<<owner))) return 'finished'
+  if(cmd.type==='cheat'){
+    if(owner!==0||game.mission||!['FastBuild','Resources'].includes(cmd.kind))return 'invalid'
+    const p=game.players[owner]
+    if(cmd.kind==='FastBuild')p.fastBuild=!p.fastBuild
+    else {
+      p.fastBuild??=false
+      for(const k of ['food','wood','stone','gold','iron'])p[k]+=kernel.cheat_stock(Math.floor(p[k]))-Math.floor(p[k])
+    }
+    return
+  }
   if(cmd.type==='diplomacy'||cmd.type==='tribute'||cmd.type==='resign')
     return playerOrder(game,owner,cmd,activeMask(game,eligible),sides(game))
   if(cmd.runway!==undefined&&(cmd.type!=='build'||cmd.kind!=='airfield'||cmd.target!==undefined))return 'invalid'
@@ -939,7 +949,7 @@ function work(game,e,byId,nav,repairs,sites,zones,grid,contacts,permits) {
       return
     }
     const previous=Math.floor((target.maxHp-1)*target.buildLeft/target.buildTotal)
-    target.buildLeft--
+    target.buildLeft=p.fastBuild?0:target.buildLeft-1
     target.hp+=previous-Math.floor((target.maxHp-1)*target.buildLeft/target.buildTotal)
     if (!target.buildLeft) e.order=target.type==='farm'?{type:'gather',target:target.id}:null
   } else gather(game,e,target,p)
@@ -1106,7 +1116,7 @@ export function step(game) {
   }
   if(moved)updateCover(game,byId.values(),moved)
   const fallen=resolveVolley(game,contacts.volley,hostile,retaliate)
-  for(const [site,crew] of sites)construct(site,crew.filter(e=>e.hp))
+  for(const [site,crew] of sites)construct(site,crew.filter(e=>e.hp),game.players[site.owner].fastBuild)
   for(const [site,crew] of repairs){
     const cost=repairCosts(site.type,game.forts,game.players[site.owner])
     repair(site,crew.filter(e=>e.hp),game.players[site.owner],cost)

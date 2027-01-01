@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Earth Empire · Planetenatlas</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="/solo-cheats.css">
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#e9e9dc;background:#061016;font:15px/1.5 system-ui;color-scheme:dark}
@@ -155,6 +156,12 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 #globeTools{position:absolute;top:12px;right:12px;display:flex;gap:6px}
 #globeTools button{margin:0;width:auto;font-size:.86rem;background:#112128eb;color:#ffdc94}
 #globeTools button:hover{border-color:#ffdc94}
+#facilities{display:flex;gap:5px;margin-right:6px}
+#facilities button{position:relative;width:44px;height:44px;padding:3px}
+#facilities button::before{content:"";display:block;width:100%;height:100%;background:var(--art)}
+#facilities button[aria-pressed=true]{border-color:#ffdc94;box-shadow:inset 0 0 6px #ffdc9499}
+#facilities span{position:absolute;bottom:-4px;right:-3px;background:#102229;color:#ffe1a3;border:1px solid #806c4b;border-radius:4px;padding:0 4px;font-size:12px}
+@media(max-width:470px){#globeTools{flex-wrap:wrap;justify-content:flex-end;left:8px;pointer-events:none}#globeTools button{pointer-events:auto}#facilities{order:1;width:100%;justify-content:flex-end;margin:0}}
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <main>
@@ -222,6 +229,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
     <p id="tip"></p>
     <div id="notice" role="status"></div>
     <div class="pair"><button id="saveMatch" type="button"></button><button id="resign" type="button"></button></div>
+    <details id="solo-cheats" hidden></details>
   </div>
   <button id="reconnectMatch" type="button" hidden></button>
   <div class="pair"><a id="matchHome" href="/"></a><a id="exitMatch" href="planet.html"></a></div>
@@ -230,7 +238,7 @@ dialog button:disabled{background:#33494c;color:#b8c5c6;cursor:default}
 </aside>
 <figure><canvas id="world" tabindex="0"></canvas>
 <div id="contacts" aria-hidden="true"></div>
-<div id="globeTools" hidden><button id="overview"></button><button id="centreUnit"></button></div>
+<div id="globeTools" hidden><div id="facilities" role="group"></div><button id="overview"></button><button id="centreUnit"></button></div>
 <figcaption id="hint"></figcaption></figure>
 </main>
 <dialog id="district" aria-labelledby="districtTitle">

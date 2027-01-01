@@ -2,7 +2,7 @@ import {tailor,dress,cuts} from './costume.js'
 import {head,hand as palm,haftRadii} from './anatomy.js'
 import {gait} from './gait.js'
 import {renderRig,prepareRig,pendingNear,preparedCount,rigData} from './rig.js'
-import {surface,finishFor,finishes,decorate,shieldFace} from './garment.js'
+import {dressImported,windTime,surface,finishFor,finishes,decorate,shieldFace} from './garment.js'
 import * as T from 'three'
 import {kernel} from './kernel.js'
 import {outfit,uniform,shield,weapon,bowParts} from './equipment.js'
@@ -217,6 +217,24 @@ function template(spec,level){
     const wool=heritage?dye:0x5c4b38,hood=0x4c3d2d,leather=0x503321,brass=0xb48b49
     shape(wool,[[1.285,.214,.147,0,0],[1.305,.235,.157,0,0],[1.37,.237,.15,0,.004],[1.42,.185,.129,0,.012],[1.445,.12,.085,0,.02]],28,.045,finishes.cloth)
     shape(team,[[1.283,.218,.151,0,0],[1.296,.228,.154,0,0]],24,0,finishes.cloth)
+    // Pleated back panel. The shoulder stays pinned beneath the hood.
+    if(level<2){
+      const cols=level===0?24:12,rows=level===0?14:7
+      const cape=new T.PlaneGeometry(1,1,cols,rows)
+      const p=cape.attributes.position,colors=[],tint=new T.Color(wool)
+      for(let i=0;i<p.count;i++){
+        const u=p.getX(i)*2,t=.5-p.getY(i)
+        const fold=Math.cos(u*14+t*.6)*(.008+.013*t)
+        p.setXYZ(i,u*(.185+.082*t),1.39-.79*t+.042*u*u*t,
+          -.147-.117*t+.065*u*u+fold)
+        const f=(t>.95?.49:.92)+fold*5
+        colors.push(tint.r*f,tint.g*f,tint.b*f)
+      }
+      cape.deleteAttribute('uv')
+      cape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+      cape.computeVertexNormals()
+      torso.add(cape,[.94,0,2])
+    }
     shape(hood,[[1.39,.105,.1,0,-.075],[1.45,.135,.115,0,-.085],[1.53,.13,.105,0,-.09],[1.585,.09,.075,0,-.075]],22,.035,finishes.cloth)
     shape(brass,[[1.372,.026,.014,0,.142],[1.392,.025,.014,0,.14]],10,0,finishes.metal)
     shape(leather,[[1.34,.01,.009,.115,.092],[1.37,.011,.009,.105,.1]],6,0,finishes.leather)
@@ -574,6 +592,7 @@ function drawBow(body,state,phase,aiming,side){
 }
 
 export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.userData.shot){
+  windTime.value=ms*.001
   const rider=node.userData?.rider
   if(rider){
     pose(rider,e,ms,rider.userData.mountedShooter&&moving,undefined,shot)
@@ -591,6 +610,7 @@ export function pose(node,e,ms,moving,ground,shot=node.userData.shotCycle??node.
   }
   const body=node.children[2]
   const state=settings.get(node)
+  if(state.external)dressImported(node.children.find(n=>n.isSkinnedMesh))
   // The interpolator can be within its 2 cm stop tolerance for part of a
   // server tick. Keep the planted foot until the next movement sample.
   if(moving&&e.order?.type==='move')state.walkTime=ms

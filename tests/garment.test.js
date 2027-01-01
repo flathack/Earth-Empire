@@ -48,3 +48,17 @@ test('figure normals share a mipmapped weave and hide texture across shader vari
   assert.ok(perturb>fragmentShader.indexOf('#include <normal_fragment_begin>'))
   assert.ok(perturb<fragmentShader.indexOf('#include <lights_physical_fragment>'))
 })
+
+test('external fabric hook preserves existing shaders and ignores rigid armour',async()=>{
+  const {dressImported,windTime}=await import('../web/garment.js')
+  for(const figureId of ['villager-s1-f1','costume-5-m','priest','tank']){
+    const material=surface.clone()
+    const mesh={material,userData:{figureId}}
+    dressImported(mesh)
+    dressImported(mesh)
+    const shader={...ShaderLib.standard,uniforms:{}}
+    material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.windTime,figureId==='tank'?undefined:windTime)
+    assert.equal(shader.vertexShader.split('float stride=').length,figureId==='tank'?1:2)
+  }
+})

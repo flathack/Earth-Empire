@@ -1,6 +1,20 @@
 # Planeten und Monde im ersten Release
 
-**Spielstand heute.** Unter **Mehrspieler → Kartenform** stehen die rechteckige Karte und die Kugelpartie für zwei Personen zur Wahl. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
+**Spielstand heute.** Unter **Einzelspieler** und **Mehrspieler** kannst du vor dem Start zwischen einer rechteckigen Karte und einem Kugelplaneten wählen. Im [Planetenatlas](http://127.0.0.1:8080/planet.html?seed=42) lassen sich das Gelände und direkte Landwege auf einer Kugel prüfen. Am Startplatz zeigt die [3D-Siedlung](#3d-siedlung) vier Bürger bei der Arbeit und Erkundung. Das ist eine eigene temporäre Serversitzung. Daneben gibt es jetzt die [Kugelpartie zu zweit](#kugelpartie-zu-zweit).
+
+## Kugelpartie gegen den Computer
+
+Wähle **Einzelspieler → Kartenform → Kugelplanet · gegen KI**. Lege Startwert und Startepoche fest und klicke **Gegen Computer starten**. Du spielst auf denselben drei Himmelskörpern wie im Duell. Die Partie beginnt sofort. Über **Hauptmenü → Kugelpartie fortsetzen** kehrst du im selben Tab zurück. Sobald die einzige Verbindung getrennt ist, pausiert die Simulation.
+
+Der Computer bildet in seinen Siedlungen Verteidiger aus und schickt freie Soldaten gegen sichtbare Gegner in der Nähe. In neuen Partien ab Startepoche I bis XIV sammelt die KI auf der Heimatwelt Nahrung, Gold und Eisen. Bei Holzmangel schickt sie Bürger zum Holzfällen. Sie ersetzt verlorene Arbeiter, errichtet Kasernen im Sichtbereich ihrer Gebäude und bezahlt jeden Aufstieg aus ihren Vorräten. In XV kann die KI auf dem Mond siedeln, auch beim Direktstart. Den zweiten Planeten besiedelt sie noch nicht. Die Schwierigkeitsstufen der rechteckigen Karten gelten hier noch nicht.
+
+Der Server akzeptiert beim Erstellen einer Partie auf `/planet-match` zusätzlich `"solo":true`, etwa `{"v":1,"seed":42,"epoch":14,"solo":true}`. Der Mensch steuert Sitz 0. Der Server versieht Sitz 1 im Speicherstand mit der KI-Maske 2 und lässt für diesen Sitz keine Verbindung oder externen Replay-Befehle zu. Die Simulation erzeugt KI-Aktionen beim Wiedergeben erneut. Bestehende Duelle behalten die Maske 0.
+
+**Kompatibilität und Test** (#604). Neue Solo-Partien mit Aufstiegen verwenden Simulationsversion 5. Frühere Spielstände, Duelle und der Direktstart in XV behalten ihre Regeln. Mit `cargo test -p earth-sim --lib economy_ai -- --nocapture` laufen die Startwerte 42, 7 und 123 ab I, X und XIV bis XV gegen einen passiven menschlichen Sitz. Der Test vergleicht den Endzustand mit dem Replay und einer während der Forschung gespeicherten Partie. Separate Fälle prüfen Sicht, Ersatzarbeiter, Holzmangel und die alte KI.
+
+**Mondexpedition** (#605). Die KI reserviert Material für Startrampe, Flug und Siedlung. Sie sucht einen freien Bauplatz im Sichtbereich ihrer Heimatgebäude. Ein Bürger und ein Soldat müssen die Rampe erreichen, bevor die Expedition startet. Mindestens zwei Soldaten bleiben beim Start auf dem Heimatplaneten. Auf dem Mond prüft der Bürger Bauplätze in Sichtweite. Geht er vor der Gründung verloren, kann die KI mit verfügbaren Ressourcen eine Ersatzcrew entsenden.
+
+Neue Solo-Spielstände speichern die Regel als `expedition_ai`. Fehlt sie, bleibt das bisherige Verhalten auch beim Replay erhalten. `cargo test -p earth-sim --lib expedition_ai -- --nocapture` prüft Direktstart XV, Aufstieg ab I und XIV, eine blockierte Baufläche, Verlust des ersten Siedlers und Laden während des Fluges.
 
 ## Kugelpartie zu zweit
 
@@ -73,6 +87,8 @@ Der [Browsertest](../tests/globe-contact-style.mjs) spielt gefilterte Rust-Sicht
 **Baustellen finden** (#592). Auf dem Globus markieren Pfähle die reservierte Fläche. Während der Arbeit siehst du das Gerüst, das Gebäude und den Fortschritt in Prozent. Auf der taktischen Karte zeigt ein gestricheltes Quadrat den Bauplatz. Klicke im normalen Auswahlmodus auf die Baustelle, um den Bauarbeiter auszuwählen. Die Anzeige nutzt nur die eigenen Bauaufträge ab Revision 5.
 
 **Bau abbrechen** (#591, ab Navigationsrevision 5). Wähle den einzelnen Bauarbeiter aus. Das Menü zeigt Baufortschritt und die aktuell erstattbaren Rohstoffe. **Bau abbrechen** gibt das Fundament frei. Auch ein anderer bestätigter Auftrag an den Bürger beendet den Bau. Auf dem Hinweg bekommst du den vollen Preis zurück, danach den unverbrauchten Anteil je Rohstoff, abgerundet wie [auf rechteckigen Karten](bauen.md). Der Server rechnet zum Zeitpunkt der Ausführung ab. Ein abgelehnter Befehl lässt die Baustelle bestehen. Die genaue Rundung ist eine Spielregel dieses Projekts. Frühere Spielstände behalten ihre bisherige Abrechnung.
+
+**Gebäude ansteuern** (#602). Oben rechts auf dem Globus zeigt jedes Symbol die Anzahl deiner fertigen Gebäude dieses Typs auf dem aktuellen Himmelskörper. Klicke das Symbol oder drücke **H** für Siedlungen, **B** für Kasernen oder **L** für Startrampen. Die Kamera springt zum Gebäude und ersetzt die bisherige Auswahl. Wiederholtes Drücken wechselt zum nächsten Gebäude desselben Typs. In Eingabefeldern und Auswahlmenüs bleiben die Tasten für die Eingabe frei.
 
 **Untätige Bürger finden** (#590). Die Zahl neben der Einheitenauswahl gilt für deine Bürger auf dem angezeigten Himmelskörper. Klicke **Untätig** oder drücke die Punkttaste, um zum nächsten freien Bürger zu springen. Mit Umschalt fügst du ihn einer mobilen Gruppe hinzu. Bereits ausgewählte Bürger werden dabei übersprungen. Auf älteren Spielständen ohne Gruppenbefehle bleibt die Einzelauswahl verfügbar.
 

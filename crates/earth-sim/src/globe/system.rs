@@ -16,12 +16,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod ages;
 mod arrivals;
+mod economy_ai;
+mod expedition_ai;
 mod formations;
 mod pursuit;
 mod work;
 pub use ages::{Advancement, JobKind, globe_age_audit};
 
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 const VILLAGER_SPEED: f64 = 0.36;
 const SOLDIER_SPEED: f64 = 0.45;
 pub const BOARDING_RANGE: f64 = 12.0;
@@ -318,6 +320,9 @@ pub struct PlayerState {
     pub seat: u8,
     pub team: u8,
     pub ai: bool,
+    /// None keeps pre-cheat saves and their hashes unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fast_build: Option<bool>,
     pub epoch: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_epoch: Option<u8>,
@@ -348,7 +353,19 @@ pub enum VictoryState {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Cheat {
+    Resources,
+    FastBuild,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cheat_stock(value: u32) -> u32 {
+    value.saturating_add(5000).min(1_000_000).max(value)
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Command {
+    Cheat(Cheat),
     SetCamera {
         body_id: u32,
     },
@@ -446,6 +463,8 @@ pub struct SystemSnapshot {
     pub version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation: Option<u8>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expedition_ai: bool,
     pub seed: u32,
     pub tick: u64,
     pub next_entity_id: u32,
@@ -461,6 +480,7 @@ pub struct SystemSnapshot {
 pub struct System {
     version: u32,
     navigation: Option<u8>,
+    expedition_ai: bool,
     seed: u32,
     tick: u64,
     next_entity_id: u32,
@@ -555,6 +575,7 @@ impl System {
             .map(|seat| PlayerState {
                 seat,
                 team: seat,
+                fast_build: None,
                 ai: (ai_mask & (1 << seat)) != 0,
                 epoch,
                 start_epoch: (epoch < 15).then_some(epoch),
@@ -583,7 +604,14 @@ impl System {
 
         let mut system = Self {
             navigation: Some(5),
-            version: if epoch < 15 { VERSION } else { 2 },
+            expedition_ai: ai_mask != 0,
+            version: if epoch == 15 {
+                2
+            } else if ai_mask != 0 {
+                VERSION
+            } else {
+                4
+            },
             seed,
             tick: 0,
             next_entity_id: 1,
@@ -646,6 +674,7 @@ impl System {
         SystemSnapshot {
             version: self.version,
             navigation: self.navigation,
+            expedition_ai: self.expedition_ai,
             seed: self.seed,
             tick: self.tick,
             next_entity_id: self.next_entity_id,
@@ -796,6 +825,7 @@ impl System {
         Some(Self {
             version: snapshot.version,
             navigation: snapshot.navigation,
+            expedition_ai: snapshot.expedition_ai,
             seed: snapshot.seed,
             tick: snapshot.tick,
             next_entity_id: snapshot.next_entity_id,
@@ -1146,6 +1176,29 @@ impl System {
         }
 
         match cmd {
+            Command::Cheat(action) => {
+                if player != 0 || p.ai || self.players.len() != 2 || !self.players[1].ai {
+                    return Err(CommandError::InvalidPlayer);
+                }
+                let p = &mut self.players[0];
+                let fast = p.fast_build.get_or_insert(false);
+                match action {
+                    Cheat::FastBuild => *fast = !*fast,
+                    Cheat::Resources => {
+                        let s = &mut p.stock;
+                        for value in [
+                            &mut s.food,
+                            &mut s.wood,
+                            &mut s.stone,
+                            &mut s.gold,
+                            &mut s.iron,
+                        ] {
+                            *value = cheat_stock(*value);
+                        }
+                    }
+                }
+                Ok(())
+            }
             Command::SetCamera { body_id } => {
                 if !self.bodies.iter().any(|b| b.id == body_id) {
                     return Err(CommandError::UnknownBody);
@@ -1607,6 +1660,12 @@ impl System {
             .map(|p| (p.seat, p.team))
             .collect();
         for (seat, team) in ai_players {
+            if self.version >= 5 {
+                self.manage_home(seat);
+            }
+            if self.expedition_ai && self.players[seat as usize].space_flight {
+                self.settle_moon(seat);
+            }
             // 1. Produce defenders on every body where this AI owns a TownCentre.
             let towns: Vec<(u32, u32)> = self
                 .entities
@@ -1848,7 +1907,11 @@ impl System {
                         .unwrap_or(f64::INFINITY);
                     if dist > kind.footprint() + 1.5 || !self.entities[idx].waypoints.is_empty() {
                         self.follow_route(idx, body, surface, target_up, kind.footprint() + 1.5);
-                    } else if ticks_left > 1 {
+                    } else if ticks_left > 1
+                        && !self.entities[idx]
+                            .owner
+                            .is_some_and(|s| self.players[s as usize].fast_build == Some(true))
+                    {
                         self.entities[idx].order = EntityOrder::FoundBuilding {
                             kind,
                             target_up,
@@ -1946,6 +2009,9 @@ impl System {
             }
         };
         mix_u64(u64::from(self.version));
+        if self.expedition_ai {
+            mix_u64(0x4d4f4f4e);
+        }
         if let Some(revision) = self.navigation {
             mix_u64(u64::from(revision));
         }
@@ -1962,6 +2028,9 @@ impl System {
             mix_u64(u64::from(p.seat));
             mix_u64(u64::from(p.team));
             mix_u64(u64::from(p.ai));
+            if let Some(fast) = p.fast_build {
+                mix_u64(0x6070 + u64::from(fast));
+            }
             mix_u64(u64::from(p.epoch));
             if let Some(first) = p.start_epoch {
                 mix_u64(u64::from(first));

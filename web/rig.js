@@ -35,7 +35,8 @@ function pack(parts){
           weights[offset]=1-blend
         }
       }
-      if(index===6){
+      // Free cloak panels hang from the torso instead of splitting across the knees.
+      if(index===6&&geometry.attributes.finish.getZ(offset/4)<1.5){
         const y=positions.getY(offset/4),x=positions.getX(offset/4)
         if(neck>=0&&y>1.41){
           const turn=T.MathUtils.smoothstep(y,1.41,1.51)

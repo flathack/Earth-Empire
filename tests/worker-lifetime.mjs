@@ -31,8 +31,11 @@ for(const signal of ['SIGKILL','SIGTERM'])test('worker exits when host receives 
     assert.match(line,/Earth Empire Rust listening/)
     const children=await readFile(`/proc/${host.pid}/task/${host.pid}/children`,'utf8')
     assert.match(children.trim(),/^\d+$/)
-    const worker='/proc/'+children.trim()+'/stat'
-    assert.match(await readFile(worker,'utf8'),/\(node[^)]*\)/)
+    const proc='/proc/'+children.trim()
+    // Node 24 may name its main thread MainThread. Verify the executable
+    // and entry point from host.rs instead of the mutable thread name.
+    const argv=(await readFile(proc+'/cmdline','utf8')).split('\0')
+    assert.deepEqual(argv.slice(0,2),['node','src/server.js'])
     host.kill(signal)
     const watchdog=AbortSignal.timeout(12000)
     const [code,reason]=await Promise.race([finished,once(watchdog,'abort').then(()=>{
@@ -40,6 +43,6 @@ for(const signal of ['SIGKILL','SIGTERM'])test('worker exits when host receives 
     })])
     assert.deepEqual([code,reason],signal==='SIGKILL'?[null,signal]:[0,null])
     // A subreaper may still be collecting the terminated child.
-    const state=await readFile(worker,'utf8').catch(e=>{if(e.code!=='ENOENT')throw e})
+    const state=await readFile(proc+'/stat','utf8').catch(e=>{if(e.code!=='ENOENT')throw e})
     if(state)assert.match(state,/\) Z /)
   })

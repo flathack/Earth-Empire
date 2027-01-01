@@ -79,3 +79,44 @@ test('active fire overrides the damage threshold on ships and buildings only whi
     assert.equal(mesh.visible,false)
   }
 })
+
+test('hearth smoke tracks chimney variants, yields to fire and stops in fog',()=>{
+  const {mesh,update}=fixture()
+  const house={...building,type:'house',hp:500,housing:1}
+  const vent=mesh.geometry.attributes.vent
+  for(const [epoch,x,y] of [[6,-1.12,4.526],[10,-1.12,4.38]]){
+    const game={entities:[house],vision,players:[{epoch}]}
+    update(game,100)
+    assert.equal(vent.getW(0),2)
+    assert.ok(Math.abs(vent.getX(0)-house.x-x)<.001)
+    assert.ok(Math.abs(vent.getY(0)-y)<.001)
+    update({...game,entities:[house,{...building,burning:true}]},200)
+    assert.equal(vent.getW(0),-1)
+    assert.equal(vent.getW(1),2)
+    update({...game,vision:vision.replace('2','1')},300)
+    assert.equal(mesh.visible,false)
+  }
+  for(const epoch of [3,13]){
+    update({entities:[house],vision,players:[{epoch}]},100)
+    assert.equal(mesh.visible,false)
+  }
+})
+
+test('imported structures use their own smoke socket, including mirrored variants',()=>{
+  const {mesh,update}=fixture()
+  const house={...building,type:'house',hp:500,housing:1}
+  const node=new Scene(),anchor=new Scene()
+  node.userData.external=true
+  anchor.name='anchor_smoke'
+  anchor.position.set(-1.35,5.1,-.75)
+  node.add(anchor)
+  const game={entities:[house],vision,players:[{epoch:6}]}
+  update(game,100,new Map([[house.id,node]]))
+  const vent=mesh.geometry.attributes.vent
+  assert.ok(Math.abs(vent.getX(0)-house.x+1.35)<.001)
+  assert.ok(Math.abs(vent.getY(0)-5.1)<.001)
+  const roof=new Scene()
+  roof.userData.external=true
+  update(game,200,new Map([[house.id,roof]]))
+  assert.equal(mesh.visible,false)
+})

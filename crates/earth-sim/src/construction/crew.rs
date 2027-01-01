@@ -46,6 +46,10 @@ pub struct BuildStep {
 /// Earlier workers keep priority; once `build_left` reaches zero, remaining
 /// workers do not pulse and every crew member receives its post-build action.
 pub fn construct_crew(site: &mut BuildSite, workers: &[BuildWorker]) -> BuildStep {
+    construct_with_speed(site, workers, false)
+}
+
+fn construct_with_speed(site: &mut BuildSite, workers: &[BuildWorker], instant: bool) -> BuildStep {
     let mut actions: Vec<BuildAction> = workers
         .iter()
         .map(|w| BuildAction::Keep {
@@ -66,7 +70,7 @@ pub fn construct_crew(site: &mut BuildSite, workers: &[BuildWorker]) -> BuildSte
     let mut completed = false;
     for (worker, action) in workers.iter().zip(actions.iter_mut()) {
         let elapsed = work_clock(worker.elapsed);
-        if elapsed != 0 {
+        if !instant && elapsed != 0 {
             if let BuildAction::Keep { elapsed: out, .. } = action {
                 *out = elapsed;
             }
@@ -79,9 +83,15 @@ pub fn construct_crew(site: &mut BuildSite, workers: &[BuildWorker]) -> BuildSte
             crew,
             worker.phase,
         );
-        site.hp += work.added;
-        site.completed_hp += work.added;
-        site.build_left = work.remaining;
+        if instant {
+            site.hp += site.max_hp - site.completed_hp;
+            site.completed_hp = site.max_hp;
+            site.build_left = 0.;
+        } else {
+            site.hp += work.added;
+            site.completed_hp += work.added;
+            site.build_left = work.remaining;
+        }
         touched = true;
         *action = BuildAction::Keep {
             elapsed: 0,
@@ -275,7 +285,7 @@ mod wasm {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn construct_step(workers: u32, is_farm: bool) -> u32 {
+    pub extern "C" fn construct_step(workers: u32, is_farm: bool, instant: bool) -> u32 {
         CREW.with_borrow_mut(|buf| {
             let count = workers as usize;
             if buf.len() < HEADER + 3 * count {
@@ -307,7 +317,7 @@ mod wasm {
                     }
                 })
                 .collect();
-            let result = construct_crew(&mut site, &list);
+            let result = construct_with_speed(&mut site, &list, instant);
             buf[0] = site.hp;
             buf[3] = site.completed_hp;
             buf[4] = site.build_left;

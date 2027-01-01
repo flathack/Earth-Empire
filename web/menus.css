@@ -110,7 +110,7 @@
 #home :is(button,a):is(:hover,:focus-visible){background:linear-gradient(90deg,#ce9b414f,transparent);border-left-color:#f5ce80;color:#ffe1a3}
 #home #home-lang{position:absolute;top:3vh;right:4vw;background:#091c22d9;border:1px solid #cead73}
 #lobby[data-mode=solo] .game-modes>:is(h3,p,.room-grid,.team-option,#room-locks),
-#lobby[data-mode=solo] button[type=submit],#lobby[data-mode=multi] :is(#solo,#solo-peoples,#stories),
+#lobby[data-mode=solo]:not([data-globe]) button[type=submit],#lobby[data-mode=multi] :is(#solo,#solo-peoples,#stories),
 #lobby[data-mode=multi] label:has([name=speed]),#lobby[data-mode] #go-home{display:none}
 #lobby[data-mode] .lobby-actions{margin-top:16px}
 #go-home{color:#f2d89e}
