@@ -11,6 +11,13 @@ use crate::globe::{
     dot,
 };
 impl System {
+    pub fn continuous_harvest(mut self) -> Self {
+        if self.tick == 0 && self.version >= 2 && self.shared_economy && self.limited_workplaces {
+            self.continuous_gather = true
+        }
+        self
+    }
+
     pub(super) fn route(
         &self,
         index: usize,
@@ -148,6 +155,86 @@ impl System {
             site.kind == EntityKind::Berries,
         );
         crate::harvest::mine_open(assigned as u32, ids.len() as u32, limit)
+    }
+
+    /// Restart with a fresh effort counter. Resolve reservations in the same
+    /// stable order as work itself, before exhausted entities are removed.
+    pub(super) fn replace_depleted(&mut self) {
+        for i in 0..self.entities.len() {
+            let worker = &self.entities[i];
+            if worker.hp <= 0 || worker.kind != EntityKind::Villager {
+                continue;
+            }
+            let Some(seat) = worker.owner else { continue };
+            let old = match (worker.order, worker.cargo) {
+                (EntityOrder::Gather { resource_id, .. }, _) => resource_id,
+                (EntityOrder::ReturnResource { .. }, Some((_, next))) if next != 0 => next,
+                _ => continue,
+            };
+            let Some(source) = self
+                .entity(old)
+                .filter(|e| e.hp <= 0 && e.kind.is_resource() && e.body_id == worker.body_id)
+            else {
+                continue;
+            };
+            let body = self.body(worker.body_id).unwrap();
+            let origin = source.pose(body).unwrap();
+            let eye = worker.pose(body).unwrap();
+            let mut candidates: Vec<_> = self
+                .entities
+                .iter()
+                .filter(|e| {
+                    e.kind == source.kind
+                        && e.hp > 0
+                        && e.body_id == source.body_id
+                        && e.owner.is_none()
+                })
+                .filter_map(|e| {
+                    let pose = e.pose(body)?;
+                    if eye.distance(pose)? > worker.kind.sight() {
+                        return None;
+                    }
+                    // Radial coordinates preserve the rectangular ranking's
+                    // distance cutoff and ID tie break, including at the poles.
+                    Some([origin.distance(pose)?, 0., f64::from(e.id)])
+                })
+                .collect();
+            let count = crate::haul::rank_sources([0., 0.], &mut candidates);
+            let id = worker.id;
+            let returning = matches!(worker.order, EntityOrder::ReturnResource { .. });
+            let mut next = 0;
+            for candidate in &candidates[..count] {
+                let target = candidate[2] as u32;
+                let site = self.entity(target).unwrap();
+                if !self.workplace_open(seat, &[id], site) {
+                    continue;
+                }
+                let Ok(path) = self.route_within_range(i, site.up, GATHER_RANGE) else {
+                    continue;
+                };
+                next = target;
+                if self.entities[i].carry == 0 {
+                    self.entities[i].order = EntityOrder::Gather {
+                        resource_id: target,
+                        effort: None,
+                    };
+                    self.entities[i].waypoints = path;
+                }
+                break;
+            }
+            if self.entities[i].carry > 0 {
+                // Preserve both the paid-in material and any existing depot
+                // route, even when the new assignment is for another kind.
+                if let Some((_, target)) = &mut self.entities[i].cargo {
+                    *target = next
+                }
+                if !returning {
+                    self.return_or_wait(i)
+                }
+            } else if next == 0 {
+                self.stop_order(i)
+            }
+        }
     }
 
     pub(super) fn start_gather(
