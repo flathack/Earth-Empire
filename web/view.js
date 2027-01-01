@@ -138,6 +138,7 @@ export async function view(canvas,map,onRecovered,measure){
   const eruptions=volcanoes(scene,mask,height)
   const siteRuins=ruins(scene,height),siteWrecks=wrecks(scene,32,mask),siteBodies=bodies(scene)
   function loadTerrain(settings){
+    resourceChartDirty=true
     // An invite can omit map settings. Only the server knows which map
     // this room actually uses. Include only landscape objects in reflections.
     plains=settings.mapType==='plains'
@@ -253,6 +254,7 @@ export async function view(canvas,map,onRecovered,measure){
     // Frames can run before the next room or replay snapshot arrives.
     game=undefined
     forest.invalidate()
+    chartDirty=resourceChartDirty=true
     resources.length=animated.length=actors.length=0
     selected=[]
     stopPreload()
@@ -301,7 +303,7 @@ export async function view(canvas,map,onRecovered,measure){
     geometry.setAttribute('position',new T.Float32BufferAttribute(coords,3))
     return new T.Points(geometry,new T.PointsMaterial({color:0xd9f7ff,size:.115,transparent:true,opacity:.63,depthWrite:false}))
   }
-  function ranges(state,focus,viewer){
+  function ranges(state,focus,viewer,activeEntities=state.entities){
     let active=0
     for(const f of state.disasters??[]){
       if(f.kind!=='hurricane')continue
@@ -332,7 +334,7 @@ export async function view(canvas,map,onRecovered,measure){
       mesh.scale.setScalar(radius)
     }
     if(kind==='farm'){
-      for(const store of state.entities)if(hasFieldSpace(state.entities,store,viewer)){
+      for(const store of activeEntities)if(hasFieldSpace(activeEntities,store,viewer)){
         show(store,fieldMinimum(store,state.housing),0xea9966)
         show(store,fieldReach(store,state.housing),0xe2be69)
       }
@@ -344,7 +346,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(state.shipyard&&operationalDock(focus))show(focus,kernel.shipyard_radius(),0x75edda)
       if(state.faith>=8&&focus.type==='prophet'&&Object.hasOwn(patterns,kind)&&
          !(kind==='hurricane'&&hurricaneOf(state,focus))){
-        for(const ward of state.entities)if(activeTemple(ward))
+        for(const ward of activeEntities)if(activeTemple(ward))
           show(ward,templeRadius(ward.owner===focus.owner?p:null),0x69cfaa)
       }
       if(kind!=='farm'&&focus.type==='granary'&&focus.owner===viewer&&!focus.planned)
@@ -354,7 +356,7 @@ export async function view(canvas,map,onRecovered,measure){
       if(focus.type==='temple')show(focus,templeRadius(p),0x69cfaa)
       if(specialist(focus.type))show(focus,faithRange(p,focus.type),0xf3da9c)
     }
-    if(state.faith>=6)for(const e of state.entities){
+    if(state.faith>=6)for(const e of activeEntities){
       if(e.affliction)show(e,.61,e.affliction.kind==='plague'?0xf193ff:0xffe249,statusGeometry)
     }
     const goal=state.mission?.camera
@@ -362,13 +364,13 @@ export async function view(canvas,map,onRecovered,measure){
     for(const f of state.disasters??[])show(f,patterns[f.kind].radius,f.kind==='volcano'?0xff7834:f.kind==='hurricane'?0x92eef8:f.kind==='storm'?(state.faith>=3?0xff532e:0x9bd5ff):0xf6965a)
     for(;count<circles.length;count++)circles[count].visible=false
   }
-  let tickAt=0,crowded=false,chartDirty=true
+  let tickAt=0,crowded=false,chartDirty=true,resourceChartDirty=true
   // Only the local player receives their preset. Never infer hidden enemy bonuses.
-  function schedulePreload(state,viewer,byId){
+  function schedulePreload(state,viewer,byId,source=animated){
     if(recording||viewer<0)return
     const epoch=state.players?.[viewer]?.epoch,standard=nextEpochStyle(epoch)
     if(!Number.isFinite(epoch)||epoch>=15)return
-    for(const e of state.entities){
+    for(const e of source){
       if(e.owner!==viewer||e.planned||!(e.hp>0)||!epochModelTypes.has(e.type))continue
       const target=e.type==='siege'?kernel.workshop_next(epoch):
         e.type==='town'&&epoch>=12?(epoch<14?14:15):standard
@@ -404,7 +406,6 @@ export async function view(canvas,map,onRecovered,measure){
     const advanced=game?.tick!==state.tick
     if(advanced)tickAt=performance.now()
     if(!terrain)loadTerrain(state.settings)
-    morale.sync(state.entities,ids,zones)
     game=state;selected=ids
     if(ghost&&epochModelTypes.has(kind)&&ghost.userData.previewStyle!==previewStyle(kind,state.players[owner]?.epoch))
       selectGhost()
@@ -418,133 +419,116 @@ export async function view(canvas,map,onRecovered,measure){
     if(!sameSeat||state.tick<previous.tick)siteWrecks.reset()
     flights.sync(state.aircraft,state.tick,continuous&&sameSeat)
     chartDirty=true
-    // Hysteresis prevents whole armies switching detail on a single loss.
-    const figures=state.entities.reduce((n,e)=>n+Number(specialist(e.type)||e.type==='soldier'||e.type==='villager'),0)
-    const wasCrowded=crowded
-    crowded=figures>(crowded?400:500)
-    if(wasCrowded&&!crowded)nearby.reset()
-    if(wasCrowded&&!crowded)for(const node of nodes.values()){
-      if((node.userData.rider??node).userData.bonesAuto===false)setBoneAutoUpdate(node,true)
-    }
-    const focus=ids.length===1&&game.entities.find(e=>e.id===ids[0])
-    const rally=focus?.rally
-    // Draw the selected building's own range, excluding shared team vision.
-    ranges(state,focus,viewer)
-    const mounted=focus&&focus.owner===viewer&&reconSight(focus,game.players[viewer],game.tick)
-    if(focus&&game.players[focus.owner]&&(isBuilding(focus.type)||mounted)&&focus.hp>0&&!focus.planned){
-      const {x,z,type,owner}=focus,r=entitySight(focus,sightBonus(game.players[owner]),game.forts,owner===viewer?game.players[owner]:undefined,game.tick)
-      const exact=state.contactVision===1
-      if(!sight||sight.exact!==exact||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
-        const path=new Path2D()
-        if(exact)path.arc(86+x*172/width,86+z*172/width,r*172/width,0,Math.PI*2)
-        else for(const [col,row] of sightOutline(x,z,r,width))path.lineTo(col*172/100,row*172/100)
-        path.closePath()
-        sight={x,z,r,path,width,exact}
-      }
-    }else sight=null
-    flag.visible=!!rally
-    if(rally)flag.position.set(rally.x,height(rally.x,rally.z),rally.z)
     // Light the visual footprint of verified contacts in partial terrain cells.
     // The authoritative exploration and target checks remain unchanged.
+    const vision=state.vision
+    const hasMemory=state.contactVision===1&&vision.includes('1')
+    const collectCircles=width>=1024&&viewer>=0&&state.contactVision===1
+    const viewerPlayer=collectCircles?game.players[viewer]:null
+    const viewerExtra=collectCircles?sightBonus(viewerPlayer):0
     let illuminated
-    for(const entity of state.entities){
-      if(!entity.wonderContact){
-        if(state.contactVision===1&&!entity.remembered&&!entity.planned){
-          const i=kernel.vision_index(entity.x,entity.z,width)
-          if(state.vision[i]==='1'){illuminated??=state.vision.split('');illuminated[i]='2'}
-        }
-        continue
-      }
-      illuminated??=state.vision.split('')
-      const index=kernel.vision_index(entity.x,entity.z,width)
-      const reach=Math.ceil((footprint(entity)+1)*100/width)
-      const col=index%100,row=Math.floor(index/100)
-      for(let y=Math.max(0,row-reach);y<=Math.min(99,row+reach);y++)
-        for(let x=Math.max(0,col-reach);x<=Math.min(99,col+reach);x++)
-          if((x-col)**2+(y-row)**2<=reach**2)illuminated[y*100+x]='2'
-    }
-    const circles=[]
-    if(width>=1024&&viewer>=0&&state.contactVision===1){
-      const player=game.players[viewer],extra=sightBonus(player)
-      for(const e of state.entities)if(e.owner===viewer&&e.hp>0&&!e.planned&&!e.remembered)
-        circles.push(e.x,e.z,entitySight(e,extra,game.forts,player,game.tick))
-    }
-    mask.update(illuminated?.join('')??game.vision,circles,width)
-    if(moored){
-      const occupied=state.entities.some(e=>
-        (isShoreBuilding(e.type)||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
-      for(const prop of moored)prop.visible=!occupied
-    }
+    const sightCircles=[]
+    const singleId=ids.length===1?ids[0]:-1
+    const selectedSet=ids.length>1?new Set(ids):null
+    let focus=null,figureCount=0
     // Keep an identical resource sequence across live snapshots. New
     // models, fog changes, selection rings and removals invalidate batches.
     let resourceCount=0,resourcesChanged=false
     animated.length=actors.length=0
     const {byId}=catalogue(game.settings.profile)
     for(const e of state.entities){
-      const old=nodes.get(e.id),level=modelLevel(e)
-      const resource=e.type==='tree'||minerals.has(e.type)
-      const moved=resource&&old&&(old.position.x!==e.x||old.position.z!==e.z)
-      const rebuild=moved||needsModelRebuild(old,e,level)
-      if(resource&&!rebuild){
-        const ring=old.children.at(-1),selected=ids.includes(e.id)
-        if(resources[resourceCount]!==old||ring.visible!==selected)resourcesChanged=true
-        resources[resourceCount++]=old
-        ring.visible=selected
+      const id=e.id,type=e.type
+      if(id===singleId)focus=e
+      const resource=type==='tree'||minerals.has(type)
+      const cached=resource?resources[resourceCount]:undefined
+      const old=cached&&cached.userData.id===id?cached:nodes.get(id)
+      if(resource&&old&&old.userData.type===type&&old.userData.owner===e.owner&&old.position.x===e.x&&old.position.z===e.z){
+        const mark=old.userData.ring??old.children.at(-1)
+        const isSel=selectedSet?selectedSet.has(id):id===singleId
+        if(cached!==old||mark.visible!==isSel){
+          resourcesChanged=true
+          resources[resourceCount]=old
+          mark.visible=isSel
+        }
+        resourceCount++
         old.userData.hp=e.hp
+        if(hasMemory&&!e.remembered&&!e.planned){
+          const i=kernel.vision_index(e.x,e.z,width)
+          if(vision[i]==='1'){illuminated??=vision.split('');illuminated[i]='2'}
+        }
         continue
       }
-      const epoch=epochModelTypes.has(e.type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
-      const heritage=(e.type==='villager'||e.type==='soldier'||specialist(e.type))?wardrobe(state.players?.[e.owner]?.civilization):0
-      if(rebuild||e.type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
-        const animal=e.type==='deer'||e.type==='carcass'
-        const node=animal?deer(e.type==='carcass'):
+      if(e.wonderContact){
+        illuminated??=vision.split('')
+        const index=kernel.vision_index(e.x,e.z,width)
+        const reach=Math.ceil((footprint(e)+1)*100/width)
+        const col=index%100,row=Math.floor(index/100)
+        for(let y=Math.max(0,row-reach);y<=Math.min(99,row+reach);y++)
+          for(let x=Math.max(0,col-reach);x<=Math.min(99,col+reach);x++)
+            if((x-col)**2+(y-row)**2<=reach**2)illuminated[y*100+x]='2'
+      }else if(hasMemory&&!e.remembered&&!e.planned){
+        const i=kernel.vision_index(e.x,e.z,width)
+        if(vision[i]==='1'){illuminated??=vision.split('');illuminated[i]='2'}
+      }
+      if(collectCircles&&e.owner===viewer&&e.hp>0&&!e.planned&&!e.remembered)
+        sightCircles.push(e.x,e.z,entitySight(e,viewerExtra,game.forts,viewerPlayer,game.tick))
+      if(!resource&&(specialist(type)||type==='soldier'||type==='villager'))figureCount++
+      const level=modelLevel(e)
+      const moved=resource&&old&&(old.position.x!==e.x||old.position.z!==e.z)
+      const rebuild=moved||needsModelRebuild(old,e,level)
+      const epoch=epochModelTypes.has(type)?(state.players?.[e.owner]?.epoch??e.epoch??3):undefined
+      const heritage=(type==='villager'||type==='soldier'||specialist(type))?wardrobe(state.players?.[e.owner]?.civilization):0
+      if(rebuild||type==='navalYard'&&!!old?.userData.oceanYard!==(state.submarines===4)||old?.userData.heritage!==heritage||(epoch!==undefined&&old?.userData.epoch!==epoch)){
+        const animal=type==='deer'||type==='carcass'
+        const node=animal?deer(type==='carcass'):
           specialModel(e,colors[e.owner],epoch??3,state.aviation,state.submarines)??model(e,byId.get(e.unit)?.gear,epoch??state.players?.[e.owner]?.epoch??3,heritage,climate)
-        if(e.type==='boat')node.rotation.y=e.facing??Math.PI/2
-        if(animal)node.rotation.y=e.facing??e.id*2.4
+        if(type==='boat')node.rotation.y=e.facing??Math.PI/2
+        if(animal)node.rotation.y=e.facing??id*2.4
         node.userData.heritage=heritage
         node.userData.owner=e.owner
-        node.userData.type=e.type
+        node.userData.type=type
         node.userData.unit=e.unit
         node.userData.level=level
         node.userData.housing=e.housing
         if(node.userData.townStage)node.userData.barHeight=9.4
-        else if(e.housing)node.userData.barHeight=constructionDepth(e.type,e.housing)+.4
+        else if(e.housing)node.userData.barHeight=constructionDepth(type,e.housing)+.4
         if(epoch!==undefined)node.userData.epoch=epoch
-        if(e.type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
+        if(type==='boat')Object.assign(node.userData,{transport:!!e.transport,warRaft:!!e.warRaft})
         node.userData.facing=old?.userData.facing??0
         if(old){removeNode(old);node.rotation.copy(old.rotation)}
         // Keep the interpolated position through a mid-voyage refit.
-        if(old&&continuous&&e.type==='boat'&&old.userData.type==='boat')node.position.copy(old.position)
+        if(old&&continuous&&type==='boat'&&old.userData.type==='boat')node.position.copy(old.position)
         else node.position.set(e.x,displayHeight(e,e.x,e.z),e.z)
-        if(e.type==='carcass'&&old?.userData.type==='deer'&&continuous&&sameSeat&&
+        if(type==='carcass'&&old?.userData.type==='deer'&&continuous&&sameSeat&&
           e.born>previous.tick&&e.born<=state.tick)beginDeerFall(node,old,state.tick)
-        node.userData.id=e.id
-        if(generated&&isBuilding(e.type)){
-          const base=supports(e.type,undefined,state.aviation,e.arena,e.housing)
+        node.userData.id=id
+        if(generated&&isBuilding(type)){
+          const base=supports(type,undefined,state.aviation,e.arena,e.housing)
           node.add(base)
           base.place(generated,node,e)
         }
         if(e.buildLeft){
-          const frame=scaffold(e.type,e.arena,e.housing)
+          const frame=scaffold(type,e.arena,e.housing)
           frame.name='scaffold'
           node.add(frame)
         }
         node.traverse(part=>part.layers.enable(1))
         const mark=ring.clone()
-        if(e.type==='boat'||e.type==='fish')mark.position.y=-.265
+        if(type==='boat'||type==='fish')mark.position.y=-.265
         if(node.userData.markerZ)mark.position.z=node.userData.markerZ
-        mark.scale.setScalar(node.userData.mountRadius??(isWonder(e.type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:e.type==='boat'?1.43:e.type==='fish'?1.18:isShoreBuilding(e.type)?2.15:isDepot(e.type)?4:largeHall(e.type)?3:e.type==='farm'||e.type==='granary'||e.type==='house'?2:e.owner<0?1.5:.68))
+        mark.scale.setScalar(node.userData.mountRadius??(isWonder(type)?5:e.frigateLevel>=2||e.ferryLevel||e.hunter?1.95:type==='boat'?1.43:type==='fish'?1.18:isShoreBuilding(type)?2.15:isDepot(type)?4:largeHall(type)?3:type==='farm'||type==='granary'||type==='house'?2:e.owner<0?1.5:.68))
         if(e.ocean)mark.scale.set(2,kernel.hunter_bow(level)+.35,1)
-        if(e.arena||e.housing||e.type==='barracks'||e.type==='archery'||e.type==='hospital'||e.type==='temple'||e.type==='university'||e.type==='granary'||e.type==='farm')mark.scale.setScalar(footprint(e))
-        if(e.type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
-        node.add(mark);mask.apply(node);scene.add(node);nodes.set(e.id,node)
+        if(e.arena||e.housing||type==='barracks'||type==='archery'||type==='hospital'||type==='temple'||type==='university'||type==='granary'||type==='farm')mark.scale.setScalar(footprint(e))
+        if(type==='airfield'&&state.aviation>=2)markAirfield(mark,state.aviation)
+        node.userData.ring=mark
+        node.add(mark);mask.apply(node);scene.add(node);nodes.set(id,node)
         if(resource){
           fixResourcePose(node)
           if(width>=448)cells.add(node)
         }
-        if(isBuilding(e.type)||e.type==="tree")sightMode.add(node)
+        if(isBuilding(type)||type==="tree")sightMode.add(node)
       }
-      const node=nodes.get(e.id)
+      const node=nodes.get(id)
       if(resource){
         resourcesChanged=true
         resources[resourceCount++]=node
@@ -657,8 +641,44 @@ export async function view(canvas,map,onRecovered,measure){
         node.children[1].visible=!e.buildLeft
       }
     }
-    if(resourcesChanged||resources.length!==resourceCount)forest.invalidate()
+    if(resourcesChanged||resources.length!==resourceCount){
+      forest.invalidate()
+      resourceChartDirty=true
+    }
     resources.length=resourceCount
+    // Hysteresis prevents whole armies switching detail on a single loss.
+    const wasCrowded=crowded
+    crowded=figureCount>(crowded?400:500)
+    if(wasCrowded&&!crowded){
+      nearby.reset()
+      for(const node of actors){
+        if((node.userData.rider??node).userData.bonesAuto===false)setBoneAutoUpdate(node,true)
+      }
+    }
+    morale.sync(animated,ids,zones)
+    const rally=focus?.rally
+    // Draw the selected building's own range, excluding shared team vision.
+    ranges(state,focus,viewer,animated)
+    const mounted=focus&&focus.owner===viewer&&reconSight(focus,game.players[viewer],game.tick)
+    if(focus&&game.players[focus.owner]&&(isBuilding(focus.type)||mounted)&&focus.hp>0&&!focus.planned){
+      const {x,z,owner}=focus,r=entitySight(focus,sightBonus(game.players[owner]),game.forts,owner===viewer?game.players[owner]:undefined,game.tick)
+      const exact=state.contactVision===1
+      if(!sight||sight.exact!==exact||sight.width!==width||sight.x!==x||sight.z!==z||sight.r!==r){
+        const path=new Path2D()
+        if(exact)path.arc(86+x*172/width,86+z*172/width,r*172/width,0,Math.PI*2)
+        else for(const [col,row] of sightOutline(x,z,r,width))path.lineTo(col*172/100,row*172/100)
+        path.closePath()
+        sight={x,z,r,path,width,exact}
+      }
+    }else sight=null
+    flag.visible=!!rally
+    if(rally)flag.position.set(rally.x,height(rally.x,rally.z),rally.z)
+    mask.update(illuminated?.join('')??vision,sightCircles,width)
+    if(moored){
+      const occupied=animated.some(e=>
+        (isShoreBuilding(e.type)||e.type==='boat'||e.type==='fish')&&e.z>0&&Math.abs(e.x+11.2)<4.2)
+      for(const prop of moored)prop.visible=!occupied
+    }
     // Every entity now has a node. With unique server IDs, only a larger
     // map can contain vanished contacts, even after simultaneous additions.
     const live=nodes.size>state.entities.length?new Set(state.entities.map(e=>e.id)):null
@@ -952,15 +972,37 @@ export async function view(canvas,map,onRecovered,measure){
   const layer=document.createElement('canvas')
   layer.width=layer.height=172
   const ctx=layer.getContext('2d')
-  function drawChart(){
-    ctx.fillStyle='#484b33';ctx.fillRect(0,0,172,172)
-    const scale=172/width
-    if(chart)ctx.drawImage(chart,0,0)
+  const resourceLayer=document.createElement('canvas')
+  resourceLayer.width=resourceLayer.height=172
+  const rctx=resourceLayer.getContext('2d')
+  function drawResourcesChart(scale){
+    rctx.fillStyle='#484b33';rctx.fillRect(0,0,172,172)
+    if(chart)rctx.drawImage(chart,0,0)
     else if(!plains){
-      ctx.fillStyle='#497174';ctx.fillRect(0,79,172,14)
-      ctx.fillStyle='#aa9366';ctx.fillRect(78,79,16,14)
+      rctx.fillStyle='#497174';rctx.fillRect(0,79,172,14)
+      rctx.fillStyle='#aa9366';rctx.fillRect(78,79,16,14)
     }
-    for(const e of game.entities){
+    rctx.fillStyle='#aaa57b'
+    let selectedResource=null
+    for(let i=0;i<resources.length;i++){
+      const node=resources[i]
+      if(node.userData.ring?.visible){
+        (selectedResource??=[]).push(node)
+        continue
+      }
+      rctx.fillRect(86+node.position.x*scale-1.5,86+node.position.z*scale-1.5,3,3)
+    }
+    if(selectedResource){
+      rctx.fillStyle='white'
+      for(const node of selectedResource)
+        rctx.fillRect(86+node.position.x*scale-1.5,86+node.position.z*scale-1.5,3,3)
+    }
+  }
+  function drawChart(){
+    const scale=172/width
+    if(resourceChartDirty){drawResourcesChart(scale);resourceChartDirty=false}
+    ctx.drawImage(resourceLayer,0,0)
+    for(const e of animated){
       ctx.fillStyle=selected.includes(e.id)?'white':e.owner<0?'#aaa57b':'#'+colors[e.owner].toString(16).padStart(6,'0')
       const w=isDepot(e.type)?7:e.owner<0?3:4
       ctx.fillRect(86+e.x*scale-w/2,86+e.z*scale-w/2,w,w)

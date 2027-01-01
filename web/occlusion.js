@@ -23,10 +23,14 @@ export function sightButton(button,lang,change){
 // Only work with the entities already admitted to the scene. The camera
 // segment ends at the unit, so buildings beyond it stay solid.
 export function occlusion(onTreeChange){
-  const blockers=new Map(),variants=new WeakMap(),original=new WeakMap()
+  const blockers=new Map(),buildings=new Map(),treeGrid=new Map(),faded=new Map()
+  const variants=new WeakMap(),original=new WeakMap()
   const frustum=new T.Frustum(),projection=new T.Matrix4(),point=new T.Vector3()
   const line=new T.Line3(),probe=new T.Raycaster()
   const targets=[]
+  const CELL=64,OUTER=10
+  let maxTreeTopY=-Infinity,stamp=0,allClear=false
+  const cellKey=(cx,cz)=>((cx+32768)<<16)|(cz+32768)
   const width=kernel.cutaway_width(),height=kernel.cutaway_height()
   // Keep the uploaded pixels independent of WASM memory growth and other views.
   const pixels=new Float32Array(width*height)
@@ -57,6 +61,8 @@ export function occlusion(onTreeChange){
   function fade(node,state,on){
     if(on===state.faded)return
     state.faded=on
+    if(on)faded.set(node,state)
+    else faded.delete(node)
     if(node.userData.type==='tree')onTreeChange?.()
     node.traverse(mesh=>{
       if(!mesh.isMesh||mesh===node.children.at(-1))return // selection ring
@@ -149,6 +155,14 @@ export function occlusion(onTreeChange){
   function update(camera,nodes,renderer){
     clearAll.value=mode==='clear'
     renderer?.getDrawingBufferSize(screen)
+    if(mode==='clear'){
+      if(!allClear){
+        for(const [node,state] of blockers)fade(node,state,true)
+        allClear=true
+      }
+      return
+    }
+    allClear=false
     count=0
     if(mode==='auto'){
       camera.updateMatrixWorld()
@@ -162,13 +176,63 @@ export function occlusion(onTreeChange){
         targets[i].copy(point)
       }
     }
-    if(count&&blockers.size)uploadRays(camera.position)
-    let masked=false
-    for(const [node,state] of blockers){
-      fade(node,state,mode==='clear'||!!(count&&obscures(node,state,camera)))
-      masked||=state.faded
+    if(!count||!blockers.size){
+      if(faded.size)for(const [node,state] of [...faded])fade(node,state,false)
+      return
     }
-    if(masked&&mode==='auto')stampTargets(camera)
+    stamp++
+    const eye=camera.position
+    uploadRays(eye)
+    for(const [node,state] of buildings){
+      if(obscures(node,state,camera)){
+        state.hit=stamp
+        fade(node,state,true)
+      }
+    }
+    if(treeGrid.size){
+      const ex=eye.x,ey=eye.y,ez=eye.z
+      for(let i=0;i<count;i++){
+        const tgt=targets[i]
+        let t0=0
+        if(ey>maxTreeTopY){
+          if(tgt.y>maxTreeTopY)continue
+          const dy=ey-tgt.y
+          if(dy>1e-6)t0=Math.max(0,(ey-maxTreeTopY)/dy-1e-4)
+        }
+        const ax=ex+(tgt.x-ex)*t0,az=ez+(tgt.z-ez)*t0
+        const bx=tgt.x,bz=tgt.z
+        const dx=bx-ax,dz=bz-az
+        const segLen=Math.hypot(dx,dz)
+        const steps=Math.max(1,Math.ceil(segLen/32))
+        const pad=OUTER+segLen/(2*steps)
+        for(let s=0;s<=steps;s++){
+          const f=s/steps
+          const px=ax+dx*f,pz=az+dz*f
+          const minCx=Math.floor((px-pad)/CELL),maxCx=Math.floor((px+pad)/CELL)
+          const minCz=Math.floor((pz-pad)/CELL),maxCz=Math.floor((pz+pad)/CELL)
+          for(let cx=minCx;cx<=maxCx;cx++){
+            for(let cz=minCz;cz<=maxCz;cz++){
+              const cell=treeGrid.get(cellKey(cx,cz))
+              if(!cell||cell.stamp===stamp)continue
+              cell.stamp=stamp
+              for(const entry of cell.items){
+                const [node,state]=entry
+                if(obscures(node,state,camera)){
+                  state.hit=stamp
+                  fade(node,state,true)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    if(faded.size){
+      for(const [node,state] of [...faded]){
+        if(state.hit!==stamp)fade(node,state,false)
+      }
+      if(faded.size)stampTargets(camera)
+    }
   }
   function pick(hits,limit){
     let front
@@ -184,8 +248,40 @@ export function occlusion(onTreeChange){
     }
     return front
   }
-  return {update,pick,setMode:value=>{mode=value},
-    add:node=>blockers.set(node,{parts:[],faded:false,outer:new T.Sphere(node.position,10),
-      sphere:new T.Sphere(),box:new T.Box3(),part:new T.Box3()}),
-    remove:node=>blockers.delete(node)}
+  function add(node){
+    const state={parts:[],faded:false,hit:0,outer:new T.Sphere(node.position,OUTER),
+      sphere:new T.Sphere(),box:new T.Box3(),part:new T.Box3(),cellKey:null}
+    blockers.set(node,state)
+    if(node.userData.type==='tree'){
+      const key=cellKey(Math.floor(node.position.x/CELL),Math.floor(node.position.z/CELL))
+      state.cellKey=key
+      let cell=treeGrid.get(key)
+      if(!cell){cell={stamp:0,items:[]};treeGrid.set(key,cell)}
+      cell.items.push([node,state])
+      if(node.position.y+OUTER>maxTreeTopY)maxTreeTopY=node.position.y+OUTER
+    }else{
+      buildings.set(node,state)
+    }
+    if(allClear)fade(node,state,true)
+  }
+  function remove(node){
+    const state=blockers.get(node)
+    if(!state)return
+    blockers.delete(node)
+    faded.delete(node)
+    if(state.cellKey!==null){
+      const cell=treeGrid.get(state.cellKey)
+      if(cell){
+        const idx=cell.items.findIndex(entry=>entry[0]===node)
+        if(idx>=0){
+          cell.items[idx]=cell.items[cell.items.length-1]
+          cell.items.pop()
+        }
+        if(!cell.items.length)treeGrid.delete(state.cellKey)
+      }
+    }else{
+      buildings.delete(node)
+    }
+  }
+  return {update,pick,setMode:value=>{mode=value},add,remove}
 }
