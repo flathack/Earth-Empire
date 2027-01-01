@@ -57,6 +57,7 @@ jobs:
       - run: node tools/bench-haul.mjs
       - run: node tools/bench-care.mjs
       - run: npx playwright install --with-deps chromium
+      - run: node tests/building-intake.mjs
       - uses: actions/checkout@v4
         with:
           ref: 7269ce40b862a86c72295212074d74eb03601596

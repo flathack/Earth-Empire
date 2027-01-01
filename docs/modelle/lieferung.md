@@ -19,3 +19,28 @@ Die [sechs Modell-IDs](README.md#flugplatz) unterscheiden Baustil und Grundriss.
 | 1 | Altes Rollfeld am Hangar | Keine separate Pistenkollision | 1,06 m |
 
 Die Geometriemaße in der CSV umfassen auch Hangar und Turm. Die kontinentale Anlage ist insgesamt 10,31 m tief, die eigentliche Bahn 8 m breit. Für die Abnahme beide Enden in der Vorschau und nach dem Bau vergleichen, einmal ungedreht und einmal schräg. Die [Regeln zur Platzierung](../luftfahrt.md#kontinentale-startbahn) gelten auch für Spielstände vor Einführung der Kontinentalkarte.
+
+## Lokale Eingangsprüfung für Gebäude
+
+Für [#513](https://github.com/flathack/Earth-Empire/issues/513) im Projektstamm einmal `npm ci` und `npx playwright install chromium` ausführen. Die ID aus der Spalte **Modell-ID** der [Gebäudeliste](gebaeude.csv) übernehmen. Unter `local/modelle/<id>/export/` erwartet die Prüfung `<id>.glb`, `lod1.glb`, `lod2.glb` und `lod3.glb`. Die erste Datei ist die detaillierteste Spielversion. Das hochauflösende Mastermodell bleibt separat.
+
+```sh
+node tools/assets/inspect-building.mjs house-s0-v1-continental
+```
+
+Der [Prüfer](../../tools/assets/inspect-building.mjs) schreibt pro vorhandener Stufe eine PNG-Vorschau und für die Lieferung einen gemeinsamen `report.json` unter `build/intake/<id>/`. Die Vorschau zeigt links den Blick von +Z und rechts eine schräge Strategieansicht. Der rot-weiße Stab beginnt bei Y=0 und hat neun Abschnitte zu je 20 cm. Er steht neben dem Gebäude. Die Aufnahmen werden pro Stufe separat eingepasst. Für den Größenvergleich die Messwerte verwenden.
+
+- Der Bericht zählt Dreiecke pro sichtbarer Instanz und misst die tatsächlich verwendeten Eckpunkte nach den Transformationen der aktiven Szene. Die Unterkante darf für den automatischen Vergleich 5 cm von Y=0 abweichen. Fundamente und Keller bei Bedarf einzeln beurteilen.
+- Abweichungen über 10 % von den Bildmaßen sind Hinweise zur Prüfung. Die Katalogmaße beschreiben das bisherige Bildmodell. Für Modelle ohne bekannte Maße entfällt dieser Vergleich. Gegenüber der vorigen Detailstufe prüft das Werkzeug die abnehmende Dreieckszahl und die Verschiebung der Außenkanten um mehr als 5 % der jeweiligen Ausdehnung oder mindestens 5 cm Toleranz.
+- Pro Material werden Basisfarbe, Normalen, Rauheit, Metallanteil, Umgebungsverdeckung und UV-Kanäle geprüft. Die Ausgabe nennt Bildauflösung und Verwendung. Die Prüfung bewertet weder die Bildinhalte noch die Materialqualität. Gemeinsam verwendete ORM-Bilder können mehrere Kanäle versorgen.
+- Exitcode 0 bedeutet technisch unauffällig, 1 fehlerhafte oder fehlende Dateien und 2 vollständige Lieferung mit Prüfhinweisen. Bereits eine einzelne GLB kann begutachtet werden. Die fehlenden Stufen bleiben dabei sichtbar.
+- Nur vertrauenswürdige lokale GLB 2.0 mit eingebetteten Puffern und Bildern prüfen. Pro Datei gilt ein Vorschaulimit von 256 MiB. Es sind keine zusätzlichen Decoder für Draco, Meshopt oder KTX2 eingerichtet. Die Prüfung nutzt Chromium und Three.js mit Software-Rendering. Sie ändert keine Modelle, lädt keine Dateien ins Spiel und ersetzt keine Lizenz-, Kollisions- oder Laufzeitprüfung.
+
+Mit einem optionalen zweiten Argument lässt sich ein anderer Exportordner prüfen. Beim folgenden Archivbeispiel ist Exitcode 1 zu erwarten, da die drei Fernstufen fehlen.
+
+```sh
+node tools/assets/inspect-building.mjs market assets/models/market
+node tests/building-intake.mjs
+```
+
+Der [Handelsmarkt](../../assets/models/market/README.md) misst im Export rund 0,977 × 0,950 × 1,000 m bei 503.070 Dreiecken. Die Unterkante liegt bei −0,475 m. Vor dem Einbau Maßstab und Bodenbezug festlegen, die fehlende AO-Zuordnung prüfen und die Geometrie für den Browser optimieren.
