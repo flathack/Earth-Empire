@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
 import {epochStyle} from './epoch-style.js'
+import {stageTriangles} from './wonder-models.js'
 
 // Trial import of external buildings (#366). The GLB files are local and never
 // committed: tools/assets/pack-buildings.py compresses them, and
@@ -9,13 +10,16 @@ import {epochStyle} from './epoch-style.js'
 // Without ?modelle=1, or for a missing file, the procedural model stays in use.
 const halls=['town','capital','settlement','granary','barracks','temple','hospital','university']
 const houses=[1,2,3].map(n=>`house-s0-v${n}-continental`)
-export const assetIds=[...houses,...halls.map(type=>type+'-s0-continental')]
+const field='farm-s0-continental',arena='colosseum-s0-continental'
+export const assetIds=[...houses,...halls.map(type=>type+'-s0-continental'),field,arena]
 // Distance from the camera in metres, up to which each level is used.
 export const ranges=[18,45,90]
 
-export function assetId({type,id=0,housing},epoch=3){
+export function assetId({type,id=0,housing,arena:revision},epoch=3){
   if(epochStyle(epoch)!==0)return null
   if(type==='house'&&housing===1)return houses[Math.abs(id)%3]
+  if(type==='farm'&&housing===1)return field
+  if(type==='colosseum'&&revision===2)return arena
   return housing===2&&halls.includes(type)?type+'-s0-continental':null
 }
 
@@ -57,6 +61,11 @@ export async function buildingAssets(renderer,base='/modelle/'){
           mesh.userData.assetLevel=n
           mesh.visible=n===0
         })
+        if(id===arena){
+          const height=new T.Box3().setFromObject(gltf.scene).max.y
+          gltf.scene.userData.height=height
+          gltf.scene.traverse(mesh=>{if(mesh.isMesh)stageTriangles(mesh.geometry,height)})
+        }
         return gltf.scene
       }))
       library.set(id,levels)
@@ -80,6 +89,7 @@ export async function buildingAssets(renderer,base='/modelle/'){
     const node=new T.Group(),hall=new T.Group()
     hall.name='building-asset'
     node.userData.external=true
+    if(levels[0].userData.height)node.userData.barHeight=levels[0].userData.height+.4
     for(const level of levels)hall.add(level.clone())
     hall.traverse(mesh=>{if(mesh.isMesh)mesh.material=dye(mesh.material,team)})
     node.add(hall)
@@ -90,11 +100,12 @@ export async function buildingAssets(renderer,base='/modelle/'){
     if(view===undefined){
       const hall=node.getObjectByName('building-asset'),parts=[]
       hall?.traverse(mesh=>{if(mesh.isMesh)parts.push(mesh)})
-      view=hall?{parts,level:0}:null
+      // The arena is three times as wide, so its levels last longer.
+      view=hall?{parts,level:0,scale:node.userData.type==='colosseum'?2.2:1}:null
       views.set(node,view)
     }
     if(!view)return false
-    const level=assetLevel(distance,view.level,lite)
+    const level=assetLevel(distance/view.scale,view.level,lite)
     if(level!==view.level){
       view.level=level
       node.userData.assetLevel=level

@@ -10,14 +10,14 @@ import {assetIds} from '../web/building-assets.js'
 const origin=process.env.EARTH_URL||'http://127.0.0.1:8081'
 const dir=process.env.OUT||'build/building-assets'
 await mkdir(dir,{recursive:true})
-const at={house:[[-38,2],[-28,2],[-18,2]],settlement:[[-4,2]],granary:[[-38,16]],barracks:[[-24,16]],temple:[[-10,16]],hospital:[[-31,31]],university:[[-16,31]],town:[[10,16]],capital:[[0,31]]}
+const at={house:[[-38,2],[-28,2],[-18,2]],settlement:[[-4,2]],granary:[[-38,16]],barracks:[[-24,16]],temple:[[-10,16]],hospital:[[-31,31]],university:[[-16,31]],town:[[10,16]],capital:[[0,31]],farm:[[10,0]],colosseum:[[34,20]]}
 const game=createGame(2,{profile:'AoC',startEpoch:3,mapType:'generated',mapSize:8,terrainKind:3,seed:42})
 const citizens=game.entities.filter(e=>e.type==='villager'&&e.owner===0).slice(0,4)
 ;[[-24.9,20.6],[-37.1,20.4],[-9.3,21],[-16,35.4]].forEach((p,i)=>{[citizens[i].x,citizens[i].z]=p})
 game.entities=[...citizens]
 let id=300
 for(const [type,spots] of Object.entries(at))for(const [x,z] of spots)
-  game.entities.push({type,id:id++,x,z,owner:0,hp:450,maxHp:450,queue:[],housing:type==='house'?1:2})
+  game.entities.push({type,id:id++,x,z,owner:0,hp:450,maxHp:450,queue:[],housing:type==='house'||type==='farm'?1:type==='colosseum'?undefined:2,arena:type==='colosseum'?2:undefined})
 const state=playerView(game,0,updateVision(game)[0])
 const browser=await chromium.launch({args:process.env.GPU?
   ['--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-gpu-compositing']:
@@ -71,7 +71,7 @@ try{
         return {distance:client.listener().distance,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
           textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,materialMiB:Math.round([...sizes.values()].reduce((a,b)=>a+b,0)/2**20),
           fps:+(1000*(times.length-1)/(times.at(-1)-times[0])).toFixed(1),glError:gl.getError(),
-          buildings:state.entities.filter(e=>e.housing).map(e=>{
+          buildings:state.entities.filter(e=>e.housing||e.arena).map(e=>{
             const node=find(e.id),box=new Box3();let triangles=0
             visible(node,m=>{
               if(m.parent?.name==='ground-support'||m.name==='ground-support'||m.isInstancedMesh)return
@@ -87,12 +87,12 @@ try{
       }
       window.change=async edit=>{
         const next=structuredClone(state)
-        for(const e of next.entities)if(e.housing)Object.assign(e,edit)
+        for(const e of next.entities)if(e.housing||e.arena)Object.assign(e,edit)
         sync(next)
         for(let i=0;i<3;i++)await frame()
-        return next.entities.filter(e=>e.housing).map(e=>{
+        return next.entities.filter(e=>e.housing||e.arena).map(e=>{
           const node=find(e.id),box=new Box3(),hall=node.getObjectByName('building-asset')??node.children[0]
-          hall.traverse(m=>{if(m.isMesh&&m.visible)box.expandByObject(m,true)})
+          hall.traverse(m=>{if(m.isMesh&&m.visible&&m.geometry.drawRange.count)box.expandByObject(m,true)})
           return {type:e.type,top:+(box.max.y-node.position.y).toFixed(2)}
         })
       }
@@ -101,15 +101,20 @@ try{
       return Math.round(performance.now()-start)
     },state)
     const out=report[mode]={load,views:{}}
-    for(const [name,x,z,distance] of [['dorf',-22,17,62],['strategie',-22,14,38],['nah-tempel',-10,18,17],['nah-haus',-28,3,14],['nah-kaserne',-24,18,17],['nah-stadt',10,15,27],['nah-hauptstadt',0,30,27],['fern',-22,17,110]].filter(v=>!smoke||['dorf','nah-tempel'].includes(v[0]))){
+    for(const [name,x,z,distance] of [['dorf',-22,17,62],['strategie',-22,14,38],['nah-tempel',-10,18,17],['nah-haus',-28,3,14],['nah-kaserne',-24,18,17],['nah-stadt',10,15,27],['nah-hauptstadt',0,30,27],['nah-feld',10,0,13],['nah-kolosseum',34,22,38],['arena',34,20,24],['fern',-22,17,110]].filter(v=>!smoke||['dorf','nah-tempel'].includes(v[0]))){
       out.views[name]=await page.evaluate(([x,z,d])=>window.look(x,z,d),[x,z,distance])
       await page.screenshot({path:`${dir}/${name}-${mode}.jpg`,quality:94})
     }
     await page.evaluate(()=>window.look(-22,17,62))
-    out.picks=await page.evaluate(ids=>Promise.all(ids.map(id=>window.pickAt(id,1.5))),state.entities.filter(e=>e.housing).map(e=>e.id))
+    out.picks=await page.evaluate(ids=>Promise.all(ids.map(id=>window.pickAt(id,1.5))),state.entities.filter(e=>e.housing||e.arena).map(e=>e.id))
     out.start=await page.evaluate(()=>window.change({buildLeft:100,buildTotal:100}))
     out.half=await page.evaluate(()=>window.change({buildLeft:50,buildTotal:100}))
     await page.screenshot({path:`${dir}/bau-${mode}.jpg`,quality:94})
+    if(!smoke){
+      await page.evaluate(()=>window.look(34,22,38))
+      await page.screenshot({path:`${dir}/bau-kolosseum-${mode}.jpg`,quality:94})
+      await page.evaluate(()=>window.look(-22,17,62))
+    }
     await page.evaluate(()=>window.change({owner:1}))
     await page.screenshot({path:`${dir}/rot-${mode}.jpg`,quality:94})
     out.problems=[...new Set(problems)]
@@ -129,7 +134,7 @@ try{
     assert.equal(v.glError,0)
     for(const b of v.buildings)assert.ok(Math.abs(b.bottom)<.06,JSON.stringify(b))
   }
-  assert.deepEqual(after.picks,state.entities.filter(e=>e.housing).map(e=>e.id))
+  assert.deepEqual(after.picks,state.entities.filter(e=>e.housing||e.arena).map(e=>e.id))
   for(const b of after.start)assert.ok(b.top<=.02,'Dach vor Baubeginn sichtbar: '+JSON.stringify(b))
   assert.deepEqual(after.problems.filter(p=>!report.vorher?.problems.includes(p)),[])
 }finally{await browser.close()}
