@@ -1,3 +1,5 @@
+import {commandArt} from './action-art.js'
+import {productionOrder} from './production.js'
 import {epochs} from './epochs.js'
 import {readSession,writeSession,clearSession} from './planet-sessions.js'
 import {Vector3} from 'three'
@@ -108,6 +110,65 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
     }
     const own=()=>frame.entities.filter(e=>e.owner===config.seat)
     const current=()=>own().find(e=>e.id===selected)
+    const trainingHint=t('Symbol anklicken, um die Einheit auszubilden.','Click an icon to train the unit.')
+    const materials={food:t('Nahrung','food'),iron:kinds.Iron,wood:t('Holz','wood'),gold:'Gold',stone:kinds.Stone}
+    const art=kind=>commandArt(kind.toLowerCase(),kind==='Soldier'?'spearman':kind.toLowerCase())
+    const recruits=$('recruits')
+    const describe=event=>{
+      if($('training').hidden)return
+      const focus=recruits.querySelector('button:focus-visible')
+      const button=event?.type==='focus'?event.target:recruits.querySelector('button:hover')??focus
+      $('tip').textContent=button?.ariaLabel??trainingHint
+    }
+    function setupTraining(){
+      recruits.replaceChildren(...config.training.map(({kind})=>{
+        const button=document.createElement('button')
+        button.type='button'
+        button.dataset.train=kind
+        button.onfocus=button.onblur=describe
+        button.style.setProperty('--art',art(kind))
+        button.onclick=()=>{
+          const site=current()
+          if(site?.kind!=='TownCentre'||button.ariaDisabled==='true')return
+          $('notice').textContent=''
+          send({Train:{building_id:site.id,kind}})
+        }
+        return button
+      }))
+      recruits.onpointerover=recruits.onpointerleave=describe
+    }
+    let queueKey
+    function training(queue,stock){
+      const full=productionOrder(queue.length).reason==='queue'
+      config.training.forEach(({kind,cost,ticks},index)=>{
+        const button=recruits.children[index]
+        const price=Object.entries(cost).filter(([,n])=>n)
+        const missing=price.filter(([key,n])=>stock[key]<n)
+        const reason=full?t('Warteschlange voll','Queue full'):missing.length?
+          t('Es fehlen ','Missing ')+missing.map(([key,n])=>(n-stock[key])+' '+materials[key]).join(' + '):''
+        const label=[kinds[kind],price.map(([key,n])=>n+' '+materials[key]).join(' + '),ticks/10+' s',reason].filter(Boolean).join(' · ')
+        if(button.ariaLabel!==label){
+          button.ariaLabel=label
+          button.ariaDisabled=String(!!reason)
+          describe()
+        }
+      })
+      const key=queue.map(job=>job.kind).join(',')
+      if(key!==queueKey){
+        queueKey=key
+        $('jobs').replaceChildren(...queue.map(({kind})=>{
+          const icon=document.createElement('span')
+          icon.style.setProperty('--art',art(kind))
+          icon.title=kinds[kind]??t('Aufstieg','Advance')
+          icon.setAttribute('role','img')
+          icon.setAttribute('aria-label',icon.title)
+          return icon
+        }))
+      }
+      const job=queue[0]
+      $('remaining').textContent=job?(kinds[job.kind]??t('Aufstieg','Advance'))+' · '+
+        (job.ticks_left?(job.ticks_left/10).toFixed(1)+' s':t('Wartet auf Platz','Waiting for space')):''
+    }
     function choices(){
       const e=current(),box=$('action')
       box.replaceChildren()
@@ -125,14 +186,17 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
           add('TownCentre',kinds.TownCentre)
         }
         if(frame.player.space_flight)names.forEach((name,i)=>{if(i!==body.id)add('fly'+i,'↗ '+name)})
-      }else if(e?.kind==='TownCentre')for(const kind of ['Villager','Soldier'])add(kind,kinds[kind])
+      }
+      $('orders').hidden=!mobile(e)
+      $('training').hidden=e?.kind!=='TownCentre'
       $('execute').disabled=!box.length
       if(!e){
         $('tip').textContent=t('Keine eigenen Einheiten auf diesem Himmelskörper.','No units of yours on this body.')
         return
       }
+      if(e.kind==='TownCentre')return describe()
       if(!mobile(e)){
-        $('tip').textContent=e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):e.kind==='TownCentre'?t('Einheit wählen und Ausbildung beauftragen.','Choose a unit and order training.'):
+        $('tip').textContent=e.kind==='Barracks'?t('Fertige Kasernen zählen für den Epochenaufstieg.','Completed barracks count towards advancement.'):
           t('Zum Start eine Einheit in der Nähe auswählen.','Select a nearby unit to launch.')
         return
       }
@@ -213,6 +277,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
           ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke()
         }
       }
+      if(e?.kind==='TownCentre')training(e.queue,p.stock)
       progression(p)
       $('status').textContent=[t('Spieler ','Player ')+(p.seat+1),t('Nahrung ','Food ')+p.stock.food,'Gold '+p.stock.gold,t('Stein ','Stone ')+p.stock.stone,t('Holz ','Wood ')+p.stock.wood,
         t('Eisen ','Iron ')+p.stock.iron,...frame.flights.map(f=>'↗ '+names[f.to]+' '+(f.ticks ? (f.ticks/10).toFixed(1)+' s' : t('wartet auf freien Landeplatz','waiting for landing space')))].join(' · ')
@@ -225,13 +290,20 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         $('reconnectMatch').hidden=true
       }
     }
-    $('unit').onchange=()=>{selected=+$('unit').value;centreOn(current());choices();render()}
+    function selectEntity(row){
+      if(!row)return
+      selected=row.id
+      $('unit').value=selected
+      centreOn(row)
+      choices()
+      render()
+    }
+    $('unit').onchange=()=>selectEntity(own().find(row=>row.id===+$('unit').value))
     $('orbit').onchange=()=>send({SetCamera:{body_id:+$('orbit').value}})
     function order(point){
       const e=current(),action=$('action').value
       if(!e||point&&(!mobile(e)||action.startsWith('fly')))return
       $('notice').textContent=''
-      if(e.kind==='TownCentre')return send({Train:{building_id:e.id,kind:action}})
       if(!mobile(e))return
       if(action.startsWith('gather-')){
         const origin=vec(e.up)
@@ -255,7 +327,20 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
       send({Move:{unit_id:e.id,body_id:body.id,target_up}})
     }
     $('execute').onclick=()=>order()
-    canvas.onclick=ev=>order([ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight])
+    canvas.onclick=ev=>{
+      const point=[ev.offsetX*600/canvas.clientWidth,ev.offsetY*600/canvas.clientHeight]
+      // Explicit placement and targeting modes take precedence over selection.
+      if(!mobile(current())||$('action').value==='move'){
+        const hit=own().filter(row=>vec(row.up).dot(centre)>0).map(row=>{
+          const [x,y]=project(row.up),dx=Math.abs(point[0]-x),dy=Math.abs(point[1]-y)
+          const distance=Math.hypot(dx,dy)
+          const inside=mobile(row)?distance<=12:row.kind==='Barracks'?dx<=31&&dy<=21:dx<=21&&dy<=21
+          return {row,distance,inside}
+        }).filter(item=>item.inside).sort((a,b)=>a.distance-b.distance)[0]
+        if(hit)return selectEntity(hit.row)
+      }
+      order(point)
+    }
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data)
       if(msg.invite){
@@ -270,6 +355,7 @@ export function setupMatch({t,names,joinKey,matchRoom,hosting,focus}){
         $('status').textContent=t('Link kopieren und innerhalb von fünf Minuten teilen.','Copy and share this link within five minutes.')
       }else if(msg.bodies){
         config=msg
+        setupTraining()
         if(msg.room){
           activeRoom=msg.room
           if(msg.token){

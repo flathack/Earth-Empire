@@ -5,7 +5,7 @@
 use axum::extract::ws::{Message, WebSocket};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use earth_sim::globe::system::{
-    Command, RecordedCommand, System, SystemSnapshot, VictoryState, replay,
+    Command, EntityKind, RecordedCommand, System, SystemSnapshot, VictoryState, replay,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -272,6 +272,9 @@ fn config_packet(
         "room": room,
         "bodies": game.bodies(),
         "landings": landings(game, seat),
+        "training": ([EntityKind::Villager, EntityKind::Soldier].map(|kind| json!({
+            "kind": kind, "cost": kind.cost(), "ticks": kind.build_ticks(),
+        }))),
         "seat": seat,
     });
     if let Some(tok) = token {

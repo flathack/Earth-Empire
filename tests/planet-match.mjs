@@ -1,3 +1,4 @@
+import {Vector3} from 'three'
 import assert from 'node:assert/strict'
 import {launch} from '../tools/bench/launch.js'
 import {mkdir} from 'node:fs/promises'
@@ -8,7 +9,7 @@ const errors=[]
 async function client(url){
   const page=await browser.newPage({viewport:{width:1440,height:940}})
   page.setDefaultTimeout(15000)
-  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
   await page.addInitScript(()=>{
     window.WebSocket=class extends WebSocket{
       constructor(...args){
@@ -17,6 +18,7 @@ async function client(url){
         window.connection??=this
         this.addEventListener('message',({data})=>{
           const m=JSON.parse(data)
+          if(m.bodies)window.bodies=m.bodies
           if(m.player)window.frameData=m
           if(m.rejected)window.rejects=(window.rejects||0)+1
         })
@@ -39,6 +41,39 @@ try{
     assert.ok(state.entities.every(e=>e.owner===null||e.owner===seat))
     assert.ok(!state.players&&!state.transfers)
   }
+  await mkdir('build/planet-atlas',{recursive:true})
+  for(const [seat,page] of [a,b].entries()){
+    const {rows,radius}=await page.evaluate(()=>({rows:frameData.entities,radius:bodies[0].radius}))
+    const selectedId=Number(await page.inputValue('#unit'))
+    const start=rows.find(row=>row.id===selectedId)
+    const town=rows.find(row=>row.kind==='TownCentre')
+    const up=new Vector3(...start.up)
+    const right=new Vector3(...start.forward).cross(up).normalize()
+    const delta=new Vector3(...town.up).sub(up).multiplyScalar(radius/80)
+    const box=await page.locator('#localMap').boundingBox()
+    await page.mouse.click(box.x+box.width*(.5+delta.dot(right)),box.y+box.height*(.5-delta.dot(up.clone().cross(right))))
+    assert.equal(await page.inputValue('#unit'),String(town.id))
+    assert.ok(await page.isHidden('#orders'))
+    const soldier=page.locator('[data-train=Soldier]')
+    await soldier.hover()
+    assert.match(await page.textContent('#tip'),seat?/Soldier.*30 food.*30 Iron/i:/Soldat.*30 Nahrung.*30 Eisen/)
+    await page.mouse.move(1,1)
+    await page.locator('#unit').focus()
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.train),'Villager')
+    assert.match(await page.textContent('#tip'),seat?/Villager.*50 food/:/Bürger.*50 Nahrung/)
+    await page.keyboard.press('Enter')
+    await soldier.click()
+    await page.waitForFunction(()=>document.querySelectorAll('#jobs span').length===2)
+    await page.locator('#training').screenshot({path:'build/planet-atlas/training-'+seat+'.png'})
+    await page.waitForFunction(n=>frameData.entities.filter(e=>e.owner===frameData.player.seat).length===n&&
+      !document.querySelector('#jobs span'),rows.filter(e=>e.owner===seat).length+2)
+  }
+  const recruit=b.locator('[data-train=Villager]')
+  await recruit.evaluate(el=>{for(let i=0;i<8;i++)el.click()})
+  await b.waitForSelector('[data-train=Villager][aria-disabled=true]')
+  assert.match(await recruit.getAttribute('aria-label'),/Queue full/)
+  await b.waitForSelector('[data-train=Villager][aria-disabled=false]')
   assert.equal(await b.inputValue('#seed'),'42')
   assert.equal(await a.evaluate(key=>new Promise(resolve=>{
     const ws=new WebSocket('/planet-match')
@@ -74,7 +109,6 @@ try{
   await a.waitForFunction(id=>frameData.player.viewed_body===1&&frameData.entities.some(e=>e.id===id),villager)
   assert.equal(await b.inputValue('#orbit'),'2')
   assert.deepEqual(await b.evaluate(()=>frameData.flights),[])
-  await mkdir('build/planet-atlas',{recursive:true})
   await a.screenshot({path:'build/planet-atlas/landing.jpg'})
   b.once('dialog',dialog=>dialog.accept())
   await b.click('#resign')

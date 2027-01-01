@@ -1080,7 +1080,8 @@ impl System {
                 if self.entities[b_idx].kind != EntityKind::TownCentre {
                     return Err(CommandError::InvalidTarget);
                 }
-                if self.entities[b_idx].queue.len() >= 8 {
+                let length = self.entities[b_idx].queue.len() as u32;
+                if crate::production::queue_slot(length, false) < 0 {
                     return Err(CommandError::QueueFull);
                 }
                 if !self.players[usize::from(player)].stock.deduct(kind.cost()) {
