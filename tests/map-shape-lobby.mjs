@@ -51,7 +51,7 @@ async function open(lang,url){
 }
 
 try{
-  const host=await open('de',origin+'/?lang=de')
+  const host=await open('de',origin+'/?lang=de'+(process.env.GPU?'':'&lite=1'))
   await host.page.click('#home [data-mode=multi]')
   await host.page.fill('[name=room]',room)
   await host.page.fill('[name=count]','2')
@@ -63,8 +63,8 @@ try{
   assert.equal(await host.page.locator('[name=mapShape]').isVisible(),true)
   assert.equal(await host.page.locator('[name=mapShape]').inputValue(),'rectangle')
   assert.equal(await host.page.locator('[name=mapShape] option[value=globe]').isDisabled(),false)
-  // Limit only the expensive software render passes. Both browsers still
-  // render the full scene and the server keeps its normal simulation rate.
+  // Both software contexts render the actual map in the game's low quality
+  // mode. Keep the simulation, reconnect and receipt deadlines unchanged.
   if(!process.env.GPU)await host.page.locator('#lobby form').evaluate(form=>{
     const cap=document.createElement('input')
     cap.type='hidden'
@@ -84,7 +84,10 @@ try{
   invite.searchParams.set('lang','en')
   invite.searchParams.set('mapShape','globe')
   invite.searchParams.set('frameProbe','1')
-  if(!process.env.GPU)invite.searchParams.set('fps','1')
+  if(!process.env.GPU){
+    invite.searchParams.set('fps','1')
+    invite.searchParams.set('lite','1')
+  }
   const guest=await open('en',invite.href)
   await guest.page.locator('#waiting[open]').waitFor()
   await guest.page.locator('#waiting-settings').filter({hasText:/Rectangular map · Mediterranean/}).waitFor()
@@ -117,9 +120,15 @@ try{
       [host,guest].map(c=>({tick:c.game?.tick,online:c.online}))))
     await delay(50)
   }
-  await Promise.all([host,guest].map(async client=>{
-    await client.page.locator('#status').filter({hasText:/2\/2 online/}).waitFor({timeout})
-    await client.page.locator('#waiting').waitFor({state:'hidden',timeout})
+  await Promise.all([host,guest].map(async (client,seat)=>{
+    try{
+      await client.page.locator('#status').filter({hasText:/2\/2 online/}).waitFor({timeout})
+      await client.page.locator('#waiting').waitFor({state:'hidden',timeout})
+    }catch(error){
+      console.error('Reconnect HUD', {seat,tick:client.game?.tick,online:client.online,
+        connections:client.connections,applied:client.applied,closed:client.socket.isClosed(),errorCount:errors.length})
+      throw error
+    }
   }))
   await guest.page.waitForFunction(()=>window.renderCount>0,null,{timeout})
   assert.notEqual(guest.socket,oldSocket)
