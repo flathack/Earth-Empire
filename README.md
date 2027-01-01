@@ -32,6 +32,6 @@ Für die Rust-Migration gibt es einen [separaten Compose-Start mit WASM-Versions
 
 ## Entwicklung
 
-Der [Rust-Server](docs/spielserver.md) nutzt Axum für HTTP und WebSockets. `earth-store` verwaltet Zugänge, Teams und Spielstände. Der Browser rendert mit Three.js. Die Simulation läuft noch in einem Node.js-Prozess mit JavaScript und dem Rust-Kern als WebAssembly. Der [vollständige Rust-Port](https://github.com/flathack/Earth-Empire/issues/141) ist in Arbeit.
+Der [Rust-Server](docs/spielserver.md) nutzt Axum für HTTP und WebSockets. `earth-store` verwaltet Zugänge, Teams und Spielstände. Der Rust-Kern berechnet [gleichzeitige Landtreffer](docs/treffer.md#gemeinsame-schadensberechnung-in-rust). Der Browser rendert mit Three.js. Die Simulation läuft noch in einem Node.js-Prozess mit JavaScript und dem Rust-Kern als WebAssembly. Der [vollständige Rust-Port](https://github.com/flathack/Earth-Empire/issues/141) ist in Arbeit.
 
 [Rust bauen und testen](docs/rust.md) · [WASM-Speicher bei großen Gruppen](docs/rust.md#speicherwachstum-bei-großen-gruppen) · [Mitarbeiten](AGENTS.md) · [Roadmap](ROADMAP.md) · [GitHub #55](https://github.com/flathack/Earth-Empire/issues/55) · [Regelkatalog](docs/regelkatalog.md) · [Recherche](docs/recherche/README.md)

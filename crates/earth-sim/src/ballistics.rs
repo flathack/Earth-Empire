@@ -1,5 +1,7 @@
 //! Scenario revision 1. Catalogue object IDs, metres and 10 Hz ticks.
 //! Shell velocity and falloff are provisional pending full-match measurements.
+pub mod volley;
+
 fn projectile(object: u32) -> bool {
     explosive(object)
         || matches!(

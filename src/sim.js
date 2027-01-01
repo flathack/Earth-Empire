@@ -1,3 +1,4 @@
+import {deferHit,resolveVolley} from './volley.js'
 import {orderHunter,launchHunter,refitHunters} from './hunters.js'
 import {hunters} from '../web/submarine.js'
 import {palisadesAvailable,palisadesReady,nextCasts,validPalisadesOrder,palisadesArmor} from '../web/palisades.js'
@@ -708,33 +709,6 @@ function impacts(game,byId,zones){
   else delete game.projectiles
 }
 
-// Keep the pending hits local to this step. Taking a direct hit must
-// not cancel a ready fighter's action just because its ID comes later.
-function deferHit(contacts,target,source,points){
-  if(!contacts.volley||!(target.type==='soldier'||target.type==='villager'&&target.order?.type==='attack'))return false
-  let entry=contacts.volley.get(target)
-  if(!entry)contacts.volley.set(target,entry={damage:0,sources:[]})
-  entry.damage+=points
-  entry.sources.push(source)
-  return true
-}
-
-function resolveVolley(game,volley){
-  let fallen=0
-  if(!volley?.size)return fallen
-  for(const [target,{damage}] of volley){
-    if(!target.hp)continue
-    target.hp=kernel.volley_hp(target.hp,damage)
-    if(!target.hp)fallen|=1<<target.owner
-  }
-  for(const [target,{sources}] of volley){
-    if(!target.hp||target.order)continue
-    const source=sources.find(e=>e.hp&&hostile(game,target.owner,e.owner))
-    if(source)retaliate(game,target,source)
-  }
-  return fallen
-}
-
 function strike(game,e,target,weapon,zones,contacts){
   if(e.cooldown)return
   const points=hit(game,e,target,zones)
@@ -1075,7 +1049,7 @@ export function step(game) {
   const moved=game.players.some(p=>p.camouflage===1)?new Set():null
   const permits=routePermits(game)
   const paths=new Map(),repairs=new Map(),sites=new Map(),contacts=contactIndex()
-  if(game.volley===1)contacts.volley=new Map()
+  if(game.volley===1)contacts.volley=[]
   for (const e of byId.values()) {
     if (!e.hp || e.owner===-1) continue
     if(e.type==='boat'){
@@ -1153,7 +1127,7 @@ export function step(game) {
     }
   }
   if(moved)updateCover(game,byId.values(),moved)
-  const fallen=resolveVolley(game,contacts.volley)
+  const fallen=resolveVolley(game,contacts.volley,hostile,retaliate)
   for(const [site,crew] of sites)construct(site,crew.filter(e=>e.hp))
   for(const [site,crew] of repairs){
     const cost=repairCosts(site.type,game.forts,game.players[site.owner])

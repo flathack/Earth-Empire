@@ -166,4 +166,17 @@ Fallen die letzten Kämpfer von mindestens zwei Seiten in dieser Phase und bleib
 
 Die Regel ist eine Projektentscheidung. Fluggeschosse schlagen weiterhin vor der Bewegung ein. Gebäude, Schiffe, Türme, Jagd und zivile Arbeiten behalten ihre eigenen Abläufe. Bewegungen und Zielwahl sind weiterhin geordnet. Alte Spielstände, ihre Replays und die eigenständigen Szenarien behalten die ursprüngliche Trefferfolge.
 
+### Gemeinsame Schadensberechnung in Rust
+
+[earth-sim](../crates/earth-sim/src/ballistics/volley.rs) erhält alle Beteiligten und direkten Treffer des laufenden Takts. Wer angreift und getroffen wird, hat in dieser Liste genau einen Eintrag. Der Kern summiert den Schaden je Ziel in Trefferreihenfolge und zieht ihn einmal ab. Er meldet, welche Spieler in dieser Phase Einheiten verloren haben. Eine bereits vorher gefallene Einheit zählt dabei nicht erneut.
+
+Erst nach dieser Berechnung wählt der Kern für jedes untätige, überlebende Ziel den ersten noch lebenden Angreifer, den das Ziel als Feind betrachtet. Das ist bei einseitigen Bündnissen wichtig. Die [Anbindung](../src/volley.js) übernimmt alle Trefferpunkte und kopiert die Antworten vor dem ersten Gegenangriff. Dadurch bleiben weitere Antworten gültig, wenn die Wegsuche den WASM-Speicher vergrößert. Die Prüfung von Tarnung, Verhalten und eigener Waffenwirkung sowie der eigentliche Befehl bleiben im Spielprozess.
+
+Der [Vergleich mit d3a4b72](../tests/volley-port.test.js) stellt 512 Vierergruppen mit insgesamt 2.048 Speerkämpfern von acht Spielern auf. Zwei greifen einen untätigen Soldaten an. Der vierte trifft den ersten Angreifer in jeder zweiten Gruppe tödlich. 1.792 Kämpfer überleben den ersten Takt. Für EE und AoC stimmen in normaler und umgekehrter Reihenfolge alle zwölf Prüfsummen für IDs, Trefferpunkte, Nachladezeiten und Ziel-IDs über drei Takte mit dem früheren Stand überein. Das prüft die Portierung ohne Aussage zur Bildrate oder zur Übereinstimmung mit den Referenzspielen.
+
+```sh
+npm run build:kernel
+node --test tests/volley.test.js tests/volley-port.test.js
+```
+
 [Regressionstests](../tests/volley.test.js) spiegeln die Kämpfer, tauschen die Befehlsfolge und drehen die Reihenfolge der Einheiten um. Die [Browserprüfung](../tests/draw-live.mjs) nutzt zwei Spieler pro Profil mit Neuladen und Replay. [KI-Vergleich](ki.md#sitznummer-und-kartenposition)
