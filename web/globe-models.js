@@ -47,9 +47,14 @@ export function surfaceModels(renderer,scene,camera,sphere){
     const rows=new Map(frame.entities.map(row=>[row.id,row]))
     for(const entry of entries.values()){
       const row=rows.get(entry.e.id)
-      if(!row||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
+      if(!row||entry.e.owner!==(row.owner??-1)||radius!==body.radius||entry.epoch!==epoch(row)||typeOf(row.kind)!==entry.e.type)remove(entry)
     }
-    function epoch(row){return row.owner===frame.player.seat?frame.player.epoch:3}
+    function epoch(row){
+      if(row.owner===frame.player.seat)return frame.player.epoch
+      // Representatives of the four building styles. Older packets and
+      // non-building contacts retain the original neutral appearance.
+      return [3,6,9,12][row.building_style]??3
+    }
     if(radius!==body.radius){
       radius=body.radius
       const vertices=cap.attributes.position
